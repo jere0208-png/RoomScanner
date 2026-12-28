@@ -18,7 +18,7 @@ Le crédit s'épuise, le conteneur disparaît : on repart de ce qui est écrit, 
 3. Reprendre à l'étape inscrite. Un agent coupé en route se relance avec sa consigne et ce qu'il avait déjà commité.
 4. Rien en cours : ouvrir le tour suivant.
 
-**Mettre à l'abri** à chaque étape finie : l'état du tour dans le carnet, un commit, `git push origin HEAD:refs/heads/tour/en-cours` ; les branches des correcteurs sur `tour/<lot>`. Ces branches ne lancent aucune compilation. Les effacer (elles seules) une fois leur contenu sur `main`.
+**Mettre à l'abri** à chaque étape finie : l'état du tour dans le carnet, un commit, `git push origin HEAD:refs/heads/tour/en-cours` ; les branches des correcteurs sur `tour/<lot>`. Ces branches ne lancent aucune compilation. GitHub refuse à la session d'effacer une branche : ne pas insister, laisser les anciennes en place. Une branche `tour/<lot>` dont le contenu est sur `main`, ou que le carnet ne cite plus, est finie.
 
 ## Un tour
 
