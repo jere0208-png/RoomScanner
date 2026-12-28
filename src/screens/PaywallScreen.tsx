@@ -59,7 +59,7 @@ import { ouvrirConfidentialite } from './ConfidentialiteScreen';
  * c'est vers elle qu'on renvoie.
  */
 export const URL_CONDITIONS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
-import { dark, radius, shadowCard, useTheme, type Palette } from '../theme';
+import { estSombre, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { AlerteHote } from '../components/AlerteHote';
 import { signaler } from '../ui/panne';
@@ -292,7 +292,7 @@ export function PaywallScreen() {
           fond, pas un spectacle, et il ne reçoit jamais le doigt.
         */}
         <View style={s.ruban} pointerEvents="none">
-          <LightRibbon width={largeur} palette={c} sombre={c === dark} />
+          <LightRibbon width={largeur} palette={c} sombre={estSombre(c)} />
         </View>
 
         {/*
