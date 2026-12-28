@@ -2404,12 +2404,32 @@ export function ResultScreen() {
 
     if (possibles.length > 1) {
       setCatalogue(false);
+      /*
+        Une pièce tapée « Sur mesure » n'a pas encore de nom : jamais un
+        bouton vide (revue « Théo »). Son rang se compte parmi TOUTES les
+        pièces, comme dans « Décorer » : compté parmi les possibles, la
+        troisième du plan devenait « Pièce 2 » ici seulement.
+      */
+      const nomDe = (p: RoomPart) => {
+        const i = rooms.findIndex((r) => r.id === p.roomId);
+        return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
+      };
+      /*
+        LES ABSENTES SE NOMMENT — la liste taisait les pièces trop petites :
+        on y cherchait le WC, et l'on croyait le relevé incomplet. Trois
+        noms, puis un compte : c'est un sous-titre, pas une seconde liste.
+      */
+      const exclues = salles.filter((p) => !possibles.includes(p)).map(nomDe);
+      const enPlus = exclues.length - 3;
+      const tropPetit =
+        exclues.length > 0
+          ? ` Trop petit : ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
+          : '';
       setMenu({
         title: `Où poser ${item.label.toLowerCase()} ?`,
-        subtitle: 'Le meuble se pose au centre de la pièce choisie.',
-        actions: possibles.map((p, i) => ({
-          // Une pièce tapée « Sur mesure » n'a pas encore de nom : jamais un bouton vide (revue « Théo »).
-          label: rooms.find((r) => r.id === p.roomId)?.name || `Pièce ${i + 1}`,
+        subtitle: `Le meuble se pose au centre de la pièce choisie.${tropPetit}`,
+        actions: possibles.map((p) => ({
+          label: nomDe(p),
           hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
           icon: 'piece' as const,
           onPress: () => poserDans(item, p),
