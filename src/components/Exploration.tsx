@@ -429,9 +429,12 @@ export const MURS_DE_LA_VISITE = '#F6F1E8';
 
 export function Exploration({
   visible,
+  pieceInitiale,
   onClose,
 }: {
   visible: boolean;
+  /** La pièce où entrer : celle qu'on a isolée. Sans elle, la plus grande. */
+  pieceInitiale?: string | null;
   onClose: () => void;
 }) {
   const teinte = useTheme();
@@ -778,13 +781,20 @@ export function Exploration({
     regardBouge.current = false;
   };
 
-  // À chaque entrée : au cœur de la plus grande pièce, face à sa profondeur.
+  /*
+    À chaque entrée : au cœur de la pièce isolée, sinon de la plus grande,
+    face à sa profondeur. On venait de réduire la maquette au bureau, et la
+    visite s'ouvrait au séjour. Une pièce où l'on ne tient pas debout (un
+    placard plein) ne rend aucun point : l'entrée habituelle, plutôt que rien.
+  */
   useEffect(() => {
     if (!visible) {
       arreterTout();
       return;
     }
-    const d = pointDeDepart(walls, rooms, obstacles);
+    const d =
+      (pieceInitiale ? pointDeDepart(walls, rooms, obstacles, undefined, pieceInitiale) : null) ??
+      pointDeDepart(walls, rooms, obstacles);
     if (!d) return;
     arreterTout();
     // `yaw` est un angle du plan (0 = x croissants) ; la 3D compte depuis

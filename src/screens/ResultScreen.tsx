@@ -8533,7 +8533,12 @@ export function ResultScreen() {
 
       {/* ---------- Catalogue de mobilier ---------- */}
       {/* ---------- Entrer dans la pièce ---------- */}
-      <Exploration visible={explorant} onClose={() => setExplorant(false)} />
+      {/* Comme « Décorer » : la pièce isolée en 3D, sinon l'entrée habituelle. */}
+      <Exploration
+        visible={explorant}
+        pieceInitiale={focusIdx >= 0 ? rooms[focusIdx]?.id : null}
+        onClose={() => setExplorant(false)}
+      />
       <BilanDuReleveCarte
         bilan={bilan}
         onFermer={fermerLeBilan}
