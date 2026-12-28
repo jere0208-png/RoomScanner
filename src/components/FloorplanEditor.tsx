@@ -1223,6 +1223,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   /** Les deux coins du rectangle qu'on est en train de tirer, en metres. */
   const [tirage, setTirage] = useState<{ a: Pt; b: Pt } | null>(null);
+  /** L'appui qui a ouvert le rectangle : son premier coin se relit dessus. */
+  const poseDuTirage = useRef<GestureResponderEvent | null>(null);
 
   /*
     ET IL NE LE DIT QU'UNE FOIS LE DOIGT LEVÉ.
@@ -4628,12 +4630,23 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       ref={hote}
       collapsable={false}
       style={styles.container}
-      onLayout={(e) =>
+      onLayout={(e) => {
         setLayout({
           w: e.nativeEvent.layout.width,
           h: e.nativeEvent.layout.height,
-        })
-      }
+        });
+        /*
+          LA PLACE DU CADRE SE MESURE DÈS LA MISE EN PAGE, pas seulement à la
+          pose du doigt : l'appui d'un calque (`onPressIn`) part AVANT
+          `onTouchStart`. Sans elle, le tout premier appui se lisait depuis
+          le coin de l'écran, et le réticule s'allumait 126 points trop bas.
+          `onTouchStart` la reprend : le cadre peut bouger sans changer de
+          taille.
+        */
+        hote.current?.measureInWindow?.((x, y) => {
+          if (Number.isFinite(x) && Number.isFinite(y)) origineDuCadre.current = { x, y };
+        });
+      }}
       onTouchStart={(e) => {
         // Où le doigt s'est posé, dans le cadre du plan : voir `toucher`.
         // `locationX` d'abord ; puis, mieux, par la page et la place du
@@ -5314,14 +5327,23 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     reconnait plus rien, et l'on doublerait le mur.
                   */
                   const p = aimanterCoin(mapping.toMeters(pointDuCadre(e)), walls);
+                  poseDuTirage.current = e;
                   setTirage({ a: p, b: p });
                 }}
                 onResponderMove={(e) => {
+                  /*
+                    LE PREMIER COIN SE RELIT À CHAQUE PAS : l'appui part avant
+                    la mesure du cadre (voir `CalqueTrace`). Lu une fois pour
+                    toutes à l'appui, il restait où le cadre se tenait avant.
+                  */
+                  const pose = poseDuTirage.current;
                   const p = aimanterCoin(mapping.toMeters(pointDuCadre(e)), walls);
-                  setTirage((t) => (t ? { a: t.a, b: p } : t));
+                  const a = pose ? aimanterCoin(mapping.toMeters(pointDuCadre(pose)), walls) : null;
+                  setTirage((t) => (t ? { a: a ?? t.a, b: p } : t));
                 }}
                 onPressOut={() => {
                   const t = tirage;
+                  poseDuTirage.current = null;
                   setTirage(null);
                   if (t) onTracerPiece?.(t.a, t.b);
                 }}

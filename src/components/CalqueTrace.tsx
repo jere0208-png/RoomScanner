@@ -69,7 +69,10 @@ export const CalqueTrace = memo(function CalqueTrace({
 }: CalqueTraceProps) {
   const [doigt, setDoigt] = useState<{ x: number; y: number } | null>(null);
   const [visee, setVisee] = useState<Visee | null>(null);
+  /** Où le doigt s'est posé, DANS LA PAGE : voir `onResponderMove`. */
   const depart = useRef<{ x: number; y: number } | null>(null);
+  /** Le dernier évènement du doigt : la visée se refait dessus au lâcher. */
+  const suivi = useRef<GestureResponderEvent | null>(null);
   const leve = useRef(false);
 
   const viserDepuis = (px: { x: number; y: number }) => {
@@ -190,19 +193,36 @@ export const CalqueTrace = memo(function CalqueTrace({
         fill="transparent"
         accessibilityLabel="Tracer un mur"
         onPressIn={(e: GestureResponderEvent) => {
-          const p = versCadre(e);
-          depart.current = p;
+          depart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+          suivi.current = e;
           leve.current = false;
-          viserDepuis(p);
+          viserDepuis(versCadre(e));
         }}
         onResponderMove={(e: GestureResponderEvent) => {
-          const p = versCadre(e);
+          /*
+            LA COURSE DU DOIGT SE COMPTE DANS LA PAGE. Comptée dans le cadre,
+            elle ajoutait au doigt ce dont le cadre venait de se corriger :
+            une place remesurée entre l'appui et le mouvement levait le
+            réticule sous un doigt immobile.
+          */
+          const { pageX, pageY } = e.nativeEvent;
           const d0 = depart.current;
-          if (!leve.current && d0 && Math.hypot(p.x - d0.x, p.y - d0.y) > SEUIL_DE_LEVEE) leve.current = true;
-          viserDepuis(p);
+          if (!leve.current && d0 && Math.hypot(pageX - d0.x, pageY - d0.y) > SEUIL_DE_LEVEE) leve.current = true;
+          suivi.current = e;
+          viserDepuis(versCadre(e));
         }}
         onPressOut={(e: GestureResponderEvent) => {
-          const v = visee ?? viserDepuis(versCadre(e));
+          /*
+            AU LÂCHER, LA VISÉE SE REFAIT TOUJOURS. L'appui part avant
+            `onTouchStart`, qui mesure la place du cadre : la visée de
+            l'appui a pu lire celle d'avant. Reprise telle quelle au lâcher
+            d'un appui bref, elle posait le premier coin 126 points trop bas
+            (banc navigateur), et de même après « Fermer la pièce », où le
+            cadre bouge. Sur le DERNIER point suivi, pas sur celui du
+            lâcher : le coin tombe où l'on voyait le réticule.
+          */
+          const v = viserDepuis(versCadre(suivi.current ?? e));
+          suivi.current = null;
           depart.current = null;
           leve.current = false;
           setDoigt(null);
