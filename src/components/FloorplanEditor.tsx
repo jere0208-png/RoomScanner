@@ -3611,6 +3611,49 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   );
 
   /*
+    LA COTE DE CE QU'ON CHOISIT SE CHERCHE UNE PLACE, elle aussi. L'arbitre
+    n'en réserve pas : elle s'écrivait d'office au milieu, « 0,90 m » sur le
+    « 4,93 m » du mur, « 1,80 m » sur le « 0,73 » de la porte. Contre le mur
+    d'un côté puis de l'autre, puis un cran plus loin ; elle passe sur un
+    meuble au besoin — on vient de la demander —, jamais sur un autre chiffre
+    tant qu'une place reste. Faute de mieux, la première : on ne la tait pas.
+  */
+  const placeDuChoisi = (w: WallSeg, t0: number, t1: number, texte: string): Place | undefined => {
+    if (!mapping) return undefined;
+    const A = mapping.toPx(w.a);
+    const B = mapping.toPx(w.b);
+    const dx = B.x - A.x;
+    const dy = B.y - A.y;
+    const norm = Math.hypot(dx, dy) || 1;
+    let n = { x: -dy / norm, y: dx / norm };
+    if (n.y > 0) n = { x: -n.x, y: -n.y };
+    const au = (t: number) => ({ x: A.x + dx * t, y: A.y + dy * t });
+    const mil = milieuVisible(au(t0), au(t1), layout) ?? au((t0 + t1) / 2);
+    const ecart = WALL_T * mapping.scale + 10;
+    // Au milieu des deux côtés d'abord, puis en glissant le long de ce qu'elle
+    // mesure : les ronds du mur choisi tiennent le bas de son côté.
+    const places = [ecart, ecart + 13, ecart + 26].flatMap((k) =>
+      [0, 0.3, -0.3].flatMap((g) =>
+        [k, -k].map((e) => ({
+          x: mil.x + n.x * e + dx * (t1 - t0) * g,
+          y: mil.y + n.y * e + dy * (t1 - t0) * g,
+        })),
+      ),
+    );
+    const prises = [...cartouches.values()].map((car) => {
+      const q = mapping.toPx(car.pos);
+      return { x: q.x - car.wpx / 2, y: q.y - car.hpx / 2, w: car.wpx, h: car.hpx };
+    });
+    // L'angle LU, entre -90 et 90 : au-delà, `encombrement` rend une largeur négative.
+    const taille = encombrement(texte, 10, (Math.atan(dy / (dx || 1e-9)) * 180) / Math.PI);
+    return (
+      placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], [...cotesArbitrees.boites, ...prises]).get(
+        'choisi',
+      ) ?? places[0]
+    );
+  };
+
+  /*
     LES COUCHES QUI NE BOUGENT PAS SE GARDENT D'UN RENDU À L'AUTRE.
 
     Relevé des testeurs : « une simple sélection coûte de 75 à 170 ms » —
@@ -5097,6 +5140,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               (() => {
                 const w = walls.find((x) => x.id === selectedWallId);
                 if (!w) return null;
+                // De près, ou sacrifiée par l'arbitre, sa cote n'a pas de place.
+                const pose =
+                  cotesArbitrees.poses.get(`w:${w.id}`) ??
+                  placeDuChoisi(w, 0, 1, `${(longueurs.get(w.id) ?? 0).toFixed(2)} m`);
                 // Il suit le doigt quand on tire son coin ou qu'on le tourne.
                 return (
                   <SuitLeMur
@@ -5104,6 +5151,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     quad={quads.get(w.id)}
                     mapping={mapping}
                     showMeasure
+                    /*
+                      LA MÊME COTE, À LA MÊME PLACE que dans la couche des murs :
+                      sans elles, « 5,00 m » (l'axe) s'écrivait sur « 4,93 m ».
+                    */
+                    measureAt={pose}
+                    longueur={longueurDuCote(w, pose)}
                     selected
                     onPress={editable ? () => onSelectWall(null) : undefined}
                   />
