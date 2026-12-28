@@ -274,8 +274,19 @@ export function DecorSheet({
     ne se reprend qu'à l'ouverture de la feuille.
   */
   const etaitVisible = useRef(false);
+  /*
+    ET SA PASTILLE SE VOIT — ouverte depuis « Pièce isolée : Bureau », la
+    feuille décorait bien le Bureau, mais la bande montrait les trois
+    premières pièces et aucune n'était prise : on ne savait pas laquelle on
+    peignait. La bande amène donc la pastille en vue quand elle se mesure, à
+    l'ouverture. UNE fois : ensuite la bande est au doigt, et une pastille
+    remesurée plus tard ne doit pas la faire filer sous lui.
+  */
+  const bande = useRef<ScrollView>(null);
+  const aMontrer = useRef<string | null>(null);
   useEffect(() => {
     if (visible && !etaitVisible.current) {
+      aMontrer.current = pieceInitiale ?? null;
       setPieceId(pieceInitiale ?? nommees[0]?.id ?? null);
       // Chaque ouverture repart des murs, sur la pièce seule (revue « Inès » :
       // « Tout le logement » restait armé d'une fois sur l'autre).
@@ -750,11 +761,15 @@ export function DecorSheet({
           {/* LES PIÈCES, chacune avec ses deux couleurs du moment. */}
           {nommees.length > 1 && (
             <ScrollView
+              ref={bande}
               horizontal
               showsHorizontalScrollIndicator={false}
               style={s.pucesBande}
               contentContainerStyle={s.puces}
-              onTouchStart={() => (repos.current = Date.now())}>
+              onTouchStart={() => {
+                repos.current = Date.now();
+                aMontrer.current = null;
+              }}>
               {nommees.map((r, i) => {
                 const prise = r.id === piece?.id;
                 return (
@@ -763,6 +778,12 @@ export function DecorSheet({
                     accessibilityRole="button"
                     accessibilityLabel={nomDeLaPiece(r, i)}
                     accessibilityState={{ selected: prise }}
+                    onLayout={(e) => {
+                      if (r.id !== aMontrer.current) return;
+                      aMontrer.current = null;
+                      // Un bout de la pastille d'avant reste visible : la bande continue à gauche.
+                      bande.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false });
+                    }}
                     style={[s.puce, prise && s.pucePrise]}
                     onPress={() => {
                       haptic('leger');
