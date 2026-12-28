@@ -15,11 +15,10 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 
 - Essais : finis. Contradiction : finie.
-- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D.
+- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D, lot catalogue et bilan.
 - En correction, une branche par lot :
-  - `catalogue` : recherche vide, flèche du bilan, grille à trois colonnes.
   - `ecrans` : sombre + teinte illisible (`c === dark`), encart des gammes, dates des notifications, corbeille rouge, unité des travaux, boutons du magasin.
-  - `plan` : porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
+  - `plan` : glisser-poser d'un meuble qui ne pose rien (`lacherLeMeuble`, prioritaire), porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
   - `scan` : coins ouverts à l'étage et à la fusion, décrochés aplatis, étage tourné, placards, astuce qui avale les appuis, longueur tapée sur un mur qui continue après un T.
 - Vague 2 : électricien, documents, robustesse, simplicité.
 
