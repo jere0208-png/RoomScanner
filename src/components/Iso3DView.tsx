@@ -999,6 +999,25 @@ export function Iso3DView({
       extrapolate: 'clamp',
     });
 
+  /*
+    LE POINT PINCÉ RESTE ENTRE LES DOIGTS — comme sur le plan. La maquette
+    grossissait autour du centre de l'écran : on écartait deux doigts sur une
+    chambre, et la chambre fuyait (85 points pour un agrandissement de 1,87).
+
+    Pour la tenir, il faut situer les doigts DANS la vue. Pas par le
+    `locationX` de chacun : il se lit par rapport à la vue touchée par CE
+    doigt, et le second peut tomber sur un bouton posé par-dessus la
+    maquette. Celui qui ouvre le geste, lui, est sur la vue même : tout ce
+    qu'elle contient ignore les doigts (`pointerEvents="none"`). Il donne donc
+    la place de la vue dans la page, et le milieu des doigts se situe par la
+    page.
+
+    La taille passe par une référence : le responder est créé une fois, au
+    premier rendu, quand la vue mesure encore 0 × 0.
+  */
+  const placeDeLaVue = useRef({ x: 0, y: 0 });
+  const tailleRef = useRef(layout);
+  tailleRef.current = layout;
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -1007,6 +1026,10 @@ export function Iso3DView({
         const t = e.nativeEvent.touches;
         // Un doigt posé pendant la levée : le logement est d'aplomb, tout de suite.
         finirLaLevee.current();
+        placeDeLaVue.current = {
+          x: e.nativeEvent.pageX - e.nativeEvent.locationX,
+          y: e.nativeEvent.pageY - e.nativeEvent.locationY,
+        };
         tapRef.current = {
           x: e.nativeEvent.locationX,
           y: e.nativeEvent.locationY,
@@ -1075,12 +1098,25 @@ export function Iso3DView({
           // Torsion des deux doigts : le modèle pivote en suivant les doigts.
           let twist = ((touchAngle(t) - base.a0) * 180) / Math.PI;
           twist = ((twist + 540) % 360) - 180;
+          /*
+            Le zoom APRÈS ses butées : réglé sur l'écart des doigts, le
+            décalage continuerait de courir une fois la butée atteinte.
+
+            La torsion, elle, tourne toujours autour de la maquette. La faire
+            tourner autour des doigts dans le plan de l'écran serait faux dès
+            que la maquette est penchée.
+          */
+          const zoom = clamp(base.v.zoom * (d / base.d0), 0.4, 4);
+          const k = zoom / base.v.zoom - 1;
+          const { w, h } = tailleRef.current;
+          const lx0 = base.mx0 - placeDeLaVue.current.x;
+          const ly0 = base.my0 - placeDeLaVue.current.y;
           update({
             theta: base.v.theta + twist,
             tilt: base.v.tilt,
-            zoom: clamp(base.v.zoom * (d / base.d0), 0.4, 4),
-            ox: base.v.ox + (mx - base.mx0),
-            oy: base.v.oy + (my - base.my0),
+            zoom,
+            ox: base.v.ox + (mx - base.mx0) + k * (w / 2 + base.v.ox - lx0),
+            oy: base.v.oy + (my - base.my0) + k * (h / 2 + base.v.oy - ly0),
           });
         } else {
           const ddx = g.dx - base.dx0;
