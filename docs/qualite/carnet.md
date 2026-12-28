@@ -14,14 +14,13 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 
-- Essais : finis. Contradiction : finie, sauf le scan.
-- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer.
+- Essais : finis. Contradiction : finie.
+- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D.
 - En correction, une branche par lot :
-  - `plan2d` : premier coin du tracé, deux cotes sur le mur choisi, cote coin-porte à la face de la pièce, plan tourné décentré.
   - `catalogue` : recherche vide, flèche du bilan, grille à trois colonnes.
   - `ecrans` : sombre + teinte illisible (`c === dark`), encart des gammes, dates des notifications, corbeille rouge, unité des travaux, boutons du magasin.
   - `plan` : porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
-- Reste à lancer : longueur tapée sur un mur qui continue après un T (`setWallLength`, `scanStore.ts` : rallonge à fondre dans le mur choisi si elle couvre exactement l'écart, borde les mêmes pièces et que le tronçon suivant est plus long), puis les constats du scan une fois contredits.
+  - `scan` : coins ouverts à l'étage et à la fusion, décrochés aplatis, étage tourné, placards, astuce qui avale les appuis, longueur tapée sur un mur qui continue après un T.
 - Vague 2 : électricien, documents, robustesse, simplicité.
 
 ## Rotation
@@ -50,8 +49,15 @@ Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 - Tracé au doigt : écrire la longueur de chaque mur déjà posé pendant qu'on trace ?
 - Une cote saisie à la main qui change parce qu'on corrige la pièce voisine : prévenir l'utilisateur ?
 - Un premier PDF complet offert ?
+- Scan mis en pause, puis assemblage refusé par l'iPhone : seule la dernière partie est livrée, sans un mot (Swift, `RoomScanManager.swift` vers 1127, 807, 1034, 964 ; sous iOS 16, toute pause). Tout livrer bout à bout avec un avertissement, ou prévenir seulement ?
+- Quelques cotes du PDF se lisent à l'axe au lieu du nu sur un relevé bruité (1,46 pour 1,43) : la cause touche au découpage des faces, réglage protégé. Y toucher ?
 
 ## À vérifier sur iPhone
+
+- Pincement en 3D, sur la vraie maquette et dans « Décorer ».
+- Tout premier coin d'un tracé au doigt, en appui bref puis en glissant un peu.
+- « Scanner une autre pièce » ouvre une session neuve : Apple demande un repère commun aux passages. Les pièces ajoutées tombent-elles à leur place ?
+- L'écart réel entre les bouts de murs d'un relevé RoomPlan, et s'il rend de petits pans parasites dans les coins.
 
 ## Démenti (ne pas resignaler)
 
