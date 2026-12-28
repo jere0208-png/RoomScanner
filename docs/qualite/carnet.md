@@ -5,22 +5,39 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 ## Ligne du patron
 
 - Garder l'app telle qu'elle est ; de petites améliorations, pas de refonte (28/12/2026 : trois directions visuelles refusées).
+- L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
+- Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
+
+## Tour en cours
+
+Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
+
+- Essais : finis. Contradiction : finie, sauf le scan.
+- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer.
+- En correction, une branche par lot :
+  - `plan2d` : premier coin du tracé, deux cotes sur le mur choisi, cote coin-porte à la face de la pièce, plan tourné décentré.
+  - `catalogue` : recherche vide, flèche du bilan, grille à trois colonnes.
+  - `ecrans` : sombre + teinte illisible (`c === dark`), encart des gammes, dates des notifications, corbeille rouge, unité des travaux, boutons du magasin.
+  - `plan` : porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
+- Reste à lancer : longueur tapée sur un mur qui continue après un T (`setWallLength`, `scanStore.ts` : rallonge à fondre dans le mur choisi si elle couvre exactement l'écart, borde les mêmes pièces et que le tronçon suivant est plus long), puis les constats du scan une fois contredits.
+- Vague 2 : électricien, documents, robustesse, simplicité.
 
 ## Rotation
 
 | Testeur | Dernier passage |
 |---|---|
-| testeur-scan | jamais |
-| testeur-plan-2d | jamais |
-| testeur-3d | jamais |
+| testeur-scan | 28/12/2026, tour 1 |
+| testeur-plan-2d | 28/12/2026, tour 1 |
+| testeur-3d | 28/12/2026, tour 1 |
 | testeur-electricien | jamais |
 | testeur-documents | jamais |
-| testeur-novice | jamais |
-| testeur-finitions | jamais |
+| testeur-novice | 28/12/2026, tour 1 |
+| testeur-finitions | 28/12/2026, tour 1 |
 | testeur-robustesse | jamais |
-| veilleur-concurrence | jamais |
+| testeur-simplicite | jamais |
+| veilleur-concurrence | 28/12/2026, tour 1 |
 
 ## Corrigé
 
@@ -28,6 +45,19 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## À décider par le patron
 
+- Visite : arriver face aux meubles de la pièce plutôt que dans la plus longue perspective ? (On arrive parfois devant un mur nu.)
+- Thème sombre : foncer le bleu des boutons pleins, partout, pour mieux lire le blanc ? (Contraste 3,98, visé 4,5.)
+- Tracé au doigt : écrire la longueur de chaque mur déjà posé pendant qu'on trace ?
+- Une cote saisie à la main qui change parce qu'on corrige la pièce voisine : prévenir l'utilisateur ?
+- Un premier PDF complet offert ?
+
 ## À vérifier sur iPhone
 
 ## Démenti (ne pas resignaler)
+
+- Bouton « Pivoter » d'un meuble au bord du plan, en partie hors cadre : il répond, et la rangée suit le meuble par choix.
+- Meuble sur mesure en mètres (« 2,30 ») : le clavier de l'iPhone n'a pas de virgule dans ces champs.
+- Pastille « 3D » hors de l'écran à 430 et 440 : écart du banc (à l'iPhone, la rangée déborde à gauche puis se rattrape).
+- Bandeau de la couleur de la carte en sombre : règle de toutes les cartes de sélection.
+- « Tirer une piece » : jamais affiché.
+- Bilan du relevé : le conseil arrive après le scan, c'est voulu.

@@ -29,6 +29,7 @@ L'app se rebâtit seule quand les sources changent. Internet est coupé et l'adr
 - 3D et visite : moteur de secours en SVG, pas SceneKit. Beauté, ombres, fluidité : injugeables ici.
 - Police voisine de celle d'Apple : largeurs différentes de 2 à 3 %. Un texte coupé d'un cheveu se revérifie.
 - Avant d'accuser un bouton ou un élément du plan qui « ne répond pas », refaire l'essai avec `appuiLong(x, y, 150)`.
+- Une rangée ancrée à droite et trop large déborde à droite au banc, à gauche sur l'iPhone, et `onLayout` n'y voit pas sa vraie largeur.
 - Caméra du scan : fond uni. Réalité augmentée, vibrations, laser, boussole, photos : absents.
 - Clavier : un simple rectangle gris de la bonne hauteur.
 - Achats, connexion Apple ou Google, lecture d'un plan papier, compte en ligne : non branchés.
