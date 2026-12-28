@@ -46,6 +46,7 @@ import {
 import { dateDuReleve } from '../geometry/prix';
 import { pourChercher } from '../ui/mots';
 import { fr } from './result/format';
+import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
 import { useScanStore } from '../store/scanStore';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
@@ -73,6 +74,9 @@ function Pas({
     <Presse
       accessibilityRole="button"
       accessibilityLabel={nom}
+      // 34 points à l'œil, 46 sous le doigt. Entre les deux ronds il en reste
+      // 46 de vide : les débords ne se rencontrent pas.
+      hitSlop={DEBORD_DOIGT}
       disabled={!actif}
       style={[styles.pas, !actif && styles.pasEteint]}
       onPress={() => {
