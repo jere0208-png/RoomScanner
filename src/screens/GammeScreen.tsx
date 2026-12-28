@@ -37,7 +37,7 @@ import { GAMMES } from '../geometry/prix';
 import { enumerer } from '../ui/mots';
 import { haptic } from '../ui/haptic';
 import { useScanStore } from '../store/scanStore';
-import { radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, radius, themedStyles, useTheme, type Palette } from '../theme';
 
 export function GammeScreen() {
   const c = useTheme();
@@ -199,6 +199,11 @@ const getStyles = themedStyles((c: Palette) =>
       L'ENCART EST BLEU, et c'est le bleu de l'information de cette
       application — celui du bouton du magasin, celui des pastilles de calque.
       Le vert dit un total, le rouge dit un danger ; le bleu explique.
+
+      EN SOMBRE, C'EST LE FOND QUI RESTE BLEU, PAS LE MOT : le bleu clair sur
+      le bleu profond ne faisait que 3,74 de contraste, pour 4,5 demandés au
+      texte courant. Et plus de voile sur la seconde phrase : à 85 %, elle
+      passait sous le seuil même en clair (3,67).
     */
     encart: {
       backgroundColor: c.blueSoft,
@@ -208,8 +213,8 @@ const getStyles = themedStyles((c: Palette) =>
       marginTop: 6,
       marginBottom: 12,
     },
-    encartTexte: { color: c.blue, fontSize: 14, fontWeight: '600', lineHeight: 20 },
-    encartFin: { color: c.blue, fontSize: 12, fontWeight: '700', opacity: 0.85 },
+    encartTexte: { color: estSombre(c) ? c.ink : c.blue, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+    encartFin: { color: estSombre(c) ? c.inkSoft : c.blue, fontSize: 12, fontWeight: '700' },
     rouleau: { flex: 1 },
     rouleauFond: { paddingBottom: 28, gap: 10 },
     carte: {
