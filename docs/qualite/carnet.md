@@ -15,11 +15,11 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 
 - Essais : finis. Contradiction : finie.
-- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D, lot catalogue et bilan.
+- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D, lot catalogue et bilan, lot des écrans.
 - En correction, une branche par lot :
-  - `ecrans` : sombre + teinte illisible (`c === dark`), encart des gammes, dates des notifications, corbeille rouge, unité des travaux, boutons du magasin.
   - `plan` : glisser-poser d'un meuble qui ne pose rien (`lacherLeMeuble`, prioritaire), porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
   - `scan` : coins ouverts à l'étage et à la fusion, décrochés aplatis, étage tourné, placards, astuce qui avale les appuis, longueur tapée sur un mur qui continue après un T.
+- Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Vague 2 : électricien, documents, robustesse, simplicité.
 
 ## Rotation
@@ -44,7 +44,7 @@ Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 ## À décider par le patron
 
 - Visite : arriver face aux meubles de la pièce plutôt que dans la plus longue perspective ? (On arrive parfois devant un mur nu.)
-- Thème sombre : foncer le bleu des boutons pleins, partout, pour mieux lire le blanc ? (Contraste 3,98, visé 4,5.)
+- Thème sombre : foncer le bleu des boutons pleins, partout, pour mieux lire le blanc ? (Contraste 3,98, et 3,00 en Graphite, pour 4,5 visés.)
 - Tracé au doigt : écrire la longueur de chaque mur déjà posé pendant qu'on trace ?
 - Une cote saisie à la main qui change parce qu'on corrige la pièce voisine : prévenir l'utilisateur ?
 - Un premier PDF complet offert ?

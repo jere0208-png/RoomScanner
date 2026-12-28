@@ -155,11 +155,11 @@ describe('la faïence murale des pièces d’eau', () => {
     // Pas de réglage pour la chambre.
     expect(t.root.findAll((x) => x.props?.accessibilityLabel === 'Faïence murale, Chambre : 2 m')).toHaveLength(0);
     // 20,5 + 35 m² de murs = 55,5 → 11,1 L → 5 pots.
-    expect(murs()).toContain('5 pots de 2,5 L');
+    expect(murs()).toContain('5 pots de 2,5\u00A0L');
     act(() => bouton(t, 'Faïence murale, Salle de bains : 2 m').props.onPress());
     expect(useReglagesTravaux.getState().faienceMurale).toEqual({ [cleHorsTravaux(null, 'Salle de bains')]: 'h200' });
     // 4,5 + 35 = 39,5 m² → 7,9 L → 4 pots.
-    expect(murs()).toContain('4 pots de 2,5 L');
+    expect(murs()).toContain('4 pots de 2,5\u00A0L');
     expect(texteDe(t.root.findAll((x) => x.props?.testID === 'carte-faience', { deep: false })[0])).toContain('17,6 m²');
     // « Aucune » la retire, et la clé s'efface.
     act(() => bouton(t, 'Faïence murale, Salle de bains : Aucune').props.onPress());
@@ -232,7 +232,7 @@ describe('la feuille, épurée', () => {
 
   it('le carrelage se compte en cartons', () => {
     const t = monter();
-    expect(texteDe(t.root.findAll((x) => x.props?.testID === 'carte-sol', { deep: false })[0])).toMatch(/\d+ cartons? de 2 m²/);
+    expect(texteDe(t.root.findAll((x) => x.props?.testID === 'carte-sol', { deep: false })[0])).toMatch(/\d+ cartons? de 2\u00A0m²/);
     expect(tousLesTextes(t)).not.toMatch(/paquets? de/);
   });
 
