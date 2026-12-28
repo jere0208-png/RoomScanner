@@ -597,6 +597,29 @@ export function FurnitureSheet({
     else if (page) onPick(item);
   };
 
+  /*
+    UNE RECHERCHE SANS RÉSULTAT DIT QUOI FAIRE — tournée des testeurs :
+    « vélo », « mon canapé », et la fenêtre se vidait sans un mot. Le meuble
+    sur mesure répond justement à ce cas, mais son lien s'efface clavier
+    ouvert, au moment même où l'on cherche : à zéro résultat la place est
+    libre, il revient.
+
+    ET « AUCUN MEUBLE » NE SE DIT QUE SI C'EST VRAI. Ouvert depuis la
+    cuisine, le catalogue ne montre que la cuisine : y chercher un lit ne
+    trouve rien ICI. On le dit ainsi, et l'on propose de lever la famille
+    plutôt que d'envoyer dessiner un meuble qui existe deux puces plus loin.
+  */
+  const resultats = CATALOGUE.map((famille) => ({
+    famille,
+    trouves: famille.items.filter((i) => matchItem(i, quete, famille.name)),
+  })).filter((r) => r.trouves.length > 0);
+  const montres = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
+  const nullePart = resultats.length === 0;
+  const ailleurs = !nullePart && montres.length === 0;
+  // Le formulaire ouvert, l'issue est prise : sur un petit écran, clavier
+  // sorti, la phrase repousserait le bouton « Poser » sous les touches.
+  const dire = !(auClavier && mesure.ouvert);
+
   return (
     <Modal
       visible={visible}
@@ -628,7 +651,27 @@ export function FurnitureSheet({
               autoCorrect={false}
               clearButtonMode="while-editing"
             />
-            {(!auClavier || mesure.ouvert) && (
+            {dire && nullePart && (
+              <Text style={[vide.texte, vide.seul, { color: teinte.inkFaint }]}>Aucun meuble à ce nom.</Text>
+            )}
+            {dire && ailleurs && (
+              <View style={vide.ligne}>
+                <Text style={[vide.texte, { color: teinte.inkFaint }]}>{`Rien dans ${familleChoisie}.`}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Chercher partout"
+                  activeOpacity={0.7}
+                  hitSlop={8}
+                  style={surMesure.ouvrir}
+                  onPress={() => {
+                    haptic('leger');
+                    setFamilleChoisie(null);
+                  }}>
+                  <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>Chercher partout</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {(!auClavier || mesure.ouvert || nullePart) && (
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Meuble sur mesure"
@@ -637,7 +680,8 @@ export function FurnitureSheet({
               style={surMesure.ouvrir}
               onPress={() => {
                 haptic('leger');
-                setMesure((m) => ({ ...m, ouvert: !m.ouvert }));
+                // Le nom qu'on vient de chercher en vain est celui du meuble : on ne le retape pas.
+                setMesure((m) => ({ ...m, ouvert: !m.ouvert, nom: nullePart && !m.ouvert ? quete.trim() : m.nom }));
               }}>
               <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>
                 {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos cotes'}
@@ -718,28 +762,23 @@ export function FurnitureSheet({
             <ScrollView
               style={[styles.catScroll, auClavier && { flexShrink: 1 }]}
               keyboardShouldPersistTaps="handled">
-              {CATALOGUE.map((famille) => {
-                if (familleChoisie && famille.name !== familleChoisie) return null;
-                const trouves = famille.items.filter((i) => matchItem(i, quete, famille.name));
-                if (trouves.length === 0) return null;
-                return (
-                  <View key={famille.name}>
-                    <Text style={styles.elecFamily}>{famille.name}</Text>
-                    <View style={styles.catGrid}>
-                      {trouves.map((item) => (
-                        <TuileMeuble
-                          key={item.key}
-                          item={item}
-                          onPick={onPick}
-                          onLever={lever}
-                          onSuivre={suivre}
-                          onFin={finir}
-                        />
-                      ))}
-                    </View>
+              {montres.map(({ famille, trouves }) => (
+                <View key={famille.name}>
+                  <Text style={styles.elecFamily}>{famille.name}</Text>
+                  <View style={styles.catGrid}>
+                    {trouves.map((item) => (
+                      <TuileMeuble
+                        key={item.key}
+                        item={item}
+                        onPick={onPick}
+                        onLever={lever}
+                        onSuivre={suivre}
+                        onFin={finir}
+                      />
+                    ))}
                   </View>
-                );
-              })}
+                </View>
+              ))}
             </ScrollView>
           </Pressable>
         </Animated.View>
@@ -778,6 +817,13 @@ const surMesure = StyleSheet.create({
   cote: { flex: 1, paddingVertical: 8, paddingHorizontal: 10 },
   poser: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   poserTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+});
+
+/** La recherche sans résultat : le ton de « Aucun plan ne porte ce nom. », à l'accueil. */
+const vide = StyleSheet.create({
+  ligne: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
+  texte: { fontSize: 14 },
+  seul: { marginTop: 6 },
 });
 
 const familles = StyleSheet.create({
