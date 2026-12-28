@@ -328,7 +328,7 @@ describe('la feuille', () => {
     act(() => sejour.props.onPress());
     expect(sol()).not.toBe(avant);
     // 12 m² + 10 % = 13,2 m² : la chambre seule, en cartons de 2 m².
-    expect(sol()).toContain('7 cartons de 2 m²');
+    expect(sol()).toContain('7 cartons de 2\u00A0m²');
     ouvrirExplications(arbre!);
     expect(textes(arbre!).join(' | ')).toContain('13,2 m², marge des coupes comprise');
     expect(textes(arbre!).join(' | ')).toContain('Pour 1 pièce sur 2.');

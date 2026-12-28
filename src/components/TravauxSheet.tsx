@@ -339,9 +339,12 @@ export function TravauxSheet({
                 {k.titre}
               </Text>
             </View>
+            {/* L'UNITÉ NE PASSE PAS SEULE À LA LIGNE : sur un iPhone étroit,
+                « cartons de 2 / m² » laissait le « m² » orphelin. L'espace
+                insécable garde le nombre avec ce qu'il compte. */}
             <Text style={s.carteGros}>
               {k.chiffre}
-              <Text style={s.carteUnite}>{` ${k.unite}`}</Text>
+              <Text style={s.carteUnite}>{` ${k.unite.replace(/ (?=\S+$)/, '\u00A0')}`}</Text>
             </Text>
             {cout && k.cle !== 'faience' ? <Text style={s.cartePrix}>{`≈ ${euros(cout[k.cle])}`}</Text> : null}
           </View>
