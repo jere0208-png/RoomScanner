@@ -5315,7 +5315,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 width={layout.w}
                 height={layout.h}
                 fill="transparent"
-                accessibilityLabel="Tirer une piece"
+                accessibilityLabel="Tirer une pièce"
                 onPressIn={(e) => {
                   /*
                     LES DEUX COINS SE COLLENT AUX MURS QUI SONT LA.
