@@ -135,7 +135,6 @@ import {
   niveauDe,
   niveauxPresents,
   murPorteurDe,
-  roomOf,
   wallQuadsOf,
   roomExtent,
   hauteurDeLaPiece,
@@ -163,6 +162,7 @@ import {
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
 import { frCategory, meridienneDe } from '../geometry/furniture';
+import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
   meublesQuiBloquent,
@@ -3201,15 +3201,25 @@ export function ResultScreen() {
           const aLaMain = ids.some((id) => !duReleve(id));
           return {
             key: `b${n}`,
+            // Son nom, comme au chevauchement plus haut : « Mon canapé » posé
+            // sur mesure s'y lisait « rangement », sa catégorie.
             message: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${
-              ids.length > 1 ? 'des meubles gênent' : `${frCategory(meuble?.category ?? '').toLowerCase()} gêne`
+              ids.length > 1 ? 'des meubles gênent' : `${meuble ? nomDuMeuble(meuble).toLowerCase() : 'un meuble'} gêne`
             } son ouverture`,
             hint:
               'Le vantail heurte le meuble avant d’être grand ouvert. Décalez le meuble, ' +
               'ou faites ouvrir la porte de l’autre côté depuis son menu.',
             severity: aLaMain ? 'alerte' : 'info',
             code: 'porte',
-            roomId: porte ? roomOf(porte) : undefined,
+            /*
+              LA PIÈCE DU MEUBLE, PAS CELLE DE LA PORTE : c'est lui qu'on
+              décale. Une porte relevée n'a pas de pièce à elle, et le repli
+              de `roomOf` rend la première du plan : la carte se rangeait au
+              salon, et l'appui l'y emmenait. Pour un meuble sans pièce non
+              plus, même repli : on l'écarte (''), et c'est sa place qui dit
+              la pièce. Hors de toutes, le constat va à « Plan ».
+            */
+            roomId: (meuble && pieceDuMeubleDansLePlan({ ...meuble, roomId: meuble.roomId ?? '' }, fige.parts)) || undefined,
           };
         },
       ),
