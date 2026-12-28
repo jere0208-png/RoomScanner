@@ -42,7 +42,7 @@ import {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
-import { dark, ombreBouton as ombreBoutonDouce, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, ombreBouton as ombreBoutonDouce, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { GlisserPourSupprimer } from '../components/GlisserPourSupprimer';
 import { BandeauAnnuler, useSuppressionDifferee } from '../components/BandeauAnnuler';
 import { Avatar } from '../components/Avatar';
@@ -229,7 +229,13 @@ export function HomeScreen() {
   const compte = useAccountStore((s) => s.compte);
   const pro = useAccountStore((s) => s.pro);
   const c = useTheme();
-  const sombre = c === dark;
+  /*
+    `estSombre(c)`, JAMAIS UNE COMPARAISON AVEC L'OBJET `dark` : dès qu'une
+    teinte d'accent est choisie, `paletteTeintee` rend une copie de la palette
+    sombre. L'égalité répondait alors « clair », et l'encre blanche du sombre
+    se posait sur les tuiles pastel du clair : 1,10 de contraste.
+  */
+  const sombre = estSombre(c);
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
   const teintes = sombre ? TEINTES_TUILES.sombre : TEINTES_TUILES.clair;
@@ -827,7 +833,7 @@ function Tuile({
   const appui = useRef(new Animated.Value(1)).current;
   const vers = (v: number) =>
     Animated.spring(appui, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
-  const pastille = c === dark ? 'rgba(255,255,255,0.14)' : '#FFFFFF';
+  const pastille = estSombre(c) ? 'rgba(255,255,255,0.14)' : '#FFFFFF';
   return (
     <Pressable
       accessibilityRole="button"
@@ -936,7 +942,7 @@ function CartePlan({
 }
 
 const getStyles = themedStyles((c: Palette) => {
-  const ombre = c === dark
+  const ombre = estSombre(c)
     ? {}
     : {
         shadowColor: '#101828',
@@ -1065,12 +1071,12 @@ const getStyles = themedStyles((c: Palette) => {
       justifyContent: 'center',
     },
     erreur: {
-      backgroundColor: c === dark ? '#3A1517' : '#FDECEC',
+      backgroundColor: estSombre(c) ? '#3A1517' : '#FDECEC',
       borderRadius: radius.md,
       padding: 14,
       marginTop: 14,
     },
-    erreurTexte: { color: c === dark ? '#F3A6A8' : '#A33A3E', fontSize: 13, lineHeight: 18 },
+    erreurTexte: { color: estSombre(c) ? '#F3A6A8' : '#A33A3E', fontSize: 13, lineHeight: 18 },
     erreurTitre: { fontWeight: '700', marginBottom: 2 },
     sectionLigne: {
       flexDirection: 'row',
@@ -1110,7 +1116,7 @@ const getStyles = themedStyles((c: Palette) => {
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    vignetteBrouillon: { backgroundColor: c === dark ? '#3A2F1A' : '#FBF1E0' },
+    vignetteBrouillon: { backgroundColor: estSombre(c) ? '#3A2F1A' : '#FBF1E0' },
     carteTextes: { flex: 1, minWidth: 0 },
     carteNom: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
     carteMeta: { color: c.inkSoft, fontSize: 12.5, marginTop: 3, lineHeight: 17 },

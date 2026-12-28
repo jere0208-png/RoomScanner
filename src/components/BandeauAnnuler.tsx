@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
-import { dark, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { annoncer, useLecteurDEcran } from '../ui/annoncer';
 
@@ -143,7 +143,7 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       gap: 18,
       maxWidth: '88%',
-      backgroundColor: c === dark ? '#2A303B' : '#1C2028',
+      backgroundColor: estSombre(c) ? '#2A303B' : '#1C2028',
       borderRadius: 999,
       paddingVertical: 12,
       paddingHorizontal: 20,

@@ -33,7 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { Bouton } from '../components/Bouton';
-import { dark, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useScanStore } from '../store/scanStore';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useAccountStore } from '../store/accountStore';
@@ -52,11 +52,11 @@ export function apparenceDuGenre(g: GenreMessage, c: Palette) {
     case 'nouveaute':
       return { mot: 'Nouveauté', icone: SOLAIRES.baguette, encre: c.blue, fond: c.blueSoft };
     case 'astuce':
-      return c === dark
+      return estSombre(c)
         ? { mot: 'Astuce', icone: SOLAIRES.etoile, encre: '#EFB45A', fond: '#3A2F1A' }
         : { mot: 'Astuce', icone: SOLAIRES.etoile, encre: '#B7791F', fond: '#FFF4DE' };
     case 'offre':
-      return c === dark
+      return estSombre(c)
         ? { mot: 'Offre', icone: SOLAIRES.etoile, encre: '#E2C17A', fond: '#3A311C' }
         : { mot: 'Offre', icone: SOLAIRES.etoile, encre: '#9A6B12', fond: '#F8EBCB' };
     default:
@@ -627,7 +627,7 @@ const getStyles = themedStyles((c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 18,
-      backgroundColor: c === dark ? '#2A303B' : '#1C2028',
+      backgroundColor: estSombre(c) ? '#2A303B' : '#1C2028',
       borderRadius: radius.pill,
       paddingVertical: 12,
       paddingHorizontal: 18,

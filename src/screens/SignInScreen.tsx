@@ -28,7 +28,7 @@ import { LightRibbon } from '../components/LightRibbon';
 import { useAccountStore } from '../store/accountStore';
 import { connexionWeb } from '../native/account';
 import { SERVEUR } from '../config/serveur';
-import { dark, useTheme, type Palette } from '../theme';
+import { estSombre, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
 
@@ -48,7 +48,7 @@ export function SignInScreen() {
   const c = useTheme();
   const s = themed(c);
   const { width: largeur } = useWindowDimensions();
-  const sombre = c === dark;
+  const sombre = estSombre(c);
   const connecter = useAccountStore((st) => st.connecter);
   const entrerEnInvite = useAccountStore((st) => st.entrerEnInvite);
   const connecterApple = useAccountStore((st) => st.connecterApple);
@@ -401,9 +401,9 @@ const themed = (c: Palette) =>
       charte d'à côté — et l'on prend celui qui tranche. C'est ce qu'on ne
       suivait qu'à moitié.
     */
-    btnApple: { backgroundColor: c === dark ? '#FFFFFF' : '#000000' },
+    btnApple: { backgroundColor: estSombre(c) ? '#FFFFFF' : '#000000' },
     btnAppleTexte: {
-      color: c === dark ? '#000000' : '#FFFFFF',
+      color: estSombre(c) ? '#000000' : '#FFFFFF',
       fontSize: 16,
       fontWeight: '700',
     },

@@ -32,7 +32,7 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { LogoMark } from './LogoMark';
-import { dark, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, themedStyles, useTheme, type Palette } from '../theme';
 
 /**
  * LA TAILLE DE L'INCRUSTATION, et son retrait — les mêmes qu'à l'accueil.
@@ -50,7 +50,7 @@ export function EcranChargement() {
   const c = useTheme();
   const styles = getStyles(c);
   /** Le fond est-il sombre ? C'est lui qui choisit le logotype. */
-  const sombre = c === dark;
+  const sombre = estSombre(c);
 
   return (
     <View style={styles.page}>

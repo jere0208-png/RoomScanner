@@ -44,7 +44,7 @@ import { pluriel } from '../ui/mots';
 import { useModeDiagnostic } from '../diagnostic/mode';
 import { useScanStore, type ThemePref } from '../store/scanStore';
 import { ouvrirConfidentialite } from './ConfidentialiteScreen';
-import { ombreBouton, dark, radius, shadowCard, useTheme, type Palette } from '../theme';
+import { ombreBouton, estSombre, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { ACCENTS } from '../ui/accents';
 import { ICONES } from '../ui/icone';
 import { alerte } from '../ui/alerte';
@@ -604,7 +604,7 @@ export function ProfilScreen() {
             <View style={s.teintes}>
               {ACCENTS.map((a) => {
                 const actif = accentPref === a.cle;
-                const teinte = c === dark ? a.sombre.blue : a.clair.blue;
+                const teinte = estSombre(c) ? a.sombre.blue : a.clair.blue;
                 return (
                   <Pressable
                     key={a.cle}
