@@ -1420,8 +1420,16 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   catScroll: { maxHeight: 380 },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  /*
+    TROIS PAR RANGÉE, QUEL QUE SOIT L'IPHONE — tournée des testeurs. À
+    largeur fixe, un écran de 375 n'en logeait que deux et laissait un vide
+    de la taille d'un meuble. La vignette prend sa part de la rangée ; le
+    plancher garde le dessin entier sur les plus petits écrans, qui passent
+    alors à deux colonnes.
+  */
   catCard: {
-    width: 92,
+    width: '31%',
+    minWidth: 84,
     alignItems: 'center',
     backgroundColor: c.surface,
     borderRadius: radius.md,

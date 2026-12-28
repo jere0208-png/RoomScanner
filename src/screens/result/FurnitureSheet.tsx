@@ -435,7 +435,13 @@ function TuileMeuble({
       ]}
       {...pan.panHandlers}>
       <FurnitureThumb item={item} />
-      <Text style={styles.catName} numberOfLines={1}>
+      {/*
+        LE NOM EN ENTIER — quatre noms sur dix étaient coupés : « Armoire
+        2 por… » et « Armoire 3 por… » se confondaient. Deux lignes plutôt
+        qu'un texte rétréci, qui deviendrait illisible sur les plus longs ;
+        la rangée étire ses vignettes à la même hauteur.
+      */}
+      <Text style={styles.catName} numberOfLines={2}>
         {item.label}
       </Text>
       <Text style={styles.catDims}>
