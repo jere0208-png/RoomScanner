@@ -3564,27 +3564,50 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     posée dans le bureau ; le PDF, lui, écrit la face de la pièce où il
     écrit. La pièce du côté de la cote donne sa face.
   */
-  const longueurDuCote = useCallback(
-    (w: WallSeg, pose: { x: number; y: number } | undefined) => {
-      const tout = longueurs.get(w.id);
-      if (!pose || !mapping) return tout;
+  const pieceDuCote = useCallback(
+    // `t` : où l'on regarde le long du mur — son milieu, ou celui d'un tronçon.
+    (w: WallSeg, pose: { x: number; y: number } | undefined, t = 0.5) => {
+      if (!pose || !mapping) return undefined;
       const siennes = parts.filter((pp) => pp.surface?.nu && pp.walls.some((x) => x.id === w.id));
-      if (siennes.length < 2) return tout;
+      if (siennes.length < 2) return undefined;
       const L = segLength(w);
-      if (L < 1e-6) return tout;
+      if (L < 1e-6) return undefined;
       const a = mapping.toPx(w.a);
       const b = mapping.toPx(w.b);
       const cote = (q: { x: number; y: number }) => Math.sign((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x));
       const sens = cote(pose);
-      const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+      const m = { x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t };
       const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
       const sonde = (s: number) => mapping.toPx({ x: m.x + n.x * s * 0.3, z: m.z + n.z * s * 0.3 });
       const sondeDuSens = cote(sonde(1)) === sens ? 1 : -1;
       const pt = { x: m.x + n.x * sondeDuSens * 0.3, z: m.z + n.z * sondeDuSens * 0.3 };
-      const laSienne = siennes.find((pp) => insidePoly(pt, pp.surface!.nu!));
+      return siennes.find((pp) => insidePoly(pt, pp.surface!.nu!));
+    },
+    [mapping, parts],
+  );
+  const longueurDuCote = useCallback(
+    (w: WallSeg, pose: { x: number; y: number } | undefined) => {
+      const tout = longueurs.get(w.id);
+      const laSienne = pieceDuCote(w, pose);
       return laSienne ? longueurCotee(walls, w, [laSienne]) : tout;
     },
-    [longueurs, mapping, parts, walls],
+    [longueurs, pieceDuCote, walls],
+  );
+  /*
+    ET SES TRONÇONS AUSSI — banc navigateur : « 0,40 » du coin à la porte,
+    écrit dans l'Entrée où le mètre lit 0,33. Les tronçons se comptaient sur
+    la plus longue des deux faces, et la chaîne de l'Entrée faisait 1,80 sous
+    une pièce de 1,73.
+  */
+  const longueurDuTroncon = useCallback(
+    (w: WallSeg, ri: number, pose: { x: number; y: number } | undefined) => {
+      const run = runsAuNu.get(w.id)?.[ri];
+      if (!run) return 0;
+      const laSienne = pieceDuCote(w, pose, (run.t0 + run.t1) / 2);
+      // Un tronçon hors de la face retenue y vaudrait zéro : il garde la sienne.
+      return (laSienne && wallRunsAuNu(walls, w, openings, [laSienne])[ri]?.length) || run.length;
+    },
+    [runsAuNu, pieceDuCote, walls, openings],
   );
 
   /*
@@ -4020,7 +4043,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 if (!pose) return null;
                 const px = pose.x;
                 const py = pose.y;
-                const texte = run.length.toFixed(2).replace('.', ',');
+                const texte = longueurDuTroncon(w, ri, pose).toFixed(2).replace('.', ',');
                 const p = plaqueDeCote(texte, 9.5);
                 return (
                   <G key={`run-${w.id}-${ri}`} opacity={detail}>
@@ -4062,7 +4085,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           ))}
       </>
     );
-  }, [showMeasures, detail, walls, runsAuNu, mapping, cotesArbitrees, c]);
+  }, [showMeasures, detail, walls, runsAuNu, longueurDuTroncon, mapping, cotesArbitrees, c]);
 
   const coucheDesBaies = useMemo(() => {
     if (!mapping) return null;
