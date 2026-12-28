@@ -222,6 +222,34 @@ export interface CadragePlan {
 }
 
 /**
+ * LA BANDE OÙ LE PLAN SE CADRE, entre les pastilles du haut et les outils du
+ * bas. Un cadre trop bas pour ses marges les ignore : on préfère un plan
+ * lisible derrière un bouton à un plan minuscule.
+ */
+function bandeDuPlan(h: number, marges?: { haut: number; bas: number }): { haut: number; utile: number } {
+  const haut = marges?.haut ?? 0;
+  const utile = h - haut - (marges?.bas ?? 0);
+  return utile < h * 0.5 ? { haut: 0, utile: h } : { haut, utile };
+}
+
+/**
+ * AUTOUR DE QUOI LE PLAN TOURNE : son propre centre, compté depuis le milieu
+ * du cadre (négatif : au-dessus).
+ *
+ * Banc navigateur : un relevé aux murs de biais s'ouvrait 24 à 33 points à
+ * côté du centre, et le retour de la 3D après une rotation sortait le plan
+ * de l'écran. Avec 48 points de marge en haut et 170 en bas, il se centre 61
+ * points au-dessus du milieu du cadre — mais tournait et zoomait autour de ce
+ * milieu, et décrivait donc un arc. Le cadrage (`mapping`), le pincement et
+ * la couche native prennent CE pivot-ci : qu'un seul l'oublie, et le plan
+ * fuit sous les doigts ou saute au lâcher (`plantourne.test.tsx`).
+ */
+function pivotDuPlan(h: number, marges?: { haut: number; bas: number }): number {
+  const { haut, utile } = bandeDuPlan(h, marges);
+  return haut + utile / 2 - h / 2;
+}
+
+/**
  * CE QUE LA COUCHE DOIT PORTER POUR MENER D'UN CADRAGE À L'AUTRE.
  *
  * Pendant un geste, le dessin reste peint au cadrage de la PRISE et c'est
@@ -243,18 +271,23 @@ export interface CadragePlan {
  * La formule tient en une ligne : la couche agrandit et tourne autour du
  * centre de la vue, puis translate ; il faut donc DÉFAIRE ce que
  * l'agrandissement a fait subir à l'ancien décalage, et poser le nouveau.
+ *
+ * `pivot` : de combien le plan tourne plus bas que le centre de la vue (voir
+ * `pivotDuPlan`). La couche native, elle, tourne toujours autour du centre :
+ * l'écart entre les deux se défait avec l'ancien décalage.
  */
 export function transformeDuGeste(
   prise: CadragePlan,
   vise: CadragePlan,
+  pivot = 0,
 ): { tx: number; ty: number; ech: number; rot: number } {
   const ech = vise.zoom / prise.zoom;
   const rot = vise.rot - prise.rot;
   const cos = Math.cos(rot);
   const sin = Math.sin(rot);
   return {
-    tx: vise.ox - ech * (prise.ox * cos - prise.oy * sin),
-    ty: vise.oy - ech * (prise.ox * sin + prise.oy * cos),
+    tx: vise.ox - ech * (prise.ox * cos - (prise.oy + pivot) * sin),
+    ty: vise.oy + pivot - ech * (prise.ox * sin + (prise.oy + pivot) * cos),
     ech,
     rot,
   };
@@ -1192,6 +1225,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const dernierToucher = useRef<{ x: number; y: number } | null>(null);
   /** Le coin du cadre du plan dans la fenêtre (px) : voir le pincement. */
   const origineDuCadre = useRef({ x: 0, y: 0 });
+  /** Le pivot du plan (`pivotDuPlan`), pour le geste qui vit dans un `useRef`. */
+  const pivotRef = useRef(0);
   /** Plusieurs choses sous le doigt : la carte qui demande laquelle. */
   const [choixSousLeDoigt, setChoixSousLeDoigt] = useState<{
     x: number;
@@ -1733,7 +1768,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             le point du plan pris entre les deux doigts doit RESTER entre
             les deux doigts — c'est tout ce que la main attend d'un
             pincement. Le cadrage, lui, agrandit et tourne autour du centre
-            de la vue décalé (`C + o`) ; on n'y ajoutait que la course du
+            du plan décalé (`C + o`) ; on n'y ajoutait que la course du
             milieu des doigts. Le point sous les doigts fuyait donc de
             `(échelle − 1) × sa distance à ce centre` : trois à cinq points
             au banc pour un petit geste, cent cinquante pour un zoom ×2
@@ -1751,7 +1786,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const k = zoom / base.v.zoom;
           const org = origineDuCadre.current;
           const cx = layoutRef.current.w / 2;
-          const cy = layoutRef.current.h / 2;
+          const cy = layoutRef.current.h / 2 + pivotRef.current;
           const ux = cx + base.v.ox - (base.mx0 - org.x);
           const uy = cy + base.v.oy - (base.my0 - org.y);
           const ct = Math.cos(twist);
@@ -1772,7 +1807,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             doigt se posait ou se levait, et revenait au lâcher — la vidéo
             du patron, images 311 à 318.
           */
-          poserLaCouche(transformeDuGeste(viewRef.current, vueVive.current));
+          poserLaCouche(transformeDuGeste(viewRef.current, vueVive.current, pivotRef.current));
         } else if (recalageVif.current) {
           /*
             EN RECALAGE, LE DOIGT DÉPLACE L'ÉTAGE, PAS LA VUE.
@@ -1799,7 +1834,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             oy: base.v.oy + (g.dy - base.dy0),
           };
           // Depuis le dessin, comme le pincement : voir plus haut.
-          poserLaCouche(transformeDuGeste(viewRef.current, vueVive.current));
+          poserLaCouche(transformeDuGeste(viewRef.current, vueVive.current, pivotRef.current));
         }
       },
     }),
@@ -1857,13 +1892,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     onRecadreur(recadre ? null : recadrer);
     return () => onRecadreur(null);
   }, [onRecadreur, recadre, recadrer]);
+  const pivot = pivotDuPlan(layout.h, marges);
+  pivotRef.current = pivot;
   const baseMapping = useMemo(() => {
     if (layout.w === 0 || layout.h === 0) return null;
-    const haut = marges?.haut ?? 0;
-    const utile = layout.h - haut - (marges?.bas ?? 0);
-    if (utile < layout.h * 0.5) {
-      return makeMapping(bounds([...walls, ...(filigrane ?? [])]), layout.w, layout.h, 40, plafondDEchelle);
-    }
+    const { haut, utile } = bandeDuPlan(layout.h, marges);
     const m = makeMapping(bounds([...walls, ...(filigrane ?? [])]), layout.w, utile, 40, plafondDEchelle);
     return {
       ...m,
@@ -1880,7 +1913,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const mapping = useMemo(() => {
     if (!baseMapping) return null;
     const cx = layout.w / 2;
-    const cy = layout.h / 2;
+    const cy = layout.h / 2 + pivot;
     const cos = Math.cos(view.rot);
     const sin = Math.sin(view.rot);
     const scale = baseMapping.scale * view.zoom;
@@ -1909,7 +1942,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         return baseMapping.toMeters({ x: ux, y: uy });
       },
     };
-  }, [baseMapping, view, layout]);
+  }, [baseMapping, view, layout, pivot]);
   const grille = useMemo(() => {
     if (!showGrille || !mapping || walls.length === 0) return null;
     const b = bounds(walls);
