@@ -375,15 +375,24 @@ export function BilanDuReleveCarte({
     [bilan.fenetres, bilan.fenetres > 1 ? 'fenêtres' : 'fenêtre', 'volets', c.sky],
     [bilan.meubles, bilan.meubles > 1 ? 'meubles' : 'meuble', 'meubles', c.green],
   ];
-  // Le critère le plus faible : c'est lui que le conseil relève.
+  // La part de chaque critère : elle remplit sa jauge.
   const parts = bilan.criteres.map((x) => x.points / Math.max(1, x.sur));
   /*
     LA PIÈCE VUE PAR LA PORTE PASSE DEVANT LE BARÈME. Ce n'est pas un
     critère de la note : la bulle ne désigne alors aucune jauge.
+
+    SINON, LA BULLE DÉSIGNE CE DONT ELLE PARLE : le bilan dit quel critère il
+    conseille. Le chercher ici par la plus petite proportion montrait
+    « Couleur des murs » (0 sur 2) sous un conseil sur le plafond (0 sur 6).
+    Ce calcul ne sert plus qu'à un bilan qui ne porte pas la clé.
   */
   const conseil = bilan.conseilPrioritaire ?? bilan.conseil;
   const faible =
-    bilan.conseil && !bilan.conseilPrioritaire ? parts.reduce((m, p, i) => (p < parts[m] ? i : m), 0) : -1;
+    !bilan.conseil || bilan.conseilPrioritaire
+      ? -1
+      : bilan.cleDuConseil
+      ? bilan.criteres.findIndex((x) => x.cle === bilan.cleDuConseil)
+      : parts.reduce((m, p, i) => (p < parts[m] ? i : m), 0);
   /*
     LA PASTILLE DIT CE QU'ON VIENT DE FAIRE — le premier plan se fête ici
     (le bandeau passait sous la fenêtre), un étage dit son nom, un passage

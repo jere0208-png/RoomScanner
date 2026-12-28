@@ -68,6 +68,14 @@ export interface BilanDuReleve {
   criteres: CritereDuBilan[];
   /** Le geste qui relèverait le critère le plus faible ; rien si tout est bon. */
   conseil: string | null;
+  /**
+   * LE CRITÈRE DONT PARLE LE CONSEIL — tournée des testeurs : « Levez le
+   * téléphone vers le plafond », et la bulle désignait « Couleur des murs ».
+   * La carte cherchait de son côté le critère le plus faible, en PROPORTION,
+   * quand le conseil suit les POINTS perdus. Une seule réponse, rendue ici.
+   * Facultatif : un bilan composé à la main peut ne pas le dire.
+   */
+  cleDuConseil?: CleDuCritere | null;
 }
 
 const BAREME: Record<
@@ -189,9 +197,9 @@ export function bilanDuReleve(e: {
   const faible = [...criteres].sort(
     (a, b) => b.sur - b.points - (a.sur - a.points),
   )[0];
-  const conseil =
+  const cleDuConseil =
     faible && faible.sur - faible.points >= Math.max(3, faible.sur * 0.3)
-      ? BAREME[faible.cle].conseil
+      ? faible.cle
       : null;
   return {
     pieces,
@@ -213,6 +221,7 @@ export function bilanDuReleve(e: {
         ? 'Bon'
         : 'À compléter',
     criteres,
-    conseil,
+    conseil: cleDuConseil && BAREME[cleDuConseil].conseil,
+    cleDuConseil,
   };
 }
