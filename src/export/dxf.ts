@@ -526,10 +526,6 @@ export function buildDxf(plan: PlanPourDxf): string {
     .filter((x): x is Pt[] => !!x && x.length >= 3);
   const dansUnePiece = (q: Pt) => contoursDesPieces.some((c) => dansLeContour(q, c));
   for (const w of plan.walls) {
-    // La cote du plan : au nu pour un mur dessiné (revue « Léa »).
-    // Avec ses pièces : la face d'un pan coupé (revue « Claire »).
-    const L = longueurCotee(plan.walls, w, decoupage);
-    if (L < 0.2) continue;
     const lax = segLength(w);
     if (lax < 1e-6) continue;
     const u = { x: (w.b.x - w.a.x) / lax, z: (w.b.z - w.a.z) / lax };
@@ -546,10 +542,29 @@ export function buildDxf(plan: PlanPourDxf): string {
     // d'un côté (voir `facesDesMurs`).
     const faces = demiFacesDe(plan.walls, w);
     const e = sgn > 0 ? faces.plus : faces.moins;
+    /*
+      LA COTE DE LA FACE OÙ ELLE SE TRACE, comme au PDF. Un refend borde deux
+      pièces, et ses deux faces n'ont pas la même longueur quand l'une bute sur
+      une cloison que l'autre dépasse. Avec toutes ses pièces, `longueurCotee`
+      rend la plus longue : l'entrée de l'exemple se cotait 1,80 pour 1,73, sa
+      ligne finissant dans la maçonnerie. On ne lui donne que la pièce lue juste
+      devant la face — à 3 cm, pas à la place de la cote : derrière un placard
+      peu profond, celle-ci tombe déjà chez le voisin. Sans pièce de ce côté
+      (un mur coté dehors), toutes, comme avant.
+    */
+    const devant = { x: mil.x + n.x * (e + 0.03), z: mil.z + n.z * (e + 0.03) };
+    const ici = decoupage.filter(
+      (x) => x.walls.some((m) => m.id === w.id) && dansLeContour(devant, x.surface?.pts ?? []),
+    );
+    const sesPieces = ici.length > 0 ? ici : decoupage;
+    // La cote du plan : au nu pour un mur dessiné (revue « Léa »).
+    // Avec sa pièce : la face d'un pan coupé (revue « Claire »).
+    const L = longueurCotee(plan.walls, w, sesPieces);
+    if (L < 0.2) continue;
     // De nu à nu : les bornes de la cote elle-même (`bornesAuNu`), comme le
     // PDF — un refend vu des deux faces ou un pan coupé ne reculent pas d'une
     // demi-épaisseur forfaitaire.
-    const { s0, s1 } = bornesAuNu(plan.walls, w, decoupage);
+    const { s0, s1 } = bornesAuNu(plan.walls, w, sesPieces);
     const sMil = (s0 + s1) / 2;
     const D = e + 0.3;
     const sur = (s: number, k: number): Pt => ({ x: w.a.x + u.x * s + n.x * k, z: w.a.z + u.z * s + n.z * k });
