@@ -1,0 +1,11 @@
+{
+  "name": "echoplan-essai-web",
+  "private": true,
+  "description": "L'app EchoPlan dans un navigateur au format iPhone, pour les agents testeurs. Rien d'ici n'entre dans l'app livree.",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "react-dom": "19.2.3",
+    "react-native-web": "0.21.2"
+  }
+}

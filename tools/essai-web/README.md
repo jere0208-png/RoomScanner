@@ -1,0 +1,35 @@
+# L'iPhone des agents
+
+La VRAIE app (mêmes sources, mêmes écrans, mêmes gestes) dans un navigateur au format iPhone, sans Mac ni simulateur. Rien de ce dossier n'entre dans l'app livrée.
+
+```
+cd tools/essai-web && npm ci --ignore-scripts     # une fois
+```
+
+```js
+const { ouvrir } = require('<dépôt>/tools/essai-web/iphone');
+(async () => {
+  const t = await ouvrir({ sortie: '/mon/dossier', exemple: true });
+  try {
+    await t.toucher('Édition');
+    await t.photo('edition');
+    console.log(await t.lire());   // textes et boutons (B), avec leur place [x,y,largeur,hauteur]
+  } finally { await t.fermer(); }  // imprime les erreurs de console
+})();
+```
+
+**Options** : `exemple` (ouvre l'appartement exemple), `vierge` (toute première ouverture), `elec` (mode électricité), `pro` (abonné), `theme: 'dark'`, `taille: { width: 375, height: 667 }`, `nettete: 2`, `scan: 't2' | 'studio' | 'l' | 'absent' | 'refus' | 'echec'`.
+
+**Gestes** : `toucher(nom)`, `taper(x,y)`, `appuiLong(x,y)`, `glisser(x1,y1,x2,y2)`, `pincer(x,y,de,a,ms,pouceFixe)`, `ecrire(champ,texte)`, `scanner()` (relevé simulé complet). **Regarder** : `photo(nom)`, `lire()`, `etat('scan' | 'compte' | 'usage', s => …)`, `fichiers(dossier)` (ce qui est parti au partage), `page` (la page Playwright).
+
+L'app se rebâtit seule quand les sources changent. Internet est coupé et l'adresse du serveur vidée : aucun essai ne touche les vrais comptes.
+
+## Écarts connus avec l'iPhone — ne pas les signaler
+
+- 3D et visite : moteur de secours en SVG, pas SceneKit. Beauté, ombres, fluidité : injugeables ici.
+- Police voisine de celle d'Apple : largeurs différentes de 2 à 3 %. Un texte coupé d'un cheveu se revérifie.
+- Caméra du scan : fond uni. Réalité augmentée, vibrations, laser, boussole, photos : absents.
+- Clavier : un simple rectangle gris de la bonne hauteur.
+- Achats, connexion Apple ou Google, lecture d'un plan papier, compte en ligne : non branchés.
+- Aperçus du dossier PDF : parfois remplacés par le sommaire dessiné. Le PDF, lui, est le vrai (`t.fichiers`).
+- Image du plan : fichier vide (la capture d'écran est native).

@@ -1629,7 +1629,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // meuble, jamais au plan. Sans cette exception, le plan se déplaçait
       // sous le doigt et le meuble ne bougeait pas d'un pouce.
       onMoveShouldSetPanResponder: (e, g) => {
-        if (!estUnGlissement(g.dx, g.dy)) return false;
+        /*
+          DEUX DOIGTS, C'EST TOUJOURS LE PLAN. Le glissement se mesure au
+          milieu des doigts : écartés d'autant, ce milieu ne bouge pas, le
+          zoom ne partait pas et le lâcher ouvrait la fiche de la pièce
+          (voir `pincementsymetrique.test.tsx`).
+        */
+        if (doigtsDe(e).length < 2 && !estUnGlissement(g.dx, g.dy)) return false;
         /*
           PENDANT QU'ON TIRE UNE PIECE, LE PLAN NE BOUGE PAS.
 

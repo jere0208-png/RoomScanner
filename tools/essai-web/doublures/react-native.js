@@ -1,0 +1,80 @@
+/**
+ * React Native dans le navigateur : react-native-web, plus ce qui lui manque
+ * pour que l'app croie tourner sur un iPhone.
+ */
+import { UIManager as UIWeb, Text as TexteWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
+import React from 'react';
+import { unstable_createElement as creer } from 'react-native-web';
+import useResponderEvents from 'react-native-web/dist/modules/useResponderEvents';
+import { natifs, vueNative } from './natif.js';
+export * from 'react-native-web';
+
+/**
+ * LE DOIGT SUR LE DESSIN. react-native-web ne branche les gestes que sur ses
+ * vues : un mur ou un meuble (tracés SVG) restait sourd. On branche ici les
+ * mêmes gestes sur chaque tracé, sans le clic du navigateur, qui doublerait.
+ */
+const GESTE = /^on(StartShould|MoveShould|Responder|ScrollShould|SelectionChangeShould)/;
+const INCONNUES = ['delayLongPress', 'delayPressIn', 'delayPressOut', 'collapsable', 'accessibilityElementsHidden', 'importantForAccessibility', 'accessible', 'accessibilityViewIsModal', 'accessibilityActions', 'onAccessibilityAction', 'hitSlop', 'onPressIn', 'onPressOut', 'onLongPress', 'onLayout', 'vectorEffect'];
+const Trace = ({ tag, props }) => {
+  const noeud = React.useRef(null); const gestes = {}, reste = {};
+  for (const k in props) { if (GESTE.test(k)) gestes[k] = props[k]; else if (!INCONNUES.includes(k)) reste[k] = props[k]; }
+  useResponderEvents(noeud, gestes);
+  const donner = props.ref; delete reste.onClick;
+  if (reste['transform-origin'] != null) { reste.transformOrigin = reste['transform-origin']; delete reste['transform-origin']; }
+  reste.ref = React.useCallback((n) => { noeud.current = n; if (typeof donner === 'function') donner(n); else if (donner) donner.current = n; }, [donner]);
+  return creer(tag, reste);
+};
+const SVG = new Set('svg g path rect circle ellipse line polygon polyline text tspan textPath image use'.split(' '));
+export const unstable_createElement = (tag, props, o) => (SVG.has(tag) ? React.createElement(Trace, { tag, props }) : creer(tag, props, o));
+
+/** `adjustsFontSizeToFit` : iOS rétrécit le texte jusqu'à ce qu'il tienne ; le navigateur, non. */
+export const Text = React.forwardRef(function Text({ adjustsFontSizeToFit, minimumFontScale = 0.3, ...p }, ref) {
+  const n = React.useRef(null);
+  React.useLayoutEffect(() => { const e = n.current; if (!e || !adjustsFontSizeToFit) return;
+    e.style.fontSize = ''; const plein = parseFloat(getComputedStyle(e).fontSize);
+    for (let k = 1; k > minimumFontScale && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2); k -= 0.04) e.style.fontSize = plein * k + 'px'; });
+  return React.createElement(TexteWeb, { ...p, ref: (x) => { n.current = x; if (typeof ref === 'function') ref(x); else if (ref) ref.current = x; } });
+});
+
+export const Platform = { ...PlatformWeb, OS: 'ios', Version: '26.0', isPad: false, isTV: false,
+  select: (o) => ('ios' in o ? o.ios : 'native' in o ? o.native : o.default) };
+export const StyleSheet = Object.assign(Object.create(SS), SS, {
+  absoluteFillObject: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  create: SS.create, flatten: SS.flatten, compose: SS.compose, hairlineWidth: 0.5,
+});
+export const NativeModules = natifs;
+export const requireNativeComponent = (nom) => vueNative(nom);
+export const UIManager = { ...UIWeb, getViewManagerConfig: () => undefined };
+export const TurboModuleRegistry = { get: () => null, getEnforcing: () => ({}) };
+export class NativeEventEmitter {
+  constructor(m) { this.m = m && m.__bus ? m : null; }
+  addListener(n, f) { return this.m ? this.m.__bus.ecouter(n, f) : { remove() {} }; }
+  removeAllListeners() {}
+  emit() {}
+}
+
+/** LE CLAVIER D'IOS : il prend le bas de l'écran dès qu'un champ a la main, et l'app l'apprend. */
+const HAUT = 336, ecoutes = new Map(); let sorti = false;
+const cadre = () => ({ screenX: 0, screenY: innerHeight - HAUT, width: innerWidth, height: HAUT });
+const dire = (n) => { const bas = { screenX: 0, screenY: innerHeight, width: innerWidth, height: 0 };
+  const e = { duration: 250, easing: 'keyboard', startCoordinates: sorti ? bas : cadre(), endCoordinates: sorti ? cadre() : bas };
+  (ecoutes.get(n) || []).forEach((g) => g(e)); };
+const dessin = document.createElement('div'); dessin.id = 'clavier'; dessin.textContent = 'clavier';
+dessin.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${HAUT}px;background:#d1d4db;color:#666;display:none;align-items:center;justify-content:center;font:15px sans-serif;z-index:99999`;
+document.body.appendChild(dessin);
+dessin.addEventListener('pointerdown', (e) => e.preventDefault());
+const mettre = (v) => { if (v === sorti) return; sorti = v; dessin.style.display = v ? 'flex' : 'none';
+  const k = v ? 'Show' : 'Hide'; dire('keyboardWill' + k); dire('keyboardWillChangeFrame'); setTimeout(() => dire('keyboardDid' + k), 250); };
+const champ = (e) => e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.type !== 'checkbox';
+document.addEventListener('focusin', (e) => { if (champ(e.target)) mettre(true); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!champ(document.activeElement)) mettre(false); }, 30));
+export const Keyboard = {
+  addListener(n, g) { if (!ecoutes.has(n)) ecoutes.set(n, new Set()); ecoutes.get(n).add(g); return { remove: () => ecoutes.get(n).delete(g) }; },
+  removeAllListeners(n) { ecoutes.delete(n); }, dismiss() { document.activeElement && document.activeElement.blur(); },
+  isVisible: () => sorti, metrics: () => (sorti ? cadre() : undefined), scheduleLayoutAnimation() {},
+};
+
+/** Sur iPhone, l'évènement de toucher porte lui-même la place du doigt ; le navigateur la range dans la liste. */
+for (const [k, lire] of [['pageX', (t) => t.pageX], ['pageY', (t) => t.pageY], ['locationX', (t, r) => t.clientX - r.left], ['locationY', (t, r) => t.clientY - r.top]])
+  Object.defineProperty(TouchEvent.prototype, k, { configurable: true, get() { const t = this.changedTouches[0]; return t ? lire(t, t.target.getBoundingClientRect()) : 0; } });
