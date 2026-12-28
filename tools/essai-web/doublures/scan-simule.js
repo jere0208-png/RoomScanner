@@ -53,7 +53,7 @@ export function scanner(bus, q) {
     startRoomScan: async () => { pause = false; jouer(); }, startAdditionalScan: async () => { pause = false; jouer(); },
     pauseRoomScan() { pause = true; }, resumeRoomScan() { pause = false; }, abandonRoomScan() { clearInterval(minuterie); },
     stopRoomScan: async () => { clearInterval(minuterie); await new Promise((f) => setTimeout(f, 900)); const r = releve(cas);
-      return { ...r, modelPath: '', passages: 1, energie: { secondes: 48, batterie: 0.02, thermique: 'nominal' } }; },
+      return { ...r, modelPath: '', passages: 1, energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
     setTorch: async (on) => on, poserAuViseur: async () => false, configurerPose: oui, choisirAuViseur() {}, retirerDerniereAncre: async () => false,
   };
 }

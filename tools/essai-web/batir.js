@@ -7,6 +7,8 @@ const alias = { 'react-native': D('react-native.js'), 'react-native-view-shot': 
 const greffe = { name: 'echoplan', setup(b) {
   b.onResolve({ filter: /^react-native(-view-shot|-room-scan|-safe-area-context)?$/ }, (a) => ({ path: alias[a.path] }));
   b.onResolve({ filter: /^react-native\/Libraries\// }, () => ({ path: D('vide.js') }));
+  // Un tracé devenu touchable après sa création (portes et fenêtres à l'entrée en édition) : l'iPhone le voit, la version web non.
+  b.onLoad({ filter: /react-native-svg\/.*\/web\/WebShape\.(js|ts)$/ }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8').replace('if (hasTouchableProperty(props))', 'if (true)'), loader: a.path.endsWith('ts') ? 'ts' : 'js' }));
   // Une image : ce que Metro rend, avec sa vraie taille.
   b.onLoad({ filter: /\.(png|jpg)$/ }, (a) => {
     const x = fs.readFileSync(a.path); let w = 0, h = 0;
@@ -33,7 +35,7 @@ async function batir() {
   // Écrit à côté puis renommé : un autre agent peut être en train de lire.
   for (const f of r.outputFiles) { const t = `${f.path}.${process.pid}`; fs.writeFileSync(t, f.contents); fs.renameSync(t, f.path); }
   fs.writeFileSync(path.join(sortie, 'index.html'), `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>EchoPlan (essai)</title>
-<style>html,body,#app{height:100%;margin:0}body{overflow:hidden;font-family:-apple-system,Inter,sans-serif}#app{display:flex}svg{flex-shrink:0}*{touch-action:pan-x pan-y}[data-toile],svg,svg *{touch-action:none}</style></head><body><div id="app"></div><script src="app.js"></script></body></html>`);
+<style>html,body,#app{height:100%;margin:0}body{overflow:hidden;font-family:-apple-system,Inter,sans-serif}#app{display:flex}input,textarea{min-width:0}svg{flex-shrink:0}*{touch-action:pan-x pan-y}[data-toile],svg,svg *{touch-action:none}</style></head><body><div id="app"></div><script src="app.js"></script></body></html>`);
   return r;
 }
 module.exports = { batir, batirSiBesoin, DIST: path.join(ICI, 'dist') };

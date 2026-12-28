@@ -78,3 +78,15 @@ export const Keyboard = {
 /** Sur iPhone, l'évènement de toucher porte lui-même la place du doigt ; le navigateur la range dans la liste. */
 for (const [k, lire] of [['pageX', (t) => t.pageX], ['pageY', (t) => t.pageY], ['locationX', (t, r) => t.clientX - r.left], ['locationY', (t, r) => t.clientY - r.top]])
   Object.defineProperty(TouchEvent.prototype, k, { configurable: true, get() { const t = this.changedTouches[0]; return t ? lire(t, t.target.getBoundingClientRect()) : 0; } });
+/** Et la liste des doigts y est un vrai tableau. */
+for (const f of ['map', 'filter', 'some', 'find', 'reduce', 'slice', 'every', 'findIndex']) if (!TouchList.prototype[f]) TouchList.prototype[f] = Array.prototype[f];
+
+/**
+ * Le clic que le navigateur fabrique au lâcher tombe sur ce qui est là À CET INSTANT : la feuille
+ * qui vient de s'ouvrir, qu'il refermait. L'iPhone n'en envoie pas : on le garde seulement s'il
+ * vise le bouton que le doigt avait pris.
+ */
+const bouton = (n) => (n && n.closest ? n.closest('button,a,input,textarea,[role=button],[role=switch],[role=tab],[tabindex]') : null);
+let pris = null;
+window.addEventListener('touchstart', (e) => { pris = { b: bouton(e.target), t: Date.now() }; }, true);
+window.addEventListener('click', (e) => { const b = bouton(e.target); if (e.detail && pris && Date.now() - pris.t < 3000 && b && b !== pris.b && !(pris.b && !pris.b.isConnected)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);

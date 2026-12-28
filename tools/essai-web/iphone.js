@@ -50,7 +50,8 @@ async function ouvrir(o = {}) {
   const t = { page: p, erreurs, reseau, attendre,
     /** Touche un libellé (accessibilité d'abord, texte ensuite), comme un vrai doigt. */
     async toucher(nom, pause = 700) { const l = await cible(nom); await l.scrollIntoViewIfNeeded().catch(() => {}); const b = await l.boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, pause); },
-    async taper(x, y, pause = 700) { await doigt('touchStart', [[x, y]]); await attendre(60); await doigt('touchEnd', []); await attendre(pause); },
+    /** 110 ms : la durée d'un vrai appui. En dessous de 90, la version web des tracés SVG ne répond pas. */
+    async taper(x, y, pause = 700) { await doigt('touchStart', [[x, y]]); await attendre(110); await doigt('touchEnd', []); await attendre(pause); },
     async appuiLong(x, y, ms = 700) { await doigt('touchStart', [[x, y]]); await attendre(ms); await doigt('touchEnd', []); await attendre(500); },
     async glisser(x1, y1, x2, y2, ms = 350) { await doigt('touchStart', [[x1, y1]]); const k = 14; for (let i = 1; i <= k; i++) { await attendre(ms / k); await doigt('touchMove', [[x1 + ((x2 - x1) * i) / k, y1 + ((y2 - y1) * i) / k]]); } await doigt('touchEnd', []); await attendre(600); },
     /** Deux doigts autour de (x, y) ; `pouceFixe` : seul l'index bouge. */
