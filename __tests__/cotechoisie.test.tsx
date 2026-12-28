@@ -5,6 +5,8 @@
  *   — le mur nord choisi écrivait « 5,00 m » par-dessus « 4,93 m » : le mur
  *     repassait au-dessus du voile avec sa longueur d'axe, au milieu, sans
  *     connaître la cote au nu déjà posée ni sa place ;
+ *   — un RETOUR choisi (le trumeau entre deux fenêtres) écrivait « 0,90 m »
+ *     sur ce même « 4,93 m » ;
  *
  * Sa sœur, la cote d'un tronçon de refend : `troncondanssapiece.test.tsx`.
  */
@@ -16,7 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
-import { Text as SvgText } from 'react-native-svg';
+import { Polygon, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor, type VuePlan } from '../src/components/FloorplanEditor';
 import { encombrement } from '../src/geometry/cotes';
@@ -138,5 +140,35 @@ describe('le mur choisi', () => {
       expect(`${w.id} ${neuves.length > 1 ? neuves.join(' ') : ''}`).toBe(`${w.id} `);
       expect(neuves).not.toContain('5,00 m');
     }
+  });
+});
+
+describe('le retour choisi', () => {
+  it('écrit sa longueur à côté des autres cotes, pas dessus', () => {
+    const fautes: string[] = [];
+    let essais = 0;
+    let repassees = 0;
+    for (const [nom, vue] of [['loin', DE_LOIN], ['près', DE_PRES]] as const) {
+      const t = monter(vue);
+      const avant = cotes(t).length;
+      const retours = () => t.root.findAllByType(Polygon).filter((p) => typeof p.props.onLongPress === 'function');
+      for (let i = 0; i < retours().length; i++) {
+        act(() => retours()[i].props.onPress());
+        const apres = cotes(t);
+        expect(apres.length).toBe(avant + 1);
+        essais++;
+        superposees(apres).forEach((f) => fautes.push(`${nom} n°${i} : ${f}`));
+        // Repassée sur la sienne, elle se peint APRÈS : dessous, on lisait
+        // « 0,33 » en gris au milieu de son propre « 0,33 m » en bleu.
+        const k = apres.findIndex((q) => apres.some((r) => r !== q && r.texte === `${q.texte} m` && Math.hypot(r.x - q.x, r.y - q.y) < 2));
+        if (k >= 0) {
+          repassees++;
+          expect(apres.slice(k + 1).map((r) => r.texte)).toContain(`${apres[k].texte} m`);
+        }
+      }
+    }
+    expect(essais).toBeGreaterThan(20);
+    expect(repassees).toBeGreaterThan(0);
+    expect(fautes).toEqual([]);
   });
 });

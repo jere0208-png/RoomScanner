@@ -5099,39 +5099,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               (() => {
                 const w = walls.find((x) => x.id === pier?.wallId);
                 if (!w) return null;
-                const pxs = runQuad(w, pierRun).map((p) => mapping.toPx(p));
-                const A = mapping.toPx(w.a);
-                const B = mapping.toPx(w.b);
-                const dx = B.x - A.x;
-                const dy = B.y - A.y;
-                const norm = Math.hypot(dx, dy) || 1;
-                let n = { x: -dy / norm, y: dx / norm };
-                if (n.y > 0) n = { x: -n.x, y: -n.y };
-                const t = (pierRun.t0 + pierRun.t1) / 2;
-                const off = WALL_T * mapping.scale + 10;
-                const lx = A.x + dx * t + n.x * off;
-                const ly = A.y + dy * t + n.y * off;
-                let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-                if (angle > 90) angle -= 180;
-                if (angle < -90) angle += 180;
                 return (
-                  <G>
-                    <Polygon
-                      points={pxs.map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill={c.blue}
-                      stroke="none"
-                    />
-                    <SvgText
-                      x={lx}
-                      y={ly + 3}
-                      fill={c.blue}
-                      fontSize={10}
-                      fontWeight="800"
-                      textAnchor="middle"
-                      transform={`rotate(${angle}, ${lx}, ${ly})`}>
-                      {`${pierRun.length.toFixed(2).replace('.', ',')} m`}
-                    </SvgText>
-                  </G>
+                  <Polygon
+                    points={runQuad(w, pierRun)
+                      .map((p) => mapping.toPx(p))
+                      .map((p) => `${p.x},${p.y}`)
+                      .join(' ')}
+                    fill={c.blue}
+                    stroke="none"
+                  />
                 );
               })()}
 
@@ -5293,6 +5269,53 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {/* Cotes de détail : retour de mur, baie, retour de mur. Elles
                 n'apparaissent qu'une fois le plan assez zoomé pour les lire. */}
             {coucheDesCotes}
+            {/* La cote du retour choisi, PAR-DESSUS la sienne en gris. */}
+            {pierRun &&
+              (() => {
+                const w = walls.find((x) => x.id === pier?.wallId);
+                if (!w) return null;
+                const A = mapping.toPx(w.a);
+                const B = mapping.toPx(w.b);
+                let angle = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
+                if (angle > 90) angle -= 180;
+                if (angle < -90) angle += 180;
+                /*
+                  Coté de près, le retour a déjà son chiffre sur le plan : on
+                  le repasse en bleu, même valeur, même place. Sinon le sien
+                  se range à côté des autres (voir `placeDuChoisi`).
+                */
+                const ri = (runsAuNu.get(w.id) ?? []).findIndex((r) => r.kind === 'mur' && r.t0 === pierRun.t0);
+                const enMetres = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+                const pose =
+                  cotesArbitrees.poses.get(`r:${w.id}#${ri}`) ??
+                  placeDuChoisi(w, pierRun.t0, pierRun.t1, enMetres(pierRun.length));
+                if (!pose) return null;
+                const texte = enMetres(longueurDuTroncon(w, ri, pose) || pierRun.length);
+                const plaque = plaqueDeCote(texte, 10);
+                return (
+                  <G>
+                    <Rect
+                      x={pose.x - plaque.w / 2}
+                      y={pose.y - plaque.h / 2}
+                      width={plaque.w}
+                      height={plaque.h}
+                      rx={3}
+                      fill={c.surface}
+                      transform={`rotate(${angle}, ${pose.x}, ${pose.y})`}
+                    />
+                    <SvgText
+                      x={pose.x}
+                      y={pose.y + 3.5}
+                      fill={c.blue}
+                      fontSize={10}
+                      fontWeight="800"
+                      textAnchor="middle"
+                      transform={`rotate(${angle}, ${pose.x}, ${pose.y})`}>
+                      {texte}
+                    </SvgText>
+                  </G>
+                );
+              })()}
 
             {/* Portes / fenêtres : trouée dans le mur, puis trait de repérage */}
             {coucheDesBaies}
