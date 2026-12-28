@@ -65,6 +65,12 @@ export function apparenceDuGenre(g: GenreMessage, c: Palette) {
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+/*
+  LES ABRÉVIATIONS S'ÉCRIVENT, ELLES NE SE COUPENT PAS : quatre lettres et un
+  point donnaient « 10 octo. », « 3 mars. », « 5 mai. » — faux huit mois sur
+  douze. Les mêmes que dans la recherche du téléphone (`ui/spotlight`).
+*/
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 /** « 2 h », « hier », « 3 j », puis la date — l'heure courte de la liste. */
 export function heureCourte(date: number, maintenant = Date.now()): string {
@@ -77,7 +83,7 @@ export function heureCourte(date: number, maintenant = Date.now()): string {
   if (j === 1) return 'hier';
   if (j < 7) return `${j} j`;
   const d = new Date(date);
-  return `${d.getDate()} ${MOIS[d.getMonth()].slice(0, 4).replace(/\.$/, '')}.`;
+  return `${d.getDate()} ${MOIS_COURTS[d.getMonth()]}`;
 }
 
 /** « 10 octobre 2026 » — la date longue du message ouvert. */
@@ -439,8 +445,16 @@ function LigneGlissante({
         comme dans Mail : il reste centré dans la part rouge découverte, la
         corbeille dès les premiers points, le mot dès qu'il a la place ; au-
         delà du bouton, il accompagne le bord de la ligne qui s'en va.
+
+        ET AU REPOS, ELLE EST ÉTEINTE : le fond rouge dépassait en liseré aux
+        coins arrondis de la carte. Même réglage que `GlisserPourSupprimer`,
+        qui avait corrigé ce défaut sur la liste des plans.
       */}
-      <View style={s.derriere}>
+      <Animated.View
+        style={[
+          s.derriere,
+          { opacity: x.interpolate({ inputRange: [-6, -1, 0], outputRange: [1, 0, 0], extrapolate: 'clamp' }) },
+        ]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Supprimer ${message.titre}`}
@@ -480,11 +494,20 @@ function LigneGlissante({
             </Animated.Text>
           </Animated.View>
         </Pressable>
-      </View>
+      </Animated.View>
       <Animated.View style={[s.devant, { transform: [{ translateX: x }] }]} {...pan.panHandlers}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${lu ? '' : 'Non lue, '}${message.titre}`}
+          /*
+            CE QUI EST ÉTEINT À L'ŒIL L'EST AUSSI POUR VOICEOVER : iOS saute une
+            vue transparente, donc la corbeille d'une ligne fermée. On supprime
+            depuis le rotor « Actions », comme dans la bibliothèque.
+          */
+          accessibilityActions={[{ name: 'supprimer', label: 'Supprimer' }]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'supprimer') partir();
+          }}
           style={({ pressed }) => [s.ligne, pressed && s.lignePressee]}
           onPress={() => {
             // Une ligne entrouverte se referme d'abord : on ne lit pas par
