@@ -132,7 +132,7 @@ describe('tracer des murs, cadre sous un bandeau', () => {
 });
 
 describe('tirer une pièce, cadre sous un bandeau', () => {
-  const NOM = 'Tirer une piece';
+  const NOM = 'Tirer une pièce';
   const tirer = (recu: [Pt, Pt][]) =>
     monter({
       tracantPiece: true,
@@ -140,6 +140,11 @@ describe('tirer une pièce, cadre sous un bandeau', () => {
       // Le calque de tracé est là pour son seul `mapping` : le même que le plan.
       traceMurs: { coins: [], aimant: false },
     });
+
+  it('son nom se dit avec l’accent : c’est VoiceOver qui le lit', () => {
+    const m = tirer([]);
+    expect(m.calque(NOM)).toBeDefined();
+  });
 
   it('les deux coins tombent sous le doigt, même quand le cadre vient de bouger', () => {
     for (const o of [BANDEAU, { x: 12, y: 40 }]) {
