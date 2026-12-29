@@ -142,11 +142,11 @@ describe('l’écran d’export', () => {
   */
   it('le Retour est un bouton, et sa cible atteint 44 points', () => {
     const t = monter();
-    const retour = t.root.findAll(estUneTouche).find((n) => n.props.accessibilityLabel === 'Retour')!;
+    const retour = t.root.findAll((n) => n.props.accessibilityLabel === 'Retour' && !!n.props.onPress)[0];
     expect(retour.props.accessibilityRole).toBe('button');
-    const h = retour.props.hitSlop;
-    expect(38 + h.top + h.bottom).toBeGreaterThanOrEqual(44);
-    expect(38 + h.left + h.right).toBeGreaterThanOrEqual(44);
+    // Le rond de l'en-tête commun : 40 points, et sa marge tout autour.
+    const m = retour.props.hitSlop;
+    expect(40 + 2 * (typeof m === 'number' ? m : m.top)).toBeGreaterThanOrEqual(44);
   });
 
   /*

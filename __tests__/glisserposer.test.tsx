@@ -227,7 +227,8 @@ describe('la tuile du catalogue se prend en main', () => {
           typeof n.props.onResponderRelease === 'function' &&
           n.props.accessibilityRole === 'button' &&
           // Les puces de famille, au-dessus de la grille, ne sont pas des tuiles,
-          // ni le bouton du meuble sur mesure.
+          // ni le bouton du meuble sur mesure, ni la croix qui ferme.
+          n.props.accessibilityLabel !== 'Fermer' &&
           !String(n.props.accessibilityLabel ?? '').startsWith('Famille ') &&
           n.props.accessibilityLabel !== 'Meuble sur mesure',
       )!;

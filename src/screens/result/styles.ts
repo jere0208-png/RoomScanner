@@ -1132,6 +1132,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     ...shadowCard,
   },
   modalTitle: { color: c.ink, fontSize: 17, fontWeight: '600' },
+  // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
+  titreSousCroix: { paddingRight: 34 },
   elecWrap: { width: '100%' },
   // L'établi est une PAGE : il prend tout, et range lui-même ses étages.
   elecWrapPlein: { flex: 1, width: '100%' },
@@ -1304,12 +1306,15 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   peintureGrille: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    paddingTop: 4,
+    columnGap: 10,
+    rowGap: 12,
+    paddingTop: 6,
   },
-  peintureCase: { width: 72, alignItems: 'center' },
+  // Quatre par rangée, bord à bord : à largeur fixe, elles laissaient un vide
+  // à droite et coupaient « Carrelage blanc ».
+  peintureCase: { width: '22.6%', alignItems: 'center' },
   peintureCarre: {
-    width: 72,
+    width: '100%',
     height: 60,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1320,6 +1325,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* Le liseré de la teinte prise : un cadre, pas une ombre — une ombre se
      confondrait avec le relief des autres cases. */
   peintureCarrePrise: { borderWidth: 2.5, borderColor: c.blue },
+  peintureTitre: { color: c.ink, fontSize: 14, fontWeight: '600', marginTop: 16, marginBottom: 2 },
   peintureNom: {
     color: c.ink,
     fontSize: 11,

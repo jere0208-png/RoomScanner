@@ -35,6 +35,7 @@ import { useAccountStore } from '../store/accountStore';
 import { useScanStore } from '../store/scanStore';
 import { radius, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
+import { GESTES } from '../ui/mots';
 
 export function SupportSheet({
   visible,
@@ -123,10 +124,10 @@ export function SupportSheet({
         cette réserve un titre long passerait dessous.
       */}
       <View style={s.entete}>
-        <Text style={s.titre}>Écrire au service client</Text>
+        <Text style={s.titre}>{GESTES.aide}</Text>
       </View>
       <Text style={s.sous}>
-        Une question, un défaut, une idée : on répond à la même adresse.
+        Un défaut, une idée : le service client vous répond.
       </Text>
 
       <TextInput

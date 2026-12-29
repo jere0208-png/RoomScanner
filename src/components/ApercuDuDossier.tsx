@@ -43,6 +43,7 @@ import type { FeuilleDuDossier } from '../export/pdf';
 import { light, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
+import { CloseCross } from './CloseCross';
 
 /**
  * Les feuilles du dossier sont des A4 DEBOUT — relevé du testeur
@@ -418,7 +419,7 @@ function Visionneuse({
             {ici + 1} / {sommaire.length} · {sommaire[ici]?.titre ?? ''}
           </Text>
           <TouchableOpacity accessibilityLabel="Fermer l’aperçu" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
-            <Text style={s.voileCroix}>✕</Text>
+            <CloseCross size={22} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
         {ouverture !== null && (
@@ -652,7 +653,6 @@ const getStyles = (c: Palette) =>
     voile: { flex: 1, backgroundColor: 'rgba(11,13,18,0.94)', paddingTop: 58, paddingBottom: 34 },
     voileTete: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, marginBottom: 14 },
     voileTitre: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', flex: 1 },
-    voileCroix: { color: '#FFFFFF', fontSize: 19, fontWeight: '700' },
     // La rangée prend la place qui reste entre l'en-tête et le pied ; la
     // feuille s'y centre.
     visionneuse: { flex: 1 },

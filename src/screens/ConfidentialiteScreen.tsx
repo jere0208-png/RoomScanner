@@ -16,7 +16,6 @@
 import React from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { useScanStore, type Screen } from '../store/scanStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
@@ -26,6 +25,7 @@ import {
   ouvrirReglagesPhotos,
   type AccesPhotos,
 } from '../ui/photos';
+import { EnTetePage } from '../components/EnTetePage';
 
 /** L'adresse à qui l'on écrit — la même que le tchat du service client. */
 export const COURRIEL_SUPPORT = 'echoplansupport@gmail.com';
@@ -194,20 +194,9 @@ export function ConfidentialiteScreen() {
     <RetourGlisse
       onRetour={() => setScreen(retourConfidentialite)}
       style={[s.fond, { paddingTop: insets.top }]}>
-      <View style={s.barre}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-          style={s.rondBarre}
-          hitSlop={10}
-          /* On y retourne d'où l'on vient (le profil, le plus souvent).
-             Renvoyer à l'accueil ferait repartir de zéro pour un réglage voisin. */
-          onPress={() => setScreen(retourConfidentialite)}>
-          <BackChevron color={c.ink} />
-        </Pressable>
-        <Text style={s.titreBarre}>Confidentialité</Text>
-        <View style={s.videBarre} />
-      </View>
+      {/* On y retourne d'où l'on vient (le profil, le plus souvent) :
+          renvoyer à l'accueil ferait repartir de zéro pour un réglage voisin. */}
+      <EnTetePage titre="Confidentialité" onRetour={() => setScreen(retourConfidentialite)} />
 
       <ScrollView
         contentContainerStyle={[
@@ -234,29 +223,9 @@ export function ConfidentialiteScreen() {
 const themed = (c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
-    barre: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 22,
-      marginTop: 8,
-      marginBottom: 10,
-    },
-    rondBarre: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...shadowCard,
-      shadowOpacity: 0.07,
-    },
-    titreBarre: { color: c.ink, fontSize: 17, fontWeight: '700' },
     // Le vide qui recentre le titre, et rien de plus : un rond blanc sans
     // geste est un bouton qu'on essaie.
-    videBarre: { width: 40, height: 40 },
-    contenu: { paddingHorizontal: 22 },
+    contenu: { paddingHorizontal: 20 },
     chapeau: {
       color: c.inkSoft,
       fontSize: 14.5,

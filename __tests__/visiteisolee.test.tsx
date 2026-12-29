@@ -1,7 +1,7 @@
 /**
  * LA VISITE PART DE LA PIÈCE QU'ON A ISOLÉE.
  *
- * On réduit la maquette au bureau (« Pièce isolée »), on touche « Explorer » :
+ * On réduit la maquette au bureau (« Pièce isolée »), on touche « Visiter » :
  * la visite s'ouvrait au séjour, la plus grande pièce. « Décorer », lui,
  * s'ouvre déjà sur la pièce isolée. Et une pièce où l'on ne tient pas debout
  * (un placard plein) rend l'entrée habituelle, jamais un écran vide.

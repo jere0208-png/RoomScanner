@@ -47,6 +47,7 @@ import { ouvrirLExemple, ouvrirLePlanEnCours, ouvrirUnPlan, surLePlanCourant, ty
 import { dernierPlan, exempleGarde, toucheLe } from '../ui/recherche';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useMaintenant } from '../ui/miseDeCote';
+import { GESTES } from '../ui/mots';
 
 /**
  * « il y a un quart d'heure » plutôt qu'une date.
@@ -421,13 +422,13 @@ export function HomeScreen() {
       : []),
     ...(courant
       ? [
-          { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client artisan dossier image photo jpg dxf csv imprimer imprimante mail whatsapp', icone: 'envoyer' as const, detail: courant.nom, faire: () => courant.ouvrir('envoyer') },
+          { cle: 'envoyer', titre: `${GESTES.exporter} le plan`, mots: 'envoyer export pdf partager client artisan dossier image photo jpg dxf csv imprimer imprimante mail whatsapp', icone: 'envoyer' as const, detail: courant.nom, faire: () => courant.ouvrir('envoyer') },
           { cle: '3d', titre: 'Voir en 3D', mots: 'maquette volume', icone: 'cube' as const, detail: courant.nom, faire: () => courant.ouvrir('3d') },
         ]
       : []),
     ...(courant && habitable
       ? [
-          { cle: 'visiter', titre: 'Visiter', mots: 'visite explorer promener marcher interieur dedans', icone: 'visiter' as const, detail: courant.nom, faire: () => surLePlanCourant('visiter') },
+          { cle: 'visiter', titre: GESTES.visiter, mots: 'visite explorer promener marcher interieur dedans', icone: 'visiter' as const, detail: courant.nom, faire: () => surLePlanCourant('visiter') },
           { cle: 'meubler', titre: 'Placer un meuble', mots: 'meubler canape lit armoire table cuisine passe largeur catalogue', icone: 'meubler' as const, detail: courant.nom, faire: () => surLePlanCourant('meubler') },
         ]
       : []),
@@ -438,9 +439,9 @@ export function HomeScreen() {
     ...(supported === true
       ? [{ cle: 'scanner', titre: 'Scanner un logement', mots: 'releve nouveau creer mesurer lidar', icone: 'scanner' as const, faire: scanner }]
       : []),
-    { cle: 'elec', titre: 'Mode électricité', mots: 'electrique electricien normes nfc nf c 15 100 prises circuits tableau interrupteur', icone: 'eclair', detail: 'Dans votre profil', faire: () => setScreen('profil') },
+    { cle: 'elec', titre: 'Mode Électricité', mots: 'electrique electricien normes nfc nf c 15 100 prises circuits tableau interrupteur', icone: 'eclair', detail: 'Dans votre profil', faire: () => setScreen('profil') },
     { cle: 'reglages', titre: 'Réglages', mots: 'theme sombre clair couleur compte connexion connecter mot passe abonnement prix tarif pro profil', icone: 'reglages', faire: () => setScreen('profil') },
-    { cle: 'aide', titre: 'Poser une question', mots: 'aide support contact probleme bug service client', icone: 'aide', faire: () => setQuestion(true) },
+    { cle: 'aide', titre: GESTES.aide, mots: 'aide support contact probleme bug service client', icone: 'aide', faire: () => setQuestion(true) },
   ];
 
   /* LA SUITE LA PLUS PROBABLE — voir l'en-tête du fichier. */
@@ -455,12 +456,12 @@ export function HomeScreen() {
         ? {
             icone: 'plan', titre: dernier.name, sous: `Reprendre · ${quand(toucheLe(dernier))}`,
             label: `Reprendre ${dernier.name}`, aide: `Modifié ${quand(toucheLe(dernier))}`, faire: () => ouvrirUnPlan(dernier.id),
-            rond: 'envoyer', rondLabel: `Envoyer ${dernier.name}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
+            rond: 'envoyer', rondLabel: `${GESTES.exporter} ${dernier.name}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
           }
         : {
             icone: 'exemple', titre: 'Voir un exemple', sous: 'Un T2 de 46 m²',
             label: 'Voir un exemple', faire: () => ouvrirLExemple(),
-            rond: 'aide', rondLabel: 'Poser une question', rondFaire: () => setQuestion(true),
+            rond: 'aide', rondLabel: GESTES.aide, rondFaire: () => setQuestion(true),
           };
   /* Le nombre de la pastille : ce qu'on n'a pas encore lu, hors bienvenue. */
   const nonLus = useNotifications((n) => nombreDeLaPastille(n));
@@ -560,7 +561,7 @@ export function HomeScreen() {
           <Animated.View style={[styles.acces, fadeIn(7)]}>
             {(
               [
-                ['visiter', 'Visiter', 'Se promener dans'],
+                ['visiter', GESTES.visiter, 'Se promener dans'],
                 ['meubler', 'Meubler', 'Placer un meuble dans'],
               ] as const
             ).map(([geste, mot, aide]) => (

@@ -385,7 +385,7 @@ describe('le tchat du service client', () => {
     const a = rendre(<ProfilScreen />);
     expect(parLabel(a, 'Message')).toBeUndefined();
     act(() => {
-      parLabel(a, 'Écrire au service client')?.props.onPress();
+      parLabel(a, 'Poser une question')?.props.onPress();
     });
     expect(parLabel(a, 'Sujet')).toBeDefined();
     expect(parLabel(a, 'Message')).toBeDefined();
@@ -395,7 +395,7 @@ describe('le tchat du service client', () => {
   it('n’envoie rien tant qu’il n’y a rien à envoyer', () => {
     const a = rendre(<ProfilScreen />);
     act(() => {
-      parLabel(a, 'Écrire au service client')?.props.onPress();
+      parLabel(a, 'Poser une question')?.props.onPress();
     });
     const envoyer = parLabel(a, 'Envoyer le message');
     expect(envoyer?.props.accessibilityState?.disabled).toBe(true);

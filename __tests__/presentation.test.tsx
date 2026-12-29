@@ -115,7 +115,8 @@ describe('la présentation animée n’existe plus', () => {
   it('et l’écran du scan ne propose plus de visite intérieure', () => {
     const tree = monter('scan');
     const vu = textes(tree);
-    expect(vu).not.toContain('Visite');
+    // « Visiter », le bouton du plan, n'est pas cette ancienne « Visite » du relevé.
+    expect(String(vu)).not.toMatch(/Visite(?!r)/);
     expect(vu).not.toContain('Modèle AR');
   });
 });

@@ -391,7 +391,7 @@ describe('vos plans', () => {
     act(() => t.unmount());
     useScanStore.setState({ screen: 'home' });
     t = monter();
-    act(() => bouton(t, 'Envoyer Appartement Dupont').props.onPress());
+    act(() => bouton(t, 'Exporter Appartement Dupont').props.onPress());
     expect(useScanStore.getState()).toMatchObject({ screen: 'result', currentSaveId: 'b', gesteDOuverture: 'envoyer' });
     useScanStore.setState({ gesteDOuverture: null });
   });

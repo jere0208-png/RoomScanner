@@ -16,9 +16,10 @@
  * côté, et le nom se lit dessous — « Vert sauge » dit plus qu'un carré vert
  * quand il s'agit d'en parler à quelqu'un au téléphone.
  */
-import React from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useRef } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { SheetShell } from '../../components/Sheet';
 import { useTheme } from '../../theme';
 import { PEINTURES, PEINTURE_DEFAUT, type Peinture } from '../../ui/peintures';
 import { SOLS, SOL_DEFAUT } from '../../ui/habillage';
@@ -68,122 +69,130 @@ export function PeintureSheet({
   const styles = getStyles(c);
   // Une pièce sans peinture EST au blanc cassé : la première case porte donc
   // la coche, plutôt que de laisser le nuancier sans réponse.
-  const active = choisie ?? defaut;
+  /*
+    LA FEUILLE GARDE SES MOTS EN DESCENDANT : la page oublie le mur ou le
+    meuble visé à l'instant où l'on choisit, et le titre changeait sous les
+    yeux pendant la descente. Ce qui est montré est donc le dernier état
+    ouvert, et la coche se pose sur ce qu'on vient de toucher.
+  */
+  const vue = useRef({ titre: '', aide: '', choisie });
+  if (visible) {
+    vue.current = {
+      titre: titre ?? `Peindre ${nomPiece}`,
+      aide:
+        aide ??
+        (sol
+          ? 'Les teintes habillent les murs et le sol de cette pièce en 3D. Elles ne changent rien au relevé.'
+          : 'La teinte habille les murs de cette pièce en 3D. Elle ne change rien au relevé.'),
+      choisie,
+    };
+  }
+  const { titre: titreVu, aide: aideVue } = vue.current;
+  const active = vue.current.choisie ?? defaut;
   const solActif = sol ? sol.choisi ?? SOL_DEFAUT : null;
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}>
-      <Pressable style={styles.modalBackdrop} onPress={onClose}>
-        <Pressable style={styles.modalCard} onPress={() => {}}>
-          <Text style={styles.modalTitle}>{titre ?? `Peindre ${nomPiece}`}</Text>
-          <Text style={styles.catAide}>
-            {aide ??
-              (sol
-                ? 'Les teintes habillent les murs et le sol de cette pièce en 3D. Elles ne changent rien au relevé.'
-                : 'La teinte habille les murs de cette pièce en 3D. Elle ne change rien au relevé.')}
-          </Text>
-          <ScrollView style={styles.catScroll}>
-            {sol ? <Text style={styles.catAide}>Les murs</Text> : null}
-            <View style={styles.peintureGrille}>
-              {nuancier.map((p) => {
-                const prise = p.cle === active;
-                return (
-                  <Pressable
-                    key={p.cle}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: prise }}
-                    accessibilityLabel={p.nom}
-                    style={styles.peintureCase}
-                    onPress={() => onChoisir(p.cle === defaut ? null : p.cle)}>
-                    <View
-                      style={[
-                        styles.peintureCarre,
-                        { backgroundColor: p.hex },
-                        prise && styles.peintureCarrePrise,
-                      ]}>
-                      {prise && (
-                        <Svg width={22} height={22} viewBox="0 0 24 24">
-                          <Path
-                            d={SOLAIRES.coche}
-                            fill="none"
-                            /* La coche se pose SUR la teinte : sur un
-                               anthracite, une coche sombre ne se voit pas. */
-                            stroke={sombre(p.hex) ? '#FFFFFF' : c.ink}
-                            strokeWidth={2.2}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </Svg>
-                      )}
-                    </View>
-                    <Text style={styles.peintureNom} numberOfLines={1}>
-                      {p.nom}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {sol ? (
-              <>
-                <Text style={styles.catAide}>Le sol</Text>
-                <View style={styles.peintureGrille}>
-                  {SOLS.map((s) => {
-                    const prise = s.cle === solActif;
-                    return (
-                      <Pressable
-                        key={s.cle}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: prise }}
-                        accessibilityLabel={`Sol : ${s.nom}`}
-                        style={styles.peintureCase}
-                        onPress={() => sol.onChoisir(s.cle === SOL_DEFAUT ? null : s.cle)}>
-                        <View
-                          style={[
-                            styles.peintureCarre,
-                            { backgroundColor: s.hex, overflow: 'hidden' },
-                            prise && styles.peintureCarrePrise,
-                          ]}>
-                          {/* Le dessin des joints : des lattes, ou des carreaux. */}
-                          <Svg width="100%" height="100%" viewBox="0 0 24 24" style={{ position: 'absolute' }}>
-                            {s.motif === 'parquet'
-                              ? [4, 10, 16, 22].map((y) => (
-                                  <Path key={y} d={`M0 ${y} H24`} stroke="#00000022" strokeWidth={0.6} />
-                                ))
-                              : s.motif === 'carrelage'
-                                ? [8, 16].flatMap((k) => [
-                                    <Path key={`h${k}`} d={`M0 ${k} H24`} stroke="#FFFFFF88" strokeWidth={0.8} />,
-                                    <Path key={`v${k}`} d={`M${k} 0 V24`} stroke="#FFFFFF88" strokeWidth={0.8} />,
-                                  ])
-                                : null}
-                          </Svg>
-                          {prise && (
-                            <Svg width={22} height={22} viewBox="0 0 24 24">
-                              <Path
-                                d={SOLAIRES.coche}
-                                fill="none"
-                                stroke={sombre(s.hex) ? '#FFFFFF' : c.ink}
-                                strokeWidth={2.2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </Svg>
-                          )}
-                        </View>
-                        <Text style={styles.peintureNom} numberOfLines={1}>
-                          {s.nom}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </>
-            ) : null}
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <SheetShell visible={visible} onClose={onClose}>
+      <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
+      <Text style={styles.catAide}>{aideVue}</Text>
+      {sol ? <Text style={styles.peintureTitre}>Les murs</Text> : null}
+      <View style={styles.peintureGrille}>
+        {nuancier.map((p) => {
+          const prise = p.cle === active;
+          return (
+            <Pressable
+              key={p.cle}
+              accessibilityRole="button"
+              accessibilityState={{ selected: prise }}
+              accessibilityLabel={p.nom}
+              style={styles.peintureCase}
+              onPress={() => {
+                const cle = p.cle === defaut ? null : p.cle;
+                onChoisir(cle);
+                vue.current.choisie = cle;
+              }}>
+              <View
+                style={[
+                  styles.peintureCarre,
+                  { backgroundColor: p.hex },
+                  prise && styles.peintureCarrePrise,
+                ]}>
+                {prise && (
+                  <Svg width={22} height={22} viewBox="0 0 24 24">
+                    <Path
+                      d={SOLAIRES.coche}
+                      fill="none"
+                      /* La coche se pose SUR la teinte : sur un
+                         anthracite, une coche sombre ne se voit pas. */
+                      stroke={sombre(p.hex) ? '#FFFFFF' : c.ink}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                )}
+              </View>
+              <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {p.nom}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {sol ? (
+        <>
+          <Text style={styles.peintureTitre}>Le sol</Text>
+          <View style={styles.peintureGrille}>
+            {SOLS.map((s) => {
+              const prise = s.cle === solActif;
+              return (
+                <Pressable
+                  key={s.cle}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: prise }}
+                  accessibilityLabel={`Sol : ${s.nom}`}
+                  style={styles.peintureCase}
+                  onPress={() => sol.onChoisir(s.cle === SOL_DEFAUT ? null : s.cle)}>
+                  <View
+                    style={[
+                      styles.peintureCarre,
+                      { backgroundColor: s.hex, overflow: 'hidden' },
+                      prise && styles.peintureCarrePrise,
+                    ]}>
+                    {/* Le dessin des joints : des lattes, ou des carreaux. */}
+                    <Svg width="100%" height="100%" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute' }}>
+                      {s.motif === 'parquet'
+                        ? [4, 10, 16, 22].map((y) => (
+                            <Path key={y} d={`M0 ${y} H24`} stroke="#00000022" strokeWidth={0.6} />
+                          ))
+                        : s.motif === 'carrelage'
+                          ? [8, 16].flatMap((k) => [
+                              <Path key={`h${k}`} d={`M0 ${k} H24`} stroke="#FFFFFF88" strokeWidth={0.8} />,
+                              <Path key={`v${k}`} d={`M${k} 0 V24`} stroke="#FFFFFF88" strokeWidth={0.8} />,
+                            ])
+                          : null}
+                    </Svg>
+                    {prise && (
+                      <Svg width={22} height={22} viewBox="0 0 24 24">
+                        <Path
+                          d={SOLAIRES.coche}
+                          fill="none"
+                          stroke={sombre(s.hex) ? '#FFFFFF' : c.ink}
+                          strokeWidth={2.2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Svg>
+                    )}
+                  </View>
+                  <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {s.nom}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
+    </SheetShell>
   );
 }

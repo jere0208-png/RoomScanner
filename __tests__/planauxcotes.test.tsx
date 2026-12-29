@@ -210,10 +210,10 @@ describe('« Ajouter une pièce » sur mesure', () => {
     act(() => t.unmount());
   });
 
-  it('sur un plan vide, la feuille parle du plan vide, et s’annule', () => {
+  it('sur un plan vide, la feuille parle du plan vide, et se ferme par sa croix', () => {
     const t = monter(jest.fn());
     expect(textes(t)).not.toMatch(/touchez d’abord le mur/);
-    expect(bouton(t, 'Annuler')).toBeTruthy();
+    expect(bouton(t, 'Fermer')).toBeTruthy();
     act(() => t.unmount());
   });
 

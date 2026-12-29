@@ -29,7 +29,7 @@ import { RoomScan, type ObjectData } from 'react-native-room-scan';
 import { PLAFOND_BARRE, useTheme } from '../theme';
 import { getStyles } from './result/styles';
 import { fr } from './result/format';
-import { arrondiM2, frM2, pluriel } from '../ui/mots';
+import { arrondiM2, frM2, GESTES, pluriel } from '../ui/mots';
 import { AddRoomSheet } from './result/AddRoomSheet';
 import { PlanViergePage } from './result/PlanViergePage';
 import { ElecSheet } from './result/ElecSheet';
@@ -502,7 +502,7 @@ export function ResultScreen() {
   const { width: winLargeur, height: winHauteur } = useWindowDimensions();
   /*
     LES ÉTAGES DE L'HABILLAGE, DU PIED VERS LE HAUT — choix du patron sur
-    maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Explorer,
+    maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Visiter,
     ou les retours en arrière en édition) ; les niveaux et « Enregistrer »
     quand il y en a. Plus rien ne se tient contre le bord droit du plan.
 
@@ -2571,7 +2571,7 @@ export function ResultScreen() {
   const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
 
   /**
-   * « Dernière MAJ » : la date d'enregistrement du scan ouvert.
+   * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
    *
    * Tant qu'il reste des modifications en attente, on le dit plutôt que
    * d'afficher une date périmée — c'est l'information utile à ce
@@ -2610,7 +2610,7 @@ export function ResultScreen() {
         : `le ${String(d.getDate()).padStart(2, '0')}/${String(
             d.getMonth() + 1,
           ).padStart(2, '0')} à ${heure}`;
-    return `Dernière MAJ : ${quand}`;
+    return `Modifié ${quand}`;
   })();
 
   const selectedOpening =
@@ -3477,7 +3477,7 @@ export function ResultScreen() {
         },
         {
           label: 'Renommer',
-          icon: 'renommer' as const,
+          icon: 'etiquette' as const,
           onPress: () => setNaming(true),
         },
         {
@@ -4405,6 +4405,9 @@ export function ResultScreen() {
     le compte des pièces du niveau : deux surfaces, c'est ce qui s'y compare.
   */
   const chiffres = metrics
+    // Les appareils se lisent dans le menu : à côté des pièces et des m², leur
+    // compte coupait et le nom du plan, et lui-même (« 35 él… »).
+    .filter((m) => m.label !== 'élec.')
     // Un écran étroit (iPhone SE en affichage agrandi) ne garde que la surface.
     .filter((m) => (!surfaceMaison && winLargeur >= 360) || /m²/.test(m.label))
     .map((m) => {
@@ -4770,7 +4773,7 @@ export function ResultScreen() {
                           section: 'Le dossier',
                           label: 'Exporter ou imprimer',
                           icon: 'partage' as const,
-                          hint: 'Le plan en PDF, à envoyer ou à imprimer.',
+                          hint: 'En image ou en PDF, à envoyer ou à imprimer.',
                           onPress: () => setExporting(true),
                         },
                       ]
@@ -4808,15 +4811,7 @@ export function ResultScreen() {
                         label: 'Normes auto',
                         // Le bouclier de la pastille de contrôle — relevé du
                         // patron : c'est le même sujet, c'est le même dessin.
-                        node: (
-                          <Svg width={20} height={20} viewBox="0 0 24 24">
-                            <Trace
-                              d={SOLAIRES.bouclier}
-                              fill={teinte.ink}
-                              fillRule="evenodd"
-                            />
-                          </Svg>
-                        ),
+                        icon: 'normes' as const,
                         // Une ligne : le détail de ce qui se pose est le sujet
                         // de l'écran de contrôle, pas du menu qui y mène.
                         hint: 'Pose ce qui manque pour la NF C 15-100.',
@@ -6096,14 +6091,14 @@ export function ResultScreen() {
               </>
             ) : vue === '2d' ? (
               /*
-                EXPLORER — relevé du patron : « un vrai mode où l'on rentre
+                VISITER — relevé du patron : « un vrai mode où l'on rentre
                 dans la pièce créée ». Pas de murs, rien où marcher : la
                 capsule se tait. En 3D, c'est le bouton bleu.
               */
               walls.length > 0 && (
                 <PiluleDeVerre
                   icone={SOLAIRES.marcher}
-                  mot="Explorer"
+                  mot={GESTES.visiter}
                   indice="Entrer dans la pièce et s’y promener"
                   onPress={explorer}
                 />
@@ -6117,7 +6112,7 @@ export function ResultScreen() {
               walls.length > 0 && (
                 <PiluleDeVerre
                   icone={SOLAIRES.model}
-                  mot="Sur la table"
+                  mot={GESTES.surLaTable}
                   label="Réalité augmentée"
                   indice="Poser la maquette chez soi, à travers la caméra"
                   onPress={() => voirChezSoi()}
@@ -6190,7 +6185,7 @@ export function ResultScreen() {
             {vue === '3d' ? (
               <BoutonMode
                 icon="marcher"
-                label="Explorer"
+                label={GESTES.visiter}
                 indice="Entrer dans la pièce et s’y promener"
                 onPress={explorer}
               />
@@ -8358,6 +8353,7 @@ export function ResultScreen() {
       {/* ---------- Peindre les murs d'une pièce ---------- */}
       <PeintureSheet
         visible={peignant && !!targetRoom}
+        titre={targetRoom?.name ? `Peindre : ${targetRoom.name.toLowerCase()}` : undefined}
         nomPiece={
           targetRoom?.name ? targetRoom.name.toLowerCase() : 'la pièce'
         }

@@ -51,6 +51,7 @@ import {
 } from '../components/Sheet';
 import { MoreDots } from '../components/MoreDots';
 import { pluriel, resumeDuScan } from '../ui/mots';
+import { CloseCross } from '../components/CloseCross';
 
 /**
  * Le dessin de l'état vide.
@@ -1256,7 +1257,7 @@ export function LibraryScreen() {
       actions: [
         {
           label: 'Renommer',
-          icon: 'renommer',
+          icon: 'etiquette',
           onPress: () =>
             setPrompt({
               title: 'Nom du dossier',
@@ -1314,7 +1315,7 @@ export function LibraryScreen() {
           : []),
         {
           label: 'Renommer',
-          icon: 'renommer',
+          icon: 'etiquette',
           onPress: () =>
             setPrompt({
               title: 'Nom du plan',
@@ -1325,7 +1326,7 @@ export function LibraryScreen() {
         {
           label: 'Dupliquer',
           hint: 'Pour comparer deux variantes du même logement.',
-          icon: 'scinder',
+          icon: 'dupliquer',
           onPress: () => {
             const idCopie = duplicateSave(item.id);
             // Revue « Inès » : la copie arrivait sans un mot, quelque part
@@ -1566,8 +1567,8 @@ export function LibraryScreen() {
         {/* Rien à compter ni à ranger tant qu'il n'y a rien : le « + » s'y
             lisait comme « nouveau plan ». */}
         {!vide && (
-          <View style={styles.countPill} accessible accessibilityLabel={pluriel(liste.length, 'plan')}>
-            <Text style={styles.countText}>{liste.length}</Text>
+          <View style={styles.countPill} accessible accessibilityLabel={pluriel(lignes.length, 'plan')}>
+            <Text style={styles.countText}>{lignes.length}</Text>
           </View>
         )}
         {/*
@@ -1619,7 +1620,7 @@ export function LibraryScreen() {
             accessibilityLabel="Fermer"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             onPress={() => useScanStore.getState().oublierPlaceRendue()}>
-            <Text style={styles.menageCroix}>✕</Text>
+            <CloseCross size={16} color={palette.inkFaint} />
           </TouchableOpacity>
         </View>
       )}
@@ -1891,7 +1892,8 @@ export function LibraryScreen() {
       {suppression.enAttente && (
         <BandeauAnnuler
           // La corbeille le garde 30 jours, copie en ligne comprise.
-          texte={`« ${suppression.enAttente.nom} » mis à la corbeille`}
+          // Le fait d'abord : un nom long mangeait la fin, donc le verbe.
+          texte={`À la corbeille : ${suppression.enAttente.nom}`}
           bas={marges.bottom + 18}
           onAnnuler={suppression.annuler}
         />
@@ -1928,7 +1930,6 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
   },
   menageTexte: { flex: 1, color: c.inkSoft, fontSize: 13 },
-  menageCroix: { color: c.inkFaint, fontSize: 15, fontWeight: '700' },
   illisibleAction: { color: c.blue, fontWeight: '700' },
   chercheRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   champ: {

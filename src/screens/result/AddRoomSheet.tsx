@@ -16,12 +16,13 @@
  * sous le champ — la feuille reste ouverte.
  */
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { RoomChoice } from '../../components/RoomChoice';
 import { getStyles } from './styles';
 import { BORNES_PIECE, fauteDeMetres, lireMetres, type FauteDeCote } from '../../ui/saisieCote';
 import { annoncer } from '../../ui/annoncer';
+import { SheetShell } from '../../components/Sheet';
 
 /** Les gabarits proposés : des pièces qu'on rencontre, aux cotes usuelles. */
 export const MODELES_DE_PIECE = [
@@ -85,12 +86,11 @@ export function AddRoomSheet({
     vidait ; en ne tapant que la largeur de la pièce suivante, elle gardait
     la profondeur de la précédente (2 × 5,20 au lieu de 2 × 1,90).
   */
+  // À l'ouverture, pas à la fermeture : la feuille descend avec ses champs,
+  // sans repasser aux gabarits sous les yeux.
   useEffect(() => {
-    if (visible) {
-      if (surMesureDabord) setSurMesure(true);
-      return;
-    }
-    setSurMesure(false);
+    if (!visible) return;
+    setSurMesure(surMesureDabord);
     setFaute(null);
     setDouteDit(null);
     setNom('');
@@ -153,111 +153,88 @@ export function AddRoomSheet({
   );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}>
-      <Pressable style={styles.modalBackdrop} onPress={onClose}>
-        <Pressable style={styles.modalCard} onPress={() => {}}>
-          <Text style={styles.modalTitle}>
-            {surMesure ? 'Pièce sur mesure' : 'Ajouter une pièce'}
-          </Text>
-          <Text style={styles.modalSubtitle}>{sousTitre}</Text>
-          {surMesure ? (
-            <View>
-              {/* Les mêmes mots que « Cotes » (revue « Inès ») : gauche-droite,
-                  haut-bas — et, accolée, le long du mur choisi. */}
-              {champ(accolee ? 'Largeur, le long du mur' : 'Largeur, gauche-droite', largeur, setLargeur)}
-              {champ(
-                accolee ? 'Profondeur, depuis le mur' : 'Profondeur, haut-bas',
-                profondeur,
-                setProfondeur,
-                () => ajouter(),
-              )}
-              <View style={{ marginTop: 10 }}>
-                <Text style={styles.modalSubtitle}>Nom</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  accessibilityLabel="Nom de la pièce"
-                  value={nom}
-                  onChangeText={setNom}
-                  placeholder="Chambre, cuisine… (facultatif)"
-                  placeholderTextColor={c.inkFaint}
-                  autoCapitalize="sentences"
-                  returnKeyType="done"
-                  onSubmitEditing={() => ajouter()}
-                />
-              </View>
-              {faute && (
-                <Text style={{ color: c.dangerTexte, fontSize: 13, marginTop: 10 }} accessibilityLiveRegion="polite">
-                  {faute.message}
-                </Text>
-              )}
-              {faute?.proposition ? (
-                <Pressable
-                  style={[styles.modalGhost, { flex: 0, marginTop: 8, paddingHorizontal: 14, alignSelf: 'flex-start' }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Utiliser ${faute.proposition} m`}
-                  onPress={() => {
-                    const v = faute.proposition!;
-                    if (faute.champ === 'l') setLargeur(v);
-                    else setProfondeur(v);
-                    ajouter(faute.champ === 'l' ? v : largeur, faute.champ === 'p' ? v : profondeur);
-                  }}>
-                  <Text style={styles.modalGhostText}>{`Utiliser ${faute.proposition} m`}</Text>
-                </Pressable>
-              ) : null}
-              <View style={styles.modalActions}>
-                <Pressable
-                  style={styles.modalGhost}
-                  accessibilityRole="button"
-                  accessibilityLabel="Retour aux gabarits"
-                  onPress={() => {
-                    // Ouverte depuis la page du plan vierge : les gabarits sont
-                    // sur la page, dessous — on y revient en refermant.
-                    if (surMesureDabord) {
-                      onClose();
-                      return;
-                    }
-                    setSurMesure(false);
-                    setFaute(null);
-                  }}>
-                  <Text style={styles.modalGhostText}>Gabarits</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.modalPrimary}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ajouter la pièce"
-                  onPress={() => ajouter()}>
-                  <Text style={styles.modalPrimaryText}>Ajouter</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <>
-              <ScrollView style={styles.nameScroll}>
-                <RoomChoice
-                  modeles={MODELES_DE_PIECE}
-                  onChoose={(m) =>
-                    onChoose(m.largeur, Math.min(m.largeur, m.profondeur), m.nom)
-                  }
-                  onCustom={() => setSurMesure(true)}
-                />
-              </ScrollView>
-              <View style={styles.modalActions}>
-                <Pressable
-                  style={styles.modalGhost}
-                  accessibilityRole="button"
-                  accessibilityLabel="Annuler"
-                  onPress={onClose}>
-                  <Text style={styles.modalGhostText}>Annuler</Text>
-                </Pressable>
-              </View>
-            </>
+    <SheetShell visible={visible} onClose={onClose}>
+      <Text style={[styles.modalTitle, styles.titreSousCroix]}>
+        {surMesure ? 'Pièce sur mesure' : 'Ajouter une pièce'}
+      </Text>
+      <Text style={styles.modalSubtitle}>{sousTitre}</Text>
+      {surMesure ? (
+        <View>
+          {/* Les mêmes mots que « Cotes » (revue « Inès ») : gauche-droite,
+              haut-bas — et, accolée, le long du mur choisi. */}
+          {champ(accolee ? 'Largeur, le long du mur' : 'Largeur, gauche-droite', largeur, setLargeur)}
+          {champ(
+            accolee ? 'Profondeur, depuis le mur' : 'Profondeur, haut-bas',
+            profondeur,
+            setProfondeur,
+            () => ajouter(),
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+          <View style={{ marginTop: 10 }}>
+            <Text style={styles.modalSubtitle}>Nom</Text>
+            <TextInput
+              style={styles.modalInput}
+              accessibilityLabel="Nom de la pièce"
+              value={nom}
+              onChangeText={setNom}
+              placeholder="Chambre, cuisine… (facultatif)"
+              placeholderTextColor={c.inkFaint}
+              autoCapitalize="sentences"
+              returnKeyType="done"
+              onSubmitEditing={() => ajouter()}
+            />
+          </View>
+          {faute && (
+            <Text style={{ color: c.dangerTexte, fontSize: 13, marginTop: 10 }} accessibilityLiveRegion="polite">
+              {faute.message}
+            </Text>
+          )}
+          {faute?.proposition ? (
+            <Pressable
+              style={[styles.modalGhost, { flex: 0, marginTop: 8, paddingHorizontal: 14, alignSelf: 'flex-start' }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Utiliser ${faute.proposition} m`}
+              onPress={() => {
+                const v = faute.proposition!;
+                if (faute.champ === 'l') setLargeur(v);
+                else setProfondeur(v);
+                ajouter(faute.champ === 'l' ? v : largeur, faute.champ === 'p' ? v : profondeur);
+              }}>
+              <Text style={styles.modalGhostText}>{`Utiliser ${faute.proposition} m`}</Text>
+            </Pressable>
+          ) : null}
+          <View style={styles.modalActions}>
+            <Pressable
+              style={styles.modalGhost}
+              accessibilityRole="button"
+              accessibilityLabel="Retour aux gabarits"
+              onPress={() => {
+                // Ouverte depuis la page du plan vierge : les gabarits sont
+                // sur la page, dessous — on y revient en refermant.
+                if (surMesureDabord) {
+                  onClose();
+                  return;
+                }
+                setSurMesure(false);
+                setFaute(null);
+              }}>
+              <Text style={styles.modalGhostText}>Gabarits</Text>
+            </Pressable>
+            <Pressable
+              style={styles.modalPrimary}
+              accessibilityRole="button"
+              accessibilityLabel="Ajouter la pièce"
+              onPress={() => ajouter()}>
+              <Text style={styles.modalPrimaryText}>Ajouter</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <RoomChoice
+          modeles={MODELES_DE_PIECE}
+          onChoose={(m) => onChoose(m.largeur, Math.min(m.largeur, m.profondeur), m.nom)}
+          onCustom={() => setSurMesure(true)}
+        />
+      )}
+    </SheetShell>
   );
 }

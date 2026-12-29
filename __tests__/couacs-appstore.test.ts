@@ -108,7 +108,7 @@ describe('les textes', () => {
   it('la pastille de réalité augmentée dit « Sur la table », plus « RA »', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).not.toContain('>RA</Text>');
-    expect(ecran).toContain('mot="Sur la table"');
+    expect(ecran).toContain('mot={GESTES.surLaTable}');
   });
 
   it('le modèle de départ n’est plus une dépendance', () => {

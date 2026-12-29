@@ -205,7 +205,7 @@ describe('le travail ne se perd plus (Sophie, Karim, Nadia, Marie)', () => {
   it('supprimer un plan dit où il part — la corbeille, sauvegarde en ligne comprise', () => {
     // Revues « Fatou » et « Hugo » : il part à la corbeille, 30 jours.
     for (const ecran of ['LibraryScreen.tsx']) {
-      expect(lire('src', 'screens', ecran)).toMatch(/mis à la corbeille/);
+      expect(lire('src', 'screens', ecran)).toMatch(/À la corbeille : /);
     }
     expect(lire('src', 'screens', 'LibraryScreen.tsx')).toMatch(/de votre sauvegarde en ligne/);
   });
