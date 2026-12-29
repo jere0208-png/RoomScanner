@@ -10,7 +10,7 @@
  * qu'elle ne comprend pas, elle le dit ; ce qui sort du commun, elle le
  * fait confirmer, avec la lecture probable à un appui.
  */
-import { lireCote as lireUneCote } from '../geometry/lecturePlan';
+import { lireCote as lireUneCote } from '../geometry/lireCote';
 
 const ZERO = /^\s*0+(?:[.,]0*)?\s*(?:m|cm|mm)?\s*$/i;
 

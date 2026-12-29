@@ -5,7 +5,7 @@
  * notifications, sur la gauche ».
  *
  * Ce banc tient les trois promesses du geste :
- *   — derrière chaque plan (accueil comme « Mes plans »), la corbeille ;
+ *   — derrière chaque plan de « Mes plans », la corbeille ;
  *   — la ligne part TOUT DE SUITE, et un bandeau propose d'annuler ;
  *   — le plan ne s'en va qu'au départ du bandeau — ou quand on quitte
  *     l'écran : « Annuler » le rend intact.
@@ -24,7 +24,6 @@ import React from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useScanStore } from '../src/store/scanStore';
-import { HomeScreen } from '../src/screens/HomeScreen';
 import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { DELAI_ANNULER } from '../src/components/BandeauAnnuler';
 
@@ -70,7 +69,6 @@ beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
 describe.each([
-  ['l’accueil', 'home', HomeScreen],
   ['« Mes plans »', 'library', LibraryScreen],
 ] as const)('%s', (_nom, ecran, Ecran) => {
   const monter = () => {

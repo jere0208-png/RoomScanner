@@ -185,7 +185,7 @@ interface AccountState {
    * qu'on exige un compte pour ce qui n'en a pas besoin. L'invité passe la
    * porte — et peut même s'abonner avec son identifiant Apple (règle
    * 5.1.1) ; le compte reste ce qu'il est : la sauvegarde en ligne, le Pro
-   * sur un autre téléphone, la lecture de plans. Et le PALIER GRATUIT NE CHANGE PAS DE RÈGLE : il se compte
+   * sur un autre téléphone. Et le PALIER GRATUIT NE CHANGE PAS DE RÈGLE : il se compte
    * par appareil (le marqueur du trousseau), invité ou pas.
    */
   invite: boolean;
@@ -403,7 +403,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       l'abonnement App Store appartient à l'IDENTIFIANT APPLE qui l'a payé :
       c'est StoreKit qui le dit, pour cet identifiant-là, et c'est le droit
       que l'invité tient. Le compte reste ce qu'il est : la sauvegarde en
-      ligne, le Pro sur un autre téléphone, la lecture de plans.
+      ligne, le Pro sur un autre téléphone.
       Personne (l'écran de connexion) : rien à relire.
     */
     if (!get().compte && !get().invite) {
@@ -963,21 +963,6 @@ export const identiteDuCompte = (): Identite | null => {
     ? { identifiant: s.compte.id, jeton: s.jeton }
     : null;
 };
-
-/**
- * LA PREUVE DE L'ABONNEMENT, POUR LE SERVEUR — revue « sécurité » : le
- * serveur ne croit plus le drapeau « abonné » que l'app lui envoyait ; il
- * veut la transaction telle qu'Apple l'a signée, et la vérifie lui-même.
- *
- * Demandée à l'App Store au moment d'en avoir besoin (elle se lit hors
- * ligne), pour CE téléphone : `null` sans abonnement en cours, sans module
- * natif, ou sans signature — la requête part alors sans preuve, et le
- * serveur s'en tient à ce que la base sait du compte.
- */
-export async function preuveAbonnement(): Promise<string | null> {
-  const e = await echeanceAbonnement([PRODUIT_PRO, PRODUIT_PRO_AN]);
-  return e && 'preuve' in e && e.preuve ? e.preuve : null;
-}
 
 /**
  * L'APERÇU DU DOSSIER EST-IL NET ?

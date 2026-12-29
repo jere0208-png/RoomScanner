@@ -11,7 +11,7 @@
  *     douze heures — une journée de pose perdue entre vendredi et lundi ;
  *   — un scan neuf lancé de l'accueil héritait des notes, des cotes, du
  *     tableau, du devis et de l'étage du chantier d'avant ;
- *   — « Dessiner », « Voir un exemple », « Lire un plan papier » jetaient le
+ *   — « Dessiner », « Voir un exemple » jetaient le
  *     relevé interrompu sans rien demander ;
  *   — le brouillon s'effaçait AVANT que le plan soit sur le disque, et un
  *     disque plein laissait croire que tout était enregistré.
@@ -184,7 +184,6 @@ describe('le relevé interrompu, à l’accueil', () => {
   for (const [tuile, apres] of [
     ['Dessiner un plan sans scanner', 'result'],
     ['Voir un exemple', 'result'],
-    ['Lire un plan papier', 'lecture'],
   ] as const) {
     it(`« ${tuile} » demande avant de le remplacer`, () => {
       useScanStore.setState({ screen: 'home', supported: true, brouillon: brouillon as never });

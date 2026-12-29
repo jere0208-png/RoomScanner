@@ -49,7 +49,7 @@ import {
   type PromptData,
 } from '../components/Sheet';
 import { MoreDots } from '../components/MoreDots';
-import { frM2, pluriel, resumeDuScan } from '../ui/mots';
+import { resumeDuScan } from '../ui/mots';
 
 /**
  * Le dessin de l'état vide.
@@ -175,21 +175,6 @@ function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>): Set<st
   }
   alertesDesScans.set(scan, out);
   return out;
-}
-
-/**
- * LE RÉSUMÉ DE L'ACCUEIL — les pièces et la surface, de quoi reconnaître un
- * plan sur une carte étroite. Le détail complet reste ici, dans « Mes plans ».
- * Sans pièce ni surface, il reste les murs : jamais une ligne vide.
- */
-export function resumeCourtDuScan(item: SavedScan): string {
-  const { parts } = decoupageDe(item);
-  const surface = totalArea(parts);
-  const court = [
-    parts.length > 1 ? pluriel(parts.length, 'pièce') : '',
-    surface ? `${surface.exact ? '' : '≈ '}${frM2(surface.area)} m²` : '',
-  ].filter(Boolean);
-  return court.join(' · ') || pluriel(item.walls.length, 'mur');
 }
 
 /** Ce qu'un scan raconte en une ligne : pièces, murs, surface, objets. */

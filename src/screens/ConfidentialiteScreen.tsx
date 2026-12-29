@@ -73,23 +73,7 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'elles restent dans l’application et disparaissent avec elle. Les ' +
       'photos prises automatiquement pendant le scan, elles, restent ' +
       'toujours dans l’application. Aucune de ces images n’est envoyée à ' +
-      'nos serveurs, ni à personne d’autre. Une seule exception, et ' +
-      'seulement à votre demande : la page d’un plan papier que vous ' +
-      'faites lire (ci-dessous).',
-  },
-  {
-    titre: 'La lecture d’un plan papier, et elle seule',
-    texte:
-      'Quand vous faites lire un plan papier, et seulement à ce moment-là, ' +
-      'l’image de la feuille (sa photo, ou la page du PDF choisi) part sur ' +
-      'notre serveur, qui la fait lire par une intelligence artificielle ' +
-      '(Claude, d’Anthropic) : elle rend les murs, les cotes, les pièces et ' +
-      'les symboles qu’elle y voit. Nous ne gardons ni l’image ni la ' +
-      'lecture. Le fichier lui-même reste sur votre téléphone : seule la ' +
-      'page retenue part. Anthropic ne s’en sert pas pour ' +
-      'entraîner ses modèles, et ne la conserve qu’un temps limité, pour ses ' +
-      'contrôles de sécurité. Seul le nombre de lectures est compté sur ' +
-      'votre compte : la première est offerte.',
+      'nos serveurs, ni à personne d’autre.',
   },
   {
     titre: 'Ce qui monte sous votre compte, et pourquoi',

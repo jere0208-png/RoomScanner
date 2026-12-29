@@ -64,8 +64,6 @@ import { ContourVif, TexteVif } from '../src/components/ContourVif';
 import { light } from '../src/theme';
 import {
   HomeScreen,
-  PLANS_A_LACCUEIL,
-  RECHERCHE_DES,
   TEINTES_TUILES,
   questionDuJour,
   quand,
@@ -77,7 +75,6 @@ import { Avatar } from '../src/components/Avatar';
 import { ThemeGlyph } from '../src/components/ThemeGlyph';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
-import { usePremieresFois } from '../src/store/premieresFois';
 import { NOM_EXEMPLE } from '../src/data/exemple';
 import { useNotifications } from '../src/store/notifications';
 import { MESSAGES_EMBARQUES } from '../src/data/nouveautes';
@@ -254,7 +251,7 @@ describe('le moulinet', () => {
     'Commencer le scan',
     'Dessiner un plan sans scanner',
     'Voir un exemple',
-    'Lire un plan papier',
+    'Mes plans',
   ];
   /** La carte colorée d'une tuile : la vue qui porte son fond. Sa hauteur
       est MINIMALE désormais (revue de lisibilité : le texte la fait grandir). */
@@ -280,7 +277,7 @@ describe('le moulinet', () => {
     const t = monter();
     const h = (g: string) => style(carte(t, g)).height;
     const gauche = [h('Commencer le scan'), h('Voir un exemple')];
-    const droite = [h('Dessiner un plan sans scanner'), h('Lire un plan papier')];
+    const droite = [h('Dessiner un plan sans scanner'), h('Mes plans')];
     expect(gauche[0] + gauche[1]).toBe(droite[0] + droite[1]);
     expect(gauche[0]).not.toBe(droite[0]);
     // Le scan, geste principal, prend la grande tuile.
@@ -357,16 +354,10 @@ describe('le moulinet', () => {
     expect(st.saves).toHaveLength(0);
   });
 
-  /*
-    LE FILM A QUITTÉ L'ACCUEIL — sa tuile est devenue « Lire un plan papier »
-    (relevé du patron) ; il se revoit depuis le profil (voir
-    `lectureplanecran.test.tsx`).
-  */
-  it('« Lire un plan papier » ouvre sa page', () => {
+  it('« Mes plans » ouvre la bibliothèque', () => {
     const t = monter();
-    act(() => bouton(t, 'Lire un plan papier').props.onPress());
-    expect(useScanStore.getState().screen).toBe('lecture');
-    expect(usePremieresFois.getState()).toBeDefined();
+    act(() => bouton(t, 'Mes plans').props.onPress());
+    expect(useScanStore.getState().screen).toBe('library');
   });
 });
 
@@ -395,92 +386,29 @@ describe('vos plans', () => {
       ] as never,
     });
 
-  it('pour qui n’a encore rien : pas de section vide, l’exemple garde sa seule tuile', () => {
-    const t = monter();
-    expect(textes(t)).not.toContain('Mes plans');
-    expect(bouton(t, 'Voir un exemple')).toBeDefined();
-  });
+  const compte = (t: TestRenderer.ReactTestRenderer) => bouton(t, 'Mes plans').props.accessibilityHint;
 
-  it('une corbeille pleine ne fait pas une bibliothèque : pas de titre sans plan dessous', () => {
-    quatre();
-    act(() => {
-      for (const s of useScanStore.getState().saves) useScanStore.getState().deleteSave(s.id);
-    });
-    expect(textes(monter())).not.toContain('Mes plans');
-  });
-
-  it('les trois derniers touchés, dans l’ordre, sur l’accueil même', () => {
+  it('pas de liste sur l’accueil : une tuile, et le nombre de plans', () => {
     quatre();
     const t = monter();
-    expect(textes(t)).toContain('Mes plans');
-    const cartes = t.root
-      .findAll((n) => typeof n.props?.onPress === 'function' && String(n.props?.accessibilityLabel ?? '').startsWith('Ouvrir '))
-      .map((n) => n.props.accessibilityLabel);
-    expect(cartes).toHaveLength(PLANS_A_LACCUEIL);
-    expect(cartes).toEqual(['Ouvrir Appartement Dupont', 'Ouvrir Maison Leroy', 'Ouvrir Garage']);
-  });
-
-  it('un appui ouvre le plan', () => {
-    quatre();
-    const ouvre = jest.fn();
-    const avant = useScanStore.getState().openSave;
-    useScanStore.setState({ openSave: ouvre } as never);
-    const t = monter();
-    act(() => bouton(t, 'Ouvrir Maison Leroy').props.onPress());
-    expect(ouvre).toHaveBeenCalledWith('c');
-    useScanStore.setState({ openSave: avant } as never);
-  });
-
-  it('la bibliothèque est au bout du titre, avec son compte', () => {
-    quatre();
-    const t = monter();
-    const lien = bouton(t, 'Mes plans');
-    expect(lien).toBeDefined();
-    const badge = lien.findAll((n) => n.props?.accessibilityLabel === 'Nombre de plans')[0];
-    expect(badge.findAllByType(Text).map((n) => String(n.props.children))).toContain('4');
-    act(() => lien.props.onPress());
-    expect(useScanStore.getState().screen).toBe('library');
-  });
-
-  it('le compte de « Tout voir » ne compte pas la corbeille, que la bibliothèque range à part', () => {
-    useScanStore.setState({
-      saves: [
-        plan('a', 'Studio Hugo', 1000),
-        plan('b', 'Appartement Dupont', 4000),
-        { ...plan('c', 'Maison Leroy', 3000), corbeille: 5000 },
-        { ...plan('d', 'Garage', 2000), corbeille: 5000 },
-      ] as never,
-    });
-    const t = monter();
-    const badge = bouton(t, 'Mes plans').findAll((n) => n.props?.accessibilityLabel === 'Nombre de plans')[0];
-    expect(badge.findAllByType(Text).map((n) => String(n.props.children))).toEqual(['2']);
-  });
-
-  it('la recherche n’apparaît qu’avec beaucoup de plans, et trouve sans accents', () => {
-    quatre();
-    let t = monter();
+    expect(compte(t)).toBe('4 plans');
+    const vu = textes(t);
+    for (const mot of ['Studio Hugo', 'Tout voir', 'Par où commencer', 'en plan coté']) expect(vu).not.toContain(mot);
     expect(t.root.findAllByType(TextInput)).toHaveLength(0);
-    act(() => t.unmount());
-    arbre = null;
-    useScanStore.setState({
-      saves: Array.from({ length: RECHERCHE_DES }, (_, i) =>
-        plan(`p${i}`, i === 2 ? 'Chambre d’Élodie' : `Chantier ${i}`, i),
-      ) as never,
-    });
-    t = monter();
-    const champ = t.root.findByType(TextInput);
-    act(() => champ.props.onChangeText('elodie'));
-    const cartes = t.root
-      .findAll((n) => typeof n.props?.onPress === 'function' && String(n.props?.accessibilityLabel ?? '').startsWith('Ouvrir '))
-      .map((n) => n.props.accessibilityLabel);
-    expect(cartes).toEqual(['Ouvrir Chambre d’Élodie']);
-    // Pendant qu'on cherche, le moulinet s'efface : on cherche, on ne commence pas.
-    expect(bouton(t, 'Commencer le scan')).toBeUndefined();
-    act(() => champ.props.onChangeText('zzz'));
-    expect(textes(t)).toContain('Aucun plan ne porte ce nom.');
   });
 
-  it('le plan en cours passe en tête des plans', () => {
+  it('pour qui n’a encore rien, la tuile dit à quoi elle sert', () => {
+    expect(compte(monter())).toBe('Ils se rangent ici');
+  });
+
+  it('la corbeille ne compte pas', () => {
+    useScanStore.setState({
+      saves: [plan('a', 'Studio Hugo', 1000), { ...plan('c', 'Maison Leroy', 3000), corbeille: 5000 }] as never,
+    });
+    expect(compte(monter())).toBe('1 plan');
+  });
+
+  it('le plan en cours, lui, reste sous la main, avant les tuiles', () => {
     quatre();
     useScanStore.setState({
       brouillon: {
@@ -498,7 +426,7 @@ describe('vos plans', () => {
     });
     const t = monter();
     const vu = textes(t);
-    expect(vu.indexOf('Plan en cours')).toBeLessThan(vu.indexOf('Appartement Dupont'));
+    expect(vu.indexOf('Plan en cours')).toBeLessThan(vu.indexOf('Scanner'));
     expect(vu).toContain('Un plan en cours vous attend.');
   });
 });
@@ -586,16 +514,6 @@ describe('le glyphe du moyeu', () => {
     expect(logo.findAllByType(Path)).toHaveLength(3);
     for (const cle of ['courte', 'longue', 'angle']) {
       expect(logo.findAll((n) => n.props?.testID === `echo-${cle}`).length).toBeGreaterThan(0);
-    }
-  });
-});
-
-describe('la promesse', () => {
-  it('reste en pied de page — une phrase, pas une notice', () => {
-    const vu = textes(monter());
-    expect(vu).toContain('en plan coté');
-    for (const mot of ['Scannez', 'Ajustez', 'Explorez', 'Allumez les lumières']) {
-      expect(vu).not.toContain(mot);
     }
   });
 });

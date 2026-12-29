@@ -91,24 +91,6 @@ describe('un plan ouvert modifié le reste après « Annuler »', () => {
     st().undo();
     expect(st().dirty).toBe(true);
   });
-
-  it('le plan papier lu, même quand deux plans lus le même jour portent le même nom', () => {
-    const lu = () => {
-      planEnregistre();
-      const { walls, openings, rooms } = st();
-      return { walls, openings, rooms, fixtures: [], ceiling: [] } as never;
-    };
-    const plan = lu();
-    st().ouvrirPlanLu(plan, 'Plan lu le 29/12/2026');
-    st().commitCurrent();
-    const avant = st().saves.length;
-    st().ouvrirPlanLu(plan, 'Plan lu le 29/12/2026');
-    unGeste();
-    st().undo();
-    expect(st().dirty).toBe(true);
-    rangerLeTravail();
-    expect(st().saves).toHaveLength(avant + 1);
-  });
 });
 
 describe('et l’enregistrement remet tout d’aplomb', () => {

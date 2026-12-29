@@ -62,8 +62,5 @@ describe('ce qui plantait ne plante plus', () => {
     expect(ios('RoomScanAccount.swift')).toContain('self.signInReject?("apple", "Connexion Apple remplacée');
     expect(ios('RoomScanSupport.swift').match(/self\.mailResolve\?\("cancelled"\)\n\s+self\.mailResolve = resolve/g)).toHaveLength(2);
     expect(ios('RoomScanPhoto.swift')).toContain('self.resolve?(nil)\n    self.resolve = resolve');
-    const lp = ios('RoomScanLecturePlan.swift');
-    expect(lp).not.toMatch(/rendreA = resolve\n\s+(haut|preparer)/);
-    expect(lp).toContain('rendreA?(nil)\n    rendreA = resolve');
   });
 });

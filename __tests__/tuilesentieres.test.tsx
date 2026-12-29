@@ -21,7 +21,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { BASSE, GRAND_TEXTE, HAUTE, HomeScreen } from '../src/screens/HomeScreen';
+import { BASSE, GRAND_TEXTE, HAUTE, HomeScreen, hauteursDesTuiles } from '../src/screens/HomeScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
 import { useNotifications } from '../src/store/notifications';
@@ -46,7 +46,7 @@ const monter = () => {
   });
   return arbre!;
 };
-const LIBELLES = ['Commencer le scan', 'Dessiner un plan sans scanner', 'Voir un exemple', 'Lire un plan papier'];
+const LIBELLES = ['Commencer le scan', 'Dessiner un plan sans scanner', 'Voir un exemple', 'Mes plans'];
 const tuile = (t: TestRenderer.ReactTestRenderer, l: string) =>
   t.root.findAll((n) => n.props.accessibilityLabel === l && typeof n.props.onPress === 'function')[0];
 const tuileDans = (v: TestRenderer.ReactTestInstance, l: string) =>
@@ -64,8 +64,20 @@ describe('les tuiles du moulinet', () => {
     for (const l of LIBELLES) {
       const st = cadre(t, l);
       expect({ l, height: st.height }).toEqual({ l, height: undefined });
-      expect([HAUTE, BASSE]).toContain(st.minHeight);
+      expect(st.minHeight).toBeGreaterThanOrEqual(BASSE);
     }
+  });
+
+  it('remplissent l’écran sans déborder : plus hautes sur un grand iPhone, celles d’avant sur un petit', () => {
+    const petit = hauteursDesTuiles(568);
+    expect(petit).toEqual({ haute: HAUTE, basse: BASSE });
+    const grand = hauteursDesTuiles(844);
+    expect(grand.haute).toBeGreaterThan(HAUTE);
+    // Les deux colonnes finissent à la même hauteur : haute + basse des deux côtés.
+    expect(grand.haute - grand.basse).toBe(HAUTE - BASSE);
+    // Bornées sur une tablette ; et un plan en cours, au-dessus, leur reprend un peu de place.
+    expect(hauteursDesTuiles(1300).haute).toBeLessThan(240);
+    expect(hauteursDesTuiles(844, true).haute).toBeLessThan(grand.haute);
   });
 
   it('donnent deux lignes à leur sous-titre, et des sous-titres courts', () => {
@@ -87,8 +99,8 @@ describe('les tuiles du moulinet', () => {
     const sens = (t: TestRenderer.ReactTestRenderer) =>
       t.root
         .findAllByType(View)
-        // Le moulinet : la vue qui tient à la fois l'exemple et le plan papier.
-        .filter((v) => !!tuileDans(v, 'Voir un exemple') && !!tuileDans(v, 'Lire un plan papier'))
+        // Le moulinet : la vue qui tient à la fois l'exemple et « Mes plans ».
+        .filter((v) => !!tuileDans(v, 'Voir un exemple') && !!tuileDans(v, 'Mes plans'))
         .map((v) => StyleSheet.flatten(v.props.style) ?? {})
         .filter((st) => (st as { gap?: number }).gap === 12 && 'flexDirection' in st)
         .map((st) => (st as { flexDirection?: string }).flexDirection);

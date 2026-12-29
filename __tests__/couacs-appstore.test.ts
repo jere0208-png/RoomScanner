@@ -40,11 +40,8 @@ describe('le manifeste de confidentialité', () => {
     return manifeste.slice(i, manifeste.indexOf('</dict>', i));
   };
 
-  it('déclare la page du plan papier : non liée, sans pistage, pour l’app', () => {
-    const b = bloc('NSPrivacyCollectedDataTypePhotosorVideos');
-    expect(b).toMatch(/NSPrivacyCollectedDataTypeLinked<\/key>\s*<false\/>/);
-    expect(b).toMatch(/NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>/);
-    expect(b).toContain('NSPrivacyCollectedDataTypePurposeAppFunctionality');
+  it('ne déclare plus d’image collectée : la lecture de plan papier a quitté l’app', () => {
+    expect(bloc('NSPrivacyCollectedDataTypePhotosorVideos')).toBe('');
   });
 
   it('déclare l’abonnement : lié au compte, sans pistage, pour l’app', () => {
@@ -89,20 +86,14 @@ describe('le projet Xcode', () => {
 });
 
 describe('les textes', () => {
-  it('la caméra dit ses trois usages, photos de repérage comprises', () => {
+  it('la caméra dit ses deux usages, photos de repérage comprises', () => {
     const plist = lire('ios/RoomScanner/Info.plist');
     const phrase = plist.match(
       /NSCameraUsageDescription<\/key>\s*<string>([^<]*)<\/string>/,
     )?.[1];
     expect(phrase).toContain('scanner vos pièces');
     expect(phrase).toContain('photos de repérage');
-    expect(phrase).toContain('plans papier');
-  });
-
-  it('la lecture de plan ne promet plus que « rien n’est gardé »', () => {
-    const ecran = lire('src/screens/LecturePlanScreen.tsx');
-    expect(ecran).not.toContain('rien n’est gardé.');
-    expect(ecran).toContain('nous ne gardons rien.');
+    expect(phrase).not.toContain('papier');
   });
 
   it('la fiche App Store ne parle plus de l’iPad (l’app vise l’iPhone seul)', () => {

@@ -102,10 +102,9 @@ describe('ce qu’on paie, dit avant de payer (Thomas, Nadia, Marie)', () => {
     expect(alerteCourante()).toBeNull();
   });
 
-  it('la page Pro dit aussi la lecture de plans, et son plafond', () => {
+  it('la page Pro ne vend plus la lecture de plans, qui a quitté l’app', () => {
     const page = lire('src', 'screens', 'PaywallScreen.tsx');
-    expect(page).toMatch(/Lecture de plans par IA/);
-    expect(page).toMatch(/20 par jour/);
+    expect(page).not.toMatch(/Lecture de plans/);
     expect(page).not.toContain('Tout l’outil, sans compter.');
   });
 
@@ -164,7 +163,7 @@ describe('résilier et supprimer sans piège (Thomas, Nadia)', () => {
   it('la confidentialité ne se contredit plus sur les photos', () => {
     const page = lire('src', 'screens', 'ConfidentialiteScreen.tsx');
     expect(page).not.toContain('Vos photos ne quittent jamais votre appareil');
-    expect(page).toMatch(/plan papier/);
+    expect(page).not.toMatch(/plan papier/);
   });
 });
 
@@ -205,7 +204,7 @@ describe('le travail ne se perd plus (Sophie, Karim, Nadia, Marie)', () => {
 
   it('supprimer un plan dit où il part — la corbeille, sauvegarde en ligne comprise', () => {
     // Revues « Fatou » et « Hugo » : il part à la corbeille, 30 jours.
-    for (const ecran of ['LibraryScreen.tsx', 'HomeScreen.tsx']) {
+    for (const ecran of ['LibraryScreen.tsx']) {
       expect(lire('src', 'screens', ecran)).toMatch(/mis à la corbeille/);
     }
     expect(lire('src', 'screens', 'LibraryScreen.tsx')).toMatch(/de votre sauvegarde en ligne/);
@@ -288,13 +287,5 @@ describe('les petits pièges (Marie, Nadia, Sophie, Karim)', () => {
     const feuille = lire('src', 'screens', 'result', 'ExportSheet.tsx');
     expect(feuille).toContain('badge-gratuit-image');
     expect(feuille).toContain('Image du plan');
-  });
-
-  it('la tuile de lecture dit qu’elle prend un PDF', () => {
-    // « … de l'architecte » se coupait sur la tuile (revue de lisibilité) :
-    // le PDF reste dit, plus court.
-    // Le sous-titre se compose désormais (`sousLecture`) : il dit aussi la
-    // lecture offerte hors Pro (revue des découvreurs).
-    expect(lire('src', 'screens', 'HomeScreen.tsx')).toContain("pro ? 'Photo ou PDF' : 'Photo ou PDF · 1 lecture offerte'");
   });
 });

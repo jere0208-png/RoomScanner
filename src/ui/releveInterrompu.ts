@@ -2,7 +2,7 @@
  * UN RELEVÉ INTERROMPU NE S'EFFACE PAS SANS QU'ON LE DEMANDE.
  *
  * Revue « Agathe » : seule la tuile « Scanner » posait la question. « Dessiner
- * un plan », « Voir un exemple », « Lire un plan papier », l'action d'une
+ * un plan », « Voir un exemple », l'action d'une
  * notification et « Dis Siri, nouveau relevé » remettaient tout à zéro,
  * brouillon compris — le relevé de la veille, perdu d'un appui.
  *

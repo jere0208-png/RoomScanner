@@ -159,7 +159,7 @@ describe('le natif demande l’accès qui permet l’album', () => {
 
   it('expose les deux nouvelles méthodes au pont, avec les mêmes sélecteurs', () => {
     const m = lire('modules', 'react-native-room-scan', 'ios', 'RoomScan.m');
-    const bloc = m.slice(m.indexOf('RCT_EXTERN_MODULE(RoomScanPhoto'), m.indexOf('RCT_EXTERN_MODULE(RoomScanLecturePlan'));
+    const bloc = m.slice(m.indexOf('RCT_EXTERN_MODULE(RoomScanPhoto'), m.indexOf('RCT_EXTERN_MODULE(RoomScanHeading'));
     expect(bloc).toContain('RCT_EXTERN_METHOD(photoAccess:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)');
     expect(bloc).toContain('RCT_EXTERN_METHOD(pickLimitedPhotos:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)');
     expect(CODE).toContain('@objc func photoAccess(_ resolve: @escaping RCTPromiseResolveBlock,\n                         reject: @escaping RCTPromiseRejectBlock)');

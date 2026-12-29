@@ -161,7 +161,7 @@ describe('sur l’accueil', () => {
           (n) =>
             typeof n.props.onPress === 'function' &&
             typeof n.props.accessibilityHint === 'string' &&
-            ['Commencer le scan', 'Scan indisponible sur cet appareil', 'Dessiner un plan sans scanner', 'Voir un exemple', 'Lire un plan papier'].includes(
+            ['Commencer le scan', 'Scan indisponible sur cet appareil', 'Dessiner un plan sans scanner', 'Voir un exemple', 'Mes plans'].includes(
               n.props.accessibilityLabel,
             ),
           { deep: false },
@@ -169,11 +169,11 @@ describe('sur l’accueil', () => {
         .map((n) => n.props.accessibilityLabel as string);
     // Ordre de l'arbre : colonne gauche (haut, bas), puis colonne droite (haut, bas).
     const sans = libelles(monter());
-    expect(sans).toEqual(['Dessiner un plan sans scanner', 'Voir un exemple', 'Lire un plan papier', 'Scan indisponible sur cet appareil']);
+    expect(sans).toEqual(['Dessiner un plan sans scanner', 'Voir un exemple', 'Mes plans', 'Scan indisponible sur cet appareil']);
     act(() => arbre?.unmount());
     useScanStore.setState({ supported: true });
     const avec = libelles(monter());
-    expect(avec).toEqual(['Commencer le scan', 'Voir un exemple', 'Dessiner un plan sans scanner', 'Lire un plan papier']);
+    expect(avec).toEqual(['Commencer le scan', 'Voir un exemple', 'Dessiner un plan sans scanner', 'Mes plans']);
   });
 
   it('plus aucune flèche « ↗ » sur les tuiles : elles faisaient croire à des liens externes', () => {

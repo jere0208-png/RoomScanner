@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lireCote, metresCandidats } from '../src/geometry/lecturePlan';
+import { lireCote } from '../src/geometry/lireCote';
 import { surfacesHabitables } from '../src/geometry/habitable';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 
@@ -33,7 +33,6 @@ describe('la cote au millimètre', () => {
     expect(lu).not.toBeNull();
     expect(lu!.valeur).toBeCloseTo(3.405, 9);
     expect(lu!.unite).toBe('m');
-    expect(metresCandidats('3 m 405')[0]).toBeCloseTo(3.405, 9);
   });
   it('sans rien changer aux cotes au centimètre', () => {
     expect(lireCote('3m20')!.valeur).toBeCloseTo(3.2, 9);

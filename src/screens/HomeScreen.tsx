@@ -1,33 +1,26 @@
 /**
- * L'ACCUEIL — une page qui a une identité, et qui montre le travail.
+ * L'ACCUEIL — quatre gestes, et rien d'autre.
  *
- * Relevé du patron : « fais une refonte de la page d'accueil avec une vraie
- * identité, plus qu'un logo et trois boutons ; un design épuré et unique,
- * ludique et compréhensible, un petit message d'accueil moderne, les projets
- * directement visibles sur la page ».
- *
- * L'ancien accueil était une marque, une feuille quadrillée et trois boutons
- * empilés. Juste pour qui le voyait la première fois ; vide pour qui revenait
- * le dixième jour : ses plans étaient à un écran de là, derrière « Mes
- * scans ». La page se lit maintenant de haut en bas comme une journée :
+ * Il a d'abord montré le travail lui-même : les trois derniers plans, une
+ * recherche, « Tout voir », un titre de section et une promesse en pied de
+ * page. Relevé du patron : « supprime l'option lire un plan, mets à la place
+ * "Mes plans" proprement, enlève le listing des plans en dessous, épure tout
+ * ça ». La page tient désormais sur un écran, sans défiler :
  *
  *   — EN HAUT À DROITE : la cloche des notifications et le rond du compte ;
  *     puis un mot d'accueil à l'heure qu'il est, au prénom — deux tons, la
  *     question en retrait ;
- *   — PAR OÙ COMMENCER : quatre tuiles en moulinet autour de la marque,
- *     chacune sa couleur et son geste. Scanner, dessiner, voir un
- *     exemple, comprendre — les quatre portes d'une application qu'on
- *     découvre, et le moulinet est ce qu'on reconnaît d'un coup d'œil. La
- *     marque n'apparaît qu'une fois, là, en noir, et elle « écoute » ;
- *   — MES PLANS : les trois derniers, avec leur vignette, ouverts d'un
- *     appui. Le plan en cours passe en tête. Pour qui n'a encore rien, la
- *     section ne paraît pas : l'exemple a déjà sa tuile.
+ *   — LE PLAN EN COURS, s'il y en a un : du travail qu'on peut encore perdre
+ *     ne se range pas derrière une porte ;
+ *   — QUATRE TUILES en moulinet autour de la marque, chacune sa couleur et
+ *     son geste : scanner, dessiner, voir un exemple, retrouver ses plans.
+ *     Elles prennent la hauteur que l'écran leur laisse.
  *
  * Relevé du patron, sur la première version : « ne mets pas la date et le
  * logo en haut, le logo est déjà au centre, évitons la répétition abusive » ;
  * et « ne fais plus l'option de tracer avec le doigt ».
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -35,20 +28,16 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
 import { estSombre, ombreBouton as ombreBoutonDouce, radius, themedStyles, useTheme, type Palette } from '../theme';
-import { GlisserPourSupprimer } from '../components/GlisserPourSupprimer';
-import { BandeauAnnuler, useSuppressionDifferee } from '../components/BandeauAnnuler';
 import { Avatar } from '../components/Avatar';
 import { LogoEcho } from '../components/LogoMark';
 import { horsCorbeille, useScanStore, type SavedScan } from '../store/scanStore';
-import { correspondAuPlan } from '../ui/recherchePlans';
 import { useAccountStore } from '../store/accountStore';
 import { nombreDeLaPastille, useNotifications } from '../store/notifications';
 import { CLOCHE } from './NotificationsScreen';
@@ -60,8 +49,7 @@ import { alerte } from '../ui/alerte';
 import { astuce } from '../ui/astuce';
 import { panne as expliquer } from '../ui/panne';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
-import { PlanThumb, resumeCourtDuScan } from './LibraryScreen';
-import { etatDAttente, useMaintenant } from '../ui/miseDeCote';
+import { useMaintenant } from '../ui/miseDeCote';
 
 /**
  * « il y a un quart d'heure » plutôt qu'une date.
@@ -130,14 +118,9 @@ export function questionDuJour(x: { brouillon: boolean; plans: number }): string
  * d'accueil invite, elle ne presse pas.
  */
 export const TEINTES_TUILES = {
-  clair: { scan: '#CDF1F6', dessin: '#F6E6C6', exemple: '#E3E0FA', guide: '#DCE9E3' },
-  sombre: { scan: '#123A40', dessin: '#3B311F', exemple: '#2B2847', guide: '#20342C' },
+  clair: { scan: '#CDF1F6', dessin: '#F6E6C6', exemple: '#E3E0FA', plans: '#DCE9E3' },
+  sombre: { scan: '#123A40', dessin: '#3B311F', exemple: '#2B2847', plans: '#20342C' },
 } as const;
-
-/** Le nombre de plans à partir duquel on cherche plutôt qu'on ne parcourt. */
-export const RECHERCHE_DES = 6;
-/** Les plans montrés sur l'accueil : les derniers touchés. */
-export const PLANS_A_LACCUEIL = 3;
 
 /* Hauteurs du moulinet : chaque colonne fait la même hauteur totale, mais
    pas au même endroit — c'est ce décalage qui fait tourner l'ensemble.
@@ -147,6 +130,17 @@ export const PLANS_A_LACCUEIL = 3;
 export const HAUTE = 152;
 export const BASSE = 126;
 const ECART = 12;
+/**
+ * LES TUILES PRENNENT LA PLACE LIBÉRÉE — sans la liste des plans dessous, le
+ * moulinet laissait un tiers d'écran vide. Il occupe la moitié de la hauteur,
+ * entre celle d'avant et une borne : au-delà, une tuile n'est plus qu'un aplat.
+ * Un plan en cours, au-dessus, lui en reprend un peu : la page ne défile pas.
+ */
+export function hauteursDesTuiles(ecran: number, brouillon = false): { haute: number; basse: number } {
+  const colonne = Math.max(HAUTE + BASSE + ECART, Math.min(440, ecran * 0.5 - (brouillon ? 44 : 0)));
+  const haute = Math.round((colonne - ECART + HAUTE - BASSE) / 2);
+  return { haute, basse: haute - (HAUTE - BASSE) };
+}
 const MOYEU = 56;
 /**
  * Au-delà de ce grossissement du texte (réglage « Taille du texte » d'iOS),
@@ -161,7 +155,7 @@ export const GRAND_TEXTE = 1.35;
  */
 export const PHRASE_LIDAR = 'iPhone ou iPad avec capteur LiDAR';
 
-type CleTuile = 'scan' | 'dessin' | 'exemple' | 'lecture';
+type CleTuile = 'scan' | 'dessin' | 'exemple' | 'plans';
 
 /**
  * L'ORDRE DES QUATRE PLACES : haut gauche, haut droite, bas gauche, bas
@@ -174,20 +168,20 @@ type CleTuile = 'scan' | 'dessin' | 'exemple' | 'lecture';
  */
 export function ordreDesTuiles<T>(scanIndisponible: boolean, t: Record<CleTuile, T>): [T, T, T, T] {
   return scanIndisponible
-    ? [t.dessin, t.lecture, t.exemple, t.scan]
-    : [t.scan, t.dessin, t.exemple, t.lecture];
+    ? [t.dessin, t.plans, t.exemple, t.scan]
+    : [t.scan, t.dessin, t.exemple, t.plans];
 }
 
 /**
- * LE SOUS-TITRE DE « LIRE UN PLAN PAPIER » — il dit la règle avant l'appui.
- *
- * La règle est au serveur (`server/api.php`, action `lire_plan`) : hors Pro,
- * UNE lecture d'essai par compte, puis la lecture est réservée au Pro. On
- * l'apprenait sur l'écran de lecture ; la tuile le dit. Le Pro n'a pas de
- * compte à rebours à lire.
+ * LE SOUS-TITRE DE « MES PLANS » — combien il y en a, et s'il en reste un à
+ * enregistrer : c'est ce que la liste disait d'utile, en quatre mots. La
+ * corbeille ne compte pas, la bibliothèque la range à part.
  */
-export function sousLecture(pro: boolean): string {
-  return pro ? 'Photo ou PDF' : 'Photo ou PDF · 1 lecture offerte';
+export function sousMesPlans(plans: Pick<SavedScan, 'supprimeLe' | 'retouche'>[]): string {
+  const n = plans.length;
+  if (n === 0) return 'Ils se rangent ici';
+  const attente = plans.filter((p) => p.supprimeLe || p.retouche).length;
+  return `${n} plan${n > 1 ? 's' : ''}${attente ? ` · ${attente} à enregistrer` : ''}`;
 }
 
 /*
@@ -223,13 +217,11 @@ export function HomeScreen() {
   const oublierBrouillon = useScanStore((s) => s.oublierBrouillon);
   const commencerAuClavier = useScanStore((s) => s.commencerAuClavier);
   const ouvrirExemple = useScanStore((s) => s.ouvrirExemple);
-  const openSave = useScanStore((s) => s.openSave);
   const setScreen = useScanStore((s) => s.setScreen);
   const { start } = useRoomScan();
   const peutCreerPlan = useAccountStore((s) => s.peutCreerPlan);
   const ouvrirSurprise = useAccountStore((s) => s.ouvrirSurprise);
   const compte = useAccountStore((s) => s.compte);
-  const pro = useAccountStore((s) => s.pro);
   const c = useTheme();
   /*
     `estSombre(c)`, JAMAIS UNE COMPARAISON AVEC L'OBJET `dark` : dès qu'une
@@ -241,15 +233,16 @@ export function HomeScreen() {
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
   const teintes = sombre ? TEINTES_TUILES.sombre : TEINTES_TUILES.clair;
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height: ecran } = useWindowDimensions();
   const uneColonne = fontScale > GRAND_TEXTE;
+  const { haute, basse } = uneColonne ? { haute: HAUTE, basse: BASSE } : hauteursDesTuiles(ecran, !!brouillon);
   /*
     LE MOYEU SE POSE SUR LA COUPE MESURÉE — les tuiles ont une hauteur
     minimale, plus une hauteur fixe : il suit donc la hauteur réelle des
     deux tuiles du haut, et non plus deux constantes.
   */
-  const [hautGauche, setHautGauche] = useState(HAUTE);
-  const [hautDroite, setHautDroite] = useState(BASSE);
+  const [hautGauche, setHautGauche] = useState(haute);
+  const [hautDroite, setHautDroite] = useState(basse);
 
   useEffect(() => {
     RoomScan.isSupported().then(setSupported);
@@ -304,7 +297,7 @@ export function HomeScreen() {
       savait pas pourquoi rien ne scannait.
     */
     if (supported !== true) {
-      astuce('Le scan demande un iPhone Pro (capteur LiDAR) : dessinez le plan, ou lisez un plan papier.', { icone: 'rooms' });
+      astuce('Le scan demande un iPhone Pro (capteur LiDAR) : dessinez le plan avec vos mesures.', { icone: 'rooms' });
       return;
     }
     if (!peutCreerPlan()) {
@@ -343,44 +336,14 @@ export function HomeScreen() {
     }
     sansPerdreLeReleve(commencerAuClavier, 'Un plan vierge', 'Plan vierge');
   };
-  /** Un plan lu est un plan créé : le même palier que les autres. */
-  const lirePlanPapier = () => {
-    if (!peutCreerPlan()) {
-      ouvrirSurprise();
-      return;
-    }
-    sansPerdreLeReleve(() => setScreen('lecture'), 'Un plan lu', 'Lire un plan');
-  };
   const voirLExemple = () => sansPerdreLeReleve(ouvrirExemple, 'L’exemple', 'Voir l’exemple');
 
-  /* Les plans : les derniers touchés, ou ceux que la recherche retient. */
-  const [cherche, setCherche] = useState('');
-  // Les comptes à rebours des plans non enregistrés avancent ici aussi.
-  const maintenant = useMaintenant();
-  const recents = useMemo(
-    () => horsCorbeille(saves).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)),
-    [saves],
-  );
-  /*
-    UN PLAN SE JETTE D'UN GLISSÉ — relevé du patron : « on doit pouvoir
-    supprimer un plan en slidant comme les notifications, sur la gauche ».
-    La ligne part tout de suite ; le plan, lui, attend quelques secondes
-    qu'on se ravise (voir `BandeauAnnuler`).
-  */
-  // À la corbeille, pas effacé : il s'y restaure pendant 30 jours.
-  const mettreALaCorbeille = useScanStore((s) => s.mettreALaCorbeille);
-  const suppression = useSuppressionDifferee(mettreALaCorbeille);
-  const montres = useMemo(() => {
-    const q = cherche.trim();
-    const vivants = recents.filter((s) => s.id !== suppression.masque);
-    if (!q) return vivants.slice(0, PLANS_A_LACCUEIL);
-    // Le nom, le client, l'adresse, à une faute près —
-    // la même recherche que la bibliothèque (peaufinage APPLI, `recherchePlans`).
-    return vivants.filter((s) => correspondAuPlan(s, q)).slice(0, 8);
-  }, [recents, cherche, suppression.masque]);
+  // Les plans non enregistrés qui arrivent à échéance s'en vont ici aussi.
+  useMaintenant();
+  const mesPlans = horsCorbeille(saves);
 
   const prenom = compte?.prenom?.trim().split(/\s+/)[0];
-  const question = questionDuJour({ brouillon: !!brouillon, plans: recents.length });
+  const question = questionDuJour({ brouillon: !!brouillon, plans: mesPlans.length });
 
 
   const scanIndisponible = supported === false;
@@ -469,29 +432,24 @@ export function HomeScreen() {
       onPress={voirLExemple}
     />
   );
-  /*
-    LIRE UN PLAN PAPIER — relevé du patron : « à la place de "Comment ça
-    marche" ». La feuille d'un architecte devient un plan coté ; le film,
-    lui, se revoit depuis le profil.
-  */
-  const tuileLecture: FaireTuile = (hauteur, onLayout) => (
+  const tuilePlans: FaireTuile = (hauteur, onLayout) => (
     <Tuile
       c={c}
-      fond={teintes.guide}
+      fond={teintes.plans}
       hauteur={hauteur}
-      icone={SOLAIRES.planPapier}
-      titre={'Lire un\nplan papier'}
-      sous={sousLecture(pro)}
-      label="Lire un plan papier"
+      icone={SOLAIRES.rooms}
+      titre={'Mes\nplans'}
+      sous={sousMesPlans(mesPlans)}
+      label="Mes plans"
       onLayout={onLayout}
-      onPress={lirePlanPapier}
+      onPress={() => setScreen('library')}
     />
   );
   const tuiles = ordreDesTuiles(scanIndisponible, {
     scan: tuileScan,
     dessin: tuileDessin,
     exemple: tuileExemple,
-    lecture: tuileLecture,
+    plans: tuilePlans,
   });
   /* Le nombre de la pastille : ce qu'on n'a pas encore lu, hors bienvenue. */
   const nonLus = useNotifications((n) => nombreDeLaPastille(n));
@@ -560,64 +518,76 @@ export function HomeScreen() {
           </Text>
         </Animated.View>
 
-        {saves.length >= RECHERCHE_DES && (
-          <Animated.View style={[styles.recherche, fadeIn(2)]}>
-            <Svg width={18} height={18} viewBox="0 0 24 24">
-              <Circle cx={11} cy={11} r={6.5} stroke={c.inkFaint} strokeWidth={2} fill="none" />
-              <Path d="m16 16 4 4" stroke={c.inkFaint} strokeWidth={2} strokeLinecap="round" />
-            </Svg>
-            <TextInput
-              value={cherche}
-              onChangeText={setCherche}
-              placeholder="Rechercher un plan"
-              placeholderTextColor={c.inkFaint}
-              style={styles.rechercheChamp}
-              accessibilityLabel="Rechercher un plan"
-              returnKeyType="search"
-              clearButtonMode="while-editing"
-            />
+        {/*
+          LE PLAN EN COURS — proposé, jamais imposé, sous la phrase qui
+          l'annonce : c'est du travail qu'on peut encore perdre.
+
+          Revue des découvreurs : « Relevé interrompu · 12 murs relevés »
+          se lisait mal pour un plan DESSINÉ, qu'on n'a jamais « relevé » ;
+          et « Jeter », collé sous « Reprendre », se touchait du même
+          pouce. Le titre dit « Plan en cours » dans les deux cas ;
+          « Reprendre » est le seul bouton plein, à droite ; « Jeter » est
+          un mot discret, à gauche sous le texte, et se confirme.
+        */}
+        {brouillon && (
+          <Animated.View style={[styles.carte, fadeIn(2)]}>
+            <View style={styles.carteTextes}>
+              <Text style={styles.carteNom} numberOfLines={1}>Plan en cours</Text>
+              <Text style={styles.carteMeta} numberOfLines={2}>
+                {metaDuBrouillon(brouillon)}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Jeter le plan en cours"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 16 }}
+                style={styles.jeterBloc}
+                onPress={jeterLeBrouillon}>
+                <Text style={styles.jeter}>Jeter</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Reprendre le plan en cours"
+              style={({ pressed }) => [styles.reprendre, pressed && styles.cartePressee]}
+              onPress={reprendreBrouillon}>
+              <Text style={styles.reprendreTexte}>Reprendre</Text>
+            </Pressable>
           </Animated.View>
         )}
 
-        {!cherche && (
-          <>
-            <Animated.Text style={[styles.section, fadeIn(2)]}>Par où commencer ?</Animated.Text>
+        {/*
+          LE MOULINET — quatre tuiles autour de la marque.
 
-            {/*
-              LE MOULINET — quatre tuiles autour de la marque.
-
-              Deux colonnes de même hauteur totale, coupées à deux hauteurs
-              différentes : c'est ce décalage qui fait tourner l'ensemble, et
-              qui distingue l'accueil d'une grille de réglages. Le moyeu est
-              cerné du fond de la page — il « mord » dans les quatre coins
-              intérieurs, comme un rivet.
-            */}
-            <View style={[styles.moulinet, uneColonne && styles.moulinetColonne]}>
-              <View style={[styles.colonne, uneColonne && styles.colonneEntiere]}>
-                <Animated.View style={fadeIn(3, true)}>{tuiles[0](HAUTE, setHautGauche)}</Animated.View>
-                <Animated.View style={fadeIn(5, true)}>{tuiles[2](BASSE)}</Animated.View>
-              </View>
-              <View style={[styles.colonne, uneColonne && styles.colonneEntiere]}>
-                <Animated.View style={fadeIn(4, true)}>{tuiles[1](BASSE, setHautDroite)}</Animated.View>
-                <Animated.View style={fadeIn(6, true)}>{tuiles[3](HAUTE)}</Animated.View>
-              </View>
-              {/*
-                LE MOYEU ÉCOUTE — le glyphe à l'encre, noir sur blanc : la
-                sobriété d'un outil de pro. Ses deux ondes s'allument l'une
-                après l'autre, comme un écho, et l'angle des murs s'éclaire
-                quand l'onde l'atteint — un mur détecté. Voir `LogoEcho`.
-              */}
-              {/* En une colonne, il n'y a plus de croisement où le poser. */}
-              {!uneColonne && (
-                <View
-                  pointerEvents="none"
-                  style={[styles.moyeu, { top: (hautGauche + hautDroite + ECART) / 2 }]}>
-                  <LogoEcho size={34} teinte={c.ink} />
-                </View>
-              )}
+          Deux colonnes de même hauteur totale, coupées à deux hauteurs
+          différentes : c'est ce décalage qui fait tourner l'ensemble, et
+          qui distingue l'accueil d'une grille de réglages. Le moyeu est
+          cerné du fond de la page — il « mord » dans les quatre coins
+          intérieurs, comme un rivet.
+        */}
+        <View style={[styles.moulinet, uneColonne && styles.moulinetColonne]}>
+          <View style={[styles.colonne, uneColonne && styles.colonneEntiere]}>
+            <Animated.View style={fadeIn(3, true)}>{tuiles[0](haute, setHautGauche)}</Animated.View>
+            <Animated.View style={fadeIn(5, true)}>{tuiles[2](basse)}</Animated.View>
+          </View>
+          <View style={[styles.colonne, uneColonne && styles.colonneEntiere]}>
+            <Animated.View style={fadeIn(4, true)}>{tuiles[1](basse, setHautDroite)}</Animated.View>
+            <Animated.View style={fadeIn(6, true)}>{tuiles[3](haute)}</Animated.View>
+          </View>
+          {/*
+            LE MOYEU ÉCOUTE — le glyphe à l'encre, noir sur blanc : la
+            sobriété d'un outil de pro. Ses deux ondes s'allument l'une
+            après l'autre, comme un écho, et l'angle des murs s'éclaire
+            quand l'onde l'atteint — un mur détecté. Voir `LogoEcho`.
+          */}
+          {/* En une colonne, il n'y a plus de croisement où le poser. */}
+          {!uneColonne && (
+            <View
+              pointerEvents="none"
+              style={[styles.moyeu, { top: (hautGauche + hautDroite + ECART) / 2 }]}>
+              <LogoEcho size={34} teinte={c.ink} />
             </View>
-          </>
-        )}
+          )}
+        </View>
 
         {panneDuReleve && (
           <View style={styles.erreur}>
@@ -626,125 +596,7 @@ export function HomeScreen() {
           </View>
         )}
 
-        {/*
-          MES PLANS — les derniers touchés, sur l'accueil même. L'en-tête
-          porte la porte de la bibliothèque, avec son compte.
-        */}
-        {(recents.length > 0 || brouillon) && (
-          <Animated.View style={fadeIn(7)}>
-            <View style={styles.sectionLigne}>
-              {/* « Mes plans », comme la bibliothèque qu'il ouvre (c'était
-                  « Vos plans » ici, « Mes scans » là-bas). */}
-              <Text style={styles.sectionTitre}>{cherche ? 'Résultats' : 'Mes plans'}</Text>
-              {recents.length > 0 && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mes plans"
-                  hitSlop={10}
-                  style={styles.toutVoir}
-                  onPress={() => setScreen('library')}>
-                  <Text style={styles.toutVoirTexte}>Tout voir</Text>
-                  <View accessibilityLabel="Nombre de plans" style={styles.compteur}>
-                    {/* LES PLANS QU'ON VA VOIR, PAS LA CORBEILLE — relevé du patron :
-                        « Tout voir » annonçait un nombre que la bibliothèque ne
-                        montrait pas ; elle range à part les plans jetés. */}
-                    <Text style={styles.compteurTexte}>{recents.length}</Text>
-                  </View>
-                </Pressable>
-              )}
-            </View>
-
-            {/*
-              LE PLAN EN COURS — proposé, jamais imposé, et en tête : c'est
-              du travail qu'on peut encore perdre.
-
-              Revue des découvreurs : « Relevé interrompu · 12 murs relevés »
-              se lisait mal pour un plan DESSINÉ, qu'on n'a jamais « relevé » ;
-              et « Jeter », collé sous « Reprendre », se touchait du même
-              pouce. Le titre dit « Plan en cours » dans les deux cas ;
-              « Reprendre » est le seul bouton plein, à droite ; « Jeter » est
-              un mot discret, à gauche sous le texte, et se confirme.
-            */}
-            {brouillon && !cherche && (
-              <View style={[styles.carte, styles.carteSeule]}>
-                <View style={[styles.vignette, styles.vignetteBrouillon]}>
-                  <Svg width={24} height={24} viewBox="0 0 24 24">
-                    <Circle cx={12} cy={12} r={9} stroke={c.amber} strokeWidth={2} fill="none" />
-                    <Path d="M12 7v5l3 2" stroke={c.amber} strokeWidth={2} strokeLinecap="round" fill="none" />
-                  </Svg>
-                </View>
-                <View style={styles.carteTextes}>
-                  <Text style={styles.carteNom} numberOfLines={1}>Plan en cours</Text>
-                  <Text style={styles.carteMeta} numberOfLines={2}>
-                    {metaDuBrouillon(brouillon)}
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Jeter le plan en cours"
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 16 }}
-                    style={styles.jeterBloc}
-                    onPress={jeterLeBrouillon}>
-                    <Text style={styles.jeter}>Jeter</Text>
-                  </Pressable>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Reprendre le plan en cours"
-                  style={({ pressed }) => [styles.reprendre, pressed && styles.cartePressee]}
-                  onPress={reprendreBrouillon}>
-                  <Text style={styles.reprendreTexte}>Reprendre</Text>
-                </Pressable>
-              </View>
-            )}
-
-            {montres.map((s) => (
-              <GlisserPourSupprimer
-                key={s.id}
-                libelle={s.name}
-                rayon={20}
-                style={styles.carteGlissante}
-                onSupprimer={() => suppression.jeter(s.id, s.name)}>
-                {(refermer) => (
-                  <CartePlan
-                    scan={s}
-                    maintenant={maintenant}
-                    c={c}
-                    styles={styles}
-                    onPress={() => {
-                      if (refermer()) return;
-                      // Le relevé interrompu ne s'écrase pas en silence
-                      // (relevé « bug-données ») : voir `sansPerdreLeReleve`.
-                      sansPerdreLeReleve(
-                        () => {
-                          oublierBrouillon();
-                          openSave(s.id);
-                        },
-                        `Le plan « ${s.name} »`,
-                        'Ouvrir',
-                      );
-                    }}
-                  />
-                )}
-              </GlisserPourSupprimer>
-            ))}
-            {cherche && montres.length === 0 && (
-              <Text style={styles.rien}>Aucun plan ne porte ce nom.</Text>
-            )}
-          </Animated.View>
-        )}
-
-        <Animated.Text style={[styles.promesse, fadeIn(8)]}>
-          Votre logement en 3D et en plan coté, en quelques minutes.
-        </Animated.Text>
       </ScrollView>
-      {suppression.enAttente && (
-        <BandeauAnnuler
-          // La corbeille le garde 30 jours, copie en ligne comprise.
-          texte={`« ${suppression.enAttente.nom} » mis à la corbeille`}
-          bas={insets.bottom + 18}
-          onAnnuler={suppression.annuler}
-        />
-      )}
     </View>
   );
 }
@@ -846,65 +698,6 @@ function Tuile({
 const CADENAS =
   'M12 2.5a5 5 0 0 0-5 5V10H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7.5a5 5 0 0 0-5-5Zm3 7.5V7.5a3 3 0 1 0-6 0V10h6Z';
 
-/** Un plan de l'accueil : sa vignette, son nom, ce qu'il contient, quand. */
-function CartePlan({
-  scan,
-  maintenant,
-  c,
-  styles,
-  onPress,
-}: {
-  scan: SavedScan;
-  maintenant: number;
-  c: Palette;
-  styles: ReturnType<typeof getStyles>;
-  onPress: () => void;
-}) {
-  const attente = etatDAttente(scan, maintenant);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Ouvrir ${scan.name}`}
-      style={({ pressed }) => [styles.carte, pressed && styles.cartePressee]}
-      onPress={onPress}>
-      <View style={styles.vignette}>
-        <PlanThumb scan={scan} c={c} />
-      </View>
-      <View style={styles.carteTextes}>
-        <Text style={styles.carteNom} numberOfLines={1}>{scan.name}</Text>
-        {/* Ce qui attend d'être enregistré le dit, comme dans « Mes plans ». */}
-        {attente ? (
-          <>
-            <Text
-              style={[styles.carteMeta, styles.carteMetaAttente]}
-              numberOfLines={1}
-              accessibilityLabel={attente.texte}>
-              {attente.titre}
-            </Text>
-            {/* Le compte à rebours, petit et gris, sous l'état : il ne se coupe plus. */}
-            <Text style={styles.carteDelai} numberOfLines={1}>
-              {attente.delai}
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={styles.carteMeta} numberOfLines={1}>
-              {resumeCourtDuScan(scan)}
-            </Text>
-            {/* La date a sa ligne : au bout des détails, elle se coupait toujours. */}
-            <Text style={[styles.carteMeta, styles.carteDate]} numberOfLines={1}>
-              {quand(scan.updatedAt ?? scan.createdAt ?? Date.now())}
-            </Text>
-          </>
-        )}
-      </View>
-      <Svg width={14} height={14} viewBox="0 0 24 24">
-        <Path d="m9 6 6 6-6 6" stroke={c.inkFaint} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </Svg>
-    </Pressable>
-  );
-}
-
 const getStyles = themedStyles((c: Palette) => {
   const ombre = estSombre(c)
     ? {}
@@ -963,28 +756,7 @@ const getStyles = themedStyles((c: Palette) => {
       fontWeight: '700',
       letterSpacing: -0.8,
     },
-    recherche: {
-      marginTop: 18,
-      height: 46,
-      borderRadius: 23,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.lineStrong,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 9,
-      paddingHorizontal: 16,
-    },
-    rechercheChamp: { flex: 1, color: c.ink, fontSize: 15, paddingVertical: 0 },
-    section: {
-      color: c.ink,
-      fontSize: 20,
-      fontWeight: '700',
-      letterSpacing: -0.4,
-      marginTop: 24,
-      marginBottom: 12,
-    },
-    moulinet: { flexDirection: 'row', gap: ECART },
+    moulinet: { flexDirection: 'row', gap: ECART, marginTop: 24 },
     moulinetColonne: { flexDirection: 'column' },
     colonne: { flex: 1, gap: ECART },
     colonneEntiere: { flex: 0 },
@@ -1042,57 +814,22 @@ const getStyles = themedStyles((c: Palette) => {
     },
     erreurTexte: { color: estSombre(c) ? '#F3A6A8' : '#A33A3E', fontSize: 13, lineHeight: 18 },
     erreurTitre: { fontWeight: '700', marginBottom: 2 },
-    sectionLigne: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 26,
-      marginBottom: 10,
-    },
-    sectionTitre: { color: c.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
-    toutVoir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-    toutVoirTexte: { color: c.blue, fontSize: 14.5, fontWeight: '600' },
-    compteur: {
-      backgroundColor: c.blueSoft,
-      borderRadius: radius.pill,
-      paddingHorizontal: 8,
-      paddingVertical: 1,
-    },
-    compteurTexte: { color: c.blue, fontSize: 12.5, fontWeight: '700' },
     carte: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
       backgroundColor: c.surface,
       borderRadius: 20,
-      paddingVertical: 10,
-      paddingLeft: 10,
-      paddingRight: 14,
+      paddingVertical: 12,
+      paddingLeft: 16,
+      paddingRight: 12,
+      marginTop: 20,
       ...ombre,
     },
     cartePressee: { opacity: 0.85 },
-    vignette: {
-      width: 78,
-      height: 62,
-      borderRadius: 14,
-      backgroundColor: c.surfaceSunken,
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-    },
-    vignetteBrouillon: { backgroundColor: estSombre(c) ? '#3A2F1A' : '#FBF1E0' },
     carteTextes: { flex: 1, minWidth: 0 },
     carteNom: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
     carteMeta: { color: c.inkSoft, fontSize: 12.5, marginTop: 3, lineHeight: 17 },
-    // Ce qui attend d'être enregistré, en ambre : voir `ui/miseDeCote`.
-    carteMetaAttente: { color: c.ambreTexte, fontWeight: '600' },
-    carteDelai: { color: c.inkFaint, fontSize: 11, marginTop: 1, lineHeight: 14 },
-    // Collée au résumé : les trois lignes tiennent dans la hauteur de la vignette.
-    carteDate: { marginTop: 0 },
-    /* La carte glissante porte l'écart entre deux cartes : la corbeille s'y arrête. */
-    carteGlissante: { marginBottom: 10 },
-    /* Une carte hors du cadre de balayage porte elle-même son écart. */
-    carteSeule: { marginBottom: 10 },
     reprendre: {
       backgroundColor: c.blue,
       borderRadius: radius.pill,
@@ -1104,13 +841,5 @@ const getStyles = themedStyles((c: Palette) => {
     reprendreTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
     jeterBloc: { alignSelf: 'flex-start', marginTop: 6 },
     jeter: { color: c.inkFaint, fontSize: 12.5, fontWeight: '600' },
-    rien: { color: c.inkFaint, fontSize: 14, marginTop: 6 },
-    promesse: {
-      color: c.inkFaint,
-      fontSize: 12,
-      textAlign: 'center',
-      marginTop: 20,
-      lineHeight: 17,
-    },
   });
 });

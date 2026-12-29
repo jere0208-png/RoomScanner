@@ -44,7 +44,7 @@ import { join } from 'node:path';
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { HomeScreen, metaDuBrouillon, ordreDesTuiles, sousLecture } from '../src/screens/HomeScreen';
+import { HomeScreen, metaDuBrouillon, ordreDesTuiles, sousMesPlans } from '../src/screens/HomeScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 import { PremierLancement } from '../src/components/PremierLancement';
 import { useScanStore } from '../src/store/scanStore';
@@ -113,9 +113,9 @@ describe('le LiDAR dit une fois', () => {
   });
 
   it('l’ordre des tuiles : le scan en dernier quand il est indisponible', () => {
-    const t = { scan: 'S', dessin: 'D', exemple: 'E', lecture: 'L' };
-    expect(ordreDesTuiles(false, t)).toEqual(['S', 'D', 'E', 'L']);
-    expect(ordreDesTuiles(true, t)).toEqual(['D', 'L', 'E', 'S']);
+    const t = { scan: 'S', dessin: 'D', exemple: 'E', plans: 'P' };
+    expect(ordreDesTuiles(false, t)).toEqual(['S', 'D', 'E', 'P']);
+    expect(ordreDesTuiles(true, t)).toEqual(['D', 'P', 'E', 'S']);
   });
 });
 
@@ -156,21 +156,17 @@ describe('l’en-tête tient en deux lignes', () => {
   });
 });
 
-describe('« Lire un plan papier » dit la règle', () => {
-  it('hors Pro : une lecture offerte ; en Pro : rien à compter', () => {
-    expect(sousLecture(false)).toContain('1 lecture offerte');
-    expect(sousLecture(true)).not.toContain('offerte');
-    let t = monter();
-    expect(bouton(t, 'Lire un plan papier').props.accessibilityHint).toBe(sousLecture(false));
-    act(() => t.unmount());
-    useAccountStore.setState({ pro: true });
-    t = monter();
-    expect(bouton(t, 'Lire un plan papier').props.accessibilityHint).toBe('Photo ou PDF');
+describe('« Mes plans » dit combien, et ce qui attend', () => {
+  it('rien, un, plusieurs, et ce qui reste à enregistrer', () => {
+    expect(sousMesPlans([])).toBe('Ils se rangent ici');
+    expect(sousMesPlans([{}])).toBe('1 plan');
+    expect(sousMesPlans([{}, {}, { supprimeLe: 5 }])).toBe('3 plans · 1 à enregistrer');
   });
 
-  it('la règle est bien celle du serveur : une lecture d’essai par compte', () => {
-    const api = lire('server/api.php');
-    expect(api).toMatch(/!\$estPro && \(int\) \$l\['lectures'\] >= 1/);
+  it('la lecture de plan papier a quitté l’accueil', () => {
+    const t = monter();
+    expect(mots(t)).not.toMatch(/papier/i);
+    expect(bouton(t, 'Mes plans')).toBeDefined();
   });
 });
 
