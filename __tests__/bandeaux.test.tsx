@@ -1068,7 +1068,7 @@ describe('l’écran des résultats', () => {
     expect(vu).toContain('Nommer');
     // La hauteur tient en trois caractères : « H 2,50 m ». Le mot entier
     // poussait le troisième bouton hors du bandeau.
-    expect(vu).toMatch(/H \d/);
+    expect(vu).toMatch(/H\s\d/);
     // Le bandeau annonce la pièce qu'il règle, avec sa surface.
     expect(vu).toMatch(/Pièce \d/);
   });
