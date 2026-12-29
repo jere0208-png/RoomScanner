@@ -8051,7 +8051,7 @@ export function ResultScreen() {
                     {
                       label: 'Recommencer',
                       // La cellule est bornée à 62 points : on lisait « Recomme… ».
-                      mot: 'Refaire',
+                      mot: 'Effacer',
                       icone: SOLAIRES.undo,
                       sansMot: true,
                       onPress: () => setRegle({ a: null, b: null }),

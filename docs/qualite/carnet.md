@@ -12,15 +12,13 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
+Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en cours.
 
-- Essais : finis. Contradiction : finie.
-- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D, lot catalogue et bilan, lot des écrans, lot du scan.
-- En correction, une branche par lot :
-  - `plan` : glisser-poser d'un meuble qui ne pose rien (`lacherLeMeuble`, prioritaire), porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
+La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
+
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
-- Vague 2 : électricien, documents, robustesse, simplicité.
+- Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas) ; « Dimensio… » coupé dans la barre du bas à 390, écart du banc ou de l'app ?
 
 ## Rotation
 
@@ -39,6 +37,13 @@ Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 
 ## Corrigé
 
+- 29/12/2026, tour 1, vague 1 :
+  - Scan : coin ouvert à l'étage et en complétant, décrochés de 6 à 16 cm, étage d'équerre, nom des placards, astuce traversante, longueur tapée après un T (`coinouvertetage`, `petitdecroche`, `etagedequerre`, `placardetage`, `astucequipasse`, `longueurapresunt`).
+  - Plan 2D : premier coin du tracé, une seule cote par mur choisi, retour de mur, pivot à deux doigts, barre du tracé, bandeau Mesurer, aides du menu, porte gênée, pièces trop petites.
+  - Meubles : un meuble glissé du catalogue se pose (`lachersurleplan`) ; catalogue lisible, recherche sans résultat utile.
+  - 3D : pincement, visite de la pièce isolée, bande de Décorer, rangée du haut.
+  - Documents : cotes du DXF par côté. Bilan : flèche juste.
+  - Écrans : thème sombre avec une teinte (`teintesombre`), notifications, magasin, gammes, liste d'achats.
 - 28/12/2026, plan 2D : écarter deux doigts d'autant ne zoomait pas, et le lâcher ouvrait la fiche de la pièce (`pincementsymetrique.test.tsx`).
 
 ## À décider par le patron

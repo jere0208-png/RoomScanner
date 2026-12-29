@@ -53,6 +53,6 @@ it('« Recommencer » se dit en entier, et s’écrit en un mot qui tient', () =
   act(() => t.root.findAllByType(FloorplanEditor)[0].props.onRegleTap({ x: 1, z: 1 }, 0.1));
   expect(bouton('Recommencer')).toBeDefined();
   const mots = t.root.findAllByType(Text).map((n) => n.props.children);
-  expect(mots).toContain('Refaire');
+  expect(mots).toContain('Effacer');
   expect(mots).not.toContain('Recommencer');
 });
