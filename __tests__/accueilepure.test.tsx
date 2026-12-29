@@ -145,7 +145,7 @@ describe('l’en-tête tient en deux lignes', () => {
     const titres = t.root.findAll((n) => n.type === Text && n.props.accessibilityRole === 'header');
     expect(titres).toHaveLength(1);
     const st = StyleSheet.flatten(titres[0].props.style) as { fontSize: number; fontWeight: string };
-    expect(st.fontSize).toBeGreaterThanOrEqual(32);
+    expect(st.fontSize).toBeGreaterThanOrEqual(28);
     expect(String(titres[0].props.children)).toMatch(/^\S.*,\n.*\u00a0\?$/);
   });
 });

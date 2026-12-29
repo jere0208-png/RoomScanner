@@ -414,6 +414,22 @@ describe('vos plans', () => {
     expect(useScanStore.getState()).toMatchObject({ screen: 'result', gesteDOuverture: null });
   });
 
+  it('« Visiter » et « Meubler » ouvrent le dernier plan, ou l’exemple quand on n’a rien', () => {
+    for (const [mot, geste] of [['Visiter', 'visiter'], ['Meubler', 'meubler']] as const) {
+      quatre();
+      let t = monter();
+      act(() => bouton(t, mot).props.onPress());
+      expect(useScanStore.getState()).toMatchObject({ screen: 'result', currentSaveId: 'b', gesteDOuverture: geste });
+      act(() => t.unmount());
+      useScanStore.setState({ screen: 'home', saves: [], gesteDOuverture: null });
+      t = monter();
+      act(() => bouton(t, mot).props.onPress());
+      expect(useScanStore.getState()).toMatchObject({ screen: 'result', scanName: NOM_EXEMPLE, gesteDOuverture: geste });
+      act(() => t.unmount());
+      useScanStore.setState({ screen: 'home', gesteDOuverture: null });
+    }
+  });
+
   it('« Décorer » ouvre le dernier plan sur la décoration, ou l’exemple quand on n’a rien', () => {
     quatre();
     let t = monter();

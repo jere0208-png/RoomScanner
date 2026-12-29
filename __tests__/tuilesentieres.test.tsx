@@ -54,7 +54,7 @@ const cadre = (t: TestRenderer.ReactTestRenderer, l: string) =>
   tuile(t, l)
     .findAllByType(View)
     .map((v) => StyleSheet.flatten(v.props.style) ?? {})
-    .find((st) => (st as { borderRadius?: number }).borderRadius === 28) as Record<string, unknown>;
+    .find((st) => (st as { borderRadius?: number }).borderRadius === 24) as Record<string, unknown>;
 
 describe('les quatre tuiles', () => {
   it('ont une hauteur minimale, plus une hauteur fixe', () => {
@@ -69,20 +69,20 @@ describe('les quatre tuiles', () => {
   it('grandissent avec l’écran, entre deux bornes', () => {
     const petit = mesuresDeLAccueil(667);
     const grand = mesuresDeLAccueil(956);
-    for (const cle of ['titre', 'tuile', 'champ', 'barre'] as const) {
+    for (const cle of ['titre', 'tuile', 'champ', 'acces', 'barre'] as const) {
       expect(grand[cle]).toBeGreaterThan(petit[cle]);
       expect(mesuresDeLAccueil(1366)[cle]).toBeLessThanOrEqual(grand[cle] * 1.1);
     }
     // Sur le plus petit iPhone, tout tient sans défiler : titre sur trois
-    // lignes, deux rangées, recherche, barre, et les marges.
-    const total = 20 + 10 + 44 + 14 + 3 * petit.titre + 38 + 2 * petit.tuile + 6 + 16 + petit.champ + 24 + petit.barre + 16;
+    // lignes, deux rangées, recherche, accès, barre, et les marges.
+    const total = 20 + 10 + 44 + 14 + 3 * petit.titre + 28 + 2 * petit.tuile + 6 + 12 + petit.champ + 12 + petit.acces + 20 + petit.barre + 16;
     expect(total).toBeLessThanOrEqual(667);
   });
 
-  it('le titre rapetisse pour un prénom long, sans passer sous 28', () => {
-    expect(corpsDuTitre(47, 390, 'Bonjour Jérémy,'.length)).toBeGreaterThanOrEqual(43);
-    expect(corpsDuTitre(47, 390, 'Bonjour Jean-François,'.length)).toBeLessThan(36);
-    expect(corpsDuTitre(47, 320, 60)).toBe(28);
+  it('le titre rapetisse pour un prénom long, sans passer sous 26', () => {
+    expect(corpsDuTitre(37, 390, 'Bonjour Jérémy,'.length)).toBe(37);
+    expect(corpsDuTitre(37, 390, 'Bonjour Marie-Antoinette,'.length)).toBeLessThan(31);
+    expect(corpsDuTitre(37, 320, 60)).toBe(26);
   });
 
   it('se déplient en une colonne au-delà d’un grossissement de 1,35', () => {
