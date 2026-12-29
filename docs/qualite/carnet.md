@@ -16,7 +16,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
-- Électricien : essai en cours (vague 3), rapport dans `scratchpad/tour2/elec/rapport.md`. Restent ensuite : documents, robustesse.
+- Électricien, rapport reçu, correction en cours (lot `elec`, `scratchpad/tour2/elec/rapport.md` et `correctifs.patch`) : 1) « RJ45 + prise » et « TV + prise » jugées conformes près de la douche (`volumes.ts` ~157) ; 2) sorties de câble sans nom : four et lave-linge sur un seul 20 A (`nfc15100.ts` ~943, ~1294, ~2235) ; 3) « Normes auto » : prises du plan de travail mal réparties (`auto.ts` ~187) ; 4) nom de pièce sur le point lumineux ; 5) calque « Gaines » : avis sur les boutons, couleur, gaine fantôme ; 6) relier une lampe propose la porte ; 7) la barre du mur cache « Appareil » après chaque prise ; 8) deux phrases. Restent ensuite : documents, robustesse.
 - À étudier (vu le 29/12/2026) : exemple, « Retirer » le pan entre séjour et chambre : les cotes voisines passent de 4,13 à 4,20 et 4,93 à 5,00 (la pièce n'est plus close, on lit l'axe). Les chiffres d'un mur auquel on n'a pas touché ne devraient pas changer.
 - À trancher : meubles choisis à plusieurs, retirer les quatre flèches (`SelectionMeublesBar`), titre coupé « 3 meu… ».
 
@@ -49,7 +49,7 @@ Restes connus du tour 1 :
 | testeur-scan | 29/12/2026, tour 2 |
 | testeur-plan-2d | 29/12/2026, tour 2 |
 | testeur-3d | 29/12/2026, tour 2 |
-| testeur-electricien | 29/12/2026, tour 1 |
+| testeur-electricien | 29/12/2026, tour 2 |
 | testeur-documents | 29/12/2026, tour 1 |
 | testeur-novice | 29/12/2026, tour 2 |
 | testeur-finitions | 29/12/2026, tour 2 |
@@ -87,6 +87,9 @@ Restes connus du tour 1 :
 
 ## À décider par le patron
 
+- Interrupteur en volume 2 : l'app l'admet en IPX4 classe II ; des guides n'y admettent que le TBTS 12 V. Règle à confirmer.
+- Séjour au-delà de 28 m² : 1 socle par 4 m² sans plafond, ou 7 au minimum ? Règle à confirmer.
+- « Estimer le prix » dans la liste d'achats de peinture (`TravauxSheet.tsx` ~485) : le garder, alors que le devis est parti ?
 - Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
 - « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
 - Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
