@@ -28,7 +28,7 @@ import React from 'react';
 import { AccessibilityInfo, Animated, NativeModules, StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { dark, light, PLAFOND_BARRE } from '../src/theme';
-import { ToolPill, PillSlot } from '../src/components/ToolPill';
+import { ToolPill, TuileCalque } from '../src/components/ToolPill';
 import { Presse, PRESSE_ECHELLE, stylePresse } from '../src/components/Presse';
 import { resetHaptics } from '../src/ui/haptic';
 import { useReduceMotion } from '../src/ui/useReduceMotion';
@@ -172,7 +172,7 @@ describe('2. le même retour au toucher', () => {
     act(() => {
       t = TestRenderer.create(
         <View>
-          <ToolPill icon="ruler" label="Dimensions" active={false} calque onPress={bascule} />
+          <TuileCalque icon="ruler" label="Dimensions" active={false} onPress={bascule} />
           <ToolPill icon="undo" label="Annuler" active={false} onPress={() => {}} />
         </View>,
       );
@@ -223,22 +223,6 @@ describe('3. « Réduire les animations »', () => {
     const st = StyleSheet.flatten(scene.props.style) as { transform?: unknown; opacity?: unknown };
     expect(st.transform).toBeUndefined();
     expect(st.opacity).toBeDefined();
-    act(() => t.unmount());
-  });
-
-  it('les pastilles de la colonne s’allument sans monter du bouton d’édition', async () => {
-    await amorcer(true, false);
-    const anim = new Animated.Value(0);
-    let t!: TestRenderer.ReactTestRenderer;
-    await act(async () => {
-      t = TestRenderer.create(
-        <PillSlot index={3} anim={anim}>
-          <Text>pastille</Text>
-        </PillSlot>,
-      );
-    });
-    const vue = t.root.findAllByType(Animated.View)[0];
-    expect((vue.props.style as { transform?: unknown }).transform).toBeUndefined();
     act(() => t.unmount());
   });
 });

@@ -232,6 +232,37 @@ function bandeDuPlan(h: number, marges?: { haut: number; bas: number }): { haut:
   return utile < h * 0.5 ? { haut: 0, utile: h } : { haut, utile };
 }
 
+/** Demi-pastille : ce qu'un bouton du meuble prend autour de son centre. */
+const DEMI_PASTILLE = 17;
+
+/**
+ * OÙ SE POSE LA RANGÉE DE BOUTONS D'UN MEUBLE CHOISI (son premier centre).
+ *
+ * Au-dessus de lui ; dessous si l'en-tête, posé sur le plan, la couvrirait.
+ * Près d'un bord de l'écran elle glisse pour rester entière — la croix
+ * rouge d'un lit contre le mur de droite sortait de l'écran —, mais jamais
+ * plus loin que sa propre moitié : elle reste devant SON meuble.
+ */
+export function placeDesCommandes(
+  p: { x: number; y: number },
+  boite: { hw: number; hh: number },
+  rangeeW: number,
+  recul: number,
+  toile: { w: number; h: number },
+  marges?: { haut: number; bas: number },
+): { bx: number; by: number } {
+  const haut = (marges?.haut ?? 0) + DEMI_PASTILLE;
+  const bas = toile.h - (marges?.bas ?? 0) - DEMI_PASTILLE;
+  const audessus = p.y - boite.hh - recul;
+  const dessous = p.y + boite.hh + recul;
+  // Ni dessus ni dessous : un meuble agrandi remplit la vue, elle se pose sur lui.
+  const by = audessus >= haut ? audessus : dessous <= bas ? dessous : Math.min(dessous, Math.max(haut, audessus));
+  const ideal = p.x - rangeeW / 2;
+  const bord = DEMI_PASTILLE + 8;
+  const dansLEcran = Math.max(bord, Math.min(toile.w - bord - rangeeW, ideal));
+  return { bx: Math.max(ideal - rangeeW / 2, Math.min(ideal + rangeeW / 2, dansLEcran)), by };
+}
+
 /**
  * AUTOUR DE QUOI LE PLAN TOURNE : son propre centre, compté depuis le milieu
  * du cadre (négatif : au-dessus).
@@ -5840,9 +5871,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       répondra.
                     */
                     const RECUL = showObjectDims ? 44 : 26;
-                    const dessus = p.y - hh - RECUL > 4;
-                    const by = dessus ? p.y - hh - RECUL : p.y + hh + RECUL;
-                    const bx = p.x - rangeeW / 2;
+                    const { bx, by } = placeDesCommandes(p, { hw, hh }, rangeeW, RECUL, layout, marges);
                     /*
                       ET ELLES DISPARAISSENT AVEC LUI.
 

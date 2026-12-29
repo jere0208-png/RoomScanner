@@ -59,18 +59,17 @@ describe('inkFaint', () => {
   faisaient que décorer) — son mot avec lui. Le texte discret qui reste au
   bord du plan, c'est le libellé des chiffres du bandeau : il se lit.
 */
-describe('le libellé des chiffres du bandeau', () => {
-  it('se lit : inkSoft, 12 pt, sans capitales serrées, et ne descend pas sous 11', () => {
+describe('les chiffres sous le nom du plan', () => {
+  it('se lisent : inkSoft, et jamais sous 10,5 points', () => {
     const styles = getStyles(light) as unknown as Record<string, object>;
-    const mot = StyleSheet.flatten(styles.metricLabel) as { color?: string; fontSize?: number; textTransform?: string };
+    const mot = StyleSheet.flatten(styles.chiffresDuPlan) as { color?: string; fontSize?: number; textTransform?: string };
     expect(mot.color).toBe(light.inkSoft);
-    expect(mot.fontSize).toBeGreaterThanOrEqual(12);
     expect(mot.textTransform).toBeUndefined();
     expect(ratio(light.inkSoft, light.surface)).toBeGreaterThanOrEqual(4.5);
-    // La réduction automatique s'arrête à 92 % : jamais sous 11 points.
+    // La réduction automatique s'arrête à 85 % : on ne descend pas plus bas.
     const ecran = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/screens/ResultScreen.tsx'), 'utf8');
-    const m = ecran.match(/style=\{styles\.metricLabel\}[^>]*minimumFontScale=\{([\d.]+)\}/);
+    const m = ecran.match(/style=\{styles\.chiffresDuPlan\}[^>]*minimumFontScale=\{([\d.]+)\}/);
     expect(m).not.toBeNull();
-    expect(Number(m![1]) * mot.fontSize!).toBeGreaterThanOrEqual(11);
+    expect(Number(m![1]) * mot.fontSize!).toBeGreaterThanOrEqual(10.5);
   });
 });

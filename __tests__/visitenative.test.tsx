@@ -54,6 +54,7 @@ jest.mock('react-native-room-scan', () => ({
 const mockRegie: { cle: string; camera: number[] }[] = [];
 
 import React from 'react';
+import { Presse } from '../src/components/Presse';
 import { TouchableOpacity, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ResultScreen } from '../src/screens/ResultScreen';
@@ -120,7 +121,7 @@ function monter() {
 
 const presser = (t: TestRenderer.ReactTestRenderer, label: string) => {
   const b = t.root
-    .findAllByType(TouchableOpacity)
+    .findAll((n) => n.type === TouchableOpacity || n.type === Presse)
     .find((n) => n.props.accessibilityLabel === label);
   expect(b).toBeDefined();
   act(() => b!.props.onPress());

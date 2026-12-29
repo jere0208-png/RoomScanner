@@ -35,7 +35,7 @@ import { ResultScreen, nomCourtDuNiveau } from '../src/screens/ResultScreen';
 import { Toolbar2D, Toolbar3D } from '../src/screens/result/ResultToolbar';
 import { ElecSheet } from '../src/screens/result/ElecSheet';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
-import { ToolPill } from '../src/components/ToolPill';
+import { ToolPill, TuileCalque } from '../src/components/ToolPill';
 import { ActionSheet } from '../src/components/Sheet';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { texteDePassage } from '../src/components/ObjectBar';
@@ -131,14 +131,17 @@ const choisir = (t: TestRenderer.ReactTestRenderer, mot: string) => {
 /** Les pastilles de la barre du bas, dans l'ordre : mot et icône. */
 const barre = (t: TestRenderer.ReactTestRenderer) => {
   const outils = t.root.findAll((n) => n.type === Toolbar2D || n.type === Toolbar3D)[0];
-  return outils.findAllByType(ToolPill).map((p) => ({ mot: String(p.props.label), icone: p.props.icon }));
+  return [...outils.findAllByType(ToolPill), ...outils.findAllByType(TuileCalque)].map((p) => ({ mot: String(p.props.label), icone: p.props.icon }));
 };
+
+/** La ligne de chiffres, sous le nom du plan. */
+const chiffres = (vu: string[]) => vu.find((m) => / m²/.test(m)) ?? '';
 
 describe('1. le bandeau de chiffres ne garde que l’utile', () => {
   it('pour tous : les pièces et les m² habitables — ni murs, ni tour des pièces, ni meubles', () => {
     const vu = textes(monter(false));
-    expect(vu).toContain('pièces');
-    expect(vu).toContain('m² habitables');
+    // Une seule ligne sous le nom ; le menu du plan dit « m² habitables » en entier.
+    expect(chiffres(vu)).toMatch(/^\d+ pièces · ≈? ?[\d,]+ m²$/);
     for (const parti of ['murs', 'm tour des pièces', 'meubles', 'm² sol', 'élec.']) {
       expect([parti, vu.includes(parti)]).toEqual([parti, false]);
     }
@@ -146,48 +149,49 @@ describe('1. le bandeau de chiffres ne garde que l’utile', () => {
 
   it('pour l’électricien : le même mot, et le nombre d’appareils', () => {
     const vu = textes(monter(true));
-    expect(vu).toContain('m² habitables');
-    expect(vu).not.toContain('m² sol');
-    expect(vu).toContain('élec.');
-    expect(vu).not.toContain('murs');
+    expect(chiffres(vu)).toMatch(/^\d+ pièces · ≈? ?[\d,]+ m² · \d+ élec\.$/);
   });
 });
 
 describe('2. une barre stable et des boutons hiérarchisés', () => {
-  it('les mêmes pastilles, aux mêmes places, en 2D et en 3D', () => {
+  /*
+    MIS À JOUR — maquette A choisie par le patron : les calques sont passés
+    dans le panneau « Afficher », et la barre porte les gestes.
+  */
+  it('les mêmes gestes, aux mêmes places, en 2D et en 3D — « Mesurer » en moins', () => {
     const t = monter(false);
-    const en2D = barre(t);
-    expect(en2D.map((p) => p.mot)).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Meubler', 'Décorer', 'Autres']);
-    presser(t, '2D, passer en 3D');
-    const en3D = barre(t);
-    expect(en3D).toEqual(en2D);
+    expect(barre(t).map((p) => p.mot)).toEqual(['Afficher', 'Mesurer', 'Meubler', 'Décorer']);
+    presser(t, '3D');
+    expect(barre(t).map((p) => p.mot)).toEqual(['Afficher', 'Meubler', 'Décorer']);
   });
 
-  it('en mode électricité : « Dimensions » aussi, et les repères à la place des appareils', () => {
+  it('en mode électricité, les repères prennent la place des appareils', () => {
     const t = monter(true);
-    const en2D = barre(t).map((p) => p.mot);
-    expect(en2D).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Appareils', 'Meubler', 'Décorer', 'Autres']);
-    expect(en2D).not.toContain('Cotes');
-    presser(t, '2D, passer en 3D');
-    const en3D = barre(t).map((p) => p.mot);
-    expect(en3D).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Repères', 'Meubler', 'Décorer', 'Autres']);
+    presser(t, 'Afficher');
+    const en2D = barre(t).map((p) => p.mot).slice(4);
+    expect(en2D).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Appareils', 'Plafond', 'Gaines']);
+    presser(t, 'Afficher');
+    presser(t, '3D');
+    presser(t, 'Afficher');
+    expect(barre(t).map((p) => p.mot).slice(3)).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Repères', 'Plafond', 'Nuit']);
   });
 
   it('les icônes : Surfaces la même partout ; le calque Meubles n’est pas l’action Meubler', () => {
     const t = monter(false);
     const icone = (mot: string) => barre(t).find((p) => p.mot === mot)!.icone;
+    presser(t, 'Afficher');
     const surfaces2D = icone('Surfaces');
     expect(icone('Meubles')).not.toBe(icone('Meubler'));
-    presser(t, '2D, passer en 3D');
+    presser(t, 'Afficher');
+    presser(t, '3D');
+    presser(t, 'Afficher');
     expect(icone('Surfaces')).toBe(surfaces2D);
     expect(icone('Meubles')).not.toBe(icone('Meubler'));
   });
 
-  it('plus de peigne : ni « Afficher », ni traits en arbre au-dessus de la barre', () => {
+  it('aucun trait décoratif au-dessus de la barre', () => {
     const t = monter(false);
-    expect(textes(t)).not.toContain('Afficher');
-    const outils = t.root.findByType(Toolbar2D);
-    expect(outils.findAllByType(Line)).toHaveLength(0);
+    expect(t.root.findByType(Toolbar2D).findAllByType(Line)).toHaveLength(0);
   });
 
   it('« Visite » n’est plus en bleu plein, et la liste d’achats a quitté la rangée du haut', () => {
@@ -198,14 +202,15 @@ describe('2. une barre stable et des boutons hiérarchisés', () => {
     expect(bouton(t, 'Liste d’achats')).toBeUndefined();
   });
 
-  it('« Autres » ne répète pas les pastilles de la barre', () => {
+  it('la feuille du reste ne répète pas les tuiles du panneau', () => {
     const t = monter(true);
-    presser(t, 'Autres');
+    presser(t, 'Afficher');
+    presser(t, 'Grille, repères, notes, photos');
     const lignes = t.root
       .findAll((n) => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function', { deep: false })
       .map((n) => String(n.props.accessibilityLabel));
     expect(lignes.length).toBeGreaterThan(0);
-    for (const deja of ['Dimensions', 'Meubles', 'Surfaces', 'Appareils']) {
+    for (const deja of ['Dimensions', 'Meubles', 'Surfaces', 'Appareils', 'Plafond', 'Gaines (tracé proposé)']) {
       expect([deja, lignes.includes(deja)]).toEqual([deja, false]);
     }
     expect(lignes).toContain('Grille');
@@ -213,13 +218,13 @@ describe('2. une barre stable et des boutons hiérarchisés', () => {
 
   it('« Meubler » depuis la 3D revient au plan et ouvre le catalogue', () => {
     const t = monter(false);
-    presser(t, '2D, passer en 3D');
+    presser(t, '3D');
     // La maquette se relève : on attend la fin du mouvement.
     act(() => jest.advanceTimersByTime(3000));
     expect(t.root.findByType(FurnitureSheet).props.visible).toBe(false);
     presser(t, 'Meubler');
     act(() => jest.advanceTimersByTime(3000));
-    expect(bouton(t, '2D, passer en 3D')).toBeDefined();
+    expect(bouton(t, '3D')).toBeDefined();
     expect(t.root.findByType(FurnitureSheet).props.visible).toBe(true);
   });
 

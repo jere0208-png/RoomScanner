@@ -48,23 +48,6 @@ describe('le nord à orienter se dit en clair', () => {
     expect(plan).toContain('<NorthBadge\n          x={10}\n          y={HAUT_SOUS_LES_PASTILLES}');
   });
 
-  it('« Mesurer » se resserre en icône : la rangée tient dans un téléphone', () => {
-    const ecran = lire('src/screens/ResultScreen.tsx');
-    expect(ecran).toContain('accessibilityLabel="Mesurer"');
-    expect(ecran).not.toContain('>Mesurer</Text>');
-  });
-
-  it('le prix du devis ne sort plus de l’écran : la rangée se serre quand elle déborde', () => {
-    const ecran = lire('src/screens/ResultScreen.tsx');
-    expect(ecran).toContain('return total > winLargeur - 2 * 16 - 20;');
-    // « Explorer » garde son mot (revue « Chloé ») : serré, il se dit
-    // « Visite » — dans le style des autres pastilles, plus en bleu plein
-    // (revue des « découvreurs »).
-    expect(ecran).toMatch(/<Text style=\{styles\.vuePastilleTexte\}[^>]*>\s*\{explorerCourt \? 'Visite' : 'Explorer'\}\s*<\/Text>/);
-    // La liste d'achats a quitté cette rangée (revue des « découvreurs ») :
-    // voir `listedachats.test.tsx`.
-    expect(ecran).not.toContain('accessibilityLabel="Liste d’achats"');
-  });
 });
 
 describe('les points à corriger, version ludique', () => {

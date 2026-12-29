@@ -146,7 +146,8 @@ export function ToolPill({
     <View style={styles.case} ref={cellule}>
       <Presse
         style={[styles.appui, active && !eteint && styles.appuiActif, eteint && styles.eteint]}
-        accessibilityLabel={compte ? `${label}, ${compte} allumé${compte > 1 ? 's' : ''}` : label}
+        accessibilityLabel={label}
+        accessibilityValue={compte ? { text: `${compte} allumé${compte > 1 ? 's' : ''}` } : undefined}
         /* Gros caractères : le mot est plafonné (voir PLAFOND_BARRE) ; un appui
            long le montre en grand dans la loupe d'iOS. */
         accessibilityShowsLargeContentViewer
@@ -269,6 +270,7 @@ export function BoutonMode({
   label,
   indice,
   encours = false,
+  sansMot = false,
   onPress,
 }: {
   icon: ToolIcon;
@@ -277,6 +279,8 @@ export function BoutonMode({
   indice?: string;
   /** On modifie : le pointillé court sur le bord du bouton. */
   encours?: boolean;
+  /** L'icône parle seule (la coche) ; le mot reste pour VoiceOver et la loupe. */
+  sansMot?: boolean;
   onPress: () => void;
 }) {
   const c = useTheme();
@@ -338,17 +342,19 @@ export function BoutonMode({
           </Svg>
         </View>
       )}
-      <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Svg width={sansMot ? 30 : 22} height={sansMot ? 30 : 22} viewBox="0 0 24 24">
         <Path d={SOLAIRES[icon]} fill="#FFFFFF" fillRule="evenodd" />
       </Svg>
-      <Text
-        style={[styles.mot, styles.motMode]}
-        numberOfLines={1}
-        maxFontSizeMultiplier={PLAFOND_BARRE}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}>
-        {label}
-      </Text>
+      {!sansMot && (
+        <Text
+          style={[styles.mot, styles.motMode]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={PLAFOND_BARRE}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}>
+          {label}
+        </Text>
+      )}
     </Presse>
   );
 }

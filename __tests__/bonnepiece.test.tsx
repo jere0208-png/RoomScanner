@@ -62,7 +62,7 @@ const enVolume = () => {
   act(() => {
     for (const n of t().findAllByType(View)) n.props.onLayout?.({ nativeEvent: { layout: { width: 390, height: 520 } } });
   });
-  appuyer('2D, passer en 3D');
+  appuyer('3D');
   attendre();
 };
 const maquette = () => t().findAllByType(Iso3DView)[0].props.focusRoomId;

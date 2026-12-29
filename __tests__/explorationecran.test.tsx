@@ -18,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
+import { Presse } from '../src/components/Presse';
 import { Text, TouchableOpacity, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ResultScreen } from '../src/screens/ResultScreen';
@@ -78,7 +79,7 @@ function monter() {
 
 const presser = (t: TestRenderer.ReactTestRenderer, label: string) => {
   const b = t.root
-    .findAllByType(TouchableOpacity)
+    .findAll((n) => n.type === TouchableOpacity || n.type === Presse)
     .find((n) => n.props.accessibilityLabel === label);
   expect(b).toBeDefined();
   act(() => b!.props.onPress());
@@ -141,11 +142,11 @@ const GAUCHE = { x: 120, y: 900 };
 const DROITE = { x: 560, y: 640 };
 
 describe('on y entre depuis le plan', () => {
-  it('la pastille « Explorer » est sur le plan, en 2D comme en 3D', () => {
+  it('« Explorer » est sur le plan, en 2D comme en 3D', () => {
     const t = monter();
-    expect(t.root.findAllByType(TouchableOpacity).some((n) => n.props.accessibilityLabel === 'Explorer')).toBe(true);
-    presser(t, '2D, passer en 3D');
-    expect(t.root.findAllByType(TouchableOpacity).some((n) => n.props.accessibilityLabel === 'Explorer')).toBe(true);
+    expect(t.root.findAll((n) => n.type === Presse).some((n) => n.props.accessibilityLabel === 'Explorer')).toBe(true);
+    presser(t, '3D');
+    expect(t.root.findAll((n) => n.type === Presse).some((n) => n.props.accessibilityLabel === 'Explorer')).toBe(true);
   });
 
   it('et elle ouvre la pièce à hauteur d’œil', () => {

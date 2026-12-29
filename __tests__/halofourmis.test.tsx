@@ -28,8 +28,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Rect } from 'react-native-svg';
-import { ToolPill } from '../src/components/ToolPill';
-import { light } from '../src/theme';
+import { BoutonMode, H_DOCK, L_BOUTON_MODE } from '../src/components/ToolPill';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -44,11 +43,10 @@ const monter = (actif: boolean) => {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
     t = TestRenderer.create(
-      <ToolPill
+      <BoutonMode
         icon="edit"
         label="Édition"
-        active={actif}
-        halo
+        encours={actif}
         onPress={() => {}}
       />,
     );
@@ -63,10 +61,10 @@ const anneau = (t: TestRenderer.ReactTestRenderer) =>
   t.root.findAllByType(Rect).find((n) => !!n.props.strokeDasharray);
 
 describe('le contour du bouton d’édition', () => {
-  it('cerne la pastille de pointillés bleus quand on édite', () => {
+  it('cerne le bouton de pointillés quand on édite — blancs, le bouton étant bleu', () => {
     const r = anneau(monter(true));
     expect(r).toBeDefined();
-    expect(r!.props.stroke).toBe(light.blue);
+    expect(r!.props.stroke).toMatch(/^rgba\(255,255,255/);
     expect(r!.props.fill).toBe('none');
   });
 
@@ -86,8 +84,12 @@ describe('le contour du bouton d’édition', () => {
   it('sur un motif qui retombe juste au bout du tour', () => {
     const r = anneau(monter(true))!;
     const [tiret, vide] = r.props.strokeDasharray as [number, number];
-    // Le contour : un carré de 36 aux angles arrondis de 12.
-    const perimetre = 4 * (36 - 2 * 12) + 2 * Math.PI * 12;
+    // Le contour : deux côtés droits et un cercle, en retrait du bord.
+    const { width: l, height: h, rx } = r.props as { width: number; height: number; rx: number };
+    expect(l).toBeLessThan(L_BOUTON_MODE);
+    expect(h).toBeLessThan(H_DOCK);
+    expect(rx).toBe(h / 2);
+    const perimetre = 2 * (l - h) + Math.PI * h;
     const cycle = tiret + vide;
     const tours = perimetre / cycle;
     expect(Math.abs(tours - Math.round(tours))).toBeLessThan(1e-9);

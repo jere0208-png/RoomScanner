@@ -217,7 +217,7 @@ describe('le travail ne se perd plus (Sophie, Karim, Nadia, Marie)', () => {
 describe('l’électricité sans faux-semblant (Paul, Sophie, Karim)', () => {
   it('le calque des gaines dit que c’est un tracé proposé, pas les câbles réels', () => {
     const barre = lire('src', 'screens', 'result', 'ResultToolbar.tsx');
-    expect(barre).toMatch(/tracé proposé/i);
+    expect(barre).toMatch(/propose alors un tracé de gaines/);
     expect(barre).toMatch(/pas vos câbles/);
     // Et le plan le rappelle tant que le calque est allumé.
     expect(lire('src', 'screens', 'ResultScreen.tsx')).toMatch(/ne vous y fiez pas pour percer/);

@@ -208,9 +208,9 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
     monter(
       <Toolbar2D
         anim={new Animated.Value(1)}
-        largeur={1200}
+        reserve={92}
         bas={0}
-        dessus={0}
+        afficher={false} setAfficher={jest.fn()} mesurant={false} onMesurer={jest.fn()}
         edition
         pendingKind={null}
         pendingCeiling={null}

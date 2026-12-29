@@ -111,7 +111,7 @@ it('l’écran du plan donne à la visite la pièce isolée', () => {
   });
   const visite = () => t.root.findByType(Exploration).props.pieceInitiale ?? null;
   expect(visite()).toBeNull();
-  const vers3D = t.root.findAll((n) => n.props.accessibilityLabel === '2D, passer en 3D' && typeof n.props.onPress === 'function')[0];
+  const vers3D = t.root.findAll((n) => n.props.accessibilityLabel === '3D' && typeof n.props.onPress === 'function')[0];
   act(() => vers3D.props.onPress());
   for (let k = 0; k < 10; k++) act(() => jest.advanceTimersByTime(200));
   act(() => t.root.findByType(Toolbar3D).props.setPieceIsolee(bureau));

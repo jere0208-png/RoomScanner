@@ -25,6 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
+import { Presse } from '../src/components/Presse';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { checkElectrical, wallToRooms, type RoomInput } from '../src/geometry/nfc15100';
@@ -274,7 +275,7 @@ describe('la fenêtre guide et corrige', () => {
 });
 
 describe('la pastille sur l’écran des résultats', () => {
-  it('vit dans la rangée du sélecteur de vue, plus dans la colonne', () => {
+  it('vit dans la ligne du haut, plus dans la colonne', () => {
     const { ResultScreen } = require('../src/screens/ResultScreen');
     const { useScanStore } = require('../src/store/scanStore');
     const {
@@ -314,16 +315,16 @@ describe('la pastille sur l’écran des résultats', () => {
       .findAllByType(TouchableOpacity)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Contrôle'));
     expect(controle).toBeDefined();
-    // Dans la MÊME rangée flottante que le sélecteur 2D/3D.
+    // Dans la ligne du haut, avec le nom du plan, l'export et le menu.
     const rangee = tree.root.findAllByType(View).find((v) => {
       const st = StyleSheet.flatten(v.props.style) as {
         position?: string;
         flexDirection?: string;
       } | null;
       if (st?.position !== 'absolute' || st?.flexDirection !== 'row') return false;
-      const dedans = v.findAllByType(TouchableOpacity);
+      const dedans = v.findAll((n) => n.type === TouchableOpacity || n.type === Presse);
       return (
-        dedans.some((b) => b.props.accessibilityLabel === '2D, passer en 3D') &&
+        dedans.some((b) => b.props.accessibilityLabel === 'Options du plan') &&
         dedans.some((b) =>
           String(b.props.accessibilityLabel ?? '').startsWith('Contrôle'),
         )

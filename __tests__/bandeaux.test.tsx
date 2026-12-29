@@ -47,7 +47,6 @@ import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { FIXTURE_FAMILIES, FIXTURE_SYMBOL } from '../src/geometry/electrical';
 import { CEILINGS, CEILING_KINDS, CEILING_SYMBOL } from '../src/geometry/ceiling';
 import { useScanStore } from '../src/store/scanStore';
-import { NOM_EXEMPLE } from '../src/data/exemple';
 import {
   SNAPSHOT_FIXTURES,
   SNAPSHOT_OBJECTS,
@@ -164,12 +163,21 @@ const ligne = (tree: TestRenderer.ReactTestRenderer, label: string) =>
     { deep: false },
   )[0];
 
-/** Ouvre le menu « Afficher » de la rangée affichée — « Autres », au bout de la
- * rangée ; « Plus », dans l'en-tête, reste le menu du scan. */
+/** Ouvre le panneau « Afficher » : les calques de tous les jours, en tuiles. */
+const ouvrirPanneau = (tree: TestRenderer.ReactTestRenderer) => {
+  const b = bouton(tree, 'Afficher');
+  expect(b).toBeDefined();
+  act(() => b!.props.onPress());
+};
+
+/** Puis la feuille des autres calques, par la dernière ligne du panneau. */
 const ouvrirAfficher = (tree: TestRenderer.ReactTestRenderer) => {
-  const plus = bouton(tree, 'Autres');
-  expect(plus).toBeDefined();
-  act(() => plus!.props.onPress());
+  ouvrirPanneau(tree);
+  const suite = tree.root
+    .findAll(estUneTouche)
+    .find((n) => /^(Grille, |Sol, murs)/.test(String(n.props.accessibilityLabel ?? '')));
+  expect(suite).toBeDefined();
+  act(() => suite!.props.onPress());
 };
 
 /*
@@ -280,12 +288,13 @@ describe('l’écran des résultats', () => {
   it('porte ses calques et son bouton d’édition', () => {
     const tree = monter();
     expect(bouton(tree, 'Édition')).toBeDefined();
+    ouvrirPanneau(tree);
     expect(bouton(tree, 'Meubles')).toBeDefined();
     expect(bouton(tree, 'Surfaces')).toBeDefined();
-    // Le plafond est équipé : son calque est proposé, dans le menu « Afficher ».
+    // Le plafond est équipé : son calque est proposé, prêt à s'allumer.
+    expect(bouton(tree, 'Plafond')!.props.accessibilityState.disabled).toBeUndefined();
+    ouvrirPanneau(tree);
     ouvrirAfficher(tree);
-    expect(ligne(tree, 'Plafond')).toBeDefined();
-    expect(ligne(tree, 'Plafond').props.accessibilityState.disabled).toBe(false);
     // La boussole du nord n'y est plus : le dossier PDF seul la porte.
     expect(ligne(tree, 'Points cardinaux')).toBeUndefined();
   });
@@ -755,22 +764,12 @@ describe('l’écran des résultats', () => {
     expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Tourner le mur').length).toBeGreaterThan(0);
   });
 
-  it('réserve au bandeau la largeur réelle de la colonne d’actions', () => {
+  it('réserve au bandeau la place du bouton bleu', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    const colonne = tree.root
-      .findAll((n) => n.props?.accessibilityLabel === 'Actions du plan')
-      .pop();
-    expect(colonne).toBeDefined();
-    // Le téléphone mesure la colonne : elle est large de 96 points.
-    act(() =>
-      colonne!.props.onLayout({
-        nativeEvent: { layout: { width: 96, height: 150 } },
-      }),
-    );
     // On sélectionne un mur : c'est lui qui lève le bandeau.
     const prise = tree.root
       .findAll((n) => typeof n.props?.onPress === 'function')
@@ -807,7 +806,7 @@ describe('l’écran des résultats', () => {
     */
     const ecran = Dimensions.get('window').width;
     const garde = st.marginRight ?? ecran - st.left - (st.maxWidth ?? 0);
-    expect(garde).toBeGreaterThanOrEqual(96 + 8);
+    expect(garde).toBeGreaterThanOrEqual(12 + 72 + 8);
   });
 
   it('le menu fixe porte tous les gestes du mur, sur une ligne qui défile', () => {
@@ -871,9 +870,9 @@ describe('l’écran des résultats', () => {
     const tree = monter();
     expect(choisirUnMur(tree)).toBe(true);
     const carte = platDe(carteFixe(tree)!);
-    /** L'ancre du bouton « Édition » : la ligne des outils. */
+    /** L'ancre du bouton bleu : la ligne des outils. */
     const edition = tree.root
-      .findAll((n) => typeof n.type === 'string' && n.findAll((x) => x.props?.accessibilityLabel === 'Édition').length > 0)
+      .findAll((n) => typeof n.type === 'string' && n.findAll((x) => x.props?.accessibilityLabel === 'Terminer').length > 0)
       .map(platDe)
       .filter((st) => st.position === 'absolute' && typeof st.bottom === 'number')
       .pop();
@@ -949,7 +948,7 @@ describe('l’écran des résultats', () => {
     // Et en sortant de l'édition, le meuble tenu est lâché.
     act(() => ciblesDeMeuble(tree)[0].props.onPress());
     expect(bouton(tree, 'Cotes du meuble')).toBeDefined();
-    act(() => bouton(tree, 'Édition')!.props.onPress());
+    act(() => bouton(tree, 'Terminer')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
@@ -1099,10 +1098,10 @@ describe('l’écran des résultats', () => {
     const menu = tree.root.findAll((n) => n.props?.data && Array.isArray(n.props.data.actions))[0];
     const modifier = menu.props.data.actions.find((a: { label: string }) => a.label === 'Modifier');
     expect(modifier).toBeDefined();
-    const edition = () => tree.root.findAll((n) => n.props?.label === 'Édition' && 'active' in n.props)[0];
-    expect(edition().props.active).toBe(false);
+    // Le bouton bleu dit le mode : « Édition » y mène, « Terminer » en sort.
+    expect(bouton(tree, 'Terminer')).toBeUndefined();
     act(() => modifier.onPress());
-    expect(edition().props.active).toBe(true);
+    expect(bouton(tree, 'Terminer')).toBeDefined();
   });
 
   /*
@@ -1425,7 +1424,7 @@ describe('les feuilles de l’écran des résultats', () => {
 describe('la rangée d’outils', () => {
   /** Bascule en vue 3D, animation comprise. */
   const passerEn3D = (tree: TestRenderer.ReactTestRenderer) => {
-    act(() => bouton(tree, '2D, passer en 3D')!.props.onPress());
+    act(() => bouton(tree, '3D')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(1200);
     });
@@ -1449,13 +1448,10 @@ describe('la rangée d’outils', () => {
     const plan = () => tree.root.findAllByType(FloorplanEditor)[0];
     // Allumé au départ : c'est ce qu'on vient chercher.
     expect(plan().props.showFixtures).not.toBe(false);
-    const bouton = tree.root
-      .findAll(estUneTouche)
-      .find((n) => n.props.accessibilityLabel === 'Appareils');
-    expect(bouton).toBeDefined();
-    act(() => bouton!.props.onPress());
+    ouvrirPanneau(tree);
+    act(() => bouton(tree, 'Appareils')!.props.onPress());
     expect(plan().props.showFixtures).toBe(false);
-    act(() => bouton!.props.onPress());
+    act(() => bouton(tree, 'Appareils')!.props.onPress());
     expect(plan().props.showFixtures).toBe(true);
   });
 
@@ -1477,66 +1473,14 @@ describe('la rangée d’outils', () => {
        lorsqu'il est affiché ». Le trop-plein de calques était toujours
        par-dessus.
 
-    Il a donc son PROPRE ancrage, posé au-dessus des deux piles — celle des
-    commandes et celle des calques —, dont les hauteurs sont mesurées. Les
-    commandes gardent le bas, où tombe le pouce.
+    Il n'y a plus de colonne à droite (maquette A, choisie par le patron) :
+    il a son étage, au-dessus de la barre et de la ligne de vue. Sa place
+    exacte est tenue par `barreoutils.test.tsx`.
   */
-  it('pose Enregistrer au-dessus des commandes ET des calques', () => {
-    const tree = monter();
-    act(() => {
-      // L'exemple : un plan qui ne s'enregistre pas seul, donc avec son bouton.
-      useScanStore.setState({ dirty: true, scanName: NOM_EXEMPLE });
-    });
-    const colonne = tree.root
-      .findAllByType(View)
-      .find((n) => n.props.accessibilityLabel === 'Actions du plan');
-    expect(colonne).toBeDefined();
-    const st = (Array.isArray(colonne!.props.style)
-      ? Object.assign({}, ...colonne!.props.style.filter(Boolean))
-      : colonne!.props.style) as { top?: number; bottom?: number };
-    // La pile des commandes reste en bas : c'est le pouce qui commande.
-    expect(typeof st.bottom).toBe('number');
-    expect(st.top).toBeUndefined();
-    /*
-      Elle ne porte plus « Enregistrer » — il a son propre ancrage — NI
-      « Édition » depuis le relevé suivant : « le Note doit être au-dessus
-      de l'édition ». Le trop-plein de la rangée s'intercale entre les deux,
-      et il ne pouvait le faire tant qu'ils vivaient dans le même bloc.
-    */
-    const mots = colonne!
-      .findAllByType(Text)
-      .map((t) => String(t.props.children))
-      .filter((m) => ['Enregistrer', 'Annuler', 'Édition'].includes(m));
-    expect(mots).not.toContain('Enregistrer');
-    expect(mots).not.toContain('Édition');
-    /** La hauteur du bloc absolu qui porte cette pastille. */
-    const hauteurDe = (label: string) => {
-      const b = tree.root
-        .findAll(estUneTouche)
-        .find((n) => n.props.accessibilityLabel === label);
-      let n: TestRenderer.ReactTestInstance | null = b ?? null;
-      while (n) {
-        const s2 = (Array.isArray(n.props?.style)
-          ? Object.assign({}, ...n.props.style.filter(Boolean))
-          : n.props?.style) as { position?: string; bottom?: number } | undefined;
-        if (s2?.position === 'absolute' && typeof s2.bottom === 'number') {
-          return s2.bottom;
-        }
-        n = n.parent;
-      }
-      return null;
-    };
-    expect(hauteurDe('Enregistrer')).toBeGreaterThan(hauteurDe('Édition')!);
-    // L'ordre complet, du pied vers le haut : Édition, les commandes (avec
-    // le trop-plein de la rangée entre les deux), puis l'enregistrement.
-    expect(Number(st.bottom)).toBeGreaterThan(hauteurDe('Édition')!);
-    expect(hauteurDe('Enregistrer')!).toBeGreaterThanOrEqual(Number(st.bottom));
-  });
-
   it('échange les calques contre les outils en édition', () => {
     const tree = monter();
-    // « Dimensions » partout, même en mode électricité (revue des « découvreurs »).
-    expect(bouton(tree, 'Dimensions')).toBeDefined();
+    expect(bouton(tree, 'Afficher')).toBeDefined();
+    expect(bouton(tree, 'Mesurer')).toBeDefined();
     expect(bouton(tree, 'Appareil')).toBeUndefined();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
@@ -1545,12 +1489,10 @@ describe('la rangée d’outils', () => {
     expect(bouton(tree, 'Appareil')).toBeDefined();
     // « Redresser » s'appelle « Aligner » (revue des « découvreurs »).
     expect(bouton(tree, 'Aligner')).toBeDefined();
-    // « Meuble » en édition ouvre le catalogue ; « Meubles » hors édition,
-    // c'est le calque. Même sujet, deux gestes selon le mode.
+    // « Meuble » ouvre le catalogue.
     expect(bouton(tree, 'Meuble')).toBeDefined();
     // Les calques ont cédé la place : ils reviendront en sortant d'édition.
-    expect(bouton(tree, 'Dimensions')).toBeUndefined();
-    expect(bouton(tree, 'Surfaces')).toBeUndefined();
+    expect(bouton(tree, 'Afficher')).toBeUndefined();
   });
 
   it('« Aligner » (ex-« Redresser ») dit ce qu’il a fait', () => {
@@ -1623,19 +1565,20 @@ describe('la rangée d’outils', () => {
   it('porte ses calques en vue 3D, murs et repères compris', () => {
     const tree = monter();
     passerEn3D(tree);
-    expect(bouton(tree, '3D, passer en 2D')).toBeDefined();
-    // La rangée garde l'essentiel ; le reste vit dans le menu « Afficher ».
+    expect(bouton(tree, '2D')).toBeDefined();
+    ouvrirPanneau(tree);
     // « Dimensions » en 3D comme en 2D (revue des « découvreurs »).
     expect(bouton(tree, 'Dimensions')).toBeDefined();
     expect(bouton(tree, 'Meubles')).toBeDefined();
     expect(bouton(tree, 'Surfaces')).toBeDefined();
     // Le scan de référence porte de l'appareillage : ses repères sont là.
     expect(bouton(tree, 'Repères')).toBeDefined();
-    expect(bouton(tree, 'Autres')).toBeDefined();
+    expect(bouton(tree, 'Plafond')).toBeDefined();
+    ouvrirPanneau(tree);
     // Le bouton d'édition, lui, n'existe PAS en 3D : on n'y retouche rien.
     expect(bouton(tree, 'Édition')).toBeUndefined();
     ouvrirAfficher(tree);
-    for (const l of ['Sol', 'Murs pleins', 'Plafond']) expect([l, !!ligne(tree, l)]).toEqual([l, true]);
+    for (const l of ['Sol', 'Murs pleins']) expect([l, !!ligne(tree, l)]).toEqual([l, true]);
     expect(ligne(tree, 'Points cardinaux')).toBeUndefined();
     // Deux pièces au moins : on peut en isoler une.
     expect(bouton(tree, 'Tout le logement')).toBeDefined();
@@ -1675,15 +1618,17 @@ describe('la rangée d’outils', () => {
       appareil posé, « Repères » ne disparaît plus (la barre se décalerait) :
       il reste à sa place, grisé, et dit pourquoi d'un appui.
     */
+    ouvrirPanneau(tree);
     const reperes = bouton(tree, 'Repères');
     expect(reperes).toBeDefined();
     expect(reperes!.props.accessibilityState).toEqual({ selected: false, disabled: true });
+    // Pas de plafond équipé : la tuile se grise, elle aussi.
+    expect(bouton(tree, 'Plafond')!.props.accessibilityState.disabled).toBe(true);
+    ouvrirPanneau(tree);
     ouvrirAfficher(tree);
     expect(ligne(tree, 'Murs pleins')).toBeDefined();
-    // Une seule pièce : rien à isoler. Pas de plafond équipé : la ligne se grise.
+    // Une seule pièce : rien à isoler.
     expect(bouton(tree, 'Tout le logement')).toBeUndefined();
-    const plafond = ligne(tree, 'Plafond');
-    if (plafond) expect(plafond.props.accessibilityState.disabled).toBe(true);
     act(() => tree.unmount());
   });
 });

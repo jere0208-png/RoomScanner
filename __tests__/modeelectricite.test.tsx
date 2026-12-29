@@ -208,6 +208,7 @@ const presser = (t: TestRenderer.ReactTestRenderer, label: string) => {
 describe('sans le mode, l’électricité disparaît de l’écran', () => {
   it('la barre du plan ne propose plus ni appareils, ni gaines, ni plafond', () => {
     const t = monter(false);
+    presser(t, 'Afficher');
     const vu = etiquettes(t);
     for (const outil of ['Appareils', 'Gaines', 'Plafond']) {
       expect(`${outil} : ${vu.has(outil)}`).toBe(`${outil} : false`);
@@ -242,7 +243,8 @@ describe('sans le mode, l’électricité disparaît de l’écran', () => {
 
   it('la 3D ne propose plus la nuit, les volumes, ni les repères', () => {
     const t = monter(false);
-    presser(t, '2D, passer en 3D');
+    presser(t, '3D');
+    presser(t, 'Afficher');
     const vu = etiquettes(t);
     for (const outil of ['Nuit', 'Volumes', 'Repères', 'Plafond']) {
       expect(`${outil} : ${vu.has(outil)}`).toBe(`${outil} : false`);
@@ -289,8 +291,9 @@ describe('la proposition', () => {
 
   it('avec le mode, tout est là — et la proposition se tait', () => {
     const t = monter(true);
-    const vu = etiquettes(t);
-    expect(vu.has('Appareils')).toBe(true);
+    presser(t, 'Afficher');
+    expect(etiquettes(t).has('Appareils')).toBe(true);
+    presser(t, 'Afficher');
     presser(t, 'Options du plan');
     const menu = textes(t);
     expect(menu).toContain('Relever le tableau existant');

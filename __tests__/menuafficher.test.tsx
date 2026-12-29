@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { Animated, Modal, Switch, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Toolbar2D, Toolbar3D } from '../src/screens/result/ResultToolbar';
-import { ToolPill } from '../src/components/ToolPill';
+import { ToolPill, TuileCalque } from '../src/components/ToolPill';
 import { CalquesSheet } from '../src/components/CalquesSheet';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
@@ -43,6 +43,19 @@ const monter = (el: React.ReactElement) => {
 };
 const libelles = (t: TestRenderer.ReactTestRenderer) =>
   t.root.findAllByType(ToolPill).map((n) => String(n.props.label));
+const tuiles = (t: TestRenderer.ReactTestRenderer) =>
+  t.root.findAllByType(TuileCalque).map((n) => String(n.props.label));
+/** Le panneau, puis la feuille des autres calques. */
+const ouvrirLeReste = (t: TestRenderer.ReactTestRenderer, suite: string) => {
+  appuyer(t, 'Afficher');
+  appuyer(t, suite);
+};
+const RESTE_2D = 'Grille, repères, notes, photos';
+/** L'écran tient l'ouverture du panneau : ici, une simple coquille. */
+const Coquille = ({ rendre }: { rendre: (a: boolean, s: (v: boolean) => void) => React.ReactElement }) => {
+  const [a, s] = React.useState(false);
+  return rendre(a, s);
+};
 const textes = (t: TestRenderer.ReactTestRenderer) =>
   t.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
 const appuyer = (t: TestRenderer.ReactTestRenderer, label: string) => {
@@ -64,11 +77,14 @@ const PIECE = [mur('n', 0, 0, 4, 0), mur('e', 4, 0, 4, 3), mur('s', 4, 3, 0, 3),
 
 const rangee2D = (edition: boolean) =>
   monter(
-    <Toolbar2D
+    <Coquille rendre={(afficher, setAfficher) => <Toolbar2D
       anim={new Animated.Value(1)}
-      largeur={1400}
+      reserve={92}
       bas={0}
-      dessus={0}
+      afficher={afficher}
+      setAfficher={setAfficher}
+      mesurant={false}
+      onMesurer={jest.fn()}
       edition={edition}
       pendingKind={null}
       pendingCeiling={null}
@@ -90,15 +106,17 @@ const rangee2D = (edition: boolean) =>
       setMenu={jest.fn()}
       setPendingCeiling={jest.fn()}
       setPendingSpots={jest.fn()}
-    />,
+    />} />,
   );
 
 const rangee3D = (autres: Partial<React.ComponentProps<typeof Toolbar3D>> = {}) =>
   monter(
-    <Toolbar3D
+    <Coquille rendre={(afficher, setAfficher) => <Toolbar3D
       anim={new Animated.Value(1)}
-      largeur={1400}
+      reserve={92}
       bas={0}
+      afficher={afficher}
+      setAfficher={setAfficher}
       showMeasures={false}
       setShowMeasures={jest.fn()}
       showCeiling={false}
@@ -115,7 +133,7 @@ const rangee3D = (autres: Partial<React.ComponentProps<typeof Toolbar3D>> = {}) 
       pieceIsolee={null}
       setPieceIsolee={jest.fn()}
       {...autres}
-    />,
+    />} />,
   );
 
 beforeEach(() => {
@@ -128,23 +146,48 @@ beforeEach(() => {
 
 describe('le plan 2D', () => {
   /*
-    MIS À JOUR — revue des « découvreurs » : « Dimensions » partout (plus de
-    « Cotes » en mode électricité), et la barre est STABLE — les deux actions
-    (« Meubler », « Décorer ») suivent les calques dans les deux vues et les
-    deux modes, grisées quand elles n'ont rien à faire plutôt que retirées.
+    LA BARRE CHOISIE PAR LE PATRON SUR MAQUETTE : « Afficher », puis les
+    gestes. Les calques de tous les jours sont dans le panneau.
   */
-  it('la rangée garde l’essentiel — dimensions, meubles, surfaces, appareils —, les actions, et « Autres » au bout', () => {
-    const t = rangee2D(false);
-    const ordre = libelles(t);
-    expect(ordre).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Appareils', 'Meubler', 'Décorer', 'Autres']);
+  it('la barre : « Afficher », « Mesurer », « Meubler », « Décorer »', () => {
+    expect(libelles(rangee2D(false))).toEqual(['Afficher', 'Mesurer', 'Meubler', 'Décorer']);
   });
 
-  it('« Autres » ouvre le menu Afficher : grille, couleurs des ouvertures, notes, photos', () => {
+  it('le panneau porte les calques, à effet immédiat', () => {
     const t = rangee2D(false);
-    appuyer(t, 'Autres');
+    expect(tuiles(t)).toEqual([]);
+    appuyer(t, 'Afficher');
+    expect(tuiles(t)).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Appareils', 'Plafond', 'Gaines']);
+    act(() => useScanStore.setState({ rooms: [{ id: 'r1', name: 'Séjour' }] as never, showSurfaces: false }));
+    appuyer(t, 'Surfaces');
+    expect(useScanStore.getState().showSurfaces).toBe(true);
+    // Et le panneau reste ouvert : on en règle plusieurs d'affilée.
+    expect(tuiles(t).length).toBe(6);
+    // Un appui à côté referme.
+    appuyer(t, 'Fermer « Afficher »');
+    expect(tuiles(t)).toEqual([]);
+  });
+
+  it('« Afficher » dit combien de calques sont allumés, sans compter les vides', () => {
+    act(() => useScanStore.setState({ rooms: [{ id: 'r1', name: 'Séjour' }] as never, showSurfaces: true, showFurniture: true }));
+    const t = rangee2D(false);
+    // « Meubles » est allumé mais le plan n'en a aucun : une tuile, pas deux.
+    expect(t.root.findAllByType(ToolPill)[0].props.compte).toBe(1);
+  });
+
+  it('hors électricité, trois tuiles : ni appareils, ni plafond, ni gaines', () => {
+    act(() => useUsage.setState({ modeElec: false }));
+    const t = rangee2D(false);
+    appuyer(t, 'Afficher');
+    expect(tuiles(t)).toEqual(['Dimensions', 'Meubles', 'Surfaces']);
+  });
+
+  it('la dernière ligne du panneau ouvre le reste : grille, couleurs des ouvertures, notes, photos', () => {
+    const t = rangee2D(false);
+    ouvrirLeReste(t, RESTE_2D);
     const vu = textes(t);
     expect(vu).toContain('Afficher sur le plan');
-    for (const mot of ['Grille', 'Portes et fenêtres en couleur', 'Notes', 'Photos', 'Gaines (tracé proposé)', 'Plafond']) {
+    for (const mot of ['Grille', 'Portes et fenêtres en couleur', 'Notes', 'Photos']) {
       expect(vu).toContain(mot);
     }
     // Plus d'option « Nord » : la rose des vents ne vit plus que dans le PDF.
@@ -153,7 +196,7 @@ describe('le plan 2D', () => {
     appuyer(t, 'Grille');
     appuyer(t, 'Valider');
     expect(useScanStore.getState().showGrille).toBe(true);
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, RESTE_2D);
     // Un calque vide reste dans la liste, grisé, et dit pourquoi.
     const notes = t.root.findAll((n) => n.props.accessibilityLabel === 'Notes' && n.props.accessibilityRole === 'switch')[0];
     expect(notes.props.accessibilityState).toEqual({ checked: false, disabled: true });
@@ -168,7 +211,8 @@ describe('le plan 2D', () => {
   it('« Appareils » porte la prise d’« Ajouter », pas l’éclair', () => {
     const icone = (edition: boolean, label: string) => {
       const t = rangee2D(edition);
-      const i = t.root.findAllByType(ToolPill).find((p) => p.props.label === label)?.props.icon;
+      if (!edition) appuyer(t, 'Afficher');
+      const i = [...t.root.findAllByType(ToolPill), ...t.root.findAllByType(TuileCalque)].find((p) => p.props.label === label)?.props.icon;
       act(() => t.unmount());
       arbre = null;
       return i;
@@ -176,8 +220,6 @@ describe('le plan 2D', () => {
     const affiche = icone(false, 'Appareils');
     expect(affiche).toBe(icone(true, 'Appareil'));
     expect(affiche).not.toBe('elec');
-    // La ligne « Appareils » du menu « Autres » est partie : elle répétait
-    // la pastille (revue des « découvreurs »).
   });
 
   // « Redresser » s'appelle « Aligner » (revue des « découvreurs »).
@@ -200,22 +242,20 @@ describe('le plan 2D', () => {
 });
 
 describe('la maquette 3D', () => {
-  // MIS À JOUR : le même ordre, les mêmes mots qu'en plan 2D (revue des
-  // « découvreurs ») ; les repères tiennent la place des appareils.
-  it('la rangée : dimensions, meubles, surfaces — et « Autres » à la place de « Pièces »', () => {
+  it('la même barre qu’en plan, sans « Mesurer » ; les repères et la nuit parmi les tuiles', () => {
     const t = rangee3D();
-    const ordre = libelles(t);
-    expect(ordre).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Repères', 'Meubler', 'Décorer', 'Autres']);
-    for (const parti of ['Pièces', 'Volumes', 'Nuit', 'Murs', 'Nord']) expect(ordre).not.toContain(parti);
+    expect(libelles(t)).toEqual(['Afficher', 'Meubler', 'Décorer']);
+    appuyer(t, 'Afficher');
+    expect(tuiles(t)).toEqual(['Dimensions', 'Meubles', 'Surfaces', 'Repères', 'Plafond', 'Nuit']);
   });
 
-  it('le menu : le sol (allumé), les murs pleins, les volumes de salle d’eau, la pièce isolée', () => {
+  it('le reste : le sol (allumé), les murs pleins, les volumes de salle d’eau, la pièce isolée', () => {
     act(() => useScanStore.setState({ rooms: [{ id: 'r1', name: 'Séjour' }, { id: 'r2', name: 'Chambre' }] as never }));
     const t = rangee3D();
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, 'Sol, murs, couleurs, pièce isolée');
     const vu = textes(t);
     expect(vu).toContain('Afficher sur la maquette');
-    for (const mot of ['Sol', 'Murs pleins', 'Volumes de salle d’eau', 'Nuit', 'Pièce isolée', 'Tout le logement', 'Séjour']) {
+    for (const mot of ['Sol', 'Murs pleins', 'Volumes de salle d’eau', 'Pièce isolée', 'Tout le logement', 'Séjour']) {
       expect(vu).toContain(mot);
     }
     expect(vu).not.toContain('Points cardinaux');
@@ -224,19 +264,20 @@ describe('la maquette 3D', () => {
     appuyer(t, 'Sol');
     appuyer(t, 'Valider');
     expect(useScanStore.getState().showSol).toBe(false);
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, 'Sol, murs, couleurs, pièce isolée');
     // « Volumes » ne se lit plus comme le volume d'une pièce, et dit quand il est vide.
     const volumes = t.root.findAll((n) => n.props.accessibilityLabel === 'Volumes de salle d’eau' && n.props.accessibilityRole === 'switch')[0];
     expect(volumes.props.accessibilityHint).toMatch(/baignoire ni douche/);
-    // Sept lignes : le menu ne répète plus les meubles, les dimensions, les
-    // surfaces ni les repères, qui ont leur pastille (revue des « découvreurs »).
-    expect(t.root.findAllByType(Switch).length).toBeGreaterThanOrEqual(7);
+    // La feuille ne répète aucune tuile.
+    expect(t.root.findAllByType(Switch).length).toBe(5);
   });
 
   it('hors électricité, les volumes, la nuit et les repères ne sont pas proposés', () => {
     act(() => useUsage.setState({ modeElec: false }));
     const t = rangee3D();
-    appuyer(t, 'Autres');
+    appuyer(t, 'Afficher');
+    expect(tuiles(t)).toEqual(['Dimensions', 'Meubles', 'Surfaces']);
+    appuyer(t, 'Sol, murs, couleurs');
     const vu = textes(t);
     expect(vu).not.toContain('Volumes de salle d’eau');
     expect(vu).not.toContain('Nuit');
@@ -277,7 +318,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
 
   it('une seule croix en haut — plus de « OK » dessous — et un bouton « Valider »', () => {
     const t = rangee2D(false);
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, RESTE_2D);
     expect(textes(t)).not.toContain('OK');
     // Le voile se nomme aussi « Fermer » pour VoiceOver (voir
     // `feuilleaccessible.test.tsx`) : on compte les croix, pas lui.
@@ -289,7 +330,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
 
   it('un interrupteur ne change rien tant qu’on n’a pas validé', () => {
     const t = rangee2D(false);
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, RESTE_2D);
     appuyer(t, 'Grille');
     // La ligne montre le choix…
     expect(ligne(t, 'Grille').props.accessibilityState.checked).toBe(true);
@@ -303,7 +344,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
   it('un appui hors du bloc referme SANS valider, et le brouillon est oublié', () => {
     const t = rangee2D(false);
     const couleursAvant = useScanStore.getState().showOpeningColors;
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, RESTE_2D);
     appuyer(t, 'Grille');
     // Une seconde ligne du menu (les dimensions, qui servaient ici, ont
     // quitté le menu : elles ont leur pastille).
@@ -321,7 +362,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
     expect(ouvert(t)).toBe(false);
     expect(useScanStore.getState().showGrille).toBe(false);
     // Rouvert : les lignes disent l'état RÉEL, pas le brouillon abandonné.
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, RESTE_2D);
     expect(ligne(t, 'Grille').props.accessibilityState.checked).toBe(false);
     expect(ligne(t, 'Portes et fenêtres en couleur').props.accessibilityState.checked).toBe(couleursAvant);
   });
@@ -329,7 +370,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
   it('la croix referme sans valider, elle aussi', () => {
     act(() => useScanStore.setState({ rooms: [{ id: 'r1', name: 'Séjour' }] as never }));
     const t = rangee3D();
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, 'Sol, murs, couleurs');
     appuyer(t, 'Sol');
     expect(ligne(t, 'Sol').props.accessibilityState).toEqual({ checked: false, disabled: false });
     appuyer(t, 'Fermer');
@@ -341,7 +382,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
     act(() => useScanStore.setState({ rooms: [{ id: 'r1', name: 'Séjour' }, { id: 'r2', name: 'Chambre' }] as never }));
     const setPieceIsolee = jest.fn();
     const t = rangee3D({ setPieceIsolee });
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, 'Sol, murs, couleurs, pièce isolée');
     appuyer(t, 'Chambre');
     expect(setPieceIsolee).not.toHaveBeenCalled();
     const puce = t.root.findAll((n) => n.props.accessibilityLabel === 'Chambre' && typeof n.props.onPress === 'function', { deep: false })[0];
@@ -353,7 +394,7 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
 
   it('valider sans rien toucher ne bascule rien', () => {
     const t = rangee2D(false);
-    appuyer(t, 'Autres');
+    ouvrirLeReste(t, RESTE_2D);
     const avant = useScanStore.getState();
     appuyer(t, 'Valider');
     const apres = useScanStore.getState();

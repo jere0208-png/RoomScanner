@@ -5893,18 +5893,21 @@ export function ResultScreen() {
         {/*
           « ENREGISTRER » AU-DESSUS DE TOUT — relevé du patron : « le bouton
           Enregistrer doit être au-dessus de tout autre bouton de la colonne,
-          lorsqu'il est affiché ».
+          lorsqu'il est affiché ». L'icône seule, à sa demande : « les gens sont
+          habitués à l'icône de sauvegarde », et le mot prenait trop de place.
         */}
         {!capturing && !afficher && dirty && (!sEnregistreSeul || ecritureRatee) && (
           <View style={[styles.editAnchor, { bottom: etageDuDessus }]} pointerEvents="box-none">
             <Presse
-              style={styles.piluleBleue}
+              style={styles.rondBleu}
               accessibilityRole="button"
               accessibilityLabel="Enregistrer"
+              accessibilityShowsLargeContentViewer
+              accessibilityLargeContentTitle="Enregistrer"
               onPress={commitCurrent}>
-              <Text style={styles.piluleBleueTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                Enregistrer
-              </Text>
+              <Svg width={22} height={22} viewBox="0 0 24 24">
+                <Trace d={SOLAIRES.save} fill="#FFFFFF" fillRule="evenodd" />
+              </Svg>
             </Presse>
           </View>
         )}
@@ -6139,7 +6142,7 @@ export function ResultScreen() {
                 onPress={explorer}
               />
             ) : editMode ? (
-              <BoutonMode icon="check" label="Terminer" indice="Quitter le mode édition" encours onPress={toggleEdit} />
+              <BoutonMode icon="check" label="Terminer" sansMot indice="Quitter le mode édition" encours onPress={toggleEdit} />
             ) : (
               <BoutonMode icon="edit" label="Édition" indice="Modifier le plan" onPress={toggleEdit} />
             )}

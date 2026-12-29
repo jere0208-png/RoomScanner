@@ -16,7 +16,7 @@ import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Rect } from 'react-native-svg';
-import { ToolPill } from '../src/components/ToolPill';
+import { BoutonMode } from '../src/components/ToolPill';
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
@@ -28,7 +28,7 @@ it('le pointillé reste, et ne défile plus', async () => {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
     t = TestRenderer.create(
-      <ToolPill icon="edit" label="Édition" active halo onPress={() => {}} />,
+      <BoutonMode icon="check" label="Terminer" encours onPress={() => {}} />,
     );
   });
   await act(async () => {

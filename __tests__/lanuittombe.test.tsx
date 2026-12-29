@@ -108,7 +108,7 @@ describe('le bouton de la nuit', () => {
       join(__dirname, '..', 'src', 'screens', 'result', 'ResultToolbar.tsx'),
       'utf8',
     );
-    // Elle vit maintenant dans le menu « Afficher » de la maquette.
-    expect(src).toContain("icone: 'lune' as const, libelle: 'Nuit'");
+    // Une tuile du panneau « Afficher » de la maquette.
+    expect(src).toMatch(/icon="lune"\s+label="Nuit"/);
   });
 });

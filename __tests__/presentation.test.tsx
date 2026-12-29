@@ -245,8 +245,7 @@ describe('l’écran du scan, refondu', () => {
       ouvre en mode électricité, d'où « élec. »). Le tour des pièces et les
       murs ont quitté le bandeau pour la fiche de pièce.
     */
-    expect(vu).toContain('pièces');
-    expect(vu).toContain('m² habitables');
+    expect(vu).toMatch(/\d+ pièces · ≈? ?[\d,]+ m² · \d+ élec\./);
     expect(vu).not.toContain('m² sol');
     expect(vu).not.toContain('m tour des pièces');
   });
@@ -294,94 +293,55 @@ describe('l’espace de travail du plan', () => {
   };
 
   /**
-   * DEUX FAMILLES, DEUX AXES — ET TOUT DANS LA CARTE.
-   *
-   * Relevé du chantier, capture à l'appui : « les boutons en bas ne sont pas
-   * dans le bloc blanc de fond du plan », et « inverse ce qui s'affiche
-   * verticalement et ce qui s'affiche horizontalement ».
-   *
-   * Les CALQUES — cotes, meubles, surfaces — s'allument l'un après l'autre :
-   * ils forment une rangée au pied du dessin, que l'œil balaie d'un coup.
-   * Les ACTIONS — enregistrer, annuler, contrôler, éditer — se choisissent
-   * une seule à la fois : elles tiennent une colonne à droite, séparées des
-   * calques pour qu'on ne les confonde jamais.
+   * LE PLAN PREND TOUT L'ÉCRAN — maquette A, choisie par le patron : « la
+   * partie haute semble prendre trop de place alors que le plus important
+   * reste le plan ». Une ligne en haut, deux en bas, tout le reste au dessin ;
+   * et plus aucune colonne contre son bord droit.
    */
-  it('pose les calques en rangée et les actions en colonne', () => {
+  const absolus = (tree: TestRenderer.ReactTestRenderer) =>
+    tree.root.findAll((n) => typeof n.type === 'string' && style(n).position === 'absolute');
+
+  it('l’en-tête tient sur une seule ligne, posée sur le plan', () => {
     const tree = monter('scan');
-    const rail = tree.root.find(
-      (n) =>
-        typeof n.type === 'string' &&
-        style(n).position === 'absolute' &&
-        style(n).flexDirection === 'row' &&
-        style(n).left === 0,
+    const tete = absolus(tree).filter(
+      (n) => n.findAll((x) => x.props.accessibilityLabel === 'Retour').length > 0 && typeof style(n).top === 'number' && style(n).flexDirection === 'row',
     );
-    expect(rail).toBeDefined();
-    // La rangée : horizontale, ancrée en bas, et jamais par le haut.
-    expect(style(rail).top).toBeUndefined();
-    expect(typeof style(rail).bottom).toBe('number');
-    // Et surtout : ELLE NE DÉFILE PAS. Un rail qui glisse cache ce qu'il
-    // porte — relevé du chantier, « évite la possibilité d'un slide ».
-    expect(
-      tree.root
-        .findAllByType(ScrollView)
-        .filter((n) => style(n).position === 'absolute').length,
-    ).toBe(0);
-
-    // La colonne d'actions : même ligne de fond, mais empilée — pas de
-    // flexDirection, donc l'axe vertical par défaut.
-    const colonne = tree.root
-      .findAll(
-        (n) =>
-          typeof n.type === 'string' &&
-          style(n).position === 'absolute' &&
-          style(n).zIndex === 4 &&
-          // La pastille 2D/3D porte le même plan, mais elle est ancrée en
-          // haut : c'est le pied qui distingue la colonne d'actions.
-          typeof style(n).bottom === 'number',
-      )
-      .map(style);
-    expect(colonne.length).toBeGreaterThan(0);
-    expect(colonne[0].flexDirection).toBeUndefined();
-    for (const c of colonne) expect(c.right).toBeLessThan(12);
-    /*
-      Elles partagent le même pied : rien ne flotte plus bas que l'autre.
-
-      La colonne s'est coupée en deux depuis — relevé du patron : « le Note
-      doit être au-dessus de l'édition ». « Édition » garde le pied, les
-      commandes montent d'un étage pour laisser passer le trop-plein de la
-      rangée. C'est donc le PLUS BAS des ancrages qui doit toucher la ligne
-      de la rangée.
-    */
-    const pied = Math.min(...colonne.map((c) => Number(c.bottom)));
-    expect(pied).toBe(style(rail).bottom);
-    // Et la rangée s'arrête AVANT la colonne, sinon les dernières pastilles
-    // se glisseraient dessous.
-    expect(style(rail).right).toBeGreaterThanOrEqual(50);
+    expect(tete).toHaveLength(1);
+    // Le nom, le contrôle, l'export et le menu : tous dans cette ligne-là.
+    for (const l of ['Exporter ou imprimer le plan', 'Options du plan']) {
+      expect([l, tete[0].findAll((x) => x.props.accessibilityLabel === l).length > 0]).toEqual([l, true]);
+    }
+    // Et le plan sait où elle finit : il se cadre dessous.
+    const plan = tree.root.findByType(FloorplanEditor);
+    expect(plan.props.marges.haut).toBeGreaterThanOrEqual(Number(style(tete[0]).top) + 44);
+    // Les deux lignes du bas, et rien de plus, lui sont retirées en bas.
+    expect(plan.props.marges.bas).toBeLessThanOrEqual(34 + 64 + 44 + 2 * 8);
   });
 
-  it('remplace le bandeau 2D/3D par une pastille', () => {
+  it('la barre s’arrête avant le bouton bleu, et ne défile pas', () => {
     const tree = monter('scan');
-    const pastille = tree.root
-      .findAll(estUneTouche)
-      .find((n) => n.props.accessibilityLabel === '2D, passer en 3D');
-    expect(pastille).toBeDefined();
-    const st = style(pastille!);
-    expect(st.height).toBeLessThanOrEqual(36);
-    // Posée SUR le dessin, en haut à droite, dans la rangée flottante
-    // qu'elle partage avec le contrôle des normes : c'est la RANGÉE qui
-    // porte l'ancrage, les pastilles restent alignées par construction.
-    const rangee = tree.root.findAllByType(View).find((v) => {
-      const s = style(v);
-      return (
-        s?.position === 'absolute' &&
-        s?.flexDirection === 'row' &&
-        v
-          .findAll(estUneTouche)
-          .some((b) => b.props.accessibilityLabel === '2D, passer en 3D')
-      );
+    const portant = (label: string) =>
+      absolus(tree)
+        .filter((n) => typeof style(n).bottom === 'number' && n.findAll((x) => x.props.accessibilityLabel === label).length > 0)
+        .map(style)
+        .pop()!;
+    const barre = portant('Afficher');
+    const bleu = portant('Édition');
+    expect(barre.bottom).toBe(bleu.bottom);
+    expect(barre.right).toBeGreaterThanOrEqual(Number(bleu.right) + 72);
+    expect(tree.root.findAllByType(ScrollView).filter((n) => style(n).position === 'absolute')).toHaveLength(0);
+  });
+
+  it('2D et 3D sont deux moitiés du même bouton ; l’active ne fait rien', () => {
+    const tree = monter('scan');
+    const touche = (l: string) => tree.root.findAll(estUneTouche).find((n) => n.props.accessibilityLabel === l)!;
+    expect(touche('2D').props.accessibilityState).toEqual({ selected: true });
+    expect(touche('3D').props.accessibilityState).toEqual({ selected: false });
+    act(() => touche('2D').props.onPress());
+    act(() => {
+      jest.advanceTimersByTime(300);
     });
-    expect(rangee).toBeDefined();
-    // Et les deux mots du bandeau ont disparu.
+    expect(tree.root.findAllByType(FloorplanEditor)).toHaveLength(1);
     expect(textes(tree)).not.toContain('Plan 2D');
   });
 });
@@ -409,18 +369,17 @@ describe('les marges du système', () => {
       (n) => style(n).paddingBottom === 34 && style(n).flex === 1,
     ).length;
     expect(`${creuse === 0 ? 'plein' : 'creusé'}`).toBe('plein');
-    // Ce sont les commandes qui remontent : au-dessus des 34 points de
-    // l'indicateur d'accueil, marge comprise.
-    const rail = tree.root
-      .findAll(
-        (n) =>
-          typeof n.type === 'string' &&
-          style(n).position === 'absolute' &&
-          style(n).flexDirection === 'row' &&
-          style(n).left === 0,
-      )
-      .map(style)[0];
-    expect(rail.bottom).toBeGreaterThanOrEqual(34);
+    /*
+      La barre se pose sur l'indicateur d'accueil, dont la barre blanche
+      n'occupe que les treize derniers points : elle le dégage de moitié, sans
+      laisser une bande vide sous elle.
+    */
+    const barre = tree.root
+      .findAll((n) => typeof n.type === 'string' && style(n).position === 'absolute' && typeof style(n).bottom === 'number')
+      .filter((n) => n.findAll((x) => x.props.accessibilityLabel === 'Afficher').length > 0)
+      .map(style)
+      .pop();
+    expect(barre!.bottom).toBeGreaterThanOrEqual(13 + 8);
   });
 });
 
@@ -444,7 +403,7 @@ describe('la bascule entre le plan et le volume', () => {
 
     const pastille = tree.root
       .findAll(estUneTouche)
-      .find((n) => n.props.accessibilityLabel === '2D, passer en 3D');
+      .find((n) => n.props.accessibilityLabel === '3D');
     expect(pastille).toBeDefined();
     act(() => pastille!.props.onPress());
 

@@ -144,7 +144,8 @@ describe('au dossier et à l’écran', () => {
 
   it('l’écran porte le geste « Mesurer » et la barre de la règle', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
-    expect(ecran).toContain('accessibilityLabel="Mesurer"');
+    expect(ecran).toContain('sortirLaRegle(!mesurant);');
+    expect(lire('src/screens/result/ResultToolbar.tsx')).toContain('"Mesurer"');
     expect(ecran).toContain('onRegleTap={');
     expect(ecran).toContain("label: 'Garder',");
     const plan = lire('src/components/FloorplanEditor.tsx');

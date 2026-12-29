@@ -54,7 +54,7 @@ Restes connus du tour 1 :
 | testeur-documents | 29/12/2026, tour 2 |
 | testeur-novice | 29/12/2026, tour 2 |
 | testeur-finitions | 29/12/2026, tour 2 |
-| testeur-robustesse | 29/12/2026, tour 1 |
+| testeur-robustesse | 29/12/2026, tour 2 |
 | testeur-simplicite | 29/12/2026, tour 2 |
 | veilleur-concurrence | 29/12/2026, tour 2 |
 

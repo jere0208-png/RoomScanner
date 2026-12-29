@@ -28,11 +28,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ResultScreen } from '../src/screens/ResultScreen';
-import { Toolbar2D } from '../src/screens/result/ResultToolbar';
-import { PILL_CELL_H, PILL_GAP } from '../src/components/ToolPill';
+import { ECART_DOCK, H_DOCK } from '../src/components/ToolPill';
+import { H_VERRE } from '../src/components/Verre';
 import { useScanStore } from '../src/store/scanStore';
 import { NOM_EXEMPLE } from '../src/data/exemple';
 import { light } from '../src/theme';
@@ -101,7 +101,7 @@ const presser = (t: TestRenderer.ReactTestRenderer, label: string) => {
   act(() => jest.advanceTimersByTime(400));
 };
 
-/** Une pastille d'outil est-elle allumée ? (fond bleu = active) */
+/** Une tuile d'« Afficher » est-elle allumée ? (fond bleu = calque montré) */
 const allume = (t: TestRenderer.ReactTestRenderer, label: string) => {
   const b = t.root
     .findAll(estUneTouche)
@@ -121,7 +121,8 @@ describe('la vue 3D à l’ouverture d’un scan', () => {
 
   it('n’allume que les meubles et le sol, murs de face effacés', () => {
     const t = monter();
-    presser(t, '2D, passer en 3D');
+    presser(t, '3D');
+    presser(t, 'Afficher');
     for (const nom of ALLUMES) {
       expect({ [nom]: allume(t, nom) }).toEqual({ [nom]: true });
     }
@@ -165,80 +166,67 @@ describe('le bouton Enregistrer', () => {
     return null;
   };
 
-  it('se tient au-dessus de tout le reste de la colonne', () => {
+  it('se tient au-dessus de la barre et de la ligne de vue', () => {
     const t = monter(true);
     const save = pastille(t, 'Enregistrer');
-    const edition = pastille(t, 'Édition');
     expect(save).not.toBeNull();
-    expect(edition).not.toBeNull();
-    // Plus haut que les commandes, donc plus haut que tout le reste.
-    expect(save!).toBeGreaterThan(edition!);
+    expect(save!).toBeGreaterThanOrEqual(pastille(t, 'Édition')! + H_DOCK + ECART_DOCK);
+    expect(save!).toBeGreaterThanOrEqual(pastille(t, 'Explorer')! + H_VERRE + ECART_DOCK);
   });
 
   /*
-    LE TROP-PLEIN D'ÉDITION SE POSE JUSTE AU-DESSUS D'« ÉDITION ».
-
-    Relevé du patron : « descends le "Note" d'un bouton, et remonte celui du
-    retour en arrière ou refaire. Le Note doit être au-dessus de l'édition. »
-
-    La pile de trop-plein était posée au-dessus de TOUTE la colonne des
-    commandes — annuler, refaire, édition. En édition, ce trop-plein n'est
-    pas un calque de plus : c'est un OUTIL DE POSE, « Note » sur la capture,
-    et sa place est contre le bouton qui l'a fait apparaître. Le retour en
-    arrière, lui, monte : on le cherche moins souvent qu'on ne pose.
-
-    L'ordre de la colonne, du pied vers le haut : Édition, ce qui déborde de
-    la rangée, les commandes, puis l'enregistrement.
+    ET IL NE BOUGE PAS D'UNE VUE À L'AUTRE. Relevé du patron : « le bouton
+    Enregistrer se place haut sans raison, il y a de la place plus bas » — il
+    s'empilait sur une colonne dont la hauteur changeait. Il n'y a plus de
+    colonne : il a sa place, la même partout.
   */
-  it('libère l’étage au-dessus d’« Édition » pour le trop-plein', () => {
+  it('garde la même place en plan, en 3D et en édition', () => {
+    const t = monter(true);
+    const enPlan = pastille(t, 'Enregistrer');
+    presser(t, '3D');
+    expect(pastille(t, 'Enregistrer')).toBe(enPlan);
+    // La maquette se relève, puis se recouche : on attend la fin des mouvements.
+    const finir = () => {
+      for (let i = 0; i < 8; i++) act(() => jest.advanceTimersByTime(200));
+    };
+    finir();
+    presser(t, '2D');
+    finir();
+    presser(t, 'Édition');
+    expect(pastille(t, 'Enregistrer')).toBe(enPlan);
+  });
+});
+
+describe('le bouton bleu et les retours', () => {
+  const touche = (t: TestRenderer.ReactTestRenderer, l: string) =>
+    t.root.findAll(estUneTouche).find((n) => n.props.accessibilityLabel === l);
+
+  it('la coche et la disquette se passent de mot, pas de nom', () => {
     const t = monter(true);
     presser(t, 'Édition');
-    const ed = pastille(t, 'Édition')!;
-    /*
-      La fenêtre de ce banc est large : les cinq outils tiennent sur la
-      ligne, et « Note » n'a pas à monter. Ce qui se vérifie ici, c'est donc
-      la PLACE QU'ON LUI RÉSERVE — `dessus`, la hauteur que la rangée
-      franchit pour poser ce qui déborde. Une cellule et un écart : le
-      premier étage au-dessus d'« Édition », et rien de plus.
-    */
-    expect(t.root.findByType(Toolbar2D).props.dessus).toBe(
-      PILL_CELL_H + PILL_GAP,
-    );
-    // Les commandes ont quitté le pied : elles se posent sur ce même étage,
-    // et le trop-plein les repoussera d'autant quand il existera.
-    const bloc = t.root
-      .findAll((n) => n.props?.accessibilityLabel === 'Actions du plan')[0];
-    const st = StyleSheet.flatten(bloc.props.style) as { bottom?: number };
-    expect(Number(st.bottom) - ed).toBe(PILL_CELL_H + PILL_GAP);
+    // Demande du patron : « le V suffit », « remets l'icône de sauvegarde ».
+    for (const l of ['Terminer', 'Enregistrer']) {
+      const b = touche(t, l)!;
+      expect([l, b.findAllByType(Text)]).toEqual([l, []]);
+      expect(b.props.accessibilityLargeContentTitle).toBe(l);
+    }
   });
 
-  /*
-    EN 3D, IL NE RÉSERVE PLUS LA PLACE D'UNE COLONNE QUI N'Y EST PAS.
+  it('Édition, puis Terminer, puis Édition : au même endroit', () => {
+    const t = monter();
+    expect(touche(t, 'Terminer')).toBeUndefined();
+    presser(t, 'Édition');
+    expect(touche(t, 'Édition')).toBeUndefined();
+    presser(t, 'Terminer');
+    expect(touche(t, 'Édition')).toBeDefined();
+  });
 
-    Relevé du patron, capture à l'appui : « le bouton Enregistrer se place
-    haut sans raison, il y a de la place plus bas ». Il se posait au-dessus
-    de la colonne des commandes — Édition, Annuler, Refaire — dont il
-    mesurait la hauteur. Or cette colonne est le propre du plan 2D : en 3D
-    on ne modifie rien, elle n'est pas rendue, et sa hauteur restait celle
-    du dernier passage en plan. Le bouton flottait donc au milieu de la
-    maquette, à trois pastilles au-dessus du vide.
-
-    Dans ce banc, tous les `onLayout` rendent 520 : c'est la hauteur que
-    prennent la colonne des commandes ET la pile de calques. Un
-    « Enregistrer » qui compte les deux se retrouve deux fois plus haut.
-  */
-  it('ne réserve pas, en 3D, la colonne de commandes qui n’y est pas', () => {
-    const t = monter(true);
-    const ligne = pastille(t, 'Édition')!;
-    const enPlan = pastille(t, 'Enregistrer')!;
-    presser(t, '2D, passer en 3D');
-    const en3D = pastille(t, 'Enregistrer')!;
-    // Il redescend en passant en 3D : la colonne des commandes reste au plan.
-    expect(en3D).toBeLessThan(enPlan);
-    // Et il ne garde au-dessus de la ligne que la pile de calques — ici
-    // rien : les `onLayout` de ce banc partent avant que la carte soit
-    // mesurée, donc avant que la pile existe. Le bouton se pose sur la
-    // ligne, là où « Édition » se tenait en plan.
-    expect(en3D - ligne).toBeLessThanOrEqual(PILL_CELL_H);
+  it('en édition, les deux retours sont toujours là, pâles quand ils n’ont rien à faire', () => {
+    const t = monter();
+    presser(t, 'Édition');
+    for (const l of ['Annuler', 'Refaire']) expect([l, touche(t, l)?.props.disabled]).toEqual([l, true]);
+    // « Mesurer » garde sa place en édition : la barre est aux outils de pose.
+    expect(touche(t, 'Mesurer')).toBeDefined();
+    expect(touche(t, '3D')).toBeDefined();
   });
 });

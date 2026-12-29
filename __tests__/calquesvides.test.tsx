@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { ToolPill } from '../src/components/ToolPill';
+import { TuileCalque } from '../src/components/ToolPill';
 import { BulleHote } from '../src/components/BulleHote';
 import { useBulle } from '../src/ui/bulle';
 
@@ -35,7 +35,7 @@ describe('la pastille d’un calque vide', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(
-        <ToolPill icon="furniture" label="Meubles" active vide="Aucun meuble à afficher" onPress={onPress} />,
+        <TuileCalque icon="furniture" label="Meubles" active vide="Aucun meuble à afficher" onPress={onPress} />,
       );
     });
     const b = bouton(t, 'Meubles');
@@ -54,7 +54,7 @@ describe('la pastille d’un calque vide', () => {
     const onPress = jest.fn();
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
-      t = TestRenderer.create(<ToolPill icon="furniture" label="Meubles" active vide={null} onPress={onPress} />);
+      t = TestRenderer.create(<TuileCalque icon="furniture" label="Meubles" active vide={null} onPress={onPress} />);
     });
     act(() => bouton(t, 'Meubles').props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -96,7 +96,7 @@ describe('les rangées du plan et de la 3D', () => {
   it('en 3D aussi : Meubles, Nuit et Murs', () => {
     expect(barre).toContain("vide={contenu.meubles === 0 ? RIEN.meubles3D : null}");
     expect(barre).not.toContain('RIEN.nord3D');
-    expect(barre).toContain('vide: contenu.luminaires ? null : RIEN.nuit');
+    expect(barre).toContain('vide={contenu.luminaires ? null : RIEN.nuit}');
     expect(barre).toContain('vide: contenu.murs === 0 ? RIEN.murs : null');
   });
 

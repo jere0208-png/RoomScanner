@@ -133,7 +133,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginRight: 12,
     ...ombreBouton,
   },
-  titleWrap: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   title: {
     color: c.ink,
     fontSize: 24,
@@ -143,12 +142,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     flexShrink: 1,
   },
   titleCol: { flex: 1, minWidth: 0 },
-  titleSub: {
-    color: c.inkFaint,
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 1,
-  },
   editBadge: {
     width: 34,
     height: 34,
@@ -181,9 +174,9 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   segments: { height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   pilule: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15 },
   piluleTexte: { color: c.ink, fontSize: 15, fontWeight: '600' },
-  piluleBleue: {
+  rondBleu: {
+    width: 44,
     height: 44,
-    paddingHorizontal: 18,
     borderRadius: 22,
     backgroundColor: c.blue,
     alignItems: 'center',
@@ -193,7 +186,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 5 },
   },
-  piluleBleueTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   canvas: { flex: 1 },
   /** L'avertissement des gaines : en haut du plan, lisible sur tout fond. */
   avisGaines: {
@@ -337,32 +329,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   wallLengthDone: { color: c.blue, fontSize: 13, fontWeight: '600' },
   // Le mur sélectionné : une seule ligne, au pied du plan, à côté du bouton
   // d'enregistrement. Elle dit l'essentiel et ne mange pas le dessin.
-  wallStrip: {
-    position: 'absolute',
-    // Le pied réel est recalculé à l'affichage : un étage au-dessus de la
-    // rangée de calques, pour ne jamais lui passer dessous.
-    bottom: 10,
-    left: 12,
-    // La colonne d'actions tient la droite : le bandeau s'arrête avant
-    // elle, sinon ses boutons passent dessous.
-    marginRight: 62,
-    // La colonne d'outils descend du HAUT du plan : sous elle, la largeur
-    // est libre. On lui laissait pourtant soixante-dix points de marge —
-    // un cinquième de l'écran perdu, pendant que la cote était tronquée.
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: c.surface,
-    borderRadius: radius.pill,
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 6,
-    // Les boutons à droite, la cote à gauche : entre les deux, du vide
-    // plutôt qu'un texte écrasé contre eux.
-    justifyContent: 'space-between',
-    ...shadowCard,
-    shadowOpacity: 0.12,
-  },
   // La précision en gris cède la place la première ; la cote, jamais.
   wallStripText: { color: c.inkSoft, fontSize: 13, flexShrink: 1 },
   wallStripStrong: {

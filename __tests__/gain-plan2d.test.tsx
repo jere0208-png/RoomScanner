@@ -16,7 +16,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
+import { Text, View } from 'react-native';
 import { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
@@ -440,7 +441,7 @@ describe('5 et 6. la rangée du haut de l’écran du plan', () => {
     return t;
   }
   const bouton = (t: TestRenderer.ReactTestRenderer, label: string) =>
-    t.root.findAllByType(TouchableOpacity).find((b) => b.props.accessibilityLabel === label);
+    t.root.findAll((n) => n.type === Presse).find((b) => b.props.accessibilityLabel === label);
   const motsDe = (n: TestRenderer.ReactTestInstance) =>
     n.findAllByType(Text).map((x) => [].concat(x.props.children).join(''));
 
@@ -452,8 +453,8 @@ describe('5 et 6. la rangée du haut de l’écran du plan', () => {
     const traces = mesurer!.findAllByType(Path).map((p) => p.props.d);
     expect(traces).toContain(SOLAIRES.cotes3d);
     expect(traces).not.toContain(SOLAIRES.ruler);
-    // Toujours sans mot : la rangée tient dans un téléphone (`pointsacorriger`).
-    expect(motsDe(mesurer!)).toEqual([]);
+    // Elle a son mot, comme toute la barre du bas.
+    expect(motsDe(mesurer!)).toEqual(['Mesurer']);
   });
 
   it('« Recadrer » ne paraît que plan déplacé, et recadre d’un appui', () => {

@@ -60,7 +60,7 @@ describe('la pastille dans l’écran du plan', () => {
     });
     const pastille = () => t.root.findAll((n) => n.props.testID === 'pastille-vue-maquette' && estUneTouche(n))[0];
     expect(pastille()).toBeUndefined();
-    const vers3D = t.root.findAll(estUneTouche).find((n) => n.props.accessibilityLabel === '2D, passer en 3D')!;
+    const vers3D = t.root.findAll(estUneTouche).find((n) => n.props.accessibilityLabel === '3D')!;
     act(() => vers3D.props.onPress());
     // Le fondu de la bascule, puis le relèvement du plan en volume.
     for (let k = 0; k < 10; k++) act(() => jest.advanceTimersByTime(200));

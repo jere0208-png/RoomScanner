@@ -16,9 +16,9 @@
  *      du patron : « je t'ai demandé une modernisation pas un déclin ». Le
  *      verre n'a rien à flouter sur une page unie. Ils sont blancs pleins,
  *      avec une ombre neutre à peine posée (`ombreBouton`). Le verre est
- *      revenu depuis, à la demande du patron (voir `Verre.tsx`) : un voile
- *      blanc dense, aucun filet de React Native, l'ombre de l'élément — et
- *      sans le natif, comme ici, tout reste blanc plein.
+ *      revenu sur LA SEULE PAGE DU PLAN, par choix du patron sur maquette
+ *      (« j'aime bien ceux de l'app Claude ») : là, il y a un dessin à
+ *      laisser deviner dessous. Partout ailleurs, blanc plein.
  *   3. DES GRAISSES D'APPLE. 800 et 900 partout, c'était crier : 700 pour
  *      les grands titres, 600 pour le reste.
  *
@@ -31,12 +31,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import * as theme from '../src/theme';
-import { ToolPill } from '../src/components/ToolPill';
+import { Verre } from '../src/components/Verre';
 import { ControlePastille } from '../src/components/ControlePastille';
 import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -91,12 +91,15 @@ describe('2 — du blanc net sur les pages claires', () => {
     return { fond: st.backgroundColor, ombre: st.shadowColor, force: st.shadowOpacity };
   };
 
-  it('la pastille d’outil : blanche, ombre neutre et légère, aucun verre', () => {
-    const t = monter(<ToolPill icon="ruler" label="Cotes" active={false} onPress={() => {}} />);
-    const st = plein(t.root.findAll(estUneTouche)[0].props.style);
-    expect(st.fond).toBe(theme.light.surface);
-    expect(st.ombre).toBe('#0B0D12');
-    expect(st.force).toBeLessThanOrEqual(0.1);
+  it('le verre du plan : un voile presque plein sous les mots, ombre neutre', () => {
+    const t = monter(<Verre><Text>Cotes</Text></Verre>);
+    const styles = t.root.findAll((n) => typeof n.type === 'string' && !!n.props.style).map((n) => plein(n.props.style));
+    const voile = styles.map((s) => /^rgba\(255,255,255,([\d.]+)\)$/.exec(s.fond ?? '')).find(Boolean);
+    // Un mot sombre se lit même sur un mur noir qui passe dessous.
+    expect(Number(voile![1])).toBeGreaterThanOrEqual(0.8);
+    const ombre = styles.find((s) => s.ombre)!;
+    expect(ombre.ombre).toBe('#0B0D12');
+    expect(ombre.force).toBeLessThanOrEqual(0.15);
   });
 
   it('la pastille de contrôle aussi, son contour de sens gardé', () => {
@@ -112,7 +115,7 @@ describe('2 — du blanc net sur les pages claires', () => {
       expect([p, /FondVerre/.test(lire(p))]).toEqual([p, false]);
     }
     const styles = lire('src/screens/result/styles.ts');
-    for (const nom of ['headerIcon', 'backButton', 'vuePastille']) {
+    for (const nom of ['headerIcon', 'backButton']) {
       const a = styles.indexOf(`  ${nom}: {`);
       const corps = styles.slice(a, styles.indexOf('\n  },', a));
       expect([nom, corps.includes('backgroundColor: c.surface'), corps.includes('...ombreBouton')]).toEqual([nom, true, true]);
@@ -122,21 +125,16 @@ describe('2 — du blanc net sur les pages claires', () => {
     expect(theme.ombreBouton.shadowOpacity).toBeLessThanOrEqual(0.1);
   });
 
-  it('le verre est retiré partout : chaque élément a retrouvé son dessin', () => {
+  it('le verre reste à la page du plan : ailleurs, chaque élément garde son dessin', () => {
     /*
-      Relevé du patron : « annule l'effet liquid glass partout et remets comme
-      c'était, pour tout ce qui était touché par cela ». Plus de composant de
-      verre, plus de vue native de verre : les tuiles de l'accueil reprennent
-      leur aplat de couleur, les cartes et les pastilles leur blanc plein et
-      leur ombre, les commandes du scan leur fond fumé.
+      Relevé du patron, en son temps : « annule l'effet liquid glass partout
+      et remets comme c'était ». Il l'a depuis choisi, sur maquette, pour les
+      boutons posés sur le plan — et pour eux seuls : l'accueil, les cartes,
+      le devant du scan gardent leurs aplats.
     */
-    for (const p of [...sources('src'), 'App.tsx']) {
-      expect([p, /FondDeVerre|SUR_VERRE|RoomScanVerre|components\/Verre/.test(lire(p))]).toEqual([p, false]);
-    }
-    expect(existsSync(join(__dirname, '..', 'src/components/Verre.tsx'))).toBe(false);
-    expect(existsSync(join(__dirname, '..', 'modules/react-native-room-scan/ios/RoomScanVerre.swift'))).toBe(false);
-    expect(lire('modules/react-native-room-scan/ios/RoomScan.m')).not.toContain('RoomScanVerre');
-    expect(lire('modules/react-native-room-scan/src/index.ts')).not.toContain('RoomScanVerre');
+    const DU_PLAN = ['src/components/Verre.tsx', 'src/components/BarreDuPlan.tsx', 'src/screens/ResultScreen.tsx'];
+    const avec = [...sources('src'), 'App.tsx'].filter((p) => /FondDeVerre|SUR_VERRE|RoomScanVerre|\/Verre'/.test(lire(p)));
+    expect(avec.sort()).toEqual(DU_PLAN.sort());
     // La tuile porte sa couleur elle-même.
     expect(lire('src/screens/HomeScreen.tsx')).toContain(
       // Hauteur minimale désormais : le texte peut la faire grandir.
