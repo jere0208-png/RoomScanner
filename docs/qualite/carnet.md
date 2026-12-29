@@ -100,6 +100,7 @@ Restes connus du tour 1 :
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
 - Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
+- REDESIGN DE LA PAGE DU PLAN, demandé par le patron le 29/12/2026 (partie haute trop haute, boutons façon app Claude, colonne de droite qui rogne le plan ; « sans forcément enlever du contenu »). Maquettes remises, rien de construit avant son choix. A : une ligne en haut (titre et chiffres, anneau du contrôle, partage et « … »), en bas « Afficher » (tuiles des calques), Mesurer, Meubler, Décorer, Édition en bleu, 2D/3D et Explorer juste au-dessus. B : même haut, les calques restent à un appui, sept icônes serrées. Ce chantier lève le réglage protégé « recul de la rangée de commandes ».
 - Départ dédié quand une bouche de VMC est posée ? La norme veut 1,5 mm² sous 2 A pour une VMC individuelle, rien en collectif : le plan ne sait pas laquelle c'est.
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
 - App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
