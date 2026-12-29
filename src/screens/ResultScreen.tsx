@@ -4359,8 +4359,9 @@ export function ResultScreen() {
    *
    * Les meubles sont déjà dans le plan (RoomPlan les a DÉTECTÉS) : les
    * décocher les retire. L'électricité, elle, est PROPOSÉE : cocher pose
-   * l'implantation NF C 15-100, avec le rapport qui dit ce qui vient
-   * d'arriver — le même que « Normes auto ».
+   * l'implantation NF C 15-100, et un bandeau en dit le compte. Pas de
+   * troisième fenêtre entre « Terminer » et le plan ; ce qui manque se lit
+   * sur la pastille du contrôle, et le détail reste à « Normes auto ».
    */
   const validerArrivage = (choix: { meubles: boolean; elec: boolean }) => {
     useScanStore.getState().oublierArrivage();

@@ -13,13 +13,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-Tour 2, vague 1 (simplicité, novice, scan) : essais en cours, sur `main` 56157d7. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction. Ensuite : plan 2D, 3D, finitions, concurrence, puis électricien, documents, robustesse.
+Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
-- Scan, rapport reçu, À CONTREDIRE (images dans le dossier `tour2/scan`, hors dépôt). Aucune régression du retrait de la pose. 1) « Scanner une autre pièce » s'ouvre « Scan en pause » si le précédent a fini depuis la pause (`useRoomScan.ts` ~99) ; 2) un WC fermé de moins de 1 m² fait dire « contour ouvert » (`bilan.ts` ~169) ; 3) le nom du plan ne suit pas une pièce raccordée (`finalizeMerge`) ; 4) mode électricité : trois fenêtres entre « Terminer » et le plan ; 5) le bilan compte les morceaux de murs, « 1 murs » (`bilan.ts` ~208) ; 6) « Scanner une pièce » n'existe pas (`energie.ts` ~52), « Premier relevé » fêté sur un seul mur.
-- Novice, rapport reçu, À CONTREDIRE : 1) « Touchez-la pour la nommer » pose un mur (`scanStore.ts` ~6939, `ResultScreen.tsx` ~1672) ; 2) Décorer : couleurs des meubles sous l'écran, palette des murs qui descend de 47 points (`DecorSheet.tsx` ~937, ~1100) ; 3) « Réduire les animations » ignoré par `BilanDuReleve.tsx` ; 4) premier mur tiré au doigt perdu (`CalqueTrace.tsx` ~210) ; 5) porte : 7e geste, mot « Ouvrir », phrase périmée (`ChoixOuverture.tsx` ~211) ; 6) « chiffrer les travaux » au premier lancement (`PremierLancement.tsx` ~55, `LibraryScreen.tsx` ~1352).
-- Plaisirs à petit prix proposés : note du bilan révélée avec les étoiles ; attente « 6 murs, 2 portes : votre plan arrive… » (`ScanScreen.tsx` ~585) ; « Surprise » au lieu de « Libre » (`DecorSheet.tsx` ~878) ; une phrase de trop dans `RoomNameSheet.tsx` ~45.
-- Simplicité, rapport reçu, À CONTREDIRE : A1) « Enregistrer » clignote alors que le plan s'enregistre seul, et l'exemple dit à tort « Enregistrement automatique » (`ResultScreen.tsx` ~5862, ~2497) ; A2) question avant de retirer un mur ou plusieurs meubles alors qu'« Annuler » suffit (~3953, ~6655) ; A3) « Nouveau scan » dans les options (~5024) ; A4) exemple proposé deux fois à l'accueil (`HomeScreen.tsx` ~757) ; A5) deux « Débloquer le PDF » (`ApercuDuDossier.tsx` ~249) ; A6) carte « Plan coté, toujours inclus » (`ExportScreen.tsx` ~1304) ; A7) chiffres en double au bilan (`BilanDuReleve.tsx` ~439) ; A8) « Pour les électriciens. » (`ProfilScreen.tsx` ~418).
-- Étape suivante : contradiction en cours (deux contradicteurs : scan et novice ; simplicité).
+- Trouvé en contredisant, à corriger : un contour fermé en TIRANT un coin ne crée pas la pièce ; il faut « Recalculer les pièces ».
 
 Tour 1 fini et livré.
 
@@ -47,19 +43,24 @@ Restes connus du tour 1 :
 
 | Testeur | Dernier passage |
 |---|---|
-| testeur-scan | 28/12/2026, tour 1 |
+| testeur-scan | 29/12/2026, tour 2 |
 | testeur-plan-2d | 28/12/2026, tour 1 |
 | testeur-3d | 28/12/2026, tour 1 |
 | testeur-electricien | 29/12/2026, tour 1 |
 | testeur-documents | 29/12/2026, tour 1 |
-| testeur-novice | 28/12/2026, tour 1 |
+| testeur-novice | 29/12/2026, tour 2 |
 | testeur-finitions | 28/12/2026, tour 1 |
 | testeur-robustesse | 29/12/2026, tour 1 |
-| testeur-simplicite | 29/12/2026, tour 1 |
+| testeur-simplicite | 29/12/2026, tour 2 |
 | veilleur-concurrence | 28/12/2026, tour 1 |
 
 ## Corrigé
 
+- 29/12/2026, tour 2, vague 1 (`enregistrerseul`, `tour2scan`) :
+  - Allégé : « Enregistrer » seulement là où lui seul enregistre, retrait d'un mur ou de meubles sans question, « Nouveau scan » hors des options, exemple une seule fois à l'accueil, doublons de l'export, du profil et du bilan.
+  - Travail perdu : un plan ouvert déjà modifié (relevé repris, retour de l'export) ne s'enregistrait pas tant qu'on n'y touchait pas.
+  - Scan : deuxième pièce ouverte « en pause », nom du plan après une pièce ajoutée, WC de moins de 1 m², murs comptés en morceaux, fenêtre de trop après « Terminer ».
+  - Tracé et murs : pincer ne pose plus de coin, « Touchez-la » qui posait un mur, « Porte » à la vue. Décorer : palette qui sautait. « Réduire les animations » au bilan.
 - 29/12/2026, tour 1, vague 2, et l'allègement demandé par le patron :
   - Retirés : le devis (écrans, magasin, gammes, prix, PDF ; les chiffrages enregistrés restent dans les plans, `donneesdevisgardees`) et la pose d'appareils pendant le scan (`scansanspose`).
   - Travail perdu : reprise puis « Annuler », « Retour » pendant un tracé, tracé après fermeture, reprise du compte coupée, étage écrit tout de suite, plan d'une version plus récente.
@@ -79,8 +80,10 @@ Restes connus du tour 1 :
 - Alléger, fonctions entières (oui ou non, 29/12/2026) :
   - « Laser » (DISTO) réservé au mode Électricité ?
   - Retirer « Ajouter un mur » du menu, garder « Tracer des murs » ? On perd les poses bleues au bout des murs, demandées par le patron.
-  - Retirer « Recalculer les pièces » ? Il ne sert plus guère qu'aux anciens plans.
+  - Retirer « Recalculer les pièces » ? NON tant qu'un contour fermé en tirant un coin ne crée pas sa pièce (essayé le 29/12/2026).
   - Retirer « Personnaliser les vues » de l'écran PDF ? On perd l'angle des vues 3D et les calques propres au PDF.
+- Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
+- Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
 - Le relevé quotidien des prix (`.github/workflows/releve-prix.yml`) ne sert plus qu'aux versions déjà installées : l'arrêter ?
 - Électricité, effet mesuré sur l'exemple avant le retrait du devis (3 827,66 € TTC, 9 circuits) :
   - deux circuits d'éclairage au moins au-delà de 35 m² : +1 disjoncteur, +20,61 € ;
@@ -110,6 +113,8 @@ Restes connus du tour 1 :
 
 ## À vérifier sur iPhone
 
+- Pincer pendant un tracé de murs : aucun coin ne se pose.
+- Bilan : la surface tient-elle dans sa tuile au-delà de 100 m² ? VoiceOver lit-il la mention ?
 - Le scan sans la pose : caméra et guides dès l'ouverture, pause, reprise, abandon, « Terminer », étage. Le « +2 » du bandeau « mur à revoir » passe-t-il à la ligne ?
 - Poser une prise au doigt sur un mur de cuisine chargé, près d'une porte et près d'un angle ; glisser et pincer pendant l'attente.
 - Un vrai appel pendant un tracé de murs, puis le glissé de retour pendant un tracé : les coins, puis les murs, sont-ils là ?
@@ -121,6 +126,7 @@ Restes connus du tour 1 :
 
 ## Démenti
 
+- 29/12/2026, tour 2 : croix du bilan à retirer (seule sortie en très grands caractères) ; « Surprise » au lieu de « Libre » (se perd à la réouverture) ; phrase « Avec Pro, le PDF part net » à retirer (seule explication du flou).
 - 29/12/2026 : « Au plan » qui ne désigne rien (le texte dit quoi toucher) ; titre du cartouche serré contre « FEUILLE » (déjà débattu). (ne pas resignaler)
 
 - Bouton « Pivoter » d'un meuble au bord du plan, en partie hors cadre : il répond, et la rangée suit le meuble par choix.

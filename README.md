@@ -79,7 +79,7 @@ mots sont pesés, parce que la vérité technique l'exige : RoomPlan détecte
 les meubles, mais **pas l'appareillage mural** — une prise fait trois
 centimètres, son modèle LiDAR voit des caissons. L'électricité cochée pose
 donc l'implantation NF C 15-100 du moteur « Normes auto » (hors meubles,
-hors menuiseries), rapport à l'appui ; les meubles décochés se retirent
+hors menuiseries), compte dit d'un mot ; les meubles décochés se retirent
 d'un coup (`retirerMeubles`). Écrire « détectée » pour l'élec serait
 mentir, et un plan qui ment est pire qu'un plan incomplet. Une vraie
 détection visuelle (Vision/CoreML pendant la capture) reste possible un

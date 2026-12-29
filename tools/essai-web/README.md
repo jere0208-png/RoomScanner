@@ -32,6 +32,7 @@ L'app se rebâtit seule quand les sources changent. Internet est coupé et l'adr
 - Une rangée ancrée à droite et trop large déborde à droite au banc, à gauche sur l'iPhone, et `onLayout` n'y voit pas sa vraie largeur.
 - Un meuble tiré du catalogue juste après son ouverture reste figé en l'air : `Keyboard.dismiss()` retire la main au doigt. Toucher d'abord une famille, ou neutraliser `blur`.
 - Abonnement : le prix s'affiche « EchoP », car deux dessins SVG de la page portent le même identifiant (sur l'iPhone, chaque dessin garde les siens).
+- La barre du bas peut manquer en 3D juste après « Meubler ».
 - Caméra du scan : fond uni. Réalité augmentée, vibrations, laser, boussole, photos : absents.
 - Clavier : un simple rectangle gris de la bonne hauteur.
 - Achats, connexion Apple ou Google, lecture d'un plan papier, compte en ligne : non branchés.
