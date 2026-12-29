@@ -195,6 +195,29 @@ describe('« Annuler » défait toujours quelque chose', () => {
   });
 });
 
+describe('un meuble ramené où il était', () => {
+  it('ne laisse ni « à enregistrer », ni « Annuler » allumé', () => {
+    st().ouvrirExemple();
+    const o = st().objects.find((x) => /tableRepas/.test(x.id))!;
+    st().setObjectCenter(o.id, o.transform[12], o.transform[14], true);
+    st().rangerMeuble(o.id, o.transform[12], o.transform[14]);
+    expect({ sale: st().dirty, annuler: st().canUndo }).toEqual({ sale: false, annuler: false });
+  });
+
+  it('« Pivoter » un tour complet non plus', () => {
+    st().ouvrirExemple();
+    const o = st().objects.find((x) => /tableRepas/.test(x.id))!;
+    for (let i = 0; i < 4; i++) st().rotateObject(o.id);
+    expect({ sale: st().dirty, annuler: st().canUndo }).toEqual({ sale: false, annuler: false });
+  });
+
+  it('et « Aligner » sur un plan déjà droit ne laisse pas un « Annuler » vide', () => {
+    st().ouvrirExemple();
+    st().straightenPlan();
+    expect({ sale: st().dirty, annuler: st().canUndo }).toEqual({ sale: false, annuler: false });
+  });
+});
+
 describe('retirer, copier, couper', () => {
   it('la fenêtre d’une pièce retirée part avec elle, même près du refend de la voisine', () => {
     maison();

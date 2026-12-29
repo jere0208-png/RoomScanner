@@ -4514,7 +4514,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * les tableaux : « Redresser » en refait de neufs même quand rien ne penche.
    */
   // Une cote reposée se recalcule : les derniers chiffres bougent, pas le mur.
-  const auMicron = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v);
+  // Et « rien » s'écrit de deux façons (champ absent, ou `null`) : c'est le même rien.
+  const auMicron = (_: string, v: unknown) =>
+    typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v ?? undefined;
   const pointVide = (point: Snapshot, st: ScanState): boolean => {
     if (point.renomme) return false;
     return (Object.keys(point) as (keyof Snapshot)[]).every((k) => {
@@ -4541,17 +4543,27 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
   };
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
+  let gestesEmboites = 0;
   const sansTraceSiRien =
     <A extends unknown[]>(geste: (...args: A) => void) =>
     (...args: A) => {
       const profondeur = history.length;
       const { dirty } = get();
-      geste(...args);
-      if (essaiABlanc || history.length <= profondeur) return;
+      gestesEmboites++;
+      try {
+        geste(...args);
+      } finally {
+        gestesEmboites--;
+      }
+      // Un geste appelé PAR un autre ne juge rien : celui du dehors n'a pas fini, son point servirait encore.
+      if (essaiABlanc || gestesEmboites > 0) return;
+      // Fondu dans le geste d'avant (quatre « Pivoter » de suite), il a pu le ramener à son départ.
+      const fondu = history.length <= profondeur;
+      const avant = history.length;
       jeterLesPointsVides();
-      if (history.length <= profondeur) {
+      if (history.length < avant) {
         lastKey = '';
-        set({ dirty, canUndo: history.length > 0 });
+        set({ dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
       }
     };
 
@@ -6056,7 +6068,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    moveRoom: (roomId, dx, dz, aimant = true) => {
+    moveRoom: sansTraceSiRien<Parameters<ScanState['moveRoom']>>((roomId, dx, dz, aimant = true) => {
       if (!sontFinis(dx, dz)) return;
       const st = get();
       const piece = st.rooms.find((r) => r.id === roomId);
@@ -6281,7 +6293,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         })(),
         dirty: true,
       });
-    },
+    }),
 
     removeRoom: (roomId) => {
       const st = get();
@@ -12542,7 +12554,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    rotateObject: (id, quarts = 1) => {
+    rotateObject: sansTraceSiRien<Parameters<ScanState['rotateObject']>>((id, quarts = 1) => {
       const avant = get().objects.find((x) => x.id === id);
       if (!avant || estVerrouille(avant)) return;
       const ici = { x: avant.transform[12], z: avant.transform[14] };
@@ -12583,16 +12595,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       get().rangerMeuble(id, depart.x, depart.z, `rotate:${id}`);
       const o = get().objects.find((x) => x.id === id);
       if (o) ancresDeRotation.set(id, { depart, apres: { x: o.transform[12], z: o.transform[14] } });
-    },
+    }),
 
-    setObjectYaw: (id, yaw) => {
+    setObjectYaw: sansTraceSiRien<Parameters<ScanState['setObjectYaw']>>((id, yaw) => {
       if (!sontFinis(yaw) || estVerrouille(get().objects.find((o) => o.id === id))) return;
       pushHistory(`yaw:${id}`);
       set({
         objects: get().objects.map((o) => (o.id === id ? meubleTourne(o, yaw) ?? o : o)),
         dirty: true,
       });
-    },
+    }),
 
     /**
      * POSE D'UN COUP tout ce que « Normes auto » a calculé.
@@ -12765,7 +12777,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'repartirMeubles', true);
     },
 
-    deplacerMeubles: (ids, dx, dz, opts) => {
+    deplacerMeubles: sansTraceSiRien<Parameters<ScanState['deplacerMeubles']>>((ids, dx, dz, opts) => {
       if (!sontFinis(dx, dz)) return;
       const bougent = get().objects.filter((o) => ids.includes(o.id) && !estVerrouille(o));
       if (bougent.length === 0) return;
@@ -12793,7 +12805,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }),
         dirty: true,
       });
-    },
+    }),
 
     retirerLesMeubles: (ids) => {
       const restent = get().objects.filter((o) => !ids.includes(o.id));
@@ -12812,7 +12824,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * simple collision fait mieux et sans surprise : on pousse jusqu'au mur,
      * ça s'arrête pile contre le nu.
      */
-    setObjectCenter: (id, x, z, auDoigt = false) => {
+    setObjectCenter: sansTraceSiRien<Parameters<ScanState['setObjectCenter']>>((id, x, z, auDoigt = false) => {
       /*
         IL N'Y AVAIT AUCUNE GARDE ICI, et c'est le chemin du GLISSEMENT —
         celui qu'on emprunte en traînant un meuble du doigt.
@@ -12890,7 +12902,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         cotes rendues sont TOUJOURS celles du catalogue.
       */
       get().rangerMeuble(id, x, z);
-    },
+    }),
 
     /*
       LE RANGEMENT AU LÂCHER — LA COLLISION, PAS L'AIMANT.
@@ -12940,7 +12952,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pour changer une commode de pièce est LE geste que le doigt sait faire.
       Le ranger dans son ancienne pièce le ferait revenir sur ses pas.
     */
-    rangerMeuble: (id, x, z, cle, sansHistorique) => {
+    rangerMeuble: sansTraceSiRien<Parameters<ScanState['rangerMeuble']>>((id, x, z, cle, sansHistorique) => {
       /*
         LA MÊME CLÉ QUE LE GLISSEMENT — le lâcher en est la QUEUE, pas un
         geste de plus.
@@ -13221,7 +13233,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         objects: st.objects.map((o) => (o.id === id ? range(o) : o)),
         dirty: true,
       });
-    },
+    }),
 
     resizeObjectSide: (id, cote, distance, depuis) => {
       const st = get();
@@ -13238,7 +13250,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return { accroche: r.accroche };
     },
 
-    resizeObject: (id, width, depth) => {
+    resizeObject: sansTraceSiRien<Parameters<ScanState['resizeObject']>>((id, width, depth) => {
       /*
         UNE COTE EST UN NOMBRE FINI ET POSITIF — et l'on EXIGE ça, on ne
         refuse plus le contraire.
@@ -13287,7 +13299,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }),
         dirty: true,
       });
-    },
+    }),
 
     calerMeuble: (id) => {
       const st = get();

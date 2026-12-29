@@ -355,8 +355,8 @@ const SAC = Object.keys(ACTIONS).flatMap((n) => Array<string>(Math.max(1, Math.r
 const CONTENU = ['walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'north', 'existant'] as const;
 type Contenu = Pick<ScanState, (typeof CONTENU)[number]>;
 const contenu = (s: ScanState = st()): Contenu => Object.fromEntries(CONTENU.map((k) => [k, s[k]])) as Contenu;
-// Au micron : une cote reposée se recalcule, ses derniers chiffres bougent.
-const auMicron = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 + 0 : v);
+// Au micron : une cote reposée se recalcule, ses derniers chiffres bougent. Un champ absent et `null` disent le même « rien ».
+const auMicron = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 + 0 : v ?? undefined);
 const texte = (x: unknown) => JSON.stringify(x, auMicron);
 const memes = (a: Contenu, b: Contenu) => CONTENU.every((k) => a[k] === b[k] || texte(a[k]) === texte(b[k]));
 const differe = (a: Contenu, b: Contenu) => CONTENU.filter((k) => a[k] !== b[k] && texte(a[k]) !== texte(b[k]));
