@@ -9128,6 +9128,7 @@ export function buildDevisPdf(e: DevisPourPdf): Uint8Array {
   const hauteurFin = hauteurTotal + 18 + lignesMentions.reduce((h, ls) => h + ls.length * 10 + 2, 0);
   rayonEnCours = null;
   place(Math.min(hauteurFin, 560), false);
+  const pageDuTotal = feuilles.length;
   d.rect(bx, y - hauteurTotal + 10, X1 - bx, hauteurTotal, '#F4F6FA', null, 0);
   let yt = y - 4;
   for (const [mot, v] of lignesTotal) {
@@ -9170,6 +9171,20 @@ export function buildDevisPdf(e: DevisPourPdf): Uint8Array {
   */
   y -= 10;
   place(92, false);
+  /*
+    LE MONTANT SE RAPPELLE AU-DESSUS DES CASES quand le total est resté sur une
+    feuille d'avant : le client signait « bon pour accord » sur une page qui ne
+    portait aucun prix. Sous le total, rien ne se répète.
+  */
+  if (feuilles.length > pageDuTotal) {
+    place(92 + 26, false);
+    d.text('TOTAL TTC', X0, y, 10, INK, { bold: true, align: 'left' });
+    d.text(enEuros(t.ttc), X0 + 68, y, 11, INK, { bold: true, align: 'left' });
+    if (acompte) {
+      d.text(`Acompte de ${pourcent(t.tauxAcompte / 100)} à la commande : ${enEuros(t.acompte)} TTC`, X1, y, 9, INK, { align: 'right' });
+    }
+    y -= 26;
+  }
   d.rect(X0, y - 72, cx - X0 - 20, 76, null, GREY_LIGHT, 0.6);
   d.text('Pour l’entreprise — date, signature et cachet', X0 + 10, y - 10, 8, GREY, { align: 'left' });
   d.rect(cx, y - 72, X1 - cx, 76, null, GREY_LIGHT, 0.6);
