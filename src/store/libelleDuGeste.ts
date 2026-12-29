@@ -61,6 +61,7 @@ const LIBELLES: Record<string, string> = {
   teintePorte: 'teinte des portes',
   // Meubles.
   addObject: 'ajout du meuble',
+  copieMeuble: 'copie du meuble',
   removeObject: 'suppression du meuble',
   retirerMeubles: 'meubles retirés',
   moveObject: 'déplacement du meuble',

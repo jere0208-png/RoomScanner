@@ -2307,7 +2307,7 @@ export function etendueDeLaPiece(surface: RoomSurface): ReturnType<typeof roomEx
 
 /** La longueur d'un mur de nu à nu : l'axe, moins le demi-mur qui le ferme à chaque bout. */
 export function longueurAuNu(walls: WallSeg[], w: WallSeg): number {
-  return Math.max(0, segLength(w) - retraitDuCoin(walls, w, w.a) - retraitDuCoin(walls, w, w.b));
+  return Math.max(0, segLength(w) - retraitDuBout(walls, w, w.a) - retraitDuBout(walls, w, w.b));
 }
 
 /**
@@ -2389,8 +2389,8 @@ export function bornesAuNu(
     if (face > 0) return bornes;
   }
   if (!w.auNu) return { s0: 0, s1: L };
-  const s0 = retraitDuCoin(walls, w, w.a);
-  return { s0, s1: Math.max(s0, L - retraitDuCoin(walls, w, w.b)) };
+  const s0 = retraitDuBout(walls, w, w.a);
+  return { s0, s1: Math.max(s0, L - retraitDuBout(walls, w, w.b)) };
 }
 
 /**
@@ -4977,6 +4977,21 @@ export function retraitDuCoin(walls: WallSeg[], hote: WallSeg, coin: Pt): number
     retrait = Math.max(retrait, faceDuCote(demiFacesDe(walls, o), cote));
   }
   return retrait;
+}
+
+/**
+ * LE MÊME RETRAIT, EN BOUT COMME EN PLEIN MUR — une cloison qui bute au
+ * milieu d'un autre mur n'y trouvait aucun coin : posée à 3,00, elle se
+ * cotait 3,07 « de nu à nu ». Le mur touché est coupé là pour y voir un coin.
+ */
+export function retraitDuBout(walls: WallSeg[], hote: WallSeg, coin: Pt): number {
+  const coupes = walls.flatMap((o) => {
+    if (o.id === hote.id || o.type !== 'wall') return [o];
+    const { dist, t } = pointOnSeg(coin, o.a, o.b);
+    if (dist > 0.02 || t <= 0 || t >= 1) return [o];
+    return [{ ...o, b: coin }, { ...o, id: `${o.id}#`, a: coin }];
+  });
+  return retraitDuCoin(coupes, hote, coin);
 }
 
 /**

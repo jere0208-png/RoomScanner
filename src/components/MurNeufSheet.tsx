@@ -600,6 +600,7 @@ export function OuvertureSheet({
   ouverture,
   walls,
   sol,
+  neuve,
   onClose,
   onAppliquer,
   onApercu,
@@ -608,6 +609,8 @@ export function OuvertureSheet({
   walls: WallSeg[];
   /** Le sol du mur porteur : l'allège se compte depuis lui. */
   sol: number;
+  /** Tout juste posée : refermer la garde, « Annuler » mentirait. */
+  neuve?: boolean;
   onClose: () => void;
   onAppliquer: (saisie: SaisieOuverture) => void;
   onApercu?: (saisie: SaisieOuverture | null) => void;
@@ -771,7 +774,7 @@ export function OuvertureSheet({
 
       <View style={s.actions}>
         <Pressable style={s.secondaire} onPress={onClose}>
-          <Text style={s.secondaireTexte}>Annuler</Text>
+          <Text style={s.secondaireTexte}>{neuve ? 'Garder ainsi' : 'Annuler'}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"

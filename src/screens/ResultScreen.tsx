@@ -146,6 +146,7 @@ import {
   etendueDeLaPiece,
   estDessine,
   longueurCotee,
+  retraitDuBout,
 } from '../geometry/floorplan';
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
@@ -1203,6 +1204,8 @@ export function ResultScreen() {
   const [coupePiece, setCoupePiece] = useState<RoomPart | null>(null);
   /* L'ouverture dont on donne les cotes — voir `OuvertureSheet`. */
   const [coteOuverture, setCoteOuverture] = useState<string | null>(null);
+  /** Celle qu'on vient de poser : sa feuille la garde, elle ne l'annule pas. */
+  const ouvertureNeuve = useRef<string | null>(null);
   /** La note tenue en main : son bandeau propose de la reprendre. */
   const [selNote, setSelNote] = useState<string | null>(null);
   /**
@@ -1705,6 +1708,13 @@ export function ResultScreen() {
     const cadre = planFrameAngle(useScanStore.getState().walls);
     const bout = t.coins[t.coins.length - 1];
     const avant = t.coins[t.coins.length - 2] ?? bout;
+    // Parti d'un mur du plan : la cote tapée se lit depuis sa face.
+    const nu = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+      const st = useScanStore.getState();
+      const murs = st.walls.filter((w) => niveauDe(w) === st.niveauCourant);
+      const essai = { id: 'essai', type: 'wall', a, b, height: 1, yCenter: 0, niveau: st.niveauCourant } as (typeof murs)[number];
+      return retraitDuBout(murs, essai, a);
+    };
     const demander = (corriger: boolean) =>
       setPrompt({
         title: corriger ? 'Longueur du dernier mur' : 'Longueur du mur suivant',
@@ -1715,7 +1725,7 @@ export function ResultScreen() {
             : 'À l’équerre du précédent, dans le sens du tour.',
         // Corriger part de ce qui est tracé : la longueur du mur, qu'il
         // fallait sinon se rappeler. Le mur suivant, lui, n'en a pas encore.
-        value: corriger ? fr(Math.hypot(bout.x - avant.x, bout.z - avant.z), 2) : '',
+        value: corriger ? fr(Math.hypot(bout.x - avant.x, bout.z - avant.z) - nu(avant, bout), 2) : '',
         unit: 'm',
         numeric: true,
         verifier: verifierMetres('Longueur', BORNES_MUR),
@@ -1726,11 +1736,13 @@ export function ResultScreen() {
           if (corriger && cour.coins.length >= 2) {
             const a = cour.coins[cour.coins.length - 2];
             const b = cour.coins[cour.coins.length - 1];
-            const p = pointALaLongueur([a], L, b, cadre);
+            const p = pointALaLongueur([a], L + nu(a, b), b, cadre);
             if (p) setTrace({ ...cour, coins: [...cour.coins.slice(0, -1), p] });
             return;
           }
-          const p = pointALaLongueur(cour.coins, L, null, cadre);
+          const de = cour.coins[cour.coins.length - 1];
+          const q = pointALaLongueur(cour.coins, L, null, cadre);
+          const p = q && pointALaLongueur(cour.coins, L + nu(de, q), null, cadre);
           if (p) ajouterUnCoin(p, null);
         },
       });
@@ -5172,7 +5184,8 @@ export function ResultScreen() {
         habitables ». Et ses mots suivent les gros caractères dans la limite
         de PLAFOND_BARRE : le bandeau a une hauteur fixe.
       */}
-      <View style={styles.metricsRow}>
+      {/* Sans un chiffre, pas de bande vide : juste son air sous le titre. */}
+      {metrics.length === 0 ? <View style={styles.sansChiffres} /> : <View style={styles.metricsRow}>
         {metrics.map((m, i) => (
           <View
             key={m.label}
@@ -5199,7 +5212,7 @@ export function ResultScreen() {
             </Text>
           </View>
         ))}
-      </View>
+      </View>}
 
       <Animated.View
         style={[
@@ -7884,7 +7897,7 @@ export function ResultScreen() {
                   haut du plan, sous les pastilles, qui la recouvraient à
                   moitié (capture du patron). Elle tient dans la note.
                 */
-                note={`retour · ${fr(mur.height, 2)} m sous plafond · appui long : tout le mur`}
+                note={`retour · ${fr(mur.height, 2)} m sous plafond`}
                 onFermer={fermerLaCarte}
                 actions={[
                   {
@@ -7929,12 +7942,9 @@ export function ResultScreen() {
                     danger: true,
                     onPress: () => {
                       useScanStore.getState().retirerUnRetour(mur.id, pier.t0, pier.t1);
-                      setPier(null);
+                      effacerRetour();
                       haptic('succes');
-                      astuce('Retour retiré.', {
-                        icone: 'undo',
-                        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
-                      });
+                      direRetire('Retour retiré.');
                     },
                   },
                 ]}
@@ -8391,6 +8401,7 @@ export function ResultScreen() {
           if (id) {
             setSelectedOpeningId(id);
             setCoteOuverture(id);
+            ouvertureNeuve.current = id;
           } else {
             // Plus une place libre entre ses menuiseries : on le dit plutôt
             // que d'empiler une ouverture sur une autre (agent testeur PLAN 2D).
@@ -8400,6 +8411,7 @@ export function ResultScreen() {
       />
       <ActionSheet data={menu} onClose={() => setMenu(null)} />
       <OuvertureSheet
+        neuve={ouvertureNeuve.current === coteOuverture}
         ouverture={openings.find((x) => x.id === coteOuverture) ?? null}
         walls={walls}
         sol={(() => {
@@ -8407,6 +8419,7 @@ export function ResultScreen() {
           return o ? murPorteurDe(o, walls).sol : 0;
         })()}
         onClose={() => {
+          ouvertureNeuve.current = null;
           setCoteOuverture(null);
           setApercuMur(null);
         }}

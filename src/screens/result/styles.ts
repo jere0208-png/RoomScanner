@@ -112,6 +112,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   editBadgeIcon: { color: c.blue, fontSize: 17, fontWeight: '700' },
   // Plus de liseré ni de séparateurs : c'est l'ombre qui pose la barre, et
   // l'écart entre le chiffre et son intitulé qui sépare les colonnes.
+  sansChiffres: { height: 8 },
   metricsRow: {
     flexDirection: 'row',
     backgroundColor: c.surface,
