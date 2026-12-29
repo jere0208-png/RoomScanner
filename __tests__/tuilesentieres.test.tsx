@@ -69,13 +69,13 @@ describe('les quatre tuiles', () => {
   it('grandissent avec l’écran, entre deux bornes', () => {
     const petit = mesuresDeLAccueil(667);
     const grand = mesuresDeLAccueil(956);
-    for (const cle of ['titre', 'tuile', 'champ', 'acces', 'barre'] as const) {
+    for (const cle of ['titre', 'tuile', 'souffle', 'champ', 'acces', 'barre'] as const) {
       expect(grand[cle]).toBeGreaterThan(petit[cle]);
       expect(mesuresDeLAccueil(1366)[cle]).toBeLessThanOrEqual(grand[cle] * 1.1);
     }
     // Sur le plus petit iPhone, tout tient sans défiler : titre sur trois
     // lignes, deux rangées, recherche, accès, barre, et les marges.
-    const total = 20 + 10 + 44 + 14 + 3 * petit.titre + 28 + 2 * petit.tuile + 6 + 12 + petit.champ + 12 + petit.acces + 20 + petit.barre + 16;
+    const total = 20 + 10 + 44 + 14 + 3 * Math.round(petit.titre * 1.06) + petit.souffle + 2 * petit.tuile + 2 + 6 + 16 + petit.champ + 8 + petit.acces + 24 + petit.barre + 16;
     expect(total).toBeLessThanOrEqual(667);
   });
 

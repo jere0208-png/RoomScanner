@@ -166,7 +166,20 @@ rien ne s'efface tant que le disque se lit (`quandLu`). À voir sur iPhone : hau
 du trait d'accueil, titre avec la vraie police, « Scanner » en Contrôle vocal. Restes : la bulle
 « Modifications gardées » couvre 5 s la barre noire ; la feuille s'appelle « Exporter » quand l'accueil dit « Envoyer ».
 
-## Tour 3, constats reçus le 29/12, À CONTREDIRE puis corriger
+## Accueil, un cran plus petit (29/12/2026)
+
+Le patron, sur son iPhone : titre et cadres « trop zoomés ». Titre −20 %, tuiles −19 %, et la place gagnée va à
+« Visiter » / « Meubler » sous la recherche. Deux agents ont jugé : échelle juste (ne plus réduire), 11 boutons,
+PLAFOND ATTEINT : toute nouveauté devra remplacer quelque chose. Écartés : vignette du dernier plan (double la barre
+noire), « Mesurer » (se confond avec Scanner), contrôle aux normes (électricien seulement), conseil du moment (du texte).
+Règle : un cadre a un rayon de 24, une ligne est une capsule. À voir sur iPhone : espacement des lettres du titre
+(−0,045 réglé pour 47 ; si serré, −0,035). Au patron : « Explorer » (plan) et « Visiter » (accueil) sont la même visite.
+
+## Tour 3, constats du 29/12, contredits le même jour
+
+CORRIGÉS : S1, S2, S4, S5, S8. EN COURS : E1 à E7.
+À NE PAS RESIGNALER (choix déjà faits) : S3 (le catalogue s'ouvre sur la famille de la pièce ou du meuble choisi, sinon
+« Tout »), S6 (le compte est utile à chaque endroit), S7 (« devinée » prévient que l'app suppose).
 
 Électricien (scans `t2` et `studio`) :
 - E1 cuisine ouverte dans un « Salon » : ses prises partent sur le circuit des chambres. `roomInputsOf` (`nfc15100.ts:1652`) attend `objects`, aucun appelant ne le passe : `listedulogement.ts:49,64`, `ExportScreen.tsx:474`, `ResultScreen.tsx:2988`, `elecplan.ts:143`, `tableauFini.ts:242`. Tous à la fois, sinon les repères divergent.

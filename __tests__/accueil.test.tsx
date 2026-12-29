@@ -167,7 +167,7 @@ describe('qui et quand', () => {
   // Revue des découvreurs : des questions plus courtes, en sous-titre d'une ligne.
   it('pose la question qui va avec ce qu’on a — le plan en danger d’abord', () => {
     expect(questionDuJour({ brouillon: true, plans: 4 })).toBe('on termine votre plan\u00a0?');
-    expect(questionDuJour({ brouillon: false, plans: 0 })).toBe('on fait votre premier plan\u00a0?');
+    expect(questionDuJour({ brouillon: false, plans: 0 })).toBe('on fait votre premier\u00a0plan\u00a0?');
     expect(questionDuJour({ brouillon: false, plans: 3 })).toBe('que mesure\u2011t\u2011on aujourd’hui\u00a0?');
   });
 
@@ -189,7 +189,7 @@ describe('qui et quand', () => {
 
   it('sans compte, un salut sans nom', () => {
     const vu = textes(monter());
-    expect(vu).toContain(`${salutation()},\non fait votre premier plan\u00a0?`);
+    expect(vu).toContain(`${salutation()},\non fait votre premier\u00a0plan\u00a0?`);
   });
 });
 

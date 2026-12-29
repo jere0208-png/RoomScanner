@@ -76,3 +76,14 @@ it('un plan échu pendant la question : rien n’est jeté, aucun geste ne traî
   expect(st().brouillon).not.toBeNull();
   expect(st().gesteDOuverture).toBeNull();
 });
+
+it('sans plan à soi, l’exemple déjà meublé se rouvre, et non un neuf', () => {
+  const garde = plan('ex', NOM_EXEMPLE, 100, { supprimeLe: Date.now() + 3600_000 });
+  useScanStore.setState({ saves: [garde] as never });
+  surLePlanCourant('meubler');
+  expect(st()).toMatchObject({ screen: 'result', currentSaveId: 'ex', gesteDOuverture: 'meubler' });
+  // Dès qu'on a un plan à soi, c'est lui.
+  useScanStore.setState({ screen: 'home', currentSaveId: null, walls: [], dirty: false, saves: [garde, plan('m', 'Maison', 1)] as never });
+  surLePlanCourant('meubler');
+  expect(st().currentSaveId).toBe('m');
+});

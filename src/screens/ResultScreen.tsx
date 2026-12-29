@@ -1947,6 +1947,9 @@ export function ResultScreen() {
       return;
     }
     if (geste === 'meubler') {
+      // En édition, comme le « Meubler » du plan : sans elle, pas d'« Annuler ».
+      setEditMode(true);
+      setShowFurniture(true);
       setCatalogue(true);
       return;
     }

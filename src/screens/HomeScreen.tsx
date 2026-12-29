@@ -98,7 +98,7 @@ export function salutation(heure = new Date().getHours()): string {
  */
 export function questionDuJour(x: { brouillon: boolean; plans: number }): string {
   if (x.brouillon) return 'on termine votre plan\u00a0?';
-  if (x.plans === 0) return 'on fait votre premier plan\u00a0?';
+  if (x.plans === 0) return 'on fait votre premier\u00a0plan\u00a0?';
   return 'que mesure\u2011t\u2011on aujourd’hui\u00a0?';
 }
 
@@ -114,11 +114,12 @@ export const TEINTES_TUILES = {
  * et bornées : un petit iPhone garde tout sans défiler, un grand
  * ne gonfle pas ses tuiles.
  */
-export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; champ: number; acces: number; barre: number } {
+export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; souffle: number; champ: number; acces: number; barre: number } {
   const borne = (bas: number, v: number, haut: number) => Math.round(Math.max(bas, Math.min(haut, v)));
   return {
     titre: borne(29, ecran * 0.0435, 41),
     tuile: borne(88, ecran * 0.135, 128),
+    souffle: borne(28, ecran * 0.047, 46),
     champ: borne(46, ecran * 0.059, 54),
     acces: borne(48, ecran * 0.062, 58),
     barre: borne(58, ecran * 0.08, 74),
@@ -514,7 +515,7 @@ export function HomeScreen() {
 
         <Animated.View style={fadeIn(1)}>
           <Text
-            style={[styles.phrase, { fontSize: corps, lineHeight: corps, letterSpacing: -corps * 0.045 }]}
+            style={[styles.phrase, { fontSize: corps, lineHeight: Math.round(corps * 1.06), letterSpacing: -corps * 0.045 }]}
             accessibilityRole="header"
             maxFontSizeMultiplier={1}
             testID="question-du-jour">
@@ -522,7 +523,7 @@ export function HomeScreen() {
           </Text>
         </Animated.View>
 
-        <View style={[styles.grille, uneColonne && styles.grilleColonne]}>
+        <View style={[styles.grille, { marginTop: m.souffle }, uneColonne && styles.grilleColonne]}>
           {tuiles.map((t, i) => (
             <Animated.View key={t.key ?? i} style={[uneColonne ? styles.caseEntiere : styles.case, fadeIn(2 + i, true)]}>
               {t}
@@ -558,12 +559,15 @@ export function HomeScreen() {
               accessibilityRole="button"
               accessibilityLabel={mot}
               accessibilityHint={`${aide} ${courant?.nom ?? 'le logement d’exemple'}`}
-              style={({ pressed }) => [styles.accesBouton, { minHeight: m.acces }, pressed && styles.presse]}
+              style={({ pressed }) => [styles.accesBouton, { minHeight: m.acces, borderRadius: m.acces / 2 }, pressed && styles.presse]}
               onPress={() => {
                 haptic('leger');
                 surLePlanCourant(geste);
               }}>
-              <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
+              {/* Le marcheur, étroit dans sa case, paraissait loin de son mot. */}
+              <View style={geste === 'visiter' && styles.accesEtroit}>
+                <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
+              </View>
               <Text style={styles.accesMot} numberOfLines={1}>{mot}</Text>
             </Pressable>
           ))}
@@ -733,14 +737,14 @@ const getStyles = themedStyles((c: Palette) => {
     profilBloc: { padding: 2 },
     respire: { flexGrow: 1, minHeight: 14 },
     phrase: { color: c.ink, fontWeight: '600', paddingHorizontal: 20 - BORD },
-    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 28 },
+    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART },
     grilleColonne: { flexDirection: 'column', flexWrap: 'nowrap' },
     // Deux par rangée : la base laisse passer l'écart, la croissance rend le reste.
     case: { flexBasis: '45%', flexGrow: 1 },
     caseEntiere: { alignSelf: 'stretch' },
     // Deux voisines gardent la même hauteur, même quand l'une a deux lignes.
     remplit: { flexGrow: 1 },
-    tuile: { flexGrow: 1, borderRadius: 24, borderCurve: 'continuous', paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+    tuile: { flexGrow: 1, borderRadius: 24, borderCurve: 'continuous', paddingVertical: 9, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
     tuileCernee: { borderWidth: 1, borderColor: c.lineStrong },
     tuileRond: { backgroundColor: estSombre(c) ? 'rgba(255,255,255,0.10)' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     tuileRondNu: { backgroundColor: 'transparent' },
@@ -763,14 +767,14 @@ const getStyles = themedStyles((c: Palette) => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      marginTop: 12,
+      marginTop: 16,
       paddingHorizontal: 16,
       borderRadius: 30,
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
     champMot: { flex: 1, color: c.inkSoft, fontSize: 16, letterSpacing: -0.2 },
-    acces: { flexDirection: 'row', gap: ECART, marginTop: 12 },
+    acces: { flexDirection: 'row', gap: ECART, marginTop: 8 },
     accesBouton: {
       flex: 1,
       flexDirection: 'row',
@@ -778,13 +782,12 @@ const getStyles = themedStyles((c: Palette) => {
       justifyContent: 'center',
       gap: 9,
       paddingHorizontal: 12,
-      borderRadius: 18,
-      borderCurve: 'continuous',
       backgroundColor: estSombre(c) ? c.surfaceSunken : '#F3F4F6',
     },
+    accesEtroit: { marginRight: -3 },
     accesMot: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
     presse: { opacity: 0.8 },
-    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 20, paddingHorizontal: 20 - BORD },
+    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 24, paddingHorizontal: 20 - BORD },
     pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
     piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     piluleTextes: { flex: 1, minWidth: 0 },

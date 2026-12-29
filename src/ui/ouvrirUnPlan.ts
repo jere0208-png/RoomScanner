@@ -8,7 +8,7 @@
  */
 import { horsCorbeille, useScanStore } from '../store/scanStore';
 import { rangerLeTravail } from './miseDeCote';
-import { dernierPlan } from './recherche';
+import { dernierPlan, exempleGarde } from './recherche';
 import { quandLu, sansPerdreLeReleve } from './releveInterrompu';
 
 export type GesteDOuverture = 'plan' | '3d' | 'decorer' | 'envoyer' | 'visiter' | 'meubler';
@@ -73,11 +73,15 @@ export function ouvrirLExemple(geste: Exclude<GesteDOuverture, 'envoyer'> = 'pla
 /**
  * LE PLAN DONT PARLE L'ACCUEIL : celui qui attend d'être fini, sinon le
  * dernier, sinon l'exemple. Choisi au moment d'ouvrir, une fois le disque lu.
+ *
+ * L'exemple qu'on a déjà meublé ou décoré se rouvre tel quel : un neuf à
+ * chaque appui, et l'essai d'avant semblait perdu.
  */
 export function surLePlanCourant(geste: Exclude<GesteDOuverture, 'envoyer'>): void {
   quandLu(() => {
     const { brouillon, saves } = useScanStore.getState();
-    const dernier = dernierPlan(horsCorbeille(saves));
+    const plans = horsCorbeille(saves);
+    const dernier = dernierPlan(plans) ?? plans.find(exempleGarde);
     if (brouillon) ouvrirLePlanEnCours(geste);
     else if (dernier) ouvrirUnPlan(dernier.id, geste);
     else ouvrirLExemple(geste);
