@@ -1629,6 +1629,19 @@ function migrateSave(entree: SavedScan): SavedScan {
     }
     s = repare;
   }
+  // Une entrée vide ne dit rien de perdu, et faisait tomber l'écran du plan.
+  for (const champ of facultatives) {
+    const liste = s[champ] as unknown[] | undefined;
+    if (liste?.some((x) => x == null)) s = { ...s, [champ]: liste.filter((x) => x != null) };
+  }
+  /*
+    UNE LISTE QUI MANQUE EST UNE LISTE VIDE — testeur « robustesse » :
+    l'accueil lit `walls`, `openings` et `objects` de TOUS les plans ; un seul
+    plan à qui l'une manquait empêchait d'ouvrir l'app.
+  */
+  if (!s.walls || !s.openings || !s.objects) {
+    s = { ...s, walls: s.walls ?? [], openings: s.openings ?? [], objects: s.objects ?? [] };
+  }
   /*
     LES MIGRATIONS GÉOMÉTRIQUES — les seules qui coûtent : sautées pour un
     plan déjà à jour (voir `SCHEMA_PLAN`).
@@ -1886,7 +1899,43 @@ function planValide(x: unknown, id: string): x is SavedScan {
   for (const champ of ['walls', 'openings', 'objects', 'rooms']) {
     if (p[champ] !== undefined && !Array.isArray(p[champ])) return false;
   }
-  return true;
+  return contenuCompris(p) && contenuCompris((p.retouche as { plan?: unknown } | undefined)?.plan);
+}
+
+/**
+ * CE QUE CETTE VERSION NE CONNAÎT PAS N'EST PAS À ELLE — testeur
+ * « robustesse » : un appareil venu d'une version plus récente faisait tomber
+ * l'app à l'ouverture du plan. L'écarter aurait ôté du devis un appareil posé,
+ * et le premier enregistrement l'aurait effacé. Le plan est donc gardé tel
+ * quel, et signalé (voir `gardes`) : la version qui le connaît le rendra.
+ */
+function contenuCompris(x: unknown): boolean {
+  if (!x || typeof x !== 'object') return true;
+  const p = x as Record<string, unknown>;
+  // Une entrée vide n'a rien à perdre : `migrateSave` l'écarte.
+  const tous = (liste: unknown, compris: (e: { kind?: unknown; at?: unknown }) => boolean) =>
+    !Array.isArray(liste) || liste.every((e) => e == null || compris(e));
+  return (
+    tous(p.fixtures, (f) => Object.keys(FIXTURES).includes(f.kind as string)) &&
+    tous(p.ceiling, (c) => Object.keys(CEILINGS).includes(c.kind as string)) &&
+    tous(p.notes, (n) => pointSain(n.at))
+  );
+}
+
+/**
+ * Met un plan que cette version ne comprend pas sur le disque, au caractère
+ * près, parmi ceux que la bibliothèque signale. Rend faux si le disque refuse.
+ */
+async function garderTelQuel(id: string, contenu: string): Promise<boolean> {
+  // La copie déjà ici a pu être retouchée depuis : elle reste.
+  if (gardes.has(id)) return true;
+  try {
+    await AsyncStorage.setItem(scanKey(id), contenu);
+    gardes.add(id);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** L'empreinte d'un texte : sa longueur et un hachage FNV-1a sur 32 bits. */
@@ -8781,7 +8830,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (!plan) continue;
         try {
           const lu = JSON.parse(plan.contenu) as SavedScan;
-          if (!lu?.id || !Array.isArray(lu.walls)) continue;
+          if (!lu?.id) continue;
           /*
             UN SEUL PLAN PAR IDENTIFIANT — relevé « bug-données » : le
             catalogue citait deux fois le même plan, ou un contenu portait un
@@ -8791,6 +8840,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           */
           if (lu.id !== p.scan || ici.has(lu.id)) continue;
           ici.add(lu.id);
+          if (!planValide(lu as unknown, p.scan)) {
+            if (!(await garderTelQuel(p.scan, plan.contenu))) repriseARefaire = true;
+            set({ plansIllisibles: plansGardes() });
+            persistSoon(get().saves);
+            continue;
+          }
           const saves = [migrateSave(lu), ...get().saves];
           // Un plan illisible ici, lisible au compte : il revient, et la
           // ligne « n'a pas pu être lu » le lâche.
@@ -13746,7 +13801,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             const b = JSON.parse(brut) as BrouillonScan;
             // Un brouillon vide n'a rien à proposer.
             if (b && Array.isArray(b.walls) && (b.walls.length > 0 || traceDuBrouillon(b))) {
-              set({ brouillon: b });
+              if (contenuCompris(b)) set({ brouillon: b });
+              else {
+                // Le prochain relevé écrirait par-dessus : il devient un plan gardé.
+                const id = `brouillon-${b.at}`;
+                if (await garderTelQuel(id, JSON.stringify({ ...b, id, createdAt: b.at, updatedAt: b.at }))) {
+                  set({ plansIllisibles: plansGardes() });
+                  persistSoon(get().saves);
+                  AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+                }
+              }
             } else {
               AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
             }
@@ -13771,15 +13835,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           n'a pas écrit elle-même n'est en jeu.
         */
         const apres = get();
-        cleanModelFiles(
-          [
-            ...apres.saves.map((s) => s.modelPath),
-            apres.brouillon?.modelPath ?? null,
-            apres.modelPath,
-          ].filter((m): m is string => !!m),
-        ).then((octets) => {
-          if (octets > 0) set({ placeRendue: octets });
-        });
+        // Un plan gardé (voir `gardes`) ne dit pas son modèle : tant qu'il y
+        // en a un, rien ne s'efface.
+        if (gardes.size === 0) {
+          cleanModelFiles(
+            [
+              ...apres.saves.map((s) => s.modelPath),
+              apres.brouillon?.modelPath ?? null,
+              apres.modelPath,
+            ].filter((m): m is string => !!m),
+          ).then((octets) => {
+            if (octets > 0) set({ placeRendue: octets });
+          });
+        }
       } catch {
         // Stockage illisible : on repart des valeurs en mémoire.
       }
@@ -13993,7 +14061,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...cheminsDe(st.brouillon as unknown as SavedScan | undefined),
       ]);
       const aEffacer = cheminsDe(parti).filter((p) => !gardees.has(p));
-      deletePhotoFiles(aEffacer);
+      // Ni ce qu'un plan gardé réclame peut-être (voir `gardes`).
+      if (gardes.size === 0) deletePhotoFiles(aEffacer);
       /*
         LE MODÈLE 3D PART AVEC SON SCAN.
 
@@ -14008,7 +14077,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         gardé même si sa sauvegarde s'en va — on ne retire pas la 3D des mains
         de qui la regarde.
       */
-      if (parti?.modelPath) {
+      if (parti?.modelPath && gardes.size === 0) {
         const modeles = saves
           .map((s) => s.modelPath)
           .concat(st.modelPath)
