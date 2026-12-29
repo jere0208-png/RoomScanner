@@ -7,10 +7,13 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Garder l'app telle qu'elle est ; de petites améliorations, pas de refonte (28/12/2026 : trois directions visuelles refusées).
 - L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
 - Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
+- Alléger l'app et la rendre plus ludique (29/12/2026) : supprimer le DEVIS (écran, magasin, gammes, prix, pastille, PDF) et la pose d'appareils électriques PENDANT le scan. La liste du matériel, la liste d'achats et le mode électricité restent.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 
 ## Tour en cours
+
+**À faire à la demande du patron**, avant toute autre nouveauté : lot `scan-leger` (plus de pose pendant le scan), puis, une fois les lots `travail`, `electricite` et `documents` réunis, lot `sans-devis`. Les données de devis déjà enregistrées dans les plans se conservent sans être montrées.
 
 Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en cours.
 
