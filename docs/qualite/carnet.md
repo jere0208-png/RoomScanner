@@ -14,7 +14,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
+Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 
 - Reste de l'électricien : au bureau et dans l'entrée de l'exemple, le nom couvre encore le point lumineux, faute de place. À vérifier sur iPhone SE : « Face au mur », mur très petit, plaques qui se chevauchent. Non essayé : tableau existant, « Répéter », maison à étage.
 - Vague 3 : robustesse intégrée (pièce ouverte effacée, numéros des pièces, sens des portes après « Aligner », surface à la cloison, interrupteur sur prise, « Annuler » du message). Reste : `finalizeMerge` numérote encore les pièces par leur rang ; 33 écouteurs de plus par ouverture de plan, à surveiller.
