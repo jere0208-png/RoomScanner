@@ -18,8 +18,12 @@
  *   5. l'ALIGNEMENT : sur ce rayon, le point qui tombe d'aplomb d'un coin du
  *      tracé (le premier, surtout : la pièce se referme d'équerre) ou d'un
  *      coin du plan ;
- * et la longueur, toujours, au centimètre. Sans aimant, seul le centimètre
+ * et la longueur tombe rond (`auPas`). Sans aimant, seul le centimètre
  * reste : le doigt pose où il pose.
+ *
+ * LE GESTE SE LIT ICI AUSSI (`lireLeGeste`) : un appui pose un coin, un
+ * glissé tire un mur. Le dessin et la pose lisent la MÊME réponse — ce que
+ * le trait montre au moment de lâcher est ce qui se pose.
  */
 import { pointOnSeg, type Pt, type WallSeg } from './floorplan';
 
@@ -40,13 +44,33 @@ export interface Visee {
 
 /** La portée de l'aimant, à l'écran (points) : un pouce, pas un pixel. */
 export const PORTEE_AIMANT_PX = 22;
-/** Le réticule se lève d'autant au-dessus du doigt qui glisse (points). */
-export const LEVEE_DU_RETICULE = 64;
+/** Un doigt posé à moins de ceci d'un bout du tracé tient ce bout (points). */
+export const PRISE_DU_BOUT_PX = 44;
+/**
+ * Parti d'ailleurs, il faut glisser d'autant pour tirer un mur (points). En
+ * deçà, c'est un appui dont le doigt a dérapé : il pose un coin.
+ */
+export const MUR_TIRE_MIN_PX = 32;
+/** Plus près que cela du coin dont on part, il n'y a pas de mur (points). */
+const MEME_COIN_PX = 14;
+/** Le plus petit pas de longueur qu'un doigt sache tenir (points). */
+const PAS_DU_DOIGT_PX = 2;
 /** L'angle se colle à l'équerre ou à 45° à moins de ce nombre de degrés. */
 const TOLERANCE_ANGLE = 7;
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 const auCentimetre = (v: number) => Math.round(v * 100) / 100;
+/**
+ * LE PAS DES LONGUEURS SUIT LE ZOOM. Au centimètre partout, un plan vu en
+ * entier (55 points par mètre) sautait de 3,19 à 3,21 : aucun doigt n'y pose
+ * 3,20. On prend le plus petit pas rond qui vaille deux points d'écran — cinq
+ * centimètres au large, un de près. Une cote quelconque se tape.
+ */
+const auPas = (v: number, rayon: number) => {
+  const parMetre = PORTEE_AIMANT_PX / rayon;
+  const pas = [0.01, 0.05, 0.1].find((x) => x * parMetre >= PAS_DU_DOIGT_PX) ?? 0.1;
+  return auCentimetre(Math.round(v / pas) * pas);
+};
 
 /** L'angle entre le mur précédent (prev → a) et le neuf (a → b), en degrés (0–180). */
 export function angleEntre(prev: Pt | null, a: Pt, b: Pt): number | null {
@@ -89,9 +113,31 @@ export function viser(
   });
   const murs = walls.filter((w) => w.type === 'wall');
 
+  // 1. Refermer la pièce — aimant coupé aussi : la consigne dit d'y toucher.
+  if (coins.length >= 3 && dist(brut, coins[0]) < rayon) return mesure(coins[0], 'premier');
+
+  /*
+    DROIT PAR RAPPORT À QUOI ? Au mur précédent d'abord — c'est lui que
+    l'œil compare —, puis aux axes du logement. Le plus proche des deux
+    l'emporte, à 7° près.
+  */
+  const redresser = (vers: Pt): { a: number; droit: boolean } | null => {
+    if (!dernier) return null;
+    const angle = Math.atan2(vers.z - dernier.z, vers.x - dernier.x);
+    const pas = Math.PI / 4;
+    const bases = [cadre];
+    if (avant) bases.unshift(Math.atan2(dernier.z - avant.z, dernier.x - avant.x));
+    let mieux: { a: number; ecart: number; droit: boolean } | null = null;
+    for (const base of bases) {
+      const k = Math.round((angle - base) / pas);
+      const a = base + k * pas;
+      const ecart = Math.abs(Math.atan2(Math.sin(angle - a), Math.cos(angle - a)));
+      if (!mieux || ecart < mieux.ecart - 1e-9) mieux = { a, ecart, droit: k % 2 === 0 };
+    }
+    return mieux && (mieux.ecart * 180) / Math.PI < TOLERANCE_ANGLE ? mieux : null;
+  };
+
   if (aimant) {
-    // 1. Refermer la pièce.
-    if (coins.length >= 3 && dist(brut, coins[0]) < rayon) return mesure(coins[0], 'premier');
     // 2. Un coin existant.
     let coin: { p: Pt; d: number; id: string } | null = null;
     for (const w of murs) {
@@ -110,7 +156,29 @@ export function viser(
         mur = { p: { x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t }, d, id: w.id };
       }
     }
-    if (mur) return mesure(mur.p, 'mur', mur.id);
+    if (mur) {
+      /*
+        D'APLOMB SUR LE MUR D'EN FACE. Le point le plus proche du doigt
+        faisait une cloison penchée de quelques centimètres sur quatre
+        mètres ; à portée de l'aimant, on préfère celui où elle arrive droite.
+      */
+      const droit = redresser(brut);
+      const w = murs.find((x) => x.id === mur!.id)!;
+      if (dernier && droit) {
+        const ux = Math.cos(droit.a);
+        const uz = Math.sin(droit.a);
+        const wx = w.b.x - w.a.x;
+        const wz = w.b.z - w.a.z;
+        const den = ux * wz - uz * wx;
+        if (Math.abs(den) > 0.2 * Math.hypot(wx, wz)) {
+          const t = ((w.a.x - dernier.x) * wz - (w.a.z - dernier.z) * wx) / den;
+          const k = ((w.a.x - dernier.x) * uz - (w.a.z - dernier.z) * ux) / den;
+          const q = { x: dernier.x + ux * t, z: dernier.z + uz * t };
+          if (t > 0 && k > 0 && k < 1 && dist(q, brut) < rayon) return mesure(q, 'mur', w.id);
+        }
+      }
+      return mesure(mur.p, 'mur', mur.id);
+    }
   }
 
   if (!dernier) return mesure({ x: auCentimetre(brut.x), z: auCentimetre(brut.z) }, null);
@@ -119,30 +187,10 @@ export function viser(
   const vz = brut.z - dernier.z;
   const brute = Math.hypot(vx, vz);
   if (brute < 1e-6) return mesure(dernier, null);
-  const longueur = auCentimetre(brute);
-  let angle = Math.atan2(vz, vx);
-  let accroche: Accroche = null;
-  if (aimant) {
-    /*
-      DROIT PAR RAPPORT À QUOI ? Au mur précédent d'abord — c'est lui que
-      l'œil compare —, puis aux axes du logement. Le plus proche des deux
-      l'emporte, à 7° près.
-    */
-    const pas = Math.PI / 4;
-    const bases = [cadre];
-    if (avant) bases.unshift(Math.atan2(dernier.z - avant.z, dernier.x - avant.x));
-    let mieux: { a: number; ecart: number; droit: boolean } | null = null;
-    for (const base of bases) {
-      const k = Math.round((angle - base) / pas);
-      const a = base + k * pas;
-      const ecart = Math.abs(Math.atan2(Math.sin(angle - a), Math.cos(angle - a)));
-      if (!mieux || ecart < mieux.ecart - 1e-9) mieux = { a, ecart, droit: k % 2 === 0 };
-    }
-    if (mieux && (mieux.ecart * 180) / Math.PI < TOLERANCE_ANGLE) {
-      angle = mieux.a;
-      accroche = mieux.droit ? 'equerre' : 'biais';
-    }
-  }
+  const longueur = aimant ? auPas(brute, rayon) : auCentimetre(brute);
+  const droit = aimant ? redresser(brut) : null;
+  const angle = droit ? droit.a : Math.atan2(vz, vx);
+  let accroche: Accroche = droit ? (droit.droit ? 'equerre' : 'biais') : null;
   let p = { x: dernier.x + Math.cos(angle) * longueur, z: dernier.z + Math.sin(angle) * longueur };
   if (aimant && accroche) {
     /*
@@ -176,6 +224,94 @@ export function viser(
     }
   }
   return mesure(p, accroche);
+}
+
+/**
+ * D'OÙ PART LE MUR : du dernier coin (le cas courant), du premier — on
+ * prolonge le tracé par son autre bout —, ou d'un point neuf : c'est un autre
+ * mur, le tracé en cours se pose d'abord.
+ */
+export type DepartDuMur =
+  | { de: 'dernier' }
+  | { de: 'premier' }
+  | { de: 'neuf'; p: Pt; accroche: Accroche };
+
+/** Le bout du tracé que tient un doigt posé là, s'il en tient un. */
+export function boutTenu(pose: Pt, coins: Pt[], parMetre: number): 'dernier' | 'premier' | null {
+  if (coins.length === 0) return null;
+  const prise = PRISE_DU_BOUT_PX / parMetre;
+  const auDernier = dist(pose, coins[coins.length - 1]);
+  const auPremier = coins.length > 1 ? dist(pose, coins[0]) : Infinity;
+  if (Math.min(auDernier, auPremier) > prise) return null;
+  return auDernier <= auPremier ? 'dernier' : 'premier';
+}
+
+export interface LectureDuGeste {
+  depart: DepartDuMur;
+  /** Le point dont part le mur dessiné ; `null` : un premier coin, seul. */
+  origine: Pt | null;
+  visee: Visee;
+  /** Lâché maintenant, le geste ne pose rien (revenu sur ses pas, mur déjà là). */
+  rien: boolean;
+}
+
+/**
+ * CE QUE FAIT LE DOIGT, À CET INSTANT.
+ *
+ * `pose` : où il s'est posé ; `doigt` : où il est ; `tire` : il a assez
+ * glissé pour tirer un mur (`MUR_TIRE_MIN_PX`, ou tout glissement s'il tient
+ * un bout). Un ancien tracé levait le point visé 64 points au-dessus du
+ * doigt : un trait horizontal montait de travers, et le premier glissé ne
+ * posait qu'un point. Le mur va maintenant de sous le doigt à sous le doigt ;
+ * la loupe du calque montre ce que le pouce cache.
+ */
+export function lireLeGeste(g: {
+  pose: Pt;
+  doigt: Pt;
+  tire: boolean;
+  coins: Pt[];
+  walls: WallSeg[];
+  /** L'échelle du plan (points par mètre). */
+  parMetre: number;
+  aimant: boolean;
+  cadre: number;
+}): LectureDuGeste {
+  const rayon = PORTEE_AIMANT_PX / g.parMetre;
+  const bout = g.tire ? boutTenu(g.pose, g.coins, g.parMetre) : 'dernier';
+  /*
+    LES MURS DU TRACÉ ACCROCHENT COMME CEUX DU PLAN : une cloison part du
+    milieu de celui qu'on vient de tirer, une pièce se referme sur lui.
+    Jamais le mur dont on tient le bout — ce serait revenir sur ses pas.
+  */
+  const enMurs = (pts: Pt[]): WallSeg[] =>
+    pts.slice(1).map((b, i) => ({ id: `trace-${i}`, type: 'wall', a: pts[i], b, height: 1, yCenter: 0 }));
+
+  let depart: DepartDuMur;
+  let chaine: Pt[];
+  let appuis: WallSeg[];
+  if (bout) {
+    depart = { de: bout };
+    chaine = bout === 'premier' ? [...g.coins].reverse() : g.coins;
+    appuis = enMurs(chaine.slice(0, -1));
+  } else {
+    appuis = enMurs(g.coins);
+    const v = viser(g.pose, [], [...g.walls, ...appuis], rayon, g.aimant, g.cadre);
+    depart = { de: 'neuf', p: v.p, accroche: v.accroche };
+    chaine = [v.p];
+  }
+  const murs = [...g.walls, ...appuis];
+  const visee = viser(g.doigt, chaine, murs, rayon, g.aimant, g.cadre);
+  const origine = chaine.length > 0 ? chaine[chaine.length - 1] : null;
+  if (!origine) return { depart, origine, visee, rien: false };
+
+  const memeCoin = dist(origine, visee.p) < MEME_COIN_PX / g.parMetre;
+  // Un angle nul : le trait repasse sur le mur qui l'amène.
+  const surSesPas = visee.accroche !== 'premier' && visee.angle !== null && visee.angle < 3;
+  // D'un point à l'autre du même mur : il est déjà là.
+  const dejaLa =
+    visee.accroche !== 'premier' &&
+    murs.some((w) => w.type === 'wall' && [origine, visee.p].every((q) => pointOnSeg(q, w.a, w.b).dist < 0.02));
+  return { depart, origine, visee, rien: memeCoin || surSesPas || dejaLa };
 }
 
 /**

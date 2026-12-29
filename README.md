@@ -2718,6 +2718,21 @@ fonction qui rate une fois sur trois. Ce qui reste : supprimer un mur,
 déplacer ses coins, et scinder une pièce — trois gestes qui, eux, tombent
 juste.
 
+**Il est revenu, coin après coin, puis au glissé.** Le premier retour levait
+la visée 64 points au-dessus du doigt : le pouce ne cachait plus rien, mais
+un glissé horizontal donnait un mur de travers, et le tout premier ne posait
+qu'un point, loin du doigt. Relevé du patron : « des erreurs si on glisse le
+doigt et qu'on lâche ». Une seule règle, maintenant : **ce que le trait montre
+au lâcher est ce qui se pose.** Un appui pose un coin ; un glissé tire un mur,
+de sous le doigt à sous le doigt. Parti d'un bout du tracé (le dernier coin ou
+le premier), il le prolonge ; parti d'ailleurs, c'est un autre mur. Revenu sur
+ses pas, ou sur un mur déjà là, rien ne se pose et le trait s'efface. Deux
+doigts, c'est toujours le plan. Une **loupe** à côté du doigt montre ce que le
+pouce cache : c'est ce qui manquait à la version retirée. Le plan ne se
+recadre plus entre deux murs, et Annuler défait un geste à la fois, pièce
+fermée comprise (`filDuTrace`). Les gestes sont tenus par
+`gestesdutrace.test.tsx`, sur l'écran entier.
+
 ### Export du modèle 3D
 
 Le `.usdz` de RoomPlan ignore toutes les retouches — murs déplacés, pièces

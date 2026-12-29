@@ -7,7 +7,8 @@
  *     l'équerre, à 45°, au centimètre — ou rien, aimant coupé ;
  *   — le magasin (`poserLeTrace`) : une pièce tracée seule se cote au nu,
  *     une pièce en L, une cloison qui divise, un mur soudé sans fente ;
- *   — l'éditeur : un appui pose un coin, un glissé lève le réticule ;
+ *   — l'éditeur : un appui pose un coin, un glissé tire un mur (tous les
+ *     gestes sont dans `gestesdutrace`) ;
  *   — l'écran du plan, de bout en bout : plan vierge → « Tracer les murs au
  *     doigt » → un rectangle aux cotes tapées → 12,00 m² ; une cloison de mur
  *     à mur ; « Annuler » coin par coin.
@@ -24,7 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Rect } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useScanStore } from '../src/store/scanStore';
@@ -79,8 +80,12 @@ describe('la visée : où tombe le coin', () => {
     const m = viser({ x: 2.07, z: 0.06 }, [{ x: 2, z: 2 }], PIECE, 0.15);
     expect(m.accroche).toBe('mur');
     proche(m.p.z, 0);
-    proche(m.p.x, 2.07);
+    // D'aplomb du coin d'où il part : au plus près du doigt (2,07), il penchait.
+    proche(m.p.x, 2);
     expect(m.murId).toBe('n');
+    // Franchement de biais, il tombe là où l'on vise.
+    const biais = viser({ x: 2.9, z: 0.06 }, [{ x: 2, z: 2 }], PIECE, 0.15);
+    proche(biais.p.x, 2.9);
   });
 
   it('se met à l’équerre du mur précédent, au centimètre, et dit la longueur et l’angle', () => {
@@ -235,18 +240,24 @@ describe('l’éditeur : le doigt', () => {
     proche(p.surface!.area, L * H, 1e-6);
   });
 
-  it('un doigt qui glisse lève le réticule au-dessus de lui : le coin tombe sous le réticule, pas sous le pouce', () => {
+  /*
+    Première version : le doigt qui glissait levait un réticule 64 points
+    au-dessus de lui, et le coin tombait sous le réticule. Le pouce ne cachait
+    plus rien, mais le mur ne suivait plus la main (relevé du patron : « des
+    erreurs si on glisse le doigt et qu'on lâche »). Le coin tombe sous le
+    doigt ; c'est une loupe, à côté, qui montre ce qu'il cache.
+  */
+  it('un doigt qui dérape pose son coin sous lui, pas au-dessus', () => {
     const recu: Visee[] = [];
     const t = monter([], [], recu);
-    // Glissé jusqu'en (300, 300) : le coin tombe 64 points plus haut.
     appuyer(t, 280, 300, [300, 300]);
     act(() => t.unmount());
     arbre = null;
     const t2 = monter([], [], recu);
-    appuyer(t2, 300, 236);
-    const [leve, direct] = recu;
-    proche(leve.p.x, direct.p.x, 0.011);
-    proche(leve.p.z, direct.p.z, 0.011);
+    appuyer(t2, 300, 300);
+    const [glisse, direct] = recu;
+    proche(glisse.p.x, direct.p.x, 0.011);
+    proche(glisse.p.z, direct.p.z, 0.011);
   });
 
   it('le calque dit à quoi l’on s’accroche, et un mur existant reçoit le coin', () => {
@@ -278,7 +289,7 @@ describe('l’écran du plan, de bout en bout', () => {
       }
     });
   const bouton = (t: TestRenderer.ReactTestRenderer, label: string) =>
-    t.root.findAll((n) => n.type === TouchableOpacity && n.props.accessibilityLabel === label)[0];
+    t.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
   /** La feuille d'actions ouverte (l'écran en a plusieurs, une seule porte des données). */
   const feuilleOuverte = (t: TestRenderer.ReactTestRenderer) =>
     t.root.findAllByType(ActionSheet).map((n) => n.props.data).find((d) => !!d) ?? null;
@@ -302,7 +313,7 @@ describe('l’écran du plan, de bout en bout', () => {
     dimensionner(t);
     expect(calque(t).props.coins).toEqual([]);
     poser(t, { x: 0, z: 0 });
-    expect(consigneDuTrace(calque(t).props.coins.length)).toMatch(/coin suivant/);
+    expect(consigneDuTrace(calque(t).props.coins.length)).toMatch(/depuis ce coin/);
     taper(t, '4');
     taper(t, '3');
     taper(t, '4');
@@ -337,10 +348,10 @@ describe('l’écran du plan, de bout en bout', () => {
     poser(t, { x: 0, z: 0 });
     poser(t, { x: 2, z: 0 });
     poser(t, { x: 2, z: 2 });
-    act(() => bouton(t, 'Annuler le dernier coin').props.onPress());
+    act(() => bouton(t, 'Annuler').props.onPress());
     expect(calque(t).props.coins).toHaveLength(2);
-    act(() => bouton(t, 'Annuler le dernier coin').props.onPress());
-    act(() => bouton(t, 'Annuler le dernier coin').props.onPress());
+    act(() => bouton(t, 'Annuler').props.onPress());
+    act(() => bouton(t, 'Annuler').props.onPress());
     expect(calque(t).props.coins).toHaveLength(0);
     expect(st().walls).toHaveLength(0);
   });
@@ -377,7 +388,7 @@ describe('l’écran du plan, de bout en bout', () => {
     poser(t, { x: 0, z: 0 });
     poser(t, { x: 3, z: 0 });
     poser(t, { x: 3, z: 2 });
-    act(() => bouton(t, 'Terminer le tracé').props.onPress());
+    act(() => bouton(t, 'Terminer').props.onPress());
     expect(st().walls).toHaveLength(2);
   });
 });

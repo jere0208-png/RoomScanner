@@ -6,12 +6,14 @@
  * suivant, refermer), et offre ce qu'il faut sous le pouce :
  *   — « Cote » : taper la longueur du mur suivant, ou corriger celle du
  *     dernier — souvent le plus simple, puisqu'on a le mètre à la main ;
- *   — « Annuler » : le dernier coin seulement ;
  *   — « Fermer » : la pièce, dès trois coins ;
- *   — « Terminer » : pose ce qui est tracé et sort du mode ;
  * et, en dessous, l'aimant (à couper pour un mur de biais quelconque) et
  * l'épaisseur des murs à venir. Même famille de bandeau que les autres
  * barres du plan (`SelectionMeublesBar`).
+ *
+ * NI « ANNULER » NI « TERMINER » ICI : la flèche et la coche bleue sont déjà
+ * à droite, à un pouce de là. En double, elles faisaient deux choses — la
+ * flèche restait éteinte quand « Annuler » marchait, et l'inverse.
  */
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -23,10 +25,10 @@ import { EPAISSEURS } from '../geometry/floorplan';
 
 /** Ce que la barre dit du prochain geste, selon le tracé. */
 export function consigneDuTrace(coins: number): string {
-  if (coins === 0) return 'Touchez le plan pour poser le premier coin.';
-  if (coins === 1) return 'Posez le coin suivant — glissez pour viser au centimètre.';
-  if (coins === 2) return 'Coin suivant, ou « Terminer » pour un mur seul.';
-  return 'Touchez le premier coin pour fermer la pièce.';
+  if (coins === 0) return 'Glissez le doigt d’un bout à l’autre du mur, ou touchez ses deux bouts.';
+  if (coins === 1) return 'Tirez le mur depuis ce coin, ou touchez son autre bout.';
+  if (coins === 2) return 'Tirez le mur suivant depuis ce coin. Fini ? La coche bleue.';
+  return 'Revenez au premier coin pour fermer la pièce.';
 }
 
 /** « Cloison · 7 cm » : le mot du commerce et sa cote. */
@@ -43,11 +45,10 @@ export function TraceMursBar({
   styles,
   palette,
   onCote,
-  onAnnulerCoin,
   onFermer,
-  onTerminer,
   onAimant,
   onEpaisseur,
+  onHauteur,
 }: {
   coins: number;
   aimant: boolean;
@@ -55,11 +56,11 @@ export function TraceMursBar({
   styles: Record<string, object>;
   palette: Palette;
   onCote: () => void;
-  onAnnulerCoin: () => void;
   onFermer: () => void;
-  onTerminer: () => void;
   onAimant: () => void;
   onEpaisseur: () => void;
+  /** Sa hauteur, une fois en page : le trait s'arrête au-dessus d'elle. */
+  onHauteur?: (h: number) => void;
 }) {
   const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void, actif = true) => (
     <View style={[styles.bandeauCellule, !actif && local.eteint]}>
@@ -85,11 +86,17 @@ export function TraceMursBar({
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       style={[local.pastille, { borderColor: allumee ? palette.blue : palette.line, backgroundColor: allumee ? palette.blueSoft : 'transparent' }]}
       onPress={onPress}>
-      <Text style={[local.pastilleTexte, { color: allumee ? palette.blueDark : palette.ink }]}>{texte}</Text>
+      <Text style={[local.pastilleTexte, { color: palette.ink }]}>{texte}</Text>
     </TouchableOpacity>
   );
   return (
     <CarteDuMenu style={styles.bandeau}>
+      <View
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        testID="carte-du-trace"
+        onLayout={(e) => onHauteur?.(Math.round(e.nativeEvent.layout.height))}
+      />
       {/*
         LE TITRE ET LA CONSIGNE SE LISENT — entre la silhouette et les quatre
         gestes, il restait 44 points à 375 de large : « Tra… », « Touche z
@@ -106,9 +113,7 @@ export function TraceMursBar({
         </View>
         <View style={styles.bandeauGestes}>
           {geste('Taper une cote', 'Cote', SOLAIRES.longueur, palette.blue, onCote, coins >= 1)}
-          {geste('Annuler le dernier coin', 'Annuler', SOLAIRES.undo, palette.ink, onAnnulerCoin, coins >= 1)}
-          {geste('Fermer la pièce', 'Fermer', SOLAIRES.rooms, palette.blue, onFermer, coins >= 3)}
-          {geste('Terminer le tracé', 'Terminer', SOLAIRES.valider, palette.blue, onTerminer)}
+          {geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.blue, onFermer, coins >= 3)}
         </View>
       </View>
       <Text style={[local.aide, { color: palette.inkSoft }]} numberOfLines={2} accessibilityLiveRegion="polite">
@@ -125,9 +130,9 @@ export function TraceMursBar({
 const local = StyleSheet.create({
   // Deux lignes réservées, même pour une : sinon la carte grandit d'un coin à
   // l'autre, et « Annuler » glisse sous le doigt qui le retape.
-  aide: { fontSize: 12, lineHeight: 15, minHeight: 30 },
+  aide: { fontSize: 13, lineHeight: 17, minHeight: 34 },
   eteint: { opacity: 0.35 },
-  reglages: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8, flexWrap: 'wrap' },
+  reglages: { flexDirection: 'row', gap: 8, paddingVertical: 8, flexWrap: 'wrap' },
   pastille: { minHeight: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, justifyContent: 'center' },
   pastilleTexte: { fontSize: 13, fontWeight: '600' },
 });
