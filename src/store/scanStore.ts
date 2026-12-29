@@ -4438,6 +4438,52 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
 
   /**
+   * CE POINT DE REPRISE EST-IL L'ÉTAT D'AUJOURD'HUI ? Le contenu fait foi, pas
+   * les tableaux : « Redresser » en refait de neufs même quand rien ne penche.
+   */
+  // Une cote reposée se recalcule : les derniers chiffres bougent, pas le mur.
+  const auMicron = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v);
+  const pointVide = (point: Snapshot, st: ScanState): boolean => {
+    if (point.renomme) return false;
+    return (Object.keys(point) as (keyof Snapshot)[]).every((k) => {
+      if (k === 'cle' || k === 'renomme') return true;
+      const a = point[k];
+      const b = (st as unknown as Record<string, unknown>)[k];
+      return a === b || JSON.stringify(a ?? null, auMicron) === JSON.stringify(b ?? null, auMicron);
+    });
+  };
+  /**
+   * « ANNULER » DÉFAIT TOUJOURS QUELQUE CHOSE.
+   *
+   * Un geste qui n'a rien changé (un plan déjà droit qu'on redresse, un coin
+   * ramené où il était) laisse un point de reprise pareil à ce qu'on voit :
+   * on touchait « Annuler », rien ne bougeait, et l'on croyait avoir mal
+   * appuyé. Ces points-là se jettent, et la marque d'enregistrement recule
+   * d'autant.
+   */
+  const jeterLesPointsVides = () => {
+    const st = get();
+    while (history.length > 0 && pointVide(history[history.length - 1], st)) {
+      history.pop();
+      if (savedDepth > history.length) savedDepth--;
+    }
+  };
+  /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
+  const sansTraceSiRien =
+    <A extends unknown[]>(geste: (...args: A) => void) =>
+    (...args: A) => {
+      const profondeur = history.length;
+      const { dirty } = get();
+      geste(...args);
+      if (essaiABlanc || history.length <= profondeur) return;
+      jeterLesPointsVides();
+      if (history.length <= profondeur) {
+        lastKey = '';
+        set({ dirty, canUndo: history.length > 0 });
+      }
+    };
+
+  /**
    * UNE ENTRÉE DE BIBLIOTHÈQUE DE PLUS — le palier gratuit décide, et paie.
    *
    * Relevé du patron : « vérifie que pour un utilisateur pas abonné, il ne
@@ -6455,7 +6501,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       redetecterUnNiveau(niveauDe(wall), false);
     },
 
-    straightenPlan: () => {
+    straightenPlan: sansTraceSiRien<Parameters<ScanState['straightenPlan']>>(() => {
       const st = get();
       /*
         LE NIVEAU AFFICHÉ, ET LUI SEUL — revue « Inès » : redresser la maison
@@ -6528,11 +6574,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       // Sans seconde entrée d'historique : « Redresser » s'annule d'un seul geste (enquête).
       redetecterUnNiveau(n, false);
-    },
+    }),
 
-    redetectRooms: (niveau) => {
+    redetectRooms: sansTraceSiRien<Parameters<ScanState['redetectRooms']>>((niveau) => {
       redetecterUnNiveau(niveau ?? get().niveauCourant);
-    },
+    }),
 
     /*
       DUPLIQUER UNE PIÈCE — avec tout ce qu'on vient d'y poser.
@@ -9432,6 +9478,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     undo: () => {
+      jeterLesPointsVides();
+      if (history.length === 0 && get().canUndo) set({ canUndo: false, dirty: salePourDeBon(get()) });
       const instantane = history.pop();
       dernierRetour = instantane ? instantane.cle ?? '' : null;
       if (!instantane) return;
@@ -9506,7 +9554,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    setRoomHeight: (roomId, height) => {
+    setRoomHeight: sansTraceSiRien<Parameters<ScanState['setRoomHeight']>>((roomId, height) => {
       if (!(height > 1) || height > 6) return;
       const st = get();
       pushHistory('height');
@@ -9549,7 +9597,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // (`rabattreSousLePlafond` ne touche que les baies du niveau de chaque mur.)
       const objects = recollerLesCaissons(st.objects, walls, rooms, (id) => (id === roomId ? height : null));
       set({ walls, rooms, ...suite, objects, dirty: true });
-    },
+    }),
 
     /*
       LA HAUTEUR DE TOUT LE LOGEMENT, EN UN GESTE.
@@ -9666,7 +9714,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return true;
     },
 
-    setWallHeight: (wallId, height) => {
+    setWallHeight: sansTraceSiRien<Parameters<ScanState['setWallHeight']>>((wallId, height) => {
       /*
         LA BORNE BASSE N'EST PAS CELLE D'UNE PIÈCE.
 
@@ -9692,7 +9740,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...suite,
         dirty: true,
       });
-    },
+    }),
 
     /*
       UN SCAN NEUF N'HÉRITE RIEN DU PRÉCÉDENT — agent testeur SCAN : après un
@@ -10282,7 +10330,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     allerAuNiveau: (n) => set({ niveauCourant: n }),
     scannerUnEtage: (n) => set({ etageEnCours: n, complementEnCours: false }),
 
-    recalerNiveau: (n, dx, dz) => {
+    recalerNiveau: sansTraceSiRien<Parameters<ScanState['recalerNiveau']>>((n, dx, dz) => {
       const st = get();
       if (dx === 0 && dz === 0) return;
       pushHistory(`recalerNiveau:${n}`);
@@ -10331,7 +10379,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // L'appareillage et les photos tiennent à un mur par une cote le long
       // de ce mur : le mur bouge, elles bougent avec lui sans rien à faire.
       void idsDuNiveau;
-    },
+    }),
 
     tournerNiveau: (n, angle) => {
       if (!sontFinis(angle) || angle === 0) return;
@@ -10899,7 +10947,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     }),
 
-    poserLeCoin: (id, end, p) => {
+    poserLeCoin: sansTraceSiRien<Parameters<ScanState['poserLeCoin']>>((id, end, p) => {
       const w = get().walls.find((x) => x.id === id);
       if (!w) return;
       const n = niveauDe(w);
@@ -10911,7 +10959,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const avant = closes();
       get().moveWallPoint(id, end, p);
       if (closes() > avant) redetecterUnNiveau(n, false);
-    },
+    }),
 
     detacherMur: (id) => {
       const st = get();
@@ -11827,7 +11875,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return opening.id;
     },
 
-    coterOuverture: (id, s) => {
+    coterOuverture: sansTraceSiRien<Parameters<ScanState['coterOuverture']>>((id, s) => {
       if (!sontFinis(s.largeur, s.hauteur, s.depuis)) return;
       const st = get();
       const o = st.openings.find((x) => x.id === id);
@@ -11847,7 +11895,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         openings: st.openings.map((x) => (x.id === id ? { ...x, ...cote } : x)),
         dirty: true,
       });
-    },
+    }),
 
     setTeintePorte: (id, hex) => {
       const st = get();
@@ -11895,7 +11943,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    resizeOpening: (id, width, height) => {
+    resizeOpening: sansTraceSiRien<Parameters<ScanState['resizeOpening']>>((id, width, height) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
       if (!o) return;
@@ -11957,7 +12005,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         openings: st.openings.map((x) => (x.id === id ? recalee : x)),
         dirty: true,
       });
-    },
+    }),
 
     /*
       REPLACER UNE OUVERTURE SUR SON MUR.
@@ -11973,7 +12021,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       l'axe d'une porte : on mesure jusqu'à son tableau, mètre posé contre
       le mur de refend. Le magasin fait la conversion, une fois, ici.
     */
-    moveOpening: (id, bord) => {
+    moveOpening: sansTraceSiRien<Parameters<ScanState['moveOpening']>>((id, bord) => {
       if (!sontFinis(bord)) return;
       const st = get();
       const o = st.openings.find((x) => x.id === id);
@@ -12033,7 +12081,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         openings: st.openings.map((x) => (x.id === id ? recalee : x)),
         dirty: true,
       });
-    },
+    }),
 
     /*
       LE SENS D'OUVERTURE, CORRIGÉ À LA MAIN.

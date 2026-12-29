@@ -644,9 +644,7 @@ describe('le placard de Karim', () => {
     expect(aires().Chambre).toBeCloseTo(10.2 - 1.27 * 0.67, 3);
     st().redetectRooms();
     expect(aires().Placard).toBeCloseTo(0.72, 3);
-    // « Annuler » la redétection, puis la déclaration : il redevient une gaine.
-    st().undo();
-    expect(massifsTechniques(st().walls, st().openings, st().rooms)).toHaveLength(0);
+    // La redétection n'a rien changé : « Annuler » défait d'un coup la déclaration, il redevient une gaine.
     st().undo();
     expect(massifsTechniques(st().walls, st().openings, st().rooms)).toHaveLength(1);
   });
