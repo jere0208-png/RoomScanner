@@ -988,7 +988,7 @@ export function DecorSheet({
             {piece && onglet === 'meubles' && (
               meubles.length === 0 || !meuble ? (
                 <Text style={[s.vide, s.videMeubles]}>
-                  Aucun meuble dans cette pièce. Ajoutez-en avec « Meubler », en bas de l’écran.
+                  {'Aucun meuble dans cette pièce. Ajoutez-en avec «\u00A0Meubler\u00A0», en bas de l’écran.'}
                 </Text>
               ) : (
                 <>
