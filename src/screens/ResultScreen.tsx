@@ -203,7 +203,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDePieceLibre, nomDeVersion, useScanStore } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDePieceLibre, nomDeVersion, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -1179,14 +1179,18 @@ export function ResultScreen() {
   /*
     LE TRACÉ DES MURS EN COURS — relevé du patron : « ajouter un mur
     exactement là où on le souhaite ». Les coins posés attendent ici (le plan
-    ne change pas tant que le mur n'est pas fini) ; voir `poserLeTrace`.
+    ne change pas tant que le mur n'est pas fini) ; voir `poserLeTrace`. Ils
+    vivent au magasin, pour que ce qui range le travail les voie
+    (`traceEnCours`).
   */
-  const [trace, setTrace] = useState<{
-    coins: Pt[];
-    accroches: Accroche[];
-    aimant: boolean;
-    epaisseur: number;
-  } | null>(null);
+  const trace = useScanStore((s) => s.traceEnCours);
+  const setTrace = useCallback(
+    (suite: TraceEnCours | null | ((t: TraceEnCours | null) => TraceEnCours | null)) =>
+      useScanStore.setState((s) => ({
+        traceEnCours: typeof suite === 'function' ? suite(s.traceEnCours) : suite,
+      })),
+    [],
+  );
   const traceRef = useRef(trace);
   traceRef.current = trace;
   /*
@@ -1659,12 +1663,12 @@ export function ResultScreen() {
     setPosesMur(null);
     setTrace({ coins: [], accroches: [], aimant: true, epaisseur: WALL_T });
     haptic('leger');
-  }, []);
+  }, [setTrace]);
   /** Sortir du mode : rien n'est perdu, ce qui est tracé se pose. */
   const terminerLeTrace = useCallback(() => {
     poserLeTraceCourant(false);
     setTrace(null);
-  }, [poserLeTraceCourant]);
+  }, [poserLeTraceCourant, setTrace]);
   /*
     RIEN N'EST PERDU EN SORTANT — on quitte l'édition, on change de vue, on
     quitte l'écran : ce qui est tracé se pose tel quel (un mur par pan).
@@ -1672,15 +1676,9 @@ export function ResultScreen() {
   useEffect(() => {
     if (!editMode && traceRef.current) terminerLeTrace();
   }, [editMode, terminerLeTrace]);
-  useEffect(
-    () => () => {
-      const t = traceRef.current;
-      if (t && t.coins.length >= 2) {
-        useScanStore.getState().poserLeTrace(t.coins, { ferme: false, epaisseur: t.epaisseur });
-      }
-    },
-    [],
-  );
+  // Déjà posé par le rangement, il n'y a plus rien ici : le magasin le sait,
+  // `traceRef` non — l'écran se démonte sans s'être redessiné.
+  useEffect(() => () => useScanStore.getState().poserLeTraceEnCours(), []);
   const ajouterUnCoin = useCallback(
     (p: Pt, accroche: Accroche) => {
       const t = traceRef.current;
@@ -1707,7 +1705,7 @@ export function ResultScreen() {
       setTrace(suite);
       haptic('leger');
     },
-    [poserLeTraceCourant],
+    [poserLeTraceCourant, setTrace],
   );
   const taperUneCote = useCallback(() => {
     const t = traceRef.current;
@@ -1755,7 +1753,7 @@ export function ResultScreen() {
         { label: 'Corriger le dernier mur…', onPress: () => demander(true) },
       ],
     });
-  }, [ajouterUnCoin]);
+  }, [ajouterUnCoin, setTrace]);
   // Catalogue de mobilier : ouvert par le « + » posé à côté du calque meubles.
   const [catalogue, setCatalogue] = useState(false);
   /*
