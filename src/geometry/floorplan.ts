@@ -7530,8 +7530,15 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
         const ecart = (q: Pt) => Math.abs((q.x - E.a.x) * u.z - (q.z - E.a.z) * u.x);
         if (ecart(N.a) > tol || ecart(N.b) > tol) continue;
         const t = (q: Pt) => (q.x - E.a.x) * u.x + (q.z - E.a.z) * u.z;
-        const s0 = Math.min(t(N.a), t(N.b));
-        const s1 = Math.max(t(N.a), t(N.b));
+        /*
+          LES COINS SUIVENT LE MUR GARDÉ — tour 3, testeur scan : la chambre
+          recollée au salon s'affichait « non fermée, il manque un mur » pour
+          deux à quatre millimètres. Un bout qui tombe à moins de `tol` d'un
+          bout du mur gardé s'y cale, et ses voisins avec lui.
+        */
+        const caler = (s: number) => (Math.abs(s) < tol ? 0 : Math.abs(s - L) < tol ? L : s);
+        const s0 = caler(Math.min(t(N.a), t(N.b)));
+        const s1 = caler(Math.max(t(N.a), t(N.b)));
         const o0 = Math.max(0, s0);
         const o1 = Math.min(L, s1);
         if (o1 - o0 < 0.05) continue;
@@ -7552,7 +7559,15 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
         if (o0 - s0 > ECLAT) restes.push({ ...N, id: nomLibre(N.id), a: at(s0), b: at(o0) });
         if (s1 - o1 > ECLAT) restes.push({ ...N, id: nomLibre(N.id), a: at(o1), b: at(s1) });
         for (const x of restes) neufs.add(x.id);
-        ws = [...ws.filter((w) => w !== N && w !== E), ...neufsE, ...restes];
+        const suivre = (q: Pt): Pt =>
+          [N.a, N.b].some((v) => Math.hypot(q.x - v.x, q.z - v.z) < 1e-3) ? at(caler(t(q))) : q;
+        ws = [
+          ...ws
+            .filter((w) => w !== N && w !== E)
+            .map((w) => (neufs.has(w.id) ? { ...w, a: suivre(w.a), b: suivre(w.b) } : w)),
+          ...neufsE,
+          ...restes,
+        ];
         remplacer(E.id, idsE);
         remplacer(N.id, [restes[0]?.id, commun, restes[1]?.id].filter((x): x is string => !!x));
         fait = true;
