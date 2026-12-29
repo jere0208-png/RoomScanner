@@ -31,9 +31,12 @@ export function ControlePastille({
   alertes,
   commence = true,
   releve = false,
+  aPrevoir = false,
   onPress,
 }: {
   alertes: number;
+  /** Une alimentation n'est pas comptée : « conforme » tout court le tairait. */
+  aPrevoir?: boolean;
   /**
    * LE PARTICULIER NE PASSE PAS UN CONTRÔLE DE NORMES — relevé du patron,
    * point 1 de la réflexion « grand public ». Pour lui, la pastille ne dit
@@ -132,7 +135,9 @@ export function ControlePastille({
               'Contrôle des normes'
             : enAlerte
               ? `Contrôle — ${alertes} point${alertes > 1 ? 's' : ''} à corriger`
-              : 'Contrôle — conforme'
+              : aPrevoir
+                ? 'Contrôle — rien à corriger, une alimentation à prévoir'
+                : 'Contrôle — conforme'
         }
         activeOpacity={0.8}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}

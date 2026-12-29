@@ -177,6 +177,7 @@ import {
   logementEntier,
   constatsDePose,
   fixturePlacement,
+  alimentationsAPrevoir,
   avecEauRelevee,
   materialList,
   volumesDesAppareils,
@@ -3290,6 +3291,7 @@ export function ResultScreen() {
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
   );
+  const aPrevoir = alimentationsAPrevoir(fixtures).length > 0;
   /*
     LE PLAN PASSE AUX NORMES — et l'application le dit, une fois.
 
@@ -3302,8 +3304,8 @@ export function ResultScreen() {
   */
   useEffect(() => {
     if (!modeElec) return;
-    celebrerSiAuxNormes({ reserves: alertes, appareils: fixtures.length + ceiling.length });
-  }, [modeElec, alertes, fixtures.length, ceiling.length]);
+    celebrerSiAuxNormes({ reserves: alertes, appareils: fixtures.length + ceiling.length, aPrevoir });
+  }, [modeElec, alertes, fixtures.length, ceiling.length, aPrevoir]);
   /* Un autre dossier s'ouvre : la récompense appartient au plan suivant. */
   useEffect(() => {
     resetCelebration();
@@ -4507,8 +4509,11 @@ export function ResultScreen() {
     if (pose.conforme && suite.poses.length === 0) {
       alerte(
         'Tout est aux normes',
-        'Chaque pièce a son compte de socles, ses prises RJ45, sa commande ' +
-          'd’éclairage et son point lumineux. Rien à ajouter.',
+        [
+          'Chaque pièce a son compte de socles, ses prises RJ45, sa commande ' +
+            'd’éclairage et son point lumineux.' + (aPrevoir ? '' : ' Rien à ajouter.'),
+          ...alimentationsAPrevoir(fixtures).map((l) => `${l}.`),
+        ].join(SAUT),
       );
       return;
     }
@@ -6137,6 +6142,7 @@ export function ResultScreen() {
               )}
               <ControlePastille
                 alertes={alertes}
+                aPrevoir={aPrevoir}
                 /* Un plan sans le moindre appareil n'est pas une installation
                    non conforme : c'est une installation qui n'a pas commencé,
                    et le verdict attend le premier socle.

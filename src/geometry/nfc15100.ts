@@ -946,6 +946,24 @@ export function logementEntier(
 }
 
 /**
+ * CE QUI SE BRANCHE ET N'EST PAS COMPTÉ — testeur « électricien » du tour 1 :
+ * volet roulant et thermostat se posaient sans circuit, sans câble et sans un
+ * mot, sous « conforme ». Leur alimentation dépend du moteur ou du chauffage,
+ * que le plan ignore : on ne la chiffre pas, on le dit.
+ *
+ * Une ligne par SORTE d'appareil : six volets ne font pas six rappels.
+ */
+export function alimentationsAPrevoir(fixtures: { kind: FixtureKind }[]): string[] {
+  const sortes: [FixtureKind, string][] = [
+    ['volet', 'Volet roulant'],
+    ['thermostat', 'Thermostat'],
+  ];
+  return sortes
+    .filter(([kind]) => fixtures.some((f) => f.kind === kind))
+    .map(([, nom]) => `${nom} : alimentation non comptée, à prévoir`);
+}
+
+/**
  * Le volume de salle d'eau de chaque appareil d'UN niveau ; un appareil hors
  * volume n'y est pas. L'écran et la liste de la maison lisent le même calcul.
  */
@@ -1435,6 +1453,16 @@ export function checkElectrical(
         'Obligatoire notamment en zone d’exposition à la foudre (AQ2) ou ' +
         'sur une alimentation aérienne : à vérifier selon la commune et le ' +
         'branchement. Il se pose en tête de tableau, au plus près de l’AGCP.',
+    });
+  }
+  for (const message of alimentationsAPrevoir(fixtures)) {
+    out.push({
+      code: 'circuits',
+      severity: 'info',
+      message,
+      regle:
+        'Ni son circuit ni son câble ne sont comptés dans la liste du matériel : ' +
+        'ils dépendent de l’équipement choisi. À ajouter avant de commander.',
     });
   }
   // Deux tableaux dans un logement, c'est une erreur de saisie neuf fois

@@ -47,6 +47,8 @@ export function celebrerSiAuxNormes(etat: {
   reserves: number;
   /** Appareils posés sur le plan : la preuve qu'on a travaillé. */
   appareils: number;
+  /** Un appareil dont l'alimentation n'est pas comptée : la fête le dit. */
+  aPrevoir?: boolean;
 }): void {
   if (etat.reserves > 0) {
     // On retient qu'il y avait à faire : c'est ce qui rendra la fête
@@ -56,8 +58,10 @@ export function celebrerSiAuxNormes(etat: {
   }
   if (deja || !euDesReserves || etat.appareils === 0) return;
   deja = true;
-  astuce('Plan aux normes NF C 15-100 : plus aucune réserve.', {
-    icone: 'bouclier',
-    fete: true,
-  });
+  astuce(
+    etat.aPrevoir
+      ? 'Plus rien à corriger. Une alimentation reste à prévoir : voir le contrôle.'
+      : 'Plan aux normes NF C 15-100 : plus aucune réserve.',
+    { icone: 'bouclier', fete: true },
+  );
 }
