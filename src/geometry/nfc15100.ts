@@ -31,7 +31,7 @@ import {
 } from './ceiling';
 import { pointInPolygon } from './appearance';
 import { auPluriel, MODULES_PAR_RANGEE, organesDuTableau, tailleDuCoffret, type TailleDuCoffret } from './coffret';
-import type { VolumeVerdict } from './volumes';
+import { volumeAt, volumeVerdict, wetZones, type VolumeVerdict } from './volumes';
 import {
   COMMANDES_MURALES,
   faceX,
@@ -908,6 +908,35 @@ export function logementEntier(
     dedies: fixtures.filter((f) => f.kind === 'prise20' || (f.kind === 'sortieCable' && !f.usage)).length,
     cuisson: fixtures.some((f) => f.kind === 'prise32' || (f.kind === 'sortieCable' && f.usage === 'PL')),
   };
+}
+
+/**
+ * Le volume de salle d'eau de chaque appareil d'UN niveau ; un appareil hors
+ * volume n'y est pas. L'écran et la liste de la maison lisent le même calcul.
+ */
+export function volumesDesAppareils(
+  walls: WallSeg[],
+  rooms: { id: string; name?: string; kind?: RoomKind | null }[],
+  fixtures: Fixture[],
+  placement: Map<string, string>,
+  objects: Parameters<typeof wetZones>[0],
+): Map<string, VolumeVerdict> {
+  const zones = wetZones(objects, solDesMurs(walls));
+  const out = new Map<string, VolumeVerdict>();
+  if (zones.length === 0) return out;
+  const quads = wallQuadsOf(walls);
+  const murs = new Map(walls.map((w) => [w.id, w]));
+  for (const f of fixtures) {
+    const w = murs.get(f.wallId);
+    if (!w) continue;
+    const piece = rooms.find((r) => r.id === placement.get(f.id));
+    if (roomUse(piece?.name ?? '', piece?.kind) !== 'sdb') continue;
+    const face = wallFace(w, quads.get(w.id), f.side);
+    const p = facePoint(face, faceX(face, f.along), 0.05);
+    const v = volumeAt({ x: p.x, z: p.z }, f.height, zones);
+    if (v !== null) out.set(f.id, volumeVerdict(f.kind, v));
+  }
+  return out;
 }
 
 export function checkElectrical(
@@ -2333,6 +2362,9 @@ export interface MaterialRow {
 }
 
 export interface RoomMaterial {
+  id?: string;
+  /** « 1er étage », quand la liste compte plusieurs niveaux. */
+  niveau?: string;
   room: string;
   use: string;
   area: number;
@@ -2413,6 +2445,7 @@ export function materialList(
       auPlafond.set(cl.kind, (auPlafond.get(cl.kind) ?? 0) + 1);
     }
     return {
+      id: r.id,
       room: r.name || USE_LABEL[roomUse(r.name, r.kind)],
       use: USE_LABEL[roomUse(r.name, r.kind)],
       area: r.area,
