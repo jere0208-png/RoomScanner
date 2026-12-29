@@ -68,6 +68,7 @@ import {
   usePulsation,
   type FauteDuModule,
 } from '../../components/TableauVivant';
+import { CroixFermer } from '../../components/CroixFermer';
 
 /**
  * Les calibres qu'on rencontre vraiment sur un rail, dans cet ordre — 25 A
@@ -375,12 +376,7 @@ export function ExistantSheet({
                   : `${departs.length} organe(s) · ${impl.occupees} module(s) sur ${impl.places}`}
               </Text>
             </View>
-            <TouchableOpacity
-              accessibilityLabel="Fermer"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}>
-              <Text style={styles.croix}>✕</Text>
-            </TouchableOpacity>
+            <CroixFermer onPress={onClose} />
           </View>
           {/* Le rendu réaliste du tableau, tel qu'il sera fini. */}
           {onVoirFini && departs.length > 0 ? (
@@ -958,7 +954,6 @@ const getStyles = (c: Palette) =>
     teteTexte: { flex: 1 },
     titre: { color: c.ink, fontSize: 19, fontWeight: '600' },
     sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
-    croix: { color: c.inkFaint, fontSize: 17, fontWeight: '700' },
     verdict: {
       flexDirection: 'row',
       alignItems: 'center',

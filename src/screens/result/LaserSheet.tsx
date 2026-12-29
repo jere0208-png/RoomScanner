@@ -33,6 +33,7 @@ import { radius, shadowCard, useTheme, type Palette } from '../../theme';
 import { auCentimetre, ecartAuScan, mesurePlausible } from '../../geometry/telemetre';
 import { haptic } from '../../ui/haptic';
 import { fr } from './format';
+import { CroixFermer } from '../../components/CroixFermer';
 
 type Etat =
   | 'recherche'
@@ -164,12 +165,7 @@ export function LaserSheet({
                   : 'Relever une distance'}
               </Text>
             </View>
-            <TouchableOpacity
-              accessibilityLabel="Fermer"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              onPress={onClose}>
-              <Text style={styles.croix}>✕</Text>
-            </TouchableOpacity>
+            <CroixFermer onPress={onClose} />
           </View>
 
           {/* --------------------------------------------- la mesure, en grand */}
@@ -284,7 +280,6 @@ const getStyles = (c: Palette) =>
     teteTexte: { flex: 1 },
     titre: { color: c.ink, fontSize: 19, fontWeight: '600' },
     sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
-    croix: { color: c.inkFaint, fontSize: 17, fontWeight: '700' },
     cadran: {
       backgroundColor: c.surface,
       borderRadius: radius.md,

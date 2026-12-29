@@ -8344,6 +8344,7 @@ export function ResultScreen() {
       {/* ---------- Peindre les murs d'une pièce ---------- */}
       <PeintureSheet
         visible={peignant && !!targetRoom}
+        titre={targetRoom?.name ? `Peindre : ${targetRoom.name.toLowerCase()}` : undefined}
         nomPiece={
           targetRoom?.name ? targetRoom.name.toLowerCase() : 'la pièce'
         }

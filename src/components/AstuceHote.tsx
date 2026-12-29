@@ -34,6 +34,7 @@ import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { useBilanStore } from '../store/bilanStore';
 import { useScanStore } from '../store/scanStore';
+import { CloseCross } from './CloseCross';
 
 /**
  * COMBIEN DE TEMPS ELLE RESTE.
@@ -220,7 +221,7 @@ export function AstuceHote() {
           accessibilityLabel="Fermer l’astuce"
           hitSlop={10}
           onPress={fermer}>
-          <Text style={[styles.croix, fete && styles.texteFete]}>×</Text>
+          <CloseCross size={16} color={fete ? '#FFFFFF' : c.inkFaint} />
         </Pressable>
       </View>
       </View>
@@ -266,7 +267,6 @@ const getStyles = themedStyles((c: Palette) =>
     message: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     texte: { flex: 1, color: c.ink, fontSize: 13.5, lineHeight: 18 },
     texteFete: { color: '#FFFFFF' },
-    croix: { color: c.inkFaint, fontSize: 19, lineHeight: 19, fontWeight: '700' },
     action: {
       paddingVertical: 6,
       paddingHorizontal: 12,

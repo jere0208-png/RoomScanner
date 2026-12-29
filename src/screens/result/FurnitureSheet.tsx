@@ -55,6 +55,7 @@ import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
 import { fr } from './format';
 import { getStyles } from './styles';
+import { CroixFermer } from '../../components/CroixFermer';
 
 /** Recherche sans accent ni casse : « evier » doit trouver « Évier ». */
 const sansAccent = (s: string) =>
@@ -655,7 +656,8 @@ export function FurnitureSheet({
           <Pressable
             style={[styles.modalCard, auClavier && { maxHeight: hauteurEcran - clavier - marges.top - 16 }]}
             onPress={() => {}}>
-            <Text style={styles.modalTitle} numberOfLines={1}>{titre}</Text>
+            <CroixFermer coin onPress={onClose} />
+            <Text style={[styles.modalTitle, styles.titreSousCroix]} numberOfLines={1}>{titre}</Text>
             {!auClavier && (
               <Text style={styles.catAide}>
                 {titre !== TITRE_AJOUT && !onGlisser

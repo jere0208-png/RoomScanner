@@ -50,6 +50,7 @@ import {
 } from '../components/Sheet';
 import { MoreDots } from '../components/MoreDots';
 import { pluriel, resumeDuScan } from '../ui/mots';
+import { CloseCross } from '../components/CloseCross';
 
 /**
  * Le dessin de l'état vide.
@@ -1609,7 +1610,7 @@ export function LibraryScreen() {
             accessibilityLabel="Fermer"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             onPress={() => useScanStore.getState().oublierPlaceRendue()}>
-            <Text style={styles.menageCroix}>✕</Text>
+            <CloseCross size={16} color={palette.inkFaint} />
           </TouchableOpacity>
         </View>
       )}
@@ -1918,7 +1919,6 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
   },
   menageTexte: { flex: 1, color: c.inkSoft, fontSize: 13 },
-  menageCroix: { color: c.inkFaint, fontSize: 15, fontWeight: '700' },
   illisibleAction: { color: c.blue, fontWeight: '700' },
   chercheRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   champ: {

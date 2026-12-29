@@ -1132,6 +1132,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     ...shadowCard,
   },
   modalTitle: { color: c.ink, fontSize: 17, fontWeight: '600' },
+  // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
+  titreSousCroix: { paddingRight: 34 },
   elecWrap: { width: '100%' },
   // L'établi est une PAGE : il prend tout, et range lui-même ses étages.
   elecWrapPlein: { flex: 1, width: '100%' },
