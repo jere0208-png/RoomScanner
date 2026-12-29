@@ -192,6 +192,11 @@ interface AccountState {
   entrerEnInvite: () => void;
   /** Depuis le profil de l'invité : retombe sur l'écran de connexion. */
   quitterInvite: () => void;
+  /**
+   * La connexion a été ouverte DEPUIS l'app : elle a donc un retour. Non
+   * persisté : relancée, l'app repart de sa porte d'entrée.
+   */
+  connexionDemandee: boolean;
   pro: boolean;
   proVia: 'abonnement' | 'code' | null;
   /**
@@ -356,6 +361,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   charge: false,
   compte: null,
   invite: false,
+  connexionDemandee: false,
   pro: false,
   proVia: null,
   admin: false,
@@ -631,7 +637,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   entrerEnInvite: () => {
-    set({ invite: true });
+    set({ invite: true, connexionDemandee: false });
     persister(get());
     // L'abonnement de cet identifiant Apple, s'il existe, lui revient.
     get().rafraichirEcheance().catch(() => {});
@@ -640,7 +646,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   quitterInvite: () => {
     // Vers l'écran de connexion : le Pro de l'invité ne s'y attarde pas ;
     // le compte qui se connecte relira le sien.
-    set(get().compte ? { invite: false } : { invite: false, pro: false, proVia: null, proEcheance: null });
+    set({
+      connexionDemandee: true,
+      ...(get().compte ? { invite: false } : { invite: false, pro: false, proVia: null, proEcheance: null }),
+    });
     persister(get());
   },
 
@@ -659,6 +668,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     set({
       compte: null,
       invite: false,
+      connexionDemandee: false,
       pro: false,
       proVia: null,
       proEcheance: null,

@@ -24,6 +24,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/LogoMark';
+import { EnTetePage } from '../components/EnTetePage';
 import { LightRibbon } from '../components/LightRibbon';
 import { useAccountStore } from '../store/accountStore';
 import { connexionWeb } from '../native/account';
@@ -51,6 +52,7 @@ export function SignInScreen() {
   const sombre = estSombre(c);
   const connecter = useAccountStore((st) => st.connecter);
   const entrerEnInvite = useAccountStore((st) => st.entrerEnInvite);
+  const depuisLApp = useAccountStore((st) => st.connexionDemandee);
   const connecterApple = useAccountStore((st) => st.connecterApple);
   const [parEmail, setParEmail] = useState(false);
   const [prenom, setPrenom] = useState('');
@@ -187,10 +189,14 @@ export function SignInScreen() {
     // La zone sûre par le composant, pas à la main : le premier jet posait
     // les mentions SOUS l'indicateur d'accueil de l'iPhone.
     <SafeAreaView style={s.fond} edges={['top', 'bottom']}>
+      {/* Ouverte depuis le profil, c'est une page comme une autre : elle se
+          quitte par le retour, et rien n'oblige à « découvrir » une app où
+          l'on était déjà. */}
+      {depuisLApp && <EnTetePage onRetour={entrerEnInvite} />}
       <KeyboardAvoidingView
-        style={s.colonne}
+        style={[s.colonne, depuisLApp && s.colonneSousEnTete]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={s.haut}>
+      <View style={[s.haut, depuisLApp && s.hautSousEnTete]}>
         <LogoMark size={92} />
         <Text style={s.titre}>EchoPlan</Text>
         <Text style={s.sousTitre}>
@@ -324,14 +330,16 @@ export function SignInScreen() {
         palier gratuit, lui, se compte par appareil : l'invité n'y échappe
         pas.
       */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Découvrir sans compte"
-        hitSlop={6}
-        style={({ pressed }) => [s.sansCompte, pressed && s.enfonce]}
-        onPress={entrerEnInvite}>
-        <Text style={s.sansCompteTexte}>Découvrir sans compte</Text>
-      </Pressable>
+      {!depuisLApp && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Découvrir sans compte"
+          hitSlop={6}
+          style={({ pressed }) => [s.sansCompte, pressed && s.enfonce]}
+          onPress={entrerEnInvite}>
+          <Text style={s.sansCompteTexte}>Découvrir sans compte</Text>
+        </Pressable>
+      )}
 
       {/* Revue de lisibilité : « DXF » ne parle qu'au dessinateur — le
           grand public lit ici la règle du jeu, pas un format de fichier.
@@ -357,7 +365,10 @@ const themed = (c: Palette) =>
       paddingBottom: 12,
       justifyContent: 'space-between',
     },
+    colonneSousEnTete: { paddingTop: 0 },
     haut: { alignItems: 'center', marginTop: 36 },
+    // Le retour a pris la place du haut : le logo ne descend pas pour autant.
+    hautSousEnTete: { marginTop: 0 },
     /* Chaque bouton flotte sur son onde : la bande, posée en absolu et
        débordant des marges, ne pousse rien et ne reçoit pas le doigt. */
     slot: { justifyContent: 'center' },
