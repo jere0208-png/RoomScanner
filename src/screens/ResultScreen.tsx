@@ -689,18 +689,6 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * Renonce au meuble qu'on vient de poser.
-   *
-   * C'est un geste EXPLICITE — la croix de la fiche —, jamais un effet de
-   * bord d'un appui sur le plan : supprimer ce qu'on tient parce que le
-   * doigt a manqué la poignée de six pixels serait insupportable.
-   */
-    if (draftObject) removeObject(draftObject);
-    setDraftObject(null);
-    setSelectedObjectId(null);
-  };
-
-  /**
    * RETIRER UN MEUBLE VERROUILLÉ SE CONFIRME — le verrou dit « je tiens à
    * celui-là » ; il n'empêche pas de le retirer, il le fait demander.
    */
@@ -1826,12 +1814,6 @@ export function ResultScreen() {
   // permanence pour un réglage qu'on ne fait qu'une fois.
   const [objDims, setObjDims] = useState(false);
   const [quete, setQuete] = useState('');
-  /**
-   * Meuble tout juste posé, pas encore validé. Quitter sa fiche sans la
-   * valider le retire : un meuble qu'on a posé pour voir ne doit pas rester
-   * planté au milieu de la pièce.
-   */
-  const [draftObject, setDraftObject] = useState<string | null>(null);
 
   // Le diagnostic et la pose d'un appareil passent aussi en édition sans
   // toucher au bouton : l'animation est déclenchée par l'écart entre les
@@ -2332,7 +2314,6 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt) => {
     const id = addObject(item, at.x, at.z);
-    setDraftObject(id);
     setQuete('');
     setCatalogue(false);
     setShowFurniture(true);
@@ -5295,7 +5276,6 @@ export function ResultScreen() {
             onSelectionMultiple={(id) => {
               setMeublesChoisis([id]);
               setSelectedObjectId(null);
-              setDraftObject(null);
               haptic('leger');
             }}
             onDupliquerObject={(id) => {
@@ -5306,13 +5286,11 @@ export function ResultScreen() {
             }}
             onVerrouObject={(id, v) => {
               useScanStore.getState().verrouillerMeuble(id, v);
-              setDraftObject(null);
               haptic(v ? 'succes' : 'leger');
             }}
             onDeleteObject={(id) =>
               retirerLeMeuble(id, () => {
                 removeObject(id);
-                setDraftObject(null);
                 setSelectedObjectId(null);
               })
             }
@@ -6271,11 +6249,9 @@ export function ResultScreen() {
                   onPrompt={setPrompt}
                   onResize={(w, d) => {
                     resizeObject(selectedObject.id, w, d);
-                    setDraftObject(null);
                   }}
                   onHeight={(h, base) => {
                     setObjectHeight(selectedObject.id, h, base);
-                    setDraftObject(null);
                   }}
                   onMeridienne={(() => {
                     const cote = meridienneDe(selectedObject);
@@ -6290,7 +6266,6 @@ export function ResultScreen() {
                   })()}
                   onVerrou={(v) => {
                     useScanStore.getState().verrouillerMeuble(selectedObject.id, v);
-                    setDraftObject(null);
                     haptic(v ? 'succes' : 'leger');
                   }}
                   onRecoller={
@@ -6414,7 +6389,6 @@ export function ResultScreen() {
                               const p2 = centrePourEcart(centre, e, v);
                               if (!p2) return;
                               useScanStore.getState().setObjectCenter(obj.id, p2.x, p2.z, true);
-                              setDraftObject(null);
                               haptic('succes');
                             },
                           }),

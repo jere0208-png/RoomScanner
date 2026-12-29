@@ -39,7 +39,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   HAUTEUR_BANDEAU_MEUBLE,
