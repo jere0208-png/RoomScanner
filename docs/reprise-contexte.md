@@ -182,6 +182,13 @@ faces aux jonctions · `DEBORD_PLAQUE` (2 px) · `POIDS_ECART` (500) ·
 tuile. Le serveur garde `lecture-plan.php` tant que d'anciennes versions
 tournent. Ne pas la remettre.
 
+**L'ACCUEIL suit un modèle choisi par le patron** (maquette jointe le
+29/12/2026) et réglé au point près dessus : `mesuresDeLAccueil`,
+`corpsDuTitre`, `TEINTES_TUILES`, `IconeAccueil`. Quatre tuiles égales, icône
+au trait dans un rond, un nom ; recherche ; barre noire pour la suite la plus
+probable. Ni sous-titre, ni logo, ni liste de plans : ne rien y ajouter sans sa
+demande. La barre du haut (cloche, compte) est la sienne, inchangée.
+
 ## Repères posés, à connaître avant de toucher au plan
 
 - `MARGE_RANGEE` (10) · `PEIGNE_TOTAL` · `ECHELLE_MAX_PLAN` (140 pts/m) ;
