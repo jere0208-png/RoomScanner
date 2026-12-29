@@ -164,7 +164,7 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
-import { familleDeLaPiece, type CatalogItem } from '../geometry/catalogue';
+import { familleDeLaPiece, familleDuMeuble, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -8345,7 +8345,8 @@ export function ResultScreen() {
       <DecorSheet
         visible={decorant}
         onClose={() => setDecorant(false)}
-        pieceInitiale={pieceIsolee ?? selectedRoomId}
+        // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
+        pieceInitiale={pieceIsolee ?? selectedRoomId ?? decoree}
         onDecoree={setDecoree}
       />
 
@@ -8410,7 +8411,10 @@ export function ResultScreen() {
           const o = remplacant ? objects.find((x) => x.id === remplacant) : undefined;
           return o ? `Remplacer « ${nomDuMeuble(o)} » par` : undefined;
         })()}
-        familleConseillee={remplacant ? null : familleDeLaPiece(targetRoom?.name)}
+        familleConseillee={(() => {
+          const o = remplacant ? objects.find((x) => x.id === remplacant) : undefined;
+          return (o && familleDuMeuble(o)) ?? familleDeLaPiece(targetRoom?.name);
+        })()}
         onClose={() => {
           setCatalogue(false);
           setRemplacant(null);

@@ -4197,8 +4197,16 @@ export function buildScene(
     const deuxPieces =
       dansUnePiece({ x: centre.x + n.x * recul, z: centre.z + n.z * recul }) &&
       dansUnePiece({ x: centre.x - n.x * recul, z: centre.z - n.z * recul });
-    let angle = 0;
-    if (deuxPieces) {
+    /*
+      DEUX VANTAUX, DEUX ESSAIS — tour 3 : une porte de 1,40 m s'ouvrait d'un
+      seul vantail et butait dans un canapé que le plan disait hors de portée.
+      Chacun part de son tableau, sur un demi-passage, avec son propre angle.
+    */
+    const deuxVantaux = p.seg.vantaux === 2;
+    const portee = deuxVantaux ? largeur / 2 : largeur;
+    /** Le plus grand angle où le vantail de ce gond ne heurte rien ; 0, fermé. */
+    const angleLibre = (gond: 1 | -1): number => {
+      if (!deuxPieces) return 0;
       const gondMonde = { x: centre.x + u.x * gond * (largeur / 2), z: centre.z + u.z * gond * (largeur / 2) };
       /*
         LE VANTAIL NE TRAVERSE PAS UN MUR NON PLUS — enquête 3D : seuls les
@@ -4236,16 +4244,14 @@ export function buildScene(
         };
         let libre = true;
         for (let k = 1; k <= 8 && libre; k++) {
-          const d = (largeur * k) / 8;
+          const d = (portee * k) / 8;
           const pt = { x: gondMonde.x + dir.x * d, z: gondMonde.z + dir.z * d };
           if (heurte(pt) || dansUnMur(pt)) libre = false;
         }
-        if (libre) {
-          angle = essai;
-          break;
-        }
+        if (libre) return essai;
       }
-    }
+      return 0;
+    };
     poses.push({
       id: `porte-${p.seg.id}`,
       category: 'porte3d',
@@ -4256,7 +4262,12 @@ export function buildScene(
       cz: centre.z,
       yaw: Math.atan2(u.z, u.x),
       yb: Math.max(0, p.y0),
-      attributes: [`PorteAngle:${angle}`, `PorteGond:${gond === 1 ? 'droite' : 'gauche'}`, `PorteSens:${sens}`],
+      attributes: [
+        `PorteAngle:${angleLibre(gond)}`,
+        `PorteGond:${gond === 1 ? 'droite' : 'gauche'}`,
+        `PorteSens:${sens}`,
+        ...(deuxVantaux ? ['PorteVantaux:2', `PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : []),
+      ],
       // La teinte choisie pour cette porte (voir `teintesPortes`).
       ...(p.seg.teintePorte ? { color: p.seg.teintePorte } : {}),
       murId: p.w.id,

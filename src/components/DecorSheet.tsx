@@ -78,7 +78,14 @@ const ZOOM_DECOR = 1.3;
   l'angle par défaut de la maquette, recentrée ; elle repart ensuite d'où
   elle était.
 */
-export const VUE_PHOTO: View3DParams = { ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_DECOR };
+/*
+  … ET ENTIÈRE — tour 3, testeur 3D : au zoom de l'aperçu, le coin haut des
+  murs et le coin bas du sol sortaient de l'image. La maquette tient dans une
+  sphère de 0,44 × le petit côté (`Iso3DView`) : à 1,13 elle touche le bord
+  sans le passer, quelle que soit la pièce.
+*/
+export const ZOOM_PHOTO = 1.13;
+export const VUE_PHOTO: View3DParams = { ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_PHOTO };
 
 /** « Réduire les animations », lu au système et suivi s'il change. */
 function useMoinsDeMouvement(): boolean {
@@ -977,7 +984,9 @@ export function DecorSheet({
             )}
             {piece && onglet === 'meubles' && (
               meubles.length === 0 || !meuble ? (
-                <Text style={[s.vide, s.videMeubles]}>Aucun meuble dans cette pièce.</Text>
+                <Text style={[s.vide, s.videMeubles]}>
+                  Aucun meuble dans cette pièce. Ajoutez-en avec « Meubler », en bas de l’écran.
+                </Text>
               ) : (
                 <>
                   {/*

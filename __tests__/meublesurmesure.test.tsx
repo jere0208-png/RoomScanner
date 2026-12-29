@@ -18,7 +18,8 @@ import { TextInput } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { nomDuMeuble } from '../src/components/DecorSheet';
-import { SUR_MESURE, natureSurMesure, type CatalogItem } from '../src/geometry/catalogue';
+import { SUR_MESURE, cleSurMesure, natureSurMesure, type CatalogItem } from '../src/geometry/catalogue';
+import { fabriquer } from '../src/geometry/modeles3d';
 import { useScanStore } from '../src/store/scanStore';
 import type { WallSeg } from '../src/geometry/floorplan';
 
@@ -52,7 +53,7 @@ describe('dans le catalogue', () => {
     act(() => champ(t, 'Hauteur (cm)').props.onChangeText('210'));
     act(() => appui(t, 'Poser le meuble sur mesure').props.onPress());
     expect(poses).toHaveLength(1);
-    expect(poses[0]).toMatchObject({ key: SUR_MESURE, label: 'Bibliothèque du salon', w: 1.2, d: 0.35, h: 2.1 });
+    expect(poses[0]).toMatchObject({ key: `${SUR_MESURE}:biblio`, label: 'Bibliothèque du salon', w: 1.2, d: 0.35, h: 2.1 });
   });
 
   it('refuse des cotes qui ne sont pas celles d’un meuble', () => {
@@ -91,6 +92,25 @@ describe('dans le catalogue', () => {
     ['', 'storage'],
   ])('« %s » se range en %s', (nom, category) => {
     expect(natureSurMesure(nom).category).toBe(category);
+  });
+
+  /*
+    ET IL SE DESSINE POUR CE QU'IL EST — tour 3, testeur 3D : un « Fauteuil »
+    sur mesure sortait en chaise de bois, une « Commode » en buffet à portes.
+  */
+  it.each([
+    ['Fauteuil', 'fauteuil', 0.85, 0.85, 0.9],
+    ['Commode', 'commode', 0.8, 0.45, 0.9],
+    ['Table de chevet', 'chevet', 0.45, 0.4, 0.5],
+    ['Bibliothèque', 'biblio', 0.8, 0.3, 2],
+    ['Armoire', 'armoire', 1, 0.4, 2],
+  ])('« %s » se fabrique comme celui du catalogue', (nom, modele, W, D, H) => {
+    const { category, forme } = natureSurMesure(nom);
+    const c = { attributs: [] as string[], hasard: () => 0.5 };
+    const mien = fabriquer(category, { W, D, H }, { ...c, modele: cleSurMesure(forme) });
+    const catalogue = fabriquer(category, { W, D, H }, { ...c, modele });
+    expect(mien.triangles).toBe(catalogue.triangles);
+    expect(mien.groupes.map((g) => g.v.length)).toEqual(catalogue.groupes.map((g) => g.v.length));
   });
 
   it('sans nom, il s’appelle « Meuble sur mesure »', () => {

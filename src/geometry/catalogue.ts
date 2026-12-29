@@ -59,7 +59,7 @@ export const SUR_MESURE = 'sur-mesure';
  * canapé non. On ne lit que le mot de tête (« bibliothèque du bureau » reste
  * un rangement) ; sans mot connu, un rangement, comme avant.
  */
-export function natureSurMesure(nom: string): Pick<CatalogItem, 'category' | 'matiere'> {
+export function natureSurMesure(nom: string): Pick<CatalogItem, 'category' | 'matiere'> & { forme?: string } {
   const mots = nom
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -68,12 +68,30 @@ export function natureSurMesure(nom: string): Pick<CatalogItem, 'category' | 'ma
     .trim()
     .replace(/^((mon|ma|mes|notre|le|la|l|un|une|petite?|grande?|gros(se)?|vieux|vieille|nouveau|nouvelle|future?) )+/, '');
   if (/^(canape|sofa|clic|convertible|banquette|meridienne)\b/.test(mots)) return { category: 'sofa', matiere: 'tissu' };
-  if (/^fauteuil\b/.test(mots)) return { category: 'chair', matiere: 'tissu' };
+  if (/^fauteuil de bureau\b/.test(mots)) return { category: 'chair', matiere: 'tissu', forme: 'fauteuilbureau' };
+  if (/^fauteuil\b/.test(mots)) return { category: 'chair', matiere: 'tissu', forme: 'fauteuil' };
   if (/^(chaise|tabouret|banc)s?\b/.test(mots)) return { category: 'chair', matiere: 'bois' };
   if (/^(lit|sommier|matelas)s?\b/.test(mots)) return { category: 'bed', matiere: 'bois' };
   if (/^(table|bureau)\b(?! de (chevet|nuit))/.test(mots)) return { category: 'table', matiere: 'bois' };
-  return { category: 'storage', matiere: 'bois' };
+  const forme = FORMES_DE_RANGEMENT.find(([motif]) => motif.test(mots))?.[1];
+  return { category: 'storage', matiere: 'bois', ...(forme ? { forme } : {}) };
 }
+
+/**
+ * LE RANGEMENT SE DESSINE COMME ON LE NOMME — tour 3, testeur 3D : une
+ * « Commode » et une « Bibliothèque » sur mesure sortaient en meubles à
+ * portes. La forme voyage dans la clé (`sur-mesure:commode`), que les modèles
+ * lisent comme celle du catalogue ; sans mot connu, l'emprise décide.
+ */
+const FORMES_DE_RANGEMENT: [RegExp, string][] = [
+  [/^(bibliotheque|vitrine)s?\b/, 'biblio'],
+  [/^commode\b/, 'commode'],
+  [/^(table de (chevet|nuit)|chevet)\b/, 'chevet'],
+  [/^(armoire|penderie|dressing|placard)s?\b(?! de toilette)/, 'armoire'],
+  [/^(buffet|bahut|enfilade)\b/, 'buffet'],
+  [/^meuble (de )?(tv|tele|television)\b/, 'meubletv'],
+];
+export const cleSurMesure = (forme?: string): string => (forme ? `${SUR_MESURE}:${forme}` : SUR_MESURE);
 
 export const CATALOGUE: CatalogFamily[] = [
   /*
@@ -279,6 +297,24 @@ export function familleDeLaPiece(nom: string | undefined | null): string | null 
   if (/entree|hall|couloir|degagement/.test(n)) return 'Entrée';
   if (/balcon|terrasse|jardin|loggia/.test(n)) return 'Balcon et jardin';
   return null;
+}
+
+/**
+ * LA FAMILLE D'UN MEUBLE DÉJÀ POSÉ — tour 3 : « Remplacer le canapé »
+ * s'ouvrait sur les lits. Le meuble du catalogue connaît sa rangée ; pour un
+ * meuble relevé, celle où sa nature est la plus fournie. Un simple rangement
+ * vit partout : `null`, et la pièce décide.
+ */
+export function familleDuMeuble(o: { modele?: string; category: string }): string | null {
+  const sienne = CATALOGUE.find((f) => f.items.some((i) => i.key === o.modele));
+  if (sienne) return sienne.name;
+  if (o.category === 'storage') return null;
+  let mieux: { nom: string; n: number } | null = null;
+  for (const f of CATALOGUE) {
+    const n = f.items.filter((i) => i.category === o.category).length;
+    if (n > (mieux?.n ?? 0)) mieux = { nom: f.name, n };
+  }
+  return mieux?.nom ?? null;
 }
 
 export function catalogItem(key: string): CatalogItem | undefined {

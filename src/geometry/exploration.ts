@@ -205,7 +205,7 @@ export function obstaclesDeLaVisite(
     if (o.type !== 'door') return false;
     if (portes) {
       const pose = poseDe.get(`porte-${o.id}`);
-      return !!pose && Number(attribut(pose, 'PorteAngle') ?? 0) > 0;
+      return !!pose && ['PorteAngle', 'PorteAngle2'].some((cle) => Number(attribut(pose, cle) ?? 0) > 0);
     }
     if (o.garage || o.placard) return false;
     const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
@@ -297,30 +297,36 @@ export function obstaclesDeLaVisite(
     tourné de son angle du côté du battant.
   */
   for (const p of portes ?? []) {
-    const angle = Number(attribut(p, 'PorteAngle') ?? 0);
-    if (!(angle > 0) || !fini(p.cx) || !fini(p.cz)) continue;
-    const gond = attribut(p, 'PorteGond') === 'droite' ? 1 : -1;
-    const sens = Number(attribut(p, 'PorteSens') ?? 1) < 0 ? -1 : 1;
-    const u = { x: Math.cos(p.yaw), z: Math.sin(p.yaw) };
-    const n = { x: -u.z, z: u.x };
-    const r = (angle * Math.PI) / 180;
-    const pivot = { x: p.cx + u.x * gond * (p.width / 2), z: p.cz + u.z * gond * (p.width / 2) };
-    const dir = {
-      x: -gond * u.x * Math.cos(r) + sens * n.x * Math.sin(r),
-      z: -gond * u.z * Math.cos(r) + sens * n.z * Math.sin(r),
-    };
-    const bout = { x: pivot.x + dir.x * p.width, z: pivot.z + dir.z * p.width };
-    const e = { x: -dir.z * 0.02, z: dir.x * 0.02 };
-    out.push({
-      kind: 'meuble',
-      id: p.id,
-      coins: [
-        { x: pivot.x - e.x, z: pivot.z - e.z },
-        { x: bout.x - e.x, z: bout.z - e.z },
-        { x: bout.x + e.x, z: bout.z + e.z },
-        { x: pivot.x + e.x, z: pivot.z + e.z },
-      ],
-    });
+    if (!fini(p.cx) || !fini(p.cz)) continue;
+    const premier = attribut(p, 'PorteGond') === 'droite' ? 1 : -1;
+    // À deux vantaux, un demi-passage chacun (voir `porte3d`).
+    const double = attribut(p, 'PorteVantaux') === '2';
+    const portee = double ? p.width / 2 : p.width;
+    for (const [cle, gond] of [['PorteAngle', premier], ['PorteAngle2', -premier]] as const) {
+      const angle = Number(attribut(p, cle) ?? 0);
+      if (!(angle > 0)) continue;
+      const sens = Number(attribut(p, 'PorteSens') ?? 1) < 0 ? -1 : 1;
+      const u = { x: Math.cos(p.yaw), z: Math.sin(p.yaw) };
+      const n = { x: -u.z, z: u.x };
+      const r = (angle * Math.PI) / 180;
+      const pivot = { x: p.cx + u.x * gond * (p.width / 2), z: p.cz + u.z * gond * (p.width / 2) };
+      const dir = {
+        x: -gond * u.x * Math.cos(r) + sens * n.x * Math.sin(r),
+        z: -gond * u.z * Math.cos(r) + sens * n.z * Math.sin(r),
+      };
+      const bout = { x: pivot.x + dir.x * portee, z: pivot.z + dir.z * portee };
+      const e = { x: -dir.z * 0.02, z: dir.x * 0.02 };
+      out.push({
+        kind: 'meuble',
+        id: p.id,
+        coins: [
+          { x: pivot.x - e.x, z: pivot.z - e.z },
+          { x: bout.x - e.x, z: bout.z - e.z },
+          { x: bout.x + e.x, z: bout.z + e.z },
+          { x: pivot.x + e.x, z: pivot.z + e.z },
+        ],
+      });
+    }
   }
   return out;
 }

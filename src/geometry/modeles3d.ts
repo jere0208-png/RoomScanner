@@ -724,10 +724,15 @@ const attribut = (c: Commande, type: string): string | undefined => {
  * pivote autour de son gond (`PorteGond` : gauche = −x, droite = +x), de
  * `PorteAngle` degrés, vers le côté `PorteSens` (+1 : +z local, la normale du
  * mur). Fermé, il se tient dans l'épaisseur du mur.
+ *
+ * À DEUX VANTAUX (`PorteVantaux:2`) : chacun de son tableau jusqu'au milieu,
+ * comme sur le plan. `PorteAngle` est celui du vantail de `PorteGond`,
+ * `PorteAngle2` celui d'en face.
  */
 function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
-  const angle = ((Number(attribut(c, 'PorteAngle') ?? 0) || 0) * Math.PI) / 180;
-  const gond = attribut(c, 'PorteGond') === 'droite' ? 1 : -1;
+  const angleDe = (cle: string) => ((Number(attribut(c, cle) ?? 0) || 0) * Math.PI) / 180;
+  const double = attribut(c, 'PorteVantaux') === '2';
+  const premier: 1 | -1 = attribut(c, 'PorteGond') === 'droite' ? 1 : -1;
   const sens = attribut(c, 'PorteSens') === '-1' ? -1 : 1;
   const teinte = c.teinte ?? TEINTES.laque;
   const cadre = Math.min(0.05, W * 0.08);
@@ -736,25 +741,30 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   a.boite(-W / 2, -W / 2 + cadre, 0, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.004 });
   a.boite(W / 2 - cadre, W / 2, 0, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.004 });
   a.boite(-W / 2, W / 2, H - cadre, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.004 });
-  // Le vantail, autour de son gond.
+  // Chaque vantail, autour de son gond.
   const e = 0.04;
-  const xg = gond * (W / 2 - cadre);
-  const largeur = Math.max(0.2, W - 2 * cadre - 0.006);
+  const passage = W - 2 * cadre;
+  const largeur = Math.max(0.2, (double ? passage / 2 : passage) - 0.006);
   const hV = Math.max(0.3, H - cadre - 0.01);
-  a.avec(tourner('y', gond * sens * angle, [xg, 0, 0]), () => {
-    const x0 = xg - gond * 0.003;
-    const x1 = xg - gond * largeur;
-    a.boite(x0, x1, 0.008, 0.008 + hV, -e / 2, e / 2, 'laque', teinte, { r: 0.004 });
-    // Les poignées, une de chaque côté, à 1,05 m, à l'opposé du gond.
-    const xp = xg - gond * (largeur - 0.065);
-    const yp = Math.min(1.05, hV * 0.5);
-    for (const cote of [-1, 1]) {
-      const zr = cote * (e / 2 + 0.002);
-      a.boite(xp - 0.018, xp + 0.018, yp - 0.07, yp + 0.07, zr, zr + cote * 0.008, 'chrome', TEINTES.chrome, { r: 0.004 });
-      a.tube([xp, yp + 0.03, zr], [xp, yp + 0.03, zr + cote * 0.05], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 10 });
-      a.tube([xp, yp + 0.03, zr + cote * 0.05], [xp + gond * 0.12, yp + 0.03, zr + cote * 0.05], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 10 });
-    }
-  });
+  const vantail = (gond: 1 | -1, angle: number) => {
+    const xg = gond * (W / 2 - cadre);
+    a.avec(tourner('y', gond * sens * angle, [xg, 0, 0]), () => {
+      const x0 = xg - gond * 0.003;
+      const x1 = xg - gond * largeur;
+      a.boite(x0, x1, 0.008, 0.008 + hV, -e / 2, e / 2, 'laque', teinte, { r: 0.004 });
+      // Les poignées, une de chaque côté, à 1,05 m, à l'opposé du gond.
+      const xp = xg - gond * (largeur - 0.065);
+      const yp = Math.min(1.05, hV * 0.5);
+      for (const cote of [-1, 1]) {
+        const zr = cote * (e / 2 + 0.002);
+        a.boite(xp - 0.018, xp + 0.018, yp - 0.07, yp + 0.07, zr, zr + cote * 0.008, 'chrome', TEINTES.chrome, { r: 0.004 });
+        a.tube([xp, yp + 0.03, zr], [xp, yp + 0.03, zr + cote * 0.05], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 10 });
+        a.tube([xp, yp + 0.03, zr + cote * 0.05], [xp + gond * 0.12, yp + 0.03, zr + cote * 0.05], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 10 });
+      }
+    });
+  };
+  vantail(premier, angleDe('PorteAngle'));
+  if (double) vantail(premier === 1 ? -1 : 1, angleDe('PorteAngle2'));
 }
 
 /**
@@ -3023,7 +3033,8 @@ function barbecue(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'categorie'>): ModeleLocal {
   const a = new Atelier();
   const cat = (categorie || '').toLowerCase();
-  const m = (c.modele || '').toLowerCase();
+  // Sur mesure : la forme que dit son nom, ou rien — et l'emprise décide.
+  const m = (c.modele || '').toLowerCase().replace(/^sur-mesure:?/, '');
   const cmd: Commande = { ...c, categorie: cat, modele: m };
   const gab: Gabarit = { W: Math.max(0.02, g.W), D: Math.max(0.02, g.D), H: Math.max(0.005, g.H) };
   if (cat === 'porte3d') porte3d(a, gab, cmd);

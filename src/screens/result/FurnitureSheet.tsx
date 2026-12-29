@@ -48,7 +48,7 @@ import Svg, { Line as SvgLine, Rect as SvgRect } from 'react-native-svg';
 import { useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
-import { CATALOGUE, SUR_MESURE, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
+import { CATALOGUE, cleSurMesure, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
 import { furnKind, furnitureStrokes } from '../../geometry/furniture';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
@@ -451,6 +451,8 @@ function TuileMeuble({
   );
 }
 
+const TITRE_AJOUT = 'Ajouter un meuble';
+
 export function FurnitureSheet({
   visible,
   quete,
@@ -460,7 +462,7 @@ export function FurnitureSheet({
   onGlisser,
   onLacher,
   poseValide = true,
-  titre = 'Ajouter un meuble',
+  titre = TITRE_AJOUT,
   familleConseillee = null,
 }: {
   /**
@@ -549,10 +551,11 @@ export function FurnitureSheet({
       return;
     }
     haptic('leger');
+    const { forme, ...nature } = natureSurMesure(mesure.nom);
     onPick({
-      key: SUR_MESURE,
+      key: cleSurMesure(forme),
       label: mesure.nom.trim() || 'Meuble sur mesure',
-      ...natureSurMesure(mesure.nom),
+      ...nature,
       w: cotesSurMesure.w!,
       d: cotesSurMesure.d!,
       h: cotesSurMesure.h!,
@@ -654,7 +657,9 @@ export function FurnitureSheet({
             <Text style={styles.modalTitle} numberOfLines={1}>{titre}</Text>
             {!auClavier && (
               <Text style={styles.catAide}>
-                Touchez pour poser au centre, maintenez pour glisser sur le plan.
+                {titre !== TITRE_AJOUT && !onGlisser
+                  ? 'Le nouveau meuble prend la même place.'
+                  : 'Touchez pour poser au centre, maintenez pour glisser sur le plan.'}
               </Text>
             )}
             <TextInput
