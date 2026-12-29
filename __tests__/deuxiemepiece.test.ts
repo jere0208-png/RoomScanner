@@ -96,6 +96,18 @@ describe('le passage de plus respecte ce qu’on a réglé', () => {
     expect(st().walls.find((w) => Math.abs(mil(w).x - 8) < 0.1)!.height).toBeCloseTo(2.5, 5);
   });
 
+  it('le mur commun garde son épaisseur, même si on l’avait reculé', () => {
+    st().finalize(ensemble(salon()) as never);
+    const commun = () => st().walls.find((w) => Math.abs(mil(w).x - 5) < 0.3 && Math.abs(w.b.x - w.a.x) < 0.1)!;
+    st().setNatureMur(commun().id, 'cloison');
+    st().setEpaisseurMur(commun().id, 0.07);
+    st().setWallLength(st().walls.find((w) => Math.abs(mil(w).z) < 0.1)!.id, 5.2);
+    expect(mil(commun()).x).toBeGreaterThan(5.1);
+    suivant();
+    expect(commun()).toMatchObject({ epaisseur: 0.07, nature: 'cloison' });
+    expect(mil(commun()).x).toBeCloseTo(5, 1);
+  });
+
   it('la porte garde sa teinte, et s’ouvre du même côté', () => {
     regler();
     const cote = () => {
@@ -118,6 +130,26 @@ describe('le passage de plus respecte ce qu’on a réglé', () => {
     const sofa = st().objects.find((o) => o.category === 'sofa')!;
     expect(sofa.transform[14]).toBeCloseTo(3, 1);
     expect(sofa.teinte).toBe('#aa3322');
+  });
+
+  it('une porte posée à la main s’ouvre toujours chez elle quand les pièces se renumérotent', () => {
+    // Deux pièces, une porte à la main dans leur cloison ; une grande pièce arrive à gauche.
+    const deux = (k: number) => ({ surfaces: [...salon(k).surfaces.slice(0, 5), ...chambre(k).surfaces], objects: [] });
+    const gauche = { surfaces: ([[0, 0, -7, 0], [-7, 0, -7, 4], [-7, 4, 0, 4]] as Seg[]).map((q, i) => surface(450 + i, 'wall', q)), objects: [] };
+    st().finalize(ensemble(deux(0)) as never);
+    for (const chez of [{ x: 2, z: 2 }, { x: 6.5, z: 2 }]) {
+      const o: WallSeg = {
+        id: 'porte-main', type: 'door', a: { x: 5, z: 1.6 }, b: { x: 5, z: 2.4 }, height: 2.04, yCenter: 1.02, roomId: pieceEn(chez)!.id,
+      };
+      useScanStore.setState({ openings: [o] });
+      st().finalizeMerge({ ...ensemble(deux(100), gauche), passages: 2 } as never);
+      expect(st().rooms).toHaveLength(3);
+      const p = st().openings.find((x) => x.id === 'porte-main')!;
+      const n = normaleVersLaPiece(p, roomParts(st().walls, st().rooms))!;
+      expect(Math.sign(n.x) * (p.versExterieur ? -1 : 1)).toBe(chez.x < 5 ? -1 : 1);
+      expect(p.roomId).toBe(pieceEn(chez)!.id);
+      st().finalize(ensemble(deux(0)) as never);
+    }
   });
 
   it('sans retouche, la version neuve remplace l’ancienne', () => {

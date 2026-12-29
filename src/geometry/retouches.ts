@@ -168,22 +168,27 @@ export function memeBattant(o: WallSeg, avant: WallSeg, piecesAvant: readonly Ro
 const REGLAGES_DU_MUR = ['height', 'epaisseur', 'nature', 'natureDevinee', 'color'] as const;
 
 /** Les murs : hauteur, épaisseur, nature et teinte choisies passent au mur neuf de la même place. */
-export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, ici: readonly WallSeg[], venus: readonly W[]): W[] {
+export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, ici: readonly WallSeg[], venus: readonly W[], cale: Cale): W[] {
   if (!rendu) return [...venus];
   const regles = ici.flatMap((c) => {
     const o = rendu.walls.find((w) => w.id === c.id);
     const champs = o ? champsChanges(o, c, []).filter((k) => (REGLAGES_DU_MUR as readonly string[]).includes(k)) : [];
-    return champs.length > 0 ? [{ c, champs }] : [];
+    if (!o || champs.length === 0) return [];
+    // Sa place au relevé aussi : un mur qu'on a reculé de vingt centimètres y revient, mesuré à neuf.
+    const d = (p: Pt) => versLePlan(versLeBrut(p, rendu), cale);
+    return [{ c, champs, places: [{ a: c.a, b: c.b }, { a: d(o.a), b: d(o.b) }] }];
   });
   if (regles.length === 0) return [...venus];
   return venus.map((w) => {
     const l = segLength(w) || 1;
     const u = { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
-    const r = regles.find(({ c }) => {
-      const lc = segLength(c) || 1;
-      if (Math.abs((u.x * (c.b.z - c.a.z) - u.z * (c.b.x - c.a.x)) / lc) > 0.05) return false;
-      return pointOnSeg(milieu(w), c.a, c.b).dist < 0.15;
-    });
+    const r = regles.find(({ places }) =>
+      places.some((c) => {
+        const lc = ecart(c.a, c.b) || 1;
+        if (Math.abs((u.x * (c.b.z - c.a.z) - u.z * (c.b.x - c.a.x)) / lc) > 0.05) return false;
+        return pointOnSeg(milieu(w), c.a, c.b).dist < 0.15;
+      }),
+    );
     if (!r) return w;
     const neuf = { ...w } as Record<string, unknown>;
     for (const k of r.champs) {

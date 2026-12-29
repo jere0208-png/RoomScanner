@@ -7533,10 +7533,11 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
         /*
           LES COINS SUIVENT LE MUR GARDÉ — tour 3, testeur scan : la chambre
           recollée au salon s'affichait « non fermée, il manque un mur » pour
-          deux à quatre millimètres. Un bout qui tombe à moins de `tol` d'un
-          bout du mur gardé s'y cale, et ses voisins avec lui.
+          deux à quatre millimètres. Un dépassement trop court pour faire un
+          mur (`ECLAT`) se cale sur le bout du mur gardé, et ses voisins avec
+          lui ; au-delà, c'est une vraie cote, elle reste.
         */
-        const caler = (s: number) => (Math.abs(s) < tol ? 0 : Math.abs(s - L) < tol ? L : s);
+        const caler = (s: number) => (Math.abs(s) <= ECLAT ? 0 : Math.abs(s - L) <= ECLAT ? L : s);
         const s0 = caler(Math.min(t(N.a), t(N.b)));
         const s1 = caler(Math.max(t(N.a), t(N.b)));
         const o0 = Math.max(0, s0);

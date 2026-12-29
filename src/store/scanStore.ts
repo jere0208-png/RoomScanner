@@ -6092,8 +6092,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       /*
         UNE PORTE, PAS DEUX : vue depuis chaque pièce, celle de la cloison
-        commune restait en double une fois la pièce recollée. On garde celle
-        qui était déjà là.
+        commune restait en double une fois la pièce recollée. Deux portes d'un
+        même mur ne se chevauchent pas : on garde celle qui était déjà là.
       */
       const communs = aimant
         ? soude.walls.filter((w) => soude.rooms.filter((x) => x.wallIds?.includes(w.id)).length > 1)
@@ -6104,7 +6104,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const m = milieuDe(o);
         return !portees.some((v) => {
           const q = milieuDe(v);
-          return !suiveuses.has(v.id) && v.type === o.type && niveauDe(v) === niveauDe(o) && Math.hypot(m.x - q.x, m.z - q.z) < 0.4;
+          return !suiveuses.has(v.id) && v.type === o.type && niveauDe(v) === niveauDe(o) && Math.hypot(m.x - q.x, m.z - q.z) < (segLength(o) + segLength(v)) / 2 - 0.05;
         });
       });
       set({
@@ -9932,6 +9932,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             ? sansEclats(mergeColinear(splitAtJunctions(weldCorners([...venus, ...tracesALaMain]))), []).walls
             : venus
           ).map(auNiveau),
+          repere,
         ),
       );
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
