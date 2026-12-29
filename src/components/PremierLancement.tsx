@@ -52,7 +52,7 @@ const CHOIX: { elec: boolean; titre: string; phrase: string }[] = [
   {
     elec: true,
     titre: 'Prévoir l’électricité',
-    phrase: 'En plus : placer prises et lumières sur le plan, vérifier que tout est aux normes et chiffrer les travaux.',
+    phrase: 'En plus : placer prises et lumières sur le plan, vérifier que tout est aux normes et préparer la liste du matériel.',
   },
 ];
 

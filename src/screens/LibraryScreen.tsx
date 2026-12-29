@@ -1349,7 +1349,7 @@ export function LibraryScreen() {
         },
         {
           label: 'Dupliquer',
-          hint: 'Pour chiffrer deux variantes du même logement.',
+          hint: 'Pour comparer deux variantes du même logement.',
           icon: 'scinder',
           onPress: () => {
             const idCopie = duplicateSave(item.id);

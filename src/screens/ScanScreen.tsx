@@ -331,6 +331,11 @@ export function ScanScreen() {
     ['Fenêtres', windowCount, true],
     ['Meubles', objectCount, false],
   ];
+  /** Ce qu'on vient de relever, pour l'attente : « 6 murs, 2 portes, 1 fenêtre ». */
+  const vus = ([[wallCount, 'mur'], [doorCount, 'porte'], [windowCount, 'fenêtre']] as [number, string][])
+    .filter(([n]) => n > 0)
+    .map(([n, mot]) => `${n} ${mot}${n > 1 ? 's' : ''}`)
+    .join(', ');
 
   return (
     <View style={styles.container}>
@@ -582,11 +587,8 @@ export function ScanScreen() {
       {processing && (
         <View style={styles.processing}>
           <ActivityIndicator size="large" color="#FFFFFF" />
-          <Text style={styles.processingTitle}>Assemblage du modèle 3D…</Text>
-          <Text style={styles.processingText}>
-            Murs et ouvertures sont en cours de calcul, puis les pièces sont
-            reconnues et nommées d'après le mobilier trouvé dedans.
-          </Text>
+          <Text style={styles.processingTitle}>Votre plan arrive…</Text>
+          {!!vus && <Text style={styles.processingText}>{vus}</Text>}
           {assemblageLong && (
             <>
               <Text style={styles.processingText}>

@@ -43,6 +43,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import type { CleDuCritere } from '../geometry/bilan';
 import type { BilanAffiche } from '../store/bilanStore';
 import { haptic } from '../ui/haptic';
+import { useReduceMotion } from '../ui/useReduceMotion';
 import { SOLAIRES, type IconeSolaire } from '../ui/solaires';
 import { useTheme, type Palette } from '../theme';
 
@@ -54,11 +55,14 @@ function useCompteur(
   actif: boolean,
 ): number {
   const [vu, setVu] = useState(0);
+  // « Réduire les animations » : le compte est là d'emblée.
+  const calme = useReduceMotion();
   useEffect(() => {
     if (!actif) {
       setVu(0);
       return;
     }
+    if (calme) return;
     const v = new Animated.Value(0);
     const id = v.addListener(({ value }) => setVu(Math.round(value)));
     const anim = Animated.timing(v, {
@@ -73,8 +77,8 @@ function useCompteur(
       anim.stop();
       v.removeListener(id);
     };
-  }, [cible, duree, delai, actif]);
-  return vu;
+  }, [cible, duree, delai, actif, calme]);
+  return calme && actif ? Math.round(cible) : vu;
 }
 
 /** Entre deux tailles, selon la hauteur de l'écran (`k` de 0 à 1). */
@@ -126,9 +130,14 @@ const ETOILE =
 /** Trois étoiles, qui tombent l'une après l'autre quand l'anneau a fini. */
 function Etoiles({ n, actif, taille }: { n: number; actif: boolean; taille: number }) {
   const echelles = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const calme = useReduceMotion();
   useEffect(() => {
     if (!actif) {
       echelles.forEach((e) => e.setValue(0));
+      return;
+    }
+    if (calme) {
+      echelles.forEach((e) => e.setValue(1));
       return;
     }
     const anims = echelles.map((e, i) =>
@@ -147,7 +156,7 @@ function Etoiles({ n, actif, taille }: { n: number; actif: boolean; taille: numb
       clearTimeout(t);
       anims.forEach((a) => a.stop());
     };
-  }, [actif, n, echelles]);
+  }, [actif, n, echelles, calme]);
   return (
     <View style={base.etoiles} accessibilityLabel={`${n} étoile${n > 1 ? 's' : ''} sur 3`}>
       {echelles.map((e, i) => (
@@ -352,11 +361,21 @@ export function BilanDuReleveCarte({
   const { height } = useWindowDimensions();
   const actif = !!bilan;
   const monte = useRef(new Animated.Value(0)).current;
+  const calme = useReduceMotion();
+  // La mention arrive avec la première étoile : dite d'avance, elle vendait la note.
+  const mention = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!actif) return;
+    if (calme) {
+      monte.setValue(1);
+      mention.setValue(1);
+      return;
+    }
     monte.setValue(0);
+    mention.setValue(0);
     Animated.spring(monte, { toValue: 1, friction: 8, tension: 70, useNativeDriver: true }).start();
-  }, [actif, monte]);
+    Animated.timing(mention, { toValue: 1, delay: 1250, duration: 180, useNativeDriver: true }).start();
+  }, [actif, monte, mention, calme]);
   if (!bilan) return null;
 
   // La hauteur utile décide des tailles : voir l'en-tête du module.
@@ -373,7 +392,7 @@ export function BilanDuReleveCarte({
     [bilan.pieces, bilan.pieces > 1 ? 'pièces' : 'pièce', 'rooms', c.blue],
     // Au dixième, comme l'en-tête du plan (revue « Yasmine »).
     [bilan.surfaceAuDixieme ?? bilan.surface, 'm²', 'surface', '#7C5CFF'],
-    [bilan.murs, 'murs', 'murs', c.inkSoft],
+    [bilan.murs, bilan.murs > 1 ? 'murs' : 'mur', 'murs', c.inkSoft],
     [bilan.portes, bilan.portes > 1 ? 'portes' : 'porte', 'ouvertures', c.amber],
     [bilan.fenetres, bilan.fenetres > 1 ? 'fenêtres' : 'fenêtre', 'volets', c.sky],
     [bilan.meubles, bilan.meubles > 1 ? 'meubles' : 'meuble', 'meubles', c.green],
@@ -435,9 +454,11 @@ export function BilanDuReleveCarte({
             <View style={[s.bulleDeco, { width: heros * 1.2, height: heros * 1.2, borderRadius: heros * 0.6, top: -heros * 0.55, right: -heros * 0.3 }]} />
             <Anneau score={bilan.score} actif={actif} taille={anneau} trait={entre(k, 9, 11)} />
             <View style={s.herosDroite}>
-              <Text style={[s.mention, { fontSize: entre(k, 24, 30) }]} numberOfLines={1} adjustsFontSizeToFit>
-                {bilan.mention}
-              </Text>
+              <Animated.View style={{ opacity: mention }}>
+                <Text style={[s.mention, { fontSize: entre(k, 24, 30) }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {bilan.mention}
+                </Text>
+              </Animated.View>
               <Etoiles n={bilan.etoiles} actif={actif} taille={entre(k, 24, 30)} />
               {/* Ce qu'un passage de plus a apporté, par différence de totaux. */}
               {!!bilan.apport && (
@@ -557,7 +578,7 @@ export function BilanDuReleveCarte({
           )}
         </View>
         {/* Par-dessus tout : les cotillons tombent devant la page. */}
-        <Cotillons actif={bilan.etoiles >= 2} c={c} />
+        <Cotillons actif={bilan.etoiles >= 2 && !calme} c={c} />
       </View>
     </Modal>
   );

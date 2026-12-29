@@ -49,7 +49,7 @@ export function alerteEnergie(e: EtatEnergie | null): string | null {
     return `Batterie à ${e.batterie} % : terminez le scan maintenant pour garder le relevé.`;
   }
   if (e.thermique === 'chaud') {
-    return 'L’iPhone chauffe : terminez ce passage, et reprenez plus tard avec « Scanner une pièce ».';
+    return 'L’iPhone chauffe : terminez ce passage, et reprenez plus tard avec « Scanner une autre pièce ».';
   }
   if (typeof e.batterie === 'number') return `Batterie à ${e.batterie} % : pensez à terminer bientôt.`;
   return null;

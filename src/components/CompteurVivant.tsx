@@ -26,6 +26,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { haptic } from '../ui/haptic';
+import { useReduceMotion } from '../ui/useReduceMotion';
 
 /** La dernière vibration, toutes catégories confondues. */
 const derniere = { t: 0 };
@@ -65,6 +66,7 @@ export function CompteurVivant({
   const saut = useRef(new Animated.Value(1)).current;
   const bulle = useRef(new Animated.Value(0)).current;
   const gain = useRef(0);
+  const calme = useReduceMotion();
   useEffect(() => {
     const r = trouvaille(valeur, record.current);
     record.current = r.record;
@@ -72,7 +74,8 @@ export function CompteurVivant({
     gain.current = r.fete;
     saut.setValue(1);
     bulle.setValue(0);
-    Animated.parallel([
+    // « Réduire les animations » : le chiffre change, la main le sent, rien ne saute.
+    const fete = Animated.parallel([
       Animated.sequence([
         Animated.timing(saut, {
           toValue: 1.4,
@@ -93,13 +96,14 @@ export function CompteurVivant({
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    if (!calme) fete.start();
     const maintenant = Date.now();
     if (maintenant - derniere.t >= ECART_MIN) {
       derniere.t = maintenant;
       haptic(ouverture ? 'accroche' : 'leger');
     }
-  }, [valeur, actif, ouverture, saut, bulle]);
+  }, [valeur, actif, ouverture, saut, bulle, calme]);
   return (
     <View style={style} accessibilityLabel={`${valeur} ${libelle}`}>
       <Animated.Text style={[styleValeur, { transform: [{ scale: saut }] }]}>

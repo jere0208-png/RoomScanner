@@ -42,11 +42,7 @@ export function RoomNameSheet({
       <Pressable style={styles.modalBackdrop} onPress={onClose}>
         <Pressable style={styles.modalCard} onPress={() => {}}>
           <Text style={styles.modalTitle}>Nom de la pièce</Text>
-          <Text style={styles.modalSubtitle}>
-            Il s’affiche sur le plan 2D, au même endroit sur la vue 3D, et
-            dans le métré du PDF.
-          </Text>
-          <ScrollView style={styles.nameScroll}>
+          <ScrollView style={[styles.nameScroll, { marginTop: 12 }]}>
             <View style={styles.nameGrid}>
               {ROOM_NAME_CHOICES.map((choice) => {
                 // Les homonymes sont numérotés (« Chambre 2 ») : la pastille

@@ -208,7 +208,7 @@ export function ChoixOuverture({
       <View style={styles.entete}>
         <Text style={styles.title}>Qu’est-ce qu’on perce ?</Text>
         <Text style={styles.subtitle}>
-          Posée au milieu du mur, aux cotes courantes — à recoter au bandeau.
+          Elle se pose au milieu du mur.
         </Text>
       </View>
       <View style={styles.rangee}>

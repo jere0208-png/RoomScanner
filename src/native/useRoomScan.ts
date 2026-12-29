@@ -99,6 +99,7 @@ export async function demarrerComplement(): Promise<void> {
   st.setComplement(true);
   st.setScreen('scan');
   st.setScanning(true);
+  st.setPaused(false);
 }
 
 /**
@@ -326,7 +327,10 @@ const FETE_DU_PREMIER_PLAN = 'Votre premier logement est dans la poche.';
  * fois). Elle se dit dans le bilan quand il s'ouvre, en bandeau sinon.
  */
 function cEstLePremierPlan(plansAvant: number): boolean {
-  if (useScanStore.getState().saves.length <= plansAvant) return false;
+  const st = useScanStore.getState();
+  if (st.saves.length <= plansAvant) return false;
+  // Une pièce fermée au moins : un mur seul ne vide pas la fête du vrai premier plan.
+  if (totauxDuNiveau(st, st.niveauCourant).surface <= 0) return false;
   const premieres = usePremieresFois.getState();
   if (!premieres.estNeuve('planGarde')) return false;
   premieres.marquer('planGarde');

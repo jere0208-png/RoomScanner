@@ -4365,10 +4365,10 @@ export function ResultScreen() {
   const validerArrivage = (choix: { meubles: boolean; elec: boolean }) => {
     useScanStore.getState().oublierArrivage();
     if (!choix.meubles) useScanStore.getState().retirerMeubles();
-    if (choix.elec) poserNormes();
+    if (choix.elec) poserNormes({ arrivee: true });
   };
 
-  const poserNormes = () => {
+  const poserNormes = (o?: { arrivee?: boolean }) => {
     /*
       LE MAGASIN, PAS LA FERMETURE. Appelé juste après « retirer les
       meubles » (popup de fin de scan), ce geste lisait les listes du
@@ -4445,6 +4445,12 @@ export function ResultScreen() {
     if (total === 0) {
       // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
       alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
+      return;
+    }
+    // À la fin d'un scan, on vient de cocher la ligne : un mot suffit. Ce qui
+    // manque encore se lit sur la pastille du contrôle.
+    if (o?.arrivee) {
+      astuce(`${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}. Tout se déplace.`, { icone: 'elec' });
       return;
     }
     // « Poser PC 110 » × 4 se dit une fois, avec son compte.
@@ -4737,7 +4743,7 @@ export function ResultScreen() {
                         // Une ligne : le détail de ce qui se pose est le sujet
                         // de l'écran de contrôle, pas du menu qui y mène.
                         hint: 'Pose ce qui manque pour la NF C 15-100.',
-                        onPress: poserNormes,
+                        onPress: () => poserNormes(),
                       },
                       ]
                     : []),
@@ -7498,6 +7504,14 @@ export function ResultScreen() {
                       setWallLength(selectedWall.id, m, { auNu: !!selectedWall.auNu }),
                   }),
               },
+              // Le geste le plus courant sur un mur, et il vivait hors de l'écran.
+              {
+                label: 'Porte ou fenêtre',
+                mot: 'Porte',
+                icone: SOLAIRES.ouvertures,
+                sansMot: true,
+                onPress: () => percerLeMur(selectedWall.id),
+              },
               /*
                 DÉTACHER — pour allonger un retour sans emmener son voisin.
 
@@ -7669,17 +7683,6 @@ export function ResultScreen() {
                   setPosesMur(poses);
                   haptic('leger');
                 },
-              },
-              /*
-                LES GESTES DE L'ANCIENNE BARRE FLOTTANTE — percer, poser
-                l'appareillage, retirer —, à leur place dans le menu fixe.
-              */
-              {
-                label: 'Ouvrir le mur',
-                mot: 'Ouvrir',
-                icone: SOLAIRES.ouvertures,
-                sansMot: true,
-                onPress: () => percerLeMur(selectedWall.id),
               },
               /*
                 UN MUR D'ACCENT — relevé du patron, point 9 de la réflexion
@@ -7885,8 +7888,8 @@ export function ResultScreen() {
                     },
                   },
                   {
-                    label: 'Ouvrir le mur',
-                    mot: 'Ouvrir',
+                    label: 'Porte ou fenêtre',
+                    mot: 'Porte',
                     icone: SOLAIRES.ouvertures,
                     sansMot: true,
                     onPress: () => percerLeMur(mur.id),

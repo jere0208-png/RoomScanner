@@ -350,7 +350,7 @@ export function diagnostiquerPlan(plan: PlanADiagnostiquer): DiagnosticDuPlan {
       gravite: 'info',
       code: 'pieceNonRelevee',
       titre: 'Une porte mène à une pièce non relevée',
-      detail: 'Entrez-y pour la scanner (« Scanner une pièce »), ou dessinez-la (« Ajouter une pièce »).',
+      detail: 'Entrez-y pour la scanner (« Scanner une autre pièce »), ou dessinez-la (« Ajouter une pièce »).',
       murIds: [o.id],
     });
   }

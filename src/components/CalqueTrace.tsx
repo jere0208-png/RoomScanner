@@ -211,6 +211,14 @@ export const CalqueTrace = memo(function CalqueTrace({
           suivi.current = e;
           viserDepuis(versCadre(e));
         }}
+        /* LE PLAN REPREND LA MAIN (deux doigts) : on zoome, on ne pose rien. */
+        onResponderTerminate={() => {
+          suivi.current = null;
+          depart.current = null;
+          leve.current = false;
+          setDoigt(null);
+          setVisee(null);
+        }}
         onPressOut={(e: GestureResponderEvent) => {
           /*
             AU LÂCHER, LA VISÉE SE REFAIT TOUJOURS. L'appui part avant

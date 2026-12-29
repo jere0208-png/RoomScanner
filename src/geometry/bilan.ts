@@ -166,7 +166,7 @@ export function bilanDuReleve(e: {
     r => parts.find(p => p.roomId === r.id)?.surface ?? null,
   );
   const aires = surfaces.map(s => s?.area ?? 0);
-  const refermees = surfaces.filter(s => !!s?.exact && s.area > 1).length;
+  const refermees = surfaces.filter(s => !!s?.exact).length;
   const surface = Math.round(aires.reduce((s, a) => s + a, 0));
   const part = (n: number, d: number) =>
     d > 0 ? Math.max(0, Math.min(1, n / d)) : 0;
@@ -205,7 +205,7 @@ export function bilanDuReleve(e: {
     pieces,
     surface,
     surfaceAuDixieme: Math.round(aires.reduce((s, a) => s + a, 0) * 10) / 10,
-    murs: murs.length,
+    murs: new Set(murs.map(w => w.id.split('#')[0])).size,
     // Une façade de placard n'est pas une porte de la pièce.
     portes: e.openings.filter(o => o.type === 'door' && !o.placard).length,
     fenetres: e.openings.filter(o => o.type === 'window').length,

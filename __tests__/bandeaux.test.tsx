@@ -742,7 +742,7 @@ describe('l’écran des résultats', () => {
     const carte = carteFixe(tree);
     expect(carte).toBeDefined();
     // Les gestes de l'ancienne barre ne vivent plus QUE dans la carte.
-    for (const geste of ['Ouvrir le mur', 'Retirer']) {
+    for (const geste of ['Porte ou fenêtre', 'Retirer']) {
       const partout = tree.root.findAll(
         (n) => n.props?.accessibilityLabel === geste && typeof n.props?.onPress === 'function',
       );
@@ -818,7 +818,7 @@ describe('l’écran des résultats', () => {
       .findAll((n) => typeof n.props?.onPress === 'function' && typeof n.props?.accessibilityLabel === 'string')
       .map((n) => n.props.accessibilityLabel as string);
     // « Nature » : porteur, placo, doublage… (dossier d'architecte du patron).
-    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Nature', 'Cloison en T', 'Ouvrir le mur', 'Retirer']) {
+    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Nature', 'Cloison en T', 'Porte ou fenêtre', 'Retirer']) {
       expect(gestes).toContain(g);
     }
     // Une ligne qui glisse, pas deux rangées empilées sur le plan.

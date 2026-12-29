@@ -6936,7 +6936,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       const part = roomParts(get().walls, get().rooms).find((x) => x.roomId === roomId);
       if (part?.surface) {
-        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Touchez-la pour la nommer.`, {
+        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Pour la nommer : «\u00A0Terminer\u00A0», puis touchez-la.`, {
           icone: 'rooms',
         });
       }
@@ -7099,7 +7099,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         );
         if (neuve?.surface) {
           astuce(
-            `Nouvelle pièce : ${neuve.surface.area.toFixed(1).replace('.', ',')} m². Touchez-la pour la nommer.`,
+            // L'outil encore en main, toucher la pièce poserait un coin.
+            `Nouvelle pièce : ${neuve.surface.area.toFixed(1).replace('.', ',')} m².${s.traceEnCours ? '' : ' Touchez-la pour la nommer.'}`,
             { icone: 'rooms' },
           );
         }
@@ -9875,6 +9876,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // export — voit désormais la même chose.
       const aplomb = blancsDAplomb(walls, [...objects, ...caissons.objets]);
       set({
+        ...nomQuiSuit(remplacer(st.rooms, jeu.rooms, kept)),
         modelPath: r.modelPath ?? st.modelPath,
         rooms: remplacer(st.rooms, jeu.rooms, kept),
         walls: remplacer(st.walls, jeu.walls, aplomb.walls),

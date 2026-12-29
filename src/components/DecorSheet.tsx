@@ -939,6 +939,12 @@ export function DecorSheet({
             )}
             {piece && onglet === 'murs' && (
               <>
+                {/*
+                  LES POTS PRENNENT LA PLACE DU TITRE, sans rien pousser : une
+                  ligne de plus faisait descendre la palette sous le doigt. La
+                  tuile « Murs » dit déjà la teinte.
+                */}
+                <View style={s.ligneTitre}>
                 {potsDeLaPiece ? (
                   <View style={s.pots} testID="pots-de-la-piece">
                     <Text
@@ -958,11 +964,11 @@ export function DecorSheet({
                       </Pressable>
                     ) : null}
                   </View>
-                ) : null}
-                <View style={s.ligneTitre}>
+                ) : (
                   <Text style={s.section}>
                     {nbsp(`Les murs : ${peinture?.nom ?? ''}${estCouleurLibre(piece.peinture) ? ` ${piece.peinture}` : ''}`)}
                   </Text>
+                )}
                   {libre === 'murs' ? null : portee()}
                 </View>
                 {nuancier(
@@ -1101,16 +1107,6 @@ export function DecorSheet({
                         <Text style={s.section}>
                           {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
                         </Text>
-                        {/* Le meuble choisi, en grand, au-dessus de son nuancier. */}
-                        <View style={s.meubleGrand} testID="vignette-meuble-choisi">
-                          <VignetteMeuble
-                            objet={meuble}
-                            largeur={VIGNETTE_GRANDE.largeur}
-                            hauteur={VIGNETTE_GRANDE.hauteur}
-                            devant
-                            testID={`vignette-grande-${meuble.id}`}
-                          />
-                        </View>
                         {nuancier(
                           TEINTES_MEUBLES,
                           horsNuancier ? PRISE_LIBRE : meuble.teinte ? cleDeTeinte(meuble.teinte) : TEINTE_ORIGINE,
@@ -1129,6 +1125,17 @@ export function DecorSheet({
                           selecteur(`Couleur · ${nom}`, meuble.teinte ?? pastille?.hex ?? '#D8E1F2', (hex) =>
                             compter(() => st().setObjectTeinte(meuble.id, hex)),
                           )}
+                        {/* Le meuble choisi, en grand, sous son nuancier : au-dessus, elle poussait
+                            les teintes hors de l'écran. */}
+                        <View style={s.meubleGrand} testID="vignette-meuble-choisi">
+                          <VignetteMeuble
+                            objet={meuble}
+                            largeur={VIGNETTE_GRANDE.largeur}
+                            hauteur={VIGNETTE_GRANDE.hauteur}
+                            devant
+                            testID={`vignette-grande-${meuble.id}`}
+                          />
+                        </View>
                       </>
                     );
                   })()}
@@ -1168,17 +1175,12 @@ const getStyles = themedStyles((c: Palette) =>
     annulerMotEteint: { color: c.inkFaint },
     pots: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
       alignItems: 'center',
-      gap: 6,
-      marginTop: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-      borderRadius: 12,
-      backgroundColor: c.blueSoft,
+      flexShrink: 1,
+      gap: 5,
     },
-    potsTexte: { color: c.ink, fontSize: 14, fontWeight: '700' },
-    potsLien: { color: c.blue, fontSize: 14, fontWeight: '700' },
+    potsTexte: { color: c.ink, fontSize: 13, fontWeight: '700' },
+    potsLien: { color: c.blue, fontSize: 13, fontWeight: '700' },
     pucesBande: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 10 },
     puces: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
     puce: {

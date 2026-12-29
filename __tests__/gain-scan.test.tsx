@@ -136,7 +136,7 @@ describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () 
     jest.useFakeTimers();
     enScan({ processing: true });
     const t = monter(<ScanScreen />);
-    expect(textes(t)).toContain('Assemblage du modèle 3D…');
+    expect(textes(t)).toContain('Votre plan arrive…');
     expect(parLabel(t, 'Quitter le scan')).toHaveLength(0);
     act(() => {
       jest.advanceTimersByTime(ASSEMBLAGE_TROP_LONG - 1000);
