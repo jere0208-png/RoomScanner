@@ -4682,17 +4682,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const avenir: Snapshot[] = [];
 
   /**
-   * Repart d'un plan vierge d'historique (nouveau scan, ouverture, revert).
-   *
-   * `modifie` : le plan qu'on ouvre porte du travail qu'aucun enregistrement
-   * n'a — relevé repris, modifications gardées à côté, plan lu. Testeur
-   * « robustesse » : le zéro de l'historique passait alors pour l'état
-   * enregistré ; un geste, « Annuler », et le plan se disait à l'abri. La
-   * sortie effaçait le brouillon, six prises et une note avec. Celui qui
-   * ouvre le DIT : lire `dirty` ici prendrait celui du plan qu'on quitte
-   * (`reset` vide l'historique avant de le reposer).
-   */
-  /**
    * LE NOM QUE L'APP A DONNÉ SUIT LES PIÈCES — quatre pièces font un « T4 » ;
    * la salle de bains et l'entrée nommées, c'est un T2, et le plan restait
    * « T4 ». Seul bouge le nom que l'app aurait donné à CES pièces, à la date
@@ -4712,6 +4701,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return { scanName };
   };
 
+  /**
+   * Repart d'un plan vierge d'historique (nouveau scan, ouverture, revert).
+   *
+   * `modifie` : le plan qu'on ouvre porte du travail qu'aucun enregistrement
+   * n'a — relevé repris, modifications gardées à côté, plan lu. Testeur
+   * « robustesse » : le zéro de l'historique passait alors pour l'état
+   * enregistré ; un geste, « Annuler », et le plan se disait à l'abri. La
+   * sortie effaçait le brouillon, six prises et une note avec. Celui qui
+   * ouvre le DIT : lire `dirty` ici prendrait celui du plan qu'on quitte
+   * (`reset` vide l'historique avant de le reposer).
+   */
   const clearHistory = (modifie: boolean) => {
     history.length = 0;
     /*

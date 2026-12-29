@@ -19,16 +19,7 @@ Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en c
 
 La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
-- Robustesse, rapport reçu, causes 1 à 4 relues et confirmées, EN CORRECTION (lot `travail`, prioritaire) :
-  1. Relevé repris, un geste, « Annuler » : le plan se dit enregistré, puis le brouillon est effacé (`clearHistory` remet `savedDepth` à 0 alors que le plan est modifié).
-  2. « Retour » pendant un tracé au doigt : les murs ne sont rangés nulle part (`sortirDuPlan` range avant que le tracé soit posé).
-  3. Reprise depuis le compte : un plan dont le téléchargement échoue ne se retente jamais (`reprendreDuCompte`, marqueur posé quand même).
-  4. App fermée par iOS pendant un tracé : les coins sont perdus.
-  5. Étage ou complément scanné : jusqu'à 30 s sans copie sur le disque.
-  6. Décaler ou tourner un étage, « Annuler », compléter : l'étage se dédouble (`passagesNatifs` absent de l'historique).
-  7. « Annuler » un étage scanné laisse le nom changé.
-  8. « Annuler » puis le même geste en moins de 0,8 s : fusion fautive (`lastKey`).
-  9. À vérifier : un plan sans liste `walls`, ou avec un appareil inconnu, fait tomber l'écran.
+- Lot `travail` (robustesse 1 à 9, et le nom qui suit les pièces) : corrigé et réuni sur `main` local, pas encore publié. Reste : une pièce typée par ses meubles puis renommée « Salle de bains » compte encore comme pièce principale (`defaultName` lit le type avant le nom, `roomUse` l'inverse) ; un tracé dans l'exemple se perd si l'app est tuée (choix existant).
 
 - Documents et simplicité, contredits, EN CORRECTION :
   - lot `documents` (`pdf.ts`, `dxf.ts`, `HomeScreen.tsx`, `avantEnvoi.ts`) : total au-dessus des signatures seules, adresse entière au devis, noms longs, légende et vue 3D des petits logements, surface du DXF tourné, date lisible à l'accueil, vrais noms des pièces sans nom.
@@ -100,6 +91,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À vérifier sur iPhone
 
+- Un vrai appel pendant un tracé de murs, puis le glissé de retour pendant un tracé : les coins, puis les murs, sont-ils là ?
 - Pincement en 3D, sur la vraie maquette et dans « Décorer ».
 - Tout premier coin d'un tracé au doigt, en appui bref puis en glissant un peu.
 - « Scanner une autre pièce » ouvre une session neuve : Apple demande un repère commun aux passages. Les pièces ajoutées tombent-elles à leur place ?
