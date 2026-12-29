@@ -22,7 +22,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 - Lot `travail` (robustesse 1 à 9, et le nom qui suit les pièces) : corrigé et réuni sur `main` local, pas encore publié. Reste : une pièce typée par ses meubles puis renommée « Salle de bains » compte encore comme pièce principale (`defaultName` lit le type avant le nom, `roomUse` l'inverse) ; un tracé dans l'exemple se perd si l'app est tuée (choix existant).
 
 - Documents et simplicité, contredits, EN CORRECTION :
-  - lot `documents` (`pdf.ts`, `dxf.ts`, `HomeScreen.tsx`, `avantEnvoi.ts`) : total au-dessus des signatures seules, adresse entière au devis, noms longs, légende et vue 3D des petits logements, surface du DXF tourné, date lisible à l'accueil, vrais noms des pièces sans nom.
+  - lot `documents` : corrigé et réuni sur `main` local, pas encore publié. Reste : sur certains plans équipés, la légende touche encore la cote du bas (28 tailles sur 400 essayées) ; le cartouche coupe les très longs noms ; les textes d'appareils du DXF tourné ont un petit décalage.
   - lot `electricite`, en plus : la liste du matériel couvre toute la maison, par la même fonction que le devis (un seul tableau) ; « Scinder » devient « Couper » avec ses réglages ; arrière-cuisine.
   - lot `travail`, en plus : le nom automatique (« T4 ») suit les pièces qu'on nomme.
 - Vu, sans correctif : sur un plan très chargé au 1:75, le repère d'une porte s'imprime sur le nom d'un WC de 1,2 m² (essai de pénalité sans effet).
