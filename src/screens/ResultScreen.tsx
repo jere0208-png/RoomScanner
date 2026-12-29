@@ -170,6 +170,7 @@ import { checkPlan } from '../geometry/diagnostics';
 import {
   checkElectrical,
   planCircuits,
+  marquerCuisines,
   priseDeCuisine,
   plansDeTravailParMur,
   logementEntier,
@@ -2141,7 +2142,7 @@ export function ResultScreen() {
    */
   const listeDeLaMaison = () => {
     const t = useScanStore.getState();
-    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings);
+    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings, t.objects);
     const niveauDeLaPiece = new Map(t.rooms.map((r) => [r.id, niveauDe(r)]));
     const rang = (id?: string) => niveauDeLaPiece.get(id ?? '') ?? 0;
     return {
@@ -2162,7 +2163,7 @@ export function ResultScreen() {
   /** La même liste pour un logement d'un seul niveau, tirée de ce que l'écran a déjà calculé. */
   const listeDuNiveau = () => {
     const liste = materialList(
-      avecEauRelevee(roomInputs, objects),
+      marquerCuisines(avecEauRelevee(roomInputs, objects), parts, objects),
       fixtures,
       wallRooms,
       placement,
@@ -2941,9 +2942,14 @@ export function ResultScreen() {
     objects,
   });
 
+  // Pour les circuits seulement ; `roomInputs`, au contrôle, reste sans marque.
+  const piecesDesCircuits = useMemo(
+    () => marquerCuisines(fige.rooms, fige.parts, fige.objects),
+    [fige.rooms, fige.parts, fige.objects],
+  );
   const cheminements = useMemo(
-    () => planRoutes(fige.walls, fige.rooms, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings),
-    [fige.walls, fige.rooms, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings],
+    () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings),
+    [fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings],
   );
 
   /**
@@ -3000,22 +3006,22 @@ export function ResultScreen() {
     */
     if (niveaux.length > 1) {
       const tout = useScanStore.getState();
-      return circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling);
+      return circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling, tout.objects);
     }
     const pieceDe = (f: Fixture) =>
-      fige.rooms.find((r) => r.id === fige.placement.get(f.id));
+      piecesDesCircuits.find((r) => r.id === fige.placement.get(f.id));
     return planCircuits(
       fige.fixtures,
       (f) => pieceDe(f)?.name ?? '',
       (f) => priseDeCuisine(f, pieceDe(f)),
       (f) => pieceDe(f)?.id,
       fige.ceiling,
-      (id) => fige.rooms.find((r) => r.id === id)?.name,
+      (id) => piecesDesCircuits.find((r) => r.id === id)?.name,
       surfaceDesPieces(fige.roomInputs),
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fige.fixtures, fige.rooms, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length]);
+  }, [fige.fixtures, piecesDesCircuits, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length]);
   const marks = useMemo(() => pointMarks(circuitsDuPlan), [circuitsDuPlan]);
   /*
     D'UNE FENÊTRE À L'AUTRE — iOS refuse d'en présenter une pendant qu'une

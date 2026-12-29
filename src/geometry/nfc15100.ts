@@ -23,7 +23,7 @@
  * Le dernier mot reste à l'électricien. L'app lui épargne le comptage, pas
  * le métier.
  */
-import type { RoomKind } from './furniture';
+import { estMicroOndes, type RoomKind } from './furniture';
 import {
   CEILINGS,
   puissanceDuPlafonnier,
@@ -152,6 +152,32 @@ export function equipeeEnCuisine(
       EQUIPEMENT_DE_CUISINE.test(o.category ?? '') &&
       pointInPolygon({ x: o.transform[12], z: o.transform[14] }, outline),
   );
+}
+
+/**
+ * LES PIÈCES, CUISINE OUVERTE MARQUÉE — ce que `priseDeCuisine` attend pour
+ * donner son circuit au plan de travail d'un « Salon ». Sans cette marque, ses
+ * prises partaient sur le circuit des chambres.
+ *
+ * TOUT CE QUI FORME DES CIRCUITS PASSE PAR ICI — le plan, le tracé des gaines,
+ * le dossier, la liste, le CSV, le tableau : un seul appel oublié, et C5 ne
+ * désigne plus le même départ d'un document à l'autre.
+ *
+ * Un micro-ondes posé sur un buffet ne fait pas une cuisine. Sans cuisine à
+ * marquer, la liste reçue est rendue telle quelle : les calculs mémoïsés sur
+ * elle ne se refont pas.
+ */
+export function marquerCuisines<T extends { id: string; equipeeCuisine?: boolean }>(
+  rooms: T[],
+  parts: readonly { roomId: string; surface: { pts: Pt[] } | null }[],
+  objects: readonly { category?: string; height: number; transform: number[] }[],
+): T[] {
+  const meubles = objects.filter((o) => !estMicroOndes(o));
+  const equipees = new Set(
+    parts.filter((p) => equipeeEnCuisine(p.surface?.pts, meubles)).map((p) => p.roomId),
+  );
+  if (!rooms.some((r) => equipees.has(r.id) && !r.equipeeCuisine)) return rooms;
+  return rooms.map((r) => (equipees.has(r.id) ? { ...r, equipeeCuisine: true } : r));
 }
 
 /**
@@ -2752,9 +2778,13 @@ export function materialList(
       LES CONTRÔLES DU PLAFOND AUSSI — sans lui, la liste du matériel
       imprimait « conforme » quand l'écran disait « aucun point lumineux »
       ou « aucun détecteur de fumée ».
+
+      SANS LA MARQUE DE CUISINE, qui ne sert qu'aux circuits : le contrôle de
+      l'écran juge la cuisine ouverte sur sa plaque et son évier, et la liste
+      ne doit pas réclamer autre chose que lui.
     */
     issues: checkElectrical(
-      rooms,
+      rooms.map((r) => ({ ...r, equipeeCuisine: undefined })),
       fixtures,
       roomOfWall,
       placement,
