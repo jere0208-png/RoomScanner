@@ -13,7 +13,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-**À faire à la demande du patron**, avant toute autre nouveauté : lot `scan-leger` (plus de pose pendant le scan), puis, une fois les lots `travail`, `electricite` et `documents` réunis, lot `sans-devis`. Les données de devis déjà enregistrées dans les plans se conservent sans être montrées.
+**À faire à la demande du patron**, avant toute autre nouveauté : lots `scan-leger` (plus de pose pendant le scan) et `sans-devis`, tous deux en cours. Les données de devis déjà enregistrées dans les plans se conservent sans être montrées.
 
 Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en cours.
 
@@ -21,18 +21,16 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 - Lot `travail` (robustesse 1 à 9, et le nom qui suit les pièces) : corrigé et réuni sur `main` local, pas encore publié. Reste : une pièce typée par ses meubles puis renommée « Salle de bains » compte encore comme pièce principale (`defaultName` lit le type avant le nom, `roomUse` l'inverse) ; un tracé dans l'exemple se perd si l'app est tuée (choix existant).
 
-- Documents et simplicité, contredits, EN CORRECTION :
+- Documents et simplicité, contredits :
   - lot `documents` : corrigé et réuni sur `main` local, pas encore publié. Reste : sur certains plans équipés, la légende touche encore la cote du bas (28 tailles sur 400 essayées) ; le cartouche coupe les très longs noms ; les textes d'appareils du DXF tourné ont un petit décalage.
-  - lot `electricite`, en plus : la liste du matériel couvre toute la maison, par la même fonction que le devis (un seul tableau) ; « Scinder » devient « Couper » avec ses réglages ; arrière-cuisine.
-  - lot `travail`, en plus : le nom automatique (« T4 ») suit les pièces qu'on nomme.
 - Vu, sans correctif : sur un plan très chargé au 1:75, le repère d'une porte s'imprime sur le nom d'un WC de 1,2 m² (essai de pénalité sans effet).
 
-- Électricien, contredit, tout confirmé, EN CORRECTION (lot `electricite`) :
-  1. Règles « par mur » qui ignorent le côté du mur : fausses alertes, socles de cuisine perdus, crédence comptée deux fois (`nfc15100.ts`, `naming.ts`, `travaux.ts`).
-  2. Pose d'un appareil sur un mur équipé, ou percé d'une porte ou d'une fenêtre : rien ne se pose (`FloorplanEditor.tsx`, calque de pose comme au plafond).
-  3. Volumes de la salle d'eau : alerte absente du CSV, « l'app ne connaît pas » à tort (réunit Documents 4).
-  4. Volet et thermostat : dire que leur circuit n'est pas compté, au lieu de « conforme ».
-  5. Phrase fausse sur l'applique, détecteur sur le luminaire, « réserve comprise ».
+- Lot `electricite` : corrigé et réuni sur `main` local, pas encore publié. Reste :
+  - Établi en sombre : la pastille « 1 meuble » est blanche sur blanc.
+  - `volumeAt` ignore les murs : une prise de la salle d'eau voisine pourrait être jugée en volume 2 (lu, non essayé).
+  - Deux pièces de même nom sur deux niveaux se confondent dans les phrases du contrôle ; le CSV d'une maison porte le nom du niveau affiché.
+  - `catalogue.ts` ~251 classe encore l'arrière-cuisine en cuisine pour les meubles.
+  - Toucher une porte pose sur le mur percé, sans choisir le trumeau le plus proche du doigt. Viser un mur avec VoiceOver n'est pas possible.
 
 - Piste : une commode de 80 à 102 cm côté chambre, sur un mur rattaché à la cuisine, compte comme plan de travail (`roomOf(wall)`, aussi dans `WallElevation.tsx` ~807 et `scanStore.ts` ~8194).
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
@@ -91,6 +89,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À vérifier sur iPhone
 
+- Poser une prise au doigt sur un mur de cuisine chargé, près d'une porte et près d'un angle ; glisser et pincer pendant l'attente.
 - Un vrai appel pendant un tracé de murs, puis le glissé de retour pendant un tracé : les coins, puis les murs, sont-ils là ?
 - Pincement en 3D, sur la vraie maquette et dans « Décorer ».
 - Tout premier coin d'un tracé au doigt, en appui bref puis en glissant un peu.

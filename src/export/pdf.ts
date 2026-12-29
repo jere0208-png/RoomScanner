@@ -8473,7 +8473,8 @@ export function buildMaterialPdf(
     const surface = `${frM2(room.area)} m²`;
     const usageParlant =
       !!room.use && room.use !== room.room && room.use !== USE_LABEL.autre;
-    const usage = usageParlant ? `${room.use} · ${surface}` : surface;
+    // L'étage, quand la liste en compte plusieurs : deux « Chambre » ne se confondent pas.
+    const usage = [room.niveau, usageParlant ? room.use : '', surface].filter(Boolean).join(' · ');
     // L'usage suit la fin réelle du nom : à une place fixe, un nom long s'y
     // collait. Le nom se réduit s'il le faut, l'usage et la surface restent.
     const placeNom = w - largeurDuTexte(usage, 9) - 13;
