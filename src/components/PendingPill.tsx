@@ -46,7 +46,10 @@ export function EnAttente({
   mur,
   cible,
   onCancel,
+  haut,
 }: {
+  /** Où finit l'en-tête : le plan passe dessous, la consigne se pose après lui. */
+  haut: number;
   kind: FixtureKind | null;
   /** Appareil de plafond en attente : on touche la pièce, pas le mur. */
   plafond?: CeilingKind | null;
@@ -126,7 +129,7 @@ export function EnAttente({
     return () => boucle.stop();
   }, [souffle, reduit]);
   return (
-    <View style={styles.attente} pointerEvents="box-none">
+    <View style={[styles.attente, { top: haut }]} pointerEvents="box-none">
       {/* L'auréole qui bat : elle dit « en attente » sans écrire le mot. */}
       <Animated.View
         pointerEvents="none"
@@ -210,15 +213,13 @@ const getStyles = themedStyles((c: Palette) =>
 
       Il a fait les deux coins : en haut à droite il passait derrière les
       pastilles de calques, en bas il recouvrait la rangée d'outils, qui
-      occupe toute cette bande. La bonne place est en haut À GAUCHE — libre
-      dans les deux cas — et il s'arrête avant les pastilles du coin droit
-      (contrôle, sélecteur de vue) au lieu de passer dessous.
+      occupe toute cette bande. Il se tient juste sous l'en-tête, sur toute
+      la largeur : plus rien n'occupe les bords du plan.
     */
     attente: {
     position: 'absolute',
-    left: 10,
-    top: 10,
-    right: 96,
+    left: 12,
+    right: 12,
     zIndex: 5,
     flexDirection: 'row',
     alignItems: 'center',

@@ -230,3 +230,31 @@ describe('le bouton bleu et les retours', () => {
     expect(touche(t, '3D')).toBeDefined();
   });
 });
+
+describe('ce qui ne bouge pas, et ce qui ne se cache pas', () => {
+  it('2D/3D garde sa place à gauche, en lecture comme en édition ; les retours sont à droite', () => {
+    const t = monter();
+    const ordre = () =>
+      t.root
+        .findAll(estUneTouche)
+        .map((n) => String(n.props.accessibilityLabel))
+        .filter((l) => ['2D', '3D', 'Explorer', 'Mesurer', 'Annuler', 'Refaire'].includes(l));
+    expect(ordre().slice(-3)).toEqual(['2D', '3D', 'Explorer']);
+    presser(t, 'Édition');
+    expect(ordre()).toEqual(['2D', '3D', 'Mesurer', 'Annuler', 'Refaire']);
+  });
+
+  it('la consigne de pose se pose sous l’en-tête, jamais sous l’encoche', () => {
+    const t = monter();
+    presser(t, 'Édition');
+    presser(t, 'Note');
+    let n: TestRenderer.ReactTestInstance | null = t.root.findAll((x) => x.props.accessibilityLabel === 'Annuler la pose')[0];
+    let haut: number | undefined;
+    while (n && haut === undefined) {
+      haut = (StyleSheet.flatten(n.props?.style) as { top?: number } | undefined)?.top;
+      n = n.parent;
+    }
+    // L'en-tête : au moins 20 de marge du système, 4 d'air, 44 de hauteur.
+    expect(haut).toBeGreaterThanOrEqual(20 + 4 + 44 + 8);
+  });
+});

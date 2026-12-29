@@ -60,13 +60,14 @@ describe('la barre du bas', () => {
     }
   });
 
-  it('le nombre de calques allumés se lit, et VoiceOver le dit sans changer le nom du bouton', () => {
+  it('le nombre de calques allumés se dit à VoiceOver, sans pastille à l’écran', () => {
     const t = monter(<ToolPill icon="points" label="Afficher" active={false} compte={3} onPress={rien} />);
     const b = t.root.findByType(Presse);
     // « Toucher Afficher » (Commande vocale) doit le trouver.
     expect(b.props.accessibilityLabel).toBe('Afficher');
     expect(b.props.accessibilityValue).toEqual({ text: '3 allumés' });
-    expect(t.root.findAllByType(Text).some((n) => n.props.children === 3)).toBe(true);
+    // Permanente, elle se lisait comme une notification à côté du contrôle.
+    expect(t.root.findAllByType(Text).map((n) => n.props.children)).toEqual(['Afficher']);
   });
 });
 

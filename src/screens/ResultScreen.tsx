@@ -5895,9 +5895,10 @@ export function ResultScreen() {
           Enregistrer doit être au-dessus de tout autre bouton de la colonne,
           lorsqu'il est affiché ». L'icône seule, à sa demande : « les gens sont
           habitués à l'icône de sauvegarde », et le mot prenait trop de place.
+          Une carte ouverte le range : il montait d'un cran et cachait un mur.
         */}
-        {!capturing && !afficher && dirty && (!sEnregistreSeul || ecritureRatee) && (
-          <View style={[styles.editAnchor, { bottom: etageDuDessus }]} pointerEvents="box-none">
+        {!capturing && !afficher && !carteOuverte && dirty && (!sEnregistreSeul || ecritureRatee) && (
+          <View style={[styles.editAnchor, { bottom: ligneHaute }]} pointerEvents="box-none">
             <Presse
               style={styles.rondBleu}
               accessibilityRole="button"
@@ -5905,7 +5906,7 @@ export function ResultScreen() {
               accessibilityShowsLargeContentViewer
               accessibilityLargeContentTitle="Enregistrer"
               onPress={commitCurrent}>
-              <Svg width={22} height={22} viewBox="0 0 24 24">
+              <Svg width={26} height={26} viewBox="0 0 24 24">
                 <Trace d={SOLAIRES.save} fill="#FFFFFF" fillRule="evenodd" />
               </Svg>
             </Presse>
@@ -6002,13 +6003,14 @@ export function ResultScreen() {
 
         {/*
           LA LIGNE DE VUE, au-dessus de la barre — le regard qu'on porte sur
-          le relevé à gauche (plan ou maquette), ce qu'on y fait à droite. En
-          édition, les retours en arrière prennent la gauche, et « Mesurer »
-          y garde sa place : la barre est aux outils de pose.
+          le relevé à gauche (plan ou maquette), ce qu'on y fait à droite. Rien
+          ne change de côté : 2D/3D reste à gauche dans tous les modes, et les
+          retours en arrière au bord droit, carte ouverte ou non. « Mesurer »
+          y a sa place en édition : la barre est aux outils de pose.
         */}
         {!capturing && !carteOuverte && !afficher && (
           <View style={[styles.ligneDeVue, { bottom: ligneVue }]} pointerEvents="box-none">
-            {enEdition ? <RetoursEnArriere {...retours} /> : bascule2D3D}
+            {bascule2D3D}
             <View style={styles.pousse} pointerEvents="none" />
             {/*
               RECADRER — le plan droit et entier, d'un appui. Il ne paraît
@@ -6039,7 +6041,7 @@ export function ResultScreen() {
                     }}
                   />
                 )}
-                {bascule2D3D}
+                <RetoursEnArriere {...retours} />
               </>
             ) : vue === '2d' ? (
               /*
@@ -6909,6 +6911,7 @@ export function ResultScreen() {
             !!noteADeplacer) &&
           !capturing && (
             <EnAttente
+              haut={basTete + ECART_DOCK}
               kind={
                 pendingKind ??
                 (pendingLienMur
@@ -8035,6 +8038,7 @@ export function ResultScreen() {
       */}
       {recalage && (
         <RecalageBar
+          haut={basTete + ECART_DOCK}
           texte={`Glissez ${abregerNiveau(
             niveauCourant,
           )} sur le filigrane, puis finissez aux flèches`}

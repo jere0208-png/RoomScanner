@@ -93,17 +93,17 @@ export function SelectionMeublesBar({
     });
   return (
     <CarteDuMenu style={styles.bandeau}>
-      <View style={styles.bandeauEntete}>
+      <View style={[styles.bandeauEntete, local.entete]}>
         <IconeBandeau icone={SOLAIRES.selection} styles={styles} />
         <View style={styles.bandeauTexte}>
           <Text style={styles.bandeauTitre} numberOfLines={1}>
             {`${pluriel(n, 'meuble')} choisi${n > 1 ? 's' : ''}`}
           </Text>
           <Text style={[local.aide, { color: palette.inkSoft }]} numberOfLines={1}>
-            Touchez un meuble pour l’ajouter ou le retirer.
+            Touchez un meuble pour l’ajouter
           </Text>
         </View>
-        <View style={styles.bandeauGestes}>
+        <View style={[styles.bandeauGestes, local.gestes]}>
           {n >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.blue, aligner)}
           {n >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.blue, repartir)}
           {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.danger, onRetirer)}
@@ -123,4 +123,7 @@ export function SelectionMeublesBar({
 
 const local = StyleSheet.create({
   aide: { fontSize: 12 },
+  /* Les gestes ont leur ligne : à côté d'eux, le titre se coupait. */
+  entete: { flexWrap: 'wrap' },
+  gestes: { width: '100%', justifyContent: 'space-between' },
 });

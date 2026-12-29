@@ -302,31 +302,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   watermarkLogo: { width: 92, height: 59, opacity: 0.85 },
   watermarkText: { color: '#0B0D12', fontSize: 13, fontWeight: '600' },
   watermarkAccent: { color: c.blue },
-  /**
-   * La pastille d'attente : EN BAS À GAUCHE.
-   *
-   * En haut, elle passait derrière les pastilles d'outils — son texte
-   * disparaissait sous le bouton « Contrôle ». En bas à gauche, elle est
-   * seule, sous le pouce, et loin du bandeau de cotes qui occupe la droite.
-   */
-  // Bandeau d'attente (pose d'un appareil) : en haut, il ne gêne rien.
-  wallLengthBar: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: c.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    ...shadowCard,
-  },
-  wallLengthLabel: { color: c.inkFaint, fontSize: 12, fontWeight: '600', flex: 1 },
-  /** La sortie d'un mode, posée contre ce qu'il annonce — jamais ailleurs. */
-  wallLengthDone: { color: c.blue, fontSize: 13, fontWeight: '600' },
   // Le mur sélectionné : une seule ligne, au pied du plan, à côté du bouton
   // d'enregistrement. Elle dit l'essentiel et ne mange pas le dessin.
   // La précision en gris cède la place la première ; la cote, jamais.

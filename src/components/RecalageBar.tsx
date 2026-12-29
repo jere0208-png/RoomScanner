@@ -59,11 +59,14 @@ function Bouton({
 const MIROIR = { transform: [{ scaleX: -1 }] };
 
 export function RecalageBar({
+  haut,
   texte,
   onPas,
   onTourner,
   onTerminer,
 }: {
+  /** Où finit l'en-tête : la barre se pose dessous. */
+  haut: number;
   texte: string;
   /** Un centimètre dans l'axe de l'écran : (−1|0|1, −1|0|1). */
   onPas: (dx: number, dy: number) => void;
@@ -77,7 +80,7 @@ export function RecalageBar({
     <Bouton key={nom} nom={nom} d={d} couleur={c.ink} miroir={miroir} style={s.btn} onPas={f} />
   );
   return (
-    <View style={s.barre}>
+    <View style={[s.barre, { top: haut }]}>
       <View style={s.entete}>
         <Text style={s.texte} numberOfLines={2}>
           {texte}
@@ -107,9 +110,8 @@ const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     barre: {
       position: 'absolute',
-      top: 10,
-      left: 10,
-      right: 58,
+      left: 12,
+      right: 12,
       backgroundColor: c.surface,
       borderRadius: radius.md,
       paddingHorizontal: 12,

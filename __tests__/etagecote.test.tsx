@@ -120,7 +120,7 @@ describe('la barre de recalage', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(
-        <RecalageBar
+        <RecalageBar haut={100}
           texte="Glissez l’étage"
           onPas={(dx, dy) => pas.push([dx, dy])}
           onTourner={(s) => tours.push(s)}

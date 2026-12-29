@@ -2141,7 +2141,7 @@ describe('le bandeau d’attente', () => {
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => {
       tree = TestRenderer.create(
-        <EnAttente kind="prise" plafond={null} cible={null} onCancel={() => {}} />,
+        <EnAttente haut={120} kind="prise" plafond={null} cible={null} onCancel={() => {}} />,
       );
     });
     const bloc = tree.root.findAllByType(View).find((n) => {
@@ -2155,10 +2155,9 @@ describe('le bandeau d’attente', () => {
       bottom?: number;
       right?: number;
     };
-    expect(st.top).toBeDefined();
+    // Sous l'en-tête, dont l'écran lui dit la fin.
+    expect(st.top).toBe(120);
     expect(st.bottom).toBeUndefined();
-    // Et il s'arrête avant les pastilles du coin haut droit.
-    expect(st.right).toBeGreaterThanOrEqual(90);
     act(() => tree.unmount());
   });
 

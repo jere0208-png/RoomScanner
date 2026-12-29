@@ -10,7 +10,7 @@
  * qu'il contient. Cinq cases au plus, chacune sa part égale de la largeur.
  */
 import React from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { themedStyles, useTheme, type Palette } from '../theme';
 import { BackChevron } from './BackChevron';
 import { ECART_DOCK, H_DOCK } from './ToolPill';
@@ -66,6 +66,10 @@ export function PanneauAfficher({
 }) {
   const c = useTheme();
   const s = getStyles(c);
+  /* PETIT ÉCRAN (iPhone SE) : le panneau cachait le bas des pièces qu'on est
+     en train de régler. Des tuiles basses, et pas de titre — le bouton
+     « Afficher », allumé dessous, dit déjà la même chose. */
+  const petit = useWindowDimensions().height < 700;
   return (
     <>
       <Pressable
@@ -76,15 +80,20 @@ export function PanneauAfficher({
       />
       <Verre
         rayon={28}
-        style={[s.panneau, { bottom: bas + H_DOCK + ECART_DOCK }]}
+        style={[s.panneau, petit && s.panneauBas, { bottom: bas + H_DOCK + ECART_DOCK }]}
         onLayout={(e) => onHauteur?.(e.nativeEvent.layout.height)}
         testID="panneau-afficher"
+        accessibilityLabel={petit ? titre : undefined}
         accessibilityViewIsModal={false}>
         <View style={s.lecture} pointerEvents="none" />
-        <Text style={s.titre} accessibilityRole="header">
-          {titre}
-        </Text>
-        <View style={s.tuiles}>{tuiles}</View>
+        {!petit && (
+          <Text style={s.titre} accessibilityRole="header">
+            {titre}
+          </Text>
+        )}
+        <View style={s.tuiles}>
+          {petit ? tuiles.map((x) => React.cloneElement(x as React.ReactElement<{ basse?: boolean }>, { basse: true })) : tuiles}
+        </View>
         <Presse style={s.suite} echelle={1} accessibilityRole="button" accessibilityLabel={suite} onPress={onSuite}>
           <Text style={s.suiteTexte} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {suite}
@@ -111,6 +120,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingTop: 14,
       paddingBottom: 6,
     },
+    panneauBas: { paddingTop: 10 },
     /* On y lit des mots : le verre se trouble un peu plus que sous un bouton. */
     lecture: { ...StyleSheet.absoluteFill, borderRadius: 28, backgroundColor: c.surface, opacity: 0.55 },
     titre: { color: c.ink, fontSize: 16, fontWeight: '700', letterSpacing: -0.2, paddingHorizontal: 8, paddingBottom: 8 },

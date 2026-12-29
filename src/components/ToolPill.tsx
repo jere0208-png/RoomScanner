@@ -134,7 +134,8 @@ export function ToolPill({
    * qu'on ajoute ».
    */
   ajout?: boolean;
-  /** Combien de calques sont allumés derrière ce bouton. */
+  /** Combien de calques sont allumés derrière ce bouton : dit à VoiceOver
+   * seul. À l'écran, un chiffre permanent se lisait comme une notification. */
   compte?: number;
 }) {
   const c = useTheme();
@@ -168,13 +169,6 @@ export function ToolPill({
               </Svg>
             </View>
           ) : null}
-          {compte ? (
-            <View pointerEvents="none" style={styles.compte}>
-              <Text style={styles.compteTexte} allowFontScaling={false}>
-                {compte}
-              </Text>
-            </View>
-          ) : null}
         </View>
         <Text
           style={[styles.mot, { color: teinte }]}
@@ -200,12 +194,15 @@ export function TuileCalque({
   active,
   onPress,
   vide,
+  basse = false,
 }: {
   icon: ToolIcon;
   label: string;
   active: boolean;
   onPress: () => void;
   vide?: string | null;
+  /** Petit écran : une tuile moins haute, pour laisser voir le plan. */
+  basse?: boolean;
 }) {
   const c = useTheme();
   const styles = getStyles(c);
@@ -216,7 +213,7 @@ export function TuileCalque({
   return (
     <View style={styles.tuile} ref={cellule}>
       <Presse
-        style={[styles.tuileAppui, plein && styles.tuilePleine, eteint && styles.eteint]}
+        style={[styles.tuileAppui, basse && styles.tuileBasse, plein && styles.tuilePleine, eteint && styles.eteint]}
         accessibilityLabel={label}
         accessibilityHint={vide ?? undefined}
         accessibilityRole="button"
@@ -279,7 +276,7 @@ export function BoutonMode({
   indice?: string;
   /** On modifie : le pointillé court sur le bord du bouton. */
   encours?: boolean;
-  /** L'icône parle seule (la coche) ; le mot reste pour VoiceOver et la loupe. */
+  /** Une coche seule, sans mot ; il reste pour VoiceOver et la loupe. */
   sansMot?: boolean;
   onPress: () => void;
 }) {
@@ -342,9 +339,17 @@ export function BoutonMode({
           </Svg>
         </View>
       )}
-      <Svg width={sansMot ? 30 : 22} height={sansMot ? 30 : 22} viewBox="0 0 24 24">
-        <Path d={SOLAIRES[icon]} fill="#FFFFFF" fillRule="evenodd" />
-      </Svg>
+      {sansMot ? (
+        /* Seule, la coche porte tout : au trait, épaisse, plus forte que le
+           pointillé qui l'entoure. */
+        <Svg width={30} height={30} viewBox="0 0 24 24">
+          <Path d={SOLAIRES.coche} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      ) : (
+        <Svg width={22} height={22} viewBox="0 0 24 24">
+          <Path d={SOLAIRES[icon]} fill="#FFFFFF" fillRule="evenodd" />
+        </Svg>
+      )}
       {!sansMot && (
         <Text
           style={[styles.mot, styles.motMode]}
@@ -384,19 +389,6 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    compte: {
-      position: 'absolute',
-      top: -5,
-      right: -12,
-      minWidth: 16,
-      height: 16,
-      paddingHorizontal: 4,
-      borderRadius: 8,
-      backgroundColor: c.blue,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    compteTexte: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700' },
     tuile: { width: '33.333%', padding: 4 },
     tuileAppui: {
       height: 68,
@@ -407,6 +399,7 @@ const getStyles = themedStyles((c: Palette) =>
       gap: 5,
       backgroundColor: estSombre(c) ? 'rgba(255,255,255,0.09)' : 'rgba(11,13,18,0.055)',
     },
+    tuileBasse: { height: 56, gap: 3 },
     tuilePleine: { backgroundColor: c.blue },
     tuileMot: { fontSize: 13, fontWeight: '600' },
     mode: {
