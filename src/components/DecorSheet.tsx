@@ -988,7 +988,7 @@ export function DecorSheet({
             {piece && onglet === 'meubles' && (
               meubles.length === 0 || !meuble ? (
                 <Text style={[s.vide, s.videMeubles]}>
-                  {'Aucun meuble dans cette pièce. Ajoutez-en avec «\u00A0Meubler\u00A0», en bas de l’écran.'}
+                  {'Aucun meuble dans cette pièce. Fermez, puis touchez «\u00A0Meubler\u00A0».'}
                 </Text>
               ) : (
                 <>
@@ -1154,12 +1154,12 @@ const getStyles = themedStyles((c: Palette) =>
     legendePhotoAmbiance: { color: c.inkSoft, fontSize: 12.5, fontWeight: '600', marginTop: 1 },
     logoPhoto: {
       position: 'absolute',
-      bottom: 10,
+      bottom: 8,
       right: 10,
       backgroundColor: 'rgba(255,255,255,0.88)',
       borderRadius: 9,
       paddingHorizontal: 8,
-      paddingVertical: 4,
+      paddingVertical: 0,
     },
     logoPhotoImage: { width: 72, height: 46, opacity: 0.85 },
     prete: {
