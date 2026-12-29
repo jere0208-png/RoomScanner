@@ -13,19 +13,17 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-**À faire à la demande du patron**, avant toute autre nouveauté : lot `sans-devis`, en cours. Le lot `scan-leger` (plus de pose pendant le scan) est réuni sur `main` local, pas encore publié. Les données de devis déjà enregistrées dans les plans se conservent sans être montrées.
+Tour 1 fini et livré. Prochain : tour 2, complet, en commençant par ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026).
 
-Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en cours.
+Restes connus du tour 1 :
 
-La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
-
-- Lot `travail` (robustesse 1 à 9, et le nom qui suit les pièces) : corrigé et réuni sur `main` local, pas encore publié. Reste : une pièce typée par ses meubles puis renommée « Salle de bains » compte encore comme pièce principale (`defaultName` lit le type avant le nom, `roomUse` l'inverse) ; un tracé dans l'exemple se perd si l'app est tuée (choix existant).
+- Lot `travail` (robustesse 1 à 9, et le nom qui suit les pièces) : livré. Reste : une pièce typée par ses meubles puis renommée « Salle de bains » compte encore comme pièce principale (`defaultName` lit le type avant le nom, `roomUse` l'inverse) ; un tracé dans l'exemple se perd si l'app est tuée (choix existant).
 
 - Documents et simplicité, contredits :
-  - lot `documents` : corrigé et réuni sur `main` local, pas encore publié. Reste : sur certains plans équipés, la légende touche encore la cote du bas (28 tailles sur 400 essayées) ; le cartouche coupe les très longs noms ; les textes d'appareils du DXF tourné ont un petit décalage.
+  - lot `documents` : livré. Reste : sur certains plans équipés, la légende touche encore la cote du bas (28 tailles sur 400 essayées) ; le cartouche coupe les très longs noms ; les textes d'appareils du DXF tourné ont un petit décalage.
 - Vu, sans correctif : sur un plan très chargé au 1:75, le repère d'une porte s'imprime sur le nom d'un WC de 1,2 m² (essai de pénalité sans effet).
 
-- Lot `electricite` : corrigé et réuni sur `main` local, pas encore publié. Reste :
+- Lot `electricite` : livré. Reste :
   - Établi en sombre : la pastille « 1 meuble » est blanche sur blanc.
   - `volumeAt` ignore les murs : une prise de la salle d'eau voisine pourrait être jugée en volume 2 (lu, non essayé).
   - Deux pièces de même nom sur deux niveaux se confondent dans les phrases du contrôle ; le CSV d'une maison porte le nom du niveau affiché.
@@ -54,6 +52,11 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## Corrigé
 
+- 29/12/2026, tour 1, vague 2, et l'allègement demandé par le patron :
+  - Retirés : le devis (écrans, magasin, gammes, prix, PDF ; les chiffrages enregistrés restent dans les plans, `donneesdevisgardees`) et la pose d'appareils pendant le scan (`scansanspose`).
+  - Travail perdu : reprise puis « Annuler », « Retour » pendant un tracé, tracé après fermeture, reprise du compte coupée, étage écrit tout de suite, plan d'une version plus récente.
+  - Électricité : règles par face de mur, pose sur un mur équipé ou percé, volumes, volet et thermostat, détecteur, liste de toute la maison.
+  - Documents : noms longs, légende, vue 3D de garde, DXF tourné, étage dans la liste, date à l'accueil, noms avant l'envoi.
 - 29/12/2026, tour 1, vague 1 :
   - Scan : coin ouvert à l'étage et en complétant, décrochés de 6 à 16 cm, étage d'équerre, nom des placards, astuce traversante, longueur tapée après un T (`coinouvertetage`, `petitdecroche`, `etagedequerre`, `placardetage`, `astucequipasse`, `longueurapresunt`).
   - Plan 2D : premier coin du tracé, une seule cote par mur choisi, retour de mur, pivot à deux doigts, barre du tracé, bandeau Mesurer, aides du menu, porte gênée, pièces trop petites.
@@ -65,7 +68,8 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À décider par le patron
 
-- Électricité, effet mesuré sur l'exemple (3 827,66 € TTC, 9 circuits) :
+- Le relevé quotidien des prix (`.github/workflows/releve-prix.yml`) ne sert plus qu'aux versions déjà installées : l'arrêter ?
+- Électricité, effet mesuré sur l'exemple avant le retrait du devis (3 827,66 € TTC, 9 circuits) :
   - deux circuits d'éclairage au moins au-delà de 35 m² : +1 disjoncteur, +20,61 € ;
   - une prise double compte pour deux socles (amendement A5) : rien sur l'exemple, +2 disjoncteurs et +53,61 € avec dix doubles de plus ; adoucit aussi le nombre de socles exigés par pièce ;
   - spots par tranche de 300 VA : aucune source trouvée ; −53,60 € avec dix spots au séjour ;
@@ -86,6 +90,10 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 - Un premier PDF complet offert ?
 - Scan mis en pause, puis assemblage refusé par l'iPhone : seule la dernière partie est livrée, sans un mot (Swift, `RoomScanManager.swift` vers 1127, 807, 1034, 964 ; sous iOS 16, toute pause). Tout livrer bout à bout avec un avertissement, ou prévenir seulement ?
 - Quelques cotes du PDF se lisent à l'axe au lieu du nu sur un relevé bruité (1,46 pour 1,43) : la cause touche au découpage des faces, réglage protégé. Y toucher ?
+
+## À nettoyer un jour
+
+- `RoomScanTarifPro.swift` et sa déclaration dans `RoomScan.m` ne sont plus appelés (tarif du professionnel, parti avec le devis).
 
 ## À vérifier sur iPhone
 
