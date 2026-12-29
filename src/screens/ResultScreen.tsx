@@ -152,13 +152,10 @@ import {
 } from '../geometry/floorplan';
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
-import { chiffrerLePlan } from '../geometry/devisplan';
+import { chiffrerLePlan, constatsDuLogement, listeDuLogement } from '../geometry/devisplan';
 import { fixtureMarks } from '../geometry/schema';
 import {
-  volumeAt,
-  volumeVerdict,
   wetZones,
-  type VolumeVerdict,
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
 import { frCategory, meridienneDe } from '../geometry/furniture';
@@ -176,13 +173,13 @@ import {
   checkElectrical,
   planCircuits,
   priseDeCuisine,
-  roomUse,
   plansDeTravailParMur,
   logementEntier,
   constatsDePose,
   fixturePlacement,
   avecEauRelevee,
   materialList,
+  volumesDesAppareils,
   roomInputsOf,
   wallToRooms,
 } from '../geometry/nfc15100';
@@ -195,8 +192,6 @@ import { buildDxf, dxfFilename } from '../export/dxf';
 import {
   FIXTURES,
   COMMANDES_MURALES,
-  faceX,
-  facePoint,
   interiorSide,
   wallFace,
   type Fixture,
@@ -2074,6 +2069,63 @@ export function ResultScreen() {
   };
 
   /**
+   * UNE MAISON N'A QU'UN TABLEAU : sa liste compte tous les niveaux, par la
+   * même fonction que le devis. Faite pour le seul niveau affiché, celle de
+   * l'étage commandait un second coffret et ses différentiels.
+   */
+  const listeDeLaMaison = () => {
+    const t = useScanStore.getState();
+    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings);
+    const niveauDeLaPiece = new Map(t.rooms.map((r) => [r.id, niveauDe(r)]));
+    const rang = (id?: string) => niveauDeLaPiece.get(id ?? '') ?? 0;
+    return {
+      liste: {
+        ...liste,
+        // De bas en haut, et chaque pièce dit son étage : deux « Chambre » ne se confondent pas.
+        rooms: [...liste.rooms]
+          .sort((a, b) => rang(a.id) - rang(b.id))
+          .map((r) => ({ ...r, niveau: nomDuNiveau(rang(r.id)) })),
+        issues: constatsDuLogement(t),
+      },
+      pull,
+      buy: buyingList(pull, t.fixtures, t.ceiling, t.openings),
+      chutes: chutes ?? [],
+    };
+  };
+
+  /** La même liste pour un logement d'un seul niveau, tirée de ce que l'écran a déjà calculé. */
+  const listeDuNiveau = () => {
+    const liste = materialList(
+      avecEauRelevee(roomInputs, objects),
+      fixtures,
+      wallRooms,
+      placement,
+      cheminements?.parCircuit,
+      ceiling,
+      { worktops: wallWorktops, logement },
+    );
+    // Les constats de pose rejoignent la conformité du document.
+    liste.issues.push(...constatsDePose(walls, openings, roomInputs, fixtures));
+    /*
+      ET LES VOLUMES DE LA SALLE D'EAU — revue « Nadia » : l'écran signalait
+      « Prise 16 A en volume 2 : interdit », la liste du matériel imprimait
+      « Aucun écart relevé ». Ce que le contrôle a vu part avec elle.
+    */
+    liste.issues.push(...elecIssues.filter((x) => x.code === 'volumes' && x.fixtureId && x.severity === 'alerte'));
+    // Le tirage et la commande : ce qu'un patron lit avant le reste.
+    const pull = pullSchedule(
+      liste.circuits,
+      cheminements?.metre,
+      cheminements?.approx,
+      // L'appareillage donne le NOMBRE DE CONDUCTEURS, et c'est lui qui
+      // decide du diametre — releve du patron : « les diametres
+      // recommandes pour chaque tirage selon nombre de fils aux normes ».
+      fixtures,
+    );
+    return { liste, pull, buy: buyingList(pull, fixtures, ceiling, openings), chutes: cheminements?.chutes ?? [] };
+  };
+
+  /**
    * La liste du matériel : ce qu'on envoie à un client ou à un fournisseur.
    * Elle sort du même relevé que le plan — pièces, appareils, circuits — et
    * n'a donc rien à ressaisir.
@@ -2083,36 +2135,10 @@ export function ResultScreen() {
        `exportOuvert`. */
     if (!exportOuvert('la liste du matériel')) return;
     try {
-      const list = materialList(
-        avecEauRelevee(roomInputs, objects),
-        fixtures,
-        wallRooms,
-        placement,
-        cheminements?.parCircuit,
-        ceiling,
-        { worktops: wallWorktops, logement },
-      );
-      // Les constats de pose rejoignent la conformité du document.
-      list.issues.push(...constatsDePose(walls, openings, roomInputs, fixtures));
-      /*
-        ET LES VOLUMES DE LA SALLE D'EAU — revue « Nadia » : l'écran signalait
-        « Prise 16 A en volume 2 : interdit », la liste du matériel imprimait
-        « Aucun écart relevé ». Ce que le contrôle a vu part avec elle.
-      */
-      list.issues.push(...elecIssues.filter((x) => x.code === 'volumes' && x.fixtureId && x.severity === 'alerte'));
+      const { liste: list, pull, buy, chutes } = niveaux.length > 1 ? listeDeLaMaison() : listeDuNiveau();
       // Et la chute de tension de chaque circuit trop long.
-      list.issues.push(...constatsDeChute(cheminements?.chutes ?? []));
-      // Le tirage et la commande : ce qu'un patron lit avant le reste.
-      const pull = pullSchedule(
-        list.circuits,
-        cheminements?.metre,
-        cheminements?.approx,
-        // L'appareillage donne le NOMBRE DE CONDUCTEURS, et c'est lui qui
-        // decide du diametre — releve du patron : « les diametres
-        // recommandes pour chaque tirage selon nombre de fils aux normes ».
-        fixtures,
-      );
-      const tirage = { pull, buy: buyingList(pull, fixtures, ceiling, openings) };
+      list.issues.push(...constatsDeChute(chutes));
+      const tirage = { pull, buy };
       // L'entreprise et le client au cartouche, comme le dossier et le devis.
       const ent = entrepriseAImprimer(useEntreprise.getState());
       const { client: pour, address: chez } = useScanStore.getState();
@@ -2141,19 +2167,21 @@ export function ResultScreen() {
        `exportOuvert`. */
     if (!exportOuvert('le tableur')) return;
     try {
-      const list = materialList(
-        avecEauRelevee(roomInputs, objects),
-        fixtures,
-        wallRooms,
-        placement,
-        cheminements?.parCircuit,
-        ceiling,
-        { worktops: wallWorktops, logement },
-      );
       // Le CSV chiffre AUSSI les constats : mêmes yeux que le PDF.
-      list.issues.push(...constatsDePose(walls, openings, roomInputs, fixtures));
-      list.issues.push(...elecIssues.filter((x) => x.code === 'volumes' && x.fixtureId && x.severity === 'alerte'));
-      list.issues.push(...constatsDeChute(cheminements?.chutes ?? []));
+      const { liste: list, buy, chutes } = listeDuNiveau();
+      /*
+        CIRCUITS, TABLEAU ET BORDEREAU SONT CEUX DE LA MAISON : un seul coffret
+        pour tous les niveaux. Le métré et l'appareillage, eux, restent ceux du
+        niveau affiché, qui donne son nom au fichier.
+      */
+      const maison = modeElec && niveaux.length > 1 ? listeDeLaMaison() : null;
+      if (maison) {
+        list.circuits = maison.liste.circuits;
+        list.differentials = maison.liste.differentials;
+        list.board = maison.liste.board;
+      }
+      // Les chutes nomment des circuits : ceux qu'on vient de lister.
+      list.issues.push(...constatsDeChute(maison ? maison.chutes : chutes));
       const metre: RoomMetre[] = parts.map((p) => {
         const nom = rooms.find((r) => r.id === p.roomId)?.name;
         // Le périmètre se prend sur le CONTOUR, pas sur la somme des murs :
@@ -2199,14 +2227,8 @@ export function ResultScreen() {
             ? { achats: a, cout: reglages.avecPrix ? coutDesAchats(a, reglages.prix) : null }
             : null,
           // Le bordereau, ruban LED compris (revue « Fatou »).
-          modeElec
-            ? buyingList(
-                pullSchedule(list.circuits, cheminements?.metre, cheminements?.approx, fixtures),
-                fixtures,
-                ceiling,
-                openings,
-              )
-            : null,
+          modeElec ? (maison ? maison.buy : buy) : null,
+          !!maison,
         ),
         // Un niveau parmi plusieurs se dit dans le nom (revue « Sébastien » :
         // les deux niveaux sortaient sous le même nom de fichier) — écrit
@@ -3074,25 +3096,10 @@ export function ResultScreen() {
   /** Combien de zones humides le relevé porte : le calque en dépend. */
   const zonesHumides = useMemo(() => wetZones(objects, solDesMurs(walls)).length, [objects, walls]);
 
-  const volumes = useMemo(() => {
-    const zones = wetZones(fige.objects, solDesMurs(fige.walls));
-    const out = new Map<string, VolumeVerdict>();
-    if (zones.length === 0) return out;
-    const quads = wallQuadsOf(fige.walls);
-    const murs = new Map(fige.walls.map((w) => [w.id, w]));
-    for (const f of fige.fixtures) {
-      const w = murs.get(f.wallId);
-      if (!w) continue;
-      const piece = fige.rooms.find((r) => r.id === fige.placement.get(f.id));
-      if (roomUse(piece?.name ?? '', piece?.kind) !== 'sdb') continue;
-      const face = wallFace(w, quads.get(w.id), f.side);
-      const p = facePoint(face, faceX(face, f.along), 0.05);
-      const v = volumeAt({ x: p.x, z: p.z }, f.height, zones);
-      if (v === null) continue;
-      out.set(f.id, volumeVerdict(f.kind, v));
-    }
-    return out;
-  }, [fige.objects, fige.walls, fige.fixtures, fige.rooms, fige.placement]);
+  const volumes = useMemo(
+    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects),
+    [fige.objects, fige.walls, fige.fixtures, fige.rooms, fige.placement],
+  );
 
   /**
    * Les constats, calculés UNE fois par changement de plan.

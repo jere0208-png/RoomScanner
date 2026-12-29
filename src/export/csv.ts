@@ -111,7 +111,10 @@ export function buildMetreCsv(
    * Le même que la liste du matériel en PDF (`buyingList`).
    */
   bordereau?: BuyRow[] | null,
+  /** Circuits, tableau et bordereau valent pour TOUS les niveaux : leur titre le dit. */
+  touteLaMaison = false,
 ): string {
+  const portee = touteLaMaison ? ' — TOUTE LA MAISON' : '';
   const out: string[] = [];
   const section = (titre: string, entete: string[]) => {
     if (out.length > 0) out.push('');
@@ -205,7 +208,7 @@ export function buildMetreCsv(
   }
 
   // -------------------------------------------------------------- circuits
-  section('CIRCUITS', [
+  section(`CIRCUITS${portee}`, [
     'Circuit',
     'Nature',
     'Points',
@@ -233,7 +236,7 @@ export function buildMetreCsv(
   }
 
   // -------------------------------------------------------- différentiels
-  section('INTERRUPTEURS DIFFÉRENTIELS', [
+  section(`INTERRUPTEURS DIFFÉRENTIELS${portee}`, [
     'Appareil',
     'Type',
     'Calibre (A)',
@@ -246,7 +249,7 @@ export function buildMetreCsv(
   }
 
   // -------------------------------------------------------------- tableau
-  section('TABLEAU', ['Désignation', 'Quantité']);
+  section(`TABLEAU${portee}`, ['Désignation', 'Quantité']);
   // Quantité zéro = un total (le câble en mètres), pas un article : la
   // cellule reste vide plutôt que d'écrire un « 0 » qui s'additionnerait.
   for (const b of list.board) {
@@ -255,7 +258,7 @@ export function buildMetreCsv(
 
   // ------------------------------------------------------------ bordereau
   if (bordereau && bordereau.length > 0) {
-    section('BORDEREAU', ['Rayon', 'Article', 'Précision', 'Quantité', 'Unité', 'D’où sort la quantité']);
+    section(`BORDEREAU${portee}`, ['Rayon', 'Article', 'Précision', 'Quantité', 'Unité', 'D’où sort la quantité']);
     for (const b of bordereau) {
       out.push(ligne([b.family, b.label, b.spec ?? '', b.quantity, b.unit, b.note ?? '']));
     }
