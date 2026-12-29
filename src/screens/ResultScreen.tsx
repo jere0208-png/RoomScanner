@@ -205,7 +205,7 @@ import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDePiece
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
-import { EnAttente } from '../components/PendingPill';
+import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
   CEILINGS,
   spreadPoints,
@@ -511,11 +511,6 @@ export function ResultScreen() {
   const ligneOutils = Math.max(marges.bottom - 6, 12);
   const ligneVue = ligneOutils + H_DOCK + ECART_DOCK;
   const ligneHaute = ligneVue + H_VERRE + ECART_DOCK;
-  /** L'air où le plan se cadre : entre l'en-tête et la ligne de vue. */
-  const margesDuPlan = useMemo(
-    () => ({ haut: basTete + 10, bas: ligneHaute }),
-    [basTete, ligneHaute],
-  );
   const tousLesMurs = useScanStore((s) => s.walls);
   const tousLesMeubles = useScanStore((s) => s.objects);
   const scanName = useScanStore((s) => s.scanName);
@@ -632,6 +627,15 @@ export function ResultScreen() {
     // Le niveau qu'on dessine existe avant sa première pièce : la pastille le montre.
     return ns.includes(niveauCourant) ? ns : [...ns, niveauCourant].sort((a, b) => b - a);
   }, [tousLesMurs, toutesLesPieces, niveauCourant]);
+  /**
+   * L'air où le plan se cadre : entre l'en-tête et la ligne de vue — ou la
+   * rangée des niveaux, posée au-dessus, qui cachait un coin de la maison.
+   */
+  const aPlusieursNiveaux = niveaux.length > 1;
+  const margesDuPlan = useMemo(
+    () => ({ haut: basTete + 10, bas: ligneHaute + (aPlusieursNiveaux ? H_VERRE + ECART_DOCK : 0) }),
+    [basTete, ligneHaute, aPlusieursNiveaux],
+  );
   /*
     LE FILIGRANE DU NIVEAU DU DESSOUS.
 
@@ -3319,11 +3323,29 @@ export function ResultScreen() {
     accroche. En quittant le plan, elles retournent en bas.
   */
   const rangeeDuHaut = useRef<View>(null);
+  /* Une chose attend qu'on touche le plan : la consigne est affichée. */
+  const poseArmee =
+    vue === '2d' &&
+    !capturing &&
+    !!(
+      pendingKind ||
+      pendingCeiling ||
+      pendingSpots ||
+      pendingLink ||
+      pendingLienMur ||
+      // Un mur qu'on va poser s'arme comme le reste, et se décommande là.
+      posesMur ||
+      // La note aussi : voir `EnAttente`.
+      pendingNote ||
+      noteADeplacer
+    );
+  // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
+  const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
   const ancrerLesAstuces = useCallback(() => {
     rangeeDuHaut.current?.measureInWindow((_x, y, _l, h) => {
-      if (h > 0) useAstuce.getState().ancrer(y + h);
+      if (h > 0) useAstuce.getState().ancrer(y + h + sousLaConsigne);
     });
-  }, []);
+  }, [sousLaConsigne]);
   useEffect(() => {
     if (capturing) useAstuce.getState().ancrer(null);
     else ancrerLesAstuces();
@@ -5120,6 +5142,7 @@ export function ResultScreen() {
           accessibilityLabel={[scanName, ...metrics.map((m) => libelleDeMesure(m.value, m.label)), ...(majTexte ? [majTexte] : [])].join(', ')}
           accessibilityHint="Options du plan"
           onPress={menuDuScan}>
+          <View style={styles.voileDuTitre}>
           <Text
             style={styles.nomDuPlan}
             numberOfLines={1}
@@ -5138,6 +5161,7 @@ export function ResultScreen() {
               {chiffres}
             </Text>
           ) : null}
+          </View>
         </TouchableOpacity>
         {/*
           LE CONTRÔLE NE PARLE QU'À L'ÉLECTRICIEN : un verdict NF C 15-100
@@ -5230,6 +5254,7 @@ export function ResultScreen() {
           <FloorplanEditor
             vueInitiale={vuePlanRef.current}
             marges={capturing ? undefined : margesDuPlan}
+            consigne={poseArmee ? H_CONSIGNE : 0}
             onView={memoriserVuePlan}
             onRecadreur={poserLeRecadreur}
             /* De quoi lâcher un meuble du catalogue à l'endroit du doigt. */
@@ -6905,20 +6930,7 @@ export function ResultScreen() {
             />
           )}
 
-        {vue === '2d' &&
-          (pendingKind ||
-            pendingCeiling ||
-            pendingSpots ||
-            pendingLink ||
-            pendingLienMur ||
-            /* Un mur qu'on va poser s'arme comme le reste, et le dit comme
-               le reste — c'est aussi par là qu'on se décommande. */
-            !!posesMur ||
-            // La note s'arme comme le reste : elle doit le dire comme le
-            // reste. Voir `EnAttente`.
-            pendingNote ||
-            !!noteADeplacer) &&
-          !capturing && (
+        {poseArmee && (
             <EnAttente
               haut={basTete + ECART_DOCK}
               kind={

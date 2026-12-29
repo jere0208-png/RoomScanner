@@ -196,7 +196,7 @@ export function AddRoomSheet({
               )}
               {faute?.proposition ? (
                 <Pressable
-                  style={[styles.modalGhost, { marginTop: 8, alignSelf: 'flex-start' }]}
+                  style={[styles.modalGhost, { flex: 0, marginTop: 8, paddingHorizontal: 14, alignSelf: 'flex-start' }]}
                   accessibilityRole="button"
                   accessibilityLabel={`Utiliser ${faute.proposition} m`}
                   onPress={() => {

@@ -39,6 +39,9 @@ import { CloseCross } from './CloseCross';
  * nom, une croix pour reposer. Elle respire lentement — c'est l'attente
  * elle-même qui se voit, sans un mot de plus.
  */
+/** Ce que la consigne prend sous l'en-tête : sa hauteur et l'air dessous (pt). */
+export const H_CONSIGNE = 56;
+
 export function EnAttente({
   kind,
   plafond,

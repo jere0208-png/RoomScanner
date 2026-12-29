@@ -160,7 +160,7 @@ export function RoomBar({
           2,
         )} × ${fr(extent.depth, 2)} m`
       : `${fr(extent.width, 2)} × ${fr(extent.depth, 2)} m`
-  }  ·  H ${fr(hauteur, 2)} m`;
+  }  ·  H\u00a0${fr(hauteur, 2)}\u00a0m`;
 
   return (
     <CarteDuMenu style={styles.bandeau}>
@@ -187,7 +187,7 @@ export function RoomBar({
           */}
           {room.neuve && (
             <Text style={styles.roomNeuve} numberOfLines={1}>
-              Poussez-la du doigt · tirez ses côtés
+              Poussez-la · tirez ses côtés
             </Text>
           )}
         </View>
