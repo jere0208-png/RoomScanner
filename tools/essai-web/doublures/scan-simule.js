@@ -46,7 +46,6 @@ export function scanner(bus, q) {
       if (cas === 'echec' && n === 4) { clearInterval(minuterie); bus.dire('onScanError', { message: 'Le suivi a été perdu.' }); }
     }, 700);
   };
-  const oui = async () => true;
   return {
     isSupported: async () => cas !== 'absent',
     cameraStatus: async () => (cas === 'refus' ? 'denied' : 'granted'), requestCamera: async () => cas !== 'refus',
@@ -54,6 +53,6 @@ export function scanner(bus, q) {
     pauseRoomScan() { pause = true; }, resumeRoomScan() { pause = false; }, abandonRoomScan() { clearInterval(minuterie); },
     stopRoomScan: async () => { clearInterval(minuterie); await new Promise((f) => setTimeout(f, 900)); const r = releve(cas);
       return { ...r, modelPath: '', passages: 1, energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
-    setTorch: async (on) => on, poserAuViseur: async () => false, configurerPose: oui, choisirAuViseur() {}, retirerDerniereAncre: async () => false,
+    setTorch: async (on) => on,
   };
 }

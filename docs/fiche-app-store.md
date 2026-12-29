@@ -67,7 +67,7 @@ PARTAGEZ
 • Plan DXF en calques pour l'architecte, modèle 3D OBJ pour Blender, métré CSV pour Excel, image de la vue.
 
 ET SI VOUS ÊTES ÉLECTRICIEN
-Un interrupteur, et EchoPlan devient votre outil de relevé : prises, interrupteurs et points lumineux posés sur le plan ou visés pendant le scan, contrôle NF C 15-100 pièce par pièce, circuits et gaines, tableau existant, liste du matériel et devis aux prix relevés en magasin. Le mode se coupe aussi simplement : il masque, il n'efface rien.
+Un interrupteur, et EchoPlan devient votre outil de relevé : prises, interrupteurs et points lumineux posés sur le plan, contrôle NF C 15-100 pièce par pièce, circuits et gaines, tableau existant, liste du matériel et devis aux prix relevés en magasin. Le mode se coupe aussi simplement : il masque, il n'efface rien.
 
 GRATUIT POUR COMMENCER
 Scanner, mesurer, meubler, explorer en 3D et savoir ce qu'il faut acheter : gratuit, sans limite de logements ni d'étages. L'abonnement EchoPlan Pro sert à envoyer vos plans — PDF coté, DXF pour l'architecte, modèle 3D, métré CSV, liste du matériel —, à les sauvegarder en ligne et, pour les électriciens, à chiffrer le devis aux prix du magasin. 4,90 € par mois ou 49 € par an, sans engagement.

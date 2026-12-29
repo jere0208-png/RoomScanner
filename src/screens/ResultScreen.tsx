@@ -4629,8 +4629,8 @@ export function ResultScreen() {
 
   /*
     LES CIRCUITS DES APPAREILS, POSÉS D'UN APPUI — derrière chaque appareil,
-    sur son mur, à sa hauteur : `ancrerElec` les rattache comme une pose au
-    viseur, et ils entrent au plan comme ceux de « Normes auto ».
+    sur son mur, à sa hauteur : `ancrerElec` les rattache, et ils entrent au
+    plan comme ceux de « Normes auto ».
   */
   const poserLesCircuits = (cs: CircuitConseille[]) => {
     const ancres = cs
@@ -8332,7 +8332,6 @@ export function ResultScreen() {
         // Une fenêtre à la fois : le choix attend que le bilan soit refermé.
         visible={!!arrivage && !capturing && !rienACocher && !bilan}
         meubles={arrivage?.meubles ?? 0}
-        posesViseur={arrivage?.posesViseur ?? 0}
         elec={modeElec}
         onValider={validerArrivage}
         // Fermer sans valider : les meubles restent (ils sont déjà là),

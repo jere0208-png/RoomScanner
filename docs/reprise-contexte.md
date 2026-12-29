@@ -242,9 +242,8 @@ de documents, photo ou fichier PDF/image.
 
 ## Il faut une compilation EAS pour voir
 
-L'**écran de lancement** (storyboard natif), les **icônes redessinées**, et la
-pose au viseur qui renvoie la cote relevée. Tout le reste arrive par
-rechargement JS.
+L'**écran de lancement** (storyboard natif) et les **icônes redessinées**. Tout
+le reste arrive par rechargement JS.
 
 ## Ce qui n'est pas du code et n'attend que toi
 
@@ -282,7 +281,6 @@ Dans le genre « la maquette devient un banc d'essai » :
   les spots. Asymétrie assumée, à trancher.
 - Le calque du plafond reste allumé par défaut : à garder ou non.
 - Appliquer la correction des couleurs aux plans DÉJÀ enregistrés ?
-- Viseur : aimanter une prise visée loin de tout palier (garde-fou 45 cm) ?
 - App Store Connect : créer `echoplan.pro.mensuel` et `echoplan.pro.annuel`,
   confirmer le tarif annuel (49 €/an).
 - L'illustration « Image » de la feuille d'export : cadre ou appareil photo.

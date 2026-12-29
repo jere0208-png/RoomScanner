@@ -198,109 +198,36 @@ Les deux sorties ne se ressemblent donc plus, et c'est voulu : elles étaient
 voisines, donc de même gabarit ; elles sont maintenant séparées par ce
 qu'elles font.
 
-### L'élec se pose PENDANT le scan, au viseur
+### L'élec se pose sur le plan, plus pendant le scan
 
-Relevé du chantier : « pendant un scan, permet d'ajouter manuellement des
-PC, inter, point lumineux. Le scan crée aussi un plafond, où l'on peut
-placer aussi les points lumineux plafond. Ça permettrait lors d'un devis de
-quantifier les éléments et leur placement — on mémorise l'emplacement avec
-un viseur au centre (un carré), dans lequel on peut placer des éléments élec
-(bouton placé sur le côté proprement). »
+Demande du patron : « supprime la possibilité d'ajouter des éléments élec lors
+d'un scan ; on essaye d'alléger l'application pour la rendre aussi plus
+ludique ». On visait une prise ou un point lumineux tout en balayant la pièce :
+une pastille « Poser », un rail de onze produits, un viseur, un guide. Tout
+cela est parti. **Le scan ne fait plus que scanner**, et son écran est le même
+avec ou sans le mode Électricité.
 
-C'est le bon moment pour le faire, et c'est même le seul : on est DEVANT le
-mur, on voit la boîte existante, on sait où passera la nouvelle. Viser au
-centre de l'écran vaut mieux que replacer de mémoire, une heure plus tard,
-sur un plan — et le devis se chiffre en sortant du logement.
+L'électricité vient juste après, là où l'on voit ce qu'on fait : à la fin du
+scan, la ligne « Électricité proposée aux normes » ; sur le plan, au doigt, ou
+par « Normes auto ».
 
-**Un carré au centre, des boutons sur le côté.** Le viseur est fait de
-quatre coins, pas d'un cadre plein : on doit VOIR le mur qu'on vise. Les
-boutons (PC, INT, LUM) tiennent une colonne contre le bord droit — hors du
-chemin du pouce qui tient le téléphone, et loin de la miniature 3D que
-RoomPlan pose au centre-bas. Un compteur dit ce qu'on a saisi, et une
-flèche retire le dernier : on vise mal une fois sur dix.
+**Rien de ce qui a été posé ne se perd.** Un appareil visé pendant un ancien
+scan est un appareil comme un autre : son plan s'ouvre à l'identique. Un relevé
+interrompu par une ancienne version pouvait garder des poses qu'aucun mur
+n'avait encore reçues ; l'iPhone a perdu le repère où elles étaient. Le plan
+s'ouvre entier, et une fenêtre les NOMME (« Prise 16 A × 2, Point lumineux
+DCL ») pour qu'on les pose à la main.
 
-**Et le repère reste planté sur le mur.** Relevé du chantier : « tu peux
-afficher sur le mur du scan les ajouts ? Un bloc PC ou peu importe ce qu'on
-ajoute, qui se place sur le mur qu'on vise et il reste pendant le scan ».
-C'est ce qui manquait pour travailler en confiance : un compteur qui monte
-dit qu'on a appuyé, pas qu'on a visé juste. Un carré posé sur le mur, lui,
-se relit d'un coup d'œil — on voit ses trois prises alignées, ou celle qui a
-glissé sur la fenêtre.
+**La règle de rattachement reste** (`ancrerElec`, dans `geometry/viseur`) : les
+circuits conseillés pour la cuisine s'en servent pour se poser sur leur mur, à
+la cote du métier. Un appareil est rattaché au mur nommé, sinon au plus proche
+— mesuré à l'AXE, dans le segment, à trente-cinq centimètres au plus —, sur la
+face qui regarde la pièce ; au plafond s'il est haut ET loin des murs, ou si sa
+nature l'y oblige. Ce qui ne tombe nulle part est jeté.
 
-**Première tentative, et son échec — à garder en mémoire.** Une `ARSCNView`
-transparente par-dessus la vue de scan, partageant sa session : elle a pris
-le rendu à RoomPlan. Retour du chantier, sans appel : « on ne voit plus du
-tout ce qu'on scanne » — écran noir, les repères flottant seuls dans le
-vide. **Une session ARKit ne se rend qu'une fois**, et c'est RoomPlan qui la
-rend ; lui seul sait dessiner ses guides.
-
-On ne dessine donc plus en 3D : on PROJETTE. À chaque image, la caméra
-elle-même ramène chaque point du monde vers l'écran
-(`ARCamera.projectPoint`) et une étiquette se pose à cet endroit
-(`RepereLayerView`). La vue ne fait que LIRE la session — rien ne lui est
-disputé. Deux conséquences heureuses : les étiquettes gardent leur taille et
-restent lisibles de loin (un carré de neuf centimètres, à quatre mètres, ne
-fait plus rien), et le coût est nul — une poignée de projections par image,
-pas un second rendu. Ce qui est DERRIÈRE la caméra se cache : `projectPoint`
-rend un point d'écran même pour ce qu'on a dépassé, et l'étiquette revenait
-alors se poser au milieu de l'image.
-
-**Et l'on ne pose que sur un MUR.** Relevé du chantier : « les éléments
-doivent pouvoir se mettre sur les murs uniquement ». Le rayon s'arrête sur
-la première surface qu'ARKit connaît — le sol, une table, un plan estimé en
-l'air : on en tirait des appareils posés dans le vide, que le plan jetait
-ensuite sans rien dire. La pose exige donc un mur RELEVÉ, et le refus dit
-quoi faire (« Visez un mur déjà relevé — balayez-le d'abord »). Seul
-l'éclairage garde le droit d'être en hauteur : le plafond, RoomPlan n'en
-modélise aucune surface.
-
-**Le natif ne rend qu'un point.** Un rayon part du milieu de l'image
-(`ARFrame.raycastQuery` en coordonnées normalisées, donc 0,5 / 0,5) et
-s'arrête sur la première surface qu'ARKit connaît — le plan existant
-d'abord, l'estimation ensuite. C'est tout ce qu'un raycast sait dire ; et
-quand il ne rencontre rien, l'app le dit franchement (« Rien à viser ici —
-approchez-vous du mur ») plutôt que de poser au jugé un appareil dont
-personne ne saurait d'où il sort.
-
-**Et l'ancre connaît SON MUR.** Premier essai sur le chantier : « ça a bien
-pris en compte mais rien ne s'affiche sur le plan 2D ensuite ». La cause
-était en amont de tout le métier : une ancre n'était qu'un point du monde
-ARKit, or le modèle livré passe par `RoomBuilder` — et par
-`StructureBuilder` dès qu'il y a plusieurs passages. Ces post-traitements
-RECALENT la géométrie dans leur propre repère : les points, restés dans
-l'ancien, tombaient à des mètres de tout mur et se faisaient jeter,
-exactement comme la règle le prévoit — silencieusement.
-
-Le natif nomme donc le mur visé au moment de la pose (`murLePlusProche`,
-mesuré à la SURFACE et non à son centre : un mur de quatre mètres a son
-centre à deux mètres de ses bords) et relève la cote DANS SON REPÈRE :
-abscisse depuis le bord, hauteur au-dessus du pied. Un identifiant ne se
-déplace pas — c'est la seule information qu'un recalage ne peut pas fausser.
-Le point du monde reste en secours, pour le cas où la fusion aurait
-redécoupé le mur.
-
-**Et décocher les normes ne retire rien de ce travail.** « Je voulais avoir
-que ce que j'ai ajouté, pas le reste » : le popup de fin de scan compte
-désormais les appareils posés au viseur et le dit — la ligne devient
-« Compléter aux normes », et son détail rappelle que ce qui a été visé est
-déjà dans le plan. Sans quoi on décoche en croyant tout perdre.
-
-**Tout le métier est en JS** (`ancrerElec`), et c'est là qu'il est testable.
-Chaque point est rattaché au mur le plus proche — mesuré à l'AXE, comme le
-modèle, et seulement si sa projection tombe DANS le segment, sinon un mur
-lointain mais bien orienté attraperait un point posé au-delà de son bout.
-Trente-cinq centimètres de portée : de quoi couvrir la demi-épaisseur du mur
-et l'imprécision de la main, sans jamais attraper la cloison d'en face (le
-plus étroit des couloirs fait quatre-vingts). La face retenue est celle qui
-regarde la pièce, la hauteur est celle du point visé, bornée au mur.
-
-Un point de plafond, lui, ne se juge pas à la hauteur seule : une applique
-visée haut reste contre son mur. C'est la CONJONCTION d'une hauteur et d'un
-éloignement des murs qui fait un plafond — ou la nature de l'appareil, un
-détecteur de fumée n'allant nulle part ailleurs. Et ce qui ne tombe ni sur
-un mur ni dans une pièce est **jeté** : on vise en marchant, la caméra passe
-par des fenêtres et des couloirs, et un appareil posé au hasard salirait le
-plan comme le métré.
+Banc : `scansanspose.test.tsx` (l'écran du scan sans pose ni appel de visée,
+trois sortes de relevés sans poses jusqu'au plan, le plan et le relevé
+interrompu d'avant).
 
 ### Le doigt qui fait défiler ne prend pas le relevé
 
@@ -4165,7 +4092,7 @@ une capture d'écran : le plan est une liste de murs, on le retrace en
 quelques traits dans 54 px. Rien à stocker, rien à invalider — un scan
 retouché montre son nouveau contour à l'ouverture suivante de la liste.
 
-### Retours du chantier : l'accueil, le viseur, les retours de mur
+### Retours du chantier : l'accueil, les retours de mur
 
 **Le bouton de l'accueil ne s'animait plus.** C'était le prix de la passe
 batterie : son liseré tournant reposait sur un décalage de pointillés, propriété
@@ -4196,20 +4123,6 @@ jamais dépasser. Et **ils grandissent EN pâlissant** : un anneau qui s'ouvre
 sans s'effacer finit en cadre posé autour du bouton. Échelle et opacité sont
 portées par le pilote natif, donc l'onde bat sans fin sans réveiller le
 JavaScript — la règle de cet écran n'a pas bougé.
-
-**Le viseur du scan n'était pas là où l'on visait.** Le carré était dessiné à
-46 % de la hauteur, quatre points au-dessus du centre, pour dégager la
-miniature 3D ; mais le rayon qui pose l'appareil part du **centre exact** de
-l'image. L'appareil se posait donc à côté du carré qu'on venait d'aligner. Deux
-repères pour un seul geste, c'est un de trop : le carré est descendu là où le
-rayon tire. Le bloc de pose, lui, perd un tiers de sa taille — il mangeait la
-vue sur ce qu'on scanne.
-
-**Le guide de pose est devenu un pas-à-pas.** Les trois scènes étaient empilées
-dans une page qui défilait : trois animations tournaient ensemble, on lisait la
-première et l'on fermait sans dérouler le reste. Une étape seule à l'écran se
-regarde. Et **« Passer » est offert dès la première** : qui sait déjà s'en va,
-personne n'est retenu dans une explication.
 
 **Un retour de mur est maintenant indépendant.** Relevé du chantier : « si
 j'essaye de prolonger ce retour, c'est le long mur qui est impacté ». Deux murs
@@ -4406,34 +4319,6 @@ Trois décisions qui tiennent tout :
 
 La cote s'inscrit **au centimètre** : le laser donne le millimètre, mais écrire
 3,472 m sur une élévation promet une précision que la maçonnerie n'a pas.
-
-### Les boutons de pose parlent français
-
-Relevé du chantier : « les 3 boutons de placement d'éléments élec lors d'un
-scan ne sont pas forcément compréhensibles de tous ». C'est juste. **PC, INT,
-LUM** sont des abréviations de métier — et même à qui les connaît, trois ronds
-posés sur l'écran ne disent pas qu'on POSE quelque chose sur le mur qu'on
-filme.
-
-Trois réponses, réunies dans **un seul bloc** plutôt que trois pastilles
-éparses. Le **symbole du plan** — celui qu'on retrouvera sur le dossier
-imprimé, donc la même langue d'un bout à l'autre ; un bouton qui montre autre
-chose que ce qu'il produit fait apprendre deux langages pour un seul geste. Le
-**mot en clair** dessous — « Prise », pas « PC » : l'application sert aussi à
-montrer le travail au client. Et un **« ? »** qui rouvre l'explication.
-
-Cette explication est une page qui **montre le geste au lieu de le raconter** :
-trois scènes animées — le viseur qui cherche le mur, l'appareil qui s'y pose,
-les repères qui restent en place pendant que la caméra continue. Elle s'ouvre
-**une fois**, à la première caméra, sur l'écran encore vide, et jamais plus :
-une explication qui revient à chaque scan devient un obstacle, et on finit par
-la fermer sans la lire.
-
-Détail technique qui a décidé de la forme : **les scènes sont des vues
-animées, pas des SVG animés**. Animer un `<G>` de react-native-svg demande des
-props que le typage refuse, et le mouvement retombe sur le fil JS — pendant que
-RoomPlan mouline derrière. Décor fixe, vues animées par-dessus : tout part sur
-le fil natif.
 
 ### Le relevé de l'existant
 
@@ -5026,11 +4911,10 @@ beige), éclairage aplati (plus de bande), blancs rebalancés (gris neutre).
 
 ### On pose à la cote du métier, pas à la hauteur du doigt
 
-Relevé du patron : « lors d'un scan, j'aimerais qu'on pose de manière logique
-les éléments et non EXACTEMENT là où on cible. Si l'utilisateur vise le bas
-d'un mur, on place la prise directement à 25 cm ; si l'utilisateur vise le
-milieu du mur, 110 cm (prise crédence par exemple). Pareil pour les lumières,
-1 m 90. »
+Relevé du patron, du temps où l'on visait pendant le scan : « j'aimerais qu'on
+pose de manière logique les éléments et non EXACTEMENT là où on cible ». Le
+viseur est parti ; la règle, elle, sert toujours à rattacher un appareil au
+plan (`ancrerElec`).
 
 C'est la différence entre un relevé et un **plan d'exécution**. Personne ne
 pose une prise à 23,7 cm : on pose à 25, et c'est ce qui se percera. Un
@@ -5067,30 +4951,6 @@ ne le **déplace pas le long** de cet axe : sa distance au premier est ce que
 l'électricien a voulu, c'est son alignement qui tremblait. Au-delà de trente
 centimètres dans les deux sens, ce n'est plus un tremblement mais un
 placement voulu — en quinconce, ou dans un angle — et on n'y touche pas.
-
-### Le message qui dit ce qui a été posé
-
-« Un message doit apparaître sans gêner : "Prise plinthe placée à 25 cm" ».
-Sans lui, l'électricien croit avoir raté sa visée.
-
-Il fallait pour cela que **le natif rende la cote relevée** : elle n'existe
-qu'au moment du raycast, et personne ne la connaît avant la finalisation du
-scan. `poserAuViseur` rend donc un dictionnaire en cas de succès et `false`
-en cas d'échec — les appelants qui ne veulent que le oui/non n'ont rien à
-changer, un dictionnaire étant vrai là où `false` ne l'est pas.
-
-Le message se pose dans le bandeau qui existait déjà, celui du compte, et
-s'efface au bout de trois secondes : un message qui reste devient un bandeau
-de plus, et c'est précisément ce qu'on demandait d'éviter. Au plafond, il
-annonce ce qui va se passer — « il sera centré dans la pièce » — plutôt
-qu'une cote qu'on n'a pas encore : promettre un chiffre faux serait pire que
-se taire.
-
-**L'effacement n'est pas couvert par un banc.** Deux façons de le vérifier
-ont été essayées, attendre puis simuler les minuteurs, et les deux bloquent
-le fichier — il monte une vue native, dont le cycle ne se laisse pas piloter.
-Une suite qui ne finit pas coûte plus cher qu'une règle vérifiée à la
-lecture.
 
 ### Trois relevés du chantier, en une fois
 
@@ -5756,13 +5616,6 @@ ces quelques secondes : le magasin repartait à zéro, puis le résultat
 arrivait et ouvrait le plan qu'on venait de jeter. Les deux boutons
 s'effacent maintenant sous le voile, et le résultat qui arrive après un
 abandon ne rouvre rien — le drapeau `scanning` suffit à le dire.
-
-**Le refus du viseur restait à l'écran.** On vise le vide, l'app répond
-« Visez un mur déjà relevé — balayez-le d'abord ». Juste. Mais ce message ne
-partait qu'à la pose suivante RÉUSSIE : on balayait la pièce deux minutes
-avec, sous les yeux, un reproche qui ne valait plus. La cote annoncée après
-une pose réussie s'efface, elle, au bout de trois secondes — c'est la même
-règle, et le refus l'avait ratée.
 
 **Une fin de scan qui échoue restait muette.** Le post-traitement de RoomPlan
 échoue parfois (c'est le cas connu, « aucun mur détecté »). Le magasin
@@ -14028,40 +13881,6 @@ manette naît sous le pouce et s'efface, tourner la tête, le regard borné,
 (le voile porte ses enfants ; le natif met l'effet sous les enfants et suit
 le rayon).
 
-### B — Le premier lancement et le guide d'avant-scan : un grand visuel, un grand titre
-
-Relevé du patron : « pour les étapes tuto (avant un scan, ou au lancement
-de l'app), j'imaginais des gros titres avec grandes images très visuelles »,
-référence à l'appui — un visuel qui prend la moitié haute dans une carte
-douce, un titre gras sur deux lignes, une phrase grise courte, des tirets de
-pagination en haut à gauche, « Passer » en haut à droite, un seul bouton
-pilule pleine largeur.
-
-**Un seul cadre, `components/Presentation.tsx`**, pour les deux entrées : le
-premier lancement (le plan qui se trace, se meuble, se lève, puis la
-question du mode) et le guide d'avant-scan (viser, poser, le repère qui
-reste). Deux présentations dessinées chacune de leur côté auraient divergé à
-la première retouche ; ici elles partagent le cadre, le rythme et le geste,
-et ne diffèrent que par ce qu'elles montrent.
-
-| | Avant | Maintenant |
-|---|---|---|
-| Visuel | une feuille de 292 × 236 au centre | la moitié haute de l'écran, dans une carte douce (`blueSoft`), à la taille du téléphone |
-| Titre | 25 pt | 34 pt, gras, deux lignes, lettrage resserré |
-| Pagination | points centrés en bas | tirets en haut à gauche, le vif plus long |
-| Guide d'avant-scan | une carte posée sur un voile sombre, scènes de 118 pt | plein écran, même cadre que le lancement, scènes agrandies à la largeur |
-| Mouvement | aucun | à chaque page, le visuel entre d'un souffle (0,96 → 1), titre et phrase montent de 18 pt en s'allumant — un ressort, pas une minuterie ; on balaie entre les pages |
-
-Le visuel reçoit une taille dès la première image (déduite de l'écran, puis
-précisée à la pose) : sans cela, il arriverait une image en retard — un
-clignement à chaque ouverture.
-
-Bancs : `cadrepresentation.test.tsx` (taille dès la première image, titre
-sur deux lignes à 34 pt, les tirets et le vif, Suivant / Passer / la
-dernière page, la page à corps libre sans bouton, le balayage),
-`premierlancement.test.tsx` et `guidepose.test.tsx` (inchangés dans ce
-qu'ils exigent : les trois temps, la question, le papier, le jargon absent).
-
 ### C — L'accueil : un rond pour le compte, des boutons qui répondent au doigt
 
 Relevé du patron : « l'icône profil et le nom en bleu clair, ça fait
@@ -14798,8 +14617,7 @@ Relevé du patron, captures à l'appui, et revues de deux experts.
 
 Relevé du patron, captures à l'appui, et revue d'un expert de la session
 RoomPlan.
-- **La pastille « Poser » ne recouvre plus le bandeau** : les bandeaux
-  passent sous les compteurs et lui laissent sa place à droite ; la phrase
+- **Le bandeau passe sous les compteurs**, sur toute la largeur ; sa phrase
   tient en deux lignes.
 - **« 6 murs mal vus » ne s'affiche plus en permanence.** En direct, RoomPlan
   laisse en confiance moyenne tout mur qu'on n'a pas encore vu de près ; on
@@ -15500,7 +15318,7 @@ silencieux, et la retouche suivante l'enregistrait.
 et tourné de 7°, puis complété : la pièce de plus tombait à l'ancienne
 place, avec le message faux « L'iPhone n'avait plus les passages ». Les
 passages que garde l'iPhone suivent maintenant le glissé et la rotation de
-leur étage : murs, meubles, photos, sections et appareils posés au viseur.
+leur étage : murs, meubles, photos, sections et appareils.
 
 **L'étage scanné, comme le rez-de-chaussée** (Nadia, Malik).
 - Il a sa fenêtre de fin de scan, qui propose meubles et électricité.
@@ -19635,23 +19453,6 @@ teintée, pas de redessin inutile) ; `visitenative` (cent points de regard
 porte-fenêtre rabotée vue, baie vitrée seule sans effet) ; `exemple` (le
 contrôle n'y trouve rien, linteaux à 2,15 m).
 
-## Le menu « Poser » du scan commence rangé
-
-Relevé du patron : « lors du scan, réduis le menu Poser par défaut ». Un scan
-commence par balayer la pièce, pas par poser des prises : le rail des produits
-démarre RANGÉ (`railOuvert` à faux), la pastille « Poser » attend contre le
-bord. Tant qu'il est rangé, ni déclencheur ni produit 3D au viseur — le viseur
-et sa couche 3D ne tournent pas, la caméra et la batterie sont au relevé.
-
-Le guide de la pose suit : il s'ouvrait à la première caméra, pour expliquer
-des boutons désormais rangés ; il s'ouvre maintenant la première fois qu'on
-touche « Poser », là où il explique ce qu'on a sous les yeux (toujours une
-seule fois, le « ? » du rail le rouvre).
-
-Bancs : `railrange.test.tsx` (rangé au départ, sans viseur ; ouvert d'un
-appui ; le guide à ce moment-là) ; `viseur`, `abandonscan`,
-`grandpublicpartout` ouvrent le rail comme on toucherait « Poser ».
-
 ## Le verre se pose enfin — et la couleur des tuiles revient
 
 Relevé du patron, capture à l'appui : « il n'y a plus aucune couleur sur les
@@ -20054,8 +19855,7 @@ qui s'éteint avant le milieu.
   c'est l'invitation) ; la pastille d'attente de pose ; la barre de recalage
   d'un étage ; dans la visite, la mini-carte, « Terminer », les repères et la
   consigne ; sur la caméra du scan, en **verre fumé** dans les deux thèmes,
-  les compteurs, la phrase du viseur, le rail des produits, « posés »,
-  « Poser », la croix, la torche (éteinte) et la pause.
+  les compteurs, la croix, la torche (éteinte) et la pause.
 - **Restent pleins, exprès** : le prix et le contrôle, dont l'anneau de
   couleur EST le message ; les pastilles d'avertissement (ambre) et
   « Terminer » du scan (bleu) — ce sont des signaux.
@@ -20092,7 +19892,7 @@ scan de cuisine ou de salle de bains ; l'élévation d'un mur juste après le
 scan (photo redressée) ; l'alerte « Il manque un mur » en terminant devant un
 pan non balayé.
 
-## La pose au scan en 3D, la lumière dans la visite, la pose et la chute de tension au devis
+## La lumière dans la visite, la pose et la chute de tension au devis
 
 Relevés du patron : « améliore considérablement l'app avec des idées que tu
 trouveras intéressantes et productives ; augmente encore la vitesse du
@@ -20107,39 +19907,8 @@ menu, "autosuppression…" est coupé : mets-le en petit et gris sous le "non
 enregistré" ; on doit pouvoir supprimer un plan en glissant, comme les
 notifications ».
 
-**La pose au scan, refaite** (`ScanScreen`, `geometry/poseAR`,
-`RoomScanPoseAR.swift`). Trois boutons au symbole de plan et une étiquette
-« PC » plantée sur le mur deviennent :
-
-- un **rail de onze produits en photo**, contre le bord droit (prise, prise
-  double, interrupteur, va-et-vient, volet roulant, RJ45, prise TV, applique,
-  puis au plafond point lumineux, spot, détecteur de fumée) — les photos du
-  catalogue et du devis ; il se range pour balayer la pièce en grand ;
-- le **produit choisi flotte en 3D au viseur**, transparent, plaqué au mur
-  visé et tourné vers la pièce, **déjà à la cote du métier** (25 cm, 1,10 m,
-  1,90 m…) ; le viseur passe au vert quand il s'accroche, la main le sent, et
-  la phrase dessous dit ce qui se posera : « Prise plinthe · 25 cm » ;
-- un **déclencheur** sous le pouce, à la photo du produit : un appui, et le
-  **vrai modèle** se pose et reste au mur, d'un léger rebond ;
-- à gauche, **ce qu'on a posé** : le compte, le dernier en photo, la flèche
-  qui le retire.
-
-Comment, sans refaire l'écran noir de la première tentative : la scène est une
-`SCNView` **sans session**, au fond transparent, dont la caméra est recopiée à
-chaque image sur celle d'ARKit (`viewMatrix`, `projectionMatrix`) ; elle ne
-fait que lire `currentFrame`. Les modèles sont ceux de la maquette
-(`appareils3d`), envoyés une fois avec les règles de hauteur
-(`configurerPose`) ; le fantôme et la pose passent par la même visée
-(`RoomScanManager.viser`). La visée s'annonce au JavaScript (`onVisee`, dix
-fois par seconde au plus, seulement quand elle change) ; l'horloge de visée ne
-bat que si un produit est choisi, et la scène ne se rend en continu que si
-elle a quelque chose à montrer. **Corrigé au passage** : le plafond se
-reconnaissait à « plus de 1,90 m » dans le repère d'ARKit, dont l'origine est
-à hauteur de main — il fallait viser à plus de trois mètres du sol ; il se
-reconnaît maintenant à 1,80 m au-dessus du pied des murs relevés (ou au regard
-levé), et l'ancre le DIT au plan (`plafond`), qui ne le confond plus avec une
-applique. Le guide de pose montre les trois temps avec les mêmes photos :
-choisir, viser, poser.
+(La pose au scan en 3D, livrée avec ce lot, a été retirée depuis : voir « L'élec
+se pose sur le plan, plus pendant le scan ».)
 
 **Le film en 11 secondes** (`data/film`), au lieu de 17 : chaque animation suit
 l'horloge de son chapitre, tout accélère d'un même pas ; l'accueil calcule la
@@ -20189,11 +19958,7 @@ plan ne s'en va pour de bon qu'à son départ ou en quittant l'écran
   suivante à poser. Une information, pas une alerte : le cheminement est tracé,
   pas mesuré.
 
-Bancs : `poseau3d.test.ts` (photos du rail, modèles plaqués au mur ou pendus
-au plafond, règles de hauteur identiques à celles du plan, phrase du viseur,
-drapeau du plafond) ; `viseur`, `abandonscan`, `grandpublicpartout`,
-`guidepose`, `batterie` (rail, déclencheur, fantôme confié au natif, sobriété
-de l'horloge) ; `lumieresvisite.test.tsx` (lampes et façon d'éclairer,
+Bancs : `lumieresvisite.test.tsx` (lampes et façon d'éclairer,
 diffuseur par lampe, ce qu'un interrupteur allume, cible et cloison, budget de
 sources, appui qui allume puis éteint dans la visite) ;
 `glisserplan.test.tsx` (corbeille, annulation, suppression au départ du

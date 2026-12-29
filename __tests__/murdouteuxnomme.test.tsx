@@ -87,8 +87,8 @@ describe('du natif à l’écran', () => {
   });
 });
 
-describe('le bandeau et la pastille « Poser »', () => {
-  it('le bandeau laisse sa place à la pastille, et sa phrase tient en deux lignes', () => {
+describe('le bandeau du mur mal vu', () => {
+  it('occupe toute la largeur de l’écran, et sa phrase tient en deux lignes', () => {
     const React = require('react');
     const TestRenderer = require('react-test-renderer');
     const { StyleSheet, Text } = require('react-native');
@@ -103,13 +103,11 @@ describe('le bandeau et la pastille « Poser »', () => {
     act(() => {
       t = TestRenderer.create(React.createElement(ScanScreen));
     });
-    const pastille = t!.root.findAll((n) => n.props.accessibilityLabel === 'Afficher la pose')[0];
     const bandeaux = t!.root.findAll((n) => n.props.testID === 'bandeaux')[0];
-    const ps = StyleSheet.flatten(pastille.props.style);
     const bs = StyleSheet.flatten(bandeaux.props.style);
-    // La pastille : son bord droit, sa photo (24), son mot « Poser », ses marges.
-    const largeurPastille = ps.paddingLeft + 24 + ps.gap + 5 * 13 * 0.6 + ps.paddingRight;
-    expect(bs.right).toBeGreaterThanOrEqual(ps.right + largeurPastille);
+    // Même marge des deux côtés : la phrase reste centrée sous les compteurs.
+    expect(bs.right).toBe(bs.left);
+    expect(bs.left).toBeLessThanOrEqual(24);
     const phrase = t!.root.findAllByType(Text).find((x) => /à revoir/.test(String(x.props.children)))!;
     expect(phrase.props.numberOfLines).toBe(2);
     act(() => t!.unmount());

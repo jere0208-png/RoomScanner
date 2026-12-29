@@ -260,11 +260,11 @@ describe('4. gros caractères sur l’habillage du plan', () => {
 });
 
 describe('5. la barre de défilement', () => {
-  it('n’est plus masquée que sur le rail des produits du scan, posé sur la caméra', () => {
+  it('n’est plus masquée nulle part (le seul rail qui la cachait a quitté le scan)', () => {
     const masques = fichiers(RACINE)
       .filter((f) => fs.readFileSync(f, 'utf8').includes('showsVerticalScrollIndicator={false}'))
       .map((f) => path.basename(f));
-    expect(masques).toEqual(['ScanScreen.tsx']);
+    expect(masques).toEqual([]);
   });
 });
 

@@ -110,10 +110,8 @@ describe('la fin du scan ne pose pas d’électricité sans qu’on la demande',
     ON CHERCHE LES LIGNES PAR LEUR NATURE, PAS PAR LEUR MOT.
 
     Une case se reconnaît à son rôle d'accessibilité — `checkbox` — et son
-    état à `accessibilityState.checked`. Le titre de la ligne élec change
-    avec le relevé (« Compléter aux normes » quand on a posé au viseur,
-    « Électricité proposée aux normes » sinon) : un banc qui chercherait
-    l'un des deux mots ne mesurerait qu'une moitié des cas.
+    état à `accessibilityState.checked` : son titre peut être retouché sans
+    que la règle change.
   */
   const cases = (t: TestRenderer.ReactTestRenderer) =>
     t.root.findAll(

@@ -1,21 +1,11 @@
 /**
- * L'ÉLEC POSÉE PENDANT LE SCAN — du point visé à l'appareil du plan.
+ * DU POINT DÉSIGNÉ À L'APPAREIL DU PLAN — rattacher un appareil à son mur ou
+ * au plafond de sa pièce, à la cote du métier.
  *
- * Relevé du chantier : « pendant un scan, permet d'ajouter manuellement des
- * PC, inter, point lumineux. Le scan crée aussi un plafond, où l'on peut
- * placer aussi les points lumineux plafond. Ça permettrait lors d'un devis
- * de quantifier les éléments et leur placement — on mémorise l'emplacement
- * avec un viseur au centre. »
- *
- * C'est le bon moment pour le faire : on est DEVANT le mur, on voit la
- * boîte existante, on sait où passera la nouvelle. Viser au centre de
- * l'écran vaut mieux que replacer de mémoire, une heure plus tard, sur un
- * plan.
- *
- * Le natif ne rend que des ANCRES : un point du monde et le type visé —
- * c'est tout ce qu'un raycast sait dire. Tout le métier est ici : rattacher
- * chaque ancre à son mur ou au plafond de sa pièce, et en faire ce que le
- * plan sait déjà dessiner, compter et facturer.
+ * Écrit pour les appareils visés pendant le scan. On n'en pose plus à ce
+ * moment-là (demande du patron : « on essaye d'alléger l'application ») ;
+ * la règle, elle, sert toujours sur le plan : les circuits conseillés pour
+ * les appareils de la cuisine se posent d'un appui par `ancrerElec`.
  */
 import { FIXTURES, faceX, interiorSide, wallFace } from './electrical';
 import type { Fixture, FixtureKind } from './electrical';
@@ -87,38 +77,7 @@ export function palierProche(paliers: number[], vise: number): number {
  * yeux. Quarante-cinq centimètres : la moitié de l'écart entre les deux
  * paliers d'une prise, moins une marge.
  */
-export const PORTEE_PALIER = 0.45;
-
-/** Les paliers de hauteur d'un appareil, s'il en a plusieurs (m). */
-export function paliersDe(kind: FixtureKind): number[] | null {
-  const p = PALIERS[kind];
-  return p ? p.map((x) => x.h) : null;
-}
-
-/**
- * CE QUE LE VISEUR VA POSER, AVANT QU'ON APPUIE — le nom et la cote.
- *
- * Relevé du patron : « revois complètement l'interface du scan pour le
- * placement des produits électriques ». Le produit flotte maintenant au
- * viseur, en 3D, à la cote où il se posera ; cette phrase l'accompagne :
- * « Prise plinthe · 25 cm ». C'est la même règle qu'`aimanterHauteur`, dite
- * au présent plutôt qu'au passé.
- */
-export function apercuDeHauteur(kind: FixtureKind, vise: number): string {
-  const spec = FIXTURES[kind];
-  const paliers = PALIERS[kind];
-  if (paliers) {
-    const h = palierProche(
-      paliers.map((p) => p.h),
-      vise,
-    );
-    if (Math.abs(h - vise) <= PORTEE_PALIER) {
-      return `${paliers.find((p) => p.h === h)!.mot} · ${enCm(h)}`;
-    }
-    return `${spec?.label ?? kind} · ${enCm(vise)}`;
-  }
-  return spec ? `${spec.label} · ${enCm(spec.std)}` : enCm(vise);
-}
+const PORTEE_PALIER = 0.45;
 
 /**
  * La hauteur à laquelle on pose vraiment, et le mot qui l'explique.
@@ -248,7 +207,7 @@ export function aimanterPlafond(
 }
 
 /**
- * Ce que le viseur mémorise.
+ * Ce qu'on sait d'un appareil avant de le rattacher au plan.
  *
  * D'ABORD LE MUR VISÉ, quand le natif a su le nommer : un identifiant ne se
  * déplace pas. Relevé du chantier : « ça a bien pris en compte mais rien ne
@@ -338,7 +297,7 @@ const estDuPlafond = (kind: string): kind is CeilingKind =>
  * choisit pas entre deux boutons ce que sa main a déjà dit en visant.
  */
 const AU_MUR: Record<string, FixtureKind> = { dcl: 'applique' };
-export const natureAuMur = (kind: string): FixtureKind =>
+const natureAuMur = (kind: string): FixtureKind =>
   (AU_MUR[kind] ?? kind) as FixtureKind;
 
 /**

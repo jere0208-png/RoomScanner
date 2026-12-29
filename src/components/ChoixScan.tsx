@@ -65,7 +65,6 @@ const stylesCoche = StyleSheet.create({
 export function ChoixScan({
   visible,
   meubles,
-  posesViseur = 0,
   elec = true,
   onValider,
   onClose,
@@ -73,12 +72,6 @@ export function ChoixScan({
   visible: boolean;
   /** Meubles reconnus pendant le scan : 0 = la ligne ne paraît pas. */
   meubles: number;
-  /**
-   * Appareils posés au viseur PENDANT le relevé. Ils sont déjà dans le
-   * plan : la ligne le dit, pour qu'on ne croie pas devoir cocher
-   * l'électricité pour les garder.
-   */
-  posesViseur?: number;
   /**
    * Le mode Électricité est allumé. Éteint, la ligne de la norme ne paraît
    * pas : elle poserait des socles que le plan, ensuite, cache.
@@ -154,28 +147,10 @@ export function ChoixScan({
           {
             cle: 'elec' as const,
             icone: SOLAIRES.elec,
-            /*
-        CE QU'ON A POSÉ AU VISEUR EST DÉJÀ LÀ.
-
-        Relevé du chantier : « je voulais avoir que ce que j'ai ajouté, pas
-        le reste ». Décocher cette ligne ne retire donc RIEN de ce qui a été
-        visé pendant le relevé — elle ne commande que le COMPLÉMENT aux
-        normes. Le titre le dit, sinon on décoche en croyant tout perdre.
-      */
-            titre:
-              posesViseur > 0
-                ? 'Compléter aux normes'
-                : 'Électricité proposée aux normes',
+            titre: 'Électricité proposée aux normes',
             detail:
-              posesViseur > 0
-                ? `Vos ${posesViseur} appareil${
-                    posesViseur > 1 ? 's' : ''
-                  } posé${
-                    posesViseur > 1 ? 's' : ''
-                  } au viseur sont déjà dans le ` +
-                  'plan. Cochez pour AJOUTER ce qui manque à la NF C 15-100.'
-                : 'Socles, RJ45, commandes et points lumineux selon la NF C 15-100, ' +
-                  'posés hors meubles. Tout reste déplaçable.',
+              'Socles, RJ45, commandes et points lumineux selon la NF C 15-100, ' +
+              'posés hors meubles. Tout reste déplaçable.',
           },
         ]
       : []),

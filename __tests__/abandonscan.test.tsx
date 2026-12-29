@@ -186,60 +186,6 @@ describe('abandonner un scan neuf', () => {
 });
 
 /**
- * LE REFUS DU VISEUR S'EFFACE, comme l'annonce qui le remplace.
- *
- * Passe au doigt : on vise le vide, l'app repond « Visez un mur deja
- * releve — balayez-le d'abord ». Juste. Mais ce message RESTAIT : il ne
- * s'effacait qu'a la pose suivante REUSSIE. On balaie la piece pendant deux
- * minutes avec, sous les yeux, un reproche qui ne vaut plus. La cote qu'on
- * annonce apres une pose reussie, elle, s'efface au bout de trois secondes —
- * c'est la meme regle, et le refus l'avait ratee.
- */
-describe('le refus du viseur', () => {
-  beforeAll(() => jest.useFakeTimers());
-  afterAll(() => jest.useRealTimers());
-
-  const mots = (t: TestRenderer.ReactTestRenderer) =>
-    t.root
-      .findAllByType(Text)
-      .map((n) =>
-        (Array.isArray(n.props.children) ? n.props.children : [n.props.children])
-          .filter((x: unknown) => typeof x === 'string')
-          .join(''),
-      )
-      .join(' | ');
-
-  it('se dit, puis rend la place', async () => {
-    (RoomScan.poserAuViseur as jest.Mock).mockResolvedValue(null);
-    act(() => {
-      st().reset();
-      useScanStore.setState({ screen: 'scan', scanning: true, paused: false });
-    });
-    const t = monter();
-    // Le rail commence rangé : on touche « Poser », comme sur le chantier.
-    const ouvrir = t.root
-      .findAllByType(TouchableOpacity)
-      .find((n) => n.props.accessibilityLabel === 'Afficher la pose')!;
-    act(() => ouvrir.props.onPress());
-    const bouton = t.root
-      .findAllByType(TouchableOpacity)
-      .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Poser Prise'))!;
-    await act(async () => {
-      await bouton.props.onPress();
-    });
-    expect(mots(t)).toMatch(/Visez un mur déjà relevé — balayez-le/);
-    // Trois secondes plus tard, l'ecran est rendu au releve : le reproche
-    // s'en va, et la phrase du viseur reprend — elle dit ce qu'on vise en
-    // direct, ce n'est plus un refus.
-    act(() => {
-      jest.advanceTimersByTime(4000);
-    });
-    expect(mots(t)).not.toMatch(/balayez-le/);
-    expect(mots(t)).toMatch(/Visez un mur relevé/);
-  });
-});
-
-/**
  * UNE ERREUR DE FIN DE SCAN SE DIT LA OU ELLE ARRIVE.
  *
  * Le post-traitement de RoomPlan echoue parfois — c'est meme le cas connu :

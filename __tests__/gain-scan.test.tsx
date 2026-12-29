@@ -120,7 +120,7 @@ async function terminer(t: TestRenderer.ReactTestRenderer) {
 }
 
 describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () => {
-  it('le panneau d’échec est la seule chose à toucher : ni Terminer, ni pause, ni « Poser »', () => {
+  it('le panneau d’échec est la seule chose à toucher : ni Terminer, ni pause', () => {
     act(() => useUsage.setState({ modeElec: true }));
     enScan({ error: 'RoomCaptureSession.CaptureError error 3.' });
     const t = monter(<ScanScreen />);
@@ -128,9 +128,7 @@ describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () 
     expect(tx).toContain('Le relevé n’a pas abouti');
     expect(tx).toContain('Quitter le scan');
     expect(tx).not.toContain('Terminer');
-    expect(tx).not.toContain('Poser');
     expect(parLabel(t, 'Mettre en pause')).toHaveLength(0);
-    expect(parLabel(t, 'Afficher la pose')).toHaveLength(0);
     expect(parLabel(t, 'Quitter le scan')).toHaveLength(1);
   });
 

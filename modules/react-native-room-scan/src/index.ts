@@ -297,24 +297,6 @@ export interface ScanResult {
     sol?: { path: string; minX: number; minZ: number; maxX: number; maxZ: number; y?: number; couverture?: number };
   };
   /**
-   * Ce qu'on a posé au viseur pendant le relevé : des points du monde,
-   * que le JS rattache aux murs et aux plafonds (`ancrerElec`).
-   */
-  elec?: {
-    kind: string;
-    /**
-     * Le mur visé et la cote relevée SUR LUI, quand le natif a su le
-     * nommer : un identifiant survit au recalage du modèle, un point du
-     * monde non.
-     */
-    wallId?: string;
-    along?: number;
-    height?: number;
-    x: number;
-    y: number;
-    z: number;
-  }[];
-  /**
    * Nombre de passages réunis dans ce relevé. Deux ou plus : le logement a
    * été scanné pièce par pièce, et les passages ont été alignés.
    */
@@ -488,31 +470,8 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
 }
 
 /**
- * Ce que le natif dit de la visée, dix fois par seconde au plus et seulement
- * quand elle change : le produit trouve-t-il où se poser, au plafond ou au
- * mur, et à quelle cote (aimantée, au-dessus du pied du mur).
- */
-export interface EtatDeVisee {
-  kind: string;
-  ok: boolean;
-  plafond: boolean;
-  hauteur: number;
-}
-
-/** Les modèles et les règles de la pose au viseur (voir `configurerPose`). */
-export interface ConfigurationDePose {
-  modeles: Record<string, number[]>;
-  paliers: Record<string, number[]>;
-  std: Record<string, number>;
-  portee: number;
-  plafond: string[];
-  plafondSeul: string[];
-  auMur: Record<string, string>;
-}
-
-/**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
- * 'onScanError', et 'onVisee' (voir `EtatDeVisee`).
+ * 'onScanError', 'onTorche' et 'onEnergie'.
  * iOS émet via le module RoomScanEvents, Android via le DeviceEventEmitter.
  */
 export const scanEvents = new NativeEventEmitter(
@@ -639,57 +598,6 @@ export const RoomScan = {
 
   /** Arrête, post-traite et exporte. Compte quelques secondes sur iOS. */
   stop: (): Promise<ScanResult> => RoomScanModule.stopRoomScan(),
-
-  /**
-   * POSE UN APPAREIL À L'ENDROIT VISÉ, pendant le scan.
-   *
-   * Le viseur est au centre de l'écran : on aligne, on appuie. `false`
-   * quand le rayon ne rencontre aucune surface — l'app le dit plutôt que
-   * de poser au jugé.
-   *
-   * EN CAS DE SUCCÈS, LA COTE REVIENT AVEC. Elle n'existe qu'au moment du
-   * raycast : personne d'autre ne la connaît avant la finalisation, et
-   * c'est elle qui permet d'annoncer « Prise plinthe placée à 25 cm »
-   * DEVANT LE MUR, plutôt qu'une heure plus tard.
-   *
-   * `height` est la cote au-dessus du pied du mur visé ; `plafond` dit
-   * qu'on regardait le plafond, où il n'y a pas de mur à coter.
-   */
-  poserAuViseur: (
-    kind: string,
-  ): Promise<false | { ok: true; height: number; plafond: boolean }> =>
-    RoomScanModule?.poserAuViseur
-      ? RoomScanModule.poserAuViseur(kind)
-      : Promise.resolve(false),
-
-  /**
-   * LES PRODUITS EN 3D AU VISEUR — leurs modèles, et les règles de pose.
-   *
-   * Envoyés une fois au début du scan : chaque produit du rail en flux de
-   * groupes (le format des meubles de la maquette, en mètres, dans le repère
-   * de l'appareil), les paliers de hauteur, les cotes uniques, la portée de
-   * l'aimant, et ce qui va au plafond. Le natif pose alors le VRAI modèle,
-   * là où l'ancrage du plan le posera.
-   */
-  configurerPose: (config: ConfigurationDePose): Promise<boolean> =>
-    RoomScanModule?.configurerPose
-      ? RoomScanModule.configurerPose(config)
-      : Promise.resolve(false),
-
-  /**
-   * Le produit choisi au rail : il flotte, transparent, au viseur — à
-   * l'abscisse visée et à la cote du métier. `null` le range (pause, fin,
-   * tiroir fermé). Le natif annonce ce qu'il vise par `onVisee`.
-   */
-  choisirAuViseur: (kind: string | null): void => {
-    RoomScanModule?.choisirAuViseur?.(kind);
-  },
-
-  /** Retire le dernier appareil posé : on vise mal une fois sur dix. */
-  retirerDerniereAncre: (): Promise<boolean> =>
-    RoomScanModule?.retirerDerniereAncre
-      ? RoomScanModule.retirerDerniereAncre()
-      : Promise.resolve(false),
 
   pause: (): void => RoomScanModule.pauseRoomScan(),
   /**

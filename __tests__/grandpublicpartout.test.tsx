@@ -11,8 +11,8 @@
  * laissaient encore passer :
  *
  *   1. le SCAN — un viseur au centre et trois boutons « Prise · Inter ·
- *      Lumière », plus un guide qui s'ouvrait de lui-même pour les
- *      expliquer, sur l'écran de la première impression ;
+ *      Lumière », sur l'écran de la première impression (la pose a depuis
+ *      quitté le scan pour tout le monde : voir `scansanspose`) ;
  *   2. la FIN DU SCAN — « Électricité proposée aux normes », à cocher : elle
  *      aurait posé des socles que le plan, ensuite, cache ;
  *   3. MES SCANS — la vignette peignait en rouge les pièces non conformes à
@@ -127,28 +127,6 @@ describe('1 — le scan : un scanner, pas un outil de pose', () => {
     expect(textesDe(t)).toContain('Terminer');
   });
 
-  it('électricien : le rail de pose est là, son déclencheur et son « ? »', () => {
-    enMode(true);
-    scanEnCours();
-    const t = monter(<ScanScreen />);
-    /*
-      IL COMMENCE RANGÉ — relevé du patron : « lors du scan, réduis le menu
-      Poser par défaut ». La pastille « Poser » attend contre le bord ; ni
-      déclencheur ni viseur tant qu'on balaie.
-    */
-    expect(libelles(t)).toContain('Afficher la pose');
-    expect(libelles(t).some((l) => l.startsWith('Poser '))).toBe(false);
-    const ouvrir = t.root
-      .findAllByType(TouchableOpacity)
-      .find((n) => n.props.accessibilityLabel === 'Afficher la pose')!;
-    act(() => ouvrir.props.onPress());
-    // Un seul déclencheur, celui du produit choisi au rail…
-    const poser = libelles(t).filter((l) => l.startsWith('Poser '));
-    expect(poser).toHaveLength(1);
-    // … et les produits du rail, chacun choisissable.
-    expect(libelles(t).filter((l) => l.startsWith('Choisir ')).length).toBeGreaterThanOrEqual(8);
-    expect(libelles(t)).toContain('À quoi servent ces boutons');
-  });
 });
 
 describe('2 — la fin du scan ne propose que ce qui se verra', () => {

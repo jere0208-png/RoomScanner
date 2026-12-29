@@ -31,6 +31,7 @@ import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import { astuce } from '../ui/astuce';
+import { alerte } from '../ui/alerte';
 import { identiteDuCompte, useAccountStore } from './accountStore';
 import {
   CEILINGS,
@@ -174,7 +175,6 @@ import {
 import { GAMMES, type GammeId } from '../geometry/prix';
 import { TAUX_DE_TVA, type LigneLibre } from '../geometry/mainDOeuvre';
 import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
-import { ancrerElec, type AncreElec } from '../geometry/viseur';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -428,29 +428,28 @@ export interface ScanPhoto {
   calageManuel?: boolean;
 }
 
-/** Ce qu'un brouillon retient : de quoi reprendre là où l'on s'est arrêté. */
 /**
- * UNE POSE DU VISEUR QU'AUCUN MUR N'A ENCORE REÇUE — manque proposé par
- * l'agent testeur SCAN : un passage qui ne relevait aucun mur perdait les
- * prises visées pendant ce passage, faute de mur où les ancrer.
- *
- * Elle garde son point du monde, tel que le natif l'a rendu (repère brut de
- * la session), la SESSION de l'iPhone qui l'a vue — son repère ne vaut que
- * pour elle — et le niveau où l'on était. Le passage suivant de la même
- * session, au même niveau, la repose sur ses murs (voir `viseurDuPassage`).
+ * CE QU'UNE ANCIENNE VERSION AVAIT VISÉ SANS TROUVER DE MUR, en clair : combien,
+ * et quoi. `null` quand il n'y a rien à dire (ou rien de lisible).
  */
-export interface PoseEnAttente extends AncreElec {
-  session: string;
-  niveau: number;
-  /** Quand elle a été gardée : passé une demi-heure, on ne reprend plus la session pour elle. */
-  le: number;
+function appareilsAReplacer(poses: unknown): { titre: string; message: string } | null {
+  const comptes = new Map<string, number>();
+  for (const p of Array.isArray(poses) ? poses : []) {
+    const kind = (p as { kind?: unknown } | null)?.kind;
+    if (typeof kind !== 'string') continue;
+    const nom = FIXTURES[kind as FixtureKind]?.label ?? CEILINGS[kind as CeilingKind]?.label ?? 'Appareil';
+    comptes.set(nom, (comptes.get(nom) ?? 0) + 1);
+  }
+  const n = [...comptes.values()].reduce((a, b) => a + b, 0);
+  if (n === 0) return null;
+  const liste = [...comptes].map(([nom, k]) => (k > 1 ? `${nom}\u00a0×\u00a0${k}` : nom)).join(', ');
+  return {
+    titre: n > 1 ? `${n} appareils à replacer` : 'Un appareil à replacer',
+    message: `Visé${n > 1 ? 's' : ''} pendant ce scan sans trouver de mur : ${liste}. À poser à la main, sur le plan.`,
+  };
 }
 
-/** Passé une demi-heure, une pose gardée ne fait plus reprendre la session de l'iPhone. */
-const REPRISE_DES_POSES_MS = 30 * 60 * 1000;
-/** Un identifiant de session de l'iPhone : unique d'un lancement de l'app à l'autre. */
-const nouvelleSessionNative = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-
+/** Ce qu'un brouillon retient : de quoi reprendre là où l'on s'est arrêté. */
 export interface BrouillonScan {
   /** Horodatage de l'écriture : c'est lui qu'on montre à l'utilisateur. */
   at: number;
@@ -496,8 +495,13 @@ export interface BrouillonScan {
   north?: number;
   /** Voir `cleDuReleve` : les passages de l'iPhone se reconnaissent après une reprise. */
   cleDuReleve?: string;
-  /** Les poses du viseur qu'aucun mur n'a encore reçues (voir `PoseEnAttente`). */
-  posesEnAttente?: PoseEnAttente[];
+  /**
+   * LES POSES D'AVANT, qu'aucun mur n'avait reçues — on ne pose plus rien
+   * pendant un scan, et rien ne les écrit plus. Un relevé interrompu par une
+   * ancienne version peut encore en porter : on les nomme à la reprise (voir
+   * `appareilsAReplacer`), l'iPhone ayant perdu le repère où les placer.
+   */
+  posesEnAttente?: { kind: string }[];
   /**
    * LE DOSSIER DONT CE BROUILLON EST LA RETOUCHE, s'il en a un.
    *
@@ -3030,34 +3034,6 @@ export interface ScanState {
   /** Les passages de l'iPhone sont ceux du plan et du niveau à l'écran. */
   passagesDuPlanOuvert: () => boolean;
   /**
-   * LES POSES DU VISEUR EN ATTENTE DE MUR — voir `PoseEnAttente`. Gardées
-   * dans le brouillon ; un autre plan ouvert les oublie.
-   */
-  posesEnAttente: PoseEnAttente[];
-  /**
-   * LA SESSION DE L'IPHONE, et ce qu'elle a déjà livré du viseur.
-   *
-   * Le natif garde ses poses d'un passage ajouté à l'autre, et les relivre
-   * TOUTES à chaque « Terminer » : sans compte, un passage de plus reposait
-   * celles du passage d'avant, en double. Un relevé qui repart à neuf (scan,
-   * étage) ouvre une session : son repère n'est plus celui d'avant.
-   * Non persistés : un redémarrage efface la session, côté iPhone aussi.
-   */
-  sessionNative: string;
-  ancresLivrees: number;
-  /**
-   * Le passage en cours POURSUIT la session (il a démarré en ajout) : lui
-   * seul relivre les poses d'avant. Un relevé rendu sans démarrage — un
-   * relevé brut rejoué, un test — ne saute rien.
-   */
-  passageAdditif: boolean;
-  /** Le natif vient de démarrer : à neuf (une session de plus), ou en ajout. */
-  ouvrirSessionNative: (additif: boolean) => void;
-  /** Des poses de CETTE session attendent un passage à ce niveau : le prochain doit la poursuivre. */
-  posesAReprendre: (niveau: number) => boolean;
-  /** Jette les poses en attente (toutes, ou celles d'un niveau). */
-  jeterPosesEnAttente: (niveau?: number) => void;
-  /**
    * L'ÉTAGE qu'on regarde. Le plan, le métré et l'établi ne montrent que
    * lui ; le niveau du dessous s'affiche en filigrane, pour se repérer.
    */
@@ -3947,7 +3923,7 @@ export interface ScanState {
    * une prise fait trois centimètres, le LiDAR voit des meubles. `null` =
    * rien à demander (scan vide, ou choix déjà fait).
    */
-  arrivage: { meubles: number; posesViseur?: number } | null;
+  arrivage: { meubles: number } | null;
   oublierArrivage: () => void;
   /** Le patron a décoché les meubles : le plan s'en sépare d'un coup. */
   retirerMeubles: () => void;
@@ -5059,89 +5035,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    *   partir d'un empilement plausible ; le recalage fin se fait ensuite à
    *   la main, sur le filigrane.
    */
-  /**
-   * CE QUE LE VISEUR A POSÉ PENDANT CE PASSAGE — et ce qui attendait un mur.
-   *
-   * Deux corrections de l'agent testeur SCAN, au même endroit :
-   *   — LE NATIF RELIVRE TOUT : ses poses survivent d'un passage ajouté à
-   *     l'autre, et « Terminer » les rend toutes. On ne prend que celles
-   *     qu'on n'a pas encore reçues (`ancresLivrees`) ; un passage de plus
-   *     ne repose plus, en double, les prises du passage d'avant ;
-   *   — UN PASSAGE SANS MUR NE PERD PLUS SES POSES : elles attendent
-   *     (`posesEnAttente`), et le passage suivant de la même session, au
-   *     même niveau, les repose sur ses murs. Celles qui ne trouvent
-   *     toujours pas de mur continuent d'attendre ; l'utilisateur peut les
-   *     jeter.
-   * `placer` mène du repère brut du passage à celui du plan, comme pour le
-   * reste du relevé. Rend de quoi poser, et les deux champs à écrire.
-   */
-  const viseurDuPassage = (
-    r: ScanResult,
-    niveau: number,
-    walls: WallSeg[],
-    rooms: { id: string; outline?: Pt[] }[],
-    placer: (p: Pt) => Pt,
-    id: (prefixe: string, n: number) => string,
-    sansMur = false,
-  ): {
-    fixtures: Fixture[];
-    ceiling: CeilingFixture[];
-    mots: string[];
-    posesEnAttente: PoseEnAttente[];
-    ancresLivrees: number;
-  } => {
-    const st = get();
-    const elec = (r.elec ?? []) as AncreElec[];
-    // Seul un passage qui poursuit la session relivre les poses d'avant.
-    const neuves = elec.slice(st.passageAdditif ? Math.min(st.ancresLivrees, elec.length) : 0);
-    if (st.passageAdditif) set({ passageAdditif: false });
-    const ici = (p: PoseEnAttente) => p.session === st.sessionNative && p.niveau === niveau;
-    const ailleurs = st.posesEnAttente.filter((p) => !ici(p));
-    const attendaient = st.posesEnAttente.filter(ici);
-    if (sansMur) {
-      const le = Date.now();
-      return {
-        fixtures: [],
-        ceiling: [],
-        mots: [],
-        posesEnAttente: [
-          ...ailleurs,
-          ...attendaient,
-          // Le mur qu'avait nommé le natif n'existe pas dans le plan : seul le point du monde compte.
-          ...neuves.map((a) => ({
-            kind: a.kind,
-            x: a.x,
-            y: a.y,
-            z: a.z,
-            ...(a.plafond ? { plafond: true } : {}),
-            session: st.sessionNative,
-            niveau,
-            le,
-          })),
-        ],
-        ancresLivrees: elec.length,
-      };
-    }
-    const poser = (a: AncreElec): AncreElec => ({ ...a, ...placer({ x: a.x, z: a.z }) });
-    const vise = ancrerElec(neuves.map(poser), walls, rooms, id);
-    const fixtures = [...vise.fixtures];
-    const ceiling = [...vise.ceiling];
-    const mots = [...vise.mots];
-    const reste: PoseEnAttente[] = [];
-    attendaient.forEach((p, k) => {
-      const ancre: AncreElec = { kind: p.kind, x: p.x, y: p.y, z: p.z, ...(p.plafond ? { plafond: true } : {}) };
-      const une = ancrerElec([poser(ancre)], walls, rooms, (prefixe, n) => id(`${prefixe}-att${k}`, n));
-      if (une.fixtures.length + une.ceiling.length === 0) {
-        reste.push(p);
-        return;
-      }
-      fixtures.push(...une.fixtures);
-      ceiling.push(...une.ceiling);
-      mots.push(...une.mots);
-    });
-    return { fixtures, ceiling, mots: [...new Set(mots)], posesEnAttente: [...ailleurs, ...reste], ancresLivrees: elec.length };
-  };
-
   const empilerUnReleve = (r: ScanResult, n: number, aCote: boolean) => {
     const st = get();
     const surfaces = r.rooms?.length
@@ -5178,15 +5071,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     ).walls;
     if (nettoyes.length === 0) {
       // Rien d'exploitable : on rend le plan tel qu'il était (voir `stop`, qui le dit).
-      // Les poses du viseur, elles, attendent le passage suivant (voir `viseurDuPassage`).
-      const garde = viseurDuPassage(r, n, [], [], (p) => p, (p, k) => `${p}-${k}`, true);
       set({
         processing: false,
         scanning: false,
         etageEnCours: null,
         screen: 'result',
-        posesEnAttente: garde.posesEnAttente,
-        ancresLivrees: garde.ancresLivrees,
       });
       return;
     }
@@ -5334,19 +5223,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
     });
 
-    /*
-      Ce que le viseur a posé pendant le relevé arrive avec lui — décalé
-      comme ses murs : un point visé sans mur nommé tombait à côté.
-    */
-    const vise = viseurDuPassage(
-      r,
-      n,
-      walls,
-      pieces.map((x, i) => ({ id: x.id, outline: shapes[i]?.outline })),
-      (p) => ({ x: p.x + dx, z: p.z + dz }),
-      (prefixe, k) => `${prefixe}-${Date.now().toString(36)}-${marque}-${k}`,
-    );
-
     const cleDuPlan = st.cleDuReleve ?? nouvelleCle();
     /*
       LE NOM AUTOMATIQUE SUIT LE LOGEMENT — revue « Hugo » : la coloc de six
@@ -5366,10 +5242,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       openings: [...st.openings, ...openings],
       rooms: [...st.rooms, ...pieces],
       objects: [...st.objects, ...objects, ...caissons.objets],
-      fixtures: [...st.fixtures, ...vise.fixtures],
-      ceiling: [...st.ceiling, ...vise.ceiling],
-      posesEnAttente: vise.posesEnAttente,
-      ancresLivrees: vise.ancresLivrees,
       photos: [
         ...st.photos,
         ...photosDesMurs(r.photosMurs ?? [], surfaces, walls, { decalage: { dx, dz } }),
@@ -5384,7 +5256,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'étage rien. Pour une pièce posée à côté, on ne demande rien : elle
         n'est pas encore à sa place.
       */
-      ...(aCote ? {} : { arrivage: { meubles: objects.length, posesViseur: vise.fixtures.length + vise.ceiling.length } }),
+      ...(aCote ? {} : { arrivage: { meubles: objects.length } }),
       processing: false,
       scanning: false,
       screen: 'result',
@@ -5779,30 +5651,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     cleDuReleve: null,
     passagesNatifs: null,
     piecesEcartees: [],
-    posesEnAttente: [],
-    sessionNative: nouvelleSessionNative(),
-    ancresLivrees: 0,
-    passageAdditif: false,
-    ouvrirSessionNative: (additif) => {
-      if (additif) {
-        set({ passageAdditif: true });
-        return;
-      }
-      set({ sessionNative: nouvelleSessionNative(), ancresLivrees: 0, passageAdditif: false });
-    },
-    posesAReprendre: (niveau) => {
-      const st = get();
-      const maintenant = Date.now();
-      return st.posesEnAttente.some(
-        (p) => p.session === st.sessionNative && p.niveau === niveau && maintenant - p.le < REPRISE_DES_POSES_MS,
-      );
-    },
-    jeterPosesEnAttente: (niveau) => {
-      const st = get();
-      const reste = niveau === undefined ? [] : st.posesEnAttente.filter((p) => p.niveau !== niveau);
-      if (reste.length === st.posesEnAttente.length) return;
-      set({ posesEnAttente: reste, ...(st.walls.length > 0 ? { dirty: true } : {}) });
-    },
     passagesDuPlanOuvert: () => {
       const st = get();
       const p = st.passagesNatifs;
@@ -10166,14 +10014,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ).walls;
       if (nettoyes.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
-        // Les poses du viseur, elles, attendent le passage suivant (voir `viseurDuPassage`).
-        const garde = viseurDuPassage(r, n, [], [], placer, (p, k) => `${p}-${k}`, true);
         set({
           processing: false,
           scanning: false,
           screen: 'result',
-          posesEnAttente: garde.posesEnAttente,
-          ancresLivrees: garde.ancresLivrees,
         });
         return;
       }
@@ -10352,16 +10196,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         roomId: idPiece(roomIndexAt(cl.at, contours)),
       }));
 
-      /* Ce que le viseur a posé PENDANT ce passage vient s'ajouter — lui seul (voir `viseurDuPassage`). */
-      const viseMerge = viseurDuPassage(
-        r,
-        n,
-        walls,
-        kept.map((x, i) => ({ id: x.id, outline: shapes[i]?.outline })),
-        placer,
-        (prefixe, k) => `${prefixe}-${Date.now().toString(36)}-${k}`,
-      );
-
       // Le blanc remis d'aplomb, une fois pour toutes : voir
       // `blancsDAplomb`. Tout ce qui lit ces champs — 3D, plan, dossier,
       // export — voit désormais la même chose.
@@ -10372,16 +10206,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls: remplacer(st.walls, jeu.walls, aplomb.walls),
         objects: remplacer(st.objects, jeu.objects, aplomb.objects),
         openings: remplacer(st.openings, jeu.openings, openings),
-        fixtures: remplacer(st.fixtures, jeu.fixtures, [...fixtures, ...viseMerge.fixtures]),
+        fixtures: remplacer(st.fixtures, jeu.fixtures, fixtures),
         // Les photos de mur du scan sont refaites : la fusion a pu recoudre
         // les murs, et le natif les a gardées toutes, passage après passage.
         photos: remplacer(st.photos, jeu.photos, [
           ...photos.filter((ph) => !ph.auto),
           ...photosDesMurs(r.photosMurs ?? [], surfaces, walls, { decalage: { dx, dz, angle } }),
         ]),
-        ceiling: remplacer(st.ceiling, jeu.ceiling, [...ceiling, ...viseMerge.ceiling]),
-        posesEnAttente: viseMerge.posesEnAttente,
-        ancresLivrees: viseMerge.ancresLivrees,
+        ceiling: remplacer(st.ceiling, jeu.ceiling, ceiling),
         // Un étage qu'on a tourné n'est plus dans le repère de son relevé : la
         // boussole de ce passage dit le nord de l'iPhone, pas celui du plan.
         north: typeof r.north === 'number' && !angle ? r.north : st.north,
@@ -10929,32 +10761,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           screen: 'result',
           // Rien d'exploitable : rien à proposer non plus.
           arrivage: null,
-          // Sauf les poses du viseur : elles attendent le passage suivant (voir `viseurDuPassage`).
-          ...(() => {
-            const garde = viseurDuPassage(r, NIVEAU_RDC, [], [], (p) => p, (p, k) => `${p}-${k}`, true);
-            return { posesEnAttente: garde.posesEnAttente, ancresLivrees: garde.ancresLivrees };
-          })(),
         });
         return;
       }
-
-      /*
-        CE QU'ON A POSÉ AU VISEUR PENDANT LE RELEVÉ.
-
-        Le natif n'a rendu que des points du monde — c'est tout ce qu'un
-        rayon sait dire. `ancrerElec` les rattache : à leur mur et à leur
-        hauteur pour l'appareillage, à la pièce qu'ils surplombent pour les
-        points de plafond. Ce qui ne tombe nulle part est jeté plutôt que
-        posé au hasard.
-      */
-      const vise = viseurDuPassage(
-        r,
-        NIVEAU_RDC,
-        walls,
-        kept.map((x, i) => ({ id: x.id, outline: shapes[i]?.outline })),
-        (p) => p,
-        (prefixe, n) => `${prefixe}-${Date.now().toString(36)}-${n}`,
-      );
 
       // Sauvegarde automatique : aucun scan terminé ne peut se perdre.
       // C'est ICI que le palier gratuit se consomme — « générer un plan »,
@@ -10977,9 +10786,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // export — voit désormais la même chose.
         ...blancsDAplomb(walls, objetsDuPlan),
         openings,
-        fixtures: vise.fixtures,
+        fixtures: [],
         photos: photosAuto,
-        ceiling: vise.ceiling,
+        ceiling: [],
         north: typeof r.north === 'number' ? r.north : undefined,
       };
       const saves = [save, ...get().saves];
@@ -10997,11 +10806,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // export — voit désormais la même chose.
         ...blancsDAplomb(walls, objetsDuPlan),
         openings,
-        fixtures: vise.fixtures,
+        fixtures: [],
         photos: photosAuto,
-        ceiling: vise.ceiling,
-        posesEnAttente: vise.posesEnAttente,
-        ancresLivrees: vise.ancresLivrees,
+        ceiling: [],
         north: typeof r.north === 'number' ? r.north : null,
         saves,
         // Les passages que garde l'iPhone sont ceux de CE relevé, au rez-de-chaussée.
@@ -11022,14 +10829,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         /*
           Le popup de fin de scan demandera quoi intégrer — même sans
-          meuble : l'électricité aux normes se propose sur tout relevé. Il
-          compte aussi ce qu'on a POSÉ AU VISEUR, pour qu'on sache que
-          décocher les normes ne retire rien de ce travail-là.
+          meuble : l'électricité aux normes se propose sur tout relevé.
         */
-        arrivage: {
-          meubles: objects.length,
-          posesViseur: vise.fixtures.length + vise.ceiling.length,
-        },
+        arrivage: { meubles: objects.length },
         /*
           LE BROUILLON MEURT AVEC L'ENREGISTREMENT — relevé du chantier :
           « le message de reprise est inutile, on le retrouve dans mes
@@ -13589,7 +13391,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         address: st.address || undefined,
         north: st.north ?? undefined,
         cleDuReleve: st.cleDuReleve ?? undefined,
-        ...(st.posesEnAttente.length > 0 ? { posesEnAttente: st.posesEnAttente } : {}),
         ...(trace ? { trace: { ...trace, niveau: st.niveauCourant, ...(planIntact ? { planIntact } : {}) } } : {}),
       };
       // L'horodatage change à chaque tick : on compare SANS lui, sinon on
@@ -13671,8 +13472,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         mesures: b.mesures ?? [],
         existant: b.existant ?? null,
         photos: b.photos ?? [],
-        // Les poses du viseur qui attendaient un mur attendent encore.
-        posesEnAttente: Array.isArray(b.posesEnAttente) ? b.posesEnAttente : [],
         modelPath: b.modelPath ?? null,
         // Le chiffrage aussi : un filet qui retient la moitié de ce qui
         // tombe est un filet qui ment.
@@ -13701,17 +13500,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       clearHistory(modifie);
       dejaCompte = !!(b.saveId && get().saves.some((s) => s.id === b.saveId && !s.corbeille));
       /*
-        DES POSES ATTENDAIENT UN MUR — mais l'app a redémarré entre-temps :
-        l'iPhone a perdu le repère du scan, elles ne peuvent plus se placer
-        seules. On le dit, et on propose de les jeter.
+        DES APPAREILS VISÉS PENDANT CE SCAN ATTENDAIENT UN MUR — posés par une
+        version d'avant, quand le scan savait encore le faire. Leur repère
+        est mort avec la session de l'iPhone : personne ne peut plus les
+        placer. On les NOMME donc, une fois, dans une fenêtre qu'on referme
+        soi-même : c'est tout ce qu'il en reste d'utile, et un bandeau qui
+        file les aurait perdus en silence.
       */
-      const perdues = get().posesEnAttente.filter((p) => p.session !== get().sessionNative).length;
-      if (perdues > 0) {
-        astuce(
-          `${perdues === 1 ? 'Une pose du viseur attendait' : `${perdues} poses du viseur attendaient`} un mur : le repère du scan est perdu, posez-les à la main.`,
-          { icone: 'elec', action: { label: 'Jeter', faire: () => get().jeterPosesEnAttente() } },
-        );
-      }
+      const aReplacer = appareilsAReplacer(b.posesEnAttente);
+      if (aReplacer) alerte(aReplacer.titre, aReplacer.message);
       // Le filet qui vient de vous sauver se réarme derrière vous.
       armerBrouillon(() => get().ecrireBrouillon());
     },
@@ -13971,8 +13768,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         planVierge: false,
         // Le tableau trouvé sur place revient avec son relevé.
         existant: save.existant ?? null,
-        // Les poses en attente étaient celles du plan qu'on quitte.
-        posesEnAttente: [],
         pendingJoin: null,
         // L'arrivage appartient au scan qui vient de finir : ouvert sur un
         // autre dossier, le popup proposerait d'y intégrer les meubles
@@ -14226,17 +14021,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Un nouveau relevé se paie, lui : la marque tombe avec l'ancien.
       dejaCompte = false;
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
-      /*
-        LES POSES D'UN SCAN SANS MUR SURVIVENT À « REFAIRE UN SCAN » — c'est
-        le passage suivant qui doit les recevoir (voir `PoseEnAttente`). Celles
-        d'un plan qui avait des murs partent avec lui.
-      */
-      const posesGardees = get().walls.length === 0 ? get().posesEnAttente : [];
       set({
         screen: 'home',
         forcerTarifs: false,
         brouillon: null,
-        posesEnAttente: posesGardees,
         traceEnCours: null,
         scanning: false,
         paused: false,

@@ -9,10 +9,8 @@
  *      trou du contour d'une autre pièce.
  *   2. Un étage terminé sans un mur laissait l'écran de scan figé, sans un
  *      mot ; un passage vide s'annonçait « Relevé complété ».
- *   3. Un refus au viseur ramenait pour de bon l'annonce de la pose d'avant
- *      à la place de la phrase de visée.
- *   4. RoomPlan qui refuse de démarrer : on touchait « Scanner », et rien.
- *   5. Manque : la chaleur et la batterie n'étaient dites qu'après le scan.
+ *   3. RoomPlan qui refuse de démarrer : on touchait « Scanner », et rien.
+ *   4. Manque : la chaleur et la batterie n'étaient dites qu'après le scan.
  */
 const mockMagasin = new Map<string, string>();
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -214,36 +212,6 @@ describe('l’écran de scan', () => {
   });
   const textes = (t: TestRenderer.ReactTestRenderer) =>
     t.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
-  const parLabel = (t: TestRenderer.ReactTestRenderer, label: string) =>
-    t.root.find((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function');
-
-  it('un refus au viseur ne ramène pas l’annonce de la pose d’avant', async () => {
-    jest.useFakeTimers();
-    useUsage.setState({ modeElec: true });
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      t = TestRenderer.create(<ScanScreen />);
-    });
-    act(() => parLabel(t, 'Afficher la pose').props.onPress());
-    expect(textes(t)).toContain('Visez un mur relevé');
-    (RoomScan.poserAuViseur as jest.Mock).mockResolvedValueOnce({ height: 0.3, plafond: false });
-    const poser = () => t.root.find((n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Poser ') && typeof n.props.onPress === 'function');
-    await act(async () => {
-      await poser().props.onPress();
-    });
-    expect(textes(t)).toContain('Prise plinthe placée à 25 cm');
-    (RoomScan.poserAuViseur as jest.Mock).mockResolvedValueOnce(null);
-    await act(async () => {
-      await poser().props.onPress();
-    });
-    act(() => {
-      jest.advanceTimersByTime(3300);
-    });
-    // Le refus parti, c'est la phrase de visée qui revient — pas l'annonce d'avant.
-    expect(textes(t)).toContain('Visez un mur relevé');
-    expect(textes(t).some((x) => x.includes('placée'))).toBe(false);
-    act(() => t.unmount());
-  });
 
   it('la chaleur et la batterie basse se disent pendant le scan, et s’effacent', () => {
     let t!: TestRenderer.ReactTestRenderer;

@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,28 +9,19 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RoomScan, RoomScanView, scanEvents, type EtatDeVisee } from 'react-native-room-scan';
+import { RoomScan, RoomScanView, scanEvents } from 'react-native-room-scan';
 import { themedStyles, useTheme, type Palette } from '../theme';
 import { consigneDuMur } from '../geometry/murDouteux';
 import { useScanStore } from '../store/scanStore';
-import { useModeElec } from '../store/usage';
 import { useRoomScan } from '../native/useRoomScan';
 import { CloseCross } from '../components/CloseCross';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { CompteurVivant } from '../components/CompteurVivant';
 import { panne as expliquer } from '../ui/panne';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GuidePose } from './scan/GuidePose';
-import { aimanterHauteur, apercuDeHauteur, natureAuMur } from '../geometry/viseur';
-import { PRODUITS_DU_SCAN, configurationDeLaPose, produitDuScan } from '../geometry/poseAR';
-import { VignetteProduit } from '../components/VignetteProduit';
 import { alerte } from '../ui/alerte';
 import { alerteEnergie, type EtatEnergie } from '../ui/energie';
 import { nomDuNiveau } from '../geometry/floorplan';
-
-/** Le guide de pose a été lu : on ne le remontre plus de lui-même. */
-const GUIDE_POSE_KEY = 'echoplan.guide-pose';
 
 /**
  * L'ASSEMBLAGE QUI NE FINIT PAS — au-delà, l'écran d'attente offre une
@@ -68,33 +58,6 @@ export function contexteDuScan(st: {
       : 'Pièce ajoutée · à placer ensuite sur le plan';
   }
   return null;
-}
-
-/*
-  CE QU'ON PEUT POSER AU VISEUR — en PHOTOS, et plus en symboles.
-
-  Relevé du patron : « revois complètement l'interface du scan pour le
-  placement des produits électriques, intègre directement les éléments en
-  3D, et revois aussi les icônes pour du réaliste ». Trois boutons au
-  symbole de plan (« Prise · Inter · Lumière ») sont devenus un rail de onze
-  produits, chacun avec la photo du catalogue et du devis (voir
-  `PRODUITS_DU_SCAN`) : on choisit ce qu'on achètera, pas un trait de plan.
-*/
-
-/**
- * LA PHRASE DU VISEUR, au présent : ce qui se posera si l'on appuie.
- *
- * Le produit flotte déjà en 3D à cet endroit ; la phrase dit sa cote, celle
- * du métier (« Prise plinthe · 25 cm »), ou ce qu'il faut viser.
- */
-function phraseDeVisee(kind: string, visee: EtatDeVisee | null): string {
-  const produit = produitDuScan(kind);
-  if (!visee || visee.kind !== kind || !visee.ok) {
-    if (produit?.ou !== 'plafond') return 'Visez un mur relevé';
-    return natureAuMur(kind) !== kind ? 'Visez le plafond ou un mur' : 'Visez le plafond';
-  }
-  if (visee.plafond) return `${produit?.mot ?? kind} · au plafond`;
-  return apercuDeHauteur(natureAuMur(kind), visee.hauteur);
 }
 
 /**
@@ -220,231 +183,11 @@ export function ScanScreen() {
     });
     return () => abonne.remove();
   }, []);
-  /*
-    LE VISEUR EST UN OUTIL D'ÉLECTRICIEN.
-
-    Un carré au centre et trois boutons « Prise · Inter · Lumière » : pour
-    quelqu'un venu relever son salon, c'est la première impression de
-    l'application — et elle annonce un métier qui n'est pas le sien. Le
-    grand public scanne, tout simplement ; le bloc et son guide attendent le
-    mode Électricité.
-  */
-  const modeElec = useModeElec();
   const c = useTheme();
   const styles = getStyles(c);
 
   // Torche : éteinte en quittant l'écran.
   const [torch, setTorch] = useState(false);
-  /**
-   * CE QU'ON A POSÉ AU VISEUR — le compte, et le refus.
-   *
-   * Relevé du chantier : « pendant un scan, permet d'ajouter manuellement
-   * des PC, inter, point lumineux ». On est DEVANT le mur : c'est le
-   * moment. Le compte rassure (on sait ce qu'on a saisi), et le refus se
-   * dit franchement quand le rayon ne rencontre rien — poser au jugé
-   * mettrait un appareil au hasard dans le plan.
-   */
-  /*
-    CE QU'ON A POSÉ, DANS L'ORDRE — pour compter, et pour retirer le dernier.
-    Le compte seul ne disait pas QUOI : la pile garde le produit de chaque
-    pose, et le dernier se montre en photo à côté du compte.
-  */
-  const [posees, setPosees] = useState<string[]>([]);
-  const poses = posees.length;
-  const [refus, setRefus] = useState<string | null>(null);
-  /*
-    LE PRODUIT CHOISI AU RAIL — celui qui flotte au viseur, en 3D, à la cote
-    où il se posera. Une prise d'abord : c'est ce qu'on pose le plus.
-  */
-  const [choisi, setChoisi] = useState<string>('prise');
-  /* Ce que le natif dit viser, dix fois par seconde au plus. */
-  const [visee, setVisee] = useState<EtatDeVisee | null>(null);
-  /*
-    LE RAIL SE RANGE, pour voir la pièce en grand le temps d'un balayage — et
-    il COMMENCE rangé. Relevé du patron : « lors du scan, réduis le menu Poser
-    par défaut ». Un scan commence par balayer la pièce, pas par poser des
-    prises : la pastille « Poser » attend contre le bord qu'on la touche. Le
-    viseur et son produit en 3D ne tournent qu'à ce moment-là — la caméra et
-    la batterie sont au relevé d'abord.
-  */
-  const [railOuvert, setRailOuvert] = useState(false);
-  /*
-    CE QU'ON VIENT DE POSER, ET À QUELLE COTE.
-
-    Relevé du patron : « un message doit apparaître sans gêner : "Prise
-    plinthe placée à 25 cm" ». L'application ne pose plus à la hauteur du
-    doigt mais à la cote du métier (voir `aimanterHauteur`) — il faut donc
-    le DIRE, sinon l'électricien croit avoir raté sa visée.
-
-    Il s'efface tout seul et rend la place au compte : un message qui reste
-    devient un bandeau de plus, et c'est justement ce qu'on nous demande
-    d'éviter.
-  */
-  const [annonce, setAnnonce] = useState<string | null>(null);
-  const minuteurAnnonce = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (minuteurAnnonce.current) clearTimeout(minuteurAnnonce.current);
-    },
-    [],
-  );
-  /*
-    LE GUIDE S'OUVRE UNE FOIS, à la première ouverture du rail.
-
-    Relevé du chantier : les trois boutons « ne sont pas forcément
-    compréhensibles de tous ». On explique donc AVANT de s'en servir — et
-    jamais plus ensuite : une explication qui revient à chaque scan devient
-    un obstacle, et on finit par la fermer sans la lire. Le « ? » du bloc la
-    rouvre quand on la veut.
-
-    Elle s'ouvrait à la première caméra ; le rail commence maintenant rangé
-    (voir `railOuvert`) : elle attend qu'on touche « Poser », là où elle
-    explique ce qu'on a sous les yeux.
-  */
-  const [guide, setGuide] = useState(false);
-  const guideLu = useRef<boolean | null>(null);
-  useEffect(() => {
-    let vivant = true;
-    AsyncStorage.getItem(GUIDE_POSE_KEY)
-      .then((vu) => {
-        if (vivant) guideLu.current = vu === '1';
-      })
-      .catch(() => {});
-    return () => {
-      vivant = false;
-    };
-  }, []);
-  const ouvrirLeRail = () => {
-    setRailOuvert(true);
-    if (guideLu.current === false) setGuide(true);
-  };
-  const fermerGuide = () => {
-    setGuide(false);
-    guideLu.current = true;
-    AsyncStorage.setItem(GUIDE_POSE_KEY, '1').catch(() => {});
-  };
-  /*
-    LES MODÈLES PARTENT UNE FOIS, au premier scan en mode Électricité : la
-    prise, l'interrupteur, l'applique en 3D, et les règles de hauteur. Le
-    natif les garde, même si sa vue naît après l'envoi.
-  */
-  const configure = useRef(false);
-  useEffect(() => {
-    if (!modeElec || configure.current) return;
-    configure.current = true;
-    RoomScan.configurerPose(configurationDeLaPose()).catch(() => {});
-  }, [modeElec]);
-  /*
-    LE PRODUIT FLOTTE QUAND ON PEUT LE POSER, et seulement alors : en pause,
-    pendant l'assemblage, rail rangé, il n'y a rien à viser — et une visée
-    à vingt images par seconde pour rien, c'est de la batterie.
-  */
-  const viseurActif = modeElec && railOuvert && !paused && !processing && !enPanne;
-  useEffect(() => {
-    RoomScan.choisirAuViseur(viseurActif ? choisi : null);
-  }, [viseurActif, choisi]);
-  useEffect(() => () => RoomScan.choisirAuViseur(null), []);
-  /*
-    LE VISEUR DIT S'IL A TROUVÉ OÙ POSER — et la main le sent : un petit
-    déclic quand le produit s'accroche au mur. On ne regarde pas l'écran en
-    permanence en balayant une pièce.
-  */
-  const accroche = useRef(false);
-  /*
-    L'ÉCRAN NE SE REDESSINE QUE SI CE QU'IL MONTRE CHANGE — relevé
-    « performance du scan ». Le natif redit la visée dix fois par seconde
-    dès que la hauteur bouge d'un centimètre ; l'écran n'en montre que
-    l'accroche et la phrase (« Prise standard · 30 cm »), qui ne change pas
-    tant qu'on reste à portée du même palier. Chaque visée redessinait
-    pourtant tout l'écran de scan, pendant que le téléphone se bat pour
-    suivre le LiDAR.
-  */
-  const vueDeLaVisee = useRef('');
-  useEffect(() => {
-    const abo = scanEvents.addListener('onVisee', (e: EtatDeVisee) => {
-      const vue = `${e.kind}|${e.ok ? 1 : 0}|${e.plafond ? 1 : 0}|${phraseDeVisee(e.kind, e)}`;
-      if (vue !== vueDeLaVisee.current) {
-        vueDeLaVisee.current = vue;
-        setVisee(e);
-      }
-      if (e.ok && !accroche.current) haptic('accroche');
-      accroche.current = !!e.ok;
-    });
-    return () => abo.remove();
-  }, []);
-  const produit = produitDuScan(choisi) ?? PRODUITS_DU_SCAN[0];
-  const pret = !!visee && visee.kind === choisi && visee.ok;
-  const derniere = useMemo(
-    () => (posees.length > 0 ? produitDuScan(posees[posees.length - 1]) : undefined),
-    [posees],
-  );
-
-  const poser = async (kind: string) => {
-    const pose = await RoomScan.poserAuViseur(kind);
-    if (pose) {
-      setPosees((l) => [...l, kind]);
-      setRefus(null);
-      haptic('succes');
-      /*
-        AU PLAFOND, LA POSITION SE DÉCIDE APRÈS.
-
-        Le centrage a besoin du contour de la pièce, que le scan ne livre
-        qu'à la fin. On annonce donc ce qui va se passer plutôt qu'une cote
-        qu'on n'a pas : promettre un chiffre faux serait pire que se taire.
-      */
-      /*
-        ET AU MUR, ON DIT « APPLIQUE ».
-
-        Le bouton « Lumière » pose un `dcl`, qui n'a pas de cote murale :
-        l'annonce restait donc muette pour une applique, le seul appareil
-        qu'on posait sans que rien ne le confirme. C'est la même traduction
-        que fait l'ancrage (`natureAuMur`) — les deux ne peuvent plus se
-        contredire.
-      */
-      const mot = pose.plafond
-        ? kind === 'dcl'
-          ? 'Point lumineux — il sera centré dans la pièce'
-          : `${produitDuScan(kind)?.mot ?? 'Appareil'} posé au plafond`
-        : aimanterHauteur(natureAuMur(kind), pose.height).mot;
-      if (mot) {
-        setAnnonce(mot);
-        if (minuteurAnnonce.current) clearTimeout(minuteurAnnonce.current);
-        minuteurAnnonce.current = setTimeout(() => setAnnonce(null), 3200);
-      }
-    } else {
-      /*
-        LE REFUS DIT QUOI VISER. Un produit de plafond ne se pose pas sur
-        un mur, et l'inverse : la phrase le dit au lieu d'un « non » sec.
-      */
-      const ou = produitDuScan(kind)?.ou;
-      setRefus(
-        ou !== 'plafond'
-          ? 'Visez un mur déjà relevé — balayez-le d’abord'
-          : natureAuMur(kind) !== kind
-          ? 'Visez un mur relevé ou le plafond de la pièce'
-          : 'Visez le plafond de la pièce',
-      );
-      haptic('alerte');
-      /*
-        ET LE REFUS S'EFFACE, COMME L'ANNONCE.
-
-        Il ne partait qu'à la pose suivante RÉUSSIE : on balayait la pièce
-        pendant deux minutes avec, sous les yeux, un reproche qui ne valait
-        plus. Trois secondes suffisent à le lire ; passé ce délai, l'écran
-        appartient au relevé.
-      */
-      /*
-        ET L'ANNONCE D'AVANT S'EFFACE AVEC LUI — agent testeur SCAN : refus
-        et annonce partagent leur minuteur. Le refus annulait celui de
-        l'annonce, puis s'effaçait seul : « Prise plinthe placée à 25 cm »
-        revenait alors pour de bon, à la place de la phrase de visée qui dit
-        où le produit suivant se posera.
-      */
-      setAnnonce(null);
-      if (minuteurAnnonce.current) clearTimeout(minuteurAnnonce.current);
-      minuteurAnnonce.current = setTimeout(() => setRefus(null), 3200);
-    }
-  };
   useEffect(() => {
     return () => {
       RoomScan.setTorch(false).catch(() => {});
@@ -657,19 +400,12 @@ export function ScanScreen() {
         </View>
       </View>
       {/*
-        LES BANDEAUX, SOUS LES COMPTEURS ET JAMAIS SOUS « POSER » — relevé du
-        patron, captures à l'appui : la pastille « Poser » recouvrait le
-        bandeau et coupait sa phrase. Quand la pose est à l'écran, les
-        bandeaux lui laissent sa place à droite.
+        LES BANDEAUX, SOUS LES COMPTEURS, ET SUR TOUTE LA LARGEUR — la pose
+        d'appareils a quitté le scan (demande du patron : « on essaye
+        d'alléger l'application ») : plus de colonne à contourner, le
+        conseil se lit d'un coup, centré sous ce qu'il commente.
       */}
-      <View
-        testID="bandeaux"
-        style={[
-          styles.bandeaux,
-          { top: haut + 54 },
-          modeElec && !paused && !processing && !enPanne && styles.bandeauxAvecPose,
-        ]}
-        pointerEvents="none">
+      <View testID="bandeaux" style={[styles.bandeaux, { top: haut + 54 }]} pointerEvents="none">
         {/* La pause a sa carte, au centre : voir plus bas. */}
         {!paused && !enPanne && !!contexte && contexteVisible && (
           <View style={[styles.instructionPill, styles.contextePill]} accessibilityLiveRegion="polite">
@@ -729,138 +465,6 @@ export function ScanScreen() {
           </View>
         )}
       </View>
-
-      {/*
-        LE VISEUR, ET CE QU'ON Y POSE — refait de fond en comble.
-
-        Relevé du patron : « revois complètement l'interface du scan pour le
-        placement des produits électriques, intègre directement les éléments
-        en 3D, et revois aussi les icônes pour du réaliste ».
-
-        — AU CENTRE, le viseur, et le PRODUIT EN 3D qui y flotte (le natif le
-          dessine : voir `ScenePoseAR`), plaqué au mur visé, à la cote où il
-          se posera. Le viseur passe au vert quand le produit a trouvé où
-          s'accrocher, et la phrase dessous dit ce qui se posera :
-          « Prise plinthe · 25 cm ».
-        — À DROITE, le rail des produits, en photos : on choisit ce qu'on
-          achètera, pas un symbole. Il se range pour balayer la pièce en
-          grand.
-        — SOUS LE POUCE, le déclencheur, à la photo du produit choisi : un
-          appui, le produit se pose et reste au mur, en vrai.
-        — À GAUCHE, ce qu'on a posé : le compte, le dernier en photo, et la
-          flèche qui le retire — on vise mal une fois sur dix.
-      */}
-      {modeElec && !paused && !processing && !enPanne && railOuvert && (
-        <>
-          <View style={styles.viseur} pointerEvents="none">
-            {(['viseurHG', 'viseurHD', 'viseurBG', 'viseurBD'] as const).map((coin) => (
-              <View
-                key={coin}
-                style={[styles.viseurCoin, styles[coin], pret ? styles.viseurPret : styles.viseurAttente]}
-              />
-            ))}
-          </View>
-          <View style={styles.phraseViseur} pointerEvents="none">
-            <Text style={styles.phraseViseurTexte} numberOfLines={1}>
-              {/* Le refus passe avant tout : c'est le seul cas où le geste
-                  n'a rien produit. Puis la cote qu'on vient de poser, tant
-                  qu'elle est fraîche ; la visée en direct reprend ensuite. */}
-              {refus ?? annonce ?? phraseDeVisee(choisi, visee)}
-            </Text>
-          </View>
-
-          <View style={[styles.rail, { top: haut + 50, bottom: bas + 158 }]}>
-            <View style={styles.railTete}>
-              <TouchableOpacity
-                style={styles.railBouton}
-                accessibilityLabel="À quoi servent ces boutons"
-                onPress={() => setGuide(true)}>
-                <Text style={styles.railBoutonTexte}>?</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.railBouton}
-                accessibilityLabel="Ranger la pose"
-                onPress={() => setRailOuvert(false)}>
-                <Svg width={14} height={14} viewBox="0 0 24 24">
-                  <Path d="M9 5 L16 12 L9 19" stroke={c.scanInk} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                </Svg>
-              </TouchableOpacity>
-            </View>
-            <ScrollView
-              style={styles.railDefile}
-              contentContainerStyle={styles.railContenu}
-              showsVerticalScrollIndicator={false}>
-              {PRODUITS_DU_SCAN.map((p, i) => {
-                const actif = p.kind === choisi;
-                const nouveauRayon = i > 0 && PRODUITS_DU_SCAN[i - 1].ou !== p.ou;
-                return (
-                  <View key={p.kind}>
-                    {nouveauRayon && <Text style={styles.railRayon}>Plafond</Text>}
-                    <TouchableOpacity
-                      style={[styles.tuile, actif && styles.tuileActive]}
-                      accessibilityLabel={`Choisir ${p.mot}`}
-                      accessibilityState={{ selected: actif }}
-                      onPress={() => {
-                        if (p.kind !== choisi) haptic('leger');
-                        setChoisi(p.kind);
-                      }}>
-                      <View style={styles.tuilePhoto}>
-                        <VignetteProduit code={p.photo} libelle={p.mot} taille={38} />
-                      </View>
-                      <Text style={[styles.tuileMot, actif && styles.tuileMotActif]} numberOfLines={2}>
-                        {p.mot}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {/* Le déclencheur : la photo du produit choisi, sous le pouce. */}
-          <TouchableOpacity
-            style={[styles.declencheur, { bottom: bas + 72 }, !pret && styles.declencheurAttente]}
-            accessibilityRole="button"
-            accessibilityLabel={`Poser ${produit.mot} à l’endroit visé`}
-            onPress={() => poser(choisi)}>
-            <View style={styles.declencheurCoeur}>
-              <VignetteProduit code={produit.photo} libelle={produit.mot} taille={40} />
-            </View>
-          </TouchableOpacity>
-
-          {poses > 0 && (
-            <View style={[styles.posees, { bottom: bas + 86 }]}>
-              <TouchableOpacity
-                style={styles.poseesRetirer}
-                accessibilityLabel="Retirer le dernier appareil posé"
-                onPress={async () => {
-                  if (await RoomScan.retirerDerniereAncre()) {
-                    setPosees((l) => l.slice(0, -1));
-                    haptic('leger');
-                  }
-                }}>
-                <Text style={styles.poseesRetirerTexte}>↺</Text>
-              </TouchableOpacity>
-              {derniere && (
-                <VignetteProduit code={derniere.photo} libelle={derniere.mot} taille={26} />
-              )}
-              <Text style={styles.poseesTexte}>
-                {`${poses} posé${poses > 1 ? 's' : ''}`}
-              </Text>
-            </View>
-          )}
-        </>
-      )}
-      {/* Rail rangé : une pastille pour le rouvrir, et rien d'autre sur la vue. */}
-      {modeElec && !paused && !processing && !enPanne && !railOuvert && (
-        <TouchableOpacity
-          style={[styles.railFerme, { top: haut + 50 }]}
-          accessibilityLabel="Afficher la pose"
-          onPress={ouvrirLeRail}>
-          <VignetteProduit code={produit.photo} libelle={produit.mot} taille={24} />
-          <Text style={styles.railFermeTexte}>Poser</Text>
-        </TouchableOpacity>
-      )}
 
       {/* Coins inférieurs uniquement : le centre-bas appartient à la
           miniature 3D live de RoomPlan. En panne, rien : voir `enPanne`. */}
@@ -940,15 +544,6 @@ export function ScanScreen() {
           </TouchableOpacity>
         </View>
       )}
-
-      {/*
-        L'EXPLICATION PASSE AVANT LE SCAN, pas pendant.
-
-        Elle s'ouvre sur l'écran encore vide — au moment où l'on découvre
-        ces boutons —, et le scan continue derrière : RoomPlan tourne, la
-        pièce se relève, rien n'est perdu à lire trois phrases.
-      */}
-      <GuidePose visible={modeElec && guide && !processing && !enPanne} onFermer={fermerGuide} />
 
       {/*
         UNE FIN DE SCAN QUI ÉCHOUE SE DIT ICI.
@@ -1099,172 +694,6 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   torchButtonOn: { backgroundColor: '#F4F6FA' },
   /* Sous le voile d'assemblage : plus rien à toucher. */
   cacheEnAssemblage: { opacity: 0, zIndex: 0 },
-  /* Le viseur : quatre coins, pas un cadre plein — on doit VOIR le mur. */
-  /*
-    LE CARRÉ EST OÙ LE RAYON PART, ET PAS AILLEURS.
-
-    Il était dessiné à 46 % de la hauteur — quatre points au-dessus du
-    centre, pour dégager la miniature 3D du bas. Mais le rayon qui pose
-    l'appareil part du CENTRE EXACT de l'image (0,5 ; 0,5) : l'appareil se
-    posait donc quelques centimètres sous le carré qu'on venait de viser.
-
-    Relevé du chantier : « centre l'élément au carré que l'on a au milieu de
-    l'écran ». Deux repères pour un seul geste, c'est un de trop : le carré
-    descend au centre vrai, là où le rayon tire.
-  */
-  viseur: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: 74,
-    height: 74,
-    marginLeft: -37,
-    marginTop: -37,
-  },
-  viseurCoin: {
-    position: 'absolute',
-    width: 20,
-    height: 20,
-  },
-  /* Blanc tant qu'il cherche, vert quand le produit s'est accroché. */
-  viseurAttente: { borderColor: 'rgba(244,246,250,0.85)' },
-  viseurPret: { borderColor: '#34C759' },
-  viseurHG: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3 },
-  viseurHD: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3 },
-  viseurBG: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3 },
-  viseurBD: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3 },
-  /* La phrase du viseur, juste sous lui : on la lit sans quitter la cible. */
-  phraseViseur: {
-    position: 'absolute',
-    top: '50%',
-    marginTop: 50,
-    alignSelf: 'center',
-    maxWidth: '70%',
-    backgroundColor: c.scanPill,
-    borderRadius: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  phraseViseurTexte: { color: c.scanInk, fontSize: 13.5, fontWeight: '600' },
-  /*
-    LE RAIL DES PRODUITS, contre le bord droit, sous la torche : une colonne
-    de photos qui défile. Soixante-six points de large — la photo, son mot
-    sur deux lignes, et rien qui morde sur la pièce qu'on scanne.
-  */
-  rail: {
-    position: 'absolute',
-    right: 10,
-    top: 108,
-    bottom: 204,
-    width: 68,
-    backgroundColor: c.scanPill,
-    borderRadius: 18,
-    paddingTop: 4,
-    overflow: 'hidden',
-  },
-  railTete: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-  railBouton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  railBoutonTexte: { color: c.scanInk, fontSize: 15, fontWeight: '700', opacity: 0.9 },
-  railDefile: { flex: 1 },
-  railContenu: { paddingHorizontal: 4, paddingBottom: 8, gap: 4 },
-  railRayon: {
-    color: 'rgba(244,246,250,0.62)',
-    fontSize: 9,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 2,
-  },
-  tuile: {
-    alignItems: 'center',
-    paddingVertical: 5,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  tuileActive: { borderColor: '#34C759', backgroundColor: 'rgba(52,199,89,0.16)' },
-  /* La photo sur un rond clair : un produit blanc se lit sur la vue sombre. */
-  tuilePhoto: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(244,246,250,0.94)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tuileMot: {
-    color: 'rgba(244,246,250,0.78)',
-    fontSize: 9,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 3,
-    lineHeight: 11,
-  },
-  tuileMotActif: { color: c.scanInk, fontWeight: '800' },
-  /* Le déclencheur, comme celui d'un appareil photo : un anneau, un cœur. */
-  declencheur: {
-    position: 'absolute',
-    right: 12,
-    bottom: 118,
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 4,
-    borderColor: '#F4F6FA',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(12,14,20,0.35)',
-  },
-  declencheurAttente: { opacity: 0.6 },
-  declencheurCoeur: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#F4F6FA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  /* Ce qu'on a posé : le compte, le dernier en photo, la flèche qui le retire. */
-  posees: {
-    position: 'absolute',
-    left: 12,
-    bottom: 132,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: c.scanPill,
-    borderRadius: 18,
-    paddingVertical: 4,
-    paddingLeft: 4,
-    paddingRight: 12,
-  },
-  poseesRetirer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(244,246,250,0.14)',
-  },
-  poseesRetirerTexte: { color: c.scanInk, fontSize: 16, fontWeight: '700' },
-  poseesTexte: { color: c.scanInk, fontSize: 13, fontWeight: '700' },
-  /* Le rail rangé : une pastille contre le bord, à la photo du produit choisi. */
-  railFerme: {
-    position: 'absolute',
-    right: 10,
-    top: 108,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: c.scanPill,
-    borderRadius: 18,
-    paddingVertical: 5,
-    paddingLeft: 5,
-    paddingRight: 12,
-  },
-  railFermeTexte: { color: c.scanInk, fontSize: 13, fontWeight: '700' },
   topHud: {
     position: 'absolute',
     top: 58,
@@ -1317,8 +746,6 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   instructionText: { color: c.scanInk, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   /* Sous les compteurs (haut + 44 + 10) : le `top` suit les marges, voir l'écran. */
   bandeaux: { position: 'absolute', top: 112, left: 16, right: 16, alignItems: 'center' },
-  /* La pastille « Poser » : right 10 + environ 81 pt ; la colonne ouverte, 10 + 68. */
-  bandeauxAvecPose: { right: 100 },
   validePill: { backgroundColor: 'rgba(29,185,84,0.92)' },
   fleche: { marginRight: 8 },
   resteBadge: {
