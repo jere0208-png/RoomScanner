@@ -3777,7 +3777,7 @@ export interface ScanState {
    */
   raccourciEnAttente: boolean;
   /** Où le plan s'ouvre, demandé par l'accueil : le plan le consomme en paraissant. */
-  gesteDOuverture: '3d' | 'decorer' | null;
+  gesteDOuverture: '3d' | 'decorer' | 'envoyer' | null;
   setRaccourciEnAttente: (v: boolean) => void;
   setSupported: (v: boolean) => void;
   setScanning: (v: boolean) => void;

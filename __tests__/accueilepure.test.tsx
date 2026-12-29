@@ -169,11 +169,13 @@ describe('le plan en cours', () => {
     useScanStore.setState({ brouillon: BROUILLON as never });
     const t = monter();
     const vu = mots(t);
-    expect(vu).toContain('Reprendre le plan');
+    // Son nom, pour le reconnaître ; ses murs, la synthèse vocale les dit.
+    expect(vu).toContain('Salon');
+    expect(vu).toContain('Reprendre · il y a 5 min');
     expect(vu).not.toContain('Relevé interrompu');
     expect(vu).not.toContain('relevés');
     // Deux murs : la porte ne compte pas pour un mur.
-    expect(vu).toContain('2 murs · Salon · il y a 5 min');
+    expect(bouton(t, 'Reprendre le plan en cours').props.accessibilityHint).toBe('2 murs · Salon · il y a 5 min');
   });
 
   it('la ligne dit « Pas encore de mur » pour un plan vierge', () => {

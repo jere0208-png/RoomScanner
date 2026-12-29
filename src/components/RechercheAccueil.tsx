@@ -30,7 +30,7 @@ export function RechercheAccueil({
 }: {
   plans: SavedScan[];
   fonctions: Fonction[];
-  onPlan: (id: string) => void;
+  onPlan: (id: string, niveau?: number) => void;
   onClose: () => void;
 }) {
   const c = useTheme();
@@ -72,7 +72,7 @@ export function RechercheAccueil({
         contentContainerStyle={{ paddingBottom: marges.bottom + 24 }}>
         {trouves.length > 0 && <Text style={s.titre} accessibilityRole="header">{quete.trim() ? 'Plans' : 'Plans récents'}</Text>}
         {trouves.map((p) => (
-          <Ligne key={p.id} s={s} c={c} icone="plans" titre={p.nom} detail={p.detail} onPress={puis(() => onPlan(p.id))} />
+          <Ligne key={p.id} s={s} c={c} icone="plan" titre={p.nom} detail={p.detail} onPress={puis(() => onPlan(p.id, p.niveau))} />
         ))}
         {gestes.length > 0 && <Text style={s.titre} accessibilityRole="header">Que voulez-vous faire ?</Text>}
         {gestes.map((f) => (

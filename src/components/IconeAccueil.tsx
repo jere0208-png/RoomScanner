@@ -1,5 +1,5 @@
 /**
- * LES ICÔNES DE L'ACCUEIL — au trait fin, dans un cadre de 24.
+ * LES ICÔNES DE L'ACCUEIL — un trait de 1,5 point quelle que soit leur taille.
  *
  * Modèle choisi par le patron (maquette du 29/12) : un trait mince et régulier
  * dans un rond blanc. Les icônes pleines du reste de l'app pesaient trop dans
@@ -17,6 +17,8 @@ const TRAITS = {
   dessiner: 'M20.5 8.5v-3a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h3M3.5 10.5h7v-7M12 20.8l.9-3.5 6-6a1.8 1.8 0 0 1 2.6 2.6l-6 6Z',
   /** Un dossier. */
   plans: 'M3 7a2.5 2.5 0 0 1 2.5-2.5h3.2a2 2 0 0 1 1.6.8l.9 1.2a2 2 0 0 0 1.6.8h5.7A2.5 2.5 0 0 1 21 9.8v7.2a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17Z',
+  /** Un plan : des murs, deux passages. Le dossier, lui, en contient plusieurs. */
+  plan: 'M5.5 3.5h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM3.5 11.5h4M11.5 3.5v8h2M17.5 11.5h3M11.5 16v4.5',
   /** Un rouleau de peintre. */
   decorer: 'M5 3.5h11a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 16 9.5H5A1.5 1.5 0 0 1 3.5 8V5A1.5 1.5 0 0 1 5 3.5ZM17.5 6.5H19A1.8 1.8 0 0 1 20.8 8.3v2.4a1.8 1.8 0 0 1-1.8 1.8h-7a1.8 1.8 0 0 0-1.8 1.8v1.2M9.2 15.5h2a1 1 0 0 1 1 1v3.2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-3.2a1 1 0 0 1 1-1Z',
   chercher: 'M10.8 4a6.8 6.8 0 1 0 0 13.6 6.8 6.8 0 0 0 0-13.6ZM15.8 15.8 20.5 20.5',
@@ -35,7 +37,7 @@ export type CleIcone = keyof typeof TRAITS;
 export function IconeAccueil({ quoi, couleur, taille = 26 }: { quoi: CleIcone; couleur: string; taille?: number }) {
   return (
     <Svg width={taille} height={taille} viewBox="0 0 24 24">
-      <Path d={TRAITS[quoi]} stroke={couleur} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path d={TRAITS[quoi]} stroke={couleur} strokeWidth={36 / taille} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </Svg>
   );
 }

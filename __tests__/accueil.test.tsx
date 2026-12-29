@@ -159,7 +159,7 @@ const plan = (id: string, name: string, updatedAt: number) => ({
 describe('qui et quand', () => {
   it('salue à l’heure qu’il est', () => {
     expect(salutation(8)).toBe('Bonjour');
-    expect(salutation(14)).toBe('Bon après-midi');
+    expect(salutation(14)).toBe('Bonjour');
     expect(salutation(20)).toBe('Bonsoir');
     expect(salutation(2)).toBe('Bonsoir');
   });
@@ -168,7 +168,7 @@ describe('qui et quand', () => {
   it('pose la question qui va avec ce qu’on a — le plan en danger d’abord', () => {
     expect(questionDuJour({ brouillon: true, plans: 4 })).toBe('on termine votre plan\u00a0?');
     expect(questionDuJour({ brouillon: false, plans: 0 })).toBe('on fait votre premier plan\u00a0?');
-    expect(questionDuJour({ brouillon: false, plans: 3 })).toBe('que mesure-t-on aujourd’hui\u00a0?');
+    expect(questionDuJour({ brouillon: false, plans: 3 })).toBe('que mesure\u2011t\u2011on aujourd’hui\u00a0?');
   });
 
   it('dit « il y a 12 min », « hier », « il y a 3 jours »', () => {
@@ -392,7 +392,8 @@ describe('vos plans', () => {
     useScanStore.setState({ screen: 'home' });
     t = monter();
     act(() => bouton(t, 'Envoyer Appartement Dupont').props.onPress());
-    expect(useScanStore.getState()).toMatchObject({ screen: 'export', currentSaveId: 'b' });
+    expect(useScanStore.getState()).toMatchObject({ screen: 'result', currentSaveId: 'b', gesteDOuverture: 'envoyer' });
+    useScanStore.setState({ gesteDOuverture: null });
   });
 
   it('« Décorer » ouvre le dernier plan sur la décoration, ou l’exemple quand on n’a rien', () => {

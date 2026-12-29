@@ -85,9 +85,8 @@ export function metaDuBrouillon(
 
 /** Le mot d'accueil qui va avec l'heure. */
 export function salutation(heure = new Date().getHours()): string {
-  if (heure >= 5 && heure < 12) return 'Bonjour';
-  if (heure >= 12 && heure < 18) return 'Bon après-midi';
-  return 'Bonsoir';
+  // Pas de « Bon après-midi » : au grand corps du titre, il prenait deux lignes.
+  return heure >= 5 && heure < 18 ? 'Bonjour' : 'Bonsoir';
 }
 
 /**
@@ -99,7 +98,7 @@ export function salutation(heure = new Date().getHours()): string {
 export function questionDuJour(x: { brouillon: boolean; plans: number }): string {
   if (x.brouillon) return 'on termine votre plan\u00a0?';
   if (x.plans === 0) return 'on fait votre premier plan\u00a0?';
-  return 'que mesure-t-on aujourd’hui\u00a0?';
+  return 'que mesure\u2011t\u2011on aujourd’hui\u00a0?';
 }
 
 /** Les teintes du modèle ; en sombre, les mêmes, profondes. « Dessiner » est neutre, cernée. */
@@ -116,13 +115,23 @@ export const TEINTES_TUILES = {
 export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; champ: number; barre: number } {
   const borne = (bas: number, v: number, haut: number) => Math.round(Math.max(bas, Math.min(haut, v)));
   return {
-    titre: borne(32, ecran * 0.051, 46),
+    titre: borne(34, ecran * 0.0555, 52),
     tuile: borne(104, ecran * 0.166, 158),
     champ: borne(48, ecran * 0.064, 58),
     barre: borne(62, ecran * 0.088, 80),
   };
 }
+/** Un chiffre blanc de 10,5 points s'y lit (4,9:1) ; le rouge de l'app n'en donnait que 3,9. */
+const ROUGE_PASTILLE = '#D13438';
 const ECART = 6;
+/**
+ * LE TITRE TIENT SUR TROIS LIGNES — un prénom long le rapetisse plutôt que de
+ * passer à la ligne. 0,48 : la largeur moyenne d'une lettre de ce titre serré.
+ * Il ne suit pas la taille du texte d'iOS : il est déjà au double de tout le
+ * reste, et grossi il poussait la barre noire hors de l'écran.
+ */
+export const corpsDuTitre = (corps: number, largeur: number, lettres: number): number =>
+  Math.max(28, Math.min(corps, Math.floor((largeur - 40) / (0.48 * Math.max(15, lettres)))));
 /** Les tuiles vont plus près du bord que le texte, comme au modèle. */
 const BORD = 12;
 /**
@@ -205,7 +214,7 @@ export function HomeScreen() {
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
   const teintes = sombre ? TEINTES_TUILES.sombre : TEINTES_TUILES.clair;
-  const { fontScale, height: ecran } = useWindowDimensions();
+  const { fontScale, height: ecran, width: largeur } = useWindowDimensions();
   const uneColonne = fontScale > GRAND_TEXTE;
   const m = mesuresDeLAccueil(ecran);
   const [cherche, setCherche] = useState(false);
@@ -310,6 +319,8 @@ export function HomeScreen() {
   const mesPlans = horsCorbeille(saves);
 
   const prenom = compte?.prenom?.trim().split(/\s+/)[0];
+  const salut = `${salutation()}${prenom ? ` ${prenom}` : ''},`;
+  const corps = corpsDuTitre(m.titre, largeur, salut.length);
   const phrase = questionDuJour({ brouillon: !!brouillon, plans: mesPlans.length });
   const dernier = dernierPlan(mesPlans);
   const attente = aEnregistrer(mesPlans);
@@ -395,20 +406,24 @@ export function HomeScreen() {
     but. Celles qui agissent sur un plan prennent le dernier, et disent lequel.
   */
   const fonctions: Fonction[] = [
+    ...(brouillon
+      ? [{ cle: 'reprendre', titre: 'Reprendre le plan en cours', mots: 'brouillon continuer', icone: 'dessiner' as const, faire: reprendreBrouillon }]
+      : []),
     ...(dernier
       ? [
-          { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client dossier image dxf csv imprimer mail', icone: 'envoyer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'envoyer') },
+          { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client dossier image photo jpg dxf csv imprimer imprimante mail whatsapp', icone: 'envoyer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'envoyer') },
           { cle: '3d', titre: 'Voir en 3D', mots: 'maquette visite visiter volume', icone: 'cube' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, '3d') },
-          { cle: 'decorer', titre: 'Décorer', mots: 'peinture couleur mur sol parquet meuble ambiance', icone: 'decorer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'decorer') },
+          { cle: 'decorer', titre: 'Décorer', mots: 'peinture couleur mur sol parquet carrelage meuble canape decoration ambiance', icone: 'decorer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'decorer') },
         ]
       : []),
+    { cle: 'plans', titre: 'Mes plans', mots: 'supprimer effacer corbeille renommer dupliquer dossier liste', icone: 'plans', faire: () => setScreen('library') },
     { cle: 'exemple', titre: 'Voir un exemple', mots: 'demo essai modele appartement', icone: 'exemple', detail: 'Un T2 de 46 m²', faire: () => ouvrirLExemple() },
     { cle: 'dessiner', titre: 'Dessiner un plan', mots: 'tracer nouveau vierge creer mesures', icone: 'dessiner', faire: dessiner },
     ...(supported === true
       ? [{ cle: 'scanner', titre: 'Scanner un logement', mots: 'releve nouveau creer mesurer lidar', icone: 'scanner' as const, faire: scanner }]
       : []),
-    { cle: 'elec', titre: 'Mode électricité', mots: 'normes nfc prises circuits tableau interrupteur', icone: 'eclair', detail: 'Dans votre profil', faire: () => setScreen('profil') },
-    { cle: 'reglages', titre: 'Réglages', mots: 'theme sombre clair couleur compte abonnement pro profil', icone: 'reglages', faire: () => setScreen('profil') },
+    { cle: 'elec', titre: 'Mode électricité', mots: 'electrique electricien normes nfc nf c 15 100 prises circuits tableau interrupteur', icone: 'eclair', detail: 'Dans votre profil', faire: () => setScreen('profil') },
+    { cle: 'reglages', titre: 'Réglages', mots: 'theme sombre clair couleur compte connexion connecter mot passe abonnement prix tarif pro profil', icone: 'reglages', faire: () => setScreen('profil') },
     { cle: 'aide', titre: 'Poser une question', mots: 'aide support contact probleme bug service client', icone: 'aide', faire: () => setQuestion(true) },
   ];
 
@@ -416,13 +431,13 @@ export function HomeScreen() {
   const suite: { icone: CleIcone; titre: string; sous: string; label: string; aide?: string; faire: () => void; rond: CleIcone; rondLabel: string; rondFaire: () => void } =
     brouillon
       ? {
-          icone: 'dessiner', titre: 'Reprendre le plan', sous: metaDuBrouillon(brouillon),
+          icone: 'dessiner', titre: brouillon.name || 'Plan en cours', sous: `Reprendre · ${quand(brouillon.at)}`,
           label: 'Reprendre le plan en cours', aide: metaDuBrouillon(brouillon), faire: reprendreBrouillon,
           rond: 'jeter', rondLabel: 'Jeter le plan en cours', rondFaire: jeterLeBrouillon,
         }
       : dernier
         ? {
-            icone: 'plans', titre: dernier.name, sous: `Reprendre · ${quand(dernier.updatedAt)}`,
+            icone: 'plan', titre: dernier.name, sous: `Reprendre · ${quand(dernier.updatedAt)}`,
             label: `Reprendre ${dernier.name}`, aide: `Modifié ${quand(dernier.updatedAt)}`, faire: () => ouvrirUnPlan(dernier.id),
             rond: 'envoyer', rondLabel: `Envoyer ${dernier.name}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
           }
@@ -437,12 +452,11 @@ export function HomeScreen() {
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: Math.max(16, insets.bottom + 2) }]}
+        contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: Math.max(16, insets.bottom - 14) }]}
         keyboardShouldPersistTaps="handled">
         {/*
           EN HAUT À DROITE, DEUX RONDS JUMEAUX — la cloche et le compte. Rien
-          à gauche : ni date, ni logo. La marque est au centre du moulinet,
-          et une fois suffit.
+          à gauche : ni date, ni logo.
         */}
         <Animated.View style={[styles.entete, fadeIn(0)]}>
           <View style={styles.flex} />
@@ -493,11 +507,11 @@ export function HomeScreen() {
 
         <Animated.View style={fadeIn(1)}>
           <Text
-            style={[styles.phrase, { fontSize: m.titre, lineHeight: Math.round(m.titre * 1.08), letterSpacing: -m.titre * 0.045 }]}
+            style={[styles.phrase, { fontSize: corps, lineHeight: corps, letterSpacing: -corps * 0.045 }]}
             accessibilityRole="header"
-            maxFontSizeMultiplier={1.3}
+            maxFontSizeMultiplier={1}
             testID="question-du-jour">
-            {`${salutation()}${prenom ? ` ${prenom}` : ''},\n${phrase}`}
+            {`${salut}\n${phrase}`}
           </Text>
         </Animated.View>
 
@@ -515,8 +529,8 @@ export function HomeScreen() {
             accessibilityLabel="Rechercher un plan, une pièce ou une fonction"
             style={({ pressed }) => [styles.champ, { minHeight: m.champ }, pressed && styles.presse]}
             onPress={() => setCherche(true)}>
-            <IconeAccueil quoi="chercher" couleur={c.ink} taille={24} />
-            <Text style={styles.champMot} numberOfLines={1}>Plan, pièce ou fonction</Text>
+            <IconeAccueil quoi="chercher" couleur={c.ink} taille={26} />
+            <Text style={styles.champMot} numberOfLines={uneColonne ? 2 : 1}>Plan, pièce ou fonction</Text>
           </Pressable>
         </Animated.View>
 
@@ -531,11 +545,11 @@ export function HomeScreen() {
               suite.faire();
             }}>
             <View style={[styles.piluleRond, { width: m.barre - 20, height: m.barre - 20, borderRadius: m.barre / 2 - 10 }]}>
-              <IconeAccueil quoi={suite.icone} couleur="#0B0D10" taille={26} />
+              <IconeAccueil quoi={suite.icone} couleur="#0B0D10" taille={Math.round((m.barre - 20) * 0.63)} />
             </View>
             <View style={styles.piluleTextes}>
-              <Text style={styles.piluleNom} numberOfLines={1}>{suite.titre}</Text>
-              <Text style={styles.piluleSous} numberOfLines={1}>{suite.sous}</Text>
+              <Text style={styles.piluleNom} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.titre}</Text>
+              <Text style={styles.piluleSous} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.sous}</Text>
             </View>
           </Pressable>
           <Pressable
@@ -546,7 +560,7 @@ export function HomeScreen() {
               haptic('leger');
               suite.rondFaire();
             }}>
-            <IconeAccueil quoi={suite.rond} couleur="#FFFFFF" taille={28} />
+            <IconeAccueil quoi={suite.rond} couleur="#FFFFFF" taille={Math.round((m.barre - 20) * 0.63)} />
           </Pressable>
         </Animated.View>
       </ScrollView>
@@ -555,7 +569,7 @@ export function HomeScreen() {
         <RechercheAccueil
           plans={mesPlans}
           fonctions={fonctions}
-          onPlan={(id) => ouvrirUnPlan(id)}
+          onPlan={(id, niveau) => ouvrirUnPlan(id, 'plan', niveau)}
           onClose={() => setCherche(false)}
         />
       )}
@@ -614,6 +628,7 @@ function Tuile({
       accessibilityHint={sous ?? aide}
       accessibilityState={{ disabled: !!desactivee }}
       disabled={desactivee}
+      style={styles.remplit}
       onPressIn={() => vers(0.96)}
       onPressOut={() => vers(1)}
       onPress={() => {
@@ -629,7 +644,7 @@ function Tuile({
         <View
           testID={eteinte ? 'cadenas-scan' : undefined}
           style={[styles.tuileRond, { width: rond, height: rond, borderRadius: rond / 2 }, neutre && styles.tuileRondNu]}>
-          <IconeAccueil quoi={icone} couleur={eteinte ? c.inkSoft : c.ink} taille={Math.round(rond * 0.54)} />
+          <IconeAccueil quoi={icone} couleur={eteinte ? c.inkSoft : c.ink} taille={Math.round(rond * 0.63)} />
           {pastille > 0 && (
             <View style={styles.tuilePastille} testID="pastille-plans">
               <Text style={styles.pastilleMot}>{pastille > 9 ? '9+' : pastille}</Text>
@@ -673,7 +688,7 @@ const getStyles = themedStyles((c: Palette) => {
       height: 19,
       borderRadius: 9.5,
       paddingHorizontal: 5,
-      backgroundColor: c.danger,
+      backgroundColor: ROUGE_PASTILLE,
       borderWidth: 2,
       borderColor: c.bg,
       alignItems: 'center',
@@ -683,12 +698,14 @@ const getStyles = themedStyles((c: Palette) => {
     profilBloc: { padding: 2 },
     respire: { flexGrow: 1, minHeight: 14 },
     phrase: { color: c.ink, fontWeight: '600', paddingHorizontal: 20 - BORD },
-    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 32 },
+    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 38 },
     grilleColonne: { flexDirection: 'column', flexWrap: 'nowrap' },
     // Deux par rangée : la base laisse passer l'écart, la croissance rend le reste.
     case: { flexBasis: '45%', flexGrow: 1 },
     caseEntiere: { alignSelf: 'stretch' },
-    tuile: { borderRadius: 30, paddingVertical: 14, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+    // Deux voisines gardent la même hauteur, même quand l'une a deux lignes.
+    remplit: { flexGrow: 1 },
+    tuile: { flexGrow: 1, borderRadius: 28, borderCurve: 'continuous', paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
     tuileCernee: { borderWidth: 1, borderColor: c.lineStrong },
     tuileRond: { backgroundColor: estSombre(c) ? 'rgba(255,255,255,0.10)' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     tuileRondNu: { backgroundColor: 'transparent' },
@@ -700,26 +717,26 @@ const getStyles = themedStyles((c: Palette) => {
       height: 21,
       borderRadius: 10.5,
       paddingHorizontal: 5,
-      backgroundColor: c.danger,
+      backgroundColor: ROUGE_PASTILLE,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tuileTitre: { color: c.ink, fontSize: 22, lineHeight: 27, fontWeight: '600', letterSpacing: -0.7, marginTop: 10 },
+    tuileTitre: { color: c.ink, fontSize: 24, lineHeight: 29, fontWeight: '600', letterSpacing: -0.8, marginTop: 11 },
     tuileTitreEteint: { color: c.inkSoft },
     tuileSous: { color: c.inkSoft, fontSize: 12.5, fontWeight: '500', textAlign: 'center' },
     champ: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      marginTop: 14,
-      paddingHorizontal: 20,
+      gap: 10,
+      marginTop: 16,
+      paddingHorizontal: 16,
       borderRadius: 30,
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
     champMot: { flex: 1, color: c.inkSoft, fontSize: 16, letterSpacing: -0.2 },
     presse: { opacity: 0.8 },
-    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 20 },
+    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 24, paddingHorizontal: 20 - BORD },
     pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
     piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     piluleTextes: { flex: 1, minWidth: 0 },

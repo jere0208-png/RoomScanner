@@ -18,7 +18,7 @@ import { correspond, plansTrouves } from '../src/ui/recherche';
 
 const PLANS = [
   { id: 'a', name: 'Studio Gare', updatedAt: 1, rooms: [{ name: 'Séjour' }], client: 'Mme Léger' },
-  { id: 'b', name: 'Maison des Pins', updatedAt: 3, rooms: [{ name: 'Cuisine' }, { name: 'Chambre' }], address: '4 rue du Bois' },
+  { id: 'b', name: 'Maison des Pins', updatedAt: 3, rooms: [{ name: 'Cuisine' }, { name: 'Chambre', niveau: 1 }], address: '4 rue du Bois' },
   { id: 'c', name: 'Garage', updatedAt: 2, rooms: [] },
 ];
 
@@ -31,6 +31,7 @@ describe('trouver un plan', () => {
     expect(plansTrouves(PLANS, 'bois', 9).map((p) => p.id)).toEqual(['b']);
     const [cuisine] = plansTrouves(PLANS, 'CUIS', 9);
     expect(cuisine).toMatchObject({ id: 'b', detail: 'Cuisine' });
+    expect(plansTrouves(PLANS, 'chambres', 9)[0]).toMatchObject({ id: 'b', niveau: 1 });
     expect(plansTrouves(PLANS, 'zzz', 9)).toEqual([]);
   });
 });
@@ -41,6 +42,13 @@ describe('trouver une fonction', () => {
     expect(correspond(f, 'pdf')).toBe(true);
     expect(correspond(f, 'plan pdf')).toBe(true);
     expect(correspond(f, 'pdf peinture')).toBe(false);
+  });
+  it('au pluriel, et par le début des mots', () => {
+    const f = { titre: 'Décorer', mots: 'meuble mur exporter' };
+    expect(correspond(f, 'meubles')).toBe(true);
+    expect(correspond(f, 'murs')).toBe(true);
+    // « porte » est dans « exporter » : ce n'est pas ce qu'on cherche.
+    expect(correspond(f, 'porte')).toBe(false);
   });
 });
 

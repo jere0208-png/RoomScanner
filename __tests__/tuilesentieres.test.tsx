@@ -19,7 +19,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { GRAND_TEXTE, HomeScreen, mesuresDeLAccueil } from '../src/screens/HomeScreen';
+import { GRAND_TEXTE, HomeScreen, corpsDuTitre, mesuresDeLAccueil } from '../src/screens/HomeScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
 import { useNotifications } from '../src/store/notifications';
@@ -54,7 +54,7 @@ const cadre = (t: TestRenderer.ReactTestRenderer, l: string) =>
   tuile(t, l)
     .findAllByType(View)
     .map((v) => StyleSheet.flatten(v.props.style) ?? {})
-    .find((st) => (st as { borderRadius?: number }).borderRadius === 30) as Record<string, unknown>;
+    .find((st) => (st as { borderRadius?: number }).borderRadius === 28) as Record<string, unknown>;
 
 describe('les quatre tuiles', () => {
   it('ont une hauteur minimale, plus une hauteur fixe', () => {
@@ -75,8 +75,14 @@ describe('les quatre tuiles', () => {
     }
     // Sur le plus petit iPhone, tout tient sans défiler : titre sur trois
     // lignes, deux rangées, recherche, barre, et les marges.
-    const total = 20 + 10 + 44 + 14 + 3 * petit.titre * 1.08 + 32 + 2 * petit.tuile + 6 + 14 + petit.champ + 20 + petit.barre + 16;
+    const total = 20 + 10 + 44 + 14 + 3 * petit.titre + 38 + 2 * petit.tuile + 6 + 16 + petit.champ + 24 + petit.barre + 16;
     expect(total).toBeLessThanOrEqual(667);
+  });
+
+  it('le titre rapetisse pour un prénom long, sans passer sous 28', () => {
+    expect(corpsDuTitre(47, 390, 'Bonjour Jérémy,'.length)).toBeGreaterThanOrEqual(43);
+    expect(corpsDuTitre(47, 390, 'Bonjour Jean-François,'.length)).toBeLessThan(36);
+    expect(corpsDuTitre(47, 320, 60)).toBe(28);
   });
 
   it('se déplient en une colonne au-delà d’un grossissement de 1,35', () => {

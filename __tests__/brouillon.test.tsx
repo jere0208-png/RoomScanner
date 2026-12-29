@@ -298,10 +298,8 @@ describe('l’accueil et le relevé interrompu', () => {
       arbre = monter();
     });
     const vu = textes(arbre);
-    // Le même titre pour un relevé et pour un dessin.
-    expect(vu).toContain('Reprendre le plan');
     // Ce qu'il contient : c'est à ça qu'on reconnaît SON relevé.
-    expect(vu).toContain('4 murs');
+    expect(bouton(arbre, 'Reprendre le plan en cours')!.props.accessibilityHint).toContain('4 murs');
     expect(vu).toContain('Visite du 12');
     // Et quand : un quart d'heure ou trois semaines, ce n'est pas le même
     // geste.

@@ -1936,6 +1936,10 @@ export function ResultScreen() {
     const geste = useScanStore.getState().gesteDOuverture;
     if (!geste) return;
     useScanStore.setState({ gesteDOuverture: null });
+    if (geste === 'envoyer') {
+      setExporting(true);
+      return;
+    }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
     // Une fois, à l'arrivée.
