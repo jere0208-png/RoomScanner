@@ -17,7 +17,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { CarteDuMenu, IconeBandeau } from './StripBar';
+import { CarteDuMenu } from './StripBar';
 import type { Palette } from '../theme';
 import { EPAISSEURS } from '../geometry/floorplan';
 
@@ -90,14 +90,18 @@ export function TraceMursBar({
   );
   return (
     <CarteDuMenu style={styles.bandeau}>
+      {/*
+        LE TITRE ET LA CONSIGNE SE LISENT — entre la silhouette et les quatre
+        gestes, il restait 44 points à 375 de large : « Tra… », « Touche z
+        le … ». La consigne est le mode d'emploi du tracé : elle prend sa
+        ligne, pleine largeur, sous l'en-tête. Et la silhouette cède la
+        sienne au titre, qui dit déjà ce qu'elle dessinait : il tient en deux
+        lignes, à hauteur des gestes (trois si le téléphone grossit le texte).
+      */}
       <View style={styles.bandeauEntete}>
-        <IconeBandeau icone={SOLAIRES.murs} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={1}>
+          <Text style={styles.bandeauTitre} numberOfLines={3}>
             Tracer des murs
-          </Text>
-          <Text style={[local.aide, { color: palette.inkSoft }]} numberOfLines={2} accessibilityLiveRegion="polite">
-            {consigneDuTrace(coins)}
           </Text>
         </View>
         <View style={styles.bandeauGestes}>
@@ -107,6 +111,9 @@ export function TraceMursBar({
           {geste('Terminer le tracé', 'Terminer', SOLAIRES.valider, palette.blue, onTerminer)}
         </View>
       </View>
+      <Text style={[local.aide, { color: palette.inkSoft }]} numberOfLines={2} accessibilityLiveRegion="polite">
+        {consigneDuTrace(coins)}
+      </Text>
       <View style={[local.reglages, styles.bandeauFilet]}>
         {pastille(aimant ? 'Aimant activé, toucher pour le couper' : 'Aimant coupé, toucher pour l’activer', aimant ? 'Aimant : oui' : 'Aimant : non', onAimant, aimant)}
         {pastille('Épaisseur des murs', motDEpaisseur(epaisseur), onEpaisseur, false)}
@@ -116,7 +123,9 @@ export function TraceMursBar({
 }
 
 const local = StyleSheet.create({
-  aide: { fontSize: 12 },
+  // Deux lignes réservées, même pour une : sinon la carte grandit d'un coin à
+  // l'autre, et « Annuler » glisse sous le doigt qui le retape.
+  aide: { fontSize: 12, lineHeight: 15, minHeight: 30 },
   eteint: { opacity: 0.35 },
   reglages: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8, flexWrap: 'wrap' },
   pastille: { minHeight: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, justifyContent: 'center' },

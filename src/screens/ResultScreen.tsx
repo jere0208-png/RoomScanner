@@ -1713,6 +1713,8 @@ export function ResultScreen() {
     const t = traceRef.current;
     if (!t || t.coins.length === 0) return;
     const cadre = planFrameAngle(useScanStore.getState().walls);
+    const bout = t.coins[t.coins.length - 1];
+    const avant = t.coins[t.coins.length - 2] ?? bout;
     const demander = (corriger: boolean) =>
       setPrompt({
         title: corriger ? 'Longueur du dernier mur' : 'Longueur du mur suivant',
@@ -1721,7 +1723,9 @@ export function ResultScreen() {
           : t.coins.length === 1
             ? 'Il part vers la droite du plan ; tournez-le ensuite au doigt si besoin.'
             : 'À l’équerre du précédent, dans le sens du tour.',
-        value: '',
+        // Corriger part de ce qui est tracé : la longueur du mur, qu'il
+        // fallait sinon se rappeler. Le mur suivant, lui, n'en a pas encore.
+        value: corriger ? fr(Math.hypot(bout.x - avant.x, bout.z - avant.z), 2) : '',
         unit: 'm',
         numeric: true,
         verifier: verifierMetres('Longueur', BORNES_MUR),
