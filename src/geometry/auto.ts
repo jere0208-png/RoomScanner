@@ -23,6 +23,7 @@
  *   3. ON DIT CE QU'ON A FAIT. Le rapport nomme chaque pose, pièce par pièce,
  *      et se tait pour dire que tout était déjà conforme.
  */
+import { pointInPolygon } from './appearance';
 import { COMMANDES_MURALES, FIXTURES, socketsOf, type Fixture, type FixtureKind } from './electrical';
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
@@ -629,6 +630,25 @@ export interface ContexteCorrection {
   id: (prefixe: string) => string;
 }
 
+/** L'écart d'un appareil de plafond à celui qui tient déjà le centre (m). */
+const ECART_AU_PLAFOND = 0.5;
+
+/**
+ * LE CENTRE, OU À CÔTÉ S'IL EST PRIS : le détecteur de fumée arrivait
+ * exactement sur le point lumineux, et l'appui n'en prenait
+ * qu'un des deux.
+ */
+function placeAuPlafond(room: RoomInput & { interieur: Pt }, ceiling: readonly CeilingFixture[]): Pt {
+  const libre = (p: Pt) => ceiling.every((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) > ECART_AU_PLAFOND - 0.05);
+  const c = room.interieur;
+  const autour = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
+    x: c.x + ECART_AU_PLAFOND * Math.cos((k * Math.PI) / 4),
+    z: c.z + ECART_AU_PLAFOND * Math.sin((k * Math.PI) / 4),
+  }));
+  const dedans = (p: Pt) => (room.outline?.length ?? 0) < 3 || pointInPolygon(p, room.outline!);
+  return { ...([c, ...autour].find((p) => libre(p) && dedans(p)) ?? c) };
+}
+
 /** Les commandes murales qui donnent dans la pièce : le contrôle les compte ainsi. */
 function commandesDeLaPiece(roomId: string, ctx: ContexteCorrection): Fixture[] {
   const place = fixturePlacement(ctx.fixtures, ctx.walls, ctx.rooms);
@@ -691,7 +711,7 @@ export function corrigerConstat(
           id: ctx.id(fix.kind),
           kind: fix.kind,
           roomId: room.id,
-          at: { ...room.interieur },
+          at: placeAuPlafond(room, ctx.ceiling ?? []),
           ...(commandes.length === 1 ? { commands: [commandes[0].id] } : {}),
         },
       ],
