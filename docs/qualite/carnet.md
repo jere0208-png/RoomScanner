@@ -16,7 +16,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 Tour 2, vague 1 (simplicité, novice, scan) : essais en cours, sur `main` 56157d7. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction. Ensuite : plan 2D, 3D, finitions, concurrence, puis électricien, documents, robustesse.
 
 - Scan, rapport reçu, À CONTREDIRE (images dans le dossier `tour2/scan`, hors dépôt). Aucune régression du retrait de la pose. 1) « Scanner une autre pièce » s'ouvre « Scan en pause » si le précédent a fini depuis la pause (`useRoomScan.ts` ~99) ; 2) un WC fermé de moins de 1 m² fait dire « contour ouvert » (`bilan.ts` ~169) ; 3) le nom du plan ne suit pas une pièce raccordée (`finalizeMerge`) ; 4) mode électricité : trois fenêtres entre « Terminer » et le plan ; 5) le bilan compte les morceaux de murs, « 1 murs » (`bilan.ts` ~208) ; 6) « Scanner une pièce » n'existe pas (`energie.ts` ~52), « Premier relevé » fêté sur un seul mur.
-- Simplicité et novice : essais en cours.
+- Novice, rapport reçu, À CONTREDIRE : 1) « Touchez-la pour la nommer » pose un mur (`scanStore.ts` ~6939, `ResultScreen.tsx` ~1672) ; 2) Décorer : couleurs des meubles sous l'écran, palette des murs qui descend de 47 points (`DecorSheet.tsx` ~937, ~1100) ; 3) « Réduire les animations » ignoré par `BilanDuReleve.tsx` ; 4) premier mur tiré au doigt perdu (`CalqueTrace.tsx` ~210) ; 5) porte : 7e geste, mot « Ouvrir », phrase périmée (`ChoixOuverture.tsx` ~211) ; 6) « chiffrer les travaux » au premier lancement (`PremierLancement.tsx` ~55, `LibraryScreen.tsx` ~1352).
+- Plaisirs à petit prix proposés : note du bilan révélée avec les étoiles ; attente « 6 murs, 2 portes : votre plan arrive… » (`ScanScreen.tsx` ~585) ; « Surprise » au lieu de « Libre » (`DecorSheet.tsx` ~878) ; une phrase de trop dans `RoomNameSheet.tsx` ~45.
+- Simplicité : essais en cours.
 
 Tour 1 fini et livré.
 
