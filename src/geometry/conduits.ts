@@ -947,7 +947,7 @@ export function buyingList(
       family: 'Plafond',
       code: 'boite-derivation',
       label: 'Boîte de dérivation Ø 80 mm',
-      spec: 'Pour applique et dérivation : la DCL ne convient qu\u2019au point de centre',
+      spec: 'Pour applique et dérivation',
       quantity: derivation,
       unit: 'u',
     });
