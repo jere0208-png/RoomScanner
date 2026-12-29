@@ -2741,6 +2741,13 @@ interface Snapshot {
    */
   existant?: TableauExistant | null;
   /**
+   * LE REPÈRE DES PASSAGES DE L'IPHONE SUIT L'ÉTAGE — testeur « robustesse » :
+   * « Annuler » un recalage rendait les murs, pas le repère, et compléter
+   * l'étage le dédoublait. Absent d'un instantané : on n'y touche pas (voir
+   * `empilerUnReleve`, qui le retire quand l'iPhone change de session).
+   */
+  passagesNatifs?: ScanState['passagesNatifs'];
+  /**
    * La clé du geste qui a mené à l'état SUIVANT (celle de `pushHistory`) :
    * « Annuler » dit ce qu'il défait, « Refaire » ce qu'il rétablit (voir
    * `store/libelleDuGeste`). Elle ne part jamais dans l'état du magasin.
@@ -4456,6 +4463,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       mesures: st.mesures,
       existant: st.existant,
       north: st.north,
+      passagesNatifs: st.passagesNatifs,
       cle: key,
     });
     if (history.length > HISTORY_MAX) {
@@ -5273,6 +5281,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ? defaultName(new Date(creeLe), [...st.rooms, ...pieces])
         : null;
     pushHistory(aCote ? 'completerReleve' : 'ajouterEtage');
+    /*
+      L'IPHONE N'A QU'UNE SESSION EN MÉMOIRE, celle de ce relevé. « Annuler »
+      ne lui rend pas les passages d'avant : y croire réunirait la pièce
+      suivante aux murs de l'étage, à la place du rez-de-chaussée.
+    */
+    for (const h of history) delete h.passagesNatifs;
     set({
       ...(nomRecompte ? { scanName: nomRecompte } : {}),
       walls: [...st.walls, ...walls],
@@ -9648,6 +9662,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         mesures: st.mesures,
         existant: st.existant,
         north: st.north,
+        passagesNatifs: st.passagesNatifs,
         cle,
       });
       set({
@@ -9681,6 +9696,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         mesures: st.mesures,
         existant: st.existant,
         north: st.north,
+        passagesNatifs: st.passagesNatifs,
         cle,
       });
       set({
