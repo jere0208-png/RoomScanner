@@ -16,7 +16,8 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
-- Électricien, rapport reçu, correction en cours (lot `elec`, `scratchpad/tour2/elec/rapport.md` et `correctifs.patch`) : 1) « RJ45 + prise » et « TV + prise » jugées conformes près de la douche (`volumes.ts` ~157) ; 2) sorties de câble sans nom : four et lave-linge sur un seul 20 A (`nfc15100.ts` ~943, ~1294, ~2235) ; 3) « Normes auto » : prises du plan de travail mal réparties (`auto.ts` ~187) ; 4) nom de pièce sur le point lumineux ; 5) calque « Gaines » : avis sur les boutons, couleur, gaine fantôme ; 6) relier une lampe propose la porte ; 7) la barre du mur cache « Appareil » après chaque prise ; 8) deux phrases. Restent ensuite : documents, robustesse.
+- Reste de l'électricien : au bureau et dans l'entrée de l'exemple, le nom couvre encore le point lumineux, faute de place. À vérifier sur iPhone SE : « Face au mur », mur très petit, plaques qui se chevauchent. Non essayé : tableau existant, « Répéter », maison à étage.
+- Vague 3 : documents en cours (`scratchpad/tour2/documents`), puis robustesse.
 - À étudier (vu le 29/12/2026) : exemple, « Retirer » le pan entre séjour et chambre : les cotes voisines passent de 4,13 à 4,20 et 4,93 à 5,00 (la pièce n'est plus close, on lit l'axe). Les chiffres d'un mur auquel on n'a pas touché ne devraient pas changer.
 - À trancher : meubles choisis à plusieurs, retirer les quatre flèches (`SelectionMeublesBar`), titre coupé « 3 meu… ».
 
@@ -59,6 +60,7 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- Tour 2, électricité (29/12/2026) : plaques mixtes (RJ45 + prise, TV + prise) interdites en volumes 1 et 2 ; sorties de câble nommées (FO, LV, LL, SL) avec leur départ, sans nom elles ne comptent plus (un ancien plan peut passer à « 1 à corriger ») ; prises du plan de travail réparties d'un coup, 20 cm au plus serré ; lien sans la porte ; « Appareil » visible après une pose ; avis et dessin des gaines (`nfc15100`, `volumes`, `cuisineprises`).
 - 29/12/2026, demande du patron (modèle 21st.dev « File Card Collections ») : la feuille « Exporter » montre une petite feuille par sortie, son vrai plan dessus, l'étiquette du format en couleur (`PetiteFeuille`, dessin maison, aucun code repris). `ExportFond` et `ExportArt` retirés. Garder : une sortie par ligne, l'image gratuite en tête, un seul fond de carte.
 - 29/12/2026, demande du patron (« Retirer ce bouton ») : « Vue de dessus » et « Perspective » quittent la 3D ; « Recentrer » reste, en icône, seulement quand la maquette est déplacée (`manquesvues`).
 - Tour 2, 3D et concurrence (29/12/2026) : pièce isolée par identifiant et au niveau affiché ; pots de toutes les pièces visées, sur une ligne-lien ; onglets de « Décorer » ouverts en haut ; grande image du meuble retirée ; visite dans la pièce décorée ; nom posé sur un meuble touchable en lecture (`bonnepiece`, `potsdecorer`, `listedachats`). Limite connue : à plusieurs niveaux, les pots comptent tout le logement, la liste d'achats le niveau affiché.
