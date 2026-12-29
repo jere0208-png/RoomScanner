@@ -27,23 +27,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ObjectData } from 'react-native-room-scan';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { ficheDeLaPiece, plafondDeLaPiece } from '../src/geometry/fichePiece';
-import {
-  HYPOTHESES,
-  achats,
-  mursNetsDe,
-  travauxDesPieces,
-} from '../src/geometry/travaux';
+import { mursNetsDe, mursNetsDeLaPiece } from '../src/geometry/mursnets';
 import { surfacesHabitables } from '../src/geometry/habitable';
 import { buildMetreCsv } from '../src/export/csv';
-import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
+import { buildScanPdf } from '../src/export/pdf';
 import { FichePieceSheet } from '../src/screens/result/FichePieceSheet';
-import { TravauxSheet } from '../src/components/TravauxSheet';
 import { useUsage } from '../src/store/usage';
-import { useReglagesTravaux } from '../src/store/reglagesTravaux';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
 import { rangerLeTravail } from '../src/ui/miseDeCote';
@@ -246,62 +238,6 @@ describe('2 — la surface habitable du logement', () => {
   });
 });
 
-// ------------------------------------------------------------------ 3
-describe('3 — ce qu’il faut acheter, réglé', () => {
-  const pieces = travauxDesPieces(PARTS, BAIES, () => 'Séjour');
-
-  beforeEach(() => {
-    act(() => useReglagesTravaux.getState().reinitialiser());
-  });
-
-  it('suit les hypothèses qu’on lui donne', () => {
-    const deux = achats(pieces, HYPOTHESES);
-    const trois = achats(pieces, { ...HYPOTHESES, couches: 3 });
-    expect(trois.murs.litres).toBeCloseTo((deux.murs.litres * 3) / 2, 0);
-    expect(achats(pieces, { ...HYPOTHESES, paquet: 1 }).sol.paquets).toBeGreaterThan(deux.sol.paquets);
-  });
-
-  it('retient les réglages sur l’appareil', () => {
-    const st = useReglagesTravaux.getState();
-    expect(st.hypotheses).toEqual(HYPOTHESES);
-    act(() => st.regler({ couches: 3 }));
-    expect(useReglagesTravaux.getState().hypotheses.couches).toBe(3);
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith('echoplan.reglagesTravaux', expect.stringContaining('"couches":3'));
-  });
-
-  it('la feuille règle les couches, sans jamais parler de prix', () => {
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      t = TestRenderer.create(<TravauxSheet visible onClose={() => {}} pieces={pieces} />);
-    });
-    const appui = (label: string) => {
-      const b = t.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function', { deep: false })[0];
-      expect([label, !!b]).toEqual([label, true]);
-      act(() => b.props.onPress());
-    };
-    appui('Régler le calcul');
-    appui('Couches : plus');
-    expect(useReglagesTravaux.getState().hypotheses.couches).toBe(3);
-    expect(textesDe(t)).not.toMatch(/€|prix|Total/i);
-    act(() => t.unmount());
-  });
-
-  it('part dans le PDF, sur sa feuille, et dans le tableur', () => {
-    const a = achats(pieces);
-    const opts = { achats: { pieces, hypotheses: HYPOTHESES } };
-    const scan = { name: 'Mon appartement', walls: MURS, openings: BAIES, objects: [], rooms: PIECES, roomNames: { r1: 'Séjour' } };
-    expect(sommaireDuDossier(scan, false, opts).map((f) => f.genre)).toContain('achats');
-    expect(sommaireDuDossier(scan, false, {}).map((f) => f.genre)).not.toContain('achats');
-    const pdf = latin1(buildScanPdf(scan, false, opts));
-    expect(pdf).toContain('(Peinture des murs)');
-    expect(pdf).not.toMatch(/Total estim|Prix|TTC/);
-    const csv = buildMetreCsv('Plan', [], null, { achats: a });
-    expect(csv).toMatch(/CE QU.IL FAUT ACHETER/);
-    expect(csv).not.toMatch(/prix|€/i);
-    expect(csv).toContain(`Peinture des murs;${a.murs.pots};pots`);
-  });
-});
-
 // ------------------------------------------------------------------ 4
 describe('4 — le plan s’enregistre tout seul', () => {
   const planOuvert = (surcharge: object = {}) => {
@@ -370,9 +306,9 @@ describe('4 — le plan s’enregistre tout seul', () => {
 // ------------------------------------------------------------------ 5
 describe('5 — une seule surface de murs', () => {
   it('l’écran, la fiche, le PDF et le tableur disent le même chiffre', () => {
-    const [p] = travauxDesPieces(PARTS, BAIES, () => 'Séjour');
+    const murs = mursNetsDeLaPiece(PARTS[0], BAIES)!;
     const attendu = mursNetsDe(PARTS[0].surface!.pts, 2.5, BAIES);
-    expect(p.murs).toBeCloseTo(attendu, 1);
+    expect(murs).toBeCloseTo(attendu, 2);
     const fiche = ficheDeLaPiece({
       contour: PARTS[0].surface!.pts,
       surface: PARTS[0].surface!.area,
@@ -385,7 +321,7 @@ describe('5 — une seule surface de murs', () => {
       fixtures: [],
       north: null,
     });
-    expect(fiche.mursNets).toBeCloseTo(p.murs, 1);
+    expect(fiche.mursNets).toBeCloseTo(murs, 1);
     const pdf = latin1(
       buildScanPdf(
         { name: 'Mon appartement', walls: MURS, openings: BAIES, objects: [], rooms: PIECES, roomNames: { r1: 'Séjour' } },
@@ -395,7 +331,7 @@ describe('5 — une seule surface de murs', () => {
     );
     // Deux décimales au métré (revue « Sébastien »), comme le tableur.
     expect(pdf).toContain(`(${attendu.toFixed(2).replace('.', ',')})`);
-    // L'écran passe au tableur le chiffre de « Travaux ».
-    expect(lire('src/screens/ResultScreen.tsx')).toContain('mursNets: travaux?.murs ?? null,');
+    // L'écran passe au tableur le même calcul.
+    expect(lire('src/screens/ResultScreen.tsx')).toContain('mursNets: mursNetsDeLaPiece(p, openings),');
   });
 });

@@ -21,7 +21,7 @@ import type { VolumeReleve } from 'react-native-room-scan';
 import { plafondDeLaPiece, type PlafondDeLaPiece } from '../src/geometry/fichePiece';
 import { surfacesHabitables } from '../src/geometry/habitable';
 import { hauteurDeLaPiece, hauteurLue, roomParts, type WallSeg } from '../src/geometry/floorplan';
-import { mursNetsDe } from '../src/geometry/travaux';
+import { mursNetsDe } from '../src/geometry/mursnets';
 import { checkPlan } from '../src/geometry/diagnostics';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number, height = 2.55): WallSeg => ({

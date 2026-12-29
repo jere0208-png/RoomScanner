@@ -14,7 +14,7 @@
  * qui nomme les deux.
  */
 import { murPorteurDe, roomParts, segLength, solDesMurs, type WallSeg } from './floorplan';
-import { baiesDeLaPiece } from './travaux';
+import { baiesDeLaPiece } from './mursnets';
 
 export interface LigneMenuiserie {
   /** L'identifiant de la baie : le plan y pose le repère. */

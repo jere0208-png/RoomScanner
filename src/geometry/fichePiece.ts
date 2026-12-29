@@ -26,7 +26,7 @@ import { pointInPolygon } from './appearance';
 import { FIXTURES, type Fixture } from './electrical';
 import { frCategory } from './furniture';
 import { bearingName } from './naming';
-import { baiesDeLaPiece, mursNetsDe } from './travaux';
+import { baiesDeLaPiece, mursNetsDe } from './mursnets';
 import {
   hauteurDeLaPiece,
   hauteurLue,

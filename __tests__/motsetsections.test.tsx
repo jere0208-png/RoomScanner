@@ -74,7 +74,6 @@ describe('le menu du plan', () => {
       // Relevé « senior » : l'export, nommé, ouvre le menu.
       'Le dossier',
       'Électricité',
-      'Votre projet',
       'Ajouter',
       'Au-dessus',
       'En dessous',

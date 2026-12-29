@@ -4,7 +4,8 @@
  * ludique. »
  *
  * Puis : « Enlève tout ce qui était lié au devis, estimations de prix etc. »
- * Le seul prix qui reste est celui de l'abonnement.
+ * Le seul prix qui reste est celui de l'abonnement. Puis la liste d'achats
+ * (pots, paquets, plinthes) : « retire ».
  *
  * Un écran retiré laisse volontiers une porte derrière lui : un bouton qui
  * ne mène nulle part, une promesse sur la page d'abonnement, une aide qui
@@ -33,7 +34,6 @@ import { ExportScreen } from '../src/screens/ExportScreen';
 import { PaywallScreen } from '../src/screens/PaywallScreen';
 import { ProfilScreen } from '../src/screens/ProfilScreen';
 import { ResultScreen } from '../src/screens/ResultScreen';
-import { TravauxSheet } from '../src/components/TravauxSheet';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
 import { useAccountStore } from '../src/store/accountStore';
 import { CLE_ENTREPRISE, useEntreprise } from '../src/store/entreprise';
@@ -62,7 +62,7 @@ const ditPar = (t: TestRenderer.ReactTestRenderer) => {
   }
   return mots;
 };
-const INTERDITS = /devis|magasin|gamme|dooxie|amazon|tarif|chiffrage|estimatif/i;
+const INTERDITS = /devis|magasin|gamme|dooxie|amazon|tarif|chiffrage|estimatif|liste d.achats|faut acheter|pots? de/i;
 /** Le prix, partout sauf sur la page d'abonnement. */
 const PRIX = /prix|€|\bTTC\b|budget/i;
 
@@ -79,7 +79,6 @@ const monter = (ecran: React.ReactElement) => {
 };
 
 const rien = () => {};
-const PIECE = { roomId: 'r1', nom: 'Séjour', sol: 20, plafond: 20, perimetre: 18, murs: 40, plinthes: 16, hauteur: 2.5, portes: 1, fenetres: 1 } as never;
 const ECRANS: [string, React.ReactElement, RegExp][] = [
   ['le plan', <ResultScreen />, /contrôle|normes/i],
   [
@@ -101,10 +100,9 @@ const ECRANS: [string, React.ReactElement, RegExp][] = [
   ['l’écran d’export', <ExportScreen />, /Schéma|unifilaire/i],
   ['l’abonnement', <PaywallScreen />, /Liste du matériel/],
   ['le profil', <ProfilScreen />, /Mode Électricité/],
-  ['la liste d’achats', <TravauxSheet visible onClose={rien} pieces={[PIECE]} />, /Peinture des murs/],
 ];
 
-it.each(ECRANS)('%s ne parle plus de devis, ni de magasin, ni de gamme', (_nom, ecran, garde) => {
+it.each(ECRANS)('%s ne parle plus de devis, ni de magasin, ni d’achats', (_nom, ecran, garde) => {
   const dit = ditPar(monter(ecran));
   expect(dit.filter((m) => INTERDITS.test(m))).toEqual([]);
   if (_nom !== 'l’abonnement') expect(dit.filter((m) => PRIX.test(m))).toEqual([]);

@@ -22,8 +22,7 @@
  * une palette de sélection RGB ». Les treize restent EN TÊTE, comme des
  * raccourcis montrables ; « Autre couleur… » ouvre le sélecteur libre
  * (`components/NuancierLibre`), dont la couleur s'enregistre en `#RRGGBB`
- * à la place de la clé. Une couleur libre n'a pas de pot au rayon : la liste
- * d'achats écrit « Teinte sur mesure » et son code.
+ * à la place de la clé.
  *
  * LE BLANC CASSÉ OUVRE LA LISTE parce qu'il est l'état de départ d'un mur —
  * choisir le premier de la liste, c'est revenir à ce qu'on avait.
@@ -97,9 +96,6 @@ export function estCouleurLibre(cle: string | null | undefined): cle is string {
 
 /** Ce qu'on dit d'une couleur libre, partout où une teinte a un nom. */
 export const COULEUR_PERSONNALISEE = 'Couleur personnalisée';
-/** Une couleur libre ne se vend pas en pot : elle se fait faire. */
-export const TEINTE_SUR_MESURE = 'Teinte sur mesure';
-
 /** Le nom d'une clé, pour le dire à l'écran. */
 export function nomDePeinture(cle: string | null | undefined): string | null {
   if (!cle) return null;
@@ -107,23 +103,3 @@ export function nomDePeinture(cle: string | null | undefined): string | null {
   return PAR_CLE.get(cle)?.nom ?? null;
 }
 
-/**
- * Le nom d'une teinte dans « Ce qu'il faut acheter » : celui du nuancier, ou
- * « Sans teinte choisie » pour les murs qu'on n'a pas peints dans
- * « Décorer » (la clé vide).
- */
-export function nomDeTeinte(cle: string): string {
-  /*
-    SANS CHOIX, C'EST LE BLANC CASSÉ — revue « Lucas » : choisir « Blanc
-    cassé » dans Décorer n'enregistre rien (c'est la teinte de départ), et
-    la liste d'achats écrivait « Sans teinte choisie ». Le mur, lui, est
-    bien peint en blanc cassé : on le dit.
-  */
-  /*
-    PAS DE POT DU COMMERCE POUR UNE COULEUR LIBRE — elle se fait teinter à
-    la machine, chez le marchand : la liste d'achats le dit, avec le code
-    à lui donner.
-  */
-  if (estCouleurLibre(cle)) return `${TEINTE_SUR_MESURE} ${cle.toUpperCase()}`;
-  return nomDePeinture(cle || PEINTURE_DEFAUT) ?? 'Sans teinte choisie';
-}

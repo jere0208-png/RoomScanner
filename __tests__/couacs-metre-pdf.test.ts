@@ -16,7 +16,6 @@ import { PHOTO_A_BLANC, buildScanPdf, pdfImage, sommaireDuDossier, toBase64 } fr
 import type { Fixture } from '../src/geometry/electrical';
 import type { RoomPart, WallSeg } from '../src/geometry/floorplan';
 import { surfacesHabitables } from '../src/geometry/habitable';
-import { achats, travauxDesPieces, type PieceTravaux } from '../src/geometry/travaux';
 import { lignesDeLaLegende } from '../src/screens/ResultScreen';
 
 const lire = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
@@ -75,47 +74,6 @@ const piece = (id: string, x1: number, z1: number, opts: { nu?: number; epaisseu
     labelAt: { x: x1 / 2, z: z1 / 2 },
   } as unknown as RoomPart;
 };
-const nom = (id: string) => id;
-
-describe('le métré des travaux', () => {
-  it('écrit les surfaces au centième, comme le métré du dossier', () => {
-    // Revues « rénovation » et « artisan » : 20,36 au métré, 20,40 à l'estimatif.
-    const [p] = travauxDesPieces([piece('sejour', 5, 4.1, { aire: 20.364 })], [], nom);
-    expect(p.sol).toBe(20.36);
-    expect(p.plafond).toBe(20.36);
-    // 18,2 m de tour × 2,5 = 45,5 m² : pas de traîne de virgule flottante.
-    expect(String(p.murs)).toBe('45.5');
-  });
-
-  it('une porte-fenêtre arrête la plinthe ; une fenêtre à allège, non', () => {
-    const portefenetre = baie('window', 1, 0, 2.4, 0, 2.15);
-    const fenetre = baie('window', 1, 0, 2.2, 0, 1.25, 0.9);
-    const [avecPf] = travauxDesPieces([piece('a', 4, 3)], [portefenetre], nom);
-    const [avecF] = travauxDesPieces([piece('b', 4, 3)], [fenetre], nom);
-    // 14 m de tour, moins 1,40 m de seuil.
-    expect(avecPf.plinthes).toBeCloseTo(12.6, 6);
-    expect(avecF.plinthes).toBeCloseTo(14, 6);
-    // Elle reste une fenêtre au compte.
-    expect([avecPf.portes, avecPf.fenetres]).toEqual([0, 1]);
-  });
-
-  it('les barres de plinthe comptent la chute des coupes', () => {
-    // 4,70 m + 10 % = 5,17 m : trois barres de 2,40, et non deux.
-    const p = { plinthes: 4.7, sol: 0, plafond: 0, murs: 0 } as PieceTravaux;
-    expect(achats([p]).plinthes.barres).toBe(3);
-    expect(achats([{ ...p, plinthes: 0 }]).plinthes.barres).toBe(0);
-  });
-
-  it('le mur d’accent se mesure au nu, même contre un mur épais', () => {
-    // Un mur ancien de 40 cm : le nu est à 20 cm de l'axe.
-    const part = piece('salon', 5.4, 4.4, { nu: 0.2, epaisseur: 0.4 });
-    const [p] = travauxDesPieces([part], [], nom, () => ({ peinture: 'sauge', accents: { 'salon-n': 'terracotta' } }));
-    const accent = p.teintes?.find((t) => t.cle === 'terracotta');
-    // 5,00 m au nu × 2,50 = 12,5 m² (13,5 à l'axe ; rien du tout avant).
-    expect(accent?.surface).toBe(12.5);
-    expect(p.teintes?.reduce((t, x) => t + x.surface, 0)).toBeCloseTo(p.murs, 1);
-  });
-});
 
 describe('la surface habitable, d’après le nom des pièces', () => {
   it('l’escalier, le box, la cour, la dépendance, la cuisine d’été ne comptent pas', () => {

@@ -61,14 +61,10 @@ import {
 import { type Boite } from '../ui/ecarter';
 import { mixHex } from '../geometry/appearance';
 import {
-  achats as achatsDe,
   baiesDeLaPiece,
   mursNetsDe,
-  nombre,
   perimetre as perimetreDe,
-  type HypothesesTravaux,
-  type PieceTravaux,
-} from '../geometry/travaux';
+} from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import type { PlafondDeLaPiece } from '../geometry/fichePiece';
 import { wallCardinal, wallLabel, type DeviceName } from '../geometry/naming';
@@ -161,7 +157,6 @@ import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
 import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
-import { nomDeTeinte } from '../ui/peintures';
 import { arrondiM2, frM2 } from '../ui/mots';
 import { nomDeFichier } from './nomDeFichier';
 
@@ -378,8 +373,8 @@ export interface PdfOptions {
    *
    * Chaque niveau garde ses feuilles (plan, métré, perspectives, murs de
    * face), titrées de son nom. Les feuilles électriques (existant, gaines,
-   * schémas, plafond) ne sortent qu'avec le niveau `courant` ; les achats
-   * et la page de garde valent pour tout le logement. À moins de deux
+   * schémas, plafond) ne sortent qu'avec le niveau `courant` ; la page de
+   * garde vaut pour tout le logement. À moins de deux
    * niveaux, le dossier est celui du `scan`, comme avant.
    */
   niveaux?: {
@@ -453,20 +448,11 @@ export interface PdfOptions {
     maison?: Pick<ScanForPdf, 'fixtures' | 'deviceNames' | 'roomNames'> & { nom: string; ceiling: CeilingFixture[] };
   } | null;
   /**
-   * « CE QU'IL FAUT ACHETER », sur sa feuille — relevé du patron, point 3 de
-   * la réflexion « grand public » : le calcul vivait à l'écran et n'allait
-   * nulle part. Les pièces retenues et les hypothèses du calcul. Absent : pas de feuille.
-   */
-  /**
    * LES REPÈRES SUR LES VUES 3D — relevé du patron : « donne la possibilité
    * d'enlever les repères sur plan 3D lors de la fiche d'export PDF ». Faux :
    * les perspectives montrent le logement seul, sans ses appareils.
    */
   reperes3D?: boolean;
-  achats?: {
-    pieces: PieceTravaux[];
-    hypotheses: HypothesesTravaux;
-  } | null;
 }
 
 /**
@@ -5763,173 +5749,6 @@ function metrePage(
 }
 
 /**
- * « CE QU'IL FAUT ACHETER » — la feuille du particulier.
- *
- * Relevé du patron, point 3 de la réflexion « grand public » : le calcul de
- * la peinture, du sol et des plinthes ne quittait pas l'écran. Il se remet
- * ici comme une liste de courses : ce qu'on met dans le chariot, la mesure
- * qui le justifie, le prix quand on l'a demandé — puis le détail pièce par
- * pièce et les hypothèses, pour que le vendeur puisse refaire le compte.
- */
-/**
- * LE TITRE DE LA FEUILLE D'ACHATS — revue « Thomas » : « Ce qu'il faut
- * acheter » parle au particulier ; un professionnel remet des quantités.
- */
-// Revue des « découvreurs » : un seul nom dans l'app et l'export, celui
-// du bouton du plan — « Liste d'achats ».
-/*
-  … ET LE PROFESSIONNEL DIT CE QU'IL COMPTE — relecture « structure » :
-  « fournitures » laissait croire à l'électricité. Ce sont les finitions (peinture, sols, plinthes) : le
-  titre le dit.
-*/
-function titreDesAchats(ctx: { particulier?: boolean }): string {
-  return ctx.particulier ? 'Liste d’achats' : 'Quantités des finitions';
-}
-
-function achatsPage(
-  ctx: SheetContext,
-  sheet: string,
-  donnees: NonNullable<PdfOptions['achats']>,
-): string {
-  const d = new Draw();
-  const x0 = FRAME.x + 24;
-  const w = FRAME.w - 48;
-  const { pieces, hypotheses: h } = donnees;
-  const a = achatsDe(pieces, h);
-  let y = TETE - 22;
-  d.text(
-    ctx.particulier ? titreDesAchats(ctx) : `${titreDesAchats(ctx)} (peinture, sols)`,
-    TITRE_X,
-    TITRE_Y,
-    TITRE_H1,
-    INK,
-    { bold: true, align: 'left' },
-  );
-
-  /*
-    LA QUANTITÉ À DROITE — relecture « tableaux chiffrés » : les unités se
-    suivent. La mesure, une phrase, reste à gauche.
-  */
-  const cols = [0, 0.4, 0.58].map((f) => x0 + f * w);
-  const heads = ['Achat', 'Quantité', 'Mesure'];
-  const xA = (i: number) => (i === 1 ? cols[2] - 14 : cols[i]);
-  const alA = (i: number): 'left' | 'right' => (i === 1 ? 'right' : 'left');
-  for (let i = 0; i < heads.length; i++) d.text(heads[i], xA(i), y, 8.5, GREY, { align: alA(i) });
-  y -= 6;
-  d.line(x0, y, x0 + w, y, 0.8, INK);
-  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-  const rangs: [string, string, string][] = [
-    // Les surfaces au centième, comme au métré : 119,94 m² partout (relecture « tableaux chiffrés »).
-    ['Peinture des murs', pluriel(a.murs.pots, 'pot'), `${nombre(a.murs.litres)} L pour ${frM2(a.murs.surface)} m²`],
-    ['Peinture des plafonds', pluriel(a.plafonds.pots, 'pot'), `${nombre(a.plafonds.litres)} L pour ${frM2(a.plafonds.surface)} m²`],
-    ['Revêtement de sol', pluriel(a.sol.paquets, 'paquet'), `${frM2(a.sol.avecChute)} m², chute comprise`],
-    ['Plinthes', pluriel(a.plinthes.barres, 'barre'), `${fr2(a.plinthes.metres)} m, seuils déduits`],
-  ];
-  for (const [nom, qte, mesure] of rangs) {
-    y -= 22;
-    const cells = [nom, qte, mesure];
-    for (let i = 0; i < cells.length; i++) {
-      d.text(fitText(cells[i], 10, (cols[i + 1] ?? x0 + w) - cols[i] - 6), xA(i), y, i === 0 ? 10 : 9.5, i === 0 ? INK : '#2A3340', {
-        align: alA(i),
-        bold: i === 0 || i === 1,
-      });
-    }
-    /*
-      LA PEINTURE DES MURS, TEINTE PAR TEINTE — correctif de l'audit : les
-      couleurs choisies dans « Décorer » s'achètent chacune à part.
-    */
-    if (nom === 'Peinture des murs') {
-      for (const t of a.murs.parTeinte ?? []) {
-        y -= 15;
-        d.text(fitText(`· ${nomDeTeinte(t.cle)}`, 9, cols[1] - cols[0] - 6), cols[0] + 10, y, 9, '#2A3340', { align: 'left' });
-        d.text(pluriel(t.pots, 'pot'), xA(1), y, 9, '#2A3340', { align: 'right' });
-        d.text(fitText(`${nombre(t.litres)} L pour ${frM2(t.surface)} m²`, 9, x0 + w - cols[2] - 6), cols[2], y, 9, '#2A3340', {
-          align: 'left',
-        });
-      }
-    }
-    d.line(x0, y - 8, x0 + w, y - 8, 0.4, GREY_LIGHT);
-  }
-  y -= 22;
-  d.text(
-    fitText(
-      `${pluriel(h.couches, 'couche')} à ${nombre(h.rendement)} m²/L, pots de ${nombre(h.pot)} L · ` +
-        `${Math.round(h.chute * 100)} % de chute, paquets de ${nombre(h.paquet)} m² · plinthes de ${nombre(h.barre)} m.`,
-      8,
-      w,
-    ),
-    x0,
-    y,
-    8,
-    GREY,
-    { align: 'left' },
-  );
-
-  // Le détail, pièce par pièce.
-  y -= 34;
-  d.text('Pièce par pièce', x0, y, 11, INK, { bold: true, align: 'left' });
-  y -= 18;
-  const pc = [0, 0.3, 0.45, 0.62, 0.77, 0.9].map((f) => x0 + f * w);
-  // « Baies » comptait aussi les portes (revue « Thomas »).
-  const ph = ['Pièce', 'Sol (m²)', 'Murs nets (m²)', 'Plafond (m²)', 'Plinthes (m)', 'Ouvertures'];
-  const xP = (i: number) => (i === 0 ? pc[0] : (pc[i + 1] ?? x0 + w) - 8);
-  const alP = (i: number): 'left' | 'right' => (i === 0 ? 'left' : 'right');
-  for (let i = 0; i < ph.length; i++) d.text(ph[i], xP(i), y, 8.5, GREY, { align: alP(i) });
-  y -= 6;
-  d.line(x0, y, x0 + w, y, 0.8, INK);
-  /*
-    UNE LIGNE DE TOTAL, ET RIEN NE DISPARAÎT SANS LE DIRE — relecture
-    « tableaux chiffrés » : le détail n'avait pas de total, et un logement de
-    vingt pièces perdait ses dernières lignes en bas de feuille, en silence.
-  */
-  let ecrites = 0;
-  for (const p of pieces) {
-    if (y < FRAME.y + 120) break;
-    ecrites += 1;
-    y -= 19;
-    // Les surfaces à deux décimales, comme au métré (revue « Nadia »).
-    const cells = [p.nom, frM2(p.sol), frM2(p.murs), frM2(p.plafond), fr2(p.plinthes), String(p.portes + p.fenetres)];
-    ecrireNomDePiece(d, p.nom, xP(0), y, pc[1] - pc[0] - 6);
-    for (let i = 1; i < cells.length; i++) d.text(cells[i], xP(i), y, 9.5, '#2A3340', { align: alP(i) });
-    d.line(x0, y - 7, x0 + w, y - 7, 0.4, GREY_LIGHT);
-  }
-  if (ecrites < pieces.length) {
-    y -= 16;
-    d.text(`… et ${pluriel(pieces.length - ecrites, 'pièce')} de plus, comptée${pieces.length - ecrites > 1 ? 's' : ''} dans le total.`, x0, y, 8.5, GREY, {
-      align: 'left',
-    });
-  }
-  if (pieces.length > 1) {
-    y -= 24;
-    d.line(x0, y + 12, x0 + w, y + 12, 0.8, INK);
-    const somme = (f: (p: (typeof pieces)[number]) => number) => sommeEcrite(pieces.map(f));
-    const totaux = [
-      'Total',
-      frM2(somme((p) => p.sol)),
-      frM2(somme((p) => p.murs)),
-      frM2(somme((p) => p.plafond)),
-      fr2(pieces.reduce((t, p) => t + p.plinthes, 0)),
-      String(pieces.reduce((t, p) => t + p.portes + p.fenetres, 0)),
-    ];
-    for (let i = 0; i < totaux.length; i++) d.text(totaux[i], xP(i), y, 10, INK, { align: alP(i), bold: true });
-  }
-
-  drawSheetChrome(d, {
-    project: ctx.name,
-    filename: ctx.filename,
-    client: ctx.client,
-    particulier: ctx.particulier,
-    entreprise: ctx.entreprise,
-    address: ctx.address,
-    sheetTitle: titreDesAchats(ctx),
-    sheet,
-    scaleLabel: null,
-    releveLe: ctx.releveLe,
-  });
-  return d.stream();
-}
-
-/**
  * L'INSTALLATION EXISTANTE — ce qu'on a trouvé, et ce qu'il faut reprendre.
  *
  * C'est la feuille que le client garde et relit : le tableau tel qu'il est
@@ -8910,7 +8729,6 @@ const GENRE_EN_CLAIR: Record<FeuilleDuDossier['genre'], string> = {
   phases: 'État existant et projet',
   metre: 'Métré par pièce',
   menuiseries: 'Menuiseries',
-  achats: 'Liste d’achats',
   existant: 'Installation existante',
   gaines: 'Plan des gaines',
   perspective: 'Perspectives',
@@ -9228,7 +9046,6 @@ export interface FeuilleDuDossier {
     | 'phases'
     | 'metre'
     | 'menuiseries'
-    | 'achats'
     | 'existant'
     | 'gaines'
     | 'perspective'
@@ -9565,18 +9382,6 @@ function planifierUnNiveau(
       });
     }
   }
-  // Les achats suivent le métré : ce qu'on a mesuré, puis ce qu'on achète.
-  const achats = opts.achats && opts.achats.pieces.length > 0 ? opts.achats : null;
-  if (achats) {
-    logement.push({
-      genre: 'achats',
-      titre: titreDesAchats(ctx),
-      intitule: titreDesAchats(ctx),
-      partie: LOGEMENT,
-      fabriquer: (n) => achatsPage(ctx, n, achats),
-      depend: { ctx, lit: RIEN_DE_SELECTIF, args: [achats] },
-    });
-  }
   /*
     L'ÉLECTRICITÉ, DANS L'ORDRE DU CHANTIER : ce qu'il y a au tableau, son
     schéma, puis par où passent les gaines — le plan des gaines dit « le
@@ -9807,7 +9612,6 @@ function planifierLeDossier(
         {
           ...opts,
           niveaux: undefined,
-          achats: null,
           existant: nv.courant ? opts.existant : undefined,
           schemas: nv.courant ? opts.schemas : null,
           ceiling: nv.courant ? opts.ceiling : nv.ceiling,
@@ -9825,19 +9629,6 @@ function planifierLeDossier(
     // Le logement : le niveau courant pour la vue d'ensemble, le nom du tout.
     const courant = ctxNiveaux[Math.max(0, niveaux.findIndex((x) => x.courant))].ctx;
     ctx = { ...courant, name: scan.name, filename: pdfFilename(scan.name) };
-    // Les achats, une fois, pour tout le logement.
-    const achats = opts.achats && opts.achats.pieces.length > 0 ? opts.achats : null;
-    if (achats) {
-      const pourTout = ctx;
-      feuilles.push({
-        genre: 'achats',
-        titre: titreDesAchats(pourTout),
-        intitule: titreDesAchats(pourTout),
-        partie: 'logement',
-        fabriquer: (n) => achatsPage(pourTout, n, achats),
-        depend: { ctx: pourTout, lit: RIEN_DE_SELECTIF, args: [achats] },
-      });
-    }
     // Les deux parties, sur tout le logement : chaque niveau garde son ordre.
     const rangDePartie = (f: FeuillePlanifiee) => (f.partie === 'electricite' ? 1 : 0);
     feuilles = feuilles.map((f, i) => ({ f, i })).sort((p, q) => rangDePartie(p.f) - rangDePartie(q.f) || p.i - q.i).map((x) => x.f);

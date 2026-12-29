@@ -243,7 +243,7 @@ describe('l’écran du scan, refondu', () => {
       MIS À JOUR — revue des « découvreurs » : le bandeau ne garde que les
       pièces et les m² habitables (le même mot dans les deux modes ; ce banc
       ouvre en mode électricité, d'où « élec. »). Le tour des pièces et les
-      murs ont quitté le bandeau pour la fiche de pièce et la liste d'achats.
+      murs ont quitté le bandeau pour la fiche de pièce.
     */
     expect(vu).toContain('pièces');
     expect(vu).toContain('m² habitables');

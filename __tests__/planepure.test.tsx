@@ -236,7 +236,7 @@ describe('3. le menu du plan, regroupé', () => {
     const t = monter(false);
     presser(t, 'Options du plan');
     const vu = menu(t);
-    for (const l of ['Ajouter une pièce', 'Ajouter un niveau', 'Ajouter un mur', 'Liste d’achats', 'Recalculer les pièces']) {
+    for (const l of ['Ajouter une pièce', 'Ajouter un niveau', 'Ajouter un mur', 'Recalculer les pièces']) {
       expect([l, vu.includes(l)]).toEqual([l, true]);
     }
     for (const l of [
@@ -290,10 +290,10 @@ describe('3. le menu du plan, regroupé', () => {
     const vu = menu(t);
     const tableau = vu.indexOf('Relever le tableau existant');
     const normes = vu.indexOf('Normes auto');
-    const achats = vu.indexOf('Liste d’achats');
+    const ajouter = vu.indexOf('Ajouter une pièce');
     expect(tableau).toBeGreaterThanOrEqual(0);
     expect(normes).toBeGreaterThan(tableau);
-    expect(achats).toBeGreaterThan(normes);
+    expect(ajouter).toBeGreaterThan(normes);
   });
 });
 

@@ -28,7 +28,6 @@ import { DEFAULT_VIEW3D } from '../components/Iso3DView';
 import {
   PHOTO_A_BLANC,
   chantierDuDossier,
-  nomsDesPieces,
   nouveauCacheDuDossier,
   pdfFilename,
   sommaireDuDossier,
@@ -55,10 +54,8 @@ import {
 } from '../geometry/nfc15100';
 import { pointMarks, multiWire, schemaRows } from '../geometry/schema';
 import { useModeElec } from '../store/usage';
-import { useReglagesTravaux } from '../store/reglagesTravaux';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
 import { useCaseRetenue, useReglagesExport } from '../store/reglagesExport';
-import { piecesRetenues, travauxDesPieces } from '../geometry/travaux';
 import type { Fixture } from '../geometry/electrical';
 import { planRoutes } from '../geometry/elecplan';
 import { listeDuLogement } from '../geometry/listedulogement';
@@ -140,7 +137,6 @@ export function ExportScreen() {
 const EXPORT_ICONS = {
   vues3d: SOLAIRES.vues3d,
   metre: SOLAIRES.metre,
-  achats: SOLAIRES.panier,
   gaines: SOLAIRES.gaines,
   elevations: SOLAIRES.elevations,
   cotesElec: SOLAIRES.elec,
@@ -168,23 +164,10 @@ const styles = getStyles(c);
   /*
     LE MÉTRÉ DÉTAILLÉ N'EST PAS COCHÉ POUR LE PARTICULIER — revue des
     « découvreurs » : surfaces, périmètres, plinthes, ouvertures en
-    colonnes, c'est la feuille du chiffrage. Le particulier a sa liste
-    d'achats, qui en tire déjà ce qu'il faut acheter ; le métré reste à un
-    interrupteur près, et l'électricien comme l'artisan l'ont d'office.
+    colonnes, c'est la feuille du chiffrage. Pour le particulier, le
+    métré reste à un interrupteur près, et l'électricien comme l'artisan l'ont d'office.
   */
   const [includeMetre, setIncludeMetre] = useCaseRetenue(modeExport, 'metre', modeExport !== 'grandPublic');
-  /*
-    « CE QU'IL FAUT ACHETER » DANS LE DOSSIER — relevé du patron, point 3 de
-    la réflexion « grand public ». Coché d'office pour le particulier, qui
-    refait son logement ; pas pour l'électricien, dont le client ne lui a
-    pas demandé de compter les pots de peinture.
-  */
-  const [includeAchats, setIncludeAchats] = useCaseRetenue(modeExport, 'achats', modeExport === 'grandPublic');
-  const reglages = useReglagesTravaux();
-  useEffect(() => {
-    if (!reglages.charge) reglages.charger();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   /*
     L'ENTREPRISE, EN TÊTE DE CHAQUE FEUILLE — correctif de l'audit, puis
     revues « Thomas » et « Inès » : l'architecte d'intérieur, l'agente
@@ -389,53 +372,6 @@ const styles = getStyles(c);
   */
 
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
-  /** Les pièces des achats : le même calcul que la feuille « Travaux ». */
-  const piecesTravaux = useMemo(
-    () =>
-      travauxDesPieces(
-        parts,
-        openings,
-        // Le même nom que sur les feuilles du dossier (`nomsDesPieces`).
-        (id) => nomsDesPieces(rooms, {})[id] ?? '',
-        // Le décor de « Décorer » : la peinture se compte par teinte.
-        (id) => rooms.find((r) => r.id === id),
-      ),
-    [parts, openings, rooms],
-  );
-  /*
-    LES SEULES PIÈCES COCHÉES DANS « TRAVAUX » — correctif de l'audit : une
-    pièce décochée comptait quand même au dossier.
-  */
-  /*
-    Sur plusieurs niveaux, les achats comptent tout le logement — chaque
-    pièce avec son niveau, deux « Chambre » ne se confondent pas.
-  */
-  const piecesDuDossier = useMemo(
-    () =>
-      multi
-        ? parNiveau.flatMap((x) =>
-            travauxDesPieces(
-              roomParts(x.walls, x.rooms),
-              x.openings,
-              (id) => `${nomDuNiveau(x.nv)} · ${nomsDesPieces(x.rooms, {})[id] ?? ''}`,
-              (id) => x.rooms.find((r) => r.id === id),
-            ),
-          )
-        : piecesTravaux,
-    [multi, parNiveau, piecesTravaux],
-  );
-  const retenues = useMemo(
-    () =>
-      piecesRetenues(piecesDuDossier, reglages.horsTravaux, useScanStore.getState().currentSaveId, reglages.faienceMurale),
-    [piecesDuDossier, reglages.horsTravaux, reglages.faienceMurale],
-  );
-  const achatsDuDossier = (oui: boolean) =>
-    oui && retenues.length > 0
-      ? {
-          pieces: retenues,
-          hypotheses: reglages.hypotheses,
-        }
-      : null;
   const placement = useMemo(
     () => fixturePlacement(fixtures, walls, roomInputsOf(rooms, parts)),
     [fixtures, walls, rooms, parts],
@@ -798,7 +734,6 @@ const styles = getStyles(c);
           : undefined,
         // Une perspective se montre au client : sans repères d'appareils.
         reperes3D: false,
-        achats: achatsDuDossier(includeAchats),
         ...feuillesElevations(elevations, cotesElec),
       },
     ] as const;
@@ -854,9 +789,6 @@ const styles = getStyles(c);
     multi,
     tousLesMurs.length,
     toutesLesPieces.length,
-    includeAchats,
-    reglages.hypotheses,
-    reglages.horsTravaux,
     entrepriseDuDossier,
     elevations,
     cotesElec,
@@ -880,7 +812,6 @@ const styles = getStyles(c);
     return sommaireDuDossier(scan, true, {
       ...opts,
       metre: true,
-      achats: achatsDuDossier(true),
       schemas: schemas ?? null,
       ...feuillesElevations(true, true),
     });
@@ -1157,28 +1088,12 @@ const styles = getStyles(c);
             onChange={(v) => basculer(() => setIncludeMetre(v))}
           />
 
-          {/* ------------------------------------------- la liste d'achats */}
-          {/* Revue « clair-23 » : « Ce qu'il faut acheter » renvoyait aux
-              réglages de « Travaux », un écran qui s'appelle « Liste
-              d'achats ». Un seul nom, celui du bouton du plan. */}
-          {piecesTravaux.length > 0 && (
-            <Carte
-              icone={EXPORT_ICONS.achats}
-              titre="Liste d’achats"
-              dit="Peinture, sol et plinthes, pièce par pièce."
-              pages={pagesDe(includeAchats, combien(sommaire, 'achats'), combien(avecTout, 'achats'))}
-              actif={includeAchats}
-              label="Liste d’achats"
-              onChange={(v) => basculer(() => setIncludeAchats(v))}
-            />
-          )}
-
           {/*
             LES CARTES DANS L'ORDRE DES FEUILLES — revue de l'export : cocher
             « Plan des gaines », avant-dernière carte, faisait paraître sa
             feuille en cinquième place de l'aperçu, avant les murs de face
             listés au-dessus. L'écran se lit maintenant comme le sommaire du
-            dossier (voir `planifierLeDossier`) : métré, achats, tableau
+            dossier (voir `planifierLeDossier`) : métré, tableau
             existant, gaines, vues 3D, murs de face, schémas.
           */}
           {/* ------------------------------------------ le tableau existant */}
@@ -1394,7 +1309,7 @@ function Carte({
             accessibilityLabel={label ?? titre}
             value={!!actif}
             onValueChange={onChange}
-            // Le même interrupteur iOS que le profil et la liste d'achats.
+            // Le même interrupteur iOS que le profil.
             trackColor={{ true: c.blue, false: c.line }}
           />
         )}

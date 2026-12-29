@@ -35,11 +35,9 @@ import { buildDxf, dxfFilename } from '../src/export/dxf';
 import { buildObj, objFilename } from '../src/export/model3d';
 import { pdfFilename } from '../src/export/pdf';
 import { niveauDeReference, type WallSeg } from '../src/geometry/floorplan';
-import { achats, type PieceTravaux } from '../src/geometry/travaux';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
 import { useAstuce } from '../src/ui/astuce';
-import { nomDeTeinte } from '../src/ui/peintures';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 
@@ -212,17 +210,5 @@ describe('la rangée et la poignée de Chloé', () => {
     const i = editeur.indexOf('accessibilityLabel="Pivoter le meuble"');
     const avant = editeur.slice(Math.max(0, i - 4000), i);
     expect(avant).toMatch(/onPanResponderRelease: \(_e, g\) => \{[\s\S]*rotateObject\(objectId, 1\)/);
-  });
-});
-
-describe('les achats de Lucas', () => {
-  it('« Blanc cassé » se dit, et chaque teinte nomme ses pièces', () => {
-    expect(nomDeTeinte('')).toBe('Blanc cassé');
-    const piece = (roomId: string, nom: string, cle: string): PieceTravaux =>
-      ({ roomId, nom, sol: 10, plafond: 10, perimetre: 13, hauteur: 2.5, murs: 30, plinthes: 12, teintes: [{ cle, surface: 30 }] }) as never;
-    const a = achats([piece('r1', 'Séjour', ''), piece('r2', 'Chambre', 'sauge')]);
-    const blanc = a.murs.parTeinte!.find((t) => t.cle === '')!;
-    expect(blanc.pieces).toEqual(['Séjour']);
-    expect(a.murs.parTeinte!.find((t) => t.cle === 'sauge')!.pieces).toEqual(['Chambre']);
   });
 });

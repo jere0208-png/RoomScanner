@@ -21002,7 +21002,7 @@ qui n'a qu'un appartement, c'est-à-dire presque tout le monde. Modèle choisi :
 |---|---|
 | Scanner, autant de logements, d'étages et de copies qu'on veut | Plan **PDF** coté, à envoyer ou imprimer |
 | Plan coté, vue 3D, exploration, meubles | **DXF** (AutoCAD, ArchiCAD), **modèle 3D** (OBJ) |
-| « Ce qu'il faut acheter » (peinture, sol, plinthes) | **Métré CSV**, **liste du matériel** |
+| (liste d'achats retirée le 29/12/2026) | **Métré CSV**, **liste du matériel** |
 | Contrôle NF C 15-100, tableau existant, diagnostic | **Sauvegarde en ligne** des plans |
 | Image du plan, avec filigrane | **Devis** aux prix du magasin |
 

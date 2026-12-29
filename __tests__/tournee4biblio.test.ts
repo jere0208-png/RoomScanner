@@ -87,7 +87,6 @@ describe('le tableur porte le bordereau', () => {
       'Essai',
       [],
       { rooms: [], circuits: [], differentials: [], board: [], issues: [] } as never,
-      null,
       [
         { family: 'Plafond', code: 'ruban-led', label: 'Ruban LED 24 V', quantity: 3, unit: 'rouleau', note: '13,5 m en 1 ruban, rouleaux de 5 m' },
         { family: 'Plafond', code: 'transfo-led', label: 'Alimentation LED 24 V', quantity: 3, unit: 'u' },

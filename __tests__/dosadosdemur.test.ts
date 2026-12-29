@@ -6,7 +6,7 @@
  *
  * Toutes les règles « par mur » oubliaient de regarder de quel côté l'appareil
  * est posé : la hauteur, les socles du plan de travail, l'alignement, le nom
- * de la prise, la crédence à carreler. Et un mur équipé des deux côtés ne
+ * de la prise. Et un mur équipé des deux côtés ne
  * gardait qu'une de ses faces : selon le sens du tracé, la cuisine perdait
  * ses quatre socles au profit du lavabo d'à côté.
  */
@@ -17,11 +17,28 @@ import { deviceNames } from '../src/geometry/naming';
 import {
   checkElectrical,
   fixturePlacement,
+  plansDansLaPiece,
   plansDeTravailParMur,
   roomInputsOf,
   wallToRooms,
 } from '../src/geometry/nfc15100';
-import { longueurDeCredence } from '../src/geometry/travaux';
+
+/** Le plan de travail d'une pièce, le long de ses murs (m), chevauchements réunis. */
+const longueurDesPlans = (
+  part: { walls: { id: string }[]; surface?: { pts: { x: number; z: number }[] } | null },
+  plans: ReturnType<typeof plansDeTravailParMur>,
+) => {
+  let total = 0;
+  for (const w of part.walls)
+    for (const face of plansDansLaPiece(plans.get(w.id), part.surface?.pts)) {
+      let fin = -Infinity;
+      for (const x of [...face].sort((a, b) => a.from - b.from)) {
+        total += Math.max(0, x.to - Math.max(x.from, fin));
+        fin = Math.max(fin, x.to);
+      }
+    }
+  return total;
+};
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id,
@@ -74,9 +91,9 @@ function logement(sens: 'droit' | 'inverse', haut: string, bas: string) {
       plans,
       constats: checkElectrical(entrees, fixtures, wallToRooms(entrees), placement, undefined, plans),
       /** Le long du mur mitoyen seul : un plan qui bute sur un mur de côté y compte aussi son bout. */
-      credence: (id: string) => {
+      plan: (id: string) => {
         const p = parts.find((x) => x.roomId === id)!;
-        return longueurDeCredence({ ...p, walls: p.walls.filter((w) => w.id === 'm') }, plans);
+        return longueurDesPlans({ ...p, walls: p.walls.filter((w) => w.id === 'm') }, plans);
       },
       noms: deviceNames(fixtures, walls, placement, { haut, bas }, new Map(), null, plans),
     };
@@ -138,15 +155,15 @@ describe.each(SENS)('mur tracé dans le sens %s', (sens) => {
     expect(noms.get('d')?.nom).toBe('Prise haute 1');
   });
 
-  it('la crédence se carrèle dans la pièce qui porte le plan, et là seulement', () => {
+  it('le plan compte dans la pièce qui le porte, et là seulement', () => {
     const l = logement(sens, 'Cuisine', 'Chambre');
     const seule = l.lire([], PLAN);
     // Le plan (0,30 à 2,70) et la plaque (2,90 à 3,50).
-    expect(seule.credence('haut')).toBeCloseTo(3, 2);
-    expect(seule.credence('bas')).toBe(0);
+    expect(seule.plan('haut')).toBeCloseTo(3, 2);
+    expect(seule.plan('bas')).toBe(0);
     const deux = logement(sens, 'Cuisine', 'Salle de bains').lire([], [...PLAN, VASQUE]);
-    expect(deux.credence('haut')).toBeCloseTo(3, 2);
-    expect(deux.credence('bas')).toBeCloseTo(1.2, 2);
+    expect(deux.plan('haut')).toBeCloseTo(3, 2);
+    expect(deux.plan('bas')).toBeCloseTo(1.2, 2);
   });
 });
 
@@ -158,11 +175,11 @@ describe('une façade qui longe deux pièces du même côté', () => {
   ] as WallSeg[];
   const contour = (x: number) => ({ pts: [{ x, z: 0 }, { x: x + 3, z: 0 }, { x: x + 3, z: 3 }, { x, z: 3 }] });
 
-  it('chaque pièce ne carrèle que son plan', () => {
+  it('chaque pièce n’a que son plan', () => {
     const plans = plansDeTravailParMur(walls, [], [meuble('counter', 1.5, 0.4, 2), meuble('sink', 4.5, 0.4, 1)] as never);
     const piece = (x: number) => ({ walls: [{ id: 'n' }], surface: contour(x) });
-    expect(longueurDeCredence(piece(0) as never, plans)).toBeCloseTo(2, 2);
-    expect(longueurDeCredence(piece(3) as never, plans)).toBeCloseTo(1, 2);
+    expect(longueurDesPlans(piece(0) as never, plans)).toBeCloseTo(2, 2);
+    expect(longueurDesPlans(piece(3) as never, plans)).toBeCloseTo(1, 2);
   });
 });
 
@@ -171,8 +188,8 @@ describe('sur l’appartement d’exemple', () => {
   const parts = roomParts(ex.walls, ex.rooms);
   const plans = plansDeTravailParMur(ex.walls, ex.rooms, ex.objects);
 
-  it('la crédence se compte une fois : 4,30 m, et non 5,60', () => {
-    const total = parts.reduce((t, p) => t + longueurDeCredence(p, plans), 0);
+  it('le plan de travail se compte une fois : 4,30 m, et non 5,60', () => {
+    const total = parts.reduce((t, p) => t + longueurDesPlans(p, plans), 0);
     expect(total).toBeCloseTo(4.3, 2);
   });
 

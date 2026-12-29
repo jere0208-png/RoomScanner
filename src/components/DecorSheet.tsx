@@ -23,9 +23,7 @@ import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
 import { nomDuMeuble } from '../geometry/furniture';
 import { useScanStore } from '../store/scanStore';
-import { niveauDe, nomDuNiveau, roomParts } from '../geometry/floorplan';
-import { achats, nombre, travauxDesPieces } from '../geometry/travaux';
-import { useReglagesTravaux } from '../store/reglagesTravaux';
+import { niveauDe, nomDuNiveau } from '../geometry/floorplan';
 import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
@@ -223,15 +221,12 @@ export function DecorSheet({
   visible,
   onClose,
   pieceInitiale,
-  onAchats,
   onDecoree,
 }: {
   visible: boolean;
   onClose: () => void;
   /** La pièce qu'on vient de changer : la visite s'y ouvre (voir `ResultScreen`). */
   onDecoree?: (pieceId: string) => void;
-  /** Ouvre « Ce qu'il faut acheter » : les pots de la teinte choisie. */
-  onAchats?: () => void;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
 }) {
@@ -452,42 +447,6 @@ export function DecorSheet({
       sol: sols[Math.floor(Math.random() * sols.length)].cle,
     });
   };
-  /*
-    LES POTS, LÀ OÙ L'ON CHOISIT LA TEINTE — revue de lisibilité : la
-    quantité vivait derrière « Voir ma liste d'achats », sous treize
-    pastilles, hors de l'écran. Elle se lit en tête de l'onglet Murs dès
-    qu'une teinte est posée — le calcul de la liste d'achats (`travaux`),
-    pas un second : mêmes murs nets, mêmes couches, même pot.
-  */
-  const walls = useScanStore((st) => st.walls);
-  const openings = useScanStore((st) => st.openings);
-  const hypotheses = useReglagesTravaux((r) => r.hypotheses);
-  /*
-    TOUTES LES PIÈCES VISÉES — avec « Tout le logement » allumé, la ligne
-    comptait toujours la seule pièce regardée : trois pots annoncés, dix à la
-    caisse. Chaque niveau garde ses murs, et la liste arrondit couleur par
-    couleur, comme la feuille « Liste d'achats ».
-  */
-  const pots = useMemo(() => {
-    if (!piece) return null;
-    const dites = partout ? rooms : [piece];
-    const pieces = [...new Set(dites.map((r) => niveauDe(r)))].flatMap((n) =>
-      travauxDesPieces(
-        roomParts(
-          walls.filter((w) => niveauDe(w) === n),
-          rooms.filter((r) => niveauDe(r) === n),
-        ).filter((p) => dites.some((r) => r.id === p.roomId)),
-        openings.filter((o) => niveauDe(o) === n),
-        (id) => rooms.find((r) => r.id === id)?.name || 'Pièce',
-        (id) => rooms.find((r) => r.id === id),
-      ),
-    );
-    // Les murs d'origine ne se peignent pas : seules les teintes choisies comptent.
-    const n = (achats(pieces, hypotheses).murs.parTeinte ?? [])
-      .filter((t) => t.cle !== '' && t.cle !== ORIGINE)
-      .reduce((t, x) => t + x.pots, 0);
-    return n > 0 ? n : null;
-  }, [piece, partout, walls, openings, rooms, hypotheses]);
   const ambianceActuelle = piece
     ? AMBIANCES.find(
         (a) => !piece.solTeinte && a.peinture === (piece.peinture ?? ORIGINE) && a.sol === (piece.sol ?? SOL_DEFAUT),
@@ -952,32 +911,10 @@ export function DecorSheet({
             )}
             {piece && onglet === 'murs' && (
               <>
-                {/*
-                  LES POTS PRENNENT LA PLACE DU TITRE, sans rien pousser : la
-                  même hauteur, sur une seule ligne, quelle que soit la largeur.
-                  La ligne EST le lien vers la liste d'achats ; la tuile « Murs »
-                  dit déjà la teinte.
-                */}
                 <View style={s.ligneTitre}>
-                {pots ? (
-                  <Pressable
-                    testID="pots-de-la-piece"
-                    accessibilityRole={onAchats ? 'button' : 'text'}
-                    accessibilityLabel={`Environ ${pots} pot${pots > 1 ? 's' : ''} de ${nombre(hypotheses.pot)} litres pour les murs de ${partout ? 'tout le logement' : 'cette pièce'}`}
-                    accessibilityHint={onAchats ? 'Ouvre la liste d’achats' : undefined}
-                    disabled={!onAchats}
-                    hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
-                    style={({ pressed }) => [s.pots, pressed && { opacity: 0.6 }]}
-                    onPress={onAchats}>
-                    <Text style={[s.potsTexte, onAchats && s.potsLien]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                      {`≈ ${pots} pot${pots > 1 ? 's' : ''} de ${nombre(hypotheses.pot)}\u00A0L${onAchats ? '\u00A0›' : ''}`}
-                    </Text>
-                  </Pressable>
-                ) : (
                   <Text style={s.section} numberOfLines={1}>
                     {nbsp(`Les murs : ${peinture?.nom ?? ''}${estCouleurLibre(piece.peinture) ? ` ${piece.peinture}` : ''}`)}
                   </Text>
-                )}
                   {libre === 'murs' ? null : portee()}
                 </View>
                 {nuancier(
@@ -996,21 +933,6 @@ export function DecorSheet({
                 )}
                 {libre === 'murs' &&
                   selecteur('Couleur des murs', peinture?.hex ?? MUR_RELEVE.hex, (hex) => peindre(piece.id, hex))}
-                {/*
-                  LA COULEUR MÈNE AUX POTS — revue « Bernard » : choisir la
-                  teinte et compter les pots vivaient à deux endroits sans
-                  lien. On y va d'un appui — ici tant qu'aucun mur n'est peint,
-                  par la ligne des pots ensuite : jamais deux boutons.
-                */}
-                {onAchats && !pots && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Voir ma liste d’achats"
-                    style={({ pressed }) => [s.achats, pressed && { opacity: 0.7 }]}
-                    onPress={onAchats}>
-                    <Text style={s.achatsTexte}>Voir ma liste d’achats</Text>
-                  </Pressable>
-                )}
                 {/* Une couleur libre n'a pas de pot au rayon : elle se fait teinter. */}
                 {estCouleurLibre(piece.peinture) ? (
                   <Text style={s.aide}>Teinte sur mesure : le pot se fait teinter en magasin.</Text>
@@ -1176,10 +1098,6 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
     },
     annulerMotEteint: { color: c.inkFaint },
-    // La hauteur du titre qu'elle remplace (`section`) : la palette ne bouge pas.
-    pots: { flexShrink: 1, minHeight: 37, paddingTop: 4, justifyContent: 'center' },
-    potsTexte: { color: c.ink, fontSize: 14, fontWeight: '700' },
-    potsLien: { color: c.blue },
     pucesBande: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 10 },
     puces: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
     puce: {
@@ -1383,14 +1301,5 @@ const getStyles = themedStyles((c: Palette) =>
     vide: { color: c.inkSoft, fontSize: 13.5, lineHeight: 19, marginTop: 10 },
     videMeubles: { marginTop: 16 },
     aide: { color: c.inkSoft, fontSize: 13, lineHeight: 18, marginTop: 14 },
-    achats: {
-      marginTop: 16,
-      minHeight: 46,
-      borderRadius: 14,
-      backgroundColor: c.blueSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    achatsTexte: { color: c.blue, fontSize: 15, fontWeight: '700' },
   }),
 );

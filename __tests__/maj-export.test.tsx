@@ -183,7 +183,6 @@ const VARIANTES: [string, (e: Entrees) => Entrees][] = [
   ['Schémas', (e) => opt(e, { schemas: e[2]?.schemas ? null : ELEC[2]?.schemas })],
   ['Plan des gaines', (e) => scanAvec(e, { routes: e[0].routes?.length ? undefined : ELEC[0].routes })],
   ['Plafond', (e) => opt(e, { ceiling: e[2]?.ceiling?.length ? [] : ELEC[2]?.ceiling })],
-  ['Liste d’achats', (e) => opt(e, { achats: e[2]?.achats ? null : PARTICULIER[2]?.achats })],
   ['Meubles', (e) => scanAvec(e, { objects: e[0].objects.slice(0, Math.floor(e[0].objects.length / 2)) })],
   ['Client', (e) => scanAvec(e, { client: 'Mme Durand', address: '12 rue des Lilas' })],
 ];

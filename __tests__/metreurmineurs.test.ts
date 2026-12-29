@@ -22,7 +22,7 @@ describe('le bandeau des mesures', () => {
     expect(ecran).not.toContain("label: 'm périmètre'");
     // MIS À JOUR — revue des « découvreurs » : le bandeau ne garde que les
     // pièces et les m² habitables ; le tour des pièces vit sur la fiche de
-    // pièce (« Périmètre ») et dans la liste d'achats (les plinthes).
+    // pièce (« Périmètre ») (les plinthes).
     expect(ecran).not.toContain("label: 'm tour des pièces'");
   });
 });

@@ -90,7 +90,7 @@ function ouvrirLeMenu() {
 it('le menu d’un particulier ne propose plus le mode, et ne parle pas de norme', () => {
   const t = ouvrirLeMenu();
   const mots = t.root.findAllByType(Text).map(texte);
-  expect(mots).toContain('Liste d’achats');
+  expect(mots).toContain('Ajouter une pièce');
   expect(mots).not.toContain('Placer prises et interrupteurs');
   expect(mots.join(' ')).not.toMatch(/NF C|15-100|norme/i);
   // Rien n'a basculé en ouvrant le menu.

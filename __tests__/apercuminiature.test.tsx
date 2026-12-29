@@ -50,7 +50,7 @@ const SOMMAIRE: FeuilleDuDossier[] = [
   { genre: 'garde', titre: 'Page de garde' },
   { genre: 'plan', titre: 'Plan coté' },
   { genre: 'metre', titre: 'Métré' },
-  { genre: 'achats', titre: 'Liste d’achats' },
+  { genre: 'menuiseries', titre: 'Menuiseries' },
 ];
 
 let arbre: TestRenderer.ReactTestRenderer | null = null;
@@ -81,7 +81,7 @@ describe('sans les feuilles rendues, une miniature fidèle — jamais une icône
   it('chaque feuille a sa miniature, et le plan dessine LES murs relevés', () => {
     const t = monter({ images: null });
     const tout = t.root.findAllByType(MiniatureFeuille);
-    expect(tout.map((m) => m.props.feuille.genre)).toEqual(['garde', 'plan', 'metre', 'achats']);
+    expect(tout.map((m) => m.props.feuille.genre)).toEqual(['garde', 'plan', 'metre', 'menuiseries']);
     const plan = tout.find((m) => m.props.feuille.genre === 'plan')!;
     // Un trait par mur relevé : c'est son logement, pas un dessin type.
     const murs = plan.findAllByType(Line).filter((l) => l.props.stroke === light.ink);
@@ -93,7 +93,7 @@ describe('sans les feuilles rendues, une miniature fidèle — jamais une icône
 
   it('les feuilles rendues par le natif gardent la place ; les suivantes, leur miniature', () => {
     const t = monter({ images: ['IMG0', 'IMG1'] });
-    expect(t.root.findAllByType(MiniatureFeuille).map((m) => m.props.feuille.genre)).toEqual(['metre', 'achats']);
+    expect(t.root.findAllByType(MiniatureFeuille).map((m) => m.props.feuille.genre)).toEqual(['metre', 'menuiseries']);
   });
 
   it('sans abonnement : atténuée et filigranée ; abonné : nette, sans filigrane', () => {
@@ -108,7 +108,7 @@ describe('sans les feuilles rendues, une miniature fidèle — jamais une icône
 
   it('chaque genre de feuille se dessine, même sans murs (logement d’exemple)', () => {
     const genres: FeuilleDuDossier['genre'][] = [
-      'garde', 'plan', 'metre', 'achats', 'existant', 'gaines', 'perspective', 'elevation', 'unifilaire',
+      'garde', 'plan', 'metre', 'menuiseries', 'existant', 'gaines', 'perspective', 'elevation', 'unifilaire',
     ];
     for (const genre of genres) {
       const r = rendre(<MiniatureFeuille feuille={{ genre, titre: genre }} murs={[]} net largeur={196} />);

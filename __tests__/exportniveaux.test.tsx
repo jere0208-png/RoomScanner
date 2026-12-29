@@ -85,7 +85,7 @@ function dossier(avant?: (t: TestRenderer.ReactTestRenderer) => void) {
   const [scan, , opts] = appels[appels.length - 1] as [
     { name: string },
     boolean,
-    { niveaux?: { nom: string; courant?: boolean; scan: { walls: unknown[] } }[]; achats?: { pieces: { nom: string }[] } | null },
+    { niveaux?: { nom: string; courant?: boolean; scan: { walls: unknown[] } }[] },
   ];
   return { scan, opts };
 }
@@ -97,12 +97,6 @@ describe('tous les niveaux', () => {
     expect(opts.niveaux?.map((x) => x.nom)).toEqual(['Rez-de-chaussée', '1er étage']);
     expect(opts.niveaux?.find((x) => x.courant)?.nom).toBe('Rez-de-chaussée');
     expect(opts.niveaux?.map((x) => x.scan.walls.length)).toEqual([4, 4]);
-  });
-
-  it('et les achats du particulier comptent tout le logement, chaque pièce avec son niveau', () => {
-    useUsage.setState({ modeElec: false });
-    const { opts } = dossier();
-    expect(opts.achats?.pieces.map((p) => p.nom)).toEqual(['Rez-de-chaussée · Séjour', '1er étage · Chambre']);
   });
 
   it('décoché, on retrouve le dossier de l’étage affiché', () => {

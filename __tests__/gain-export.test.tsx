@@ -616,7 +616,7 @@ describe('9. des légendes parlantes, des options dans l’ordre du dossier', ()
       act(() => useUsage.setState({ modeElec: true }));
       const t = monterEcran(true);
       const vus = textes(t);
-      const ordre = ['Métré', 'Liste d’achats', 'Tableau existant', 'Plan des gaines', 'Vues 3D', 'Murs de face', 'Schémas électriques'];
+      const ordre = ['Métré', 'Tableau existant', 'Plan des gaines', 'Vues 3D', 'Murs de face', 'Schémas électriques'];
       const rangs = ordre.map((m) => vus.indexOf(m)).filter((i) => i >= 0);
       expect(rangs.length).toBeGreaterThanOrEqual(4);
       expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);

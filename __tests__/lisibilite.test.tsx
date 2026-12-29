@@ -106,7 +106,7 @@ describe('les chiffres de l’en-tête disent vrai', () => {
     expect(perimetreDesPieces(parts)).toBeCloseTo(14, 6);
     // MIS À JOUR — revue des « découvreurs » : le tour des pièces a quitté le
     // bandeau de l'écran (trop de chiffres) ; il se lit sur la fiche de
-    // chaque pièce (« Périmètre · Les plinthes ») et dans la liste d'achats.
+    // chaque pièce (« Périmètre · Les plinthes »).
     expect(lire('src/screens/ResultScreen.tsx')).not.toContain("label: 'm tour des pièces'");
     expect(lire('src/screens/result/FichePieceSheet.tsx')).toContain('mot="Périmètre"');
   });

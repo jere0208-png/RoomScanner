@@ -128,14 +128,14 @@ describe('partager l’image du plan', () => {
 });
 
 describe('les feuilles qui s’enchaînent', () => {
-  it('« Ce qu’il faut acheter » après « Décorer » : la minuterie part avec l’écran', () => {
+  it('le tableau fini après le relevé du tableau : la minuterie part avec l’écran', () => {
     const t = monter();
     const poser = jest.spyOn(global, 'setTimeout');
     const lever = jest.spyOn(global, 'clearTimeout');
     act(() => {
-      t.root.findByType(DecorSheet).props.onAchats();
+      t.root.findAll((n) => typeof n.props?.onVoirFini === 'function')[0].props.onVoirFini();
     });
-    const appel = poser.mock.calls.findIndex((c) => c[1] === 400);
+    const appel = poser.mock.calls.findIndex((c) => c[1] === 450);
     expect(appel).toBeGreaterThanOrEqual(0);
     const minuterie = poser.mock.results[appel].value;
     act(() => t.unmount());

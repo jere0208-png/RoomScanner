@@ -32,7 +32,7 @@ import {
   rgbVersHex,
   rgbVersHsv,
 } from '../src/ui/couleurLibre';
-import { COULEUR_PERSONNALISEE, estCouleurLibre, hexDePeinture, nomDePeinture, nomDeTeinte } from '../src/ui/peintures';
+import { COULEUR_PERSONNALISEE, estCouleurLibre, hexDePeinture, nomDePeinture } from '../src/ui/peintures';
 import {
   TEINTE_LIBRE,
   cleDeTeinte,
@@ -178,9 +178,6 @@ describe('les murs acceptent une couleur libre', () => {
     expect(estCouleurLibre('sauge')).toBe(false);
     expect(nomDePeinture('#A1B2C3')).toBe(COULEUR_PERSONNALISEE);
     expect(nomDePeinture('#nope')).toBeNull();
-    // Pas de pot du commerce pour une couleur libre.
-    expect(nomDeTeinte('#A1B2C3')).toBe('Teinte sur mesure #A1B2C3');
-    expect(nomDeTeinte('')).toBe('Blanc cassé');
     expect(peinturesDesPieces([{ id: 'a', peinture: '#123456' }])).toEqual({
       a: '#123456',
     });

@@ -37,14 +37,12 @@ import { ExistantSheet } from './result/ExistantSheet';
 import { FichePieceSheet } from './result/FichePieceSheet';
 import { ficheDeLaPiece, type CircuitConseille } from '../geometry/fichePiece';
 import { ancrerElec } from '../geometry/viseur';
-import { TravauxSheet } from '../components/TravauxSheet';
-import { achats as achatsDe, longueurDeCredence, piecesRetenues, travauxDesPieces } from '../geometry/travaux';
+import { mursNetsDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
-import { useReglagesTravaux } from '../store/reglagesTravaux';
 import { LaserSheet } from './result/LaserSheet';
 import { ExportSheet } from './result/ExportSheet';
 import { FurnitureSheet } from './result/FurnitureSheet';
@@ -799,8 +797,6 @@ export function ResultScreen() {
     if (depuisLeProjet && r.projete && r.tableau) useScanStore.getState().constituerLeTableau(r.tableau);
     setExistantOuvert(true);
   }, []);
-  /** La feuille « Ce qu'il faut acheter » (voir `geometry/travaux`). */
-  const [travauxOuvert, setTravauxOuvert] = useState(false);
   const existant = useScanStore((s) => s.existant);
   const [checking, setChecking] = useState(false);
   // Choix du format d'export : plan PDF, modèle 3D, ou image de la vue.
@@ -2212,7 +2208,6 @@ export function ResultScreen() {
           const b = pts[(i + 1) % pts.length];
           tour += Math.hypot(b.x - a.x, b.z - a.z);
         }
-        const travaux = piecesTravaux.find((x) => x.roomId === p.roomId);
         return {
           name: nom || `Pièce ${parts.indexOf(p) + 1}`,
           area: p.surface?.area ?? null,
@@ -2220,29 +2215,16 @@ export function ResultScreen() {
           perimeter: pts.length > 0 ? tour : null,
           height: hauteurDeLaPiece(p),
           walls: p.walls.length,
-          // La surface murale de « Travaux » : la même qu'au PDF et à l'écran.
-          mursNets: travaux?.murs ?? null,
+          // La même surface murale qu'au PDF et à l'écran.
+          mursNets: mursNetsDeLaPiece(p, openings),
         };
       });
-      // Ce qu'il faut acheter suit le métré, aux réglages de « Travaux » —
-      // et sur les seules pièces qu'on y a laissées cochées.
-      const reglages = useReglagesTravaux.getState();
-      const retenues = piecesRetenues(
-        piecesTravaux,
-        reglages.horsTravaux,
-        useScanStore.getState().currentSaveId,
-        reglages.faienceMurale,
-      );
-      const a = achatsDe(retenues, reglages.hypotheses);
       await RoomScan.shareText(
         // Sans le mode Électricité, le fichier s'arrête au métré des pièces.
         buildMetreCsv(
           scanName,
           metre,
           modeElec ? list : null,
-          retenues.length > 0
-            ? { achats: a }
-            : null,
           // Le bordereau, ruban LED compris (revue « Fatou »).
           modeElec ? (maison ? maison.buy : buy) : null,
           !!maison,
@@ -2650,23 +2632,6 @@ export function ResultScreen() {
     doigt déplaçait un meuble.
   */
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
-  /*
-    LES TRAVAUX, PIÈCE PAR PIÈCE — peinture, sol, plinthes. Calculés sur le
-    niveau affiché, comme tout l'écran : on refait un étage à la fois.
-  */
-  const piecesTravaux = useMemo(
-    () =>
-      travauxDesPieces(
-        parts,
-        openings,
-        (id, rang) => rooms.find((r) => r.id === id)?.name || `Pièce ${rang + 1}`,
-        // Le décor de « Décorer » : la peinture se compte par teinte.
-        (id) => rooms.find((r) => r.id === id),
-        // La crédence : les plans de travail relevés (revue « Paul »).
-        ((plans) => (part: RoomPart) => longueurDeCredence(part, plans))(plansDeTravailParMur(walls, rooms, objects)),
-      ),
-    [parts, openings, rooms, walls, objects],
-  );
   const surface = totalArea(parts);
   /*
     LA SURFACE HABITABLE DU LOGEMENT — relevé du patron, point 2 de la
@@ -4259,7 +4224,7 @@ export function ResultScreen() {
   /*
     « EXPLORER » GARDE SON MOT — revue « Chloé » : c'est la fonction qu'on
     cherche le plus, et serrée, la rangée n'en laissait qu'un bonhomme blanc
-    sur fond bleu. « Travaux » perd le sien d'abord ; s'il manque encore de
+    sur fond bleu. S'il manque encore de
     la place, « Explorer » se dit « Visite », plus court.
   */
   const estimeCourt =
@@ -4284,7 +4249,7 @@ export function ResultScreen() {
     étroit) ; sur sa capture, la rangée déjà serrée débordait
     encore de onze points. La rangée se mesure (une vue ordinaire : rien
     d'animé ne se mesure ici), et tant qu'elle dépasse la carte elle se
-    resserre d'un cran : 1, « Travaux » en icône ; 2, « Explorer » se dit
+    resserre d'un cran : à 2, « Explorer » se dit
     « Visite » ; 3, « Sur la table » en icône et la bascule 2D/3D sans chevrons ;
     4, « Visite » en icône.
   */
@@ -4299,8 +4264,6 @@ export function ResultScreen() {
     estimeCourt ? 2 : estimeSerree ? 1 : 0,
     mesureRangee.cle === cleRangee ? mesureRangee.cran : 0,
   );
-  // Cran 1 : la liste d'achats perdait son mot ; elle le garde désormais
-  // (revue de lisibilité), les crans suivants serrent le reste.
   const explorerCourt = cranRangee >= 2;
   const rangeeEnIcones = cranRangee >= 3;
   const explorerIcone = cranRangee >= 4;
@@ -4315,8 +4278,7 @@ export function ResultScreen() {
     l'électricien, le nombre d'appareils posés.
 
     RIEN N'EST PERDU : les murs et le tour des pièces (le métré des
-    plinthes) sont sur la fiche de chaque pièce et dans la liste d'achats,
-    les meubles dans la liste d'achats et sur le plan.
+    plinthes) sont sur la fiche de chaque pièce, les meubles sur le plan.
   */
   const metrics = [
     ...(rooms.length > 0
@@ -4681,12 +4643,11 @@ export function ResultScreen() {
                     gestes de dessin, le sous-sol après le mode Électricité,
                     « Renommer » au milieu des relevés, et « Normes auto »
                     offerte au particulier qui n'a jamais vu la norme. On lit
-                    maintenant de haut en bas : acheter, RELEVER, DESSINER,
+                    maintenant de haut en bas : RELEVER, DESSINER,
                     corriger, le métier, puis le dossier lui-même.
 
                     ET EN SECTIONS TITRÉES — revue de lisibilité : douze
-                    entrées à plat, et deux paires qui portaient la même
-                    icône (le rouleau pour les achats et Décorer, la même
+                    entrées à plat, et deux qui portaient la même icône (la même
                     flèche pour scanner et dessiner un étage). Une icône
                     par entrée.
                   */
@@ -4705,8 +4666,7 @@ export function ResultScreen() {
                     s'active au profil, rubrique « Mon usage ».
 
                     « Décorer » a quitté le menu : il est dans la barre du
-                    bas, à un geste. La liste d'achats y reste (elle a quitté
-                    la rangée du haut) : une fois chacun.
+                    bas, à un geste.
                   */
                   /*
                     EXPORTER OU IMPRIMER, EN TÊTE — relevé du testeur
@@ -4775,18 +4735,6 @@ export function ResultScreen() {
                       },
                       ]
                     : []),
-                  {
-                    /*
-                      LA LISTE D'ACHATS — pour tout le monde. C'est la
-                      question qu'un particulier se pose devant le plan de son
-                      salon. Un seul nom partout : « Liste d'achats ».
-                    */
-                    section: 'Votre projet',
-                    label: 'Liste d’achats',
-                    icon: 'panier' as const,
-                    hint: 'Peinture, sol, plinthes, pièce par pièce.',
-                    onPress: () => setTravauxOuvert(true),
-                  },
                   {
                     /*
                       AJOUTER UNE PIÈCE — la relever (iOS 17 l'aligne sur ce
@@ -6057,12 +6005,6 @@ export function ResultScreen() {
               était l'une des premières choses qu'un particulier voyait sur
               son plan, dans une langue qui n'est pas la sienne. Sans le mode,
               il n'a pas cette pastille.
-            */}
-            {/*
-              PLUS DE « LISTE D'ACHATS » ICI — revue des « découvreurs » : la
-              rangée du haut alignait quatre pastilles, dont deux appels
-              (la liste, la visite) qui se disputaient le regard. La liste
-              reste à portée : dans le menu du plan et dans « Décorer ».
             */}
             {modeElec && (
               <ControlePastille
@@ -8282,12 +8224,6 @@ export function ResultScreen() {
       />
 
       {/* ---------- Le tableau trouvé sur place (rénovation) ---------- */}
-      <TravauxSheet
-        visible={travauxOuvert}
-        onClose={() => setTravauxOuvert(false)}
-        pieces={piecesTravaux}
-        niveau={niveaux.length > 1 ? nomDuNiveau(niveauCourant) : undefined}
-      />
       <FichePieceSheet
         visible={ficheOuverte && !!targetRoom}
         nom={targetRoom?.name ?? ''}
@@ -8580,12 +8516,6 @@ export function ResultScreen() {
         onClose={() => setDecorant(false)}
         pieceInitiale={pieceIsolee ?? selectedRoomId}
         onDecoree={setDecoree}
-        onAchats={() => {
-          setDecorant(false);
-          // Une feuille à la fois : iOS refuse d'en présenter une pendant
-          // que l'autre se retire.
-          ouvrirApres(() => setTravauxOuvert(true), 400);
-        }}
       />
 
       {/* ---------- Un mur d'accent, côté pièce ---------- */}

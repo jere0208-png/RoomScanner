@@ -90,11 +90,9 @@ const ICONS = {
   tableau: SOLAIRES.tableau,
   diagnostic: SOLAIRES.sirene,
   /*
-    UNE ICÔNE PAR ENTRÉE DU MENU DU PLAN — revue de lisibilité : la liste
-    d'achats portait le rouleau de « Décorer », « Dessiner un étage » la
-    flèche de « Scanner un étage ». Chacune a maintenant la sienne.
+    UNE ICÔNE PAR ENTRÉE DU MENU DU PLAN — revue de lisibilité : « Dessiner un étage »
+    portait la flèche de « Scanner un étage ». Chacune a maintenant la sienne.
   */
-  panier: SOLAIRES.panier,
   crayon: SOLAIRES.crayon,
   crayonCadre: SOLAIRES.renommer,
   etiquette: SOLAIRES.etiquette,

@@ -5,12 +5,11 @@
  * sortait que l'étage affiché. Une maison à étage partait en deux PDF, et
  * personne n'avait le logement entier sous les yeux. Chaque niveau garde
  * ses feuilles — son plan, son métré, ses perspectives — titrées de son
- * nom ; la page de garde et les achats valent pour tout le logement ; les
+ * nom ; la page de garde vaut pour tout le logement ; les
  * feuilles électriques restent celles du niveau où l'on travaille.
  */
 import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
 import { detectRooms, type WallSeg } from '../src/geometry/floorplan';
-import { HYPOTHESES, type PieceTravaux } from '../src/geometry/travaux';
 
 const latin1 = (b: Uint8Array) => {
   let s = '';
@@ -81,20 +80,6 @@ describe('un dossier pour toute la maison', () => {
     expect(garde).toContain('42,00 m²');
     expect(garde).toContain('Rez-de-chaussée');
     expect(garde).toContain('1er étage');
-  });
-
-  it('les achats valent pour tout le logement, une seule fois', () => {
-    const pieces: PieceTravaux[] = [
-      { roomId: 'Séjour-piece', nom: 'Rez-de-chaussée · Séjour', sol: 30, plafond: 30, perimetre: 22, hauteur: 2.5, murs: 55, plinthes: 22, portes: 0, fenetres: 0 },
-      { roomId: 'Chambre-piece', nom: '1er étage · Chambre', sol: 12, plafond: 12, perimetre: 14, hauteur: 2.5, murs: 35, plinthes: 14, portes: 0, fenetres: 0 },
-    ];
-    const sommaire = sommaireDuDossier(logement, false, {
-      metre: false,
-      niveaux,
-      achats: { pieces, hypotheses: HYPOTHESES },
-    });
-    expect(sommaire.filter((f) => f.genre === 'achats')).toHaveLength(1);
-    expect(sommaire.find((f) => f.genre === 'achats')!.titre).toBe('Liste d’achats');
   });
 
   it('les feuilles électriques restent au niveau courant', () => {

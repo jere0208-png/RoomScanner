@@ -69,7 +69,6 @@ export function resumeDuDossier(sommaire: FeuilleDuDossier[]): string {
   // Un métré sur deux feuilles reste UN métré.
   dire(Math.min(1, n('metre')), 'métré', 'métrés');
   dire(Math.min(1, n('menuiseries')), 'carnet des menuiseries', 'carnets des menuiseries');
-  dire(n('achats'), 'liste d’achats', 'listes d’achats');
   dire(n('perspective'), 'vue 3D', 'vues 3D');
   dire(n('elevation'), 'mur de face', 'murs de face');
   dire(n('gaines'), 'plan des gaines', 'plans des gaines');
@@ -488,7 +487,7 @@ export const FILIGRANE_MINIATURE = 'EchoPlan';
  * UNE FEUILLE EN MINIATURE DESSINÉE — ce qu'elle montre, pas une icône.
  *
  * La page de garde, le plan, les gaines et les vues 3D portent LE PLAN
- * relevé (les murs du niveau exporté) ; le métré, la liste d'achats, les
+ * relevé (les murs du niveau exporté) ; le métré, les
  * schémas, leurs tableaux ; un mur de face, son mur et ses ouvertures. Le
  * cartouche en bas à droite, comme sur chaque feuille du dossier.
  *
@@ -579,8 +578,8 @@ export function MiniatureFeuille({
       break;
     }
     default:
-      // Métré, liste d'achats, tableau existant, schémas : des tableaux.
-      corps = tableau(m, m, w * 0.62, h * 0.74, feuille.genre === 'achats' ? '#1E8E4E' : c.blue);
+      // Métré, tableau existant, schémas : des tableaux.
+      corps = tableau(m, m, w * 0.62, h * 0.74, c.blue);
   }
   return (
     <Svg width={w} height={h} testID={`miniature-${feuille.genre}`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

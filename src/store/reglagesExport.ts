@@ -2,9 +2,9 @@
  * LES CASES DU DOSSIER SE RETIENNENT — revues « Karim » et « Inès » : les
  * choix de l'écran d'export vivaient le temps de l'écran. L'électricien
  * recochait le plafond, le schéma et les gaines à chaque dossier ; l'agente
- * immobilière décochait « Ce qu'il faut acheter » à chaque annonce.
+ * immobilière décochait la même feuille à chaque annonce.
  *
- * UNE PRÉFÉRENCE DE L'APPAREIL, comme les réglages des travaux : c'est la
+ * UNE PRÉFÉRENCE DE L'APPAREIL : c'est la
  * personne qui compose ses dossiers d'une certaine façon. Gardée sur le
  * disque, par mode d'usage — l'électricien et le particulier n'impriment pas
  * les mêmes feuilles.

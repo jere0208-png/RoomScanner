@@ -1,17 +1,15 @@
 /**
  * DEUX PIÈCES AUX NOMS LONGS NE SE CONFONDENT PAS SUR LE PAPIER.
  *
- * L'app accepte quarante caractères pour un nom de pièce, et la liste d'achats
- * d'une maison y ajoute le niveau. Les colonnes des tableaux, elles, coupaient
- * au bout d'une vingtaine : « Chambre d'amis et… » deux fois de suite au métré,
- * « Rez-de-chaussée · Séjour –… » aux achats. Le nom se réduit maintenant, puis
+ * L'app accepte quarante caractères pour un nom de pièce. Les colonnes des tableaux, elles, coupaient
+ * au bout d'une vingtaine : « Chambre d'amis et… » deux fois de suite au métré.
+ * Le nom se réduit maintenant, puis
  * passe sur deux lignes, avant qu'on n'en coupe un signe. À la liste du
  * matériel, c'était l'usage de la pièce qui se collait à son nom.
  */
 import { buildMaterialPdf, buildScanPdf, largeurDuTexte } from '../src/export/pdf';
 import type { WallSeg } from '../src/geometry/floorplan';
 import type { MaterialList } from '../src/geometry/nfc15100';
-import { HYPOTHESES, type PieceTravaux } from '../src/geometry/travaux';
 
 const latin1 = (b: Uint8Array) => {
   let s = '';
@@ -122,24 +120,6 @@ describe('au métré', () => {
     expect(noms.some((n) => n.endsWith('1'))).toBe(true);
     expect(noms.some((n) => n.endsWith('2'))).toBe(true);
   });
-});
-
-it('à la liste d’achats d’une maison, le niveau et le nom entier', () => {
-  const p0 = (roomId: string, nom: string): PieceTravaux => ({
-    roomId, nom, sol: 1234.56, plafond: 16, perimetre: 16, hauteur: 2.5, murs: 38, plinthes: 15, portes: 1, fenetres: 0,
-  } as PieceTravaux);
-  const un = `Rez-de-chaussée · ${UN}`;
-  const deux = `Rez-de-chaussée · ${DEUX}`;
-  const p = page(
-    dossier({ metre: false, achats: { pieces: [p0('r1', un), p0('r2', deux)], hypotheses: HYPOTHESES } }),
-    /^Pi.ce par pi.ce$/,
-  );
-  const rs = rangees(p, X0);
-  for (const nom of [un, deux]) {
-    const r = rs.find((x) => x.nom === nom);
-    expect(r).toBeDefined();
-    expect(ecartADroite(p, r!, X0)).toBeGreaterThan(4);
-  }
 });
 
 it('au carnet des menuiseries, la porte dit ses deux pièces', () => {

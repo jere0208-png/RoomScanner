@@ -6,8 +6,7 @@
  *     l'accord du patron. Les feuilles, ce qu'elles contiennent, le bouton.
  *   — Le métré détaillé, feuille technique, n'est plus coché d'office pour
  *     le particulier (il l'est pour l'électricien).
- *   — « Ce qu'il faut acheter » renvoyait aux réglages de « Travaux », un
- *     écran qui s'appelle « Liste d'achats » : un seul nom.
+ *   — La liste d'achats est partie de l'app, à la demande du patron.
  *   — « Déflouter et télécharger » → « Débloquer le PDF ».
  *   — Les interrupteurs : le `Switch` d'iOS, réglé comme dans le profil.
  */
@@ -95,7 +94,7 @@ describe('les réglages fins des vues, retirés', () => {
     expect(t.root.findAllByType(Iso3DView)).toHaveLength(0);
     expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Aperçu du plan')).toHaveLength(0);
     // Les feuilles, elles, sont toutes là, avec leur interrupteur.
-    for (const l of ['Page de garde', 'Métré', 'Liste d’achats', 'Vues 3D', 'Murs de face']) {
+    for (const l of ['Page de garde', 'Métré', 'Vues 3D', 'Murs de face']) {
       expect({ [l]: !!interrupteur(t, l) }).toEqual({ [l]: true });
     }
     expect(bouton(t, 'Débloquer le PDF')).toBeDefined();
@@ -135,10 +134,9 @@ describe('les réglages fins des vues, retirés', () => {
 });
 
 describe('ce qui est coché d’office', () => {
-  it('le particulier : pas le métré détaillé, mais sa liste d’achats', () => {
+  it('le particulier : pas le métré détaillé', () => {
     const t = monter(false);
     expect(interrupteur(t, 'Métré')!.props.value).toBe(false);
-    expect(interrupteur(t, 'Liste d’achats')!.props.value).toBe(true);
     // Le métré reste à un geste.
     act(() => interrupteur(t, 'Métré')!.props.onValueChange(true));
     expect(interrupteur(t, 'Métré')!.props.value).toBe(true);
@@ -151,12 +149,10 @@ describe('ce qui est coché d’office', () => {
 });
 
 describe('les mots', () => {
-  it('« Liste d’achats », et rien qui renvoie ailleurs', () => {
+  it('ni achats, ni travaux, et rien qui renvoie ailleurs', () => {
     const t = monter(false);
     const lu = textes(t);
-    expect(lu).toContain('Liste d’achats');
-    expect(lu).not.toMatch(/Ce qu’il faut acheter/);
-    expect(lu).not.toMatch(/« Travaux »/);
+    expect(lu).not.toMatch(/achat|acheter|travaux/i);
     expect(lu).not.toMatch(/aux réglages de/);
     // Une carte sans interrupteur n'avait rien à régler.
     expect(lu).not.toMatch(/Toujours inclus/);
@@ -171,7 +167,7 @@ describe('les mots', () => {
 });
 
 describe('les interrupteurs', () => {
-  it('le Switch d’iOS, réglé comme dans le profil et la liste d’achats', () => {
+  it('le Switch d’iOS, réglé comme dans le profil', () => {
     const t = monter(false);
     const tous = t.root.findAllByType(Switch);
     expect(tous.length).toBeGreaterThan(3);

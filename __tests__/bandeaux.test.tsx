@@ -1768,7 +1768,7 @@ describe('le menu du scan', () => {
     une pièce », « Ajouter un niveau » ; scanner ou dessiner se choisit
     ensuite), et en mode électricité le métier passe EN PREMIER.
   */
-  it('se lit dans l’ordre : le métier, le projet, ajouter, puis modifier', () => {
+  it('se lit dans l’ordre : le métier, ajouter, puis modifier', () => {
     const tree = monter();
     act(() => bouton(tree, 'Options du plan')!.props.onPress());
     const vu = textes(tree);
@@ -1780,7 +1780,6 @@ describe('le menu du scan', () => {
     const ordre = [
       'Relever le tableau existant',
       'Normes auto',
-      'Liste d’achats',
       'Ajouter une pièce',
       'Ajouter un niveau',
       'Ajouter un mur',

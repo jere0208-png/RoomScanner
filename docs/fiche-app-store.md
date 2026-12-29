@@ -70,7 +70,7 @@ ET SI VOUS ÊTES ÉLECTRICIEN
 Un interrupteur, et EchoPlan devient votre outil de relevé : prises, interrupteurs et points lumineux posés sur le plan, contrôle NF C 15-100 pièce par pièce, circuits et gaines, tableau existant, schéma unifilaire et liste du matériel. Le mode se coupe aussi simplement : il masque, il n'efface rien.
 
 GRATUIT POUR COMMENCER
-Scanner, mesurer, meubler, explorer en 3D et savoir ce qu'il faut acheter : gratuit, sans limite de logements ni d'étages. L'abonnement EchoPlan Pro sert à envoyer vos plans — PDF coté, DXF pour l'architecte, modèle 3D, métré CSV, liste du matériel — et à les sauvegarder en ligne. 4,90 € par mois ou 49 € par an, sans engagement.
+Scanner, mesurer, meubler, décorer et explorer en 3D : gratuit, sans limite de logements ni d'étages. L'abonnement EchoPlan Pro sert à envoyer vos plans — PDF coté, DXF pour l'architecte, modèle 3D, métré CSV, liste du matériel — et à les sauvegarder en ligne. 4,90 € par mois ou 49 € par an, sans engagement.
 
 Compatibilité : le scan nécessite un iPhone équipé du LiDAR (iPhone 12 Pro et modèles Pro suivants). Le dessin au doigt fonctionne sur tous les iPhone.
 ```
