@@ -8914,16 +8914,28 @@ export function buildDevisPdf(e: DevisPourPdf): Uint8Array {
   // Le client et le chantier, dans leur cadre.
   y -= 84;
   const cx = 320;
-  d.rect(cx, y - 62, X1 - cx, 70, null, GREY_LIGHT, 0.6);
+  /*
+    L'ADRESSE ET LE CHANTIER EN ENTIER, sur autant de lignes qu'il faut : sur
+    une seule, l'adresse perdait sa ville (« …, 44600 Sain… »). Le cadre
+    s'allonge d'autant ; sans ligne de plus, rien ne bouge.
+  */
+  const largeCadre = X1 - cx - 20;
+  const lignesAdresse = e.adresse ? wrapText(e.adresse, 9, largeCadre) : [];
+  const lignesChantier = wrapText(`Chantier : ${e.chantier}`, 8.5, largeCadre);
+  const yChantier = y - 50 - Math.max(0, lignesAdresse.length - 1) * 11;
+  const enPlus = y - 50 - yChantier + (lignesChantier.length - 1) * 11;
+  d.rect(cx, y - 62 - enPlus, X1 - cx, 70 + enPlus, null, GREY_LIGHT, 0.6);
   d.text('CLIENT', cx + 10, y - 4, 7, GREY, { align: 'left' });
   d.text(fitText(e.client || '—', 11, X1 - cx - 20, true), cx + 10, y - 19, 11, INK, { bold: true, align: 'left' });
-  if (e.adresse) d.text(fitText(e.adresse, 9, X1 - cx - 20), cx + 10, y - 33, 9, INK, { align: 'left' });
-  d.text(fitText(`Chantier : ${e.chantier}`, 8.5, X1 - cx - 20), cx + 10, y - 50, 8.5, GREY, { align: 'left' });
+  lignesAdresse.forEach((l, i) => d.text(fitText(l, 9, largeCadre), cx + 10, y - 33 - i * 11, 9, INK, { align: 'left' }));
+  lignesChantier.forEach((l, i) =>
+    d.text(fitText(l, 8.5, largeCadre), cx + 10, yChantier - i * 11, 8.5, GREY, { align: 'left' }),
+  );
   const objet = `Objet : installation électrique${e.gamme ? `, appareillage ${e.gamme}` : ''}.`;
   for (const [i, l] of wrapText(objet, 9.5, cx - X0 - 20).entries()) {
     d.text(l, X0, y - 19 - i * 13, 9.5, INK, { align: 'left' });
   }
-  y -= 96;
+  y -= 96 + enPlus;
 
   // ------------------------------------------------------- les fournitures
   enTeteDuTableau();
@@ -9403,7 +9415,20 @@ function gardePage(
 
   // Le logement.
   y -= 96;
-  d.text(fitText(ctx.name, 26, w, true), x0, y, 26, INK, { bold: true, align: 'left' });
+  /*
+    UN NOM LONG PASSE À LA LIGNE, IL NE SE COUPE PLUS : la feuille a la place,
+    et c'est ici qu'on lit de quel logement il s'agit. Au plus grand corps qui
+    le loge en deux lignes.
+  */
+  const titreA = (corps: number) => wrapText(ctx.name, corps, w, true);
+  const corpsTitre =
+    [26, 22, 19].find((t) => titreA(t).length <= 2 && titreA(t).every((l) => fitText(l, t, w, true) === l)) ?? 16;
+  const [titre1, ...titreSuite] = titreA(corpsTitre);
+  d.text(fitText(titre1 ?? '', corpsTitre, w, true), x0, y, corpsTitre, INK, { bold: true, align: 'left' });
+  if (titreSuite.length > 0) {
+    y -= corpsTitre + 4;
+    d.text(fitText(titreSuite.join(' '), corpsTitre, w, true), x0, y, corpsTitre, INK, { bold: true, align: 'left' });
+  }
   y -= 22;
   /*
     UN CHANTIER POUR L'ÉLECTRICIEN, UN LOGEMENT POUR LES AUTRES — revue
