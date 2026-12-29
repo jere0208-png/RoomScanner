@@ -441,7 +441,9 @@ export function buildDxf(plan: PlanPourDxf): string {
     if (aire > 0) {
       out += texteCentre(
         CALQUE.pieces,
-        { x: part.labelAt.x, z: part.labelAt.z + 0.3 },
+        // Trente centimètres SOUS le nom sur la feuille : l'écart part dans le
+        // sens inverse de la trame, `tourner` le remet d'aplomb avec le reste.
+        { x: part.labelAt.x + 0.3 * sinT, z: part.labelAt.z + 0.3 * cosT },
         150,
         0,
         `${frM2(aire)} m2`,
