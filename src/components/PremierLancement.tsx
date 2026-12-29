@@ -36,7 +36,7 @@ const CHOIX: { elec: boolean; titre: string; phrase: string }[] = [
   {
     elec: false,
     titre: 'Mesurer et aménager',
-    phrase: 'Scanner son logement, voir ses mesures, le meubler. L’image du plan se partage gratuitement.',
+    phrase: 'Scanner son logement, le mesurer, le meubler. C’est gratuit.',
   },
   /*
     POUR L'ÉLECTRICIEN, ET POUR QUI PRÉVOIT SON ÉLECTRICITÉ — revues
@@ -52,7 +52,7 @@ const CHOIX: { elec: boolean; titre: string; phrase: string }[] = [
   {
     elec: true,
     titre: 'Prévoir l’électricité',
-    phrase: 'En plus : placer prises et lumières sur le plan, vérifier que tout est aux normes et préparer la liste du matériel.',
+    phrase: 'En plus : prises et lumières, contrôle des normes, liste du matériel.',
   },
 ];
 
@@ -124,7 +124,6 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
           qu'on y fera. Un appui choisit et ferme, comme avant.
         */}
         <ScrollView contentContainerStyle={styles.question}>
-          <Text style={styles.surtitre}>BIENVENUE</Text>
           <Text style={styles.questionTitre}>À quoi va vous servir EchoPlan ?</Text>
           <Text style={styles.questionPhrase}>
             Vous pourrez changer d’avis à tout moment, dans votre profil.
@@ -175,14 +174,6 @@ const getStyles = themedStyles((c: Palette) =>
     barre: { flexDirection: 'row', justifyContent: 'flex-end', minHeight: 32 },
     passer: { color: c.inkSoft, fontSize: 16, fontWeight: '600' },
     question: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 4, paddingBottom: 8 },
-    surtitre: {
-      color: c.blue,
-      fontSize: 13,
-      fontWeight: '800',
-      letterSpacing: 1.6,
-      textAlign: 'center',
-      marginBottom: 8,
-    },
     questionTitre: {
       color: c.ink,
       fontSize: 30,

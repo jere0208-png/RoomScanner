@@ -1165,7 +1165,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* L'en-tête : la croix est celle de la coquille commune (`SheetShell`),
      posée en haut à droite, comme sur les autres feuilles. */
   exportEntete: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  exportEnteteTextes: { flex: 1, minWidth: 0 },
+  exportEnteteTextes: { flex: 1, minWidth: 0, marginBottom: 12 },
   /* Une hauteur MINIMALE : le texte fait grandir la carte, il n'est plus
      coupé (« à envoyer… »). Le rembourrage garde l'air quand il grandit. */
   exportCarte: {
@@ -1221,7 +1221,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* La consigne d'une pièce neuve : lisible, discrète, sur une ligne. */
   roomNeuve: { color: c.blue, fontSize: 12.5, fontWeight: '600', marginTop: 4 },
   issueHint: { color: c.inkFaint, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
-  nameScroll: { maxHeight: 260 },
+  // Les dix-neuf noms d'un coup d'œil : à 260, deux restaient cachés dessous.
+  nameScroll: { maxHeight: 360 },
   nameGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   nameChip: {
     backgroundColor: c.surface,
@@ -1229,7 +1230,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: c.line,
     paddingHorizontal: 13,
-    paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   nameChipOn: { backgroundColor: c.blueSoft, borderColor: c.blue },
   nameChipText: { color: c.ink, fontSize: 14, fontWeight: '600' },

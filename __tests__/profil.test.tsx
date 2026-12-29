@@ -134,7 +134,7 @@ describe("l'avatar", () => {
 describe("l'abonnement, en carte", () => {
   it('en gratuit, propose l’offre — et l’ouvre', () => {
     const a = rendre(<ProfilScreen />);
-    expect(texte(a)).toContain('Passer en Pro');
+    expect(texte(a)).toContain('Le Pro ajoute le PDF');
     act(() => {
       parLabel(a, 'Voir l’offre Pro')?.props.onPress();
     });

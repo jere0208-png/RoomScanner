@@ -53,6 +53,8 @@ export function RoomNameSheet({
                 return (
                   <TouchableOpacity
                     key={choice}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
                     style={[styles.nameChip, on && styles.nameChipOn]}
                     onPress={() => onChoose(choice)}>
                     <Text

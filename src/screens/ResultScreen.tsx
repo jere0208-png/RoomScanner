@@ -5096,7 +5096,7 @@ export function ResultScreen() {
           accessibilityHint="Options du plan"
           onPress={menuDuScan}>
           <View style={styles.titleCol}>
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {scanName}
             </Text>
             {/* Quand ce plan a-t-il été enregistré pour la dernière fois ?

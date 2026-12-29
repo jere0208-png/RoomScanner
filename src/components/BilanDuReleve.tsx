@@ -45,7 +45,7 @@ import type { BilanAffiche } from '../store/bilanStore';
 import { haptic } from '../ui/haptic';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { SOLAIRES, type IconeSolaire } from '../ui/solaires';
-import { useTheme, type Palette } from '../theme';
+import { PLAFOND_BARRE, useTheme, type Palette } from '../theme';
 
 /** Un nombre qui monte jusqu'à sa cible, à l'ouverture de la page. */
 function useCompteur(
@@ -261,10 +261,10 @@ function Tuile({
         <Icone nom={icone} taille={18} teinte={teinte} />
       </View>
       <View style={base.flexe}>
-        <Text style={s.tuileValeur} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <Text style={s.tuileValeur} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
           {vu === Math.round(valeur) ? exact : vu}
         </Text>
-        <Text style={s.tuileLibelle} numberOfLines={1}>
+        <Text style={s.tuileLibelle} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
           {libelle}
         </Text>
       </View>
@@ -521,10 +521,10 @@ export function BilanDuReleveCarte({
                 <Path d={CUBE} stroke="#FFFFFF" strokeWidth={1.9} strokeLinejoin="round" fill="none" />
               </Svg>
               <View style={base.flexe}>
-                <Text style={s.porteTitre} numberOfLines={1}>
+                <Text style={s.porteTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
                   Voir en 3D
                 </Text>
-                <Text style={s.porteSous} numberOfLines={1}>
+                <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
                   Tournez autour
                 </Text>
               </View>
@@ -537,10 +537,10 @@ export function BilanDuReleveCarte({
               <Degrade id="bilan-ra" de="#06B6D4" a="#2563EB" />
               <Icone nom="maison" taille={entre(k, 26, 32)} teinte="#FFFFFF" />
               <View style={base.flexe}>
-                <Text style={s.porteTitre} numberOfLines={1}>
+                <Text style={s.porteTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
                   Chez moi
                 </Text>
-                <Text style={s.porteSous} numberOfLines={1}>
+                <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
                   Réalité augmentée
                 </Text>
               </View>
