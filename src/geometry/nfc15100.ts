@@ -349,6 +349,11 @@ export interface Worktop {
    * l'évier. La norme n'y veut aucun socle au-dessus.
    */
   nature?: 'cuisson' | 'evier';
+  /**
+   * Un point devant lui (`plansDeTravailParMur`) : il dit dans quelle pièce il
+   * se trouve. Un mur en borde deux, et une façade peut en longer plusieurs.
+   */
+  ici?: Pt;
 }
 
 /** Meubles qui portent un plan de travail (dessus entre 80 cm et 1 m). */
@@ -439,6 +444,35 @@ export function socleFaceAuPlan(
   return au.length > 0 ? 'plan' : null;
 }
 
+/** Les plans de travail d'UNE face d'un mur. */
+export interface PlansDUneFace {
+  x(f: { along: number }): number;
+  plans: Worktop[];
+  /** Absent : la face n'est pas connue, elle vaut pour les deux côtés. */
+  side?: 1 | -1;
+}
+
+/** Un mur équipé des deux côtés garde ses deux faces : la seconde est au `dos`. */
+export type PlansDuMur = PlansDUneFace & { dos?: PlansDUneFace };
+
+const facesEquipees = <F extends object>(m: (F & { dos?: F }) | undefined): F[] =>
+  !m ? [] : m.dos ? [m, m.dos] : [m];
+
+/** Les plans devant l'appareil — jamais ceux de l'autre côté de la cloison. */
+export const plansDevant = (m: PlansDuMur | undefined, side: 1 | -1): PlansDUneFace | undefined =>
+  facesEquipees(m).find((e) => e.side === undefined || e.side === side);
+
+/** Les plans que ce mur porte DANS CETTE PIÈCE, face par face ; tous, si son contour est inconnu. */
+export function plansDansLaPiece(
+  m: Pick<PlansDuMur, 'plans' | 'dos'> | undefined,
+  contour: Pt[] | undefined,
+): Worktop[][] {
+  const dedans = (p: Worktop) => !p.ici || (contour?.length ?? 0) < 3 || pointInPolygon(p.ici, contour!);
+  return facesEquipees<{ plans: Worktop[] }>(m)
+    .map((e) => e.plans.filter(dedans))
+    .filter((plans) => plans.length > 0);
+}
+
 /**
  * LES PLANS DE TRAVAIL DE CHAQUE MUR, côté pièce — une seule recette pour
  * l'écran, le contrôle et le nommage de l'export (qui disait « plan de
@@ -448,10 +482,10 @@ export function plansDeTravailParMur(
   walls: WallSeg[],
   rooms: { id: string; name?: string; kind?: RoomKind | null }[],
   objects: Parameters<typeof worktopsOnWall>[1],
-): Map<string, { x: (f: { along: number }) => number; plans: Worktop[]; devant?: Pt }> {
+): Map<string, PlansDuMur> {
   const quads = wallQuadsOf(walls);
   const sol = solDesMurs(walls);
-  const m = new Map<string, { x: (f: { along: number }) => number; plans: Worktop[]; devant?: Pt }>();
+  const m = new Map<string, PlansDuMur>();
   for (const w of walls) {
     const piece = rooms.find((r) => r.id === roomOf(w));
     const nommee = estCuisine(piece?.name ?? '', piece?.kind);
@@ -464,16 +498,17 @@ export function plansDeTravailParMur(
         ne faisaient pas plan de travail, et aucun socle ne le surplombait.
       */
       const nus = worktopsOnWall(face, objects, false, sol);
-      const equipee = nus.find((p) => p.nature);
       // La plaque seule décide des caissons : un évier se trouve aussi en salle d'eau.
       const plans = worktopsOnWall(face, objects, nommee || nus.some((p) => p.nature === 'cuisson'), sol);
       if (plans.length === 0) continue;
-      // Un point devant la plaque ou l'évier : il dit QUELLE pièce est équipée.
-      const devant = equipee
-        ? facePoint(face, (equipee.from + equipee.to) / 2, 0.3)
-        : undefined;
-      m.set(w.id, { x: (f) => faceX(face, f.along), plans, ...(devant ? { devant } : {}) });
-      break;
+      const equipee: PlansDUneFace = {
+        x: (f) => faceX(face, f.along),
+        plans: plans.map((p) => ({ ...p, ici: facePoint(face, (p.from + p.to) / 2, 0.3) })),
+        side,
+      };
+      // Les deux faces comptent : l'évier d'à côté effaçait la cuisine d'un mur mitoyen.
+      const deja = m.get(w.id);
+      m.set(w.id, deja ? { ...deja, dos: equipee } : equipee);
     }
   }
   return m;
@@ -960,7 +995,7 @@ export function checkElectrical(
    * n'est pas celle d'un mur nu, et la signaler en défaut reviendrait à
    * crier au loup sur toute une cuisine.
    */
-  worktops?: Map<string, { x: (f: Fixture) => number; plans: Worktop[]; devant?: Pt }>,
+  worktops?: Map<string, PlansDuMur>,
   /** Ce qui est posé au plafond : points lumineux, détection, ventilation. */
   ceiling: CeilingFixture[] = [],
   /**
@@ -992,10 +1027,10 @@ export function checkElectrical(
     évier relevé au mur (`plansDeTravailParMur`).
   */
   const equipees = new Set(rooms.filter((r) => r.equipeeCuisine).map((r) => r.id));
-  for (const e of worktops?.values() ?? []) {
-    if (!e.devant) continue;
-    const ici = rooms.find((r) => (r.outline?.length ?? 0) >= 3 && pointInPolygon(e.devant!, r.outline!));
-    if (ici) equipees.add(ici.id);
+  for (const p of [...(worktops?.values() ?? [])].flatMap(facesEquipees).flatMap((e) => e.plans)) {
+    if (!p.nature || !p.ici) continue;
+    const piece = rooms.find((r) => (r.outline?.length ?? 0) >= 3 && pointInPolygon(p.ici!, r.outline!));
+    if (piece) equipees.add(piece.id);
   }
   const cuisineIci = (r: RoomInput) => estCuisine(r.name, r.kind, equipees.has(r.id));
 
@@ -1004,7 +1039,7 @@ export function checkElectrical(
   // posée à 160 cm ». Le libellé est tantôt féminin (prise), tantôt
   // masculin (tableau, interrupteur) : « à 160 cm du sol » se lit pour tous.
   for (const f of fixtures) {
-    const surLeMur = worktops?.get(f.wallId);
+    const surLeMur = plansDevant(worktops?.get(f.wallId), f.side);
     const rule = surLeMur
       ? heightRuleAt(f.kind, surLeMur.x(f), surLeMur.plans)
       : HEIGHT_RULES[f.kind];
@@ -1103,14 +1138,14 @@ export function checkElectrical(
         surplombe compte ; sans plan relevé (cuisine vide), la hauteur d'axe
         reste le seul indice, et on le dit.
       */
-      const plansIci = worktops
-        ? [...worktops.entries()].filter(([w]) => roomOfWall.get(w)?.includes(room.id))
-        : [];
-      const planConnu = plansIci.length > 0;
+      const planConnu = [...(worktops?.entries() ?? [])].some(
+        // Un plan À ELLE : le lavabo de l'autre côté de la cloison ne dit rien de la cuisine.
+        ([w, m]) => roomOfWall.get(w)?.includes(room.id) && plansDansLaPiece(m, room.outline).length > 0,
+      );
       let hauts = 0;
       for (const f of mine) {
         if (priseDAppareil(f) || socketsOf(f.kind) === 0) continue;
-        const surLeMur = planConnu ? worktops?.get(f.wallId) : undefined;
+        const surLeMur = planConnu ? plansDevant(worktops?.get(f.wallId), f.side) : undefined;
         const ou = surLeMur ? socleFaceAuPlan(surLeMur.x(f), f.height, surLeMur.plans) : null;
         if (ou === 'cuisson' || ou === 'evier') {
           out.push({
@@ -1300,9 +1335,11 @@ export function checkElectrical(
    */
   const parMur = new Map<string, Fixture[]>();
   for (const f of fixtures) {
-    const l = parMur.get(f.wallId) ?? [];
+    // Par FACE et par pièce : on n'aligne pas une prise sur celle d'à côté, qu'on ne voit pas.
+    const face = `${f.wallId}|${f.side}|${roomOfFixture(f) ?? ''}`;
+    const l = parMur.get(face) ?? [];
     l.push(f);
-    parMur.set(f.wallId, l);
+    parMur.set(face, l);
   }
   for (const lot of parMur.values()) {
     for (let i = 0; i < lot.length; i++) {
@@ -2409,7 +2446,7 @@ export function materialList(
    * DAAF posés à un autre niveau). Voir `checkElectrical`.
    */
   contexte?: {
-    worktops?: Map<string, { x: (f: Fixture) => number; plans: Worktop[]; devant?: Pt }>;
+    worktops?: Map<string, PlansDuMur>;
     logement?: LogementEntier;
   },
 ): MaterialList {
