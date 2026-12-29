@@ -181,6 +181,7 @@ import {
   logementEntier,
   constatsDePose,
   fixturePlacement,
+  avecEauRelevee,
   materialList,
   roomInputsOf,
   wallToRooms,
@@ -2083,7 +2084,7 @@ export function ResultScreen() {
     if (!exportOuvert('la liste du matériel')) return;
     try {
       const list = materialList(
-        roomInputs,
+        avecEauRelevee(roomInputs, objects),
         fixtures,
         wallRooms,
         placement,
@@ -2141,7 +2142,7 @@ export function ResultScreen() {
     if (!exportOuvert('le tableur')) return;
     try {
       const list = materialList(
-        roomInputs,
+        avecEauRelevee(roomInputs, objects),
         fixtures,
         wallRooms,
         placement,
@@ -2151,6 +2152,7 @@ export function ResultScreen() {
       );
       // Le CSV chiffre AUSSI les constats : mêmes yeux que le PDF.
       list.issues.push(...constatsDePose(walls, openings, roomInputs, fixtures));
+      list.issues.push(...elecIssues.filter((x) => x.code === 'volumes' && x.fixtureId && x.severity === 'alerte'));
       list.issues.push(...constatsDeChute(cheminements?.chutes ?? []));
       const metre: RoomMetre[] = parts.map((p) => {
         const nom = rooms.find((r) => r.id === p.roomId)?.name;
@@ -3112,7 +3114,7 @@ export function ResultScreen() {
       !modeElec
         ? []
         : checkElectrical(
-            fige.roomInputs,
+            avecEauRelevee(fige.roomInputs, fige.objects),
             fige.fixtures,
             fige.wallRooms,
             fige.placement,
@@ -3136,6 +3138,7 @@ export function ResultScreen() {
       fige.ceiling,
       fige.walls,
       fige.openings,
+      fige.objects,
       logement,
     ],
   );
