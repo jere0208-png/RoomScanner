@@ -597,7 +597,8 @@ const themed = (c: Palette) =>
       opacity: 0.22,
     },
     /** Tout ce qui se lit passe devant le ruban. Voir `ruban`. */
-    devant: { zIndex: 1, elevation: 1 },
+    // Et remonte sous l'en-tête : les conditions, en bas, restent à l'écran.
+    devant: { zIndex: 1, elevation: 1, marginTop: -10 },
     // Le titre est en deux morceaux : l'encre annonce, l'or nomme.
     // Le « Passer en » est la MISE EN BOUCHE : plus petit que le nom, il
     // le laisse porter l'affiche. Serré dessus (interligne court), les

@@ -199,3 +199,14 @@ Simplicité (scans `t2` et `l`) :
 - S6 contrôle : « 2 à corriger » répété partout (`DiagnosticSheet.tsx` ~266, ~370).
 - S7 mur : « porteur (devinée) », « de nu à nu » (`ResultScreen.tsx:7244`, `3966`).
 - S8 la famille choisie du catalogue est hors écran (`FurnitureSheet.tsx`).
+
+## La même langue partout (29/12/2026)
+
+Règles communes, tenues par les bancs `memesmots`, `memescroix`, `entetecommun` :
+- un geste, un nom (`GESTES`, `src/ui/mots.ts`) : Visiter, Exporter, Sur la table, Poser une question ; et une seule icône ;
+- une page prend `EnTetePage` (retour 40 points à 20 du bord, titre au centre). « Mes plans » garde son titre à gauche, le plan sa barre ;
+- tout ce qui s'ouvre par-dessus est une feuille (`SheetShell`) ; seuls les deux catalogues sont des fenêtres. La sortie est `CroixFermer`, en haut à droite ;
+- un message (`astuce`) se pose sous l'en-tête, jamais sur les boutons du bas ; ce qui peut se couper passe en dernier.
+
+Au patron : « Décorer » depuis la 2D laisse en 3D ; le « + » de « Mes plans » crée un dossier ; deux icônes pour exporter
+(flèche à l'accueil, partage sur le plan). Reste : `ExistantSheet` (tableau existant) n'est pas encore dans la feuille commune.
