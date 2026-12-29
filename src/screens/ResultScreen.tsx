@@ -38,7 +38,7 @@ import { FichePieceSheet } from './result/FichePieceSheet';
 import { ficheDeLaPiece, type CircuitConseille } from '../geometry/fichePiece';
 import { ancrerElec } from '../geometry/viseur';
 import { TravauxSheet } from '../components/TravauxSheet';
-import { achats as achatsDe, coutDesAchats, longueurDeCredence, piecesRetenues, travauxDesPieces } from '../geometry/travaux';
+import { achats as achatsDe, longueurDeCredence, piecesRetenues, travauxDesPieces } from '../geometry/travaux';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { PEINTURES, hexDePeinture } from '../ui/peintures';
@@ -2240,7 +2240,7 @@ export function ResultScreen() {
           metre,
           modeElec ? list : null,
           retenues.length > 0
-            ? { achats: a, cout: reglages.avecPrix ? coutDesAchats(a, reglages.prix) : null }
+            ? { achats: a }
             : null,
           // Le bordereau, ruban LED compris (revue « Fatou »).
           modeElec ? (maison ? maison.buy : buy) : null,

@@ -554,56 +554,6 @@ export function achats(pieces: PieceTravaux[], h: HypothesesTravaux = HYPOTHESES
   };
 }
 
-/**
- * LES PRIX, QUAND ON VEUT UN ORDRE D'IDÉE — relevé du patron : « un prix
- * estimé si on le souhaite ». Des prix d'unité, pas de m² : c'est ce qu'on
- * lit sur l'étiquette en magasin, et ce qu'on corrige d'un coup d'œil.
- */
-export interface PrixTravaux {
-  /** Un pot de peinture murale (€). */
-  potMurs: number;
-  /** Un pot de peinture de plafond (€). */
-  potPlafond: number;
-  /** Un paquet de revêtement de sol (€). */
-  paquetSol: number;
-  /** Une barre de plinthe (€). */
-  barrePlinthe: number;
-}
-
-/**
- * Des prix courants d'entrée de gamme en grande surface de bricolage, en
- * 2026 — un ordre d'idée, que chacun remplace par les siens.
- */
-export const PRIX_INDICATIFS: PrixTravaux = {
-  potMurs: 35,
-  potPlafond: 30,
-  paquetSol: 30,
-  barrePlinthe: 6,
-};
-
-export interface CoutAchats {
-  murs: number;
-  plafonds: number;
-  sol: number;
-  plinthes: number;
-  total: number;
-}
-
-/** Ce que coûtent ces achats, à ces prix d'unité. */
-export function coutDesAchats(a: Achats, prix: PrixTravaux): CoutAchats {
-  const murs = a.murs.pots * prix.potMurs;
-  const plafonds = a.plafonds.pots * prix.potPlafond;
-  const sol = a.sol.paquets * prix.paquetSol;
-  const plinthes = a.plinthes.barres * prix.barrePlinthe;
-  return { murs, plafonds, sol, plinthes, total: murs + plafonds + sol + plinthes };
-}
-
-/** « 1 245 € » — un montant à la française, à l'euro près. */
-export function euros(v: number): string {
-  const entier = String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
-  return `${entier}\u00A0€`;
-}
-
 /** « 12,4 » — un nombre à la française, une décimale au plus. */
 export function nombre(v: number): string {
   const r = Math.round(v * 10) / 10;

@@ -38,7 +38,6 @@ import { niveauDeReference, type WallSeg } from '../src/geometry/floorplan';
 import { achats, type PieceTravaux } from '../src/geometry/travaux';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
-import { useReglagesTravaux } from '../src/store/reglagesTravaux';
 import { useAstuce } from '../src/ui/astuce';
 import { nomDeTeinte } from '../src/ui/peintures';
 import { DecorSheet } from '../src/components/DecorSheet';
@@ -217,15 +216,6 @@ describe('la rangée et la poignée de Chloé', () => {
 });
 
 describe('les achats de Lucas', () => {
-  it('le prix du pot suit sa contenance', () => {
-    act(() => useReglagesTravaux.getState().reinitialiser());
-    const avant = useReglagesTravaux.getState().prix.potMurs;
-    act(() => useReglagesTravaux.getState().regler({ pot: 10 }));
-    expect(useReglagesTravaux.getState().prix.potMurs).toBe(Math.round((avant * 10) / 2.5));
-    act(() => useReglagesTravaux.getState().regler({ pot: 2.5 }));
-    expect(useReglagesTravaux.getState().prix.potMurs).toBe(avant);
-  });
-
   it('« Blanc cassé » se dit, et chaque teinte nomme ses pièces', () => {
     expect(nomDeTeinte('')).toBe('Blanc cassé');
     const piece = (roomId: string, nom: string, cle: string): PieceTravaux =>

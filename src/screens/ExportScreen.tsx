@@ -433,7 +433,6 @@ const styles = getStyles(c);
       ? {
           pieces: retenues,
           hypotheses: reglages.hypotheses,
-          prix: reglages.avecPrix ? reglages.prix : null,
         }
       : null;
   const placement = useMemo(
@@ -815,8 +814,6 @@ const styles = getStyles(c);
     toutesLesPieces.length,
     includeAchats,
     reglages.hypotheses,
-    reglages.avecPrix,
-    reglages.prix,
     reglages.horsTravaux,
     entrepriseDuDossier,
     elevations,
@@ -1126,11 +1123,7 @@ const styles = getStyles(c);
             <Carte
               icone={EXPORT_ICONS.achats}
               titre="Liste d’achats"
-              dit={
-                reglages.avecPrix
-                  ? 'Peinture, sol et plinthes, pièce par pièce — avec le prix estimé.'
-                  : 'Peinture, sol et plinthes, pièce par pièce.'
-              }
+              dit="Peinture, sol et plinthes, pièce par pièce."
               pages={pagesDe(includeAchats, combien(sommaire, 'achats'), combien(avecTout, 'achats'))}
               actif={includeAchats}
               label="Liste d’achats"

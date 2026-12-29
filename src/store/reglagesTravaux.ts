@@ -1,6 +1,5 @@
 /**
- * LES RÉGLAGES DE « CE QU'IL FAUT ACHETER » — les hypothèses du calcul, et
- * les prix quand on en veut.
+ * LES RÉGLAGES DE « CE QU'IL FAUT ACHETER » — les hypothèses du calcul.
  *
  * Relevé du patron, point 3 de la réflexion « grand public » : les comptes
  * se faisaient sur des hypothèses fixes — deux couches, 10 m²/L, des pots
@@ -14,11 +13,9 @@
 import { create } from 'zustand';
 import {
   HYPOTHESES,
-  PRIX_INDICATIFS,
   cleHorsTravaux,
   type FaienceMurale,
   type HypothesesTravaux,
-  type PrixTravaux,
 } from '../geometry/travaux';
 
 export const CLE_REGLAGES_TRAVAUX = 'echoplan.reglagesTravaux';
@@ -35,9 +32,6 @@ function disque(): {
 interface Etat {
   charge: boolean;
   hypotheses: HypothesesTravaux;
-  /** Afficher un prix estimé ? Non au départ : on ne l'impose à personne. */
-  avecPrix: boolean;
-  prix: PrixTravaux;
   /**
    * LES PIÈCES DÉCOCHÉES, PLAN PAR PLAN — `cleHorsTravaux(plan, pièce)`.
    * Correctif de l'audit : la coche ne vivait que dans la feuille, et le
@@ -58,8 +52,6 @@ interface Etat {
   cocherToutes: (roomIds: string[], plan?: string | null) => void;
   charger: () => Promise<void>;
   regler: (h: Partial<HypothesesTravaux>) => void;
-  reglerPrix: (p: Partial<PrixTravaux>) => void;
-  basculerPrix: () => void;
   /** Revient aux valeurs courantes. */
   reinitialiser: () => void;
 }
@@ -67,15 +59,13 @@ interface Etat {
 /** Au-delà, les plus anciennes s'oublient : la liste ne grossit pas sans fin. */
 const HORS_MAX = 200;
 
-function ecrire(e: Pick<Etat, 'hypotheses' | 'avecPrix' | 'prix' | 'horsTravaux' | 'faienceMurale'>): void {
+function ecrire(e: Pick<Etat, 'hypotheses' | 'horsTravaux' | 'faienceMurale'>): void {
   try {
     disque()
       .setItem(
         CLE_REGLAGES_TRAVAUX,
         JSON.stringify({
           hypotheses: e.hypotheses,
-          avecPrix: e.avecPrix,
-          prix: e.prix,
           horsTravaux: e.horsTravaux,
           faienceMurale: e.faienceMurale,
         }),
@@ -112,8 +102,6 @@ function faiencesLues(lu: unknown): Record<string, FaienceMurale> {
 export const useReglagesTravaux = create<Etat>((set, get) => ({
   charge: false,
   hypotheses: HYPOTHESES,
-  avecPrix: false,
-  prix: PRIX_INDICATIFS,
   horsTravaux: [],
   faienceMurale: {},
 
@@ -154,8 +142,6 @@ export const useReglagesTravaux = create<Etat>((set, get) => ({
     }
     let lu: {
       hypotheses?: unknown;
-      avecPrix?: unknown;
-      prix?: unknown;
       horsTravaux?: unknown;
       faienceMurale?: unknown;
     } | null = null;
@@ -169,8 +155,6 @@ export const useReglagesTravaux = create<Etat>((set, get) => ({
       ...(lu
         ? {
             hypotheses: nombres(HYPOTHESES, lu.hypotheses),
-            avecPrix: lu.avecPrix === true,
-            prix: nombres(PRIX_INDICATIFS, lu.prix),
             horsTravaux: Array.isArray(lu.horsTravaux)
               ? lu.horsTravaux.filter((x): x is string => typeof x === 'string').slice(-HORS_MAX)
               : [],
@@ -181,41 +165,12 @@ export const useReglagesTravaux = create<Etat>((set, get) => ({
   },
 
   regler: (h) => {
-    const avant = get().hypotheses;
-    const apres = { ...avant, ...h };
-    /*
-      LE PRIX SUIT LA CONTENANCE — revue « Lucas » : un pot coûtait 35 €
-      qu'il fasse 2,5 L ou 10 L, et passer aux pots de 10 L divisait le
-      budget par trois. Le prix d'unité est celui d'un pot, d'un paquet,
-      d'une barre DE LA TAILLE RÉGLÉE : la taille change, le prix suit,
-      au même prix au litre (au m², au mètre).
-    */
-    const k = (cle: 'pot' | 'paquet' | 'barre') =>
-      avant[cle] > 0 && apres[cle] !== avant[cle] ? apres[cle] / avant[cle] : 1;
-    const p = get().prix;
-    const prix = {
-      ...p,
-      potMurs: Math.round(p.potMurs * k('pot')),
-      potPlafond: Math.round(p.potPlafond * k('pot')),
-      paquetSol: Math.round(p.paquetSol * k('paquet')),
-      barrePlinthe: Math.round(p.barrePlinthe * k('barre')),
-    };
-    set({ hypotheses: apres, prix });
-    ecrire(get());
-  },
-
-  reglerPrix: (p) => {
-    set({ prix: { ...get().prix, ...p } });
-    ecrire(get());
-  },
-
-  basculerPrix: () => {
-    set({ avecPrix: !get().avecPrix });
+    set({ hypotheses: { ...get().hypotheses, ...h } });
     ecrire(get());
   },
 
   reinitialiser: () => {
-    set({ hypotheses: HYPOTHESES, avecPrix: false, prix: PRIX_INDICATIFS });
+    set({ hypotheses: HYPOTHESES });
     ecrire(get());
   },
 }));

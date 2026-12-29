@@ -39,13 +39,10 @@ import {
   HAUTEURS_FAIENCE,
   achats,
   cleHorsTravaux,
-  coutDesAchats,
-  euros,
   nombre,
   piecesRetenues,
   type HypothesesTravaux,
   type PieceTravaux,
-  type PrixTravaux,
 } from '../geometry/travaux';
 import { useReglagesTravaux } from '../store/reglagesTravaux';
 import { useScanStore } from '../store/scanStore';
@@ -84,14 +81,6 @@ const CRANS: { cle: keyof HypothesesTravaux; libelle: string; valeurs: number[];
   { cle: 'paquet', libelle: 'Carton de sol', valeurs: plage(0.5, 4, 0.1), dire: (v) => `${nombre(v)} m²` },
   { cle: 'barre', libelle: 'Barre de plinthe', valeurs: [1, 2, 2.2, 2.4, 2.5, 3], dire: (v) => `${nombre(v)} m` },
 ];
-const CRANS_PRIX: { cle: keyof PrixTravaux; libelle: string }[] = [
-  { cle: 'potMurs', libelle: 'Pot pour les murs' },
-  { cle: 'potPlafond', libelle: 'Pot pour les plafonds' },
-  { cle: 'paquetSol', libelle: 'Carton de sol' },
-  { cle: 'barrePlinthe', libelle: 'Barre de plinthe' },
-];
-const VALEURS_PRIX = [...plage(0, 20, 1), ...plage(22, 60, 2), ...plage(65, 150, 5), ...plage(160, 400, 10)];
-
 type CleCarte = 'murs' | 'plafonds' | 'sol' | 'plinthes' | 'faience';
 interface Carte {
   cle: CleCarte;
@@ -127,14 +116,10 @@ export function TravauxSheet({
     charge,
     charger,
     hypotheses,
-    avecPrix,
-    prix,
     horsTravaux,
     faienceMurale,
     regler,
-    reglerPrix,
     reglerFaience,
-    basculerPrix,
     basculerPiece,
     cocherToutes,
     reinitialiser,
@@ -155,7 +140,6 @@ export function TravauxSheet({
   const [reglages, setReglages] = useState(false);
   const [explications, setExplications] = useState(false);
   const a = useMemo(() => achats(choisies, hypotheses), [choisies, hypotheses]);
-  const cout = avecPrix ? coutDesAchats(a, prix) : null;
   const tout = choisies.length === pieces.length;
   const pot = nombre(hypotheses.pot);
 
@@ -346,7 +330,6 @@ export function TravauxSheet({
               {k.chiffre}
               <Text style={s.carteUnite}>{` ${k.unite.replace(/ (?=\S+$)/, '\u00A0')}`}</Text>
             </Text>
-            {cout && k.cle !== 'faience' ? <Text style={s.cartePrix}>{`≈ ${euros(cout[k.cle])}`}</Text> : null}
           </View>
         ))}
       </View>
@@ -375,13 +358,6 @@ export function TravauxSheet({
               </Text>
             </View>
           ))}
-        </View>
-      ) : null}
-
-      {cout ? (
-        <View style={s.total}>
-          <Text style={s.totalMot}>Total estimé</Text>
-          <Text style={s.totalChiffre}>{`≈ ${euros(cout.total)}`}</Text>
         </View>
       ) : null}
 
@@ -420,8 +396,7 @@ export function TravauxSheet({
           <Text style={[s.explication, s.hypotheses]}>
             {`Calculé pour ${pluriel(hypotheses.couches, 'couche')}, 1 litre pour ${nombre(hypotheses.rendement)} m² ` +
               `(regardez l’étiquette du pot), ${Math.round(hypotheses.chute * 100)} % de marge pour les coupes du sol et des plinthes. ` +
-              `Portes et fenêtres déduites.` +
-              (cout ? ' Prix indicatifs, à ajuster.' : '')}
+              `Portes et fenêtres déduites.`}
           </Text>
           {choisies.map((p) => (
             <Text key={`p-${p.roomId}`} style={s.explication}>
@@ -458,14 +433,6 @@ export function TravauxSheet({
         />
       ) : null}
 
-      {/*
-        DEUX BOUTONS JUMEAUX, LE MOT AU CENTRE — diagnostic du patron :
-        « texte sur bouton mal centré ». « Estimer le prix » portait un
-        interrupteur collé à son bord droit, qui poussait le mot à gauche.
-        Le bouton se remplit quand le prix est affiché, comme « Régler le
-        calcul » quand ses crans sont ouverts : l'état se lit sans élément
-        de côté.
-      */}
       <View style={s.boutons}>
         <Pressable
           accessibilityRole="button"
@@ -478,19 +445,6 @@ export function TravauxSheet({
           }}>
           <Text style={[s.boutonTexte, reglages && s.boutonTexteOn]} numberOfLines={1}>
             Régler le calcul
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel="Estimer le prix"
-          accessibilityState={{ checked: avecPrix }}
-          style={({ pressed }) => [s.bouton, avecPrix && s.boutonOn, pressed && s.presse]}
-          onPress={() => {
-            haptic('leger');
-            basculerPrix();
-          }}>
-          <Text style={[s.boutonTexte, avecPrix && s.boutonTexteOn]} numberOfLines={1}>
-            Estimer le prix
           </Text>
         </Pressable>
       </View>
@@ -506,17 +460,6 @@ export function TravauxSheet({
               onPlus={() => regler({ [r.cle]: cran(r.valeurs, hypotheses[r.cle], 1) })}
             />
           ))}
-          {avecPrix
-            ? CRANS_PRIX.map((r) => (
-                <Cran
-                  key={r.cle}
-                  libelle={r.libelle}
-                  valeur={euros(prix[r.cle])}
-                  onMoins={() => reglerPrix({ [r.cle]: cran(VALEURS_PRIX, prix[r.cle], -1) })}
-                  onPlus={() => reglerPrix({ [r.cle]: cran(VALEURS_PRIX, prix[r.cle], 1) })}
-                />
-              ))
-            : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Revenir aux valeurs courantes"
@@ -649,7 +592,6 @@ const getStyles = themedStyles((c: Palette) =>
     carteTitre: { color: c.inkSoft, fontSize: 13, fontWeight: '600', flexShrink: 1 },
     carteGros: { color: c.ink, fontSize: 28, fontWeight: '700', letterSpacing: -0.6, marginTop: 6 },
     carteUnite: { color: c.inkSoft, fontSize: 13.5, fontWeight: '600', letterSpacing: 0 },
-    cartePrix: { color: c.ink, fontSize: 13, fontWeight: '700', marginTop: 2 },
     teintes: { marginTop: 10, backgroundColor: c.bg, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
     teinte: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     teintePastille: {
@@ -664,18 +606,6 @@ const getStyles = themedStyles((c: Palette) =>
     teintePieces: { color: c.inkSoft, fontSize: 12.5, marginTop: 1 },
     teintePots: { color: c.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
     teinteUnite: { color: c.inkSoft, fontSize: 13, fontWeight: '600', letterSpacing: 0 },
-    total: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      justifyContent: 'space-between',
-      marginTop: 10,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderRadius: radius.md,
-      backgroundColor: c.blueSoft,
-    },
-    totalMot: { color: c.ink, fontSize: 15, fontWeight: '700' },
-    totalChiffre: { color: c.blue, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
     replie: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 14, paddingVertical: 4 },
     chevronOuvert: { transform: [{ rotate: '180deg' }] },
     explications: { marginTop: 6, gap: 6, backgroundColor: c.bg, borderRadius: radius.md, padding: 12 },

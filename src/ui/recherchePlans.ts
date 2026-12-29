@@ -7,8 +7,8 @@
  * Dupont de l'autre. Une seule règle maintenant, des deux côtés :
  *   — les accents, la casse et les apostrophes ne comptent pas ;
  *   — chaque mot tapé doit se retrouver quelque part (« dupont lyon »
- *     trouve le chantier Dupont rue de Lyon), dans le nom, le client,
- *     l'adresse ou le numéro du devis envoyé ;
+ *     trouve le chantier Dupont rue de Lyon), dans le nom, le client
+ *     ou l'adresse ;
  *   — une faute de frappe est pardonnée dans un mot de cinq lettres ou plus
  *     (« Duppont », « apartement »), jamais dans un mot court, où elle
  *     ferait tout correspondre.
@@ -19,7 +19,6 @@ export interface PlanCherchable {
   name?: string;
   client?: string;
   address?: string;
-  devis?: { numero?: string } | null;
 }
 
 const textes = new WeakMap<object, { tout: string; mots: string[] }>();
@@ -27,7 +26,7 @@ const textes = new WeakMap<object, { tout: string; mots: string[] }>();
 function texteDuPlan(p: PlanCherchable): { tout: string; mots: string[] } {
   const deja = textes.get(p);
   if (deja) return deja;
-  const tout = pourChercher([p.name ?? '', p.client ?? '', p.address ?? '', p.devis?.numero ?? ''].join(' '));
+  const tout = pourChercher([p.name ?? '', p.client ?? '', p.address ?? ''].join(' '));
   const t = { tout, mots: tout.split(/[^a-z0-9]+/).filter((m) => m.length > 0) };
   textes.set(p, t);
   return t;

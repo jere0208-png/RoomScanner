@@ -34,7 +34,6 @@ import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore, type SavedScan } from '../src/store/scanStore';
 import { useEntreprise } from '../src/store/entreprise';
 import { catalogueDesPlans, deposerPlan, reprendrePlan } from '../src/net/coffrePlans';
-import { correspondAuPlan } from '../src/ui/recherchePlans';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -236,10 +235,6 @@ describe('un plan qui porte un chiffrage', () => {
     useScanStore.setState({ walls: PLAN.walls, rooms: PLAN.rooms as never });
     store().saveAsCopy('Neuf');
     expect(store().saves.find((s) => s.name === 'Neuf')!.devis?.ajouts ?? []).toEqual([]);
-  });
-
-  it('se retrouve encore par le numéro du devis envoyé', () => {
-    expect(correspondAuPlan(store().saves[0], 'D-2026-0042')).toBe(true);
   });
 });
 

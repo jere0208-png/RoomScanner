@@ -18,7 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { StyleSheet, Switch, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { RoomPart, WallSeg } from '../src/geometry/floorplan';
 import {
@@ -93,7 +93,7 @@ afterEach(() => {
   act(() => arbre?.unmount());
   arbre = null;
   act(() => {
-    useReglagesTravaux.setState({ horsTravaux: [], faienceMurale: {}, avecPrix: false });
+    useReglagesTravaux.setState({ horsTravaux: [], faienceMurale: {} });
     useScanStore.setState({ themePref: 'system' });
   });
 });
@@ -234,31 +234,6 @@ describe('la feuille, épurée', () => {
     const t = monter();
     expect(texteDe(t.root.findAll((x) => x.props?.testID === 'carte-sol', { deep: false })[0])).toMatch(/\d+ cartons? de 2\u00A0m²/);
     expect(tousLesTextes(t)).not.toMatch(/paquets? de/);
-  });
-
-  it('« Estimer le prix » : le mot seul, centré, sans élément collé au bord', () => {
-    const t = monter();
-    expect(t.root.findAllByType(Switch)).toHaveLength(0);
-    const prix = bouton(t, 'Estimer le prix');
-    const regler = bouton(t, 'Régler le calcul');
-    // Un seul texte dans chacun des deux boutons jumeaux, et le même gabarit.
-    expect(prix.findAllByType(Text).map(texteDe)).toEqual(['Estimer le prix']);
-    expect(regler.findAllByType(Text).map(texteDe)).toEqual(['Régler le calcul']);
-    const style = (b: TestRenderer.ReactTestInstance) =>
-      StyleSheet.flatten(typeof b.props.style === 'function' ? b.props.style({ pressed: false }) : b.props.style) as {
-        justifyContent?: string;
-        alignItems?: string;
-        paddingLeft?: number;
-        paddingRight?: number;
-        flexDirection?: string;
-      };
-    expect(style(prix)).toMatchObject({ justifyContent: 'center', alignItems: 'center' });
-    expect(style(prix).flexDirection ?? 'column').toBe('column');
-    expect(style(prix).paddingRight).toBe(style(prix).paddingLeft);
-    // L'état « prix affiché » se lit au remplissage, et le total paraît.
-    act(() => prix.props.onPress());
-    expect(bouton(t, 'Estimer le prix').props.accessibilityState).toEqual({ checked: true });
-    expect(tousLesTextes(t)).toContain('Total estimé');
   });
 
   it('les couleurs des cartes viennent du thème, clair comme sombre', () => {

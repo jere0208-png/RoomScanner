@@ -33,9 +33,7 @@ import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { ficheDeLaPiece, plafondDeLaPiece } from '../src/geometry/fichePiece';
 import {
   HYPOTHESES,
-  PRIX_INDICATIFS,
   achats,
-  coutDesAchats,
   mursNetsDe,
   travauxDesPieces,
 } from '../src/geometry/travaux';
@@ -249,7 +247,7 @@ describe('2 — la surface habitable du logement', () => {
 });
 
 // ------------------------------------------------------------------ 3
-describe('3 — ce qu’il faut acheter, réglé et chiffré', () => {
+describe('3 — ce qu’il faut acheter, réglé', () => {
   const pieces = travauxDesPieces(PARTS, BAIES, () => 'Séjour');
 
   beforeEach(() => {
@@ -263,24 +261,15 @@ describe('3 — ce qu’il faut acheter, réglé et chiffré', () => {
     expect(achats(pieces, { ...HYPOTHESES, paquet: 1 }).sol.paquets).toBeGreaterThan(deux.sol.paquets);
   });
 
-  it('chiffre les achats à des prix qu’on règle', () => {
-    const a = achats(pieces);
-    const cout = coutDesAchats(a, PRIX_INDICATIFS);
-    expect(cout.murs).toBeCloseTo(a.murs.pots * PRIX_INDICATIFS.potMurs, 2);
-    expect(cout.sol).toBeCloseTo(a.sol.paquets * PRIX_INDICATIFS.paquetSol, 2);
-    expect(cout.total).toBeCloseTo(cout.murs + cout.plafonds + cout.sol + cout.plinthes, 2);
-  });
-
   it('retient les réglages sur l’appareil', () => {
     const st = useReglagesTravaux.getState();
     expect(st.hypotheses).toEqual(HYPOTHESES);
-    expect(st.avecPrix).toBe(false);
     act(() => st.regler({ couches: 3 }));
     expect(useReglagesTravaux.getState().hypotheses.couches).toBe(3);
     expect(AsyncStorage.setItem).toHaveBeenCalledWith('echoplan.reglagesTravaux', expect.stringContaining('"couches":3'));
   });
 
-  it('la feuille règle les couches et affiche le prix sur demande', () => {
+  it('la feuille règle les couches, sans jamais parler de prix', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(<TravauxSheet visible onClose={() => {}} pieces={pieces} />);
@@ -290,28 +279,25 @@ describe('3 — ce qu’il faut acheter, réglé et chiffré', () => {
       expect([label, !!b]).toEqual([label, true]);
       act(() => b.props.onPress());
     };
-    expect(textesDe(t)).not.toMatch(/€/);
     appui('Régler le calcul');
     appui('Couches : plus');
     expect(useReglagesTravaux.getState().hypotheses.couches).toBe(3);
-    appui('Estimer le prix');
-    expect(useReglagesTravaux.getState().avecPrix).toBe(true);
-    expect(textesDe(t)).toMatch(/Total estimé/);
-    expect(textesDe(t)).toMatch(/€/);
+    expect(textesDe(t)).not.toMatch(/€|prix|Total/i);
     act(() => t.unmount());
   });
 
   it('part dans le PDF, sur sa feuille, et dans le tableur', () => {
     const a = achats(pieces);
-    const opts = { achats: { pieces, hypotheses: HYPOTHESES, prix: PRIX_INDICATIFS } };
+    const opts = { achats: { pieces, hypotheses: HYPOTHESES } };
     const scan = { name: 'Mon appartement', walls: MURS, openings: BAIES, objects: [], rooms: PIECES, roomNames: { r1: 'Séjour' } };
     expect(sommaireDuDossier(scan, false, opts).map((f) => f.genre)).toContain('achats');
     expect(sommaireDuDossier(scan, false, {}).map((f) => f.genre)).not.toContain('achats');
     const pdf = latin1(buildScanPdf(scan, false, opts));
     expect(pdf).toContain('(Peinture des murs)');
-    expect(pdf).toMatch(/Total estimé/);
-    const csv = buildMetreCsv('Plan', [], null, { achats: a, cout: coutDesAchats(a, PRIX_INDICATIFS) });
+    expect(pdf).not.toMatch(/Total estim|Prix|TTC/);
+    const csv = buildMetreCsv('Plan', [], null, { achats: a });
     expect(csv).toMatch(/CE QU.IL FAUT ACHETER/);
+    expect(csv).not.toMatch(/prix|€/i);
     expect(csv).toContain(`Peinture des murs;${a.murs.pots};pots`);
   });
 });

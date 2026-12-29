@@ -60,6 +60,7 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- Tour 2, plus aucun prix (29/12/2026, demande du patron : « enlève tout ce qui était lié au devis, estimations de prix ») : « Estimer le prix », prix au PDF et au tableur, fichier du distributeur (natif), relevé quotidien, catalogue du serveur, recherche par numéro de devis. Les anciens chiffrages restent sur le disque, sans être lus (`sansdevis`, `donneesdevisgardees`). Le seul prix de l'app est celui de l'abonnement. Ne pas en reproposer.
 - Tour 2, électricité (29/12/2026) : plaques mixtes (RJ45 + prise, TV + prise) interdites en volumes 1 et 2 ; sorties de câble nommées (FO, LV, LL, SL) avec leur départ, sans nom elles ne comptent plus (un ancien plan peut passer à « 1 à corriger ») ; prises du plan de travail réparties d'un coup, 20 cm au plus serré ; lien sans la porte ; « Appareil » visible après une pose ; avis et dessin des gaines (`nfc15100`, `volumes`, `cuisineprises`).
 - 29/12/2026, demande du patron (modèle 21st.dev « File Card Collections ») : la feuille « Exporter » montre une petite feuille par sortie, son vrai plan dessus, l'étiquette du format en couleur (`PetiteFeuille`, dessin maison, aucun code repris). `ExportFond` et `ExportArt` retirés. Garder : une sortie par ligne, l'image gratuite en tête, un seul fond de carte.
 - 29/12/2026, demande du patron (« Retirer ce bouton ») : « Vue de dessus » et « Perspective » quittent la 3D ; « Recentrer » reste, en icône, seulement quand la maquette est déplacée (`manquesvues`).
@@ -89,16 +90,13 @@ Restes connus du tour 1 :
 
 ## À décider par le patron
 
-- Interrupteur en volume 2 : l'app l'admet en IPX4 classe II ; des guides n'y admettent que le TBTS 12 V. Règle à confirmer.
-- Séjour au-delà de 28 m² : 1 socle par 4 m² sans plafond, ou 7 au minimum ? Règle à confirmer.
-- « Estimer le prix » dans la liste d'achats de peinture (`TravauxSheet.tsx` ~485) : le garder, alors que le devis est parti ?
+- **Règles électriques : ne plus demander.** Consigne du 29/12/2026 : « fie-toi au mieux à la norme NF C 15-100, sans me demander ».
 - Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
 - « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
 - Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
 - Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
-- Le relevé quotidien des prix (`.github/workflows/releve-prix.yml`) ne sert plus qu'aux versions déjà installées : l'arrêter ?
 - Électricité, effet mesuré sur l'exemple avant le retrait du devis (3 827,66 € TTC, 9 circuits) :
   - deux circuits d'éclairage au moins au-delà de 35 m² : +1 disjoncteur, +20,61 € ;
   - une prise double compte pour deux socles (amendement A5) : rien sur l'exemple, +2 disjoncteurs et +53,61 € avec dix doubles de plus ; adoucit aussi le nombre de socles exigés par pièce ;
@@ -123,7 +121,6 @@ Restes connus du tour 1 :
 
 ## À nettoyer un jour
 
-- `RoomScanTarifPro.swift` et sa déclaration dans `RoomScan.m` ne sont plus appelés (tarif du professionnel, parti avec le devis).
 
 ## À vérifier sur iPhone
 

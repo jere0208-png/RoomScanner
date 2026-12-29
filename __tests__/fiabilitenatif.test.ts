@@ -57,13 +57,6 @@ describe('ce qui plantait ne plante plus', () => {
     expect(s).toContain('private func jeterSegmentCourant()');
   });
 
-  it('tarif .xlsx : une référence de colonne hors d’Excel est ignorée', () => {
-    const s = ios('RoomScanTarifPro.swift');
-    expect(s).toContain('static let colonnesMax = 16_384');
-    expect(s).toContain('if lettres > 3 { return -1 }');
-    expect(s).toContain('guard colonne >= 0, colonne < LecteurDeFeuille.colonnesMax else { break }');
-  });
-
   it('aucune promesse ne reste suspendue', () => {
     expect(ios('RoomScanAccount.swift')).toContain('if !session.start() {');
     expect(ios('RoomScanAccount.swift')).toContain('self.signInReject?("apple", "Connexion Apple remplacée');

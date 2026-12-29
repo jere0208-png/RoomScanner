@@ -26,7 +26,7 @@ import type {
   Differential,
   MaterialList,
 } from '../geometry/nfc15100';
-import { nombre, type Achats, type CoutAchats } from '../geometry/travaux';
+import { nombre, type Achats } from '../geometry/travaux';
 import type { BuyRow } from '../geometry/conduits';
 import { nomDeTeinte } from '../ui/peintures';
 import { nomDeFichier } from './nomDeFichier';
@@ -104,7 +104,7 @@ export function buildMetreCsv(
    * « Ce qu'il faut acheter », avec son prix quand on l'a demandé : la
    * section suit le métré, pour chiffrer ses travaux dans le même fichier.
    */
-  travaux?: { achats: Achats; cout?: CoutAchats | null } | null,
+  travaux?: { achats: Achats } | null,
   /**
    * LE BORDEREAU — revue « Fatou » : le tableur ne disait pas un mètre du
    * ruban LED, ni rien de ce qui se commande (gaines, boîtes, rouleaux).
@@ -157,22 +157,21 @@ export function buildMetreCsv(
 
   // ------------------------------------------------- ce qu'il faut acheter
   if (travaux) {
-    const { achats: a, cout } = travaux;
+    const { achats: a } = travaux;
     section('CE QU’IL FAUT ACHETER', [
       'Achat',
       'Quantité',
       'Unité',
       'Mesure',
-      ...(cout ? ['Prix estimé (€)'] : []),
     ]);
-    const rangs: [string, number, string, string, number][] = [
-      ['Peinture des murs', a.murs.pots, 'pots', `${nombre(a.murs.litres)} L pour ${nombre(a.murs.surface)} m²`, cout?.murs ?? 0],
-      ['Peinture des plafonds', a.plafonds.pots, 'pots', `${nombre(a.plafonds.litres)} L pour ${nombre(a.plafonds.surface)} m²`, cout?.plafonds ?? 0],
-      ['Revêtement de sol', a.sol.paquets, 'paquets', `${nombre(a.sol.avecChute)} m², chute comprise`, cout?.sol ?? 0],
-      ['Plinthes', a.plinthes.barres, 'barres', `${nombre(a.plinthes.metres)} m`, cout?.plinthes ?? 0],
+    const rangs: [string, number, string, string][] = [
+      ['Peinture des murs', a.murs.pots, 'pots', `${nombre(a.murs.litres)} L pour ${nombre(a.murs.surface)} m²`],
+      ['Peinture des plafonds', a.plafonds.pots, 'pots', `${nombre(a.plafonds.litres)} L pour ${nombre(a.plafonds.surface)} m²`],
+      ['Revêtement de sol', a.sol.paquets, 'paquets', `${nombre(a.sol.avecChute)} m², chute comprise`],
+      ['Plinthes', a.plinthes.barres, 'barres', `${nombre(a.plinthes.metres)} m`],
     ];
-    for (const [nom, qte, unite, mesure, prix] of rangs) {
-      out.push(ligne([nom, qte, unite, mesure, ...(cout ? [prix] : [])]));
+    for (const [nom, qte, unite, mesure] of rangs) {
+      out.push(ligne([nom, qte, unite, mesure]));
       // La peinture des murs, teinte par teinte, sous son total.
       if (nom === 'Peinture des murs') {
         for (const t of a.murs.parTeinte ?? []) {
@@ -182,13 +181,11 @@ export function buildMetreCsv(
               t.pots,
               'pots',
               `${nombre(t.litres)} L pour ${nombre(t.surface)} m²`,
-              ...(cout ? [''] : []),
             ]),
           );
         }
       }
     }
-    if (cout) out.push(ligne(['TOTAL', '', '', '', cout.total]));
   }
   // Sans le mode : le métré des pièces, et rien d'autre. Même sortie que le
   // fichier complet — BOM compris, sans quoi Excel lit mal les accents.

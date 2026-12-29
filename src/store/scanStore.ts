@@ -556,11 +556,11 @@ export const NOTE_MAX = 140;
  *
  * L'écran est parti (demande du patron : « supprime le devis […], on essaye
  * d'alléger l'application »), pas le travail des dossiers déjà faits. L'app
- * n'en lit plus rien, sauf le numéro : elle le repose tel quel, sans le trier
+ * n'en lit plus rien : elle le repose tel quel, sans le trier
  * ni le corriger, à chaque enregistrement, copie, brouillon ou dépôt en ligne.
  */
 export interface DevisEnregistre {
-  /** Le numéro donné au devis envoyé : il retrouve encore le plan (voir `recherchePlans`). */
+  /** Le numéro donné au devis envoyé : une copie du plan ne le reprend pas. */
   numero?: string;
   [champ: string]: unknown;
 }

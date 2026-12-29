@@ -232,12 +232,3 @@ RCT_EXTERN_METHOD(arreter:(RCTPromiseResolveBlock)resolve
 RCT_EXTERN_METHOD(enCours:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 @end
-
-/*
-  LE TARIF DU DISTRIBUTEUR — le fichier exporté de l'espace client (Rexel,
-  Sonepar, Yesss, Balitrand, CGED...), choisi dans Fichiers et lu sur place.
-*/
-@interface RCT_EXTERN_MODULE(RoomScanTarifPro, NSObject)
-RCT_EXTERN_METHOD(choisirUnTarif:(RCTPromiseResolveBlock)resolve
-                  reject:(RCTPromiseRejectBlock)reject)
-@end

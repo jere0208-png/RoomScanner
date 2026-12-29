@@ -91,7 +91,7 @@ describe('un dossier pour toute la maison', () => {
     const sommaire = sommaireDuDossier(logement, false, {
       metre: false,
       niveaux,
-      achats: { pieces, hypotheses: HYPOTHESES, prix: null },
+      achats: { pieces, hypotheses: HYPOTHESES },
     });
     expect(sommaire.filter((f) => f.genre === 'achats')).toHaveLength(1);
     expect(sommaire.find((f) => f.genre === 'achats')!.titre).toBe('Liste d’achats');

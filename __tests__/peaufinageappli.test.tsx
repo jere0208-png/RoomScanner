@@ -37,16 +37,15 @@ import { ProfilScreen } from '../src/screens/ProfilScreen';
 const st = () => useScanStore.getState();
 
 describe('une seule recherche des plans', () => {
-  const plan = { name: 'Rénovation Hélène', client: 'M. Dupont', address: '12 rue de Lyon, 69003 Lyon', devis: { numero: 'D-2026-0042' } };
+  const plan = { name: 'Rénovation Hélène', client: 'M. Dupont', address: '12 rue de Lyon, 69003 Lyon' };
   it('les accents, la casse et l’ordre des mots ne comptent pas', () => {
     expect(correspondAuPlan(plan, 'helene')).toBe(true);
     expect(correspondAuPlan(plan, 'LYON dupont')).toBe(true);
     expect(correspondAuPlan(plan, 'dupont marseille')).toBe(false);
   });
-  it('le client, l’adresse et le numéro du devis se cherchent aussi', () => {
+  it('le client et l’adresse se cherchent aussi', () => {
     expect(correspondAuPlan(plan, 'dupont')).toBe(true);
     expect(correspondAuPlan(plan, '69003')).toBe(true);
-    expect(correspondAuPlan(plan, '0042')).toBe(true);
   });
   it('une faute de frappe est pardonnée dans un mot long, pas dans un mot court', () => {
     expect(correspondAuPlan(plan, 'Duppont')).toBe(true);

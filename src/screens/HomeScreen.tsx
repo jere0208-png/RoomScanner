@@ -374,7 +374,7 @@ export function HomeScreen() {
     const q = cherche.trim();
     const vivants = recents.filter((s) => s.id !== suppression.masque);
     if (!q) return vivants.slice(0, PLANS_A_LACCUEIL);
-    // Le nom, le client, l'adresse, le numéro du devis, à une faute près —
+    // Le nom, le client, l'adresse, à une faute près —
     // la même recherche que la bibliothèque (peaufinage APPLI, `recherchePlans`).
     return vivants.filter((s) => correspondAuPlan(s, q)).slice(0, 8);
   }, [recents, cherche, suppression.masque]);

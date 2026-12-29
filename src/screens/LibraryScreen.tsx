@@ -1106,7 +1106,7 @@ export function LibraryScreen() {
     // racine, elle porte sur toute la bibliothèque — sinon il faudrait
     // savoir d'avance où chercher, ce qui est précisément le problème.
     const base = q ? saves : brute;
-    // Accents, fautes de frappe, client, adresse, numéro de devis : voir `recherchePlans`.
+    // Accents, fautes de frappe, client, adresse : voir `recherchePlans`.
     const filtre = q ? base.filter((x) => correspondAuPlan(x, q)) : base;
     return trierLesPlans(filtre, tri);
   }, [byFolder, dossierOuvert, saves, queteDifferee, tri]);
