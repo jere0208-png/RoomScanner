@@ -10090,6 +10090,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       if ((r.passages ?? 2) < 2 || partRecouverte(jeu.walls, venus) < 0.5) {
         empilerUnReleve(r, n, true);
+        // Sur le disque tout de suite : voir `finalizeEtage`.
+        get().ecrireBrouillon();
         return;
       }
       /*
@@ -10282,6 +10284,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         dirty: true,
       });
+      // Sur le disque tout de suite : voir `finalizeEtage`.
+      get().ecrireBrouillon();
     },
 
     /*
@@ -10618,6 +10622,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Rien d'exploitable dans ce relevé : le plan n'a pas bougé.
       if (get().walls === avant.walls) return;
       /*
+        SUR LE DISQUE TOUT DE SUITE — testeur « robustesse » : on attendait la
+        minuterie, jusqu'à trente secondes. Un plantage dans l'intervalle, et
+        l'étage était à rescanner. Écrit avant le redressement aussi : de
+        travers, il vaut mieux que perdu.
+      */
+      get().ecrireBrouillon();
+      /*
         ET D'ÉQUERRE AVEC CELUI DU DESSOUS. Le repère d'ARKit part de là où
         l'iPhone regardait au premier instant : l'étage se posait au bon
         endroit, tourné de n'importe quel angle, et il fallait le redresser
@@ -10658,6 +10669,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       } finally {
         suiteDuGeste = false;
       }
+      get().ecrireBrouillon();
     },
 
     finalize: (r) => {
