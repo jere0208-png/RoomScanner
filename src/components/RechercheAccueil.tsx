@@ -45,7 +45,7 @@ export function RechercheAccueil({
     faire();
   };
   return (
-    <View style={[s.page, { paddingTop: marges.top + 12 }]} accessibilityViewIsModal testID="recherche-accueil">
+    <View style={[s.page, { paddingTop: marges.top + 12 }]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="recherche-accueil">
       <View style={s.haut}>
         <View style={s.champ}>
           <IconeAccueil quoi="chercher" couleur={c.inkSoft} taille={20} />
