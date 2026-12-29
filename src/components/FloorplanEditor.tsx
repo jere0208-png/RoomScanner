@@ -328,6 +328,8 @@ export /**
  * une dizaine à quelques centimètres les uns des autres.
  */
 const PRISE_MARGE = 8;
+/** À quelle distance du nu d'un mur le doigt le vise encore (px) : la moitié des 44 points d'une cible. */
+const PORTEE_DE_POSE = 22;
 
 const PASTILLE_TROU_M = 0.25;
 export function taillePastilleTrou(echelle: number): number {
@@ -700,6 +702,19 @@ interface Props {
    * endroit.
    */
   placing?: boolean;
+  /**
+   * UN APPAREIL ATTEND SON MUR : le prochain appui donne le mur le plus proche
+   * du doigt, comme `placing` donne un point.
+   *
+   * Meubles, menuiseries et appareils passent devant le mur : ils prenaient
+   * l'appui, et la cuisine — le mur qu'on équipe le plus — n'offrait que
+   * « 5 éléments ici », sans le mur parmi eux.
+   *
+   * `retour` : le trumeau touché, sur un mur percé. `at` : le point du plan,
+   * quand le doigt est franchement d'un côté du mur — il dit quelle pièce on
+   * équipe.
+   */
+  onPoseAuMur?: (wallId: string, retour: { t0: number; t1: number } | null, at: Pt | null) => void;
   /**
    * ON TIRE UNE PIECE : poser, glisser, lacher.
    *
@@ -1093,6 +1108,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   showFixtures: showFixturesDemande = true,
   onSelectCeiling,
   placing,
+  onPoseAuMur,
   tracantPiece,
   onTracerPiece,
   traceMurs,
@@ -1538,6 +1554,30 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const pointDuCadre = (e: GestureResponderEvent) => {
     const org = origineDuCadre.current;
     return { x: e.nativeEvent.pageX - org.x, y: e.nativeEvent.pageY - org.y };
+  };
+  /** Le mur le plus proche du doigt reçoit l'appareil qu'on pose. */
+  const poserSousLeDoigt = (e: GestureResponderEvent) => {
+    if (!mapping || !onPoseAuMur) return;
+    const p = pointDuCadre(e);
+    let mieux: { w: WallSeg; t: number; auNu: number } | null = null;
+    for (const w of walls) {
+      const a = mapping.toPx(w.a);
+      const b = mapping.toPx(w.b);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      // Au nu du mur, pas à son axe : le poché d'un gros mur est à lui.
+      const auNu = Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) - (epaisseurDe(w) / 2) * mapping.scale;
+      if (!mieux || auNu < mieux.auNu) mieux = { w, t, auNu };
+    }
+    // Loin de tout mur : rien ne se pose, et la main le sent.
+    if (!mieux || mieux.auNu > PORTEE_DE_POSE) {
+      haptic('alerte');
+      return;
+    }
+    const { w, t, auNu } = mieux;
+    const retour = (retours.get(w.id) ?? []).find((r) => t >= r.t0 && t <= r.t1);
+    onPoseAuMur(w.id, retour ? { t0: retour.t0, t1: retour.t1 } : null, auNu > 0 ? mapping.toMeters(p) : null);
   };
   const pieceSousLeDoigt = (e: GestureResponderEvent) => {
     const poly = contourChoisi.current;
@@ -5589,6 +5629,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   // Le point tombe sous le doigt : voir `pointDuCadre`.
                   onRegleTap?.(mapping.toMeters(pointDuCadre(e)), 18 / mapping.scale);
                 }}
+              />
+            )}
+            {onPoseAuMur && (
+              <Rect
+                testID="calque-pose-murale"
+                x={0}
+                y={0}
+                width={layout.w}
+                height={layout.h}
+                fill="transparent"
+                onPress={poserSousLeDoigt}
               />
             )}
             {placing && (

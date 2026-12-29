@@ -194,6 +194,7 @@ import {
   COMMANDES_MURALES,
   interiorSide,
   wallFace,
+  faceXofT,
   type Fixture,
   type FixtureKind,
   pieceDuCote,
@@ -3849,18 +3850,28 @@ export function ResultScreen() {
   };
 
   /** Pose l'appareil sur ce mur et ouvre aussitot le mur vu de face. */
-  const placeFixture = (kind: FixtureKind, wallId: string, height?: number) => {
-    // Du côté de la pièce choisie, s'il y en a une (revue « Nicolas »).
+  const placeFixture = (
+    kind: FixtureKind,
+    wallId: string,
+    height?: number,
+    /** Touché sur le plan : le trumeau visé, et le point quand il est hors du mur. */
+    vise?: { retour: { t0: number; t1: number } | null; at: Pt | null },
+  ) => {
+    // Du côté de la pièce touchée ou choisie, s'il y en a une (revue « Nicolas »).
     const mur = walls.find((w) => w.id === wallId);
+    const at = vise?.at;
+    const piece =
+      (at && parts.find((p) => p.surface && pointInPolygon(at, p.surface.pts))?.roomId) || selectedRoomId;
     const cote: 1 | -1 | undefined =
-      mur && selectedRoomId
-        ? pieceDuCote(mur, 1, walls, rooms) === selectedRoomId
+      mur && piece
+        ? pieceDuCote(mur, 1, walls, rooms) === piece
           ? 1
-          : pieceDuCote(mur, -1, walls, rooms) === selectedRoomId
+          : pieceDuCote(mur, -1, walls, rooms) === piece
             ? -1
             : undefined
         : undefined;
-    const id = addFixture(kind, wallId, cibleDuRetour(wallId), cote);
+    const retour = vise?.retour ? { wallId, ...vise.retour } : pier;
+    const id = addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote);
     setPendingKind(null);
     if (!id) return;
     // Rangé à côté d'un autre, sous une plaque commune : la main le sent,
@@ -3894,16 +3905,14 @@ export function ResultScreen() {
    * fractions de l'axe à la longueur de la face décalerait le retour de
    * quelques centimètres — presque une largeur de plaque.
    */
-  const cibleDuRetour = (wallId: string): number | undefined => {
-    if (!pier || pier.wallId !== wallId) return undefined;
+  const cibleDuRetour = (wallId: string, retour = pier, cote?: 1 | -1): number | undefined => {
+    if (!retour || retour.wallId !== wallId) return undefined;
     const w = walls.find((x) => x.id === wallId);
     if (!w) return undefined;
-    const L = segLength(w);
-    const side = interiorSide(w, walls, rooms);
-    const face = wallFace(w, wallQuadsOf(walls).get(w.id), side);
-    const marge = (L - face.len) / 2;
-    const milieu = ((pier.t0 + pier.t1) / 2) * L - marge;
-    return Math.min(Math.max(milieu, 0), face.len);
+    // Vue de l'autre face, la gauche et la droite s'échangent : sans la face
+    // qu'on équipe, l'appareil partait sur le trumeau d'en face.
+    const face = wallFace(w, wallQuadsOf(walls).get(w.id), cote ?? interiorSide(w, walls, rooms));
+    return Math.min(Math.max(faceXofT(face, (retour.t0 + retour.t1) / 2), 0), face.len);
   };
 
   const startFixture = () => {
@@ -3928,8 +3937,9 @@ export function ResultScreen() {
     setPendingKind(kind);
     setTab('2d');
     setEditMode(true);
-    setSelectedObjectId(null);
-    setSelectedRoomId(null);
+    // Rien ne reste choisi, porte comprise : ses poignées passent devant le
+    // plan et prendraient l'appui destiné au mur.
+    seuleSelection();
   };
 
   /**
@@ -5391,11 +5401,6 @@ export function ResultScreen() {
               seuleSelection('mur');
               if (id) effacerRetour();
               setSelectedWallId(id);
-              // Un appareil attendait son mur : le voici.
-              if (id && pendingKind) {
-                placeFixture(pendingKind, id);
-                return;
-              }
               /**
                * TOUCHER UN MUR NE FAIT QUE LE CHOISIR.
                *
@@ -5457,6 +5462,17 @@ export function ResultScreen() {
               }
               setSelNote(id);
             }}
+            onPoseAuMur={
+              pendingKind
+                ? (id, retour, at) => {
+                    // Un appareil attendait son mur : le voici, choisi comme par un appui sur lui.
+                    seuleSelection('mur');
+                    effacerRetour();
+                    setSelectedWallId(id);
+                    placeFixture(pendingKind, id, undefined, { retour, at });
+                  }
+                : undefined
+            }
             placing={
               !!pendingCeiling || !!pendingSpots || pendingNote || !!noteADeplacer
             }
