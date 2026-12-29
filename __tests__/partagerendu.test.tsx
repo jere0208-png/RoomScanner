@@ -125,6 +125,27 @@ describe('« Décorer » : partager la pièce', () => {
     expect(t.root.findAll((n) => n.props?.testID === 'image-prete').length).toBeGreaterThan(0);
   });
 
+  /*
+    LA PREMIÈRE PHOTO D'UN GRAND SÉJOUR — tour 3 : elle partait avant que le
+    cadre ait pris sa taille, et la pièce sortait petite, en haut de l'image.
+  */
+  it('la photo attend que le cadre ait pris la forme de l’image', async () => {
+    const t = await monterDecor();
+    const cadre = () => t.root.find((n) => n.props?.testID === 'cadre-photo-decor' && n.props?.collapsable === false);
+    const poser = (n: TestRenderer.ReactTestInstance, width: number, height: number) =>
+      act(() => n.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } }));
+    poser(cadre(), 354, 245);
+    let parent = cadre().parent!;
+    while (typeof parent.props.onLayout !== 'function') parent = parent.parent!;
+    poser(parent, 354, 245);
+    act(() => boutonPartager(t).props.onPress());
+    await laisserFiler(300);
+    expect(capturer).not.toHaveBeenCalled();
+    poser(cadre(), 354, 354);
+    await laisserFiler(200);
+    expect(capturer).toHaveBeenCalledTimes(1);
+  });
+
   it('pendant la capture : la rotation est figée de trois quarts, et le rendu de secours est utilisé', async () => {
     const t = await monterDecor();
     // La capture reste en suspens : on regarde l'écran pendant qu'elle dure.

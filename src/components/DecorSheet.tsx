@@ -346,12 +346,14 @@ export function DecorSheet({
   const { capturant, prete, prendre } = usePriseDeVue();
   const cadre = useRef<View>(null);
   const largeurApercu = useRef(0);
+  /** La hauteur mesurée du cadre : la photo l'attend (voir `usePriseDeVue`). */
+  const hauteurCadre = useRef(0);
   const partager = (format: FormatImage) => {
     if (!piece) return;
     prendre(cadre, format, () => {
       const w = largeurApercu.current;
       return w > 0 ? { w, h: w / RAPPORT[format] } : null;
-    });
+    }, () => Math.abs(hauteurCadre.current - largeurApercu.current / RAPPORT[format]) < 1);
   };
   const choisirFormat = () => {
     if (!piece) return;
@@ -806,6 +808,7 @@ export function DecorSheet({
                 ref={cadre}
                 collapsable={false}
                 testID="cadre-photo-decor"
+                onLayout={(e) => (hauteurCadre.current = e.nativeEvent.layout.height)}
                 style={
                   capturant
                     ? [

@@ -12,7 +12,7 @@
  *   — un verrou : deux appuis, une capture, une feuille de partage ;
  *   — l'état de capture posé à l'écran (rendu de secours, angle figé,
  *     logo), puis deux images avant de prendre la photo — pas un délai
- *     deviné ; un garde-fou d'une seconde si l'effet ne venait pas ;
+ *     deviné ; un garde-fou (`GARDE_FOU`) si l'effet ne venait pas ;
  *   — un retour au doigt, et « Image prête » quand elle l'est.
  *
  * POURQUOI UN RENDU DE SECOURS. La 3D de l'application passe par SceneKit
@@ -52,6 +52,8 @@ export function tailleDeCapture(
   return { width: Math.round(largeurVue * k), height: Math.round(hauteurVue * k) };
 }
 
+/** Au pire, la photo part après ce délai. Large : un grand séjour met du temps à se dessiner la première fois. */
+const GARDE_FOU = 3000;
 /** Combien de temps « Image prête » reste à l'écran. */
 export const DUREE_PRETE = 2200;
 
@@ -68,6 +70,7 @@ export function usePriseDeVue() {
   const [prete, setPrete] = useState(false);
   const verrou = useRef(false);
   const rendue = useRef<(() => void) | null>(null);
+  const cadrePose = useRef<(() => boolean) | null>(null);
   const vivant = useRef(true);
   useEffect(() => {
     vivant.current = true;
@@ -80,12 +83,29 @@ export function usePriseDeVue() {
     en attend deux (la première pose, la seconde est affichée) ; ici le cadre
     change de taille, ou la vue de secours vient d'être montée — la 3D se
     mesure d'abord (`onLayout`), puis se dessine à sa vraie taille.
+
+    TROIS IMAGES NE SUFFISENT PAS TOUJOURS — tour 3 : la première photo d'un
+    grand séjour sortait petite, en haut du cadre ; monter le rendu de secours
+    prenait plus longtemps, et la photo partait avant la mesure. Quand la vue
+    sait dire que son cadre est posé (`cadrePose`), on l'attend — le garde-fou
+    (`GARDE_FOU`) tient toujours —, puis deux images pour le dessin.
   */
   useEffect(() => {
     if (!capturant || !rendue.current) return;
     const pret = rendue.current;
     rendue.current = null;
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => pret())));
+    const enSuite = (n: number, f: () => void) => {
+      if (n === 0) f();
+      else requestAnimationFrame(() => enSuite(n - 1, f));
+    };
+    const limite = Date.now() + GARDE_FOU / 2;
+    const attendre = () => {
+      const pose = cadrePose.current;
+      if (!vivant.current || !pose || Date.now() > limite) pret();
+      else if (pose()) enSuite(2, pret);
+      else requestAnimationFrame(attendre);
+    };
+    enSuite(3, attendre);
   }, [capturant]);
   useEffect(() => {
     if (!prete) return;
@@ -98,15 +118,18 @@ export function usePriseDeVue() {
     format: FormatImage = 'carre',
     /** La taille de la vue capturée, en points, pour viser la haute définition. */
     mesure?: () => { w: number; h: number } | null,
+    /** Le cadre a-t-il pris la taille de l'image ? Sans elle, trois images suffisent. */
+    estPose?: () => boolean,
   ) => {
     if (verrou.current) return;
     verrou.current = true;
+    cadrePose.current = estPose ?? null;
     haptic('leger');
     let garde: ReturnType<typeof setTimeout> | null = null;
     try {
       const pose = new Promise<void>((r) => {
         rendue.current = r;
-        garde = setTimeout(r, 1000);
+        garde = setTimeout(r, GARDE_FOU);
       });
       setPrete(false);
       setCapturant(format);
