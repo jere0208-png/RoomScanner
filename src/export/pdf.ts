@@ -9606,9 +9606,9 @@ function gardePage(
       ctx.openings,
       ctx.objects,
       { x: x0, y: basVue, w, h: y - 20 - basVue },
-      // La case est large et basse : sans zoom, le logement n'en prenait
-      // que le milieu. La case rogne de toute façon ce qui dépasserait.
-      { ...DEFAULT_PDF_VIEWS[0], zoom: 1.6 },
+      // Sans zoom : `draw3DView` cadre alors sur ce qu'il dessine vraiment, au
+      // plus grand dans la case. Un agrandissement fixe rognait les studios.
+      DEFAULT_PDF_VIEWS[0],
       {
         showDims: false,
         showSurfaces: ctx.showSurfaces,
