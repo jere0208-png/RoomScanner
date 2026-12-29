@@ -155,3 +155,24 @@ Restes connus du tour 1 :
 - Bandeau de la couleur de la carte en sombre : règle de toutes les cartes de sélection.
 - « Tirer une piece » : jamais affiché.
 - Bilan du relevé : le conseil arrive après le scan, c'est voulu.
+
+## Tour 3, constats reçus le 29/12, À CONTREDIRE puis corriger
+
+Électricien (scans `t2` et `studio`) :
+- E1 cuisine ouverte dans un « Salon » : ses prises partent sur le circuit des chambres. `roomInputsOf` (`nfc15100.ts:1652`) attend `objects`, aucun appelant ne le passe : `listedulogement.ts:49,64`, `ExportScreen.tsx:474`, `ResultScreen.tsx:2988`, `elecplan.ts:143`, `tableauFini.ts:242`. Tous à la fois, sinon les repères divergent.
+- E2 20 A du lave-vaisselle et du four bas posée à 1,10 m, sur d'autres prises ou dans une baie. `derriereUnAppareil` (`auto.ts:910`) : 0,25 m, refuser une place prise.
+- E3 un micro-ondes (catégorie `oven`) prend le circuit du four, le lave-linge reste sans prise. `auto.ts:900`, `fichePiece.ts:332`.
+- E4 « Face au mur » contredit le contrôle (32 A « hors cuisine », pastille 7/6). `WallElevation.tsx:517`, `LibraryScreen.tsx:171`, `nfc15100.ts:916`.
+- E5 « Poser PC 110 » : « Aucune place libre » à tort. `placesLibres` (`auto.ts:175`) ignore hauteur et face.
+- E6 studio : « 1 prise RJ45 sur 2 » sans bouton. Pas de `fix` (`nfc15100.ts` ~1416).
+- E7 va-et-vient relié à un interrupteur simple, sans remarque (`toggleCeilingCommand`).
+
+Simplicité (scans `t2` et `l`) :
+- S1 le plus sérieux : corriger une longueur côté façade (2,60 en 2,80) laisse la cote d'en face et dessine des murs de travers. `moveWall` crée un tronçon que `setWallLength` (`scanStore.ts` ~11360) ne refond pas ; biais peut-être dans `facesDesMurs` (`floorplan.ts:602`).
+- S2 une douche « ne passe pas par la porte » et s'appelle « Baignoire » (`passage.ts`).
+- S3 le catalogue rouvre toujours sur les lits (`FurnitureSheet.tsx`, `ResultScreen.tsx:8414`).
+- S4 « Où poser … ? » : la bonne pièce n'est pas en tête (`ResultScreen.tsx:2513`).
+- S5 meuble posé d'un appui dans le battant d'une porte (`rangerMeuble`, `scanStore.ts` ~12712).
+- S6 contrôle : « 2 à corriger » répété partout (`DiagnosticSheet.tsx` ~266, ~370).
+- S7 mur : « porteur (devinée) », « de nu à nu » (`ResultScreen.tsx:7244`, `3966`).
+- S8 la famille choisie du catalogue est hors écran (`FurnitureSheet.tsx`).
