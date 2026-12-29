@@ -2768,14 +2768,17 @@ function planPage(
   /* Autant de rangs que la colonne la plus fournie — titres compris. */
   const rangsDeColonne = (sections: LegendSection[]) =>
     sections.reduce((t, sec) => t + (sec.titre ? 1 : 0) + sec.lignes.length, 0);
-  const legendeH =
+  let legendeH =
     colonnesLegende.length === 0
       ? 0
       : Math.max(...colonnesLegende.map(rangsDeColonne)) * CADRE_LIGNE +
         CADRE_MARGE * 2;
   const avecLegende = colonnesLegende.length > 0;
-  // 16 pt sous la légende, et 48 pt entre elle et le dessin : la place des
-  // chaînes de cotes qui pendent sous le cadre.
+  /** Le bas de la légende : à seize points du cartouche, moins s'il faut la descendre. */
+  let legendeY = FRAME.y + TITLE_H + 16;
+  // 16 pt sous la légende, et 28 pt entre elle et la boîte du dessin (la marge
+  // est passée de 70 à 50). Un plan qui remplit sa boîte y descend ses cotes :
+  // voir « LA LÉGENDE NE COUVRE PAS LA COTE DU BAS ».
   const reserve = avecLegende ? Math.max(0, legendeH + 16 + 48 - 70) : 0;
   /*
     LA MARGE AUTOUR DU DESSIN — et l'effet de seuil qu'elle provoque.
@@ -2897,7 +2900,33 @@ function planPage(
     const cxw = (minX + maxX) / 2;
     const czw = (minZ + maxZ) / 2;
     const bcx = box.x + box.w / 2 + (planView?.fx ?? 0) * (box.w / 2);
-    const bcy = box.y + box.h / 2 - (planView?.fy ?? 0) * (box.h / 2);
+    /*
+      LA LÉGENDE NE COUVRE PAS LA COTE DU BAS — essai d'un studio : au 1:30, le
+      plan remplit sa boîte, et la chaîne de cotes qui pend sous la façade
+      passait derrière le cadre « Murs ». On rattrape juste ce qui manque : le
+      plan remonte de ce que le sous-titre laisse libre, puis la légende descend
+      vers le cartouche, puis, en dernier recours, elle perd son titre si elle
+      n'a qu'une section (ses lignes se lisent sans lui). L'échelle, elle, ne cède pas : perdre un cran
+      pour quelques points rapetisserait toute la feuille.
+    */
+    const demiHauteur = ((maxZ - minZ) / 2) * scale;
+    // Du trait du mur au bas de sa cote : le poché, la chaîne (`RANG_MURS`), le chiffre.
+    const pendDeCote = (WALL_T / 2 + SUREPAISSEUR_FACADE) * scale + 27 + 11;
+    const milieuBoite = box.y + box.h / 2;
+    // Un plan agrandi dans l'aperçu déborde exprès : rien à rattraper.
+    const manque = avecLegende && demiHauteur * 2 <= box.h ? legendeY + legendeH + 6 - (milieuBoite - demiHauteur - pendDeCote) : 0;
+    // Sous le sous-titre ; dix points de plus quand il passe sur deux lignes.
+    const sousTitreLong = !!extra?.sub || (ctx.ceiling?.length ?? 0) > 0 || wallNumbers(ctx).size > 0;
+    const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (milieuBoite + demiHauteur + pendDeCote);
+    const monte = Math.max(0, Math.min(manque, libreEnHaut));
+    legendeY -= Math.max(0, Math.min(manque - monte, 8));
+    const [seule] = colonnesLegende;
+    // Les six points d'écart entamés, le chiffre toucherait le cadre.
+    if (manque - monte > 8 + 6 && colonnesLegende.length === 1 && seule.length === 1 && seule[0].titre) {
+      seule[0] = { ...seule[0], titre: undefined };
+      legendeH -= CADRE_LIGNE;
+    }
+    const bcy = milieuBoite + monte - (planView?.fy ?? 0) * (box.h / 2);
     const px = (p0: { x: number; z: number }): Pt => {
       const p = R(p0);
       return {
@@ -2950,6 +2979,9 @@ function planPage(
       réserve — et l'ordre du dessin fait le reste.
     */
     const posees: { x: number; y: number; w: number; h: number }[] = [];
+    // Le cadre de la légende se pose en dernier et couvre ce qu'il trouve : il
+    // réserve sa place comme les autres, aucun chiffre ne s'écrit dessous.
+    if (avecLegende) posees.push({ x: FRAME.x + 16, y: legendeY, w: legendeW, h: legendeH });
     /**
      * L'étiquette tient-elle ENTIÈREMENT dans la fenêtre de la feuille ?
      *
@@ -5025,8 +5057,7 @@ function planPage(
           où la place a été réservée : c'est la seule façon que la boîte
           dessinée soit celle qu'on a retenue.
         */
-        const choisi = { x: FRAME.x + 16, y: FRAME.y + TITLE_H + 16 + legendeH };
-        drawLegendBox(d, choisi.x, choisi.y - legendeH, legendeW, colonnesLegende);
+        drawLegendBox(d, FRAME.x + 16, legendeY, legendeW, colonnesLegende);
       }
     }
 
