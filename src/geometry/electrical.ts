@@ -386,9 +386,7 @@ export const FIXTURES: Record<FixtureKind, FixtureSpec> = {
     depth: 0.022,
     color: C_PRISE,
     std: 0.25,
-    // La règle du comptage est celle de `socketsOf` : un socle double
-    // compte pour UN socle au titre de la norme — la note disait l'inverse.
-    note: 'Deux socles sous une plaque : compte pour un socle au circuit.',
+    note: 'Deux socles sous une plaque : compte pour deux socles au circuit.',
   },
   prise20: {
     label: 'Prise 20 A',
@@ -584,7 +582,7 @@ export const FIXTURES: Record<FixtureKind, FixtureSpec> = {
     depth: 0.022,
     color: C_PRISE,
     std: 0.25,
-    note: 'Trois socles sous une plaque : compte pour deux socles au circuit.',
+    note: 'Trois socles sous une plaque : compte pour trois socles au circuit.',
   },
   rj2: {
     label: 'RJ45 double',
@@ -807,11 +805,23 @@ export function wallFace(
   side: 1 | -1,
 ): WallFace {
   const q = quad ?? squareQuad(wall);
-  const A = side > 0 ? q.a1 : q.b2;
-  const B = side > 0 ? q.b1 : q.a2;
-  const len = Math.hypot(B.x - A.x, B.z - A.z) || 1e-6;
+  let A = side > 0 ? q.a1 : q.b2;
+  let B = side > 0 ? q.b1 : q.a2;
+  let len = Math.hypot(B.x - A.x, B.z - A.z) || 1e-6;
   const ux = (B.x - A.x) / len;
   const uz = (B.z - A.z) / len;
+  /*
+    LA FACE S'ARRÊTE AU NU DU MUR QU'ELLE REJOINT : une cloison qui bute en
+    plein mur est dessinée jusqu'à la face d'en face, et sa face se cotait
+    1,57 m quand le plan disait 1,43.
+  */
+  const debut = side > 0 ? q.rentre?.a ?? 0 : q.rentre?.b ?? 0;
+  const fin = side > 0 ? q.rentre?.b ?? 0 : q.rentre?.a ?? 0;
+  if ((debut > 0 || fin > 0) && len > debut + fin + 0.01) {
+    A = { x: A.x + ux * debut, z: A.z + uz * debut };
+    B = { x: B.x - ux * fin, z: B.z - uz * fin };
+    len -= debut + fin;
+  }
   const along = (p: Pt) => (p.x - A.x) * ux + (p.z - A.z) * uz;
   return {
     A,
@@ -1658,15 +1668,13 @@ export function plateSlot(
 /**
  * Nombre de socles 16 A au sens de la norme.
  *
- * « Un socle double compte pour un socle, un socle triple pour deux. » La
- * règle surprend, mais c'est celle qui plafonne les circuits — et elle vaut
- * aussi bien pour l'équipement minimal d'une pièce que pour la charge d'un
- * circuit. Compter les trous donnerait des circuits sous-chargés et des
- * pièces réputées équipées qui ne le sont pas.
+ * UN POUR UN, depuis l'amendement A5 : une prise double fait deux socles, une
+ * triple trois. L'ancien décompte (un double pour un, un triple pour deux) est
+ * supprimé — il chargeait trop les circuits. Consigne du patron : la norme
+ * tranche.
  */
 export function socketsOf(kind: FixtureKind): number {
-  const n = postsOf(kind).filter((k) => k === 'prise').length;
-  return n <= 1 ? n : Math.ceil(n / 2);
+  return postsOf(kind).filter((k) => k === 'prise').length;
 }
 
 /** Nombre de prises de communication portées par l'appareil. */

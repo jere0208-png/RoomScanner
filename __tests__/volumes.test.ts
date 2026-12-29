@@ -107,11 +107,11 @@ describe('ce que la norme permet, appareil par appareil', () => {
     expect(volumeVerdict('prise', 2).regle).toMatch(/rasoir/i);
   });
 
-  it('une commande sort du volume 1, mais reste admise en 2', () => {
+  it('une commande sort du volume 1, et du volume 2', () => {
     expect(volumeVerdict('inter', 1).allowed).toBe(false);
     expect(volumeVerdict('inter', 1).regle).toMatch(/hors volume|TBTS/i);
-    expect(volumeVerdict('va', 2).allowed).toBe(true);
-    expect(volumeVerdict('va', 2).regle).toMatch(/IPX4/);
+    expect(volumeVerdict('va', 2).allowed).toBe(false);
+    expect(volumeVerdict('va', 2).regle).toMatch(/hors volume/);
   });
 
   it('un luminaire est admis, à condition d’être le bon', () => {

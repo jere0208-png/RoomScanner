@@ -29,6 +29,7 @@ import type {
 import { nombre, type Achats } from '../geometry/travaux';
 import type { BuyRow } from '../geometry/conduits';
 import { nomDeTeinte } from '../ui/peintures';
+import { arrondiM2 } from '../ui/mots';
 import { nomDeFichier } from './nomDeFichier';
 
 /** Le métré d'une pièce, tel que le plan le connaît. */
@@ -147,10 +148,12 @@ export function buildMetreCsv(
       ligne([p.name, p.area, p.habitable ?? null, p.perimeter, p.height, p.walls, murale(p)]),
     );
   }
-  const totalSol = pieces.reduce((t, p) => t + (p.area ?? 0), 0);
+  // La somme de ce que la colonne écrit, comme au PDF.
+  const somme = (f: (p: RoomMetre) => number | null | undefined) => arrondiM2(pieces.reduce((t, p) => t + arrondiM2(f(p) ?? 0), 0));
+  const totalSol = somme((p) => p.area);
   const avecHabitable = pieces.some((p) => typeof p.habitable === 'number');
-  const totalHabitable = pieces.reduce((t, p) => t + (p.habitable ?? 0), 0);
-  const totalMurs = pieces.reduce((t, p) => t + (murale(p) ?? 0), 0);
+  const totalHabitable = somme((p) => p.habitable);
+  const totalMurs = somme(murale);
   out.push(
     ligne(['TOTAL', totalSol, avecHabitable ? totalHabitable : '', '', '', '', totalMurs > 0 ? totalMurs : '']),
   );

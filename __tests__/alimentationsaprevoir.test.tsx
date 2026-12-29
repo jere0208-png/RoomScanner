@@ -1,9 +1,9 @@
 /**
- * VOLET ROULANT ET THERMOSTAT SE BRANCHENT — testeur « électricien » du tour 1.
- * On les posait sans circuit, sans câble, et l'app disait « conforme » : la
+ * UN THERMOSTAT SE BRANCHE — testeur « électricien » du tour 1.
+ * On le posait sans circuit, sans câble, et l'app disait « conforme » : la
  * première nouvelle de l'oubli venait du chantier. Rien n'est ajouté à la
  * liste (cela dépend de l'équipement), mais l'écran, la liste et le CSV le
- * disent — une ligne par sorte, sans jamais la compter « à corriger ».
+ * disent — une ligne, sans jamais la compter « à corriger ».
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -34,7 +34,6 @@ beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
 
 const ex = appartementExemple();
-const VOLET = 'Volet roulant : alimentation non comptée, à prévoir';
 const THERMOSTAT = 'Thermostat : alimentation non comptée, à prévoir';
 
 let t: TestRenderer.ReactTestRenderer;
@@ -64,7 +63,7 @@ const pastille = () =>
   t.root.findByType(ControlePastille).findAll((n) => typeof n.props.accessibilityLabel === 'string')[0].props
     .accessibilityLabel as string;
 
-it('deux volets et un thermostat : deux lignes, à l’écran, dans la liste et au CSV', async () => {
+it('un thermostat : une ligne, à l’écran, dans la liste et au CSV', async () => {
   const materiel = jest.spyOn(pdf, 'buildMaterialPdf');
   const texte = jest.spyOn(RoomScan, 'shareText').mockResolvedValue(undefined as never);
   jest.spyOn(RoomScan, 'sharePDF').mockResolvedValue(undefined as never);
@@ -75,11 +74,13 @@ it('deux volets et un thermostat : deux lignes, à l’écran, dans la liste et 
   }
   const liste = materiel.mock.calls[0][1] as MaterialList;
   const csv = String(texte.mock.calls[texte.mock.calls.length - 1][0]);
-  for (const mot of [VOLET, THERMOSTAT]) {
+  for (const mot of [THERMOSTAT]) {
     expect(constats().filter((i) => i.message === mot).map((i) => i.severity)).toEqual(['info']);
     expect(liste.issues.filter((i) => i.message === mot)).toHaveLength(1);
     expect(csv.split(mot)).toHaveLength(2);
   }
+  // Les volets, eux, ont leur circuit.
+  expect(liste.circuits.find((c) => /Volets/.test(c.label))?.points).toBe(2);
 });
 
 it('la pastille ne dit pas « conforme » sans le dire', () => {
@@ -88,7 +89,7 @@ it('la pastille ne dit pas « conforme » sans le dire', () => {
   expect(pastille()).toBe('Contrôle — rien à corriger, une alimentation à prévoir');
 });
 
-it('sans volet ni thermostat, rien ne change', () => {
+it('sans thermostat, rien ne change', () => {
   ouvrir([]);
   expect(constats().some((i) => /alimentation/.test(i.message))).toBe(false);
   expect(pastille()).toBe('Contrôle — conforme');
@@ -96,7 +97,7 @@ it('sans volet ni thermostat, rien ne change', () => {
 
 it('« Tout est aux normes » le dit aussi', () => {
   const dit = jest.spyOn(boite, 'alerte').mockImplementation(() => {});
-  ouvrir(['volet']);
+  ouvrir(['thermostat']);
   const normesAuto = () => {
     act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Options du plan' && n.props.onPress)[0].props.onPress());
     const menu = t.root.findByType(ActionSheet).props.data as ActionData;
@@ -107,7 +108,7 @@ it('« Tout est aux normes » le dit aussi', () => {
   normesAuto();
   const [titre, texte] = dit.mock.calls[1];
   expect(titre).toBe('Tout est aux normes');
-  expect(texte).toContain(VOLET);
+  expect(texte).toContain(THERMOSTAT);
   expect(texte).not.toContain('Rien à ajouter');
 });
 

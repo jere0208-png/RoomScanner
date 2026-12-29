@@ -799,7 +799,7 @@ export function buyingList(
     « Karim » : l'applique murale recevait une boîte Ø 67, une plaque et un
     « mécanisme » à 0 € imprimé « compris », quand la même au plafond prenait
     une boîte de dérivation ; la boîte de dérivation recevait une plaque de
-    finition. Les deux prennent la boîte de dérivation, plus bas.
+    finition. L'une prend sa boîte DCL, l'autre sa boîte seule, plus bas.
   */
   const SANS_BOITE = new Set<string>(['tableau', 'videophone', 'applique', 'boite']);
   const SANS_MECANISME = new Set<string>(['applique', 'boite']);
@@ -846,7 +846,8 @@ export function buyingList(
     }
   }
   for (const [k, q] of parType) {
-    if (SANS_MECANISME.has(k)) continue;
+    // Le tableau s'achète aux « Fournitures de tableau », aux modules.
+    if (SANS_MECANISME.has(k) || k === 'tableau') continue;
     // Le visiophone s'achète en kit, moniteur et platine de rue (revue « Mehdi »).
     if (k === 'videophone') {
       out.push({
@@ -863,12 +864,7 @@ export function buyingList(
       family: 'Appareillage',
       code: `meca-${k}`,
       label: FIXTURES[k as keyof typeof FIXTURES].label,
-      // Le tableau n'est pas un mécanisme (revue « Nadia ») : son coffret se
-      // dimensionne aux modules, au rayon Tableau.
-      spec:
-        k === 'tableau'
-          ? 'Emplacement du tableau — coffret et protections comptés au rayon Tableau'
-          : 'Mécanisme à encastrer, entraxe 60 mm, griffes ou vis',
+      spec: 'Mécanisme à encastrer, entraxe 60 mm, griffes ou vis',
       quantity: q,
       unit: 'u',
     });
@@ -918,6 +914,8 @@ export function buyingList(
     });
   }
   for (const [k, q] of parPlafond) {
+    // Un point DCL s'achète par sa boîte, comptée juste après : pas deux fois.
+    if (k === 'dcl') continue;
     const spec = CEILINGS[k as keyof typeof CEILINGS];
     out.push({
       family: 'Plafond',
@@ -941,13 +939,29 @@ export function buyingList(
       note: 'une par point de centre',
     });
   }
-  const derivation = (parPlafond.get('applique') ?? 0) + (parType.get('applique') ?? 0) + (parType.get('boite') ?? 0);
+  /*
+    L'APPLIQUE AUSSI FINIT EN DCL : la norme veut un socle DCL à tout point
+    lumineux, au mur comme au plafond. Elle recevait une boîte de dérivation.
+  */
+  const appliques = (parPlafond.get('applique') ?? 0) + (parType.get('applique') ?? 0);
+  if (appliques > 0) {
+    out.push({
+      family: 'Plafond',
+      code: 'boite-dcl-murale',
+      label: 'Boîte DCL pour applique',
+      spec: 'Avec socle DCL, fiche et couvercle',
+      quantity: appliques,
+      unit: 'u',
+      note: 'une par applique',
+    });
+  }
+  const derivation = parType.get('boite') ?? 0;
   if (derivation > 0) {
     out.push({
       family: 'Plafond',
       code: 'boite-derivation',
       label: 'Boîte de dérivation Ø 80 mm',
-      spec: 'Pour applique et dérivation',
+      spec: 'Pour dérivation',
       quantity: derivation,
       unit: 'u',
     });

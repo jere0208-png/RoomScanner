@@ -258,7 +258,8 @@ describe.each(PLANS)('%s', (_nom, plan, nombreDePieces) => {
       ...pdf.cloisons.filter((c) => duDxf.get(c.mur)!.cote === c.cote),
     ];
     expect(pdf.facades.length).toBeGreaterThan(5);
-    expect(compares.length).toBeGreaterThan(pdf.facades.length);
+    // Un refend dont les deux faces se lisent déjà en façade n'est plus recoté.
+    expect(compares.length).toBeGreaterThanOrEqual(pdf.facades.length);
     expect(compares.map((c) => [c.mur, duDxf.get(c.mur)!.valeur])).toEqual(compares.map((c) => [c.mur, c.valeur]));
     // L'autre côté d'un refend : la valeur que le PDF écrirait dans cette
     // pièce-là (il l'y calcule ainsi, voir « la cote de la face qu'on a sous

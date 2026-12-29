@@ -90,16 +90,8 @@ describe('l’avancement d’une pièce', () => {
     expect(av.get('r1')!.fini).toBe(true);
   });
 
-  it('et il compte comme la maison compte — pas comme on l’imagine', () => {
-    /*
-      LE BANC S'EST TROMPÉ ICI, ET LA MAISON AVAIT RAISON. Sa première
-      version exigeait « un socle double compte pour DEUX » ; or la règle
-      est écrite depuis longtemps dans `socketsOf`, et la note de la fiche
-      avait même été corrigée dans ce sens : « deux socles sous une plaque :
-      compte pour un socle au circuit » — c'est un seul point
-      d'alimentation. L'anneau ne peut pas compter autrement que le
-      contrôle et le devis qui l'entourent.
-    */
+  it('et il compte comme le contrôle compte', () => {
+    // Une double fait deux socles depuis l'amendement A5 (voir `socketsOf`).
     const doublePrise: Fixture = {
       id: 'd',
       kind: 'prise2',
@@ -110,7 +102,7 @@ describe('l’avancement d’une pièce', () => {
     };
     const avecDouble = avancementDesPieces(CHAMBRE as never, MURS, [doublePrise]);
     const avecSimple = avancementDesPieces(CHAMBRE as never, MURS, [prise('a', 1)]);
-    expect(avecDouble.get('r1')!.poses).toBe(avecSimple.get('r1')!.poses);
+    expect(avecDouble.get('r1')!.poses).toBe(avecSimple.get('r1')!.poses + 1);
   });
 
   it('une pièce que la norme n’équipe pas n’a pas d’anneau', () => {

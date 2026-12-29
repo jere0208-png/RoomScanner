@@ -17,7 +17,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
 - Reste de l'électricien : au bureau et dans l'entrée de l'exemple, le nom couvre encore le point lumineux, faute de place. À vérifier sur iPhone SE : « Face au mur », mur très petit, plaques qui se chevauchent. Non essayé : tableau existant, « Répéter », maison à étage.
-- Vague 3 : documents en cours (`scratchpad/tour2/documents`), puis robustesse.
+- Vague 3 : robustesse en cours (`scratchpad/tour2/robustesse`), dernier essai du tour 2.
 - À étudier (vu le 29/12/2026) : exemple, « Retirer » le pan entre séjour et chambre : les cotes voisines passent de 4,13 à 4,20 et 4,93 à 5,00 (la pièce n'est plus close, on lit l'axe). Les chiffres d'un mur auquel on n'a pas touché ne devraient pas changer.
 - À trancher : meubles choisis à plusieurs, retirer les quatre flèches (`SelectionMeublesBar`), titre coupé « 3 meu… ».
 
@@ -51,7 +51,7 @@ Restes connus du tour 1 :
 | testeur-plan-2d | 29/12/2026, tour 2 |
 | testeur-3d | 29/12/2026, tour 2 |
 | testeur-electricien | 29/12/2026, tour 2 |
-| testeur-documents | 29/12/2026, tour 1 |
+| testeur-documents | 29/12/2026, tour 2 |
 | testeur-novice | 29/12/2026, tour 2 |
 | testeur-finitions | 29/12/2026, tour 2 |
 | testeur-robustesse | 29/12/2026, tour 1 |
@@ -60,6 +60,8 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- Tour 2, règles NF C 15-100 (29/12/2026, `normesansdemander`) : séjour de plus de 28 m², sept socles ; prise double = deux socles, triple = trois (A5) ; aucun appareillage 230 V en volume 2 ; deux circuits d'éclairage au-delà de 35 m² ; spots et rubans comptés par tranche de 300 VA et par pièce ; circuit « Volets roulants » 1,5 mm² / 16 A ; boîte DCL pour les appliques. Sources : guides Legrand, Schneider, Rexel et EDF lus par extraits, pas le texte de la norme.
+- Tour 2, documents (29/12/2026, `documentscoherents`) : un seul schéma pour une maison à étages ; cloison cotée pareil au plan et de face ; vue 3D gardée sur la page de garde, et « Vues 3D » qui l'enlève ; cotes en double retirées sur l'exemple ; boîte DCL commandée une fois ; WC nommé ; totaux au centième ; légende des plans dessinés. Reste : sur une maison, « 0,43 m » et « 1,88 m » encore écrits deux fois.
 - Tour 2, plus aucun prix (29/12/2026, demande du patron : « enlève tout ce qui était lié au devis, estimations de prix ») : « Estimer le prix », prix au PDF et au tableur, fichier du distributeur (natif), relevé quotidien, catalogue du serveur, recherche par numéro de devis. Les anciens chiffrages restent sur le disque, sans être lus (`sansdevis`, `donneesdevisgardees`). Le seul prix de l'app est celui de l'abonnement. Ne pas en reproposer.
 - Tour 2, électricité (29/12/2026) : plaques mixtes (RJ45 + prise, TV + prise) interdites en volumes 1 et 2 ; sorties de câble nommées (FO, LV, LL, SL) avec leur départ, sans nom elles ne comptent plus (un ancien plan peut passer à « 1 à corriger ») ; prises du plan de travail réparties d'un coup, 20 cm au plus serré ; lien sans la porte ; « Appareil » visible après une pose ; avis et dessin des gaines (`nfc15100`, `volumes`, `cuisineprises`).
 - 29/12/2026, demande du patron (modèle 21st.dev « File Card Collections ») : la feuille « Exporter » montre une petite feuille par sortie, son vrai plan dessus, l'étiquette du format en couleur (`PetiteFeuille`, dessin maison, aucun code repris). `ExportFond` et `ExportArt` retirés. Garder : une sortie par ligne, l'image gratuite en tête, un seul fond de carte.
@@ -97,13 +99,7 @@ Restes connus du tour 1 :
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
 - Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
-- Électricité, effet mesuré sur l'exemple avant le retrait du devis (3 827,66 € TTC, 9 circuits) :
-  - deux circuits d'éclairage au moins au-delà de 35 m² : +1 disjoncteur, +20,61 € ;
-  - une prise double compte pour deux socles (amendement A5) : rien sur l'exemple, +2 disjoncteurs et +53,61 € avec dix doubles de plus ; adoucit aussi le nombre de socles exigés par pièce ;
-  - spots par tranche de 300 VA : aucune source trouvée ; −53,60 € avec dix spots au séjour ;
-  - un circuit « Volets roulants » 1,5 mm² / 16 A, 8 au plus par circuit : +1 disjoncteur et +20,62 € pour deux volets (correctif prêt) ;
-  - boîte DCL murale pour l'applique, au lieu de la boîte de dérivation choisie jadis ?
-  - départ dédié quand une bouche de VMC est posée ?
+- Départ dédié quand une bouche de VMC est posée ? La norme veut 1,5 mm² sous 2 A pour une VMC individuelle, rien en collectif : le plan ne sait pas laquelle c'est.
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
 - App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
 - « Où poser ? » alors qu'une pièce est choisie : en lecture, la pièce choisie ne se voit pas à l'écran. La montrer et y poser directement, ou garder la question ?

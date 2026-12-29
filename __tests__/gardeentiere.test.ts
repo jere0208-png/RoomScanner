@@ -31,7 +31,7 @@ const vue = (l: number, h: number) => {
   ];
   const rooms = detectRooms(walls).map((r, i) => ({ id: `r${i + 1}`, wallIds: r.wallIds }));
   const page = latin1(
-    buildScanPdf({ name: 'Essai', walls, openings: [], objects: [], rooms, roomNames: { r1: 'Séjour', r2: 'Entrée' } } as never, false, {
+    buildScanPdf({ name: 'Essai', walls, openings: [], objects: [], rooms, roomNames: { r1: 'Séjour', r2: 'Entrée' } } as never, true, {
       garde: true,
     } as never),
   ).split('stream\n')[1];

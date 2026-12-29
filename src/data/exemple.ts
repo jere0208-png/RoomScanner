@@ -278,7 +278,7 @@ const OBJECTS: ObjectData[] = [
     frigo, la sortie de câble de la plaque, le 20 A du lave-linge au-dessus
     de la machine, hors des volumes de la douche ;
   - chaque pièce a son point lumineux, commandé depuis sa porte ;
-  - les prises vont où l'on branche — une double compte pour UN socle, comme
+  - les prises vont où l'on branche — une double fait deux socles, comme
     le veut la norme : de part et d'autre du lit au-dessus
     des chevets, la box et la lampe au bout du canapé, le bureau à hauteur
     de plan, le rasoir à côté du miroir ;

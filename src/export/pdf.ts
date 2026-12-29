@@ -16,6 +16,7 @@ import {
   dessinDesNatures,
   estDevinee,
   libelleNature,
+  natureDe,
   naturesPresentes,
   renduNature,
   type NatureMur,
@@ -448,6 +449,8 @@ export interface PdfOptions {
     multi: MultiWireSchema[];
     /** Repère de circuit par appareil : ce qui relie le plan au tableau. */
     marks: Map<string, string>;
+    /** Plusieurs niveaux, un seul tableau : tous les appareils, pour nommer chaque départ. */
+    maison?: Pick<ScanForPdf, 'fixtures' | 'deviceNames' | 'roomNames'> & { nom: string; ceiling: CeilingFixture[] };
   } | null;
   /**
    * « CE QU'IL FAUT ACHETER », sur sa feuille — relevé du patron, point 3 de
@@ -2247,6 +2250,8 @@ export { nomAbrege };
 const fr2 = (v: number) => v.toFixed(2).replace('.', ',');
 const sommeEcrite = (valeurs: number[]) => arrondiM2(valeurs.reduce((t, v) => t + arrondiM2(v), 0));
 const frLen = (v: number) => v.toFixed(2).replace('.', ',');
+/** La même longueur en centimètres, au même arrondi : « 2,46 m » en haut du mur, « 247 » en bas. */
+const enCm = (v: number) => Math.round(Number(v.toFixed(2)) * 100);
 
 /** Ce qui est commun à toutes les feuilles d'un même export. */
 interface SheetContext {
@@ -2647,12 +2652,18 @@ function planPage(
           maçonnerie », comme un mur vérifié. Un acheteur y lit qu'on ne
           peut pas l'abattre ; on écrit que c'est à confirmer.
         */
-        lignes: naturesDuPlan.map((n) => ({
-          texte: walls.some((w) => w.type === 'wall' && w.nature === n && estDevinee(w))
-            ? `${libelleNature(n).split(',')[0]} (${n === 'cloison' ? 'supposée' : 'supposé'}, à confirmer)`
-            : libelleNature(n),
-          nature: n,
-        })),
+        lignes: [
+          ...naturesDuPlan.map((n) => ({
+            texte: walls.some((w) => w.type === 'wall' && w.nature === n && estDevinee(w))
+              ? `${libelleNature(n).split(',')[0]} (${n === 'cloison' ? 'supposée' : 'supposé'}, à confirmer)`
+              : libelleNature(n),
+            nature: n,
+          })),
+          // Un plan dessiné : ses façades noires restaient sans légende.
+          ...(!naturesDuPlan.includes('porteur') && walls.some((w) => w.type === 'wall' && !natureDe(w))
+            ? [{ texte: 'Mur, nature non précisée', nature: 'porteur' as const }]
+            : []),
+        ],
       });
     }
     if (plafondLegende.length > 0) {
@@ -2681,7 +2692,7 @@ function planPage(
       const cotesDePose =
         !extra?.hideLegend && !extra?.hideCotesPose && ((ctx.fixtures?.length ?? 0) > 0 || (ctx.ceiling?.length ?? 0) > 0);
       if (cotesDePose) lignesPlan.push({ texte: 'Cote d’appareil, en centimètres', echantillon: { texte: '110', couleur: SKY } });
-      if (ctx.reperesMenuiseries && !extra?.overlay) {
+      if (ctx.reperesMenuiseries && !extra?.overlay && ctx.openings.length > 0) {
         lignesPlan.push({ texte: 'Repère de menuiserie (carnet)', echantillon: { texte: 'F1', couleur: BLEU_REPERE, cerne: true } });
       }
       if (lignesPlan.length > 0) seconde.push({ titre: 'REPÈRES', teinte: SKY, lignes: lignesPlan });
@@ -4420,8 +4431,7 @@ function planPage(
         cloison qui a la même valeur, à un centimètre près, sur la même
         portée qu'une cote de façade déjà posée, ne se recote pas.
       */
-      const dejaCoteeEnFacade = (w: WallSeg, a: Pt, b: Pt) => {
-        const valeur = longueurCotee(walls, w, parts);
+      const dejaCoteeEnFacade = (a: Pt, b: Pt, valeur: number) => {
         const lc = Math.hypot(b.x - a.x, b.y - a.y) || 1;
         const uc = { x: (b.x - a.x) / lc, y: (b.y - a.y) / lc };
         return cotesDeFacade.some((f) => {
@@ -4440,7 +4450,15 @@ function planPage(
         const b = px(w.b);
         const longPage = Math.hypot(b.x - a.x, b.y - a.y);
         if (longPage < 4) continue;
-        if (dejaCoteeEnFacade(w, a, b)) continue;
+        if (dejaCoteeEnFacade(a, b, longueurCotee(walls, w, parts))) continue;
+        /*
+          NI CELLE DONT CHAQUE FACE EST DÉJÀ DITE : la valeur ci-dessus est la
+          plus longue des deux faces ; l'autre se recotait (« 3,53 », « 2,26 »),
+          et un bout de mur entre deux jonctions s'écrivait « 0,53 m », une
+          longueur qu'aucune des deux pièces ne montre.
+        */
+        const faces = partsAvecSurface.filter((p) => p.walls.some((x) => x.id === w.id)).map((p) => faceEntiere(w, p));
+        if (faces.length > 1 && faces.every((v) => v !== null && dejaCoteeEnFacade(a, b, v))) continue;
         const u = unitaire({ x: b.x - a.x, y: b.y - a.y });
         const angle = angleDe(a, b);
         const facesC = demiFacesDe(walls, w);
@@ -7263,7 +7281,7 @@ function dessinerUneFace(
       d.circle(px(m), yr, 8.5, '#FFFFFF');
       // Arrondi AU CUMUL : chaque morceau arrondi pour lui-même, la chaîne
       // ne faisait plus la longueur du mur (97 + 83 + 164 = 344 pour 343).
-      d.text(`${Math.round(r.x1 * 100) - Math.round(r.x0 * 100)}`, px(m), yr - 2.5, 7, GREY, {
+      d.text(`${enCm(r.x1) - enCm(r.x0)}`, px(m), yr - 2.5, 7, GREY, {
         bold: true,
       });
     }
@@ -7474,7 +7492,7 @@ function dessinerUneFace(
     if (!tient) d.line(px(m), yb - 3, px(m), yv + 6, 0.6, GREY);
     d.circle(px(m), yv, 9, '#FFFFFF');
     // Arrondi au cumul : la chaîne fait la longueur du mur, au centimètre.
-    d.text(`${Math.round(bornes[i + 1] * 100) - Math.round(bornes[i] * 100)}`, px(m), yv - 2.5, 7, GREY, { bold: true });
+    d.text(`${enCm(bornes[i + 1]) - enCm(bornes[i])}`, px(m), yv - 2.5, 7, GREY, { bold: true });
   }
 
   // Un dossier sans électricité n'a pas à le dire, sur chaque feuille, au
@@ -8732,7 +8750,7 @@ export function buildMaterialPdf(
     reprise = () => suiteDe('Fournitures de tableau');
     for (const row of articles) ligne(row.label, `${row.quantity}`);
     reprise = null;
-    for (const row of totaux) note(`${row.label} — toutes sections confondues ; le détail par section est au bordereau.`);
+    for (const row of totaux) note(`${row.label} — toutes sections confondues.`);
   }
 
   // -------------------------------------------------------- conformité
@@ -8957,6 +8975,21 @@ export function contenuDuDossier(suite: FeuilleAnnoncee[], premiere = 2): LigneD
   return out;
 }
 
+/** Les pièces d'un groupe à la suite (« Séjour 7 à 9 · Cuisine 14, 23 »), au lieu d'une ligne chacune. */
+function serrerLesPieces(contenu: LigneDuContenu[], largeur: number): LigneDuContenu[] {
+  const out: LigneDuContenu[] = [];
+  for (const l of contenu) {
+    const avant = out[out.length - 1];
+    const mot = l.sorte === 'piece' ? `${l.texte} ${l.pages}` : '';
+    const ligne = avant?.sorte === 'piece' ? `${avant.texte} \u00b7 ${mot}` : '';
+    if (l.sorte !== 'piece') out.push(l);
+    // Jamais coupé au milieu d'une pièce.
+    else if (ligne && largeurDuTexte(ligne, 9) <= largeur) out[out.length - 1] = { sorte: 'piece', texte: ligne, pages: '' };
+    else out.push({ sorte: 'piece', texte: mot, pages: '' });
+  }
+  return out;
+}
+
 /** La hauteur (pt) d'une ligne du contenu, sur la page de garde. */
 const PAS_DU_CONTENU: Record<LigneDuContenu['sorte'], number> = { partie: 18, groupe: 14, piece: 12 };
 
@@ -8966,6 +8999,8 @@ function gardePage(
   suite: FeuilleAnnoncee[],
   /** Les niveaux du logement, quand il en a plusieurs : ses chiffres en font la somme. */
   niveaux?: { nom: string; ctx: SheetContext }[],
+  /** La vue d'ensemble : l'interrupteur « Vue 3D » de l'export. */
+  avecVue = true,
 ): string {
   const d = new Draw();
   const x0 = FRAME.x + 30;
@@ -9093,11 +9128,20 @@ function gardePage(
     pièce sous les murs de face, la liste ne tient plus toujours dans les
     190 points d'avant : la vue d'ensemble lui cède ce qu'il faut, et
     disparaît plutôt que de se réduire à une vignette illisible.
+
+    AVANT DE DISPARAÎTRE, LES PIÈCES SE SERRENT, à la suite sur quelques
+    lignes : c'est la seule vue 3D du dossier, et onze pièces l'effaçaient.
   */
-  const contenu = contenuDuDossier(suite);
-  const hauteurContenu = 28 + contenu.reduce((h, l) => h + PAS_DU_CONTENU[l.sorte], 0);
-  const basVue = Math.max(FRAME.y + TITLE_H + 190, FRAME.y + TITLE_H + 24 + hauteurContenu);
-  if (ctx.walls.length > 0 && y - 20 - basVue > 120) {
+  const basDe = (lignes: LigneDuContenu[]) =>
+    FRAME.y + TITLE_H + Math.max(190, 52 + lignes.reduce((h, l) => h + PAS_DU_CONTENU[l.sorte], 0));
+  const montrerLaVue = avecVue && ctx.walls.length > 0;
+  let contenu = contenuDuDossier(suite);
+  if (montrerLaVue && y - 20 - basDe(contenu) <= 120) {
+    const serre = serrerLesPieces(contenu, w - 34);
+    if (y - 20 - basDe(serre) > 120) contenu = serre;
+  }
+  const basVue = basDe(contenu);
+  if (montrerLaVue && y - 20 - basVue > 120) {
     draw3DView(
       d,
       ctx.walls,
@@ -9566,12 +9610,15 @@ function planifierUnNiveau(
      * annonçaient des navettes là où chaque pièce est en simple allumage.
      */
     const sch = schemas;
+    const quoi = sch.maison ? { ...scan, ...sch.maison } : scan;
+    const auPlafond = sch.maison?.ceiling ?? opts.ceiling ?? [];
+    const ctxSchema = sch.maison ? { ...ctx, name: sch.maison.nom } : ctx;
     electricite.push({
       genre: 'unifilaire',
       titre: 'Schéma unifilaire',
       intitule: 'Schéma unifilaire',
       partie: ELEC,
-      fabriquer: (n) => unifilairePage(ctx, n, sch.rows, sch.differentials, detailDesDeparts(scan, sch.marks, sch.rows, opts.ceiling ?? [])),
+      fabriquer: (n) => unifilairePage(ctxSchema, n, sch.rows, sch.differentials, detailDesDeparts(quoi, sch.marks, sch.rows, auPlafond)),
       depend: { ctx, lit: RIEN_DE_SELECTIF, args: [sch.rows, sch.differentials, sch.marks, scan, opts.ceiling ?? []] },
     });
   }
@@ -9580,14 +9627,17 @@ function planifierUnNiveau(
     feuille — celui qui commande la couronne a tout sous les yeux.
   */
   if (withGaines) {
+    // Les seuls départs tracés sur ce niveau : le tableau, lui, est celui de la maison.
+    const ici = new Set((scan.routes ?? []).map((r) => schemas?.marks.get(r.id)));
+    const rangs = (schemas?.rows ?? []).filter((r) => !schemas?.maison || ici.has(r.mark));
     electricite.push({
       genre: 'gaines',
       titre: 'Plan des gaines',
       intitule: 'Plan des gaines',
       partie: ELEC,
-      fabriquer: (n) => gainesPage(ctx, n, schemas?.rows ?? []),
+      fabriquer: (n) => gainesPage(ctx, n, rangs),
       // `gainesPage` dessine sur `planPage`, cheminement compris.
-      depend: { ctx, lit: LU_PAR_LE_PLAN, args: [schemas?.rows ?? []] },
+      depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs] },
     });
   }
   // Les photos d'un mur vont à sa PREMIÈRE feuille : celle de la face de
@@ -9764,7 +9814,11 @@ function planifierLeDossier(
         },
         `N${k}`,
       );
-      for (const f of r.feuilles) feuilles.push({ ...f, titre: `${f.titre} — ${nv.nom}`, intitule: `${f.intitule} — ${nv.nom}` });
+      for (const f of r.feuilles) {
+        // Le schéma est celui de la maison : pas de niveau à son titre.
+        const deLaMaison = f.genre === 'unifilaire' && !!opts.schemas?.maison;
+        feuilles.push(deLaMaison ? f : { ...f, titre: `${f.titre} — ${nv.nom}`, intitule: `${f.intitule} — ${nv.nom}` });
+      }
       images.push(...r.images);
       ctxNiveaux!.push({ nom: nv.nom, ctx: r.ctx });
     });
@@ -9798,8 +9852,8 @@ function planifierLeDossier(
       titre: 'Page de garde',
       intitule: 'Page de garde',
       partie: 'garde',
-      fabriquer: (n) => gardePage(duLogement, n, suite, parNiveau),
-      depend: { ctx: duLogement, lit: 'tout', args: [suite, parNiveau] },
+      fabriquer: (n) => gardePage(duLogement, n, suite, parNiveau, include3D),
+      depend: { ctx: duLogement, lit: 'tout', args: [suite, parNiveau, include3D] },
     });
   }
   return { feuilles, images };

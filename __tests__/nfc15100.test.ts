@@ -67,11 +67,11 @@ describe('usage d’une pièce', () => {
 });
 
 describe('exigences par pièce', () => {
-  it('le séjour compte un socle par tranche de 4 m², cinq au minimum', () => {
+  it('le séjour compte un socle par tranche de 4 m², cinq au minimum, sept au-delà de 28 m²', () => {
     expect(requirementFor('sejour', 12).socles).toBe(5);
     expect(requirementFor('sejour', 20).socles).toBe(5);
     expect(requirementFor('sejour', 28).socles).toBe(7);
-    expect(requirementFor('sejour', 40).socles).toBe(10);
+    expect(requirementFor('sejour', 40).socles).toBe(7);
   });
 
   it('chambre trois socles, cuisine six dont quatre en hauteur', () => {
@@ -357,14 +357,13 @@ describe('légende du plan exporté', () => {
 });
 
 describe('ensembles multipostes', () => {
-  it('comptent des SOCLES, pas des trous', () => {
-    // « Un socle double compte pour un socle, un triple pour deux. »
+  it('comptent leurs socles un pour un (amendement A5)', () => {
     expect(socketsOf('prise')).toBe(1);
-    expect(socketsOf('prise2')).toBe(1);
-    expect(socketsOf('prise3')).toBe(2);
+    expect(socketsOf('prise2')).toBe(2);
+    expect(socketsOf('prise3')).toBe(3);
     // Un ensemble mixte ne compte que ses socles 16 A.
     expect(socketsOf('rjPrise')).toBe(1);
-    expect(socketsOf('rjPrise2')).toBe(1);
+    expect(socketsOf('rjPrise2')).toBe(2);
     expect(rjOf('rjPrise2')).toBe(1);
     expect(rjOf('rj2')).toBe(2);
     expect(postsOf('inter3')).toHaveLength(3);

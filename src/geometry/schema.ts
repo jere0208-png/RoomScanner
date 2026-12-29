@@ -298,12 +298,8 @@ function pointsOf(circuit: Circuit, fixtures: Fixture[], ceiling: CeilingFixture
     .map((id) => fixtures.find((x) => x.id === id))
     .filter((f): f is Fixture => !!f);
   if (circuit.nature === 'prises') {
-    // Les socles qu'on pose, et les points que la norme compte (une prise
-    // double vaut un point) : c'est le second qui borne le circuit.
-    const socles = siens.reduce((t, f) => t + postsOf(f.kind).filter((k) => k === 'prise').length, 0);
-    const points = siens.reduce((t, f) => t + socketsOf(f.kind), 0);
-    if (socles === 0) return '—';
-    return `${socles} socle${socles > 1 ? 's' : ''} 16 A` + (points !== socles ? ` (${points} point${points > 1 ? 's' : ''})` : '');
+    const socles = siens.reduce((t, f) => t + socketsOf(f.kind), 0);
+    return socles === 0 ? '—' : `${socles} socle${socles > 1 ? 's' : ''} 16 A`;
   }
   const parType = new Map<string, number>();
   const compter = (libelle: string) => parType.set(libelle, (parType.get(libelle) ?? 0) + 1);

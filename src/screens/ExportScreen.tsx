@@ -61,6 +61,7 @@ import { useCaseRetenue, useReglagesExport } from '../store/reglagesExport';
 import { piecesRetenues, travauxDesPieces } from '../geometry/travaux';
 import type { Fixture } from '../geometry/electrical';
 import { planRoutes } from '../geometry/elecplan';
+import { listeDuLogement } from '../geometry/listedulogement';
 import { NOM_PLAN_MAX, floorsOf, useScanStore } from '../store/scanStore';
 import { pointsAvantEnvoi } from '../export/avantEnvoi';
 import { useAccountStore, useDossierNet } from '../store/accountStore';
@@ -491,6 +492,47 @@ const styles = getStyles(c);
   /** Le schéma unifilaire, tiré des circuits. */
   const [schema, setSchema] = useCaseRetenue(modeExport, 'schema', modeElec);
   const schemas = useMemo(() => {
+    /*
+      UN TABLEAU, UN SCHÉMA, MÊME À PLUSIEURS NIVEAUX : tiré du seul niveau
+      affiché, il laissait les départs de l'étage dehors et numérotait les
+      circuits autrement que la liste du matériel et que l'écran.
+    */
+    if (niveaux.length > 1) {
+      if (toutLAppareillage.length === 0) return null;
+      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures);
+      return {
+        rows: schemaRows(liste.circuits, liste.differentials, toutLAppareillage, toutLePlafond),
+        differentials: liste.differentials,
+        multi: liste.circuits.map((circ, i) => multiWire(circ, toutLAppareillage, `C${i + 1}`)),
+        marks: pointMarks(liste.circuits),
+        maison: {
+          nom: scanName,
+          fixtures: toutLAppareillage,
+          ceiling: toutLePlafond,
+          roomNames: Object.fromEntries(toutesLesPieces.map((r) => [r.id, r.name])),
+          deviceNames: new Map(
+            niveaux.flatMap((nv) => {
+              const x = filtrerAuNiveau(
+                { walls: tousLesMurs, openings: [], rooms: toutesLesPieces, fixtures: toutLAppareillage, photos: [], objects: tousLesMeubles, ceiling: [] },
+                nv,
+              );
+              const p = roomParts(x.walls, x.rooms);
+              return [
+                ...deviceNames(
+                  x.fixtures,
+                  x.walls,
+                  fixturePlacement(x.fixtures, x.walls, roomInputsOf(x.rooms, p)),
+                  Object.fromEntries(x.rooms.map((r) => [r.id, r.name])),
+                  new Map(p.map((q) => [q.roomId, q.labelAt])),
+                  north,
+                  plansDeTravailParMur(x.walls, x.rooms, x.objects),
+                ),
+              ];
+            }),
+          ),
+        },
+      };
+    }
     if (fixtures.length === 0) return null;
     const list = materialList(
       roomInputsOf(rooms, parts),
@@ -509,7 +551,7 @@ const styles = getStyles(c);
       // départ il dépend, et c'est ce repère qui s'écrit sur le tracé.
       marks: pointMarks(list.circuits),
     };
-  }, [rooms, parts, fixtures, placement, cheminements, ceiling]);
+  }, [rooms, parts, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north]);
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
   /** Abonné : les feuilles de l'aperçu sont nettes ; sinon floutées. */
   const net = useDossierNet();
@@ -1172,7 +1214,7 @@ const styles = getStyles(c);
             // Revues « Paul » et « Marc » : « Rien à imprimer » sur une case
             // cochée — la vue est en fait sur la page de garde.
             pages={
-              include3D && garde && combien(sommaire, 'perspective') === 0
+              garde && combien(avecTout, 'perspective') === 0
                 ? 'Sur la page de garde'
                 : pagesDe(include3D, combien(sommaire, 'perspective'), 1)
             }

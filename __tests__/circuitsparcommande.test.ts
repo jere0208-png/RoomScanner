@@ -60,9 +60,9 @@ describe('les circuits d’éclairage', () => {
     expect(circuitDe('va1').id).toBe(circuitDe('c1').id);
   });
 
-  it('douze spots sur un même interrupteur : deux circuits, la commande avec le premier', () => {
+  it('douze points sur un même interrupteur : deux circuits, la commande avec le premier', () => {
     const fixtures = [mur('i', 'inter', 'sejour')];
-    const ceiling = Array.from({ length: 12 }, (_, k) => ({ ...dcl(`sp${k}`, 'sejour', ['i']), kind: 'spot' }) as CeilingFixture);
+    const ceiling = Array.from({ length: 12 }, (_, k) => dcl(`sp${k}`, 'sejour', ['i']));
     const c = eclairages(fixtures, ceiling);
     expect(c.map((x) => x.points)).toEqual([8, 4]);
     expect(c[0].fixtureIds).toContain('i');
@@ -126,9 +126,10 @@ describe('les hauteurs suivent les postes', () => {
 });
 
 describe('l’applique murale et la boîte de dérivation', () => {
-  it('prennent une boîte de dérivation, sans plaque ni mécanisme', () => {
+  it('prennent chacune leur boîte, sans plaque ni mécanisme', () => {
     const l = buyingList([], [mur('ap', 'applique', 'w'), mur('bd', 'boite', 'w')], []);
-    expect(l.find((r) => r.code === 'boite-derivation')?.quantity).toBe(2);
+    expect(l.find((r) => r.code === 'boite-derivation')?.quantity).toBe(1);
+    expect(l.find((r) => r.code === 'boite-dcl-murale')?.quantity).toBe(1);
     expect(l.some((r) => r.code === 'boite-encastrement' || (r.code ?? '').startsWith('plaque-'))).toBe(false);
     expect(l.some((r) => r.code === 'meca-applique' || r.code === 'meca-boite')).toBe(false);
   });

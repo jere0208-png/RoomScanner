@@ -151,9 +151,8 @@ describe('l’unifilaire', () => {
   });
 
   it('dit ce que chaque départ dessert, poste par poste', () => {
-    // Une prise simple plus une prise double : trois socles, que la norme
-    // compte pour deux points (revue « Karim » : c'est le point qui borne).
-    expect(rows[0].points).toBe('3 socles 16 A (2 points)');
+    // Une prise simple plus une prise double : trois socles.
+    expect(rows[0].points).toBe('3 socles 16 A');
   });
 
   it('rattache chaque départ à son différentiel', () => {

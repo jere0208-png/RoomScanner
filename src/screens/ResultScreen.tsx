@@ -176,6 +176,7 @@ import {
   constatsDePose,
   fixturePlacement,
   alimentationsAPrevoir,
+  surfaceDesPieces,
   avecEauRelevee,
   materialList,
   volumesDesAppareils,
@@ -2992,10 +2993,12 @@ export function ResultScreen() {
       (f) => priseDeCuisine(f, pieceDe(f)),
       (f) => pieceDe(f)?.id,
       fige.ceiling,
+      (id) => fige.rooms.find((r) => r.id === id)?.name,
+      surfaceDesPieces(fige.roomInputs),
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fige.fixtures, fige.rooms, fige.placement, fige.ceiling, niveaux.length]);
+  }, [fige.fixtures, fige.rooms, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length]);
   const marks = useMemo(() => pointMarks(circuitsDuPlan), [circuitsDuPlan]);
   /*
     D'UNE FENÊTRE À L'AUTRE — iOS refuse d'en présenter une pendant qu'une

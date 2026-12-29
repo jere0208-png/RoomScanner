@@ -136,7 +136,7 @@ function usageDuCircuit(c: Circuit): string | undefined {
     case 'specialise':
       return 'Circuit spécialisé';
     case 'sortie':
-      return 'Sortie de câble';
+      return /volets/i.test(c.label) ? 'Volets roulants' : 'Sortie de câble';
     default:
       return undefined;
   }
@@ -249,6 +249,8 @@ export function circuitsDuLogement(
     (f) => priseDeCuisine(f, pieceDe(f)),
     (f) => pieceDe(f)?.id,
     ceiling,
+    (id) => rooms.find((r) => r.id === id)?.name,
+    surfaceDuLogement(walls, rooms),
   );
 }
 

@@ -524,6 +524,8 @@ export interface WallQuad {
   b1: Pt;
   b2: Pt;
   a2: Pt;
+  /** Ce qui entre dans le mur traversé (m), à chaque bout : dessiné, mais pas de la face. */
+  rentre?: { a: number; b: number };
 }
 
 interface Arm {
@@ -798,6 +800,7 @@ export function wallQuads(walls: WallSeg[], t?: number): Map<string, WallQuad> {
   }
 
   const out = new Map<string, WallQuad>();
+  const rentres: { id: string; end: 'a' | 'b'; m: number }[] = [];
   const corner = (id: string, end: 'a' | 'b', side: 1 | -1, p: Pt) => {
     const q =
       out.get(id) ??
@@ -834,6 +837,7 @@ export function wallQuads(walls: WallSeg[], t?: number): Map<string, WallQuad> {
         const cote: 1 | -1 = -arm.dir.x * nh.x - arm.dir.z * nh.z >= 0 ? 1 : -1;
         const prof = off(hote.id, cote);
         C = { x: P.x - arm.dir.x * prof, z: P.z - arm.dir.z * prof };
+        rentres.push({ id: arm.wallId, end: arm.end, m: prof + off(hote.id, cote === 1 ? -1 : 1) });
       }
       const nrm = perp(arm.dir);
       // +perp(dir) vaut +n en 'a' (dir = u) mais −n en 'b' (dir = −u).
@@ -877,6 +881,11 @@ export function wallQuads(walls: WallSeg[], t?: number): Map<string, WallQuad> {
       corner(A.wallId, A.end, A.end === 'a' ? 1 : -1, X);
       corner(B.wallId, B.end, B.end === 'a' ? -1 : 1, X);
     }
+  }
+
+  for (const r of rentres) {
+    const q = out.get(r.id);
+    if (q) q.rentre = { ...(q.rentre ?? { a: 0, b: 0 }), [r.end]: r.m };
   }
 
   // Murs de longueur nulle ignorés plus haut : quad dégénéré mais défini.

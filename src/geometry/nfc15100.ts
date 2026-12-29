@@ -26,6 +26,7 @@
 import type { RoomKind } from './furniture';
 import {
   CEILINGS,
+  puissanceDuPlafonnier,
   type CeilingFixture,
   type CeilingKind,
 } from './ceiling';
@@ -223,18 +224,19 @@ export interface RoomRequirement {
  *
  * Les nombres ci-dessous sont ceux couramment retenus pour la NF C 15-100
  * amendée A5. La règle du séjour est proportionnelle : un socle par tranche
- * de 4 m², jamais moins de cinq.
+ * de 4 m², jamais moins de cinq ; au-delà de 28 m², la norme n'en exige que
+ * sept (le reste se décide avec l'occupant).
  */
 export function requirementFor(use: RoomUse, area: number): RoomRequirement {
   switch (use) {
     case 'sejour':
       return {
-        socles: Math.max(5, Math.ceil(area / 4)),
+        socles: Math.min(7, Math.max(5, Math.ceil(area / 4))),
         rj45: 1,
         surPlan: 0,
         regle:
           'Séjour : un socle 16 A par tranche de 4 m², cinq au minimum, ' +
-          'et au moins une prise de communication RJ45.',
+          'sept au-delà de 28 m², et au moins une prise de communication RJ45.',
       };
     case 'chambre':
       return {
@@ -957,15 +959,14 @@ export function logementEntier(
 
 /**
  * CE QUI SE BRANCHE ET N'EST PAS COMPTÉ — testeur « électricien » du tour 1 :
- * volet roulant et thermostat se posaient sans circuit, sans câble et sans un
- * mot, sous « conforme ». Leur alimentation dépend du moteur ou du chauffage,
- * que le plan ignore : on ne la chiffre pas, on le dit.
+ * un thermostat se posait sans circuit, sans câble et sans un mot, sous
+ * « conforme ». Son alimentation dépend du chauffage, que le plan ignore : on
+ * ne la compte pas, on le dit. (Les volets, eux, ont leur circuit.)
  *
- * Une ligne par SORTE d'appareil : six volets ne font pas six rappels.
+ * Une ligne par SORTE d'appareil : six thermostats ne font pas six rappels.
  */
 export function alimentationsAPrevoir(fixtures: { kind: FixtureKind }[]): string[] {
   const sortes: [FixtureKind, string][] = [
-    ['volet', 'Volet roulant'],
     ['thermostat', 'Thermostat'],
   ];
   return sortes
@@ -1831,6 +1832,11 @@ export const MAX_SOCLES_CUISINE = 6;
 const MAX_SORTIES = 8;
 /** Points maximum sur un circuit d'éclairage (1,5 mm², 16 A). */
 export const MAX_LUMIERE = 8;
+/** Au-delà de cette surface (m²), il faut deux circuits d'éclairage au moins. */
+const SURFACE_DEUX_ECLAIRAGES = 35;
+/** Spots et rubans : un point par tranche de 300 VA, pièce par pièce. */
+const VA_PAR_POINT_DE_SPOTS = 300;
+const SE_COMPTE_EN_VA: CeilingKind[] = ['spot', 'led', 'spotSol'];
 /** Circuits maximum derrière un même interrupteur différentiel. */
 export const MAX_PAR_DIFF = 8;
 
@@ -1921,6 +1927,16 @@ function chunkByLoad(
 }
 
 /**
+ * LA SURFACE DU LOGEMENT (m²) — sans le balcon ni la terrasse, qui n'en sont
+ * pas. Elle fixe le nombre de différentiels et de circuits d'éclairage : le
+ * plan, la liste et les gaines doivent lire la même, sinon les repères C1,
+ * C2… ne se correspondent plus.
+ */
+export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null; area: number }[]): number | undefined {
+  return rooms.reduce((t, r) => t + (r.area > 0 && roomUse(r.name ?? '', r.kind) !== 'exterieur' ? r.area : 0), 0) || undefined;
+}
+
+/**
  * Répartit l'appareillage en circuits et propose la protection de chacun.
  *
  * Les règles appliquées :
@@ -1951,6 +1967,10 @@ export function planCircuits(
   roomIdOf?: (f: Fixture) => string | undefined,
   /** Les appareils de plafond, avec la pièce qui les porte. */
   ceiling: CeilingFixture[] = [],
+  /** Le nom d'une pièce : un WC dont l'interrupteur est dehors n'a que sa lampe pour se nommer. */
+  nomDeLaPiece?: (roomId: string) => string | undefined,
+  /** La surface du logement (m²), voir `surfaceDesPieces` : elle fixe le nombre de circuits d'éclairage. */
+  surface?: number,
 ): Circuit[] {
   const out: Circuit[] = [];
   let n = 0;
@@ -1969,6 +1989,13 @@ export function planCircuits(
       const nom = roomNameOf(f);
       const liste = vus.get(nom) ?? [];
       if (!liste.includes(id)) liste.push(id);
+      vus.set(nom, liste);
+    }
+    for (const h of ceiling) {
+      const nom = nomDeLaPiece?.(h.roomId);
+      if (!nom) continue;
+      const liste = vus.get(nom) ?? [];
+      if (!liste.includes(h.roomId)) liste.push(h.roomId);
       vus.set(nom, liste);
     }
     for (const [nom, ids] of vus) {
@@ -2126,16 +2153,38 @@ export function planCircuits(
   // Les circuits : des groupes entiers, huit points au plus.
   const lotsEclairage: Element[][] = [];
   let courant: Element[] = [];
-  const pointsDe = (l: Element[]) => l.filter((e) => e.point).length;
+  /*
+    LES POINTS AU SENS DE LA NORME : dix spots LED de 8 W dans une pièce font
+    un point, pas dix — un point par tranche de 300 VA. Compter les spots un à
+    un ajoutait des circuits pour rien.
+  */
+  const pointsDe = (l: Element[]) => {
+    const va = new Map<string, number>();
+    let points = 0;
+    for (const e of l) {
+      if (!e.point) continue;
+      if (e.haut && SE_COMPTE_EN_VA.includes(e.haut.kind)) {
+        va.set(e.haut.roomId, (va.get(e.haut.roomId) ?? 0) + puissanceDuPlafonnier(e.haut));
+      } else points += 1;
+    }
+    for (const w of va.values()) points += Math.max(1, Math.ceil(w / VA_PAR_POINT_DE_SPOTS));
+    return points;
+  };
   for (const g of groupes) {
     if (pointsDe(g) > MAX_LUMIERE) {
       if (courant.length > 0) lotsEclairage.push(courant);
       courant = [];
       const pts = g.filter((e) => e.point);
       const cmds = g.filter((e) => !e.point);
-      for (let k = 0; k < pts.length; k += MAX_LUMIERE) {
-        lotsEclairage.push([...(k === 0 ? cmds : []), ...pts.slice(k, k + MAX_LUMIERE)]);
+      let lot: Element[] = [...cmds];
+      for (const p of pts) {
+        if (pointsDe([...lot, p]) > MAX_LUMIERE) {
+          lotsEclairage.push(lot);
+          lot = [];
+        }
+        lot.push(p);
       }
+      lotsEclairage.push(lot);
       continue;
     }
     if (pointsDe(courant) + pointsDe(g) > MAX_LUMIERE && courant.length > 0) {
@@ -2145,6 +2194,24 @@ export function planCircuits(
     courant.push(...g);
   }
   if (courant.length > 0) lotsEclairage.push(courant);
+  /*
+    PLUS DE 35 m² : DEUX CIRCUITS D'ÉCLAIRAGE AU MOINS — un défaut ne plonge
+    pas tout le logement dans le noir. On coupe au plus près du milieu, sans
+    séparer une commande de ce qu'elle allume.
+  */
+  if (lotsEclairage.length === 1 && (surface ?? 0) > SURFACE_DEUX_ECLAIRAGES) {
+    const total = pointsDe(lotsEclairage[0]);
+    let mieux = 0;
+    let ecart = Infinity;
+    for (let k = 1; k < groupes.length; k++) {
+      const avant = pointsDe(groupes.slice(0, k).flat());
+      const apres = pointsDe(groupes.slice(k).flat());
+      if (avant === 0 || apres === 0) continue;
+      const e = Math.abs(avant - total / 2);
+      if (e < ecart) [mieux, ecart] = [k, e];
+    }
+    if (mieux > 0) lotsEclairage.splice(0, 1, groupes.slice(0, mieux).flat(), groupes.slice(mieux).flat());
+  }
   if (lotsEclairage.length === 0 && general.length > 0) lotsEclairage.push([]);
   if (lotsEclairage.length > 0) {
     const lotsMuraux = lotsEclairage.map((l, i) => [
@@ -2157,8 +2224,7 @@ export function planCircuits(
       const lot = lotsMuraux[i] ?? [];
       const hauts = lotsPlafond[i] ?? [];
       if (lot.length === 0 && hauts.length === 0) continue;
-      const points =
-        lot.filter((f) => f.kind === 'applique').length + hauts.length;
+      const points = pointsDe(lotsEclairage[i]);
       // Les pièces desservies : celles des commandes ET celles du plafond.
       const pieces = [...roomsOf(lot)];
       for (const h of hauts) {
@@ -2256,6 +2322,22 @@ export function planCircuits(
       rooms: roomsOf(lot),
       fixtureIds: lot.map((f) => f.id),
       note: 'À revoir selon la puissance raccordée (chauffage, sèche-serviettes).',
+    }),
+  );
+
+  /*
+    LES VOLETS ROULANTS ont leur circuit, en 1,5 mm² sous 16 A : posés, ils
+    n'étaient ni au tableau ni au câble.
+  */
+  chunk(fixtures.filter((f) => f.kind === 'volet'), MAX_SORTIES).forEach((lot, i) =>
+    add({
+      label: `Volets roulants ${i + 1}`,
+      nature: 'sortie',
+      points: lot.length,
+      section: 1.5,
+      breaker: 16,
+      rooms: roomsOf(lot),
+      fixtureIds: lot.map((f) => f.id),
     }),
   );
 
@@ -2540,19 +2622,17 @@ export function materialList(
     };
   });
 
+  const surface = surfaceDesPieces(rooms);
   const circuits = planCircuits(
     fixtures,
     nameOf,
     isKitchen,
     (f) => pieceDuCircuit(f)?.id,
     ceiling,
+    (id) => roomById.get(id)?.name,
+    surface,
   );
-  // La surface du logement fixe le nombre de différentiels — sans le balcon
-  // ni la terrasse : ce n'est pas du logement.
-  const differentials = planDifferentials(
-    circuits,
-    rooms.reduce((s, r) => s + (r.area > 0 && roomUse(r.name, r.kind) !== 'exterieur' ? r.area : 0), 0) || undefined,
-  );
+  const differentials = planDifferentials(circuits, surface);
 
   const breakers = new Map<number, number>();
   for (const c of circuits) {

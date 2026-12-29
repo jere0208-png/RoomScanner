@@ -497,10 +497,10 @@ describe('le plafond au bordereau', () => {
     const list = buyingList(rows, [], plafond);
     const dcl = list.find((r) => r.label.includes('Boîte de centre DCL'))!;
     expect(dcl.quantity).toBe(1);
-    const der = list.find((r) => r.label.includes('dérivation'))!;
-    expect(der.quantity).toBe(1);
+    // L'applique a la sienne, DCL aussi.
+    expect(list.find((r) => r.label === 'Boîte DCL pour applique')!.quantity).toBe(1);
     // Un spot ne demande ni l'une ni l'autre : il s'encastre.
-    expect(dcl.quantity + der.quantity).toBe(2);
+    expect(list.filter((r) => r.label.startsWith('Boîte'))).toHaveLength(2);
   });
 
   it('sans plafond, le bordereau ne change pas', () => {
@@ -530,7 +530,8 @@ describe('le plafond dans les circuits', () => {
     }));
     const list = materialList(inputs, FX, w2r, undefined, undefined, spots);
     const ecl = list.circuits.find((c) => c.nature === 'eclairage')!;
-    expect(ecl.points).toBe(3);
+    // Trois spots de 8 W : un point, par tranche de 300 VA.
+    expect(ecl.points).toBe(1);
     expect(ecl.ceilingIds).toHaveLength(3);
   });
 
@@ -547,7 +548,7 @@ describe('le plafond dans les circuits', () => {
   it('au-delà de huit points, un second circuit', () => {
     const dix: CeilingFixture[] = Array.from({ length: 10 }, (_, i) => ({
       id: `s${i}`,
-      kind: 'spot' as const,
+      kind: 'dcl' as const,
       roomId: 'r1',
       at: { x: 1, z: 1 },
     }));

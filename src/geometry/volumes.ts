@@ -159,7 +159,8 @@ export interface VolumeVerdict {
   pour admises à côté de la douche.
 */
 const SOCLE = /prise/i;
-const COMMANDE = /^(inter|va|poussoir|variateur)/;
+/** Tout ce qui s'encastre dans une boîte, courant faible compris. */
+const APPAREILLAGE = /^(inter|va|poussoir|volet|thermostat|rj|tv|videophone|tableau)/;
 const LUMIERE = /^applique/;
 
 export function volumeVerdict(
@@ -186,15 +187,12 @@ export function volumeVerdict(
             'séparation.',
     };
   }
-  if (COMMANDE.test(kind)) {
+  if (APPAREILLAGE.test(kind)) {
     return {
       volume,
-      allowed: volume === 2,
-      regle:
-        volume === 1
-          ? 'Volume 1 : organe de commande interdit ; l’interrupteur se ' +
-            'place hors volume, ou en TBTS 12 V.'
-          : 'Volume 2 : commande admise en IPX4, classe II.',
+      // Le seul admis est en TBTS 12 V, un matériel que le catalogue n'a pas.
+      allowed: false,
+      regle: `Volume ${volume} : appareillage interdit, sauf commande en TBTS 12 V. Placez-le hors volume.`,
     };
   }
   if (LUMIERE.test(kind)) {
