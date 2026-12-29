@@ -1928,6 +1928,19 @@ export function ResultScreen() {
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   const [decorant, setDecorant] = useState(false);
+  /*
+    OUVERT DEPUIS L'ACCUEIL SUR UN GESTE — « Décorer », « Voir en 3D » : le
+    plan s'ouvre droit au bon endroit, au lieu de laisser chercher le bouton.
+  */
+  useEffect(() => {
+    const geste = useScanStore.getState().gesteDOuverture;
+    if (!geste) return;
+    useScanStore.setState({ gesteDOuverture: null });
+    basculerVue();
+    if (geste === 'decorer') setDecorant(true);
+    // Une fois, à l'arrivée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const toutesLesMesures = useScanStore((st) => st.mesures);
   /* Le bilan du relevé qui vient d'aboutir : voir `BilanDuReleve`. */
   const bilan = useBilanStore((st) => st.bilan);

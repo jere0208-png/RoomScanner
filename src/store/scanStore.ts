@@ -3776,6 +3776,8 @@ export interface ScanState {
    * quand il paraît, et le scan part par SON chemin — celui du bouton.
    */
   raccourciEnAttente: boolean;
+  /** Où le plan s'ouvre, demandé par l'accueil : le plan le consomme en paraissant. */
+  gesteDOuverture: '3d' | 'decorer' | null;
   setRaccourciEnAttente: (v: boolean) => void;
   setSupported: (v: boolean) => void;
   setScanning: (v: boolean) => void;
@@ -9704,6 +9706,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     ouvrirDiagnostic: (id) => set({ diagnosticId: id, screen: 'diagnostic' }),
 
     raccourciEnAttente: false,
+    gesteDOuverture: null,
     setRaccourciEnAttente: (raccourciEnAttente) =>
       set({ raccourciEnAttente }),
     setSupported: (supported) => set({ supported }),

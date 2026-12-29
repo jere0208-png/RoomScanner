@@ -1,24 +1,18 @@
 /**
- * L'ACCUEIL — quatre gestes, et rien d'autre.
+ * L'ACCUEIL — d'après le modèle choisi par le patron le 29/12/2026 : un grand
+ * titre, quatre tuiles égales (une icône ronde, un nom, centrés), une barre de
+ * recherche, une barre noire. Tout tient sur un écran, sans défiler.
  *
- * Il a d'abord montré le travail lui-même : les trois derniers plans, une
- * recherche, « Tout voir », un titre de section et une promesse en pied de
- * page. Relevé du patron : « supprime l'option lire un plan, mets à la place
- * "Mes plans" proprement, enlève le listing des plans en dessous, épure tout
- * ça ». La page tient désormais sur un écran, sans défiler :
+ *   — EN HAUT À DROITE : la cloche et le rond du compte, tels qu'ils étaient ;
+ *   — LE TITRE : le salut, au prénom, et la question du moment ;
+ *   — QUATRE TUILES : scanner, dessiner, retrouver ses plans, décorer ;
+ *   — LA RECHERCHE : un plan, une pièce ou une fonction, avec ses mots ;
+ *   — LA BARRE NOIRE : LA SUITE LA PLUS PROBABLE, d'un appui. Un plan en cours
+ *     se reprend ; sinon le dernier plan se rouvre ; sans plan, l'exemple. Son
+ *     bouton rond agit sur la même chose : jeter, envoyer, ou poser une question.
  *
- *   — EN HAUT À DROITE : la cloche des notifications et le rond du compte ;
- *     puis un mot d'accueil à l'heure qu'il est, au prénom — deux tons, la
- *     question en retrait ;
- *   — LE PLAN EN COURS, s'il y en a un : du travail qu'on peut encore perdre
- *     ne se range pas derrière une porte ;
- *   — QUATRE TUILES en moulinet autour de la marque, chacune sa couleur et
- *     son geste : scanner, dessiner, voir un exemple, retrouver ses plans.
- *     Elles prennent la hauteur que l'écran leur laisse.
- *
- * Relevé du patron, sur la première version : « ne mets pas la date et le
- * logo en haut, le logo est déjà au centre, évitons la répétition abusive » ;
- * et « ne fais plus l'option de tracer avec le doigt ».
+ * Relevés du patron, toujours en vigueur : pas de liste de plans, pas de date
+ * ni de logo en haut, pas de tracé au doigt, pas de lecture de plan papier.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -36,8 +30,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
 import { estSombre, ombreBouton as ombreBoutonDouce, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Avatar } from '../components/Avatar';
-import { DessinTuile, type CleDessin } from '../components/DessinTuile';
-import { LogoEcho } from '../components/LogoMark';
+import { IconeAccueil, type CleIcone } from '../components/IconeAccueil';
+import { RechercheAccueil, type Fonction } from '../components/RechercheAccueil';
+import { SupportSheet } from '../components/SupportSheet';
 import { horsCorbeille, useScanStore, type SavedScan } from '../store/scanStore';
 import { useAccountStore } from '../store/accountStore';
 import { nombreDeLaPastille, useNotifications } from '../store/notifications';
@@ -48,6 +43,7 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
 import { astuce } from '../ui/astuce';
 import { panne as expliquer } from '../ui/panne';
+import { ouvrirLExemple, ouvrirUnPlan } from '../ui/ouvrirUnPlan';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useMaintenant } from '../ui/miseDeCote';
 
@@ -95,63 +91,44 @@ export function salutation(heure = new Date().getHours()): string {
 }
 
 /**
- * LA QUESTION SOUS LE SALUT — elle dit où l'on en est.
- *
- * Un plan en cours passe avant tout : c'est du travail en danger. Puis
- * celui qui n'a encore rien fait, à qui l'on propose le premier plan ; puis
- * l'habitué, à qui l'on demande ce qu'on mesure aujourd'hui.
- *
- * Revue des découvreurs (clair-05) : en titre de 30 points, « Prêt pour
- * votre premier plan ? » tenait trois lignes avec le salut et poussait
- * « Mes plans » sous le pli. La question est devenue un sous-titre court,
- * d'une ligne, sous un salut d'une ligne.
+ * LA QUESTION QUI SUIT LE SALUT — elle dit où l'on en est : un plan en cours
+ * passe avant tout (c'est du travail en danger), puis celui qui n'a encore
+ * rien fait, puis l'habitué. Elle continue la phrase, d'où la minuscule ; le
+ * point d'interrogation, insécable, ne passe jamais seul à la ligne.
  */
 export function questionDuJour(x: { brouillon: boolean; plans: number }): string {
-  if (x.brouillon) return 'On le termine ?';
-  if (x.plans === 0) return 'Prêt pour un premier plan ?';
-  return 'Que mesure-t-on aujourd’hui ?';
+  if (x.brouillon) return 'on termine votre plan\u00a0?';
+  if (x.plans === 0) return 'on fait votre premier plan\u00a0?';
+  return 'que mesure-t-on aujourd’hui\u00a0?';
 }
 
-/**
- * LES QUATRE TEINTES DU MOULINET — des pastels en clair, des fonds profonds
- * en sombre. Ni le bleu de l'action ni le rouge de l'alerte : une tuile
- * d'accueil invite, elle ne presse pas.
- */
+/** Les teintes du modèle ; en sombre, les mêmes, profondes. « Dessiner » est neutre, cernée. */
 export const TEINTES_TUILES = {
-  clair: { scan: '#CDF1F6', dessin: '#F6E6C6', exemple: '#E3E0FA', plans: '#DCE9E3' },
-  sombre: { scan: '#123A40', dessin: '#3B311F', exemple: '#2B2847', plans: '#20342C' },
+  clair: { scan: '#DEF3FA', dessin: '#F9F9F9', plans: '#E1F7DD', decor: '#FFF5C0' },
+  sombre: { scan: '#14363F', dessin: '#151A21', plans: '#1C3826', decor: '#3B3518' },
 } as const;
 
-/** Le trait des dessins : la teinte de la tuile, en plus soutenu. */
-export const TRAITS_TUILES = {
-  clair: { scan: '#6FBFCB', dessin: '#D0B074', exemple: '#A198E2', plans: '#92B5A4' },
-  sombre: { scan: '#4296A3', dessin: '#9A8050', exemple: '#7C71C8', plans: '#64957F' },
-} as const;
-
-/* Hauteurs du moulinet : chaque colonne fait la même hauteur totale, mais
-   pas au même endroit — c'est ce décalage qui fait tourner l'ensemble.
-   Ce sont des hauteurs MINIMALES (revue de lisibilité : à hauteur fixe, les
-   sous-titres se coupaient en « Avec vos mesures, san… ») : une tuile dont
-   le texte grandit grandit avec lui, et le moyeu suit la coupe mesurée. */
-export const HAUTE = 152;
-export const BASSE = 126;
-const ECART = 12;
 /**
- * LES TUILES PRENNENT LA PLACE LIBÉRÉE — sans la liste des plans dessous, le
- * moulinet laissait un tiers d'écran vide. Il occupe la moitié de la hauteur,
- * entre celle d'avant et une borne : au-delà, une tuile n'est plus qu'un aplat.
- * Un plan en cours, au-dessus, lui en reprend un peu : la page ne défile pas.
+ * LES MESURES DU MODÈLE, à la hauteur de l'écran — relevées sur la maquette
+ * (880 de haut) et bornées : un petit iPhone garde tout sans défiler, un grand
+ * ne gonfle pas ses tuiles.
  */
-export function hauteursDesTuiles(ecran: number, brouillon = false): { haute: number; basse: number } {
-  const colonne = Math.max(HAUTE + BASSE + ECART, Math.min(440, ecran * 0.48 - (brouillon ? 12 : 0)));
-  const haute = Math.round((colonne - ECART + HAUTE - BASSE) / 2);
-  return { haute, basse: haute - (HAUTE - BASSE) };
+export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; champ: number; barre: number } {
+  const borne = (bas: number, v: number, haut: number) => Math.round(Math.max(bas, Math.min(haut, v)));
+  return {
+    titre: borne(32, ecran * 0.051, 46),
+    tuile: borne(104, ecran * 0.166, 158),
+    champ: borne(48, ecran * 0.064, 58),
+    barre: borne(62, ecran * 0.088, 80),
+  };
 }
-const MOYEU = 56;
+const ECART = 6;
+/** Les tuiles vont plus près du bord que le texte, comme au modèle. */
+const BORD = 12;
 /**
  * Au-delà de ce grossissement du texte (réglage « Taille du texte » d'iOS),
- * deux tuiles côte à côte ne laissent plus qu'un mot par ligne : le
- * moulinet se déplie en une colonne.
+ * deux tuiles côte à côte ne laissent plus la place d'un nom : elles se
+ * déplient en une colonne, et la page défile.
  */
 export const GRAND_TEXTE = 1.35;
 
@@ -161,35 +138,24 @@ export const GRAND_TEXTE = 1.35;
  */
 export const PHRASE_LIDAR = 'iPhone ou iPad avec capteur LiDAR';
 
-type CleTuile = 'scan' | 'dessin' | 'exemple' | 'plans';
+type CleTuile = 'scan' | 'dessin' | 'plans' | 'decor';
 
 /**
- * L'ORDRE DES QUATRE PLACES : haut gauche, haut droite, bas gauche, bas
- * droite (en une colonne : haut gauche, bas gauche, haut droite, bas droite).
- *
- * Revue des découvreurs (clair-05) : sans capteur, la tuile éteinte du scan
- * occupait la meilleure place, en haut à gauche — la première qu'on lit,
- * pour une porte fermée. Elle passe en dernier, et le dessin, la porte qui
- * reste, prend sa place.
+ * L'ORDRE DES QUATRE PLACES : haut gauche, haut droite, bas gauche, bas droite.
+ * Sans capteur, la tuile éteinte du scan ne garde pas la meilleure place, celle
+ * qu'on lit d'abord : elle passe en dernier, le dessin prend la sienne.
  */
 export function ordreDesTuiles<T>(scanIndisponible: boolean, t: Record<CleTuile, T>): [T, T, T, T] {
-  return scanIndisponible
-    ? [t.dessin, t.plans, t.exemple, t.scan]
-    : [t.scan, t.dessin, t.exemple, t.plans];
+  return scanIndisponible ? [t.dessin, t.plans, t.decor, t.scan] : [t.scan, t.dessin, t.plans, t.decor];
 }
 
-/**
- * LE SOUS-TITRE DE « MES PLANS » — combien il y en a, ou ceux qui restent à
- * enregistrer, s'il y en a : l'un OU l'autre, pour tenir sur une ligne. La
- * corbeille ne compte pas, la bibliothèque la range à part.
- */
-export function sousMesPlans(plans: Pick<SavedScan, 'supprimeLe' | 'retouche'>[]): string {
-  const n = plans.length;
-  if (n === 0) return 'Ils se rangent ici';
-  const attente = plans.filter((p) => p.supprimeLe || p.retouche).length;
-  if (attente) return `${attente} à enregistrer`;
-  return `${n} plan${n > 1 ? 's' : ''}`;
-}
+/** Les plans qui attendent d'être enregistrés : la pastille de « Mes plans ». */
+export const aEnregistrer = (plans: Pick<SavedScan, 'supprimeLe' | 'retouche'>[]): number =>
+  plans.filter((p) => p.supprimeLe || p.retouche).length;
+
+/** Le plan sur lequel on travaillait : le dernier modifié. */
+export const dernierPlan = <T extends { updatedAt: number }>(plans: T[]): T | undefined =>
+  plans.reduce<T | undefined>((a, b) => (!a || b.updatedAt > a.updatedAt ? b : a), undefined);
 
 /*
   L'ARRIVÉE NE SE JOUE QU'UNE FOIS PAR LANCEMENT — relevé des testeurs :
@@ -223,7 +189,6 @@ export function HomeScreen() {
   const reprendreBrouillon = useScanStore((s) => s.reprendreBrouillon);
   const oublierBrouillon = useScanStore((s) => s.oublierBrouillon);
   const commencerAuClavier = useScanStore((s) => s.commencerAuClavier);
-  const ouvrirExemple = useScanStore((s) => s.ouvrirExemple);
   const setScreen = useScanStore((s) => s.setScreen);
   const { start } = useRoomScan();
   const peutCreerPlan = useAccountStore((s) => s.peutCreerPlan);
@@ -239,18 +204,12 @@ export function HomeScreen() {
   const sombre = estSombre(c);
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
-  const traits = sombre ? TRAITS_TUILES.sombre : TRAITS_TUILES.clair;
   const teintes = sombre ? TEINTES_TUILES.sombre : TEINTES_TUILES.clair;
   const { fontScale, height: ecran } = useWindowDimensions();
   const uneColonne = fontScale > GRAND_TEXTE;
-  const { haute, basse } = uneColonne ? { haute: HAUTE, basse: BASSE } : hauteursDesTuiles(ecran, !!brouillon);
-  /*
-    LE MOYEU SE POSE SUR LA COUPE MESURÉE — les tuiles ont une hauteur
-    minimale, plus une hauteur fixe : il suit donc la hauteur réelle des
-    deux tuiles du haut, et non plus deux constantes.
-  */
-  const [hautGauche, setHautGauche] = useState(haute);
-  const [hautDroite, setHautDroite] = useState(basse);
+  const m = mesuresDeLAccueil(ecran);
+  const [cherche, setCherche] = useState(false);
+  const [question, setQuestion] = useState(false);
 
   useEffect(() => {
     RoomScan.isSupported().then(setSupported);
@@ -344,45 +303,33 @@ export function HomeScreen() {
     }
     sansPerdreLeReleve(commencerAuClavier, 'Un plan vierge', 'Plan vierge');
   };
-  const voirLExemple = () => sansPerdreLeReleve(ouvrirExemple, 'L’exemple', 'Voir l’exemple');
+
 
   // Les plans non enregistrés qui arrivent à échéance s'en vont ici aussi.
   useMaintenant();
   const mesPlans = horsCorbeille(saves);
 
   const prenom = compte?.prenom?.trim().split(/\s+/)[0];
-  const question = questionDuJour({ brouillon: !!brouillon, plans: mesPlans.length });
+  const phrase = questionDuJour({ brouillon: !!brouillon, plans: mesPlans.length });
+  const dernier = dernierPlan(mesPlans);
+  const attente = aEnregistrer(mesPlans);
 
 
   const scanIndisponible = supported === false;
 
-  /*
-    LES QUATRE TUILES, POSÉES DANS QUATRE PLACES — chacune se dessine à la
-    hauteur de la place qu'elle prend (haute ou basse), et la tuile du haut
-    de chaque colonne rend sa hauteur réelle au moyeu.
-  */
-  type FaireTuile = (hauteur: number, onLayout?: (h: number) => void) => React.ReactElement;
-  const tuileScan: FaireTuile = (hauteur, onLayout) =>
-    scanIndisponible ? (
-      /*
-        LA TUILE ÉTEINTE SE LIT — revue de lisibilité : grisée à 50 %, elle
-        tombait à 2:1. Elle garde son opacité, prend un fond neutre et un
-        cadenas qui dit « Indisponible » ; son appui propose le dessin, la
-        porte qui reste. C'est désormais le SEUL endroit de l'accueil qui
-        parle du capteur (revue des découvreurs : le LiDAR était dit trois
-        ou quatre fois, de la connexion au paragraphe sous les tuiles).
-      */
+  const tuiles = ordreDesTuiles(scanIndisponible, {
+    scan: scanIndisponible ? (
+      /* LA TUILE ÉTEINTE SE LIT : pleine opacité, fond neutre, un cadenas, et
+         ce qui manque. Son appui propose le dessin, la porte qui reste. */
       <Tuile
         c={c}
         fond={c.surfaceSunken}
-        hauteur={hauteur}
-        dessin="scan"
-        trait={c.lineStrong}
+        hauteur={m.tuile}
+        icone="cadenas"
         titre="Scanner"
-        sous={PHRASE_LIDAR}
+        sous="Capteur LiDAR requis"
         label="Scan indisponible sur cet appareil"
         eteinte
-        onLayout={onLayout}
         onPress={() =>
           alerte(
             'Scan indisponible ici',
@@ -395,82 +342,102 @@ export function HomeScreen() {
       <Tuile
         c={c}
         fond={teintes.scan}
-        hauteur={hauteur}
-        dessin="scan"
-        trait={traits.scan}
+        hauteur={m.tuile}
+        icone="scanner"
         titre="Scanner"
-        /*
-          LE BON GESTE DÈS LA TUILE. « Pièce après pièce » poussait le novice
-          à terminer après chaque pièce, puis à refaire « Scanner une autre
-          pièce ». Le meilleur plan sort d'un seul passage, de pièce en pièce :
-          même session ARKit, alignement natif.
-        */
-        sous={supported === null ? 'Vérification…' : 'Tout le logement'}
         label="Commencer le scan"
+        aide="Tout le logement, d’une traite"
         desactivee={supported !== true}
-        onLayout={onLayout}
         onPress={scanner}
       />
-    );
-  const tuileDessin: FaireTuile = (hauteur, onLayout) => (
-    <Tuile
-      c={c}
-      fond={teintes.dessin}
-      hauteur={hauteur}
-      dessin="dessin"
-      trait={traits.dessin}
-      titre="Dessiner"
-      // Plus court : il se coupait en « Avec vos mesures, san… ».
-      sous="Avec vos mesures"
-      label="Dessiner un plan sans scanner"
-      onLayout={onLayout}
-      onPress={dessiner}
-    />
-  );
-  const tuileExemple: FaireTuile = (hauteur, onLayout) => (
-    <Tuile
-      c={c}
-      fond={teintes.exemple}
-      hauteur={hauteur}
-      dessin="exemple"
-      trait={traits.exemple}
-      titre="Exemple"
-      // Une ligne, comme « Photo ou PDF » en face : sur deux lignes, la tuile
-      // grandissait et les deux colonnes ne finissaient plus à la même hauteur
-      // (relevé du patron, capture à l’appui).
-      sous="Un T2 de 46 m²"
-      label="Voir un exemple"
-      onLayout={onLayout}
-      onPress={voirLExemple}
-    />
-  );
-  const tuilePlans: FaireTuile = (hauteur, onLayout) => (
-    <Tuile
-      c={c}
-      fond={teintes.plans}
-      hauteur={hauteur}
-      dessin="plans"
-      trait={traits.plans}
-      titre="Mes plans"
-      sous={sousMesPlans(mesPlans)}
-      label="Mes plans"
-      onLayout={onLayout}
-      onPress={() => setScreen('library')}
-    />
-  );
-  const tuiles = ordreDesTuiles(scanIndisponible, {
-    scan: tuileScan,
-    dessin: tuileDessin,
-    exemple: tuileExemple,
-    plans: tuilePlans,
+    ),
+    dessin: (
+      <Tuile
+        c={c}
+        fond={teintes.dessin}
+        hauteur={m.tuile}
+        icone="dessiner"
+        titre="Dessiner"
+        label="Dessiner un plan sans scanner"
+        aide="Avec vos mesures"
+        neutre
+        onPress={dessiner}
+      />
+    ),
+    plans: (
+      <Tuile
+        c={c}
+        fond={teintes.plans}
+        hauteur={m.tuile}
+        icone="plans"
+        titre="Mes plans"
+        label={attente ? `Mes plans, ${attente} à enregistrer` : 'Mes plans'}
+        pastille={attente}
+        onPress={() => setScreen('library')}
+      />
+    ),
+    decor: (
+      <Tuile
+        c={c}
+        fond={teintes.decor}
+        hauteur={m.tuile}
+        icone="decorer"
+        titre="Décorer"
+        label="Décorer"
+        aide={dernier ? `Murs, sol et meubles de ${dernier.name}` : 'Murs, sol et meubles du logement d’exemple'}
+        onPress={() => (dernier ? ouvrirUnPlan(dernier.id, 'decorer') : ouvrirLExemple('decorer'))}
+      />
+    ),
   });
+
+  /*
+    CE QUE LA RECHERCHE SAIT OUVRIR — seulement des portes qui mènent droit au
+    but. Celles qui agissent sur un plan prennent le dernier, et disent lequel.
+  */
+  const fonctions: Fonction[] = [
+    ...(dernier
+      ? [
+          { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client dossier image dxf csv imprimer mail', icone: 'envoyer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'envoyer') },
+          { cle: '3d', titre: 'Voir en 3D', mots: 'maquette visite visiter volume', icone: 'cube' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, '3d') },
+          { cle: 'decorer', titre: 'Décorer', mots: 'peinture couleur mur sol parquet meuble ambiance', icone: 'decorer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'decorer') },
+        ]
+      : []),
+    { cle: 'exemple', titre: 'Voir un exemple', mots: 'demo essai modele appartement', icone: 'exemple', detail: 'Un T2 de 46 m²', faire: () => ouvrirLExemple() },
+    { cle: 'dessiner', titre: 'Dessiner un plan', mots: 'tracer nouveau vierge creer mesures', icone: 'dessiner', faire: dessiner },
+    ...(supported === true
+      ? [{ cle: 'scanner', titre: 'Scanner un logement', mots: 'releve nouveau creer mesurer lidar', icone: 'scanner' as const, faire: scanner }]
+      : []),
+    { cle: 'elec', titre: 'Mode électricité', mots: 'normes nfc prises circuits tableau interrupteur', icone: 'eclair', detail: 'Dans votre profil', faire: () => setScreen('profil') },
+    { cle: 'reglages', titre: 'Réglages', mots: 'theme sombre clair couleur compte abonnement pro profil', icone: 'reglages', faire: () => setScreen('profil') },
+    { cle: 'aide', titre: 'Poser une question', mots: 'aide support contact probleme bug service client', icone: 'aide', faire: () => setQuestion(true) },
+  ];
+
+  /* LA SUITE LA PLUS PROBABLE — voir l'en-tête du fichier. */
+  const suite: { icone: CleIcone; titre: string; sous: string; label: string; aide?: string; faire: () => void; rond: CleIcone; rondLabel: string; rondFaire: () => void } =
+    brouillon
+      ? {
+          icone: 'dessiner', titre: 'Plan en cours', sous: `Reprendre · ${quand(brouillon.at)}`,
+          label: 'Reprendre le plan en cours', aide: metaDuBrouillon(brouillon), faire: reprendreBrouillon,
+          rond: 'jeter', rondLabel: 'Jeter le plan en cours', rondFaire: jeterLeBrouillon,
+        }
+      : dernier
+        ? {
+            icone: 'plans', titre: dernier.name, sous: `Reprendre · ${quand(dernier.updatedAt)}`,
+            label: `Reprendre ${dernier.name}`, aide: `Modifié ${quand(dernier.updatedAt)}`, faire: () => ouvrirUnPlan(dernier.id),
+            rond: 'envoyer', rondLabel: `Envoyer ${dernier.name}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
+          }
+        : {
+            icone: 'exemple', titre: 'Voir un exemple', sous: 'Un T2 de 46 m²',
+            label: 'Voir un exemple', faire: () => ouvrirLExemple(),
+            rond: 'aide', rondLabel: 'Poser une question', rondFaire: () => setQuestion(true),
+          };
   /* Le nombre de la pastille : ce qu'on n'a pas encore lu, hors bienvenue. */
   const nonLus = useNotifications((n) => nombreDeLaPastille(n));
 
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 28 }]}
+        contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: Math.max(16, insets.bottom + 2) }]}
         keyboardShouldPersistTaps="handled">
         {/*
           EN HAUT À DROITE, DEUX RONDS JUMEAUX — la cloche et le compte. Rien
@@ -514,94 +481,6 @@ export function HomeScreen() {
           </Pressable>
         </Animated.View>
 
-        {/*
-          LE MOT D'ACCUEIL — un grand titre en deux tons : le salut à
-          l'encre, la question en retrait, À LA MÊME TAILLE. La revue des
-          découvreurs l'avait réduite en petit sous-titre ; le patron l'a
-          remise en grand (« remets-le comme avant, plus grand, plus
-          moderne »). Chacun sur sa ligne : les tuiles restent au-dessus du
-          pli.
-        */}
-        <Animated.View style={fadeIn(1)}>
-          <Text style={styles.salut} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-            {`${salutation()}${prenom ? `, ${prenom}` : ''}.`}
-          </Text>
-          <Text style={styles.question} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} testID="question-du-jour">
-            {question}
-          </Text>
-        </Animated.View>
-
-        {/*
-          LE PLAN EN COURS — proposé, jamais imposé, sous la phrase qui
-          l'annonce : c'est du travail qu'on peut encore perdre.
-
-          Revue des découvreurs : « Relevé interrompu · 12 murs relevés »
-          se lisait mal pour un plan DESSINÉ, qu'on n'a jamais « relevé » ;
-          et « Jeter », collé sous « Reprendre », se touchait du même
-          pouce. Le titre dit « Plan en cours » dans les deux cas ;
-          « Reprendre » est le seul bouton plein, à droite ; « Jeter » est
-          un mot discret, à gauche sous le texte, et se confirme.
-        */}
-        {brouillon && (
-          <Animated.View style={[styles.carte, fadeIn(2)]}>
-            <View style={styles.carteTextes}>
-              <Text style={styles.carteNom} numberOfLines={1}>Plan en cours</Text>
-              <Text style={styles.carteMeta} numberOfLines={2}>
-                {metaDuBrouillon(brouillon)}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Jeter le plan en cours"
-                hitSlop={{ top: 14, bottom: 15, left: 16, right: 24 }}
-                style={styles.jeterBloc}
-                onPress={jeterLeBrouillon}>
-                <Text style={styles.jeter}>Jeter</Text>
-              </Pressable>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Reprendre le plan en cours"
-              style={({ pressed }) => [styles.reprendre, pressed && styles.cartePressee]}
-              onPress={reprendreBrouillon}>
-              <Text style={styles.reprendreTexte}>Reprendre</Text>
-            </Pressable>
-          </Animated.View>
-        )}
-
-        {/*
-          LE MOULINET — quatre tuiles autour de la marque.
-
-          Deux colonnes de même hauteur totale, coupées à deux hauteurs
-          différentes : c'est ce décalage qui fait tourner l'ensemble, et
-          qui distingue l'accueil d'une grille de réglages. Le moyeu est
-          cerné du fond de la page — il « mord » dans les quatre coins
-          intérieurs, comme un rivet.
-        */}
-        <View style={[styles.moulinet, uneColonne && styles.moulinetColonne]}>
-          <View style={[styles.colonne, uneColonne && styles.colonneEntiere]}>
-            <Animated.View style={fadeIn(3, true)}>{tuiles[0](haute, setHautGauche)}</Animated.View>
-            <Animated.View style={fadeIn(5, true)}>{tuiles[2](basse)}</Animated.View>
-          </View>
-          <View style={[styles.colonne, uneColonne && styles.colonneEntiere]}>
-            <Animated.View style={fadeIn(4, true)}>{tuiles[1](basse, setHautDroite)}</Animated.View>
-            <Animated.View style={fadeIn(6, true)}>{tuiles[3](haute)}</Animated.View>
-          </View>
-          {/*
-            LE MOYEU ÉCOUTE — le glyphe à l'encre, noir sur blanc : la
-            sobriété d'un outil de pro. Ses deux ondes s'allument l'une
-            après l'autre, comme un écho, et l'angle des murs s'éclaire
-            quand l'onde l'atteint — un mur détecté. Voir `LogoEcho`.
-          */}
-          {/* En une colonne, il n'y a plus de croisement où le poser. */}
-          {!uneColonne && (
-            <View
-              pointerEvents="none"
-              style={[styles.moyeu, { top: (hautGauche + hautDroite + ECART) / 2 }]}>
-              <LogoEcho size={34} teinte={c.ink} />
-            </View>
-          )}
-        </View>
-
         {panneDuReleve && (
           <View style={styles.erreur}>
             <Text style={[styles.erreurTexte, styles.erreurTitre]}>{panneDuReleve.titre}</Text>
@@ -609,67 +488,130 @@ export function HomeScreen() {
           </View>
         )}
 
+        {/* Ce que le titre et la barre n'occupent pas se glisse ici, comme au modèle. */}
+        <View style={styles.respire} />
+
+        <Animated.View style={fadeIn(1)}>
+          <Text
+            style={[styles.phrase, { fontSize: m.titre, lineHeight: Math.round(m.titre * 1.08), letterSpacing: -m.titre * 0.045 }]}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={1.3}
+            testID="question-du-jour">
+            {`${salutation()}${prenom ? ` ${prenom}` : ''},\n${phrase}`}
+          </Text>
+        </Animated.View>
+
+        <View style={[styles.grille, uneColonne && styles.grilleColonne]}>
+          {tuiles.map((t, i) => (
+            <Animated.View key={t.key ?? i} style={[uneColonne ? styles.caseEntiere : styles.case, fadeIn(2 + i, true)]}>
+              {t}
+            </Animated.View>
+          ))}
+        </View>
+
+        <Animated.View style={fadeIn(6)}>
+          <Pressable
+            accessibilityRole="search"
+            accessibilityLabel="Rechercher un plan, une pièce ou une fonction"
+            style={({ pressed }) => [styles.champ, { minHeight: m.champ }, pressed && styles.presse]}
+            onPress={() => setCherche(true)}>
+            <IconeAccueil quoi="chercher" couleur={c.ink} taille={24} />
+            <Text style={styles.champMot} numberOfLines={1}>Plan, pièce ou fonction</Text>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View style={[styles.barre, fadeIn(7)]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={suite.label}
+            accessibilityHint={suite.aide}
+            style={({ pressed }) => [styles.pilule, { minHeight: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
+            onPress={() => {
+              haptic('leger');
+              suite.faire();
+            }}>
+            <View style={[styles.piluleRond, { width: m.barre - 20, height: m.barre - 20, borderRadius: m.barre / 2 - 10 }]}>
+              <IconeAccueil quoi={suite.icone} couleur="#0B0D10" taille={26} />
+            </View>
+            <View style={styles.piluleTextes}>
+              <Text style={styles.piluleNom} numberOfLines={1}>{suite.titre}</Text>
+              <Text style={styles.piluleSous} numberOfLines={1}>{suite.sous}</Text>
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={suite.rondLabel}
+            style={({ pressed }) => [styles.rondNoir, { width: m.barre, height: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
+            onPress={() => {
+              haptic('leger');
+              suite.rondFaire();
+            }}>
+            <IconeAccueil quoi={suite.rond} couleur="#FFFFFF" taille={28} />
+          </Pressable>
+        </Animated.View>
       </ScrollView>
+
+      {cherche && (
+        <RechercheAccueil
+          plans={mesPlans}
+          fonctions={fonctions}
+          onPlan={(id) => ouvrirUnPlan(id)}
+          onClose={() => setCherche(false)}
+        />
+      )}
+      <SupportSheet visible={question} fermer={() => setQuestion(false)} />
     </View>
   );
 }
 
 /**
- * UNE TUILE DU MOULINET — son dessin, puis son nom et une précision, calés à
- * gauche sur la même marge. Le nom tient en un mot ou deux, sur UNE ligne.
- * Elle s'enfonce d'un rien sous le doigt, au ressort, et revient quand on la
- * lâche.
- *
- * PLUS DE FLÈCHE « ↗ » — revue des découvreurs (clair-05) : en haut à
- * droite d'une tuile, c'est le signe d'un lien qui quitte l'application ;
- * quatre testeurs ont cru ouvrir un site. Une tuile se touche parce qu'elle
- * a l'air d'un bouton, pas parce qu'une flèche le promet.
+ * UNE TUILE — une icône au trait dans son rond blanc, un nom dessous, centrés.
+ * Elle s'enfonce d'un rien sous le doigt, au ressort. Pas de flèche « ↗ » :
+ * quatre testeurs ont cru ouvrir un site.
  */
 function Tuile({
   c,
   fond,
   hauteur,
-  dessin,
-  trait,
+  icone,
   titre,
   sous,
   label,
+  aide,
   onPress,
   desactivee,
+  neutre,
   eteinte,
-  onLayout,
+  pastille = 0,
 }: {
   c: Palette;
   fond: string;
   /** La hauteur MINIMALE : le texte peut la faire grandir. */
   hauteur: number;
-  dessin: CleDessin;
-  trait: string;
+  icone: CleIcone;
   titre: string;
-  sous: string;
+  sous?: string;
   label: string;
+  /** Ce que la synthèse vocale ajoute au nom. */
+  aide?: string;
   onPress: () => void;
   desactivee?: boolean;
+  /** Fond neutre, cernée, sans rond : la deuxième tuile du modèle. */
+  neutre?: boolean;
   /** Indisponible sur cet appareil : neutre, lisible, un cadenas. */
   eteinte?: boolean;
-  /** La hauteur réelle, pour poser le moyeu sur la coupe. */
-  onLayout?: (hauteur: number) => void;
+  pastille?: number;
 }) {
   const styles = getStyles(c);
   const appui = useRef(new Animated.Value(1)).current;
   const vers = (v: number) =>
     Animated.spring(appui, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
-  // Chaque dessin remplit SA tuile, marges et texte ôtés : réglés sur la tuile
-  // basse, ils laissaient un trou dans les deux hautes.
-  const { width, fontScale } = useWindowDimensions();
-  const utile = (width - 40 - ECART) / 2 - 32 - (eteinte ? 32 : 0);
-  const texte = (eteinte ? 58 : 42) * fontScale + (eteinte ? 8 : 0);
-  const place = fontScale > GRAND_TEXTE ? 42 : Math.max(30, Math.min(utile * 0.75, hauteur - 44 - texte));
+  const rond = Math.round(hauteur * 0.39);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={sous}
+      accessibilityHint={sous ?? aide}
       accessibilityState={{ disabled: !!desactivee }}
       disabled={desactivee}
       onPressIn={() => vers(0.96)}
@@ -679,53 +621,39 @@ function Tuile({
         onPress();
       }}>
       <Animated.View
-        onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.height) : undefined}
         style={[
           styles.tuile,
           { backgroundColor: fond, minHeight: hauteur, transform: [{ scale: appui }] },
-          eteinte && styles.tuileEteinte,
+          (neutre || eteinte) && styles.tuileCernee,
         ]}>
-        <View style={[styles.tuileHaut, eteinte && styles.tuileHautEteint]}>
-          <DessinTuile quoi={dessin} trait={trait} hauteur={place} />
-          {eteinte && (
-            <View style={styles.cadenas} testID="cadenas-scan">
-              <Svg width={11} height={11} viewBox="0 0 24 24">
-                <Path d={CADENAS} fill={c.inkSoft} fillRule="evenodd" />
-              </Svg>
+        <View
+          testID={eteinte ? 'cadenas-scan' : undefined}
+          style={[styles.tuileRond, { width: rond, height: rond, borderRadius: rond / 2 }, neutre && styles.tuileRondNu]}>
+          <IconeAccueil quoi={icone} couleur={eteinte ? c.inkSoft : c.ink} taille={Math.round(rond * 0.54)} />
+          {pastille > 0 && (
+            <View style={styles.tuilePastille} testID="pastille-plans">
+              <Text style={styles.pastilleMot}>{pastille > 9 ? '9+' : pastille}</Text>
             </View>
           )}
         </View>
-        <View style={styles.tuileBas}>
-          <Text style={[styles.tuileTitre, eteinte && styles.tuileTitreEteint]} numberOfLines={1} adjustsFontSizeToFit>
-            {titre}
-          </Text>
-          {/* Deux lignes : un sous-titre coupé ne dit plus rien. */}
-          <Text style={styles.tuileSous} numberOfLines={2}>{sous}</Text>
-        </View>
+        <Text style={[styles.tuileTitre, eteinte && styles.tuileTitreEteint]} numberOfLines={1} adjustsFontSizeToFit>
+          {titre}
+        </Text>
+        {!!sous && <Text style={styles.tuileSous} numberOfLines={2}>{sous}</Text>}
       </Animated.View>
     </Pressable>
   );
 }
 
-/** Un petit cadenas plein : l'anse et le corps. */
-const CADENAS =
-  'M12 2.5a5 5 0 0 0-5 5V10H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7.5a5 5 0 0 0-5-5Zm3 7.5V7.5a3 3 0 1 0-6 0V10h6Z';
-
 const getStyles = themedStyles((c: Palette) => {
-  const ombre = estSombre(c)
-    ? {}
-    : {
-        shadowColor: '#101828',
-        shadowOpacity: 0.06,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 2,
-      };
+  // En sombre, la barre se détache du fond par une encre plus claire.
+  const noir = estSombre(c) ? '#2A313C' : '#0B0D10';
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.bg },
-    page: { paddingHorizontal: 20 },
+    // Blanc, comme le modèle : les pastels y sont francs.
+    container: { flex: 1, backgroundColor: estSombre(c) ? c.bg : '#FFFFFF' },
+    page: { flexGrow: 1, paddingHorizontal: BORD },
     flex: { flex: 1 },
-    entete: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+    entete: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 20 - BORD },
     /* Les deux ronds de l'en-tête sont jumeaux, comme ceux du profil. */
     rondEntete: {
       width: 40,
@@ -753,68 +681,51 @@ const getStyles = themedStyles((c: Palette) => {
     },
     pastilleMot: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700' },
     profilBloc: { padding: 2 },
-    salut: {
-      color: c.ink,
-      fontSize: 30,
-      lineHeight: 36,
-      fontWeight: '700',
-      letterSpacing: -0.8,
-      marginTop: 18,
+    respire: { flexGrow: 1, minHeight: 14 },
+    phrase: { color: c.ink, fontWeight: '600', paddingHorizontal: 20 - BORD },
+    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 32 },
+    grilleColonne: { flexDirection: 'column', flexWrap: 'nowrap' },
+    // Deux par rangée : la base laisse passer l'écart, la croissance rend le reste.
+    case: { flexBasis: '45%', flexGrow: 1 },
+    caseEntiere: { alignSelf: 'stretch' },
+    tuile: { borderRadius: 30, paddingVertical: 14, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+    tuileCernee: { borderWidth: 1, borderColor: c.lineStrong },
+    tuileRond: { backgroundColor: estSombre(c) ? 'rgba(255,255,255,0.10)' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+    tuileRondNu: { backgroundColor: 'transparent' },
+    tuilePastille: {
+      position: 'absolute',
+      top: -2,
+      left: -8,
+      minWidth: 21,
+      height: 21,
+      borderRadius: 10.5,
+      paddingHorizontal: 5,
+      backgroundColor: c.danger,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    // Le second ton du titre : même corps, même graisse, la couleur en retrait.
-    question: {
-      color: c.inkFaint,
-      fontSize: 30,
-      lineHeight: 36,
-      fontWeight: '700',
-      letterSpacing: -0.8,
-    },
-    moulinet: { flexDirection: 'row', gap: ECART, marginTop: 24 },
-    moulinetColonne: { flexDirection: 'column' },
-    colonne: { flex: 1, gap: ECART },
-    colonneEntiere: { flex: 0, flexBasis: 'auto' },
-    tuile: {
-      borderRadius: 26,
-      padding: 16,
-      justifyContent: 'space-between',
-    },
-    /* Pleine opacité : le fond neutre et le cadenas disent « éteinte ». */
-    tuileEteinte: { borderWidth: StyleSheet.hairlineWidth, borderColor: c.lineStrong },
+    tuileTitre: { color: c.ink, fontSize: 22, lineHeight: 27, fontWeight: '600', letterSpacing: -0.7, marginTop: 10 },
     tuileTitreEteint: { color: c.inkSoft },
-    tuileBas: { marginTop: 10 },
-    cadenas: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      width: 24,
-      height: 24,
+    tuileSous: { color: c.inkSoft, fontSize: 12.5, fontWeight: '500', textAlign: 'center' },
+    champ: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 12,
-      backgroundColor: c.surface,
+      gap: 12,
+      marginTop: 14,
+      paddingHorizontal: 20,
+      borderRadius: 30,
+      borderWidth: 1,
+      borderColor: c.lineStrong,
     },
-    tuileHaut: { alignItems: 'flex-start' },
-    // Il descend un peu : le logo mordait le coin du viseur.
-    tuileHautEteint: { paddingTop: 8 },
-    tuileTitre: { color: c.ink, fontSize: 20, lineHeight: 24, fontWeight: '700', letterSpacing: -0.5 },
-    tuileSous: { color: c.inkSoft, fontSize: 13, fontWeight: '500', marginTop: 2 },
-    /* Le moyeu se pose au croisement des deux coupes — la moyenne des deux
-       hauteurs où chaque colonne se coupe. */
-    moyeu: {
-      position: 'absolute',
-      left: '50%',
-      top: (HAUTE + BASSE + ECART) / 2,
-      width: MOYEU,
-      height: MOYEU,
-      marginLeft: -MOYEU / 2,
-      marginTop: -MOYEU / 2,
-      borderRadius: MOYEU / 2,
-      backgroundColor: c.surface,
-      borderWidth: 6,
-      borderColor: c.bg,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    champMot: { flex: 1, color: c.inkSoft, fontSize: 16, letterSpacing: -0.2 },
+    presse: { opacity: 0.8 },
+    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 20 },
+    pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
+    piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+    piluleTextes: { flex: 1, minWidth: 0 },
+    piluleNom: { color: '#FFFFFF', fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
+    piluleSous: { color: '#A9B0BA', fontSize: 13, marginTop: 1 },
+    rondNoir: { backgroundColor: noir, alignItems: 'center', justifyContent: 'center' },
     erreur: {
       backgroundColor: estSombre(c) ? '#3A1517' : '#FDECEC',
       borderRadius: radius.md,
@@ -823,32 +734,5 @@ const getStyles = themedStyles((c: Palette) => {
     },
     erreurTexte: { color: estSombre(c) ? '#F3A6A8' : '#A33A3E', fontSize: 13, lineHeight: 18 },
     erreurTitre: { fontWeight: '700', marginBottom: 2 },
-    carte: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      backgroundColor: c.surface,
-      borderRadius: 20,
-      paddingVertical: 12,
-      paddingLeft: 16,
-      paddingRight: 12,
-      marginTop: 20,
-      ...ombre,
-    },
-    cartePressee: { opacity: 0.85 },
-    carteTextes: { flex: 1, minWidth: 0 },
-    carteNom: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
-    carteMeta: { color: c.inkSoft, fontSize: 12.5, marginTop: 3, lineHeight: 17 },
-    reprendre: {
-      backgroundColor: c.blue,
-      borderRadius: radius.pill,
-      paddingHorizontal: 18,
-      minHeight: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    reprendreTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-    jeterBloc: { alignSelf: 'flex-start', marginTop: 6 },
-    jeter: { color: c.inkFaint, fontSize: 12.5, fontWeight: '600' },
   });
 });

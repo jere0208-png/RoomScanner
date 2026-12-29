@@ -45,9 +45,9 @@ describe('Info.plist', () => {
 
   it('parle français à qui accorde la caméra', () => {
     expect(plist).toMatch(/NSCameraUsageDescription/);
-    // Et elle dit les deux usages : le scan des pièces, la photo des plans papier.
     expect(plist).toContain('scanner vos pièces');
-    expect(plist).toContain('plans papier');
+    // La lecture d'un plan papier a quitté l'app : la phrase n'en parle plus.
+    expect(plist).not.toContain('plans papier');
   });
 
   it('affirme son chiffrement exempté, une fois pour toutes', () => {
