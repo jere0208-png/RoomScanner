@@ -28,17 +28,17 @@ name: Mode Électricité
     timeout: 5000
 - takeScreenshot: ${THEME}-42-edition-electricite
 - tapOn:
-    text: "Édition"
+    text: "Terminer"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
-# La pastille de vue s'appelle par ce qu'elle montre (voir 02).
-- tapOn: "2D, passer en 3D"
+# « 2D » et « 3D » sont deux touches du même bouton.
+- tapOn: "3D"
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: ${THEME}-43-vue-3d-electricite
 - tapOn:
-    text: "3D, passer en 2D"
+    text: "2D"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000

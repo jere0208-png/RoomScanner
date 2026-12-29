@@ -16,14 +16,14 @@ name: Plan d'exemple
     timeout: 5000
 - takeScreenshot: ${THEME}-12-plan-2d-edition
 - tapOn:
-    text: "Édition"
+    text: "Terminer"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 
 # Le menu « ⋯ » du plan.
 - tapOn:
-    text: "Plus"
+    text: "Options du plan"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
@@ -38,8 +38,8 @@ name: Plan d'exemple
     timeout: 5000
 
 # La maquette 3D.
-# La pastille de vue s'appelle par ce qu'elle montre : « 2D, passer en 3D ».
-- tapOn: "2D, passer en 3D"
+# « 2D » et « 3D » sont deux touches du même bouton.
+- tapOn: "3D"
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: ${THEME}-14-vue-3d
@@ -51,7 +51,7 @@ name: Plan d'exemple
     timeout: 5000
 - takeScreenshot: ${THEME}-15-vue-3d-tournee
 - tapOn:
-    text: "3D, passer en 2D"
+    text: "2D"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
