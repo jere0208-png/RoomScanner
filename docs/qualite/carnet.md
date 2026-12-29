@@ -15,6 +15,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
+- 3D, rapport reçu, À CONTREDIRE : 1) « Pièce isolée » montre une autre pièce après un retrait, et à l'étage : rangée par rang et non par identifiant (`ResultScreen.tsx` ~1082, ~5852 ; `ResultToolbar.tsx` ~706) ; 2) Décorer, ligne des pots : compte une seule pièce quand « Tout le logement » est allumé (3 au lieu de 10), pousse encore la palette (couleur libre, 320), double le bouton « Voir ma liste d'achats » (`DecorSheet.tsx` ~507, ~988, ~1041) ; 3) le logement saute de 61 points et rétrécit de 17 % entre 2D et 3D à plat (`FloorplanEditor.tsx` ~229, `Iso3DView.tsx` ~1526, `basculerVue`) ; 4) un onglet de Décorer s'ouvre déjà défilé (~930) ; 5) deux cubes identiques en 3D : retirer « Vue de dessus » ? (~6138, ~6172) ; 6) grande image du meuble devenue invisible : à retirer (~1126) ; 7) la visite s'ouvre dans une autre pièce que celle décorée (~8498) ; 8) « Surprise » sur tout le logement peint tout pareil (~491).
 - Trouvé en contredisant, à corriger : un contour fermé en TIRANT un coin ne crée pas la pièce ; il faut « Recalculer les pièces ».
 
 Tour 1 fini et livré.
@@ -45,7 +46,7 @@ Restes connus du tour 1 :
 |---|---|
 | testeur-scan | 29/12/2026, tour 2 |
 | testeur-plan-2d | 28/12/2026, tour 1 |
-| testeur-3d | 28/12/2026, tour 1 |
+| testeur-3d | 29/12/2026, tour 2 |
 | testeur-electricien | 29/12/2026, tour 1 |
 | testeur-documents | 29/12/2026, tour 1 |
 | testeur-novice | 29/12/2026, tour 2 |
