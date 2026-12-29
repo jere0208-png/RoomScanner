@@ -772,7 +772,7 @@ const getStyles = themedStyles((c: Palette) => {
     moulinet: { flexDirection: 'row', gap: ECART, marginTop: 24 },
     moulinetColonne: { flexDirection: 'column' },
     colonne: { flex: 1, gap: ECART },
-    colonneEntiere: { flex: 0 },
+    colonneEntiere: { flex: 0, flexBasis: 'auto' },
     tuile: {
       borderRadius: 26,
       padding: 16,
