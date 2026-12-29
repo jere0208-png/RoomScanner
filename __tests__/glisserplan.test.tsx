@@ -100,6 +100,8 @@ describe.each([
     });
     expect(ligneDe(t, 'Salon Dupont')).toBeUndefined();
     expect(textes(t)).toContain('À la corbeille : Salon Dupont');
+    // Et le compte, en haut, suit ce qu'on voit : un plan, plus deux.
+    expect(t.root.findAll((n) => n.props.accessibilityLabel === '1 plan').length).toBeGreaterThan(0);
     act(() => bouton(t, 'Annuler la suppression').props.onPress());
     expect(ligneDe(t, 'Salon Dupont')).toBeDefined();
     act(() => {

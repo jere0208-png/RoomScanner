@@ -1557,8 +1557,8 @@ export function LibraryScreen() {
         {/* Rien à compter ni à ranger tant qu'il n'y a rien : le « + » s'y
             lisait comme « nouveau plan ». */}
         {!vide && (
-          <View style={styles.countPill} accessible accessibilityLabel={pluriel(liste.length, 'plan')}>
-            <Text style={styles.countText}>{liste.length}</Text>
+          <View style={styles.countPill} accessible accessibilityLabel={pluriel(lignes.length, 'plan')}>
+            <Text style={styles.countText}>{lignes.length}</Text>
           </View>
         )}
         {/*
