@@ -8,6 +8,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
 - Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
 - Alléger l'app et la rendre plus ludique (29/12/2026) : supprimer le DEVIS (écran, magasin, gammes, prix, pastille, PDF) et la pose d'appareils électriques PENDANT le scan. La liste du matériel, la liste d'achats et le mode électricité restent.
+- Finir en douceur (29/12/2026) : ne jamais se laisser couper par la limite d'utilisation. Aucun outil ne donne le pourcentage : donc sauvegarder sur `tour/en-cours` après chaque étape, petits lots, deux agents à la fois au plus, et ne rien lancer de long en fin de crédit.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 
@@ -58,6 +59,7 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- 29/12/2026, choix du patron (« Suivre votre avis ») : « Laser » réservé au mode Électricité ; « Personnaliser les vues » retiré du PDF (cotes toujours, plafond automatique, meubles comme sur le plan) ; « Dupliquer » à la place du cadenas ouvert ; « Ajouter un mur » et « Recalculer les pièces » GARDÉS (`exportepure`, `enregistrerseul`, `meublesmulti`).
 - 29/12/2026, tour 2, vague 1 (`enregistrerseul`, `tour2scan`) :
   - Allégé : « Enregistrer » seulement là où lui seul enregistre, retrait d'un mur ou de meubles sans question, « Nouveau scan » hors des options, exemple une seule fois à l'accueil, doublons de l'export, du profil et du bilan.
   - Travail perdu : un plan ouvert déjà modifié (relevé repris, retour de l'export) ne s'enregistrait pas tant qu'on n'y touchait pas.
@@ -79,12 +81,6 @@ Restes connus du tour 1 :
 
 ## À décider par le patron
 
-- Alléger, fonctions entières (oui ou non, 29/12/2026) :
-  - « Laser » (DISTO) réservé au mode Électricité ?
-  - Retirer « Ajouter un mur » du menu, garder « Tracer des murs » ? On perd les poses bleues au bout des murs, demandées par le patron.
-  - Retirer « Recalculer les pièces » ? NON tant qu'un contour fermé en tirant un coin ne crée pas sa pièce (essayé le 29/12/2026).
-  - Retirer « Personnaliser les vues » de l'écran PDF ? On perd l'angle des vues 3D et les calques propres au PDF.
-- « Dupliquer » à la place du cadenas ouvert, au-dessus du meuble choisi (le cadenas resterait dans la carte, et revient quand le meuble est verrouillé) ?
 - Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
 - Le relevé quotidien des prix (`.github/workflows/releve-prix.yml`) ne sert plus qu'aux versions déjà installées : l'arrêter ?
