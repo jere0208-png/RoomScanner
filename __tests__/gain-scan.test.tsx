@@ -530,7 +530,10 @@ describe('9. des mots qui guident', () => {
       useScanStore.setState({ screen: 'home', supported: true, saves: [], brouillon: null, error: null } as never);
     });
     const t = monter(<HomeScreen />);
-    expect(textes(t)).toContain('Tout le logement');
+    // La tuile n'a plus que son nom (modèle du patron) : la synthèse vocale
+    // le dit, et la page caméra le montre avant le premier scan.
+    const scan = t.root.findAll((n) => n.props.accessibilityLabel === 'Commencer le scan')[0];
+    expect(scan.props.accessibilityHint).toContain('Tout le logement');
     expect(textes(t)).not.toContain('Pièce après pièce');
   });
 

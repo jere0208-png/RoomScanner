@@ -27,7 +27,7 @@ describe('« Mes plans » partout', () => {
     const accueil = lire('src/screens/HomeScreen.tsx');
     expect(accueil).not.toMatch(/>Vos plans<|'Vos plans'/);
     expect(accueil).not.toContain('accessibilityLabel="Mes scans"');
-    expect(accueil).toContain('label="Mes plans"');
+    expect(accueil).toContain('titre="Mes plans"');
     expect(lire('src/screens/LibraryScreen.tsx')).toContain(": 'Mes plans'}");
     expect(lire('src/screens/LibraryScreen.tsx')).not.toContain("'Mes scans'");
     expect(lire('src/screens/ProfilScreen.tsx')).not.toContain('label="Mes scans"');

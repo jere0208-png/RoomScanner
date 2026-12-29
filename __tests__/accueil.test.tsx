@@ -57,7 +57,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { LinearGradient as SvgLinearGradient, Path, Rect } from 'react-native-svg';
 import { ContourVif, TexteVif } from '../src/components/ContourVif';
@@ -69,8 +69,9 @@ import {
   quand,
   salutation,
 } from '../src/screens/HomeScreen';
-import { DessinTuile } from '../src/components/DessinTuile';
+import { IconeAccueil } from '../src/components/IconeAccueil';
 import { LogoEcho, LogoMark } from '../src/components/LogoMark';
+import { SupportSheet } from '../src/components/SupportSheet';
 import { AvatarGlyph } from '../src/components/AvatarGlyph';
 import { Avatar } from '../src/components/Avatar';
 import { ThemeGlyph } from '../src/components/ThemeGlyph';
@@ -165,9 +166,9 @@ describe('qui et quand', () => {
 
   // Revue des découvreurs : des questions plus courtes, en sous-titre d'une ligne.
   it('pose la question qui va avec ce qu’on a — le plan en danger d’abord', () => {
-    expect(questionDuJour({ brouillon: true, plans: 4 })).toBe('On le termine ?');
-    expect(questionDuJour({ brouillon: false, plans: 0 })).toBe('Prêt pour un premier plan ?');
-    expect(questionDuJour({ brouillon: false, plans: 3 })).toBe('Que mesure-t-on aujourd’hui ?');
+    expect(questionDuJour({ brouillon: true, plans: 4 })).toBe('on termine votre plan\u00a0?');
+    expect(questionDuJour({ brouillon: false, plans: 0 })).toBe('on fait votre premier plan\u00a0?');
+    expect(questionDuJour({ brouillon: false, plans: 3 })).toBe('que mesure-t-on aujourd’hui\u00a0?');
   });
 
   it('dit « il y a 12 min », « hier », « il y a 3 jours »', () => {
@@ -182,14 +183,13 @@ describe('qui et quand', () => {
       compte: { id: 'email:j@c.fr', prenom: 'Jérôme Martin', methode: 'email' },
     });
     const vu = textes(monter());
-    expect(vu).toContain(`${salutation()}, Jérôme.`);
+    expect(vu).toContain(`${salutation()} Jérôme,\n`);
     expect(vu).not.toContain('Martin');
   });
 
   it('sans compte, un salut sans nom', () => {
     const vu = textes(monter());
-    expect(vu).toContain(`${salutation()}.`);
-    expect(vu).toContain('Prêt pour un premier plan ?');
+    expect(vu).toContain(`${salutation()},\non fait votre premier plan\u00a0?`);
   });
 });
 
@@ -247,12 +247,12 @@ describe('le compte', () => {
   });
 });
 
-describe('le moulinet', () => {
+describe('les quatre gestes', () => {
   const GESTES = [
     'Commencer le scan',
     'Dessiner un plan sans scanner',
-    'Voir un exemple',
     'Mes plans',
+    'Décorer',
   ];
   /** La carte colorée d'une tuile : la vue qui porte son fond. Sa hauteur
       est MINIMALE désormais (revue de lisibilité : le texte la fait grandir). */
@@ -274,33 +274,15 @@ describe('le moulinet', () => {
     expect(fonds.sort()).toEqual(Object.values(TEINTES_TUILES.clair).sort());
   });
 
-  it('tourne : deux colonnes de même hauteur, coupées à deux hauteurs différentes', () => {
+  it('quatre tuiles égales, comme au modèle', () => {
     const t = monter();
-    const h = (g: string) => style(carte(t, g)).height;
-    const gauche = [h('Commencer le scan'), h('Voir un exemple')];
-    const droite = [h('Dessiner un plan sans scanner'), h('Mes plans')];
-    expect(gauche[0] + gauche[1]).toBe(droite[0] + droite[1]);
-    expect(gauche[0]).not.toBe(droite[0]);
-    // Le scan, geste principal, prend la grande tuile.
-    expect(gauche[0]).toBeGreaterThan(droite[0]);
+    expect(new Set(GESTES.map((g) => style(carte(t, g)).height)).size).toBe(1);
   });
 
-  it('la marque au moyeu, NOIRE, cernée du fond de la page, et qui ne prend pas le doigt', () => {
-    const t = monter();
-    const moyeu = t.root.findAll((n) => {
-      const st = StyleSheet.flatten(n.props?.style) as { position?: string; borderColor?: string } | undefined;
-      return st?.position === 'absolute' && st?.borderColor === light.bg && n.findAllByType(LogoEcho).length === 1;
-    })[0];
-    expect(moyeu).toBeDefined();
-    expect(moyeu.props.pointerEvents).toBe('none');
-    // La sobriété d'un outil de pro : l'encre, pas le bleu de l'action.
-    expect(moyeu.findByType(LogoEcho).props.teinte).toBe(light.ink);
-    for (const p of moyeu.findAllByType(Path)) expect(p.props.stroke).toBe(light.ink);
-  });
 
-  it('la marque n’apparaît qu’une fois sur la page : au moyeu', () => {
+  it('ni logo ni marque sur la page : quatre gestes et la suite', () => {
     const t = monter();
-    expect(t.root.findAllByType(LogoEcho)).toHaveLength(1);
+    expect(t.root.findAllByType(LogoEcho)).toHaveLength(0);
     expect(t.root.findAllByType(LogoMark)).toHaveLength(0);
   });
 
@@ -329,7 +311,6 @@ describe('le moulinet', () => {
     const b = bouton(t, 'Commencer le scan');
     expect(b.props.disabled).toBe(true);
     expect(b.props.accessibilityState?.disabled).toBe(true);
-    expect(textes(t)).toContain('Vérification…');
   });
 
   it('dessine un plan vierge', () => {
@@ -370,7 +351,7 @@ describe('sur un appareil sans LiDAR', () => {
     expect(bouton(t, 'Commencer le scan')).toBeUndefined();
     expect(bouton(t, 'Scan indisponible sur cet appareil')).toBeDefined();
     const vu = textes(t);
-    expect(vu).toContain('iPhone ou iPad avec capteur LiDAR');
+    expect(vu).toContain('Capteur LiDAR requis');
     expect(bouton(t, 'Dessiner un plan sans scanner')).toBeDefined();
     expect(bouton(t, 'Voir un exemple')).toBeDefined();
   });
@@ -387,29 +368,56 @@ describe('vos plans', () => {
       ] as never,
     });
 
-  const compte = (t: TestRenderer.ReactTestRenderer) => bouton(t, 'Mes plans').props.accessibilityHint;
-
-  it('pas de liste sur l’accueil : une tuile, et le nombre de plans', () => {
+  it('pas de liste sur l’accueil : le dernier plan dans la barre, et lui seul', () => {
     quatre();
+    const vu = textes(monter());
+    expect(vu).toContain('Appartement Dupont');
+    for (const mot of ['Studio Hugo', 'Maison Leroy', 'Garage', 'Tout voir', 'Par où commencer']) expect(vu).not.toContain(mot);
+  });
+
+  it('pour qui n’a encore rien, la barre offre l’exemple et l’aide', () => {
     const t = monter();
-    expect(compte(t)).toBe('4 plans');
-    const vu = textes(t);
-    for (const mot of ['Studio Hugo', 'Tout voir', 'Par où commencer', 'en plan coté']) expect(vu).not.toContain(mot);
-    expect(t.root.findAllByType(TextInput)).toHaveLength(0);
+    expect(bouton(t, 'Voir un exemple')).toBeDefined();
+    expect(bouton(t, 'Poser une question')).toBeDefined();
+    act(() => bouton(t, 'Poser une question').props.onPress());
+    expect(t.root.findByType(SupportSheet).props.visible).toBe(true);
   });
 
-  it('pour qui n’a encore rien, la tuile dit à quoi elle sert', () => {
-    expect(compte(monter())).toBe('Ils se rangent ici');
+  it('la barre rouvre le dernier plan ; son bouton rond va droit à l’envoi', () => {
+    quatre();
+    let t = monter();
+    act(() => bouton(t, 'Reprendre Appartement Dupont').props.onPress());
+    expect(useScanStore.getState()).toMatchObject({ screen: 'result', currentSaveId: 'b', resultOrigin: 'scan' });
+    act(() => t.unmount());
+    useScanStore.setState({ screen: 'home' });
+    t = monter();
+    act(() => bouton(t, 'Envoyer Appartement Dupont').props.onPress());
+    expect(useScanStore.getState()).toMatchObject({ screen: 'export', currentSaveId: 'b' });
   });
 
-  it('la corbeille ne compte pas', () => {
+  it('« Décorer » ouvre le dernier plan sur la décoration, ou l’exemple quand on n’a rien', () => {
+    quatre();
+    let t = monter();
+    act(() => bouton(t, 'Décorer').props.onPress());
+    expect(useScanStore.getState()).toMatchObject({ screen: 'result', currentSaveId: 'b', gesteDOuverture: 'decorer' });
+    act(() => t.unmount());
+    useScanStore.setState({ screen: 'home', saves: [], gesteDOuverture: null });
+    t = monter();
+    act(() => bouton(t, 'Décorer').props.onPress());
+    expect(useScanStore.getState()).toMatchObject({ screen: 'result', scanName: NOM_EXEMPLE, gesteDOuverture: 'decorer' });
+    useScanStore.setState({ gesteDOuverture: null });
+  });
+
+  it('un plan à la corbeille n’est pas proposé', () => {
     useScanStore.setState({
       saves: [plan('a', 'Studio Hugo', 1000), { ...plan('c', 'Maison Leroy', 3000), corbeille: 5000 }] as never,
     });
-    expect(compte(monter())).toBe('1 plan');
+    const t = monter();
+    expect(bouton(t, 'Reprendre Studio Hugo')).toBeDefined();
+    expect(textes(t)).not.toContain('Maison Leroy');
   });
 
-  it('le plan en cours, lui, reste sous la main, avant les tuiles', () => {
+  it('le plan en cours passe avant le dernier plan, dans la barre', () => {
     quatre();
     useScanStore.setState({
       brouillon: {
@@ -427,8 +435,10 @@ describe('vos plans', () => {
     });
     const t = monter();
     const vu = textes(t);
-    expect(vu.indexOf('Plan en cours')).toBeLessThan(vu.indexOf('Scanner'));
-    expect(vu).toContain('On le termine ?');
+    expect(bouton(t, 'Reprendre le plan en cours')).toBeDefined();
+    expect(bouton(t, 'Jeter le plan en cours')).toBeDefined();
+    expect(vu).not.toContain('Appartement Dupont');
+    expect(vu).toContain('on termine votre plan');
   });
 });
 
@@ -485,9 +495,15 @@ describe('la cloche', () => {
   });
 });
 
-describe('le glyphe du moyeu', () => {
+describe('le glyphe de la marque', () => {
+  const monterLogo = () => {
+    act(() => {
+      arbre = TestRenderer.create(<LogoEcho size={76} teinte={light.ink} />);
+    });
+    return arbre!;
+  };
   it('garde la part du bloc que l’icône lui donne', () => {
-    const logo = monter().root.findByType(LogoEcho);
+    const logo = monterLogo().root.findByType(LogoEcho);
     let minX = Infinity;
     let maxX = -Infinity;
     for (const p of logo.findAllByType(Path)) {
@@ -510,7 +526,7 @@ describe('le glyphe du moyeu', () => {
   });
 
   it('n’a ni fond ni contour : les trois tracés, chacun dans sa couche', () => {
-    const logo = monter().root.findByType(LogoEcho);
+    const logo = monterLogo().root.findByType(LogoEcho);
     expect(logo.findAllByType(Rect)).toHaveLength(0);
     expect(logo.findAllByType(Path)).toHaveLength(3);
     for (const cle of ['courte', 'longue', 'angle']) {
@@ -532,20 +548,18 @@ describe('les quatre tuiles', () => {
   const svgDe = (n: TestRenderer.ReactTestInstance) =>
     n.findAll((x) => typeof x.props?.width === 'number' && typeof x.props?.viewBox === 'string')[0];
 
-  it('chaque tuile porte son dessin, à la taille de la tuile et du même trait', () => {
-    const dessins = monter().root.findAllByType(DessinTuile);
-    expect(dessins.map((d) => d.props.quoi).sort()).toEqual(['dessin', 'exemple', 'plans', 'scan']);
-    const h = Object.fromEntries(dessins.map((d) => [d.props.quoi, d.props.hauteur]));
-    // Le moulinet : Scanner et Mes plans sont hautes, les deux autres basses.
-    expect(h.scan).toBe(h.plans);
-    expect(h.dessin).toBe(h.exemple);
-    expect(h.scan).toBeGreaterThanOrEqual(h.dessin);
-    for (const d of dessins) expect((d.findByType(Path).props.strokeWidth * d.props.hauteur) / 72).toBeCloseTo(2.4, 6);
+  it('chaque tuile porte son icône, toutes de la même taille', () => {
+    const t = monter();
+    const icones = ['Commencer le scan', 'Dessiner un plan sans scanner', 'Mes plans', 'Décorer'].map(
+      (l) => bouton(t, l).findByType(IconeAccueil).props,
+    );
+    expect(icones.map((i) => i.quoi)).toEqual(['scanner', 'dessiner', 'plans', 'decorer']);
+    expect(new Set(icones.map((i) => i.taille)).size).toBe(1);
   });
 
   it('chaque nom tient sur une seule ligne', () => {
     const t = monter();
-    for (const nom of ['Scanner', 'Dessiner', 'Exemple', 'Mes plans']) {
+    for (const nom of ['Scanner', 'Dessiner', 'Mes plans', 'Décorer']) {
       const mot = t.root.findAllByType(Text).find((n) => n.props.children === nom)!;
       expect(mot.props.numberOfLines).toBe(1);
     }

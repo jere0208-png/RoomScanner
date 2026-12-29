@@ -3,12 +3,20 @@
 appId: ${APP_ID}
 ---
 - runFlow: vers-accueil.yaml
-- scrollUntilVisible:
-    element: "Voir un exemple"
-    direction: DOWN
-    timeout: 10000
+# Sans plan, l'exemple est dans la barre du bas ; ensuite, il se trouve par la
+# recherche. Un plan en cours, lui, demande confirmation.
+- runFlow:
+    when:
+      notVisible: "Voir un exemple"
+    commands:
+      - tapOn: "Rechercher un plan, une pièce ou une fonction"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - inputText: "exemple"
+- tapOn: "Voir un exemple.*"
+- tapOn:
+    text: "Voir l’exemple"
     optional: true
-- tapOn: "Voir un exemple"
 - extendedWaitUntil:
     visible: "Options du plan"
     timeout: 20000

@@ -298,9 +298,8 @@ describe('l’accueil et le relevé interrompu', () => {
       arbre = monter();
     });
     const vu = textes(arbre);
-    // « Plan en cours » : le même titre pour un relevé et pour un dessin
-    // (revue des découvreurs ; c'était « Relevé interrompu »).
-    expect(vu).toContain('Plan en cours');
+    // Le même titre pour un relevé et pour un dessin.
+    expect(vu).toContain('Reprendre le plan');
     // Ce qu'il contient : c'est à ça qu'on reconnaît SON relevé.
     expect(vu).toContain('4 murs');
     expect(vu).toContain('Visite du 12');

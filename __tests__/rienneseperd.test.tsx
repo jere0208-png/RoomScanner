@@ -183,7 +183,7 @@ describe('le relevé interrompu, à l’accueil', () => {
 
   for (const [tuile, apres] of [
     ['Dessiner un plan sans scanner', 'result'],
-    ['Voir un exemple', 'result'],
+    ['Décorer', 'result'],
   ] as const) {
     it(`« ${tuile} » demande avant de le remplacer`, () => {
       useScanStore.setState({ screen: 'home', supported: true, brouillon: brouillon as never });

@@ -143,11 +143,10 @@ describe('2 — du blanc net sur les pages claires', () => {
   });
 
   it('les quatre tuiles de l’accueil parlent la même langue', () => {
-    // Quatre dessins au trait, d'une même main (`DessinTuile`), à la place
-    // des pastilles : relevé du patron, « quelque chose de mieux construit ».
+    // Quatre icônes au trait, d'une même main (`IconeAccueil`).
     const accueil = lire('src/screens/HomeScreen.tsx');
-    const dessins = [...accueil.matchAll(/ dessin="(\w+)"/g)].map((m) => m[1]);
-    expect(new Set(dessins)).toEqual(new Set(['scan', 'dessin', 'exemple', 'plans']));
+    const icones = [...accueil.matchAll(/ icone="(\w+)"/g)].map((m) => m[1]);
+    expect(new Set(icones)).toEqual(new Set(['cadenas', 'scanner', 'dessiner', 'plans', 'decorer']));
   });
 
   it('« Terminer » porte lui-même sa pilule : ce qu’on voit est ce qu’on touche', () => {

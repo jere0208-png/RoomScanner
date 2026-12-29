@@ -332,7 +332,8 @@ describe('ce que la liste en dit', () => {
     act(() => {
       jest.advanceTimersByTime(1000);
     });
-    expect(tree.root.findAllByType(Text).some((n) => n.props.children === '1 à enregistrer')).toBe(true);
+    expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Mes plans, 1 à enregistrer').length).toBeGreaterThan(0);
+    expect(tree.root.findAll((n) => n.props.testID === 'pastille-plans')[0].findByType(Text).props.children).toBe(1);
     act(() => tree.unmount());
     jest.useRealTimers();
   });

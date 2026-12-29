@@ -136,7 +136,8 @@ describe.each(COUPLES)('l’accueil, thème %s, teinte %s', (theme, accent) => {
         if (k < 1.5) fautes.push(`dessin : ${k.toFixed(2)}`);
       }
     }
-    expect(mesures).toBeGreaterThanOrEqual(8);
+    // Un nom par tuile : le modèle n’a plus de sous-titre.
+    expect(mesures).toBeGreaterThanOrEqual(4);
     expect(fautes).toEqual([]);
   });
 });

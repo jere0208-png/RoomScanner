@@ -44,7 +44,7 @@ import { join } from 'node:path';
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { HomeScreen, metaDuBrouillon, ordreDesTuiles, sousMesPlans } from '../src/screens/HomeScreen';
+import { HomeScreen, aEnregistrer, metaDuBrouillon, ordreDesTuiles } from '../src/screens/HomeScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 import { PremierLancement } from '../src/components/PremierLancement';
 import { useScanStore } from '../src/store/scanStore';
@@ -113,8 +113,8 @@ describe('le LiDAR dit une fois', () => {
   });
 
   it('l’ordre des tuiles : le scan en dernier quand il est indisponible', () => {
-    const t = { scan: 'S', dessin: 'D', exemple: 'E', plans: 'P' };
-    expect(ordreDesTuiles(false, t)).toEqual(['S', 'D', 'E', 'P']);
+    const t = { scan: 'S', dessin: 'D', plans: 'P', decor: 'E' };
+    expect(ordreDesTuiles(false, t)).toEqual(['S', 'D', 'P', 'E']);
     expect(ordreDesTuiles(true, t)).toEqual(['D', 'P', 'E', 'S']);
   });
 });
@@ -137,30 +137,24 @@ describe('la question d’usage parle au particulier', () => {
 
 describe('l’en-tête tient en deux lignes', () => {
   /*
-    MIS À JOUR — le patron : « le sous-titre est devenu tout petit, remets-le
-    comme avant, plus grand, plus moderne ». Un grand titre en deux tons : la
-    question à la même taille que le salut, en retrait de couleur.
+    MIS À JOUR — modèle choisi par le patron le 29/12 : un seul grand titre,
+    d'une seule encre, le salut et la question à la suite.
   */
-  it('un salut et une question au même grand corps, deux tons, chacun sa ligne', () => {
+  it('un salut et une question, un seul grand titre', () => {
     const t = monter();
-    const salut = t.root.findAll((n) => n.type === Text && n.props.accessibilityRole === 'header')[0];
-    expect(salut.props.numberOfLines).toBe(1);
-    expect([].concat(salut.props.children).join('')).not.toContain('?');
-    const question = t.root.findAll((n) => n.type === Text && n.props.testID === 'question-du-jour')[0];
-    const st = StyleSheet.flatten(salut.props.style) as { fontSize: number; color: string };
-    const qt = StyleSheet.flatten(question.props.style) as { fontSize: number; color: string };
-    expect(qt.fontSize).toBe(st.fontSize);
-    expect(qt.fontSize).toBeGreaterThanOrEqual(28);
-    expect(qt.color).not.toBe(st.color);
-    expect(String(question.props.children).length).toBeLessThanOrEqual(30);
+    const titres = t.root.findAll((n) => n.type === Text && n.props.accessibilityRole === 'header');
+    expect(titres).toHaveLength(1);
+    const st = StyleSheet.flatten(titres[0].props.style) as { fontSize: number; fontWeight: string };
+    expect(st.fontSize).toBeGreaterThanOrEqual(32);
+    expect(String(titres[0].props.children)).toMatch(/^\S.*,\n.*\u00a0\?$/);
   });
 });
 
-describe('« Mes plans » dit combien, et ce qui attend', () => {
-  it('rien, un, plusieurs, et ce qui reste à enregistrer', () => {
-    expect(sousMesPlans([])).toBe('Ils se rangent ici');
-    expect(sousMesPlans([{}])).toBe('1 plan');
-    expect(sousMesPlans([{}, {}, { supprimeLe: 5 }])).toBe('1 à enregistrer');
+describe('« Mes plans » dit ce qui attend', () => {
+  it('ce qui reste à enregistrer, et rien d’autre', () => {
+    expect(aEnregistrer([])).toBe(0);
+    expect(aEnregistrer([{}])).toBe(0);
+    expect(aEnregistrer([{}, {}, { supprimeLe: 5 }])).toBe(1);
   });
 
   it('la lecture de plan papier a quitté l’accueil', () => {
@@ -175,7 +169,7 @@ describe('le plan en cours', () => {
     useScanStore.setState({ brouillon: BROUILLON as never });
     const t = monter();
     const vu = mots(t);
-    expect(vu).toContain('Plan en cours');
+    expect(vu).toContain('Reprendre le plan');
     expect(vu).not.toContain('Relevé interrompu');
     expect(vu).not.toContain('relevés');
     // Deux murs : la porte ne compte pas pour un mur.
@@ -188,32 +182,17 @@ describe('le plan en cours', () => {
     expect(metaDuBrouillon({ walls: [{ type: 'wall' }], name: 'Cuisine', at: t0 - 3 * 60000 }, t0)).toBe('1 mur · Cuisine · il y a 3 min');
   });
 
-  it('« Reprendre » est le bouton plein ; « Jeter », discret, est loin de lui', () => {
+  it('« Reprendre » est la barre, « Jeter » son bouton rond : deux boutons bien séparés', () => {
     useScanStore.setState({ brouillon: BROUILLON as never });
     const t = monter();
     const reprendre = bouton(t, 'Reprendre le plan en cours');
     const jeter = bouton(t, 'Jeter le plan en cours');
     expect(reprendre).toBeDefined();
     expect(jeter).toBeDefined();
-    const fond = (n: TestRenderer.ReactTestInstance) => {
-      const st = typeof n.props.style === 'function' ? n.props.style({ pressed: false }) : n.props.style;
-      return (StyleSheet.flatten(st) as { backgroundColor?: string } | undefined)?.backgroundColor;
-    };
-    expect(fond(reprendre)).toBeDefined();
-    expect(fond(jeter)).toBeUndefined();
-    // Plus côte à côte dans la même pile : « Jeter » vit avec le texte, à
-    // gauche ; « Reprendre », seul, à droite.
-    const parents = (n: TestRenderer.ReactTestInstance) => {
-      const out: TestRenderer.ReactTestInstance[] = [];
-      for (let p = n.parent; p; p = p.parent) out.push(p);
-      return out;
-    };
-    const carte = parents(jeter).find((p) => parents(reprendre).includes(p))!;
-    const jusquA = (n: TestRenderer.ReactTestInstance) => parents(n).slice(0, parents(n).indexOf(carte));
-    const avecLeTitre = (n: TestRenderer.ReactTestInstance) =>
-      n.findAll((x) => x.type === Text && x.props.children === 'Plan en cours').length > 0;
-    expect(jusquA(jeter).some(avecLeTitre)).toBe(true);
-    expect(jusquA(reprendre).some(avecLeTitre)).toBe(false);
+    // Pas l'un dans l'autre : viser l'un ne touche pas l'autre.
+    expect(reprendre.findAll((n) => n.props.accessibilityLabel === 'Jeter le plan en cours')).toHaveLength(0);
+    act(() => reprendre.props.onPress());
+    expect(useScanStore.getState().screen).toBe('result');
   });
 
   it('« Jeter » se confirme, et ne jette rien avant', () => {
@@ -237,12 +216,3 @@ describe('la bibliothèque compte des plans', () => {
   });
 });
 
-describe('les quatre tuiles restent symétriques', () => {
-  it('les sous-titres tiennent sur une ligne (le violet dépassait)', () => {
-    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/screens/HomeScreen.tsx'), 'utf8') as string;
-    const sous = [...src.matchAll(/\bsous="([^"]+)"/g)].map((m) => m[1]);
-    expect(sous).toContain('Un T2 de 46 m²');
-    // Pas plus long que le plus long des autres (« Avec vos mesures ») : une ligne.
-    for (const x of sous) expect(x.length).toBeLessThanOrEqual(18);
-  });
-});

@@ -416,7 +416,7 @@ export function HomeScreen() {
   const suite: { icone: CleIcone; titre: string; sous: string; label: string; aide?: string; faire: () => void; rond: CleIcone; rondLabel: string; rondFaire: () => void } =
     brouillon
       ? {
-          icone: 'dessiner', titre: 'Plan en cours', sous: `Reprendre · ${quand(brouillon.at)}`,
+          icone: 'dessiner', titre: 'Reprendre le plan', sous: metaDuBrouillon(brouillon),
           label: 'Reprendre le plan en cours', aide: metaDuBrouillon(brouillon), faire: reprendreBrouillon,
           rond: 'jeter', rondLabel: 'Jeter le plan en cours', rondFaire: jeterLeBrouillon,
         }

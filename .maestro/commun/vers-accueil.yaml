@@ -43,7 +43,7 @@ appId: ${APP_ID}
           timeout: 5000
 - runFlow: fenetres-systeme.yaml
 - extendedWaitUntil:
-    visible: "Voir un exemple"
+    visible: "Dessiner un plan sans scanner"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
