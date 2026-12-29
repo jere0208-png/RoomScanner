@@ -1,7 +1,7 @@
 /**
  * EN 3D, LA RANGÉE DU HAUT S'ESTIME AVEC TOUTES SES PASTILLES.
  *
- * « Vue de dessus » s'est ajoutée à la rangée sans entrer dans l'estimation
+ * « Vue de dessus » (retirée depuis) s'était ajoutée à la rangée sans entrer dans l'estimation
  * de sa largeur : en passant en 3D sur un téléphone de 375 ou 390 points, la
  * rangée se dessinait d'abord trop longue — « Visite » sous le bord gauche —,
  * puis se resserrait sous les yeux à la première mesure. L'estimation doit la

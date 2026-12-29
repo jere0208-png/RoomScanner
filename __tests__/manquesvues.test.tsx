@@ -1,7 +1,7 @@
 /**
  * MANQUES ET DÉFAUT DES VUES — proposés par les agents testeurs PLAN 3D et
  * PLAN 2D :
- *   — la maquette a sa pastille : recentrer, vue de dessus, perspective ;
+ *   — la maquette a sa pastille : « Recentrer », dès qu'elle est déplacée ;
  *   — une porte d'un mur mitoyen passe sous le plafond baissé d'une des deux
  *     pièces (elle traversait le plafond du couloir abaissé à 1,90 m).
  */
@@ -18,7 +18,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from '../src/components/Iso3DView';
 import { useScanStore } from '../src/store/scanStore';
 import { Presse } from '../src/components/Presse';
-import { estCadree, gesteDeVue, TILT_DESSUS, vueApres, vueEntre } from '../src/ui/vueMaquette';
+import { estCadree, vueEntre, vueRecentree } from '../src/ui/vueMaquette';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 const estUneTouche = (n: { type: unknown }) => n.type === TouchableOpacity || n.type === Presse;
@@ -26,23 +26,11 @@ const estUneTouche = (n: { type: unknown }) => n.type === TouchableOpacity || n.
 describe('la pastille de la maquette, sans écran', () => {
   const tournee: View3DParams = { theta: 40, tilt: 50, zoom: 2.3, ox: 80, oy: -40 };
 
-  it('recentre d’abord, en gardant l’orientation et l’inclinaison choisies', () => {
-    expect(gesteDeVue(tournee)).toBe('recentrer');
-    const v = vueApres(tournee);
+  it('recentre en gardant l’orientation et l’inclinaison choisies', () => {
+    expect(estCadree(tournee)).toBe(false);
+    const v = vueRecentree(tournee);
     expect(v).toEqual({ theta: 40, tilt: 50, zoom: 1, ox: 0, oy: 0 });
     expect(estCadree(v)).toBe(true);
-  });
-
-  it('puis bascule en vue de dessus, puis revient en perspective', () => {
-    const cadree = vueApres(tournee);
-    expect(gesteDeVue(cadree)).toBe('dessus');
-    const dessus = vueApres(cadree);
-    expect(dessus.tilt).toBe(TILT_DESSUS);
-    expect(gesteDeVue(dessus)).toBe('perspective');
-    expect(vueApres(dessus).tilt).toBe(DEFAULT_VIEW3D.tilt);
-    // Une vue de dessus déplacée se recentre… et reste vue de dessus.
-    const poussee = { ...dessus, ox: 30 };
-    expect(vueApres(poussee).tilt).toBe(TILT_DESSUS);
   });
 
   it('l’animation tourne par le plus court chemin', () => {
@@ -57,7 +45,7 @@ describe('la pastille dans l’écran du plan', () => {
   beforeAll(() => jest.useFakeTimers());
   afterAll(() => jest.useRealTimers());
 
-  it('n’existe qu’en 3D, et chaque appui fait le geste qu’elle annonce', () => {
+  it('ne paraît qu’en 3D, une fois la maquette déplacée ; plus de « Vue de dessus »', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       useScanStore.getState().ouvrirExemple();
@@ -77,23 +65,20 @@ describe('la pastille dans l’écran du plan', () => {
     // Le fondu de la bascule, puis le relèvement du plan en volume.
     for (let k = 0; k < 10; k++) act(() => jest.advanceTimersByTime(200));
     const vue = () => t.root.findByType(Iso3DView).props.value as View3DParams;
-    // Entrée en 3D : la vue reprend le cadrage du plan, puis se relève.
-    expect(pastille()).toBeDefined();
-    const libelle = pastille().props.accessibilityLabel as string;
-    expect(['Recentrer', 'Vue de dessus']).toContain(libelle);
-    if (libelle === 'Recentrer') {
-      act(() => pastille().props.onPress());
-      act(() => jest.advanceTimersByTime(500));
-      expect(estCadree(vue())).toBe(true);
+    const bouge = (v: Partial<View3DParams>) =>
+      act(() => t.root.findByType(Iso3DView).props.onChange({ ...vue(), ...v }));
+    bouge({ zoom: 1, ox: 0, oy: 0, tilt: 50 });
+    expect(pastille()).toBeUndefined();
+    bouge({ zoom: 2.3, ox: 80 });
+    expect(pastille().props.accessibilityLabel).toBe('Recentrer');
+    act(() => pastille().props.onPress());
+    act(() => jest.advanceTimersByTime(500));
+    expect(estCadree(vue())).toBe(true);
+    expect(vue().tilt).toBeCloseTo(50, 6);
+    expect(pastille()).toBeUndefined();
+    for (const mot of ['Vue de dessus', 'Perspective']) {
+      expect(t.root.findAll((n) => n.props.accessibilityLabel === mot)).toHaveLength(0);
     }
-    expect(pastille().props.accessibilityLabel).toBe('Vue de dessus');
-    act(() => pastille().props.onPress());
-    act(() => jest.advanceTimersByTime(500));
-    expect(vue().tilt).toBeCloseTo(TILT_DESSUS, 6);
-    expect(pastille().props.accessibilityLabel).toBe('Perspective');
-    act(() => pastille().props.onPress());
-    act(() => jest.advanceTimersByTime(500));
-    expect(vue().tilt).toBeCloseTo(DEFAULT_VIEW3D.tilt, 6);
     act(() => t.unmount());
   });
 });

@@ -6,7 +6,6 @@
  *    d'en bas et montrait la mauvaise ;
  *  — décorer la chambre puis « Explorer » ouvrait la visite au séjour ;
  *  — un onglet de « Décorer » s'ouvrait défilé là où l'on avait laissé l'autre ;
- *  — vue de dessus, « Sur la table » et « Perspective » portaient le même cube ;
  *  — en lecture, un nom posé sur un meuble ne répondait pas au doigt.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -17,7 +16,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { ScrollView, View } from 'react-native';
-import { G, Path } from 'react-native-svg';
+import { G } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { Exploration } from '../src/components/Exploration';
@@ -130,17 +129,6 @@ it('un onglet de « Décorer » s’ouvre en haut', () => {
   defile.mockClear();
   appuyer('Meubles');
   expect(defile).not.toHaveBeenCalled();
-});
-
-it('vue de dessus : « Perspective » n’a pas le dessin de « Sur la table »', () => {
-  enVolume();
-  for (let k = 0; k < 2 && !bouton('Perspective'); k++) {
-    act(() => t().findAll((n) => n.props.testID === 'pastille-vue-maquette' && !!n.props.onPress)[0].props.onPress());
-    attendre();
-  }
-  const dessin = (nom: string) => bouton(nom).findAllByType(Path).map((n) => n.props.d).join();
-  expect(dessin('Perspective')).not.toBe('');
-  expect(dessin('Perspective')).not.toBe(dessin('Réalité augmentée'));
 });
 
 describe('un nom posé sur un meuble', () => {

@@ -104,7 +104,7 @@ import {
   Iso3DView,
   type View3DParams,
 } from '../components/Iso3DView';
-import { gesteDeVue, libelleDuGeste, vueApres, vueEntre } from '../ui/vueMaquette';
+import { estCadree, vueEntre, vueRecentree } from '../ui/vueMaquette';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -825,7 +825,6 @@ export function ResultScreen() {
     qui sert a la piece posee, et le jour ou un geste de trace revient, il
     n'y aura pas a la reecrire.
   */
-  // Vue 3D : bascule « vue de dessus », comme un plan.
   const [view3d, setView3d] = useState<View3DParams>(DEFAULT_VIEW3D);
   /*
     LE PLAN SE RELÈVE EN VOLUME, ET SE RABAT EN PLAN.
@@ -1052,17 +1051,16 @@ export function ResultScreen() {
     }
   };
   /*
-    RECENTRER · VUE DE DESSUS · PERSPECTIVE — manque proposé par l'agent
-    testeur PLAN 3D : une maquette zoomée, poussée, tournée ne revenait plus
-    entière qu'en repassant par le plan. Un appui fait le geste que dit la
-    pastille (voir `ui/vueMaquette`), en trois cent cinquante millisecondes —
-    sur-le-champ avec « Réduire les animations ».
+    RECENTRER — manque proposé par l'agent testeur PLAN 3D : une maquette
+    zoomée ou poussée ne revenait plus entière qu'en repassant par le plan.
+    En trois cent cinquante millisecondes, sur-le-champ avec « Réduire les
+    animations ».
   */
-  const changerVueMaquette = () => {
+  const recentrerLaMaquette = () => {
     if (releve.current) clearInterval(releve.current);
     releve.current = null;
     const de = view3dRef.current;
-    const vers = vueApres(de);
+    const vers = vueRecentree(de);
     haptic('leger');
     if (reduireLesAnimations()) {
       setView3d(vers);
@@ -4245,9 +4243,9 @@ export function ResultScreen() {
       walls.length > 0 ? 118 : 0,
       // « Sur la table » : l'icône, le mot et les marges (« RA » tenait en 66).
       walls.length > 0 && tab === '3d' ? 130 : 0,
-      // « Vue de dessus » : oubliée ici, la rangée arrivait en 3D trop longue
-      // et se resserrait sous les yeux, un cran par mesure.
-      walls.length > 0 && tab === '3d' ? 146 : 0,
+      // « Recentrer », comptée même absente : la rangée ne se resserre pas
+      // sous le doigt quand elle paraît.
+      walls.length > 0 && tab === '3d' ? 34 : 0,
       70,
     ].filter((l) => l > 0);
     const total = largeurs.reduce((t, l) => t + l, 0) + 8 * (largeurs.length - 1);
@@ -4269,7 +4267,7 @@ export function ResultScreen() {
         walls.length > 0 && tab === '2d' ? 34 : 0,
         walls.length > 0 ? 118 : 0,
         walls.length > 0 && tab === '3d' ? 130 : 0,
-        walls.length > 0 && tab === '3d' ? 146 : 0,
+        walls.length > 0 && tab === '3d' ? 34 : 0,
         70,
       ].filter((l) => l > 0);
       const total = largeurs.reduce((t, l) => t + l, 0) + 8 * (largeurs.length - 1);
@@ -6181,41 +6179,23 @@ export function ResultScreen() {
             {walls.length > 0 && tab === '2d' && (
               <PastilleRecadrer style={[styles.vuePastille, styles.pastilleIcone]} teinte={teinte.blue} />
             )}
-            {/*
-              LA MÊME, POUR LA MAQUETTE — elle reste là : recentrer, puis
-              basculer entre vue de dessus et perspective (voir
-              `changerVueMaquette`). Son mot dit le geste qu'elle va faire.
-            */}
-            {walls.length > 0 && tab === '3d' && !capturing && (() => {
-              const geste = gesteDeVue(view3d);
-              const mot = libelleDuGeste(geste);
-              return (
-                <TouchableOpacity
-                  testID="pastille-vue-maquette"
-                  style={[styles.vuePastille, rangeeEnIcones && styles.pastilleIcone]}
-                  hitSlop={HIT_PASTILLE}
-                  accessibilityRole="button"
-                  accessibilityLabel={mot.court}
-                  accessibilityHint={mot.aide}
-                  accessibilityShowsLargeContentViewer
-                  accessibilityLargeContentTitle={mot.court}
-                  onPress={changerVueMaquette}>
-                  <Svg width={16} height={16} viewBox="0 0 24 24">
-                    <Trace
-                      // Pas le cube de « Sur la table », sa voisine : deux dessins pareils, deux gestes différents.
-                      d={geste === 'recentrer' ? SOLAIRES.centrer : geste === 'dessus' ? SOLAIRES.square : SOLAIRES.oeil}
-                      fill={teinte.blue}
-                      fillRule="evenodd"
-                    />
-                  </Svg>
-                  {!rangeeEnIcones && (
-                    <Text style={styles.vuePastilleTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                      {mot.court}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              );
-            })()}
+            {/* LA MÊME, POUR LA MAQUETTE : elle aussi ne paraît que déplacée. */}
+            {walls.length > 0 && tab === '3d' && !capturing && !estCadree(view3d) && (
+              <TouchableOpacity
+                testID="pastille-vue-maquette"
+                style={[styles.vuePastille, styles.pastilleIcone]}
+                hitSlop={HIT_PASTILLE}
+                accessibilityRole="button"
+                accessibilityLabel="Recentrer"
+                accessibilityHint="Remettre tout le logement à l’écran"
+                accessibilityShowsLargeContentViewer
+                accessibilityLargeContentTitle="Recentrer"
+                onPress={recentrerLaMaquette}>
+                <Svg width={16} height={16} viewBox="0 0 24 24">
+                  <Trace d={SOLAIRES.centrer} fill={teinte.blue} fillRule="evenodd" />
+                </Svg>
+              </TouchableOpacity>
+            )}
             {/*
               LE MOT AFFICHÉ EST DANS LE LIBELLÉ — revue d'accessibilité :
               la pastille montre « 2D » et s'appelait « Passer en 3D » ;

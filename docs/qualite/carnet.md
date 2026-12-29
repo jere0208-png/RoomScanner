@@ -59,6 +59,7 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- 29/12/2026, demande du patron (« Retirer ce bouton ») : « Vue de dessus » et « Perspective » quittent la 3D ; « Recentrer » reste, en icône, seulement quand la maquette est déplacée (`manquesvues`).
 - Tour 2, 3D et concurrence (29/12/2026) : pièce isolée par identifiant et au niveau affiché ; pots de toutes les pièces visées, sur une ligne-lien ; onglets de « Décorer » ouverts en haut ; grande image du meuble retirée ; visite dans la pièce décorée ; nom posé sur un meuble touchable en lecture (`bonnepiece`, `potsdecorer`, `listedachats`). Limite connue : à plusieurs niveaux, les pots comptent tout le logement, la liste d'achats le niveau affiché.
 - Compilation iPhone annulée au bout de 15 minutes : GitHub manquait de machines Mac, rien à corriger ; relancer.
 - Tour 2, plan 2D (29/12/2026) : cloison en plein mur cotée de nu à nu (dessin seulement, jamais un mur scanné), à la lecture et au tracé ; pièce créée au lâcher d'un coin qui ferme (`poserLeCoin`) ; poignées à 32 points ; noms serrés en dernier recours ; ronds cachés pendant la pose d'une cloison ; « Retirer » un retour vide le choix ; « Garder ainsi » ; libellé de la copie (`tour2plan2d`).
@@ -86,7 +87,6 @@ Restes connus du tour 1 :
 ## À décider par le patron
 
 - Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
-- « Vue de dessus » en 3D : la retirer ? Elle vient d'un testeur, pas du patron (seule l'icône voisine a changé).
 - « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
 - Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
