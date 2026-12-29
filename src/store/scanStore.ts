@@ -2748,6 +2748,13 @@ interface Snapshot {
    */
   passagesNatifs?: ScanState['passagesNatifs'];
   /**
+   * LE NOM QUE CE GESTE A RECOMPTÉ — testeur « robustesse » : « T4 » devenu
+   * « T8 » à l'étage restait « T8 » une fois l'étage annulé. Les deux noms, et
+   * pas seulement l'ancien : un nom tapé entre-temps ne ressemble à aucun, et
+   * il reste.
+   */
+  renomme?: { avant: string; apres: string };
+  /**
    * La clé du geste qui a mené à l'état SUIVANT (celle de `pushHistory`) :
    * « Annuler » dit ce qu'il défait, « Refaire » ce qu'il rétablit (voir
    * `store/libelleDuGeste`). Elle ne part jamais dans l'état du magasin.
@@ -4554,11 +4561,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     quittant. Leur empreinte au dernier enregistrement dit s'ils ont bougé.
   */
   let signatureEnregistree = '';
-  const signatureHorsHistoire = (): string => {
-    const st = get();
+  const signatureHorsHistoire = (st: ScanState = get()): string => {
     return JSON.stringify([st.scanName, st.client, st.address, st.north, st.existant ?? null, devisDuPlan(st) ?? null]);
   };
-  const salePourDeBon = () => history.length !== savedDepth || signatureHorsHistoire() !== signatureEnregistree;
+  // `st` : l'état où l'on ARRIVE. « Annuler » jugeait celui qu'il quittait, et
+  // un nom rendu laissait « à enregistrer » un plan identique à l'enregistré.
+  const salePourDeBon = (st: ScanState) =>
+    history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
 
   /**
    * UNE ENTRÉE DE BIBLIOTHÈQUE DE PLUS — le palier gratuit décide, et paie.
@@ -5287,6 +5296,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       suivante aux murs de l'étage, à la place du rez-de-chaussée.
     */
     for (const h of history) delete h.passagesNatifs;
+    if (nomRecompte) history[history.length - 1].renomme = { avant: st.scanName, apres: nomRecompte };
     set({
       ...(nomRecompte ? { scanName: nomRecompte } : {}),
       walls: [...st.walls, ...walls],
@@ -9647,7 +9657,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       dernierRetour = instantane ? instantane.cle ?? '' : null;
       if (!instantane) return;
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
-      const { cle, ...prev } = instantane;
+      const { cle, renomme, ...prev } = instantane;
       const st = get();
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
       avenir.push({
@@ -9663,16 +9673,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: st.existant,
         north: st.north,
         passagesNatifs: st.passagesNatifs,
+        renomme,
         cle,
       });
+      const rendu = { ...prev, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
       set({
-        ...prev,
+        ...rendu,
         niveauCourant: niveauApresRetour(st.walls, prev.walls, st.niveauCourant, st.rooms, prev.rooms),
         canUndo: history.length > 0,
         canRedo: true,
         // Revenu à l'état enregistré : il n'y a plus rien à enregistrer, et
         // le bouton de sauvegarde n'a plus lieu d'être.
-        dirty: salePourDeBon(),
+        dirty: salePourDeBon({ ...st, ...rendu }),
       });
     },
 
@@ -9680,7 +9692,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const instantane = avenir.pop();
       dernierRetour = instantane ? instantane.cle ?? '' : null;
       if (!instantane) return;
-      const { cle, ...suite } = instantane;
+      const { cle, renomme, ...suite } = instantane;
       const st = get();
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
       // avançant redevient annulable.
@@ -9697,14 +9709,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: st.existant,
         north: st.north,
         passagesNatifs: st.passagesNatifs,
+        renomme,
         cle,
       });
+      const rendu = { ...suite, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
       set({
-        ...suite,
+        ...rendu,
         niveauCourant: niveauApresRetour(st.walls, suite.walls, st.niveauCourant, st.rooms, suite.rooms),
         canUndo: true,
         canRedo: avenir.length > 0,
-        dirty: salePourDeBon(),
+        dirty: salePourDeBon({ ...st, ...rendu }),
       });
     },
 
