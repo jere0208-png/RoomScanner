@@ -203,9 +203,6 @@ export function ExportSheet({
         <View style={styles.exportEntete}>
           <View style={styles.exportEnteteTextes}>
             <Text style={styles.modalTitle}>Exporter</Text>
-            <Text style={styles.modalSubtitle}>
-              Un document à remettre, ou un fichier à envoyer.
-            </Text>
           </View>
           {/* Pas de croix ici : la coquille commune la porte. */}
         </View>

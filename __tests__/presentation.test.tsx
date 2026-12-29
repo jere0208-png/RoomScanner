@@ -191,8 +191,8 @@ describe('le nord dans le dossier', () => {
     // plan PDF ». Chaque carte porte une phrase : ce que la feuille montre,
     // et pour quoi faire.
     const lu = textes(monter('export'));
-    expect(lu).toMatch(/de quoi chiffrer sols, peinture et menuiseries/);
-    expect(lu).toMatch(/le client s’y projette/);
+    expect(lu).toMatch(/Surfaces, périmètres, portes et fenêtres : pour vos artisans/);
+    expect(lu).toMatch(/en perspective, pour s’y projeter/);
     expect(lu).toMatch(/là où l’on perce/);
   });
 

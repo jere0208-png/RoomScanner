@@ -1087,7 +1087,7 @@ const styles = getStyles(c);
           <Carte
             icone={SOLAIRES.maison}
             titre="Page de garde"
-            dit="Le logement, à qui il est, ses surfaces, une vue d’ensemble et le contenu du dossier."
+            dit="Adresse, surfaces et vue d’ensemble."
             pages={pagesDe(garde, combien(sommaire, 'garde'), 1)}
             actif={garde}
             label="Page de garde"
@@ -1111,7 +1111,7 @@ const styles = getStyles(c);
           <Carte
             icone={EXPORT_ICONS.metre}
             titre="Métré"
-            dit="Surfaces et périmètres par pièce, et le carnet des portes et fenêtres cotées : de quoi chiffrer sols, peinture et menuiseries."
+            dit="Surfaces, périmètres, portes et fenêtres : pour vos artisans."
             pages={pagesDe(includeMetre, combien(sommaire, 'metre', 'menuiseries'), combien(avecTout, 'metre', 'menuiseries'))}
             actif={includeMetre}
             label="Métré"
@@ -1175,11 +1175,7 @@ const styles = getStyles(c);
           <Carte
             icone={EXPORT_ICONS.vues3d}
             titre="Vues 3D"
-            dit={
-              modeElec
-                ? 'Le logement en perspective : le client s’y projette d’un regard.'
-                : 'Le logement en perspective : on s’y projette d’un regard.'
-            }
+            dit="Le logement en perspective, pour s’y projeter."
             // Revues « Paul » et « Marc » : « Rien à imprimer » sur une case
             // cochée — la vue est en fait sur la page de garde.
             pages={

@@ -106,10 +106,11 @@ export function CompteurVivant({
   }, [valeur, actif, ouverture, saut, bulle, calme]);
   return (
     <View style={style} accessibilityLabel={`${valeur} ${libelle}`}>
-      <Animated.Text style={[styleValeur, { transform: [{ scale: saut }] }]}>
+      {/* Le bandeau tient entre la croix et la torche : agrandi, il les couvrait. */}
+      <Animated.Text maxFontSizeMultiplier={1} style={[styleValeur, { transform: [{ scale: saut }] }]}>
         {valeur}
       </Animated.Text>
-      <Text style={styleLibelle}>{libelle}</Text>
+      <Text maxFontSizeMultiplier={1} style={styleLibelle}>{libelle}</Text>
       <Animated.Text
         pointerEvents="none"
         style={[

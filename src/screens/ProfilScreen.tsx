@@ -93,7 +93,7 @@ const APPARENCES: { cle: ThemePref; mot: string; label: string }[] = [
 ];
 
 /** Ce que dit la carte d'abonnement hors Pro : ce que le Pro ajoute. */
-export const PHRASE_GRATUIT = 'Passer en Pro pour exporter vos plans';
+export const PHRASE_GRATUIT = 'Le Pro ajoute le PDF';
 
 /** Ce qui est choisi, dit sur la rangée repliée : « Système · Bleu ». */
 export function resumeApparence(theme: ThemePref, accent: string): string {
@@ -837,6 +837,7 @@ const themed = (c: Palette) =>
       backgroundColor: c.ink,
       borderRadius: 999,
       paddingHorizontal: 20,
+      paddingVertical: 8,
       minHeight: 40,
       alignItems: 'center',
       justifyContent: 'center',

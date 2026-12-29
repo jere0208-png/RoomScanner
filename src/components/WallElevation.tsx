@@ -1423,7 +1423,7 @@ export function WallElevation({
           >
             <Sofa
               size={14}
-              color={voirMeubles ? '#FFFFFF' : c.inkSoft}
+              color={voirMeubles ? c.bg : c.inkSoft}
               strokeWidth={2.2}
             />
             <Text style={[styles.puceMot, voirMeubles && styles.puceMotOn]}>
@@ -3084,7 +3084,8 @@ const getStyles = themedStyles((c: Palette) =>
     puceOk: { backgroundColor: `${c.green}1F`, borderColor: `${c.green}33` },
     puceAVoir: { backgroundColor: `${c.amber}24`, borderColor: `${c.amber}40` },
     puceMot: { color: c.inkSoft, fontSize: 13, fontWeight: '600' },
-    puceMotOn: { color: '#FFFFFF' },
+    // Sur l'encre pleine, le fond de l'écran : en sombre l'encre est blanche.
+    puceMotOn: { color: c.bg },
     puceMotOk: { color: c.vertTexte },
     puceMotAVoir: { color: c.ink },
     /* La règle dépliée sous les pastilles : ce qu'elle dit, et le geste. */
@@ -3175,7 +3176,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     familleOn: { backgroundColor: c.ink },
     familleMot: { color: c.inkSoft, fontSize: 13, fontWeight: '600' },
-    familleMotOn: { color: '#FFFFFF' },
+    familleMotOn: { color: c.bg },
     cartes: { gap: 10, paddingBottom: 2 },
     /** La carte d'un appareil : sa photo, son nom, sa hauteur type. */
     carte: {
