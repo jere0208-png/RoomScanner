@@ -28,7 +28,7 @@ export function consigneDuTrace(coins: number): string {
   if (coins === 0) return 'Glissez le doigt d’un bout à l’autre du mur, ou touchez ses deux bouts.';
   if (coins === 1) return 'Tirez le mur depuis ce coin, ou touchez son autre bout.';
   if (coins === 2) return 'Tirez le mur suivant depuis ce coin. Fini ? La coche bleue.';
-  return 'Revenez au premier coin pour fermer la pièce.';
+  return 'Revenez au premier coin pour fermer.';
 }
 
 /** « Cloison · 7 cm » : le mot du commerce et sa cote. */
