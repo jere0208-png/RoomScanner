@@ -5096,7 +5096,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }));
     // La nature de chaque mur, devinée (épaisseur, façade) : voir `devinerNature`.
     const walls = devinerLesNatures(pose(bruts));
-    let openings = baiesHorsDesAngles(baiesVitrees(portesVuesOuvertes(pose(ouverturesBrutes), walls), walls), walls);
+    // Les portes vers une pièce non relevée se marquent AVANT `pose`, qui
+    // change les identifiants : le relevé ne connaît que les siens.
+    let openings = baiesHorsDesAngles(
+      baiesVitrees(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls),
+      walls,
+    );
 
     const detected = detectRooms(walls, undefined, openings);
     const shapes =
@@ -5151,7 +5156,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       se numérotent sur tout le logement.
     */
     const prisAilleurs = get().rooms.map((r) => r.name ?? '').filter(Boolean);
-    const noms = nameRooms(kinds, shapes.map((s) => s.outline)).reduce<string[]>((acc, nom) => {
+    // La niche fermée par une façade de placard, comme au premier scan.
+    const devines = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+    const noms = devines.reduce<string[]>((acc, nom) => {
       acc.push(nom ? nomDePieceLibre(nom, [...prisAilleurs, ...acc]) || nom : nom);
       return acc;
     }, []);
@@ -10117,7 +10124,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ),
       );
       openings = lesPortesDeGarage(openings, nommerLesGarages(kinds, contours, categoriesDe, openings, walls));
-      const auto = nameRooms(kinds, shapes.map((s) => s.outline));
+      // La niche fermée par une façade de placard, comme au premier scan.
+      const auto = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
       // Les noms donnés à la main survivent au second passage : on rattache
       // chaque pièce neuve à l'ancienne dont le cartouche tombe dedans.
       const anciennes = roomParts(jeu.walls, jeu.rooms);
