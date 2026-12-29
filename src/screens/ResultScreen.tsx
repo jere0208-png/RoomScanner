@@ -1526,7 +1526,9 @@ export function ResultScreen() {
     etageCommandes + (hCommandes > 0 ? hCommandes + PILL_GAP : 0);
   const showPhotos = useScanStore((s) => s.showPhotos);
   const showNotes = useScanStore((s) => s.showNotes);
-  const [editMode, setEditMode] = useState(false);
+  // Un tracé repris d'un brouillon se continue : hors édition, il se poserait
+  // aussitôt.
+  const [editMode, setEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   // Hors édition, ou en quittant le plan 2D, la sélection multiple se referme.
   useEffect(() => {
     if (!editMode || vue !== '2d') setMeublesChoisis(null);

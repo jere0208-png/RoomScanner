@@ -507,6 +507,26 @@ export interface BrouillonScan {
    * Absent des brouillons d'avant, et des relevés jamais enregistrés.
    */
   saveId?: string;
+  /**
+   * LES COINS D'UN TRACÉ PAS FINI — testeur « robustesse » : six coins posés
+   * au doigt, un appel, iOS ferme l'app, et rien n'en restait. Gardés tels
+   * quels et jamais posés d'office : celui qui revient d'un simple appel
+   * continue son tracé.
+   */
+  trace?: TraceEnCours & {
+    /** L'étage où l'on traçait : les coins n'ont pas d'autre endroit où le dire. */
+    niveau: number;
+    /** Le plan dessous était enregistré : le reprendre ne le salit pas. */
+    planIntact?: boolean;
+  };
+}
+
+/** Le tracé que porte un brouillon, s'il a de quoi faire au moins un mur. */
+function traceDuBrouillon(b: BrouillonScan): BrouillonScan['trace'] | null {
+  const t = b.trace;
+  if (!t || !Array.isArray(t.coins) || t.coins.length < 2) return null;
+  // Une écriture abîmée ne coûte pas les murs qui sont à côté.
+  return t.coins.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.z)) ? t : null;
 }
 
 /** LE TRACÉ DES MURS EN COURS : les coins posés, pas encore des murs. */
@@ -13411,8 +13431,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     ecrireBrouillon: () => {
       const st = get();
+      // Un seul coin ne fait pas un mur : rien à reprendre.
+      const trace = st.traceEnCours && st.traceEnCours.coins.length > 1 ? st.traceEnCours : null;
+      const planIntact = !!st.currentSaveId && !st.dirty;
       // Rien à sauver : pas de murs, ou un relevé déjà enregistré tel quel.
-      if (st.walls.length === 0 || (st.currentSaveId && !st.dirty)) {
+      if (!trace && (st.walls.length === 0 || planIntact)) {
         if (draftEcrit !== '') {
           draftEcrit = '';
           /*
@@ -13449,6 +13472,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         north: st.north ?? undefined,
         cleDuReleve: st.cleDuReleve ?? undefined,
         ...(st.posesEnAttente.length > 0 ? { posesEnAttente: st.posesEnAttente } : {}),
+        ...(trace ? { trace: { ...trace, niveau: st.niveauCourant, ...(planIntact ? { planIntact } : {}) } } : {}),
       };
       // L'horodatage change à chaque tick : on compare SANS lui, sinon on
       // réécrirait un relevé identique toutes les trente secondes.
@@ -13467,6 +13491,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!b) return;
       // Le dossier dont c'est la retouche : il rend le cartouche aux brouillons d'avant.
       const dossier = b.saveId ? get().saves.find((s) => s.id === b.saveId) : undefined;
+      const trace = traceDuBrouillon(b);
+      // Des coins ne changent ni un plan enregistré, ni une page vierge : il
+      // n'y a rien à enregistrer tant qu'ils ne sont pas des murs.
+      const modifie = !(trace && (b.walls.length === 0 || (trace.planIntact && dossier && !dossier.corbeille)));
       set({
         /*
           LE CARTOUCHE REVIENT AVEC LE RELEVÉ — revue « Agathe » : repris
@@ -13483,7 +13511,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         resultOrigin: 'scan',
         scanName: b.name ?? '',
         walls: b.walls,
-        niveauCourant: niveauDeDepart(b.walls),
+        // Repris au rez-de-chaussée, un tracé de l'étage s'y poserait.
+        niveauCourant: trace?.niveau ?? niveauDeDepart(b.walls),
+        traceEnCours: trace
+          ? {
+              coins: trace.coins,
+              accroches: Array.isArray(trace.accroches) ? trace.accroches : [],
+              aimant: trace.aimant !== false,
+              epaisseur: trace.epaisseur,
+            }
+          : null,
+        // Le tracé annulé, un plan sans mur redevient la page vierge d'où il
+        // venait, pas un scan raté.
+        planVierge: b.walls.length === 0,
         /*
           UN BROUILLON INCOMPLET SE REPREND QUAND MÊME — relevé
           « bug-données » : seul `walls` est vérifié à la lecture, et un
@@ -13532,7 +13572,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           b.saveId && get().saves.some((s) => s.id === b.saveId && !s.corbeille)
             ? b.saveId
             : null,
-        dirty: true,
+        dirty: modifie,
         brouillon: null,
       });
       /*
@@ -13540,7 +13580,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         plan ouvert puis quitté, « Annuler » sur le relevé repris y remettait
         les murs de l'autre plan.
       */
-      clearHistory(true);
+      clearHistory(modifie);
       dejaCompte = !!(b.saveId && get().saves.some((s) => s.id === b.saveId && !s.corbeille));
       /*
         DES POSES ATTENDAIENT UN MUR — mais l'app a redémarré entre-temps :
@@ -13658,7 +13698,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           if (brut) {
             const b = JSON.parse(brut) as BrouillonScan;
             // Un brouillon vide n'a rien à proposer.
-            if (b && Array.isArray(b.walls) && b.walls.length > 0) {
+            if (b && Array.isArray(b.walls) && (b.walls.length > 0 || traceDuBrouillon(b))) {
               set({ brouillon: b });
             } else {
               AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});

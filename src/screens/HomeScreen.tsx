@@ -89,10 +89,13 @@ export function quand(at: number, maintenant = Date.now()): string {
  * pour un plan tracé au clavier.
  */
 export function metaDuBrouillon(
-  b: { walls: { type?: string }[]; name?: string; at: number },
+  b: { walls: { type?: string }[]; name?: string; at: number; trace?: { coins: unknown[] } },
   maintenant = Date.now(),
 ): string {
-  const n = b.walls.filter((w) => (w.type ?? 'wall') === 'wall').length;
+  // Les murs qu'on traçait encore comptent : « Pas encore de mur » ferait
+  // jeter la carte.
+  const n =
+    b.walls.filter((w) => (w.type ?? 'wall') === 'wall').length + Math.max(0, (b.trace?.coins?.length ?? 0) - 1);
   const murs = n === 0 ? 'Pas encore de mur' : `${n} mur${n > 1 ? 's' : ''}`;
   return `${murs}${b.name ? ` · ${b.name}` : ''} · ${quand(b.at, maintenant)}`;
 }
