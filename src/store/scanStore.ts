@@ -9656,6 +9656,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const instantane = history.pop();
       dernierRetour = instantane ? instantane.cle ?? '' : null;
       if (!instantane) return;
+      // Le même geste, refait aussitôt, est un geste de plus : fondu dans celui
+      // qu'on annule, il emportait le précédent au « Annuler » suivant.
+      lastKey = '';
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
       const { cle, renomme, ...prev } = instantane;
       const st = get();
@@ -9692,6 +9695,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const instantane = avenir.pop();
       dernierRetour = instantane ? instantane.cle ?? '' : null;
       if (!instantane) return;
+      // Voir `undo`.
+      lastKey = '';
       const { cle, renomme, ...suite } = instantane;
       const st = get();
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
