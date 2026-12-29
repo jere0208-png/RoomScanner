@@ -4678,6 +4678,9 @@ export function ResultScreen() {
   const menuDuScan = () =>
     setMenu({
                 title: scanName,
+                // Chaque aide tient SA ligne : quarante-cinq signes au plus,
+                // à 375 de large. Au-delà, c'est la fin qui se coupe, et la
+                // consigne était à la fin (« … puis « Cl… »).
                 subtitle: majTexte ?? undefined,
                 actions: [
                   /*
@@ -4748,8 +4751,8 @@ export function ResultScreen() {
                         label: 'Relever le tableau existant',
                         icon: 'tableau' as const,
                         hint: existant?.departs.length
-                          ? `${existant.departs.length} organe(s) relevé(s) — le même tableau qu’au mur.`
-                          : 'Rénovation : un coffret vide, que vous remplissez organe par organe ; l’app dit ce qui bloque.',
+                          ? `${pluriel(existant.departs.length, 'organe relevé', 'organes relevés')}. Le même qu’au mur.`
+                          : 'Un coffret vide, à remplir organe par organe.',
                         onPress: () => ouvrirLeTableau(),
                       },
                       {
@@ -4790,7 +4793,7 @@ export function ResultScreen() {
                     section: 'Votre projet',
                     label: 'Liste d’achats',
                     icon: 'panier' as const,
-                    hint: 'Peinture, sol, plinthes : les quantités, pièce par pièce.',
+                    hint: 'Peinture, sol, plinthes, pièce par pièce.',
                     onPress: () => setTravauxOuvert(true),
                   },
                   {
@@ -4804,8 +4807,8 @@ export function ResultScreen() {
                     label: 'Ajouter une pièce',
                     icon: 'piece' as const,
                     hint: scanPossible
-                      ? 'La scanner ou la dessiner : elle rejoint ce plan.'
-                      : 'Elle se pose devant vous : poussez-la, étirez ses côtés.',
+                      ? 'La scanner ou la dessiner, sur ce plan.'
+                      : 'Devant vous : poussez, étirez les côtés.',
                     onPress: () => {
                       if (!scanPossible) {
                         dessinerUnePiece();
@@ -4820,13 +4823,13 @@ export function ResultScreen() {
                             // « Ajouter une pièce », deux gestes, un même mot.
                             label: 'Scanner une autre pièce',
                             icon: 'scanner' as const,
-                            hint: 'La chambre, la salle de bains… réunie à ce plan.',
+                            hint: 'Chambre, salle de bains… réunie à ce plan.',
                             onPress: scannerUnePiece,
                           },
                           {
                             label: 'Dessiner une pièce à la main',
                             icon: 'crayon' as const,
-                            hint: 'Elle se pose devant vous : poussez-la, étirez ses côtés.',
+                            hint: 'Devant vous : poussez, étirez les côtés.',
                             onPress: dessinerUnePiece,
                           },
                         ],
@@ -4848,8 +4851,8 @@ export function ResultScreen() {
                     icon: 'hauteur' as const,
                     hint:
                       niveaux.length > 1
-                        ? `Un étage ou un sous-sol. Le dossier en compte ${niveaux.length}.`
-                        : 'Un étage ou un sous-sol, dans ce même dossier.',
+                        ? `Un étage ou un sous-sol. Déjà ${niveaux.length} niveaux.`
+                        : 'Un étage ou un sous-sol, même dossier.',
                     onPress: () =>
                       setMenu({
                         title: 'Ajouter un niveau',
@@ -4861,7 +4864,7 @@ export function ResultScreen() {
                                   section: 'Au-dessus',
                                   label: 'Scanner un étage',
                                   icon: 'etage' as const,
-                                  hint: 'Il arrive calé sur le plan du dessous, visible en filigrane.',
+                                  hint: 'Calé sur le plan du dessous, en filigrane.',
                                   onPress: () => {
                                     demarrerEtage(Math.max(...niveaux) + 1).catch(refusDuScan);
                                   },
@@ -4873,7 +4876,7 @@ export function ResultScreen() {
                             label: 'Dessiner un étage',
                             // Le crayon : on DESSINE, la flèche double reste au scan.
                             icon: 'crayon' as const,
-                            hint: 'Un niveau vide au-dessus : ses pièces se posent aux cotes, d’aplomb.',
+                            hint: 'Un niveau vide, à dessiner aux cotes.',
                             onPress: () => dessinerUnNiveau(Math.max(...niveaux) + 1),
                           },
                           ...(scanPossible
@@ -4893,7 +4896,7 @@ export function ResultScreen() {
                             section: 'En dessous',
                             label: 'Dessiner un sous-sol',
                             icon: 'crayonCadre' as const,
-                            hint: 'Un niveau vide en dessous, dessiné de la même façon.',
+                            hint: 'Un niveau vide, dessiné de la même façon.',
                             onPress: () => dessinerUnNiveau(Math.min(...niveaux) - 1),
                           },
                         ],
@@ -4909,14 +4912,14 @@ export function ResultScreen() {
                     section: 'Ajouter',
                     label: 'Tracer des murs',
                     icon: 'murer' as const,
-                    hint: 'Coin après coin. Une cloison : touchez un mur, puis l’autre.',
+                    hint: 'Coin après coin, ou d’un mur à l’autre.',
                     onPress: commencerLeTrace,
                   },
                   {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
                     icon: 'regle' as const,
-                    hint: 'Aux cotes du mètre. En T : touchez un mur, puis « Cloison ».',
+                    hint: 'Aux cotes. En T : un mur, puis « Cloison ».',
                     onPress: () => {
                       /*
                         IL NAÎT ACCROCHÉ, PAS AU MILIEU DU SÉJOUR.
@@ -4991,7 +4994,7 @@ export function ResultScreen() {
                     // Une ligne, pas un mode d'emploi : ce que la fonction
                     // garde (les noms donnés à la main) se voit en la
                     // lançant, et le README le raconte en entier.
-                    hint: 'Retrouve les espaces clos, les nomme et les cote.',
+                    hint: 'Retrouve et nomme les espaces clos.',
                     onPress: () => {
                       useScanStore.getState().redetectRooms();
                       haptic('succes');
