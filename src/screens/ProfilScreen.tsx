@@ -415,7 +415,7 @@ export function ProfilScreen() {
             <Text style={s.aboTitre}>Mode Électricité</Text>
             <Text style={s.aboSous}>
               Prises, éclairage et tableau sur le plan, contrôle des normes
-              et liste du matériel. Pour les électriciens.
+              et liste du matériel.
             </Text>
           </View>
           <Switch

@@ -1276,7 +1276,7 @@ const styles = getStyles(c);
 
           <Text style={styles.section}>Composez votre dossier</Text>
 
-          {/* ------------------------------------------------ le plan coté */}
+          {/* Le plan coté est toujours là : rien à régler, donc pas de carte. */}
           {/* ----------------------------------------- la page de garde */}
           <Carte
             icone={SOLAIRES.maison}
@@ -1301,13 +1301,6 @@ const styles = getStyles(c);
             />
           )}
 
-          <Carte
-            icone={EXPORT_ICONS.cotes2d}
-            titre="Plan coté"
-            dit="La feuille maîtresse : le logement vu du dessus, droit et entier."
-            pages="Toujours inclus"
-          />
-
           {/* ------------------------------------------------- le métré */}
           <Carte
             icone={EXPORT_ICONS.metre}
@@ -1330,7 +1323,7 @@ const styles = getStyles(c);
               dit={
                 reglages.avecPrix
                   ? 'Peinture, sol et plinthes, pièce par pièce — avec le prix estimé.'
-                  : 'Peinture, sol et plinthes, pièce par pièce — aux réglages de la « Liste d’achats ».'
+                  : 'Peinture, sol et plinthes, pièce par pièce.'
               }
               pages={pagesDe(includeAchats, combien(sommaire, 'achats'), combien(avecTout, 'achats'))}
               actif={includeAchats}

@@ -45,7 +45,6 @@ import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { HomeScreen, metaDuBrouillon, ordreDesTuiles, sousLecture } from '../src/screens/HomeScreen';
-import { PlanThumb } from '../src/screens/LibraryScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 import { PremierLancement } from '../src/components/PremierLancement';
 import { useScanStore } from '../src/store/scanStore';
@@ -54,7 +53,6 @@ import { useNotifications } from '../src/store/notifications';
 import { useUsage } from '../src/store/usage';
 import { useAlerte } from '../src/ui/alerte';
 import { MESSAGES_EMBARQUES } from '../src/data/nouveautes';
-import { NOM_EXEMPLE } from '../src/data/exemple';
 
 const lire = (rel: string) => readFileSync(join(__dirname, '..', ...rel.split('/')), 'utf8');
 
@@ -155,24 +153,6 @@ describe('l’en-tête tient en deux lignes', () => {
     expect(qt.fontSize).toBeGreaterThanOrEqual(28);
     expect(qt.color).not.toBe(st.color);
     expect(String(question.props.children).length).toBeLessThanOrEqual(30);
-  });
-});
-
-describe('« Mes plans », avant le premier', () => {
-  it('montre l’exemple en vignette, et l’ouvre d’un appui', () => {
-    const t = monter();
-    const carte = t.root.findAll((n) => n.props?.testID === 'plans-vide' && typeof n.props?.onPress === 'function')[0];
-    expect(carte).toBeDefined();
-    // La vignette est un `React.memo` (lot « maj-plans ») : le moteur de test
-    // la range sous sa fonction intérieure.
-    const Vignette = (PlanThumb as unknown as { type: React.FC }).type;
-    expect(carte.findAllByType(Vignette)).toHaveLength(1);
-    expect(carte.findByType(Vignette).props.scan.name).toBe(NOM_EXEMPLE);
-    act(() => carte.props.onPress());
-    expect(useScanStore.getState().screen).toBe('result');
-    expect(useScanStore.getState().scanName).toBe(NOM_EXEMPLE);
-    // Rien n'est enregistré pour autant.
-    expect(useScanStore.getState().saves).toHaveLength(0);
   });
 });
 

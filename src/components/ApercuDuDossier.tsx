@@ -247,14 +247,9 @@ export function ApercuDuDossier({
       {/* « DÉFLOUTER » N'EXISTE PAS — revue « clair-22 ». On dit ce
           qu'on obtient : le PDF, net, sans filigrane. */}
       {!net && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Débloquer le PDF" onPress={onDebloquer} style={s.offre}>
-          <Svg width={16} height={16} viewBox="0 0 24 24">
-            <Path d={CADENAS} fill={c.blue} />
-          </Svg>
-          <Text style={s.offreTexte}>
-            Votre dossier en aperçu. Avec Pro, le PDF part net et sans filigrane.
-          </Text>
-        </Pressable>
+        <Text style={s.offreTexte}>
+          Votre dossier en aperçu. Avec Pro, le PDF part net et sans filigrane.
+        </Text>
       )}
 
       <Visionneuse
@@ -654,16 +649,7 @@ const getStyles = (c: Palette) =>
       justifyContent: 'center',
     },
     legende: { color: c.inkSoft, fontSize: 12.5, fontWeight: '600', marginTop: 6 },
-    offre: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      backgroundColor: c.blueSoft,
-      borderRadius: radius.md,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-    },
-    offreTexte: { color: c.ink, fontSize: 13, lineHeight: 18, flex: 1, fontWeight: '600' },
+    offreTexte: { color: c.inkSoft, fontSize: 13, lineHeight: 18 },
     voile: { flex: 1, backgroundColor: 'rgba(11,13,18,0.94)', paddingTop: 58, paddingBottom: 34 },
     voileTete: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, marginBottom: 14 },
     voileTitre: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', flex: 1 },

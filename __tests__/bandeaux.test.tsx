@@ -47,6 +47,7 @@ import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { FIXTURE_FAMILIES, FIXTURE_SYMBOL } from '../src/geometry/electrical';
 import { CEILINGS, CEILING_KINDS, CEILING_SYMBOL } from '../src/geometry/ceiling';
 import { useScanStore } from '../src/store/scanStore';
+import { NOM_EXEMPLE } from '../src/data/exemple';
 import {
   SNAPSHOT_FIXTURES,
   SNAPSHOT_OBJECTS,
@@ -1481,7 +1482,8 @@ describe('la rangée d’outils', () => {
   it('pose Enregistrer au-dessus des commandes ET des calques', () => {
     const tree = monter();
     act(() => {
-      useScanStore.setState({ dirty: true });
+      // L'exemple : un plan qui ne s'enregistre pas seul, donc avec son bouton.
+      useScanStore.setState({ dirty: true, scanName: NOM_EXEMPLE });
     });
     const colonne = tree.root
       .findAllByType(View)
@@ -1764,7 +1766,7 @@ describe('le menu du scan', () => {
     une pièce », « Ajouter un niveau » ; scanner ou dessiner se choisit
     ensuite), et en mode électricité le métier passe EN PREMIER.
   */
-  it('se lit dans l’ordre : le métier, le projet, ajouter, modifier, puis le dossier', () => {
+  it('se lit dans l’ordre : le métier, le projet, ajouter, puis modifier', () => {
     const tree = monter();
     act(() => bouton(tree, 'Options du plan')!.props.onPress());
     const vu = textes(tree);
@@ -1782,7 +1784,6 @@ describe('le menu du scan', () => {
       'Ajouter un mur',
       'Recalculer les pièces',
       'Renommer le plan',
-      'Nouveau scan',
     ].map(rang);
     expect(ordre).toEqual([...ordre].sort((x, y) => x - y));
   });

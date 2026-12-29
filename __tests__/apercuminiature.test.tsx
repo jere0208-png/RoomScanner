@@ -124,7 +124,14 @@ describe('les mots de l’offre', () => {
     const t = monter({ images: null, onDebloquer: () => appels.push(1) });
     const lu = t.root.findAllByType(Text).map((n) => String(n.props.children)).join(' | ');
     expect(lu).not.toMatch(/flout/i);
-    const offre = t.root.findAll((n) => n.props.accessibilityLabel === 'Débloquer le PDF' && typeof n.props.onPress === 'function')[0];
+    // Un seul bouton par écran : celui du bas. La phrase dit ce qu'on obtient.
+    const debloquer = () =>
+      t.root.findAll((n) => n.props.accessibilityLabel === 'Débloquer le PDF' && typeof n.props.onPress === 'function')[0];
+    expect(lu).toContain('Avec Pro');
+    expect(debloquer()).toBeUndefined();
+    // La feuille ouverte en grand garde le sien.
+    act(() => t.root.findAll((n) => n.props.accessibilityRole === 'imagebutton' && typeof n.props.onPress === 'function')[0].props.onPress());
+    const offre = debloquer();
     expect(offre).toBeDefined();
     act(() => offre.props.onPress());
     expect(appels).toHaveLength(1);

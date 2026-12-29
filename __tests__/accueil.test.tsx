@@ -395,12 +395,18 @@ describe('vos plans', () => {
       ] as never,
     });
 
-  it('pour qui n’a encore rien : une carte dit où ils apparaîtront — plus de tracé au doigt', () => {
+  it('pour qui n’a encore rien : pas de section vide, l’exemple garde sa seule tuile', () => {
     const t = monter();
-    expect(textes(t)).toContain('Mes plans');
-    expect(textes(t)).toContain('Ils apparaîtront ici');
-    expect(t.root.findAll((n) => n.props?.testID === 'plans-vide').length).toBeGreaterThan(0);
-    expect(bouton(t, 'Mes plans')).toBeUndefined();
+    expect(textes(t)).not.toContain('Mes plans');
+    expect(bouton(t, 'Voir un exemple')).toBeDefined();
+  });
+
+  it('une corbeille pleine ne fait pas une bibliothèque : pas de titre sans plan dessous', () => {
+    quatre();
+    act(() => {
+      for (const s of useScanStore.getState().saves) useScanStore.getState().deleteSave(s.id);
+    });
+    expect(textes(monter())).not.toContain('Mes plans');
   });
 
   it('les trois derniers touchés, dans l’ordre, sur l’accueil même', () => {
@@ -412,8 +418,6 @@ describe('vos plans', () => {
       .map((n) => n.props.accessibilityLabel);
     expect(cartes).toHaveLength(PLANS_A_LACCUEIL);
     expect(cartes).toEqual(['Ouvrir Appartement Dupont', 'Ouvrir Maison Leroy', 'Ouvrir Garage']);
-    // La carte vide s'efface devant les vrais plans.
-    expect(t.root.findAll((n) => n.props?.testID === 'plans-vide')).toHaveLength(0);
   });
 
   it('un appui ouvre le plan', () => {

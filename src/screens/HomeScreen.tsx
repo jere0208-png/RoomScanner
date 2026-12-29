@@ -20,8 +20,8 @@
  *     découvre, et le moulinet est ce qu'on reconnaît d'un coup d'œil. La
  *     marque n'apparaît qu'une fois, là, en noir, et elle « écoute » ;
  *   — MES PLANS : les trois derniers, avec leur vignette, ouverts d'un
- *     appui. Le plan en cours passe en tête. Pour qui n'a encore rien,
- *     une carte dit où ils apparaîtront, et ouvre l'exemple.
+ *     appui. Le plan en cours passe en tête. Pour qui n'a encore rien, la
+ *     section ne paraît pas : l'exemple a déjà sa tuile.
  *
  * Relevé du patron, sur la première version : « ne mets pas la date et le
  * logo en haut, le logo est déjà au centre, évitons la répétition abusive » ;
@@ -62,7 +62,6 @@ import { panne as expliquer } from '../ui/panne';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { PlanThumb, resumeCourtDuScan } from './LibraryScreen';
 import { etatDAttente, useMaintenant } from '../ui/miseDeCote';
-import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
 
 /**
  * « il y a un quart d'heure » plutôt qu'une date.
@@ -380,16 +379,6 @@ export function HomeScreen() {
     return vivants.filter((s) => correspondAuPlan(s, q)).slice(0, 8);
   }, [recents, cherche, suppression.masque]);
 
-  /* L'exemple, en vignette, tant que « Mes plans » est vide — et alors seulement. */
-  const sansPlan = saves.length === 0 && !brouillon;
-  const exemple = useMemo<SavedScan | null>(
-    () =>
-      sansPlan
-        ? { id: 'exemple', name: NOM_EXEMPLE, createdAt: 0, updatedAt: 0, modelPath: null, ...appartementExemple() }
-        : null,
-    [sansPlan],
-  );
-
   const prenom = compte?.prenom?.trim().split(/\s+/)[0];
   const question = questionDuJour({ brouillon: !!brouillon, plans: recents.length });
 
@@ -641,7 +630,7 @@ export function HomeScreen() {
           MES PLANS — les derniers touchés, sur l'accueil même. L'en-tête
           porte la porte de la bibliothèque, avec son compte.
         */}
-        {(saves.length > 0 || brouillon) && (
+        {(recents.length > 0 || brouillon) && (
           <Animated.View style={fadeIn(7)}>
             <View style={styles.sectionLigne}>
               {/* « Mes plans », comme la bibliothèque qu'il ouvre (c'était
@@ -741,40 +730,6 @@ export function HomeScreen() {
             {cherche && montres.length === 0 && (
               <Text style={styles.rien}>Aucun plan ne porte ce nom.</Text>
             )}
-          </Animated.View>
-        )}
-
-        {/*
-          MES PLANS, AVANT LE PREMIER — la place ne reste pas vide : une
-          carte dit ce qui viendra s'y ranger.
-
-          Revue des découvreurs (clair-05) : un cadre en pointillés autour
-          d'un plan en pointillés, c'était une place vide de plus. La carte
-          montre maintenant la vignette de l'exemple, et s'ouvre d'un appui
-          sur lui : à quoi ressemblera un plan rangé ici, et de quoi s'en
-          faire une idée tout de suite.
-        */}
-        {exemple && (
-          <Animated.View style={fadeIn(7)}>
-            <Text style={[styles.sectionTitre, styles.sectionSeule]}>Mes plans</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ouvrir l’exemple"
-              accessibilityHint="Vos plans apparaîtront ici"
-              testID="plans-vide"
-              style={({ pressed }) => [styles.videCarte, pressed && styles.cartePressee]}
-              onPress={voirLExemple}>
-              <View style={styles.videVignette}>
-                <PlanThumb scan={exemple} c={c} />
-              </View>
-              <View style={styles.carteTextes}>
-                <Text style={styles.carteNom}>Ils apparaîtront ici</Text>
-                <Text style={styles.carteMeta}>En attendant, ouvrez l’exemple.</Text>
-              </View>
-              <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d="m9 6 6 6-6 6" stroke={c.inkFaint} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-              </Svg>
-            </Pressable>
           </Animated.View>
         )}
 
@@ -1150,28 +1105,6 @@ const getStyles = themedStyles((c: Palette) => {
     jeterBloc: { alignSelf: 'flex-start', marginTop: 6 },
     jeter: { color: c.inkFaint, fontSize: 12.5, fontWeight: '600' },
     rien: { color: c.inkFaint, fontSize: 14, marginTop: 6 },
-    sectionSeule: { marginTop: 26, marginBottom: 10 },
-    videCarte: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      borderRadius: 20,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: c.lineStrong,
-      paddingVertical: 12,
-      paddingLeft: 10,
-      paddingRight: 14,
-    },
-    videVignette: {
-      width: 78,
-      height: 62,
-      borderRadius: 14,
-      backgroundColor: c.surfaceSunken,
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-    },
     promesse: {
       color: c.inkFaint,
       fontSize: 12,

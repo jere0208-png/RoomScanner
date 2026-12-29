@@ -3,6 +3,8 @@ import { constatsDeChute } from '../geometry/chute';
 import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { planJamaisEnregistre, rangerLeTravail } from '../ui/miseDeCote';
+import { NOM_EXEMPLE } from '../data/exemple';
+import { annoncer } from '../ui/annoncer';
 import { ChoixOuverture } from '../components/ChoixOuverture';
 import {
   ALLEGES_COURANTES,
@@ -369,8 +371,11 @@ export function ResultScreen() {
     application qui pouvait coûter une visite entière.
   */
   const panne = useScanStore((st) => st.panne);
+  /** Une écriture a raté : la consigne dit « touchez Enregistrer », il reste donc là. */
+  const [ecritureRatee, setEcritureRatee] = useState(false);
   useEffect(() => {
     if (!panne) return;
+    setEcritureRatee(true);
     /*
       LA PANNE DIT QUOI FAIRE. Le message brut du système — « NSFileWriteOut
       OfSpaceError » et ses cousins — n'apprenait rien à personne. Il est
@@ -451,6 +456,8 @@ export function ResultScreen() {
   const renameCurrent = useScanStore((s) => s.renameCurrent);
   const saveAsCopy = useScanStore((s) => s.saveAsCopy);
   const dirty = useScanStore((s) => s.dirty);
+  /** L'exemple, jamais gardé : `enregistrerAuto` le laisse de côté, exprès. */
+  const exempleOuvert = useScanStore((s) => !s.currentSaveId && s.scanName === NOM_EXEMPLE);
   const commitCurrent = useScanStore((s) => s.commitCurrent);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -1825,7 +1832,7 @@ export function ResultScreen() {
     */
     let empreinte: unknown[] = [];
     let premiereAttente = 0;
-    const desabonner = useScanStore.subscribe((st) => {
+    const suivre = (st: ReturnType<typeof useScanStore.getState>) => {
       if (!st.dirty) return;
       // En mode Électricité, seul le plan NEUF s'enregistre seul : la
       // retouche d'un plan client attend la décision de l'électricien.
@@ -1842,7 +1849,11 @@ export function ResultScreen() {
         minuterie = null;
         useScanStore.getState().enregistrerAuto();
       }, reste);
-    });
+    };
+    // Ouvert déjà modifié (relevé repris, retour de l'export, plan papier lu) :
+    // l'attente part tout de suite, sans qu'il faille toucher le plan.
+    suivre(useScanStore.getState());
+    const desabonner = useScanStore.subscribe(suivre);
     return () => {
       desabonner();
       if (minuterie) clearTimeout(minuterie);
@@ -2480,6 +2491,14 @@ export function ResultScreen() {
     poserDans(item, possibles[0] ?? salles[0] ?? null);
   };
 
+  /*
+    CE PLAN S'ENREGISTRE-T-IL SEUL ? Alors pas de bouton : il clignotait une
+    seconde et demie à chaque geste. Il reste là où lui seul enregistre : la
+    retouche d'un plan client (mode Électricité), l'exemple, et après une
+    écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
+  */
+  const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
+
   /**
    * « Dernière MAJ » : la date d'enregistrement du scan ouvert.
    *
@@ -2494,7 +2513,7 @@ export function ResultScreen() {
       // Revue « Paul » : « non enregistrées » alors que le plan s'enregistre
       // tout seul — il croyait devoir faire quelque chose. Quand
       // l'enregistrement automatique s'en charge, on le dit.
-      if (!modeElec || planJamaisEnregistre()) return 'Enregistrement automatique…';
+      if (sEnregistreSeul) return 'Enregistrement automatique…';
       return planOuvertALaCorbeille !== false
         ? 'Plan non enregistré'
         : 'Modifications non enregistrées';
@@ -3936,26 +3955,31 @@ export function ResultScreen() {
    * bouton de rotation, pour gagner du temps »).
    */
   const retirerLeMur = (wallId: string) => {
-    const retirer = () => {
-      removeWall(wallId);
-      setSelectedWallId(null);
-      // Revue « Paul » : retiré d'un appui, dans la rangée où
-      // l'on cherche autre chose. On propose de revenir.
-      astuce('Mur retiré.', {
-        icone: 'undo',
-        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
-      });
-    };
-    // Le particulier confirme : un mur entier part d'un appui
-    // sur une poubelle de 34 points (revue « Paul »).
-    if (modeElec) {
-      retirer();
-      return;
-    }
-    alerte('Retirer ce mur ?', 'Ses portes et fenêtres partent avec lui. « Annuler » le fera revenir.', [
-      { label: 'Garder' },
-      { label: 'Retirer', onPress: retirer },
-    ]);
+    const avant = useScanStore.getState();
+    removeWall(wallId);
+    setSelectedWallId(null);
+    // Pas de question (demande du patron : alléger) : le mur revient d'un
+    // appui. Revue « Paul » : ce qui part avec lui se dit, tout de suite.
+    const st = useScanStore.getState();
+    const partis = [
+      [avant.openings.length - st.openings.length, 'ouverture'] as const,
+      // Hors électricité, les appareils ne se voient pas : on n'en parle pas.
+      [modeElec ? avant.fixtures.length - st.fixtures.length : 0, 'appareil'] as const,
+    ]
+      .filter(([n]) => n > 0)
+      .map(([n, mot]) => pluriel(n, mot));
+    direRetire(partis.length > 0 ? `Mur retiré, avec ${partis.join(' et ')}.` : 'Mur retiré.');
+  };
+
+  /** « … retiré · Annuler » : à l'écran et à VoiceOver ; le dernier remplace le précédent. */
+  const direRetire = (texte: string) => {
+    astuce(texte, {
+      icone: 'undo',
+      // Avec les retours en arrière : « Annulé : … » le remplace.
+      famille: 'historique',
+      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
+    annoncer(`${texte} Annuler disponible.`);
   };
 
   const promptWallHeight = (wallId: string) => {
@@ -5021,13 +5045,6 @@ export function ResultScreen() {
                         },
                       ]
                     : []),
-                  {
-                    section: 'Version',
-                    label: 'Nouveau scan',
-                    // Le scanner est déjà à « Scanner une autre pièce ».
-                    icon: 'nouveau' as const,
-                    onPress: nouveauScan,
-                  },
                 ],
               });
 
@@ -5858,7 +5875,7 @@ export function ResultScreen() {
           ancrage, posé au-dessus des deux piles — celle des commandes et
           celle des calques —, dont on mesure les hauteurs.
         */}
-        {!capturing && dirty && (
+        {!capturing && dirty && (!sEnregistreSeul || ecritureRatee) && (
           <View
             style={[
               styles.editAnchor,
@@ -6653,24 +6670,22 @@ export function ResultScreen() {
                 .getState()
                 .deplacerMeubles(meublesChoisis, (dx * c - dy * s) * PAS, (dx * s + dy * c) * PAS, { ranger: true });
             }}
-            onRetirer={() =>
-              alerte(
-                `Retirer ${pluriel(meublesChoisis.length, 'meuble')} ?`,
-                'Un seul « Annuler » les rendra tous.',
-                [
-                  { label: 'Garder' },
-                  {
-                    label: 'Retirer',
-                    danger: true,
-                    onPress: () => {
-                      useScanStore.getState().retirerLesMeubles(meublesChoisis);
-                      setMeublesChoisis(null);
-                      haptic('succes');
-                    },
-                  },
-                ],
-              )
-            }
+            onRetirer={() => {
+              const n = meublesChoisis.length;
+              const retirer = () => {
+                useScanStore.getState().retirerLesMeubles(meublesChoisis);
+                setMeublesChoisis(null);
+                haptic('succes');
+                direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}.`);
+              };
+              // Un meuble verrouillé ne part pas sans qu'on le dise.
+              const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
+              if (v === 0) return retirer();
+              alerte(`Retirer ${pluriel(n, 'meuble')} ?`, `Dont ${pluriel(v, 'verrouillé')}.`, [
+                { label: 'Garder' },
+                { label: 'Retirer', danger: true, onPress: retirer },
+              ]);
+            }}
             onTerminer={() => setMeublesChoisis(null)}
           />
         )}

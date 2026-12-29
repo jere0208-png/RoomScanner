@@ -31,7 +31,6 @@ import type { Visee } from '../src/geometry/traceMurs';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { RetourGlisse } from '../src/components/RetourGlisse';
 import { ActionSheet } from '../src/components/Sheet';
-import { useAlerte } from '../src/ui/alerte';
 import { rangerLeTravail } from '../src/ui/miseDeCote';
 
 const st = () => useScanStore.getState();
@@ -122,15 +121,6 @@ describe('quitter le plan pendant un tracé', () => {
     partir(() => t.root.findAllByType(RetourGlisse)[0].props.onRetour());
     expect(st().saves).toHaveLength(1);
     expect(st().walls).toHaveLength(2);
-  });
-
-  it('« Nouveau scan » range le tracé avant de repartir de zéro', () => {
-    const t = tracerSurPlanVierge();
-    choisir(t, 'Nouveau scan');
-    const scanner = useAlerte.getState().courante!.actions!.find((a) => a.label === 'Scanner')!;
-    partir(() => scanner.onPress!());
-    expect(st().saves).toHaveLength(1);
-    expect(st().saves[0].walls).toHaveLength(2);
   });
 
   it('un seul coin ne crée rien', () => {

@@ -244,14 +244,16 @@ function Tuile({
   s: Styles;
 }) {
   const vu = useCompteur(valeur, 800, delai, actif);
+  // Le compteur monte en nombres ronds ; arrivé, il montre la valeur exacte.
+  const exact = String(valeur).replace('.', ',');
   return (
-    <View style={[s.tuile, { height: hauteur }]} accessibilityLabel={`${valeur} ${libelle}`}>
+    <View style={[s.tuile, { height: hauteur }]} accessibilityLabel={`${exact} ${libelle}`}>
       <View style={[s.tuileIcone, { backgroundColor: `${teinte}1F` }]}>
         <Icone nom={icone} taille={18} teinte={teinte} />
       </View>
       <View style={base.flexe}>
-        <Text style={s.tuileValeur} numberOfLines={1}>
-          {vu}
+        <Text style={s.tuileValeur} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {vu === Math.round(valeur) ? exact : vu}
         </Text>
         <Text style={s.tuileLibelle} numberOfLines={1}>
           {libelle}
@@ -369,7 +371,8 @@ export function BilanDuReleveCarte({
 
   const chiffres: [number, string, IconeSolaire, string][] = [
     [bilan.pieces, bilan.pieces > 1 ? 'pièces' : 'pièce', 'rooms', c.blue],
-    [bilan.surface, 'm²', 'surface', '#7C5CFF'],
+    // Au dixième, comme l'en-tête du plan (revue « Yasmine »).
+    [bilan.surfaceAuDixieme ?? bilan.surface, 'm²', 'surface', '#7C5CFF'],
     [bilan.murs, 'murs', 'murs', c.inkSoft],
     [bilan.portes, bilan.portes > 1 ? 'portes' : 'porte', 'ouvertures', c.amber],
     [bilan.fenetres, bilan.fenetres > 1 ? 'fenêtres' : 'fenêtre', 'volets', c.sky],
@@ -436,9 +439,6 @@ export function BilanDuReleveCarte({
                 {bilan.mention}
               </Text>
               <Etoiles n={bilan.etoiles} actif={actif} taille={entre(k, 24, 30)} />
-              <Text style={s.resume} numberOfLines={1}>
-                {`${bilan.pieces} pièce${bilan.pieces > 1 ? 's' : ''} · ${String(bilan.surfaceAuDixieme ?? bilan.surface).replace('.', ',')} m²`}
-              </Text>
               {/* Ce qu'un passage de plus a apporté, par différence de totaux. */}
               {!!bilan.apport && (
                 <Text style={s.resume} numberOfLines={1}>

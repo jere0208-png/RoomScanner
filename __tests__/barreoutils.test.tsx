@@ -34,6 +34,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { Toolbar2D } from '../src/screens/result/ResultToolbar';
 import { PILL_CELL_H, PILL_GAP } from '../src/components/ToolPill';
 import { useScanStore } from '../src/store/scanStore';
+import { NOM_EXEMPLE } from '../src/data/exemple';
 import { light } from '../src/theme';
 import {
   SNAPSHOT_FIXTURES,
@@ -62,7 +63,8 @@ function monter(dirty = false) {
     useScanStore.getState().reset();
     useScanStore.setState({
       screen: 'result',
-      scanName: 'Chantier',
+      // « Enregistrer » ne reste que là où lui seul enregistre : l'exemple en est.
+      scanName: dirty ? NOM_EXEMPLE : 'Chantier',
       walls: SNAPSHOT_WALLS,
       openings: SNAPSHOT_OPENINGS,
       objects: SNAPSHOT_OBJECTS,

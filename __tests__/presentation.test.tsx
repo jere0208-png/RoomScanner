@@ -403,8 +403,8 @@ describe('l’écran du scan, refondu', () => {
     // Le menu regroupé (revue des « découvreurs ») : « Ajouter une pièce »,
     // puis la façon — scanner ou dessiner — dans une seconde feuille.
     expect(textes(tree)).toContain('Ajouter une pièce');
-    // « Nouveau scan » y reste, mais il a quitté le pied de page.
-    expect(textes(tree)).toContain('Nouveau scan');
+    // « Nouveau scan » n'y est plus : un scan se lance de l'accueil.
+    expect(textes(tree)).not.toContain('Nouveau scan');
   });
 });
 

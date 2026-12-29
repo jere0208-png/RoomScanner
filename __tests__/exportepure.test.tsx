@@ -133,13 +133,15 @@ describe('ce qui est coché d’office', () => {
 });
 
 describe('les mots', () => {
-  it('« Liste d’achats », du titre au renvoi vers ses réglages', () => {
+  it('« Liste d’achats », et rien qui renvoie ailleurs', () => {
     const t = monter(false);
     const lu = textes(t);
     expect(lu).toContain('Liste d’achats');
     expect(lu).not.toMatch(/Ce qu’il faut acheter/);
     expect(lu).not.toMatch(/« Travaux »/);
-    expect(lu).toMatch(/réglages de la « Liste d’achats »/);
+    expect(lu).not.toMatch(/aux réglages de/);
+    // Une carte sans interrupteur n'avait rien à régler.
+    expect(lu).not.toMatch(/Toujours inclus/);
   });
 
   it('« Débloquer le PDF », jamais « Déflouter »', () => {

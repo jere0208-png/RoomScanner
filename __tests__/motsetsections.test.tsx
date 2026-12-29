@@ -68,7 +68,7 @@ describe('le menu du plan', () => {
     // de section (deux choix, un seul bloc).
     const HORS = ['Jeter', 'Activer', 'Annuler', 'Scanner une autre pièce', 'Dessiner une pièce à la main'];
     const labels = [...bloc.matchAll(/^\s*label: '([^']+)'/gm)].map((m) => m[1]).filter((l) => !HORS.includes(l));
-    expect(labels.length).toBeGreaterThanOrEqual(14);
+    expect(labels.length).toBeGreaterThanOrEqual(13);
     expect(entrees.map((e) => e.label).sort()).toEqual([...labels].sort());
     expect([...new Set(entrees.map((e) => e.section))]).toEqual([
       // Relevé « senior » : l'export, nommé, ouvre le menu.
@@ -81,9 +81,11 @@ describe('le menu du plan', () => {
       'Modifier',
       'Version',
     ]);
-    for (const l of ['Ajouter une pièce', 'Ajouter un niveau', 'Scanner un étage', 'Dessiner un étage', 'Scanner un sous-sol', 'Dessiner un sous-sol', 'Nouveau scan']) {
+    for (const l of ['Ajouter une pièce', 'Ajouter un niveau', 'Scanner un étage', 'Dessiner un étage', 'Scanner un sous-sol', 'Dessiner un sous-sol']) {
       expect(labels).toContain(l);
     }
+    // L'accueil le fait en moins d'appuis (demande du patron : alléger).
+    expect(labels).not.toContain('Nouveau scan');
     expect(labels).not.toContain('Décorer');
     expect(labels).not.toContain('Placer prises et interrupteurs');
   });
