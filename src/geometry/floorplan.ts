@@ -5133,7 +5133,26 @@ export function anglesRemarquables(walls: WallSeg[], sauf?: string): number[] {
   return crans;
 }
 
+/** Deux bouts plus proches que ça (m) sont le même coin, retour de cloison ou pas. */
+const COIN_SERRE = 0.03;
+
 export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
+  /*
+    D'ABORD LES BOUTS QUI SE TOUCHENT PRESQUE, ENSUITE LES AUTRES. Un
+    décroché de 6 à 16 cm — une gaine, un doublage arrêté — n'est respecté
+    (voir plus bas, « deux coins reliés par un mur ») que si ses bouts
+    coïncident au dixième de millimètre. Un relevé les rend à 1 mm près : le
+    retour ne se reconnaissait plus, ses deux coins se soudaient en un seul,
+    et le décroché disparaissait du plan. Une première passe à 3 cm réunit
+    chaque coin avec lui-même ; la passe large voit alors le retour.
+
+    Elle ne fait que ça : ni jonction en T (la portée d'un T se juge à la
+    vraie tolérance), ni retouche d'un coin déjà joint — le recalculer le
+    décalait au dernier bit, et des murs alignés ne l'étaient plus tout à
+    fait (une cloison du T3 se cotait à l'axe, voir le banc `fiabilitescan`).
+  */
+  const serre = tol <= COIN_SERRE;
+  if (!serre) walls = weldCorners(walls, COIN_SERRE);
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
   const points: { wall: WallSeg; end: 'a' | 'b' }[] = [];
   for (const w of out) {
@@ -5196,6 +5215,8 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
         }
       }
     }
+    // Déjà joint : la passe serrée n'y touche pas, même au dernier bit.
+    if (serre && cluster.every((k) => memePoint(points[k].wall[points[k].end], pi))) continue;
     if (cluster.length > 1) {
       let cx =
         cluster.reduce((s, k) => s + points[k].wall[points[k].end].x, 0) /
@@ -5265,6 +5286,8 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
       }
     }
   }
+
+  if (serre) return out;
 
   // Jonctions en T : extrémité libre posée sur le flanc d'un autre mur.
   const teeTol = tol * 1.6;
