@@ -733,7 +733,7 @@ export const HEIGHT_RULES: Partial<
 const PLAN_TRAVAIL = 0.9;
 
 /** Une prise posée pour UN appareil (sigle FRI, MI, H…) : pas un socle d'usage. */
-const priseDAppareil = (f: { kind: FixtureKind; usage?: string }) =>
+export const priseDAppareil = (f: { kind: FixtureKind; usage?: string }) =>
   !!f.usage && (f.kind === 'prise' || f.kind === 'prise2' || f.kind === 'prise3');
 
 /** Les gros appareils qui veulent leur circuit à eux, en 2,5 mm² sous 20 A. */
@@ -912,9 +912,11 @@ export function avancementDesPieces(
     const req = requirementFor(roomUse(piece.name, piece.kind), piece.area);
     if (req.socles === 0) continue;
     // Un socle double compte pour deux : la règle du métier, celle que le
-    // contrôle et le devis appliquent déjà (`socketsOf`).
+    // contrôle et le devis appliquent déjà (`socketsOf`). La prise d'un
+    // appareil (réfrigérateur, hotte) n'en est pas un : comptée ici et pas au
+    // contrôle, elle affichait « 7/6 » devant une pièce à six socles.
     const poses = fixtures.reduce(
-      (n, f) => n + (pose.get(f.id) === piece.id ? socketsOf(f.kind) : 0),
+      (n, f) => n + (pose.get(f.id) === piece.id && !priseDAppareil(f) ? socketsOf(f.kind) : 0),
       0,
     );
     out.set(piece.id, {
@@ -1003,6 +1005,22 @@ export function volumesDesAppareils(
   return out;
 }
 
+/**
+ * LES PIÈCES ÉQUIPÉES EN CUISINE — revue « Gérard » : ce que l'appelant sait
+ * des meubles (`equipeeCuisine`), et la pièce devant chaque plaque ou évier
+ * relevé au mur (`plansDeTravailParMur`). Le contrôle et « Face au mur » lisent
+ * la même réponse : l'un réclamait ce que l'autre déclarait hors cuisine.
+ */
+export function piecesEquipees(rooms: RoomInput[], worktops?: Map<string, PlansDuMur>): Set<string> {
+  const equipees = new Set(rooms.filter((r) => r.equipeeCuisine).map((r) => r.id));
+  for (const p of [...(worktops?.values() ?? [])].flatMap(facesEquipees).flatMap((e) => e.plans)) {
+    if (!p.nature || !p.ici) continue;
+    const piece = rooms.find((r) => (r.outline?.length ?? 0) >= 3 && pointInPolygon(p.ici!, r.outline!));
+    if (piece) equipees.add(piece.id);
+  }
+  return equipees;
+}
+
 export function checkElectrical(
   rooms: RoomInput[],
   fixtures: Fixture[],
@@ -1050,17 +1068,7 @@ export function checkElectrical(
   }
   const roomOfFixture = (f: Fixture): string | undefined =>
     placement?.get(f.id) ?? roomOfWall.get(f.wallId)?.[0];
-  /*
-    LES PIÈCES ÉQUIPÉES EN CUISINE — revue « Gérard » : ce que l'appelant
-    sait des meubles (`equipeeCuisine`), et la pièce devant chaque plaque ou
-    évier relevé au mur (`plansDeTravailParMur`).
-  */
-  const equipees = new Set(rooms.filter((r) => r.equipeeCuisine).map((r) => r.id));
-  for (const p of [...(worktops?.values() ?? [])].flatMap(facesEquipees).flatMap((e) => e.plans)) {
-    if (!p.nature || !p.ici) continue;
-    const piece = rooms.find((r) => (r.outline?.length ?? 0) >= 3 && pointInPolygon(p.ici!, r.outline!));
-    if (piece) equipees.add(piece.id);
-  }
+  const equipees = piecesEquipees(rooms, worktops);
   const cuisineIci = (r: RoomInput) => estCuisine(r.name, r.kind, equipees.has(r.id));
 
   // -------------------------------------------------- hauteurs de pose
@@ -1423,6 +1431,10 @@ export function checkElectrical(
       regle:
         'Une prise de communication au minimum par pièce principale, et ' +
         'jamais moins de deux dans le logement.',
+      // Sans pièce : le constat vaut pour le logement, et c'est ce qui le dit
+      // une seule fois dans une maison à étages (`constatsDuLogement`). La
+      // pose choisit la pièce elle-même.
+      fix: { type: 'poser', kind: 'rj45', label: 'Poser RJ45' },
     });
   }
   /**
@@ -1599,6 +1611,43 @@ export function checkElectrical(
         fix: { type: 'poser', kind: 'inter', label: 'Poser l’interrupteur' },
       });
     }
+  }
+
+  /**
+   * UN VA-ET-VIENT ET UN INTERRUPTEUR SIMPLE — relier deux commandes à un
+   * point, c'est vouloir un va-et-vient ; avec un interrupteur simple dedans,
+   * il ne marche pas. On laisse relier (l'électricien changera peut-être
+   * l'appareil), et on le dit : rien ne le signalait avant la pose. Comme pour
+   * les navettes (`planCircuits`), ni l'interrupteur général, qui coupe tout,
+   * ni le poussoir, qui commande un télérupteur, ne comptent ici.
+   */
+  const commandesParId = new Map(
+    fixtures
+      .filter((f) => COMMANDES_MURALES.includes(f.kind) && f.kind !== 'interGeneral' && f.kind !== 'poussoir')
+      .map((f) => [f.id, f]),
+  );
+  const dejaDites = new Set<string>();
+  for (const p of [
+    ...ceiling.map((c) => ({ roomId: c.roomId as string | undefined, commands: c.commands })),
+    ...fixtures.filter((f) => f.kind === 'applique').map((f) => ({ roomId: roomOfFixture(f), commands: f.commands })),
+  ]) {
+    const siennes = [...new Set(p.commands ?? [])].map((id) => commandesParId.get(id)).filter((f): f is Fixture => !!f);
+    const simple = siennes.find((f) => f.kind === 'inter');
+    // Une fois par pièce : six spots sur les mêmes commandes, c'est un seul câblage.
+    if (siennes.length < 2 || !simple || dejaDites.has(p.roomId ?? '')) continue;
+    dejaDites.add(p.roomId ?? '');
+    const piece = rooms.find((r) => r.id === p.roomId);
+    out.push({
+      code: 'eclairage',
+      roomId: piece?.id,
+      fixtureId: simple.id,
+      severity: 'info',
+      message: `${piece ? piece.name || USE_LABEL[roomUse(piece.name, piece.kind)] : 'Éclairage'} : interrupteur simple dans un va-et-vient`,
+      regle:
+        'Un point commandé de deux endroits demande un va-et-vient à chaque ' +
+        'commande. Remplacez l’interrupteur simple par un va-et-vient, ou ' +
+        'détachez-le du point.',
+    });
   }
 
   /**
