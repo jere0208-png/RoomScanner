@@ -4261,6 +4261,9 @@ export function ResultScreen() {
       walls.length > 0 ? 118 : 0,
       // « Sur la table » : l'icône, le mot et les marges (« RA » tenait en 66).
       walls.length > 0 && tab === '3d' ? 130 : 0,
+      // « Vue de dessus » : oubliée ici, la rangée arrivait en 3D trop longue
+      // et se resserrait sous les yeux, un cran par mesure.
+      walls.length > 0 && tab === '3d' ? 146 : 0,
       70,
     ].filter((l) => l > 0);
     const total = largeurs.reduce((t, l) => t + l, 0) + 8 * (largeurs.length - 1);
@@ -4283,6 +4286,7 @@ export function ResultScreen() {
         walls.length > 0 && tab === '2d' ? 34 : 0,
         walls.length > 0 ? 118 : 0,
         walls.length > 0 && tab === '3d' ? 130 : 0,
+        walls.length > 0 && tab === '3d' ? 146 : 0,
         70,
       ].filter((l) => l > 0);
       const total = largeurs.reduce((t, l) => t + l, 0) + 8 * (largeurs.length - 1);
