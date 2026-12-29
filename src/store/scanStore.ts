@@ -1689,7 +1689,9 @@ function migrateSave(entree: SavedScan): SavedScan {
   }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
   if (s.fixtures !== fixtures) s = { ...s, fixtures };
-  if (!Array.isArray(s.rooms) || s.rooms.length === 0) {
+  // Un plan d'aujourd'hui peut n'avoir AUCUNE pièce (des murs tracés, pas
+  // encore refermés) : lui en inventer une, sans nom, l'ajoutait au métré.
+  if (!Array.isArray(s.rooms) || (s.rooms.length === 0 && !aJour)) {
     s = {
       ...s,
       rooms: [
@@ -1706,6 +1708,11 @@ function migrateSave(entree: SavedScan): SavedScan {
 }
 
 /**
+  if (!aJour && s.objects.length >= 2) {
+    // Les meubles d'un vieux relevé se désenchevêtrent une fois, ici.
+    const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
+    if (objects !== s.objects) s = { ...s, objects };
+  }
  * L'ancienne clé : TOUTE la bibliothèque dans une seule chaîne JSON.
  *
  * Elle n'est plus écrite, seulement lue une dernière fois pour reprendre les
@@ -13422,11 +13429,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           UN BROUILLON INCOMPLET SE REPREND QUAND MÊME — relevé
           « bug-données » : seul `walls` est vérifié à la lecture, et un
           brouillon écrit sans meubles ni plafond (version d'avant, écriture
-          coupée) faisait lever « Reprendre » sur `separerLeMobilier`. Ce
-          qui manque repart vide.
+          coupée) faisait lever « Reprendre ». Ce qui manque repart vide.
+
+          ET LES MEUBLES REVIENNENT OÙ ON LES A LAISSÉS : le scan les a déjà
+          désenchevêtrés, une reprise ne déplace rien.
         */
         openings: b.openings ?? [],
-        objects: separerLeMobilier(b.objects ?? [], b.rooms ?? []),
+        objects: b.objects ?? [],
         rooms: b.rooms ?? [],
         fixtures: b.fixtures ?? [],
         ceiling: b.ceiling ?? [],
@@ -13713,9 +13722,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         modifications » y ramène.
       */
       const enAttente = !!found.retouche || !!found.supprimeLe;
-      const save = migrateSave(
-        found.retouche ? { ...found, ...found.retouche.plan } : found,
-      );
+      /*
+        CE QUI EST EN MÉMOIRE EST DÉJÀ À JOUR (voir `ecrirePlans`, qui
+        l'estampille sur le disque) : chargé, il a été migré ; fait ici, il est
+        à son format. Sans la marque, chaque réouverture dans la même session
+        rejouait les migrations des vieux plans : la porte qu'on venait de
+        poser reculait de sept centimètres, et revenait au lancement suivant.
+      */
+      const save = migrateSave({
+        ...found,
+        ...(found.retouche ? found.retouche.plan : null),
+        schema: Math.max(Number.isFinite(found.schema) ? (found.schema as number) : 0, SCHEMA_PLAN),
+      });
       set({
         modelPath: save.modelPath,
         scanName: save.name,
@@ -13732,7 +13750,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // affiché ; le plan s'ouvrait sur un étage vide, « Aucun mur détecté ».
         niveauCourant: niveauDeDepart(save.walls),
         openings: save.openings,
-        objects: separerLeMobilier(save.objects, save.rooms),
+        // TEL QU'ON L'A LAISSÉ : désenchevêtrer est l'affaire du scan (et de la
+        // migration des vieux plans). À chaque ouverture, un meuble posé
+        // exprès contre un autre se déplaçait tout seul.
+        objects: save.objects,
         fixtures: save.fixtures ?? [],
         photos: save.photos ?? [],
         ceiling: save.ceiling ?? [],
