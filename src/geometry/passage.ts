@@ -129,14 +129,37 @@ function chevauchent(p: Pt[], q: Pt[]): boolean {
   return true;
 }
 
+/** De l'autre côté du battant : ce qu'il faut de libre pour entrer. */
+const RECUL_DERRIERE = 0.4;
+/** Un meuble qui mord d'un doigt sur le tableau n'empêche pas de passer. */
+const MORSURE = 0.1;
+
+/** Le pas de la porte, du côté où le vantail ne bat pas. */
+function derriereLaPorte(b: Battant): Pt[] | null {
+  const L = Math.hypot(b.ferme.x - b.pivot.x, b.ferme.z - b.pivot.z);
+  if (L <= 2 * MORSURE) return null;
+  const u = { x: (b.ferme.x - b.pivot.x) / L, z: (b.ferme.z - b.pivot.z) / L };
+  const n = { x: (b.pivot.x - b.ouvert.x) / b.r, z: (b.pivot.z - b.ouvert.z) / b.r };
+  const en = (k: number, d: number): Pt => ({ x: b.pivot.x + u.x * k + n.x * d, z: b.pivot.z + u.z * k + n.z * d });
+  return [en(MORSURE, 0), en(L - MORSURE, 0), en(L - MORSURE, RECUL_DERRIERE), en(MORSURE, RECUL_DERRIERE)];
+}
+
+/** Ce meuble est-il dans la course du vantail, ou seulement en travers du passage ? */
+export function dansLeBattant(battants: Battant[], porteId: string, o: ObjectData): boolean {
+  return battants.some((b) => b.id === porteId && chevauchent(quartDeCercle(b), emprise(o)));
+}
+
 /** Sous ce seuil, un « meuble » est un tapis : le vantail passe dessus. */
 const AU_RAS_DU_SOL = 0.05;
 /** Au-dessus, il est plus haut qu'un vantail : la porte passe dessous. */
 const AU_DESSUS_DE_LA_PORTE = 2.05;
 
 /**
- * Les meubles qui heurtent le battant de chaque porte : identifiant de la
- * porte → identifiants des meubles, dans l'ordre du plan.
+ * Les meubles qui heurtent le battant de chaque porte, OU QUI SE DRESSENT
+ * DERRIÈRE : identifiant de la porte → identifiants des meubles, dans l'ordre
+ * du plan. Derrière aussi, parce qu'un lit poussé contre la porte de la
+ * chambre, côté où elle ne bat pas, la condamne tout autant — et le plan
+ * disait que tout allait bien (revue « novice »).
  */
 export function meublesQuiBloquent(
   battants: Battant[],
@@ -155,9 +178,10 @@ export function meublesQuiBloquent(
   });
   if (pleins.length === 0) return out;
   for (const b of battants) {
-    const zone = quartDeCercle(b);
-    const heurtes = pleins.filter((o) => chevauchent(zone, emprise(o))).map((o) => o.id);
-    if (heurtes.length > 0) out.set(b.id, heurtes);
+    const zones = [quartDeCercle(b), derriereLaPorte(b)];
+    const heurtes = pleins.filter((o) => zones.some((z) => z && chevauchent(z, emprise(o)))).map((o) => o.id);
+    // Deux vantaux, une seule porte : le second ne doit pas effacer le premier.
+    if (heurtes.length > 0) out.set(b.id, [...new Set([...(out.get(b.id) ?? []), ...heurtes])]);
   }
   return out;
 }

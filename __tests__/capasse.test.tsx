@@ -23,7 +23,7 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { ObjectData } from 'react-native-room-scan';
 import { appartementExemple } from '../src/data/exemple';
-import { battantsDesPortes, meublesQuiBloquent, passageDuMeuble } from '../src/geometry/passage';
+import { battantsDesPortes, dansLeBattant, meublesQuiBloquent, passageDuMeuble } from '../src/geometry/passage';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { ObjectBar } from '../src/components/ObjectBar';
 import { getStyles } from '../src/screens/result/styles';
@@ -81,6 +81,16 @@ describe('un meuble qui bloque une porte', () => {
     const loin = meuble('c2', 'storage', 3, 1.4, 0.6, 0.4, 0.9);
     const bloques = meublesQuiBloquent(battants, [dedans, loin]);
     expect(bloques.get('p')).toEqual(['c1']);
+  });
+
+  it('un lit derrière la porte, côté où elle ne bat pas, la bloque aussi ; à côté ou en retrait, non', () => {
+    const lit = meuble('l', 'bed', -0.9, 1.4, 1.66, 2.09, 1);
+    expect(meublesQuiBloquent(battants, [lit]).get('p')).toEqual(['l']);
+    expect(dansLeBattant(battants, 'p', lit)).toBe(false);
+    // Une armoire dont l'angle mord le tableau de cinq centimètres.
+    const aCote = meuble('a', 'storage', -0.35, 0.55, 0.58, 1, 2);
+    const enRetrait = meuble('r', 'storage', -0.8, 1.4, 0.6, 0.6, 0.9);
+    expect(meublesQuiBloquent(battants, [aCote, enRetrait]).size).toBe(0);
   });
 
   it('un tapis, au ras du sol, ne bloque rien ; une étagère au-dessus de la porte non plus', () => {

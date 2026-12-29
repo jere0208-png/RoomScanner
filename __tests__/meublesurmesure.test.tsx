@@ -18,7 +18,7 @@ import { TextInput } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { nomDuMeuble } from '../src/components/DecorSheet';
-import { SUR_MESURE, type CatalogItem } from '../src/geometry/catalogue';
+import { SUR_MESURE, natureSurMesure, type CatalogItem } from '../src/geometry/catalogue';
 import { useScanStore } from '../src/store/scanStore';
 import type { WallSeg } from '../src/geometry/floorplan';
 
@@ -62,9 +62,35 @@ describe('dans le catalogue', () => {
     act(() => champ(t, 'Largeur (cm)').props.onChangeText('0'));
     act(() => champ(t, 'Profondeur (cm)').props.onChangeText('35'));
     act(() => champ(t, 'Hauteur (cm)').props.onChangeText('abc'));
-    const bouton = t.root.findAll((n) => n.props?.accessibilityLabel === 'Poser le meuble sur mesure')[0];
-    expect(bouton.props.disabled).toBe(true);
+    act(() => appui(t, 'Poser le meuble sur mesure').props.onPress());
     expect(poses).toHaveLength(0);
+  });
+
+  it('une cote oubliée : « Poser » y met le curseur au lieu de se taire', () => {
+    const poses: CatalogItem[] = [];
+    const t = feuille((i) => poses.push(i));
+    act(() => appui(t, 'Meuble sur mesure').props.onPress());
+    act(() => champ(t, 'Largeur (cm)').props.onChangeText('230'));
+    act(() => champ(t, 'Profondeur (cm)').props.onChangeText('100'));
+    const focus = champ(t, 'Hauteur (cm)').instance.focus as jest.Mock;
+    focus.mockClear();
+    act(() => appui(t, 'Poser le meuble sur mesure').props.onPress());
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(poses).toHaveLength(0);
+  });
+
+  it.each([
+    ['Canapé', 'sofa'],
+    ['Mon grand canapé-lit', 'sofa'],
+    ['Fauteuil de mamie', 'chair'],
+    ['Lit de Léo', 'bed'],
+    ['Table de ferme', 'table'],
+    ['Table de chevet', 'storage'],
+    ['Bibliothèque du bureau', 'storage'],
+    ['Litière', 'storage'],
+    ['', 'storage'],
+  ])('« %s » se range en %s', (nom, category) => {
+    expect(natureSurMesure(nom).category).toBe(category);
   });
 
   it('sans nom, il s’appelle « Meuble sur mesure »', () => {

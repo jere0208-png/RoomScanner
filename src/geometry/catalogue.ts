@@ -52,6 +52,29 @@ export interface CatalogFamily {
  */
 export const SUR_MESURE = 'sur-mesure';
 
+/**
+ * CE QU'EST UN MEUBLE SUR MESURE, D'APRÈS SON NOM — revue « novice » : un
+ * « Canapé » à ses cotes était rangé parmi les placards. Il s'y dessinait, et
+ * surtout il passait toujours la porte : un placard se livre en kit, un
+ * canapé non. On ne lit que le mot de tête (« bibliothèque du bureau » reste
+ * un rangement) ; sans mot connu, un rangement, comme avant.
+ */
+export function natureSurMesure(nom: string): Pick<CatalogItem, 'category' | 'matiere'> {
+  const mots = nom
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[’']/g, ' ')
+    .trim()
+    .replace(/^((mon|ma|mes|notre|le|la|l|un|une|petite?|grande?|gros(se)?|vieux|vieille|nouveau|nouvelle|future?) )+/, '');
+  if (/^(canape|sofa|clic|convertible|banquette|meridienne)\b/.test(mots)) return { category: 'sofa', matiere: 'tissu' };
+  if (/^fauteuil\b/.test(mots)) return { category: 'chair', matiere: 'tissu' };
+  if (/^(chaise|tabouret|banc)s?\b/.test(mots)) return { category: 'chair', matiere: 'bois' };
+  if (/^(lit|sommier|matelas)s?\b/.test(mots)) return { category: 'bed', matiere: 'bois' };
+  if (/^(table|bureau)\b(?! de (chevet|nuit))/.test(mots)) return { category: 'table', matiere: 'bois' };
+  return { category: 'storage', matiere: 'bois' };
+}
+
 export const CATALOGUE: CatalogFamily[] = [
   /*
     LE CATALOGUE MAISON — relevé du patron : « enlève les mobiliers aux

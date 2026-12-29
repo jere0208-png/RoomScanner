@@ -69,6 +69,9 @@ it('le meuble dit son nom, la carte sa pièce, et un appui y mène', () => {
   expect(c.message).not.toContain('rangement');
   expect(c.roomId).toBe('chambre');
   act(() => t.root.findByType(DiagnosticSheet).props.onGoToIssue(c));
-  expect(t.root.findAllByType(FloorplanEditor)[0].props.selectedRoomId).toBe('chambre');
+  // Le meuble à décaler, pas sa pièce : on la déplaçait en croyant le tirer.
+  const plan = t.root.findAllByType(FloorplanEditor)[0].props;
+  expect(plan.selectedRoomId).toBeNull();
+  expect(plan.selectedObjectId).toBe(useScanStore.getState().objects[0].id);
   act(() => t.unmount());
 });

@@ -48,7 +48,7 @@ import Svg, { Line as SvgLine, Rect as SvgRect } from 'react-native-svg';
 import { useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
-import { CATALOGUE, SUR_MESURE, type CatalogItem } from '../../geometry/catalogue';
+import { CATALOGUE, SUR_MESURE, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
 import { furnKind, furnitureStrokes } from '../../geometry/furniture';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
@@ -535,18 +535,27 @@ export function FurnitureSheet({
     d: enMetres(mesure.p),
     h: enMetres(mesure.h),
   };
+  const champsDeCote = React.useRef<Partial<Record<'l' | 'p' | 'h', TextInput | null>>>({});
   const surMesurePret = cotesSurMesure.w !== null && cotesSurMesure.d !== null && cotesSurMesure.h !== null;
   const poserSurMesure = () => {
-    if (!surMesurePret) return;
+    /*
+      IL MANQUE UNE COTE : le curseur y va. Le bouton restait éteint sans rien
+      dire — deux cotes sur trois remplies, comme sur l'étiquette du magasin,
+      et rien ne se passait (revue « novice »).
+    */
+    const manque = !cotesSurMesure.w ? 'l' : !cotesSurMesure.d ? 'p' : !cotesSurMesure.h ? 'h' : null;
+    if (manque) {
+      champsDeCote.current[manque]?.focus();
+      return;
+    }
     haptic('leger');
     onPick({
       key: SUR_MESURE,
       label: mesure.nom.trim() || 'Meuble sur mesure',
-      category: 'storage',
+      ...natureSurMesure(mesure.nom),
       w: cotesSurMesure.w!,
       d: cotesSurMesure.d!,
       h: cotesSurMesure.h!,
-      matiere: 'bois',
     });
     setMesure({ ouvert: false, nom: '', l: '', p: '', h: '' });
   };
@@ -714,6 +723,9 @@ export function FurnitureSheet({
                   ).map(([cle, nom, court]) => (
                     <TextInput
                       key={cle}
+                      ref={(champ) => {
+                        champsDeCote.current[cle] = champ;
+                      }}
                       accessibilityLabel={nom}
                       style={[styles.catSearch, surMesure.cote]}
                       value={mesure[cle]}
@@ -727,11 +739,10 @@ export function FurnitureSheet({
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Poser le meuble sur mesure"
-                  disabled={!surMesurePret}
                   activeOpacity={0.8}
                   style={[surMesure.poser, { backgroundColor: surMesurePret ? teinte.blue : teinte.line }]}
                   onPress={poserSurMesure}>
-                  <Text style={surMesure.poserTexte}>Poser</Text>
+                  <Text style={[surMesure.poserTexte, !surMesurePret && { color: teinte.inkSoft }]}>Poser</Text>
                 </TouchableOpacity>
               </View>
             )}

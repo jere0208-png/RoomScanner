@@ -159,6 +159,7 @@ import { frCategory, meridienneDe } from '../geometry/furniture';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
+  dansLeBattant,
   meublesQuiBloquent,
   nomDeLaPorte,
   passageDuMeuble,
@@ -3216,16 +3217,24 @@ export function ResultScreen() {
             posé soi-même est où on l'a mis : la porte ne s'ouvrira pas.
           */
           const aLaMain = ids.some((id) => !duReleve(id));
+          const bat = ids.some((id) => {
+            const m = fige.objects.find((o) => o.id === id);
+            return !!m && dansLeBattant(battantsDesPortes(fige.openings, fige.walls, fige.rooms), porteId, m);
+          });
           return {
             key: `b${n}`,
             // Son nom, comme au chevauchement plus haut : « Mon canapé » posé
             // sur mesure s'y lisait « rangement », sa catégorie.
             message: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${
               ids.length > 1 ? 'des meubles gênent' : `${meuble ? nomDuMeuble(meuble).toLowerCase() : 'un meuble'} gêne`
-            } son ouverture`,
-            hint:
-              'Le vantail heurte le meuble avant d’être grand ouvert. Décalez le meuble, ' +
-              'ou faites ouvrir la porte de l’autre côté depuis son menu.',
+            } ${bat ? 'son ouverture' : 'le passage'}`,
+            hint: bat
+              ? 'Le vantail heurte le meuble avant d’être grand ouvert. Décalez le meuble, ' +
+                'ou faites ouvrir la porte de l’autre côté depuis son menu.'
+              : 'Le meuble est en travers de la porte. Décalez-le pour pouvoir entrer.',
+            // « Décalez le meuble » : l'appui le choisit, LUI. Il menait à la
+            // pièce, et tirer sur le canapé arrachait tout le salon.
+            objectId: ids.find((id) => !duReleve(id)) ?? ids[0],
             severity: aLaMain ? 'alerte' : 'info',
             code: 'porte',
             /*

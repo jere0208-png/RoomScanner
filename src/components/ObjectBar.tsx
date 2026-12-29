@@ -411,7 +411,7 @@ export function ObjectBar({
         en lui retirant des réglages, ce n'est pas le réduire, c'est
         l'amputer.
       */}
-      <View style={styles.bandeauEntete}>
+      <View style={[styles.bandeauEntete, local.entete]}>
         <IconeBandeau icone={SOLAIRES.meubles} styles={styles} />
         {verrou ? (
           /* Le cadenas devant le nom : on sait pourquoi rien ne bouge. */
@@ -441,9 +441,9 @@ export function ObjectBar({
             )}
           </TouchableOpacity>
         )}
-        {/* Les deux gestes, poussés à droite : le nom prend la place qui
-            reste, et les pastilles restent où l'œil les cherche. */}
-        <View style={styles.bandeauGestes}>
+        {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
+            d'eux le nom disparaissait, « Retirer » sortait de la carte. */}
+        <View style={[styles.bandeauGestes, local.gestes]}>
           {onPlacer && !verrou &&
             geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
           {onDupliquer &&
@@ -618,6 +618,8 @@ const local = StyleSheet.create({
   verdicts: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 6 },
   /** Une cote verrouillée : lue, pas ouverte. */
   fige: { opacity: 0.6 },
+  entete: { flexWrap: 'wrap' },
+  gestes: { width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' },
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },
   auBout: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', gap: 4 },
