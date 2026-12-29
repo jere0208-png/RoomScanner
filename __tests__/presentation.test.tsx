@@ -246,7 +246,7 @@ describe('l’écran du scan, refondu', () => {
       ouvre en mode électricité, d'où « élec. »). Le tour des pièces et les
       murs ont quitté le bandeau pour la fiche de pièce.
     */
-    expect(vu).toMatch(/\d+ pièces · ≈? ?[\d,]+ m² · \d+ élec\./);
+    expect(vu).toMatch(/\d+ pièces · ≈? ?[\d,]+ m²/);
     expect(vu).not.toContain('m² sol');
     expect(vu).not.toContain('m tour des pièces');
   });

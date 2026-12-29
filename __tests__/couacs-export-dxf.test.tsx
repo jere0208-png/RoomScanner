@@ -142,8 +142,8 @@ describe('l’écran d’export', () => {
   */
   it('le Retour est un bouton, et sa cible atteint 44 points', () => {
     const t = monter();
-    const retour = t.root.findAll((n) => n.props.accessibilityLabel === 'Retour' && !!n.props.onPress)[0];
-    expect(retour.props.accessibilityRole).toBe('button');
+    const retour = t.root.findAll((n) => n.props.accessibilityLabel === 'Retour' && !!n.props.onPress && n.props.accessibilityRole === 'button')[0];
+    expect(retour).toBeDefined();
     // Le rond de l'en-tête commun : 40 points, et sa marge tout autour.
     const m = retour.props.hitSlop;
     expect(40 + 2 * (typeof m === 'number' ? m : m.top)).toBeGreaterThanOrEqual(44);

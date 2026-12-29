@@ -147,9 +147,9 @@ describe('1. le bandeau de chiffres ne garde que l’utile', () => {
     }
   });
 
-  it('pour l’électricien : le même mot, et le nombre d’appareils', () => {
+  it('pour l’électricien : le même bandeau, le nombre d’appareils reste dans le menu (il s’y coupait)', () => {
     const vu = textes(monter(true));
-    expect(chiffres(vu)).toMatch(/^\d+ pièces · ≈? ?[\d,]+ m² · \d+ élec\.$/);
+    expect(chiffres(vu)).toMatch(/^\d+ pièces · ≈? ?[\d,]+ m²$/);
   });
 });
 
