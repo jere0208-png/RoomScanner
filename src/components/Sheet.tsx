@@ -69,7 +69,6 @@ import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../the
   prochaine clé inventée ne compile pas.
 */
 const ICONS = {
-  renommer: SOLAIRES.renommer,
   supprimer: SOLAIRES.supprimer,
   fusionner: SOLAIRES.fusionner,
   scinder: SOLAIRES.scinder,
@@ -97,6 +96,7 @@ const ICONS = {
   crayonCadre: SOLAIRES.renommer,
   etiquette: SOLAIRES.etiquette,
   prise: SOLAIRES.prise,
+  normes: SOLAIRES.bouclier,
   dupliquer: SOLAIRES.dupliquer,
   revenir: SOLAIRES.undo,
   nouveau: SOLAIRES.plus,

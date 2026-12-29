@@ -1246,7 +1246,7 @@ export function LibraryScreen() {
       actions: [
         {
           label: 'Renommer',
-          icon: 'renommer',
+          icon: 'etiquette',
           onPress: () =>
             setPrompt({
               title: 'Nom du dossier',
@@ -1304,7 +1304,7 @@ export function LibraryScreen() {
           : []),
         {
           label: 'Renommer',
-          icon: 'renommer',
+          icon: 'etiquette',
           onPress: () =>
             setPrompt({
               title: 'Nom du plan',
@@ -1315,7 +1315,7 @@ export function LibraryScreen() {
         {
           label: 'Dupliquer',
           hint: 'Pour comparer deux variantes du même logement.',
-          icon: 'scinder',
+          icon: 'dupliquer',
           onPress: () => {
             const idCopie = duplicateSave(item.id);
             // Revue « Inès » : la copie arrivait sans un mot, quelque part

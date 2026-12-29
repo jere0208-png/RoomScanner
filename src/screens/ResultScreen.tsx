@@ -3471,7 +3471,7 @@ export function ResultScreen() {
         },
         {
           label: 'Renommer',
-          icon: 'renommer' as const,
+          icon: 'etiquette' as const,
           onPress: () => setNaming(true),
         },
         {
@@ -4802,15 +4802,7 @@ export function ResultScreen() {
                         label: 'Normes auto',
                         // Le bouclier de la pastille de contrôle — relevé du
                         // patron : c'est le même sujet, c'est le même dessin.
-                        node: (
-                          <Svg width={20} height={20} viewBox="0 0 24 24">
-                            <Trace
-                              d={SOLAIRES.bouclier}
-                              fill={teinte.ink}
-                              fillRule="evenodd"
-                            />
-                          </Svg>
-                        ),
+                        icon: 'normes' as const,
                         // Une ligne : le détail de ce qui se pose est le sujet
                         // de l'écran de contrôle, pas du menu qui y mène.
                         hint: 'Pose ce qui manque pour la NF C 15-100.',

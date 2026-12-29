@@ -54,3 +54,20 @@ describe('un geste porte le même nom sur tous les écrans', () => {
     expect(ou(/[Mm]ode électricité/)).toEqual([]);
   });
 });
+
+describe('un geste porte la même icône sur tous les écrans', () => {
+  const app = sources.map((s) => s.code).join('\n');
+  /** Les icônes des choix de menu dont le libellé commence ainsi. */
+  const icones = (mot: string) => [
+    ...new Set([...app.matchAll(new RegExp(`label: '${mot}[^\\n]*\\n(?:(?!label:)[\\s\\S]){0,400}?icon: '(\\w+)'`, 'g'))].map((m) => m[1])),
+  ];
+  // « Mes plans » dupliquait avec des ciseaux, et renommait d'un crayon ce que
+  // le plan renommait d'une étiquette.
+  it('« Dupliquer » et « Renommer » n’ont chacun qu’un dessin', () => {
+    expect(icones('Dupliquer')).toEqual(['dupliquer']);
+    expect(icones('Renommer')).toEqual(['etiquette']);
+  });
+  it('« Normes auto » passe par la tuile commune, alignée sur les autres lignes', () => {
+    expect(icones('Normes auto')).toEqual(['normes']);
+  });
+});
