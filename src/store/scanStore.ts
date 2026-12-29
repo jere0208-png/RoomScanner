@@ -4692,6 +4692,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * ouvre le DIT : lire `dirty` ici prendrait celui du plan qu'on quitte
    * (`reset` vide l'historique avant de le reposer).
    */
+  /**
+   * LE NOM QUE L'APP A DONNÉ SUIT LES PIÈCES — quatre pièces font un « T4 » ;
+   * la salle de bains et l'entrée nommées, c'est un T2, et le plan restait
+   * « T4 ». Seul bouge le nom que l'app aurait donné à CES pièces, à la date
+   * du plan : tout autre a été choisi. À appeler après `pushHistory`, pour que
+   * « Annuler » le rende (voir `Snapshot.renomme`).
+   */
+  const nomQuiSuit = (apres: RoomEntry[]): { scanName?: string } => {
+    const st = get();
+    const creeLe = st.saves.find((x) => x.id === st.currentSaveId)?.createdAt;
+    if (creeLe === undefined || st.scanName !== defaultName(new Date(creeLe), st.rooms)) return {};
+    const scanName = defaultName(new Date(creeLe), apres);
+    if (scanName === st.scanName) return {};
+    // Deux noms d'affilée sur la même pièce ne font qu'un geste : le plan
+    // retrouve celui d'avant le premier.
+    const geste = history[history.length - 1];
+    if (geste && !essaiABlanc) geste.renomme = { avant: geste.renomme?.avant ?? st.scanName, apres: scanName };
+    return { scanName };
+  };
+
   const clearHistory = (modifie: boolean) => {
     history.length = 0;
     /*
@@ -5333,11 +5353,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pièces sur deux niveaux restait « T3 · 14/10 ». Tant que le plan porte
       le nom que l'app lui avait donné, il se recompte ; un nom choisi reste.
     */
-    const creeLe = st.saves.find((x) => x.id === st.currentSaveId)?.createdAt;
-    const nomRecompte =
-      creeLe !== undefined && st.scanName === defaultName(new Date(creeLe), st.rooms)
-        ? defaultName(new Date(creeLe), [...st.rooms, ...pieces])
-        : null;
     pushHistory(aCote ? 'completerReleve' : 'ajouterEtage');
     /*
       L'IPHONE N'A QU'UNE SESSION EN MÉMOIRE, celle de ce relevé. « Annuler »
@@ -5345,9 +5360,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       suivante aux murs de l'étage, à la place du rez-de-chaussée.
     */
     for (const h of history) delete h.passagesNatifs;
-    if (nomRecompte) history[history.length - 1].renomme = { avant: st.scanName, apres: nomRecompte };
     set({
-      ...(nomRecompte ? { scanName: nomRecompte } : {}),
+      ...nomQuiSuit([...st.rooms, ...pieces]),
       walls: [...st.walls, ...walls],
       openings: [...st.openings, ...openings],
       rooms: [...st.rooms, ...pieces],
@@ -6030,12 +6044,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     setRoomName: (roomId, name) => {
       pushHistory(`roomName:${roomId}`);
+      const rooms = get().rooms.map((r) =>
+        r.id === roomId
+          ? { ...r, name: couperLeNom(name.trim(), NOM_PIECE_MAX) }
+          : r,
+      );
       set({
-        rooms: get().rooms.map((r) =>
-          r.id === roomId
-            ? { ...r, name: couperLeNom(name.trim(), NOM_PIECE_MAX) }
-            : r,
-        ),
+        rooms,
+        ...nomQuiSuit(rooms),
         dirty: true,
       });
     },
