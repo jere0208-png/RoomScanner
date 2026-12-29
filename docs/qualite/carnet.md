@@ -35,6 +35,15 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
   9. Noms longs coupés ou collés : garde, métré, liste d'achats, liste du matériel (`pdf.ts` ~9391, 5541, 5849, 8393).
   10. « Cellier / arrière-cuisine » contrôlé comme une cuisine (`nfc15100.ts` ~87). Et « 1 conducteurs » (`conduits.ts` ~676).
 
+- Électricien, rapport reçu, À CONTREDIRE :
+  1. Fausse alerte « trop bas » : le plan de travail de la pièce voisine compte à travers la cloison (`nfc15100.ts` ~444, 950, côté du mur ignoré).
+  2. Poser un appareil sur un mur équipé : la liste propose les meubles, jamais le mur (`FloorplanEditor.tsx` ~3243, 3343).
+  3. Volet roulant et thermostat : ni circuit, ni câble, ni disjoncteur, et « conforme » (`nfc15100.ts` ~1923).
+  4. Prise en volume 2 absente du CSV ; « l'app ne connaît pas » alors que la douche est dessinée (rejoint Documents 4).
+  5. Applique achetée avec une boîte de dérivation et une phrase fausse sur la DCL (`conduits.ts` ~944).
+  6. Détecteur de fumée posé sur le point lumineux (`auto.ts` ~594, 694).
+  7. « Réserve comprise » alors que le compte est sans réserve (`devis.ts` ~554).
+
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas) ; « Dimensio… » coupé dans la barre du bas à 390, écart du banc ou de l'app ?
@@ -46,7 +55,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 | testeur-scan | 28/12/2026, tour 1 |
 | testeur-plan-2d | 28/12/2026, tour 1 |
 | testeur-3d | 28/12/2026, tour 1 |
-| testeur-electricien | jamais |
+| testeur-electricien | 29/12/2026, tour 1 |
 | testeur-documents | 29/12/2026, tour 1 |
 | testeur-novice | 28/12/2026, tour 1 |
 | testeur-finitions | 28/12/2026, tour 1 |
@@ -67,6 +76,8 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À décider par le patron
 
+- Électricité, règles à confirmer : deux circuits d'éclairage au minimum au-delà de 35 m² (l'app en met un seul) ; une prise double compte pour deux socles depuis l'amendement A5 (l'app en compte un) ; un groupe de spots compte pour un point par tranche de 300 VA (l'app compte chaque spot) ; faut-il un départ dédié quand une bouche de VMC est posée ?
+- Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
 - Meubles posés à la suite : le suivant va-t-il dans la pièce du précédent, sans redemander ?
 - En édition, toucher le nom d'une pièce ouvre deux menus superposés : garder le bandeau seul ?
 - Toucher une cote hors édition ne fait rien : afficher une astuce « Pour corriger une cote, passez en Édition » ?
