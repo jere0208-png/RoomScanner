@@ -178,7 +178,7 @@ import { ancrerElec, type AncreElec } from '../geometry/viseur';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
-import { aireSignee, contourCroise } from '../geometry/traceMurs';
+import { aireSignee, contourCroise, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
 import {
   deduceRoomKind, deduireLaPiece,
@@ -507,6 +507,14 @@ export interface BrouillonScan {
    * Absent des brouillons d'avant, et des relevés jamais enregistrés.
    */
   saveId?: string;
+}
+
+/** LE TRACÉ DES MURS EN COURS : les coins posés, pas encore des murs. */
+export interface TraceEnCours {
+  coins: Pt[];
+  accroches: Accroche[];
+  aimant: boolean;
+  epaisseur: number;
 }
 
 /**
@@ -3238,6 +3246,15 @@ export interface ScanState {
     opts: { ferme: boolean; epaisseur?: number; accroche?: boolean },
   ) => { roomId: string | null; murs: number } | null;
   /**
+   * LES COINS DU TRACÉ EN COURS — testeur « robustesse » : ils ne vivaient
+   * que dans l'écran du plan. « Retour » rangeait le travail avant que
+   * l'écran, en se démontant, ne pose les murs : le plan n'était nulle part.
+   * Ici, ce qui range le travail les voit.
+   */
+  traceEnCours: TraceEnCours | null;
+  /** Pose le tracé en cours tel quel, un mur par pan, et le clôt. */
+  poserLeTraceEnCours: () => void;
+  /**
    * UNE PIÈCE DE N COINS (axes des murs), comme `addRoomRect` en a quatre :
    * les murs qui existent déjà sur ses côtés sont repris, ce qui dépasse
    * reste à elle (`souderLesRecouvrements`). Rend son identifiant.
@@ -5707,6 +5724,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     north: null,
     canUndo: false,
     canRedo: false,
+    traceEnCours: null,
     saves: [],
     savesCharges: false,
     plansIllisibles: [],
@@ -7196,6 +7214,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (get().addWallBetween(pts[i], pts[i + 1], { epaisseur: opts.epaisseur })) murs++;
       }
       return murs > 0 ? { roomId: null, murs } : null;
+    },
+
+    poserLeTraceEnCours: () => {
+      const t = get().traceEnCours;
+      if (!t) return;
+      // Clos d'abord : la sortie range, puis l'écran se démonte. Le second
+      // passage ne trouve plus rien à poser.
+      set({ traceEnCours: null });
+      get().poserLeTrace(t.coins, {
+        ferme: false,
+        epaisseur: t.epaisseur,
+        accroche: t.accroches.some((a) => a === 'coin' || a === 'mur'),
+      });
     },
 
     addRoomPolygone: (coins, opts) => {
@@ -13732,6 +13763,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         client: save.client ?? '',
         address: save.address ?? '',
         currentSaveId: save.id,
+        // Un tracé appartient au plan qu'on quitte.
+        traceEnCours: null,
         // Rouvert dans la même session, il reconnaît encore ses passages.
         cleDuReleve: save.cleDuReleve ?? null,
         rooms: save.rooms,
@@ -14016,6 +14049,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         forcerTarifs: false,
         brouillon: null,
         posesEnAttente: posesGardees,
+        traceEnCours: null,
         scanning: false,
         paused: false,
         processing: false,

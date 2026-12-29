@@ -216,7 +216,8 @@ function Application() {
       const suite = suiteDuRaccourci({
         demande,
         screen: st.screen,
-        dirty: st.dirty,
+        // Des murs qu'on trace encore sont du travail, eux aussi.
+        dirty: st.dirty || (st.traceEnCours?.coins.length ?? 0) > 1,
       });
       if (suite.faire === 'scanner') {
         if (st.screen !== 'home') st.setScreen('home');

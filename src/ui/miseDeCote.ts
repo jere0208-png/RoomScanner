@@ -103,6 +103,9 @@ export function useMaintenant(pas = 60000): number {
  * et décide, lui, quand la retouche devient le plan remis.
  */
 export function rangerLeTravail(): void {
+  // Des murs qu'on traçait encore se posent AVANT : posés au démontage de
+  // l'écran, ils arrivaient après le rangement, et n'étaient nulle part.
+  useScanStore.getState().poserLeTraceEnCours();
   const st = useScanStore.getState();
   /*
     UN RELEVÉ NEUF S'ENREGISTRE, MÊME EN MODE ÉLECTRICITÉ — revues « Karim »
