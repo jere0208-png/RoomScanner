@@ -68,7 +68,8 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
-import { SidePill } from '../components/SidePill';
+import { H_VERRE, Verre } from '../components/Verre';
+import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
 import { CeilingBar } from '../components/CeilingBar';
 import { ObjectBar } from '../components/ObjectBar';
@@ -86,13 +87,13 @@ import { RoomBar } from '../components/RoomBar';
 import { AnimationDeMesure } from '../components/AnimationDeMesure';
 import { StripBar } from '../components/StripBar';
 import {
-  PILL_CELL_H,
-  PILL_GAP,
-  ToolPill,
+  BoutonMode,
+  ECART_DOCK,
+  H_DOCK,
+  L_BOUTON_MODE,
 } from '../components/ToolPill';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
-import ChevronsUpDown from 'lucide-react-native/icons/chevrons-up-down';
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { NATURES_MUR, estDevinee, libelleNature, natureDe } from '../geometry/natureMurs';
@@ -274,7 +275,7 @@ const ENREGISTREMENT_AUTO_MS = 1500;
 
 /** Les pastilles du plan font 34 pt : leur zone de toucher va jusqu'à 44
  *  (revue « Bernard »). */
-const HIT_PASTILLE = { top: 5, bottom: 5, left: 4, right: 4 };
+
 
 /**
  * Le nom d'un niveau sur son onglet : « RDC », « 1er étage », « Sous-sol ».
@@ -285,9 +286,6 @@ const HIT_PASTILLE = { top: 5, bottom: 5, left: 4, right: 4 };
 export function nomCourtDuNiveau(n: number): string {
   return n === 0 ? 'RDC' : nomDuNiveau(n);
 }
-
-/** Les pastilles du haut et la rangée d’outils du bas, posées sur le plan (pt). */
-const MARGES_DU_PLAN = { haut: 48, bas: 170 };
 
 /** Les pièces que la légende de l'image partagée nomme, au plus. */
 const PIECES_DE_LA_LEGENDE = 14;
@@ -308,32 +306,139 @@ export function lignesDeLaLegende<T>(lignes: T[], max = PIECES_DE_LA_LEGENDE): {
 /**
  * LA PASTILLE « RECADRER » se rend SEULE quand le plan devient recadrable
  * (voir `store/recadrage`) : l'écran entier ne se rend pas au lâcher d'un
- * geste pour elle. La rangée qui la porte se mesure (`onLayout`) : si elle
- * déborde, elle se resserre d'un cran comme pour toute autre pastille.
+ * geste pour elle.
  */
-function PastilleRecadrer({
-  style,
-  teinte,
-}: {
-  style: React.ComponentProps<typeof TouchableOpacity>['style'];
-  teinte: string;
-}) {
+function PastilleRecadrer() {
   const recadrer = useRecadrage((s) => s.recadrer);
   if (!recadrer) return null;
   return (
-    <TouchableOpacity
-      style={style}
-      hitSlop={HIT_PASTILLE}
-      accessibilityLabel="Recadrer"
-      accessibilityHint="Remettre le plan droit et entier à l’écran"
+    <RondDeVerre
+      icone={SOLAIRES.centrer}
+      label="Recadrer"
+      indice="Remettre le plan droit et entier à l’écran"
       onPress={() => {
         haptic('leger');
         recadrer();
-      }}>
-      <Svg width={18} height={18} viewBox="0 0 24 24">
-        <Trace d={SOLAIRES.centrer} fill={teinte} fillRule="evenodd" />
+      }}
+    />
+  );
+}
+
+/** Un rond de verre et son icône : la touche isolée de la ligne de vue. */
+function RondDeVerre({
+  icone,
+  label,
+  indice,
+  actif = false,
+  testID,
+  onPress,
+}: {
+  icone: string;
+  label: string;
+  indice?: string;
+  actif?: boolean;
+  testID?: string;
+  onPress: () => void;
+}) {
+  const c = useTheme();
+  const styles = getStyles(c);
+  return (
+    <Verre>
+      <Presse
+        testID={testID}
+        style={styles.rond}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={indice}
+        accessibilityState={{ selected: actif }}
+        accessibilityShowsLargeContentViewer
+        accessibilityLargeContentTitle={label}
+        onPress={onPress}>
+        <Svg width={20} height={20} viewBox="0 0 24 24">
+          <Trace d={icone} fill={actif ? c.blue : c.ink} fillRule="evenodd" />
+        </Svg>
+      </Presse>
+    </Verre>
+  );
+}
+
+/**
+ * REVENIR, REFAIRE — une capsule qui ne bouge pas : ce qui n'a rien à faire
+ * pâlit au lieu de disparaître, et l'autre reste sous le même pouce.
+ */
+function RetoursEnArriere({
+  peutAnnuler,
+  peutRefaire,
+  onAnnuler,
+  onRefaire,
+  debout = false,
+}: {
+  peutAnnuler: boolean;
+  peutRefaire: boolean;
+  onAnnuler: () => void;
+  onRefaire: () => void;
+  debout?: boolean;
+}) {
+  const c = useTheme();
+  const styles = getStyles(c);
+  /* Une flèche au trait : la silhouette pleine du jeu d'icônes, un pavé percé,
+     pesait plus lourd que tout le reste de la ligne. */
+  const touche = (label: string, icone: string, actif: boolean, onPress: () => void) => (
+    <Presse
+      key={label}
+      style={[styles.rond, !actif && styles.pali]}
+      disabled={!actif}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !actif }}
+      onPress={onPress}>
+      <Svg width={21} height={21} viewBox="0 0 24 24">
+        <Trace d={icone} fill="none" stroke={c.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
-    </TouchableOpacity>
+    </Presse>
+  );
+  return (
+    <Verre style={debout ? styles.capsuleDebout : styles.capsule}>
+      {touche('Annuler', 'M9 5 4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11', peutAnnuler, onAnnuler)}
+      {touche('Refaire', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', peutRefaire, onRefaire)}
+    </Verre>
+  );
+}
+
+/** Une capsule de verre qui porte une icône et son mot. */
+function PiluleDeVerre({
+  icone,
+  mot,
+  label = mot,
+  indice,
+  onPress,
+}: {
+  icone: string;
+  mot: string;
+  label?: string;
+  indice?: string;
+  onPress: () => void;
+}) {
+  const c = useTheme();
+  const styles = getStyles(c);
+  return (
+    <Verre>
+      <Presse
+        style={styles.pilule}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={indice}
+        accessibilityShowsLargeContentViewer
+        accessibilityLargeContentTitle={mot}
+        onPress={onPress}>
+        <Svg width={18} height={18} viewBox="0 0 24 24">
+          <Trace d={icone} fill={c.blue} fillRule="evenodd" />
+        </Svg>
+        <Text style={styles.piluleTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          {mot}
+        </Text>
+      </Presse>
+    </Verre>
   );
 }
 
@@ -354,7 +459,7 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
 
 export function ResultScreen() {
   /**
-   * CE QUE LE SYSTÈME OCCUPE EN BAS, et qu'on lui laisse.
+   * CE QUE LE SYSTÈME OCCUPE EN HAUT ET EN BAS, et qu'on lui laisse.
    *
    * La barre d'outils touchait le bord : sur un iPhone récent, l'indicateur
    * d'accueil traversait les mots « Meubles » et « Surfaces ». Toutes les
@@ -362,7 +467,9 @@ export function ResultScreen() {
    * système plutôt qu'en la codant en dur.
    */
   const marges = useSafeAreaInsets();
-  const basSysteme = Math.max(marges.bottom, 10);
+  /** L'en-tête flotte sur le plan : où il commence, où il finit. */
+  const hautTete = Math.max(marges.top, 20) + 4;
+  const basTete = hautTete + H_VERRE;
   /*
     UNE SAUVEGARDE PERDUE SE DIT TOUT DE SUITE.
 
@@ -390,43 +497,24 @@ export function ResultScreen() {
       },
     ]);
   }, [panne]);
-  const { width: winLargeur } = useWindowDimensions();
+  const { width: winLargeur, height: winHauteur } = useWindowDimensions();
   /*
-    COMBIEN DE CALQUES TIENNENT SUR LA LIGNE DU BAS ?
+    LES ÉTAGES DE L'HABILLAGE, DU PIED VERS LE HAUT — choix du patron sur
+    maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Explorer,
+    ou les retours en arrière en édition) ; les niveaux et « Enregistrer »
+    quand il y en a. Plus rien ne se tient contre le bord droit du plan.
 
-    La carte du plan occupe la largeur de l'écran moins les douze points de
-    marge de la page, de chaque côté. On la calcule plutôt que de la mesurer :
-    un `onLayout` posé sur cette carte-là — qui est une vue animée, pilotée
-    par le fil natif — déclenche un rendu en plein milieu de la bascule
-    2D/3D, et l'animation se retrouve à écrire dans un nœud déjà démonté.
-    La hauteur de la pile d'actions, elle, se mesure sans risque : c'est une
-    vue ordinaire.
+    La barre descend plus bas que la marge du système : l'indicateur
+    d'accueil n'occupe que les treize derniers points.
   */
-  const carteW = Math.max(0, winLargeur - 24);
-  const [hActions, setHActions] = useState(0);
-  /** Ce que la colonne d'actions occupe VRAIMENT en largeur. */
-  const [wActions, setWActions] = useState(0);
-  /** Le cran de resserrement mesuré de la rangée du haut — voir `cranRangee`. */
-  const [mesureRangee, setMesureRangee] = useState({ cle: '', cran: 0 });
-  /**
-   * TROIS ÉTAGES AU BAS DE LA CARTE, ET RIEN QUI DÉBORDE.
-   *
-   * Le blanc du plan descend maintenant jusqu'au bord de la carte — c'est
-   * lui le fond des commandes. On remonte donc chaque étage à la main :
-   * la marge système d'abord (la barre d'accueil de l'iPhone), puis la
-   * rangée des calques, puis le bandeau contextuel au-dessus d'elle.
-   * Auparavant la carte portait cette marge en PADDING : le blanc s'arrêtait
-   * plus haut, et les pastilles tombaient sur le gris de la page.
-   */
-  const ligneOutils = basSysteme + 8;
-  /*
-    LE BANDEAU SE POSE AU-DESSUS DE LA RANGÉE, une cellule et un écart plus
-    haut. Il comptait aussi le peigne « Afficher » (relevé du patron : « le
-    bloc en bas cache le "Afficher" ») ; le peigne est parti (revue des
-    « découvreurs » : des traits qui ne faisaient que décorer), sa place
-    avec lui.
-  */
-  const ligneBandeau = ligneOutils + PILL_CELL_H + PILL_GAP;
+  const ligneOutils = Math.max(marges.bottom - 6, 12);
+  const ligneVue = ligneOutils + H_DOCK + ECART_DOCK;
+  const ligneHaute = ligneVue + H_VERRE + ECART_DOCK;
+  /** L'air où le plan se cadre : entre l'en-tête et la ligne de vue. */
+  const margesDuPlan = useMemo(
+    () => ({ haut: basTete + 10, bas: ligneHaute }),
+    [basTete, ligneHaute],
+  );
   const tousLesMurs = useScanStore((s) => s.walls);
   const tousLesMeubles = useScanStore((s) => s.objects);
   const scanName = useScanStore((s) => s.scanName);
@@ -638,26 +726,11 @@ export function ResultScreen() {
   const reset = useScanStore((s) => s.reset);
   const teinte = useTheme();
   const styles = getStyles(teinte);
-  /*
-    LA ZONE RÉSERVÉE DE LA COLONNE D'ACTIONS.
-
-    Relevé du patron, trait rouge tracé sur la capture : le bandeau du mur
-    passait SOUS « Enregistrer / Annuler / Édition », et son dernier bouton
-    se lisait tranché par une pastille bleue. La réserve valait
-    soixante-deux points écrits en dur — un pari sur la largeur d'une
-    colonne qui grandit avec ses mots : « Enregistrer » est plus long
-    qu'« Édition ».
-
-    On MESURE donc ce qu'elle occupe (le même `onLayout` qui donne déjà sa
-    hauteur), et tout ce qui vit à sa gauche s'arrête là, plus un vrai
-    blanc : deux blocs qui se frôlent se lisent comme un seul.
-  */
-  const garde = Math.max(62, wActions + 10);
-  // Les bandeaux contextuels se posent au-dessus de la rangée de calques.
+  /** La place du bouton bleu, et un vrai blanc : tout s'arrête avant lui. */
+  const garde = BORD + L_BOUTON_MODE + ECART_DOCK;
   const stylesBarres = useMemo(
     () => ({
       ...styles,
-      wallStrip: [styles.wallStrip, { bottom: ligneBandeau, marginRight: garde }],
       /*
         LA CARTE REÇOIT SES MESURES ICI — c'est le seul endroit qui les
         connaisse : le pied réel de l'écran (au-dessus de la rangée
@@ -684,10 +757,29 @@ export function ResultScreen() {
         { bottom: ligneOutils, maxWidth: Math.max(200, winLargeur - 12 - garde) },
       ],
     }),
-    [styles, ligneBandeau, ligneOutils, garde, winLargeur],
+    [styles, ligneOutils, garde, winLargeur],
   );
 
 
+  /** Le panneau « Afficher », posé sur la barre : voir `PanneauAfficher`. */
+  const [afficher, setAfficher] = useState(false);
+  /*
+    LE PLAN SE POUSSE POUR LE PANNEAU — on y règle ce que le plan montre :
+    encore faut-il le voir. Il monte de la moitié de ce que le panneau prend
+    en plus de la ligne de vue, et redescend en le fermant. Une simple
+    translation native : le cadrage qu'on avait choisi ne bouge pas.
+  */
+  const [hPanneau, setHPanneau] = useState(0);
+  const pousse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(pousse, {
+      // Au plus un dixième de l'écran : sur un petit iPhone, il passerait sous l'en-tête.
+      toValue: afficher ? -Math.min(winHauteur * 0.1, Math.max(0, hPanneau - H_VERRE - ECART_DOCK) / 2) : 0,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [afficher, hPanneau, pousse, winHauteur]);
   const [tab, setTab] = useState<Tab>('2d');
   /** Calque des cheminements de gaines (métré à l'appui). */
   const [showRoutes, setShowRoutes] = useState(false);
@@ -1478,49 +1570,6 @@ export function ResultScreen() {
   // Les repères d'appareil : indispensables pour poser, encombrants pour
   // regarder. Une pièce équipée en porte une dizaine.
   const [showElecTags, setShowElecTags] = useState(false);
-  /** Hauteur de la pile des calques en trop, mesurée par la rangée. */
-  const [hSuite, setHSuite] = useState(0);
-  /*
-    CE QUI SE TIENT ENTRE LA LIGNE ET LA PILE DE CALQUES.
-
-    En plan, la colonne des commandes — Édition, et l'annulation quand il y
-    a de quoi : le trop-plein de calques se pose au-dessus d'elle, et
-    « Enregistrer » au-dessus de tout. En 3D, RIEN : on ne modifie pas une
-    maquette, la colonne n'est pas rendue.
-
-    Relevé du patron, capture à l'appui : « le bouton Enregistrer se place
-    haut sans raison, il y a de la place plus bas ». Il réservait la hauteur
-    de cette colonne même en 3D — et pas n'importe laquelle : celle qu'on
-    avait MESURÉE au dernier passage en plan, trois pastilles quand on
-    venait d'annuler. Le bouton flottait à mi-modèle. Les deux piles
-    comptent désormais le même étage : ce qui n'est pas rendu ne réserve
-    rien.
-  */
-  /*
-    L'ORDRE DE LA COLONNE, DU PIED VERS LE HAUT.
-
-    Relevé du patron : « descends le "Note" d'un bouton, et remonte celui du
-    retour en arrière ou refaire. Le Note doit être au-dessus de l'édition. »
-
-    Le trop-plein de la rangée se posait au-dessus de TOUTE la colonne des
-    commandes. En édition, ce trop-plein n'est pas un calque de plus : c'est
-    un OUTIL DE POSE — « Note » sur la capture — et sa place est contre le
-    bouton qui l'a fait paraître. Le retour en arrière, lui, monte : on le
-    cherche moins souvent qu'on ne pose.
-
-    Quatre étages, chacun posé sur la hauteur MESURÉE du précédent :
-    « Édition » au pied, ce qui déborde de la rangée, les commandes, puis
-    l'enregistrement. Ce qui n'est pas rendu ne réserve rien — la 3D n'a ni
-    édition ni commandes, et tout redescend d'autant.
-  */
-  const dessusOutils = vue === '2d' ? PILL_CELL_H + PILL_GAP : 0;
-  /** L'étage des commandes : au-dessus du trop-plein de la rangée. */
-  const etageCommandes =
-    ligneOutils + dessusOutils + hSuite + (hSuite > 0 ? PILL_GAP : 0);
-  /** Et l'enregistrement au-dessus de tout, commandes comprises. */
-  const hCommandes = vue === '2d' ? hActions : 0;
-  const etageSauvegarde =
-    etageCommandes + (hCommandes > 0 ? hCommandes + PILL_GAP : 0);
   const showPhotos = useScanStore((s) => s.showPhotos);
   const showNotes = useScanStore((s) => s.showNotes);
   // Un tracé repris d'un brouillon se continue : hors édition, il se poserait
@@ -3257,27 +3306,14 @@ export function ResultScreen() {
   /*
     LES ASTUCES SE POSENT SOUS LA RANGÉE DU HAUT — relevé du patron : en bas,
     « le plan était déjà d'équerre » et les autres couvraient la barre
-    d'outils. Le plan déclare où finit sa rangée « Explorer · 2D » (et ses
-    onglets de niveaux, s'il y en a) ; l'hôte des astuces s'y accroche. En
-    quittant le plan, ou pendant un relevé qui masque la rangée, elles
-    retournent en bas.
+    d'outils. Le plan déclare où finit son en-tête ; l'hôte des astuces s'y
+    accroche. En quittant le plan, elles retournent en bas.
   */
   const rangeeDuHaut = useRef<View>(null);
-  const ongletsDuHaut = useRef<View>(null);
   const ancrerLesAstuces = useCallback(() => {
-    let bas = 0;
-    let restants = 0;
-    const lire = (v: View | null) => {
-      if (!v) return;
-      restants += 1;
-      v.measureInWindow((_x, y, _l, h) => {
-        if (h > 0) bas = Math.max(bas, y + h);
-        restants -= 1;
-        if (restants === 0 && bas > 0) useAstuce.getState().ancrer(bas);
-      });
-    };
-    lire(rangeeDuHaut.current);
-    lire(ongletsDuHaut.current);
+    rangeeDuHaut.current?.measureInWindow((_x, y, _l, h) => {
+      if (h > 0) useAstuce.getState().ancrer(y + h);
+    });
   }, []);
   useEffect(() => {
     if (capturing) useAstuce.getState().ancrer(null);
@@ -4023,6 +4059,9 @@ export function ResultScreen() {
     // La règle aussi pose son bandeau sur cette ligne : un bout de
     // « Dimensions » dépassait dessous.
     (mesurant ||
+      !!trace ||
+      !!selMesure ||
+      (editMode && !!meublesChoisis && meublesChoisis.length > 0) ||
       (!!selectedObject && showFurniture && objDims) ||
       !!selCeiling ||
       !!selNote ||
@@ -4031,6 +4070,12 @@ export function ResultScreen() {
       (editMode && !!selectedOpening) ||
       (editMode && !selectedObject && !selectedOpening && !!selectedWall) ||
       (editMode && !selectedObject && !selectedOpening && !selectedWall && !!pier));
+  /**
+   * AU-DESSUS DE QUOI LE RESTE SE POSE. Une carte de réglage ouverte prend la
+   * place de la barre ; les retours en arrière se dressent alors contre son
+   * bord, sur le bouton bleu, et la ligne de vue s'efface.
+   */
+  const etageDuDessus = carteOuverte ? ligneVue + (editMode ? 2 * H_VERRE + ECART_DOCK : 0) : ligneHaute;
   /** La croix d'une carte : plus rien de sélectionné, les outils reviennent. */
   const fermerLaCarte = () => {
     seuleSelection();
@@ -4198,77 +4243,6 @@ export function ResultScreen() {
   }
 
   /*
-    LA RANGÉE DU HAUT TIENT DANS L'ÉCRAN — relevé du patron, capture à
-    l'appui. Collée au bord droit, elle s'allonge vers la gauche à chaque
-    pastille, et sur un téléphone la dernière passait sous le bord. On
-    estime sa largeur ; si elle déborde, les pastilles cèdent leur mot et
-    gardent leur icône.
-  */
-  const estimeSerree = (() => {
-    const largeurs = [
-      modeElec ? 34 : 0,
-      !modeElec && alertesDePlan > 0 ? 34 : 0,
-      walls.length > 0 && tab === '2d' ? 34 : 0,
-      walls.length > 0 ? 118 : 0,
-      // « Sur la table » : l'icône, le mot et les marges (« RA » tenait en 66).
-      walls.length > 0 && tab === '3d' ? 130 : 0,
-      // « Recentrer », comptée même absente : la rangée ne se resserre pas
-      // sous le doigt quand elle paraît.
-      walls.length > 0 && tab === '3d' ? 34 : 0,
-      70,
-    ].filter((l) => l > 0);
-    const total = largeurs.reduce((t, l) => t + l, 0) + 8 * (largeurs.length - 1);
-    // Le cadre du plan prend ses marges, la rangée ses dix points de bord.
-    return total > winLargeur - 2 * 16 - 20;
-  })();
-  /*
-    « EXPLORER » GARDE SON MOT — revue « Chloé » : c'est la fonction qu'on
-    cherche le plus, et serrée, la rangée n'en laissait qu'un bonhomme blanc
-    sur fond bleu. S'il manque encore de
-    la place, « Explorer » se dit « Visite », plus court.
-  */
-  const estimeCourt =
-    estimeSerree &&
-    (() => {
-      const largeurs = [
-        modeElec ? 34 : 0,
-        !modeElec && alertesDePlan > 0 ? 34 : 0,
-        walls.length > 0 && tab === '2d' ? 34 : 0,
-        walls.length > 0 ? 118 : 0,
-        walls.length > 0 && tab === '3d' ? 130 : 0,
-        walls.length > 0 && tab === '3d' ? 34 : 0,
-        70,
-      ].filter((l) => l > 0);
-      const total = largeurs.reduce((t, l) => t + l, 0) + 8 * (largeurs.length - 1);
-      return total > winLargeur - 2 * 16 - 20;
-    })();
-  /*
-    ET ON MESURE, CAR L'ESTIMATION NE SUFFIT PAS — relevé du patron, capture
-    à l'appui : la dernière pastille sortait encore de son bloc. Les largeurs
-    écrites plus haut sont des paris (une police, un téléphone plus
-    étroit) ; sur sa capture, la rangée déjà serrée débordait
-    encore de onze points. La rangée se mesure (une vue ordinaire : rien
-    d'animé ne se mesure ici), et tant qu'elle dépasse la carte elle se
-    resserre d'un cran : à 2, « Explorer » se dit
-    « Visite » ; 3, « Sur la table » en icône et la bascule 2D/3D sans chevrons ;
-    4, « Visite » en icône.
-  */
-  const cleRangee = [
-    modeElec,
-    alertesDePlan > 0,
-    walls.length > 0,
-    tab,
-    winLargeur,
-  ].join('|');
-  const cranRangee = Math.max(
-    estimeCourt ? 2 : estimeSerree ? 1 : 0,
-    mesureRangee.cle === cleRangee ? mesureRangee.cran : 0,
-  );
-  const explorerCourt = cranRangee >= 2;
-  const rangeeEnIcones = cranRangee >= 3;
-  const explorerIcone = cranRangee >= 4;
-
-  /*
     LE BANDEAU NE GARDE QUE L'UTILE — revue des « découvreurs » (six sur
     huit) : « 5 pièces · 16 murs · 45,8 m² habitables · 58,1 m tour des
     pièces · 26 meubles », cinq chiffres en corps 9 dont trois ne servaient
@@ -4276,6 +4250,9 @@ export function ResultScreen() {
     le chiffre d'une annonce, le même mot dans les deux modes (l'électricien
     lisait « m² sol », le particulier « m² habitables ») — et, pour
     l'électricien, le nombre d'appareils posés.
+
+    LES MOTS ENTIERS SE LISENT DANS LE MENU DU PLAN, et VoiceOver les dit ;
+    l'en-tête, d'une seule ligne, n'en garde que le chiffre et l'unité.
 
     RIEN N'EST PERDU : les murs et le tour des pièces (le métré des
     plinthes) sont sur la fiche de chaque pièce, les meubles sur le plan.
@@ -4325,6 +4302,67 @@ export function ResultScreen() {
       ? [{ value: `${fixtures.length + ceiling.length}`, label: 'élec.' }]
       : []),
   ];
+
+  /** L'écran est-il aux outils de pose ? Sur la maquette, on ne modifie rien. */
+  const enEdition = vue === '2d' && editMode;
+  const explorer = () => {
+    haptic('leger');
+    setExplorant(true);
+  };
+  const retours = {
+    peutAnnuler: canUndo,
+    peutRefaire: canRedo,
+    // « Annuler » dit ce qu'il vient de défaire : voir `direLeRetour`.
+    onAnnuler: () => {
+      undo();
+      direLeRetour('annule', cleDuDernierRetour());
+    },
+    onRefaire: () => {
+      redo();
+      direLeRetour('retabli', cleDuDernierRetour());
+    },
+  };
+  /*
+    LE MOT AFFICHÉ EST DANS LE LIBELLÉ — revue d'accessibilité : la pastille
+    montrait « 2D » et s'appelait « Passer en 3D » ; avec la Commande vocale,
+    « Toucher 2D » ne la trouvait pas.
+  */
+  const bascule2D3D = (
+    <Verre style={styles.segments}>
+      {(['2d', '3d'] as const).map((v) => (
+        <Presse
+          key={v}
+          style={[styles.segment, vue === v && styles.segmentActif]}
+          hitSlop={{ top: 5, bottom: 5 }}
+          accessibilityRole="button"
+          accessibilityLabel={v === '2d' ? '2D' : '3D'}
+          accessibilityHint={v === '2d' ? 'Voir le plan' : 'Voir la maquette'}
+          accessibilityState={{ selected: vue === v }}
+          onPress={() => {
+            if (vue !== v) basculerVue();
+          }}>
+          <Text style={[styles.segmentTexte, vue === v && styles.segmentTexteActif]} maxFontSizeMultiplier={PLAFOND_BARRE}>
+            {v === '2d' ? '2D' : '3D'}
+          </Text>
+        </Presse>
+      ))}
+    </Verre>
+  );
+
+  /*
+    SOUS LE NOM, L'ESSENTIEL — la maison à étages y dit son total plutôt que
+    le compte des pièces du niveau : deux surfaces, c'est ce qui s'y compare.
+  */
+  const chiffres = metrics
+    // Un écran étroit (iPhone SE en affichage agrandi) ne garde que la surface.
+    .filter((m) => (!surfaceMaison && winLargeur >= 360) || /m²/.test(m.label))
+    .map((m) => {
+      if (m.label === 'm² habitables') return `${m.value} m²`;
+      if (m.label === 'm² hab. maison') return `maison ${m.value} m²`;
+      return `${m.value} ${m.label}`;
+    })
+    .join(' · ');
+  const detailDuPlan = [...metrics.map((m) => `${m.value} ${m.label}`), ...(majTexte ? [majTexte] : [])].join(' · ');
 
   /**
    * LE MENU DU PLAN — ouvert par son NOM autant que par les trois points.
@@ -4634,7 +4672,7 @@ export function ResultScreen() {
                 // Chaque aide tient SA ligne : quarante-cinq signes au plus,
                 // à 375 de large. Au-delà, c'est la fin qui se coupe, et la
                 // consigne était à la fin (« … puis « Cl… »).
-                subtitle: majTexte ?? undefined,
+                subtitle: detailDuPlan || undefined,
                 actions: [
                   /*
                     L'ORDRE DU MENU — relevé du patron : « fais un tour de toutes
@@ -5041,136 +5079,122 @@ export function ResultScreen() {
       enveloppe, il répond sur toute la hauteur — et sans manger un seul
       point du plan, puisqu'il ne prend le geste qu'en cours de route.
     */
-    <RetourGlisse onRetour={sortirDuPlan} style={styles.container}>
-      <View style={styles.headerRow}>
-        {/* Les ronds d'en-tête s'enfoncent sous le doigt, comme les
-            pastilles du plan : voir `Presse`. */}
-        <Presse
-          style={styles.backButton}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-          onPress={sortirDuPlan}>
-          <BackChevron color={teinte.ink} />
-        </Presse>
+    <RetourGlisse onRetour={sortirDuPlan} style={styles.ecran}>
+      {/*
+        UNE SEULE LIGNE, POSÉE SUR LE PLAN — demande du patron : « la partie
+        haute semble prendre trop de place alors que le plus important reste
+        le plan ». Le titre, le bandeau de chiffres et la rangée de pastilles
+        faisaient trois étages ; il n'en reste qu'un, et les chiffres se
+        lisent sous le nom.
+      */}
+      <View ref={rangeeDuHaut} onLayout={ancrerLesAstuces} style={[styles.tete, { top: hautTete }]} pointerEvents="box-none">
+        <Verre>
+          <Presse
+            style={styles.rond}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel="Retour"
+            onPress={sortirDuPlan}>
+            <BackChevron color={teinte.ink} />
+          </Presse>
+        </Verre>
         {/*
           LE TITRE SE LIT POUR CE QU'IL EST — revue d'accessibilité. Libellé
           « Options du plan », il remplaçait le nom du relevé et sa date :
-          VoiceOver ne disait jamais sur quel plan on se trouvait. Le nom et
-          « enregistré il y a… » se lisent ; ce que fait l'appui passe en indice.
+          VoiceOver ne disait jamais sur quel plan on se trouvait. Le nom, les
+          chiffres en toutes lettres et « enregistré il y a… » se lisent ; ce
+          que fait l'appui passe en indice.
         */}
         <TouchableOpacity
-          style={styles.titleWrap}
+          style={styles.titleCol}
           accessibilityRole="button"
-          accessibilityLabel={`${scanName}${majTexte ? `, ${majTexte}` : ''}`}
+          accessibilityLabel={[scanName, ...metrics.map((m) => libelleDeMesure(m.value, m.label)), ...(majTexte ? [majTexte] : [])].join(', ')}
           accessibilityHint="Options du plan"
           onPress={menuDuScan}>
-          <View style={styles.titleCol}>
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {scanName}
+          <Text
+            style={styles.nomDuPlan}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            maxFontSizeMultiplier={PLAFOND_BARRE}>
+            {scanName}
+          </Text>
+          {chiffres ? (
+            <Text
+              style={styles.chiffresDuPlan}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              maxFontSizeMultiplier={PLAFOND_BARRE}>
+              {chiffres}
             </Text>
-            {/* Quand ce plan a-t-il été enregistré pour la dernière fois ?
-                La question se pose à chaque ouverture d'un scan repris, et
-                la réponse tenait jusqu'ici dans la seule liste des scans. */}
-            {majTexte && (
-              <Text style={styles.titleSub} numberOfLines={1}>
-                {majTexte}
-              </Text>
-            )}
-          </View>
+          ) : null}
         </TouchableOpacity>
         {/*
-          L'EXPORT EST UNE ICÔNE, pas un bandeau.
-
-          Un bouton bleu pleine largeur au bas de l'écran, c'est
-          soixante-dix points de hauteur pris au plan — pour un geste qu'on
-          fait une fois par visite, à la fin. Les applications de plan le
-          posent en haut à droite, en pictogramme de partage : on le trouve
-          là sans y penser, et le dessin reprend la place.
+          LE CONTRÔLE NE PARLE QU'À L'ÉLECTRICIEN : un verdict NF C 15-100
+          était l'une des premières choses qu'un particulier voyait sur
+          son plan, dans une langue qui n'est pas la sienne. Sans le mode,
+          il n'a pas cette pastille.
         */}
-        {Platform.OS === 'ios' && (
+        {modeElec && (
+          <ControlePastille
+            alertes={alertes}
+            aPrevoir={aPrevoir}
+            /* Un plan sans le moindre appareil n'est pas une installation
+               non conforme : c'est une installation qui n'a pas commencé,
+               et le verdict attend le premier socle.
+
+               MAIS un défaut de RELEVÉ, lui, est vrai avant la pose —
+               relevé du patron : la pastille restait grise devant sept
+               baies cadrées sous leur tablier. Il allume la pastille tout
+               seul. */
+            commence={
+              fixtures.length > 0 || ceiling.length > 0 || alertesDePlan > 0
+            }
+            onPress={() => setChecking(true)}
+          />
+        )}
+        {/*
+          LE CONTRÔLE DU PLAN, AUSSI POUR LE PARTICULIER — relevé du
+          patron, point 1 de la réflexion « grand public » : un contour
+          ouvert, des murs en double, une hauteur aberrante ne se
+          disaient que par la pastille du contrôle électrique. Elle
+          paraît ici dès qu'un défaut de RELEVÉ est à corriger, et se tait
+          sinon : un plan juste n'a pas à porter un bouclier.
+        */}
+        {!modeElec && alertesDePlan > 0 && (
+          <ControlePastille releve alertes={alertesDePlan} onPress={() => setChecking(true)} />
+        )}
+        {/* Exporter et le menu : deux gestes d'en-tête, une capsule. */}
+        <Verre style={styles.capsule}>
+          {Platform.OS === 'ios' && (
+            <Presse
+              style={styles.demiCapsule}
+              accessibilityRole="button"
+              // Un pictogramme muet se nomme en entier pour VoiceOver — même
+              // relevé « senior » que l'entrée du menu.
+              accessibilityLabel="Exporter ou imprimer le plan"
+              hitSlop={{ top: 8, bottom: 8 }}
+              onPress={() => setExporting(true)}>
+              <Svg width={20} height={20} viewBox="0 0 24 24">
+                <Trace d={SOLAIRES.partage} fill={teinte.blue} fillRule="evenodd" />
+              </Svg>
+            </Presse>
+          )}
+          {/* « Plus » ne disait pas ce que le « … » ouvre : il se nomme
+              désormais comme son menu. */}
           <Presse
-            style={styles.headerIcon}
+            style={styles.demiCapsule}
             accessibilityRole="button"
-            // Un pictogramme muet se nomme en entier pour VoiceOver — même
-            // relevé « senior » que l'entrée du menu.
-            accessibilityLabel="Exporter ou imprimer le plan"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => setExporting(true)}>
-            {/* La silhouette Solar : centrée par construction — le dessin
-                lucide flottait au-dessus du centre de sa pastille. */}
+            accessibilityLabel="Options du plan"
+            hitSlop={{ top: 8, bottom: 8, right: 8 }}
+            onPress={menuDuScan}>
             <Svg width={20} height={20} viewBox="0 0 24 24">
-              <Trace d={SOLAIRES.partage} fill={teinte.blue} fillRule="evenodd" />
+              <Trace d={SOLAIRES.points} fill={teinte.ink} fillRule="evenodd" />
             </Svg>
           </Presse>
-        )}
-        {/* « Plus » ne disait pas ce que le « … » ouvre : il se nomme
-            désormais comme son menu. */}
-        <Presse
-          style={styles.headerIcon}
-          accessibilityRole="button"
-          accessibilityLabel="Options du plan"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          onPress={menuDuScan}>
-          <Svg width={20} height={20} viewBox="0 0 24 24">
-            <Trace d={SOLAIRES.points} fill={teinte.ink} fillRule="evenodd" />
-          </Svg>
-        </Presse>
+        </Verre>
       </View>
-
-      {/* Le bandeau tient TOUJOURS dans l'écran.
-          Les cellules étaient dimensionnées par leur contenu, le cadre
-          calé à gauche : à six mesures — pièces, murs, surface, périmètre,
-          meubles, appareillage — il sortait par la droite du téléphone, et
-          les derniers chiffres n'existaient plus pour personne. Elles se
-          partagent désormais la largeur à parts égales, et le chiffre se
-          réduit plutôt que de déborder. */}
-      {/*
-        LES MESURES SONT LÀ, TOUJOURS.
-
-        Elles se sont repliées le temps d'une version, pour rendre au plan la
-        hauteur qu'elles prenaient. C'était une mauvaise économie : on ouvre
-        un scan pour voir un plan ET ses chiffres — la surface, le
-        périmètre, le nombre d'appareils — et un chiffre qu'il faut déplier
-        est un chiffre qu'on ne lit plus. Le cartouche est simplement plus
-        serré qu'avant.
-      */}
-      {/*
-        CHAQUE MESURE SE LIT D'UN SEUL TENANT — revue d'accessibilité :
-        VoiceOver lisait « 5 », « pièces », « 45,8 », « m² habitables » en
-        quatre arrêts. La cellule est un seul élément, « 45,8 mètres carrés
-        habitables ». Et ses mots suivent les gros caractères dans la limite
-        de PLAFOND_BARRE : le bandeau a une hauteur fixe.
-      */}
-      {/* Sans un chiffre, pas de bande vide : juste son air sous le titre. */}
-      {metrics.length === 0 ? <View style={styles.sansChiffres} /> : <View style={styles.metricsRow}>
-        {metrics.map((m, i) => (
-          <View
-            key={m.label}
-            style={[styles.metric, i > 0 && styles.metricBorder]}
-            accessible
-            accessibilityLabel={libelleDeMesure(m.value, m.label)}>
-            <Text
-              style={styles.metricValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.65}
-              maxFontSizeMultiplier={PLAFOND_BARRE}>
-              {m.value}
-            </Text>
-            {/* Revue « Yasmine » : « M² … » — le libellé du chiffre qui
-                compte était coupé ; il cède un peu de taille plutôt. */}
-            <Text
-              style={styles.metricLabel}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.92}
-              maxFontSizeMultiplier={PLAFOND_BARRE}>
-              {m.label}
-            </Text>
-          </View>
-        ))}
-      </View>}
 
       <Animated.View
         style={[
@@ -5192,10 +5216,11 @@ export function ResultScreen() {
         {/* Tout ce qui est ancré au bas du plan — barre d'outils, bandeaux —
             se pose au-dessus de cette réserve : c'est le padding du cadre qui
             les remonte, en une fois, sans les toucher un par un. */}
+        <Animated.View style={[styles.canvas, { transform: [{ translateY: pousse }] }]}>
         {vue === '2d' ? (
           <FloorplanEditor
             vueInitiale={vuePlanRef.current}
-            marges={capturing ? undefined : MARGES_DU_PLAN}
+            marges={capturing ? undefined : margesDuPlan}
             onView={memoriserVuePlan}
             onRecadreur={poserLeRecadreur}
             /* De quoi lâcher un meuble du catalogue à l'endroit du doigt. */
@@ -5845,6 +5870,7 @@ export function ResultScreen() {
             focusRoomId={pieceIsolee}
           />
         )}
+        </Animated.View>
 
         {/*
           UN TRACÉ PROPOSÉ N'EST PAS UN CÂBLE — revue « Paul » : il cherchait
@@ -5854,7 +5880,7 @@ export function ResultScreen() {
           l'image partagée aussi.
         */}
         {showRoutes && !!cheminements?.traces?.length && (
-          <View pointerEvents="none" style={styles.avisGaines}>
+          <View pointerEvents="none" style={[styles.avisGaines, { top: basTete + ECART_DOCK }]}>
             <Text style={styles.avisGainesTexte}>
               Tracé proposé, passage en plafond et retombées le long des murs : ce ne
               sont pas vos câbles, ne vous y fiez pas pour percer.
@@ -5865,31 +5891,21 @@ export function ResultScreen() {
         {/* Toute la quincaillerie s'efface pendant une capture : une image
             qu'on envoie ne doit montrer QUE le plan et le logo. */}
         {/*
-          « ENREGISTRER » EN TÊTE DE COLONNE — relevé du patron : « le bouton
-          Enregistrer doit être au-dessus du bouton Nord et de tout autre
-          bouton de la colonne, lorsqu'il est affiché ».
-
-          Il vivait AVEC les commandes, en bas : le trop-plein de calques
-          s'empilait au-dessus de lui, et le geste le plus important de
-          l'écran se retrouvait le plus bas. Il a maintenant son propre
-          ancrage, posé au-dessus des deux piles — celle des commandes et
-          celle des calques —, dont on mesure les hauteurs.
+          « ENREGISTRER » AU-DESSUS DE TOUT — relevé du patron : « le bouton
+          Enregistrer doit être au-dessus de tout autre bouton de la colonne,
+          lorsqu'il est affiché ».
         */}
-        {!capturing && dirty && (!sEnregistreSeul || ecritureRatee) && (
-          <View
-            style={[
-              styles.editAnchor,
-              { bottom: etageSauvegarde },
-            ]}
-            pointerEvents="box-none">
-            <SidePill visible index={0}>
-              <ToolPill
-                icon="save"
-                label="Enregistrer"
-                active
-                onPress={commitCurrent}
-              />
-            </SidePill>
+        {!capturing && !afficher && dirty && (!sEnregistreSeul || ecritureRatee) && (
+          <View style={[styles.editAnchor, { bottom: etageDuDessus }]} pointerEvents="box-none">
+            <Presse
+              style={styles.piluleBleue}
+              accessibilityRole="button"
+              accessibilityLabel="Enregistrer"
+              onPress={commitCurrent}>
+              <Text style={styles.piluleBleueTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                Enregistrer
+              </Text>
+            </Presse>
           </View>
         )}
 
@@ -5903,11 +5919,17 @@ export function ResultScreen() {
             style={[styles.rangeeEnRetrait, carteOuverte && styles.rangeeCachee]}
             pointerEvents={carteOuverte ? 'none' : 'box-none'}>
           <Toolbar2D
-            onSuite={setHSuite}
             anim={swap}
-            largeur={carteW}
+            reserve={garde}
             bas={ligneOutils}
-            dessus={dessusOutils}
+            afficher={afficher}
+            setAfficher={setAfficher}
+            onHauteurPanneau={setHPanneau}
+            mesurant={mesurant}
+            onMesurer={() => {
+              haptic('leger');
+              sortirLaRegle(!mesurant);
+            }}
             edition={barMode}
             pendingKind={pendingKind}
             pendingCeiling={pendingCeiling}
@@ -5949,10 +5971,12 @@ export function ResultScreen() {
           </View>
         ) : (
           <Toolbar3D
-            onSuite={setHSuite}
             anim={swap}
-            largeur={carteW}
+            reserve={garde}
             bas={ligneOutils}
+            afficher={afficher}
+            setAfficher={setAfficher}
+            onHauteurPanneau={setHPanneau}
             showMeasures={show3DMeasures}
             setShowMeasures={setShow3DMeasures}
             showCeiling={showCeiling}
@@ -5974,336 +5998,151 @@ export function ResultScreen() {
         )}
 
         {/*
-          2D / 3D : UNE PASTILLE, POSÉE SUR LE PLAN.
-
-          C'était un bandeau pleine largeur au-dessus du dessin : cinquante
-          points de hauteur pour deux mots, dont un seul sert à la fois. Les
-          applications de plan mettent ce réglage dans un petit bouton flottant,
-          en haut du dessin, avec les deux chevrons qui disent qu'il en existe
-          un autre. On fait pareil : on gagne la bande, et le geste reste à
-          portée de pouce.
+          LA LIGNE DE VUE, au-dessus de la barre — le regard qu'on porte sur
+          le relevé à gauche (plan ou maquette), ce qu'on y fait à droite. En
+          édition, les retours en arrière prennent la gauche, et « Mesurer »
+          y garde sa place : la barre est aux outils de pose.
         */}
-        {!capturing && (
-          <View
-            ref={rangeeDuHaut}
-            style={styles.vueRangee}
-            onLayout={(e) => {
-              ancrerLesAstuces();
-              // Elle dépasse la carte (dix points de bord de chaque côté) : un cran de plus.
-              if (e.nativeEvent.layout.width > carteW - 20 + 0.5 && cranRangee < 4) {
-                setMesureRangee({ cle: cleRangee, cran: cranRangee + 1 });
-              }
-            }}>
+        {!capturing && !carteOuverte && !afficher && (
+          <View style={[styles.ligneDeVue, { bottom: ligneVue }]} pointerEvents="box-none">
+            {enEdition ? <RetoursEnArriere {...retours} /> : bascule2D3D}
+            <View style={styles.pousse} pointerEvents="none" />
             {/*
-              LE CONTRÔLE VIT ICI, contre le sélecteur de vue — relevé du
-              patron. C'est un verdict, pas un outil : il se consulte d'un
-              coup d'œil, rouge qui pulse ou vert plein, en 2D comme en 3D,
-              et toujours au même endroit.
+              RECADRER — le plan droit et entier, d'un appui. Il ne paraît
+              que quand le plan a été déplacé, zoomé ou tourné (voir
+              `onRecadreur`) : un plan déjà cadré n'a rien à recadrer. La
+              maquette a le sien.
             */}
-            {/*
-              LE CONTRÔLE NE PARLE QU'À L'ÉLECTRICIEN : un verdict NF C 15-100
-              était l'une des premières choses qu'un particulier voyait sur
-              son plan, dans une langue qui n'est pas la sienne. Sans le mode,
-              il n'a pas cette pastille.
-            */}
-            {modeElec && (
-              <ControlePastille
-                alertes={alertes}
-                aPrevoir={aPrevoir}
-                /* Un plan sans le moindre appareil n'est pas une installation
-                   non conforme : c'est une installation qui n'a pas commencé,
-                   et le verdict attend le premier socle.
-
-                   MAIS un défaut de RELEVÉ, lui, est vrai avant la pose —
-                   relevé du patron : la pastille restait grise devant sept
-                   baies cadrées sous leur tablier. Il allume la pastille tout
-                   seul. */
-                commence={
-                  fixtures.length > 0 || ceiling.length > 0 || alertesDePlan > 0
-                }
-                onPress={() => setChecking(true)}
+            {walls.length > 0 && vue === '2d' && <PastilleRecadrer />}
+            {walls.length > 0 && vue === '3d' && !estCadree(view3d) && (
+              <RondDeVerre
+                testID="pastille-vue-maquette"
+                icone={SOLAIRES.centrer}
+                label="Recentrer"
+                indice="Remettre tout le logement à l’écran"
+                onPress={recentrerLaMaquette}
               />
             )}
-            {/*
-              LE CONTRÔLE DU PLAN, AUSSI POUR LE PARTICULIER — relevé du
-              patron, point 1 de la réflexion « grand public » : un contour
-              ouvert, des murs en double, une hauteur aberrante ne se
-              disaient que par la pastille du contrôle électrique. Elle
-              paraît ici dès qu'un défaut de RELEVÉ est à corriger, et se tait
-              sinon : un plan juste n'a pas à porter un bouclier.
-            */}
-            {!modeElec && alertesDePlan > 0 && (
-              <ControlePastille releve alertes={alertesDePlan} onPress={() => setChecking(true)} />
-            )}
-            {/*
-              EXPLORER — ENTRER DANS LA PIÈCE.
-
-              Relevé du patron : « un vrai mode où l'on rentre dans la pièce
-              créée ». Il vit dans cette rangée, à côté de la bascule 2D/3D,
-              parce qu'il est un troisième regard sur le même relevé — et
-              qu'ici, il se voit dans les deux vues dès qu'un plan s'ouvre.
-              Pas de murs, rien où marcher : la pastille se tait.
-            */}
-            {/*
-              MESURER — la règle libre, sur le plan seulement : c'est là
-              qu'on vise un point au centimètre.
-            */}
-            {walls.length > 0 && tab === '2d' && (
-              <TouchableOpacity
-                style={[styles.vuePastille, styles.pastilleIcone, mesurant && { backgroundColor: teinte.blue }]}
-                hitSlop={HIT_PASTILLE}
-                accessibilityLabel="Mesurer"
-                accessibilityHint="Mesurer entre deux points du plan"
-                accessibilityState={{ selected: mesurant }}
-                onPress={() => {
-                  haptic('leger');
-                  sortirLaRegle(!mesurant);
-                }}>
-                {/*
-                  SON ICÔNE À ELLE — revue experte « Édition 2D » : elle
-                  portait la règle de « Dimensions » (le calque des cotes, en
-                  bas), et l'on voyait deux règles bleues à l'écran pour deux
-                  fonctions. L'outil prend la règle au crayon du jeu commun.
-                  Toujours sans mot : la rangée tient dans un téléphone
-                  (`pointsacorriger.test.tsx`).
-                */}
-                <Svg width={18} height={18} viewBox="0 0 24 24">
-                  <Trace d={SOLAIRES.cotes3d} fill={mesurant ? '#FFFFFF' : teinte.blue} fillRule="evenodd" />
-                </Svg>
-              </TouchableOpacity>
-            )}
-            {/*
-              « VISITE » N'EST PLUS EN BLEU PLEIN — revue des « découvreurs » :
-              c'est un regard de plus sur le plan, pas l'action de l'écran.
-              Elle prend le style de ses voisines : une pastille blanche,
-              l'icône en bleu.
-            */}
-            {walls.length > 0 && (
-              <TouchableOpacity
-                style={[styles.vuePastille, explorerIcone && styles.pastilleIcone]}
-                hitSlop={HIT_PASTILLE}
-                accessibilityLabel="Explorer"
-                accessibilityHint="Entrer dans la pièce et s’y promener"
-                accessibilityShowsLargeContentViewer
-                accessibilityLargeContentTitle="Explorer"
-                onPress={() => {
-                  haptic('leger');
-                  setExplorant(true);
-                }}>
-                <Svg width={16} height={16} viewBox="0 0 24 24">
-                  <Trace d={SOLAIRES.marcher} fill={teinte.blue} fillRule="evenodd" />
-                </Svg>
-                {!explorerIcone && (
-                  <Text style={styles.vuePastilleTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                    {explorerCourt ? 'Visite' : 'Explorer'}
-                  </Text>
+            {enEdition ? (
+              <>
+                {walls.length > 0 && (
+                  <RondDeVerre
+                    icone={SOLAIRES.cotes3d}
+                    label="Mesurer"
+                    indice="Mesurer entre deux points du plan"
+                    onPress={() => {
+                      haptic('leger');
+                      sortirLaRegle(true);
+                    }}
+                  />
                 )}
-              </TouchableOpacity>
+                {bascule2D3D}
+              </>
+            ) : vue === '2d' ? (
+              /*
+                EXPLORER — relevé du patron : « un vrai mode où l'on rentre
+                dans la pièce créée ». Pas de murs, rien où marcher : la
+                capsule se tait. En 3D, c'est le bouton bleu.
+              */
+              walls.length > 0 && (
+                <PiluleDeVerre
+                  icone={SOLAIRES.marcher}
+                  mot="Explorer"
+                  indice="Entrer dans la pièce et s’y promener"
+                  onPress={explorer}
+                />
+              )
+            ) : (
+              /*
+                « SUR LA TABLE », PLUS « RA » — relevé « rénovation » : le
+                sigle ne disait rien à personne. Le mot dit le geste : la
+                maquette posée sur la table, à travers la caméra.
+              */
+              walls.length > 0 && (
+                <PiluleDeVerre
+                  icone={SOLAIRES.model}
+                  mot="Sur la table"
+                  label="Réalité augmentée"
+                  indice="Poser la maquette chez soi, à travers la caméra"
+                  onPress={() => voirChezSoi()}
+                />
+              )
             )}
-            {/*
-              CHEZ SOI, EN RÉALITÉ AUGMENTÉE — la maquette telle qu'elle est à
-              l'écran, posée sur la table du client (voir
-              `ui/realiteAugmentee`). En 3D seulement : c'est elle qu'on emporte.
-
-              « SUR LA TABLE », PLUS « RA » — relevé « rénovation » : le sigle ne
-              disait rien à personne. Le mot dit le geste : la maquette posée
-              sur la table, à travers la caméra.
-            */}
-            {walls.length > 0 && tab === '3d' && (
-              <TouchableOpacity
-                style={[styles.vuePastille, rangeeEnIcones && styles.pastilleIcone]}
-                hitSlop={HIT_PASTILLE}
-                accessibilityLabel="Réalité augmentée"
-                accessibilityHint="Poser la maquette chez soi, à travers la caméra"
-                accessibilityShowsLargeContentViewer
-                accessibilityLargeContentTitle="Sur la table"
-                onPress={() => voirChezSoi()}>
-                <Svg width={16} height={16} viewBox="0 0 24 24">
-                  <Trace d={SOLAIRES.model} fill={teinte.blue} fillRule="evenodd" />
-                </Svg>
-                {!rangeeEnIcones && (
-                  <Text style={styles.vuePastilleTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                    Sur la table
-                  </Text>
-                )}
-              </TouchableOpacity>
-            )}
-            {/*
-              RECADRER — le plan droit et entier, d'un appui. Elle ne paraît
-              que quand le plan a été déplacé, zoomé ou tourné (voir
-              `onRecadreur`) : un plan déjà cadré n'a rien à recadrer.
-            */}
-            {walls.length > 0 && tab === '2d' && (
-              <PastilleRecadrer style={[styles.vuePastille, styles.pastilleIcone]} teinte={teinte.blue} />
-            )}
-            {/* LA MÊME, POUR LA MAQUETTE : elle aussi ne paraît que déplacée. */}
-            {walls.length > 0 && tab === '3d' && !capturing && !estCadree(view3d) && (
-              <TouchableOpacity
-                testID="pastille-vue-maquette"
-                style={[styles.vuePastille, styles.pastilleIcone]}
-                hitSlop={HIT_PASTILLE}
-                accessibilityRole="button"
-                accessibilityLabel="Recentrer"
-                accessibilityHint="Remettre tout le logement à l’écran"
-                accessibilityShowsLargeContentViewer
-                accessibilityLargeContentTitle="Recentrer"
-                onPress={recentrerLaMaquette}>
-                <Svg width={16} height={16} viewBox="0 0 24 24">
-                  <Trace d={SOLAIRES.centrer} fill={teinte.blue} fillRule="evenodd" />
-                </Svg>
-              </TouchableOpacity>
-            )}
-            {/*
-              LE MOT AFFICHÉ EST DANS LE LIBELLÉ — revue d'accessibilité :
-              la pastille montre « 2D » et s'appelait « Passer en 3D » ;
-              avec la Commande vocale, « Toucher 2D » ne la trouvait pas.
-            */}
-            <TouchableOpacity
-              style={styles.vuePastille}
-              hitSlop={HIT_PASTILLE}
-              accessibilityRole="button"
-              accessibilityLabel={vue === '2d' ? '2D, passer en 3D' : '3D, passer en 2D'}
-              accessibilityShowsLargeContentViewer
-              accessibilityLargeContentTitle={vue === '2d' ? '2D' : '3D'}
-              onPress={basculerVue}>
-              <Text style={styles.vuePastilleTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                {vue === '2d' ? '2D' : '3D'}
-              </Text>
-              {!rangeeEnIcones && <ChevronsUpDown size={15} color={teinte.inkFaint} strokeWidth={2.4} />}
-            </TouchableOpacity>
           </View>
         )}
 
         {/*
-          LES NIVEAUX EN ONGLETS — revue des « découvreurs » : l'étage se
-          choisissait par une pastille « R+1 ⌃⌄ » perdue au bout de la rangée
-          du haut ; personne ne voyait qu'il y avait un autre niveau, ni
-          comment y aller. Dès deux niveaux, des onglets nommés en clair
-          (« RDC | 1er étage ») se posent sous la rangée, du plus bas au plus
-          haut, comme on monte l'escalier. Un appui change de niveau ; un
-          appui sur l'onglet affiché ouvre ses réglages (recaler, retirer,
-          scanner un étage de plus).
-
-          Un appartement de plain-pied n'a pas d'onglets : un sélecteur qui
-          n'aurait jamais qu'un choix. Le geste d'AJOUT vit dans le menu du
+          LES NIVEAUX, juste au-dessus du choix de vue — revue des
+          « découvreurs » : l'étage se choisissait par une pastille
+          « R+1 ⌃⌄ » ; personne ne voyait qu'il y avait un autre niveau. Dès
+          deux niveaux, ils se nomment en clair (« RDC | 1er étage »), du plus
+          bas au plus haut, comme on monte l'escalier. Un appui change de
+          niveau ; un appui sur l'actif ouvre ses réglages (recaler, retirer,
+          scanner un étage de plus). Le geste d'AJOUT vit dans le menu du
           plan — on ne part pas scanner un étage par mégarde.
         */}
-        {!capturing && niveaux.length > 1 && (
-          <View ref={ongletsDuHaut} onLayout={ancrerLesAstuces} style={styles.ongletsNiveaux} accessibilityRole="tablist">
-            {[...niveaux].sort((x, y) => x - y).map((n) => {
-              const actif = n === niveauCourant;
-              return (
-                <TouchableOpacity
-                  key={n}
-                  style={[styles.ongletNiveau, actif && styles.ongletNiveauActif]}
-                  hitSlop={{ top: 5, bottom: 5 }}
-                  accessibilityRole="tab"
-                  accessibilityLabel={nomDuNiveau(n)}
-                  accessibilityState={{ selected: actif }}
-                  accessibilityHint={actif ? 'Réglages de ce niveau' : undefined}
-                  onPress={() => {
-                    haptic('leger');
-                    if (actif) {
-                      setMenu(menuDesEtages());
-                      return;
-                    }
-                    useScanStore.getState().allerAuNiveau(n);
-                  }}>
-                  <Text
-                    style={[styles.ongletNiveauTexte, actif && styles.ongletNiveauTexteActif]}
-                    numberOfLines={1}>
-                    {nomCourtDuNiveau(n)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+        {!capturing && !carteOuverte && !afficher && niveaux.length > 1 && (
+          <View style={[styles.ligneDeVue, { bottom: ligneHaute }]} pointerEvents="box-none">
+            <Verre style={styles.segments} accessibilityRole="tablist">
+              {[...niveaux].sort((x, y) => x - y).map((n) => {
+                const actif = n === niveauCourant;
+                return (
+                  <Presse
+                    key={n}
+                    style={[styles.segment, actif && styles.segmentActif]}
+                    hitSlop={{ top: 5, bottom: 5 }}
+                    accessibilityRole="tab"
+                    accessibilityLabel={nomDuNiveau(n)}
+                    accessibilityState={{ selected: actif }}
+                    accessibilityHint={actif ? 'Réglages de ce niveau' : undefined}
+                    onPress={() => {
+                      haptic('leger');
+                      if (actif) {
+                        setMenu(menuDesEtages());
+                        return;
+                      }
+                      useScanStore.getState().allerAuNiveau(n);
+                    }}>
+                    <Text
+                      style={[styles.segmentTexte, actif && styles.segmentTexteActif]}
+                      maxFontSizeMultiplier={PLAFOND_BARRE}
+                      numberOfLines={1}>
+                      {nomCourtDuNiveau(n)}
+                    </Text>
+                  </Presse>
+                );
+              })}
+            </Verre>
           </View>
         )}
 
-        {/* Les ACTIONS tiennent leur propre colonne, contre le bord droit :
-            elles ne défilent pas avec les calques et ne se confondent pas
-            avec eux. « Édition » occupe le bas de la pile — c'est le bouton
-            qu'on cherche le plus souvent, et c'est lui qui commande le
-            contenu de la rangée. */}
-        {vue === '2d' && !capturing && (
-          <View
-            /*
-              LA PILE RESTE EN BAS, CONTRE « ÉDITION ».
-
-              Elle a été ancrée en haut le temps d'une version, pour que
-              « Enregistrer » ne descende plus quand le trop-plein de calques
-              s'empile au-dessus. C'était la mauvaise réponse à la bonne
-              question : la colonne de droite appartient au pouce, et la
-              déraciner du bas éloignait tout le reste avec elle.
-
-              Ce qui compte, c'est l'ORDRE : « Enregistrer » en tête, le
-              retour en arrière juste dessous.
-            */
-            accessibilityLabel="Actions du plan"
-            onLayout={(e) => {
-              setHActions(e.nativeEvent.layout.height);
-              setWActions(e.nativeEvent.layout.width);
-            }}
-            /* Elles ne touchent plus le pied : le trop-plein de la rangée
-               s'intercale entre elles et « Édition ». */
-            style={[styles.editAnchor, { bottom: etageCommandes }]}>
-            {/* Revenir en arrière ne défile pas avec les calques : c'est le
-                geste qu'on cherche dans l'urgence, et il se tient dans la
-                colonne, juste au-dessus de l'édition. */}
-            {/* Modifications non enregistrées : la sauvegarde se tient AVEC
-                les autres commandes, à gauche de l'édition. Elle flottait
-                seule en bas à droite du plan, loin du seul endroit qu'on
-                regarde quand on modifie — et elle forçait la barre de cotes
-                à se raccourcir pour lui laisser la place. */}
-            {/* Le contrôle de conformité a quitté cette colonne pour la
-                rangée du sélecteur de vue : un verdict se consulte d'un
-                coup d'œil, il ne fait pas la queue avec les outils. */}
-            <SidePill visible={editMode && canUndo} index={0}>
-              {/* « Annuler » dit ce qu'il vient de défaire : voir `direLeRetour`. */}
-              <ToolPill icon="undo" label="Annuler" active={false} onPress={() => {
-                  undo();
-                  direLeRetour('annule', cleDuDernierRetour());
-                }} />
-            </SidePill>
-            {/*
-              « REFAIRE » NE PARAÎT QU'APRÈS UNE ANNULATION.
-
-              L'application savait revenir en arrière, jamais repartir en
-              avant : on annulait d'un geste de trop et le travail était
-              perdu pour de bon. Le bouton dont le rôle est de rattraper les
-              erreurs en créait une qu'il ne savait pas rattraper.
-
-              Il reste caché tant qu'il n'y a rien à refaire — une colonne
-              de trois boutons dont un ne sert jamais, c'est un bouton qu'on
-              apprend à ignorer, et les deux autres avec lui.
-            */}
-            <SidePill visible={editMode && canRedo} index={2}>
-              <ToolPill
-                icon="redo"
-                label="Refaire"
-                active={false}
-                onPress={() => {
-                  redo();
-                  direLeRetour('retabli', cleDuDernierRetour());
-                }}
-              />
-            </SidePill>
+        {/* Une carte de réglage est ouverte : les retours en arrière restent
+            sous la main, debout contre son bord. */}
+        {!capturing && carteOuverte && editMode && (
+          <View style={[styles.editAnchor, { bottom: ligneVue }]} pointerEvents="box-none">
+            <RetoursEnArriere {...retours} debout />
           </View>
         )}
 
-        {/* « Édition » commande le contenu de la rangée : il ferme la pile,
-            là où le pouce tombe, et ne bouge jamais. Il a QUITTÉ la colonne
-            des commandes pour son propre ancrage : celles-ci montent
-            au-dessus du trop-plein de la rangée, lui reste au pied. */}
-        {vue === '2d' && !capturing && (
+        {/*
+          LE BOUTON BLEU : la seule action pleine de l'écran, toujours au même
+          endroit. Il ouvre et ferme l'édition sur le plan ; sur la maquette,
+          où l'on ne modifie rien, il fait entrer dedans.
+        */}
+        {!capturing && (
           <View style={[styles.editAnchor, { bottom: ligneOutils }]}>
-            <ToolPill
-              icon="edit"
-              label="Édition"
-              active={editMode}
-              halo
-              onPress={toggleEdit}
-            />
+            {vue === '3d' ? (
+              <BoutonMode
+                icon="marcher"
+                label="Explorer"
+                indice="Entrer dans la pièce et s’y promener"
+                onPress={explorer}
+              />
+            ) : editMode ? (
+              <BoutonMode icon="check" label="Terminer" indice="Quitter le mode édition" encours onPress={toggleEdit} />
+            ) : (
+              <BoutonMode icon="edit" label="Édition" indice="Modifier le plan" onPress={toggleEdit} />
+            )}
           </View>
         )}
 
@@ -6337,7 +6176,7 @@ export function ResultScreen() {
               const depasse = v.dansLaPiece && !v.dansLaPiece.dedans ? v.dansLaPiece : null;
               if (!((verdict && !verdict.ok && !objDims) || v.calage || depasse)) return null;
               return (
-                <View style={[styles.pucesDuMeuble, { bottom: etageCommandes }]} pointerEvents="box-none">
+                <View style={[styles.pucesDuMeuble, { bottom: etageDuDessus }]} pointerEvents="box-none">
                   {/* Il dépasse de la pièce : la première alerte. */}
                   {depasse ? (
                     <View
@@ -8034,7 +7873,7 @@ export function ResultScreen() {
           accessibilityLiveRegion="polite"
           style={{
             position: 'absolute',
-            top: 12,
+            top: basTete + ECART_DOCK,
             alignSelf: 'center',
             flexDirection: 'row',
             alignItems: 'center',

@@ -11,7 +11,6 @@
 import { StyleSheet } from 'react-native';
 import { estSombre, ombreBouton, ombreAction, radius, shadowCard, themedStyles, type Palette } from '../../theme';
 import { fondDeCarte } from '../../components/PetiteFeuille';
-import { MARGE_RANGEE, PILL_GAP } from '../../components/ToolPill';
 
 export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
@@ -20,6 +19,56 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingTop: 58,
     // Le plan touche presque les bords : c'est lui qu'on regarde.
     paddingHorizontal: 12,
+  },
+  /**
+   * LE PLAN OCCUPE TOUT L'ÉCRAN — demande du patron : « la partie haute
+   * semble prendre trop de place alors que le plus important reste le plan ».
+   * Plus de carte posée sur du gris : le fond du plan est celui de la page,
+   * et l'habillage flotte dessus.
+   */
+  ecran: { flex: 1, backgroundColor: c.surface },
+  /** L'en-tête, d'une seule ligne : `top` se pose à l'affichage. */
+  tete: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    height: 44,
+    zIndex: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pali: { opacity: 0.3 },
+  rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  /** Une capsule de verre : ses boutons côte à côte, chacun sa cible. */
+  capsule: { height: 44, flexDirection: 'row', alignItems: 'center' },
+  /** Dans l'en-tête, deux boutons serrés : la place va au nom du plan. */
+  demiCapsule: { width: 41, height: 44, alignItems: 'center', justifyContent: 'center' },
+  /** La même, debout : à droite d'une carte de réglage. */
+  capsuleDebout: { width: 44, alignItems: 'center' },
+  /*
+    LE NOM SE LIT SUR UN PLAN QUI PASSE DESSOUS : zoomé, un mur noir file
+    sous l'en-tête. Une ombre de la couleur du fond le détache, sans poser
+    un bloc de plus.
+  */
+  nomDuPlan: {
+    color: c.ink,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    textShadowColor: c.surface,
+    textShadowRadius: 6,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  chiffresDuPlan: {
+    color: c.inkSoft,
+    fontSize: 12.5,
+    fontWeight: '500',
+    letterSpacing: -0.1,
+    marginTop: 1,
+    textShadowColor: c.surface,
+    textShadowRadius: 6,
+    textShadowOffset: { width: 0, height: 0 },
   },
   /*
     L'ÉTAT VIDE OCCUPE CE QUI RESTE SOUS LA BARRE.
@@ -110,190 +159,46 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginLeft: 10,
   },
   editBadgeIcon: { color: c.blue, fontSize: 17, fontWeight: '700' },
-  // Plus de liseré ni de séparateurs : c'est l'ombre qui pose la barre, et
-  // l'écart entre le chiffre et son intitulé qui sépare les colonnes.
-  sansChiffres: { height: 8 },
-  metricsRow: {
-    flexDirection: 'row',
-    backgroundColor: c.surface,
-    borderRadius: radius.md,
-    // Pleine largeur : c'est ce qui borne le cadre. Les cellules se
-    // répartissent l'espace au lieu de le réclamer.
-    alignSelf: 'stretch',
-    marginTop: 8,
-    marginBottom: 8,
-    // Plus serré qu'avant : les chiffres restent, la hauteur perdue non.
-    paddingVertical: 7,
-    paddingHorizontal: 4,
-    ...shadowCard,
-  },
-  metric: {
-    flex: 1,
-    // Sans cela, une cellule refuse de rétrécir sous la largeur de son
-    // texte, et la rangée repart en débordement.
-    minWidth: 0,
-    paddingHorizontal: 3,
-    alignItems: 'center',
-  },
-  metricBorder: { borderLeftWidth: 1, borderLeftColor: c.line },
-  metricValue: {
-    color: c.ink,
-    fontSize: 17,
-    fontWeight: '600',
-    letterSpacing: -0.4,
-  },
-  /*
-    UN LIBELLÉ QUI SE LIT — revue des « découvreurs » : en capitales de dix
-    points, réduites à sept quand la cellule manquait de place, « M TOUR DES
-    PIÈCES » ne se lisait plus. Le bandeau ne garde que deux ou trois
-    chiffres : le libellé reprend douze points, en minuscules, et ne
-    descend plus sous onze.
-  */
-  metricLabel: {
-    color: c.inkSoft,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 1,
-  },
   /**
-   * La rangée flottante en haut à droite du dessin : le contrôle des
-   * normes, puis le sélecteur de vue. C'est ELLE qui porte l'ancrage —
-   * ses pastilles restent alignées par construction, quelle que soit
-   * leur largeur.
+   * LA LIGNE AU-DESSUS DE LA BARRE : la vue à gauche, ce qu'on y fait à
+   * droite. Elle était en haut à droite du dessin ; elle est sous le pouce.
    */
-  vueRangee: {
+  ligneDeVue: {
     position: 'absolute',
-    top: 10,
-    right: 10,
+    left: 12,
+    right: 12,
     zIndex: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  /** Le sélecteur de vue, dans la rangée. */
-  vuePastille: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 34,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    backgroundColor: c.surface,
-    ...ombreBouton,
-  },
-  vuePastilleTexte: { color: c.ink, fontSize: 14, fontWeight: '600' },
-  /** Une pastille sans mot : un rond, l'icône au centre. */
-  pastilleIcone: { width: 34, paddingHorizontal: 0, justifyContent: 'center' },
-  /*
-    LES ONGLETS DES NIVEAUX — sous la rangée du haut, à gauche : un ruban
-    blanc comme les pastilles, l'onglet affiché en bleu plein (voir
-    `nomCourtDuNiveau`). « Visite » a rendu le bleu plein : c'est désormais
-    le seul plein de cette zone, et il dit où l'on est.
-  */
-  ongletsNiveaux: {
-    position: 'absolute',
-    top: 10 + 34 + 8,
-    left: 10,
-    zIndex: 4,
-    flexDirection: 'row',
-    padding: 3,
-    gap: 2,
-    borderRadius: radius.pill,
-    backgroundColor: c.surface,
-    ...ombreBouton,
-  },
-  ongletNiveau: {
-    height: 30,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
+  pousse: { flex: 1 },
+  /** Le segment choisi : la pilule teintée dans la capsule. */
+  segment: { minWidth: 44, height: 36, paddingHorizontal: 10, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  segmentActif: { backgroundColor: c.blueSoft },
+  segmentTexte: { color: c.inkSoft, fontSize: 15, fontWeight: '600' },
+  segmentTexteActif: { color: c.blue },
+  segments: { height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  pilule: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15 },
+  piluleTexte: { color: c.ink, fontSize: 15, fontWeight: '600' },
+  piluleBleue: {
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    backgroundColor: c.blue,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#0B0D12',
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
   },
-  ongletNiveauActif: { backgroundColor: c.blue },
-  ongletNiveauTexte: { color: c.ink, fontSize: 14, fontWeight: '600' },
-  ongletNiveauTexteActif: { color: '#FFFFFF' },
-  canvas: { flex: 1, ...shadowCard, borderRadius: radius.lg },
-  // Jusqu'à neuf pastilles : la barre défile plutôt que de se replier sur
-  // deux rangs et de manger le plan.
-  // Les outils descendent DANS L'AXE du bouton d'édition, contre le bord
-  // droit : la main qui vient de le toucher n'a plus qu'à glisser vers le
-  // bas. Une rangée horizontale, elle, finissait par défiler — donc par
-  // cacher la moitié des outils.
-  /**
-   * LES OUTILS SONT EN BAS, ET NON PLUS AUTOUR DU PLAN.
-   *
-   * Ils encadraient le dessin : une rangée en haut, une colonne à droite.
-   * Deux bandes de soixante points qui mordaient sur l'espace de travail —
-   * et sur un plan de biais, le logement se retrouvait cerné. Les
-   * applications de plan les posent toutes en bas, sur une seule ligne :
-   * la main y est déjà, et le dessin garde ses quatre côtés.
-   */
-  /**
-   * LES OUTILS REMONTENT DEPUIS LE BOUTON D'ÉDITION, en bas à droite.
-   *
-   * Trois positions essayées, et le chantier a tranché les deux premières.
-   * En colonne à droite DEPUIS LE HAUT, ils cernaient le dessin. En ligne
-   * au pied du plan, ils s'y étalaient sur toute la largeur, se
-   * chevauchaient quand la place manquait, et passaient sous l'indicateur
-   * d'accueil.
-   *
-   * Ils reprennent donc leur colonne — la main y trouve tout à la file,
-   * dans l'axe du pouce — mais ancrée EN BAS : les pastilles montent
-   * depuis le bouton d'édition au lieu de descendre sur le plan, et le
-   * dessin garde son quart supérieur, celui qu'on regarde.
-   */
-  /**
-   * LES CALQUES EN RANGÉE, LES ACTIONS EN COLONNE.
-   *
-   * Ce sont deux natures de commandes, et elles ne se manipulent pas
-   * pareil. Les CALQUES — cotes, meubles, surfaces, nord, murs — s'allument
-   * et s'éteignent, souvent, l'un après l'autre : une rangée au bas du
-   * dessin les met tous à portée du pouce, et l'œil les balaie d'un coup.
-   * Les ACTIONS — enregistrer, annuler, contrôler, éditer — se choisissent
-   * une à la fois : une colonne à droite les tient séparées des calques,
-   * sans qu'on les confonde.
-   *
-   * Tout se pose DANS la carte du plan : rien ne déborde sur le gris de la
-   * page — c'est ce qui faisait flotter les pastilles hors du dessin.
-   */
-  planTools: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    // La marge se partage avec `repartirOutils` : elle ne se réécrit pas.
-    paddingHorizontal: MARGE_RANGEE,
-    left: 0,
-    // La colonne des actions tient la droite : la rangée s'arrête avant elle,
-    // sinon les dernières pastilles défilent DERRIÈRE et deviennent
-    // introuvables.
-    right: 62,
-  },
-  /** Une part de la ligne : égale pour tous, quel que soit leur nombre. */
-  toolPart: { flex: 1, alignItems: 'center' },
-  /**
-   * LE TROP-PLEIN MONTE À DROITE.
-   *
-   * Ce qui ne tient pas sur la ligne s'empile au-dessus de la colonne des
-   * actions, dans le même axe : on lit la rangée, puis la colonne, sans
-   * jamais avoir à faire glisser quoi que ce soit.
-   */
-  planToolsSuite: {
-    position: 'absolute',
-    right: 4,
-    alignItems: 'center',
-    gap: PILL_GAP,
-  },
-  /**
-   * L'ancrage suit les outils : même ligne, en bas à droite.
-   *
-   * « Édition » commande le contenu de la barre : il reste à demeure, et
-   * les outils défilent à sa gauche, jamais dessous.
-   */
+  piluleBleueTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  canvas: { flex: 1 },
   /** L'avertissement des gaines : en haut du plan, lisible sur tout fond. */
   avisGaines: {
     position: 'absolute',
-    // Sous la rangée du haut : il cachait le contrôle, « Mesurer » et 2D/3D.
-    top: 54,
+    // `top` se pose à l'affichage, sous l'en-tête.
     left: 16,
     right: 16,
     zIndex: 5,
@@ -305,20 +210,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderColor: c.amber,
   },
   avisGainesTexte: { color: c.ink, fontSize: 13, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
-  editAnchor: {
-    position: 'absolute',
-    right: 4,
-    zIndex: 4,
-    alignItems: 'center',
-    gap: PILL_GAP,
-  },
-  /**
-   * La cellule d'un outil : la pastille, et son mot dessous.
-   *
-   * Elle est plus large que la pastille pour loger le mot, mais reste
-   * CENTRÉE sur elle : les colonnes du plan 2D et de la 3D, et la rangée du
-   * bouton d'édition, gardent ainsi le même axe qu'avant.
-   */
+  /** La colonne du bord droit : le bouton bleu, et ce qui se pose au-dessus. */
+  editAnchor: { position: 'absolute', right: 12, zIndex: 4, alignItems: 'flex-end' },
   transition: {
     position: 'absolute',
     top: 0,
@@ -588,7 +481,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
       l'empêche de passer sous la colonne d'actions.
     */
     alignSelf: 'flex-start',
-    backgroundColor: c.surface,
+    /* En sombre, la carte et la page ont la même surface : un cran de plus. */
+    backgroundColor: estSombre(c) ? c.surfaceSunken : c.surface,
     /*
       UN MENU FIXE, POSÉ À LA PLACE DES OUTILS — relevé du patron : « fais un
       menu fixe qui ne gênera pas la visibilité du plan ». La carte se pose
@@ -794,7 +688,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     bottom: 10,
     left: 12,
     alignSelf: 'flex-start',
-    backgroundColor: c.surface,
+    backgroundColor: estSombre(c) ? c.surfaceSunken : c.surface,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingTop: 9,

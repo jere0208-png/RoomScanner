@@ -232,3 +232,11 @@ RCT_EXTERN_METHOD(arreter:(RCTPromiseResolveBlock)resolve
 RCT_EXTERN_METHOD(enCours:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 @end
+
+/*
+  LE VERRE DES BOUTONS DU PLAN — la matiere d iOS, en fond des capsules.
+*/
+@interface RCT_EXTERN_MODULE(RoomScanVerreManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(sombre, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(rayon, NSNumber)
+@end

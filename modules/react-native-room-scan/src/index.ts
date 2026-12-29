@@ -380,6 +380,14 @@ export const RoomScanCanvas = UIManager.getViewManagerConfig?.(
   : undefined;
 
 /**
+ * LE VERRE D'IOS, en fond des boutons posés sur le plan (`components/Verre`).
+ * `undefined` quand le natif n'est pas là : un fond translucide le remplace.
+ */
+export const RoomScanVerre = UIManager.getViewManagerConfig?.('RoomScanVerre')
+  ? requireNativeComponent<ViewProps & { sombre: boolean; rayon: number }>('RoomScanVerre')
+  : undefined;
+
+/**
  * LA VISITE À LA PREMIÈRE PERSONNE — SceneKit, pas un canevas.
  *
  * Le canevas reçoit un dessin DÉJÀ PROJETÉ, trente fois par seconde : c'est

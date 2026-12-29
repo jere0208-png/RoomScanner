@@ -24,8 +24,12 @@ import { SOLAIRES } from '../ui/solaires';
 import { ombreBouton, themedStyles, useTheme, type Palette } from '../theme';
 import { useReduceMotion } from '../ui/useReduceMotion';
 
-/** Diamètre du bouton : plus petit que la pastille 2D/3D, comme demandé. */
-const D = 30;
+/**
+ * Diamètre du bouton : celui des autres ronds de l'en-tête, où il vit
+ * désormais. Le dessin, lui, ne change pas — le patron, sur la maquette qui
+ * le remplaçait par une coche : « notre icône était bien comme elle était ».
+ */
+const D = 44;
 
 export function ControlePastille({
   alertes,
@@ -140,10 +144,10 @@ export function ControlePastille({
                 : 'Contrôle — conforme'
         }
         activeOpacity={0.8}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
         style={[styles.bouton, { borderColor: teinte }]}
         onPress={onPress}>
-        <Svg width={17} height={17} viewBox="0 0 24 24">
+        <Svg width={23} height={23} viewBox="0 0 24 24">
           <Path d={SOLAIRES.bouclier} fill={teinte} fillRule="evenodd" />
         </Svg>
       </TouchableOpacity>
@@ -171,8 +175,8 @@ const getStyles = themedStyles((c: Palette) =>
        rangée — elle est absolue, et ne prend aucun toucher. */
     compte: {
       position: 'absolute',
-      top: -6,
-      right: -8,
+      top: -3,
+      right: -5,
       minWidth: 18,
       height: 18,
       paddingHorizontal: 4,
@@ -201,7 +205,7 @@ const getStyles = themedStyles((c: Palette) =>
       width: D,
       height: D,
       borderRadius: D / 2,
-      borderWidth: 2,
+      borderWidth: 2.5,
       backgroundColor: c.surface,
       alignItems: 'center',
       justifyContent: 'center',

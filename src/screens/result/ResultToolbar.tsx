@@ -1,23 +1,19 @@
 /**
- * LA BARRE D'OUTILS DU PLAN — deux rangées, jamais mélangées.
+ * LA BARRE DU PLAN — en lecture, en édition, en 3D.
  *
- * En lecture, on ne fait que REGARDER : la rangée ne porte que ce qui
- * s'affiche ou non. En édition, on TRAVAILLE : les calques cèdent la place
- * aux outils, et les cotes ou les meubles restent tels qu'on les avait
- * laissés. Les pastilles rentrent dans le bouton d'édition et en
- * ressortent : c'est lui qui commande le changement, autant qu'on le voie.
+ * En lecture, on REGARDE : « Afficher » règle ce que le plan montre, puis
+ * viennent les gestes de tous les jours. En édition, on TRAVAILLE : les
+ * outils de pose prennent la place, et les calques restent tels qu'on les
+ * avait laissés.
  *
- * Elle vivait au milieu de `ResultScreen`, entre le plan et ses sept
- * fenêtres. Les calques qu'elle allume et qu'elle éteint sont dans le
- * magasin : elle les lit elle-même plutôt que de se les faire passer, et
- * ne reçoit que ce qui appartient à l'écran — l'animation, la géométrie de
- * la carte, et les gestes en attente.
+ * Les calques sont dans le magasin : la barre les lit elle-même plutôt que
+ * de se les faire passer, et ne reçoit que ce qui appartient à l'écran —
+ * l'animation, sa place, et les gestes en attente.
  */
 import React, { useState } from 'react';
 import { Animated, View } from 'react-native';
-import { useTheme } from '../../theme';
-import { RangeeOutils } from '../../components/RangeeOutils';
-import { ToolPill } from '../../components/ToolPill';
+import { BarreDuPlan, PanneauAfficher } from '../../components/BarreDuPlan';
+import { ToolPill, TuileCalque } from '../../components/ToolPill';
 import { CeilingIcon } from '../../components/CeilingIcon';
 import { VignetteProduit } from '../../components/VignetteProduit';
 import { photoDe } from '../../ui/produits';
@@ -66,7 +62,6 @@ const sansElec = (
   );
 import { CalquesSheet } from '../../components/CalquesSheet';
 import { astuce } from '../../ui/astuce';
-import { getStyles } from './styles';
 
 /*
   RIEN À MONTRER, ET LA PASTILLE LE DIT — relevé du patron : « sur le plan
@@ -94,44 +89,70 @@ const RIEN = {
   reperes: 'Aucun appareil posé — passez en mode édition, sur le plan.',
   volumes: 'Aucune baignoire ni douche relevée.',
   decorer: 'Aucune pièce refermée à décorer : scannez ou dessinez une pièce.',
+  mesurer: 'Aucun mur à mesurer : scannez ou dessinez une pièce.',
 } as const;
 
 /*
-  LES ACTIONS DE LA BARRE, LES MÊMES EN 2D ET EN 3D — revue des
-  « découvreurs » : « + Meuble » vivait en tête de rangée, sous le mot
-  « Afficher » (c'est une ACTION, il ne montre ni ne cache rien), et
-  disparaissait en mode électricité ; « Décorer » changeait de place d'une
-  vue à l'autre. Elles suivent désormais les calques, dans cet ordre, quelle
-  que soit la vue : on les retrouve sous le même pouce.
+  LA MÊME BARRE EN 2D ET EN 3D — revue des « découvreurs » : les boutons
+  changeaient de place, de mot et d'icône selon la vue. « Afficher » d'abord,
+  puis les gestes, dans le même ordre ; « Mesurer » vise un point au
+  centimètre, il ne vit que sur le plan.
 
   L'ICÔNE DE L'ACTION N'EST PAS CELLE DU CALQUE : le fauteuil, c'est le
   calque « Meubles » (les montrer, les cacher). L'action s'appelle
   « Meubler » — relevé du patron : « le “+ Meuble” me dérange » — et prend
-  un autre meuble, la commode et sa lampe, avec le petit « + » au coin comme
-  les poses de l'édition.
+  un autre meuble, la commode et sa lampe.
 */
-function actionsDeLaBarre({
+function gestesDeLaBarre({
+  onMesurer,
+  mesurerVide = null,
+  mesurant = false,
   onAjouterMeuble,
   onDecorer,
   decorerVide,
-  afficher,
-  ouvrirAfficher,
+  ouvert,
+  allumes,
+  basculerAfficher,
 }: {
+  onMesurer?: () => void;
+  mesurerVide?: string | null;
+  mesurant?: boolean;
   onAjouterMeuble?: () => void;
   onDecorer?: () => void;
-  /** Rien à décorer : la pastille reste à sa place, grisée, avec sa phrase. */
+  /** Rien à décorer : le bouton reste à sa place, grisé, avec sa phrase. */
   decorerVide: string | null;
-  afficher: boolean;
-  ouvrirAfficher: () => void;
+  ouvert: boolean;
+  /** Combien de tuiles sont allumées : le bouton le dit sans l'ouvrir. */
+  allumes: number;
+  basculerAfficher: () => void;
 }): React.ReactElement[] {
   const rien = () => {};
   return [
+    <ToolPill
+      key="afficher"
+      icon="surface"
+      label="Afficher"
+      active={ouvert}
+      compte={allumes}
+      onPress={basculerAfficher}
+    />,
+    ...(onMesurer
+      ? [
+          <ToolPill
+            key="mesurer"
+            icon="cotes3d"
+            label="Mesurer"
+            active={mesurant}
+            vide={mesurerVide}
+            onPress={onMesurer}
+          />,
+        ]
+      : []),
     <ToolPill
       key="ajoutMeuble"
       icon="meubler"
       label="Meubler"
       active={false}
-      ajout
       vide={onAjouterMeuble ? null : 'Ouvrez le plan pour ajouter un meuble.'}
       onPress={onAjouterMeuble ?? rien}
     />,
@@ -143,15 +164,15 @@ function actionsDeLaBarre({
       vide={onDecorer ? decorerVide : RIEN.decorer}
       onPress={onDecorer ?? rien}
     />,
-    <ToolPill
-      key="afficher"
-      icon="points"
-      label="Autres"
-      active={afficher}
-      onPress={ouvrirAfficher}
-    />,
   ];
 }
+
+/** Les tuiles allumées, comptées sur ce qu'elles montrent vraiment. */
+const compterAllumees = (tuiles: React.ReactElement[]): number =>
+  tuiles.filter((t) => {
+    const p = t.props as { active: boolean; vide?: string | null };
+    return p.active && !p.vide;
+  }).length;
 
 /** Ce qui s'allume la nuit : une applique au mur, un luminaire au plafond. */
 const LUMINAIRES_AU_PLAFOND = new Set(['dcl', 'spot', 'applique', 'ventilateur']);
@@ -174,32 +195,31 @@ function useContenus() {
   return { murs, meubles, appareils, pieces, nord, luminaires, notes, photos, plafond };
 }
 
-/** Ce que les deux rangées partagent : la place qu'elles occupent. */
+/** Ce que les deux barres partagent : la place qu'elles occupent. */
 type Cadre = {
   anim: Animated.Value;
-  /** Largeur de la carte du plan. */
-  largeur: number;
+  /** Place tenue à droite par le bouton bleu. */
+  reserve: number;
   /** Ligne de fond : au-dessus de l'indicateur d'accueil. */
   bas: number;
   /**
-   * La hauteur de la pile de calques en trop, rendue à l'écran : c'est elle
-   * qui dit où poser « Enregistrer », au-dessus de tout le reste.
+   * Le panneau « Afficher » est-il ouvert ? L'écran le sait : il range la
+   * ligne du dessus, que le panneau recouvre, et le referme en changeant de vue.
    */
-  onSuite?: (hauteur: number) => void;
+  afficher: boolean;
+  setAfficher: (v: boolean) => void;
+  /** Ce que le panneau occupe : le plan se pousse d'autant. */
+  onHauteurPanneau?: (h: number) => void;
 };
 
-/**
- * LA RANGÉE DU PLAN 2D.
- *
- * Elle réserve 62 points à droite pour la colonne des actions, et fait
- * monter son trop-plein au-dessus d'elle.
- */
+/** LA BARRE DU PLAN 2D. */
 export function Toolbar2D({
   anim,
-  largeur,
+  reserve,
   bas,
-  onSuite,
-  dessus,
+  afficher,
+  setAfficher,
+  onHauteurPanneau,
   edition,
   pendingKind,
   pendingCeiling,
@@ -223,13 +243,16 @@ export function Toolbar2D({
   setPendingSpots,
   onDecorer,
   onAjouterMeuble,
+  onMesurer,
+  mesurant,
 }: Cadre & {
+  /** La règle libre : entre deux points du plan. */
+  onMesurer: () => void;
+  mesurant: boolean;
   /** Ouvre « Décorer » (la vue passe en 3D). */
   onDecorer?: () => void;
   /** Passe en édition et ouvre le catalogue des meubles. */
   onAjouterMeuble?: () => void;
-  /** Hauteur à franchir pour poser le trop-plein au-dessus des actions. */
-  dessus: number;
   /** Le jeu de pastilles affiché : il RETARDE sur le mode d'édition. */
   edition: boolean;
   pendingKind: FixtureKind | null;
@@ -263,8 +286,6 @@ export function Toolbar2D({
   setPendingCeiling: (k: CeilingKind | null) => void;
   setPendingSpots: (n: number | null) => void;
 }) {
-  const teinte = useTheme();
-  const styles = getStyles(teinte);
   const rooms = useScanStore((s) => s.rooms);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -284,8 +305,8 @@ export function Toolbar2D({
   const showReperesBaies = useScanStore((s) => s.showReperesBaies);
   const setShowReperesBaies = useScanStore((s) => s.setShowReperesBaies);
   const nbBaies = useScanStore((s) => s.openings.length);
-  /** Le menu « Afficher » du plan : tout ce que la rangée ne garde pas. */
-  const [afficher, setAfficher] = useState(false);
+  /** Le reste des calques, dans sa feuille : grille, repères, notes, photos. */
+  const [autres, setAutres] = useState(false);
   /*
     « REDRESSER » DIT CE QU'IL A FAIT — revue « Léa » : il remettait tout le
     plan d'équerre sans un mot ; elle croyait qu'il redressait un meuble, ou
@@ -399,6 +420,75 @@ export function Toolbar2D({
     });
   };
 
+  /*
+    LES TUILES NE PORTENT QUE CE QU'ON ALLUME TOUS LES JOURS — relevé du
+    patron : « affiche hors du “…” les boutons les plus utiles, comme les
+    meubles, les cotes, les surfaces ». Le reste — grille, repères, notes,
+    photos — vit dans la feuille que leur dernière ligne ouvre. Un calque
+    vide est grisé, avec sa phrase, plutôt que retiré : il garde sa place.
+  */
+  const tuiles = sansElec(
+    [
+      <TuileCalque
+        key="ruler"
+        icon="ruler"
+        label={DIMENSIONS}
+        active={showMeasures}
+        vide={contenu.murs === 0 ? RIEN.cotes : null}
+        onPress={() => setShowMeasures((v) => !v)}
+      />,
+      <TuileCalque
+        key="furniture"
+        icon="furniture"
+        label="Meubles"
+        active={showFurniture}
+        vide={contenu.meubles === 0 ? RIEN.meubles2D : null}
+        onPress={() => {
+          // Éteindre le calque éteint tout ce qui l'accompagne : les
+          // poignées d'un meuble invisible restaient à l'écran, orphelines.
+          if (showFurniture) onFurnitureOff();
+          setShowFurniture(!showFurniture);
+        }}
+      />,
+      <TuileCalque
+        key="surface"
+        icon="surface"
+        label="Surfaces"
+        active={showSurfaces}
+        vide={contenu.pieces === 0 ? RIEN.surfaces : null}
+        onPress={() => setShowSurfaces(!showSurfaces)}
+      />,
+      // La PRISE, comme le bouton « Appareil » de l'édition — relevé du
+      // patron : l'éclair disait « électricité », pas « ce que j'ai posé ».
+      <TuileCalque
+        key="elec"
+        icon="appareil"
+        label="Appareils"
+        active={showFixtures}
+        vide={contenu.appareils === 0 ? RIEN.appareils : null}
+        onPress={() => setShowFixtures((v) => !v)}
+      />,
+      <TuileCalque
+        key="plafond"
+        icon="plafond"
+        label="Plafond"
+        active={showCeiling}
+        vide={contenu.plafond === 0 ? RIEN.plafond : null}
+        onPress={() => setShowCeiling(!showCeiling)}
+      />,
+      <TuileCalque
+        key="gaines"
+        icon="gaines"
+        label="Gaines"
+        active={showRoutes}
+        vide={hasRoutes ? null : RIEN.gaines}
+        onPress={() => setShowRoutes((v) => !v)}
+      />,
+    ],
+    OUTILS_ELEC_PLAN,
+    modeElec,
+  );
+
   const outils = edition
     ? [
         /*
@@ -497,110 +587,47 @@ export function Toolbar2D({
           onPress={onNote}
         />,
       ]
-    : [
-        /*
-          LA RANGÉE NE GARDE QUE CE QU'ON ALLUME TOUS LES JOURS — relevé du
-          patron : « affiche hors du “…” les boutons les plus utiles, comme
-          les meubles, les cotes, les surfaces ». Le reste — grille, notes,
-          photos, gaines, plafond, couleurs des ouvertures — vit dans le
-          menu « Autres », au bout de la rangée.
-
-          UNE BARRE STABLE — revue des « découvreurs » : les pastilles
-          changeaient de place, de mot et d'icône selon la vue et le mode.
-          L'ordre est désormais le même en 2D et en 3D (`actionsDeLaBarre`) :
-          les calques d'abord, puis les deux ACTIONS (« Meubler »,
-          « Décorer »), puis « Autres ». Ce qui n'a rien à faire est grisé,
-          avec sa phrase, plutôt que retiré : la pastille garde sa place.
-        */
-        <ToolPill
-          key="ruler"
-          calque
-          icon="ruler"
-          label={DIMENSIONS}
-          active={showMeasures}
-          vide={contenu.murs === 0 ? RIEN.cotes : null}
-          onPress={() => setShowMeasures((v) => !v)}
-        />,
-        <ToolPill
-          key="furniture"
-          calque
-          icon="furniture"
-          label="Meubles"
-          active={showFurniture}
-          vide={contenu.meubles === 0 ? RIEN.meubles2D : null}
-          onPress={() => {
-            // Éteindre le calque éteint tout ce qui l'accompagne : les
-            // poignées d'un meuble invisible restaient à l'écran,
-            // orphelines.
-            if (showFurniture) onFurnitureOff();
-            setShowFurniture(!showFurniture);
-          }}
-        />,
-        <ToolPill
-          key="surface"
-          calque
-          icon="surface"
-          label="Surfaces"
-          active={showSurfaces}
-          vide={contenu.pieces === 0 ? RIEN.surfaces : null}
-          onPress={() => setShowSurfaces(!showSurfaces)}
-        />,
-        // L'appareillage s'allume au départ, mais il se coupe — sur un
-        // logement équipé, ses symboles couvrent la maçonnerie qu'on est
-        // venu regarder. La PRISE, comme le bouton « Appareil » d'Ajouter —
-        // relevé du patron : l'éclair disait « électricité », pas « ce que
-        // j'ai posé ».
-        <ToolPill
-          key="elec"
-          calque
-          icon="appareil"
-          label="Appareils"
-          active={showFixtures}
-          vide={contenu.appareils === 0 ? RIEN.appareils : null}
-          onPress={() => setShowFixtures((v) => !v)}
-        />,
-        ...actionsDeLaBarre({
-          onAjouterMeuble,
-          onDecorer,
-          decorerVide: contenu.pieces === 0 ? RIEN.decorer : null,
-          afficher,
-          ouvrirAfficher: () => setAfficher(true),
-        }),
-      ];
+    : gestesDeLaBarre({
+        onMesurer,
+        mesurant,
+        mesurerVide: contenu.murs === 0 ? RIEN.mesurer : null,
+        onAjouterMeuble,
+        onDecorer,
+        decorerVide: contenu.pieces === 0 ? RIEN.decorer : null,
+        ouvert: afficher,
+        allumes: compterAllumees(tuiles),
+        basculerAfficher: () => setAfficher(!afficher),
+      });
 
   return (
     <>
-    <RangeeOutils
-      onSuite={onSuite}
-      styles={styles}
+    {afficher && !edition ? (
+      <PanneauAfficher
+        bas={bas}
+        titre="Afficher sur le plan"
+        tuiles={tuiles}
+        suite="Grille, repères, notes, photos"
+        onSuite={() => {
+          setAfficher(false);
+          setAutres(true);
+        }}
+        onClose={() => setAfficher(false)}
+        onHauteur={onHauteurPanneau}
+      />
+    ) : null}
+    <BarreDuPlan
       anim={anim}
-      largeur={largeur}
-      reserve={62}
+      reserve={reserve}
       bas={bas}
-      dessus={dessus}
       elements={sansElec(outils, OUTILS_ELEC_PLAN, modeElec)}
     />
     <CalquesSheet
-      visible={afficher}
-      onClose={() => setAfficher(false)}
+      visible={autres}
+      onClose={() => setAutres(false)}
       titre="Afficher sur le plan"
       sousTitre="Ce que le plan montre — rien n'est supprimé."
-      /*
-        « AUTRES » NE RÉPÈTE PAS LA RANGÉE — revue des « découvreurs » : les
-        dimensions, les meubles, les surfaces et les appareils s'y
-        rallumaient une seconde fois, à côté de leurs pastilles. Le menu ne
-        porte plus que ce que la rangée n'a pas.
-      */
+      // La feuille ne répète pas les tuiles : elle ne porte que le reste.
       sections={[
-        {
-          titre: 'Électricité',
-          lignes: modeElec
-            ? [
-                { cle: 'plafond', icone: 'plafond' as const, libelle: 'Plafond', aide: 'Points lumineux, spots, détecteurs, VMC', actif: showCeiling, vide: contenu.plafond === 0 ? RIEN.plafond : null, onBascule: () => setShowCeiling(!showCeiling) },
-                { cle: 'gaines', icone: 'gaines' as const, libelle: 'Gaines (tracé proposé)', aide: 'Un chemin calculé pour une installation neuve — pas vos câbles réels', actif: showRoutes, vide: hasRoutes ? null : RIEN.gaines, onBascule: () => setShowRoutes((v) => !v) },
-              ]
-            : [],
-        },
         {
           titre: 'Repères',
           lignes: [
@@ -618,26 +645,14 @@ export function Toolbar2D({
   );
 }
 
-/**
- * LA RANGÉE DE LA VUE 3D.
- *
- * EN 3D, LA COLONNE COMMENCE EN HAUT. Elle partageait le décalage du plan
- * 2D, où elle passe SOUS la rangée du bouton d'édition. Mais la 3D n'a pas
- * de bouton d'édition : la colonne descendait donc d'une cellule pour
- * laisser la place à une rangée qui n'existe pas, et la dernière pastille
- * se retrouvait à mi-hauteur du modèle.
- *
- * MÊME GRILLE QU'EN 2D, en revanche. La 3D n'a pas de colonne d'actions :
- * la rangée prenait donc toute la largeur, et ses pastilles ne tombaient
- * pas aux mêmes endroits qu'en plan — on le voit immédiatement en
- * basculant d'une vue à l'autre. Elle réserve désormais la même place à
- * droite.
- */
+/** LA BARRE DE LA VUE 3D : la même, moins ce qui n'a de sens que sur le plan. */
 export function Toolbar3D({
-  onSuite,
   anim,
-  largeur,
+  reserve,
   bas,
+  afficher,
+  setAfficher,
+  onHauteurPanneau,
   showMeasures,
   setShowMeasures,
   showCeiling,
@@ -704,8 +719,6 @@ export function Toolbar3D({
   pieceIsolee: string | null;
   setPieceIsolee: (id: string | null) => void;
 }) {
-  const teinte = useTheme();
-  const styles = getStyles(teinte);
   const fixtures = useScanStore((s) => s.fixtures);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -723,89 +736,106 @@ export function Toolbar3D({
   const setShowSol = useScanStore((s) => s.setShowSol);
   const showOpeningColors = useScanStore((s) => s.showOpeningColors);
   const setShowOpeningColors = useScanStore((s) => s.setShowOpeningColors);
-  /** Le menu « Afficher » de la maquette, au bout de la rangée. */
-  const [afficher, setAfficher] = useState(false);
+  /** Le reste des calques de la maquette, dans sa feuille. */
+  const [autres, setAutres] = useState(false);
 
   /*
-    LA RANGÉE DE LA MAQUETTE — relevé du patron : « “Volumes” est peu
-    intuitif, ça peut être le volume d'une pièce ; et peu de gens demandent
-    cela, surtout hors élec. Rajoute un bouton “…” en bas à droite à la place
-    de Pièces ». Le sol, les murs, la nuit, le plafond, les couleurs
-    relevées, les volumes de salle d'eau et la pièce isolée passent au menu
-    « Autres ».
-
-    LA MÊME BARRE QU'EN PLAN — revue des « découvreurs » : en 3D, « Meubles »
-    passait devant « Dimensions », « Surfaces » changeait d'icône (une
-    étiquette ici, les calques là), « Couleurs » et « Repères » allaient et
-    venaient selon le relevé. Même ordre, mêmes mots, mêmes icônes que le plan
-    2D ; les repères électriques tiennent la place des appareils, grisés s'il
-    n'y a rien à étiqueter.
+    LES MÊMES TUILES QU'EN PLAN, dans le même ordre ; les repères électriques
+    tiennent la place des appareils, et la nuit celle des gaines. Le sol, les
+    murs, les couleurs, les volumes de salle d'eau et la pièce isolée passent
+    dans la feuille — relevé du patron : « peu de gens demandent cela ».
   */
-  const outils = [
-    <ToolPill
-      key="ruler"
-      calque
-      icon="ruler"
-      label={DIMENSIONS}
-      active={showMeasures}
-      vide={contenu.murs === 0 ? RIEN.cotes : null}
-      onPress={() => setShowMeasures((v) => !v)}
-    />,
-    <ToolPill
-      key="furniture"
-      calque
-      icon="furniture"
-      label="Meubles"
-      active={showFurniture}
-      vide={contenu.meubles === 0 ? RIEN.meubles3D : null}
-      onPress={() => setShowFurniture(!showFurniture)}
-    />,
-    /* « Surfaces » ne pose que le nom et les m² de chaque pièce : le sol a
-       son propre calque, dans le menu. */
-    <ToolPill
-      key="surface"
-      calque
-      icon="surface"
-      label="Surfaces"
-      active={show3DSurfaces}
-      vide={contenu.pieces === 0 ? RIEN.surfaces : null}
-      onPress={() => setShow3DSurfaces(!show3DSurfaces)}
-    />,
-    /* Les repères électriques : indispensables pour poser, encombrants pour
-       montrer. Une pièce équipée en porte une dizaine. */
-    <ToolPill
-      key="reperes"
-      calque
-      icon="reperes"
-      label="Repères"
-      active={showElecTags}
-      vide={fixtures.length === 0 ? RIEN.reperes : null}
-      onPress={() => setShowElecTags((v) => !v)}
-    />,
-    ...actionsDeLaBarre({
-      onAjouterMeuble,
-      onDecorer,
-      decorerVide: null,
-      afficher,
-      ouvrirAfficher: () => setAfficher(true),
-    }),
-  ];
+  const tuiles = sansElec(
+    [
+      <TuileCalque
+        key="ruler"
+        icon="ruler"
+        label={DIMENSIONS}
+        active={showMeasures}
+        vide={contenu.murs === 0 ? RIEN.cotes : null}
+        onPress={() => setShowMeasures((v) => !v)}
+      />,
+      <TuileCalque
+        key="furniture"
+        icon="furniture"
+        label="Meubles"
+        active={showFurniture}
+        vide={contenu.meubles === 0 ? RIEN.meubles3D : null}
+        onPress={() => setShowFurniture(!showFurniture)}
+      />,
+      /* « Surfaces » ne pose que le nom et les m² de chaque pièce : le sol a
+         son propre calque, dans la feuille. */
+      <TuileCalque
+        key="surface"
+        icon="surface"
+        label="Surfaces"
+        active={show3DSurfaces}
+        vide={contenu.pieces === 0 ? RIEN.surfaces : null}
+        onPress={() => setShow3DSurfaces(!show3DSurfaces)}
+      />,
+      /* Les repères électriques : indispensables pour poser, encombrants pour
+         montrer. Une pièce équipée en porte une dizaine. */
+      <TuileCalque
+        key="reperes"
+        icon="reperes"
+        label="Repères"
+        active={showElecTags}
+        vide={fixtures.length === 0 ? RIEN.reperes : null}
+        onPress={() => setShowElecTags((v) => !v)}
+      />,
+      <TuileCalque
+        key="plafond"
+        icon="plafond"
+        label="Plafond"
+        active={showCeiling}
+        vide={contenu.plafond === 0 ? RIEN.plafond : null}
+        onPress={() => setShowCeiling(!showCeiling)}
+      />,
+      <TuileCalque
+        key="nuit"
+        icon="lune"
+        label="Nuit"
+        active={nuit}
+        vide={contenu.luminaires ? null : RIEN.nuit}
+        onPress={() => setNuit((v) => !v)}
+      />,
+    ],
+    OUTILS_ELEC_VOLUME,
+    modeElec,
+  );
 
   return (
     <>
-    <RangeeOutils
-      styles={styles}
+    {afficher ? (
+      <PanneauAfficher
+        bas={bas}
+        titre="Afficher sur la maquette"
+        tuiles={tuiles}
+        suite={pieces.length < 2 ? 'Sol, murs, couleurs' : 'Sol, murs, couleurs, pièce isolée'}
+        onSuite={() => {
+          setAfficher(false);
+          setAutres(true);
+        }}
+        onClose={() => setAfficher(false)}
+        onHauteur={onHauteurPanneau}
+      />
+    ) : null}
+    <BarreDuPlan
       anim={anim}
-      largeur={largeur}
-      reserve={62}
+      reserve={reserve}
       bas={bas}
-      dessus={0}
-      onSuite={onSuite}
-      elements={sansElec(outils, OUTILS_ELEC_VOLUME, modeElec)}
+      elements={gestesDeLaBarre({
+        onAjouterMeuble,
+        onDecorer,
+        decorerVide: null,
+        ouvert: afficher,
+        allumes: compterAllumees(tuiles),
+        basculerAfficher: () => setAfficher(!afficher),
+      })}
     />
     <CalquesSheet
-      visible={afficher}
-      onClose={() => setAfficher(false)}
+      visible={autres}
+      onClose={() => setAutres(false)}
       titre="Afficher sur la maquette"
       sousTitre="Ce que la 3D montre — rien n'est supprimé."
       // La pièce isolée n'a de sens qu'à partir de deux pièces.
@@ -816,16 +846,13 @@ export function Toolbar3D({
         actuel: pieceIsolee ?? '',
         onChoix: (cle) => setPieceIsolee(cle || null),
       }}
-      // « Autres » ne répète pas la rangée : voir le plan 2D.
+      // La feuille ne répète pas les tuiles : voir le plan 2D.
       sections={[
         {
           titre: 'Le logement',
           lignes: [
             { cle: 'sol', icone: 'grille', libelle: 'Sol', aide: 'Le sol de chaque pièce, ses lattes ou son image relevée', actif: showSol, vide: contenu.pieces === 0 ? RIEN.surfaces : null, onBascule: () => setShowSol(!showSol) },
             { cle: 'murs', icone: 'murs', libelle: 'Murs pleins', aide: 'Éteint, les murs qui vous font face s’effacent', actif: solidWalls, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: toggleSolidWalls },
-            ...(modeElec
-              ? [{ cle: 'plafond', icone: 'plafond' as const, libelle: 'Plafond', aide: 'Points lumineux, spots, détecteurs, VMC', actif: showCeiling, vide: contenu.plafond === 0 ? RIEN.plafond : null, onBascule: () => setShowCeiling(!showCeiling) }]
-              : []),
           ],
         },
         {
@@ -833,9 +860,6 @@ export function Toolbar3D({
           lignes: [
             { cle: 'couleurs', icone: 'colors', libelle: 'Couleurs relevées', aide: 'La couleur de chaque mur et du sol, relevée au scan', actif: showTextures, vide: colorsAvailable ? null : RIEN.couleurs, onBascule: () => setShowTextures(!showTextures) },
             { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Les portes en ambre, les fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
-            ...(modeElec
-              ? [{ cle: 'nuit', icone: 'lune' as const, libelle: 'Nuit', aide: 'La maquette s’éteint : touchez un interrupteur', actif: nuit, vide: contenu.luminaires ? null : RIEN.nuit, onBascule: () => setNuit((v) => !v) }]
-              : []),
           ],
         },
         {
