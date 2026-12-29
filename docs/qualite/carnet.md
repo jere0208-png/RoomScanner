@@ -15,10 +15,10 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 
 - Essais : finis. Contradiction : finie.
-- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D, lot catalogue et bilan, lot des écrans.
+- Corrigé et réuni : DXF, pincement en 3D, bande de Décorer, lot plan 2D, lot catalogue et bilan, lot des écrans, lot du scan.
 - En correction, une branche par lot :
   - `plan` : glisser-poser d'un meuble qui ne pose rien (`lacherLeMeuble`, prioritaire), porte gênée, pièces trop petites, visite d'une pièce isolée, rangée du haut en 3D, bandeau Mesurer, aides coupées, barre du tracé.
-  - `scan` : coins ouverts à l'étage et à la fusion, décrochés aplatis, étage tourné, placards, astuce qui avale les appuis, longueur tapée sur un mur qui continue après un T.
+- Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Vague 2 : électricien, documents, robustesse, simplicité.
 
@@ -56,6 +56,7 @@ Tour 1, vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence).
 - Pincement en 3D, sur la vraie maquette et dans « Décorer ».
 - Tout premier coin d'un tracé au doigt, en appui bref puis en glissant un peu.
 - « Scanner une autre pièce » ouvre une session neuve : Apple demande un repère commun aux passages. Les pièces ajoutées tombent-elles à leur place ?
+- Un étage scanné arrive d'équerre et dans le bon sens ; compléter cet étage le garde en place ; une gaine de 6 à 16 cm reste sur le plan.
 - L'écart réel entre les bouts de murs d'un relevé RoomPlan, et s'il rend de petits pans parasites dans les coins.
 
 ## Démenti (ne pas resignaler)
