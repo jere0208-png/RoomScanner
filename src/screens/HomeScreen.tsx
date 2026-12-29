@@ -60,7 +60,7 @@ import { alerte } from '../ui/alerte';
 import { astuce } from '../ui/astuce';
 import { panne as expliquer } from '../ui/panne';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
-import { PlanThumb, detailsDuScan } from './LibraryScreen';
+import { PlanThumb, resumeCourtDuScan } from './LibraryScreen';
 import { etatDAttente, useMaintenant } from '../ui/miseDeCote';
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
 
@@ -932,9 +932,15 @@ function CartePlan({
             </Text>
           </>
         ) : (
-          <Text style={styles.carteMeta} numberOfLines={1}>
-            {`${detailsDuScan(scan)} · ${quand(scan.updatedAt ?? scan.createdAt ?? Date.now())}`}
-          </Text>
+          <>
+            <Text style={styles.carteMeta} numberOfLines={1}>
+              {resumeCourtDuScan(scan)}
+            </Text>
+            {/* La date a sa ligne : au bout des détails, elle se coupait toujours. */}
+            <Text style={[styles.carteMeta, styles.carteDate]} numberOfLines={1}>
+              {quand(scan.updatedAt ?? scan.createdAt ?? Date.now())}
+            </Text>
+          </>
         )}
       </View>
       <Svg width={14} height={14} viewBox="0 0 24 24">
@@ -1126,6 +1132,8 @@ const getStyles = themedStyles((c: Palette) => {
     // Ce qui attend d'être enregistré, en ambre : voir `ui/miseDeCote`.
     carteMetaAttente: { color: c.ambreTexte, fontWeight: '600' },
     carteDelai: { color: c.inkFaint, fontSize: 11, marginTop: 1, lineHeight: 14 },
+    // Collée au résumé : les trois lignes tiennent dans la hauteur de la vignette.
+    carteDate: { marginTop: 0 },
     /* La carte glissante porte l'écart entre deux cartes : la corbeille s'y arrête. */
     carteGlissante: { marginBottom: 10 },
     /* Une carte hors du cadre de balayage porte elle-même son écart. */
