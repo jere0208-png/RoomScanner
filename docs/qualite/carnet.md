@@ -18,7 +18,8 @@ Tour 2, vague 1 (simplicité, novice, scan) : essais en cours, sur `main` 56157d
 - Scan, rapport reçu, À CONTREDIRE (images dans le dossier `tour2/scan`, hors dépôt). Aucune régression du retrait de la pose. 1) « Scanner une autre pièce » s'ouvre « Scan en pause » si le précédent a fini depuis la pause (`useRoomScan.ts` ~99) ; 2) un WC fermé de moins de 1 m² fait dire « contour ouvert » (`bilan.ts` ~169) ; 3) le nom du plan ne suit pas une pièce raccordée (`finalizeMerge`) ; 4) mode électricité : trois fenêtres entre « Terminer » et le plan ; 5) le bilan compte les morceaux de murs, « 1 murs » (`bilan.ts` ~208) ; 6) « Scanner une pièce » n'existe pas (`energie.ts` ~52), « Premier relevé » fêté sur un seul mur.
 - Novice, rapport reçu, À CONTREDIRE : 1) « Touchez-la pour la nommer » pose un mur (`scanStore.ts` ~6939, `ResultScreen.tsx` ~1672) ; 2) Décorer : couleurs des meubles sous l'écran, palette des murs qui descend de 47 points (`DecorSheet.tsx` ~937, ~1100) ; 3) « Réduire les animations » ignoré par `BilanDuReleve.tsx` ; 4) premier mur tiré au doigt perdu (`CalqueTrace.tsx` ~210) ; 5) porte : 7e geste, mot « Ouvrir », phrase périmée (`ChoixOuverture.tsx` ~211) ; 6) « chiffrer les travaux » au premier lancement (`PremierLancement.tsx` ~55, `LibraryScreen.tsx` ~1352).
 - Plaisirs à petit prix proposés : note du bilan révélée avec les étoiles ; attente « 6 murs, 2 portes : votre plan arrive… » (`ScanScreen.tsx` ~585) ; « Surprise » au lieu de « Libre » (`DecorSheet.tsx` ~878) ; une phrase de trop dans `RoomNameSheet.tsx` ~45.
-- Simplicité : essais en cours.
+- Simplicité, rapport reçu, À CONTREDIRE : A1) « Enregistrer » clignote alors que le plan s'enregistre seul, et l'exemple dit à tort « Enregistrement automatique » (`ResultScreen.tsx` ~5862, ~2497) ; A2) question avant de retirer un mur ou plusieurs meubles alors qu'« Annuler » suffit (~3953, ~6655) ; A3) « Nouveau scan » dans les options (~5024) ; A4) exemple proposé deux fois à l'accueil (`HomeScreen.tsx` ~757) ; A5) deux « Débloquer le PDF » (`ApercuDuDossier.tsx` ~249) ; A6) carte « Plan coté, toujours inclus » (`ExportScreen.tsx` ~1304) ; A7) chiffres en double au bilan (`BilanDuReleve.tsx` ~439) ; A8) « Pour les électriciens. » (`ProfilScreen.tsx` ~418).
+- Étape suivante : contradiction en cours (deux contradicteurs : scan et novice ; simplicité).
 
 Tour 1 fini et livré.
 
@@ -75,6 +76,11 @@ Restes connus du tour 1 :
 
 ## À décider par le patron
 
+- Alléger, fonctions entières (oui ou non, 29/12/2026) :
+  - « Laser » (DISTO) réservé au mode Électricité ?
+  - Retirer « Ajouter un mur » du menu, garder « Tracer des murs » ? On perd les poses bleues au bout des murs, demandées par le patron.
+  - Retirer « Recalculer les pièces » ? Il ne sert plus guère qu'aux anciens plans.
+  - Retirer « Personnaliser les vues » de l'écran PDF ? On perd l'angle des vues 3D et les calques propres au PDF.
 - Le relevé quotidien des prix (`.github/workflows/releve-prix.yml`) ne sert plus qu'aux versions déjà installées : l'arrêter ?
 - Électricité, effet mesuré sur l'exemple avant le retrait du devis (3 827,66 € TTC, 9 circuits) :
   - deux circuits d'éclairage au moins au-delà de 35 m² : +1 disjoncteur, +20,61 € ;
