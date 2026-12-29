@@ -38,7 +38,7 @@ const LIBELLES: Record<string, string> = {
   addRoom: 'ajout de la pièce',
   removeRoom: 'suppression de la pièce',
   duplicateRoom: 'copie de la pièce',
-  splitRoom: 'pièce scindée',
+  splitRoom: 'pièce coupée',
   mergeRooms: 'pièces fusionnées',
   redetect: 'pièces recalculées',
   recalerNiveau: 'calage du niveau',
