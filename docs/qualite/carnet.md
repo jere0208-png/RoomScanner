@@ -17,7 +17,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
 - Reste de l'électricien : au bureau et dans l'entrée de l'exemple, le nom couvre encore le point lumineux, faute de place. À vérifier sur iPhone SE : « Face au mur », mur très petit, plaques qui se chevauchent. Non essayé : tableau existant, « Répéter », maison à étage.
-- Vague 3 : robustesse en cours (`scratchpad/tour2/robustesse`), dernier essai du tour 2.
+- Vague 3 : robustesse intégrée (pièce ouverte effacée, numéros des pièces, sens des portes après « Aligner », surface à la cloison, interrupteur sur prise, « Annuler » du message). Reste : `finalizeMerge` numérote encore les pièces par leur rang ; 33 écouteurs de plus par ouverture de plan, à surveiller.
+- REDESIGN DE LA PAGE DU PLAN (maquette A, choisie par le patron) : construit, relu par `designer`, sur `tour/plan`. Bouclier du contrôle inchangé, Enregistrer en icône seule, coche seule pour terminer. Ne pas y revenir. ÉTAPE SUIVANTE : suite complète verte, puis pousser sur `main`, surveiller la compilation Swift (`RoomScanVerre.swift`, jamais compilé avant), livrer l'IPA, puis clore le tour 2 et ouvrir le tour 3. Captures App Store à refaire (l'écran a changé).
+- Consigne du patron, 29/12/2026 : ne pas surcharger d'informations, rester compréhensible et simple ; tout changement visible passe devant l'agent `designer`.
 - À étudier (vu le 29/12/2026) : exemple, « Retirer » le pan entre séjour et chambre : les cotes voisines passent de 4,13 à 4,20 et 4,93 à 5,00 (la pièce n'est plus close, on lit l'axe). Les chiffres d'un mur auquel on n'a pas touché ne devraient pas changer.
 - À trancher : meubles choisis à plusieurs, retirer les quatre flèches (`SelectionMeublesBar`), titre coupé « 3 meu… ».
 
@@ -100,7 +102,6 @@ Restes connus du tour 1 :
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
 - Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
-- REDESIGN DE LA PAGE DU PLAN, demandé par le patron le 29/12/2026 (partie haute trop haute, boutons façon app Claude, colonne de droite qui rogne le plan ; « sans forcément enlever du contenu »). Maquettes remises, rien de construit avant son choix. A : une ligne en haut (titre et chiffres, anneau du contrôle, partage et « … »), en bas « Afficher » (tuiles des calques), Mesurer, Meubler, Décorer, Édition en bleu, 2D/3D et Explorer juste au-dessus. B : même haut, les calques restent à un appui, sept icônes serrées. Ce chantier lève le réglage protégé « recul de la rangée de commandes ».
 - Départ dédié quand une bouche de VMC est posée ? La norme veut 1,5 mm² sous 2 A pour une VMC individuelle, rien en collectif : le plan ne sait pas laquelle c'est.
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
 - App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
