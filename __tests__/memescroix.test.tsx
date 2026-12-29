@@ -62,7 +62,7 @@ describe('la croix qui ferme', () => {
     const t = poser(feuille(fermer));
     const croix = t.root.findAllByType(CroixFermer);
     expect(croix).toHaveLength(1);
-    act(() => croix[0].props.onPress());
+    act(() => croix[0].props.onFermer());
     expect(fermer).toHaveBeenCalledTimes(1);
     act(() => t.unmount());
   });

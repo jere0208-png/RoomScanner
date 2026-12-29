@@ -495,7 +495,7 @@ export function SheetShell({
                 est donc dans la coquille COMMUNE : toute feuille qui s'ouvre
                 dans cette application sait désormais se refermer.
               */}
-              <CroixFermer coin onPress={onClose} />
+              <CroixFermer coin onFermer={onClose} />
               {defile ? (
                 <ScrollView
                   style={styles.defile}

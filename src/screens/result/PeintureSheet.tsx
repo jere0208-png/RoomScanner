@@ -94,7 +94,7 @@ export function PeintureSheet({
     <SheetShell visible={visible} onClose={onClose}>
       <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
       <Text style={styles.catAide}>{aideVue}</Text>
-      {sol ? <Text style={styles.catAide}>Les murs</Text> : null}
+      {sol ? <Text style={styles.peintureTitre}>Les murs</Text> : null}
       <View style={styles.peintureGrille}>
         {nuancier.map((p) => {
           const prise = p.cle === active;
@@ -131,7 +131,7 @@ export function PeintureSheet({
                   </Svg>
                 )}
               </View>
-              <Text style={styles.peintureNom} numberOfLines={1}>
+              <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                 {p.nom}
               </Text>
             </Pressable>
@@ -140,7 +140,7 @@ export function PeintureSheet({
       </View>
       {sol ? (
         <>
-          <Text style={styles.catAide}>Le sol</Text>
+          <Text style={styles.peintureTitre}>Le sol</Text>
           <View style={styles.peintureGrille}>
             {SOLS.map((s) => {
               const prise = s.cle === solActif;
@@ -159,7 +159,7 @@ export function PeintureSheet({
                       prise && styles.peintureCarrePrise,
                     ]}>
                     {/* Le dessin des joints : des lattes, ou des carreaux. */}
-                    <Svg width="100%" height="100%" viewBox="0 0 24 24" style={{ position: 'absolute' }}>
+                    <Svg width="100%" height="100%" viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute' }}>
                       {s.motif === 'parquet'
                         ? [4, 10, 16, 22].map((y) => (
                             <Path key={y} d={`M0 ${y} H24`} stroke="#00000022" strokeWidth={0.6} />
@@ -184,7 +184,7 @@ export function PeintureSheet({
                       </Svg>
                     )}
                   </View>
-                  <Text style={styles.peintureNom} numberOfLines={1}>
+                  <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                     {s.nom}
                   </Text>
                 </Pressable>

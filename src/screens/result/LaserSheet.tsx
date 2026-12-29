@@ -20,8 +20,6 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,11 +27,11 @@ import {
   View,
 } from 'react-native';
 import { RoomScan, laserEvents } from 'react-native-room-scan';
-import { radius, shadowCard, useTheme, type Palette } from '../../theme';
+import { radius, useTheme, type Palette } from '../../theme';
 import { auCentimetre, ecartAuScan, mesurePlausible } from '../../geometry/telemetre';
 import { haptic } from '../../ui/haptic';
 import { fr } from './format';
-import { CroixFermer } from '../../components/CroixFermer';
+import { SheetShell } from '../../components/Sheet';
 
 type Etat =
   | 'recherche'
@@ -149,136 +147,102 @@ export function LaserSheet({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}>
-      <Pressable style={styles.fond} onPress={onClose}>
-        <Pressable style={styles.carte} onPress={() => {}}>
-          <View style={styles.tete}>
-            <View style={styles.teteTexte}>
-              <Text style={styles.titre}>Télémètre laser</Text>
-              <Text style={styles.sousTitre}>
-                {cible
-                  ? `Coter ${cible.nom.toLowerCase()}`
-                  : 'Relever une distance'}
-              </Text>
-            </View>
-            <CroixFermer onPress={onClose} />
-          </View>
+    <SheetShell visible={visible} onClose={onClose} styleFeuille={{ backgroundColor: c.bg }}>
+      <Text style={styles.titre}>Télémètre laser</Text>
+      <Text style={styles.sousTitre}>{cible ? `Coter ${cible.nom.toLowerCase()}` : 'Relever une distance'}</Text>
 
-          {/* --------------------------------------------- la mesure, en grand */}
-          <View style={styles.cadran}>
-            <Text style={styles.valeur}>
-              {mesure !== null ? `${fr(mesure, 2)} m` : '— , — — m'}
+      {/* --------------------------------------------- la mesure, en grand */}
+      <View style={styles.cadran}>
+        <Text style={styles.valeur}>
+          {mesure !== null ? `${fr(mesure, 2)} m` : '— , — — m'}
+        </Text>
+        {cible?.actuelle ? (
+          <Text style={styles.reference}>
+            {/* Un plan dessiné n'a pas de scan : c'est la cote actuelle (revues « Hugo » et « Karim »). */}
+            {`Cote actuelle : ${fr(cible.actuelle, 2)} m`}
+          </Text>
+        ) : null}
+      </View>
+
+      {/* ------------------------------------------- l'état de la liaison */}
+      <View style={styles.etatLigne}>
+        <View
+          style={[
+            styles.voyant,
+            {
+              backgroundColor:
+                etat === 'connecte'
+                  ? c.green
+                  : etat === 'recherche' || etat === 'pret'
+                    ? c.amber
+                    : c.danger,
+            },
+          ]}
+        />
+        <Text style={styles.etatTexte}>
+          {nomConnecte && etat === 'connecte'
+            ? `${nomConnecte} — appuyez sur son bouton de mesure`
+            : MOT_ETAT[etat]}
+        </Text>
+      </View>
+
+      {/* ------------------------------------ les télémètres à portée */}
+      {etat !== 'connecte' && (
+        <ScrollView style={styles.liste} keyboardShouldPersistTaps="handled">
+          {appareils.map((a) => (
+            <TouchableOpacity
+              key={a.id}
+              style={styles.appareil}
+              accessibilityLabel={`Se connecter à ${a.nom}`}
+              onPress={() => RoomScan.laserConnecter(a.id).catch(() => {})}>
+              <Text style={styles.appareilNom}>{a.nom}</Text>
+              <Text style={styles.appareilAction}>Connecter</Text>
+            </TouchableOpacity>
+          ))}
+          {appareils.length === 0 && (
+            <Text style={styles.vide}>
+              Aucun télémètre trouvé pour l’instant. Les Leica DISTO sont
+              reconnus ; il faut que le Bluetooth de l’appareil soit
+              activé dans ses réglages.
             </Text>
-            {cible?.actuelle ? (
-              <Text style={styles.reference}>
-                {/* Un plan dessiné n'a pas de scan : c'est la cote actuelle (revues « Hugo » et « Karim »). */}
-                {`Cote actuelle : ${fr(cible.actuelle, 2)} m`}
-              </Text>
-            ) : null}
-          </View>
-
-          {/* ------------------------------------------- l'état de la liaison */}
-          <View style={styles.etatLigne}>
-            <View
-              style={[
-                styles.voyant,
-                {
-                  backgroundColor:
-                    etat === 'connecte'
-                      ? c.green
-                      : etat === 'recherche' || etat === 'pret'
-                        ? c.amber
-                        : c.danger,
-                },
-              ]}
-            />
-            <Text style={styles.etatTexte}>
-              {nomConnecte && etat === 'connecte'
-                ? `${nomConnecte} — appuyez sur son bouton de mesure`
-                : MOT_ETAT[etat]}
-            </Text>
-          </View>
-
-          {/* ------------------------------------ les télémètres à portée */}
-          {etat !== 'connecte' && (
-            <ScrollView style={styles.liste} keyboardShouldPersistTaps="handled">
-              {appareils.map((a) => (
-                <TouchableOpacity
-                  key={a.id}
-                  style={styles.appareil}
-                  accessibilityLabel={`Se connecter à ${a.nom}`}
-                  onPress={() => RoomScan.laserConnecter(a.id).catch(() => {})}>
-                  <Text style={styles.appareilNom}>{a.nom}</Text>
-                  <Text style={styles.appareilAction}>Connecter</Text>
-                </TouchableOpacity>
-              ))}
-              {appareils.length === 0 && (
-                <Text style={styles.vide}>
-                  Aucun télémètre trouvé pour l’instant. Les Leica DISTO sont
-                  reconnus ; il faut que le Bluetooth de l’appareil soit
-                  activé dans ses réglages.
-                </Text>
-              )}
-            </ScrollView>
           )}
+        </ScrollView>
+      )}
 
-          {/* ------------------------------------------- le garde-fou, s'il faut */}
-          {k?.suspect && (
-            <View style={styles.alerte}>
-              <Text style={styles.alerteTitre}>Vérifiez ce que vous visez</Text>
-              <Text style={styles.alerteTexte}>
-                {`L’écart avec le relevé est de ${fr(
-                  Math.abs(k.ecart),
-                  2,
-                )} m. Le télémètre ne sait pas quel mur vous visez : si c’est ` +
-                  'bien celui-ci, appuyez une seconde fois.'}
-              </Text>
-            </View>
-          )}
+      {/* ------------------------------------------- le garde-fou, s'il faut */}
+      {k?.suspect && (
+        <View style={styles.alerte}>
+          <Text style={styles.alerteTitre}>Vérifiez ce que vous visez</Text>
+          <Text style={styles.alerteTexte}>
+            {`L’écart avec le relevé est de ${fr(
+              Math.abs(k.ecart),
+              2,
+            )} m. Le télémètre ne sait pas quel mur vous visez : si c’est ` +
+              'bien celui-ci, appuyez une seconde fois.'}
+          </Text>
+        </View>
+      )}
 
-          <TouchableOpacity
-            style={[styles.valider, mesure === null && styles.validerEteint]}
-            disabled={mesure === null}
-            accessibilityLabel="Appliquer la mesure"
-            onPress={appliquer}>
-            <Text style={styles.validerTexte}>
-              {k?.suspect && !confirme
-                ? 'Appliquer quand même'
-                : mesure !== null
-                  ? `Appliquer ${fr(mesure, 2)} m`
-                  : 'En attente d’une mesure'}
-            </Text>
-          </TouchableOpacity>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      <TouchableOpacity
+        style={[styles.valider, mesure === null && styles.validerEteint]}
+        disabled={mesure === null}
+        accessibilityLabel="Appliquer la mesure"
+        onPress={appliquer}>
+        <Text style={styles.validerTexte}>
+          {k?.suspect && !confirme
+            ? 'Appliquer quand même'
+            : mesure !== null
+              ? `Appliquer ${fr(mesure, 2)} m`
+              : 'En attente d’une mesure'}
+        </Text>
+      </TouchableOpacity>
+    </SheetShell>
   );
 }
 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
-    fond: {
-      flex: 1,
-      backgroundColor: 'rgba(11,13,18,0.45)',
-      justifyContent: 'flex-end',
-    },
-    carte: {
-      backgroundColor: c.bg,
-      borderTopLeftRadius: radius.lg,
-      borderTopRightRadius: radius.lg,
-      paddingHorizontal: 16,
-      paddingTop: 14,
-      paddingBottom: 22,
-      maxHeight: '86%',
-      ...shadowCard,
-    },
-    tete: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    teteTexte: { flex: 1 },
-    titre: { color: c.ink, fontSize: 19, fontWeight: '600' },
+    titre: { color: c.ink, fontSize: 18, fontWeight: '600' },
     sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
     cadran: {
       backgroundColor: c.surface,

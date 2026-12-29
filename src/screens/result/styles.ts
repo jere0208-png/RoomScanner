@@ -1306,12 +1306,15 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   peintureGrille: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    paddingTop: 4,
+    columnGap: 10,
+    rowGap: 12,
+    paddingTop: 6,
   },
-  peintureCase: { width: 72, alignItems: 'center' },
+  // Quatre par rangée, bord à bord : à largeur fixe, elles laissaient un vide
+  // à droite et coupaient « Carrelage blanc ».
+  peintureCase: { width: '22.6%', alignItems: 'center' },
   peintureCarre: {
-    width: 72,
+    width: '100%',
     height: 60,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1322,6 +1325,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* Le liseré de la teinte prise : un cadre, pas une ombre — une ombre se
      confondrait avec le relief des autres cases. */
   peintureCarrePrise: { borderWidth: 2.5, borderColor: c.blue },
+  peintureTitre: { color: c.ink, fontSize: 14, fontWeight: '600', marginTop: 16, marginBottom: 2 },
   peintureNom: {
     color: c.ink,
     fontSize: 11,

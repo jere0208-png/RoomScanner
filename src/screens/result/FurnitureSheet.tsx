@@ -656,7 +656,7 @@ export function FurnitureSheet({
           <Pressable
             style={[styles.modalCard, auClavier && { maxHeight: hauteurEcran - clavier - marges.top - 16 }]}
             onPress={() => {}}>
-            <CroixFermer coin onPress={onClose} />
+            <CroixFermer coin onFermer={onClose} />
             <Text style={[styles.modalTitle, styles.titreSousCroix]} numberOfLines={1}>{titre}</Text>
             {!auClavier && (
               <Text style={styles.catAide}>

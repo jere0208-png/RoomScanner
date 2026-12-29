@@ -185,7 +185,7 @@ export function ProfilScreen() {
           dire quelque chose à son auteur ; elle en a un, et il est là où
           l'on va déjà quand quelque chose cloche avec son compte.
         */}
-        <RondBarre label={GESTES.aide} onPress={() => setSupport(true)}>
+        <RondBarre accessibilityLabel={GESTES.aide} onPress={() => setSupport(true)}>
           <Svg width={20} height={20} viewBox="0 0 24 24">
             <Path d={SOLAIRES.tchat} fill={c.ink} fillRule="evenodd" />
           </Svg>
@@ -193,7 +193,7 @@ export function ProfilScreen() {
         {/* Se déconnecter ou supprimer un compte qu'on n'a pas n'est
             pas un geste : l'invité n'a pas ce menu. */}
         {compte && (
-          <RondBarre label="Plus d’options" onPress={() => setMenu(true)}>
+          <RondBarre accessibilityLabel="Plus d’options" onPress={() => setMenu(true)}>
             <MoreDots color={c.ink} size={20} />
           </RondBarre>
         )}

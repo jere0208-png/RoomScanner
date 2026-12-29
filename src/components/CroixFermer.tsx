@@ -12,11 +12,11 @@ import { useTheme } from '../theme';
 import { CloseCross } from './CloseCross';
 
 export function CroixFermer({
-  onPress,
+  onFermer,
   coin = false,
   style,
 }: {
-  onPress: () => void;
+  onFermer: () => void;
   /** Posée dans le coin de sa carte, sans pousser le contenu. */
   coin?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -28,7 +28,7 @@ export function CroixFermer({
       accessibilityLabel="Fermer"
       style={({ pressed }) => [s.rond, coin && s.coin, pressed && s.presse, style]}
       hitSlop={10}
-      onPress={onPress}>
+      onPress={onFermer}>
       <CloseCross size={20} color={c.inkSoft} />
     </Pressable>
   );

@@ -45,13 +45,13 @@ it('le retour se touche sur 44 points, et le titre se centre entre deux côtés 
   act(() => {
     t = renderer.create(
       <EnTetePage titre="Profil" onRetour={retour}>
-        <RondBarre label="Poser une question" onPress={() => {}}>
+        <RondBarre accessibilityLabel="Poser une question" onPress={() => {}}>
           <Text>?</Text>
         </RondBarre>
       </EnTetePage>,
     );
   });
-  const b = t.root.findAll((n) => n.props.accessibilityLabel === 'Retour' && n.props.onPress)[0];
+  const b = t.root.findAll((n) => n.props.accessibilityLabel === 'Retour' && typeof n.props.style === 'function')[0];
   const st = StyleSheet.flatten(b.props.style({ pressed: false }));
   expect(st.width + 2 * b.props.hitSlop).toBeGreaterThanOrEqual(44);
   act(() => b.props.onPress());

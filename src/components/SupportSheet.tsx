@@ -127,7 +127,7 @@ export function SupportSheet({
         <Text style={s.titre}>{GESTES.aide}</Text>
       </View>
       <Text style={s.sous}>
-        Une question, un défaut, une idée : le service client vous répond.
+        Un défaut, une idée : le service client vous répond.
       </Text>
 
       <TextInput

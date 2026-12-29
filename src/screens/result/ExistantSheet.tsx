@@ -376,7 +376,7 @@ export function ExistantSheet({
                   : `${departs.length} organe(s) · ${impl.occupees} module(s) sur ${impl.places}`}
               </Text>
             </View>
-            <CroixFermer onPress={onClose} />
+            <CroixFermer onFermer={onClose} />
           </View>
           {/* Le rendu réaliste du tableau, tel qu'il sera fini. */}
           {onVoirFini && departs.length > 0 ? (

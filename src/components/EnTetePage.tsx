@@ -32,7 +32,7 @@ export function EnTetePage({
   return (
     <View style={s.barre}>
       <View style={s.cote}>
-        <RondBarre label={labelRetour} onPress={onRetour}>
+        <RondBarre accessibilityLabel={labelRetour} onPress={onRetour}>
           <BackChevron color={c.ink} />
         </RondBarre>
       </View>
@@ -47,12 +47,21 @@ export function EnTetePage({
 }
 
 /** Un bouton rond de l'en-tête : jumeau du retour. */
-export function RondBarre({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+export function RondBarre({
+  accessibilityLabel,
+  onPress,
+  children,
+}: {
+  /** Une icône seule se nomme toujours : la garde `voixhaute` y veille. */
+  accessibilityLabel: string;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
   const s = getStyles(useTheme());
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [s.rond, pressed && s.presse]}
       hitSlop={10}
       onPress={onPress}>

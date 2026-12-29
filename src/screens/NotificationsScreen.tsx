@@ -284,7 +284,7 @@ export function NotificationsScreen() {
           ]}>
           <EnTetePage onRetour={() => fermer()} labelRetour="Retour à la liste">
             <RondBarre
-              label="Supprimer la notification"
+              accessibilityLabel="Supprimer la notification"
               onPress={() => {
                 const id = ouvert.id;
                 fermer(() => jeter(id));

@@ -124,7 +124,7 @@ export function ElecSheet({
                 en grand, le nom dessous. On choisit ce qu'on va lire sur
                 le plan, et on le choisit sans viser.
               */}
-              <CroixFermer coin onPress={onClose} />
+              <CroixFermer coin onFermer={onClose} />
               <Text style={[styles.modalTitle, styles.titreSousCroix]}>Ajouter un appareil</Text>
               <Text style={styles.modalSubtitle}>
                 Touchez ensuite le mur qui le reçoit : il s’y pose à sa
