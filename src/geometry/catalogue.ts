@@ -131,7 +131,9 @@ export const CATALOGUE: CatalogFamily[] = [
     items: [
       { key: 'meubleBas', label: 'Meuble bas 60', category: 'storage', w: 0.6, d: 0.6, h: 0.9 },
       { key: 'meubleBas120', label: 'Meuble bas 120', category: 'storage', w: 1.2, d: 0.6, h: 0.9 },
-      { key: 'meubleHaut', label: 'Meuble haut', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'meubleHaut40', label: 'Meuble haut 40', category: 'storage', w: 0.4, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'meubleHaut', label: 'Meuble haut 80', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'meubleHaut120', label: 'Meuble haut 120', category: 'storage', w: 1.2, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'ilot', label: 'Îlot central', category: 'storage', w: 1.2, d: 0.9, h: 0.9 },
       { key: 'evier', label: 'Évier', category: 'sink', w: 0.8, d: 0.6, h: 0.9 },
       /*
@@ -142,19 +144,17 @@ export const CATALOGUE: CatalogFamily[] = [
         articles restent lisibles (voir `RETIRES`).
       */
       { key: 'plaque', label: 'Plaque de cuisson', category: 'stove', w: 0.6, d: 0.6, h: 0.9 },
-      { key: 'plaque80', label: 'Grande plaque 80', category: 'stove', w: 0.8, d: 0.6, h: 0.9 },
+      { key: 'plaque80', label: 'Plaque de cuisson 80', category: 'stove', w: 0.8, d: 0.6, h: 0.9 },
       { key: 'fourBas', label: 'Four encastré', category: 'oven', w: 0.6, d: 0.6, h: 0.9 },
       { key: 'microOndes', label: 'Micro-ondes', category: 'oven', w: 0.5, d: 0.4, h: 0.3, base: 1.0 },
       { key: 'frigo', label: 'Réfrigérateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.85 },
-      { key: 'lv', label: 'Lave-vaisselle', category: 'dishwasher', w: 0.6, d: 0.6, h: 0.85 },
+      { key: 'lv', label: 'Lave-vaisselle', category: 'dishwasher', w: 0.6, d: 0.6, h: 0.9 },
       { key: 'hotte', label: 'Hotte', category: 'storage', w: 0.6, d: 0.5, h: 0.4, base: 1.7 },
       { key: 'frigoUs', label: 'Réfrigérateur américain', category: 'refrigerator', w: 0.91, d: 0.72, h: 1.78 },
       { key: 'caveVin', label: 'Cave à vin', category: 'refrigerator', w: 0.6, d: 0.6, h: 0.85 },
       { key: 'colonneFour', label: 'Colonne four', category: 'oven', w: 0.6, d: 0.6, h: 2.1 },
       { key: 'tabouret', label: 'Tabouret de bar', category: 'chair', w: 0.4, d: 0.4, h: 0.75 },
       { key: 'tableHaute', label: 'Table haute', category: 'table', w: 1.2, d: 0.6, h: 1.05 },
-      { key: 'meubleHaut40', label: 'Meuble haut 40', category: 'storage', w: 0.4, d: 0.35, h: 0.7, base: 1.4 },
-      { key: 'meubleHaut120', label: 'Meuble haut 120', category: 'storage', w: 1.2, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'meubleHautVitre', label: 'Meuble haut vitré', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'etagereCuisine', label: 'Étagère à bocaux', category: 'storage', w: 0.8, d: 0.22, h: 0.3, base: 1.5 },
     ],

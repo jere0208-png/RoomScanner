@@ -1633,9 +1633,10 @@ function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: number)
 
 /**
  * Un meuble bas de cuisine. `facade` : tiroirs et portes mêlés, des tiroirs
- * seuls (le casserolier, sous une plaque), ou un four encastré.
+ * seuls (le casserolier, sous une plaque), un four encastré, ou une façade
+ * d'un seul tenant (le lave-vaisselle intégré).
  */
-function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPlan = false, facade: 'mixte' | 'tiroirs' | 'four' = 'mixte') {
+function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPlan = false, facade: 'mixte' | 'tiroirs' | 'four' | 'pleine' = 'mixte') {
   const corps = c.teinte ?? TEINTES.laque;
   const hPlinthe = 0.1;
   const ePlan = 0.038;
@@ -1646,6 +1647,7 @@ function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPlan = fa
   // Les façades, par modules de soixante : tiroirs à gauche, portes ensuite.
   const nCol = Math.max(1, Math.round(W / 0.6));
   const lc = W / nCol;
+  if (facade === 'pleine') return tiroirs(a, -W / 2, W / 2, hPlinthe, H - ePlan, zF, [1], corps);
   if (facade === 'four') {
     // Le four, juste sous le plan ; dessous, le tiroir qui reste.
     const lF = Math.min(W, 0.6);
@@ -1893,9 +1895,9 @@ function etagereMurale(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       const r = Math.min(D / 2 - 0.015, 0.04 + c.hasard() * 0.015);
       const h = k === 0 ? H - 0.04 : (H - 0.04) * (0.55 + c.hasard() * 0.45);
       const y0 = 0.025;
-      a.tour([[0, y0], [r, y0, true], [r, y0 + h * 0.86], [r * 0.8, y0 + h * 0.9], [r * 0.82, y0 + h, true], [0, y0 + h]], x, 0, 'verre', TEINTES.verre, { seg: 16 });
-      a.tour([[0, y0 + 0.004], [r - 0.006, y0 + 0.004, true], [r - 0.006, y0 + h * 0.6, true], [0, y0 + h * 0.6]], x, 0, 'linge', contenus[k % contenus.length], { seg: 14 });
-      a.tour([[0, y0 + h], [r * 0.86, y0 + h, true], [r * 0.86, y0 + h + 0.012, true], [0, y0 + h + 0.012]], x, 0, 'bois', TEINTES.chene, { seg: 14 });
+      a.tour([[0, y0], [r, y0, true], [r, y0 + h * 0.86], [r * 0.8, y0 + h * 0.9], [r * 0.82, y0 + h, true], [0, y0 + h]], x, 0, 'verre', TEINTES.verre, { seg: 9 });
+      a.tour([[0, y0 + 0.004], [r - 0.006, y0 + 0.004, true], [r - 0.006, y0 + h * 0.6, true], [0, y0 + h * 0.6]], x, 0, 'linge', contenus[k % contenus.length], { seg: 8 });
+      a.tour([[0, y0 + h], [r * 0.86, y0 + h, true], [r * 0.86, y0 + h + 0.012, true], [0, y0 + h + 0.012]], x, 0, 'bois', TEINTES.chene, { seg: 9 });
     }
     return;
   }
@@ -2078,18 +2080,14 @@ function cuisson(a: Atelier, g: Gabarit, c: Commande) {
 
 /*
   LE LAVE-LINGE ET SES FRÈRES — hublot chromé, bandeau, bac à produits ;
-  le lave-vaisselle, lui, a une façade pleine et une barre.
+  le lave-vaisselle, lui, s'intègre sous le plan de travail.
 */
-function electromenager(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
-  const lv = c.categorie.includes('dishwasher') || c.modele === 'lv';
+function electromenager(a: Atelier, g: Gabarit, c: Commande) {
+  const { W, D, H } = g;
+  if (c.categorie.includes('dishwasher') || c.modele === 'lv') return cuisineBas(a, g, c, false, 'pleine');
   const corps = c.teinte ?? TEINTES.laque;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, 0, H, zF, D / 2, 'laque', corps, { r: [0.015, 0.012, 0.015], seg: 1 });
-  if (lv) {
-    a.boite(-W / 2 + 0.01, W / 2 - 0.01, H - 0.1, H - 0.02, zF - 0.002, zF, 'inox', TEINTES.inox);
-    poignee(a, 0, H - 0.15, zF, W * 0.6, false);
-    return;
-  }
   // Le bandeau : bac à produits, afficheur, manette.
   a.boite(-W / 2 + 0.03, -W / 2 + 0.2, H - 0.11, H - 0.03, zF - 0.004, zF, 'laque', TEINTES.laque, { r: 0.004 });
   a.boite(0.0, 0.1, H - 0.085, H - 0.055, zF - 0.002, zF, 'ecran', TEINTES.ecran);
@@ -2331,7 +2329,7 @@ function coinsDeCuve(a: Atelier, x0: number, x1: number, z0: number, z1: number,
 */
 function baignoire(a: Atelier, g: Gabarit, c: Commande) {
   const { W, D, H } = g;
-  if (c.modele.startsWith('douche') || H > 1.2) return douche(a, g);
+  if (c.modele.startsWith('douche') || H > 1.2) return douche(a, g, c);
   const m = 0.07;
   // La coque, aux angles verticaux arrondis.
   a.boite(-W / 2, W / 2, 0, H - 0.0005, -D / 2, D / 2, 'ceramique', TEINTES.ceramique, { r: [0.03, 0, 0.03], seg: 2, sans: ['haut', 'bas'] });
@@ -2354,16 +2352,18 @@ function baignoire(a: Atelier, g: Gabarit, c: Commande) {
   a.tube([xR, H + 0.09, D / 2 - m / 2], [xR - 0.13, H + 0.09, D / 2 - m / 2], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
 }
 
-function douche(a: Atelier, { W, D, H }: Gabarit) {
-  const hR = 0.045;
+function douche(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  // À l'italienne : de plain-pied, une seule paroi, rien à enjamber.
+  const plainPied = c.modele.startsWith('doucheitalienne');
+  const hR = plainPied ? 0.006 : 0.045;
   a.boite(-W / 2, W / 2, 0, hR, -D / 2, D / 2, 'ceramique', TEINTES.ceramique, { r: [0.01, 0.006, 0.01] });
   a.tour([[0, hR + 0.0005], [0.06, hR + 0.0005], [0.06, hR + 0.0015], [0, hR + 0.0015]], 0, 0, 'chrome', TEINTES.chrome, { seg: 20 });
-  // Deux parois de verre : l'avant et le flanc gauche, cerclées de chrome.
+  // Deux parois de verre, l'avant et le flanc gauche, cerclées de chrome ; à l'italienne, l'avant seul.
   const hV = H - 0.05;
   a.boite(-W / 2 + 0.01, W / 2 - 0.25, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013, 'verre', TEINTES.verre);
-  a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
+  if (!plainPied) a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
   a.tube([-W / 2 + 0.01, hV, -D / 2 + 0.009], [W / 2 - 0.25, hV, -D / 2 + 0.009], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
-  a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
+  if (!plainPied) a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
   a.tube([-W / 2 + 0.009, hR, -D / 2 + 0.009], [-W / 2 + 0.009, hV, -D / 2 + 0.009], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 8 });
   // La colonne : barre, bras, pomme de tête, mitigeur.
   const xc = W / 2 - 0.2;
@@ -2625,19 +2625,9 @@ function caveVin(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // La poignée dépasse de la porte : la façade se pose en retrait d'autant.
   const zF = -D / 2 + 0.06;
   a.boite(-W / 2, W / 2, 0, H, zF, D / 2, 'laque', corps, { r: 0.008, seg: 1 });
-  // Les clayettes de bois, chacune avec sa rangée de goulots.
-  const n = Math.max(3, Math.round(H / 0.16));
-  for (let k = 1; k < n; k++) {
-    const y = (H * k) / n;
-    a.boite(-W / 2 + 0.04, W / 2 - 0.04, y - 0.012, y, zF + 0.01, D / 2 - 0.04, 'bois', TEINTES.chene);
-    for (let b = 0; b < 5; b++) {
-      const x = -W / 2 + 0.07 + ((W - 0.14) * b) / 4;
-      a.tube([x, y + 0.025, zF + 0.02], [x, y + 0.025, zF + 0.2], 0.03, 0.03, 'verre', '#3E5A3A', { seg: 10 });
-    }
-  }
-  // La porte : un cadre inox et son verre fumé.
+  // La porte : un cadre inox et son verre noir. Les bouteilles, derrière, ne se voyaient pas : elles ne se dessinent plus.
   a.boite(-W / 2, W / 2, 0.02, H - 0.02, zF - 0.02, zF, 'inox', TEINTES.inox, { r: 0.006, sans: ['arriere'] });
-  a.boite(-W / 2 + 0.035, W / 2 - 0.035, 0.06, H - 0.05, zF - 0.024, zF - 0.018, 'verre', TEINTES.hublot);
+  a.verreSombre(-W / 2 + 0.035, W / 2 - 0.035, 0.06, H - 0.05, zF - 0.0215, TEINTES.ecran);
   poignee(a, W / 2 - 0.05, H * 0.6, zF - 0.02, Math.min(0.4, H * 0.4), true);
 }
 
@@ -2659,8 +2649,8 @@ function colonneFour(a: Atelier, g: Gabarit, c: Commande) {
     facadeDeMicroOndes(a, -W / 2 + 0.003, W / 2 - 0.003, m0, m1, zF - 0.02);
   }
   // Les portes de placard, en bas et en haut.
-  a.boite(-W / 2 + 0.003, W / 2 - 0.003, 0.11, f0 - 0.01, zF - 0.018, zF, 'laque', corps, { r: 0.003, sans: ['arriere'] });
-  if (H - m1 > 0.12) a.boite(-W / 2 + 0.003, W / 2 - 0.003, m1 + 0.02, H - 0.005, zF - 0.018, zF, 'laque', corps, { r: 0.003, sans: ['arriere'] });
+  tiroirs(a, -W / 2, W / 2, 0.1, f0 - 0.003, zF - 0.019, [1], corps);
+  if (H - m1 > 0.12) portes(a, -W / 2, W / 2, m1 + 0.003, H, zF - 0.019, 1, corps, 'laque', m1 + 0.12);
 }
 
 /** Le radiateur à façade lisse, ou le sèche-serviettes à barreaux. */
@@ -3075,7 +3065,7 @@ function poele(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const zF = -D / 2 + 0.008;
   a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0, 0.08, zF + 0.03, D / 2 - 0.03, 'noir', TEINTES.noir);
   a.boite(-W / 2, W / 2, 0.08, hC, zF, D / 2, 'noir', fonte, { r: 0.025, seg: 2 });
-  // La porte : un cadre, la vitre, et le feu derrière.
+  // La porte : un cadre, et la vitre noire d'un poêle éteint.
   const wx = (W / 2) * 0.62;
   const y0 = 0.08 + (hC - 0.08) * 0.28;
   const y1 = hC - 0.07;
@@ -3084,8 +3074,7 @@ function poele(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   a.boite(-wx, wx, y1 - b, y1, -D / 2, zF, 'noir', TEINTES.noir);
   a.boite(-wx, -wx + b, y0 + b, y1 - b, -D / 2, zF, 'noir', TEINTES.noir);
   a.boite(wx - b, wx, y0 + b, y1 - b, -D / 2, zF, 'noir', TEINTES.noir);
-  a.boite(-wx + b, wx - b, y0 + b, y1 - b, zF - 0.004, zF - 0.002, 'lumiere', '#FFB061');
-  a.boite(-wx + b, wx - b, y0 + b, y1 - b, -D / 2 + 0.001, -D / 2 + 0.003, 'verre', TEINTES.hublot);
+  a.verreSombre(-wx + b, wx - b, y0 + b, y1 - b, zF - 0.002, TEINTES.ecran);
   a.tube([0, hC - 0.01, 0.04], [0, H - 0.004, 0.04], 0.055, 0.055, 'noir', fonte, { seg: 20 });
 }
 

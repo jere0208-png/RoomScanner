@@ -6,6 +6,7 @@
  * plaque, des façades blanches sans joint, le même disque noir sous une table
  * que sous un buffet. Et le budget qui tient tout cela à soixante images.
  */
+import { frCategory, furnitureStrokes, furnKind } from '../src/geometry/furniture';
 import { CATALOG_ITEMS } from '../src/geometry/catalogue';
 import {
   CODE_OMBRE,
@@ -69,6 +70,16 @@ describe('ce qui sonnait faux', () => {
     expect(faire('stove', '', 0.6, 0.6, 0.9).triangles).toBe(plaque.triangles);
     const ancien = faire('stove', 'fourEtPlaque', 0.6, 0.6, 0.9).groupes.find((g) => g.mat === 'ecran')!;
     expect(ancien.i.length).toBeGreaterThan(verre.i.length);
+  });
+
+  it('sur le plan, un four n’a pas les feux d’une plaque, et une plaque relevée ne s’appelle plus « Cuisinière »', () => {
+    expect(furnitureStrokes(furnKind('oven'), 0.6, 0.6)).not.toEqual(furnitureStrokes(furnKind('stove'), 0.6, 0.6));
+    expect([frCategory('stove'), frCategory('oven')]).toEqual(['Plaque de cuisson', 'Four']);
+  });
+
+  it('la douche à l’italienne est de plain-pied', () => {
+    expect(dessus(faire('bathtub', 'doucheItalienne', 0.9, 0.9, 2), -0.3, 0.2)).toBeLessThan(0.01);
+    expect(dessus(faire('bathtub', 'douche', 0.9, 0.9, 2), -0.3, 0.2)).toBeGreaterThan(0.04);
   });
 
   it('le lavabo et le meuble vasque tiennent au mur : rien ne touche le sol', () => {

@@ -5199,7 +5199,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (aCote) {
       // Deux lignes de pastille, pas plus : la phrase d'avant commençait par la
       // cause et se coupait à « Glissez-la… », la seule chose à faire.
-      astuce('Pièce posée à côté. En Édition, touchez-la puis glissez-la.', { icone: 'rooms' });
+      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms' });
     } else {
       noterLeRendu(r);
     }
@@ -10130,7 +10130,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       noterLeRendu(r);
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
-        astuce('Murs retouchés à la main : remesurés par ce scan, vérifiez-les.', { icone: 'cotes' });
+        astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });
       }
       // Sur le disque tout de suite : voir `finalizeEtage`.
       get().ecrireBrouillon();

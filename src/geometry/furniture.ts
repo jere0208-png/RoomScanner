@@ -10,6 +10,7 @@ export type FurnKind =
   | 'storage'
   | 'appliance'
   | 'stove'
+  | 'oven'
   | 'fridge'
   | 'toilet'
   | 'bathtub'
@@ -29,9 +30,9 @@ export function furnKind(category: string): FurnKind {
   // Trois familles d'appareils, trois symboles : ce qui chauffe, ce qui se
   // range, et ce qui tourne. Sur un plan de cuisine, c'est la différence
   // entre une suite de carrés et une pièce qu'on lit.
-  if (c.includes('oven') || c.includes('stove') || c.includes('cooktop')) {
-    return 'stove';
-  }
+  // Le four a sa porte, la plaque ses feux : côte à côte, ils ne se confondent pas.
+  if (c.includes('oven')) return 'oven';
+  if (c.includes('stove') || c.includes('cooktop')) return 'stove';
   if (c.includes('refrigerator') || c.includes('fridge')) return 'fridge';
   if (
     c.includes('washer') ||
@@ -56,7 +57,8 @@ const FR: Record<FurnKind, string> = {
   chair: 'Chaise',
   storage: 'Rangement',
   appliance: 'Lave-linge',
-  stove: 'Cuisinière',
+  stove: 'Plaque de cuisson',
+  oven: 'Four',
   fridge: 'Réfrigérateur',
   toilet: 'WC',
   bathtub: 'Baignoire',
@@ -422,7 +424,6 @@ export function frCategory(category: string): string {
     if (/dishwasher/i.test(category)) return 'Lave-vaisselle';
     if (/dryer/i.test(category) && !/washer/i.test(category)) return 'Sèche-linge';
   }
-  if (/oven/i.test(category)) return 'Four';
   if (kind === 'other') return AUTRES[category.toLowerCase()] ?? category;
   return FR[kind];
 }
@@ -614,6 +615,10 @@ export function furnitureStrokes(
         cercle(-0.45, 0.45, 0.3),
         cercle(0.45, 0.45, 0.3),
       ];
+
+    // La porte, et sa barre devant.
+    case 'oven':
+      return [rect(-0.72, -0.5, 0.72, 0.72), trait(-0.72, -0.78, 0.72, -0.78)];
 
     case 'fridge':
       return [trait(-0.95, 0, 0.95, 0), trait(-0.2, -0.55, -0.2, -0.25)];

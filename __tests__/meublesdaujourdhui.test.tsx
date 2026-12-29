@@ -59,7 +59,7 @@ describe('le catalogue d’aujourd’hui', () => {
     // L'américain est d'inox, portes comprises ; le frigo de 60, laqué, n'en a que ses poignées.
     const inox = (k: string) => modele(k).groupes.filter((g) => g.mat === 'inox').reduce((t, g) => t + g.i.length, 0);
     expect(inox('frigoUs')).toBeGreaterThan(inox('frigo') * 1.5);
-    expect(matieres('caveVin').has('verre')).toBe(true);
+    expect(matieres('caveVin').has('ecran')).toBe(true);
     expect(matieres('cumulus').has('chrome')).toBe(true);
     expect(matieres('pouf').has('tissu')).toBe(true);
     // Le canapé d'angle prend la forme en L, sans qu'on la lui dise.

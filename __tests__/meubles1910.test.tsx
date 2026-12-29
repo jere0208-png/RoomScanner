@@ -138,11 +138,11 @@ describe('le catalogue se cherche comme on parle', () => {
   it('au pluriel', () => {
     expect(cherche('chaises')).toContain('Chaise');
     expect(cherche('canapés')).toContain('Canapé 2 places');
-    expect(cherche('meubles hauts')).toContain('Meuble haut');
+    expect(cherche('meubles hauts')).toContain('Meuble haut 80');
     expect(cherche('tableaux')).toContain('Tableau');
   });
   it('par pièce', () => {
-    expect(cherche('cuisine')).toEqual(expect.arrayContaining(['Meuble haut', 'Réfrigérateur', 'Évier']));
+    expect(cherche('cuisine')).toEqual(expect.arrayContaining(['Meuble haut 80', 'Réfrigérateur', 'Évier']));
     expect(cherche('salle de bain')).toEqual(expect.arrayContaining(['Baignoire', 'Lavabo']));
     expect(cherche('salon')).toContain('Canapé 2 places');
   });
