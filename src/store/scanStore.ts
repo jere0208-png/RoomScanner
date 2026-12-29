@@ -4575,8 +4575,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   */
   const avenir: Snapshot[] = [];
 
-  /** Repart d'un plan vierge d'historique (nouveau scan, ouverture, revert). */
-  const clearHistory = () => {
+  /**
+   * Repart d'un plan vierge d'historique (nouveau scan, ouverture, revert).
+   *
+   * `modifie` : le plan qu'on ouvre porte du travail qu'aucun enregistrement
+   * n'a — relevé repris, modifications gardées à côté, plan lu. Testeur
+   * « robustesse » : le zéro de l'historique passait alors pour l'état
+   * enregistré ; un geste, « Annuler », et le plan se disait à l'abri. La
+   * sortie effaçait le brouillon, six prises et une note avec. Celui qui
+   * ouvre le DIT : lire `dirty` ici prendrait celui du plan qu'on quitte
+   * (`reset` vide l'historique avant de le reposer).
+   */
+  const clearHistory = (modifie: boolean) => {
     history.length = 0;
     /*
       L'AVENIR PART AVEC LE PASSÉ.
@@ -4588,7 +4598,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     */
     avenir.length = 0;
     lastKey = '';
-    savedDepth = 0;
+    savedDepth = modifie ? -1 : 0;
     signatureEnregistree = signatureHorsHistoire();
     set({ canUndo: false, canRedo: false });
     // Plus d'« Annuler » possible : les photos retirées en chemin peuvent partir.
@@ -10850,7 +10860,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         */
         brouillon: null,
       });
-      clearHistory();
+      clearHistory(false);
       persistSoon(saves);
       /*
         … MAIS UNE FOIS LE PLAN SUR LE DISQUE — agent « données » : effacé
@@ -13254,7 +13264,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...devisRepose(migrated.devis),
         dirty: false,
       });
-      clearHistory();
+      clearHistory(false);
     },
 
     /** Enregistre l'état courant comme NOUVELLE entrée de bibliothèque
@@ -13489,7 +13499,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         plan ouvert puis quitté, « Annuler » sur le relevé repris y remettait
         les murs de l'autre plan.
       */
-      clearHistory();
+      clearHistory(true);
       dejaCompte = !!(b.saveId && get().saves.some((s) => s.id === b.saveId && !s.corbeille));
       /*
         DES POSES ATTENDAIENT UN MUR — mais l'app a redémarré entre-temps :
@@ -13760,7 +13770,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...((save.walls ?? []).some((w) => !!w.color) ? { showTextures: true } : {}),
         screen: 'result',
       });
-      clearHistory();
+      clearHistory(enAttente);
       // Vingt prises ajoutées sur place méritent le même filet qu'un scan.
       armerBrouillon(() => get().ecrireBrouillon());
     },
@@ -13941,6 +13951,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         currentSaveId: null,
         dirty: true,
       });
+      // Lu, pas encore enregistré : « Annuler » n'y ramène pas à un plan à l'abri.
+      clearHistory(true);
       armerBrouillon(() => get().ecrireBrouillon());
     },
 
@@ -13989,7 +14001,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         précédent — sans son entrée de bibliothèque, sans son nom, sorti de
         nulle part. Le filet s'était transformé en piège.
       */
-      clearHistory();
+      clearHistory(false);
       // Un nouveau relevé se paie, lui : la marque tombe avec l'ancien.
       dejaCompte = false;
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
