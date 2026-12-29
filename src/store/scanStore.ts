@@ -11435,6 +11435,57 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         if (ligne.size <= 1) {
           get().moveWall(auBout.id, u.x * delta, u.z * delta, false);
+          /*
+            LE MUR TOUCHÉ PREND LA LONGUEUR TAPÉE, MÊME S'IL CONTINUE APRÈS
+            LE T. Sur l'exemple, 4,00 tapé sur le refend de 3,60 : la cloison
+            du bout se décalait, mais `moveWall` comblait les 40 cm avec un
+            tronçon neuf (il ne sait pas quel mur on a touché), et le refend
+            se relisait 3,60 — la saisie semblait refusée. Quand ce tronçon
+            va exactement de l'ancien bout au nouveau, c'est le mur qui
+            s'allonge, et le tronçon s'en va.
+
+            Trois conditions. On ALLONGE : raccourcir, c'est l'affaire du
+            geste. Les deux bordent LES MÊMES PIÈCES : sinon le tronçon sépare
+            d'autres pièces que le mur, et les fondre en perdrait une. Et le
+            tronçon SUIVANT dans l'alignement est plus long que l'écart : sinon
+            le mur allongé se poserait par-dessus.
+          */
+          if (delta <= 0) return;
+          const apres = get();
+          const but = { x: mobile.x + u.x * delta, z: mobile.z + u.z * delta };
+          const memes = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 1e-4;
+          const choisi = apres.walls.find((w) => w.id === id);
+          // Le geste l'a déjà mené au but, ou l'a emporté ailleurs : rien à combler.
+          if (!choisi || !memes(aBouge ? choisi.a : choisi.b, mobile)) return;
+          const connus = new Set(st.walls.map((w) => w.id));
+          const bordees = (wid: string) =>
+            apres.rooms
+              .filter((r) => (r.wallIds ?? []).includes(wid))
+              .map((r) => r.id)
+              .sort()
+              .join('|');
+          const rallonge = apres.walls.find(
+            (w) =>
+              !connus.has(w.id) &&
+              ((memes(w.a, mobile) && memes(w.b, but)) || (memes(w.b, mobile) && memes(w.a, but))) &&
+              bordees(w.id) === bordees(id),
+          );
+          if (!rallonge) return;
+          const suivant = st.walls.find((w) => {
+            if (w.id === id || w.type !== 'wall' || niveauDe(w) !== n || (!colle(w.a) && !colle(w.b))) return false;
+            const lw = segLength(w) || 1;
+            return Math.abs(((w.b.x - w.a.x) * u.z - (w.b.z - w.a.z) * u.x) / lw) < 0.02;
+          });
+          if (suivant && segLength(suivant) <= delta + 1e-3) return;
+          // Pas de nouveau point de reprise : « Annuler » défait la saisie entière.
+          set({
+            walls: apres.walls
+              .filter((w) => w.id !== rallonge.id)
+              .map((w) => (w.id === id ? { ...w, [aBouge ? 'a' : 'b']: but } : w)),
+            rooms: apres.rooms.map((r) =>
+              r.wallIds?.includes(rallonge.id) ? { ...r, wallIds: r.wallIds.filter((x) => x !== rallonge.id) } : r,
+            ),
+          });
           return;
         }
         const dx = u.x * delta;
