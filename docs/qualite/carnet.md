@@ -13,7 +13,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-Tour 1 fini et livré. Prochain : tour 2, complet, en commençant par ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026).
+Tour 2, vague 1 (simplicité, novice, scan) : essais en cours, sur `main` 56157d7. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction. Ensuite : plan 2D, 3D, finitions, concurrence, puis électricien, documents, robustesse.
+
+Tour 1 fini et livré.
 
 Restes connus du tour 1 :
 

@@ -7,7 +7,7 @@ description: L'amélioration continue d'EchoPlan par l'équipe d'agents (reprend
 
 But : que l'app soit un peu meilleure après chaque tour, et jamais moins bonne.
 
-**La ligne du patron** : simple à utiliser et à comprendre ; pas surchargée ; elle aide l'utilisateur dans SA logique et s'adapte à lui, pour lui plaire de plus en plus. De petites améliorations : il a refusé la refonte visuelle. À valeur égale, on préfère enlever, raccourcir ou mieux placer plutôt qu'ajouter.
+**La ligne du patron** : simple à utiliser et à comprendre ; pas surchargée ; elle aide l'utilisateur dans SA logique et s'adapte à lui, pour lui plaire de plus en plus. De petites améliorations : il a refusé la refonte visuelle. Le 29/12/2026 il a demandé d'ALLÉGER l'app et de la rendre plus LUDIQUE (devis et pose pendant le scan retirés) : chaque tour cherche d'abord ce qui peut partir ; retirer une fonction entière reste sa décision. À valeur égale, on préfère enlever, raccourcir ou mieux placer plutôt qu'ajouter.
 
 ## 0. Reprendre
 
