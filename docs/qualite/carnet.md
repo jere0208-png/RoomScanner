@@ -18,6 +18,7 @@ Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, fi
 
 - 3D, rapport reçu, À CONTREDIRE : 1) « Pièce isolée » montre une autre pièce après un retrait, et à l'étage : rangée par rang et non par identifiant (`ResultScreen.tsx` ~1082, ~5852 ; `ResultToolbar.tsx` ~706) ; 2) Décorer, ligne des pots : compte une seule pièce quand « Tout le logement » est allumé (3 au lieu de 10), pousse encore la palette (couleur libre, 320), double le bouton « Voir ma liste d'achats » (`DecorSheet.tsx` ~507, ~988, ~1041) ; 3) le logement saute de 61 points et rétrécit de 17 % entre 2D et 3D à plat (`FloorplanEditor.tsx` ~229, `Iso3DView.tsx` ~1526, `basculerVue`) ; 4) un onglet de Décorer s'ouvre déjà défilé (~930) ; 5) deux cubes identiques en 3D : retirer « Vue de dessus » ? (~6138, ~6172) ; 6) grande image du meuble devenue invisible : à retirer (~1126) ; 7) la visite s'ouvre dans une autre pièce que celle décorée (~8498) ; 8) « Surprise » sur tout le logement peint tout pareil (~491).
 - Concurrence, rapport reçu, À CONTREDIRE (voir `comparatif.md`) : 1) en lecture, un nom de pièce posé sur un meuble ne répond pas (`FloorplanEditor.tsx` ~4649) ; 2) nommer « Pièce 4 » en 2 touches au lieu de 3 (`promptRoomFor`, `ResultScreen.tsx` ~3386) ; 4) en 3D, toucher un meuble ne fait rien : ouvrir « Décorer » dessus (`Iso3DView.tsx` ~2845) ; 5) petit rebond du meuble qu'on pose (idée, aucun avis ne le demande) ; 6) dire « Contour fermé » pendant le scan (Swift, à juger sur iPhone).
+- Finitions, rapport reçu, correction en cours (lot `finitions`) : 1) scan, texte agrandi : compteurs par-dessus la croix et la torche (`CompteurVivant.tsx` ~109) ; 2) établi en sombre, pastille blanche sur blanc (`WallElevation.tsx` ~3087, ~1426, ~3178) ; 3) « Nom de la pièce » : deux noms cachés, pastilles basses et muettes (`result/styles.ts` ~1224, `RoomNameSheet.tsx` ~54) ; 4) titre du plan coupé (`ResultScreen.tsx` ~5099) ; 5) premier lancement qui déborde (`PremierLancement.tsx`) ; 6) bilan, texte agrandi (`BilanDuReleve.tsx`) ; 7) profil : « Passer en Pro pour exporter » est faux (`ProfilScreen.tsx` ~96) ; 8) phrases de trop à l'export.
 - Trouvé en contredisant, à corriger : un contour fermé en TIRANT un coin ne crée pas la pièce ; il faut « Recalculer les pièces ».
 
 Tour 1 fini et livré.
@@ -40,7 +41,7 @@ Restes connus du tour 1 :
 - Piste : une commode de 80 à 102 cm côté chambre, sur un mur rattaché à la cuisine, compte comme plan de travail (`roomOf(wall)`, aussi dans `WallElevation.tsx` ~807 et `scanStore.ts` ~8194).
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
-- Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas) ; « Dimensio… » coupé dans la barre du bas à 390, écart du banc ou de l'app ?
+- Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas). (« Dimensio… » coupé à 390 : écart du banc.)
 
 ## Rotation
 
@@ -52,7 +53,7 @@ Restes connus du tour 1 :
 | testeur-electricien | 29/12/2026, tour 1 |
 | testeur-documents | 29/12/2026, tour 1 |
 | testeur-novice | 29/12/2026, tour 2 |
-| testeur-finitions | 28/12/2026, tour 1 |
+| testeur-finitions | 29/12/2026, tour 2 |
 | testeur-robustesse | 29/12/2026, tour 1 |
 | testeur-simplicite | 29/12/2026, tour 2 |
 | veilleur-concurrence | 29/12/2026, tour 2 |
