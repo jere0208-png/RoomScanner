@@ -40,7 +40,7 @@ import { ContourVif, TexteVif } from '../components/ContourVif';
 import { SOLAIRES } from '../ui/solaires';
 import { identiteDuCompte, useAccountStore } from '../store/accountStore';
 import { quand } from './HomeScreen';
-import { pluriel } from '../ui/mots';
+import { GESTES, pluriel } from '../ui/mots';
 import { useModeDiagnostic } from '../diagnostic/mode';
 import { useScanStore, type ThemePref } from '../store/scanStore';
 import { ouvrirConfidentialite } from './ConfidentialiteScreen';
@@ -198,7 +198,7 @@ export function ProfilScreen() {
           <View style={s.barreDroite}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Écrire au service client"
+              accessibilityLabel={GESTES.aide}
               style={s.rondBarre}
               hitSlop={10}
               onPress={() => setSupport(true)}>

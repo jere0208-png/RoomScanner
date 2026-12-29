@@ -1,5 +1,5 @@
 /**
- * LE RENOMMAGE DU SCAN — EN FEUILLE DU BAS, pas en boîte centrée.
+ * LE RENOMMAGE DU PLAN — EN FEUILLE DU BAS, pas en boîte centrée.
  *
  * Une boîte au milieu de l'écran avec un champ de saisie finit toujours par
  * se faire manger la moitié : le clavier iOS occupe le bas de l'écran, et
@@ -33,7 +33,7 @@ export function RenameSheet({
   return (
     <SheetShell visible={visible} onClose={onClose}>
       <View>
-        <Text style={styles.modalTitle}>Nom du scan</Text>
+        <Text style={styles.modalTitle}>Nom du plan</Text>
         {/* Revue « Yasmine » : la phrase renvoyait à un bouton qui n'existe
             plus — le plan s'enregistre tout seul. */}
         <Text style={styles.modalSubtitle}>Le nom qu’on lit dans vos plans et sur le dossier.</Text>

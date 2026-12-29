@@ -567,7 +567,7 @@ export interface ViseurPlan {
 }
 
 /**
- * SOUS LA RANGÉE DES PASTILLES (2D/3D, Explorer, contrôle…), qui tient le haut
+ * SOUS LA RANGÉE DES PASTILLES (2D/3D, Visiter, contrôle…), qui tient le haut
  * du plan : 10 de marge, 34 de pastille, 10 d'air. Ce qui se pose en haut à
  * gauche du plan commence là — sans quoi il se colle à elles.
  */

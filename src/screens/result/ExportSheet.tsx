@@ -19,6 +19,7 @@ import { getStyles } from './styles';
 import { useAccountStore } from '../../store/accountStore';
 import { SheetShell } from '../../components/Sheet';
 import { BackChevron } from '../../components/BackChevron';
+import { GESTES } from '../../ui/mots';
 
 /**
  * La hauteur d'une carte. C'est un MINIMUM — revue de lancement : « En
@@ -188,7 +189,7 @@ export function ExportSheet({
       <View testID="feuille-export">
         <View style={styles.exportEntete}>
           <View style={styles.exportEnteteTextes}>
-            <Text style={styles.modalTitle}>Exporter</Text>
+            <Text style={styles.modalTitle}>{GESTES.exporter}</Text>
           </View>
           {/* Pas de croix ici : la coquille commune la porte. */}
         </View>

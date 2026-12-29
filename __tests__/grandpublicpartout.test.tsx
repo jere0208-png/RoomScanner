@@ -231,11 +231,11 @@ describe('5 — la page Pro vend ce qu’on va faire', () => {
     });
   });
 
-  it('grand public : l’exploration est dite, la norme se résume au mode', () => {
+  it('grand public : la visite est dite, la norme se résume au mode', () => {
     enMode(false);
     const t = monter(<PaywallScreen />);
     const vu = textesDe(t);
-    expect(pourChercher(vu)).toContain('explor');
+    expect(pourChercher(vu)).toContain('visiter');
     // Le métier reste UNE ligne, comme une porte : pas deux lignes de jargon.
     expect(vu.split('NF C 15-100').length - 1).toBeLessThanOrEqual(1);
     expect(pourChercher(vu)).toContain('mode electricite');
@@ -251,7 +251,7 @@ describe('5 — la page Pro vend ce qu’on va faire', () => {
     const vu = textesDe(monter(<PaywallScreen />));
     expect(vu).toContain('NF C 15-100');
     expect(pourChercher(vu)).toContain('tableau');
-    expect(pourChercher(vu)).toContain('explor');
+    expect(pourChercher(vu)).toContain('visiter');
   });
 });
 

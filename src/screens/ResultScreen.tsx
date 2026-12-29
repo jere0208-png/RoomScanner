@@ -29,7 +29,7 @@ import { RoomScan, type ObjectData } from 'react-native-room-scan';
 import { PLAFOND_BARRE, useTheme } from '../theme';
 import { getStyles } from './result/styles';
 import { fr } from './result/format';
-import { arrondiM2, frM2, pluriel } from '../ui/mots';
+import { arrondiM2, frM2, GESTES, pluriel } from '../ui/mots';
 import { AddRoomSheet } from './result/AddRoomSheet';
 import { PlanViergePage } from './result/PlanViergePage';
 import { ElecSheet } from './result/ElecSheet';
@@ -501,7 +501,7 @@ export function ResultScreen() {
   const { width: winLargeur, height: winHauteur } = useWindowDimensions();
   /*
     LES ÉTAGES DE L'HABILLAGE, DU PIED VERS LE HAUT — choix du patron sur
-    maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Explorer,
+    maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Visiter,
     ou les retours en arrière en édition) ; les niveaux et « Enregistrer »
     quand il y en a. Plus rien ne se tient contre le bord droit du plan.
 
@@ -2570,7 +2570,7 @@ export function ResultScreen() {
   const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
 
   /**
-   * « Dernière MAJ » : la date d'enregistrement du scan ouvert.
+   * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
    *
    * Tant qu'il reste des modifications en attente, on le dit plutôt que
    * d'afficher une date périmée — c'est l'information utile à ce
@@ -2609,7 +2609,7 @@ export function ResultScreen() {
         : `le ${String(d.getDate()).padStart(2, '0')}/${String(
             d.getMonth() + 1,
           ).padStart(2, '0')} à ${heure}`;
-    return `Dernière MAJ : ${quand}`;
+    return `Modifié ${quand}`;
   })();
 
   const selectedOpening =
@@ -4764,7 +4764,7 @@ export function ResultScreen() {
                           section: 'Le dossier',
                           label: 'Exporter ou imprimer',
                           icon: 'partage' as const,
-                          hint: 'Le plan en PDF, à envoyer ou à imprimer.',
+                          hint: 'En image ou en PDF, à envoyer ou à imprimer.',
                           onPress: () => setExporting(true),
                         },
                       ]
@@ -6090,14 +6090,14 @@ export function ResultScreen() {
               </>
             ) : vue === '2d' ? (
               /*
-                EXPLORER — relevé du patron : « un vrai mode où l'on rentre
+                VISITER — relevé du patron : « un vrai mode où l'on rentre
                 dans la pièce créée ». Pas de murs, rien où marcher : la
                 capsule se tait. En 3D, c'est le bouton bleu.
               */
               walls.length > 0 && (
                 <PiluleDeVerre
                   icone={SOLAIRES.marcher}
-                  mot="Explorer"
+                  mot={GESTES.visiter}
                   indice="Entrer dans la pièce et s’y promener"
                   onPress={explorer}
                 />
@@ -6111,7 +6111,7 @@ export function ResultScreen() {
               walls.length > 0 && (
                 <PiluleDeVerre
                   icone={SOLAIRES.model}
-                  mot="Sur la table"
+                  mot={GESTES.surLaTable}
                   label="Réalité augmentée"
                   indice="Poser la maquette chez soi, à travers la caméra"
                   onPress={() => voirChezSoi()}
@@ -6184,7 +6184,7 @@ export function ResultScreen() {
             {vue === '3d' ? (
               <BoutonMode
                 icon="marcher"
-                label="Explorer"
+                label={GESTES.visiter}
                 indice="Entrer dans la pièce et s’y promener"
                 onPress={explorer}
               />

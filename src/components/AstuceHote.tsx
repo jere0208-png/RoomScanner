@@ -132,7 +132,7 @@ export function AstuceHote() {
   const dessin = courante.icone ?? (fete ? 'etoile' : 'baguette');
   /*
     EN HAUT QUAND L'ÉCRAN LE DEMANDE — le plan déclare le bas de sa rangée
-    « Explorer · 2D » (voir `ancrer`) : l'astuce se pose juste dessous,
+    « Visiter · 2D » (voir `ancrer`) : l'astuce se pose juste dessous,
     centrée, et descend de quelques points au lieu de monter du bas.
   */
   const enHaut = ancreHaute !== null;

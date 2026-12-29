@@ -398,15 +398,15 @@ export function PaywallScreen() {
                 ET CE QUI RESTE GRATUIT, DIT AVANT DE DEMANDER DE L'ARGENT.
 
                 Une page qui ne nomme que ce qu'on gagne à payer laisse croire
-                que le reste est fermé. Scanner, explorer — et pour
+                que le reste est fermé. Scanner, visiter — et pour
                 l'électricien, le contrôle de la norme — ne coûtent rien et
                 sans limite : c'est vrai, c'est généreux, et le taire ne
                 servirait qu'à rendre la page moins crédible.
               */}
               <Text style={s.gratuit}>
                 {modeElec
-                  ? 'Scanner, meubler, explorer, la NF C 15-100 et le tableau : gratuits.'
-                  : 'Scanner, mesurer, meubler et explorer restent gratuits, sans limite.'}
+                  ? 'Scanner, meubler, visiter, la NF C 15-100 et le tableau : gratuits.'
+                  : 'Scanner, mesurer, meubler et visiter restent gratuits, sans limite.'}
               </Text>
             </View>
           </ContourVif>

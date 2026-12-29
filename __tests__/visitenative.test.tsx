@@ -173,7 +173,7 @@ const marcher = (t: TestRenderer.ReactTestRenderer, ms: number) => {
 describe('la scène part vers SceneKit', () => {
   it('des triangles et des sols, prêts à l’ouverture', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const v = natif(t);
     expect(v).toBeDefined();
     expect(v.props.maillage.length).toBeGreaterThan(0);
@@ -185,7 +185,7 @@ describe('la scène part vers SceneKit', () => {
 
   it('la caméra est à hauteur d’œil, six nombres', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const cam = natif(t).props.camera as number[];
     expect(cam).toHaveLength(6);
     expect(cam[1]).toBeCloseTo(HAUTEUR_OEIL, 6);
@@ -197,13 +197,13 @@ describe('la scène part vers SceneKit', () => {
 
   it('et rien n’est peint en JavaScript derrière', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     expect(t.root.findAllByType(Iso3DView).some((n) => !!n.props.pov)).toBe(false);
   });
 
   it('la manette fait avancer la caméra native, dans le sens du regard', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const avant = vueNative(t);
     marcher(t, 600);
     const apres = vueNative(t);
@@ -218,7 +218,7 @@ describe('la scène part vers SceneKit', () => {
 
   it('la scène ne se recalcule pas à chaque pas', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const maille = natif(t).props.maillage;
     marcher(t, 300);
     expect(natif(t).props.maillage).toBe(maille);
@@ -233,7 +233,7 @@ describe('la scène part vers SceneKit', () => {
   */
   it('la caméra part par la régie : les propriétés ne bougent plus en marchant', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const props = natif(t).props;
     const entree = props.camera;
     marcher(t, 600);
@@ -248,7 +248,7 @@ describe('la scène part vers SceneKit', () => {
 
   it('et la marche prend son élan, puis s’arrête net au lever du pouce', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     act(() => {
       z.props.onStartShouldSetResponder(evenement([touche(0, 120, 900)]));
@@ -290,7 +290,7 @@ describe('marcher et tourner en même temps', () => {
 
   it('tourner la vue ne coupe pas la marche', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     const depart = vueNative(t);
     // Le pouce gauche se pose et pousse vers le haut : on avance.
@@ -335,7 +335,7 @@ describe('marcher et tourner en même temps', () => {
   */
   it('lâcher le regard ne coupe pas la marche, même si le geste est déclaré fini', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     const marche = touche(0, 120, 850);
     act(() => {
@@ -382,7 +382,7 @@ describe('marcher et tourner en même temps', () => {
 
   it('et la marche levée la première laisse le regard tourner', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     const marche = touche(0, 120, 850);
     act(() => {
@@ -412,7 +412,7 @@ describe('marcher et tourner en même temps', () => {
 
   it('lever le pouce du regard laisse marcher ; lever celui de la marche arrête', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     act(() => {
       z.props.onResponderGrant(ev([touche(0, 120, 900)], [touche(0, 120, 900)]));
@@ -449,7 +449,7 @@ describe('la visite répond au moindre geste', () => {
 
   it('cent points de pouce droit tournent la tête de plus de cinquante degrés', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     const avant = vueNative(t);
     act(() => {
@@ -474,7 +474,7 @@ describe('la visite répond au moindre geste', () => {
   it('la pleine marche sous un pouce qui glisse de quarante-quatre points', () => {
     const parcouru = (pousse: number) => {
       const t = monter();
-      presser(t, 'Explorer');
+      presser(t, 'Visiter');
       const z = pouces(t);
       const a = vueNative(t);
       act(() => {

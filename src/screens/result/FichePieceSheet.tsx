@@ -71,7 +71,6 @@ export function FichePieceSheet({
               <Text style={s.titre} numberOfLines={1}>
                 {nom || 'Pièce sans nom'}
               </Text>
-              <Text style={s.sousTitre}>Ce que le scan en a appris</Text>
             </View>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
               <Text style={s.croix}>✕</Text>
@@ -273,7 +272,6 @@ const getStyles = (c: Palette) =>
     tete: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
     teteTexte: { flex: 1 },
     titre: { color: c.ink, fontSize: 19, fontWeight: '700' },
-    sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
     croix: { color: c.inkFaint, fontSize: 17, fontWeight: '700' },
     corps: { marginTop: 12 },
     corpsFond: { paddingBottom: 12, gap: 6 },

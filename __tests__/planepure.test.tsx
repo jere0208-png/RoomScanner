@@ -196,7 +196,7 @@ describe('2. une barre stable et des boutons hiérarchisés', () => {
 
   it('« Visite » n’est plus en bleu plein, et la liste d’achats a quitté la rangée du haut', () => {
     const t = monter(false);
-    const visite = bouton(t, 'Explorer')!;
+    const visite = bouton(t, 'Visiter')!;
     const fond = (StyleSheet.flatten(visite.props.style) as { backgroundColor?: string }).backgroundColor;
     expect(fond).not.toBe(light.blue);
     expect(bouton(t, 'Liste d’achats')).toBeUndefined();

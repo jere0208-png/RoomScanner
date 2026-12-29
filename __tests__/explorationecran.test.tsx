@@ -142,17 +142,17 @@ const GAUCHE = { x: 120, y: 900 };
 const DROITE = { x: 560, y: 640 };
 
 describe('on y entre depuis le plan', () => {
-  it('« Explorer » est sur le plan, en 2D comme en 3D', () => {
+  it('« Visiter » est sur le plan, en 2D comme en 3D', () => {
     const t = monter();
-    expect(t.root.findAll((n) => n.type === Presse).some((n) => n.props.accessibilityLabel === 'Explorer')).toBe(true);
+    expect(t.root.findAll((n) => n.type === Presse).some((n) => n.props.accessibilityLabel === 'Visiter')).toBe(true);
     presser(t, '3D');
-    expect(t.root.findAll((n) => n.type === Presse).some((n) => n.props.accessibilityLabel === 'Explorer')).toBe(true);
+    expect(t.root.findAll((n) => n.type === Presse).some((n) => n.props.accessibilityLabel === 'Visiter')).toBe(true);
   });
 
   it('et elle ouvre la pièce à hauteur d’œil', () => {
     const t = monter();
     expect(camera(t)).toBeUndefined();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const cam = camera(t);
     expect(cam).toBeDefined();
     expect(cam.at.y).toBeCloseTo(HAUTEUR_OEIL, 6);
@@ -161,7 +161,7 @@ describe('on y entre depuis le plan', () => {
 
   it('avec la consigne des deux pouces, tant qu’on n’a pas bougé', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const lus = t.root.findAllByType(Text).map((n) => String(n.props.children));
     expect(lus.some((m) => /pouce gauche/i.test(m))).toBe(true);
   });
@@ -175,7 +175,7 @@ describe('les deux pouces', () => {
       une carte qu'on fait glisser.
     */
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const avant = camera(t);
     const z = pouces(t);
     poser(z, [touche(0, GAUCHE.x, GAUCHE.y)]);
@@ -199,7 +199,7 @@ describe('les deux pouces', () => {
   */
   it('aucune manette ne se dessine sous le pouce — et elle marche quand même', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const baton = () => t.root.findAll((n) => n.props?.accessibilityLabel === 'Manette');
     const avant = camera(t);
     const z = pouces(t);
@@ -216,7 +216,7 @@ describe('les deux pouces', () => {
 
   it('les repères et la consigne s’effacent au premier pas', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const lus = () => t.root.findAllByType(Text).map((n) => String(n.props.children));
     expect(lus().some((m) => /pouce gauche/i.test(m))).toBe(true);
     const z = pouces(t);
@@ -230,7 +230,7 @@ describe('les deux pouces', () => {
 
   it('pouce levé, plus rien ne bouge', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     poser(z, [touche(0, GAUCHE.x, GAUCHE.y)]);
     bouger(z, [touche(0, GAUCHE.x, GAUCHE.y - 50)]);
@@ -245,7 +245,7 @@ describe('les deux pouces', () => {
 
   it('le pouce droit tourne la tête', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const avant = camera(t).yaw;
     const z = pouces(t);
     poser(z, [touche(0, DROITE.x, DROITE.y)]);
@@ -264,7 +264,7 @@ describe('les deux pouces', () => {
 
   it('et le regard ne se renverse jamais : ni le plafond, ni les pieds', () => {
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const z = pouces(t);
     poser(z, [touche(0, DROITE.x, DROITE.y)]);
     bouger(z, [touche(0, DROITE.x, DROITE.y - 4000)]);
@@ -280,7 +280,7 @@ describe('les deux pouces', () => {
       glisse, dans le même événement — et la caméra avance ET tourne.
     */
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const avant = camera(t);
     const z = pouces(t);
     poser(z, [touche(0, GAUCHE.x, GAUCHE.y)]);
@@ -305,7 +305,7 @@ describe('les deux pouces', () => {
     // Deux pouces à gauche : le second regarde quand même — on ne laisse
     // pas un doigt sans emploi.
     const t = monter();
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const avant = camera(t).yaw;
     const z = pouces(t);
     poser(z, [touche(0, GAUCHE.x, GAUCHE.y)]);
@@ -320,9 +320,9 @@ describe('on en sort', () => {
   it('« Terminer » referme, et le plan est là où on l’a laissé', () => {
     const t = monter();
     const murs = useScanStore.getState().walls;
-    presser(t, 'Explorer');
+    presser(t, 'Visiter');
     const fin = t.root
-      .findAll((n) => n.props?.accessibilityLabel === 'Terminer l’exploration' && typeof n.props?.onPress === 'function')[0];
+      .findAll((n) => n.props?.accessibilityLabel === 'Terminer la visite' && typeof n.props?.onPress === 'function')[0];
     act(() => fin.props.onPress());
     act(() => jest.advanceTimersByTime(50));
     expect(camera(t)).toBeUndefined();

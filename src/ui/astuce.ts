@@ -64,7 +64,7 @@ interface EtatAstuce {
   /** Retire les « Annuler » en attente : hors du plan, ils ne valent plus. */
   oublierLesAnnulations: () => void;
   /**
-   * OÙ SE POSER, EN HAUT — le bas de la rangée « Explorer · 2D » du plan,
+   * OÙ SE POSER, EN HAUT — le bas de la rangée « Visiter · 2D » du plan,
    * mesuré dans la fenêtre. `null` : l'écran n'a rien déclaré, l'astuce
    * passe en bas comme partout ailleurs.
    *

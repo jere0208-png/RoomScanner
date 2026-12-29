@@ -46,6 +46,7 @@ import { haptic } from '../ui/haptic';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { SOLAIRES, type IconeSolaire } from '../ui/solaires';
 import { PLAFOND_BARRE, useTheme, type Palette } from '../theme';
+import { GESTES } from '../ui/mots';
 
 /** Un nombre qui monte jusqu'à sa cible, à l'ouverture de la page. */
 function useCompteur(
@@ -538,7 +539,7 @@ export function BilanDuReleveCarte({
               <Icone nom="maison" taille={entre(k, 26, 32)} teinte="#FFFFFF" />
               <View style={base.flexe}>
                 <Text style={s.porteTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  Chez moi
+                  {GESTES.surLaTable}
                 </Text>
                 <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
                   Réalité augmentée
