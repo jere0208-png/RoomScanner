@@ -330,7 +330,11 @@ export function HomeScreen() {
     : dernier
       ? { nom: dernier.name, ouvrir: (geste) => ouvrirUnPlan(dernier.id, geste) }
       : null;
-
+  /*
+    QUELQUE CHOSE À VISITER, À MEUBLER : un plan, avec des murs, et pas un
+    tracé qu'on n'a pas fini — sinon ces gestes ramènent à la page de dessin.
+  */
+  const habitable = brouillon ? brouillon.walls.length > 0 && !brouillon.trace : (dernier?.walls.length ?? 0) > 0;
 
   const scanIndisponible = supported === false;
 
@@ -421,8 +425,12 @@ export function HomeScreen() {
           { cle: '3d', titre: 'Voir en 3D', mots: 'maquette volume', icone: 'cube' as const, detail: courant.nom, faire: () => courant.ouvrir('3d') },
         ]
       : []),
-    { cle: 'visiter', titre: 'Visiter', mots: 'visite explorer promener marcher interieur dedans', icone: 'visiter', detail: courant?.nom ?? 'Un exemple', faire: () => surLePlanCourant('visiter') },
-    { cle: 'meubler', titre: 'Placer un meuble', mots: 'meubler canape lit armoire table cuisine passe largeur catalogue', icone: 'meubler', detail: courant?.nom ?? 'Dans un exemple', faire: () => surLePlanCourant('meubler') },
+    ...(courant && habitable
+      ? [
+          { cle: 'visiter', titre: 'Visiter', mots: 'visite explorer promener marcher interieur dedans', icone: 'visiter' as const, detail: courant.nom, faire: () => surLePlanCourant('visiter') },
+          { cle: 'meubler', titre: 'Placer un meuble', mots: 'meubler canape lit armoire table cuisine passe largeur catalogue', icone: 'meubler' as const, detail: courant.nom, faire: () => surLePlanCourant('meubler') },
+        ]
+      : []),
     { cle: 'decorer', titre: 'Décorer', mots: 'peinture peindre couleur mur blanc vert bleu gris beige sol parquet carrelage meuble canape decoration ambiance', icone: 'decorer', detail: courant?.nom ?? 'Sur un exemple', faire: () => surLePlanCourant('decorer') },
     { cle: 'plans', titre: 'Mes plans', mots: 'supprimer effacer corbeille renommer dupliquer dossier liste', icone: 'plans', faire: () => setScreen('library') },
     { cle: 'exemple', titre: 'Voir un exemple', mots: 'demo essai modele appartement', icone: 'exemple', detail: 'Un T2 de 46 m²', faire: () => ouvrirLExemple() },
@@ -543,35 +551,38 @@ export function HomeScreen() {
         </Animated.View>
 
         {/*
-          DEUX ACCÈS DIRECTS, à la place gagnée sur les cadres : se promener
-          dans le plan, y essayer un meuble. Sur le plan de la barre noire,
-          juste dessous.
+          DEUX ACCÈS DIRECTS : se promener dans le plan, y essayer un meuble.
+          Sur le plan de la barre noire, juste dessous. Sans plan, rien à
+          visiter ni à meubler : on ne les montre pas à qui arrive (demande du
+          patron), et le titre redescend d'autant.
         */}
-        <Animated.View style={[styles.acces, fadeIn(7)]}>
-          {(
-            [
-              ['visiter', 'Visiter', 'Se promener dans'],
-              ['meubler', 'Meubler', 'Placer un meuble dans'],
-            ] as const
-          ).map(([geste, mot, aide]) => (
-            <Pressable
-              key={geste}
-              accessibilityRole="button"
-              accessibilityLabel={mot}
-              accessibilityHint={`${aide} ${courant?.nom ?? 'le logement d’exemple'}`}
-              style={({ pressed }) => [styles.accesBouton, { minHeight: m.acces, borderRadius: m.acces / 2 }, pressed && styles.presse]}
-              onPress={() => {
-                haptic('leger');
-                surLePlanCourant(geste);
-              }}>
-              {/* Le marcheur, étroit dans sa case, paraissait loin de son mot. */}
-              <View style={geste === 'visiter' && styles.accesEtroit}>
-                <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
-              </View>
-              <Text style={styles.accesMot} numberOfLines={1}>{mot}</Text>
-            </Pressable>
-          ))}
-        </Animated.View>
+        {courant && habitable && (
+          <Animated.View style={[styles.acces, fadeIn(7)]}>
+            {(
+              [
+                ['visiter', 'Visiter', 'Se promener dans'],
+                ['meubler', 'Meubler', 'Placer un meuble dans'],
+              ] as const
+            ).map(([geste, mot, aide]) => (
+              <Pressable
+                key={geste}
+                accessibilityRole="button"
+                accessibilityLabel={mot}
+                accessibilityHint={`${aide} ${courant.nom}`}
+                style={({ pressed }) => [styles.accesBouton, { minHeight: m.acces, borderRadius: m.acces / 2 }, pressed && styles.presse]}
+                onPress={() => {
+                  haptic('leger');
+                  surLePlanCourant(geste);
+                }}>
+                {/* Le marcheur, étroit dans sa case, paraissait loin de son mot. */}
+                <View style={geste === 'visiter' && styles.accesEtroit}>
+                  <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
+                </View>
+                <Text style={styles.accesMot} numberOfLines={1}>{mot}</Text>
+              </Pressable>
+            ))}
+          </Animated.View>
+        )}
 
         <Animated.View style={[styles.barre, fadeIn(8)]}>
           <Pressable

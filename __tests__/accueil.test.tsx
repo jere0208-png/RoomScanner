@@ -414,17 +414,29 @@ describe('vos plans', () => {
     expect(useScanStore.getState()).toMatchObject({ screen: 'result', gesteDOuverture: null });
   });
 
-  it('« Visiter » et « Meubler » ouvrent le dernier plan, ou l’exemple quand on n’a rien', () => {
+  it('sans rien à visiter — aucun plan, plan vide, tracé pas fini — ni « Visiter » ni « Meubler »', () => {
+    const mur = { id: 'n', type: 'wall', a: { x: 0, z: 0 }, b: { x: 4, z: 0 }, height: 2.5, yCenter: 1.25 };
+    const enCours = { at: Date.now(), name: 'Salon', walls: [mur], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], photos: [], modelPath: null };
+    const absents = (etat: object, combien: number) => {
+      useScanStore.setState({ screen: 'home', saves: [], brouillon: null, gesteDOuverture: null, ...etat } as never);
+      const t = monter();
+      for (const mot of ['Visiter', 'Meubler']) {
+        expect(t.root.findAll((n) => n.props.accessibilityLabel === mot && typeof n.props.onPress === 'function', { deep: false })).toHaveLength(combien);
+      }
+      act(() => t.unmount());
+    };
+    absents({}, 0);
+    absents({ brouillon: { ...enCours, walls: [] } }, 0);
+    absents({ brouillon: { ...enCours, trace: { coins: [] } } }, 0);
+    absents({ brouillon: enCours }, 1);
+  });
+
+  it('« Visiter » et « Meubler » ouvrent le dernier plan', () => {
     for (const [mot, geste] of [['Visiter', 'visiter'], ['Meubler', 'meubler']] as const) {
       quatre();
-      let t = monter();
+      const t = monter();
       act(() => bouton(t, mot).props.onPress());
       expect(useScanStore.getState()).toMatchObject({ screen: 'result', currentSaveId: 'b', gesteDOuverture: geste });
-      act(() => t.unmount());
-      useScanStore.setState({ screen: 'home', saves: [], gesteDOuverture: null });
-      t = monter();
-      act(() => bouton(t, mot).props.onPress());
-      expect(useScanStore.getState()).toMatchObject({ screen: 'result', scanName: NOM_EXEMPLE, gesteDOuverture: geste });
       act(() => t.unmount());
       useScanStore.setState({ screen: 'home', gesteDOuverture: null });
     }
