@@ -20,7 +20,7 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { CATALOGUE, CATALOG_ITEMS, catalogItem } from '../src/geometry/catalogue';
 import { frCategory } from '../src/geometry/furniture';
-import { fabriquer, graineDe, type ModeleLocal } from '../src/geometry/modeles3d';
+import { PAR_SOMMET, fabriquer, graineDe, type ModeleLocal } from '../src/geometry/modeles3d';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 
 const NOUVEAUX = [
@@ -78,12 +78,10 @@ describe('les nouveaux articles', () => {
     const piano = modele('piano');
     expect(piano.groupes.some((g) => g.mat === 'ceramique')).toBe(true);
     expect(piano.triangles).toBeGreaterThan(300);
-    // Les lits superposés ont deux couchages : deux fois plus de linge qu'un lit.
-    expect(modele('litSuperpose').groupes.filter((g) => g.mat === 'linge').reduce((n, g) => n + g.i.length, 0)).toBeGreaterThan(
-      fabriquer('bed', { W: 0.98, D: 2, H: 0.9 }, { modele: 'lit90', attributs: [], hasard: graineDe('lit') })
-        .groupes.filter((g) => g.mat === 'linge')
-        .reduce((n, g) => n + g.i.length, 0),
-    );
+    // Les lits superposés ont deux couchages : du linge en bas ET en haut.
+    const linge = modele('litSuperpose').groupes.filter((g) => g.mat === 'linge').flatMap((g) => g.v.filter((_, k) => k % PAR_SOMMET === 1));
+    expect(linge.some((y) => y < 0.8)).toBe(true);
+    expect(linge.some((y) => y > 1.2)).toBe(true);
   });
 
   it('ce qui s’accroche au mur est posé à sa hauteur', () => {

@@ -1193,7 +1193,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
       k += nI
       let element = SCNGeometryElement(indices: indices, primitiveType: .triangles)
-      let g = SCNGeometry(sources: [positions, normales, uvs], elements: [element])
+      var sources = [positions, normales, uvs]
+      if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS) { sources.append(jour) }
+      let g = SCNGeometry(sources: sources, elements: [element])
       g.materials = [materiauDuMeuble(code, teinte, rugosite, metal, choix: choix)]
       let n = SCNNode(geometry: g)
       // Le diffuseur d'un luminaire du plan : toujours éteint (voir `diffuseurEteint`),
@@ -1211,6 +1213,32 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     if let lisere = noeudDeContour(coque) { out.append(lisere) }
     return out
+  }
+
+  /**
+   * LE CREUX DES TISSUS — entre deux coussins, sous le bord d'un oreiller, il
+   * fait plus sombre. Le JavaScript donne à chaque sommet la part de jour qu'il
+   * reçoit (1 à l'air libre) ; elle part en COULEUR DE SOMMET, que SceneKit
+   * multiplie de lui-même à la teinte : ni ombre à calculer, ni image, ni
+   * nuanceur de plus. Un groupe entièrement au jour n'en envoie pas.
+   */
+  private static func jourDesSommets(_ v: [Float], debut: Int, nS: Int) -> SCNGeometrySource? {
+    var couleurs: [Float] = []
+    couleurs.reserveCapacity(nS * 3)
+    var utile = false
+    for i in 0..<nS {
+      let brut = v[debut + i * 8 + 6]
+      let jour = brut.isFinite ? max(0, min(3, brut)) : 1
+      if abs(jour - 1) > 0.01 { utile = true }
+      couleurs.append(jour)
+      couleurs.append(jour)
+      couleurs.append(jour)
+    }
+    guard utile else { return nil }
+    let donnees: Data = couleurs.withUnsafeBufferPointer { Data(buffer: $0) }
+    return SCNGeometrySource(
+      data: donnees, semantic: .color, vectorCount: nS, usesFloatComponents: true,
+      componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: 12)
   }
 
   /// Une source de sommets lue dans le bloc : huit flottants (32 octets) par sommet.

@@ -18,16 +18,17 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { catalogItem } from '../src/geometry/catalogue';
+import { CATALOG_ITEMS, catalogItem } from '../src/geometry/catalogue';
 import { furnitureStrokes, meridienneDe } from '../src/geometry/furniture';
 import { buildDxf } from '../src/export/dxf';
 import { useScanStore } from '../src/store/scanStore';
 import type { WallSeg } from '../src/geometry/floorplan';
 
-describe('le four sous plaque', () => {
-  it('est un meuble entier, de 0 à 0,90 m', () => {
+describe('l’ancien four sous plaque', () => {
+  it('n’est plus proposé, mais un plan déjà fait garde son meuble et son nom', () => {
+    expect(CATALOG_ITEMS.some((i) => i.key === 'fourEtPlaque')).toBe(false);
     const item = catalogItem('fourEtPlaque')!;
-    expect(item.label).toBe('Four sous plaque');
+    expect(item.label).toBe('Plaque et four');
     expect(item.category).toBe('stove');
     expect(item.h).toBeCloseTo(0.9, 9);
     expect(item.base ?? 0).toBe(0);

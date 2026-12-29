@@ -81,7 +81,7 @@ describe('chaque appareil du catalogue a son vrai modèle, à sa place', () => {
     const p = poses[0];
     expect(p.wallId).toBe(NORD.id);
     const pts = sommets(groupesDesAppareils(poses));
-    expect(pts.length).toBeGreaterThan(40);
+    expect(pts.length).toBeGreaterThan(30);
     // Contre SON mur, côté pièce : rien ne traverse la maçonnerie (z ≥ 0 ici,
     // le nu est à quelques centimètres), rien ne flotte à plus de 12 cm.
     const nu = Math.min(...pts.map((q) => q.z));

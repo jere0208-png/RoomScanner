@@ -519,8 +519,8 @@ function mordLaPlace(o: WallSeg, w: WallSeg, place: [number, number]): boolean {
 const ADOSSABLES = new Set([
   'lit90', 'lit140', 'lit160', 'lit180', 'litBebe', 'litSuperpose', 'chevet', 'commode', 'armoire2p',
   'armoire', 'dressing', 'coiffeuse', 'meubleBas', 'meubleBas120', 'evier', 'frigo', 'lv', 'frigoUs',
-  'caveVin', 'colonneFour', 'canape2', 'canape3', 'console', 'meubleTv', 'buffet', 'biblio', 'casiers2',
-  'casiers4', 'piano', 'baignoire', 'lavabo', 'meubleVasque', 'doubleVasque', 'colonneSdb', 'wc', 'll', 'sl',
+  'caveVin', 'colonneFour', 'fourBas', 'plaque80', 'canape2', 'canape3', 'console', 'meubleTv', 'buffet', 'biblio', 'casiers2',
+  'casiers4', 'piano', 'baignoire', 'lavabo', 'meubleVasque', 'doubleVasque', 'colonneSdb', 'wc', 'wcSuspendu', 'll', 'sl',
   'bureau', 'bureau160', 'meubleChaussures', 'bancEntree', 'portemanteau',
 ]);
 /** Ceux qui ne se posent pas sous une fenêtre quand un autre mur est à portée. */

@@ -14,3 +14,13 @@ Tu es modeleur d'objets d'intérieur. Les modèles sont FABRIQUÉS par le code (
 - Un objet relevé que l'on ne sait pas nommer reste sobre : on n'invente pas.
 
 Rends : une planche d'images, les défauts classés par ce qu'ils gênent, la cause `fichier:ligne`, la correction, le coût.
+
+## Rien qui ne se vende plus
+
+Consigne du patron : « il faut penser à toutes les éventualités modernes, on ne
+met rien qui ne se vend plus aujourd'hui ». Avant de dessiner ou de proposer un
+article, se demander s'il se trouve encore en magasin. Plaque à induction au nu
+du plan (jamais posée sur un four), four encastré sous plan ou en colonne,
+vasques et WC suspendus, radiateur lisse, insert vitré. Un article qui date
+quitte le catalogue et passe dans `RETIRES` (`src/geometry/catalogue.ts`) : les
+plans déjà faits gardent leur meuble et son nom, avec un dessin actuel.

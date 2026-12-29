@@ -122,9 +122,9 @@ describe('l’installation électrique de l’exemple', () => {
 
   it('chaque appareil ménager est alimenté par-derrière', () => {
     expect(derriere('frigo', ['prise'])).toHaveLength(1);
-    // Le four sous plaque : la sortie de câble de la cuisson et le 20 A du four.
-    expect(derriere('fourEtPlaque', ['sortieCable'])).toHaveLength(1);
-    expect(derriere('fourEtPlaque', ['prise20'])).toHaveLength(1);
+    // La sortie de câble derrière la plaque, le 20 A derrière le four encastré.
+    expect(derriere('plaque', ['sortieCable'])).toHaveLength(1);
+    expect(derriere('fourBas', ['prise20'])).toHaveLength(1);
     expect(derriere('ll', ['prise20'])).toHaveLength(1);
   });
 

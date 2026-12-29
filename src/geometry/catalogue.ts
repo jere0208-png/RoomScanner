@@ -134,16 +134,16 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'meubleHaut', label: 'Meuble haut', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'ilot', label: 'Îlot central', category: 'storage', w: 1.2, d: 0.9, h: 0.9 },
       { key: 'evier', label: 'Évier', category: 'sink', w: 0.8, d: 0.6, h: 0.9 },
-      { key: 'plaque', label: 'Plaque de cuisson', category: 'stove', w: 0.6, d: 0.52, h: 0.9 },
-      { key: 'four', label: 'Four', category: 'oven', w: 0.6, d: 0.6, h: 0.6, base: 0.6 },
       /*
-        LE FOUR SOUS LA PLAQUE, D'UN BLOC — revue « Bernard » : le four du
-        catalogue va de 0,60 à 1,20 m (en colonne), la plaque est un meuble
-        bas ; posés l'un sur l'autre, ils se cognaient et le four partait
-        52 cm en avant. Le « four sous plaque » est le meuble entier : four
-        encastré, manettes, table de cuisson.
+        LA CUISSON D'AUJOURD'HUI — relevé du patron : « aujourd'hui la plaque
+        de cuisson n'est plus sur un four […] on ne met rien qui ne se vend
+        plus ». La plaque est encastrée dans le plan, sur ses tiroirs ; le
+        four est sous un plan de travail à lui, ou en colonne. Les anciens
+        articles restent lisibles (voir `RETIRES`).
       */
-      { key: 'fourEtPlaque', label: 'Four sous plaque', category: 'stove', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'plaque', label: 'Plaque de cuisson', category: 'stove', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'plaque80', label: 'Grande plaque 80', category: 'stove', w: 0.8, d: 0.6, h: 0.9 },
+      { key: 'fourBas', label: 'Four encastré', category: 'oven', w: 0.6, d: 0.6, h: 0.9 },
       { key: 'microOndes', label: 'Micro-ondes', category: 'oven', w: 0.5, d: 0.4, h: 0.3, base: 1.0 },
       { key: 'frigo', label: 'Réfrigérateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.85 },
       { key: 'lv', label: 'Lave-vaisselle', category: 'dishwasher', w: 0.6, d: 0.6, h: 0.85 },
@@ -226,6 +226,7 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'doubleVasque', label: 'Double vasque', category: 'sink', w: 1.2, d: 0.5, h: 0.85 },
       { key: 'colonneSdb', label: 'Colonne de rangement', category: 'storage', w: 0.4, d: 0.35, h: 1.8 },
       { key: 'armoireToilette', label: 'Armoire de toilette', category: 'storage', w: 0.6, d: 0.15, h: 0.7, base: 1.2 },
+      { key: 'wcSuspendu', label: 'WC suspendu', category: 'toilet', w: 0.4, d: 0.7, h: 1.1 },
       { key: 'wc', label: 'WC', category: 'toilet', w: 0.4, d: 0.7, h: 0.8 },
       { key: 'll', label: 'Lave-linge', category: 'washer', w: 0.6, d: 0.6, h: 0.85 },
       { key: 'sl', label: 'Sèche-linge', category: 'dryer', w: 0.6, d: 0.6, h: 0.85 },
@@ -281,6 +282,12 @@ export const CATALOGUE: CatalogFamily[] = [
 
 export const CATALOG_ITEMS = CATALOGUE.flatMap((f) => f.items);
 
+/** Ce que le catalogue ne propose plus : les plans déjà faits gardent leur meuble et son nom. */
+const RETIRES: CatalogItem[] = [
+  { key: 'four', label: 'Four', category: 'oven', w: 0.6, d: 0.6, h: 0.6, base: 0.6 },
+  { key: 'fourEtPlaque', label: 'Plaque et four', category: 'stove', w: 0.6, d: 0.6, h: 0.9 },
+];
+
 /**
  * LA FAMILLE DU CATALOGUE QUI VA AVEC UNE PIÈCE — peaufinage MEUBLES : on
  * meuble la chambre avec des meubles de chambre. Lue au nom de la pièce ;
@@ -318,7 +325,7 @@ export function familleDuMeuble(o: { modele?: string; category: string }): strin
 }
 
 export function catalogItem(key: string): CatalogItem | undefined {
-  return CATALOG_ITEMS.find((i) => i.key === key);
+  return CATALOG_ITEMS.find((i) => i.key === key) ?? RETIRES.find((i) => i.key === key);
 }
 
 /*

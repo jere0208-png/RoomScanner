@@ -1,0 +1,122 @@
+/**
+ * DES MEUBLES PLUS VRAIS, ET PLUS LÉGERS — demande du patron : « ils doivent
+ * avoir un réalisme en gardant une fluidité maximale ».
+ *
+ * Ce qui sonnait faux : une baignoire trouée, un four sous plaque sans
+ * plaque, des façades blanches sans joint, le même disque noir sous une table
+ * que sous un buffet. Et le budget qui tient tout cela à soixante images.
+ */
+import { CATALOG_ITEMS } from '../src/geometry/catalogue';
+import {
+  CODE_OMBRE,
+  ENTETE_GROUPE,
+  fabriquer,
+  maillageDesMeubles,
+  PAR_SOMMET,
+  type ModeleLocal,
+  type PoseDeMeuble,
+} from '../src/geometry/modeles3d';
+
+const faire = (categorie: string, modele: string, W: number, D: number, H: number, attributs: string[] = []): ModeleLocal =>
+  fabriquer(categorie, { W, D, H }, { modele, attributs, hasard: () => 0.5 } as never);
+const pose = (category: string, modele: string, width: number, depth: number, height: number): PoseDeMeuble => ({
+  id: `${category}-${modele}`, category, modele, width, depth, height, cx: 0, cz: 0, yaw: 0, yb: 0,
+});
+
+/** Ce qu'un regard vertical, posé en (x, z), touche en premier : la hauteur, ou rien. */
+function dessus(m: ModeleLocal, x: number, z: number): number {
+  let y = -Infinity;
+  for (const g of m.groupes) {
+    for (let k = 0; k < g.i.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map((q) => g.i[k + q] * PAR_SOMMET);
+      const [ax, az, bx, bz, cx, cz] = [g.v[a], g.v[a + 2], g.v[b], g.v[b + 2], g.v[c], g.v[c + 2]];
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(det) < 1e-9) continue;
+      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det;
+      const l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det;
+      if (l1 >= -1e-9 && l2 >= -1e-9 && l1 + l2 <= 1 + 1e-9) y = Math.max(y, l1 * g.v[a + 1] + l2 * g.v[b + 1] + (1 - l1 - l2) * g.v[c + 1]);
+    }
+  }
+  return y;
+}
+
+/** La force au cœur de l'ombre, telle que le natif la dégrade ((1 − d)/0,25)^1,6. */
+function forceDeLOmbre(p: PoseDeMeuble): number {
+  const flux = maillageDesMeubles([p]);
+  expect(flux[0]).toBe(CODE_OMBRE);
+  const u = flux[ENTETE_GROUPE + 6];
+  return u === 0 ? 1 : Math.pow((1 - Math.abs(2 * u - 1)) / 0.25, 1.6);
+}
+
+describe('ce qui sonnait faux', () => {
+  it('la baignoire n’est pas trouée : à travers sa cuve, on ne voit jamais le sol', () => {
+    const m = faire('bathtub', 'baignoire', 1.7, 0.75, 0.56);
+    for (let x = -0.83; x <= 0.83; x += 0.0213) {
+      for (const z of [-0.33, -0.31, -0.29, -0.1, 0, 0.1, 0.29, 0.31, 0.33]) expect(dessus(m, x, z)).toBeGreaterThan(0.04);
+    }
+  });
+
+  it('la cuisson est encastrée : un verre noir sans foyer rond, ni manette', () => {
+    const plaque = faire('stove', 'plaque', 0.6, 0.6, 0.9);
+    const four = faire('oven', 'fourBas', 0.6, 0.6, 0.9);
+    // Le plan de travail tout autour, le verre presque au nu.
+    for (const m of [plaque, four]) expect(dessus(m, 0.297, 0)).toBeCloseTo(0.9, 2);
+    expect(dessus(plaque, 0, 0)).toBeLessThan(0.906);
+    // Une manette ou un foyer se fabrique au tour, couché ou debout : des normales obliques. Il n'y en a plus.
+    const verre = plaque.groupes.find((g) => g.mat === 'ecran')!;
+    expect(verre.i.length / 3).toBeLessThanOrEqual(12);
+    // Un appareil relevé par le scan a le même dessin, et l'ancien « four sous plaque » sa plaque et son four.
+    expect(faire('stove', '', 0.6, 0.6, 0.9).triangles).toBe(plaque.triangles);
+    const ancien = faire('stove', 'fourEtPlaque', 0.6, 0.6, 0.9).groupes.find((g) => g.mat === 'ecran')!;
+    expect(ancien.i.length).toBeGreaterThan(verre.i.length);
+  });
+
+  it('le lavabo et le meuble vasque tiennent au mur : rien ne touche le sol', () => {
+    for (const m of [faire('sink', 'lavabo', 0.6, 0.45, 0.85), faire('sink', 'meubleVasque', 0.8, 0.5, 0.85)]) {
+      const bas = Math.min(...m.groupes.flatMap((g) => g.v.filter((_, k) => k % PAR_SOMMET === 1)));
+      expect(bas).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('les façades se séparent : un joint sombre derrière les portes et les tiroirs', () => {
+    for (const m of [faire('storage', 'armoire', 1.5, 0.6, 2.1), faire('storage', 'commode', 0.9, 0.45, 0.85), faire('storage', 'meubleBas120', 1.2, 0.6, 0.9)]) {
+      expect(m.groupes.some((g) => g.couleur === '#6E6B67' && g.i.length > 0)).toBe(true);
+    }
+  });
+
+  it('l’ombre d’une table est un voile, celle d’un buffet est franche', () => {
+    expect(forceDeLOmbre(pose('table', 'tableRepas', 1.6, 0.9, 0.75))).toBeLessThan(0.4);
+    expect(forceDeLOmbre(pose('storage', 'armoire', 1.5, 0.6, 2.1))).toBeGreaterThan(0.95);
+  });
+
+  it('une porte ne pose pas d’ombre en travers de son seuil', () => {
+    expect(maillageDesMeubles([pose('porte3d', '', 0.83, 0.1, 2.04)])[0]).not.toBe(CODE_OMBRE);
+  });
+
+  it('entre deux coussins, il fait plus sombre', () => {
+    const jour = (m: ModeleLocal) => m.groupes.flatMap((g) => g.v.filter((_, k) => k % PAR_SOMMET === 6));
+    const canape = jour(faire('sofa', 'canape3', 2.1, 0.9, 0.85));
+    expect(Math.min(...canape)).toBeLessThan(0.8);
+    expect(Math.max(...canape)).toBe(1);
+    expect(new Set(jour(faire('table', 'tableRepas', 1.6, 0.9, 0.75)))).toEqual(new Set([1]));
+  });
+});
+
+describe('le budget de la fluidité', () => {
+  const modeles = CATALOG_ITEMS.map((c) => ({ cle: c.key, m: faire(c.category, c.key, c.w, c.d, c.h) }));
+
+  it('aucun meuble du catalogue ne dépasse 3 000 triangles', () => {
+    expect(modeles.filter((x) => x.m.triangles > 3000).map((x) => `${x.cle} ${x.m.triangles}`)).toEqual([]);
+  });
+
+  it('le catalogue entier tient en 60 000', () => {
+    expect(modeles.reduce((n, x) => n + x.m.triangles, 0)).toBeLessThan(60000);
+  });
+
+  it('chaque nombre est fini, chaque normale unitaire', () => {
+    const faux = modeles.filter(({ m }) =>
+      m.groupes.some((g) => g.v.some((x) => !Number.isFinite(x)) ||
+        Array.from({ length: g.v.length / PAR_SOMMET }, (_, k) => Math.hypot(...g.v.slice(k * PAR_SOMMET + 3, k * PAR_SOMMET + 6))).some((l) => Math.abs(l - 1) > 1e-6)));
+    expect(faux.map((x) => x.cle)).toEqual([]);
+  });
+});

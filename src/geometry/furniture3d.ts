@@ -252,16 +252,16 @@ export function furnitureParts(category: string, modele?: string): FurnPart[] {
     ];
   }
 
+  // La plaque encastrée sur ses tiroirs ; le four encastré sous son plan (voir `cuisson`, modeles3d).
   if (c.includes('stove') || c.includes('oven') || c.includes('cooktop')) {
+    const four = c.includes('oven');
     return [
-      P(0, 1, 0, 0.94, 0.04, 1, 'body', 'blanc'),
-      P(0, 1, 0.94, 1, 0, 1, 'soft', 'blanc'),
-      P(0.12, 0.42, 1, 1.02, 0.14, 0.44, 'dark', 'sombre'),
-      P(0.58, 0.88, 1, 1.02, 0.14, 0.44, 'dark', 'sombre'),
-      P(0.12, 0.42, 1, 1.02, 0.56, 0.86, 'dark', 'sombre'),
-      P(0.58, 0.88, 1, 1.02, 0.56, 0.86, 'dark', 'sombre'),
-      P(0.04, 0.96, 0.08, 0.72, -0.01, 0.03, 'soft', 'verre'),
-      P(0.1, 0.9, 0.76, 0.82, -0.03, 0, 'dark', 'inox'),
+      P(0, 1, 0, 0.95, 0.04, 1, 'body', 'blanc'),
+      P(0, 1, 0.95, 1, 0, 1, 'soft', 'bois'),
+      ...(four
+        ? [P(0.02, 0.98, 0.28, 0.93, -0.01, 0.03, 'dark', 'verre')]
+        : [P(0.03, 0.97, 1, 1.005, 0.08, 0.92, 'dark', 'sombre'), P(0.02, 0.98, 0.64, 0.93, -0.01, 0.03, 'soft', 'blanc'), P(0.02, 0.98, 0.12, 0.62, -0.01, 0.03, 'soft', 'blanc')]),
+      P(0.1, 0.9, 0.76, 0.79, -0.03, 0, 'dark', 'inox'),
     ];
   }
 

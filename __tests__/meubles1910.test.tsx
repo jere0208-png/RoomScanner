@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 // L'appartement d'exemple : façade nord en z = 0, refend en x = 5, mur est en x = 8.
-const BAS = 'exemple-meubleBas-278-30';
+const BAS = 'exemple-fourBas-278-30';
 const LIT = 'exemple-lit140-701-180';
 
 describe('une cote saisie agrandit le meuble vers la pièce, pas dans le mur', () => {

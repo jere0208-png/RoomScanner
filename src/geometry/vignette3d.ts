@@ -103,7 +103,8 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
       const nzv = -nx * sy + nz * cy;
       const n = [nxv, ny * cp + nzv * sp, nzv * cp - ny * sp];
       const lambert = Math.max(0, n[0] * LUMIERE[0] + n[1] * LUMIERE[1] + n[2] * LUMIERE[2]);
-      const f = propre ? 1 : AMBIANTE + (1 - AMBIANTE) * lambert;
+      // Le creux entre deux coussins reçoit moins de jour (voir `Atelier.creux`).
+      const f = propre ? 1 : (AMBIANTE + (1 - AMBIANTE) * lambert) * g.v[k + 6];
       const s: Sommet = { x: xv, u: y * cp + zv * sp, p: zv * cp - y * sp, r: cr * f, g: cg * f, b: cb * f };
       sommets.push(s);
       if (s.x < x0) x0 = s.x;

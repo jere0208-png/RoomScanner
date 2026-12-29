@@ -123,7 +123,9 @@ describe('chaque meuble tient dans sa boîte relevée, et la remplit', () => {
       Math.max(...corps.map(f)) - Math.min(...corps.map(f));
     expect(etendue((p) => p.x)).toBeGreaterThan(it.w * 0.8);
     expect(etendue((p) => p.z)).toBeGreaterThan(it.d * 0.75);
-    if (it.key !== 'tapis') expect(etendue((p) => p.y)).toBeGreaterThan(it.h * 0.85);
+    // Un lavabo, un meuble vasque tiennent au mur : ils montent à leur hauteur, et rien ne touche le sol.
+    if (/^lavabo$|vasque/i.test(it.key)) expect(Math.max(...corps.map((p) => p.y))).toBeGreaterThan(it.h * 0.95);
+    else if (it.key !== 'tapis') expect(etendue((p) => p.y)).toBeGreaterThan(it.h * 0.85);
   });
 });
 
@@ -155,7 +157,8 @@ describe('ce qui a une taille réelle la garde', () => {
     const hauteurAssise = (W: number) => hauteurAu(modele('sofa', W, 0.95, 0.83), 0.3, -0.95 / 2 + 0.2);
     expect(hauteurAssise(1.8)).toBeGreaterThan(0.4);
     expect(hauteurAssise(1.8)).toBeLessThan(0.5);
-    expect(hauteurAssise(2.8)).toBeCloseTo(hauteurAssise(1.8), 3);
+    // Un coussin large bombe un peu plus : un centimètre et demi au plus.
+    expect(Math.abs(hauteurAssise(2.8) - hauteurAssise(1.8))).toBeLessThan(0.015);
   });
 });
 

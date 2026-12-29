@@ -225,14 +225,14 @@ const OBJECTS: ObjectData[] = [
   /*
     UN PLAN DE TRAVAIL HORS DE LA FENÊTRE — revue « Gérard » : tout le plan
     passait sous la fenêtre du séjour, et aucun socle ne pouvait le
-    surplomber. Le meuble bas sous la fenêtre (le coin évier), puis le four
-    sous plaque, puis un caisson de 60 jusqu'au tableau de la porte-fenêtre :
-    c'est lui qui porte les prises du plan.
+    surplomber. Le meuble bas sous la fenêtre (le coin évier), puis la plaque
+    sur ses tiroirs, puis le four encastré jusqu'au tableau de la
+    porte-fenêtre : c'est son plan de travail qui porte les prises.
   */
   meuble('frigo', 0.07 + 0.3, 0.332, 2),
   meuble('meubleBas120', 1.272, 0.302, 2),
-  meuble('fourEtPlaque', 2.174, 0.302, 2),
-  meuble('meubleBas', 2.776, 0.302, 2),
+  meuble('plaque', 2.174, 0.302, 2),
+  meuble('fourBas', 2.776, 0.302, 2),
   // La table, ses quatre chaises tournées vers elle.
   meuble('tableRepas', 1.3, 2.1),
   meuble('chaise', 0.85, 1.4, 2),
@@ -336,15 +336,15 @@ const appareil = (
 
 const FIXTURES_EXEMPLE: Fixture[] = [
   // ── Séjour-cuisine — la cuisine ouverte d'abord.
-  // Derrière le frigo, sa prise ; derrière le four sous plaque, la sortie
-  // de câble de la cuisson (32 A, « PL ») et le 20 A du four.
+  // Derrière le frigo, sa prise ; derrière la plaque, la sortie de
+  // câble de la cuisson (32 A, « PL ») ; derrière le four encastré, son 20 A.
   appareil('prise-frigo', 'prise', 0.44, 0, 'sud', 0.25),
   appareil('sortie-plaque', 'sortieCable', 2.05, 0, 'sud', 0.25, undefined, 'PL'),
-  appareil('prise-four', 'prise20', 2.3, 0, 'sud', 0.25, undefined, 'FO'),
+  appareil('prise-four', 'prise20', 2.8, 0, 'sud', 0.25, undefined, 'FO'),
   // Sous le coin évier, l'attente 20 A du lave-vaisselle : les trois
   // spécialisés du logement (lave-linge, lave-vaisselle, four) sont posés.
   appareil('prise-lave-vaisselle', 'prise20', 1.5, 0, 'sud', 0.25, undefined, 'LV'),
-  // Au-dessus du caisson de 60 : deux triples, quatre socles sur le plan,
+  // Au-dessus du four encastré : deux triples, quatre socles sur le plan,
   // ni au droit des feux, ni sous la fenêtre.
   appareil('plan-gauche', 'prise3', 2.68, 0, 'sud', 1.1),
   appareil('plan-droite', 'prise3', 2.91, 0, 'sud', 1.1),

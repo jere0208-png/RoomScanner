@@ -64,9 +64,14 @@ function reference(poses: PoseDeMeuble[], deja: GroupeLocal[]): number[] {
   return [...groupes.values()].flatMap((g) => [...g.tete, g.v.length / PAR_SOMMET, g.i.length, ...g.v, ...g.i]);
 }
 
-/** Les ombres : la hauteur de chacune, dans l'ordre des meubles. */
-const ombres = (flux: number[]) =>
-  flux[0] !== CODE_OMBRE ? [] : Array.from({ length: flux[6] / 4 }, (_, n) => flux[ENTETE_GROUPE + n * 4 * PAR_SOMMET + 1]);
+/** L'ombre d'un meuble au milieu des autres : la hauteur de ses sommets. */
+const ombre = (p: PoseDeMeuble, avec: PoseDeMeuble[]) => {
+  const flux = maillageDesMeubles([p, ...avec.filter((q) => /tapis/.test(q.category))]);
+  if (flux[0] !== CODE_OMBRE) return NaN;
+  const ys = Array.from({ length: flux[6] }, (_, n) => flux[ENTETE_GROUPE + n * PAR_SOMMET + 1]);
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1e-9);
+  return ys[0];
+};
 /** L'envoi sans son groupe d'ombres. */
 const sansOmbres = (flux: number[]) => (flux[0] === CODE_OMBRE ? flux.slice(ENTETE_GROUPE + flux[6] * PAR_SOMMET + flux[7]) : flux);
 
@@ -88,7 +93,7 @@ describe('l’envoi des meubles s’écrit d’un trait', () => {
     const flux = maillageDesMeubles(MEUBLES, appareils);
     expect(flux.every((x) => Number.isFinite(x))).toBe(true);
     expect(sansOmbres(flux)).toEqual(reference(MEUBLES, appareils));
-    expect(ombres(flux)).toHaveLength(4);
+    expect(flux[0]).toBe(CODE_OMBRE);
   });
 
   it('rien à poser, rien à envoyer', () => {
@@ -98,7 +103,7 @@ describe('l’envoi des meubles s’écrit d’un trait', () => {
 
 describe('l’ombre se pose sur le tapis', () => {
   it('au-dessus du tapis pour ce qui le touche, au sol pour le reste', () => {
-    const [canape, basse, armoire, loin] = ombres(maillageDesMeubles(MEUBLES));
+    const [, canape, basse, armoire, loin] = MEUBLES.map((p) => ombre(p, MEUBLES));
     expect(canape).toBeCloseTo(0.018, 6);
     expect(basse).toBeCloseTo(0.018, 6);
     expect(armoire).toBeCloseTo(0.003, 6);
@@ -107,7 +112,7 @@ describe('l’ombre se pose sur le tapis', () => {
 
   it('un tapis d’un autre étage ne compte pas', () => {
     const haut = { ...MEUBLES[0], yb: 2.7 };
-    expect(ombres(maillageDesMeubles([haut, MEUBLES[2]]))).toEqual([0.003]);
+    expect(ombre(MEUBLES[2], [haut])).toBeCloseTo(0.003, 6);
   });
 });
 
