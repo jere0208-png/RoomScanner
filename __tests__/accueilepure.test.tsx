@@ -160,7 +160,7 @@ describe('« Mes plans » dit combien, et ce qui attend', () => {
   it('rien, un, plusieurs, et ce qui reste à enregistrer', () => {
     expect(sousMesPlans([])).toBe('Ils se rangent ici');
     expect(sousMesPlans([{}])).toBe('1 plan');
-    expect(sousMesPlans([{}, {}, { supprimeLe: 5 }])).toBe('3 plans · 1 à enregistrer');
+    expect(sousMesPlans([{}, {}, { supprimeLe: 5 }])).toBe('1 à enregistrer');
   });
 
   it('la lecture de plan papier a quitté l’accueil', () => {

@@ -112,7 +112,7 @@ describe('l’instrument', () => {
 });
 
 describe.each(COUPLES)('l’accueil, thème %s, teinte %s', (theme, accent) => {
-  it('chaque mot et chaque icône des quatre tuiles tient 4,5:1 sur son fond', () => {
+  it('chaque mot des quatre tuiles tient 4,5:1 sur son fond, et chaque dessin s’y voit', () => {
     useScanStore.setState({
       screen: 'home', supported: true, saves: [], brouillon: null, error: null, themePref: theme, accentPref: accent,
     });
@@ -128,16 +128,15 @@ describe.each(COUPLES)('l’accueil, thème %s, teinte %s', (theme, accent) => {
         mesures += 1;
         if (k < 4.5) fautes.push(`« ${mot.props.children} » : ${k.toFixed(2)}`);
       }
-      for (const trait of tuile.findAllByType(Path)) {
-        // L'icône vit dans son rond, translucide en sombre : on le compose.
-        let rond: ReactTestInstance | null = trait;
-        while (rond && !(typeof rond.type === 'string' && /^#|^rgba/.test(fondDe(rond) ?? ''))) rond = rond.parent;
-        const k = contraste(lire(trait.props.fill), lire(fondDe(rond!)!, fond));
-        mesures += 1;
-        if (k < 4.5) fautes.push(`icône : ${k.toFixed(2)}`);
+      // Le dessin est un décor ton sur ton, muet : il doit se voir, pas se lire.
+      const traits = tuile.findAllByType(Path);
+      expect(traits.length).toBeGreaterThan(0);
+      for (const trait of traits) {
+        const k = contraste(lire(trait.props.stroke), fond);
+        if (k < 1.5) fautes.push(`dessin : ${k.toFixed(2)}`);
       }
     }
-    expect(mesures).toBeGreaterThanOrEqual(12);
+    expect(mesures).toBeGreaterThanOrEqual(8);
     expect(fautes).toEqual([]);
   });
 });

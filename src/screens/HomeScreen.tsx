@@ -36,13 +36,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
 import { estSombre, ombreBouton as ombreBoutonDouce, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Avatar } from '../components/Avatar';
+import { DessinTuile, type CleDessin } from '../components/DessinTuile';
 import { LogoEcho } from '../components/LogoMark';
 import { horsCorbeille, useScanStore, type SavedScan } from '../store/scanStore';
 import { useAccountStore } from '../store/accountStore';
 import { nombreDeLaPastille, useNotifications } from '../store/notifications';
 import { CLOCHE } from './NotificationsScreen';
 import { useRoomScan } from '../native/useRoomScan';
-import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
@@ -122,6 +122,12 @@ export const TEINTES_TUILES = {
   sombre: { scan: '#123A40', dessin: '#3B311F', exemple: '#2B2847', plans: '#20342C' },
 } as const;
 
+/** Le trait des dessins : la teinte de la tuile, en plus soutenu. */
+export const TRAITS_TUILES = {
+  clair: { scan: '#6FBFCB', dessin: '#D0B074', exemple: '#A198E2', plans: '#92B5A4' },
+  sombre: { scan: '#4296A3', dessin: '#9A8050', exemple: '#7C71C8', plans: '#64957F' },
+} as const;
+
 /* Hauteurs du moulinet : chaque colonne fait la même hauteur totale, mais
    pas au même endroit — c'est ce décalage qui fait tourner l'ensemble.
    Ce sont des hauteurs MINIMALES (revue de lisibilité : à hauteur fixe, les
@@ -137,11 +143,13 @@ const ECART = 12;
  * Un plan en cours, au-dessus, lui en reprend un peu : la page ne défile pas.
  */
 export function hauteursDesTuiles(ecran: number, brouillon = false): { haute: number; basse: number } {
-  const colonne = Math.max(HAUTE + BASSE + ECART, Math.min(440, ecran * 0.5 - (brouillon ? 44 : 0)));
+  const colonne = Math.max(HAUTE + BASSE + ECART, Math.min(440, ecran * 0.48 - (brouillon ? 44 : 0)));
   const haute = Math.round((colonne - ECART + HAUTE - BASSE) / 2);
   return { haute, basse: haute - (HAUTE - BASSE) };
 }
 const MOYEU = 56;
+/** Au-delà, le dessin touche les deux bords de la tuile. */
+const HAUTEUR_DESSIN_MAX = 88;
 /**
  * Au-delà de ce grossissement du texte (réglage « Taille du texte » d'iOS),
  * deux tuiles côte à côte ne laissent plus qu'un mot par ligne : le
@@ -173,15 +181,16 @@ export function ordreDesTuiles<T>(scanIndisponible: boolean, t: Record<CleTuile,
 }
 
 /**
- * LE SOUS-TITRE DE « MES PLANS » — combien il y en a, et s'il en reste un à
- * enregistrer : c'est ce que la liste disait d'utile, en quatre mots. La
+ * LE SOUS-TITRE DE « MES PLANS » — combien il y en a, ou ceux qui restent à
+ * enregistrer, s'il y en a : l'un OU l'autre, pour tenir sur une ligne. La
  * corbeille ne compte pas, la bibliothèque la range à part.
  */
 export function sousMesPlans(plans: Pick<SavedScan, 'supprimeLe' | 'retouche'>[]): string {
   const n = plans.length;
   if (n === 0) return 'Ils se rangent ici';
   const attente = plans.filter((p) => p.supprimeLe || p.retouche).length;
-  return `${n} plan${n > 1 ? 's' : ''}${attente ? ` · ${attente} à enregistrer` : ''}`;
+  if (attente) return `${attente} à enregistrer`;
+  return `${n} plan${n > 1 ? 's' : ''}`;
 }
 
 /*
@@ -232,6 +241,7 @@ export function HomeScreen() {
   const sombre = estSombre(c);
   const styles = getStyles(c);
   const insets = useSafeAreaInsets();
+  const traits = sombre ? TRAITS_TUILES.sombre : TRAITS_TUILES.clair;
   const teintes = sombre ? TEINTES_TUILES.sombre : TEINTES_TUILES.clair;
   const { fontScale, height: ecran } = useWindowDimensions();
   const uneColonne = fontScale > GRAND_TEXTE;
@@ -368,8 +378,10 @@ export function HomeScreen() {
         c={c}
         fond={c.surfaceSunken}
         hauteur={hauteur}
-        icone={SOLAIRES.scanner}
-        titre={'Scanner\nmon logement'}
+        basse={basse}
+        dessin="scan"
+        trait={c.lineStrong}
+        titre="Scanner"
         sous={PHRASE_LIDAR}
         label="Scan indisponible sur cet appareil"
         eteinte
@@ -387,15 +399,17 @@ export function HomeScreen() {
         c={c}
         fond={teintes.scan}
         hauteur={hauteur}
-        icone={SOLAIRES.scanner}
-        titre={'Scanner\nmon logement'}
+        basse={basse}
+        dessin="scan"
+        trait={traits.scan}
+        titre="Scanner"
         /*
           LE BON GESTE DÈS LA TUILE. « Pièce après pièce » poussait le novice
           à terminer après chaque pièce, puis à refaire « Scanner une autre
           pièce ». Le meilleur plan sort d'un seul passage, de pièce en pièce :
           même session ARKit, alignement natif.
         */
-        sous={supported === null ? 'Vérification…' : 'Tout le logement, d’une traite'}
+        sous={supported === null ? 'Vérification…' : 'Tout le logement'}
         label="Commencer le scan"
         desactivee={supported !== true}
         onLayout={onLayout}
@@ -407,8 +421,10 @@ export function HomeScreen() {
       c={c}
       fond={teintes.dessin}
       hauteur={hauteur}
-      icone={SOLAIRES.crayon}
-      titre={'Dessiner\nun plan'}
+      basse={basse}
+      dessin="dessin"
+      trait={traits.dessin}
+      titre="Dessiner"
       // Plus court : il se coupait en « Avec vos mesures, san… ».
       sous="Avec vos mesures"
       label="Dessiner un plan sans scanner"
@@ -421,8 +437,10 @@ export function HomeScreen() {
       c={c}
       fond={teintes.exemple}
       hauteur={hauteur}
-      icone={SOLAIRES.maison}
-      titre={'Voir un\nexemple'}
+      basse={basse}
+      dessin="exemple"
+      trait={traits.exemple}
+      titre="Exemple"
       // Une ligne, comme « Photo ou PDF » en face : sur deux lignes, la tuile
       // grandissait et les deux colonnes ne finissaient plus à la même hauteur
       // (relevé du patron, capture à l’appui).
@@ -437,8 +455,10 @@ export function HomeScreen() {
       c={c}
       fond={teintes.plans}
       hauteur={hauteur}
-      icone={SOLAIRES.rooms}
-      titre={'Mes\nplans'}
+      basse={basse}
+      dessin="plans"
+      trait={traits.plans}
+      titre="Mes plans"
       sous={sousMesPlans(mesPlans)}
       label="Mes plans"
       onLayout={onLayout}
@@ -602,9 +622,10 @@ export function HomeScreen() {
 }
 
 /**
- * UNE TUILE DU MOULINET — son pictogramme dans une pastille, son titre en
- * bas. Elle s'enfonce d'un rien sous le doigt, au ressort, et revient quand
- * on la lâche.
+ * UNE TUILE DU MOULINET — son dessin, puis son nom et une précision, calés à
+ * gauche sur la même marge. Le nom tient en un mot ou deux, sur UNE ligne.
+ * Elle s'enfonce d'un rien sous le doigt, au ressort, et revient quand on la
+ * lâche.
  *
  * PLUS DE FLÈCHE « ↗ » — revue des découvreurs (clair-05) : en haut à
  * droite d'une tuile, c'est le signe d'un lien qui quitte l'application ;
@@ -615,7 +636,9 @@ function Tuile({
   c,
   fond,
   hauteur,
-  icone,
+  basse,
+  dessin,
+  trait,
   titre,
   sous,
   label,
@@ -628,7 +651,10 @@ function Tuile({
   fond: string;
   /** La hauteur MINIMALE : le texte peut la faire grandir. */
   hauteur: number;
-  icone: string;
+  /** La hauteur d'une tuile basse : elle règle la taille des dessins. */
+  basse: number;
+  dessin: CleDessin;
+  trait: string;
   titre: string;
   sous: string;
   label: string;
@@ -643,7 +669,8 @@ function Tuile({
   const appui = useRef(new Animated.Value(1)).current;
   const vers = (v: number) =>
     Animated.spring(appui, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
-  const pastille = estSombre(c) ? 'rgba(255,255,255,0.14)' : '#FFFFFF';
+  // Les quatre dessins ont la même taille : celle que laisse une tuile basse, ses marges et son texte ôtés.
+  const place = Math.max(30, Math.min(HAUTEUR_DESSIN_MAX, basse - 32 - 52));
   return (
     <Pressable
       accessibilityRole="button"
@@ -664,17 +691,8 @@ function Tuile({
           { backgroundColor: fond, minHeight: hauteur, transform: [{ scale: appui }] },
           eteinte && styles.tuileEteinte,
         ]}>
-        {/*
-          LE ROND DE L'ICÔNE SE RESSERRE, PAS L'ICÔNE — relevé du patron :
-          « réduis très légèrement le bloc blanc rond des icônes, sans réduire
-          les icônes ». L'icône dit ce que fait la bulle.
-        */}
         <View style={styles.tuileHaut}>
-          <View style={[styles.rondIcone, { backgroundColor: pastille }]}>
-            <Svg width={19} height={19} viewBox="0 0 24 24">
-              <Path d={icone} fill={c.ink} fillRule="evenodd" />
-            </Svg>
-          </View>
+          <DessinTuile quoi={dessin} trait={trait} hauteur={place} />
           {eteinte && (
             <View style={styles.cadenas} testID="cadenas-scan">
               <Svg width={11} height={11} viewBox="0 0 24 24">
@@ -685,7 +703,9 @@ function Tuile({
           )}
         </View>
         <View style={styles.tuileBas}>
-          <Text style={[styles.tuileTitre, eteinte && styles.tuileTitreEteint]}>{titre}</Text>
+          <Text style={[styles.tuileTitre, eteinte && styles.tuileTitreEteint]} numberOfLines={1} adjustsFontSizeToFit>
+            {titre}
+          </Text>
           {/* Deux lignes : un sous-titre coupé ne dit plus rien. */}
           <Text style={styles.tuileSous} numberOfLines={2}>{sous}</Text>
         </View>
@@ -762,7 +782,7 @@ const getStyles = themedStyles((c: Palette) => {
     colonneEntiere: { flex: 0 },
     tuile: {
       borderRadius: 26,
-      padding: 14,
+      padding: 16,
       justifyContent: 'space-between',
     },
     /* Pleine opacité : le fond neutre et le cadenas disent « éteinte ». */
@@ -779,16 +799,9 @@ const getStyles = themedStyles((c: Palette) => {
       backgroundColor: c.surface,
     },
     cadenasMot: { color: c.inkSoft, fontSize: 12, fontWeight: '600' },
-    tuileHaut: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-    rondIcone: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tuileTitre: { color: c.ink, fontSize: 17, lineHeight: 20, fontWeight: '700', letterSpacing: -0.3 },
-    tuileSous: { color: c.inkSoft, fontSize: 12.5, fontWeight: '500', marginTop: 4 },
+    tuileHaut: { alignItems: 'flex-start', gap: 10 },
+    tuileTitre: { color: c.ink, fontSize: 20, lineHeight: 24, fontWeight: '700', letterSpacing: -0.5 },
+    tuileSous: { color: c.inkSoft, fontSize: 13, fontWeight: '500', marginTop: 2 },
     /* Le moyeu se pose au croisement des deux coupes — la moyenne des deux
        hauteurs où chaque colonne se coupe. */
     moyeu: {

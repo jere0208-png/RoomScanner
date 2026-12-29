@@ -530,7 +530,7 @@ describe('9. des mots qui guident', () => {
       useScanStore.setState({ screen: 'home', supported: true, saves: [], brouillon: null, error: null } as never);
     });
     const t = monter(<HomeScreen />);
-    expect(textes(t)).toContain('Tout le logement, d’une traite');
+    expect(textes(t)).toContain('Tout le logement');
     expect(textes(t)).not.toContain('Pièce après pièce');
   });
 

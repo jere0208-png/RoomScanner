@@ -69,6 +69,7 @@ import {
   quand,
   salutation,
 } from '../src/screens/HomeScreen';
+import { DessinTuile } from '../src/components/DessinTuile';
 import { LogoEcho, LogoMark } from '../src/components/LogoMark';
 import { AvatarGlyph } from '../src/components/AvatarGlyph';
 import { Avatar } from '../src/components/Avatar';
@@ -519,12 +520,10 @@ describe('le glyphe du moyeu', () => {
 });
 
 /*
-  LES BULLES SE RESSERRENT, PAS LEURS ICÔNES — relevé du patron : « réduis les
-  flèches et leur bloc arrière arrondi des quatre bulles ; réduis très
-  légèrement le bloc arrière blanc rond des icônes, sans réduire les icônes ».
-  (Les flèches sont depuis parties tout à fait : revue des découvreurs.)
+  DES TUILES CONSTRUITES — relevé du patron : « dans les tuiles il y a trop
+  d'espace et le Mes Plans est sur deux lignes alors qu'il y a l'espace ».
 */
-describe('les quatre bulles', () => {
+describe('les quatre tuiles', () => {
   const ronds = (t: TestRenderer.ReactTestRenderer) =>
     t.root
       .findAllByType(View)
@@ -533,11 +532,19 @@ describe('les quatre bulles', () => {
   const svgDe = (n: TestRenderer.ReactTestInstance) =>
     n.findAll((x) => typeof x.props?.width === 'number' && typeof x.props?.viewBox === 'string')[0];
 
-  it('le rond de l’icône se resserre, l’icône garde sa taille', () => {
+  it('chaque tuile porte son dessin, tous de la même taille', () => {
+    const dessins = monter().root.findAllByType(DessinTuile);
+    expect(dessins.map((d) => d.props.quoi).sort()).toEqual(['dessin', 'exemple', 'plans', 'scan']);
+    expect(new Set(dessins.map((d) => d.props.hauteur)).size).toBe(1);
+    expect(dessins[0].props.hauteur).toBeGreaterThanOrEqual(30);
+  });
+
+  it('chaque nom tient sur une seule ligne', () => {
     const t = monter();
-    const icones = ronds(t).filter((x) => x.st.width === 32);
-    expect(icones.length).toBeGreaterThanOrEqual(4);
-    for (const r of icones.slice(0, 4)) expect(svgDe(r.n).props.width).toBe(19);
+    for (const nom of ['Scanner', 'Dessiner', 'Exemple', 'Mes plans']) {
+      const mot = t.root.findAllByType(Text).find((n) => n.props.children === nom)!;
+      expect(mot.props.numberOfLines).toBe(1);
+    }
   });
 
   /*
