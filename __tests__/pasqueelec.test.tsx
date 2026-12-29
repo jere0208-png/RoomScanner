@@ -290,11 +290,12 @@ describe('la page Pro vend aussi ce qui n’est pas électrique', () => {
     l'autre. La norme et le tableau existant sont ce qui distingue
     l'application de tous les scanners de pièces du magasin — ils restent
     écrits. Depuis le modèle « exporter et partager », ils sont GRATUITS,
-    et la page le dit à l'électricien ; c'est le devis qui se vend.
+    et la page le dit à l'électricien ; c'est la liste du
+    matériel qui se vend.
   */
   it('sans effacer le métier : la norme et le tableau restent dits — gratuits', () => {
     const vu = textesDe(monter(<PaywallScreen />));
-    expect(pourChercher(vu)).toContain('devis');
+    expect(pourChercher(vu)).toContain('liste du materiel');
     expect(vu).toContain('NF C 15-100');
     expect(pourChercher(vu)).toContain('tableau');
   });

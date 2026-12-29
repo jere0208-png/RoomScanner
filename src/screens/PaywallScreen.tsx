@@ -103,8 +103,8 @@ import { signaler } from '../ui/panne';
   parfaitement crédible.
 
   CE QUI EST VRAIMENT RÉSERVÉ, DEPUIS LE MODÈLE « EXPORTER ET PARTAGER » :
-  envoyer son plan (PDF, DXF, 3D, CSV, matériel), le sauvegarder en ligne,
-  et le devis. Scanner, mesurer, meubler et explorer sont gratuits sans
+  envoyer son plan (PDF, DXF, 3D, CSV, matériel) et le sauvegarder en
+  ligne. Scanner, mesurer, meubler et explorer sont gratuits sans
   limite — un particulier n'a qu'un logement, et un palier au nombre de
   logements ne le faisait jamais payer. Les bancs `scanlibre` et
   `motsclairs` tiennent la page à ce que le code verrouille vraiment.
@@ -112,14 +112,14 @@ import { signaler } from '../ui/panne';
 /*
   CE QUE LE PRO DÉBLOQUE VRAIMENT — modèle choisi par le patron : « exporter
   et partager ». Chaque ligne est un verrou réel (`exportOuvert`, la
-  sauvegarde en ligne, le devis) : la page ne vend rien de ce qu'on a déjà.
+  sauvegarde en ligne) : la page ne vend rien de ce qu'on a déjà.
 */
 const ATOUTS: { icone: keyof typeof SOLAIRES; mot: string }[] = [
   { icone: 'partage', mot: 'Plan PDF coté, à envoyer ou imprimer' },
   { icone: 'model', mot: 'DXF pour l’architecte, modèle 3D' },
   { icone: 'metre', mot: 'Métré CSV pour Excel' },
   { icone: 'save', mot: 'Vos plans sauvegardés en ligne' },
-  { icone: 'elec', mot: 'Devis aux prix du magasin' },
+  { icone: 'elec', mot: 'Liste du matériel, schéma unifilaire' },
   /*
     LA LECTURE DE PLANS SE VEND AUSSI ICI — revue « Thomas » : elle n'était
     annoncée que sur sa propre page et dans la Confidentialité. Son plafond
@@ -136,7 +136,7 @@ const ATOUTS: { icone: keyof typeof SOLAIRES; mot: string }[] = [
 */
 const LIGNE_DU_METIER: (typeof ATOUTS)[number] = {
   icone: 'elec',
-  mot: 'Mode Électricité : devis aux prix réels',
+  mot: 'Mode Électricité : liste du matériel',
 };
 const atoutsPour = (modeElec: boolean) =>
   modeElec
