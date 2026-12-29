@@ -70,7 +70,7 @@ describe('les nouveaux articles', () => {
     expect(matieres(modele('tableauMural')).has('papier')).toBe(true);
     expect(matieres(modele('miroirRond')).has('miroir')).toBe(true);
     expect(matieres(modele('aquarium')).has('verre')).toBe(true);
-    expect(matieres(modele('poeleBois')).has('lumiere')).toBe(true);
+    expect(matieres(modele('poeleBois')).has('ecran')).toBe(true);
     expect(matieres(modele('planteSuspendue')).has('feuillage')).toBe(true);
     expect(matieres(modele('jardiniere')).has('feuillage')).toBe(true);
     expect(matieres(modele('portant')).has('tissu')).toBe(true);

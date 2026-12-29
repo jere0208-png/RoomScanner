@@ -195,7 +195,7 @@ describe('l’astuce dit une chose, puis s’en va', () => {
       useScanStore.getState().finalizeMerge({ ...piece(20), passages: 1 } as never);
     });
     const dit = useAstuce.getState().courante?.texte ?? '';
-    expect(dit).toMatch(/glissez-la/i);
+    expect(dit).toMatch(/puis glissez/i);
     expect(dit.length).toBeLessThanOrEqual(70);
     act(() => useScanStore.getState().reset());
   });
