@@ -4351,9 +4351,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const openings = ouverturesQuiSuivent(avant, st.walls, ouverturesAvant, st.openings);
       if (fixtures !== st.fixtures || openings !== st.openings) setVrai({ fixtures, openings });
     };
+  // Un geste en appelle d'autres (l'étage scanné se tourne et se recentre,
+  // voir `finalizeEtage`) : ils n'ajoutent pas de point de reprise au sien.
+  let suiteDuGeste = false;
   const pushHistory = (key: string) => {
     // Un essai à blanc ne laisse pas de trace : voir `simuler`.
-    if (essaiABlanc) return;
+    if (essaiABlanc || suiteDuGeste) return;
     const now = Date.now();
     /*
       LA FUSION NE VAUT QUE POUR LES GESTES CONTINUS.
@@ -10193,7 +10196,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ceiling: remplacer(st.ceiling, jeu.ceiling, [...ceiling, ...viseMerge.ceiling]),
         posesEnAttente: viseMerge.posesEnAttente,
         ancresLivrees: viseMerge.ancresLivrees,
-        north: typeof r.north === 'number' ? r.north : st.north,
+        // Un étage qu'on a tourné n'est plus dans le repère de son relevé : la
+        // boussole de ce passage dit le nord de l'iPhone, pas celui du plan.
+        north: typeof r.north === 'number' && !angle ? r.north : st.north,
         processing: false,
         scanning: false,
         screen: 'result',
@@ -10529,7 +10534,53 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         pour partir d'un empilement plausible ; le recalage fin se fait
         ensuite à la main, sur le filigrane.
     */
-    finalizeEtage: (r, n) => empilerUnReleve(r, n, false),
+    finalizeEtage: (r, n) => {
+      const avant = get();
+      empilerUnReleve(r, n, false);
+      // Rien d'exploitable dans ce relevé : le plan n'a pas bougé.
+      if (get().walls === avant.walls) return;
+      /*
+        ET D'ÉQUERRE AVEC CELUI DU DESSOUS. Le repère d'ARKit part de là où
+        l'iPhone regardait au premier instant : l'étage se posait au bon
+        endroit, tourné de n'importe quel angle, et il fallait le redresser
+        à la main sur le filigrane.
+
+        Les murs donnent l'angle juste, mais au quart de tour près : un
+        rectangle se ressemble de quatre côtés. La boussole, fausse de dix
+        ou quinze degrés dans une maison, ne sait dire que ce quart de tour,
+        et c'est tout ce qu'on lui demande. Sans elle, le plus petit angle
+        qui met d'équerre.
+      */
+      const dessous = avant.walls.filter((w) => niveauDe(w) === n - 1);
+      const reference = dessous.length > 0 ? dessous : avant.walls;
+      const etage = get().walls.filter((w) => niveauDe(w) === n);
+      // Un ou deux murs ne font pas une trame.
+      if (reference.length < 3 || etage.length < 3) return;
+      const quart = Math.PI / 2;
+      const ecart = planFrameAngle(reference) - planFrameAngle(etage);
+      const cap =
+        typeof r.north === 'number' && avant.north !== null ? ((r.north - avant.north) * Math.PI) / 180 : 0;
+      const brut = ecart + Math.round((cap - ecart) / quart) * quart;
+      const angle = Math.atan2(Math.sin(brut), Math.cos(brut));
+      // Trois dixièmes de degré : le bruit de la trame, pas un travers.
+      if (Math.abs(angle) < 0.005) return;
+      /*
+        UN SEUL « ANNULER » RETIRE L'ÉTAGE. Tourner et recentrer sont la fin
+        du même geste : avec leur propre point de reprise, « Annuler »
+        remettait d'abord l'étage de travers.
+      */
+      suiteDuGeste = true;
+      try {
+        get().tournerNiveau(n, angle);
+        // Le pré-calage alignait les emprises de l'étage de travers ; celle
+        // d'un plan en L n'a plus le même centre une fois d'équerre.
+        const vise = centreDuNiveau(reference.map((w) => ({ ...w, niveau: n })), n);
+        const venu = centreDuNiveau(get().walls, n);
+        if (vise && venu) get().recalerNiveau(n, vise.x - venu.x, vise.z - venu.z);
+      } finally {
+        suiteDuGeste = false;
+      }
+    },
 
     finalize: (r) => {
       // Le scan est d'un seul tenant : une liste de surfaces, une liste de
