@@ -16,6 +16,13 @@ Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en c
 
 La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
+- Simplicité, rapport reçu, À CONTREDIRE :
+  1. Le nom automatique « T4 » ne suit pas quand on nomme les pièces, jusque sur le PDF (`scanStore.ts` `setRoomName`, `defaultName`).
+  2. Accueil : « il y a 3 jours » toujours coupé, en fin d'une ligne trop longue (`HomeScreen.tsx` ~933).
+  3. « Où poser ? » demandé alors qu'une pièce est choisie (`ResultScreen.tsx` `placeObject` ignore `targetRoomId`).
+  4. « Scinder la pièce » (menu du nom) coupe au milieu sans rien demander, quand « Couper » (bandeau) ouvre ses réglages (`ResultScreen.tsx` ~3589).
+  5. « N pièces n'ont pas de nom → Au plan » : aucune pièce désignée, et des numéros qui ne sont pas ceux du plan (`ExportScreen.tsx` ~1627, `avantEnvoi.ts` ~55).
+
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas) ; « Dimensio… » coupé dans la barre du bas à 390, écart du banc ou de l'app ?
@@ -32,7 +39,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 | testeur-novice | 28/12/2026, tour 1 |
 | testeur-finitions | 28/12/2026, tour 1 |
 | testeur-robustesse | jamais |
-| testeur-simplicite | jamais |
+| testeur-simplicite | 29/12/2026, tour 1 |
 | veilleur-concurrence | 28/12/2026, tour 1 |
 
 ## Corrigé
@@ -48,6 +55,10 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À décider par le patron
 
+- Meubles posés à la suite : le suivant va-t-il dans la pièce du précédent, sans redemander ?
+- En édition, toucher le nom d'une pièce ouvre deux menus superposés : garder le bandeau seul ?
+- Toucher une cote hors édition ne fait rien : afficher une astuce « Pour corriger une cote, passez en Édition » ?
+- Fin de scan : retenir le dernier choix de « Électricité proposée aux normes », au lieu de la recocher à chaque scan ?
 - Visite : arriver face aux meubles de la pièce plutôt que dans la plus longue perspective ? (On arrive parfois devant un mur nu.)
 - Thème sombre : foncer le bleu des boutons pleins, partout, pour mieux lire le blanc ? (Contraste 3,98, et 3,00 en Graphite, pour 4,5 visés.)
 - Tracé au doigt : écrire la longueur de chaque mur déjà posé pendant qu'on trace ?
