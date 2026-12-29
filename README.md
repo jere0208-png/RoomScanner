@@ -8066,6 +8066,16 @@ cible a bougé ; le dessin, non.
 
 ### « Combien j'en aurais pour mon installation actuelle ? »
 
+> **RETIRÉ.** Demande du patron : « Supprime le devis à la reprise […]. On
+> essaye d'alléger l'application pour la rendre aussi plus ludique. » Le
+> devis, les gammes, le magasin et leurs prix ne sont plus dans l'app ; ce
+> chapitre et les suivants qui en parlent racontent comment ils étaient faits.
+> Les chiffrages déjà enregistrés restent dans leurs plans, intacts et non
+> lus (`DevisEnregistre`, banc `donneesdevisgardees`). Restent la liste du
+> matériel, le schéma, le tableau, et l'estimation des finitions (`travaux.ts`).
+> Côté serveur, `tarifs.json`, l'action `tarifs` et le relevé quotidien ne
+> servent plus qu'aux versions déjà installées.
+
 Relevé du patron, 27/08/2026 : un bouton vert en haut de l'écran, une page de
 questions étape par étape (le modèle d'appareillage voulu), et un prix
 approximatif avec un récapitulatif détaillé et un plan qui **explique** ce

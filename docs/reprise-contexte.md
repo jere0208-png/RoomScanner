@@ -197,9 +197,8 @@ de documents, photo ou fichier PDF/image.
 - `src/geometry/cotes.ts` : `encombrement`, `plaqueDeCote`, `placerEtiquettes` ;
 - `src/ui/etiquettesPlafond.ts` : la chaîne d'écarts, source unique ;
 - `HAUTEUR_BANDEAU_MEUBLE` (191) et `..._COURANTE` (150) dans `ObjectBar` ;
-- **`src/geometry/magasin.ts`** décrit (rayon, libellé, unité, offres),
-  **`src/geometry/prix.ts`** chiffre. Jamais deux tables de prix ;
-- **`src/net/tarifs.ts`** : catalogue distant, cache d'un jour, repli hors ligne.
+- le devis, le magasin et les prix sont PARTIS ; un plan peut encore porter un
+  chiffrage (`SavedScan.devis`) : on le transporte intact, sans le lire.
 
 ## État au dernier commit (`925bee1`)
 
@@ -247,14 +246,7 @@ le reste arrive par rechargement JS.
 
 ## Ce qui n'est pas du code et n'attend que toi
 
-- **`server/tarifs.json`** : le catalogue de prix, à remplir après un passage en
-  magasin (voir `server/tarifs.exemple.json`). Sans lui, l'app garde ses prix
-  embarqués **et le dit**.
-- **Le tag partenaire Amazon** : une ligne dans `magasin.ts`
-  (`PARTENAIRE_AMAZON`), et tous les liens la portent.
-- **La marque Amazon** : le logotype est déposé ; l'usage nominatif d'un lien
-  marchand est ordinaire, mais Amazon encadre l'emploi de ses logos et demande
-  normalement de passer par son programme partenaire.
+- Rien : les prix du devis et le programme partenaire n'ont plus d'objet.
 
 ## Idées de fonctionnalités déjà proposées, non faites
 
