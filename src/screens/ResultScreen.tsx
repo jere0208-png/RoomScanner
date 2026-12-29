@@ -1079,8 +1079,16 @@ export function ResultScreen() {
       }
     }, 16);
   };
-  // Coupe : index de la pièce isolée en 3D (-1 = tout le logement).
-  const [focusIdx, setFocusIdx] = useState(-1);
+  /*
+    LA PIÈCE ISOLÉE EN 3D, PAR SON IDENTIFIANT (null : tout le logement).
+    Rangée par son RANG, elle devenait une autre pièce dès qu'on en retirait
+    une, et à l'étage, où le menu comptait aussi les pièces d'en bas. Retirée,
+    ou d'un autre niveau : tout le logement revient.
+  */
+  const [isolee, setIsolee] = useState<string | null>(null);
+  const pieceIsolee = rooms.some((r) => r.id === isolee) ? isolee : null;
+  /** La dernière pièce changée dans « Décorer » : la visite s'y ouvre, une fois. */
+  const [decoree, setDecoree] = useState<string | null>(null);
   /*
     Cotes du plan 2D masquées par défaut pour l'électricien : la pastille
     « Cotes » les active. Revue « Bernard » : le particulier, lui, cherchait
@@ -5873,7 +5881,7 @@ export function ResultScreen() {
             enPause={decorant}
             value={view3d}
             onChange={setView3d}
-            focusRoomId={rooms[focusIdx]?.id ?? null}
+            focusRoomId={pieceIsolee}
           />
         )}
 
@@ -5996,8 +6004,9 @@ export function ResultScreen() {
             showElecTags={showElecTags}
             setShowElecTags={setShowElecTags}
             colorsAvailable={colorsAvailable}
-            focusIdx={focusIdx}
-            setFocusIdx={setFocusIdx}
+            pieces={rooms}
+            pieceIsolee={pieceIsolee}
+            setPieceIsolee={setIsolee}
             onDecorer={() => setDecorant(true)}
             onAjouterMeuble={ajouterUnMeuble}
           />
@@ -6193,7 +6202,8 @@ export function ResultScreen() {
                   onPress={changerVueMaquette}>
                   <Svg width={16} height={16} viewBox="0 0 24 24">
                     <Trace
-                      d={geste === 'recentrer' ? SOLAIRES.centrer : geste === 'dessus' ? SOLAIRES.square : SOLAIRES.model}
+                      // Pas le cube de « Sur la table », sa voisine : deux dessins pareils, deux gestes différents.
+                      d={geste === 'recentrer' ? SOLAIRES.centrer : geste === 'dessus' ? SOLAIRES.square : SOLAIRES.oeil}
                       fill={teinte.blue}
                       fillRule="evenodd"
                     />
@@ -8520,11 +8530,14 @@ export function ResultScreen() {
 
       {/* ---------- Catalogue de mobilier ---------- */}
       {/* ---------- Entrer dans la pièce ---------- */}
-      {/* Comme « Décorer » : la pièce isolée en 3D, sinon l'entrée habituelle. */}
+      {/* La pièce isolée en 3D, sinon celle qu'on vient de décorer, sinon l'entrée habituelle. */}
       <Exploration
         visible={explorant}
-        pieceInitiale={focusIdx >= 0 ? rooms[focusIdx]?.id : null}
-        onClose={() => setExplorant(false)}
+        pieceInitiale={pieceIsolee ?? decoree}
+        onClose={() => {
+          setExplorant(false);
+          setDecoree(null);
+        }}
       />
       <BilanDuReleveCarte
         bilan={bilan}
@@ -8570,7 +8583,8 @@ export function ResultScreen() {
       <DecorSheet
         visible={decorant}
         onClose={() => setDecorant(false)}
-        pieceInitiale={(focusIdx >= 0 ? rooms[focusIdx]?.id : null) ?? selectedRoomId}
+        pieceInitiale={pieceIsolee ?? selectedRoomId}
+        onDecoree={setDecoree}
         onAchats={() => {
           setDecorant(false);
           // Une feuille à la fois : iOS refuse d'en présenter une pendant

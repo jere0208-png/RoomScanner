@@ -216,18 +216,20 @@ const quartier = (i: number, n: number) => {
   return `M12 12 L${p(a0)} A12 12 0 0 1 ${p(a1)} Z`;
 };
 
-/** La taille des vignettes de meuble, en points : dans la carte, et en grand. */
+/** La taille des vignettes de meuble dans leur carte, en points. */
 export const VIGNETTE_CARTE = { largeur: 92, hauteur: 54 };
-export const VIGNETTE_GRANDE = { largeur: 168, hauteur: 104 };
 
 export function DecorSheet({
   visible,
   onClose,
   pieceInitiale,
   onAchats,
+  onDecoree,
 }: {
   visible: boolean;
   onClose: () => void;
+  /** La pièce qu'on vient de changer : la visite s'y ouvre (voir `ResultScreen`). */
+  onDecoree?: (pieceId: string) => void;
   /** Ouvre « Ce qu'il faut acheter » : les pots de la teinte choisie. */
   onAchats?: () => void;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
@@ -414,7 +416,9 @@ export function DecorSheet({
     const avant = st().rooms;
     const avantMeubles = st().objects;
     fait();
-    if (st().rooms !== avant || st().objects !== avantMeubles) setFaits((n) => n + 1);
+    if (st().rooms === avant && st().objects === avantMeubles) return;
+    setFaits((n) => n + 1);
+    if (piece) onDecoree?.(piece.id);
   };
   /*
     « TOUT LE LOGEMENT » VAUT AUSSI POUR LES MURS ET LE SOL — et pour une
@@ -458,25 +462,32 @@ export function DecorSheet({
   const walls = useScanStore((st) => st.walls);
   const openings = useScanStore((st) => st.openings);
   const hypotheses = useReglagesTravaux((r) => r.hypotheses);
-  const teintePosee = piece?.peinture && piece.peinture !== ORIGINE ? piece.peinture : null;
-  const potsDeLaPiece = useMemo(() => {
-    if (!piece || !teintePosee) return null;
-    const n = niveauDe(piece);
-    const part = roomParts(
-      walls.filter((w) => niveauDe(w) === n),
-      rooms.filter((r) => niveauDe(r) === n),
-    ).find((p) => p.roomId === piece.id);
-    if (!part) return null;
-    const pieces = travauxDesPieces(
-      [part],
-      openings.filter((o) => niveauDe(o) === n),
-      () => piece.name || 'Pièce',
-      (id) => rooms.find((r) => r.id === id),
+  /*
+    TOUTES LES PIÈCES VISÉES — avec « Tout le logement » allumé, la ligne
+    comptait toujours la seule pièce regardée : trois pots annoncés, dix à la
+    caisse. Chaque niveau garde ses murs, et la liste arrondit couleur par
+    couleur, comme la feuille « Liste d'achats ».
+  */
+  const pots = useMemo(() => {
+    if (!piece) return null;
+    const dites = partout ? rooms : [piece];
+    const pieces = [...new Set(dites.map((r) => niveauDe(r)))].flatMap((n) =>
+      travauxDesPieces(
+        roomParts(
+          walls.filter((w) => niveauDe(w) === n),
+          rooms.filter((r) => niveauDe(r) === n),
+        ).filter((p) => dites.some((r) => r.id === p.roomId)),
+        openings.filter((o) => niveauDe(o) === n),
+        (id) => rooms.find((r) => r.id === id)?.name || 'Pièce',
+        (id) => rooms.find((r) => r.id === id),
+      ),
     );
-    const a = achats(pieces, hypotheses);
-    const pots = a.murs.parTeinte?.find((x) => x.cle === teintePosee)?.pots ?? 0;
-    return pots > 0 ? { pots, pot: hypotheses.pot } : null;
-  }, [piece, teintePosee, walls, openings, rooms, hypotheses]);
+    // Les murs d'origine ne se peignent pas : seules les teintes choisies comptent.
+    const n = (achats(pieces, hypotheses).murs.parTeinte ?? [])
+      .filter((t) => t.cle !== '' && t.cle !== ORIGINE)
+      .reduce((t, x) => t + x.pots, 0);
+    return n > 0 ? n : null;
+  }, [piece, partout, walls, openings, rooms, hypotheses]);
   const ambianceActuelle = piece
     ? AMBIANCES.find(
         (a) => !piece.solTeinte && a.peinture === (piece.peinture ?? ORIGINE) && a.sol === (piece.sol ?? SOL_DEFAUT),
@@ -654,7 +665,7 @@ export function DecorSheet({
           setPartout((v) => !v);
         }}>
         <Text style={[s.porteeTexte, partout && s.porteeTexteOn]}>
-          {partout ? `Tout le logement · ${nommees.length} pièces` : 'Cette pièce'}
+          {partout ? 'Tout le logement' : 'Cette pièce'}
         </Text>
       </Pressable>
     ) : null;
@@ -678,6 +689,8 @@ export function DecorSheet({
         style={({ pressed }) => [s.tuile, pris && s.tuilePrise, pressed && { transform: [{ scale: 0.96 }] }]}
         onPress={() => {
           haptic('leger');
+          // Chaque onglet s'ouvre en haut : il gardait le défilement du précédent.
+          if (!pris) corps.current?.scrollTo?.({ y: 0, animated: false });
           setOnglet(cle);
         }}>
         {visuel}
@@ -940,32 +953,28 @@ export function DecorSheet({
             {piece && onglet === 'murs' && (
               <>
                 {/*
-                  LES POTS PRENNENT LA PLACE DU TITRE, sans rien pousser : une
-                  ligne de plus faisait descendre la palette sous le doigt. La
-                  tuile « Murs » dit déjà la teinte.
+                  LES POTS PRENNENT LA PLACE DU TITRE, sans rien pousser : la
+                  même hauteur, sur une seule ligne, quelle que soit la largeur.
+                  La ligne EST le lien vers la liste d'achats ; la tuile « Murs »
+                  dit déjà la teinte.
                 */}
                 <View style={s.ligneTitre}>
-                {potsDeLaPiece ? (
-                  <View style={s.pots} testID="pots-de-la-piece">
-                    <Text
-                      style={s.potsTexte}
-                      accessibilityLabel={`Environ ${potsDeLaPiece.pots} pot${potsDeLaPiece.pots > 1 ? 's' : ''} de ${nombre(potsDeLaPiece.pot)} litres pour les murs de cette pièce${estCouleurLibre(teintePosee) ? ', teinte sur mesure' : ''}`}>
-                      {`≈ ${potsDeLaPiece.pots} pot${potsDeLaPiece.pots > 1 ? 's' : ''} de ${nombre(potsDeLaPiece.pot)}\u00A0L`}
-                      {/* Une couleur libre n'a pas de pot au rayon : elle se fait teinter. */}
-                      {estCouleurLibre(teintePosee) ? ' · teinte sur mesure' : ''}
+                {pots ? (
+                  <Pressable
+                    testID="pots-de-la-piece"
+                    accessibilityRole={onAchats ? 'button' : 'text'}
+                    accessibilityLabel={`Environ ${pots} pot${pots > 1 ? 's' : ''} de ${nombre(hypotheses.pot)} litres pour les murs de ${partout ? 'tout le logement' : 'cette pièce'}`}
+                    accessibilityHint={onAchats ? 'Ouvre la liste d’achats' : undefined}
+                    disabled={!onAchats}
+                    hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
+                    style={({ pressed }) => [s.pots, pressed && { opacity: 0.6 }]}
+                    onPress={onAchats}>
+                    <Text style={[s.potsTexte, onAchats && s.potsLien]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      {`≈ ${pots} pot${pots > 1 ? 's' : ''} de ${nombre(hypotheses.pot)}\u00A0L${onAchats ? '\u00A0›' : ''}`}
                     </Text>
-                    {onAchats ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Voir la liste d’achats"
-                        hitSlop={10}
-                        onPress={onAchats}>
-                        <Text style={s.potsLien}>· Voir la liste</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
+                  </Pressable>
                 ) : (
-                  <Text style={s.section}>
+                  <Text style={s.section} numberOfLines={1}>
                     {nbsp(`Les murs : ${peinture?.nom ?? ''}${estCouleurLibre(piece.peinture) ? ` ${piece.peinture}` : ''}`)}
                   </Text>
                 )}
@@ -990,9 +999,10 @@ export function DecorSheet({
                 {/*
                   LA COULEUR MÈNE AUX POTS — revue « Bernard » : choisir la
                   teinte et compter les pots vivaient à deux endroits sans
-                  lien. On y va d'un appui.
+                  lien. On y va d'un appui — ici tant qu'aucun mur n'est peint,
+                  par la ligne des pots ensuite : jamais deux boutons.
                 */}
-                {onAchats && (
+                {onAchats && !pots && (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Voir ma liste d’achats"
@@ -1001,6 +1011,10 @@ export function DecorSheet({
                     <Text style={s.achatsTexte}>Voir ma liste d’achats</Text>
                   </Pressable>
                 )}
+                {/* Une couleur libre n'a pas de pot au rayon : elle se fait teinter. */}
+                {estCouleurLibre(piece.peinture) ? (
+                  <Text style={s.aide}>Teinte sur mesure : le pot se fait teinter en magasin.</Text>
+                ) : null}
                 <Text style={s.aide}>
                   Pour peindre un seul mur : en mode Édition, touchez-le sur le plan, puis « Peindre ».
                 </Text>
@@ -1125,17 +1139,6 @@ export function DecorSheet({
                           selecteur(`Couleur · ${nom}`, meuble.teinte ?? pastille?.hex ?? '#D8E1F2', (hex) =>
                             compter(() => st().setObjectTeinte(meuble.id, hex)),
                           )}
-                        {/* Le meuble choisi, en grand, sous son nuancier : au-dessus, elle poussait
-                            les teintes hors de l'écran. */}
-                        <View style={s.meubleGrand} testID="vignette-meuble-choisi">
-                          <VignetteMeuble
-                            objet={meuble}
-                            largeur={VIGNETTE_GRANDE.largeur}
-                            hauteur={VIGNETTE_GRANDE.hauteur}
-                            devant
-                            testID={`vignette-grande-${meuble.id}`}
-                          />
-                        </View>
                       </>
                     );
                   })()}
@@ -1173,14 +1176,10 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
     },
     annulerMotEteint: { color: c.inkFaint },
-    pots: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexShrink: 1,
-      gap: 5,
-    },
-    potsTexte: { color: c.ink, fontSize: 13, fontWeight: '700' },
-    potsLien: { color: c.blue, fontSize: 13, fontWeight: '700' },
+    // La hauteur du titre qu'elle remplace (`section`) : la palette ne bouge pas.
+    pots: { flexShrink: 1, minHeight: 37, paddingTop: 4, justifyContent: 'center' },
+    potsTexte: { color: c.ink, fontSize: 14, fontWeight: '700' },
+    potsLien: { color: c.blue },
     pucesBande: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 10 },
     puces: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
     puce: {
@@ -1354,16 +1353,6 @@ const getStyles = themedStyles((c: Palette) =>
     },
     meubleCartePrise: { borderColor: c.blue, backgroundColor: c.surface },
     meubleHaut: { width: 92, height: 54, alignSelf: 'center' },
-    meubleGrand: {
-      alignSelf: 'center',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: '100%',
-      height: 120,
-      marginBottom: 12,
-      borderRadius: radius.md,
-      backgroundColor: c.surfaceSunken,
-    },
     autreCoeur: { borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     meubleRang: {
       position: 'absolute',

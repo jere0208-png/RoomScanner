@@ -111,8 +111,9 @@ const rangee3D = (autres: Partial<React.ComponentProps<typeof Toolbar3D>> = {}) 
       showElecTags={false}
       setShowElecTags={jest.fn()}
       colorsAvailable={false}
-      focusIdx={-1}
-      setFocusIdx={jest.fn()}
+      pieces={useScanStore.getState().rooms}
+      pieceIsolee={null}
+      setPieceIsolee={jest.fn()}
       {...autres}
     />,
   );
@@ -338,17 +339,16 @@ describe('le menu se valide, ou se quitte sans rien changer', () => {
 
   it('la pièce isolée attend la validation, elle aussi', () => {
     act(() => useScanStore.setState({ rooms: [{ id: 'r1', name: 'Séjour' }, { id: 'r2', name: 'Chambre' }] as never }));
-    const setFocusIdx = jest.fn();
-    const t = rangee3D({ setFocusIdx });
+    const setPieceIsolee = jest.fn();
+    const t = rangee3D({ setPieceIsolee });
     appuyer(t, 'Autres');
     appuyer(t, 'Chambre');
-    expect(setFocusIdx).not.toHaveBeenCalled();
+    expect(setPieceIsolee).not.toHaveBeenCalled();
     const puce = t.root.findAll((n) => n.props.accessibilityLabel === 'Chambre' && typeof n.props.onPress === 'function', { deep: false })[0];
     expect(puce.props.accessibilityState).toEqual({ selected: true });
     appuyer(t, 'Valider');
-    expect(setFocusIdx).toHaveBeenCalledTimes(1);
-    const arg = setFocusIdx.mock.calls[0][0];
-    expect(typeof arg === 'function' ? arg(-1) : arg).toBe(1);
+    // Par son identifiant : le rang désignait une autre pièce après un retrait.
+    expect(setPieceIsolee.mock.calls).toEqual([['r2']]);
   });
 
   it('valider sans rien toucher ne bascule rien', () => {

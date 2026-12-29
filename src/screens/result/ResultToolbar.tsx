@@ -650,8 +650,9 @@ export function Toolbar3D({
   showElecTags,
   setShowElecTags,
   colorsAvailable,
-  focusIdx,
-  setFocusIdx,
+  pieces,
+  pieceIsolee,
+  setPieceIsolee,
   onDecorer,
   onAjouterMeuble,
 }: Cadre & {
@@ -697,13 +698,14 @@ export function Toolbar3D({
   setShowElecTags: (f: (v: boolean) => boolean) => void;
   /** Le scan a relevé des couleurs : sinon la pastille n'allume rien. */
   colorsAvailable: boolean;
-  /** Pièce isolée en coupe (-1 = tout le logement). */
-  focusIdx: number;
-  setFocusIdx: (f: (i: number) => number) => void;
+  /** Les pièces du niveau affiché : les seules que la maquette sait isoler. */
+  pieces: { id: string; name?: string }[];
+  /** La pièce isolée en coupe, par son identifiant (null : tout le logement). */
+  pieceIsolee: string | null;
+  setPieceIsolee: (id: string | null) => void;
 }) {
   const teinte = useTheme();
   const styles = getStyles(teinte);
-  const rooms = useScanStore((s) => s.rooms);
   const fixtures = useScanStore((s) => s.fixtures);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -807,12 +809,12 @@ export function Toolbar3D({
       titre="Afficher sur la maquette"
       sousTitre="Ce que la 3D montre — rien n'est supprimé."
       // La pièce isolée n'a de sens qu'à partir de deux pièces.
-      vue={rooms.length < 2 ? null : {
+      vue={pieces.length < 2 ? null : {
         titre: 'Pièce isolée',
         aide: 'La maquette se réduit à la pièce choisie, en coupe.',
-        options: [{ cle: '-1', libelle: 'Tout le logement' }, ...rooms.map((r, i) => ({ cle: String(i), libelle: r.name || `Pièce ${i + 1}` }))],
-        actuel: String(focusIdx),
-        onChoix: (cle) => setFocusIdx(() => Number(cle)),
+        options: [{ cle: '', libelle: 'Tout le logement' }, ...pieces.map((r, i) => ({ cle: r.id, libelle: r.name || `Pièce ${i + 1}` }))],
+        actuel: pieceIsolee ?? '',
+        onChoix: (cle) => setPieceIsolee(cle || null),
       }}
       // « Autres » ne répète pas la rangée : voir le plan 2D.
       sections={[

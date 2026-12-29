@@ -61,7 +61,7 @@ describe('les pots, en tête de l’onglet Murs', () => {
     expect(arbre!.root.findAll((n) => n.props.testID === 'pots-de-la-piece')).toHaveLength(0);
   });
 
-  it('une teinte posée : « ≈ N pots de 2,5 L · Voir la liste », N celui de la liste d’achats', () => {
+  it('une teinte posée : « ≈ N pots de 2,5 L › », N celui de la liste d’achats, et la ligne y mène', () => {
     const piece = pieceAvecContour();
     const onAchats = jest.fn();
     act(() => {
@@ -85,9 +85,36 @@ describe('les pots, en tête de l’onglet Murs', () => {
     expect(attendu).toBeGreaterThan(0);
     const vu = textes(arbre!).join(' | ');
     expect(vu).toContain(`≈ ${attendu} pot${attendu > 1 ? 's' : ''} de 2,5 L`);
-    expect(vu).toContain('· Voir la liste');
-    appuyer(arbre!, 'Voir la liste d’achats');
+    // La ligne entière est le lien : « Voir ma liste d'achats » ne la double plus.
+    expect(vu).not.toContain('Voir ma liste');
+    act(() => ligne.props.onPress());
     expect(onAchats).toHaveBeenCalled();
+  });
+
+  it('« Tout le logement » compte toutes les pièces, et la ligne tient sur une ligne', () => {
+    const piece = pieceAvecContour();
+    act(() => {
+      arbre = TestRenderer.create(<DecorSheet visible onClose={jest.fn()} pieceInitiale={piece.id} onAchats={jest.fn()} />);
+    });
+    const lire = () => {
+      const l = arbre!.root.findAll((n) => n.props.testID === 'pots-de-la-piece', { deep: false })[0];
+      const mots = l.findAllByType(Text);
+      expect(mots).toHaveLength(1);
+      expect(mots[0].props.numberOfLines).toBe(1);
+      return Number([].concat(mots[0].props.children).join('').match(/≈ (\d+) pot/)![1]);
+    };
+    const st = useScanStore.getState();
+    // Une couleur libre : la ligne la plus longue, celle qui poussait la palette.
+    act(() => st.setPeintureDesPieces(st.rooms.map((r) => r.id), '#7A5C3E'));
+    const seule = lire();
+    appuyer(arbre!, 'Tout le logement');
+    const s = useScanStore.getState();
+    const a = achats(
+      travauxDesPieces(roomParts(s.walls, s.rooms), s.openings, () => 'x', (id) => s.rooms.find((r) => r.id === id)),
+      HYPOTHESES,
+    );
+    expect(a.murs.pots).toBeGreaterThan(seule);
+    expect(lire()).toBe(a.murs.pots);
   });
 
   it('le calcul n’est pas dupliqué : la feuille appelle `achats` de `geometry/travaux`', () => {

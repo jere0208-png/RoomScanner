@@ -4617,6 +4617,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!car) return null;
           const roomName = roomById.get(part.roomId)?.name ?? '';
           const { pos, wpx, hpx, gene } = car;
+          /*
+            POSÉ SUR UN MEUBLE, IL N'EST SOURD QUE LÀ OÙ LE DOIGT CHERCHE AUTRE
+            CHOSE : le meuble en édition, l'appareil d'un plan électrique. En
+            lecture simple, rien ne répond dessous : toucher « Bureau » restait
+            sans effet, alors que « Chambre », à côté, s'ouvrait.
+          */
+          const sourd = gene && (editable || planElec);
           // Le corps du cartouche, resserré s'il a fallu pour tenir dans sa pièce.
           const k = echelleDesNoms(view.zoom) * car.echelle;
           const PAD = 4 * k;
@@ -4649,12 +4656,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             <CacheEnVol key={`label-${part.roomId}`} piece={part.roomId}>
               <G
                 // Posé faute de mieux SUR un meuble : il se dessine, il ne
-                // prend plus le doigt. Voir `gene` ci-dessus.
-                pointerEvents={gene ? 'none' : 'auto'}
+                // prend plus le doigt. Voir `gene` et `sourd` ci-dessus.
+                pointerEvents={sourd ? 'none' : 'auto'}
                 // En édition, le cartouche EST le bouton de renommage :
                 // on touche le nom là où il s'affiche.
                 onPress={
-                  !gene
+                  !sourd
                     ? () => {
                         if (editable) {
                           // Toucher le sol, c'est quitter le meuble.

@@ -56,8 +56,11 @@ describe('le panier', () => {
   it('plus de pastille « Liste d’achats » dans la rangée du haut', () => {
     expect(RESULT).not.toContain('accessibilityLabel="Liste d’achats"');
     expect(RESULT).not.toContain('accessibilityLabel="Achats"');
-    // Elle reste à portée dans « Décorer ».
-    expect(lire('src/components/DecorSheet.tsx')).toContain('accessibilityLabel="Voir la liste d’achats"');
+    // Elle reste à portée dans « Décorer » : la ligne des pots y mène, et le
+    // bouton du bas tant qu'aucun mur n'est peint.
+    const decorer = lire('src/components/DecorSheet.tsx');
+    expect(decorer).toContain('testID="pots-de-la-piece"');
+    expect(decorer).toContain('Voir ma liste d’achats');
   });
 
   it('le menu dessine bien le panier (la clé existe dans la feuille)', () => {

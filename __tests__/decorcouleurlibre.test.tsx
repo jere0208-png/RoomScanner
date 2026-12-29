@@ -124,14 +124,14 @@ describe('le modèle du meuble dans chaque carte', () => {
     // … mais rien n'a été calculé pendant le rendu : la feuille s'ouvre d'abord.
     expect(espion).not.toHaveBeenCalled();
     await images();
-    // Une vignette par carte, plus la grande du meuble choisi.
+    // Une vignette par carte, et c'est tout : la grande du meuble choisi, passée
+    // sous le nuancier, hors de l'écran, redisait la carte. Elle est partie.
     for (const id of ['o1', 'o2']) expect(uriDe(t, `vignette-meuble-${id}-image`)).toMatch(/^data:image\/png;base64,/);
-    expect(uriDe(t, 'vignette-grande-o1-image')).toMatch(/^data:image\/png;base64,/);
-    expect(parId(t, 'vignette-meuble-choisi')).toHaveLength(1);
+    expect(parId(t, 'vignette-meuble-choisi')).toHaveLength(0);
     // C'est bien le modèle de CE meuble : le canapé et la chaise diffèrent.
     expect(uriDe(t, 'vignette-meuble-o1-image')).not.toBe(uriDe(t, 'vignette-meuble-o2-image'));
     const calcules = espion.mock.calls.length;
-    expect(calcules).toBe(3);
+    expect(calcules).toBe(2);
     act(() => t.unmount());
     // Rouverte, la feuille reprend tout au cache : aucun calcul.
     const t2 = monter();
