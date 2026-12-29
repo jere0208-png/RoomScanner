@@ -218,3 +218,13 @@ coin. Le motif et la règle sont dans le README, « Il est revenu, coin après c
 le réticule levé au-dessus du doigt (murs de travers) ; « Annuler » et « Terminer » dans la carte du tracé (déjà à
 droite). À voir sur iPhone : la loupe (netteté, fluidité), un second doigt posé sans bouger, un mur parti du bord
 gauche, un appel reçu pendant un tracé.
+
+## REPRISE (29/12/2026, arrêt à 97 % d'utilisation)
+
+- `tour/en-cours` (= `tour4/integration`) réunit : accueil au logo gris, électricité E1 à E7, cohérence, « Dessiner ». NON PUBLIÉ :
+  suite complète pas encore lancée sur cet ensemble.
+- `tour/stabilite-4` : équipe stabilité arrêtée en route ; relire son dernier commit (« EN COURS » s'il y en a un), finir, faire juger, fusionner.
+- Deux juges neufs arrêtés avant leur avis, à relancer : `designer` sur la cohérence, `testeur-novice` sur « Dessiner »
+  (logements variés, main imprécise, passage de 50 cm que l'accroche à 60 cm pourrait refermer). Les chefs d'équipe n'ont pas l'outil Agent :
+  c'est l'orchestrateur qui lance les juges.
+- Puis : suite complète, main, lien IPA. Au patron : « Visiter » au lieu d'« Explorer » sur le plan ?
