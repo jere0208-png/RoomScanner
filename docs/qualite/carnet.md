@@ -18,7 +18,7 @@ Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, fi
 
 - 3D, rapport reçu, À CONTREDIRE : 1) « Pièce isolée » montre une autre pièce après un retrait, et à l'étage : rangée par rang et non par identifiant (`ResultScreen.tsx` ~1082, ~5852 ; `ResultToolbar.tsx` ~706) ; 2) Décorer, ligne des pots : compte une seule pièce quand « Tout le logement » est allumé (3 au lieu de 10), pousse encore la palette (couleur libre, 320), double le bouton « Voir ma liste d'achats » (`DecorSheet.tsx` ~507, ~988, ~1041) ; 3) le logement saute de 61 points et rétrécit de 17 % entre 2D et 3D à plat (`FloorplanEditor.tsx` ~229, `Iso3DView.tsx` ~1526, `basculerVue`) ; 4) un onglet de Décorer s'ouvre déjà défilé (~930) ; 5) deux cubes identiques en 3D : retirer « Vue de dessus » ? (~6138, ~6172) ; 6) grande image du meuble devenue invisible : à retirer (~1126) ; 7) la visite s'ouvre dans une autre pièce que celle décorée (~8498) ; 8) « Surprise » sur tout le logement peint tout pareil (~491).
 - Concurrence, rapport reçu, À CONTREDIRE (voir `comparatif.md`) : 1) en lecture, un nom de pièce posé sur un meuble ne répond pas (`FloorplanEditor.tsx` ~4649) ; 2) nommer « Pièce 4 » en 2 touches au lieu de 3 (`promptRoomFor`, `ResultScreen.tsx` ~3386) ; 4) en 3D, toucher un meuble ne fait rien : ouvrir « Décorer » dessus (`Iso3DView.tsx` ~2845) ; 5) petit rebond du meuble qu'on pose (idée, aucun avis ne le demande) ; 6) dire « Contour fermé » pendant le scan (Swift, à juger sur iPhone).
-- Trouvé en contredisant, à corriger : un contour fermé en TIRANT un coin ne crée pas la pièce ; il faut « Recalculer les pièces ».
+- Plan 2D, rapport reçu, correction en cours (lot `plan2d`, correctif du testeur dans `scratchpad/tour2/plan2d/correctifs.patch`, aucun banc neuf écrit) : 1) mur qui bute au milieu d'un autre coté 7 cm faux, à la lecture (`longueurAuNu`, `bornesAuNu`) et au tracé (`ResultScreen.tsx` ~1718) ; 2) contour fermé en tirant un coin sans pièce créée (`moveWallPoint` ne relit pas les pièces) ; 3) poignées de la pièce sur ses quatre cotes (`FloorplanEditor.tsx` ~6875) ; 4) noms de pièces l'un sur l'autre dans une grande maison (~2789) ; 5) « Cloison en T » : le rond de rotation couvre un départ (~6150) ; 6) « Retirer » un retour choisit le pan suivant (`ResultScreen.tsx` ~7932) ; 7) bande vide sous le titre, « Nommer » sur un mur seul ; 8) « Annuler » : ouverture gardée (`MurNeufSheet.tsx` ~774), copie appelée « déplacement ».
 
 Tour 1 fini et livré.
 
@@ -47,7 +47,7 @@ Restes connus du tour 1 :
 | Testeur | Dernier passage |
 |---|---|
 | testeur-scan | 29/12/2026, tour 2 |
-| testeur-plan-2d | 28/12/2026, tour 1 |
+| testeur-plan-2d | 29/12/2026, tour 2 |
 | testeur-3d | 29/12/2026, tour 2 |
 | testeur-electricien | 29/12/2026, tour 1 |
 | testeur-documents | 29/12/2026, tour 1 |
