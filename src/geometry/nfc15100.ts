@@ -76,12 +76,15 @@ const sansAccent = (s: string) =>
     .replace(/[’‘`´]/g, "'")
     .toLowerCase();
 
+/** L'arrière-cuisine est un cellier : ni six socles, ni circuit de cuisson n'y sont dus. */
+const sansArriereCuisine = (name: string) => sansAccent(name).replace(/arriere[\s-]*cuisine/g, 'cellier');
+
 /**
  * Usage d'une pièce, d'abord d'après le nom qu'on lui a donné — c'est la
  * décision de l'utilisateur, elle prime sur la déduction faite au scan.
  */
 export function roomUse(name: string, kind?: RoomKind | null): RoomUse {
-  const n = sansAccent(name);
+  const n = sansArriereCuisine(name);
   if (/loggia|balcon|terrasse/.test(n)) return 'exterieur';
   if (/sejour|salon|salle a manger|living|piece principale|piece a vivre/.test(n)) return 'sejour';
   if (/cuisine/.test(n)) return 'cuisine';
@@ -118,7 +121,7 @@ export function roomUse(name: string, kind?: RoomKind | null): RoomUse {
  */
 export function estCuisine(name: string, kind?: RoomKind | null, equipee = false): boolean {
   const use = roomUse(name, kind);
-  if (use === 'cuisine' || /cuisine|kitchenette/.test(sansAccent(name))) return true;
+  if (use === 'cuisine' || /cuisine|kitchenette/.test(sansArriereCuisine(name))) return true;
   /*
     LE NOM NE SUFFIT PAS — revue « Gérard » : l'exemple se disait conforme
     avec une cuisine ouverte (frigo, meuble bas, plaque) dans une pièce
