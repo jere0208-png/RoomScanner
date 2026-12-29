@@ -187,7 +187,7 @@ describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () 
     // Le drapeau se lève dans didEndWith(error), se baisse à chaque session.
     const finEnErreur = m.slice(m.indexOf('didEndWith data: CapturedRoomData'));
     expect(finEnErreur.slice(0, 400)).toContain('sessionEnPanne = true');
-    const demarrer = m.slice(m.indexOf('func start(fresh: Bool'), m.indexOf('func poserAuViseur'));
+    const demarrer = m.slice(m.indexOf('func start(fresh: Bool'), m.indexOf('private func noterLeTrajet'));
     expect(demarrer).toContain('sessionEnPanne = false');
     // Une promesse abandonnée ne s'enchaîne pas au relevé suivant.
     expect(demarrer).toContain('clearPromise()');

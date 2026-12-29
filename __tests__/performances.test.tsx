@@ -212,15 +212,10 @@ describe('le reste de l’écran du plan', () => {
 describe('côté iPhone, plus rien ne tourne pour rien', () => {
   const natif = (f: string) => lire(`modules/react-native-room-scan/ios/${f}`);
 
-  it('la couche 3D du scan se fige avec lui, en 2× et à 60 images/s au plus', () => {
-    const pose = natif('RoomScanPoseAR.swift');
-    expect(pose).toContain('func suspendre(_ oui: Bool)');
-    expect(pose).toContain('vue.antialiasingMode = .multisampling2X');
-    expect(pose).toContain('vue.preferredFramesPerSecond = 60');
+  it('rien ne se dessine par-dessus la caméra du scan, et la boussole s’arrête avec lui', () => {
     const manager = natif('RoomScanManager.swift');
-    // La pause, « Terminer », et l'abandon (qui éteint la session pour de bon).
-    expect(manager.match(/couche\?\.suspendre\(true\)/g)?.length).toBe(3);
-    expect(manager).toContain('self.couche?.suspendre(false)');
+    // La pose au viseur est partie : RoomPlan a la carte graphique pour lui seul.
+    expect(manager).not.toMatch(/SCNView|raycast/);
     expect(manager).toContain('RoomScanCompass.shared.detach()');
   });
 
@@ -261,13 +256,6 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     // La coque des meubles soude ses normales sur une clé entière, pas une chaîne.
     expect(visite).toContain('var cumul: [SIMD3<Int32>: SCNVector3] = [:]');
     expect(visite).not.toMatch(/for p in \[p0, p1, p2\]/);
-  });
-
-  it('le scan : la couche 3D à deux pixels par point, une visée gardée tant que l’œil ne bouge pas', () => {
-    expect(natif('RoomScanPoseAR.swift')).toContain('vue.contentScaleFactor = min(2, UIScreen.main.scale)');
-    const manager = natif('RoomScanManager.swift');
-    expect(manager).toContain('private var viseeGardee');
-    expect(manager).toMatch(/maintenant - g\.quand < 0\.5, Self\.memeOeil\(g\.oeil, oeil\)/);
   });
 
   it('le scan : les couleurs échantillonnées sans allocation, la photo des murs sans copie', () => {

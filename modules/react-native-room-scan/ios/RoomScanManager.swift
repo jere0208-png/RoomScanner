@@ -121,17 +121,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private var dernierReleve: CapturedRoomData?
 
   /**
-   L'ÉLEC POSÉE PENDANT LE SCAN, au viseur.
-
-   Relevé du chantier : « pendant un scan, permet d'ajouter manuellement des
-   PC, inter, point lumineux ». C'est le bon moment pour le faire — on est
-   DEVANT le mur, on voit la boîte existante, on sait où passera la
-   nouvelle. Chaque appui mémorise le point du monde que vise le centre de
-   l'écran ; le JS en fera des appareils, rattachés à leur mur ou au
-   plafond de leur pièce.
-   */
-  private var ancresElec: [[String: Any]] = []
-  /**
    LE CHEMIN DE LA CAMÉRA, au sol, tous les quinze centimètres :
    `[x0, z0, x1, z1…]`. Ce qu'aucun de ses points ne voit sans traverser un
    mur — la pièce aperçue par la porte — ne compte pas : voir `VuDuTrajet`
@@ -153,51 +142,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private var torcheRefusee = false
   private var sombreDepuis: Date?
 
-  /**
-   LA DERNIÈRE PIÈCE VUE, telle que la session la connaît à l'instant.
-
-   Elle sert à NOMMER le mur visé au moment de la pose. Sans cela, une ancre
-   n'est qu'un point du monde ARKit — et le modèle livré, lui, passe par
-   `RoomBuilder` (et par `StructureBuilder` dès qu'il y a plusieurs
-   passages), qui RECALENT la géométrie dans leur propre repère. Les points
-   tombaient alors à des mètres de tout mur, et le plan sortait vide de ce
-   qu'on venait d'y poser.
-   */
-  private var vueCourante: CapturedRoom?
-
-  /**
-   LES REPÈRES PLANTÉS DANS LA PIÈCE, en réalité augmentée.
-
-   Relevé du chantier : « tu peux afficher sur le mur du scan les ajouts ?
-   Un bloc PC ou peu importe ce qu'on ajoute, qui se place sur le mur qu'on
-   vise et il reste pendant le scan ».
-
-   C'est ce qui manquait pour travailler en confiance : un compteur qui
-   monte dit qu'on a appuyé, pas qu'on a visé juste. Un carré posé sur le
-   mur, lui, se relit d'un coup d'œil — on voit ses trois prises alignées,
-   ou celle qui a glissé sur la fenêtre.
-
-   PREMIÈRE TENTATIVE, ET SON ÉCHEC : une `ARSCNView` transparente
-   par-dessus, partageant la session. Elle a pris le rendu à RoomPlan —
-   « on ne voit plus du tout ce qu'on scanne », écran noir, les repères
-   flottant seuls dans le vide. Une session ARKit ne se rend qu'une fois.
-
-   La couche a d'abord PROJETÉ des étiquettes. Elle pose maintenant les
-   VRAIS MODÈLES, dans une scène SceneKit sans session, dont la caméra est
-   recopiée à chaque image sur celle d'ARKit (voir `ScenePoseAR`). Rien
-   n'est disputé à RoomPlan — on ne fait que lire sa session.
-   */
-  private var couche: ScenePoseAR?
-
-  /**
-   CE QUE LE JAVASCRIPT A CONFIÉ POUR LA POSE : les modèles des produits et
-   les règles de hauteur. Gardés ici, car la vue de scan peut naître APRÈS
-   l'envoi — React monte l'écran, puis envoie, sans attendre le natif.
-   */
-  private var modelesPose: [String: [Float]] = [:]
-  private var reglages = ReglagesPose()
-  private var kindChoisi: String?
-
   override init() { super.init() }
 
   // RoomCaptureViewDelegate hérite de NSCoding : implémentations requises.
@@ -207,35 +151,15 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   // MARK: - Cycle de vie de la vue
 
   /**
-   La vue montrée à l'écran : le scan de RoomPlan, et NOTRE couche par
-   dessus. Un conteneur les tient l'une sur l'autre — la couche ne reçoit
-   aucun toucher, c'est un calque, pas un bouton.
+   La vue montrée à l'écran : le scan de RoomPlan, dans un conteneur que React
+   dimensionne.
    */
   func makeContainer() -> UIView {
-    /*
-      LA COUCHE PRÉCÉDENTE S'EN VA D'ABORD.
-
-      React remonte l'écran de scan à chaque passage : sans ce ménage, on
-      empilait une couche et son horloge par relevé, toutes à battre sur
-      des sessions mortes. « Le scan ne fonctionne plus du tout » — il
-      finissait étouffé sous ses propres restes.
-    */
-    couche?.removeFromSuperview()
-    couche = nil
     let boite = UIView(frame: .zero)
     let scan = makeCaptureView()
     scan.frame = boite.bounds
     scan.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     boite.addSubview(scan)
-
-    let calque = ScenePoseAR(frame: .zero)
-    calque.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    calque.session = scan.captureSession.arSession
-    calque.manager = self
-    boite.addSubview(calque)
-    couche = calque
-    if !modelesPose.isEmpty { calque.definirModeles(modelesPose) }
-    calque.choisir(kindChoisi)
     return boite
   }
 
@@ -307,12 +231,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // Le dernier passage d'un AUTRE relevé ne doit jamais être livré
         // par le « Terminer » de celui-ci (voir `stop`, branche pause).
         dernierePiece = nil
-        ancresElec.removeAll()
         trajet.removeAll()
         torcheAuto = false
         torcheRefusee = false
         sombreDepuis = nil
-        viderReperes()
         // Les photos des murs suivent le relevé : un passage ajouté les garde.
         PhotographeDesMurs.shared.reset()
       }
@@ -341,201 +263,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         self.pendingStart = true
       }
     }
-  }
-
-  /**
-   POSE UN APPAREIL À L'ENDROIT VISÉ — au centre de l'écran.
-
-   Un rayon part du milieu de l'image et s'arrête sur la première surface
-   qu'ARKit connaît : le mur d'en face, le plafond au-dessus. On ne retient
-   que le POINT — le type, la face et la pièce sont l'affaire du JS, qui a
-   le plan sous la main.
-
-   Rend `false` quand le rayon ne rencontre rien : sans surface reconnue à
-   cet endroit, poser au jugé mettrait un appareil au hasard dans le plan,
-   et personne ne saurait d'où il sort.
-   */
-  /**
-   POSE AU VISEUR — et ce qu'on rend au JS.
-
-   Le retour était un simple oui/non. Relevé du patron : « un message doit
-   apparaître sans gêner : "Prise plinthe placée à 25 cm" ». Cette phrase se
-   dit AU MOMENT DE LA POSE, devant le mur — pas une heure plus tard, à la
-   fin du scan, quand le modèle est enfin découpé.
-
-   Or la hauteur relevée n'existe qu'ICI : c'est le raycast qui la donne, et
-   personne d'autre ne la connaît avant la finalisation. On la rend donc
-   tout de suite, avec ce qu'on a visé.
-
-   `false` reste `false` en cas d'échec : le JS teste la vérité de la
-   réponse, et un dictionnaire est vrai là où `false` ne l'est pas — rien à
-   changer chez les appelants qui ne veulent que le oui/non.
-   */
-  func poserAuViseur(kind: String) -> Any {
-    /*
-      LA POSE EST LA VISÉE — celle que le fantôme montrait à l'instant.
-
-      Le produit transparent qui flotte au viseur et celui qui se pose sont
-      calculés par la même fonction (`viser`) : à l'abscisse visée, à la cote
-      du métier, plaqué au mur et tourné vers la pièce. Ce qu'on voit est ce
-      qu'on pose.
-    */
-    guard let v = viser(kind: kind) else { return false }
-    var ancre: [String: Any] = [
-      "kind": kind,
-      "x": v.point.x,
-      "y": v.point.y,
-      "z": v.point.z,
-    ]
-    /*
-      ON NOMME LE MUR VISÉ, et l'on relève la cote SUR LUI.
-
-      Un identifiant ne se déplace pas : c'est la seule information qui
-      survive au recalage du modèle. La cote se lit dans le repère du mur
-      — abscisse depuis son bord, hauteur au-dessus de son pied — les
-      deux mesures que l'établi et le plan emploient déjà.
-    */
-    if let mur = v.mur {
-      ancre["wallId"] = mur.identifier.uuidString
-      ancre["along"] = v.along
-      ancre["height"] = v.hauteur
-    }
-    // Au plafond, on le DIT : le JavaScript ne le devinerait qu'à la
-    // distance des murs, et un point lumineux visé près d'une cloison
-    // devenait une applique.
-    if v.plafond { ancre["plafond"] = true }
-    ancresElec.append(ancre)
-    couche?.poser(kind: kind, monde: v.monde)
-    return [
-      "ok": true,
-      "height": v.hauteur,
-      "plafond": v.plafond,
-    ]
-  }
-
-  /**
-   CE QUE VISE LE CENTRE DE L'ÉCRAN, pour ce produit-là.
-
-   Un rayon part du milieu de l'image et s'arrête sur la première surface
-   qu'ARKit connaît. SUR UN MUR RELEVÉ — relevé du chantier : « les éléments
-   doivent pouvoir se mettre sur les murs uniquement » —, sauf pour ce qui
-   va au plafond, que RoomPlan ne modélise pas : là, on reconnaît le plafond
-   à sa hauteur au-dessus du sol (ou au regard levé vers lui).
-
-   AU MUR, LA COTE DU MÉTIER : la hauteur visée choisit le palier (plinthe
-   ou plan de travail), un interrupteur va à 1,10 m quoi qu'on vise. Le
-   modèle se plaque au nu, tourné vers la caméra — c'est-à-dire vers la
-   pièce d'où l'on vise.
-   */
-  /*
-    LA DERNIÈRE VISÉE, GARDÉE TANT QUE L'ŒIL NE BOUGE PAS. Le viseur vise vingt
-    fois par seconde, jusqu'à deux lancers de rayon chacun, sur le fil de
-    l'interface — y compris quand le téléphone est posé contre le mur, le
-    temps de choisir. Moins de cinq millimètres et d'un demi-degré depuis la
-    dernière fois, et moins d'une demi-seconde : c'est la même visée.
-  */
-  private var viseeGardee: (oeil: simd_float4x4, kind: String, quand: CFTimeInterval, visee: Visee?)?
-
-  private static func memeOeil(_ a: simd_float4x4, _ b: simd_float4x4) -> Bool {
-    let d = a.columns.3 - b.columns.3
-    let ecart = SIMD3<Float>(d.x, d.y, d.z)
-    let va = SIMD3<Float>(a.columns.2.x, a.columns.2.y, a.columns.2.z)
-    let vb = SIMD3<Float>(b.columns.2.x, b.columns.2.y, b.columns.2.z)
-    return simd_length(ecart) < 0.005 && simd_dot(simd_normalize(va), simd_normalize(vb)) > 0.99996
-  }
-
-  func viser(kind: String) -> Visee? {
-    guard let frame = captureView?.captureSession.arSession.currentFrame else { return nil }
-    let oeil = frame.camera.transform
-    let maintenant = CACurrentMediaTime()
-    if let g = viseeGardee, g.kind == kind, maintenant - g.quand < 0.5, Self.memeOeil(g.oeil, oeil) {
-      return g.visee
-    }
-    let v = viserSansMemoire(kind: kind)
-    viseeGardee = (oeil, kind, maintenant, v)
-    return v
-  }
-
-  private func viserSansMemoire(kind: String) -> Visee? {
-    guard let session = captureView?.captureSession.arSession,
-          let frame = session.currentFrame else { return nil }
-    let centre = CGPoint(x: 0.5, y: 0.5)
-    let cam = frame.camera.transform.columns.3
-    let regard = -frame.camera.transform.columns.2
-    let auPlafondPossible = reglages.plafond.contains(kind)
-    let plafondSeul = reglages.plafondSeul.contains(kind)
-    let cibles: [ARRaycastQuery.Target] = [.existingPlaneGeometry, .estimatedPlane]
-    for cible in cibles {
-      // `ARFrame.raycastQuery` rend toujours une requête (à la différence
-      // de celle d'`ARView`, qui peut échouer à cadrer le point).
-      let query = frame.raycastQuery(from: centre, allowing: cible, alignment: .any)
-      guard let hit = session.raycast(query).first else { continue }
-      let p4 = hit.worldTransform.columns.3
-      let p = SIMD3<Float>(p4.x, p4.y, p4.z)
-      if !plafondSeul, let mur = Self.murLePlusProche(de: p4, dans: vueCourante) {
-        let inv = simd_inverse(mur.transform)
-        let local = inv * SIMD4<Float>(p.x, p.y, p.z, 1)
-        let basMur = mur.transform.columns.3.y - mur.dimensions.y / 2
-        let vise = p.y - basMur
-        let nature = reglages.auMur[kind] ?? kind
-        let h = min(max(reglages.aimanter(nature, vise), 0.05), max(0.06, mur.dimensions.y - 0.05))
-        var n = SIMD3<Float>(mur.transform.columns.2.x, 0, mur.transform.columns.2.z)
-        n = simd_length(n) > 1e-4 ? simd_normalize(n) : SIMD3<Float>(0, 0, 1)
-        if simd_dot(n, SIMD3<Float>(cam.x - p.x, 0, cam.z - p.z)) < 0 { n = -n }
-        let x = SIMD3<Float>(n.z, 0, -n.x)
-        // Deux millimètres devant le nu : à fleur, le modèle et le mur se
-        // disputeraient la profondeur.
-        let pos = SIMD3<Float>(p.x, basMur + h, p.z) + n * 0.002
-        let monde = simd_float4x4(columns: (
-          SIMD4<Float>(x, 0),
-          SIMD4<Float>(0, 1, 0, 0),
-          SIMD4<Float>(n, 0),
-          SIMD4<Float>(pos, 1)
-        ))
-        return Visee(
-          monde: monde, point: p, mur: mur,
-          along: local.x + mur.dimensions.x / 2, hauteur: h, plafond: false)
-      }
-      guard auPlafondPossible else { continue }
-      let sol = solEstime()
-      let assezHaut = sol.map { p.y - $0 > 1.8 } ?? false
-      let leve = regard.y > 0.35 && p.y > cam.y + 0.3
-      if assezHaut || leve {
-        var monde = matrix_identity_float4x4
-        monde.columns.3 = SIMD4<Float>(p.x, p.y - 0.002, p.z, 1)
-        return Visee(
-          monde: monde, point: p, mur: nil, along: 0,
-          hauteur: sol.map { p.y - $0 } ?? 0, plafond: true)
-      }
-    }
-    return nil
-  }
-
-  /**
-   LE SOL DE LA PIÈCE, dans le monde d'ARKit.
-
-   L'origine du monde est là où le téléphone a démarré, à hauteur de main :
-   le plafond n'est donc pas « au-dessus de 1,90 m » mais à 1,90 m au-dessus
-   du SOL. Le pied le plus bas des murs relevés le donne.
-   */
-  private func solEstime() -> Float? {
-    guard let murs = vueCourante?.walls, !murs.isEmpty else { return nil }
-    return murs.map { $0.transform.columns.3.y - $0.dimensions.y / 2 }.min()
-  }
-
-  /// Les modèles et les règles de la pose, venus du JavaScript.
-  func configurerPose(_ d: [String: Any]) {
-    if let m = d["modeles"] as? [String: [NSNumber]] {
-      modelesPose = m.mapValues { $0.map { $0.floatValue } }
-      couche?.definirModeles(modelesPose)
-    }
-    reglages = ReglagesPose(d)
-  }
-
-  /// Le produit choisi au rail : c'est lui qui flotte au viseur.
-  func choisirAuViseur(_ kind: String?) {
-    kindChoisi = kind
-    couche?.choisir(kind)
   }
 
   /**
@@ -640,45 +367,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     return pire
   }
 
-  /**
-   LE MUR LE PLUS PROCHE d'un point, dans la pièce vue à l'instant.
-
-   On mesure à la SURFACE, pas à son centre : un mur de quatre mètres a son
-   centre à deux mètres de ses bords, et le plus proche au sens du centre
-   n'est pas celui qu'on regarde. Quarante centimètres de tolérance : le nu
-   du mur, l'épaisseur, et la main qui ne vise pas au centimètre.
-   */
-  static func murLePlusProche(de p: SIMD4<Float>,
-                              dans room: CapturedRoom?) -> CapturedRoom.Surface? {
-    guard let room = room else { return nil }
-    var meilleur: (CapturedRoom.Surface, Float)?
-    for mur in room.walls {
-      let inv = simd_inverse(mur.transform)
-      let local = inv * SIMD4<Float>(p.x, p.y, p.z, 1)
-      // Hors du pan, en longueur ou en hauteur : ce n'est pas ce mur-là.
-      let demiL = mur.dimensions.x / 2
-      let demiH = mur.dimensions.y / 2
-      if abs(local.x) > demiL + 0.1 || abs(local.y) > demiH + 0.2 { continue }
-      let ecart = abs(local.z)
-      if ecart > 0.4 { continue }
-      if meilleur == nil || ecart < meilleur!.1 { meilleur = (mur, ecart) }
-    }
-    return meilleur?.0
-  }
-
-  /// Le dernier appareil posé s'enlève : on vise mal une fois sur dix.
-  func retirerDerniereAncre() -> Bool {
-    guard !ancresElec.isEmpty else { return false }
-    ancresElec.removeLast()
-    // Le repère part avec l'ancre : deux comptes qui divergent, et l'on ne
-    // sait plus lequel croire.
-    couche?.retirerDernier()
-    return true
-  }
-
-  /// Un relevé tout neuf repart d'une pièce vide de repères.
-  private func viderReperes() { couche?.vider() }
-
   func pause() {
     guard Thread.isMainThread else {
       DispatchQueue.main.async { self.pause() }
@@ -691,7 +379,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // reprise la rattache (voir `start`).
     RoomScanCompass.shared.detach()
     DispatchQueue.main.async {
-      self.couche?.suspendre(true)
       if #available(iOS 17.0, *) {
         // Garde la session ARKit chaude : la reprise relocalise
         // au lieu de repartir de zéro.
@@ -703,7 +390,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   }
 
   func resume() {
-    DispatchQueue.main.async { self.couche?.suspendre(false) }
     start(fresh: false)
   }
 
@@ -732,7 +418,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
     RoomScanCompass.shared.detach()
-    couche?.suspendre(true)
     if #available(iOS 17.0, *) {
       captureView?.captureSession.stop(pauseARSession: true)
     } else {
@@ -836,9 +521,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // Déclenche le post-traitement RoomPlan ; le résultat final
     // arrive dans captureView(didPresent:error:).
     DispatchQueue.main.async {
-      // La couche des poses se fige avec le scan : l'assemblage a besoin
-      // de la carte graphique.
-      self.couche?.suspendre(true)
       // Le maillage se lit AVANT l'arrêt : une session arrêtée n'a plus
       // d'image courante, donc plus d'ancres.
       self.lancerLeMaillage()
@@ -1189,9 +871,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     */
     var payload: [String: Any] = [
         "modelPath": usdzURL.path,
-        // Ce qu'on a posé au viseur pendant le relevé : des points du
-        // monde, que le JS rattachera aux murs et aux plafonds.
-        "elec": ancresElec,
         // Le chemin de la caméra : ce qu'on n'a vu que par une porte sera
         // écarté (voir `geometry/traversee.ts`).
         "trajet": trajet,
@@ -1238,7 +917,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       }
       /*
         LE MODÈLE 3D EST UN PLUS, PAS LE RELEVÉ. Un export qui échoue
-        jetait tout — murs, meubles, appareillage posé, photos, maillage —
+        jetait tout — murs, meubles, photos, maillage —
         alors que le relevé était complet. Il part maintenant sans modèle.
       */
       do {
@@ -1292,8 +971,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // possible : on la lui passe à chaque mise à jour, sans throttle.
     RoomColorSampler.shared.update(room: room)
     PhotographeDesMurs.shared.update(room: room)
-    // C'est elle qui nommera le mur visé à la prochaine pose.
-    vueCourante = room
     /*
       UNE SEULE LECTURE DE LA CAMÉRA PAR MISE À JOUR, et rendue aussitôt.
       Le trajet, la lumière, puis le mur douteux relisaient chacun

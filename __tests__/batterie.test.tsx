@@ -4,7 +4,7 @@
  * Relevé du patron : « la recherche scan de l'app consomme beaucoup de
  * batterie sur l'iPhone ». RoomPlan lui-même — caméra à 60 images, LiDAR,
  * reconstruction — est le gros de la dépense et ne se discute pas. Mais en
- * relisant ce que NOUS ajoutons par-dessus, quatre postes tournaient pour
+ * relisant ce que NOUS ajoutons par-dessus, trois postes tournaient pour
  * rien :
  *
  *   1. les SURFACES ENTIÈRES (identifiant, dimensions, confiance, matrice de
@@ -16,10 +16,7 @@
  *      même médiane. Il ne lit plus que si l'œil a bougé ;
  *   3. la BOUSSOLE moyennait le cap jusqu'à la fin du scan : après deux
  *      minutes, la moyenne ne bouge plus d'un dixième de degré. Elle
- *      s'arrête d'elle-même ;
- *   4. l'HORLOGE DES REPÈRES battait trente fois par seconde dès que la vue
- *      existait, repères ou pas. Elle ne bat que s'il y a quelque chose à
- *      placer.
+ *      s'arrête d'elle-même.
  *
  * ET ON MESURE, sinon on ne saura jamais : à la fin de chaque scan, le natif
  * rend sa durée, la batterie consommée (à 1 % près, c'est ce qu'iOS donne)
@@ -122,35 +119,6 @@ describe('3 — la boussole s’arrête d’elle-même', () => {
     expect(s).toContain('maxSamples');
     const sample = s.slice(s.indexOf('private func sample()'), s.indexOf('var northOffset'));
     expect(sample).toContain('stopDeviceMotionUpdates');
-  });
-});
-
-describe('4 — la visée ne bat que s’il y a quelque chose à viser', () => {
-  /*
-    LES REPÈRES SONT DEVENUS DES MODÈLES 3D (voir `ScenePoseAR`) — relevé
-    du patron : « intègre directement les éléments en 3D ». La règle de
-    sobriété, elle, reste : l'horloge de la visée ne bat que lorsqu'un
-    produit est choisi et que la vue est à l'écran, et la scène ne se rend
-    en continu que si elle a quelque chose à montrer.
-  */
-  it('l’horloge part avec un produit choisi, s’arrête avec la vue', () => {
-    const s = natif('RoomScanPoseAR.swift');
-    const relancer = s.slice(s.indexOf('private func relancerHorloge()'), s.indexOf('func viserMaintenant()'));
-    expect(relancer).toContain('kindChoisi != nil');
-    expect(relancer).toMatch(/horloge\?\.invalidate\(\)/);
-    const quitter = s.slice(s.indexOf('override func willMove(toWindow'), s.indexOf('// MARK: - Les modèles'));
-    expect(quitter).toMatch(/horloge\?\.invalidate\(\)/);
-  });
-
-  it('rien à montrer, rien à rendre', () => {
-    const s = natif('RoomScanPoseAR.swift');
-    const rendre = s.slice(s.indexOf('private func rendreSiBesoin()'), s.indexOf('private func relancerHorloge()'));
-    // Et rien non plus quand le scan est figé (pause, assemblage) — ni pour
-    // un fantôme CACHÉ, quand on ne vise aucun mur.
-    expect(rendre).toContain('let fantomeVu: Bool = fantome.map { !$0.isHidden } ?? false');
-    expect(rendre).toContain('let actif: Bool = !suspendue && aMontrer');
-    expect(rendre).toContain('vue.rendersContinuously = actif');
-    expect(rendre).toContain('vue.isPlaying = actif');
   });
 });
 

@@ -18837,10 +18837,6 @@ rien ajouter.
   comprises.
 
 **Ce qui tourne pendant le scan.**
-- **La couche de pose** (`RoomScanPoseAR.swift`) se redessinait en plein écran
-  soixante fois par seconde par-dessus RoomPlan dès qu'un produit était
-  choisi, même quand on ne visait aucun mur : elle ne rend plus que ce qui se
-  voit.
 - **La chaleur décide** : orthophotos et photos des murs une fois sur trois
   quand iOS dit le téléphone chaud, plus du tout quand il est brûlant ; les
   couleurs, une fois sur deux. Files en arrière-plan (`.utility`), réveils
@@ -19491,12 +19487,7 @@ de l'audit natif, sur les deux écrans qui chauffent le téléphone.
   soude ses normales sur une clé ENTIÈRE par sommet au lieu d'une chaîne de
   caractères fabriquée pour chacun.
 
-**Le scan** (`RoomScanManager`, `RoomScanPoseAR`, `RoomScanTexture`,
-`RoomScanPhotoMur`)
-- La couche 3D des poses à deux pixels par point, elle aussi.
-- Le viseur garde sa dernière visée tant que l'œil ne bouge pas (moins de
-  5 mm et d'un demi-degré, une demi-seconde au plus) : plus de lancers de
-  rayon vingt fois par seconde, téléphone posé contre le mur.
+**Le scan** (`RoomScanTexture`, `RoomScanPhotoMur`)
 - L'échantillonnage des couleurs (des milliers d'appels par passage) lit ses
   neuf pixels dans un tampon fixe et prend la médiane par un tri sur la pile :
   plus trois tableaux alloués et un tri par appel. Les échantillons du sol
