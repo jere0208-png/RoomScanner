@@ -16,6 +16,17 @@ Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en c
 
 La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
+- Robustesse, rapport reçu, causes 1 à 4 relues et confirmées, EN CORRECTION (lot `travail`, prioritaire) :
+  1. Relevé repris, un geste, « Annuler » : le plan se dit enregistré, puis le brouillon est effacé (`clearHistory` remet `savedDepth` à 0 alors que le plan est modifié).
+  2. « Retour » pendant un tracé au doigt : les murs ne sont rangés nulle part (`sortirDuPlan` range avant que le tracé soit posé).
+  3. Reprise depuis le compte : un plan dont le téléchargement échoue ne se retente jamais (`reprendreDuCompte`, marqueur posé quand même).
+  4. App fermée par iOS pendant un tracé : les coins sont perdus.
+  5. Étage ou complément scanné : jusqu'à 30 s sans copie sur le disque.
+  6. Décaler ou tourner un étage, « Annuler », compléter : l'étage se dédouble (`passagesNatifs` absent de l'historique).
+  7. « Annuler » un étage scanné laisse le nom changé.
+  8. « Annuler » puis le même geste en moins de 0,8 s : fusion fautive (`lastKey`).
+  9. À vérifier : un plan sans liste `walls`, ou avec un appareil inconnu, fait tomber l'écran.
+
 - Simplicité, rapport reçu, À CONTREDIRE :
   1. Le nom automatique « T4 » ne suit pas quand on nomme les pièces, jusque sur le PDF (`scanStore.ts` `setRoomName`, `defaultName`).
   2. Accueil : « il y a 3 jours » toujours coupé, en fin d'une ligne trop longue (`HomeScreen.tsx` ~933).
@@ -59,7 +70,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 | testeur-documents | 29/12/2026, tour 1 |
 | testeur-novice | 28/12/2026, tour 1 |
 | testeur-finitions | 28/12/2026, tour 1 |
-| testeur-robustesse | jamais |
+| testeur-robustesse | 29/12/2026, tour 1 |
 | testeur-simplicite | 29/12/2026, tour 1 |
 | veilleur-concurrence | 28/12/2026, tour 1 |
 
@@ -78,6 +89,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 - Électricité, règles à confirmer : deux circuits d'éclairage au minimum au-delà de 35 m² (l'app en met un seul) ; une prise double compte pour deux socles depuis l'amendement A5 (l'app en compte un) ; un groupe de spots compte pour un point par tranche de 300 VA (l'app compte chaque spot) ; faut-il un départ dédié quand une bouche de VMC est posée ?
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
+- App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
 - Meubles posés à la suite : le suivant va-t-il dans la pièce du précédent, sans redemander ?
 - En édition, toucher le nom d'une pièce ouvre deux menus superposés : garder le bandeau seul ?
 - Toucher une cote hors édition ne fait rien : afficher une astuce « Pour corriger une cote, passez en Édition » ?
