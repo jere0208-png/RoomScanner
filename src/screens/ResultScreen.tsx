@@ -4070,7 +4070,10 @@ export function ResultScreen() {
   const carteOuverte =
     vue === '2d' &&
     !capturing &&
-    ((!!selectedObject && showFurniture && objDims) ||
+    // La règle aussi pose son bandeau sur cette ligne : un bout de
+    // « Dimensions » dépassait dessous.
+    (mesurant ||
+      (!!selectedObject && showFurniture && objDims) ||
       !!selCeiling ||
       !!selNote ||
       !!selRow ||
@@ -8040,6 +8043,8 @@ export function ResultScreen() {
                 ? [
                     {
                       label: 'Recommencer',
+                      // La cellule est bornée à 62 points : on lisait « Recomme… ».
+                      mot: 'Refaire',
                       icone: SOLAIRES.undo,
                       sansMot: true,
                       onPress: () => setRegle({ a: null, b: null }),
