@@ -2728,7 +2728,10 @@ de sous le doigt à sous le doigt. Parti d'un bout du tracé (le dernier coin ou
 le premier), il le prolonge ; parti d'ailleurs, c'est un autre mur. Revenu sur
 ses pas, ou sur un mur déjà là, rien ne se pose et le trait s'efface. Deux
 doigts, c'est toujours le plan. Une **loupe** à côté du doigt montre ce que le
-pouce cache : c'est ce qui manquait à la version retirée. Le plan ne se
+pouce cache : c'est ce qui manquait à la version retirée. Une
+cloison arrêtée un peu court va jusqu'au mur (un T2 tracé à main levée perdait
+sa chambre pour trente centimètres) ; au-delà de 60 cm, c'est un passage, on le
+laisse. Le plan ne se
 recadre plus entre deux murs, et Annuler défait un geste à la fois, pièce
 fermée comprise (`filDuTrace`). Les gestes sont tenus par
 `gestesdutrace.test.tsx`, sur l'écran entier.

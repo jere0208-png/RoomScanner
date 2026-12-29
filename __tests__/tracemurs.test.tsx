@@ -31,7 +31,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
 import { roomParts, type Pt, type WallSeg } from '../src/geometry/floorplan';
-import { angleEntre, pointALaLongueur, viser, type Visee } from '../src/geometry/traceMurs';
+import { angleEntre, pointALaLongueur, lireLeGeste, viser, type Visee } from '../src/geometry/traceMurs';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { ActionSheet, PromptSheet } from '../src/components/Sheet';
@@ -169,6 +169,31 @@ describe('le magasin : ce que devient le tracé', () => {
     const neuf = st().walls[st().walls.length - 1];
     const bouts = [neuf.a, neuf.b];
     expect(bouts.some((p) => Math.hypot(p.x - coin.x, p.z - coin.z) < 1e-9)).toBe(true);
+  });
+});
+
+describe('la cloison qui s’arrête un peu court va jusqu’au mur', () => {
+  // 60 points par mètre : une pièce de 4 m tient dans 240 points.
+  const PIECE = [mur('n', 0, 0, 4, 0), mur('e', 4, 0, 4, 3), mur('s', 4, 3, 0, 3), mur('o', 0, 3, 0, 0)];
+  const lire = (pose: Pt, doigt: Pt, aimant = true) =>
+    lireLeGeste({ pose, doigt, tire: true, coins: [], walls: PIECE, parMetre: 60, aimant, cadre: 0 });
+  const [x0, x1, z] = [0, 4, 1.4];
+
+  it('des deux bouts, à une demi-largeur de doigt', () => {
+    const g = lire({ x: x0 + 0.5, z }, { x: x1 - 0.5, z });
+    proche(g.origine!.x, x0);
+    proche(g.visee.p.x, x1);
+    proche(g.visee.longueur!, x1 - x0);
+    expect(g.depart).toMatchObject({ de: 'neuf', accroche: 'mur' });
+    expect(g.visee.accroche).toBe('mur');
+  });
+
+  it('mais un passage voulu reste ouvert, et sans aimant rien ne bouge', () => {
+    const g = lire({ x: x0, z }, { x: x1 - 0.8, z });
+    proche(g.visee.p.x, x1 - 0.8, 0.03);
+    const libre = lire({ x: x0 + 0.5, z }, { x: x1 - 0.5, z }, false);
+    proche(libre.origine!.x, x0 + 0.5, 0.011);
+    proche(libre.visee.p.x, x1 - 0.5, 0.011);
   });
 });
 

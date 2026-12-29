@@ -51,6 +51,12 @@ export const PRISE_DU_BOUT_PX = 44;
  * deçà, c'est un appui dont le doigt a dérapé : il pose un coin.
  */
 export const MUR_TIRE_MIN_PX = 32;
+/**
+ * Un mur qui s'arrête à moins de ceci d'un autre va jusqu'à lui (points, et
+ * mètres : au-delà, c'est un passage qu'on laisse).
+ */
+const JONCTION_PX = 34;
+const JONCTION_M = 0.6;
 /** Plus près que cela du coin dont on part, il n'y a pas de mur (points). */
 const MEME_COIN_PX = 14;
 /** Le plus petit pas de longueur qu'un doigt sache tenir (points). */
@@ -223,7 +229,36 @@ export function viser(
       accroche = 'aligne';
     }
   }
-  return mesure(p, accroche);
+  const devant = aimant ? jonctionDevant(dernier, p, murs, rayon) : null;
+  return devant ? mesure(devant.p, 'mur', devant.id) : mesure(p, accroche);
+}
+
+/**
+ * LE MUR VA JUSQU'AU MUR — essai d'un T2 à main levée : une cloison partie
+ * trente centimètres trop loin du mur laissait un jour, et la chambre
+ * n'existait pas. Dans le prolongement du trait, au-delà de `p`, le premier
+ * mur à portée ; `null` : rien, ou un passage voulu.
+ */
+function jonctionDevant(origine: Pt, p: Pt, murs: WallSeg[], rayon: number): { p: Pt; id: string } | null {
+  const L = dist(origine, p);
+  const portee = Math.min((rayon * JONCTION_PX) / PORTEE_AIMANT_PX, JONCTION_M, L / 2);
+  if (L < 1e-6) return null;
+  const ux = (p.x - origine.x) / L;
+  const uz = (p.z - origine.z) / L;
+  let pres: { p: Pt; id: string; t: number } | null = null;
+  for (const w of murs) {
+    if (w.type !== 'wall') continue;
+    const wx = w.b.x - w.a.x;
+    const wz = w.b.z - w.a.z;
+    const den = ux * wz - uz * wx;
+    // Presque dans le même sens : le mur longe, il ne barre pas.
+    if (Math.abs(den) < 0.5 * Math.hypot(wx, wz)) continue;
+    const t = ((w.a.x - p.x) * wz - (w.a.z - p.z) * wx) / den;
+    const k = ((w.a.x - p.x) * uz - (w.a.z - p.z) * ux) / den;
+    if (t < -1e-6 || t > portee || k < 0 || k > 1 || (pres && t >= pres.t)) continue;
+    pres = { p: { x: p.x + ux * t, z: p.z + uz * t }, id: w.id, t };
+  }
+  return pres;
 }
 
 /**
@@ -300,8 +335,17 @@ export function lireLeGeste(g: {
     chaine = [v.p];
   }
   const murs = [...g.walls, ...appuis];
-  const visee = viser(g.doigt, chaine, murs, rayon, g.aimant, g.cadre);
-  const origine = chaine.length > 0 ? chaine[chaine.length - 1] : null;
+  let visee = viser(g.doigt, chaine, murs, rayon, g.aimant, g.cadre);
+  let origine = chaine.length > 0 ? chaine[chaine.length - 1] : null;
+  // L'autre bout aussi : parti un peu loin du mur, le trait repart de lui.
+  if (g.aimant && origine && depart.de === 'neuf' && depart.accroche === null) {
+    const derriere = jonctionDevant(visee.p, origine, murs, rayon);
+    if (derriere) {
+      origine = derriere.p;
+      depart = { de: 'neuf', p: origine, accroche: 'mur' };
+      visee = { ...visee, longueur: dist(origine, visee.p) };
+    }
+  }
   if (!origine) return { depart, origine, visee, rien: false };
 
   const memeCoin = dist(origine, visee.p) < MEME_COIN_PX / g.parMetre;
