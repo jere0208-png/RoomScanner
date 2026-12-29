@@ -41,6 +41,7 @@ import {
 } from '../src/components/AstuceHote';
 import { astuce, useAstuce } from '../src/ui/astuce';
 import { usePremieresFois } from '../src/store/premieresFois';
+import { useScanStore } from '../src/store/scanStore';
 import { TotalQuiMonte } from '../src/components/TotalQuiMonte';
 
 beforeAll(() => jest.useFakeTimers());
@@ -131,6 +132,73 @@ describe('l’astuce dit une chose, puis s’en va', () => {
           String(n.props?.accessibilityLabel ?? '').includes('astuce'),
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('la pastille elle-même laisse passer le doigt : on touche le bouton dessous', () => {
+    /*
+      LA ZONE ÉTAIT TRAVERSANTE, PAS LA PASTILLE. L'épreuve d'au-dessus ne
+      regardait que la bande invisible autour ; la pastille posée dedans, elle,
+      prenait l'appui, et « Terminer » dessous ne répondait pas. On suit donc
+      le chemin du doigt : du mot jusqu'à la racine, une vue doit refuser
+      l'appui pour ce qu'elle contient, et aucune ne doit le garder pour elle.
+    */
+    const t = monter();
+    act(() => astuce('Un mot.', { action: { label: 'Voir', faire: jest.fn() } }));
+    /** Les réglages d'appui des vues natives, du nœud à la racine. */
+    const chemin = (n: TestRenderer.ReactTestInstance) => {
+      const vus: string[] = [];
+      for (let p: TestRenderer.ReactTestInstance | null = n; p; p = p.parent) {
+        if (String(p.type) === 'View') vus.push(p.props.pointerEvents ?? 'auto');
+      }
+      return vus;
+    };
+    const mot = t.root.findAllByType(Text).find((n) => n.props.children === 'Un mot.')!;
+    const duMot = chemin(mot);
+    // Le mot ne prend rien…
+    expect(duMot).toContain('none');
+    // … et aucune vue autour ne garde l'appui (`auto` prendrait celui de son fond).
+    expect(duMot.filter((x) => x === 'auto' || x === 'box-only')).toEqual([]);
+    // La croix et le geste proposé, eux, restent sous le doigt.
+    for (const nom of ['Fermer l’astuce', 'Voir']) {
+      const cible = t.root.findAll(
+        (n) => String(n.type) === 'View' && n.props.accessibilityLabel === nom,
+      );
+      expect(cible.length).toBeGreaterThan(0);
+      expect(chemin(cible[0])).not.toContain('none');
+    }
+  });
+
+  it('la pièce posée à côté dit quoi faire sans être coupée', () => {
+    /*
+      La pastille tient deux lignes, trente-cinq signes environ chacune sur un
+      iPhone de 390 points. La phrase d'avant en faisait 97 et se coupait à
+      « Glissez-la… » : on lisait la cause, pas le geste en entier.
+    */
+    const piece = (x: number) => ({
+      surfaces: ([[0, 0, 4, 0], [4, 0, 4, 3], [4, 3, 0, 3], [0, 3, 0, 0]] as const).map(([ax, az, bx, bz], i) => {
+        const L = Math.hypot(bx - ax, bz - az);
+        const ux = (bx - ax) / L;
+        const uz = (bz - az) / L;
+        return {
+          id: `mur-${x}-${i}`,
+          type: 'wall',
+          length: L,
+          height: 2.5,
+          transform: [ux, 0, uz, 0, 0, 1, 0, 0, -uz, 0, ux, 0, x + (ax + bx) / 2, 1.25, (az + bz) / 2, 1],
+        };
+      }),
+      objects: [],
+    });
+    act(() => {
+      useScanStore.getState().finalize(piece(0) as never);
+      useAstuce.setState({ courante: null, file: [] });
+      // Un seul passage : l'iPhone a perdu ceux du plan, la pièce se pose à côté.
+      useScanStore.getState().finalizeMerge({ ...piece(20), passages: 1 } as never);
+    });
+    const dit = useAstuce.getState().courante?.texte ?? '';
+    expect(dit).toMatch(/glissez-la/i);
+    expect(dit.length).toBeLessThanOrEqual(70);
+    act(() => useScanStore.getState().reset());
   });
 
   it('deux astuces se suivent au lieu de se cacher', () => {

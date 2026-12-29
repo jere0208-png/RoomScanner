@@ -5263,10 +5263,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       passagesNatifs: aCote ? null : { cle: cleDuPlan, niveau: n, dx, dz },
     });
     if (aCote) {
-      astuce(
-        'L’iPhone n’avait plus les passages de ce plan : la pièce est posée à côté. Glissez-la à sa place.',
-        { icone: 'rooms' },
-      );
+      // Deux lignes de pastille, pas plus : la phrase d'avant commençait par la
+      // cause et se coupait à « Glissez-la… », la seule chose à faire.
+      astuce('Pièce posée à côté du plan : glissez-la à sa place.', { icone: 'rooms' });
     }
   };
 

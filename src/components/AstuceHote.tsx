@@ -9,7 +9,8 @@
  * ELLE NE PREND JAMAIS LE DOIGT. Une pastille qui avale un appui pendant les
  * quatre secondes où elle passe, c'est un bouton manqué et un utilisateur qui
  * ne comprend pas pourquoi. Elle est traversante d'un bout à l'autre — sauf
- * sa croix, qui est le seul endroit où l'on peut vouloir la toucher.
+ * sa croix et le geste qu'elle propose, les seuls endroits où l'on peut
+ * vouloir la toucher.
  *
  * ELLE VIT EN BAS DE `App`, comme l'alerte et pour la même raison : elle naît
  * là où le geste se produit, et l'écran qui l'a levée peut très bien
@@ -173,19 +174,27 @@ export function AstuceHote() {
           <Animated.View pointerEvents="none" style={[styles.onde, onde(0.22, 0.65, 0.4)]} />
         </>
       )}
-      <View style={[styles.pilule, fete && styles.pilulefete]}>
-        <Svg width={17} height={17} viewBox="0 0 24 24">
-          <Path
-            d={SOLAIRES[dessin] ?? SOLAIRES.etoile}
-            fill={fete ? '#FFFFFF' : c.blue}
-            fillRule="evenodd"
-          />
-        </Svg>
-        <Text
-          style={[styles.texte, fete && styles.texteFete]}
-          numberOfLines={2}>
-          {courante.texte}
-        </Text>
+      {/*
+        LA PASTILLE AUSSI EST TRAVERSANTE. Seule la bande invisible autour
+        l'était : posée sur « Terminer », la pastille gardait l'appui trois
+        secondes. `box-none` lui retire le sien, et l'icône et le mot sont
+        réunis sous un `none` — sans lui, c'est le texte qui le prendrait.
+      */}
+      <View pointerEvents="box-none" style={[styles.pilule, fete && styles.pilulefete]}>
+        <View pointerEvents="none" style={styles.message}>
+          <Svg width={17} height={17} viewBox="0 0 24 24">
+            <Path
+              d={SOLAIRES[dessin] ?? SOLAIRES.etoile}
+              fill={fete ? '#FFFFFF' : c.blue}
+              fillRule="evenodd"
+            />
+          </Svg>
+          <Text
+            style={[styles.texte, fete && styles.texteFete]}
+            numberOfLines={2}>
+            {courante.texte}
+          </Text>
+        </View>
         {courante.action ? (
           <Pressable
             accessibilityRole="button"
@@ -205,7 +214,7 @@ export function AstuceHote() {
             </Text>
           </Pressable>
         ) : null}
-        {/* Le seul endroit qui prend le doigt : pour qui a déjà lu. */}
+        {/* La croix prend le doigt : pour qui a déjà lu. */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Fermer l’astuce"
@@ -254,6 +263,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     /* La fête prend la couleur de la maison : on ne félicite pas en gris. */
     pilulefete: { backgroundColor: c.blue, borderColor: c.blue },
+    message: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     texte: { flex: 1, color: c.ink, fontSize: 13.5, lineHeight: 18 },
     texteFete: { color: '#FFFFFF' },
     croix: { color: c.inkFaint, fontSize: 19, lineHeight: 19, fontWeight: '700' },
