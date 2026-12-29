@@ -99,7 +99,7 @@ describe.each([
       jest.advanceTimersByTime(300);
     });
     expect(ligneDe(t, 'Salon Dupont')).toBeUndefined();
-    expect(textes(t)).toContain('« Salon Dupont » mis à la corbeille');
+    expect(textes(t)).toContain('À la corbeille : Salon Dupont');
     act(() => bouton(t, 'Annuler la suppression').props.onPress());
     expect(ligneDe(t, 'Salon Dupont')).toBeDefined();
     act(() => {
@@ -123,7 +123,7 @@ describe.each([
     expect(vivants()).toEqual(['a']);
     // Il est à la corbeille, pas effacé.
     expect(useScanStore.getState().saves.find((s) => s.id === 'b')?.corbeille).toBeGreaterThan(0);
-    expect(textes(t)).not.toContain('« Studio Martin » mis à la corbeille');
+    expect(textes(t)).not.toContain('À la corbeille : Studio Martin');
     act(() => t.unmount());
   });
 

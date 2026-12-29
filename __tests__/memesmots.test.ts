@@ -1,3 +1,9 @@
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
 /**
  * UN GESTE, UN NOM, partout dans l'app.
  *
@@ -11,6 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 import { GESTES } from '../src/ui/mots';
+import { nomDuJour } from '../src/store/scanStore';
 
 const SRC = path.join(__dirname, '../src');
 const fichiers = (d: string): string[] =>
@@ -69,5 +76,20 @@ describe('un geste porte la même icône sur tous les écrans', () => {
   });
   it('« Normes auto » passe par la tuile commune, alignée sur les autres lignes', () => {
     expect(icones('Normes auto')).toEqual(['normes']);
+  });
+});
+
+describe('un nom coupé dit encore l’essentiel', () => {
+  it('deux plans du même jour se distinguent dès les premiers mots', () => {
+    const jour = '29/12/2026';
+    expect(nomDuJour(jour, [])).toBe('Plan du 29/12/2026');
+    expect(nomDuJour(jour, ['Plan du 29/12/2026'])).toBe('Plan 2 du 29/12/2026');
+    expect(nomDuJour(jour, ['plan du 29/12/2026', 'Plan 2 du 29/12/2026'])).toBe('Plan 3 du 29/12/2026');
+  });
+
+  it('l’en-tête du plan ne compte pas les appareils : le menu les dit', () => {
+    const ecran = sources.find((s) => s.f === 'screens/ResultScreen.tsx')!.code;
+    const chiffres = ecran.slice(ecran.indexOf('const chiffres = metrics'), ecran.indexOf('const detailDuPlan'));
+    expect(chiffres).toContain("m.label !== 'élec.'");
   });
 });

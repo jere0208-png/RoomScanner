@@ -1075,6 +1075,21 @@ export function nomDeVersion(nom: string, pris: string[], max = NOM_PLAN_MAX): s
 }
 
 /**
+ * LE NOM D'UN PLAN NEUF : « Plan du 29/12/2026 », puis « Plan 2 du … ».
+ *
+ * Il devenait « Plan du 29/12/2026 — version 2 » : ce n'est pas une version du
+ * premier, c'est un autre logement — et, coupés au même endroit dans la liste
+ * et sur l'accueil, les deux se lisaient pareil. Le numéro passe devant.
+ */
+export function nomDuJour(jour: string, pris: string[]): string {
+  const deja = new Set(pris.map((x) => x.trim().toLowerCase()));
+  let k = 1;
+  const essai = () => (k === 1 ? `Plan du ${jour}` : `Plan ${k} du ${jour}`);
+  while (deja.has(essai().toLowerCase())) k++;
+  return essai();
+}
+
+/**
  * UN APPAREIL DE PLAFOND BOUGE AVEC SON TRACÉ — le ruban LED n'est pas un
  * point : quand la pièce glisse, se recadre ou tourne, chaque point de son
  * tracé suit le même chemin que son ancre.
@@ -13907,8 +13922,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...CALQUES_DE_BASE,
         screen: 'result',
         // Deux plans du même jour ne portent pas le même nom (revue « Inès »).
-        scanName: nomDeVersion(
-          `Plan du ${new Date().toLocaleDateString('fr-FR')}`,
+        scanName: nomDuJour(
+          new Date().toLocaleDateString('fr-FR'),
           get().saves.map((x) => x.name),
         ),
         resultOrigin: 'scan',

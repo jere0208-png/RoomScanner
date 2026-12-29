@@ -4399,6 +4399,9 @@ export function ResultScreen() {
     le compte des pièces du niveau : deux surfaces, c'est ce qui s'y compare.
   */
   const chiffres = metrics
+    // Les appareils se lisent dans le menu : à côté des pièces et des m², leur
+    // compte coupait et le nom du plan, et lui-même (« 35 él… »).
+    .filter((m) => m.label !== 'élec.')
     // Un écran étroit (iPhone SE en affichage agrandi) ne garde que la surface.
     .filter((m) => (!surfaceMaison && winLargeur >= 360) || /m²/.test(m.label))
     .map((m) => {

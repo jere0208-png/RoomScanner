@@ -1882,7 +1882,8 @@ export function LibraryScreen() {
       {suppression.enAttente && (
         <BandeauAnnuler
           // La corbeille le garde 30 jours, copie en ligne comprise.
-          texte={`« ${suppression.enAttente.nom} » mis à la corbeille`}
+          // Le fait d'abord : un nom long mangeait la fin, donc le verbe.
+          texte={`À la corbeille : ${suppression.enAttente.nom}`}
           bas={marges.bottom + 18}
           onAnnuler={suppression.annuler}
         />
