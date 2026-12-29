@@ -80,17 +80,6 @@ function monter(quoi: 'export' | 'scan') {
       }
     }
   });
-  /*
-    Les réglages fins des vues (aperçu du plan, perspectives) vivent
-    derrière « Personnaliser les vues » (revue des « découvreurs ») : ce
-    banc les éprouve, il les déplie.
-  */
-  if (quoi === 'export') {
-    const deplier = tree.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Personnaliser les vues' && typeof n.props.onPress === 'function',
-    )[0];
-    act(() => deplier.props.onPress());
-  }
   arbre = tree;
   return tree;
 }
@@ -142,18 +131,13 @@ describe('la présentation animée n’existe plus', () => {
  * quatre lettres au bord du cadre ne désignent plus rien.
  */
 describe('le nord dans le dossier', () => {
-  it('ne s’offre plus en option, et l’aperçu reste NU — la rose vit dans le PDF', () => {
+  it('ne s’offre pas en option', () => {
     const tree = monter('export');
     expect(
       tree.root
         .findAll(estUneTouche)
         .find((n) => n.props.accessibilityLabel === 'Nord'),
     ).toBeUndefined();
-    // Relevé du patron : les cardinaux ne s'affichent QUE sur le plan 2D
-    // du PDF lui-même — l'aperçu, lui, reste dégagé.
-    const plans = tree.root.findAllByType(FloorplanEditor);
-    expect(plans.length).toBeGreaterThan(0);
-    for (const p of plans) expect(p.props.showNorth).toBe(false);
   });
 
   /*
@@ -207,7 +191,6 @@ describe('le nord dans le dossier', () => {
     // plan PDF ». Chaque carte porte une phrase : ce que la feuille montre,
     // et pour quoi faire.
     const lu = textes(monter('export'));
-    expect(lu).toMatch(/Plan coté/);
     expect(lu).toMatch(/de quoi chiffrer sols, peinture et menuiseries/);
     expect(lu).toMatch(/le client s’y projette/);
     expect(lu).toMatch(/là où l’on perce/);
@@ -219,120 +202,6 @@ describe('le nord dans le dossier', () => {
     expect(bord).toBeDefined();
     act(() => bord.props.onRetour());
     expect(useScanStore.getState().screen).toBe('result');
-  });
-
-  it('et sur lui seulement : les perspectives restent nues', () => {
-    const tree = monter('export');
-    const vues = tree.root.findAllByType(Iso3DView);
-    expect(vues.length).toBeGreaterThan(0);
-    for (const v of vues) expect(v.props.showNorth).toBe(false);
-  });
-});
-
-/**
- * LES PERSPECTIVES S'AJOUTENT, ET CHACUNE PREND SA PAGE.
- *
- * Le dossier en portait deux d'office, dos à dos sur une même feuille —
- * chacune dans une case du tiers d'un A4, où l'on ne distingue plus une
- * porte d'une fenêtre. Une seule maintenant, en grand ; et si un angle
- * manque pour montrer le logement, on en ajoute un.
- */
-describe('les perspectives du dossier', () => {
-  const vues = (tree: TestRenderer.ReactTestRenderer) =>
-    tree.root.findAllByType(Iso3DView);
-  const boutonQuiDit = (tree: TestRenderer.ReactTestRenderer, label: string) =>
-    tree.root
-      .findAll(estUneTouche)
-      .find((n) => n.props.accessibilityLabel === label);
-
-  it('n’en propose qu’une au départ', () => {
-    expect(vues(monter('export'))).toHaveLength(1);
-  });
-
-  it('s’ajoutent, et se retirent', () => {
-    const tree = monter('export');
-    const ajouter = boutonQuiDit(tree, 'Ajouter une perspective');
-    expect(ajouter).toBeDefined();
-    act(() => ajouter!.props.onPress());
-    expect(vues(tree)).toHaveLength(2);
-    act(() => ajouter!.props.onPress());
-    expect(vues(tree)).toHaveLength(3);
-    // La deuxième s'enlève ; la première reste — un dossier sans aucune
-    // perspective n'aurait plus de feuille 3D du tout, et la case
-    // « Vues 3D » mentirait.
-    const retirer = boutonQuiDit(tree, 'Retirer la perspective 2');
-    expect(retirer).toBeDefined();
-    act(() => retirer!.props.onPress());
-    expect(vues(tree)).toHaveLength(2);
-  });
-
-  it('chacune part d’un angle différent', () => {
-    const tree = monter('export');
-    act(() => boutonQuiDit(tree, 'Ajouter une perspective')!.props.onPress());
-    const angles = vues(tree).map((v) => v.props.value.theta);
-    // Deux vues identiques feraient deux pages identiques.
-    expect(new Set(angles).size).toBe(angles.length);
-  });
-});
-
-/**
- * LE PLAN DU DOSSIER NE SE CADRE PAS À LA MAIN.
- *
- * On pouvait le déplacer et le zoomer avant l'export, et ce cadrage partait
- * dans le PDF. C'est une liberté qui ne produit que des documents ratés :
- * un plan coupé, décentré, à une échelle qui n'est pas une échelle. Un plan
- * d'exécution se lit droit, entier, avec toutes ses cotes — le cadrage est
- * l'affaire du document, pas du doigt.
- *
- * Le geste est rendu au défilement : glisser sur l'aperçu fait défiler la
- * page, comme partout ailleurs dans l'app.
- */
-describe('le plan de l’aperçu', () => {
-  const zone = (tree: TestRenderer.ReactTestRenderer) =>
-    tree.root
-      .findAllByType(View)
-      .find((n) => n.props.accessibilityLabel === 'Aperçu du plan');
-
-  it('ne se déplace plus au doigt', () => {
-    const tree = monter('export');
-    const boite = zone(tree);
-    expect(boite).toBeDefined();
-    // Le doigt TRAVERSE l'aperçu : `pointerEvents="none"` neutralise d'un
-    // coup la boîte et tout ce qu'elle contient — y compris les gestes que
-    // l'éditeur de plan garde pour l'écran où on le retouche.
-    expect(boite!.props.pointerEvents).toBe('none');
-    expect(boite!.props.onStartShouldSetResponder).toBeUndefined();
-    expect(boite!.props.onMoveShouldSetResponder).toBeUndefined();
-  });
-
-  it('ne porte plus ni décalage ni échelle', () => {
-    const tree = monter('export');
-    const boite = zone(tree)!;
-    const styles = [boite, ...boite.findAllByType(View)].flatMap((n) =>
-      (Array.isArray(n.props.style) ? n.props.style : [n.props.style]).filter(
-        Boolean,
-      ),
-    );
-    /*
-      LA COUCHE DU GESTE EXISTE, MAIS ELLE EST À PLAT.
-
-      Le plan porte désormais une couche transformable — c'est elle qui rend
-      le déplacement fluide sur l'écran du plan, sans redessiner
-      (`fluidite.test.tsx`). Exiger qu'aucun `transform` n'existe ici
-      reviendrait à interdire cette couche partout ; ce qu'on veut, et ce
-      qu'on tient, c'est qu'elle soit NEUTRE dans l'aperçu : rien n'est
-      décalé, rien n'est agrandi, et le doigt ne la touche pas
-      (`pointerEvents: none`, banc précédent).
-    */
-    const neutre = (t: Record<string, unknown>) =>
-      Object.entries(t).every(([k, v]) =>
-        k === 'scale' ? v === 1 : k === 'rotate' ? v === '0deg' : v === 0,
-      );
-    for (const st of styles) {
-      const t = (st as { transform?: Record<string, unknown>[] }).transform;
-      if (t === undefined) continue;
-      expect(t.every(neutre)).toBe(true);
-    }
   });
 });
 

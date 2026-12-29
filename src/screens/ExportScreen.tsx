@@ -24,8 +24,7 @@ import {
   useTheme,
   type Palette,
 } from '../theme';
-import { FloorplanEditor } from '../components/FloorplanEditor';
-import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from '../components/Iso3DView';
+import { DEFAULT_VIEW3D } from '../components/Iso3DView';
 import {
   PHOTO_A_BLANC,
   chantierDuDossier,
@@ -40,7 +39,6 @@ import {
 import { batirDUneTraite, batirSansFiger, type BatisseSansFiger } from '../export/batirSansFiger';
 import { ApercuDuDossier, imagesAlignees } from '../components/ApercuDuDossier';
 import { haptic } from '../ui/haptic';
-import { hasCapturedColors } from '../geometry/appearance';
 import {
   filtrerAuNiveau,
   niveauxPresents,
@@ -48,7 +46,6 @@ import {
   roomParts,
   segLength,
 } from '../geometry/floorplan';
-import type { TraceGaine } from '../geometry/routing';
 import {
   fixturePlacement,
   materialList,
@@ -74,77 +71,14 @@ import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
 import { cheminVivant, phrasePhotosIntrouvables } from '../ui/photos';
 
-
 /**
- * LES ANGLES PROPOSÉS, dans l'ordre où on les ajoute.
- *
- * Une perspective de plus doit montrer AUTRE CHOSE : ajouter deux fois le
- * même trois-quarts ferait deux pages identiques. Les angles tournent donc
- * autour du logement, et l'inclinaison alterne entre le regard debout et la
- * vue plongeante.
+ * LA VUE 3D DU DOSSIER : le trois-quarts d'ouverture. Son cadrage se réglait
+ * sur cet écran, qui devenait un second éditeur ; retiré à la demande du
+ * patron (alléger).
  */
-const ANGLES: View3DParams[] = [
-  { ...DEFAULT_VIEW3D },
-  { ...DEFAULT_VIEW3D, theta: 148, tilt: 42 },
-  { ...DEFAULT_VIEW3D, theta: 58, tilt: 68 },
-  { ...DEFAULT_VIEW3D, theta: -122, tilt: 36 },
+const VUES_DU_DOSSIER = [
+  { theta: DEFAULT_VIEW3D.theta, tilt: DEFAULT_VIEW3D.tilt, zoom: DEFAULT_VIEW3D.zoom, fx: 0, fy: 0 },
 ];
-/** Au-delà, le dossier s'épaissit sans rien montrer de neuf. */
-const MAX_VUES = 4;
-const angleSuivant = (n: number): View3DParams => ({
-  ...(ANGLES[n % ANGLES.length] ?? ANGLES[0]),
-  theta: (ANGLES[n % ANGLES.length] ?? ANGLES[0]).theta + Math.floor(n / ANGLES.length) * 23,
-});
-
-/**
- * L'APERÇU DU PLAN — une image, pas un cadrage.
- *
- * On pouvait le déplacer et le zoomer au doigt, et ce cadrage partait dans
- * le PDF. C'est une liberté qui ne produit que des documents ratés : un plan
- * coupé, décentré, à une échelle qui n'en est pas une. Un plan d'exécution
- * se lit DROIT, entier, avec toutes ses cotes — le cadrage est l'affaire du
- * document, qui sait la place dont il dispose, pas celle du doigt sur un
- * écran de six pouces.
- *
- * Le geste est donc rendu au défilement : glisser sur l'aperçu fait défiler
- * la page, comme partout ailleurs. C'est ce que la main essaie de faire
- * neuf fois sur dix.
- */
-function PlanPreview({
-  cotes,
-  routes,
-  ceiling,
-}: {
-  cotes: boolean;
-  routes?: TraceGaine[];
-  ceiling?: CeilingFixture[];
-}) {
-  return (
-    <View
-      accessibilityLabel="Aperçu du plan"
-      style={planStyles.box}
-      pointerEvents="none">
-      <FloorplanEditor
-        showMeasures={cotes}
-        cableRoutes={routes}
-        ceiling={ceiling}
-        showCeiling={!!ceiling}
-        // Les cardinaux ne s'affichent QUE sur le plan 2D du PDF lui-même
-        // (relevé du patron) : l'aperçu reste dégagé, la rose est de série
-        // dans le document.
-        showNorth={false}
-        editable={false}
-        selectedWallId={null}
-        onSelectWall={() => {}}
-      />
-    </View>
-  );
-}
-
-const planStyles = StyleSheet.create({
-  box: { height: 250, borderRadius: 14, overflow: 'hidden' },
-  inner: { flex: 1 },
-});
 
 /**
  * LES ÉLÉVATIONS QUE LE DOSSIER IMPRIME — deux cases franches.
@@ -188,9 +122,7 @@ export function ExportScreen() {
   const showOpeningColors = useScanStore((s) => s.showOpeningColors);
   const setShowOpeningColors = useScanStore((s) => s.setShowOpeningColors);
   const showFurniture = useScanStore((s) => s.showFurniture);
-  const setShowFurniture = useScanStore((s) => s.setShowFurniture);
   const showSurfaces = useScanStore((s) => s.showSurfaces);
-  const setShowSurfaces = useScanStore((s) => s.setShowSurfaces);
   const showTextures = useScanStore((s) => s.showTextures);
   const setShowTextures = useScanStore((s) => s.setShowTextures);
   const toutesLesPieces = useScanStore((s) => s.rooms);
@@ -208,13 +140,6 @@ const EXPORT_ICONS = {
   vues3d: SOLAIRES.vues3d,
   metre: SOLAIRES.metre,
   achats: SOLAIRES.panier,
-  plafond: SOLAIRES.plafond,
-  cotes2d: SOLAIRES.cotes2d,
-  cotes3d: SOLAIRES.cotes3d,
-  meubles: SOLAIRES.meubles,
-  surface: SOLAIRES.surface,
-  ouvertures: SOLAIRES.ouvertures,
-  couleurs: SOLAIRES.couleurs,
   gaines: SOLAIRES.gaines,
   elevations: SOLAIRES.elevations,
   cotesElec: SOLAIRES.elec,
@@ -239,14 +164,6 @@ const styles = getStyles(c);
    * qu'on voit en premier, chez l'acheteur comme chez le client.
    */
   const [garde, setGarde] = useCaseRetenue(modeExport, 'garde', true);
-  /**
-   * Les repères d'appareillage sur les perspectives : ÉTEINTS AU DÉPART —
-   * relevé du patron : « dans la page export, le bloc vue 3D, enlève les
-   * repères sur le modèle présenté ». Une perspective se montre au client ;
-   * la pastille « Repères » les rallume pour le chantier, dans l'aperçu comme
-   * sur la feuille.
-   */
-  const [reperes3D, setReperes3D] = useState(false);
   /*
     LE MÉTRÉ DÉTAILLÉ N'EST PAS COCHÉ POUR LE PARTICULIER — revue des
     « découvreurs » : surfaces, périmètres, plinthes, ouvertures en
@@ -287,7 +204,6 @@ const styles = getStyles(c);
     Qui imprime son entreprise remet le dossier à un client.
   */
   const particulier = !modeElec && !entrepriseDuDossier;
-  const [measures2D, setMeasures2D] = useCaseRetenue(modeExport, 'cotes2D', true);
   /**
    * Plan des gaines : le tracé du tableau à chaque appareil, celui-là même
    * dont le devis donne les longueurs. Décoché par défaut — un plan
@@ -304,7 +220,7 @@ const styles = getStyles(c);
    * Cochée d'office dès qu'un ruban LED est posé — revue « Claire » : le
    * dossier sortait sans un mètre de la lumière qu'elle avait dessinée.
    */
-  const [plafond, setPlafond] = useCaseRetenue(modeExport, 'plafond', modeElec || toutLePlafond.some((c) => c.kind === 'led'));
+  const plafond = modeElec || toutLePlafond.some((x) => x.kind === 'led');
   const toutesLesPhotos = useScanStore((s) => s.photos);
   const toutesLesMesures = useScanStore((s) => s.mesures);
   /*
@@ -400,13 +316,6 @@ const styles = getStyles(c);
       toutLePlafond,
       toutesLesNotes,
     ],
-  );
-  // Les couleurs relevées se jugent sur l'étage qu'on exporte : le
-  // rez-de-chaussée peut les avoir et l'étage non, s'il a été scanné dans
-  // le noir.
-  const colorsAvailable = hasCapturedColors(
-    walls,
-    rooms.map((r) => r.floor),
   );
   const existant = useScanStore((s) => s.existant);
   const north = useScanStore((s) => s.north);
@@ -570,16 +479,11 @@ const styles = getStyles(c);
    * quand on en voulait quatre, et personne ne décoche ce qu'il ne sait pas
    * coché.
    *
-   * QUATRE DE CES RÉGLAGES SONT CEUX DU PLAN (meubles, surfaces, ouvertures,
-   * couleurs), partagés par le magasin : on les pose ici, à l'ouverture.
-   * L'aperçu montre alors exactement ce que le dossier contiendra — c'est
-   * tout l'intérêt de cet écran — et le plan les retrouve tels quels en
-   * revenant, puisque ce sont les mêmes boutons.
+   * MEUBLES ET SURFACES SUIVENT LE PLAN, où ils sont allumés d'office : le
+   * dossier montre ce qu'on y voit, et un plan sans meubles donne un dossier
+   * sans meubles. Les teintes de travail, elles, restent à l'écran.
    */
   useEffect(() => {
-    setShowFurniture(true);
-    // Les SURFACES restent comme le plan les montre (allumées d'office) : un
-    // dossier sans un nom de pièce ni un mètre carré ne sert à personne.
     setShowTextures(false);
     setShowOpeningColors(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -607,26 +511,6 @@ const styles = getStyles(c);
       marks: pointMarks(list.circuits),
     };
   }, [rooms, parts, fixtures, placement, cheminements, ceiling]);
-  const [measures3D, setMeasures3D] = useState(false);
-  // Toucher un modèle verrouille le défilement (iOS annule sinon le geste
-  // JS au profit du scroll natif) ; le relâcher le rend au ScrollView.
-  const [scrollLocked, setScrollLocked] = useState(false);
-  const lockProps = {
-    onTouchStart: () => setScrollLocked(true),
-    onTouchEnd: (e: any) => {
-      if (e.nativeEvent.touches.length === 0) setScrollLocked(false);
-    },
-    onTouchCancel: () => setScrollLocked(false),
-  };
-  /** Le plafond se dessine SUR le plan d'ensemble, pas sur une feuille à part. */
-  const avecPlafond = plafond && ceiling.length > 0;
-  const [vues, setVues] = useState<View3DParams[]>([{ ...ANGLES[0] }]);
-  const boites = useRef<{ w: number; h: number }[]>([{ w: 1, h: 1 }]);
-
-  const reset = () => {
-    setVues((liste) => liste.map((_, i) => ({ ...angleSuivant(i) })));
-  };
-
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
   /** Abonné : les feuilles de l'aperçu sont nettes ; sinon floutées. */
   const net = useDossierNet();
@@ -788,15 +672,6 @@ const styles = getStyles(c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [relancerExport]);
 
-  /** Une vue de l'écran, dans les unités du document. */
-  const conv = (v: View3DParams, b: { w: number; h: number }) => ({
-    theta: v.theta,
-    tilt: v.tilt,
-    zoom: v.zoom,
-    fx: v.ox / (b.w / 2),
-    fy: v.oy / (b.h / 2),
-  });
-
   /**
    * CE QUI ENTRE DANS LE DOSSIER — une seule écriture, pour le document et
    * pour son sommaire : l'aperçu ne peut pas annoncer une feuille que le PDF
@@ -839,14 +714,15 @@ const styles = getStyles(c);
       include3D,
       {
         // Pas de `plan` : le document cadre le sien, droit et entier.
-        views: vues.map((v, i) => conv(v, boites.current[i] ?? { w: 1, h: 1 })),
+        views: VUES_DU_DOSSIER,
         colorOpenings: showOpeningColors,
         // Le tableau trouvé sur place : sa feuille ne sort qu'en rénovation,
         // et seulement au rez-de-chaussée — un tableau ne se relève qu'une
         // fois, il n'a pas à se répéter sur le dossier de chaque étage.
         existant: niveauCourant === 0 ? (existant ?? undefined) : undefined,
-        measures2D,
-        measures3D,
+        // Un plan sans ses cotes ne sert à personne ; une perspective, si.
+        measures2D: true,
+        measures3D: false,
         schemas: schema ? schemas : null,
         // Le plafond se dessine sur le plan d'ensemble, quand on le demande.
         ceiling: plafond ? ceiling : undefined,
@@ -879,7 +755,8 @@ const styles = getStyles(c);
               };
             })
           : undefined,
-        reperes3D,
+        // Une perspective se montre au client : sans repères d'appareils.
+        reperes3D: false,
         achats: achatsDuDossier(includeAchats),
         ...feuillesElevations(elevations, cotesElec),
       },
@@ -931,14 +808,11 @@ const styles = getStyles(c);
     showSurfaces,
     showTextures,
     showOpeningColors,
-    measures2D,
-    measures3D,
     includeMetre,
     garde,
     multi,
     tousLesMurs.length,
     toutesLesPieces.length,
-    reperes3D,
     includeAchats,
     reglages.hypotheses,
     reglages.avecPrix,
@@ -953,7 +827,6 @@ const styles = getStyles(c);
     include3D,
     client,
     address,
-    vues,
   ]);
 
   /** Le sommaire : les feuilles, dans l'ordre — il suit chaque réglage. */
@@ -1065,20 +938,8 @@ const styles = getStyles(c);
     }).start();
   }, [fade]);
 
-  /*
-    LES RÉGLAGES FINS DES VUES, REPLIÉS — revue des « découvreurs » : l'écran
-    d'export embarquait un second éditeur (calques Cotes, Meubles, Surfaces,
-    « Recadrer », « + Un autre angle »…), et l'on ne voyait plus l'essentiel :
-    les feuilles, ce qu'elles contiennent, et le bouton. Tout est là, derrière
-    « Personnaliser les vues » ; rien n'a été retiré.
-  */
-  const [personnaliser, setPersonnaliser] = useState(false);
-
-  /** Le mot qui explique le dernier calque touché du plan. */
-  const [calqueDit, setCalqueDit] = useState<string | null>(null);
-  const basculer = (fait: () => void, mot?: string) => {
+  const basculer = (fait: () => void) => {
     fait();
-    if (mot) setCalqueDit(mot);
     haptic('leger');
   };
 
@@ -1089,60 +950,6 @@ const styles = getStyles(c);
     setCotesElec(m !== null);
     haptic('leger');
   };
-
-  /** Les calques du plan : ce qu'on voit sur la feuille maîtresse. */
-  const calques: { cle: keyof typeof EXPORT_ICONS; mot: string; dit: string; actif: boolean; basculer: () => void }[] = [
-    {
-      cle: 'cotes2d',
-      mot: 'Cotes',
-      dit: 'Les longueurs de chaque mur, au centimètre.',
-      actif: measures2D,
-      basculer: () => setMeasures2D(!measures2D),
-    },
-    {
-      cle: 'meubles',
-      mot: 'Meubles',
-      dit: 'Le mobilier, dessiné à sa place.',
-      actif: showFurniture,
-      basculer: () => setShowFurniture(!showFurniture),
-    },
-    {
-      cle: 'surface',
-      mot: 'Surfaces',
-      dit: 'Chaque pièce teintée, avec sa surface au sol.',
-      actif: showSurfaces,
-      basculer: () => setShowSurfaces(!showSurfaces),
-    },
-    {
-      cle: 'ouvertures',
-      mot: 'Menuiseries en couleur',
-      dit: 'Portes et fenêtres en couleur, repérées d’un coup d’œil.',
-      actif: showOpeningColors,
-      basculer: () => setShowOpeningColors(!showOpeningColors),
-    },
-    ...(colorsAvailable
-      ? [
-          {
-            cle: 'couleurs' as const,
-            mot: 'Couleurs relevées',
-            dit: 'Les teintes des murs et des sols, telles que le scan les a vues.',
-            actif: showTextures,
-            basculer: () => setShowTextures(!showTextures),
-          },
-        ]
-      : []),
-    ...(ceiling.length > 0
-      ? [
-          {
-            cle: 'plafond' as const,
-            mot: 'Plafond',
-            dit: 'Les points lumineux du plafond, et ce qui les commande.',
-            actif: plafond,
-            basculer: () => setPlafond(!plafond),
-          },
-        ]
-      : []),
-  ];
 
   return (
     /*
@@ -1175,8 +982,7 @@ const styles = getStyles(c);
         </View>
 
         <ScrollView
-          contentContainerStyle={styles.scroll}
-          scrollEnabled={!scrollLocked}>
+          contentContainerStyle={styles.scroll}>
           {/*
             L'APERÇU D'ABORD — relevé du patron : « tous ces boutons ne sont
             pas ludiques, on ne comprend pas réellement leur intérêt sur le
@@ -1379,7 +1185,7 @@ const styles = getStyles(c);
             pages={
               include3D && garde && combien(sommaire, 'perspective') === 0
                 ? 'Sur la page de garde'
-                : pagesDe(include3D, combien(sommaire, 'perspective'), Math.max(1, vues.length))
+                : pagesDe(include3D, combien(sommaire, 'perspective'), 1)
             }
             actif={include3D}
             label="Vues 3D"
@@ -1431,142 +1237,6 @@ const styles = getStyles(c);
               label="Schémas"
               onChange={(v) => basculer(() => setSchema(v))}
             />
-          )}
-
-          {/* --------------------------------- personnaliser les vues */}
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Personnaliser les vues"
-            accessibilityHint="Calques du plan, angles et cotes des vues 3D"
-            accessibilityState={{ expanded: personnaliser }}
-            style={styles.personnaliser}
-            onPress={() => {
-              setPersonnaliser((x) => !x);
-              haptic('leger');
-            }}>
-            <View style={styles.personnaliserTextes}>
-              <Text style={styles.personnaliserTitre}>Personnaliser les vues</Text>
-              <Text style={styles.personnaliserDit}>Calques du plan, angles et cotes des vues 3D.</Text>
-            </View>
-            <Text style={[styles.personnaliserChevron, personnaliser && styles.personnaliserChevronOuvert]}>›</Text>
-          </TouchableOpacity>
-
-          {personnaliser && (
-            <Carte
-              icone={EXPORT_ICONS.cotes2d}
-              titre="Calques du plan"
-              dit="Ce que montre la feuille maîtresse."
-              pages="">
-              <View style={styles.calques}>
-                {calques.map((k) => (
-                  <TouchableOpacity
-                    key={k.cle}
-                    accessibilityLabel={k.mot}
-                    accessibilityState={{ selected: k.actif }}
-                    style={[styles.calque, k.actif && styles.calqueOn]}
-                    onPress={() => basculer(k.basculer, `${k.mot} : ${k.dit}`)}>
-                    <Svg width={15} height={15} viewBox="0 0 24 24">
-                      <Path d={EXPORT_ICONS[k.cle]} fill={k.actif ? '#FFFFFF' : c.ink} fillRule="evenodd" />
-                    </Svg>
-                    <Text style={[styles.calqueMot, k.actif && styles.calqueMotOn]}>{k.mot}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={styles.calqueDit}>
-                {calqueDit ?? 'Touchez un calque : le plan ci-dessous le montre ou le retire.'}
-              </Text>
-              <PlanPreview
-                cotes={measures2D}
-                routes={gaines ? cheminements?.traces : undefined}
-                ceiling={avecPlafond ? ceiling : undefined}
-              />
-            </Carte>
-          )}
-
-          {personnaliser && include3D && (
-            <Carte
-              icone={EXPORT_ICONS.vues3d}
-              titre="Angles des vues 3D"
-              dit="Le cadrage de chaque perspective du dossier."
-              pages="">
-              <View style={styles.calques}>
-                <TouchableOpacity
-                  accessibilityLabel="Cotes sur la 3D"
-                  accessibilityState={{ selected: measures3D }}
-                  style={[styles.calque, measures3D && styles.calqueOn]}
-                  onPress={() => basculer(() => setMeasures3D(!measures3D))}>
-                  <Svg width={15} height={15} viewBox="0 0 24 24">
-                    <Path d={EXPORT_ICONS.cotes3d} fill={measures3D ? '#FFFFFF' : c.ink} fillRule="evenodd" />
-                  </Svg>
-                  <Text style={[styles.calqueMot, measures3D && styles.calqueMotOn]}>Cotes sur la 3D</Text>
-                </TouchableOpacity>
-                {/* Les repères d'appareillage : utiles au chantier, de trop
-                    sur une perspective qu'on montre au client. */}
-                {modeElec && toutLAppareillage.length > 0 && (
-                  <TouchableOpacity
-                    accessibilityLabel="Repères sur la 3D"
-                    accessibilityState={{ selected: reperes3D }}
-                    style={[styles.calque, reperes3D && styles.calqueOn]}
-                    onPress={() => basculer(() => setReperes3D(!reperes3D))}>
-                    <Svg width={15} height={15} viewBox="0 0 24 24">
-                      <Path d={SOLAIRES.reperes} fill={reperes3D ? '#FFFFFF' : c.ink} fillRule="evenodd" />
-                    </Svg>
-                    <Text style={[styles.calqueMot, reperes3D && styles.calqueMotOn]}>Repères</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity accessibilityLabel="Remettre les cadrages à zéro" style={styles.calque} onPress={reset}>
-                  <Text style={styles.calqueMot}>↻ Recadrer</Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.calqueDit}>Un doigt pour tourner, deux pour zoomer : chaque vue part telle quelle.</Text>
-              {vues.map((v, i) => (
-                <React.Fragment key={i}>
-                  {vues.length > 1 && (
-                    <View style={styles.vueTete}>
-                      <Text style={styles.vueNom}>Vue {i + 1}</Text>
-                      {i > 0 && (
-                        <TouchableOpacity
-                          accessibilityLabel={`Retirer la perspective ${i + 1}`}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                          onPress={() => setVues((liste) => liste.filter((_, k) => k !== i))}>
-                          <Text style={styles.retirer}>Retirer</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  )}
-                  <View
-                    {...lockProps}
-                    style={styles.view3d}
-                    onLayout={(e) => {
-                      boites.current[i] = {
-                        w: e.nativeEvent.layout.width,
-                        h: e.nativeEvent.layout.height,
-                      };
-                    }}>
-                    <Iso3DView
-                      value={v}
-                      onChange={(nv) => setVues((liste) => liste.map((x, k) => (k === i ? nv : x)))}
-                      showMeasures={measures3D}
-                      // Ce qu'on voit est ce qui part : l'aperçu suit la
-                      // pastille « Repères », comme la feuille.
-                      showElecTags={reperes3D}
-                      // Les cardinaux appartiennent au plan 2D : sur une
-                      // perspective, quatre lettres au bord du cadre ne
-                      // désignent plus rien.
-                      showNorth={false}
-                    />
-                  </View>
-                </React.Fragment>
-              ))}
-              {vues.length < MAX_VUES && (
-                <TouchableOpacity
-                  style={styles.ajouter}
-                  accessibilityLabel="Ajouter une perspective"
-                  onPress={() => setVues((liste) => [...liste, { ...angleSuivant(liste.length) }])}>
-                  <Text style={styles.ajouterTexte}>+ Un autre angle</Text>
-                </TouchableOpacity>
-              )}
-            </Carte>
           )}
 
           {/*
@@ -1805,49 +1475,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   cartePages: { color: c.inkFaint, fontSize: 12, fontWeight: '700' },
   carteDit: { color: c.inkSoft, fontSize: 13, lineHeight: 18, marginTop: 2 },
   carteCorps: { marginTop: 12, gap: 8 },
-  calques: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  calque: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: c.surfaceSunken,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  calqueOn: { backgroundColor: c.blue },
-  calqueMot: { color: c.ink, fontSize: 13, fontWeight: '700' },
-  calqueMotOn: { color: '#FFFFFF' },
-  calqueDit: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17 },
-  vueTete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  vueNom: { color: c.inkSoft, fontSize: 12.5, fontWeight: '700' },
-  retirer: { color: c.dangerTexte, fontSize: 12.5, fontWeight: '700' },
   // Gouttières invisibles : les bandes latérales appartiennent au scroll,
   // seul le centre manipule le modèle.
-  view3d: { height: 210, borderRadius: 14, overflow: 'hidden', marginHorizontal: 18 },
-  ajouter: {
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: c.line,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-  },
-  ajouterTexte: { color: c.blue, fontSize: 14, fontWeight: '700' },
-  personnaliser: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: c.surface,
-    borderRadius: radius.lg,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  personnaliserTextes: { flex: 1 },
-  personnaliserTitre: { color: c.ink, fontSize: 15, fontWeight: '700' },
-  personnaliserDit: { color: c.inkSoft, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  personnaliserChevron: { color: c.inkFaint, fontSize: 22, fontWeight: '600' },
-  personnaliserChevronOuvert: { transform: [{ rotate: '90deg' }] },
   segment: { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: radius.pill, padding: 3 },
   segmentCase: { flex: 1, alignItems: 'center', borderRadius: radius.pill, paddingVertical: 8 },
   segmentCaseOn: { backgroundColor: c.surface, ...shadowCard, shadowOpacity: 0.08 },

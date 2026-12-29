@@ -36,7 +36,6 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
 import { JournalSheet } from '../src/components/JournalSheet';
 import { FORMAT_FEUILLE, MiniatureFeuille } from '../src/components/ApercuDuDossier';
-import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 import { useReglagesExport } from '../src/store/reglagesExport';
@@ -136,18 +135,6 @@ describe('l’écran d’export', () => {
     expect(genres(t)).not.toContain('gaines');
     // Les schémas, eux, restent : ils se tirent des circuits.
     expect(genres(t).some((g) => g === 'unifilaire' || g === 'multifilaire')).toBe(true);
-  });
-
-  it('et l’aperçu du plan ne dessine plus le tracé', () => {
-    const t = monter();
-    act(() => interrupteur(t, 'Plan des gaines')!.props.onValueChange(false));
-    act(() => jest.advanceTimersByTime(400));
-    const deplier = t.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Personnaliser les vues' && typeof n.props.onPress === 'function',
-    )[0];
-    act(() => deplier.props.onPress());
-    const apercu = t.root.find((n) => n.props.accessibilityLabel === 'Aperçu du plan');
-    expect(apercu.findByType(FloorplanEditor).props.cableRoutes).toBeUndefined();
   });
 
   /*

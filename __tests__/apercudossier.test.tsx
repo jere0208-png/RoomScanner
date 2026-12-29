@@ -256,15 +256,6 @@ describe('chaque réglage change le dossier sous les yeux', () => {
     act(() => metre.props.onValueChange(false));
     expect(compte()).toBe(avant - 2);
   });
-
-  it('un calque touché dit ce qu’il montre', async () => {
-    const t = monter(true);
-    await bâtir();
-    // Les calques vivent derrière « Personnaliser les vues » (revue des « découvreurs »).
-    act(() => bouton(t, 'Personnaliser les vues').props.onPress());
-    act(() => bouton(t, 'Surfaces').props.onPress());
-    expect(textes(t)).toMatch(/Surfaces : Chaque pièce teintée/);
-  });
 });
 
 describe('le flou est gravé par le natif, pas posé par l’écran', () => {

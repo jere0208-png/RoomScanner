@@ -397,12 +397,19 @@ describe('dans l’écran du plan', () => {
     expect(barre()[0].props.ids).toEqual([trois[0]]);
     act(() => barre()[0].props.onTerminer());
     expect(barre()).toHaveLength(0);
-    // Le cadenas, à côté du meuble tenu : verrouille sans ouvrir la carte.
+    // À côté du meuble tenu, « Dupliquer » : la copie est tenue à son tour.
+    const rond = (l: string) => t.root.findAll((n) => n.props.accessibilityLabel === l && typeof n.props.onPress === 'function');
     act(() => editeur().props.onSelectObject(trois[2]));
-    act(() =>
-      t.root.find((n) => n.props.accessibilityLabel === 'Verrouiller le meuble' && typeof n.props.onPress === 'function').props.onPress(),
-    );
-    expect(estVerrouille(meuble(trois[2]))).toBe(true);
+    expect(rond('Verrouiller le meuble')).toHaveLength(0);
+    const combien = st().objects.length;
+    act(() => rond('Dupliquer le meuble')[0].props.onPress());
+    expect(st().objects).toHaveLength(combien + 1);
+    // Verrouillé, il montre son cadenas, qui le libère d'un appui.
+    act(() => editeur().props.onSelectObject(trois[2]));
+    act(() => st().verrouillerMeuble(trois[2], true));
+    expect(rond('Dupliquer le meuble')).toHaveLength(0);
+    act(() => rond('Déverrouiller le meuble')[0].props.onPress());
+    expect(estVerrouille(meuble(trois[2]))).toBe(false);
     act(() => t.unmount());
   });
 });

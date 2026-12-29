@@ -615,6 +615,7 @@ interface Props {
    */
   onSelectionMultiple?: (id: string) => void;
   onVerrouObject?: (id: string, verrou: boolean) => void;
+  onDupliquerObject?: (id: string) => void;
   onDeleteObject?: (id: string) => void;
   /** La croix du mur choisi, à côté de sa poignée de rotation. */
   onDeleteWall?: (id: string) => void;
@@ -1086,6 +1087,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   meublesChoisis,
   onSelectionMultiple,
   onVerrouObject,
+  onDupliquerObject,
   onDeleteObject,
   onDeleteWall,
   selectedRoomId,
@@ -5943,17 +5945,34 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             </Svg>
                           </TouchableOpacity>
                         )}
-                        {onVerrouObject && (
+                        {/* On copie une chaise plus souvent qu'on ne la fige : « Dupliquer »
+                            tient la place du cadenas ouvert (accord du patron). Le verrou
+                            reste dans la carte, et revient ici dès qu'il est mis. */}
+                        {onDupliquerObject && !fige && (
                           <TouchableOpacity
                             style={[
                               styles.objMeasure,
                               { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
                             ]}
-                            accessibilityLabel={fige ? 'Déverrouiller le meuble' : 'Verrouiller le meuble'}
+                            accessibilityLabel="Dupliquer le meuble"
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            onPress={() => onVerrouObject(o.id, !fige)}>
+                            onPress={() => onDupliquerObject(o.id)}>
                             <Svg width={17} height={17} viewBox="0 0 24 24">
-                              <Path d={fige ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert} fill={fige ? c.amber : c.ink} fillRule="evenodd" />
+                              <Path d={SOLAIRES.dupliquer} fill={c.ink} fillRule="evenodd" />
+                            </Svg>
+                          </TouchableOpacity>
+                        )}
+                        {onVerrouObject && fige && (
+                          <TouchableOpacity
+                            style={[
+                              styles.objMeasure,
+                              { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
+                            ]}
+                            accessibilityLabel="Déverrouiller le meuble"
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            onPress={() => onVerrouObject(o.id, false)}>
+                            <Svg width={17} height={17} viewBox="0 0 24 24">
+                              <Path d={SOLAIRES.cadenas} fill={c.amber} fillRule="evenodd" />
                             </Svg>
                           </TouchableOpacity>
                         )}

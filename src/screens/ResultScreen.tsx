@@ -3418,21 +3418,26 @@ export function ResultScreen() {
           le plafond : c'est le geste le plus simple du métier, et celui
           dont dépendent les élévations, le volume et le métré mural.
           RoomPlan la déduit du nuage de points, et se trompe d'autant plus
-          que le plafond est encombré.
+          que le plafond est encombré. En mode Électricité seulement (choix
+          du patron) : un particulier n'a pas de télémètre relié.
         */
-        {
-          label: 'Hauteur au laser',
-          icon: 'regle' as const,
-          onPress: () => {
-            const p = roomParts(walls, rooms).find((x) => x.roomId === roomId);
-            if (!p) return;
-            setLaser({
-              nom: 'la hauteur sous plafond',
-              actuelle: hauteurDeLaPiece(p),
-              appliquer: (m: number) => setRoomHeight(roomId, m),
-            });
-          },
-        },
+        ...(modeElec
+          ? [
+              {
+                label: 'Hauteur au laser',
+                icon: 'regle' as const,
+                onPress: () => {
+                  const p = roomParts(walls, rooms).find((x) => x.roomId === roomId);
+                  if (!p) return;
+                  setLaser({
+                    nom: 'la hauteur sous plafond',
+                    actuelle: hauteurDeLaPiece(p),
+                    appliquer: (m: number) => setRoomHeight(roomId, m),
+                  });
+                },
+              },
+            ]
+          : []),
         // Offerte seulement s'il y a une VOISINE : ailleurs, le geste
         // n'aboutit pas, et un choix qui ne fait rien use la confiance.
         ...(voisinesDe(roomId).length > 0
@@ -5264,6 +5269,12 @@ export function ResultScreen() {
               setSelectedObjectId(null);
               setDraftObject(null);
               haptic('leger');
+            }}
+            onDupliquerObject={(id) => {
+              const copie = useScanStore.getState().dupliquerMeuble(id);
+              if (!copie) return;
+              setSelectedObjectId(copie);
+              haptic('succes');
             }}
             onVerrouObject={(id, v) => {
               useScanStore.getState().verrouillerMeuble(id, v);
@@ -7491,20 +7502,24 @@ export function ResultScreen() {
                 télémètre donne le millimètre — et il le donne DEVANT LE
                 CLIENT, ce qui compte autant. On vise, on appuie sur le
                 bouton de l'outil, la cote entre : rien à retenir, rien à
-                retaper.
+                retaper. L'outil est du métier : mode Électricité seulement.
               */
-              {
-                label: 'Laser',
-                icone: SOLAIRES.metre,
-                sansMot: true,
-                onPress: () =>
-                  setLaser({
-                    nom: 'ce mur',
-                    actuelle: longueurCotee(walls, selectedWall, parts),
-                    appliquer: (m: number) =>
-                      setWallLength(selectedWall.id, m, { auNu: !!selectedWall.auNu }),
-                  }),
-              },
+              ...(modeElec
+                ? [
+                    {
+                      label: 'Laser',
+                      icone: SOLAIRES.metre,
+                      sansMot: true,
+                      onPress: () =>
+                        setLaser({
+                          nom: 'ce mur',
+                          actuelle: longueurCotee(walls, selectedWall, parts),
+                          appliquer: (m: number) =>
+                            setWallLength(selectedWall.id, m, { auNu: !!selectedWall.auNu }),
+                        }),
+                    },
+                  ]
+                : []),
               // Le geste le plus courant sur un mur, et il vivait hors de l'écran.
               {
                 label: 'Porte ou fenêtre',

@@ -143,11 +143,11 @@ describe('le dossier PDF', () => {
     expect(pdf).not.toContain('(PLAN)');
   });
 
-  it('les repères de la 3D s’enlèvent du dossier', () => {
+  it('les repères de la 3D ne partent pas au dossier', () => {
     expect(dossier({ reperes3D: false })).not.toBe(dossier({ reperes3D: true }));
     const ecran = lire('src/screens/ExportScreen.tsx');
-    expect(ecran).toContain('accessibilityLabel="Repères sur la 3D"');
-    expect(ecran).toContain('reperes3D,');
+    // Plus de pastille pour les rallumer (choix du patron : alléger).
+    expect(ecran).toContain('reperes3D: false,');
   });
 
   it('un bloc de trois prises : une prise et « ×3 »', () => {

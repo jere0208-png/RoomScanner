@@ -98,12 +98,6 @@ function monter() {
   act(() => {
     jest.advanceTimersByTime(400);
   });
-  // Les calques du plan et les cotes 3D vivent derrière « Personnaliser les
-  // vues » (revue des « découvreurs ») : on les déplie pour lire leur état.
-  const deplier = t.root.findAll(
-    (n) => n.props.accessibilityLabel === 'Personnaliser les vues' && typeof n.props.onPress === 'function',
-  )[0];
-  act(() => deplier.props.onPress());
   arbre = t;
   return t;
 }
@@ -133,22 +127,14 @@ describe('les options cochées à l’ouverture de l’export', () => {
   /*
     LES MÊMES DÉFAUTS, DITS AUTREMENT — la grille d'icônes est devenue une
     carte par feuille (relevé du patron : « tous ces boutons ne sont pas
-    ludiques, on ne comprend pas leur intérêt ») : « Cotes 2D » est le
-    calque Cotes du plan, « Élévations » et « Cotes Élec » sont les murs de
-    face — tous les murs.
+    ludiques, on ne comprend pas leur intérêt »). Cotes, meubles et surfaces
+    n'ont plus de case ici (choix du patron : alléger) : voir plus bas.
   */
-  // « Surfaces » est cochée : un dossier sans un nom de pièce ni un mètre
-  // carré ne sert à personne (correctif de l'audit).
   // Revue « Karim » : l'électricien imprime son plafond et ses schémas —
   // cochés pour lui, plus à recocher à chaque dossier. (Le plan des gaines
   // aussi, quand ce plan a un tirage à montrer.)
-  const COCHEES = ['Page de garde', 'Vues 3D', 'Métré', 'Cotes', 'Meubles', 'Surfaces', 'Murs de face', 'Tous les murs', 'Plafond', 'Schémas'];
-  const DECOCHEES = [
-    'Cotes sur la 3D',
-    'Menuiseries en couleur',
-    'Couleurs relevées',
-    'Murs équipés',
-  ];
+  const COCHEES = ['Page de garde', 'Vues 3D', 'Métré', 'Murs de face', 'Tous les murs', 'Schémas'];
+  const DECOCHEES = ['Murs équipés'];
 
   it('coche celles du dossier ordinaire', () => {
     const o = options(monter());
@@ -164,7 +150,7 @@ describe('les options cochées à l’ouverture de l’export', () => {
       expect({ [nom]: o.get(nom) }).toEqual({ [nom]: false });
     }
     // Et l'on a bien vu des réglages éteints : le banc n'est pas vide.
-    expect(DECOCHEES.filter((n) => o.has(n)).length).toBeGreaterThanOrEqual(3);
+    expect(DECOCHEES.filter((n) => o.has(n)).length).toBeGreaterThanOrEqual(1);
   });
 
   /*
@@ -205,7 +191,7 @@ describe('les murs de face, selon qui exporte', () => {
     // « découvreurs ») — sa liste d'achats lui suffit.
     expect(o.get('Métré')).toBe(false);
     // Le reste du dossier ordinaire, lui, reste coché.
-    for (const nom of ['Vues 3D', 'Cotes', 'Meubles', 'Surfaces']) {
+    for (const nom of ['Page de garde', 'Vues 3D']) {
       expect({ [nom]: o.get(nom) }).toEqual({ [nom]: true });
     }
   });

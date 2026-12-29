@@ -120,3 +120,18 @@ describe('retirer un mur', () => {
     expect(st().openings).toHaveLength(avant.baies);
   });
 });
+
+describe('le télémètre laser', () => {
+  it.each([false, true])('n’est proposé qu’en mode Électricité (%s)', (modeElec) => {
+    useUsage.setState({ modeElec });
+    const t = monter();
+    act(() => bouton(t, 'Édition').props.onPress());
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    const edition = t.root.findAll((n) => typeof n.props?.onSelectWall === 'function')[0];
+    act(() => edition.props.onSelectWall(st().walls[0].id));
+    expect(bouton(t, 'Mesures')).toBeDefined();
+    expect(!!bouton(t, 'Laser')).toBe(modeElec);
+  });
+});

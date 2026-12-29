@@ -2,9 +2,8 @@
  * L'ÉCRAN D'EXPORT PDF, ÉPURÉ — revue des « découvreurs ».
  *
  *   — Un second éditeur de calques (Cotes, Meubles, Surfaces, « Recadrer »,
- *     « + Un autre angle ») encombrait l'écran : il se replie derrière
- *     « Personnaliser les vues ». D'abord les feuilles, ce qu'elles
- *     contiennent, et le bouton. Rien n'est retiré.
+ *     « + Un autre angle ») encombrait l'écran : replié, puis RETIRÉ avec
+ *     l'accord du patron. Les feuilles, ce qu'elles contiennent, le bouton.
  *   — Le métré détaillé, feuille technique, n'est plus coché d'office pour
  *     le particulier (il l'est pour l'électricien).
  *   — « Ce qu'il faut acheter » renvoyait aux réglages de « Travaux », un
@@ -28,6 +27,7 @@ import { Iso3DView } from '../src/components/Iso3DView';
 import { useAccountStore } from '../src/store/accountStore';
 import { useReglagesExport } from '../src/store/reglagesExport';
 import { useScanStore } from '../src/store/scanStore';
+import * as pdf from '../src/export/pdf';
 import { useUsage } from '../src/store/usage';
 import { light } from '../src/theme';
 import {
@@ -52,11 +52,11 @@ afterEach(() => {
   act(() => useAccountStore.setState({ pro: false } as never));
 });
 
-function monter(modeElec: boolean) {
+function monter(modeElec: boolean, choix: Record<string, boolean> = {}) {
   useUsage.setState({ charge: true, modeElec, choisi: true });
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
-    useReglagesExport.setState({ choix: {} });
+    useReglagesExport.setState({ choix });
     useScanStore.setState({
       screen: 'export',
       scanName: 'Chantier test',
@@ -86,7 +86,7 @@ const textes = (t: TestRenderer.ReactTestRenderer) =>
 const interrupteur = (t: TestRenderer.ReactTestRenderer, label: string) =>
   t.root.findAllByType(Switch).find((s) => s.props.accessibilityLabel === label);
 
-describe('les réglages fins des vues, repliés', () => {
+describe('les réglages fins des vues, retirés', () => {
   const REGLAGES_FINS = ['Cotes', 'Meubles', 'Surfaces', 'Remettre les cadrages à zéro', 'Ajouter une perspective', 'Cotes sur la 3D'];
 
   it('à l’ouverture : les feuilles et le bouton, pas l’éditeur', () => {
@@ -101,18 +101,36 @@ describe('les réglages fins des vues, repliés', () => {
     expect(bouton(t, 'Débloquer le PDF')).toBeDefined();
   });
 
-  it('« Personnaliser les vues » les rend toutes : rien n’a été retiré', () => {
-    const t = monter(false);
-    const deplier = bouton(t, 'Personnaliser les vues');
-    expect(deplier.props.accessibilityState).toEqual({ expanded: false });
-    act(() => deplier.props.onPress());
-    for (const l of REGLAGES_FINS) expect({ [l]: !!bouton(t, l) }).toEqual({ [l]: true });
-    expect(t.root.findAllByType(Iso3DView)).toHaveLength(1);
-    expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Aperçu du plan').length).toBeGreaterThan(0);
-    expect(bouton(t, 'Personnaliser les vues').props.accessibilityState).toEqual({ expanded: true });
-    // Une perspective de plus se règle toujours, et part au dossier.
-    act(() => bouton(t, 'Ajouter une perspective').props.onPress());
-    expect(t.root.findAllByType(Iso3DView)).toHaveLength(2);
+  /** Ce que l'écran remet au PDF : ses données, puis ses options. */
+  const remis = (elec: boolean, plan: object = {}, choix: Record<string, boolean> = {}) => {
+    const spy = jest.spyOn(pdf, 'sommaireDuDossier');
+    act(() => useScanStore.setState(plan as never));
+    const t = monter(elec, choix);
+    const [donnees, , options] = spy.mock.calls[spy.mock.calls.length - 1] as unknown as [
+      { objects: unknown[] },
+      unknown,
+      { measures2D: boolean; ceiling?: unknown[]; views: unknown[] },
+    ];
+    spy.mockRestore();
+    // Démonté tout de suite : laissé ouvert, l'écran bâtirait son PDF après le banc.
+    act(() => t.unmount());
+    arbre = null;
+    return { donnees, options };
+  };
+
+  it('un ancien « Cotes » ou « Plafond » décoché ne prive plus le dossier : sa case n’existe plus', () => {
+    const anciens = { 'elec.cotes2D': false, 'grandPublic.cotes2D': false, 'elec.plafond': false };
+    expect(remis(false, {}, anciens).options.measures2D).toBe(true);
+    const elec = remis(true, {}, anciens).options;
+    expect(elec.measures2D).toBe(true);
+    expect(elec.ceiling).toBeDefined();
+    expect(elec.views).toHaveLength(1);
+  });
+
+  it('les meubles éteints sur le plan ne reviennent pas au dossier', () => {
+    expect(remis(false, { showFurniture: true }).donnees.objects.length).toBeGreaterThan(0);
+    expect(remis(false, { showFurniture: false }).donnees.objects).toHaveLength(0);
+    useScanStore.setState({ showFurniture: true });
   });
 });
 
