@@ -122,7 +122,8 @@ describe('sur l’accueil', () => {
     expect(tuile.findAll((n) => n.props.testID === 'cadenas-scan').length).toBeGreaterThan(0);
     expect(tuile.findAll((n) => n.props.testID === 'fleche-tuile')).toHaveLength(0);
     const vu = tuile.findAllByType(Text).map((n) => [].concat(n.props.children ?? []).join(''));
-    expect(vu).toContain('Indisponible');
+    // Le cadenas et la phrase le disent ; le mot en plus faisait déborder la tuile.
+    expect(vu).not.toContain('Indisponible');
     expect(vu).toContain(PHRASE_LIDAR);
   });
 

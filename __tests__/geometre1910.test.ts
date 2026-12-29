@@ -176,7 +176,7 @@ describe('6. une surface s’écrit partout de la même façon', () => {
   });
 
   it('la bibliothèque dit deux décimales, comme le dossier', () => {
-    expect(resumeDuScan({ pieces: 1, murs: 4, objets: 0, surface: { area: 45.8, exact: true } as never })).toContain('45,80 m²');
+    expect(resumeDuScan({ pieces: 1, murs: 4, surface: { area: 45.8, exact: true } as never })).toContain('45,80 m²');
   });
 
   it('l’écran, le PDF et le DXF passent par la même fonction', () => {

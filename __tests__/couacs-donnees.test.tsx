@@ -153,7 +153,7 @@ describe('ouvrir un plan depuis la bibliothèque', () => {
     try {
       act(() => ligne(tree, 'Chantier Dupont')!.props.onPress());
       const question = useAlerte.getState().courante;
-      expect(question?.titre).toBe('Un relevé interrompu vous attend');
+      expect(question?.titre).toBe('Un plan en cours vous attend');
       // Rien n'est ouvert tant qu'on n'a pas choisi.
       expect(st().currentSaveId).toBeNull();
       expect(st().brouillon).not.toBeNull();

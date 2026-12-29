@@ -56,34 +56,22 @@ describe('l’accord au singulier', () => {
 });
 
 describe('le resume d’un scan dans la bibliotheque', () => {
-  it('accorde tout ce qu’il compte', () => {
-    expect(
-      resumeDuScan({ pieces: 1, murs: 1, objets: 1, surface: null }),
-    ).toBe('1 mur · 1 objet');
+  it('compte les murs quand il n’y a rien d’autre à dire, et les accorde', () => {
+    expect(resumeDuScan({ pieces: 1, murs: 1, surface: null })).toBe('1 mur');
+    expect(resumeDuScan({ pieces: 1, murs: 4, surface: null })).toBe('4 murs');
   });
 
-  it('ne dit le nombre de pieces que s’il y en a plusieurs', () => {
-    // Une piece unique, c'est le cas normal : le dire n'apprend rien.
-    const seule = resumeDuScan({ pieces: 1, murs: 4, objets: 0, surface: null });
-    expect(seule).toBe('4 murs');
-    const deux = resumeDuScan({ pieces: 2, murs: 6, objets: 0, surface: null });
-    expect(deux).toContain('2 pièces');
-  });
-
-  it('tait ce qu’il n’a pas', () => {
-    // Pas de meuble releve : « 0 objet » remplirait la ligne pour rien.
-    expect(resumeDuScan({ pieces: 1, murs: 4, objets: 0, surface: null })).not.toContain(
-      'objet',
-    );
+  it('ne dit que les pièces et la surface, sur une ligne', () => {
+    expect(resumeDuScan({ pieces: 5, murs: 16, surface: { area: 45.82, exact: true } })).toBe('5 pièces · 45,82 m²');
   });
 
   it('porte la surface quand elle est connue, et son « environ »', () => {
     // Au centième, comme le plan et le dossier (revue du géomètre, `frM2`).
     expect(
-      resumeDuScan({ pieces: 1, murs: 4, objets: 0, surface: { area: 9.75, exact: true } }),
+      resumeDuScan({ pieces: 1, murs: 4, surface: { area: 9.75, exact: true } }),
     ).toContain('9,75 m²');
     expect(
-      resumeDuScan({ pieces: 1, murs: 4, objets: 0, surface: { area: 9.75, exact: false } }),
+      resumeDuScan({ pieces: 1, murs: 4, surface: { area: 9.75, exact: false } }),
     ).toContain('≈ 9,75 m²');
   });
 });

@@ -40,9 +40,8 @@ it('montre le rez-de-chaussée seul, et dit « 2 niveaux »', () => {
     t = TestRenderer.create(<PlanThumb scan={scan as never} c={lightPalette} />);
   });
   const textes = t.root.findAllByType(SvgText).map((n) => [n.props.children].flat().join(''));
-  expect(textes).toContain('2 niveaux');
-  expect(textes).toContain('Chambre');
-  expect(textes).not.toContain('Chambre 2');
+  // Pas de nom de pièce : à cette taille, ils ne se lisaient pas.
+  expect(textes).toEqual(['2 niveaux']);
   expect(t.root.findAllByType(Line)).toHaveLength(4);
   act(() => t.unmount());
 });

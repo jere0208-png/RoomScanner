@@ -107,7 +107,7 @@ export function salutation(heure = new Date().getHours()): string {
  * d'une ligne, sous un salut d'une ligne.
  */
 export function questionDuJour(x: { brouillon: boolean; plans: number }): string {
-  if (x.brouillon) return 'Un plan en cours vous attend.';
+  if (x.brouillon) return 'On le termine ?';
   if (x.plans === 0) return 'Prêt pour un premier plan ?';
   return 'Que mesure-t-on aujourd’hui ?';
 }
@@ -143,13 +143,11 @@ const ECART = 12;
  * Un plan en cours, au-dessus, lui en reprend un peu : la page ne défile pas.
  */
 export function hauteursDesTuiles(ecran: number, brouillon = false): { haute: number; basse: number } {
-  const colonne = Math.max(HAUTE + BASSE + ECART, Math.min(440, ecran * 0.48 - (brouillon ? 44 : 0)));
+  const colonne = Math.max(HAUTE + BASSE + ECART, Math.min(440, ecran * 0.48 - (brouillon ? 12 : 0)));
   const haute = Math.round((colonne - ECART + HAUTE - BASSE) / 2);
   return { haute, basse: haute - (HAUTE - BASSE) };
 }
 const MOYEU = 56;
-/** Au-delà, le dessin touche les deux bords de la tuile. */
-const HAUTEUR_DESSIN_MAX = 88;
 /**
  * Au-delà de ce grossissement du texte (réglage « Taille du texte » d'iOS),
  * deux tuiles côte à côte ne laissent plus qu'un mot par ligne : le
@@ -378,7 +376,6 @@ export function HomeScreen() {
         c={c}
         fond={c.surfaceSunken}
         hauteur={hauteur}
-        basse={basse}
         dessin="scan"
         trait={c.lineStrong}
         titre="Scanner"
@@ -399,7 +396,6 @@ export function HomeScreen() {
         c={c}
         fond={teintes.scan}
         hauteur={hauteur}
-        basse={basse}
         dessin="scan"
         trait={traits.scan}
         titre="Scanner"
@@ -421,7 +417,6 @@ export function HomeScreen() {
       c={c}
       fond={teintes.dessin}
       hauteur={hauteur}
-      basse={basse}
       dessin="dessin"
       trait={traits.dessin}
       titre="Dessiner"
@@ -437,7 +432,6 @@ export function HomeScreen() {
       c={c}
       fond={teintes.exemple}
       hauteur={hauteur}
-      basse={basse}
       dessin="exemple"
       trait={traits.exemple}
       titre="Exemple"
@@ -455,7 +449,6 @@ export function HomeScreen() {
       c={c}
       fond={teintes.plans}
       hauteur={hauteur}
-      basse={basse}
       dessin="plans"
       trait={traits.plans}
       titre="Mes plans"
@@ -559,7 +552,7 @@ export function HomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Jeter le plan en cours"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 16 }}
+                hitSlop={{ top: 14, bottom: 15, left: 16, right: 24 }}
                 style={styles.jeterBloc}
                 onPress={jeterLeBrouillon}>
                 <Text style={styles.jeter}>Jeter</Text>
@@ -636,7 +629,6 @@ function Tuile({
   c,
   fond,
   hauteur,
-  basse,
   dessin,
   trait,
   titre,
@@ -651,8 +643,6 @@ function Tuile({
   fond: string;
   /** La hauteur MINIMALE : le texte peut la faire grandir. */
   hauteur: number;
-  /** La hauteur d'une tuile basse : elle règle la taille des dessins. */
-  basse: number;
   dessin: CleDessin;
   trait: string;
   titre: string;
@@ -669,8 +659,12 @@ function Tuile({
   const appui = useRef(new Animated.Value(1)).current;
   const vers = (v: number) =>
     Animated.spring(appui, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
-  // Les quatre dessins ont la même taille : celle que laisse une tuile basse, ses marges et son texte ôtés.
-  const place = Math.max(30, Math.min(HAUTEUR_DESSIN_MAX, basse - 32 - 52));
+  // Chaque dessin remplit SA tuile, marges et texte ôtés : réglés sur la tuile
+  // basse, ils laissaient un trou dans les deux hautes.
+  const { width, fontScale } = useWindowDimensions();
+  const utile = (width - 40 - ECART) / 2 - 32 - (eteinte ? 32 : 0);
+  const texte = (eteinte ? 58 : 42) * fontScale + (eteinte ? 8 : 0);
+  const place = fontScale > GRAND_TEXTE ? 42 : Math.max(30, Math.min(utile * 0.75, hauteur - 44 - texte));
   return (
     <Pressable
       accessibilityRole="button"
@@ -691,14 +685,13 @@ function Tuile({
           { backgroundColor: fond, minHeight: hauteur, transform: [{ scale: appui }] },
           eteinte && styles.tuileEteinte,
         ]}>
-        <View style={styles.tuileHaut}>
+        <View style={[styles.tuileHaut, eteinte && styles.tuileHautEteint]}>
           <DessinTuile quoi={dessin} trait={trait} hauteur={place} />
           {eteinte && (
             <View style={styles.cadenas} testID="cadenas-scan">
               <Svg width={11} height={11} viewBox="0 0 24 24">
                 <Path d={CADENAS} fill={c.inkSoft} fillRule="evenodd" />
               </Svg>
-              <Text style={styles.cadenasMot}>Indisponible</Text>
             </View>
           )}
         </View>
@@ -790,16 +783,19 @@ const getStyles = themedStyles((c: Palette) => {
     tuileTitreEteint: { color: c.inkSoft },
     tuileBas: { marginTop: 10 },
     cadenas: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      width: 24,
       height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
       borderRadius: 12,
       backgroundColor: c.surface,
     },
-    cadenasMot: { color: c.inkSoft, fontSize: 12, fontWeight: '600' },
-    tuileHaut: { alignItems: 'flex-start', gap: 10 },
+    tuileHaut: { alignItems: 'flex-start' },
+    // Il descend un peu : le logo mordait le coin du viseur.
+    tuileHautEteint: { paddingTop: 8 },
     tuileTitre: { color: c.ink, fontSize: 20, lineHeight: 24, fontWeight: '700', letterSpacing: -0.5 },
     tuileSous: { color: c.inkSoft, fontSize: 13, fontWeight: '500', marginTop: 2 },
     /* Le moyeu se pose au croisement des deux coupes — la moyenne des deux
@@ -847,7 +843,7 @@ const getStyles = themedStyles((c: Palette) => {
       backgroundColor: c.blue,
       borderRadius: radius.pill,
       paddingHorizontal: 18,
-      minHeight: 40,
+      minHeight: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },

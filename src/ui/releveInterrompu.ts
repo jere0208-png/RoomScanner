@@ -24,7 +24,7 @@ export function sansPerdreLeReleve(suite: () => void, quoi: string, geste: strin
     return;
   }
   alerte(
-    'Un relevé interrompu vous attend',
+    'Un plan en cours vous attend',
     `${quoi} le remplacera. Vous pouvez aussi le reprendre là où il en était.`,
     [
       { label: 'Annuler' },

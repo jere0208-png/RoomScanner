@@ -49,7 +49,7 @@ import {
   type PromptData,
 } from '../components/Sheet';
 import { MoreDots } from '../components/MoreDots';
-import { resumeDuScan } from '../ui/mots';
+import { pluriel, resumeDuScan } from '../ui/mots';
 
 /**
  * Le dessin de l'état vide.
@@ -177,20 +177,9 @@ function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>): Set<st
   return out;
 }
 
-/** Ce qu'un scan raconte en une ligne : pièces, murs, surface, objets. */
-function ligneDetails(
-  item: SavedScan,
-  parts: ReturnType<typeof roomParts>,
-): string {
-  const total = totalArea(parts);
-  // Un seul endroit sait accorder — celui-ci écrivait « 1 objets ». Voir
-  // `src/ui/mots.ts`.
-  return resumeDuScan({
-    pieces: parts.length,
-    murs: item.walls.length,
-    objets: item.objects.length,
-    surface: total,
-  });
+/** Ce qu'un plan raconte en une ligne : `src/ui/mots.ts` sait l'accorder. */
+function ligneDetails(item: SavedScan, parts: ReturnType<typeof roomParts>): string {
+  return resumeDuScan({ pieces: parts.length, murs: item.walls.length, surface: totalArea(parts) });
 }
 
 /**
@@ -361,22 +350,6 @@ export const PlanThumb = React.memo(function PlanThumb({ scan, c }: { scan: Save
           strokeLinecap="butt"
         />
       ))}
-      {parts.map((part) => {
-        const nom = scan.rooms.find((r) => r.id === part.roomId)?.name ?? '';
-        if (!nom || !part.surface) return null;
-        return (
-          <SvgText
-            key={`n${part.roomId}`}
-            x={px(part.labelAt.x)}
-            y={py(part.labelAt.z) + 2}
-            fill={c.inkSoft}
-            fontSize={6}
-            fontWeight="700"
-            textAnchor="middle">
-            {nom.length > 9 ? `${nom.slice(0, 8)}…` : nom}
-          </SvgText>
-        );
-      })}
       {niveaux > 1 && (
         <G>
           <Rect x={THUMB_W - 46} y={3} width={43} height={12} rx={6} fill={c.blue} />
@@ -820,6 +793,7 @@ const ScanRow = React.memo(function ScanRow({
         <TouchableOpacity
           style={styles.more}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+          accessibilityRole="button"
           accessibilityLabel={`Options de ${item.name}`}
           onPress={onMenu}>
           <MoreDots size={20} color={palette.inkSoft} />
@@ -1510,6 +1484,11 @@ export function LibraryScreen() {
   };
 
   const vide = saves.length === 0 && folders.length === 0;
+  // Une recherche qui ne trouve aucun plan ne garde que les dossiers de ce nom :
+  // les autres repoussaient sa réponse sous le clavier d'un petit iPhone.
+  const cherche = queteDifferee.trim().toLowerCase();
+  const dossiersVus =
+    cherche && liste.length === 0 ? folders.filter((f) => f.name.toLowerCase().includes(cherche)) : folders;
 
   return (
     /*
@@ -1533,7 +1512,7 @@ export function LibraryScreen() {
         qu'elle écoute. La mise en page reste où elle a toujours été.
       */
       style={styles.enveloppe}>
-    <View style={styles.container} {...pan.panHandlers}>
+    <View style={[styles.container, { paddingTop: marges.top + 12 }]} {...pan.panHandlers}>
       <View
         style={[styles.headerRow, over === RACINE && styles.headerRowOver]}
         collapsable={false}
@@ -1549,6 +1528,7 @@ export function LibraryScreen() {
           // Le chevron était un caractère, et c'est lui qui nommait le
           // bouton pour un lecteur d'écran. Devenu tracé, il ne dit plus
           // rien : le nom s'écrit.
+          accessibilityRole="button"
           accessibilityLabel="Retour"
           onPress={() => (dossierOuvert ? setInside(null) : setScreen('home'))}>
           <BackChevron color={palette.ink} />
@@ -1563,13 +1543,17 @@ export function LibraryScreen() {
           dossier qu'on vient d'ouvrir. C'est le bouton de l'accueil qui
           demandait ce centrage, et lui seul.
         */}
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
           {/* « Mes plans » : le même nom que sur l'accueil qui y mène. */}
           {dossierOuvert ? dossierOuvert.name : 'Mes plans'}
         </Text>
-        <View style={styles.countPill}>
-          <Text style={styles.countText}>{liste.length}</Text>
-        </View>
+        {/* Rien à compter ni à ranger tant qu'il n'y a rien : le « + » s'y
+            lisait comme « nouveau plan ». */}
+        {!vide && (
+          <View style={styles.countPill} accessible accessibilityLabel={pluriel(liste.length, 'plan')}>
+            <Text style={styles.countText}>{liste.length}</Text>
+          </View>
+        )}
         {/*
           « NOUVEAU DOSSIER » VIT DANS LA BARRE, À DROITE — plus en bouton
           flottant. Relevé du patron : « un style plus "Apple like" ». Le
@@ -1578,8 +1562,9 @@ export function LibraryScreen() {
           haut à droite de sa barre — Notes, Rappels, Fichiers. Un disque de
           verre, jumeau du retour, le « + » à l'encre de la maison.
         */}
-        {!dossierOuvert && (
+        {!dossierOuvert && !vide && (
           <TouchableOpacity
+            accessibilityRole="button"
             style={styles.ajouter}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Nouveau dossier"
@@ -1674,7 +1659,9 @@ export function LibraryScreen() {
           <TouchableOpacity
             style={styles.triBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
             accessibilityLabel={`Trier par ${LIBELLE_DU_TRI[TRI_SUIVANT[tri]].dit}`}
+            accessibilityValue={{ text: LIBELLE_DU_TRI[tri].court }}
             onPress={() => setTri(TRI_SUIVANT[tri])}>
             <Text style={styles.triText}>{LIBELLE_DU_TRI[tri].court}</Text>
           </TouchableOpacity>
@@ -1726,7 +1713,7 @@ export function LibraryScreen() {
       )}
 
       {dragId !== null && (
-        <View style={styles.dragHint}>
+        <View style={[styles.dragHint, { top: marges.top + 58 }]}>
           <Text style={styles.dragHintText}>
             {over
               ? dossierOuvert
@@ -1754,8 +1741,7 @@ export function LibraryScreen() {
             faire.
           */}
           <Text style={styles.emptyText}>
-            Scannez une pièce, ou tracez-la du doigt depuis l'accueil : chaque
-            plan enregistré apparaîtra ici.
+            Scannez ou dessinez votre logement : vos plans se rangeront ici.
           </Text>
           <TouchableOpacity
             style={styles.primaryButton}
@@ -1777,6 +1763,7 @@ export function LibraryScreen() {
           initialNumToRender={10}
           maxToRenderPerBatch={8}
           windowSize={7}
+          style={styles.liste}
           contentContainerStyle={styles.list}
           // Pendant qu'on tient un scan, la liste ne défile pas : les deux
           // gestes sont le même mouvement du doigt.
@@ -1786,9 +1773,9 @@ export function LibraryScreen() {
               {/* Les dossiers d'abord, en grandes icônes : c'est le rangement,
                   il précède ce qui est rangé, et une icône se vise bien mieux
                   qu'une ligne quand on lui amène quelque chose. */}
-              {!dossierOuvert && folders.length > 0 && (
+              {!dossierOuvert && dossiersVus.length > 0 && (
                 <View style={styles.grid}>
-                  {folders.map((f) => (
+                  {dossiersVus.map((f) => (
                     <FolderTile
                       key={f.id}
                       folder={f}
@@ -1812,7 +1799,11 @@ export function LibraryScreen() {
                 <View style={styles.emptyFolderBox}>
                   <EmptyPlanArt c={palette} />
                   <Text style={styles.emptyFolder}>
-                    {dossierOuvert
+                    {/* La recherche d'abord : elle porte sur toute la
+                        bibliothèque, dossiers compris. */}
+                    {queteDifferee.trim()
+                      ? 'Aucun plan ne correspond.'
+                      : dossierOuvert
                       ? 'Ce dossier est vide. Revenez en arrière et amenez-y un plan.'
                       : 'Tous vos plans sont rangés dans des dossiers.'}
                   </Text>
@@ -1902,8 +1893,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.bg,
-    paddingTop: 58,
-    paddingHorizontal: 18,
+    // Le haut suit la zone sûre de l'appareil (voir le rendu), comme à l'accueil :
+    // les deux en-têtes tombent à la même hauteur.
+    paddingHorizontal: 20,
   },
   // Le titre respire, et la pastille de comptage d'un dossier a la place
   // de dépasser : posée à −2 du haut de son icône, elle passait sous le
@@ -1944,9 +1936,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   triText: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
   rowClient: { color: c.blue, fontSize: 12, fontWeight: '700', marginTop: 1 },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2019,9 +2011,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   dragHint: {
     position: 'absolute',
-    top: 104,
-    left: 18,
-    right: 18,
+    left: 20,
+    right: 20,
     zIndex: 20,
     backgroundColor: c.blue,
     borderRadius: radius.pill,
@@ -2032,7 +2023,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   dragHintText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   // Plus de bouton flottant à dégager en bas : la liste respire, sans plus.
-  list: { paddingTop: 6, paddingBottom: 40 },
+  // Elle va d'un bord à l'autre et rend la marge à son contenu : l'ombre des
+  // cartes était tranchée net à gauche et à droite.
+  liste: { marginHorizontal: -20 },
+  list: { paddingTop: 6, paddingBottom: 40, paddingHorizontal: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4, marginBottom: 20 },
   tile: { width: '33.33%', alignItems: 'center', marginBottom: 18 },
   tileTouch: { alignItems: 'center', width: 96 },
@@ -2121,7 +2115,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* La ligne glissante porte l'écart : la corbeille s'arrête à la ligne. */
   rowGlissante: { marginBottom: 10, borderRadius: radius.md + 2 },
   rowDansGlissante: { marginBottom: 0 },
-  rowDetails: { color: c.inkSoft, fontSize: 13, marginTop: 4, fontWeight: '600' },
+  rowDetails: { color: c.inkSoft, fontSize: 13, marginTop: 4, fontWeight: '500' },
   headerRowOver: {
     backgroundColor: c.surfaceSunken,
     borderRadius: radius.md,
@@ -2135,9 +2129,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   ajouter: {
     backgroundColor: c.surface,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     marginLeft: 'auto',
     alignItems: 'center',
     justifyContent: 'center',

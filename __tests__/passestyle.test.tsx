@@ -143,26 +143,11 @@ describe('2 — du blanc net sur les pages claires', () => {
   });
 
   it('les quatre tuiles de l’accueil parlent la même langue', () => {
-    /*
-      Relevé du patron : « les icônes des quatre cadres ne sont pas très
-      cohérentes ; un cadre de scan pour le scan, un “?” pour le tutoriel
-      vidéo, une maison pour l'exemple ; le crayon reste bon ». Quatre pleins
-      du même jeu (Solar Bold), chacun creusé de son geste.
-    */
+    // Quatre dessins au trait, d'une même main (`DessinTuile`), à la place
+    // des pastilles : relevé du patron, « quelque chose de mieux construit ».
     const accueil = lire('src/screens/HomeScreen.tsx');
-    const icones = [...accueil.matchAll(/icone=\{SOLAIRES\.(\w+)\}/g)].map((m) => m[1]);
-    // La bulle « ? » a cédé sa tuile à la lecture d'un plan papier : une feuille.
-    expect(new Set(icones)).toEqual(new Set(['scanner', 'maison', 'crayon', 'planPapier']));
-    const jeu = lire('src/ui/solaires.ts');
-    for (const [cle, nom] of [
-      ['scanner', 'scanner-bold'],
-      ['planPapier', 'document-text-bold'],
-      ['maison', 'home-2-bold'],
-    ]) {
-      expect(jeu).toContain(`/** solar:${nom} */\n  ${cle}:`);
-    }
-    // Et le générateur les connaît : la prochaine génération ne les perdra pas.
-    expect(lire('tools/gen-solaires.mjs')).toContain("scanner: ['scanner-bold'],");
+    const dessins = [...accueil.matchAll(/ dessin="(\w+)"/g)].map((m) => m[1]);
+    expect(new Set(dessins)).toEqual(new Set(['scan', 'dessin', 'exemple', 'plans']));
   });
 
   it('« Terminer » porte lui-même sa pilule : ce qu’on voit est ce qu’on touche', () => {
@@ -201,7 +186,7 @@ describe('3 — des graisses d’Apple', () => {
 describe('la bibliothèque n’a plus de bouton flottant', () => {
   beforeEach(() => {
     act(() =>
-      useScanStore.setState({ screen: 'library', saves: [], folders: [], currentSaveId: null }),
+      useScanStore.setState({ screen: 'library', saves: [], folders: [{ id: 'f', name: 'Chantier' }] as never, currentSaveId: null }),
     );
   });
 

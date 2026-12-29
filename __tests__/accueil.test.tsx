@@ -165,7 +165,7 @@ describe('qui et quand', () => {
 
   // Revue des découvreurs : des questions plus courtes, en sous-titre d'une ligne.
   it('pose la question qui va avec ce qu’on a — le plan en danger d’abord', () => {
-    expect(questionDuJour({ brouillon: true, plans: 4 })).toBe('Un plan en cours vous attend.');
+    expect(questionDuJour({ brouillon: true, plans: 4 })).toBe('On le termine ?');
     expect(questionDuJour({ brouillon: false, plans: 0 })).toBe('Prêt pour un premier plan ?');
     expect(questionDuJour({ brouillon: false, plans: 3 })).toBe('Que mesure-t-on aujourd’hui ?');
   });
@@ -428,7 +428,7 @@ describe('vos plans', () => {
     const t = monter();
     const vu = textes(t);
     expect(vu.indexOf('Plan en cours')).toBeLessThan(vu.indexOf('Scanner'));
-    expect(vu).toContain('Un plan en cours vous attend.');
+    expect(vu).toContain('On le termine ?');
   });
 });
 
@@ -532,11 +532,15 @@ describe('les quatre tuiles', () => {
   const svgDe = (n: TestRenderer.ReactTestInstance) =>
     n.findAll((x) => typeof x.props?.width === 'number' && typeof x.props?.viewBox === 'string')[0];
 
-  it('chaque tuile porte son dessin, tous de la même taille', () => {
+  it('chaque tuile porte son dessin, à la taille de la tuile et du même trait', () => {
     const dessins = monter().root.findAllByType(DessinTuile);
     expect(dessins.map((d) => d.props.quoi).sort()).toEqual(['dessin', 'exemple', 'plans', 'scan']);
-    expect(new Set(dessins.map((d) => d.props.hauteur)).size).toBe(1);
-    expect(dessins[0].props.hauteur).toBeGreaterThanOrEqual(30);
+    const h = Object.fromEntries(dessins.map((d) => [d.props.quoi, d.props.hauteur]));
+    // Le moulinet : Scanner et Mes plans sont hautes, les deux autres basses.
+    expect(h.scan).toBe(h.plans);
+    expect(h.dessin).toBe(h.exemple);
+    expect(h.scan).toBeGreaterThanOrEqual(h.dessin);
+    for (const d of dessins) expect((d.findByType(Path).props.strokeWidth * d.props.hauteur) / 72).toBeCloseTo(2.4, 6);
   });
 
   it('chaque nom tient sur une seule ligne', () => {

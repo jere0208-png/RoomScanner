@@ -30,27 +30,20 @@ export interface SurfaceResumee {
 }
 
 /**
- * LA LIGNE DE RÉSUMÉ D'UN RELEVÉ — ce qu'on lit sans ouvrir le plan.
+ * LA LIGNE DE RÉSUMÉ D'UN RELEVÉ — ses pièces et sa surface, comme l'en-tête
+ * du plan ouvert.
  *
- * Elle ne dit QUE ce qu'il y a : pas de « 0 objet » pour remplir, pas de
- * « 1 pièce » qui n'apprend rien puisque c'est le cas normal. Ce qui manque
- * se voit à l'absence, et une ligne courte se lit d'un coup d'œil dans une
- * liste de trente relevés.
+ * « 5 pièces · 16 murs · 45,82 m² · 26 objets » passait sur deux lignes à
+ * toutes les tailles d'écran, sans aider à reconnaître un plan. « 1 pièce »
+ * n'apprend rien : c'est le cas normal. Les murs ne se comptent que lorsqu'il
+ * n'y a rien d'autre à dire.
  */
-export function resumeDuScan(x: {
-  pieces: number;
-  murs: number;
-  objets: number;
-  surface: SurfaceResumee | null;
-}): string {
-  return [
+export function resumeDuScan(x: { pieces: number; murs: number; surface: SurfaceResumee | null }): string {
+  const dits = [
     ...(x.pieces > 1 ? [pluriel(x.pieces, 'pièce')] : []),
-    pluriel(x.murs, 'mur'),
-    ...(x.surface
-      ? [`${x.surface.exact ? '' : '≈ '}${frM2(x.surface.area)} m²`]
-      : []),
-    ...(x.objets > 0 ? [pluriel(x.objets, 'objet')] : []),
-  ].join(' · ');
+    ...(x.surface ? [`${x.surface.exact ? '' : '≈ '}${frM2(x.surface.area)} m²`] : []),
+  ];
+  return dits.length > 0 ? dits.join(' · ') : pluriel(x.murs, 'mur');
 }
 
 /**

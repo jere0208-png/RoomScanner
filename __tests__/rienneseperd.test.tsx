@@ -196,7 +196,7 @@ describe('le relevé interrompu, à l’accueil', () => {
       expect(st().screen).toBe('home');
       expect(st().brouillon).toBeTruthy();
       const q = useAlerte.getState().courante!;
-      expect(q.titre).toMatch(/relevé interrompu/i);
+      expect(q.titre).toMatch(/plan en cours/i);
       expect(q.actions!.map((a) => a.label)).toContain('Reprendre');
       // On confirme : le geste a lieu.
       const go = q.actions!.find((a) => a.danger)!;

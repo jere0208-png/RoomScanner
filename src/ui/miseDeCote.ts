@@ -66,8 +66,9 @@ export function etatDAttente(
     // Elles n'expirent plus (voir `purgerLesEchus`) : pas de compte à rebours.
     return {
       sorte: 'retouche',
-      titre: 'Modifications non enregistrées',
-      delai: 'Gardées à côté du plan',
+      // Les mots de l'accueil, qui tiennent sur la ligne d'un petit iPhone.
+      titre: 'À enregistrer',
+      delai: 'Modifications gardées',
       texte: 'Modifications non enregistrées · gardées à côté du plan',
     };
   }

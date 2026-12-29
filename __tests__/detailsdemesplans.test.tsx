@@ -46,5 +46,5 @@ const monter = (Ecran: React.ComponentType, saves: SavedScan[]) => {
 };
 it('« Mes plans » garde ses détails', () => {
   const vus = monter(LibraryScreen, [plan('a', 3)]).map((t) => t.mot).join(' | ');
-  expect(vus).toMatch(/5 pièces · \d+ murs · [\d,]+ m² · \d+ objets/);
+  expect(vus).toMatch(/5 pièces · [\d,]+ m²$/m);
 });

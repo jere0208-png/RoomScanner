@@ -160,7 +160,7 @@ describe('la bibliothèque vide', () => {
 
   it('parle des deux portes, pas seulement du scan', () => {
     const mots = dits(monterVide());
-    expect(mots).toMatch(/[Tt]racez|[Tt]racé/);
+    expect(mots).toMatch(/dessinez/);
     expect(mots).toMatch(/[Ss]can/);
   });
 

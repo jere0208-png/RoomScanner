@@ -321,12 +321,9 @@ describe('ce que la liste en dit', () => {
     jest.useRealTimers();
   });
 
-  it('l’accueil le dit aussi en deux lignes, sans couper le délai', () => {
+  it('l’accueil le compte sur la tuile « Mes plans »', () => {
     jest.useFakeTimers();
-    useScanStore.setState({
-      screen: 'home',
-      saves: [{ ...enregistre('N2'), supprimeLe: Date.now() + 11 * H + 52 * 60000 + 5000 }],
-    });
+    useScanStore.setState({ screen: 'home', saves: [{ ...enregistre('N2'), supprimeLe: Date.now() + 11 * H }] });
     const { HomeScreen } = require('../src/screens/HomeScreen');
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => {
@@ -335,10 +332,7 @@ describe('ce que la liste en dit', () => {
     act(() => {
       jest.advanceTimersByTime(1000);
     });
-    const textes = tree.root.findAllByType(Text);
-    const delai = textes.find((n) => n.props.children === 'Autosuppression dans 11 h 52');
-    expect(delai).toBeDefined();
-    expect(textes.some((n) => n.props.children === 'Non enregistré')).toBe(true);
+    expect(tree.root.findAllByType(Text).some((n) => n.props.children === '1 à enregistrer')).toBe(true);
     act(() => tree.unmount());
     jest.useRealTimers();
   });
