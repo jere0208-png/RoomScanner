@@ -44,12 +44,13 @@ import { GESTES, pluriel } from '../ui/mots';
 import { useModeDiagnostic } from '../diagnostic/mode';
 import { useScanStore, type ThemePref } from '../store/scanStore';
 import { ouvrirConfidentialite } from './ConfidentialiteScreen';
-import { ombreBouton, estSombre, radius, shadowCard, useTheme, type Palette } from '../theme';
+import { estSombre, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { ACCENTS } from '../ui/accents';
 import { ICONES } from '../ui/icone';
 import { alerte } from '../ui/alerte';
 import { haptic } from '../ui/haptic';
 import { signaler } from '../ui/panne';
+import { EnTetePage, RondBarre } from '../components/EnTetePage';
 
 /**
  * LES TROIS APPARENCES, DANS L'ORDRE DU DESIGN.
@@ -177,49 +178,28 @@ export function ProfilScreen() {
     <RetourGlisse
       onRetour={() => setScreen('home')}
       style={[s.fond, { paddingTop: insets.top }]}>
+      <EnTetePage titre="Profil" onRetour={() => setScreen('home')}>
+        {/*
+          LA PORTE VERS UN HUMAIN — relevé du patron : une icône de tchat
+          pour le service client. L'application n'avait aucun endroit où
+          dire quelque chose à son auteur ; elle en a un, et il est là où
+          l'on va déjà quand quelque chose cloche avec son compte.
+        */}
+        <RondBarre label={GESTES.aide} onPress={() => setSupport(true)}>
+          <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Path d={SOLAIRES.tchat} fill={c.ink} fillRule="evenodd" />
+          </Svg>
+        </RondBarre>
+        {/* Se déconnecter ou supprimer un compte qu'on n'a pas n'est
+            pas un geste : l'invité n'a pas ce menu. */}
+        {compte && (
+          <RondBarre label="Plus d’options" onPress={() => setMenu(true)}>
+            <MoreDots color={c.ink} size={20} />
+          </RondBarre>
+        )}
+      </EnTetePage>
       <ScrollView
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 32 }]}>
-        <View style={s.barre}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retour"
-            style={s.rondBarre}
-            hitSlop={10}
-            onPress={() => setScreen('home')}>
-            <BackChevron color={c.ink} />
-          </Pressable>
-          <Text style={s.titreBarre}>Profil</Text>
-          {/*
-            LA PORTE VERS UN HUMAIN — relevé du patron : une icône de tchat
-            pour le service client. L'application n'avait aucun endroit où
-            dire quelque chose à son auteur ; elle en a un, et il est là où
-            l'on va déjà quand quelque chose cloche avec son compte.
-          */}
-          <View style={s.barreDroite}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={GESTES.aide}
-              style={s.rondBarre}
-              hitSlop={10}
-              onPress={() => setSupport(true)}>
-              <Svg width={20} height={20} viewBox="0 0 24 24">
-                <Path d={SOLAIRES.tchat} fill={c.ink} fillRule="evenodd" />
-              </Svg>
-            </Pressable>
-            {/* Se déconnecter ou supprimer un compte qu'on n'a pas n'est
-                pas un geste : l'invité n'a pas ce menu. */}
-            {compte && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Plus d’options"
-                style={s.rondBarre}
-                hitSlop={10}
-                onPress={() => setMenu(true)}>
-                <MoreDots color={c.ink} size={20} />
-              </Pressable>
-            )}
-          </View>
-        </View>
 
         {/*
           L'IDENTITÉ EN TÊTE, ET RIEN QUI SE CLIQUE.
@@ -777,28 +757,7 @@ const CHAMPS_ENTREPRISE: { cle: keyof Entreprise; label: string; icone: keyof ty
 const themed = (c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
-    contenu: { paddingHorizontal: 22 },
-    barre: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: 8,
-      marginBottom: 18,
-    },
-    // Les deux ronds de la barre sont jumeaux : deux tailles inégales sur
-    // la même ligne se lisent comme un accident.
-    rondBarre: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...ombreBouton,
-    },
-    titreBarre: { color: c.ink, fontSize: 17, fontWeight: '700' },
-    // Deux ronds jumeaux à droite : le tchat, puis le menu.
-    barreDroite: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    contenu: { paddingHorizontal: 20 },
     /*
       L'ICÔNE EST LE DISQUE — relevé du patron : « refais l'avatar en bleu
       et le contour autour de l'icône, sans marge blanche ».

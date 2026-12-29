@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import {
   ActivityIndicator,
@@ -68,6 +67,8 @@ import type { CeilingFixture } from '../geometry/ceiling';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
 import { cheminVivant, phrasePhotosIntrouvables } from '../ui/photos';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EnTetePage } from '../components/EnTetePage';
 
 /**
  * LA VUE 3D DU DOSSIER : le trois-quarts d'ouverture. Son cadrage se réglait
@@ -125,6 +126,7 @@ export function ExportScreen() {
   const setShowTextures = useScanStore((s) => s.setShowTextures);
   const toutesLesPieces = useScanStore((s) => s.rooms);
   const c = useTheme();
+  const marges = useSafeAreaInsets();
 
 /**
  * Icônes des options d'export — le jeu « SOLAR BOLD », le même que la
@@ -927,7 +929,7 @@ const styles = getStyles(c);
       boutons jusqu'au bord, et une bande posée par-dessus leur volerait leurs
       vingt-quatre premiers points sans que rien ne l'explique.
     */
-    <RetourGlisse onRetour={() => setScreen('result')} style={styles.container}>
+    <RetourGlisse onRetour={() => setScreen('result')} style={[styles.container, { paddingTop: marges.top }]}>
       <Animated.View
         style={[
           styles.fadeWrap,
@@ -936,20 +938,8 @@ const styles = getStyles(c);
             transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
           },
         ]}>
-        <View style={styles.headerRow}>
-          {/* UN RETOUR QU'ON ATTRAPE — relevé du testeur « senior » : 38 points
-              sans rôle, en dessous des 44 d'Apple. La marge porte la cible
-              à 54 et VoiceOver l'annonce comme un bouton. */}
-          <TouchableOpacity
-            style={styles.roundButton}
-            accessibilityRole="button"
-            accessibilityLabel="Retour"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => setScreen('result')}>
-            <BackChevron color={c.ink} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Export PDF</Text>
-        </View>
+        {/* Le nom de la carte qui y mène, dans la feuille « Exporter ». */}
+        <EnTetePage titre="Plan PDF" onRetour={() => setScreen('result')} />
 
         <ScrollView
           contentContainerStyle={styles.scroll}>
@@ -1343,29 +1333,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.bg,
-    paddingTop: 58,
-    paddingHorizontal: 18,
   },
-  headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  roundButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: c.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadowCard,
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-  },
-  title: {
-    color: c.ink,
-    fontSize: 21,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-    marginLeft: 12,
-  },
-  scroll: { paddingBottom: 18, gap: 12 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 18, gap: 12 },
   fadeWrap: { flex: 1 },
   /** Le bloc « à qui est ce dossier ». */
   dossier: { flexDirection: 'row', gap: 10, marginTop: 4 },
@@ -1433,6 +1402,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     backgroundColor: c.blue,
+    marginHorizontal: 20,
     marginBottom: 28,
     marginTop: 6,
     borderRadius: radius.pill,
