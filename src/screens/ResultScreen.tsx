@@ -2452,7 +2452,7 @@ export function ResultScreen() {
       const enPlus = exclues.length - 3;
       const tropPetit =
         exclues.length > 0
-          ? ` Trop petit : ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
+          ? ` Trop petit\u00A0: ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
           : '';
       setMenu({
         title: `Où poser ${item.label.toLowerCase()} ?`,
