@@ -43,7 +43,7 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
 import { astuce } from '../ui/astuce';
 import { panne as expliquer } from '../ui/panne';
-import { decorerLePlanCourant, ouvrirLExemple, ouvrirLePlanEnCours, ouvrirUnPlan, type GesteDOuverture } from '../ui/ouvrirUnPlan';
+import { ouvrirLExemple, ouvrirLePlanEnCours, ouvrirUnPlan, surLePlanCourant, type GesteDOuverture } from '../ui/ouvrirUnPlan';
 import { dernierPlan, exempleGarde, toucheLe } from '../ui/recherche';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useMaintenant } from '../ui/miseDeCote';
@@ -109,17 +109,19 @@ export const TEINTES_TUILES = {
 } as const;
 
 /**
- * LES MESURES DU MODÈLE, à la hauteur de l'écran — relevées sur la maquette
- * (880 de haut) et bornées : un petit iPhone garde tout sans défiler, un grand
+ * LES MESURES DE LA PAGE, à la hauteur de l'écran — les proportions du modèle,
+ * un cran plus petites (le patron, sur son iPhone : « trop zoomés, grossis »),
+ * et bornées : un petit iPhone garde tout sans défiler, un grand
  * ne gonfle pas ses tuiles.
  */
-export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; champ: number; barre: number } {
+export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; champ: number; acces: number; barre: number } {
   const borne = (bas: number, v: number, haut: number) => Math.round(Math.max(bas, Math.min(haut, v)));
   return {
-    titre: borne(34, ecran * 0.0555, 52),
-    tuile: borne(104, ecran * 0.166, 158),
-    champ: borne(48, ecran * 0.064, 58),
-    barre: borne(62, ecran * 0.088, 80),
+    titre: borne(29, ecran * 0.0435, 41),
+    tuile: borne(88, ecran * 0.135, 128),
+    champ: borne(46, ecran * 0.059, 54),
+    acces: borne(48, ecran * 0.062, 58),
+    barre: borne(58, ecran * 0.08, 74),
   };
 }
 /** Un chiffre blanc de 10,5 points s'y lit (4,9:1) ; le rouge de l'app n'en donnait que 3,9. */
@@ -132,7 +134,7 @@ const ECART = 6;
  * reste, et grossi il poussait la barre noire hors de l'écran.
  */
 export const corpsDuTitre = (corps: number, largeur: number, lettres: number): number =>
-  Math.max(28, Math.min(corps, Math.floor((largeur - 40) / (0.48 * Math.max(15, lettres)))));
+  Math.max(26, Math.min(corps, Math.floor((largeur - 40) / (0.48 * Math.max(15, lettres)))));
 /** Les tuiles vont plus près du bord que le texte, comme au modèle. */
 const BORD = 12;
 /**
@@ -399,7 +401,7 @@ export function HomeScreen() {
         titre="Décorer"
         label="Décorer"
         aide={courant ? `Murs, sol et meubles de ${courant.nom}` : 'Murs, sol et meubles du logement d’exemple'}
-        onPress={decorerLePlanCourant}
+        onPress={() => surLePlanCourant('decorer')}
       />
     ),
   });
@@ -415,10 +417,12 @@ export function HomeScreen() {
     ...(courant
       ? [
           { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client artisan dossier image photo jpg dxf csv imprimer imprimante mail whatsapp', icone: 'envoyer' as const, detail: courant.nom, faire: () => courant.ouvrir('envoyer') },
-          { cle: '3d', titre: 'Voir en 3D', mots: 'maquette visite visiter volume', icone: 'cube' as const, detail: courant.nom, faire: () => courant.ouvrir('3d') },
+          { cle: '3d', titre: 'Voir en 3D', mots: 'maquette volume', icone: 'cube' as const, detail: courant.nom, faire: () => courant.ouvrir('3d') },
         ]
       : []),
-    { cle: 'decorer', titre: 'Décorer', mots: 'peinture peindre couleur mur blanc vert bleu gris beige sol parquet carrelage meuble canape decoration ambiance', icone: 'decorer', detail: courant?.nom ?? 'Sur un exemple', faire: decorerLePlanCourant },
+    { cle: 'visiter', titre: 'Visiter', mots: 'visite explorer promener marcher interieur dedans', icone: 'visiter', detail: courant?.nom ?? 'Un exemple', faire: () => surLePlanCourant('visiter') },
+    { cle: 'meubler', titre: 'Placer un meuble', mots: 'meubler canape lit armoire table cuisine passe largeur catalogue', icone: 'meubler', detail: courant?.nom ?? 'Dans un exemple', faire: () => surLePlanCourant('meubler') },
+    { cle: 'decorer', titre: 'Décorer', mots: 'peinture peindre couleur mur blanc vert bleu gris beige sol parquet carrelage meuble canape decoration ambiance', icone: 'decorer', detail: courant?.nom ?? 'Sur un exemple', faire: () => surLePlanCourant('decorer') },
     { cle: 'plans', titre: 'Mes plans', mots: 'supprimer effacer corbeille renommer dupliquer dossier liste', icone: 'plans', faire: () => setScreen('library') },
     { cle: 'exemple', titre: 'Voir un exemple', mots: 'demo essai modele appartement', icone: 'exemple', detail: 'Un T2 de 46 m²', faire: () => ouvrirLExemple() },
     { cle: 'dessiner', titre: 'Dessiner un plan', mots: `tracer nouveau vierge creer mesures${supported === true ? '' : ' scanner mesurer'}`, icone: 'dessiner', faire: dessiner },
@@ -532,12 +536,40 @@ export function HomeScreen() {
             accessibilityLabel="Rechercher un plan, une pièce ou une fonction"
             style={({ pressed }) => [styles.champ, { minHeight: m.champ }, pressed && styles.presse]}
             onPress={() => setCherche(true)}>
-            <IconeAccueil quoi="chercher" couleur={c.ink} taille={26} />
+            <IconeAccueil quoi="chercher" couleur={c.ink} taille={24} />
             <Text style={styles.champMot} numberOfLines={uneColonne ? 2 : 1}>Plan, pièce ou fonction</Text>
           </Pressable>
         </Animated.View>
 
-        <Animated.View style={[styles.barre, fadeIn(7)]}>
+        {/*
+          DEUX ACCÈS DIRECTS, à la place gagnée sur les cadres : se promener
+          dans le plan, y essayer un meuble. Sur le plan de la barre noire,
+          juste dessous.
+        */}
+        <Animated.View style={[styles.acces, fadeIn(7)]}>
+          {(
+            [
+              ['visiter', 'Visiter', 'Se promener dans'],
+              ['meubler', 'Meubler', 'Placer un meuble dans'],
+            ] as const
+          ).map(([geste, mot, aide]) => (
+            <Pressable
+              key={geste}
+              accessibilityRole="button"
+              accessibilityLabel={mot}
+              accessibilityHint={`${aide} ${courant?.nom ?? 'le logement d’exemple'}`}
+              style={({ pressed }) => [styles.accesBouton, { minHeight: m.acces }, pressed && styles.presse]}
+              onPress={() => {
+                haptic('leger');
+                surLePlanCourant(geste);
+              }}>
+              <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
+              <Text style={styles.accesMot} numberOfLines={1}>{mot}</Text>
+            </Pressable>
+          ))}
+        </Animated.View>
+
+        <Animated.View style={[styles.barre, fadeIn(8)]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={suite.label}
@@ -623,7 +655,7 @@ function Tuile({
   const appui = useRef(new Animated.Value(1)).current;
   const vers = (v: number) =>
     Animated.spring(appui, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
-  const rond = Math.round(hauteur * 0.39);
+  const rond = Math.round(hauteur * 0.4);
   return (
     <Pressable
       accessibilityRole="button"
@@ -701,14 +733,14 @@ const getStyles = themedStyles((c: Palette) => {
     profilBloc: { padding: 2 },
     respire: { flexGrow: 1, minHeight: 14 },
     phrase: { color: c.ink, fontWeight: '600', paddingHorizontal: 20 - BORD },
-    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 38 },
+    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 28 },
     grilleColonne: { flexDirection: 'column', flexWrap: 'nowrap' },
     // Deux par rangée : la base laisse passer l'écart, la croissance rend le reste.
     case: { flexBasis: '45%', flexGrow: 1 },
     caseEntiere: { alignSelf: 'stretch' },
     // Deux voisines gardent la même hauteur, même quand l'une a deux lignes.
     remplit: { flexGrow: 1 },
-    tuile: { flexGrow: 1, borderRadius: 28, borderCurve: 'continuous', paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+    tuile: { flexGrow: 1, borderRadius: 24, borderCurve: 'continuous', paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
     tuileCernee: { borderWidth: 1, borderColor: c.lineStrong },
     tuileRond: { backgroundColor: estSombre(c) ? 'rgba(255,255,255,0.10)' : '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     tuileRondNu: { backgroundColor: 'transparent' },
@@ -724,26 +756,39 @@ const getStyles = themedStyles((c: Palette) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tuileTitre: { color: c.ink, fontSize: 24, lineHeight: 29, fontWeight: '600', letterSpacing: -0.8, marginTop: 11 },
+    tuileTitre: { color: c.ink, fontSize: 19, lineHeight: 24, fontWeight: '600', letterSpacing: -0.4, marginTop: 9 },
     tuileTitreEteint: { color: c.inkSoft },
     tuileSous: { color: c.inkSoft, fontSize: 12.5, fontWeight: '500', textAlign: 'center' },
     champ: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      marginTop: 16,
+      marginTop: 12,
       paddingHorizontal: 16,
       borderRadius: 30,
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
     champMot: { flex: 1, color: c.inkSoft, fontSize: 16, letterSpacing: -0.2 },
+    acces: { flexDirection: 'row', gap: ECART, marginTop: 12 },
+    accesBouton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 9,
+      paddingHorizontal: 12,
+      borderRadius: 18,
+      borderCurve: 'continuous',
+      backgroundColor: estSombre(c) ? c.surfaceSunken : '#F3F4F6',
+    },
+    accesMot: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
     presse: { opacity: 0.8 },
-    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 24, paddingHorizontal: 20 - BORD },
+    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 20, paddingHorizontal: 20 - BORD },
     pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
     piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     piluleTextes: { flex: 1, minWidth: 0 },
-    piluleNom: { color: '#FFFFFF', fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
+    piluleNom: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
     piluleSous: { color: '#A9B0BA', fontSize: 13, marginTop: 1 },
     rondNoir: { backgroundColor: noir, alignItems: 'center', justifyContent: 'center' },
     erreur: {

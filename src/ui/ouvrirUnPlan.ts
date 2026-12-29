@@ -11,7 +11,7 @@ import { rangerLeTravail } from './miseDeCote';
 import { dernierPlan } from './recherche';
 import { quandLu, sansPerdreLeReleve } from './releveInterrompu';
 
-export type GesteDOuverture = 'plan' | '3d' | 'decorer' | 'envoyer';
+export type GesteDOuverture = 'plan' | '3d' | 'decorer' | 'envoyer' | 'visiter' | 'meubler';
 
 export function ouvrirUnPlan(id: string, geste: GesteDOuverture = 'plan', niveau?: number): void {
   const { saves, brouillon } = useScanStore.getState();
@@ -74,12 +74,12 @@ export function ouvrirLExemple(geste: Exclude<GesteDOuverture, 'envoyer'> = 'pla
  * LE PLAN DONT PARLE L'ACCUEIL : celui qui attend d'être fini, sinon le
  * dernier, sinon l'exemple. Choisi au moment d'ouvrir, une fois le disque lu.
  */
-export function decorerLePlanCourant(): void {
+export function surLePlanCourant(geste: Exclude<GesteDOuverture, 'envoyer'>): void {
   quandLu(() => {
     const { brouillon, saves } = useScanStore.getState();
     const dernier = dernierPlan(horsCorbeille(saves));
-    if (brouillon) ouvrirLePlanEnCours('decorer');
-    else if (dernier) ouvrirUnPlan(dernier.id, 'decorer');
-    else ouvrirLExemple('decorer');
+    if (brouillon) ouvrirLePlanEnCours(geste);
+    else if (dernier) ouvrirUnPlan(dernier.id, geste);
+    else ouvrirLExemple(geste);
   });
 }

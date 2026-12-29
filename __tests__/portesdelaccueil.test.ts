@@ -10,7 +10,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { useScanStore } from '../src/store/scanStore';
 import { useAlerte } from '../src/ui/alerte';
-import { decorerLePlanCourant, ouvrirUnPlan } from '../src/ui/ouvrirUnPlan';
+import { surLePlanCourant, ouvrirUnPlan } from '../src/ui/ouvrirUnPlan';
 import { dernierPlan, plansTrouves } from '../src/ui/recherche';
 import { aEnregistrer } from '../src/screens/HomeScreen';
 import { NOM_EXEMPLE } from '../src/data/exemple';
@@ -46,7 +46,7 @@ it('l’exemple qu’on a touché ne devient pas « votre » dernier plan', () =
 
 it('touché avant la fin de la lecture, le geste attend et trouve le plan en cours', () => {
   useScanStore.setState({ lectureEnCours: true });
-  decorerLePlanCourant();
+  surLePlanCourant('decorer');
   expect(st().screen).toBe('home');
   useScanStore.setState({ brouillon: brouillon() as never });
   expect(st().screen).toBe('home');

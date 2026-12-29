@@ -1942,6 +1942,14 @@ export function ResultScreen() {
       setExporting(true);
       return;
     }
+    if (geste === 'visiter') {
+      setExplorant(true);
+      return;
+    }
+    if (geste === 'meubler') {
+      setCatalogue(true);
+      return;
+    }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
     // Une fois, à l'arrivée.
