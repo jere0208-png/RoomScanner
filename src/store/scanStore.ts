@@ -3501,7 +3501,8 @@ export interface ScanState {
   renvoyerLesPlansEnAttente: (qui: Identite | null) => Promise<number>;
   /**
    * Redescend les relevés que le compte garde et que ce téléphone n'a pas,
-   * et rend leur nombre. C'est le geste d'après une réinstallation.
+   * et rend leur nombre. C'est le geste d'après une réinstallation. Un plan
+   * coupé en route laisse la reprise à refaire : voir `repriseAuBesoin`.
    */
   reprendreDuCompte: (qui: Identite | null) => Promise<number>;
   removePhoto: (id: string) => void;
@@ -4566,6 +4567,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     neuf (`reset`, qui est le passage obligé de tout nouveau relevé).
   */
   let dejaCompte = false;
+  /** La dernière reprise du compte a laissé un plan en route (réseau coupé). */
+  let repriseARefaire = false;
   /*
     LA PLACE CHOISIE AVANT DE TOURNER — agent testeur MEUBLES : chaque quart
     de tour se range (`rotateObject`), et chaque rangement repartait de la
@@ -8717,13 +8720,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ne redescend pas (relevé « bug-données »).
       */
       await rejouerPour(qui);
+      repriseARefaire = false;
       if (!liste.length) return 0;
       const supprimes = await scansASupprimer();
       const ici = new Set(get().saves.map((s) => s.id));
       let repris = 0;
       for (const p of liste) {
         if (ici.has(p.scan) || supprimes.has(p.scan)) continue;
-        const plan = await reprendrePlan(qui, p.scan);
+        let plan: Awaited<ReturnType<typeof reprendrePlan>>;
+        try {
+          plan = await reprendrePlan(qui, p.scan);
+        } catch {
+          repriseARefaire = true;
+          continue;
+        }
         if (!plan) continue;
         try {
           const lu = JSON.parse(plan.contenu) as SavedScan;
@@ -13723,7 +13733,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         qu'une fois le serveur entendu, et l'on dit ce qui est revenu.
       */
       if (repris < 0) return 0;
-      AsyncStorage.setItem(REPRISE_KEY, String(Date.now())).catch(() => {});
+      /*
+        UN SEUL PLAN COUPÉ EN ROUTE SUFFIT À LA RETENTER — testeur
+        « robustesse » : deux plans sur trois redescendus, le réseau lâche,
+        et le troisième restait au serveur sans que personne n'aille plus le
+        chercher. Au lancement suivant, seul lui repart : les autres sont là.
+      */
+      if (!repriseARefaire) AsyncStorage.setItem(REPRISE_KEY, String(Date.now())).catch(() => {});
       if (repris > 0) {
         astuce(`${repris} plan${repris > 1 ? 's' : ''} récupéré${repris > 1 ? 's' : ''} depuis votre compte.`, { icone: 'save' });
       }

@@ -90,13 +90,28 @@ export async function catalogueDesPlans(
   }));
 }
 
-/** Redescend un plan entier. `null` si le serveur ne l'a pas. */
+/** Ce que répond `server/api.php` quand le compte n'a pas (ou plus) ce plan. */
+const INTROUVABLE = 'Plan introuvable.';
+
+/**
+ * Redescend un plan entier. `null` si le serveur ne l'a pas, et ne l'aura
+ * pas davantage demain. LÈVE si l'échec est passager.
+ *
+ * Testeur « robustesse » : les deux se confondaient. Le réseau coupé sur un
+ * plan le faisait passer pour absent, et la reprise se croyait finie sans
+ * lui. Dans le doute (jeton refusé, base injoignable, page d'erreur), c'est
+ * passager : redemander coûte une requête, renoncer coûte le plan.
+ */
 export async function reprendrePlan(
   qui: Identite,
   scan: string,
 ): Promise<{ nom: string; contenu: string; maj: number } | null> {
   const r = await api('reprendre', { ...qui, scan });
-  if (r?.ok !== true || typeof r.contenu !== 'string') return null;
+  if (r?.ok !== true) {
+    if (r?.raison === INTROUVABLE) return null;
+    throw new Error('Plan pas encore redescendu.');
+  }
+  if (typeof r.contenu !== 'string') return null;
   return {
     nom: String(r.nom ?? ''),
     contenu: r.contenu,
