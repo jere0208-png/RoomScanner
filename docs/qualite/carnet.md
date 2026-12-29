@@ -23,6 +23,18 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
   4. « Scinder la pièce » (menu du nom) coupe au milieu sans rien demander, quand « Couper » (bandeau) ouvre ses réglages (`ResultScreen.tsx` ~3589).
   5. « N pièces n'ont pas de nom → Au plan » : aucune pièce désignée, et des numéros qui ne sont pas ceux du plan (`ExportScreen.tsx` ~1627, `avantEnvoi.ts` ~55).
 
+- Documents, rapport reçu, À CONTREDIRE :
+  1. Maison à étage : la liste du matériel (PDF et CSV) de l'étage commande un second tableau, sans dire le niveau (`ResultScreen.tsx` ~2085, 2124, 2143 ; `pdf.ts` ~8659, 8744, 9191).
+  2. DXF d'un scan à trame tournée : la surface s'imprime sur le nom de la pièce (`dxf.ts` ~444, décalage avant `tourner`).
+  3. Devis : la page à signer, quand elle est seule, ne porte aucun montant (`pdf.ts` ~9172).
+  4. Liste du matériel : « appareil sanitaire que l'app ne connaît pas » alors que la douche est dessinée (`volumes` pas transmis à `materialList`).
+  5. Studio : la légende recouvre la cote du bas (`pdf.ts` ~2740, 4989).
+  6. Studio : la 3D de la page de garde est rognée (`pdf.ts` ~9490, zoom fixe).
+  7. Plan chargé : repère de porte imprimé sur le nom d'un petit WC (`pdf.ts` ~3361, 3800).
+  8. Devis : adresse du client coupée avant la ville (`pdf.ts` ~8920).
+  9. Noms longs coupés ou collés : garde, métré, liste d'achats, liste du matériel (`pdf.ts` ~9391, 5541, 5849, 8393).
+  10. « Cellier / arrière-cuisine » contrôlé comme une cuisine (`nfc15100.ts` ~87). Et « 1 conducteurs » (`conduits.ts` ~676).
+
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas) ; « Dimensio… » coupé dans la barre du bas à 390, écart du banc ou de l'app ?
@@ -35,7 +47,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 | testeur-plan-2d | 28/12/2026, tour 1 |
 | testeur-3d | 28/12/2026, tour 1 |
 | testeur-electricien | jamais |
-| testeur-documents | jamais |
+| testeur-documents | 29/12/2026, tour 1 |
 | testeur-novice | 28/12/2026, tour 1 |
 | testeur-finitions | 28/12/2026, tour 1 |
 | testeur-robustesse | jamais |
