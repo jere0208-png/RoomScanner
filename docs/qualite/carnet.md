@@ -59,6 +59,7 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- 29/12/2026, demande du patron (modèle 21st.dev « File Card Collections ») : la feuille « Exporter » montre une petite feuille par sortie, son vrai plan dessus, l'étiquette du format en couleur (`PetiteFeuille`, dessin maison, aucun code repris). `ExportFond` et `ExportArt` retirés. Garder : une sortie par ligne, l'image gratuite en tête, un seul fond de carte.
 - 29/12/2026, demande du patron (« Retirer ce bouton ») : « Vue de dessus » et « Perspective » quittent la 3D ; « Recentrer » reste, en icône, seulement quand la maquette est déplacée (`manquesvues`).
 - Tour 2, 3D et concurrence (29/12/2026) : pièce isolée par identifiant et au niveau affiché ; pots de toutes les pièces visées, sur une ligne-lien ; onglets de « Décorer » ouverts en haut ; grande image du meuble retirée ; visite dans la pièce décorée ; nom posé sur un meuble touchable en lecture (`bonnepiece`, `potsdecorer`, `listedachats`). Limite connue : à plusieurs niveaux, les pots comptent tout le logement, la liste d'achats le niveau affiché.
 - Compilation iPhone annulée au bout de 15 minutes : GitHub manquait de machines Mac, rien à corriger ; relancer.

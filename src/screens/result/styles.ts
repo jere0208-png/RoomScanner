@@ -10,7 +10,7 @@
  */
 import { StyleSheet } from 'react-native';
 import { estSombre, ombreBouton, ombreAction, radius, shadowCard, themedStyles, type Palette } from '../../theme';
-import { TEINTE_DU_FOND } from '../../components/ExportFond';
+import { fondDeCarte } from '../../components/PetiteFeuille';
 import { MARGE_RANGEE, PILL_GAP } from '../../components/ToolPill';
 
 export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
@@ -1098,53 +1098,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   roomActionText: { color: c.blue, fontWeight: '700', fontSize: 13.5 },
-  exportChoice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    backgroundColor: c.surfaceSunken,
-    borderRadius: radius.md,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    marginTop: 8,
-  },
-  /* La pleine largeur DANS la grille : elle y entre comme les autres, elle
-     prend seulement le rang entier. */
-  exportChoiceLarge: { width: '100%', marginTop: 0 },
-  /*
-    LES SORTIES EN GRILLE, DEUX PAR LIGNE.
-
-    Relevé du patron : « refais ce pop-up pour le réduire en faisant des
-    blocs de 2 par ligne ». Sept sorties en pleine largeur, chacune avec sa
-    vignette et deux lignes de texte, faisaient une feuille plus haute que
-    l'écran : l'image et la présentation se trouvaient en défilant, et une
-    sortie qu'on ne voit pas n'existe pas.
-
-    La grille passe à la ligne toute seule — aucun découpage en rangs écrit
-    à la main, qui se déréglerait à la sortie suivante. Les tuiles d'un même
-    rang partagent leur hauteur (c'est le propre d'une ligne de flexbox),
-    donc un détail de deux lignes ne décale pas sa voisine.
-  */
-  /* La liste des sorties : une carte par ligne, l'image en fond. */
-  exportListe: { gap: 10, paddingBottom: 2 },
-  /*
-    « AUTRES FORMATS », UNE CARTE COMME LES AUTRES — revue « clair-20 » :
-    elle seule était cerclée de blanc, sous deux cartes pleines. Même fond,
-    même rayon que ses voisines ; un chevron dit qu'elle s'ouvre.
-  */
-  exportAutres: {
-    minHeight: 64,
-    borderRadius: 18,
-    backgroundColor: TEINTE_DU_FOND('pdf', c),
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  exportAutresTextes: { flex: 1 },
-  exportAutresTexte: { color: c.ink, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
-  exportAutresDetail: { color: c.inkSoft, fontSize: 13, lineHeight: 17, marginTop: 3 },
+  /* La liste des sorties : une carte par ligne, sa petite feuille à gauche. */
+  exportListe: { gap: 8, paddingBottom: 2 },
   // Le chevron de l'app (tracé vers la gauche), tourné vers le bas : la
   // liste se déplie sur place.
   exportAutresChevron: { transform: [{ rotate: '-90deg' }] },
@@ -1170,16 +1125,21 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* Une hauteur MINIMALE : le texte fait grandir la carte, il n'est plus
      coupé (« à envoyer… »). Le rembourrage garde l'air quand il grandit. */
   exportCarte: {
-    minHeight: 92,
+    minHeight: 84,
     paddingVertical: 12,
+    paddingLeft: 14,
+    paddingRight: 16,
     borderRadius: 18,
-    overflow: 'hidden',
-    justifyContent: 'center',
-    backgroundColor: TEINTE_DU_FOND('pdf', c),
+    flexDirection: 'row',
+    alignItems: 'center',
+    // La place de l'étiquette, qui déborde de la feuille.
+    gap: 22,
+    backgroundColor: fondDeCarte(c),
   },
-  exportCarteFond: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  /* Le texte tient la moitié gauche, sur le fondu : il se lit toujours. */
-  exportCarteTextes: { paddingHorizontal: 18, width: '58%' },
+  exportCarteTextes: { flex: 1, minWidth: 0 },
+  /* « Autres formats » : trois feuilles en éventail, dans la même largeur. */
+  exportPile: { width: 48, height: 60 },
+  exportPileFeuille: { position: 'absolute', top: 0, left: 0 },
   exportCarteTitre: { color: c.ink, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
   exportCarteLigne: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   exportBadgePro: {
@@ -1197,9 +1157,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingVertical: 2,
   },
   exportCarteDetail: { color: c.inkSoft, fontSize: 13, lineHeight: 17, marginTop: 3 },
-  exportChoiceTexts: { flex: 1 },
-  exportChoiceOn: { backgroundColor: c.blueSoft },
-  exportChoiceTitleOn: { color: c.blue },
   issueScroll: { maxHeight: 320, marginTop: 4 },
   issueRow: {
     flexDirection: 'row',

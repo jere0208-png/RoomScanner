@@ -18,12 +18,10 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
-import { ExportFond, FOND_SOMBRE, TEINTE_DU_FOND } from '../src/components/ExportFond';
+import { fondDeCarte, PetiteFeuille } from '../src/components/PetiteFeuille';
 import { getStyles } from '../src/screens/result/styles';
 import { dark, light } from '../src/theme';
 import { useAccountStore } from '../src/store/accountStore';
-
-const KINDS = ['pdf', 'obj', 'materiel', 'csv', 'dxf', 'image'] as const;
 
 const monter = (modeElec: boolean) => {
   let t!: TestRenderer.ReactTestRenderer;
@@ -53,14 +51,6 @@ const textes = (t: TestRenderer.ReactTestRenderer) =>
 afterEach(() => act(() => useAccountStore.setState({ pro: false })));
 
 describe('un seul traitement pour toutes les cartes', () => {
-  it('le même fond pour chaque format, en clair comme en sombre', () => {
-    for (const c of [light, dark]) {
-      const fonds = new Set(KINDS.map((k) => TEINTE_DU_FOND(k, c)));
-      expect(fonds.size).toBe(1);
-      for (const k of KINDS) expect(FOND_SOMBRE(k, c)).toBe(false);
-    }
-  });
-
   it('« Autres formats » est une carte comme les autres : même fond, aucun contour', () => {
     const t = monter(false);
     const autres = tuiles(t).find((n) => n.props.accessibilityLabel === 'Autres formats')!;
@@ -70,10 +60,9 @@ describe('un seul traitement pour toutes les cartes', () => {
     expect(sa.backgroundColor).toBe(sc.backgroundColor);
     expect(sa.borderRadius).toBe(sc.borderRadius);
     expect(sa.borderWidth ?? 0).toBe(0);
-    // Et chaque image de fond peint ce même fond.
-    for (const f of t.root.findAllByType(ExportFond)) {
-      expect(TEINTE_DU_FOND(f.props.kind, f.props.c)).toBe(sc.backgroundColor);
-    }
+    expect(sc.backgroundColor).toBe(fondDeCarte(light));
+    // Elle montre ce qu'elle cache : ses feuilles, en éventail.
+    expect(autres.findAllByType(PetiteFeuille).map((f) => f.props.kind).sort()).toEqual(['csv', 'dxf', 'obj']);
     act(() => t.unmount());
   });
 });
@@ -82,7 +71,7 @@ describe('« gratuit », dit une fois', () => {
   it('le badge le dit, le texte ne le répète pas', () => {
     const t = monter(false);
     expect(t.root.findAll((n) => n.props.testID === 'badge-gratuit-image').length).toBeGreaterThan(0);
-    const detail = textes(t).find((x) => x.startsWith('La vue affichée'))!;
+    const detail = textes(t).find((x) => x.startsWith('Vos cotes'))!;
     expect(detail).not.toMatch(/gratuit/i);
     // Ce qui distingue l'image gratuite reste dit : le logo.
     expect(detail).toMatch(/logo EchoPlan/);
@@ -103,7 +92,7 @@ describe('en sombre, la fenêtre se détache du plan', () => {
     const voile = StyleSheet.flatten([s.modalBackdrop, s.exportVoile]) as { backgroundColor: string };
     expect(voile.backgroundColor).not.toBe(StyleSheet.flatten(s.modalBackdrop).backgroundColor);
     // Les cartes, à leur tour, se détachent de la fenêtre.
-    expect(TEINTE_DU_FOND('pdf', dark)).not.toBe(feuille.backgroundColor);
+    expect(fondDeCarte(dark)).not.toBe(feuille.backgroundColor);
   });
 
   it('en clair, rien ne change : le blanc se lit déjà sur le voile', () => {

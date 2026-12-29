@@ -18,7 +18,6 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ExportSheet, HAUTEUR_CARTE } from '../src/screens/result/ExportSheet';
-import { ExportFond } from '../src/components/ExportFond';
 import { useAccountStore } from '../src/store/accountStore';
 import { useAlerte } from '../src/ui/alerte';
 
@@ -44,7 +43,7 @@ const monter = (onClose: () => void = () => {}) => {
   return t;
 };
 const cartes = (t: TestRenderer.ReactTestRenderer) =>
-  t.root.findAllByType(TouchableOpacity).filter((n) => typeof n.props.onLayout === 'function');
+  t.root.findAllByType(TouchableOpacity).filter((n) => n.props.accessibilityHint);
 
 describe('les cartes grandissent avec leur texte', () => {
   it('une hauteur minimale, jamais fixe ni coupee', () => {
@@ -58,15 +57,6 @@ describe('les cartes grandissent avec leur texte', () => {
       // Aucun texte de la carte n'est borne en lignes.
       for (const x of c.findAllByType(Text)) expect(x.props.numberOfLines).toBeUndefined();
     }
-    act(() => t.unmount());
-  });
-
-  it('l’image de fond suit la carte quand elle grandit', () => {
-    const t = monter();
-    const dxf = cartes(t).find((c) => String(c.props.accessibilityLabel).startsWith('Plan DXF'))!;
-    act(() => dxf.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 131 } } }));
-    const fond = t.root.findAllByType(ExportFond).find((f) => f.props.kind === 'dxf')!;
-    expect(fond.props.hauteur).toBe(131);
     act(() => t.unmount());
   });
 });

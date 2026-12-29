@@ -21,11 +21,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { Rect } from 'react-native-svg';
 import { RoomScan } from 'react-native-room-scan';
 import { ExportScreen } from '../src/screens/ExportScreen';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
-import { ExportFond } from '../src/components/ExportFond';
 import { BackChevron } from '../src/components/BackChevron';
 import { ApercuDuDossier, ZOOM_MAX } from '../src/components/ApercuDuDossier';
 import { PromptSheet, SheetShell } from '../src/components/Sheet';
@@ -48,7 +46,7 @@ import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
 import { useUsage } from '../src/store/usage';
 import { useAlerte } from '../src/ui/alerte';
-import { light } from '../src/theme';
+
 import { roomParts } from '../src/geometry/floorplan';
 import { fixturePlacement, materialList, roomInputsOf, wallToRooms } from '../src/geometry/nfc15100';
 import {
@@ -215,7 +213,7 @@ describe('1. « Le renseigner » ouvre la saisie, et l’export repart', () => {
 
 // ------------------------------------------------------- le menu d'export
 
-describe('2. le menu d’export : la feuille du bas commune, la carte DXF propre', () => {
+describe('2. le menu d’export : la feuille du bas commune', () => {
   const monterFeuille = (modeElec = false) => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
@@ -262,19 +260,6 @@ describe('2. le menu d’export : la feuille du bas commune, la carte DXF propre
       ...[porteur.props.style].flat().map((s: { transform?: { rotate?: string }[] }) => s?.transform ?? []),
     );
     expect(transform.some((x) => x.rotate === '-90deg')).toBe(true);
-  });
-
-  it('l’écran noir du DXF commence où le texte de la carte s’arrête', () => {
-    const largeur = 340;
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      t = TestRenderer.create(<ExportFond kind="dxf" c={light} largeur={largeur} hauteur={92} murs={[]} />);
-    });
-    arbre = t;
-    const ecran = t.root.findAllByType(Rect).find((r) => r.props.fill === '#1B2029')!;
-    // Le texte court jusqu'à 58 % de la carte (`exportCarteTextes`).
-    expect(ecran.props.x).toBeGreaterThanOrEqual(largeur * 0.58 - 0.5);
-    expect(ecran.props.x + ecran.props.width).toBeLessThanOrEqual(largeur);
   });
 });
 

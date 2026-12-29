@@ -17,7 +17,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ExportSheet, HAUTEUR_CARTE } from '../src/screens/result/ExportSheet';
-import { ExportFond, PLAN_EXEMPLE, TEINTE_DU_FOND, cadrerLePlan } from '../src/components/ExportFond';
+import { ETIQUETTES, PLAN_EXEMPLE, PetiteFeuille, cadrerLePlan, fondDeCarte } from '../src/components/PetiteFeuille';
 import { dark, light } from '../src/theme';
 import { useAccountStore } from '../src/store/accountStore';
 
@@ -103,7 +103,7 @@ describe('les sorties offertes', () => {
     act(() => t.unmount());
   });
 
-  it('chaque carte porte son image de fond, a sa taille, et le plan releve', () => {
+  it('chaque carte porte sa petite feuille, son format, et le plan releve', () => {
     const murs = [
       { a: { x: 0, z: 0 }, b: { x: 4, z: 0 } },
       { a: { x: 4, z: 0 }, b: { x: 4, z: 3 } },
@@ -125,13 +125,12 @@ describe('les sorties offertes', () => {
         />,
       );
     });
-    const fonds = t.root.findAllByType(ExportFond);
+    const fonds = t.root.findAllByType(PetiteFeuille);
     // Sans Pro, l'image gratuite vient en tête (revue « Bernard »).
     expect(fonds.map((f) => f.props.kind)).toEqual(['image', 'pdf', 'obj', 'materiel', 'csv', 'dxf']);
     for (const f of fonds) {
-      expect(f.props.hauteur).toBe(HAUTEUR_CARTE);
-      expect(f.props.largeur).toBeGreaterThan(150);
       expect(f.props.murs).toBe(murs);
+      expect(f.findAllByType(Text).map((n) => n.props.children)).toEqual([ETIQUETTES[f.props.kind as keyof typeof ETIQUETTES].mot]);
     }
     // Revue « clair-20 » : un seul traitement pour toutes les cartes. L ecran
     // noir du DXF est dans le dessin ; son titre est a l encre, comme ailleurs.
@@ -166,7 +165,7 @@ describe('les sorties offertes', () => {
   });
 });
 
-describe('les images de fond', () => {
+describe('les petites feuilles', () => {
   it('cadrent le plan dans leur zone, sans deborder', () => {
     const boite = { x: 100, y: 10, w: 120, h: 60 };
     const segs = cadrerLePlan(
@@ -190,11 +189,15 @@ describe('les images de fond', () => {
     expect(cadrerLePlan([], { x: 0, y: 0, w: 100, h: 50 })).toHaveLength(PLAN_EXEMPLE.length);
   });
 
-  it('en sombre, une teinte profonde : le titre clair du theme reste lisible', () => {
+  it('la carte est claire le jour, profonde la nuit ; les etiquettes portent du blanc', () => {
     const { luminance } = require('../src/geometry/appearance') as typeof import('../src/geometry/appearance');
-    for (const k of ['pdf', 'obj', 'materiel', 'csv', 'dxf', 'image'] as const) {
-      expect([k, luminance(TEINTE_DU_FOND(k, light)) > 0.8]).toEqual([k, true]);
-      expect([k, luminance(TEINTE_DU_FOND(k, dark)) < 0.2]).toEqual([k, true]);
+    expect(luminance(fondDeCarte(light))).toBeGreaterThan(0.8);
+    expect(luminance(fondDeCarte(dark))).toBeLessThan(0.2);
+    // Contraste WCAG du blanc : 4,5 au moins.
+    const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    for (const { teinte } of Object.values(ETIQUETTES)) {
+      const [r, g, b] = [1, 3, 5].map((k) => lin(parseInt(teinte.slice(k, k + 2), 16) / 255));
+      expect([teinte, 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5]).toEqual([teinte, true]);
     }
   });
 });

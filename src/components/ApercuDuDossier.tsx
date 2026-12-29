@@ -42,7 +42,7 @@ import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeuilleDuDossier } from '../export/pdf';
 import { light, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
-import { cadrerLePlan, type MurDuFond } from './ExportFond';
+import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
 
 /**
  * Les feuilles du dossier sont des A4 DEBOUT — relevé du testeur

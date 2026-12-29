@@ -14,20 +14,18 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../theme';
-import { type ExportArtKind } from '../../components/ExportArt';
-import { ExportFond, type MurDuFond } from '../../components/ExportFond';
+import { PetiteFeuille, type MurDuFond, type Sortie } from '../../components/PetiteFeuille';
 import { getStyles } from './styles';
 import { useAccountStore } from '../../store/accountStore';
 import { SheetShell } from '../../components/Sheet';
 import { BackChevron } from '../../components/BackChevron';
 
 /**
- * La hauteur d'une carte : assez pour que l'image se lise. C'est un
- * MINIMUM — revue de lancement : « En calques, pour AutoCAD. À envoyer à
- * l'architecte » se coupait en « à envoyer… » dans une carte de 92 points
- * fixes, et plus encore en grand texte. La carte grandit avec son texte.
+ * La hauteur d'une carte. C'est un MINIMUM — revue de lancement : « En
+ * calques, pour AutoCAD. À envoyer à l'architecte » se coupait en « à
+ * envoyer… » dans une carte fixe. La carte grandit avec son texte.
  */
-export const HAUTEUR_CARTE = 92;
+export const HAUTEUR_CARTE = 84;
 
 export function ExportSheet({
   visible,
@@ -50,7 +48,7 @@ export function ExportSheet({
    */
   modeElec?: boolean;
   /**
-   * Les murs du niveau affiché : c'est LEUR plan que les images de fond
+   * Les murs du niveau affiché : c'est LEUR plan que les petites feuilles
    * dessinent. Vide, un logement d'exemple tient lieu.
    */
   murs?: MurDuFond[];
@@ -72,7 +70,7 @@ export function ExportSheet({
     l'application, et il ne cède rien de ce qui se vend.
   */
   const pro = useAccountStore((st) => st.pro);
-  const sorties: [ExportArtKind, string, string, () => void][] = [
+  const sorties: [Sortie, string, string, () => void][] = [
     [
       'pdf',
       'Plan PDF',
@@ -138,8 +136,8 @@ export function ExportSheet({
       // Revue « clair-20 » : le badge « GRATUIT » puis « Gratuite » dans
       // la même carte — le badge le dit, le texte ne le répète pas.
       pro
-        ? 'La vue affichée, avec ses cotes : à envoyer ou à imprimer, sans logo.'
-        : 'La vue affichée, avec ses cotes : à envoyer ou à imprimer, avec le logo EchoPlan.',
+        ? 'Vos cotes, à envoyer ou à imprimer, sans logo.'
+        : 'Vos cotes, à envoyer ou à imprimer, avec le logo EchoPlan.',
       onImage,
     ],
   ];
@@ -165,19 +163,7 @@ export function ExportSheet({
   const [autres, setAutres] = useState(false);
   const principales = modeElec ? visibles : visibles.filter(([art]) => art === 'pdf' || art === 'image');
   const secondaires = modeElec ? [] : visibles.filter(([art]) => art !== 'pdf' && art !== 'image');
-  /*
-    LA LARGEUR DES CARTES. L'image se dessine à la taille de la carte : elle
-    est déduite de l'écran dès la première image (la feuille du bas garde
-    18 points de rembourrage de part et d'autre ; sur tablette, elle est
-    bornée à 560), puis précisée à la pose.
-  */
   const ecran = useWindowDimensions();
-  const [largeur, setLargeur] = useState(
-    Math.max(200, (ecran.width > 620 ? 560 : ecran.width) - 36),
-  );
-  /* La hauteur réelle de chaque carte, pour que l'image de fond la couvre
-     entière quand le texte l'a fait grandir. */
-  const [hauteurs, setHauteurs] = useState<Record<string, number>>({});
 
   return (
     /*
@@ -207,25 +193,13 @@ export function ExportSheet({
           {/* Pas de croix ici : la coquille commune la porte. */}
         </View>
         {/*
-          UNE SORTIE PAR LIGNE, ET CHACUNE MONTRE CE QU'ELLE DONNE.
-
-          Relevé du patron : « revois le menu exporter pour afficher des
-          options dans un listing vertical 1 par 1, avec des images de fond
-          pour une compréhension visuelle ». La grille de deux tenait dans
-          l'écran, mais chaque tuile ne portait qu'une icône de 44 points :
-          on lisait le format, on ne voyait pas le résultat. Chaque carte
-          prend maintenant la largeur, et son fond MONTRE ce qu'on obtient
-          — avec le plan qu'on vient de relever (voir `ExportFond`). La
-          liste défile si l'écran est court : six cartes, c'est plus haut
-          qu'un petit iPhone.
+          UNE SORTIE PAR LIGNE, ET CHACUNE MONTRE CE QU'ELLE DONNE — relevé
+          du patron : « des options dans un listing vertical 1 par 1, avec
+          des images ». L'image tenait le fond de la carte, sous un fondu ;
+          c'est maintenant une petite feuille nette, à gauche, avec
+          l'étiquette de son format (voir `PetiteFeuille`).
         */}
-        <ScrollView
-          style={{ maxHeight: ecran.height * 0.66 }}
-          contentContainerStyle={styles.exportListe}
-          onLayout={(e) => {
-            const w = e.nativeEvent.layout.width;
-            if (w > 0 && Math.abs(w - largeur) > 1) setLargeur(w);
-          }}>
+        <ScrollView style={{ maxHeight: ecran.height * 0.66 }} contentContainerStyle={styles.exportListe}>
           {[...principales, ...(autres ? secondaires : [])].map(([art, titre, detail, action]) => {
             /* Le badge se voit, il doit aussi se dire : « PRO » posé sur
                la carte n'était pas lu par VoiceOver. */
@@ -238,20 +212,8 @@ export function ExportSheet({
                 accessibilityRole="button"
                 accessibilityLabel={`${titre}${statut}`}
                 accessibilityHint={detail}
-                onLayout={(e) => {
-                  const h = Math.round(e.nativeEvent.layout.height);
-                  if (h > 0 && hauteurs[art] !== h) setHauteurs((x) => ({ ...x, [art]: h }));
-                }}
                 onPress={action}>
-                <View style={styles.exportCarteFond} pointerEvents="none">
-                  <ExportFond
-                    kind={art}
-                    c={teinte}
-                    largeur={largeur}
-                    hauteur={Math.max(HAUTEUR_CARTE, hauteurs[art] ?? 0)}
-                    murs={murs}
-                  />
-                </View>
+                <PetiteFeuille kind={art} murs={murs} />
                 <View style={styles.exportCarteTextes} pointerEvents="none">
                   <View style={styles.exportCarteLigne}>
                     <Text style={styles.exportCarteTitre}>{titre}</Text>
@@ -273,14 +235,25 @@ export function ExportSheet({
           })}
           {secondaires.length > 0 && !autres && (
             <TouchableOpacity
-              style={styles.exportAutres}
+              style={styles.exportCarte}
+              activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel="Autres formats"
               accessibilityHint="Modèle 3D, plan DXF, tableau des surfaces"
               onPress={() => setAutres(true)}>
-              <View style={styles.exportAutresTextes}>
-                <Text style={styles.exportAutresTexte}>Autres formats</Text>
-                <Text style={styles.exportAutresDetail}>3D, DXF pour l’architecte, tableau des surfaces</Text>
+              <View style={styles.exportPile}>
+                {(['csv', 'obj', 'dxf'] as const).map((art, i) => (
+                  <PetiteFeuille
+                    key={art}
+                    kind={art}
+                    murs={murs}
+                    style={[styles.exportPileFeuille, { transform: [{ translateX: i * 5 - 5 }, { rotate: `${i * 7 - 7}deg` }] }]}
+                  />
+                ))}
+              </View>
+              <View style={styles.exportCarteTextes}>
+                <Text style={styles.exportCarteTitre}>Autres formats</Text>
+                <Text style={styles.exportCarteDetail}>3D, plan DXF, tableau des surfaces</Text>
               </View>
               {/* Le chevron de l'app, tourné vers le bas : la liste se
                   déplie sur place, on ne change pas d'écran. */}
