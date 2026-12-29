@@ -153,8 +153,12 @@ export interface VolumeVerdict {
   regle: string;
 }
 
-/** Familles d'appareillage, du point de vue des volumes. */
-const SOCLE = /^prise/;
+/*
+  Familles d'appareillage, du point de vue des volumes. Un socle, c'est toute
+  plaque qui porte une prise : « RJ45 + prise » et « TV + prise » passaient
+  pour admises à côté de la douche.
+*/
+const SOCLE = /prise/i;
 const COMMANDE = /^(inter|va|poussoir|variateur)/;
 const LUMIERE = /^applique/;
 

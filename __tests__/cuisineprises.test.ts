@@ -196,3 +196,21 @@ describe('la faïence de crédence (revue « Paul »)', () => {
     expect(achats([{ ...piece, credence: undefined }]).faience.surface).toBe(0);
   });
 });
+
+describe('« Normes auto » tient sa promesse sur un plan court', () => {
+  // Essai électricien, tour 2 : trois prises sur quatre, puis « aucune place libre ».
+  it.each([1.0, 1.2, 1.8, 2.4])('quatre prises au-dessus de %s m de plan, sans se toucher', (l) => {
+    const plan = meuble('storage', 2, 0.3, l, 0.6, 0.9);
+    const pose = poserAuxNormes({
+      rooms: [CUISINE], walls: MURS, openings: [], objects: [plan],
+      fixtures: [], ceiling: [], placement: new Map(), id,
+    });
+    const auPlan = pose.fixtures
+      .filter((f) => f.kind === 'prise' && f.wallId === 'n' && f.height > 0.9)
+      .map((f) => f.along)
+      .sort((a, b) => a - b);
+    expect(auPlan).toHaveLength(4);
+    for (const a of auPlan) expect(Math.abs(a - 2)).toBeLessThanOrEqual(l / 2);
+    for (let i = 1; i < 4; i++) expect(auPlan[i] - auPlan[i - 1]).toBeGreaterThanOrEqual(0.2 - 1e-6);
+  });
+});

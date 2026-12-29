@@ -150,7 +150,7 @@ export function usagesPour(kind: FixtureKind): { sigle: string; label: string }[
   const pris = (sigles: string[]) => USAGES.filter((u) => sigles.includes(u.sigle));
   if (kind === 'prise20') return pris(['LV', 'LL', 'SL', 'FO', 'CG']);
   if (kind === 'prise32') return pris(['PL', 'FO']);
-  if (kind === 'sortieCable') return pris(['PL', 'CU', 'CL', 'SS', 'VE']);
+  if (kind === 'sortieCable') return pris(['PL', 'FO', 'LV', 'LL', 'SL', 'CU', 'CL', 'SS', 'VE']);
   if (kind === 'prise') return pris(['FRI', 'MI', 'H', 'SS']);
   return [];
 }

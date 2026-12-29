@@ -717,6 +717,12 @@ interface Props {
    */
   onPoseAuMur?: (wallId: string, retour: { t0: number; t1: number } | null, at: Pt | null) => void;
   /**
+   * UN LIEN ATTEND SON AUTRE BOUT : ce qui peut l'être passe devant. Un
+   * interrupteur est toujours près d'une porte, et « 2 éléments ici »
+   * proposait la porte.
+   */
+  repondAuLien?: (id: string) => boolean;
+  /**
    * ON TIRE UNE PIECE : poser, glisser, lacher.
    *
    * Releve du patron : « a la selection d'une piece a ajouter, elle se place
@@ -1111,6 +1117,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onSelectCeiling,
   placing,
   onPoseAuMur,
+  repondAuLien,
   tracantPiece,
   onTracerPiece,
   traceMurs,
@@ -2478,6 +2485,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, rx: (x1 - x0) / 2, rz: (z1 - z0) / 2 };
     });
     obstacles.push(...portes);
+    // Les mêmes sans les meubles, le point lumineux à sa taille dessinée.
+    const nLampes = showCeiling ? ceiling?.length ?? 0 : 0;
+    const rLampe = (rayonDuPointLumineux(mapping.scale) + 1) / mapping.scale;
+    const horsMeubles = obstacles
+      .slice(foots.length)
+      .map((o, i) => (i < nLampes ? { ...o, rx: rLampe, rz: rLampe } : o));
     /* Les noms suivent le dézoom : voir `echelleDesNoms`. */
     const k = echelleDesNoms(view.zoom);
     const PAD = 4 * k;
@@ -2750,10 +2763,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
       let place = !gene;
-      if (!place) {
+      // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
+      for (const interdits of [horsMeubles, portes]) {
+        if (place) break;
         for (const [essai, f] of essais) {
           if (avecAire && !essai.some((l) => l.role === 'aire' || l.role === 'ligne')) continue;
-          const trouve = chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, portes), f);
+          const trouve = chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits), f);
           if (!trouve) continue;
           pos = trouve.cand;
           retenues = essai;
@@ -3332,7 +3347,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (auSegment(mapping.toPx(o.a), mapping.toPx(o.b)) <= 13) out.push(cibleDeLaBaie(o.id));
       }
     }
-    return out.filter((x): x is CibleDuPlan => !!x);
+    const ici = out.filter((x): x is CibleDuPlan => !!x);
+    const duLien = repondAuLien ? ici.filter((x) => repondAuLien(x.cle.slice(x.cle.indexOf(':') + 1))) : [];
+    return duLien.length > 0 ? duLien : ici;
   };
   const cibleDuPlafond = (id: string): CibleDuPlan => {
     const cl = (ceiling ?? []).find((x) => x.id === id);
@@ -4485,9 +4502,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           simplement à un calque de plus : un CHEMINEMENT passe sous ce
           qui l'annote.
         */}
-        {cableRoutes?.map((r) => (
+        {/* Une « RJ45 + prise » a deux gaines : le rang les distingue. */}
+        {cableRoutes?.map((r, i) => (
           <Polyline
-            key={`gaine-${r.id}`}
+            key={`gaine-${i}-${r.id}`}
             points={r.path
               .map((p) => {
                 const q = mapping.toPx(p);
@@ -4517,7 +4535,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           la gaine DESCEND le long du mur, jusqu'à la boîte. Même symbole
           que le PDF — et pas le cercle barré, qui est le point lumineux.
         */}
-        {cableRoutes?.map((r) => {
+        {cableRoutes?.map((r, i) => {
           if (r.pose?.kind !== 'plafond' || r.pose.jusqua === undefined) return null;
           const fin = r.path[r.path.length - 1];
           if (!fin) return null;
@@ -4529,7 +4547,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const k = 4;
           return (
             <Polygon
-              key={`retombee-${r.id}`}
+              key={`retombee-${i}-${r.id}`}
               points={`${q.x - k},${q.y - k * 0.75} ${q.x + k},${q.y - k * 0.75} ${q.x},${q.y + k}`}
               fill={teinte}
               stroke={c.surface}

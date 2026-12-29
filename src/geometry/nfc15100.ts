@@ -734,6 +734,16 @@ const PLAN_TRAVAIL = 0.9;
 const priseDAppareil = (f: { kind: FixtureKind; usage?: string }) =>
   !!f.usage && (f.kind === 'prise' || f.kind === 'prise2' || f.kind === 'prise3');
 
+/** Les gros appareils qui veulent leur circuit à eux, en 2,5 mm² sous 20 A. */
+const GROS_APPAREILS = ['FO', 'LV', 'LL', 'SL'];
+/**
+ * UN CIRCUIT SPÉCIALISÉ : un socle 20 A, ou la sortie de câble d'un gros
+ * appareil. Une sortie sans nom rejoint le circuit commun (`planCircuits`) :
+ * elle ne peut pas compter ici.
+ */
+const estSpecialise = (f: { kind: FixtureKind; usage?: string }) =>
+  f.kind === 'prise20' || (f.kind === 'sortieCable' && GROS_APPAREILS.includes(f.usage ?? ''));
+
 /** Un appareil porte-t-il au moins un socle 16 A ? */
 const porteSocle = (k: FixtureKind) => socketsOf(k) > 0;
 
@@ -940,7 +950,7 @@ export function logementEntier(
     daaf: ceiling.some((c) => c.kind === 'daaf'),
     rj45: fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0),
     principales: rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length,
-    dedies: fixtures.filter((f) => f.kind === 'prise20' || (f.kind === 'sortieCable' && !f.usage)).length,
+    dedies: fixtures.filter((f) => estSpecialise(f)).length,
     cuisson: fixtures.some((f) => f.kind === 'prise32' || (f.kind === 'sortieCable' && f.usage === 'PL')),
   };
 }
@@ -1291,7 +1301,7 @@ export function checkElectrical(
     */
     const dedies =
       logement?.dedies ??
-      fixtures.filter((f) => f.kind === 'prise20' || (f.kind === 'sortieCable' && !f.usage)).length;
+      fixtures.filter((f) => estSpecialise(f)).length;
     if (dedies < 3) {
       out.push({
         code: 'specialises',
@@ -1304,7 +1314,7 @@ export function checkElectrical(
           'Trois circuits spécialisés au minimum, en 2,5 mm² sous 20 A : ' +
           'lave-linge, lave-vaisselle, four. Chacun ne dessert que son ' +
           'appareil, et s’ajoute au circuit de cuisson en 6 mm². Posez un ' +
-          'socle 20 A ou une sortie de câble pour chacun.',
+          'socle 20 A, ou une sortie de câble, et dites ce qu’elle alimente.',
         fix: {
           type: 'poser',
           kind: 'prise20',
@@ -2228,6 +2238,9 @@ export function planCircuits(
       differentielPropre: true,
     },
   };
+  for (const u of USAGES.filter((x) => GROS_APPAREILS.includes(x.sigle))) {
+    DEDIEES[u.sigle] = { nom: u.label, nature: 'specialise', section: 2.5, breaker: 20, note: 'Circuit dédié à cet appareil.' };
+  }
   for (const f of fixtures.filter((x) => x.kind === 'sortieCable' && !!x.usage && !!DEDIEES[x.usage])) {
     const { nom, ...reste } = DEDIEES[f.usage!];
     add({ ...reste, label: `${nom} — ${nomDe(f)}`, points: 1, rooms: [nomDe(f)], fixtureIds: [f.id] });

@@ -292,7 +292,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /** L'avertissement des gaines : en haut du plan, lisible sur tout fond. */
   avisGaines: {
     position: 'absolute',
-    top: 10,
+    // Sous la rangée du haut : il cachait le contrôle, « Mesurer » et 2D/3D.
+    top: 54,
     left: 16,
     right: 16,
     zIndex: 5,

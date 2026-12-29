@@ -324,8 +324,8 @@ export function Toolbar2D({
     setMenu({
       title: 'Équiper le plafond',
       subtitle:
-        'Choisissez l’appareil, puis touchez la pièce qui le reçoit. Il se ' +
-        'pose en son centre.',
+        'Choisissez l’appareil, puis touchez la pièce : il se pose sous ' +
+        'votre doigt.',
       actions: [
         ...(rooms.length > 0
           ? [

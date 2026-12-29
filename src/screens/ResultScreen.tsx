@@ -151,7 +151,7 @@ import {
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
 import { constatsDuLogement, listeDuLogement } from '../geometry/listedulogement';
-import { fixtureMarks } from '../geometry/schema';
+import { pointMarks } from '../geometry/schema';
 import {
   wetZones,
 } from '../geometry/volumes';
@@ -195,6 +195,7 @@ import {
   wallFace,
   faceXofT,
   type Fixture,
+  seCommande,
   type FixtureKind,
   pieceDuCote,
 } from '../geometry/electrical';
@@ -2995,7 +2996,7 @@ export function ResultScreen() {
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fige.fixtures, fige.rooms, fige.placement, fige.ceiling, niveaux.length]);
-  const marks = useMemo(() => fixtureMarks(circuitsDuPlan), [circuitsDuPlan]);
+  const marks = useMemo(() => pointMarks(circuitsDuPlan), [circuitsDuPlan]);
   /*
     D'UNE FENÊTRE À L'AUTRE — iOS refuse d'en présenter une pendant qu'une
     autre se retire : on laisse la première partir.
@@ -5422,10 +5423,21 @@ export function ResultScreen() {
               pendingKind
                 ? (id, retour, at) => {
                     // Un appareil attendait son mur : le voici, choisi comme par un appui sur lui.
-                    seuleSelection('mur');
+                    // Il n'est pas « choisi » pour autant : sa barre cacherait « Appareil » et « Plafond ».
+                    seuleSelection();
                     effacerRetour();
-                    setSelectedWallId(id);
                     placeFixture(pendingKind, id, undefined, { retour, at });
+                  }
+                : undefined
+            }
+            repondAuLien={
+              pendingLink || pendingLienMur
+                ? (id) => {
+                    const commande = (x: string) => COMMANDES_MURALES.includes(fixtures.find((f) => f.id === x)?.kind as FixtureKind);
+                    if (!pendingLienMur || !commande(pendingLienMur)) return commande(id);
+                    const point = ceiling.find((x) => x.id === id);
+                    const f = fixtures.find((x) => x.id === id);
+                    return point ? CEILINGS[point.kind].commandable : !!f && seCommande(f.kind);
                   }
                 : undefined
             }

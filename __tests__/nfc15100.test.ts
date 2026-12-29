@@ -545,17 +545,41 @@ describe('les circuits spécialisés', () => {
     expect(manque?.regle).toContain('lave-linge');
   });
 
-  it('compte la sortie de câble comme un circuit, et où qu’elle soit', () => {
+  it('compte la sortie de câble d’un gros appareil, et où qu’elle soit', () => {
     // Le lave-linge est souvent en salle d'eau : c'est un circuit du
     // LOGEMENT, pas de la cuisine.
     const rooms = [room('r1', 'Cuisine', 12), room('r2', 'Salle de bain', 5)];
     const fixtures = [
       fx('prise20', 'w1', 1.1),
       fx('prise20', 'w1', 1.1),
-      fx('sortieCable', 'w2', 0.6),
+      { ...fx('sortieCable', 'w2', 0.6), usage: 'LL' },
     ];
     const issues = checkElectrical(rooms, fixtures, w2r(rooms));
     expect(issues.some((i) => i.code === 'specialises')).toBe(false);
+  });
+
+  /*
+    « CONFORME », ET TOUT SUR UN SEUL 20 A — essai électricien, tour 2 : trois
+    sorties sans nom comptaient pour trois circuits au contrôle, et le tableau
+    les mettait ensemble.
+  */
+  it('sans nom, une sortie de câble ne vaut pas un circuit spécialisé', () => {
+    const rooms = [room('r1', 'Cuisine', 12)];
+    const sorties = [1, 2, 3].map(() => fx('sortieCable', 'w1', 0.6));
+    const manque = checkElectrical(rooms, sorties, w2r(rooms)).find((i) => i.code === 'specialises');
+    expect(manque?.message).toContain('0 circuit spécialisé sur 3');
+  });
+
+  it('nommées, chacune a son départ de 20 A en 2,5 mm²', () => {
+    const rooms = [room('r1', 'Cuisine', 12)];
+    const sorties = ['FO', 'LV', 'LL'].map((usage) => ({ ...fx('sortieCable', 'w1', 0.6), usage }));
+    expect(checkElectrical(rooms, sorties, w2r(rooms)).some((i) => i.code === 'specialises')).toBe(false);
+    const circuits = planCircuits(sorties, () => 'Cuisine', () => true);
+    for (const s of sorties) {
+      const c = circuits.filter((x) => x.fixtureIds.includes(s.id));
+      expect(c).toHaveLength(1);
+      expect([c[0].fixtureIds.length, c[0].breaker, c[0].section]).toEqual([1, 20, 2.5]);
+    }
   });
 
   it('se tait quand le logement n’a pas de cuisine', () => {

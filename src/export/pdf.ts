@@ -8788,7 +8788,7 @@ export function buildMaterialPdf(
 
   y -= 10;
   note(
-    'Document d’aide au chiffrage établi d’après les exigences usuelles de ' +
+    'Document établi d’après les exigences usuelles de ' +
       'la NF C 15-100. Il ne vaut pas attestation de conformité : les ' +
       'volumes de la salle d’eau ne sont vérifiés que là où la baignoire ou la ' +
       'douche a été relevée, et la puissance réellement raccordée ne l’est pas.',

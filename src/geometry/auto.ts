@@ -117,6 +117,8 @@ export function placesLibres(
    * lave-linge. Sans sol donné, celui des murs.
    */
   sol = solDesMurs(murs),
+  /** L'écart gardé avec ce qui est déjà posé. */
+  ecart = ECART,
 ): MurLibre[] {
   return murs
     .map((wall) => {
@@ -172,7 +174,7 @@ export function placesLibres(
       // Et ce qui est déjà posé sur ce mur.
       for (const f of fixtures) {
         if (f.wallId !== wall.id) continue;
-        libres = retirer(libres, f.along - ECART, f.along + ECART);
+        libres = retirer(libres, f.along - ecart, f.along + ecart);
       }
       return { wall, len, libres, side };
     })
@@ -181,6 +183,30 @@ export function placesLibres(
       const dispo = (m: MurLibre) => m.libres.reduce((t, [x0, x1]) => t + (x1 - x0), 0);
       return dispo(b) - dispo(a);
     });
+}
+
+/** L'écart gardé entre deux prises d'un plan de travail. */
+const ECART_AU_PLAN = 0.15;
+
+/**
+ * LES PRISES D'UN PLAN DE TRAVAIL, RÉPARTIES D'UN COUP. Prises une à une au
+ * milieu de la place restante, il n'en tenait que trois sur un plan de 2,40 m :
+ * « Normes auto » laissait la cuisine non conforme. Soixante centimètres entre
+ * elles si le plan le permet, vingt au plus serré.
+ */
+function enSerie(places: MurLibre[], n: number): { wall: WallSeg; along: number; side: 1 | -1 }[] {
+  const plages = places.flatMap((m) => m.libres.map(([a, b]) => ({ m, a, l: b - a, k: 0 })));
+  const tient = (l: number, pas: number) => Math.max(1, Math.floor(l / pas + 1e-6));
+  const total = (pas: number) => plages.reduce((t, p) => t + tient(p.l, pas), 0);
+  const pas = [0.6, 0.45, 0.3].find((x) => total(x) >= n) ?? 0.2;
+  for (let i = 0; i < n; i++) {
+    const p = plages.filter((x) => x.k < tient(x.l, pas)).sort((x, y) => y.l / (y.k + 1) - x.l / (x.k + 1))[0];
+    if (!p) break;
+    p.k += 1;
+  }
+  return plages.flatMap(({ m, a, l, k }) =>
+    Array.from({ length: k }, (_, i) => ({ wall: m.wall, along: a + ((i + 0.5) * l) / k, side: m.side })),
+  );
 }
 
 /** Prend une place sur le mur le plus dégagé, et la retire du stock. */
@@ -413,10 +439,11 @@ export function poserAuxNormes(input: {
     const pose: string[] = [];
 
     /** Pose `n` appareils d'une nature, et dit combien ont trouvé leur place. */
-    const poser = (kind: FixtureKind, n: number, height: number, places = placesPour(height)) => {
+    const poser = (kind: FixtureKind, n: number, height: number, places = placesPour(height), serie = false) => {
       let fait = 0;
+      const file = serie ? enSerie(places, n) : null;
       for (let i = 0, essais = 0; i < n && essais < n * 8; essais++) {
-        const place = prendre(places);
+        const place = file ? file.shift() : prendre(places);
         if (!place) break;
         if (!permis(kind, place.wall, place.along, place.side, height)) continue;
         // Jamais sur un mur plus bas que la pose (revue « Nadia » : la jambette).
@@ -475,7 +502,7 @@ export function poserAuxNormes(input: {
         ? Math.round((Math.max(...[...plans.values()].flat().filter((w) => !w.nature).map((w) => w.height), 0.9) + 0.2) * 100) / 100
         : 1.1;
       const faitHaut =
-        surPlan > 0 ? poser('prise', surPlan, hPlan, planConnu ? auDroitDesPlans(placesPour(hPlan), plans) : placesPour(hPlan)) : 0;
+        surPlan > 0 ? poser('prise', surPlan, hPlan, planConnu ? auDroitDesPlans(placesPour(hPlan), plans) : placesPour(hPlan), planConnu) : 0;
       const fait = faitHaut + poser('prise', manqueSocles - faitHaut, H_PRISE);
       if (fait > 0) {
         pose.push(
@@ -779,7 +806,10 @@ export function corrigerConstat(
       const libres = [...plans.values()].flat().filter((w) => !w.nature);
       if (libres.length > 0) {
         hauteur = Math.round((Math.max(...libres.map((w) => w.height)) + 0.2) * 100) / 100;
-        places = auDroitDesPlans(places, plans);
+        places = auDroitDesPlans(
+          placesLibres(murs, ctx.openings, objets, ctx.fixtures, room.interieur, hauteur, solDesMurs(ctx.walls), ECART_AU_PLAN),
+          plans,
+        );
       }
     }
     /*

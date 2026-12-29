@@ -99,6 +99,10 @@ describe('ce que la norme permet, appareil par appareil', () => {
   it('un socle est interdit en volume 1 comme en volume 2', () => {
     expect(volumeVerdict('prise', 1).allowed).toBe(false);
     expect(volumeVerdict('prise2', 2).allowed).toBe(false);
+    // Une plaque mixte porte aussi une prise 230 V.
+    for (const k of ['rjPrise', 'rjPrise2', 'tvPrise']) {
+      expect([k, volumeVerdict(k, 1).allowed, volumeVerdict(k, 2).allowed]).toEqual([k, false, false]);
+    }
     // Le rasoir sur transformateur est l'exception, et elle est écrite.
     expect(volumeVerdict('prise', 2).regle).toMatch(/rasoir/i);
   });
