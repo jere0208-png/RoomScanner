@@ -5022,8 +5022,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const nettoyes = sansEclats(
       mergeColinear(
         splitAtJunctions(
-          epaisseursAccordees(
-            weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))),
+          /*
+            LE COIN RESTÉ OUVERT SE FERME ICI AUSSI, comme dans `finalize` :
+            deux murs arrêtés à 20 cm de leur angle, et la pièce n'avait plus
+            de sol — la même chambre, juste au rez-de-chaussée, disparaissait
+            à l'étage.
+          */
+          joindreLesCoins(
+            epaisseursAccordees(
+              weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))),
+            ),
           ),
         ),
       ),
@@ -9959,8 +9967,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const nettoyes = sansEclats(
         mergeColinear(
           splitAtJunctions(
-            epaisseursAccordees(
-              weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((x) => x.type === 'wall')))),
+            // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` :
+            // sinon compléter le relevé perdait une pièce qu'il venait de voir.
+            joindreLesCoins(
+              epaisseursAccordees(
+                weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((x) => x.type === 'wall')))),
+              ),
             ),
           ),
         ),
