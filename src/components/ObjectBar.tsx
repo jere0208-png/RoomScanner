@@ -186,8 +186,6 @@ export function ObjectBar({
   onPrompt,
   onResize,
   onHeight,
-  onRotate,
-  onCancel,
   onNudge,
   onPlacer,
   onDupliquer,
@@ -201,7 +199,6 @@ export function ObjectBar({
   onTeinte,
   onMeridienne,
   onVerrou,
-  onSelectionMultiple,
   onRecoller,
 }: {
   object: ObjectData;
@@ -218,7 +215,6 @@ export function ObjectBar({
    * remonte pas un meuble haut de cuisine en le rendant plus grand.
    */
   onHeight?: (height?: number, base?: number) => void;
-  onRotate: () => void;
   /**
    * LA MÉRIDIENNE D'UN CANAPÉ D'ANGLE, À GAUCHE OU À DROITE — revue
    * « Yasmine » : elle était toujours à droite.
@@ -233,7 +229,6 @@ export function ObjectBar({
   onDupliquer?: () => void;
   /** Ce n'est pas ce meuble-là : le catalogue s'ouvre pour le remplacer, à sa place. */
   onRemplacer?: () => void;
-  onCancel: () => void;
   /**
    * LE DÉPLACEMENT AU CENTIMÈTRE, À LA FLÈCHE.
    *
@@ -279,11 +274,6 @@ export function ObjectBar({
    * lisent sans s'ouvrir ; le meuble reste sélectionnable et supprimable.
    */
   onVerrou?: (verrou: boolean) => void;
-  /**
-   * PLUSIEURS MEUBLES — le point d'entrée de la sélection multiple (aligner,
-   * répartir, déplacer ou retirer ensemble). Même manque proposé.
-   */
-  onSelectionMultiple?: () => void;
   /**
    * UN CAISSON CONTRE UN AUTRE MUR — pivoté, il traversait la pièce comme
    * une poutre. Pour un caisson seulement (l'écran ne le passe qu'à lui).
@@ -442,17 +432,19 @@ export function ObjectBar({
           </TouchableOpacity>
         )}
         {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
-            d'eux le nom disparaissait, « Retirer » sortait de la carte. */}
+            d'eux le nom disparaissait. Ceux qui sont déjà autour du meuble
+            (pivoter, plusieurs, dupliquer, retirer) ne se répètent pas ici :
+            sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
         <View style={[styles.bandeauGestes, local.gestes]}>
           {onPlacer && !verrou &&
             geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
-          {onDupliquer &&
+          {/* Verrouillé, le bouton du plan laisse sa place au cadenas. */}
+          {onDupliquer && verrou &&
             geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, palette.blue, onDupliquer)}
           {onRemplacer &&
             geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
           {onRecoller && !verrou &&
             geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
-          {!verrou && geste('Pivoter', 'Pivoter', SOLAIRES.pivoter, palette.blue, onRotate)}
           {onMeridienne &&
             geste(
               onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
@@ -461,19 +453,14 @@ export function ObjectBar({
               palette.blue,
               onMeridienne.basculer,
             )}
-          {/*
-            « RETIRER », pas « Annuler » — le mot dit ce que le geste fait.
-            La croix rouge ne défait pas une saisie : elle enlève le meuble du
-            plan. Et c'est la POUBELLE, comme partout ailleurs — relevé du
-            patron : « la poubelle partout où il y a la poubelle ».
-          */}
-          {geste(
-            'Retirer le meuble',
-            'Retirer',
-            SOLAIRES.supprimer,
-            palette.danger,
-            onCancel,
-          )}
+          {onVerrou &&
+            geste(
+              verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
+              verrou ? 'Libérer' : 'Verrouiller',
+              verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
+              verrou ? palette.amber : palette.blue,
+              () => onVerrou(!verrou),
+            )}
         </View>
       </View>
       {/*
@@ -523,10 +510,10 @@ export function ObjectBar({
           ) : null}
         </View>
       )}
-      {(onNudge || onVerrou || onSelectionMultiple) && (
+      {(onNudge || verrou) && (
         /* Le filet passe ICI : au-dessus de ce qui règle, sous ce qui nomme.
            Voir `bandeauFilet`. */
-        <View style={[styles.nudgeRow, styles.bandeauFilet]}>
+        <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches]}>
           {onNudge && !verrou && (
             <>
               {fleche('Déplacer vers le haut', 0, -1, SOLAIRES.flecheHaut)}
@@ -539,22 +526,6 @@ export function ObjectBar({
             </>
           )}
           {verrou && <Text style={[styles.nudgeNote, local.notePleine]}>Verrouillé : il ne bouge plus.</Text>}
-          {/* Le verrou et la sélection multiple, au bout de la rangée des
-              flèches : ce sont des gestes de placement, pas de réglage. */}
-          {(onVerrou || onSelectionMultiple) && (
-            <View style={local.auBout}>
-              {onSelectionMultiple &&
-                geste('Sélectionner plusieurs meubles', 'Plusieurs', SOLAIRES.selection, palette.blue, onSelectionMultiple)}
-              {onVerrou &&
-                geste(
-                  verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
-                  verrou ? 'Libérer' : 'Verrouiller',
-                  verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
-                  verrou ? palette.amber : palette.blue,
-                  () => onVerrou(!verrou),
-                )}
-            </View>
-          )}
         </View>
       )}
       {/*
@@ -601,7 +572,7 @@ export function ObjectBar({
               'Hauteur de pose',
               pose,
               (v) => onHeight(undefined, v),
-              'm',
+              undefined,
               'Hauteur du DESSOUS au-dessus du sol. Zéro pour un meuble posé par terre.',
               true,
               'Pose',
@@ -622,7 +593,7 @@ const local = StyleSheet.create({
   gestes: { width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' },
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },
-  auBout: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', gap: 4 },
+  fleches: { gap: 5 },
   puce: {
     flexDirection: 'row',
     alignItems: 'center',

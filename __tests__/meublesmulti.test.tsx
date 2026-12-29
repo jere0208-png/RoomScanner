@@ -180,8 +180,6 @@ describe('à l’écran', () => {
       palette={light}
       onPrompt={() => {}}
       onResize={() => {}}
-      onRotate={() => {}}
-      onCancel={() => {}}
       onNudge={() => {}}
       {...extra}
     />
@@ -189,15 +187,12 @@ describe('à l’écran', () => {
 
   it('la barre du meuble propose « Verrouiller », puis le cadenas fige ses réglages', () => {
     const verrou = jest.fn();
-    const multi = jest.fn();
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
-      t = TestRenderer.create(barre(meuble(trois[0]), { onVerrou: verrou, onSelectionMultiple: multi }));
+      t = TestRenderer.create(barre(meuble(trois[0]), { onVerrou: verrou }));
     });
     act(() => t.root.findByProps({ accessibilityLabel: 'Verrouiller le meuble' }).props.onPress());
     expect(verrou).toHaveBeenCalledWith(true);
-    act(() => t.root.findByProps({ accessibilityLabel: 'Sélectionner plusieurs meubles' }).props.onPress());
-    expect(multi).toHaveBeenCalled();
     // Verrouillé : plus de flèches, plus de « Pivoter », les cotes ne s'ouvrent plus.
     act(() => t.update(barre({ ...meuble(trois[0]), verrou: true } as ObjectData, { onVerrou: verrou })));
     expect(t.root.findAllByProps({ accessibilityLabel: 'Pivoter' })).toHaveLength(0);
@@ -440,7 +435,7 @@ describe('le caisson contre un autre mur (bonus)', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(
-        <ObjectBar object={meuble(trois[0])} styles={styles} palette={light} onPrompt={() => {}} onResize={() => {}} onRotate={() => {}} onCancel={() => {}} onRecoller={recoller} />,
+        <ObjectBar object={meuble(trois[0])} styles={styles} palette={light} onPrompt={() => {}} onResize={() => {}} onRecoller={recoller} />,
       );
     });
     act(() => t.root.findByProps({ accessibilityLabel: 'Contre un autre mur' }).props.onPress());

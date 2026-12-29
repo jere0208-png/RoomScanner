@@ -213,8 +213,6 @@ describe('à l’écran', () => {
           palette={light}
           onPrompt={jest.fn()}
           onResize={jest.fn()}
-          onRotate={jest.fn()}
-          onCancel={jest.fn()}
           teinte="#2E3A55"
           onTeinte={onTeinte}
         />,

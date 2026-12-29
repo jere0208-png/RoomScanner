@@ -214,8 +214,6 @@ describe('remplacer un meuble, à sa place', () => {
           palette={light}
           onPrompt={() => {}}
           onResize={() => {}}
-          onRotate={() => {}}
-          onCancel={() => {}}
           onRemplacer={() => {
             appuye += 1;
           }}

@@ -155,8 +155,6 @@ describe('à l’écran', () => {
           palette={light}
           onPrompt={jest.fn()}
           onResize={jest.fn()}
-          onRotate={jest.fn()}
-          onCancel={jest.fn()}
           {...props}
         />,
       );

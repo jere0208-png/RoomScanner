@@ -218,7 +218,7 @@ describe('les écrans', () => {
   beforeAll(() => jest.useFakeTimers());
   afterAll(() => jest.useRealTimers());
 
-  it('le bandeau du meuble porte « Placer » et « Dupliquer »', () => {
+  it('le bandeau du meuble porte « Placer », et « Dupliquer » n’y revient que verrouillé', () => {
     const vus: string[] = [];
     const appels: string[] = [];
     let t!: TestRenderer.ReactTestRenderer;
@@ -230,8 +230,6 @@ describe('les écrans', () => {
           palette={light}
           onPrompt={() => {}}
           onResize={() => {}}
-          onRotate={() => {}}
-          onCancel={() => {}}
           onPlacer={() => appels.push('placer')}
           onDupliquer={() => appels.push('dupliquer')}
         />,
@@ -241,9 +239,24 @@ describe('les écrans', () => {
       vus.push(n.props.accessibilityLabel);
     }
     expect(vus).toContain('Placer au centimètre');
-    expect(vus).toContain('Dupliquer le meuble');
+    // Le bouton est déjà autour du meuble ; verrouillé, le cadenas y prend sa place.
+    expect(vus).not.toContain('Dupliquer le meuble');
     act(() => t.root.findAll((x) => x.props?.accessibilityLabel === 'Placer au centimètre' && typeof x.props?.onPress === 'function')[0].props.onPress());
     expect(appels).toEqual(['placer']);
+    act(() =>
+      t.update(
+        <ObjectBar
+          object={{ id: 'o', verrou: true, category: 'bed', width: 1.6, depth: 2, height: 0.5, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.25, 0, 1] } as never}
+          styles={{}}
+          palette={light}
+          onPrompt={() => {}}
+          onResize={() => {}}
+          onDupliquer={() => appels.push('dupliquer')}
+        />,
+      ),
+    );
+    act(() => t.root.findAll((x) => x.props?.accessibilityLabel === 'Dupliquer le meuble' && typeof x.props?.onPress === 'function')[0].props.onPress());
+    expect(appels).toEqual(['placer', 'dupliquer']);
     act(() => t.unmount());
   });
 

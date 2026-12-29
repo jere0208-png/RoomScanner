@@ -63,7 +63,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
-    backgroundColor: `${c.surface}E0`,
+    backgroundColor: `${c.surface}F5`,
   },
   nomDuPlan: {
     color: c.ink,

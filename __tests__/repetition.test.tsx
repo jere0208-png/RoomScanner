@@ -48,8 +48,6 @@ function monter() {
         palette={light}
         onPrompt={() => {}}
         onResize={() => {}}
-        onRotate={() => {}}
-        onCancel={() => {}}
         onNudge={(dx, dz) => pas.push([dx, dz])}
       />,
     );

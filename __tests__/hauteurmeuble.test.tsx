@@ -275,8 +275,6 @@ describe('le bandeau du meuble', () => {
           }}
           onResize={() => {}}
           onHeight={onHeight}
-          onRotate={() => {}}
-          onCancel={() => {}}
         />,
       );
     });

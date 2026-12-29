@@ -76,8 +76,6 @@ const monter = () => {
         onPrompt={() => {}}
         onResize={() => {}}
         onHeight={() => {}}
-        onRotate={() => {}}
-        onCancel={() => {}}
         onNudge={() => {}}
       />,
     );
@@ -152,15 +150,13 @@ describe('le bandeau tient sur trois rangées', () => {
     bandeau en lui retirant des réglages n'est pas le réduire, c'est
     l'amputer. Tout ce qu'on pouvait faire, on doit encore pouvoir le faire.
   */
-  it('sans rien perdre : les quatre cotes et les deux gestes sont là', () => {
+  it('sans rien perdre : les quatre cotes et les quatre flèches sont là', () => {
     const t = monter();
     for (const label of [
       'Largeur',
       'Profondeur',
       'Hauteur du meuble',
       'Hauteur de pose',
-      'Pivoter',
-      'Retirer le meuble',
       'Déplacer vers le haut',
       'Déplacer vers le bas',
       'Déplacer vers la gauche',
@@ -173,25 +169,12 @@ describe('le bandeau tient sur trois rangées', () => {
     }
   });
 
-  it('les deux gestes montent dans la ligne du titre', () => {
+  it('ne répète pas les boutons déjà posés autour du meuble', () => {
+    // Pivoter et retirer se lisaient deux fois à l'écran, et la carte cachait
+    // le meuble qu'on règle sur un petit iPhone (relecture design, tour 3).
     const t = monter();
-    const titre = t.root
-      .findAllByType(Text)
-      .find((n) => String(n.props.children).length > 0)!;
-    const rangeeTitre = rangeeDe(t, titre);
-    // Pivoter et Retirer partagent la rangée du nom : c'est elle qui portait
-    // un seul mot et gardait toute sa hauteur pour lui.
-    for (const label of ['Pivoter', 'Retirer le meuble']) {
-      let p: TestRenderer.ReactTestInstance | null = bouton(t, label);
-      let partage = false;
-      while (p) {
-        if (p === rangeeTitre) {
-          partage = true;
-          break;
-        }
-        p = p.parent ?? null;
-      }
-      expect({ label, partage }).toEqual({ label, partage: true });
+    for (const nom of ['Pivoter', 'Retirer le meuble', 'Sélectionner plusieurs meubles']) {
+      expect(t.root.findAll((n) => n.props?.accessibilityLabel === nom)).toHaveLength(0);
     }
   });
 

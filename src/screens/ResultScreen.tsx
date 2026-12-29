@@ -674,7 +674,6 @@ export function ResultScreen() {
   const setAllege = useScanStore((s) => s.setAllege);
   const setOpeningType = useScanStore((s) => s.setOpeningType);
   const addObject = useScanStore((s) => s.addObject);
-  const rotateObject = useScanStore((s) => s.rotateObject);
 
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const selectedObject = objects.find((o) => o.id === selectedObjectId) ?? null;
@@ -696,7 +695,6 @@ export function ResultScreen() {
    * bord d'un appui sur le plan : supprimer ce qu'on tient parce que le
    * doigt a manqué la poignée de six pixels serait insupportable.
    */
-  const cancelObject = () => {
     if (draftObject) removeObject(draftObject);
     setDraftObject(null);
     setSelectedObjectId(null);
@@ -6279,7 +6277,6 @@ export function ResultScreen() {
                     setObjectHeight(selectedObject.id, h, base);
                     setDraftObject(null);
                   }}
-                  onRotate={() => rotateObject(selectedObject.id)}
                   onMeridienne={(() => {
                     const cote = meridienneDe(selectedObject);
                     if (!cote) return undefined;
@@ -6291,7 +6288,6 @@ export function ResultScreen() {
                       },
                     };
                   })()}
-                  onCancel={() => retirerLeMeuble(selectedObject.id, cancelObject)}
                   onVerrou={(v) => {
                     useScanStore.getState().verrouillerMeuble(selectedObject.id, v);
                     setDraftObject(null);
@@ -6330,12 +6326,6 @@ export function ResultScreen() {
                         }
                       : undefined
                   }
-                  onSelectionMultiple={() => {
-                    setMeublesChoisis([selectedObject.id]);
-                    setSelectedObjectId(null);
-                    setDraftObject(null);
-                    haptic('leger');
-                  }}
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => setMeubleATeinter(selectedObject.id)}

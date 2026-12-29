@@ -710,7 +710,7 @@ export function FurnitureSheet({
                   style={[styles.catSearch, surMesure.nom]}
                   value={mesure.nom}
                   onChangeText={(nom) => setMesure((m) => ({ ...m, nom }))}
-                  placeholder="Nom (ex. : bibliothèque du salon)"
+                  placeholder="Nom (ex. : bibliothèque)"
                   placeholderTextColor={teinte.inkFaint}
                 />
                 <View style={surMesure.cotes}>
@@ -829,9 +829,10 @@ const surMesure = StyleSheet.create({
   ouvrir: { paddingVertical: 8 },
   ouvrirTexte: { fontSize: 14, fontWeight: '600' },
   cadre: { borderRadius: 14, padding: 10, gap: 8, marginBottom: 6 },
-  nom: { paddingVertical: 8 },
+  // La marge de la barre de recherche poussait « Poser » sous le clavier.
+  nom: { paddingVertical: 8, marginTop: 0, marginBottom: 0 },
   cotes: { flexDirection: 'row', gap: 6 },
-  cote: { flex: 1, paddingVertical: 8, paddingHorizontal: 10 },
+  cote: { flex: 1, paddingVertical: 8, paddingHorizontal: 8, marginTop: 0, marginBottom: 0 },
   poser: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   poserTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
 });

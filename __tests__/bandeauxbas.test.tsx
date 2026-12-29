@@ -184,8 +184,6 @@ const CAS: [string, () => React.ReactElement][] = [
         onPrompt={() => {}}
         onResize={() => {}}
         onHeight={() => {}}
-        onRotate={() => {}}
-        onCancel={() => {}}
         onNudge={() => {}}
       />
     ),

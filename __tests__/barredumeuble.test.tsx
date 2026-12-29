@@ -45,8 +45,6 @@ const monter = (props: Record<string, unknown>) => {
         palette={light}
         onPrompt={jest.fn()}
         onResize={jest.fn()}
-        onRotate={jest.fn()}
-        onCancel={jest.fn()}
         onHeight={jest.fn()}
         {...props}
       />,

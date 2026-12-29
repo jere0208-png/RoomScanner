@@ -7769,7 +7769,11 @@ export function RotateHandle({
     <>
       <View
         {...pan.panHandlers}
+        // VoiceOver ne fait pas tourner la poignée : un double appui, un quart de tour.
+        accessible
+        accessibilityRole="button"
         accessibilityLabel="Pivoter le meuble"
+        onAccessibilityTap={() => useScanStore.getState().rotateObject(objectId, 1)}
         // Trente-quatre dessinés, quarante-six sous le doigt : la règle de
         // l'app, que ses deux voisines appliquaient déjà.
         hitSlop={DEBORD_DOIGT}

@@ -257,8 +257,6 @@ const COQUILLES: [string, () => React.ReactElement][] = [
         onPrompt={() => {}}
         onResize={() => {}}
         onHeight={() => {}}
-        onRotate={() => {}}
-        onCancel={() => {}}
         onNudge={() => {}}
       />
     ),
