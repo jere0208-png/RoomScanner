@@ -46,15 +46,14 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
   9. Noms longs coupés ou collés : garde, métré, liste d'achats, liste du matériel (`pdf.ts` ~9391, 5541, 5849, 8393).
   10. « Cellier / arrière-cuisine » contrôlé comme une cuisine (`nfc15100.ts` ~87). Et « 1 conducteurs » (`conduits.ts` ~676).
 
-- Électricien, rapport reçu, À CONTREDIRE :
-  1. Fausse alerte « trop bas » : le plan de travail de la pièce voisine compte à travers la cloison (`nfc15100.ts` ~444, 950, côté du mur ignoré).
-  2. Poser un appareil sur un mur équipé : la liste propose les meubles, jamais le mur (`FloorplanEditor.tsx` ~3243, 3343).
-  3. Volet roulant et thermostat : ni circuit, ni câble, ni disjoncteur, et « conforme » (`nfc15100.ts` ~1923).
-  4. Prise en volume 2 absente du CSV ; « l'app ne connaît pas » alors que la douche est dessinée (rejoint Documents 4).
-  5. Applique achetée avec une boîte de dérivation et une phrase fausse sur la DCL (`conduits.ts` ~944).
-  6. Détecteur de fumée posé sur le point lumineux (`auto.ts` ~594, 694).
-  7. « Réserve comprise » alors que le compte est sans réserve (`devis.ts` ~554).
+- Électricien, contredit, tout confirmé, EN CORRECTION (lot `electricite`) :
+  1. Règles « par mur » qui ignorent le côté du mur : fausses alertes, socles de cuisine perdus, crédence comptée deux fois (`nfc15100.ts`, `naming.ts`, `travaux.ts`).
+  2. Pose d'un appareil sur un mur équipé, ou percé d'une porte ou d'une fenêtre : rien ne se pose (`FloorplanEditor.tsx`, calque de pose comme au plafond).
+  3. Volumes de la salle d'eau : alerte absente du CSV, « l'app ne connaît pas » à tort (réunit Documents 4).
+  4. Volet et thermostat : dire que leur circuit n'est pas compté, au lieu de « conforme ».
+  5. Phrase fausse sur l'applique, détecteur sur le luminaire, « réserve comprise ».
 
+- Piste : une commode de 80 à 102 cm côté chambre, sur un mur rattaché à la cuisine, compte comme plan de travail (`roomOf(wall)`, aussi dans `WallElevation.tsx` ~807 et `scanStore.ts` ~8194).
 - Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas) ; « Dimensio… » coupé dans la barre du bas à 390, écart du banc ou de l'app ?
@@ -87,7 +86,13 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À décider par le patron
 
-- Électricité, règles à confirmer : deux circuits d'éclairage au minimum au-delà de 35 m² (l'app en met un seul) ; une prise double compte pour deux socles depuis l'amendement A5 (l'app en compte un) ; un groupe de spots compte pour un point par tranche de 300 VA (l'app compte chaque spot) ; faut-il un départ dédié quand une bouche de VMC est posée ?
+- Électricité, effet mesuré sur l'exemple (3 827,66 € TTC, 9 circuits) :
+  - deux circuits d'éclairage au moins au-delà de 35 m² : +1 disjoncteur, +20,61 € ;
+  - une prise double compte pour deux socles (amendement A5) : rien sur l'exemple, +2 disjoncteurs et +53,61 € avec dix doubles de plus ; adoucit aussi le nombre de socles exigés par pièce ;
+  - spots par tranche de 300 VA : aucune source trouvée ; −53,60 € avec dix spots au séjour ;
+  - un circuit « Volets roulants » 1,5 mm² / 16 A, 8 au plus par circuit : +1 disjoncteur et +20,62 € pour deux volets (correctif prêt) ;
+  - boîte DCL murale pour l'applique, au lieu de la boîte de dérivation choisie jadis ?
+  - départ dédié quand une bouche de VMC est posée ?
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
 - App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
 - Meubles posés à la suite : le suivant va-t-il dans la pièce du précédent, sans redemander ?
