@@ -30,7 +30,7 @@ import {
 import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
-import { astuce } from '../ui/astuce';
+import { astuce, useAstuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
 import { identiteDuCompte, useAccountStore } from './accountStore';
 import {
@@ -4313,6 +4313,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
     lastKey = key;
     lastAt = now;
+    // « Mur retiré · Annuler » ne vaut que pour ce geste-là : resté à l'écran
+    // après le suivant, il défaisait le suivant.
+    useAstuce.getState().oublierLesAnnulations();
     // Un geste neuf ferme l'avenir : voir `avenir`.
     if (avenir.length > 0) {
       avenir.length = 0;
@@ -4681,7 +4684,56 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ajoute pas : un appui sur « Annuler » défait le tout.
     */
     if (historique) pushHistory('redetect');
-    const idPiece = (i: number) => (n === NIVEAU_RDC ? `room-${i + 1}` : `room-${n}-${i + 1}`);
+    const liens = shapes.map((s) =>
+      olds.find((p) => pointInPolygon(p.labelAt, s.outline)),
+    );
+    /*
+      UNE PIÈCE GARDE SON IDENTIFIANT. Renumérotées par leur rang, les pièces
+      échangeaient ce qui les désigne par lui : la Chambre isolée en 3D
+      devenait le Salon. Seule une pièce neuve prend un numéro, jamais déjà
+      porté.
+    */
+    const ids: string[] = [];
+    const portes = new Set(st.rooms.map((r) => r.id));
+    liens.forEach((l, i) => {
+      // À l'étage, seulement un numéro qui porte le niveau.
+      if (l && !ids.includes(l.roomId) && (n === NIVEAU_RDC || l.roomId.startsWith(`room-${n}-`))) ids[i] = l.roomId;
+      else {
+        let k = 1;
+        const nom = () => (n === NIVEAU_RDC ? `room-${k}` : `room-${n}-${k}`);
+        while (portes.has(nom())) k++;
+        ids[i] = nom();
+        portes.add(ids[i]);
+      }
+    });
+    const idPiece = (i: number) => ids[i];
+    // La porte sait dans quelle pièce elle s'ouvre par ce numéro : perdu, son
+    // battant se retournait (« Aligner » sur un plan déjà d'équerre).
+    const renommees = new Map(liens.flatMap((l, i) => (l && l.roomId !== ids[i] && !ids.includes(l.roomId) ? [[l.roomId, ids[i]] as const] : [])));
+    /*
+      UNE PIÈCE RESTÉE OUVERTE (un mur retiré) N'A PAS DE CONTOUR À RETROUVER :
+      fermer une cloison ailleurs l'effaçait, avec son nom et sa peinture, et
+      donnait ses meubles aux voisines. Elle reste, sauf si une pièce neuve
+      reprend deux de ses murs : c'est elle, refermée.
+    */
+    const ouvertes: RoomEntry[] = olds
+      .filter((p) => !p.surface?.exact && !liens.includes(p))
+      .flatMap((p) => {
+        const r = jeu.rooms.find((x) => x.id === p.roomId);
+        const siens = walls
+          .filter((w) => {
+            const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+            return p.walls.some((v) => v.id === w.id || pointOnSeg(m, v.a, v.b).dist < 0.05);
+          })
+          .map((w) => w.id);
+        const reprise = shapes.some((s, i) => !liens[i] && s.wallIds.filter((id) => siens.includes(id)).length >= 2);
+        return r?.wallIds && siens.length >= 2 && !reprise ? [{ ...r, wallIds: siens }] : [];
+      });
+    /** La pièce d'un point : celle qui le contient, sinon l'ouverte où il était, sinon la plus proche. */
+    const pieceEn = (q: Pt, avant?: string) =>
+      ouvertes.some((r) => r.id === avant) && !contours.some((o) => pointInPolygon(q, o))
+        ? avant!
+        : idPiece(roomIndexAt(q, contours));
     /**
      * Le graphe vient d'être recousu : un mur coupé en deux ne garde son
      * identifiant que sur le premier morceau, un mur fusionné que celui
@@ -4696,7 +4748,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const contours = shapes.map((s) => s.outline);
     const objects = jeu.objects.map((o) => ({
       ...o,
-      roomId: idPiece(roomIndexAt({ x: o.transform[12], z: o.transform[14] }, contours)),
+      roomId: pieceEn({ x: o.transform[12], z: o.transform[14] }, o.roomId),
     }));
     const categoriesDe = (i: number) =>
       objects.filter((o) => o.roomId === idPiece(i) && voteDansLaPiece(o, shapes[i].outline)).map((o) => o.category);
@@ -4712,9 +4764,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       mur de plusieurs centimètres pour refermer un interstice : la pièce
       s'est recalée, ses spots doivent se recaler du même coup.
     */
-    const liens = shapes.map((s) =>
-      olds.find((p) => pointInPolygon(p.labelAt, s.outline)),
-    );
+    // Le lien (`liens`) est tiré plus haut.
     /*
       LA DÉCO SURVIT AU RECALCUL — revue « Yasmine » : « Redétecter » et
       « Redresser » ne reportaient que le nom et le type. Peinture Lin, sol
@@ -4766,6 +4816,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(seule && kept?.releve ? { releve: kept.releve } : {}),
       };
     });
+    rooms.push(...ouvertes);
     // Deux pièces peuvent hériter du même nom : on renumérote les doublons.
     sansNomEnDouble(rooms);
     /*
@@ -4795,11 +4846,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const deplace = vieille?.surface && j >= 0
         ? avecSaTrace(cl, (p) => recadrerAuCadre(p, vieille!.surface!.pts, shapes[j].outline))
         : cl;
-      return { ...deplace, at, roomId: idPiece(roomIndexAt(at, contours)) };
+      return { ...deplace, at, roomId: pieceEn(at, cl.roomId) };
     });
+    const portesSuivies = renommees.size
+      ? ouvertures.map((o) => (o.roomId && renommees.has(o.roomId) ? { ...o, roomId: renommees.get(o.roomId) } : o))
+      : ouvertures;
     set({
       walls: remplacer(st.walls, jeu.walls, walls),
-      ...(ouvertures !== jeu.openings ? { openings: remplacer(st.openings, jeu.openings, ouvertures) } : {}),
+      ...(portesSuivies !== jeu.openings ? { openings: remplacer(st.openings, jeu.openings, portesSuivies) } : {}),
       rooms: remplacer(st.rooms, jeu.rooms, rooms),
       objects: remplacer(st.objects, jeu.objects, objects),
       fixtures: remplacer(st.fixtures, jeu.fixtures, fixtures),
@@ -7030,6 +7084,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const auxBouts = [...touche(a), ...touche(b)];
       // Sans mur de départ, le groupe de ce qu'il touche : voir `splitRoom`.
       const groupe = depart?.roomId ? { roomId: depart.roomId } : groupeDesMurs(auxBouts);
+      /*
+        DANS UNE PIÈCE SCANNÉE, SON TRAIT EST SON AXE — comme `couperPiece` et
+        `splitRoom`. Cotée au nu, elle faisait prendre les murs relevés pour
+        ceux d'une voisine : leur épaisseur entière partait de la pièce neuve
+        (7,03 m² pour 8,11).
+      */
+      const auMilieu = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      const chezLui = jeuDuNiveau(st, n);
+      const dansUnReleve = roomParts(chezLui.walls, chezLui.rooms).some(
+        (p) => p.surface?.exact && !estDessine(p.walls) && pointInPolygon(auMilieu, p.surface.pts),
+      );
       set({
         walls: [
           ...(prolonge ? st.walls.map((w) => (w.id === prolonge!.id ? prolonge! : w)) : st.walls),
@@ -7044,7 +7109,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             niveau: depart?.niveau ?? st.niveauCourant,
             ...groupe,
             // Tracé à la main : voir `WallSeg.auNu`.
-            auNu: true,
+            ...(dansUnReleve ? { deuxFaces: true } : { auNu: true }),
             ...(e && e > 0 && Math.abs(e - WALL_T) > 1e-6
               ? { epaisseur: Math.min(Math.max(e, 0.03), 0.6) }
               : {}),

@@ -501,8 +501,19 @@ export function poserAuxNormes(input: {
       const hPlan = planConnu
         ? Math.round((Math.max(...[...plans.values()].flat().filter((w) => !w.nature).map((w) => w.height), 0.9) + 0.2) * 100) / 100
         : 1.1;
-      const faitHaut =
-        surPlan > 0 ? poser('prise', surPlan, hPlan, planConnu ? auDroitDesPlans(placesPour(hPlan), plans) : placesPour(hPlan), planConnu) : 0;
+      const surLesPlans = planConnu ? auDroitDesPlans(placesPour(hPlan), plans) : placesPour(hPlan);
+      // L'interrupteur viendra près de la porte : sa place lui reste, sinon
+      // une prise du plan se posait dessous et l'on n'en touchait qu'une.
+      const inter =
+        planConnu && commandes === 0
+          ? aCoteDeLaPorte(room, input.openings, input.walls, input.rooms, placesPour(H_INTER).map((m) => ({ ...m })))
+          : null;
+      if (inter) {
+        for (const m of surLesPlans) {
+          if (m.wall.id === inter.wall.id) m.libres = retirer(m.libres, inter.along - 0.1, inter.along + 0.1);
+        }
+      }
+      const faitHaut = surPlan > 0 ? poser('prise', surPlan, hPlan, surLesPlans, planConnu) : 0;
       const fait = faitHaut + poser('prise', manqueSocles - faitHaut, H_PRISE);
       if (fait > 0) {
         pose.push(
