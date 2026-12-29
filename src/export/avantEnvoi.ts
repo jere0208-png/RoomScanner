@@ -13,6 +13,8 @@
  * jugement, celui que l'utilisateur voit déjà dans « Diagnostiquer le plan ».
  */
 import { diagnostiquerPlan, type PlanADiagnostiquer } from '../geometry/diagnosticPlan';
+import { niveauDe, nomDuNiveau } from '../geometry/floorplan';
+import { nomsDesPieces } from './pdf';
 
 export interface PointAvantEnvoi {
   /** Pour la clé de liste et les tests. */
@@ -25,6 +27,23 @@ export interface PointAvantEnvoi {
 
 /** Un nom que l'app a donné faute de mieux : « Pièce 3 », ou rien. */
 const NOM_PAR_DEFAUT = /^\s*(pi[eè]ce\s*\d*)?\s*$/i;
+
+/**
+ * LES PIÈCES SANS NOM, CITÉES COMME LE DOSSIER LES IMPRIME — « Pièce 1 »,
+ * « Pièce 2 » écrits d'avance envoyaient chercher sur le plan des pièces qui
+ * s'y appellent « Pièce 4 » et « Pièce 5 ». Le dossier numérote niveau par
+ * niveau : on fait de même, et l'étage se dit dès qu'il y en a deux.
+ */
+function citerSansNom(toutes: PlanADiagnostiquer['rooms'], sansNom: PlanADiagnostiquer['rooms']): string {
+  const plusieurs = new Set(toutes.map(niveauDe)).size > 1;
+  const cites = sansNom.slice(0, 3).map((r) => {
+    const n = niveauDe(r);
+    const nom = nomsDesPieces(toutes.filter((x) => niveauDe(x) === n), {})[r.id];
+    return `« ${nom} »${plusieurs ? ` (${nomDuNiveau(n)})` : ''}`;
+  });
+  if (sansNom.length > 3) return `${cites.join(', ')}…`;
+  return `${cites.length > 1 ? `${cites.slice(0, -1).join(', ')} et ` : ''}${cites[cites.length - 1]}.`;
+}
 
 export function pointsAvantEnvoi(
   plan: Omit<PlanADiagnostiquer, 'fixtures'> & { fixtures?: { kind?: string }[] },
@@ -52,7 +71,7 @@ export function pointsAvantEnvoi(
     out.push({
       cle: 'sansNom',
       titre: sansNom.length === 1 ? 'Une pièce n’a pas de nom' : `${sansNom.length} pièces n’ont pas de nom`,
-      detail: 'Elles s’imprimeront « Pièce 1 », « Pièce 2 »… Touchez une pièce sur le plan pour la nommer.',
+      detail: `${sansNom.length === 1 ? 'Elle s’imprimera' : 'Elles s’imprimeront'} ${citerSansNom(plan.rooms, sansNom)} Touchez une pièce sur le plan pour la nommer.`,
       geste: 'plan',
     });
   }
