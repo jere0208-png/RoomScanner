@@ -1,0 +1,190 @@
+/**
+ * CE QUI RESTE À RANGER APRÈS UN GESTE SUR LES MURS.
+ *
+ * Trouvé en tirant des gestes au sort (banc `hasarddesactions`). Chaque geste
+ * range bien ce qu'il touche ; ce sont ses CONSÉQUENCES qui restaient de
+ * travers : un coin tiré sur le coin d'à côté laissait un mur de zéro
+ * centimètre, ou deux murs l'un sur l'autre ; un mur entraîné par son voisin
+ * raccourcissait sous sa fenêtre, et la fenêtre restait dans le vide.
+ *
+ * Ces règles-là ne regardent pas quel geste a eu lieu : seulement le plan
+ * d'avant, le plan d'après, et ce qui ne tient plus.
+ */
+import {
+  ECLAT,
+  murDeLOuverture,
+  niveauDe,
+  pointOnSeg,
+  segLength,
+  type Pt,
+  type WallSeg,
+} from './floorplan';
+
+/** Une menuiserie est « sur » un mur jusqu'à cet écart (m) : le scan les pose rarement pile sur l'axe. */
+const SUR_LE_MUR = 0.1;
+
+/** Un mur plus court que cela (m) ne loge pas une menuiserie. */
+const PLUS_COURT_LOGIS = 0.3;
+
+const meme = (p: Pt, q: Pt, tol = 2e-3) => Math.hypot(p.x - q.x, p.z - q.z) <= tol;
+
+/**
+ * CETTE OUVERTURE EST-ELLE PERCÉE DANS CE MUR ? Le plus proche d'elle.
+ *
+ * Chaque geste prenait toute ouverture à moins de quarante centimètres du mur
+ * qu'il bougeait : une porte posée au bout de SON mur, contre l'angle,
+ * partait avec le mur d'à côté, et se retrouvait en travers du vide.
+ */
+export function perceeDans(o: WallSeg, mur: WallSeg, murs: readonly WallSeg[]): boolean {
+  const n = niveauDe(o);
+  if (niveauDe(mur) !== n) return false;
+  const mid = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+  const sien = pointOnSeg(mid, mur.a, mur.b).dist;
+  if (sien >= 0.4) return false;
+  return !murs.some(
+    (w) =>
+      w.id !== mur.id && w.type === 'wall' && niveauDe(w) === n && pointOnSeg(mid, w.a, w.b).dist < sien - 0.01,
+  );
+}
+
+/**
+ * De combien l'ouverture sort de la maçonnerie : ses deux bouts et son milieu,
+ * chacun au mur le plus proche. Une baie à cheval sur deux morceaux d'un même
+ * mur (une cloison y bute) est bien dans le mur.
+ */
+export function horsDuMur(o: WallSeg, murs: readonly WallSeg[]): number {
+  const n = niveauDe(o);
+  const points = [o.a, o.b, { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }];
+  return Math.max(
+    ...points.map((p) => {
+      let d = Infinity;
+      for (const w of murs) {
+        if (w.type === 'wall' && niveauDe(w) === n) d = Math.min(d, pointOnSeg(p, w.a, w.b).dist);
+      }
+      return d;
+    }),
+  );
+}
+
+/**
+ * LES OUVERTURES QUI TIENNENT ENCORE quand des murs s'en vont : celles que les
+ * murs restants portent aussi bien qu'avant.
+ *
+ * On gardait tout ce qui passait à moins de soixante centimètres d'un mur
+ * restant : la fenêtre d'une pièce retirée, posée près du refend de la
+ * voisine, restait dessinée dans le vide — et comptée au métré.
+ */
+export function baiesQuiTiennent(
+  avant: readonly WallSeg[],
+  restants: readonly WallSeg[],
+  ouvertures: readonly WallSeg[],
+): WallSeg[] {
+  return ouvertures.filter((o) => horsDuMur(o, restants) <= horsDuMur(o, avant) + SUR_LE_MUR);
+}
+
+/** L'ouverture remise dans ce mur : au plus près d'où elle est, sans en dépasser. */
+function remettreDans(o: WallSeg, mur: WallSeg): WallSeg {
+  const L = segLength(mur);
+  const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
+  const t = (p: Pt) => (p.x - mur.a.x) * u.x + (p.z - mur.a.z) * u.z;
+  const l0 = segLength(o);
+  // Plus large que le mur qui reste, elle se rabote (voir `reporterOuverture`).
+  const l = l0 > L ? Math.max(Math.min(L * 0.9, L - 0.1), L * 0.5) : l0;
+  const c = Math.min(L - l / 2, Math.max(l / 2, (t(o.a) + t(o.b)) / 2));
+  const sens = t(o.b) >= t(o.a) ? 1 : -1;
+  const en = (k: number): Pt => ({ x: mur.a.x + u.x * k, z: mur.a.z + u.z * k });
+  return { ...o, a: en(c - (sens * l) / 2), b: en(c + (sens * l) / 2) };
+}
+
+/**
+ * LES OUVERTURES QUE LE GESTE A LAISSÉES HORS DE LEUR MUR Y RENTRENT.
+ *
+ * Seulement celles qui y étaient AVANT : une baie que le scan a posée à côté
+ * d'un mur est un relevé, on ne la corrige pas au détour d'un autre geste.
+ */
+export function ouverturesAuMur(
+  avant: readonly WallSeg[],
+  apres: readonly WallSeg[],
+  ouverturesAvant: readonly WallSeg[],
+  ouvertures: WallSeg[],
+): WallSeg[] {
+  if (avant === apres) return ouvertures;
+  const vieilles = new Map(ouverturesAvant.map((o) => [o.id, o]));
+  const parId = new Map(apres.map((w) => [w.id, w]));
+  let change = false;
+  const out = ouvertures.map((o) => {
+    if (horsDuMur(o, apres) <= SUR_LE_MUR) return o;
+    const vieille = vieilles.get(o.id);
+    if (!vieille || horsDuMur(vieille, avant) > SUR_LE_MUR) return o;
+    // Son mur à elle, s'il est toujours là ; sinon celui qui a pris sa place.
+    const n = niveauDe(o);
+    const hote = murDeLOuverture(vieille, avant.filter((w) => niveauDe(w) === n));
+    let mur = (hote && parId.get(hote.id)) || murDeLOuverture(o, apres.filter((w) => niveauDe(w) === n));
+    // Écrasé à quelques centimètres, il ne loge plus rien : le mur qui passe là où elle était.
+    if (!mur || segLength(mur) < PLUS_COURT_LOGIS) {
+      mur = murDeLOuverture(vieille, apres.filter((w) => niveauDe(w) === n && segLength(w) >= PLUS_COURT_LOGIS));
+    }
+    if (!mur) return o;
+    change = true;
+    return remettreDans(o, mur);
+  });
+  return change ? out : ouvertures;
+}
+
+/**
+ * LES MURS QUE LE GESTE A ÉCRASÉS OU POSÉS L'UN SUR L'AUTRE.
+ *
+ * Tirer un coin sur le coin voisin est un geste naturel — c'est comme cela
+ * qu'on efface un décroché. Le mur qui les séparait devenait un point, que
+ * rien ne montrait et que rien ne permettait plus de toucher ; ou bien deux
+ * murs se recouvraient exactement, comptés deux fois au métré, et retirer
+ * l'un laissait l'autre à la même place.
+ *
+ * `partis` : les murs écrasés. `remplaces` : le mur en trop → celui qui reste.
+ * Celui qu'on tient (`tenu`) reste toujours : il est sélectionné à l'écran.
+ * On ne regarde que les murs que ce geste a changés : le reste du plan est
+ * comme on l'a trouvé.
+ */
+export function mursConfondus(
+  avant: readonly WallSeg[],
+  apres: readonly WallSeg[],
+  tenu?: string,
+): { partis: Set<string>; remplaces: Map<string, string> } {
+  const deja = new Set(avant);
+  const partis = new Set<string>();
+  const remplaces = new Map<string, string>();
+  const changes = apres.filter((w) => w.type === 'wall' && !deja.has(w));
+  for (const w of changes) if (segLength(w) < ECLAT) partis.add(w.id);
+  for (const w of changes) {
+    if (partis.has(w.id) || remplaces.has(w.id)) continue;
+    const autre = apres.find(
+      (v) =>
+        v.id !== w.id &&
+        v.type === 'wall' &&
+        !partis.has(v.id) &&
+        !remplaces.has(v.id) &&
+        niveauDe(v) === niveauDe(w) &&
+        ((meme(v.a, w.a) && meme(v.b, w.b)) || (meme(v.a, w.b) && meme(v.b, w.a))),
+    );
+    if (autre && w.id === tenu) remplaces.set(autre.id, w.id);
+    else if (autre) remplaces.set(w.id, autre.id);
+  }
+  return { partis, remplaces };
+}
+
+/**
+ * La liste des murs d'une pièce, une fois les murs confondus réunis. Une
+ * pièce qui bordait les DEUX n'est plus bordée par aucun : le mur est
+ * maintenant une languette, au bout de laquelle elle fait demi-tour.
+ */
+export function bordsSansConfondus(
+  wallIds: string[],
+  { partis, remplaces }: { partis: Set<string>; remplaces: Map<string, string> },
+): string[] {
+  const vus = new Map<string, number>();
+  const ids = wallIds.filter((id) => !partis.has(id)).map((id) => remplaces.get(id) ?? id);
+  for (const id of ids) vus.set(id, (vus.get(id) ?? 0) + 1);
+  const suite = ids.filter((id) => vus.get(id) === 1);
+  // Jamais une pièce sans un seul mur : elle disparaîtrait avec ses meubles.
+  return suite.length > 0 ? suite : [...new Set(ids.length > 0 ? ids : wallIds)];
+}
