@@ -2299,17 +2299,26 @@ export function ResultScreen() {
    * panne.
    */
   const suivreLeMeuble = (item: CatalogItem, page: { x: number; y: number }) => {
+    const juger = () => {
+      const monde = viserLePlan(page);
+      const ok =
+        monde !== null &&
+        lacherUnMeuble({ width: item.w, depth: item.d }, monde, sallesDuLacher())
+          .pose;
+      setPoseValide(ok);
+    };
+    /*
+      Le cadre n'arrive qu'à l'image suivante : juger sans lui affichait
+      « Pas ici » dès la tuile levée, et jusqu'au premier mouvement du doigt.
+    */
     if (!cadrePlan.current) {
       viseurPlan.current?.mesurer((c) => {
         cadrePlan.current = c;
+        juger();
       });
+      return;
     }
-    const monde = viserLePlan(page);
-    const ok =
-      monde !== null &&
-      lacherUnMeuble({ width: item.w, depth: item.d }, monde, sallesDuLacher())
-        .pose;
-    setPoseValide(ok);
+    juger();
   };
 
   /**
@@ -2326,9 +2335,14 @@ export function ResultScreen() {
     page: { x: number; y: number } | null,
   ) => {
     setPoseValide(true);
+    /*
+      ON VISE, PUIS ON OUBLIE LE CADRE — dans l'autre ordre, viser n'avait
+      plus de cadre et rendait toujours « hors du plan » : aucun meuble
+      glissé ne se posait, sans un mot. Le cadre s'oublie quand même à chaque
+      lâcher : le geste suivant remesure un plan qui a pu bouger.
+    */
+    const monde = page ? viserLePlan(page) : null;
     cadrePlan.current = null;
-    if (!page) return;
-    const monde = viserLePlan(page);
     if (!monde) return;
     const salles = sallesDuLacher();
     const verdict = lacherUnMeuble(
@@ -2338,16 +2352,26 @@ export function ResultScreen() {
     );
     if (!verdict.pose) {
       haptic('butee');
+      /*
+        LE CATALOGUE S'EFFACE DEVANT LE REFUS — le message vit sur le plan ;
+        la fenêtre revenue par-dessus le cachait en entier sur un petit
+        téléphone, et le geste semblait n'avoir rien fait. « Meubler » la
+        rouvre, la recherche encore tapée.
+      */
+      setCatalogue(false);
       if (verdict.raison === 'trop-grand') {
         const salle = salles.find((x) => x.roomId === verdict.roomId);
+        // La place entre les murs, celle que `fitsInRoom` compare : d'axe en
+        // axe, on refusait un canapé de 2,60 m à une pièce « de 2,60 m ».
         const e = salle ? roomExtent(salle.pts) : null;
-        const nom = rooms.find((r) => r.id === verdict.roomId)?.name ?? 'pièce';
+        // `||` : une pièce tapée « Sur mesure » a un nom vide.
+        const nom = rooms.find((r) => r.id === verdict.roomId)?.name || 'la pièce';
         astuce(
           e
             ? `${item.label} ne rentre pas : ${nom} n'offre que ${fr(
-                Math.min(e.width, e.depth),
+                Math.min(e.width, e.depth) - WALL_T,
                 2,
-              )} × ${fr(Math.max(e.width, e.depth), 2)} m.`
+              )} × ${fr(Math.max(e.width, e.depth) - WALL_T, 2)} m.`
             : `${item.label} ne rentre pas dans ${nom}.`,
           { icone: 'meubles' },
         );
@@ -2387,9 +2411,10 @@ export function ResultScreen() {
           Math.max(item.w, item.d),
           2,
         )} m de libre. La plus grande pièce du scan n'offre que ${fr(
-          Math.min(plus.width, plus.depth),
+          // Entre les murs, comme au lâcher.
+          Math.min(plus.width, plus.depth) - WALL_T,
           2,
-        )} × ${fr(Math.max(plus.width, plus.depth), 2)} m.`,
+        )} × ${fr(Math.max(plus.width, plus.depth) - WALL_T, 2)} m.`,
         actions: [
           {
             label: 'Revenir au catalogue',
