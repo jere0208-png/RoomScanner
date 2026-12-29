@@ -325,6 +325,45 @@ function fitText(s: string, size: number, maxW: number, gras = false): string {
   return `${signes.slice(0, Math.max(1, n)).join('').trimEnd()}…`;
 }
 
+/**
+ * LE NOM D'UNE PIÈCE DANS LA COLONNE D'UN TABLEAU, EN ENTIER.
+ *
+ * L'app accepte quarante signes, la colonne en logeait vingt : « Chambre
+ * d'amis et… » deux fois de suite, et l'on ne savait plus laquelle. Le nom se
+ * réduit, puis passe sur deux lignes dans la hauteur de sa rangée. S'il faut
+ * vraiment couper, c'est au milieu : la fin (« 1 », « 2 ») les distingue.
+ */
+function ecrireNomDePiece(
+  d: Draw,
+  nom: string,
+  x: number,
+  y: number,
+  place: number,
+  o: { corps: number; gras: boolean; encre: string } = { corps: 10, gras: true, encre: INK },
+) {
+  const tient = (s: string, t: number) => largeurDuTexte(s, t, o.gras) <= place - 1;
+  const ecrire = (s: string, yy: number, t: number) => d.text(s, x, yy, t, o.encre, { align: 'left', bold: o.gras });
+  const seul = [o.corps, 9, 8].find((t) => tient(nom, t));
+  if (seul) return ecrire(nom, y, seul);
+  const enDeux = (t: number) => {
+    const lignes = wrapText(nom, t, place, o.gras);
+    return lignes.length === 2 && lignes.every((l) => tient(l, t)) ? lignes : null;
+  };
+  const corps = enDeux(8) ? 8 : 7;
+  let lignes = enDeux(corps);
+  if (!lignes) {
+    const signes = [...nom];
+    let n = signes.length;
+    while (n > 1 && !tient(signes.slice(0, n).join(''), corps)) n--;
+    let k = n;
+    const fin = () => `${k > n ? '…' : ''}${signes.slice(k).join('').trimStart()}`;
+    while (k < signes.length - 1 && !tient(fin(), corps)) k++;
+    lignes = [signes.slice(0, n).join(''), fin()];
+  }
+  ecrire(lignes[0], y + 4.5, corps);
+  ecrire(lignes[1], y - 4, corps);
+}
+
 /** Paramètres de cadrage validés dans l'aperçu (fractions de demi-boîte). */
 export interface PlanViewParams {
   zoom: number;
@@ -5397,12 +5436,16 @@ function menuiseriesPage(
     y -= 20;
     const cells = [
       l.repere,
-      fitText(l.pieces, 9.5, cols[2] - cols[1] - 6),
+      l.pieces,
       fitText(l.type, 9.5, cols[3] - cols[2] - 6),
       `${frLen(l.largeur)} × ${frLen(l.hauteur)}`,
       l.allege === null ? '—' : frLen(l.allege),
     ];
     for (let i = 0; i < cells.length; i++) {
+      if (i === 1) {
+        ecrireNomDePiece(d, cells[i], xDe(i), y, cols[2] - cols[1] - 6, { corps: 9.5, gras: false, encre: '#2A3340' });
+        continue;
+      }
       d.text(cells[i], xDe(i), y, i === 0 ? 10 : 9.5, i === 0 ? INK : '#2A3340', {
         align: aDroite(i) ? 'right' : 'left',
         bold: i === 0,
@@ -5538,7 +5581,7 @@ function metrePage(
     if (!dessinee) return;
     const lum = eclairage.get(part.roomId);
     const cells = [
-      fitText(name, 10, cols[1] - cols[0] - 6),
+      name,
       /*
         LA LONGUEUR × LA LARGEUR D'UNE PIÈCE QUI EN A — revue « Thomas » :
         un studio en L s'annonçait « 6,00 × 5,00 » pour 25 m², l'enveloppe
@@ -5570,11 +5613,9 @@ function metrePage(
           ]
         : []),
     ];
-    for (let i = 0; i < cells.length; i++) {
-      d.text(cells[i], xDe(i), y, i === 0 ? 10 : 9.5, i === 0 ? INK : '#2A3340', {
-        align: alignDe(i),
-        bold: i === 0,
-      });
+    ecrireNomDePiece(d, name, cols[0], y, cols[1] - cols[0] - 6);
+    for (let i = 1; i < cells.length; i++) {
+      d.text(cells[i], xDe(i), y, 9.5, '#2A3340', { align: alignDe(i) });
     }
     d.line(x0, y - 7, x0 + w, y - 7, 0.4, GREY_LIGHT);
   });
@@ -5844,12 +5885,8 @@ function achatsPage(
     y -= 19;
     // Les surfaces à deux décimales, comme au métré (revue « Nadia »).
     const cells = [p.nom, frM2(p.sol), frM2(p.murs), frM2(p.plafond), fr2(p.plinthes), String(p.portes + p.fenetres)];
-    for (let i = 0; i < cells.length; i++) {
-      d.text(i === 0 ? fitText(cells[i], 10, pc[1] - pc[0] - 6) : cells[i], xP(i), y, i === 0 ? 10 : 9.5, i === 0 ? INK : '#2A3340', {
-        align: alP(i),
-        bold: i === 0,
-      });
-    }
+    ecrireNomDePiece(d, p.nom, xP(0), y, pc[1] - pc[0] - 6);
+    for (let i = 1; i < cells.length; i++) d.text(cells[i], xP(i), y, 9.5, '#2A3340', { align: alP(i) });
     d.line(x0, y - 7, x0 + w, y - 7, 0.4, GREY_LIGHT);
   }
   if (ecrites < pieces.length) {
@@ -8390,7 +8427,6 @@ export function buildMaterialPdf(
     if (room.rows.length === 0) continue;
     // La pièce ne reste pas seule en bas de page : son nom et ses premières lignes passent ensemble.
     need(17 + Math.min(3, room.rows.length) * 15);
-    d.text(room.room, x0, y, TITRE_H2, INK, { bold: true, align: 'left' });
     /*
       L'USAGE DÉDUIT NE SE RAPPELLE QUE S'IL APPREND QUELQUE CHOSE.
 
@@ -8406,7 +8442,15 @@ export function buildMaterialPdf(
     const surface = `${frM2(room.area)} m²`;
     const usageParlant =
       !!room.use && room.use !== room.room && room.use !== USE_LABEL.autre;
-    d.text(fitText(usageParlant ? `${room.use} · ${surface}` : surface, 9, w - 200), x0 + 200, y, 9, GREY, { align: 'left' });
+    const usage = usageParlant ? `${room.use} · ${surface}` : surface;
+    // L'usage suit la fin réelle du nom : à une place fixe, un nom long s'y
+    // collait. Le nom se réduit s'il le faut, l'usage et la surface restent.
+    const placeNom = w - largeurDuTexte(usage, 9) - 13;
+    const corpsNom = [TITRE_H2, 10, 9].find((t) => largeurDuTexte(room.room, t, true) <= placeNom - 1) ?? 8;
+    const nom = fitText(room.room, corpsNom, placeNom, true);
+    d.text(nom, x0, y, corpsNom, INK, { bold: true, align: 'left' });
+    const xUsage = Math.max(200, largeurDuTexte(nom, corpsNom, true) + 12);
+    d.text(fitText(usage, 9, w - xUsage), x0 + xUsage, y, 9, GREY, { align: 'left' });
     y -= 15;
     for (const row of room.rows) {
       ligne(row.label, `${row.quantity}`, { indent: 14 });
