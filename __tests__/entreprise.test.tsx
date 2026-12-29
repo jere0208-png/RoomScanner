@@ -53,7 +53,6 @@ const DUPONT = {
   telephone: '06 12 34 56 78',
   email: 'contact@dupont-elec.fr',
   siret: '123 456 789 00012',
-  decennale: 'MAAF n° 123456, France entière',
 };
 
 afterEach(() => {
@@ -86,6 +85,8 @@ describe('l’entreprise se garde sur l’appareil', () => {
   it('ce qu’on règle s’écrit, et se relit', async () => {
     useEntreprise.getState().regler({ nom: '  Électricité Dupont ', telephone: '06 12 34 56 78' });
     expect(useEntreprise.getState().nom).toBe('Électricité Dupont');
+    // L'écriture relit d'abord ce qui est sur le disque : voir `ecrire`.
+    for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(JSON.parse(mockDisque.get(CLE_ENTREPRISE)!).telephone).toBe('06 12 34 56 78');
     useEntreprise.setState({ ...ENTREPRISE_VIDE, charge: false });
     await act(async () => {
