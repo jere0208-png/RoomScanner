@@ -13,7 +13,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-**À faire à la demande du patron**, avant toute autre nouveauté : lots `scan-leger` (plus de pose pendant le scan) et `sans-devis`, tous deux en cours. Les données de devis déjà enregistrées dans les plans se conservent sans être montrées.
+**À faire à la demande du patron**, avant toute autre nouveauté : lot `sans-devis`, en cours. Le lot `scan-leger` (plus de pose pendant le scan) est réuni sur `main` local, pas encore publié. Les données de devis déjà enregistrées dans les plans se conservent sans être montrées.
 
 Tour 1, vague 2 (électricien, documents, robustesse, simplicité) : essais en cours.
 
@@ -89,6 +89,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 
 ## À vérifier sur iPhone
 
+- Le scan sans la pose : caméra et guides dès l'ouverture, pause, reprise, abandon, « Terminer », étage. Le « +2 » du bandeau « mur à revoir » passe-t-il à la ligne ?
 - Poser une prise au doigt sur un mur de cuisine chargé, près d'une porte et près d'un angle ; glisser et pincer pendant l'attente.
 - Un vrai appel pendant un tracé de murs, puis le glissé de retour pendant un tracé : les coins, puis les murs, sont-ils là ?
 - Pincement en 3D, sur la vraie maquette et dans « Décorer ».
