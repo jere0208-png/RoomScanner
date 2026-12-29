@@ -3,7 +3,7 @@
  * titre, quatre tuiles égales (une icône ronde, un nom, centrés), une barre de
  * recherche, une barre noire. Tout tient sur un écran, sans défiler.
  *
- *   — EN HAUT À DROITE : la cloche et le rond du compte, tels qu'ils étaient ;
+ *   — EN HAUT : le logo en gris à gauche, la cloche et le compte à droite ;
  *   — LE TITRE : le salut, au prénom, et la question du moment ;
  *   — QUATRE TUILES : scanner, dessiner, retrouver ses plans, décorer ;
  *   — LA RECHERCHE : un plan, une pièce ou une fonction, avec ses mots ;
@@ -12,7 +12,7 @@
  *     bouton rond agit sur la même chose : jeter, envoyer, ou poser une question.
  *
  * Relevés du patron, toujours en vigueur : pas de liste de plans, pas de date
- * ni de logo en haut, pas de tracé au doigt, pas de lecture de plan papier.
+ * en haut, pas de tracé au doigt, pas de lecture de plan papier.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
 import { estSombre, ombreBouton as ombreBoutonDouce, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Avatar } from '../components/Avatar';
+import { LogoMark } from '../components/LogoMark';
 import { IconeAccueil, type CleIcone } from '../components/IconeAccueil';
 import { RechercheAccueil, type Fonction } from '../components/RechercheAccueil';
 import { SupportSheet } from '../components/SupportSheet';
@@ -115,20 +116,36 @@ export const TEINTES_TUILES = {
  * et bornées : un petit iPhone garde tout sans défiler, un grand
  * ne gonfle pas ses tuiles.
  */
-export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; souffle: number; champ: number; acces: number; barre: number } {
+export function mesuresDeLAccueil(ecran: number): { titre: number; tuile: number; champ: number; acces: number; barre: number } {
   const borne = (bas: number, v: number, haut: number) => Math.round(Math.max(bas, Math.min(haut, v)));
   return {
     titre: borne(29, ecran * 0.0435, 41),
     tuile: borne(88, ecran * 0.135, 128),
-    souffle: borne(28, ecran * 0.047, 46),
     champ: borne(46, ecran * 0.059, 54),
     acces: borne(48, ecran * 0.062, 58),
     barre: borne(58, ecran * 0.08, 74),
   };
 }
+/** Le bloc du logo, à la taille des ronds d'en face. */
+const LOGO = 40;
 /** Un chiffre blanc de 10,5 points s'y lit (4,9:1) ; le rouge de l'app n'en donnait que 3,9. */
 const ROUGE_PASTILLE = '#D13438';
-const ECART = 6;
+const ECART = 8;
+
+/**
+ * L'AIR DE LA PAGE, PARTAGÉ — le patron : « le bonjour semble trop bas par
+ * rapport au header ». Tout le vide allait au-dessus du titre. Il se répartit
+ * maintenant entre les blocs : un minimum, puis chacun sa part de ce qui reste.
+ * Un grand écran, ou une page sans « Visiter », respire partout au lieu de se
+ * creuser en haut ; un petit s'en tient aux minimums et ne défile pas.
+ */
+export const AIR = {
+  titre: { minHeight: 14, flexGrow: 5 },
+  tuiles: { minHeight: 28, flexGrow: 1.8 },
+  champ: { minHeight: 16, flexGrow: 1 },
+  acces: { minHeight: 8, flexGrow: 0.5 },
+  barre: { minHeight: 24, flexGrow: 1.5 },
+} as const;
 /**
  * LE TITRE TIENT SUR TROIS LIGNES — un prénom long le rapetisse plutôt que de
  * passer à la ligne. 0,48 : la largeur moyenne d'une lettre de ce titre serré.
@@ -472,10 +489,18 @@ export function HomeScreen() {
         contentContainerStyle={[styles.page, { paddingTop: insets.top + 10, paddingBottom: Math.max(16, insets.bottom - 14) }]}
         keyboardShouldPersistTaps="handled">
         {/*
-          EN HAUT À DROITE, DEUX RONDS JUMEAUX — la cloche et le compte. Rien
-          à gauche : ni date, ni logo.
+          LE LOGO EN GRIS À GAUCHE (demande du patron), DEUX RONDS JUMEAUX À
+          DROITE — la cloche et le compte. Il signe la page sans l'appeler :
+          gris, muet pour VoiceOver, et rien ne s'y touche.
         */}
         <Animated.View style={[styles.entete, fadeIn(0)]}>
+          <View
+            style={styles.logo}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants">
+            <LogoMark size={LOGO} teinte={estSombre(c) ? '#7C8694' : '#9AA2AD'} />
+          </View>
           <View style={styles.flex} />
           {/*
             LA CLOCHE — la boîte des messages de l'éditeur. La pastille rouge
@@ -519,8 +544,7 @@ export function HomeScreen() {
           </View>
         )}
 
-        {/* Ce que le titre et la barre n'occupent pas se glisse ici, comme au modèle. */}
-        <View style={styles.respire} />
+        <View style={AIR.titre} />
 
         <Animated.View style={fadeIn(1)}>
           <Text
@@ -532,7 +556,8 @@ export function HomeScreen() {
           </Text>
         </Animated.View>
 
-        <View style={[styles.grille, { marginTop: m.souffle }, uneColonne && styles.grilleColonne]}>
+        <View style={AIR.tuiles} />
+        <View style={[styles.grille, uneColonne && styles.grilleColonne]}>
           {tuiles.map((t, i) => (
             <Animated.View key={t.key ?? i} style={[uneColonne ? styles.caseEntiere : styles.case, fadeIn(2 + i, true)]}>
               {t}
@@ -540,6 +565,7 @@ export function HomeScreen() {
           ))}
         </View>
 
+        <View style={AIR.champ} />
         <Animated.View style={fadeIn(6)}>
           <Pressable
             accessibilityRole="search"
@@ -557,6 +583,7 @@ export function HomeScreen() {
           visiter ni à meubler : on ne les montre pas à qui arrive (demande du
           patron), et le titre redescend d'autant.
         */}
+        {courant && habitable && <View style={AIR.acces} />}
         {courant && habitable && (
           <Animated.View style={[styles.acces, fadeIn(7)]}>
             {(
@@ -585,6 +612,7 @@ export function HomeScreen() {
           </Animated.View>
         )}
 
+        <View style={AIR.barre} />
         <Animated.View style={[styles.barre, fadeIn(8)]}>
           <Pressable
             accessibilityRole="button"
@@ -720,6 +748,8 @@ const getStyles = themedStyles((c: Palette) => {
     page: { flexGrow: 1, paddingHorizontal: BORD },
     flex: { flex: 1 },
     entete: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 20 - BORD },
+    // Le dessin n'occupe que les deux tiers de son bloc : son trait tombe à l'aplomb du titre.
+    logo: { marginLeft: -Math.round(LOGO * 0.18) },
     /* Les deux ronds de l'en-tête sont jumeaux, comme ceux du profil. */
     rondEntete: {
       width: 40,
@@ -747,7 +777,6 @@ const getStyles = themedStyles((c: Palette) => {
     },
     pastilleMot: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700' },
     profilBloc: { padding: 2 },
-    respire: { flexGrow: 1, minHeight: 14 },
     phrase: { color: c.ink, fontWeight: '600', paddingHorizontal: 20 - BORD },
     grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART },
     grilleColonne: { flexDirection: 'column', flexWrap: 'nowrap' },
@@ -779,14 +808,13 @@ const getStyles = themedStyles((c: Palette) => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      marginTop: 16,
       paddingHorizontal: 16,
       borderRadius: 30,
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
     champMot: { flex: 1, color: c.inkSoft, fontSize: 16, letterSpacing: -0.2 },
-    acces: { flexDirection: 'row', gap: ECART, marginTop: 8 },
+    acces: { flexDirection: 'row', gap: ECART },
     accesBouton: {
       flex: 1,
       flexDirection: 'row',
@@ -799,7 +827,7 @@ const getStyles = themedStyles((c: Palette) => {
     accesEtroit: { marginRight: -3 },
     accesMot: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
     presse: { opacity: 0.8 },
-    barre: { flexDirection: 'row', alignItems: 'center', gap: ECART + 4, marginTop: 24, paddingHorizontal: 20 - BORD },
+    barre: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 - BORD },
     pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
     piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     piluleTextes: { flex: 1, minWidth: 0 },

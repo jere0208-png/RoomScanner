@@ -280,10 +280,14 @@ describe('les quatre gestes', () => {
   });
 
 
-  it('ni logo ni marque sur la page : quatre gestes et la suite', () => {
+  // Demande du patron, 29/12/2026 : le logo revient, en gris, face à la cloche et au compte.
+  it('un seul logo, gris et immobile, muet pour VoiceOver', () => {
     const t = monter();
     expect(t.root.findAllByType(LogoEcho)).toHaveLength(0);
-    expect(t.root.findAllByType(LogoMark)).toHaveLength(0);
+    const [logo, ...autres] = t.root.findAllByType(LogoMark);
+    expect(autres).toHaveLength(0);
+    expect(logo.props.teinte).not.toBe(light.ink);
+    expect(logo.parent!.props).toMatchObject({ accessibilityElementsHidden: true, pointerEvents: 'none' });
   });
 
   it('chaque tuile s’enfonce et revient sous le doigt', () => {
