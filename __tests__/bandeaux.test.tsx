@@ -896,7 +896,7 @@ describe('l’écran des résultats', () => {
    * recouvraient à moitié (capture du patron). Et l'appui long reste
    * prenable : un tiers de seconde, au-delà le doigt a bougé.
    */
-  it('dit la consigne du retour dans sa carte, et rend l’appui long prenable', () => {
+  it('prend le mur entier d’un bouton dans la carte du retour, et rend l’appui long prenable', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
@@ -911,7 +911,9 @@ describe('l’écran des résultats', () => {
     const carte = carteFixe(tree);
     expect(carte).toBeDefined();
     const lus = carte!.findAllByType(Text).map((n) => String(n.props.children));
-    expect(lus.some((t) => /appui long/.test(t))).toBe(true);
+    // « Mur entier » est écrit dessous : la note n'explique plus l'appui long.
+    expect(lus).toContain('Mur entier');
+    expect(lus.some((t) => /appui long/.test(t))).toBe(false);
     // Plus de bandeau d'astuce posé en haut du plan.
     expect(
       tree.root.findAll(

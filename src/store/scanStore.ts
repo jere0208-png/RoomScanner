@@ -3114,6 +3114,13 @@ export interface ScanState {
    * celui qu'on regarde à défaut d'un autre. Les autres n'en savent rien.
    */
   redetectRooms: (niveau?: number) => void;
+  /**
+   * LE COIN LÂCHÉ — comme `moveWallPoint`, puis la pièce qu'il vient de
+   * fermer (ou de couper en deux) naît, dans la même annulation. Pas pendant
+   * le glissé : une pièce clignoterait sous le doigt. Et seulement quand un
+   * contour de plus se ferme : une pièce retirée exprès ne revient pas.
+   */
+  poserLeCoin: (id: string, end: 'a' | 'b', p: Pt) => void;
   /** Redresse le niveau affiché sur sa propre trame : les angles redeviennent droits. */
   straightenPlan: () => void;
   /** Hauteur sous plafond d'une pièce (applique à tous ses murs). */
@@ -10666,6 +10673,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     }),
 
+    poserLeCoin: (id, end, p) => {
+      const w = get().walls.find((x) => x.id === id);
+      if (!w) return;
+      const n = niveauDe(w);
+      const closes = () => {
+        const jeu = jeuDuNiveau(get(), n);
+        const murs = sansEclats(mergeColinear(splitAtJunctions(weldCorners(jeu.walls))), []).walls;
+        return detectRooms(murs.filter((x) => !x.nonSeparateur), undefined, jeu.openings).length;
+      };
+      const avant = closes();
+      get().moveWallPoint(id, end, p);
+      if (closes() > avant) redetecterUnNiveau(n, false);
+    },
+
     detacherMur: (id) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === id);
@@ -12189,7 +12210,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const nouvel = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       // LA CLÉ DU RANGEMENT QUI SUIT : la copie et son rangement ne font
       // qu'UN geste, et « Annuler » les défait d'un seul appui.
-      pushHistory(`moveObject:${nouvel}`);
+      pushHistory(`copieMeuble:${nouvel}`);
       const t = [...obj.transform];
       t[12] = cible.x;
       t[14] = cible.z;
@@ -12197,7 +12218,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         objects: [...st.objects, { ...obj, id: nouvel, transform: t }],
         dirty: true,
       });
-      get().rangerMeuble(nouvel, cible.x, cible.z);
+      get().rangerMeuble(nouvel, cible.x, cible.z, `copieMeuble:${nouvel}`);
       return nouvel;
     },
 

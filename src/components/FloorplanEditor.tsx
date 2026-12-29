@@ -2580,7 +2580,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const areaText = part.surface
         ? `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)} m²`
         : null;
-      if (roomName === '' && !areaText && !editable) continue;
+      if (roomName === '' && !areaText && (!editable || !roomById.has(part.roomId))) continue;
       const extText =
         showMeasures && part.surface
           ? (() => {
@@ -2786,7 +2786,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // Le dernier recours : au milieu, débordant s'il le faut — mais avec
         // sa surface.
         retenues = dernier;
-        boite = emprise(retenues);
+        // En petit : en pleine taille, elle couvrait le nom de la voisine.
+        echelle = RESSERRES[RESSERRES.length - 1];
+        boite = emprise(retenues, echelle);
       }
       const q = mapping.toPx(pos);
       placesHors.push({ x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h });
@@ -6141,6 +6143,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           */}
           {editable &&
             selectedWallId &&
+            // Pendant la pose, ces ronds couvraient un départ de cloison.
+            !poses?.length &&
             (() => {
               const w = walls.find((x) => x.id === selectedWallId);
               if (!w) return null;
@@ -6871,9 +6875,10 @@ function PoigneesDeLaPiece({
         // rejoignaient au milieu d'une petite pièce et
         // l'empêchaient de se pousser.
         const vers = Math.hypot(m.x - centre.x, m.y - centre.y) || 1;
+        // Trente-deux points : à douze, la poignée couvrait la cote du côté.
         const at = {
-          x: m.x + ((m.x - centre.x) / vers) * 12,
-          y: m.y + ((m.y - centre.y) / vers) * 12,
+          x: m.x + ((m.x - centre.x) / vers) * 32,
+          y: m.y + ((m.y - centre.y) / vers) * 32,
         };
         return (
           <SideHandle
@@ -8140,7 +8145,7 @@ function CornerHandle({
       if (!p) return;
       vise.current = null;
       const { wallId, end } = cible.current;
-      atterrir((st) => st.moveWallPoint(wallId, end, p));
+      atterrir((st) => st.poserLeCoin(wallId, end, p));
     },
     [],
   );
