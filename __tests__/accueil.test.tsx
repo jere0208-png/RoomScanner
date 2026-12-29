@@ -396,6 +396,24 @@ describe('vos plans', () => {
     useScanStore.setState({ gesteDOuverture: null });
   });
 
+  it('« Décorer » avec un plan en cours décore CE plan, sans proposer de l’effacer', () => {
+    quatre();
+    const brouillon = {
+      at: Date.now(), name: 'Salon', walls: plan('x', 'x', 0).walls,
+      openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], photos: [], modelPath: null,
+    };
+    useScanStore.setState({ brouillon: brouillon as never });
+    let t = monter();
+    act(() => bouton(t, 'Décorer').props.onPress());
+    expect(useScanStore.getState()).toMatchObject({ screen: 'result', scanName: 'Salon', gesteDOuverture: 'decorer' });
+    act(() => t.unmount());
+    // Rien de bâti : il se reprend, sans ouvrir la décoration dans le vide.
+    useScanStore.setState({ screen: 'home', gesteDOuverture: null, brouillon: { ...brouillon, walls: [] } as never });
+    t = monter();
+    act(() => bouton(t, 'Décorer').props.onPress());
+    expect(useScanStore.getState()).toMatchObject({ screen: 'result', gesteDOuverture: null });
+  });
+
   it('« Décorer » ouvre le dernier plan sur la décoration, ou l’exemple quand on n’a rien', () => {
     quatre();
     let t = monter();

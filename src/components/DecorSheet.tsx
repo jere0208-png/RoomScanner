@@ -239,6 +239,7 @@ export function DecorSheet({
 }) {
   const c = useTheme();
   const s = getStyles(c);
+  const nomDuPlan = useScanStore((st) => st.scanName);
   const rooms = useScanStore((st) => st.rooms);
   const objects = useScanStore((st) => st.objects);
   const canUndo = useScanStore((st) => st.canUndo);
@@ -694,7 +695,16 @@ export function DecorSheet({
   return (
     <SheetShell visible={visible} onClose={onClose} defile={false}>
       <View style={s.tete} onTouchStart={() => (repos.current = Date.now())}>
-        <Text style={s.titre}>Décorer</Text>
+        {/* Le nom du plan : ouverte depuis l'accueil, la feuille cache le sien,
+            et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
+        <View style={s.titres}>
+          <Text style={s.titre}>Décorer</Text>
+          {!!nomDuPlan && (
+            <Text style={s.sousTitre} numberOfLines={1}>
+              {nomDuPlan}
+            </Text>
+          )}
+        </View>
         {piece ? (
           <Pressable
             accessibilityRole="button"
@@ -1089,7 +1099,9 @@ export function DecorSheet({
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     tete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 48, paddingLeft: 2, flexShrink: 0 },
-    titre: { color: c.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, flex: 1 },
+    titres: { flex: 1, minWidth: 0 },
+    titre: { color: c.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+    sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
     annuler: {
       flexDirection: 'row',
       gap: 6,

@@ -941,6 +941,12 @@ export function LibraryScreen() {
       brouillon par-dessus, sans un mot. La même garde que les portes de
       l'accueil (voir `sansPerdreLeReleve`).
     */
+    // C'est CE plan qui attend : le reprendre, sans l'opposer à lui-même.
+    if (useScanStore.getState().brouillon?.saveId === id) {
+      useScanStore.getState().reprendreBrouillon();
+      useScanStore.setState({ resultOrigin: 'library' });
+      return;
+    }
     const nom = saves.find((x) => x.id === id)?.name;
     sansPerdreLeReleve(
       () => {
@@ -1746,7 +1752,7 @@ export function LibraryScreen() {
           <TouchableOpacity
             style={styles.primaryButton}
             onPress={() => setScreen('home')}>
-            <Text style={styles.primaryText}>Créer mon premier plan</Text>
+            <Text style={styles.primaryText}>Scanner ou dessiner</Text>
           </TouchableOpacity>
         </View>
       ) : (

@@ -3659,6 +3659,8 @@ export interface ScanState {
    * plans déjà là.
    */
   savesCharges: boolean;
+  /** Le disque se lit : on ne sait pas encore si un plan en cours attend (voir `quandLu`). */
+  lectureEnCours: boolean;
   /**
    * LES PLANS QUI N'ONT PAS PU ÊTRE LUS — leurs identifiants. Ils restent
    * sur le disque ; la bibliothèque le dit et propose de les envoyer au
@@ -5600,6 +5602,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     traceEnCours: null,
     saves: [],
     savesCharges: false,
+    lectureEnCours: false,
     plansIllisibles: [],
     folders: [],
     themePref: 'system',
@@ -13423,6 +13426,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     loadSaves: async () => {
+      set({ lectureEnCours: true });
       // Une relecture commence : rien ne s'efface avant qu'elle aboutisse.
       bibliothequeChargee = false;
       try {
@@ -13570,7 +13574,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Lue ou illisible, la question est tranchée : ce que `saves` contient
       // maintenant est TOUT ce que le téléphone avait. La reprise du compte
       // peut s'y comparer sans risquer le doublon.
-      set({ savesCharges: true });
+      set({ savesCharges: true, lectureEnCours: false });
     },
 
     /*

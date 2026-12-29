@@ -215,7 +215,8 @@ function Application() {
         */
         if (plan && !plan.corbeille) {
           const id = suite.id;
-          sansPerdreLeReleve(
+          if (st.brouillon?.saveId === id) st.reprendreBrouillon();
+          else sansPerdreLeReleve(
             () => {
               useScanStore.getState().oublierBrouillon();
               rangerLeTravail();

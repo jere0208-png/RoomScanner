@@ -1936,6 +1936,8 @@ export function ResultScreen() {
     const geste = useScanStore.getState().gesteDOuverture;
     if (!geste) return;
     useScanStore.setState({ gesteDOuverture: null });
+    // Un plan vide n'a rien à montrer : la feuille surgirait à sa première pièce.
+    if (!useScanStore.getState().walls.length) return;
     if (geste === 'envoyer') {
       setExporting(true);
       return;

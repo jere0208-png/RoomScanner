@@ -182,8 +182,8 @@ describe('le relevé interrompu, à l’accueil', () => {
     t.root.findAll((n) => typeof n.props?.onPress === 'function' && n.props?.accessibilityLabel === label)[0];
 
   for (const [tuile, apres] of [
+    // « Décorer », lui, décore le plan en cours : voir `accueil.test.tsx`.
     ['Dessiner un plan sans scanner', 'result'],
-    ['Décorer', 'result'],
   ] as const) {
     it(`« ${tuile} » demande avant de le remplacer`, () => {
       useScanStore.setState({ screen: 'home', supported: true, brouillon: brouillon as never });

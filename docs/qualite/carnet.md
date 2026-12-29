@@ -157,6 +157,15 @@ Restes connus du tour 1 :
 - « Tirer une piece » : jamais affiché.
 - Bilan du relevé : le conseil arrive après le scan, c'est voulu.
 
+## Accueil d'après le modèle du patron (29/12/2026)
+
+Relu par quatre agents (conformité, finitions, particulier, casseur), 24 constats corrigés :
+mesures au point près ; « Envoyer » ouvre la feuille d'export ; recherche au pluriel, en phrase et par étage ;
+« Décorer » vise le plan en cours ; la barre suit la retouche non enregistrée (mode électricité) ;
+rien ne s'efface tant que le disque se lit (`quandLu`). À voir sur iPhone : hauteur de la barre noire au-dessus
+du trait d'accueil, titre avec la vraie police, « Scanner » en Contrôle vocal. Restes : la bulle
+« Modifications gardées » couvre 5 s la barre noire ; la feuille s'appelle « Exporter » quand l'accueil dit « Envoyer ».
+
 ## Tour 3, constats reçus le 29/12, À CONTREDIRE puis corriger
 
 Électricien (scans `t2` et `studio`) :

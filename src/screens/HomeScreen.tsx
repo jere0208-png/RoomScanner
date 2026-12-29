@@ -43,7 +43,8 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
 import { astuce } from '../ui/astuce';
 import { panne as expliquer } from '../ui/panne';
-import { ouvrirLExemple, ouvrirUnPlan } from '../ui/ouvrirUnPlan';
+import { decorerLePlanCourant, ouvrirLExemple, ouvrirLePlanEnCours, ouvrirUnPlan, type GesteDOuverture } from '../ui/ouvrirUnPlan';
+import { dernierPlan, exempleGarde, toucheLe } from '../ui/recherche';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useMaintenant } from '../ui/miseDeCote';
 
@@ -159,12 +160,8 @@ export function ordreDesTuiles<T>(scanIndisponible: boolean, t: Record<CleTuile,
 }
 
 /** Les plans qui attendent d'être enregistrés : la pastille de « Mes plans ». */
-export const aEnregistrer = (plans: Pick<SavedScan, 'supprimeLe' | 'retouche'>[]): number =>
-  plans.filter((p) => p.supprimeLe || p.retouche).length;
-
-/** Le plan sur lequel on travaillait : le dernier modifié. */
-export const dernierPlan = <T extends { updatedAt: number }>(plans: T[]): T | undefined =>
-  plans.reduce<T | undefined>((a, b) => (!a || b.updatedAt > a.updatedAt ? b : a), undefined);
+export const aEnregistrer = (plans: Pick<Partial<SavedScan>, 'name' | 'supprimeLe' | 'retouche'>[]): number =>
+  plans.filter((p) => (p.supprimeLe || p.retouche) && !exempleGarde(p)).length;
 
 /*
   L'ARRIVÉE NE SE JOUE QU'UNE FOIS PAR LANCEMENT — relevé des testeurs :
@@ -321,9 +318,15 @@ export function HomeScreen() {
   const prenom = compte?.prenom?.trim().split(/\s+/)[0];
   const salut = `${salutation()}${prenom ? ` ${prenom}` : ''},`;
   const corps = corpsDuTitre(m.titre, largeur, salut.length);
-  const phrase = questionDuJour({ brouillon: !!brouillon, plans: mesPlans.length });
   const dernier = dernierPlan(mesPlans);
+  const phrase = questionDuJour({ brouillon: !!brouillon, plans: dernier ? 1 : 0 });
   const attente = aEnregistrer(mesPlans);
+  /** LE PLAN DONT ON PARLE : celui qui attend d'être fini, sinon le dernier. */
+  const courant: { nom: string; ouvrir: (geste: GesteDOuverture) => void } | null = brouillon
+    ? { nom: brouillon.name || 'Plan en cours', ouvrir: ouvrirLePlanEnCours }
+    : dernier
+      ? { nom: dernier.name, ouvrir: (geste) => ouvrirUnPlan(dernier.id, geste) }
+      : null;
 
 
   const scanIndisponible = supported === false;
@@ -395,30 +398,30 @@ export function HomeScreen() {
         icone="decorer"
         titre="Décorer"
         label="Décorer"
-        aide={dernier ? `Murs, sol et meubles de ${dernier.name}` : 'Murs, sol et meubles du logement d’exemple'}
-        onPress={() => (dernier ? ouvrirUnPlan(dernier.id, 'decorer') : ouvrirLExemple('decorer'))}
+        aide={courant ? `Murs, sol et meubles de ${courant.nom}` : 'Murs, sol et meubles du logement d’exemple'}
+        onPress={decorerLePlanCourant}
       />
     ),
   });
 
   /*
     CE QUE LA RECHERCHE SAIT OUVRIR — seulement des portes qui mènent droit au
-    but. Celles qui agissent sur un plan prennent le dernier, et disent lequel.
+    but. Celles qui agissent sur un plan prennent celui dont on parle, et disent lequel.
   */
   const fonctions: Fonction[] = [
     ...(brouillon
-      ? [{ cle: 'reprendre', titre: 'Reprendre le plan en cours', mots: 'brouillon continuer', icone: 'dessiner' as const, faire: reprendreBrouillon }]
+      ? [{ cle: 'reprendre', titre: 'Reprendre le plan en cours', mots: `brouillon continuer ${brouillon.name}`, icone: 'dessiner' as const, detail: brouillon.name || undefined, faire: reprendreBrouillon }]
       : []),
-    ...(dernier
+    ...(courant
       ? [
-          { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client dossier image photo jpg dxf csv imprimer imprimante mail whatsapp', icone: 'envoyer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'envoyer') },
-          { cle: '3d', titre: 'Voir en 3D', mots: 'maquette visite visiter volume', icone: 'cube' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, '3d') },
-          { cle: 'decorer', titre: 'Décorer', mots: 'peinture couleur mur sol parquet carrelage meuble canape decoration ambiance', icone: 'decorer' as const, detail: dernier.name, faire: () => ouvrirUnPlan(dernier.id, 'decorer') },
+          { cle: 'envoyer', titre: 'Envoyer le plan', mots: 'exporter export pdf partager client artisan dossier image photo jpg dxf csv imprimer imprimante mail whatsapp', icone: 'envoyer' as const, detail: courant.nom, faire: () => courant.ouvrir('envoyer') },
+          { cle: '3d', titre: 'Voir en 3D', mots: 'maquette visite visiter volume', icone: 'cube' as const, detail: courant.nom, faire: () => courant.ouvrir('3d') },
         ]
       : []),
+    { cle: 'decorer', titre: 'Décorer', mots: 'peinture peindre couleur mur blanc vert bleu gris beige sol parquet carrelage meuble canape decoration ambiance', icone: 'decorer', detail: courant?.nom ?? 'Sur un exemple', faire: decorerLePlanCourant },
     { cle: 'plans', titre: 'Mes plans', mots: 'supprimer effacer corbeille renommer dupliquer dossier liste', icone: 'plans', faire: () => setScreen('library') },
     { cle: 'exemple', titre: 'Voir un exemple', mots: 'demo essai modele appartement', icone: 'exemple', detail: 'Un T2 de 46 m²', faire: () => ouvrirLExemple() },
-    { cle: 'dessiner', titre: 'Dessiner un plan', mots: 'tracer nouveau vierge creer mesures', icone: 'dessiner', faire: dessiner },
+    { cle: 'dessiner', titre: 'Dessiner un plan', mots: `tracer nouveau vierge creer mesures${supported === true ? '' : ' scanner mesurer'}`, icone: 'dessiner', faire: dessiner },
     ...(supported === true
       ? [{ cle: 'scanner', titre: 'Scanner un logement', mots: 'releve nouveau creer mesurer lidar', icone: 'scanner' as const, faire: scanner }]
       : []),
@@ -437,8 +440,8 @@ export function HomeScreen() {
         }
       : dernier
         ? {
-            icone: 'plan', titre: dernier.name, sous: `Reprendre · ${quand(dernier.updatedAt)}`,
-            label: `Reprendre ${dernier.name}`, aide: `Modifié ${quand(dernier.updatedAt)}`, faire: () => ouvrirUnPlan(dernier.id),
+            icone: 'plan', titre: dernier.name, sous: `Reprendre · ${quand(toucheLe(dernier))}`,
+            label: `Reprendre ${dernier.name}`, aide: `Modifié ${quand(toucheLe(dernier))}`, faire: () => ouvrirUnPlan(dernier.id),
             rond: 'envoyer', rondLabel: `Envoyer ${dernier.name}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
           }
         : {

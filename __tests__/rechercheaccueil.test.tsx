@@ -32,6 +32,9 @@ describe('trouver un plan', () => {
     const [cuisine] = plansTrouves(PLANS, 'CUIS', 9);
     expect(cuisine).toMatchObject({ id: 'b', detail: 'Cuisine' });
     expect(plansTrouves(PLANS, 'chambres', 9)[0]).toMatchObject({ id: 'b', niveau: 1 });
+    // Comme on parle, et par l'étage.
+    expect(plansTrouves(PLANS, 'la chambre du haut', 9)[0]).toMatchObject({ id: 'b', detail: 'Chambre' });
+    expect(plansTrouves(PLANS, 'cuisine du haut', 9)[0]?.detail).not.toBe('Cuisine');
     expect(plansTrouves(PLANS, 'zzz', 9)).toEqual([]);
   });
 });

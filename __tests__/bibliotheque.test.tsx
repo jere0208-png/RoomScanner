@@ -166,7 +166,7 @@ describe('la bibliothèque vide', () => {
 
   it('et son bouton ramène à l’accueil, où les deux portes vivent', () => {
     const tree = monterVide();
-    const bouton = choixQuiDit(tree, 'Créer mon premier plan');
+    const bouton = choixQuiDit(tree, 'Scanner ou dessiner');
     expect(bouton).toBeTruthy();
     act(() => bouton!.props.onPress());
     expect(useScanStore.getState().screen).toBe('home');
