@@ -24,7 +24,7 @@
 import type { ObjectData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { FIXTURES, type Fixture } from './electrical';
-import { frCategory } from './furniture';
+import { estMicroOndes, frCategory } from './furniture';
 import { bearingName } from './naming';
 import { baiesDeLaPiece, mursNetsDe } from './mursnets';
 import {
@@ -363,7 +363,7 @@ export function circuitsDesAppareils(
   const out: CircuitConseille[] = [];
   for (const o of objets) {
     const d = DEMANDES.find((x) => x.motif.test(o.category ?? ''));
-    if (!d) continue;
+    if (!d || estMicroOndes(o)) continue;
     const centre = { x: o.transform[12], z: o.transform[14] };
     // Le mur derrière l'appareil : le plus proche de son centre, au droit.
     let best: { w: WallSeg; dist: number; along: number } | null = null;
