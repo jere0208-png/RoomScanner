@@ -3596,12 +3596,19 @@ export function ResultScreen() {
             ]
           : []),
         {
-          label: 'Scinder la pièce',
+          // Le mot et la feuille du bandeau : « Scinder » coupait ici au milieu, sans rien demander.
+          label: 'Couper la pièce',
           icon: 'scinder' as const,
           onPress: () => {
+            const part = parts.find((p) => p.roomId === roomId);
+            if (part?.surface) {
+              setCoupePiece(part);
+              return;
+            }
+            // Sans contour fermé, rien à coter : la coupe au milieu reste.
             splitRoom(roomId);
             setSelectedRoomId(null);
-            astuce('Pièce scindée.', {
+            astuce('Pièce coupée.', {
               icone: 'undo',
               action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
             });
@@ -8533,6 +8540,13 @@ export function ResultScreen() {
           if (useScanStore.getState().couperPiece(part.roomId, saisie)) {
             setSelectedRoomId(null);
             haptic('succes');
+            // Hors édition, « Annuler » n'est pas à l'écran : on le propose ici.
+            if (!editMode) {
+              astuce('Pièce coupée.', {
+                icone: 'undo',
+                action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+              });
+            }
           }
         }}
       />
