@@ -16,8 +16,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 Tour 2, vague 1 (simplicité, novice, scan) : livrée. Vague 2 : plan 2D, 3D, finitions, concurrence, sur le nouveau `main`. Ensuite : électricien, documents, robustesse. On cherche d'abord ce qu'on peut ENLEVER ou simplifier, et rendre plus ludique (demande du patron du 29/12/2026). Rien à corriger avant contradiction.
 
-- 3D, rapport reçu, À CONTREDIRE : 1) « Pièce isolée » montre une autre pièce après un retrait, et à l'étage : rangée par rang et non par identifiant (`ResultScreen.tsx` ~1082, ~5852 ; `ResultToolbar.tsx` ~706) ; 2) Décorer, ligne des pots : compte une seule pièce quand « Tout le logement » est allumé (3 au lieu de 10), pousse encore la palette (couleur libre, 320), double le bouton « Voir ma liste d'achats » (`DecorSheet.tsx` ~507, ~988, ~1041) ; 3) le logement saute de 61 points et rétrécit de 17 % entre 2D et 3D à plat (`FloorplanEditor.tsx` ~229, `Iso3DView.tsx` ~1526, `basculerVue`) ; 4) un onglet de Décorer s'ouvre déjà défilé (~930) ; 5) deux cubes identiques en 3D : retirer « Vue de dessus » ? (~6138, ~6172) ; 6) grande image du meuble devenue invisible : à retirer (~1126) ; 7) la visite s'ouvre dans une autre pièce que celle décorée (~8498) ; 8) « Surprise » sur tout le logement peint tout pareil (~491).
-- Concurrence, rapport reçu, À CONTREDIRE (voir `comparatif.md`) : 1) en lecture, un nom de pièce posé sur un meuble ne répond pas (`FloorplanEditor.tsx` ~4649) ; 2) nommer « Pièce 4 » en 2 touches au lieu de 3 (`promptRoomFor`, `ResultScreen.tsx` ~3386) ; 4) en 3D, toucher un meuble ne fait rien : ouvrir « Décorer » dessus (`Iso3DView.tsx` ~2845) ; 5) petit rebond du meuble qu'on pose (idée, aucun avis ne le demande) ; 6) dire « Contour fermé » pendant le scan (Swift, à juger sur iPhone).
+- Électricien : essai en cours (vague 3), rapport dans `scratchpad/tour2/elec/rapport.md`. Restent ensuite : documents, robustesse.
 - À étudier (vu le 29/12/2026) : exemple, « Retirer » le pan entre séjour et chambre : les cotes voisines passent de 4,13 à 4,20 et 4,93 à 5,00 (la pièce n'est plus close, on lit l'axe). Les chiffres d'un mur auquel on n'a pas touché ne devraient pas changer.
 - À trancher : meubles choisis à plusieurs, retirer les quatre flèches (`SelectionMeublesBar`), titre coupé « 3 meu… ».
 
@@ -60,6 +59,8 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- Tour 2, 3D et concurrence (29/12/2026) : pièce isolée par identifiant et au niveau affiché ; pots de toutes les pièces visées, sur une ligne-lien ; onglets de « Décorer » ouverts en haut ; grande image du meuble retirée ; visite dans la pièce décorée ; nom posé sur un meuble touchable en lecture (`bonnepiece`, `potsdecorer`, `listedachats`). Limite connue : à plusieurs niveaux, les pots comptent tout le logement, la liste d'achats le niveau affiché.
+- Compilation iPhone annulée au bout de 15 minutes : GitHub manquait de machines Mac, rien à corriger ; relancer.
 - Tour 2, plan 2D (29/12/2026) : cloison en plein mur cotée de nu à nu (dessin seulement, jamais un mur scanné), à la lecture et au tracé ; pièce créée au lâcher d'un coin qui ferme (`poserLeCoin`) ; poignées à 32 points ; noms serrés en dernier recours ; ronds cachés pendant la pose d'une cloison ; « Retirer » un retour vide le choix ; « Garder ainsi » ; libellé de la copie (`tour2plan2d`).
 - Tour 2, finitions (29/12/2026) : compteurs du scan plafonnés entre la croix et la torche, bilan plafonné, pastilles de l'établi lisibles en sombre, les 19 noms de pièce visibles et annoncés, titre du plan entier, premier lancement sans défiler à 390, phrases raccourcies à l'export et au profil (`finitionstour2`). À confirmer sur iPhone en « Texte plus grand » : le scan et le bilan.
 - 29/12/2026, choix du patron (« Suivre votre avis ») : « Laser » réservé au mode Électricité ; « Personnaliser les vues » retiré du PDF (cotes toujours, plafond automatique, meubles comme sur le plan) ; « Dupliquer » à la place du cadenas ouvert ; « Ajouter un mur » et « Recalculer les pièces » GARDÉS (`exportepure`, `enregistrerseul`, `meublesmulti`).
@@ -84,6 +85,11 @@ Restes connus du tour 1 :
 
 ## À décider par le patron
 
+- Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
+- « Vue de dessus » en 3D : la retirer ? Elle vient d'un testeur, pas du patron (seule l'icône voisine a changé).
+- « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
+- Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
+- « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
 - Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
 - Le relevé quotidien des prix (`.github/workflows/releve-prix.yml`) ne sert plus qu'aux versions déjà installées : l'arrêter ?
