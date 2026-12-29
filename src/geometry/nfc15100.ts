@@ -764,6 +764,31 @@ export interface RoomInput {
   outline?: Pt[];
   /** Une plaque, un évier ou un plan de travail y est posé (`equipeeEnCuisine`). */
   equipeeCuisine?: boolean;
+  /** Une baignoire ou une douche y est relevée : ses volumes se vérifient (`avecEauRelevee`). */
+  eauRelevee?: boolean;
+}
+
+/**
+ * LA DOUCHE EST LÀ, MÊME SANS PRISE DANS SES VOLUMES — « l'appareil sanitaire,
+ * que l'app ne connaît pas » s'écrivait devant une douche dessinée dès
+ * qu'aucun appareil n'était trop près d'elle : l'absence de défaut se lisait
+ * comme une absence de relevé.
+ *
+ * À part de `roomInputsOf`, qui reçoit parfois les meubles pour une autre
+ * raison : les lui passer marquerait aussi la pièce équipée en cuisine.
+ */
+export function avecEauRelevee(
+  rooms: RoomInput[],
+  objets: readonly { category?: string; transform: number[] }[],
+): RoomInput[] {
+  const eaux = objets.filter((o) => /bathtub|shower/i.test(o.category ?? ''));
+  if (eaux.length === 0) return rooms;
+  return rooms.map((r) =>
+    (r.outline?.length ?? 0) >= 3 &&
+    eaux.some((o) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, r.outline!))
+      ? { ...r, eauRelevee: true }
+      : r,
+  );
 }
 
 /**
@@ -1143,8 +1168,10 @@ export function checkElectrical(
     }
     // Seulement quand l'appareil sanitaire n'est pas relevé : sinon les
     // volumes SONT vérifiés plus bas, et les deux phrases se contredisaient
-    // (revue « Nadia »).
-    if (use === 'sdb' && mine.some((f) => porteSocle(f.kind)) && !(volumes && volumes.size > 0)) {
+    // (revue « Nadia »). Dans CETTE pièce : un défaut dans l'autre salle
+    // d'eau ne dit rien de celle-ci.
+    const eauConnue = room.eauRelevee || mine.some((f) => volumes?.has(f.id));
+    if (use === 'sdb' && mine.some((f) => porteSocle(f.kind)) && !eauConnue) {
       out.push({
         roomId: room.id,
         severity: 'info',
