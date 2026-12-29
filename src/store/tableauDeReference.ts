@@ -8,6 +8,7 @@
 import { useMemo } from 'react';
 import type { TableauExistant } from '../geometry/existant';
 import { circuitsDuLogement, surfaceDuLogement, tableauDeReference } from '../geometry/tableauFini';
+import { useFigePendantLeGeste } from './geste';
 import { useScanStore } from './scanStore';
 
 export function useTableauDeReference(): { tableau: TableauExistant | null; projete: boolean } {
@@ -16,13 +17,16 @@ export function useTableauDeReference(): { tableau: TableauExistant | null; proj
   const rooms = useScanStore((s) => s.rooms);
   const fixtures = useScanStore((s) => s.fixtures);
   const ceiling = useScanStore((s) => s.ceiling);
+  // Ils disent où est la cuisine ouverte. Figés pendant un geste : glisser un
+  // meuble ne doit pas refaire les circuits de la maison à chaque image.
+  const objects = useFigePendantLeGeste(useScanStore((s) => s.objects));
   return useMemo(() => {
     if (existant) return { tableau: existant, projete: false };
     const tableau = tableauDeReference(
       null,
-      circuitsDuLogement(walls, rooms, fixtures, ceiling),
+      circuitsDuLogement(walls, rooms, fixtures, ceiling, objects),
       surfaceDuLogement(walls, rooms) || undefined,
     );
     return { tableau, projete: tableau !== null };
-  }, [existant, walls, rooms, fixtures, ceiling]);
+  }, [existant, walls, rooms, fixtures, ceiling, objects]);
 }

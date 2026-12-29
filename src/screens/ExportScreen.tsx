@@ -48,6 +48,7 @@ import {
 import {
   fixturePlacement,
   materialList,
+  marquerCuisines,
   plansDeTravailParMur,
   roomInputsOf,
   wallToRooms,
@@ -377,8 +378,8 @@ const styles = getStyles(c);
     [fixtures, walls, rooms, parts],
   );
   const cheminements = useMemo(
-    () => planRoutes(walls, rooms, parts, fixtures, placement, ceiling, openings),
-    [walls, rooms, parts, fixtures, placement, ceiling, openings],
+    () => planRoutes(walls, marquerCuisines(rooms, parts, objects), parts, fixtures, placement, ceiling, openings),
+    [walls, rooms, parts, objects, fixtures, placement, ceiling, openings],
   );
   /**
    * Le nom de chaque appareil : « Séjour, mur nord — Prise plinthe 2 ».
@@ -435,7 +436,7 @@ const styles = getStyles(c);
     */
     if (niveaux.length > 1) {
       if (toutLAppareillage.length === 0) return null;
-      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures);
+      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles);
       return {
         rows: schemaRows(liste.circuits, liste.differentials, toutLAppareillage, toutLePlafond),
         differentials: liste.differentials,
@@ -471,7 +472,7 @@ const styles = getStyles(c);
     }
     if (fixtures.length === 0) return null;
     const list = materialList(
-      roomInputsOf(rooms, parts),
+      marquerCuisines(roomInputsOf(rooms, parts), parts, objects),
       fixtures,
       wallToRooms(roomInputsOf(rooms, parts)),
       placement,
@@ -487,7 +488,7 @@ const styles = getStyles(c);
       // départ il dépend, et c'est ce repère qui s'écrit sur le tracé.
       marks: pointMarks(list.circuits),
     };
-  }, [rooms, parts, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north]);
+  }, [rooms, parts, objects, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north]);
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
   /** Abonné : les feuilles de l'aperçu sont nettes ; sinon floutées. */
   const net = useDossierNet();

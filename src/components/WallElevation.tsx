@@ -78,11 +78,14 @@ import {
 import {
   avancementDesPieces,
   checkElectrical,
+  exigencesDeLaPiece,
   fixturePlacement,
   heightRuleAt,
   wallFurniture,
   worktopsOnWall,
-  requirementFor,
+  piecesEquipees,
+  plansDeTravailParMur,
+  priseDAppareil,
   roomInputsOf,
   usageConnu,
   estCuisine,
@@ -454,6 +457,12 @@ export function WallElevation({
     encore ses socles et ses « points à revoir ».
   */
   const modeElec = useModeElec();
+  // Les plans de travail, comme au contrôle du plan : sans eux, la page du mur
+  // déclarait la plaque d'une cuisine ouverte « hors cuisine ».
+  const worktops = useMemo(
+    () => (modeElec ? plansDeTravailParMur(walls, rooms, objects) : undefined),
+    [modeElec, walls, rooms, objects],
+  );
   const objectif = useMemo(() => {
     if (!modeElec) return null;
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
@@ -465,11 +474,13 @@ export function WallElevation({
       inputs.find(r => r.id === vue && (w2r.get(wallId) ?? []).includes(r.id)) ??
       inputs.find(r => (w2r.get(wallId) ?? []).includes(r.id));
     if (!mien) return null;
-    const req = requirementFor(roomUse(mien.name, mien.kind), mien.area);
+    const use = roomUse(mien.name, mien.kind);
+    const ouverte = use !== 'cuisine' && estCuisine(mien.name, mien.kind, piecesEquipees(inputs, worktops).has(mien.id));
+    const req = exigencesDeLaPiece(use, mien.area, ouverte);
     if (req.socles === 0) return null;
     const pose = fixturePlacement(fixtures, walls, inputs);
     const socles = (f: (typeof fixtures)[number]) =>
-      pose.get(f.id) === mien.id ? socketsOf(f.kind) : 0;
+      pose.get(f.id) === mien.id && !priseDAppareil(f) ? socketsOf(f.kind) : 0;
     /*
       LE MÊME COMPTE QUE L'ANNEAU DU PLAN — `avancementDesPieces`. Il se
       lit à deux endroits sur le même écran, à trente centimètres l'un de
@@ -501,7 +512,7 @@ export function WallElevation({
       */
       inconnu: !usageConnu(mien.name, mien.kind),
     };
-  }, [modeElec, rooms, walls, fixtures, wallId, wall, side]);
+  }, [modeElec, rooms, walls, fixtures, wallId, wall, side, worktops]);
 
   /**
    * Les autres constats de la pièce — ceux que le bandeau d'objectif et
@@ -519,6 +530,8 @@ export function WallElevation({
       fixtures,
       w2r,
       fixturePlacement(fixtures, walls, inputs),
+      undefined,
+      worktops,
     ).filter(
       i =>
         i.severity === 'alerte' &&
@@ -527,7 +540,7 @@ export function WallElevation({
         !!i.roomId &&
         miens.includes(i.roomId),
     );
-  }, [modeElec, rooms, walls, fixtures, wallId]);
+  }, [modeElec, rooms, walls, fixtures, wallId, worktops]);
 
   // ------------------------------------------------------------- échelle
   const H = wall?.height ?? 2.5;

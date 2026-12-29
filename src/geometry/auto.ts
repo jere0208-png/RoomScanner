@@ -32,6 +32,7 @@ import { volumeAt, volumeVerdict, wetZones } from './volumes';
 import { battantsDesPortes } from './passage';
 import { CEILINGS } from './ceiling';
 import {
+  constatsDePose,
   equipeeEnCuisine,
   estCuisine,
   exigencesDeLaPiece,
@@ -44,7 +45,7 @@ import {
   type RoomInput,
   type Worktop,
 } from './nfc15100';
-import type { RoomKind } from './furniture';
+import { estMicroOndes, type RoomKind } from './furniture';
 
 /** Hauteurs d'axe, en mètres — celles qu'on relève sur un chantier. */
 const H_PRISE = 0.25;
@@ -53,6 +54,8 @@ const H_INTER = 1.1;
 /** Écart minimal à un angle, à une menuiserie, à un appareil déjà posé. */
 const BORD = 0.2;
 const ECART = 0.3;
+/** Au-delà de cet écart de hauteur, deux appareils ne se gênent pas : la plinthe et la crédence. */
+const HAUTEUR_VOISINE = 0.5;
 
 /** Un point lumineux DÉJÀ posé, à relier à une commande posée (ou déjà là). */
 export interface LienAuto {
@@ -174,6 +177,14 @@ export function placesLibres(
       // Et ce qui est déjà posé sur ce mur.
       for (const f of fixtures) {
         if (f.wallId !== wall.id) continue;
+        /*
+          AU PLAN DE TRAVAIL, SEUL CE QU'ON VOIT À CETTE HAUTEUR PREND LA
+          PLACE : les prises de plinthe et celles de l'autre face vidaient la
+          crédence, et « Poser PC 110 » répondait « Aucune place libre »
+          devant un mur nu. Ailleurs la place ne manque pas : on garde
+          l'écart, on ne perce pas dos à dos.
+        */
+        if (ecart < ECART && (f.side !== side || Math.abs(f.height - hauteur) > HAUTEUR_VOISINE)) continue;
         libres = retirer(libres, f.along - ecart, f.along + ecart);
       }
       return { wall, len, libres, side };
@@ -767,20 +778,26 @@ export function corrigerConstat(
   const kindAppareil = fix.kind === 'prise20' || fix.kind === 'prise32' ? fix.kind : null;
   const appareil = fix.type === 'poser' && kindAppareil !== null;
   if (appareil && kindAppareil) {
-    const derriere = derriereUnAppareil(kindAppareil, fix.height ?? FIXTURES[kindAppareil].std, roomId, ctx);
+    const derriere = derriereUnAppareil(kindAppareil, fix.height, roomId, ctx);
     if (derriere) return { fixtures: [derriere], ceiling: [] };
   }
 
   // Poser au mur : les pièces candidates, la visée d'abord, puis toutes —
   // le tableau du logement n'a pas de pièce attitrée, il va où il y a de
   // la place, de préférence en dégagement. Jamais dehors.
+  // La RJ45, elle, va où l'on branche la box et le téléviseur : au séjour,
+  // puis en chambre ou au bureau. Rangée comme le tableau, elle partait
+  // dans l'entrée.
   const candidates = roomId
     ? ctx.rooms.filter((r) => r.id === roomId)
     : [...ctx.rooms]
         .filter((r) => roomUse(r.name, r.kind) !== 'exterieur')
         .sort((a, b) => {
-          const rang = (r: RoomInput) =>
-            roomUse(r.name, r.kind) === 'circulation' ? 0 : 1;
+          const rang = (r: RoomInput) => {
+            const use = roomUse(r.name, r.kind);
+            if (fix.kind !== 'rj45') return use === 'circulation' ? 0 : 1;
+            return use === 'sejour' ? 0 : use === 'chambre' || use === 'bureau' ? 1 : 2;
+          };
           return rang(a) - rang(b);
         });
   for (const room of candidates) {
@@ -902,41 +919,85 @@ const APPAREILS: Record<'prise20' | 'prise32', RegExp> = {
   prise32: /stove|cooktop/i,
 };
 
+/** Où se décaler derrière l'appareil quand son milieu est pris : une main de côté, encore dans son emprise. */
+const DECALAGES = [0, 0.2, -0.2];
+
+/**
+ * À QUELLE HAUTEUR POSER LA PRISE DE CET APPAREIL. Ce qui se glisse sous un
+ * plan de travail se branche en plinthe, à la hauteur des autres prises : à
+ * 1,10 m, la 20 A du lave-vaisselle tombait sur la crédence. Le lave-linge et
+ * le sèche-linge gardent 1,10 m, au-dessus de la machine, comme le four en
+ * colonne.
+ */
+function hauteurDerriere(
+  kind: 'prise20' | 'prise32',
+  o: { height: number; transform: number[]; category?: string },
+  sol: number,
+): number {
+  const dessus = o.transform[13] + o.height / 2 - sol;
+  const sousPlan = /dishwasher/i.test(o.category ?? '') || (/oven/i.test(o.category ?? '') && dessus <= 1.02);
+  return kind === 'prise20' && sousPlan ? H_PRISE : FIXTURES[kind].std;
+}
+
 /**
  * Derrière quel appareil, encore sans sa prise, poser celle-ci : le mur de
- * sa pièce le plus proche de lui, au droit de son milieu. `null` : aucun
- * appareil relevé ne l'attend.
+ * sa pièce le plus proche de lui, au droit de son milieu — ou juste à côté,
+ * ou sur le mur suivant, quand la place est prise par une baie ou un
+ * appareil. `null` : aucun appareil relevé ne l'attend, ou n'a de place.
  */
 function derriereUnAppareil(
   kind: 'prise20' | 'prise32',
-  hauteur: number,
+  hauteurVoulue: number | undefined,
   roomId: string | undefined,
   ctx: ContexteCorrection,
 ): Fixture | null {
   const pieces = roomId ? [...ctx.rooms.filter((r) => r.id === roomId), ...ctx.rooms.filter((r) => r.id !== roomId)] : ctx.rooms;
+  const sol = solDesMurs(ctx.walls);
   for (const room of pieces) {
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id));
     if (murs.length === 0) continue;
     for (const o of ctx.objects) {
-      if (o.roomId !== room.id || !APPAREILS[kind].test(o.category ?? '')) continue;
+      if (o.roomId !== room.id || !APPAREILS[kind].test(o.category ?? '') || estMicroOndes(o)) continue;
       const c = { x: o.transform[12], z: o.transform[14] };
-      let mieux: { wall: WallSeg; t: number; d: number } | null = null;
-      for (const w of murs) {
-        const { dist, t } = pointOnSeg(c, w.a, w.b);
-        if (dist <= Math.max(o.width, o.depth) / 2 + 0.4 && (!mieux || dist < mieux.d)) mieux = { wall: w, t, d: dist };
-      }
-      if (!mieux) continue;
-      const L = segLength(mieux.wall);
-      if (L < 0.3) continue;
-      const along = Math.min(L - 0.15, Math.max(0.15, mieux.t * L));
-      // Déjà servi : une prise de cette nature au droit de l'appareil.
-      if (ctx.fixtures.some((f) => f.kind === kind && f.wallId === mieux!.wall.id && Math.abs(f.along - along) < 0.6)) continue;
-      const u = { x: (mieux.wall.b.x - mieux.wall.a.x) / L, z: (mieux.wall.b.z - mieux.wall.a.z) / L };
-      const nrm = perpOf(u);
-      const mil = { x: (mieux.wall.a.x + mieux.wall.b.x) / 2, z: (mieux.wall.a.z + mieux.wall.b.z) / 2 };
-      const side: 1 | -1 = (room.interieur.x - mil.x) * nrm.x + (room.interieur.z - mil.z) * nrm.z >= 0 ? 1 : -1;
       const usage = sigleDe(o.category ?? '');
-      return { id: ctx.id(kind), kind, wallId: mieux.wall.id, along, height: hauteur, side, ...(usage ? { usage } : {}) };
+      const height = hauteurVoulue ?? hauteurDerriere(kind, o, sol);
+      const proches = murs
+        .map((wall) => ({ wall, L: segLength(wall), ...pointOnSeg(c, wall.a, wall.b) }))
+        .filter((m) => m.L >= 0.3 && m.dist <= Math.max(o.width, o.depth) / 2 + 0.4)
+        .sort((a, b) => a.dist - b.dist);
+      const auMur = (m: (typeof proches)[number], decalage: number) =>
+        Math.min(m.L - 0.15, Math.max(0.15, m.t * m.L + decalage));
+      // Déjà servi : une prise de cette nature au droit de l'appareil — sauf
+      // si son sigle la donne à la machine d'à côté.
+      const servi = ctx.fixtures.some(
+        (f) =>
+          f.kind === kind &&
+          (!f.usage || f.usage === usage) &&
+          proches.some((m) => m.wall.id === f.wallId && Math.abs(f.along - auMur(m, 0)) < 0.6),
+      );
+      if (servi) continue;
+      for (const m of proches) {
+        const u = { x: (m.wall.b.x - m.wall.a.x) / m.L, z: (m.wall.b.z - m.wall.a.z) / m.L };
+        const nrm = perpOf(u);
+        const mil = { x: (m.wall.a.x + m.wall.b.x) / 2, z: (m.wall.a.z + m.wall.b.z) / 2 };
+        const side: 1 | -1 = (room.interieur.x - mil.x) * nrm.x + (room.interieur.z - mil.z) * nrm.z >= 0 ? 1 : -1;
+        for (const decalage of DECALAGES) {
+          const along = auMur(m, decalage);
+          const occupee = ctx.fixtures.some(
+            (f) =>
+              f.wallId === m.wall.id &&
+              f.side === side &&
+              Math.abs(f.height - height) <= HAUTEUR_VOISINE &&
+              Math.abs(f.along - along) < ECART_AU_PLAN,
+          );
+          if (occupee) continue;
+          const pose: Fixture = { id: '', kind, wallId: m.wall.id, along, height, side, ...(usage ? { usage } : {}) };
+          // La baie et le coffre du volet, jugés par le contrôle lui-même :
+          // sans pièce donnée, il ne dit que ce qui tombe dans le vide.
+          if (constatsDePose([m.wall], ctx.openings, [], [pose]).length > 0) continue;
+          return { ...pose, id: ctx.id(kind) };
+        }
+      }
     }
   }
   return null;

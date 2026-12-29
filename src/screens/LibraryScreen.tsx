@@ -22,6 +22,7 @@ import { bounds, niveauDe, roomParts, totalArea, WALL_T } from '../geometry/floo
 import {
   checkElectrical,
   fixturePlacement,
+  plansDeTravailParMur,
   roomInputsOf,
   roomsInAlert,
   wallToRooms,
@@ -160,7 +161,7 @@ export function libelleDeLigne(item: SavedScan, maintenant = Date.now()): string
  */
 const alertesDesScans = new WeakMap<SavedScan, Set<string>>();
 
-function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>): Set<string> {
+export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>): Set<string> {
   const vu = alertesDesScans.get(scan);
   if (vu) return vu;
   let out = new Set<string>();
@@ -168,7 +169,16 @@ function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>): Set<st
     const inputs = roomInputsOf(scan.rooms, parts);
     const fx = scan.fixtures ?? [];
     out = roomsInAlert(
-      checkElectrical(inputs, fx, wallToRooms(inputs), fixturePlacement(fx, scan.walls, inputs)),
+      checkElectrical(
+        inputs,
+        fx,
+        wallToRooms(inputs),
+        fixturePlacement(fx, scan.walls, inputs),
+        undefined,
+        // Comme sur le plan : sans eux, un salon à cuisine ouverte sortait en
+        // défaut (« 32 A hors cuisine »).
+        plansDeTravailParMur(scan.walls, scan.rooms, scan.objects ?? []),
+      ),
     );
   } catch {
     // Un plan illisible n'a pas de pièce en défaut à montrer.
