@@ -21,6 +21,7 @@
  * Les courants faibles (RJ45, coaxial) passent en ICTA 25 : on y tire
  * rarement une seule paire, et une gaine trop juste se paie au tirage.
  */
+import { pluriel } from '../ui/mots';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import { longueurDuRuban } from './ruban';
 import { organesDuTableau } from './coffret';
@@ -673,7 +674,7 @@ export function buyingList(
       */
       note:
         `${forfait ?? `${m} m relevés sur le plan`}` +
-        ` · jusqu'à ${filsDuConduit.get(d) ?? 3} conducteurs par gaine` +
+        ` · jusqu'à ${pluriel(filsDuConduit.get(d) ?? 3, 'conducteur')} par gaine` +
         (paquet.chute > 0 ? ` · ${paquet.chute} m de chute` : '') +
         (paquet.horsGabarit > 0
           ? ` · ${paquet.horsGabarit} départ${
