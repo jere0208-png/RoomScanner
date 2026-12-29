@@ -538,8 +538,15 @@ export function Exploration({
     }
     return out;
   }, [rooms]);
+  /*
+    FERMÉE, ELLE NE CALCULE RIEN — demande du patron : « une fluidité
+    maximale ». La visite reste montée derrière le plan : chaque teinte
+    essayée dans « Décorer », chaque meuble déplacé refaisait ici toute la
+    maison, soixante à cent millisecondes que personne ne voyait. Le calcul
+    se fait à l'ouverture, derrière le voile d'entrée.
+  */
   const maille = useMemo(() => {
-    if (!natif || walls.length === 0) return null;
+    if (!natif || !visible || walls.length === 0) return null;
     const { faces, meubles, appareils } = buildScene(walls, openings, objects, {
       palette,
       colorOpenings,
@@ -576,6 +583,7 @@ export function Exploration({
     };
   }, [
     natif,
+    visible,
     walls,
     openings,
     objects,

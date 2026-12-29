@@ -420,6 +420,19 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15 + _surface.emission.rgb);
     """
 
+  /*
+    UN COUSSIN A UN DESSUS ET UN DESSOUS. Le dessus d'une assise bute sur le
+    plafond de couleur, et la face avant n'en était pas loin : le canapé se
+    lisait comme un bloc. Le tissu perd un dixième de sa clarté sur ce qui ne
+    regarde pas le ciel, avant le plafond : le dessus garde la sienne.
+  */
+  private static let nuanceurTissu = """
+    #pragma body
+    float3 normaleTissu = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
+    _output.color.rgb *= 0.90 + 0.10 * normaleTissu.y;
+    _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15 + _surface.emission.rgb);
+    """
+
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
   /// UN CACHE QUI REND LA MÉMOIRE — relevé « bug-3d » : le dictionnaire
   /// gardait chaque teinte essayée au nuancier, sans fin. Comme `imagesLues` :
@@ -552,7 +565,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     jour.castsShadow = false
     let noeudJour = SCNNode()
     noeudJour.light = jour
-    noeudJour.eulerAngles = SCNVector3(x: -Float.pi / 2.6, y: Float.pi / 5, z: 0)
+    // Un peu plus de côté qu'à midi : deux murs qui se touchent n'ont plus la
+    // même clarté, et la face avant d'un meuble reçoit sa part de jour.
+    noeudJour.eulerAngles = SCNVector3(x: -Float.pi / 3.2, y: Float.pi / 5, z: 0)
     scene.rootNode.addChildNode(noeudJour)
 
     contre.type = .directional
@@ -753,7 +768,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       x: cible.x + vers.x * recul, y: cible.y + vers.y * recul, z: cible.z + vers.z * recul)
     oeil.look(at: cible, up: haut, localFront: SCNVector3(x: 0, y: 0, z: -1))
     SCNTransaction.commit()
-    reveiller(0.2)
+    /*
+      UNE IMAGE PAR ANGLE REÇU. « Décorer » fait tourner la pièce vingt fois
+      par seconde ; le réveil tenait la carte graphique à soixante, et
+      redessinait trois fois la même image. Tant que la première n'est pas
+      annoncée, le réveil reste : sans lui, la maquette s'ouvrait blanche.
+    */
+    if premiereAnnoncee { vue.setNeedsDisplay() } else { reveiller(0.2) }
     // Quatre cinquièmes de point d'écran, en mètres, au zoom de cette image.
     let hauteur = Float(max(1, bounds.height))
     regleLeContour(o[9] * 2 / hauteur * 0.8)
@@ -1136,6 +1157,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private static func noeudsDesMeubles(_ v: [Float], choix: Rendu) -> [SCNNode] {
     var k = 0
     var out: [SCNNode] = []
+    // Les liserés de tous les groupes, bout à bout (voir `noeudDeContour`).
+    var coque = Coque()
     while k + 8 <= v.count {
       // Un DIFFUSEUR de lampe porte son rang dans son code : 5 + 100 × (rang + 1).
       let brut = entier(v[k])
@@ -1183,12 +1206,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // Le liseré : pour ce qui a une forme pleine (ni ombre, ni verre, ni
       // feuille, ni lumière — un diffuseur allumé n'a pas de bord sombre).
       if code != 9 && code != 3 && code != 4 && code != 5 && code != 6 {
-        if let coque = noeudDeContour(v, debut: debut, nS: nS, indices: indices,
-                                      positions: positions, element: element) {
-          out.append(coque)
-        }
+        ajouterAuContour(v, debut: debut, nS: nS, indices: indices, dans: &coque)
       }
     }
+    if let lisere = noeudDeContour(coque) { out.append(lisere) }
     return out
   }
 
@@ -1203,16 +1224,27 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   }
 
   /**
-   * La coque d'un groupe : les mêmes triangles (la même source de positions,
-   * le même élément), avec une normale SOUDÉE par position (la moyenne des
-   * normales des sommets confondus) — sans quoi la coque se fendrait à chaque
-   * arête vive d'une boîte.
+   * TOUS LES LISERÉS EN UN SEUL DESSIN — demande du patron : « une fluidité
+   * maximale ». Ils partagent une même matière, et partaient pourtant en
+   * autant d'appels que de teintes : une quarantaine, près de la moitié de ce
+   * que la visite demandait à la carte graphique. Leurs sommets se mettent
+   * bout à bout ; la soudure des normales, elle, reste groupe par groupe.
    */
-  private static func noeudDeContour(
-    _ v: [Float], debut: Int, nS: Int, indices: [UInt32],
-    positions: SCNGeometrySource, element: SCNGeometryElement
-  ) -> SCNNode? {
-    guard nS > 0, !indices.isEmpty else { return nil }
+  private struct Coque {
+    var positions: [SCNVector3] = []
+    var normales: [SCNVector3] = []
+    var indices: [UInt32] = []
+  }
+
+  /**
+   * La coque d'un groupe : les mêmes triangles, avec une normale SOUDÉE par
+   * position (la moyenne des normales des sommets confondus) — sans quoi la
+   * coque se fendrait à chaque arête vive d'une boîte.
+   */
+  private static func ajouterAuContour(
+    _ v: [Float], debut: Int, nS: Int, indices: [UInt32], dans coque: inout Coque
+  ) {
+    guard nS > 0, !indices.isEmpty else { return }
     func point(_ i: Int) -> SCNVector3 {
       let b = debut + i * 8
       return SCNVector3(x: v[b], y: v[b + 1], z: v[b + 2])
@@ -1244,14 +1276,23 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       cumul[cle] = SCNVector3(
         x: deja.x + parSommet[k].x, y: deja.y + parSommet[k].y, z: deja.z + parSommet[k].z)
     }
-    var soudees: [SCNVector3] = []
-    soudees.reserveCapacity(nS)
-    for cle in cles {
-      let w = cumul[cle] ?? SCNVector3(x: 0, y: 1, z: 0)
+    let base = UInt32(coque.positions.count)
+    for k in 0..<nS {
+      let w = cumul[cles[k]] ?? SCNVector3(x: 0, y: 1, z: 0)
       let l = sqrtf(w.x * w.x + w.y * w.y + w.z * w.z)
-      soudees.append(l > 1e-6 ? SCNVector3(x: w.x / l, y: w.y / l, z: w.z / l) : SCNVector3(x: 0, y: 1, z: 0))
+      coque.positions.append(point(k))
+      coque.normales.append(l > 1e-6 ? SCNVector3(x: w.x / l, y: w.y / l, z: w.z / l) : SCNVector3(x: 0, y: 1, z: 0))
     }
-    let g = SCNGeometry(sources: [positions, SCNGeometrySource(normals: soudees)], elements: [element])
+    for i in indices { coque.indices.append(base + i) }
+  }
+
+  /// Le nœud du liseré : toutes les coques, une seule géométrie.
+  private static func noeudDeContour(_ coque: Coque) -> SCNNode? {
+    guard !coque.indices.isEmpty else { return nil }
+    let element = SCNGeometryElement(indices: coque.indices, primitiveType: .triangles)
+    let g = SCNGeometry(
+      sources: [SCNGeometrySource(vertices: coque.positions), SCNGeometrySource(normals: coque.normales)],
+      elements: [element])
     // Sa matière, `matiereContour`, partagée par tous les liserés : posée à
     // l'accrochage, sur le fil principal (voir `accrocher`).
     let noeud = SCNNode(geometry: g)
@@ -1379,7 +1420,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Le plafond de couleur : les matières pleines, ni verre, ni lumière,
     // ni ombre, ni métal (un chrome vit de ses reflets).
     if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
-      m.shaderModifiers = [.fragment: Self.nuanceurPlafondDesMeubles]
+      m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
     }
     return m
   }

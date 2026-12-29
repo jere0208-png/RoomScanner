@@ -2299,7 +2299,7 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 
 /* LE TAPIS — une bordure, un champ, la trame. */
 function tapis(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
-  const h = Math.min(H, 0.015);
+  const h = Math.min(H, EPAISSEUR_TAPIS);
   a.boite(-W / 2, W / 2, 0, h - 0.002, -D / 2, D / 2, 'tissu', TEINTES.beige, { r: [0.01, 0.003, 0.01], sans: ['bas'] });
   a.boite(-W / 2 + 0.07, W / 2 - 0.07, 0, h, -D / 2 + 0.07, D / 2 - 0.07, 'tissu', c.teinte ?? TEINTES.lin2, { sans: ['bas'] });
 }
@@ -3200,6 +3200,36 @@ export function adoucirLeBlanc([r, g, b]: [number, number, number]): [number, nu
 /** Les meubles qui ne POSENT pas une ombre : ce qui est à plat, ou au mur. */
 const SANS_OMBRE = /tapis|rug|miroir|mirror/i;
 
+const estUnTapis = (p: PoseDeMeuble) => /tapis|rug/i.test(`${p.category} ${p.modele ?? ''}`);
+/** L'épaisseur d'un tapis (m) — voir `tapis`. */
+const EPAISSEUR_TAPIS = 0.015;
+
+/** Deux emprises posées de biais se touchent-elles, vues de dessus ? */
+function seTouchent(a: PoseDeMeuble, b: PoseDeMeuble): boolean {
+  const dx = b.cx - a.cx;
+  const dz = b.cz - a.cz;
+  const axes = [a.yaw, a.yaw + Math.PI / 2, b.yaw, b.yaw + Math.PI / 2];
+  return axes.every((t) => {
+    const demi = (p: PoseDeMeuble) =>
+      (p.width / 2) * Math.abs(Math.cos(p.yaw - t)) + (p.depth / 2) * Math.abs(Math.sin(p.yaw - t));
+    return Math.abs(dx * Math.cos(t) + dz * Math.sin(t)) < demi(a) + demi(b);
+  });
+}
+
+/**
+ * L'OMBRE SE POSE SUR LE TAPIS, PAS DESSOUS. Elle est à trois millimètres du
+ * sol, le tapis en fait quinze : sous une table basse ou un canapé, là où
+ * l'on regarde le plus, l'ombre disparaissait et le meuble flottait.
+ */
+function hauteurDeLOmbre(p: PoseDeMeuble, tapisPoses: PoseDeMeuble[]): number {
+  let y = p.yb;
+  for (const t of tapisPoses) {
+    const dessus = t.yb + Math.min(t.height, EPAISSEUR_TAPIS);
+    if (dessus > y && dessus - p.yb < 0.05 && seTouchent(p, t)) y = dessus;
+  }
+  return y + 0.003;
+}
+
 /**
  * TOUS LES MEUBLES DE LA SCÈNE, POUR LA CARTE GRAPHIQUE.
  *
@@ -3222,59 +3252,47 @@ export function maillageDesMeubles(
    */
   dejaPoses: GroupeLocal[] = [],
 ): number[] {
-  const groupes = new Map<string, { code: number; rgb: [number, number, number]; rug: number; met: number; v: number[]; i: number[] }>();
+  /*
+    ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
+    tableau de groupe, puis recopié dans l'envoi : un demi-million de nombres
+    écrits deux fois, à chaque meuble déplacé. Les tailles se connaissent
+    d'avance ; l'envoi se remplit d'un trait, trois fois plus vite.
+  */
+  interface Groupe {
+    code: number;
+    rgb: [number, number, number];
+    rug: number;
+    met: number;
+    nV: number;
+    nI: number;
+    /** Un maillage à poser, une ombre (`gl` absent), ou un groupe déjà posé (`p` absent). */
+    parts: { p?: PoseDeMeuble; gl?: GroupeLocal; y?: number }[];
+  }
+  const groupes = new Map<string, Groupe>();
   const groupe = (cle: string, code: number, couleur: string, rug: number, met: number) => {
     let g = groupes.get(cle);
     if (!g) {
-      g = { code, rgb: adoucirLeBlanc(composantesDe(couleur)), rug, met, v: [], i: [] };
+      g = { code, rgb: adoucirLeBlanc(composantesDe(couleur)), rug, met, nV: 0, nI: 0, parts: [] };
       groupes.set(cle, g);
     }
     return g;
   };
+  const tapisPoses = poses.filter((p) => estUnTapis(p) && p.width > 0 && p.depth > 0);
   for (const p of poses) {
     if (!(p.width > 0) || !(p.depth > 0) || !(p.height > 0)) continue;
-    const modele = modeleDe(p);
-    const c = Math.cos(p.yaw);
-    const s = Math.sin(p.yaw);
-    for (const gl of modele.groupes) {
+    for (const gl of modeleDe(p).groupes) {
       const r = RENDU[gl.mat];
       const g = groupe(`${gl.mat}|${gl.couleur}`, r.code, gl.couleur, r.rugosite, r.metal);
-      const base = g.v.length / PAR_SOMMET;
-      const v = gl.v;
-      for (let k = 0; k < v.length; k += PAR_SOMMET) {
-        const x = v[k];
-        const z = v[k + 2];
-        const nx = v[k + 3];
-        const nz = v[k + 5];
-        g.v.push(
-          p.cx + x * c - z * s,
-          p.yb + v[k + 1],
-          p.cz + x * s + z * c,
-          nx * c - nz * s,
-          v[k + 4],
-          nx * s + nz * c,
-          v[k + 6],
-          v[k + 7],
-        );
-      }
-      for (const idx of gl.i) g.i.push(base + idx);
+      g.parts.push({ p, gl });
+      g.nV += gl.v.length;
+      g.nI += gl.i.length;
     }
     // L'ombre de contact.
     if (p.yb < 0.05 && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`)) {
       const g = groupe('ombre', CODE_OMBRE, '#000000', 1, 0);
-      const mx = p.width / 2 + Math.min(0.12, 0.06 + p.width * 0.04);
-      const mz = p.depth / 2 + Math.min(0.12, 0.06 + p.depth * 0.04);
-      const base = g.v.length / PAR_SOMMET;
-      const y = p.yb + 0.003;
-      for (const [lx, lz, u, vv] of [
-        [-mx, -mz, 0, 0],
-        [mx, -mz, 1, 0],
-        [mx, mz, 1, 1],
-        [-mx, mz, 0, 1],
-      ]) {
-        g.v.push(p.cx + lx * c - lz * s, y, p.cz + lx * s + lz * c, 0, 1, 0, u, vv);
-      }
-      g.i.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      g.parts.push({ p, y: hauteurDeLOmbre(p, tapisPoses) });
+      g.nV += 4 * PAR_SOMMET;
+      g.nI += 6;
     }
   }
   for (const gl of dejaPoses) {
@@ -3291,18 +3309,82 @@ export function maillageDesMeubles(
       r.rugosite,
       r.metal,
     );
-    const base = g.v.length / PAR_SOMMET;
-    for (const x of gl.v) g.v.push(x);
-    for (const idx of gl.i) g.i.push(base + idx);
+    g.parts.push({ gl });
+    g.nV += gl.v.length;
+    g.nI += gl.i.length;
   }
-  const out: number[] = [];
   // L'ombre d'abord : elle se pose sur le sol, sous tout le reste.
   const ordre = [...groupes.values()].sort((a, b) => (a.code === CODE_OMBRE ? -1 : b.code === CODE_OMBRE ? 1 : 0));
+  const out = new Array<number>(ordre.reduce((n, g) => n + ENTETE_GROUPE + g.nV + g.nI, 0));
+  let k = 0;
   for (const g of ordre) {
-    const nS = g.v.length / PAR_SOMMET;
-    out.push(g.code, g.rgb[0], g.rgb[1], g.rgb[2], g.rug, g.met, nS, g.i.length);
-    for (const x of g.v) out.push(x);
-    for (const x of g.i) out.push(x);
+    out[k++] = g.code;
+    out[k++] = g.rgb[0];
+    out[k++] = g.rgb[1];
+    out[k++] = g.rgb[2];
+    out[k++] = g.rug;
+    out[k++] = g.met;
+    out[k++] = g.nV / PAR_SOMMET;
+    out[k++] = g.nI;
+    // Les sommets, puis les indices : deux curseurs avancent ensemble.
+    let q = k + g.nV;
+    let base = 0;
+    for (const { p, gl, y } of g.parts) {
+      if (!gl) {
+        if (!p) continue;
+        const c = Math.cos(p.yaw);
+        const s = Math.sin(p.yaw);
+        const mx = p.width / 2 + Math.min(0.12, 0.06 + p.width * 0.04);
+        const mz = p.depth / 2 + Math.min(0.12, 0.06 + p.depth * 0.04);
+        for (let coin = 0; coin < 4; coin++) {
+          const u = coin === 1 || coin === 2 ? 1 : 0;
+          const w = coin >= 2 ? 1 : 0;
+          const lx = u ? mx : -mx;
+          const lz = w ? mz : -mz;
+          out[k++] = p.cx + lx * c - lz * s;
+          out[k++] = y ?? p.yb;
+          out[k++] = p.cz + lx * s + lz * c;
+          out[k++] = 0;
+          out[k++] = 1;
+          out[k++] = 0;
+          out[k++] = u;
+          out[k++] = w;
+        }
+        out[q++] = base;
+        out[q++] = base + 2;
+        out[q++] = base + 1;
+        out[q++] = base;
+        out[q++] = base + 3;
+        out[q++] = base + 2;
+        base += 4;
+        continue;
+      }
+      const v = gl.v;
+      if (p) {
+        const c = Math.cos(p.yaw);
+        const s = Math.sin(p.yaw);
+        for (let j = 0; j < v.length; j += PAR_SOMMET) {
+          const x = v[j];
+          const z = v[j + 2];
+          const nx = v[j + 3];
+          const nz = v[j + 5];
+          out[k++] = p.cx + x * c - z * s;
+          out[k++] = p.yb + v[j + 1];
+          out[k++] = p.cz + x * s + z * c;
+          out[k++] = nx * c - nz * s;
+          out[k++] = v[j + 4];
+          out[k++] = nx * s + nz * c;
+          out[k++] = v[j + 6];
+          out[k++] = v[j + 7];
+        }
+      } else {
+        for (let j = 0; j < v.length; j++) out[k++] = v[j];
+      }
+      const idx = gl.i;
+      for (let j = 0; j < idx.length; j++) out[q++] = base + idx[j];
+      base += v.length / PAR_SOMMET;
+    }
+    k = q;
   }
   return out;
 }
