@@ -640,7 +640,10 @@ export function facesDesMurs(walls: WallSeg[], t?: number): Map<string, DemiFace
         */
         // Le côté VU par la caméra départage d'abord (plus bas) : le contour
         // approché ne sert qu'aux murs qui n'en disent rien.
-        if (cotePlus === coteMoins && !w.vu) {
+        // Et seulement pour un mur qui ne borde RIEN : une cloison dont les deux
+        // côtés sont dans le logement est centrée, la pousser d'un bord la
+        // dessinait de biais à son raccord (tour 3).
+        if (!cotePlus && !coteMoins && !w.vu) {
           ouvertes ??= piecesOuvertes(walls);
           const approche = ouvertes.get(roomOf(w));
           if (approche) {

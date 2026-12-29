@@ -502,6 +502,7 @@ export function FurnitureSheet({
     articles ; une rangée de puces mène droit à la décoration ou au jardin
     sans faire défiler les cuisines. « Tout » rend la liste entière.
   */
+  const rangee = React.useRef<ScrollView>(null);
   const [familleChoisie, setFamilleChoisie] = React.useState<string | null>(null);
   /*
     LE CLAVIER NE CACHE PLUS LES MEUBLES QU'ON CHERCHE — relevé du patron :
@@ -752,6 +753,7 @@ export function FurnitureSheet({
               </View>
             )}
             <ScrollView
+              ref={rangee}
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
@@ -765,6 +767,13 @@ export function FurnitureSheet({
                     accessibilityRole="button"
                     accessibilityLabel={`Famille ${nom ?? 'Tout'}`}
                     accessibilityState={{ selected: choisie }}
+                    onLayout={(e) => {
+                      // À l'ouverture, la famille choisie d'office se montre :
+                      // « Salle d'eau » restait hors de l'écran, à droite.
+                      if (nom && nom === familleConseillee && !quete.trim()) {
+                        rangee.current?.scrollTo?.({ x: Math.max(0, e.nativeEvent.layout.x - 60), animated: false });
+                      }
+                    }}
                     activeOpacity={0.7}
                     style={[
                       familles.puce,

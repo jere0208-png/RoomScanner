@@ -32,7 +32,7 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
-import { frCategory } from './furniture';
+import { nomDuMeuble } from './furniture';
 
 /** Le battant d'une porte, en mètres dans le repère du plan. */
 export interface Battant {
@@ -274,6 +274,9 @@ export function passageDuMeuble(
 ): VerdictDePassage | null {
   // Le caisson sous plafond est bâti sur place : il ne passe aucune porte.
   if (estUnCaisson(objet)) return null;
+  // La douche non plus : receveur et parois se livrent à plat. RoomPlan la
+  // range avec les baignoires, et l'app disait « La baignoire ne passe pas ».
+  if (objet.category === 'shower' || /^douche/i.test(objet.modele ?? '')) return null;
   const parts = roomParts(plan.walls, plan.rooms).filter((p) => p.surface && p.surface.pts.length >= 3);
   const ici = { x: objet.transform[12], z: objet.transform[14] };
   const cible =
@@ -351,7 +354,7 @@ export function passageDuMeuble(
     return out;
   };
 
-  const nom = frCategory(objet.category ?? '');
+  const nom = nomDuMeuble(objet);
   const taille = `${Math.round(objet.width * 100)} × ${Math.round(objet.depth * 100)} × ${Math.round(objet.height * 100)} cm`;
   const reserve = 'Porté debout ou sur le côté, sans compter la manœuvre en biais ni les couloirs étroits.';
   const bon = chemin(tient);

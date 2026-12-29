@@ -1,4 +1,5 @@
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
+import { battantsDesPortes, meublesQuiBloquent } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
 import {
@@ -3952,7 +3953,8 @@ export interface ScanState {
    * pour le sélectionner aussitôt : un meuble qu'on vient de poser, on va
    * le déplacer.
    */
-  addObject: (item: CatalogItem, x: number, z: number) => string;
+  /** `degage` : le point n'est pas choisi au doigt, on peut le décaler d'un battant de porte. */
+  addObject: (item: CatalogItem, x: number, z: number, degage?: boolean) => string;
   /** Fait pivoter un meuble d'un quart de tour. */
   rotateObject: (id: string, quarts?: number) => void;
   /** Déplace toute une ligne de spots d'un bloc, sans la sortir de sa pièce. */
@@ -11145,16 +11147,51 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'épaisseur qui change : la face côté pièce, elle, ne bouge pas.
       */
       const objects = (cle ?? '').startsWith('epaisseur:') ? st.objects : meublesAdossesQuiSuivent(st, wall, ddx, ddz);
+      let rooms =
+        pourLesPieces.size === 0
+          ? st.rooms
+          : st.rooms.map((r) => {
+              const m = pourLesPieces.get(r.id);
+              return m && r.wallIds ? { ...r, wallIds: r.wallIds.flatMap((x) => m.get(x) ?? [x]) } : r;
+            });
+      let tous = [...murs, ...ajouts];
+      /*
+        LE RACCORD SE FOND DANS LE MUR QU'IL PROLONGE — tour 3 : corriger une
+        longueur en façade laissait un bout de mur de 20 cm au ras du suivant ;
+        la cote d'en face restait l'ancienne, et dix retouches donnaient dix
+        murs de trop. Droit dans l'axe, seul à ce coin, mêmes pièces des deux
+        côtés, et aucun mur ne revenant par-dessus : c'est le même mur.
+      */
+      for (const { id: rid } of ajouts) {
+        const r = tous.find((w) => w.id === rid);
+        if (!r) continue;
+        const bordees = (wid: string) => rooms.filter((q) => (q.wallIds ?? []).includes(wid)).map((q) => q.id).sort().join('|');
+        for (const k of ['a', 'b'] as const) {
+          const P = r[k];
+          const Q = k === 'a' ? r.b : r.a;
+          const ici = tous.filter((w) => w.id !== rid && w.type === 'wall' && niveauDe(w) === niveauDe(r) && (colle(w.a, P) || colle(w.b, P)));
+          const v = ici[0];
+          if (ici.length !== 1 || v.id === id || bordees(v.id) !== bordees(rid)) continue;
+          const loin = colle(v.a, P) ? v.b : v.a;
+          const c = (P.x - loin.x) * (Q.z - P.z) - (P.z - loin.z) * (Q.x - P.x);
+          const sens = (P.x - loin.x) * (Q.x - P.x) + (P.z - loin.z) * (Q.z - P.z);
+          if (sens <= 0 || Math.abs(c) > 0.02 * sens) continue;
+          const dessus = tous.some((w) => {
+            if (w.id === rid || w.id === v.id || (!colle(w.a, Q) && !colle(w.b, Q))) return false;
+            const o = colle(w.a, Q) ? w.b : w.a;
+            const s1 = (o.x - Q.x) * (P.x - Q.x) + (o.z - Q.z) * (P.z - Q.z);
+            return s1 > 0 && Math.abs((o.x - Q.x) * (P.z - Q.z) - (o.z - Q.z) * (P.x - Q.x)) < 0.02 * s1;
+          });
+          if (dessus) continue;
+          tous = tous.filter((w) => w.id !== rid).map((w) => (w.id === v.id ? { ...w, [colle(w.a, P) ? 'a' : 'b']: { ...Q } } : w));
+          rooms = rooms.map((q) => (q.wallIds?.includes(rid) ? { ...q, wallIds: q.wallIds.filter((x) => x !== rid) } : q));
+          break;
+        }
+      }
       set({
-        walls: [...murs, ...ajouts],
+        walls: tous,
         ...(objects !== st.objects ? { objects } : null),
-        rooms:
-          pourLesPieces.size === 0
-            ? st.rooms
-            : st.rooms.map((r) => {
-                const m = pourLesPieces.get(r.id);
-                return m && r.wallIds ? { ...r, wallIds: r.wallIds.flatMap((x) => m.get(x) ?? [x]) } : r;
-              }),
+        rooms,
         // Ce qui est PERCÉ dans ce mur voyage avec lui : une baie restée en
         // arrière serait une baie dans le vide.
         openings: st.openings.map((o) => {
@@ -12194,7 +12231,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addObject: (item, x, z) => {
+    addObject: (item, x, z, degage) => {
       const st = get();
       pushHistory('addObject');
       const id = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -12286,6 +12323,37 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const pose = auMur ? auMur.centre : { x, z };
       if (accueil && st.objects.some((o) => o.roomId === accueil.roomId)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
+      }
+      /*
+        PAS DANS LE BATTANT D'UNE PORTE — tour 3 : posé d'un appui, le meuble
+        va au milieu de la pièce, et il y gênait une porte une fois sur
+        quatre. On cherche à côté, au plus près ; sans place, il reste au
+        milieu et le plan le signale. Lâché au doigt, il reste où on l'a mis.
+      */
+      if (degage && accueil && !auMur) {
+        const battants = battantsDesPortes(ici.openings, ici.walls, ici.rooms);
+        const sol = solDesMurs(ici.walls);
+        const moi = () => get().objects.find((o) => o.id === id)!;
+        const gene = () => meublesQuiBloquent(battants, [moi()], sol).size > 0;
+        if (battants.length > 0 && gene()) {
+          const avant = get().objects;
+          let trouve = false;
+          for (let r = 0.15; r <= 1.5 && !trouve; r += 0.15) {
+            for (let k = 0; k < 8 && !trouve; k++) {
+              const a = (k * Math.PI) / 4;
+              const p = { x: x + r * Math.cos(a), z: z + r * Math.sin(a) };
+              if (!pointInPolygon(p, accueil.surface?.pts ?? [])) continue;
+              set({ objects: avant });
+              get().rangerMeuble(id, p.x, p.z, undefined, true);
+              const m = moi();
+              trouve =
+                !gene() &&
+                m.roomId === accueil.roomId &&
+                Math.hypot(m.transform[12] - p.x, m.transform[14] - p.z) < 0.02;
+            }
+          }
+          if (!trouve) set({ objects: avant });
+        }
       }
       return id;
     },

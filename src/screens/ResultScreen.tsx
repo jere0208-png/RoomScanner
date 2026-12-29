@@ -2331,8 +2331,8 @@ export function ResultScreen() {
    * pour un même acte finissent toujours par diverger : l'un sélectionne le
    * meuble, l'autre non, et on ne sait plus lequel des deux on regarde.
    */
-  const poserAu = (item: CatalogItem, at: Pt) => {
-    const id = addObject(item, at.x, at.z);
+  const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
+    const id = addObject(item, at.x, at.z, degage);
     setQuete('');
     setCatalogue(false);
     setShowFurniture(true);
@@ -2347,7 +2347,7 @@ export function ResultScreen() {
 
   /** Pose un meuble au centre de la pièce demandée. */
   const poserDans = (item: CatalogItem, cible: RoomPart | null) => {
-    poserAu(item, cible?.labelAt ?? { x: 0, z: 0 });
+    poserAu(item, cible?.labelAt ?? { x: 0, z: 0 }, true);
   };
 
   /** Les pièces du niveau, telles que l'atterrissage les demande. */
@@ -2529,10 +2529,15 @@ export function ResultScreen() {
         exclues.length > 0
           ? ` Trop petit\u00A0: ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
           : '';
+      // La pièce du meuble d'abord : le réfrigérateur en cuisine, ouverte ou non.
+      const famille = familleDuMeuble({ modele: item.key, category: item.category });
+      const laSienne = (p: RoomPart) =>
+        famille !== null &&
+        (familleDeLaPiece(nomDe(p)) === famille || (famille === 'Cuisine' && /cuisine/i.test(nomDe(p))));
       setMenu({
         title: `Où poser ${item.label.toLowerCase()} ?`,
         subtitle: `Le meuble se pose au centre de la pièce choisie.${tropPetit}`,
-        actions: possibles.map((p) => ({
+        actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
           label: nomDe(p),
           hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
           icon: 'piece' as const,
