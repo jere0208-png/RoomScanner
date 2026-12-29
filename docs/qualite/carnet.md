@@ -177,7 +177,9 @@ Règle : un cadre a un rayon de 24, une ligne est une capsule. À voir sur iPhon
 
 ## Tour 3, constats du 29/12, contredits le même jour
 
-CORRIGÉS : S1, S2, S4, S5, S8. EN COURS : E1 à E7.
+CORRIGÉS : S1, S2, S4, S5, S8, E1 à E7. Restes : un lave-linge entièrement sous une fenêtre reçoit une 20 A sans son sigle ;
+« Face au mur », dessin très petit quand la règle est ouverte avec un appareil choisi ; un tableau déjà constitué ne gagne pas
+le départ « Prises cuisine » (il ne suit aucune modification du plan, comme avant).
 À NE PAS RESIGNALER (choix déjà faits) : S3 (le catalogue s'ouvre sur la famille de la pièce ou du meuble choisi, sinon
 « Tout »), S6 (le compte est utile à chaque endroit), S7 (« devinée » prévient que l'app suppose).
 

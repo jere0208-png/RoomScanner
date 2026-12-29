@@ -25,6 +25,7 @@ import type { ObjectData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { FIXTURES, type Fixture } from './electrical';
 import { estMicroOndes, frCategory } from './furniture';
+import { hauteurDerriere } from './auto';
 import { bearingName } from './naming';
 import { baiesDeLaPiece, mursNetsDe } from './mursnets';
 import {
@@ -33,6 +34,7 @@ import {
   murDeLOuverture,
   pointOnSeg,
   segLength,
+  solDesMurs,
   type Pt,
   type WallSeg,
 } from './floorplan';
@@ -327,11 +329,11 @@ function aireSigneeDe(pts: Pt[]): number {
  * 20 A), et une sortie 32 A pour la cuisson. RoomPlan les reconnaît : on les
  * propose là où ils sont, derrière eux, sans qu'on ait à y penser.
  */
-const DEMANDES: { motif: RegExp; kind: 'prise20' | 'sortieCable'; quoi: string; hauteur: number }[] = [
-  { motif: /stove/i, kind: 'sortieCable', quoi: 'Sortie 32 A (cuisson)', hauteur: 0.25 },
-  { motif: /oven/i, kind: 'prise20', quoi: 'Prise 20 A spécialisée', hauteur: 0.3 },
-  { motif: /dishwasher/i, kind: 'prise20', quoi: 'Prise 20 A spécialisée', hauteur: 0.3 },
-  { motif: /washer|dryer/i, kind: 'prise20', quoi: 'Prise 20 A spécialisée', hauteur: 0.3 },
+const DEMANDES: { motif: RegExp; kind: 'prise20' | 'sortieCable'; quoi: string }[] = [
+  { motif: /stove/i, kind: 'sortieCable', quoi: 'Sortie 32 A (cuisson)' },
+  { motif: /oven/i, kind: 'prise20', quoi: 'Prise 20 A spécialisée' },
+  { motif: /dishwasher/i, kind: 'prise20', quoi: 'Prise 20 A spécialisée' },
+  { motif: /washer|dryer/i, kind: 'prise20', quoi: 'Prise 20 A spécialisée' },
 ];
 
 export interface CircuitConseille {
@@ -361,6 +363,7 @@ export function circuitsDesAppareils(
   tousLesMurs: readonly WallSeg[],
 ): CircuitConseille[] {
   const out: CircuitConseille[] = [];
+  const sol = solDesMurs(tousLesMurs);
   for (const o of objets) {
     const d = DEMANDES.find((x) => x.motif.test(o.category ?? ''));
     if (!d || estMicroOndes(o)) continue;
@@ -381,7 +384,7 @@ export function circuitsDesAppareils(
         ? {
             wallId: best.w.id,
             along: Math.max(0.1, Math.min(segLength(best.w) - 0.1, best.along)),
-            height: d.hauteur,
+            height: d.kind === 'prise20' ? hauteurDerriere('prise20', o, sol) : 0.25,
           }
         : null;
     const deja = fixtures.some((f) => {

@@ -69,6 +69,12 @@ describe('la 20 A se pose là où l’appareil se branche (E2)', () => {
     expect(poser20({ objects: [meuble('dishwasher', 1, 0.3)], fixtures: libres }).along).toBeCloseTo(1, 6);
   });
 
+  it('la fiche de la pièce les pose aux mêmes hauteurs que « Poser »', () => {
+    for (const o of [meuble('dishwasher', 1, 0.3), meuble('oven', 1, 0.3, 0.9), meuble('washer', 1, 0.3), meuble('dryer', 1, 0.3), meuble('oven', 1, 0.3, 2.1)]) {
+      expect(circuitsDesAppareils([o] as never, MURS, [], MURS)[0].pose!.height).toBe(poser20({ objects: [o] }).height);
+    }
+  });
+
   it('aucune place derrière lui : l’appareil suivant a la sienne', () => {
     // Une porte-fenêtre prend tout l'arrière du premier.
     const f = poser20({

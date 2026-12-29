@@ -927,9 +927,9 @@ const DECALAGES = [0, 0.2, -0.2];
  * plan de travail se branche en plinthe, à la hauteur des autres prises : à
  * 1,10 m, la 20 A du lave-vaisselle tombait sur la crédence. Le lave-linge et
  * le sèche-linge gardent 1,10 m, au-dessus de la machine, comme le four en
- * colonne.
+ * colonne. La fiche de la pièce (`circuitsDesAppareils`) pose à la même.
  */
-function hauteurDerriere(
+export function hauteurDerriere(
   kind: 'prise20' | 'prise32',
   o: { height: number; transform: number[]; category?: string },
   sol: number,

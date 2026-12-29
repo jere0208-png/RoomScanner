@@ -61,6 +61,6 @@ describe('les repères d’une maison à étages', () => {
   it('le plan lit les circuits de toute la maison', () => {
     const ecran = readFileSync(join(__dirname, '..', 'src', 'screens', 'ResultScreen.tsx'), 'utf8');
     const bloc = ecran.slice(ecran.indexOf('const circuitsDuPlan = useMemo'), ecran.indexOf('const marks = useMemo'));
-    expect(bloc).toContain('circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling)');
+    expect(bloc).toContain('circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling, tout.objects)');
   });
 });
