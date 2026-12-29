@@ -156,8 +156,9 @@ it('retirer une pièce emporte ses prises du refend qui reste', () => {
   expect([...placement().values()]).not.toContain(chambre.id);
 });
 
-it('la copie d’un plan reçoit son propre numéro de devis', () => {
-  st().setDevisNumero('D-2026-0042');
+it('la copie d’un plan n’emporte pas le numéro du devis déjà envoyé', () => {
+  // Un plan d'avant le retrait du devis, chiffré et envoyé.
+  useScanStore.setState({ devis: { numero: 'D-2026-0042' } });
   st().commitCurrent();
   const id = st().currentSaveId!;
   const copie = st().duplicateSave(id)!;
@@ -165,7 +166,7 @@ it('la copie d’un plan reçoit son propre numéro de devis', () => {
   expect(st().saves.find((s) => s.id === copie)!.devis?.numero).toBeUndefined();
   // « Enregistrer comme nouvelle copie » : la copie ouverte n'a plus de numéro.
   st().saveAsCopy('Variante B');
-  expect(st().devisNumero).toBeNull();
+  expect(st().devis?.numero).toBeUndefined();
   expect(st().saves.find((s) => s.id === st().currentSaveId)!.devis?.numero).toBeUndefined();
   expect(st().saves.find((s) => s.id === id)!.devis?.numero).toBe('D-2026-0042');
 });

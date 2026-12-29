@@ -1,10 +1,9 @@
 /**
- * LA RANGÉE DU HAUT TIENT DANS SA CARTE — et le prix du devis s'y lit.
+ * LA RANGÉE DU HAUT TIENT DANS SA CARTE.
  *
- * Relevé du patron, capture à l'appui : « le prix du devis sort encore de
- * son bloc ». La rangée se resserrait sur une ESTIMATION de ses largeurs ;
+ * Relevé du patron, capture à l'appui : la rangée sortait de son bloc. Elle se resserrait sur une ESTIMATION de ses largeurs ;
  * sur son téléphone, déjà serrée (« Visite »), elle dépassait encore la
- * carte de onze points, et « Devis 1,4 k€ » passait sous le bord. Elle se
+ * carte de onze points. Elle se
  * mesure maintenant, et se resserre d'un cran tant qu'elle déborde.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -78,7 +77,7 @@ describe('la rangée du haut', () => {
     expect(motsDe(explorer(t))).toContain('Explorer');
   });
 
-  it('se resserre d’un cran à chaque débordement mesuré, le prix restant entier', () => {
+  it('se resserre d’un cran à chaque débordement mesuré', () => {
     const t = monter();
     const deborde = () =>
       act(() => rangee(t).props.onLayout({ nativeEvent: { layout: { width: 5000, height: 34 } } }));
@@ -93,11 +92,5 @@ describe('la rangée du haut', () => {
     // Et pas plus loin : la rangée ne boucle pas.
     deborde();
     expect(motsDe(explorer(t))).toEqual([]);
-    // Le prix, lui, reste écrit en entier.
-    const prix = t.root
-      .findAllByType(TouchableOpacity)
-      .find((b) => String(b.props.accessibilityLabel ?? '').startsWith('Devis'));
-    expect(prix).toBeDefined();
-    expect(motsDe(prix!).join('')).toMatch(/^Devis \d/);
   });
 });

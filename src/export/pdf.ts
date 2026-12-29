@@ -163,16 +163,6 @@ import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
 import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
-import type { Devis, LigneDevis } from '../geometry/devis';
-import {
-  poseComptee,
-  pourcent,
-  POSE_VIDE,
-  TVA_DES_PRIX_PUBLICS,
-  vendreLeDevis,
-  type Pose,
-  type PrixDuDevis,
-} from '../geometry/mainDOeuvre';
 import { nomDeTeinte } from '../ui/peintures';
 import { arrondiM2, frM2 } from '../ui/mots';
 import { nomDeFichier } from './nomDeFichier';
@@ -1166,13 +1156,6 @@ export interface EntreprisePdf {
   telephone?: string;
   email?: string;
   siret?: string;
-  /** Assureur, contrat et zone de l'assurance décennale (voir `Entreprise`). */
-  decennale?: string;
-  /** Les mentions du devis, imprimées si remplies (voir `Entreprise`). */
-  formeJuridique?: string;
-  immatriculation?: string;
-  tvaIntra?: string;
-  mediateur?: string;
 }
 /**
  * LA LIGNE DE TITRE, EN HAUT DE LA FEUILLE.
@@ -5783,10 +5766,10 @@ function metrePage(
 // Revue des « découvreurs » : un seul nom dans l'app et l'export, celui
 // du bouton du plan — « Liste d'achats ».
 /*
-  … ET LE PROFESSIONNEL DIT QUE CE N'EST PAS SON DEVIS — relecture
-  « structure » : « Estimatif des fournitures ≈ 1 388 € TTC » se confondait
-  avec le « Total fournitures HT » du devis du même chantier. Ce sont les
-  finitions (peinture, sols, plinthes), hors devis : le titre le dit.
+  … ET LE PROFESSIONNEL DIT CE QU'IL COMPTE — relecture « structure » :
+  « Estimatif des fournitures ≈ 1 388 € TTC » laissait croire à
+  l'électricité. Ce sont les finitions (peinture, sols, plinthes) : le
+  titre le dit.
 */
 function titreDesAchats(ctx: { particulier?: boolean }): string {
   return ctx.particulier ? 'Liste d’achats' : 'Estimatif des finitions';
@@ -5805,7 +5788,7 @@ function achatsPage(
   const cout = prix ? coutDesAchats(a, prix) : null;
   let y = TETE - 22;
   d.text(
-    ctx.particulier ? titreDesAchats(ctx) : `${titreDesAchats(ctx)} (peinture, sols) — hors devis`,
+    ctx.particulier ? titreDesAchats(ctx) : `${titreDesAchats(ctx)} (peinture, sols)`,
     TITRE_X,
     TITRE_Y,
     TITRE_H1,
@@ -8295,7 +8278,7 @@ export function boardRows(
   }
   /*
     LES ORGANES DE COMMANDE PRENNENT LA PLACE LIBRE, PUIS LES RANGÉES DE
-    RÉSERVE — la même règle que le devis et la feuille du tableau
+    RÉSERVE — la même règle que la feuille du tableau
     (`tailleDuCoffret`) : le dessin montre le coffret qu'on commande.
   */
   const enOrganes = organes.flatMap((o) => Array.from({ length: o.quantity }, () => o));
@@ -8327,8 +8310,7 @@ export function buildMaterialPdf(
   tirage?: { pull: PullRow[]; buy: BuyRow[] },
   /**
    * À QUI EST LE DOCUMENT — relecture « structure » : le cartouche disait
-   * « PROJET / PROJET » et la marque EchoPlan, quand le devis du même
-   * chantier portait l'entreprise et le client.
+   * « PROJET / PROJET » et la marque EchoPlan, sans l'entreprise ni le client.
    */
   contexte?: { entreprise?: EntreprisePdf | null; client?: string; address?: string; particulier?: boolean },
 ): Uint8Array {
@@ -8831,463 +8813,6 @@ export function buildMaterialPdf(
     [],
     { titre: name.trim() ? `${name.trim()} — Liste du matériel` : 'Liste du matériel' },
   );
-}
-
-/**
- * LE DEVIS, PRÊT À REMETTRE — correctif de l'audit « dans la peau d'un
- * utilisateur » : le devis ne s'exportait pas (ni PDF ni partage, pas de bloc
- * entreprise ou client, pas de numéro). « Pour un pro, c'est une impasse. »
- *
- * Un document de lettre, pas une feuille de plan : l'entreprise en tête, le
- * numéro et la date, le client et le chantier, les fournitures rayon par
- * rayon, la pose estimée avec sa TVA, le total, les exclusions, et la case
- * « bon pour accord ». Les lignes écartées du ticket n'y sont pas : le client
- * n'a pas à lire ce qu'on ne lui vend pas. Un long devis passe sur autant de
- * pages qu'il faut ; le total n'arrive qu'une fois, à la fin.
- */
-export interface DevisPourPdf {
-  numero: string;
-  date: Date;
-  /** Le nom du plan : le chantier. */
-  chantier: string;
-  client?: string;
-  adresse?: string;
-  entreprise?: EntreprisePdf | null;
-  /** La gamme d'appareillage, en toutes lettres. */
-  gamme?: string;
-  devis: Devis;
-  /** La pose estimée, quand on la compte. */
-  pose?: Pose | null;
-  /**
-   * C'EST L'ARTISAN QUI L'ENVOIE (mode électricité) — revue « Gérard » : il
-   * a vu le chantier, sa main-d'œuvre n'est plus « à confirmer après visite ».
-   */
-  parLArtisan?: boolean;
-  /**
-   * LE PRIX DU DEVIS, CELUI DE L'ÉCRAN — `prixDuDevis`, avec le coefficient,
-   * les lignes libres, les heures corrigées, la TVA et l'acompte. Sans lui,
-   * le PDF revend le devis et la pose au prix public (`vendreLeDevis`).
-   *
-   * Le PDF n'en lit que les prix de VENTE : ni le prix d'achat ni le
-   * coefficient n'y entrent, ni n'en sortent.
-   */
-  prix?: PrixDuDevis<LigneDevis>;
-  /**
-   * LES CONDITIONS DE L'ENTREPRISE — relevé d'un électricien artisan : la
-   * validité était figée (« Valable un mois »), les conditions de paiement
-   * absentes. Réglées dans « Mon entreprise ».
-   */
-  conditions?: { validite?: number; paiement?: string };
-  /** Le début et la durée des travaux, quand l'artisan les a fixés ; sinon « à convenir ». */
-  travaux?: { debut?: string; duree?: string };
-}
-
-/** « 1 234,50 € » — l'espace des milliers, la virgule, les centimes. */
-const enEuros = (v: number) => {
-  const [e, c] = (Math.round(v * 100) / 100).toFixed(2).split('.');
-  return `${e.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${c} €`;
-};
-
-/** « Dupont - Devis 2026-014.pdf » : la règle commune (voir `nomDeFichier`). */
-export function devisFilename(numero: string, chantier: string): string {
-  return nomDeFichier(chantier, 'pdf', { genre: `Devis ${numero}` });
-}
-
-export function buildDevisPdf(e: DevisPourPdf): Uint8Array {
-  const X0 = 40;
-  const X1 = PAGE_W - 40;
-  /*
-    LES COLONNES DU TABLEAU — relecture « tableaux chiffrés » : « 1 cour.
-    100 m » et « 39 u » dans la même cellule, les chiffres ne s'alignaient
-    pas, et la main-d'œuvre écrivait « 810,00 € HT » sous des montants sans
-    « HT ». Le nombre se cale à droite, son unité à gauche juste après ; les
-    montants à droite, et le « HT » une seule fois, dans l'en-tête.
-  */
-  const COL_QTE = 350;
-  const COL_UNITE = 360;
-  const COL_PU = 468;
-  const COL_TOTAL = X1 - 6;
-  const BAS = 78;
-  const two = (v: number) => String(v).padStart(2, '0');
-  const jj = (x: Date) => `${two(x.getDate())}/${two(x.getMonth() + 1)}/${x.getFullYear()}`;
-  const date = jj(e.date);
-  /*
-    UN SEUL PRIX, CELUI DE L'ÉCRAN — voir `prixDuDevis`. Le PDF ne recompte
-    rien : il imprime des prix de vente HT déjà arrêtés.
-  */
-  const prix = e.prix ?? vendreLeDevis(e.devis, e.pose ?? POSE_VIDE);
-  const t = prix.totaux;
-  const validite = Math.max(1, Math.round(e.conditions?.validite ?? 30));
-  const finDeValidite = new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate() + validite);
-  const feuilles: Draw[] = [];
-  let d = new Draw();
-  let y = 0;
-  /** Le rayon en cours : une page de suite le rappelle sous l'en-tête. */
-  let rayonEnCours: string | null = null;
-
-  const enTeteDuTableau = () => {
-    d.rect(X0, y - 6, X1 - X0, 18, '#EEF1F6', null, 0);
-    d.text('Désignation', X0 + 8, y, 8, GREY, { bold: true, align: 'left' });
-    d.text('Qté', COL_QTE, y, 8, GREY, { bold: true, align: 'right' });
-    d.text('Unité', COL_UNITE, y, 8, GREY, { bold: true, align: 'left' });
-    d.text('PU HT', COL_PU, y, 8, GREY, { bold: true, align: 'right' });
-    d.text('Total HT', COL_TOTAL, y, 8, GREY, { bold: true, align: 'right' });
-    y -= 22;
-  };
-  const nouvellePage = () => {
-    d = new Draw();
-    feuilles.push(d);
-    y = PAGE_H - 50;
-  };
-  /**
-   * Une page de plus quand ce qui vient ne tient pas — le tableau reprend
-   * son en-tête, et le rayon interrompu son titre, « (suite) ».
-   */
-  const place = (h: number, tableau = true) => {
-    if (y - h >= BAS) return;
-    nouvellePage();
-    d.text(`Devis n° ${e.numero} — suite`, X0, y, 10, GREY, { bold: true, align: 'left' });
-    y -= 26;
-    if (!tableau) return;
-    enTeteDuTableau();
-    if (rayonEnCours) {
-      d.text(`${rayonEnCours.toUpperCase()} (SUITE)`, X0 + 8, y, 7.5, GREY, { bold: true, align: 'left' });
-      y -= 16;
-    }
-  };
-
-  // ------------------------------------------------------------ l'en-tête
-  nouvellePage();
-  const ent = e.entreprise?.nom ? e.entreprise : null;
-  if (ent) {
-    d.text(fitText(ent.nom, 15, 270, true), X0, y, 15, INK, { bold: true, align: 'left' });
-    let yy = y - 16;
-    /*
-      LES MENTIONS DE L'ENTREPRISE — relecture « structure » : forme
-      juridique et capital, immatriculation, TVA intracommunautaire, dès
-      qu'elles sont remplies dans « Mon entreprise ».
-    */
-    for (const l of [
-      ent.adresse,
-      [ent.telephone, ent.email].filter(Boolean).join(' · '),
-      [ent.formeJuridique, ent.siret ? `SIRET ${ent.siret}` : ''].filter(Boolean).join(' · '),
-      [ent.immatriculation, ent.tvaIntra ? `TVA intracom. ${ent.tvaIntra}` : ''].filter(Boolean).join(' · '),
-      ent.decennale ? `Assurance décennale : ${ent.decennale}` : '',
-    ]) {
-      if (!l) continue;
-      d.text(fitText(l, 8.5, 270), X0, yy, 8.5, GREY, { align: 'left' });
-      yy -= 11;
-    }
-  } else {
-    drawLogo(d, X0, y - 26, 34);
-    d.text('EchoPlan', X0 + 42, y - 10, 13, INK, { bold: true, align: 'left' });
-  }
-  d.text('DEVIS', X1, y - 4, 24, INK, { bold: true, align: 'right' });
-  d.text(`N° ${e.numero}`, X1, y - 24, 10.5, INK, { align: 'right' });
-  d.text(`Date : ${date}`, X1, y - 38, 9.5, INK, { align: 'right' });
-  d.text(`Valable ${validite} jours, jusqu’au ${jj(finDeValidite)}`, X1, y - 51, 8, GREY, { align: 'right' });
-
-  // Le client et le chantier, dans leur cadre.
-  y -= 84;
-  const cx = 320;
-  /*
-    L'ADRESSE ET LE CHANTIER EN ENTIER, sur autant de lignes qu'il faut : sur
-    une seule, l'adresse perdait sa ville (« …, 44600 Sain… »). Le cadre
-    s'allonge d'autant ; sans ligne de plus, rien ne bouge.
-  */
-  const largeCadre = X1 - cx - 20;
-  const lignesAdresse = e.adresse ? wrapText(e.adresse, 9, largeCadre) : [];
-  const lignesChantier = wrapText(`Chantier : ${e.chantier}`, 8.5, largeCadre);
-  const yChantier = y - 50 - Math.max(0, lignesAdresse.length - 1) * 11;
-  const enPlus = y - 50 - yChantier + (lignesChantier.length - 1) * 11;
-  d.rect(cx, y - 62 - enPlus, X1 - cx, 70 + enPlus, null, GREY_LIGHT, 0.6);
-  d.text('CLIENT', cx + 10, y - 4, 7, GREY, { align: 'left' });
-  d.text(fitText(e.client || '—', 11, X1 - cx - 20, true), cx + 10, y - 19, 11, INK, { bold: true, align: 'left' });
-  lignesAdresse.forEach((l, i) => d.text(fitText(l, 9, largeCadre), cx + 10, y - 33 - i * 11, 9, INK, { align: 'left' }));
-  lignesChantier.forEach((l, i) =>
-    d.text(fitText(l, 8.5, largeCadre), cx + 10, yChantier - i * 11, 8.5, GREY, { align: 'left' }),
-  );
-  const objet = `Objet : installation électrique${e.gamme ? `, appareillage ${e.gamme}` : ''}.`;
-  for (const [i, l] of wrapText(objet, 9.5, cx - X0 - 20).entries()) {
-    d.text(l, X0, y - 19 - i * 13, 9.5, INK, { align: 'left' });
-  }
-  y -= 96 + enPlus;
-
-  // ------------------------------------------------------- les fournitures
-  enTeteDuTableau();
-  /** « 2 », « 0,5 » : la quantité, à la française. */
-  const nombre = (q: number) => String(Math.round(q * 100) / 100).replace('.', ',');
-  /** Une ligne du tableau : désignation, quantité et unité, PU HT, total HT. */
-  const ligneDuTableau = (nom: string, qte: string, unite: string, pu: string, total: string, gris = false) => {
-    place(16);
-    d.text(fitText(nom, 9.5, COL_QTE - 34 - X0 - 8), X0 + 8, y, 9.5, INK, { align: 'left' });
-    d.text(qte, COL_QTE, y, 9, INK, { align: 'right' });
-    d.text(fitText(unite, 8.5, COL_PU - 52 - COL_UNITE), COL_UNITE, y, 8.5, GREY, { align: 'left' });
-    d.text(pu, COL_PU, y, 9, gris ? GREY : INK, { align: 'right' });
-    d.text(total, COL_TOTAL, y, 9, gris ? GREY : INK, { align: 'right' });
-    d.line(X0, y - 5, X1, y - 5, 0.3, '#E3E7ED');
-    y -= 16;
-  };
-  const titreDeRayon = (mot: string) => {
-    rayonEnCours = null;
-    place(36);
-    d.text(mot.toUpperCase(), X0 + 8, y, 7.5, GREY, { bold: true, align: 'left' });
-    rayonEnCours = mot;
-    y -= 16;
-  };
-  /** Le sous-total discret d'un rayon : on vérifie sans attendre la fin. */
-  const sousTotalDeRayon = (mot: string, v: number) => {
-    place(16);
-    d.text(`Sous-total ${mot.toLowerCase()}`, COL_PU, y, 8.5, GREY, { align: 'right' });
-    d.text(enEuros(v), COL_TOTAL, y, 8.5, GREY, { bold: true, align: 'right' });
-    y -= 14;
-  };
-  const sousTotal = (mot: string, v: number) => {
-    rayonEnCours = null;
-    place(24);
-    d.line(X0, y + 8, X1, y + 8, 0.8, INK);
-    d.text(mot, X0 + 8, y - 6, 10, INK, { bold: true, align: 'left' });
-    d.text(enEuros(v), COL_TOTAL, y - 6, 10, INK, { bold: true, align: 'right' });
-    y -= 29;
-  };
-  const gardees = prix.fournitures.filter((v) => !v.ligne.ecarte);
-  /*
-    CE QUI NE SE FACTURE PAS SORT DU TABLEAU — relecture « structure » : des
-    lignes « — / compris / non compté » au milieu des prix se lisaient comme
-    des oublis. Le support du tableau est compris dans le coffret, le
-    luminaire dépend des envies : ils sont dits sous le total, en clair.
-    Rien ne s'écrit « 0,00 € » : un zéro sur un devis se lit comme un oubli.
-  */
-  const sansPrix = gardees.filter((v) => v.ligne.pu === 0 && v.ligne.total === 0);
-  const facturees = gardees.filter((v) => !sansPrix.includes(v));
-  const familles: string[] = [];
-  for (const v of facturees) if (!familles.includes(v.ligne.famille)) familles.push(v.ligne.famille);
-  for (const f of familles) {
-    titreDeRayon(f);
-    const siennes = facturees.filter((x) => x.ligne.famille === f);
-    for (const v of siennes) {
-      const l = v.ligne;
-      if (v.puHt === null) {
-        ligneDuTableau(l.libelle, nombre(l.quantite), l.unite, 'à chiffrer', '—', true);
-      } else {
-        /*
-          HORS TAXES, LIGNE À LIGNE — revue « Nadia » : un devis d'artisan
-          se lit en prix unitaires HT, la TVA du chantier vient au total. Le
-          prix de VENTE seulement : public ramené HT, ou achat × coefficient
-          — le client ne lit ni l'un ni l'autre, il lit un prix.
-        */
-        ligneDuTableau(l.libelle, nombre(l.quantite), l.unite, enEuros(v.puHt), enEuros(v.totalHt));
-      }
-    }
-    if (familles.length > 1 && siennes.length > 1) {
-      sousTotalDeRayon(f, Math.round(siennes.reduce((s2, v) => s2 + v.totalHt, 0) * 100) / 100);
-    }
-    y -= 4;
-  }
-  /* LES LIGNES LIBRES, CHACUNE DANS SA PARTIE — relevé d'un électricien artisan. */
-  const libresDe = (type: 'fourniture' | 'mainDOeuvre' | 'forfait') => prix.libres.filter((l) => l.type === type);
-  const ecrireLibres = (type: 'fourniture' | 'mainDOeuvre' | 'forfait') => {
-    for (const l of libresDe(type)) {
-      ligneDuTableau(l.designation || 'Ligne sans désignation', nombre(l.quantite), l.unite, enEuros(l.puHt), enEuros(l.totalHt));
-    }
-  };
-  if (libresDe('fourniture').length > 0) {
-    titreDeRayon('Autres fournitures');
-    ecrireLibres('fourniture');
-    y -= 4;
-  }
-  sousTotal('Total fournitures HT', t.fournituresHt);
-  const enClair = (vs: typeof sansPrix) =>
-    vs.map((v) => `${v.ligne.libelle} (${nombre(v.ligne.quantite)} ${v.ligne.unite})`).join(', ');
-  const compris = sansPrix.filter((v) => !/non compt/i.test(v.ligne.note ?? ''));
-  const nonComptes = sansPrix.filter((v) => /non compt/i.test(v.ligne.note ?? ''));
-  const notesSansPrix = [
-    ...(compris.length > 0 ? [`Compris sans supplément : ${enClair(compris)}.`] : []),
-    ...(nonComptes.length > 0 ? [`Non chiffrés (luminaires au choix du client) : ${enClair(nonComptes)}.`] : []),
-  ];
-  if (notesSansPrix.length > 0) {
-    y += 10;
-    for (const n of notesSansPrix) {
-      for (const l of wrapText(n, 8, X1 - X0 - 16)) {
-        place(11, false);
-        d.text(l, X0 + 8, y, 8, GREY, { align: 'left' });
-        y -= 10;
-      }
-    }
-    y -= 12;
-  }
-
-  // ------------------------------------------------- la main-d'œuvre
-  // La même règle que l'écran et la pastille : voir `prixDuDevis`.
-  const pose = poseComptee(prix.pose);
-  if (pose || libresDe('mainDOeuvre').length > 0) {
-    rayonEnCours = null;
-    place(60);
-    const titreMO = e.parLArtisan || !pose ? 'Main-d’œuvre' : 'Main-d’œuvre (estimée)';
-    d.text(titreMO.toUpperCase(), X0 + 8, y, 7.5, GREY, { bold: true, align: 'left' });
-    rayonEnCours = titreMO;
-    y -= 16;
-    for (const l of pose?.lignes ?? []) {
-      if (l.heures <= 0) continue;
-      ligneDuTableau(
-        `Pose — ${l.famille} (${l.quantite} point${l.quantite > 1 ? 's' : ''})`,
-        nombre(l.heures),
-        'h',
-        enEuros(pose!.taux),
-        // Le total de la ligne, arrondi une fois (`vendreLeDevis`) : la
-        // somme des lignes est le total de la main-d'œuvre.
-        enEuros(l.totalHt ?? Math.round(l.heures * pose!.taux * 100) / 100),
-      );
-    }
-    ecrireLibres('mainDOeuvre');
-    sousTotal('Total main-d’œuvre HT', t.poseHt);
-  }
-  if (libresDe('forfait').length > 0) {
-    titreDeRayon('Forfaits');
-    ecrireLibres('forfait');
-    sousTotal('Total forfaits HT', t.forfaitsHt);
-  }
-
-  // ------------------------------------------------------------ le total
-  /*
-    PAS UN MOT D'ENSEIGNE NI DE « PRIX RELEVÉ » — revue « Gérard » : « prix
-    relevés TTC en enseigne, ramenés HT » se lisait, côté client, comme un
-    artisan qui revend au prix de la grande surface. D'où viennent les prix
-    est l'affaire de l'artisan, dans l'app ; le client lit des prix HT.
-
-    LA TVA RÉDUITE, PRUDEMMENT — relevé d'un électricien artisan : la
-    mention affirmait « attestation du client requise », une règle qui a
-    bougé et que l'app n'a pas vérifiée. Elle dit désormais la condition
-    connue, sous réserve, et rien de plus.
-  */
-  const acompte = t.tauxAcompte > 0 && t.acompte > 0;
-  const solde = Math.round((t.ttc - t.acompte) * 100) / 100;
-  /*
-    L'ACOMPTE ÉCRIT DEPUIS SON TAUX — relecture « tableaux chiffrés » : la
-    phrase de paiement, tapée une fois, pouvait dire « 30 % » quand le
-    réglage en disait un autre. Le taux réglé écrit sa phrase, montants
-    compris ; un texte libre qui parle lui-même d'acompte lui cède la
-    place, les autres conditions restent telles que l'artisan les a écrites.
-  */
-  const paiement = e.conditions?.paiement?.trim();
-  const phraseAcompte = acompte
-    ? `Acompte de ${pourcent(t.tauxAcompte / 100)} à la commande, soit ${enEuros(t.acompte)} TTC ; ` +
-      `solde de ${enEuros(solde)} TTC à la réception des travaux.`
-    : null;
-  const paiementParleDAcompte = !!paiement && /acompte|%/i.test(paiement);
-  const travaux = e.travaux;
-  const mentions = [
-    ...(t.tauxTva < TVA_DES_PRIX_PUBLICS
-      ? [
-          `TVA à taux réduit (${pourcent(t.tauxTva)}) sous réserve des conditions d’éligibilité — logement achevé depuis plus de 2 ans.`,
-        ]
-      : []),
-    ...(pose
-      ? [
-          e.parLArtisan
-            ? 'Main-d’œuvre comptée au temps de pose de chaque point.'
-            : 'Main-d’œuvre estimée au temps de pose de chaque point, à confirmer après visite.',
-        ]
-      : []),
-    `Début des travaux : ${travaux?.debut?.trim() || 'à convenir'} · durée : ${travaux?.duree?.trim() || 'à convenir'}.`,
-    ...(paiement && !(phraseAcompte && paiementParleDAcompte) ? [`Conditions de paiement : ${paiement}`] : []),
-    ...(phraseAcompte ? [phraseAcompte] : []),
-    ...e.devis.exclusions.filter((x) => !(t.poseHt > 0 && /^Main-d/.test(x))),
-    ...(ent?.mediateur?.trim() ? [`Médiateur de la consommation : ${ent.mediateur.trim()}.`] : []),
-  ];
-  const lignesMentions = mentions.map((m) => wrapText(m, 7.5, X1 - X0));
-  const bx = 300;
-  const lignesTotal: [string, number][] = [
-    ['Fournitures HT', t.fournituresHt],
-    ...(t.poseHt > 0 ? ([['Main-d’œuvre HT', t.poseHt]] as [string, number][]) : []),
-    ...(t.forfaitsHt > 0 ? ([['Forfaits HT', t.forfaitsHt]] as [string, number][]) : []),
-    ['Total HT', t.ht],
-    [`TVA ${pourcent(t.tauxTva)}`, t.tva],
-  ];
-  const hauteurTotal = lignesTotal.length * 14 + 30 + (acompte ? 30 : 0);
-  /*
-    LE TOTAL, LES MENTIONS ET LES SIGNATURES TIENNENT ENSEMBLE — revue
-    « Karim » : le cadre de signature partait seul en page 3. On réserve
-    leur place d'un coup ; s'ils ne tiennent pas, ils passent ensemble.
-  */
-  // Les totaux et leurs mentions restent ensemble ; les signatures, qui
-  // réservent leur propre place plus bas, peuvent passer à la page suivante —
-  // sans quoi une demi-page restait blanche et les totaux partaient seuls.
-  const hauteurFin = hauteurTotal + 18 + lignesMentions.reduce((h, ls) => h + ls.length * 10 + 2, 0);
-  rayonEnCours = null;
-  place(Math.min(hauteurFin, 560), false);
-  const pageDuTotal = feuilles.length;
-  d.rect(bx, y - hauteurTotal + 10, X1 - bx, hauteurTotal, '#F4F6FA', null, 0);
-  let yt = y - 4;
-  for (const [mot, v] of lignesTotal) {
-    const gras = mot === 'Total HT';
-    d.text(mot, bx + 10, yt, 9, gras ? INK : GREY, { align: 'left', bold: gras });
-    d.text(enEuros(v), X1 - 10, yt, 9, INK, { align: 'right', bold: gras });
-    yt -= 14;
-  }
-  yt -= 6;
-  d.text('TOTAL TTC', bx + 10, yt, 12, INK, { bold: true, align: 'left' });
-  d.text(enEuros(t.ttc), X1 - 10, yt, 13, INK, { bold: true, align: 'right' });
-  /*
-    L'ACOMPTE, EN POUR CENT ET EN EUROS, ET LE SOLDE — relevé d'un
-    électricien artisan : le client signe un montant, pas un pourcentage.
-  */
-  if (acompte) {
-    yt -= 16;
-    d.text(`Acompte ${pourcent(t.tauxAcompte / 100)} à la commande`, bx + 10, yt, 9, INK, { align: 'left' });
-    d.text(`${enEuros(t.acompte)} TTC`, X1 - 10, yt, 9, INK, { align: 'right', bold: true });
-    yt -= 14;
-    d.text('Solde à la réception des travaux', bx + 10, yt, 9, GREY, { align: 'left' });
-    d.text(`${enEuros(solde)} TTC`, X1 - 10, yt, 9, INK, { align: 'right' });
-  }
-  y -= hauteurTotal + 18;
-
-  // ------------------------------------------------------- les mentions
-  for (const ls of lignesMentions) {
-    place(ls.length * 10 + 2, false);
-    for (const l of ls) {
-      d.text(l, X0, y, 7.5, GREY, { align: 'left' });
-      y -= 10;
-    }
-  }
-
-  // ------------------------------------------------ les deux signatures
-  /*
-    LE CLIENT ET L'ENTREPRISE SIGNENT TOUS LES DEUX — relecture « structure » :
-    seul le client avait sa case. « Lu et approuvé, bon pour accord » est la
-    formule qu'il recopie ; l'artisan signe et tamponne à côté.
-  */
-  y -= 10;
-  place(92, false);
-  /*
-    LE MONTANT SE RAPPELLE AU-DESSUS DES CASES quand le total est resté sur une
-    feuille d'avant : le client signait « bon pour accord » sur une page qui ne
-    portait aucun prix. Sous le total, rien ne se répète.
-  */
-  if (feuilles.length > pageDuTotal) {
-    place(92 + 26, false);
-    d.text('TOTAL TTC', X0, y, 10, INK, { bold: true, align: 'left' });
-    d.text(enEuros(t.ttc), X0 + 68, y, 11, INK, { bold: true, align: 'left' });
-    if (acompte) {
-      d.text(`Acompte de ${pourcent(t.tauxAcompte / 100)} à la commande : ${enEuros(t.acompte)} TTC`, X1, y, 9, INK, { align: 'right' });
-    }
-    y -= 26;
-  }
-  d.rect(X0, y - 72, cx - X0 - 20, 76, null, GREY_LIGHT, 0.6);
-  d.text('Pour l’entreprise — date, signature et cachet', X0 + 10, y - 10, 8, GREY, { align: 'left' });
-  d.rect(cx, y - 72, X1 - cx, 76, null, GREY_LIGHT, 0.6);
-  d.text('Bon pour accord — « lu et approuvé »', cx + 10, y - 10, 8, INK, { align: 'left', bold: true });
-  d.text('Date et signature du client', cx + 10, y - 21, 8, GREY, { align: 'left' });
-
-  // ------------------------------------------------------- les pieds de page
-  const signe = ent ? `${ent.nom}${ent.siret ? ` · SIRET ${ent.siret}` : ''}` : 'EchoPlan';
-  feuilles.forEach((f, i) => {
-    f.text(fitText(`${signe} · Devis n° ${e.numero} — page ${i + 1} / ${feuilles.length}`, 7.5, X1 - X0), PAGE_W / 2, 30, 7.5, GREY);
-  });
-  return buildDocument(feuilles.map((f) => f.stream()), [], {
-    titre: `Devis ${e.numero}${e.chantier.trim() ? ` — ${e.chantier.trim()}` : ''}`,
-    auteur: ent?.nom?.trim() || undefined,
-  });
 }
 
 /** « Dupont - Liste du matériel.pdf » — plus de « ---materiel ». */

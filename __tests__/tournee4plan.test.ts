@@ -31,7 +31,7 @@ import {
   totalArea,
   type WallSeg,
 } from '../src/geometry/floorplan';
-import { placerAuxNiveaux } from '../src/geometry/devisplan';
+import { placerAuxNiveaux } from '../src/geometry/listedulogement';
 import { catalogItem } from '../src/geometry/catalogue';
 import { pointInPolygon } from '../src/geometry/appearance';
 import type { SurfaceData } from 'react-native-room-scan';
@@ -180,7 +180,7 @@ describe('un mur épais relevé de ses deux côtés', () => {
   });
 });
 
-describe('le devis d’une maison à étage', () => {
+describe('le matériel d’une maison à étage', () => {
   it('range chaque appareil dans une pièce de son niveau', () => {
     st().reset();
     st().commencerAuClavier();

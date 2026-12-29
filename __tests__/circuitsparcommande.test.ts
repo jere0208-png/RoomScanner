@@ -10,9 +10,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import type { CeilingFixture } from '../src/geometry/ceiling';
 import type { Fixture } from '../src/geometry/electrical';
-import { MAX_LUMIERE, planCircuits } from '../src/geometry/nfc15100';
+import { coffretDuPlan, MAX_LUMIERE, planCircuits } from '../src/geometry/nfc15100';
 import { schemaRows } from '../src/geometry/schema';
-import { chiffrer } from '../src/geometry/devis';
 import { buyingList } from '../src/geometry/conduits';
 
 const mur = (id: string, kind: Fixture['kind'], piece: string): Fixture =>
@@ -88,9 +87,7 @@ describe('le coffret garde sa réserve', () => {
       id: `c${k}`, label: `Prises ${k}`, nature: 'prises', points: 1, section: 2.5, breaker: 20, rooms: [], fixtureIds: [],
     })) as never[];
     const diffs = [0, 1, 2].map((k) => ({ label: `D${k}`, type: 'AC', rating: 40, circuits: [] })) as never[];
-    const d = chiffrer([], circuits, diffs, 'dooxie');
-    const coffret = d.lignes.find((l) => l.code.startsWith('coffret-') && l.code !== 'coffret-com')!;
-    const rangees = Number(coffret.code.split('-')[1]);
+    const { rangees } = coffretDuPlan(circuits, diffs);
     expect(1 - 24 / (rangees * 13)).toBeGreaterThanOrEqual(0.2);
   });
 });
@@ -125,25 +122,6 @@ describe('les hauteurs suivent les postes', () => {
 
   it('une prise à 1,80 m (télévision murale) n’est qu’une information', () => {
     expect(hauteurs([a('p', 'prise', 1.8)])[0]?.severity).toBe('info');
-  });
-});
-
-describe('le bordereau', () => {
-  it('deux prises sous une même plaque se posent comme une prise double', () => {
-    const { estimerLaPose } = require('../src/geometry/mainDOeuvre');
-    const { ENTRAXE } = require('../src/geometry/electrical');
-    const p1 = { ...mur('a', 'prise', 'w'), along: 1, height: 0.3 } as Fixture;
-    const p2 = { ...mur('b', 'prise', 'w'), along: 1 + ENTRAXE, height: 0.3 } as Fixture;
-    const double = { ...mur('d', 'prise2', 'w'), along: 3, height: 0.3 } as Fixture;
-    const r = { taux: 50, chantier: 'renovation' };
-    expect(estimerLaPose([p1, p2], [], 0, r).heures).toBeCloseTo(estimerLaPose([double], [], 0, r).heures, 2);
-  });
-
-  it('un différentiel de 25 A se dit 25 A', () => {
-    const diffs = [{ label: 'D', type: 'AC', rating: 25, circuits: [] }, { label: 'A', type: 'A', rating: 40, circuits: [] }] as never[];
-    const d = chiffrer([], [], diffs, 'dooxie');
-    expect(d.lignes.some((l) => /différentiel 25 A 30 mA type AC/.test(l.libelle))).toBe(true);
-    expect(d.lignes.some((l) => /différentiel 40 A 30 mA type AC/.test(l.libelle))).toBe(false);
   });
 });
 

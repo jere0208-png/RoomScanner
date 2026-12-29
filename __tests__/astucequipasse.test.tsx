@@ -42,7 +42,6 @@ import {
 import { astuce, useAstuce } from '../src/ui/astuce';
 import { usePremieresFois } from '../src/store/premieresFois';
 import { useScanStore } from '../src/store/scanStore';
-import { TotalQuiMonte } from '../src/components/TotalQuiMonte';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -326,69 +325,5 @@ describe('une première fois n’arrive qu’une fois', () => {
     });
     expect(st().vues).toEqual([]);
     expect(st().charge).toBe(true);
-  });
-});
-
-describe('le total arrive, mais il se lit à la première image', () => {
-  /*
-    C'EST LA LEÇON D'UN PREMIER DESSIN RATÉ, et elle mérite d'être tenue.
-
-    Le total montait de zéro à son montant en sept dixièmes de seconde. Joli,
-    et faux : le total est le nombre le PLUS ÉPROUVÉ de l'application — quatre
-    bancs le lisent en toutes lettres, et le prochain le lira aussi. Le faire
-    dépendre du temps, c'est demander à chaque épreuve, pour toujours, de
-    savoir qu'il faut avancer les horloges avant de lire un prix. Deux bancs
-    sont tombés à l'écriture ; ils avaient raison.
-
-    LE CHIFFRE NE BOUGE PLUS, SA LIGNE ARRIVE. Même « ta-da » — l'œil suit un
-    mouvement à l'endroit du chiffre — et la valeur est lisible tout de suite.
-
-    CE QUI SE MESURE NE S'ANIME PAS. On anime ce qui le PORTE.
-  */
-  it('la valeur est là avant que rien n’ait bougé', () => {
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      t = TestRenderer.create(
-        <TotalQuiMonte valeur={520.27} format={(v) => `${v.toFixed(2)} €`} />,
-      );
-    });
-    arbre = t;
-    expect(
-      t.root
-        .findAllByType(Text)
-        .map((n) => String(n.props.children))
-        .join(' '),
-    ).toContain('520.27 €');
-  });
-
-  it('et c’est le BLOC qui arrive, pas le nombre', () => {
-    /*
-      Le contrôle en sens inverse : sans mouvement du tout, on aurait
-      simplement retiré la fête. Ce qui porte le chiffre monte en opacité et
-      en échelle — deux valeurs ANIMÉES, pas deux nombres écrits en dur.
-    */
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      t = TestRenderer.create(
-        <TotalQuiMonte valeur={1} format={(v) => `${v}`} />,
-      );
-    });
-    arbre = t;
-    /*
-      ON MESURE LA PREMIÈRE IMAGE, et c'est le plus sûr : `Animated.View`
-      résout ses valeurs avant de les passer à la vue d'en dessous, donc on
-      lit des NOMBRES. Mais ces nombres-là sont ceux du DÉPART — invisible et
-      plus petit — et une vue sans animation les aurait à un et un.
-    */
-    const debut = t.root
-      .findAllByType(View)
-      .map((n) => (StyleSheet.flatten(n.props.style as never) ?? {}) as Record<string, unknown>)
-      .find((st) => typeof st.opacity === 'number' && Array.isArray(st.transform));
-    expect(debut).toBeDefined();
-    expect(debut!.opacity).toBeLessThan(0.2);
-    const echelle = (debut!.transform as Record<string, number>[]).find(
-      (x) => 'scale' in x,
-    );
-    expect(echelle?.scale).toBeLessThan(1);
   });
 });

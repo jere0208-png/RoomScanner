@@ -52,8 +52,6 @@ import { placeDuDetecteur, roomParts, type Pt } from '../src/geometry/floorplan'
 import { planCircuits } from '../src/geometry/nfc15100';
 import { buildScanPdf } from '../src/export/pdf';
 import { buyingList } from '../src/geometry/conduits';
-import { chiffrer } from '../src/geometry/devis';
-import { TARIFS_MECANISME } from '../src/geometry/prix';
 
 const st = () => useScanStore.getState();
 beforeEach(() => {
@@ -223,9 +221,8 @@ describe('le ruban LED', () => {
     st().addRuban(st().rooms[0].id, rubanLeLongDuMur(contour, { x: 2.5, z: 0 }, 0.05)!, false);
     const liste = buyingList([], [], st().ceiling);
     /*
-      Revues « Fatou » et « Mehdi » : sous un code inconnu du catalogue, le
-      ruban sortait du devis à 0 €. Le caisson de 13,20 m se coupe dans 3
-      rouleaux de 5 m, le ruban de 5 m dans 1. Le rouleau du catalogue est
+      Le caisson de 13,20 m se coupe dans 3
+      rouleaux de 5 m, le ruban de 5 m dans 1. Le rouleau est
       un kit AVEC son alimentation : pas d'alimentation comptée deux fois.
     */
     const ruban = liste.find((l) => l.code === 'ruban-led')!;
@@ -233,10 +230,7 @@ describe('le ruban LED', () => {
     expect(ruban.quantity).toBe(4);
     expect(ruban.note).toMatch(/18,5 m en 2 rubans, kits de 5 m avec leur alimentation/);
     expect(liste.find((l) => l.code === 'transfo-led')).toBeUndefined();
-    const devis = chiffrer(liste, [], [], 'dooxie');
-    expect(devis.lignes.find((l) => l.code === 'ruban-led')?.pu).toBeGreaterThan(0);
-    // Le profilé a son prix, lui aussi (relevé Castorama, Paulmann 2 m).
-    expect(devis.lignes.find((l) => l.code === 'led-profile')?.pu).toBe(19.95);
+    expect(liste.some((l) => l.code === 'led-profile')).toBe(true);
     expect(CEILINGS.led.commandable).toBe(true);
   });
 });
@@ -309,14 +303,7 @@ describe('le mot dans le rond, partout où le symbole est seul', () => {
   });
 });
 
-/*
-  LES PRIX QUI MANQUAIENT — revues « Fatou » et « Mehdi », choix du patron :
-  « les plus utilisés, moyen de gamme, de Castorama ». Le visiophone en kit
-  (sans boîte ni plaque), l'interrupteur général au prix de l'interrupteur
-  de la gamme, le détecteur d'ouverture, le spot au sol compté comme
-  luminaire.
-*/
-describe('le devis chiffre ce qui sortait à 0 €', () => {
+describe('le bordereau achète ce qu’il faut, et rien de trop', () => {
   const f = (id: string, kind: string) =>
     ({ id, kind, wallId: 'w', along: 1, height: 1.1, side: 1 }) as never;
   it('visiophone, interrupteur général, détecteur d’ouverture', () => {
@@ -327,11 +314,9 @@ describe('le devis chiffre ce qui sortait à 0 €', () => {
     expect(visio.label).toBe('Visiophone 2 fils');
     // Pas de boîte Ø 67 ni de plaque pour lui : seul l'interrupteur général en a.
     expect(liste.find((l) => l.code === 'boite-encastrement')?.quantity).toBe(1);
-    const devis = chiffrer(liste, [], [], 'dooxie');
-    const pu = (code: string) => devis.lignes.find((l) => l.code === code)?.pu;
-    expect(pu('visiophone')).toBe(149.9);
-    expect(pu('alarme-contact')).toBe(49.9);
-    expect(pu('meca-interGeneral')).toBe(TARIFS_MECANISME.dooxie.inter!.pu);
+    for (const code of ['alarme-contact', 'meca-interGeneral']) {
+      expect([code, liste.find((l) => l.code === code)?.quantity]).toEqual([code, 1]);
+    }
   });
 });
 

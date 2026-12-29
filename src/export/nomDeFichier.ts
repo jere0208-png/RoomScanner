@@ -13,7 +13,7 @@
  * LA RÈGLE : le titre du dossier, son niveau s'il en a plusieurs, puis ce
  * que contient le fichier, séparés par « - » :
  *
- *   « Dupont - Plan.pdf », « Dupont - Devis 2026-014.pdf »,
+ *   « Dupont - Plan.pdf », « Dupont - Métré.csv »,
  *   « Dupont - 1er étage - Métré.csv », « Dupont - Liste du matériel.pdf ».
  *
  * Les espaces et les accents restent : iOS, Mail, Windows et macOS les
@@ -56,7 +56,7 @@ export function nomDeFichier(
   titre: string,
   extension: string,
   o: {
-    /** Ce que contient le fichier : « Plan », « Métré », « Devis 2026-014 ». */
+    /** Ce que contient le fichier : « Plan », « Métré », « Liste du matériel ». */
     genre?: string;
     /** Le niveau, quand le logement en a plusieurs (voir `nomDuNiveau`). */
     niveau?: string;

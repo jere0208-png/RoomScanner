@@ -1,5 +1,5 @@
 /**
- * LA PASSE DE STYLE — le plan, le devis, la bibliothèque.
+ * LA PASSE DE STYLE — le plan et la bibliothèque.
  *
  * Relevé du patron : « Continue avec le plan, le devis et la bibliothèque »
  * — la même exigence que l'accueil : « un style plus "Apple like", pur (...)
@@ -11,7 +11,7 @@
  *      (`glow`) : l'effet qui date le plus une interface. L'ombre d'action
  *      est neutre, courte, posée (`ombreAction`).
  *   2. DU BLANC NET SUR LES PAGES CLAIRES. Boutons ronds des barres,
- *      pastilles du plan (outils, vues, prix, contrôle) : un temps passés
+ *      pastilles du plan (outils, vues, contrôle) : un temps passés
  *      en verre, ils revenaient GRIS et cernés d'un filet crénelé — relevé
  *      du patron : « je t'ai demandé une modernisation pas un déclin ». Le
  *      verre n'a rien à flouter sur une page unie. Ils sont blancs pleins,
@@ -37,7 +37,6 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import * as theme from '../src/theme';
 import { ToolPill } from '../src/components/ToolPill';
-import { DevisPastille } from '../src/components/DevisPastille';
 import { ControlePastille } from '../src/components/ControlePastille';
 import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -100,10 +99,7 @@ describe('2 — du blanc net sur les pages claires', () => {
     expect(st.force).toBeLessThanOrEqual(0.1);
   });
 
-  it('les pastilles de prix et de contrôle aussi, leur contour de sens gardé', () => {
-    const prix = monter(<DevisPastille total={1248} onPress={() => {}} />);
-    expect(plein(prix.root.findAll(estUneTouche)[0].props.style).fond).toBe(theme.light.surface);
-    act(() => arbre?.unmount());
+  it('la pastille de contrôle aussi, son contour de sens gardé', () => {
     const ctrl = monter(<ControlePastille alertes={0} commence onPress={() => {}} />);
     const b = ctrl.root.findAll(estUneTouche)[0];
     const st = StyleSheet.flatten(b.props.style) as { borderColor?: string; backgroundColor?: string };
@@ -185,14 +181,12 @@ describe('2 — du blanc net sur les pages claires', () => {
 });
 
 describe('3 — des graisses d’Apple', () => {
-  it('ni 800 ni 900 sur le plan, le devis, la bibliothèque et leurs feuilles', () => {
+  it('ni 800 ni 900 sur le plan, la bibliothèque et leurs feuilles', () => {
     for (const p of [
       'src/screens/result/styles.ts',
-      'src/screens/DevisScreen.tsx',
       'src/screens/LibraryScreen.tsx',
       'src/screens/ProfilScreen.tsx',
       'src/components/Sheet.tsx',
-      'src/components/DevisPastille.tsx',
       'src/components/PendingPill.tsx',
     ]) {
       expect([p, /fontWeight: '(800|900)'/.test(lire(p))]).toEqual([p, false]);

@@ -1,18 +1,12 @@
 /**
- * LE DEVIS D'UN LOGEMENT — un seul chemin, deux endroits qui le lisent.
+ * LA LISTE DU MATÉRIEL ET LES CONSTATS DU LOGEMENT ENTIER, étages compris.
  *
- * La pastille du plan affiche le total, la page du devis affiche le détail :
- * ce sont deux lectures d'un même calcul, et il ne peut pas y en avoir deux.
- * Le jour où l'une recompterait de son côté, le bouton annoncerait un prix
- * que la page ne retrouverait pas — et c'est exactement le genre d'écart que
- * personne ne remarque avant le client.
- *
- * Rien n'est recompté ici non plus : `buyingList` lit le tracé réel du plan,
- * `planCircuits` déduit les protections, `chiffrer` ne fait qu'y poser un
- * prix. Cette fonction ne fait que les enchaîner, dans l'ordre de l'export.
+ * Rien n'est recompté ici : `materialList` lit le tracé réel du plan,
+ * `pullSchedule` en tire les longueurs, `checkElectrical` contrôle. Ces
+ * fonctions ne font que ranger chaque appareil dans la pièce de SON niveau
+ * avant de les enchaîner.
  */
-import { buyingList, pullSchedule } from './conduits';
-import { chiffrer, type AjustementsDevis, type Devis } from './devis';
+import { pullSchedule } from './conduits';
 import { planRoutes } from './elecplan';
 import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomPart, type WallSeg } from './floorplan';
 import {
@@ -31,19 +25,16 @@ import {
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
 import type { ObjectData } from 'react-native-room-scan';
-import type { GammeId } from './prix';
 import type { RoomShape } from './floorplan';
 
 /** Une pièce, telle que le store la garde. */
 type Piece = RoomShape & { name?: string; niveau?: number };
 
 /**
- * CHAQUE APPAREIL DANS SA PIÈCE, SUR SON NIVEAU — revue « Mehdi ». Le devis
- * d'une maison R+1 posait l'appareillage sur les contours des deux niveaux
- * superposés : 25 appareils de l'étage rangés dans les pièces du
- * rez-de-chaussée, « Chambre 2 : 0 socle sur 3 », et un total de
- * 2 861,10 € quand les deux niveaux, chacun chez lui, en faisaient
- * 3 207,04. Les pièces se découpent et l'appareillage se place niveau par
+ * CHAQUE APPAREIL DANS SA PIÈCE, SUR SON NIVEAU — revue « Mehdi ». Une maison
+ * R+1 posait l'appareillage sur les contours des deux niveaux superposés :
+ * 25 appareils de l'étage rangés dans les pièces du rez-de-chaussée,
+ * « Chambre 2 : 0 socle sur 3 ». Les pièces se découpent et l'appareillage se place niveau par
  * niveau, comme pour le tableau (`circuitsDuLogement`) ; le reste du calcul
  * voit la maison entière.
  */
@@ -82,7 +73,7 @@ export function placerAuxNiveaux(
 }
 
 /**
- * LA LISTE DU MATÉRIEL DE TOUT LE LOGEMENT, celle que le devis chiffre. Un
+ * LA LISTE DU MATÉRIEL DE TOUT LE LOGEMENT. Un
  * tableau dessert la maison entière : faite niveau par niveau, la liste
  * commandait un coffret et ses différentiels à chaque étage.
  */
@@ -166,30 +157,4 @@ export function constatsDuLogement(tout: {
       return true;
     });
   return [...constats.filter((i) => i.severity === 'alerte'), ...constats.filter((i) => i.severity !== 'alerte')];
-}
-
-export function chiffrerLePlan(
-  walls: WallSeg[],
-  rooms: Piece[],
-  fixtures: Fixture[],
-  ceiling: CeilingFixture[],
-  gamme: GammeId,
-  /** Les articles écartés à la main : voir `chiffrer`. */
-  ecartes?: ReadonlySet<string>,
-  /** Les menuiseries : elles coupent les pans, donc les pontages. */
-  openings: WallSeg[] = [],
-  /** Ce que l'électricien corrige ou ajoute à la main : voir `chiffrer`. */
-  ajustements?: AjustementsDevis,
-): Devis {
-  const { liste, pull } = listeDuLogement(walls, rooms, fixtures, ceiling, openings);
-  return chiffrer(
-    buyingList(pull, fixtures, ceiling, openings),
-    liste.circuits,
-    liste.differentials,
-    gamme,
-    ecartes,
-    ajustements,
-    // Le tableau ne se compte que si son GESTE a été fait : un TGBT posé.
-    fixtures.some((f) => f.kind === 'tableau'),
-  );
 }

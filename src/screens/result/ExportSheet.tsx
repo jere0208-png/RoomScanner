@@ -5,7 +5,7 @@
  * quatre mille lignes, retoucher la vignette d'une sortie obligeait à
  * traverser tout le plan et ses bandeaux pour y arriver.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -18,7 +18,6 @@ import { type ExportArtKind } from '../../components/ExportArt';
 import { ExportFond, type MurDuFond } from '../../components/ExportFond';
 import { getStyles } from './styles';
 import { useAccountStore } from '../../store/accountStore';
-import { useScanStore } from '../../store/scanStore';
 import { SheetShell } from '../../components/Sheet';
 import { BackChevron } from '../../components/BackChevron';
 
@@ -42,7 +41,6 @@ export function ExportSheet({
   onCsv,
   onDxf,
   onImage,
-  onDevis,
 }: {
   visible: boolean;
   /**
@@ -65,11 +63,6 @@ export function ExportSheet({
   onCsv: () => void;
   onDxf: () => void;
   onImage: () => void;
-  /**
-   * Le devis (mode électricité). Sans elle, la feuille se ferme et ouvre la
-   * page du devis d'elle-même — comme la pastille du prix sur le plan.
-   */
-  onDevis?: () => void;
 }) {
   const teinte = useTheme();
   const styles = getStyles(teinte);
@@ -79,56 +72,7 @@ export function ExportSheet({
     l'application, et il ne cède rien de ce qui se vend.
   */
   const pro = useAccountStore((st) => st.pro);
-  /*
-    CE QUI ATTEND LA FERMETURE — iOS ne présente pas deux fenêtres à la
-    fois : l'offre Pro (ou la page du devis) part quand la feuille a fini de
-    disparaître. Si `onDismiss` ne vient pas (hors iOS), un délai prend le
-    relais.
-  */
-  const apres = useRef<(() => void) | null>(null);
-  const lancerApres = () => {
-    const a = apres.current;
-    apres.current = null;
-    a?.();
-  };
-  useEffect(() => {
-    if (visible || !apres.current) return;
-    const t = setTimeout(lancerApres, 700);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
-  const ouvrirDevis =
-    onDevis ??
-    (() => {
-      apres.current = () => {
-        // Comme la pastille du plan : le total se voit, le devis détaillé est Pro.
-        if (!useAccountStore.getState().pro) {
-          useAccountStore.getState().ouvrirSurprise();
-          return;
-        }
-        useScanStore.getState().demanderLesTarifs();
-        useScanStore.getState().setScreen('devis');
-      };
-      onClose();
-    });
   const sorties: [ExportArtKind, string, string, () => void][] = [
-    /*
-      LE DEVIS EN TÊTE, EN MODE ÉLECTRICITÉ — revue « Gérard », puis
-      « clair-44 » : l'électricien venait envoyer son devis et trouvait le
-      modèle 3D pour Blender, le DXF, le tableur… et pas le devis, qui ne
-      s'ouvrait que par la pastille du prix ou au fond de l'export PDF.
-      C'est ce qu'il remet le plus souvent : il passe devant.
-    */
-    ...(modeElec
-      ? ([
-          [
-            'devis',
-            'Devis',
-            'Numéroté, à votre en-tête, matériel et pose compris.',
-            ouvrirDevis,
-          ],
-        ] as [ExportArtKind, string, string, () => void][])
-      : []),
     [
       'pdf',
       'Plan PDF',
@@ -156,7 +100,7 @@ export function ExportSheet({
     /*
       LE MÊME MÉTRÉ, MAIS DANS UN TABLEUR.
 
-      Le PDF est fait pour être REMIS ; un devis, lui, se prépare dans un
+      Le PDF est fait pour être REMIS ; un chiffrage, lui, se prépare dans un
       tableur, où l'on colle ses prix à côté des quantités. Recopier soixante
       lignes depuis un PDF, personne ne le fait : on refait le métré, et on
       se trompe.
@@ -206,9 +150,8 @@ export function ExportSheet({
   const enOrdre = pro
     ? sorties
     : [
-        ...sorties.filter(([art]) => art === 'devis'),
         ...sorties.filter(([art]) => art === 'image'),
-        ...sorties.filter(([art]) => art !== 'image' && art !== 'devis'),
+        ...sorties.filter(([art]) => art !== 'image'),
       ];
   const visibles = modeElec
     ? enOrdre
@@ -244,16 +187,13 @@ export function ExportSheet({
       commune (`SheetShell`) : poignée qu'on tire, croix, voile, même
       animation. Le contenu ne change pas — une sortie par ligne, chacune
       avec son image. La fenêtre native partie, `onDismiss` lance ce qui
-      attendait (le partage, l'offre Pro, la page du devis) : iOS ne
+      attendait (le partage) : iOS ne
       présente pas deux fenêtres à la fois.
     */
     <SheetShell
       visible={visible}
       onClose={onClose}
-      onClosed={() => {
-        onDismiss();
-        lancerApres();
-      }}
+      onClosed={onDismiss}
       // La liste défile d'elle-même : deux défilements l'un dans l'autre se
       // disputeraient le doigt.
       defile={false}

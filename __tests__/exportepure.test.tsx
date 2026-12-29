@@ -11,7 +11,6 @@
  *     écran qui s'appelle « Liste d'achats » : un seul nom.
  *   — « Déflouter et télécharger » → « Débloquer le PDF ».
  *   — Les interrupteurs : le `Switch` d'iOS, réglé comme dans le profil.
- *   — Le devis (mode électricité) se voit sans rien déplier.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -159,15 +158,5 @@ describe('les interrupteurs', () => {
     for (const s of tous) expect(s.props.trackColor).toEqual({ true: light.blue, false: light.line });
     const profil = readFileSync(join(__dirname, '..', 'src', 'screens', 'ProfilScreen.tsx'), 'utf8');
     expect(profil).toContain('trackColor={{ true: c.blue, false: c.line }}');
-  });
-});
-
-describe('le devis, à vue', () => {
-  it('en mode électricité, avant « Personnaliser les vues », sans rien déplier', () => {
-    const t = monter(true);
-    const ordre = t.root
-      .findAll((n) => ['Devis', 'Personnaliser les vues'].includes(n.props.accessibilityLabel) && typeof n.props.onPress === 'function', { deep: false })
-      .map((n) => n.props.accessibilityLabel);
-    expect(ordre).toEqual(['Devis', 'Personnaliser les vues']);
   });
 });

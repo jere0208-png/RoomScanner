@@ -30,11 +30,9 @@ import { BackChevron } from '../src/components/BackChevron';
 import { ApercuDuDossier, ZOOM_MAX } from '../src/components/ApercuDuDossier';
 import { PromptSheet, SheetShell } from '../src/components/Sheet';
 import {
-  buildDevisPdf,
   buildMaterialPdf,
   buildScanPdf,
   chantierDuDossier,
-  devisFilename,
   fromBase64,
   materialFilename,
   pdfFilename,
@@ -53,8 +51,6 @@ import { useAlerte } from '../src/ui/alerte';
 import { light } from '../src/theme';
 import { roomParts } from '../src/geometry/floorplan';
 import { fixturePlacement, materialList, roomInputsOf, wallToRooms } from '../src/geometry/nfc15100';
-import type { Devis, LigneDevis } from '../src/geometry/devis';
-import { GAMMES } from '../src/geometry/prix';
 import {
   SNAPSHOT_FIXTURES,
   SNAPSHOT_OBJECTS,
@@ -432,10 +428,8 @@ describe('5. le cartouche dit ce qui est écrit dessous', () => {
 // --------------------------------------------------------- les noms de fichiers
 
 describe('6. une seule règle pour nommer les fichiers exportés', () => {
-  it('« Dupont - Plan.pdf », « Dupont - Devis 2026-014.pdf », plus de « ---materiel »', () => {
+  it('« Dupont - Plan.pdf », plus de « ---materiel »', () => {
     expect(pdfFilename('Dupont')).toBe('Dupont - Plan.pdf');
-    expect(devisFilename('2026-014', 'Dupont')).toBe('Dupont - Devis 2026-014.pdf');
-    expect(devisFilename('2026-014', '')).toBe('Devis 2026-014.pdf');
     expect(materialFilename('Appartement exemple')).toBe('Appartement exemple - Liste du matériel.pdf');
     expect(materialFilename('Appartement exemple')).not.toContain('---');
     expect(metreFilename('Appartement exemple')).toBe('Appartement exemple - Métré.csv');
@@ -512,34 +506,6 @@ describe('7. le PDF porte son titre et son auteur', () => {
     const src = latin1(buildMaterialPdf('Appartement exemple', list));
     expect(src).toContain(`/Title ${utf16('Appartement exemple — Liste du matériel')}`);
     expect(src).toContain('/Lang (fr-FR)');
-  });
-
-  it('le devis : son numéro, son chantier, l’entreprise', () => {
-    const lignes: LigneDevis[] = [
-      { famille: 'Prises', code: 'prise', libelle: 'Prise 16 A', quantite: 4, unite: 'u', pu: 12, total: 48 },
-    ];
-    const devis: Devis = {
-      gamme: GAMMES[0].id,
-      version: 'test',
-      lignes,
-      total: 48,
-      totalPublic: 50,
-      parFamille: [],
-      sansPrix: [],
-      exclusions: [],
-      legende: [],
-    };
-    const src = latin1(
-      buildDevisPdf({
-        numero: 'D-2026-0042',
-        date: new Date(2026, 9, 17),
-        chantier: 'Chantier Martin',
-        entreprise: { nom: 'Élec Dupont' },
-        devis,
-      }),
-    );
-    expect(src).toContain(`/Title ${utf16('Devis D-2026-0042 — Chantier Martin')}`);
-    expect(src).toContain(`/Author ${utf16('Élec Dupont')}`);
   });
 });
 

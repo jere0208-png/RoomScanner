@@ -2,10 +2,9 @@
  * UNE MAISON, UN SEUL TABLEAU — testeur « documents » du tour 1 : tableau posé
  * au rez-de-chaussée, « Liste du matériel » demandée depuis l'étage. Elle
  * commandait un second coffret, trois différentiels et des peignes de plus,
- * et réclamait « Posez le tableau sur le plan ». Le devis, lui, comptait juste.
+ * et réclamait « Posez le tableau sur le plan ».
  *
- * La liste (PDF et CSV) passe maintenant par la même fonction que le devis :
- * tous les niveaux, un seul tableau, et la même liste d'où qu'on la demande.
+ * La liste (PDF et CSV) se compte sur le logement entier : tous les niveaux, un seul tableau, et la même liste d'où qu'on la demande.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -19,7 +18,6 @@ import { RoomScan } from 'react-native-room-scan';
 import { appartementExemple } from '../src/data/exemple';
 import * as pdf from '../src/export/pdf';
 import type { BuyRow } from '../src/geometry/conduits';
-import { chiffrerLePlan } from '../src/geometry/devisplan';
 import type { MaterialList } from '../src/geometry/nfc15100';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
@@ -91,7 +89,6 @@ async function documents(plan: Plan, niveauCourant: number) {
   return { liste, buy: tirage.buy, csv };
 }
 
-const devis = (p: Plan) => chiffrerLePlan(p.walls, p.rooms, p.fixtures, p.ceiling, 'dooxie', undefined, p.openings);
 /** Une rubrique du CSV : ses lignes, sans son titre ni son en-tête. */
 const rubrique = (csv: string, titre: string) =>
   csv
@@ -103,27 +100,33 @@ const rubrique = (csv: string, titre: string) =>
     .slice(2) ?? [];
 
 describe('la liste du matériel d’une maison à deux niveaux', () => {
-  it('commande UN tableau, avec les protections, les conduits et le fil du devis', async () => {
-    const d = devis(maison);
+  it('commande UN tableau, avec les protections, les conduits et le fil des deux niveaux', async () => {
     const { liste, buy } = await documents(maison, 1);
     const qte = (debut: string) =>
       liste.board.filter((r) => r.label.startsWith(debut)).reduce((s, r) => s + r.quantity, 0);
-    const auDevis = (motif: RegExp) => {
-      const l = d.lignes.filter((x) => motif.test(x.libelle));
-      expect(l.length).toBeGreaterThan(0);
-      return l.reduce((s, x) => s + x.quantite, 0);
-    };
-    expect(qte('Coffret de répartition')).toBe(1);
-    expect(qte('Coffret de répartition')).toBe(auDevis(/^Coffret.*rangées/));
-    expect(qte('Disjoncteur')).toBe(auDevis(/^Disjoncteur \d+ A/));
-    expect(qte('Interrupteur différentiel')).toBe(auDevis(/^Interrupteur différentiel/));
-    expect(qte('Peigne')).toBe(auDevis(/^Peigne/));
-    // Conduits et conducteurs : article par article, au même code.
+    expect({
+      coffret: qte('Coffret de répartition'),
+      disjoncteurs: qte('Disjoncteur'),
+      differentiels: qte('Interrupteur différentiel'),
+      peignes: qte('Peigne'),
+    }).toEqual({ coffret: 1, disjoncteurs: 15, differentiels: 3, peignes: 3 });
+    // Conduits et conducteurs : article par article.
     const duTirage = buy.filter((r) => /^(icta|fil)-/.test(r.code ?? ''));
-    expect(duTirage.length).toBeGreaterThan(4);
-    for (const r of duTirage) {
-      expect([r.code, r.quantity]).toEqual([r.code, d.lignes.find((l) => l.code === r.code)?.quantite]);
-    }
+    expect(duTirage.map((r) => [r.code, r.quantity])).toEqual([
+      ['icta-16', 2],
+      ['icta-20', 3],
+      ['icta-25', 1],
+      ['fil-1.5-phase', 1],
+      ['fil-1.5-neutre', 1],
+      ['fil-1.5-terre', 1],
+      ['fil-1.5-retour', 2],
+      ['fil-2.5-phase', 4],
+      ['fil-2.5-neutre', 4],
+      ['fil-2.5-terre', 4],
+      ['fil-6-phase', 4],
+      ['fil-6-neutre', 4],
+      ['fil-6-terre', 4],
+    ]);
   });
 
   it('dit la même chose depuis les deux niveaux, sans réclamer le tableau posé en bas', async () => {
@@ -181,12 +184,9 @@ describe('la liste du matériel d’une maison à deux niveaux', () => {
 describe('un logement d’un seul niveau', () => {
   it('garde sa liste et ses titres', async () => {
     const { liste, csv, buy } = await documents(rdc as unknown as Plan, 0);
-    const d = devis(rdc as unknown as Plan);
     expect(csv).not.toContain('TOUTE LA MAISON');
     expect(liste.rooms.every((r) => r.niveau === undefined)).toBe(true);
     expect(liste.board.find((r) => r.label.startsWith('Coffret de répartition'))?.quantity).toBe(1);
-    expect(buy.find((r) => r.code === 'icta-20')?.quantity).toBe(
-      d.lignes.find((l) => l.code === 'icta-20')?.quantite,
-    );
+    expect(buy.find((r) => r.code === 'icta-20')?.quantity).toBe(2);
   });
 });

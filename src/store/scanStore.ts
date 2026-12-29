@@ -172,8 +172,6 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import { GAMMES, type GammeId } from '../geometry/prix';
-import { TAUX_DE_TVA, type LigneLibre } from '../geometry/mainDOeuvre';
 import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -192,19 +190,6 @@ export type Screen =
   | 'result'
   | 'library'
   | 'export'
-  | 'devis'
-  // Le catalogue : une PAGE entière, comme le devis, et pour la même
-  // raison — une liste de cent cinquante articles doit défiler.
-  | 'magasin'
-  /*
-    LE CHOIX DE GAMME — une page, et non plus la première marche d'un tunnel.
-
-    Il ouvrait le devis : on choisissait sa marque d'appareillage AVANT
-    d'avoir vu le moindre prix, c'est-à-dire avant d'avoir la seule
-    information qui permette de choisir. Il s'ouvre maintenant depuis
-    l'estimation, quand on voit le total qu'il va faire bouger.
-  */
-  | 'gamme'
   | 'camera'
   | 'profil'
   | 'notifications'
@@ -476,12 +461,8 @@ export interface BrouillonScan {
    */
   existant?: TableauExistant;
   /**
-   * Et le chiffrage, pour la même raison — le filet retient tout ou il ment.
-   *
-   * Un devis touché rend le plan « à enregistrer » (voir `DevisEnregistre`),
-   * donc le brouillon se réécrit à chaque geste sur le ticket : sans cette
-   * ligne, il rendrait le plan sans son caddie, et l'on croirait avoir tout
-   * retrouvé.
+   * Et le chiffrage d'hier, gardé avec le plan (voir `DevisEnregistre`) : sans
+   * cette ligne, reprendre le brouillon l'effacerait du dossier.
    */
   devis?: DevisEnregistre;
   /**
@@ -569,48 +550,19 @@ export interface PlanNote {
 /** Un plan porte des mots, pas des paragraphes : au-delà, plus rien ne se lit. */
 export const NOTE_MAX = 140;
 
-/** Le chiffrage attaché à un plan : ce que l'écran du devis a retenu. */
-export interface DevisEnregistre {
-  gamme: GammeId;
-  /** Clés des lignes écartées du ticket. */
-  ecartes: string[];
-  /** Quantités corrigées à la main, par clé de ligne. */
-  quantites: Record<string, number>;
-  /** Ce qu'on a pris au magasin. */
-  ajouts: { code: string; quantite: number }[];
-  /** Prix unitaires corrigés à la main, par clé de ligne. */
-  prix?: Record<string, number>;
-  /** Le numéro donné au devis à son premier envoi (voir `numeroterUnDevis`). */
-  numero?: string;
-  /** Les lignes libres de l'artisan (voir `LigneLibre`). */
-  libres?: LigneLibre[];
-  /** Les heures de pose corrigées, par famille. */
-  heures?: Record<string, number>;
-  /** Le taux de TVA choisi pour ce devis ; absent = celui du chantier. */
-  tva?: number;
-}
-
 /**
- * UNE LIGNE LIBRE LUE SUR LE DISQUE, OU RIEN — un dossier abîmé ou d'une
- * autre version ne doit pas glisser un prix illisible dans un total.
+ * LE CHIFFRAGE FAIT DU TEMPS OÙ L'APP AVAIT UN DEVIS — gamme, quantités, prix
+ * corrigés, lignes libres, numéro du devis envoyé.
+ *
+ * L'écran est parti (demande du patron : « supprime le devis […], on essaye
+ * d'alléger l'application »), pas le travail des dossiers déjà faits. L'app
+ * n'en lit plus rien, sauf le numéro : elle le repose tel quel, sans le trier
+ * ni le corriger, à chaque enregistrement, copie, brouillon ou dépôt en ligne.
  */
-function ligneLibrePropre(x: unknown): LigneLibre | null {
-  if (!x || typeof x !== 'object') return null;
-  const l = x as Record<string, unknown>;
-  if (typeof l.id !== 'string' || typeof l.designation !== 'string') return null;
-  const nombre = (v: unknown) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : null);
-  const quantite = nombre(l.quantite);
-  const puHt = nombre(l.puHt);
-  if (quantite === null || puHt === null) return null;
-  const type = l.type === 'mainDOeuvre' || l.type === 'forfait' ? l.type : 'fourniture';
-  return {
-    id: l.id,
-    designation: l.designation,
-    quantite,
-    unite: typeof l.unite === 'string' ? l.unite : 'u',
-    puHt: Math.round(puHt * 100) / 100,
-    type,
-  };
+export interface DevisEnregistre {
+  /** Le numéro donné au devis envoyé : il retrouve encore le plan (voir `recherchePlans`). */
+  numero?: string;
+  [champ: string]: unknown;
 }
 
 /**
@@ -720,19 +672,7 @@ export interface SavedScan {
    */
   existant?: TableauExistant;
   /**
-   * LE CHIFFRAGE FAIT SUR CE PLAN — gamme, écartés, quantités, caddie.
-   *
-   * Relevé du patron : « fais en sorte que le devis soit sauvegardé avec le
-   * plan actuel ». Tout cela vivait dans le magasin de l'application et nulle
-   * part ailleurs : un dossier rouvert le lendemain revenait en Céliane avec
-   * un ticket vierge, et le travail de chiffrage était à refaire.
-   *
-   * PIRE, IL PASSAIT D'UN CHANTIER À L'AUTRE : les articles pris au magasin
-   * pour un logement se retrouvaient sur le devis du suivant, puisque rien ne
-   * les effaçait entre deux relevés. Un devis faux dans le sens qui coûte.
-   *
-   * Absent des relevés d'avant ce jour : ils s'ouvrent sur un ticket neuf,
-   * comme ils l'ont toujours fait.
+   * Le chiffrage fait sur ce plan, gardé sans être montré : voir `DevisEnregistre`.
    */
   devis?: DevisEnregistre;
   /**
@@ -2943,22 +2883,6 @@ export interface ScanState {
   screen: Screen;
   /** Le plan que la page du diagnostic examine (voir `ouvrirDiagnostic`). */
   diagnosticId: string | null;
-  /**
-   * ON A TOUCHÉ LE PRIX SUR LE PLAN : le devis doit ALLER VOIR.
-   *
-   * Relevé du patron : « une récupération des prix mise à jour à chaque clic
-   * sur le prix du devis sur le plan 2D ». La pastille ouvrait le devis, qui
-   * ne redemandait au serveur qu'au bout d'un jour — on pouvait donc toucher
-   * le prix dix fois sans que rien n'aille voir.
-   *
-   * Le drapeau voyage par le magasin parce que le devis s'ouvre par une
-   * ROUTE, pas par un appel : `setScreen('devis')` ne porte pas d'argument, et
-   * lui en inventer un pour ce seul cas ferait un chemin de plus à tenir.
-   * Il se CONSOMME à la lecture (`consommerLaDemandeDeTarifs`) : un drapeau
-   * qu'on oublie de baisser force à chaque ouverture, y compris celles où
-   * personne n'a rien demandé.
-   */
-  forcerTarifs: boolean;
   supported: boolean | null;
   scanning: boolean;
   paused: boolean;
@@ -3748,85 +3672,8 @@ export interface ScanState {
   // Meubles visibles (sinon : murs et sols seuls). Activé par défaut.
   showFurniture: boolean;
   setShowFurniture: (v: boolean) => void;
-  /**
-   * LA GAMME D'APPAREILLAGE RETENUE POUR LE DEVIS.
-   *
-   * Elle vit ici et non dans l'écran du devis parce que DEUX endroits la
-   * lisent : la page, et le bouton du plan qui affiche le total. Rangée dans
-   * l'écran, le bouton aurait chiffré une gamme et la page une autre.
-   */
-  gammeDevis: GammeId;
-  setGammeDevis: (g: GammeId) => void;
-  /**
-   * OÙ L'ON EN EST DANS LE DEVIS — et pourquoi ce rang vit ICI.
-   *
-   * Relevé du patron : « ajouter un article au magasin l'ajoute mais on
-   * retourne sur la première page ». Aller au magasin DÉMONTE l'écran du
-   * devis ; le rang vivait dans le composant, il repartait donc à zéro. On
-   * revenait deux écrans avant l'article qu'on venait d'ajouter — le geste le
-   * plus courant de la page punissait celui qui le faisait.
-   *
-   * Il ne voyage PAS avec le plan (voir `SavedScan`) : c'est une position de
-   * lecture, pas un relevé. Un dossier rouvert repart de l'avertissement, et
-   * c'est bien : on ne saute pas la page qui dit ce que le prix ne contient
-   * pas à qui ne l'a jamais lue.
-   */
-  etapeDevis: number;
-  setEtapeDevis: (n: number) => void;
-  /**
-   * LES ARTICLES ÉCARTÉS DU DEVIS.
-   *
-   * Ici et non dans l'écran, pour la même raison que la gamme : le bouton du
-   * plan affiche le total, et il doit afficher CELUI qu'on a sous les yeux.
-   * Rangée dans l'écran, la liste aurait laissé le bouton chiffrer un devis
-   * que la page n'annonce plus.
-   */
-  devisEcartes: string[];
-  basculerArticleDevis: (cle: string) => void;
-  remettreLesArticlesDevis: () => void;
-  /**
-   * LES QUANTITÉS CORRIGÉES À LA MAIN, par clé de ligne.
-   *
-   * Relevé du patron : « ajoute la possibilité d'augmenter ou diminuer le
-   * nombre de produits dans le devis ». Un métré est une estimation ; celui
-   * qui connaît la maison sait qu'il faudra une couronne de plus.
-   */
-  devisQuantites: Record<string, number>;
-  reglerQuantiteDevis: (cle: string, quantite: number) => void;
-  /** Ce qu'on a pris au magasin, et que le plan ne pouvait pas deviner. */
-  devisAjouts: { code: string; quantite: number }[];
-  ajouterAuDevis: (code: string, quantite?: number) => void;
-  /**
-   * LES PRIX UNITAIRES CORRIGÉS À LA MAIN, par clé de ligne — correctif de
-   * l'audit : ils ne se modifiaient pas. `null` rend le prix du catalogue.
-   */
-  devisPrix: Record<string, number>;
-  reglerPrixDevis: (cle: string, pu: number | null) => void;
-  /**
-   * LE NUMÉRO DU DEVIS DE CE PLAN — donné au premier envoi, gardé ensuite :
-   * renvoyer le même devis ne lui en donne pas un autre.
-   */
-  devisNumero: string | null;
-  setDevisNumero: (numero: string | null) => void;
-  retirerDuDevis: (code: string) => void;
-  /**
-   * LES LIGNES LIBRES — relevé d'un électricien artisan : « Dépose ancien
-   * tableau », « Déplacement », « Consuel », « Mise en service ». Ni au plan
-   * ni au magasin : l'artisan les écrit, les corrige, les retire.
-   */
-  devisLignesLibres: LigneLibre[];
-  /** Ajoute la ligne, ou remplace celle qui porte le même `id`. */
-  ecrireLigneLibre: (l: LigneLibre) => void;
-  retirerLigneLibre: (id: string) => void;
-  /**
-   * LES HEURES DE POSE CORRIGÉES, par famille — le barème est une
-   * estimation, l'artisan connaît son chantier. `null` rend l'estimation.
-   */
-  devisHeures: Record<string, number>;
-  reglerHeuresDevis: (famille: string, heures: number | null) => void;
-  /** Le taux de TVA du devis (20 %, 10 %, 5,5 %) ; `null` = celui du chantier. */
-  devisTva: number | null;
-  reglerTvaDevis: (taux: number | null) => void;
+  /** Le chiffrage du plan ouvert, en transit : ni lu ni montré (voir `DevisEnregistre`). */
+  devis: DevisEnregistre | null;
 
   // Surface au sol : fond pointillé + valeur en m². Activée par défaut.
   showSurfaces: boolean;
@@ -3877,10 +3724,6 @@ export interface ScanState {
   setScreen: (s: Screen) => void;
   /** Ouvre la page du diagnostic d'un plan enregistré. */
   ouvrirDiagnostic: (id: string) => void;
-  /** Le prix du plan a été touché : la prochaine ouverture du devis ira voir. */
-  demanderLesTarifs: () => void;
-  /** Lit la demande ET la baisse : elle ne vaut que pour une ouverture. */
-  consommerLaDemandeDeTarifs: () => boolean;
   /**
    * UN RACCOURCI A DEMANDÉ UN RELEVÉ — voir `ui/raccourci`.
    *
@@ -4515,59 +4358,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   };
 
   /**
-   * LE CHIFFRAGE COURANT, TEL QU'IL S'ÉCRIT DANS UNE ENTRÉE.
-   *
-   * Une seule lecture pour les quatre endroits qui enregistrent — mise à jour
-   * du dossier courant, copie, création à la volée, brouillon. Quatre
-   * recopies finiraient par diverger au premier champ ajouté, et l'on
-   * perdrait le caddie d'un chemin sur deux sans que rien ne casse.
-   */
-  const devisDuPlan = (st: {
-    gammeDevis: GammeId;
-    devisEcartes: string[];
-    devisQuantites: Record<string, number>;
-    devisAjouts: { code: string; quantite: number }[];
-    devisPrix: Record<string, number>;
-    devisNumero: string | null;
-    devisLignesLibres?: LigneLibre[];
-    devisHeures?: Record<string, number>;
-    devisTva?: number | null;
-  }): DevisEnregistre => ({
-    gamme: st.gammeDevis,
-    ecartes: st.devisEcartes,
-    quantites: st.devisQuantites,
-    ajouts: st.devisAjouts,
-    ...(Object.keys(st.devisPrix).length > 0 ? { prix: st.devisPrix } : {}),
-    ...(st.devisNumero ? { numero: st.devisNumero } : {}),
-    ...(st.devisLignesLibres && st.devisLignesLibres.length > 0 ? { libres: st.devisLignesLibres } : {}),
-    ...(st.devisHeures && Object.keys(st.devisHeures).length > 0 ? { heures: st.devisHeures } : {}),
-    ...(typeof st.devisTva === 'number' ? { tva: st.devisTva } : {}),
-  });
-
-  /**
-   * ET CE QU'ON REMET DANS LE MAGASIN EN OUVRANT UN PLAN.
-   *
-   * Un relevé d'avant ce jour n'en porte pas : il s'ouvre sur un ticket NEUF,
-   * et surtout pas sur celui qu'on avait sous les yeux — c'est exactement la
-   * panne qu'on corrige, un devis qui passe d'un chantier à l'autre.
-   */
-  const devisRepose = (devis?: DevisEnregistre) => ({
-    gammeDevis: devis?.gamme ?? GAMMES[0].id,
-    devisEcartes: devis?.ecartes ?? [],
-    devisQuantites: devis?.quantites ?? {},
-    devisAjouts: devis?.ajouts ?? [],
-    devisPrix: devis?.prix ?? {},
-    devisNumero: devis?.numero ?? null,
-    devisLignesLibres: Array.isArray(devis?.libres)
-      ? devis.libres.map(ligneLibrePropre).filter((l): l is LigneLibre => l !== null)
-      : [],
-    devisHeures: devis?.heures ?? {},
-    devisTva: TAUX_DE_TVA.find((t) => t === devis?.tva) ?? null,
-    // Un dossier qu'on ouvre n'a pas lu l'avertissement du devis.
-    etapeDevis: 0,
-  });
-
-  /**
    * La profondeur d'historique au moment du dernier enregistrement.
    *
    * C'est elle qui dit si le plan a VRAIMENT changé. `dirty` était posé à
@@ -4580,14 +4370,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   let savedDepth = 0;
   /*
     CE QUE L'HISTORIQUE NE PORTE PAS — agent « novice » : le client,
-    l'adresse, le devis, le nord changent sans passer par « Annuler ».
+    l'adresse, le nord changent sans passer par « Annuler ».
     Revenir à la profondeur enregistrée déclarait le plan « propre » alors
     que le client tapé n'était écrit nulle part, et il se perdait en
     quittant. Leur empreinte au dernier enregistrement dit s'ils ont bougé.
   */
   let signatureEnregistree = '';
   const signatureHorsHistoire = (st: ScanState = get()): string => {
-    return JSON.stringify([st.scanName, st.client, st.address, st.north, st.existant ?? null, devisDuPlan(st) ?? null]);
+    return JSON.stringify([st.scanName, st.client, st.address, st.north, st.existant ?? null]);
   };
   // `st` : l'état où l'on ARRIVE. « Annuler » jugeait celui qu'il quittait, et
   // un nom rendu laissait « à enregistrer » un plan identique à l'enregistré.
@@ -4791,8 +4581,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       mesures: st.mesures,
       north: st.north ?? undefined,
       modelPath: st.modelPath,
-      // Le chiffrage suit le plan : voir `DevisEnregistre`.
-      devis: devisDuPlan(st),
+      // Le chiffrage d'hier suit le plan : voir `DevisEnregistre`.
+      devis: st.devis ?? undefined,
       /*
         LE TABLEAU EXISTANT S'ENREGISTRE AVEC LE PLAN — revue « Agathe » :
         « Enregistrer » sur un plan déjà en bibliothèque (c'est le cas de
@@ -5635,7 +5425,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   return {
     screen: 'home',
     diagnosticId: null,
-    forcerTarifs: false,
     supported: null,
     scanning: false,
     brouillon: null,
@@ -5742,116 +5531,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       AsyncStorage.setItem(FURNITURE_KEY, showFurniture ? '1' : '0').catch(() => {});
     },
 
-    /*
-      CHIFFRER, C'EST MODIFIER LE DOSSIER.
-
-      Depuis que le devis voyage avec son plan (voir `DevisEnregistre`), le
-      changer laisse le dossier différent de ce qui est écrit sur le disque —
-      et l'électricien doit le voir. Sans ce drapeau, on chiffre une heure, on
-      quitte, et rien ne prévient : c'est la faute la plus chère de cette
-      application, celle qui coûte un déplacement.
-
-      CE N'EST PAS UNE ENTRÉE D'HISTORIQUE, en revanche : « Annuler » sert à
-      défaire un geste sur le PLAN. Reculer d'un cran après avoir touché à un
-      ticket ramènerait un mur, ce que personne n'attend.
-    */
-    // La première du catalogue : la plus posée, voir `GAMMES`.
-    gammeDevis: GAMMES[0].id,
-    setGammeDevis: (gammeDevis) => set({ gammeDevis, dirty: true }),
-
-    etapeDevis: 0,
-    setEtapeDevis: (etapeDevis) => set({ etapeDevis }),
-
-    devisEcartes: [],
-    devisQuantites: {},
-    devisAjouts: [],
-    devisPrix: {},
-    devisNumero: null,
-    setDevisNumero: (devisNumero) => set({ devisNumero, dirty: true }),
-    reglerPrixDevis: (cle, pu) =>
-      set((e) => {
-        const devisPrix = { ...e.devisPrix };
-        if (pu === null || !isFinite(pu)) delete devisPrix[cle];
-        else devisPrix[cle] = Math.max(0, Math.round(pu * 100) / 100);
-        return { dirty: true, devisPrix };
-      }),
-    /*
-      RÉGLER UNE QUANTITÉ, ET SAVOIR REVENIR EN ARRIÈRE.
-
-      Une quantité remise à ce que le métré disait ne doit pas RESTER une
-      quantité corrigée : la ligne cesserait de dire la vérité sur elle-même.
-      L'écran ne sait pas quel était le chiffre d'origine — c'est le devis qui
-      le sait — alors on garde le geste simple : ce qui est écrit ici est ce
-      que l'électricien veut, et `retirerLaCorrection` efface la correction.
-    */
-    reglerQuantiteDevis: (cle, quantite) =>
-      set((e) => ({
-        dirty: true,
-        devisQuantites: {
-          ...e.devisQuantites,
-          [cle]: !isFinite(quantite) || quantite < 0 ? 0 : quantite,
-        },
-      })),
-    ajouterAuDevis: (code, quantite = 1) =>
-      set((e) => {
-        const deja = e.devisAjouts.find((a) => a.code === code);
-        return {
-          dirty: true,
-          devisAjouts: deja
-            ? e.devisAjouts.map((a) =>
-                a.code === code
-                  ? { ...a, quantite: Math.max(0, a.quantite + quantite) }
-                  : a,
-              )
-            : [...e.devisAjouts, { code, quantite: Math.max(0, quantite) }],
-        };
-      }),
-    /*
-      RETIRER UN ARTICLE DU MAGASIN LE FAIT DISPARAÎTRE POUR DE BON — et c'est
-      la différence avec une ligne du métré, qui reste barrée à zéro. Une ligne
-      du métré qu'on ne voit plus est une ligne qu'on croit oubliée ; un
-      article qu'on a pris au magasin et qu'on repose n'a jamais eu de raison
-      d'être là.
-    */
-    retirerDuDevis: (code) =>
-      set((e) => ({
-        dirty: true,
-        devisAjouts: e.devisAjouts.filter((a) => a.code !== code),
-      })),
-    basculerArticleDevis: (cle) =>
-      set((e) => ({
-        dirty: true,
-        devisEcartes: e.devisEcartes.includes(cle)
-          ? e.devisEcartes.filter((x) => x !== cle)
-          : [...e.devisEcartes, cle],
-      })),
-    remettreLesArticlesDevis: () => set({ devisEcartes: [], dirty: true }),
-
-    devisLignesLibres: [],
-    ecrireLigneLibre: (l) =>
-      set((e) => {
-        const propre = ligneLibrePropre(l);
-        if (!propre) return {};
-        const deja = e.devisLignesLibres.some((x) => x.id === propre.id);
-        return {
-          dirty: true,
-          devisLignesLibres: deja
-            ? e.devisLignesLibres.map((x) => (x.id === propre.id ? propre : x))
-            : [...e.devisLignesLibres, propre],
-        };
-      }),
-    retirerLigneLibre: (id) =>
-      set((e) => ({ dirty: true, devisLignesLibres: e.devisLignesLibres.filter((x) => x.id !== id) })),
-    devisHeures: {},
-    reglerHeuresDevis: (famille, heures) =>
-      set((e) => {
-        const devisHeures = { ...e.devisHeures };
-        if (heures === null || !isFinite(heures) || heures < 0) delete devisHeures[famille];
-        else devisHeures[famille] = Math.round(heures * 4) / 4;
-        return { dirty: true, devisHeures };
-      }),
-    devisTva: null,
-    reglerTvaDevis: (taux) => set({ dirty: true, devisTva: TAUX_DE_TVA.find((t) => t === taux) ?? null }),
+    devis: null,
 
     /*
       LE MODÈLE S'OUVRE SUR LE BÂTI — relevé du patron : « sur la vue 3D de
@@ -8553,7 +8233,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // reprend ce qui l'a été — pas les modifications en attente.
         supprimeLe: undefined,
         retouche: undefined,
-        // Une variante a son propre devis, donc son propre numéro (voir `saveAsCopy`).
+        // Le numéro du devis envoyé reste à l'original (voir `saveAsCopy`).
         devis: sansNumero(source.devis),
       };
       const i = st.saves.findIndex((x) => x.id === id);
@@ -9856,12 +9536,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     setScreen: (screen) => set({ screen }),
     ouvrirDiagnostic: (id) => set({ diagnosticId: id, screen: 'diagnostic' }),
-    demanderLesTarifs: () => set({ forcerTarifs: true }),
-    consommerLaDemandeDeTarifs: () => {
-      const veut = get().forcerTarifs;
-      if (veut) set({ forcerTarifs: false });
-      return veut;
-    },
 
     raccourciEnAttente: false,
     setRaccourciEnAttente: (raccourciEnAttente) =>
@@ -11621,7 +11295,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           north: st.north ?? undefined,
           client: st.client || undefined,
           address: st.address || undefined,
-          devis: devisDuPlan(st),
+          devis: st.devis ?? undefined,
         };
         const saves = [save, ...st.saves];
         set({ saves, currentSaveId: save.id, dirty: false });
@@ -13239,10 +12913,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         north: migrated.north ?? null,
         client: migrated.client ?? '',
         address: migrated.address ?? '',
-        // « TOUT revient » vaut aussi pour le chiffrage : abandonner les
-        // modifications en gardant le caddie laisserait un ticket que le
-        // dossier enregistré ne connaît pas.
-        ...devisRepose(migrated.devis),
+        devis: migrated.devis ?? null,
         dirty: false,
       });
       clearHistory(false);
@@ -13285,17 +12956,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         north: st.north ?? undefined,
         client: st.client || undefined,
         address: st.address || undefined,
-        /*
-          UN AUTRE DEVIS, UN AUTRE NUMÉRO — agent testeur ÉLECTRICITÉ : la
-          copie qui sert à chiffrer une variante gardait le numéro du devis
-          déjà envoyé, et deux devis différents partaient au client sous le
-          même numéro. Elle en recevra un à son premier envoi.
-        */
-        devis: sansNumero(devisDuPlan(st)),
+        // Le numéro reste au plan dont le devis est parti chez le client : une
+        // variante ne le prend pas.
+        devis: sansNumero(st.devis ?? undefined),
       };
       const saves = [save, ...st.saves];
       const avaitUneEntree = !!st.currentSaveId;
-      set({ saves, currentSaveId: save.id, scanName: clean, dirty: false, devisNumero: null });
+      set({ saves, currentSaveId: save.id, scanName: clean, dirty: false, devis: sansNumero(st.devis ?? undefined) ?? null });
       persistSoon(saves);
       deposerPlusTard(save.id);
       // L'écran bascule sur la copie : on le dit (revue « Chloé »).
@@ -13386,7 +13053,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: st.existant ?? undefined,
         photos: st.photos,
         modelPath: st.modelPath,
-        devis: devisDuPlan(st),
+        devis: st.devis ?? undefined,
         client: st.client || undefined,
         address: st.address || undefined,
         north: st.north ?? undefined,
@@ -13473,9 +13140,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: b.existant ?? null,
         photos: b.photos ?? [],
         modelPath: b.modelPath ?? null,
-        // Le chiffrage aussi : un filet qui retient la moitié de ce qui
-        // tombe est un filet qui ment.
-        ...devisRepose(b.devis),
+        // Le chiffrage d'hier aussi ; un brouillon qui n'en dit rien prend celui du dossier.
+        devis: b.devis ?? dossier?.devis ?? null,
         /*
           LES RETOUCHES REVIENNENT DANS LEUR DOSSIER. Un brouillon qui porte
           un `saveId` encore en bibliothèque rouvre CE dossier : enregistrer
@@ -13774,9 +13440,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // d'un autre logement.
         arrivage: null,
         north: save.north ?? null,
-        // Le chiffrage revient avec son plan — et un relevé d'avant s'ouvre
-        // sur un ticket NEUF, surtout pas sur celui du chantier d'avant.
-        ...devisRepose(save.devis),
+        // Le chiffrage d'hier suit son plan — surtout pas celui du chantier d'avant.
+        devis: save.devis ?? null,
         dirty: enAttente,
         resultOrigin: 'library',
         /* Un plan qui s'ouvre repose ses calques. */
@@ -14023,7 +13688,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
       set({
         screen: 'home',
-        forcerTarifs: false,
         brouillon: null,
         traceEnCours: null,
         scanning: false,
@@ -14091,19 +13755,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         etageEnCours: null,
         panne: null,
         pendingJoin: null,
-        /*
-          ET LE CHIFFRAGE REPART DE ZÉRO.
-
-          Il ne le faisait pas : les articles pris au magasin pour un
-          chantier se retrouvaient sur le devis du suivant, la gamme d'un
-          logement sur celle d'un autre. Un devis faux dans le sens qui
-          coûte — trop d'articles, chez quelqu'un qui ne les a pas demandés.
-
-          Le rang de l'étape part avec : un nouveau relevé n'a pas encore lu
-          l'avertissement, et l'on ne lui fait pas sauter la page qui dit ce
-          que le prix ne contient pas.
-        */
-        ...devisRepose(undefined),
+        // Et le chiffrage : gardé, celui d'un chantier s'écrirait dans le dossier du suivant.
+        devis: null,
       });
     },
   };

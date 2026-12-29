@@ -43,7 +43,6 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { ProfilScreen } from '../src/screens/ProfilScreen';
-import { DevisScreen } from '../src/screens/DevisScreen';
 import { ExportScreen } from '../src/screens/ExportScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -83,7 +82,6 @@ const ECRANS: [string, React.ComponentType, () => void][] = [
       useScanStore.setState({ screen: 'library', saves: [], folders: [] }),
   ],
   ['le profil', ProfilScreen, () => {}],
-  ['le ticket', DevisScreen, () => {}],
   ['l’export', ExportScreen, () => {}],
   ['la connexion', SignInScreen, () => {}],
 ];

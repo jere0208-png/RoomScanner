@@ -7,8 +7,6 @@
  *   — « clair-20 » : « GRATUIT » en badge, puis « Gratuite, avec le logo »
  *     dans la même carte. Le badge le dit, le texte ne le répète pas.
  *   — « sombre-20 » : en sombre, la fenêtre se confondait avec le plan.
- *   — « clair-44 » : en mode électricité, le devis n'était pas dans la
- *     feuille d'export. Il y est, EN TÊTE, jamais sous « Autres formats ».
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -24,46 +22,28 @@ import { ExportFond, FOND_SOMBRE, TEINTE_DU_FOND } from '../src/components/Expor
 import { getStyles } from '../src/screens/result/styles';
 import { dark, light } from '../src/theme';
 import { useAccountStore } from '../src/store/accountStore';
-import { useScanStore } from '../src/store/scanStore';
 
-const KINDS = ['pdf', 'obj', 'materiel', 'csv', 'dxf', 'image', 'devis'] as const;
+const KINDS = ['pdf', 'obj', 'materiel', 'csv', 'dxf', 'image'] as const;
 
-let fermetures = 0;
-const feuille = (visible: boolean, modeElec: boolean, onDevis?: () => void) => (
-  <ExportSheet
-    visible={visible}
-    modeElec={modeElec}
-    onClose={() => {
-      fermetures++;
-    }}
-    onDismiss={() => {}}
-    onPdf={() => {}}
-    onObj={() => {}}
-    onMaterial={() => {}}
-    onCsv={() => {}}
-    onDxf={() => {}}
-    onImage={() => {}}
-    onDevis={onDevis}
-  />
-);
-const monter = (modeElec: boolean, onDevis?: () => void) => {
-  fermetures = 0;
+const monter = (modeElec: boolean) => {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
-    t = TestRenderer.create(feuille(true, modeElec, onDevis));
+    t = TestRenderer.create(
+      <ExportSheet
+        visible
+        modeElec={modeElec}
+        onClose={() => {}}
+        onDismiss={() => {}}
+        onPdf={() => {}}
+        onObj={() => {}}
+        onMaterial={() => {}}
+        onCsv={() => {}}
+        onDxf={() => {}}
+        onImage={() => {}}
+      />,
+    );
   });
   return t;
-};
-/*
-  LA FEUILLE SE REFERME COMME L'ÉCRAN LA REFERME : `visible` repasse à faux,
-  la descente se joue, et la fenêtre native partie (`onClosed` de la
-  coquille commune) lance ce qui attendait.
-*/
-const refermer = (t: TestRenderer.ReactTestRenderer, modeElec: boolean) => {
-  act(() => t.update(feuille(false, modeElec)));
-  act(() => {
-    jest.advanceTimersByTime(400);
-  });
 };
 const tuiles = (t: TestRenderer.ReactTestRenderer) =>
   t.root.findAllByType(TouchableOpacity).filter((n) => typeof n.props.onPress === 'function');
@@ -139,57 +119,5 @@ describe('en sombre, la fenêtre se détache du plan', () => {
     const st = (Array.isArray(carte.props.style) ? carte.props.style : [carte.props.style]).flat(3);
     expect(st).toContain(getStyles(light).exportFeuille);
     act(() => t.unmount());
-  });
-});
-
-describe('le devis, en tête de l’export en mode électricité', () => {
-  beforeAll(() => jest.useFakeTimers());
-  afterAll(() => jest.useRealTimers());
-  it('première carte, à vue, et pas sous « Autres formats »', () => {
-    const t = monter(true);
-    const liste = tuiles(t);
-    expect(String(liste[0].props.accessibilityLabel)).toMatch(/^Devis/);
-    expect(liste.find((n) => n.props.accessibilityLabel === 'Autres formats')).toBeUndefined();
-    expect(textes(t)).toContain('Devis');
-    act(() => t.unmount());
-  });
-
-  it('hors mode électricité, pas de devis', () => {
-    const t = monter(false);
-    expect(textes(t)).not.toContain('Devis');
-    const autres = tuiles(t).find((n) => n.props.accessibilityLabel === 'Autres formats')!;
-    act(() => autres.props.onPress());
-    expect(textes(t)).not.toContain('Devis');
-    act(() => t.unmount());
-  });
-
-  it('abonné : la feuille se ferme, puis la page du devis s’ouvre', () => {
-    act(() => useAccountStore.setState({ pro: true }));
-    act(() => useScanStore.setState({ screen: 'result' }));
-    const t = monter(true);
-    const devis = tuiles(t).find((n) => String(n.props.accessibilityLabel).startsWith('Devis'))!;
-    act(() => devis.props.onPress());
-    expect(fermetures).toBe(1);
-    // iOS ne présente pas deux fenêtres : rien ne part avant la fermeture.
-    expect(useScanStore.getState().screen).toBe('result');
-    refermer(t, true);
-    expect(useScanStore.getState().screen).toBe('devis');
-    act(() => t.unmount());
-  });
-
-  it('sans abonnement : l’offre, comme la pastille du prix', () => {
-    const surprise = jest.fn();
-    const avant = useAccountStore.getState().ouvrirSurprise;
-    act(() => useAccountStore.setState({ pro: false, ouvrirSurprise: surprise }));
-    act(() => useScanStore.setState({ screen: 'result' }));
-    const t = monter(true);
-    const devis = tuiles(t).find((n) => String(n.props.accessibilityLabel).startsWith('Devis'))!;
-    expect(devis.props.accessibilityLabel).toMatch(/Pro/);
-    act(() => devis.props.onPress());
-    refermer(t, true);
-    expect(surprise).toHaveBeenCalledTimes(1);
-    expect(useScanStore.getState().screen).toBe('result');
-    act(() => t.unmount());
-    act(() => useAccountStore.setState({ ouvrirSurprise: avant }));
   });
 });

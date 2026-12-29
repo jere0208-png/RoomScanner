@@ -21,7 +21,7 @@
  *     ont la même face, c'est le câblage qui change — pas la photo ;
  *   — la photo de volet roulant cesse de mentir : elle devient celle d'un
  *     NOUVEL élément, l'inter volet roulant (`volet`), fonctionnel de bout
- *     en bout — catalogue, plan, devis ;
+ *     en bout — catalogue, plan, liste du matériel ;
  *   — les COMBOS montrent leurs deux visages : « TV + prise » = la photo de
  *     la TV, un « + », la photo de la prise.
  */
@@ -35,10 +35,9 @@ import React from 'react';
 import { Image, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ElecSheet } from '../src/screens/result/ElecSheet';
-import { DevisAttention } from '../src/components/DevisAttention';
 import { photoDe } from '../src/ui/produits';
 import { FIXTURES, FIXTURE_FAMILIES } from '../src/geometry/electrical';
-import { catalogueDuMagasin } from '../src/geometry/magasin';
+import { buyingList } from '../src/geometry/conduits';
 
 let arbre: TestRenderer.ReactTestRenderer | null = null;
 afterEach(() => {
@@ -58,20 +57,13 @@ describe('les photos disent ce qu’elles montrent', () => {
 });
 
 describe('l’inter volet roulant est fonctionnel de bout en bout', () => {
-  it('a sa fiche, sa famille, et son prix dans chaque gamme', () => {
+  it('a sa fiche, sa famille, et sa ligne dans la liste du matériel', () => {
     expect(FIXTURES.volet).toBeTruthy();
     expect(FIXTURES.volet.family).toBe('Commandes');
     const commandes = FIXTURE_FAMILIES.find((f) => f.name === 'Commandes');
     expect(commandes?.kinds).toContain('volet');
-    // Un article sans prix n'est pas vendu : le magasin le porte, dans
-    // chaque gamme.
-    for (const gamme of ['dooxie', 'celiane', 'odace'] as const) {
-      const article = catalogueDuMagasin(gamme as never).find(
-        (a) => a.code === 'meca-volet',
-      );
-      expect(article).toBeTruthy();
-      expect(article!.tarif.pu).toBeGreaterThan(0);
-    }
+    const liste = buyingList([], [{ id: 'v', kind: 'volet', wallId: 'w', along: 1, height: 1.1, side: 1 }], []);
+    expect(liste.find((l) => l.code === 'meca-volet')?.quantity).toBe(1);
   });
 });
 
@@ -116,47 +108,5 @@ describe('les combos montrent leurs deux visages', () => {
       .findAll((n) => n.props?.accessibilityLabel === FIXTURES.rjPrise.label)
       .pop()!;
     expect(tuile.findAllByType(Image).length).toBeGreaterThanOrEqual(2);
-  });
-});
-
-describe('la page Attention du devis dit ce qui manque', () => {
-  const monter = (props: { tableauAbsent?: boolean; manquesNfc?: number }) => {
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      t = TestRenderer.create(<DevisAttention {...props} />);
-    });
-    arbre = t;
-    return t;
-  };
-  const mots = (t: TestRenderer.ReactTestRenderer) =>
-    t.root
-      .findAllByType(Text)
-      .map((n) =>
-        Array.isArray(n.props.children)
-          ? n.props.children.join('')
-          : String(n.props.children),
-      )
-      .join(' | ');
-
-  it('sans TGBT posé : le titre, la photo du coffret, et quoi faire', () => {
-    const t = monter({ tableauAbsent: true });
-    expect(mots(t)).toContain('Tableau non compté');
-    expect(mots(t)).toMatch(/[Pp]osez/);
-    // Une vraie image — la photo du tableau du devis, pas un pictogramme.
-    expect(t.root.findAllByType(Image).length).toBeGreaterThan(0);
-  });
-
-  it('avec des réserves NF C 15-100 : leur compte, en clair', () => {
-    const t = monter({ manquesNfc: 3 });
-    expect(mots(t)).toContain('NF C 15-100');
-    expect(mots(t)).toContain('3');
-  });
-
-  it('et rien de tout ça quand tout va bien', () => {
-    const t = monter({ tableauAbsent: false, manquesNfc: 0 });
-    expect(mots(t)).not.toContain('Tableau non compté');
-    expect(mots(t)).not.toContain('NF C 15-100');
-    // L'avertissement des luminaires, lui, est toujours là.
-    expect(mots(t)).toContain('luminaires');
   });
 });

@@ -11,7 +11,7 @@
 import type { Fixture } from '../src/geometry/electrical';
 import { planCircuits, planDifferentials } from '../src/geometry/nfc15100';
 import { buyingList } from '../src/geometry/conduits';
-import { chiffrer } from '../src/geometry/devis';
+import { MODULES_PAR_RANGEE, organesDuTableau, remplirLeCoffret } from '../src/geometry/coffret';
 
 const sortie = (id: string, usage: string): Fixture => ({ id, kind: 'sortieCable', wallId: 'm', along: 1, height: 0.3, side: 1, usage } as Fixture);
 const FIXTURES: Fixture[] = [
@@ -38,11 +38,8 @@ describe('la borne de recharge', () => {
     expect(partage.circuitIds).not.toContain(borne.id);
   });
 
-  it('et le devis le compte', () => {
+  it('et le tableau compte les deux', () => {
     const diffs = planDifferentials(circuits, 60);
-    const devis = chiffrer(buyingList([], FIXTURES, []), circuits, diffs, 'dooxie', undefined, undefined, true);
-    const lignesA = devis.lignes.filter((l) => l.code?.startsWith('diff-A'));
-    expect(lignesA.reduce((t, l) => t + l.quantite, 0)).toBe(diffs.filter((d) => d.type === 'A').length);
     expect(diffs.filter((d) => d.type === 'A').length).toBe(2);
   });
 });
@@ -60,18 +57,10 @@ describe('le chauffe-eau en heures creuses', () => {
   });
 
   it('et le contacteur prend sa place au coffret', () => {
-    const diffs = planDifferentials(circuits, 60);
-    const avec = chiffrer(buyingList([], FIXTURES, []), circuits, diffs, 'dooxie', undefined, undefined, true);
-    const sans = chiffrer(
-      buyingList([], FIXTURES, []).filter((a) => a.code !== 'contacteur-jn'),
-      circuits,
-      diffs,
-      'dooxie',
-      undefined,
-      undefined,
-      true,
-    );
-    const modules = (d: typeof avec) => Number(/(\d+) modules occupés/.exec(d.lignes.find((l) => l.code?.startsWith('coffret-'))?.note ?? '')?.[1]);
-    expect(modules(avec)).toBe(modules(sans) + 1);
+    const organes = organesDuTableau(FIXTURES);
+    expect(organes.map((o) => [o.code, o.quantity])).toEqual([['contacteur-jn', 1]]);
+    // Une rangée pleine : son module en ouvre une de plus.
+    expect(remplirLeCoffret([MODULES_PAR_RANGEE], organes[0].quantity)).toHaveLength(2);
+    expect(organesDuTableau(FIXTURES.filter((f) => f.id !== 'cu'))).toEqual([]);
   });
 });

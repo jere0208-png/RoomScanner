@@ -7,7 +7,7 @@
  * appartement, c'est-à-dire presque tout le monde. Le modèle choisi :
  * scanner, mesurer, meubler, explorer et « Ce qu'il faut acheter » sont
  * gratuits et sans limite ; le Pro, c'est ENVOYER son plan (PDF, DXF, 3D,
- * CSV, liste du matériel), le sauvegarder en ligne, et le devis.
+ * CSV, liste du matériel) et le sauvegarder en ligne.
  *
  * Ce banc tient les deux moitiés : aucune porte de création ne se ferme
  * plus (étage, sous-sol, copie), et chaque export, lui, se ferme.
@@ -172,16 +172,5 @@ describe('ce qui se vend : envoyer son plan', () => {
     }
     const image = src.slice(src.indexOf('const shareImage = async'), src.indexOf('const shareObj = async'));
     expect(image).not.toContain('exportOuvert(');
-  });
-
-  it('le devis détaillé est Pro : la pastille ouvre l’offre à sa place', () => {
-    const src = readFileSync(
-      join(__dirname, '..', 'src', 'screens', 'ResultScreen.tsx'),
-      'utf8',
-    );
-    const i = src.indexOf("setScreen('devis');");
-    const avant = src.slice(i - 500, i);
-    expect(avant).toContain('.pro');
-    expect(avant).toContain('ouvrirSurprise()');
   });
 });

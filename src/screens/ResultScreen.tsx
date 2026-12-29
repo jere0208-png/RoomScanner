@@ -80,12 +80,7 @@ import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
-import { DevisPastille, prixCourt } from '../components/DevisPastille';
-import { prixDAchat, prixDuDevis } from '../geometry/mainDOeuvre';
-import { cleDuTarif } from '../geometry/prix';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
-import { usePrixPro } from '../store/prixPro';
-import { useReglagesPose } from '../store/reglagesPose';
 import { ChoixScan } from '../components/ChoixScan';
 import { RoomBar } from '../components/RoomBar';
 import { AnimationDeMesure } from '../components/AnimationDeMesure';
@@ -152,7 +147,7 @@ import {
 } from '../geometry/floorplan';
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
-import { chiffrerLePlan, constatsDuLogement, listeDuLogement } from '../geometry/devisplan';
+import { constatsDuLogement, listeDuLogement } from '../geometry/listedulogement';
 import { fixtureMarks } from '../geometry/schema';
 import {
   wetZones,
@@ -632,16 +627,6 @@ export function ResultScreen() {
   const setScreen = useScanStore((s) => s.setScreen);
   const lierPlafond = useScanStore((s) => s.lierPlafond);
   const delierPlafond = useScanStore((s) => s.delierPlafond);
-  const gammeDevis = useScanStore((s) => s.gammeDevis);
-  const devisEcartes = useScanStore((s) => s.devisEcartes);
-  const devisQuantites = useScanStore((s) => s.devisQuantites);
-  const devisAjouts = useScanStore((s) => s.devisAjouts);
-  const devisPrix = useScanStore((s) => s.devisPrix);
-  const devisLignesLibres = useScanStore((s) => s.devisLignesLibres);
-  const devisHeures = useScanStore((s) => s.devisHeures);
-  const devisTva = useScanStore((s) => s.devisTva);
-  const coefficientVente = useEntreprise((e) => e.coefficient);
-  const tarifPro = usePrixPro((p) => p.tarif);
   const reset = useScanStore((s) => s.reset);
   const teinte = useTheme();
   const styles = getStyles(teinte);
@@ -2071,8 +2056,7 @@ export function ResultScreen() {
   };
 
   /**
-   * UNE MAISON N'A QU'UN TABLEAU : sa liste compte tous les niveaux, par la
-   * même fonction que le devis. Faite pour le seul niveau affiché, celle de
+   * UNE MAISON N'A QU'UN TABLEAU : sa liste compte tous les niveaux. Faite pour le seul niveau affiché, celle de
    * l'étage commandait un second coffret et ses différentiels.
    */
   const listeDeLaMaison = () => {
@@ -2141,7 +2125,7 @@ export function ResultScreen() {
       // Et la chute de tension de chaque circuit trop long.
       list.issues.push(...constatsDeChute(chutes));
       const tirage = { pull, buy };
-      // L'entreprise et le client au cartouche, comme le dossier et le devis.
+      // L'entreprise et le client au cartouche, comme le dossier.
       const ent = entrepriseAImprimer(useEntreprise.getState());
       const { client: pour, address: chez } = useScanStore.getState();
       const bytes = buildMaterialPdf(scanName, list, tirage, {
@@ -2882,7 +2866,7 @@ export function ResultScreen() {
     LES ANALYSES ATTENDENT QUE LE DOIGT SE LÈVE — voir `store/geste`.
 
     Glisser un mur, un meuble, un spot écrit le magasin à chaque image, et
-    relançait ici, à chaque image, les cheminements, le devis, les circuits,
+    relançait ici, à chaque image, les cheminements, les circuits,
     les volumes et les diagnostics — que personne ne lit pendant le geste.
     Ils lisent maintenant le plan FIGÉ au début du geste, et se refont une
     fois au lâcher. Le dessin, lui, suit le doigt.
@@ -2905,89 +2889,6 @@ export function ResultScreen() {
     () => planRoutes(fige.walls, fige.rooms, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings),
     [fige.walls, fige.rooms, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings],
   );
-
-  /**
-   * LE TOTAL DU DEVIS, POSÉ SUR LE PLAN.
-   *
-   * Relevé du patron : « un bouton discret où on affiche le € total mis à
-   * jour à chaque modification ». Il se recalcule donc avec le plan — poser
-   * une prise le fait monter — et il passe par `chiffrerLePlan`, le même
-   * chemin que la page du devis : le bouton et la page ne peuvent pas
-   * annoncer deux prix.
-   *
-   * Un logement sans le moindre appareil n'a pas de prix, il a un plan : le
-   * bouton reste alors muet, comme celui des normes devant une installation
-   * qui n'a pas commencé.
-   */
-  /* Le taux de l'artisan et la nature du chantier : la pose entre au total. */
-  const tauxPose = useReglagesPose((r) => r.taux);
-  const chantierPose = useReglagesPose((r) => r.chantier);
-  useEffect(() => {
-    useReglagesPose.getState().charger().catch(() => {});
-  }, []);
-  const totalDevis = useMemo(() => {
-    /*
-      LA MAISON ENTIÈRE, COMME LA PAGE DU DEVIS — revue « Mehdi » : sur un
-      R+1, la pastille ne chiffrait que le niveau affiché (2 050,47 € au
-      rez-de-chaussée, 1 156,57 € à l'étage) quand la page annonçait la
-      maison. Le calcul suit toujours le plan figé pendant un geste : on
-      relit le magasin quand le niveau affiché a fini de bouger.
-    */
-    const tout = useScanStore.getState();
-    if (tout.fixtures.length === 0 && tout.ceiling.length === 0) return null;
-    const devis = chiffrerLePlan(
-      tout.walls,
-      tout.rooms,
-      tout.fixtures,
-      tout.ceiling,
-      gammeDevis,
-      new Set(devisEcartes),
-      tout.openings,
-      // Les mêmes corrections que la page du devis : quantités, caddie, prix.
-      { quantites: devisQuantites, ajouts: devisAjouts, prix: devisPrix },
-    );
-    /*
-      POSE COMPRISE, TTC — revue « Gérard » : la pastille disait le matériel
-      seul (« Devis 1,5 k€ ») quand le PDF ajoutait la pose. `prixDuDevis`,
-      comme la page et le PDF : un seul prix.
-    */
-    // Et LE PRIX DE L'ARTISAN, comme la page : coefficient, lignes libres,
-    // heures corrigées, TVA choisie. Sans eux, la pastille et la page se
-    // contredisaient dès qu'un réglage du devis était touché.
-    return prixDuDevis(
-      devis,
-      tout.fixtures,
-      tout.ceiling,
-      { taux: tauxPose, chantier: chantierPose },
-      {
-        prixAchat: prixDAchat(devis.lignes, (code) => cleDuTarif(code, devis.gamme), tarifPro),
-        coefficient: coefficientVente,
-        lignesLibres: tout.devisLignesLibres,
-        heures: tout.devisHeures,
-        tva: tout.devisTva,
-      },
-    ).totaux.ttc;
-    // Le plan figé du niveau sert de signal : le calcul lit la maison entière.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    fige.walls,
-    fige.rooms,
-    fige.fixtures,
-    fige.ceiling,
-    gammeDevis,
-    devisEcartes,
-    fige.openings,
-    devisQuantites,
-    devisAjouts,
-    devisPrix,
-    tauxPose,
-    chantierPose,
-    tarifPro,
-    coefficientVente,
-    devisLignesLibres,
-    devisHeures,
-    devisTva,
-  ]);
 
   /**
    * À QUELLE HAUTEUR ARRIVE CHAQUE GAINE.
@@ -3030,7 +2931,7 @@ export function ResultScreen() {
     calibre et sa section, pas seulement l'étiquette « C2 ».
 
     Un seul calcul, donc, et deux lectures : c'est la règle de la maison sur
-    les circuits comme sur les prix. Deux appels donneraient deux découpages
+    les circuits. Deux appels donneraient deux découpages
     le jour où l'un des deux jeux d'entrées glisserait — et un plan qui dit
     « C3 » devant un modèle qui dit « C2 » est pire que pas de repère.
   */
@@ -4282,15 +4183,13 @@ export function ResultScreen() {
 
   /*
     LA RANGÉE DU HAUT TIENT DANS L'ÉCRAN — relevé du patron, capture à
-    l'appui : « le prix du devis sort de l'écran ». Collée au bord droit,
-    elle s'allonge vers la gauche à chaque pastille, et sur un téléphone le
-    prix du devis passait sous le bord. On estime sa largeur ; si elle
-    déborde, « Explorer » et « Travaux » gardent leur icône et perdent leur
-    mot — ils se reconnaissent, le prix, lui, doit se lire.
+    l'appui. Collée au bord droit, elle s'allonge vers la gauche à chaque
+    pastille, et sur un téléphone la dernière passait sous le bord. On
+    estime sa largeur ; si elle déborde, les pastilles cèdent leur mot et
+    gardent leur icône.
   */
   const estimeSerree = (() => {
     const largeurs = [
-      modeElec && totalDevis !== null && totalDevis > 0 ? 96 : 0,
       modeElec ? 34 : 0,
       !modeElec && alertesDePlan > 0 ? 34 : 0,
       walls.length > 0 && tab === '2d' ? 34 : 0,
@@ -4316,7 +4215,6 @@ export function ResultScreen() {
     estimeSerree &&
     (() => {
       const largeurs = [
-        modeElec && totalDevis !== null && totalDevis > 0 ? 96 : 0,
         modeElec ? 34 : 0,
         !modeElec && alertesDePlan > 0 ? 34 : 0,
         walls.length > 0 && tab === '2d' ? 34 : 0,
@@ -4330,18 +4228,17 @@ export function ResultScreen() {
     })();
   /*
     ET ON MESURE, CAR L'ESTIMATION NE SUFFIT PAS — relevé du patron, capture
-    à l'appui : « le prix du devis sort encore de son bloc ». Les largeurs
-    écrites plus haut sont des paris (une police, un prix plus long, un
-    téléphone plus étroit) ; sur sa capture, la rangée déjà serrée débordait
+    à l'appui : la dernière pastille sortait encore de son bloc. Les largeurs
+    écrites plus haut sont des paris (une police, un téléphone plus
+    étroit) ; sur sa capture, la rangée déjà serrée débordait
     encore de onze points. La rangée se mesure (une vue ordinaire : rien
     d'animé ne se mesure ici), et tant qu'elle dépasse la carte elle se
     resserre d'un cran : 1, « Travaux » en icône ; 2, « Explorer » se dit
     « Visite » ; 3, « Sur la table » en icône et la bascule 2D/3D sans chevrons ;
-    4, « Visite » en icône. Le prix, lui, se lit toujours en entier.
+    4, « Visite » en icône.
   */
   const cleRangee = [
     modeElec,
-    totalDevis !== null && totalDevis > 0 ? prixCourt(totalDevis) : '',
     alertesDePlan > 0,
     walls.length > 0,
     tab,
@@ -4892,7 +4789,7 @@ export function ResultScreen() {
                     onPress: () =>
                       setMenu({
                         title: 'Ajouter un niveau',
-                        subtitle: 'Un seul dossier : un plan, un métré, un devis. Les onglets passent de l’un à l’autre.',
+                        subtitle: 'Un seul dossier : un plan, un métré, une liste du matériel. Les onglets passent de l’un à l’autre.',
                         actions: [
                           ...(scanPossible
                             ? [
@@ -6086,25 +5983,10 @@ export function ResultScreen() {
               et toujours au même endroit.
             */}
             {/*
-              LE DEVIS, À GAUCHE DU CONTRÔLE — relevé du patron. Les deux
-              pastilles répondent à deux questions qu'on se pose l'une après
-              l'autre : est-ce aux normes, et combien ça coûte. Elles vont
-              donc ensemble, et le prix vient en premier parce que c'est la
-              question qu'on se pose en entrant.
-            */}
-            {/*
-              LE DEVIS ET LE CONTRÔLE NE PARLENT QU'À L'ÉLECTRICIEN.
-
-              Un total « 1,3 k€ » et un verdict NF C 15-100 étaient les deux
-              premières choses qu'un particulier voyait sur son plan — et les
-              deux lui parlaient une langue qu'il ne parle pas. Sans le mode,
-              la rangée garde l'étage et la bascule 2D/3D, rien d'autre.
-            */}
-            {/*
-              LES TRAVAUX, À LA PLACE DU PRIX ET DU CONTRÔLE — pour qui n'a
-              pas le mode Électricité. La place est libre, et c'est la
-              question que se pose un particulier : combien de peinture,
-              de sol, de plinthes.
+              LE CONTRÔLE NE PARLE QU'À L'ÉLECTRICIEN : un verdict NF C 15-100
+              était l'une des premières choses qu'un particulier voyait sur
+              son plan, dans une langue qui n'est pas la sienne. Sans le mode,
+              il n'a pas cette pastille.
             */}
             {/*
               PLUS DE « LISTE D'ACHATS » ICI — revue des « découvreurs » : la
@@ -6113,33 +5995,6 @@ export function ResultScreen() {
               reste à portée : dans le menu du plan et dans « Décorer ».
             */}
             {modeElec && (
-              <>
-              {/*
-                LE PRIX N'APPARAÎT QU'AVEC CE QUI COÛTE — relevé du patron :
-                « n'affiche le bouton du devis qu'à partir d'un élément coûtant
-                placé, à côté du bouton des normes ». Un bouton « — » devant un
-                plan vide invitait à ouvrir une page qui n'avait rien à dire ;
-                il paraît maintenant avec le premier appareil chiffré, contre
-                le contrôle, et c'est son arrivée qui dit « ça a un prix ».
-              */}
-              {totalDevis !== null && totalDevis > 0 && (
-              <DevisPastille
-                total={totalDevis}
-                /* On a TOUCHÉ le prix : le devis ira voir si les tarifs ont
-                   bougé, sans attendre sa règle d'un jour — voir `forcerTarifs`
-                   dans le magasin. */
-                onPress={() => {
-                  // Le total se voit gratuitement ; le devis détaillé, aux
-                  // prix du magasin, est Pro — l'offre s'ouvre à sa place.
-                  if (!useAccountStore.getState().pro) {
-                    useAccountStore.getState().ouvrirSurprise();
-                    return;
-                  }
-                  useScanStore.getState().demanderLesTarifs();
-                  setScreen('devis');
-                }}
-              />
-              )}
               <ControlePastille
                 alertes={alertes}
                 aPrevoir={aPrevoir}
@@ -6156,7 +6011,6 @@ export function ResultScreen() {
                 }
                 onPress={() => setChecking(true)}
               />
-              </>
             )}
             {/*
               LE CONTRÔLE DU PLAN, AUSSI POUR LE PARTICULIER — relevé du

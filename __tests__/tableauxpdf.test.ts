@@ -2,32 +2,22 @@
  * LES TABLEAUX CHIFFRÉS DISENT LA MÊME CHOSE PARTOUT — relecture
  * « tableaux chiffrés » du PDF :
  *   — un seul coffret : le devis en commandait deux rangées, la liste du
- *     matériel en dessinait trois, la feuille du tableau en annonçait quatre ;
- *   — la main-d'œuvre est la somme de ses lignes, au centime ;
- *   — l'acompte s'écrit depuis son taux, avec son montant et le solde ;
- *   — le bordereau additionne les mêmes mètres que le tirage ;
- *   — le devis aligne ses nombres et met le « HT » une fois, en en-tête.
+ *     matériel en dessinait trois, la feuille du tableau en annonçait quatre
+ *     (le devis a été retiré depuis) ;
+ *   — le bordereau additionne les mêmes mètres que le tirage.
  */
 import type { Circuit, Differential } from '../src/geometry/nfc15100';
 import { coffretDuPlan, planDifferentials } from '../src/geometry/nfc15100';
 import { remplirLeCoffret, tailleDuCoffret } from '../src/geometry/coffret';
 import { tableauDepuisLePlan } from '../src/geometry/tableauFini';
-import { boardRows, buildDevisPdf } from '../src/export/pdf';
-import { vendreLeDevis, type Pose } from '../src/geometry/mainDOeuvre';
+import { boardRows } from '../src/export/pdf';
 import { buyingList, type PullRow } from '../src/geometry/conduits';
 import type { Wire } from '../src/geometry/schema';
-import type { LigneDevis, Devis } from '../src/geometry/devis';
-
-const latin1 = (b: Uint8Array) => {
-  let s = '';
-  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
-  return s;
-};
 
 const circuit = (id: string, label: string, nature: Circuit['nature'], breaker: number | null): Circuit =>
   ({ id, label, nature, points: 2, section: 2.5, breaker, rooms: ['Séjour'], fixtureIds: [] }) as unknown as Circuit;
 
-describe('un seul coffret, trois documents', () => {
+describe('un seul coffret, partout le même', () => {
   const circuits = [
     circuit('c1', 'Four', 'specialise', 20),
     circuit('c2', 'Lave-vaisselle', 'specialise', 20),
@@ -66,103 +56,6 @@ describe('un seul coffret, trois documents', () => {
     const rows = boardRows({ circuits, differentials: diffs } as never, organes);
     expect(rows.flatMap((r) => r.modules).filter((m) => m.marque === 'HC')).toHaveLength(2);
     expect(rows).toHaveLength(coffretDuPlan(circuits, diffs, organes).rangees);
-  });
-});
-
-describe('la main-d’œuvre est la somme de ses lignes', () => {
-  it('à 42,50 €/h, quatre lignes au quart d’heure font 85,02 €, pas 85,00 €', () => {
-    const pose: Pose = {
-      lignes: [
-        { famille: 'Prises', quantite: 1, heures: 0.25 },
-        { famille: 'Commandes', quantite: 1, heures: 0.25 },
-        { famille: 'Divers', quantite: 1, heures: 0.25 },
-        { famille: 'Tableau', quantite: 1, heures: 1.25 },
-      ],
-      heures: 2,
-      taux: 42.5,
-      ht: 85,
-      tauxTva: 0.1,
-      tva: 8.5,
-      ttc: 93.5,
-    };
-    const prix = vendreLeDevis({ lignes: [] }, pose);
-    const lignes = prix.pose.lignes.map((l) => l.totalHt);
-    expect(lignes).toEqual([10.63, 10.63, 10.63, 53.13]);
-    expect(prix.totaux.poseHt).toBeCloseTo(85.02, 9);
-  });
-});
-
-describe('le devis', () => {
-  const ligne = (i: number, extra: Partial<LigneDevis> = {}): LigneDevis => ({
-    famille: i % 2 ? 'Prises' : 'Tableau',
-    code: `art-${i}`,
-    libelle: `Article ${i}`,
-    quantite: 2,
-    unite: 'u',
-    pu: 12,
-    total: 24,
-    ...extra,
-  });
-  const devis = {
-    lignes: [ligne(1), ligne(2), ligne(3), ligne(4, { unite: 'cour. 100 m', quantite: 1, total: 12 })],
-    exclusions: [],
-  } as unknown as Devis;
-  const pose: Pose = {
-    lignes: [{ famille: 'Prises', quantite: 4, heures: 2.5 }],
-    heures: 2.5,
-    taux: 45,
-    ht: 112.5,
-    tauxTva: 0.1,
-    tva: 11.25,
-    ttc: 123.75,
-  };
-  const prix = vendreLeDevis(devis, pose, { acompte: 30 });
-  const src = latin1(
-    buildDevisPdf({
-      numero: 'D-1',
-      date: new Date(2026, 9, 19),
-      chantier: 'Essai',
-      devis,
-      pose,
-      prix,
-      parLArtisan: true,
-      conditions: { paiement: 'Acompte de 50 % à la signature.' },
-      entreprise: { nom: 'Dupont', formeJuridique: 'SARL au capital de 10 000 €', tvaIntra: 'FR 12 123456789', mediateur: 'CM2C' },
-    }),
-  );
-
-  it('le nombre et son unité dans deux colonnes, le « HT » une fois', () => {
-    expect(src).toContain('(Unité) Tj');
-    expect(src).toContain('(cour. 100 m) Tj');
-    expect(src).not.toContain('HT/h');
-    expect(src).not.toMatch(/€ HT\) Tj/);
-  });
-
-  it('un sous-total par rayon', () => {
-    expect(src).toContain('(Sous-total prises) Tj');
-    expect(src).toContain('(Sous-total tableau) Tj');
-  });
-
-  it('l’acompte écrit depuis son taux, avec son montant et le solde ; le texte libre contradictoire cède', () => {
-    const t = prix.totaux;
-    expect(src).toContain('(Solde à la réception des travaux) Tj');
-    const solde = Math.round((t.ttc - t.acompte) * 100) / 100;
-    const euros = (v: number) => {
-      const [e, c] = v.toFixed(2).split('.');
-      return `${e.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${c}`;
-    };
-    expect(src).toContain(`Acompte de 30 % à la commande, soit ${euros(t.acompte)}`);
-    expect(src).toContain(`solde de ${euros(solde)}`);
-    expect(src).not.toContain('50 %');
-  });
-
-  it('les mentions de l’entreprise, le début des travaux et les deux signatures', () => {
-    expect(src).toContain('SARL au capital de 10 000');
-    expect(src).toContain('TVA intracom. FR 12 123456789');
-    expect(src).toContain('Médiateur de la consommation : CM2C.');
-    expect(src).toContain('Début des travaux : à convenir');
-    expect(src).toContain('Pour l’entreprise'.replace('’', '\u0092'));
-    expect(src).toContain('Bon pour accord');
   });
 });
 

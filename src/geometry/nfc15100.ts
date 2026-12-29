@@ -2565,7 +2565,7 @@ export function materialList(
     board.push({ label: `Interrupteur différentiel ${d.rating} A 30 mA type ${d.type}`, quantity: d.quantity });
   }
   /*
-    LE COFFRET ET SES PEIGNES, À LA MÊME TAILLE QUE LE DEVIS ET LE DESSIN —
+    LE COFFRET ET SES PEIGNES, À LA MÊME TAILLE QUE LE DESSIN —
     relecture « tableaux chiffrés » : la liste renvoyait au « rayon
     Tableau » sans jamais compter la boîte. Voir `tailleDuCoffret`.
   */

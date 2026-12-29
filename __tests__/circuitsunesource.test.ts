@@ -9,7 +9,7 @@
 import type { WallSeg } from '../src/geometry/floorplan';
 import type { Fixture } from '../src/geometry/electrical';
 import type { CeilingFixture } from '../src/geometry/ceiling';
-import { placerAuxNiveaux } from '../src/geometry/devisplan';
+import { placerAuxNiveaux } from '../src/geometry/listedulogement';
 import { planRoutes } from '../src/geometry/elecplan';
 import { fixturePlacement, materialList, wallToRooms } from '../src/geometry/nfc15100';
 

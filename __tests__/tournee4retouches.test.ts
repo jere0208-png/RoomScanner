@@ -18,7 +18,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buyingList } from '../src/geometry/conduits';
-import { chiffrer } from '../src/geometry/devis';
 import { planCircuits } from '../src/geometry/nfc15100';
 import { buildObj } from '../src/export/model3d';
 import { useScanStore } from '../src/store/scanStore';
@@ -41,11 +40,10 @@ describe('l’interrupteur général', () => {
   const f = (id: string, kind: Fixture['kind']): Fixture =>
     ({ id, kind, wallId: 'w', along: 1, height: 1.1, side: 1 }) as Fixture;
 
-  it('commande un contacteur au tableau, chiffré', () => {
+  it('commande un contacteur au tableau', () => {
     const liste = buyingList([], [f('g', 'interGeneral'), f('i', 'inter')], []);
     const c = liste.find((l) => l.code === 'contacteur-ig')!;
     expect(c.quantity).toBe(1);
-    expect(chiffrer(liste, [], [], 'dooxie').lignes.find((l) => l.code === 'contacteur-ig')?.pu).toBe(78.9);
     // Sans interrupteur général, pas de contacteur.
     expect(buyingList([], [f('i', 'inter')], []).some((l) => l.code === 'contacteur-ig')).toBe(false);
   });

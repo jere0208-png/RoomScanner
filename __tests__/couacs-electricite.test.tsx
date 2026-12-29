@@ -5,10 +5,8 @@
  * - « Passer » au premier lancement allumait ensuite le mode Électricité ;
  * - les socles des plaques RJ45 + prise se rangeaient sous le coffret de
  *   communication sur l'unifilaire ;
- * - le devis disait « à revoir » quand le plan disait « conforme » ;
  * - « rien d'obligatoire », trop affirmatif ;
  * - « Tableau électrique posée à… » ;
- * - « l’couronne », « l’barre » dans le Magasin ;
  * - la carte « Plan PDF » muette sur l'unifilaire en mode Électricité ;
  * - le lave-linge de l'exemple sans sigle ;
  * - le bandeau « 27 élec. » sans les points du plafond.
@@ -26,11 +24,8 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { PremierLancement } from '../src/components/PremierLancement';
 import { DiagnosticSheet, type Constat } from '../src/components/DiagnosticSheet';
-import { MagasinScreen } from '../src/screens/MagasinScreen';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
 import { useUsage } from '../src/store/usage';
-import { useScanStore } from '../src/store/scanStore';
-import { GAMMES } from '../src/geometry/prix';
 import { fixtureMarks } from '../src/geometry/schema';
 import { appartementExemple } from '../src/data/exemple';
 import { roomParts } from '../src/geometry/floorplan';
@@ -123,13 +118,6 @@ describe('l’unifilaire range la plaque RJ45 + prise sous son circuit de prises
   });
 });
 
-describe('le devis compte les réserves comme le plan', () => {
-  it('seules les alertes font « à revoir »', () => {
-    const src = lire('src/screens/DevisScreen.tsx');
-    expect(src).toContain(").filter((i) => i.severity === 'alerte').length;\n  }, [walls, rooms, fixtures, ceiling, openings]);");
-  });
-});
-
 describe('le contrôle ne promet pas ce qu’il ne sait pas', () => {
   it('des remarques seules : « à vérifier sur place », plus « rien d’obligatoire »', () => {
     const info: Constat = { key: 'i1', message: 'À regarder', hint: 'Une remarque.', severity: 'info', roomId: 'r1' };
@@ -162,26 +150,6 @@ describe('le contrôle ne promet pas ce qu’il ne sait pas', () => {
   });
 });
 
-describe('le Magasin parle français', () => {
-  it('l’unité sans élision fautive, des boutons qui se lisent', () => {
-    act(() => {
-      useScanStore.getState().reset();
-      useScanStore.setState({ screen: 'magasin', gammeDevis: GAMMES[0].id, devisAjouts: [] });
-      arbre = TestRenderer.create(<MagasinScreen />);
-    });
-    const vu = textes(arbre!);
-    expect(vu.filter((m) => /^l’/.test(m))).toEqual([]);
-    expect(vu).toContain('/ couronne');
-    expect(vu).toContain('/ unité');
-    const noms = arbre!.root
-      .findAll((n) => typeof n.props?.onPress === 'function' && typeof n.props?.accessibilityLabel === 'string')
-      .map((n) => String(n.props.accessibilityLabel));
-    expect(noms.some((n) => n.startsWith('Ajouter : '))).toBe(true);
-    expect(noms.some((n) => n.startsWith('Retirer : '))).toBe(true);
-    expect(noms.some((n) => /^(Ajouter|Retirer) un /.test(n))).toBe(false);
-  });
-});
-
 describe('la carte « Plan PDF » dit ce que le dossier porte', () => {
   const monter = (modeElec: boolean) => {
     act(() => {
@@ -197,7 +165,6 @@ describe('la carte « Plan PDF » dit ce que le dossier porte', () => {
           onCsv={() => {}}
           onDxf={() => {}}
           onImage={() => {}}
-          onDevis={() => {}}
         />,
       );
     });

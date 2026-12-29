@@ -149,9 +149,8 @@ describe('les textes ne disent plus le contraire du code', () => {
     expect(accueil).not.toContain('dessinez votre plan au doigt');
   });
 
-  it('l’aperçu ne parle plus de « client » au particulier ; la pose ne parle plus de prix public', () => {
+  it('l’aperçu ne parle plus de « client » au particulier', () => {
     expect(lire('src/components/ApercuDuDossier.tsx')).not.toContain('chez votre client');
-    expect(lire('src/components/PoseEstimee.tsx')).not.toContain('prix public TTC');
   });
 
   it('l’écran « essai épuisé », jamais montré et contraire au modèle, est parti', () => {

@@ -302,33 +302,6 @@ const DESSINS: Record<ExportArtKind, Dessin> = {
     );
   },
 
-  /* Le devis : une feuille à l'en-tête, ses lignes chiffrées, son total. */
-  devis: (c, z) => {
-    const fw = Math.min(z.w * 0.56, z.h * 1.0);
-    const fh = z.h * 0.86;
-    const fx = z.x + z.w * 0.36;
-    const fy = z.y + z.h * 0.1;
-    const rangs = [0, 1, 2];
-    return (
-      <G rotation={-4} origin={`${fx + fw / 2}, ${fy + fh / 2}`}>
-        <Rect x={fx + 6} y={fy + 8} width={fw} height={fh} rx={5} fill="#0B0D12" opacity={0.08} />
-        <Rect x={fx} y={fy} width={fw} height={fh} rx={5} fill="#FFFFFF" />
-        <Rect x={fx + fw * 0.1} y={fy + fh * 0.1} width={fw * 0.36} height={5} rx={2} fill={c.blue} opacity={0.8} />
-        {rangs.map((r) => {
-          const y = fy + fh * (0.3 + r * 0.16);
-          return (
-            <G key={r}>
-              <Rect x={fx + fw * 0.1} y={y} width={fw * 0.5} height={4} rx={2} fill={c.lineStrong} />
-              <Rect x={fx + fw * 0.72} y={y} width={fw * 0.18} height={4} rx={2} fill={c.lineStrong} />
-            </G>
-          );
-        })}
-        <Line x1={fx + fw * 0.1} y1={fy + fh * 0.8} x2={fx + fw * 0.9} y2={fy + fh * 0.8} stroke={c.line} strokeWidth={1} />
-        <Rect x={fx + fw * 0.62} y={fy + fh * 0.85} width={fw * 0.28} height={6} rx={2} fill={c.ink} />
-      </G>
-    );
-  },
-
   /* Une photo : le cadre blanc, la vue du plan, le filigrane. */
   image: (c, z, murs) => {
     const fw = Math.min(z.w * 0.6, z.h * 1.25);

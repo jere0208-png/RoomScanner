@@ -1,5 +1,5 @@
 /**
- * LES PHOTOS DES PRODUITS — une par article du bordereau.
+ * LES PHOTOS DES PRODUITS — une par appareil qu'on pose, au mur ou au plafond.
  *
  * Relevé du patron : « récupère des images de chaque appareillage, fais un
  * filtre pour avoir que du produit seul sur fond détourable, tu récupères
@@ -16,9 +16,7 @@
  * LE DÉTOURAGE SE FAIT PAR LES COINS et non par la couleur : un « rendre le
  * blanc transparent » aurait mangé le boîtier BLANC d'une prise en même temps
  * que son fond. On remplit depuis le coin de l'image, ce qui n'atteint que le
- * fond connecté au bord. Cinq articles — les couronnes de fil, le peigne —
- * n'ont pas de frontière nette avec leur fond : ils gardent leur fond blanc,
- * ce qui vaut mieux qu'une vignette vide.
+ * fond connecté au bord.
  *
  * LA TABLE DES FICHIERS S'ÉCRIT TOUTE SEULE (`tools/gen-produits.mjs`) :
  * React Native exige un `require` littéral — on ne compose pas un chemin à la
@@ -86,31 +84,6 @@ const RENVOIS: Record<string, string> = {
 
 // ---- début du bloc régénéré (tools/gen-produits.mjs) ----
 export const PHOTOS: Record<string, ImageSourcePropType> = {
-  'boite-dcl': require('../../assets/produits/boite-dcl.png'),
-  'boite-derivation': require('../../assets/produits/boite-derivation.png'),
-  'boite-encastrement': require('../../assets/produits/boite-encastrement.png'),
-  'coax': require('../../assets/produits/coax.png'),
-  'coffret-1': require('../../assets/produits/coffret-1.png'),
-  'coffret-2': require('../../assets/produits/coffret-2.png'),
-  'coffret-3': require('../../assets/produits/coffret-3.png'),
-  'coffret-4': require('../../assets/produits/coffret-4.png'),
-  'coffret-com': require('../../assets/produits/coffret-com.png'),
-  'diff-A': require('../../assets/produits/diff-A.png'),
-  'diff-AC': require('../../assets/produits/diff-AC.png'),
-  'disj-10': require('../../assets/produits/disj-10.png'),
-  'disj-16': require('../../assets/produits/disj-16.png'),
-  'disj-2': require('../../assets/produits/disj-2.png'),
-  'disj-20': require('../../assets/produits/disj-20.png'),
-  'disj-32': require('../../assets/produits/disj-32.png'),
-  'fil-1.5': require('../../assets/produits/fil-1.5.png'),
-  'fil-10': require('../../assets/produits/fil-10.png'),
-  'fil-2.5': require('../../assets/produits/fil-2.5.png'),
-  'fil-6': require('../../assets/produits/fil-6.png'),
-  'futp6': require('../../assets/produits/futp6.png'),
-  'icta-16': require('../../assets/produits/icta-16.png'),
-  'icta-20': require('../../assets/produits/icta-20.png'),
-  'icta-25': require('../../assets/produits/icta-25.png'),
-  'icta-32': require('../../assets/produits/icta-32.png'),
   'meca-applique': require('../../assets/produits/meca-applique.png'),
   'meca-boite': require('../../assets/produits/meca-boite.png'),
   'meca-inter': require('../../assets/produits/meca-inter.png'),
@@ -124,7 +97,6 @@ export const PHOTOS: Record<string, ImageSourcePropType> = {
   'meca-va': require('../../assets/produits/meca-va.png'),
   'meca-variateur': require('../../assets/produits/meca-variateur.png'),
   'meca-volet': require('../../assets/produits/meca-volet.png'),
-  'peigne': require('../../assets/produits/peigne.png'),
   'plafond-applique': require('../../assets/produits/plafond-applique.png'),
   'plafond-camera': require('../../assets/produits/plafond-camera.png'),
   'plafond-daaf': require('../../assets/produits/plafond-daaf.png'),
@@ -133,30 +105,12 @@ export const PHOTOS: Record<string, ImageSourcePropType> = {
   'plafond-spot': require('../../assets/produits/plafond-spot.png'),
   'plafond-ventilateur': require('../../assets/produits/plafond-ventilateur.png'),
   'plafond-vmc': require('../../assets/produits/plafond-vmc.png'),
-  'plaque-1': require('../../assets/produits/plaque-1.png'),
-  'plaque-2': require('../../assets/produits/plaque-2.png'),
-  'plaque-3': require('../../assets/produits/plaque-3.png'),
-  'plaque-4': require('../../assets/produits/plaque-4.png'),
 };
 // ---- fin du bloc régénéré ----
 
-/**
- * La photo d'un article, renvois compris.
- *
- * UNE COURONNE DE FIL EST UNE COURONNE DE FIL. Le bordereau distingue les
- * conducteurs par leur rôle — `fil-1.5-phase`, `fil-1.5-retour` — parce qu'on
- * achète une couronne par couleur ; la photo, elle, est la même bobine. Le
- * jour où le fil s'est mis à sortir couleur par couleur, toutes les vignettes
- * de fil ont disparu du ticket d'un coup : elles étaient rangées à
- * `fil-1.5`, et plus personne ne demandait ce code-là. On retombe donc sur la
- * section, comme le prix le fait déjà (voir `tarifDe`).
- */
+/** La photo d'un appareil, renvois compris. */
 export function photoDe(code: string): ImageSourcePropType | null {
   const renvoi = RENVOIS[code];
   if (renvoi) return PHOTOS[renvoi] ?? null;
-  if (PHOTOS[code]) return PHOTOS[code];
-  if (code.startsWith('fil-')) {
-    return PHOTOS[`fil-${code.slice(4).split('-')[0]}`] ?? null;
-  }
-  return null;
+  return PHOTOS[code] ?? null;
 }

@@ -6,10 +6,9 @@
  *      voisins hors de la boîte du côté. Sortie STRICTEMENT égale à celle
  *      d'avant (avis de l'architecte) : l'ancien calcul est recopié ici, tel
  *      quel, pour servir de témoin.
- *   2. Devis : un « + » ne redessine que la ligne touchée.
- *   3. L'écran du plan ne se redessine plus quand la bibliothèque bouge sans
+ *   2. L'écran du plan ne se redessine plus quand la bibliothèque bouge sans
  *      toucher au plan ouvert.
- *   4. Lancement : plans et réglages lus d'un seul appel (`getMany`, la
+ *   3. Lancement : plans et réglages lus d'un seul appel (`getMany`, la
  *      surface d'AsyncStorage 3), un seul `set` pour les réglages.
  */
 const mockDisque = new Map<string, string>();
@@ -41,19 +40,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   getAllKeys: jest.fn(async () => [...mockDisque.keys()]),
 }));
 
-// Chaque vignette d'une ligne du devis demande sa photo : un appel par ligne dessinée.
-const mockPhotos = jest.fn();
-jest.mock('../src/ui/produits', () => {
-  const vrai = jest.requireActual('../src/ui/produits');
-  return {
-    ...vrai,
-    photoDe: (code: string) => {
-      mockPhotos(code);
-      return vrai.photoDe(code);
-    },
-  };
-});
-
 /* QUI SE REND — comme `maj-plan2d` : chaque composant lit sa palette en tête de rendu. */
 jest.mock('../src/theme', () => {
   const vrai = jest.requireActual('../src/theme');
@@ -73,7 +59,7 @@ jest.mock('../src/theme', () => {
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { appartementExemple } from '../src/data/exemple';
 import { buildScene, type P3 } from '../src/geometry/scene3d';
@@ -84,14 +70,7 @@ import {
   normaleDuContour,
   oublierLesAretesGardees,
 } from '../src/geometry/visite3d';
-import { chiffrerLePlan } from '../src/geometry/devisplan';
-import type { Fixture, FixtureKind } from '../src/geometry/electrical';
-import type { WallSeg } from '../src/geometry/floorplan';
-import { GAMMES } from '../src/geometry/prix';
-import { ATTENTE_MIN } from '../src/components/PrixQuiSActualisent';
-import { DevisScreen, memeArticle } from '../src/screens/DevisScreen';
 import { ResultScreen } from '../src/screens/ResultScreen';
-import { useAccountStore } from '../src/store/accountStore';
 import { finirLeGeste } from '../src/store/geste';
 import { atterrir } from '../src/store/planEnVol';
 import { resetPersistCache, useScanStore, type SavedScan } from '../src/store/scanStore';
@@ -399,125 +378,7 @@ describe('1. les arêtes de la visite', () => {
 });
 
 /* ------------------------------------------------------------------------ */
-describe('2. devis : un « + » ne redessine que sa ligne', () => {
-  const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
-    id,
-    type: 'wall',
-    a: { x: ax, z: az },
-    b: { x: bx, z: bz },
-    height: 2.5,
-    yCenter: 1.25,
-    roomId: 'r1',
-  });
-  const MURS = [mur('n', 0, 0, 5, 0), mur('e', 5, 0, 5, 4), mur('s', 5, 4, 0, 4), mur('o', 0, 4, 0, 0)];
-  const fx = (id: string, kind: FixtureKind, along: number): Fixture => ({
-    id,
-    kind,
-    wallId: 'n',
-    along,
-    height: kind === 'inter' ? 1.1 : 0.25,
-    side: 1,
-  });
-  const APPAREILS: Fixture[] = [
-    fx('p1', 'prise', 0.6),
-    fx('p2', 'prise', 1.2),
-    fx('p3', 'prise', 2.2),
-    fx('i1', 'inter', 3),
-    fx('l1', 'rj45', 2.5),
-    fx('tb', 'tableau', 4.8),
-  ];
-  const ROOMS = [{ id: 'r1', name: 'Séjour', floor: null }];
-
-  it('le comparateur : même contenu, objets neufs → pas de rendu ; une quantité changée → rendu', () => {
-    const d1 = chiffrerLePlan(MURS, ROOMS as never, APPAREILS, [], GAMMES[0].id, undefined, []);
-    const d2 = chiffrerLePlan(MURS, ROOMS as never, APPAREILS, [], GAMMES[0].id, undefined, []);
-    const l1 = d1.lignes.find((l) => l.offres && l.offres.length > 0) ?? d1.lignes[0];
-    const l2 = d2.lignes.find((l) => l.code === l1.code && l.libelle === l1.libelle)!;
-    expect(l2).not.toBe(l1);
-    const f = () => {};
-    const base = { styles: {} as never, couleurs: {} as never, onBasculer: f, onMoins: f, onPlus: f, onPrix: f };
-    const vente = (l: typeof l1) => ({ ligne: l, puHt: 10, brutHt: 20, totalHt: 20, auCoefficient: false });
-    expect(memeArticle({ ...base, ligne: l1, vente: vente(l1) }, { ...base, ligne: l2, vente: vente(l2) })).toBe(true);
-    expect(memeArticle({ ...base, ligne: l1 }, { ...base, ligne: { ...l2, quantite: l2.quantite + 1 } })).toBe(false);
-    expect(
-      memeArticle({ ...base, ligne: l1, vente: vente(l1) }, { ...base, ligne: l2, vente: { ...vente(l2), totalHt: 30 } }),
-    ).toBe(false);
-    // Un rappel différent, un prix d'achat différent : on redessine.
-    expect(memeArticle({ ...base, ligne: l1 }, { ...base, ligne: l2, onPlus: () => {} })).toBe(false);
-    expect(memeArticle({ ...base, ligne: l1, pro: { pu: 1, designation: 'a', par: 'ref' } }, { ...base, ligne: l2, pro: { pu: 2, designation: 'a', par: 'ref' } })).toBe(false);
-  });
-
-  it('sur la page : « + » ne redessine que sa ligne, et le prix d’une autre ligne s’ouvre juste', async () => {
-    useAccountStore.setState({ pro: true, plansUtilises: 0, bonusEssais: 0 } as never);
-    let t!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      useScanStore.setState({
-        walls: MURS,
-        openings: [],
-        objects: [],
-        rooms: ROOMS as never,
-        fixtures: APPAREILS,
-        ceiling: [],
-        photos: [],
-        notes: [],
-        niveauCourant: 0,
-        screen: 'devis',
-        gammeDevis: GAMMES[0].id,
-        devisEcartes: [],
-        devisQuantites: {},
-        devisAjouts: [],
-        devisPrix: {},
-        etapeDevis: 0,
-      } as never);
-      t = TestRenderer.create(<DevisScreen />);
-    });
-    arbre = t;
-    const mesurer = () =>
-      act(() => {
-        for (const n of t.root.findAllByType(View)) {
-          if (typeof n.props.onLayout === 'function') {
-            n.props.onLayout({ nativeEvent: { layout: { width: 360, height: 240 } } });
-          }
-        }
-      });
-    mesurer();
-    const boutons = (nom: string) =>
-      t.root.findAll(
-        (n) =>
-          typeof n.props?.onPress === 'function' &&
-          typeof n.type !== 'string' &&
-          String(n.props?.accessibilityLabel ?? '').startsWith(nom),
-      );
-    act(() => boutons('Voir le prix').pop()!.props.onPress());
-    await act(async () => {
-      jest.advanceTimersByTime(ATTENTE_MIN + 50);
-    });
-    mesurer();
-    const plus = boutons('Un ').filter((b) => String(b.props.accessibilityLabel).endsWith(' de plus'));
-    // Une ligne par libellé (le bouton composite et son hôte portent le même libellé).
-    const libelles = [...new Set(plus.map((b) => String(b.props.accessibilityLabel)))];
-    expect(libelles.length).toBeGreaterThanOrEqual(3);
-    const premier = libelles[0].replace(/^Un /, '').replace(/ de plus$/, '');
-    const avant = Object.keys(st().devisQuantites).length;
-    mockPhotos.mockClear();
-    act(() => plus[0].props.onPress());
-    // La quantité a bien bougé…
-    expect(Object.keys(st().devisQuantites).length + st().devisAjouts.length).toBeGreaterThan(avant);
-    // … et seule la ligne touchée a redemandé sa vignette (une ligne : un ou deux appels).
-    expect(mockPhotos.mock.calls.length).toBeLessThanOrEqual(2);
-    expect(mockPhotos.mock.calls.length).toBeLessThan(libelles.length);
-
-    // Le prix d'une AUTRE ligne, restée telle quelle : le champ s'ouvre sur son prix.
-    const modifier = boutons('Modifier le prix').filter((b) => !String(b.props.accessibilityLabel).endsWith(premier));
-    expect(modifier.length).toBeGreaterThan(0);
-    act(() => modifier[0].props.onPress());
-    const champ = t.root.findAllByType(TextInput).filter((x) => typeof x.props.onSubmitEditing === 'function').pop()!;
-    expect(String(champ.props.value)).toMatch(/^\d+,\d{2}$/);
-  });
-});
-
-/* ------------------------------------------------------------------------ */
-describe('3. l’écran du plan et la bibliothèque', () => {
+describe('2. l’écran du plan et la bibliothèque', () => {
   const plan = (id: string, updatedAt: number, extra: Partial<SavedScan> = {}): SavedScan =>
     ({
       id,
@@ -599,7 +460,7 @@ describe('3. l’écran du plan et la bibliothèque', () => {
 });
 
 /* ------------------------------------------------------------------------ */
-describe('4. le lancement lit plans et réglages d’un seul appel', () => {
+describe('3. le lancement lit plans et réglages d’un seul appel', () => {
   const INDEX = 'roomscanner.index.v2';
   const cle = (id: string) => `roomscanner.scan.v2.${id}`;
   const REGLAGES = [

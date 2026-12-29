@@ -464,7 +464,6 @@ describe('les pannes montrées vont au journal, avec la vraie cause', () => {
     const ecrans = [
       'src/screens/ExportScreen.tsx',
       'src/screens/ResultScreen.tsx',
-      'src/screens/DevisScreen.tsx',
       'src/screens/PaywallScreen.tsx',
       'src/screens/ProfilScreen.tsx',
       'src/screens/SignInScreen.tsx',

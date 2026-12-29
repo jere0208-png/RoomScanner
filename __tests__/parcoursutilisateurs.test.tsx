@@ -290,10 +290,6 @@ describe('les petits pièges (Marie, Nadia, Sophie, Karim)', () => {
     expect(feuille).toContain('Image du plan');
   });
 
-  it('la pastille du devis porte le mot « Devis »', () => {
-    expect(lire('src', 'components', 'DevisPastille.tsx')).toMatch(/Devis \$\{prixCourt\(total\)\}/);
-  });
-
   it('la tuile de lecture dit qu’elle prend un PDF', () => {
     // « … de l'architecte » se coupait sur la tuile (revue de lisibilité) :
     // le PDF reste dit, plus court.

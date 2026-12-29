@@ -59,7 +59,7 @@ it('le fondu grandit d’un rien au lieu de glisser', () => {
 
 it('dans l’app : les pages poussées, l’accueil et le plan fondus, la caméra et le scan à l’image même', () => {
   const app = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8');
-  for (const page of ['profil', 'confidentialite', 'library', 'export', 'devis', 'magasin', 'gamme']) {
+  for (const page of ['profil', 'confidentialite', 'library', 'export']) {
     expect(app).toMatch(new RegExp(`screen === '${page}' && \\(\\s*<Scene entree="poussee"`));
   }
   for (const page of ['home', 'result']) {

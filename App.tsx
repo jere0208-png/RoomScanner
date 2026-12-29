@@ -8,7 +8,6 @@ import { ResultScreen } from './src/screens/ResultScreen';
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { DiagnosticPlanScreen } from './src/screens/DiagnosticPlanScreen';
 import { ExportScreen } from './src/screens/ExportScreen';
-import { DevisScreen } from './src/screens/DevisScreen';
 import { CameraScreen } from './src/screens/CameraScreen';
 import { SignInScreen } from './src/screens/SignInScreen';
 import { ProfilScreen } from './src/screens/ProfilScreen';
@@ -16,9 +15,6 @@ import { ConfidentialiteScreen } from './src/screens/ConfidentialiteScreen';
 import { LecturePlanScreen } from './src/screens/LecturePlanScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
 import { EcranChargement } from './src/components/EcranChargement';
-import { MagasinScreen } from './src/screens/MagasinScreen';
-import { GammeScreen } from './src/screens/GammeScreen';
-import { reprendreLesTarifs } from './src/net/tarifs';
 import { SurprisePro } from './src/components/SurprisePro';
 import { AlerteHote } from './src/components/AlerteHote';
 import { AstuceHote } from './src/components/AstuceHote';
@@ -137,19 +133,6 @@ function Application() {
       .charger()
       .then(() => useNotifications.getState().rafraichir())
       .catch(() => {});
-    /*
-      LES PRIX GARDÉS REPRENNENT LEUR PLACE AU LANCEMENT.
-
-      Sans réseau, et sans ouvrir le devis. La pastille du plan annonce un
-      total avant même qu'on ait demandé le prix : si elle chiffrait aux prix
-      embarqués pendant que le devis chiffre au dernier catalogue reçu, les
-      deux se contrediraient — et c'est toujours celui qu'on n'a pas relu qui
-      part au client.
-    */
-    reprendreLesTarifs().catch(() => {
-      // Rien de gardé, ou stockage illisible : les prix embarqués chiffrent,
-      // comme ils l'ont toujours fait.
-    });
   }, [
     loadSaves,
     chargerCompte,
@@ -442,21 +425,6 @@ function Application() {
       {screen === 'export' && (
         <Scene entree="poussee">
           <ExportScreen />
-        </Scene>
-      )}
-      {screen === 'devis' && (
-        <Scene entree="poussee">
-          <DevisScreen />
-        </Scene>
-      )}
-      {screen === 'magasin' && (
-        <Scene entree="poussee">
-          <MagasinScreen />
-        </Scene>
-      )}
-      {screen === 'gamme' && (
-        <Scene entree="poussee">
-          <GammeScreen />
         </Scene>
       )}
       {screen === 'camera' && <CameraScreen />}

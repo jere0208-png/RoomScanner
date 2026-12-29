@@ -105,7 +105,7 @@ export interface ElecPlan {
 
 /**
  * Sans tableau posé, on ne sait pas d'où part le câble : on ne devine pas,
- * on s'abstient, et le devis garde son estimation forfaitaire.
+ * on s'abstient, et le bordereau garde son estimation forfaitaire.
  */
 export function planRoutes(
   walls: WallSeg[],
