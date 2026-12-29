@@ -23,6 +23,7 @@
  */
 import type { Pt, RoomPart, WallSeg } from './floorplan';
 import { epaisseurDe, hauteurDeLaPiece, solDesMurs } from './floorplan';
+import { plansDansLaPiece, type PlansDuMur } from './nfc15100';
 
 /** Les hypothèses du calcul — dites à l'écran, sous les chiffres. */
 export interface HypothesesTravaux {
@@ -126,21 +127,22 @@ export const HAUTEUR_CREDENCE = 0.6;
 /**
  * La longueur de plan de travail le long des murs d'une pièce (m) : les
  * portions de chaque mur, réunies quand elles se chevauchent (le plan et
- * l'évier qu'il porte ne comptent qu'une fois).
+ * l'évier qu'il porte ne comptent qu'une fois). Les plans de CETTE pièce : un
+ * meuble vasque dos à la chambre faisait carreler la chambre aussi.
  */
 export function longueurDeCredence(
-  part: { walls: { id: string }[] },
-  plans: Map<string, { plans: { from: number; to: number }[] }>,
+  part: { walls: { id: string }[]; surface?: { pts: Pt[] } | null },
+  plans: Map<string, Pick<PlansDuMur, 'plans' | 'dos'>>,
 ): number {
   let total = 0;
   for (const w of part.walls) {
-    const p = plans.get(w.id)?.plans ?? [];
-    const tries = [...p].sort((a, b) => a.from - b.from);
-    let fin = -Infinity;
-    for (const x of tries) {
-      const debut = Math.max(x.from, fin);
-      if (x.to > debut) total += x.to - debut;
-      fin = Math.max(fin, x.to);
+    for (const face of plansDansLaPiece(plans.get(w.id), part.surface?.pts)) {
+      let fin = -Infinity;
+      for (const x of [...face].sort((a, b) => a.from - b.from)) {
+        const debut = Math.max(x.from, fin);
+        if (x.to > debut) total += x.to - debut;
+        fin = Math.max(fin, x.to);
+      }
     }
   }
   return total;

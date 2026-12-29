@@ -13,7 +13,7 @@
  * mieux vaut taire l'orientation qu'en inventer une.
  */
 import { FIXTURES, USAGES, type Fixture } from './electrical';
-import { socleFaceAuPlan, type Worktop } from './nfc15100';
+import { plansDevant, socleFaceAuPlan, type PlansDuMur } from './nfc15100';
 import { perpOf, roomOf, segLength, type Pt, type WallSeg } from './floorplan';
 
 /** Les huit aires de vent, dans l'ordre des bearings croissants. */
@@ -149,13 +149,13 @@ function qualite(f: Fixture, plans?: PlansParMur): string {
       « haute ».
     */
     if (!plans) return ' plan de travail';
-    const m = plans.get(f.wallId);
+    const m = plansDevant(plans.get(f.wallId), f.side);
     return m && socleFaceAuPlan(m.x(f), f.height, m.plans) === 'plan' ? ' plan de travail' : ' haute';
   }
   return '';
 }
 
-type PlansParMur = Map<string, { x: (f: { along: number }) => number; plans: Worktop[] }>;
+type PlansParMur = Map<string, PlansDuMur>;
 
 export interface DeviceName {
   /** « Prise plinthe 2 » — le nom qu'on lit sur le schéma. */
