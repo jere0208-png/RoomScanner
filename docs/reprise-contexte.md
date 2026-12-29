@@ -183,10 +183,11 @@ tuile. Le serveur garde `lecture-plan.php` tant que d'anciennes versions
 tournent. Ne pas la remettre.
 
 **L'ACCUEIL suit un modèle choisi par le patron** (maquette jointe le
-29/12/2026) et réglé au point près dessus : `mesuresDeLAccueil`,
-`corpsDuTitre`, `TEINTES_TUILES`, `IconeAccueil`. Quatre tuiles égales, icône
-au trait dans un rond, un nom ; recherche ; barre noire pour la suite la plus
-probable. Ni sous-titre, ni logo, ni liste de plans : ne rien y ajouter sans sa
+29/12/2026), puis réduit d'un cinquième à sa demande (« trop zoomés ») : les
+proportions sont celles du modèle, l'échelle est la sienne, ne plus y toucher.
+`mesuresDeLAccueil`, `corpsDuTitre`, `TEINTES_TUILES`, `IconeAccueil`. Quatre
+tuiles égales, icône au trait dans un rond, un nom ; recherche ; « Visiter » et
+« Meubler » ; barre noire pour la suite la plus probable. Ni sous-titre, ni logo, ni liste de plans : ne rien y ajouter sans sa
 demande. La barre du haut (cloche, compte) est la sienne, inchangée.
 
 ## Repères posés, à connaître avant de toucher au plan
