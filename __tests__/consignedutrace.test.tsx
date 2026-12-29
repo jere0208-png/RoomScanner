@@ -35,7 +35,7 @@ it('la consigne a sa ligne : aucun geste ne partage la sienne', () => {
     t = TestRenderer.create(
       <TraceMursBar
         coins={0} aimant epaisseur={0.14} styles={styles} palette={light}
-        onCote={rien} onAnnulerCoin={rien} onFermer={rien} onTerminer={rien} onAimant={rien} onEpaisseur={rien}
+        onCote={rien} onFermer={rien} onAimant={rien} onEpaisseur={rien}
       />,
     );
   });

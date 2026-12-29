@@ -281,6 +281,7 @@ describe('le doigt vise juste sur un plan tourné', () => {
   it.each(ANGLES)('murs de biais de %i° : le coin tracé et le meuble lâché tombent là où l’œil voit le coin', (deg) => {
     for (const vue of vues(mursTournes(deg))) {
       const recu: Visee[] = [];
+      let justes = 0;
       let viseur: ViseurPlan | null = null;
       const { t, murs, hote, coins } = monter(deg, {
         vueInitiale: vue,
@@ -297,12 +298,17 @@ describe('le doigt vise juste sur un plan tourné', () => {
         act(() => hote().props.onTouchStart(e));
         act(() => calque().props.onPressOut(e));
         const { p } = recu[recu.length - 1];
+        // Un coin sorti de la vue, ou sous l'en-tête, ne se touche pas : la
+        // visée s'arrête au bord.
+        if (q.x < 0 || q.x > CADRE.w || q.y < MARGES.haut || q.y > CADRE.h - MARGES.bas) return;
+        justes++;
         expect(Math.hypot(p.x - murs[i].a.x, p.z - murs[i].a.z)).toBeLessThan(0.011);
         // Le meuble du catalogue, lâché par la même conversion. (Hors du cadre, il ne se pose pas.)
         const pose = viseur!.viser({ x: q.x + ORIGINE.x, y: q.y + ORIGINE.y }, { ...ORIGINE, ...CADRE });
         if (pose) expect(Math.hypot(pose.x - murs[i].a.x, pose.z - murs[i].a.z)).toBeLessThan(0.011);
       });
       expect(recu).toHaveLength(4);
+      expect(justes).toBeGreaterThan(0);
       act(() => t.unmount());
       arbre = null;
     }

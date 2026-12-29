@@ -141,8 +141,14 @@ export function RetourGlisse({
   onRetour,
   children,
   style,
+  actif = true,
 }: {
   onRetour: () => void;
+  /**
+   * Éteint pendant qu'on trace des murs : un trait parti du bord gauche
+   * faisait sortir du plan. La flèche Retour, elle, reste.
+   */
+  actif?: boolean;
   /** Le contenu de l'écran : il vit DANS le geste, jamais sous une bande. */
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -151,6 +157,8 @@ export function RetourGlisse({
   // appelle toujours le retour du jour.
   const vif = useRef(onRetour);
   vif.current = onRetour;
+  const actifVif = useRef(actif);
+  actifVif.current = actif;
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -163,7 +171,7 @@ export function RetourGlisse({
         // ... mais on reprend le geste en route, comme le système.
         onMoveShouldSetPanResponderCapture: (e, g) => {
           const x0 = departDuDoigt(e);
-          return x0 !== null && partDuBord(x0, g.dx, g.dy, g.numberActiveTouches);
+          return actifVif.current && x0 !== null && partDuBord(x0, g.dx, g.dy, g.numberActiveTouches);
         },
         onPanResponderTerminationRequest: () => false,
         onPanResponderRelease: (_e, g) => {

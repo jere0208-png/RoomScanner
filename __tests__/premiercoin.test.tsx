@@ -26,7 +26,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 import type { Pt } from '../src/geometry/floorplan';
-import { LEVEE_DU_RETICULE, type Visee } from '../src/geometry/traceMurs';
+import type { DepartDuMur, Visee } from '../src/geometry/traceMurs';
 
 type Px = { x: number; y: number };
 const BANDEAU: Px = { x: 12, y: 162 };
@@ -112,7 +112,7 @@ describe('tracer des murs, cadre sous un bandeau', () => {
     memePoint(recu[0].p, sousLeDoigt(m.t, { x: 200, y: 300 }, plusHaut));
   });
 
-  it('… et un doigt qui tremble de deux points ne lève pas le réticule', () => {
+  it('… et un doigt qui tremble de deux points pose un coin, pas un mur', () => {
     const recu: Visee[] = [];
     const m = tracer(recu);
     const plusHaut = { x: 12, y: 40 };
@@ -123,11 +123,18 @@ describe('tracer des murs, cadre sous un bandeau', () => {
     memePoint(recu[0].p, sousLeDoigt(m.t, { x: 201, y: 301 }, plusHaut));
   });
 
-  it('un vrai glissé le lève toujours, et le coin tombe sous le réticule', () => {
-    const recu: Visee[] = [];
-    const m = tracer(recu);
-    m.doigt('Tracer un mur', { x: 150, y: 380 }, { x: 170, y: 390 }, { x: 200, y: 400 });
-    memePoint(recu[0].p, sousLeDoigt(m.t, { x: 200, y: 400 - LEVEE_DU_RETICULE }, BANDEAU));
+  it('un vrai glissé tire un mur, ses deux bouts sous le doigt', () => {
+    const recu: { v: Visee; depart?: DepartDuMur }[] = [];
+    const m = monter({ traceMurs: { coins: [], aimant: false }, onTraceCoin: (v, depart) => recu.push({ v, depart }) });
+    const plusHaut = { x: 12, y: 40 };
+    // Le cadre a bougé depuis sa mise en page : le départ se relit aussi.
+    m.deplacer(plusHaut);
+    m.doigt('Tracer un mur', { x: 150, y: 300 }, { x: 170, y: 310 }, { x: 200, y: 340 });
+    expect(recu).toHaveLength(1);
+    const depart = recu[0].depart!;
+    expect(depart.de).toBe('neuf');
+    if (depart.de === 'neuf') memePoint(depart.p, sousLeDoigt(m.t, { x: 150, y: 300 }, plusHaut));
+    memePoint(recu[0].v.p, sousLeDoigt(m.t, { x: 200, y: 340 }, plusHaut));
   });
 });
 

@@ -75,7 +75,8 @@ import { CeilingBar } from '../components/CeilingBar';
 import { ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
 import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
-import { pointALaLongueur, type Accroche, type Visee } from '../geometry/traceMurs';
+import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
+import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
@@ -633,6 +634,10 @@ export function ResultScreen() {
    * rangée des niveaux, posée au-dessus, qui cachait un coin de la maison.
    */
   const aPlusieursNiveaux = niveaux.length > 1;
+  // La carte du tracé monte plus haut que la ligne de vue, et davantage en
+  // gros texte : mesurée, pour qu'aucun coin ne se pose dessous.
+  const [carteDuTrace, setCarteDuTrace] = useState(0);
+  const basDuTrace = carteDuTrace > 0 ? ligneOutils + carteDuTrace + 8 : 0;
   const margesDuPlan = useMemo(
     () => ({ haut: basTete + 10, bas: ligneHaute + (aPlusieursNiveaux ? H_VERRE + ECART_DOCK : 0) }),
     [basTete, ligneHaute, aPlusieursNiveaux],
@@ -1272,6 +1277,8 @@ export function ResultScreen() {
   );
   const traceRef = useRef(trace);
   traceRef.current = trace;
+  /** Les gestes du tracé, pour « Annuler » et « Refaire » : voir `filDuTrace`. */
+  const filDuTrace = useRef(creerFilDuTrace()).current;
   /*
     LA POSE TOUCHÉE, en attente de ses cotes — voir `MurNeufSheet`. Et le
     mur que donneraient les cotes tapées, dessiné derrière la feuille.
@@ -1701,14 +1708,16 @@ export function ResultScreen() {
     setSelectedObjectId(null);
     setSelectedRoomId(null);
     setPosesMur(null);
+    filDuTrace.vider();
     setTrace({ coins: [], accroches: [], aimant: true, epaisseur: WALL_T });
     haptic('leger');
-  }, [setTrace]);
+  }, [filDuTrace, setTrace]);
   /** Sortir du mode : rien n'est perdu, ce qui est tracé se pose. */
   const terminerLeTrace = useCallback(() => {
     poserLeTraceCourant(false);
+    filDuTrace.vider();
     setTrace(null);
-  }, [poserLeTraceCourant, setTrace]);
+  }, [filDuTrace, poserLeTraceCourant, setTrace]);
   /*
     RIEN N'EST PERDU EN SORTANT — on quitte l'édition, on change de vue, on
     quitte l'écran : ce qui est tracé se pose tel quel (un mur par pan).
@@ -1719,10 +1728,13 @@ export function ResultScreen() {
   // Déjà posé par le rangement, il n'y a plus rien ici : le magasin le sait,
   // `traceRef` non — l'écran se démonte sans s'être redessiné.
   useEffect(() => () => useScanStore.getState().poserLeTraceEnCours(), []);
+  /** Un coin de plus au bout du tracé ; il le ferme, ou le pose, s'il touche ce qu'il faut. */
   const ajouterUnCoin = useCallback(
     (p: Pt, accroche: Accroche) => {
-      const t = traceRef.current;
+      // Relu au magasin : un geste peut venir d'y ranger le départ du mur.
+      const t = useScanStore.getState().traceEnCours;
       if (!t) return;
+      traceRef.current = t;
       if (accroche === 'premier') {
         if (poserLeTraceCourant(true)) setTrace({ ...t, coins: [], accroches: [] });
         return;
@@ -1733,8 +1745,8 @@ export function ResultScreen() {
       /*
         UN MUR QUI ARRIVE SUR LE PLAN EST FINI — une cloison de mur à mur, un
         retour de mur, une pièce accolée qu'on referme sur un coin existant :
-        le tracé se pose dès qu'il touche le plan, et l'on peut en tracer un
-        autre aussitôt.
+        le tracé se pose dès qu'il touche le plan (ou l'un de ses propres
+        murs), et l'on peut en tracer un autre aussitôt.
       */
       if (t.coins.length >= 1 && (accroche === 'coin' || accroche === 'mur')) {
         traceRef.current = suite;
@@ -1746,6 +1758,26 @@ export function ResultScreen() {
       haptic('leger');
     },
     [poserLeTraceCourant, setTrace],
+  );
+  /**
+   * CE QUE LE DOIGT VIENT DE POSER : un coin, ou un mur tiré (`depart`). Un
+   * mur tiré d'ailleurs que du tracé en est un autre : celui d'avant se pose.
+   */
+  const poserDuDoigt = useCallback(
+    (v: Visee, depart?: DepartDuMur) =>
+      filDuTrace.jouer(() => {
+        const t = useScanStore.getState().traceEnCours;
+        if (!t) return;
+        if (depart?.de === 'premier') {
+          setTrace({ ...t, coins: [...t.coins].reverse(), accroches: [...t.accroches].reverse() });
+        } else if (depart?.de === 'neuf') {
+          traceRef.current = t;
+          poserLeTraceCourant(false);
+          setTrace({ ...t, coins: [depart.p], accroches: [depart.accroche] });
+        }
+        ajouterUnCoin(v.p, v.accroche);
+      }),
+    [ajouterUnCoin, filDuTrace, poserLeTraceCourant, setTrace],
   );
   const taperUneCote = useCallback(() => {
     const t = traceRef.current;
@@ -1782,13 +1814,13 @@ export function ResultScreen() {
             const a = cour.coins[cour.coins.length - 2];
             const b = cour.coins[cour.coins.length - 1];
             const p = pointALaLongueur([a], L + nu(a, b), b, cadre);
-            if (p) setTrace({ ...cour, coins: [...cour.coins.slice(0, -1), p] });
+            if (p) filDuTrace.jouer(() => setTrace({ ...cour, coins: [...cour.coins.slice(0, -1), p] }));
             return;
           }
           const de = cour.coins[cour.coins.length - 1];
           const q = pointALaLongueur(cour.coins, L, null, cadre);
           const p = q && pointALaLongueur(cour.coins, L + nu(de, q), null, cadre);
-          if (p) ajouterUnCoin(p, null);
+          if (p) filDuTrace.jouer(() => ajouterUnCoin(p, null));
         },
       });
     if (t.coins.length === 1) {
@@ -1802,7 +1834,7 @@ export function ResultScreen() {
         { label: 'Corriger le dernier mur…', onPress: () => demander(true) },
       ],
     });
-  }, [ajouterUnCoin, setTrace]);
+  }, [ajouterUnCoin, filDuTrace, setTrace]);
   // Catalogue de mobilier : ouvert par le « + » posé à côté du calque meubles.
   const [catalogue, setCatalogue] = useState(false);
   /*
@@ -4081,6 +4113,9 @@ export function ResultScreen() {
   };
 
   const toggleEdit = () => {
+    // L'outil se range d'abord, l'édition ensuite : deux « Terminer » côte à
+    // côte — un dans la barre du tracé, un ici — faisaient deux choses.
+    if (traceRef.current) return terminerLeTrace();
     // Sortir d'un mode, c'est abandonner ce qu'on y avait commencé.
     seulGeste();
     setEditMode((e) => {
@@ -4361,14 +4396,21 @@ export function ResultScreen() {
     setExplorant(true);
   };
   const retours = {
-    peutAnnuler: canUndo,
-    peutRefaire: canRedo,
-    // « Annuler » dit ce qu'il vient de défaire : voir `direLeRetour`.
+    peutAnnuler: canUndo || !!trace?.coins.length,
+    peutRefaire: canRedo || (!!trace && filDuTrace.peutRefaire()),
+    // « Annuler » dit ce qu'il vient de défaire : voir `direLeRetour`. Un
+    // geste du tracé se voit sous le doigt : il ne se dit pas.
     onAnnuler: () => {
+      if (trace && filDuTrace.annuler()) {
+        // « Pièce tracée : 10,69 m² » ne vaut plus.
+        if (useAstuce.getState().courante?.famille === 'trace') useAstuce.getState().fermer();
+        return;
+      }
       undo();
       direLeRetour('annule', cleDuDernierRetour());
     },
     onRefaire: () => {
+      if (trace && filDuTrace.refaire()) return;
       redo();
       direLeRetour('retabli', cleDuDernierRetour());
     },
@@ -4720,8 +4762,29 @@ export function ResultScreen() {
     ouvrirApres(() => setAjoutPiece(true));
   };
 
-  const menuDuScan = () =>
+  /*
+    PRENDRE AUTRE CHOSE EN PLEIN TRACÉ — l'outil d'avant se range d'abord, et
+    ce qui est tracé devient des murs. « Ajouter un mur » en posait un second
+    au milieu du plan, le tracé toujours en main dessous ; et un export
+    partait sans les murs qu'on avait sous les yeux.
+  */
+  const rangerLeTrait = () => {
+    const t = traceRef.current;
+    if (t && (t.coins.length > 1 || walls.length > 0)) terminerLeTrace();
+  };
+  const ouvrirLeMenu = (menu: ActionData) =>
     setMenu({
+      ...menu,
+      actions: menu.actions.map((a) => ({
+        ...a,
+        onPress: () => {
+          rangerLeTrait();
+          a.onPress();
+        },
+      })),
+    });
+  const menuDuScan = () =>
+    ouvrirLeMenu({
                 title: scanName,
                 // Chaque aide tient SA ligne : quarante-cinq signes au plus,
                 // à 375 de large. Au-delà, c'est la fin qui se coupe, et la
@@ -4935,7 +4998,7 @@ export function ResultScreen() {
                     section: 'Ajouter',
                     label: 'Tracer des murs',
                     icon: 'murer' as const,
-                    hint: 'Coin après coin, ou d’un mur à l’autre.',
+                    hint: 'Au doigt, un mur après l’autre.',
                     onPress: commencerLeTrace,
                   },
                   {
@@ -4944,6 +5007,8 @@ export function ResultScreen() {
                     icon: 'regle' as const,
                     hint: 'Aux cotes. En T : un mur, puis « Cloison ».',
                     onPress: () => {
+                      // Relus au magasin : un tracé vient peut-être de s'y poser.
+                      const murs = useScanStore.getState().walls.filter((w) => niveauDe(w) === niveauCourant);
                       /*
                         IL NAÎT ACCROCHÉ, PAS AU MILIEU DU SÉJOUR.
 
@@ -4973,7 +5038,7 @@ export function ResultScreen() {
                       */
                       // Un mur déjà choisi offre aussi ses deux poses en T.
                       const choix = [
-                        ...posesDeMur(walls, 1),
+                        ...posesDeMur(murs, 1),
                         ...(selectedWall ? posesEnT(selectedWall) : []),
                       ];
                       setEditMode(true);
@@ -4983,8 +5048,8 @@ export function ResultScreen() {
                         haptic('leger');
                         return;
                       }
-                      const xs = walls.flatMap((w) => [w.a.x, w.b.x]);
-                      const zs = walls.flatMap((w) => [w.a.z, w.b.z]);
+                      const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
+                      const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
                       const cx = xs.length
                         ? (Math.min(...xs) + Math.max(...xs)) / 2
                         : 0;
@@ -5125,7 +5190,7 @@ export function ResultScreen() {
       enveloppe, il répond sur toute la hauteur — et sans manger un seul
       point du plan, puisqu'il ne prend le geste qu'en cours de route.
     */
-    <RetourGlisse onRetour={sortirDuPlan} style={styles.ecran}>
+    <RetourGlisse onRetour={sortirDuPlan} style={styles.ecran} actif={!trace}>
       {/*
         UNE SEULE LIGNE, POSÉE SUR LE PLAN — demande du patron : « la partie
         haute semble prendre trop de place alors que le plus important reste
@@ -5223,7 +5288,10 @@ export function ResultScreen() {
               // relevé « senior » que l'entrée du menu.
               accessibilityLabel="Exporter ou imprimer le plan"
               hitSlop={{ top: 8, bottom: 8 }}
-              onPress={() => setExporting(true)}>
+              onPress={() => {
+                rangerLeTrait();
+                setExporting(true);
+              }}>
               <Svg width={20} height={20} viewBox="0 0 24 24">
                 <Trace d={SOLAIRES.partage} fill={teinte.blue} fillRule="evenodd" />
               </Svg>
@@ -5281,8 +5349,8 @@ export function ResultScreen() {
             pleinCadre={capturing}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
-            traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant } : null}
-            onTraceCoin={(v: Visee) => ajouterUnCoin(v.p, v.accroche)}
+            traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant, bas: basDuTrace } : null}
+            onTraceCoin={poserDuDoigt}
             onPose={(id) => {
               const pose = posesMur?.find((x) => x.id === id);
               if (!pose) return;
@@ -6478,16 +6546,15 @@ export function ResultScreen() {
             coins={trace.coins.length}
             aimant={trace.aimant}
             epaisseur={trace.epaisseur}
+            onHauteur={setCarteDuTrace}
             styles={stylesBarres}
             palette={teinte}
             onCote={taperUneCote}
-            onAnnulerCoin={() =>
-              setTrace((t) => (t ? { ...t, coins: t.coins.slice(0, -1), accroches: t.accroches.slice(0, -1) } : t))
+            onFermer={() =>
+              filDuTrace.jouer(() => {
+                if (poserLeTraceCourant(true)) setTrace((t) => (t ? { ...t, coins: [], accroches: [] } : t));
+              })
             }
-            onFermer={() => {
-              if (poserLeTraceCourant(true)) setTrace((t) => (t ? { ...t, coins: [], accroches: [] } : t));
-            }}
-            onTerminer={terminerLeTrace}
             onAimant={() => setTrace((t) => (t ? { ...t, aimant: !t.aimant } : t))}
             onEpaisseur={() =>
               setMenu({

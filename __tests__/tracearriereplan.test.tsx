@@ -112,9 +112,9 @@ describe('celui qui revient d’un appel', () => {
     expect(st().walls).toHaveLength(0);
     expect(calque(t).props.coins).toEqual(L);
     poser(t, { x: 0, z: 3 });
-    act(() => bouton(t, 'Annuler le dernier coin').props.onPress());
+    act(() => bouton(t, 'Annuler').props.onPress());
     expect(calque(t).props.coins).toEqual(L);
-    act(() => bouton(t, 'Terminer le tracé').props.onPress());
+    act(() => bouton(t, 'Terminer').props.onPress());
     expect(st().walls).toHaveLength(2);
   });
 });
@@ -190,7 +190,7 @@ it('le tracé fini, ses coins quittent le brouillon', () => {
   const t = tracer();
   act(() => brouillonAuDepart());
   expect(JSON.parse(mockDisque.get(BROUILLON)!).trace.coins).toHaveLength(3);
-  act(() => bouton(t, 'Terminer le tracé').props.onPress());
+  act(() => bouton(t, 'Terminer').props.onPress());
   act(() => brouillonAuDepart());
   const b = JSON.parse(mockDisque.get(BROUILLON)!);
   expect(b.trace).toBeUndefined();

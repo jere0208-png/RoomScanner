@@ -111,7 +111,6 @@ Restes connus du tour 1 :
 - « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
 - Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
-- Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
 - Départ dédié quand une bouche de VMC est posée ? La norme veut 1,5 mm² sous 2 A pour une VMC individuelle, rien en collectif : le plan ne sait pas laquelle c'est.
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
@@ -212,3 +211,10 @@ Règles communes, tenues par les bancs `memesmots`, `memescroix`, `entetecommun`
 
 Au patron : « Décorer » depuis la 2D laisse en 3D ; le « + » de « Mes plans » crée un dossier ; deux icônes pour exporter
 (flèche à l'accueil, partage sur le plan). Reste : `ExistantSheet` (tableau existant) n'est pas encore dans la feuille commune.
+## Tour 4, « Dessiner » (29/12)
+
+Tranché par le patron (« des erreurs si on glisse le doigt et qu'on lâche ») : un glissé tire un mur, un appui pose un
+coin. Le motif et la règle sont dans le README, « Il est revenu, coin après coin, puis au glissé ». À NE PAS REFAIRE :
+le réticule levé au-dessus du doigt (murs de travers) ; « Annuler » et « Terminer » dans la carte du tracé (déjà à
+droite). À voir sur iPhone : la loupe (netteté, fluidité), un second doigt posé sans bouger, un mur parti du bord
+gauche, un appel reçu pendant un tracé.

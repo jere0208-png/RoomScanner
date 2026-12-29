@@ -42,8 +42,7 @@ export function PlanViergePage({
         Plan vierge
       </Text>
       <Text style={s.phrase}>
-        Tracez les murs coin après coin, ou choisissez une première pièce : vous ajusterez ses cotes au doigt, ou
-        tapez-les avec « Sur mesure ».
+        Tracez les murs au doigt, ou partez d’une pièce toute faite.
       </Text>
       {onTracer && (
         <TouchableOpacity
@@ -52,7 +51,7 @@ export function PlanViergePage({
           accessibilityLabel="Tracer les murs au doigt"
           onPress={onTracer}>
           <Text style={s.tracerTitre}>Tracer les murs au doigt</Text>
-          <Text style={s.tracerAide}>Coin après coin, avec l’équerre et les cotes. Touchez le premier coin pour fermer.</Text>
+          <Text style={s.tracerAide}>Glissez le doigt, le mur se pose droit.</Text>
         </TouchableOpacity>
       )}
       <View style={s.grille}>
