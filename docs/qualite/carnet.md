@@ -27,24 +27,11 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
   8. « Annuler » puis le même geste en moins de 0,8 s : fusion fautive (`lastKey`).
   9. À vérifier : un plan sans liste `walls`, ou avec un appareil inconnu, fait tomber l'écran.
 
-- Simplicité, rapport reçu, À CONTREDIRE :
-  1. Le nom automatique « T4 » ne suit pas quand on nomme les pièces, jusque sur le PDF (`scanStore.ts` `setRoomName`, `defaultName`).
-  2. Accueil : « il y a 3 jours » toujours coupé, en fin d'une ligne trop longue (`HomeScreen.tsx` ~933).
-  3. « Où poser ? » demandé alors qu'une pièce est choisie (`ResultScreen.tsx` `placeObject` ignore `targetRoomId`).
-  4. « Scinder la pièce » (menu du nom) coupe au milieu sans rien demander, quand « Couper » (bandeau) ouvre ses réglages (`ResultScreen.tsx` ~3589).
-  5. « N pièces n'ont pas de nom → Au plan » : aucune pièce désignée, et des numéros qui ne sont pas ceux du plan (`ExportScreen.tsx` ~1627, `avantEnvoi.ts` ~55).
-
-- Documents, rapport reçu, À CONTREDIRE :
-  1. Maison à étage : la liste du matériel (PDF et CSV) de l'étage commande un second tableau, sans dire le niveau (`ResultScreen.tsx` ~2085, 2124, 2143 ; `pdf.ts` ~8659, 8744, 9191).
-  2. DXF d'un scan à trame tournée : la surface s'imprime sur le nom de la pièce (`dxf.ts` ~444, décalage avant `tourner`).
-  3. Devis : la page à signer, quand elle est seule, ne porte aucun montant (`pdf.ts` ~9172).
-  4. Liste du matériel : « appareil sanitaire que l'app ne connaît pas » alors que la douche est dessinée (`volumes` pas transmis à `materialList`).
-  5. Studio : la légende recouvre la cote du bas (`pdf.ts` ~2740, 4989).
-  6. Studio : la 3D de la page de garde est rognée (`pdf.ts` ~9490, zoom fixe).
-  7. Plan chargé : repère de porte imprimé sur le nom d'un petit WC (`pdf.ts` ~3361, 3800).
-  8. Devis : adresse du client coupée avant la ville (`pdf.ts` ~8920).
-  9. Noms longs coupés ou collés : garde, métré, liste d'achats, liste du matériel (`pdf.ts` ~9391, 5541, 5849, 8393).
-  10. « Cellier / arrière-cuisine » contrôlé comme une cuisine (`nfc15100.ts` ~87). Et « 1 conducteurs » (`conduits.ts` ~676).
+- Documents et simplicité, contredits, EN CORRECTION :
+  - lot `documents` (`pdf.ts`, `dxf.ts`, `HomeScreen.tsx`, `avantEnvoi.ts`) : total au-dessus des signatures seules, adresse entière au devis, noms longs, légende et vue 3D des petits logements, surface du DXF tourné, date lisible à l'accueil, vrais noms des pièces sans nom.
+  - lot `electricite`, en plus : la liste du matériel couvre toute la maison, par la même fonction que le devis (un seul tableau) ; « Scinder » devient « Couper » avec ses réglages ; arrière-cuisine.
+  - lot `travail`, en plus : le nom automatique (« T4 ») suit les pièces qu'on nomme.
+- Vu, sans correctif : sur un plan très chargé au 1:75, le repère d'une porte s'imprime sur le nom d'un WC de 1,2 m² (essai de pénalité sans effet).
 
 - Électricien, contredit, tout confirmé, EN CORRECTION (lot `electricite`) :
   1. Règles « par mur » qui ignorent le côté du mur : fausses alertes, socles de cuisine perdus, crédence comptée deux fois (`nfc15100.ts`, `naming.ts`, `travaux.ts`).
@@ -95,6 +82,7 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
   - départ dédié quand une bouche de VMC est posée ?
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
 - App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
+- « Où poser ? » alors qu'une pièce est choisie : en lecture, la pièce choisie ne se voit pas à l'écran. La montrer et y poser directement, ou garder la question ?
 - Meubles posés à la suite : le suivant va-t-il dans la pièce du précédent, sans redemander ?
 - En édition, toucher le nom d'une pièce ouvre deux menus superposés : garder le bandeau seul ?
 - Toucher une cote hors édition ne fait rien : afficher une astuce « Pour corriger une cote, passez en Édition » ?
@@ -115,7 +103,9 @@ La vague 1 (scan, plan 2D, 3D, novice, finitions, concurrence) est livrée.
 - Un étage scanné arrive d'équerre et dans le bon sens ; compléter cet étage le garde en place ; une gaine de 6 à 16 cm reste sur le plan.
 - L'écart réel entre les bouts de murs d'un relevé RoomPlan, et s'il rend de petits pans parasites dans les coins.
 
-## Démenti (ne pas resignaler)
+## Démenti
+
+- 29/12/2026 : « Au plan » qui ne désigne rien (le texte dit quoi toucher) ; titre du cartouche serré contre « FEUILLE » (déjà débattu). (ne pas resignaler)
 
 - Bouton « Pivoter » d'un meuble au bord du plan, en partie hors cadre : il répond, et la rangée suit le meuble par choix.
 - Meuble sur mesure en mètres (« 2,30 ») : le clavier de l'iPhone n'a pas de virgule dans ces champs.
