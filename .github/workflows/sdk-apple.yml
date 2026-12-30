@@ -56,6 +56,11 @@ jobs:
           echo "$F"
           grep -n -E -B3 'class RoomCapture|arSession|ARSession|func run|func stop|struct Configuration|isCoachingEnabled|enum CaptureError|case (exceed|worldTracking|deviceTooHot|invalid|device|internal)|didStartWith|didEndWith|didAdd|didChange|didUpdate|didRemove|func captureView|enum Instruction|enum Confidence|polygonCorners|Curve|isModelEnabled' "$F" || true
 
+          # Mal écrite, cette méthode ne serait jamais appelée, sans un mot du compilateur.
+          grep -q 'didStartWith configuration: RoomPlan.RoomCaptureSession.Configuration' "$F" \
+            && echo "::notice::didStartWith : la signature est la nôtre" || echo "::warning::didStartWith : signature à revoir"
+          grep -E 'arSession|func stop' "$F" | sort -u | while IFS= read -r l; do echo "::notice::${l}"; done
+
       - name: ARKit, le relief, la profondeur, la session
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
