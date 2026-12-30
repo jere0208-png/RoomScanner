@@ -532,10 +532,10 @@ export function BilanDuReleveCarte({
               <Icone nom="maison" taille={entre(k, 26, 32)} teinte="#FFFFFF" />
               <View style={base.flexe}>
                 <Text style={s.porteTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {GESTES.surLaTable}
+                  {GESTES.realiteAugmentee}
                 </Text>
                 <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  Réalité augmentée
+                  La maquette chez vous
                 </Text>
               </View>
             </Presse>

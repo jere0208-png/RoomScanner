@@ -105,6 +105,7 @@ const ICONS = {
   nouveau: SOLAIRES.plus,
   // L'export, nommé dans le menu du plan : le dessin de l'icône d'en-tête.
   partage: SOLAIRES.partage,
+  model: SOLAIRES.model,
 } satisfies { [cle: string]: string };
 
 export interface SheetAction {

@@ -45,8 +45,9 @@ describe('un geste porte le même nom sur tous les écrans', () => {
     expect(ou(/Envoyer le plan|`Envoyer \$\{dernier/)).toEqual([]);
   });
 
-  it('la réalité augmentée : « Sur la table », jamais « Chez moi »', () => {
-    expect(ou(/>\s*Chez moi\s*</)).toEqual([]);
+  it('la réalité augmentée porte son nom, ni « Chez moi » ni « Sur la table »', () => {
+    expect(GESTES.realiteAugmentee).toBe('Réalité augmentée');
+    expect(ou(/['"`>]\s*(Chez moi|Sur la table)\s*['"`<]/)).toEqual([]);
   });
 
   it('écrire au service client : « Poser une question », à l’accueil comme au profil', () => {

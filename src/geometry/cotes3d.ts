@@ -25,7 +25,7 @@
  * avec leurs moyens.
  */
 import { pointInPolygon } from './appearance';
-import { demiFacesDe, epaisseurDe, longueurCotee, segLength, type Pt, type RoomPart, type WallSeg } from './floorplan';
+import { demiFacesDe, epaisseurDe, longueurCotee, segLength, type Pt, type RoomPart, type WallQuad, type WallSeg } from './floorplan';
 
 export interface P3 {
   x: number;
@@ -63,7 +63,12 @@ export interface FacadeACoter {
   texte: string;
 }
 
-export function facadesACoter(walls: WallSeg[], parts: Pick<RoomPart, 'surface'>[]): FacadeACoter[] {
+/** `quads` : les murs tels que la maquette les dessine, façades épaissies ; sans eux, leur épaisseur relevée. */
+export function facadesACoter(
+  walls: WallSeg[],
+  parts: Pick<RoomPart, 'surface'>[],
+  quads?: Map<string, WallQuad>,
+): FacadeACoter[] {
   const contours = parts.map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3);
   if (contours.length === 0) return [];
   const dedans = (p: Pt) => contours.some((c) => pointInPolygon(p, c));
@@ -82,11 +87,17 @@ export function facadesACoter(walls: WallSeg[], parts: Pick<RoomPart, 'surface'>
     if (d1 === d2) continue;
     // Le nu extérieur : toute l'épaisseur dehors pour un mur relevé d'un côté.
     const f = demiFacesDe(walls, w);
+    const dehors = d1 ? { x: -n.x, z: -n.z } : n;
+    const q = quads?.get(w.id);
     facades.push({
       a: w.a,
       b: w.b,
-      dehors: d1 ? { x: -n.x, z: -n.z } : n,
-      nu: d1 ? f.moins : f.plus,
+      dehors,
+      nu: q
+        ? Math.max(...[q.a1, q.b1, q.a2, q.b2].map((p) => (p.x - w.a.x) * dehors.x + (p.z - w.a.z) * dehors.z))
+        : d1
+          ? f.moins
+          : f.plus,
       hauteur: w.height,
       // La cote du plan, au nu pour un mur dessiné (revues « Sophie » et « Karim »).
       texte: enMetres(longueurCotee(walls, w, parts as RoomPart[])),

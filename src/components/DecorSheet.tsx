@@ -325,7 +325,9 @@ export function DecorSheet({
   }, [meubles]);
 
   const st = useScanStore.getState;
-  const { height: hauteurEcran } = useWindowDimensions();
+  const { height: hauteurEcran, width: largeurEcran } = useWindowDimensions();
+  // Deux cartes et trois quarts : quelle que soit la largeur, la suivante dépasse. Tablette : une feuille de 560.
+  const carteMeuble = largeurEcran > 620 ? 112 : Math.round((largeurEcran - BORD - 16) / 2.75);
   // L'aperçu prend un bon quart de l'écran : on décore ce qu'on voit, et
   // tout le reste tient en dessous sans se marcher dessus.
   /** La plus grande hauteur prise par le corps, tous onglets confondus. */
@@ -1042,7 +1044,7 @@ export function DecorSheet({
                           accessibilityRole="button"
                           accessibilityLabel={nom}
                           accessibilityState={{ selected: pris }}
-                          style={[s.meubleCarte, pris && s.meubleCartePrise]}
+                          style={[s.meubleCarte, { width: carteMeuble }, pris && s.meubleCartePrise]}
                           onPress={() => {
                             haptic('leger');
                             setMeubleId(o.id);
@@ -1123,6 +1125,9 @@ export function DecorSheet({
   );
 }
 
+/** La marge de la feuille (`Sheet`), que les rangées défilantes traversent. */
+const BORD = 18;
+
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     tete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 48, flexShrink: 0 },
@@ -1142,8 +1147,9 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    pucesBande: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 10 },
-    puces: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
+    // Les rangées filent jusqu'aux bords de la fenêtre : coupées net à la marge, elles avaient l'air finies.
+    pucesBande: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 10, marginHorizontal: -BORD },
+    puces: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: BORD },
     puce: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1233,10 +1239,10 @@ const getStyles = themedStyles((c: Palette) =>
     tuileNom: { color: c.ink, fontSize: 13.5, fontWeight: '700', marginTop: 6 },
     tuileNomPris: { color: c.blue, fontWeight: '800' },
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
-    corps: { flexShrink: 1, minHeight: 140, marginTop: 4 },
+    corps: { flexShrink: 1, minHeight: 140, marginTop: 4, marginHorizontal: -BORD },
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
     feuille: { paddingBottom: 0 },
-    corpsFond: { paddingBottom: 52 },
+    corpsFond: { paddingBottom: 52, paddingHorizontal: BORD },
     ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
     section: {
       flexShrink: 1,
@@ -1293,10 +1299,10 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    meublesBande: { flexGrow: 0, flexShrink: 0, height: 120, marginTop: 12 },
-    meubles: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
+    // Jusqu'aux bords de la fenêtre : la carte coupée dit qu'il y en a d'autres.
+    meublesBande: { flexGrow: 0, flexShrink: 0, height: 120, marginTop: 12, marginHorizontal: -BORD },
+    meubles: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: BORD },
     meubleCarte: {
-      width: 112,
       height: 112,
       borderRadius: radius.md,
       backgroundColor: c.surfaceSunken,

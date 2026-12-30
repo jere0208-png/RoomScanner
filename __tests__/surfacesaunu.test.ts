@@ -148,7 +148,7 @@ describe('l’écran tape et lit au nu', () => {
   const editeur = readFileSync(join(__dirname, '..', 'src', 'components', 'FloorplanEditor.tsx'), 'utf8');
   it('les pièces ajoutées, « Cotes » et « Longueur du mur » passent leurs cotes au nu', () => {
     expect(ecran).toMatch(/addRoomLibre\(largeur, profondeur, nom, \{ auNu: true \}\)/);
-    expect(ecran).toMatch(/addRoomBox\(largeur, profondeur, nom, selectedWallId, \{ auNu: true \}\)/);
+    expect(ecran).toMatch(/addRoomBox\(largeur, profondeur, nom, murDAppui, \{ auNu: true \}\)/);
     expect(ecran).toMatch(/resizeRoom\(roomId, L, P, \{ auNu \}\)/);
     expect(ecran).toMatch(/setWallLength\(wallId, v, \{ auNu \}\)/);
   });

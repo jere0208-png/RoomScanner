@@ -320,7 +320,7 @@ describe('la maquette chez soi, en réalité augmentée', () => {
     const iso = lire('src/components/Iso3DView.tsx');
     expect(iso).toContain('annoncerLaMaquette(cleMaquette)');
     const ecran = lire('src/screens/ResultScreen.tsx');
-    expect(ecran).toContain('label="Réalité augmentée"');
+    expect(ecran).toContain("label: 'Voir en réalité augmentée'");
   });
 });
 

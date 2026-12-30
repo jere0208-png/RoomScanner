@@ -7731,6 +7731,62 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
 }
 
 /**
+ * LA PIÈCE PARTIE, LE MUR QU'ELLE AVAIT COUPÉ SE RECOLLE — contrôle du 30/12 :
+ * un WC accolé au bureau puis retiré laissait sa façade en deux morceaux,
+ * « 1,06 + 1,47 » au lieu de 2,53, et l'appui n'en prenait plus que la moitié.
+ *
+ * L'inverse de `souderLesRecouvrements`, et rien de plus : les morceaux d'un
+ * MÊME mur (`mur`, `mur#1`…), là où un mur parti arrivait, si plus aucun autre
+ * n'y arrive et s'ils bordent les mêmes pièces. Une coupe voulue reste.
+ */
+export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: string[] }>(
+  walls: W[],
+  rooms: Rm[],
+  partis: WallSeg[],
+): { walls: W[]; rooms: Rm[] } {
+  const souche = (id: string) => id.replace(/(#\d+)+$/, '');
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 1e-3;
+  const bords = (id: string, rs: Rm[]) => rs.map((r) => (r.wallIds?.includes(id) ? 1 : 0)).join('');
+  let ws = walls;
+  let rs = rooms;
+  for (const parti of partis) {
+    for (const noeud of [parti.a, parti.b]) {
+      const bras = ws.filter(
+        (w) => w.type === 'wall' && niveauDe(w) === niveauDe(parti) && pointOnSeg(noeud, w.a, w.b).dist < 1e-3,
+      );
+      if (bras.length !== 2) continue;
+      const [p, q] = segLength(bras[0]) >= segLength(bras[1]) ? bras : [bras[1], bras[0]];
+      if (souche(p.id) !== souche(q.id) || bords(p.id, rs) !== bords(q.id, rs)) continue;
+      const bout = (w: W): 'a' | 'b' | null => (pres(w.a, noeud) ? 'a' : pres(w.b, noeud) ? 'b' : null);
+      const bp = bout(p);
+      const bq = bout(q);
+      if (!bp || !bq) continue;
+      const loin = q[bq === 'a' ? 'b' : 'a'];
+      const pivot = p[bp === 'a' ? 'b' : 'a'];
+      // Dans l'alignement, et de même nature : sinon on l'a changé entre-temps.
+      if (pointOnSeg(noeud, pivot, loin).dist > 1e-3) continue;
+      if (
+        Math.abs(epaisseurDe(p) - epaisseurDe(q)) > 1e-6 ||
+        Math.abs(p.height - q.height) > 1e-6 ||
+        !!p.auNu !== !!q.auNu ||
+        !!p.nonSeparateur !== !!q.nonSeparateur ||
+        (p.nature ?? null) !== (q.nature ?? null) ||
+        (p.color ?? null) !== (q.color ?? null)
+      ) {
+        continue;
+      }
+      // Le mur d'origine garde son nom : c'est lui que l'on connaissait.
+      const garde = p.id.length <= q.id.length ? p.id : q.id;
+      const part = garde === p.id ? q.id : p.id;
+      const recolle = { ...p, id: garde, [bp]: { ...loin } } as W;
+      ws = ws.filter((w) => w !== q).map((w) => (w === p ? recolle : w));
+      rs = rs.map((r) => (r.wallIds?.includes(part) ? { ...r, wallIds: r.wallIds.filter((id) => id !== part) } : r));
+    }
+  }
+  return { walls: ws, rooms: rs };
+}
+
+/**
  * LE NIVEAU SUR LEQUEL ON CALE CELUI QU'ON REGARDE — celui du dessous, ou à
  * défaut celui du dessus.
  *

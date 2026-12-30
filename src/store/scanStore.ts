@@ -124,6 +124,7 @@ import {
   niveauDe,
   niveauxPresents,
   niveauDeReference,
+  recollerApresRetrait,
   souderLesRecouvrements,
   contourAuNu,
   filtrerAuNiveau,
@@ -6587,16 +6588,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ],
         });
       }
-      const rooms = st.rooms.filter((r) => r.id !== roomId);
+      const restantes = st.rooms.filter((r) => r.id !== roomId);
       // Un refend borde deux pièces : il ne part que si plus aucune autre
       // pièce ne s'appuie dessus.
-      const stillUsed = new Set(rooms.flatMap((r) => r.wallIds ?? []));
+      const stillUsed = new Set(restantes.flatMap((r) => r.wallIds ?? []));
       const doomed = new Set(
         gone?.wallIds
           ? gone.wallIds.filter((id) => !stillUsed.has(id))
           : st.walls.filter((w) => roomOf(w) === roomId).map((w) => w.id),
       );
-      const walls = st.walls.filter((w) => !doomed.has(w.id));
+      const debout = st.walls.filter((w) => !doomed.has(w.id));
+      // La façade qu'elle avait coupée redevient un seul mur, et une seule cote.
+      const { walls, rooms } = recollerApresRetrait(
+        debout,
+        restantes,
+        st.walls.filter((w) => doomed.has(w.id)),
+      );
       const dansLaPiece = pieceDesAppareils(st);
       /*
         SES NOTES ET SES COTES PARTENT AVEC ELLE — peaufinage PLAN 2D : la
@@ -6624,13 +6631,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           le vide — « hors pièce », comptées au devis et aux circuits.
         */
         ...sansLiensMorts(
-          st.fixtures.filter((f) => !doomed.has(f.wallId) && dansLaPiece.get(f.id) !== roomId),
+          surLesMorceaux(
+            debout,
+            walls,
+            st.fixtures.filter((f) => !doomed.has(f.wallId) && dansLaPiece.get(f.id) !== roomId),
+            reprojectFixtures,
+          ),
           // Le plafond d'une pièce détruite n'a plus rien à éclairer —
           // il restait pourtant dessiné au-dessus du vide, et compté au
           // métré comme aux circuits.
           st.ceiling.filter((c) => c.roomId !== roomId),
         ),
-        photos: st.photos.filter((p) => !doomed.has(p.wallId)),
+        photos: surLesMorceaux(debout, walls, st.photos.filter((p) => !doomed.has(p.wallId)), reprojectAnchors),
         dirty: true,
       });
       {

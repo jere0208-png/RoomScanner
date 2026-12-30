@@ -15,7 +15,7 @@ import {
   type FacadeACoter,
   type P3,
 } from '../geometry/cotes3d';
-import { demiFacesDe, type Pt, type WallSeg } from '../geometry/floorplan';
+import type { Pt, WallQuad, WallSeg } from '../geometry/floorplan';
 
 interface Pe {
   x: number;
@@ -94,24 +94,23 @@ const dans = (x: number, y: number, v: Plein) => {
   return oui;
 };
 
-/** Ce que la maison couvre à l'écran : chaque mur en bloc, et le sol des pièces. */
-export function pleinsDeLaMaison(walls: WallSeg[], sols: Pt[][], project: (p: P3) => Pe): Plein[] {
+/**
+ * Ce que la maison couvre à l'écran : chaque mur en bloc, et le sol des pièces.
+ * Les murs TELS QU'ILS SONT DESSINÉS (`facadesEpaisses`) : mesurées sur le mur
+ * relevé, dix centimètres plus mince, les cotes se collaient à la façade.
+ */
+export function pleinsDeLaMaison(
+  walls: WallSeg[],
+  quads: Map<string, WallQuad>,
+  sols: Pt[][],
+  project: (p: P3) => Pe,
+): Plein[] {
   const out: Plein[] = [];
   for (const w of walls) {
-    const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
-    if (L < 0.01) continue;
-    const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
-    const n = { x: -u.z, z: u.x };
-    const f = demiFacesDe(walls, w);
-    const pts: Pe[] = [];
-    for (const [p, s] of [[w.a, -1], [w.b, 1]] as const) {
-      for (const k of [f.plus, -f.moins]) {
-        // Le mur file jusqu'au nu de son voisin, dans l'angle.
-        const e = Math.max(f.plus, f.moins) * s;
-        for (const y of [0, w.height]) pts.push(project({ x: p.x + n.x * k + u.x * e, y, z: p.z + n.z * k + u.z * e }));
-      }
-    }
-    out.push(plein(enveloppe(pts)));
+    const q = quads.get(w.id);
+    if (!q) continue;
+    const coins = [q.a1, q.b1, q.b2, q.a2];
+    out.push(plein(enveloppe([0, w.height].flatMap((y) => coins.map((p) => project({ x: p.x, y, z: p.z }))))));
   }
   for (const s of sols) if (s.length >= 3) out.push(plein(s.map((p) => project({ x: p.x, y: 0, z: p.z }))));
   return out;
@@ -164,8 +163,12 @@ export function rangerLesCotes(
   vers: { x: number; z: number },
   project: (p: P3) => Pe,
   ecran: { w: number; h: number },
-  /** Vue du dessus, la hauteur n'existe pas à l'écran : sa ligne filait vers le bord. */
-  hauteurVisible = true,
+  /**
+   * Vue du dessus : pas de hauteur (sa ligne filait vers le bord), et les
+   * cotes au faîte d'abord, des quatre côtés. Une rangée au sol, sous le noir des murs, était plus
+   * courte que celle d'en face et ses rappels traversaient le mur.
+   */
+  duDessus = false,
 ): CoteEcran[] {
   const surLaMaison = (x: number, y: number) => pleins.some((v) => dans(x, y, v));
   const horsEcran = (o: Obstacle) =>
@@ -198,12 +201,28 @@ export function rangerLesCotes(
     };
   };
 
-  const convient = (c: CoteEcran, tenirDansLEcran: boolean, hauteur = false): boolean => {
+  /**
+   * Les bouts d'une façade qui butent dans un angle rentrant : le mur voisin
+   * s'y avance, et la ligne y touche forcément.
+   */
+  const rentrants = (f: FacadeACoter): [boolean, boolean] => {
+    const bute = (p: Pt) =>
+      facades.some((v) =>
+        v !== f &&
+        ([[v.a, v.b], [v.b, v.a]] as const).some(
+          ([q, loin]) =>
+            Math.hypot(q.x - p.x, q.z - p.z) < 0.05 && (loin.x - q.x) * f.dehors.x + (loin.z - q.z) * f.dehors.z > 0.3,
+        ),
+      );
+    return [bute(f.a), bute(f.b)];
+  };
+
+  const convient = (c: CoteEcran, tenirDansLEcran: boolean, hauteur = false, coins: [boolean, boolean] = [false, false]): boolean => {
     // La ligne garde quatre points d'air : au ras du noir des murs, elle s'y confondait.
     const l = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
     const air = { x: (-(c.b.y - c.a.y) / l) * 4, y: ((c.b.x - c.a.x) / l) * 4 };
     // Dans un angle rentrant, son bout touche le mur voisin : les bouts ne comptent pas.
-    for (let i = hauteur ? 0 : 1; i <= (hauteur ? 8 : 7); i++) {
+    for (let i = hauteur ? 0 : coins[0] ? 2 : 1; i <= (hauteur ? 8 : coins[1] ? 6 : 7); i++) {
       const x = c.a.x + ((c.b.x - c.a.x) * i) / 8;
       const y = c.a.y + ((c.b.y - c.a.y) * i) / 8;
       if (surLaMaison(x + air.x, y + air.y) || surLaMaison(x - air.x, y - air.y)) return false;
@@ -228,6 +247,9 @@ export function rangerLesCotes(
     return true;
   };
 
+  const rappelsSurLaMaison = (c: CoteEcran) =>
+    c.rappels.some(([p, q]) => [0.4, 0.7, 1].some((t) => surLaMaison(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t)));
+
   const garder = (c: CoteEcran) => posees.push({ cote: c, carres: carresDuChiffre(c) });
 
   /*
@@ -247,7 +269,7 @@ export function rangerLesCotes(
   for (const groupe of groupes.values()) {
     const essais = (f: FacadeACoter) => {
       const face = f.dehors.x * vers.x + f.dehors.z * vers.z > 0.02;
-      const niveaux = face ? [0, f.hauteur] : [f.hauteur, 0];
+      const niveaux = face && !duDessus ? [0, f.hauteur] : [f.hauteur, 0];
       return ECARTS.flatMap((e) => niveaux.map((y) => coteDeFacade(f, y, e)));
     };
     const enPlace = (f: FacadeACoter, k: Cote3D) => {
@@ -256,17 +278,24 @@ export function rangerLesCotes(
       const q = project({ x: m.x + f.dehors.x * 0.2, y: m.y, z: m.z + f.dehors.z * 0.2 });
       return poser(k, { x: q.x - p.x, y: q.y - p.y });
     };
-    const tous = groupe.map((f) => essais(f).map((k) => enPlace(f, k)));
     // Trop courte pour son chiffre, une façade ne bloque pas ses voisines.
-    const visibles = tous.filter((l) => l.some((c) => c));
+    const visibles = groupe
+      .map((f) => ({ coins: rentrants(f), places: essais(f).map((k) => enPlace(f, k)) }))
+      .filter((l) => l.places.some((c) => c));
     if (visibles.length === 0) continue;
-    const chercher = (listes: (CoteEcran | null)[][]): (CoteEcran | null)[] | null => {
+    type Lot = typeof visibles;
+    const chercher = (lot: Lot): (CoteEcran | null)[] | null => {
       // Dans l'écran d'abord ; un plan agrandi au doigt déborde, et c'est voulu.
       for (const tenir of [true, false]) {
-        for (let i = 0; i < listes[0].length; i++) {
-          const essai = listes.map((l) => l[i]);
-          if (essai.some((c) => c) && essai.every((c) => !c || convient(c, tenir))) return essai;
+        let faute: (CoteEcran | null)[] | null = null;
+        for (let i = 0; i < lot[0].places.length; i++) {
+          const essai = lot.map((l) => l.places[i]);
+          if (!essai.some((c) => c) || !essai.every((c, j) => !c || convient(c, tenir, false, lot[j].coins))) continue;
+          // Des rappels qui partent du mur, sans le traverser.
+          if (essai.every((c) => !c || !rappelsSurLaMaison(c))) return essai;
+          faute ??= essai;
         }
+        if (faute) return faute;
       }
       return null;
     };
@@ -274,7 +303,8 @@ export function rangerLesCotes(
     if (ensemble) {
       // Les plus longues d'abord : entre deux chiffres qui se touchent, la petite cote cède.
       const longueur = (c: CoteEcran) => Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
-      for (const c of ensemble.filter((x) => x !== null).sort((p, q) => longueur(q) - longueur(p))) if (convient(c, false)) garder(c);
+      const rangees = ensemble.flatMap((c, j) => (c ? [{ c, coins: visibles[j].coins }] : []));
+      for (const { c, coins } of rangees.sort((p, q) => longueur(q.c) - longueur(p.c))) if (convient(c, false, false, coins)) garder(c);
     } else
       for (const l of visibles) {
         const c = chercher([l])?.[0];
@@ -284,7 +314,7 @@ export function rangerLesCotes(
 
   // La hauteur, une fois : à gauche, sinon à droite, sinon rien.
   const bouts = facades.flatMap((f) => [f.a, f.b].map((p) => ({ p, dehors: f.dehors, nu: f.nu, hauteur: f.hauteur })));
-  for (const cote of hauteurVisible ? (['gauche', 'droite'] as const) : []) {
+  for (const cote of duDessus ? [] : (['gauche', 'droite'] as const)) {
     // Près de son angle, ou pas du tout : au loin, on ne sait plus ce qu'elle cote.
     const trouvee = ECARTS.slice(0, 4).map((e) => coteDeHauteur(bouts, vers, cote, e))
       .map((k) => k && poser(k, { x: cote === 'gauche' ? -1 : 1, y: 0 }))
@@ -293,7 +323,7 @@ export function rangerLesCotes(
           c &&
           convient(c, true, true) &&
           // Ses rappels non plus ne traversent pas la maison.
-          !c.rappels.some(([p, q]) => [0.4, 0.7, 1].some((t) => surLaMaison(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t))),
+          !rappelsSurLaMaison(c),
       );
     if (trouvee) {
       garder(trouvee);
