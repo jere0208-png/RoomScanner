@@ -20,6 +20,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetShell } from './Sheet';
+import { EnTeteFenetre } from './EnTeteFenetre';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { datePanne, usePannes } from '../ui/journalPannes';
 import { phraseEnergie } from '../ui/energie';
@@ -57,9 +58,8 @@ export function JournalSheet({
   }, [visible]);
 
   return (
-    <SheetShell defile={false} visible={visible} onClose={fermer}>
+    <SheetShell defile={false} visible={visible} onClose={fermer} entete={<EnTeteFenetre titre="Diagnostic" />}>
       <>
-      <Text style={s.titre}>Diagnostic</Text>
       <Text style={s.sous}>
         {incidents.length === 0
           ? 'Rien à signaler : l’application ne s’est pas arrêtée toute seule depuis son installation.'
@@ -174,7 +174,6 @@ export function JournalSheet({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    titre: { color: c.ink, fontSize: 18, fontWeight: '600', paddingRight: 48 },
     sous: {
       color: c.inkSoft,
       fontSize: 13.5,

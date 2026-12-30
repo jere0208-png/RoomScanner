@@ -701,7 +701,7 @@ export function DecorSheet({
   );
 
   return (
-    <SheetShell visible={visible} onClose={onClose} defile={false}>
+    <SheetShell visible={visible} onClose={onClose} defile={false} styleFeuille={s.feuille}>
       <View style={s.tete} onTouchStart={() => (repos.current = Date.now())}>
         {/* Le nom du plan : ouverte depuis l'accueil, la feuille cache le sien,
             et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
@@ -1215,7 +1215,9 @@ const getStyles = themedStyles((c: Palette) =>
     tuileNomPris: { color: c.blue, fontWeight: '800' },
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
     corps: { flexShrink: 1, minHeight: 140, marginTop: 4 },
-    corpsFond: { paddingBottom: 18 },
+    /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
+    feuille: { paddingBottom: 0 },
+    corpsFond: { paddingBottom: 52 },
     ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
     section: {
       flexShrink: 1,

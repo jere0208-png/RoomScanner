@@ -32,6 +32,7 @@ import { auCentimetre, ecartAuScan, mesurePlausible } from '../../geometry/telem
 import { haptic } from '../../ui/haptic';
 import { fr } from './format';
 import { SheetShell } from '../../components/Sheet';
+import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 
 type Etat =
   | 'recherche'
@@ -147,9 +148,16 @@ export function LaserSheet({
   };
 
   return (
-    <SheetShell visible={visible} onClose={onClose} styleFeuille={{ backgroundColor: c.bg }}>
-      <Text style={styles.titre}>Télémètre laser</Text>
-      <Text style={styles.sousTitre}>{cible ? `Coter ${cible.nom.toLowerCase()}` : 'Relever une distance'}</Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      styleFeuille={{ backgroundColor: c.bg }}
+      entete={
+        <EnTeteFenetre
+          titre="Télémètre laser"
+          sousTitre={cible ? `Coter ${cible.nom.toLowerCase()}` : 'Relever une distance'}
+        />
+      }>
 
       {/* --------------------------------------------- la mesure, en grand */}
       <View style={styles.cadran}>
@@ -242,8 +250,6 @@ export function LaserSheet({
 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
-    titre: { color: c.ink, fontSize: 18, fontWeight: '600' },
-    sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
     cadran: {
       backgroundColor: c.surface,
       borderRadius: radius.md,

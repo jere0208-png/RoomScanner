@@ -517,9 +517,12 @@ export function SheetShell({
                 carte && styles.sheetCarte,
                 styleFeuille,
                 { maxHeight: hauteurMax },
+                // La marge du bas défile avec la liste : posée sous elle, elle
+                // coupait la dernière ligne net au-dessus d'une bande vide.
+                defile && styles.sheetDefile,
                 // Clavier ouvert, la barre d'accueil est dessous : sa marge
                 // ne sert plus à rien, et elle coûte une ligne.
-                clavier > 0 && styles.sheetSurClavier,
+                clavier > 0 && !defile && styles.sheetSurClavier,
               ]}>
               <View testID="poignee-feuille" style={styles.poignee} {...tirer.panHandlers}>
                 <View style={styles.grip} />
@@ -545,6 +548,7 @@ export function SheetShell({
                 <ScrollView
                   ref={liste}
                   style={styles.defile}
+                  contentContainerStyle={{ paddingBottom: clavier > 0 ? 12 : carte ? 22 : 34 }}
                   bounces={false}
                   scrollEventThrottle={32}
                   onScroll={(e) => {
@@ -925,6 +929,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     /** Tablette : une carte centrée, bornée à la largeur d'un téléphone. */
     sheetSurClavier: { paddingBottom: 12 },
+    sheetDefile: { paddingBottom: 0 },
     defile: { flexGrow: 0, flexShrink: 1 },
     sheetCarte: {
       width: 560,

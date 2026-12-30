@@ -3830,7 +3830,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 : !cerne
                   ? 'none'
                   : planElec
-                    ? c.line
+                    // Le même gris que ses traits : plus pâle, le contour
+                    // s'effaçait et le meuble n'était plus qu'un détail en l'air.
+                    ? c.inkFaint
                     : tapis
                       ? c.lineStrong
                       : c.inkSoft

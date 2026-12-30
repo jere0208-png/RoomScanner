@@ -20,6 +20,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
+import { EnTeteFenetre } from './EnTeteFenetre';
 import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
@@ -157,13 +158,14 @@ export function ChoixScan({
   ];
 
   return (
-    <SheetShell visible={visible} onClose={onClose}>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      entete={
+        <EnTeteFenetre titre="Ce que le scan a trouvé" sousTitre="Décochez ce que vous ne voulez pas sur le plan." />
+      }>
       {/* Revue « Léa » : deux fenêtres « Relevé terminé » de suite, elle
           croyait avoir déjà validé. */}
-      <Text style={styles.titre}>Ce que le scan a trouvé</Text>
-      <Text style={styles.sous}>
-        Décochez ce que vous ne voulez pas sur le plan.
-      </Text>
       {lignes.map(l => (
         <TouchableOpacity
           key={l.cle}
@@ -209,13 +211,6 @@ export function ChoixScan({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    titre: {
-      color: c.ink,
-      fontSize: 19,
-      fontWeight: '600',
-      letterSpacing: -0.3,
-    },
-    sous: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
     ligne: {
       flexDirection: 'row',
       alignItems: 'center',

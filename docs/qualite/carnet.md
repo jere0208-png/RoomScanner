@@ -302,11 +302,9 @@ et vitres claires ; mobilier refait ; « Hauteur sous plafond » et « Fusionner
 geste plein par bandeau ; flèches qui ne couvrent plus un geste ; noms de pièces mieux posés.
 
 Reste du contrôle design (refusé le 30/12, bloquants corrigés, à refaire passer) :
-- fenêtres : le bas de liste s'arrête net à 34 points du bord (Décorer, menu ⋯) — passer ce blanc dans ce qui défile ;
-- JournalSheet, LaserSheet, ChoixScan : leur titre n'est pas celui d'`EnTeteFenetre` ;
-- 3D d'un long couloir : borner l'inclinaison de départ, le sol se voit à peine ;
-- plan électrique : contour des meubles effacé alors que leurs traits intérieurs restent ; textes RJ45, LV, PL illisibles ;
 - Équiper le plafond : photos trouées (caméra, bouche de VMC, détecteur) en sombre ;
-- Afficher en 3D électricité : la maquette touche le panneau ; mur choisi : les boutons cachent le nom de la pièce ;
+- mur choisi en 3D : les boutons cachent le nom de la pièce ;
 - gros caractères : sous-titre de Meubler plus gros que le titre, « Édition » perd son accent ;
 - noms longs posés hors de la pièce : leur trait barre encore la cote totale.
+Traité ensuite : bas des fenêtres dans ce qui défile, en-têtes de JournalSheet, LaserSheet et ChoixScan, contour des
+meubles du plan électrique. Écarté : grossir RJ45, LV, PL (le patron veut que le mot dézoome avec son symbole).
