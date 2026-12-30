@@ -272,6 +272,22 @@ describe('la vue 3D', () => {
     mockRegie.presente = true;
   });
 
+  /*
+    LES PLINTHES ARRIVENT À L'ÉCRAN — « tu n'as pas pensé à tout : les
+    plinthes » : la carte graphique les reçoit ; le canevas, qui trie ses
+    faces au peintre, reste sans.
+  */
+  it('porte les plinthes au pied des murs', () => {
+    natifPresent.valeur = true;
+    const src: number[] = natif(monter()).props.orientes;
+    const bandes = [];
+    for (let i = 0; i + 12 <= src.length; i += 12) {
+      const ys = [src[i + 1], src[i + 4], src[i + 7]];
+      if (Math.min(...ys) > -1e-6 && Math.max(...ys) > 0.05 && Math.max(...ys) < 0.1) bandes.push(i);
+    }
+    expect(bandes.length).toBeGreaterThan(40);
+  });
+
   it('sans SceneKit, le canevas reprend la maquette, entière', () => {
     natifPresent.valeur = false;
     const t = monter();

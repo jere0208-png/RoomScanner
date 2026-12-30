@@ -55,7 +55,7 @@ import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { lampesDeLaScene, rangsDesLampes } from '../geometry/lumieres';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
-import { MAQUETTE, matieresDesSols } from '../ui/maquette';
+import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
 import { accentsDesPieces, solsDesPieces } from '../ui/habillage';
 import {
@@ -560,6 +560,7 @@ export function Exploration({
       fixtures,
       ceiling,
       matieres: matieresDesSols(rooms),
+      plinthes: plinthesDesPieces(rooms),
       peintures,
       sols,
       accents,

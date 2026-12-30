@@ -183,6 +183,18 @@ describe('la scène part vers SceneKit', () => {
     expect(v.props.fond).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 
+  it('porte les plinthes au pied des murs', () => {
+    const t = monter();
+    presser(t, 'Visiter');
+    const src: number[] = natif(t).props.maillage;
+    let bandes = 0;
+    for (let i = 0; i + PAR_TRIANGLE <= src.length; i += PAR_TRIANGLE) {
+      const ys = [src[i + 1], src[i + 4], src[i + 7]];
+      if (Math.min(...ys) > -1e-6 && Math.max(...ys) > 0.05 && Math.max(...ys) < 0.1) bandes += 1;
+    }
+    expect(bandes).toBeGreaterThan(8);
+  });
+
   it('la caméra est à hauteur d’œil, six nombres', () => {
     const t = monter();
     presser(t, 'Visiter');

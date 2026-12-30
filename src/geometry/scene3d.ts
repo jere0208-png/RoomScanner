@@ -8,6 +8,7 @@
 import { facadesEpaisses } from './poche';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
+import { facesDesPlinthes } from './plinthes';
 import type { PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
 import type { FloorData, ObjectData, SurfaceTexture } from 'react-native-room-scan';
@@ -104,6 +105,8 @@ export interface Face3D {
    * vrai modèle pour la remplacer.
    */
   sansModele?: boolean;
+  /** Une plinthe (voir `plinthes`) : sans arêtes à elle, comme un meuble. */
+  plinthe?: boolean;
   /** Biais de tri (m), pour départager deux faces à la même profondeur. */
   bias?: number;
   isFloor?: boolean;
@@ -1398,6 +1401,8 @@ export interface ScenePalette {
    * dessous d'un linteau gardent la couleur du mur. Absente, l'arase aussi.
    */
   arase?: string;
+  /** Les plinthes : la laque des portes et des fenêtres. Absente, la teinte des murs. */
+  plinthe?: string;
   opening: string;
   door: string;
   window: string;
@@ -1460,6 +1465,12 @@ export interface SceneOptions {
    * cette pièce prend cette teinte plutôt que celle de la pièce.
    */
   accents?: Record<string, Record<string, string> | undefined>;
+  /**
+   * LES PIÈCES QUI ONT DES PLINTHES (voir `plinthes` et `plinthesDesPieces`).
+   * Absent : aucune. Seule la carte graphique les demande (3D et visite) ; le
+   * canevas et les documents n'en portent pas.
+   */
+  plinthes?: Record<string, boolean>;
   /**
    * LES PLAFONDS DES PIÈCES — pour l'exploration à la première personne.
    *
@@ -2099,6 +2110,8 @@ export function buildScene(
   // --------------------------------------------------------------- sols
   // Un sol par pièce : sa couleur moyenne, puis le détail des cases
   // entièrement contenues dans SON contour.
+  /** Les pièces carrelées : leur plinthe est du même carrelage. */
+  const carreles = new Set<string>();
   const rooms: SceneRoom[] = parts.map((part) => {
     const floor = opts.floors?.[part.roomId] ?? null;
     /*
@@ -2131,6 +2144,7 @@ export function buildScene(
           : undefined) ??
         fondMatiere ??
         pal.floor;
+    if (matiere === 'carrelage') carreles.add(part.roomId);
     const surface = part.surface;
     if (surface && opts.plafonds) {
       /*
@@ -3857,7 +3871,8 @@ export function buildScene(
     haut, un puits dans l'arase. On lui pose son dessus, à la hauteur des
     murs qui s'y rejoignent et de la couleur de leur arase.
   */
-  for (const j of jonctionsDeMurs(walls, undefined, quads)) {
+  const jonctions = jonctionsDeMurs(walls, undefined, quads);
+  for (const j of jonctions) {
     const cx = j.reduce((a, p) => a + p.x, 0) / j.length;
     const cz = j.reduce((a, p) => a + p.z, 0) / j.length;
     const autour = walls.filter((w) =>
@@ -4492,8 +4507,51 @@ export function buildScene(
     });
   }
 
+  /*
+    LES PLINTHES, en dernier : elles s'arrêtent contre les menuiseries et les
+    meubles tels qu'ils viennent d'être posés (voir `plinthes`).
+  */
+  if (opts.plinthes) {
+    faces.push(
+      ...facesDesPlinthes({
+        walls,
+        quads,
+        holes,
+        jonctions,
+        pieces: rooms.flatMap(({ roomId, surface, floorFill }) =>
+          opts.plinthes?.[roomId] && surface && surface.pts.length >= 3
+            ? [{ roomId, contour: surface.pts, teinte: carreles.has(roomId) ? floorFill : pal.plinthe ?? pal.wallInside ?? pal.wall }]
+            : [],
+        ),
+        encastres: poses.filter(estEncastre).map(empriseAuSol),
+        auNu,
+        traversante: (s) => s.type !== 'door' && estTraversante(s),
+        chambranle: (s) => s.type === 'door' && !s.garage && !s.placard,
+      }),
+    );
+  }
+
   return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils };
 }
+
+/**
+ * CE QUI PREND LA PLACE DE LA PLINTHE : la baignoire, la douche, les éléments
+ * de cuisine, un escalier. Derrière un lit, un buffet, un réfrigérateur, elle
+ * continue, comme chez soi.
+ */
+const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i;
+const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|ilot|evier|colonnefour)/i;
+const estEncastre = (m: PoseDeMeuble): boolean =>
+  m.yb < 0.05 && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+
+/** Les quatre coins d'un meuble posé, vus de dessus. */
+const empriseAuSol = (m: PoseDeMeuble): Pt[] => {
+  const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => {
+    const [x, z] = [(i * m.width) / 2, (k * m.depth) / 2];
+    return { x: m.cx + x * c - z * s, z: m.cz + x * s + z * c };
+  });
+};
 
 /**
  * UNE FACE D'AIRE NULLE N'EST PAS INVISIBLE : ELLE DESSINE UN TRAIT.

@@ -96,6 +96,7 @@ import { ECLAT_LAMPE,
   MAQUETTE,
   crepuscule,
   matieresDesSols,
+  plinthesDesPieces,
 } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
 import { accentsDesPieces, solsDesPieces } from '../ui/habillage';
@@ -1416,6 +1417,8 @@ export function Iso3DView({
     une fois, avec tout ce qui a changé entre-temps.
   */
   const sceneGelee = useRef<Scene | null>(null);
+  /** La carte graphique dessine la maquette (voir plus bas) : elle seule reçoit les plinthes. */
+  const natif = gpu && !!RoomScanVisite && !pov && !light;
   // Scène partagée avec le PDF : mêmes onglets, mêmes bandes, mêmes couleurs.
   const scene = useMemo(
     () =>
@@ -1448,6 +1451,7 @@ export function Iso3DView({
             peintures,
             sols,
             accents,
+            ...(natif ? { plinthes: plinthesDesPieces(rooms) } : null),
             routes: cableRoutes,
             routeHeights,
             /*
@@ -1501,6 +1505,7 @@ export function Iso3DView({
       batir,
       focusRoomId,
       enPause,
+      natif,
     ],
   );
   sceneGelee.current = scene;
@@ -1538,7 +1543,6 @@ export function Iso3DView({
     La première personne garde son chemin (l'exploration a le sien), et le
     rendu allégé des vignettes aussi : ni l'un ni l'autre ne tourne au doigt.
   */
-  const natif = gpu && !!RoomScanVisite && !pov && !light;
   const maquette = useMemo(
     () =>
       natif

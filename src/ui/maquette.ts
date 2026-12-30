@@ -36,6 +36,7 @@
  */
 import type { ScenePalette } from '../geometry/scene3d';
 import { roomUse } from '../geometry/nfc15100';
+import { horsLogement } from '../geometry/habitable';
 
 /** L'encre du haut des murs, celle du poché du plan 2D (voir `ScenePalette.arase`). */
 export const ENCRE_DES_MURS = '#1B1F27';
@@ -58,6 +59,8 @@ export const MAQUETTE: ScenePalette = {
      lumière, elle est donc la plus claire des trois. */
   wallTop: '#F7F1E6',
   wallTopStroke: '#DCD2C0',
+  /* Les plinthes : la laque des portes et des fenêtres (`TEINTES.laque`). */
+  plinthe: '#F1F0EC',
   opening: '#CDC3B2',
   /* Les menuiseries gardent leurs teintes : elles ne décorent pas, elles
      DÉSIGNENT — une porte, une fenêtre, un passage libre. */
@@ -110,6 +113,7 @@ export function crepuscule(pal: ScenePalette): ScenePalette {
     wallStroke: eteindre(pal.wallStroke, 0.2),
     wallTop: eteindre(pal.wallTop, 0.28),
     wallTopStroke: eteindre(pal.wallTopStroke, 0.2),
+    ...(pal.plinthe ? { plinthe: eteindre(pal.plinthe) } : {}),
     opening: eteindre(pal.opening),
     object: eteindre(pal.object),
     objectTop: eteindre(pal.objectTop, 0.28),
@@ -173,4 +177,14 @@ export function matieresDesSols(
         : 'parquet';
   }
   return out;
+}
+
+/**
+ * LES PIÈCES QUI ONT DES PLINTHES — toutes celles où l'on vit, l'escalier et
+ * la véranda compris. Un garage, une cave, un balcon, un grenier n'en ont pas.
+ */
+export function plinthesDesPieces(pieces: { id: string; name?: string | null }[]): Record<string, boolean> {
+  return Object.fromEntries(
+    pieces.map((p) => [p.id, !horsLogement(p.name ?? '') || /escalier|v[ée]randa/i.test(p.name ?? '')]),
+  );
 }
