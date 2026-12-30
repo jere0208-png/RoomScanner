@@ -428,6 +428,31 @@ function CoteEnVol({ cote, enDirect, ...texte }: { cote: string; enDirect?: (pla
   return <Text {...texte}>{lue}</Text>;
 }
 
+/**
+ * LE MOT SOUS UNE PASTILLE TIENT SUR SA LIGNE — à 200 %, sa case de 62 points
+ * cassait « Reno / mmer » et « Haute / ur » en deux. Il plafonne comme les mots
+ * de `StripBar`, et se resserre d'un cheveu plutôt que de se couper.
+ */
+export const MOT_DE_PASTILLE = {
+  numberOfLines: 1,
+  maxFontSizeMultiplier: PLAFOND_BARRE,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.8,
+} as const;
+
+/**
+ * CE QU'ON LIT DANS UN BANDEAU, le même partout. En caractères agrandis, il se
+ * coupait (« Touchez un prem… », « Point lumine… ») : il prend alors les lignes
+ * qu'il lui faut. À taille normale, rien ne change.
+ */
+export function useLuDansLeBandeau() {
+  const agrandi = useWindowDimensions().fontScale > 1;
+  return (lignes: number) => ({
+    numberOfLines: agrandi ? undefined : lignes,
+    maxFontSizeMultiplier: PLAFOND_CONSIGNE,
+  });
+}
+
 export function StripBar({
   strong,
   enDirect,
@@ -466,9 +491,7 @@ export function StripBar({
   onFermer?: () => void;
   styles: Record<string, object>;
 }) {
-  // En caractères agrandis, la consigne se coupait (« Touchez un prem… ») :
-  // elle prend alors les lignes qu'il lui faut. À taille normale, rien ne change.
-  const agrandi = useWindowDimensions().fontScale > 1;
+  const lu = useLuDansLeBandeau();
   return (
     <CarteDuMenu style={styles.bandeau}>
       {/*
@@ -490,11 +513,10 @@ export function StripBar({
             cote={strong}
             enDirect={enDirect}
             style={styles.bandeauTitre}
-            numberOfLines={agrandi ? undefined : 1}
-            maxFontSizeMultiplier={PLAFOND_CONSIGNE}
+            {...lu(1)}
           />
           {note ? (
-            <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
+            <Text style={styles.bandeauSous} {...lu(2)}>
               {note}
             </Text>
           ) : null}

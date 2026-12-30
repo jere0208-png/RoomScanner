@@ -66,6 +66,7 @@ import {
   trousDuMur,
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
+import { PLAFOND_TITRE } from './EnTetePage';
 import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
@@ -1348,7 +1349,7 @@ export function Exploration({
                   onLayout={(e) => hautsDesPieces.current.set(p.id, e.nativeEvent.layout.y)}
                   style={({ pressed }) => [styles.piece, ici && styles.pieceIci, pressed && styles.enfonce]}
                   onPress={() => allerDans(p.id, p.nom)}>
-                  <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1}>
+                  <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
                     {p.nom}
                   </Text>
                 </Pressable>
@@ -1438,6 +1439,8 @@ const getStyles = themedStyles((c: Palette) =>
     piece: {
       height: PIECE_H,
       paddingHorizontal: 12,
+      // Celle de la colonne : un nom trop long finit par « … », au lieu de perdre son début.
+      maxWidth: 150,
       borderRadius: PIECE_H / 2,
       backgroundColor: c.surfaceVoile,
       alignItems: 'center',

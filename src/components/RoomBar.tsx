@@ -25,7 +25,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { CarteDuMenu, FermerBandeau, IconeBandeau, RangeeDActions } from './StripBar';
+import { CarteDuMenu, FermerBandeau, IconeBandeau, MOT_DE_PASTILLE, RangeeDActions, useLuDansLeBandeau } from './StripBar';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { frM2 } from '../ui/mots';
 
@@ -78,7 +78,7 @@ function Geste({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </TouchableOpacity>
-      <Text style={styles.bandeauMot}>{mot}</Text>
+      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 }
@@ -141,6 +141,7 @@ export function RoomBar({
   /** La croix : désélectionne la pièce. */
   onFermer?: () => void;
 }) {
+  const lu = useLuDansLeBandeau();
   /*
     LA HAUTEUR SE LIT, ELLE NE SE TOUCHE PAS.
 
@@ -171,12 +172,12 @@ export function RoomBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={SOLAIRES.room} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={1}>
+          <Text style={styles.bandeauTitre} {...lu(1)}>
             {room.name || 'Pièce sans nom'}
           </Text>
           <Text
             style={styles.bandeauSous}
-            numberOfLines={2}
+            {...lu(2)}
             accessibilityLabel={`${mesures}, hauteur ${fr(hauteur, 2)}\u00a0m`}>
             {mesures}
           </Text>
@@ -191,7 +192,7 @@ export function RoomBar({
             rester à vie.
           */}
           {room.neuve && (
-            <Text style={styles.roomNeuve} numberOfLines={1}>
+            <Text style={styles.roomNeuve} {...lu(1)}>
               Poussez-la · tirez ses côtés
             </Text>
           )}

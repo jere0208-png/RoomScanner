@@ -14,7 +14,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { CarteDuMenu, IconeBandeau } from './StripBar';
+import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
 import { Fleche } from './ObjectBar';
 import type { ActionData } from './Sheet';
 import type { Palette } from '../theme';
@@ -49,6 +49,7 @@ export function SelectionMeublesBar({
   verrouilles?: number;
 }) {
   const n = ids.length;
+  const lu = useLuDansLeBandeau();
   const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void) => (
     <View style={styles.bandeauCellule}>
       <TouchableOpacity
@@ -60,7 +61,7 @@ export function SelectionMeublesBar({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </TouchableOpacity>
-      <Text style={styles.bandeauMot}>{mot}</Text>
+      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
   const fleche = (nom: string, dx: number, dy: number, d: string) => (
@@ -96,10 +97,10 @@ export function SelectionMeublesBar({
       <View style={[styles.bandeauEntete, local.entete]}>
         <IconeBandeau icone={SOLAIRES.selection} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={1}>
+          <Text style={styles.bandeauTitre} {...lu(1)}>
             {`${pluriel(n, 'meuble')} choisi${n > 1 ? 's' : ''}`}
           </Text>
-          <Text style={[local.aide, { color: palette.inkSoft }]} numberOfLines={1}>
+          <Text style={[local.aide, { color: palette.inkSoft }]} {...lu(1)}>
             Touchez un meuble pour l’ajouter
           </Text>
         </View>

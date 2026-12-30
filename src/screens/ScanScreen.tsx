@@ -11,6 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan, RoomScanView, scanEvents } from 'react-native-room-scan';
 import { themedStyles, useTheme, type Palette } from '../theme';
+import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { consigneDuMur } from '../geometry/murDouteux';
 import { useScanStore } from '../store/scanStore';
 import { useRoomScan } from '../native/useRoomScan';
@@ -572,7 +573,7 @@ export function ScanScreen() {
             source commune : une consigne qui ne vit qu'à un endroit ne peut
             pas se contredire ailleurs.
           */}
-          <Text style={styles.panneTitre}>{expliquer('releve').titre}</Text>
+          <Text style={styles.panneTitre} maxFontSizeMultiplier={PLAFOND_TITRE}>{expliquer('releve').titre}</Text>
           <Text style={styles.panneTexte}>
             {wallCount > 0 ? ASSEMBLAGE_RATE : expliquer('releve', error).message}
           </Text>

@@ -29,7 +29,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { horsToutDuPlan } from '../geometry/horsTout';
-import { SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
   bounds,
   castToWall,
@@ -1167,7 +1167,7 @@ function ChoixSousLeDoigt({
       />
       <View pointerEvents="none" style={[styles.choixDoigt, { left: choix.x - 9, top: choix.y - 9 }]} />
       <View style={[styles.choixCarte, { left, top: Math.max(plafond, top), width: LARGEUR }]} accessibilityRole="menu">
-        <Text style={styles.choixTitre}>{`${choix.cibles.length} éléments ici`}</Text>
+        <Text style={styles.choixTitre} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${choix.cibles.length} éléments ici`}</Text>
         {choix.cibles.map((cb) => (
           <TouchableOpacity
             key={cb.cle}
@@ -1181,10 +1181,10 @@ function ChoixSousLeDoigt({
             }}>
             <View style={styles.choixIcone}>{cb.icone}</View>
             <View style={styles.choixTextes}>
-              <Text style={styles.choixNom} numberOfLines={1}>
+              <Text style={styles.choixNom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.85}>
                 {cb.libelle}
               </Text>
-              <Text style={styles.choixGenre} numberOfLines={1}>
+              <Text style={styles.choixGenre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {cb.genre}
               </Text>
             </View>

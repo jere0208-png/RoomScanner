@@ -17,10 +17,10 @@
  * quand il s'agit d'en parler à quelqu'un au téléphone.
  */
 import React, { useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from '../../components/Sheet';
-import { useTheme } from '../../theme';
+import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { COCHE_CLAIRE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, type Peinture } from '../../ui/peintures';
 import { SOLS, SOL_DEFAUT } from '../../ui/habillage';
 
@@ -70,6 +70,10 @@ export function PeintureSheet({
 }) {
   const c = useTheme();
   const styles = getStyles(c);
+  // Quatre teintes par rangée : agrandis, « Blanc cassé » et « Blanc pur » se lisaient tous deux
+  // « Blanc… ». Les mots plafonnent, et deux mots prennent deux lignes ; à taille normale, une seule.
+  const agrandi = useWindowDimensions().fontScale > 1;
+  const lignes = (nom: string) => (agrandi && nom.includes(' ') ? 2 : 1);
   // Une pièce sans peinture est d'origine : la première case porte la coche,
   // plutôt que de laisser le nuancier sans réponse.
   /*
@@ -134,7 +138,7 @@ export function PeintureSheet({
                   </Svg>
                 )}
               </View>
-              <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              <Text style={styles.peintureNom} numberOfLines={lignes(p.nom)} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.75}>
                 {p.nom}
               </Text>
             </Pressable>
@@ -187,7 +191,7 @@ export function PeintureSheet({
                       </Svg>
                     )}
                   </View>
-                  <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                  <Text style={styles.peintureNom} numberOfLines={lignes(s.nom)} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.75}>
                     {s.nom}
                   </Text>
                 </Pressable>

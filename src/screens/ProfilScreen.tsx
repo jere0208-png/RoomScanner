@@ -518,10 +518,7 @@ export function ProfilScreen() {
           <Svg width={20} height={20} viewBox="0 0 24 24">
             <Path d={SOLAIRES.couleurs} fill={c.inkSoft} fillRule="evenodd" />
           </Svg>
-          <Text style={s.rangeeMot}>Apparence</Text>
-          <Text style={s.rangeeValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
-            {resumeApparence(themePref, accentPref)}
-          </Text>
+          <MotEtValeur s={s} mot="Apparence" valeur={resumeApparence(themePref, accentPref)} />
           <View style={apparenceOuverte ? s.chevronOuvert : s.chevronFerme}>
             <BackChevron color={c.inkFaint} size={20} weight={2.2} />
           </View>
@@ -563,7 +560,7 @@ export function ProfilScreen() {
                         />
                       )}
                     </View>
-                    <Text style={[s.apparenceMot, actif && s.apparenceMotActif]}>
+                    <Text style={[s.apparenceMot, actif && s.apparenceMotActif]} maxFontSizeMultiplier={1.6}>
                       {a.mot}
                     </Text>
                   </Pressable>
@@ -605,7 +602,7 @@ export function ProfilScreen() {
                         actif && { borderColor: c.ink },
                       ]}
                     />
-                    <Text style={[s.teinteMot, actif && s.apparenceMotActif]}>
+                    <Text style={[s.teinteMot, actif && s.apparenceMotActif]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                       {a.nom}
                     </Text>
                   </Pressable>
@@ -654,7 +651,7 @@ export function ProfilScreen() {
                         />
                       </Svg>
                     </View>
-                    <Text style={[s.teinteMot, actif && s.apparenceMotActif]}>
+                    <Text style={[s.teinteMot, actif && s.apparenceMotActif]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                       {i.nom}
                     </Text>
                   </Pressable>
@@ -701,6 +698,37 @@ export function ProfilScreen() {
   );
 }
 
+/**
+ * LE MOT, ET CE QU'IL VAUT À DROITE — en gros caractères, dessous, comme dans
+ * les Réglages d'iOS : côte à côte, « Apparence » se cassait en « Appare / nce ».
+ */
+function MotEtValeur({ s, mot, note, valeur }: { s: ReturnType<typeof themed>; mot: string; note?: string; valeur?: string }) {
+  const gros = useWindowDimensions().fontScale > 1.3;
+  const suite = (
+    <>
+      {!!note && <Text style={s.rangeeNote}>{note}</Text>}
+      {!!valeur && (
+        <Text style={[s.rangeeValeur, gros && s.rangeeValeurDessous]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
+          {valeur}
+        </Text>
+      )}
+    </>
+  );
+  if (!gros)
+    return (
+      <>
+        <Text style={[s.rangeeMot, s.rangeeMots]}>{mot}</Text>
+        {suite}
+      </>
+    );
+  return (
+    <View style={s.rangeeMots}>
+      <Text style={s.rangeeMot}>{mot}</Text>
+      {suite}
+    </View>
+  );
+}
+
 /** Une rangée de réglage : icône, mot, chevron — le motif du design. */
 function Rangee({
   s,
@@ -735,13 +763,7 @@ function Rangee({
           <Path d={SOLAIRES[icone]} fill={c.inkSoft} fillRule="evenodd" />
         </Svg>
       ) : null}
-      <Text style={s.rangeeMot}>{label}</Text>
-      {!!note && <Text style={s.rangeeNote}>{note}</Text>}
-      {!!valeur && (
-        <Text style={s.rangeeValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
-          {valeur}
-        </Text>
-      )}
+      <MotEtValeur s={s} mot={label} note={note} valeur={valeur} />
       {/* Le chevron pointe à droite : la même flèche que le retour, retournée. */}
       <View style={s.chevronDroit}>
         <BackChevron color={c.inkFaint} size={20} weight={2.2} />
@@ -942,9 +964,11 @@ const themed = (c: Palette) =>
       shadowOpacity: 0.05,
     },
     rangeeEnfoncee: { backgroundColor: c.surfaceSunken },
-    rangeeMot: { flex: 1, color: c.ink, fontSize: 14.5, fontWeight: '600' },
+    rangeeMots: { flex: 1 },
+    rangeeMot: { color: c.ink, fontSize: 14.5, fontWeight: '600' },
     rangeeNote: { color: c.inkFaint, fontSize: 13, fontWeight: '700' },
     rangeeValeur: { color: c.inkSoft, fontSize: 13, maxWidth: '55%' },
+    rangeeValeurDessous: { maxWidth: '100%', marginTop: 2 },
     sectionDit: { color: c.inkSoft, fontSize: 13, marginTop: -4, marginBottom: 8 },
     chevronDroit: { transform: [{ rotate: '180deg' }] },
     enfonce: { transform: [{ scale: 0.97 }] },

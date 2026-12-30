@@ -390,3 +390,8 @@ Coin tiré contre une façade : la cause annoncée (deux fonctions différentes)
 Pourquoi personne ne l'avait vu : l'épreuve du pincer suivait la PLACE du plan, jamais l'épaisseur des traits ni les noms.
 Reste : iPhone réel ; allègement au-delà de ×3 à ×4 ; pincer en tournant sur gros plan (470 ms) ; à 375 le geste « meuble » de `controle-gestes.js` ne bouge rien.
 Au patron : seuil avant que le plan tourne en pinçant ; élan au glissé et recadrage animé ?
+
+30/12, texte plus grand. À 375 de large et 200 %, une vingtaine d'écrans coupaient ou cassaient leurs mots (« Reno/mmer », « Appare/nce », « 3,40 × 3,… », « Réalité augm… ») : corrigés.
+Règle : là où la place est comptée, le mot plafonne et se resserre ; ailleurs, il prend ses lignes ; quand un mot ne tient pas dans une vignette, deux larges par rangée au lieu de trois.
+La règle des bandeaux est écrite une fois, dans `StripBar` (`MOT_DE_PASTILLE`, `useLuDansLeBandeau`). Épreuve : `groscaracteres6`. Menu « 2 éléments ici » corrigé aussi ; le contrôle de design trouve
+de nouveau pièce, mur et meuble à 375 (« SdE »). Reste : le bas du bilan à 375 en 200 % (page à redessiner).

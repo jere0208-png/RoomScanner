@@ -17,7 +17,8 @@ import {
   View,
 } from 'react-native';
 import Svg, { G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
-import { ombreBouton, ombreAction, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { PLAFOND_TITRE } from '../components/EnTetePage';
+import { ombreBouton, ombreAction, PLAFOND_BARRE, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { bounds, niveauDe, roomParts, totalArea, WALL_T } from '../geometry/floorplan';
 import {
   checkElectrical,
@@ -1622,7 +1623,7 @@ export function LibraryScreen() {
           dossier qu'on vient d'ouvrir. C'est le bouton de l'accueil qui
           demandait ce centrage, et lui seul.
         */}
-        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+        <Text style={styles.title} numberOfLines={1} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>
           {/* « Mes plans » : le même nom que sur l'accueil qui y mène. */}
           {dossierOuvert ? dossierOuvert.name : 'Mes plans'}
         </Text>
@@ -1727,6 +1728,7 @@ export function LibraryScreen() {
             </Svg>
             <TextInput
               style={styles.champInput}
+              maxFontSizeMultiplier={PLAFOND_BARRE}
               value={quete}
               onChangeText={setQuete}
               placeholder="Nom, client, adresse…"
@@ -1742,7 +1744,7 @@ export function LibraryScreen() {
             accessibilityLabel={`Trier par ${LIBELLE_DU_TRI[TRI_SUIVANT[tri]].dit}`}
             accessibilityValue={{ text: LIBELLE_DU_TRI[tri].court }}
             onPress={() => setTri(TRI_SUIVANT[tri])}>
-            <Text style={styles.triText}>{LIBELLE_DU_TRI[tri].court}</Text>
+            <Text style={styles.triText} maxFontSizeMultiplier={PLAFOND_BARRE}>{LIBELLE_DU_TRI[tri].court}</Text>
           </TouchableOpacity>
         </View>
       )}

@@ -17,7 +17,7 @@
  *     appellent — posables d'un appui, derrière l'appareil.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { CircuitConseille, FicheDeLaPiece } from '../../geometry/fichePiece';
 import { HAUTEUR_HABITABLE } from '../../geometry/fichePiece';
@@ -219,11 +219,13 @@ export function FichePieceSheet({
 function Tuile({ mot, valeur, note, accent }: { mot: string; valeur: string; note: string; accent?: boolean }) {
   const c = useTheme();
   const s = getStyles(c);
+  // Deux lignes suffisent à taille normale ; agrandie, « Estimation, pas un… » perdait l'essentiel.
+  const agrandi = useWindowDimensions().fontScale > 1;
   return (
     <View style={[s.tuile, accent && { borderColor: c.blue, borderWidth: 1.5 }]} accessibilityLabel={`${mot} : ${valeur}`}>
       <Text style={s.tuileMot}>{mot}</Text>
       <Text style={s.tuileValeur}>{valeur}</Text>
-      <Text style={s.tuileNote} numberOfLines={2}>
+      <Text style={s.tuileNote} numberOfLines={agrandi ? undefined : 2}>
         {note}
       </Text>
     </View>

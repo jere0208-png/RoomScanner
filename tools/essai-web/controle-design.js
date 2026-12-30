@@ -129,8 +129,8 @@ async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 
   const famille = (b) => b.replace(/[\d,.]+/g, '#').split(/ : |, /)[0];
   const poserMessage = async (t, nom) => { await t.page.evaluate((m) => { const { astuce } = window.essai; astuce.setState({ courante: null, file: [] }); astuce.getState().poser({ ...m, action: m.action && { label: m.action, faire() {} } }); }, MESSAGES[nom]); await t.attendre(700); };
   const viser = async (t, { pres: [x, y], voir }) => {
-    const mot = async (n) => { const b = await t.page.getByText(n, { exact: true }).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; };
-    const [ox, oy] = await mot('Chambre'), un = (await mot('Salle d’eau'))[1] - oy;
+    const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const [ox, oy] = await mot(/^(Chambre|Ch\.)( ·|$)/), un = (await mot(/^(Salle d’eau|SdE)( ·|$)/))[1] - oy; // Sur petit écran, le plan abrège.
     for (const [dx, dy] of [[0, 0], [0, -0.06], [0, 0.06], [-0.08, 0], [0.08, 0], [0, -0.14], [0, 0.14]]) { await t.taper(ox + (x + dx) * un, oy + (y + dy) * un, 900); if (voir.test(await t.lire())) return; }
     throw new Error(`rien ne répond à ${voir} près de ${x}, ${y}`);
   };
