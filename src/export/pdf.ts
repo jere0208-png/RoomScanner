@@ -5470,7 +5470,7 @@ function menuiseriesPage(
     y -= 22;
     const n = (t: string) => lignes.filter((l) => l.repere.startsWith(t)).length;
     d.text(
-      `${n('P')} porte${n('P') > 1 ? 's' : ''} · ${n('F')} fenêtre${n('F') > 1 ? 's' : ''} · ${n('B')} passage${n('B') > 1 ? 's' : ''} libre${n('B') > 1 ? 's' : ''}. Cotes de tableau relevées au scan — à confirmer sur place avant commande.`,
+      `${n('P')} porte${n('P') > 1 ? 's' : ''} · ${n('F')} fenêtre${n('F') > 1 ? 's' : ''} · ${n('B')} passage${n('B') > 1 ? 's' : ''} libre${n('B') > 1 ? 's' : ''}. Cotes de tableau à confirmer sur place avant commande.`,
       x0,
       y,
       8,
