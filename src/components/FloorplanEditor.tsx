@@ -3187,7 +3187,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       let garde = false;
       if (ancien && sienne && !(plusDePlace && (ancien.pose !== 'libre' || ancien.echelle < 0.85 || abrege(sienne)))) {
         const interdits = { libre: obstacles, meubles: horsMeubles, portes, tout: [], hors: null, force: null }[ancien.pose];
-        const trouve = interdits && chercher(sienne, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot), ancien.echelle, undefined, ancien.pos, ancien.pose === 'meubles' || ancien.pose === 'portes');
+        const auPlusJuste = ancien.pose === 'meubles' || ancien.pose === 'portes';
+        const jeu = auPlusJuste ? airDuNom : 0;
+        const trouve = interdits && chercher(sienne, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2 + jeu, lh / 2 + jeu, interdits, view.rot), ancien.echelle, undefined, ancien.pos, auPlusJuste);
         if (trouve) {
           pos = trouve.cand;
           retenues = sienne;
@@ -3256,7 +3258,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (avecAire && !essai.some((l) => l.role === 'aire' || l.role === 'ligne')) continue;
           const trouve = chercher(
             essai,
-            (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot),
+            (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2 + air, lh / 2 + air, interdits, view.rot),
             f,
             couvert,
             undefined,
