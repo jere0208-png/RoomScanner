@@ -9,7 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
-import { completerAuxNormes, poserAuxNormes } from '../src/geometry/auto';
+import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { catalogItem } from '../src/geometry/catalogue';
 import { circuitsDesAppareils } from '../src/geometry/fichePiece';
 import { filtrerAuNiveau, roomParts } from '../src/geometry/floorplan';
@@ -47,7 +47,6 @@ const circuits = () => {
   return listeDuLogement(s.walls, s.rooms, s.fixtures, s.ceiling, s.openings, s.objects).liste.circuits;
 };
 const porte = (roomId: string, cote: 'n' | 's' | 'o' | 'e') => st().addOpening(mur(roomId, cote).id, 'door');
-const fenetre = (roomId: string, cote: 'n' | 's' | 'o' | 'e') => st().addOpening(mur(roomId, cote).id, 'window');
 
 let rang = 0;
 const id = (prefixe: string) => `${prefixe}-auto-${++rang}`;
@@ -174,5 +173,71 @@ describe('« Normes auto » ne pose rien que son propre contrôle interdit', () 
     normesAuto();
     expect(st().fixtures.some((f) => f.kind === 'tableau')).toBe(false);
     expect(alertes().join()).toMatch(/Aucun tableau/);
+  });
+});
+
+describe('Le lave-linge à côté de la douche', () => {
+  /** Une douche dans l'angle, un lave-linge contre elle, une cuisine à côté. */
+  const logement = (x: number, z: number, l = 2.4, prof = 2.2) => {
+    neuf();
+    const eau = piece('Salle d’eau', 0, 0, l, prof);
+    const cuisine = piece('Cuisine', l, 0, 7, 4);
+    porte(eau, 'e');
+    porte(cuisine, 'e');
+    meuble('douche', 0.5, 0.5);
+    meuble('ll', x, z);
+  };
+  const siennes = () => enPlace().filter((f) => f.kind === 'prise20' && f.usage === 'LL');
+
+  it.each([
+    [1.35, 0.35],
+    [1.5, 0.35],
+    [0.35, 1.35],
+  ])('sa 20 A se décale hors des volumes (%s ; %s)', (x, z) => {
+    logement(x, z);
+    normesAuto();
+    expect(siennes()).toHaveLength(1);
+    expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
+    expect(normesAuto()).toBe(0);
+  });
+
+  it('sans place au sec, elle n’est pas posée et le contrôle la réclame', () => {
+    logement(0.5, 1.25, 1.45, 1.6);
+    normesAuto();
+    expect(siennes()).toEqual([]);
+    expect(alertes()).toEqual(expect.arrayContaining([expect.stringMatching(/2 circuits spécialisés sur 3/)]));
+    expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
+    expect(normesAuto()).toBe(0);
+  });
+
+  it('la fiche de la pièce suit la même règle', () => {
+    logement(1.35, 0.35);
+    const conseil = () => {
+      const s = st();
+      return circuitsDesAppareils(s.objects, s.walls, s.fixtures, s.walls).find((k) => k.usage === 'LL')!;
+    };
+    expect(conseil().pose!.along).toBeGreaterThan(1.55);
+    logement(0.5, 1.25, 1.45, 1.6);
+    expect(conseil()).toMatchObject({ pose: null, tropPresDeLEau: true });
+  });
+
+  it('« Poser l’interrupteur » ne le met pas à une main de la douche', () => {
+    neuf();
+    const eau = piece('Salle d’eau', 0, 0, 3.8, 2.5);
+    porte(eau, 'n');
+    // Côté poignée, passé la porte : la place où l'interrupteur va d'habitude.
+    meuble('douche', 3.3, 0.5);
+    const s = st();
+    const parts = roomParts(s.walls, s.rooms);
+    const res = corrigerConstat({ type: 'poser', kind: 'inter', label: '' }, eau, {
+      rooms: roomInputsOf(s.rooms, parts).map((r) => ({ ...r, interieur: parts[0].labelAt })),
+      walls: s.walls,
+      openings: s.openings,
+      objects: s.objects,
+      fixtures: [],
+      id,
+    })!;
+    s.poserDAuto(res.fixtures, []);
+    expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
   });
 });

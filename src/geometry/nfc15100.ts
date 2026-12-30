@@ -769,7 +769,7 @@ const GROS_APPAREILS = ['FO', 'LV', 'LL', 'SL'];
  * appareil. Une sortie sans nom rejoint le circuit commun (`planCircuits`) :
  * elle ne peut pas compter ici.
  */
-const estSpecialise = (f: { kind: FixtureKind; usage?: string }) =>
+export const estSpecialise = (f: { kind: FixtureKind; usage?: string }) =>
   f.kind === 'prise20' || (f.kind === 'sortieCable' && GROS_APPAREILS.includes(f.usage ?? ''));
 
 /** Un appareil porte-t-il au moins un socle 16 A ? */

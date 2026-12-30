@@ -189,7 +189,7 @@ export function FichePieceSheet({
                         <Text style={s.poserTexte}>Poser</Text>
                       </TouchableOpacity>
                     ) : (
-                      <Text style={s.note}>Pas de mur derrière</Text>
+                      <Text style={s.note}>{k.tropPresDeLEau ? 'Trop près de l’eau' : 'Pas de mur derrière'}</Text>
                     )}
                   </View>
                 ))}
