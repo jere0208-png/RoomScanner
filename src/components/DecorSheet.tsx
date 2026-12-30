@@ -512,7 +512,13 @@ export function DecorSheet({
                 </Svg>
               )}
             </Pressable>
-            <Text style={[s.teinteNom, on && s.teinteNomPrise]} numberOfLines={2}>
+            {/* Un mot seul se resserre : agrandi, « D'origine » se coupait en « D'origin / e ». */}
+            <Text
+              style={[s.teinteNom, on && s.teinteNomPrise]}
+              numberOfLines={p.nom.includes(' ') ? 2 : 1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              maxFontSizeMultiplier={PLAFOND_BARRE}>
               {p.nom}
             </Text>
           </View>
@@ -556,7 +562,7 @@ export function DecorSheet({
               )}
             </View>
           </Pressable>
-          <Text style={[s.teinteNom, autre.actif && s.teinteNomPrise]} numberOfLines={2}>
+          <Text style={[s.teinteNom, autre.actif && s.teinteNomPrise]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {autre.actif ? autre.hex.toUpperCase() : 'Autre couleur…'}
           </Text>
         </View>

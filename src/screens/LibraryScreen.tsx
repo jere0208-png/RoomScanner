@@ -1523,8 +1523,8 @@ export function LibraryScreen() {
         setMenu({
           title: 'Corbeille',
           subtitle: enLigne
-            ? 'Effacés au bout de 30 jours, ici et de votre sauvegarde en ligne.'
-            : 'Effacés au bout de 30 jours.',
+            ? `Effacé${n > 1 ? 's' : ''} au bout de 30 jours, ici et de votre sauvegarde en ligne.`
+            : `Effacé${n > 1 ? 's' : ''} au bout de 30 jours.`,
           actions: [
             ...aLaCorbeille.map((x) => ({
               label: x.name,

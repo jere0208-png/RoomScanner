@@ -307,8 +307,8 @@ const getStyles = (c: Palette) =>
       justifyContent: 'center',
       marginTop: 14,
     },
-    validerEteint: { backgroundColor: c.surface },
+    // Pas la couleur des boutons blancs : une fois lisible, il invitait à toucher.
+    validerEteint: { backgroundColor: c.line },
     validerTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-    // Le fond éteint est blanc en clair : « En attente d'une mesure » y était invisible.
     validerTexteEteint: { color: c.inkFaint },
   });

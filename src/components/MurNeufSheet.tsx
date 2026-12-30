@@ -223,7 +223,7 @@ export function MurNeufSheet({
       )}
 
       <Text style={[s.etiquette, s.etiquetteSeule]}>Épaisseur</Text>
-      <View style={s.pastilles}>
+      <View style={[s.pastilles, s.epaisseurs]}>
         {EPAISSEURS.map((ep) => {
           const choisie = Math.abs(ep.m - epaisseur) < 1e-6;
           return (
@@ -238,7 +238,7 @@ export function MurNeufSheet({
                 pressed && s.presse,
               ]}
               onPress={() => setEpaisseur(ep.m)}>
-              <Text style={[s.pastilleMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
+              <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
               <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
                 {`${Math.round(ep.m * 100)} cm`}
               </Text>
@@ -384,6 +384,9 @@ const getStyles = themedStyles((c: Palette) =>
     },
     pastilleChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleMot: { color: c.ink, fontSize: 13.5, fontWeight: '600' },
+    // Cinq cases dans la largeur : « Doublage » en sortait, « Mur ancien » s'y calait à gauche.
+    epaisseurs: { gap: 6 },
+    epaisseurMot: { fontSize: 11, textAlign: 'center' },
     pastilleCote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
     pastilleMotChoisi: { color: c.blue },
     presse: { opacity: 0.7 },
@@ -546,7 +549,7 @@ export function CoupeSheet({
       </View>
 
       <Text style={[s.etiquette, s.etiquetteSeule]}>Épaisseur de la cloison</Text>
-      <View style={s.pastilles}>
+      <View style={[s.pastilles, s.epaisseurs]}>
         {EPAISSEURS.map((ep) => {
           const choisie = Math.abs(ep.m - epaisseur) < 1e-6;
           return (
@@ -557,7 +560,7 @@ export function CoupeSheet({
               accessibilityState={{ selected: choisie }}
               style={({ pressed }) => [s.pastille, choisie && s.pastilleChoisie, pressed && s.presse]}
               onPress={() => setEpaisseur(ep.m)}>
-              <Text style={[s.pastilleMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
+              <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
               <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
                 {`${Math.round(ep.m * 100)} cm`}
               </Text>

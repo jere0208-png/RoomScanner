@@ -135,14 +135,14 @@ export function TableauRealiste({
       <DefsResi9 />
       {/* Les cotes du coffret. */}
       {fleche(ox, oy - 12, ox + W, oy - 12)}
-      <SvgText x={ox + W / 2} y={oy - 16} fontSize={7} fill={encreDesCotes} textAnchor="middle" fontWeight="600">
+      <SvgText x={ox + W / 2} y={oy - 16} fontSize={11} fill={encreDesCotes} textAnchor="middle" fontWeight="600">
         {`L : ${W} mm`}
       </SvgText>
       {fleche(ox + W + 14, oy, ox + W + 14, oy + H)}
       <SvgText
         x={ox + W + 24}
         y={oy + H / 2}
-        fontSize={7}
+        fontSize={11}
         fill={encreDesCotes}
         textAnchor="middle"
         fontWeight="600"

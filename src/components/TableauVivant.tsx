@@ -100,8 +100,8 @@ export function TableauVivant({
         <Text style={s.enteteTexte}>
           {impl.rangees} rangée{impl.rangees > 1 ? 's' : ''} × {impl.parRangee} modules
         </Text>
-        <View style={[s.reserve, { backgroundColor: reserveEntamee ? c.danger : c.green }]}>
-          <Text style={s.reserveTexte} accessibilityLabel={`Réserve : ${Math.min(libresTotal, impl.reserve)} places sur ${impl.reserve}`}>
+        <View style={[s.reserve, { backgroundColor: `${reserveEntamee ? c.danger : c.green}1F` }]}>
+          <Text style={[s.reserveTexte, { color: reserveEntamee ? c.dangerTexte : c.vertTexte }]} accessibilityLabel={`Réserve : ${Math.min(libresTotal, impl.reserve)} places sur ${impl.reserve}`}>
             Réserve {Math.min(libresTotal, impl.reserve)}/{impl.reserve}
           </Text>
         </View>
@@ -331,7 +331,8 @@ const getStyles = (c: Palette) =>
     entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
     enteteTexte: { color: c.inkSoft, fontSize: 12, fontWeight: '600', letterSpacing: 0.2 },
     reserve: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
-    reserveTexte: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+    // Teintée, comme la pastille du mur : blanc sur vert, on ne la lisait pas.
+    reserveTexte: { fontSize: 11, fontWeight: '700' },
     rangee: { gap: 3 },
     etiquette: { height: 13, alignSelf: 'flex-start', marginLeft: 2 },
     etiquetteCode: { position: 'absolute', top: 0, fontSize: 9.5, fontWeight: '800', textAlign: 'center' },
