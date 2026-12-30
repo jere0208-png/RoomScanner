@@ -1185,9 +1185,8 @@ export function Iso3DView({
           const ddy = g.dy - base.dy0;
           const tilt = clamp(base.v.tilt - ddy * 0.3, 0, 80);
           update({
-            ...enInclinant(base.v, tilt),
             // Glisser à droite « pousse » la face avant vers la droite.
-            theta: base.v.theta - ddx * 0.45,
+            ...enInclinant(base.v, tilt, base.v.theta - ddx * 0.45),
           });
         }
       },

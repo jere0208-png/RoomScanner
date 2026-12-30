@@ -27,11 +27,12 @@ export function estCadree(v: View3DParams): boolean {
  * cadrage revient donc en douceur à la vue entière pendant qu'on incline — sauf
  * si l'on a zoomé ou déplacé le plan exprès : ce cadrage-là se garde.
  */
-export function enInclinant(base: View3DParams, tilt: number): View3DParams {
+export function enInclinant(base: View3DParams, tilt: number, theta = base.theta): View3DParams {
   const venueDuPlan = base.tilt < 25 && base.zoom > 1 && base.zoom < 1.4 && Math.hypot(base.ox, base.oy) < 60;
-  if (!venueDuPlan) return { ...base, tilt };
-  const t = Math.min(1, Math.max(0, (tilt - base.tilt) / (25 - base.tilt)));
-  return { ...base, tilt, zoom: base.zoom + (1 - base.zoom) * t, ox: base.ox * (1 - t), oy: base.oy * (1 - t) };
+  if (!venueDuPlan) return { ...base, tilt, theta };
+  // Tourner suffit : au quart de l'écran, les angles touchaient déjà les bords (iPhone, 30/12/2026).
+  const t = Math.min(1, Math.max(0, (tilt - base.tilt) / (25 - base.tilt), Math.abs(theta - base.theta) / 25));
+  return { ...base, tilt, theta, zoom: base.zoom + (1 - base.zoom) * t, ox: base.ox * (1 - t), oy: base.oy * (1 - t) };
 }
 
 /** Même zoom et même place, quels que soient l'angle et l'inclinaison. */

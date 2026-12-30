@@ -365,18 +365,27 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if let l = leveesEnAttente.removeValue(forKey: cle) { vue.poserLevee(l.0, solY: l.1) }
   }
 
+  /*
+    UNE VALEUR POSÉE EFFACE CELLE QUI ATTENDAIT. Le montage est long : la valeur
+    fraîche peut arriver juste avant qu'il ne rende la main, et l'ancienne, restée en
+    attente, la recouvrait au tour suivant. Capture de l'iPhone du 30/12/2026 : la
+    maquette arrivait plus petite que le plan, et le noir de ses murs à côté du sien.
+  */
   /** La caméra de la visite, posée directement : voir `cle`. */
   func poserCamera(_ valeurs: [NSNumber]) {
+    Self.camerasEnAttente.removeValue(forKey: cle)
     camera = valeurs
   }
 
   /** La caméra de la maquette en orbite, posée directement : voir `cle`. */
   func poserOrbite(_ valeurs: [NSNumber]) {
+    Self.orbitesEnAttente.removeValue(forKey: cle)
     orbite = valeurs
   }
 
   /** La levée de la maquette au retour d'un scan, posée directement. */
   func poserLevee(_ k: NSNumber, solY y: NSNumber) {
+    Self.leveesEnAttente.removeValue(forKey: cle)
     solY = y
     levee = k
   }
@@ -2001,6 +2010,18 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     return SCNVector3(x: nx / l, y: ny / l, z: nz / l)
   }
 
+  /*
+    LA TEINTE D'ÉCRAN, EN LUMIÈRE. SceneKit convertit lui-même une `UIColor`, mais
+    prend la couleur d'un SOMMET telle quelle, pour de la lumière. Sans conversion, un
+    blanc ne bougeait presque pas, et tout ce qui est foncé pâlissait : le noir du haut
+    des murs sortait ardoise (capture de l'iPhone du 30/12/2026 : 92, 98, 109 pour
+    27, 31, 39), un mur anthracite sortait gris clair.
+  */
+  private static func lumiere(_ teinte: Float) -> Float {
+    let t = max(0, min(1, teinte))
+    return t <= 0.04045 ? t / 12.92 : powf((t + 0.055) / 1.055, 2.4)
+  }
+
   /**
    * TOUT UN GROUPE EN UNE GÉOMÉTRIE : une couleur par sommet, une normale par
    * triangle. Une seule pièce de géométrie, c'est un seul appel de dessin
@@ -2038,7 +2059,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       normales.append(nrm)
       normales.append(nrm)
       normales.append(nrm)
-      let r = v[b + 9], g = v[b + 10], bl = v[b + 11]
+      let r = lumiere(v[b + 9]), g = lumiere(v[b + 10]), bl = lumiere(v[b + 11])
       for _ in 0..<3 {
         couleurs.append(r)
         couleurs.append(g)
