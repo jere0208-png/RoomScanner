@@ -25,6 +25,7 @@ import {
   epaisseurDe,
   wallsCentroid,
   WALL_T,
+  type ObjectFootprint,
   type RoomShape,
   type Pt,
   type RoomSurface,
@@ -2001,6 +2002,35 @@ function matiereDuMeuble(obj: {
     if (motif.test(c)) return TEINTE_MATIERE[matiere];
   }
   return undefined;
+}
+
+/**
+ * CONTRE QUELS MURS LA DOUCHE EST-ELLE POSÉE ? — testeur 3D, tour 5 : sa paroi
+ * de verre était toujours du même côté, et doublait le mur dans un angle sur
+ * deux. Le modèle ne voit pas la pièce ; la scène lui dit lequel de ses flancs
+ * (gauche : −x local) touche un mur, et il met son verre de l'autre côté.
+ */
+function avecLesMursDeLaDouche(o: ObjectFootprint, attributs: string[] | undefined, walls: WallSeg[]): string[] | undefined {
+  // Comme `baignoire`, dans les modèles : une « baignoire » de deux mètres de haut est une douche.
+  if (!/^douche/i.test(o.modele ?? '') && !(/bathtub|shower/i.test(o.category) && o.height > 1.2)) return attributs;
+  const ex = { x: Math.cos(o.yaw), z: Math.sin(o.yaw) };
+  const touche = (sens: 1 | -1) =>
+    walls.some((w) => {
+      const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+      if (w.type !== 'wall' || L < 1e-6 || w.height < 1.5) return false;
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      // Un mur le long du flanc, qui passe à son milieu.
+      if (Math.abs(ex.x * u.x + ex.z * u.z) > 0.2) return false;
+      const p = { x: o.cx + (ex.x * sens * o.width) / 2 - w.a.x, z: o.cz + (ex.z * sens * o.width) / 2 - w.a.z };
+      const s = p.x * u.x + p.z * u.z;
+      if (s < 0 || s > L) return false;
+      const f = demiFacesDe(walls, w);
+      const d = p.x * -u.z + p.z * u.x;
+      return d < f.plus + 0.12 && d > -f.moins - 0.12;
+    });
+  const [gauche, droite] = [touche(-1), touche(1)];
+  if (!gauche && !droite) return attributs;
+  return [...(attributs ?? []), `DoucheMur:${gauche && droite ? 'deux' : gauche ? 'gauche' : 'droite'}`];
 }
 
 /** Construit la scène complète : sol, murs, ouvertures, meubles. */
@@ -4100,7 +4130,7 @@ export function buildScene(
       yb,
       // UNE couleur par meuble : plus de dessus ni de côtés relevés à part.
       color: skin,
-      attributes: (source as { attributes?: string[] }).attributes,
+      attributes: avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
     });
     for (let i = avantMeuble; i < faces.length; i++) {
       const f = faces[i];

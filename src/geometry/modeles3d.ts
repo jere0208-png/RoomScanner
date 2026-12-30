@@ -2363,21 +2363,40 @@ function baignoire(a: Atelier, g: Gabarit, c: Commande) {
   a.tube([xR, H + 0.09, D / 2 - m / 2], [xR - 0.13, H + 0.09, D / 2 - m / 2], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
 }
 
+/*
+  ON Y ENTRE, ET LA VITRE EST DU CÔTÉ OUVERT — testeur 3D, tour 5. La vitre ne
+  laissait que 25 cm : personne n'y passe. L'entrée en prend cinquante, et la
+  colonne passe derrière le verre, sans quoi elle arroserait le passage.
+
+  La paroi du flanc était toujours à gauche, donc collée au mur dans un angle
+  sur deux. La scène, qui connaît les murs, dit lequel des flancs en touche un
+  (`DoucheMur`) : la douche se fabrique alors dans un miroir, comme la
+  méridienne d'un canapé. Entre deux murs, le flanc n'a pas de verre du tout.
+*/
 function douche(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // À l'italienne : de plain-pied, une seule paroi, rien à enjamber.
   const plainPied = c.modele.startsWith('doucheitalienne');
+  const mur = attribut(c, 'DoucheMur');
+  // Le verre du flanc va du côté libre ; celui, seul, de l'italienne part du mur.
+  if (mur === (plainPied ? 'droite' : 'gauche')) {
+    const attributs = c.attributs.filter((x) => !/^douchemur:/i.test(x));
+    a.avec([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], () => douche(a, { W, D, H }, { ...c, attributs }));
+    return;
+  }
+  const flanc = !plainPied && mur !== 'deux';
   const hR = plainPied ? 0.006 : 0.045;
   a.boite(-W / 2, W / 2, 0, hR, -D / 2, D / 2, 'ceramique', TEINTES.ceramique, { r: [0.01, 0.006, 0.01] });
   a.tour([[0, hR + 0.0005], [0.06, hR + 0.0005], [0.06, hR + 0.0015], [0, hR + 0.0015]], 0, 0, 'chrome', TEINTES.chrome, { seg: 20 });
   // Deux parois de verre, l'avant et le flanc gauche, cerclées de chrome ; à l'italienne, l'avant seul.
   const hV = H - 0.05;
-  a.boite(-W / 2 + 0.01, W / 2 - 0.25, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013, 'verre', TEINTES.verre);
-  if (!plainPied) a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
-  a.tube([-W / 2 + 0.01, hV, -D / 2 + 0.009], [W / 2 - 0.25, hV, -D / 2 + 0.009], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
-  if (!plainPied) a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
+  const xV = W / 2 - Math.min(0.5, W * 0.45);
+  a.boite(-W / 2 + 0.01, xV, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013, 'verre', TEINTES.verre);
+  if (flanc) a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
+  a.tube([-W / 2 + 0.01, hV, -D / 2 + 0.009], [xV, hV, -D / 2 + 0.009], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
+  if (flanc) a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
   a.tube([-W / 2 + 0.009, hR, -D / 2 + 0.009], [-W / 2 + 0.009, hV, -D / 2 + 0.009], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 8 });
   // La colonne : barre, bras, pomme de tête, mitigeur.
-  const xc = W / 2 - 0.2;
+  const xc = (xV - W / 2) / 2;
   const zc = D / 2 - 0.04;
   a.tube([xc, 0.95, zc], [xc, H - 0.12, zc], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 12 });
   a.tube([xc, H - 0.12, zc], [xc, H - 0.12, zc - 0.32], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 12 });
