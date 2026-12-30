@@ -12735,10 +12735,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murs (une pièce relevée de biais les recevait de travers).
       */
       const mural = seFixeAuMur(item.key);
+      // Posés sur un îlot, la plaque ou l'évier sont pour lui : même s'il touche
+      // un mur par un bout, ils n'iront pas s'y adosser.
+      const surUnIlot = st.objects.some((o) => {
+        if (o.modele !== 'ilot') return false;
+        const [dx, dz] = [x - o.transform[12], z - o.transform[14]];
+        return (
+          Math.abs(dx * o.transform[0] + dz * o.transform[2]) < o.width / 2 &&
+          Math.abs(dx * o.transform[8] + dz * o.transform[10]) < o.depth / 2
+        );
+      });
       let auMur = !accueil
         ? null
         : mural
           ? contreLeMurLePlusProche({ x, z }, { width: item.w, depth: item.d }, accueil.walls, accueil.labelAt)
+          : surUnIlot
+          ? null
           : adosserAuMurProche(
               item.key,
               { x, z },
