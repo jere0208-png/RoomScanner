@@ -75,7 +75,7 @@ function cartouches(t: TestRenderer.ReactTestRenderer) {
       return {
         piece: n.props.piece as string,
         boite: { x: r.x as number, y: r.y as number, w: r.width as number, h: r.height as number },
-        lignes: n.findAllByType(SvgText).map((m) => ({ t: texteDe(m), fs: Number(m.props.fontSize) })),
+        lignes: n.findAllByType(SvgText).filter((m) => m.props.testID !== 'halo-nom').map((m) => ({ t: texteDe(m), fs: Number(m.props.fontSize) })),
         sorti: n.findAll((m) => typeof m.props?.testID === 'string' && m.props.testID.startsWith('rappel-')).length > 0,
         deForce: g.props.pointerEvents === 'none',
       };

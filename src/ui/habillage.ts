@@ -52,7 +52,7 @@ export function solDe(cle: string | null | undefined): Sol | null {
 }
 
 /** Deux teintes #RRGGBB mêlées : `part` de la première. Une teinte illisible rend la première. */
-function meler(a: string, b: string, part: number): string {
+export function meler(a: string, b: string, part: number): string {
   const lire = (h: string) => (/^#[0-9a-f]{6}$/i.test(h) ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : null);
   const x = lire(a);
   const y = lire(b);

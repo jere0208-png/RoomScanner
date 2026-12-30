@@ -24,8 +24,11 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import { hexDePeinture } from '../ui/peintures';
+import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
-import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { pastelDeLaPiece } from '../ui/teintesDesPieces';
+import { horsToutDuPlan } from '../geometry/horsTout';
+import { estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
   bounds,
   castToWall,
@@ -81,11 +84,14 @@ import {
   interiorSide,
   wallFace,
 } from '../geometry/electrical';
-import { frCategory, furnKind, furnitureStrokes, meridienneDe } from '../geometry/furniture';
+import { frCategory, meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
 import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
 import { estVerrouille } from '../geometry/alignement';
+
+/** De l'axe des murs au bord de l'écran : les cotes de façade, puis la cote totale, y tiennent. */
+const MARGE_DU_PLAN = 46;
 
 /** L'ordre du dessin des meubles : le tapis au sol, le caisson au plafond. */
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
@@ -262,7 +268,7 @@ export function margesSousLaConsigne(
   const avec = { haut: marges.haut + consigne, bas: marges.bas };
   // Trop bas pour tout loger : `bandeDuPlan` oublierait les marges.
   if (toile.h - avec.haut - avec.bas < toile.h * 0.5) return marges;
-  const m = makeMapping(emprise, toile.w, toile.h - marges.haut - marges.bas, 40, plafondDEchelle);
+  const m = makeMapping(emprise, toile.w, toile.h - marges.haut - marges.bas, MARGE_DU_PLAN, plafondDEchelle);
   // Vingt points au-dessus du mur : sa cote.
   const hautDuPlan = m.toPx({ x: emprise.minX, z: emprise.minZ }).y + marges.haut - 20;
   return hautDuPlan < avec.haut ? avec : marges;
@@ -2040,7 +2046,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const cadrageNeuf = useMemo(() => {
     if (layout.w === 0 || layout.h === 0) return null;
     const { haut, utile } = bandeDuPlan(layout.h, marges);
-    const cadrer = (murs: WallSeg[]) => makeMapping(bounds(murs), layout.w, utile, 40, plafondDEchelle);
+    const cadrer = (murs: WallSeg[]) => makeMapping(bounds(murs), layout.w, utile, MARGE_DU_PLAN, plafondDEchelle);
     let m = cadrer([...walls, ...(filigrane ?? [])]);
     // Un tracé repris d'un brouillon, dessiné en vue large : ses coins, sortis
     // de l'écran, ne se retrouvaient pas. On recule jusqu'à les voir tous.
@@ -2426,10 +2432,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const fillOf = useMemo(
     () => (roomId: string) => {
-      const fond = planElec ? c.surface : c.surfaceSunken;
-      if (planElec) return fond;
-      const piece = roomById.get(roomId) as { sol?: string; solTeinte?: string } | undefined;
-      return solSurLePlan(piece?.sol, fond, 0.5, piece?.solTeinte) ?? fond;
+      if (planElec) return c.surface;
+      const piece = roomById.get(roomId) as
+        | { name?: string; kind?: string; sol?: string; solTeinte?: string }
+        | undefined;
+      return (
+        solSurLePlan(piece?.sol, c.surfaceSunken, 0.5, piece?.solTeinte) ??
+        pastelDeLaPiece(piece?.name, piece?.kind, estSombre(c) ? c.surface : undefined)
+      );
     },
     [c, planElec, roomById],
   );
@@ -3153,7 +3163,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           ? [...pres(cotes[0]), ...loin(cotes[0]), ...pres(cotes[1])]
           : [...pres(cotes[0]), ...pres(cotes[1]), ...loin(cotes[0]), ...loin(cotes[1])];
       };
-      if (1 - detail > 0.02) {
+      /*
+        AU REPOS, LES FAÇADES SEULES — images de référence du patron : les cotes
+        se lisent dehors, la pièce porte ses dimensions sous son nom. Les
+        refends reviennent en édition, et tous les pleins dès qu'on approche.
+      */
+      if (1 - detail > 0.02 && (editable || ext || rooms.length < 2)) {
         const mil = milieuVisible(a, b, layout);
         const longueur = longueurCotee(walls, w, parts);
         const texte = `${longueur.toFixed(2)} m`.replace('.', ',');
@@ -3240,7 +3255,22 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       Il rend maintenant ses CANDIDATS. Voir `cotesArbitrees`.
     */
     return { murs, runs, items };
-  }, [walls, mapping, layout, showMeasures, detail, dehorsDesMurs, facesPlan, parts, runsAuNu]);
+  }, [walls, mapping, layout, showMeasures, detail, dehorsDesMurs, facesPlan, parts, runsAuNu, editable, rooms.length]);
+
+  /*
+    LES DEUX COTES TOTALES — images de référence du patron : la largeur et la
+    profondeur du logement, dehors, au-delà des cotes de chaque façade. Prises
+    de nu extérieur à nu extérieur, dans la trame du bâti : un plan tourné garde
+    ses vraies longueurs. En lecture seulement : en édition, un mur tiré les ferait
+    mentir le temps du geste. Une seule pièce n'en a pas besoin, ses murs les disent.
+  */
+  const cotesTotales = useMemo(
+    () =>
+      showMeasures && mapping && rooms.length > 1 && !planElec && !editable
+        ? horsToutDuPlan(poche.contours, frame, mapping.toPx)
+        : [],
+    [showMeasures, mapping, rooms.length, planElec, editable, poche, frame],
+  );
 
   /**
    * TOUTES LES ÉTIQUETTES DU PLAN, ARBITRÉES ENSEMBLE.
@@ -3357,6 +3387,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       encombrants.push(boiteDePoints(coins.map((p) => mapping.toPx(p))));
     }
     encombrants.push(...pastillesPosees);
+    for (const t of cotesTotales) encombrants.push(boiteDePoints([t.a, t.b]));
     // Trois points de jeu : deux plaques ne se touchent pas (captures du simulateur).
     const poses = placerEtiquettes(items, prises, 3, encombrants);
     const boites = [...poses.entries()].map(([id, p]) => {
@@ -3392,6 +3423,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     layout,
     showMeasures,
     pastillesPosees,
+    cotesTotales,
   ]);
 
   /**
@@ -3406,6 +3438,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return { size: 16, x: 0, y: 0 };
   }, [mapping]);
 
+
+  const matieres = useMemo(() => matieresDesSols(rooms), [rooms]);
+  /** Une lame fait vingt centimètres ; jamais plus serrée que huit points à l'écran. */
+  const lames = useMemo(() => {
+    const pas = mapping ? Math.max(8, 0.2 * mapping.scale) : 8;
+    return { pas, x: mapping ? mapping.toPx({ x: 0, z: 0 }).x % pas : 0 };
+  }, [mapping]);
 
   /*
     LES POSES SE VOIENT NAÎTRE — voir `Vivant`. Une pièce ajoutée, un
@@ -3637,6 +3676,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const d = f.depth * mapping.scale;
     // Tenu seul, ou l'un des meubles choisis à plusieurs : même trait bleu.
     const choisi = o.id === selectedObjectId || !!meublesChoisis?.includes(o.id);
+    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o));
+    const refuse = poseRefusee && o.id === selectedObjectId;
+    // L'emprise se cerne si le symbole ne la dessine pas, ou si elle a quelque chose à dire.
+    const cerne = symbole.corps || choisi || refuse || !!meublesEnConflit?.has(o.id);
+    const matiere = planElec ? c.surface : o.teinte ?? c.surface;
+    const tapis = f.category === 'tapis';
     return (
       <G
         key={f.id}
@@ -3664,10 +3709,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               ? c.danger
               : planElec
                 ? c.surface
-                : o.teinte ?? c.blueSoft
+                : o.teinte ?? c.surface
           }
           fillOpacity={
-            poseRefusee && o.id === selectedObjectId ? 0.35 : estUnCaisson(o) ? 0.25 : !planElec && o.teinte ? 0.55 : 1
+            refuse ? 0.35 : !cerne || (choisi && !symbole.corps) ? 0 : estUnCaisson(o) ? 0.25 : planElec ? 1 : o.teinte ? 0.55 : tapis ? 0.5 : 0.82
           }
           // Et ce qui en chevauche un autre GARDE son trait rouge
           // une fois lâché (revue « Théo ») : le contrôle le dit
@@ -3679,12 +3724,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               ? c.blue
               : meublesEnConflit?.has(o.id)
                 ? c.danger
-                : planElec
-                  ? c.line
-                  : c.lineStrong
+                : !cerne
+                  ? 'none'
+                  : planElec
+                    ? c.line
+                    : tapis
+                      ? c.lineStrong
+                      : c.inkSoft
           }
           strokeWidth={choisi ? 2.5 : meublesEnConflit?.has(o.id) ? 1.6 : 1}
-          rx={estUnCaisson(o) ? 0 : 3}
+          rx={estUnCaisson(o) ? 0 : 1.5}
           /*
             LE CAISSON SOUS PLAFOND EST AU-DESSUS : en pointillés, comme
             tout ce qu'un plan dessine au-dessus de la coupe, et presque
@@ -3720,7 +3769,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           meuble suffit, et le détail revient au relâcher.
         */}
         {
-          furnitureStrokes(furnKind(f.category), w, d, meridienneDe(o)).map((line, li) => (
+          symbole.traits.map((line, li) => (
             <Path
               key={`s${li}`}
               d={line
@@ -3730,10 +3779,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 )
                 .join(' ')}
               stroke={planElec ? c.inkFaint : c.inkSoft}
-              strokeWidth={planElec ? 1 : 1.2}
+              strokeWidth={1}
               strokeLinecap="round"
               strokeLinejoin="round"
-              fill="none"
+              fill={traceFerme(line) && !refuse ? matiere : 'none'}
+              fillOpacity={planElec ? 1 : o.teinte ? 0.55 : 0.82}
             />
           ))}
         {/*
@@ -3972,6 +4022,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 patternUnits="userSpaceOnUse">
                 <Circle cx={1.1} cy={1.1} r={0.9} fill={c.inkFaint} opacity={0.55} />
               </Pattern>
+              {/* Les lames du parquet : un filet, à peine posé, à l'échelle du plan. */}
+              <Pattern
+                id="lamesDuSol"
+                x={lames.x}
+                y={0}
+                width={lames.pas}
+                height={lames.pas}
+                patternUnits="userSpaceOnUse">
+                <Line x1={0.5} y1={0} x2={0.5} y2={lames.pas} stroke={c.ink} strokeWidth={0.6} opacity={0.09} />
+              </Pattern>
             </Defs>
             {parts.map((part) => {
               if (!part.surface) return null;
@@ -4036,7 +4096,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       est un aplat net, comme sur le PDF. Et même en
                       édition elle se fait plus discrète.
                     */}
-                    {editable ? <Polygon points={poly} fill="url(#floorDots)" stroke="none" /> : null}
+                    {editable ? (
+                      <Polygon points={poly} fill="url(#floorDots)" stroke="none" />
+                    ) : !planElec && matieres[part.roomId] === 'parquet' ? (
+                      <Polygon testID={`lames-${part.roomId}`} points={poly} fill="url(#lamesDuSol)" stroke="none" />
+                    ) : null}
                     {!planElec && mapping && decorDesMurs(part, poly, mapping.scale)}
                   </G>
                 </CacheEnVol>
@@ -4048,7 +4112,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     showSurfaces, dots, mapping, parts, editable, onSelectRoom, onSelectObject, onSelectWall,
-    fillOf, planElec, decorDesMurs, c,
+    fillOf, planElec, decorDesMurs, c, lames, matieres,
   ]);
 
   const coucheDesHalos = useMemo(() => {
@@ -4419,6 +4483,63 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [showMeasures, detail, walls, runsAuNu, longueurDuTroncon, mapping, cotesArbitrees, c]);
+
+  const coucheDesTotales = useMemo(() => {
+    if (cotesTotales.length === 0 || 1 - detail < 0.02) return null;
+    return (
+      <G testID="cotes-totales" opacity={1 - detail} pointerEvents="none">
+        {cotesTotales.map((t) => {
+          const dx = t.b.x - t.a.x;
+          const dy = t.b.y - t.a.y;
+          const l = Math.hypot(dx, dy) || 1;
+          const u = { x: dx / l, y: dy / l };
+          const m = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 };
+          let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+          if (angle > 90) angle -= 180;
+          if (angle < -90) angle += 180;
+          // Une cote debout se lit de bas en haut, comme sur tout plan.
+          if (angle > 89.9) angle -= 180;
+          const texte = `${t.longueur.toFixed(2).replace('.', ',')} m`;
+          const plaque = plaqueDeCote(texte, 10.5);
+          // Une pointe ouverte à chaque bout, tournée vers le mur qu'elle touche.
+          const pointe = (q: { x: number; y: number }, s: number) =>
+            `M${(q.x + s * (u.x * 5 - u.y * 3)).toFixed(1)} ${(q.y + s * (u.y * 5 + u.x * 3)).toFixed(1)}` +
+            ` L${q.x.toFixed(1)} ${q.y.toFixed(1)}` +
+            ` L${(q.x + s * (u.x * 5 + u.y * 3)).toFixed(1)} ${(q.y + s * (u.y * 5 - u.x * 3)).toFixed(1)}`;
+          return (
+            <G key={t.cle}>
+              <Path
+                d={`M${t.a.x.toFixed(1)} ${t.a.y.toFixed(1)} L${t.b.x.toFixed(1)} ${t.b.y.toFixed(1)} ${pointe(t.a, 1)} ${pointe(t.b, -1)}`}
+                stroke={c.inkSoft}
+                strokeWidth={1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <Rect
+                x={m.x - plaque.w / 2 - 3}
+                y={m.y - plaque.h / 2}
+                width={plaque.w + 6}
+                height={plaque.h}
+                fill={c.surface}
+                transform={`rotate(${angle}, ${m.x}, ${m.y})`}
+              />
+              <SvgText
+                x={m.x}
+                y={m.y + 3.7}
+                fill={c.ink}
+                fontSize={10.5}
+                fontWeight="700"
+                textAnchor="middle"
+                transform={`rotate(${angle}, ${m.x}, ${m.y})`}>
+                {texte}
+              </SvgText>
+            </G>
+          );
+        })}
+      </G>
+    );
+  }, [cotesTotales, detail, c]);
 
   const coucheDesBaies = useMemo(() => {
     if (!mapping) return null;
@@ -4923,23 +5044,38 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     transparence ne coûte plus la lisibilité, et ce qui
                     passe dessous reste deviné.
                   */
-                  /* Et son fond laisse voir davantage : sept dixièmes,
-                     pas huit et demi. Ce qui passe dessous — un meuble,
-                     une gaine — se devine sans qu'on ait à le déplacer. */
-                  fillOpacity={gene ? 0.92 : planElec ? 0 : 0.7}
                   /*
-                    SUR LE PLAN ÉLECTRIQUE, LE NOM EST UN TEXTE NU — comme
-                    sur le plan de l'architecte. L'encadré, même à demi
-                    transparent, grisait la cloison qu'il chevauchait et
-                    pâlissait l'interrupteur posé dessous. Il garde le
-                    toucher (fond transparent) et le bleu de la sélection.
+                    LE NOM EST UN TEXTE NU, posé à même le sol — image de
+                    référence du patron (30/12/2026), et déjà la règle du plan
+                    électrique. L'encadré ajoutait une boîte par pièce. Un
+                    liseré de la teinte du sol le détache de ce qu'il croise ;
+                    choisi, il prend son contour bleu. Sans fond, il garde le
+                    toucher.
                   */
-                  stroke={selected ? c.blue : planElec ? 'none' : c.lineStrong}
+                  fillOpacity={0}
+                  stroke={selected ? c.blue : 'none'}
                   strokeWidth={selected ? 2 : 1}
                 />
                 {/* Le point ambre de conformité a vécu ici — relevé du
                     patron : rien sur le nom de la pièce. Les constats se
                     lisent dans le dossier, où ils se chiffrent. */}
+                {/* Un liseré de la teinte du sol détache le texte des lames et des traits. */}
+                {retenues.map((l, li) => (
+                  <SvgText
+                    key={`fond-${li}`}
+                    testID="halo-nom"
+                    x={p.x}
+                    y={p.y - hpx / 2 + PAD + li * LH + LH / 2 + l.size * 0.35}
+                    fill={fillOf(part.roomId)}
+                    stroke={fillOf(part.roomId)}
+                    strokeWidth={(gene ? 4 : 3) * k}
+                    strokeLinejoin="round"
+                    fontSize={l.size}
+                    fontWeight={l.bold ? '700' : '600'}
+                    textAnchor="middle">
+                    {l.t}
+                  </SvgText>
+                ))}
                 {retenues.map((l, li) => (
                   <SvgText
                     key={li}
@@ -4968,7 +5104,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     selectedCeilingId, parts, cartouches, roomById, view.zoom, selectedRoomId, editable, mapping,
-    c, planElec, onSelectObject, onSelectRoom, onEditRoomName,
+    c, planElec, onSelectObject, onSelectRoom, onEditRoomName, fillOf,
   ]);
 
   const coucheDesNotes = useMemo(() => {
@@ -5568,6 +5704,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {/* Cotes de détail : retour de mur, baie, retour de mur. Elles
                 n'apparaissent qu'une fois le plan assez zoomé pour les lire. */}
             {coucheDesCotes}
+            {coucheDesTotales}
             {/* La cote du retour choisi, PAR-DESSUS la sienne en gris. */}
             {pierRun &&
               (() => {

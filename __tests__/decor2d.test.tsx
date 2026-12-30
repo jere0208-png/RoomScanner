@@ -19,6 +19,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Line, Polygon } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
+import { light } from '../src/theme';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
@@ -89,9 +90,8 @@ describe('le décor sur le plan 2D', () => {
     act(() => arbre?.unmount());
     const teintes = fondsDe(plan({ sol: 'noyer' }));
     const nouveaux = [...teintes].filter((f) => !neutres.has(f));
-    // Le fond neutre de la pièce, mêlé au noyer : ni l'un, ni l'autre.
-    const attendus = [...neutres].map((f) => solSurLePlan('noyer', f)).filter(Boolean);
-    expect(nouveaux.some((f) => attendus.includes(f))).toBe(true);
+    // Le fond du plan, mêlé au noyer : ni l'un, ni l'autre — et plus le pastel de la pièce.
+    expect(nouveaux).toContain(solSurLePlan('noyer', light.surfaceSunken));
     expect(nouveaux).not.toContain(solDe('noyer')!.hex);
   });
 
