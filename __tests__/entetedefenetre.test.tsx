@@ -57,7 +57,7 @@ describe('le titre reste en haut, à côté de la croix', () => {
   it.each([
     ['des choix', () => <ActionSheet data={{ title: 'Titre', subtitle: 'Une ligne.', actions: [] }} onClose={rien} />, ['Titre', 'Une ligne.']],
     ['une saisie', () => <PromptSheet data={{ title: 'Titre', subtitle: 'Une ligne.', value: '', onSubmit: rien }} onClose={rien} />, ['Titre', 'Une ligne.']],
-    ['percer un mur', () => <ChoixOuverture visible onClose={rien} onChoisir={rien} />, ['Qu’est-ce qu’on perce ?']],
+    ['percer un mur', () => <ChoixOuverture visible onClose={rien} onChoisir={rien} />, ['Ajouter sur ce mur', 'Posé au milieu, puis réglé à vos mesures.']],
     ['couper une pièce', () => <CoupeSheet {...piece()} onClose={rien} onCouper={rien} />, ['Couper la pièce']],
   ])('%s', (_nom, fenetre, mots) => {
     const t = poser(fenetre());
