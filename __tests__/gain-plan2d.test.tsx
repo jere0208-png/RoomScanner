@@ -257,11 +257,18 @@ describe('2. le nom de la pièce laisse voir le battant de la porte', () => {
     const t = monterPlan(<FloorplanEditor {...base} />);
     // Le nom est bien écrit…
     const mots = t.root.findAllByType(SvgText).map((n) => [].concat(n.props.children).join(''));
-    expect(mots.some((m) => m === 'WC')).toBe(true);
-    // … et sa boîte ne mord pas sur celle du battant.
-    const cartouche = t.root.findAllByType(Rect).find((n) => n.props.rx === 5 && n.props.width >= 40)!;
-    expect(cartouche).toBeDefined();
-    const bx = { x0: cartouche.props.x, y0: cartouche.props.y, x1: cartouche.props.x + cartouche.props.width, y1: cartouche.props.y + cartouche.props.height };
+    expect(mots.some((m) => m.split(' · ')[0] === 'WC')).toBe(true);
+    // … et ses lettres ne mordent pas sur la boîte du battant (sa marge, elle, est du vide).
+    const lettres = t.root
+      .findAllByType(SvgText)
+      .filter((n) => n.props.testID !== 'halo-nom' && /WC|m²/.test([].concat(n.props.children).join('')))
+      .map((n) => ({ x: n.props.x as number, y: n.props.y as number, f: Number(n.props.fontSize), n: [].concat(n.props.children).join('').length }));
+    const bx = {
+      x0: Math.min(...lettres.map((l) => l.x - l.n * l.f * 0.27)),
+      x1: Math.max(...lettres.map((l) => l.x + l.n * l.f * 0.27)),
+      y0: Math.min(...lettres.map((l) => l.y - 0.75 * l.f)),
+      y1: Math.max(...lettres.map((l) => l.y)),
+    };
     const coins = [
       { x: 0.35, z: 0 },
       { x: 1.25, z: 0 },

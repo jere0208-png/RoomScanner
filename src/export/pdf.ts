@@ -162,6 +162,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
 import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
+import { angleDeLecture } from '../ui/feuilleDuPlan';
 import { nomDeFichier } from './nomDeFichier';
 
 const PAGE_W = 595;
@@ -4289,16 +4290,8 @@ function planPage(
         const l = Math.hypot(v.x, v.y) || 1;
         return { x: v.x / l, y: v.y / l };
       };
-      /** L'angle de lecture d'un trait : jamais la tête en bas. */
-      const angleDe = (a: Pt, b: Pt) => {
-        let ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-        if (ang > 90) ang -= 180;
-        // Une cote verticale se lit depuis la droite de la feuille, toujours
-        // (−90° la retournait : à gauche du bas vers le haut, à droite du
-        // haut vers le bas — revues du dossier).
-        if (ang <= -89.5) ang += 180;
-        return ang;
-      };
+      /** L'angle de lecture d'un trait : la règle de l'écran (ici l'axe y monte). */
+      const angleDe = (a: Pt, b: Pt) => -angleDeLecture((-Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
       /** La normale d'un mur, sur la page, du côté `cote` (+1 ou −1). */
       const normalePage = (w: WallSeg, cote: number): Pt => {
         const dx = w.b.x - w.a.x;

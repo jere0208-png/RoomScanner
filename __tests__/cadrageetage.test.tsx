@@ -173,4 +173,11 @@ describe('le cadrage d’un étage minuscule', () => {
       }
     }
   });
+
+  it('se regarde sans se toucher : il passe au-dessus des meubles', () => {
+    // Logement à étages : là où passait un trait gris, le fauteuil ne se choisissait plus.
+    const dessous = monter().root.findAllByType(Line).filter((n) => n.props.strokeOpacity === 0.16);
+    expect(dessous).toHaveLength(BAS.length);
+    for (const n of dessous) expect(n.props.pointerEvents).toBe('none');
+  });
 });

@@ -119,26 +119,26 @@ it('tronçons à l’écran d’une pièce dessinée : de nu à nu, comme la cot
 
 it('refend entre deux pièces dessinées : l’écran écrit la face de la pièce où s’écrit la cote', () => {
   // A (gauche, x 0..4) et B (droite, x 4..8) partagent le refend R ; les murs
-  // haut et bas de B sont plus épais (30 cm) que ceux de A (7 cm).
+  // haut et bas de A sont plus épais (30 cm) que ceux de B (7 cm).
   const W = [
-    // Tracé de bas en haut : sa cote se pose côté B (droite).
+    // Debout, il se lit de bas en haut : sa cote se pose d'abord côté A (gauche).
     mur('R', 4, 3, 4, 0, { auNu: true, epaisseur: 0.1 }),
-    mur('a1', 0, 0, 4, 0, { auNu: true, epaisseur: 0.07 }),
-    mur('a2', 4, 3, 0, 3, { auNu: true, epaisseur: 0.07 }),
+    mur('a1', 0, 0, 4, 0, { auNu: true, epaisseur: 0.3 }),
+    mur('a2', 4, 3, 0, 3, { auNu: true, epaisseur: 0.3 }),
     mur('a3', 0, 3, 0, 0, { auNu: true }),
-    mur('b1', 4, 0, 8, 0, { auNu: true, epaisseur: 0.3 }),
+    mur('b1', 4, 0, 8, 0, { auNu: true, epaisseur: 0.07 }),
     mur('b2', 8, 0, 8, 3, { auNu: true }),
-    mur('b3', 8, 3, 4, 3, { auNu: true, epaisseur: 0.3 }),
+    mur('b3', 8, 3, 4, 3, { auNu: true, epaisseur: 0.07 }),
   ];
   const R = [
-    { id: 'A', name: 'Chambre', wallIds: ['a1', 'R', 'a2', 'a3'] },
-    { id: 'B', name: 'Bureau', wallIds: ['b1', 'b2', 'b3', 'R'] },
+    { id: 'A', name: 'Bureau', wallIds: ['a1', 'R', 'a2', 'a3'] },
+    { id: 'B', name: 'Chambre', wallIds: ['b1', 'b2', 'b3', 'R'] },
   ];
   const parts = roomParts(W, R);
   const cA = longueurCotee(W, W[0], [parts[0]]);
   const cB = longueurCotee(W, W[0], [parts[1]]);
-  expect(cA).toBeCloseTo(2.93, 6);
-  expect(cB).toBeCloseTo(2.7, 6);
+  expect(cA).toBeCloseTo(2.7, 6);
+  expect(cB).toBeCloseTo(2.93, 6);
   // Petite échelle : seules les cotes globales s'écrivent, refends compris en édition.
   const t = plan(W, [], R, 400, 300, 1, true);
   const ecran = textes(t);
@@ -147,7 +147,7 @@ it('refend entre deux pièces dessinées : l’écran écrit la face de la pièc
   // plus proche. Posée dans le bureau, elle dit la face du bureau.
   const xR = (ecran.find((x) => x.txt === 'Chambre')!.x + ecran.find((x) => x.txt === 'Bureau')!.x) / 2;
   const laSienne = coteR.sort((p, q) => Math.abs(p.x - xR) - Math.abs(q.x - xR))[0];
-  expect(laSienne.x).toBeGreaterThan(xR);
+  expect(laSienne.x).toBeLessThan(xR);
   expect(laSienne.txt).toBe('2,70 m');
 });
 
