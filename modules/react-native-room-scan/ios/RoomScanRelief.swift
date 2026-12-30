@@ -313,6 +313,8 @@ final class CompteurDImages: NSObject {
     arreter()
     self.session = session
     let l = CADisplayLink(target: self, selector: #selector(battre(_:)))
+    // Soixante au plus : compter ne doit pas pousser l'écran à cent vingt.
+    l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     l.add(to: .main, forMode: .common)
     lien = l
   }
