@@ -374,8 +374,7 @@ export function porteurDe(o: WallSeg, walls: WallSeg[]): WallSeg | null {
 let memo: { walls: WallSeg[]; openings: WallSeg[]; rooms: RoomShape[] | undefined; facade: number; poche: Poche } | null = null;
 
 /** La maçonnerie à l'épaisseur des murs, avec le cœur de leurs nœuds. */
-function corpsDesMurs(walls: WallSeg[]): Poly[] {
-  const quads = wallQuadsOf(walls);
+function corpsDesMurs(walls: WallSeg[], quads = wallQuadsOf(walls)): Poly[] {
   const corps: Poly[] = [];
   for (const w of walls) {
     if (Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) < 1e-6) continue;
@@ -385,7 +384,7 @@ function corpsDesMurs(walls: WallSeg[]): Poly[] {
   }
   // Le cœur des nœuds de trois murs : la maçonnerie commune, sans laquelle
   // les murs ne se toucheraient qu'en un point.
-  corps.push(...jonctionsDeMurs(walls));
+  corps.push(...jonctionsDeMurs(walls, undefined, quads));
   return corps;
 }
 
@@ -424,12 +423,38 @@ export function pocheDesMurs(
   if (memo && memo.walls === walls && memo.openings === openings && memo.rooms === rooms && memo.facade === facade) {
     return memo.poche;
   }
-  const corps = corpsDesMurs(walls);
-
   // Les pièces : ce qui est dedans. Une façade donne sur ce qui n'en est pas.
-  const pieces = roomParts(walls, rooms)
-    .map((p) => p.surface?.pts)
-    .filter((p): p is Pt[] => !!p && p.length >= 3);
+  const poche = batirLePoche(corpsDesMurs(walls), walls, openings, contoursDesPieces(roomParts(walls, rooms)), facade);
+  memo = { walls, openings, rooms, facade, poche };
+  return poche;
+}
+
+const contoursDesPieces = (parts: { surface: { pts: Pt[] } | null }[]) =>
+  parts.map((p) => p.surface?.pts).filter((p): p is Pt[] => !!p && p.length >= 3);
+
+/**
+ * LE POCHÉ D'UNE PARTIE DES MURS, dans le plan entier — pour le geste.
+ *
+ * Tirer le coin d'une cloison emmène la façade où elle s'appuie. Le poché de
+ * ce qui reste se refaisait comme si ces murs n'existaient pas : les pièces
+ * s'ouvraient, les façades voisines perdaient leur épaisseur et leur angle, et
+ * tout se redressait au lâcher. Ici, `partie` se dessine avec ce que le plan
+ * entier (`tous`, ses onglets, ses pièces) sait d'elle.
+ */
+export function pocheDUnePartie(
+  partie: WallSeg[],
+  plan: { tous: WallSeg[]; quads: ReturnType<typeof wallQuadsOf>; baies: WallSeg[]; parts: { surface: { pts: Pt[] } | null }[] },
+): Poly[] {
+  if (partie.length === 0) return [];
+  const ids = new Set(partie.map((w) => w.id));
+  const baies = plan.baies.filter((o) => ids.has(porteurDe(o, plan.tous)?.id ?? ''));
+  // Là où la partie se coupe du reste, son bout n'est pas une façade : le mur voisin le continue.
+  const coupes = plan.tous.filter((w) => !ids.has(w.id)).flatMap((w) => [w.a, w.b]);
+  const coupe = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.z - a.z) < 0.4 && coupes.some((p) => pointOnSeg(p, a, b).dist < 0.12);
+  return batirLePoche(corpsDesMurs(partie, plan.quads), plan.tous, baies, contoursDesPieces(plan.parts), SUREPAISSEUR_FACADE, coupe).contours;
+}
+
+function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], pieces: Pt[][], facade: number, coupe?: (a: Pt, b: Pt) => boolean): Poche {
   const dansUnePiece = (p: Pt) => pieces.some((poly) => dansPoly(p, poly));
   /*
     L'ÉPAISSEUR CHOISIE EST L'ÉPAISSEUR DESSINÉE — revue « Sophie » : une
@@ -468,7 +493,7 @@ export function pocheDesMurs(
         const nr = { x: (b.z - a.z) / L, z: -(b.x - a.x) / L };
         normales.push(nr);
         const m = { x: (a.x + b.x) / 2 + nr.x * 0.3, z: (a.z + b.z) / 2 + nr.z * 0.3 };
-        const d = !dansUnePiece(m) && !epaisseurDite(a, b);
+        const d = !dansUnePiece(m) && !epaisseurDite(a, b) && !coupe?.(a, b);
         dehors.push(d);
         if (d) {
           bandes.push([a, b, { x: b.x + nr.x * facade, z: b.z + nr.z * facade }, { x: a.x + nr.x * facade, z: a.z + nr.z * facade }]);
@@ -535,9 +560,7 @@ export function pocheDesMurs(
   }
 
   const contours = region([...corps, ...bandes], vides);
-  const poche = { contours, baies };
-  memo = { walls, openings, rooms, facade, poche };
-  return poche;
+  return { contours, baies };
 }
 
 /**

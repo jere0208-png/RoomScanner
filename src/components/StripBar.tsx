@@ -20,6 +20,7 @@
  * boutons ont la taille d'un doigt, et la rangée passe à la ligne plutôt que
  * de serrer.
  */
+import { usePlanEnVol, type PlanEnVol } from '../store/planEnVol';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -421,8 +422,15 @@ const enBout = StyleSheet.create({ croix: { marginLeft: 'auto' } });
  */
 const PLAFOND_CONSIGNE = 1.5;
 
+/** La cote du bandeau, tenue à jour pendant qu'on tire le mur. */
+function CoteEnVol({ cote, enDirect, ...texte }: { cote: string; enDirect?: (plan: PlanEnVol) => string } & React.ComponentProps<typeof Text>) {
+  const lue = usePlanEnVol((st) => (st.plan && enDirect ? enDirect(st.plan) : cote));
+  return <Text {...texte}>{lue}</Text>;
+}
+
 export function StripBar({
   strong,
+  enDirect,
   note,
   actions,
   icone,
@@ -437,6 +445,8 @@ export function StripBar({
   illustration?: React.ReactNode;
   /** La cote, en gras : c'est elle qu'on vient lire. */
   strong: string;
+  /** La même, lue sur le plan en vol : elle suit le doigt sans redessiner l'écran. */
+  enDirect?: (plan: PlanEnVol) => string;
   /** Ce que c'est, en gris — « porte », « m sous plafond ». */
   note: string;
   actions: StripAction[];
@@ -476,9 +486,13 @@ export function StripBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={icone} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={agrandi ? undefined : 1} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
-            {strong}
-          </Text>
+          <CoteEnVol
+            cote={strong}
+            enDirect={enDirect}
+            style={styles.bandeauTitre}
+            numberOfLines={agrandi ? undefined : 1}
+            maxFontSizeMultiplier={PLAFOND_CONSIGNE}
+          />
           {note ? (
             <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
               {note}

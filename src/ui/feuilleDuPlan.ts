@@ -1,0 +1,155 @@
+/**
+ * LA FEUILLE DU PLAN : l'encre grandit avec le papier.
+ *
+ * Relevé du patron, vidéo à l'appui (30/12/2026) : « au relâché, les traits
+ * changent de clarté ». Sous les doigts, on agrandit une image du plan : tout
+ * grossit d'un bloc. Au lâcher, le plan se redessinait avec des traits et des
+ * noms de taille fixe à l'écran : après un agrandissement ils maigrissaient,
+ * après une réduction ils noircissaient, et les noms cherchaient une nouvelle
+ * place.
+ *
+ * Le dessin se calcule donc sur une FEUILLE, à l'échelle où il s'ouvre, et
+ * c'est la feuille qu'on agrandit, comme on approche un papier : au lâcher, il
+ * ne reste rien à changer — ni épaisseur, ni nom, ni calcul.
+ *
+ * Entre deux bornes seulement. Au-delà, l'encre s'arrête et la feuille
+ * reprend de la place : un nom de soixante points n'apprend rien, le détail
+ * qui apparaît, si. Au cadrage d'ouverture, l'encre vaut 1 : le plan est, au
+ * point près, celui d'avant.
+ */
+export interface CadrageEcran {
+  scale: number;
+  toPx: (p: { x: number; z: number }) => { x: number; y: number };
+  deltaToMeters: (dx: number, dy: number) => { x: number; z: number };
+  toMeters: (px: { x: number; y: number }) => { x: number; z: number };
+  /** De combien ce cadrage a tourné depuis l'ouverture, en radians : voir `lectureDuTrait`. */
+  tour?: number;
+}
+
+interface Pose {
+  zoom: number;
+  ox: number;
+  oy: number;
+  rot: number;
+}
+
+interface P {
+  x: number;
+  y: number;
+}
+
+/** En dessous, un trait ne se voit plus : l'encre cesse de maigrir. */
+export const ENCRE_MIN = 0.45;
+
+/**
+ * Jusqu'où l'encre grandit : cela dépend de la place qu'elle prend déjà à
+ * l'ouverture (`echelle`, points par mètre). Un appartement s'ouvre aéré : ses
+ * traits peuvent suivre le papier jusqu'au bout. Trente pièces sur un téléphone
+ * s'ouvrent serrées : c'est en approchant que le dessin se démêle, son encre
+ * doit donc s'arrêter plus tôt.
+ */
+const borner = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** Les traits et les symboles. */
+export const encreMaxDesTraits = (echelle: number) => borner(echelle / 8.5, 3, 4);
+/** Les noms et les cotes, un peu moins : passé vingt-cinq points, un mot ne se lit pas mieux. */
+export const encreMaxDesTextes = (echelle: number) => borner(echelle / 14, 1.6, 2.4);
+
+export function encreDuPlan(zoom: number, max: number): number {
+  return Math.min(max, Math.max(ENCRE_MIN, zoom));
+}
+
+/** Le cadrage d'ouverture (`base`), agrandi, tourné et déplacé autour de `c`. */
+export function cadrerLePlan(
+  base: Pick<CadrageEcran, 'scale' | 'toPx' | 'toMeters'>,
+  vue: Pose,
+  c: P,
+): CadrageEcran {
+  const cos = Math.cos(vue.rot);
+  const sin = Math.sin(vue.rot);
+  const scale = base.scale * vue.zoom;
+  return {
+    scale,
+    toPx: (p) => {
+      const b = base.toPx(p);
+      const dx = (b.x - c.x) * vue.zoom;
+      const dy = (b.y - c.y) * vue.zoom;
+      return { x: c.x + dx * cos - dy * sin + vue.ox, y: c.y + dx * sin + dy * cos + vue.oy };
+    },
+    /** Déplacement écran → déplacement monde (m), rotation/zoom déduits. */
+    deltaToMeters: (dx, dy) => ({ x: (dx * cos + dy * sin) / scale, z: (-dx * sin + dy * cos) / scale }),
+    /** Point de l'écran → point du monde : sert au tracé d'un mur. */
+    toMeters: (px) => {
+      const dx = px.x - c.x - vue.ox;
+      const dy = px.y - c.y - vue.oy;
+      return base.toMeters({
+        x: (dx * cos + dy * sin) / vue.zoom + c.x,
+        y: (-dx * sin + dy * cos) / vue.zoom + c.y,
+      });
+    },
+  };
+}
+
+/**
+ * LA FEUILLE TOURNE AUSSI. Deux doigts qui pincent tordent toujours un peu :
+ * redessiner le plan pour deux degrés coûtait un lâcher entier, et tout ce qui
+ * est écrit droit sautait. En deçà de cet angle (radians), la feuille se tourne
+ * d'un bloc ; au-delà, le plan se redessine et ses petits mots se redressent.
+ */
+export const TOUR_MAX = Math.PI / 12;
+
+/** L'angle auquel la feuille est dessinée : celui d'avant tant que la vue n'en est pas trop loin. */
+export function tourDeLaFeuille(vue: number, dessinee: number): number {
+  const d = Math.atan2(Math.sin(vue - dessinee), Math.cos(vue - dessinee));
+  return Math.abs(d) > TOUR_MAX ? vue : dessinee;
+}
+
+/**
+ * DANS QUEL SENS SE LIT UN CHIFFRE ÉCRIT LE LONG DE `a`→`b`, et de quel côté il
+ * se pose : jamais à l'envers, plutôt vers le haut de l'écran.
+ *
+ * Un mur vertical est pile à la frontière : deux degrés de torsion, et sa cote
+ * se retournait en changeant de côté. Tant que le plan est resté à peu près
+ * droit, on garde donc le sens qu'elle avait à l'ouverture.
+ */
+export function lectureDuTrait(a: P, b: P, tour = 0): { angle: number; n: P } {
+  const t = Math.abs(tour) <= TOUR_MAX ? tour : 0;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const norm = Math.hypot(dx, dy) || 1;
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const depart = angle - (t * 180) / Math.PI;
+  const rase = t === 0 ? 0 : 1e-6;
+  if (depart > 90 + rase) angle -= 180;
+  if (depart < -90 - rase) angle += 180;
+  let n = { x: -dy / norm, y: dx / norm };
+  if (n.y * Math.cos(t) - n.x * Math.sin(t) > rase) n = { x: -n.x, y: -n.y };
+  return { angle, n };
+}
+
+/** Où la feuille se pose à l'écran : agrandie de `encre` et tournée de `tour` autour de `c`, puis déplacée. */
+export interface PoseDeLaFeuille {
+  encre: number;
+  /** Pour le `transform` d'un groupe ; absent quand la feuille est à sa place. */
+  transform: string | undefined;
+  versEcran: (p: P) => P;
+  versFeuille: (p: P) => P;
+}
+
+export function poserLaFeuille(encre: number, vue: { ox: number; oy: number }, c: P, tour = 0): PoseDeLaFeuille {
+  const co = encre * Math.cos(tour);
+  const si = encre * Math.sin(tour);
+  const tx = c.x - co * c.x + si * c.y + vue.ox;
+  const ty = c.y - si * c.x - co * c.y + vue.oy;
+  const aSaPlace = encre === 1 && si === 0 && tx === 0 && ty === 0;
+  return {
+    encre,
+    transform: aSaPlace ? undefined : `matrix(${co} ${si} ${-si} ${co} ${tx} ${ty})`,
+    versEcran: (p) => ({ x: co * p.x - si * p.y + tx, y: si * p.x + co * p.y + ty }),
+    versFeuille: (p) => {
+      const dx = p.x - tx;
+      const dy = p.y - ty;
+      const k = encre * encre;
+      return { x: (co * dx + si * dy) / k, y: (-si * dx + co * dy) / k };
+    },
+  };
+}

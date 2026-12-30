@@ -23,6 +23,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor, type VuePlan } from '../src/components/FloorplanEditor';
 import { encombrement } from '../src/geometry/cotes';
 import { useScanStore } from '../src/store/scanStore';
+import { aLEcran, encreDe } from '../tools/epreuves/feuille';
 
 type Px = { x: number; y: number };
 const st = () => useScanStore.getState();
@@ -80,9 +81,8 @@ function cotes(t: TestRenderer.ReactTestRenderer): Cote[] {
     .filter(({ texte }) => /^\d+,\d\d( m)?$/.test(texte))
     .map(({ n, texte }) => {
       const [, angle] = /rotate\((-?[\d.e-]+)/.exec(String(n.props.transform)) ?? [null, '0'];
-      const x = Number(n.props.x);
-      const y = Number(n.props.y) - Number(n.props.fontSize) * 0.35;
-      const e = encombrement(texte, Number(n.props.fontSize), Number(angle));
+      const { x, y } = aLEcran(n, { x: Number(n.props.x), y: Number(n.props.y) - Number(n.props.fontSize) * 0.35 });
+      const e = encombrement(texte, Number(n.props.fontSize) * encreDe(n), Number(angle));
       return { texte, angle: Number(angle), x, y, boite: { x: x - e.w / 2, y: y - e.h / 2, w: e.w, h: e.h } };
     });
 }

@@ -97,7 +97,7 @@ describe('la prise d’un meuble', () => {
     const stricte = t.root.findAll((n) =>
       String(n.props?.accessibilityLabel ?? '').startsWith('Meuble '),
     )[0];
-    const large = t.root.findAll((n) =>
+    const large = t.root.findAll((n) => typeof n.props?.width === 'number' && n.props.marge === undefined &&
       String(n.props?.accessibilityLabel ?? '').startsWith('Autour du meuble '),
     )[0];
     expect(stricte).toBeDefined();

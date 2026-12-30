@@ -21,6 +21,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor, echelleDesNoms } from '../src/components/FloorplanEditor';
 import { rayonDAppareil } from '../src/components/FixtureLayer';
 import { useScanStore } from '../src/store/scanStore';
+import { encreDe } from '../tools/epreuves/feuille';
 
 let arbre: TestRenderer.ReactTestRenderer | null = null;
 afterEach(() => {
@@ -85,12 +86,19 @@ describe('sur le plan', () => {
     arbre = t;
     return t;
   };
+  /** À l'écran : la feuille des traits pour un symbole, la taille de sa vue pour un nom. */
+  const encreDuMot = (n: TestRenderer.ReactTestInstance) => {
+    for (let a = n.parent; a; a = a.parent) {
+      if (typeof a.props.viewBox === 'string' && typeof a.props.width === 'number') return encreDe(n) * (a.props.width / Number(a.props.viewBox.split(' ')[2]));
+    }
+    return encreDe(n);
+  };
   const taille = (t: TestRenderer.ReactTestRenderer, mot: string) => {
     const n = t.root.findAll(
       (x) => x.props.children === mot && typeof x.props.fontSize === 'number',
     );
     expect(n.length).toBeGreaterThan(0);
-    return n[0].props.fontSize as number;
+    return (n[0].props.fontSize as number) * encreDuMot(n[0]);
   };
 
   it('le nom de la pièce rapetisse au dézoom', () => {
