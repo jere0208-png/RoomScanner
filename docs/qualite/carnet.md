@@ -293,3 +293,20 @@ points d'annulation QU'IL a écrits ; à un coin, le voisin le plus d'équerre m
 travers ; allonger un refend contre une cloison en biais (5° et plus) le laisse à son ancienne cote, la pièce est juste. Vu aussi : un mur
 de moins de 6 mm naît parfois d'un tracé sur l'exemple (`tracer@658045769`) ; « Annuler » après avoir renommé le plan défait
 le geste d'avant.
+
+## 30/12 — passage du plan à la 3D, lumière, mobilier, contrôle design
+
+Fait : la maquette arrive vue du dessus, posée sur le plan au pixel près (`vueSurLePlan`, `avanceDeLaCible`,
+`construire` côté Swift) ; façades de la maquette à l'épaisseur du plan (`facadesEpaisses`) ; lumière plus chaude
+et vitres claires ; mobilier refait ; « Hauteur sous plafond » et « Fusionner » règlent la pièce touchée ; un seul
+geste plein par bandeau ; flèches qui ne couvrent plus un geste ; noms de pièces mieux posés.
+
+Reste du contrôle design (refusé le 30/12, bloquants corrigés, à refaire passer) :
+- fenêtres : le bas de liste s'arrête net à 34 points du bord (Décorer, menu ⋯) — passer ce blanc dans ce qui défile ;
+- JournalSheet, LaserSheet, ChoixScan : leur titre n'est pas celui d'`EnTeteFenetre` ;
+- 3D d'un long couloir : borner l'inclinaison de départ, le sol se voit à peine ;
+- plan électrique : contour des meubles effacé alors que leurs traits intérieurs restent ; textes RJ45, LV, PL illisibles ;
+- Équiper le plafond : photos trouées (caméra, bouche de VMC, détecteur) en sombre ;
+- Afficher en 3D électricité : la maquette touche le panneau ; mur choisi : les boutons cachent le nom de la pièce ;
+- gros caractères : sous-titre de Meubler plus gros que le titre, « Édition » perd son accent ;
+- noms longs posés hors de la pièce : leur trait barre encore la cote totale.
