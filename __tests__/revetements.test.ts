@@ -58,6 +58,18 @@ it('carrelle les murs de la douche sur deux mètres, et eux seuls', () => {
   expect(new Set(p.map((f) => f.wallId))).toEqual(new Set(['n', 'o']));
 });
 
+it('pose une prise du plan de travail sur la crédence, pas dessous', () => {
+  const prise = { id: 'pr', kind: 'prise', wallId: 'n', along: 1.4, height: 1.1, side: 1 };
+  const z = (objets: unknown[]) =>
+    buildScene(MURS, [], objets as never, {
+      palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, plinthes: { p: true }, fixtures: [prise] as never,
+    }).appareils!.map((a) => a.z);
+  const [nu] = z([]);
+  expect(Math.abs(nu)).toBeLessThan(0.001);
+  // Le fond de la prise passe devant les huit millimètres du panneau.
+  expect(z([meuble('evier', 1.4, 0.302)])[0]).toBeCloseTo(nu + 0.008, 5);
+});
+
 it('reste hors du canevas et des documents', () => {
   const n = (avec: boolean) => faces([meuble('evier', 1.4, 0.302)], [], avec).filter((f) => !f.meuble && f.pts.some((q) => Math.abs(q.y - 1.45) < 1e-3)).length;
   expect(n(true)).toBeGreaterThan(0);

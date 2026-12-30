@@ -9,7 +9,7 @@ import { facadesEpaisses } from './poche';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
 import { facesDesPlinthes } from './plinthes';
-import { facesDesRevetements, type MeubleRevetu } from './revetements';
+import { facesDesRevetements, surLeRevetement, type MeubleRevetu } from './revetements';
 import { pasDePorte, type SolDePiece } from './seuils';
 import type { PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
@@ -4542,8 +4542,10 @@ export function buildScene(
       const genre = estEncastre(m) ? genreRevetu(m) : null;
       return genre ? [{ emprise: empriseAuSol(m), genre, haut: m.yb + m.height }] : [];
     });
+    const panneaux = facesDesRevetements({ ...bati, meubles: revetus, teinte: mixHex(pal.floor, '#E3E6E4', 0.8) });
+    if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
     faces.push(
-      ...facesDesRevetements({ ...bati, meubles: revetus, teinte: mixHex(pal.floor, '#E3E6E4', 0.8) }),
+      ...panneaux,
       ...facesDesPlinthes({
         ...bati,
         pieces: rooms.flatMap(({ roomId, surface, floorFill }) =>

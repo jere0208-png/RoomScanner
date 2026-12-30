@@ -12,7 +12,8 @@ import { avance, dedans, entre, largeurDeLaBaie, lecteurDesNus, type Batis, type
 import type { Face3D, P3 } from './scene3d';
 
 /** Huit millimètres : un carreau et sa colle, ou un panneau. */
-const EP = 0.008;
+export const REVETEMENT_EP = 0.008;
+const EP = REVETEMENT_EP;
 /** Du plan de travail aux meubles hauts. */
 const CREDENCE_H = 0.55;
 /** Deux mètres du sol : la hauteur courante autour d'une douche ou d'une baignoire. */
@@ -95,4 +96,21 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[]; teinte
     }
   }
   return faces;
+}
+
+/**
+ * UNE PRISE SE POSE SUR LA CRÉDENCE, PAS DESSOUS : le fond de son puits est à
+ * un millimètre et demi du mur, le carreau l'aurait bouchée. Rend la pose
+ * avancée de l'épaisseur du panneau quand il y en a un derrière elle.
+ */
+export function surLeRevetement<T extends { x: number; y: number; z: number; wallId?: string; nx?: number; nz?: number }>(pose: T, panneaux: Face3D[]): T {
+  const { nx = 0, nz = 0 } = pose;
+  const dessous = panneaux.some((f) => {
+    const [a, b, c] = f.pts;
+    if (f.wallId !== pose.wallId || !f.normal || f.normal.x * nx + f.normal.z * nz < 0.99) return false;
+    const l2 = (b.x - a.x) ** 2 + (b.z - a.z) ** 2;
+    const t = ((pose.x - a.x) * (b.x - a.x) + (pose.z - a.z) * (b.z - a.z)) / l2;
+    return t >= 0 && t <= 1 && pose.y >= a.y && pose.y <= c.y;
+  });
+  return dessous ? { ...pose, x: pose.x + nx * REVETEMENT_EP, z: pose.z + nz * REVETEMENT_EP } : pose;
 }
