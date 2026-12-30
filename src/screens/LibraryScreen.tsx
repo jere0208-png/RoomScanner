@@ -28,6 +28,7 @@ import {
   wallToRooms,
 } from '../geometry/nfc15100';
 import { useAccountStore } from '../store/accountStore';
+import { annoncer } from '../ui/annoncer';
 import { astuce } from '../ui/astuce';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { correspondAuPlan } from '../ui/recherchePlans';
@@ -1329,12 +1330,14 @@ export function LibraryScreen() {
           icon: 'dupliquer',
           onPress: () => {
             const idCopie = duplicateSave(item.id);
-            // Revue « Inès » : la copie arrivait sans un mot, quelque part
-            // dans la liste. On dit qu'elle existe, et sous quel nom.
-            // SON nom (relevé « bug-données ») : elle se range juste après
-            // l'original, et `saves[0]` nommait un autre plan.
+            /*
+              LA COPIE SE MONTRE, ELLE NE S'ANNONCE PLUS — sa ligne paraît dans
+              la liste, « Copie de … » en tête. Le message d'avant se posait
+              sur la recherche, et parfois au-dessus du bandeau « Annuler » :
+              deux messages à la fois. VoiceOver, lui, l'entend.
+            */
             const copie = idCopie ? useScanStore.getState().saves.find((x) => x.id === idCopie) : undefined;
-            if (copie) astuce(`Copie créée : « ${copie.name} »`, { icone: 'dupliquer' });
+            if (copie) annoncer(`Copie créée : « ${copie.name} »`);
             // Refusée par le palier gratuit : on ne dit pas qu'elle existe.
             else astuce('Pas de copie : votre offre ne permet pas un plan de plus.', { icone: 'dupliquer' });
           },

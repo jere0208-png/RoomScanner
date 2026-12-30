@@ -136,8 +136,11 @@ export function AstuceHote() {
   /*
     EN HAUT, PARTOUT. Le patron l'avait demandé pour le plan, où elle couvrait
     la barre d'outils ; en bas de l'accueil, elle couvrait de même la barre
-    noire et « Visiter ». Un message n'a qu'une place : sous l'en-tête, là où
-    il n'y a rien à toucher. Le plan déclare le bas de sa rangée « Visiter ·
+    noire et « Visiter ». Un message n'a qu'une place : sous l'en-tête. Il y
+    passe devant ce que la page y met (la recherche de « Mes plans ») : on n'y
+    dit donc que ce que l'écran ne montre pas déjà. Ce qui s'ANNULE est en
+    bas, sous le pouce (`BandeauAnnuler`), et ne croise pas un message d'en
+    haut. Le plan déclare le bas de sa rangée « Visiter ·
     2D » (voir `ancrer`) ; ailleurs, c'est le bas de l'en-tête commun.
   */
   const haut = ancreHaute !== null ? ancreHaute + 8 : marges.top + SOUS_L_EN_TETE;
