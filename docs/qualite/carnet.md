@@ -79,6 +79,10 @@ Restes connus du tour 1 :
 | superviseur-comprehension, -fonction, -fluidite, -modernite | jamais |
 | intendant | jamais |
 
+## Questions de fin de scan (demande du patron, 30/12)
+
+« À la fin d'un scan, si notre application a un doute, elle peut poser des questions step by step avec des pages bien modernes et des images de sélection. » Maquettes montrées ; à coder après son accord. Règles : trois questions au plus, les plus visibles d'abord, aucune s'il n'y a pas de doute ; la réponse probable est déjà choisie ; « Passer » la garde ; l'élément est montré en 3D dans sa pièce, encadré ; la mesure ne change jamais. Sources du doute : `specialiste-ouvertures` (placard, porte large, passage) et `specialiste-lidar` (coffre de volet). Ces pages passent AVANT le bilan, qui compte alors juste.
+
 ## Corrigé
 
 - Compréhension, livraison 1 (30/12) : REFUSÉE pour deux blocages nouveaux. (1) les noms du plan, passés chacun dans leur feuille, prenaient l'appui des murs voisins : chez `specialiste-plan-2d`. (2) « Ajouter un mur, en tapant sa longueur » ne demandait rien : la phrase dit « Un mur d'un mètre, à placer. » et le mur neuf reste choisi. Aussi : « Le bout gauche ne bouge pas », pause du scan sans « s'y recale », « 0 porte » au singulier. LEÇON : un élément qui change de calque se rejoue au doigt, sur tout ce qu'il couvre.
