@@ -750,12 +750,12 @@ function signetsDuDossier(feuilles: FeuilleAnnoncee[]): Signet[] {
   let avant: FeuilleAnnoncee | null = null;
   feuilles.forEach((f, page) => {
     const dernier = out[out.length - 1];
-    if (avant && dernier && avant.genre === f.genre && avant.partie === f.partie) {
+    if (avant && dernier && avant.genre === f.genre && avant.partie === f.partie && avant.niveau === f.niveau) {
       if (f.genre === 'elevation') {
         dernier.enfants ??= [{ titre: avant.titre, page: dernier.page }];
         dernier.enfants.push({ titre: f.titre, page });
       }
-      dernier.titre = GENRE_EN_CLAIR[f.genre];
+      dernier.titre = avecNiveau(GENRE_EN_CLAIR[f.genre], f);
     } else {
       out.push({ titre: f.intitule, page });
     }
@@ -8770,7 +8770,7 @@ export function contenuDuDossier(suite: FeuilleAnnoncee[], premiere = 2): LigneD
     const numero = i + premiere;
     const dernier = groupes[groupes.length - 1];
     const g =
-      dernier && dernier.f.genre === f.genre && dernier.f.partie === f.partie
+      dernier && dernier.f.genre === f.genre && dernier.f.partie === f.partie && dernier.f.niveau === f.niveau
         ? dernier
         : (groupes.push({ f, de: numero, a: numero, pieces: new Map() }), groupes[groupes.length - 1]);
     g.a = numero;
@@ -8786,7 +8786,7 @@ export function contenuDuDossier(suite: FeuilleAnnoncee[], premiere = 2): LigneD
     }
     out.push({
       sorte: 'groupe',
-      texte: g.a > g.de ? GENRE_EN_CLAIR[g.f.genre] : g.f.intitule,
+      texte: g.a > g.de ? avecNiveau(GENRE_EN_CLAIR[g.f.genre], g.f) : g.f.intitule,
       pages: g.a > g.de ? `${g.de} à ${g.a}` : String(g.de),
     });
     if (g.f.genre === 'elevation' && g.a > g.de) {
@@ -9132,6 +9132,8 @@ interface FeuilleAnnoncee extends FeuilleDuDossier {
   intitule: string;
   partie: 'logement' | 'electricite' | 'garde';
   pieces?: string[];
+  /** Son étage, dans une maison : un groupe de feuilles n'en mêle jamais deux. */
+  niveau?: string;
 }
 
 /** Une feuille prévue, et la façon de la fabriquer une fois numérotée. */
@@ -9624,7 +9626,9 @@ function planifierLeDossier(
       for (const f of r.feuilles) {
         // Le schéma est celui de la maison : pas de niveau à son titre.
         const deLaMaison = f.genre === 'unifilaire' && !!opts.schemas?.maison;
-        feuilles.push(deLaMaison ? f : { ...f, titre: `${f.titre} — ${nv.nom}`, intitule: `${f.intitule} — ${nv.nom}` });
+        feuilles.push(
+          deLaMaison ? f : { ...f, niveau: nv.nom, titre: `${f.titre} — ${nv.nom}`, intitule: `${f.intitule} — ${nv.nom}` },
+        );
       }
       images.push(...r.images);
       ctxNiveaux!.push({ nom: nv.nom, ctx: r.ctx });
@@ -9632,13 +9636,25 @@ function planifierLeDossier(
     // Le logement : le niveau courant pour la vue d'ensemble, le nom du tout.
     const courant = ctxNiveaux[Math.max(0, niveaux.findIndex((x) => x.courant))].ctx;
     ctx = { ...courant, name: scan.name, filename: pdfFilename(scan.name) };
+    /*
+      LES MURS DE FACE, TOUS AU MÊME CHAPITRE — le schéma n'est bâti que pour
+      le niveau affiché : ses murs partaient sous « L'électricité », ceux des
+      autres niveaux restaient sous « Le logement ». Le chapitre se décide
+      pour la maison entière.
+    */
+    if (feuilles.some((f) => f.partie === 'electricite')) {
+      feuilles = feuilles.map((f) => (f.genre === 'elevation' ? { ...f, partie: 'electricite' as const } : f));
+    }
     // Les deux parties, sur tout le logement : chaque niveau garde son ordre.
-    const rangDePartie = (f: FeuillePlanifiee) => (f.partie === 'electricite' ? 1 : 0);
+    // Le schéma et les gaines d'abord, comme sur un seul niveau.
+    const rangDePartie = (f: FeuillePlanifiee) => (f.partie !== 'electricite' ? 0 : f.genre === 'elevation' ? 2 : 1);
     feuilles = feuilles.map((f, i) => ({ f, i })).sort((p, q) => rangDePartie(p.f) - rangDePartie(q.f) || p.i - q.i).map((x) => x.f);
   }
   // La page de garde ouvre le dossier, et annonce les feuilles qui suivent.
   if (opts.garde) {
-    const suite: FeuilleAnnoncee[] = feuilles.map(({ genre, titre, intitule, partie, pieces }) => ({ genre, titre, intitule, partie, pieces }));
+    const suite: FeuilleAnnoncee[] = feuilles.map(({ genre, titre, intitule, partie, pieces, niveau }) => ({
+      genre, titre, intitule, partie, pieces, niveau,
+    }));
     const duLogement = ctx;
     const parNiveau = ctxNiveaux;
     feuilles.unshift({
