@@ -4559,9 +4559,15 @@ export function buildScene(
     // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
     const revetus = poses.flatMap((m) => {
       const genre = estEncastre(m) ? genreRevetu(m) : null;
-      return genre ? [{ emprise: empriseAuSol(m), genre, haut: m.yb + m.height }] : [];
+      if (!genre) return [];
+      // Assortie au sol quand il est carrelé, celui qu'on choisit dans « Décorer » compris, en plus clair.
+      const emprise = empriseAuSol(m);
+      const centre = { x: (emprise[0].x + emprise[2].x) / 2, z: (emprise[0].z + emprise[2].z) / 2 };
+      const sol = solsDesPieces.find((s) => s.matiere === 'carrelage' && pointInPolygon(centre, s.contour));
+      const teinte = mixHex(sol?.teinte ?? mixHex(pal.floor, '#E3E6E4', 0.6), '#E3E6E4', 0.5);
+      return [{ emprise, genre, haut: m.yb + m.height, teinte }];
     });
-    const panneaux = facesDesRevetements({ ...bati, meubles: revetus, teinte: mixHex(pal.floor, '#E3E6E4', 0.8) });
+    const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
     faces.push(
       ...panneaux,

@@ -27,7 +27,7 @@ Les autres agents l'ouvrent pour une seule question : « que verrait-on ici, che
 
 ## Cuisine
 - Carrelage : **présent**.
-- Crédence derrière l'évier ou la plaque : **présent**. Elle suit le meuble et s'arrête sous la fenêtre. `src/geometry/revetements.ts`.
+- Crédence derrière l'évier ou la plaque : **présent**. Un panneau uni, elle suit le meuble et s'arrête sous la fenêtre. `src/geometry/revetements.ts`.
 - Socle noir sous les meubles bas, plan de travail : **présent** avec le meuble.
 - Meubles bas, hauts, évier, plaque, four, hotte, réfrigérateur, lave-vaisselle, îlot : **catalogue**.
 - Bouche de VMC : **présent** en mode électricité, au plafond. Pas posée d'office : voir plus bas.
@@ -40,7 +40,7 @@ Les autres agents l'ouvrent pour une seule question : « que verrait-on ici, che
 
 ## Salle d'eau, WC
 - Carrelage au sol et plinthe assortie : **présent**.
-- Faïence autour de la douche et de la baignoire, deux mètres : **présent**. Unie : le format des carreaux n'est pas connu.
+- Faïence autour de la douche et de la baignoire : **présent**. Carreaux de 60 × 30, sept rangs entiers, partis du sol et de l'angle, accordés au carrelage choisi. Une image : aucun chiffre n'en parle.
 - Faïence derrière la vasque : **manque**. Moins général ; à voir une fois la première jugée.
 - Baignoire, douche, vasque, miroir, WC, WC suspendu, sèche-serviettes : **catalogue**.
 - Tablier de baignoire, paroi, mitigeur, colonne de douche : **présent** avec le meuble.

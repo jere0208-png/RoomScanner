@@ -407,4 +407,5 @@ Coût mesuré, 30 pièces : bâti 4 624 → 5 212 triangles, cuisson du jour +7 
 Relecture de fluidité, refusé puis corrigé : le sol sous les portes était posé en double (30 pièces : 89 → 137 lots de dessin en 3D, 40 → 98 sans meubles) et la faïence refaisait
 toutes les arêtes à chaque douche déplacée (8 → 165 ms). Lots revenus exactement à avant, arêtes gardées. Leçon : compter les LOTS DE DESSIN, pas seulement les triangles.
 Pourquoi personne ne l'avait vu : chacun jugeait ce qui est dessiné, personne ne dressait la liste de ce qui devrait l'être.
+Carreaux de la faïence (accord du patron) : joints taillés dans le panneau, aucune image, rien en Swift. 30 pièces : 6 160 → 7 096 triangles, 126 lots de dessin en visite, aucun de plus.
 Les trois suivantes : garde-corps du balcon (accord du patron) ; appui de fenêtre dehors ; volets au choix de la fenêtre.

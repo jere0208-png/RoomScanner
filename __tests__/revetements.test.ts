@@ -2,6 +2,7 @@
  * LA CRÉDENCE ET LA FAÏENCE — inventaire du logement (30/12/2026) : le mur
  * derrière la plaque et celui de la douche étaient peints comme un salon.
  */
+import { colonnes } from '../src/geometry/revetements';
 import { mixHex } from '../src/geometry/appearance';
 import { CATALOGUE, catalogTransform } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
@@ -26,10 +27,12 @@ const faces = (objets: unknown[], baies: WallSeg[] = [], avec = true) =>
   }).faces;
 const FAIENCE = mixHex(MAQUETTE.floor, '#E3E6E4', 0.8);
 /** Les panneaux posés sur les murs : ni meuble, ni maçonnerie (elle a son numéro de pan), ni plinthe. */
-const panneaux = (objets: unknown[], baies: WallSeg[] = []) =>
+const panneaux = (objets: unknown[], baies: WallSeg[] = [], haut = 0.5) =>
   faces(objets, baies).filter(
-    (f) => !f.meuble && f.fill === FAIENCE && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > 0.5,
+    (f) => !f.meuble && f.fill === FAIENCE && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > haut,
   );
+/** Les carreaux : ce que la douche pose de plus large que trois millimètres. */
+const carreaux = (objets: unknown[]) => panneaux(objets, [], 0).filter((f) => ys(f)[1] - ys(f)[0] > 0.05);
 const large = (f: Face3D) => Math.hypot(f.pts[1].x - f.pts[0].x, f.pts[1].z - f.pts[0].z);
 const ys = (f: Face3D) => [Math.min(...f.pts.map((p) => p.y)), Math.max(...f.pts.map((p) => p.y))];
 
@@ -55,11 +58,50 @@ it('n’en pose ni derrière un meuble bas tout seul, ni derrière un îlot', ()
   expect(panneaux([meuble('evier', 2, 1.5)])).toHaveLength(0);
 });
 
-it('carrelle les murs de la douche sur deux mètres, et eux seuls', () => {
-  const p = panneaux([meuble('douche', 0.452, 0.452)]);
-  expect(p).toHaveLength(2);
-  for (const f of p) expect(ys(f)).toEqual([0, 2]);
+it('carrelle les murs de la douche sur sept rangs entiers, et eux seuls', () => {
+  const p = carreaux([meuble('douche', 0.452, 0.452)]);
   expect(new Set(p.map((f) => f.wallId))).toEqual(new Set(['n', 'o']));
+  // Quatre-vingt-dix centimètres : un carreau entier dans l'angle, une coupe au bord.
+  expect(p).toHaveLength(2 * 7 * 2);
+  for (const f of p) expect(ys(f)[1] - ys(f)[0]).toBeCloseTo(0.3, 6);
+  expect(Math.min(...p.map((f) => ys(f)[0]))).toBe(0);
+  const duNord = p.filter((f) => f.wallId === 'n').map((f) => [Math.min(...f.pts.map((q) => q.x)), large(f)]);
+  for (const [x, l] of duNord) expect(l).toBeCloseTo(x < 0.3 ? 0.6 : 0.288, 2);
+  // Une douche à trois centimètres de l'angle ne laisse pas une bande de peinture : on carrelle jusqu'au mur.
+  const bord = (x: number) => Math.min(...faces([meuble('douche', x, 0.452)]).filter((f) => f.wallId === 'n' && f.normal?.z === 1 && f.pts.every((q) => Math.abs(q.z - 0.008) < 1e-6)).flatMap((f) => f.pts.map((q) => q.x)));
+  expect(bord(0.482)).toBeCloseTo(bord(0.452), 3);
+});
+
+it('coupe pareil aux deux bouts plutôt que de finir sur un filet', () => {
+  const tailles = (L: number) => colonnes(L).map(([a, b]) => Math.round((b - a) * 100));
+  expect(tailles(0.9)).toEqual([60, 30]);
+  expect(tailles(1.8)).toEqual([60, 60, 59]);
+  expect(tailles(1.25)).toEqual([32, 60, 32]);
+});
+
+it('taille les joints dans le panneau : ni trou, ni recouvrement, ni matière de plus', () => {
+  const avec = faces([meuble('douche', 0.452, 0.452)]);
+  // Tout ce qui est à huit millimètres du mur du nord, carreaux et joints : la même aire qu'un panneau plein.
+  const devant = avec.filter((f) => f.wallId === 'n' && f.normal?.z === 1 && f.pts.every((q) => Math.abs(q.z - 0.008) < 1e-6));
+  const aire = devant.reduce((s, f) => s + large(f) * (ys(f)[1] - ys(f)[0]), 0);
+  const xs = devant.flatMap((f) => f.pts.map((q) => q.x));
+  expect(aire).toBeCloseTo((Math.max(...xs) - Math.min(...xs)) * 7 * 0.303, 5);
+  expect(new Set(devant.map((f) => f.fill)).size).toBe(2);
+  const lots = (f: Face3D[]) => {
+    const m = maillageDeLaMaquette(f, { sansMeubles: true });
+    return [m.legers.length, m.textures.length, m.maillage.length];
+  };
+  expect(lots(avec)).toEqual(lots(faces([])));
+});
+
+it('accorde la faïence au carrelage choisi dans « Décorer »', () => {
+  const teinte = (hex?: string) =>
+    buildScene(MURS, [], [meuble('douche', 0.452, 0.452)] as never, {
+      palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms), plinthes: { p: true },
+      sols: hex ? { p: { hex, motif: 'carrelage' } } : {},
+    }).faces.find((f) => f.wallId === 'n' && f.normal?.z === 1 && f.pts.every((q) => Math.abs(q.z - 0.008) < 1e-6) && large(f) > 0.1)!.fill;
+  expect(teinte()).toBe(FAIENCE);
+  expect(parseInt(teinte('#5F6468')!.slice(1, 3), 16)).toBeLessThan(parseInt(FAIENCE.slice(1, 3), 16) - 30);
 });
 
 it('pose une prise du plan de travail sur la crédence, pas dessous', () => {

@@ -4,9 +4,14 @@
  * baignoire. Personne ne les pose : elles suivent le meuble. Le déplacer les
  * déplace, l'enlever les enlève.
  *
- * Unies, sans joints : leur format n'est pas connu, on n'en invente pas.
+ * LA DOUCHE EST CARRELÉE, LA CUISINE A UN PANNEAU UNI — c'est ce qu'on pose
+ * aujourd'hui. Des carreaux de soixante par trente couchés, joints alignés,
+ * partis du sol et de l'angle. Une image, pas un relevé : aucun chiffre et
+ * aucun document n'en parle.
+ *
  * Pour la carte graphique seulement, comme les plinthes (voir `plinthes`).
  */
+import { mixHex } from './appearance';
 import type { Pt } from './floorplan';
 import { avance, dedans, entre, largeurDeLaBaie, lecteurDesNus, type Batis, type Intervalle, type Nu } from './plinthes';
 import type { Face3D, P3 } from './scene3d';
@@ -16,8 +21,12 @@ export const REVETEMENT_EP = 0.008;
 const EP = REVETEMENT_EP;
 /** Du plan de travail aux meubles hauts. */
 const CREDENCE_H = 0.55;
-/** Deux mètres du sol : la hauteur courante autour d'une douche ou d'une baignoire. */
-const FAIENCE_H = 2;
+/** Le carreau, et son joint. */
+const LARGE = 0.6;
+const HAUT = 0.3;
+const JOINT = 0.003;
+/** Sept rangs entiers, deux mètres dix : aucun carreau coupé en haut. */
+const FAIENCE_H = 7 * (HAUT + JOINT);
 /** Au-delà, le meuble n'est pas contre ce mur. */
 const CONTRE = 0.1;
 
@@ -27,19 +36,73 @@ export interface MeubleRevetu {
   genre: 'eau' | 'plan' | 'cuisson';
   /** Le dessus du plan de travail. */
   haut: number;
+  teinte: string;
 }
 
-export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[]; teinte: string }): Face3D[] {
+/**
+ * LES CARREAUX LE LONG DU MUR, en mètres depuis `a` : pleins depuis l'angle,
+ * le dernier coupé. S'il n'en restait qu'un filet, on coupe pareil aux deux
+ * bouts, comme un carreleur.
+ */
+export function colonnes(L: number): Intervalle[] {
+  const pas = LARGE + JOINT;
+  const reste = L % pas;
+  const debut = L > pas && reste > 0 && reste < 0.1 ? (pas + reste) / 2 - pas : 0;
+  const out: Intervalle[] = [];
+  for (let x = debut; x < L - JOINT; x += pas) out.push([Math.max(0, x), Math.min(L, x + LARGE)]);
+  return out;
+}
+
+export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Face3D[] {
   if (!o.meubles.some((m) => m.genre !== 'plan')) return [];
   const lire = lecteurDesNus(o);
   const faces: Face3D[] = [];
   /** Un panneau sur une face de mur, percé de ses baies. */
-  const panneau = (nu: Nu, [t0, t1]: Intervalle, y0: number, y1: number, baies: { t: Intervalle; y0: number; y1: number }[]) => {
+  const panneau = (nu: Nu, [t0, t1]: Intervalle, y0: number, y1: number, baies: { t: Intervalle; y0: number; y1: number }[], teinte: string, carrele: boolean) => {
     const u = { x: (nu.q.x - nu.p.x) / nu.L, z: (nu.q.z - nu.p.z) / nu.L };
     // `plinthe` : sans arêtes à elle. Sinon, déplacer une douche referait celles de tout le bâti.
-    const poser = (pts: P3[], normal: P3) =>
-      faces.push({ pts, fill: o.teinte, stroke: null, shade: true, normal, plinthe: true, wallId: nu.wallId, roomSide: { x: nu.n.x, y: 0, z: nu.n.z } });
+    const poser = (pts: P3[], normal: P3, fill = teinte) =>
+      faces.push({ pts, fill, stroke: null, shade: true, normal, plinthe: true, wallId: nu.wallId, roomSide: { x: nu.n.x, y: 0, z: nu.n.z } });
     const en = (t: number, y: number, d: number): P3 => ({ ...avance(entre(nu.p, nu.q, t), nu.n, d), y });
+    /*
+      LES JOINTS SONT TAILLÉS DANS LE PANNEAU, pas posés dessus : rien ne se
+      dispute un pixel, tout part dans le maillage du bâti (aucun lot de dessin
+      de plus), et les morceaux se touchent, ce qui en fait une seule face pour
+      le jour de la visite.
+    */
+    const joint = mixHex(teinte, '#5A5854', 0.32);
+    const devant = (a: number, b: number, x: number, y: number, fill?: string) =>
+      poser([en(a, x, EP), en(b, x, EP), en(b, y, EP), en(a, y, EP)], { x: nu.n.x, y: 0, z: nu.n.z }, fill);
+    /** Les carreaux partent de l'angle : le bout du panneau le plus près d'un bout du mur. */
+    const [w0, w1] = [nu.libre[0][0], nu.libre[nu.libre.length - 1][1]];
+    const depuisLaFin = w1 - t1 < t0 - w0 - 1e-6;
+    /** Dans un angle, le carreau de l'autre mur couvre le début de celui-ci, puis vient le joint de l'angle. */
+    const coin = (depuisLaFin ? 1 - t1 : t0) * nu.L < 0.02 ? EP + JOINT : 0;
+    const cols = carrele
+      ? colonnes((t1 - t0) * nu.L - coin)
+          .map(([x, y]) => [(x + coin) / nu.L, (y + coin) / nu.L])
+          .map(([x, y]): Intervalle => (depuisLaFin ? [t1 - y, t1 - x] : [t0 + x, t0 + y]))
+          .sort((p, r) => p[0] - r[0])
+      : [];
+    const carreler = (a: number, b: number, x: number, y: number) => {
+      for (let r = Math.floor((x - y0) / (HAUT + JOINT) + 1e-6); y0 + r * (HAUT + JOINT) < y - 1e-6; r++) {
+        const bas = y0 + r * (HAUT + JOINT);
+        const [c0, c1] = [Math.max(x, bas), Math.min(y, bas + HAUT)];
+        if (c1 > c0) {
+          let fin = a;
+          for (const [t, u] of cols) {
+            const [d, f] = [Math.max(a, t), Math.min(b, u)];
+            if (f <= d) continue;
+            if (d > fin + 1e-9) devant(fin, d, c0, c1, joint);
+            devant(d, f, c0, c1);
+            fin = f;
+          }
+          if (b > fin + 1e-9) devant(fin, b, c0, c1, joint);
+        }
+        const [j0, j1] = [Math.max(x, bas + HAUT), Math.min(y, bas + HAUT + JOINT)];
+        if (j1 > j0 + 1e-6) devant(a, b, j0, j1, joint);
+      }
+    };
     const bords = [t0, t1, ...baies.flatMap((b) => b.t)].filter((t) => t >= t0 && t <= t1).sort((a, b) => a - b);
     for (let i = 1; i < bords.length; i++) {
       const [a, b] = [bords[i - 1], bords[i]];
@@ -51,7 +114,8 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[]; teinte
       }
       for (const [x, y] of hauteurs) {
         if (y - x < 0.03) continue;
-        poser([en(a, x, EP), en(b, x, EP), en(b, y, EP), en(a, y, EP)], { x: nu.n.x, y: 0, z: nu.n.z });
+        if (carrele) carreler(a, b, x, y);
+        else devant(a, b, x, y);
         poser([en(a, y, EP), en(b, y, EP), en(b, y, 0), en(a, y, 0)], { x: 0, y: 1, z: 0 });
       }
     }
@@ -82,17 +146,19 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[]; teinte
         return out;
       };
       const baies = (o.holes.get(w.id) ?? []).map((h) => ({ t: largeurDeLaBaie(o, w, A, B, h, 0), y0: h.y0, y1: h.y1 }));
-      const poser = (t: Intervalle, y0: number, y1: number) => {
+      const poser = (t: Intervalle, y0: number, y1: number, teinte: string, carrele: boolean) => {
+        // À moins de dix centimètres d'un angle ou d'une porte, on va jusqu'au bout : pas de bande de peinture oubliée.
+        const pres = CONTRE / nu.L;
         for (const [a, b] of nu.libre) {
-          const c: Intervalle = [Math.max(a, t[0]), Math.min(b, t[1])];
-          if ((c[1] - c[0]) * nu.L > 0.2) panneau(nu, c, y0, Math.min(y1, w.height - 0.002), baies);
+          const c: Intervalle = [t[0] < a + pres ? a : t[0], t[1] > b - pres ? b : t[1]];
+          if ((c[1] - c[0]) * nu.L > 0.2) panneau(nu, c, y0, Math.min(y1, w.height - 0.002), baies, teinte, carrele);
         }
       };
-      for (const c of couvert(o.meubles.filter((m) => m.genre === 'eau'))) poser(c.t, 0, FAIENCE_H);
+      for (const c of couvert(o.meubles.filter((m) => m.genre === 'eau'))) poser(c.t, 0, FAIENCE_H, c.ms[0].teinte, true);
       for (const c of couvert(o.meubles.filter((m) => m.genre !== 'eau'))) {
         if (!c.ms.some((m) => m.genre === 'cuisson')) continue;
         const haut = Math.min(...c.ms.map((m) => m.haut));
-        poser(c.t, haut, haut + CREDENCE_H);
+        poser(c.t, haut, haut + CREDENCE_H, c.ms[0].teinte, false);
       }
     }
   }
