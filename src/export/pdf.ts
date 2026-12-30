@@ -2209,16 +2209,10 @@ function draw3DView(
     }
   }
   for (const gauche of enBandes ? [] : [true, false]) {
-    const colonne = etiquettes
+    const siennes = etiquettes
       .filter((e) => e.gauche === gauche)
       .map((e) => ({ ...e, ancre: project(e.monde) }));
-    if (colonne.length === 0) continue;
-    const ys = rangerEnColonne(
-      colonne.map((e) => e.ancre.y),
-      box.y + 16,
-      box.y + box.h - 14,
-      26,
-    );
+    if (siennes.length === 0) continue;
     /*
       LE BORD SUIT LE DESSIN RÉEL — revue « typographie » : calé sur le
       cadrage, il laissait les étiquettes de la page de garde (zoomée) sur
@@ -2229,7 +2223,36 @@ function draw3DView(
     const bordDessin = gauche
       ? Math.min(cadre.x, ...dessines.map((q) => q.x)) - 10
       : Math.max(cadre.x + cadre.w, ...dessines.map((q) => q.x)) + 10;
-    const largeurMax = Math.max(...colonne.map(largeurDe));
+    /*
+      UN NOM LONG NE POUSSE PAS SA COLONNE SUR LA VUE — tour 5 : « Chambre
+      d'amis de Maëlle et Zoé côté for » recouvrait la maquette et son propre
+      point de repère, et entraînait « Bibliothèque » avec lui. Plus large que
+      la marge, il passe sur deux lignes si la hauteur le permet ; sinon il
+      s'abrège.
+    */
+    // La place jusqu'à la maquette elle-même, son coude de trait compris.
+    const xs = dessines.map((q) => q.x);
+    const place = Math.max(60, (gauche ? Math.min(cadre.x + cadre.w, ...xs) - box.x : box.x + box.w - Math.max(cadre.x, ...xs)) - 20);
+    const deuxLignes = (siennes.length - 1) * 36 <= box.h - 40;
+    const enLignes = (nom: string): string[] => {
+      if (largeurDuTexte(nom, 9, true) <= place) return [nom];
+      const court = nomAbrege(nom);
+      if (!deuxLignes) return [fitText(court, 9, place, true)];
+      const entier = [nom, court].map((t) => wrapText(t, 9, place - 1, true)).find((ls) => ls.length <= 2);
+      const lignes = entier ?? wrapText(court, 9, place - 1, true);
+      return [lignes[0], ...(lignes.length > 1 ? [lignes.slice(1).join(' ')] : [])].map((l) => fitText(l, 9, place, true));
+    };
+    const colonne = siennes.map((e) => ({ ...e, lignes: e.nom ? enLignes(e.nom) : [] }));
+    const double = colonne.some((e) => e.lignes.length > 1);
+    const ys = rangerEnColonne(
+      colonne.map((e) => e.ancre.y),
+      box.y + 16,
+      box.y + box.h - (double ? 24 : 14),
+      double ? 36 : 26,
+    );
+    const largeurLignes = (e: (typeof colonne)[0]) =>
+      Math.max(...e.lignes.map((l) => largeurDuTexte(l, 9, true)), largeurDuTexte(e.aire, 7.5));
+    const largeurMax = Math.max(...colonne.map(largeurLignes));
     const bord = gauche
       ? Math.max(box.x + 6 + largeurMax, bordDessin)
       : Math.min(box.x + box.w - 6 - largeurMax, bordDessin);
@@ -2250,10 +2273,10 @@ function draw3DView(
     const surLeDessin = gauche ? bord > bordDessin + 0.5 : bord < bordDessin - 0.5;
     colonne.forEach((e, i) => {
       const y = ys[i];
-      const lw = largeurDe(e) + 4;
-      const haut = e.nom ? 21 : 12;
+      const lw = largeurLignes(e) + 4;
+      const haut = e.nom ? 11 + 10 * e.lignes.length : 12;
       if (surLeDessin) d.rect(gauche ? bord - lw + 2 : bord - 2, (e.nom ? y - 13 : y - 3), lw, haut, '#FFFFFF', null);
-      if (e.nom) d.text(e.nom, bord, y, 9, INK, { bold: true, align });
+      e.lignes.forEach((l, k) => d.text(l, bord, y + 10 * (e.lignes.length - 1 - k), 9, INK, { bold: true, align }));
       d.text(e.aire, bord, e.nom ? y - 10 : y, e.nom ? 7.5 : 9, e.nom ? GREY : INK, { align, bold: !e.nom });
     });
   }
