@@ -4340,6 +4340,49 @@ function planPage(
         return 0;
       };
 
+      /*
+        UNE FAÇADE EN CREUX SE COTE DANS SA PIÈCE — tour 5 : au fond de la cour
+        d'un logement en U, « 1,71 m » (la longueur côté séjour) s'écrivait dans
+        un vide de 1,57 m, le trait fini dans les deux ailes. Quand un mur part
+        vers le dehors à chaque bout, la place est à la pièce, comme au DXF.
+        Coupé par un refend, le fond de cour se suit d'un morceau à l'autre.
+      */
+      const murVersLeDehors = (w: WallSeg, P: WallSeg['a'], n: WallSeg['a'], vus: Set<string>): boolean => {
+        vus.add(w.id);
+        const u = { x: -n.z, z: n.x };
+        for (const o of walls) {
+          if (vus.has(o.id) || (o.type !== undefined && o.type !== 'wall')) continue;
+          if (pointOnSeg(P, o.a, o.b).dist > 0.06) continue;
+          const lo = segLength(o) || 1;
+          const uo = { x: (o.b.x - o.a.x) / lo, z: (o.b.z - o.a.z) / lo };
+          if (Math.abs(u.x * uo.z - u.z * uo.x) > 0.5) {
+            const sort = Math.max(...[o.a, o.b].map((q) => (q.x - P.x) * n.x + (q.z - P.z) * n.z));
+            if (sort > epaisseurDe(w) / 2 + 0.1) return true;
+          } else if (Math.abs(u.x * uo.z - u.z * uo.x) < 0.05) {
+            const loin = Math.hypot(o.a.x - P.x, o.a.z - P.z) > Math.hypot(o.b.x - P.x, o.b.z - P.z) ? o.a : o.b;
+            if (murVersLeDehors(o, loin, n, vus)) return true;
+          }
+        }
+        return false;
+      };
+      const enCreux = new Set(
+        walls
+          .filter((w) => {
+            const sgn = coteDehors(w);
+            if (sgn === 0) return false;
+            const L = segLength(w) || 1;
+            const n = { x: (-(w.b.z - w.a.z) / L) * sgn, z: ((w.b.x - w.a.x) / L) * sgn };
+            const h = epaisseurDe(w) / 2 + 0.3;
+            const dedans = { x: (w.a.x + w.b.x) / 2 - n.x * h, z: (w.a.z + w.b.z) / 2 - n.z * h };
+            return (
+              dansUnePiece(dedans) && murVersLeDehors(w, w.a, n, new Set()) && murVersLeDehors(w, w.b, n, new Set())
+            );
+          })
+          .map((w) => w.id),
+      );
+      /** Le côté de la chaîne de façade, ou 0 : la cote se pose dans la pièce. */
+      const coteFacade = (w: WallSeg): number => (enCreux.has(w.id) ? 0 : coteDehors(w));
+
       // Les grandes cotes d'abord : à égalité de place, elles gagnent.
       const parLongueur = [...walls].sort((u, v) => segLength(v) - segLength(u));
 
@@ -4349,7 +4392,7 @@ function planPage(
       /** Les cotes de façade posées : une cloison parallèle de même valeur ne se recote pas. */
       const cotesDeFacade: { a: Pt; b: Pt; valeur: number }[] = [];
       for (const w of parLongueur) {
-        const sgn = coteDehors(w);
+        const sgn = coteFacade(w);
         if (sgn === 0) continue;
         const a = px(w.a);
         const b = px(w.b);
@@ -4478,8 +4521,10 @@ function planPage(
       */
       // -------------------------------- les menuiseries hors des façades
       const enFacade = new Set(
-        walls.filter((w) => coteDehors(w) !== 0).flatMap((w) => (baiesDuMur.get(w.id) ?? []).map((o) => o.id)),
+        walls.filter((w) => coteFacade(w) !== 0).flatMap((w) => (baiesDuMur.get(w.id) ?? []).map((o) => o.id)),
       );
+      /** Les traits des baies d'une façade en creux : sa cote ne se pose pas dessus. */
+      const traitsDuCreux: { mur: string; A: Pt }[] = [];
       for (const o of openings) {
         if (enFacade.has(o.id)) continue;
         const a = px(o.a);
@@ -4540,6 +4585,7 @@ function planPage(
         if (!mieux) continue;
         const { A, B, n } = mieux;
         if (!mieux.dansLaBaie) {
+          if (porteur && enCreux.has(porteur.id)) traitsDuCreux.push({ mur: porteur.id, A });
           trace(A, B, 0.6, TRAIT_COTE);
           tiret(A, u, n, 2.4, 0.8, TRAIT_COTE);
           tiret(B, u, n, 2.4, 0.8, TRAIT_COTE);
@@ -4557,7 +4603,7 @@ function planPage(
       */
       const etroite = (w: WallSeg) =>
         largeurDuTexte(`${frLen(longueurCotee(walls, w, parts))} m`, 7.5) > Math.hypot(px(w.b).x - px(w.a).x, px(w.b).y - px(w.a).y) - 4;
-      const cloisons = parLongueur.filter((w) => coteDehors(w) === 0);
+      const cloisons = parLongueur.filter((w) => coteFacade(w) === 0);
       const parPlace = [...cloisons.filter(etroite).reverse(), ...cloisons.filter((w) => !etroite(w))];
       // Les pièces sur la feuille : une cote reste dans la pièce de son mur.
       const piecesPage = surfacesPieces.map((poly) =>
@@ -4643,7 +4689,9 @@ function planPage(
         const audela = courte ? [-(longueurMot / 2 + 3) / longPage, 1 + (longueurMot / 2 + 3) / longPage] : [];
         // Et elle reste près de son mur : loin, rien ne dit plus ce qu'elle
         // mesure — elle traversait la pièce et ses meubles (revue « dessins »).
-        const ecarts = [6, 8.5, 11];
+        // Celle d'une façade en creux n'a que ce côté : elle peut passer sous les
+        // prises et leur nom plutôt que de les barrer.
+        const ecarts = enCreux.has(w.id) ? [6, 8.5, 11, 16, 20, 25] : [6, 8.5, 11];
         let mieux: {
           A: Pt;
           B: Pt;
@@ -4654,7 +4702,7 @@ function planPage(
           attaches: (readonly [Pt, Pt])[];
           mot: string;
         } | null = null;
-        for (const sgn of [1, -1]) {
+        for (const sgn of enCreux.has(w.id) ? [-coteDehors(w)] : [1, -1]) {
           const n = normalePage(w, sgn);
           const F = (sgn > 0 ? facesC.plus : facesC.moins) * scale;
           const portees = [porteeAuBout(a, n), porteeAuBout(b, n)];
@@ -4680,7 +4728,9 @@ function planPage(
             // compte que la portée libre.
             const rogne = Math.min(longPage / 3, F + 4);
             const encreTrait = encre.leLong(plus(A, u, rogne), plus(B, u, -rogne));
-            const barre = barreUnMot(A, B);
+            const barre =
+              barreUnMot(A, B) +
+              (traitsDuCreux.some((q) => q.mur === w.id && Math.abs((q.A.x - A.x) * n.x + (q.A.y - A.y) * n.y) < 4) ? 1 : 0);
             const attaches = (
               [
                 [a, A, portees[0]],
