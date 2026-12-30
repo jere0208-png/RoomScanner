@@ -8489,6 +8489,9 @@ export function buildMaterialPdf(
       const lignesDessous = dessous ? wrapText(dessous, 8, largeurDesignation).slice(0, 2) : [];
       const hauteur = 15 + lignesDessous.length * 10;
       if (r.family !== famille) {
+        // Le rayon fini s'efface AVANT de tourner la page : elle s'ouvrait
+        // sur son rappel « (suite) », sans une seule ligne dessous.
+        famille = '';
         need(30 + hauteur);
         famille = r.family;
         bande = 0;
