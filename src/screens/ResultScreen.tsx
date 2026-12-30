@@ -5349,7 +5349,7 @@ export function ResultScreen() {
             pleinCadre={capturing}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
-            traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant, bas: basDuTrace } : null}
+            traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant, epaisseur: trace.epaisseur, bas: basDuTrace } : null}
             onTraceCoin={poserDuDoigt}
             onPose={(id) => {
               const pose = posesMur?.find((x) => x.id === id);

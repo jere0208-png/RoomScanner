@@ -806,7 +806,7 @@ interface Props {
    * doigt ; un doigt pose un coin, deux doigts déplacent et zooment le plan.
    */
   /** `bas` : ce que la carte du tracé couvre du bas du plan. */
-  traceMurs?: { coins: Pt[]; aimant: boolean; bas?: number } | null;
+  traceMurs?: { coins: Pt[]; aimant: boolean; epaisseur?: number; bas?: number } | null;
   /** Un coin, ou — avec `depart` — un mur tiré du doigt (voir `lireLeGeste`). */
   onTraceCoin?: (v: Visee, depart?: DepartDuMur) => void;
   onPlaceAt?: (at: Pt) => void;
@@ -5699,6 +5699,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 coins={traceMurs.coins}
                 aimant={traceMurs.aimant}
                 cadre={planFrameAngle(walls)}
+                epaisseur={traceMurs.epaisseur}
                 versCadre={pointDuCadre}
                 onCoin={(v, depart) => onTraceCoin?.(v, depart)}
                 marges={margesDeLEcran && { ...margesDeLEcran, bas: Math.max(margesDeLEcran.bas, traceMurs.bas ?? 0) }}

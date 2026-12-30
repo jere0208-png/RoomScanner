@@ -79,12 +79,14 @@ export function AstuceHote() {
   */
   const bilanEnMemoire = useBilanStore((s) => s.bilan !== null);
   const surLePlan = useScanStore((s) => s.screen === 'result');
-  const bilanOuvert = bilanEnMemoire && surLePlan;
+  // Même attente sous un doigt qui trace : la pastille se posait sur sa loupe.
+  const retenue = useAstuce((e) => e.retenue);
+  const enAttente = (bilanEnMemoire && surLePlan) || retenue;
   const vie = useRef(new Animated.Value(0)).current;
   const echo = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (!courante || bilanOuvert) return;
+    if (!courante || enAttente) return;
     let vivant = true;
     vie.setValue(0);
     echo.setValue(immobile ? 1 : 0);
@@ -128,9 +130,9 @@ export function AstuceHote() {
       suite.stop();
       onde.stop();
     };
-  }, [courante, vie, echo, fermer, immobile, bilanOuvert]);
+  }, [courante, vie, echo, fermer, immobile, enAttente]);
 
-  if (!courante || bilanOuvert) return null;
+  if (!courante || enAttente) return null;
   const fete = !!courante.fete;
   const dessin = courante.icone ?? (fete ? 'etoile' : 'baguette');
   /*

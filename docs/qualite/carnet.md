@@ -219,6 +219,11 @@ le réticule levé au-dessus du doigt (murs de travers) ; « Annuler » et « Te
 droite). À voir sur iPhone : la loupe (netteté, fluidité), un second doigt posé sans bouger, un mur parti du bord
 gauche, un appel reçu pendant un tracé.
 
+Après le juge (30/12) : 15 dessins sur 15 justes (2 avant). Les seuils sont en tête de `traceMurs.ts` et se règlent sur
+`mainimprecise` (`MAIN_TIRAGES=60 MAIN_BAVARDE=1`), jamais sur un seul dessin. À NE PAS REFAIRE : borner l'aide à l'écart du
+doigt (elle lâche les longues cloisons) ; refermer à 60 cm (un passage de 55 disparaît). Reste : tirée de mur à mur, la
+cloison se lit d'axe en axe sous le doigt (6,94) et de nu à nu sur le plan (6,80).
+
 ## REPRISE (29/12/2026, arrêt à 97 % d'utilisation)
 
 - `tour/en-cours` (= `tour4/integration`) réunit : accueil au logo gris, électricité E1 à E7, cohérence, « Dessiner ». NON PUBLIÉ :

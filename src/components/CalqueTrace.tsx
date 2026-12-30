@@ -20,7 +20,8 @@ import React, { memo, useEffect, useRef, useState } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import { Circle, ClipPath, Defs, G, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { epaisseurDe, pointOnSeg, type Pt, type WallSeg } from '../geometry/floorplan';
-import { boutTenu, lireLeGeste, MUR_TIRE_MIN_PX, type DepartDuMur, type LectureDuGeste, type Visee } from '../geometry/traceMurs';
+import { boutTenu, lireLeGeste, MUR_TIRE_MIN_PX, PORTEE_AIMANT_PX, suitLeMur, viser, type DepartDuMur, type LectureDuGeste, type Repere, type Visee } from '../geometry/traceMurs';
+import { useAstuce } from '../ui/astuce';
 import { GLISSEMENT_MIN } from '../ui/geste';
 
 type Px = { x: number; y: number };
@@ -30,9 +31,24 @@ const MOT_DE_L_ACCROCHE: Record<string, string> = {
   coin: 'Sur le coin',
   mur: 'Sur le mur',
   aligne: 'Aligné',
-  equerre: 'À l’équerre',
+  equerre: 'Droit',
   biais: 'À 45°',
 };
+
+/**
+ * UNE LONGUEUR ET UNE SEULE CHOSE DE PLUS, la plus utile : à quoi l'on touche,
+ * sinon le passage qui reste, sinon que le mur est droit, sinon son angle.
+ * « 82° · à l'équerre » disait les deux, et se contredisait.
+ */
+export function mentionDuMur(v: Visee): string {
+  const l = enMetres(v.longueur ?? 0);
+  const mot = v.accroche ? MOT_DE_L_ACCROCHE[v.accroche] : null;
+  if (v.passage !== undefined) return `${l} · passage ${enMetres(v.passage)}`;
+  if (mot) return `${l} · ${mot[0].toLowerCase()}${mot.slice(1)}`;
+  return v.angle === null || v.angle > 179.5 ? l : `${l} · ${Math.round(v.angle)}°`;
+}
+/** « à 1,20 m de l'angle » : la place d'un départ pris sur un mur. */
+export const mentionDuDepart = (r: Repere) => `à ${enMetres(r.distance)} ${r.libre ? 'du bout' : 'de l’angle'}`;
 
 const enMetres = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
 
@@ -42,8 +58,8 @@ const LOUPE_X = 2;
 const LOUPE_LOIN = 108;
 /** La place de sa mention, au-dessus d'elle. */
 const LOUPE_MOTS = 30;
-/** Demi-largeur de la mention la plus longue (« 3,30 m · fermer la pièce »). */
-const DEMI_MENTION = 86;
+/** Demi-largeur de la mention la plus longue (« 3,30 m · passage 0,90 m »). */
+const DEMI_MENTION = 96;
 /** Un doigt qui reste posé demande à voir : la loupe paraît (ms). */
 const TENU_MS = 220;
 
@@ -100,6 +116,8 @@ export interface CalqueTraceProps {
   aimant: boolean;
   /** L'orientation du logement (`planFrameAngle`). */
   cadre: number;
+  /** L'épaisseur du mur à venir (m). */
+  epaisseur?: number;
   /** Écran → cadre du plan (voir `pointDuCadre` de l'éditeur). */
   versCadre: (e: GestureResponderEvent) => { x: number; y: number };
   /** Un coin est posé ; `depart` : un mur est tiré, et voici d'où. */
@@ -119,6 +137,7 @@ export const CalqueTrace = memo(function CalqueTrace({
   coins,
   aimant,
   cadre,
+  epaisseur,
   versCadre,
   onCoin,
   marges,
@@ -131,12 +150,15 @@ export const CalqueTrace = memo(function CalqueTrace({
   const suivi = useRef<GestureResponderEvent | null>(null);
   /** Il a glissé assez pour tirer un mur. Une fois vrai, vrai jusqu'au lâcher. */
   const tire = useRef(false);
+  /** Le mur d'où l'on part : le départ glisse sur lui tant qu'on le longe. */
+  const rail = useRef<WallSeg | null>(null);
   /** Le doigt est resté posé : voir `TENU_MS`. */
   const tenu = useRef(false);
   const attente = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (attente.current) clearTimeout(attente.current);
+      useAstuce.getState().retenir(false);
     },
     [],
   );
@@ -171,28 +193,46 @@ export const CalqueTrace = memo(function CalqueTrace({
     const course = Math.hypot(b.nativeEvent.pageX - a.nativeEvent.pageX, b.nativeEvent.pageY - a.nativeEvent.pageY);
     // Qui tient un bout du tracé tire dès qu'il glisse ; ailleurs, il en faut plus.
     if (course > (boutTenu(depuis, coins, mapping.scale) ? GLISSEMENT_MIN : MUR_TIRE_MIN_PX)) tire.current = true;
-    return {
-      doigt,
-      montre: tire.current || tenu.current,
-      lu: lireLeGeste({
-        pose: depuis,
-        doigt: mapping.toMeters(doigt),
-        tire: tire.current,
-        coins,
-        walls,
-        parMetre: mapping.scale,
-        aimant,
-        cadre,
-      }),
-    };
+    const lu = lireLeGeste({
+      pose: depuis,
+      // Tant qu'on règle un départ, c'est LUI qu'on montre : lu sous le doigt, il
+      // disait 1,20 et la cloison partait de 1,15.
+      doigt: rail.current && !tire.current ? depuis : mapping.toMeters(doigt),
+      tire: tire.current,
+      coins,
+      walls,
+      parMetre: mapping.scale,
+      aimant,
+      cadre,
+      epaisseur,
+    });
+    // Sur un mur, sa place se lit dès que le doigt se pose : c'est elle qu'on règle.
+    return { doigt, montre: tire.current || tenu.current || !!lu.visee.repere, lu };
+  };
+  /*
+    LE DÉPART SE RÈGLE EN GLISSANT LE LONG DU MUR, et reste où le doigt le
+    quitte. Seulement sans tracé ouvert : ailleurs, un appui sur un mur est le
+    coin suivant du tracé.
+  */
+  const longer = (e: GestureResponderEvent) => {
+    const a = pose.current;
+    if (!a || tire.current || !aimant || coins.length > 0) return;
+    const depuis = mapping.toMeters(visible(versCadre(a)));
+    if (!rail.current) {
+      const v = viser(depuis, [], walls, PORTEE_AIMANT_PX / mapping.scale);
+      rail.current = (v.accroche === 'mur' && walls.find((w) => w.id === v.murId)) || null;
+    }
+    if (rail.current && suitLeMur(depuis, mapping.toMeters(visible(versCadre(e))), rail.current, mapping.scale)) pose.current = e;
   };
   const finir = () => {
     pose.current = null;
     suivi.current = null;
+    rail.current = null;
     tire.current = false;
     tenu.current = false;
     if (attente.current) clearTimeout(attente.current);
     attente.current = null;
+    useAstuce.getState().retenir(false);
     setVu(null);
   };
   // Le minuteur part d'un rendu et sonne dans un autre : il lit celui du jour.
@@ -211,14 +251,11 @@ export const CalqueTrace = memo(function CalqueTrace({
   const vise = lu && !lu.rien ? mapping.toPx(lu.visee.p) : null;
   const visee = lu && !lu.rien ? lu.visee : null;
   const mot = visee?.accroche ? MOT_DE_L_ACCROCHE[visee.accroche] : null;
-  // L'angle ne se dit que s'il apprend quelque chose : droit, « À l'équerre » suffit.
-  const angle = visee?.angle ?? 90;
-  const etiquette =
-    origine && visee && visee.longueur
-      ? `${enMetres(visee.longueur)}${Math.abs(angle - 90) < 0.5 || angle > 179.5 ? '' : ` · ${Math.round(angle)}°`}`
-      : null;
+  const etiquette = !visee ? null : origine && visee.longueur ? mentionDuMur(visee) : visee.repere ? mentionDuDepart(visee.repere) : mot;
+  /** D'où part le mur, compté depuis l'angle : le bout de mur qu'on mesure. */
+  const depuis = vu?.montre && lu?.repere && !lu.rien ? { coin: mapping.toPx(lu.repere.coin), pose: origine ?? vise! } : null;
   const but = coins.length >= 2 && visee?.accroche !== 'premier' ? mapping.toPx(coins[0]) : null;
-  const loupe = vu?.montre && vise ? placeDeLaLoupe(vu.doigt, origine, zone, but) : null;
+  const loupe = vu?.montre && vise ? placeDeLaLoupe(vu.doigt, origine ?? depuis?.coin ?? null, zone, but) : null;
 
   const trace = (
     <G>
@@ -305,6 +342,24 @@ export const CalqueTrace = memo(function CalqueTrace({
   return (
     <G>
       {invite}
+      {/* La cote du départ se montre sur le mur : on voit DE QUEL angle elle part. */}
+      {depuis && (
+        <G>
+          {/* Sur son liseré clair : bleu sur le noir d'un mur, elle ne se voyait pas. */}
+          {[7, 3].map((l) => (
+            <Line
+              key={l}
+              x1={depuis.coin.x}
+              y1={depuis.coin.y}
+              x2={depuis.pose.x}
+              y2={depuis.pose.y}
+              stroke={l === 7 ? couleurs.fond : couleurs.trait}
+              strokeWidth={l}
+              strokeLinecap="round"
+            />
+          ))}
+        </G>
+      )}
       {trace}
       {/* Le premier coin s'offre pour refermer la pièce. */}
       {px.length >= 3 && (
@@ -363,12 +418,7 @@ export const CalqueTrace = memo(function CalqueTrace({
             <Line x1={loupe.x} y1={loupe.y - 9} x2={loupe.x} y2={loupe.y + 9} stroke={couleurs.texte} strokeWidth={1.4} />
           </G>
           <Circle cx={loupe.x} cy={loupe.y} r={LOUPE_R} fill="none" stroke={mot ? couleurs.accroche : couleurs.texte} strokeWidth={2} opacity={mot ? 1 : 0.35} />
-          {(etiquette || mot) &&
-            mention(
-              etiquette && mot ? `${etiquette} · ${mot[0].toLowerCase()}${mot.slice(1)}` : (etiquette ?? mot!),
-              loupe.x,
-              loupe.y - LOUPE_R - 16,
-            )}
+          {etiquette && mention(etiquette, loupe.x, loupe.y - LOUPE_R - 16)}
         </G>
       )}
       {/*
@@ -384,6 +434,10 @@ export const CalqueTrace = memo(function CalqueTrace({
         accessibilityLabel="Tracer un mur"
         onPressIn={(e: GestureResponderEvent) => {
           finir();
+          // Un message encore là cachait la loupe : poser le doigt, c'est l'avoir
+          // lu. Le suivant attend qu'il se lève.
+          useAstuce.getState().fermer();
+          useAstuce.getState().retenir(true);
           pose.current = e;
           suivi.current = e;
           attente.current = setTimeout(() => {
@@ -396,6 +450,7 @@ export const CalqueTrace = memo(function CalqueTrace({
           if (!pose.current) return;
           if (plusieursDoigts?.()) return finir();
           suivi.current = e;
+          longer(e);
           setVu(lire());
         }}
         /* LE PLAN REPREND LA MAIN (deux doigts) : on zoome, on ne pose rien. */

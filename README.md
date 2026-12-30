@@ -2730,11 +2730,29 @@ ses pas, ou sur un mur déjà là, rien ne se pose et le trait s'efface. Deux
 doigts, c'est toujours le plan. Une **loupe** à côté du doigt montre ce que le
 pouce cache : c'est ce qui manquait à la version retirée. Une
 cloison arrêtée un peu court va jusqu'au mur (un T2 tracé à main levée perdait
-sa chambre pour trente centimètres) ; au-delà de 60 cm, c'est un passage, on le
-laisse. Le plan ne se
+sa chambre pour trente centimètres) ; au-delà de 45 cm, c'est un passage, on le
+laisse, et la mention le dit : « passage 0,90 m ». Le plan ne se
 recadre plus entre deux murs, et Annuler défait un geste à la fois, pièce
 fermée comprise (`filDuTrace`). Les gestes sont tenus par
 `gestesdutrace.test.tsx`, sur l'écran entier.
+
+**Une main imprécise trace un logement juste.** Un juge a dessiné cinq
+logements avec trois mains : 2 plans sur 15 étaient justes sans reprise.
+Un premier mur penché de 7,6° faisait pencher tout le reste ; refermer donnait
+21,42, 20,14 ou 19,06 m² selon l'endroit où l'on lâchait ; une cloison partie
+juste dehors traversait la façade sans couper la pièce. Trois choses ont
+changé : le droit attire à 12° (un vrai biais, à 15° et plus, reste libre), en
+lisant aussi la course du doigt, qui part rarement du coin même ; le premier
+coin attire à 40 points ; un bout qui dépasse un mur de moins de 34 points
+s'arrête sur lui. Mesuré par `mainimprecise.test.ts` sur trois cents dessins
+par main : 30 % puis 91 % de plans justes pour qui regarde, 2 % puis 80 % pour
+qui ne regarde pas.
+
+**Le départ d'une cloison se lit de l'angle.** « Ajouter un mur exactement là
+où on le souhaite » : dès que le doigt se pose sur un mur, on lit « à 1,20 m de
+l'angle », de nu à nu, la cote que le plan affichera. Le départ glisse avec le
+doigt le long du mur, de cinq en cinq centimètres (un de près), et reste où le
+doigt le quitte. Levé là, il pose un coin d'où tirer ensuite.
 
 ### Export du modèle 3D
 
