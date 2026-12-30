@@ -51,6 +51,7 @@ import { alerte } from '../ui/alerte';
 import { haptic } from '../ui/haptic';
 import { signaler } from '../ui/panne';
 import { EnTetePage, RondBarre } from '../components/EnTetePage';
+import { IconeAccueil, type CleIcone } from '../components/IconeAccueil';
 
 /**
  * LES TROIS APPARENCES, DANS L'ORDRE DU DESIGN.
@@ -183,12 +184,11 @@ export function ProfilScreen() {
           LA PORTE VERS UN HUMAIN — relevé du patron : une icône de tchat
           pour le service client. L'application n'avait aucun endroit où
           dire quelque chose à son auteur ; elle en a un, et il est là où
-          l'on va déjà quand quelque chose cloche avec son compte.
+          l'on va déjà quand quelque chose cloche avec son compte. Le dessin
+          est celui de l'accueil : un geste, une icône.
         */}
         <RondBarre accessibilityLabel={GESTES.aide} onPress={() => setSupport(true)}>
-          <Svg width={20} height={20} viewBox="0 0 24 24">
-            <Path d={SOLAIRES.tchat} fill={c.ink} fillRule="evenodd" />
-          </Svg>
+          <IconeAccueil quoi="aide" couleur={c.ink} taille={22} />
         </RondBarre>
         {/* Se déconnecter ou supprimer un compte qu'on n'a pas n'est
             pas un geste : l'invité n'a pas ce menu. */}
@@ -666,7 +666,7 @@ export function ProfilScreen() {
         <Rangee
           s={s}
           c={c}
-          icone="rooms"
+          accueil="plans"
           label="Mes plans"
           note={saves.length ? String(saves.length) : undefined}
           onPress={() => setScreen('library')}
@@ -704,6 +704,7 @@ function Rangee({
   s,
   c,
   icone,
+  accueil,
   label,
   note,
   valeur,
@@ -711,7 +712,9 @@ function Rangee({
 }: {
   s: ReturnType<typeof themed>;
   c: Palette;
-  icone: keyof typeof SOLAIRES;
+  icone?: keyof typeof SOLAIRES;
+  /** L'icône de l'accueil, quand la rangée mène au même endroit que lui. */
+  accueil?: CleIcone;
   label: string;
   note?: string;
   /** Ce que le réglage vaut, en clair, à droite. */
@@ -724,9 +727,12 @@ function Rangee({
       accessibilityLabel={label}
       style={({ pressed }) => [s.rangee, pressed && s.rangeeEnfoncee]}
       onPress={onPress}>
-      <Svg width={20} height={20} viewBox="0 0 24 24">
-        <Path d={SOLAIRES[icone]} fill={c.inkSoft} fillRule="evenodd" />
-      </Svg>
+      {accueil ? <IconeAccueil quoi={accueil} couleur={c.inkSoft} taille={20} /> : null}
+      {icone ? (
+        <Svg width={20} height={20} viewBox="0 0 24 24">
+          <Path d={SOLAIRES[icone]} fill={c.inkSoft} fillRule="evenodd" />
+        </Svg>
+      ) : null}
       <Text style={s.rangeeMot}>{label}</Text>
       {!!note && <Text style={s.rangeeNote}>{note}</Text>}
       {!!valeur && (
