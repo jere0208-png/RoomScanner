@@ -73,6 +73,29 @@ describe('S1 — les coins que RoomPlan n’a pas fermés se rejoignent', () => 
   });
 });
 
+describe('S1 bis — le bout qui s’arrête avant un angle déjà fermé, ou avant le mur où il bute', () => {
+  const surfaces = () => pieces().filter((p) => p.surface?.exact).map((p) => p.surface!.area).sort((a, b) => a - b);
+
+  it.each([0.15, 0.2, 0.28])('la façade de la chambre s’arrête à %s m du refend : les deux pièces sont là', (d) => {
+    scan([
+      surf([0, 0, 4, 0]), surf([4, 3, 0, 3]), surf([0, 3, 0, 0]), surf([4, 0, 4, 3]),
+      surf([4 + d, 0, 8, 0]), surf([8, 0, 8, 3]), surf([8, 3, 4, 3]),
+    ]);
+    expect(surfaces().map((a) => Math.round(a * 10) / 10)).toEqual([12, 12]);
+  });
+
+  it.each([0.2, 0.28])('la cloison s’arrête à %s m du mur où elle bute : deux pièces, pas une seule', (d) => {
+    scan([surf([0, 0, 8, 0]), surf([8, 0, 8, 3]), surf([8, 3, 0, 3]), surf([0, 3, 0, 0]), surf([4, d, 4, 3])]);
+    expect(surfaces().length).toBe(2);
+  });
+
+  it('un vrai passage entre une cloison et le mur d’en face reste ouvert', () => {
+    scan([surf([0, 0, 8, 0]), surf([8, 0, 8, 3]), surf([8, 3, 0, 3]), surf([0, 3, 0, 0]), surf([4, 0.6, 4, 3])]);
+    const cloison = st().walls.find((w) => Math.abs(w.a.x - 4) < 0.05 && Math.abs(w.b.x - 4) < 0.05)!;
+    expect(Math.min(cloison.a.z, cloison.b.z)).toBeCloseTo(0.6, 2);
+  });
+});
+
 describe('S2 — la pièce ouverte se ferme par sa corde, sans la cloison du couloir', () => {
   it('3 murs + la cloison du couloir qui part d’un coin : 12 m², rien sous z < 0', () => {
     scan([surf([0, 0, 3, 0]), surf([3, 0, 4.2, 0]), surf([0, 4, 3, 4]), surf([3, 4, 4.2, 4]), surf([0, 0, 0, 4]), surf([3, 0, 3, -2])]);

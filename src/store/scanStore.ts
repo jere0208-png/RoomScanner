@@ -104,6 +104,7 @@ import {
   wallRuns,
   weldCorners,
   joindreLesCoins,
+  prolongerLesBouts,
   preEquerrage,
   epaisseursAccordees,
   facadesDePlacard,
@@ -5326,9 +5327,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             de sol — la même chambre, juste au rez-de-chaussée, disparaissait
             à l'étage.
           */
-          joindreLesCoins(
-            epaisseursAccordees(
-              weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))),
+          prolongerLesBouts(
+            joindreLesCoins(
+              epaisseursAccordees(
+                weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))),
+              ),
             ),
           ),
         ),
@@ -10313,9 +10316,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           splitAtJunctions(
             // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` :
             // sinon compléter le relevé perdait une pièce qu'il venait de voir.
-            joindreLesCoins(
-              epaisseursAccordees(
-                weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((x) => x.type === 'wall')))),
+            prolongerLesBouts(
+              joindreLesCoins(
+                epaisseursAccordees(
+                  weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((x) => x.type === 'wall')))),
+                ),
               ),
             ),
           ),
@@ -10993,7 +10998,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const nettoyes = sansEclats(
         mergeColinear(
-          splitAtJunctions(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall'))))))),
+          splitAtJunctions(prolongerLesBouts(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))))))),
         ),
         [],
       ).walls;

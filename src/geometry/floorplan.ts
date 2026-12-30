@@ -5346,6 +5346,36 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
   return out;
 }
 
+/** Un bout de mur que rien ne touche ; `u` : la direction où il s'arrête. */
+interface BoutLibre {
+  w: WallSeg;
+  end: 'a' | 'b';
+  p: Pt;
+  u: Pt;
+  L: number;
+}
+
+function boutsLibres(walls: WallSeg[]): BoutLibre[] {
+  const cle = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+  const degre = new Map<string, number>();
+  for (const w of walls) {
+    if (w.type !== 'wall') continue;
+    for (const p of [w.a, w.b]) degre.set(cle(p), (degre.get(cle(p)) ?? 0) + 1);
+  }
+  const libres: BoutLibre[] = [];
+  for (const w of walls) {
+    const L = segLength(w);
+    if (w.type !== 'wall' || L < 0.3) continue;
+    for (const end of ['a', 'b'] as const) {
+      const p = w[end];
+      if (degre.get(cle(p)) !== 1) continue;
+      const o = end === 'b' ? w.a : w.b;
+      libres.push({ w, end, p, u: { x: (p.x - o.x) / L, z: (p.z - o.z) / L }, L });
+    }
+  }
+  return libres;
+}
+
 /**
  * LES COINS QUI NE SE TOUCHENT PAS SE REJOIGNENT À LA RENCONTRE DE LEURS DROITES.
  *
@@ -5359,24 +5389,7 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
  */
 export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
-  const cle = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
-  const degre = new Map<string, number>();
-  for (const w of out) {
-    if (w.type !== 'wall') continue;
-    for (const p of [w.a, w.b]) degre.set(cle(p), (degre.get(cle(p)) ?? 0) + 1);
-  }
-  type Bout = { w: WallSeg; end: 'a' | 'b'; p: Pt; u: Pt; L: number };
-  const libres: Bout[] = [];
-  for (const w of out) {
-    const L = segLength(w);
-    if (w.type !== 'wall' || L < 0.3) continue;
-    for (const end of ['a', 'b'] as const) {
-      const p = w[end];
-      if (degre.get(cle(p)) !== 1) continue;
-      const o = end === 'b' ? w.a : w.b;
-      libres.push({ w, end, p, u: { x: (p.x - o.x) / L, z: (p.z - o.z) / L }, L });
-    }
-  }
+  const libres = boutsLibres(out);
   const croise = (p: Pt, q: Pt, r: Pt, s: Pt) => {
     const d = (q.x - p.x) * (s.z - r.z) - (q.z - p.z) * (s.x - r.x);
     if (Math.abs(d) < 1e-12) return false;
@@ -5412,6 +5425,46 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
     pris.add(j);
     libres[i].w[libres[i].end] = { ...X };
     libres[j].w[libres[j].end] = { ...X };
+  }
+  return out;
+}
+
+/** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
+const PORTEE_DU_BOUT = 0.3;
+/** Un bout qui arrive aussi près d'un angle est cet angle. */
+const AU_RAS_DU_COIN = 0.12;
+
+/**
+ * LE BOUT RESTÉ LIBRE VA JUSQU'AU MUR QU'IL VISE — relecture du scan.
+ *
+ * `joindreLesCoins` ne réunit que deux bouts libres. Entre deux pièces,
+ * l'angle est souvent déjà soudé par les murs de la première : celui de la
+ * seconde, arrêté à 15 cm, n'avait plus personne à rejoindre, et la chambre
+ * disparaissait du plan avec un relevé presque parfait (un refend de 18 cm vu
+ * d'une seule face : 50 fois sur 50). Pareil pour une cloison arrêtée à 25 cm
+ * du mur où elle bute. Le bout avance donc tout droit jusqu'au premier mur.
+ */
+export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
+  const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
+  for (const A of boutsLibres(out)) {
+    // Déjà contre un mur : la coupe en T s'en charge (`splitAtJunctions`, 8 cm).
+    if (out.some((v) => v.type === 'wall' && v !== A.w && pointOnSeg(A.p, v.a, v.b).dist <= 0.08)) continue;
+    let mieux: { s: number; X: Pt } | null = null;
+    for (const v of out) {
+      const L = segLength(v);
+      if (v.type !== 'wall' || v === A.w || L < 0.05 || roomOf(v) !== roomOf(A.w)) continue;
+      const d = { x: (v.b.x - v.a.x) / L, z: (v.b.z - v.a.z) / L };
+      const den = A.u.x * d.z - A.u.z * d.x;
+      if (Math.abs(den) < 0.5) continue; // moins de 30° : il le longe
+      const s = ((v.a.x - A.p.x) * d.z - (v.a.z - A.p.z) * d.x) / den;
+      const t = ((v.a.x - A.p.x) * A.u.z - (v.a.z - A.p.z) * A.u.x) / den;
+      if (s <= 0 || s > PORTEE_DU_BOUT || t < -AU_RAS_DU_COIN || t > L + AU_RAS_DU_COIN) continue;
+      if (mieux && s >= mieux.s) continue;
+      const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
+      const coin = [v.a, v.b].find((q) => Math.hypot(q.x - X.x, q.z - X.z) < AU_RAS_DU_COIN);
+      mieux = { s, X: coin ? { ...coin } : X };
+    }
+    if (mieux) A.w[A.end] = mieux.X;
   }
   return out;
 }

@@ -21,6 +21,7 @@ import {
   facesDesMurs,
   fusionnerMursDoubles,
   joindreLesCoins,
+  prolongerLesBouts,
   mergeColinear,
   perimetreDesPieces,
   preEquerrage,
@@ -81,7 +82,7 @@ const piece = (walls: WallSeg[]) => roomParts(walls, [{ id: 'r1', wallIds: walls
 /** La chaîne de fin de scan (voir `finalize`), avant la logique de construction. */
 const chaineDuScan = (walls: WallSeg[]) =>
   releveLogique(
-    sansEclats(mergeColinear(splitAtJunctions(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(walls))))))), [])
+    sansEclats(mergeColinear(splitAtJunctions(prolongerLesBouts(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(walls)))))))), [])
       .walls,
     [],
   ).walls;
