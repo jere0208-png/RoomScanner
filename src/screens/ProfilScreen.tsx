@@ -738,7 +738,7 @@ function Rangee({
       <Text style={s.rangeeMot}>{label}</Text>
       {!!note && <Text style={s.rangeeNote}>{note}</Text>}
       {!!valeur && (
-        <Text style={s.rangeeValeur} numberOfLines={1}>
+        <Text style={s.rangeeValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
           {valeur}
         </Text>
       )}
