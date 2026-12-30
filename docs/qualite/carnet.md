@@ -252,6 +252,12 @@ recale. Reste connu : « Scinder » après un mur percé puis une pièce glissé
 exécution 52680836706). Vague 2 ouverte : `testeur-scan` et `testeur-3d` (images dans `scratchpad/t5/`), puis électricien et plan 2D, novice et
 simplicité, robustesse et concurrence.
 
+Tour 5, vague 2 : `testeur-3d` a rendu 7 constats. Les deux graves (deux pièces sous le même numéro quand un tour en U ou en L passe sur
+sa cloison ; contour penché par une première cloison en biais, voir `cadreDuTrace`) sont corrigés et publiés à part. Les cinq
+autres (couleur des meubles, muraux décollés, traits des pièces accolées, douches, plaque de 60) : branche `tour/3d-5`, en cours.
+`testeur-scan` : en cours, notes dans `scratchpad/t5/scan/constats.md`. La relecture a aussi noté, pour la question de la visite
+face à un mur : `pointDeDepart` choisit où l'on marche le plus loin, pas où l'on voit le plus loin.
+
 ## Stabilité (30/12)
 
 Le banc `hasarddesactions` tire des gestes au sort sur sept plans et vérifie tout après chacun ; `apreslegeste` garde les
