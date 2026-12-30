@@ -179,8 +179,13 @@ describe('la cloison qui s’arrête un peu court va jusqu’au mur', () => {
     lireLeGeste({ pose, doigt, tire: true, coins: [], walls: PIECE, parMetre: 60, aimant, cadre: 0 });
   const [x0, x1, z] = [0, 4, 1.4];
 
+  /*
+    L'arrivée allait au mur jusqu'à soixante centimètres : un passage voulu de
+    55 se refermait. Elle s'en tient à 45, et ce qui reste se lit sous le
+    doigt. Le départ, que rien ne montre avant de tirer, garde soixante.
+  */
   it('des deux bouts, à une demi-largeur de doigt', () => {
-    const g = lire({ x: x0 + 0.5, z }, { x: x1 - 0.5, z });
+    const g = lire({ x: x0 + 0.5, z }, { x: x1 - 0.42, z });
     proche(g.origine!.x, x0);
     proche(g.visee.p.x, x1);
     proche(g.visee.longueur!, x1 - x0);
@@ -189,8 +194,14 @@ describe('la cloison qui s’arrête un peu court va jusqu’au mur', () => {
   });
 
   it('mais un passage voulu reste ouvert, et sans aimant rien ne bouge', () => {
-    const g = lire({ x: x0, z }, { x: x1 - 0.8, z });
-    proche(g.visee.p.x, x1 - 0.8, 0.03);
+    for (const p of [0.5, 0.55, 0.8]) {
+      const g = lire({ x: x0, z }, { x: x1 - p, z });
+      proche(g.visee.p.x, x1 - p, 0.03);
+      // Le passage se dit au nu : la demi-épaisseur du mur d'en face en moins.
+      proche(g.visee.passage!, x1 - g.visee.p.x - 0.07, 0.006);
+    }
+    // Trop loin pour être un passage : rien à en dire.
+    expect(lire({ x: x0, z }, { x: 2, z }).visee.passage).toBeUndefined();
     const libre = lire({ x: x0 + 0.5, z }, { x: x1 - 0.5, z }, false);
     proche(libre.origine!.x, x0 + 0.5, 0.011);
     proche(libre.visee.p.x, x1 - 0.5, 0.011);
@@ -323,7 +334,7 @@ describe('l’écran du plan, de bout en bout', () => {
   const poser = (t: TestRenderer.ReactTestRenderer, p: Pt, accroche: Visee['accroche'] = null) =>
     act(() => calque(t).props.onCoin({ p, accroche, longueur: null, angle: null }));
   const taper = (t: TestRenderer.ReactTestRenderer, valeur: string, suivant = true) => {
-    act(() => bouton(t, 'Taper une cote').props.onPress());
+    act(() => bouton(t, 'Taper une longueur').props.onPress());
     const menu = feuilleOuverte(t);
     if (menu) act(() => menu.actions[suivant ? 0 : 1].onPress());
     const data = t.root.findByType(PromptSheet).props.data;

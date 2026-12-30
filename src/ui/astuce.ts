@@ -74,6 +74,12 @@ interface EtatAstuce {
    * d'outils — précisément là où l'on venait d'appuyer.
    */
   ancreHaute: number | null;
+  /**
+   * UN DOIGT TRACE SUR LE PLAN : rien ne passe devant sa loupe. Le message
+   * suivant attend qu'il se lève (voir `CalqueTrace`).
+   */
+  retenue: boolean;
+  retenir: (oui: boolean) => void;
   ancrer: (y: number | null) => void;
 }
 
@@ -81,6 +87,10 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
   courante: null,
   file: [],
   ancreHaute: null,
+  retenue: false,
+  retenir: (retenue) => {
+    if (get().retenue !== retenue) set({ retenue });
+  },
   ancrer: (y) => {
     if (get().ancreHaute !== y) set({ ancreHaute: y });
   },

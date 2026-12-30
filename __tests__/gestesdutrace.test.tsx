@@ -24,7 +24,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
-import { Rect } from 'react-native-svg';
+import { Rect, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { placeDeLaLoupe } from '../src/components/CalqueTrace';
 import { RetourGlisse } from '../src/components/RetourGlisse';
@@ -33,6 +33,7 @@ import type { Pt } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore } from '../src/store/scanStore';
+import { useAstuce } from '../src/ui/astuce';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -86,6 +87,11 @@ const doigt = (...chemin: Px[]) => {
     for (let k = 1; k <= 5; k++)
       glisserVers([chemin[i - 1][0] + ((chemin[i][0] - chemin[i - 1][0]) * k) / 5, chemin[i - 1][1] + ((chemin[i][1] - chemin[i - 1][1]) * k) / 5]);
   act(() => zone().props.onPressOut(evt(chemin[chemin.length - 1])));
+};
+/** Ce qui se lit au-dessus de la loupe. */
+const mention = (): string => {
+  const t = zone().parent!.parent!.findAllByType(SvgText).find((n) => n.props.fontSize === 14 && n.props.textAnchor === 'middle');
+  return t ? String(t.props.children) : '';
 };
 const coins = () => st().traceEnCours?.coins ?? [];
 /** Les coins posés, à l'écran, à un point près. */
@@ -218,11 +224,61 @@ describe('sur un plan existant', () => {
     expect(Math.abs(cloison.a.x - cloison.b.x)).toBeLessThan(1e-6);
   });
 
-  it('tirer le long d’un mur existant ne le double pas', () => {
+  /*
+    Il ne posait rien. Il règle maintenant le départ : le doigt glisse sur le
+    mur, « à 1,20 m de l'angle » suit, et le coin reste où il se lève.
+  */
+  it('glisser le long d’un mur existant ne le double pas : il y règle un départ', () => {
     const n = st().walls.length;
-    doigt(px({ x: 1, z: -0.07 }), px({ x: 4, z: -0.07 }));
+    doigt(px({ x: 1, z: -0.07 }), px({ x: 3, z: -0.07 }));
     expect(st().walls).toHaveLength(n);
-    expect(coins()).toHaveLength(0);
+    expect(coins()).toHaveLength(1);
+    expect(coins()[0].z).toBeCloseTo(-0.07, 6);
+    expect(Math.abs(coins()[0].x - 3)).toBeLessThan(0.06);
+  });
+
+  it('la place du départ se lit dès la pose, au nu, et ronde ; la cloison y tombe', () => {
+    act(() => useScanStore.setState({ traceEnCours: { ...st().traceEnCours!, epaisseur: 0.07 } }));
+    poserLeDoigt(px({ x: 1.0, z: -0.07 }));
+    // Le doigt longe le mur jusque vers 1,20 m, puis s'en va.
+    glisserVers(px({ x: 1.12, z: -0.07 }));
+    glisserVers(px({ x: 1.23, z: -0.07 }));
+    // Le doigt tremble : ce qui se lit reste ce qui partira.
+    for (let i = 1; i <= 6; i++) glisserVers([px({ x: 1.23, z: -0.07 })[0] + i * 0.5, px({ x: 0, z: -0.07 })[1] + 4 + (i % 2)]);
+    const lu = mention();
+    expect(lu).toMatch(/^à 1,[123][05] m de l’angle$/);
+    const voulu = Number(lu.match(/1,\d\d/)![0].replace(',', '.'));
+    const [x, y] = px({ x: 1.23, z: -0.07 });
+    for (const dy of [20, 60, 140, 200]) glisserVers([x + 5, y + dy]);
+    const bas = px({ x: 1.25, z: 4.05 });
+    glisserVers(bas);
+    expect(mention()).toMatch(/^\d,\d\d m · sur le mur$/);
+    act(() => zone().props.onPressOut(evt(bas)));
+    expect(st().rooms).toHaveLength(2);
+    // Du nu de l'angle (x = 0) au nu de la cloison.
+    const cloison = st().walls.find((w) => Math.abs(w.a.x - w.b.x) < 1e-6 && w.a.x > 0.5 && w.a.x < 4)!;
+    expect(cloison.a.x - 0.035).toBeCloseTo(voulu, 6);
+  });
+
+  it('partie juste dehors, la cloison s’arrête à la façade et coupe la pièce', () => {
+    const h = px({ x: 2, z: -0.07 });
+    const b = px({ x: 2, z: 4.07 });
+    doigt([h[0], h[1] - 24], b);
+    expect(st().rooms).toHaveLength(2);
+    presser('Annuler');
+    // Un mur qui traverse pour de bon part de plus loin : il traverse.
+    doigt([h[0], h[1] - 60], [b[0], b[1] + 2]);
+    expect(Math.min(...st().walls.flatMap((w) => [w.a.z, w.b.z]))).toBeLessThan(-0.6);
+  });
+
+  it('un message encore affiché s’efface quand le doigt se pose : il cachait la loupe', () => {
+    act(() => useAstuce.getState().poser({ texte: 'Nouvelle pièce : 8,0 m².', famille: 'trace' }));
+    poserLeDoigt([200, 300]);
+    expect(useAstuce.getState().courante).toBeNull();
+    // Et celui qui attendait derrière ne prend pas sa place sous le doigt.
+    expect(useAstuce.getState().retenue).toBe(true);
+    act(() => zone().props.onPressOut(evt([200, 300])));
+    expect(useAstuce.getState().retenue).toBe(false);
   });
 });
 

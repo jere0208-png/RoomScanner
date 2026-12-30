@@ -4,9 +4,11 @@
  *
  * Elle dit, à chaque instant, le PROCHAIN geste (poser le premier coin, le
  * suivant, refermer), et offre ce qu'il faut sous le pouce :
- *   — « Cote » : taper la longueur du mur suivant, ou corriger celle du
+ *   — « Longueur » : taper la longueur du mur suivant, ou corriger celle du
  *     dernier — souvent le plus simple, puisqu'on a le mètre à la main ;
- *   — « Fermer » : la pièce, dès trois coins ;
+ *   — « Fermer la pièce », dès trois coins ;
+ * chacun ne paraît que lorsqu'il sert : éteints, ils posaient une question
+ * dès l'ouverture, sans y répondre ;
  * et, en dessous, l'aimant (à couper pour un mur de biais quelconque) et
  * l'épaisseur des murs à venir. Même famille de bandeau que les autres
  * barres du plan (`SelectionMeublesBar`).
@@ -27,7 +29,7 @@ import { EPAISSEURS } from '../geometry/floorplan';
 export function consigneDuTrace(coins: number): string {
   if (coins === 0) return 'Glissez le doigt d’un bout à l’autre du mur, ou touchez ses deux bouts.';
   if (coins === 1) return 'Tirez le mur depuis ce coin, ou touchez son autre bout.';
-  if (coins === 2) return 'Tirez le mur suivant depuis ce coin. Fini ? La coche bleue.';
+  if (coins === 2) return 'Tirez le mur suivant depuis ce coin. Fini\u00A0? Touchez la coche bleue.';
   return 'Revenez au premier coin pour fermer.';
 }
 
@@ -62,21 +64,30 @@ export function TraceMursBar({
   /** Sa hauteur, une fois en page : le trait s'arrête au-dessus d'elle. */
   onHauteur?: (h: number) => void;
 }) {
-  const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void, actif = true) => (
-    <View style={[styles.bandeauCellule, !actif && local.eteint]}>
+  /*
+    CACHÉ, IL GARDE SA PLACE : retiré, la carte changeait de hauteur d'un coin
+    à l'autre, sous le doigt.
+  */
+  const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void, utile: boolean) => (
+    <View
+      style={[styles.bandeauCellule, !utile && local.cache]}
+      pointerEvents={utile ? 'auto' : 'none'}
+      accessibilityElementsHidden={!utile}
+      importantForAccessibility={utile ? 'auto' : 'no-hide-descendants'}>
       <TouchableOpacity
         style={styles.iconBtn}
         hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: !actif }}
-        disabled={!actif}
+        disabled={!utile}
         onPress={onPress}>
         <Svg width={17} height={17} viewBox="0 0 24 24">
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </TouchableOpacity>
-      <Text style={styles.bandeauMot}>{mot}</Text>
+      <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1}>
+        {mot}
+      </Text>
     </View>
   );
   const pastille = (label: string, texte: string, onPress: () => void, allumee: boolean) => (
@@ -112,7 +123,7 @@ export function TraceMursBar({
           </Text>
         </View>
         <View style={styles.bandeauGestes}>
-          {geste('Taper une cote', 'Cote', SOLAIRES.longueur, palette.blue, onCote, coins >= 1)}
+          {geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.blue, onCote, coins >= 1)}
           {geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.blue, onFermer, coins >= 3)}
         </View>
       </View>
@@ -131,7 +142,9 @@ const local = StyleSheet.create({
   // Deux lignes réservées, même pour une : sinon la carte grandit d'un coin à
   // l'autre, et « Annuler » glisse sous le doigt qui le retape.
   aide: { fontSize: 13, lineHeight: 17, minHeight: 34 },
-  eteint: { opacity: 0.35 },
+  cache: { opacity: 0 },
+  // Sur une seule ligne : « Fermer la » au-dessus de « pièce » se lisait mal.
+  mot: { maxWidth: 96 },
   reglages: { flexDirection: 'row', gap: 8, paddingVertical: 8, flexWrap: 'wrap' },
   pastille: { minHeight: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, justifyContent: 'center' },
   pastilleTexte: { fontSize: 13, fontWeight: '600' },

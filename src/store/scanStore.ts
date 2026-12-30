@@ -7363,7 +7363,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       const part = roomParts(get().walls, get().rooms).find((x) => x.roomId === roomId);
       if (part?.surface) {
-        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Pour la nommer : «\u00A0Terminer\u00A0», puis touchez-la.`, {
+        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Pour la nommer, touchez la coche bleue, puis la pièce.`, {
           icone: 'rooms',
           famille: 'trace',
         });

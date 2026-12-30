@@ -76,7 +76,7 @@ it('« Corriger le dernier mur » s’ouvre sur sa longueur ; le mur suivant, lu
   coin(3.87, 0);
   coin(3.87, 2.5);
   const champ = (rang: number) => {
-    act(() => bouton('Taper une cote').props.onPress());
+    act(() => bouton('Taper une longueur').props.onPress());
     act(() => t.root.findAllByType(ActionSheet).map((n) => n.props.data).find((d) => !!d).actions[rang].onPress());
     return t.root.findByType(PromptSheet).props.data.value;
   };
