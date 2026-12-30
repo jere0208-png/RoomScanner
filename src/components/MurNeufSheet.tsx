@@ -350,7 +350,7 @@ const getStyles = themedStyles((c: Palette) =>
     sous: { color: c.inkFaint, fontSize: 13, marginTop: 3 },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
     etiquette: { color: c.ink, fontSize: 15, fontWeight: '600', width: 112 },
-    etiquetteSeule: { width: undefined, marginTop: 16 },
+    etiquetteSeule: { width: 'auto', marginTop: 16 },
     champ: {
       flex: 1,
       flexDirection: 'row',
@@ -384,9 +384,9 @@ const getStyles = themedStyles((c: Palette) =>
     },
     pastilleChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleMot: { color: c.ink, fontSize: 13.5, fontWeight: '600' },
-    // Cinq cases dans la largeur : « Doublage » en sortait, « Mur ancien » s'y calait à gauche.
+    // Six cases dans la largeur : « Doublage » en sortait, « Mur ancien » s'y calait à gauche.
     epaisseurs: { gap: 6 },
-    epaisseurMot: { fontSize: 11, textAlign: 'center' },
+    epaisseurMot: { fontSize: 10.5, textAlign: 'center' },
     pastilleCote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
     pastilleMotChoisi: { color: c.blue },
     presse: { opacity: 0.7 },

@@ -244,7 +244,11 @@ robustesse et concurrence.
 Tour 5, corrigé : murs de face faux quand la cloison est dessinée avant le tour ; cour d'un U vue de dehors ; contrôle
 de la cuisine sans meuble bas ; corde en travers des portes du DXF ; meuble hors des pièces laissé sur place par un étage qu'on
 recale. Reste connu : « Scinder » après un mur percé puis une pièce glissée peut laisser un éclat de 5 mm, superposé à un mur
-(`ouverte`, graine 520738260) ; le plan et les surfaces restent justes. En attente : lots `tour/pdf-5` et `tour/finitions-5`.
+(`ouverte`, graine 520738260) ; le plan et les surfaces restent justes. Vague 1 terminée : finitions
+(12 points, puis 6 retouches du designer) et mise en page du PDF (7 points). Restes connus des documents : page de garde à 4 niveaux
+(« Contenu du dossier » sur les cases) ; plateau équipé au 1:150 très chargé ; cotes « 0,40 m » des retours d'un petit décrochement
+écrites à moitié sur le mur ; « Mesurer » coupé à 200 %. Vague 2 à ouvrir : scan et 3D, puis électricien et plan 2D, novice et
+simplicité, robustesse et concurrence.
 
 ## Stabilité (30/12)
 
