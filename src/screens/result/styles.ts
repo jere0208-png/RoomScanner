@@ -59,6 +59,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     sous l'en-tête. Une ombre de la couleur du fond le détache, sans poser
     un bloc de plus.
   */
+  retourDevant: { zIndex: 1 },
   /**
    * LE VOILE DU TITRE — sans lui, il s'écrivait sur les noms des pièces et
    * sur les murs noirs dès qu'on remontait le plan. De la couleur du fond :

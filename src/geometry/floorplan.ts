@@ -231,6 +231,11 @@ export interface WallSeg {
    */
   vu?: { x: number; z: number };
   /**
+   * SA FACE NE CHANGE PLUS DE CÔTÉ : une pièce accolée de l'autre côté l'a
+   * figée (`tenirLesFaces`), et `vu` la dit avant toute déduction.
+   */
+  faceTenue?: boolean;
+  /**
    * DE QUOI IL EST FAIT — maçonnerie, cloison en plaque de plâtre, doublage,
    * à démolir, à créer (voir `natureMurs`). Absente sur tout ce que RoomPlan
    * relève : le mur se dessine alors en noir, comme avant.
@@ -621,8 +626,13 @@ export function facesDesMurs(walls: WallSeg[], t?: number): Map<string, DemiFace
     let moins = e / 2;
     const len = segLength(w);
     if (estAUneFace(w) && len > 1e-6) {
-      pieces ??= piecesFermees(walls);
       const n = perp({ x: (w.b.x - w.a.x) / len, z: (w.b.z - w.a.z) / len });
+      if (w.faceTenue && w.vu) {
+        const vuPlus = w.vu.x * n.x + w.vu.z * n.z >= 0;
+        out.set(w.id, { plus: vuPlus ? 0 : e, moins: vuPlus ? e : 0 });
+        continue;
+      }
+      pieces ??= piecesFermees(walls);
       const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
       const sonde = (s: number) => ({ x: m.x + n.x * s * 0.05, z: m.z + n.z * s * 0.05 });
       const sienne = pieces.get(roomOf(w));
@@ -676,6 +686,39 @@ export function facesDesMurs(walls: WallSeg[], t?: number): Map<string, DemiFace
   }
   if (t === undefined) facesGardees.set(walls, out);
   return out;
+}
+
+/** Le côté de la face relevée d'un mur (unitaire), quand on le sait. */
+export function coteDeLaFace(walls: WallSeg[], w: WallSeg): Pt | null {
+  const len = segLength(w);
+  if (!estAUneFace(w) || len < 1e-6) return null;
+  const f = facesDesMurs(walls).get(w.id);
+  if (!f || (f.plus > 1e-6 && f.moins > 1e-6)) return null;
+  const n = perp({ x: (w.b.x - w.a.x) / len, z: (w.b.z - w.a.z) / len });
+  return f.plus <= 1e-6 ? n : { x: -n.x, z: -n.z };
+}
+
+/**
+ * UN MUR RELEVÉ GARDE SA FACE QUAND ON BÂTIT DERRIÈRE LUI — contrôle du 30/12 :
+ * une chambre accolée à la façade mettait une pièce de chaque côté du mur ;
+ * faute de savoir où était le dedans, il se recentrait sur son trait, et se
+ * dessinait de biais entre ses voisins restés en place. Ce qu'on savait avant
+ * le geste se fige : un morceau coupé hérite du mur d'où il vient.
+ */
+export function tenirLesFaces(avant: WallSeg[], apres: WallSeg[]): WallSeg[] {
+  const anciens = new Map(avant.map((w) => [w.id, w]));
+  let change = false;
+  const out = apres.map((w) => {
+    if (!estAUneFace(w) || w.faceTenue) return w;
+    const source = anciens.get(w.id) ?? anciens.get(w.id.replace(/#\d+$/, ''));
+    const vu = source && coteDeLaFace(avant, source);
+    if (!vu) return w;
+    const maintenant = coteDeLaFace(apres, w);
+    if (maintenant && maintenant.x * vu.x + maintenant.z * vu.z > 0) return w;
+    change = true;
+    return { ...w, vu, faceTenue: true };
+  });
+  return change ? out : apres;
 }
 
 /**
@@ -2567,7 +2610,8 @@ function makePart(roomId: string, items: WallSeg[]): RoomPart {
       !mur
         ? WALL_T / 2
         : estAUneFace(mur)
-          ? roomOf(mur) === roomId
+          ? // Une face tenue dit elle-même de quel côté est son épaisseur.
+            (mur.faceTenue ? cote(mur, surface!.pts) !== 'cache' : roomOf(mur) === roomId)
             ? 0
             : epaisseurDe(mur)
           : epaisseurDe(mur) / 2,

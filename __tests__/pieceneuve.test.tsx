@@ -203,7 +203,7 @@ describe('deux poses de suite, depuis l’ecran', () => {
       act(() => jest.advanceTimersByTime(600));
     };
     choisir('Ajouter une pièce');
-    choisir('Dessiner une pièce à la main');
+    choisir('Choisir une pièce toute faite');
     const wc = t.root
       .findAll((n) => n.props?.accessibilityLabel === 'WC' && typeof n.props?.onPress === 'function')[0];
     act(() => wc.props.onPress());

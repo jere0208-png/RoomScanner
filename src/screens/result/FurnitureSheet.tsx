@@ -526,6 +526,8 @@ export function FurnitureSheet({
     les trois cotes au centimètre, comme on les relève au mètre ruban. Le
     bouton ne pose que des cotes de meuble (de 5 cm à 6 m).
   */
+  /** Le curseur est dans la recherche, et non dans « sur mesure ». */
+  const [queteEnCours, setQueteEnCours] = React.useState(false);
   const [mesure, setMesure] = React.useState<{ ouvert: boolean; nom: string; l: string; p: string; h: string }>({
     ouvert: false,
     nom: '',
@@ -679,17 +681,22 @@ export function FurnitureSheet({
                   : 'Touchez-le, ou glissez-le sur le plan.'}
               </Text>
             )}
-            <TextInput
-              // Clavier sorti, le conseil s'en va : le champ garde son air sous la croix.
-              style={[styles.catSearch, auClavier && { marginTop: 18 }]}
-              maxFontSizeMultiplier={PLAFOND_BARRE}
-              value={quete}
-              onChangeText={onQuete}
-              placeholder="Rechercher un meuble…"
-              placeholderTextColor={teinte.inkFaint}
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-            />
+            {/* « Sur mesure » se remplit au clavier : la recherche lui cède sa place. */}
+            {!(auClavier && mesure.ouvert && !queteEnCours) && (
+              <TextInput
+                // Clavier sorti, le conseil s'en va : le champ garde son air sous la croix.
+                style={[styles.catSearch, auClavier && { marginTop: 18 }]}
+                maxFontSizeMultiplier={PLAFOND_BARRE}
+                onFocus={() => setQueteEnCours(true)}
+                onBlur={() => setQueteEnCours(false)}
+                value={quete}
+                onChangeText={onQuete}
+                placeholder="Rechercher un meuble…"
+                placeholderTextColor={teinte.inkFaint}
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+              />
+            )}
             {dire && nullePart && (
               <Text style={[vide.texte, vide.seul, { color: teinte.inkFaint }]}>Aucun meuble à ce nom.</Text>
             )}
@@ -881,8 +888,9 @@ const vide = StyleSheet.create({
 });
 
 const familles = StyleSheet.create({
-  rangee: { flexGrow: 0, marginTop: 8, marginBottom: 2 },
-  contenu: { gap: 7, paddingRight: 8 },
+  // Jusqu'aux bords de la fenêtre : la pastille coupée dit qu'il y en a d'autres.
+  rangee: { flexGrow: 0, marginTop: 8, marginBottom: 2, marginHorizontal: -20 },
+  contenu: { gap: 7, paddingHorizontal: 20 },
   puce: { paddingHorizontal: 10, height: 30, borderRadius: 15, justifyContent: 'center' },
   texte: { fontSize: 13, fontWeight: '600' },
   texteChoisi: { color: '#FFFFFF' },

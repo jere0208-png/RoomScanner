@@ -1300,10 +1300,10 @@ export function checkElectrical(
         regle:
           use === 'cuisine'
             ? `Le circuit des prises de la cuisine porte ${MAX_SOCLES_CUISINE} socles au maximum. ` +
-              `Au-delà, il en faut un second — la liste du matériel le prévoit déjà.`
+              `Au-delà, il en faut un second — la liste du matériel le prévoit.`
             : `Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur ` +
               `20 A porte ${MAX_SOCLES} socles au maximum. Au-delà, il en faut ` +
-              `un second — la liste du matériel le prévoit déjà.`,
+              `un second — la liste du matériel le prévoit.`,
       });
     }
 
