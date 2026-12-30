@@ -1,7 +1,7 @@
 /**
  * UNE RECHERCHE SANS RÉSULTAT N'EST PLUS UN CUL-DE-SAC.
  *
- * Tournée des testeurs : on cherche « vélo » ou « mon canapé » dans le
+ * Tournée des testeurs : on cherche « trampoline » ou « mon canapé » dans le
  * catalogue, et la fenêtre se vide — pas un mot, pas une issue. Le lien du
  * meuble sur mesure, qui répond justement à ce cas, est masqué clavier
  * ouvert, c'est-à-dire pendant qu'on cherche.
@@ -78,30 +78,30 @@ const bouton = (t: TestRenderer.ReactTestRenderer, nom: string) =>
   t.root.findAll((n) => n.props?.accessibilityLabel === nom && typeof n.props?.onPress === 'function')[0];
 
 describe('un mot que le catalogue ne connaît pas', () => {
-  it.each(['vélo', 'mon canapé'])('« %s », clavier ouvert : on le dit, et le sur-mesure s’offre', (mot) => {
+  it.each(['trampoline', 'mon canapé'])('« %s », clavier ouvert : on le dit, et le sur-mesure s’offre', (mot) => {
     const t = catalogue(mot, { clavier: true });
     expect(vu(t)).toContain('Aucun meuble à ce nom.');
     expect(bouton(t, 'Meuble sur mesure')).toBeDefined();
   });
 
   it('clavier fermé : la même phrase, le même lien', () => {
-    const t = catalogue('vélo');
+    const t = catalogue('trampoline');
     expect(vu(t)).toContain('Aucun meuble à ce nom.');
     expect(bouton(t, 'Meuble sur mesure')).toBeDefined();
   });
 
   it('le meuble sur mesure reprend le nom cherché', () => {
-    const t = catalogue('vélo ', { clavier: true });
+    const t = catalogue('trampoline ', { clavier: true });
     act(() => bouton(t, 'Meuble sur mesure').props.onPress());
     const nom = t.root.findAllByType(TextInput).find((n) => n.props.accessibilityLabel === 'Nom du meuble')!;
-    expect(nom.props.value).toBe('vélo');
+    expect(nom.props.value).toBe('trampoline');
     // L'issue est prise : la phrase rend sa place au bouton « Poser ».
     expect(vu(t)).not.toContain('Aucun meuble à ce nom.');
     expect(vu(t)).toContain('Fermer le meuble sur mesure');
   });
 
   it('même filtré sur la cuisine : absent partout, on n’envoie pas chercher ailleurs', () => {
-    const t = catalogue('vélo', { famille: 'Cuisine', clavier: true });
+    const t = catalogue('trampoline', { famille: 'Cuisine', clavier: true });
     expect(vu(t)).toContain('Aucun meuble à ce nom.');
     expect(bouton(t, 'Chercher partout')).toBeUndefined();
   });
@@ -135,7 +135,7 @@ describe('ce qui ne change pas', () => {
   });
 
   it('on efface le mot : la phrase s’en va', () => {
-    const t = catalogue('vélo');
+    const t = catalogue('trampoline');
     taper(t, '');
     expect(vu(t)).not.toContain('Aucun meuble');
   });
