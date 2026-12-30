@@ -184,8 +184,7 @@ export function ExportSheet({
       // La liste défile d'elle-même : deux défilements l'un dans l'autre se
       // disputeraient le doigt.
       defile={false}
-      styleFeuille={styles.exportFeuille}
-      styleVoile={styles.exportVoile}>
+      styleFeuille={styles.exportFeuille}>
       <View testID="feuille-export">
         <View style={styles.exportEntete}>
           <View style={styles.exportEnteteTextes}>

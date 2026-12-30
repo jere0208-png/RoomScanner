@@ -23,6 +23,7 @@ import { pointInPolygon } from '../src/geometry/appearance';
 import { roomParts, WALL_T, type WallSeg } from '../src/geometry/floorplan';
 import { SUREPAISSEUR_FACADE } from '../src/geometry/poche';
 import { RangeeDActions } from '../src/components/StripBar';
+import { pagesDeGestes } from '../src/ui/pagesDeGestes';
 import { getStyles } from '../src/screens/result/styles';
 import { light } from '../src/theme';
 
@@ -65,6 +66,12 @@ describe('toute l’épaisseur dessinée d’un mur se touche', () => {
 
 describe('la rangée des gestes dit qu’elle défile', () => {
   const STYLES = getStyles(light) as unknown as Record<string, object>;
+  /** Chaque geste dit sa largeur, comme à la première mise en place. */
+  const mesurer = (defile: TestRenderer.ReactTestInstance) =>
+    defile
+      .findAllByType(View)
+      .filter((n) => typeof n.props.onLayout === 'function')
+      .forEach((n) => n.props.onLayout({ nativeEvent: { layout: { x: 0, width: 52 } } }));
   const fleche = (t: TestRenderer.ReactTestRenderer, label: string) =>
     t.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function', { deep: false })[0];
 
@@ -84,11 +91,11 @@ describe('la rangée des gestes dit qu’elle défile', () => {
     expect(fleche(t, 'Voir les autres gestes')).toBeUndefined();
     act(() => {
       defile.props.onLayout({ nativeEvent: { layout: { width: 300, height: 60 } } });
-      defile.props.onContentSizeChange(470, 60);
+      mesurer(defile);
     });
     expect(fleche(t, 'Voir les autres gestes')).toBeDefined();
     expect(fleche(t, 'Revenir aux premiers gestes')).toBeUndefined();
-    act(() => defile.props.onScroll({ nativeEvent: { contentOffset: { x: 170, y: 0 } } }));
+    act(() => defile.props.onScroll({ nativeEvent: { contentOffset: { x: pagesDeGestes(Array(9).fill(52), 300).arrets.at(-1), y: 0 } } }));
     expect(fleche(t, 'Voir les autres gestes')).toBeUndefined();
     expect(fleche(t, 'Revenir aux premiers gestes')).toBeDefined();
     act(() => t.unmount());
@@ -106,7 +113,7 @@ describe('la rangée des gestes dit qu’elle défile', () => {
     const defile = t.root.findByType(ScrollView);
     act(() => {
       defile.props.onLayout({ nativeEvent: { layout: { width: 300, height: 60 } } });
-      defile.props.onContentSizeChange(52, 60);
+      mesurer(defile);
     });
     expect(fleche(t, 'Voir les autres gestes')).toBeUndefined();
     act(() => t.unmount());

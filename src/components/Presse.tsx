@@ -10,8 +10,11 @@
  * CE QUI LA REND GRATUITE POUR LE RESTE DE L'APP :
  *  - tout tourne sur le fil natif : un plan qui se recalcule ne la saccade pas ;
  *  - rien ne tourne au repos, et une touche ne se redessine jamais pour s'animer ;
- *  - elle coûte au rendu ce que coûtait le `TouchableOpacity` qu'elle remplace,
- *    qui portait déjà sa vue animée.
+ *  - elle coûte au rendu ce que coûte un `TouchableOpacity` (une quarantaine de
+ *    microsecondes, mesuré le 30/12), qui porte aussi sa vue animée.
+ *
+ * DANS CE QUI DÉFILE, `unstable_pressDelay={DELAI_EN_LISTE}` : le doigt qui part faire
+ * défiler ne creuse pas la ligne au passage ; un appui bref la creuse quand même.
  *
  * L'ÉCRASEMENT SE COMPTE EN POINTS, PAS EN POURCENTAGE : cinq points de moins sur un
  * rond de 44 se voient ; en proportion, une ligne pleine largeur aurait perdu quarante
@@ -39,6 +42,9 @@ export const PRESSE_CREUX = 5;
 export const PRESSE_ECHELLE_MIN = 0.88;
 /** Opacité de la touche sous le doigt. */
 export const PRESSE_OPACITE = 0.85;
+
+/** Le temps de savoir si le doigt défile (voir plus haut), en millisecondes. */
+export const DELAI_EN_LISTE = 60;
 
 /** L'échelle d'une touche enfoncée, selon sa plus grande cote (en points). */
 export function echelleEnfoncee(cote: number): number {
@@ -112,7 +118,7 @@ function fabriquer() {
 function useGelee(opaciteAuRepos: number, opaciteEnfoncee: number) {
   const ref = useRef<{ gelee: ReturnType<typeof fabriquer>; cle: number; style: object } | null>(null);
   const cle = opaciteAuRepos * 1000 + opaciteEnfoncee;
-  // Le même style d'un rendu à l'autre : rien à rebrancher côté natif.
+  // Le même style d'un rendu à l'autre : les valeurs animées ne se refabriquent pas.
   if (!ref.current || ref.current.cle !== cle) {
     const g = ref.current?.gelee ?? fabriquer();
     ref.current = {

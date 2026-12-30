@@ -108,6 +108,7 @@ describe('la prise d’un meuble', () => {
         typeof n.props?.width === 'number' &&
         n.props?.fill &&
         n.props.fill !== 'transparent' &&
+        n.props.testID !== 'fond-du-nom' &&
         (n.props.width as number) < 200,
     )[0];
     expect(aplat).toBeDefined();

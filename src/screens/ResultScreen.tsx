@@ -8054,7 +8054,7 @@ export function ResultScreen() {
                   ? 'Touchez le second point'
                   : 'Touchez un point'
             }
-            note={regle.b ? '' : 'S’accroche aux coins, murs et meubles'}
+            note={regle.b ? '' : 'S’accroche aux murs et aux meubles'}
             // Avant le premier point, le geste se montre (diagnostic du patron).
             illustration={!regle.a ? <AnimationDeMesure /> : undefined}
             onFermer={() => sortirLaRegle(false)}

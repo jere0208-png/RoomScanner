@@ -17,7 +17,7 @@ import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { Bouton } from './Bouton';
-import { Presse } from './Presse';
+import { DELAI_EN_LISTE, Presse } from './Presse';
 import { CASE, VignetteOuverture } from './VignetteOuverture';
 import {
   CATALOGUE,
@@ -65,6 +65,7 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
   const cotes = cotesDeLaFiche(fiche);
   return (
     <Presse
+      unstable_pressDelay={DELAI_EN_LISTE}
       accessibilityRole="button"
       accessibilityLabel={`${fiche.nomLong}, ${cotes}`}
       accessibilityState={{ selected: choisie }}
@@ -159,6 +160,7 @@ export function ChoixOuverture({
           const on = famille === x.famille;
           return (
             <Presse
+              unstable_pressDelay={DELAI_EN_LISTE}
               key={x.puce}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}

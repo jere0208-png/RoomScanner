@@ -29,7 +29,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { horsToutDuPlan } from '../geometry/horsTout';
-import { estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
   bounds,
   castToWall,
@@ -2698,7 +2698,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       pour le nom — avant d'abréger, de sortir ou de déborder.
     */
     type Emprise = ReturnType<typeof emprise>;
-    const RESSERRES = [1, 0.85, 0.72].filter((f) => f === 1 || k * f >= 0.6);
+    const RESSERRES = [1, 0.85, 0.72].filter((f) => f === 1 || k * f >= 0.572);
     /*
       DES ANNEAUX DE PLUS EN PLUS LARGES, SEIZE DIRECTIONS CHACUN.
 
@@ -2947,10 +2947,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const pw = Math.abs(cos) * lw + Math.abs(sin) * lh;
         const ph = Math.abs(sin) * lw + Math.abs(cos) * lh;
         if (bornes && (pw >= bornes.w || ph >= bornes.h)) return null;
-        for (const [ox, oz] of cout ? [...anneaux, ...anneauxFins] : anneaux) {
-          const cand = { x: part.labelAt.x + ox, z: part.labelAt.z + oz };
+        /** Ce que coûte cette place ; `null` : elle ne convient pas. */
+        const juger = (cand: Pt): number | null => {
           if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
-            continue;
+            return null;
           }
           /*
             LE CARTOUCHE TIENT DANS SA PIÈCE, À L'ÉCART DES MURS — sans quoi,
@@ -2974,12 +2974,27 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 !insidePoly(k, contour) ||
                 part.walls.some((w) => w.type === 'wall' && pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2),
             );
-            if (deborde) continue;
+            if (deborde) return null;
           }
-          if (!garde(cand, lw, lh)) continue;
+          if (!garde(cand, lw, lh)) return null;
+          return cout ? cout(cand, lw, lh) : 0;
+        };
+        for (const [ox, oz] of cout ? [...anneaux, ...anneauxFins] : anneaux) {
+          const cand = { x: part.labelAt.x + ox, z: part.labelAt.z + oz };
+          const prix = juger(cand);
+          if (prix === null) continue;
           if (!cout) return { cand, box, prix: 0 };
-          const prix = cout(cand, lw, lh);
           if (!mieux || prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
+        }
+        // Au contact d'un meuble, les derniers centimètres comptent : on s'écarte tant qu'on y gagne.
+        for (let tour = 0; mieux && mieux.prix > 0 && tour < 6; tour++) {
+          const { cand: d, prix: avant } = mieux as { cand: Pt; prix: number };
+          for (const [ox, oz] of [[0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]]) {
+            const cand = { x: d.x + ox, z: d.z + oz };
+            const prix = juger(cand);
+            if (prix !== null && prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
+          }
+          if (mieux.prix >= avant) break;
         }
         return mieux;
       };
@@ -3042,14 +3057,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             f,
             couvert,
           );
-          if (!trouve || trouve.prix > moindre - 0.15) continue;
+          // Le même texte, un cran plus petit : dès qu'il dégage un peu le meuble.
+          if (!trouve || trouve.prix > moindre - (essai === retenues ? 0.03 : 0.15)) continue;
           moindre = trouve.prix;
           pos = trouve.cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;
           place = true;
-          if (trouve.prix < 0.1) break;
+          if (trouve.prix <= 0.02) break;
         }
       }
       /*
@@ -4205,7 +4221,25 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       édition elle se fait plus discrète.
                     */}
                     {editable ? (
-                      <Polygon points={poly} fill="url(#floorDots)" stroke="none" />
+                      <>
+                        <Polygon points={poly} fill="url(#floorDots)" stroke="none" />
+                        {/* Pas de point sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */}
+                        {(() => {
+                          const car = cartouches.get(part.roomId);
+                          if (!car || car.rappel) return null;
+                          const q = mapping.toPx(car.pos);
+                          return (
+                            <Rect
+                              testID="fond-du-nom"
+                              x={q.x - car.wpx / 2}
+                              y={q.y - car.hpx / 2}
+                              width={car.wpx}
+                              height={car.hpx}
+                              fill={fillOf(part.roomId)}
+                            />
+                          );
+                        })()}
+                      </>
                     ) : !planElec && matieres[part.roomId] === 'parquet' ? (
                       <Polygon testID={`lames-${part.roomId}`} points={poly} fill="url(#lamesDuSol)" stroke="none" />
                     ) : null}
@@ -4220,7 +4254,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     showSurfaces, dots, mapping, parts, editable, onSelectRoom, onSelectObject, onSelectWall,
-    fillOf, planElec, decorDesMurs, c, lames, matieres,
+    fillOf, planElec, decorDesMurs, c, lames, matieres, cartouches,
   ]);
 
   const coucheDesHalos = useMemo(() => {
@@ -5188,7 +5222,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     y={p.y - hpx / 2 + PAD + li * LH + LH / 2 + l.size * 0.35}
                     fill={fillOf(part.roomId)}
                     stroke={fillOf(part.roomId)}
-                    strokeWidth={(gene ? 4 : 3) * k}
+                    strokeWidth={3 * k}
                     strokeLinejoin="round"
                     fontSize={l.size}
                     fontWeight={l.bold ? '700' : '600'}
@@ -6693,7 +6727,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 n'a pas changé d'un pouce : ils sont sur des flancs OPPOSÉS,
                 par construction, et le banc le prouve mur par mur.
               */
-              const sens: 1 | -1 = versPiece;
+              /*
+                … SAUF SUR UN NOM DE PIÈCE — contrôle du 30/12 : sur un petit
+                iPhone, les deux ronds ne laissaient lire que « 33 ı » de
+                « SdE · 6,83 m² ». L'autre flanc, s'il est libre.
+              */
+              const surUnNom = (s: 1 | -1) => {
+                const ronds = [poigneeAt(w, mapping, s, { w: layout.w, h: layout.h }), croixDuMurAt(w, mapping, s, { w: layout.w, h: layout.h })];
+                return [...cartouches.values()].some((car) => {
+                  const n = mapping.toPx(car.pos);
+                  return ronds.some((r) => Math.abs(r.x - n.x) < car.wpx / 2 + 19 && Math.abs(r.y - n.y) < car.hpx / 2 + 19);
+                });
+              };
+              const autre = versPiece === 1 ? -1 : 1;
+              const sens: 1 | -1 = surUnNom(versPiece) && !surUnNom(autre) ? autre : versPiece;
               return (
                 <React.Fragment key={`mur-${w.id}`}>
                   <WallRotateHandle
@@ -8885,7 +8932,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: c.surface,
+    // En sombre, la couleur du fond du plan en faisait une flèche sans bouton.
+    backgroundColor: estSombre(c) ? SURFACE_BOUTON_SOMBRE : c.surface,
+    borderWidth: estSombre(c) ? 1 : 0,
+    borderColor: c.lineStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadowCard,

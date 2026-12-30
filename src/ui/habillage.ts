@@ -85,7 +85,7 @@ export const TEINTE_ORIGINE = 'origine';
 
 /** Des teintes de meubles : bois, laques, tissus courants. */
 export const TEINTES_MEUBLES: Peinture[] = [
-  { cle: TEINTE_ORIGINE, nom: 'D’origine', hex: '#D8E1F2' },
+  { cle: TEINTE_ORIGINE, nom: 'D’origine', hex: '#E3E1DC' },
   { cle: 'blanc', nom: 'Blanc', hex: '#F4F2EE' },
   { cle: 'boisClair', nom: 'Bois clair', hex: '#D2B48C' },
   { cle: 'boisFonce', nom: 'Bois foncé', hex: '#6B4A2F' },

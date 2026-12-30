@@ -52,7 +52,7 @@ import {
 import { MoreDots } from '../components/MoreDots';
 import { pluriel, resumeDuScan } from '../ui/mots';
 import { CloseCross } from '../components/CloseCross';
-import { Presse } from '../components/Presse';
+import { DELAI_EN_LISTE, Presse } from '../components/Presse';
 
 /**
  * Le dessin de l'état vide.
@@ -599,6 +599,7 @@ function FolderTile({
     <Animated.View style={[styles.tile, { transform: [{ scale }] }]}>
       <View ref={bind} collapsable={false}>
         <Presse
+          unstable_pressDelay={DELAI_EN_LISTE}
           // Le dossier s'annonce AVEC SON COMPTE : un lecteur d'écran qui
           // énumère le contenu de la tuile dit « Chantier, 3 » sans qu'on
           // sache si trois est un nombre de plans ou un rang. « plans »,
@@ -738,6 +739,7 @@ const ScanRow = React.memo(function ScanRow({
           lecteur d'écran annonçait le contenu de la ligne sans jamais dire
           ce qu'un appui ferait. */}
       <Presse
+        unstable_pressDelay={DELAI_EN_LISTE}
         style={styles.rowMain}
         disabled={fige}
         accessibilityRole="button"

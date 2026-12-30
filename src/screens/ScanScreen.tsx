@@ -398,9 +398,10 @@ export function ScanScreen() {
           {/* Chaque trouvaille saute, monte en « +1 » et vibre : voir `CompteurVivant`. */}
           {stats.map(([label, n, ouverture], i) => (
             <CompteurVivant
-              key={label}
+              key={i}
               valeur={n}
-              libelle={label}
+              // « 1 porte », pas « 1 portes ».
+              libelle={n === 1 ? label.slice(0, -1) : label}
               ouverture={ouverture}
               actif={!paused && !processing}
               style={[styles.stat, i > 0 && styles.statBorder]}

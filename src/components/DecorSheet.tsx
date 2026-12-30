@@ -328,6 +328,8 @@ export function DecorSheet({
   const { height: hauteurEcran } = useWindowDimensions();
   // L'aperçu prend un bon quart de l'écran : on décore ce qu'on voit, et
   // tout le reste tient en dessous sans se marcher dessus.
+  /** La plus grande hauteur prise par le corps, tous onglets confondus. */
+  const [plancher, setPlancher] = useState(0);
   const hauteurApercu = Math.round(
     hauteurEcran < 700 ? Math.max(150, hauteurEcran * 0.22) : Math.min(320, Math.max(180, hauteurEcran * 0.29)),
   );
@@ -479,6 +481,8 @@ export function DecorSheet({
         */
         return (
           <View key={p.cle} style={s.teinte}>
+            {/* La touche tient ses propres échelles : c'est ce qui l'entoure qui la grossit. */}
+            <View style={on && s.pastilleChoisie}>
             <Presse
               accessibilityRole="button"
               accessibilityLabel={dire(p)}
@@ -488,7 +492,7 @@ export function DecorSheet({
                 haptic('leger');
                 choisir(p.cle);
               }}
-              style={[s.pastille, { width: taille, height: taille, borderRadius: taille / 2, backgroundColor: p.hex }, on && { borderColor: c.blue, borderWidth: 3, transform: [{ scale: 1.08 }] }]}>
+              style={[s.pastille, { width: taille, height: taille, borderRadius: taille / 2, backgroundColor: p.hex }, on && { borderColor: c.blue, borderWidth: 3 }]}>
               {p.motif ? (
                 <Svg width={taille} height={taille} viewBox="0 0 24 24" style={StyleSheet.absoluteFill}>
                   {p.motif === 'parquet'
@@ -512,6 +516,7 @@ export function DecorSheet({
                 </Svg>
               )}
             </Presse>
+            </View>
             {/* Un mot seul se resserre : agrandi, « D'origine » se coupait en « D'origin / e ». */}
             <Text
               style={[s.teinteNom, on && s.teinteNomPrise]}
@@ -526,6 +531,7 @@ export function DecorSheet({
       })}
       {autre ? (
         <View style={s.teinte}>
+          <View style={(autre.actif || autre.ouvert) && s.pastilleChoisie}>
           <Presse
             accessibilityRole="button"
             accessibilityLabel={`${autre.quoi} : autre couleur…`}
@@ -537,7 +543,7 @@ export function DecorSheet({
               haptic('leger');
               autre.ouvrir();
             }}
-            style={[s.pastille, { width: taille, height: taille, borderRadius: taille / 2 }, (autre.actif || autre.ouvert) && { borderColor: c.blue, borderWidth: 3, transform: [{ scale: 1.08 }] }]}>
+            style={[s.pastille, { width: taille, height: taille, borderRadius: taille / 2 }, (autre.actif || autre.ouvert) && { borderColor: c.blue, borderWidth: 3 }]}>
             {/* L'arc-en-ciel, et la couleur libre du moment au cœur. */}
             <Svg width={taille} height={taille} viewBox="0 0 24 24" style={StyleSheet.absoluteFill}>
               {ARC_EN_CIEL.map((t, i) => (
@@ -557,6 +563,7 @@ export function DecorSheet({
               )}
             </View>
           </Presse>
+          </View>
           <Text style={[s.teinteNom, autre.actif && s.teinteNomPrise]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {autre.actif ? autre.hex.toUpperCase() : 'Autre…'}
           </Text>
@@ -878,7 +885,12 @@ export function DecorSheet({
           <ScrollView
             ref={corps}
             style={s.corps}
-            contentContainerStyle={s.corpsFond}
+            // D'un onglet à l'autre, la fenêtre ne change pas de hauteur sous le doigt.
+            onLayout={(e) => {
+              const h = e.nativeEvent.layout.height;
+              setPlancher((p) => (h > p + 0.5 ? h : p));
+            }}
+            contentContainerStyle={[s.corpsFond, { minHeight: plancher }]}
             scrollEnabled={!geste}
             keyboardShouldPersistTaps="handled"
             onTouchStart={() => (repos.current = Date.now())}
@@ -1257,6 +1269,7 @@ const getStyles = themedStyles((c: Palette) =>
     teinte: { alignItems: 'center', width: '20%' },
     teinteNom: { color: c.inkSoft, fontSize: 12, lineHeight: 15, marginTop: 5, textAlign: 'center' },
     teinteNomPrise: { color: c.ink, fontWeight: '700' },
+    pastilleChoisie: { transform: [{ scale: 1.08 }] },
     pastille: {
       borderWidth: 1,
       borderColor: c.line,

@@ -403,6 +403,24 @@
               "d": "M257.5 227.5 477.5 227.5 642.5 227.5 642.5 392.5 477.5 392.5 257.5 392.5z"
              },
              "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "propList": [
+               "fill"
+              ],
+              "testID": "fond-du-nom",
+              "x": 483.912,
+              "y": 288.167,
+              "width": 82.51,
+              "height": 45.5
+             },
+             "children": null
             }
            ]
           }

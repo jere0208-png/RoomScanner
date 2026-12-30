@@ -36,6 +36,7 @@ import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
 import { cotesExterieures } from '../geometry/cotes3d';
+import { rangerLesEtiquettes, type Etiquette3D } from '../ui/etiquettes3d';
 import { mettreAPlat } from '../ui/canevas';
 import { estUnGlissement, estUnTap } from '../ui/geste';
 import { estSombre, themedStyles, useTheme, type Palette } from '../theme';
@@ -135,6 +136,12 @@ export const DEFAULT_VIEW3D: View3DParams = {
   ox: 0,
   oy: 0,
 };
+
+/** Le cartouche d'une pièce : à la mesure de ses mots, et la même boîte pour le ranger et le dessiner. */
+const tailleDeLEtiquette = (nom: string, aire: string) => ({
+  w: Math.max(46, Math.max(nom.length, aire.length) * 6 + 14),
+  h: nom ? 38 : 24,
+});
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -2260,6 +2267,8 @@ export function Iso3DView({
       dise mieux. L'ÉTIQUETTE, elle, reste — « le nom et le sol ».
     */
     if (showSurfaces && !interacting) {
+      const posees: Etiquette3D[] = [];
+      const premiere = items.length;
       for (const room of scene.rooms) {
         if (!room.surface) continue;
         // Même cartouche qu'en 2D, au même endroit : le nom donné sur le
@@ -2268,19 +2277,38 @@ export function Iso3DView({
         // Et elle ne s'écrit pas sur une façade aveugle : quand un pan
         // PLEIN se dresse entre l'œil et son point, on se tait.
         if (!solidWalls || !masqueParUnMur(room.labelAt, q)) {
+          const nom = roomNames.get(room.roomId) ?? '';
+          const aire = `${room.surface.exact ? '' : '≈ '}${room.surface.area
+            // La même surface que sur le plan, au centième.
+            .toFixed(2)
+            .replace('.', ',')} m²`;
+          const taille = tailleDeLEtiquette(nom, aire);
+          posees.push({
+            x: q.sx,
+            y: q.sy,
+            ...taille,
+            contour: room.surface.pts.map((p) => {
+              const e = project({ x: p.x, y: 0, z: p.z });
+              return { x: e.sx, y: e.sy };
+            }),
+          });
           items.push({
             kind: 'area',
             depth: Infinity,
             x: q.sx,
             y: q.sy,
-            name: roomNames.get(room.roomId) ?? '',
-            area: `${room.surface.exact ? '' : '≈ '}${room.surface.area
-              // La même surface que sur le plan, au centième.
-              .toFixed(2)
-              .replace('.', ',')} m²`,
+            name: nom,
+            area: aire,
           });
         }
       }
+      rangerLesEtiquettes(posees).forEach((p, k) => {
+        const it = items[premiere + k];
+        if (it.kind === 'area') {
+          it.x = p.x;
+          it.y = p.y;
+        }
+      });
     }
 
     // ------------------------------------------- appareillage électrique
@@ -2681,7 +2709,7 @@ export function Iso3DView({
         la ligne, côté extérieur, sans fond. La hauteur, une fois.
       */
       const centre = project(center);
-      for (const k of cotesExterieures(keptWalls, scene.rooms, { x: st, z: ct }, undefined, 'gauche')) {
+      for (const k of cotesExterieures(keptWalls, scene.rooms, { x: st, z: ct }, undefined, 'gauche', cp > 0.9)) {
         const pa = project(k.a);
         const pb = project(k.b);
         const lx = pb.sx - pa.sx;
@@ -3605,9 +3633,7 @@ export function Iso3DView({
                 (() => {
                   // Cartouche identique à celui du plan 2D : cadre, nom
                   // au-dessus, surface en dessous.
-                  const label = item.name || item.area;
-                  const wpx = Math.max(46, label.length * 7 + 18);
-                  const hpx = item.name ? 38 : 24;
+                  const { w: wpx, h: hpx } = tailleDeLEtiquette(item.name, item.area);
                   return (
                     <React.Fragment key={i}>
                       <Rect

@@ -63,6 +63,11 @@ export function cotesExterieures(
   ecart = ECART_DE_COTE,
   /** De quel côté de l'écran coter la hauteur. */
   coteHauteur: 'gauche' | 'droite' = 'droite',
+  /**
+   * Vue du dessus : tout se cote au faîte. Au sol, la perspective glissait les
+   * lignes sous le haut des murs, noir (contrôle du 30/12).
+   */
+  duDessus = false,
 ): Cote3D[] {
   const contours = parts.map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3);
   if (contours.length === 0) return [];
@@ -88,7 +93,7 @@ export function cotesExterieures(
     const f = demiFacesDe(walls, w);
     const nu = d1 ? f.moins : f.plus;
     const face = dehors.x * vers.x + dehors.z * vers.z > 0;
-    const y = face ? 0 : w.height;
+    const y = face && !duDessus ? 0 : w.height;
     const loin = nu + ecart;
     const ici = (p: Pt, k: number): P3 => ({ x: p.x + dehors.x * k, y, z: p.z + dehors.z * k });
     cotes.push({
