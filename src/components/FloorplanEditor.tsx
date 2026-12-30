@@ -1729,6 +1729,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const objBox = useRef<{ x: number; y: number; hw: number; hh: number } | null>(
     null,
   );
+  // Lâché, il rend sa zone : elle restait morte au doigt, là où il avait été choisi.
+  if (!selectedObjectId || !showFurniture) objBox.current = null;
   /**
    * Le doigt est-il dans le contour de la pièce choisie ?
    *
