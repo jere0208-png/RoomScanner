@@ -3572,14 +3572,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         glisses: number[],
         longueurPx: number,
         decales: number,
+        // La part de l'écart qui grandit avec le plan : elle va avec l'accroche, pas avec l'encre.
+        duPlan = 0,
       ): Place[] => {
         const pres = (sens: { x: number; y: number }) =>
           glisses.map((d) => ({
             x: mil.x + sens.x * (face(sens) + ecart) + leLong.x * d * longueurPx,
             y: mil.y + sens.y * (face(sens) + ecart) + leLong.y * d * longueurPx,
             pied: {
-              x: mil.x + sens.x * face(sens) + leLong.x * d * longueurPx,
-              y: mil.y + sens.y * face(sens) + leLong.y * d * longueurPx,
+              x: mil.x + sens.x * (face(sens) + duPlan) + leLong.x * d * longueurPx,
+              y: mil.y + sens.y * (face(sens) + duPlan) + leLong.y * d * longueurPx,
             },
           }));
         const loin = (sens: { x: number; y: number }) =>
@@ -3660,6 +3662,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             petite ? [0] : [0, 0.14, -0.14, 0.28, -0.28],
             longueurPx,
             petite ? 0 : 1,
+            bodyPx / 2,
           );
           runs.set(cle, places[0]);
           items.push({
@@ -4439,7 +4442,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         [k, -k].map((e) => ({
           x: mil.x + n.x * e + dx * (t1 - t0) * g,
           y: mil.y + n.y * e + dy * (t1 - t0) * g,
-          pied: { x: mil.x + dx * (t1 - t0) * g, y: mil.y + dy * (t1 - t0) * g },
+          pied: {
+            x: mil.x + n.x * Math.sign(e) * WALL_T * mCotes.scale + dx * (t1 - t0) * g,
+            y: mil.y + n.y * Math.sign(e) * WALL_T * mCotes.scale + dy * (t1 - t0) * g,
+          },
         })),
       ),
     );
