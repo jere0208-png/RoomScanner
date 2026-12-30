@@ -17,7 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { RoomScan, scanEvents } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useRoomScan } from '../src/native/useRoomScan';
@@ -132,7 +132,7 @@ describe('le natif ne perd plus de passage', () => {
   it('une panne assemble ce que RoomPlan rend, et prévient sans annoncer un échec', () => {
     const fin = corps(m, 'didEndWith data: CapturedRoomData');
     expect(fin.indexOf('assemblerLePassage(data)')).toBeLessThan(fin.indexOf('guard let error = error else { return }'));
-    expect(fin).toMatch(/if mursVus > 0 \|\| releves\.count > passagesLivres \{[\s\S]*onScanInterrompu/);
+    expect(fin).toMatch(/if mursVus > 0 \|\| releves\.count > passagesLivres\s+\|\| [^{]*\{[\s\S]*onScanInterrompu/);
     expect(natif('RoomScanEvents.swift')).toContain('"onScanInterrompu"');
     // Les mots du natif sont ceux que l'écran sait dire.
     for (const mot of [...corps(m, 'static func raison(de').matchAll(/return "(\w+)"/g)].map((x) => x[1])) {
@@ -188,5 +188,50 @@ describe('« Terminer » ne couvre plus la miniature d’Apple', () => {
     for (const ecran of [390, 393]) {
       expect(ecran - (bord.right ?? bord.paddingHorizontal ?? 0) - largeur).toBeGreaterThan(ecran / 2 + 65);
     }
+  });
+});
+
+/**
+ * RELECTURE CRITIQUE DU 30/12/2026 — chaque phrase ci-dessous est un relevé
+ * qu'on perdait encore, trouvé en déroulant les drapeaux à la main.
+ */
+describe('la relecture : ce qui échappait encore', () => {
+  const src = natif('RoomScanManager.swift');
+
+  it('le passage d’avant l’appel ne se fait pas remplacer par celui d’après', () => {
+    const arret = src.slice(src.indexOf('// Ces deux-là parlent du passage qui se termine ICI'));
+    expect(arret.slice(0, 400)).toMatch(/dernierPassageRate = false\s+pieceDeLaVue = nil\s+vueAttendue = true/);
+    const assembler = corps(src, 'private func assemblerLePassage');
+    expect(assembler).toContain('let dernier: Bool = fin == self.numeroDeFin');
+    expect(assembler).toContain('} else if dernier, let vue = self.pieceDeLaVue {');
+    expect(assembler).toContain('self.brutsEnAttente.insert(brut, at: 0)');
+  });
+
+  it('la seconde chance attend le premier plan, et le retour la relance', () => {
+    expect(corps(src, 'private func livrerSiPret()')).toMatch(
+      /!brutsEnAttente\.isEmpty, UIApplication\.shared\.applicationState == \.background \{ return \}/,
+    );
+    expect(corps(src, 'override init() {')).toContain('UIApplication.didBecomeActiveNotification');
+    expect(src).toContain('@objc private func retourAuPremierPlan() { livrerSiPret() }');
+  });
+
+  it('un passage vide ne passe pas pour perdu, et une panne juste après une reprise garde l’avant', () => {
+    expect(src).toContain('if fresh || !finAttendue { mursVus = 0 }');
+    expect(src).toMatch(/\|\| !brutsEnAttente\.isEmpty \|\| assemblagesEnCours > 1 \{/);
+  });
+
+  it('une pièce ajoutée sans mur ne relivre pas l’ancien plan', () => {
+    expect(corps(src, 'private func livrerSiPret()')).toContain('reunies.count > 1, reunies.count > livres,');
+  });
+
+  it('avant iOS 17, on ne conseille pas un geste que l’iPhone refuse', () => {
+    const avant = Object.getOwnPropertyDescriptor(Platform, 'Version');
+    const dire = (v: string) => {
+      Object.defineProperty(Platform, 'Version', { value: v, configurable: true });
+      return `${phrasePassagesPerdus(1)} ${phraseInterruption('grand')}`;
+    };
+    expect(dire('16.7')).not.toContain('Scanner une autre pièce');
+    expect(dire('17.2')).toContain('Scanner une autre pièce');
+    if (avant) Object.defineProperty(Platform, 'Version', avant);
   });
 });

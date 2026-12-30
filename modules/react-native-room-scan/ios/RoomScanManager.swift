@@ -183,7 +183,15 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private var torcheRefusee = false
   private var sombreDepuis: Date?
 
-  override init() { super.init() }
+  override init() {
+    super.init()
+    // De retour au premier plan : un passage qui attendait se réessaie (voir `livrerSiPret`).
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(retourAuPremierPlan),
+      name: UIApplication.didBecomeActiveNotification, object: nil)
+  }
+
+  @objc private func retourAuPremierPlan() { livrerSiPret() }
 
   // RoomCaptureViewDelegate hérite de NSCoding : implémentations requises.
   func encode(with coder: NSCoder) {}
@@ -255,8 +263,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     sessionEnPanne = false
     abandonne = false
     derniereInstruction = ""
+    // Les murs vus sont ceux de CE passage : gardés d'une reprise à l'autre, un
+    // passage vide se faisait passer pour perdu. Sauf si les données du
+    // précédent ne sont pas encore arrivées : elles ont besoin du compte.
+    if fresh || !finAttendue { mursVus = 0 }
     if fresh {
-      mursVus = 0
       /*
         UNE PROMESSE ABANDONNÉE NE S'ACCROCHE PAS AU SCAN SUIVANT. On peut
         quitter un assemblage qui n'aboutit pas (l'écran offre la sortie au
@@ -453,8 +464,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   /**
    ARRÊTER LA SESSION, ET NE PAS ATTENDRE POUR TOUJOURS. RoomPlan rend ses
    données brutes à `didEndWith` ; une session qui n'avait pas vraiment
-   démarré peut ne rappeler personne. Vingt secondes, puis on fait avec ce
-   qu'on a.
+   démarré peut ne rappeler personne. Une minute — un grand logement prend son
+   temps —, puis on fait avec ce qu'on a.
    */
   private func fermerLaSession(garderARKit: Bool) {
     guard let session = captureView?.captureSession else { return }
@@ -466,7 +477,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     } else {
       session.stop()
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
       guard let self = self, self.numeroDeFin == fin, self.finAttendue else { return }
       self.finAttendue = false
       self.livrerSiPret()
@@ -483,6 +494,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     vueAttendue = false
     pieceDeLaVue = nil
     pieceVide = nil
+    rendreLeSursis()
+  }
+
+  private func rendreLeSursis() {
     sursis?.finir()
     sursis = nil
   }
@@ -598,13 +613,21 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // d'image courante, donc plus d'ancres.
     lancerLeMaillage()
     arretPourPause = false
+    // Ces deux-là parlent du passage qui se termine ICI, pas de celui d'avant :
+    // un raté d'avant l'appel ne se laisse pas remplacer par la fin du scan.
+    dernierPassageRate = false
     pieceDeLaVue = nil
     vueAttendue = true
+    // Verrouiller l'iPhone aussitôt après « Terminer » : même sursis qu'un appel.
+    sursis?.finir()
+    sursis = Sursis()
     let generation: Int = generationReleve
     // Si la vue ne rend rien, une minute, puis on répond sans elle.
     DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
       guard let self = self, self.generationReleve == generation, self.vueAttendue else { return }
       self.vueAttendue = false
+      // Déjà livré sans elle : elle rend sa mémoire.
+      if self.stopResolver == nil { self.relacherLaVue() }
       self.livrerSiPret()
     }
     // Les données brutes arrivent dans `didEndWith`, qui les assemble.
@@ -742,6 +765,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     assemblagesEnCours += 1
     let avecDesMurs: Bool = mursVus > 0
     let generation: Int = generationReleve
+    let fin: Int = numeroDeFin
     Task { [weak self] in
       let piece: CapturedRoom? = await Self.embellir(brut)
       await MainActor.run {
@@ -749,18 +773,25 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // Un relevé quitté ne glisse pas son passage dans le suivant.
         guard self.generationReleve == generation else { return }
         self.assemblagesEnCours -= 1
-        self.dernierPassageRate = false
+        // La vue n'assemble que le tout dernier passage : elle ne remplace que lui.
+        let dernier: Bool = fin == self.numeroDeFin
+        if dernier { self.dernierPassageRate = false }
         if let piece = piece {
           self.ranger(piece)
-        } else if let vue = self.pieceDeLaVue {
+        } else if dernier, let vue = self.pieceDeLaVue {
           self.ranger(vue)
         } else if avecDesMurs {
-          self.brutsEnAttente.append(brut)
-          self.dernierPassageRate = true
+          if dernier {
+            self.brutsEnAttente.append(brut)
+            self.dernierPassageRate = true
+          } else {
+            // En tête : `didPresent` retire le dernier de la liste.
+            self.brutsEnAttente.insert(brut, at: 0)
+          }
         }
-        self.pieceDeLaVue = nil
-        self.sursis?.finir()
-        self.sursis = nil
+        if dernier { self.pieceDeLaVue = nil }
+        // Un second arrêt en cours a encore besoin de son sursis.
+        if self.assemblagesEnCours == 0, !self.finAttendue { self.rendreLeSursis() }
         self.livrerSiPret()
       }
     }
@@ -780,6 +811,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private func livrerSiPret() {
     guard stopResolver != nil, !livraisonEnCours, !finAttendue, assemblagesEnCours == 0 else { return }
     if vueAttendue, dernierPassageRate { return }
+    // La seconde chance attend le premier plan (voir `retourAuPremierPlan`) :
+    // en arrière-plan, elle échouerait comme la première et le relevé partirait.
+    if !brutsEnAttente.isEmpty, UIApplication.shared.applicationState == .background { return }
     livraisonEnCours = true
     let generation: Int = generationReleve
     let assembles: [CapturedRoom] = releves
@@ -797,7 +831,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       }
       let reunies: [CapturedRoom] = toutes
       let manques: Int = rates
-      if #available(iOS 17.0, *), reunies.count > 1,
+      if #available(iOS 17.0, *), reunies.count > 1, reunies.count > livres,
          let structure = await Self.fusionner(reunies) {
         await MainActor.run {
           guard let self = self else { return }
@@ -833,6 +867,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         self.livraisonEnCours = false
         self.brutsEnAttente = []
         self.tenirEveille(false)
+        // Une pause garde ARKit chaud : rien à montrer, la caméra s'éteint.
+        self.captureView?.captureSession.arSession.pause()
         RoomScanCompass.shared.detach()
         self.stopRejecter?(
           "SCAN_FAILED", self.erreurDeFin ?? "La session de scan s’est arrêtée avant la fin.", nil)
@@ -1321,7 +1357,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     guard let error = error else { return }
     // « Terminer » attend déjà : il aura le relevé, ou l'échec, de `livrerSiPret`.
     guard stopResolver == nil else { return }
-    if mursVus > 0 || releves.count > passagesLivres {
+    if mursVus > 0 || releves.count > passagesLivres
+        || !brutsEnAttente.isEmpty || assemblagesEnCours > 1 {
       enPause = true
       arretPourPause = true
       RoomColorSampler.shared.detach()
@@ -1331,6 +1368,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       RoomScanEvents.shared?.emit(name: "onScanInterrompu",
                                   body: ["raison": Self.raison(de: error)])
     } else {
+      tenirEveille(false)
       RoomScanEvents.shared?.emit(name: "onScanError",
                                   body: ["message": error.localizedDescription])
     }

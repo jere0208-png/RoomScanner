@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * LE SCAN S'EST ARRÊTÉ TOUT SEUL — et rien n'est perdu.
  *
@@ -19,7 +21,16 @@ export function lireLaRaison(raison: unknown): RaisonInterruption {
   return typeof raison === 'string' && raison in FAIRE ? (raison as RaisonInterruption) : 'autre';
 }
 
+/** « Scanner une autre pièce » réunit les passages avec iOS 17 : avant, on ne le conseille pas. */
+function reunitLesPassages(): boolean {
+  const version = parseFloat(String(Platform.Version));
+  return !(version < 17);
+}
+
 export function phraseInterruption(raison: RaisonInterruption): string {
+  if (raison === 'grand' && !reunitLesPassages()) {
+    return 'C’est le plus grand scan possible d’un coup. Vos murs sont gardés : terminez.';
+  }
   return FAIRE[raison];
 }
 
@@ -30,5 +41,8 @@ export function phraseInterruption(raison: RaisonInterruption): string {
  */
 export function phrasePassagesPerdus(perdus: number | undefined): string | null {
   if (!perdus || perdus < 1) return null;
+  if (!reunitLesPassages()) {
+    return 'Une partie du scan n’a pas pu être réunie : refaites-le d’une traite pour avoir tout le logement.';
+  }
   return 'Une partie du scan n’a pas pu être réunie : ajoutez-la avec « Scanner une autre pièce ».';
 }

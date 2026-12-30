@@ -369,3 +369,9 @@ pièce » repart d'un repère neuf, cause probable des assemblages refusés ; mu
 taille du mur manquant fausse de plus de 50 cm une fois sur dix.
 Les trois suivantes : épaisseur des cloisons lue dans le maillage ; même repère d'une pièce à l'autre ; scan gardé sur le disque à chaque pause.
 Visite (30/12) : vrai jour calculé une fois à l'ouverture (`RoomScanJour.m`, `RoomScanJourVisite.swift`). À voir sur iPhone ; carrelage peut-être trop sombre.
+
+Scan, relecture critique du même jour (contradicteur, drapeaux simulés 30 000 fois) : 9 points corrigés. Le grave : après un appel, le passage d'AVANT pouvait être
+remplacé par celui d'après, sans un mot. Aussi : « Terminer » puis verrouiller (la seconde chance attend le premier plan), pièce vide annoncée « Excellent », fausse
+alerte de perte, caméra derrière le panneau d'échec, écran jamais éteint, conseil impossible avant iOS 17, attente de 60 s au lieu de 20.
+Leçon : un drapeau qui parle d'« un passage » doit dire LEQUEL ; toute réécriture du scan passe par une simulation des enchaînements avant d'être livrée.
+Supposé, à voir sur iPhone : l'assemblage échoue en arrière-plan ; les données rendues avec une erreur suffisent à refaire le plan.
