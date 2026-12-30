@@ -310,7 +310,8 @@ export function vignetteDuMeuble(m: MeubleAVoir, largeur: number, hauteur: numbe
   const deja = CACHE.get(cle);
   if (deja) return deja;
   const uri = `data:image/png;base64,${base64(encoderPng(rendreLeMeuble(m, largeur, hauteur)))}`;
-  if (CACHE.size > 300) CACHE.clear();
+  // Le catalogue entier (près de deux cents) et les cartes de « Décorer » y tiennent.
+  if (CACHE.size > 500) CACHE.clear();
   CACHE.set(cle, uri);
   return uri;
 }

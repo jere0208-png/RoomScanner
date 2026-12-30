@@ -51,6 +51,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
 import { CATALOGUE, articlesDeLaFamille, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
 import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
+import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
@@ -243,35 +244,6 @@ export function matchItem(item: CatalogItem, quete: string, famille = ''): boole
  */
 export const ATTENTE_LEVEE = 320;
 
-/*
-  LES VIGNETTES SE CALCULENT UNE À UNE, ENTRE DEUX IMAGES.
-
-  Une vignette en vraie 3D coûte une vingtaine de millisecondes ; soixante-dix
-  d'un coup gèleraient l'ouverture du catalogue. Elles passent donc dans une
-  file, une par tour de boucle : le catalogue s'ouvre aussitôt, sur les
-  symboles, et chaque tuile prend sa vignette dès qu'elle est prête.
-*/
-const file: (() => void)[] = [];
-let fileEnCours = false;
-/** Quand la liste a bougé pour la dernière fois : tant qu'elle glisse, les vignettes s'espacent. */
-let glisseA = 0;
-const souffle = () => (Date.now() - glisseA < 120 ? 60 : 0);
-function planifier(tache: () => void) {
-  file.push(tache);
-  if (fileEnCours) return;
-  fileEnCours = true;
-  const suivante = () => {
-    const t = file.shift();
-    if (!t) {
-      fileEnCours = false;
-      return;
-    }
-    t();
-    setTimeout(suivante, souffle());
-  };
-  setTimeout(suivante, souffle());
-}
-
 /**
  * LE MEUBLE TEL QU'ON LE VERRA EN 3D — relevé du patron : « change
  * l'affichage des icônes des meubles lors du choix par ce que l'on voit
@@ -282,12 +254,17 @@ function planifier(tache: () => void) {
 export function FurnitureThumb({
   item,
   echelle = 1,
-  proche = true,
+  regard,
+  place,
+  premiere = true,
 }: {
   item: CatalogItem;
   echelle?: number;
-  /** Va-t-elle se voir ? Loin dans la liste, elle garde sa place vide et ne coûte rien. */
-  proche?: boolean;
+  /** Dans le catalogue : elle attend son tour, et garde sa place vide tant qu'elle est loin. Seule, elle se fait tout de suite. */
+  regard?: RegardDuCatalogue;
+  place?: Place;
+  /** Des toutes premières : son symbole n'attend pas. */
+  premiere?: boolean;
 }) {
   const W = 74 * echelle;
   const H = 52 * echelle;
@@ -295,20 +272,31 @@ export function FurnitureThumb({
   const lw = Math.round(W * finesse);
   const lh = Math.round(H * finesse);
   const meuble = { key: item.key, category: item.category, w: item.w, d: item.d, h: item.h };
-  const [image, setImage] = React.useState<string | null>(() => vignetteEnCache(meuble, lw, lh));
+  const [faite, setImage] = React.useState<string | null>(() => vignetteEnCache(meuble, lw, lh));
   React.useEffect(() => {
-    if (image || !proche) return;
-    let vivant = true;
-    planifier(() => {
-      if (!vivant) return;
-      const uri = vignetteDuMeuble(meuble, lw, lh);
-      if (vivant) setImage(uri);
-    });
-    return () => {
-      vivant = false;
-    };
+    if (faite) return;
+    const fabriquer = () => vignetteDuMeuble(meuble, lw, lh);
+    const montrer = () => setImage(fabriquer());
+    if (regard && place) return regard.attendre(place, fabriquer, montrer);
+    const t = setTimeout(montrer, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.key, lw, lh, proche]);
+  }, [item.key, lw, lh, regard, place]);
+  // Sa vignette prête, elle n'écoute plus : le défilement ne la redessine pas.
+  const [proche, setProche] = React.useState(premiere || !regard);
+  // Prête mais pas encore montrée, elle se montre dès qu'on s'en approche.
+  const image = faite ?? (proche ? vignetteEnCache(meuble, lw, lh) : null);
+  React.useEffect(() => {
+    if (proche || image || !regard || !place) return;
+    const voir = () => {
+      if (regard.proche(place)) setProche(true);
+    };
+    voir();
+    regard.attentifs.add(voir);
+    return () => {
+      regard.attentifs.delete(voir);
+    };
+  }, [proche, image, regard, place]);
   if (image) {
     return (
       <Image
@@ -346,36 +334,10 @@ function SymboleDuMeuble({ item, W, H, echelle }: { item: CatalogItem; W: number
   );
 }
 
-/*
-  UNE VIGNETTE NE SE FABRIQUE QUE LORSQU'ELLE VA SE VOIR — le catalogue passe
-  de cent à près de deux cents articles, et il doit s'ouvrir aussi vite. Les
-  premières tuiles se dessinent d'office ; les autres quand la liste
-  s'approche d'elles, à un écran près. Les familles disent où elles sont
-  (`cadres`), le défilement dit ce qu'on regarde : le reste est une règle de
-  trois sur les rangées, sans mesurer chaque tuile.
-*/
 /** Les tuiles montées d'un coup, avant que la suite n'arrive par paquets. */
 const PREMIERES = 24;
-/** La suite, par paquets : assez petits pour qu'un doigt n'attende pas. */
-const PAQUET = 12;
-/** Ce qu'on prépare de part et d'autre de ce qui se voit (points). */
-const AVANCE = 420;
-class Regard {
-  haut = 0;
-  hauteur = 380;
-  cadres = new Map<string, { y: number; h: number }>();
-  attentifs = new Set<() => void>();
-  proche(famille: string, rang: number, rangs: number): boolean {
-    const c = this.cadres.get(famille);
-    if (!c) return false;
-    const y = c.y + (c.h * rang) / rangs;
-    return y < this.haut + this.hauteur + AVANCE && y + c.h / rangs > this.haut - AVANCE;
-  }
-  bouge() {
-    for (const f of [...this.attentifs]) f();
-  }
-}
-
+/** La suite, par paquets : chaque paquet coûte une mise en page de la liste, il en faut peu. */
+const PAQUET = 24;
 /**
  * UNE TUILE QUI SE LAISSE PRENDRE.
  *
@@ -402,7 +364,7 @@ const TuileMeuble = React.memo(function Tuile({
   rangs: number;
   /** Des toutes premières : sa vignette n'attend pas. */
   premiere: boolean;
-  regard: Regard;
+  regard: RegardDuCatalogue;
   onPick: (item: CatalogItem) => void;
   onLever: (item: CatalogItem, page: { x: number; y: number }) => void;
   onSuivre: (item: CatalogItem, page: { x: number; y: number }) => void;
@@ -411,18 +373,7 @@ const TuileMeuble = React.memo(function Tuile({
   const teinte = useTheme();
   const styles = getStyles(teinte);
   const { width: ecran, fontScale } = useWindowDimensions();
-  const [proche, setProche] = React.useState(premiere);
-  React.useEffect(() => {
-    if (proche) return;
-    const voir = () => {
-      if (premiere || regard.proche(famille, rang, rangs)) setProche(true);
-    };
-    voir();
-    regard.attentifs.add(voir);
-    return () => {
-      regard.attentifs.delete(voir);
-    };
-  }, [proche, premiere, regard, famille, rang, rangs]);
+  const place = React.useMemo(() => ({ famille, rang, rangs }), [famille, rang, rangs]);
   const leve = React.useRef(false);
   const renonce = React.useRef(false);
   const minuteur = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -563,7 +514,7 @@ const TuileMeuble = React.memo(function Tuile({
         },
       ]}
       {...pan.panHandlers}>
-      <FurnitureThumb item={item} proche={proche} />
+      <FurnitureThumb item={item} regard={regard} place={place} premiere={premiere} />
       {/*
         LE NOM EN ENTIER — quatre noms sur dix étaient coupés : « Armoire
         2 por… » et « Armoire 3 por… » se confondaient. Deux lignes plutôt
@@ -778,18 +729,24 @@ export function FurnitureSheet({
   */
   const { width: ecran, fontScale } = useWindowDimensions();
   const colonnes = Math.max(1, colonnesDuCatalogue(ecran, fontScale));
-  const regard = React.useRef(new Regard()).current;
+  const regard = React.useRef(new RegardDuCatalogue()).current;
   const [combien, setCombien] = React.useState(PREMIERES);
   const enTout = montres.reduce((n, r) => n + r.trouves.length, 0);
   React.useEffect(() => {
     if (!visible) {
       setCombien(PREMIERES);
-      regard.haut = 0;
+      regard.enHaut();
       regard.cadres.clear();
       return;
     }
     if (combien >= enTout) return;
-    const t = setTimeout(() => setCombien((n) => n + PAQUET), 40);
+    let t: ReturnType<typeof setTimeout>;
+    // La suite ne se monte pas pendant que la liste bouge, sauf si l'on arrive au bout.
+    const monter = () => {
+      if (regard.occupe()) t = setTimeout(monter, 80);
+      else setCombien((n) => n + PAQUET);
+    };
+    t = setTimeout(monter, 24);
     return () => clearTimeout(t);
   }, [visible, combien, enTout, regard]);
   const debuts: number[] = [];
@@ -800,7 +757,7 @@ export function FurnitureSheet({
   const liste = React.useRef<ScrollView>(null);
   // Une autre famille, une autre recherche : la liste repart d'en haut.
   React.useEffect(() => {
-    regard.haut = 0;
+    regard.enHaut();
     liste.current?.scrollTo?.({ y: 0, animated: false });
   }, [familleChoisie, quete, regard]);
   const nullePart = resultats.length === 0;
@@ -993,15 +950,18 @@ export function FurnitureSheet({
               contentContainerStyle={{ paddingBottom: 20 }}
               keyboardShouldPersistTaps="handled"
               ref={liste}
-              scrollEventThrottle={48}
+              onContentSizeChange={(_, h) => {
+                regard.contenu = h;
+              }}
+              scrollEventThrottle={32}
+              onScrollBeginDrag={() => regard.tient(true)}
+              onScrollEndDrag={() => regard.tient(false)}
               onLayout={(e) => {
                 regard.hauteur = e.nativeEvent.layout.height;
-                regard.bouge();
+                regard.previent();
               }}
               onScroll={(e) => {
-                glisseA = Date.now();
-                regard.haut = e.nativeEvent.contentOffset.y;
-                regard.bouge();
+                regard.glisse(e.nativeEvent.contentOffset.y);
               }}>
               {montres.map(({ famille, trouves }, f) => debuts[f] < combien && (
                 <View
@@ -1009,7 +969,7 @@ export function FurnitureSheet({
                   onLayout={(e) => {
                     const { y, height } = e.nativeEvent.layout;
                     regard.cadres.set(famille.name, { y, h: height });
-                    regard.bouge();
+                    regard.previent();
                   }}>
                   <Text style={styles.elecFamily}>{famille.name}</Text>
                   <View style={styles.catGrid}>

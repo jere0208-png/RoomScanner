@@ -31,6 +31,7 @@ import { passageDuMeuble } from '../src/geometry/passage';
 import { symboleDuModele } from '../src/geometry/symboles2d';
 import { rendreLeMeuble } from '../src/geometry/vignette3d';
 import { FurnitureSheet, matchItem } from '../src/screens/result/FurnitureSheet';
+import { RegardDuCatalogue } from '../src/screens/result/regardDuCatalogue';
 import { useScanStore } from '../src/store/scanStore';
 
 const st = () => useScanStore.getState();
@@ -260,34 +261,90 @@ describe('le scan reconnaît toujours la même chose', () => {
   });
 });
 
-describe('la fenêtre s’ouvre vite', () => {
-  it('deux douzaines de tuiles d’abord, une vignette seulement quand elle va se voir', () => {
-    jest.useFakeTimers();
+describe('la fenêtre s’ouvre vite, et défile sans travailler', () => {
+  const ouvrir = () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(<FurnitureSheet visible quete="" onQuete={() => {}} onClose={() => {}} onPick={() => {}} />);
     });
+    return t;
+  };
+  const image = globalThis.requestAnimationFrame;
+  beforeEach(() => {
+    jest.useFakeTimers();
+    globalThis.requestAnimationFrame = ((cb: (t: number) => void) => setTimeout(() => cb(0), 16)) as never;
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    globalThis.requestAnimationFrame = image;
+  });
+
+  it('deux douzaines de tuiles d’abord, le reste ensuite, et chaque vignette est gardée', () => {
+    const t = ouvrir();
     // La puce « Bureau » porte le nom d'un article : elle ne compte pas.
     const puces = CATALOGUE.filter((f) => CATALOG_ITEMS.some((i) => i.label === f.name)).length;
     const noms = () => t.root.findAllByType(Text).filter((n) => CATALOG_ITEMS.some((i) => i.label === n.props.children)).length - puces;
-    expect(noms()).toBe(24);
-    for (let k = 0; k < 30; k++) act(() => { jest.advanceTimersByTime(100); });
-    // Tout est monté (et le titre « Bureau ») ; seules les premières vignettes ont coûté.
-    expect(noms()).toBe(CATALOG_ITEMS.length + puces);
     const images = () => t.root.findAllByType(Image).length;
-    expect(images()).toBeGreaterThan(0);
-    expect(images()).toBeLessThanOrEqual(24);
-    // On descend au jardin : ses vignettes se font, pas celles qu'on a sautées.
+    expect(noms()).toBe(24);
+    for (let k = 0; k < 35; k++) act(() => { jest.advanceTimersByTime(25); });
+    expect(noms()).toBe(CATALOG_ITEMS.length + puces);
+
+    // Le doigt lance la liste : rien ne se fabrique tant qu'elle file.
     const liste = t.root.findAllByType(ScrollView).find((n) => n.props.onScroll)!;
-    const familles = t.root.findAll((n) => typeof n.type === 'string' && !!n.props.onLayout && n.findAllByType(Text).length > 20);
-    expect(familles.length).toBeGreaterThan(3);
+    let y = 0;
+    const filer = (pas: number) => act(() => {
+      y += pas;
+      liste.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } });
+      jest.advanceTimersByTime(16);
+    });
+    filer(60);
+    filer(60);
     const avant = images();
-    act(() => familles[familles.length - 1].props.onLayout({ nativeEvent: { layout: { y: 9000, height: 600, x: 0, width: 300 } } }));
-    act(() => liste.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 9000 } } }));
-    for (let k = 0; k < 60; k++) act(() => { jest.advanceTimersByTime(20); });
-    expect(images()).toBeGreaterThan(avant);
-    expect(images()).toBeLessThan(80);
+    expect(avant).toBeLessThan(CATALOG_ITEMS.length);
+    for (let k = 0; k < 60; k++) filer(60);
+    expect(images()).toBe(avant);
+
+    // Elle s'arrête : le catalogue finit de se préparer, une fois pour toutes.
+    for (let k = 0; k < 80; k++) act(() => { jest.advanceTimersByTime(100); });
+    expect(images()).toBe(CATALOG_ITEMS.length);
     act(() => t.unmount());
-    jest.useRealTimers();
+    const encore = ouvrir();
+    expect(encore.root.findAllByType(Image).length).toBe(24);
+    act(() => encore.unmount());
+  });
+
+  it('au repos : ce qui se voit, puis ce qui vient dans le sens du doigt, puis ce qu’on a dépassé', () => {
+    const regard = new RegardDuCatalogue();
+    regard.hauteur = 300;
+    regard.cadres.set('f', { y: 0, h: 3000 });
+    regard.glisse(900);
+    jest.advanceTimersByTime(40);
+    regard.glisse(1000);
+    const ordre: number[] = [];
+    for (const rang of [8, 0, 11, 14, 12, 29]) regard.attendre({ famille: 'f', rang, rangs: 30 }, () => ordre.push(rang), () => {});
+    jest.advanceTimersByTime(100);
+    expect(ordre).toEqual([]);
+    jest.advanceTimersByTime(1000);
+    expect(ordre).toEqual([11, 12, 14, 8, 29, 0]);
+  });
+
+  it('les tailles d’un même article se suivent en croissant', () => {
+    for (const f of CATALOGUE) {
+      const vus = new Map<string, number>();
+      for (const i of f.items) {
+        const [, nom, taille] = /^(.*) (\d+)$/.exec(i.label) ?? [];
+        if (!nom) continue;
+        const genre = /^(Lit simple|Lit double|Grand lit|Lit)$/.test(nom) ? 'Lit' : nom;
+        expect([i.label, +taille > (vus.get(genre) ?? 0)]).toEqual([i.label, true]);
+        vus.set(genre, +taille);
+      }
+    }
+  });
+
+  it('un article n’apporte pas plus de lots de dessin que ses semblables', () => {
+    const lots = (i: (typeof CATALOG_ITEMS)[number]) => modele(i.key).groupes.map((g) => `${g.mat}|${g.couleur}`);
+    // Une matière et une teinte de plus, c'est un appel de dessin de plus dans toute la scène.
+    expect(new Set(CATALOG_ITEMS.flatMap(lots)).size).toBeLessThanOrEqual(90);
+    for (const i of CATALOG_ITEMS) if (i.key !== 'bureauEnfant') expect([i.key, lots(i).length <= 11]).toEqual([i.key, true]);
   });
 });
