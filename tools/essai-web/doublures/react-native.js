@@ -2,7 +2,7 @@
  * React Native dans le navigateur : react-native-web, plus ce qui lui manque
  * pour que l'app croie tourner sur un iPhone.
  */
-import { UIManager as UIWeb, Text as TexteWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
+import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
 import React from 'react';
 import { unstable_createElement as creer } from 'react-native-web';
 import useResponderEvents from 'react-native-web/dist/modules/useResponderEvents';
@@ -69,6 +69,8 @@ const mettre = (v) => { if (v === sorti) return; sorti = v; dessin.style.display
 const champ = (e) => e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.type !== 'checkbox';
 document.addEventListener('focusin', (e) => { if (champ(e.target)) mettre(true); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!champ(document.activeElement)) mettre(false); }, 30));
+/** Le champ qui a la main : react-native-web n'a que l'ancien nom, et une vraie case du navigateur sait déjà se mesurer. */
+ChampWeb.State.currentlyFocusedInput = () => (champ(document.activeElement) ? document.activeElement : null);
 export const Keyboard = {
   addListener(n, g) { if (!ecoutes.has(n)) ecoutes.set(n, new Set()); ecoutes.get(n).add(g); return { remove: () => ecoutes.get(n).delete(g) }; },
   removeAllListeners(n) { ecoutes.delete(n); }, dismiss() { document.activeElement && document.activeElement.blur(); },
