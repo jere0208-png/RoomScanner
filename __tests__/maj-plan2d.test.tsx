@@ -403,7 +403,8 @@ describe('tirer un coin, tourner un mur : en vol, écrit au lâcher', () => {
       l'éditeur seul, mur choisi, sans rien redessiner dessous — mesuré à
       zéro milliseconde au Profiler ; c'était déjà le cas avant ce lot.)
     */
-    expect(l.de('WallBody')).toBe(2 * st().walls.length + 1);
+    // … et une cote par mur coté : elle a sa propre feuille.
+    expect(l.de('WallBody')).toBeLessThanOrEqual(3 * st().walls.length + 1);
     expect(l.de('FloorplanEditor')).toBeLessThanOrEqual(2);
     expect(usePlanEnVol.getState().plan).toBeNull();
     const pose = st().walls.find((w) => w.id === mur)!;
@@ -532,7 +533,7 @@ describe('glisser une pièce, étirer une pièce neuve : en vol', () => {
     // Un rendu de l'écran, un redessin du plan (les deux tracés de chaque mur
     // de l'étage, une fois) — voir le coin tiré pour le second passage à vide.
     expect(l.de('ResultScreen')).toBe(1);
-    expect(l.de('WallBody')).toBe(2 * st().walls.length);
+    expect(l.de('WallBody')).toBeLessThanOrEqual(3 * st().walls.length);
     expect(l.de('FloorplanEditor')).toBeLessThanOrEqual(2);
     expect(usePlanEnVol.getState().plan).toBeNull();
     expect(tree.root.findAll((n) => n.props?.testID === 'sol-en-vol').length).toBe(0);
@@ -584,9 +585,9 @@ describe('la sélection ne redessine pas tout', () => {
     const poche0 = tree.root.findAll((n) => n.props?.testID === 'poche-des-murs')[0];
     const r = compter(() => montrer({ mur }));
     expect(r.de('FloorplanEditor')).toBe(1);
-    // Le mur choisi (son trait, et son tracé par-dessus le voile) : pas les
-    // deux tracés de chacun des seize murs.
-    expect(r.de('WallBody')).toBeLessThanOrEqual(3);
+    // Le mur choisi (son trait et sa cote, et les mêmes par-dessus le voile) :
+    // pas les deux tracés de chacun des seize murs.
+    expect(r.de('WallBody')).toBeLessThanOrEqual(4);
     // Les meubles et le poché ne se refont pas.
     expect(r.de('SuitLeDoigt')).toBe(0);
     expect(r.de('CoucheDuPoche')).toBe(0);

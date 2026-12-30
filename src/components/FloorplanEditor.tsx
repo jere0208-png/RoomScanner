@@ -76,7 +76,7 @@ import {
   normaleVersLaPiece,
 } from '../geometry/floorplan';
 import type { TraceGaine } from '../geometry/routing';
-import { dessinDesNatures, renduNature } from '../geometry/natureMurs';
+import { dessinDesNatures, renduNature, seDistingue } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import type { ObjectData } from 'react-native-room-scan';
 import {
@@ -103,7 +103,7 @@ const margeDuPlan = (b: { minX: number; maxX: number }): number => MARGE_DU_PLAN
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
 import { markColor } from '../geometry/schema';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
-import { cheminDuPoche, facadesEpaisses, pocheDesMurs, SUREPAISSEUR_FACADE } from '../geometry/poche';
+import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
 import { CeilingIcon } from './CeilingIcon';
@@ -477,7 +477,7 @@ type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
 import { meubleAuDoigt, meubleEtire, meubleTourne, useScanStore } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
-import { atterrir, usePlanEnVol, volerLAction } from '../store/planEnVol';
+import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
 import type { PlanNote } from '../store/scanStore';
 import {
   boiteDePoints,
@@ -1012,6 +1012,22 @@ const CadreDesNoms = React.createContext<{
   encre: number;
   toPx: (p: Pt) => { x: number; y: number };
 }>({ vue: { zoom: 1, ox: 0, oy: 0, rot: 0 }, encre: 1, toPx: (p) => ({ x: p.x, y: p.z }) });
+
+/** Un mot du nom d'une pièce ; ses mesures suivent le mur qu'on tire. */
+function MotEnVol({ piece, t, ...texte }: { piece: string; t: string } & Omit<React.ComponentProps<typeof SvgText>, 'children'>) {
+  const mot = usePlanEnVol((st) => {
+    const s = st.plan && /\d m²?$/.test(t) ? st.plan.parts.find((p) => p.roomId === piece)?.surface : null;
+    if (!s) return t;
+    if (t.endsWith('m²')) return t.replace(/(≈ )?[\d\s]+(,\d+)? m²$/, `${s.exact ? '' : '≈ '}${frM2(s.area)} m²`);
+    return etendueEcrite(s);
+  });
+  return <SvgText {...texte}>{mot}</SvgText>;
+}
+
+const etendueEcrite = (s: Parameters<typeof etendueDeLaPiece>[0]) => {
+  const e = etendueDeLaPiece(s);
+  return `${e.width.toFixed(2)} × ${e.depth.toFixed(2)} m`.replace(/\./g, ',');
+};
 
 function NomDePiece({
   piece,
@@ -2945,12 +2961,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (roomName === '' && !areaText && (!editable || !roomById.has(part.roomId))) continue;
       const extText =
         showMeasures && part.surface
-          ? (() => {
-              const e = etendueDeLaPiece(part.surface);
-              return `${e.width.toFixed(2).replace('.', ',')} × ${e.depth
-                .toFixed(2)
-                .replace('.', ',')} m`;
-            })()
+          ? etendueEcrite(part.surface)
           : null;
       const textes: { t: string; role: 'nom' | 'aire' | 'hors' | 'invite' | 'ligne' }[] =
         [];
@@ -4301,6 +4312,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     },
     [longueurs, pieceDuCote, walls],
   );
+  /** La même, sur le plan en vol. `pose` dit de quelle pièce elle se lit, comme avant le geste. */
+  const longueurEnVol = useCallback(
+    (id: string, plan: PlanEnVol, pose: { x: number; y: number } | undefined) => {
+      const ici = walls.find((x) => x.id === id);
+      // Un mur que rien de ce qui bouge ne touchait garde sa longueur.
+      const pres = (p: Pt) => ici && pointOnSeg(p, ici.a, ici.b).dist < 0.3;
+      if (!ici || !walls.some((m) => plan.murs.has(m.id) && (m.id === id || pres(m.a) || pres(m.b)))) return null;
+      const w = plan.tous.find((x) => x.id === id);
+      if (!w) return null;
+      const laSienne = pieceDuCote(ici, pose)?.roomId;
+      const siennes = laSienne ? plan.parts.filter((p) => p.roomId === laSienne) : [];
+      return longueurCotee(plan.tous, w, siennes.length ? siennes : plan.parts);
+    },
+    [walls, pieceDuCote],
+  );
   /*
     ET SES TRONÇONS AUSSI — banc navigateur : « 0,40 » du coin à la porte,
     écrit dans l'Entrée où le mètre lit 0,33. Les tronçons se comptaient sur
@@ -4650,14 +4676,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         <CoucheDuPoche
           murs={mursPoses}
           baies={openings}
-          rooms={rooms}
+          parts={parts}
+          roomById={roomById}
           poche={poche}
           natures={corpsDeNature}
           mapping={mTraits}
           c={c}
         />
       ) : null,
-    [mursPoses, openings, rooms, poche, corpsDeNature, mTraits, c],
+    [mursPoses, openings, parts, roomById, poche, corpsDeNature, mTraits, c],
   );
 
   const coucheDesMurs = useMemo(() => {
@@ -4701,11 +4728,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           measureAt={cotesArbitrees.poses.get(`w:${w.id}`)}
           measureOpacity={1 - detail}
           longueur={longueurDuCote(w, cotesArbitrees.poses.get(`w:${w.id}`))}
+          longueurEnVol={longueurEnVol}
           selected={editable && w.id === selectedWallId}
           onPress={editable ? appuiDuMur(w.id) : undefined}
         />
       ));
-  }, [walls, mCotes, placementCotes, cotesArbitrees, detail, longueurDuCote, editable, selectedWallId, appuiDuMur]);
+  }, [walls, mCotes, placementCotes, cotesArbitrees, detail, longueurDuCote, longueurEnVol, editable, selectedWallId, appuiDuMur]);
 
   const coucheDesReperes = useMemo(() => {
     if (!mTextes) return null;
@@ -5484,7 +5512,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     lisent dans le dossier, où ils se chiffrent. */}
                 {/* Un liseré de la teinte du sol détache le texte des lames et des traits. */}
                 {retenues.map((l, li) => (
-                  <SvgText
+                  <MotEnVol
+                    piece={part.roomId}
+                    t={l.t}
                     key={`fond-${li}`}
                     testID="halo-nom"
                     x={p.x}
@@ -5495,21 +5525,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     strokeLinejoin="round"
                     fontSize={l.size}
                     fontWeight={l.bold ? '700' : '600'}
-                    textAnchor="middle">
-                    {l.t}
-                  </SvgText>
+                    textAnchor="middle"
+                  />
                 ))}
                 {retenues.map((l, li) => (
-                  <SvgText
+                  <MotEnVol
+                    piece={part.roomId}
+                    t={l.t}
                     key={li}
                     x={p.x}
                     y={p.y - hpx / 2 + PAD + li * LH + LH / 2 + l.size * 0.35}
                     fill={l.fill}
                     fontSize={l.size}
                     fontWeight={l.bold ? '700' : '600'}
-                    textAnchor="middle">
-                    {l.t}
-                  </SvgText>
+                    textAnchor="middle"
+                  />
                 ))}
                 {/*
                   PLUS D'ANNEAU À CÔTÉ DU NOM — relevé du patron : « enlève
@@ -6019,6 +6049,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     */
                     measureAt={pose}
                     longueur={longueurDuCote(w, pose)}
+                    longueurEnVol={longueurEnVol}
                     selected
                     onPress={editable ? () => onSelectWall(null) : undefined}
                   />
@@ -6180,7 +6211,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   cotesArbitrees.poses.get(`r:${w.id}#${ri}`) ??
                   placeDuChoisi(w, pierRun.t0, pierRun.t1, enMetres(pierRun.length));
                 if (!pose) return null;
-                const texte = enMetres(longueurDuTroncon(w, ri, pose) || pierRun.length);
+                // « 2,50 m » est plus long que le « 2,50 » qu'il repasse : s'il
+                // touche le chiffre voisin, il garde le mot du gris.
+                const mesure = enMetres(longueurDuTroncon(w, ri, pose) || pierRun.length);
+                const boite = encombrement(mesure, 10, angle);
+                const touche = cotesArbitrees.boites.some((b) => {
+                  const dx = Math.abs(b.x + b.w / 2 - pose.x);
+                  const dy = Math.abs(b.y + b.h / 2 - pose.y);
+                  return dx + dy > 2 && dx < (b.w + boite.w) / 2 && dy < (b.h + boite.h) / 2;
+                });
+                const texte = touche ? mesure.replace(' m', '') : mesure;
                 const plaque = plaqueDeCote(texte, 10);
                 return (
                   <G>
@@ -7311,7 +7351,7 @@ const WallBody = React.memo(function WallBody({
           strokeDasharray="7,5"
         />
       ) : body ? (
-        <Polygon points={body} fill={sansCorps && !selected && !enVol ? 'transparent' : teinte} stroke="none" />
+        <Polygon points={body} fill={sansCorps && !selected && !(enVol && !seDistingue(wall)) ? 'transparent' : teinte} stroke="none" />
       ) : (
         <Line
           x1={a.x}
@@ -7382,25 +7422,47 @@ const WallBody = React.memo(function WallBody({
  * tourné, emporté avec sa pièce, il le rend à sa place en vol — son corps
  * plein avec son onglet en vol (le poché ne le dessine plus le temps du
  * geste), le bleu du mur choisi, le tireté d'une pièce neuve, et sa cote à
- * jour posée au milieu (la place arbitrée était celle d'avant le geste). Les
- * autres murs ne se rendent pas.
+ * jour, à la même place le long de lui. Les autres murs ne se rendent pas.
  */
-const SuitLeMur = React.memo(function MurQuiSuitLeDoigt(props: React.ComponentProps<typeof WallBody>) {
-  const vol = usePlanEnVol((st) => st.plan?.murs.get(props.wall.id) ?? null);
-  const quad = usePlanEnVol((st) => st.plan?.quads.get(props.wall.id));
-  if (!vol) return <WallBody {...props} />;
+const SuitLeMur = React.memo(function MurQuiSuitLeDoigt({
+  longueurEnVol,
+  ...props
+}: React.ComponentProps<typeof WallBody> & { longueurEnVol?: (id: string, plan: PlanEnVol, pose: { x: number; y: number } | undefined) => number | null }) {
+  const { wall, mapping, measureAt } = props;
+  const vol = usePlanEnVol((st) => st.plan?.murs.get(wall.id) ?? null);
+  const quad = usePlanEnVol((st) => st.plan?.quads.get(wall.id));
+  // Un mur resté en place change de longueur quand son voisin bouge : elle se lit en direct.
+  const longueur = usePlanEnVol((st) => (st.plan && longueurEnVol ? longueurEnVol(wall.id, st.plan, measureAt) : null));
+  if (!vol) return <WallBody {...props} longueur={longueur ?? props.longueur} />;
   return (
     <WallBody
       {...props}
       wall={vol}
       quad={quad}
-      measureAt={undefined}
-      // La cote affichée (au nu, voir `longueurCotee`) bouge de ce que bouge le mur.
-      longueur={props.longueur !== undefined ? props.longueur + segLength(vol) - segLength(props.wall) : undefined}
+      measureAt={measureAt && placeSurLeMur(measureAt, wall, vol, mapping)}
+      longueur={longueur ?? props.longueur}
       enVol
     />
   );
 });
+
+/** Une cote garde sa place le long de son mur, et son côté, pendant qu'il bouge. */
+function placeSurLeMur(p: Place, avant: WallSeg, apres: WallSeg, mapping: EffMapping): Place {
+  const repere = (w: WallSeg) => {
+    const a = mapping.toPx(w.a);
+    const b = mapping.toPx(w.b);
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { a, l, u: { x: (b.x - a.x) / l, y: (b.y - a.y) / l } };
+  };
+  const v = repere(avant);
+  const n = repere(apres);
+  const porter = (q: { x: number; y: number }) => {
+    const t = (((q.x - v.a.x) * v.u.x + (q.y - v.a.y) * v.u.y) / v.l) * n.l;
+    const d = (q.y - v.a.y) * v.u.x - (q.x - v.a.x) * v.u.y;
+    return { x: n.a.x + n.u.x * t - n.u.y * d, y: n.a.y + n.u.y * t + n.u.x * d };
+  };
+  return { ...porter(p), ...(p.attache ? { attache: porter(p.attache) } : {}) };
+}
 
 /**
  * CE QUI EST RESTÉ À L'ANCIENNE PLACE S'EFFACE LE TEMPS DU GESTE — le
@@ -7448,7 +7510,8 @@ function CacheEnVol({
 const CoucheDuPoche = React.memo(function CoucheDuPoche({
   murs,
   baies,
-  rooms,
+  parts,
+  roomById,
   poche,
   natures,
   mapping,
@@ -7457,44 +7520,94 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
   /** Les murs posés (hors pièce neuve) : ceux que le poché dessine. */
   murs: WallSeg[];
   baies: WallSeg[];
-  rooms: Parameters<typeof pocheDesMurs>[2];
+  parts: RoomPart[];
+  roomById: Map<string, { neuve?: boolean }>;
   poche: ReturnType<typeof pocheDesMurs>;
   natures: ReturnType<typeof dessinDesNatures>;
   mapping: EffMapping;
   c: Palette;
 }) {
   // Ce que le geste emporte, en une clé : elle ne change pas d'une image à l'autre.
-  const emportes = usePlanEnVol((st) =>
-    st.plan ? JSON.stringify([[...st.plan.murs.keys()].sort(), [...st.plan.baies.keys()].sort()]) : null,
-  );
+  const emportes = usePlanEnVol((st) => (st.plan ? JSON.stringify([...st.plan.murs.keys()].sort()) : null));
   const vol = useMemo(() => {
     if (emportes === null) return null;
-    const [m, b] = JSON.parse(emportes) as [string[], string[]];
-    const ids = new Set([...m, ...b]);
-    const restent = murs.filter((w) => !ids.has(w.id));
+    const ids = new Set(JSON.parse(emportes) as string[]);
+    const partis = murs.filter((w) => ids.has(w.id));
+    const pres = (p: Pt) => partis.some((w) => [w.a, w.b].some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.3));
     return {
-      poche: pocheDesMurs(restent, baies.filter((o) => !ids.has(o.id)), rooms),
-      natures: natures ? dessinDesNatures(restent, wallQuadsOf(restent), jonctionsDetaillees(restent)) : null,
+      contours: pocheDUnePartie(murs.filter((w) => !ids.has(w.id)), { tous: murs, quads: wallQuadsOf(murs), baies, parts }),
+      natures: natures && {
+        ...natures,
+        corps: natures.corps.filter((m) => !ids.has(m.id)),
+        coeurs: natures.coeurs.filter((m) => !m.poly.some(pres)),
+        maconnerie: natures.maconnerie.filter((m) => !m.some(pres)),
+      },
     };
-  }, [emportes, murs, baies, rooms, natures]);
-  const p = vol?.poche ?? poche;
-  const corpsDeNature = vol ? vol.natures : natures;
+  }, [emportes, murs, baies, parts, natures]);
+  return (
+    <>
+      {vol ? <PocheEnVol roomById={roomById} mapping={mapping} c={c} /> : null}
+      <DessinDuPoche contours={vol?.contours ?? poche.contours} natures={vol ? vol.natures : natures} mapping={mapping} c={c} id="poche" />
+    </>
+  );
+});
+
+/**
+ * CE QUE LE DOIGT EMMÈNE, DESSINÉ COMME LE LÂCHER LE DESSINERA : les murs qui
+ * bougent et ceux qu'ils touchent, façade épaisse, angles et baies compris. Une
+ * poignée de murs à chaque image, jamais tout le plan.
+ */
+function PocheEnVol({ roomById, mapping, c }: { roomById: Map<string, { neuve?: boolean }>; mapping: EffMapping; c: Palette }) {
+  const plan = usePlanEnVol((st) => st.plan);
+  if (!plan) return null;
+  const poses = plan.tous.filter((w) => !roomById.get(roomOf(w) ?? '')?.neuve);
+  const bouge = (w: WallSeg) => plan.murs.has(w.id) || plan.nes.includes(w);
+  const bouges = poses.filter(bouge);
+  if (bouges.length === 0) return null;
+  const touche = (w: WallSeg) =>
+    bouges.some((m) => [m.a, m.b].some((p) => pointOnSeg(p, w.a, w.b).dist < 0.05) || [w.a, w.b].some((p) => pointOnSeg(p, m.a, m.b).dist < 0.05));
+  const partie = poses.filter((w) => bouge(w) || touche(w));
+  const natures = dessinDesNatures(partie, plan.onglets, jonctionsDetaillees(partie, undefined, plan.onglets));
+  return (
+    <DessinDuPoche
+      contours={pocheDUnePartie(partie, { tous: plan.tous, quads: plan.onglets, baies: plan.toutesLesBaies, parts: plan.parts })}
+      natures={natures && { ...natures, corps: natures.corps.filter((m) => plan.murs.has(m.id) || plan.nes.some((w) => w.id === m.id)) }}
+      mapping={mapping}
+      c={c}
+      id="poche-en-vol"
+    />
+  );
+}
+
+function DessinDuPoche({
+  contours,
+  natures: corpsDeNature,
+  mapping,
+  c,
+  id,
+}: {
+  contours: Pt[][];
+  natures: ReturnType<typeof dessinDesNatures>;
+  mapping: EffMapping;
+  c: Palette;
+  id: 'poche' | 'poche-en-vol';
+}) {
   return (
     <>
       <Path
-        testID="poche-des-murs"
-        d={cheminDuPoche(p.contours, mapping.toPx)}
+        testID={id === 'poche' ? 'poche-des-murs' : 'poche-en-vol'}
+        d={cheminDuPoche(contours, mapping.toPx)}
         fill={c.ink}
         fillRule="evenodd"
       />
       {corpsDeNature ? (
         <G testID="nature-des-murs" pointerEvents="none">
           <Defs>
-            <ClipPath id="clip-poche-nature">
-              <Path d={cheminDuPoche(p.contours, mapping.toPx)} clipRule="evenodd" />
+            <ClipPath id={`clip-${id}-nature`}>
+              <Path d={cheminDuPoche(contours, mapping.toPx)} clipRule="evenodd" />
             </ClipPath>
           </Defs>
-          <G clipPath="url(#clip-poche-nature)">
+          <G clipPath={`url(#clip-${id}-nature)`}>
             {corpsDeNature.coeurs.map((j, i) => (
               <Polygon
                 key={`coeur-${i}`}
@@ -7548,7 +7661,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
       ) : null}
     </>
   );
-});
+}
 
 /**
  * LES MURS QUI NAISSENT EN VOL — la copie d'une cloison mitoyenne qu'une

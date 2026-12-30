@@ -7658,6 +7658,10 @@ export function ResultScreen() {
               selectedWall.height,
               2,
             )} m`}
+            enDirect={(plan) => {
+              const w = plan.tous.find((x) => x.id === selectedWall.id) ?? selectedWall;
+              return `${fr(longueurCotee(plan.tous, w, plan.parts), 2)} × ${fr(w.height, 2)} m`;
+            }}
             note={`${(() => {
               const n = natureDe(selectedWall);
               return n ? `${natureCourte(n)}${estDevinee(selectedWall) ? ' (devinée)' : ''}` : 'mur';
