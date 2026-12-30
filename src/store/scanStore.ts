@@ -150,6 +150,7 @@ import {
   calerLesMeubles,
   capSurLesMurs,
   contreLeMurLePlusProche,
+  placeLibreAuMur,
   seGenent,
 } from '../geometry/niche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
@@ -12733,9 +12734,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         milieu de la pièce, ils restent où on les a mis, d'aplomb avec ses
         murs (une pièce relevée de biais les recevait de travers).
       */
-      const auMur = !accueil
+      const mural = seFixeAuMur(item.key);
+      let auMur = !accueil
         ? null
-        : seFixeAuMur(item.key)
+        : mural
           ? contreLeMurLePlusProche({ x, z }, { width: item.w, depth: item.d }, accueil.walls, accueil.labelAt)
           : adosserAuMurProche(
               item.key,
@@ -12745,6 +12747,34 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               accueil.labelAt,
               ici.openings,
             );
+      const meublee = !!accueil && st.objects.some((o) => o.roomId === accueil.roomId);
+      /*
+        UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
+        `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
+        qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
+        ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
+      */
+      if (mural && auMur && meublee && accueil?.surface) {
+        const moi = get().objects.find((o) => o.id === id)!;
+        const boite = { width: item.w, depth: item.d, y0: moi.transform[13] - item.h / 2, y1: moi.transform[13] + item.h / 2 };
+        const voisins = st.objects
+          .filter((o) => roomOf(o) === accueil.roomId)
+          .map((o) => ({
+            cx: o.transform[12],
+            cz: o.transform[14],
+            width: o.width,
+            depth: o.depth,
+            yaw: Math.atan2(o.transform[2], o.transform[0]),
+            y0: o.transform[13] - o.height / 2,
+            y1: o.transform[13] + o.height / 2,
+          }));
+        const vise = auMur.centre;
+        const libre = (baies: WallSeg[]) =>
+          placeLibreAuMur(vise, boite, accueil.walls, ici.walls, accueil.surface!.pts, voisins, baies);
+        const surPlace = libre([]);
+        const tient = surPlace && Math.hypot(surPlace.centre.x - vise.x, surPlace.centre.z - vise.z) < 0.15;
+        auMur = (tient ? surPlace : libre(item.key === 'rideaux' ? [] : ici.openings)) ?? auMur;
+      }
       const axe = !auMur && accueil ? axeDeLaPiece(accueil.walls) : 0;
       const cap = auMur ? auMur.yaw : axe;
       if (auMur || axe) {
@@ -12766,7 +12796,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       const pose = auMur ? auMur.centre : { x, z };
-      if (accueil && st.objects.some((o) => o.roomId === accueil.roomId)) {
+      if (meublee && !(mural && auMur)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
       }
       /*

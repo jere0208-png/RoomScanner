@@ -22,6 +22,7 @@
  * ni ce qui est suspendu. Et un meuble qui viendrait chevaucher son voisin
  * garde ses cotes.
  */
+import { pointInPolygon } from './appearance';
 import { estUnCaisson } from './caisson';
 import type { ObjectData } from 'react-native-room-scan';
 import { demiFacesDe, segLength, solDesMurs, type DemiFaces, type Pt, type WallSeg } from './floorplan';
@@ -470,6 +471,107 @@ export function contreLeMurLePlusProche(
     // Le dos (+z local) regarde le mur : ez = −n.
     yaw: Math.atan2(n.x, -n.z),
   };
+}
+
+/** Ce qui occupe un mur : l'emprise d'un meuble déjà posé, et ses hauteurs. */
+export interface VoisinDuMur {
+  cx: number;
+  cz: number;
+  width: number;
+  depth: number;
+  yaw: number;
+  y0: number;
+  y1: number;
+}
+
+/**
+ * LA PLACE LIBRE AU MUR LA PLUS PROCHE — testeur 3D, tour 5 : dans une pièce
+ * déjà meublée, le sèche-serviettes, le meuble haut, la télévision trouvaient
+ * leur mur, puis la collision les écartait de leurs voisins par le plus court
+ * chemin, c'est-à-dire vers le milieu de la pièce, en l'air. Un meuble mural
+ * ne s'écarte pas de son mur : il GLISSE le long, ou il en change.
+ *
+ * Sur chaque mur, ce qui dépasse dans la bande qu'il occuperait (meubles à sa
+ * hauteur, autres murs, menuiseries) interdit un intervalle ; on garde, tous
+ * murs confondus, la place permise la plus proche de `voulue`. Null si la
+ * pièce est pleine.
+ */
+export function placeLibreAuMur(
+  voulue: Pt,
+  box: { width: number; depth: number; y0: number; y1: number },
+  walls: WallSeg[],
+  /** Tous les murs du niveau : un retour appartient souvent à la pièce d'à côté. */
+  tous: WallSeg[],
+  contour: Pt[],
+  voisins: VoisinDuMur[],
+  baies: WallSeg[] = [],
+): { centre: Pt; yaw: number } | null {
+  const JEU = 0.002;
+  const aSaHauteur = (y0: number, y1: number) => Math.min(box.y1, y1) - Math.max(box.y0, y0) > 0.05;
+  const obstacles: { coins: Pt[]; mur?: WallSeg }[] = voisins
+    .filter((v) => aSaHauteur(v.y0, v.y1))
+    .map((v) => {
+      const c = Math.cos(v.yaw);
+      const s = Math.sin(v.yaw);
+      return {
+        coins: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+          const x = (i * v.width) / 2;
+          const z = (j * v.depth) / 2;
+          return { x: v.cx + x * c - z * s, z: v.cz + x * s + z * c };
+        }),
+      };
+    });
+  /** Le corps d'un mur ou d'une menuiserie : son trait, épaissi de chaque côté. */
+  const corps = (w: WallSeg, plus: number, moins: number): Pt[] => {
+    const L = segLength(w) || 1;
+    const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+    return [w.a, w.b].flatMap((p) => [
+      { x: p.x + n.x * plus, z: p.z + n.z * plus },
+      { x: p.x - n.x * moins, z: p.z - n.z * moins },
+    ]);
+  };
+  for (const w of tous) {
+    if (w.type !== 'wall' || segLength(w) < 1e-6) continue;
+    const f = demiFacesDe(tous, w);
+    obstacles.push({ coins: corps(w, f.plus, f.moins), mur: w });
+  }
+  // Une porte, une fenêtre à sa hauteur : devant, à vingt-cinq centimètres du trait.
+  for (const o of baies) {
+    if (aSaHauteur(o.yCenter - o.height / 2, o.yCenter + o.height / 2)) obstacles.push({ coins: corps(o, 0.25, 0.25) });
+  }
+
+  let mieux: { centre: Pt; yaw: number; d: number } | null = null;
+  for (const w of walls) {
+    const L = segLength(w);
+    if (w.type !== 'wall' || L < box.width) continue;
+    const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+    const f = demiFacesDe(tous, w);
+    for (const sens of [1, -1]) {
+      const n = { x: -u.z * sens, z: u.x * sens };
+      const face = sens > 0 ? f.plus : f.moins;
+      const interdits: [number, number][] = [];
+      for (const o of obstacles) {
+        if (o.mur === w) continue;
+        const loin = o.coins.map((p) => (p.x - w.a.x) * n.x + (p.z - w.a.z) * n.z);
+        if (Math.min(Math.max(...loin), face + box.depth) - Math.max(Math.min(...loin), face) <= JEU) continue;
+        const long = o.coins.map((p) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z);
+        interdits.push([Math.min(...long) - box.width / 2, Math.max(...long) + box.width / 2]);
+      }
+      const vise = (voulue.x - w.a.x) * u.x + (voulue.z - w.a.z) * u.z;
+      const bouts: [number, number] = [box.width / 2, L - box.width / 2];
+      // Là où l'on vise, sinon juste au bord de ce qui gêne.
+      for (const s0 of [vise, ...bouts, ...interdits.flat()]) {
+        const s = Math.max(bouts[0], Math.min(bouts[1], s0));
+        if (interdits.some(([a, b]) => s > a + JEU && s < b - JEU)) continue;
+        const recul = face + box.depth / 2;
+        const centre = { x: w.a.x + u.x * s + n.x * recul, z: w.a.z + u.z * s + n.z * recul };
+        const d = Math.hypot(centre.x - voulue.x, centre.z - voulue.z);
+        if ((mieux && d >= mieux.d) || !pointInPolygon(centre, contour)) continue;
+        mieux = { centre, yaw: Math.atan2(n.x, -n.z), d };
+      }
+    }
+  }
+  return mieux && { centre: mieux.centre, yaw: mieux.yaw };
 }
 
 /** La distance d'un point au segment d'un mur (m). */
