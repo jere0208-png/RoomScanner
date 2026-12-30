@@ -16,7 +16,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async (k: string, v: string) => void mockDisque.set(k, v)),
   removeItem: jest.fn(async (k: string) => void mockDisque.delete(k)),
 }));
-import { niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { interiorSide, pieceDuCote, wallFace } from '../src/geometry/electrical';
+import { niveauDe, pointOnSeg, roomParts, segLength, wallQuads, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
 import { lireLeGeste } from '../src/geometry/traceMurs';
 import { mursConfondus } from '../src/geometry/apresLeGeste';
@@ -493,5 +494,39 @@ describe('ce que le juge de la stabilité a trouvé', () => {
     st().poserLeTrace([lu.origine!, lu.visee.p], { ferme: false, accroche: true });
     expect(st().walls.some((w) => w.nonSeparateur)).toBe(false);
     expect(roomParts(st().walls, st().rooms)).toHaveLength(2);
+  });
+
+  it('la cloison dessinée avant le tour : la façade s’arrête à sa face, comme dessinée après', () => {
+    const tour = [{ x: 0, z: 0 }, { x: 5, z: 0 }, { x: 5, z: 8 }, { x: 0, z: 8 }];
+    const refend = [{ x: 0, z: 4 }, { x: 5, z: 4 }];
+    const faces = (cloisonDabord: boolean) => {
+      st().reset();
+      st().commencerAuClavier();
+      if (cloisonDabord) st().poserLeTrace(refend, { ferme: false, accroche: false });
+      st().poserLeTrace(tour, { ferme: true, accroche: false });
+      if (!cloisonDabord) {
+        const [g, d] = [-0.07, 5.07];
+        st().poserLeTrace([{ x: g, z: 4 }, { x: d, z: 4 }], { ferme: false, accroche: true });
+      }
+      const { walls, rooms } = st();
+      const quads = wallQuads(walls);
+      return walls.map((w) => Math.round(wallFace(w, quads.get(w.id), interiorSide(w, walls, rooms)).len * 1000) / 1000).sort();
+    };
+    expect(faces(true)).toEqual(faces(false));
+    expect(faces(true)).toContain(3.93);
+  });
+
+  it('dans un U, le mur de la cour se regarde depuis sa pièce', () => {
+    st().reset();
+    st().commencerAuClavier();
+    st().poserLeTrace(
+      [{ x: 0, z: 0 }, { x: 2, z: 0 }, { x: 2, z: 4 }, { x: 4, z: 4 }, { x: 4, z: 0 }, { x: 6, z: 0 }, { x: 6, z: 8 }, { x: 0, z: 8 }],
+      { ferme: true, accroche: false },
+    );
+    const { walls, rooms } = st();
+    for (const w of walls) {
+      const s = interiorSide(w, walls, rooms);
+      expect([w.id.slice(-1), pieceDuCote(w, s, walls, rooms)]).toEqual([w.id.slice(-1), rooms[0].id]);
+    }
   });
 });

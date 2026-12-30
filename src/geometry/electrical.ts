@@ -868,6 +868,13 @@ export function interiorSide(
   walls: WallSeg[],
   rooms?: RoomShape[],
 ): 1 | -1 {
+  /*
+    UNE PIÈCE D'UN SEUL CÔTÉ : C'EST CE CÔTÉ. Le centre de la pièce trompe dès
+    qu'elle n'est pas ronde — le mur de la cour d'un logement en U s'annonçait
+    « côté Séjour », vu de dehors, et sa vraie face n'était pas imprimée.
+  */
+  const [devant, derriere] = [pieceDuCote(wall, 1, walls, rooms), pieceDuCote(wall, -1, walls, rooms)];
+  if (!devant !== !derriere) return devant ? 1 : -1;
   const part = roomParts(walls, rooms).find(
     (p) => p.walls.some((w) => w.id === wall.id) || p.roomId === roomOf(wall),
   );

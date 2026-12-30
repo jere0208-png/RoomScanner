@@ -4690,8 +4690,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return a === w.a && b === w.b ? w : { ...w, a, b };
     });
     if (!touches) return;
+    /*
+      ET ELLES ENTRENT DANS SON GROUPE, comme une cloison tracée après lui
+      (`groupeDesMurs`). Les coins s'assemblent par groupe : restée à part, la
+      cloison laissait la façade courir jusqu'à son axe, et le mur de face se
+      cotait 4,01 m quand le plan disait 3,94 (relecture des documents).
+    */
+    const contour = roomParts(st.walls, st.rooms).find((p) => p.roomId === roomId)?.surface?.pts;
+    const groupe = groupeDesMurs(neufs);
+    const groupes = walls.map((w) => {
+      if (w.roomId || !contour || w.type !== 'wall' || niveauDe(w) !== n || tour.has(w.id)) return w;
+      return pointInPolygon({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 }, contour) ? { ...w, ...groupe } : w;
+    });
     set({
-      walls,
+      walls: groupes,
       fixtures: surLesMorceaux(st.walls, walls, st.fixtures, reprojectFixtures),
       photos: surLesMorceaux(st.walls, walls, st.photos, reprojectAnchors),
     });
