@@ -224,7 +224,8 @@ function aUneFautePres(tape: string, mot: string): boolean {
 export function matchItem(item: CatalogItem, quete: string, famille = ''): boolean {
   let q = sansAccent(quete.trim());
   for (const [motif, dit] of EXPRESSIONS) q = q.replace(motif, dit);
-  const mots = q.split(/[\s'’-]+/).filter(Boolean);
+  // Le « d » ou le « l » d'une élision ne cherche rien.
+  const mots = q.replace(/\b[dl]['’]/g, '').split(/[\s'’-]+/).filter(Boolean);
   if (mots.length === 0) return true;
   const texte = sansAccent(`${item.label} ${item.category} ${famille}`);
   const motsDuTexte = texte.split(/[\s'’-]+/).filter(Boolean);

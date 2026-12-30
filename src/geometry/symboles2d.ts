@@ -68,6 +68,9 @@ const plein = (...traits: Pt[][]): Symbole => ({ corps: true, traits });
 const libre = (...traits: Pt[][]): Symbole => ({ corps: false, traits });
 const DEMI = Math.PI / 2;
 
+/** Un meuble à une porte : sa façade et sa poignée, du côté de la pièce. */
+const uneporte: Dessin = (p) => plein(p.ligne(-1, -0.86, 1, -0.86), p.ligne(0.35, -0.93, 0.7, -0.93));
+
 /** Un lit : ses oreillers, sa couette, plus ce qui le distingue. */
 const lit = (p: Plume, y0: number, y1: number, places: 1 | 2): Pt[][] => {
   const h = y1 - y0;
@@ -108,6 +111,9 @@ const DESSINS: Record<string, Dessin> = {
   // ------------------------------------------------------------ la chambre
   litCoffre: (p) => plein(p.rect(-1, 0.86, 1, 1), ...lit(p, -1, 0.86, 2), p.rect(-0.14, -0.98, 0.14, -0.86)),
   litEscamotable: (p) => plein(p.rect(-1, 0.62, 1, 1), p.ligne(-1, 1, 1, 0.62), p.ligne(-1, 0.62, 1, 1), ...lit(p, -1, 0.62, 2)),
+  // Une seule porte, comme en 3D.
+  meubleBas: uneporte,
+  meubleBas40: uneporte,
   commodeLarge: tiroirsVus(2),
   commode: tiroirsVus(1),
   armoireCoulissante: (p) => plein(p.rect(-0.97, -0.82, 0.08, -0.62), p.rect(-0.08, -0.6, 0.97, -0.4), p.ligne(-1, 0.3, 1, 0.3), ...p.raies(9, -0.95, 0.12, 0.95, 0.48, 'x')),

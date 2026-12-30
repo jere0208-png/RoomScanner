@@ -105,6 +105,14 @@ describe('chaque article, partout', () => {
     expect(pleins).toBeGreaterThan(60);
   });
 
+  it('la vignette montre le meuble dans son sens, pas en miroir', () => {
+    // Le dossier haut de la méridienne est du côté −x : à droite, vu de face, comme au plan et en 3D.
+    const it = catalogItem('meridienne')!;
+    const { pixels, largeur } = rendreLeMeuble({ key: it.key, category: it.category, w: it.w, d: it.d, h: it.h }, 74, 52);
+    const premier = Array.from(pixels.filter((_, k) => k % 4 === 3)).findIndex((a) => a > 200);
+    expect(premier % largeur).toBeGreaterThan(largeur * 0.6);
+  });
+
   it.each(TOUT)('%s : son symbole au plan dit ce que c’est, et tient dans son emprise', (_k, it) => {
     const s = symboleDuMeuble(it.category, it.w, it.d, meridienneDe({ modele: it.key }), it.key);
     expect(s.traits.length).toBeGreaterThan(0);
