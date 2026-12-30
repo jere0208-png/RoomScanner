@@ -156,7 +156,7 @@ describe('les niveaux d’Inès', () => {
 
 describe('les versions de Chloé', () => {
   it('« Dupliquer » est dans le menu du plan', () => {
-    expect(lire('src/screens/ResultScreen.tsx')).toMatch(/label: 'Dupliquer pour essayer une autre version'/);
+    expect(lire('src/screens/ResultScreen.tsx')).toMatch(/label: 'Dupliquer le plan'/);
   });
 
   it('la copie prend un nom à elle, et le dit', () => {
@@ -186,7 +186,7 @@ describe('Décorer, avec des noms', () => {
     });
   });
 
-  it('chaque teinte porte son nom, et la section dit celle qui est prise', () => {
+  it('chaque teinte porte son nom, et la tuile dit celle qui est prise', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(<DecorSheet visible onClose={jest.fn()} pieceInitiale="r1" />);
@@ -194,7 +194,8 @@ describe('Décorer, avec des noms', () => {
     const mots = t.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
     expect(mots).toContain('Craie');
     expect(mots).toContain('Terracotta');
-    expect(mots.some((m) => /Les murs.*Vert sauge/.test(m))).toBe(true);
+    // Prise, elle se lit sur la tuile « Murs » : la section ne la redit pas.
+    expect(mots.filter((m) => m === 'Vert sauge')).toHaveLength(2);
     act(() => t.unmount());
   });
 });

@@ -41,6 +41,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -54,7 +55,7 @@ import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
 import { fr } from './format';
-import { getStyles } from './styles';
+import { getStyles, largeurDeVignette } from './styles';
 import { CroixFermer } from '../../components/CroixFermer';
 
 /** Recherche sans accent ni casse : « evier » doit trouver « Évier ». */
@@ -298,6 +299,7 @@ function TuileMeuble({
 }) {
   const teinte = useTheme();
   const styles = getStyles(teinte);
+  const { width: ecran } = useWindowDimensions();
   const leve = React.useRef(false);
   const renonce = React.useRef(false);
   const minuteur = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -422,6 +424,7 @@ function TuileMeuble({
       accessibilityHint="Toucher pour poser au centre d'une pièce, maintenir pour glisser sur le plan"
       style={[
         styles.catCard,
+        { width: largeurDeVignette(ecran) },
         enMain && styles.catCardEnMain,
         {
           transform: [
@@ -442,10 +445,10 @@ function TuileMeuble({
         qu'un texte rétréci, qui deviendrait illisible sur les plus longs ;
         la rangée étire ses vignettes à la même hauteur.
       */}
-      <Text style={styles.catName} numberOfLines={2}>
+      <Text style={styles.catName} numberOfLines={2} maxFontSizeMultiplier={1.3}>
         {item.label}
       </Text>
-      <Text style={styles.catDims}>
+      <Text style={styles.catDims} maxFontSizeMultiplier={1.3}>
         {`${fr(item.w, 2)} × ${fr(item.d, 2)}\u00A0m`}
       </Text>
     </Animated.View>
@@ -664,8 +667,10 @@ export function FurnitureSheet({
               { maxHeight: auClavier ? hauteurEcran - clavier - marges.top - 16 : hauteurEcran - 2 * Math.max(marges.top, 28) },
             ]}
             onPress={() => {}}>
-            <CroixFermer coin onFermer={onClose} />
-            <Text style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={1}>{titre}</Text>
+            <CroixFermer coin style={styles.croixDeCarte} onFermer={onClose} />
+            <Text style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+              {titre}
+            </Text>
             {!auClavier && (
               <Text style={styles.catAide}>
                 {titre !== TITRE_AJOUT && !onGlisser

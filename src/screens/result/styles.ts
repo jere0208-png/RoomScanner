@@ -13,6 +13,9 @@ import { estSombre, ombreBouton, ombreAction, radius, shadowCard, themedStyles, 
 import { fondDeCarte } from '../../components/PetiteFeuille';
 import { sousTitreDeFenetre, titreDeFenetre } from '../../components/EnTeteFenetre';
 
+/** Un tiers de la rangée du catalogue, au point près : écran − voile (28) − carte (20) − deux écarts de 8. */
+export const largeurDeVignette = (ecran: number) => Math.max(84, Math.floor(((ecran - 2 * 28 - 2 * 20 - 2 * 8) / 3) * 10) / 10);
+
 export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
     flex: 1,
@@ -1119,9 +1122,13 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: 20,
+    // Le titre à la hauteur du milieu de la croix (16 + 18).
+    paddingTop: 23,
     width: '100%',
     ...shadowCard,
   },
+  /** Le bord droit de la croix sur celui du contenu de la carte. */
+  croixDeCarte: { right: 20 },
   modalTitle: titreDeFenetre(c),
   // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
   titreSousCroix: { paddingRight: 48 },
@@ -1231,7 +1238,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alors à deux colonnes.
   */
   catCard: {
-    width: '31%',
     minWidth: 84,
     alignItems: 'center',
     backgroundColor: c.surface,
@@ -1263,12 +1269,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   catVoile: { width: '100%' },
   catAide: {
-    // La croix descend jusqu'à cette ligne : douze points d'air au moins.
-    paddingRight: 48,
-    color: c.inkFaint,
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 3,
+    ...sousTitreDeFenetre(c),
     marginBottom: 2,
   },
   catFantomeCadre: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },

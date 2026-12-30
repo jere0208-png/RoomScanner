@@ -589,13 +589,14 @@ const PHRASE_COURTE = 90;
 /**
  * LE TITRE RESTE EN HAUT, ET SA LIGNE D'EXPLICATION AVEC LUI. Un long message
  * défile, lui, avec la suite : fixe, il poussait les boutons hors de la
- * fenêtre en gros caractères.
+ * fenêtre en gros caractères. Un titre seul finit plus haut que la croix :
+ * ce qui le suit descend d'autant.
  */
 function enTeteDe(vu: { title: string; subtitle?: string } | null, style: StyleProp<ViewStyle>) {
   if (!vu) return { haut: null, message: null };
   const long = (vu.subtitle?.length ?? 0) > PHRASE_COURTE;
   return {
-    haut: <EnTeteFenetre titre={vu.title} sousTitre={long ? null : vu.subtitle} style={style} />,
+    haut: <EnTeteFenetre titre={vu.title} sousTitre={long ? null : vu.subtitle} style={[style, !vu.subtitle && { marginBottom: 18 }]} />,
     message: long ? vu.subtitle : null,
   };
 }

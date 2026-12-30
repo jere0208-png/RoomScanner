@@ -17,7 +17,7 @@ import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
-import { getStyles } from '../src/screens/result/styles';
+import { getStyles, largeurDeVignette } from '../src/screens/result/styles';
 import { light } from '../src/theme';
 
 type Boite = { width?: number | string; minWidth?: number; padding?: number; gap?: number };
@@ -28,8 +28,7 @@ const plat = (x: unknown) => (StyleSheet.flatten(x as never) ?? {}) as Boite;
 function rangee(ecran: number) {
   const place = ecran - 2 * plat(s.modalBackdrop).padding! - 2 * plat(s.modalCard).padding!;
   const c = plat(s.catCard);
-  const voulue = typeof c.width === 'string' ? (parseFloat(c.width) / 100) * place : c.width!;
-  const tuile = Math.max(c.minWidth ?? 0, voulue);
+  const tuile = Math.max(c.minWidth ?? 0, largeurDeVignette(ecran));
   const ecart = plat(s.catGrid).gap!;
   const colonnes = Math.floor((place + ecart) / (tuile + ecart));
   return { place, tuile, colonnes, vide: place - colonnes * tuile - (colonnes - 1) * ecart };
@@ -39,7 +38,9 @@ describe('la grille des meubles', () => {
   it.each([375, 390, 393, 402, 430, 440])('sur un écran de %i : trois colonnes, sans vide à droite', (ecran) => {
     const r = rangee(ecran);
     expect(r.colonnes).toBe(3);
-    expect(r.vide).toBeLessThan(r.tuile / 4);
+    // Le bord droit de la grille est celui du champ et de la croix.
+    expect(r.vide).toBeGreaterThanOrEqual(0);
+    expect(r.vide).toBeLessThan(3);
   });
 
   it.each([320, 375])('sur un écran de %i, le dessin du meuble tient dans sa vignette', (ecran) => {

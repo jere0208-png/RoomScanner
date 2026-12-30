@@ -35,7 +35,7 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
-import { PLAFOND_BARRE, useTheme } from '../theme';
+import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
@@ -286,6 +286,8 @@ export function RangeeDActions({
   children: React.ReactNode;
 }) {
   const c = useTheme();
+  // Le fond du bandeau (voir `bandeau`) : sur un autre, le fondu se voyait en sombre.
+  const fond = estSombre(c) ? c.surfaceSunken : c.surface;
   const defile = useRef<ScrollView>(null);
   const [largeur, setLargeur] = useState(0);
   const [contenu, setContenu] = useState(0);
@@ -304,9 +306,9 @@ export function RangeeDActions({
       <Svg width={FONDU} height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
           <LinearGradient id={`fondu-${cote}`} x1={cote === 'droite' ? '0' : '1'} y1="0" x2={cote === 'droite' ? '1' : '0'} y2="0">
-            <Stop offset="0" stopColor={c.surface} stopOpacity={0} />
-            <Stop offset="0.45" stopColor={c.surface} stopOpacity={0.95} />
-            <Stop offset="1" stopColor={c.surface} stopOpacity={1} />
+            <Stop offset="0" stopColor={fond} stopOpacity={0} />
+            <Stop offset="0.45" stopColor={fond} stopOpacity={0.95} />
+            <Stop offset="1" stopColor={fond} stopOpacity={1} />
           </LinearGradient>
         </Defs>
         <Rect x={0} y={0} width={FONDU} height="100%" fill={`url(#fondu-${cote})`} />
@@ -315,7 +317,7 @@ export function RangeeDActions({
         accessibilityRole="button"
         accessibilityLabel={cote === 'droite' ? 'Voir les autres gestes' : 'Revenir aux premiers gestes'}
         hitSlop={DEBORD_DOIGT}
-        style={[rangee.fleche, { backgroundColor: c.surface, borderColor: c.line }, cote === 'droite' ? rangee.flecheDroite : rangee.flecheGauche]}
+        style={[rangee.fleche, { backgroundColor: estSombre(c) ? SURFACE_BOUTON_SOMBRE : c.surface, borderColor: c.line }, cote === 'droite' ? rangee.flecheDroite : rangee.flecheGauche]}
         onPress={() => aller(cote === 'droite' ? 1 : -1)}>
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path

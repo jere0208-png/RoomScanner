@@ -75,8 +75,8 @@ it('« Dupliquer » s’en sert', () => {
   expect(nom(st().duplicateSave('a'))).toBe('Copie 2 de Maison Leroy');
 });
 
-it('« Dupliquer pour essayer une autre version » propose le même', () => {
+it('« Dupliquer le plan » propose le même', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/screens/ResultScreen.tsx'), 'utf8');
-  const bloc = src.slice(src.indexOf("label: 'Dupliquer pour essayer une autre version'"));
+  const bloc = src.slice(src.indexOf("label: 'Dupliquer le plan'"));
   expect(bloc.slice(0, bloc.indexOf('onSubmit'))).toMatch(/value: nomDeCopie\(/);
 });

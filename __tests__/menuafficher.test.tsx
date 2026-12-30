@@ -50,7 +50,7 @@ const ouvrirLeReste = (t: TestRenderer.ReactTestRenderer, suite: string) => {
   appuyer(t, 'Afficher');
   appuyer(t, suite);
 };
-const RESTE_2D = 'Grille, repères, notes, photos';
+const RESTE_2D = 'Grille, repères';
 /** L'écran tient l'ouverture du panneau : ici, une simple coquille. */
 const Coquille = ({ rendre }: { rendre: (a: boolean, s: (v: boolean) => void) => React.ReactElement }) => {
   const [a, s] = React.useState(false);
@@ -182,25 +182,40 @@ describe('le plan 2D', () => {
     expect(tuiles(t)).toEqual(['Dimensions', 'Meubles', 'Surfaces']);
   });
 
-  it('la dernière ligne du panneau ouvre le reste : grille, couleurs des ouvertures, notes, photos', () => {
+  it('la dernière ligne du panneau ouvre le reste : grille, couleurs des ouvertures', () => {
     const t = rangee2D(false);
     ouvrirLeReste(t, RESTE_2D);
     const vu = textes(t);
     expect(vu).toContain('Afficher sur le plan');
-    for (const mot of ['Grille', 'Portes et fenêtres en couleur', 'Notes', 'Photos']) {
+    for (const mot of ['Grille', 'Portes et fenêtres en couleur', 'Repères des menuiseries']) {
       expect(vu).toContain(mot);
     }
+    // Ni note, ni photo sur ce plan : leurs lignes n'apprendraient rien.
+    expect(vu).not.toContain('Notes');
+    expect(vu).not.toContain('Photos');
+    // « Repères » était le seul titre de la feuille : il ne séparait rien.
+    expect(vu).not.toContain('Repères');
     // Plus d'option « Nord » : la rose des vents ne vit plus que dans le PDF.
     expect(vu).not.toContain('Points cardinaux');
     // La grille s'allume d'un appui sur sa ligne, puis « Valider ».
     appuyer(t, 'Grille');
     appuyer(t, 'Valider');
     expect(useScanStore.getState().showGrille).toBe(true);
-    ouvrirLeReste(t, RESTE_2D);
-    // Un calque vide reste dans la liste, grisé, et dit pourquoi.
-    const notes = t.root.findAll((n) => n.props.accessibilityLabel === 'Notes' && n.props.accessibilityRole === 'switch')[0];
-    expect(notes.props.accessibilityState).toEqual({ checked: false, disabled: true });
-    expect(notes.props.accessibilityHint).toMatch(/Aucune note/);
+  });
+
+  it('la première note, la première photo amènent leur ligne', () => {
+    act(() =>
+      useScanStore.setState({
+        notes: [{ id: 'n1', text: 'Attente TV', x: 1, z: 1 }] as never,
+        photos: [{ id: 'p1', wallId: 'n', along: 1, path: 'x', at: 0 }] as never,
+      }),
+    );
+    const t = rangee2D(false);
+    ouvrirLeReste(t, 'Grille, repères, notes, photos');
+    const vu = textes(t);
+    expect(vu).toContain('Notes');
+    expect(vu).toContain('Photos');
+    act(() => useScanStore.setState({ notes: [], photos: [] }));
   });
 
   /*

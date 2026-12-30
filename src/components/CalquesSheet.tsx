@@ -43,7 +43,8 @@ export interface LigneDeCalque {
 }
 
 export interface SectionDeCalques {
-  titre: string;
+  /** Rien, quand la feuille n'a qu'une sorte de calques. */
+  titre?: string;
   lignes: LigneDeCalque[];
 }
 
@@ -131,8 +132,8 @@ export function CalquesSheet({
         {sections
           .filter((sec) => sec.lignes.length > 0)
           .map((sec) => (
-            <View key={sec.titre} style={s.section}>
-              <Text style={s.sectionTitre}>{sec.titre}</Text>
+            <View key={sec.titre ?? sec.lignes[0].cle} style={s.section}>
+              {sec.titre ? <Text style={s.sectionTitre}>{sec.titre}</Text> : null}
               <View style={s.carte}>
                 {sec.lignes.map((l, i) => {
                   const eteint = !!l.vide;

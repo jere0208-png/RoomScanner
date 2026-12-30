@@ -185,7 +185,7 @@ export function ChoixOuverture({
     {
       nature: 'window',
       mot: 'Fenêtre',
-      hint: `${cote('window')} · bas à 95 du sol`,
+      hint: `${cote('window')}, bas à 95`,
       teinte: c.sky,
       Vignette: VignetteFenetre,
     },
@@ -212,7 +212,7 @@ export function ChoixOuverture({
           <Pressable
             key={nature}
             accessibilityRole="button"
-            accessibilityLabel={`${mot}, ${hint}`}
+            accessibilityLabel={`${mot}, ${hint}${nature === 'window' ? ' du sol' : ''}`}
             style={({ pressed }) => [styles.carte, pressed && styles.cartePressee]}
             onPress={() => {
               attente.current = () => onChoisir(nature);
@@ -238,7 +238,8 @@ const getStyles = themedStyles((c: Palette) =>
       flex: 1,
       alignItems: 'center',
       paddingVertical: 14,
-      paddingHorizontal: 4,
+      // À 375, « 120 × 115, bas à 95 » tient sur sa ligne.
+      paddingHorizontal: 2,
       borderRadius: radius.md,
       backgroundColor: c.surfaceSunken,
     },

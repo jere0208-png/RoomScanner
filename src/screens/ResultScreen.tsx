@@ -97,7 +97,7 @@ import {
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { NATURES_MUR, estDevinee, libelleNature, natureDe } from '../geometry/natureMurs';
+import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { PastilleNature } from '../components/PastilleNature';
 import {
   DEFAULT_VIEW3D,
@@ -996,7 +996,7 @@ export function ResultScreen() {
   const menuDesEtages = (): ActionData => ({
     title: 'Étage',
     subtitle:
-      'Le plan, le métré et le contrôle ne montrent que le niveau choisi.',
+      'Plan, métré, contrôle : un niveau à la fois.',
     actions: [
       ...niveaux.map((n) => ({
         label: nomDuNiveau(n),
@@ -1024,8 +1024,8 @@ export function ResultScreen() {
               label: 'Recaler cet étage',
               hint:
                 (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant
-                  ? 'Glissez le plan sur le filigrane du niveau du dessous.'
-                  : 'Glissez le plan sur le filigrane du niveau du dessus.',
+                  ? 'Glissez-le sur le filigrane du dessous.'
+                  : 'Glissez-le sur le filigrane du dessus.',
               icon: 'regle' as const,
               onPress: () => {
                 setRecalage(true);
@@ -1048,7 +1048,7 @@ export function ResultScreen() {
         ? [
             {
               label: `Retirer « ${nomDuNiveau(niveauCourant)} »`,
-              hint: 'Ses murs, ses pièces, ses meubles et son appareillage.',
+              hint: 'Murs, pièces, meubles et appareillage.',
               icon: 'supprimer' as const,
               danger: true,
               onPress: () => {
@@ -1079,7 +1079,7 @@ export function ResultScreen() {
         : []),
       {
         label: 'Scanner un étage de plus',
-        hint: 'Montez, relevez : il s’ajoute à ce dossier, au-dessus.',
+        hint: 'Il s’ajoute à ce dossier, au-dessus.',
         icon: 'regle' as const,
         onPress: () => {
           // Au-dessus du plus haut : on monte, on ne creuse pas. Le
@@ -1443,7 +1443,7 @@ export function ResultScreen() {
           ? [
               {
                 label: 'Voir le tableau fini',
-                hint: 'Son rendu réaliste, une étiquette sous chaque disjoncteur.',
+                hint: 'Une étiquette sous chaque disjoncteur.',
                 icon: 'tableau' as const,
                 onPress: () => setTableauFini(true),
               },
@@ -1451,7 +1451,7 @@ export function ResultScreen() {
           : []),
         {
           label: 'Modifier',
-          hint: 'Passe en édition et ouvre son mur : liens, cotes, hauteur.',
+          hint: 'Ouvre son mur : liens, cotes, hauteur.',
           icon: 'regle' as const,
           onPress: () => {
             setEditMode(true);
@@ -1799,8 +1799,8 @@ export function ResultScreen() {
         subtitle: corriger
           ? 'Le dernier coin glisse dans l’axe du mur.'
           : t.coins.length === 1
-            ? 'Il part vers la droite du plan ; tournez-le ensuite au doigt si besoin.'
-            : 'À l’équerre du précédent, dans le sens du tour.',
+            ? 'Il part vers la droite ; tournez-le au doigt.'
+            : 'À l’équerre du précédent, il fait le tour.',
         // Corriger part de ce qui est tracé : la longueur du mur, qu'il
         // fallait sinon se rappeler. Le mur suivant, lui, n'en a pas encore.
         value: corriger ? fr(Math.hypot(bout.x - avant.x, bout.z - avant.z) - nu(avant, bout), 2) : '',
@@ -2582,7 +2582,7 @@ export function ResultScreen() {
       setMenu({
         // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
         title: `Où poser « ${item.label} » ?`,
-        subtitle: `Le meuble se pose au centre de la pièce choisie.${tropPetit}`,
+        subtitle: `Il se pose au centre de la pièce.${tropPetit}`,
         actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
           label: nomDe(p),
           hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
@@ -2661,7 +2661,7 @@ export function ResultScreen() {
       subtitle:
         quoi === 'largeur'
           ? 'Elle se retaille autour de son axe.'
-          : 'Le bas de la fenêtre ne bouge pas : c’est le haut qui suit.',
+          : 'Le bas ne bouge pas : le haut suit.',
       value: actuel.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -2703,7 +2703,7 @@ export function ResultScreen() {
         des artisans, garde sa voix de pro.
       */
       title: 'Bas de fenêtre (allège)',
-      subtitle: 'Du sol au bas de la fenêtre — la cote d’une prise dessous.',
+      subtitle: 'Du sol au bas de la fenêtre.',
       /* Depuis le SOL DU MUR, pas depuis le zéro du repère : ARKit place
          son origine à hauteur de main, et la cote lue au bandeau ne
          correspondait alors à rien de ce qu'on mesure sur place. */
@@ -3497,7 +3497,6 @@ export function ResultScreen() {
     const autres = rooms.filter((r) => r.id !== roomId).length;
     setMenu({
       title: piece?.name || 'Pièce sans nom',
-      subtitle: 'Ce qu’on peut faire de cette pièce.',
       actions: [
         /*
           LA FICHE, SANS PASSER PAR L'ÉDITION — correctif de l'audit : elle
@@ -3572,13 +3571,13 @@ export function ResultScreen() {
           ? [
               {
                 label: 'Copier l’équipement vers…',
-                hint: 'Les mêmes appareils, sur les murs qui regardent dans le même sens.',
+                hint: 'Mêmes appareils, mêmes orientations.',
                 icon: 'dupliquer' as const,
                 onPress: () => {
                   const niveau = rooms.find((x) => x.id === roomId)?.niveau ?? 0;
                   setMenu({
                     title: 'Copier l’équipement vers…',
-                    subtitle: 'Appareils muraux et plafond. Ce que la pièce a déjà reste en place.',
+                    subtitle: 'Ce que la pièce a déjà reste en place.',
                     actions: rooms
                       .filter((r) => r.id !== roomId && (r.niveau ?? 0) === niveau)
                       .map((r) => ({
@@ -3616,7 +3615,7 @@ export function ResultScreen() {
           ? [
               {
                 label: 'Retirer l’appareillage de la pièce',
-                hint: 'Appareils muraux et plafond. Les murs et les meubles restent.',
+                hint: 'Les murs et les meubles restent.',
                 icon: 'supprimer' as const,
                 danger: true,
                 onPress: () => {
@@ -3744,8 +3743,7 @@ export function ResultScreen() {
         setMenu({
           title: plusieurs ? 'Et le reste du niveau ?' : 'Et le reste du logement ?',
           subtitle:
-            'Une retombée de poutre ou une sous-pente se règle ensuite, ' +
-            'mur par mur.',
+            'Une sous-pente se règle ensuite, mur par mur.',
           actions: [
             {
               label: plusieurs
@@ -3820,8 +3818,8 @@ export function ResultScreen() {
     setPrompt({
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
       subtitle: auNu
-        ? 'De mur à mur, au mètre. Le coin haut-gauche ne bouge pas : la pièce s’étend vers la droite et vers le bas.'
-        : 'Le coin haut-gauche ne bouge pas : la pièce s’étend vers la droite et vers le bas.',
+        ? 'De mur à mur. Le coin haut-gauche reste.'
+        : 'Le coin haut-gauche ne bouge pas.',
       value: enX.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -3870,7 +3868,7 @@ export function ResultScreen() {
     setMenu({
       title: 'Fusionner avec…',
       subtitle:
-        'Les deux pièces n’en feront plus qu’une ; la cloison reste dessinée.',
+        'La cloison reste dessinée.',
       actions: voisinesDe(targetRoom.id)
         .slice(0, 6)
         .map((r) => ({
@@ -4020,6 +4018,15 @@ export function ResultScreen() {
    * plan reste dégagé. Au passage, plus de clavier qui remonte par-dessus
    * la barre : c'était le défaut qui l'avait déjà fait déménager une fois.
    */
+  /** Où est ce bout du mur À L'ÉCRAN — le plan se tourne au doigt. */
+  const coteDuBout = (w: { a: Pt; b: Pt }, bout: 'a' | 'b') => {
+    const [p, q] = bout === 'a' ? [w.a, w.b] : [w.b, w.a];
+    const cs = Math.cos(vuePlanRef.current.rot);
+    const sn = Math.sin(vuePlanRef.current.rot);
+    const x = (p.x - q.x) * cs - (p.z - q.z) * sn;
+    const y = (p.x - q.x) * sn + (p.z - q.z) * cs;
+    return Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'de gauche' : 'de droite') : y < 0 ? 'du haut' : 'du bas';
+  };
   const promptLength = (wallId: string) => {
     const w = walls.find((x) => x.id === wallId);
     if (!w) return;
@@ -4037,11 +4044,14 @@ export function ResultScreen() {
     const traitSurLaFace = w.type === 'wall' && !w.auNu && !w.deuxFaces;
     const auNuDUnePiece = parts.some((p) => !!p.surface?.nu && p.walls.some((x) => x.id === w.id));
     const interieure = auNu || traitSurLaFace || auNuDUnePiece;
+    // Le bout que `setWallLength` laisse en place, nommé où on le voit.
+    const couche = Math.abs(w.b.x - w.a.x) >= Math.abs(w.b.z - w.a.z);
+    const reste = coteDuBout(w, (couche ? w.a.x > w.b.x : w.a.z > w.b.z) ? 'b' : 'a');
     setPrompt({
       title: 'Longueur du mur',
       subtitle: interieure
-        ? 'Cote intérieure, de nu à nu. Le bout de gauche (ou du haut) reste ; le mur d’en bout se décale, d’équerre.'
-        : 'Cote à l’axe du mur. Le bout de gauche (ou du haut) reste ; le mur d’en bout se décale, d’équerre.',
+        ? `Cote intérieure : le bout ${reste} reste.`
+        : `Cote à l’axe : le bout ${reste} reste.`,
       value: cote.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -4101,7 +4111,7 @@ export function ResultScreen() {
     setPrompt({
       title: 'Hauteur du mur',
       subtitle:
-        'Ce mur seul — retombée, sous-pente, muret. Le sol ne bouge pas, ce qui est accroché dessus redescend avec lui.',
+        'Ce mur seul : ce qui y est posé suit.',
       value: w.height.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -4952,7 +4962,7 @@ export function ResultScreen() {
                     onPress: () =>
                       setMenu({
                         title: 'Ajouter un niveau',
-                        subtitle: 'Un seul dossier : un plan, un métré, une liste du matériel. Les onglets passent de l’un à l’autre.',
+                        subtitle: 'Un seul dossier, un onglet par niveau.',
                         actions: [
                           ...(scanPossible
                             ? [
@@ -5107,7 +5117,7 @@ export function ResultScreen() {
                       actuelle telle qu'elle est, puis on ouvre sa copie.
                     */
                     section: 'Version',
-                    label: 'Dupliquer pour essayer une autre version',
+                    label: 'Dupliquer le plan',
                     icon: 'dupliquer' as const,
                     hint: 'Le plan actuel reste intact.',
                     /*
@@ -5237,7 +5247,7 @@ export function ResultScreen() {
             style={styles.nomDuPlan}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.85}
+            minimumFontScale={0.75}
             maxFontSizeMultiplier={PLAFOND_BARRE}>
             {scanName}
           </Text>
@@ -5566,8 +5576,7 @@ export function ResultScreen() {
                 setPrompt({
                   title: 'Note sur le plan',
                   subtitle:
-                    'Ce qu’on écrivait au crayon dans la marge : « colonne ' +
-                    'montante », « attente TV à confirmer ».',
+                    'Par exemple : « attente TV à confirmer ».',
                   value: '',
                   okLabel: 'Écrire',
                   onSubmit: (t) => {
@@ -5640,7 +5649,7 @@ export function ResultScreen() {
                 const enRetrait = (titre: string, defaut: number) =>
                   setPrompt({
                     title: titre,
-                    subtitle: 'La distance entre le ruban et la face des murs, en centimètres.',
+                    subtitle: 'Du ruban à la face des murs.',
                     value: String(defaut),
                     unit: 'cm',
                     numeric: true,
@@ -5708,7 +5717,7 @@ export function ResultScreen() {
                       : []),
                     {
                       label: 'Le long du mur le plus proche',
-                      hint: 'Du point touché : boîte à rideaux, tête de lit',
+                      hint: 'Au point touché : rideaux, tête de lit',
                       node: icone,
                       onPress: () => poserRuban(rubanLeLongDuMur(contour, at, 0.05), false),
                     },
@@ -5837,9 +5846,9 @@ export function ResultScreen() {
                               ? 'Ajouter une commande'
                               : 'Relier à une commande',
                           hint:
-                            'Touchez ensuite l’interrupteur qui l’allume. ' +
-                            'Deux commandes pour un point, c’est un ' +
-                            'va-et-vient.',
+                            liees.length > 0
+                              ? 'Une seconde commande fait un va-et-vient.'
+                              : 'Touchez ensuite l’interrupteur qui l’allume.',
                           icon: 'fusionner' as const,
                           onPress: () => {
                             seulGeste('lien');
@@ -6310,7 +6319,7 @@ export function ResultScreen() {
                   {depasse ? (
                     <View
                       accessibilityRole="text"
-                      accessibilityLabel={`Dépasse de ${Math.round(depasse.depasse * 100)} cm`}
+                      accessibilityLabel={`Dépasse de ${Math.round(depasse.depasse * 100)}\u00A0cm`}
                       style={[styles.puceDuMeuble, { borderColor: teinte.danger }]}>
                       <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
                         {`Dépasse de ${Math.round(depasse.depasse * 100)} cm`}
@@ -6403,7 +6412,7 @@ export function ResultScreen() {
                           };
                           setMenu({
                             title: 'Contre quel mur ?',
-                            subtitle: 'Le caisson s’y recolle de nu à nu, avec sa profondeur et sa retombée.',
+                            subtitle: 'Sa profondeur et sa retombée ne changent pas.',
                             actions: murs.map((w) => ({
                               label: `Mur ${ou(w)} · ${segLength(w).toFixed(2).replace('.', ',')} m`,
                               onPress: () => {
@@ -6483,7 +6492,7 @@ export function ResultScreen() {
                     const cm = (e: { ecart: number | null }) => Math.max(0, Math.round((e.ecart ?? 0) * 100));
                     setMenu({
                       title: 'Placer le meuble',
-                      subtitle: 'Choisissez un côté, puis tapez sa distance au mur ou au meuble d’en face.',
+                      subtitle: 'Choisissez un côté, puis sa distance.',
                       actions: ecarts.map((e) => ({
                         label: `${cote(e.dir)} · ${cm(e)} cm ${e.vers ? `(${e.vers})` : 'du mur'}`,
                         icon: 'regle' as const,
@@ -6491,8 +6500,8 @@ export function ResultScreen() {
                           setPrompt({
                             title: `${cote(e.dir)} : distance ${e.vers ? `au meuble (${e.vers})` : 'au mur'}`,
                             subtitle: e.vers
-                              ? 'Du bord du meuble au meuble d’en face. Zéro : contre lui.'
-                              : 'Du bord du meuble au nu du mur. Zéro : contre le mur.',
+                              ? 'Zéro : contre ce meuble.'
+                              : 'Zéro : contre le mur.',
                             value: String(cm(e)),
                             unit: 'cm',
                             numeric: true,
@@ -6569,7 +6578,7 @@ export function ResultScreen() {
             onEpaisseur={() =>
               setMenu({
                 title: 'Épaisseur des murs à venir',
-                subtitle: 'Les coins posés sont les coins intérieurs de la pièce : les murs s’épaississent vers l’extérieur.',
+                subtitle: 'Les murs s’épaississent vers l’extérieur.',
                 actions: EPAISSEURS.map((e) => ({
                   label: motDEpaisseur(e.m),
                   onPress: () => setTrace((t) => (t ? { ...t, epaisseur: e.m } : t)),
@@ -7131,6 +7140,7 @@ export function ResultScreen() {
                       // Icône seule à l'écran : ce mot-ci est celui
                       // que VoiceOver prononce.
                       label: 'Bas de fenêtre (allège)',
+                      mot: 'Allège',
                       icone: SOLAIRES.allege,
                       sansMot: true,
                       ghost: true,
@@ -7356,8 +7366,8 @@ export function ResultScreen() {
             )} m`}
             note={`${(() => {
               const n = natureDe(selectedWall);
-              return n ? `${libelleNature(n).toLowerCase()}${estDevinee(selectedWall) ? ' (devinée)' : ''}` : 'mur';
-            })()} · ${Math.round(epaisseurDe(selectedWall) * 100)} cm d’épaisseur`}
+              return n ? `${natureCourte(n)}${estDevinee(selectedWall) ? ' (devinée)' : ''}` : 'mur';
+            })()} · ${Math.round(epaisseurDe(selectedWall) * 100)} cm`}
             onFermer={fermerLaCarte}
             actions={[
               /*
@@ -7458,7 +7468,7 @@ export function ResultScreen() {
                   const actuelle = epaisseurDe(selectedWall);
                   setMenu({
                     title: 'Épaisseur du mur',
-                    subtitle: 'Le mur garde son axe : il s’épaissit des deux côtés.',
+                    subtitle: 'Le mur s’épaissit des deux côtés.',
                     actions: EPAISSEURS.map((ep) => ({
                       label: `${ep.mot} · ${Math.round(ep.m * 100)} cm`,
                       hint: Math.abs(ep.m - actuelle) < 1e-6 ? 'Épaisseur actuelle' : undefined,
@@ -7487,8 +7497,8 @@ export function ResultScreen() {
                   setMenu({
                     title: 'Nature du mur',
                     subtitle: devinee
-                      ? 'Devinée d’après son épaisseur ou sa place en façade : touchez la bonne pour la confirmer.'
-                      : 'Le plan et le PDF le dessinent comme un plan d’architecte, avec sa légende.',
+                      ? 'Devinée : touchez la bonne pour confirmer.'
+                      : 'Change le dessin du plan et du PDF.',
                     actions: [
                       ...NATURES_MUR.map((n) => ({
                         label: n.libelle,
@@ -7502,7 +7512,8 @@ export function ResultScreen() {
                       ...(actuelle
                         ? [{
                             label: 'Non précisée',
-                            hint: 'Le mur redevient comme relevé, en noir, sans légende.',
+                            icon: 'revenir' as const,
+                            hint: 'Le mur redevient noir.',
                             onPress: () => {
                               useScanStore.getState().setNatureMur(id, null);
                               haptic('leger');
@@ -7518,7 +7529,8 @@ export function ResultScreen() {
                       */
                       {
                         label: 'Deviner pour tout le plan',
-                        hint: 'D’après l’épaisseur de chaque mur et les façades. Vos choix sont gardés.',
+                        icon: 'redetecter' as const,
+                        hint: 'D’après l’épaisseur. Vos choix restent.',
                         onPress: () => {
                           const n = useScanStore.getState().devinerLesNaturesDuPlan();
                           haptic(n > 0 ? 'succes' : 'leger');
@@ -7555,7 +7567,7 @@ export function ResultScreen() {
                   const demander = (signe: 1 | -1, titre: string) =>
                     setPrompt({
                       title: titre,
-                      subtitle: 'En centimètres. Le mur reste parallèle, ses voisins s’étirent.',
+                      subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
                       numeric: true,
@@ -7570,7 +7582,7 @@ export function ResultScreen() {
                     });
                   setMenu({
                     title: 'Décaler le mur',
-                    subtitle: 'Il garde sa longueur et son angle ; les murs qui le tiennent suivent.',
+                    subtitle: 'Les murs qui le tiennent suivent.',
                     actions: [
                       {
                         label: 'Vers l’extérieur de la pièce',
@@ -7623,7 +7635,7 @@ export function ResultScreen() {
                   } else {
                     setMenu({
                       title: 'Peindre quel côté ?',
-                      subtitle: 'Seule la face qui regarde cette pièce prend la teinte.',
+                      subtitle: 'Seule la face côté pièce prend la teinte.',
                       actions: cotes.map((p2) => ({
                         label: `Côté ${nomDe(p2.roomId)}`,
                         icon: 'rouleau' as const,
@@ -7666,7 +7678,7 @@ export function ResultScreen() {
                   } else {
                     setMenu({
                       title: 'Caisson de quel côté ?',
-                      subtitle: 'Il se pose contre ce mur, sous le plafond de la pièce choisie.',
+                      subtitle: 'Contre ce mur, sous le plafond de la pièce.',
                       actions: cotes.map((p2) => ({
                         label: `Côté ${nomDe(p2.roomId)}`,
                         icon: 'coffre' as const,
@@ -7714,7 +7726,7 @@ export function ResultScreen() {
                   const L = segLength(selectedWall);
                   setPrompt({
                     title: 'Couper le mur',
-                    subtitle: `Il fait ${fr(L, 2)} m. Longueur du premier pan, depuis son début : la moitié coupe au milieu.`,
+                    subtitle: `Depuis le bout ${coteDuBout(selectedWall, 'a')}, sur ${fr(L, 2)} m.`,
                     value: fr(L / 2, 2),
                     unit: 'm',
                     numeric: true,
