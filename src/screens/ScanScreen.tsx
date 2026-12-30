@@ -652,7 +652,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  panneTitre: { color: '#F4F6FA', fontSize: 17, fontWeight: '700' },
+  panneTitre: { color: '#F4F6FA', fontSize: 17, fontWeight: '700', textAlign: 'center' },
   panneTexte: {
     color: '#C6CDD8',
     fontSize: 14,
@@ -661,13 +661,15 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   panneBouton: {
     marginTop: 8,
-    paddingVertical: 11,
+    paddingVertical: 12.5,
+    minHeight: 44,
     paddingHorizontal: 22,
     borderRadius: 12,
     backgroundColor: '#F4F6FA',
   },
-  // En très grands caractères, ils passent l'un sous l'autre au lieu de déborder.
-  panneBoutons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  // En très grands caractères, ils passent l'un sous l'autre au lieu de déborder :
+  // à l'envers, « Recommencer » reste au-dessus de « Quitter ».
+  panneBoutons: { flexDirection: 'row', flexWrap: 'wrap-reverse', justifyContent: 'center', gap: 10 },
   panneBoutonDiscret: { backgroundColor: 'rgba(244,246,250,0.14)' },
   panneBoutonTexteDiscret: { color: '#F4F6FA' },
   panneBoutonTexte: { color: '#0B0D12', fontSize: 15, fontWeight: '700' },
