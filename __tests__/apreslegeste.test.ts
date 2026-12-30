@@ -17,7 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async (k: string) => void mockDisque.delete(k)),
 }));
 import { interiorSide, pieceDuCote, wallFace } from '../src/geometry/electrical';
-import { niveauDe, pointOnSeg, roomParts, segLength, wallQuads, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { cadreDuTrace, niveauDe, pointOnSeg, roomParts, segLength, wallQuads, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
 import { lireLeGeste } from '../src/geometry/traceMurs';
 import { mursConfondus } from '../src/geometry/apresLeGeste';
@@ -547,5 +547,53 @@ describe('ce que le juge de la stabilité a trouvé', () => {
     st().tournerNiveau(0, -Math.PI / 2);
     st().resizeRoom(st().rooms[0].id, 7, 3);
     expect(st().objects[0].roomId).toBe(st().rooms[0].id);
+  });
+
+  /** Un contour en L tracé par-dessus la cloison qui le coupe en deux. */
+  const contourEnL = [{ x: 0, z: 0 }, { x: 3, z: 0 }, { x: 3, z: 3 }, { x: 5, z: 3 }, { x: 5, z: 7 }, { x: 0, z: 7 }];
+  const enLCloisonDabord = () => {
+    st().reset();
+    st().commencerAuClavier();
+    st().poserLeTrace([{ x: 0, z: 3 }, { x: 3, z: 3 }], { ferme: false, accroche: false });
+    st().poserLeTrace(contourEnL, { ferme: true, accroche: false });
+  };
+
+  it('le contour en L tracé après sa cloison : deux pièces, deux numéros', () => {
+    enLCloisonDabord();
+    const ids = st().rooms.map((r) => r.id);
+    expect(ids.length).toBe(2);
+    expect(new Set(ids).size).toBe(2);
+    st().removeRoom(ids[0]);
+    expect(st().rooms.map((r) => r.id)).toEqual([ids[1]]);
+  });
+
+  it('un plan enregistré avec deux fois le même numéro se répare à l’ouverture', () => {
+    enLCloisonDabord();
+    const [une, autre] = st().rooms;
+    const la = roomParts(st().walls, st().rooms).find((p) => p.roomId === autre.id)!.labelAt;
+    useScanStore.setState({
+      rooms: [une, { ...autre, id: une.id }],
+      objects: [{ id: 'm', category: 'table', width: 0.8, depth: 0.8, height: 0.75, roomId: une.id, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, la.x, 0.4, la.z, 1] }] as never,
+    });
+    st().saveAsCopy('Doublon');
+    const garde = st().saves.find((x) => x.name === 'Doublon')!;
+    st().reset();
+    st().openSave(garde.id);
+    const ids = st().rooms.map((r) => r.id);
+    expect(ids.length).toBe(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(st().objects[0].roomId).toBe(ids[1]);
+  });
+
+  it('une cloison en biais ne donne pas son sens au contour ; un plan tourné et un relevé gardent le leur', () => {
+    const biais = mur('b', 0, 0, 2, 0.8, { auNu: true });
+    const carre = [mur('n', 0, 0, 4, 0), mur('e', 4, 0, 4, 3), mur('s', 4, 3, 0, 3), mur('o', 0, 3, 0, 0)];
+    const dessine = carre.map((w) => ({ ...w, auNu: true }));
+    const tourne = (p: Pt) => ({ x: p.x * Math.cos(0.3) - p.z * Math.sin(0.3), z: p.x * Math.sin(0.3) + p.z * Math.cos(0.3) });
+    const enBiais = (ws: WallSeg[]) => ws.map((w) => ({ ...w, a: tourne(w.a), b: tourne(w.b) }));
+    expect(cadreDuTrace([biais])).toBe(0);
+    expect(cadreDuTrace([...dessine, biais])).toBeCloseTo(0, 6);
+    expect(cadreDuTrace(enBiais(dessine))).toBeCloseTo(0.3, 6);
+    expect(cadreDuTrace(enBiais(carre))).toBeCloseTo(0.3, 6);
   });
 });

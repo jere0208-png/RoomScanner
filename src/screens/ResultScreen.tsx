@@ -123,6 +123,7 @@ import {
   epaisseurDe,
   type PoseDeMur,
   type SaisieMurNeuf,
+  cadreDuTrace,
   planFrameAngle,
   WALL_T,
   filtrerAuNiveau,
@@ -1782,7 +1783,7 @@ export function ResultScreen() {
   const taperUneCote = useCallback(() => {
     const t = traceRef.current;
     if (!t || t.coins.length === 0) return;
-    const cadre = planFrameAngle(useScanStore.getState().walls);
+    const cadre = cadreDuTrace(useScanStore.getState().walls);
     const bout = t.coins[t.coins.length - 1];
     const avant = t.coins[t.coins.length - 2] ?? bout;
     // Parti d'un mur du plan : la cote tapée se lit depuis sa face.

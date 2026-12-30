@@ -5550,6 +5550,32 @@ export function planFrameAngle(walls: WallSeg[]): number {
   return vote((a) => ecartA(a, t2) < Math.PI / 180) ?? t2;
 }
 
+/**
+ * LE CADRE DU DOIGT QUI TRACE — relecture de la 3D : une première cloison en
+ * biais servait de trame au contour tracé ensuite, et la moitié des façades
+ * sortait penchée de 5°. Sur un plan dessiné, une trame, c'est DEUX directions
+ * d'équerre ; un biais seul n'en est pas une, et la feuille reste le cadre.
+ * Un relevé garde la trame de ses murs.
+ */
+export function cadreDuTrace(walls: WallSeg[]): number {
+  const murs = walls.filter((w) => w.type === 'wall' && !w.angleVoulu && segLength(w) >= 0.2);
+  if (!estDessine(murs)) return planFrameAngle(walls);
+  const angle = (w: WallSeg) => Math.atan2(w.b.z - w.a.z, w.b.x - w.a.x);
+  /** Les murs à moins de 2° de la trame `t` ou de son équerre ; rien si l'une des deux manque. */
+  const dEquerre = (t: number): WallSeg[] => {
+    const le = (dir: number) => murs.filter((w) => Math.abs(Math.sin(angle(w) - dir)) < Math.sin((2 * Math.PI) / 180));
+    const [un, deux] = [le(t), le(t + Math.PI / 2)];
+    return un.length > 0 && deux.length > 0 ? [...un, ...deux] : [];
+  };
+  const longueur = (ws: WallSeg[]) => ws.reduce((s, w) => s + segLength(w), 0);
+  let mieux = dEquerre(0);
+  for (const w of murs) {
+    const ws = dEquerre(angle(w));
+    if (longueur(ws) > longueur(mieux) + 1e-6) mieux = ws;
+  }
+  return mieux.length > 0 ? planFrameAngle(mieux) : 0;
+}
+
 /** Union-find minimal sur des clés de nœud. */
 function makeUnion() {
   const parent = new Map<string, string>();

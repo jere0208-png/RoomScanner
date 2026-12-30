@@ -21,7 +21,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
-import { planFrameAngle, pointOnSeg, roomParts, type Pt } from '../src/geometry/floorplan';
+import { cadreDuTrace, pointOnSeg, roomParts, type Pt } from '../src/geometry/floorplan';
 import { boutTenu, lireLeGeste, MUR_TIRE_MIN_PX, suitLeMur, viser, type Accroche } from '../src/geometry/traceMurs';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
@@ -129,7 +129,7 @@ const jouer = (pts: Px[]) => {
     walls: st().walls,
     parMetre: PAR_METRE,
     aimant: true,
-    cadre: planFrameAngle(st().walls),
+    cadre: cadreDuTrace(st().walls),
   });
   if (lu.rien) return;
   let { coins, accroches } = t;

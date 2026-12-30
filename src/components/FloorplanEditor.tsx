@@ -46,6 +46,7 @@ import {
   toFootprint,
   trousDuRelevé,
   northScreenAngle,
+  cadreDuTrace,
   planFrameAngle,
   wallQuads,
   wallRuns,
@@ -5698,7 +5699,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 walls={walls}
                 coins={traceMurs.coins}
                 aimant={traceMurs.aimant}
-                cadre={planFrameAngle(walls)}
+                cadre={cadreDuTrace(walls)}
                 epaisseur={traceMurs.epaisseur}
                 versCadre={pointDuCadre}
                 onCoin={(v, depart) => onTraceCoin?.(v, depart)}

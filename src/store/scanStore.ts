@@ -1766,6 +1766,41 @@ function migrateSave(entree: SavedScan): SavedScan {
     };
   }
   /*
+    DEUX PIÈCES SOUS LE MÊME NUMÉRO — un tour en U ou en L tracé par-dessus une
+    cloison en laissait, le 30/12/2026 : nommer l'une nommait l'autre, la
+    retirer retirait les deux. La seconde reprend un numéro à elle, avec ce
+    qu'elle contient.
+  */
+  if (new Set(s.rooms.map((r) => r.id)).size < s.rooms.length) {
+    const vus = new Set<string>();
+    const pris = new Set(s.rooms.map((r) => r.id));
+    const neuves = new Set<string>();
+    const rooms = s.rooms.map((r) => {
+      if (!vus.has(r.id)) {
+        vus.add(r.id);
+        return r;
+      }
+      let k = 1;
+      const nom = () => (niveauDe(r) === NIVEAU_RDC ? `room-${k}` : `room-${niveauDe(r)}-${k}`);
+      while (pris.has(nom())) k++;
+      const id = nom();
+      pris.add(id);
+      neuves.add(id);
+      return { ...r, id };
+    });
+    const contours = roomParts(s.walls, rooms).filter((p) => neuves.has(p.roomId) && p.surface);
+    const chez = <T extends { roomId?: string }>(x: T, q: Pt): T => {
+      const p = contours.find((c) => vus.has(x.roomId ?? '') && pointInPolygon(q, c.surface!.pts));
+      return p ? { ...x, roomId: p.roomId } : x;
+    };
+    s = {
+      ...s,
+      rooms,
+      objects: s.objects.map((o) => chez(o, { x: o.transform[12], z: o.transform[14] })),
+      ...(s.ceiling ? { ceiling: s.ceiling.map((x) => chez(x, x.at)) } : {}),
+    };
+  }
+  /*
     ESTAMPILLÉ, IL NE SE MIGRE PLUS — un plan qui ne portait pas la version
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
@@ -5060,8 +5095,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const portes = new Set(st.rooms.map((r) => r.id));
     liens.forEach((l, i) => {
       // À l'étage, seulement un numéro qui porte le niveau.
-      if (l && !ids.includes(l.roomId) && (n === NIVEAU_RDC || l.roomId.startsWith(`room-${n}-`))) ids[i] = l.roomId;
-      else {
+      if (l && !ids.includes(l.roomId) && (n === NIVEAU_RDC || l.roomId.startsWith(`room-${n}-`))) {
+        ids[i] = l.roomId;
+        // Un plan sans pièce déclarée en a une implicite (`room-1`), absente de
+        // `st.rooms` : le tour tracé par-dessus une cloison donnait ce numéro
+        // à ses deux moitiés, et retirer l'une retirait l'autre.
+        portes.add(l.roomId);
+      } else {
         let k = 1;
         const nom = () => (n === NIVEAU_RDC ? `room-${k}` : `room-${n}-${k}`);
         while (portes.has(nom())) k++;

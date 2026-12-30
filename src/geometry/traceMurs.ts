@@ -219,7 +219,7 @@ export function suitLeMur(pose: Pt, doigt: Pt, mur: WallSeg, parMetre: number): 
  * `brut` : le point sous le réticule ; `coins` : le tracé en cours ;
  * `walls` : les murs du niveau ; `rayon` : la portée de l'aimant en mètres
  * (`PORTEE_AIMANT_PX` / échelle) ; `cadre` : l'orientation du logement
- * (`planFrameAngle`), pour que « droit » veuille dire droit par rapport à
+ * (`cadreDuTrace`), pour que « droit » veuille dire droit par rapport à
  * lui et pas à l'écran ; `elan` : la course du doigt, quand il tire un mur ;
  * `epaisseur` : celle du mur à venir, pour compter de nu à nu.
  */
