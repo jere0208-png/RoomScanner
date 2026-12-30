@@ -404,5 +404,7 @@ Une planche à 200 % montrée sans légende a fait croire au patron que tout ét
 30/12, le logement (spécialiste). Relevé du patron : « Tu n'as pas pensé à tout : les plinthes ». Elles viennent seules en 3D et en visite, avec le sol sous les portes, la barre de seuil,
 la crédence, la faïence de douche et de baignoire. Garage, balcon et buanderie n'ont plus de parquet. Rien en 2D ni dans les documents, sauf ce parquet retiré. Rien en Swift.
 Coût mesuré, 30 pièces : bâti 4 624 → 5 212 triangles, cuisson du jour +7 % de points. Inventaire complet : `logement.md`.
+Relecture de fluidité, refusé puis corrigé : le sol sous les portes était posé en double (30 pièces : 89 → 137 lots de dessin en 3D, 40 → 98 sans meubles) et la faïence refaisait
+toutes les arêtes à chaque douche déplacée (8 → 165 ms). Lots revenus exactement à avant, arêtes gardées. Leçon : compter les LOTS DE DESSIN, pas seulement les triangles.
 Pourquoi personne ne l'avait vu : chacun jugeait ce qui est dessiné, personne ne dressait la liste de ce qui devrait l'être.
 Les trois suivantes : garde-corps du balcon (accord du patron) ; appui de fenêtre dehors ; volets au choix de la fenêtre.

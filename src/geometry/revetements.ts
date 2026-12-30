@@ -36,8 +36,9 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[]; teinte
   /** Un panneau sur une face de mur, percé de ses baies. */
   const panneau = (nu: Nu, [t0, t1]: Intervalle, y0: number, y1: number, baies: { t: Intervalle; y0: number; y1: number }[]) => {
     const u = { x: (nu.q.x - nu.p.x) / nu.L, z: (nu.q.z - nu.p.z) / nu.L };
+    // `plinthe` : sans arêtes à elle. Sinon, déplacer une douche referait celles de tout le bâti.
     const poser = (pts: P3[], normal: P3) =>
-      faces.push({ pts, fill: o.teinte, stroke: null, shade: true, normal, wallId: nu.wallId, roomSide: { x: nu.n.x, y: 0, z: nu.n.z } });
+      faces.push({ pts, fill: o.teinte, stroke: null, shade: true, normal, plinthe: true, wallId: nu.wallId, roomSide: { x: nu.n.x, y: 0, z: nu.n.z } });
     const en = (t: number, y: number, d: number): P3 => ({ ...avance(entre(nu.p, nu.q, t), nu.n, d), y });
     const bords = [t0, t1, ...baies.flatMap((b) => b.t)].filter((t) => t >= t0 && t <= t1).sort((a, b) => a - b);
     for (let i = 1; i < bords.length; i++) {

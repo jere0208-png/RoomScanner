@@ -20,6 +20,8 @@ export interface SolDePiece {
   teinte: string;
   matiere?: 'parquet' | 'carrelage';
   sens: 'x' | 'z';
+  /** La pièce n'est pas dans la scène (« Décorer » n'en montre qu'une) : son sol n'y est pas, sa part de la porte si. */
+  absente?: boolean;
 }
 
 /** Une barre de quatre centimètres, à peine bombée. */
@@ -56,7 +58,21 @@ export function pasDePorte(baie: { a1: Pt; b1: Pt; b2: Pt; a2: Pt }, sols: SolDe
     sensLattes: s.sens,
     roomId: s.roomId,
   });
-  const faces = [sol([a1, b1, mb, ma], un), sol([ma, mb, b2, a2], deux)];
+  /*
+    LE SOL D'UNE PIÈCE VA PRESQUE TOUJOURS JUSQU'À L'AXE DU MUR : rien à poser
+    par-dessus. Relevé de fluidité : chaque moitié posée en double coûtait une
+    matière et un lot de dessin, et n'avait pas le reflet des fenêtres. Seules
+    deux pièces relevées à distance l'une de l'autre gardent les leurs.
+  */
+  const deja = (q: Pt[], s: SolDePiece) => {
+    if (s.absente) return false;
+    const c = q.reduce((o, p) => ({ x: o.x + p.x / 4, z: o.z + p.z / 4 }), { x: 0, z: 0 });
+    // Deux centièmes en retrait : un coin posé sur le contour n'est ni dedans ni dehors.
+    return q.every((p) => pointInPolygon({ x: c.x + (p.x - c.x) * 0.98, z: c.z + (p.z - c.z) * 0.98 }, s.contour));
+  };
+  const faces = ([[[a1, b1, mb, ma], un], [[ma, mb, b2, a2], deux]] as [Pt[], SolDePiece][])
+    .filter(([q, s]) => !deja(q, s))
+    .map(([q, s]) => sol(q, s));
   const pareils = un.teinte === deux.teinte && un.matiere === deux.matiere && (un.matiere !== 'parquet' || un.sens === deux.sens);
   if (pareils) return faces;
   for (const s of [1, -1] as const) {

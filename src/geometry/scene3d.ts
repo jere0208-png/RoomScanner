@@ -107,7 +107,7 @@ export interface Face3D {
    * vrai modèle pour la remplacer.
    */
   sansModele?: boolean;
-  /** Une plinthe (voir `plinthes`) : sans arêtes à elle, comme un meuble. */
+  /** Une plinthe, une barre de seuil, une faïence : posée sur le bâti, sans arêtes à elle, comme un meuble. */
   plinthe?: boolean;
   /** Biais de tri (m), pour départager deux faces à la même profondeur. */
   bias?: number;
@@ -1474,6 +1474,11 @@ export interface SceneOptions {
    */
   plinthes?: Record<string, boolean>;
   /**
+   * LE LOGEMENT ENTIER, quand la scène ne montre qu'une pièce (« Décorer ») :
+   * de quoi savoir ce qu'il y a derrière sa porte (voir `seuils`).
+   */
+  autour?: { walls: WallSeg[]; rooms: SceneOptions['rooms'] };
+  /**
    * LES PLAFONDS DES PIÈCES — pour l'exploration à la première personne.
    *
    * La maquette se regarde d'en haut : un plafond n'y aurait aucun sens, il
@@ -2116,8 +2121,8 @@ export function buildScene(
   const carreles = new Set<string>();
   /** Ce que chaque sol prolonge sous une porte (voir `seuils`). */
   const solsDesPieces: SolDePiece[] = [];
-  const rooms: SceneRoom[] = parts.map((part) => {
-    const floor = opts.floors?.[part.roomId] ?? null;
+  const solDe = (roomId: string) => {
+    const floor = opts.floors?.[roomId] ?? null;
     /*
       LE SOL GARDE UNE COULEUR, LA MAJORITAIRE — relevé du patron : « enlève
       la récupération exacte des couleurs et des décors, c'est jamais
@@ -2130,11 +2135,11 @@ export function buildScene(
       réflexion « grand public ». Comme la peinture : le relevé dit ce qui
       EST, le choix dit ce qu'on PROJETTE, et c'est lui qu'on veut voir.
     */
-    const choisi = opts.sols?.[part.roomId];
+    const choisi = opts.sols?.[roomId];
     // Un motif absent (une teinte libre sur un sol « selon la pièce ») garde
     // la matière devinée ; un motif `null` (béton, moquette) n'en a pas.
     const matiere: 'parquet' | 'carrelage' | undefined =
-      choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : opts.matieres?.[part.roomId];
+      choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : opts.matieres?.[roomId];
     const fondMatiere =
       matiere === 'parquet'
         ? mixHex(pal.floor, '#C89A66', 0.55)
@@ -2148,12 +2153,26 @@ export function buildScene(
           : undefined) ??
         fondMatiere ??
         pal.floor;
+    return { floor, matiere, floorFill };
+  };
+  const retenirLeSol = (part: (typeof parts)[number], absente = false) => {
+    const contour = part.surface?.pts;
+    if (!contour || contour.length < 3) return;
+    const { matiere, floorFill: teinte } = solDe(part.roomId);
+    const etendue = (k: 'x' | 'z') => Math.max(...contour.map((p) => p[k])) - Math.min(...contour.map((p) => p[k]));
+    solsDesPieces.push({ roomId: part.roomId, contour, teinte, matiere, sens: etendue('x') >= etendue('z') ? 'x' : 'z', absente });
+  };
+  if (opts.plinthes) {
+    for (const part of parts) retenirLeSol(part);
+    if (opts.autour) {
+      const ici = new Set(parts.map((p) => p.roomId));
+      for (const part of roomParts(opts.autour.walls, opts.autour.rooms)) if (!ici.has(part.roomId)) retenirLeSol(part, true);
+    }
+  }
+  const rooms: SceneRoom[] = parts.map((part) => {
+    const { matiere, floorFill } = solDe(part.roomId);
     if (matiere === 'carrelage') carreles.add(part.roomId);
     const surface = part.surface;
-    if (surface && surface.pts.length >= 3) {
-      const etendue = (k: 'x' | 'z') => Math.max(...surface.pts.map((p) => p[k])) - Math.min(...surface.pts.map((p) => p[k]));
-      solsDesPieces.push({ roomId: part.roomId, contour: surface.pts, teinte: floorFill, matiere, sens: etendue('x') >= etendue('z') ? 'x' : 'z' });
-    }
     if (surface && opts.plafonds) {
       /*
         Le plafond suit le contour de la pièce, à SA hauteur — une

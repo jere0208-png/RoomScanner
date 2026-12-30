@@ -44,7 +44,8 @@ function monter(bruts: WallSeg[], baies: WallSeg[] = [], objets: unknown[] = [],
       ...plus,
     });
   const scene = faire(true);
-  const faces = scene.faces.filter((f) => f.plinthe);
+  // La faïence porte la même marque (aucune arête) : une plinthe tient sous dix centimètres.
+  const faces = scene.faces.filter((f) => f.plinthe && f.pts.every((p) => p.y < 0.1));
   /** Les devants : verticaux, partant du sol, sur la longueur du mur. */
   const devants = faces.filter((f) => Math.abs(f.normal!.y) < 1e-9 && f.normal!.x === f.roomSide!.x && f.normal!.z === f.roomSide!.z);
   return { scene, sansElles: faire(false), faces, devants, contours, rooms };

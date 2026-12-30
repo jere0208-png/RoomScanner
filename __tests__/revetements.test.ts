@@ -2,9 +2,12 @@
  * LA CRÉDENCE ET LA FAÏENCE — inventaire du logement (30/12/2026) : le mur
  * derrière la plaque et celui de la douche étaient peints comme un salon.
  */
+import { mixHex } from '../src/geometry/appearance';
 import { CATALOGUE, catalogTransform } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene, type Face3D } from '../src/geometry/scene3d';
+import { maillageDeLaMaquette } from '../src/geometry/maquette3d';
+import { maillageDeLaVisite, oublierLesAretesGardees } from '../src/geometry/visite3d';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../src/ui/maquette';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number) =>
@@ -21,10 +24,11 @@ const faces = (objets: unknown[], baies: WallSeg[] = [], avec = true) =>
     palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms),
     ...(avec ? { plinthes: plinthesDesPieces(rooms) } : {}),
   }).faces;
+const FAIENCE = mixHex(MAQUETTE.floor, '#E3E6E4', 0.8);
 /** Les panneaux posés sur les murs : ni meuble, ni maçonnerie (elle a son numéro de pan), ni plinthe. */
 const panneaux = (objets: unknown[], baies: WallSeg[] = []) =>
   faces(objets, baies).filter(
-    (f) => !f.meuble && !f.plinthe && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > 0.5,
+    (f) => !f.meuble && f.fill === FAIENCE && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > 0.5,
   );
 const large = (f: Face3D) => Math.hypot(f.pts[1].x - f.pts[0].x, f.pts[1].z - f.pts[0].z);
 const ys = (f: Face3D) => [Math.min(...f.pts.map((p) => p.y)), Math.max(...f.pts.map((p) => p.y))];
@@ -74,4 +78,13 @@ it('reste hors du canevas et des documents', () => {
   const n = (avec: boolean) => faces([meuble('evier', 1.4, 0.302)], [], avec).filter((f) => !f.meuble && f.pts.some((q) => Math.abs(q.y - 1.45) < 1e-3)).length;
   expect(n(true)).toBeGreaterThan(0);
   expect(n(false)).toBe(0);
+});
+
+it('déplacer une douche ne refait pas les arêtes du bâti', () => {
+  // Relevé de fluidité, 30 pièces : 7 → 217 ms à chaque lâcher, quand la faïence entrait dans le calcul.
+  for (const maille of [maillageDeLaMaquette, maillageDeLaVisite]) {
+    oublierLesAretesGardees();
+    const aretes = (x: number) => maille(faces([meuble('douche', x, 0.452)]), { sansMeubles: true }).aretes;
+    expect(aretes(1.2)).toBe(aretes(1.3));
+  }
 });

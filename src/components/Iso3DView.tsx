@@ -737,7 +737,7 @@ export function Iso3DView({
       return piece === null || piece === focusRoomId;
     });
   }, [allFixtures, keptWalls, focusRoomId, walls, allRooms]);
-  const floors = useMemo(() => floorsOf(rooms), [rooms]);
+  const floors = useMemo(() => floorsOf(allRooms), [allRooms]);
   const roomNames = useMemo(
     () => new Map(rooms.map((r) => [r.id, r.name])),
     [rooms],
@@ -1446,12 +1446,14 @@ export function Iso3DView({
             ceiling: showCeiling ? ceiling : [],
             // Parquet et carrelage, d'après le nom des pièces : le réalisme
             // du sol coûte quelques arêtes, pas un calque de plus.
-            matieres: matieresDesSols(rooms),
+            matieres: matieresDesSols(allRooms),
             // La peinture choisie, face par face : voir `ui/peintures`.
             peintures,
             sols,
             accents,
             ...(natif ? { plinthes: plinthesDesPieces(rooms) } : null),
+            // Une pièce seule : le sol de la voisine se voit sous leur porte.
+            ...(natif && focusRoomId ? { autour: { walls, rooms: allRooms } } : null),
             routes: cableRoutes,
             routeHeights,
             /*
@@ -1496,6 +1498,8 @@ export function Iso3DView({
       showTextures,
       floors,
       rooms,
+      walls,
+      allRooms,
       peintures,
       sols,
       accents,
