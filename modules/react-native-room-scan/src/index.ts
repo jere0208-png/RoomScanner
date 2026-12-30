@@ -210,6 +210,24 @@ export interface MatiereLue {
   decalage: number;
 }
 
+/** Une part d'un mur, de 0 à 1, depuis le coin HAUT GAUCHE de sa photo (y descend). */
+export interface PartDuMur {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** De quoi savoir si une photo de mur est montrable. Un champ absent : non mesuré. */
+export interface JugementDePhoto {
+  /** Le plus grand rectangle du mur entièrement dans l'image ; hors de lui, un gris neutre peut-être. */
+  vu?: PartDuMur;
+  /** Clarté moyenne du mur, de 0 (noir) à 1. */
+  lumiere?: number;
+  /** Filé, en pixels de la photo (1280 de large). */
+  file?: number;
+}
+
 /** Le relief, de son départ à « Terminer ». Tous les temps en dixièmes de seconde. */
 export interface FilDuRelief {
   /** Le mot exact : `lu`, ou pourquoi il ne l'est pas. */
@@ -292,7 +310,15 @@ export interface MesuresDuScan {
   /** En pause, où ARKit reste chaud : combien de temps, et la pire chaleur (0 à 3). */
   pause?: { secondes: number; chaleurPire: number };
   /** Photos de mur : combien, et au pire (ms) l'image d'ARKit retenue, puis le travail sur sa copie. */
-  photos?: { prises: number; tenuePire: number; travailPire: number };
+  photos?: {
+    prises: number;
+    tenuePire: number;
+    travailPire: number;
+    /** Écartées avant tout travail : la main bougeait trop. */
+    filees?: number;
+    /** Ce que vaut chaque photo gardée, pour régler les seuils (quarante au plus). */
+    vues?: JugementDePhoto[];
+  };
   /** De « Terminer » au relevé rendu (ms). */
   attente?: number;
   lecture?: {
@@ -463,6 +489,9 @@ export interface ScanResult {
     dx?: number;
     dz?: number;
     longueur?: number;
+    vu?: PartDuMur;
+    lumiere?: number;
+    file?: number;
   }[];
   /** Chemin local du modèle 3D (.usdz sur iOS, .obj sur Android). */
   modelPath: string;

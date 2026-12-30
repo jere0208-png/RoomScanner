@@ -103,6 +103,8 @@ Si 2 et 3 sont bons : lecteur neuf sur la profondeur. Si 2 est bon et 3 faux : v
 
 ### Le même jour, ensuite
 - PHOTO DE MUR : elle travaille sur une copie réduite. L'image d'ARKit se rend après la copie, plus après le redressement et le JPEG. Sur un Mac : 130 ms retenus deviennent 17, puis 93 deviennent 6. Un défaut ancien s'est montré : un mur coupé par le bord de l'image était étiré (jusqu'à 266 pixels d'écart) ; corrigé, l'épreuve Mac attend une machine.
+- CE QUE VAUT CHAQUE PHOTO DE MUR (`RoomScanVue.swift`), pour les questions de fin de scan : `vu` (le plus grand rectangle du mur entièrement dans l'image, y depuis le HAUT), `lumiere` (0 à 1, sur le mur seul), `file` (pixels de la photo de 1280 : la caméra relue un instant après, vitesse × pose). Ils suivent la photo jusqu'au plan et partent au diagnostic (`mesures.photos.vues`, quarante au plus, sans mur ni image). Seuils à régler sur de vrais scans.
+- LE HAUT DU MUR MANQUAIT SANS QU'ON LE SACHE. La note ne regardait que l'intérieur du mur : sans ses vingt centimètres du haut, une photo restait « parfaite » et rien ne la remplaçait. Les bords comptent, le haut double. Et une photo prise quand RoomPlan ne connaissait qu'un bout du mur s'étirait sur le mur fini : elle perd sa note tant que le mur grandit, et à la livraison elle reprend sa place, le reste en gris. Une vue filée se refait.
 - BOUSSOLE : elle rendait l'image d'ARKit à la fin du tour du fil principal ; aussitôt, désormais.
 - PLUSIEURS PIÈCES : couleurs, sol et nord se posent là où leur scan est posé, une couleur de sol par pièce.
 - TROIS SCANS : meubles déplacés, portes retirées et réglages tenaient au deuxième scan, pas au troisième. Corrigé (`retouchestroisscans`).

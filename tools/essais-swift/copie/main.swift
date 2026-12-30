@@ -135,6 +135,25 @@ for (nom, c, rapport) in cas {
     if reduit { verifier("\(nom) : chaque point vient du bon endroit", pire < 20, dit) }
   }
 }
+/// Une image d'un seul gris.
+func uni(_ gris: UInt8) -> CVPixelBuffer {
+  let p = image()
+  CVPixelBufferLockBaseAddress(p, [])
+  memset(CVPixelBufferGetBaseAddressOfPlane(p, 0)!, Int32(gris), CVPixelBufferGetBytesPerRowOfPlane(p, 0) * H)
+  memset(CVPixelBufferGetBaseAddressOfPlane(p, 1)!, 128, CVPixelBufferGetBytesPerRowOfPlane(p, 1) * H / 2)
+  CVPixelBufferUnlockBaseAddress(p, [])
+  return p
+}
+let clartes = [0, 51, 255].map { PhotoDuMur.lumiere(uni($0), coins: cas[0].1) ?? -1 }
+verifier("la lumière : noir, sombre, blanc", abs(clartes[0]) < 0.01 && abs(clartes[1] - 0.2) < 0.01 && abs(clartes[2] - 1) < 0.01, "\(clartes)")
+
+// Une photo noire, prise quand le mur était plus petit : elle se remet en bas à gauche, le reste en gris.
+let noire = Redressement.jpeg(uni(0), coins: cas[1].1, rapport: 0.5, largeur: 1280, contexte: contexte)!
+let remise = points(PhotoDuMur.remettre(noire, a: PartDuMur(x0: 0, x1: 0.75, y0: 0.4, y1: 1), rapport: 0.625, contexte: contexte)!)
+func gris(_ a: Double, _ b: Double) -> Int { Int(remise.p[(Int(b * Double(remise.h)) * remise.l + Int(a * Double(remise.l))) * 4]) }
+verifier("un mur qui a grandi : sa photo garde sa place, sans s'étirer",
+         remise.l == 1280 && remise.h == 800 && gris(0.1, 0.9) < 30 && gris(0.7, 0.45) < 30 && gris(0.8, 0.9) > 180 && gris(0.1, 0.35) > 180,
+         "\(remise.l) × \(remise.h) : \(gris(0.1, 0.9)), \(gris(0.7, 0.45)), \(gris(0.8, 0.9)), \(gris(0.1, 0.35))")
 verifier("un mur hors de l'image ne se copie pas",
          CopieReduite.copier(source, coins: coins([(2000, 0), (2400, 0), (2000, 900), (2400, 900)]), finesse: 1280) == nil, "")
 print(String(format: "Sur ce Mac : image retenue %.1f ms avant, %.1f ms après", pireAvant * 1000, pireCopie * 1000))

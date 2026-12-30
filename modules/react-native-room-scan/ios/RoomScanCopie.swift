@@ -20,19 +20,6 @@ import ImageIO
  Sans ARKit ni RoomPlan, exprès : l'essai se déroule sur un Mac
  (`tools/essais-swift/copie`), l'ancien chemin à côté du neuf.
  */
-struct CoinsDuMur {
-  /// Dans l'image, en pixels, depuis son coin haut gauche ; ils peuvent en sortir.
-  var hautGauche: CGPoint
-  var hautDroite: CGPoint
-  var basGauche: CGPoint
-  var basDroite: CGPoint
-
-  var tous: [CGPoint] { [hautGauche, hautDroite, basGauche, basDroite] }
-  func deplaces(_ f: (CGPoint) -> CGPoint) -> CoinsDuMur {
-    CoinsDuMur(hautGauche: f(hautGauche), hautDroite: f(hautDroite), basGauche: f(basGauche), basDroite: f(basDroite))
-  }
-}
-
 enum CopieReduite {
 
   /// Le rectangle à copier (pixels pairs : la couleur est à demi-finesse) et sa taille d'arrivée.
@@ -102,7 +89,68 @@ enum CopieReduite {
   }
 }
 
+/// Ce que la photo vaut, une fois prise : sa lumière, et sa place si le mur a grandi.
+enum PhotoDuMur {
+
+  /**
+   LA LUMIÈRE DU MUR, de 0 (noir) à 1 : la moyenne de l'image, sur le mur seul.
+   Quatre cents points lus dans la copie, à côté du redressement ce n'est rien.
+   */
+  static func lumiere(_ image: CVPixelBuffer, coins: CoinsDuMur) -> Double? {
+    let format = CVPixelBufferGetPixelFormatType(image)
+    let etroit = format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+    guard etroit || format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+          CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { return nil }
+    defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddressOfPlane(image, 0) else { return nil }
+    let ligne = CVPixelBufferGetBytesPerRowOfPlane(image, 0)
+    let L = CVPixelBufferGetWidth(image)
+    let H = CVPixelBufferGetHeight(image)
+    let y = base.assumingMemoryBound(to: UInt8.self)
+    var somme = 0.0
+    var n = 0.0
+    for j in 0..<20 {
+      for i in 0..<20 {
+        let p = coins.place((Double(i) + 0.5) / 20, (Double(j) + 0.5) / 20)
+        guard p.x >= 0, p.y >= 0, p.x < CGFloat(L), p.y < CGFloat(H) else { continue }
+        somme += Double(y[Int(p.y) * ligne + Int(p.x)])
+        n += 1
+      }
+    }
+    guard n > 0 else { return nil }
+    let moyenne = somme / n
+    return min(1, max(0, etroit ? (moyenne - 16) / 219 : moyenne / 255))
+  }
+
+  /**
+   LE MUR A GRANDI APRÈS LA PHOTO : elle se remet à sa place dans le mur
+   livré, le reste en gris neutre. Étirée, elle décalerait tout ce qu'elle porte.
+   */
+  static func remettre(_ jpeg: Data, a cadre: PartDuMur, rapport: Double, contexte: CIContext) -> Data? {
+    guard let photo = CIImage(data: jpeg), photo.extent.width > 1, photo.extent.height > 1 else { return nil }
+    let toile = CGRect(x: 0, y: 0, width: VueDuMur.LARGEUR, height: (VueDuMur.LARGEUR * rapport).rounded())
+    let l = (cadre.x1 - cadre.x0) * Double(toile.width)
+    let h = (cadre.y1 - cadre.y0) * Double(toile.height)
+    guard l > 1, h > 1, l < 40_000, h < 40_000, toile.height > 1, toile.height < 40_000 else { return nil }
+    // Core Image compte depuis le bas.
+    let mise = photo
+      .transformed(by: CGAffineTransform(scaleX: CGFloat(l) / photo.extent.width, y: CGFloat(h) / photo.extent.height))
+      .transformed(by: CGAffineTransform(translationX: CGFloat(cadre.x0) * toile.width, y: CGFloat(1 - cadre.y1) * toile.height))
+    return Redressement.encoder(mise.composited(over: Redressement.neutre.cropped(to: toile)).cropped(to: toile), contexte)
+  }
+}
+
 enum Redressement {
+
+  static let neutre = CIImage(color: CIColor(red: 0.86, green: 0.86, blue: 0.85))
+
+  /// Le JPEG directement depuis l'image Core Image : sans passer par une
+  /// image bitmap puis une UIImage, deux copies de moins par photo.
+  static func encoder(_ image: CIImage, _ contexte: CIContext) -> Data? {
+    let espace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    let qualite = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
+    return contexte.jpegRepresentation(of: image, colorSpace: espace, options: [qualite: 0.8])
+  }
 
   /**
    LES QUATRE COINS DU MUR, RAMENÉS À UN RECTANGLE à son rapport exact
@@ -126,7 +174,6 @@ enum Redressement {
     let ys = c.tous.map { $0.y }
     guard let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max(),
           max(x1 - x0, y1 - y0) < 12 * max(vue.extent.width, H) else { return nil }
-    let neutre = CIImage(color: CIColor(red: 0.86, green: 0.86, blue: 0.85))
     let filtre = CIFilter.perspectiveCorrection()
     filtre.inputImage = vue.composited(over: neutre.cropped(
       to: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0).insetBy(dx: -4, dy: -4).integral.union(vue.extent)))
@@ -143,13 +190,6 @@ enum Redressement {
       .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
       .transformed(by: CGAffineTransform(scaleX: largeur / e.width, y: hauteur / e.height))
     let fond = neutre.cropped(to: cadre)
-    // Le JPEG directement depuis l'image Core Image : sans passer par une
-    // image bitmap puis une UIImage, deux copies de moins par photo.
-    let espace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    let qualite = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
-    return contexte.jpegRepresentation(
-      of: mis.composited(over: fond).cropped(to: cadre),
-      colorSpace: espace,
-      options: [qualite: 0.8])
+    return encoder(mis.composited(over: fond).cropped(to: cadre), contexte)
   }
 }

@@ -1216,7 +1216,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         sortie["modelPath"] = ""
       }
       // Chaque mur, photographié de face et redressé (voir `PhotographeDesMurs`).
-      sortie["photosMurs"] = PhotographeDesMurs.shared.livrer(places: places)
+      sortie["photosMurs"] = PhotographeDesMurs.shared.livrer(places: places, murs: mursLivres)
       PhotographeDesMurs.shared.detach()
       // Le maillage se bâtit pendant l'assemblage de RoomPlan, qui dure
       // plusieurs secondes : il est presque toujours prêt. Au pire, on

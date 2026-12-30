@@ -74,6 +74,12 @@ final class PhotographeDesMurs {
     var milieu: SIMD3<Float>
     var axe: SIMD3<Float>
     var longueur: Float
+    /// Le même, vu de face, avec sa hauteur d'alors : il peut grandir ensuite.
+    var pan: PanDeMur
+    /// Ce qu'elle montre du mur, sa lumière, son filé (voir `RoomScanVue.swift`).
+    var vu: PartDuMur?
+    var lumiere: Double?
+    var file: Double?
     /// Le numéro du scan : ce milieu et cet axe sont dans SON repère.
     var repere: Int
   }
@@ -89,7 +95,9 @@ final class PhotographeDesMurs {
   /// Ce qu'une photo doit gagner pour remplacer la précédente.
   private static let GAIN_MIN: Float = 0.05
   /// La largeur de la photo redressée, en pixels.
-  private static let LARGEUR: CGFloat = 1280
+  private static let LARGEUR = CGFloat(VueDuMur.LARGEUR)
+  /// Prises trop filées pour valoir mieux que la précédente : pas même redressées.
+  private var filees = 0
 
   func attach(to session: ARSession, repere: Int) {
     queue.async {
@@ -121,6 +129,7 @@ final class PhotographeDesMurs {
     queue.async {
       self.meilleures.removeAll()
       self.prises = 0
+      self.filees = 0
       self.tenuePire = 0
       self.travailPire = 0
       self.room = nil
@@ -160,23 +169,72 @@ final class PhotographeDesMurs {
     for mur in room.walls {
       guard let note = noter(mur, parmi: room.walls, camera: cam, oeil: oeil, visee: visee, taille: cam.imageResolution)
       else { continue }
-      let gain = note.0 - (meilleures[mur.identifier]?.score ?? 0)
+      let gain = note.0 - dejaNote(mur)
       guard gain > Self.GAIN_MIN else { continue }
       if choix == nil || gain > choix!.gain { choix = (mur, gain) }
     }
     guard let mur = choix?.mur, let vue = prendre(mur, parmi: room.walls, dans: session) else { return }
+    let vu = VueDuMur.vu(vue.dansLImage, largeur: Double(vue.taille.width), hauteur: Double(vue.taille.height))
+    let file = filer(mur, vue, vu: vu, dans: session)
+    let score = vue.score * Float(VueDuMur.nettete(file))
+    // La main bougeait : la prochaine sera plus nette, on n'use pas la carte graphique.
+    guard score - dejaNote(mur) > Self.GAIN_MIN else {
+      filees += 1
+      return
+    }
     let debut = CACurrentMediaTime()
     guard let jpeg = Redressement.jpeg(
       vue.image, coins: vue.coins, rapport: CGFloat(mur.dimensions.y / mur.dimensions.x),
       largeur: Self.LARGEUR, contexte: contexte) else { return }
     prises += 1
     travailPire = max(travailPire, CACurrentMediaTime() - debut)
+    let lumiere = PhotoDuMur.lumiere(vue.image, coins: vue.coins)
     let t = mur.transform
     meilleures[mur.identifier] = Meilleure(
-      score: vue.score, jpeg: jpeg, cote: vue.cote, at: Date(),
+      score: score, jpeg: jpeg, cote: vue.cote, at: Date(),
       milieu: SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z),
       axe: SIMD3<Float>(t.columns.0.x, t.columns.0.y, t.columns.0.z),
-      longueur: mur.dimensions.x, repere: repere)
+      longueur: mur.dimensions.x, pan: Self.pan(mur, cote: vue.cote), vu: vu, lumiere: lumiere, file: file,
+      repere: repere)
+  }
+
+  /// La note de la photo gardée ; prise quand le mur était plus petit, elle vaut moins.
+  private func dejaNote(_ mur: CapturedRoom.Surface) -> Float {
+    guard let m = meilleures[mur.identifier] else { return 0 }
+    guard m.repere == repere, let cadre = m.pan.cadre(dans: Self.pan(mur, cote: m.cote)) else { return m.score }
+    let part = Float(cadre.commune(.entier).aire)
+    return m.score * part * part
+  }
+
+  /**
+   LE FILÉ SE MESURE SUR L'IMAGE D'APRÈS. Une caméra ne dit pas sa vitesse :
+   on relit sa place un instant plus tard, sans rien retenir.
+   */
+  private func filer(_ mur: CapturedRoom.Surface, _ vue: Vue, vu: PartDuMur?, dans session: ARSession) -> Double? {
+    guard let vu = vu else { return nil }
+    func suivante() -> (camera: ARCamera, heure: TimeInterval)? {
+      autoreleasepool { session.currentFrame.map { ($0.camera, $0.timestamp) } }
+    }
+    var apres = suivante()
+    if (apres?.heure ?? 0) - vue.heure < 0.02 {
+      // Deux images de caméra : la file est à nous seuls, personne n'attend.
+      Thread.sleep(forTimeInterval: 0.035)
+      apres = suivante()
+    }
+    guard let a = apres else { return nil }
+    return VueDuMur.file(
+      vue.dansLImage, coins(mur, cote: vue.cote, camera: a.camera, taille: vue.taille),
+      ecart: a.heure - vue.heure, pose: vue.pose, vu: vu)
+  }
+
+  private static func pan(_ mur: CapturedRoom.Surface, cote: Int) -> PanDeMur {
+    let t = mur.transform
+    // La droite de qui regarde le mur, la normale tournée vers lui (comme `coins`).
+    let n = SIMD2<Float>(t.columns.2.x, t.columns.2.z) * Float(cote)
+    let l = max(1e-4, (n.x * n.x + n.y * n.y).squareRoot())
+    return PanDeMur(
+      milieu: SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z), droite: SIMD2<Float>(n.y / l, -n.x / l),
+      longueur: mur.dimensions.x, hauteur: mur.dimensions.y)
   }
 
   private static func regard(_ cam: ARCamera) -> (oeil: SIMD3<Float>, visee: SIMD3<Float>) {
@@ -191,10 +249,23 @@ final class PhotographeDesMurs {
     temps. Le temps d'une copie, et elle repart : le mur est renoté avec la
     caméra de CETTE image, l'œil a pu bouger entre les deux.
   */
+  private struct Vue {
+    /// La copie, et les coins du mur dedans.
+    var image: CVPixelBuffer
+    var coins: CoinsDuMur
+    var score: Float
+    var cote: Int
+    /// Les coins dans l'image d'ARKit, sa taille, son heure, sa durée de pose.
+    var dansLImage: CoinsDuMur
+    var taille: CGSize
+    var heure: TimeInterval
+    var pose: TimeInterval
+  }
+
   private func prendre(
     _ mur: CapturedRoom.Surface, parmi murs: [CapturedRoom.Surface], dans session: ARSession
-  ) -> (image: CVPixelBuffer, coins: CoinsDuMur, score: Float, cote: Int)? {
-    autoreleasepool { () -> (image: CVPixelBuffer, coins: CoinsDuMur, score: Float, cote: Int)? in
+  ) -> Vue? {
+    autoreleasepool { () -> Vue? in
       let debut = CACurrentMediaTime()
       defer { tenuePire = max(tenuePire, CACurrentMediaTime() - debut) }
       guard let frame = session.currentFrame, case .normal = frame.camera.trackingState else { return nil }
@@ -202,17 +273,18 @@ final class PhotographeDesMurs {
       let taille = cam.imageResolution
       let (oeil, visee) = Self.regard(cam)
       guard let (score, cote) = noter(mur, parmi: murs, camera: cam, oeil: oeil, visee: visee, taille: taille),
-            score - (meilleures[mur.identifier]?.score ?? 0) > Self.GAIN_MIN,
-            let copie = CopieReduite.copier(
-              frame.capturedImage, coins: coins(mur, cote: cote, camera: cam, taille: taille),
-              finesse: Int(Self.LARGEUR)) else { return nil }
-      return (copie.image, copie.coins, score, cote)
+            score - dejaNote(mur) > Self.GAIN_MIN else { return nil }
+      let ici = coins(mur, cote: cote, camera: cam, taille: taille)
+      guard let copie = CopieReduite.copier(frame.capturedImage, coins: ici, finesse: Int(Self.LARGEUR)) else { return nil }
+      return Vue(image: copie.image, coins: copie.coins, score: score, cote: cote,
+                 dansLImage: ici, taille: taille, heure: frame.timestamp, pose: cam.exposureDuration)
     }
   }
 
   /**
    LA NOTE D'UNE VUE : la part du mur dans l'image (au carré : une vue
-   entière vaut bien plus que deux moitiés), à quel point on le voit de face,
+   entière vaut bien plus que deux moitiés ; le haut du mur, où sont les
+   coffres, compte double), à quel point on le voit de face,
    et la finesse (pixels par mètre). `nil` quand la vue ne vaut rien : de
    biais, trop loin, trop près, coupée, ou masquée par une autre cloison.
    */
@@ -258,7 +330,10 @@ final class PhotographeDesMurs {
     guard masques < 2 else { return nil }
     let focale = cam.intrinsics.columns.0.x
     let finesse = min(1, focale / distance / 450)
-    return (part * part * face * finesse, cote)
+    // `part` dit si la vue vaut la peine ; la note, elle, regarde jusqu'aux bords.
+    let entier = Float(VueDuMur.note(
+      coins(mur, cote: cote, camera: cam, taille: taille), largeur: Double(taille.width), hauteur: Double(taille.height)))
+    return (entier * entier * face * finesse, cote)
   }
 
   /// Le segment œil → point traverse-t-il un AUTRE mur ?
@@ -313,7 +388,12 @@ final class PhotographeDesMurs {
   /// En millisecondes. Avant la copie, l'image d'ARKit restait prise `tenuePire` + `travailPire`.
   func mesures() -> [String: Any] {
     queue.sync {
-      ["prises": prises, "tenuePire": Int((tenuePire * 1000).rounded()), "travailPire": Int((travailPire * 1000).rounded())]
+      [
+        "prises": prises, "filees": filees,
+        "tenuePire": Int((tenuePire * 1000).rounded()), "travailPire": Int((travailPire * 1000).rounded()),
+        // De quoi régler les seuils : ni mur, ni place, ni image.
+        "vues": Array(jugees.prefix(40)),
+      ]
     }
   }
 
@@ -322,7 +402,7 @@ final class PhotographeDesMurs {
    d'où on la voyait. Le JavaScript les pose derrière l'élévation de la face
    correspondante (`photosDesMurs`).
    */
-  func livrer(places: [Reperes.Place]) -> [[String: Any]] {
+  func livrer(places: [Reperes.Place], murs: [Reperes.Surface]) -> [[String: Any]] {
     queue.sync { () -> [[String: Any]] in
       /*
         DANS `Documents/photos`, COMME LES AUTRES — relevé « fiabilité » :
@@ -335,12 +415,28 @@ final class PhotographeDesMurs {
         .appendingPathComponent("photos", isDirectory: true)
       try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
       var out: [[String: Any]] = []
+      jugees = []
       for (id, m) in meilleures {
+        let place = places.first(where: { $0.repere == m.repere })
+        var jpeg = m.jpeg
+        var vu = m.vu
+        // Le mur livré est plus grand que celui de la photo : elle y reprend sa place.
+        if let place = place, let mur = murs.first(where: { $0.id == id.uuidString }),
+           let cadre = Self.cadre(m.pan, place.pose, mur) {
+          vu = m.vu?.dans(cadre)
+          let bouge = [cadre.x0, cadre.y0, cadre.x1 - 1, cadre.y1 - 1].contains { abs($0) > 0.02 }
+          if bouge, let remise = PhotoDuMur.remettre(
+            jpeg, a: cadre, rapport: Double(mur.hauteur / mur.largeur), contexte: contexte) { jpeg = remise }
+        }
+        var jugee: [String: Any] = [:]
+        if let v = vu { jugee["vu"] = ["x0": Self.court(v.x0), "x1": Self.court(v.x1), "y0": Self.court(v.y0), "y1": Self.court(v.y1)] }
+        if let l = m.lumiere { jugee["lumiere"] = Self.court(l) }
+        if let f = m.file { jugee["file"] = Self.court(f) }
         // Un nom par MUR, pas par livraison : un passage ajouté relivre les
         // photos déjà prises, il les réécrit au lieu d'en semer des copies.
         let url = docs.appendingPathComponent("mur-\(id.uuidString).jpg")
         do {
-          try m.jpeg.write(to: url, options: .atomic)
+          try jpeg.write(to: url, options: .atomic)
           var photo: [String: Any] = [
             "wallId": id.uuidString,
             "path": url.path,
@@ -348,11 +444,13 @@ final class PhotographeDesMurs {
             "at": m.at.timeIntervalSince1970 * 1000,
           ]
           // Sa place ne vaut qu'au plan ; inconnue, seul l'identifiant la rattache.
-          if let p = places.first(where: { $0.repere == m.repere }) {
+          if let p = place {
             let c = p.pose.placer(m.milieu)
             let a = p.pose.tourner(SIMD2(m.axe.x, m.axe.z))
             photo.merge(["cx": c.x, "cz": c.z, "dx": a.x, "dz": a.y, "longueur": m.longueur]) { x, _ in x }
           }
+          photo.merge(jugee) { x, _ in x }
+          jugees.append(jugee)
           out.append(photo)
         } catch {
           continue
@@ -360,5 +458,18 @@ final class PhotographeDesMurs {
       }
       return out
     }
+  }
+
+  private var jugees: [[String: Any]] = []
+
+  private static func court(_ x: Double) -> Double { (x * 100).rounded() / 100 }
+
+  /// Où tombe, dans le mur livré, le mur tel qu'il était à la prise.
+  private static func cadre(_ pan: PanDeMur, _ pose: Reperes.Pose, _ mur: Reperes.Surface) -> PartDuMur? {
+    guard let axe = mur.axe else { return nil }
+    let droite = pose.tourner(pan.droite)
+    let memeSens: Bool = axe.x * droite.x + axe.y * droite.y >= 0
+    return PanDeMur(milieu: pose.placer(pan.milieu), droite: droite, longueur: pan.longueur, hauteur: pan.hauteur)
+      .cadre(dans: PanDeMur(milieu: mur.centre, droite: memeSens ? axe : -axe, longueur: mur.largeur, hauteur: mur.hauteur))
   }
 }

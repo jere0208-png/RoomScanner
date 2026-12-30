@@ -110,7 +110,7 @@ describe('le natif demande le relief', () => {
   it('couleurs, nord et photos se posent là où leur scan est posé', () => {
     const livrer = corps(m, 'private func livrer(\n');
     expect(livrer).toContain('Reperes.placer(vus, dans: mursLivres)');
-    for (const x of ['couleurs: places', 'Reperes.nord(caps, places: places)', 'floorPayload(places: places)', 'livrer(places: places)']) {
+    for (const x of ['couleurs: places', 'Reperes.nord(caps, places: places)', 'floorPayload(places: places)', 'livrer(places: places, murs: mursLivres)']) {
       expect(livrer).toContain(x);
     }
     // Une pièce de plus n'efface plus les couleurs des pièces livrées.
@@ -212,8 +212,15 @@ describe('ce que l’app en dit', () => {
     expect(lignes[2]).toBe(
       'Scan 10,0 s · image 0,4 s · repérage 2,0 s · relief demandé 1,0 s · repris 1 fois · aucun relief · profondeur sans notre demande',
     );
-    usePannes.getState().noterScan({ secondes: 10 }, { ancres: 0 } as never, m, { baies: 0, coffres: 0, ecartes: {} });
+    const photos = {
+      prises: 3, filees: 1, tenuePire: 6, travailPire: 80,
+      vues: [{ vu: { x0: 0, x1: 1, y0: 0.13, y1: 1 }, lumiere: 0.42, file: 1.7 }],
+    };
+    usePannes.getState().noterScan({ secondes: 10 }, { ancres: 0 } as never, { ...m, photos }, { baies: 0, coffres: 0, ecartes: {} });
     const parti = JSON.stringify(await instantané());
+    // De quoi régler les seuils des photos sur de vrais scans, sans la photo.
+    expect(parti).toContain('"filees":1');
+    expect(parti).toContain('"y0":0.13');
     expect(parti).toContain('"raison":"muet"');
     expect(parti).toContain('"profondeurAvant":4');
   });

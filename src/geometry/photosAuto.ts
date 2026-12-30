@@ -14,13 +14,13 @@
  * déduit la face du mur du plan qui regarde ce côté-là — celle dont
  * l'élévation montrera la photo.
  */
-import type { SurfaceData } from 'react-native-room-scan';
+import type { JugementDePhoto, SurfaceData } from 'react-native-room-scan';
 import { faceX, wallFace } from './electrical';
 import { segLength, toSegment, type WallSeg } from './floorplan';
 import type { Calage } from '../ui/calage';
 
 /** Ce que le natif livre : une photo par mur RoomPlan. */
-export interface PhotoDeMurBrute {
+export interface PhotoDeMurBrute extends JugementDePhoto {
   wallId: string;
   path: string;
   /** +1 : prise du côté de l'axe z du mur RoomPlan ; −1 : de l'autre. */
@@ -39,7 +39,7 @@ export interface PhotoDeMurBrute {
 }
 
 /** Une photo de mur rattachée au plan (le format de `ScanPhoto`). */
-export interface PhotoAuto {
+export interface PhotoAuto extends JugementDePhoto {
   id: string;
   wallId: string;
   along: number;
@@ -145,6 +145,10 @@ export function photosDesMurs(
         calage: { dx: (x0 + x1) / 2 - 0.5, dy: 0, k: Math.min(1, part) },
         side,
         auto: true,
+        // Toujours dans la photo ENTIÈRE, même quand le mur du plan n'en porte qu'une part.
+        ...(b.vu ? { vu: b.vu } : {}),
+        ...(b.lumiere !== undefined ? { lumiere: b.lumiere } : {}),
+        ...(b.file !== undefined ? { file: b.file } : {}),
       });
     }
   }

@@ -278,6 +278,10 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     expect(prendre).toContain('autoreleasepool');
     expect(prendre).toContain('CopieReduite.copier(');
     expect(prendre).not.toContain('Redressement');
+    // Le filé se mesure sur la caméra d'après, sans image retenue, et avant la carte graphique.
+    const tick = mur.slice(mur.indexOf('private func tick()'), mur.indexOf('private static func regard('));
+    expect(tick.indexOf('filer(mur, vue')).toBeGreaterThan(0);
+    expect(tick.indexOf('filer(mur, vue')).toBeLessThan(tick.indexOf('Redressement.jpeg('));
     for (const f of ['RoomScanPhotoMur.swift', 'RoomScanCompass.swift', 'RoomScanTexture.swift', 'RoomScanRelief.swift']) {
       const code = natif(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
       const prises = code.match(/currentFrame/g)?.length ?? 0;

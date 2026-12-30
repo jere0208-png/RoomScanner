@@ -59,6 +59,7 @@ import {
 } from '../geometry/ceiling';
 import type {
   FloorData,
+  JugementDePhoto,
   ObjectData,
   ScanResult,
   ScanUpdate,
@@ -393,7 +394,7 @@ export interface ScanFolder {
  * réinstallation, comme le `.usdz` du scan, et l'app doit donc supporter
  * qu'il ait disparu.
  */
-export interface ScanPhoto {
+export interface ScanPhoto extends JugementDePhoto {
   id: string;
   wallId: string;
   /** Cote sur le mur (m depuis A), pour la punaise du plan. */

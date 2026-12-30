@@ -19,6 +19,7 @@ on:
       - 'modules/react-native-room-scan/ios/RoomScanMaillage.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
       - 'modules/react-native-room-scan/ios/RoomScanCopie.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanVue.swift'
 
 permissions:
   contents: read
@@ -38,8 +39,8 @@ jobs:
           swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
-          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift \
-            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift \
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift \
+            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanVue.swift \
             $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
           ./essais
 
@@ -59,6 +60,7 @@ jobs:
       - name: La photo d'un mur, depuis l'image entière et depuis sa copie
         run: |
           swiftc -O -swift-version 5 modules/react-native-room-scan/ios/RoomScanCopie.swift \
+            modules/react-native-room-scan/ios/RoomScanVue.swift \
             tools/essais-swift/copie/main.swift -o copie
           ./copie | while IFS= read -r l; do echo "::notice::${l}"; echo "${l}"; done
           ./copie > /dev/null
