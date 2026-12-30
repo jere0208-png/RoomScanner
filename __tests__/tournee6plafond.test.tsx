@@ -120,6 +120,33 @@ describe('le ruban LED en 3D et en visite', () => {
   });
 });
 
+describe('dans la pièce, le ruban est un profilé blanc, pas un trait bleu (relevé du patron, 30/12/2026)', () => {
+  const scene = (plafonds: boolean) => buildScene(MURS, [], [], { palette: PAL, rooms: ROOMS as never, showSurfaces: true, ceiling: [RUBAN], plafonds });
+  const bleu = (hex?: string | null) => {
+    const [r, , b] = [1, 3, 5].map((i) => parseInt((hex ?? '#000000').slice(i, i + 2), 16));
+    return b - r > 40;
+  };
+
+  it('en visite : aucune face bleue, et la bande du plan laisse la place au modèle', () => {
+    const sc = scene(true);
+    const faces = sc.faces.filter((f) => f.ownerId === 'cl-r');
+    expect(faces.some((f) => bleu(f.fill))).toBe(false);
+    expect(maillageDeLaVisite(faces, { sansMeubles: true }).maillage).toHaveLength(0);
+    const pose = (sc.appareils ?? []).find((x) => x.id === 'cl-r')!;
+    expect(pose.profile).toBe(true);
+    // Trois poutres par tronçon, douze triangles chacune, sur les quatre côtés.
+    const groupes = groupesDesAppareils([pose]);
+    expect(groupes.reduce((n, g) => n + g.i.length / 3, 0)).toBe(4 * 36);
+    expect(groupes.some((g) => bleu(g.couleur))).toBe(false);
+  });
+
+  it('sur la maquette : la bande bleue reste, vue de loin', () => {
+    const sc = scene(false);
+    expect(sc.faces.filter((f) => f.ownerId === 'cl-r').some((f) => bleu(f.fill))).toBe(true);
+    expect((sc.appareils ?? []).find((x) => x.id === 'cl-r')!.profile).toBeUndefined();
+  });
+});
+
 describe('le ruban LED lié à un interrupteur', () => {
   // Relevé du patron : « la LED s'allume bien si liée à un interrupteur ? »
   const INTER: Fixture = { id: 'i1', kind: 'inter', wallId: MURS[0].id, along: 2, height: 1.1, side: 1 };

@@ -427,6 +427,13 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         */
         meubles?: number[];
         /*
+          LE JOUR DE LA VISITE — combien de baies, puis huit nombres par baie
+          (voir `geometry/jourvisite`). Présent : le natif cuit la lumière de la
+          pièce une fois, à l'ouverture. Absent, ou binaire antérieur : la
+          lumière égale d'avant.
+        */
+        baies?: number[];
+        /*
           LES VRAIES IMAGES DU RELEVÉ — leurs chemins, et les faces qu'elles
           habillent : seize nombres par triangle (voir `geometry/habillage`).
         */

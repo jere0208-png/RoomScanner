@@ -23,11 +23,19 @@ export function RoomScanVisite(p) {
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
   React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
-    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond]);
+    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
   const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
   return React.createElement('div', { ref: hote, 'data-natif': 'RoomScanVisite', style: { position: 'absolute', inset: 0, overflow: 'hidden', ...taille } });
+}
+
+/** Le jour de la visite, cuit par le vrai fichier du module (voir jour.js) ; `null` sans compilateur. */
+async function jourDe(p) {
+  if (!p.baies || !window.__jourCuit) return null; const T = (x) => Array.from(x || []);
+  const j = await window.__jourCuit({ maillage: T(p.maillage), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1) }); if (!j) return null;
+  const o = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const f = (s) => new Float32Array(o(s).buffer);
+  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), baies: T(p.baies).slice(1) };
 }
 
 function creer(hote) {
@@ -35,15 +43,16 @@ function creer(hote) {
   r.setPixelRatio(Math.min(2, devicePixelRatio)); hote.appendChild(r.domElement);
   const scene = new THREE.Scene(); const groupe = new THREE.Group(); scene.add(groupe);
   const ortho = new THREE.OrthographicCamera(); const persp = new THREE.PerspectiveCamera(60, 1, 0.05, 120);
-  let cam = ortho, orb = null, props = null, pose = null, jeton = 0;
+  let cam = ortho, orb = null, props = null, pose = null, jeton = 0, cuit = null;
   const taille = () => { const b = hote.getBoundingClientRect(); r.setSize(b.width, b.height); return b; };
   const dessiner = () => { cancelAnimationFrame(jeton); jeton = requestAnimationFrame(() => {
     const b = taille(); if (!b.width || !props) return;
     if (orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
     r.render(scene, cam); }); };
-  const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond); };
+  const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit); };
   return { scene, r,
-    bati(p) { props = p; groupe.clear(); construire(groupe, p, !!(p.orbite && p.orbite.length >= 10)); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
+    bati(p, jour = null) { props = p; cuit = jour; groupe.clear(); const maq = !!(p.orbite && p.orbite.length >= 10); construire(groupe, p, maq, jour);
+      if (!maq && !jour && !window.essai.sansJour) jourDe(p).then((j) => { if (j && props === p) this.bati(p, j); }); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
     orbite(o) { if (!o.every(Number.isFinite)) return; const neuf = !orb; orb = o; if (neuf) eclairer(); dessiner(); },
     camera(v) { orb = null; cam = persp; const [x, y, z, l, t, f] = v; const b = hote.getBoundingClientRect(); persp.aspect = b.width / Math.max(1, b.height); persp.fov = f; persp.near = 0.05; persp.far = 120; persp.updateProjectionMatrix();
       persp.up.set(0, 1, 0); persp.position.set(x, y, z); persp.lookAt(x + Math.sin(l) * Math.cos(t), y + Math.sin(t), z + Math.cos(l) * Math.cos(t)); dessiner(); },
@@ -51,6 +60,6 @@ function creer(hote) {
     // La même course que `RoomScanVisite.construire` : le haut des murs ne bouge pas.
     construire(monte, pivot, duree) { const t0 = performance.now(); const image = () => { const t = Math.min(1, (performance.now() - t0) / duree); const e = monte ? 1 - Math.pow(1 - t, 3) : t * t; const k = Math.max(0.001, monte ? e : 1 - e);
       groupe.scale.y = k; groupe.position.y = pivot * (1 - k); dessiner(); if (t < 1) requestAnimationFrame(image); }; image(); },
-    donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, fond: props.fond, orbite: orb },
+    donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, baies: props.baies, fond: props.fond, orbite: orb },
     fin() { r.dispose(); hote.innerHTML = ''; } };
 }

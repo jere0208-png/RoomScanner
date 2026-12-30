@@ -1,0 +1,471 @@
+import Foundation
+import SceneKit
+import UIKit
+
+/*
+  LA LUMIÈRE DE LA VISITE — relevé du patron (30/12/2026) : « la visite n'est pas
+  aussi réaliste que sur le modèle 3D ». La maquette a un ciel qui porte des
+  ombres ; dedans, le plafond le bouche, et une lampe à ombres par pièce coûterait
+  à chaque image. Le jour se calcule donc UNE fois, à l'ouverture, sur la file du
+  chantier (voir `RoomScanJour.m`), et se range dans une image : murs, sols et
+  plafonds la relisent. Par image rendue, c'est moins cher que les trois lumières
+  d'avant, que ces surfaces ne calculent plus.
+
+  Sans `baies` (un JavaScript plus ancien) ou si le calcul se refuse, rien de tout
+  ceci ne sert : la visite garde sa lumière d'avant.
+*/
+
+// Le calcul est en C, dans le même module : appelé par son nom, sans en-tête à publier.
+@_silgen_name("jour_ouvrir")
+private func jourOuvrir(
+  _ maillage: UnsafePointer<Float>, _ nM: Int32, _ sols: UnsafePointer<Float>, _ nS: Int32,
+  _ meubles: UnsafePointer<Float>, _ nF: Int32, _ baies: UnsafePointer<Float>, _ nB: Int32
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("jour_part")
+private func jourPart(_ jour: UnsafeMutableRawPointer, _ etape: Int32, _ part: Int32, _ sur: Int32)
+
+@_silgen_name("jour_relier")
+private func jourRelier(_ jour: UnsafeMutableRawPointer)
+
+@_silgen_name("jour_largeur")
+private func jourLargeur(_ jour: UnsafeMutableRawPointer) -> Int32
+
+@_silgen_name("jour_hauteur")
+private func jourHauteur(_ jour: UnsafeMutableRawPointer) -> Int32
+
+@_silgen_name("jour_finir")
+private func jourFinir(
+  _ jour: UnsafeMutableRawPointer, _ pixels: UnsafeMutablePointer<UInt8>,
+  _ uvMaillage: UnsafeMutablePointer<Float>, _ maillage: UnsafePointer<Float>,
+  _ uvSols: UnsafeMutablePointer<Float>, _ sols: UnsafePointer<Float>,
+  _ meubles: UnsafeMutablePointer<Float>, _ nF: Int32)
+
+@_silgen_name("jour_liberer")
+private func jourLiberer(_ jour: UnsafeMutableRawPointer)
+
+/// Le jour d'un logement : son image, et où chaque surface la lit.
+struct JourCuit {
+  let image: CGImage
+  /// Deux nombres par sommet, trois sommets par triangle.
+  let uvMaillage: [Float]
+  let uvSols: [Float]
+  /// Les meubles reçus, leur part de jour multipliée par celle de leur coin.
+  let meubles: [Float]
+  /// Huit nombres par baie (voir `baiesDuJour`, en JavaScript).
+  let baies: [Float]
+}
+
+extension RoomScanVisite {
+  /**
+   * CUIRE LE JOUR. Les parts se partagent les cœurs ; `encore` dit si le résultat
+   * sert toujours — une reconstruction plus récente arrête celle-ci.
+   */
+  static func cuireLeJour(
+    maillage: [Float], sols: [Float], meubles: [Float], baies: [Float], encore: @escaping () -> Bool
+  ) -> JourCuit? {
+    let trous: [Float] = Array(baies.dropFirst())
+    guard let jour = jourOuvrir(
+      maillage, Int32(maillage.count), sols, Int32(sols.count),
+      meubles, Int32(meubles.count), trous, Int32(trous.count))
+    else { return nil }
+    defer { jourLiberer(jour) }
+    let parts = 24
+    DispatchQueue.concurrentPerform(iterations: parts) { (part: Int) in
+      if encore() { jourPart(jour, 0, Int32(part), Int32(parts)) }
+    }
+    jourRelier(jour)
+    DispatchQueue.concurrentPerform(iterations: parts) { (part: Int) in
+      if encore() { jourPart(jour, 1, Int32(part), Int32(parts)) }
+    }
+    guard encore() else { return nil }
+    let largeur = Int(jourLargeur(jour))
+    let hauteur = Int(jourHauteur(jour))
+    guard largeur > 0, hauteur > 0, largeur * hauteur < 1 << 24 else { return nil }
+    var pixels = [UInt8](repeating: 255, count: largeur * hauteur * 4)
+    var uvMaillage = [Float](repeating: 0, count: maillage.count / 12 * 6 + 1)
+    var uvSols = [Float](repeating: 0, count: sols.count + 1)
+    var eclaires: [Float] = meubles
+    jourFinir(jour, &pixels, &uvMaillage, maillage, &uvSols, sols, &eclaires, Int32(meubles.count))
+    guard let fournisseur = CGDataProvider(data: Data(pixels) as CFData),
+      let espace = CGColorSpace(name: CGColorSpace.sRGB),
+      let image = CGImage(
+        width: largeur, height: hauteur, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: largeur * 4,
+        space: espace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        provider: fournisseur, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    else { return nil }
+    return JourCuit(
+      image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, baies: trous)
+  }
+
+  // ------------------------------------------------------------- matières
+
+  /*
+    LA TEINTE × SON JOUR, ET RIEN D'AUTRE. Le jour voyage dans l'émission de la
+    matière ; le résultat est écrit en entier ici, aucune lampe de la scène n'y
+    touche. 1,25 : la marge de l'image (`MARGE`, RoomScanJour.m), pour qu'une
+    flaque de soleil soit plus claire que la teinte du sol.
+  */
+  private static let nuanceurDuJour = """
+    #pragma body
+    _output.color.rgb = _surface.diffuse.rgb * _surface.emission.rgb * 1.25;
+    """
+
+  /*
+    UN SOL POLI RENVOIE LA FENÊTRE. Un carrelage mat de face devient miroir au ras
+    du regard : la baie s'y étire, d'autant plus floue qu'elle est loin. Trois
+    baies au plus par sol, un rectangle chacune, sans rien rendre une seconde fois :
+    `centre` porte la demi-hauteur en w, `cote` la demi-largeur (x, z) et sa longueur.
+  */
+  private static let nuanceurReflet = """
+    #pragma arguments
+    float poli;
+    float4 centreA;
+    float4 centreB;
+    float4 centreC;
+    float4 coteA;
+    float4 coteB;
+    float4 coteC;
+    #pragma body
+    float3 jourDuSol = _surface.emission.rgb * 1.25;
+    float3 teinteDuSol = _surface.diffuse.rgb * jourDuSol;
+    float3 lieu = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    float3 regard = normalize(lieu - scn_frame.inverseViewTransform[3].xyz);
+    float rasant = 0.05 + 0.96 * pow(1.0 - clamp(-regard.y, 0.0, 1.0), 5.0);
+    float3 renvoi = float3(regard.x, -regard.y, regard.z);
+    float4 centres[3] = { centreA, centreB, centreC };
+    float4 cotes[3] = { coteA, coteB, coteC };
+    float vu = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float4 c = centres[k];
+      float4 u = cotes[k];
+      if (c.w <= 0.0) continue;
+      float2 n = float2(-u.y, u.x) / u.z;
+      float d = dot(renvoi.xz, n);
+      if (abs(d) < 0.001) continue;
+      float t = dot(c.xz - lieu.xz, n) / d;
+      if (t <= 0.0) continue;
+      float3 q = lieu + renvoi * t;
+      float enLargeur = abs(dot(q.xz - c.xz, u.xy) / u.z) - u.z;
+      float enHauteur = abs(q.y - c.y) - c.w;
+      float flou = 0.03 + 0.05 * t;
+      vu += (1.0 - smoothstep(-flou, flou, enLargeur)) * (1.0 - smoothstep(-flou, flou, enHauteur));
+    }
+    float3 miroir = mix(jourDuSol * 0.62, float3(1.0), min(1.0, vu));
+    _output.color.rgb = mix(teinteDuSol, miroir, rasant * poli);
+    """
+
+  private static func matiereDuJour(_ jour: JourCuit, canal: Int) -> SCNMaterial {
+    let m = SCNMaterial()
+    m.lightingModel = .constant
+    m.diffuse.contents = UIColor.white
+    m.emission.contents = jour.image
+    m.emission.mappingChannel = canal
+    m.emission.wrapS = .clamp
+    m.emission.wrapT = .clamp
+    m.emission.mipFilter = .none
+    m.emission.minificationFilter = .linear
+    m.emission.magnificationFilter = .linear
+    m.isDoubleSided = true
+    m.shaderModifiers = [.fragment: nuanceurDuJour]
+    return m
+  }
+
+  /// Une source de sommets, d'un tableau de flottants.
+  private static func flottants(
+    _ v: [Float], _ s: SCNGeometrySource.Semantic, par n: Int
+  ) -> SCNGeometrySource {
+    let donnees: Data = v.withUnsafeBufferPointer { Data(buffer: $0) }
+    return SCNGeometrySource(
+      data: donnees, semantic: s, vectorCount: v.count / n, usesFloatComponents: true,
+      componentsPerVector: n, bytesPerComponent: 4, dataOffset: 0, dataStride: n * 4)
+  }
+
+  private static func triangles(_ sources: [SCNGeometrySource], sommets: Int, _ m: SCNMaterial) -> SCNNode {
+    let indices: [Int32] = (0..<Int32(sommets)).map { $0 }
+    let g = SCNGeometry(
+      sources: sources, elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+    g.materials = [m]
+    let noeud = SCNNode(geometry: g)
+    noeud.castsShadow = false
+    return noeud
+  }
+
+  /** Les murs et les plafonds : leur couleur par sommet, leur jour par image. Un seul dessin. */
+  static func noeudDuBati(_ v: [Float], jour: JourCuit) -> SCNNode? {
+    let n = v.count / 12
+    guard n > 0, jour.uvMaillage.count >= n * 6 else { return nil }
+    var positions: [Float] = []
+    var couleurs: [Float] = []
+    positions.reserveCapacity(n * 9)
+    couleurs.reserveCapacity(n * 12)
+    for t in 0..<n {
+      let b = t * 12
+      positions.append(contentsOf: v[b..<(b + 9)])
+      let r: Float = lumiere(v[b + 9])
+      let g: Float = lumiere(v[b + 10])
+      let bl: Float = lumiere(v[b + 11])
+      for _ in 0..<3 {
+        couleurs.append(r)
+        couleurs.append(g)
+        couleurs.append(bl)
+        couleurs.append(1)
+      }
+    }
+    let uv: [Float] = Array(jour.uvMaillage[0..<(n * 6)])
+    let sources: [SCNGeometrySource] = [
+      flottants(positions, .vertex, par: 3), flottants(couleurs, .color, par: 4), flottants(uv, .texcoord, par: 2),
+    ]
+    return triangles(sources, sommets: n * 3, matiereDuJour(jour, canal: 0))
+  }
+
+  // ----------------------------------------------------------------- sols
+
+  /** Les sols : leur image, leur jour, et pour ce qui est poli le reflet des baies. */
+  static func noeudsDesSols(_ v: [Float], choix: Rendu, jour: JourCuit) -> [SCNNode] {
+    var i = 0
+    var rang = 0
+    var out: [SCNNode] = []
+    while i + 6 <= v.count {
+      let matiere: Int = v[i] == 1 ? 1 : v[i] == 2 ? 2 : 0
+      let enX: Bool = v[i + 1] == 0
+      let brute = UIColor(
+        red: CGFloat(v[i + 2]), green: CGFloat(v[i + 3]), blue: CGFloat(v[i + 4]), alpha: 1)
+      let teinte: UIColor = choix.albedoSol.map { teinteReelle(brute, plafond: $0) } ?? brute
+      let brut: Float = v[i + 5]
+      let n: Int = brut > 0 && brut < 1e6 ? Int(brut) : 0
+      i += 6
+      guard n > 0, i + n * 9 <= v.count, rang + n * 6 <= jour.uvSols.count else { break }
+      let points: [Float] = Array(v[i..<(i + n * 9)])
+      // Le carrelage tient seize carreaux dans son image : aucun n'est tout à fait du ton de l'autre.
+      let long: Float = matiere == 2 ? 2.4 : 2.6
+      let large: Float = matiere == 2 ? 2.4 : 1.3
+      var uv: [Float] = []
+      uv.reserveCapacity(n * 6)
+      for k in 0..<(n * 3) {
+        let x: Float = points[k * 3]
+        let z: Float = points[k * 3 + 2]
+        uv.append((enX ? x : z) / long)
+        uv.append((enX ? z : x) / large)
+      }
+      let uvJour: [Float] = Array(jour.uvSols[rang..<(rang + n * 6)])
+      rang += n * 6
+      i += n * 9
+      let m = matiereDuJour(jour, canal: 1)
+      let image: UIImage? = matiere == 2 ? imageDesCarreaux(teinte) : imageDuSol(matiere, teinte, choix: choix)
+      if let image = image {
+        m.diffuse.contents = image
+        m.diffuse.wrapS = .repeat
+        m.diffuse.wrapT = .repeat
+        m.diffuse.mipFilter = .linear
+        m.diffuse.minificationFilter = .linear
+        m.diffuse.magnificationFilter = .linear
+        m.diffuse.maxAnisotropy = 8
+        refleter(m, baies: baiesDuSol(jour.baies, points), poli: matiere == 2 ? 1 : 0.5)
+      } else {
+        m.diffuse.contents = teinte
+      }
+      // Deux jeux de coordonnées, dans l'ordre des canaux : la matière, puis le jour.
+      let sources: [SCNGeometrySource] = [
+        flottants(points, .vertex, par: 3), flottants(uv, .texcoord, par: 2), flottants(uvJour, .texcoord, par: 2),
+      ]
+      out.append(triangles(sources, sommets: n * 3, m))
+    }
+    return out
+  }
+
+  private static func refleter(_ m: SCNMaterial, baies: [[Float]], poli: Float) {
+    guard !baies.isEmpty else { return }
+    m.shaderModifiers = [.fragment: nuanceurReflet]
+    m.setValue(NSNumber(value: poli), forKey: "poli")
+    let noms: [String] = ["A", "B", "C"]
+    for k in 0..<3 {
+      var centre = SCNVector4(x: 0, y: 0, z: 0, w: 0)
+      var cote = SCNVector4(x: 0, y: 1, z: 1, w: 0)
+      if k < baies.count {
+        let w: [Float] = baies[k]
+        let demi: Float = max(0.05, sqrtf(w[3] * w[3] + w[4] * w[4]))
+        centre = SCNVector4(x: w[0], y: w[1], z: w[2], w: w[5])
+        cote = SCNVector4(x: w[3], y: w[4], z: demi, w: 0)
+      }
+      m.setValue(NSValue(scnVector4: centre), forKey: "centre" + noms[k])
+      m.setValue(NSValue(scnVector4: cote), forKey: "cote" + noms[k])
+    }
+  }
+
+  /** Les trois plus grandes baies qui donnent sur ce sol : celle de la pièce d'à côté ne s'y mire pas. */
+  private static func baiesDuSol(_ baies: [Float], _ tris: [Float]) -> [[Float]] {
+    var dedans: [[Float]] = []
+    for b in 0..<(baies.count / 8) {
+      let w: [Float] = Array(baies[(b * 8)..<(b * 8 + 8)])
+      let x: Float = w[0] + w[6] * 0.25
+      let z: Float = w[2] + w[7] * 0.25
+      for t in 0..<(tris.count / 9) {
+        var plus = 0
+        var moins = 0
+        for a in 0..<3 {
+          let i = t * 9 + a * 3
+          let j = t * 9 + ((a + 1) % 3) * 3
+          let s: Float = (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i])
+          if s >= 0 { plus += 1 }
+          if s <= 0 { moins += 1 }
+        }
+        if plus == 3 || moins == 3 {
+          dedans.append(w)
+          break
+        }
+      }
+    }
+    func aire(_ w: [Float]) -> Float { sqrtf(w[3] * w[3] + w[4] * w[4]) * w[5] }
+    dedans.sort { aire($0) > aire($1) }
+    return Array(dedans.prefix(3))
+  }
+
+  // --------------------------------------------------------------- images
+
+  /// Un tirage au sort toujours le même : la même image à chaque ouverture.
+  private struct Tirage {
+    var graine: UInt64
+    mutating func suivant() -> CGFloat {
+      graine = graine &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+      return CGFloat((graine >> 33) & 0xFF_FFFF) / CGFloat(0xFF_FFFF)
+    }
+  }
+
+  private static func entre(_ a: [CGFloat], _ b: [CGFloat], _ t: CGFloat) -> [CGFloat] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+  }
+
+  private static func encre(_ c: [CGFloat], _ opacite: CGFloat) -> CGColor {
+    UIColor(red: c[0], green: c[1], blue: c[2], alpha: opacite).cgColor
+  }
+
+  /// Une tache douce, écrasée de `k` en hauteur.
+  private static func tache(
+    _ c: CGContext, x: CGFloat, y: CGFloat, rayon: CGFloat, k: CGFloat, couleurs: [CGColor], positions: [CGFloat]
+  ) {
+    guard let g = CGGradient(
+      colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: couleurs as CFArray, locations: positions)
+    else { return }
+    c.saveGState()
+    c.translateBy(x: x, y: y)
+    c.scaleBy(x: 1, y: k)
+    c.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: rayon, options: [])
+    c.restoreGState()
+  }
+
+  private static func toile(_ taille: CGSize, _ peindre: (CGContext) -> Void) -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    format.preferredRange = .standard
+    return UIGraphicsImageRenderer(size: taille, format: format).image { ctx in peindre(ctx.cgContext) }
+  }
+
+  /// Les carrelages dessinés, par teinte ; le système reprend la mémoire quand il en manque.
+  private static let imagesDesCarreaux: NSCache<NSString, UIImage> = {
+    let c = NSCache<NSString, UIImage>()
+    c.countLimit = 4
+    return c
+  }()
+
+  /**
+   * UN CARRELAGE DE GRÈS — seize carreaux de soixante centimètres : chacun son ton,
+   * à trois centièmes près, un nuage à peine visible dans la masse, et un joint de
+   * ciment ton sur ton au lieu d'un trait foncé.
+   */
+  private static func imageDesCarreaux(_ teinte: UIColor) -> UIImage {
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    teinte.getRed(&r, green: &g, blue: &b, alpha: &a)
+    let cle = "\(r)-\(g)-\(b)" as NSString
+    if let deja = imagesDesCarreaux.object(forKey: cle) { return deja }
+    let t: [CGFloat] = [r, g, b]
+    let blanc: [CGFloat] = [1, 1, 1]
+    let noir: [CGFloat] = [0, 0, 0]
+    let cote: CGFloat = 256
+    let image = toile(CGSize(width: cote * 4, height: cote * 4)) { c in
+      var h = Tirage(graine: 0x3C6E_F372_FE94_F82B)
+      for rang in 0..<4 {
+        for colonne in 0..<4 {
+          let zone = CGRect(x: CGFloat(colonne) * cote, y: CGFloat(rang) * cote, width: cote, height: cote)
+          let ton: CGFloat = (h.suivant() - 0.5) * 0.07
+          let fond: [CGFloat] = ton >= 0 ? entre(t, blanc, ton) : entre(t, noir, -ton)
+          c.saveGState()
+          c.clip(to: zone)
+          c.setFillColor(encre(fond, 1))
+          c.fill(zone)
+          for _ in 0..<9 {
+            let rayon: CGFloat = 40 + h.suivant() * 90
+            let x: CGFloat = zone.minX + h.suivant() * cote
+            let y: CGFloat = zone.minY + h.suivant() * cote
+            let nuage: [CGFloat] = h.suivant() < 0.5 ? blanc : entre(t, noir, 0.5)
+            tache(c, x: x, y: y, rayon: rayon, k: 1, couleurs: [encre(nuage, 0.05), encre(nuage, 0)], positions: [0, 1])
+          }
+          c.restoreGState()
+        }
+      }
+      let joint = encre(entre(t, [0.42, 0.40, 0.37], 0.42), 1)
+      let filet = encre(blanc, 0.16)
+      for k in 0..<4 {
+        let p = CGFloat(k) * cote
+        c.setFillColor(joint)
+        c.fill(CGRect(x: p, y: 0, width: 2, height: cote * 4))
+        c.fill(CGRect(x: 0, y: p, width: cote * 4, height: 2))
+        c.setFillColor(filet)
+        c.fill(CGRect(x: p + 2, y: 0, width: 1, height: cote * 4))
+        c.fill(CGRect(x: 0, y: p + 2, width: cote * 4, height: 1))
+      }
+    }
+    imagesDesCarreaux.setObject(image, forKey: cle)
+    return image
+  }
+
+  /**
+   * LE DEHORS D'UNE PHOTO DE PIÈCE — relevé du patron : par la porte, un dégradé du
+   * vert au beige. Quand on règle la pose sur l'intérieur, le jardin est clair, pâle
+   * et hors du point : un ciel presque blanc à l'horizon, des feuillages en taches,
+   * une pelouse, et une terrasse claire devant le seuil. Rien qui prétende être le
+   * vrai jardin. Équirectangulaire : l'horizon est à mi-hauteur.
+   */
+  static let imageDuDehors: UIImage = toile(CGSize(width: 1024, height: 512)) { c in
+    let couches: [(CGFloat, [CGFloat])] = [
+      (0, [0.70, 0.81, 0.92]), (0.3, [0.84, 0.90, 0.95]), (0.47, [0.955, 0.965, 0.965]),
+      (0.505, [0.90, 0.915, 0.89]), (0.53, [0.80, 0.83, 0.74]), (0.58, [0.82, 0.85, 0.76]),
+      (0.612, [0.80, 0.83, 0.73]), (0.622, [0.87, 0.86, 0.83]), (0.75, [0.86, 0.84, 0.81]),
+      (1, [0.78, 0.76, 0.73]),
+    ]
+    let teintes: [CGColor] = couches.map { encre($0.1, 1) }
+    let hauteurs: [CGFloat] = couches.map { $0.0 }
+    if let g = CGGradient(
+      colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: teintes as CFArray, locations: hauteurs)
+    {
+      c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 512), options: [])
+    }
+    var h = Tirage(graine: 0x2545_F491_4F6C_DD1D)
+    // Trois fois : une tache coupée par un bord de l'image reprend de l'autre côté.
+    func poser(_ x: CGFloat, _ y: CGFloat, _ rayon: CGFloat, _ k: CGFloat, _ teinte: [CGFloat], _ opacite: CGFloat) {
+      let couleurs: [CGColor] = [encre(teinte, opacite), encre(teinte, opacite * 0.8), encre(teinte, 0)]
+      for dx in [CGFloat(-1024), 0, 1024] {
+        tache(c, x: x + dx, y: y, rayon: rayon, k: k, couleurs: couleurs, positions: [0, 0.55, 1])
+      }
+    }
+    for _ in 0..<22 {
+      let x: CGFloat = h.suivant() * 1024
+      let y: CGFloat = 70 + h.suivant() * 130
+      let rayon: CGFloat = 50 + h.suivant() * 90
+      poser(x, y, rayon, 0.28, [1, 1, 1], 0.10 + h.suivant() * 0.14)
+    }
+    for _ in 0..<46 {
+      let x: CGFloat = h.suivant() * 1024
+      let y: CGFloat = 252 - h.suivant() * 6
+      let rayon: CGFloat = 14 + h.suivant() * 18
+      poser(x, y, rayon, 0.7, entre([0.76, 0.81, 0.78], [0.85, 0.88, 0.85], h.suivant()), 0.5)
+    }
+    for _ in 0..<110 {
+      let x: CGFloat = h.suivant() * 1024
+      let y: CGFloat = 263 - h.suivant() * 8
+      let rayon: CGFloat = 7 + h.suivant() * 11
+      poser(x, y, rayon, 0.85, entre([0.60, 0.67, 0.55], [0.74, 0.79, 0.67], h.suivant()), 0.55)
+    }
+  }
+}

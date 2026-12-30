@@ -10,7 +10,7 @@
  *   })();
  */
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const { execFileSync } = require('child_process');
-const { batirSiBesoin, DIST } = require('./batir');
+const { batirSiBesoin, DIST } = require('./batir'); const { cuire } = require('./jour');
 async function ouvrir(o = {}) {
   await batirSiBesoin();
   const taille = o.taille || { width: 390, height: 844 };
@@ -42,6 +42,9 @@ async function ouvrir(o = {}) {
   await p.exposeFunction('__apercuPdf', (b64, largeur, max) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'apercu-'));
     try { fs.writeFileSync(path.join(d, 'a.pdf'), Buffer.from(b64, 'base64')); execFileSync('pdftoppm', ['-jpeg', '-scale-to-x', String(Math.round(largeur)), '-scale-to-y', '-1', '-l', String(max || 30), path.join(d, 'a.pdf'), path.join(d, 'p')]);
       return fs.readdirSync(d).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(d, f)).toString('base64')); } catch { return null; } finally { fs.rmSync(d, { recursive: true }); } });
+  // Le jour de la visite : le vrai calcul du module, fait ici (voir jour.js).
+  await p.exposeFunction('__jourCuit', (scene) => { const j = cuire(scene); if (!j) return null; const b = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
+    return { largeur: j.largeur, hauteur: j.hauteur, durees: j.durees, pixels: b(j.pixels), uvMaillage: b(j.uvMaillage), uvSols: b(j.uvSols), meubles: b(j.meubles) }; });
   await p.goto(`http://essai.local/index.html?scan=${o.scan || 't2'}&gros=${o.gros || 1}`);
   await p.waitForFunction(() => window.essai && window.essai.scan);
   const attendre = (ms) => p.waitForTimeout(ms);

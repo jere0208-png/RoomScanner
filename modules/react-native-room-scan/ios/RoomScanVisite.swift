@@ -114,6 +114,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var fMeubles: [Float] = []
   private var fTexturees: [Float] = []
   private var fAretes: [Float] = []
+  private var fBaies: [Float] = []
 
   /// Convertit et compare : vrai si les nombres ont changé (ils sont alors gardés).
   private static func recevoir(_ nombres: [NSNumber], dans cible: inout [Float]) -> Bool {
@@ -144,6 +145,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     set { if Self.recevoir(newValue, dans: &fAretes) { rebatir(.bati) } }
   }
 
+  /*
+    PAR OÙ LE JOUR ENTRE, en visite (voir `RoomScanJourVisite.swift`) : le nombre de
+    baies, puis huit nombres chacune. Vide en maquette : elle a son ciel.
+  */
+  @objc var baies: [NSNumber] {
+    get { [] }
+    set { if Self.recevoir(newValue, dans: &fBaies) { rebatir(.bati) } }
+  }
+
   @objc var sols: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fSols) { rebatir(.sols) } }
@@ -159,7 +169,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       guard fond != oldValue else { return }
       // Le ciel de la visite se refait sur la nouvelle teinte.
       if modePose == false { scene.background.contents = Self.imageDuCiel(couleur(fond) ?? .white) }
+      poserLeDehors()
     }
+  }
+
+  /// Le dehors de la visite au jour cuit, une fois dessiné (voir `imageDuDehors`).
+  private var leDehors: UIImage?
+  private func poserLeDehors() {
+    if modePose == false, let d = leDehors { scene.background.contents = d }
   }
 
   /*
@@ -232,6 +249,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     */
     matiereContour.transparency = maquette ? 0.10 : choix.lisere
     scene.background.contents = maquette ? nil : Self.imageDuCiel(couleur(fond) ?? .white)
+    poserLeDehors()
     reglerLeJour()
   }
 
@@ -1068,6 +1086,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let sols: [Float]
     let meubles: [Float]
     let texturees: [Float]
+    let baies: [Float]
     let textures: [String]
     let choix: Rendu
   }
@@ -1090,9 +1109,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var sols: [SCNNode]?
     var images: [SCNNode]?
     var meubles: [SCNNode]?
+    var dehors: UIImage?
   }
 
   private func rebatirMaintenant() {
+    // Le jour cuit lie murs, sols et meubles : l'un change, l'ombre des trois est à refaire.
+    let cuites: Sale = [.bati, .sols, .meubles]
+    if !fBaies.isEmpty, !sale.isDisjoint(with: cuites) { sale.formUnion(cuites) }
     // Ce qui est encore sur le chantier repart avec : la commande précédente sera jetée.
     let s = sale.union(enChantier)
     sale = []
@@ -1102,7 +1125,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies,
       textures: textures.map { $0 as String },
       choix: choix)
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
@@ -1131,13 +1154,27 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     SCNTransaction.disableActions = true
     defer { SCNTransaction.commit() }
     var o = Ouvrage()
+    var cuit: JourCuit?
+    if !c.baies.isEmpty, c.sale.contains(.bati) {
+      cuit = cuireLeJour(
+        maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies,
+        encore: { numero.estToujours(c.numero) })
+      guard numero.estToujours(c.numero) else { return nil }
+      if cuit != nil { o.dehors = imageDuDehors }
+    }
     if c.sale.contains(.bati) {
       var noeuds: [SCNNode] = []
-      if let g = geometrie(c.maillage, deuxFaces: true) {
+      if let j = cuit, let n = noeudDuBati(c.maillage, jour: j) {
+        noeuds.append(n)
+      } else if let g = geometrie(c.maillage, deuxFaces: true) {
         o.matieresDuBati.append(contentsOf: g.materials)
         noeuds.append(SCNNode(geometry: g))
       }
-      if let a = noeudDesAretes(c.aretes) { noeuds.append(a) }
+      if let a = noeudDesAretes(c.aretes) {
+        // Les angles se lisent déjà à l'ombre : le trait ne fait plus que les affiner.
+        if cuit != nil { a.geometry?.firstMaterial?.transparency = 0.2 }
+        noeuds.append(a)
+      }
       if let g = geometrie(c.orientes, deuxFaces: false) {
         o.matieresDuBati.append(contentsOf: g.materials)
         noeuds.append(SCNNode(geometry: g))
@@ -1169,7 +1206,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Entre deux familles : une commande plus récente rend celle-ci inutile.
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.sols) {
-      o.sols = noeudsDesSols(c.sols, choix: c.choix)
+      if let j = cuit {
+        o.sols = noeudsDesSols(c.sols, choix: c.choix, jour: j)
+      } else {
+        o.sols = noeudsDesSols(c.sols, choix: c.choix)
+      }
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.images) {
@@ -1177,7 +1218,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(c.meubles, choix: c.choix)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, choix: c.choix)
     }
     return o
   }
@@ -1187,6 +1228,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
+    if let d = o.dehors {
+      leDehors = d
+      poserLeDehors()
+    }
     if let noeuds = o.bati {
       Self.vider(gBati)
       // La clarté du mode de CET instant : il a pu changer pendant la construction.
@@ -2063,7 +2108,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     des murs sortait ardoise (capture de l'iPhone du 30/12/2026 : 92, 98, 109 pour
     27, 31, 39), un mur anthracite sortait gris clair.
   */
-  private static func lumiere(_ teinte: Float) -> Float {
+  static func lumiere(_ teinte: Float) -> Float {
     let t = max(0, min(1, teinte))
     return t <= 0.04045 ? t / 12.92 : powf((t + 0.055) / 1.055, 2.4)
   }
@@ -2189,7 +2234,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * L'IMAGE D'UN SOL, à répéter. Elle se dessine une fois par sol, dans la
    * teinte relevée : parquet ou carrelage, le sol garde SA couleur.
    */
-  private static func imageDuSol(_ matiere: Int, _ teinte: UIColor, choix: Rendu) -> UIImage? {
+  static func imageDuSol(_ matiere: Int, _ teinte: UIColor, choix: Rendu) -> UIImage? {
     // Dessinée une fois par matière et par teinte, pour toutes les vues.
     var r: CGFloat = 0
     var g: CGFloat = 0

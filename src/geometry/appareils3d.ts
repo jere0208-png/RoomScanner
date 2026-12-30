@@ -136,6 +136,8 @@ export interface PoseDAppareil {
   trace?: { x: number; z: number }[];
   /** Le ruban fait le tour : il revient à son départ. */
   ferme?: boolean;
+  /** Vu de la pièce (la visite) : le ruban dans son profilé, au nu du plafond (voir `profileDuRuban`). */
+  profile?: boolean;
   /**
    * LE RAIL D'UN TABLEAU RELEVÉ — ses rangées et ses organes, à leur place.
    * Absent : le tableau générique, quatre rangées garnies.
@@ -876,6 +878,10 @@ function dcl(a: Atelier) {
 function ruban(a: Atelier, p: PoseDAppareil) {
   const tr = p.trace ?? [];
   const chemin = p.ferme && tr.length > 2 ? [...tr, tr[0]] : tr;
+  if (p.profile) {
+    profileDuRuban(a, chemin, !!p.ferme && tr.length > 2);
+    return;
+  }
   for (let i = 0; i + 1 < chemin.length; i++) {
     const q0 = chemin[i];
     const q1 = chemin[i + 1];
@@ -883,6 +889,44 @@ function ruban(a: Atelier, p: PoseDAppareil) {
       seg: 8,
       bouts: 'deux',
     });
+  }
+}
+
+/**
+ * LE RUBAN TEL QU'IL SE POSE — capture du patron, visite de sa cuisine
+ * (30/12/2026) : la LED y courait en trait bleu, le symbole du plan. En vrai,
+ * c'est un profilé d'aluminium laqué blanc, plaqué au plafond, large de 2,4 cm
+ * et haut de 1,3, et son diffuseur opalin, éteint, en retrait entre deux
+ * joues. Trois petites poutres par tronçon : trente-six triangles.
+ */
+function profileDuRuban(a: Atelier, chemin: { x: number; z: number }[], ferme: boolean) {
+  const LARGE = 2.4;
+  const JOUE = 0.35;
+  for (let i = 0; i + 1 < chemin.length; i++) {
+    const p = chemin[i];
+    const q = chemin[i + 1];
+    const L = Math.hypot(q.x - p.x, q.z - p.z);
+    if (L < 1e-6) continue;
+    const u = { x: (q.x - p.x) / L, z: (q.z - p.z) / L };
+    const w = { x: -u.z, z: u.x };
+    // Aux angles, chaque tronçon va jusqu'au nu extérieur de l'autre.
+    const g = ferme || i > 0 ? LARGE / 2 : 0;
+    const d = ferme || i + 2 < chemin.length ? LARGE / 2 : 0;
+    const poutre = (w0: number, w1: number, y0: number, mat: 'laque' | 'lumiere', teinte: string) => {
+      const coin = (bout: 0 | 1, t: number, y: number): [number, number, number] => {
+        const o = bout ? q : p;
+        const s = bout ? d : -g;
+        return [o.x * 100 + u.x * s + w.x * t, y, o.z * 100 + u.z * s + w.z * t];
+      };
+      a.bloc(
+        [y0, -0.05].flatMap((y) => [coin(0, w0, y), coin(1, w0, y), coin(1, w1, y), coin(0, w1, y)]),
+        mat,
+        teinte,
+      );
+    };
+    poutre(-LARGE / 2, -LARGE / 2 + JOUE, -1.3, 'laque', T.plaque);
+    poutre(LARGE / 2 - JOUE, LARGE / 2, -1.3, 'laque', T.plaque);
+    poutre(-LARGE / 2 + JOUE, LARGE / 2 - JOUE, -1.05, 'lumiere', T.lumiere);
   }
 }
 
@@ -1216,7 +1260,7 @@ function cleDe(p: PoseDAppareil): string {
     p.genre,
     p.plafond ?? '',
     // Deux rubans de tracés différents n'ont pas le même modèle.
-    (p.trace ?? []).map((q) => `${q.x.toFixed(3)},${q.z.toFixed(3)}`).join(';') + (p.ferme ? '@' : ''),
+    (p.trace ?? []).map((q) => `${q.x.toFixed(3)},${q.z.toFixed(3)}`).join(';') + (p.ferme ? '@' : '') + (p.profile ? 'P' : ''),
     (p.largeur ?? 0).toFixed(4),
     (p.hauteur ?? 0).toFixed(4),
     (p.postes ?? []).map((q) => `${q.kind}@${q.dx.toFixed(4)},${q.dy.toFixed(4)}`).join(';'),
