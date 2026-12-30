@@ -3008,6 +3008,15 @@ function planPage(
     const baieDuPoche = new Map(poche.baies.map((b) => [b.id, b]));
     const massifs = massifsTechniques(walls, openings, ctx.rooms);
     encre.aplat(massifs.map((c) => c.map(px)));
+    /*
+      LA MAÇONNERIE SEULE, à part — tour 5, relecture des documents : la carte
+      d'encre mêle murs, meubles et traits, et le nom d'une pièce étroite,
+      faute de blanc, blanchissait ses deux cloisons comme il aurait couvert
+      un canapé. On croyait voir une ouverture. Un mur ne se couvre jamais.
+    */
+    const maconnerie = new CarteDEncre(FENETRE_PLAN.x, FENETRE_PLAN.y, FENETRE_PLAN.w, FENETRE_PLAN.h);
+    maconnerie.aplat(poche.contours.map((c) => c.map(px)));
+    maconnerie.aplat(massifs.map((c) => c.map(px)));
 
     // Les meubles : leur contour et leurs traits d'architecte, recalés
     // devant les murs de LEUR pièce.
@@ -3641,10 +3650,15 @@ function planPage(
      * m². Un plan de logement sans surface oblige à chercher la feuille du
      * métré pour chaque pièce ; un nom abrégé (« Séj. ») se lit toujours.
      */
-    const cartouchesPose = new Map<
-      string,
-      { x: number; y: number; w: number; h: number; cx: number; cy: number; avecAire: boolean }
-    >();
+    interface CartoucheDePiece extends Boite {
+      cx: number;
+      cy: number;
+      avecAire: boolean;
+      /** Une pièce étroite écrit SES lignes, debout s'il le faut (voir `aLEtroit`). */
+      lignes?: { texte: string; corps: number; gras: boolean }[];
+      debout?: boolean;
+    }
+    const cartouchesPose = new Map<string, CartoucheDePiece>();
     if (showSurfaces) {
       /*
         PLUS DISCRET — relevé du patron : « les noms de pièces sont trop
@@ -3786,7 +3800,7 @@ function planPage(
           variante, pas la première : le cartouche compact, nom abrégé et
           surface.
         */
-        let choisi = emprise(variantes[variantes.length - 1], cp.x, cp.y);
+        let choisi: CartoucheDePiece = emprise(variantes[variantes.length - 1], cp.x, cp.y);
         let gene = true;
         /*
           SUR LE BLANC DE LA PIÈCE, pas sur un meuble ni sur un mur — voir la
@@ -3882,6 +3896,62 @@ function planPage(
           choisi = trouve;
           gene = false;
         }
+        /*
+          UNE PIÈCE PLUS ÉTROITE QUE SON NOM — un cellier de 1,22 m, le WC d'un
+          grand plateau : les lettres elles-mêmes tombaient sur les cloisons.
+          Le nom passe sur deux lignes, puis s'abrège, puis se met debout,
+          comme on l'écrit à la main dans un WC ; il ne se réduit qu'ensuite.
+          La première mise en page qui tient entre les murs l'emporte.
+        */
+        const aLEtroit = (): CartoucheDePiece | null => {
+          const plusLarge = (ls: string[], t: number) => Math.max(...ls.map((l) => largeurDuTexte(l, t, true)));
+          /** Coupé à l'espace qui donne les deux lignes les plus courtes. */
+          const enDeux = (nom: string, t: number) => {
+            const signes = nom.split(' ');
+            return signes
+              .map((_, i) => [signes.slice(0, i).join(' '), signes.slice(i).join(' ')].filter(Boolean))
+              // Une barre ou un tiret finit une ligne, il ne l'ouvre pas.
+              .filter((ls) => !/^[^\p{L}\d]/u.test(ls[1] ?? ''))
+              .reduce((a, b) => (plusLarge(b, t) < plusLarge(a, t) - 0.01 ? b : a), [nom]);
+          };
+          const pas = Array.from({ length: 41 }, (_, i) => i - 20);
+          const places = pas
+            .flatMap((i) => pas.map((j) => [i * 2.5, j * 6]))
+            .sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+          for (const corps of [petit, 6, 5]) {
+            const t = corps * 1.05;
+            const noms = label ? [enDeux(label, t), [abrege], enDeux(abrege, t)] : [[]];
+            for (const debout of [false, true]) {
+              for (const nom of noms) {
+                const lignes = [
+                  ...nom.map((texte) => ({ texte, corps: t, gras: true })),
+                  { texte: area, corps: label ? corps : t, gras: !label },
+                ];
+                const long = Math.max(...lignes.map((l) => largeurDuTexte(l.texte, l.corps, l.gras))) + 2;
+                const epais = lignes.length * (corps + 1.2);
+                let mieux: CartoucheDePiece | null = null;
+                let cout = Infinity;
+                for (const [dx, dy] of places) {
+                  const q = { x: cp.x + dx, y: cp.y + dy };
+                  if (contour.length >= 3 && !dansLaPiece(contour, q)) continue;
+                  const [bw, bh] = debout ? [epais, long] : [long, epais];
+                  const b = { x: q.x - bw / 2, y: q.y - bh / 2, w: bw, h: bh, cx: q.x, cy: q.y, avecAire: true, lignes, debout };
+                  if (maconnerie.sous(b) > 0 || !libre(b) || !entier(b) || surUnSymbole(b)) continue;
+                  const c = encre.sous(b) + Math.hypot(dx, dy) * 0.05;
+                  if (c < cout) {
+                    cout = c;
+                    mieux = b;
+                  }
+                }
+                if (mieux) return mieux;
+              }
+            }
+          }
+          return null;
+        };
+        // Les lettres, sans l'air autour : ce qui déborde de l'air seul, le fond s'en arrange.
+        const lettres = { x: choisi.x + 3.5, y: choisi.y + 2, w: choisi.w - 7, h: choisi.h - 4 };
+        if (maconnerie.sous(lettres) > 0) choisi = aLEtroit() ?? choisi;
         /*
           UNE PIÈCE SATURÉE GARDE SON NOM, ET C'EST LE SIGLE QUI S'EFFACE.
 
@@ -5083,7 +5153,15 @@ function planPage(
         if (!pose) continue;
         emprises.push(pose);
         // Un fond VOILÉ, pas un pavé blanc : ce qui passerait dessous — un
-        // symbole, un lien — se devine encore.
+        // symbole, un lien — se devine encore. Et il s'arrête au nu des murs :
+        // tout sauf la maçonnerie, en pair-impair (voir `maconnerie`).
+        const surUnMur = maconnerie.sous(pose) > 0;
+        if (surUnMur) {
+          const page = rectArrondi(0, 0, PAGE_W, PAGE_H, 0);
+          d.save();
+          if (massifs.length > 0) d.clipContours([page, ...massifs.map((c) => c.map(px))]);
+          d.clipContours([page, ...poche.contours.map((c) => c.map(px))]);
+        }
         d.poly(
           rectArrondi(pose.x, pose.y, pose.w, pose.h, 3),
           '#FFFFFF',
@@ -5092,6 +5170,18 @@ function planPage(
           false,
           0.8,
         );
+        if (surUnMur) d.restore();
+        if (pose.lignes) {
+          const pasLigne = (pose.debout ? pose.w : pose.h) / pose.lignes.length;
+          pose.lignes.forEach((l, i) => {
+            // Du milieu de la ligne à sa base ; debout, on lit de bas en haut.
+            const k = (i + 0.5) * pasLigne + 0.36 * l.corps;
+            const encreLigne = l.gras ? INK : GREY;
+            if (pose.debout) d.text(l.texte, pose.x + k, pose.cy, l.corps, encreLigne, { bold: l.gras, angle: 90 });
+            else d.text(l.texte, pose.cx, pose.y + pose.h - k, l.corps, encreLigne, { bold: l.gras });
+          });
+          continue;
+        }
         // Nom au-dessus, surface en dessous (l'axe y du PDF monte).
         if (label && pose.avecAire) {
           d.text(label, pose.cx, pose.cy + 2.2, gros, INK, { bold: true });
