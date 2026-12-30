@@ -60,6 +60,8 @@ test('en inclinant, la maison revient entière à l’écran ; un zoom voulu se 
   const duPlan = { theta: 0, tilt: 0, zoom: 1.2, ox: 4, oy: -12 };
   expect(enInclinant(duPlan, 0)).toEqual(duPlan);
   expect(enInclinant(duPlan, 40)).toMatchObject({ zoom: 1, ox: 0, oy: -0, tilt: 40 });
+  // Tourner sans incliner la rend entière aussi : à 37°, ses angles touchaient les bords.
+  expect(enInclinant(duPlan, 0, duPlan.theta + 30)).toMatchObject({ zoom: 1, ox: 0, theta: duPlan.theta + 30 });
   const zoomee = { theta: 0, tilt: 0, zoom: 2.4, ox: 4, oy: -12 };
   expect(enInclinant(zoomee, 40)).toEqual({ ...zoomee, tilt: 40 });
 });
