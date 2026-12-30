@@ -261,7 +261,7 @@ function passageRate(
   return {
     titre: 'Pièce non ajoutée',
     phrase:
-      'La pièce n’a pas été ajoutée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0» en longeant tous ses murs.',
+      'La pièce n’a pas été ajoutée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
   };
 }
 

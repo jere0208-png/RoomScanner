@@ -111,7 +111,7 @@ const BAREME: Record<
     // le reprend, au lieu de dire « avant de terminer ». Ses espaces ne
     // se coupent pas : « Scanner » commençait la ligne sans son guillemet.
     conseil:
-      'Une pièce n’est pas fermée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0» en longeant tous ses murs.',
+      'Une pièce n’est pas fermée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
   },
   precision: {
     sur: 35,
