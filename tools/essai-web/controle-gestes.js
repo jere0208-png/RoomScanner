@@ -63,7 +63,7 @@ function sauts(films) {
   return out;
 }
 
-const plan = async (t) => { const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; }; const [ox, oy] = await mot(/^(Chambre|Ch\.)$/), un = (await mot(/^(Salle d’eau|SdE)$/))[1] - oy; return (x, y) => [ox + x * un, oy + y * un]; };
+const plan = async (t) => { const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; }; const [ox, oy] = await mot(/^(Chambre|Ch\.)( ·|$)/), un = (await mot(/^(Salle d’eau|SdE)( ·|$)/))[1] - oy; return (x, y) => [ox + x * un, oy + y * un]; };
 const pince = (x, y, de, a) => [[x, y - de / 2], [x, y + de / 2], [x, y - a / 2], [x, y + a / 2]];
 /** `vers(t)` rend le geste : un doigt [départ, arrivée], ou deux [départ 1, départ 2, arrivée 1, arrivée 2]. Les gestes libres ne jugent que les traits et les mots. */
 const GESTES = {

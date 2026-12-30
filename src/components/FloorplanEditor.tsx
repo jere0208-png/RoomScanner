@@ -1022,7 +1022,7 @@ function MotEnVol({ piece, t, ...texte }: { piece: string; t: string } & Omit<Re
   const mot = usePlanEnVol((st) => {
     const s = st.plan && /\d m²?$/.test(t) ? st.plan.parts.find((p) => p.roomId === piece)?.surface : null;
     if (!s) return t;
-    if (t.endsWith('m²')) return t.replace(/(≈ )?[\d\s]+(,\d+)? m²$/, `${s.exact ? '' : '≈ '}${frM2(s.area)} m²`);
+    if (t.endsWith('m²')) return t.replace(/(≈ )?\d[\d\s]*(,\d+)? m²$/, `${s.exact ? '' : '≈ '}${frM2(s.area)} m²`);
     return etendueEcrite(s);
   });
   return <SvgText {...texte}>{mot}</SvgText>;
