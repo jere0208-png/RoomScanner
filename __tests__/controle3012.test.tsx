@@ -5,6 +5,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { getStyles } from '../src/screens/result/styles';
 import { light } from '../src/theme';
 import { RangeeDActions } from '../src/components/StripBar';
+import { pagesDeGestes } from '../src/ui/pagesDeGestes';
 import { sansLaPiece } from '../src/components/DiagnosticSheet';
 import { cotesExterieures } from '../src/geometry/cotes3d';
 import type { WallSeg } from '../src/geometry/floorplan';
@@ -16,41 +17,53 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 describe('la rangée des gestes', () => {
-  /** L'écart posé entre des gestes de ces largeurs, dans un bandeau de `large` points. */
-  const ecartPour = (largeurs: number[], large: number) => {
+  const GESTES = [
+    [56, 40, 58, 44, 46, 52, 50, 48],
+    [62, 38, 40, 48, 44],
+    [70, 70, 70, 70, 70, 70],
+  ];
+  it.each([210, 230, 245, 260, 271, 290, 320])('à %i points, à chaque page, aucun geste coupé par une flèche', (large) => {
+    for (const largeurs of GESTES) {
+      const { gauches, arrets, large: fin } = pagesDeGestes(largeurs, large);
+      arrets.forEach((x, p) => {
+        const gaucheLibre = p === 0 ? x : x + 40;
+        const droiteLibre = p === arrets.length - 1 ? x + large : x + large - 38;
+        largeurs.forEach((l, k) => {
+          const entier = gauches[k] >= gaucheLibre - 0.01 && gauches[k] + l <= droiteLibre + 0.01;
+          const cache = gauches[k] >= droiteLibre - 0.01 || gauches[k] + l <= gaucheLibre + 0.01;
+          expect(entier || cache).toBe(true);
+        });
+      });
+      // Tous les gestes se voient, à une page ou une autre, et la dernière s'atteint.
+      expect(fin - large).toBeGreaterThanOrEqual(arrets[arrets.length - 1] - 0.01);
+      expect(gauches).toHaveLength(largeurs.length);
+    }
+  });
+
+  it('la flèche mène à la page suivante, puis revient', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(
         <RangeeDActions styles={getStyles(light) as never}>
-          {largeurs.map((_, k) => (
+          {GESTES[0].map((_, k) => (
             <Text key={k}>{`g${k}`}</Text>
           ))}
         </RangeeDActions>,
       );
     });
-    const liste = t.root.findByType(ScrollView);
-    act(() => liste.props.onLayout({ nativeEvent: { layout: { width: large, height: 60 } } }));
-    const cases = liste.findAllByType(View).filter((n) => typeof n.props.onLayout === 'function');
-    act(() => largeurs.forEach((l, k) => cases[k].props.onLayout({ nativeEvent: { layout: { width: l, x: 0 } } })));
-    const st = [t.root.findByType(ScrollView).props.contentContainerStyle].flat(9).filter(Boolean);
-    const g = Object.assign({}, ...st).gap as number;
+    const liste = () => t.root.findByType(ScrollView);
+    const nomme = (l: string) => t.root.findAll((n) => n.props.accessibilityLabel === l && typeof n.props.onPress === 'function');
+    act(() => liste().props.onLayout({ nativeEvent: { layout: { width: 245, height: 60 } } }));
+    const cases = liste().findAllByType(View).filter((n) => typeof n.props.onLayout === 'function');
+    act(() => GESTES[0].forEach((l, k) => cases[k].props.onLayout({ nativeEvent: { layout: { width: l, x: 0 } } })));
+    expect(nomme('Voir les autres gestes').length).toBeGreaterThan(0);
+    expect(nomme('Revenir aux premiers gestes')).toHaveLength(0);
+    const { arrets } = pagesDeGestes(GESTES[0], 245);
+    expect(liste().props.snapToOffsets).toEqual(arrets);
+    act(() => liste().props.onScroll({ nativeEvent: { contentOffset: { x: arrets[arrets.length - 1] } } }));
+    expect(nomme('Voir les autres gestes')).toHaveLength(0);
+    expect(nomme('Revenir aux premiers gestes').length).toBeGreaterThan(0);
     act(() => t.unmount());
-    return g;
-  };
-
-  it.each([230, 245, 260, 271, 290])('à %i points, aucun geste coupé par la flèche', (large) => {
-    const largeurs = [56, 40, 58, 44, 46, 52, 50];
-    const g = ecartPour(largeurs, large);
-    let gauche = 0;
-    for (const l of largeurs) {
-      // Tout entier avant la flèche, ou caché sous elle (à une lettre près : rien ne se lit).
-      expect(gauche + l <= large - 38 || gauche >= large - 38 - 0.01).toBe(true);
-      gauche += l + g;
-    }
-  });
-
-  it('quand tout tient, l’écart reste celui de toujours', () => {
-    expect(ecartPour([50, 50, 50], 300)).toBe(7);
   });
 });
 
