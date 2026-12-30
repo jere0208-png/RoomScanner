@@ -278,8 +278,9 @@ const getStyles = (c: Palette) =>
       paddingVertical: 6,
     },
     puceTexte: { color: c.ink, fontSize: 12.5, fontWeight: '700' },
-    circuit: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    circuitTexte: { flex: 1 },
+    // En gros caractères, l'état passe sous le nom au lieu de l'écraser.
+    circuit: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4 },
+    circuitTexte: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
     circuitNom: { color: c.ink, fontSize: 14.5, fontWeight: '700' },
     etat: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
     etatTexte: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
