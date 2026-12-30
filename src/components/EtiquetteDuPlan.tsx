@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, TurboModuleRegistry, View, type TurboModule } from 'react-native';
-import { G, Line, Rect, Svg, Text as SvgText } from 'react-native-svg';
+import { G, Line, Rect, Svg, Text as SvgText, type GProps } from 'react-native-svg';
 import { plaqueDeCote, type Boite, type Place } from '../geometry/cotes';
 import type { Pt } from '../geometry/floorplan';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
@@ -135,8 +135,6 @@ interface PropsDuMot {
   mots: string;
   /** Il reste droit à l'écran quand le plan tourne ; une cote, elle, suit son mur. */
   droit?: boolean;
-  /** Il se lit, il ne prend pas le doigt. */
-  sourd?: boolean;
   /** Le dessin, en coordonnées de la feuille. */
   children: React.ReactNode;
 }
@@ -148,7 +146,6 @@ const Etiquette = React.memo(function Etiquette({
   taille = 1,
   mots,
   droit = false,
-  sourd = false,
   children,
 }: PropsDuMot) {
   const cadre = useContext(CadreDesMotsContext)!;
@@ -224,11 +221,9 @@ const Etiquette = React.memo(function Etiquette({
     ),
     [w, h, cadrage, children],
   );
-  const doigt = sourd || sort ? 'none' : 'box-none';
   return (
     <View
       collapsable={false}
-      pointerEvents={doigt}
       style={{
         position: 'absolute',
         left: 0,
@@ -242,10 +237,9 @@ const Etiquette = React.memo(function Etiquette({
           { scale: contre ? vue.zoom / encre : 1 },
         ],
       }}>
-      <Animated.View key={gen} pointerEvents={doigt} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }] }]}>
+      <Animated.View key={gen} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }] }]}>
         <Animated.View
           key={cle}
-          pointerEvents={doigt}
           style={[{ position: 'absolute', left: rx + ecart.x * encre - w / 2, top: ry + ecart.y * encre - h / 2, width: w, height: h }, dedans]}>
           {dessin}
         </Animated.View>
@@ -253,6 +247,16 @@ const Etiquette = React.memo(function Etiquette({
     </View>
   );
 });
+
+/**
+ * Ce que le doigt touche sous un mot. Les mots sont SOURDS : leur papier, sur
+ * l'iPhone, garderait tout appui tombé dans son cadre. La cible vit dans la
+ * toile du plan, à son rang, accrochée, réduite et redressée comme son mot ;
+ * ses enfants se dessinent autour du point d'accroche.
+ */
+export function SousLeMot({ ancre, reduit, tour = 0, ...p }: { ancre: { x: number; y: number }; reduit: number; /** Radians. */ tour?: number } & Omit<GProps, 'transform'>) {
+  return <G {...p} transform={`translate(${ancre.x} ${ancre.y}) rotate(${(tour * 180) / Math.PI}) scale(${reduit})`} />;
+}
 
 const styles = StyleSheet.create({ plein: { position: 'absolute', left: 0, top: 0 } });
 
@@ -274,7 +278,6 @@ export const CoteEcrite = React.memo(function CoteEcrite({
   plaque,
   rond = 3,
   trait,
-  onPress,
 }: {
   place: Place;
   angle: number;
@@ -292,7 +295,6 @@ export const CoteEcrite = React.memo(function CoteEcrite({
   rond?: number;
   /** La teinte du trait d'attache. */
   trait?: string;
-  onPress?: () => void;
 }) {
   const p = plaque ?? plaqueDeCote(texte, corps);
   const pw = p.w + 2 * marge;
@@ -311,9 +313,8 @@ export const CoteEcrite = React.memo(function CoteEcrite({
       boite={{ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }}
       angle={angle}
       taille={corps}
-      mots={texte}
-      sourd={!onPress}>
-      <G onPress={onPress}>
+      mots={texte}>
+      <G>
         {a ? <Line testID="attache-cote" x1={a.x} y1={a.y} x2={place.x} y2={place.y} stroke={trait ?? teinte} strokeWidth={0.8} /> : null}
         <Rect
           testID="plaque-de-cote"

@@ -1056,6 +1056,26 @@
            "payload": 4278190080
           }
          },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
          "children": [
           {
            "type": "RNSVGPath",
@@ -1603,7 +1623,28 @@
              "children": null
             }
            ]
-          },
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
           {
            "type": "RNSVGGroup",
            "props": {
@@ -3313,6 +3354,16 @@
           }
          },
          "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
         }
        ]
       }
@@ -3328,7 +3379,7 @@
        "top": 0,
        "bottom": 0
       },
-      "pointerEvents": "box-none"
+      "pointerEvents": "none"
      },
      "children": [
       {
@@ -3336,7 +3387,6 @@
        "props": {
         "testID": "mots-du-plan",
         "collapsable": false,
-        "pointerEvents": "box-none",
         "style": [
          {
           "position": "absolute",
@@ -3362,7 +3412,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -3389,7 +3438,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -3408,7 +3456,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -3562,7 +3609,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -3589,7 +3635,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -3608,7 +3653,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -3762,7 +3806,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -3789,7 +3832,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -3808,7 +3850,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 18,
@@ -3962,7 +4003,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -3989,7 +4029,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4008,7 +4047,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4162,7 +4200,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4189,7 +4226,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4208,7 +4244,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4362,7 +4397,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4389,7 +4423,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4408,7 +4441,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4562,7 +4594,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4589,7 +4620,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4608,7 +4638,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4658,14 +4687,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "pointerEvents": "auto",
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080

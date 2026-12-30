@@ -23,6 +23,7 @@ import React from 'react';
 import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { G, Rect, Text as SvgText } from 'react-native-svg';
+import { NotesLayer } from '../src/components/NotesLayer';
 import { FloorplanEditor, type ViseurPlan } from '../src/components/FloorplanEditor';
 import { aLEcran, encreDe } from '../tools/epreuves/feuille';
 import { useScanStore, type PlanNote } from '../src/store/scanStore';
@@ -202,7 +203,7 @@ describe('les notes et les cotes à la règle gardent leur place', () => {
     const sans = cartouches(monter(820, 1000))[0].boite;
     act(() => arbre?.unmount());
     const t = monter(820, 1000, [{ id: 'n1', text: 'Tableau', at: { x: 1.9, z: 1.5 } }]);
-    const note = t.root.findAll((n) => n.props?.accessibilityLabel === 'Note : Tableau')[0].findAll((m) => m.type === Rect)[0].props;
+    const note = t.root.findByType(NotesLayer).findAllByType(Rect)[0].props;
     const boiteNote = { x: note.x, y: note.y, w: note.width, h: note.height };
     expect(sechevauchent(sans, boiteNote)).toBe(true);
     const c = cartouches(t)[0];

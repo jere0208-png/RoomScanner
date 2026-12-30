@@ -113,11 +113,11 @@ import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './Ceili
 import { CeilingIcon } from './CeilingIcon';
 import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
-import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
+import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, SousLeMot, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
 import { FixtureLayer, poseDeLUnite, rayonDAppareil, unitesDesAppareils } from './FixtureLayer';
 import { VignetteAppareil } from './VignetteAppareil';
 import { OndeePose, useNaissances } from './Vivant';
-import { NotesLayer } from './NotesLayer';
+import { DoigtsDesNotes, NotesLayer } from './NotesLayer';
 import { aimanterCoin, poserLibre } from '../geometry/poser';
 import { POIDS_ECART, TAILLE_ECART, etiquettesDesEcarts, type EtiquetteEcart } from '../ui/etiquettesPlafond';
 import type { Boite } from '../ui/ecarter';
@@ -488,6 +488,7 @@ import {
   PETITE_COTE,
   petiteCoteLisible,
   placerEtiquettes,
+  plaqueDeCote,
   type EtiquetteMobile,
   type Place,
 } from '../geometry/cotes';
@@ -1014,7 +1015,6 @@ interface NomPose {
   textes: { t: string; role: 'nom' | 'aire' | 'hors' | 'invite' | 'ligne' }[];
   wpx: number;
   hpx: number;
-  gene: boolean;
   /** Posé HORS de sa pièce : le point de la pièce où mène son trait de rappel. */
   rappel?: Pt;
   /** Resserré pour tenir dans sa pièce (1 = taille normale) : voir `RESSERRES`. */
@@ -3374,7 +3374,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         textes: retenues,
         wpx: boite.w,
         hpx: boite.h,
-        gene,
         echelle,
         pose: posee,
         ...(rappel ? { rappel } : {}),
@@ -4820,7 +4819,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             longueur={longueurDuCote(w, pose)}
             longueurEnVol={longueurEnVol}
             selected={false}
-            onPress={editable ? appuiDuMur(w.id) : undefined}
           />
         ),
       });
@@ -4883,7 +4881,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return out;
   }, [
     walls, mCotes, mTraits, showMeasures, placementCotes, cotesArbitrees, cotesTotales, detail, runsAuNu, longueurDuCote,
-    longueurDuTroncon, longueurEnVol, editable, selectedWallId, appuiDuMur, c,
+    longueurDuTroncon, longueurEnVol, selectedWallId, c,
   ]);
 
   const coucheDesReperes = useMemo(() => {
@@ -4900,8 +4898,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               ancre={mTextes.toPx(r.m)}
               boite={{ x: p.x - larg / 2 - 1, y: p.y - 8.5, w: larg + 2, h: 17 }}
               mots={r.texte}
-              droit
-              sourd>
+              droit>
             <G pointerEvents="none" testID={`repere-${r.texte}`}>
               <Rect x={p.x - larg / 2} y={p.y - 7.5} width={larg} height={15} rx={4} fill={c.surface} stroke={c.blue} strokeWidth={1} />
               <SvgText x={p.x} y={p.y + 3.6} fontSize={10} fontWeight="700" fill={c.blue} textAnchor="middle">
@@ -4975,8 +4972,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const face = wallFace(w, quads.get(w.id), interiorSide(w, walls));
           const p = facePoint(face, faceX(face, ph.along), 0.14);
           const q = mTextes.toPx(p);
-          // De loin, la pastille rapetisse ; la cible du doigt, non.
-          const cible = Math.max(12, 12 / encreTextes);
           return (
             /*
               LE REPÈRE D'UNE PHOTO — l'appareil du jeu commun.
@@ -4995,9 +4990,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               La pastille claire dessous reste : la silhouette est
               pleine, et sur un mur poché en noir elle disparaîtrait.
             */
-            <EtiquetteDuPlan key={`photo-${ph.id}`} ancre={q} boite={{ x: q.x - cible, y: q.y - cible, w: 2 * cible, h: 2 * cible }} mots="photo" droit>
-            <G onPress={() => onSelectPhoto?.(ph.id)}>
-              <Circle cx={q.x} cy={q.y} r={cible} fill="transparent" />
+            <EtiquetteDuPlan key={`photo-${ph.id}`} ancre={q} boite={{ x: q.x - 11, y: q.y - 11, w: 22, h: 22 }} mots="photo" droit>
+            <G>
               <Circle
                 cx={q.x}
                 cy={q.y}
@@ -5016,7 +5010,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         })}
       </>
     );
-  }, [photos, wallById, quads, walls, mTextes, encreTextes, c, onSelectPhoto]);
+  }, [photos, wallById, quads, walls, mTextes, c]);
 
   const coucheDesTotales = useMemo(() => {
     if (cotesTotales.length === 0) return null;
@@ -5478,28 +5472,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const car = cartouches.get(part.roomId);
           if (!car) return null;
           const roomName = roomById.get(part.roomId)?.name ?? '';
-          const { pos, wpx, hpx, gene } = car;
-          /*
-            POSÉ SUR UN MEUBLE, IL N'EST SOURD QUE LÀ OÙ LE DOIGT CHERCHE AUTRE
-            CHOSE : le meuble en édition, l'appareil d'un plan électrique. En
-            lecture simple, rien ne répond dessous : toucher « Bureau » restait
-            sans effet, alors que « Chambre », à côté, s'ouvrait.
-          */
-          const sourd = gene && (editable || planElec);
-          // Le corps du cartouche, resserré s'il a fallu pour tenir dans sa pièce.
-          const k = echelleImage * car.echelle;
-          const PAD = 4 * k;
-          const LH = 12.5 * k;
-          const TAILLES = {
-            nom: 10.5 * k,
-            aire: (roomName !== '' ? 9.5 : 10.5) * k,
-            hors: 8.5 * k,
-            invite: 10.5 * k,
-            ligne: 10 * k,
-          } as const;
-          const retenues = car.textes.map((t) => ({
+          const { pos, wpx, hpx } = car;
+          const { k, lignes } = lignesDuNom(car, echelleImage, roomName !== '');
+          const retenues = car.textes.map((t, li) => ({
             t: t.t,
-            size: TAILLES[t.role],
+            size: lignes[li].corps,
+            y: lignes[li].y,
             fill:
               t.role === 'nom' || t.role === 'ligne'
                 ? selectedRoomId === part.roomId && editable
@@ -5522,32 +5500,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               taille={k}
               mots={car.textes.map((t) => t.t).join('\n')}
               // Un point d'air autour : le liseré du texte déborde de sa boîte.
-              boite={{ x: p.x - wpx / 2 - 2, y: p.y - hpx / 2 - 2, w: wpx + 4, h: hpx + 4 }}
-              // Posé faute de mieux SUR un meuble : il se dessine, il ne
-              // prend plus le doigt. Voir `gene` et `sourd` ci-dessus.
-              sourd={!!sourd}>
-              <G
-                pointerEvents={sourd ? 'none' : 'auto'}
-                // En édition, le cartouche EST le bouton de renommage :
-                // on touche le nom là où il s'affiche.
-                onPress={
-                  !sourd
-                    ? () => {
-                        if (editable) {
-                          // Toucher le sol, c'est quitter le meuble.
-                          onSelectObject?.(null);
-                          onSelectRoom?.(part.roomId);
-                        }
-                        /*
-                          HORS ÉDITION AUSSI : toucher le nom d'une pièce
-                          ouvre ce qu'on peut en faire — sa fiche d'abord
-                          (correctif de l'audit : elle n'était accessible
-                          qu'en mode édition).
-                        */
-                        onEditRoomName?.(part.roomId);
-                      }
-                    : undefined
-                }>
+              boite={{ x: p.x - wpx / 2 - 2, y: p.y - hpx / 2 - 2, w: wpx + 4, h: hpx + 4 }}>
+              <G>
                 <Rect
                   x={p.x - wpx / 2}
                   y={p.y - hpx / 2}
@@ -5567,8 +5521,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     référence du patron (30/12/2026), et déjà la règle du plan
                     électrique. L'encadré ajoutait une boîte par pièce. Un
                     liseré de la teinte du sol le détache de ce qu'il croise ;
-                    choisi, il prend son contour bleu. Sans fond, il garde le
-                    toucher.
+                    choisi, il prend son contour bleu. Le doigt, lui, le trouve
+                    dans la grande toile (voir `doigtsDesNoms`).
                   */
                   fillOpacity={0}
                   stroke={selected ? c.blue : 'none'}
@@ -5585,7 +5539,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     key={`fond-${li}`}
                     testID="halo-nom"
                     x={p.x}
-                    y={p.y - hpx / 2 + PAD + li * LH + LH / 2 + l.size * 0.35}
+                    y={p.y + l.y + l.size * 0.35}
                     fill={fillOf(part.roomId)}
                     stroke={fillOf(part.roomId)}
                     strokeWidth={3 * k}
@@ -5601,7 +5555,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     t={l.t}
                     key={li}
                     x={p.x}
-                    y={p.y - hpx / 2 + PAD + li * LH + LH / 2 + l.size * 0.35}
+                    y={p.y + l.y + l.size * 0.35}
                     fill={l.fill}
                     fontSize={l.size}
                     fontWeight={l.bold ? '700' : '600'}
@@ -5625,7 +5579,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     selectedCeilingId, parts, cartouches, roomById, echelleImage, selectedRoomId, editable, mTextes,
-    c, planElec, onSelectObject, onSelectRoom, onEditRoomName, fillOf,
+    c, fillOf,
   ]);
 
   const coucheDesNotes = useMemo(() => {
@@ -5638,13 +5592,112 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             mapping={mTextes}
             niveau={niveauCourant}
             selectedId={selectedNoteId ?? null}
-            onSelect={onSelectNote}
             c={c}
           />
         )}
       </>
     );
-  }, [notes, mTextes, niveauCourant, selectedNoteId, onSelectNote, c]);
+  }, [notes, mTextes, niveauCourant, selectedNoteId, c]);
+
+  /*
+    LE DOIGT NE TOUCHE JAMAIS UN MOT, IL TOUCHE LE PLAN. Chaque mot a son petit
+    papier au-dessus du dessin, et sur l'iPhone un papier garde tout appui tombé
+    dans son cadre : le mur qui passait derrière « Pièce 5 » ne répondait plus.
+    La couche des mots est donc sourde tout entière, et ce qui se touche en elle
+    a sa cible dans la grande toile, à son rang : SOUS les meubles, les murs et
+    les menuiseries, et seulement sur ses lettres.
+
+    Ces cibles suivent leur mot : accrochées au même point du plan, réduites et
+    redressées comme lui.
+  */
+  const reduitNoms = (encreTextes * zoomTextes) / view.zoom;
+  const reduitCotes = (encreCotes * zoomCotes) / view.zoom;
+  const droitNoms = rotNoms - view.rot;
+  const doigtsDesNoms = useMemo(() => {
+    if (!mTextes || selectedCeilingId || !(editable || onEditRoomName)) return null;
+    return parts.map(({ roomId }) => {
+      const car = cartouches.get(roomId);
+      if (!car) return null;
+      const { lignes } = lignesDuNom(car, echelleImage, !!roomById.get(roomId)?.name);
+      return (
+        <CacheEnVol key={`doigt-${roomId}`} piece={roomId}>
+          <SousLeMot
+            key={`doigt-nom-${roomId}`}
+            testID={`doigt-nom-${roomId}`}
+            ancre={mTextes.toPx(car.pos)}
+            reduit={reduitNoms}
+            tour={droitNoms}
+            // En édition, le nom EST le bouton de renommage. Hors édition aussi,
+            // il ouvre ce qu'on peut faire de la pièce : sa fiche d'abord.
+            onPress={() => {
+              if (editable) {
+                // Toucher le sol, c'est quitter le meuble.
+                onSelectObject?.(null);
+                onSelectRoom?.(roomId);
+              }
+              onEditRoomName?.(roomId);
+            }}>
+            {lignes.map((l, i) => (
+              <Rect key={i} x={-l.large / 2} y={l.y - l.haut / 2} width={l.large} height={l.haut} fill="transparent" />
+            ))}
+          </SousLeMot>
+        </CacheEnVol>
+      );
+    });
+  }, [mTextes, selectedCeilingId, editable, parts, cartouches, echelleImage, roomById, reduitNoms, droitNoms, onSelectObject, onSelectRoom, onEditRoomName]);
+
+  /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
+  const doigtsDesCotes = useMemo(() => {
+    if (!mCotes || !editable || !showMeasures) return null;
+    return walls.map((w) => {
+      const pose = cotesArbitrees.poses.get(`w:${w.id}`);
+      if (!pose || !placementCotes.murs.has(w.id) || w.id === selectedWallId) return null;
+      const ancre = pose.attache ?? pose.pied ?? pose;
+      const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, 10);
+      const [x, y] = [pose.x - ancre.x, pose.y - ancre.y];
+      return (
+        <SousLeMot key={`doigt-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
+          <Rect
+            x={x - p.w / 2}
+            y={y - p.h / 2}
+            width={p.w}
+            height={p.h}
+            fill="transparent"
+            transform={`rotate(${lectureDuTrait(mCotes.toPx(w.a), mCotes.toPx(w.b), mCotes.tour).angle}, ${x}, ${y})`}
+          />
+        </SousLeMot>
+      );
+    });
+  }, [mCotes, editable, showMeasures, walls, cotesArbitrees, placementCotes, selectedWallId, longueurDuCote, reduitCotes, appuiDuMur]);
+
+  /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
+  const doigtsDesReperes = useMemo(() => {
+    if (!mTextes) return null;
+    return (
+      <>
+        {onSelectPhoto &&
+          photos?.filter((ph) => !ph.auto).map((ph) => {
+            const w = wallById.get(ph.wallId);
+            if (!w) return null;
+            const face = wallFace(w, quads.get(w.id), interiorSide(w, walls));
+            return (
+              <SousLeMot
+                key={`doigt-photo-${ph.id}`}
+                testID={`doigt-photo-${ph.id}`}
+                ancre={mTextes.toPx(facePoint(face, faceX(face, ph.along), 0.14))}
+                reduit={reduitNoms}
+                onPress={() => onSelectPhoto(ph.id)}>
+                {/* De loin, la pastille rapetisse ; la cible du doigt, non. */}
+                <Circle r={Math.max(12, 12 / encreTextes)} fill="transparent" />
+              </SousLeMot>
+            );
+          })}
+        {onSelectNote && !!notes?.length && (
+          <DoigtsDesNotes notes={notes} niveau={niveauCourant} mapping={mTextes} reduit={reduitNoms} tour={droitNoms} onSelect={onSelectNote} />
+        )}
+      </>
+    );
+  }, [mTextes, photos, wallById, quads, walls, notes, niveauCourant, reduitNoms, droitNoms, encreTextes, onSelectPhoto, onSelectNote]);
 
   // La vue des mots change avec le zoom et l'angle, pas quand le plan glisse : ils glissent avec leur couche.
   const vueDesMots = useMemo(() => ({ zoom: view.zoom, rot: view.rot }), [view.zoom, view.rot]);
@@ -5732,7 +5785,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             longueur={longueurDuCote(mur, poseDuMur)}
             longueurEnVol={longueurEnVol}
             selected
-            onPress={editable ? () => onSelectWall(null) : undefined}
           />
         )}
         {pierRun &&
@@ -5792,12 +5844,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const p2 = mCotes.toPx(m.b);
           const p = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
           const texte = texteDeMesure(m);
-          const w = texte.length * 6.8 + 12;
+          const w = largeurDeMesure(texte);
           const encreDuMot = vive || cle === selectedMesureId ? c.blue : c.ink;
-          const onPress = choisirLaMesure(cle, vive);
           return (
-            <EtiquetteDuPlan key={cle} ancre={p} boite={{ x: p.x - w / 2 - 1, y: p.y - 11, w: w + 2, h: 22 }} mots={texte} droit sourd={!onPress}>
-              <G onPress={onPress}>
+            <EtiquetteDuPlan key={cle} ancre={p} boite={{ x: p.x - w / 2 - 1, y: p.y - 11, w: w + 2, h: 22 }} mots={texte} droit>
+              <G>
                 <Rect x={p.x - w / 2} y={p.y - 10} width={w} height={20} rx={10} fill={c.surface} stroke={encreDuMot} strokeWidth={1} />
                 <SvgText x={p.x} y={p.y + 4} fill={encreDuMot} fontSize={12} fontWeight="700" textAnchor="middle">
                   {texte}
@@ -6047,6 +6098,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               client. Un tapis est sous les meubles ; il se dessine dessous.
             */}
             {coucheDesMeubles}
+            </SurLaFeuille>
+
+            {/* Un mur, une menuiserie, un meuble passent toujours avant un mot : sa cible est dessous. */}
+            {editable ? <SurLaFeuille f={fTextes}>{doigtsDesNoms}</SurLaFeuille> : null}
+            <SurLaFeuille f={fCotes}>{doigtsDesCotes}</SurLaFeuille>
+            <SurLaFeuille f={fTraits}>
 
             {/*
               CE QU'ON VOIT SOUS LE DOIGT PASSE AVANT CE QUI EST À CÔTÉ.
@@ -6300,7 +6357,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {coucheDesBaies}
             {/* Les menuiseries qui suivent un mur en vol (voir `BaiesEnVol`). */}
             <BaiesEnVol mapping={mTraits!} />
+            </SurLaFeuille>
 
+            {/* Hors édition, rien ne se touche que le nom, et l'appareillage au-dessus de lui. Un meuble dessiné, même sans geste, arrêterait l'appui sur l'iPhone. */}
+            {editable ? null : <SurLaFeuille f={fTextes}>{doigtsDesNoms}</SurLaFeuille>}
+            <SurLaFeuille f={fTraits}>
             {coucheElectrique}
 
             {/* Les ondées des poses : pièces, meubles, menuiseries. */}
@@ -6360,6 +6421,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             </SurLaFeuille>
 
             <SurLaFeuille f={fTraits}>{coucheDesRappels}</SurLaFeuille>
+            <SurLaFeuille f={fTextes}>{doigtsDesReperes}</SurLaFeuille>
             {/* Le calque de capture : au-dessus de TOUT, et seulement
                 pendant une pose. */}
             {/*
@@ -6496,7 +6558,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <G key={cle} onPress={choisirLaMesure(cle, vive)}>
                   {!vive && editable ? (
-                    <LigneAViser x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} marge={22} />
+                    <>
+                      <LigneAViser x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} marge={22} />
+                      <SousLeMot ancre={{ x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }} reduit={encreCotes / encreTraits} tour={rotTraits - view.rot}>
+                        <Rect x={-largeurDeMesure(texteDeMesure(m)) / 2} y={-10} width={largeurDeMesure(texteDeMesure(m))} height={20} fill="transparent" />
+                      </SousLeMot>
+                    </>
                   ) : null}
                   <Line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={encre} strokeWidth={vive ? 2 : 1.4} />
                   {[p1, p2].map((q, i) => (
@@ -6548,10 +6615,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               />
             )}
           </ToileDuPlan>
-          {/* Tout ce qui se lit, chacun sur son papier (voir `EtiquetteDuPlan`). Pendant une pose, ils laissent le doigt au calque qui l'attend. */}
-          <View style={StyleSheet.absoluteFill} pointerEvents={traceMurs || tracantPiece || regle || onPoseAuMur || placing ? 'none' : 'box-none'}>
+          {/* Tout ce qui se lit, chacun sur son papier (voir `EtiquetteDuPlan`). SOURD : ce qui s'y touche a sa cible dans la toile (voir `doigtsDesNoms`). */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
             {/* Un glissement ne déplace que cette vue : aucun mot ne se rend. */}
-            <View testID="mots-du-plan" collapsable={false} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: view.ox }, { translateY: view.oy }] }]}>
+            <View testID="mots-du-plan" collapsable={false} style={[StyleSheet.absoluteFill, { transform: [{ translateX: view.ox }, { translateY: view.oy }] }]}>
               <CadreDesMotsContext.Provider value={cadreDesCotesEcrites}>
                 <CoucheDesCotes mots={motsDesCotes} donnees={donneesDesNoms} pres={pretDeLEcran} />
                 {motsDuChoisi()}
@@ -7404,7 +7471,6 @@ const CoteDuMur = React.memo(function CoteDuMur({
   longueur,
   longueurEnVol,
   selected,
-  onPress,
 }: {
   wall: WallSeg;
   mapping: EffMapping;
@@ -7413,7 +7479,6 @@ const CoteDuMur = React.memo(function CoteDuMur({
   longueur?: number;
   longueurEnVol: (id: string, plan: PlanEnVol, pose: { x: number; y: number } | undefined) => number | null;
   selected: boolean;
-  onPress?: () => void;
 }) {
   const c = useTheme();
   const vol = usePlanEnVol((st) => st.plan?.murs.get(wall.id) ?? null);
@@ -7430,10 +7495,27 @@ const CoteDuMur = React.memo(function CoteDuMur({
       trait={c.inkFaint}
       fond={c.surface}
       voile={0.92}
-      onPress={onPress}
     />
   );
 });
+
+/** La pastille d'une mesure tracée à la règle. */
+const largeurDeMesure = (texte: string) => texte.length * 6.8 + 12;
+
+/** LES LIGNES D'UN NOM, comptées depuis son milieu : ce qu'on écrit et ce que le doigt vise sont la même chose. */
+function lignesDuNom(car: Pick<NomPose, 'textes' | 'hpx' | 'echelle'>, echelleImage: number, nommee: boolean) {
+  // Le corps du cartouche, resserré s'il a fallu pour tenir dans sa pièce.
+  const k = echelleImage * car.echelle;
+  const haut = 12.5 * k;
+  const CORPS = { nom: 10.5, aire: nommee ? 9.5 : 10.5, hors: 8.5, invite: 10.5, ligne: 10 } as const;
+  return {
+    k,
+    lignes: car.textes.map(({ t, role }, li) => {
+      const corps = CORPS[role] * k;
+      return { corps, haut, y: -car.hpx / 2 + 4 * k + (li + 0.5) * haut, large: t.length * corps * (t.length < 10 ? 0.6 : 0.52) + 2 };
+    }),
+  };
+}
 
 /** Une cote garde sa place le long de son mur, et son côté, pendant qu'il bouge. */
 function placeSurLeMur(p: Place, avant: WallSeg, apres: WallSeg, mapping: EffMapping): Place {

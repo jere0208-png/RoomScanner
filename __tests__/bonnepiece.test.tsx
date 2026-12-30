@@ -16,12 +16,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { ScrollView, View } from 'react-native';
-import { G } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { ActionSheet, PromptSheet, type ActionData } from '../src/components/Sheet';
 import { hauteurDeLaPiece, roomParts } from '../src/geometry/floorplan';
 import { Exploration } from '../src/components/Exploration';
+import { FixtureLayer } from '../src/components/FixtureLayer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { ResultScreen } from '../src/screens/ResultScreen';
@@ -150,25 +150,26 @@ describe('un nom posé sur un meuble', () => {
       arbre = TestRenderer.create(<FloorplanEditor showMeasures={false} selectedWallId={null} onSelectWall={() => {}} {...props} />);
     });
     act(() => t().findAllByType(View)[0].props.onLayout?.({ nativeEvent: { layout: { width: 390, height: 560 } } }));
-    // Le groupe du nom : le plus petit qui le contient.
-    return t().findAllByType(G).filter((g) => g.findAll((n) => n.props.children === 'Chambre').length > 0).pop()!.props;
+    // Du dessous vers le dessus : la cible du nom, le lit, la couche des appareils.
+    return t().findAll((n) => n.props.testID === 'doigt-nom-r1' || n.props.accessibilityLabel === 'Meuble Lit' || n.type === FixtureLayer)
+      .map((n) => (n.type === FixtureLayer ? 'appareils' : n.props.testID ? 'nom' : 'lit')).filter((x, i, l) => x !== l[i - 1]);
   };
+  const nom = () => t().findAll((n) => n.props.testID === 'doigt-nom-r1' && typeof n.props.onPress === 'function')[0].props;
 
   it('en lecture, il ouvre le menu de la pièce', () => {
     const ouvrir = jest.fn();
-    const nom = plan({ editable: false, onEditRoomName: ouvrir });
-    expect(nom.pointerEvents).toBe('auto');
-    act(() => nom.onPress());
+    plan({ editable: false, onEditRoomName: ouvrir });
+    act(() => nom().onPress());
     expect(ouvrir).toHaveBeenCalledWith('r1');
   });
 
   it('en édition le meuble garde le doigt ; sur le plan électrique, l’appareil', () => {
-    expect(plan({ editable: true }).pointerEvents).toBe('none');
+    expect(plan({ editable: true, onSelectObject: jest.fn() })).toEqual(['nom', 'lit', 'appareils']);
     act(() => {
       arbre!.unmount();
       useUsage.setState({ modeElec: true });
     });
-    expect(plan({ editable: false }).pointerEvents).toBe('none');
+    expect(plan({ editable: false, onEditRoomName: jest.fn() })).toEqual(['nom', 'appareils']);
   });
 });
 

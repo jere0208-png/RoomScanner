@@ -16,7 +16,7 @@
  */
 import React from 'react';
 import { G, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { EtiquetteDuPlan } from './EtiquetteDuPlan';
+import { EtiquetteDuPlan, SousLeMot } from './EtiquetteDuPlan';
 import type { Palette } from '../theme';
 import type { PlanNote } from '../store/scanStore';
 
@@ -36,12 +36,21 @@ const TAILLE = 11;
  */
 const APERCU = 22;
 
+/**
+ * La largeur se déduit du nombre de caractères : mesurer un texte demanderait
+ * un aller-retour natif à chaque image, pour un cartouche qu'on veut
+ * simplement assez grand.
+ */
+function pastilleDeLaNote(texte: string) {
+  const court = texte.length > APERCU ? `${texte.slice(0, APERCU - 1)}…` : texte;
+  return { court, larg: Math.max(34, court.length * TAILLE * 0.56 + 22) };
+}
+
 export function NotesLayer({
   notes,
   mapping,
   niveau,
   selectedId,
-  onSelect,
   c,
 }: {
   notes: PlanNote[];
@@ -49,7 +58,6 @@ export function NotesLayer({
   /** L'étage regardé : les autres ne se peignent pas. */
   niveau: number;
   selectedId: string | null;
-  onSelect?: (id: string) => void;
   c: Palette;
 }) {
   return (
@@ -59,17 +67,10 @@ export function NotesLayer({
         .map((n) => {
           const p = mapping.toPx(n.at);
           const vif = n.id === selectedId;
-          const court =
-            n.text.length > APERCU ? `${n.text.slice(0, APERCU - 1)}…` : n.text;
-          // La largeur se déduit du nombre de caractères : mesurer un texte
-          // demanderait un aller-retour natif à chaque image, pour un
-          // cartouche qu'on veut simplement assez grand.
-          const larg = Math.max(34, court.length * TAILLE * 0.56 + 22);
+          const { court, larg } = pastilleDeLaNote(n.text);
           return (
             <EtiquetteDuPlan key={n.id} ancre={p} boite={{ x: p.x - 1, y: p.y - TAILLE - 1, w: larg + 8, h: TAILLE + 10 }} mots={court} droit>
-            <G
-              accessibilityLabel={`Note : ${n.text}`}
-              onPress={onSelect ? () => onSelect(n.id) : undefined}>
+            <G>
               {/* Le cartouche : un fond franc, parce qu'un mot posé sur des
                   hachures de mur ne se lit pas. */}
               <Rect
@@ -101,6 +102,42 @@ export function NotesLayer({
             </EtiquetteDuPlan>
           );
         })}
+    </>
+  );
+}
+
+/** Ce que le doigt touche des notes, dans la toile du plan (voir `SousLeMot`). */
+export function DoigtsDesNotes({
+  notes,
+  mapping,
+  niveau,
+  reduit,
+  tour,
+  onSelect,
+}: {
+  notes: PlanNote[];
+  mapping: Mapping;
+  niveau: number;
+  reduit: number;
+  tour: number;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <>
+      {notes
+        .filter((n) => (n.niveau ?? 0) === niveau)
+        .map((n) => (
+          <SousLeMot
+            key={`doigt-note-${n.id}`}
+            accessibilityLabel={`Note : ${n.text}`}
+            ancre={mapping.toPx(n.at)}
+            reduit={reduit}
+            tour={tour}
+            onPress={() => onSelect(n.id)}>
+            {/* La punaise et son cartouche. */}
+            <Rect x={0} y={-TAILLE} width={6 + pastilleDeLaNote(n.text).larg} height={TAILLE + 8} fill="transparent" />
+          </SousLeMot>
+        ))}
     </>
   );
 }

@@ -745,6 +745,394 @@
            "payload": 4278190080
           }
          },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             389.2,
+             199.239
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               -1.789,
+               -0.581
+              ],
+              "x": -16.629,
+              "y": -14.403,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             522.619,
+             227.598
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               -1.789,
+               -0.581
+              ],
+              "x": -16.629,
+              "y": -14.403,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             662.869,
+             297.893
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               5.143,
+               10.093
+              ],
+              "x": -9.697,
+              "y": -3.729,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             537.699,
+             426.479
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               1.789,
+               0.581
+              ],
+              "x": -20.371,
+              "y": 3.203,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             349.406,
+             386.456
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               1.789,
+               0.581
+              ],
+              "x": -20.371,
+              "y": 3.203,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             260.459,
+             212.358
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               -5.143,
+               -10.093
+              ],
+              "x": -27.303,
+              "y": -7.471,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             461.469,
+             369.791
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               -5.143,
+               -10.093
+              ],
+              "x": -27.303,
+              "y": -7.471,
+              "width": 37,
+              "height": 11.2
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
          "children": [
           {
            "type": "RNSVGPath",
@@ -1661,7 +2049,18 @@
              "children": null
             }
            ]
-          },
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
           {
            "type": "RNSVGGroup",
            "props": {
@@ -3614,6 +4013,16 @@
           }
          },
          "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
         }
        ]
       }
@@ -3629,7 +4038,7 @@
        "top": 0,
        "bottom": 0
       },
-      "pointerEvents": "box-none"
+      "pointerEvents": "none"
      },
      "children": [
       {
@@ -3637,7 +4046,6 @@
        "props": {
         "testID": "mots-du-plan",
         "collapsable": false,
-        "pointerEvents": "box-none",
         "style": [
          {
           "position": "absolute",
@@ -3663,7 +4071,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -3690,7 +4097,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -3709,7 +4115,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 3.742,
@@ -3759,13 +4164,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -3870,7 +4268,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -3897,7 +4294,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -3916,7 +4312,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 3.742,
@@ -3966,13 +4361,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -4077,7 +4465,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4104,7 +4491,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4123,7 +4509,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 17.607,
@@ -4173,13 +4558,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -4284,7 +4662,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4311,7 +4688,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4330,7 +4706,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4380,13 +4755,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -4491,7 +4859,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4518,7 +4885,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4537,7 +4903,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4587,13 +4952,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -4698,7 +5056,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4725,7 +5082,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4744,7 +5100,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -4794,13 +5149,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -4905,7 +5253,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "box-none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -4932,7 +5279,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "box-none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -4951,7 +5297,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "box-none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -5001,13 +5346,6 @@
                   {
                    "type": "RNSVGGroup",
                    "props": {
-                    "onResponderMove": "[fn]",
-                    "onResponderGrant": "[fn]",
-                    "onResponderRelease": "[fn]",
-                    "onResponderTerminate": "[fn]",
-                    "onStartShouldSetResponder": "[fn]",
-                    "onResponderTerminationRequest": "[fn]",
-                    "responsible": true,
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
@@ -5112,7 +5450,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -5139,7 +5476,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -5158,7 +5494,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -5312,7 +5647,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -5339,7 +5673,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -5358,7 +5691,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -5512,7 +5844,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -5539,7 +5870,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -5558,7 +5888,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
@@ -5712,7 +6041,6 @@
          "type": "View",
          "props": {
           "collapsable": false,
-          "pointerEvents": "none",
           "style": {
            "position": "absolute",
            "left": 0,
@@ -5739,7 +6067,6 @@
           {
            "type": "View",
            "props": {
-            "pointerEvents": "none",
             "style": {
              "position": "absolute",
              "left": 0,
@@ -5758,7 +6085,6 @@
             {
              "type": "View",
              "props": {
-              "pointerEvents": "none",
               "style": {
                "position": "absolute",
                "left": 0,
