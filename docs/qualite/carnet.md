@@ -395,3 +395,8 @@ Au patron : seuil avant que le plan tourne en pinçant ; élan au glissé et rec
 Règle : là où la place est comptée, le mot plafonne et se resserre ; ailleurs, il prend ses lignes ; quand un mot ne tient pas dans une vignette, deux larges par rangée au lieu de trois.
 La règle des bandeaux est écrite une fois, dans `StripBar` (`MOT_DE_PASTILLE`, `useLuDansLeBandeau`). Épreuve : `groscaracteres6`. Menu « 2 éléments ici » corrigé aussi ; le contrôle de design trouve
 de nouveau pièce, mur et meuble à 375 (« SdE »). Reste : le bas du bilan à 375 en 200 % (page à redessiner).
+
+iPhone simulé, 30/12 à 19 h 32 : l'ombre de la 3D tient dessus, tournée, inclinée et couchée ; la visite a son jour, son jardin et ses ombres. Le robot n'était pas allé dans la salle d'eau
+(le bouton se nomme « Aller dans : … ») : corrigé, carrelage encore à juger. À regarder : fines lignes verticales en pointillé sur des murs, au banc seulement jusqu'ici ; l'arrivée dans une
+pièce regarde la porte, pas la pièce (question « départ de la visite » en attente du patron).
+Une planche à 200 % montrée sans légende a fait croire au patron que tout était cassé : toute planche porte la taille d'écran, la taille du texte et le thème.
