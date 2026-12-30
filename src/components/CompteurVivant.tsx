@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   // Le « +1 » qui monte au-dessus du chiffre, puis s'efface.
   bulle: {
     position: 'absolute',
-    top: -4,
+    top: -12,
     alignSelf: 'center',
     fontSize: 13,
     fontWeight: '900',
