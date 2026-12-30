@@ -302,6 +302,11 @@ export interface ScanResult {
    */
   passages?: number;
   /**
+   * Passages que l'iPhone n'a pas su réunir à celui-ci (après une pause, un
+   * appel) : ils manquent au plan, et l'app le dit.
+   */
+  passagesPerdus?: number;
+  /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
    */
@@ -494,7 +499,7 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
- * 'onScanError', 'onTorche' et 'onEnergie'.
+ * 'onScanError', 'onScanInterrompu', 'onTorche' et 'onEnergie'.
  * iOS émet via le module RoomScanEvents, Android via le DeviceEventEmitter.
  */
 export const scanEvents = new NativeEventEmitter(

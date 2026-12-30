@@ -22,6 +22,7 @@ import { CompteurVivant } from '../components/CompteurVivant';
 import { ASSEMBLAGE_RATE, panne as expliquer } from '../ui/panne';
 import { alerte } from '../ui/alerte';
 import { alerteEnergie, type EtatEnergie } from '../ui/energie';
+import { phraseInterruption } from '../ui/interruption';
 import { nomDuNiveau } from '../geometry/floorplan';
 
 /**
@@ -72,6 +73,8 @@ export function ScanScreen() {
   const doorCount = useScanStore((s) => s.doorCount);
   const windowCount = useScanStore((s) => s.windowCount);
   const paused = useScanStore((s) => s.paused);
+  /* Le scan s'est arrêté tout seul : la carte de pause dit pourquoi. */
+  const interruption = useScanStore((s) => s.interruption);
   /* Ce que RoomPlan voit mal, tant qu'on peut encore y retourner. */
   const mursDouteux = useScanStore((s) => s.mursDouteux);
   const murDouteux = useScanStore((s) => s.murDouteux);
@@ -525,9 +528,11 @@ export function ScanScreen() {
       */}
       {paused && !processing && !enPanne && (
         <View style={styles.pausePanneau}>
-          <Text style={styles.panneTitre}>Scan en pause</Text>
+          <Text style={styles.panneTitre}>{interruption ? 'Scan interrompu' : 'Scan en pause'}</Text>
           <Text style={styles.panneTexte}>
-            Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y recale.
+            {interruption
+              ? phraseInterruption(interruption)
+              : 'Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y recale.'}
           </Text>
           <TouchableOpacity
             style={styles.repriseBouton}

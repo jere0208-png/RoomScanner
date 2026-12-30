@@ -110,8 +110,8 @@ describe('le natif', () => {
     // Les ancres se prennent AVANT l'arrêt ; le maillage se bâtit ensuite,
     // hors du fil de l'interface (voir `performances`).
     expect(lancer).toContain('RoomScanMaillage.ancresDe');
-    expect(stop.indexOf('self.lancerLeMaillage()')).toBeGreaterThan(0);
-    expect(stop.indexOf('self.lancerLeMaillage()')).toBeLessThan(stop.indexOf('captureSession.stop()'));
+    expect(stop.lastIndexOf('lancerLeMaillage()')).toBeGreaterThan(0);
+    expect(stop.lastIndexOf('lancerLeMaillage()')).toBeLessThan(stop.indexOf('fermerLaSession('));
     // Et un maillage d'un arrêt précédent ne part jamais avec celui-ci.
     // Le maillage d'un arrêt précédent ne remplace jamais celui-ci (ses
     // sommets, gardés pour lire les coffres de volet, non plus).

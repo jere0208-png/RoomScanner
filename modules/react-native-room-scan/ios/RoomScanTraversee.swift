@@ -60,8 +60,10 @@ enum VuDuTrajet {
       let k: Float = max(0, (L - 0.04) / L)
       let fin: SIMD2<Float> = p + v * k
       var libre = true
-      for (i, m) in murs.enumerated() where !sauf.contains(i) {
-        if coupe(p, fin, m) {
+      // Le croisement d'abord : quatre produits, contre une recherche dans un
+      // ensemble, et presque aucun mur ne coupe le regard.
+      for (i, m) in murs.enumerated() {
+        if coupe(p, fin, m), !sauf.contains(i) {
           libre = false
           break
         }
