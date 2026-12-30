@@ -3,15 +3,19 @@
 # Le Swift ne se compile pas sur nos machines, et la documentation en ligne
 # ne dit pas tout. Ce travail imprime, sur un Mac, les déclarations dont le
 # scan dépend, et compile un petit essai qui les emploie toutes. Il ne bâtit
-# ni ne publie rien. Il part quand ce fichier change sur la branche du
-# spécialiste du scan, ou à la main une fois sur `main`.
+# ni ne publie rien. Il part quand la règle du relief ou ses essais changent
+# sur la branche du spécialiste, ou à la main une fois sur `main`.
 name: SDK Apple (scan)
 
 on:
   workflow_dispatch:
   push:
     branches: [tour/lidar]
-    paths: ['.github/workflows/sdk-apple.yml', 'tools/essais-swift/**']
+    paths:
+      - '.github/workflows/sdk-apple.yml'
+      - 'tools/essais-swift/**'
+      - 'modules/react-native-room-scan/ios/RoomScanLecture.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
 
 permissions:
   contents: read
@@ -33,7 +37,9 @@ jobs:
             ../tools/essais-swift/main.swift $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift -o essais
           ./essais
 
+  # Les Mac manquent : celui-ci ne part que si le message de commit dit [sdk].
   declarations:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sdk]')
     runs-on: macos-15
     timeout-minutes: 15
     steps:
