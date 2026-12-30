@@ -334,7 +334,7 @@ describe('l’écran du plan, de bout en bout', () => {
   const poser = (t: TestRenderer.ReactTestRenderer, p: Pt, accroche: Visee['accroche'] = null) =>
     act(() => calque(t).props.onCoin({ p, accroche, longueur: null, angle: null }));
   const taper = (t: TestRenderer.ReactTestRenderer, valeur: string, suivant = true) => {
-    act(() => bouton(t, 'Taper une cote').props.onPress());
+    act(() => bouton(t, 'Taper une longueur').props.onPress());
     const menu = feuilleOuverte(t);
     if (menu) act(() => menu.actions[suivant ? 0 : 1].onPress());
     const data = t.root.findByType(PromptSheet).props.data;

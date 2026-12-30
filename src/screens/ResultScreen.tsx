@@ -1828,9 +1828,9 @@ export function ResultScreen() {
       return;
     }
     setMenu({
-      title: 'Taper une cote',
+      title: 'Taper une longueur',
       actions: [
-        { label: 'Mur suivant à la cote…', onPress: () => demander(false) },
+        { label: 'Longueur du mur suivant…', onPress: () => demander(false) },
         { label: 'Corriger le dernier mur…', onPress: () => demander(true) },
       ],
     });
