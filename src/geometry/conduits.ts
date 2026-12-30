@@ -817,7 +817,9 @@ export function buyingList(
     const n = postsOf(f.kind).filter((k) => !SANS_BOITE.has(k)).length;
     if (n > 0) parEnsemble.set(cle, (parEnsemble.get(cle) ?? 0) + n);
   }
-  const postes = [...parEnsemble.values()].reduce((t, n) => t + n, 0);
+  // La prise 32 A n'entre pas dans une boîte Ø 67 : elle a la sienne, Ø 85.
+  const grandes = fixtures.filter((f) => f.kind === 'prise32').length;
+  const postes = [...parEnsemble.values()].reduce((t, n) => t + n, 0) - grandes;
   if (postes > 0) {
     out.push({
       family: 'Encastrement et finition',
@@ -827,6 +829,17 @@ export function buyingList(
       quantity: postes,
       unit: 'u',
       note: 'une boîte par poste',
+    });
+  }
+  if (grandes > 0) {
+    out.push({
+      family: 'Encastrement et finition',
+      code: 'boite-encastrement-85',
+      label: 'Boîte d’encastrement Ø 85 mm',
+      spec: 'À sceller ou pour cloison sèche',
+      quantity: grandes,
+      unit: 'u',
+      note: 'pour la prise 32 A',
     });
   }
   const plaques = new Map<number, number>();

@@ -509,3 +509,17 @@ describe('Au tableau existant, un contacteur ou un télérupteur n’est pas un 
     expect(chargeEnPosant(t, place, { organe: 'disjoncteur', calibre: 16 })?.circuits).toBe(9);
   });
 });
+
+describe('La boîte de la prise 32 A', () => {
+  const f = (i: string, kind: string) => ({ id: i, kind, wallId: 'w', along: 1, height: 0.25, side: 1 }) as never;
+  const boites = (l: never[]) =>
+    buyingList([], l).filter((x) => x.code?.startsWith('boite-encastrement')).map((x) => [x.label, x.quantity]);
+
+  it('elle a sa boîte Ø 85, les autres gardent leur Ø 67', () => {
+    expect(boites([f('a', 'prise'), f('b', 'inter'), f('c', 'prise32')])).toEqual([
+      ['Boîte d’encastrement Ø 67 mm', 2],
+      ['Boîte d’encastrement Ø 85 mm', 1],
+    ]);
+    expect(boites([f('a', 'prise')])).toEqual([['Boîte d’encastrement Ø 67 mm', 1]]);
+  });
+});
