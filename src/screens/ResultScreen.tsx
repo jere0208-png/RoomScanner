@@ -4700,6 +4700,7 @@ export function ResultScreen() {
           wallId: k.pose!.wallId,
           along: k.pose!.along,
           height: k.pose!.height,
+          usage: k.usage,
           x: w.a.x + ((w.b.x - w.a.x) * k.pose!.along) / l,
           y: 0,
           z: w.a.z + ((w.b.z - w.a.z) * k.pose!.along) / l,

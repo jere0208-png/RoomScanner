@@ -904,7 +904,7 @@ export function corrigerConstat(
 }
 
 /** Le sigle de l'appareil relevé, écrit dans le rond du symbole. */
-function sigleDe(categorie: string): string | undefined {
+export function sigleDe(categorie: string): string | undefined {
   if (/dishwasher/i.test(categorie)) return 'LV';
   if (/dryer/i.test(categorie)) return 'SL';
   if (/washer/i.test(categorie)) return 'LL';
