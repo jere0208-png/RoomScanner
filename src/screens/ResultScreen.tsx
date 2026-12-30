@@ -4408,8 +4408,8 @@ export function ResultScreen() {
     setPrompt({
       title: 'Longueur du mur',
       subtitle: interieure
-        ? `Cote intérieure : le bout ${reste} reste.`
-        : `Cote à l’axe : le bout ${reste} reste.`,
+        ? `Mesure à l’intérieur. Le bout ${reste} ne bouge pas.`
+        : `Mesure à l’axe du mur. Le bout ${reste} ne bouge pas.`,
       value: cote.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -5413,7 +5413,7 @@ export function ResultScreen() {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
                     icon: 'regle' as const,
-                    hint: 'En tapant sa longueur.',
+                    hint: 'Un mur d’un mètre, à placer.',
                     onPress: () => surLePlan(() => {
                       // Relus au magasin : un tracé vient peut-être de s'y poser.
                       const murs = useScanStore.getState().walls.filter((w) => niveauDe(w) === niveauCourant);
@@ -5464,12 +5464,15 @@ export function ResultScreen() {
                       const cz = zs.length
                         ? (Math.min(...zs) + Math.max(...zs)) / 2
                         : 0;
-                      useScanStore
+                      const neuf = useScanStore
                         .getState()
                         .addWallBetween(
                           { x: cx - 0.5, z: cz },
                           { x: cx + 0.5, z: cz },
                         );
+                      // Il reste choisi, avec ses poignées : on voit ce qui vient d'arriver, et comment le placer.
+                      seuleSelection('mur');
+                      setSelectedWallId(neuf ?? null);
                       haptic('succes');
                     }),
                   },

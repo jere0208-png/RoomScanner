@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true
 const lire = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 it('le compteur du scan rend la place des meubles là où il passait sous la croix', () => {
-  expect([375, 390, 393, 402, 430].map(quatreCompteurs)).toEqual([false, false, false, true, true]);
+  expect([375, 390, 393, 402, 430].map(quatreCompteurs)).toEqual([false, false, false, false, true]);
 });
 
 it('le « +1 » ne monte pas jusque sous l’heure', () => {

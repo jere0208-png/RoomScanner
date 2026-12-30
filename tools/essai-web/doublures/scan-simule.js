@@ -42,7 +42,7 @@ export function scanner(bus, q) {
       if (pause) return; n = Math.min(n + 1, murs.length);
       const vus = [...murs.slice(0, n), ...reste.filter((o) => murs.slice(0, n).some((m) => m.id === o.parentId))];
       bus.dire('onInstruction', { instruction: ['normal', 'moveCloseToWall', 'slowDown', 'normal', 'normal'][n % 5] });
-      bus.dire('onScanUpdate', { wallCount: n, objectCount: n > 3 ? r.objects.length : 0, doorCount: vus.filter((s) => s.type === 'door').length, windowCount: vus.filter((s) => s.type === 'window').length, surfaces: vus, ...(cas === 'plein' ? { wallCount: 12, doorCount: 5, windowCount: 6, objectCount: 14 } : {}) });
+      bus.dire('onScanUpdate', { wallCount: n, objectCount: n > 3 ? r.objects.length : 0, doorCount: vus.filter((s) => s.type === 'door').length, windowCount: vus.filter((s) => s.type === 'window').length, surfaces: vus, ...(cas === 'plein' ? { wallCount: 24, doorCount: 14, windowCount: 16, objectCount: 28 } : {}) });
       if (cas === 'echec' && n === 4) { clearInterval(minuterie); bus.dire('onScanError', { message: 'Le suivi a été perdu.' }); }
     }, 700);
   };
