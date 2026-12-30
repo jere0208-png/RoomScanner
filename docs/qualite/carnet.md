@@ -81,6 +81,7 @@ Restes connus du tour 1 :
 
 ## Corrigé
 
+- Compréhension, livraison 1 (30/12) : REFUSÉE pour deux blocages nouveaux. (1) les noms du plan, passés chacun dans leur feuille, prenaient l'appui des murs voisins : chez `specialiste-plan-2d`. (2) « Ajouter un mur, en tapant sa longueur » ne demandait rien : la phrase dit « Un mur d'un mètre, à placer. » et le mur neuf reste choisi. Aussi : « Le bout gauche ne bouge pas », pause du scan sans « s'y recale », « 0 porte » au singulier. LEÇON : un élément qui change de calque se rejoue au doigt, sur tout ce qu'il couvre.
 - Étage (30/12, superviseur fonctionnalité) : le trait gris de l'autre niveau passait au-dessus des meubles et avalait leurs appuis, dans la version publiée aussi. `pointerEvents="none"`, épreuve dans `cadrageetage`, geste rejoué au banc. LEÇON : un élément qui ne fait que se regarder se déclare intouchable, sinon il prend l'appui de ce qu'il couvre.
 - « Barre du bas absente après Meubler » était rangée dans les écarts connus du banc : c'était un vrai défaut. LEÇON : un écart du banc ne s'écrit qu'avec sa cause.
 - Banc du hasard : « annuler change une surface » était une fausse alerte (il retirait une cloison). Reste vrai, rare : dans une pièce de 0,9 m² trop petite pour le meuble posé, le meuble garde une pièce qui n'existe pas (`toutPetit`, graine 50812887691).

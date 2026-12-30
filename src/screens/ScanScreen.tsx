@@ -424,8 +424,8 @@ export function ScanScreen() {
             <CompteurVivant
               key={i}
               valeur={n}
-              // « 1 porte », pas « 1 portes ».
-              libelle={(n === 1 ? label.slice(0, -1) : label).toLowerCase()}
+              // « 1 porte », « 0 porte » : le pluriel commence à deux.
+              libelle={(n < 2 ? label.slice(0, -1) : label).toLowerCase()}
               ouverture={ouverture}
               actif={!paused && !processing}
               style={[styles.stat, i > 0 && styles.statBorder]}
@@ -544,7 +544,7 @@ export function ScanScreen() {
           <Text style={styles.panneTexte}>
             {interruption
               ? phraseInterruption(interruption)
-              : 'Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y recale.'}
+              : 'Revenez au même endroit et visez un mur déjà scanné.'}
           </Text>
           <TouchableOpacity
             style={styles.repriseBouton}
