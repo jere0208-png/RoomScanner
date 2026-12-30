@@ -273,6 +273,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     didSet { if voile != oldValue { appliquerVoile() } }
   }
 
+  /// Une pièce seule (« Décorer ») : ses murs de devant restent ouverts sous tout angle.
+  @objc var facadesOuvertes: Bool = false {
+    didSet { if facadesOuvertes != oldValue { reglerLeVoile(derniereHauteur) } }
+  }
+  private var derniereHauteur: Float = 1
+
   @objc var orbite: [NSNumber] = [] {
     didSet { if orbite != oldValue { placerOeil() } }
   }
@@ -1150,9 +1156,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   private var forceDuVoile: Float = 0
 
-  /// `hauteur` : le sinus de l'élévation de l'œil. Plein au-dessus de 38°, voilé sous 22°.
+  /// `hauteur` : le sinus de l'élévation de l'œil. Plein au-dessus de 38°, voilé sous 22°
+  /// — sauf façades ouvertes, voilées toujours.
   private func reglerLeVoile(_ hauteur: Float) {
-    let t = max(0, min(1, (0.616 - hauteur) / (0.616 - 0.375)))
+    derniereHauteur = hauteur
+    let t = facadesOuvertes ? 1 : max(0, min(1, (0.616 - hauteur) / (0.616 - 0.375)))
     let force = t * t * (3 - 2 * t)
     guard abs(force - forceDuVoile) > 0.004 || (force == 0) != (forceDuVoile == 0) else { return }
     let bascule = (force == 0) != (forceDuVoile == 0)

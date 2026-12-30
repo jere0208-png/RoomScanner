@@ -40,6 +40,10 @@ name: Plan d'exemple
 # La maquette 3D.
 # « 2D » et « 3D » sont deux touches du même bouton.
 - tapOn: "3D"
+- takeScreenshot: ${THEME}-14-vue-3d-attente
+- extendedWaitUntil:
+    notVisible: "Préparation de la vue 3D"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: ${THEME}-14-vue-3d

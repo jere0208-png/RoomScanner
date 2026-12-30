@@ -1010,13 +1010,13 @@ export function ResultScreen() {
     ox: vuePlanRef.current.ox,
     oy: vuePlanRef.current.oy,
   });
-  useEffect(() => {
-    if (vue !== '3d' || !attendReleve.current) return;
+  /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
+  const releverLePlan = () => {
+    if (!attendReleve.current) return;
     attendReleve.current = false;
     // Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan.
     allerVers({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta }, 700);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vue]);
+  };
   /*
     LE MENU DES ÉTAGES.
 
@@ -1145,11 +1145,10 @@ export function ResultScreen() {
       // On entre à PLAT, dans l'orientation, le zoom et le cadrage du plan.
       setView3d(vueAPlat());
       setTab('3d');
-      // Le relèvement attend que la vue 3D soit à l'écran : la bascule
-      // commence par un fondu de cent dix millisecondes, et un quart du
-      // mouvement s'y perdrait — on verrait le volume déjà levé.
+      // Le relèvement attend la première image de la maquette (`onPrete`).
       attendReleve.current = true;
     } else {
+      attendReleve.current = false;
       // On rabat d'abord : la maquette redevient le plan, tel qu'on l'avait laissé.
       allerVers(vueAPlat(), 450, () => setTab('2d'));
     }
@@ -5969,6 +5968,7 @@ export function ResultScreen() {
           />
         ) : (
           <Iso3DView
+            onPrete={releverLePlan}
             showMeasures={show3DMeasures}
             showElecTags={showElecTags}
             // Toucher le tableau sur la maquette ouvre son rendu réaliste.

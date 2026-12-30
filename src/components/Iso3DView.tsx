@@ -404,6 +404,8 @@ interface Props {
    * qui se trouve devant, c'est ne rien montrer du tout.
    */
   cutaway?: boolean;
+  /** La maquette est à l'écran, première image comprise. */
+  onPrete?: () => void;
   /**
    * LES COTES DE LA PRÉSENTATION, EN FONDU — de 0 à 1.
    *
@@ -524,6 +526,7 @@ export function Iso3DView({
   cableRoutes: cableRoutesDemandees,
   routeHeights,
   cutaway,
+  onPrete,
   elecCotes = null,
   light = false,
   prebuildRooms,
@@ -1603,9 +1606,9 @@ export function Iso3DView({
     rien ne disait que quelque chose venait. Une silhouette douce du plan —
     les sols, projetés par la MÊME caméra que la maquette — tient la place
     jusqu'à ce que la vue native annonce sa première image
-    (`onPremiereImage`). Un binaire qui ne l'annonce pas (antérieur) la
-    retire au bout d'une seconde et demie : la silhouette ne doit jamais
-    masquer une maquette qui serait déjà là.
+    (`onPremiereImage`). Un secours la retire au bout de huit secondes ; à une
+    seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
+    clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
   */
   const [premiereImage, setPremiereImage] = useState(false);
   useEffect(() => {
@@ -1613,11 +1616,18 @@ export function Iso3DView({
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), 1500);
+    const h = setTimeout(() => setPremiereImage(true), 8000);
     return () => clearTimeout(h);
   }, [vueNativeAffichee]);
   const surPremiereImage = useCallback(() => setPremiereImage(true), []);
   const attenteNative = vueNativeAffichee && !premiereImage;
+  const prete = useRef(onPrete);
+  prete.current = onPrete;
+  // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
+  const estPrete = natif && !!RoomScanVisite ? vueNativeAffichee && premiereImage : true;
+  useEffect(() => {
+    if (estPrete) prete.current?.();
+  }, [estPrete]);
   useLayoutEffect(() => {
     if (!vueNativeMontee) return;
     const pose =
@@ -2992,6 +3002,7 @@ export function Iso3DView({
               texturees={maquette.texturees}
               meubles={meublesNatifs ?? undefined}
               voile={!solidWalls}
+              facadesOuvertes={cutaway === true}
               orbite={orbiteDeLaVue}
               levee={leveeDeLaVue.k}
               solY={leveeDeLaVue.solY}

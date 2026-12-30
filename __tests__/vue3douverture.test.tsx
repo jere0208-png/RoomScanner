@@ -176,16 +176,29 @@ describe('l’attente de la première image', () => {
     expect(attente(t)).toHaveLength(0);
   });
 
-  it('un binaire qui n’annonce rien la retire au bout d’une seconde et demie', () => {
+  it('un binaire qui n’annonce rien la retire au bout de huit secondes : jamais d’écran vide', () => {
     const t = monter();
     act(() => {
-      jest.advanceTimersByTime(1400);
+      jest.advanceTimersByTime(7900);
     });
     expect(attente(t)).toHaveLength(1);
     act(() => {
       jest.advanceTimersByTime(200);
     });
     expect(attente(t)).toHaveLength(0);
+  });
+
+  it('se dit prête à la première image, une fois, jamais avant', () => {
+    const onPrete = jest.fn();
+    const t = monter({ onPrete });
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(onPrete).not.toHaveBeenCalled();
+    act(() => {
+      natif(t).props.onPremiereImage();
+    });
+    expect(onPrete).toHaveBeenCalledTimes(1);
   });
 });
 

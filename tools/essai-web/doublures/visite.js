@@ -24,7 +24,9 @@ export function RoomScanVisite(p) {
   React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
     [p.maillage, p.orientes, p.ecorche, p.sols, p.meubles, p.aretes, p.voile, p.fond]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
-  return React.createElement('div', { ref: hote, 'data-natif': 'RoomScanVisite', style: { position: 'absolute', inset: 0, overflow: 'hidden' } });
+  const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
+  const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
+  return React.createElement('div', { ref: hote, 'data-natif': 'RoomScanVisite', style: { position: 'absolute', inset: 0, overflow: 'hidden', ...taille } });
 }
 
 function creer(hote) {

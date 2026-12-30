@@ -414,6 +414,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         orientes?: number[];
         ecorche?: number[];
         voile?: boolean;
+        /** Murs de devant ouverts sous tout angle : une pièce seule. */
+        facadesOuvertes?: boolean;
         orbite?: number[];
         levee?: number;
         solY?: number;
