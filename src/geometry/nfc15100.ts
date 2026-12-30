@@ -1203,12 +1203,14 @@ export function checkElectrical(
       */
       const planConnu = [...(worktops?.entries() ?? [])].some(
         // Un plan À ELLE : le lavabo de l'autre côté de la cloison ne dit rien de la cuisine.
-        ([w, m]) => roomOfWall.get(w)?.includes(room.id) && plansDansLaPiece(m, room.outline).length > 0,
+        // Un évier ou une plaque seuls ne sont pas un plan (même règle que la pose, `auto.ts`) :
+        // « Normes auto » posait ses quatre socles, et le contrôle en comptait zéro.
+        ([w, m]) => roomOfWall.get(w)?.includes(room.id) && plansDansLaPiece(m, room.outline).some((p) => p.some((x) => !x.nature)),
       );
       let hauts = 0;
       for (const f of mine) {
         if (priseDAppareil(f) || socketsOf(f.kind) === 0) continue;
-        const surLeMur = planConnu ? plansDevant(worktops?.get(f.wallId), f.side) : undefined;
+        const surLeMur = plansDevant(worktops?.get(f.wallId), f.side);
         const ou = surLeMur ? socleFaceAuPlan(surLeMur.x(f), f.height, surLeMur.plans) : null;
         if (ou === 'cuisson' || ou === 'evier') {
           out.push({

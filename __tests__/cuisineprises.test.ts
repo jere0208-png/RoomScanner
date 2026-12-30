@@ -78,6 +78,17 @@ describe('le contrôle compte au droit du plan, pas à la hauteur', () => {
     expect(info?.severity).toBe('info');
     expect(info?.message).toBe('Cuisine : plan de travail non relevé');
   });
+
+  /*
+    Un évier et une plaque sans meuble bas : « Normes auto » posait quatre
+    socles à 1,10 m, et le contrôle répondait « 0 sur 4 ».
+  */
+  it('un évier seul n’est pas un plan relevé : la hauteur fait foi, sauf à son droit', () => {
+    const seul = new Map([['n', { x: (f: Fixture) => f.along, plans: worktopsOnWall(FACE_N, [EVIER], true) }]]);
+    const surPlan = (fx: Fixture[]) => checkElectrical(rooms, fx, w2r, undefined, undefined, seul).filter((i) => i.code === 'surPlan');
+    expect(surPlan([0.5, 1.2, 1.9, 2.6].map((x) => prise('s', x))).map((i) => i.severity)).toEqual(['info']);
+    expect(surPlan([prise('n', 1.5)]).map((i) => i.message)).toContain('Cuisine : socle au-dessus de l’évier');
+  });
 });
 
 describe('normes auto en cuisine équipée', () => {
