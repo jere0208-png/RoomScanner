@@ -6,6 +6,7 @@
   "dependencies": {
     "esbuild": "0.25.12",
     "react-dom": "19.2.3",
-    "react-native-web": "0.21.2"
+    "react-native-web": "0.21.2",
+    "three": "0.170.0"
   }
 }

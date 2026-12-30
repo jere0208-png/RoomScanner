@@ -113,10 +113,10 @@ describe('le rendu retenu : C, « Chaleureux du soir », sans ses lampes', () =>
 
   it('le parquet garde son veinage, les meubles leur teinte de matière et leur ombre de contact', () => {
     // Le sol se dessine sur la file de fond : le rendu y arrive en paramètre.
-    expect(swift).toMatch(/let avecVeinage = choix\.veinage/);
+    expect(swift).toMatch(/if choix\.veinage \{/);
     expect(swift).toMatch(/teinte = Self\.teinteReelle\(teinteRelevee, plafond: plafond\)/);
     expect(swift).toMatch(/RoomScanVisite\.imageDOmbre\(choix\.ombre\)/);
-    expect(swift).toMatch(/matiereContour\.transparency = maquette \? 0\.32 : choix\.lisere/);
+    expect(swift).toMatch(/matiereContour\.transparency = maquette \? 0\.10 : choix\.lisere/);
   });
 
   it('plus de lumière diffuse ajoutée aux murs : le bâti revient à sa matière Lambert d’avant', () => {

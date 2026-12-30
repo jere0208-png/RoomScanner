@@ -35,6 +35,8 @@ extension RoomScanVisite {
     for enfant in feuilles {
       // Ni liseré ni ombre de contact : ils ne voyagent pas.
       if enfant.renderingOrder == 4 || enfant.renderingOrder == 5 { continue }
+      // Ni l'ombre peinte autour de la maison : plus large qu'elle, elle rapetisserait la maquette.
+      if enfant.name == RoomScanVisite.NOEUD_POSE { continue }
       guard enfant.geometry != nil else { continue }
       let n = enfant.clone()
       // Ses matières à lui : on les simplifie sans toucher à la vue.

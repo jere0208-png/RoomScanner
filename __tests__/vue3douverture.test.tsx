@@ -144,7 +144,7 @@ describe('l’orbite d’entrée', () => {
     const t = monter();
     const v = natif(t);
     expect(v).toBeDefined();
-    expect(v.props.orbite).toHaveLength(10);
+    expect(v.props.orbite).toHaveLength(11);
     expect(v.props.orbite.every(Number.isFinite)).toBe(true);
   });
 

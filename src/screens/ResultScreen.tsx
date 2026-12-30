@@ -976,18 +976,25 @@ export function ResultScreen() {
   }, []);
   /** À plat : la 3D est alors exactement le plan. */
   const TILT_PLAN = 1;
-  /** Et l'inclinaison où le volume se lit le mieux. */
-  const TILT_VOLUME = DEFAULT_VIEW3D.tilt;
-  /** Relève (ou rabat) l'inclinaison, puis passe la main. */
-  const incliner = (de: number, vers: number, fini?: () => void) => {
+  /**
+   * D'UNE VUE À L'AUTRE, d'un seul mouvement : le plan se relève ET tourne de
+   * trois quarts. Resté de face, le logement s'ouvrait sur une façade plate —
+   * vu sur les captures de l'iPhone, l'image la moins flatteuse de toutes.
+   */
+  const allerVers = (vers: View3DParams, duree: number, fini?: () => void) => {
     if (releve.current) clearInterval(releve.current);
+    releve.current = null;
+    if (reduireLesAnimations()) {
+      setView3d(vers);
+      fini?.();
+      return;
+    }
+    const de = view3dRef.current;
     const t0 = Date.now();
-    const duree = 450;
     releve.current = setInterval(() => {
       const t = Math.min(1, (Date.now() - t0) / duree);
       // Départ franc, arrivée douce : le geste d'un plan qu'on relève.
-      const e = 1 - Math.pow(1 - t, 3);
-      setView3d((v) => ({ ...v, tilt: de + (vers - de) * e }));
+      setView3d(t >= 1 ? vers : vueEntre(de, vers, 1 - Math.pow(1 - t, 3)));
       if (t >= 1) {
         if (releve.current) clearInterval(releve.current);
         releve.current = null;
@@ -995,10 +1002,19 @@ export function ResultScreen() {
       }
     }, 16);
   };
+  /** Le plan tel qu'on l'a laissé, vu par la caméra 3D : à plat, même cadrage. */
+  const vueAPlat = (): View3DParams => ({
+    theta: (vuePlanRef.current.rot * 180) / Math.PI,
+    tilt: TILT_PLAN,
+    zoom: vuePlanRef.current.zoom,
+    ox: vuePlanRef.current.ox,
+    oy: vuePlanRef.current.oy,
+  });
   useEffect(() => {
     if (vue !== '3d' || !attendReleve.current) return;
     attendReleve.current = false;
-    incliner(TILT_PLAN, TILT_VOLUME);
+    // Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan.
+    allerVers({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta }, 700);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vue]);
   /*
@@ -1127,31 +1143,15 @@ export function ResultScreen() {
     if (releve.current) return;
     if (vue === '2d') {
       // On entre à PLAT, dans l'orientation, le zoom et le cadrage du plan.
-      setView3d({
-        theta: (vuePlanRef.current.rot * 180) / Math.PI,
-        tilt: TILT_PLAN,
-        zoom: vuePlanRef.current.zoom,
-        ox: vuePlanRef.current.ox,
-        oy: vuePlanRef.current.oy,
-      });
+      setView3d(vueAPlat());
       setTab('3d');
       // Le relèvement attend que la vue 3D soit à l'écran : la bascule
       // commence par un fondu de cent dix millisecondes, et un quart du
       // mouvement s'y perdrait — on verrait le volume déjà levé.
       attendReleve.current = true;
     } else {
-      // On rabat d'abord ; le plan reprendra ce cadrage-là.
-      incliner(view3dRef.current.tilt, TILT_PLAN, () => {
-        const v = view3dRef.current;
-        vuePlanRef.current = {
-          zoom: v.zoom,
-          ox: v.ox,
-          oy: v.oy,
-          rot: (v.theta * Math.PI) / 180,
-        };
-        setTab('2d');
-        setView3d((x) => ({ ...x, tilt: TILT_VOLUME }));
-      });
+      // On rabat d'abord : la maquette redevient le plan, tel qu'on l'avait laissé.
+      allerVers(vueAPlat(), 450, () => setTab('2d'));
     }
   };
   /*

@@ -11,7 +11,7 @@
  *   — dans la visite, ni pastille de température, ni « Tout allumer », ni
  *     interrupteur à toucher, ni propriété de lampe passée à la vue native ;
  *   — côté natif, le jour fixe d'avant (620 / 420 / 200 en visite, la
- *     maquette inchangée à 640 / 380 / 160), plus de température ;
+ *     maquette a le sien, avec son ciel et ses ombres), plus de température ;
  *   — et ce qui reste : le ciel derrière les baies, le vrai verre, les
  *     diffuseurs des luminaires (toujours éteints).
  */
@@ -130,9 +130,12 @@ describe('côté natif : le jour d’avant, fixe', () => {
     return m ? [1, 2, 3].map((k) => Number(m[k])) : null;
   };
 
-  it('en visite 620 / 420 / 200, en maquette 640 / 380 / 160', () => {
+  it('en visite 620 / 420 / 200, en maquette 560 / 340, le ciel en plus', () => {
     expect(triplet('JOUR_VISITE')).toEqual([620, 420, 200]);
-    expect(triplet('JOUR_MAQUETTE')).toEqual([640, 380, 160]);
+    expect(triplet('JOUR_MAQUETTE')).toEqual([560, 340, 0]);
+    // Les ombres sont à la maquette : la visite garde sa lumière égale.
+    expect(swift).toContain('jour.castsShadow = maquette');
+    expect(swift).toContain('for n in ciel { n.isHidden = !maquette }');
     expect(swift).toContain('let j = maquette ? Self.JOUR_MAQUETTE : Self.JOUR_VISITE');
     // La vue part du jour de la visite.
     expect(swift).toContain('ambiante.intensity = RoomScanVisite.JOUR_VISITE.ambiance');

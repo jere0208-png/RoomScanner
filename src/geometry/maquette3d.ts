@@ -152,6 +152,26 @@ export interface VueOrbite {
   oy: number;
 }
 
+/**
+ * LE RECUL DE L'ŒIL, en mètres — images de référence du patron (30/12/2026) :
+ * ses plans 3D sont pris comme une photo, les murs du fond un peu plus petits que
+ * ceux du devant. Sans perspective, un logement a l'air d'un schéma. Quatre rayons
+ * et demi : l'ouverture d'un petit téléobjectif, qui ne déforme rien.
+ *
+ * À plat, le recul s'éloigne à l'infini : la bascule part EXACTEMENT du plan 2D
+ * et la perspective vient en relevant.
+ */
+export const INCLINAISON_MIN = 5;
+export function reculDeLOeil(tilt: number, rayon: number): number {
+  const t = Math.min(1, Math.max(0, (tilt - 1) / (INCLINAISON_MIN - 1)));
+  return t <= 0.001 ? 0 : (rayon * 4.5) / t;
+}
+
+/** Ce que la perspective fait à un point `profondeur` mètres devant la cible (vers l'œil). */
+export function grandissement(recul: number, profondeur: number): number {
+  return recul > 0 ? recul / Math.max(0.5, recul - profondeur) : 1;
+}
+
 /** L'échelle de la vue, en pixels par mètre — la même que la projection en JavaScript. */
 export function echelleDeLaVue(view: VueOrbite, rayon: number, layout: { w: number; h: number }): number {
   return ((Math.min(layout.w, layout.h) * 0.44) / rayon) * view.zoom;
@@ -171,8 +191,8 @@ export function echelleDeLaVue(view: VueOrbite, rayon: number, layout: { w: numb
  * « haut » comme haut, et vise le point du monde qui tombe au centre de
  * l'écran. Sa demi-hauteur visible est la moitié de l'écran, en mètres.
  *
- * Rend dix nombres : la cible (3), l'axe vers l'œil (3), le haut (3), et la
- * demi-hauteur visible en mètres.
+ * Rend onze nombres : la cible (3), l'axe vers l'œil (3), le haut (3), la
+ * demi-hauteur visible en mètres, et le recul de l'œil (0 : sans perspective).
  */
 export function cameraOrbite(
   view: VueOrbite,
@@ -195,7 +215,7 @@ export function cameraOrbite(
     y: centre.y - (droite.y * view.ox) / s + (haut.y * view.oy) / s,
     z: centre.z - (droite.z * view.ox) / s + (haut.z * view.oy) / s,
   };
-  return [cible.x, cible.y, cible.z, vers.x, vers.y, vers.z, haut.x, haut.y, haut.z, layout.h / (2 * s)];
+  return [cible.x, cible.y, cible.z, vers.x, vers.y, vers.z, haut.x, haut.y, haut.z, layout.h / (2 * s), reculDeLOeil(view.tilt, rayon)];
 }
 
 /**
@@ -204,15 +224,15 @@ export function cameraOrbite(
  * doivent tomber au même pixel.
  */
 export function projeterParLaCamera(cam: number[], p: P3, layout: { w: number; h: number }) {
-  const [tx, ty, tz, vx, vy, vz, hx, hy, hz, demi] = cam;
+  const [tx, ty, tz, vx, vy, vz, hx, hy, hz, demi, recul = 0] = cam;
   // droite = haut × vers (repère direct : droite, haut, vers l'œil).
   const dx = hy * vz - hz * vy;
   const dy = hz * vx - hx * vz;
   const dz = hx * vy - hy * vx;
-  const k = layout.h / (2 * demi);
   const qx = p.x - tx;
   const qy = p.y - ty;
   const qz = p.z - tz;
+  const k = (layout.h / (2 * demi)) * grandissement(recul, qx * vx + qy * vy + qz * vz);
   return {
     sx: layout.w / 2 + (qx * dx + qy * dy + qz * dz) * k,
     sy: layout.h / 2 - (qx * hx + qy * hy + qz * hz) * k,
