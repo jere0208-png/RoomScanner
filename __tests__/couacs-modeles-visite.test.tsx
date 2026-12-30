@@ -233,10 +233,13 @@ describe('le natif ne tombe plus, ne grossit plus, ne bloque plus', () => {
   });
 
   it('une session finie en erreur rejette la promesse de « Terminer »', () => {
-    const fin = manager.slice(manager.indexOf('didEndWith data: CapturedRoomData'), manager.indexOf('dernierReleve = data'));
-    expect(fin).toMatch(/if stopResolver != nil && dernierReleve == nil \{/);
-    expect(fin).toMatch(/stopRejecter\?\("SCAN_FAILED", error\.localizedDescription, error\)/);
-    expect(fin).toMatch(/clearPromise\(\)/);
+    // Les données de la panne s'assemblent ; s'il n'en sort rien, `livrerSiPret` répond.
+    const fin = manager.slice(manager.indexOf('didEndWith data: CapturedRoomData'));
+    expect(fin).toContain('erreurDeFin = error.localizedDescription');
+    expect(fin).toContain('assemblerLePassage(data)');
+    const livraison = manager.slice(manager.indexOf('private func livrerSiPret()'), manager.indexOf('static func laPlusComplete'));
+    expect(livraison).toMatch(/stopRejecter\?\(\s*"SCAN_FAILED", self\.erreurDeFin/);
+    expect(livraison).toMatch(/clearPromise\(\)/);
   });
 });
 

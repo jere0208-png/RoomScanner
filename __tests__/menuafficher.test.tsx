@@ -249,7 +249,7 @@ describe('le plan 2D', () => {
   it('la grille se dessine sous le plan ; notes et photos se cachent hors édition', () => {
     const editeur = lire('src/components/FloorplanEditor.tsx');
     expect(editeur).toContain('const grille = useMemo(() => {');
-    expect(editeur).toContain('if (!showGrille || !mapping || walls.length === 0) return null;');
+    expect(editeur).toContain('if (!showGrille || !mTraits || walls.length === 0) return null;');
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).toContain('photos={editMode || showPhotos ? photos : SANS_PHOTOS}');
     expect(ecran).toContain('notes={editMode || showNotes ? notes : SANS_NOTES}');

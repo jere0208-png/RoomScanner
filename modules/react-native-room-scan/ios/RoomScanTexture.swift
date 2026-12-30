@@ -350,10 +350,21 @@ final class RoomColorSampler {
     }
 
     let cell = Self.floorCell
-    for p in planes {
+    /*
+      SEULEMENT LE SOL À PORTÉE. Au-delà de cinq mètres, une case est refusée
+      de toute façon (voir `color`) ; un grand logement en faisait pourtant
+      parcourir des milliers, cinq fois par seconde.
+    */
+    let portee: Float = 5
+    for brut in planes {
+      let p = (
+        y: brut.y,
+        minX: max(brut.minX, img.camPos.x - portee), maxX: min(brut.maxX, img.camPos.x + portee),
+        minZ: max(brut.minZ, img.camPos.z - portee), maxZ: min(brut.maxZ, img.camPos.z + portee))
+      guard p.minX < p.maxX, p.minZ < p.maxZ else { continue }
       // Garde-fou : une détection aberrante ne doit pas lancer un balayage
       // de plusieurs milliers de cases par image.
-      guard p.maxX - p.minX < 40, p.maxZ - p.minZ < 40 else { continue }
+      guard brut.maxX - brut.minX < 40, brut.maxZ - brut.minZ < 40 else { continue }
       var i = Int(floor(p.minX / cell))
       let iMax = Int(floor(p.maxX / cell))
       while i <= iMax {

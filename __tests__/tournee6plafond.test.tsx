@@ -103,7 +103,10 @@ describe('le ruban LED en 3D et en visite', () => {
     expect(ruban.length).toBeGreaterThan(0);
     expect(ruban.every((f) => f.sansModele)).toBe(true);
     const seul = { ...sc, faces: ruban };
-    expect(maillageDeLaMaquette(seul.faces, { sansMeubles: true }).maillage.length + maillageDeLaMaquette(seul.faces, { sansMeubles: true }).orientes.length).toBeGreaterThan(0);
+    // Dans la maquette, à part des murs : le ruban n'y projette pas d'ombre.
+    const m = maillageDeLaMaquette(seul.faces, { sansMeubles: true });
+    expect(m.legers.length).toBeGreaterThan(0);
+    expect(m.maillage.length + m.orientes.length + m.ecorche.length).toBe(0);
     expect(maillageDeLaVisite(seul.faces, { sansMeubles: true }).maillage.length).toBeGreaterThan(0);
   });
 
@@ -114,6 +117,33 @@ describe('le ruban LED en 3D et en visite', () => {
   it('une caisse d’appareil, elle, reste réservée au vrai modèle', () => {
     const caisse = { ...ruban[0], sansModele: undefined };
     expect(maillageDeLaVisite([caisse], { sansMeubles: true }).maillage.length).toBe(0);
+  });
+});
+
+describe('dans la pièce, le ruban est un profilé blanc, pas un trait bleu (relevé du patron, 30/12/2026)', () => {
+  const scene = (plafonds: boolean) => buildScene(MURS, [], [], { palette: PAL, rooms: ROOMS as never, showSurfaces: true, ceiling: [RUBAN], plafonds });
+  const bleu = (hex?: string | null) => {
+    const [r, , b] = [1, 3, 5].map((i) => parseInt((hex ?? '#000000').slice(i, i + 2), 16));
+    return b - r > 40;
+  };
+
+  it('en visite : aucune face bleue, et la bande du plan laisse la place au modèle', () => {
+    const sc = scene(true);
+    const faces = sc.faces.filter((f) => f.ownerId === 'cl-r');
+    expect(faces.some((f) => bleu(f.fill))).toBe(false);
+    expect(maillageDeLaVisite(faces, { sansMeubles: true }).maillage).toHaveLength(0);
+    const pose = (sc.appareils ?? []).find((x) => x.id === 'cl-r')!;
+    expect(pose.profile).toBe(true);
+    // Trois poutres par tronçon, douze triangles chacune, sur les quatre côtés.
+    const groupes = groupesDesAppareils([pose]);
+    expect(groupes.reduce((n, g) => n + g.i.length / 3, 0)).toBe(4 * 36);
+    expect(groupes.some((g) => bleu(g.couleur))).toBe(false);
+  });
+
+  it('sur la maquette : la bande bleue reste, vue de loin', () => {
+    const sc = scene(false);
+    expect(sc.faces.filter((f) => f.ownerId === 'cl-r').some((f) => bleu(f.fill))).toBe(true);
+    expect((sc.appareils ?? []).find((x) => x.id === 'cl-r')!.profile).toBeUndefined();
   });
 });
 

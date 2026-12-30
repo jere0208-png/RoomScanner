@@ -446,6 +446,7 @@ export function HomeScreen() {
     ...(courant && habitable
       ? [
           { cle: 'visiter', titre: GESTES.visiter, mots: 'visite explorer promener marcher interieur dedans', icone: 'visiter' as const, detail: courant.nom, faire: () => surLePlanCourant('visiter') },
+          { cle: 'ra', titre: 'Voir en réalité augmentée', mots: 'realite augmentee ra ar camera maquette table chez soi', icone: 'cube' as const, detail: courant.nom, faire: () => courant.ouvrir('ra') },
           { cle: 'meubler', titre: 'Placer un meuble', mots: 'meubler canape lit armoire table cuisine passe largeur catalogue', icone: 'meubler' as const, detail: courant.nom, faire: () => surLePlanCourant('meubler') },
         ]
       : []),

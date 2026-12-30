@@ -12,6 +12,7 @@
  */
 import React from 'react';
 import type { GestureResponderEvent } from 'react-native';
+import { RondAViser } from './SurLaFeuille';
 import { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import type { Palette } from '../theme';
 import {
@@ -425,12 +426,7 @@ export function FixtureLayer({
               }>
               {/* Cible tactile élargie : le symbole fait 22 px, le
                   doigt en demande le double. */}
-              <Circle
-                cx={p.x}
-                cy={p.y}
-                r={Math.max(18, rayon + 8)}
-                fill="transparent"
-              />
+              <RondAViser cx={p.x} cy={p.y} corps={rayon} marge={8} mini={18} />
               {/*
                 PENDANT LE GESTE, UN POINT SUFFIT.
 

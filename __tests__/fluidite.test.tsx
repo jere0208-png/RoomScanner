@@ -27,6 +27,7 @@ import {
   transformeDuGeste,
 } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
+import { aLEcran } from '../tools/epreuves/feuille';
 import {
   SNAPSHOT_FIXTURES,
   SNAPSHOT_OBJECTS,
@@ -324,7 +325,10 @@ describe('le plan glisse sans se redessiner', () => {
   const empreinte = (t: TestRenderer.ReactTestRenderer) =>
     t.root
       .findAll((n) => typeof n.props?.x1 === 'number')
-      .map((n) => `${n.props.x1},${n.props.y1}`)
+      .map((n) => {
+        const p = aLEcran(n, { x: n.props.x1, y: n.props.y1 });
+        return `${p.x},${p.y}`;
+      })
       .join('|');
 
   it('bouge la couche, pas les coordonnées', () => {

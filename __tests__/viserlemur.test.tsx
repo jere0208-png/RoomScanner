@@ -35,6 +35,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 import type { WallSeg } from '../src/geometry/floorplan';
+import { aLEcran, encreDe } from '../tools/epreuves/feuille';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id,
@@ -113,11 +114,11 @@ const monter = (murs: WallSeg[]) => {
 const cibles = (t: TestRenderer.ReactTestRenderer) =>
   t.root
     .findAllByType(Line)
-    .filter((n) => n.props.stroke === 'transparent' && Number(n.props.strokeWidth) > 2)
+    .filter((n) => n.props.stroke === 'transparent' && Number(n.props.strokeWidth) * encreDe(n) > 2)
     .map((n) => ({
-      a: { x: Number(n.props.x1), y: Number(n.props.y1) },
-      b: { x: Number(n.props.x2), y: Number(n.props.y2) },
-      large: Number(n.props.strokeWidth),
+      a: aLEcran(n, { x: Number(n.props.x1), y: Number(n.props.y1) }),
+      b: aLEcran(n, { x: Number(n.props.x2), y: Number(n.props.y2) }),
+      large: Number(n.props.strokeWidth) * encreDe(n),
     }));
 
 /** Distance d'un point à un segment, en pixels. */

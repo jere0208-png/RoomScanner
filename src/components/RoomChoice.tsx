@@ -126,7 +126,7 @@ export function RoomChoice({
           <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
             {m.nom}
           </Text>
-          <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
             {`${fr(m.largeur)} × ${fr(m.profondeur)} m`}
           </Text>
         </Presse>
@@ -156,7 +156,7 @@ export function RoomChoice({
         <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           Sur mesure
         </Text>
-        <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+        <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           À vos cotes
         </Text>
       </Presse>

@@ -22,7 +22,7 @@
  * le menu dit l'état réel.
  */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
@@ -75,6 +75,7 @@ export function CalquesSheet({
 }) {
   const c = useTheme();
   const s = getStyles(c);
+  const agrandi = useWindowDimensions().fontScale > 1;
   // Le brouillon : seulement ce qu'on a touché, par clé de calque.
   const [brouillon, setBrouillon] = useState<Record<string, boolean>>({});
   const [vueChoisie, setVueChoisie] = useState<string | null>(null);
@@ -163,7 +164,7 @@ export function CalquesSheet({
                       </View>
                       <View style={s.textes}>
                         <Text style={[s.libelle, eteint && { color: c.inkFaint }]}>{l.libelle}</Text>
-                        <Text style={[s.aide, eteint && { color: c.ambreTexte }]} numberOfLines={2}>
+                        <Text style={[s.aide, eteint && { color: c.ambreTexte }]} numberOfLines={agrandi ? undefined : 2}>
                           {l.vide ?? l.aide}
                         </Text>
                       </View>

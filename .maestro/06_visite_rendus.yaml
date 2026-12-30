@@ -1,6 +1,6 @@
 # La visite 3D, telle qu'on la voit — relevé du patron : « supprime la
 # possibilité d'éclairer la pièce en appuyant sur le bouton lors de la
-# visite ». Plus de lampes à allumer : une seule capture, à l'éclairage de
+# visite ». Plus de lampes à allumer : des captures à l'éclairage de
 # base de la pièce.
 appId: ${APP_ID}
 name: Visite
@@ -37,6 +37,31 @@ name: Visite
     timeout: 5000
 
 - takeScreenshot: ${THEME}-60-visite
+# Le carrelage, les fenêtres et le sol, qu'on ne voit pas du séjour.
+- tapOn:
+    text: "Aller dans : Salle d.eau"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${THEME}-61-visite-salle-d-eau
+- swipe:
+    start: "85%,60%"
+    end: "35%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-61-visite-salle-d-eau-tournee
+- tapOn:
+    text: "Aller dans : Chambre"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${THEME}-62-visite-chambre
+- swipe:
+    start: "85%,60%"
+    end: "35%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-62-visite-chambre-tournee
 
 # Retour au grand public pour les parcours suivants.
 - tapOn: "Terminer.*"

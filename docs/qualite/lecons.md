@@ -1,0 +1,21 @@
+# Ce que l'équipe a appris
+
+À lire AVANT de travailler. Chaque défaut trouvé par le patron, ou par une panne, devient ici une façon de penser : ce qu'on a cru, ce qu'il faut penser désormais, ce qui le contrôle.
+**Dix leçons au plus.** Pour en ajouter une onzième : fusionner deux leçons proches, ou retirer celle que son contrôle automatique garde déjà seul. Une leçon démentie se corrige. Pour TON travail du jour, demande-toi de chacune : « où est-ce vrai aussi, ici ? »
+
+1. **Notre outil n'est pas le téléphone.** On a cru : « affiché au banc, donc affiché sur l'iPhone » ; le message du haut n'y avait plus un mot. Penser : l'outil a SES règles ; pour ce qu'on vient de changer, laquelle diffère, et avec quoi d'autre le vérifier (tableau « Ce que le banc ne voit pas » de `tools/essai-web/README.md`) ?
+   Contrôle : `__tests__/flexquipesezero.test.ts` ; `comme-iphone.js`, dans chaque passage de `controle-design.js`.
+2. **Le défaut est entre deux images.** On a cru : « avant est beau, après est beau » ; entre les deux, les traits sautaient. Penser : ce qu'on voit sous le doigt est une promesse ; regarder sous le doigt, au lâcher, une seconde après.
+   Contrôle : `controle-gestes.js`.
+3. **Ce qui varie se parcourt.** On a cru : « juste dans deux positions, donc partout » ; l'ombre s'éteignait en inclinant. Penser : angle, zoom, taille, nombre d'éléments, heure : trouver où le code change d'avis (un seuil, un `if`), et regarder juste avant, dessus, juste après.
+   Contrôle : `controle-gestes.js` (2D) ; captures `15`, `15b`, `15c` de l'iPhone simulé, ouvertes l'une contre l'autre (3D).
+4. **Attendre est un défaut.** On a cru : « l'écran arrive, donc ça marche » ; le patron regardait un temps mort. Penser : de l'appui à la première image, compter ; au-delà de trois dixièmes de seconde, préparer avant ou montrer quelque chose.
+   Contrôle : `controle-gestes.js --attente`.
+5. **Ce qui montre la même chose se juge côte à côte.** On a cru : « la visite est belle, la 3D est belle » ; la visite faisait pauvre à côté. Penser : quel autre écran montre la même pièce, le même chiffre, le même bouton ? Les poser l'un contre l'autre, et nommer l'écart.
+   Contrôle : `cote-a-cote.js` fabrique les paires ; `superviseur-fluidite` les ouvre.
+6. **L'écran n'est pas qu'à nous.** On a cru : « rien de nous ne se touche » ; la phrase d'Apple touchait notre compteur. Penser : heure, encoche, barre du bas, clavier, consignes du scan, fenêtres d'iOS : qui d'autre écrit ici ?
+   Contrôle : le banc dessine l'heure, l'encoche, la barre du bas et la phrase du scan ; `controle-design.js` mesure la distance.
+7. **Vert ne veut pas dire bon.** On a cru : « une épreuve porte sur la pastille, elle est verte » ; elle regardait l'appui, pas le texte. Penser : que verrait-elle si l'écran était vide ? Une épreuve n'existe qu'après avoir échoué sur le VRAI ancien code (`git show`), pas sur un exemple écrit pour elle ; un geste qui ne bouge rien est un essai raté.
+   Contrôle : l'échec se cite dans le message du commit ; `controle-gestes.js` refuse un geste sans effet.
+8. **Ce qui passe vite n'a pas été regardé.** On a cru : « tous les écrans sont photographiés » ; le message de trois secondes, jamais. Penser : messages, attentes, vides, erreurs, première fois : ce qu'aucun bouton n'ouvre se provoque.
+   Contrôle : départs `message-court`, `message-bouton`, `message-long` de `controle-design.js`.

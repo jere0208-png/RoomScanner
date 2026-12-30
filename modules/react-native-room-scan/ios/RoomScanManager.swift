@@ -6,6 +6,24 @@ import SceneKit
 import simd
 import React
 
+/// Quelques secondes de calcul de plus quand l'app quitte le premier plan —
+/// le temps que la pause d'un appel finisse d'assembler son passage.
+private final class Sursis {
+  private var id: UIBackgroundTaskIdentifier = .invalid
+
+  init() {
+    id = UIApplication.shared.beginBackgroundTask(withName: "assemblage du scan") { [weak self] in
+      self?.finir()
+    }
+  }
+
+  func finir() {
+    guard id != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(id)
+    id = .invalid
+  }
+}
+
 /// Détient la session RoomPlan. La vue (RoomScanViewManager) et le module
 /// bridge (RoomScanModule) parlent tous deux à ce singleton.
 @available(iOS 16.0, *)
@@ -14,6 +32,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   static let shared = RoomScanManager()
 
   private(set) var captureView: RoomCaptureView?
+  /// L'écran de scan affiché, qui survit à la vue qu'on lui a donnée.
+  private weak var conteneur: UIView?
   private let configuration = RoomCaptureSession.Configuration()
   private var stopResolver: RCTPromiseResolveBlock?
   private var stopRejecter: RCTPromiseRejectBlock?
@@ -87,15 +107,35 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    le numéro de son relevé et se tait s'il a changé.
    */
   private var generationReleve = 0
-  /// Le dernier passage post-traité, pour « Terminer » pendant une pause (iOS 16).
-  private var dernierePiece: CapturedRoom?
+  /// La session a été arrêtée, ses données brutes ne sont pas encore arrivées.
+  private var finAttendue = false
+  private var numeroDeFin = 0
+  /// L'arrêt en cours est une pause : la vue n'a rien à assembler ni à montrer.
+  private var arretPourPause = false
+  /// Les assemblages en route : on ne livre que lorsqu'il n'en reste aucun.
+  private var assemblagesEnCours = 0
+  /// La livraison (seconde chance, réunion des passages) tourne déjà.
+  private var livraisonEnCours = false
   /**
-   LE POST-TRAITEMENT DÉMARRE DÈS LES DONNÉES BRUTES. La vue post-traite de
-   son côté avant d'appeler `didPresent` ; notre passe (`embellir`) attendait
-   qu'elle ait fini pour commencer. Lancée dès `didEndWith`, elle tourne
-   EN MÊME TEMPS : l'assemblage ne dure plus que la plus longue des deux.
+   LES PASSAGES QUE L'IPHONE N'A PAS SU ASSEMBLER, gardés bruts. Un appel, une
+   mise en veille : l'assemblage lancé par la pause tombe alors que l'app est
+   en arrière-plan, et le passage disparaissait sans un mot. Ses données
+   restent ; on réessaie à « Terminer ».
    */
-  private var embelli: Task<CapturedRoom?, Never>?
+  private var brutsEnAttente: [CapturedRoomData] = []
+  /// Le tout dernier passage n'a pas pu s'assembler (la vue peut le sauver).
+  private var dernierPassageRate = false
+  /// La vue assemble aussi le dernier passage, de son côté : le filet.
+  private var vueAttendue = false
+  private var pieceDeLaVue: CapturedRoom?
+  /// Un passage sans aucun mur : il ne se réunit à rien, il ferait refuser la réunion.
+  private var pieceVide: CapturedRoom?
+  /// Les murs vus depuis le début de ce passage : de quoi savoir s'il y a à garder.
+  private var mursVus = 0
+  /// Ce que la session a dit en tombant en panne.
+  private var erreurDeFin: String?
+  /// Quelques secondes de plus quand l'app passe en arrière-plan (voir `Sursis`).
+  private var sursis: Sursis?
   /// La dernière consigne de RoomPlan envoyée au JS : on ne la redit pas.
   private var derniereInstruction = ""
   // startRoomScan() est appelé côté JS AVANT que la vue AR soit montée :
@@ -115,11 +155,12 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    données brutes, qu'il faudrait reconstruire à chaque fois.
    */
   private var releves: [CapturedRoom] = []
-  /// Le prochain `stop()` s'AJOUTE au relevé au lieu de le remplacer.
-  private var additif = false
-  /// Les données brutes du passage en cours (remplies par `didEndWith`).
-  private var dernierReleve: CapturedRoomData?
-
+  /**
+   Combien de ces passages sont déjà au plan (livrés). Un passage ajouté puis
+   abandonné, ou raté puis recommencé, ne reste pas dans la pile : il
+   revenait se coller au passage suivant.
+   */
+  private var passagesLivres = 0
   /**
    LE CHEMIN DE LA CAMÉRA, au sol, tous les quinze centimètres :
    `[x0, z0, x1, z1…]`. Ce qu'aucun de ses points ne voit sans traverser un
@@ -142,7 +183,15 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private var torcheRefusee = false
   private var sombreDepuis: Date?
 
-  override init() { super.init() }
+  override init() {
+    super.init()
+    // De retour au premier plan : un passage qui attendait se réessaie (voir `livrerSiPret`).
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(retourAuPremierPlan),
+      name: UIApplication.didBecomeActiveNotification, object: nil)
+  }
+
+  @objc private func retourAuPremierPlan() { livrerSiPret() }
 
   // RoomCaptureViewDelegate hérite de NSCoding : implémentations requises.
   func encode(with coder: NSCoder) {}
@@ -156,11 +205,17 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   func makeContainer() -> UIView {
     let boite = UIView(frame: .zero)
+    conteneur = boite
+    poserLaVue(dans: boite)
+    return boite
+  }
+
+  private func poserLaVue(dans boite: UIView) {
     let scan = makeCaptureView()
     scan.frame = boite.bounds
     scan.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    boite.subviews.forEach { $0.removeFromSuperview() }
     boite.addSubview(scan)
-    return boite
   }
 
   func makeCaptureView() -> RoomCaptureView {
@@ -208,6 +263,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     sessionEnPanne = false
     abandonne = false
     derniereInstruction = ""
+    // Les murs vus sont ceux de CE passage : gardés d'une reprise à l'autre, un
+    // passage vide se faisait passer pour perdu. Sauf si les données du
+    // précédent ne sont pas encore arrivées : elles ont besoin du compte.
+    if fresh || !finAttendue { mursVus = 0 }
     if fresh {
       /*
         UNE PROMESSE ABANDONNÉE NE S'ACCROCHE PAS AU SCAN SUIVANT. On peut
@@ -219,18 +278,16 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       clearPromise()
       // Ce qui s'assemblait pour le relevé d'avant ne le concerne plus.
       generationReleve &+= 1
-      dernierReleve = nil
-      embelli?.cancel()
-      embelli = nil
+      oublierLesAssemblages()
       RoomColorSampler.shared.reset()
       RoomScanCompass.shared.reset()
       // Un relevé tout neuf oublie les passages précédents ; un passage
       // ajouté les garde, ce sont eux qu'on va fusionner.
-      if !additif {
+      if additif {
+        releves = Array(releves.prefix(passagesLivres))
+      } else {
         releves.removeAll()
-        // Le dernier passage d'un AUTRE relevé ne doit jamais être livré
-        // par le « Terminer » de celui-ci (voir `stop`, branche pause).
-        dernierePiece = nil
+        passagesLivres = 0
         trajet.removeAll()
         torcheAuto = false
         torcheRefusee = false
@@ -239,7 +296,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         PhotographeDesMurs.shared.reset()
       }
     }
-    if additif { self.additif = true }
+    arretPourPause = false
+    erreurDeFin = nil
+    tenirEveille(true)
     dernierApercu = []
     analyseEnCours = false
     dernierEtatEnergie = ""
@@ -261,6 +320,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         view.captureSession.run(configuration: self.configuration)
       } else {
         self.pendingStart = true
+        // « Recommencer » sur le même écran, sa vue déjà rendue (voir
+        // `relacherLaVue`) : une vue neuve prend sa place, et démarre.
+        if self.captureView == nil, let boite = self.conteneur, boite.window != nil {
+          self.poserLaVue(dans: boite)
+        }
       }
     }
   }
@@ -373,20 +437,93 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       return
     }
     enPause = true
+    arretPourPause = true
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
     // La boussole aussi : en pause, ses capteurs tournaient pour rien. La
     // reprise la rattache (voir `start`).
     RoomScanCompass.shared.detach()
-    DispatchQueue.main.async {
-      if #available(iOS 17.0, *) {
-        // Garde la session ARKit chaude : la reprise relocalise
-        // au lieu de repartir de zéro.
-        self.captureView?.captureSession.stop(pauseARSession: false)
-      } else {
-        self.captureView?.captureSession.stop()
-      }
+    // Un appel met en pause : l'assemblage a droit à quelques secondes de plus.
+    sursis?.finir()
+    sursis = Sursis()
+    // iOS 17 garde ARKit chaud : la reprise se relocalise au lieu de
+    // repartir de zéro.
+    fermerLaSession(garderARKit: true)
+    laisserDormirPlusTard()
+  }
+
+  /// Le téléphone oublié en pause finit par s'endormir : trois minutes.
+  private func laisserDormirPlusTard() {
+    let generation: Int = generationReleve
+    DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
+      guard let self = self, self.generationReleve == generation, self.enPause else { return }
+      self.tenirEveille(false)
     }
+  }
+
+  /**
+   ARRÊTER LA SESSION, ET NE PAS ATTENDRE POUR TOUJOURS. RoomPlan rend ses
+   données brutes à `didEndWith` ; une session qui n'avait pas vraiment
+   démarré peut ne rappeler personne. Une minute — un grand logement prend son
+   temps —, puis on fait avec ce qu'on a.
+   */
+  private func fermerLaSession(garderARKit: Bool) {
+    guard let session = captureView?.captureSession else { return }
+    finAttendue = true
+    numeroDeFin &+= 1
+    let fin: Int = numeroDeFin
+    if #available(iOS 17.0, *) {
+      session.stop(pauseARSession: !garderARKit)
+    } else {
+      session.stop()
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+      guard let self = self, self.numeroDeFin == fin, self.finAttendue else { return }
+      self.finAttendue = false
+      self.livrerSiPret()
+    }
+  }
+
+  /// Tout ce qui s'assemblait pour un relevé qu'on quitte ou qu'on recommence.
+  private func oublierLesAssemblages() {
+    finAttendue = false
+    assemblagesEnCours = 0
+    livraisonEnCours = false
+    brutsEnAttente = []
+    dernierPassageRate = false
+    vueAttendue = false
+    pieceDeLaVue = nil
+    pieceVide = nil
+    rendreLeSursis()
+  }
+
+  private func rendreLeSursis() {
+    sursis?.finir()
+    sursis = nil
+  }
+
+  /**
+   L'IPHONE NE S'ENDORT PAS PENDANT QU'ON BALAIE. On ne touche pas l'écran en
+   scannant : au bout de trente secondes (le réglage d'usine), il pouvait
+   s'éteindre, mettre l'app en arrière-plan et le scan en pause. Rendu à
+   l'utilisateur dès que le scan se termine.
+   */
+  private func tenirEveille(_ oui: Bool) {
+    UIApplication.shared.isIdleTimerDisabled = oui
+  }
+
+  /**
+   LE SCAN FINI REND LA CAMÉRA ET SA MÉMOIRE. « Terminer » depuis une pause
+   livrait sans jamais arrêter ARKit, que la pause garde chaud : la caméra et
+   le LiDAR tournaient encore sous le plan ouvert. Et la vue du scan, avec
+   tout ce qu'ARKit a retenu de la pièce, restait en mémoire jusqu'au scan
+   suivant.
+   */
+  private func relacherLaVue() {
+    captureView?.captureSession.arSession.pause()
+    captureView?.delegate = nil
+    captureView?.captureSession.delegate = nil
+    captureView = nil
   }
 
   func resume() {
@@ -412,9 +549,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     generationReleve &+= 1
     stopRejecter?("SCAN_CANCELLED", "Le scan a été abandonné.", nil)
     clearPromise()
-    dernierReleve = nil
-    embelli?.cancel()
-    embelli = nil
+    oublierLesAssemblages()
+    releves = Array(releves.prefix(passagesLivres))
+    tenirEveille(false)
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
     RoomScanCompass.shared.detach()
@@ -425,7 +562,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     // Déjà en pause (session arrêtée, ARKit gardé chaud) : arrêter la
     // session ne rappelle personne, on coupe ARKit directement.
-    captureView?.captureSession.arSession.pause()
+    relacherLaVue()
   }
 
   func stop(resolve: @escaping RCTPromiseResolveBlock,
@@ -458,74 +595,43 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     stopResolver = resolve
     stopRejecter = reject
     /*
-      « TERMINER » PENDANT UNE PAUSE. La pause a déjà arrêté la session et
-      assemblé son passage : arrêter une session arrêtée ne rappelle
-      personne, et la promesse attendait pour toujours. On livre ce qui est
-      assemblé — les passages réunis, ou le dernier. Si l'assemblage de la
-      pause tourne encore, c'est lui qui livrera, en trouvant la promesse.
+      « TERMINER » SUR UNE SESSION DÉJÀ ARRÊTÉE — en pause, ou tombée en
+      panne. L'arrêter une seconde fois ne rappelle personne, et la promesse
+      attendait pour toujours. On livre les passages assemblés dès que le
+      dernier l'est ; s'il n'y en a aucun, on le dit tout de suite.
     */
-    if enPause && dernierReleve == nil && embelli == nil {
-      if #available(iOS 17.0, *), !releves.isEmpty {
-        lancerLeMaillage()
-        let pieces = releves
-        let generation: Int = generationReleve
-        Task { [weak self] in
-          var fusion: CapturedStructure? = nil
-          if pieces.count > 1 { fusion = await Self.fusionner(pieces) }
-          await MainActor.run {
-            guard let self = self else { return }
-            // Relevé quitté entre-temps : ce résultat n'est plus attendu.
-            guard self.generationReleve == generation else { return }
-            if let structure = fusion {
-              self.livrer(
-                walls: structure.walls,
-                doors: structure.doors,
-                windows: structure.windows,
-                openings: structure.openings,
-                objets: structure.objects,
-                sections: Self.sectionsJSON(structure.sections),
-                sols: Self.solsJSON(structure.floors),
-                exporter: { url in
-                  try structure.export(to: url, exportOptions: .parametric)
-                },
-              )
-            } else if let piece = pieces.last {
-              self.livrerPiece(piece)
-            }
-          }
-        }
-        return
-      }
-      if let piece = dernierePiece {
-        lancerLeMaillage()
-        livrerPiece(piece)
-        return
-      }
-    }
-    /*
-      « TERMINER » APRÈS UNE SESSION TOMBÉE EN PANNE. Rien à arrêter, rien qui
-      s'assemble encore (sinon c'est cet assemblage qui livrera, en trouvant
-      la promesse) : on le dit tout de suite au lieu d'attendre pour
-      toujours. Le JS affiche alors le panneau d'échec et sa sortie.
-    */
-    if sessionEnPanne && dernierReleve == nil && embelli == nil {
-      RoomScanCompass.shared.detach()
-      stopRejecter?("SCAN_FAILED", "La session de scan s’est arrêtée avant la fin.", nil)
-      clearPromise()
+    if enPause || sessionEnPanne {
+      lancerLeMaillage()
+      livrerSiPret()
       return
     }
     // La session se fige : continuer à lire `currentFrame` ne ferait que
     // rejouer la dernière image et fausser les moyennes.
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
-    // Déclenche le post-traitement RoomPlan ; le résultat final
-    // arrive dans captureView(didPresent:error:).
-    DispatchQueue.main.async {
-      // Le maillage se lit AVANT l'arrêt : une session arrêtée n'a plus
-      // d'image courante, donc plus d'ancres.
-      self.lancerLeMaillage()
-      self.captureView?.captureSession.stop()
+    // Le maillage se lit AVANT l'arrêt : une session arrêtée n'a plus
+    // d'image courante, donc plus d'ancres.
+    lancerLeMaillage()
+    arretPourPause = false
+    // Ces deux-là parlent du passage qui se termine ICI, pas de celui d'avant :
+    // un raté d'avant l'appel ne se laisse pas remplacer par la fin du scan.
+    dernierPassageRate = false
+    pieceDeLaVue = nil
+    vueAttendue = true
+    // Verrouiller l'iPhone aussitôt après « Terminer » : même sursis qu'un appel.
+    sursis?.finir()
+    sursis = Sursis()
+    let generation: Int = generationReleve
+    // Si la vue ne rend rien, une minute, puis on répond sans elle.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+      guard let self = self, self.generationReleve == generation, self.vueAttendue else { return }
+      self.vueAttendue = false
+      // Déjà livré sans elle : elle rend sa mémoire.
+      if self.stopResolver == nil { self.relacherLaVue() }
+      self.livrerSiPret()
     }
+    // Les données brutes arrivent dans `didEndWith`, qui les assemble.
+    fermerLaSession(garderARKit: false)
   }
 
   /**
@@ -604,130 +710,183 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
 
   // MARK: - RoomCaptureViewDelegate (résultat final)
 
-  // true = laisser RoomPlan post-traiter les données brutes.
+  // true = laisser aussi la vue post-traiter les données brutes.
   func captureView(shouldPresent roomDataForProcessing: CapturedRoomData,
                    error: Error?) -> Bool {
+    // Une pause, une panne : on assemble nous-mêmes (`didEndWith`). La vue
+    // refaisait le même calcul et dessinait un modèle que personne ne regarde.
+    if arretPourPause || (error != nil && stopResolver == nil) { return false }
     // Un relevé abandonné ne s'assemble pas (voir `abandonner`).
     return !abandonne
   }
 
-  // Le modèle final, nettoyé et paramétrique.
+  /**
+   LE FILET : la vue a assemblé le dernier passage de son côté. Il ne sert que
+   si le nôtre a échoué ; livré entre-temps, il ne reste qu'à rendre la vue.
+   */
   func captureView(didPresent processedResult: CapturedRoom, error: Error?) {
-    /*
-      UNE PAUSE N'ASSEMBLE QUE POUR LA SUITE. Elle arrête la session, et
-      RoomPlan rappelle ici comme pour « Terminer » : on écrivait alors le
-      modèle, les photos, les orthophotos — des secondes de calcul et des
-      fichiers orphelins, pour une promesse que personne n'attendait. Le
-      passage est gardé (la fusion en a besoin) ; la livraison attend
-      qu'on la demande.
-    */
-    let attendu: Bool = stopResolver != nil
-    let tache = embelli
-    embelli = nil
-    // Le relevé auquel appartient ce passage (voir `generationReleve`).
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.captureView(didPresent: processedResult, error: error) }
+      return
+    }
+    guard vueAttendue else { return }
+    vueAttendue = false
+    guard stopResolver != nil else {
+      relacherLaVue()
+      return
+    }
+    if error == nil {
+      if dernierPassageRate, !brutsEnAttente.isEmpty {
+        brutsEnAttente.removeLast()
+        dernierPassageRate = false
+        ranger(processedResult)
+      } else {
+        pieceDeLaVue = processedResult
+      }
+    }
+    livrerSiPret()
+  }
+
+  /// Un passage assemblé rejoint la pile ; sans mur, il n'a rien à y faire.
+  private func ranger(_ piece: CapturedRoom) {
+    if piece.walls.isEmpty {
+      pieceVide = piece
+    } else {
+      releves.append(piece)
+    }
+  }
+
+  /**
+   UN PASSAGE SE TERMINE — pause, « Terminer » ou panne : ses données brutes
+   s'assemblent tout de suite, et chacune pour elle-même. Deux arrêts
+   rapprochés partageaient une seule place : le second effaçait le premier.
+   */
+  private func assemblerLePassage(_ brut: CapturedRoomData) {
+    assemblagesEnCours += 1
+    let avecDesMurs: Bool = mursVus > 0
     let generation: Int = generationReleve
-    if let error = error {
-      /*
-        LA VUE A ÉCHOUÉ, MAIS LES DONNÉES BRUTES SONT LÀ : notre propre
-        passe peut encore en tirer le relevé. On ne perd un scan entier
-        qu'en dernier recours.
-      */
-      if let brut = dernierReleve {
-        Task { [weak self] in
-          var piece: CapturedRoom? = await tache?.value ?? nil
-          if piece == nil { piece = await Self.embellir(brut) }
-          await MainActor.run {
-            guard let self = self else { return }
-            guard self.generationReleve == generation else { return }
-            self.dernierReleve = nil
-            if let piece = piece {
-              self.releves.append(piece)
-              self.dernierePiece = piece
-              if self.stopResolver != nil { self.livrerPiece(piece) }
-            } else {
-              RoomScanCompass.shared.detach()
-              self.stopRejecter?("SCAN_PROCESSING_FAILED", error.localizedDescription, error)
-              self.clearPromise()
-            }
+    let fin: Int = numeroDeFin
+    Task { [weak self] in
+      let piece: CapturedRoom? = await Self.embellir(brut)
+      await MainActor.run {
+        guard let self = self else { return }
+        // Un relevé quitté ne glisse pas son passage dans le suivant.
+        guard self.generationReleve == generation else { return }
+        self.assemblagesEnCours -= 1
+        // La vue n'assemble que le tout dernier passage : elle ne remplace que lui.
+        let dernier: Bool = fin == self.numeroDeFin
+        if dernier { self.dernierPassageRate = false }
+        if let piece = piece {
+          self.ranger(piece)
+        } else if dernier, let vue = self.pieceDeLaVue {
+          self.ranger(vue)
+        } else if avecDesMurs {
+          if dernier {
+            self.brutsEnAttente.append(brut)
+            self.dernierPassageRate = true
+          } else {
+            // En tête : `didPresent` retire le dernier de la liste.
+            self.brutsEnAttente.insert(brut, at: 0)
           }
+        }
+        if dernier { self.pieceDeLaVue = nil }
+        // Un second arrêt en cours a encore besoin de son sursis.
+        if self.assemblagesEnCours == 0, !self.finAttendue { self.rendreLeSursis() }
+        self.livrerSiPret()
+      }
+    }
+  }
+
+  /**
+   LIVRER, QUAND TOUT EST LÀ. Appelée à chaque étape ; elle ne fait rien tant
+   que personne n'attend, qu'un passage s'assemble encore, ou que la vue peut
+   encore sauver le dernier.
+
+   Les passages ratés ont droit à une SECONDE CHANCE (l'app est revenue au
+   premier plan), puis tout se réunit. Si l'iPhone refuse de réunir, on livre
+   le passage LE PLUS COMPLET, et non le dernier : après un appel, le dernier
+   n'est souvent qu'un mur, et tout le logement partait avec les autres. Le
+   JavaScript reçoit le nombre de passages qui manquent, et le dit.
+   */
+  private func livrerSiPret() {
+    guard stopResolver != nil, !livraisonEnCours, !finAttendue, assemblagesEnCours == 0 else { return }
+    if vueAttendue, dernierPassageRate { return }
+    // La seconde chance attend le premier plan (voir `retourAuPremierPlan`) :
+    // en arrière-plan, elle échouerait comme la première et le relevé partirait.
+    if !brutsEnAttente.isEmpty, UIApplication.shared.applicationState == .background { return }
+    livraisonEnCours = true
+    let generation: Int = generationReleve
+    let assembles: [CapturedRoom] = releves
+    let bruts: [CapturedRoomData] = brutsEnAttente
+    let livres: Int = passagesLivres
+    Task { [weak self] in
+      var toutes: [CapturedRoom] = assembles
+      var rates = 0
+      for brut in bruts {
+        if let piece = await Self.embellir(brut) {
+          if !piece.walls.isEmpty { toutes.append(piece) }
+        } else {
+          rates += 1
+        }
+      }
+      let reunies: [CapturedRoom] = toutes
+      let manques: Int = rates
+      if #available(iOS 17.0, *), reunies.count > 1, reunies.count > livres,
+         let structure = await Self.fusionner(reunies) {
+        await MainActor.run {
+          guard let self = self else { return }
+          guard self.generationReleve == generation else { return }
+          self.releves = reunies
+          self.livrer(
+            walls: structure.walls,
+            doors: structure.doors,
+            windows: structure.windows,
+            openings: structure.openings,
+            objets: structure.objects,
+            sections: Self.sectionsJSON(structure.sections),
+            sols: Self.solsJSON(structure.floors),
+            passages: reunies.count,
+            perdus: manques,
+            exporter: { url in
+              try structure.export(to: url, exportOptions: .parametric)
+            },
+          )
         }
         return
       }
-      RoomScanCompass.shared.detach()
-      stopRejecter?("SCAN_PROCESSING_FAILED", error.localizedDescription, error)
-      clearPromise()
-      return
-    }
-    dernierePiece = processedResult
-
-    /*
-     NOTRE PROPRE POST-TRAITEMENT, quand on peut faire mieux que la vue.
-
-     `RoomCaptureView` post-traite avec les options par défaut. Deux
-     réglages nous manquent :
-
-     - `.beautifyObjects` redresse les meubles détectés — leurs cotes
-       cessent d'être « à peu près » ;
-     - et surtout, dès qu'il y a PLUSIEURS passages, `StructureBuilder`
-       (iOS 17) les aligne en une structure unique. C'est la réponse au
-       logement qu'on relève pièce par pièce : jusqu'ici chaque scan
-       écrasait le précédent.
-
-     Tout cela est asynchrone. Si quoi que ce soit échoue, on retombe sur
-     le résultat de la vue, qui est déjà bon : un dossier livré vaut mieux
-     qu'un dossier parfait qui n'arrive pas.
-     */
-    if #available(iOS 17.0, *), let brut = dernierReleve {
-      let anciens = releves
-      Task { [weak self] in
+      await MainActor.run {
         guard let self = self else { return }
-        // Le passage qui vient de finir, post-traité par nos soins — souvent
-        // déjà prêt, lancé dès les données brutes (voir `embelli`).
-        var propre: CapturedRoom? = await tache?.value ?? nil
-        if propre == nil { propre = await Self.embellir(brut) }
-        let piece: CapturedRoom = propre ?? processedResult
-        // Plusieurs passages : on les aligne en une structure unique.
-        let fusion =
-          anciens.isEmpty ? nil : await Self.fusionner(anciens + [piece])
-        await MainActor.run {
-          // Un relevé quitté ne glisse pas son passage dans le suivant.
-          guard self.generationReleve == generation else { return }
-          self.releves = anciens + [piece]
-          self.dernierReleve = nil
-          self.dernierePiece = piece
-          self.additif = false
-          // Personne n'attend ce passage (une pause) : il est gardé, pas livré.
-          // « Terminer » arrivé entre-temps a posé sa promesse : on livre.
-          guard attendu || self.stopResolver != nil else { return }
-          if let structure = fusion {
-            self.livrer(
-              walls: structure.walls,
-              doors: structure.doors,
-              windows: structure.windows,
-              openings: structure.openings,
-              objets: structure.objects,
-              sections: Self.sectionsJSON(structure.sections),
-              sols: Self.solsJSON(structure.floors),
-              exporter: { url in
-                try structure.export(to: url, exportOptions: .parametric)
-              },
-            )
-          } else {
-            self.livrerPiece(piece)
-          }
+        guard self.generationReleve == generation else { return }
+        self.releves = reunies
+        // Ce que ce relevé-ci apporte : les passages déjà au plan ne manquent pas.
+        let nouveaux: [CapturedRoom] = Array(reunies.dropFirst(livres))
+        if let piece = Self.laPlusComplete(nouveaux) ?? self.pieceVide {
+          self.livrerPiece(piece, perdus: manques + max(0, nouveaux.count - 1))
+          return
         }
+        self.livraisonEnCours = false
+        self.brutsEnAttente = []
+        self.tenirEveille(false)
+        // Une pause garde ARKit chaud : rien à montrer, la caméra s'éteint.
+        self.captureView?.captureSession.arSession.pause()
+        RoomScanCompass.shared.detach()
+        self.stopRejecter?(
+          "SCAN_FAILED", self.erreurDeFin ?? "La session de scan s’est arrêtée avant la fin.", nil)
+        self.clearPromise()
       }
-      return
     }
-    // iOS 16 : les données brutes ne servent plus ; la passe anticipée non plus.
-    dernierReleve = nil
-    tache?.cancel()
-    guard attendu else { return }
-    livrerPiece(processedResult)
+  }
+
+  /// Le passage qui a relevé le plus de mètres de murs.
+  static func laPlusComplete(_ pieces: [CapturedRoom]) -> CapturedRoom? {
+    func metres(_ p: CapturedRoom) -> Float {
+      p.walls.reduce(Float(0)) { $0 + $1.dimensions.x }
+    }
+    return pieces.max { metres($0) < metres($1) }
   }
 
   /// Une pièce seule : mêmes listes, l'export du modèle en plus.
-  private func livrerPiece(_ room: CapturedRoom) {
+  private func livrerPiece(_ room: CapturedRoom, perdus: Int) {
     livrer(
       walls: room.walls,
       doors: room.doors,
@@ -736,6 +895,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       objets: room.objects,
       sections: Self.sectionsDe(room),
       sols: Self.solsDe(room),
+      passages: 1,
+      perdus: perdus,
       exporter: { url in try room.export(to: url, exportOptions: .parametric) },
     )
   }
@@ -807,12 +968,12 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   @available(iOS 17.0, *)
   static func fusionner(_ pieces: [CapturedRoom]) async -> CapturedStructure? {
-    do {
-      let batisseur = StructureBuilder(options: [.beautifyObjects])
-      return try await batisseur.capturedStructure(from: pieces)
-    } catch {
-      return nil
+    // Refusée avec l'embellissement des meubles, elle se tente sans.
+    for options in [[.beautifyObjects], []] as [StructureBuilder.ConfigurationOptions] {
+      let batisseur = StructureBuilder(options: options)
+      if let structure = try? await batisseur.capturedStructure(from: pieces) { return structure }
     }
+    return nil
   }
 
   /**
@@ -825,12 +986,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   @available(iOS 16.0, *)
   static func embellir(_ brut: CapturedRoomData) async -> CapturedRoom? {
-    do {
-      return try await RoomBuilder(options: [.beautifyObjects])
-        .capturedRoom(from: brut)
-    } catch {
-      return nil
+    for options in [[.beautifyObjects], []] as [RoomBuilder.ConfigurationOptions] {
+      if let piece = try? await RoomBuilder(options: options).capturedRoom(from: brut) { return piece }
     }
+    return nil
   }
 
   /**
@@ -850,6 +1009,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     objets: [CapturedRoom.Object],
     sections: [[String: Any]] = [],
     sols: [[String: Any]] = [],
+    passages: Int,
+    perdus: Int,
     exporter: @escaping (URL) throws -> Void,
   ) {
     /*
@@ -876,7 +1037,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         "trajet": trajet,
         // Combien de passages composent ce relevé : le JS s'en sert pour
         // dire « deux pièces réunies » plutôt que de laisser deviner.
-        "passages": releves.count,
+        "passages": passages,
+        // Et combien l'iPhone n'a pas su reprendre : à dire, jamais à taire.
+        "passagesPerdus": perdus,
         /*
           CE QUE ROOMPLAN DIT DE CHAQUE PIÈCE (iOS 17) — cuisine, salle de
           bains, chambre, séjour, salle à manger —, avec un point dedans. Le
@@ -896,6 +1059,17 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     RoomScanCompass.shared.detach()
     let resolve = stopResolver
     clearPromise()
+    livraisonEnCours = false
+    passagesLivres = releves.count
+    brutsEnAttente = []
+    pieceVide = nil
+    tenirEveille(false)
+    // La vue assemble peut-être encore : elle se rendra dans `didPresent`.
+    if vueAttendue {
+      captureView?.captureSession.arSession.pause()
+    } else {
+      relacherLaVue()
+    }
     let pret = payload
     let generation: Int = generationMaillage
     // Les baies, pour lire leur coffre dans le maillage (voir plus bas).
@@ -967,6 +1141,12 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   // MARK: - RoomCaptureSessionDelegate (temps réel)
 
   func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
+    // Tout l'état du relevé vit sur le fil principal : on s'y rend.
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.captureSession(session, didUpdate: room) }
+      return
+    }
+    mursVus = room.walls.count
     // Le releveur de couleurs a besoin de la géométrie la plus fraîche
     // possible : on la lui passe à chaque mise à jour, sans throttle.
     RoomColorSampler.shared.update(room: room)
@@ -1073,7 +1253,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     cibleDouteuse = gardee?.identifier ?? (lequel?["ident"] as? UUID)
     // Le plus grand trou du contour, au centimètre (voir `trouDuContour`).
-    let trou = RoomScanManager.trouDuContour(vus.murs)
+    // Deux bouts libres face à face d'abord ; sinon le regard, depuis le chemin.
+    let faceAFace: Float = RoomScanManager.trouDuContour(vus.murs)
+    let trou: Float = faceAFace > 0 ? faceAFace : VuDuTrajet.trouVuDuChemin(vus.murs, chemin: trajet)
     let apercu = [
       vus.murs.count, vus.objets, vus.portes, vus.fenetres, douteux,
       Int((trou * 100).rounded()),
@@ -1153,34 +1335,53 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
 
   func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData,
                       error: Error?) {
-    // Abandonné : ni panne à signaler, ni passage à garder.
-    if abandonne { return }
-    if let error = error {
-      sessionEnPanne = true
-      RoomScanEvents.shared?.emit(name: "onScanError",
-                                  body: ["message": error.localizedDescription])
-      /*
-        « TERMINER » NE RESTE PLUS BLOQUÉ — relevé « bug-natif-appstore » :
-        une session finie en erreur n'a rien à assembler, et la promesse de
-        « Terminer » attendait pour toujours (le bouton restait figé sur
-        l'assemblage). Si personne d'autre ne livrera — aucune donnée brute
-        d'un passage encore en cours d'assemblage —, on la rejette ici.
-      */
-      if stopResolver != nil && dernierReleve == nil {
-        RoomScanCompass.shared.detach()
-        stopRejecter?("SCAN_FAILED", error.localizedDescription, error)
-        clearPromise()
-      }
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.captureSession(session, didEndWith: data, error: error) }
       return
     }
-    // Les données BRUTES de ce passage : c'est d'elles que `RoomBuilder` et
-    // `StructureBuilder` partent. La vue, elle, produira son propre résultat
-    // post-traité — on ne s'en sert que comme filet de sécurité.
-    dernierReleve = data
-    // Notre passe démarre tout de suite, en même temps que celle de la vue
-    // (iOS 17 : c'est là qu'elle sert, voir `didPresent`).
-    if #available(iOS 17.0, *) {
-      embelli = Task { await Self.embellir(data) }
+    // Abandonné : ni panne à signaler, ni passage à garder.
+    if abandonne { return }
+    finAttendue = false
+    if let error = error {
+      sessionEnPanne = true
+      erreurDeFin = error.localizedDescription
+    }
+    /*
+      UNE SESSION QUI TOMBE N'EMPORTE PLUS LE RELEVÉ. L'iPhone trop chaud, le
+      logement trop grand, le suivi perdu : RoomPlan arrête la session avec
+      une erreur, mais il rend quand même ses données brutes. On les jetait,
+      et vingt minutes de balayage finissaient sur « Le relevé n'a pas
+      abouti ». Elles s'assemblent comme celles d'une pause.
+    */
+    assemblerLePassage(data)
+    guard let error = error else { return }
+    // « Terminer » attend déjà : il aura le relevé, ou l'échec, de `livrerSiPret`.
+    guard stopResolver == nil else { return }
+    if mursVus > 0 || releves.count > passagesLivres
+        || !brutsEnAttente.isEmpty || assemblagesEnCours > 1 {
+      enPause = true
+      arretPourPause = true
+      RoomColorSampler.shared.detach()
+      PhotographeDesMurs.shared.detach()
+      RoomScanCompass.shared.detach()
+      laisserDormirPlusTard()
+      RoomScanEvents.shared?.emit(name: "onScanInterrompu",
+                                  body: ["raison": Self.raison(de: error)])
+    } else {
+      tenirEveille(false)
+      RoomScanEvents.shared?.emit(name: "onScanError",
+                                  body: ["message": error.localizedDescription])
+    }
+  }
+
+  /// Pourquoi la session s'est arrêtée, en un mot que le JavaScript traduit.
+  static func raison(de error: Error) -> String {
+    guard let e = error as? RoomCaptureSession.CaptureError else { return "autre" }
+    switch e {
+    case .deviceTooHot: return "chaud"
+    case .exceedSceneSizeLimit: return "grand"
+    case .worldTrackingFailure: return "suivi"
+    default: return "autre"
     }
   }
 

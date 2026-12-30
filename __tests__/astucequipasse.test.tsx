@@ -183,6 +183,19 @@ describe('l’astuce dit une chose, puis s’en va', () => {
     }
   });
 
+  it('le texte garde sa largeur : rien n’y pèse zéro dans une pastille qui épouse son contenu', () => {
+    // Relevé du patron (30/12/2026) : sur l'iPhone, la pastille n'avait plus un mot.
+    const t = monter();
+    act(() => astuce('Modifications non enregistrées', { action: { label: 'Enregistrer', faire: () => undefined } }));
+    let n: TestRenderer.ReactTestInstance | null = t.root.findAll((x) => typeof x.type === 'string' && x.props.children === 'Modifications non enregistrées')[0];
+    for (let k = 0; k < 4 && n; n = n.parent) {
+      if (typeof n.type !== 'string') continue;
+      k++;
+      const s = StyleSheet.flatten(n.props.style) ?? {};
+      expect([s.flex, s.flexBasis]).toEqual([undefined, undefined]);
+    }
+  });
+
   it('la pièce posée à côté dit quoi faire sans être coupée', () => {
     /*
       La pastille tient deux lignes, trente-cinq signes environ chacune sur un

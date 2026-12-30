@@ -20,6 +20,7 @@
  * boutons ont la taille d'un doigt, et la rangée passe à la ligne plutôt que
  * de serrer.
  */
+import { usePlanEnVol, type PlanEnVol } from '../store/planEnVol';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -421,8 +422,40 @@ const enBout = StyleSheet.create({ croix: { marginLeft: 'auto' } });
  */
 const PLAFOND_CONSIGNE = 1.5;
 
+/** La cote du bandeau, tenue à jour pendant qu'on tire le mur. */
+function CoteEnVol({ cote, enDirect, ...texte }: { cote: string; enDirect?: (plan: PlanEnVol) => string } & React.ComponentProps<typeof Text>) {
+  const lue = usePlanEnVol((st) => (st.plan && enDirect ? enDirect(st.plan) : cote));
+  return <Text {...texte}>{lue}</Text>;
+}
+
+/**
+ * LE MOT SOUS UNE PASTILLE TIENT SUR SA LIGNE — à 200 %, sa case de 62 points
+ * cassait « Reno / mmer » et « Haute / ur » en deux. Il plafonne comme les mots
+ * de `StripBar`, et se resserre d'un cheveu plutôt que de se couper.
+ */
+export const MOT_DE_PASTILLE = {
+  numberOfLines: 1,
+  maxFontSizeMultiplier: PLAFOND_BARRE,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.8,
+} as const;
+
+/**
+ * CE QU'ON LIT DANS UN BANDEAU, le même partout. En caractères agrandis, il se
+ * coupait (« Touchez un prem… », « Point lumine… ») : il prend alors les lignes
+ * qu'il lui faut. À taille normale, rien ne change.
+ */
+export function useLuDansLeBandeau() {
+  const agrandi = useWindowDimensions().fontScale > 1;
+  return (lignes: number) => ({
+    numberOfLines: agrandi ? undefined : lignes,
+    maxFontSizeMultiplier: PLAFOND_CONSIGNE,
+  });
+}
+
 export function StripBar({
   strong,
+  enDirect,
   note,
   actions,
   icone,
@@ -437,6 +470,8 @@ export function StripBar({
   illustration?: React.ReactNode;
   /** La cote, en gras : c'est elle qu'on vient lire. */
   strong: string;
+  /** La même, lue sur le plan en vol : elle suit le doigt sans redessiner l'écran. */
+  enDirect?: (plan: PlanEnVol) => string;
   /** Ce que c'est, en gris — « porte », « m sous plafond ». */
   note: string;
   actions: StripAction[];
@@ -456,9 +491,7 @@ export function StripBar({
   onFermer?: () => void;
   styles: Record<string, object>;
 }) {
-  // En caractères agrandis, la consigne se coupait (« Touchez un prem… ») :
-  // elle prend alors les lignes qu'il lui faut. À taille normale, rien ne change.
-  const agrandi = useWindowDimensions().fontScale > 1;
+  const lu = useLuDansLeBandeau();
   return (
     <CarteDuMenu style={styles.bandeau}>
       {/*
@@ -476,11 +509,14 @@ export function StripBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={icone} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={agrandi ? undefined : 1} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
-            {strong}
-          </Text>
+          <CoteEnVol
+            cote={strong}
+            enDirect={enDirect}
+            style={styles.bandeauTitre}
+            {...lu(1)}
+          />
           {note ? (
-            <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
+            <Text style={styles.bandeauSous} {...lu(2)}>
               {note}
             </Text>
           ) : null}

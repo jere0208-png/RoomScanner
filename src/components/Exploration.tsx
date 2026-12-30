@@ -46,6 +46,7 @@ import { floorsOf, useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
 import { filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
 import { buildScene, type ScenePalette } from '../geometry/scene3d';
+import { baiesDuJour } from '../geometry/jourvisite';
 import { cameraNative, maillageDeLaVisite } from '../geometry/visite3d';
 import { maillageDesMeubles } from '../geometry/modeles3d';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
@@ -64,6 +65,7 @@ import {
   trousDuMur,
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
+import { PLAFOND_TITRE } from './EnTetePage';
 import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
@@ -574,6 +576,8 @@ export function Exploration({
     const lampes = lampesDeLaScene(appareils ?? []);
     return {
       ...maillageDeLaVisite(faces, { sansMeubles: true }),
+      // Par où le jour entre : le natif en cuit les ombres, une fois (voir `jourvisite`).
+      baies: baiesDuJour(walls, openings, rooms),
       // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
       portes: (meubles ?? []).filter((m) => m.category === 'porte3d'),
       meubles: maillageDesMeubles(
@@ -1166,6 +1170,7 @@ export function Exploration({
               textures={maille.textures}
               texturees={maille.texturees}
               meubles={maille.meubles}
+              baies={maille.baies}
               camera={cameraPlate}
               cle={cle}
               fond={fond}
@@ -1344,7 +1349,7 @@ export function Exploration({
                   onLayout={(e) => hautsDesPieces.current.set(p.id, e.nativeEvent.layout.y)}
                   style={[styles.piece, ici && styles.pieceIci]}
                   onPress={() => allerDans(p.id, p.nom)}>
-                  <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1}>
+                  <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
                     {p.nom}
                   </Text>
                 </Presse>
@@ -1434,6 +1439,8 @@ const getStyles = themedStyles((c: Palette) =>
     piece: {
       height: PIECE_H,
       paddingHorizontal: 12,
+      // Celle de la colonne : un nom trop long finit par « … », au lieu de perdre son début.
+      maxWidth: 150,
       borderRadius: PIECE_H / 2,
       backgroundColor: c.surfaceVoile,
       alignItems: 'center',

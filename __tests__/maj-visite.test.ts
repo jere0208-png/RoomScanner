@@ -556,13 +556,13 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
 
   it('les fabriques sont statiques : elles ne peuvent rien lire de la vue', () => {
     for (const f of ['geometrie', 'noeudDesAretes', 'noeudsDesSols', 'noeudsTextures', 'noeudsDesMeubles', 'noeudDeContour', 'materiauDuMeuble', 'imageDuSol', 'dessinerLeSol']) {
-      expect(`${f} : ${swift.includes(`private static func ${f}(`)}`).toBe(`${f} : true`);
+      expect(`${f} : ${swift.includes(`static func ${f}(`)}`).toBe(`${f} : true`);
       expect(swift).not.toContain(`private func ${f}(`);
     }
     const cons = corps('private static func construire(');
     expect(cons).toContain('SCNTransaction.begin()');
     expect(cons).toContain('defer { SCNTransaction.commit() }');
-    expect((cons.match(/guard numero\.estToujours\(c\.numero\) else \{ return nil \}/g) ?? []).length).toBe(3);
+    expect((cons.match(/guard numero\.estToujours\(c\.numero\) else \{ return nil \}/g) ?? []).length).toBe(4);
   });
 
   it('l’accrochage, sur le fil principal, jette ce qui est dépassé et annonce la première image', () => {

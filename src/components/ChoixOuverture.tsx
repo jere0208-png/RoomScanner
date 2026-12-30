@@ -17,6 +17,7 @@ import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { Bouton } from './Bouton';
+import { PLAFOND_TITRE } from './EnTetePage';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 import { CASE, VignetteOuverture } from './VignetteOuverture';
 import {
@@ -74,10 +75,10 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
       <View style={s.image}>
         <VignetteOuverture modele={fiche.cle} largeur={largeur - 2 * BORD} jeu={jeu} />
       </View>
-      <Text style={[s.nom, choisie && s.nomChoisi]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+      <Text style={[s.nom, choisie && s.nomChoisi]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={PLAFOND_TITRE}>
         {fiche.nom}
       </Text>
-      <Text style={s.cotes} numberOfLines={1}>
+      <Text style={s.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
         {cotes}
       </Text>
     </Presse>

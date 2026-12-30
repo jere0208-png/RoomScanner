@@ -110,9 +110,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var fSols: [Float] = []
   private var fOrientes: [Float] = []
   private var fEcorche: [Float] = []
+  private var fLegers: [Float] = []
   private var fMeubles: [Float] = []
   private var fTexturees: [Float] = []
   private var fAretes: [Float] = []
+  private var fBaies: [Float] = []
 
   /// Convertit et compare : vrai si les nombres ont changé (ils sont alors gardés).
   private static func recevoir(_ nombres: [NSNumber], dans cible: inout [Float]) -> Bool {
@@ -143,6 +145,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     set { if Self.recevoir(newValue, dans: &fAretes) { rebatir(.bati) } }
   }
 
+  /*
+    PAR OÙ LE JOUR ENTRE, en visite (voir `RoomScanJourVisite.swift`) : le nombre de
+    baies, puis huit nombres chacune. Vide en maquette : elle a son ciel.
+  */
+  @objc var baies: [NSNumber] {
+    get { [] }
+    set { if Self.recevoir(newValue, dans: &fBaies) { rebatir(.bati) } }
+  }
+
   @objc var sols: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fSols) { rebatir(.sols) } }
@@ -158,7 +169,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       guard fond != oldValue else { return }
       // Le ciel de la visite se refait sur la nouvelle teinte.
       if modePose == false { scene.background.contents = Self.imageDuCiel(couleur(fond) ?? .white) }
+      poserLeDehors()
     }
+  }
+
+  /// Le dehors de la visite au jour cuit, une fois dessiné (voir `imageDuDehors`).
+  private var leDehors: UIImage?
+  private func poserLeDehors() {
+    if modePose == false, let d = leDehors { scene.background.contents = d }
   }
 
   /*
@@ -231,6 +249,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     */
     matiereContour.transparency = maquette ? 0.10 : choix.lisere
     scene.background.contents = maquette ? nil : Self.imageDuCiel(couleur(fond) ?? .white)
+    poserLeDehors()
     reglerLeJour()
   }
 
@@ -266,6 +285,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   @objc var ecorche: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fEcorche) { rebatir(.bati) } }
+  }
+
+  /// La bande bleue d'un ruban LED : une ligne de lumière, qui ne projette pas d'ombre.
+  @objc var legers: [NSNumber] {
+    get { [] }
+    set { if Self.recevoir(newValue, dans: &fLegers) { rebatir(.bati) } }
   }
 
   /// Le voile de l'écorché : une matière qui change, pas un logement à rebâtir.
@@ -1057,9 +1082,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let aretes: [Float]
     let orientes: [Float]
     let ecorche: [Float]
+    let legers: [Float]
     let sols: [Float]
     let meubles: [Float]
     let texturees: [Float]
+    let baies: [Float]
     let textures: [String]
     let choix: Rendu
   }
@@ -1069,6 +1096,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private static let NOEUD_DIFFUSEUR = "diffuseur-eteint"
   /// L'ombre peinte autour de la maison — lue aussi par l'export en réalité augmentée, qui l'écarte.
   static let NOEUD_POSE = "ombre-du-logement"
+  /// Le double sans couleur qui porte l'ombre des murs (voir `noeudDesOmbres`) — écarté aussi de l'export.
+  static let NOEUD_OMBRES = "ombre-des-murs"
 
   /// Ce qu'elle rend : des nœuds finis, par famille — `nil`, famille non rebâtie.
   private struct Ouvrage {
@@ -1080,9 +1109,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var sols: [SCNNode]?
     var images: [SCNNode]?
     var meubles: [SCNNode]?
+    var dehors: UIImage?
   }
 
   private func rebatirMaintenant() {
+    // Le jour cuit lie murs, sols et meubles : l'un change, l'ombre des trois est à refaire.
+    let cuites: Sale = [.bati, .sols, .meubles]
+    if !fBaies.isEmpty, !sale.isDisjoint(with: cuites) { sale.formUnion(cuites) }
     // Ce qui est encore sur le chantier repart avec : la commande précédente sera jetée.
     let s = sale.union(enChantier)
     sale = []
@@ -1091,8 +1124,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let compteur = numero
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
-      maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees,
+      maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies,
       textures: textures.map { $0 as String },
       choix: choix)
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
@@ -1121,13 +1154,27 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     SCNTransaction.disableActions = true
     defer { SCNTransaction.commit() }
     var o = Ouvrage()
+    var cuit: JourCuit?
+    if !c.baies.isEmpty, c.sale.contains(.bati) {
+      cuit = cuireLeJour(
+        maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies,
+        encore: { numero.estToujours(c.numero) })
+      guard numero.estToujours(c.numero) else { return nil }
+      if cuit != nil { o.dehors = imageDuDehors }
+    }
     if c.sale.contains(.bati) {
       var noeuds: [SCNNode] = []
-      if let g = geometrie(c.maillage, deuxFaces: true) {
+      if let j = cuit, let n = noeudDuBati(c.maillage, jour: j) {
+        noeuds.append(n)
+      } else if let g = geometrie(c.maillage, deuxFaces: true) {
         o.matieresDuBati.append(contentsOf: g.materials)
         noeuds.append(SCNNode(geometry: g))
       }
-      if let a = noeudDesAretes(c.aretes) { noeuds.append(a) }
+      if let a = noeudDesAretes(c.aretes) {
+        // Les angles se lisent déjà à l'ombre : le trait ne fait plus que les affiner.
+        if cuit != nil { a.geometry?.firstMaterial?.transparency = 0.2 }
+        noeuds.append(a)
+      }
       if let g = geometrie(c.orientes, deuxFaces: false) {
         o.matieresDuBati.append(contentsOf: g.materials)
         noeuds.append(SCNNode(geometry: g))
@@ -1143,12 +1190,27 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         o.voilee = matiereEnVoile(g.firstMaterial)
         if let temoin = temoinDuVoile(c.ecorche, matiere: o.voilee) { noeuds.append(temoin) }
       }
+      // La maquette seule : la visite n'a pas d'ombre portée.
+      if !c.ecorche.isEmpty, let ombre = noeudDesOmbres(c.maillage + c.orientes + c.ecorche) {
+        for n in noeuds { n.castsShadow = false }
+        noeuds.append(ombre)
+      }
+      if let g = geometrie(c.legers, deuxFaces: true) {
+        o.matieresDuBati.append(contentsOf: g.materials)
+        let n = SCNNode(geometry: g)
+        n.castsShadow = false
+        noeuds.append(n)
+      }
       o.bati = noeuds
     }
     // Entre deux familles : une commande plus récente rend celle-ci inutile.
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.sols) {
-      o.sols = noeudsDesSols(c.sols, choix: c.choix)
+      if let j = cuit {
+        o.sols = noeudsDesSols(c.sols, choix: c.choix, jour: j)
+      } else {
+        o.sols = noeudsDesSols(c.sols, choix: c.choix)
+      }
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.images) {
@@ -1156,7 +1218,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(c.meubles, choix: c.choix)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, choix: c.choix)
     }
     return o
   }
@@ -1166,6 +1228,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
+    if let d = o.dehors {
+      leDehors = d
+      poserLeDehors()
+    }
     if let noeuds = o.bati {
       Self.vider(gBati)
       // La clarté du mode de CET instant : il a pu changer pendant la construction.
@@ -1269,6 +1335,30 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     m.blendMode = .alpha
     m.writesToDepthBuffer = false
     return m
+  }
+
+  /*
+    L'OMBRE DES MURS NE DÉPEND PLUS DE CE QU'ON VOIT D'EUX — relevé du patron
+    (30/12/2026) : « lors de l'inclinaison, l'intérieur perd son ombre […] une
+    impression bizarre de coupure nette ». Une façade voilée n'écrit plus la
+    profondeur, et SceneKit la retirait aussi de la carte d'ombre : d'un angle à
+    l'autre, il ne restait au sol que l'ombre du noir des murs. Un double des
+    murs, sans couleur, porte donc l'ombre à lui seul, toujours le même. Peint en
+    dernier : la profondeur qu'il écrit ne cache plus rien à personne.
+  */
+  private static func noeudDesOmbres(_ v: [Float]) -> SCNNode? {
+    guard let g = geometrie(v, deuxFaces: true) else { return nil }
+    let m = SCNMaterial()
+    m.lightingModel = .constant
+    m.isDoubleSided = true
+    m.colorBufferWriteMask = []
+    m.writesToDepthBuffer = true
+    g.materials = [m]
+    let n = SCNNode(geometry: g)
+    n.name = NOEUD_OMBRES
+    n.castsShadow = true
+    n.renderingOrder = 50
+    return n
   }
 
   /// Un triangle d'un millimètre, au coin d'une façade et de sa couleur : dessiné, jamais vu.
@@ -1462,7 +1552,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       if code == 9 { n.renderingOrder = 5 }
       if code == 3 || code == 6 { n.renderingOrder = 6 }
       // Le soleil passe par les vitres, et une ombre peinte n'en projette pas.
-      if code == 3 || code == 6 || code == 9 { n.castsShadow = false }
+      // Ni un diffuseur : le tube d'un ruban LED doublait d'un trait l'ombre du mur.
+      if code == 3 || code == 5 || code == 6 || code == 9 { n.castsShadow = false }
       out.append(n)
       // Le liseré : pour ce qui a une forme pleine (ni ombre, ni verre, ni
       // feuille, ni lumière — un diffuseur allumé n'a pas de bord sombre).
@@ -2017,7 +2108,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     des murs sortait ardoise (capture de l'iPhone du 30/12/2026 : 92, 98, 109 pour
     27, 31, 39), un mur anthracite sortait gris clair.
   */
-  private static func lumiere(_ teinte: Float) -> Float {
+  static func lumiere(_ teinte: Float) -> Float {
     let t = max(0, min(1, teinte))
     return t <= 0.04045 ? t / 12.92 : powf((t + 0.055) / 1.055, 2.4)
   }
@@ -2143,7 +2234,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * L'IMAGE D'UN SOL, à répéter. Elle se dessine une fois par sol, dans la
    * teinte relevée : parquet ou carrelage, le sol garde SA couleur.
    */
-  private static func imageDuSol(_ matiere: Int, _ teinte: UIColor, choix: Rendu) -> UIImage? {
+  static func imageDuSol(_ matiere: Int, _ teinte: UIColor, choix: Rendu) -> UIImage? {
     // Dessinée une fois par matière et par teinte, pour toutes les vues.
     var r: CGFloat = 0
     var g: CGFloat = 0

@@ -40,6 +40,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, View, type ViewStyle } f
 import Svg, { Path } from 'react-native-svg';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';
+import { PLAFOND_TITRE } from './EnTetePage';
 import { themedStyles, useTheme, type Palette } from '../theme';
 
 /** La corbeille ouverte : sa largeur. */
@@ -162,6 +163,8 @@ export function GlisserPourSupprimer({
               </Svg>
             </Animated.View>
             <Animated.Text
+              // La part rouge a une largeur fixe : au double, « Supprime / r ».
+              maxFontSizeMultiplier={PLAFOND_TITRE}
               style={[
                 s.corbeilleMot,
                 { opacity: x.interpolate({ inputRange: [-80, -62], outputRange: [1, 0], extrapolate: 'clamp' }) },

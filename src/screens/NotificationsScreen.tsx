@@ -40,7 +40,7 @@ import { messagesVisibles, useNotifications } from '../store/notifications';
 import type { GenreMessage, Message } from '../net/messages';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
-import { EnTetePage, RondBarre } from '../components/EnTetePage';
+import { EnTetePage, PLAFOND_TITRE, RondBarre } from '../components/EnTetePage';
 import { Presse } from '../components/Presse';
 
 /** La cloche — dessinée ici, le jeu commun n'en a pas. */
@@ -473,6 +473,7 @@ function LigneGlissante({
               </Svg>
             </Animated.View>
             <Animated.Text
+              maxFontSizeMultiplier={PLAFOND_TITRE}
               style={[
                 s.corbeilleMot,
                 { opacity: x.interpolate({ inputRange: [-80, -62], outputRange: [1, 0], extrapolate: 'clamp' }) },
@@ -516,7 +517,7 @@ function LigneGlissante({
               <Text style={[s.ligneTitre, lu && s.ligneTitreLu]} numberOfLines={gros ? 4 : 2}>
                 {message.titre}
               </Text>
-              <Text style={s.ligneHeure}>{heureCourte(message.date)}</Text>
+              <Text style={s.ligneHeure} maxFontSizeMultiplier={PLAFOND_TITRE}>{heureCourte(message.date)}</Text>
             </View>
             <Text style={s.ligneExtrait} numberOfLines={gros ? 4 : 2}>
               {message.resume ?? message.texte.replace(/\s+/g, ' ')}

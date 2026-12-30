@@ -14,6 +14,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
@@ -32,6 +33,7 @@ import { VignetteAppareil } from '../../components/VignetteAppareil';
 import { AlerteHote } from '../../components/AlerteHote';
 import { CroixFermer } from '../../components/CroixFermer';
 import { Presse } from '../../components/Presse';
+import { PLAFOND_TITRE } from '../../components/EnTetePage';
 
 export function ElecSheet({
   visible,
@@ -65,6 +67,10 @@ export function ElecSheet({
 }) {
   const styles = getStyles(useTheme());
   const plein = vue === 'mur';
+  const { height: hauteurEcran, fontScale } = useWindowDimensions();
+  // Agrandis, « Thermostat » et « Interrupteur » débordaient de leur tuile sur la voisine :
+  // deux tuiles larges par rangée. À taille normale, rien ne change.
+  const agrandi = fontScale > 1.1;
   /*
     LES QUESTIONS DU MUR S'OUVRENT DANS CETTE FENÊTRE — revue « Paul » :
     après un déplacement, la croix demandait « Abandonner les modifications
@@ -116,7 +122,8 @@ export function ElecSheet({
               />
             </View>
           ) : (
-            <View style={styles.modalCard}>
+            // Bornée à l'écran, comme le choix des meubles : agrandie, la croix passait sous l'heure.
+            <View style={[styles.modalCard, { maxHeight: hauteurEcran - 2 * 28 }]}>
               {/*
                 EN GRANDES TUILES — relevé du patron : « ça paraît petit,
                 inadapté, pas ergonomique ». Les pilules serrées deviennent
@@ -125,7 +132,7 @@ export function ElecSheet({
                 le plan, et on le choisit sans viser.
               */}
               <CroixFermer coin style={styles.croixDeCarte} onFermer={onClose} />
-              <Text style={[styles.modalTitle, styles.titreSousCroix]}>Ajouter un appareil</Text>
+              <Text style={[styles.modalTitle, styles.titreSousCroix]} maxFontSizeMultiplier={PLAFOND_TITRE}>Ajouter un appareil</Text>
               <Text style={[styles.modalSubtitle, styles.titreSousCroix]}>Puis touchez le mur qui le reçoit.</Text>
               <ScrollView style={styles.elecScroll}>
                 {FIXTURE_FAMILIES.map((family) => (
@@ -137,7 +144,7 @@ export function ElecSheet({
                         return (
                           <Presse
                             key={kind}
-                            style={styles.elecChip}
+                            style={[styles.elecChip, agrandi && { width: '48%' }]}
                             // Le symbole ne dit rien à un lecteur d'écran :
                             // la puce porte son nom en clair.
                             accessibilityLabel={spec.label}
@@ -185,7 +192,7 @@ export function ElecSheet({
                                 </Svg>
                               </View>
                             </View>
-                            <Text style={styles.elecChipText}>
+                            <Text style={styles.elecChipText} maxFontSizeMultiplier={1.6}>
                               {spec.label}
                             </Text>
                           </Presse>

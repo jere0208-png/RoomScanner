@@ -943,7 +943,7 @@ export function DecorSheet({
                           <View style={[s.miniMur, { backgroundColor: hexPeinture(a.peinture) }]} />
                           <View style={[s.miniSol, { backgroundColor: hexSol(a.sol) }]} />
                         </View>
-                        <Text style={[s.ambianceNom, prise && s.ambianceNomPris]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                        <Text style={[s.ambianceNom, prise && s.ambianceNomPris]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {a.nom}
                         </Text>
                       </Presse>
@@ -1065,11 +1065,11 @@ export function DecorSheet({
                             {laTeinteSeVoit(o) && <View style={[s.meubleTeinte, { backgroundColor: teinte?.hex ?? c.surface }]} />}
                             {rang ? (
                               <View style={s.meubleRang}>
-                                <Text style={s.meubleRangTexte}>{rang}</Text>
+                                <Text style={s.meubleRangTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>{rang}</Text>
                               </View>
                             ) : null}
                           </View>
-                          <Text style={[s.meubleNom, pris && s.meubleNomPris]} numberOfLines={2}>
+                          <Text style={[s.meubleNom, pris && s.meubleNomPris]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
                             {nomDuMeuble(o)}
                           </Text>
                         </Presse>

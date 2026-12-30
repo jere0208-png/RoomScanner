@@ -111,6 +111,8 @@ export interface Etiquette {
 export interface EtiquetteMobile extends Omit<Etiquette, 'at'> {
   /** Où elle voudrait se poser, par ordre de préférence. */
   places: Place[];
+  /** Celle où elle est déjà écrite : elle la garde tant qu'elle tient à peu près. */
+  tenue?: number;
 }
 
 /**
@@ -182,9 +184,16 @@ export function petiteCoteLisible(
  * `jeu` est l'écart minimal entre deux boîtes : à zéro, deux chiffres qui se
  * frôlent se lisent encore comme un seul nombre.
  *
+ * UNE COTE DÉJÀ ÉCRITE PASSE DEVANT, ET GARDE SA PLACE. Deux degrés de torsion
+ * gonflent les boîtes droites d'un plan penché : la cote disparaissait au
+ * lâcher sans que rien ne la gêne à l'œil. On lui passe ces quelques points.
+ *
  * `prises` est ce qui occupe déjà le plan et ne bougera pas — un cartouche de
  * pièce, par exemple.
  */
+/** Ce qu'une cote déjà écrite peut mordre sur la BOÎTE d'un meuble penché, en points. */
+const JEU_TENU = 8;
+
 export function placerEtiquettes(
   list: EtiquetteMobile[],
   prises: Boite[] = [],
@@ -198,24 +207,23 @@ export function placerEtiquettes(
    */
   encombrants: Boite[] = [],
 ): Map<string, Place> {
-  const occupees = [...prises, ...encombrants];
+  const fixes = [...prises, ...encombrants];
+  const occupees: Boite[] = [];
   const out = new Map<string, Place>();
-  for (const e of [...list].sort((u, v) => v.poids - u.poids)) {
-    for (const p of e.places) {
+  const tenue = (e: EtiquetteMobile) => (e.tenue === undefined ? undefined : e.places[e.tenue]);
+  for (const e of [...list].sort((u, v) => Number(!!tenue(v)) - Number(!!tenue(u)) || v.poids - u.poids)) {
+    const sienne = tenue(e);
+    for (const p of sienne ? [sienne, ...e.places] : e.places) {
       const b = {
         x: p.x - e.taille.w / 2,
         y: p.y - e.taille.h / 2,
         w: e.taille.w,
         h: e.taille.h,
       };
-      const libre = occupees.every(
-        (o) =>
-          b.x > o.x + o.w + jeu ||
-          o.x > b.x + b.w + jeu ||
-          b.y > o.y + o.h + jeu ||
-          o.y > b.y + b.h + jeu,
-      );
-      if (!libre) continue;
+      const loinDe = (ecart: number) => (o: Boite) =>
+        b.x > o.x + o.w + ecart || o.x > b.x + b.w + ecart || b.y > o.y + o.h + ecart || o.y > b.y + b.h + ecart;
+      const chezElle = p === sienne;
+      if (!fixes.every(loinDe(chezElle ? -JEU_TENU : jeu)) || !occupees.every(loinDe(chezElle ? -jeu : jeu))) continue;
       occupees.push(b);
       out.set(e.id, p);
       break;

@@ -172,7 +172,7 @@ export function MurNeufSheet({
       />
 
       <View style={s.ligne}>
-        <Text style={s.etiquette}>Longueur</Text>
+        <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Longueur</Text>
         <View style={s.champ}>
           <TextInput
             testID="champ-longueur"
@@ -192,7 +192,7 @@ export function MurNeufSheet({
 
       {enT && (
         <View style={s.ligne}>
-          <Text style={s.etiquette}>Depuis le coin</Text>
+          <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Depuis le coin</Text>
           <View style={s.champ}>
             <TextInput
               testID="champ-depuis"
@@ -338,6 +338,9 @@ function Schema({
     </View>
   );
 }
+
+/** L'étiquette vit dans 112 points, à gauche du champ : au double, « Largeur » devenait « Largeu / r ». */
+const PLAFOND_ETIQUETTE = 1.6;
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
@@ -516,7 +519,7 @@ export function CoupeSheet({
       </View>
 
       <View style={s.ligne}>
-        <Text style={s.etiquette}>Depuis le mur</Text>
+        <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Depuis le mur</Text>
         <View style={s.champ}>
           <TextInput
             testID="champ-coupe"
@@ -671,7 +674,7 @@ export function OuvertureSheet({
   ) => (
     <>
       <View style={s.ligne}>
-        <Text style={s.etiquette}>{mot}</Text>
+        <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>{mot}</Text>
         <View style={s.champ}>
           <TextInput
             testID={id}
@@ -728,7 +731,7 @@ export function OuvertureSheet({
       {!porte && champ('Bas (allège)', allege, setAllege, 'champ-allege', ALLEGES_COURANTES)}
 
       <View style={s.ligne}>
-        <Text style={s.etiquette}>Depuis le coin</Text>
+        <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Depuis le coin</Text>
         <View style={s.champ}>
           <TextInput
             testID="champ-position"

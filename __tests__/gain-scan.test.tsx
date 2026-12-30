@@ -187,18 +187,17 @@ describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () 
     const m = lire('modules/react-native-room-scan/ios/RoomScanManager.swift');
     // Le drapeau se lève dans didEndWith(error), se baisse à chaque session.
     const finEnErreur = m.slice(m.indexOf('didEndWith data: CapturedRoomData'));
-    expect(finEnErreur.slice(0, 400)).toContain('sessionEnPanne = true');
+    expect(finEnErreur.slice(0, 700)).toContain('sessionEnPanne = true');
     const demarrer = m.slice(m.indexOf('func start(fresh: Bool'), m.indexOf('private func noterLeTrajet'));
     expect(demarrer).toContain('sessionEnPanne = false');
     // Une promesse abandonnée ne s'enchaîne pas au relevé suivant.
     expect(demarrer).toContain('clearPromise()');
-    expect(demarrer).toContain('dernierePiece = nil');
+    expect(demarrer).toContain('oublierLesAssemblages()');
+    expect(demarrer).toContain('releves.removeAll()');
     const arreter = m.slice(m.indexOf('func stop(resolve:'), m.indexOf('private func lancerLeMaillage'));
-    expect(arreter).toMatch(
-      /if sessionEnPanne && dernierReleve == nil && embelli == nil \{[\s\S]*?stopRejecter\?\("SCAN_FAILED"[\s\S]*?clearPromise\(\)[\s\S]*?return/,
-    );
+    expect(arreter).toMatch(/if enPause \|\| sessionEnPanne \{\s+lancerLeMaillage\(\)\s+livrerSiPret\(\)\s+return/);
     // Et la réponse passe AVANT l'arrêt d'une session déjà close.
-    expect(arreter.indexOf('if sessionEnPanne')).toBeLessThan(arreter.indexOf('captureSession.stop()'));
+    expect(arreter.indexOf('|| sessionEnPanne')).toBeLessThan(arreter.indexOf('fermerLaSession(garderARKit: false)'));
     // Un assemblage d'un relevé quitté se tait : numéro de relevé, vue d'avant muette.
     expect(demarrer).toContain('generationReleve &+= 1');
     expect(m.match(/guard self\.generationReleve == generation else \{ return \}/g)?.length).toBe(3);
@@ -502,12 +501,23 @@ describe('8. les boutons du scan suivent les marges de l’iPhone', () => {
     const t = monter(<ScanScreen />);
     const croix = parLabel(t, 'Arrêter le scan')[0];
     const torche = parLabel(t, 'Allumer la torche')[0];
-    expect(StyleSheet.flatten(croix.props.style).top).toBe(59 + 4);
-    expect(StyleSheet.flatten(torche.props.style).top).toBe(59 + 4);
+    expect(StyleSheet.flatten(croix.props.style).top).toBe(59 - 4);
+    expect(StyleSheet.flatten(torche.props.style).top).toBe(59 - 4);
+    // La phrase d'Apple (« Éloignez-vous ») s'écrit de 40 à 88 points sous la marge : rien de nous dessus.
+    const bandeaux = t.root.findAll((n) => n.props.testID === 'bandeaux')[0];
+    expect(59 - 4 + 44).toBeLessThanOrEqual(59 + 40);
+    expect(StyleSheet.flatten(bandeaux.props.style).top + 10).toBeGreaterThanOrEqual(59 + 88 + 6);
     const bas = t.root
       .findAllByType(View)
       .find((v) => v.props.pointerEvents === 'box-none' && StyleSheet.flatten(v.props.style)?.bottom !== undefined)!;
     expect(StyleSheet.flatten(bas.props.style).bottom).toBe(34 + 12);
+  });
+
+  it('l’éclair est plein, torche éteinte comme allumée', () => {
+    enScan();
+    const t = monter(<ScanScreen />);
+    const eclair = () => t.root.findAll((n) => typeof n.props.d === 'string' && n.props.d.startsWith('M13 2'))[0].props.fill;
+    expect(eclair()).toBe('#F4F6FA');
   });
 
   it('la page caméra aussi', () => {
@@ -524,8 +534,8 @@ describe('9. des mots qui guident', () => {
     enScan();
     const t = monter(<ScanScreen />);
     const libelles = t.root.findAll((x) => typeof x.props?.libelle === 'string').map((x) => x.props.libelle);
-    expect(libelles).toContain('Meubles');
-    expect(libelles).not.toContain('Objets');
+    expect(libelles).toContain('meubles');
+    expect(libelles).not.toContain('objets');
   });
 
   it('la tuile de l’accueil pousse le scan d’une traite', () => {

@@ -299,7 +299,7 @@ function TuileMeuble({
 }) {
   const teinte = useTheme();
   const styles = getStyles(teinte);
-  const { width: ecran } = useWindowDimensions();
+  const { width: ecran, fontScale } = useWindowDimensions();
   const leve = React.useRef(false);
   const renonce = React.useRef(false);
   const minuteur = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -424,7 +424,9 @@ function TuileMeuble({
       accessibilityHint="Toucher pour poser au centre d'une pièce, maintenir pour glisser sur le plan"
       style={[
         styles.catCard,
-        { width: largeurDeVignette(ecran) },
+        // Agrandis, « Bibliothèque » se cassait et « Meuble TV suspendu » se coupait :
+        // deux vignettes larges par rangée. À taille normale, toujours trois.
+        { width: largeurDeVignette(ecran, fontScale > 1.1 ? 2 : 3) },
         enMain && styles.catCardEnMain,
         {
           transform: [
@@ -736,6 +738,7 @@ export function FurnitureSheet({
               <View style={[surMesure.cadre, { backgroundColor: teinte.surfaceSunken }]}>
                 <TextInput
                   accessibilityLabel="Nom du meuble"
+                  maxFontSizeMultiplier={PLAFOND_BARRE}
                   style={[styles.catSearch, surMesure.nom]}
                   value={mesure.nom}
                   onChangeText={(nom) => setMesure((m) => ({ ...m, nom }))}
@@ -756,6 +759,8 @@ export function FurnitureSheet({
                         champsDeCote.current[cle] = champ;
                       }}
                       accessibilityLabel={nom}
+                      // Trois champs par rangée : grossi, « Larg. cm » perdait son unité.
+                      maxFontSizeMultiplier={1}
                       style={[styles.catSearch, surMesure.cote]}
                       value={mesure[cle]}
                       onChangeText={(v) => setMesure((m) => ({ ...m, [cle]: v }))}

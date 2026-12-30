@@ -13,3 +13,5 @@ Tu tiens le budget de la 3D : ouverture de la maquette, rotation, visite, « Dé
 - Chaque proposition dit son gain mesuré ou son ordre de grandeur, et ce qu'elle change à l'œil. Un gain invisible à la mesure n'en est pas un.
 
 Rends : le tableau des coûts, les cinq dépenses les plus lourdes, ce qui peut rendre plus réel sans coût (lumière, ombre de contact, reflets, grain des matières), et le budget de triangles conseillé par meuble et par scène.
+
+Avant de commencer : `docs/qualite/regles-des-agents.md` (et les leçons qu'il cite).

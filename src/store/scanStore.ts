@@ -44,6 +44,7 @@ import {
 import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
+import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
 import { identiteDuCompte, useAccountStore } from './accountStore';
@@ -3079,6 +3080,8 @@ export interface ScanState {
   paused: boolean;
   processing: boolean;
   error: string | null;
+  /** Le scan s'est arrêté tout seul, relevé gardé : pourquoi (voir `ui/interruption`). */
+  interruption: RaisonInterruption | null;
 
   // Pendant le scan (aperçu temps réel)
   /**
@@ -3945,7 +3948,7 @@ export interface ScanState {
    */
   raccourciEnAttente: boolean;
   /** Où le plan s'ouvre, demandé par l'accueil : le plan le consomme en paraissant. */
-  gesteDOuverture: '3d' | 'decorer' | 'envoyer' | 'visiter' | 'meubler' | null;
+  gesteDOuverture: '3d' | 'ra' | 'decorer' | 'envoyer' | 'visiter' | 'meubler' | null;
   setRaccourciEnAttente: (v: boolean) => void;
   setSupported: (v: boolean) => void;
   setScanning: (v: boolean) => void;
@@ -5973,6 +5976,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     paused: false,
     processing: false,
     error: null,
+    interruption: null,
     mursDouteux: 0,
     murDouteux: null,
     murValideA: 0,
@@ -10217,6 +10221,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         mursDouteux: 0,
         murDouteux: null,
         trouContour: 0,
+        interruption: null,
       }),
 
     setScreen: (screen) => set({ screen }),
@@ -10241,7 +10246,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         armerBrouillon(() => get().ecrireBrouillon());
       }
     },
-    setPaused: (paused) => set({ paused }),
+    // Reprendre, terminer, repartir : la raison de l'arrêt ne vaut que pour cette pause.
+    setPaused: (paused) => set(paused ? { paused } : { paused, interruption: null }),
     setProcessing: (processing) => set({ processing }),
     setError: (error) => set({ error }),
     setComplement: (v) => set({ complementEnCours: v }),
