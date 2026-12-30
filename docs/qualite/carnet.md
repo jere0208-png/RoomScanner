@@ -382,3 +382,11 @@ Frères : message du haut coupé (« Recoin fermé… », grands caractères) �
 redresse → confié au spécialiste du plan 2D. À corriger : textes coupés à 200 % (modèles de « Dessiner », « Meuble TV suspendu », « Scandinave », « Bord de mer », « Réalité augmentée » au
 bilan). À mesurer au repos : « Visiter », « Meubler », retour en 2D. L'ombre de la 3D n'a aucun contrôle automatique : captures 15, 15b, 15c à ouvrir par paires.
 Fautes du meneur : une version d'essai donnée avec deux verdicts sur cinq ; captures non refaites après les travaux 3D.
+
+30/12, plan 2D, le lâcher invisible (spécialiste). Relevé du patron (vidéo) : au lâcher d'un zoom, les traits changeaient de clarté et les noms sautaient. Cause : image
+agrandie sous les doigts, dessin à épaisseur fixe après. Le plan est maintenant une feuille qu'on agrandit d'un bloc (`feuilleDuPlan.ts`) : 66 traits sur 66 changeaient, aucun aujourd'hui.
+Calcul au lâcher (processeur bridé) : glisser 400 → 41 ms, pincer 365 → 88 ; sur 30 pièces 1290 → 67 et 1550 → 260.
+Coin tiré contre une façade : la cause annoncée (deux fonctions différentes) était fausse ; le dessin pendant le geste oubliait l'épaisseur de façade. Corrigé, pour quelques ms par image.
+Pourquoi personne ne l'avait vu : l'épreuve du pincer suivait la PLACE du plan, jamais l'épaisseur des traits ni les noms.
+Reste : iPhone réel ; allègement au-delà de ×3 à ×4 ; pincer en tournant sur gros plan (470 ms) ; à 375 le geste « meuble » de `controle-gestes.js` ne bouge rien.
+Au patron : seuil avant que le plan tourne en pinçant ; élan au glissé et recadrage animé ?
