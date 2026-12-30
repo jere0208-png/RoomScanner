@@ -449,7 +449,7 @@ describe('la page Confidentialité montre l’accès, et le geste pour l’élar
   it('accès complet : l’album, et aucun bouton', async () => {
     poserNatif({ photoAccess: async () => 'complet' });
     const a = await rendrePage();
-    expect(texte(a)).toContain('album « EchoPlan »');
+    expect(texte(a)).toContain('album «\u00A0EchoPlan\u00A0»');
     expect(bouton(a, 'Ouvrir les Réglages')).toBeUndefined();
   });
 
