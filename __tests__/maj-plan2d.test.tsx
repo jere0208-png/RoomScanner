@@ -452,7 +452,11 @@ describe('tirer un coin, tourner un mur : en vol, écrit au lâcher', () => {
       if (!usePlanEnVol.getState().plan) continue;
       const reste = contours('poche-des-murs');
       const vol = contours('poche-en-vol');
+      const surfaces = (ps: { roomId: string; surface: unknown }[]) => ps.map((p) => [p.roomId, p.surface]);
+      const montrees = surfaces(usePlanEnVol.getState().plan!.parts);
       act(() => h.onResponderRelease(m.lever()));
+      // Les surfaces lues sous le doigt sont celles du plan écrit, au bit près.
+      expect(montrees).toEqual(surfaces(roomParts(st().walls, st().rooms)));
       const ecrit = contours('poche-des-murs');
       expect(vol.length).toBeGreaterThan(0);
       const pts = ecrit.flat();
