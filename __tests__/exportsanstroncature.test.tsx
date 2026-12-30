@@ -75,7 +75,9 @@ describe('la croix', () => {
     expect(croix).toBeTruthy();
     // La croix de la coquille commune (`SheetShell`) : son dessin, et la
     // marge de toucher qui l'entoure.
-    const st = StyleSheet.flatten(croix.props.style) as { width?: number; height?: number };
+    const st = StyleSheet.flatten(
+      typeof croix.props.style === 'function' ? croix.props.style({ pressed: false }) : croix.props.style,
+    ) as { width?: number; height?: number };
     const marge = typeof croix.props.hitSlop === 'number' ? croix.props.hitSlop : 0;
     expect((st.width ?? 0) + 2 * marge).toBeGreaterThanOrEqual(44);
     expect((st.height ?? 0) + 2 * marge).toBeGreaterThanOrEqual(44);

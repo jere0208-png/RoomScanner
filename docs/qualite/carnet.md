@@ -111,7 +111,6 @@ Restes connus du tour 1 :
 - « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
 - Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
-- Tirer le premier mur d'un seul glissé (120 points au moins, tracé vide seulement) ? Essayé, prêt ; un ancien glisser de mur avait été retiré car « pénible ».
 - Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
 - Départ dédié quand une bouche de VMC est posée ? La norme veut 1,5 mm² sous 2 A pour une VMC individuelle, rien en collectif : le plan ne sait pas laquelle c'est.
 - Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
@@ -177,7 +176,9 @@ Règle : un cadre a un rayon de 24, une ligne est une capsule. À voir sur iPhon
 
 ## Tour 3, constats du 29/12, contredits le même jour
 
-CORRIGÉS : S1, S2, S4, S5, S8. EN COURS : E1 à E7.
+CORRIGÉS : S1, S2, S4, S5, S8, E1 à E7. Restes : un lave-linge entièrement sous une fenêtre reçoit une 20 A sans son sigle ;
+« Face au mur », dessin très petit quand la règle est ouverte avec un appareil choisi ; un tableau déjà constitué ne gagne pas
+le départ « Prises cuisine » (il ne suit aucune modification du plan, comme avant).
 À NE PAS RESIGNALER (choix déjà faits) : S3 (le catalogue s'ouvre sur la famille de la pièce ou du meuble choisi, sinon
 « Tout »), S6 (le compte est utile à chaque endroit), S7 (« devinée » prévient que l'app suppose).
 
@@ -199,3 +200,31 @@ Simplicité (scans `t2` et `l`) :
 - S6 contrôle : « 2 à corriger » répété partout (`DiagnosticSheet.tsx` ~266, ~370).
 - S7 mur : « porteur (devinée) », « de nu à nu » (`ResultScreen.tsx:7244`, `3966`).
 - S8 la famille choisie du catalogue est hors écran (`FurnitureSheet.tsx`).
+
+## La même langue partout (29/12/2026)
+
+Règles communes, tenues par les bancs `memesmots`, `memescroix`, `entetecommun` :
+- un geste, un nom (`GESTES`, `src/ui/mots.ts`) : Visiter, Exporter, Sur la table, Poser une question ; et une seule icône ;
+- une page prend `EnTetePage` (retour 40 points à 20 du bord, titre au centre). « Mes plans » garde son titre à gauche, le plan sa barre ;
+- tout ce qui s'ouvre par-dessus est une feuille (`SheetShell`) ; seuls les deux catalogues sont des fenêtres. La sortie est `CroixFermer`, en haut à droite ;
+- un message (`astuce`) se pose sous l'en-tête, jamais sur les boutons du bas ; ce qui peut se couper passe en dernier.
+
+Au patron : « Décorer » depuis la 2D laisse en 3D ; le « + » de « Mes plans » crée un dossier ; deux icônes pour exporter
+(flèche à l'accueil, partage sur le plan). Reste : `ExistantSheet` (tableau existant) n'est pas encore dans la feuille commune.
+## Tour 4, « Dessiner » (29/12)
+
+Tranché par le patron (« des erreurs si on glisse le doigt et qu'on lâche ») : un glissé tire un mur, un appui pose un
+coin. Le motif et la règle sont dans le README, « Il est revenu, coin après coin, puis au glissé ». À NE PAS REFAIRE :
+le réticule levé au-dessus du doigt (murs de travers) ; « Annuler » et « Terminer » dans la carte du tracé (déjà à
+droite). À voir sur iPhone : la loupe (netteté, fluidité), un second doigt posé sans bouger, un mur parti du bord
+gauche, un appel reçu pendant un tracé.
+
+## REPRISE (29/12/2026, arrêt à 97 % d'utilisation)
+
+- `tour/en-cours` (= `tour4/integration`) réunit : accueil au logo gris, électricité E1 à E7, cohérence, « Dessiner ». NON PUBLIÉ :
+  suite complète pas encore lancée sur cet ensemble.
+- `tour/stabilite-4` : équipe stabilité arrêtée en route ; relire son dernier commit (« EN COURS » s'il y en a un), finir, faire juger, fusionner.
+- Deux juges neufs arrêtés avant leur avis, à relancer : `designer` sur la cohérence, `testeur-novice` sur « Dessiner »
+  (logements variés, main imprécise, passage de 50 cm que l'accroche à 60 cm pourrait refermer). Les chefs d'équipe n'ont pas l'outil Agent :
+  c'est l'orchestrateur qui lance les juges.
+- Puis : suite complète, main, lien IPA. Au patron : « Visiter » au lieu d'« Explorer » sur le plan ?

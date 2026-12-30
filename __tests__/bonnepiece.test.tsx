@@ -4,7 +4,7 @@
  *  — « Pièce isolée » se rangeait par son RANG : une pièce retirée, et le
  *    Bureau isolé devenait l'Entrée ; à l'étage, le menu comptait les pièces
  *    d'en bas et montrait la mauvaise ;
- *  — décorer la chambre puis « Explorer » ouvrait la visite au séjour ;
+ *  — décorer la chambre puis « Visiter » ouvrait la visite au séjour ;
  *  — un onglet de « Décorer » s'ouvrait défilé là où l'on avait laissé l'autre ;
  *  — en lecture, un nom posé sur un meuble ne répondait pas au doigt.
  */
@@ -101,7 +101,7 @@ describe('« Pièce isolée » suit sa pièce', () => {
   });
 });
 
-it('la chambre décorée, « Explorer » s’y ouvre — une fois', () => {
+it('la chambre décorée, « Visiter » s’y ouvre — une fois', () => {
   enVolume();
   const visite = () => t().findByType(Exploration).props;
   const chambre = idDe('Chambre');

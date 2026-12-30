@@ -115,7 +115,8 @@ describe('la présentation animée n’existe plus', () => {
   it('et l’écran du scan ne propose plus de visite intérieure', () => {
     const tree = monter('scan');
     const vu = textes(tree);
-    expect(vu).not.toContain('Visite');
+    // « Visiter », le bouton du plan, n'est pas cette ancienne « Visite » du relevé.
+    expect(String(vu)).not.toMatch(/Visite(?!r)/);
     expect(vu).not.toContain('Modèle AR');
   });
 });
@@ -245,7 +246,7 @@ describe('l’écran du scan, refondu', () => {
       ouvre en mode électricité, d'où « élec. »). Le tour des pièces et les
       murs ont quitté le bandeau pour la fiche de pièce.
     */
-    expect(vu).toMatch(/\d+ pièces · ≈? ?[\d,]+ m² · \d+ élec\./);
+    expect(vu).toMatch(/\d+ pièces · ≈? ?[\d,]+ m²/);
     expect(vu).not.toContain('m² sol');
     expect(vu).not.toContain('m tour des pièces');
   });

@@ -316,10 +316,10 @@ describe('7. supprimer un plan avec VoiceOver', () => {
     jest.useFakeTimers();
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
-      t = TestRenderer.create(<BandeauAnnuler texte="« Salon » mis à la corbeille" bas={20} onAnnuler={() => {}} />);
+      t = TestRenderer.create(<BandeauAnnuler texte="À la corbeille : Salon" bas={20} onAnnuler={() => {}} />);
     });
     expect(A11y.announceForAccessibilityWithOptions).toHaveBeenCalledWith(
-      '« Salon » mis à la corbeille. Annuler disponible.',
+      'À la corbeille : Salon. Annuler disponible.',
       { queue: true },
     );
     act(() => {
@@ -410,7 +410,7 @@ describe('9. des libellés qui disent ce qu’on voit', () => {
     expect(ligne.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['options', 'supprimer']);
     act(() => ligne.props.onAccessibilityAction({ nativeEvent: { actionName: 'supprimer' } }));
     const textes = t.root.findAllByType(Text).map((n) => String(n.props.children));
-    expect(textes).toContain('« Salon » mis à la corbeille');
+    expect(textes).toContain('À la corbeille : Salon');
     act(() => t.unmount());
   });
 });

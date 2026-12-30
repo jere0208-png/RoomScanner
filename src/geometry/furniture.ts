@@ -68,6 +68,14 @@ const FR: Record<FurnKind, string> = {
   other: 'Objet',
 };
 
+/**
+ * UN MICRO-ONDES, ET PAS UN FOUR : RoomPlan et le catalogue les rangent tous
+ * deux sous `oven`. Sous 42 cm de haut (le critère du dessin, `modeles3d`),
+ * il se branche sur une prise ordinaire et n'appelle aucun circuit spécialisé.
+ */
+export const estMicroOndes = (o: { category?: string; height: number }): boolean =>
+  /oven/i.test(o.category ?? '') && o.height < 0.42;
+
 // ------------------------------------------ à quoi sert cette pièce ?
 
 /** Type de pièce déduit du mobilier qui s'y trouve. */

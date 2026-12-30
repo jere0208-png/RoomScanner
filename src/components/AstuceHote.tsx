@@ -1,7 +1,7 @@
 /**
  * L'ASTUCE QUI PASSE — montée une fois pour toute l'application.
  *
- * Une pastille en bas de l'écran, qui monte, se lit, et s'en va. Elle ne
+ * Une pastille sous l'en-tête, qui descend, se lit, et s'en va. Elle ne
  * demande rien : ni appui, ni décision. C'est la troisième façon de parler que
  * l'application n'avait pas — l'alerte arrête tout, la feuille demande un
  * choix, celle-ci se contente de dire.
@@ -34,6 +34,7 @@ import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { useBilanStore } from '../store/bilanStore';
 import { useScanStore } from '../store/scanStore';
+import { CloseCross } from './CloseCross';
 
 /**
  * COMBIEN DE TEMPS ELLE RESTE.
@@ -48,6 +49,8 @@ export const DUREE_ASTUCE = 3000;
  * d'appuyer — deux temps, pas un.
  */
 export const DUREE_ASTUCE_ACTION = 5000;
+/** L'en-tête d'une page (12 + 40 points, voir `EnTetePage`) et un peu d'air. */
+export const SOUS_L_EN_TETE = 60;
 /** L'entrée et la sortie : assez pour qu'on la voie venir, pas plus. */
 export const GLISSE_ASTUCE = 220;
 /**
@@ -131,11 +134,13 @@ export function AstuceHote() {
   const fete = !!courante.fete;
   const dessin = courante.icone ?? (fete ? 'etoile' : 'baguette');
   /*
-    EN HAUT QUAND L'ÉCRAN LE DEMANDE — le plan déclare le bas de sa rangée
-    « Explorer · 2D » (voir `ancrer`) : l'astuce se pose juste dessous,
-    centrée, et descend de quelques points au lieu de monter du bas.
+    EN HAUT, PARTOUT. Le patron l'avait demandé pour le plan, où elle couvrait
+    la barre d'outils ; en bas de l'accueil, elle couvrait de même la barre
+    noire et « Visiter ». Un message n'a qu'une place : sous l'en-tête, là où
+    il n'y a rien à toucher. Le plan déclare le bas de sa rangée « Visiter ·
+    2D » (voir `ancrer`) ; ailleurs, c'est le bas de l'en-tête commun.
   */
-  const enHaut = ancreHaute !== null;
+  const haut = ancreHaute !== null ? ancreHaute + 8 : marges.top + SOUS_L_EN_TETE;
   /** Une onde : elle part du contour, s'élargit et s'éteint. */
   const onde = (debut: number, ampleur: number, opacite: number) => ({
     opacity: echo.interpolate({ inputRange: [debut, debut + 0.05, 1], outputRange: [0, opacite, 0], extrapolate: 'clamp' }),
@@ -150,14 +155,14 @@ export function AstuceHote() {
       pointerEvents="box-none"
       style={[
         styles.zone,
-        enHaut ? { top: ancreHaute + 8 } : { bottom: Math.max(marges.bottom, 12) + 12 },
+        { top: haut },
         {
           opacity: vie,
           transform: [
             {
               translateY: vie.interpolate({
                 inputRange: [0, 1],
-                outputRange: [enHaut ? -14 : 26, 0],
+                outputRange: [-14, 0],
               }),
             },
             // Le petit rebond de l'entrée, qui accompagne l'écho.
@@ -220,7 +225,7 @@ export function AstuceHote() {
           accessibilityLabel="Fermer l’astuce"
           hitSlop={10}
           onPress={fermer}>
-          <Text style={[styles.croix, fete && styles.texteFete]}>×</Text>
+          <CloseCross size={16} color={fete ? '#FFFFFF' : c.inkFaint} />
         </Pressable>
       </View>
       </View>
@@ -266,7 +271,6 @@ const getStyles = themedStyles((c: Palette) =>
     message: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     texte: { flex: 1, color: c.ink, fontSize: 13.5, lineHeight: 18 },
     texteFete: { color: '#FFFFFF' },
-    croix: { color: c.inkFaint, fontSize: 19, lineHeight: 19, fontWeight: '700' },
     action: {
       paddingVertical: 6,
       paddingHorizontal: 12,

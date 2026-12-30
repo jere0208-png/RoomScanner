@@ -17,10 +17,9 @@
  * photos, pas les coordonnées de son client (`dossierDuDiagnostic`).
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import {
   REMARQUES,
@@ -34,6 +33,7 @@ import { useScanStore } from '../store/scanStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
 import { usePannes } from '../ui/journalPannes';
+import { EnTetePage } from '../components/EnTetePage';
 
 type Etat = 'pret' | 'envoi' | 'sent' | 'cancelled' | 'partage' | 'unavailable';
 
@@ -129,7 +129,7 @@ export function DiagnosticPlanScreen() {
   if (!plan || !diag) {
     return (
       <RetourGlisse onRetour={retour} style={[s.fond, { paddingTop: insets.top }]}>
-        <Barre s={s} c={c} onRetour={retour} />
+        <EnTetePage titre="Diagnostic du plan" onRetour={retour} />
         <Text style={s.chapeau}>Ce plan n’existe plus.</Text>
       </RetourGlisse>
     );
@@ -151,7 +151,7 @@ export function DiagnosticPlanScreen() {
 
   return (
     <RetourGlisse onRetour={retour} style={[s.fond, { paddingTop: insets.top }]}>
-      <Barre s={s} c={c} onRetour={retour} />
+      <EnTetePage titre="Diagnostic du plan" onRetour={retour} />
       <ScrollView
         ref={defile}
         contentContainerStyle={[s.contenu, { paddingBottom: insets.bottom + 32 }]}
@@ -269,42 +269,10 @@ export function DiagnosticPlanScreen() {
   );
 }
 
-function Barre({ s, c, onRetour }: { s: ReturnType<typeof themed>; c: Palette; onRetour: () => void }) {
-  return (
-    <View style={s.barre}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={s.rondBarre} hitSlop={10} onPress={onRetour}>
-        <BackChevron color={c.ink} />
-      </Pressable>
-      <Text style={s.titreBarre}>Diagnostic du plan</Text>
-      <View style={s.videBarre} />
-    </View>
-  );
-}
-
 const themed = (c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
-    barre: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 22,
-      marginTop: 8,
-      marginBottom: 10,
-    },
-    rondBarre: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...shadowCard,
-      shadowOpacity: 0.07,
-    },
-    titreBarre: { color: c.ink, fontSize: 17, fontWeight: '700' },
-    videBarre: { width: 40, height: 40 },
-    contenu: { paddingHorizontal: 22 },
+    contenu: { paddingHorizontal: 20 },
     nom: { color: c.ink, fontSize: 22, fontWeight: '800', marginBottom: 4 },
     chapeau: { color: c.inkSoft, fontSize: 14.5, lineHeight: 20, marginBottom: 6, paddingHorizontal: 0 },
     section: {

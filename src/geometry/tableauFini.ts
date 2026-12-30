@@ -17,8 +17,10 @@ import { implanter, PAR_RANGEE_DEFAUT, RANGEES_MIN, type DepartExistant, type Ta
 import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomShape, type WallSeg } from './floorplan';
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
+import type { ObjectData } from 'react-native-room-scan';
 import {
   fixturePlacement,
+  marquerCuisines,
   planCircuits,
   planDifferentials,
   roomInputsOf,
@@ -229,20 +231,25 @@ export function circuitsDuLogement(
   rooms: (RoomShape & { id: string; name?: string; kind?: RoomKind | null; niveau?: number })[],
   fixtures: Fixture[],
   ceiling: CeilingFixture[],
+  /** Les meubles : ils disent quelle pièce est une cuisine ouverte. */
+  objects: ObjectData[] = [],
 ): Circuit[] {
   if (fixtures.length === 0 && ceiling.length === 0) return [];
   const placement = new Map<string, string>();
+  const pieces = new Map<string, { id: string; name: string; kind?: RoomKind | null; equipeeCuisine?: boolean }>();
   for (const n of niveauxPresents(walls, rooms)) {
     const x = filtrerAuNiveau(
-      { walls, openings: [], rooms, fixtures, photos: [], objects: [], ceiling },
+      { walls, openings: [], rooms, fixtures, photos: [], objects, ceiling },
       n,
     );
     if (x.fixtures.length === 0) continue;
-    const nommees = x.rooms.map((r) => ({ ...r, name: r.name ?? '' }));
-    const p = fixturePlacement(x.fixtures, x.walls, roomInputsOf(nommees, roomParts(x.walls, x.rooms)));
+    const parts = roomParts(x.walls, x.rooms);
+    const nommees = marquerCuisines(x.rooms.map((r) => ({ ...r, name: r.name ?? '' })), parts, x.objects);
+    for (const r of nommees) pieces.set(r.id, r);
+    const p = fixturePlacement(x.fixtures, x.walls, roomInputsOf(nommees, parts));
     for (const [k, v] of p) placement.set(k, v);
   }
-  const pieceDe = (f: Fixture) => rooms.find((r) => r.id === placement.get(f.id));
+  const pieceDe = (f: Fixture) => pieces.get(placement.get(f.id) ?? '');
   return planCircuits(
     fixtures,
     (f) => pieceDe(f)?.name ?? '',

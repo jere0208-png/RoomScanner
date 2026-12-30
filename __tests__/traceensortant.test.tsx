@@ -165,7 +165,7 @@ describe('quitter le plan pendant un tracé', () => {
       arbre = null;
       return { murs, pieces };
     };
-    const termine = jouer((t) => act(() => bouton(t, 'Terminer le tracé').props.onPress()));
+    const termine = jouer((t) => act(() => bouton(t, 'Terminer').props.onPress()));
     const sorti = jouer((t) => partir(() => bouton(t, 'Retour').props.onPress()));
     expect(termine.murs.length).toBeGreaterThan(4);
     expect(sorti).toEqual(termine);

@@ -31,7 +31,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { BadgePro } from '../components/BadgePro';
 import { LightRibbon, RIBBON_H } from '../components/LightRibbon';
@@ -59,10 +58,11 @@ import { ouvrirConfidentialite } from './ConfidentialiteScreen';
  * c'est vers elle qu'on renvoie.
  */
 export const URL_CONDITIONS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
-import { estSombre, radius, shadowCard, useTheme, type Palette } from '../theme';
+import { estSombre, radius, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { AlerteHote } from '../components/AlerteHote';
 import { signaler } from '../ui/panne';
+import { EnTetePage } from '../components/EnTetePage';
 
 /**
  * CE QU'ON ACHÈTE, ÉNUMÉRÉ.
@@ -257,24 +257,7 @@ export function PaywallScreen() {
       <RetourGlisse
         onRetour={fermer}
         style={[s.fond, { paddingTop: insets.top }]}>
-        <View style={s.barre}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retour"
-            style={s.rondBarre}
-            hitSlop={10}
-            onPress={fermer}>
-            <BackChevron color={c.ink} />
-          </Pressable>
-          <Text style={s.titreBarre}>Abonnement</Text>
-          {/*
-            LE VIDE À DROITE RECENTRE LE TITRE, et rien de plus — relevé du
-            patron : « un bloc blanc rond en haut à droite sans raison ». Il
-            avait pris la peau du bouton de retour, ombre comprise : un
-            bouton qui ne fait rien, c'est un bouton qu'on essaie.
-          */}
-          <View style={s.videBarre} />
-        </View>
+        <EnTetePage titre="Abonnement" onRetour={fermer} />
 
         {/*
           L'IDENTITÉ DE LA MAISON, DERRIÈRE LE TITRE.
@@ -398,15 +381,15 @@ export function PaywallScreen() {
                 ET CE QUI RESTE GRATUIT, DIT AVANT DE DEMANDER DE L'ARGENT.
 
                 Une page qui ne nomme que ce qu'on gagne à payer laisse croire
-                que le reste est fermé. Scanner, explorer — et pour
+                que le reste est fermé. Scanner, visiter — et pour
                 l'électricien, le contrôle de la norme — ne coûtent rien et
                 sans limite : c'est vrai, c'est généreux, et le taire ne
                 servirait qu'à rendre la page moins crédible.
               */}
               <Text style={s.gratuit}>
                 {modeElec
-                  ? 'Scanner, meubler, explorer, la NF C 15-100 et le tableau : gratuits.'
-                  : 'Scanner, mesurer, meubler et explorer restent gratuits, sans limite.'}
+                  ? 'Scanner, meubler, visiter, la NF C 15-100 et le tableau : gratuits.'
+                  : 'Scanner, mesurer, meubler et visiter restent gratuits, sans limite.'}
               </Text>
             </View>
           </ContourVif>
@@ -596,27 +579,7 @@ export function PaywallScreen() {
 const themed = (c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
-    barre: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 22,
-      marginTop: 8,
-      marginBottom: 6,
-    },
-    rondBarre: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...shadowCard,
-      shadowOpacity: 0.07,
-    },
-    titreBarre: { color: c.ink, fontSize: 17, fontWeight: '700' },
-    videBarre: { width: 40, height: 40 },
-    contenu: { paddingHorizontal: 22, paddingBottom: 10 },
+    contenu: { paddingHorizontal: 20, paddingBottom: 10 },
     /*
       LE RUBAN EST UN FOND : posé en absolu, il ne pousse rien, déborde des
       deux côtés (un ruban qui s'arrête aux marges a l'air rangé dans une
@@ -634,7 +597,8 @@ const themed = (c: Palette) =>
       opacity: 0.22,
     },
     /** Tout ce qui se lit passe devant le ruban. Voir `ruban`. */
-    devant: { zIndex: 1, elevation: 1 },
+    // Et remonte sous l'en-tête : les conditions, en bas, restent à l'écran.
+    devant: { zIndex: 1, elevation: 1, marginTop: -10 },
     // Le titre est en deux morceaux : l'encre annonce, l'or nomme.
     // Le « Passer en » est la MISE EN BOUCHE : plus petit que le nom, il
     // le laisse porter l'affiche. Serré dessus (interligne court), les

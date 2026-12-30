@@ -109,7 +109,8 @@ export interface ElecPlan {
  */
 export function planRoutes(
   walls: WallSeg[],
-  rooms: { id: string; name: string; kind?: RoomKind | null }[],
+  /** Cuisines ouvertes marquées (`marquerCuisines`) : les circuits en dépendent. */
+  rooms: { id: string; name: string; kind?: RoomKind | null; equipeeCuisine?: boolean }[],
   parts: RoomPart[],
   fixtures: Fixture[],
   placement: Map<string, string>,

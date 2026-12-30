@@ -38,7 +38,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { CloseCross } from './CloseCross';
+import { CroixFermer } from './CroixFermer';
 import { AlerteHote } from './AlerteHote';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
@@ -69,7 +69,6 @@ import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../the
   prochaine clé inventée ne compile pas.
 */
 const ICONS = {
-  renommer: SOLAIRES.renommer,
   supprimer: SOLAIRES.supprimer,
   fusionner: SOLAIRES.fusionner,
   scinder: SOLAIRES.scinder,
@@ -95,7 +94,9 @@ const ICONS = {
   */
   crayon: SOLAIRES.crayon,
   crayonCadre: SOLAIRES.renommer,
+  /** RENOMMER, partout : le crayon dit déjà « Dessiner ». */
   etiquette: SOLAIRES.etiquette,
+  normes: SOLAIRES.bouclier,
   prise: SOLAIRES.prise,
   dupliquer: SOLAIRES.dupliquer,
   revenir: SOLAIRES.undo,
@@ -494,14 +495,7 @@ export function SheetShell({
                 est donc dans la coquille COMMUNE : toute feuille qui s'ouvre
                 dans cette application sait désormais se refermer.
               */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Fermer"
-                style={styles.croixFeuille}
-                hitSlop={10}
-                onPress={onClose}>
-                <CloseCross size={20} color={c.inkSoft} />
-              </Pressable>
+              <CroixFermer coin onFermer={onClose} />
               {defile ? (
                 <ScrollView
                   style={styles.defile}
@@ -895,22 +889,6 @@ const getStyles = themedStyles((c: Palette) =>
       height: 4,
       borderRadius: 2,
       backgroundColor: c.lineStrong,
-    },
-    /*
-      LA CROIX DE LA COQUILLE : posée en absolu, au-dessus du contenu, elle
-      ne pousse rien. Les feuilles ont toutes leur mise en page, et une
-      croix qui prendrait sa place dans le flux les décalerait toutes.
-    */
-    croixFeuille: {
-      position: 'absolute',
-      top: 10,
-      right: 12,
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 5,
     },
     title: { color: c.ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
     subtitle: {

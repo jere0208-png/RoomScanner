@@ -72,7 +72,7 @@ export type ToolIcon =
 
 /** Hauteur de la barre du bas, et du bouton bleu à côté d'elle. */
 export const H_DOCK = 64;
-/** Largeur du bouton bleu (Édition, Terminer, Explorer). */
+/** Largeur du bouton bleu (Édition, Terminer, Visiter). */
 export const L_BOUTON_MODE = 72;
 /** L'écart entre deux blocs de l'habillage : barre, bouton, étages. */
 export const ECART_DOCK = 8;

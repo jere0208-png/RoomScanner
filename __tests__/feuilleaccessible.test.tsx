@@ -94,7 +94,7 @@ describe('le voile a cote de la carte, pas autour', () => {
   it('la fiche de la piece', () => {
     verifier(
       (f) => <FichePieceSheet visible nom="Salon" fiche={null} onClose={f} onPoser={() => {}} />,
-      'voile-fiche',
+      'voile-feuille',
     );
   });
 

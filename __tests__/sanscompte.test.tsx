@@ -106,6 +106,22 @@ describe('la porte « sans compte »', () => {
     expect(useAccountStore.getState().compte).toBeNull();
   });
 
+  it('ouverte depuis le profil, elle a un retour — et plus de « Découvrir »', () => {
+    /*
+      L'invité qui touchait « Créer un compte » n'avait aucun retour : la seule
+      sortie s'appelait « Découvrir sans compte », pour une app où il était
+      déjà.
+    */
+    act(() => useAccountStore.getState().entrerEnInvite());
+    act(() => useAccountStore.getState().quitterInvite());
+    const t = monter(SignInScreen);
+    expect(porte(t, 'Découvrir sans compte')).toBeUndefined();
+    const retour = t.root.findAll((n) => n.props?.accessibilityLabel === 'Retour' && !!n.props.onPress)[0];
+    act(() => retour.props.onPress());
+    expect(useAccountStore.getState().invite).toBe(true);
+    expect(useAccountStore.getState().connexionDemandee).toBe(false);
+  });
+
   it('et le choix survit au redémarrage', () => {
     /*
       Sans persistance, l'invité retombe sur le mur de connexion à CHAQUE

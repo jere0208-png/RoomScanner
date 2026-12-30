@@ -82,7 +82,7 @@ import {
 } from '../geometry/electrical';
 import { frCategory, furnKind, furnitureStrokes, meridienneDe } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
-import type { Visee } from '../geometry/traceMurs';
+import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
 import { estVerrouille } from '../geometry/alignement';
 
@@ -567,7 +567,7 @@ export interface ViseurPlan {
 }
 
 /**
- * SOUS LA RANGÉE DES PASTILLES (2D/3D, Explorer, contrôle…), qui tient le haut
+ * SOUS LA RANGÉE DES PASTILLES (2D/3D, Visiter, contrôle…), qui tient le haut
  * du plan : 10 de marge, 34 de pastille, 10 d'air. Ce qui se pose en haut à
  * gauche du plan commence là — sans quoi il se colle à elles.
  */
@@ -805,9 +805,10 @@ interface Props {
    * exactement là où on le souhaite ». Le calque `CalqueTrace` capte le
    * doigt ; un doigt pose un coin, deux doigts déplacent et zooment le plan.
    */
-  traceMurs?: { coins: Pt[]; aimant: boolean } | null;
-  onTraceCoin?: (v: Visee) => void;
-  onTraceVisee?: (v: Visee | null) => void;
+  /** `bas` : ce que la carte du tracé couvre du bas du plan. */
+  traceMurs?: { coins: Pt[]; aimant: boolean; bas?: number } | null;
+  /** Un coin, ou — avec `depart` — un mur tiré du doigt (voir `lireLeGeste`). */
+  onTraceCoin?: (v: Visee, depart?: DepartDuMur) => void;
   onPlaceAt?: (at: Pt) => void;
   /**
    * L'appareil de plafond en cours de réglage.
@@ -1196,7 +1197,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onTracerPiece,
   traceMurs,
   onTraceCoin,
-  onTraceVisee,
   onPlaceAt,
   notes,
   selectedNoteId,
@@ -1324,6 +1324,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const dernierToucher = useRef<{ x: number; y: number } | null>(null);
   /** Le coin du cadre du plan dans la fenêtre (px) : voir le pincement. */
   const origineDuCadre = useRef({ x: 0, y: 0 });
+  /** Un second doigt est posé, même immobile : le geste est au plan (voir `CalqueTrace`). */
+  const plusieursDoigts = useRef(false);
   /** Le pivot du plan (`pivotDuPlan`), pour le geste qui vit dans un `useRef`. */
   const pivotRef = useRef(0);
   /** Plusieurs choses sous le doigt : la carte qui demande laquelle. */
@@ -2032,10 +2034,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   );
   const pivot = pivotDuPlan(layout.h, marges);
   pivotRef.current = pivot;
-  const baseMapping = useMemo(() => {
+  /** Les coins déjà là à l'ouverture, sans un mur posé : un tracé repris. */
+  const coinsRepris = useRef(walls.length === 0 ? (traceMurs?.coins ?? []) : []).current;
+  const cadrageNeuf = useMemo(() => {
     if (layout.w === 0 || layout.h === 0) return null;
     const { haut, utile } = bandeDuPlan(layout.h, marges);
-    const m = makeMapping(bounds([...walls, ...(filigrane ?? [])]), layout.w, utile, 40, plafondDEchelle);
+    const cadrer = (murs: WallSeg[]) => makeMapping(bounds(murs), layout.w, utile, 40, plafondDEchelle);
+    let m = cadrer([...walls, ...(filigrane ?? [])]);
+    // Un tracé repris d'un brouillon, dessiné en vue large : ses coins, sortis
+    // de l'écran, ne se retrouvaient pas. On recule jusqu'à les voir tous.
+    const horsDeVue = coinsRepris.some((p) => {
+      const q = m.toPx(p);
+      return q.x < 0 || q.x > layout.w || q.y < 0 || q.y > utile;
+    });
+    if (horsDeVue) m = cadrer(coinsRepris.map((p) => ({ a: p, b: p }) as WallSeg));
     return {
       ...m,
       toPx: (p: { x: number; z: number }) => {
@@ -2046,6 +2058,32 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSaveId, niveauCourant, layout.w, layout.h, nbPieces, plafondDEchelle, marges?.haut, marges?.bas]);
+  /*
+    LA FEUILLE NE BOUGE PAS PENDANT QU'ON DESSINE DESSUS. Chaque pièce fermée
+    recadrait le plan — de 176 points au banc — entre deux traits : le coin
+    qu'on allait reprendre n'était plus sous le doigt, et la pièce suivante
+    n'avait plus de place à côté. Le cadrage se reprend à la fin du tracé.
+  */
+  const feuille = useRef<{ m: NonNullable<typeof cadrageNeuf>; cle: string } | null>(null);
+  const cleDeLaFeuille = `${niveauCourant}|${layout.w}|${layout.h}`;
+  const enTrace = !!traceMurs;
+  const baseMapping = enTrace && feuille.current?.cle === cleDeLaFeuille ? feuille.current.m : cadrageNeuf;
+  feuille.current = baseMapping ? { m: baseMapping, cle: cleDeLaFeuille } : null;
+  const dessinait = useRef<typeof baseMapping>(null);
+  useEffect(() => {
+    if (enTrace) {
+      dessinait.current = baseMapping;
+      return;
+    }
+    // Le plan a grandi pendant le tracé : on le montre en entier. Une cloison
+    // de plus dans un plan zoomé, elle, ne fait pas bouger la vue.
+    const avant = dessinait.current;
+    dessinait.current = null;
+    if (avant && baseMapping && Math.abs(avant.scale - baseMapping.scale) + Math.abs(avant.toPx({ x: 0, z: 0 }).x - baseMapping.toPx({ x: 0, z: 0 }).x) + Math.abs(avant.toPx({ x: 0, z: 0 }).y - baseMapping.toPx({ x: 0, z: 0 }).y) > 0.5)
+      recadrer();
+    // Au changement de mode seulement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enTrace]);
 
   // Cadrage composite : ajustement au canevas + navigation utilisateur.
   const mapping = useMemo(() => {
@@ -4978,6 +5016,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // cadre — `locationX` se lit par rapport à la vue touchée, qui n'est
         // pas toujours le cadre. La mesure revient bien avant le lâcher.
         const { pageX, pageY, locationX, locationY } = e.nativeEvent;
+        plusieursDoigts.current = (e.nativeEvent.touches?.length ?? 1) > 1;
         dernierToucher.current = { x: locationX, y: locationY };
         const vue = hote.current;
         if (vue && typeof vue.measureInWindow === 'function') {
@@ -5661,8 +5700,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 aimant={traceMurs.aimant}
                 cadre={planFrameAngle(walls)}
                 versCadre={pointDuCadre}
-                onCoin={(v) => onTraceCoin?.(v)}
-                onVisee={onTraceVisee}
+                onCoin={(v, depart) => onTraceCoin?.(v, depart)}
+                marges={margesDeLEcran && { ...margesDeLEcran, bas: Math.max(margesDeLEcran.bas, traceMurs.bas ?? 0) }}
+                plusieursDoigts={() => plusieursDoigts.current}
                 couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface }}
               />
             )}

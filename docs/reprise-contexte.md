@@ -187,7 +187,8 @@ tournent. Ne pas la remettre.
 proportions sont celles du modèle, l'échelle est la sienne, ne plus y toucher.
 `mesuresDeLAccueil`, `corpsDuTitre`, `TEINTES_TUILES`, `IconeAccueil`. Quatre
 tuiles égales, icône au trait dans un rond, un nom ; recherche ; « Visiter » et
-« Meubler » ; barre noire pour la suite la plus probable. Ni sous-titre, ni logo, ni liste de plans : ne rien y ajouter sans sa
+« Meubler » ; barre noire pour la suite la plus probable. Le logo en gris en haut à gauche, à sa
+demande ; le vide se partage entre les blocs (`AIR`). Ni sous-titre, ni liste de plans : ne rien y ajouter sans sa
 demande. La barre du haut (cloche, compte) est la sienne, inchangée.
 
 ## Repères posés, à connaître avant de toucher au plan

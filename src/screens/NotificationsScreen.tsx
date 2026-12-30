@@ -30,7 +30,6 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackChevron } from '../components/BackChevron';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { Bouton } from '../components/Bouton';
 import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
@@ -41,6 +40,7 @@ import { messagesVisibles, useNotifications } from '../store/notifications';
 import type { GenreMessage, Message } from '../net/messages';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
+import { EnTetePage, RondBarre } from '../components/EnTetePage';
 
 /** La cloche — dessinée ici, le jeu commun n'en a pas. */
 export const CLOCHE =
@@ -194,31 +194,20 @@ export function NotificationsScreen() {
     <RetourGlisse
       onRetour={() => (ouvert ? fermer() : setScreen('home'))}
       style={[s.fond, { paddingTop: insets.top }]}>
-      <View style={s.barre}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-          style={s.rond}
-          hitSlop={10}
-          onPress={() => setScreen('home')}>
-          <BackChevron color={c.ink} />
-        </Pressable>
-        <Text style={s.titreBarre}>Notifications</Text>
-        <View style={s.barreDroite}>
-          {nonLus > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tout marquer comme lu"
-              hitSlop={10}
-              onPress={() => {
-                toutLire();
-                haptic('succes');
-              }}>
-              <Text style={s.toutLire}>Tout lire</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
+      <EnTetePage titre="Notifications" onRetour={() => setScreen('home')}>
+        {nonLus > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tout marquer comme lu"
+            hitSlop={10}
+            onPress={() => {
+              toutLire();
+              haptic('succes');
+            }}>
+            <Text style={s.toutLire}>Tout lire</Text>
+          </Pressable>
+        ) : null}
+      </EnTetePage>
 
       {/* Toutes, ou seulement ce qu'on n'a pas lu — dès qu'il y a de quoi trier. */}
       {avecFiltres && (
@@ -293,16 +282,9 @@ export function NotificationsScreen() {
             s.detail,
             { paddingTop: insets.top, transform: [{ translateX: detail.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] },
           ]}>
-          <View style={s.barre}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Retour à la liste" style={s.rond} hitSlop={10} onPress={() => fermer()}>
-              <BackChevron color={c.ink} />
-            </Pressable>
-            <View style={s.flex} />
-            <Pressable
-              accessibilityRole="button"
+          <EnTetePage onRetour={() => fermer()} labelRetour="Retour à la liste">
+            <RondBarre
               accessibilityLabel="Supprimer la notification"
-              style={s.rond}
-              hitSlop={10}
               onPress={() => {
                 const id = ouvert.id;
                 fermer(() => jeter(id));
@@ -310,8 +292,8 @@ export function NotificationsScreen() {
               <Svg width={19} height={19} viewBox="0 0 24 24">
                 <Path d={SOLAIRES.supprimer} fill={c.danger} fillRule="evenodd" />
               </Svg>
-            </Pressable>
-          </View>
+            </RondBarre>
+          </EnTetePage>
           <ScrollView contentContainerStyle={[s.detailCorps, { paddingBottom: insets.bottom + 40 }]}>
             <Puce genre={ouvert.genre} c={c} />
             <Text style={s.detailTitre}>{ouvert.titre}</Text>
@@ -546,25 +528,6 @@ const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
     flex: { flex: 1 },
-    barre: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      marginTop: 8,
-      marginBottom: 12,
-    },
-    rond: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...ombreBouton,
-    },
-    titreBarre: { color: c.ink, fontSize: 17, fontWeight: '700' },
-    barreDroite: { minWidth: 40, alignItems: 'flex-end' },
     toutLire: { color: c.blue, fontSize: 15, fontWeight: '600' },
     filtres: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 6 },
     filtre: {

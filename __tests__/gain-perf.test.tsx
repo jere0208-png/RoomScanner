@@ -407,8 +407,8 @@ describe('2. l’écran du plan et la bibliothèque', () => {
     });
     arbre = tree;
     // L'en-tête d'une ligne le dit à VoiceOver, et le menu du plan à l'œil.
-    const textes = () => [String(tree.root.findAll((n) => /Dernière MAJ : /.test(String(n.props.accessibilityLabel)))[0]?.props.accessibilityLabel)];
-    expect(textes().some((m) => m.includes('Dernière MAJ : ') && m.endsWith('09h05'))).toBe(true);
+    const textes = () => [String(tree.root.findAll((n) => /Modifié /.test(String(n.props.accessibilityLabel)))[0]?.props.accessibilityLabel)];
+    expect(textes().some((m) => m.includes('Modifié ') && m.endsWith('09h05'))).toBe(true);
 
     // Une réécriture de la liste, un autre plan modifié : l'écran ne bouge pas.
     const r = compter(() =>
@@ -428,7 +428,7 @@ describe('2. l’écran du plan et la bibliothèque', () => {
       }),
     );
     expect(r2.de('ResultScreen')).toBeGreaterThan(0);
-    expect(textes().some((m) => m.includes('Dernière MAJ : ') && m.endsWith('10h40'))).toBe(true);
+    expect(textes().some((m) => m.includes('Modifié ') && m.endsWith('10h40'))).toBe(true);
   });
 
   it('le plan ouvert passe à la corbeille : l’écran le voit sans lire toute la bibliothèque', () => {

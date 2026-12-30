@@ -14,6 +14,7 @@ import {
   checkElectrical,
   fixturePlacement,
   logementEntier,
+  marquerCuisines,
   materialList,
   plansDeTravailParMur,
   roomInputsOf,
@@ -42,13 +43,19 @@ export function placerAuxNiveaux(
   walls: WallSeg[],
   rooms: Piece[],
   fixtures: Fixture[],
+  /** Les meubles : ils disent quelle pièce est une cuisine ouverte. */
+  objects: ObjectData[] = [],
 ): { parts: RoomPart[]; entrees: RoomInput[]; placement: Map<string, string> } {
   const niveaux = niveauxPresents(walls, rooms);
   if (niveaux.length <= 1) {
     const parts = roomParts(walls, rooms);
-    const entrees = roomInputsOf(
-      rooms.map((r) => ({ ...r, name: r.name ?? '' })),
+    const entrees = marquerCuisines(
+      roomInputsOf(
+        rooms.map((r) => ({ ...r, name: r.name ?? '' })),
+        parts,
+      ),
       parts,
+      objects,
     );
     return { parts, entrees, placement: fixturePlacement(fixtures, walls, entrees) };
   }
@@ -57,13 +64,17 @@ export function placerAuxNiveaux(
   const placement = new Map<string, string>();
   for (const n of niveaux) {
     const x = filtrerAuNiveau(
-      { walls, openings: [] as WallSeg[], rooms, fixtures, photos: [], objects: [], ceiling: [] },
+      { walls, openings: [] as WallSeg[], rooms, fixtures, photos: [], objects, ceiling: [] },
       n,
     );
     const p = roomParts(x.walls, x.rooms);
-    const e = roomInputsOf(
-      x.rooms.map((r) => ({ ...r, name: r.name ?? '' })),
+    const e = marquerCuisines(
+      roomInputsOf(
+        x.rooms.map((r) => ({ ...r, name: r.name ?? '' })),
+        p,
+      ),
       p,
+      x.objects,
     );
     parts.push(...p);
     entrees.push(...e);
@@ -83,14 +94,14 @@ export function listeDuLogement(
   fixtures: Fixture[],
   ceiling: CeilingFixture[],
   openings: WallSeg[] = [],
+  objects: ObjectData[] = [],
 ) {
-  const nommees = rooms.map((r) => ({ ...r, name: r.name ?? '' }));
-  const { parts, entrees, placement } = placerAuxNiveaux(walls, rooms, fixtures);
+  const { parts, entrees, placement } = placerAuxNiveaux(walls, rooms, fixtures, objects);
   // Sans tableau posé, `planRoutes` s'abstient — et le bordereau estime
   // alors au forfait, en le disant (voir `buyingList`).
   const chemins = planRoutes(
     walls,
-    nommees,
+    entrees,
     parts,
     fixtures,
     placement,

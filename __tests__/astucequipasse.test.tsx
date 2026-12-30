@@ -38,6 +38,7 @@ import {
   AstuceHote,
   DUREE_ASTUCE,
   GLISSE_ASTUCE,
+  SOUS_L_EN_TETE,
 } from '../src/components/AstuceHote';
 import { astuce, useAstuce } from '../src/ui/astuce';
 import { usePremieresFois } from '../src/store/premieresFois';
@@ -101,6 +102,21 @@ describe('l’astuce dit une chose, puis s’en va', () => {
     act(() => astuce('Un mot.'));
     toutLeTemps();
     expect(t.toJSON()).toBeNull();
+  });
+
+  it('elle se pose sous l’en-tête, jamais sur la barre du bas', () => {
+    /*
+      Relevé du patron sur le plan : « mets-les centrés mais en haut ». À
+      l'accueil, elle couvrait encore la barre noire et « Visiter ».
+    */
+    const t = monter();
+    act(() => astuce('Un mot.'));
+    const zone = t.root
+      .findAllByType(View)
+      .map((n) => StyleSheet.flatten(n.props.style as never) as { position?: string; top?: number; bottom?: number })
+      .find((st) => st?.position === 'absolute' && st.top !== undefined)!;
+    expect(zone.top).toBeGreaterThanOrEqual(SOUS_L_EN_TETE);
+    expect(zone.bottom).toBeUndefined();
   });
 
   it('elle ne prend jamais le doigt, sauf sa croix', () => {

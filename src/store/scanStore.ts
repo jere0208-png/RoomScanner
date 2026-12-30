@@ -1094,6 +1094,21 @@ export function nomDeVersion(nom: string, pris: string[], max = NOM_PLAN_MAX): s
 }
 
 /**
+ * LE NOM D'UN PLAN NEUF : « Plan du 29/12/2026 », puis « Plan 2 du … ».
+ *
+ * Il devenait « Plan du 29/12/2026 — version 2 » : ce n'est pas une version du
+ * premier, c'est un autre logement — et, coupés au même endroit dans la liste
+ * et sur l'accueil, les deux se lisaient pareil. Le numéro passe devant.
+ */
+export function nomDuJour(jour: string, pris: string[]): string {
+  const deja = new Set(pris.map((x) => x.trim().toLowerCase()));
+  let k = 1;
+  const essai = () => (k === 1 ? `Plan du ${jour}` : `Plan ${k} du ${jour}`);
+  while (deja.has(essai().toLowerCase())) k++;
+  return essai();
+}
+
+/**
  * UN APPAREIL DE PLAFOND BOUGE AVEC SON TRACÉ — le ruban LED n'est pas un
  * point : quand la pièce glisse, se recadre ou tourne, chaque point de son
  * tracé suit le même chemin que son ancre.
@@ -3273,12 +3288,13 @@ export interface ScanState {
    * `epaisseur` : celle qu'on a choisie à la pose (absente, celle de tous).
    * `depuis` : le mur de départ — le neuf entre dans SA pièce, sans quoi
    * l'onglet et la jonction en T ne se feraient pas (`wallQuads` n'assemble
-   * que les murs d'une même pièce). Rend l'identifiant du mur posé.
+   * que les murs d'une même pièce). `duTrace` : un pan dessiné dans une
+   * suite, qui garde ses quelques centimètres. Rend l'identifiant du mur posé.
    */
   addWallBetween: (
     a: Pt,
     b: Pt,
-    opts?: { epaisseur?: number; depuis?: string },
+    opts?: { epaisseur?: number; depuis?: string; duTrace?: boolean },
   ) => string | undefined;
   /**
    * POSE UN TRACÉ DE MURS — relevé du patron : « ajouter un mur exactement
@@ -7167,7 +7183,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (pts.length < 2) return null;
       let murs = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
-        if (get().addWallBetween(pts[i], pts[i + 1], { epaisseur: opts.epaisseur })) murs++;
+        if (get().addWallBetween(pts[i], pts[i + 1], { epaisseur: opts.epaisseur, duTrace: true })) murs++;
       }
       return murs > 0 ? { roomId: null, murs } : null;
     },
@@ -7254,6 +7270,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (part?.surface) {
         astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Pour la nommer : «\u00A0Terminer\u00A0», puis touchez-la.`, {
           icone: 'rooms',
+          famille: 'trace',
         });
       }
       return roomId;
@@ -7262,7 +7279,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     addWallBetween: (a, b, opts) => {
       const st = get();
       if (!sontFinis(a.x, a.z, b.x, b.z)) return undefined;
-      if (Math.hypot(b.x - a.x, b.z - a.z) < 0.2) return undefined;
+      /*
+        UN DÉCROCHÉ DE 15 CM EST UN MUR. Sous vingt centimètres, un mur seul
+        est un faux appui ; dans un tracé, le jeter laissait un trou entre ses
+        deux voisins.
+      */
+      if (Math.hypot(b.x - a.x, b.z - a.z) < (opts?.duTrace ? 0.02 : 0.2)) return undefined;
       pushHistory('addWall');
       const depart = opts?.depuis
         ? st.walls.find((w) => w.id === opts.depuis)
@@ -7428,7 +7450,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           astuce(
             // L'outil encore en main, toucher la pièce poserait un coin.
             `Nouvelle pièce : ${neuve.surface.area.toFixed(1).replace('.', ',')} m².${s.traceEnCours ? '' : ' Touchez-la pour la nommer.'}`,
-            { icone: 'rooms' },
+            { icone: 'rooms', famille: 'trace' },
           );
         }
       } else if (lui) {
@@ -14104,8 +14126,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...CALQUES_DE_BASE,
         screen: 'result',
         // Deux plans du même jour ne portent pas le même nom (revue « Inès »).
-        scanName: nomDeVersion(
-          `Plan du ${new Date().toLocaleDateString('fr-FR')}`,
+        scanName: nomDuJour(
+          new Date().toLocaleDateString('fr-FR'),
           get().saves.map((x) => x.name),
         ),
         resultOrigin: 'scan',

@@ -171,7 +171,7 @@ describe('le bouton Enregistrer', () => {
     const save = pastille(t, 'Enregistrer');
     expect(save).not.toBeNull();
     expect(save!).toBeGreaterThanOrEqual(pastille(t, 'Édition')! + H_DOCK + ECART_DOCK);
-    expect(save!).toBeGreaterThanOrEqual(pastille(t, 'Explorer')! + H_VERRE + ECART_DOCK);
+    expect(save!).toBeGreaterThanOrEqual(pastille(t, 'Visiter')! + H_VERRE + ECART_DOCK);
   });
 
   /*
@@ -238,8 +238,8 @@ describe('ce qui ne bouge pas, et ce qui ne se cache pas', () => {
       t.root
         .findAll(estUneTouche)
         .map((n) => String(n.props.accessibilityLabel))
-        .filter((l) => ['2D', '3D', 'Explorer', 'Mesurer', 'Annuler', 'Refaire'].includes(l));
-    expect(ordre().slice(-3)).toEqual(['2D', '3D', 'Explorer']);
+        .filter((l) => ['2D', '3D', 'Visiter', 'Mesurer', 'Annuler', 'Refaire'].includes(l));
+    expect(ordre().slice(-3)).toEqual(['2D', '3D', 'Visiter']);
     presser(t, 'Édition');
     expect(ordre()).toEqual(['2D', '3D', 'Mesurer', 'Annuler', 'Refaire']);
   });

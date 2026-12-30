@@ -31,6 +31,7 @@ import {
 import { getStyles } from './styles';
 import { VignetteAppareil } from '../../components/VignetteAppareil';
 import { AlerteHote } from '../../components/AlerteHote';
+import { CroixFermer } from '../../components/CroixFermer';
 
 export function ElecSheet({
   visible,
@@ -123,7 +124,8 @@ export function ElecSheet({
                 en grand, le nom dessous. On choisit ce qu'on va lire sur
                 le plan, et on le choisit sans viser.
               */}
-              <Text style={styles.modalTitle}>Ajouter un appareil</Text>
+              <CroixFermer coin onFermer={onClose} />
+              <Text style={[styles.modalTitle, styles.titreSousCroix]}>Ajouter un appareil</Text>
               <Text style={styles.modalSubtitle}>
                 Touchez ensuite le mur qui le reçoit : il s’y pose à sa
                 hauteur type, puis se règle au doigt ou à la cote.

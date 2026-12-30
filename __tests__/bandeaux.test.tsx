@@ -1207,7 +1207,7 @@ describe('les feuilles de l’écran des résultats', () => {
     expect(textes(tree)).toContain('Renommer le plan');
     actionDuMenu(tree, 'Renommer le plan');
     const vu = textes(tree);
-    expect(vu).toContain('Nom du scan');
+    expect(vu).toContain('Nom du plan');
     expect(vu).toContain('Enregistrer comme nouvelle copie');
     // Le champ arrive REMPLI du nom courant : on retouche, on ne resaisit pas.
     const champ = tree.root

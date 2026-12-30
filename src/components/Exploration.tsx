@@ -1299,7 +1299,7 @@ export function Exploration({
           <View style={styles.hautDroite} pointerEvents="box-none">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Terminer l’exploration"
+            accessibilityLabel="Terminer la visite"
             style={({ pressed }) => [styles.terminer, pressed && styles.enfonce]}
             hitSlop={10}
             onPress={() => {

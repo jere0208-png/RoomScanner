@@ -20,9 +20,9 @@ name: Visite
 - waitForAnimationToEnd:
     timeout: 3000
 - runFlow: commun/ouvrir-exemple.yaml
-- tapOn: "Explorer"
+- tapOn: "Visiter"
 - extendedWaitUntil:
-    # Le bouton s'annonce « Terminer l’exploration » à VoiceOver.
+    # Le bouton s'annonce « Terminer la visite » à VoiceOver.
     visible: "Terminer.*"
     timeout: 20000
 - waitForAnimationToEnd:
