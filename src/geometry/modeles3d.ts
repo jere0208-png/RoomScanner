@@ -117,7 +117,7 @@ export const TEINTES = {
     meubles s'éclaircit, un noyer franc le relève, et trois tissus portent la
     couleur : un bleu ardoise, une terre cuite, un écru. Rien de plus.
   */
-  chene: '#DEC3A0',
+  chene: '#E2CFB2',
   noyer: '#71503A',
   noyerClair: '#8E6547',
   ardoiseBleue: '#6F8190',
@@ -2391,7 +2391,7 @@ function evier(a: Atelier, g: Gabarit, c: Commande) {
     robinet(a, 0, H - 0.005, D / 2 - 0.06, 0.12, 0.13);
     return;
   }
-  // Le meuble vasque : caisson suspendu, deux tiroirs, plan de quartz, vasques à poser.
+  // Le meuble vasque : caisson suspendu, deux tiroirs, plan de bois, vasques à poser.
   const corps = c.teinte ?? TEINTES.chene;
   const matF: Matiere = c.teinte ? 'laque' : 'bois';
   const double = m.startsWith('doublevasque') || W >= 1.1;
@@ -2409,7 +2409,7 @@ function evier(a: Atelier, g: Gabarit, c: Commande) {
     const x0 = -W / 2 + (k * W) / nCol;
     tiroirs(a, x0, x0 + W / nCol, hPlan - ePlan - hCaisson, hPlan - ePlan, zF, [1, 1], corps, matF);
   }
-  a.boite(-W / 2, W / 2, hPlan - ePlan, hPlan, -D / 2, D / 2, 'pierre', TEINTES.quartz, { r: 0.004 });
+  a.boite(-W / 2, W / 2, hPlan - ePlan, hPlan, -D / 2, D / 2, 'bois', TEINTES.chene, { r: 0.004 });
   const R = Math.min(0.2, (W / nCol) * 0.36, D * 0.42);
   for (let k = 0; k < nCol; k++) {
     const x = -W / 2 + ((k + 0.5) * W) / nCol;
