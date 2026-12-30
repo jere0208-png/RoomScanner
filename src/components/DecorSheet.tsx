@@ -327,6 +327,8 @@ export function DecorSheet({
   const { height: hauteurEcran } = useWindowDimensions();
   // L'aperçu prend un bon quart de l'écran : on décore ce qu'on voit, et
   // tout le reste tient en dessous sans se marcher dessus.
+  /** La plus grande hauteur prise par le corps, tous onglets confondus. */
+  const [plancher, setPlancher] = useState(0);
   const hauteurApercu = Math.round(
     hauteurEcran < 700 ? Math.max(150, hauteurEcran * 0.22) : Math.min(320, Math.max(180, hauteurEcran * 0.29)),
   );
@@ -887,7 +889,12 @@ export function DecorSheet({
           <ScrollView
             ref={corps}
             style={s.corps}
-            contentContainerStyle={s.corpsFond}
+            // D'un onglet à l'autre, la fenêtre ne change pas de hauteur sous le doigt.
+            onLayout={(e) => {
+              const h = e.nativeEvent.layout.height;
+              setPlancher((p) => (h > p + 0.5 ? h : p));
+            }}
+            contentContainerStyle={[s.corpsFond, { minHeight: plancher }]}
             scrollEnabled={!geste}
             keyboardShouldPersistTaps="handled"
             onTouchStart={() => (repos.current = Date.now())}

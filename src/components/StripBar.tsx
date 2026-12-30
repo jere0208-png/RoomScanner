@@ -290,7 +290,7 @@ export function RangeeDActions({
   const fond = estSombre(c) ? c.surfaceSunken : c.surface;
   const defile = useRef<ScrollView>(null);
   const [largeur, setLargeur] = useState(0);
-  const [contenu, setContenu] = useState(0);
+  const [contenuVu, setContenu] = useState(0);
   const [x, setX] = useState(0);
   /*
     ON S'ARRÊTE SUR UN GESTE ENTIER — contrôle du 30/12 : la flèche couvrait la
@@ -298,15 +298,32 @@ export function RangeeDActions({
     droite de la flèche, et le bout de la course est rallongé jusqu'au
     calage suivant pour que cela vaille aussi en fin de liste.
   */
-  const places = useRef<Record<number, number>>({});
-  const [bords, setBords] = useState<number[]>([]);
+  const mesures = useRef<Record<number, number>>({});
+  const [largeurs, setLargeurs] = useState<number[]>([]);
   const enfants = React.Children.toArray(children);
-  const noter = (k: number, gauche: number) => {
-    if (places.current[k] === gauche) return;
-    places.current[k] = gauche;
-    const tous = enfants.map((_, i) => places.current[i]);
-    if (tous.every((v) => v !== undefined)) setBords(tous);
+  const noter = (k: number, l: number) => {
+    if (mesures.current[k] === l) return;
+    mesures.current[k] = l;
+    const tous = enfants.map((_, i) => mesures.current[i]);
+    if (tous.every((v) => v !== undefined)) setLargeurs(tous);
   };
+  const connues = largeurs.length === enfants.length && enfants.length > 0;
+  const total = largeurs.reduce((s, l) => s + l, 0);
+  /*
+    AU REPOS AUSSI — second contrôle du 30/12 : à l'ouverture, « Peindre » se
+    lisait « Pein » sous la flèche. Les gestes entiers s'écartent d'un rien,
+    juste assez pour que le suivant commence sous elle.
+  */
+  let ecart = ECART;
+  if (connues && largeur > 0 && total + ECART * (enfants.length - 1) + 4 > largeur + 4) {
+    let bout = 0;
+    let n = 0;
+    while (n < largeurs.length && bout + largeurs[n] <= largeur - RESERVE - 2) bout += largeurs[n++] + ECART;
+    if (n > 0 && n < largeurs.length) ecart = ECART + Math.max(0, largeur - RESERVE - bout) / n;
+  }
+  const bords: number[] = [];
+  if (connues) largeurs.reduce((gauche, l) => (bords.push(gauche), gauche + l + ecart), 0);
+  const contenu = connues ? total + ecart * (enfants.length - 1) + 4 : contenuVu;
   const course = contenu - largeur;
   const arrets = bords.slice(1).map((b) => b - FONDU).filter((b) => b > 0);
   const rallonge = course > 4 ? Math.max(0, (arrets.find((b) => b >= course) ?? course) - course) : 0;
@@ -315,15 +332,17 @@ export function RangeeDActions({
   const aLaFin = x >= course + rallonge - 4;
   const aller = (vers: 1 | -1) => {
     haptic('leger');
-    const vise = x + vers * (largeur - 2 * FONDU);
+    // En avant, le premier geste qu'on ne voit pas entier vient se poser après la flèche.
+    const suivant = bords.find((b, k) => b + largeurs[k] > x + largeur - RESERVE);
+    const vise = vers > 0 && suivant !== undefined ? Math.max(x + 8, suivant - FONDU) : x + vers * (largeur - 2 * FONDU);
     const cible =
-      vise <= 0 ? 0 : vise >= course ? course + rallonge : [...arrets].reverse().find((b) => b <= vise && (vers < 0 || b > x + 4)) ?? vise;
+      vise <= 0 ? 0 : vise >= course ? course + rallonge : [...arrets].reverse().find((b) => b <= vise + 1 && (vers < 0 || b > x + 4)) ?? vise;
     defile.current?.scrollTo({ x: cible, animated: true });
   };
   const fleche = (cote: 'gauche' | 'droite') => (
     <View pointerEvents="box-none" style={[rangee.bord, cote === 'droite' ? rangee.aDroite : rangee.aGauche]}>
-      {/* Le fondu : les pastilles s'effacent sous la flèche, sans s'arrêter net. */}
-      <Svg width={FONDU} height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* Le fondu : les pastilles s'effacent sous la flèche, sans s'arrêter net ; le filet du dessus, lui, reste entier. */}
+      <Svg width={FONDU} height="100%" style={[StyleSheet.absoluteFill, { top: 10 }]} pointerEvents="none">
         <Defs>
           <LinearGradient id={`fondu-${cote}`} x1={cote === 'droite' ? '0' : '1'} y1="0" x2={cote === 'droite' ? '1' : '0'} y2="0">
             <Stop offset="0" stopColor={fond} stopOpacity={0} />
@@ -360,7 +379,7 @@ export function RangeeDActions({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         style={styles.bandeauRangee}
-        contentContainerStyle={[styles.bandeauRangeeContenu, rallonge > 0 && { paddingRight: 4 + rallonge }]}
+        contentContainerStyle={[styles.bandeauRangeeContenu, { gap: ecart }, rallonge > 0 && { paddingRight: 4 + rallonge }]}
         snapToOffsets={arrets.length > 0 && course > 4 ? [0, ...arrets.filter((b) => b < course), course + rallonge] : undefined}
         onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
         // La rallonge n'est pas du contenu : la compter la ferait grandir sans fin.
@@ -368,7 +387,7 @@ export function RangeeDActions({
         scrollEventThrottle={32}
         onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}>
         {enfants.map((e, k) => (
-          <View key={k} onLayout={(ev) => noter(k, ev.nativeEvent.layout.x)}>
+          <View key={k} onLayout={(ev) => noter(k, ev.nativeEvent.layout.width)}>
             {e}
           </View>
         ))}
@@ -383,6 +402,8 @@ export function RangeeDActions({
 const FONDU = 46;
 /** Ce qu'une flèche prend au bord : elle, et dix points d'air. */
 const RESERVE = 38;
+/** L'écart de base entre deux gestes. */
+const ECART = 7;
 
 const rangee = StyleSheet.create({
   bord: { position: 'absolute', top: 0, bottom: 0, width: FONDU, justifyContent: 'center' },
