@@ -56,8 +56,10 @@ import { buildScene, type ScenePalette } from '../src/geometry/scene3d';
 import {
   cameraOrbite,
   echelleDeLaVue,
+  grandissement,
   maillageDeLaMaquette,
   projeterParLaCamera,
+  reculDeLOeil,
 } from '../src/geometry/maquette3d';
 
 const PAL: ScenePalette = {
@@ -69,7 +71,7 @@ const ex = appartementExemple();
 const scene = buildScene(ex.walls, ex.openings, ex.objects as never, { palette: PAL, rooms: ex.rooms as never, showSurfaces: true });
 
 describe('la caméra tombe au pixel sur la projection des cotes', () => {
-  /** La projection de `Iso3DView`, recopiée telle quelle. */
+  /** La projection de `Iso3DView`, recopiée telle quelle, perspective comprise. */
   const projectionJs = (
     v: { theta: number; tilt: number; zoom: number; ox: number; oy: number },
     c: { x: number; y: number; z: number },
@@ -87,7 +89,8 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
     const z = p.z - c.z;
     const rx = x * ct - z * st;
     const rz = x * st + z * ct;
-    return { sx: l.w / 2 + v.ox + rx * scale, sy: l.h / 2 + v.oy + (rz * cp - y * sp) * scale };
+    const k = grandissement(reculDeLOeil(v.tilt, rayon), rz * sp + y * cp);
+    return { sx: l.w / 2 + (v.ox + rx * scale) * k, sy: l.h / 2 + (v.oy + (rz * cp - y * sp) * scale) * k };
   };
 
   it('sous tous les angles, zooms et décalages', () => {
@@ -96,7 +99,7 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
     const l = { w: 390, h: 620 };
     let pire = 0;
     for (const theta of [-170, -90, -32, 0, 45, 120, 179]) {
-      for (const tilt of [12, 35, 58, 80, 89]) {
+      for (const tilt of [1, 3, 12, 35, 58, 80, 89]) {
         for (const [zoom, ox, oy] of [[1, 0, 0], [2.4, 37, -52], [0.6, -80, 140]]) {
           const v = { theta, tilt, zoom, ox, oy };
           const cam = cameraOrbite(v, c, rayon, l);
@@ -109,6 +112,17 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
       }
     }
     expect(pire).toBeLessThan(1e-6);
+  });
+
+  it('à plat, aucune perspective : la bascule part exactement du plan 2D', () => {
+    expect(reculDeLOeil(1, 5)).toBe(0);
+    expect(grandissement(0, 3)).toBe(1);
+    // Puis la perspective vient sans à-coup, et ce qui est plus près paraît plus grand.
+    const reculs = [1.5, 2, 3, 5, 40].map((t) => reculDeLOeil(t, 5));
+    for (let i = 1; i < reculs.length; i++) expect(reculs[i]).toBeLessThanOrEqual(reculs[i - 1]);
+    expect(reculs[4]).toBeCloseTo(22.5, 9);
+    expect(grandissement(22.5, 4)).toBeGreaterThan(1);
+    expect(grandissement(22.5, -4)).toBeLessThan(1);
   });
 
   it('la demi-hauteur visible est l’écran, en mètres', () => {
@@ -204,7 +218,7 @@ describe('la vue 3D', () => {
     const vue = natif(t);
     expect(vue).toBeDefined();
     expect(vue.props.orientes.length).toBeGreaterThan(1000);
-    expect(vue.props.orbite).toHaveLength(10);
+    expect(vue.props.orbite).toHaveLength(11);
     expect(t.root.findAll((n) => Array.isArray(n.props?.formes))).toHaveLength(0);
     // La silhouette d'attente (revue I5) porte des tracés jusqu'à la première
     // image native : on la laisse s'effacer, comme sur l'appareil.
@@ -240,7 +254,7 @@ describe('la vue 3D', () => {
     expect(apres.orbite).toBe(avant.orbite);
     const derniere = mockRegie.orbites[mockRegie.orbites.length - 1];
     expect(derniere.cle).toBe(apres.cle);
-    expect(derniere.orbite).toHaveLength(10);
+    expect(derniere.orbite).toHaveLength(11);
     expect(derniere.orbite).not.toEqual(avant.orbite);
   });
 

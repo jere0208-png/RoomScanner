@@ -21,7 +21,14 @@ import {
   poserLeveeDeMaquette,
   poserOrbiteDeMaquette,
 } from 'react-native-room-scan';
-import { cameraOrbite, maillageDeLaMaquette, projeterParLaCamera } from '../geometry/maquette3d';
+import {
+  INCLINAISON_MIN,
+  cameraOrbite,
+  grandissement,
+  maillageDeLaMaquette,
+  projeterParLaCamera,
+  reculDeLOeil,
+} from '../geometry/maquette3d';
 import { maillageDesMeubles } from '../geometry/modeles3d';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
@@ -118,7 +125,8 @@ export interface View3DParams {
 
 export const DEFAULT_VIEW3D: View3DParams = {
   theta: -32,
-  tilt: 58,
+  /* Le logement vu d'assez haut pour lire chaque pièce derrière des murs pleins. */
+  tilt: 40,
   zoom: 1,
   ox: 0,
   oy: 0,
@@ -1125,7 +1133,7 @@ export function Iso3DView({
             ...base.v,
             // Glisser à droite « pousse » la face avant vers la droite.
             theta: base.v.theta - ddx * 0.45,
-            tilt: clamp(base.v.tilt - ddy * 0.3, 15, 80),
+            tilt: clamp(base.v.tilt - ddy * 0.3, INCLINAISON_MIN, 80),
           });
         }
       },
@@ -1523,7 +1531,9 @@ export function Iso3DView({
       if (cleDeLaMaquette() === cleMaquette) annoncerLaMaquette(null);
     };
   }, [vueNativeMontee, cleMaquette]);
-  const orbite = cameraOrbite(view, center, radius3d, layout);
+  // Les cotes courent hors du volume : allumées, le cadrage leur garde leur place, au dessin ET sur la carte graphique.
+  const rayonCadre = radius3d + (showMeasures ? 0.9 : 0);
+  const orbite = cameraOrbite(view, center, rayonCadre, layout);
   /*
     L'ORBITE D'ENTRÉE ATTEND LA TAILLE DE LA VUE — revue I5, trois testeurs :
     « la 3D s'affiche de face (ou blanche), lisible seulement après un
@@ -1680,8 +1690,7 @@ export function Iso3DView({
     const st = Math.sin(rad(view.theta));
     const cp = Math.cos(rad(view.tilt));
     const sp = Math.sin(rad(view.tilt));
-    // Les cotes courent hors du volume : allumées, le cadrage leur garde leur place.
-    const scale = ((Math.min(layout.w, layout.h) * 0.44) / (radius3d + (showMeasures ? 0.9 : 0))) * view.zoom;
+    const scale = ((Math.min(layout.w, layout.h) * 0.44) / rayonCadre) * view.zoom;
 
     /*
       DEUX PROJECTIONS, UN SEUL RESTE.
@@ -1707,6 +1716,8 @@ export function Iso3DView({
     const perspectiveLevee = perspective
       ? (p: P3) => perspective(leverY(p))
       : null;
+    // La même perspective que la carte graphique : les cotes posées par-dessus tombent au même pixel.
+    const recul = natif ? reculDeLOeil(view.tilt, rayonCadre) : 0;
     const project = perspectiveLevee
       ? (p0: P3) => perspectiveLevee(p0)
       : (p0: P3) => {
@@ -1716,10 +1727,12 @@ export function Iso3DView({
       const z = p.z - center.z;
       const rx = x * ct - z * st;
       const rz = x * st + z * ct;
+      const depth = rz * sp + y * cp;
+      const k = grandissement(recul, depth);
       return {
-        sx: layout.w / 2 + view.ox + rx * scale,
-        sy: layout.h / 2 + view.oy + (rz * cp - y * sp) * scale,
-        depth: rz * sp + y * cp,
+        sx: layout.w / 2 + (view.ox + rx * scale) * k,
+        sy: layout.h / 2 + (view.oy + (rz * cp - y * sp) * scale) * k,
+        depth,
       };
     };
 
@@ -2789,6 +2802,7 @@ export function Iso3DView({
     view,
     center,
     radius3d,
+    rayonCadre,
     showMeasures,
     showElecTags,
     keptObjects,

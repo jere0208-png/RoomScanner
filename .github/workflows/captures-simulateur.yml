@@ -18,6 +18,11 @@ name: Captures simulateur
 
 on:
   workflow_dispatch:
+    inputs:
+      parcours:
+        description: "Un parcours seul, en clair (ex. 02_plan_exemple). Vide : tous."
+        required: false
+        default: ""
   pull_request:
   push:
     branches: [main]
@@ -175,6 +180,13 @@ jobs:
               echo "::endgroup::"
             done
           }
+          # À la main, sur une branche : un seul parcours, pour juger un rendu sans tout attendre.
+          SEUL="${{ inputs.parcours }}"
+          if [[ "$SEUL" =~ ^[a-z0-9_]+$ ]]; then
+            parcourir clair ".maestro/$SEUL.yaml"
+            test "$ECHECS" -eq 0
+            exit 0
+          fi
           parcourir clair .maestro/0*.yaml
           xcrun simctl ui "$SIM_UDID" appearance dark
           parcourir sombre $(ls .maestro/0*.yaml | grep -v 01_premier_lancement | grep -v 06_visite_rendus)
@@ -233,7 +245,10 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -q -m "Captures du simulateur — ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" captures:captures
+          # Hors de main, une branche à elle : l'essai n'efface pas les captures de référence.
+          CIBLE=captures
+          [ "$GITHUB_REF_NAME" = "main" ] || CIBLE="captures-essai"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "captures:$CIBLE"
 
       - name: Journal du simulateur si un parcours a échoué
         if: steps.maestro.outcome == 'failure'

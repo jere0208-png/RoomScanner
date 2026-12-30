@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import ImageIO
 import React
@@ -81,6 +82,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private let ambiante = SCNLight()
   private let jour = SCNLight()
   private let contre = SCNLight()
+  /*
+    LE CIEL DE LA MAQUETTE — images de référence du patron (30/12/2026) : ses
+    plans 3D sont baignés d'une lumière douce qui s'assombrit dans les angles,
+    sous les tables et au pied des murs. Quatre jours faibles, venus de quatre
+    côtés, chacun avec son ombre floue : là où un seul arrive, il fait plus sombre.
+    Éteints en visite.
+  */
+  private var ciel: [SCNNode] = []
+  private let noeudDuJour = SCNNode()
 
   /*
     CHAQUE PROPRIÉTÉ NE REBÂTIT QUE SI ELLE A CHANGÉ. La couche de
@@ -188,7 +198,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     de 245 ; ce qui regarde le ciel n'en reçoit rien. Les angles se lisent
     aux arêtes légères, désormais envoyées par la maquette aussi.
   */
-  static let CLARTE_MAQUETTE: CGFloat = 0.22
+  /// Moitié moins depuis que le ciel de la maquette modèle les murs (30/12/2026) : un mur
+  /// au jour ressort toujours au-dessus de 245, un mur à l'ombre se lit comme tel.
+  static let CLARTE_MAQUETTE: CGFloat = 0.12
   static let nuanceurClarte = """
     #pragma arguments
     float clarte;
@@ -217,7 +229,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       plus léger encore qu'en maquette : un souffle au bord d'un meuble
       blanc devant un mur blanc, pas un trait.
     */
-    matiereContour.transparency = maquette ? 0.32 : choix.lisere
+    matiereContour.transparency = maquette ? 0.10 : choix.lisere
     scene.background.contents = maquette ? nil : Self.imageDuCiel(couleur(fond) ?? .white)
     reglerLeJour()
   }
@@ -395,7 +407,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     l'arase des murs et les sols saturaient avec les réglages de la visite.
   */
   static let JOUR_VISITE: (ambiance: CGFloat, jour: CGFloat, contre: CGFloat) = (620, 420, 200)
-  static let JOUR_MAQUETTE: (ambiance: CGFloat, jour: CGFloat, contre: CGFloat) = (640, 380, 160)
+  /// Un soleil bas d'un côté, une ambiance retenue : c'est l'écart des deux qui fait le relief.
+  static let JOUR_MAQUETTE: (ambiance: CGFloat, jour: CGFloat, contre: CGFloat) = (560, 340, 0)
+  /// Chacun des quatre jours du ciel.
+  static let CIEL_MAQUETTE: CGFloat = 105
+
+  /// Un jour venu de cet azimut (0 : le bas du plan), à cette hauteur, en degrés.
+  private static func direction(azimut: Float, hauteur: Float) -> simd_quatf {
+    let tour = simd_quatf(angle: azimut * Float.pi / 180, axis: SIMD3<Float>(0, 1, 0))
+    let pente = simd_quatf(angle: -hauteur * Float.pi / 180, axis: SIMD3<Float>(1, 0, 0))
+    return tour * pente
+  }
 
   private func reglerLeJour() {
     let maquette = orbite.count >= 10
@@ -403,7 +425,53 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     ambiante.intensity = j.ambiance
     jour.intensity = j.jour
     contre.intensity = j.contre
+    ambiante.color = maquette ? UIColor(red: 1, green: 0.985, blue: 0.965, alpha: 1) : .white
+    jour.color = maquette ? UIColor(red: 1, green: 0.975, blue: 0.94, alpha: 1) : .white
+    // L'ombre portée appartient à la maquette : la visite garde sa lumière égale.
+    jour.castsShadow = maquette
+    if maquette {
+      noeudDuJour.simdOrientation = Self.direction(azimut: -125, hauteur: 58)
+    } else {
+      noeudDuJour.eulerAngles = SCNVector3(x: -Float.pi / 3.2, y: Float.pi / 5, z: 0)
+    }
+    for n in ciel { n.isHidden = !maquette }
+    for n in gSols.childNodes where n.name == Self.NOEUD_POSE { n.isHidden = !maquette }
+    placerLesJours()
     reveiller(0.6)
+  }
+
+  /*
+    LES JOURS SE CALENT SUR LE LOGEMENT. Laissé à lui-même, SceneKit taille la
+    carte d'ombre sur ce que l'œil voit : elle changerait à chaque angle, et les
+    bords des ombres trembleraient sous le doigt. Chaque jour cadre la maison
+    entière, une fois pour toutes ; seul le bâti qui change le recale.
+  */
+  private func placerLesJours() {
+    guard orbite.count >= 10 else { return }
+    // Les murs seuls : l'ombre peinte autour de la maison ne compte pas dans le cadre.
+    var bas = SCNVector3(x: Float.infinity, y: Float.infinity, z: Float.infinity)
+    var haut = SCNVector3(x: -Float.infinity, y: -Float.infinity, z: -Float.infinity)
+    for n in gBati.childNodes {
+      let (a, b) = n.boundingBox
+      bas = SCNVector3(x: min(bas.x, a.x), y: min(bas.y, a.y), z: min(bas.z, a.z))
+      haut = SCNVector3(x: max(haut.x, b.x), y: max(haut.y, b.y), z: max(haut.z, b.z))
+    }
+    let centre = SCNVector3(x: (bas.x + haut.x) / 2, y: (bas.y + haut.y) / 2, z: (bas.z + haut.z) / 2)
+    let dx = haut.x - bas.x, dy = haut.y - bas.y, dz = haut.z - bas.z
+    let rayon = sqrtf(dx * dx + dy * dy + dz * dz) / 2
+    guard rayon.isFinite, rayon > 0.2, rayon < 200 else { return }
+    let recul = rayon + 4
+    for noeud in [noeudDuJour] + ciel {
+      guard let l = noeud.light else { continue }
+      let front = noeud.simdWorldFront
+      noeud.position = SCNVector3(
+        x: centre.x - front.x * recul, y: centre.y - front.y * recul, z: centre.z - front.z * recul)
+      l.automaticallyAdjustsShadowProjection = false
+      l.orthographicScale = CGFloat(rayon)
+      l.zNear = 0.5
+      l.zFar = CGFloat(recul + rayon + 1)
+      l.maximumShadowDistance = 1000
+    }
   }
 
   /*
@@ -439,7 +507,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /// seize mégaoctets d'images au plus, et le système reprend le reste.
   private static let imagesDesSols: NSCache<NSString, UIImage> = {
     let c = NSCache<NSString, UIImage>()
-    c.totalCostLimit = 16 << 20
+    c.totalCostLimit = 32 << 20
     return c
   }()
 
@@ -563,7 +631,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     jour.type = .directional
     jour.intensity = RoomScanVisite.JOUR_VISITE.jour
     jour.castsShadow = false
-    let noeudJour = SCNNode()
+    // L'ombre du soleil de la maquette : nette au pied d'un mur, fondue plus loin.
+    jour.shadowMode = .forward
+    jour.shadowColor = UIColor.black
+    jour.shadowMapSize = CGSize(width: 2048, height: 2048)
+    jour.shadowSampleCount = 16
+    jour.shadowRadius = 4
+    jour.shadowBias = 1
+    let noeudJour = noeudDuJour
     noeudJour.light = jour
     // Un peu plus de côté qu'à midi : deux murs qui se touchent n'ont plus la
     // même clarté, et la face avant d'un meuble reçoit sa part de jour.
@@ -577,6 +652,26 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     noeudContre.light = contre
     noeudContre.eulerAngles = SCNVector3(x: -Float.pi / 3.5, y: Float.pi / 5 + Float.pi, z: 0)
     scene.rootNode.addChildNode(noeudContre)
+
+    for k in 0..<4 {
+      let l = SCNLight()
+      l.type = .directional
+      l.intensity = Self.CIEL_MAQUETTE
+      l.color = UIColor(red: 1, green: 0.995, blue: 0.98, alpha: 1)
+      l.castsShadow = true
+      l.shadowMode = .forward
+      l.shadowColor = UIColor.black
+      l.shadowMapSize = CGSize(width: 1024, height: 1024)
+      l.shadowSampleCount = 8
+      l.shadowRadius = 9
+      l.shadowBias = 1
+      let n = SCNNode()
+      n.light = l
+      n.simdOrientation = Self.direction(azimut: -80 - 90 * Float(k), hauteur: 50)
+      n.isHidden = true
+      ciel.append(n)
+      scene.rootNode.addChildNode(n)
+    }
 
     scene.rootNode.addChildNode(bati)
     for g in [gBati, gSols, gImages, gMeubles] { bati.addChildNode(g) }
@@ -743,17 +838,23 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let haut = SCNVector3(x: o[6], y: o[7], z: o[8])
     // Assez loin pour que tout le logement soit devant l'œil, quel que soit
     // l'angle ; la profondeur visible suit.
-    let recul: Float = 80
+    // Le onzième nombre est le recul de l'œil d'une vraie perspective ; absent
+    // ou nul (à plat, face au plan), la vue reste orthographique.
+    let perspective = o.count >= 11 && o[10] > 1
+    let recul: Float = perspective ? o[10] : 80
     SCNTransaction.begin()
     SCNTransaction.animationDuration = 0
     SCNTransaction.disableActions = true
     if let cam = oeil.camera {
-      cam.usesOrthographicProjection = true
+      cam.usesOrthographicProjection = !perspective
       cam.orthographicScale = Double(o[9])
-      cam.zNear = 1
+      if perspective {
+        cam.projectionDirection = .vertical
+        cam.fieldOfView = CGFloat(2 * atanf(o[9] / recul) * 180 / Float.pi)
+      }
+      cam.zNear = perspective ? Double(max(0.5, recul * 0.35)) : 1
       cam.zFar = Double(recul * 2)
-      // L'occlusion ambiante est faite pour une perspective : sur une vue
-      // orthographique, elle creuse des halos là où il n'y a rien.
+      // Les creux viennent des ombres du ciel, pas de l'occlusion d'écran (voir `init`).
       cam.screenSpaceAmbientOcclusionIntensity = 0
     }
     /*
@@ -764,6 +865,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       assez d'écart pour qu'un angle se lise.
     */
     regleLeMode(maquette: true)
+    reglerLeVoile(vers.y)
     oeil.position = SCNVector3(
       x: cible.x + vers.x * recul, y: cible.y + vers.y * recul, z: cible.z + vers.z * recul)
     oeil.look(at: cible, up: haut, localFront: SCNVector3(x: 0, y: 0, z: -1))
@@ -898,6 +1000,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /// Les nœuds qui attendent une matière partagée, posée à l'accrochage.
   private static let NOEUD_LISERE = "lisere"
   private static let NOEUD_DIFFUSEUR = "diffuseur-eteint"
+  /// L'ombre peinte autour de la maison — lue aussi par l'export en réalité augmentée, qui l'écarte.
+  static let NOEUD_POSE = "ombre-du-logement"
 
   /// Ce qu'elle rend : des nœuds finis, par famille — `nil`, famille non rebâtie.
   private struct Ouvrage {
@@ -967,6 +1071,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.sols) {
       o.sols = noeudsDesSols(c.sols, choix: c.choix)
+      if let n = noeudDeLaPose(c.sols) { o.sols?.append(n) }
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.images) {
@@ -998,7 +1103,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     if let noeuds = o.sols {
       Self.vider(gSols)
-      for noeud in noeuds { gSols.addChildNode(noeud) }
+      for noeud in noeuds {
+        if noeud.name == Self.NOEUD_POSE { noeud.isHidden = modePose != true }
+        gSols.addChildNode(noeud)
+      }
     }
     if let noeuds = o.images {
       Self.vider(gImages)
@@ -1013,6 +1121,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         gMeubles.addChildNode(noeud)
       }
     }
+    placerLesJours()
     if !premiereAnnoncee && !gBati.childNodes.isEmpty { guetteLaPremiere = true }
     reveiller()
   }
@@ -1024,24 +1133,48 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     repère de l'œil : sa composante z dit à quel point la face nous regarde —
     le même nombre que le JavaScript appelait « vers ».
   */
+  /*
+    DES MURS PLEINS, VUS D'EN HAUT — les images de référence du patron : la
+    façade reste un mur, et l'on voit les pièces par-dessus. Le voile ne revient
+    que si l'on descend près du sol, là où un mur plein cacherait tout.
+  */
   private static let nuanceurVoile = """
+    #pragma arguments
+    float force;
     #pragma transparent
     #pragma body
     float vers = normalize(_surface.normal).z;
-    float a = 1.0 - 0.85 * smoothstep(0.08, 0.5, vers);
+    float a = 1.0 - 0.85 * force * smoothstep(0.08, 0.5, vers);
     _output.color = float4(_output.color.rgb * a, a);
     """
+
+  private var forceDuVoile: Float = 0
+
+  /// `hauteur` : le sinus de l'élévation de l'œil. Plein au-dessus de 38°, voilé sous 22°.
+  private func reglerLeVoile(_ hauteur: Float) {
+    let t = max(0, min(1, (0.616 - hauteur) / (0.616 - 0.375)))
+    let force = t * t * (3 - 2 * t)
+    guard abs(force - forceDuVoile) > 0.004 || (force == 0) != (forceDuVoile == 0) else { return }
+    let bascule = (force == 0) != (forceDuVoile == 0)
+    forceDuVoile = force
+    if bascule { appliquerVoile() } else {
+      matiereEcorche?.setValue(NSNumber(value: force), forKey: "force")
+    }
+  }
 
   /// Pose ou retire le voile de l'écorché, sans rien rebâtir.
   private func appliquerVoile() {
     guard let m = matiereEcorche else { return }
-    if voile {
+    if voile && forceDuVoile > 0 {
       m.shaderModifiers = [.fragment: Self.nuanceurVoile]
+      m.setValue(NSNumber(value: forceDuVoile), forKey: "force")
       m.blendMode = .alpha
       m.writesToDepthBuffer = false
     } else {
       // Sans voile, la façade redevient un mur comme les autres.
       m.shaderModifiers = [.fragment: Self.nuanceurClarte]
+      m.setValue(NSNumber(value: Float(clarteDesMurs)), forKey: "clarte")
+      m.setValue(NSNumber(value: Float(clarteDesFlancs)), forKey: "clarteFlancs")
       m.writesToDepthBuffer = true
     }
   }
@@ -1204,6 +1337,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // Ce qui se pose PAR-DESSUS le reste — l'ombre, le verre — passe après.
       if code == 9 { n.renderingOrder = 5 }
       if code == 3 || code == 6 { n.renderingOrder = 6 }
+      // Le soleil passe par les vitres, et une ombre peinte n'en projette pas.
+      if code == 3 || code == 6 || code == 9 { n.castsShadow = false }
       out.append(n)
       // Le liseré : pour ce qui a une forme pleine (ni ombre, ni verre, ni
       // feuille, ni lumière — un diffuseur allumé n'a pas de bord sombre).
@@ -1327,6 +1462,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     noeud.name = Self.NOEUD_LISERE
     // Après le reste : un voile se pose sur ce qui est déjà peint.
     noeud.renderingOrder = 4
+    noeud.castsShadow = false
     return noeud
   }
 
@@ -1720,6 +1856,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let noeud = SCNNode(geometry: g)
     // Après les faces : un trait se pose sur ce qu'il souligne.
     noeud.renderingOrder = 3
+    noeud.castsShadow = false
     return noeud
   }
 
@@ -1728,7 +1865,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /** La tuile d'une matière, en mètres : le long des lames, puis en travers. */
   private static func tuile(_ matiere: Int) -> (CGFloat, CGFloat) {
     switch matiere {
-    case 1: return (1.35, 0.44)  // une lame de long, deux lames de large
+    case 1: return (2.6, 1.3)  // huit rangs de lames de seize centimètres, longueurs mêlées
     case 2: return (0.6, 0.6)  // un carreau
     default: return (1, 1)
     }
@@ -1755,89 +1892,100 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     return image
   }
 
+  /// Un fil du bois dans une lame : où il court, comment il ondule, ce qu'il pèse.
+  private struct FilDeBois {
+    let haut: CGFloat
+    let creux: CGFloat
+    let onde: CGFloat
+    let phase: CGFloat
+    let sombre: Bool
+    let force: CGFloat
+    let trait: CGFloat
+  }
+
   private static func dessinerLeSol(_ matiere: Int, _ teinte: UIColor, choix: Rendu) -> UIImage? {
     let format = UIGraphicsImageRendererFormat.default()
     format.scale = 1
     format.preferredRange = .standard
     let joint = melange(teinte, UIColor(red: 0.04, green: 0.05, blue: 0.07, alpha: 1), 0.3)
     if matiere == 1 {
-      // 1,35 m × 0,44 m → 512 × 167 px : une lame par rang, et le rang du
-      // dessous décalé d'une demi-lame.
-      let taille = CGSize(width: 512, height: 167)
+      /*
+        UN PARQUET DE PHOTO — images de référence du patron (30/12/2026) : des lames
+        de longueurs mêlées, jamais deux du même ton, un veinage qui se devine. L'image
+        couvre 2,60 m sur 1,30 : la répétition ne se voit plus. Le tirage est fixe :
+        le même parquet à chaque ouverture.
+      */
+      let taille = CGSize(width: 1536, height: 768)
       return UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
         let c = ctx.cgContext
-        let lame = taille.height / 2
-        // Trois lames, trois tons — un parquet n'est jamais uni.
-        let tons: [(CGRect, CGFloat)] = [
-          (CGRect(x: 0, y: 0, width: taille.width, height: lame), 0.05),
-          (CGRect(x: 0, y: lame, width: taille.width / 2, height: lame), -0.03),
-          (CGRect(x: taille.width / 2, y: lame, width: taille.width / 2, height: lame), 0.01),
-        ]
-        for (zone, ton) in tons {
-          let fond = ton >= 0
-            ? melange(teinte, .white, ton)
-            : melange(teinte, .black, -ton)
-          c.setFillColor(fond.cgColor)
-          c.fill(zone)
-        }
-        /*
-          LE FIL DU BOIS — relevé du patron : « de vraies textures ». Un
-          parquet uni, à trois aplats, signait le dessin. Chaque lame reçoit
-          son veinage : des fils sinueux le long de la lame, plus sombres ou
-          plus clairs d'un rien, serrés par endroits, et de loin en loin un
-          nœud. Le tirage est fixe : le même parquet à chaque visite.
-        */
-        let avecVeinage = choix.veinage
         var graine: UInt64 = 0x51_7CC1_B727_220A
         func hasard() -> CGFloat {
           graine = graine &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
           return CGFloat((graine >> 33) & 0xFF_FFFF) / CGFloat(0xFF_FFFF)
         }
-        let fonce = melange(teinte, UIColor(red: 0.25, green: 0.15, blue: 0.08, alpha: 1), 0.55)
-        let clair = melange(teinte, .white, 0.35)
-        for (zone, _) in tons where avecVeinage {
-          c.saveGState()
-          c.clip(to: zone)
-          for k in 0..<34 {
-            let y0 = zone.minY + hasard() * zone.height
-            let amplitude = 0.6 + hasard() * 2.4
-            let periode = 50 + hasard() * 120
-            let phase = hasard() * 6.28
-            let sombre = hasard() < 0.7
-            c.setStrokeColor((sombre ? fonce : clair).withAlphaComponent(0.08 + hasard() * 0.14).cgColor)
-            c.setLineWidth(0.5 + hasard() * 1.6)
-            c.beginPath()
-            var x = zone.minX
-            while x <= zone.maxX + 8 {
-              let y = y0 + CGFloat(sin(Double(x / periode) + Double(phase) + Double(k) * 0.3)) * amplitude
-              if x == zone.minX { c.move(to: CGPoint(x: x, y: y)) } else { c.addLine(to: CGPoint(x: x, y: y)) }
-              x += 8
+        let brun = UIColor(red: 0.25, green: 0.15, blue: 0.08, alpha: 1)
+        let miel = UIColor(red: 0.86, green: 0.62, blue: 0.38, alpha: 1)
+        let rangs = 8
+        let lame = taille.height / CGFloat(rangs)
+        for r in 0..<rangs {
+          let y = CGFloat(r) * lame
+          // Quatre lames par rang, de largeurs tirées au sort, qui bouclent d'un bord à l'autre.
+          var longueurs: [CGFloat] = (0..<4).map { _ in 0.7 + hasard() * 0.8 }
+          let somme = longueurs.reduce(0, +)
+          longueurs = longueurs.map { $0 / somme * taille.width }
+          var x = -hasard() * taille.width * 0.4
+          for longueur in longueurs {
+            let ton = (hasard() - 0.5) * 0.17
+            let chaud = hasard() * 0.10
+            let base = melange(teinte, miel, chaud)
+            let fond = ton >= 0 ? melange(base, .white, ton) : melange(base, brun, -ton * 1.6)
+            var fils: [FilDeBois] = []
+            if choix.veinage {
+              for _ in 0..<16 {
+                let haut: CGFloat = hasard() * lame
+                let creux: CGFloat = 1 + hasard() * 5
+                let onde: CGFloat = 90 + hasard() * 180
+                let phase: CGFloat = hasard() * 6.28
+                let sombre: Bool = hasard() < 0.72
+                let force: CGFloat = 0.05 + hasard() * 0.12
+                let trait: CGFloat = 0.5 + hasard() * 1.6
+                fils.append(FilDeBois(
+                  haut: haut, creux: creux, onde: onde, phase: phase,
+                  sombre: sombre, force: force, trait: trait))
+              }
             }
-            c.strokePath()
-          }
-          // Un nœud, une lame sur deux.
-          if hasard() < 0.5 {
-            let cx = zone.minX + 40 + hasard() * (zone.width - 80)
-            let cy = zone.minY + zone.height * (0.3 + hasard() * 0.4)
-            for anneau in 0..<4 {
-              let r = CGFloat(anneau) * 2.2 + 2.5
-              c.setStrokeColor(fonce.withAlphaComponent(0.22 - CGFloat(anneau) * 0.04).cgColor)
-              c.setLineWidth(1)
-              c.strokeEllipse(in: CGRect(x: cx - r * 2.2, y: cy - r, width: r * 4.4, height: r * 2))
+            // Deux fois : la lame qui sort à gauche rentre à droite.
+            for decalage in [CGFloat(0), taille.width] {
+              let zone = CGRect(x: x + decalage, y: y, width: longueur, height: lame)
+              guard zone.maxX > 0, zone.minX < taille.width else { continue }
+              c.saveGState()
+              c.clip(to: zone)
+              c.setFillColor(fond.cgColor)
+              c.fill(zone)
+              for f in fils {
+                let couleur = f.sombre ? melange(teinte, brun, 0.55) : melange(teinte, .white, 0.4)
+                c.setStrokeColor(couleur.withAlphaComponent(f.force).cgColor)
+                c.setLineWidth(f.trait)
+                c.beginPath()
+                var pas: CGFloat = 0
+                while pas <= longueur + 12 {
+                  let angle = Double(pas / f.onde + f.phase)
+                  let ecart: CGFloat = CGFloat(sin(angle)) * f.creux
+                  let q = CGPoint(x: zone.minX + pas, y: y + f.haut + ecart)
+                  if pas == 0 { c.move(to: q) } else { c.addLine(to: q) }
+                  pas += 12
+                }
+                c.strokePath()
+              }
+              c.setFillColor(brun.withAlphaComponent(0.42).cgColor)
+              c.fill(CGRect(x: zone.minX, y: y, width: 2, height: lame))
+              c.restoreGState()
             }
+            x += longueur
           }
-          c.restoreGState()
+          c.setFillColor(brun.withAlphaComponent(0.36).cgColor)
+          c.fill(CGRect(x: 0, y: y, width: taille.width, height: 2))
         }
-        c.setStrokeColor(joint.cgColor)
-        c.setLineWidth(2)
-        // Les rangs : en haut de la tuile (qui se répète) et entre les deux.
-        c.move(to: CGPoint(x: 0, y: 1)); c.addLine(to: CGPoint(x: taille.width, y: 1))
-        c.move(to: CGPoint(x: 0, y: lame)); c.addLine(to: CGPoint(x: taille.width, y: lame))
-        // Les abouts : au bord pour le rang du haut, au milieu pour celui du bas.
-        c.move(to: CGPoint(x: 1, y: 0)); c.addLine(to: CGPoint(x: 1, y: lame))
-        c.move(to: CGPoint(x: taille.width / 2, y: lame))
-        c.addLine(to: CGPoint(x: taille.width / 2, y: taille.height))
-        c.strokePath()
       }
     }
     if matiere == 2 {
@@ -1854,6 +2002,87 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
     }
     return nil
+  }
+
+  /**
+   LA MAISON EST POSÉE, ELLE NE FLOTTE PLUS — une ombre douce tout autour, comme
+   sur une photo de maquette. Dessinée une fois, à plat, d'après les sols : une
+   ombre serrée au pied des murs, une plus large qui se perd.
+   */
+  private static func noeudDeLaPose(_ v: [Float]) -> SCNNode? {
+    var tris: [[CGPoint]] = []
+    var x0 = CGFloat.infinity, z0 = CGFloat.infinity, x1 = -CGFloat.infinity, z1 = -CGFloat.infinity
+    var y: Float = 0
+    var i = 0
+    while i + 6 <= v.count {
+      let n = entier(v[i + 5])
+      i += 6
+      guard n > 0, i + n * 9 <= v.count else { break }
+      for t in 0..<n {
+        let pts: [CGPoint] = (0..<3).map { k in
+          CGPoint(x: CGFloat(v[i + t * 9 + k * 3]), y: CGFloat(v[i + t * 9 + k * 3 + 2]))
+        }
+        guard pts.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { continue }
+        for p in pts {
+          x0 = min(x0, p.x); x1 = max(x1, p.x); z0 = min(z0, p.y); z1 = max(z1, p.y)
+        }
+        y = v[i + t * 9 + 1]
+        tris.append(pts)
+      }
+      i += n * 9
+    }
+    guard !tris.isEmpty, x1 - x0 < 300, z1 - z0 < 300, y.isFinite else { return nil }
+    let marge: CGFloat = 2.6
+    let l = x1 - x0 + 2 * marge, h = z1 - z0 + 2 * marge
+    let k = 768 / max(l, h)
+    let taille = CGSize(width: max(1, (l * k).rounded()), height: max(1, (h * k).rounded()))
+    let format = UIGraphicsImageRendererFormat.default()
+    format.scale = 1
+    format.opaque = false
+    let empreinte = UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
+      let c = ctx.cgContext
+      let brun = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1).cgColor
+      c.setFillColor(brun)
+      c.setStrokeColor(brun)
+      // Le trait déborde des sols jusqu'au nu extérieur des murs.
+      c.setLineWidth(0.36 * k)
+      c.setLineJoin(.round)
+      for t in tris {
+        c.beginPath()
+        for (rang, p) in t.enumerated() {
+          let q = CGPoint(x: (p.x - x0 + marge) * k, y: (p.y - z0 + marge) * k)
+          if rang == 0 { c.move(to: q) } else { c.addLine(to: q) }
+        }
+        c.closePath()
+        c.drawPath(using: .fillStroke)
+      }
+    }
+    guard let nette = CIImage(image: empreinte) else { return nil }
+    let peintre = CIContext(options: nil)
+    let cadre = CGRect(origin: .zero, size: taille)
+    func floue(_ metres: CGFloat) -> UIImage? {
+      let f = nette.applyingGaussianBlur(sigma: Double(metres * k))
+      return peintre.createCGImage(f, from: cadre).map { UIImage(cgImage: $0) }
+    }
+    guard let serree = floue(0.14), let large = floue(0.7) else { return nil }
+    let image = UIGraphicsImageRenderer(size: taille, format: format).image { _ in
+      large.draw(in: cadre, blendMode: .normal, alpha: 0.30)
+      serree.draw(in: cadre, blendMode: .normal, alpha: 0.34)
+    }
+    let plan = SCNPlane(width: l, height: h)
+    let m = SCNMaterial()
+    m.lightingModel = .constant
+    m.diffuse.contents = image
+    m.blendMode = .alpha
+    m.writesToDepthBuffer = false
+    plan.materials = [m]
+    let n = SCNNode(geometry: plan)
+    n.name = NOEUD_POSE
+    n.eulerAngles = SCNVector3(x: -Float.pi / 2, y: 0, z: 0)
+    n.position = SCNVector3(x: Float((x0 + x1) / 2), y: y - 0.03, z: Float((z0 + z1) / 2))
+    n.renderingOrder = -5
+    n.castsShadow = false
+    return n
   }
 
   private static func noeudsDesSols(_ v: [Float], choix: Rendu) -> [SCNNode] {
@@ -1917,7 +2146,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         m.diffuse.contents = teinte
       }
       g.materials = [m]
-      out.append(SCNNode(geometry: g))
+      let noeud = SCNNode(geometry: g)
+      // Un sol reçoit les ombres, il n'en porte pas.
+      noeud.castsShadow = false
+      out.append(noeud)
     }
     return out
   }

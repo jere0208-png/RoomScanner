@@ -263,13 +263,12 @@ describe('le plan 3D : murs vraiment blancs, arêtes légères', () => {
   });
 
   it('les flancs de la maquette ont leur clarté : un blanc pur ressort au-dessus de 245', () => {
-    expect(visite).toMatch(/static let CLARTE_MAQUETTE: CGFloat = 0\.22/);
+    expect(visite).toMatch(/static let CLARTE_MAQUETTE: CGFloat = 0\.12/);
     expect(visite).toMatch(/clarteFlancs \* \(1\.0 - abs\(normaleMonde\.y\)\)/);
     expect(visite).toMatch(/modePose == true \? Self\.CLARTE_MAQUETTE : 0/);
-    // Le gris mesuré sur capture (220 pour un blanc), plus 22 % de la teinte, en lumière linéaire.
-    const lineaire = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    // Un mur au jour : l'ambiance (0,56), sa part de soleil et de ciel (0,26), et sa clarté.
     const ecran = (l: number) => (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
-    expect(Math.min(1, ecran(lineaire(220 / 255) + 0.22)) * 255).toBeGreaterThan(245);
+    expect(Math.min(1, ecran(0.56 + 0.26 + 0.12)) * 255).toBeGreaterThan(245);
     // Et le blanc pur est au nuancier des murs.
     expect(PEINTURES.some((p) => p.hex === '#FFFFFF')).toBe(true);
   });
