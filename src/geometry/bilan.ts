@@ -108,9 +108,10 @@ const BAREME: Record<
     sur: 55,
     libelle: 'Pièces refermées',
     // Le scan est fini quand on lit cette phrase : elle nomme le bouton qui
-    // le reprend, au lieu de dire « avant de terminer ».
+    // le reprend, au lieu de dire « avant de terminer ». Ses espaces ne
+    // se coupent pas : « Scanner » commençait la ligne sans son guillemet.
     conseil:
-      'Une pièce n’est pas fermée : reprenez-la avec « Scanner une autre pièce », en longeant tous ses murs.',
+      'Une pièce n’est pas fermée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0» en longeant tous ses murs.',
   },
   precision: {
     sur: 35,

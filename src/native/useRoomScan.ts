@@ -211,9 +211,58 @@ export interface Totaux {
   surface: number;
 }
 
-function totauxDuNiveau(st: EtatDuScan, n: number): Totaux {
-  const b = bilanDuReleve(jeuDuNiveau(st, n));
-  return b ? { pieces: b.pieces, surface: b.surfaceAuDixieme ?? b.surface } : { pieces: 0, surface: 0 };
+/** Les mêmes, avec de quoi dire si la pièce scannée est vraiment venue. */
+interface TotauxDuNiveau extends Totaux {
+  fermees: number;
+  /** Mètres de murs, tous bouts comptés. */
+  longueur: number;
+}
+
+function totauxDuNiveau(st: EtatDuScan, n: number): TotauxDuNiveau {
+  const jeu = jeuDuNiveau(st, n);
+  const b = bilanDuReleve(jeu);
+  if (!b) return { pieces: 0, surface: 0, fermees: 0, longueur: 0 };
+  const longueur = jeu.walls
+    .filter((w) => w.type === 'wall')
+    .reduce((t, w) => t + Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z), 0);
+  return { pieces: b.pieces, surface: b.surfaceAuDixieme ?? b.surface, fermees: b.fermees ?? 0, longueur };
+}
+
+/**
+ * LA PIÈCE SCANNÉE N'EST PAS AU PLAN — tour 5, testeur scan : la cuisine
+ * reprise avec un mur manqué s'annonçait « Relevé complété, Excellent »,
+ * alors qu'elle n'avait ni nom ni surface ; pire, un passage pouvait défaire
+ * une pièce déjà fermée sans un mot.
+ *
+ * Reprendre la MÊME pièce n'est pas un raté : il faut des murs en plus, sans
+ * pièce ni surface en plus. Et le mur aperçu par une porte ne compte pas.
+ */
+function passageRate(
+  avant: TotauxDuNiveau,
+  apres: TotauxDuNiveau,
+  vuParLaPorte: boolean,
+): { titre: string; phrase: string } | null {
+  const perdues = avant.fermees - apres.fermees;
+  if (perdues > 0) {
+    return perdues > 1
+      ? {
+          titre: `${perdues} pièces de moins`,
+          phrase: `Le plan a ${perdues} pièces de moins qu’avant\u00a0: pour les retrouver, touchez Édition, puis Annuler.`,
+        }
+      : {
+          titre: 'Une pièce de moins',
+          phrase: 'Le plan a une pièce de moins qu’avant\u00a0: pour la retrouver, touchez Édition, puis Annuler.',
+        };
+  }
+  // La pièce restée ouverte qui se ferme enfin ne fait pas monter le compte : c'est un succès.
+  const gagne =
+    perdues < 0 || apres.pieces > avant.pieces || apres.surface - avant.surface >= 1;
+  if (gagne || vuParLaPorte || apres.longueur - avant.longueur < 1.5) return null;
+  return {
+    titre: 'Pièce non ajoutée',
+    phrase:
+      'La pièce n’a pas été ajoutée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0» en longeant tous ses murs.',
+  };
 }
 
 const enM2 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
@@ -251,6 +300,35 @@ function ligneDuLogement(st: EtatDuScan): string | undefined {
   return (
     `Tout le logement : ${niveaux} niveaux · ${tout.pieces} pièce${tout.pieces > 1 ? 's' : ''} · ` +
     `${enM2(tout.surfaceAuDixieme ?? tout.surface)} m² au sol`
+  );
+}
+
+/**
+ * « RECALCULER LES PIÈCES » RÉPOND — tour 5, testeur scan : devant une pièce
+ * sans nom ni surface, c'est le bouton qu'on essaie ; il vibrait, et rien
+ * d'autre. Quand rien ne change, il dit maintenant ce qu'il a trouvé, et ce
+ * qui manque pour fermer la pièce restée ouverte.
+ */
+export function recalculerLesPieces(): void {
+  const lire = () => {
+    const st = useScanStore.getState();
+    return jeuDuNiveau(st, st.niveauCourant);
+  };
+  const signature = () => JSON.stringify(lire().rooms.map((r) => [r.id, r.name, r.wallIds]));
+  const avant = signature();
+  useScanStore.getState().redetectRooms();
+  const b = bilanDuReleve(lire());
+  const n = b?.fermees ?? 0;
+  const trouvees = `${n} pièce${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`;
+  astuce(
+    n === 0
+      ? 'Aucune pièce fermée\u00a0: ajoutez le mur qui manque.'
+      : b?.manque || n < (b?.pieces ?? 0)
+        ? `${trouvees}, une autre n’est pas fermée\u00a0: ajoutez le mur qui manque.`
+        : signature() === avant
+          ? `${trouvees}, rien n’a changé.`
+          : `${trouvees}.`,
+    { icone: 'rooms', famille: 'recalcul' },
   );
 }
 
@@ -359,7 +437,7 @@ function cEstLePremierPlan(plansAvant: number): boolean {
 function montrerLeBilan(scene: {
   etage: number | null;
   complement: boolean;
-  avant: Totaux | null;
+  avant: TotauxDuNiveau | null;
   premier: boolean;
   depense: string | null;
   porte: string | null;
@@ -371,17 +449,20 @@ function montrerLeBilan(scene: {
   let titre: string | undefined;
   let apport: string | undefined;
   let logement: string | undefined;
+  let rate: ReturnType<typeof passageRate> = null;
   if (scene.etage !== null) {
     base = bilanDuReleve({ ...jeuDuNiveau(st, scene.etage), vuParLaPorte });
     titre = `${nomDuNiveau(scene.etage)} relevé`;
     logement = ligneDuLogement(st);
   } else if (scene.complement) {
     const n = st.niveauCourant;
-    base = bilanDuReleve({ ...jeuDuNiveau(st, n), vuParLaPorte });
     const apres = totauxDuNiveau(st, n);
+    rate = scene.avant ? passageRate(scene.avant, apres, vuParLaPorte) : null;
+    // On SAIT qu'il manque une pièce : la note et le mot le disent aussi.
+    base = bilanDuReleve({ ...jeuDuNiveau(st, n), vuParLaPorte, manque: !!rate });
     const gagne = scene.avant ? apres.pieces - scene.avant.pieces : 0;
     // « Pièce ajoutée » seulement si le compte a VRAIMENT monté.
-    titre = gagne > 1 ? 'Pièces ajoutées' : gagne === 1 ? 'Pièce ajoutée' : 'Relevé complété';
+    titre = rate ? rate.titre : gagne > 1 ? 'Pièces ajoutées' : gagne === 1 ? 'Pièce ajoutée' : 'Relevé complété';
     apport = scene.avant ? apportDuPassage(scene.avant, apres) : undefined;
     logement = ligneDuLogement(st);
   } else {
@@ -403,6 +484,8 @@ function montrerLeBilan(scene: {
       ...(scene.depense ? { noteEnergie: scene.depense } : {}),
       // La pièce où l'on est entré, et qui manque, passe avant celle qu'on a seulement aperçue.
       ...(scene.porte && !base.manque ? { conseilPrioritaire: scene.porte } : {}),
+      // La phrase du passage est plus précise que celle du barème, sur le même critère.
+      ...(rate ? { conseil: rate.phrase } : {}),
     };
     useBilanStore.getState().montrer(bilan);
     return true;
