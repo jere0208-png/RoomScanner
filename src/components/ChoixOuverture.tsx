@@ -173,7 +173,7 @@ export function ChoixOuverture({
           );
         })}
       </ScrollView>
-      <ScrollView style={{ maxHeight: height * 0.56 }} contentContainerStyle={s.liste} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ maxHeight: height * 0.56 }} contentContainerStyle={s.liste}>
         {montrees.map((x) => (
           <View key={x.famille}>
             {famille === null && <Text style={s.section}>{x.titre}</Text>}

@@ -21,6 +21,8 @@
  * QUATRE AU PLUS. Au-delà, on relit la liste au lieu de reconnaître sa cote,
  * et la rangée déborde de l'écran d'un téléphone.
  */
+import { ficheDe, type CleModele } from '../geometry/modelesOuvertures';
+
 export type Nature = 'door' | 'window' | 'opening';
 
 /**
@@ -35,6 +37,22 @@ export function largeursCourantes(n: Nature): number[] {
   if (n === 'door') return [0.63, 0.73, 0.83, 0.93];
   if (n === 'window') return [0.6, 0.8, 1, 1.2];
   return [0.9, 1.2, 1.4, 1.8];
+}
+
+/**
+ * Les largeurs d'un MODÈLE du catalogue : une porte double proposait 63, 73,
+ * 83 et 93 — les largeurs d'un seul vantail.
+ */
+export function largeursDuModele(cle: CleModele): number[] {
+  if (cle === 'double') return [1.26, 1.46, 1.66];
+  if (cle === 'entree') return [0.8, 0.9, 1];
+  if (cle === 'hublot') return [0.4, 0.5, 0.6, 0.8];
+  if (cle === 'portefenetre') return [0.8, 1.2, 1.4, 1.6];
+  if (cle === 'baie2') return [1.8, 2.1, 2.4, 3];
+  if (cle === 'baie3') return [2.7, 3, 3.6];
+  if (cle === 'placard') return [1.2, 1.5, 1.8, 2.4];
+  if (cle === 'garage') return [2.4, 2.5, 3, 5];
+  return largeursCourantes(ficheDe(cle).type);
 }
 
 /**

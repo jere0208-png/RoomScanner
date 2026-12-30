@@ -35,12 +35,13 @@ import {
   type SaisieMurNeuf,
   type WallSeg,
 } from '../geometry/floorplan';
-import { estRond } from '../geometry/modelesOuvertures';
+import { ficheDe, estRond, modeleDe } from '../geometry/modelesOuvertures';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import {
   ALLEGES_COURANTES,
   hauteursCourantes,
   largeursCourantes,
+  largeursDuModele,
   type Nature,
 } from '../ui/cotesCourantes';
 import { lireCentimetres } from '../ui/saisieCote';
@@ -639,6 +640,7 @@ export function OuvertureSheet({
   const l = lireCm(largeur);
   // Un hublot n'a qu'une cote : son diamètre.
   const rond = !!ouverture && estRond(ouverture);
+  const modele = ouverture ? modeleDe(ouverture, sol) : null;
   const h = rond ? l : lireCm(hauteur);
   const al = porte ? 0 : lireCote(allege);
   const d = lireCote(depuis);
@@ -717,8 +719,8 @@ export function OuvertureSheet({
       onClose={onClose}
       entete={
         <EnTeteFenetre
-          titre={rond ? 'Cotes du hublot' : porte ? 'Cotes de la porte' : nature === 'window' ? 'Cotes de la fenêtre' : 'Cotes de la baie'}
-          sousTitre="Au mètre, d’une face à l’autre."
+          titre={modele ? ficheDe(modele).nomLong : 'Ses cotes'}
+          sousTitre="Ses cotes, au mètre, d’une face à l’autre."
         />
       }
       onClosed={() => {
@@ -726,7 +728,7 @@ export function OuvertureSheet({
         attente.current = null;
         suite?.();
       }}>
-      {champ(rond ? 'Diamètre' : 'Largeur', largeur, setLargeur, 'champ-largeur', rond ? [0.4, 0.5, 0.6, 0.8] : largeursCourantes(nature))}
+      {champ(rond ? 'Diamètre' : 'Largeur', largeur, setLargeur, 'champ-largeur', modele ? largeursDuModele(modele) : largeursCourantes(nature))}
       {!rond && champ('Hauteur', hauteur, setHauteur, 'champ-hauteur', hauteursCourantes(nature))}
       {!porte && champ('Bas (allège)', allege, setAllege, 'champ-allege', ALLEGES_COURANTES)}
 

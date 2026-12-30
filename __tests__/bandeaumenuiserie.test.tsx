@@ -141,7 +141,7 @@ describe('les gestes d’une porte', () => {
       'Largeur',
       'Hauteur',
       'Position sur le mur',
-      'Nature',
+      'Modèle',
       'Charnière',
       'Sens d’ouverture',
       'Retirer',
@@ -181,7 +181,7 @@ describe('les gestes d’une baie libre', () => {
     const vus = boutons(choisir('opening'));
     expect(vus).toContain('Largeur');
     expect(vus).toContain('Position sur le mur');
-    expect(vus).toContain('Nature');
+    expect(vus).toContain('Modèle');
     /*
       ELLE GARDE SON ALLEGE. Une baie libre n'est pas forcement au sol : un
       passe-plat, une baie de comptoir, une trémie de cuisine ouverte se
@@ -197,27 +197,30 @@ describe('les gestes d’une baie libre', () => {
 });
 
 describe('la nature se change avec les memes vignettes qu’a la pose', () => {
-  it('« Nature » ouvre la feuille imagee', () => {
+  it('« Modèle » ouvre la feuille imagee', () => {
     const t = choisir('door');
-    toucher(t, 'Nature');
+    toucher(t, 'Modèle');
     act(() => {
       jest.advanceTimersByTime(400);
     });
-    // Les trois vignettes de la feuille de pose, avec leurs cotes.
+    // Les vignettes de la feuille de pose, avec leurs cotes.
     const vus = boutons(t);
     expect(vus.some((b) => b.startsWith('Porte'))).toBe(true);
     expect(vus.some((b) => b.startsWith('Fenêtre'))).toBe(true);
-    expect(vus.some((b) => b.startsWith('Baie libre'))).toBe(true);
+    expect(vus.some((b) => b.startsWith('Passage libre'))).toBe(true);
   });
 
   it('et la change vraiment', () => {
     const t = choisir('door');
-    toucher(t, 'Nature');
+    toucher(t, 'Modèle');
     act(() => {
       jest.advanceTimersByTime(400);
     });
     const fenetre = boutons(t).find((b) => b.startsWith('Fenêtre'))!;
     toucher(t, fenetre);
+    // Choisir ne change rien encore : on valide.
+    expect(useScanStore.getState().openings[0].type).toBe('door');
+    toucher(t, boutons(t).find((b) => b.startsWith('Changer'))!);
     act(() => {
       jest.advanceTimersByTime(400);
     });

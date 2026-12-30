@@ -12,8 +12,11 @@
  * de trous entre-temps.
  *
  * Ce banc suit le parcours ENTIER, depuis l'ecran : on touche « Ouvrir »,
- * la feuille de choix s'ouvre, on touche « Porte », et c'est une porte aux
- * cotes d'une porte qui se pose sur le mur vise.
+ * la feuille de choix s'ouvre, on touche « Porte », on VALIDE, et c'est une
+ * porte aux cotes d'une porte qui se pose sur le mur vise.
+ *
+ * Demande du patron (30/12/2026) : quinze modeles en vignettes ; toucher choisit
+ * et anime, « Ajouter » pose vraiment.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -25,6 +28,7 @@ import React from 'react';
 import { Pressable } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ChoixOuverture } from '../src/components/ChoixOuverture';
+import { CATALOGUE, modeleDe, type CleModele } from '../src/geometry/modelesOuvertures';
 import { COTES_MENUISERIE, useScanStore } from '../src/store/scanStore';
 
 beforeAll(() => jest.useFakeTimers());
@@ -64,7 +68,7 @@ const choix = (t: TestRenderer.ReactTestRenderer) =>
 const Cadre = ({
   onChoisir,
 }: {
-  onChoisir: (n: 'door' | 'window' | 'opening') => void;
+  onChoisir: (n: CleModele) => void;
 }) => {
   const [ouverte, setOuverte] = React.useState(true);
   return (
@@ -76,7 +80,7 @@ const Cadre = ({
   );
 };
 
-const monter = (onChoisir: (n: 'door' | 'window' | 'opening') => void) => {
+const monter = (onChoisir: (n: CleModele) => void) => {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
     t = TestRenderer.create(<Cadre onChoisir={onChoisir} />);
@@ -85,37 +89,36 @@ const monter = (onChoisir: (n: 'door' | 'window' | 'opening') => void) => {
 };
 
 describe('la feuille « qu’est-ce qu’on perce ? »', () => {
-  it('offre les trois natures, chacune avec sa cote', () => {
+  it('offre les quinze modeles, chacun avec sa cote', () => {
     const t = monter(() => {});
     const mots = choix(t).map((c) => c.accessibilityLabel);
-    expect(mots).toHaveLength(3);
-    expect(mots.join(' | ')).toMatch(/Porte/);
-    expect(mots.join(' | ')).toMatch(/Fenêtre/);
-    expect(mots.join(' | ')).toMatch(/Baie libre/);
+    for (const m of CATALOGUE) expect(mots.some((x) => x.startsWith(m.nomLong))).toBe(true);
     // La cote de depart est DITE, pas seulement dessinee : elle sera posee
-    // telle quelle, et c'est ce qu'on corrige ensuite au bandeau.
-    expect(mots.find((m) => m.startsWith('Porte'))).toContain('83');
-    expect(mots.find((m) => m.startsWith('Fenêtre'))).toContain('bas à 95 du sol');
+    // telle quelle, et c'est ce qu'on corrige ensuite.
+    expect(mots.find((m) => m.startsWith('Porte,'))).toContain('83');
     act(() => t.unmount());
   });
 
-  it.each([
-    ['Porte', 'door'],
-    ['Fenêtre', 'window'],
-    ['Baie libre', 'opening'],
-  ])('rend « %s » a l’ecran, une fois la feuille partie', (mot, nature) => {
-    const vus: string[] = [];
-    const t = monter((n) => vus.push(n));
-    const c = choix(t).find((x) => x.accessibilityLabel.startsWith(mot))!;
-    act(() => c.onPress());
-    // Le choix voyage APRES la fermeture (iOS ne presente qu'une fenetre
-    // modale a la fois) : on laisse la descente se jouer.
-    act(() => {
-      jest.advanceTimersByTime(400);
-    });
-    expect(vus).toEqual([nature]);
-    act(() => t.unmount());
-  });
+  it.each(CATALOGUE.map((m) => [m.nomLong, m.cle] as const))(
+    'choisit « %s » au toucher, ne la rend qu’une fois validee',
+    (mot, cle) => {
+      const vus: string[] = [];
+      const t = monter((n) => vus.push(n));
+      act(() => choix(t).find((x) => x.accessibilityLabel.startsWith(`${mot},`))!.onPress());
+      act(() => {
+        jest.advanceTimersByTime(1500);
+      });
+      expect(vus).toEqual([]);
+      act(() => choix(t).find((x) => x.accessibilityLabel.startsWith('Ajouter'))!.onPress());
+      // Le choix voyage APRES la fermeture (iOS ne presente qu'une fenetre
+      // modale a la fois) : on laisse la descente se jouer.
+      act(() => {
+        jest.advanceTimersByTime(400);
+      });
+      expect(vus).toEqual([cle]);
+      act(() => t.unmount());
+    },
+  );
 
   /*
     LE CONTROLE EN SENS INVERSE : sans lui, une feuille qui appellerait
@@ -169,13 +172,15 @@ describe('les cotes posees', () => {
       openings: [],
     });
     const t = monter((n) => useScanStore.getState().addOpening('m1', n));
-    const porte = choix(t).find((c) => c.accessibilityLabel.startsWith('Porte'))!;
+    const porte = choix(t).find((c) => c.accessibilityLabel.startsWith('Porte,'))!;
     act(() => porte.onPress());
+    act(() => choix(t).find((c) => c.accessibilityLabel.startsWith('Ajouter'))!.onPress());
     act(() => {
       jest.advanceTimersByTime(400);
     });
     const o = useScanStore.getState().openings[0];
     expect(o.type).toBe('door');
+    expect(modeleDe(o, 0)).toBe('porte');
     expect(Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z)).toBeCloseTo(0.83, 2);
     act(() => t.unmount());
   });
