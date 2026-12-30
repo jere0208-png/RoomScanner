@@ -92,7 +92,12 @@ import { CalqueTrace } from './CalqueTrace';
 import { estVerrouille } from '../geometry/alignement';
 
 /** De l'axe des murs au bord de l'écran : les cotes de façade, puis la cote totale, y tiennent. */
-const MARGE_DU_PLAN = 50;
+const MARGE_DU_PLAN = 46;
+/**
+ * Quatre points de plus pour un logement courant : la cote totale touchait
+ * presque le bord. Un très grand plan garde toute la largeur, ses noms la valent.
+ */
+const margeDuPlan = (b: { minX: number; maxX: number }): number => MARGE_DU_PLAN + (b.maxX - b.minX > 15 ? 0 : 4);
 
 /** L'ordre du dessin des meubles : le tapis au sol, le caisson au plafond. */
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
@@ -298,7 +303,7 @@ export function margesSousLaConsigne(
   const avec = { haut: marges.haut + consigne, bas: marges.bas };
   // Trop bas pour tout loger : `bandeDuPlan` oublierait les marges.
   if (toile.h - avec.haut - avec.bas < toile.h * 0.5) return marges;
-  const m = makeMapping(emprise, toile.w, toile.h - marges.haut - marges.bas, MARGE_DU_PLAN, plafondDEchelle);
+  const m = makeMapping(emprise, toile.w, toile.h - marges.haut - marges.bas, margeDuPlan(emprise), plafondDEchelle);
   // Vingt points au-dessus du mur : sa cote.
   const hautDuPlan = m.toPx({ x: emprise.minX, z: emprise.minZ }).y + marges.haut - 20;
   return hautDuPlan < avec.haut ? avec : marges;
@@ -2078,7 +2083,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const cadrageNeuf = useMemo(() => {
     if (layout.w === 0 || layout.h === 0) return null;
     const { haut, utile } = bandeDuPlan(layout.h, marges);
-    const cadrer = (murs: WallSeg[]) => makeMapping(bounds(murs), layout.w, utile, MARGE_DU_PLAN, plafondDEchelle);
+    const cadrer = (murs: WallSeg[]) => makeMapping(bounds(murs), layout.w, utile, margeDuPlan(bounds(murs)), plafondDEchelle);
     let m = cadrer([...walls, ...(filigrane ?? [])]);
     // Un tracé repris d'un brouillon, dessiné en vue large : ses coins, sortis
     // de l'écran, ne se retrouvaient pas. On recule jusqu'à les voir tous.
@@ -3098,16 +3103,19 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       });
     }
     /*
-      UN SEUL CORPS PAR PLAN — contrôle du 30/12 : le séjour, la plus grande
-      pièce, s'écrivait plus petit que la chambre. Dès qu'un nom se resserre,
-      les autres le suivent d'un cran.
+      UNE PETITE PIÈCE NE S'ÉCRIT PAS PLUS GROS QU'UNE GRANDE — contrôle du
+      30/12 : le séjour, resserré par ses meubles, s'écrivait plus petit que la
+      chambre. Du plus vaste au plus petit, le corps ne remonte jamais.
     */
-    if ([...out.values()].some((e) => e.echelle < 1) && RESSERRES.includes(0.85)) {
-      for (const [id, e] of out) {
-        if (e.echelle <= 0.85) continue;
-        const r = 0.85 / e.echelle;
-        out.set(id, { ...e, echelle: 0.85, wpx: e.wpx * r, hpx: e.hpx * r });
+    let plafond = 1;
+    for (const part of [...parts].sort((p, q) => (q.surface?.area ?? 0) - (p.surface?.area ?? 0))) {
+      const e = out.get(part.roomId);
+      if (!e || e.rappel) continue;
+      if (e.echelle > plafond) {
+        const r = plafond / e.echelle;
+        out.set(part.roomId, { ...e, echelle: plafond, wpx: e.wpx * r, hpx: e.hpx * r });
       }
+      plafond = Math.max(0.85, Math.min(plafond, e.echelle));
     }
     return out;
   }, [

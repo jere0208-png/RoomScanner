@@ -19,6 +19,8 @@ import { ScrollView, View } from 'react-native';
 import { G } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { DecorSheet } from '../src/components/DecorSheet';
+import { ActionSheet, PromptSheet, type ActionData } from '../src/components/Sheet';
+import { hauteurDeLaPiece, roomParts } from '../src/geometry/floorplan';
 import { Exploration } from '../src/components/Exploration';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { Iso3DView } from '../src/components/Iso3DView';
@@ -174,13 +176,15 @@ describe('le menu d’une pièce règle CETTE pièce (contrôle du 30/12)', () =
   /** L'action du menu ouvert, par son libellé. */
   const action = (label: string) =>
     t()
-      .findAll((n) => Array.isArray(n.props.actions))
-      .flatMap((n) => n.props.actions as { label?: string; onPress?: () => void }[])
+      .findAllByType(ActionSheet)
+      .flatMap((n) => (n.props.data as ActionData | null)?.actions ?? [])
       .find((a) => a.label === label);
   const toucherLeNom = (id: string) => act(() => t().findByType(FloorplanEditor).props.onEditRoomName(id));
-  const saisie = () => t().findAll((n) => typeof n.props.onSubmit === 'function' && n.props.title === 'Hauteur sous plafond')[0];
-  const hauteurs = (id: string) =>
-    new Set(useScanStore.getState().walls.filter((w) => (w.roomId ?? null) === id).map((w) => w.height));
+  const saisie = () => (t().findAllByType(PromptSheet).map((n) => n.props.data).find(Boolean) ?? null) as { onSubmit: (v: string) => void } | null;
+  const hauteur = (id: string) => {
+    const { walls, rooms } = useScanStore.getState();
+    return hauteurDeLaPiece(roomParts(walls, rooms).find((p) => p.roomId === id)!);
+  };
 
   it('« Hauteur sous plafond » : au premier appui, puis après avoir choisi une autre pièce', () => {
     act(() => {
@@ -189,12 +193,12 @@ describe('le menu d’une pièce règle CETTE pièce (contrôle du 30/12)', () =
     const [chambre, bureau] = [idDe('Chambre'), idDe('Bureau')];
     toucherLeNom(chambre);
     act(() => action('Hauteur sous plafond')!.onPress!());
-    expect(saisie()).toBeDefined();
-    const avant = hauteurs(chambre);
+    expect(saisie()).not.toBeNull();
+    const avant = hauteur(chambre);
     toucherLeNom(bureau);
     act(() => action('Hauteur sous plafond')!.onPress!());
-    act(() => saisie().props.onSubmit('2,20'));
-    expect(hauteurs(bureau).has(2.2)).toBe(true);
-    expect(hauteurs(chambre)).toEqual(avant);
+    act(() => saisie()!.onSubmit('2,20'));
+    expect(hauteur(bureau)).toBeCloseTo(2.2, 6);
+    expect(hauteur(chambre)).toBe(avant);
   });
 });
