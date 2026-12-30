@@ -364,15 +364,13 @@ export function exigencesDeLaPiece(use: RoomUse, area: number, cuisineOuverte: b
     retirent 8 m² pour la cuisine, comptent le séjour sur le reste, et la
     cuisine garde ses six.
   */
+  const { socles, rj45 } = requirementFor(use, area - PART_DE_LA_CUISINE_OUVERTE);
   return {
     ...base,
-    socles: requirementFor(use, area - PART_DE_LA_CUISINE_OUVERTE).socles + 6,
+    socles: socles + 6,
     surPlan: 4,
-    regle:
-      'Cuisine ouverte sur le séjour : six socles 16 A pour la cuisine, dont ' +
-      'quatre au-dessus du plan de travail, plus ceux du séjour : un par ' +
-      'tranche de 4 m² (sans compter 8 m² de cuisine), cinq au minimum, sept ' +
-      'au-delà de 28 m². Et au moins une prise RJ45.',
+    // Les nombres de CETTE pièce, en deux lignes : le calcul en prenait cinq.
+    regle: `Séjour : ${socles} socles, ${rj45} RJ45. Cuisine ouverte : 6, dont 4 au plan de travail.`,
   };
 }
 
