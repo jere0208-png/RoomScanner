@@ -22,6 +22,7 @@ import {
   Text,
   View,
   Linking,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -50,7 +51,7 @@ import { ICONES } from '../ui/icone';
 import { alerte } from '../ui/alerte';
 import { haptic } from '../ui/haptic';
 import { signaler } from '../ui/panne';
-import { EnTetePage, RondBarre } from '../components/EnTetePage';
+import { EnTetePage, PLAFOND_TITRE, RondBarre } from '../components/EnTetePage';
 import { IconeAccueil, type CleIcone } from '../components/IconeAccueil';
 
 /**
@@ -155,6 +156,7 @@ export function ProfilScreen() {
   const quitterInvite = useAccountStore((st) => st.quitterInvite);
   // L'invité s'appelle par son état, pas par un « Mon compte » qui promet
   // une identité qu'il n'a pas.
+  const grosTexte = useWindowDimensions().fontScale > 1.3;
   const nom = compte?.prenom || compte?.email || 'Invité';
 
   const restaurer = async () => {
@@ -260,7 +262,7 @@ export function ProfilScreen() {
           qu'on a déjà est la faute qui fait douter d'un paiement passé — et
           c'est la première chose qu'on vient vérifier ici après avoir payé.
         */}
-        <View style={s.carteAbo}>
+        <View style={[s.carteAbo, grosTexte && s.carteAboGrosse]}>
           {/* Le rond garde le BLEU de l'app, Pro ou pas — relevé du
               patron. Il passait au vert en Pro : une couleur qui ne sert
               qu'ici, sur un écran qui n'en a pas d'autre, se lit comme une
@@ -270,7 +272,7 @@ export function ProfilScreen() {
               <Path d={SOLAIRES.etoile} fill="#FFFFFF" fillRule="evenodd" />
             </Svg>
           </View>
-          <View style={s.aboTextes}>
+          <View style={[s.aboTextes, grosTexte && s.aboTextesGros]}>
             {/*
               L'ÉTAT D'ABORD, L'OFFRE ENSUITE — revue des découvreurs :
               « Passer en Pro · Gratuit · scans illimités » mêlait le titre
@@ -284,8 +286,8 @@ export function ProfilScreen() {
             <Text style={s.aboSous} numberOfLines={2}>
               {pro
                 ? proVia === 'code'
-                  ? 'Débloqué par code · exports et sauvegarde en ligne'
-                  : 'Abonnement actif · exports et sauvegarde en ligne'
+                  ? 'Débloqué par code'
+                  : 'Abonnement actif'
                 : PHRASE_GRATUIT}
             </Text>
             {/*
@@ -351,7 +353,7 @@ export function ProfilScreen() {
               accessibilityRole="button"
               accessibilityLabel="Voir l’offre Pro"
               testID="bouton-offre"
-              style={({ pressed }) => [compte ? s.boutonAbo : s.boutonAboSecondaire, pressed && s.enfonce]}
+              style={({ pressed }) => [compte ? s.boutonAbo : s.boutonAboSecondaire, grosTexte && s.boutonDessous, pressed && s.enfonce]}
               onPress={ouvrirPaywall}>
               <Text style={compte ? s.boutonAboTexte : s.boutonAboSecondaireTexte}>Voir l’offre</Text>
             </Pressable>
@@ -366,7 +368,7 @@ export function ProfilScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Gérer l’abonnement"
-              style={({ pressed }) => [s.boutonAbo, pressed && s.enfonce]}
+              style={({ pressed }) => [s.boutonAbo, grosTexte && s.boutonDessous, pressed && s.enfonce]}
               onPress={() => {
                 Linking.openURL('https://apps.apple.com/account/subscriptions').catch(() => {});
               }}>
@@ -420,7 +422,7 @@ export function ProfilScreen() {
         {modeElec || pro ? (
           <>
             <Text style={s.section}>Mon entreprise</Text>
-            <Text style={s.sectionDit}>En tête de chaque feuille de vos dossiers, à la place d’EchoPlan.</Text>
+            <Text style={s.sectionDit}>Remplace EchoPlan en tête de vos dossiers.</Text>
             {CHAMPS_ENTREPRISE.map((f) => (
               <Rangee
                 key={f.cle}
@@ -517,7 +519,7 @@ export function ProfilScreen() {
             <Path d={SOLAIRES.couleurs} fill={c.inkSoft} fillRule="evenodd" />
           </Svg>
           <Text style={s.rangeeMot}>Apparence</Text>
-          <Text style={s.rangeeValeur} numberOfLines={1}>
+          <Text style={s.rangeeValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
             {resumeApparence(themePref, accentPref)}
           </Text>
           <View style={apparenceOuverte ? s.chevronOuvert : s.chevronFerme}>
@@ -736,7 +738,7 @@ function Rangee({
       <Text style={s.rangeeMot}>{label}</Text>
       {!!note && <Text style={s.rangeeNote}>{note}</Text>}
       {!!valeur && (
-        <Text style={s.rangeeValeur} numberOfLines={1}>
+        <Text style={s.rangeeValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
           {valeur}
         </Text>
       )}
@@ -837,6 +839,10 @@ const themed = (c: Palette) =>
       justifyContent: 'center',
     },
     aboTextes: { flex: 1, minWidth: 0 },
+    // Gros caractères : le bouton prend sa ligne, « Gratuit » ne se coupe plus.
+    carteAboGrosse: { flexWrap: 'wrap' },
+    aboTextesGros: { flexBasis: '60%' },
+    boutonDessous: { width: '100%', alignItems: 'center' },
     aboTitre: { color: c.ink, fontSize: 15.5, fontWeight: '700' },
     aboSous: { color: c.inkSoft, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
     // La date se lit d'un ton en dessous : c'est une précision, pas le

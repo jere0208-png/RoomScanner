@@ -312,9 +312,10 @@ export const CalqueTrace = memo(function CalqueTrace({
   };
 
   /*
-    LA FEUILLE BLANCHE DIT QUOI FAIRE — la consigne, en petit en bas, ne se
+    LA FEUILLE BLANCHE MONTRE QUOI FAIRE — la consigne, en petit en bas, ne se
     lisait pas : on arrivait devant du blanc. Un trait et son doigt, au milieu,
-    jusqu'au premier appui.
+    jusqu'au premier appui. Le geste se voit ; les mots sont dans la barre, une
+    seule fois.
   */
   const milieuDuPlan = { x: largeur / 2, y: zone.haut + (zone.bas - zone.haut) * 0.42 };
   const invite = !vu && coins.length === 0 && walls.length === 0 && zone.bas - zone.haut > 160 && (
@@ -333,9 +334,6 @@ export const CalqueTrace = memo(function CalqueTrace({
       <Circle cx={milieuDuPlan.x - 70} cy={milieuDuPlan.y} r={6} fill={couleurs.trait} />
       <Circle cx={milieuDuPlan.x + 70} cy={milieuDuPlan.y} r={18} fill={couleurs.trait} opacity={0.18} />
       <Circle cx={milieuDuPlan.x + 70} cy={milieuDuPlan.y} r={6} fill={couleurs.trait} />
-      <SvgText x={milieuDuPlan.x} y={milieuDuPlan.y + 48} fontSize={17} fontWeight="600" fill={couleurs.texte} textAnchor="middle">
-        Tirez un mur du doigt
-      </SvgText>
     </G>
   );
 

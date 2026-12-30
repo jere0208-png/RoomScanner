@@ -172,7 +172,7 @@ describe('la carte « Plan PDF » dit ce que le dossier porte', () => {
   };
 
   it('en mode Électricité, l’unifilaire est nommé', () => {
-    expect(monter(true)).toContain('Coté, métré, schéma unifilaire, murs de face.');
+    expect(monter(true)).toContain('Coté, métré, unifilaire, murs de face.');
   });
 
   it('pour le particulier, la carte ne change pas', () => {

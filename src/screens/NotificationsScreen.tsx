@@ -32,7 +32,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { Bouton } from '../components/Bouton';
-import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useScanStore } from '../store/scanStore';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useAccountStore } from '../store/accountStore';
@@ -200,11 +200,12 @@ export function NotificationsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Tout marquer comme lu"
             hitSlop={10}
+            style={s.toutLireZone}
             onPress={() => {
               toutLire();
               haptic('succes');
             }}>
-            <Text style={s.toutLire}>Tout lire</Text>
+            <Text style={s.toutLire} maxFontSizeMultiplier={PLAFOND_BARRE}>Tout lire</Text>
           </Pressable>
         ) : null}
       </EnTetePage>
@@ -295,8 +296,9 @@ export function NotificationsScreen() {
             </RondBarre>
           </EnTetePage>
           <ScrollView contentContainerStyle={[s.detailCorps, { paddingBottom: insets.bottom + 40 }]}>
-            <Puce genre={ouvert.genre} c={c} />
-            <Text style={s.detailTitre}>{ouvert.titre}</Text>
+            {/* « Information » n'apprend rien : seuls les autres genres se nomment. */}
+            {ouvert.genre !== 'info' && <Puce genre={ouvert.genre} c={c} />}
+            <Text style={[s.detailTitre, ouvert.genre !== 'info' && s.detailTitreSousPuce]}>{ouvert.titre}</Text>
             <Text style={s.detailDate}>{dateLongue(ouvert.date)}</Text>
             {ouvert.texte.split(/\n{2,}/).map((p, i) => (
               <Text key={i} style={s.detailTexte}>
@@ -376,6 +378,8 @@ function LigneGlissante({
 }) {
   const s = getStyles(c);
   const a = apparenceDuGenre(message.genre, c);
+  // En gros caractères, une ligne ne porte plus que deux mots.
+  const gros = useWindowDimensions().fontScale > 1.3;
   const x = useRef(new Animated.Value(0)).current;
   const base = useRef(0);
   /* Le seuil franchi, une fois : la vibration dit « lâcher supprime ». */
@@ -508,13 +512,13 @@ function LigneGlissante({
           </View>
           <View style={s.ligneTextes}>
             <View style={s.ligneHaut}>
-              <Text style={[s.ligneTitre, lu && s.ligneTitreLu]} numberOfLines={1}>
+              <Text style={[s.ligneTitre, lu && s.ligneTitreLu]} numberOfLines={gros ? 4 : 2}>
                 {message.titre}
               </Text>
               <Text style={s.ligneHeure}>{heureCourte(message.date)}</Text>
             </View>
-            <Text style={s.ligneExtrait} numberOfLines={2}>
-              {message.texte.replace(/\s+/g, ' ')}
+            <Text style={s.ligneExtrait} numberOfLines={gros ? 4 : 2}>
+              {message.resume ?? message.texte.replace(/\s+/g, ' ')}
             </Text>
           </View>
           {!lu && <View style={s.point} testID={`non-lu-${message.id}`} />}
@@ -528,6 +532,7 @@ const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
     flex: { flex: 1 },
+    toutLireZone: { minHeight: 28, justifyContent: 'center' },
     toutLire: { color: c.blue, fontSize: 15, fontWeight: '600' },
     filtres: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 6 },
     filtre: {
@@ -593,7 +598,7 @@ const getStyles = themedStyles((c: Palette) =>
     videTitre: { color: c.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
     videTexte: { color: c.inkSoft, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 6 },
     detail: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.bg },
-    detailCorps: { paddingHorizontal: 24, paddingTop: 8 },
+    detailCorps: { paddingHorizontal: 20, paddingTop: 8 },
     puce: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -604,7 +609,8 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: radius.pill,
     },
     puceMot: { fontSize: 12.5, fontWeight: '700' },
-    detailTitre: { color: c.ink, fontSize: 26, lineHeight: 31, fontWeight: '700', letterSpacing: -0.6, marginTop: 14 },
+    detailTitre: { color: c.ink, fontSize: 26, lineHeight: 31, fontWeight: '700', letterSpacing: -0.6 },
+    detailTitreSousPuce: { marginTop: 14 },
     detailDate: { color: c.inkFaint, fontSize: 13.5, marginTop: 6, marginBottom: 14 },
     detailTexte: { color: c.ink, fontSize: 16, lineHeight: 24, marginBottom: 12 },
     detailAction: { marginTop: 14 },

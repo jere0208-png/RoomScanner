@@ -22,15 +22,15 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu } from './StripBar';
-import type { Palette } from '../theme';
+import { PLAFOND_BARRE, type Palette } from '../theme';
 import { EPAISSEURS } from '../geometry/floorplan';
 
 /** Ce que la barre dit du prochain geste, selon le tracé. */
 export function consigneDuTrace(coins: number): string {
-  if (coins === 0) return 'Glissez le doigt d’un bout à l’autre du mur, ou touchez ses deux bouts.';
+  if (coins === 0) return 'Tirez un mur du doigt, ou touchez ses deux bouts.';
   if (coins === 1) return 'Tirez le mur depuis ce coin, ou touchez son autre bout.';
   if (coins === 2) return 'Tirez le mur suivant depuis ce coin. Fini\u00A0? Touchez la coche bleue.';
-  return 'Revenez au premier coin pour fermer.';
+  return 'Fermez sur le premier coin.';
 }
 
 /** « Cloison · 7 cm » : le mot du commerce et sa cote. */
@@ -65,27 +65,23 @@ export function TraceMursBar({
   onHauteur?: (h: number) => void;
 }) {
   /*
-    CACHÉ, IL GARDE SA PLACE : retiré, la carte changeait de hauteur d'un coin
-    à l'autre, sous le doigt.
+    PAS DE PLACE GARDÉE POUR UN GESTE QUI NE SERT PAS ENCORE : invisibles, ils
+    laissaient un vide sous le titre et le coupaient en deux à 375 de large.
+    « Longueur » reste au bout : « Fermer » arrive à sa gauche, sans la pousser.
   */
-  const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void, utile: boolean) => (
-    <View
-      style={[styles.bandeauCellule, !utile && local.cache]}
-      pointerEvents={utile ? 'auto' : 'none'}
-      accessibilityElementsHidden={!utile}
-      importantForAccessibility={utile ? 'auto' : 'no-hide-descendants'}>
+  const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void) => (
+    <View style={styles.bandeauCellule}>
       <TouchableOpacity
         style={styles.iconBtn}
         hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
         accessibilityRole="button"
         accessibilityLabel={label}
-        disabled={!utile}
         onPress={onPress}>
         <Svg width={17} height={17} viewBox="0 0 24 24">
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </TouchableOpacity>
-      <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1}>
+      <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {mot}
       </Text>
     </View>
@@ -118,16 +114,16 @@ export function TraceMursBar({
       */}
       <View style={styles.bandeauEntete}>
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={3}>
+          <Text style={[styles.bandeauTitre, local.titre]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
             Tracer des murs
           </Text>
         </View>
         <View style={styles.bandeauGestes}>
-          {geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.blue, onCote, coins >= 1)}
-          {geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.blue, onFermer, coins >= 3)}
+          {coins >= 3 && geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.blue, onFermer)}
+          {coins >= 1 && geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.blue, onCote)}
         </View>
       </View>
-      <Text style={[local.aide, { color: palette.inkSoft }]} numberOfLines={2} accessibilityLiveRegion="polite">
+      <Text style={[local.aide, { color: palette.ink }]} accessibilityLiveRegion="polite">
         {consigneDuTrace(coins)}
       </Text>
       <View style={[local.reglages, styles.bandeauFilet]}>
@@ -141,8 +137,9 @@ export function TraceMursBar({
 const local = StyleSheet.create({
   // Deux lignes réservées, même pour une : sinon la carte grandit d'un coin à
   // l'autre, et « Annuler » glisse sous le doigt qui le retape.
-  aide: { fontSize: 13, lineHeight: 17, minHeight: 34 },
-  cache: { opacity: 0 },
+  aide: { fontSize: 14, lineHeight: 18, minHeight: 36 },
+  // Sur une seule ligne à 375, à côté de deux gestes.
+  titre: { letterSpacing: -0.4 },
   // Sur une seule ligne : « Fermer la » au-dessus de « pièce » se lisait mal.
   mot: { maxWidth: 96 },
   reglages: { flexDirection: 'row', gap: 8, paddingVertical: 8, flexWrap: 'wrap' },

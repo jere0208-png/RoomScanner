@@ -18,6 +18,7 @@ import { StyleSheet, Text } from 'react-native';
 import fs from 'fs';
 import path from 'path';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
+import { BoutonRond, GRAND_ROND } from '../src/components/BoutonRond';
 import { EnTetePage, RondBarre, HAUT_EN_TETE } from '../src/components/EnTetePage';
 
 const lire = (f: string) => fs.readFileSync(path.join(__dirname, '../src/screens', f), 'utf8');
@@ -29,10 +30,15 @@ it.each([
   'PaywallScreen.tsx',
   'DiagnosticPlanScreen.tsx',
   'ExportScreen.tsx',
+  'CameraScreen.tsx',
 ])('%s prend l’en-tête commun, et n’en dessine pas un autre', (f) => {
   const code = lire(f);
   expect(code).toMatch(/<EnTetePage/);
   expect(code).not.toMatch(/accessibilityLabel="Retour"|videBarre|paddingTop: 58/);
+});
+
+it('la page « Plan vierge » aussi, dans le plan', () => {
+  expect(lire('ResultScreen.tsx')).toMatch(/<EnTetePage titre=\{pageVierge \? 'Plan vierge'/);
 });
 
 it('« Mes plans » tombe à la même hauteur', () => {
@@ -51,9 +57,10 @@ it('le retour se touche sur 44 points, et le titre se centre entre deux côtés 
       </EnTetePage>,
     );
   });
-  const b = t.root.findAll((n) => n.props.accessibilityLabel === 'Retour' && typeof n.props.style === 'function')[0];
-  const st = StyleSheet.flatten(b.props.style({ pressed: false }));
-  expect(st.width + 2 * b.props.hitSlop).toBeGreaterThanOrEqual(44);
+  // Le rond commun de l'app, à sa taille de page : retour et gestes de droite sont jumeaux.
+  const [b, aide] = t.root.findAllByType(BoutonRond);
+  for (const rond of [b, aide]) expect(rond.props.lieu).toBe('page');
+  expect(GRAND_ROND).toBe(44);
   act(() => b.props.onPress());
   expect(retour).toHaveBeenCalled();
   const [gauche, , droite] = (t.toJSON() as any).children;

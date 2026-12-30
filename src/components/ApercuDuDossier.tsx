@@ -26,7 +26,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Easing,
   FlatList,
   Image,
   Modal,
@@ -40,7 +39,7 @@ import {
 } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeuilleDuDossier } from '../export/pdf';
-import { light, radius, shadowCard, useTheme, type Palette } from '../theme';
+import { light, PLAFOND_BARRE, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
 import { CroixFermer } from './CroixFermer';
@@ -56,12 +55,12 @@ export const FORMAT_FEUILLE = 595 / 842;
 const CADENAS =
   'M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z';
 
-/** Le compte des feuilles, dit comme on le dirait : « 1 plan, 4 murs… ». */
+/** Ce que porte le dossier, dit comme on le dirait : « Plan, métré, 4 murs de face ». Un seul, le chiffre n'apprend rien. */
 export function resumeDuDossier(sommaire: FeuilleDuDossier[]): string {
   const n = (g: FeuilleDuDossier['genre']) => sommaire.filter((f) => f.genre === g).length;
   const bouts: string[] = [];
   const dire = (k: number, un: string, plusieurs: string) => {
-    if (k > 0) bouts.push(`${k} ${k > 1 ? plusieurs : un}`);
+    if (k > 0) bouts.push(k > 1 ? `${k}\u00A0${plusieurs}` : un);
   };
   dire(n('garde'), 'page de garde', 'pages de garde');
   dire(n('plan'), 'plan', 'plans');
@@ -75,7 +74,8 @@ export function resumeDuDossier(sommaire: FeuilleDuDossier[]): string {
   dire(n('gaines'), 'plan des gaines', 'plans des gaines');
   dire(n('unifilaire'), 'schéma', 'schémas');
   dire(n('existant'), 'tableau existant', 'tableaux existants');
-  return bouts.join(' · ');
+  const dit = bouts.join(', ');
+  return dit.charAt(0).toUpperCase() + dit.slice(1);
 }
 
 /**
@@ -135,21 +135,8 @@ export function ApercuDuDossier({
   const c = useTheme();
   const s = getStyles(c);
   const [ouverte, setOuverte] = useState<number | null>(null);
-  const total = sommaire.length;
   /** Des feuilles déjà rendues, et le dossier qui se rebâtit : l'aperçu se met à jour. */
   const miseAJour = enCours && !!images?.some(Boolean);
-
-  /* LE COMPTE BAT QUAND IL CHANGE : on voit ce qu'une option ajoute. */
-  const pulse = useRef(new Animated.Value(1)).current;
-  const premier = useRef(true);
-  useEffect(() => {
-    if (premier.current) {
-      premier.current = false;
-      return;
-    }
-    pulse.setValue(0.86);
-    Animated.timing(pulse, { toValue: 1, duration: 300, easing: Easing.out(Easing.back(2.4)), useNativeDriver: true }).start();
-  }, [total, pulse]);
 
   /* L'attente respire : les cartes vides battent doucement. */
   const souffle = useRef(new Animated.Value(0)).current;
@@ -174,10 +161,9 @@ export function ApercuDuDossier({
 
   return (
     <View style={s.bloc} testID="apercu-du-dossier">
-      <View style={s.tete}>
-        <View style={s.teteTexte}>
+      <View>
           <Text style={s.titre}>Votre dossier</Text>
-          <Text style={s.resume} numberOfLines={2}>
+          <Text style={s.resume} numberOfLines={3}>
             {resumeDuDossier(sommaire)}
           </Text>
           {/* L'ANCIEN APERÇU RESTE, ET LE DIT — le nouveau se bâtit sans
@@ -188,19 +174,6 @@ export function ApercuDuDossier({
               <Text style={s.majTexte}>Mise à jour…</Text>
             </View>
           )}
-        </View>
-        {/* UN COMPTE, PAS UN BOUTON — revue « clair-22 » : la pastille bleue
-            pleine « 4 feuilles » appelait le doigt, et rien ne se passait.
-            Du texte, à l'encre, qui bat quand il change. */}
-        <Animated.View
-          testID="compte-feuilles"
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={`${total} feuille${total > 1 ? 's' : ''}`}
-          style={[s.compte, { transform: [{ scale: pulse }] }]}>
-          <Text style={s.compteChiffre}>{total}</Text>
-          <Text style={s.compteMot}>feuille{total > 1 ? 's' : ''}</Text>
-        </Animated.View>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rangee}>
@@ -236,7 +209,7 @@ export function ApercuDuDossier({
                   </View>
                 )}
               </View>
-              <Text style={s.legende} numberOfLines={1}>
+              <Text style={s.legende} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {i + 1} · {f.titre}
               </Text>
             </Pressable>
@@ -608,13 +581,8 @@ export function MiniatureFeuille({
 const getStyles = (c: Palette) =>
   StyleSheet.create({
     bloc: { gap: 10 },
-    tete: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    teteTexte: { flex: 1 },
     titre: { color: c.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.2 },
     resume: { color: c.inkFaint, fontSize: 13, marginTop: 2, lineHeight: 18 },
-    compte: { minWidth: 52, alignItems: 'flex-end' },
-    compteChiffre: { color: c.ink, fontSize: 22, fontWeight: '700', lineHeight: 24 },
-    compteMot: { color: c.inkFaint, fontSize: 11.5, fontWeight: '600' },
     rangee: { gap: 12, paddingVertical: 4, paddingRight: 8 },
     carte: { width: CARTE },
     feuille: {

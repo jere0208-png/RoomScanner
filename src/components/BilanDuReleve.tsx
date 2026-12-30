@@ -383,9 +383,10 @@ export function BilanDuReleveCarte({
   // La hauteur utile décide des tailles : voir l'en-tête du module.
   const utile = height - insets.top - insets.bottom;
   const k = Math.max(0, Math.min(1, (utile - 620) / 260));
-  const anneau = entre(k, 108, 150);
-  const heros = entre(k, 134, 196);
-  const tuile = entre(k, 58, 76);
+  // Sur un iPhone SE, un cran plus bas : la dernière ligne (la batterie) sortait de l'écran.
+  const anneau = entre(k, 98, 150);
+  const heros = entre(k, 114, 196);
+  const tuile = entre(k, 54, 76);
   const jauge = entre(k, 40, 52);
   const porte = entre(k, 72, 104);
   const bouton = entre(k, 50, 56);
@@ -430,7 +431,7 @@ export function BilanDuReleveCarte({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onFermer}>
-      <View style={[s.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
+      <View style={[s.page, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 12 }]}>
         <View style={[s.colonne, { gap: entre(k, 8, 12) }]}>
           <View style={s.haut}>
             <View style={s.pastille}>
@@ -604,7 +605,8 @@ const creer = (c: Palette) =>
     page: { flex: 1, backgroundColor: c.bg, paddingHorizontal: 16 },
     // Sur une tablette, la page garde la largeur d'un téléphone, au milieu.
     colonne: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', justifyContent: 'space-between' },
-    haut: { height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    // La hauteur de la croix (44) : elle mordait sur l'écart avec la carte.
+    haut: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     pastille: { backgroundColor: c.blueSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
     pastilleTexte: { color: c.blue, fontSize: 12, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
     heros: {

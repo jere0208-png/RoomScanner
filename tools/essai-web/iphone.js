@@ -30,7 +30,7 @@ async function ouvrir(o = {}) {
   await p.exposeFunction('__apercuPdf', (b64, largeur, max) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'apercu-'));
     try { fs.writeFileSync(path.join(d, 'a.pdf'), Buffer.from(b64, 'base64')); execFileSync('pdftoppm', ['-jpeg', '-scale-to-x', String(Math.round(largeur)), '-scale-to-y', '-1', '-l', String(max || 30), path.join(d, 'a.pdf'), path.join(d, 'p')]);
       return fs.readdirSync(d).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(d, f)).toString('base64')); } catch { return null; } finally { fs.rmSync(d, { recursive: true }); } });
-  await p.goto(`http://essai.local/index.html?scan=${o.scan || 't2'}`);
+  await p.goto(`http://essai.local/index.html?scan=${o.scan || 't2'}&gros=${o.gros || 1}`);
   await p.waitForFunction(() => window.essai && window.essai.scan);
   const attendre = (ms) => p.waitForTimeout(ms);
   if (!o.vierge) {

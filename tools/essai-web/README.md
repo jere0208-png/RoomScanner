@@ -18,11 +18,15 @@ const { ouvrir } = require('<dépôt>/tools/essai-web/iphone');
 })();
 ```
 
-**Options** : `exemple` (ouvre l'appartement exemple), `vierge` (toute première ouverture), `elec` (mode électricité), `pro` (abonné), `theme: 'dark'`, `taille: { width: 375, height: 667 }`, `nettete: 2`, `scan: 't2' | 'studio' | 'l' | 'absent' | 'refus' | 'echec'`.
+**Options** : `exemple` (ouvre l'appartement exemple), `vierge` (toute première ouverture), `elec` (mode électricité), `pro` (abonné), `theme: 'dark'`, `taille: { width: 375, height: 667 }` (l'iPhone SE, avec ses vraies marges), `gros: 2` (textes à 200 %, plafonds respectés), `nettete: 2`, `scan: 't2' | 'studio' | 'l' | 'absent' | 'refus' | 'echec'`.
 
 **Gestes** : `toucher(nom)`, `taper(x,y)`, `appuiLong(x,y)`, `glisser(x1,y1,x2,y2)`, `pincer(x,y,de,a,ms,pouceFixe)`, `ecrire(champ,texte)`, `scanner()` (relevé simulé complet). **Regarder** : `photo(nom)`, `lire()`, `etat('scan' | 'compte' | 'usage', s => …)`, `fichiers(dossier)` (ce qui est parti au partage), `page` (la page Playwright).
 
 L'app se rebâtit seule quand les sources changent. Internet est coupé et l'adresse du serveur vidée : aucun essai ne touche les vrais comptes.
+
+## Le contrôle de design
+
+`node tools/essai-web/controle-design.js --sortie /dossier [--taille 375x667] [--theme dark] [--gros 2] [--depart mur,meuble] [--max 90]` : touche chaque bouton, photographie et mesure chaque écran (distances, textes coupés, hauteurs, bords, doublons), puis le mesure encore défilé. Rend 1 si un chemin est « essai raté » ou si l'app tombe en panne ; les défauts de design, eux, se lisent et se jugent sur l'image.
 
 ## Écarts connus avec l'iPhone — ne pas les signaler
 

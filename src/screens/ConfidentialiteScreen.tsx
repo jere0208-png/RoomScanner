@@ -31,20 +31,20 @@ import { EnTetePage } from '../components/EnTetePage';
 export const COURRIEL_SUPPORT = 'echoplansupport@gmail.com';
 
 /** Le titre de la section des photos : l'état de l'accès s'affiche dessous. */
-const TITRE_PHOTOS = 'Vos photos de repérage restent sur votre appareil';
+const TITRE_PHOTOS = 'Vos photos de repérage restent chez vous';
 
 /**
  * L'ÉTAT DE L'ACCÈS AUX PHOTOS, dit en clair — et le geste qui l'élargit.
  *
- * Relevé du patron : l'album « EchoPlan » doit fonctionner vraiment. Quand
+ * Relevé du patron : l'album « EchoPlan » doit fonctionner vraiment. Quand
  * il ne peut pas — accès limité ou refusé —, c'est ici qu'on vient voir
  * pourquoi, et d'ici qu'on le répare.
  */
 export const ETAT_ACCES_PHOTOS: Record<AccesPhotos, string> = {
-  complet: 'Accès complet : vos photos vont dans l’album « EchoPlan ».',
+  complet: 'Accès complet : vos photos vont dans l’album « EchoPlan ».',
   limite:
     'Accès limité : vos photos sont gardées, mais sans album. Donnez l’accès ' +
-    'complet dans les Réglages pour les ranger dans « EchoPlan ».',
+    'complet dans les Réglages pour les ranger dans « EchoPlan ».',
   refuse:
     'Accès refusé : vos photos restent dans l’application, et seraient ' +
     'perdues si vous la supprimiez.',
@@ -65,7 +65,7 @@ const SECTIONS: { titre: string; texte: string }[] = [
     texte:
       'À votre première photo de repérage, EchoPlan vous demande l’accès à ' +
       'vos Photos. Avec l’accès complet, vos photos sont rangées dans ' +
-      'l’album « EchoPlan » de votre photothèque : elles vous appartiennent, ' +
+      'l’album « EchoPlan » de votre photothèque : elles vous appartiennent, ' +
       'suivent vos sauvegardes iCloud et survivent à une réinstallation. ' +
       'EchoPlan ne relit que les photos qu’il a prises, et ne parcourt ' +
       'jamais les autres. Avec l’accès limité, elles sont enregistrées dans ' +
@@ -76,7 +76,7 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'nos serveurs, ni à personne d’autre.',
   },
   {
-    titre: 'Ce qui monte sous votre compte, et pourquoi',
+    titre: 'Ce qui monte sous votre compte',
     texte:
       'Avec l’abonnement Pro, le texte de vos relevés — des murs, des ' +
       'ouvertures, de l’appareillage, et les identifiants de vos photos — ' +
@@ -93,8 +93,8 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'adresse e-mail si vous les avez donnés, un identifiant d’appareil ' +
       '(qui relie votre téléphone à votre compte), et l’état de votre ' +
       'abonnement. Aucun mot de passe : la connexion par e-mail se prouve ' +
-      'par un code à six chiffres envoyé à l’adresse, et « Se connecter avec ' +
-      'Apple » ne nous transmet que ce qu’Apple veut bien nous dire.',
+      'par un code à six chiffres envoyé à l’adresse, et « Se connecter avec ' +
+      'Apple » ne nous transmet que ce qu’Apple veut bien nous dire.',
   },
   {
     titre: 'Le paiement passe par Apple, pas par nous',
@@ -116,7 +116,7 @@ const SECTIONS: { titre: string; texte: string }[] = [
     texte:
       'Supprimer votre compte efface votre identité et vos relevés déposés ' +
       'de nos serveurs, et votre identité de votre téléphone ; le geste est ' +
-      'dans le menu « ⋯ » de la page profil. ' +
+      'dans le menu « ⋯ » de la page profil. ' +
       'Vos relevés déjà enregistrés restent sur l’appareil. Vous pouvez ' +
       'aussi demander une copie de ce que nous détenons, ou son ' +
       'effacement, en écrivant à l’adresse ci-dessous — nous répondons.',
@@ -240,7 +240,7 @@ const themed = (c: Palette) =>
       ...shadowCard,
       shadowOpacity: 0.05,
     },
-    blocTitre: { color: c.ink, fontSize: 15, fontWeight: '600' },
+    blocTitre: { color: c.ink, fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
     blocTexte: {
       color: c.inkSoft,
       fontSize: 13.5,

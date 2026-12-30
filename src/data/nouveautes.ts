@@ -18,6 +18,7 @@ export const BIENVENUE: Message = {
   date: Date.UTC(2026, 9, 10, 8),
   titre: 'Bienvenue sur EchoPlan',
   genre: 'info',
+  resume: 'Nouveautés, astuces et annonces.',
   texte:
     'C’est ici qu’arrivent les nouveautés de l’application, des astuces pour bien relever ' +
     'votre logement et les annonces importantes.\n\n' +
@@ -32,6 +33,7 @@ export const NOUVEAUTES: Message[] = [
     date: Date.UTC(2026, 9, 10, 9),
     titre: 'Nouveau : un accueil, un exemple et des cotes au millimètre',
     genre: 'nouveaute',
+    resume: 'Vos plans d’un coup d’œil, vos murs au mètre ruban.',
     texte:
       'L’accueil a été refait : vos derniers plans sont visibles d’un coup d’œil, et un ' +
       'appartement d’exemple se visite en 3D sans rien scanner.\n\n' +

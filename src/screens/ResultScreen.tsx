@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { constatsDeChute } from '../geometry/chute';
 import { BackChevron } from '../components/BackChevron';
+import { EnTetePage } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { planJamaisEnregistre, rangerLeTravail } from '../ui/miseDeCote';
 import { NOM_EXEMPLE } from '../data/exemple';
@@ -4187,8 +4188,9 @@ export function ResultScreen() {
   */
   const niveauVideAilleurs = walls.length === 0 && tousLesMurs.some((w) => w.type === 'wall');
   if (walls.length === 0 && !trace) {
+    const pageVierge = planVierge && !niveauVideAilleurs;
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: marges.top, paddingHorizontal: 0 }]}>
         {/* Une bande de bord suffit ici : cet écran n'a rien à toucher, et
             elle court sur toute la hauteur puisque son parent est l'écran. */}
         <RetourGlisse onRetour={sortirDuPlan} />
@@ -4196,20 +4198,11 @@ export function ResultScreen() {
           UN ÉCRAN SANS RETOUR EST UN PIÈGE.
 
           Cet état n'avait ni barre ni flèche : on y entrait par « Dessiner
-          un plan » et l'on n'en sortait plus qu'en tuant l'application. La
-          barre du haut est celle de l'écran ordinaire, au mot près — on ne
-          change pas de repères parce que le plan est vide.
+          un plan » et l'on n'en sortait plus qu'en tuant l'application. Le
+          retour est celui de toutes les pages, au même endroit.
         */}
-        <View style={styles.headerRow}>
-          <TouchableOpacity
-            style={styles.backButton}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Retour"
-            onPress={sortirDuPlan}>
-            <BackChevron color={teinte.ink} />
-          </TouchableOpacity>
-        </View>
-        <View style={planVierge && !niveauVideAilleurs ? styles.pleinePage : styles.emptyContainer}>
+        <EnTetePage titre={pageVierge ? 'Plan vierge' : undefined} onRetour={sortirDuPlan} />
+        <View style={pageVierge ? styles.pleinePage : styles.emptyContainer}>
         {/*
           UN NIVEAU VIDE N'EST PAS UN PLAN VIDE — revue « Hugo » : après
           « Dessiner un étage » puis Annuler, le niveau neuf s'affichait
@@ -4236,7 +4229,7 @@ export function ResultScreen() {
           « un petit pop-up alors que la page entière est dispo ». Les
           gabarits y sont d'emblée, sous la maison de verre (`PlanViergePage`).
         */}
-        {planVierge && !niveauVideAilleurs ? (
+        {pageVierge ? (
           <PlanViergePage
             onTracer={commencerLeTrace}
             onChoose={(m) => {

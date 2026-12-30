@@ -28,6 +28,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { CloseCross } from './CloseCross';
+import { PLAFOND_TITRE } from './EnTetePage';
 import { SheetShell } from './Sheet';
 import { SOLAIRES } from '../ui/solaires';
 import { choisirPieceJointe, ecrireAuSupport } from '../native/support';
@@ -124,11 +125,9 @@ export function SupportSheet({
         cette réserve un titre long passerait dessous.
       */}
       <View style={s.entete}>
-        <Text style={s.titre}>{GESTES.aide}</Text>
+        <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
       </View>
-      <Text style={s.sous}>
-        Un défaut, une idée : le service client vous répond.
-      </Text>
+      <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
 
       <TextInput
         accessibilityLabel="Sujet"
@@ -208,13 +207,14 @@ const themed = (c: Palette) =>
     titre: {
       flex: 1,
       color: c.ink,
-      fontSize: 17,
+      fontSize: 18,
       fontWeight: '600',
-      // La place de la croix de la coquille, posée en absolu à douze points
-      // du bord : sans cette réserve, un titre long passerait dessous.
-      paddingRight: 34,
+      letterSpacing: -0.3,
+      // La place de la croix de la coquille, posée en absolu : 36 points,
+      // et 12 d'air. Sans cette réserve, un titre long passerait dessous.
+      paddingRight: 48,
     },
-    sous: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 4 },
+    sous: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 4, paddingRight: 48 },
     champ: {
       borderRadius: radius.sm,
       borderWidth: 1,

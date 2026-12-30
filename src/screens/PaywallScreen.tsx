@@ -58,7 +58,7 @@ import { ouvrirConfidentialite } from './ConfidentialiteScreen';
  * c'est vers elle qu'on renvoie.
  */
 export const URL_CONDITIONS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
-import { estSombre, radius, useTheme, type Palette } from '../theme';
+import { estSombre, PLAFOND_BARRE, radius, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { AlerteHote } from '../components/AlerteHote';
 import { signaler } from '../ui/panne';
@@ -295,7 +295,7 @@ export function PaywallScreen() {
             sur le nom.
           */}
           <View accessible accessibilityRole="header" accessibilityLabel="Passer en EchoPlan Pro">
-            <Text style={s.titre}>Passer en</Text>
+            <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_BARRE}>Passer en</Text>
             <TexteVif
               texte="EchoPlan Pro"
               taille={31}
@@ -328,12 +328,12 @@ export function PaywallScreen() {
                   accessibilityState={{ selected: actif }}
                   style={[s.onglet, actif && s.ongletActif]}
                   onPress={() => setOffre(o)}>
-                  <Text style={[s.ongletMot, actif && s.ongletMotActif]}>
+                  <Text style={[s.ongletMot, actif && s.ongletMotActif]} maxFontSizeMultiplier={PLAFOND_BARRE}>
                     {o === 'mensuel' ? 'Mensuel' : 'Annuel'}
                   </Text>
                   {o === 'annuel' && (
                     moisOfferts > 0 && (
-                      <Text style={s.ongletNote}>
+                      <Text style={s.ongletNote} maxFontSizeMultiplier={PLAFOND_BARRE}>
                         {`${moisOfferts} mois offerts`}
                       </Text>
                     )
@@ -352,20 +352,14 @@ export function PaywallScreen() {
             <View style={s.carteDedans}>
               <View style={s.prixRangee}>
                 <TexteVif texte={prix} taille={30} fond={c.surface} />
-                <Text style={s.parQuoi}>{annuel ? '/an' : '/mois'}</Text>
+                <Text style={s.parQuoi} maxFontSizeMultiplier={PLAFOND_BARRE}>{annuel ? '/an' : '/mois'}</Text>
                 {/* L'ancien prix reste visible, barré : une remise sans
                     référence n'est qu'un prix comme un autre. */}
                 {bienvenue && !essai && <Text style={s.prixBarre}>{prixPlein}</Text>}
               </View>
-              <Text style={s.prixNote}>
-                {bienvenue
-                  ? `${bienvenue.accroche} ${bienvenue.phrase}`
-                  : annuel
-                    ? moisOfferts > 0
-                      ? `Un an d’un coup, ${moisOfferts} mois pour rien.`
-                      : 'Un an d’un coup.'
-                    : 'Sans engagement : vous arrêtez quand vous voulez.'}
-              </Text>
+              {/* Rien sans offre : l'onglet dit déjà les mois offerts, et la
+                  phrase du haut qu'on résilie quand on veut. */}
+              {bienvenue && <Text style={s.prixNote}>{`${bienvenue.accroche} ${bienvenue.phrase}`}</Text>}
 
               <View style={s.separateur}>
                 <View style={s.filet} />
@@ -393,7 +387,7 @@ export function PaywallScreen() {
               <Text style={s.gratuit}>
                 {modeElec
                   ? 'Scanner, meubler, visiter, la NF C 15-100 et le tableau : gratuits.'
-                  : 'Scanner, mesurer, meubler et visiter restent gratuits, sans limite.'}
+                  : 'Scanner, mesurer, meubler, visiter : gratuits.'}
               </Text>
             </View>
           </ContourVif>
@@ -709,10 +703,10 @@ const themed = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
-      marginTop: 14,
+      gap: 12,
+      marginTop: 8,
     },
-    lien: { color: c.blue, fontSize: 13, fontWeight: '600' },
+    lien: { color: c.blue, fontSize: 13, fontWeight: '600', paddingVertical: 6 },
     motDuCode: { color: c.dangerTexte, fontSize: 13, textAlign: 'center', marginTop: 6 },
     lienPoint: { color: c.inkFaint, fontSize: 13 },
     mentions: {
