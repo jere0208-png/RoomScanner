@@ -292,12 +292,32 @@ export function RangeeDActions({
   const [largeur, setLargeur] = useState(0);
   const [contenu, setContenu] = useState(0);
   const [x, setX] = useState(0);
+  /*
+    ON S'ARRÊTE SUR UN GESTE ENTIER — contrôle du 30/12 : la flèche couvrait la
+    moitié de « Peindre ». La rangée se cale sur le bord d'une pastille, à
+    droite de la flèche, et le bout de la course est rallongé jusqu'au
+    calage suivant pour que cela vaille aussi en fin de liste.
+  */
+  const places = useRef<Record<number, number>>({});
+  const [bords, setBords] = useState<number[]>([]);
+  const enfants = React.Children.toArray(children);
+  const noter = (k: number, gauche: number) => {
+    if (places.current[k] === gauche) return;
+    places.current[k] = gauche;
+    const tous = enfants.map((_, i) => places.current[i]);
+    if (tous.every((v) => v !== undefined)) setBords(tous);
+  };
+  const course = contenu - largeur;
+  const arrets = bords.slice(1).map((b) => b - FONDU).filter((b) => b > 0);
+  const rallonge = course > 4 ? Math.max(0, (arrets.find((b) => b >= course) ?? course) - course) : 0;
   const deborde = largeur > 0 && contenu > largeur + 4;
   const auDebut = x <= 4;
-  const aLaFin = x >= contenu - largeur - 4;
+  const aLaFin = x >= course + rallonge - 4;
   const aller = (vers: 1 | -1) => {
     haptic('leger');
-    const cible = Math.max(0, Math.min(contenu - largeur, x + vers * largeur * 0.8));
+    const vise = x + vers * (largeur - 2 * FONDU);
+    const cible =
+      vise <= 0 ? 0 : vise >= course ? course + rallonge : [...arrets].reverse().find((b) => b <= vise && (vers < 0 || b > x + 4)) ?? vise;
     defile.current?.scrollTo({ x: cible, animated: true });
   };
   const fleche = (cote: 'gauche' | 'droite') => (
@@ -307,7 +327,7 @@ export function RangeeDActions({
         <Defs>
           <LinearGradient id={`fondu-${cote}`} x1={cote === 'droite' ? '0' : '1'} y1="0" x2={cote === 'droite' ? '1' : '0'} y2="0">
             <Stop offset="0" stopColor={fond} stopOpacity={0} />
-            <Stop offset="0.45" stopColor={fond} stopOpacity={0.95} />
+            <Stop offset={1 - RESERVE / FONDU} stopColor={fond} stopOpacity={1} />
             <Stop offset="1" stopColor={fond} stopOpacity={1} />
           </LinearGradient>
         </Defs>
@@ -340,12 +360,18 @@ export function RangeeDActions({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         style={styles.bandeauRangee}
-        contentContainerStyle={styles.bandeauRangeeContenu}
+        contentContainerStyle={[styles.bandeauRangeeContenu, rallonge > 0 && { paddingRight: 4 + rallonge }]}
+        snapToOffsets={arrets.length > 0 && course > 4 ? [0, ...arrets.filter((b) => b < course), course + rallonge] : undefined}
         onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
-        onContentSizeChange={(w) => setContenu(w)}
+        // La rallonge n'est pas du contenu : la compter la ferait grandir sans fin.
+        onContentSizeChange={(w) => setContenu(w - rallonge)}
         scrollEventThrottle={32}
         onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}>
-        {children}
+        {enfants.map((e, k) => (
+          <View key={k} onLayout={(ev) => noter(k, ev.nativeEvent.layout.x)}>
+            {e}
+          </View>
+        ))}
       </ScrollView>
       {deborde && !aLaFin && fleche('droite')}
       {deborde && !auDebut && fleche('gauche')}
@@ -354,7 +380,9 @@ export function RangeeDActions({
 }
 
 /** Assez large pour que la pastille coupée et son mot s'effacent avant la flèche. */
-const FONDU = 48;
+const FONDU = 46;
+/** Ce qu'une flèche prend au bord : elle, et dix points d'air. */
+const RESERVE = 38;
 
 const rangee = StyleSheet.create({
   bord: { position: 'absolute', top: 0, bottom: 0, width: FONDU, justifyContent: 'center' },
@@ -454,9 +482,11 @@ export function StripBar({
           <Text style={styles.bandeauTitre} numberOfLines={agrandi ? undefined : 1} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
             {strong}
           </Text>
-          <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
-            {note}
-          </Text>
+          {note ? (
+            <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
+              {note}
+            </Text>
+          ) : null}
         </View>
         {onFermer && <FermerBandeau onPress={onFermer} />}
       </View>
@@ -465,8 +495,15 @@ export function StripBar({
       {/* PARTIE BASSE : CE QU'ON PEUT EN FAIRE — une ligne, qui défile. */}
       {actions.length > 0 && (
       <RangeeDActions styles={styles}>
-        {actions.map((a) => {
-          const texte = a.ghost
+        {actions.map((a, rang) => {
+          /*
+            UN SEUL GESTE PLEIN, LE PREMIER — contrôle du 30/12 : huit ronds bleus
+            à la file, et aucun ne se distinguait. Les autres sont pâles, sauf
+            celui qui dit un état (`ghost: false`). Un geste qui retire l'est
+            toujours : rouge sur bleu, on ne le voyait pas.
+          */
+          const pale = !!a.danger || (a.ghost ?? (rang > 0 && !!a.sansMot));
+          const texte = pale
             ? styles.bandeauBtnGhostTexte
             : styles.bandeauBtnTexte;
           // Le crayon prend la couleur du mot qu'il précède : un seul style
@@ -486,7 +523,7 @@ export function StripBar({
             (StyleSheet.flatten(
               a.danger
                 ? styles.bandeauIconeDanger
-                : a.ghost
+                : pale
                 ? styles.bandeauIcone
                 : styles.bandeauIconePleine,
             ) as { color?: string })?.color ?? teinte;
@@ -494,7 +531,7 @@ export function StripBar({
             <TouchableOpacity
               key={a.label}
               style={[
-                a.ghost ? styles.bandeauBtnGhost : styles.bandeauBtn,
+                pale ? styles.bandeauBtnGhost : styles.bandeauBtn,
                 // Une icône seule tient dans un carré : le mot n'est pas là
                 // pour lui donner sa largeur — il se lit dessous.
                 a.sansMot && styles.bandeauBtnIcone,

@@ -11,6 +11,7 @@ const vues = new Map(); const attente = new Map();
 export const regie = {
   camera: (cle, v) => poser(cle, 'camera', v), orbite: (cle, v) => poser(cle, 'orbite', v),
   levee: (cle, k, solY) => poser(cle, 'levee', { k, solY }),
+  construire: (cle, monte, pivot, duree) => { const v = vues.get(cle); if (v) v.construire(monte, pivot, duree); },
 };
 function poser(cle, quoi, v) { const vue = vues.get(cle); if (vue) vue[quoi](v); else attente.set(cle, { ...attente.get(cle), [quoi]: v }); }
 
@@ -47,6 +48,9 @@ function creer(hote) {
     camera(v) { orb = null; cam = persp; const [x, y, z, l, t, f] = v; const b = hote.getBoundingClientRect(); persp.aspect = b.width / Math.max(1, b.height); persp.fov = f; persp.near = 0.05; persp.far = 120; persp.updateProjectionMatrix();
       persp.up.set(0, 1, 0); persp.position.set(x, y, z); persp.lookAt(x + Math.sin(l) * Math.cos(t), y + Math.sin(t), z + Math.cos(l) * Math.cos(t)); dessiner(); },
     levee({ k, solY }) { k = Math.max(0.001, Math.min(1, k)); groupe.scale.y = k; groupe.position.y = solY * (1 - k); dessiner(); },
+    // La même course que `RoomScanVisite.construire` : le haut des murs ne bouge pas.
+    construire(monte, pivot, duree) { const t0 = performance.now(); const image = () => { const t = Math.min(1, (performance.now() - t0) / duree); const e = monte ? 1 - Math.pow(1 - t, 3) : t * t; const k = Math.max(0.001, monte ? e : 1 - e);
+      groupe.scale.y = k; groupe.position.y = pivot * (1 - k); dessiner(); if (t < 1) requestAnimationFrame(image); }; image(); },
     donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, sols: props.sols, meubles: props.meubles, aretes: props.aretes, fond: props.fond, orbite: orb },
     fin() { r.dispose(); hote.innerHTML = ''; } };
 }

@@ -12,6 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
+import { SUREPAISSEUR_FACADE } from '../src/geometry/poche';
 import React from 'react';
 import { View } from 'react-native';
 import { Path, Polygon } from 'react-native-svg';
@@ -80,14 +81,16 @@ it('le mur choisi, lui, se peint en bleu par-dessus la maçonnerie', () => {
 it('la maquette 3D pose le dessus de chaque jonction, à la hauteur des murs', () => {
   const scene = buildScene(ex.walls, ex.openings, ex.objects as never, { palette: MAQUETTE, rooms: ex.rooms as never, showSurfaces: true });
   for (const j of JONCTIONS) {
+    // À cinq millimètres près, ou au nu de la façade quand elle est épaissie (`facadesEpaisses`).
     const dessus = scene.faces.find(
       (f) =>
         f.normal?.y === 1 &&
         f.pts.length === j.length &&
-        f.pts.every((p, i) => Math.abs(p.x - j[i].x) < 1e-9 && Math.abs(p.z - j[i].z) < 1e-9),
+        f.pts.every((p, i) => Math.hypot(p.x - j[i].x, p.z - j[i].z) < SUREPAISSEUR_FACADE + 0.005) &&
+        f.pts.filter((p, i) => Math.hypot(p.x - j[i].x, p.z - j[i].z) < 0.005).length >= 2,
     );
     expect(dessus).toBeDefined();
-    expect(dessus!.pts[0].y).toBeCloseTo(2.5, 6);
+    expect(dessus!.pts[0].y).toBeCloseTo(2.5, 2);
     expect(dessus!.fill).toBe(MAQUETTE.wallTop);
   }
 });

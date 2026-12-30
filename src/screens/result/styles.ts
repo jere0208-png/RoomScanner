@@ -209,6 +209,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
   },
   canvas: { flex: 1 },
+  /** Le plan posé sur la maquette, le temps du passage de l'un à l'autre. */
+  planPose: { ...StyleSheet.absoluteFill, zIndex: 1 },
   /** L'avertissement des gaines : en haut du plan, lisible sur tout fond. */
   avisGaines: {
     position: 'absolute',
@@ -969,7 +971,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* L'en-tête : la croix est celle de la coquille commune (`SheetShell`),
      posée en haut à droite, comme sur les autres feuilles. */
   exportEntete: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  exportEnteteTextes: { flex: 1, minWidth: 0, marginBottom: 12 },
+  exportEnteteTextes: { flex: 1, minWidth: 0, marginBottom: 18 },
   /* Une hauteur MINIMALE : le texte fait grandir la carte, il n'est plus
      coupé (« à envoyer… »). Le rembourrage garde l'air quand il grandit. */
   exportCarte: {

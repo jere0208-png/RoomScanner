@@ -158,13 +158,25 @@ export interface VueOrbite {
  * ceux du devant. Sans perspective, un logement a l'air d'un schéma. Quatre rayons
  * et demi : l'ouverture d'un petit téléobjectif, qui ne déforme rien.
  *
- * À plat, le recul s'éloigne à l'infini : la bascule part EXACTEMENT du plan 2D
- * et la perspective vient en relevant.
+ * À la verticale, l'œil descend un peu : le creux des pièces se lit mieux.
  */
-export const INCLINAISON_MIN = 5;
 export function reculDeLOeil(tilt: number, rayon: number): number {
-  const t = Math.min(1, Math.max(0, (tilt - 1) / (INCLINAISON_MIN - 1)));
-  return t <= 0.001 ? 0 : (rayon * 4.5) / t;
+  const t = Math.min(1, Math.max(0, tilt / 25));
+  return rayon * (3.4 + 1.1 * t);
+}
+
+/**
+ * VU DU DESSUS, LE HAUT DES MURS EST À L'ÉCHELLE DU PLAN — demande du patron
+ * (30/12/2026) : « le noir du 2D suive le noir du 3D ». La perspective garde
+ * juste ce qui est à la profondeur de la cible ; à la verticale, la cible monte
+ * donc au haut des murs, et ce sont les pièces qui se creusent dessous. En
+ * inclinant, elle redescend au milieu du logement.
+ *
+ * Rend de combien avancer la cible vers l'œil, en mètres.
+ */
+export function avanceDeLaCible(tilt: number, hautDesMurs: number, centreY: number): number {
+  const t = Math.min(1, Math.max(0, tilt / 25));
+  return (hautDesMurs - centreY) * (1 - t * t * (3 - 2 * t));
 }
 
 /** Ce que la perspective fait à un point `profondeur` mètres devant la cible (vers l'œil). */
@@ -199,6 +211,8 @@ export function cameraOrbite(
   centre: P3,
   rayon: number,
   layout: { w: number; h: number },
+  /** Le haut des murs, en mètres (voir `avanceDeLaCible`). Absent : le milieu du logement. */
+  hautDesMurs: number = centre.y,
 ): number[] {
   const t = (view.theta * Math.PI) / 180;
   const f = (view.tilt * Math.PI) / 180;
@@ -210,10 +224,11 @@ export function cameraOrbite(
   const droite = { x: ct, y: 0, z: -st };
   const haut = { x: -st * cp, y: sp, z: -ct * cp };
   const vers = { x: st * sp, y: cp, z: ct * sp };
+  const av = avanceDeLaCible(view.tilt, hautDesMurs, centre.y);
   const cible = {
-    x: centre.x - (droite.x * view.ox) / s + (haut.x * view.oy) / s,
-    y: centre.y - (droite.y * view.ox) / s + (haut.y * view.oy) / s,
-    z: centre.z - (droite.z * view.ox) / s + (haut.z * view.oy) / s,
+    x: centre.x - (droite.x * view.ox) / s + (haut.x * view.oy) / s + vers.x * av,
+    y: centre.y - (droite.y * view.ox) / s + (haut.y * view.oy) / s + vers.y * av,
+    z: centre.z - (droite.z * view.ox) / s + (haut.z * view.oy) / s + vers.z * av,
   };
   return [cible.x, cible.y, cible.z, vers.x, vers.y, vers.z, haut.x, haut.y, haut.z, layout.h / (2 * s), reculDeLOeil(view.tilt, rayon)];
 }

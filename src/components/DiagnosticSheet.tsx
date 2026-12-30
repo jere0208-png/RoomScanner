@@ -376,7 +376,7 @@ export function DiagnosticSheet({
                           </Text>
                         </View>
                         <Text style={styles.message}>{issue.message}</Text>
-                        <Text style={styles.hint} numberOfLines={2}>
+                        <Text style={styles.hint}>
                           {issue.hint}
                         </Text>
                         {/*

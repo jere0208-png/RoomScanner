@@ -5,6 +5,7 @@
  * de murs, mêmes bandes, mêmes couleurs relevées. Tout est donc calculé ici,
  * chaque rendu ne s'occupant plus que de projeter et de peindre.
  */
+import { facadesEpaisses } from './poche';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
 import type { PoseDeMeuble } from './modeles3d';
@@ -2052,7 +2053,11 @@ export function buildScene(
   const parts = roomParts(walls, opts.rooms);
   // Les nœuds de `wallQuads` sont déjà cloisonnés par pièce : un seul appel
   // suffit, deux pièces mitoyennes n'y forment pas d'onglet commun.
-  const quads = wallQuads(walls);
+  const quads = facadesEpaisses(
+    walls,
+    wallQuads(walls),
+    parts.map((p) => p.surface?.pts ?? []),
+  );
   const interiorOf = new Map(parts.map((p) => [p.roomId, p.labelAt]));
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
@@ -3773,7 +3778,7 @@ export function buildScene(
     haut, un puits dans l'arase. On lui pose son dessus, à la hauteur des
     murs qui s'y rejoignent et de la couleur de leur arase.
   */
-  for (const j of jonctionsDeMurs(walls)) {
+  for (const j of jonctionsDeMurs(walls, undefined, quads)) {
     const cx = j.reduce((a, p) => a + p.x, 0) / j.length;
     const cz = j.reduce((a, p) => a + p.z, 0) / j.length;
     const autour = walls.filter((w) =>
@@ -3781,10 +3786,16 @@ export function buildScene(
     );
     if (autour.length === 0) continue;
     const y = Math.max(...autour.map((w) => w.height));
+    // Un rien plus large que son vide : bord à bord avec les murs, un pointillé clair le cernait.
+    const milieu = { x: j.reduce((s, p) => s + p.x, 0) / j.length, z: j.reduce((s, p) => s + p.z, 0) / j.length };
+    const deborde = (p: Pt) => {
+      const d = Math.hypot(p.x - milieu.x, p.z - milieu.z) || 1;
+      return { x: p.x + ((p.x - milieu.x) / d) * 0.004, y: y - 0.0005, z: p.z + ((p.z - milieu.z) / d) * 0.004 };
+    };
     panCourant += 1;
     faces.push({
       panId: panCourant,
-      pts: j.map((p) => ({ x: p.x, y, z: p.z })),
+      pts: j.map(deborde),
       fill: araseDe.get(autour[0].id) ?? pal.wallTop,
       stroke: null,
       normal: { x: 0, y: 1, z: 0 },

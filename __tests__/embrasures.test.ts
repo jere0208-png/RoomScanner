@@ -218,11 +218,14 @@ describe('les embrasures de l’exemple', () => {
                 for (const biais of [0, 0.3, 0.6, 1.2]) {
                   const d = r.dir(b.vers[0] * biais, b.vers[1] * biais, -cote);
                   const cible = r.monde(x, y, cote * (r.D / 2));
-                  const o: V = [cible[0] - d[0] * 0.01, cible[1] - d[1] * 0.01, cible[2] - d[2] * 0.01];
+                  // Un seuil va jusqu'au nu de façade, dix centimètres plus loin que le
+                  // dormant : partir d'un centimètre, c'était partir DANS la pierre.
+                  const avant = b.sol ? 0.12 : 0.01;
+                  const o: V = [cible[0] - d[0] * avant, cible[1] - d[1] * avant, cible[2] - d[2] * avant];
                   // Ce qui traverse l'épaisseur sans rien toucher voit l'autre
                   // côté : la pièce depuis la rue, ou la rue depuis la pièce.
                   const traversee = (r.D + 0.01) * Math.hypot(b.vers[0] * biais, b.vers[1] * biais, 1);
-                  if (lancer(o, d, tout) > traversee + 0.005) {
+                  if (lancer(o, d, tout) > traversee + avant + 0.005) {
                     fautes.push(`${b.nom} l=${l.toFixed(2)} décalage ${decal} biais ${biais} côté ${cote}`);
                   }
                 }

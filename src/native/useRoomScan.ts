@@ -390,7 +390,7 @@ function phraseDeLaDepense(r: ScanResult | null | undefined): string | null {
 }
 
 /** La fête du premier plan, en bandeau : voir `cEstLePremierPlan`. */
-const FETE_DU_PREMIER_PLAN = 'Votre premier logement est dans la poche.';
+const FETE_DU_PREMIER_PLAN = 'Votre premier plan est prêt.';
 
 /**
  * LA FÊTE DU PREMIER PLAN — revue « Léa » : l'écran du plan ne fêtait qu'un

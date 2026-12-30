@@ -471,6 +471,17 @@ export function poserOrbiteDeMaquette(cle: string, orbite: number[]): boolean {
   return true;
 }
 
+/**
+ * La maquette se déplie sous le haut de ses murs (`pivotY`), ou s'y replie, en
+ * `dureeMs` : animé par la carte graphique (voir `RoomScanVisite.construire`).
+ */
+export function construireLaMaquette(cle: string, monte: boolean, pivotY: number, dureeMs: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.construire) return false;
+  regie.construire(cle, monte, pivotY, dureeMs);
+  return true;
+}
+
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;

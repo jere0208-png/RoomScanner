@@ -414,9 +414,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   */
   static let JOUR_VISITE: (ambiance: CGFloat, jour: CGFloat, contre: CGFloat) = (620, 420, 200)
   /// Un soleil bas d'un côté, une ambiance retenue : c'est l'écart des deux qui fait le relief.
-  static let JOUR_MAQUETTE: (ambiance: CGFloat, jour: CGFloat, contre: CGFloat) = (560, 340, 0)
+  static let JOUR_MAQUETTE: (ambiance: CGFloat, jour: CGFloat, contre: CGFloat) = (480, 420, 0)
   /// Chacun des quatre jours du ciel.
-  static let CIEL_MAQUETTE: CGFloat = 105
+  static let CIEL_MAQUETTE: CGFloat = 118
 
   /// Un jour venu de cet azimut (0 : le bas du plan), à cette hauteur, en degrés.
   private static func direction(azimut: Float, hauteur: Float) -> simd_quatf {
@@ -431,12 +431,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     ambiante.intensity = j.ambiance
     jour.intensity = j.jour
     contre.intensity = j.contre
-    ambiante.color = maquette ? UIColor(red: 1, green: 0.985, blue: 0.965, alpha: 1) : .white
-    jour.color = maquette ? UIColor(red: 1, green: 0.975, blue: 0.94, alpha: 1) : .white
+    ambiante.color = maquette ? UIColor(red: 1, green: 0.98, blue: 0.95, alpha: 1) : .white
+    jour.color = maquette ? UIColor(red: 1, green: 0.968, blue: 0.92, alpha: 1) : .white
     // L'ombre portée appartient à la maquette : la visite garde sa lumière égale.
     jour.castsShadow = maquette
     if maquette {
-      noeudDuJour.simdOrientation = Self.direction(azimut: -125, hauteur: 58)
+      noeudDuJour.simdOrientation = Self.direction(azimut: -125, hauteur: 55)
     } else {
       noeudDuJour.eulerAngles = SCNVector3(x: -Float.pi / 3.2, y: Float.pi / 5, z: 0)
     }
@@ -665,7 +665,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       let l = SCNLight()
       l.type = .directional
       l.intensity = Self.CIEL_MAQUETTE
-      l.color = UIColor(red: 1, green: 0.995, blue: 0.98, alpha: 1)
+      l.color = UIColor(red: 1, green: 0.992, blue: 0.97, alpha: 1)
       l.castsShadow = true
       l.shadowMode = .forward
       l.shadowColor = UIColor.black
@@ -675,7 +675,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       l.shadowBias = 1
       let n = SCNNode()
       n.light = l
-      n.simdOrientation = Self.direction(azimut: -80 - 90 * Float(k), hauteur: 50)
+      n.simdOrientation = Self.direction(azimut: -80 - 90 * Float(k), hauteur: 46)
       n.isHidden = true
       ciel.append(n)
       scene.rootNode.addChildNode(n)
@@ -925,6 +925,36 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     bati.position = SCNVector3(x: 0, y: y0 * (1 - k), z: 0)
     SCNTransaction.commit()
     reveiller(0.2)
+  }
+
+  /**
+   * LE PLAN DEVIENT MAQUETTE — demande du patron (30/12/2026) : vu du dessus, sans
+   * que l'œil bouge, le logement se déplie sous le noir du plan. Le haut des murs
+   * (`pivot`) reste en place, tout le reste s'en écarte vers le bas. La carte
+   * graphique anime seule : l'écran peut finir de se préparer, rien ne saccade.
+   */
+  func construire(monte: Bool, pivot: Float, duree: Double) {
+    guard pivot.isFinite, duree.isFinite else { return }
+    func poser(_ k: Float) {
+      bati.scale = SCNVector3(x: 1, y: k, z: 1)
+      bati.position = SCNVector3(x: 0, y: pivot * (1 - k), z: 0)
+    }
+    let plat: Float = 0.001
+    SCNTransaction.begin()
+    SCNTransaction.animationDuration = 0
+    SCNTransaction.disableActions = true
+    poser(monte ? plat : 1)
+    SCNTransaction.commit()
+    SCNTransaction.flush()
+    SCNTransaction.begin()
+    SCNTransaction.animationDuration = max(0.05, duree)
+    // Départ franc, arrivée douce au lever ; l'inverse au retour.
+    SCNTransaction.animationTimingFunction = monte
+      ? CAMediaTimingFunction(controlPoints: 0.3, 0.7, 0.2, 1)
+      : CAMediaTimingFunction(controlPoints: 0.5, 0, 0.7, 0.6)
+    poser(monte ? 1 : plat)
+    SCNTransaction.commit()
+    reveiller(max(0.05, duree) + 0.3)
   }
 
   // --------------------------------------------------------------- bâti
@@ -2282,6 +2312,13 @@ final class RoomScanVisiteRegie: NSObject {
       } else {
         RoomScanVisite.attendre(cle, orbite: valeurs)
       }
+    }
+  }
+
+  @objc func construire(_ cle: String, monte: Bool, pivot: NSNumber, duree: NSNumber) {
+    DispatchQueue.main.async {
+      RoomScanVisite.parCle(cle)?.construire(
+        monte: monte, pivot: pivot.floatValue, duree: duree.doubleValue / 1000)
     }
   }
 

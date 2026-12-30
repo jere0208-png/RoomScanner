@@ -567,7 +567,7 @@ export function DecorSheet({
             </View>
           </Pressable>
           <Text style={[s.teinteNom, autre.actif && s.teinteNomPrise]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
-            {autre.actif ? autre.hex.toUpperCase() : 'Autre couleur…'}
+            {autre.actif ? autre.hex.toUpperCase() : 'Autre…'}
           </Text>
         </View>
       ) : null}

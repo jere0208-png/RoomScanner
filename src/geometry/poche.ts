@@ -540,6 +540,57 @@ export function pocheDesMurs(
   return poche;
 }
 
+/**
+ * LES FAÇADES DE LA MAQUETTE, À L'ÉPAISSEUR DU PLAN — « le noir du 2D suit le
+ * noir du 3D » (demande du patron, 30/12/2026) : la même surépaisseur vers le
+ * dehors, les mêmes angles. L'intérieur ne bouge pas. Un mur dont on a dit
+ * l'épaisseur, ou qui n'a pas de pièce d'un côté exactement, reste tel quel.
+ */
+export function facadesEpaisses(
+  walls: WallSeg[],
+  quads: ReturnType<typeof wallQuadsOf>,
+  pieces: Pt[][],
+  facade = SUREPAISSEUR_FACADE,
+): ReturnType<typeof wallQuadsOf> {
+  const dansUnePiece = (p: Pt) => pieces.some((poly) => poly.length >= 3 && dansPoly(p, poly));
+  interface Bord {
+    id: string;
+    cle: 'a1' | 'b1' | 'a2' | 'b2';
+    p: Pt;
+    n: Pt;
+  }
+  const bords: Bord[] = [];
+  for (const w of walls) {
+    const q = quads.get(w.id);
+    const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+    if (!q || L < 1e-6 || w.epaisseur !== undefined) continue;
+    const milieu = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+    const m1 = milieu(q.a1, q.b1);
+    const m2 = milieu(q.a2, q.b2);
+    // La normale de la face 1, tournée vers le dehors du mur.
+    let n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+    if ((m1.x - m2.x) * n.x + (m1.z - m2.z) * n.z < 0) n = { x: -n.x, z: -n.z };
+    const vide1 = !dansUnePiece({ x: m1.x + n.x * 0.3, z: m1.z + n.z * 0.3 });
+    const vide2 = !dansUnePiece({ x: m2.x - n.x * 0.3, z: m2.z - n.z * 0.3 });
+    if (vide1 === vide2) continue;
+    const dehors = vide1 ? n : { x: -n.x, z: -n.z };
+    const cles = vide1 ? (['a1', 'b1'] as const) : (['a2', 'b2'] as const);
+    for (const cle of cles) bords.push({ id: w.id, cle, p: q[cle], n: dehors });
+  }
+  if (bords.length === 0) return quads;
+  const out = new Map([...quads].map(([id, q]) => [id, { ...q }]));
+  for (const e of bords) {
+    const voisin = bords.find((v) => v.id !== e.id && Math.hypot(v.p.x - e.p.x, v.p.z - e.p.z) < 2e-3);
+    const dot = voisin ? e.n.x * voisin.n.x + e.n.z * voisin.n.z : 1;
+    const k = facade / (1 + dot);
+    const onglet = !!voisin && 1 + dot >= 0.15;
+    out.get(e.id)![e.cle] = onglet
+      ? { x: e.p.x + (e.n.x + voisin!.n.x) * k, z: e.p.z + (e.n.z + voisin!.n.z) * k }
+      : { x: e.p.x + e.n.x * facade, z: e.p.z + e.n.z * facade };
+  }
+  return out;
+}
+
 /** Les contours en chemin SVG, à remplir en pair-impair. */
 export function cheminDuPoche(contours: Poly[], toPx: (p: Pt) => { x: number; y: number }): string {
   return contours

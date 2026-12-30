@@ -21,6 +21,42 @@ export function estCadree(v: View3DParams): boolean {
   return Math.abs(v.zoom - 1) < 0.02 && Math.abs(v.ox) < 1 && Math.abs(v.oy) < 1;
 }
 
+/** Même zoom et même place, quels que soient l'angle et l'inclinaison. */
+export function memeCadrage(a: View3DParams, b: View3DParams): boolean {
+  return Math.abs(a.zoom - b.zoom) < 0.02 && Math.abs(a.ox - b.ox) < 1 && Math.abs(a.oy - b.oy) < 1;
+}
+
+/** Ce que la maquette dit de son cadrage : assez pour se caler sur le plan. */
+export interface CadreDeLaMaquette {
+  centre: { x: number; y: number; z: number };
+  rayon: number;
+  layout: { w: number; h: number };
+}
+
+/** Ce que le plan dit du sien : points par mètre, rotation (radians), monde → écran. */
+export interface CadrageDuPlan {
+  echelle: number;
+  rot: number;
+  toPx: (p: { x: number; z: number }) => { x: number; y: number };
+}
+
+/**
+ * LA MAQUETTE POSÉE SUR LE PLAN, vue du dessus — demande du patron (30/12/2026) :
+ * « l'orientation du plan doit rester la même pour que le noir du 2D suive le noir
+ * du 3D ». Même échelle, même rotation, même point sous le même pixel : le haut
+ * des murs de la maquette recouvre exactement les murs du plan.
+ */
+export function vueSurLePlan(plan: CadrageDuPlan, cadre: CadreDeLaMaquette): View3DParams {
+  const c = plan.toPx(cadre.centre);
+  return {
+    theta: (plan.rot * 180) / Math.PI,
+    tilt: 0,
+    zoom: (plan.echelle * cadre.rayon) / (Math.min(cadre.layout.w, cadre.layout.h) * 0.44),
+    ox: c.x - cadre.layout.w / 2,
+    oy: c.y - cadre.layout.h / 2,
+  };
+}
+
 /** La même vue, entière et centrée. */
 export function vueRecentree(v: View3DParams): View3DParams {
   return { ...v, zoom: 1, ox: 0, oy: 0 };

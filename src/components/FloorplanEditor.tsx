@@ -1,3 +1,4 @@
+import type { CadrageDuPlan } from '../ui/vueMaquette';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { texteDeMesure, type Mesure } from '../geometry/regle';
 import {
@@ -91,7 +92,7 @@ import { CalqueTrace } from './CalqueTrace';
 import { estVerrouille } from '../geometry/alignement';
 
 /** De l'axe des murs au bord de l'écran : les cotes de façade, puis la cote totale, y tiennent. */
-const MARGE_DU_PLAN = 46;
+const MARGE_DU_PLAN = 50;
 
 /** L'ordre du dessin des meubles : le tapis au sol, le caisson au plafond. */
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
@@ -204,6 +205,35 @@ export function battantsDuPlan(openings: WallSeg[], partOf: Map<string, RoomPart
     }
     const r = o.vantaux === 2 ? l / 2 : l;
     out.push([o.a, o.b, { x: o.a.x + nx * r, z: o.a.z + nz * r }, { x: o.b.x + nx * r, z: o.b.z + nz * r }]);
+  }
+  return out;
+}
+
+/**
+ * LE MÊME BATTANT, À SA VRAIE FORME — quatre lames sous l'arc au lieu du carré
+ * entier : le coin que le vantail ne balaie pas est de la place libre. C'est
+ * là, sous la porte, que « Bureau » s'écrit au lieu de mordre sur la chaise.
+ */
+function lamesDesBattants(openings: WallSeg[], partOf: Map<string, RoomPart>, pivots: Map<string, 'a' | 'b'>): Pt[][] {
+  const out: Pt[][] = [];
+  for (const o of openings) {
+    const [coins] = battantsDuPlan([o], partOf);
+    if (!coins) continue;
+    const [a, b, a2] = coins;
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    const r = Math.hypot(a2.x - a.x, a2.z - a.z);
+    const n = { x: (a2.x - a.x) / r, z: (a2.z - a.z) / r };
+    const u = { x: (b.x - a.x) / l, z: (b.z - a.z) / l };
+    const vantail = (p: Pt, s: 1 | -1) => {
+      for (let i = 0; i < 4; i++) {
+        const [t0, t1] = [(i / 4) * r * s, ((i + 1) / 4) * r * s];
+        const h = r * Math.sqrt(1 - (i / 4) ** 2);
+        const q = (t: number, k: number) => ({ x: p.x + u.x * t + n.x * k, z: p.z + u.z * t + n.z * k });
+        out.push([q(t0, 0), q(t1, 0), q(t0, h), q(t1, h)]);
+      }
+    };
+    if (o.vantaux === 2 || pivots.get(o.id) !== 'b') vantail(a, 1);
+    if (o.vantaux === 2 || pivots.get(o.id) === 'b') vantail(b, -1);
   }
   return out;
 }
@@ -571,6 +601,8 @@ export interface ViseurPlan {
     page: { x: number; y: number },
     cadre: CadreEcran,
   ) => { x: number; z: number } | null;
+  /** Le cadrage à l'écran, pour poser la maquette dessus (voir `vueSurLePlan`). */
+  cadrage: () => CadrageDuPlan | null;
 }
 
 /**
@@ -2613,7 +2645,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       de rappel plutôt que de masquer la porte. (La baie elle-même est déjà
       gardée : le cartouche reste à une demi-épaisseur des murs.)
     */
-    const portes = battantsDuPlan(openings, partOf).map((coins) => {
+    const portes = lamesDesBattants(openings, partOf, pivots).map((coins) => {
       const xs = coins.map((q) => q.x);
       const zs = coins.map((q) => q.z);
       const x0 = Math.min(...xs);
@@ -2624,6 +2656,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     });
     obstacles.push(...portes);
     // Les mêmes sans les meubles, le point lumineux à sa taille dessinée.
+    const meublesPoses = obstacles.slice(0, foots.length);
     const nLampes = showCeiling ? ceiling?.length ?? 0 : 0;
     const rLampe = (rayonDuPointLumineux(mapping.scale) + 1) / mapping.scale;
     const horsMeubles = obstacles
@@ -2656,6 +2689,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       un corps un peu plus petit (85 %, puis 72 %), jamais sous six points
       pour le nom — avant d'abréger, de sortir ou de déborder.
     */
+    type Emprise = ReturnType<typeof emprise>;
     const RESSERRES = [1, 0.85, 0.72].filter((f) => f === 1 || k * f >= 0.6);
     /*
       DES ANNEAUX DE PLUS EN PLUS LARGES, SEIZE DIRECTIONS CHACUN.
@@ -2672,6 +2706,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         anneaux.push([Math.cos(a) * r, Math.sin(a) * r]);
       }
     }
+    /** Entre les anneaux, pour le repli sur un meuble : dix centimètres décident d'une chaise couverte ou non. */
+    const anneauxFins: [number, number][] = [];
+    for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) anneauxFins.push([i * 0.1, j * 0.1]);
     /** Les cartouches déjà posés, à l'écran : un cartouche sorti ne s'y pose pas. */
     const placesHors: Boite[] = [];
     const contoursPx = parts
@@ -2836,6 +2873,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (roomName !== '' && avecAire && nomCourt !== roomName) {
         variantes.push([{ t: nomCourt, role: 'nom' }, textes[1]]);
       }
+      /*
+        UN NOM LONG VA À LA LIGNE AVANT DE S'ABRÉGER — contrôle du 30/12 :
+        « Chambre parentale avec dressing » devenait « Ch. pare. avec dres. ».
+      */
+      const mots = roomName.split(' ');
+      if (mots.length > 1 && roomName.length > 12 && textes[0].role === 'nom') {
+        let coupe = 1;
+        const large = (c: number) => Math.max(mots.slice(0, c).join(' ').length, mots.slice(c).join(' ').length);
+        for (let c = 2; c < mots.length; c++) if (large(c) < large(coupe)) coupe = c;
+        variantes.splice(Math.min(variantes.length, textes.length > 2 ? 2 : 1), 0, [
+          { t: mots.slice(0, coupe).join(' '), role: 'nom' },
+          { t: mots.slice(coupe).join(' '), role: 'nom' },
+          ...textes.slice(1, 2),
+        ]);
+      }
       // Sans nom, la surface seule ; sans surface, le nom seul.
       if ((!avecAire || roomName === '') && textes.length > 1) variantes.push(textes.slice(0, 1));
       if (!avecAire && roomName !== '' && nomCourt !== roomName) {
@@ -2876,7 +2928,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               h: Math.max(...contour.map((q) => q.z)) - Math.min(...contour.map((q) => q.z)),
             }
           : null;
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number) => {
+        let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
         const lw = box.w / mapping.scale;
         const lh = box.h / mapping.scale;
@@ -2886,7 +2939,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const pw = Math.abs(cos) * lw + Math.abs(sin) * lh;
         const ph = Math.abs(sin) * lw + Math.abs(cos) * lh;
         if (bornes && (pw >= bornes.w || ph >= bornes.h)) return null;
-        for (const [ox, oz] of anneaux) {
+        for (const [ox, oz] of cout ? [...anneaux, ...anneauxFins] : anneaux) {
           const cand = { x: part.labelAt.x + ox, z: part.labelAt.z + oz };
           if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
             continue;
@@ -2916,9 +2969,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             if (deborde) continue;
           }
           if (!garde(cand, lw, lh)) continue;
-          return { cand, box };
+          if (!cout) return { cand, box, prix: 0 };
+          const prix = cout(cand, lw, lh);
+          if (!mieux || prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
         }
-        return null;
+        return mieux;
       };
       /*
         Dans l'ordre : chaque variante en taille normale puis à 85 % (garder
@@ -2954,19 +3009,39 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
       let place = !gene;
+      /** La part du cartouche posée sur des meubles. */
+      const couvert = (cand: Pt, lw: number, lh: number) =>
+        meublesPoses.reduce((s, o) => {
+          const lx = Math.min(cand.x + lw / 2, o.x + o.rx) - Math.max(cand.x - lw / 2, o.x - o.rx);
+          const lz = Math.min(cand.z + lh / 2, o.z + o.rz) - Math.max(cand.z - lh / 2, o.z - o.rz);
+          return s + (lx > 0 && lz > 0 ? (lx * lz) / (lw * lh) : 0);
+        }, 0);
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
       for (const interdits of [horsMeubles, portes]) {
         if (place) break;
+        /*
+          LE MOINS POSSIBLE SUR LE MEUBLE — contrôle du 30/12 : « Bureau »
+          s'écrivait en plein sur la chaise, à deux pas d'une place presque
+          libre. On garde l'endroit qui en couvre le moins, et l'on préfère
+          une écriture un peu plus courte à un nom posé sur un dessin.
+        */
+        let moindre = Infinity;
         for (const [essai, f] of essais) {
           if (avecAire && !essai.some((l) => l.role === 'aire' || l.role === 'ligne')) continue;
-          const trouve = chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot), f);
-          if (!trouve) continue;
+          const trouve = chercher(
+            essai,
+            (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot),
+            f,
+            couvert,
+          );
+          if (!trouve || trouve.prix > moindre - 0.15) continue;
+          moindre = trouve.prix;
           pos = trouve.cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;
           place = true;
-          break;
+          if (trouve.prix < 0.1) break;
         }
       }
       /*
@@ -3022,6 +3097,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         ...(rappel ? { rappel } : {}),
       });
     }
+    /*
+      UN SEUL CORPS PAR PLAN — contrôle du 30/12 : le séjour, la plus grande
+      pièce, s'écrivait plus petit que la chambre. Dès qu'un nom se resserre,
+      les autres le suivent d'un cran.
+    */
+    if ([...out.values()].some((e) => e.echelle < 1) && RESSERRES.includes(0.85)) {
+      for (const [id, e] of out) {
+        if (e.echelle <= 0.85) continue;
+        const r = 0.85 / e.echelle;
+        out.set(id, { ...e, echelle: 0.85, wpx: e.wpx * r, hpx: e.hpx * r });
+      }
+    }
     return out;
   }, [
     view.zoom,
@@ -3032,6 +3119,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     roomById,
     objects,
     openings,
+    pivots,
     ceiling,
     showCeiling,
     showFixtures,
@@ -3188,7 +3276,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             bout de mur, on ne saurait plus ce qu'elle mesure.
           */
           const petite = longueur < PETITE_COTE;
-          const places = placesDe(mil, 9, petite ? [0] : [0, 0.18, -0.18, 0.34, -0.34], norm, petite ? 0 : 2);
+          // Dans la pièce, elle glisse entre les deux murs du bout, sans mordre dessus.
+          const libre = ext ? Infinity : norm / 2 - (WALL_T / 2) * mapping.scale - lePx / 2 - 4;
+          const pas = [0, 0.18, -0.18, 0.34, -0.34].filter((f) => f === 0 || Math.abs(f) * norm <= libre);
+          const places = placesDe(mil, 9, petite ? [0] : pas, norm, petite ? 0 : 2);
           murs.set(w.id, places[0]);
           items.push({
             id: `w:${w.id}`,
@@ -3484,6 +3575,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (!m) return null;
         const local = dansLeCadre(page, cadre);
         return local ? m.toMeters(local) : null;
+      },
+      cadrage: () => {
+        const m = mappingRef.current;
+        return m ? { echelle: m.scale, rot: viewRef.current.rot, toPx: m.toPx } : null;
       },
     }),
     [],

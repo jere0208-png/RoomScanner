@@ -940,8 +940,13 @@ export function wallQuadsOf(
  * jonction a donc SON polygone : les coins d'onglet du nœud, dans l'ordre
  * angulaire autour de lui. Chaque rendu le peint avec les murs.
  */
-export function jonctionsDeMurs(walls: WallSeg[], t?: number): Pt[][] {
-  return jonctionsDetaillees(walls, t).map((j) => j.poly);
+export function jonctionsDeMurs(
+  walls: WallSeg[],
+  t?: number,
+  /** Les corps déjà calculés, quand ils ne sont pas ceux de `wallQuadsOf` (façades épaissies). */
+  corps?: Map<string, WallQuad>,
+): Pt[][] {
+  return jonctionsDetaillees(walls, t, corps).map((j) => j.poly);
 }
 
 /**
@@ -953,8 +958,9 @@ export function jonctionsDeMurs(walls: WallSeg[], t?: number): Pt[][] {
 export function jonctionsDetaillees(
   walls: WallSeg[],
   t?: number,
+  corps?: Map<string, WallQuad>,
 ): { poly: Pt[]; nature: NatureMur | null; p: Pt }[] {
-  const quads = wallQuadsOf(walls, t);
+  const quads = corps ?? wallQuadsOf(walls, t);
   const noeuds = new Map<string, { p: Pt; coins: Pt[]; bras: number; natures: Set<NatureMur | null> }>();
   for (const w of walls) {
     if (Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) < 1e-6) continue;

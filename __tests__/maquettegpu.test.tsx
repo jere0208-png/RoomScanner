@@ -60,6 +60,7 @@ import {
   maillageDeLaMaquette,
   projeterParLaCamera,
   reculDeLOeil,
+  avanceDeLaCible,
 } from '../src/geometry/maquette3d';
 
 const PAL: ScenePalette = {
@@ -78,6 +79,7 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
     rayon: number,
     l: { w: number; h: number },
     p: { x: number; y: number; z: number },
+    hautY: number,
   ) => {
     const ct = Math.cos((v.theta * Math.PI) / 180);
     const st = Math.sin((v.theta * Math.PI) / 180);
@@ -89,7 +91,7 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
     const z = p.z - c.z;
     const rx = x * ct - z * st;
     const rz = x * st + z * ct;
-    const k = grandissement(reculDeLOeil(v.tilt, rayon), rz * sp + y * cp);
+    const k = grandissement(reculDeLOeil(v.tilt, rayon), rz * sp + y * cp - avanceDeLaCible(v.tilt, hautY, c.y));
     return { sx: l.w / 2 + (v.ox + rx * scale) * k, sy: l.h / 2 + (v.oy + (rz * cp - y * sp) * scale) * k };
   };
 
@@ -99,12 +101,12 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
     const l = { w: 390, h: 620 };
     let pire = 0;
     for (const theta of [-170, -90, -32, 0, 45, 120, 179]) {
-      for (const tilt of [1, 3, 12, 35, 58, 80, 89]) {
+      for (const tilt of [0, 1, 3, 12, 35, 58, 80, 89]) {
         for (const [zoom, ox, oy] of [[1, 0, 0], [2.4, 37, -52], [0.6, -80, 140]]) {
           const v = { theta, tilt, zoom, ox, oy };
-          const cam = cameraOrbite(v, c, rayon, l);
+          const cam = cameraOrbite(v, c, rayon, l, 2.5);
           for (const p of [{ x: 0, y: 0, z: 0 }, { x: 8, y: 2.5, z: 6 }, { x: 3.3, y: 1.1, z: -0.4 }]) {
-            const a = projectionJs(v, c, rayon, l, p);
+            const a = projectionJs(v, c, rayon, l, p, 2.5);
             const b = projeterParLaCamera(cam, p, l);
             pire = Math.max(pire, Math.abs(a.sx - b.sx), Math.abs(a.sy - b.sy));
           }
@@ -114,15 +116,14 @@ describe('la caméra tombe au pixel sur la projection des cotes', () => {
     expect(pire).toBeLessThan(1e-6);
   });
 
-  it('à plat, aucune perspective : la bascule part exactement du plan 2D', () => {
-    expect(reculDeLOeil(1, 5)).toBe(0);
-    expect(grandissement(0, 3)).toBe(1);
-    // Puis la perspective vient sans à-coup, et ce qui est plus près paraît plus grand.
-    const reculs = [1.5, 2, 3, 5, 40].map((t) => reculDeLOeil(t, 5));
-    for (let i = 1; i < reculs.length; i++) expect(reculs[i]).toBeLessThanOrEqual(reculs[i - 1]);
-    expect(reculs[4]).toBeCloseTo(22.5, 9);
-    expect(grandissement(22.5, 4)).toBeGreaterThan(1);
-    expect(grandissement(22.5, -4)).toBeLessThan(1);
+  it('vu du dessus, le haut des murs garde l’échelle du plan, et ce qui est dessous s’éloigne', () => {
+    // Le passage part exactement du plan 2D : voir `passage2d3d.test.ts`.
+    const haut = avanceDeLaCible(0, 2.5, 1.25);
+    expect(grandissement(reculDeLOeil(0, 5), 1.25 - haut)).toBe(1);
+    expect(grandissement(reculDeLOeil(0, 5), -1.25 - haut)).toBeLessThan(1);
+    // Incliné, la perspective d'avant est inchangée.
+    expect(reculDeLOeil(40, 5)).toBeCloseTo(22.5, 9);
+    expect(avanceDeLaCible(40, 2.5, 1.25)).toBeCloseTo(0, 9);
   });
 
   it('la demi-hauteur visible est l’écran, en mètres', () => {

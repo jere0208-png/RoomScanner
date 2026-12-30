@@ -284,7 +284,7 @@ describe('la maquette 3D', () => {
     const volumes = t.root.findAll((n) => n.props.accessibilityLabel === 'Volumes de salle d’eau' && n.props.accessibilityRole === 'switch')[0];
     expect(volumes.props.accessibilityHint).toMatch(/baignoire ni douche/);
     // La feuille ne répète aucune tuile.
-    expect(t.root.findAllByType(Switch).length).toBe(5);
+    expect(t.root.findAllByType(Switch).length).toBe(6);
   });
 
   it('hors électricité, les volumes, la nuit et les repères ne sont pas proposés', () => {

@@ -132,7 +132,7 @@ describe('côté natif : le jour d’avant, fixe', () => {
 
   it('en visite 620 / 420 / 200, en maquette 560 / 340, le ciel en plus', () => {
     expect(triplet('JOUR_VISITE')).toEqual([620, 420, 200]);
-    expect(triplet('JOUR_MAQUETTE')).toEqual([560, 340, 0]);
+    expect(triplet('JOUR_MAQUETTE')).toEqual([480, 420, 0]);
     // Les ombres sont à la maquette : la visite garde sa lumière égale.
     expect(swift).toContain('jour.castsShadow = maquette');
     expect(swift).toContain('for n in ciel { n.isHidden = !maquette }');

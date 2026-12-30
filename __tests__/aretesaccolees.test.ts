@@ -11,6 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
+import { SUREPAISSEUR_FACADE } from '../src/geometry/poche';
 import { buildScene } from '../src/geometry/scene3d';
 import { floorsOf, useScanStore } from '../src/store/scanStore';
 import { maillageDeLaMaquette } from '../src/geometry/maquette3d';
@@ -40,6 +41,9 @@ const vues = (): [string, Seg[]][] => {
   ];
 };
 
+/** Le nu extérieur : la façade de la maquette a l'épaisseur de celle du plan. */
+const DEHORS = 0.07 + SUREPAISSEUR_FACADE;
+
 describe('deux pièces accolées', () => {
   beforeEach(() => {
     st().reset();
@@ -53,14 +57,14 @@ describe('deux pièces accolées', () => {
     // Le jeu d'essai est bien celui-là : deux façades alignées, un seul refend.
     expect(st().walls).toHaveLength(7);
     for (const [vue, s] of vues()) {
-      for (const x of [-0.07, 5.07]) for (const z of [-0.07, 0, 0.07]) expect([vue, x, z, montants(s, x, z)]).toEqual([vue, x, z, []]);
+      for (const x of [-DEHORS, 5 + DEHORS]) for (const z of [-0.07, 0, 0.07]) expect([vue, x, z, montants(s, x, z)]).toEqual([vue, x, z, []]);
     }
   });
 
   it('les vrais angles gardent leur trait : coins de la maison, et refend contre les murs de chaque pièce', () => {
     for (const [vue, s] of vues()) {
       const hauts = (x: number, z: number) => montants(s, x, z).some(([y0, y1]) => y0 < 0.05 && y1 > 2.4);
-      for (const x of [-0.07, 5.07]) for (const z of [-4.07, 4.07]) expect([vue, x, z, hauts(x, z)]).toEqual([vue, x, z, true]);
+      for (const x of [-DEHORS, 5 + DEHORS]) for (const z of [-4 - DEHORS, 4 + DEHORS]) expect([vue, x, z, hauts(x, z)]).toEqual([vue, x, z, true]);
       for (const x of [0.07, 4.93]) for (const z of [0.07, 3.93, -3.93]) expect([vue, 'dedans', x, z, hauts(x, z)]).toEqual([vue, 'dedans', x, z, true]);
     }
   });
@@ -68,7 +72,7 @@ describe('deux pièces accolées', () => {
   it('le trait du pied de façade court d’un angle à l’autre, sans trou au refend', () => {
     for (const [vue, s] of vues()) {
       const pied = s
-        .filter((q) => [q.a, q.b].every((p) => Math.abs(p[0] - 5.07) < 0.02 && Math.abs(p[1]) < 0.02))
+        .filter((q) => [q.a, q.b].every((p) => Math.abs(p[0] - 5 - DEHORS) < 0.02 && Math.abs(p[1]) < 0.02))
         .map((q) => [q.a[2], q.b[2]].sort((x, y) => x - y))
         .sort((x, y) => x[0] - y[0]);
       let fin = pied[0][0];
@@ -87,7 +91,7 @@ describe('deux pièces accolées', () => {
     const id = st().addOpening(est.id, 'opening');
     const o = st().openings.find((q) => q.id === id)!;
     for (const [vue, s] of vues()) {
-      for (const p of [o.a, o.b]) for (const x of [4.93, 5.07]) expect([vue, montants(s, x, p.z).some(([y0, y1]) => y1 - y0 > 1.5)]).toEqual([vue, true]);
+      for (const p of [o.a, o.b]) for (const x of [4.93, 5 + DEHORS]) expect([vue, montants(s, x, p.z).some(([y0, y1]) => y1 - y0 > 1.5)]).toEqual([vue, true]);
     }
   });
 });

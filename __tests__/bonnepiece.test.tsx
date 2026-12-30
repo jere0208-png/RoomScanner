@@ -169,3 +169,32 @@ describe('un nom posé sur un meuble', () => {
     expect(plan({ editable: false }).pointerEvents).toBe('none');
   });
 });
+
+describe('le menu d’une pièce règle CETTE pièce (contrôle du 30/12)', () => {
+  /** L'action du menu ouvert, par son libellé. */
+  const action = (label: string) =>
+    t()
+      .findAll((n) => Array.isArray(n.props.actions))
+      .flatMap((n) => n.props.actions as { label?: string; onPress?: () => void }[])
+      .find((a) => a.label === label);
+  const toucherLeNom = (id: string) => act(() => t().findByType(FloorplanEditor).props.onEditRoomName(id));
+  const saisie = () => t().findAll((n) => typeof n.props.onSubmit === 'function' && n.props.title === 'Hauteur sous plafond')[0];
+  const hauteurs = (id: string) =>
+    new Set(useScanStore.getState().walls.filter((w) => (w.roomId ?? null) === id).map((w) => w.height));
+
+  it('« Hauteur sous plafond » : au premier appui, puis après avoir choisi une autre pièce', () => {
+    act(() => {
+      arbre = TestRenderer.create(<ResultScreen />);
+    });
+    const [chambre, bureau] = [idDe('Chambre'), idDe('Bureau')];
+    toucherLeNom(chambre);
+    act(() => action('Hauteur sous plafond')!.onPress!());
+    expect(saisie()).toBeDefined();
+    const avant = hauteurs(chambre);
+    toucherLeNom(bureau);
+    act(() => action('Hauteur sous plafond')!.onPress!());
+    act(() => saisie().props.onSubmit('2,20'));
+    expect(hauteurs(bureau).has(2.2)).toBe(true);
+    expect(hauteurs(chambre)).toEqual(avant);
+  });
+});

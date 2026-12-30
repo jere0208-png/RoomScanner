@@ -26,7 +26,7 @@ import {
   View,
 } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
-import { RoomScan, type ObjectData } from 'react-native-room-scan';
+import { RoomScan, RoomScanVisite, type ObjectData } from 'react-native-room-scan';
 import { PLAFOND_BARRE, useTheme } from '../theme';
 import { getStyles } from './result/styles';
 import { fr } from './result/format';
@@ -59,6 +59,7 @@ import { Toolbar2D, Toolbar3D } from './result/ResultToolbar';
 import {
   FloorplanEditor,
   SuitLeDoigt,
+  estRecadre,
   vueDroiteDuPlan,
   type VuePlan,
   type ViseurPlan,
@@ -102,10 +103,20 @@ import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/nat
 import { PastilleNature } from '../components/PastilleNature';
 import {
   DEFAULT_VIEW3D,
+  DUREE_DU_PASSAGE,
   Iso3DView,
+  type PassageDeLaMaquette,
   type View3DParams,
 } from '../components/Iso3DView';
-import { estCadree, vueEntre, vueRecentree } from '../ui/vueMaquette';
+import {
+  estCadree,
+  memeCadrage,
+  vueEntre,
+  vueRecentree,
+  vueSurLePlan,
+  type CadrageDuPlan,
+  type CadreDeLaMaquette,
+} from '../ui/vueMaquette';
 import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -931,6 +942,30 @@ export function ResultScreen() {
   */
   const [view3d, setView3d] = useState<View3DParams>(DEFAULT_VIEW3D);
   /*
+    LE PLAN DEVIENT MAQUETTE SANS BOUGER — demande du patron (30/12/2026) : « le
+    plan 3D doit se construire sans changer l'inclinaison […] pour que le noir du
+    2D suive le noir du 3D ». La maquette se prépare SOUS le plan, vue du dessus, à
+    la même échelle et au même endroit ; prête, le plan s'efface et le logement se
+    déplie sous le noir de ses murs, qui n'a pas bougé d'un pixel. Au retour, le
+    chemin inverse : elle revient à plomb, se replie, et le plan reparaît.
+  */
+  const [passage, setPassage] = useState<PassageDeLaMaquette | 'retour' | null>(null);
+  const passageRef = useRef(passage);
+  passageRef.current = passage;
+  const voilePlan = useRef(new Animated.Value(1)).current;
+  const cadragePlan = useRef<CadrageDuPlan | null>(null);
+  const cadre3d = useRef<CadreDeLaMaquette | null>(null);
+  const [voyage, setVoyage] = useState<{ vers: View3DParams; duree: number; fini: () => void } | null>(null);
+  const minuteurs = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const plusTard = (f: () => void, ms: number) => {
+    minuteurs.current.push(setTimeout(f, ms));
+  };
+  useEffect(() => () => minuteurs.current.forEach(clearTimeout), []);
+  const recevoirCadre = useCallback((cadre: CadreDeLaMaquette) => {
+    cadre3d.current = cadre;
+    if (passageRef.current === 'attente' && cadragePlan.current) setView3d(vueSurLePlan(cadragePlan.current, cadre));
+  }, []);
+  /*
     LE PLAN SE RELÈVE EN VOLUME, ET SE RABAT EN PLAN.
 
     Relevé du chantier : « au passage du 2D au 3D et inversement, le plan
@@ -963,6 +998,12 @@ export function ResultScreen() {
     return vueDroiteDuPlan(st.walls.filter((w) => niveauDe(w) === st.niveauCourant));
   });
   const vuePlanRef = useRef<VuePlan>(vueDeDepart);
+  /** Telle qu'elle arrive du plan entier, la maquette est déjà cadrée : rien à recentrer. */
+  const commeLePlan =
+    !!cadragePlan.current &&
+    !!cadre3d.current &&
+    estRecadre(vuePlanRef.current, vueDeDepart) &&
+    memeCadrage(view3d, vueSurLePlan(cadragePlan.current, cadre3d.current));
   const memoriserVuePlan = useCallback((v: VuePlan) => {
     vuePlanRef.current = v;
   }, []);
@@ -1012,6 +1053,21 @@ export function ResultScreen() {
   });
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
   const releverLePlan = () => {
+    if (passageRef.current === 'attente') {
+      if (reduireLesAnimations()) {
+        setPassage(null);
+        return;
+      }
+      setPassage('monte');
+      Animated.timing(voilePlan, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+      plusTard(() => setPassage(null), DUREE_DU_PASSAGE.monte + 80);
+      return;
+    }
     if (!attendReleve.current) return;
     attendReleve.current = false;
     // Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan.
@@ -1139,8 +1195,77 @@ export function ResultScreen() {
     if (!issue.ok) astuce(issue.message, { icone: 'model' });
   };
 
-  const basculerVue = () => {
+  /** Du plan à la maquette, vu du dessus. Faux : il n'y a pas de quoi le faire. */
+  const deplierLePlan = (): boolean => {
+    const plan = viseurPlan.current?.cadrage() ?? null;
+    if (!RoomScanVisite || !plan) return false;
+    cadragePlan.current = plan;
+    voilePlan.setValue(1);
+    setView3d({ ...vueAPlat(), tilt: 0 });
+    setPassage('attente');
+    // Les deux d'un coup : ni fondu ni recul, le plan reste à l'écran.
+    setTab('3d');
+    setVue('3d');
+    return true;
+  };
+  /** Le retour : à plomb au-dessus du plan, on replie, et le plan reparaît. */
+  const replierLePlan = (): boolean => {
+    if (!RoomScanVisite || !cadre3d.current || reduireLesAnimations()) return false;
+    voilePlan.setValue(0);
+    // Le plan se monte tout de suite, invisible : son cadrage dit où se poser.
+    setPassage('retour');
+    const partir = (essais: number) => {
+      const plan = viseurPlan.current?.cadrage() ?? null;
+      if (!plan && essais > 0) {
+        plusTard(() => partir(essais - 1), 30);
+        return;
+      }
+      const finir = () => {
+        setTab('2d');
+        setVue('2d');
+        setPassage(null);
+        voilePlan.setValue(1);
+      };
+      if (!plan || !cadre3d.current) {
+        finir();
+        return;
+      }
+      cadragePlan.current = plan;
+      const de = view3dRef.current;
+      const tour = Math.abs(((((plan.rot * 180) / Math.PI - de.theta + 180) % 360) + 360) % 360 - 180);
+      const duree = de.tilt < 1 && tour < 1 ? 160 : Math.min(420, 220 + de.tilt * 2 + tour);
+      setVoyage({
+        vers: vueSurLePlan(plan, cadre3d.current),
+        duree,
+        fini: () => {
+          setVoyage(null);
+          setPassage('descend');
+          Animated.timing(voilePlan, {
+            toValue: 1,
+            delay: DUREE_DU_PASSAGE.descend - 120,
+            duration: 160,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }).start(finir);
+        },
+      });
+    };
+    plusTard(() => partir(10), 0);
+    return true;
+  };
+  /** `releve` : la maquette arrive de trois quarts (« Décorer », la réalité augmentée, le bilan). */
+  const basculerVue = (releveTroisQuarts = true) => {
     if (releve.current) return;
+    if (passageRef.current) {
+      // Changer d'avis pendant que la maquette se prépare : le plan est encore là.
+      if (passageRef.current === 'attente') {
+        setPassage(null);
+        setTab('2d');
+        setVue('2d');
+      }
+      return;
+    }
+    if (!releveTroisQuarts && (vue === '2d' ? deplierLePlan() : replierLePlan())) return;
     if (vue === '2d') {
       // On entre à PLAT, dans l'orientation, le zoom et le cadrage du plan.
       setView3d(vueAPlat());
@@ -1394,7 +1519,7 @@ export function ResultScreen() {
     if (avant === null || nombreDePlans <= avant) return;
     if (!premiereFois.estNeuve('planGarde')) return;
     premiereFois.marquer('planGarde');
-    astuce('Votre premier logement est dans la poche.', { fete: true });
+    astuce('Votre premier plan est prêt.', { fete: true });
   }, [nombreDePlans, premiereFois]);
 
   /**
@@ -3531,7 +3656,7 @@ export function ResultScreen() {
         {
           label: 'Hauteur sous plafond',
           icon: 'hauteur' as const,
-          onPress: promptRoomHeight,
+          onPress: () => promptRoomHeight(roomId),
         },
         /*
           LA HAUTEUR AU LASER — l'autre cote qu'on prend vraiment.
@@ -3567,7 +3692,7 @@ export function ResultScreen() {
               {
                 label: 'Fusionner avec une pièce voisine',
                 icon: 'fusionner' as const,
-                onPress: promptMerge,
+                onPress: () => promptMerge(roomId),
               },
             ]
           : []),
@@ -3722,8 +3847,14 @@ export function ResultScreen() {
     setNaming(false);
   };
 
-  const promptRoomHeight = () => {
-    if (!targetRoom || !targetPart) return;
+  /*
+    LA PIÈCE EST DITE, JAMAIS RELUE — contrôle du 30/12 : depuis le menu d'une
+    pièce, ces deux gestes lisaient la pièce choisie AVANT l'appui. Toucher le
+    bureau et saisir 2,20 changeait la chambre.
+  */
+  const promptRoomHeight = (roomId: string | null = targetRoomId) => {
+    const targetPart = parts.find((p) => p.roomId === roomId);
+    if (!roomId || !targetPart) return;
     setPrompt({
       title: 'Hauteur sous plafond',
       subtitle: 'Elle sert au volume, aux vues 3D et au métré.',
@@ -3735,7 +3866,7 @@ export function ResultScreen() {
       onSubmit: (t) => {
         const v = lireMetres(t);
         if (v === null || !(v > 0)) return;
-        setRoomHeight(targetRoom.id, v);
+        setRoomHeight(roomId, v);
         /*
           ET LE RESTE DU LOGEMENT ?
 
@@ -3772,6 +3903,7 @@ export function ResultScreen() {
             },
             {
               label: 'Cette pièce seulement',
+              icon: 'piece' as const,
               onPress: () => {},
             },
           ],
@@ -3878,20 +4010,20 @@ export function ResultScreen() {
   };
 
   /** Réunit la pièce sélectionnée avec une voisine, au choix. */
-  const promptMerge = () => {
-    if (!targetRoom) return;
+  const promptMerge = (roomId: string | null = targetRoomId) => {
+    if (!roomId) return;
     setMenu({
       title: 'Fusionner avec…',
       subtitle:
         'La cloison reste dessinée.',
-      actions: voisinesDe(targetRoom.id)
+      actions: voisinesDe(roomId)
         .slice(0, 6)
         .map((r) => ({
           label: r.name || r.id,
           icon: 'fusionner' as const,
           onPress: () => {
-            mergeRooms(targetRoom.id, r.id);
-            setSelectedRoomId(targetRoom.id);
+            mergeRooms(roomId, r.id);
+            setSelectedRoomId(roomId);
           },
         })),
     });
@@ -4151,6 +4283,8 @@ export function ResultScreen() {
         // Un meuble ne se tient qu'en édition : on le lâche en sortant.
         setSelectedObjectId(null);
         setObjDims(false);
+        // Le plan qu'on relit est fini : plus un mur en tirets.
+        fermerPiecesNeuves();
       }
       return !e;
     });
@@ -4451,7 +4585,7 @@ export function ResultScreen() {
           accessibilityHint={v === '2d' ? 'Voir le plan' : 'Voir la maquette'}
           accessibilityState={{ selected: vue === v }}
           onPress={() => {
-            if (vue !== v) basculerVue();
+            if (vue !== v) basculerVue(false);
           }}>
           <Text style={[styles.segmentTexte, vue === v && styles.segmentTexteActif]} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {v === '2d' ? '2D' : '3D'}
@@ -5032,7 +5166,7 @@ export function ResultScreen() {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
                     icon: 'regle' as const,
-                    hint: 'Aux cotes. En T : un mur, puis « Cloison ».',
+                    hint: 'En tapant sa longueur.',
                     onPress: () => {
                       // Relus au magasin : un tracé vient peut-être de s'y poser.
                       const murs = useScanStore.getState().walls.filter((w) => niveauDe(w) === niveauCourant);
@@ -5360,7 +5494,13 @@ export function ResultScreen() {
             se pose au-dessus de cette réserve : c'est le padding du cadre qui
             les remonte, en une fois, sans les toucher un par un. */}
         <Animated.View style={[styles.canvas, { transform: [{ translateY: pousse }] }]}>
-        {vue === '2d' ? (
+        {(vue === '2d' || passage !== null) && (
+          <Animated.View
+            key="plan"
+            pointerEvents={vue === '2d' ? 'auto' : 'none'}
+            accessibilityElementsHidden={vue !== '2d'}
+            importantForAccessibility={vue === '2d' ? 'auto' : 'no-hide-descendants'}
+            style={[styles.canvas, passage !== null && styles.planPose, { opacity: voilePlan }]}>
           <FloorplanEditor
             vueInitiale={vuePlanRef.current}
             marges={capturing ? undefined : margesDuPlan}
@@ -5966,9 +6106,15 @@ export function ResultScreen() {
               setElecOpen(true);
             }}
           />
-        ) : (
+          </Animated.View>
+        )}
+        {vue === '3d' && (
           <Iso3DView
+            key="maquette"
             onPrete={releverLePlan}
+            onCadre={recevoirCadre}
+            passage={passage === 'retour' ? null : passage}
+            voyage={voyage}
             showMeasures={show3DMeasures}
             showElecTags={showElecTags}
             // Toucher le tableau sur la maquette ouvre son rendu réaliste.
@@ -6160,7 +6306,7 @@ export function ResultScreen() {
               maquette a le sien.
             */}
             {walls.length > 0 && vue === '2d' && <PastilleRecadrer />}
-            {walls.length > 0 && vue === '3d' && !estCadree(view3d) && (
+            {walls.length > 0 && vue === '3d' && !passage && !estCadree(view3d) && !commeLePlan && (
               <RondDeVerre
                 testID="pastille-vue-maquette"
                 icone={SOLAIRES.centrer}
@@ -6958,7 +7104,7 @@ export function ResultScreen() {
               styles={stylesBarres}
             onFermer={fermerLaCarte}
               onName={() => setNaming(true)}
-              onHeight={promptRoomHeight}
+              onHeight={() => promptRoomHeight()}
               /* Peindre ses murs : le nuancier de douze teintes. */
               onPeindre={() => setPeignant(true)}
               onFiche={() => setFicheOuverte(true)}
@@ -6997,7 +7143,7 @@ export function ResultScreen() {
               onFusionner={
                 // Seulement s'il y a une VOISINE : le menu s'ouvrait vide (revues « Sophie » et « Camille »).
                 selectedRoomId && voisinesDe(selectedRoomId).length > 0
-                  ? promptMerge
+                  ? () => promptMerge()
                   : undefined
               }
               onScinder={() => {
@@ -7872,9 +8018,9 @@ export function ResultScreen() {
                 ? texteDeMesure({ a: regle.a, b: regle.b })
                 : regle.a
                   ? 'Touchez le second point'
-                  : 'Touchez un premier point'
+                  : 'Touchez un point'
             }
-            note="Les bouts s’accrochent aux coins, aux murs et aux meubles"
+            note={regle.b ? '' : 'S’accroche aux coins, murs et meubles'}
             // Avant le premier point, le geste se montre (diagnostic du patron).
             illustration={!regle.a ? <AnimationDeMesure /> : undefined}
             onFermer={() => sortirLaRegle(false)}

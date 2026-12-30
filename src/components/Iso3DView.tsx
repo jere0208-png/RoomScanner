@@ -18,15 +18,16 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 import {
   RoomScanCanvas,
   RoomScanVisite,
+  construireLaMaquette,
   poserLeveeDeMaquette,
   poserOrbiteDeMaquette,
 } from 'react-native-room-scan';
 import {
-  INCLINAISON_MIN,
   cameraOrbite,
   grandissement,
   maillageDeLaMaquette,
   projeterParLaCamera,
+  avanceDeLaCible,
   reculDeLOeil,
 } from '../geometry/maquette3d';
 import { maillageDesMeubles } from '../geometry/modeles3d';
@@ -113,6 +114,7 @@ import {
 } from '../geometry/electrical';
 import type { Circuit } from '../geometry/nfc15100';
 import type { CeilingFixture } from '../geometry/ceiling';
+import { vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import { annoncerLaMaquette, cleDeLaMaquette } from '../ui/realiteAugmentee';
 import { circuitColor } from '../geometry/schema';
 
@@ -287,6 +289,11 @@ export function tailleDuSigle(scale: number): number {
   return Math.max(5.5, Math.min(10, scale * 0.085));
 }
 
+/** Où en est le passage du plan à la maquette (voir `Props.passage`). */
+export type PassageDeLaMaquette = 'attente' | 'monte' | 'descend';
+/** Ce que dure le passage, en millisecondes : bref, le geste se répète. */
+export const DUREE_DU_PASSAGE = { monte: 720, descend: 340 } as const;
+
 interface Props {
   /**
    * LE GABARIT DES VOLUMES DE SALLE D'EAU, posé sur la maquette.
@@ -409,6 +416,20 @@ interface Props {
   /** La maquette est à l'écran, première image comprise. */
   onPrete?: () => void;
   /**
+   * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
+   * le logement est à plat au niveau du haut des murs, caché sous le plan ; « monte » :
+   * il se déplie dessous ; « descend » : il s'y replie. Absent : d'aplomb.
+   */
+  passage?: PassageDeLaMaquette | null;
+  /**
+   * ALLER À UNE VUE SANS RÉVEILLER L'ÉCRAN : la maquette s'y rend toute seule, et
+   * ne rend la main qu'arrivée. Passée par `value`, chaque image redessinait
+   * l'écran du plan entier.
+   */
+  voyage?: { vers: View3DParams; duree: number; fini: () => void } | null;
+  /** Le cadrage de la maquette, dès qu'il est connu et à chaque fois qu'il change. */
+  onCadre?: (cadre: CadreDeLaMaquette) => void;
+  /**
    * LES COTES DE LA PRÉSENTATION, EN FONDU — de 0 à 1.
    *
    * `null` = le comportement ordinaire (elles suivent le bouton « Cotes »
@@ -529,6 +550,9 @@ export function Iso3DView({
   routeHeights,
   cutaway,
   onPrete,
+  passage = null,
+  voyage = null,
+  onCadre,
   elecCotes = null,
   light = false,
   prebuildRooms,
@@ -782,6 +806,29 @@ export function Iso3DView({
       setInner(v);
     }
   };
+
+  useEffect(() => {
+    if (!voyage) return;
+    const de = viewRef.current;
+    let depart: number | null = null;
+    let jeton = requestAnimationFrame(function image(maintenant: number) {
+      if (depart === null) depart = maintenant;
+      const t = Math.min(1, (maintenant - depart) / Math.max(1, voyage.duree));
+      const v = t >= 1 ? voyage.vers : vueEntre(de, voyage.vers, 1 - Math.pow(1 - t, 3));
+      viewRef.current = v;
+      if (t < 1) {
+        setGeste(v);
+        jeton = requestAnimationFrame(image);
+        return;
+      }
+      if (changeRef.current) {
+        changeRef.current(v);
+        setGeste(null);
+      } else setInner(v);
+      voyage.fini();
+    });
+    return () => cancelAnimationFrame(jeton);
+  }, [voyage]);
 
   const baseRef = useRef({
     v: DEFAULT_VIEW3D,
@@ -1140,7 +1187,7 @@ export function Iso3DView({
             ...base.v,
             // Glisser à droite « pousse » la face avant vers la droite.
             theta: base.v.theta - ddx * 0.45,
-            tilt: clamp(base.v.tilt - ddy * 0.3, INCLINAISON_MIN, 80),
+            tilt: clamp(base.v.tilt - ddy * 0.3, 0, 80),
           });
         }
       },
@@ -1453,6 +1500,11 @@ export function Iso3DView({
   // finesse en cours de geste, mais la règle reste la bonne — un centre qui
   // dépend du nombre de points est un centre qui bouge pour rien.
   const { center, radius3d } = useMemo(() => sceneFraming(faces), [faces]);
+  /** Le haut des murs : à la verticale, c'est lui qui est à l'échelle du plan (voir `avanceDeLaCible`). */
+  const hautDesMurs = useMemo(
+    () => scene.floorY + keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
+    [keptWalls, scene.floorY],
+  );
 
   /*
     LA MAQUETTE SUR LA CARTE GRAPHIQUE — relevé du patron : « le modèle 3D
@@ -1541,7 +1593,19 @@ export function Iso3DView({
   }, [vueNativeMontee, cleMaquette]);
   // Les cotes courent hors du volume : allumées, le cadrage leur garde leur place, au dessin ET sur la carte graphique.
   const rayonCadre = radius3d + (showMeasures ? 0.9 : 0);
-  const orbite = cameraOrbite(view, center, rayonCadre, layout);
+  const orbite = cameraOrbite(view, center, rayonCadre, layout, hautDesMurs);
+  const direLeCadre = useRef(onCadre);
+  direLeCadre.current = onCadre;
+  useLayoutEffect(() => {
+    if (layout.w > 0 && layout.h > 0) direLeCadre.current?.({ centre: center, rayon: rayonCadre, layout });
+  }, [center, rayonCadre, layout]);
+  /*
+    LA LEVÉE POSÉE AU NATIF. En attente, à plat au haut des murs ; pendant le
+    passage, la carte graphique l'anime elle-même et rien ne se repose par-dessus.
+  */
+  const aPlat = passage === 'attente';
+  const kPose = aPlat ? 0 : leve;
+  const pivotPose = aPlat ? hautDesMurs : scene.floorY;
   /*
     L'ORBITE D'ENTRÉE ATTEND LA TAILLE DE LA VUE — revue I5, trois testeurs :
     « la 3D s'affiche de face (ou blanche), lisible seulement après un
@@ -1568,7 +1632,7 @@ export function Iso3DView({
     entreeLevee.current = null;
   } else {
     if (!entreeOrbite.current && orbiteFinie) entreeOrbite.current = orbite;
-    if (!entreeLevee.current) entreeLevee.current = { k: leve, solY: scene.floorY };
+    if (!entreeLevee.current) entreeLevee.current = { k: kPose, solY: pivotPose };
   }
   const [secoursOrbite, setSecoursOrbite] = useState<number[] | null>(null);
   const [secoursLevee, setSecoursLevee] = useState<{ k: number; solY: number } | null>(null);
@@ -1588,8 +1652,8 @@ export function Iso3DView({
     trop sur le pont, une fois ; c'est le prix d'une maquette qui arrive en
     trois quarts sans qu'on la touche.
   */
-  const viveRef = useRef({ orbite, leve, solY: scene.floorY });
-  viveRef.current = { orbite, leve, solY: scene.floorY };
+  const viveRef = useRef({ orbite, leve: kPose, solY: pivotPose });
+  viveRef.current = { orbite, leve: kPose, solY: pivotPose };
   const vueNativeAffichee = vueNativeMontee && orbiteFinie;
   useEffect(() => {
     if (!vueNativeAffichee) return;
@@ -1634,12 +1698,19 @@ export function Iso3DView({
     if (estPrete) prete.current?.();
   }, [estPrete]);
   useLayoutEffect(() => {
-    if (!vueNativeMontee) return;
+    if (!vueNativeMontee || passage === 'monte' || passage === 'descend') return;
     const pose =
       typeof poserLeveeDeMaquette === 'function' &&
-      poserLeveeDeMaquette(cleMaquette, leve, scene.floorY);
-    if (!pose) setSecoursLevee({ k: leve, solY: scene.floorY });
-  }, [vueNativeMontee, leve, scene.floorY, cleMaquette]);
+      poserLeveeDeMaquette(cleMaquette, kPose, pivotPose);
+    if (!pose) setSecoursLevee({ k: kPose, solY: pivotPose });
+  }, [vueNativeMontee, kPose, pivotPose, cleMaquette, passage]);
+  useEffect(() => {
+    if (!vueNativeMontee || (passage !== 'monte' && passage !== 'descend')) return;
+    if (typeof construireLaMaquette === 'function')
+      construireLaMaquette(cleMaquette, passage === 'monte', hautDesMurs, DUREE_DU_PASSAGE[passage]);
+    // Une fois par passage : le logement ne change pas pendant qu'il se déplie.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vueNativeMontee, passage, cleMaquette]);
   const orbiteDeLaVue = secoursOrbite ?? entreeOrbite.current ?? orbite;
   const silhouette = useMemo(() => {
     if (!attenteNative) return null;
@@ -1658,7 +1729,7 @@ export function Iso3DView({
     // L'orbite est lue par sa valeur (`cleOrbite`), comme pour la régie.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attenteNative, cleOrbite, orbiteDeLaVue, faces, layout]);
-  const leveeDeLaVue = secoursLevee ?? entreeLevee.current ?? { k: leve, solY: scene.floorY };
+  const leveeDeLaVue = secoursLevee ?? entreeLevee.current ?? { k: kPose, solY: pivotPose };
 
   /**
    * Quel pan masque quel meuble : la part qui ne dépend pas de l'angle.
@@ -1733,6 +1804,7 @@ export function Iso3DView({
       : null;
     // La même perspective que la carte graphique : les cotes posées par-dessus tombent au même pixel.
     const recul = natif ? reculDeLOeil(view.tilt, rayonCadre) : 0;
+    const avance = avanceDeLaCible(view.tilt, hautDesMurs, center.y);
     const project = perspectiveLevee
       ? (p0: P3) => perspectiveLevee(p0)
       : (p0: P3) => {
@@ -1743,7 +1815,7 @@ export function Iso3DView({
       const rx = x * ct - z * st;
       const rz = x * st + z * ct;
       const depth = rz * sp + y * cp;
-      const k = grandissement(recul, depth);
+      const k = grandissement(recul, depth - avance);
       return {
         sx: layout.w / 2 + (view.ox + rx * scale) * k,
         sy: layout.h / 2 + (view.oy + (rz * cp - y * sp) * scale) * k,
@@ -3028,7 +3100,8 @@ export function Iso3DView({
           <Svg
             width={layout.w}
             height={layout.h}
-            style={RoomScanCanvas || natif ? StyleSheet.absoluteFill : undefined}>
+            // Pendant le passage, cotes et noms se taisent : ils ne suivent pas ce qui se déplie.
+            style={[RoomScanCanvas || natif ? StyleSheet.absoluteFill : undefined, passage ? styles.tu : undefined]}>
             {/*
               LES FACES VOISINES DE MÊME PEAU EN UN SEUL TRACÉ.
 
@@ -3658,4 +3731,5 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   // Le fond de la carte, pour couvrir l'image par défaut de SceneKit.
   attente: { backgroundColor: c.surface },
+  tu: { opacity: 0 },
 }));

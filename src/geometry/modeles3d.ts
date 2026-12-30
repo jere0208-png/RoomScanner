@@ -123,6 +123,8 @@ export const TEINTES = {
   anthracite: '#4A4D52',
   ceramique: '#F7F7F4',
   verre: '#CFE3EA',
+  /** Une vitre vue du dehors, sur la maquette : claire, sans le bleu qui faisait dessin animé. */
+  vitreClaire: '#EEF2F3',
   /** Le bleu du dehors, quand la scène ne donne pas le sien. */
   ciel: '#BFE3F4',
   hublot: '#3A4650',
@@ -905,7 +907,7 @@ function fenetre3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // Vu du dehors (la maquette), un verre clair qu'on traverse du regard ;
   // vu du dedans (la visite), le jour bleu.
   const clair = attribut(c, 'Vitrage') === 'clair';
-  const vitre = clair ? TEINTES.verre : c.teinte ?? TEINTES.ciel;
+  const vitre = clair ? TEINTES.vitreClaire : c.teinte ?? TEINTES.ciel;
   const matVitre: Matiere = clair ? 'verre' : 'vitrage';
   const blanc = TEINTES.laque;
   const auSol = type === 'portefenetre' || type === 'coulissant';
