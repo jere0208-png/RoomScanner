@@ -15,7 +15,7 @@
  *   discret    : surface et liseré — ce qu'on ouvre sans y penser.
  */
 import React, { useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 
 export type VarianteDeBouton = 'primaire' | 'secondaire' | 'discret';
@@ -40,6 +40,8 @@ export function Bouton({
 }) {
   const c = useTheme();
   const s = getStyles(c);
+  // Agrandi, le mot passe à la ligne au lieu de se couper (« Visiter l'appartement e… »).
+  const agrandi = useWindowDimensions().fontScale > 1;
   const appui = useRef(new Animated.Value(0)).current;
   const presser = (vers: number) =>
     Animated.spring(appui, {
@@ -78,7 +80,7 @@ export function Bouton({
             variante === 'discret' && s.motDiscret,
             disabled && s.motEteint,
           ]}
-          numberOfLines={1}>
+          numberOfLines={agrandi ? undefined : 1}>
           {label}
         </Text>
         {droite ? <View style={s.droite}>{droite}</View> : null}
@@ -93,6 +95,7 @@ const getStyles = themedStyles((c: Palette) =>
       minHeight: 56,
       borderRadius: radius.pill,
       paddingHorizontal: 22,
+      paddingVertical: 8,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -105,7 +108,7 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.line,
     },
     eteint: { backgroundColor: c.surfaceSunken, borderWidth: 0 },
-    mot: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
+    mot: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, textAlign: 'center' },
     motPrimaire: { color: '#FFFFFF' },
     motSecondaire: { color: c.blue },
     motDiscret: { color: c.ink },

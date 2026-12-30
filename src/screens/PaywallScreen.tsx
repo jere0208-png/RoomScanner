@@ -701,6 +701,8 @@ const themed = (c: Palette) =>
     },
     liens: {
       flexDirection: 'row',
+      // En gros caractères, les deux liens sortaient de l'écran par les deux bouts.
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 12,

@@ -1412,9 +1412,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 6,
     borderRadius: radius.pill,
     paddingVertical: 16,
+    paddingHorizontal: 20,
     alignItems: 'center',
     ...ombreAction,
   },
-  exportText: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '700' },
+  exportText: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   exportButtonOccupe: { opacity: 0.7 },
 }));
