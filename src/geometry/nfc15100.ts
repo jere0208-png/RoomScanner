@@ -1998,6 +1998,13 @@ export interface Circuit {
    * tient alors au nombre de commandes du circuit. Voir `estVaEtVient`.
    */
   vaEtVient?: boolean;
+  /**
+   * LESQUELLES DE SES COMMANDES sont en va-et-vient, et leur rang sur LEUR
+   * point : la première (0) reçoit la phase, les autres renvoient le retour.
+   * Un seul va-et-vient faisait acheter des navettes pour tous les
+   * interrupteurs du circuit. Absent tant que rien n'est en va-et-vient.
+   */
+  rangsVaEtVient?: Record<string, number>;
   note?: string;
   /**
    * Métré de câble (m), quand la géométrie est connue : c'est la seule
@@ -2362,15 +2369,16 @@ export function planCircuits(
         (193 m de navette pour 4 va-et-vient réels sur 17 commandes), et
         l'interrupteur général en ajoutait une à chaque point.
       */
-      const commandeurs = (p: { id: string; commands?: string[] }) =>
-        new Set(
+      const commandeurs = (p: { id: string; commands?: string[] }) => [
+        ...new Set(
           (p.commands ?? []).filter((cid) => {
             if (cid === p.id) return false;
             const k = fixtures.find((x) => x.id === cid)?.kind;
             // Un poussoir commande un télérupteur : pas de navette (revue « Nadia »).
             return !!k && COMMANDES_MURALES.includes(k) && k !== 'interGeneral' && k !== 'poussoir';
           }),
-        ).size;
+        ),
+      ];
       const pointsIci: { id: string; commands?: string[] }[] = [
         ...lot.filter((f) => f.kind === 'applique'),
         ...hauts,
@@ -2383,11 +2391,21 @@ export function planCircuits(
         portait deux interrupteurs (des pièces différentes) ; le devis
         achetait des navettes pour rien. Seul un « va » posé le dit.
       */
-      const vaEtVient = lies || vaDeclare ? vaDeclare || pointsIci.some((p) => commandeurs(p) >= 2) : false;
+      const vaEtVient = lies || vaDeclare ? vaDeclare || pointsIci.some((p) => commandeurs(p).length >= 2) : false;
+      const rangsVaEtVient: Record<string, number> = {};
+      if (vaEtVient) {
+        const noter = (ids: string[]) => ids.forEach((id, k) => (rangsVaEtVient[id] ??= k));
+        for (const p of pointsIci) if (commandeurs(p).length >= 2) noter(commandeurs(p));
+        // Un « va » que rien ne relie encore à un second : par paires, dans l'ordre.
+        lot
+          .filter((f) => f.kind === 'va' && rangsVaEtVient[f.id] === undefined)
+          .forEach((f, k) => (rangsVaEtVient[f.id] = k % 2));
+      }
       add({
         label: `Éclairage ${i + 1}`,
         nature: 'eclairage',
         ...(vaEtVient !== undefined ? { vaEtVient } : {}),
+        ...(vaEtVient ? { rangsVaEtVient } : {}),
         points,
         section: 1.5,
         breaker: 16,

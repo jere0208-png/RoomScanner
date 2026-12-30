@@ -11,6 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { catalogItem } from '../src/geometry/catalogue';
+import { buyingList, pullSchedule } from '../src/geometry/conduits';
 import { rjOf, socketsOf } from '../src/geometry/electrical';
 import { appartementExemple } from '../src/data/exemple';
 import { circuitsDesAppareils } from '../src/geometry/fichePiece';
@@ -21,6 +22,7 @@ import {
   exigencesDeLaPiece,
   fixturePlacement,
   logementEntier,
+  planCircuits,
   plansDeTravailParMur,
   roomInputsOf,
   wallToRooms,
@@ -369,5 +371,45 @@ describe('Les prises RJ45, une par pièce et pas une de plus', () => {
     const avant = total();
     normesAuto();
     expect(total()).toBe(avant);
+  });
+});
+
+describe('Un va-et-vient ne met pas tout son circuit en navettes', () => {
+  const mural = (i: string, kind: string) => ({ id: i, kind, wallId: 'w', along: 1, height: 1.1, side: 1 }) as never;
+  const dcl = (i: string, commands: string[]) => ({ id: i, kind: 'dcl', roomId: 'p', at: { x: 0, z: 0 }, commands }) as never;
+  /** Mètres de fil par rôle, chaque départ mesurant 10 m. */
+  const fil = (fixtures: never[], plafond: never[]) => {
+    const liste = planCircuits(fixtures, () => 'p', () => false, () => 'Pièce', plafond);
+    const metre = new Map(
+      liste.map((c) => {
+        const troncons = [
+          ...c.fixtureIds.map((i) => ({ id: i, conduit: 10, cable: 10, role: 'commande' as const })),
+          ...(c.ceilingIds ?? []).map((i) => ({ id: i, conduit: 10, cable: 10, role: 'lumiere' as const })),
+        ];
+        return [c.id, { conduit: 10 * troncons.length, cable: 10 * troncons.length, runs: troncons.length, troncons }];
+      }),
+    );
+    const achats = buyingList(pullSchedule(liste, metre, undefined, fixtures), fixtures, plafond);
+    const m = (role: string) => Number(/^(\d+) m/.exec(achats.find((l) => l.code === `fil-1.5-${role}`)?.note ?? '0 m')?.[1]);
+    return { phase: m('phase'), navette: m('navette'), retour: m('retour') };
+  };
+
+  it('quatre interrupteurs simples et un va-et-vient : navettes aux deux seules commandes du va-et-vient', () => {
+    const inters = ['i1', 'i2', 'i3', 'i4'];
+    const f = [...inters.map((i) => mural(i, 'inter')), mural('v1', 'va'), mural('v2', 'va')];
+    const c = [...inters.map((i) => dcl(`d-${i}`, [i])), dcl('d-va', ['v1', 'v2'])];
+    // Phase : quatre simples + la première du va-et-vient. Retour : quatre
+    // simples + la seconde, et les cinq lampes.
+    expect(fil(f, c)).toEqual({ phase: 50, navette: 40, retour: 100 });
+  });
+
+  it('deux va-et-vient : la phase monte à la première commande de CHACUN', () => {
+    const f = ['a1', 'a2', 'b1', 'b2'].map((i) => mural(i, 'va'));
+    expect(fil(f, [dcl('da', ['a1', 'a2']), dcl('db', ['b1', 'b2'])])).toEqual({ phase: 20, navette: 80, retour: 40 });
+  });
+
+  it('deux interrupteurs reliés au même point font un va-et-vient, sans toucher au voisin', () => {
+    const f = ['x', 'y', 'z'].map((i) => mural(i, 'inter'));
+    expect(fil(f, [dcl('d1', ['x', 'y']), dcl('d2', ['z'])])).toEqual({ phase: 20, navette: 40, retour: 40 });
   });
 });

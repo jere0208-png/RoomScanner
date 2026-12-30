@@ -162,6 +162,8 @@ export interface PullRow {
    * les mêmes fils vers sa commande et vers son point (voir `wiresOfRun`).
    */
   nature: Circuit['nature'];
+  /** Ses commandes en va-et-vient (voir `Circuit.rangsVaEtVient`). */
+  rangsVaEtVient?: Circuit['rangsVaEtVient'];
   conduit: ConduitD;
   /** Nombre de départs tirés depuis le tableau. */
   runs: number;
@@ -254,6 +256,7 @@ export function pullSchedule(
       label: c.label,
       section: c.section,
       nature: c.nature,
+      ...(c.rangsVaEtVient ? { rangsVaEtVient: c.rangsVaEtVient } : {}),
       fils,
       conduit: conduitPour(c.section, fils),
       runs: m?.runs ?? c.fixtureIds.length,
@@ -611,22 +614,27 @@ export function buyingList(
       navettes, c'est un va-et-vient. Le redemander à la liste des appareils
       obligeait à reconstruire un circuit qu'on n'a plus ici — et un circuit
       reconstruit de travers rend une réponse, jamais une erreur.
+
+      COMMANDE PAR COMMANDE quand le circuit dit lesquelles : une seule paire
+      en va-et-vient faisait acheter 83 m de navette là où 28 suffisent, et
+      laissait les interrupteurs simples sans leur phase.
     */
     const va = r.brins.some((w) => w.role === 'navette');
     // Le rang de chaque commande sur la ligne, et ses retours (voir `wiresOfRun`).
     let rang = 0;
     for (const b of bouts) {
       let commande: { rang?: number; retours?: number } = {};
+      const vaIci = r.rangsVaEtVient ? r.rangsVaEtVient[b.id] !== undefined : va;
       if (b.role === 'commande') {
         const f = fixtures.find((x) => x.id === b.id);
         const retours = f ? postsOf(f.kind).filter((k) => k === 'inter' || k === 'variateur').length : 1;
-        commande = { rang: rang++, retours: Math.max(1, retours) };
+        commande = { rang: r.rangsVaEtVient?.[b.id] ?? rang++, retours: Math.max(1, retours) };
       }
       const siens = connu
         ? wiresOfRun(
             { nature: r.nature, section: r.section } as never,
             b.role,
-            va,
+            vaIci,
             commande,
           )
         : r.brins;
