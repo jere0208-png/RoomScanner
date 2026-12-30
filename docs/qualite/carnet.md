@@ -64,7 +64,7 @@ Restes connus du tour 1 :
 | testeur-scan | 30/12/2026, tour 5 |
 | testeur-plan-2d | 29/12/2026, tour 2 |
 | testeur-3d | 30/12/2026, tour 5 |
-| testeur-electricien | 29/12/2026, tour 2 |
+| testeur-electricien | 30/12/2026, tour 5 |
 | testeur-documents | 30/12/2026, tour 5 |
 | testeur-novice | 29/12/2026, tour 2 |
 | testeur-finitions | 30/12/2026, tour 5 |
