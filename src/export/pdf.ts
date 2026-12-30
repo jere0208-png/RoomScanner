@@ -3175,7 +3175,7 @@ function planPage(
         [hw, hd],
         [-hw, hd],
       ].map(([lx, lz]) => loc(lx, lz));
-      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob));
+      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob), ob.modele);
       const traits = symbole.traits.map((line) => line.map((q) => loc(q.x, q.y)));
       return { o, loc, contour, traits, corps: symbole.corps, pleins: symbole.traits.map(traceFerme) };
     });

@@ -12956,7 +12956,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Posés sur un îlot, la plaque ou l'évier sont pour lui : même s'il touche
       // un mur par un bout, ils n'iront pas s'y adosser.
       const surUnIlot = st.objects.some((o) => {
-        if (o.modele !== 'ilot') return false;
+        if (o.modele !== 'ilot' && o.modele !== 'ilotRepas') return false;
         const [dx, dz] = [x - o.transform[12], z - o.transform[14]];
         return (
           Math.abs(dx * o.transform[0] + dz * o.transform[2]) < o.width / 2 &&

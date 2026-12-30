@@ -201,6 +201,12 @@ const DEHORS = '__dehors__';
 const REPRISE_PORTE = 0.06;
 /** Ce qui se livre en kit : monté, il ne passe pas — on le monte sur place. */
 const EN_KIT = /bed|storage|table/i;
+/**
+ * Ce qui se bâtit sur place, se livre en pièces ou plié, ou n'entre jamais
+ * dans le logement : une voiture « ne passe pas par la porte » n'apprend rien.
+ */
+const SE_MONTE_OU_RESTE_DEHORS =
+  /^(voiture|piscine|spa|abri|pompeAChaleur|parasol|potager|cheminee|billard|babyfoot|convertibleOuvert|fauteuilRelax|etendoir|velo|coffreJouets)$/;
 
 const MASCULINS = /^(s[ée]jour|salon|bureau|dressing|cellier|garage|couloir|d[ée]gagement|wc|grenier|sous-sol|palier|hall|cabinet)/i;
 /** « de la chambre », « du séjour », « de l'entrée ». */
@@ -278,6 +284,7 @@ export function passageDuMeuble(
   // La douche non plus : receveur et parois se livrent à plat. RoomPlan la
   // range avec les baignoires, et l'app disait « La baignoire ne passe pas ».
   if (objet.category === 'shower' || /^douche/i.test(objet.modele ?? '')) return null;
+  if (SE_MONTE_OU_RESTE_DEHORS.test(objet.modele ?? '')) return null;
   const parts = roomParts(plan.walls, plan.rooms).filter((p) => p.surface && p.surface.pts.length >= 3);
   const ici = { x: objet.transform[12], z: objet.transform[14] };
   const cible =

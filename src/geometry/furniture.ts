@@ -1,3 +1,4 @@
+import { symboleDuModele } from './symboles2d';
 import { catalogItem } from './catalogue';
 
 /** Catégories de meubles détectées par RoomPlan, normalisées. */
@@ -458,6 +459,28 @@ const AUTRES: Record<string, string> = {
   transat: 'Transat',
   parasol: 'Parasol',
   barbecue: 'Barbecue',
+  desserte: 'Desserte',
+  poubelle: 'Poubelle',
+  panier: 'Panier à linge',
+  imprimante: 'Imprimante',
+  parapluies: 'Porte-parapluies',
+  ventilateur: 'Ventilateur',
+  chaudiere: 'Chaudière',
+  etendoir: 'Étendoir',
+  repassage: 'Planche à repasser',
+  etabli: 'Établi',
+  pompeachaleur: 'Pompe à chaleur',
+  velo: 'Vélo',
+  voiture: 'Voiture',
+  spa: 'Spa',
+  piscine: 'Piscine',
+  abri: 'Abri de jardin',
+  sport: 'Appareil de sport',
+  jeu: 'Table de jeu',
+  animal: 'Couchage d’animal',
+  barreappui: 'Barre d’appui',
+  siege: 'Siège de douche',
+  fauteuilroulant: 'Fauteuil roulant',
   // La retombée qui longe le haut d'un mur (voir `geometry/caisson`).
   caisson: 'Caisson de plafond',
 };
@@ -652,24 +675,25 @@ export function furnitureStrokes(
 
     /*
       LE WC : la cuvette et son réservoir — vu de dessus, c'est ça qu'on
-      dessine sur un plan, pas un rond.
+      dessine sur un plan, pas un rond. Le réservoir est au mur, donc en +y,
+      comme tous les dos : il était dessiné devant, côté pièce.
     */
     case 'toilet':
       return [
         // Réservoir, contre le mur.
-        rect(-0.8, -1, 0.8, -0.55),
+        rect(-0.8, 0.55, 0.8, 1),
         // Cuvette : un ovale qui touche son réservoir, jusqu'au bord de l'emprise.
         Array.from({ length: 21 }, (_, i) => {
           const a = (i / 20) * Math.PI * 2;
-          return { x: hw * 0.74 * Math.cos(a), y: hd * (0.22 + 0.77 * Math.sin(a)) };
+          return { x: hw * 0.74 * Math.cos(a), y: hd * (-0.22 + 0.77 * Math.sin(a)) };
         }),
       ];
 
     /*
-      L'ÉVIER ou la vasque : la cuve, et la robinetterie au bord.
+      L'ÉVIER ou la vasque : la cuve, et la robinetterie au bord, côté mur (+y).
     */
     case 'sink':
-      return [rect(-0.8, -0.55, 0.8, 0.86), cercle(0, -0.78, 0.16)];
+      return [rect(-0.8, -0.86, 0.8, 0.55), cercle(0, 0.78, 0.16)];
 
     default:
       return [];
@@ -689,7 +713,11 @@ export function symboleDuMeuble(
   w: number,
   d: number,
   meridienne?: 'gauche' | 'droite' | null,
+  /** L'article du catalogue : son tracé à lui passe devant celui de sa catégorie. */
+  modele?: string,
 ): { corps: boolean; traits: { x: number; y: number }[][] } {
+  const aLui = symboleDuModele(modele, w, d);
+  if (aLui) return aLui;
   const c = category.toLowerCase();
   const m = Math.min(w, d) / 2;
   const rond = (r: number, n = 24) =>

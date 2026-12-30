@@ -124,7 +124,7 @@ describe('chaque meuble tient dans sa boîte relevée, et la remplit', () => {
     expect(etendue((p) => p.x)).toBeGreaterThan(it.w * 0.8);
     expect(etendue((p) => p.z)).toBeGreaterThan(it.d * 0.75);
     // Un lavabo, un meuble vasque tiennent au mur : ils montent à leur hauteur, et rien ne touche le sol.
-    if (/^lavabo$|vasque/i.test(it.key)) expect(Math.max(...corps.map((p) => p.y))).toBeGreaterThan(it.h * 0.95);
+    if (/^lavabo$|vasque|^laveMains$/i.test(it.key)) expect(Math.max(...corps.map((p) => p.y))).toBeGreaterThan(it.h * 0.95);
     else if (it.key !== 'tapis') expect(etendue((p) => p.y)).toBeGreaterThan(it.h * 0.85);
   });
 });

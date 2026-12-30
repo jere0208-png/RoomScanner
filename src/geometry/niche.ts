@@ -624,11 +624,22 @@ const ADOSSABLES = new Set([
   'caveVin', 'colonneFour', 'fourBas', 'plaque', 'plaque80', 'canape2', 'canape3', 'console', 'meubleTv', 'buffet', 'biblio', 'casiers2',
   'casiers4', 'piano', 'baignoire', 'douche', 'doucheItalienne', 'lavabo', 'meubleVasque', 'doubleVasque', 'colonneSdb', 'wc', 'wcSuspendu', 'll', 'sl',
   'bureau', 'bureau160', 'meubleChaussures', 'bancEntree', 'portemanteau',
+  'lit120', 'litCoffre', 'litEscamotable', 'commodeLarge', 'armoireCoulissante', 'miroirSurPied', 'litEnfant', 'litGigogne',
+  'litMezzanine', 'bureauEnfant', 'tableLanger', 'coffreJouets', 'meubleBas40', 'meubleBas80', 'meubleAngle', 'colonneCuisine',
+  'evierDouble', 'frigoBas', 'frigoEncastre', 'congelateur', 'lv45', 'banquetteAngle', 'poubelle', 'canape4', 'canapeConvertible',
+  'convertibleOuvert', 'vitrine', 'poeleBois', 'poeleGranules', 'cheminee', 'baignoireDouche', 'baignoireAngle', 'doucheAngle', 'laveMains',
+  'etagereSdb', 'meubleWc', 'colonneLinge', 'panierLinge', 'bureauAngle', 'armoireBureau', 'vestiaire', 'porteParapluies',
+  'climMobile', 'bacLaver', 'etagereMetal', 'etabli', 'ballonThermo', 'pompeAChaleur', 'velo', 'abri', 'arbreChat', 'litMedical',
 ]);
+/** Ceux qui vont dans un ANGLE : leur dos à un mur, leur côté droit à l'autre. */
+const DANS_UN_ANGLE = new Set(['meubleAngle', 'banquetteAngle', 'baignoireAngle', 'doucheAngle', 'bureauAngle']);
 /** Ceux qui ne se posent pas sous une fenêtre quand un autre mur est à portée. */
 const PAS_SOUS_LA_FENETRE = new Set([
   'lit90', 'lit140', 'lit160', 'lit180', 'litBebe', 'litSuperpose', 'armoire2p', 'armoire', 'dressing',
   'biblio', 'frigo', 'frigoUs', 'colonneFour', 'colonneSdb',
+  'lit120', 'litCoffre', 'litEscamotable', 'armoireCoulissante', 'litMezzanine', 'colonneCuisine', 'frigoEncastre', 'congelateur',
+  'vitrine', 'poeleGranules', 'poeleBois', 'cheminee', 'doucheAngle', 'etagereSdb', 'colonneLinge', 'armoireBureau', 'vestiaire', 'etagereMetal',
+  'ballonThermo', 'litMedical',
 ]);
 
 /** Le meuble du catalogue s'adosse-t-il au mur quand on le lâche près de lui ? */
@@ -672,7 +683,49 @@ export function adosserAuMurProche(
   if (libres.length === 0) return null;
   const sansFenetre = PAS_SOUS_LA_FENETRE.has(key) ? libres.filter((w) => !sousUneFenetre(w)) : libres;
   const eligibles = new Set(sansFenetre.length > 0 ? sansFenetre : libres);
-  return contreLeMurLePlusProche(p, box, walls, dedans, (w) => eligibles.has(w));
+  const pose = contreLeMurLePlusProche(p, box, walls, dedans, (w) => eligibles.has(w));
+  return pose && DANS_UN_ANGLE.has(key) ? dansLAngle(pose, box, walls) : pose;
+}
+
+/**
+ * JUSQU'AU COIN — un meuble d'angle adossé à soixante centimètres d'un mur de
+ * côté y va. Son côté fermé est à droite : si c'est à gauche que le mur est
+ * proche, il fait un quart de tour, et ses deux dos trouvent leurs deux murs.
+ */
+function dansLAngle(
+  pose: { centre: Pt; yaw: number },
+  box: { width: number; depth: number },
+  walls: WallSeg[],
+): { centre: Pt; yaw: number } {
+  const ex = { x: Math.cos(pose.yaw), z: Math.sin(pose.yaw) };
+  const ez = { x: -ex.z, z: ex.x };
+  /** Le jour entre le flanc et le mur de ce côté (m). */
+  const jour = (sens: 1 | -1) => {
+    let mieux = Infinity;
+    for (const w of walls) {
+      const L = segLength(w);
+      if (w.type !== 'wall' || L < 0.3) continue;
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      const n = { x: -u.z, z: u.x };
+      const pente = (ex.x * n.x + ex.z * n.z) * sens;
+      if (Math.abs(pente) < 0.98) continue;
+      const cote = (pose.centre.x - w.a.x) * n.x + (pose.centre.z - w.a.z) * n.z;
+      const s = (pose.centre.x - w.a.x) * u.x + (pose.centre.z - w.a.z) * u.z;
+      // Le mur est bien de ce côté, et il longe le meuble.
+      if (cote * pente > 0 || s < -box.depth / 2 || s > L + box.depth / 2) continue;
+      const f = demiFacesDe(walls, w);
+      mieux = Math.min(mieux, Math.abs(cote) - (cote > 0 ? f.plus : f.moins) - box.width / 2);
+    }
+    return mieux;
+  };
+  const [droite, gauche] = [jour(1), jour(-1)];
+  if (Math.min(droite, gauche) > 0.6) return pose;
+  const { centre: c, yaw } = pose;
+  if (droite <= gauche) return { centre: { x: c.x + ex.x * droite, z: c.z + ex.z * droite }, yaw };
+  // Le coin, puis le meuble tourné : son dos au mur de gauche, sa droite au mur du fond.
+  const versX = -gauche - box.width / 2 + box.depth / 2;
+  const versZ = box.depth / 2 - box.width / 2;
+  return { centre: { x: c.x + ex.x * versX + ez.x * versZ, z: c.z + ex.z * versX + ez.z * versZ }, yaw: yaw + Math.PI / 2 };
 }
 
 /**

@@ -41,6 +41,14 @@ export interface CatalogItem {
 
 export interface CatalogFamily {
   name: string;
+  /**
+   * Des articles d'une autre famille qui ont aussi leur place ici : le
+   * lave-linge vit en salle d'eau, et tout autant à la buanderie ; une chambre
+   * d'enfant a son armoire. `dAbord` les montre en tête, `aussi` à la suite.
+   * « Tout » ne les répète pas.
+   */
+  dAbord?: string[];
+  aussi?: string[];
   items: CatalogItem[];
 }
 
@@ -110,32 +118,59 @@ export const CATALOGUE: CatalogFamily[] = [
     name: 'Chambre',
     items: [
       { key: 'lit90', label: 'Lit simple 90', category: 'bed', w: 0.96, d: 1.99, h: 0.9 },
+      { key: 'lit120', label: 'Lit 120', category: 'bed', w: 1.26, d: 1.99, h: 0.95 },
       { key: 'lit140', label: 'Lit double 140', category: 'bed', w: 1.46, d: 1.99, h: 0.95 },
       { key: 'lit160', label: 'Lit 160', category: 'bed', w: 1.66, d: 2.09, h: 1.0 },
       { key: 'lit180', label: 'Grand lit 180', category: 'bed', w: 1.86, d: 2.09, h: 1.0 },
-      { key: 'litBebe', label: 'Lit bébé', category: 'bed', w: 0.66, d: 1.24, h: 0.85 },
+      { key: 'litCoffre', label: 'Lit coffre 160', category: 'bed', w: 1.66, d: 2.09, h: 1.0 },
+      { key: 'litEscamotable', label: 'Lit escamotable', category: 'bed', w: 1.5, d: 2.15, h: 2.15 },
       { key: 'chevet', label: 'Table de chevet', category: 'storage', w: 0.46, d: 0.35, h: 0.55 },
       { key: 'commode', label: 'Commode', category: 'storage', w: 0.8, d: 0.48, h: 1.0 },
+      { key: 'commodeLarge', label: 'Commode large', category: 'storage', w: 1.6, d: 0.48, h: 0.8 },
       { key: 'armoire2p', label: 'Armoire 2 portes', category: 'storage', w: 1.0, d: 0.58, h: 2.01 },
       { key: 'armoire', label: 'Armoire 3 portes', category: 'storage', w: 1.5, d: 0.58, h: 2.2 },
+      { key: 'armoireCoulissante', label: 'Armoire coulissante', category: 'storage', w: 2.0, d: 0.65, h: 2.2 },
       { key: 'dressing', label: 'Dressing', category: 'storage', w: 1.8, d: 0.6, h: 2.2 },
       { key: 'coiffeuse', label: 'Coiffeuse', category: 'table', w: 1.0, d: 0.45, h: 1.4 },
+      { key: 'miroirSurPied', label: 'Miroir sur pied', category: 'miroir', w: 0.55, d: 0.45, h: 1.65 },
       { key: 'lampeChevet', label: 'Lampe de chevet', category: 'lampe', w: 0.26, d: 0.26, h: 0.45, base: 0.55 },
-      { key: 'litSuperpose', label: 'Lits superposés', category: 'bed', w: 0.98, d: 2.0, h: 1.6 },
       { key: 'portant', label: 'Portant à vêtements', category: 'portant', w: 1.2, d: 0.45, h: 1.6 },
       { key: 'bancLit', label: 'Banc de bout de lit', category: 'chair', w: 1.2, d: 0.4, h: 0.45 },
     ],
   },
+  /* L'ENFANT — demande du patron : « combler un max de demandes ». Sa chambre a ses meubles à elle. */
+  {
+    name: 'Enfant',
+    aussi: ['lit90', 'lit120', 'chevet', 'armoire2p', 'commode', 'biblio', 'casiers2', 'bureau', 'tapisRond'],
+    items: [
+      { key: 'litEnfant', label: 'Lit d’enfant', category: 'bed', w: 0.78, d: 1.48, h: 0.65 },
+      { key: 'litBebe', label: 'Lit bébé', category: 'bed', w: 0.66, d: 1.24, h: 0.85 },
+      { key: 'litSuperpose', label: 'Lits superposés', category: 'bed', w: 0.98, d: 2.0, h: 1.6 },
+      { key: 'litGigogne', label: 'Lit gigogne', category: 'bed', w: 2.0, d: 0.98, h: 0.8 },
+      { key: 'litMezzanine', label: 'Lit mezzanine', category: 'bed', w: 2.06, d: 0.98, h: 1.85 },
+      { key: 'bureauEnfant', label: 'Bureau d’enfant', category: 'table', w: 0.9, d: 0.52, h: 0.86 },
+      { key: 'tableLanger', label: 'Table à langer', category: 'storage', w: 0.9, d: 0.72, h: 0.98 },
+      { key: 'coffreJouets', label: 'Coffre à jouets', category: 'storage', w: 0.8, d: 0.45, h: 0.85 },
+      { key: 'chaiseHaute', label: 'Chaise haute', category: 'chair', w: 0.52, d: 0.56, h: 0.98 },
+    ],
+  },
   {
     name: 'Cuisine',
+    aussi: ['tableRepas', 'tableRonde', 'tableExtensible', 'chaise', 'll'],
     items: [
+      { key: 'meubleBas40', label: 'Meuble bas 40', category: 'storage', w: 0.4, d: 0.6, h: 0.9 },
       { key: 'meubleBas', label: 'Meuble bas 60', category: 'storage', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'meubleBas80', label: 'Meuble bas 80', category: 'storage', w: 0.8, d: 0.6, h: 0.9 },
       { key: 'meubleBas120', label: 'Meuble bas 120', category: 'storage', w: 1.2, d: 0.6, h: 0.9 },
+      { key: 'meubleAngle', label: 'Meuble d’angle', category: 'storage', w: 0.95, d: 0.95, h: 0.9 },
+      { key: 'colonneCuisine', label: 'Colonne de cuisine', category: 'storage', w: 0.6, d: 0.6, h: 2.1 },
       { key: 'meubleHaut40', label: 'Meuble haut 40', category: 'storage', w: 0.4, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'meubleHaut', label: 'Meuble haut 80', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'meubleHaut120', label: 'Meuble haut 120', category: 'storage', w: 1.2, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'ilot', label: 'Îlot central', category: 'storage', w: 1.2, d: 0.9, h: 0.9 },
+      { key: 'ilotRepas', label: 'Îlot coin repas', category: 'storage', w: 1.8, d: 0.95, h: 0.9 },
       { key: 'evier', label: 'Évier', category: 'sink', w: 0.8, d: 0.6, h: 0.9 },
+      { key: 'evierDouble', label: 'Évier double', category: 'sink', w: 1.2, d: 0.6, h: 0.9 },
       /*
         LA CUISSON D'AUJOURD'HUI — relevé du patron : « aujourd'hui la plaque
         de cuisson n'est plus sur un four […] on ne met rien qui ne se vend
@@ -148,13 +183,21 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'fourBas', label: 'Four encastré', category: 'oven', w: 0.6, d: 0.6, h: 0.9 },
       { key: 'microOndes', label: 'Micro-ondes', category: 'oven', w: 0.5, d: 0.4, h: 0.3, base: 1.0 },
       { key: 'frigo', label: 'Réfrigérateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.85 },
+      { key: 'frigoBas', label: 'Petit réfrigérateur', category: 'refrigerator', w: 0.55, d: 0.6, h: 0.85 },
+      { key: 'frigoEncastre', label: 'Réfrigérateur encastré', category: 'refrigerator', w: 0.6, d: 0.6, h: 2.1 },
+      { key: 'congelateur', label: 'Congélateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.7 },
+      { key: 'lv45', label: 'Lave-vaisselle 45', category: 'dishwasher', w: 0.45, d: 0.6, h: 0.9 },
       { key: 'lv', label: 'Lave-vaisselle', category: 'dishwasher', w: 0.6, d: 0.6, h: 0.9 },
       { key: 'hotte', label: 'Hotte', category: 'storage', w: 0.6, d: 0.5, h: 0.4, base: 1.7 },
+      { key: 'hotteInclinee', label: 'Hotte inclinée', category: 'storage', w: 0.8, d: 0.4, h: 0.9, base: 1.5 },
       { key: 'frigoUs', label: 'Réfrigérateur américain', category: 'refrigerator', w: 0.91, d: 0.72, h: 1.78 },
       { key: 'caveVin', label: 'Cave à vin', category: 'refrigerator', w: 0.6, d: 0.6, h: 0.85 },
       { key: 'colonneFour', label: 'Colonne four', category: 'oven', w: 0.6, d: 0.6, h: 2.1 },
       { key: 'tabouret', label: 'Tabouret de bar', category: 'chair', w: 0.4, d: 0.4, h: 0.75 },
       { key: 'tableHaute', label: 'Table haute', category: 'table', w: 1.2, d: 0.6, h: 1.05 },
+      { key: 'banquetteAngle', label: 'Banquette d’angle', category: 'chair', w: 1.6, d: 1.3, h: 0.85 },
+      { key: 'desserte', label: 'Desserte', category: 'desserte', w: 0.6, d: 0.4, h: 0.85 },
+      { key: 'poubelle', label: 'Poubelle de tri', category: 'poubelle', w: 0.45, d: 0.36, h: 0.65 },
       { key: 'meubleHautVitre', label: 'Meuble haut vitré', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'etagereCuisine', label: 'Étagère à bocaux', category: 'storage', w: 0.8, d: 0.22, h: 0.3, base: 1.5 },
     ],
@@ -164,27 +207,38 @@ export const CATALOGUE: CatalogFamily[] = [
     items: [
       { key: 'canape2', label: 'Canapé 2 places', category: 'sofa', w: 1.8, d: 0.88, h: 0.8 },
       { key: 'canape3', label: 'Canapé 3 places', category: 'sofa', w: 2.28, d: 0.95, h: 0.83 },
+      { key: 'canape4', label: 'Canapé 4 places', category: 'sofa', w: 2.8, d: 0.98, h: 0.85 },
       { key: 'canapeAngle', label: 'Canapé d’angle', category: 'sofa', w: 2.6, d: 1.6, h: 0.85 },
+      { key: 'canapeConvertible', label: 'Canapé convertible', category: 'sofa', w: 1.95, d: 0.95, h: 0.85 },
+      { key: 'convertibleOuvert', label: 'Convertible ouvert', category: 'sofa', w: 1.95, d: 2.2, h: 0.85 },
+      { key: 'meridienne', label: 'Méridienne', category: 'sofa', w: 1.7, d: 0.78, h: 0.8 },
       { key: 'pouf', label: 'Pouf', category: 'pouf', w: 0.5, d: 0.5, h: 0.42 },
       { key: 'lampadaire', label: 'Lampadaire', category: 'lampe', w: 0.4, d: 0.4, h: 1.65 },
       { key: 'console', label: 'Console', category: 'table', w: 1.0, d: 0.35, h: 0.8 },
       { key: 'fauteuil', label: 'Fauteuil', category: 'chair', w: 0.8, d: 0.85, h: 0.95 },
+      { key: 'fauteuilRelax', label: 'Fauteuil relax', category: 'chair', w: 0.8, d: 1.55, h: 1.0 },
       { key: 'tableBasse', label: 'Table basse', category: 'table', w: 1.18, d: 0.78, h: 0.45 },
       { key: 'boutCanape', label: 'Bout de canapé', category: 'table', w: 0.55, d: 0.55, h: 0.45 },
       { key: 'tableRepas', label: 'Table à manger', category: 'table', w: 1.6, d: 0.9, h: 0.75 },
       { key: 'tableRonde', label: 'Table ronde', category: 'table', w: 1.2, d: 1.2, h: 0.75 },
+      { key: 'tableOvale', label: 'Table ovale', category: 'table', w: 1.8, d: 1.0, h: 0.75 },
+      { key: 'tableExtensible', label: 'Table extensible', category: 'table', w: 2.4, d: 0.95, h: 0.75 },
       { key: 'chaise', label: 'Chaise', category: 'chair', w: 0.45, d: 0.45, h: 0.9 },
       { key: 'tv', label: 'Télévision', category: 'television', w: 1.2, d: 0.08, h: 0.7, base: 1.0 },
       { key: 'meubleTv', label: 'Meuble TV', category: 'storage', w: 1.8, d: 0.42, h: 0.4 },
       { key: 'buffet', label: 'Buffet', category: 'storage', w: 1.8, d: 0.45, h: 0.85 },
+      { key: 'vitrine', label: 'Vitrine', category: 'storage', w: 0.9, d: 0.42, h: 1.9 },
       { key: 'biblio', label: 'Bibliothèque haute', category: 'storage', w: 0.8, d: 0.28, h: 2.02 },
       { key: 'casiers2', label: 'Étagère à casiers 2×2', category: 'storage', w: 0.77, d: 0.39, h: 0.77 },
       { key: 'casiers4', label: 'Étagère à casiers 4×4', category: 'storage', w: 1.47, d: 0.39, h: 1.47 },
       { key: 'tapis', label: 'Tapis', category: 'tapis', w: 2.0, d: 1.4, h: 0.02 },
+      { key: 'tapisRond', label: 'Tapis rond', category: 'tapis', w: 1.6, d: 1.6, h: 0.02 },
       { key: 'plante', label: 'Plante verte', category: 'plante', w: 0.45, d: 0.45, h: 1.4 },
       { key: 'piano', label: 'Piano droit', category: 'piano', w: 1.5, d: 0.6, h: 1.25 },
       { key: 'aquarium', label: 'Aquarium', category: 'aquarium', w: 1.0, d: 0.4, h: 1.3 },
       { key: 'poeleBois', label: 'Poêle à bois', category: 'poele', w: 0.5, d: 0.45, h: 1.1 },
+      { key: 'poeleGranules', label: 'Poêle à granulés', category: 'poele', w: 0.5, d: 0.55, h: 1.1 },
+      { key: 'cheminee', label: 'Cheminée', category: 'fireplace', w: 1.3, d: 0.55, h: 2.4 },
       { key: 'meubleTvSuspendu', label: 'Meuble TV suspendu', category: 'storage', w: 1.6, d: 0.38, h: 0.35, base: 0.3 },
       { key: 'etagereFlottante', label: 'Étagère flottante', category: 'storage', w: 1.0, d: 0.22, h: 0.25, base: 1.3 },
     ],
@@ -217,31 +271,46 @@ export const CATALOGUE: CatalogFamily[] = [
     name: 'Salle d’eau',
     items: [
       { key: 'baignoire', label: 'Baignoire', category: 'bathtub', w: 1.7, d: 0.75, h: 0.6 },
+      { key: 'baignoireDouche', label: 'Baignoire-douche', category: 'bathtub', w: 1.7, d: 0.75, h: 2.0 },
+      { key: 'baignoireIlot', label: 'Baignoire îlot', category: 'bathtub', w: 1.7, d: 0.8, h: 0.58 },
+      { key: 'baignoireAngle', label: 'Baignoire d’angle', category: 'bathtub', w: 1.4, d: 1.4, h: 0.58 },
       { key: 'douche', label: 'Douche', category: 'bathtub', w: 0.9, d: 0.9, h: 2.0 },
+      { key: 'doucheAngle', label: 'Douche d’angle', category: 'bathtub', w: 0.9, d: 0.9, h: 2.0 },
       { key: 'lavabo', label: 'Lavabo', category: 'sink', w: 0.6, d: 0.45, h: 0.85 },
+      { key: 'laveMains', label: 'Lave-mains', category: 'sink', w: 0.42, d: 0.24, h: 0.85 },
       { key: 'meubleVasque', label: 'Meuble vasque', category: 'sink', w: 0.8, d: 0.5, h: 0.85 },
       { key: 'miroirLed', label: 'Miroir éclairé', category: 'miroir', w: 0.8, d: 0.04, h: 0.6, base: 1.1 },
       { key: 'secheServiettes', label: 'Sèche-serviettes', category: 'radiateur', w: 0.5, d: 0.1, h: 1.2, base: 0.3 },
       { key: 'doucheItalienne', label: 'Douche à l’italienne', category: 'bathtub', w: 1.2, d: 0.9, h: 2.0 },
       { key: 'doubleVasque', label: 'Double vasque', category: 'sink', w: 1.2, d: 0.5, h: 0.85 },
       { key: 'colonneSdb', label: 'Colonne de rangement', category: 'storage', w: 0.4, d: 0.35, h: 1.8 },
+      { key: 'etagereSdb', label: 'Étagère de bain', category: 'storage', w: 0.45, d: 0.35, h: 1.7 },
+      { key: 'meubleWc', label: 'Meuble sur WC', category: 'storage', w: 0.65, d: 0.25, h: 1.8 },
       { key: 'armoireToilette', label: 'Armoire de toilette', category: 'storage', w: 0.6, d: 0.15, h: 0.7, base: 1.2 },
       { key: 'wcSuspendu', label: 'WC suspendu', category: 'toilet', w: 0.4, d: 0.7, h: 1.1 },
       { key: 'wc', label: 'WC', category: 'toilet', w: 0.4, d: 0.7, h: 0.8 },
       { key: 'll', label: 'Lave-linge', category: 'washer', w: 0.6, d: 0.6, h: 0.85 },
       { key: 'sl', label: 'Sèche-linge', category: 'dryer', w: 0.6, d: 0.6, h: 0.85 },
+      { key: 'colonneLinge', label: 'Lave et sèche-linge', category: 'washer', w: 0.6, d: 0.62, h: 1.75 },
+      { key: 'panierLinge', label: 'Panier à linge', category: 'panier', w: 0.45, d: 0.35, h: 0.62 },
     ],
   },
   {
     name: 'Bureau',
+    aussi: ['biblio', 'casiers2', 'casiers4', 'canapeConvertible'],
     items: [
       { key: 'bureau', label: 'Bureau', category: 'table', w: 1.2, d: 0.6, h: 0.75 },
       { key: 'bureau160', label: 'Grand bureau 160', category: 'table', w: 1.6, d: 0.8, h: 0.73 },
+      { key: 'bureauAngle', label: 'Bureau d’angle', category: 'table', w: 1.6, d: 1.4, h: 0.75 },
+      { key: 'bureauDebout', label: 'Bureau assis-debout', category: 'table', w: 1.4, d: 0.7, h: 1.1 },
       { key: 'fauteuilBureau', label: 'Fauteuil de bureau', category: 'chair', w: 0.6, d: 0.6, h: 1.1 },
       { key: 'caisson', label: 'Caisson', category: 'storage', w: 0.42, d: 0.55, h: 0.6 },
+      { key: 'armoireBureau', label: 'Armoire de bureau', category: 'storage', w: 0.9, d: 0.42, h: 1.95 },
       { key: 'etagereBureau', label: 'Étagère murale', category: 'storage', w: 0.8, d: 0.25, h: 0.25, base: 1.5 },
       { key: 'ecran', label: 'Écran d’ordinateur', category: 'television', w: 0.6, d: 0.2, h: 0.45, base: 0.75 },
       { key: 'lampeBureau', label: 'Lampe de bureau', category: 'lampe', w: 0.2, d: 0.2, h: 0.45, base: 0.75 },
+      { key: 'imprimante', label: 'Imprimante', category: 'imprimante', w: 0.45, d: 0.42, h: 0.22, base: 0.75 },
+      { key: 'tableauBlanc', label: 'Tableau blanc', category: 'cadre', w: 1.2, d: 0.08, h: 0.9, base: 0.95 },
     ],
   },
   {
@@ -249,8 +318,11 @@ export const CATALOGUE: CatalogFamily[] = [
     items: [
       { key: 'meubleChaussures', label: 'Meuble à chaussures', category: 'storage', w: 0.8, d: 0.25, h: 1.2 },
       { key: 'portemanteau', label: 'Portemanteau', category: 'portemanteau', w: 0.45, d: 0.45, h: 1.75 },
+      { key: 'pateres', label: 'Patères', category: 'portemanteau', w: 0.8, d: 0.1, h: 0.12, base: 1.65 },
+      { key: 'vestiaire', label: 'Vestiaire', category: 'storage', w: 1.0, d: 0.42, h: 1.95 },
       { key: 'bancEntree', label: 'Banc', category: 'chair', w: 0.9, d: 0.35, h: 0.45 },
       { key: 'miroir', label: 'Miroir', category: 'miroir', w: 0.6, d: 0.04, h: 1.6, base: 0.2 },
+      { key: 'porteParapluies', label: 'Porte-parapluies', category: 'parapluies', w: 0.26, d: 0.26, h: 0.75 },
     ],
   },
   /*
@@ -262,8 +334,29 @@ export const CATALOGUE: CatalogFamily[] = [
     name: 'Confort',
     items: [
       { key: 'radiateur', label: 'Radiateur', category: 'radiateur', w: 0.8, d: 0.1, h: 0.6, base: 0.15 },
+      { key: 'radiateurVertical', label: 'Radiateur vertical', category: 'radiateur', w: 0.45, d: 0.1, h: 1.8, base: 0.15 },
+      { key: 'radiateurHuile', label: 'Radiateur mobile', category: 'radiateur', w: 0.5, d: 0.28, h: 0.62 },
       { key: 'clim', label: 'Climatiseur', category: 'climatiseur', w: 0.8, d: 0.22, h: 0.3, base: 2.0 },
+      { key: 'climMobile', label: 'Climatiseur mobile', category: 'climatiseur', w: 0.42, d: 0.45, h: 0.75 },
+      { key: 'ventilateur', label: 'Ventilateur', category: 'ventilateur', w: 0.44, d: 0.4, h: 1.25 },
       { key: 'cumulus', label: 'Chauffe-eau', category: 'chauffeEau', w: 0.56, d: 0.56, h: 1.4, base: 0.6 },
+      { key: 'chaudiere', label: 'Chaudière murale', category: 'chaudiere', w: 0.45, d: 0.35, h: 0.8, base: 1.2 },
+    ],
+  },
+  /* LA BUANDERIE, LE CELLIER, LE GARAGE — le linge, l'atelier, le chauffage, ce qui roule. */
+  {
+    name: 'Buanderie et garage',
+    dAbord: ['ll', 'sl', 'colonneLinge', 'panierLinge', 'congelateur'],
+    items: [
+      { key: 'bacLaver', label: 'Bac à laver', category: 'sink', w: 0.6, d: 0.55, h: 0.88 },
+      { key: 'etendoir', label: 'Étendoir', category: 'etendoir', w: 1.75, d: 0.56, h: 1.0 },
+      { key: 'planche', label: 'Planche à repasser', category: 'repassage', w: 1.35, d: 0.4, h: 0.98 },
+      { key: 'etagereMetal', label: 'Étagère métallique', category: 'storage', w: 0.9, d: 0.42, h: 1.8 },
+      { key: 'etabli', label: 'Établi', category: 'etabli', w: 1.5, d: 0.62, h: 1.5 },
+      { key: 'ballonThermo', label: 'Ballon thermo', category: 'chauffeEau', w: 0.62, d: 0.68, h: 1.9 },
+      { key: 'pompeAChaleur', label: 'Pompe à chaleur', category: 'pompeachaleur', w: 1.0, d: 0.4, h: 0.85 },
+      { key: 'velo', label: 'Vélo', category: 'velo', w: 1.75, d: 0.6, h: 1.05 },
+      { key: 'voiture', label: 'Voiture', category: 'voiture', w: 1.8, d: 4.3, h: 1.5 },
     ],
   },
   /* LE DEHORS — le balcon, la terrasse, le jardin : on y vit aussi. */
@@ -271,16 +364,58 @@ export const CATALOGUE: CatalogFamily[] = [
     name: 'Balcon et jardin',
     items: [
       { key: 'tableJardin', label: 'Table de jardin', category: 'table', w: 1.4, d: 0.8, h: 0.74 },
+      { key: 'tableJardinRonde', label: 'Table de balcon', category: 'table', w: 0.7, d: 0.7, h: 0.74 },
       { key: 'chaiseJardin', label: 'Chaise de jardin', category: 'chair', w: 0.55, d: 0.55, h: 0.88 },
+      { key: 'canapeJardin', label: 'Canapé de jardin', category: 'sofa', w: 1.6, d: 0.78, h: 0.78 },
       { key: 'transat', label: 'Transat', category: 'transat', w: 0.62, d: 1.5, h: 0.9 },
+      { key: 'bainSoleil', label: 'Bain de soleil', category: 'transat', w: 0.68, d: 1.95, h: 0.85 },
       { key: 'jardiniere', label: 'Jardinière', category: 'plante', w: 1.0, d: 0.35, h: 0.75 },
+      { key: 'potager', label: 'Bac potager', category: 'plante', w: 1.2, d: 0.8, h: 1.05 },
       { key: 'parasol', label: 'Parasol', category: 'parasol', w: 2.0, d: 2.0, h: 2.3 },
       { key: 'barbecue', label: 'Barbecue', category: 'barbecue', w: 0.9, d: 0.55, h: 1.0 },
+      { key: 'spa', label: 'Spa', category: 'spa', w: 2.0, d: 2.0, h: 0.88 },
+      { key: 'piscine', label: 'Piscine hors sol', category: 'piscine', w: 4.6, d: 4.6, h: 1.3 },
+      { key: 'abri', label: 'Abri de jardin', category: 'abri', w: 2.5, d: 2.0, h: 2.2 },
+    ],
+  },
+  /* LE SPORT, LES JEUX, LES ANIMAUX. */
+  {
+    name: 'Sport et animaux',
+    items: [
+      { key: 'courseMaison', label: 'Tapis de course', category: 'sport', w: 0.8, d: 1.75, h: 1.4 },
+      { key: 'veloAppart', label: 'Vélo fixe', category: 'sport', w: 0.56, d: 1.15, h: 1.35 },
+      { key: 'babyfoot', label: 'Baby-foot', category: 'jeu', w: 1.45, d: 1.1, h: 0.92 },
+      { key: 'billard', label: 'Billard', category: 'jeu', w: 2.4, d: 1.35, h: 0.82 },
+      { key: 'panierChien', label: 'Panier pour chien', category: 'animal', w: 0.85, d: 0.65, h: 0.22 },
+      { key: 'arbreChat', label: 'Arbre à chat', category: 'animal', w: 0.6, d: 0.5, h: 1.5 },
+    ],
+  },
+  /* RESTER CHEZ SOI — ce qu'on installe pour une personne âgée ou handicapée. */
+  {
+    name: 'Accessibilité',
+    items: [
+      { key: 'barreAppui', label: 'Barre d’appui', category: 'barreappui', w: 0.5, d: 0.08, h: 0.08, base: 0.8 },
+      { key: 'siegeDouche', label: 'Siège de douche', category: 'siege', w: 0.4, d: 0.4, h: 0.42, base: 0.4 },
+      { key: 'litMedical', label: 'Lit médicalisé', category: 'bed', w: 1.02, d: 2.1, h: 1.0 },
+      { key: 'fauteuilRoulant', label: 'Fauteuil roulant', category: 'fauteuilroulant', w: 0.65, d: 1.05, h: 0.92 },
     ],
   },
 ];
 
 export const CATALOG_ITEMS = CATALOGUE.flatMap((f) => f.items);
+const PAR_CLE = new Map(CATALOG_ITEMS.map((i) => [i.key, i]));
+
+/** Tout ce que montre une famille : ses articles, et ceux qu'elle emprunte. */
+export function articlesDeLaFamille(f: CatalogFamily): CatalogItem[] {
+  const lire = (cles: string[] = []) => cles.map((k) => PAR_CLE.get(k)).filter((i): i is CatalogItem => !!i);
+  return [...lire(f.dAbord), ...f.items, ...lire(f.aussi)];
+}
+
+/** Toutes les familles où l'article se trouve, la sienne d'abord : c'est ce que lit la recherche. */
+export function famillesDuMeuble(key: string): string[] {
+  const chez = CATALOGUE.filter((f) => f.items.some((i) => i.key === key));
+  return [...chez, ...CATALOGUE.filter((f) => f.dAbord?.includes(key))].map((f) => f.name);
+}
 
 /** Ce que le catalogue ne propose plus : les plans déjà faits gardent leur meuble et son nom. */
 const RETIRES: CatalogItem[] = [
@@ -296,12 +431,15 @@ const RETIRES: CatalogItem[] = [
 export function familleDeLaPiece(nom: string | undefined | null): string | null {
   const n = (nom ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (!n) return null;
+  if (/enfant|bebe|nurserie|salle de jeux/.test(n)) return 'Enfant';
   if (/cuisine|kitchenette/.test(n) && !/sejour|salon/.test(n)) return 'Cuisine';
   if (/chambre|suite|dortoir/.test(n)) return 'Chambre';
   if (/sejour|salon|living|salle a manger/.test(n)) return 'Séjour';
-  if (/salle d.?eau|salle de bains?|sdb|douche|bain/.test(n)) return 'Salle d’eau';
+  if (/salle d.?eau|salle de bains?|sdb|douche|bain|\bwc\b|toilettes?/.test(n)) return 'Salle d’eau';
+  if (/buanderie|cellier|garage|atelier|cave|lingerie|local technique|chaufferie|sous-sol/.test(n)) return 'Buanderie et garage';
   if (/bureau/.test(n)) return 'Bureau';
   if (/entree|hall|couloir|degagement/.test(n)) return 'Entrée';
+  if (/salle de sport/.test(n)) return 'Sport et animaux';
   if (/balcon|terrasse|jardin|loggia/.test(n)) return 'Balcon et jardin';
   return null;
 }
@@ -364,6 +502,13 @@ const MEUBLES_MURAUX = new Set([
   'radiateur',
   'clim',
   'cumulus',
+  'hotteInclinee',
+  'tableauBlanc',
+  'pateres',
+  'radiateurVertical',
+  'chaudiere',
+  'barreAppui',
+  'siegeDouche',
 ]);
 
 /** Le meuble du catalogue se fixe-t-il au mur ? */

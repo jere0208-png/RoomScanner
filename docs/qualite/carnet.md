@@ -401,6 +401,9 @@ iPhone simulé, 30/12 à 19 h 32 : l'ombre de la 3D tient dessus, tournée, incl
 pièce regarde la porte, pas la pièce (question « départ de la visite » en attente du patron).
 Une planche à 200 % montrée sans légende a fait croire au patron que tout était cassé : toute planche porte la taille d'écran, la taille du texte et le thème.
 
+Demande du patron, 30/12 au soir : « Tu n'as pas pensé à tout : les plinthes […] Mets un agent sur tout l'équipement normal d'un appartement/maison. Ajoute des meubles aussi dans ce sens pour combler un max de demandes. »
+Livraison 3, partie de la livraison 2 : `tour7/logement` (plinthes d'abord, puis inventaire `logement.md` et autres absences du bâti ; pousse `tour/logement`) et `tour7/mobilier` (50 à 70 articles de catalogue ; pousse `tour/mobilier`).
+Livraison 2 remise sur la livraison 1 : les portes coulissantes et le meneau se dessinent sur la feuille du plan (`mTraits`), la croix du mur garde sa touche en gelée. Suite complète à relancer.
 Coin tiré et rotation allégés (38613e9), 30 pièces, millisecondes par image : coin 12,1 avant le nouveau zoom, 38,0 avec, 14,5 maintenant ; rotation 13,2, 43,9, 16,8. La borne de 80 n'a pas bougé. Le geste cherchait à chaque image où écrire le nom des pièces, que personne ne lit en vol.
 Suite pour le spécialiste 2D : le lâcher du coin (environ 370 ms, déjà long avant) cherche la place des trente noms et compte deux fois les pièces fermées ; la première image du geste ; à essayer sur un vrai iPhone.
 

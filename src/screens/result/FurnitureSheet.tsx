@@ -45,12 +45,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Svg, { Line as SvgLine, Rect as SvgRect } from 'react-native-svg';
+import Svg, { Path as SvgPath } from 'react-native-svg';
 import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
-import { CATALOGUE, cleSurMesure, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
-import { furnKind, furnitureStrokes } from '../../geometry/furniture';
+import { CATALOGUE, articlesDeLaFamille, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
+import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
+import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
@@ -82,18 +83,96 @@ const SYNONYMES: Record<string, string[]> = {
   cuisiniere: ['plaque', 'four'],
   gaziniere: ['plaque', 'four'],
   ballon: ['chauffe-eau'],
+  thermodynamique: ['ballon thermo'],
+  appartement: ['velo fixe'],
   cumulus: ['chauffe-eau'],
-  convertible: ['canape'],
-  clic: ['canape'],
+  clic: ['convertible'],
+  clac: ['convertible'],
+  bz: ['convertible'],
   matelas: ['lit'],
   berceau: ['lit bebe'],
+  bebe: ['lit bebe', 'langer', 'chaise haute'],
   ordinateur: ['ecran', 'bureau'],
   pc: ['ecran', 'bureau'],
   luminaire: ['lampe', 'lampadaire'],
   toilettes: ['wc'],
   vasque: ['lavabo', 'meuble vasque'],
   etageres: ['etagere', 'bibliotheque', 'casiers'],
-  rangement: ['armoire', 'commode', 'buffet', 'casiers', 'colonne'],
+  rangement: ['armoire', 'commode', 'buffet', 'casiers', 'colonne', 'coffre', 'vestiaire', 'etagere'],
+  /*
+    L'ÉQUIPEMENT D'UN LOGEMENT, DIT COMME ON LE DIT — demande du patron :
+    « combler un max de demandes ». Le mot de la vente, celui de la maison.
+  */
+  psyche: ['miroir sur pied'],
+  coulissant: ['coulissante'],
+  sureleve: ['mezzanine'],
+  jouet: ['coffre a jouets'],
+  freezer: ['congelateur'],
+  surgelateur: ['congelateur'],
+  encastrable: ['encastre'],
+  integre: ['encastre'],
+  bar: ['haute', 'coin repas'],
+  chariot: ['desserte'],
+  roulotte: ['desserte'],
+  dechets: ['poubelle'],
+  ordures: ['poubelle'],
+  recyclage: ['poubelle'],
+  aspirante: ['hotte'],
+  extracteur: ['hotte'],
+  vaisselier: ['vitrine', 'buffet'],
+  rallonge: ['extensible'],
+  allonge: ['extensible'],
+  relaxation: ['relax'],
+  insert: ['cheminee', 'poele'],
+  pellet: ['granules'],
+  foyer: ['cheminee', 'poele'],
+  moquette: ['tapis'],
+  carpette: ['tapis'],
+  lingerie: ['buanderie'],
+  essoreuse: ['lave-linge'],
+  sechoir: ['etendoir', 'seche-linge'],
+  tancarville: ['etendoir'],
+  fer: ['repasser'],
+  repassage: ['repasser'],
+  corbeille: ['panier', 'poubelle'],
+  bassin: ['bac a laver', 'piscine'],
+  cabine: ['douche'],
+  jacuzzi: ['spa'],
+  pare: ['baignoire-douche'],
+  balneo: ['spa', 'baignoire'],
+  copieur: ['imprimante'],
+  scanner: ['imprimante'],
+  photocopieuse: ['imprimante'],
+  classeur: ['armoire de bureau', 'caisson'],
+  archives: ['armoire de bureau'],
+  manteaux: ['portemanteau', 'pateres', 'vestiaire', 'penderie'],
+  manteau: ['portemanteau', 'pateres', 'vestiaire'],
+  parapluie: ['parapluies'],
+  convecteur: ['radiateur'],
+  chauffage: ['radiateur', 'poele', 'cheminee', 'chaudiere', 'pompe a chaleur'],
+  pac: ['pompe a chaleur'],
+  climatisation: ['climatiseur', 'pompe a chaleur'],
+  atelier: ['etabli', 'etagere metallique'],
+  bricolage: ['etabli'],
+  outils: ['etabli', 'etagere metallique'],
+  bicyclette: ['velo'],
+  vtt: ['velo'],
+  auto: ['voiture'],
+  automobile: ['voiture'],
+  cabanon: ['abri'],
+  cabane: ['abri'],
+  chaise: ['transat', 'bain de soleil'],
+  chilienne: ['transat'],
+  legumes: ['potager'],
+  musculation: ['sport'],
+  gym: ['sport'],
+  fitness: ['sport'],
+  niche: ['panier pour chien', 'arbre a chat'],
+  griffoir: ['arbre a chat'],
+  handicap: ['accessibilite'],
+  pmr: ['accessibilite'],
+  medical: ['medicalise', 'accessibilite'],
+  hopital: ['medicalise'],
 };
 
 /*
@@ -146,7 +225,8 @@ function aUneFautePres(tape: string, mot: string): boolean {
 export function matchItem(item: CatalogItem, quete: string, famille = ''): boolean {
   let q = sansAccent(quete.trim());
   for (const [motif, dit] of EXPRESSIONS) q = q.replace(motif, dit);
-  const mots = q.split(/[\s'’-]+/).filter(Boolean);
+  // Le « d » ou le « l » d'une élision ne cherche rien.
+  const mots = q.replace(/\b[dl]['’]/g, '').split(/[\s'’-]+/).filter(Boolean);
   if (mots.length === 0) return true;
   const texte = sansAccent(`${item.label} ${item.category} ${famille}`);
   const motsDuTexte = texte.split(/[\s'’-]+/).filter(Boolean);
@@ -164,32 +244,6 @@ export function matchItem(item: CatalogItem, quete: string, famille = ''): boole
  */
 export const ATTENTE_LEVEE = 320;
 
-/*
-  LES VIGNETTES SE CALCULENT UNE À UNE, ENTRE DEUX IMAGES.
-
-  Une vignette en vraie 3D coûte une vingtaine de millisecondes ; soixante-dix
-  d'un coup gèleraient l'ouverture du catalogue. Elles passent donc dans une
-  file, une par tour de boucle : le catalogue s'ouvre aussitôt, sur les
-  symboles, et chaque tuile prend sa vignette dès qu'elle est prête.
-*/
-const file: (() => void)[] = [];
-let fileEnCours = false;
-function planifier(tache: () => void) {
-  file.push(tache);
-  if (fileEnCours) return;
-  fileEnCours = true;
-  const suivante = () => {
-    const t = file.shift();
-    if (!t) {
-      fileEnCours = false;
-      return;
-    }
-    t();
-    setTimeout(suivante, 0);
-  };
-  setTimeout(suivante, 0);
-}
-
 /**
  * LE MEUBLE TEL QU'ON LE VERRA EN 3D — relevé du patron : « change
  * l'affichage des icônes des meubles lors du choix par ce que l'on voit
@@ -200,9 +254,17 @@ function planifier(tache: () => void) {
 export function FurnitureThumb({
   item,
   echelle = 1,
+  regard,
+  place,
+  premiere = true,
 }: {
   item: CatalogItem;
   echelle?: number;
+  /** Dans le catalogue : elle attend son tour, et garde sa place vide tant qu'elle est loin. Seule, elle se fait tout de suite. */
+  regard?: RegardDuCatalogue;
+  place?: Place;
+  /** Des toutes premières : son symbole n'attend pas. */
+  premiere?: boolean;
 }) {
   const W = 74 * echelle;
   const H = 52 * echelle;
@@ -210,20 +272,31 @@ export function FurnitureThumb({
   const lw = Math.round(W * finesse);
   const lh = Math.round(H * finesse);
   const meuble = { key: item.key, category: item.category, w: item.w, d: item.d, h: item.h };
-  const [image, setImage] = React.useState<string | null>(() => vignetteEnCache(meuble, lw, lh));
+  const [faite, setImage] = React.useState<string | null>(() => vignetteEnCache(meuble, lw, lh));
   React.useEffect(() => {
-    if (image) return;
-    let vivant = true;
-    planifier(() => {
-      if (!vivant) return;
-      const uri = vignetteDuMeuble(meuble, lw, lh);
-      if (vivant) setImage(uri);
-    });
-    return () => {
-      vivant = false;
-    };
+    if (faite) return;
+    const fabriquer = () => vignetteDuMeuble(meuble, lw, lh);
+    const montrer = () => setImage(fabriquer());
+    if (regard && place) return regard.attendre(place, fabriquer, montrer);
+    const t = setTimeout(montrer, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.key, lw, lh]);
+  }, [item.key, lw, lh, regard, place]);
+  // Sa vignette prête, elle n'écoute plus : le défilement ne la redessine pas.
+  const [proche, setProche] = React.useState(premiere || !regard);
+  // Prête mais pas encore montrée, elle se montre dès qu'on s'en approche.
+  const image = faite ?? (proche ? vignetteEnCache(meuble, lw, lh) : null);
+  React.useEffect(() => {
+    if (proche || image || !regard || !place) return;
+    const voir = () => {
+      if (regard.proche(place)) setProche(true);
+    };
+    voir();
+    regard.attentifs.add(voir);
+    return () => {
+      regard.attentifs.delete(voir);
+    };
+  }, [proche, image, regard, place]);
   if (image) {
     return (
       <Image
@@ -235,48 +308,36 @@ export function FurnitureThumb({
       />
     );
   }
+  if (!proche) return <View style={{ width: W, height: H }} />;
   return <SymboleDuMeuble item={item} W={W} H={H} echelle={echelle} />;
 }
 
-/** La silhouette du meuble, vue de dessus : on le reconnaît sans lire. */
+/** Trois vignettes par rangée ; deux en grands caractères. */
+const colonnesDuCatalogue = (_ecran: number, fontScale: number) => (fontScale > 1.1 ? 2 : 3);
+
+/** La silhouette du meuble, vue de dessus : le symbole même du plan, d'un seul tracé. */
 function SymboleDuMeuble({ item, W, H, echelle }: { item: CatalogItem; W: number; H: number; echelle: number }) {
   const c = useTheme();
   // Emprise mise à l'échelle de la vignette, marges comprises.
   const k = Math.min((W - 14 * echelle) / item.w, (H - 14 * echelle) / item.d);
   const w = item.w * k;
   const d = item.d * k;
+  const symbole = symboleDuMeuble(item.category, w, d, meridienneDe({ modele: item.key }), item.key);
+  const emprise = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) => ({ x: (x * w) / 2, y: (y * d) / 2 }));
+  const trace = [...(symbole.corps ? [emprise] : []), ...symbole.traits]
+    .map((t) => t.map((q, i) => `${i ? 'L' : 'M'}${(W / 2 + q.x).toFixed(1)} ${(H / 2 + q.y).toFixed(1)}`).join(''))
+    .join('');
   return (
     <Svg width={W} height={H}>
-      <SvgRect
-        x={(W - w) / 2}
-        y={(H - d) / 2}
-        width={w}
-        height={d}
-        rx={3}
-        fill={c.blueSoft}
-        stroke={c.blue}
-        strokeWidth={1.2 * echelle}
-      />
-      {furnitureStrokes(furnKind(item.category), w, d).map((ligne, li) => (
-        <React.Fragment key={li}>
-          {ligne.slice(1).map((pt, pi) => (
-            <SvgLine
-              key={pi}
-              x1={W / 2 + ligne[pi].x}
-              y1={H / 2 + ligne[pi].y}
-              x2={W / 2 + pt.x}
-              y2={H / 2 + pt.y}
-              stroke={c.blue}
-              strokeWidth={1.1 * echelle}
-              strokeLinecap="round"
-            />
-          ))}
-        </React.Fragment>
-      ))}
+      <SvgPath d={trace} fill={c.blueSoft} stroke={c.blue} strokeWidth={1.1 * echelle} strokeLinejoin="round" strokeLinecap="round" />
     </Svg>
   );
 }
 
+/** Les tuiles montées d'un coup, avant que la suite n'arrive par paquets. */
+const PREMIERES = 24;
+/** La suite, par paquets : chaque paquet coûte une mise en page de la liste, il en faut peu. */
+const PAQUET = 24;
 /**
  * UNE TUILE QUI SE LAISSE PRENDRE.
  *
@@ -284,14 +345,26 @@ function SymboleDuMeuble({ item, W, H, echelle }: { item: CatalogItem; W: number
  * partirait à la liste et on ne pourrait jamais lever un meuble — mais elle
  * la REND tant qu'elle n'est pas levée : le catalogue défile comme avant.
  */
-function TuileMeuble({
+const TuileMeuble = React.memo(function Tuile({
   item,
+  famille,
+  rang,
+  rangs,
+  premiere,
+  regard,
   onPick,
   onLever,
   onSuivre,
   onFin,
 }: {
   item: CatalogItem;
+  /** Où elle est dans la liste : sa famille, sa rangée, et le nombre de rangées. */
+  famille: string;
+  rang: number;
+  rangs: number;
+  /** Des toutes premières : sa vignette n'attend pas. */
+  premiere: boolean;
+  regard: RegardDuCatalogue;
   onPick: (item: CatalogItem) => void;
   onLever: (item: CatalogItem, page: { x: number; y: number }) => void;
   onSuivre: (item: CatalogItem, page: { x: number; y: number }) => void;
@@ -300,6 +373,7 @@ function TuileMeuble({
   const teinte = useTheme();
   const styles = getStyles(teinte);
   const { width: ecran, fontScale } = useWindowDimensions();
+  const place = React.useMemo(() => ({ famille, rang, rangs }), [famille, rang, rangs]);
   const leve = React.useRef(false);
   const renonce = React.useRef(false);
   const minuteur = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -426,7 +500,7 @@ function TuileMeuble({
         styles.catCard,
         // Agrandis, « Bibliothèque » se cassait et « Meuble TV suspendu » se coupait :
         // deux vignettes larges par rangée. À taille normale, toujours trois.
-        { width: largeurDeVignette(ecran, fontScale > 1.1 ? 2 : 3) },
+        { width: largeurDeVignette(ecran, colonnesDuCatalogue(ecran, fontScale)) },
         enMain && styles.catCardEnMain,
         {
           transform: [
@@ -440,7 +514,7 @@ function TuileMeuble({
         },
       ]}
       {...pan.panHandlers}>
-      <FurnitureThumb item={item} />
+      <FurnitureThumb item={item} regard={regard} place={place} premiere={premiere} />
       {/*
         LE NOM EN ENTIER — quatre noms sur dix étaient coupés : « Armoire
         2 por… » et « Armoire 3 por… » se confondaient. Deux lignes plutôt
@@ -455,7 +529,8 @@ function TuileMeuble({
       </Text>
     </Animated.View>
   );
-}
+  // Ses gestes sont pris une fois pour toutes (voir `pan`) : seule sa place dans la liste la redessine.
+}, (a, b) => a.item === b.item && a.famille === b.famille && a.rang === b.rang && a.rangs === b.rangs && a.premiere === b.premiere);
 
 const TITRE_AJOUT = 'Ajouter un meuble';
 
@@ -636,11 +711,55 @@ export function FurnitureSheet({
     trouve rien ICI. On le dit ainsi, et l'on propose de lever la famille
     plutôt que d'envoyer dessiner un meuble qui existe deux puces plus loin.
   */
-  const resultats = CATALOGUE.map((famille) => ({
+  /*
+    LE LAVE-LINGE EST AUSSI À LA BUANDERIE : une famille choisie montre ce
+    qu'elle emprunte aux autres ; « Tout » ne montre chaque article qu'une fois.
+  */
+  const resultats = React.useMemo(() => CATALOGUE.map((famille) => ({
     famille,
-    trouves: famille.items.filter((i) => matchItem(i, quete, famille.name)),
-  })).filter((r) => r.trouves.length > 0);
+    trouves: (familleChoisie === famille.name ? articlesDeLaFamille(famille) : famille.items).filter((i) =>
+      matchItem(i, quete, famillesDuMeuble(i.key).join(' ')),
+    ),
+  })).filter((r) => r.trouves.length > 0), [quete, familleChoisie]);
   const montres = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
+  /*
+    LA FENÊTRE D'ABORD, LA SUITE JUSTE APRÈS : deux douzaines de tuiles, puis
+    le reste par paquets entre deux images, pendant qu'on regarde les
+    premières.
+  */
+  const { width: ecran, fontScale } = useWindowDimensions();
+  const colonnes = Math.max(1, colonnesDuCatalogue(ecran, fontScale));
+  const regard = React.useRef(new RegardDuCatalogue()).current;
+  const [combien, setCombien] = React.useState(PREMIERES);
+  const enTout = montres.reduce((n, r) => n + r.trouves.length, 0);
+  React.useEffect(() => {
+    if (!visible) {
+      setCombien(PREMIERES);
+      regard.enHaut();
+      regard.cadres.clear();
+      return;
+    }
+    if (combien >= enTout) return;
+    let t: ReturnType<typeof setTimeout>;
+    // La suite ne se monte pas pendant que la liste bouge, sauf si l'on arrive au bout.
+    const monter = () => {
+      if (regard.occupe()) t = setTimeout(monter, 80);
+      else setCombien((n) => n + PAQUET);
+    };
+    t = setTimeout(monter, 24);
+    return () => clearTimeout(t);
+  }, [visible, combien, enTout, regard]);
+  const debuts: number[] = [];
+  montres.reduce((n, r) => {
+    debuts.push(n);
+    return n + r.trouves.length;
+  }, 0);
+  const liste = React.useRef<ScrollView>(null);
+  // Une autre famille, une autre recherche : la liste repart d'en haut.
+  React.useEffect(() => {
+    regard.enHaut();
+    liste.current?.scrollTo?.({ y: 0, animated: false });
+  }, [familleChoisie, quete, regard]);
   const nullePart = resultats.length === 0;
   const ailleurs = !nullePart && montres.length === 0;
   // Le formulaire ouvert, l'issue est prise : sur un petit écran, clavier
@@ -829,15 +948,40 @@ export function FurnitureSheet({
               style={[styles.catScroll, { flexShrink: 1 }]}
               // La marge du bas défile avec la liste : rien ne s'arrête net avant le bord.
               contentContainerStyle={{ paddingBottom: 20 }}
-              keyboardShouldPersistTaps="handled">
-              {montres.map(({ famille, trouves }) => (
-                <View key={famille.name}>
+              keyboardShouldPersistTaps="handled"
+              ref={liste}
+              onContentSizeChange={(_, h) => {
+                regard.contenu = h;
+              }}
+              scrollEventThrottle={32}
+              onScrollBeginDrag={() => regard.tient(true)}
+              onScrollEndDrag={() => regard.tient(false)}
+              onLayout={(e) => {
+                regard.hauteur = e.nativeEvent.layout.height;
+                regard.previent();
+              }}
+              onScroll={(e) => {
+                regard.glisse(e.nativeEvent.contentOffset.y);
+              }}>
+              {montres.map(({ famille, trouves }, f) => debuts[f] < combien && (
+                <View
+                  key={famille.name}
+                  onLayout={(e) => {
+                    const { y, height } = e.nativeEvent.layout;
+                    regard.cadres.set(famille.name, { y, h: height });
+                    regard.previent();
+                  }}>
                   <Text style={styles.elecFamily}>{famille.name}</Text>
                   <View style={styles.catGrid}>
-                    {trouves.map((item) => (
+                    {trouves.slice(0, combien - debuts[f]).map((item, k, la) => (
                       <TuileMeuble
                         key={item.key}
                         item={item}
+                        famille={famille.name}
+                        rang={Math.floor(k / colonnes)}
+                        rangs={Math.ceil(la.length / colonnes)}
+                        premiere={debuts[f] + k < PREMIERES / 2}
+                        regard={regard}
                         onPick={onPick}
                         onLever={lever}
                         onSuivre={suivre}

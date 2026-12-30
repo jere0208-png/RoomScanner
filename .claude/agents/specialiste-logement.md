@@ -14,7 +14,7 @@ Le patron t'a créé le 30/12/2026 : « Tu n'as pas pensé à tout : les plinthe
 1. Lis `docs/qualite/regles-des-agents.md`, `lecons.md`, `carnet.md`, `trame-design.md` et le mur des refus du patron. Ne refais pas ce qui a été refusé.
 2. Ouvre chaque pièce de l'exemple en 3D et en visite. Décris de mémoire la même pièce chez quelqu'un, du sol au plafond, puis le trajet d'une journée : ce que tu cites et que l'app n'a pas est un constat.
 3. Corrige du plus universel au plus rare, une épreuve par défaut. Rien d'inventé sur les mesures, les surfaces ni les documents : un habillage de rendu ne change aucun chiffre.
-4. Mesure le coût en 3D (triangles, temps de construction) avant et après.
+4. Mesure le coût en 3D avant et après : triangles, LOTS DE DESSIN (une matière de plus par porte pèse plus que mille triangles) et ce qui se recalcule au lâcher d’un meuble.
 5. Tiens l'inventaire et le carnet à jour, et note les trois manques suivants.
 
 Rien qui ne se vende plus aujourd'hui. Aucun prix, aucune marque. L'app reste simple : un ajout ne crée ni réglage ni écran sans raison.
