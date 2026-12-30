@@ -1389,6 +1389,13 @@ export interface ScenePalette {
   wallStroke: string;
   wallTop: string;
   wallTopStroke: string;
+  /**
+   * LE HAUT DES MURS À L'ENCRE DU PLAN — demande du patron (30/12/2026) :
+   * « le haut des murs en noir […] pour avoir une référence du plan 2D quand
+   * on est en vue du dessus ». Seulement l'arase : l'appui d'une fenêtre, le
+   * dessous d'un linteau gardent la couleur du mur. Absente, l'arase aussi.
+   */
+  arase?: string;
   opening: string;
   door: string;
   window: string;
@@ -2476,6 +2483,8 @@ export function buildScene(
        */
       fillMoins?: string;
       top: string;
+      /** Le dessous, quand le dessus porte une autre teinte (voir `ScenePalette.arase`). */
+      dessous?: string;
       stroke: string;
       topStroke: string;
       captured?: boolean;
@@ -2632,7 +2641,7 @@ export function buildScene(
       fin: !(o.joints?.b && t1 > 1 - 1e-6) && jusquEnHaut(montants?.fin),
     });
     if (o.closeBottom) {
-      pushTopStrips(r1, p1, r2, p2, yb, o.top, o.topStroke, -1, o.whole);
+      pushTopStrips(r1, p1, r2, p2, yb, o.dessous ?? o.top, o.dessous ? o.stroke : o.topStroke, -1, o.whole);
     }
   };
 
@@ -2791,16 +2800,16 @@ export function buildScene(
           ([v.a, v.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1e-3) ||
             pointOnSeg(p, v.a, v.b).dist < epaisseurDe(v) / 2 + 1e-3),
       );
-    const arase =
+    const dessus =
       fondDedans === pal.wall || fondDedans === pal.wallInside ? pal.wallTop : mixHex(fondDedans, '#FFFFFF', 0.45);
-    araseDe.set(w.id, arase);
+    araseDe.set(w.id, pal.arase ?? dessus);
     const skin = {
       joints: { a: jointe(w.a), b: jointe(w.b) },
       // Marque les deux faces : `pushWallBlock` saura laquelle est dehors.
       cutaway: true,
       fill: fondPlus,
       fillMoins: fondMoins,
-      top: arase,
+      top: dessus,
       stroke: pal.wallStroke,
       topStroke: pal.wallTopStroke,
       captured: !!teinteMur,
@@ -2887,6 +2896,7 @@ export function buildScene(
           : panel.chants;
       pushWallBlock(q, panel.t0, panel.t1, panel.y0, panel.y1, {
         ...skin,
+        ...(pal.arase && panel.y1 > w.height - 1e-3 ? { top: pal.arase, topStroke: pal.arase, dessous: dessus } : {}),
         chants,
         montants,
         axe: w,
@@ -3086,7 +3096,7 @@ export function buildScene(
           {
             axe: w,
             fill: fondDedans,
-            top: arase,
+            top: dessus,
             stroke: pal.wallStroke,
             topStroke: pal.wallTopStroke,
             captured: !!teinteMur,

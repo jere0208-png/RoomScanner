@@ -37,7 +37,7 @@ import { grouperTraces } from '../ui/traces';
 import { cotesExterieures } from '../geometry/cotes3d';
 import { mettreAPlat } from '../ui/canevas';
 import { estUnGlissement, estUnTap } from '../ui/geste';
-import { themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, themedStyles, useTheme, type Palette } from '../theme';
 import {
   filtrerAuNiveau,
   pointOnSeg,
@@ -87,6 +87,8 @@ import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import { DESCENTE_DE_LA_LUMIERE } from '../geometry/appareils3d';
 import { jalonsDuRuban } from '../geometry/ruban';
 import { ECLAT_LAMPE,
+  ENCRE_DES_MURS,
+  ENCRE_DES_MURS_SOMBRE,
   MAQUETTE,
   crepuscule,
   matieresDesSols,
@@ -643,6 +645,8 @@ export function Iso3DView({
   */
   const dedans = !!pov;
   const showTextures = useScanStore((s) => s.showTextures);
+  // Dans « Décorer », le mur de devant s'ouvre : son arête noire flotterait devant la pièce.
+  const hautDesMursNoir = useScanStore((s) => s.hautDesMursNoir) && !decor;
   const solidWallsReglage = useScanStore((s) => s.solidWalls);
   // La présentation impose l'écorché ; ailleurs, c'est le réglage qui décide.
   const solidWalls = cutaway === undefined ? solidWallsReglage : !cutaway;
@@ -1187,6 +1191,7 @@ export function Iso3DView({
       door: c.amber,
       window: c.sky,
       passage: c.blue,
+      ...(hautDesMursNoir ? { arase: estSombre(c) ? ENCRE_DES_MURS_SOMBRE : ENCRE_DES_MURS } : {}),
     };
     /*
       LA NUIT EST UNE PALETTE, PAS UN CALQUE — voir `crepuscule`. On éteint
@@ -1194,7 +1199,7 @@ export function Iso3DView({
       savait déjà quoi allume quoi, il lui manquait la pénombre.
     */
     return nuit ? crepuscule(jour) : jour;
-  }, [c, nuit]);
+  }, [c, nuit, hautDesMursNoir]);
 
   /**
    * LE MODÈLE DÉJÀ BÂTI SE RETROUVE, il ne se refait pas.

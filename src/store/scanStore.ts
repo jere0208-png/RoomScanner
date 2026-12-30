@@ -1934,6 +1934,7 @@ const COLORS_KEY = 'roomscanner.openingColors.v1';
 const FURNITURE_KEY = 'roomscanner.showFurniture.v1';
 const SURFACES_KEY = 'roomscanner.showSurfaces.v1';
 const TEXTURES_KEY = 'roomscanner.showTextures.v1';
+const HAUT_DES_MURS_KEY = 'roomscanner.hautDesMursNoir.v1';
 /**
  * LE MARQUEUR « J'AI DÉJÀ REPRIS MES PLANS ICI ».
  *
@@ -3908,6 +3909,13 @@ export interface ScanState {
    */
   solidWalls: boolean;
   toggleSolidWalls: () => void;
+  /**
+   * Le haut des murs en noir dans la 3D, comme sur le plan (demande du
+   * patron) ; éteint, il prend la couleur du mur. Un goût, pas un calque de
+   * travail : il se retient d'un plan à l'autre.
+   */
+  hautDesMursNoir: boolean;
+  setHautDesMursNoir: (v: boolean) => void;
   setShowTextures: (v: boolean) => void;
 
   setScreen: (s: Screen) => void;
@@ -6081,6 +6089,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // s'effacent. Les murs pleins restent à un appui, pour juger le bâti.
     solidWalls: false,
     toggleSolidWalls: () => set({ solidWalls: !get().solidWalls }),
+    hautDesMursNoir: true,
+    setHautDesMursNoir: (hautDesMursNoir) => {
+      set({ hautDesMursNoir });
+      AsyncStorage.setItem(HAUT_DES_MURS_KEY, hautDesMursNoir ? '1' : '0').catch(() => {});
+    },
     setShowTextures: (showTextures) => {
       set({ showTextures });
       AsyncStorage.setItem(TEXTURES_KEY, showTextures ? '1' : '0').catch(() => {});
@@ -14030,13 +14043,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       try {
         /*
           LES RÉGLAGES EN UNE SEULE LECTURE, ET UN SEUL `set` — relevé de
-          l'expert performance : sept `getItem` l'un après l'autre (thème,
-          accent, icône, couleurs, meubles, surfaces, textures), chacun avec
+          l'expert performance : huit `getItem` l'un après l'autre (thème,
+          accent, icône, couleurs, meubles, surfaces, textures…), chacun avec
           son aller-retour natif et son `set` qui réveillait tous les
           abonnés, avant même la lecture des plans. Chaque valeur se valide
           comme avant ; seules les valables entrent dans l'unique `set`.
         */
-        const [pref, accent, icone, colors, furn, surf, tex] = await lireLesCles([
+        const [pref, accent, icone, colors, furn, surf, tex, hautNoir] = await lireLesCles([
           THEME_KEY,
           ACCENT_KEY,
           ICONE_KEY,
@@ -14044,6 +14057,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           FURNITURE_KEY,
           SURFACES_KEY,
           TEXTURES_KEY,
+          HAUT_DES_MURS_KEY,
         ]);
         const reglages: Partial<ScanState> = {};
         if (pref === 'light' || pref === 'dark' || pref === 'system') {
@@ -14065,6 +14079,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         if (tex === '1' || tex === '0') {
           reglages.showTextures = tex === '1';
+        }
+        if (hautNoir === '1' || hautNoir === '0') {
+          reglages.hautDesMursNoir = hautNoir === '1';
         }
         if (Object.keys(reglages).length > 0) set(reglages);
         /*

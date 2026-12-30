@@ -723,6 +723,8 @@ export function Toolbar3D({
   const showTextures = useScanStore((s) => s.showTextures);
   const setShowTextures = useScanStore((s) => s.setShowTextures);
   const solidWalls = useScanStore((s) => s.solidWalls);
+  const hautDesMursNoir = useScanStore((s) => s.hautDesMursNoir);
+  const setHautDesMursNoir = useScanStore((s) => s.setHautDesMursNoir);
   const toggleSolidWalls = useScanStore((s) => s.toggleSolidWalls);
   const modeElec = useModeElec();
   // Même règle qu'en plan : un calque vide ne s'allume pas, une bulle dit pourquoi.
@@ -848,6 +850,7 @@ export function Toolbar3D({
           lignes: [
             { cle: 'sol', icone: 'grille', libelle: 'Sol', aide: 'Le sol de chaque pièce, ses lattes ou son image relevée', actif: showSol, vide: contenu.pieces === 0 ? RIEN.surfaces : null, onBascule: () => setShowSol(!showSol) },
             { cle: 'murs', icone: 'murs', libelle: 'Murs pleins', aide: 'Éteint, les murs qui vous font face s’effacent', actif: solidWalls, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: toggleSolidWalls },
+            { cle: 'arase', icone: 'selection', libelle: 'Haut des murs en noir', aide: 'Comme sur le plan. Éteint, il prend la couleur du mur', actif: hautDesMursNoir, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setHautDesMursNoir(!hautDesMursNoir) },
           ],
         },
         {

@@ -537,8 +537,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private let gSols = SCNNode()
   private let gImages = SCNNode()
   private let gMeubles = SCNNode()
-  /// La matière de l'écorché : le voile s'y pose ou s'en retire.
+  /// Les façades : leur nœud, leur matière pleine, et la même en voile (voir `appliquerVoile`).
+  private var noeudEcorche: SCNNode?
   private var matiereEcorche: SCNMaterial?
+  private var matiereVoilee: SCNMaterial?
 
   /**
    * LE LISERÉ DES MEUBLES — relevé du patron : « les meubles blancs sont trop
@@ -687,9 +689,29 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Il n'éclaire que les meubles : le bâti reste en Lambert.
     scene.lightingEnvironment.contents = RoomScanVisite.imageDEnvironnement()
     scene.lightingEnvironment.intensity = 0.2
+
+    reglerLaCadence()
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(laChaleurChange),
+      name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
   }
 
   required init?(coder: NSCoder) { nil }
+
+  /*
+    UN TÉLÉPHONE QUI CHAUFFE REND TRENTE IMAGES PAR SECONDE, PAS SOIXANTE : moitié
+    moins de travail, la même image. Sinon le système ralentit la puce lui-même, et
+    la vue saccade. L'avis arrive de n'importe quel fil : il passe au principal.
+  */
+  @objc private func laChaleurChange() {
+    DispatchQueue.main.async { [weak self] in self?.reglerLaCadence() }
+  }
+
+  private func reglerLaCadence() {
+    let etat = ProcessInfo.processInfo.thermalState
+    let voulue = etat == .serious || etat == .critical ? 30 : 60
+    if vue.preferredFramesPerSecond != voulue { vue.preferredFramesPerSecond = voulue }
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -1014,6 +1036,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var bati: [SCNNode]?
     var matieresDuBati: [SCNMaterial] = []
     var ecorche: SCNMaterial?
+    var voilee: SCNMaterial?
+    var noeudEcorche: SCNNode?
     var sols: [SCNNode]?
     var images: [SCNNode]?
     var meubles: [SCNNode]?
@@ -1041,6 +1065,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       let ouvrage = RoomScanVisite.construire(commande, numero: compteur)
       DispatchQueue.main.async {
         vue?.accrocher(ouvrage, numero: commande.numero)
+      }
+      // L'ombre peinte autour de la maison suit : la maquette ne l'attend pas.
+      guard ouvrage?.sols != nil else { return }
+      let pose = RoomScanVisite.noeudDeLaPose(commande.sols)
+      DispatchQueue.main.async {
+        vue?.accrocherLaPose(pose, numero: commande.numero)
       }
     }
   }
@@ -1070,6 +1100,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         // Peint après le reste : un voile se pose sur ce qu'il voile.
         n.renderingOrder = 10
         noeuds.append(n)
+        o.noeudEcorche = n
+        o.voilee = matiereEnVoile(g.firstMaterial)
+        if let temoin = temoinDuVoile(c.ecorche, matiere: o.voilee) { noeuds.append(temoin) }
       }
       o.bati = noeuds
     }
@@ -1077,7 +1110,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.sols) {
       o.sols = noeudsDesSols(c.sols, choix: c.choix)
-      if let n = noeudDeLaPose(c.sols) { o.sols?.append(n) }
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.images) {
@@ -1104,15 +1136,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         m.setValue(NSNumber(value: Float(clarteDesFlancs)), forKey: "clarteFlancs")
       }
       matiereEcorche = o.ecorche
+      matiereVoilee = o.voilee
+      noeudEcorche = o.noeudEcorche
       appliquerVoile()
       for noeud in noeuds { gBati.addChildNode(noeud) }
     }
     if let noeuds = o.sols {
-      Self.vider(gSols)
-      for noeud in noeuds {
-        if noeud.name == Self.NOEUD_POSE { noeud.isHidden = modePose != true }
-        gSols.addChildNode(noeud)
-      }
+      // L'ombre peinte d'avant reste jusqu'à la nouvelle : une teinte de sol ne la fait pas clignoter.
+      for ancien in gSols.childNodes where ancien.name != Self.NOEUD_POSE { ancien.removeFromParentNode() }
+      for noeud in noeuds { gSols.addChildNode(noeud) }
+      solsPoses = n
     }
     if let noeuds = o.images {
       Self.vider(gImages)
@@ -1130,6 +1163,20 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     placerLesJours()
     if !premiereAnnoncee && !gBati.childNodes.isEmpty { guetteLaPremiere = true }
     reveiller()
+  }
+
+  /// Le numéro de la commande dont les sols sont à l'écran : l'ombre peinte doit être la leur.
+  private var solsPoses = 0
+
+  /** L'ombre peinte autour de la maison, un instant après elle (fil principal). */
+  private func accrocherLaPose(_ pose: SCNNode?, numero n: Int) {
+    guard solsPoses == n else { return }
+    for ancienne in gSols.childNodes where ancienne.name == Self.NOEUD_POSE { ancienne.removeFromParentNode() }
+    if let pose = pose {
+      pose.isHidden = modePose != true
+      gSols.addChildNode(pose)
+    }
+    reveiller(0.2)
   }
 
   /*
@@ -1166,24 +1213,51 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let bascule = (force == 0) != (forceDuVoile == 0)
     forceDuVoile = force
     if bascule { appliquerVoile() } else {
-      matiereEcorche?.setValue(NSNumber(value: force), forKey: "force")
+      matiereVoilee?.setValue(NSNumber(value: force), forKey: "force")
     }
   }
 
-  /// Pose ou retire le voile de l'écorché, sans rien rebâtir.
+  /*
+    LE VOILE CHANGE DE MATIÈRE, IL NE RÉÉCRIT PLUS LE NUANCEUR. Changer
+    `shaderModifiers` sous le doigt faisait compiler un nuanceur au moment où la
+    vue passait sous 38° : un à-coup en plein geste. Les deux matières existent
+    d'entrée ; un témoin d'un millimètre fait préparer la seconde à l'ouverture.
+  */
+  private static func matiereEnVoile(_ pleine: SCNMaterial?) -> SCNMaterial? {
+    guard let m = pleine?.copy() as? SCNMaterial else { return nil }
+    m.shaderModifiers = [.fragment: nuanceurVoile]
+    m.setValue(NSNumber(value: Float(0)), forKey: "force")
+    m.blendMode = .alpha
+    m.writesToDepthBuffer = false
+    return m
+  }
+
+  /// Un triangle d'un millimètre, au coin d'une façade et de sa couleur : dessiné, jamais vu.
+  private static func temoinDuVoile(_ v: [Float], matiere: SCNMaterial?) -> SCNNode? {
+    guard let matiere = matiere, v.count >= 12 else { return nil }
+    let x = v[0], y = v[1], z = v[2]
+    let t: [Float] = [x, y, z, x + 0.001, y, z, x, y + 0.001, z, v[9], v[10], v[11]]
+    guard let g = geometrie(t, deuxFaces: false) else { return nil }
+    g.materials = [matiere]
+    let n = SCNNode(geometry: g)
+    n.castsShadow = false
+    // Cinq : l'export en réalité augmentée écarte déjà ce rang.
+    n.renderingOrder = 5
+    return n
+  }
+
+  /// Pose ou retire le voile de l'écorché, sans rien rebâtir ni recompiler.
   private func appliquerVoile() {
-    guard let m = matiereEcorche else { return }
+    guard let g = noeudEcorche?.geometry, let pleine = matiereEcorche, let voilee = matiereVoilee
+    else { return }
     if voile && forceDuVoile > 0 {
-      m.shaderModifiers = [.fragment: Self.nuanceurVoile]
-      m.setValue(NSNumber(value: forceDuVoile), forKey: "force")
-      m.blendMode = .alpha
-      m.writesToDepthBuffer = false
+      voilee.setValue(NSNumber(value: forceDuVoile), forKey: "force")
+      g.materials = [voilee]
     } else {
       // Sans voile, la façade redevient un mur comme les autres.
-      m.shaderModifiers = [.fragment: Self.nuanceurClarte]
-      m.setValue(NSNumber(value: Float(clarteDesMurs)), forKey: "clarte")
-      m.setValue(NSNumber(value: Float(clarteDesFlancs)), forKey: "clarteFlancs")
-      m.writesToDepthBuffer = true
+      pleine.setValue(NSNumber(value: Float(clarteDesMurs)), forKey: "clarte")
+      pleine.setValue(NSNumber(value: Float(clarteDesFlancs)), forKey: "clarteFlancs")
+      g.materials = [pleine]
     }
   }
 
@@ -2012,6 +2086,49 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     return nil
   }
 
+  /// Le peintre des flous : cher à créer, il sert à toutes les ombres.
+  private static let peintre = CIContext(options: nil)
+  /// La dernière ombre peinte et son contour : changer la teinte d'un sol ne la refait pas (file du chantier seulement).
+  private static var dernierePose: (contour: [CGPoint], image: UIImage)?
+
+  /** L'image de l'ombre peinte : l'empreinte des sols, floutée deux fois. `x0`, `z0` : le coin de l'image. */
+  private static func imageDeLaPose(
+    _ tris: [[CGPoint]], taille: CGSize, k: CGFloat, x0: CGFloat, z0: CGFloat
+  ) -> UIImage? {
+    let format = UIGraphicsImageRendererFormat.default()
+    format.scale = 1
+    format.opaque = false
+    let empreinte = UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
+      let c = ctx.cgContext
+      let brun = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1).cgColor
+      c.setFillColor(brun)
+      c.setStrokeColor(brun)
+      // Le trait déborde des sols jusqu'au nu extérieur des murs.
+      c.setLineWidth(0.36 * k)
+      c.setLineJoin(.round)
+      for t in tris {
+        c.beginPath()
+        for (rang, p) in t.enumerated() {
+          let q = CGPoint(x: (p.x - x0) * k, y: (p.y - z0) * k)
+          if rang == 0 { c.move(to: q) } else { c.addLine(to: q) }
+        }
+        c.closePath()
+        c.drawPath(using: .fillStroke)
+      }
+    }
+    guard let nette = CIImage(image: empreinte) else { return nil }
+    let cadre = CGRect(origin: .zero, size: taille)
+    func floue(_ metres: CGFloat) -> UIImage? {
+      let f = nette.applyingGaussianBlur(sigma: Double(metres * k))
+      return peintre.createCGImage(f, from: cadre).map { UIImage(cgImage: $0) }
+    }
+    guard let serree = floue(0.14), let large = floue(0.7) else { return nil }
+    return UIGraphicsImageRenderer(size: taille, format: format).image { _ in
+      large.draw(in: cadre, blendMode: .normal, alpha: 0.30)
+      serree.draw(in: cadre, blendMode: .normal, alpha: 0.34)
+    }
+  }
+
   /**
    LA MAISON EST POSÉE, ELLE NE FLOTTE PLUS — une ombre douce tout autour, comme
    sur une photo de maquette. Dessinée une fois, à plat, d'après les sols : une
@@ -2040,42 +2157,18 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       i += n * 9
     }
     guard !tris.isEmpty, x1 - x0 < 300, z1 - z0 < 300, y.isFinite else { return nil }
+    let contour = tris.flatMap { $0 }
     let marge: CGFloat = 2.6
     let l = x1 - x0 + 2 * marge, h = z1 - z0 + 2 * marge
     let k = 768 / max(l, h)
     let taille = CGSize(width: max(1, (l * k).rounded()), height: max(1, (h * k).rounded()))
-    let format = UIGraphicsImageRendererFormat.default()
-    format.scale = 1
-    format.opaque = false
-    let empreinte = UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
-      let c = ctx.cgContext
-      let brun = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1).cgColor
-      c.setFillColor(brun)
-      c.setStrokeColor(brun)
-      // Le trait déborde des sols jusqu'au nu extérieur des murs.
-      c.setLineWidth(0.36 * k)
-      c.setLineJoin(.round)
-      for t in tris {
-        c.beginPath()
-        for (rang, p) in t.enumerated() {
-          let q = CGPoint(x: (p.x - x0 + marge) * k, y: (p.y - z0 + marge) * k)
-          if rang == 0 { c.move(to: q) } else { c.addLine(to: q) }
-        }
-        c.closePath()
-        c.drawPath(using: .fillStroke)
-      }
-    }
-    guard let nette = CIImage(image: empreinte) else { return nil }
-    let peintre = CIContext(options: nil)
-    let cadre = CGRect(origin: .zero, size: taille)
-    func floue(_ metres: CGFloat) -> UIImage? {
-      let f = nette.applyingGaussianBlur(sigma: Double(metres * k))
-      return peintre.createCGImage(f, from: cadre).map { UIImage(cgImage: $0) }
-    }
-    guard let serree = floue(0.14), let large = floue(0.7) else { return nil }
-    let image = UIGraphicsImageRenderer(size: taille, format: format).image { _ in
-      large.draw(in: cadre, blendMode: .normal, alpha: 0.30)
-      serree.draw(in: cadre, blendMode: .normal, alpha: 0.34)
+    let image: UIImage
+    if let deja = dernierePose, deja.contour == contour {
+      image = deja.image
+    } else {
+      guard let neuve = imageDeLaPose(tris, taille: taille, k: k, x0: x0 - marge, z0: z0 - marge) else { return nil }
+      dernierePose = (contour, neuve)
+      image = neuve
     }
     let plan = SCNPlane(width: l, height: h)
     let m = SCNMaterial()
