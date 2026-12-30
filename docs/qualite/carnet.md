@@ -228,10 +228,16 @@ Après le juge (30/12) : 15 dessins sur 15 justes (2 avant). Les seuils sont en 
 doigt (elle lâche les longues cloisons) ; refermer à 60 cm (un passage de 55 disparaît). Sous le doigt, la
 longueur se lit de nu à nu, du même calcul que le plan (`retraitDuBout`).
 
+Second juge (30/12), 6,5/10 puis corrigé : la cloison dessinée AVANT le tour coupe la pièce (`raccorderAuTour`) ; vers un
+angle, c'est le départ qui glisse ; le mur qui referme se lit comme les autres. Ses logements sont dans `mainimprecise`.
+Restent, connus : un retour de moins de 58 cm tiré d'un mur ne laisse qu'un point ; à moins de 73 cm du premier coin, la
+pièce se referme (annoncé avant de lâcher) ; un tour laissé ouvert se cote 7 cm de moins que sous le doigt. À voir sur
+iPhone : « Annuler » touché d'un second doigt en plein tracé.
+
 ## REPRISE (30/12/2026)
 
-`tour/integration-4` réunit stabilité, cohérence et « Dessiner » corrigés après leurs juges ; suite complète verte. Reste :
-l'avis du dernier juge sur « Dessiner », puis main et lien IPA. Attend le patron : « Visiter » au lieu d'« Explorer ».
+Tour 4 LIVRÉ : stabilité, cohérence, « Dessiner ». Attend le patron : « Visiter » au lieu d'« Explorer ». Ensuite :
+finitions et documents, puis un tour complet.
 
 ## Stabilité (30/12)
 
