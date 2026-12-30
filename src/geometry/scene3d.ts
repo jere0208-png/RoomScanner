@@ -3616,8 +3616,14 @@ export function buildScene(
       /*
         ET SON DIFFUSEUR, EN VRAI MODÈLE — c'est lui qu'on voit dans la
         visite, toujours éteint (voir `ruban`, `lampesDeLaScene`). La bande
-        bleue reste : c'est elle qu'on voit de loin.
+        bleue reste sur la maquette : c'est elle qu'on voit de loin.
+
+        DANS LA PIÈCE, PAS DE SYMBOLE BLEU — capture du patron, 30/12/2026 :
+        en visite, la bande bleue se lisait comme un trait de plan collé au
+        plafond. Le vrai profilé la remplace (voir `profileDuRuban`) ; la vue
+        en JavaScript, celle de la photo, garde la bande, en blanc opalin.
       */
+      const dedans = !!opts.plafonds;
       if (tr.length >= 2) {
         appareils.push({
           id: `cl-${cl.id}`,
@@ -3630,8 +3636,10 @@ export function buildScene(
           nz: 0,
           trace: tr.map((q) => ({ x: q.x - tr[0].x, z: q.z - tr[0].z })),
           ferme: cl.ferme,
+          ...(dedans ? { profile: true } : null),
         });
       }
+      const teinteDuRuban = dedans ? '#F3F1EA' : spec.color;
       for (let i = 0; i + 1 < chemin.length; i++) {
         const p = chemin[i];
         const q = chemin[i + 1];
@@ -3653,13 +3661,14 @@ export function buildScene(
           roomId: cl.roomId,
           depthAt: milieu,
           appareil: true,
-          sansModele: true,
+          // Dans la pièce, le profilé suffit : la carte graphique n'a pas besoin de la bande.
+          ...(dedans && tr.length >= 2 ? null : { sansModele: true }),
         };
         for (const sens of [1, -1]) {
           faces.push({
             ...ruban,
             pts: sens > 0 ? bande : [...bande].reverse(),
-            fill: spec.color,
+            fill: teinteDuRuban,
             normal: { x: 0, y: sens, z: 0 },
           });
         }
@@ -3674,7 +3683,7 @@ export function buildScene(
           faces.push({
             ...ruban,
             pts: sens > 0 ? joue : [...joue].reverse(),
-            fill: mixHex(spec.color, '#FFFFFF', 0.35),
+            fill: mixHex(teinteDuRuban, '#FFFFFF', 0.35),
             normal: { x: (nx / 0.02) * sens, y: 0, z: (nz / 0.02) * sens },
           });
         }
