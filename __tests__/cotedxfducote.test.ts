@@ -116,7 +116,8 @@ const cotesDuPdf = (plan: Plan): { facades: Cote[]; cloisons: Cote[] } => {
   const n = '(-?[\\d.]+)';
   const motif = new RegExp(
     `^(?:(0\\.08 0\\.1 0\\.13 RG 0\\.8|0\\.42 0\\.45 0\\.5 RG 0\\.6) w \\[\\] 0 d 1 J 1 j ${n} ${n} m ${n} ${n} l S` +
-      `|BT .*\\((\\d+,\\d\\d m)\\) Tj ET)$`,
+      // Le total du logement est en gras (F2) : il ne cote aucun mur à lui seul.
+      `|BT /F1 .*\\((\\d+,\\d\\d m)\\) Tj ET)$`,
     'gm',
   );
   const lues: { facade: boolean; p: Pt; q: Pt; valeur: number }[] = [];

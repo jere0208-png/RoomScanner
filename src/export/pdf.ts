@@ -21,6 +21,7 @@ import {
   renduNature,
   type NatureMur,
 } from '../geometry/natureMurs';
+import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
@@ -152,7 +153,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
-import { furnKind, furnitureStrokes, meridienneDe, nomDuMeuble, type RoomKind } from '../geometry/furniture';
+import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme, type RoomKind } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
@@ -167,6 +168,8 @@ const PAGE_H = 842;
 const INK = '#141922';
 const GREY = '#5A6472';
 const GREY_LIGHT = '#98A1AE';
+/** Le mobilier : plus clair que les cotes, reconnu d'un regard. */
+const TRAIT_MEUBLE = '#A3AEBD';
 /** Le bleu des cotes posées à la main, celui de l'app. */
 const BLEU_REGLE = '#2F6BFF';
 const AMBER = '#B97F26';
@@ -3034,10 +3037,20 @@ function planPage(
       L'aplat reste, en blanc franc : c'est lui qui pose la surface de la
       pièce sous les annotations, et qui dit où le logement s'arrête.
     */
+    /*
+      UNE TEINTE PAR USAGE DANS LE DOSSIER D'UN PARTICULIER — images de
+      référence du patron (30/12/2026), la même qu'à l'écran. Le dossier de
+      chantier garde son sol blanc : on y écrit, on y lit des symboles.
+    */
+    const solDe = (roomId: string) => {
+      if (!ctx.particulier || !showSurfaces || extra) return '#FFFFFF';
+      const piece = (ctx.rooms ?? []).find((q) => q.id === roomId);
+      return pastelDeLaPiece(roomNames[roomId], (piece as { kind?: string | null } | undefined)?.kind);
+    };
     if (showSurfaces) {
       for (const part of parts) {
         if (!part.surface) continue;
-        d.poly(part.surface.pts.map(px), '#FFFFFF', null);
+        d.poly(part.surface.pts.map(px), solDe(part.roomId), null);
       }
     }
 
@@ -3154,13 +3167,12 @@ function planPage(
         [hw, hd],
         [-hw, hd],
       ].map(([lx, lz]) => loc(lx, lz));
-      const traits = furnitureStrokes(furnKind(o.category), o.width, o.depth, meridienneDe(ob)).map(
-        (line) => line.map((q) => loc(q.x, q.y)),
-      );
-      return { o, loc, contour, traits };
+      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob));
+      const traits = symbole.traits.map((line) => line.map((q) => loc(q.x, q.y)));
+      return { o, loc, contour, traits, corps: symbole.corps, pleins: symbole.traits.map(traceFerme) };
     });
     for (const m of meublesDuPlan) {
-      encre.contour(m.contour, 0.9);
+      if (m.corps) encre.contour(m.contour, 0.9);
       for (const t of m.traits) encre.trait(t, 0.8);
     }
 
@@ -3768,6 +3780,7 @@ function planPage(
       debout?: boolean;
     }
     const cartouchesPose = new Map<string, CartoucheDePiece>();
+    const dimensionsPose = new Map<string, { texte: string; x: number; y: number }>();
     if (showSurfaces) {
       /*
         PLUS DISCRET — relevé du patron : « les noms de pièces sont trop
@@ -4095,6 +4108,25 @@ function planPage(
         posees.push(choisi);
         cartouchesPiece.push(choisi);
         cartouchesPose.set(part.roomId, choisi);
+        /*
+          LES DIMENSIONS SOUS LA SURFACE — images de référence du patron
+          (30/12/2026) : « 4,93 × 4,13 m » dit la pièce mieux que ses mètres
+          carrés. Seulement si la ligne tombe sur du blanc : sinon les cotes
+          des murs le disent déjà.
+        */
+        if (showDims && !extra && label && choisi.avecAire && !choisi.lignes) {
+          const e = etendueDeLaPiece(part.surface);
+          const texte = `${frLen(e.width)} × ${frLen(e.depth)} m`;
+          const l = largeurDuTexte(texte, 6.5) + 6;
+          const b = { x: choisi.cx - l / 2, y: choisi.y - 7.5, w: l, h: 8 };
+          // Collée au cartouche, elle ne se compare pas à lui.
+          const seule = { ...b, h: 5.8 };
+          if (libre(seule) && entier(b, 2) && encre.sous(b) === 0 && !surUnSymbole(b)) {
+            posees.push(b);
+            cartouchesPiece.push(b);
+            dimensionsPose.set(part.roomId, { texte, x: choisi.cx, y: b.y + 2 });
+          }
+        }
       }
     }
 
@@ -4110,8 +4142,12 @@ function planPage(
     */
     for (const m of meublesDuPlan) {
       if (estUnCaisson(m.o)) continue;
-      d.poly(m.contour, '#FFFFFF', '#AEB8C6', 0.4);
-      for (const t of m.traits) d.path(t, 0.3, '#AEB8C6');
+      // Une table ou une chaise a sa forme : pas de boîte autour (voir `symboleDuMeuble`).
+      if (m.corps) d.poly(m.contour, '#FFFFFF', TRAIT_MEUBLE, 0.4);
+      m.traits.forEach((t, i) => {
+        if (m.pleins[i]) d.poly(t.slice(0, -1), '#FFFFFF', TRAIT_MEUBLE, m.corps ? 0.3 : 0.4);
+        else d.path(t, 0.3, TRAIT_MEUBLE);
+      });
     }
     // Le caisson sous plafond, par-dessus : en pointillés, sans fond, ses
     // diagonales — comme à l'écran (voir `geometry/caisson`).
@@ -4614,6 +4650,52 @@ function planPage(
           tiret(B, u, n, 2.4, 0.8, TRAIT_COTE);
         }
         ecrire(txt, [mieux.texte], 7, angle, TEXTE_COTE);
+      }
+
+      // ------------------------------------- hors tout, troisième rang
+      /*
+        LES DEUX COTES DU LOGEMENT ENTIER — images de référence du patron
+        (30/12/2026) : ouvertures, pièces, puis le total. D'un bord à l'autre
+        des façades, en bas et à gauche ; en haut ou à droite si la place y
+        manque. Sans place, elles se taisent : elles s'additionnent.
+      */
+      if (parts.length > 1 && !extra) {
+        const RANG_TOTAL = 45;
+        const bord = poche.contours.flat().map(R);
+        const [u0, u1] = [Math.min(...bord.map((q) => q.x)), Math.max(...bord.map((q) => q.x))];
+        const [v0, v1] = [Math.min(...bord.map((q) => q.z)), Math.max(...bord.map((q) => q.z))];
+        const P = (x: number, z: number): Pt => ({ x: bcx + (x - cxw) * scale, y: bcy + (czw - z) * scale });
+        const cotes: { valeur: number; angle: number; cotes: [Pt, Pt, Pt][] }[] = [
+          { valeur: u1 - u0, angle: 0, cotes: [[P(u0, v1), P(u1, v1), { x: 0, y: -1 }], [P(u0, v0), P(u1, v0), { x: 0, y: 1 }]] },
+          { valeur: v1 - v0, angle: 90, cotes: [[P(u0, v1), P(u0, v0), { x: -1, y: 0 }], [P(u1, v1), P(u1, v0), { x: 1, y: 0 }]] },
+        ];
+        // Franchement à l'écart du titre et de la légende : en plus, jamais au prix d'une cote.
+        const interdits = [
+          { x: TITRE_X, y: TITRE_Y - 6 - (sousTitreLong ? 20 : 10), w: FRAME.w - 48, h: 60, air: 6 },
+          ...(avecLegende ? [{ x: FRAME.x + 16, y: legendeY, w: legendeW, h: legendeH, air: 14 }] : []),
+        ];
+        const aLEcart = (b: Boite) =>
+          interdits.every((o) => b.x > o.x + o.w + o.air || o.x > b.x + b.w + o.air || b.y > o.y + o.h + o.air || o.y > b.y + b.h + o.air);
+        for (const c of cotes) {
+          const txt = `${frLen(c.valeur)} m`;
+          for (const [p, q, n] of c.cotes) {
+            const A = plus(p, n, RANG_TOTAL);
+            const B = plus(q, n, RANG_TOTAL);
+            const m = plus({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, n, 6.5);
+            const mot = boiteDuMot(txt, m.x, m.y, 9, c.angle);
+            const bande = { x: Math.min(A.x, B.x) - 3, y: Math.min(A.y, B.y) - 3, w: Math.abs(A.x - B.x) + 6, h: Math.abs(A.y - B.y) + 6 };
+            if (![mot.boite, bande].every((b) => dansLaFenetre(b) && libre(b) && aLEcart(b))) continue;
+            const u = unitaire({ x: B.x - A.x, y: B.y - A.y });
+            for (const vers of [A, B]) trace(plus(vers, n, -8), plus(vers, n, 3), 0.6, GREY);
+            trace(A, B, 1, INK);
+            tiret(A, u, n, 3.2, 1.2, INK);
+            tiret(B, u, n, 3.2, 1.2, INK);
+            reserver(mot.boite);
+            posees.push(bande);
+            d.text(txt, mot.base.x, mot.base.y, 9, INK, { angle: c.angle, bold: true });
+            break;
+          }
+        }
       }
 
       // ------------------------------------------- les cloisons, collées
@@ -5323,7 +5405,7 @@ function planPage(
         }
         d.poly(
           rectArrondi(pose.x, pose.y, pose.w, pose.h, 3),
-          '#FFFFFF',
+          solDe(part.roomId),
           null,
           0,
           false,
@@ -5342,6 +5424,8 @@ function planPage(
           continue;
         }
         // Nom au-dessus, surface en dessous (l'axe y du PDF monte).
+        const dims = dimensionsPose.get(part.roomId);
+        if (dims) d.text(dims.texte, dims.x, dims.y, 6.5, GREY);
         if (label && pose.avecAire) {
           d.text(label, pose.cx, pose.cy + 2.2, gros, INK, { bold: true });
           d.text(area, pose.cx, pose.cy - 7.2, big ? 8.5 : 7, GREY);
