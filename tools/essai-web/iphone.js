@@ -24,6 +24,18 @@ async function ouvrir(o = {}) {
     const f = path.join(DIST, path.basename(u.pathname) || 'index.html');
     return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); });
   const p = await ctx.newPage();
+  /*
+    UN `flex: 1` PÈSE ZÉRO, COMME SUR L'IPHONE. Dans une rangée qui épouse son contenu, Yoga compte zéro pour l'enfant en `flex: 1` ;
+    un navigateur compte son texte. Le banc montrait donc une pastille parfaite là où l'iPhone n'affichait plus un mot (relevé du patron, 30/12/2026).
+  */
+  await p.addInitScript(() => {
+    const vus = new WeakMap();
+    const regler = () => { for (const e of document.querySelectorAll('#app *, body > div *')) { const cle = e.className + '|' + (e.parentElement && e.parentElement.className); if (vus.get(e) === cle) continue; vus.set(e, cle);
+      if (!(e instanceof HTMLElement)) continue; const s = getComputedStyle(e); if (s.position === 'absolute' || s.position === 'fixed') continue; const rang = e.parentElement && getComputedStyle(e.parentElement);
+      const nul = parseFloat(s.flexGrow) > 0 && /^0(%|px)$/.test(s.flexBasis) && rang && /flex/.test(rang.display);
+      e.style.contain = nul && /^row/.test(rang.flexDirection) ? 'inline-size' : ''; e.style.flexBasis = nul ? '0px' : ''; } };
+    addEventListener('DOMContentLoaded', () => new MutationObserver(regler).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }));
+  });
   p.on('pageerror', (e) => erreurs.push('PANNE ' + (e.stack || e).toString().split('\n').slice(0, 5).join('\n  ')));
   p.on('console', (m) => { if (m.type() === 'error' && !/Unknown event handler property|Invalid DOM property|React does not recognize|non-boolean attribute/.test(m.text())) erreurs.push('console ' + m.text().slice(0, 300)); });
   // L'aperçu du dossier, rendu pour de vrai (sans le flou ni le filigrane de l'iPhone).

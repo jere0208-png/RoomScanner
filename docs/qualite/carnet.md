@@ -351,3 +351,11 @@ seul, le même sous tous les angles ; le ruban LED (bande et tube) n'en projette
 sous le plan au repos (0,7 s, doigt levé), à plat, invisible ; « 3D » n'a plus qu'à la déplier (au banc : 119 ms avant le départ, contre 346),
 en 0,56 s au lieu de 0,72. Le mot « Glissez vers le haut » ne reste plus affiché de retour sur le plan.
 « La visite n'est pas aussi réaliste que la 3D » : en cours, à part.
+
+Patron, 30/12, 18 h 21 à 18 h 24. (1) « Message de sauvegarde sur l'accueil mal fait » : CORRIGÉ. Un `flex: 1` dans une pastille qui épouse son
+contenu pèse zéro sur l'iPhone : TOUS les messages du haut étaient sans texte depuis le 29/12 (966c96e, publié). Le banc compte désormais comme
+l'iPhone (`iphone.js`). (2) « Des textes touchent la barre du compteur », « le flash en gras même inactif » : CORRIGÉ. Apple écrit ses consignes de 40 à
+88 points sous la marge ; compteur sur une ligne au-dessus, nos messages dessous. (3) Vidéo : au lâcher d'un zoom du plan 2D, l'épaisseur et la
+clarté des traits sautent et les noms changent de place, 0,3 s après l'arrêt du doigt ; le mouvement, lui, tient 60 images par seconde. Confié à
+`specialiste-plan-2d`. (4) « Un agent spécialisé dans le scan lidar » : `specialiste-lidar`. (5) « Tous les défauts dont je t'ai parlé auraient dû être
+déjà trouvés par les agents, ils doivent s'améliorer » : `intendant`.

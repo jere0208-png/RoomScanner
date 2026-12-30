@@ -119,11 +119,15 @@ export function rangerLeTravail(): void {
   const id = st.currentSaveId;
   const sorte = st.mettreDeCote();
   if (sorte !== 'retouche' || !id) return;
-  astuce('Modifications gardées à côté du plan : enregistrez-les quand vous voulez.', {
+  // Court : l'icône, le bouton et la croix lui laissent deux lignes de vingt signes.
+  astuce('Modifications non enregistrées', {
     icone: 'save',
     action: {
       label: 'Enregistrer',
-      faire: () => useScanStore.getState().enregistrerRetouche(id),
+      faire: () => {
+        useScanStore.getState().enregistrerRetouche(id);
+        astuce('Plan enregistré', { icone: 'save' });
+      },
     },
   });
 }

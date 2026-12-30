@@ -258,10 +258,13 @@ describe('les modifications d’un plan enregistré', () => {
     const autres = retouche();
     rangerLeTravail();
     const a = useAstuce.getState().courante!;
-    expect(a.texte).toMatch(/gardées à côté du plan : enregistrez-les quand vous voulez/);
+    expect(a.texte).toBe('Modifications non enregistrées');
     expect(a.action?.label).toBe('Enregistrer');
     a.action!.faire();
     expect(useScanStore.getState().saves[0].walls).toEqual(autres);
+    // La pastille se ferme sur l'appui ; la suivante dit que c'est fait.
+    useAstuce.getState().fermer();
+    expect(useAstuce.getState().courante?.texte).toBe('Plan enregistré');
   });
 
   it('un plan neuf, lui, ne lève aucune pastille : la liste suffit', () => {

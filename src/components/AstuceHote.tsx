@@ -24,6 +24,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,6 +52,8 @@ export const DUREE_ASTUCE = 3000;
 export const DUREE_ASTUCE_ACTION = 5000;
 /** L'en-tête d'une page (12 + 40 points, voir `EnTetePage`) et un peu d'air. */
 export const SOUS_L_EN_TETE = 60;
+/** L'air entre la pastille et les bords de l'écran. */
+const MARGE = 14;
 /** L'entrée et la sortie : assez pour qu'on la voie venir, pas plus. */
 export const GLISSE_ASTUCE = 220;
 /**
@@ -69,6 +72,8 @@ export function AstuceHote() {
   const marges = useSafeAreaInsets();
   const ancreHaute = useAstuce((s) => s.ancreHaute);
   const immobile = useReduceMotion();
+  const { width: largeurEcran } = useWindowDimensions();
+  const largeurMax = Math.min(460, largeurEcran - 2 * MARGE);
   /*
     LA FILE ATTEND QUE LE BILAN SE REFERME. Le bilan du relevé est une
     fenêtre native, au-dessus de tout — et de cette pastille, montée à la
@@ -177,7 +182,7 @@ export function AstuceHote() {
           ],
         },
       ]}>
-      <View pointerEvents="box-none" style={styles.porteEcho}>
+      <View pointerEvents="box-none">
       {!immobile && (
         <>
           <Animated.View pointerEvents="none" style={[styles.onde, onde(0, 0.9, 0.55)]} />
@@ -190,7 +195,7 @@ export function AstuceHote() {
         secondes. `box-none` lui retire le sien, et l'icône et le mot sont
         réunis sous un `none` — sans lui, c'est le texte qui le prendrait.
       */}
-      <View pointerEvents="box-none" style={[styles.pilule, fete && styles.pilulefete]}>
+      <View pointerEvents="box-none" style={[styles.pilule, { maxWidth: largeurMax }, fete && styles.pilulefete]}>
         <View pointerEvents="none" style={styles.message}>
           <Svg width={17} height={17} viewBox="0 0 24 24">
             <Path
@@ -201,7 +206,7 @@ export function AstuceHote() {
           </Svg>
           <Text
             style={[styles.texte, fete && styles.texteFete]}
-            numberOfLines={2}>
+            numberOfLines={3}>
             {courante.texte}
           </Text>
         </View>
@@ -236,11 +241,10 @@ const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     zone: {
       position: 'absolute',
-      left: 14,
-      right: 14,
+      left: MARGE,
+      right: MARGE,
       alignItems: 'center',
     },
-    porteEcho: { maxWidth: 460 },
     // L'onde de l'écho : le contour de la pastille, qui s'élargit et s'efface.
     onde: {
       position: 'absolute',
@@ -256,7 +260,6 @@ const getStyles = themedStyles((c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      maxWidth: 460,
       paddingVertical: 6,
       paddingLeft: 15,
       paddingRight: 6,
@@ -268,12 +271,17 @@ const getStyles = themedStyles((c: Palette) =>
     },
     /* La fête prend la couleur de la maison : on ne félicite pas en gris. */
     pilulefete: { backgroundColor: c.blue, borderColor: c.blue },
-    message: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    texte: { flex: 1, color: c.ink, fontSize: 13.5, lineHeight: 18 },
+    /*
+      ELLES CÈDENT DE LA PLACE, ELLES N'EN DEMANDENT PAS. La pastille épouse son
+      contenu ; un `flex: 1` y pèse zéro sur l'iPhone, et le texte disparaissait
+      (relevé du patron, 30/12/2026 : « message de sauvegarde mal fait »).
+    */
+    message: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    texte: { flexShrink: 1, color: c.ink, fontSize: 13.5, lineHeight: 18 },
     texteFete: { color: '#FFFFFF' },
     action: {
-      paddingVertical: 6,
-      paddingHorizontal: 12,
+      paddingVertical: 8,
+      paddingHorizontal: 13,
       borderRadius: radius.pill,
       backgroundColor: c.blue,
     },

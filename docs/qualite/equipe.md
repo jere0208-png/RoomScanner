@@ -5,7 +5,7 @@ Tenu par `intendant` à la fin de chaque tour. « Laissé passer » : un défaut
 | Superviseur | Spécialistes | Dernier passage | Confirmés | Démentis | Laissés passer |
 |---|---|---|---|---|---|
 | superviseur-design | testeur-finitions | — | | | |
-| superviseur-fonction | testeur-scan, -plan-2d, -3d, -documents, -electricien, -robustesse | — | | | |
+| superviseur-fonction | specialiste-lidar, specialiste-plan-2d (permanents, à chaque tour), testeur-scan, -plan-2d, -3d, -documents, -electricien, -robustesse | — | | | |
 | superviseur-comprehension | testeur-novice, testeur-simplicite | — | | | |
 | superviseur-fluidite | gardien-fluidite, modeleur-realisme | — | | | |
 | superviseur-modernite | veilleur-concurrence | — | | | |

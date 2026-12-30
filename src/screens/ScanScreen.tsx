@@ -129,7 +129,15 @@ export function ScanScreen() {
     avec les marges d'un iPhone à encoche ordinaire, tout reste en place.
   */
   const marges = useSafeAreaInsets();
-  const haut = marges.top + 4;
+  /*
+    LA PLACE DE LA PHRASE D'APPLE — relevé du patron (30/12/2026) : « des textes
+    touchent la barre du haut du compteur ». RoomPlan écrit ses consignes
+    (« Éloignez-vous ») lui-même, de 40 à 88 points sous la marge haute, et rien
+    ne permet de les déplacer. Nos boutons et le compteur tiennent au-dessus, nos
+    messages commencent dessous.
+  */
+  const haut = Math.max(8, marges.top - 4);
+  const sousLaConsigneApple = marges.top + 86;
   const bas = marges.bottom + 12;
   /*
     L'ASSEMBLAGE QUI S'ÉTERNISE OFFRE UNE SORTIE — voir `ASSEMBLAGE_TROP_LONG`.
@@ -384,10 +392,11 @@ export function ScanScreen() {
         <Svg width={24} height={24} viewBox="0 0 24 24">
           <Path
             d="M13 2 L5 13.5 h5 L8 22 l8.5 -11.5 h-5 z"
+            // Plein, allumé ou non : le rond jaune dit déjà qu'elle brûle.
             stroke={torch ? '#0B0D12' : '#F4F6FA'}
             strokeWidth={2}
             strokeLinejoin="round"
-            fill={torch ? '#0B0D12' : 'none'}
+            fill={torch ? '#0B0D12' : '#F4F6FA'}
           />
         </Svg>
       </BoutonRond>
@@ -401,7 +410,7 @@ export function ScanScreen() {
               key={i}
               valeur={n}
               // « 1 porte », pas « 1 portes ».
-              libelle={n === 1 ? label.slice(0, -1) : label}
+              libelle={(n === 1 ? label.slice(0, -1) : label).toLowerCase()}
               ouverture={ouverture}
               actif={!paused && !processing}
               style={[styles.stat, i > 0 && styles.statBorder]}
@@ -418,7 +427,7 @@ export function ScanScreen() {
         d'alléger l'application ») : plus de colonne à contourner, le
         conseil se lit d'un coup, centré sous ce qu'il commente.
       */}
-      <View testID="bandeaux" style={[styles.bandeaux, { top: haut + 54 }]} pointerEvents="none">
+      <View testID="bandeaux" style={[styles.bandeaux, { top: sousLaConsigneApple }]} pointerEvents="none">
         {/* La pause a sa carte, au centre : voir plus bas. */}
         {!paused && !enPanne && !!contexte && contexteVisible && (
           <View style={[styles.instructionPill, styles.contextePill]} accessibilityLiveRegion="polite">
@@ -699,29 +708,30 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   topHud: {
     position: 'absolute',
     top: 58,
-    left: 66,
-    right: 66,
+    left: 64,
+    right: 64,
+    // La hauteur des deux ronds : le compteur se centre entre eux.
+    height: 44,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   statsPill: {
     flexDirection: 'row',
     backgroundColor: c.scanPill,
-    borderRadius: 16,
-    paddingVertical: 7,
-    paddingHorizontal: 2,
+    borderRadius: 14,
+    paddingVertical: 5,
+    paddingHorizontal: 5,
   },
-  // À 375 de large, 9 collait la pilule à la croix et à la torche.
-  stat: { alignItems: 'center', paddingHorizontal: 6 },
+  // Une seule ligne, « 6 murs » : sur deux, il descendait sur la consigne d'Apple.
+  stat: { flexDirection: 'row', alignItems: 'baseline', gap: 3, paddingHorizontal: 6 },
   statBorder: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.14)' },
-  statValue: { color: c.scanInk, fontSize: 15, fontWeight: '600' },
+  statValue: { color: c.scanInk, fontSize: 15, lineHeight: 18, fontWeight: '700' },
   /* Revue « Paul » : 9 pt à 62 % sur la caméra, illisible pour un presbyte. */
   statLabel: {
     color: 'rgba(244,246,250,0.85)',
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 18,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginTop: 1,
   },
   instructionPill: {
     flexDirection: 'row',
@@ -747,7 +757,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginRight: 8,
   },
   instructionText: { color: c.scanInk, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  /* Sous les compteurs (haut + 44 + 10) : le `top` suit les marges, voir l'écran. */
+  /* Sous la phrase d'Apple : le `top` suit les marges, voir l'écran. */
   bandeaux: { position: 'absolute', top: 112, left: 16, right: 16, alignItems: 'center' },
   validePill: { backgroundColor: 'rgba(29,185,84,0.92)' },
   fleche: { marginRight: 8 },

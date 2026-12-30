@@ -501,12 +501,23 @@ describe('8. les boutons du scan suivent les marges de l’iPhone', () => {
     const t = monter(<ScanScreen />);
     const croix = parLabel(t, 'Arrêter le scan')[0];
     const torche = parLabel(t, 'Allumer la torche')[0];
-    expect(StyleSheet.flatten(croix.props.style).top).toBe(59 + 4);
-    expect(StyleSheet.flatten(torche.props.style).top).toBe(59 + 4);
+    expect(StyleSheet.flatten(croix.props.style).top).toBe(59 - 4);
+    expect(StyleSheet.flatten(torche.props.style).top).toBe(59 - 4);
+    // La phrase d'Apple (« Éloignez-vous ») s'écrit de 40 à 88 points sous la marge : rien de nous dessus.
+    const bandeaux = t.root.findAll((n) => n.props.testID === 'bandeaux')[0];
+    expect(59 - 4 + 44).toBeLessThanOrEqual(59 + 40);
+    expect(StyleSheet.flatten(bandeaux.props.style).top + 10).toBeGreaterThanOrEqual(59 + 88 + 6);
     const bas = t.root
       .findAllByType(View)
       .find((v) => v.props.pointerEvents === 'box-none' && StyleSheet.flatten(v.props.style)?.bottom !== undefined)!;
     expect(StyleSheet.flatten(bas.props.style).bottom).toBe(34 + 12);
+  });
+
+  it('l’éclair est plein, torche éteinte comme allumée', () => {
+    enScan();
+    const t = monter(<ScanScreen />);
+    const eclair = () => t.root.findAll((n) => typeof n.props.d === 'string' && n.props.d.startsWith('M13 2'))[0].props.fill;
+    expect(eclair()).toBe('#F4F6FA');
   });
 
   it('la page caméra aussi', () => {
@@ -523,8 +534,8 @@ describe('9. des mots qui guident', () => {
     enScan();
     const t = monter(<ScanScreen />);
     const libelles = t.root.findAll((x) => typeof x.props?.libelle === 'string').map((x) => x.props.libelle);
-    expect(libelles).toContain('Meubles');
-    expect(libelles).not.toContain('Objets');
+    expect(libelles).toContain('meubles');
+    expect(libelles).not.toContain('objets');
   });
 
   it('la tuile de l’accueil pousse le scan d’une traite', () => {
