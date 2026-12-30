@@ -1046,7 +1046,7 @@ export function ResultScreen() {
       ...(niveaux.length > 1
         ? [
             {
-              label: `Retirer ${nomDuNiveau(niveauCourant).toLowerCase()}`,
+              label: `Retirer « ${nomDuNiveau(niveauCourant)} »`,
               hint: 'Ses murs, ses pièces, ses meubles et son appareillage.',
               icon: 'supprimer' as const,
               danger: true,
@@ -1055,7 +1055,7 @@ export function ResultScreen() {
                   (r) => niveauDe(r) === niveauCourant,
                 ).length;
                 setMenu({
-                  title: `Retirer ${nomDuNiveau(niveauCourant).toLowerCase()} ?`,
+                  title: `Retirer « ${nomDuNiveau(niveauCourant)} » ?`,
                   subtitle:
                     `${pieces} pièce${pieces > 1 ? 's' : ''} et tout ce qui ` +
                     'y est posé quittent le dossier. Le reste ne bouge pas, ' +
@@ -2579,7 +2579,8 @@ export function ResultScreen() {
         famille !== null &&
         (familleDeLaPiece(nomDe(p)) === famille || (famille === 'Cuisine' && /cuisine/i.test(nomDe(p))));
       setMenu({
-        title: `Où poser ${item.label.toLowerCase()} ?`,
+        // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
+        title: `Où poser « ${item.label} » ?`,
         subtitle: `Le meuble se pose au centre de la pièce choisie.${tropPetit}`,
         actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
           label: nomDe(p),
@@ -4446,9 +4447,10 @@ export function ResultScreen() {
     SOUS LE NOM, L'ESSENTIEL — la maison à étages y dit son total plutôt que
     le compte des pièces du niveau : deux surfaces, c'est ce qui s'y compare.
   */
+  // « 35 élec. » ne s'écrit plus : à côté des m², il coupait le nom du plan, et
+  // l'abréviation restait seule dans le menu. VoiceOver, qui dit « 35 points
+  // électriques », le garde.
   const chiffres = metrics
-    // Les appareils se lisent dans le menu : à côté des pièces et des m², leur
-    // compte coupait et le nom du plan, et lui-même (« 35 él… »).
     .filter((m) => m.label !== 'élec.')
     // Un écran étroit (iPhone SE en affichage agrandi) ne garde que la surface.
     .filter((m) => (!surfaceMaison && winLargeur >= 360) || /m²/.test(m.label))
@@ -4458,7 +4460,10 @@ export function ResultScreen() {
       return `${m.value} ${m.label}`;
     })
     .join(' · ');
-  const detailDuPlan = [...metrics.map((m) => `${m.value} ${m.label}`), ...(majTexte ? [majTexte] : [])].join(' · ');
+  const detailDuPlan = [
+    ...metrics.filter((m) => m.label !== 'élec.').map((m) => `${m.value} ${m.label}`),
+    ...(majTexte ? [majTexte] : []),
+  ].join(' · ');
 
   /**
    * LE MENU DU PLAN — ouvert par son NOM autant que par les trois points.
@@ -5839,7 +5844,7 @@ export function ResultScreen() {
                       ]
                     : []),
                   ...liees.map((f) => ({
-                    label: `Détacher ${FIXTURES[f.kind].label}`,
+                    label: `Détacher « ${FIXTURES[f.kind].label} »`,
                     icon: 'scinder' as const,
                     onPress: () => toggleCeilingCommand(id, f.id),
                   })),
@@ -8417,7 +8422,7 @@ export function ResultScreen() {
       {/* ---------- Peindre les murs d'une pièce ---------- */}
       <PeintureSheet
         visible={peignant && !!targetRoom}
-        titre={targetRoom?.name ? `Peindre : ${targetRoom.name.toLowerCase()}` : undefined}
+        titre={targetRoom?.name ? `Peindre : ${targetRoom.name}` : undefined}
         nomPiece={
           targetRoom?.name ? targetRoom.name.toLowerCase() : 'la pièce'
         }

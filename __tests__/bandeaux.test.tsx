@@ -369,7 +369,7 @@ describe('l’écran des résultats', () => {
     // Le meuble est lâché…
     expect(bouton(tree, 'Cotes du meuble')).toBeUndefined();
     // …et la pièce n'est PAS prise à sa place.
-    expect(textes(tree)).not.toContain('Nommer');
+    expect(textes(tree)).not.toContain('Renommer');
   });
 
   /**
@@ -1065,7 +1065,7 @@ describe('l’écran des résultats', () => {
     act(() => cible!.props.onPress());
 
     const vu = textes(tree);
-    expect(vu).toContain('Nommer');
+    expect(vu).toContain('Renommer');
     // La hauteur tient en trois caractères : « H 2,50 m ». Le mot entier
     // poussait le troisième bouton hors du bandeau.
     expect(vu).toMatch(/H\s\d/);
@@ -1298,7 +1298,7 @@ describe('les feuilles de l’écran des résultats', () => {
         (n) => n.findAll((x) => x.props?.fill === 'url(#floorDots)').length > 0,
       );
     act(() => sol!.props.onPress());
-    act(() => bouton(tree, 'Nommer la pièce')!.props.onPress());
+    act(() => bouton(tree, 'Renommer la pièce')!.props.onPress());
     const vu = textes(tree);
     expect(vu).toContain('Nom de la pièce');
     expect(vu).toContain('Séjour');
