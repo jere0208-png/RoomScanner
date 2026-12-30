@@ -1,0 +1,192 @@
+/**
+ * UN SCAN QUI S'ARRÊTE N'EMPORTE PLUS LE RELEVÉ — spécialiste LiDAR, 30/12/2026.
+ *
+ * Quatre pertes, sans un mot : la session arrêtée par l'iPhone (trop chaud,
+ * trop grand, suivi perdu) jetait vingt minutes de balayage ; l'assemblage
+ * raté en arrière-plan perdait le passage d'avant l'appel ; deux arrêts
+ * rapprochés s'écrasaient ; la réunion refusée livrait le DERNIER passage,
+ * souvent un seul mur. Et « Terminer » depuis une pause laissait la caméra et
+ * le LiDAR allumés sous le plan.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+import * as fs from 'fs';
+import * as path from 'path';
+import React from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { RoomScan, scanEvents } from 'react-native-room-scan';
+import TestRenderer, { act } from 'react-test-renderer';
+import { useRoomScan } from '../src/native/useRoomScan';
+import { ScanScreen } from '../src/screens/ScanScreen';
+import { useBilanStore } from '../src/store/bilanStore';
+import { useScanStore } from '../src/store/scanStore';
+import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../src/ui/interruption';
+
+const st = () => useScanStore.getState();
+const natif = (f: string) =>
+  fs.readFileSync(path.join(__dirname, '..', 'modules', 'react-native-room-scan', 'ios', f), 'utf8');
+/** Le corps d'une fonction Swift, jusqu'à l'accolade qui la ferme. */
+const corps = (src: string, debut: string) => {
+  const i = src.indexOf(debut);
+  expect(i).toBeGreaterThan(-1);
+  return src.slice(i, src.indexOf('\n  }\n', i));
+};
+
+let arbre: TestRenderer.ReactTestRenderer | null = null;
+let commandes: ReturnType<typeof useRoomScan>;
+const Sonde = () => {
+  commandes = useRoomScan();
+  return null;
+};
+afterEach(() => {
+  act(() => arbre?.unmount());
+  arbre = null;
+});
+
+const monter = (ecran: React.ReactElement) => {
+  const ecoutes = new Map<string, ((e: unknown) => void)[]>();
+  jest.spyOn(scanEvents, 'addListener').mockImplementation(((nom: string, f: (e: unknown) => void) => {
+    ecoutes.set(nom, [...(ecoutes.get(nom) ?? []), f]);
+    return { remove: () => undefined };
+  }) as never);
+  act(() => {
+    st().reset();
+    st().beginScan();
+    useScanStore.setState({ screen: 'scan', scanning: true, paused: false, processing: false, error: null, wallCount: 6 } as never);
+    arbre = TestRenderer.create(ecran);
+  });
+  return (nom: string, e: unknown) => act(() => (ecoutes.get(nom) ?? []).forEach((f) => f(e)));
+};
+const textes = () =>
+  arbre!.root.findAllByType(Text).map((n) => [n.props.children].flat(9).filter((x) => typeof x === 'string').join('')).join(' | ');
+
+describe('la session tombe, le relevé reste', () => {
+  it('la carte dit pourquoi, et laisse reprendre ou terminer', () => {
+    const dire = monter(<ScanScreen />);
+    dire('onScanInterrompu', { raison: 'chaud' });
+    expect(st().paused).toBe(true);
+    expect(st().error).toBeNull();
+    expect(textes()).toContain('Scan interrompu');
+    expect(textes()).toContain(phraseInterruption('chaud'));
+    expect(textes()).toContain('Reprendre');
+    expect(textes()).toContain('Terminer');
+    // Repris puis remis en pause à la main : c'est une pause ordinaire.
+    act(() => st().setPaused(false));
+    act(() => st().setPaused(true));
+    expect(textes()).toContain('Scan en pause');
+  });
+
+  it('« Terminer » déjà touché, ou scan quitté : rien ne bouge', () => {
+    const dire = monter(<ScanScreen />);
+    act(() => st().setProcessing(true));
+    dire('onScanInterrompu', { raison: 'suivi' });
+    expect(st().paused).toBe(false);
+    act(() => useScanStore.setState({ processing: false, scanning: false }));
+    dire('onScanInterrompu', { raison: 'suivi' });
+    expect(st().paused).toBe(false);
+  });
+
+  it('une raison inconnue se lit « autre »', () => {
+    expect(lireLaRaison('volcan')).toBe('autre');
+    expect(lireLaRaison(undefined)).toBe('autre');
+  });
+});
+
+describe('les passages qui manquent se disent', () => {
+  const surface = (type: string, ax: number, az: number, bx: number, bz: number) => {
+    const L = Math.hypot(bx - ax, bz - az);
+    const ux = (bx - ax) / L;
+    const uz = (bz - az) / L;
+    return { id: `${type}-${ax}-${az}-${bx}-${bz}`, type, length: L, height: 2.5, confidence: 'high', category: type,
+      transform: [ux, 0, uz, 0, 0, 1, 0, 0, -uz, 0, ux, 0, (ax + bx) / 2, 1.25, (az + bz) / 2, 1] };
+  };
+  const carre = [surface('wall', 0, 0, 4, 0), surface('wall', 4, 0, 4, 3), surface('wall', 4, 3, 0, 3), surface('wall', 0, 3, 0, 0)];
+
+  const finir = async (perdus?: number) => {
+    monter(<Sonde />);
+    useBilanStore.getState().fermer();
+    (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces: carre, objects: [], modelPath: '', passages: 1, ...(perdus === undefined ? {} : { passagesPerdus: perdus }) });
+    await act(async () => {
+      await commandes.stop();
+    });
+    return useBilanStore.getState().bilan;
+  };
+
+  it('le bilan le dit en premier', async () => {
+    expect((await finir(1))?.conseilPrioritaire).toBe(phrasePassagesPerdus(1));
+  });
+
+  it('rien à dire quand tout est réuni, ni avec un binaire d’avant', async () => {
+    expect((await finir(0))?.conseilPrioritaire).toBeUndefined();
+    expect((await finir())?.conseilPrioritaire).toBeUndefined();
+  });
+});
+
+describe('le natif ne perd plus de passage', () => {
+  const m = natif('RoomScanManager.swift');
+
+  it('une panne assemble ce que RoomPlan rend, et prévient sans annoncer un échec', () => {
+    const fin = corps(m, 'didEndWith data: CapturedRoomData');
+    expect(fin.indexOf('assemblerLePassage(data)')).toBeLessThan(fin.indexOf('guard let error = error else { return }'));
+    expect(fin).toMatch(/if mursVus > 0 \|\| releves\.count > passagesLivres \{[\s\S]*onScanInterrompu/);
+    expect(natif('RoomScanEvents.swift')).toContain('"onScanInterrompu"');
+    // Les mots du natif sont ceux que l'écran sait dire.
+    for (const mot of [...corps(m, 'static func raison(de').matchAll(/return "(\w+)"/g)].map((x) => x[1])) {
+      expect(lireLaRaison(mot)).toBe(mot);
+    }
+  });
+
+  it('chaque arrêt a son assemblage ; un raté se retente à la livraison', () => {
+    expect(corps(m, 'private func assemblerLePassage')).toContain('self.brutsEnAttente.append(brut)');
+    const livrer = corps(m, 'private func livrerSiPret()');
+    expect(livrer).toContain('for brut in bruts {');
+    expect(livrer).toContain('assemblagesEnCours == 0');
+    // Réunion refusée : le passage le plus complet, et le compte de ce qui manque.
+    expect(livrer).toContain('Self.laPlusComplete(nouveaux)');
+    expect(livrer).toContain('perdus: manques + max(0, nouveaux.count - 1)');
+  });
+
+  it('un passage sans mur ne fait plus refuser la réunion', () => {
+    expect(corps(m, 'private func ranger(')).toMatch(/if piece\.walls\.isEmpty \{\s+pieceVide = piece/);
+  });
+
+  it('un passage abandonné ne revient pas avec le suivant', () => {
+    expect(corps(m, 'func abandonner()')).toContain('releves = Array(releves.prefix(passagesLivres))');
+    expect(corps(m, 'func start(fresh: Bool')).toContain('releves = Array(releves.prefix(passagesLivres))');
+  });
+
+  it('le scan fini rend la caméra et laisse le téléphone s’endormir', () => {
+    const livrer = corps(m, 'private func livrer(\n');
+    expect(livrer).toContain('relacherLaVue()');
+    expect(livrer).toContain('tenirEveille(false)');
+    expect(corps(m, 'private func relacherLaVue()')).toContain('arSession.pause()');
+    expect(corps(m, 'func start(fresh: Bool')).toContain('tenirEveille(true)');
+    expect(corps(m, 'func abandonner()')).toContain('tenirEveille(false)');
+  });
+
+  it('« Recommencer » sur le même écran retrouve une vue, même rendue', () => {
+    const start = corps(m, 'func start(fresh: Bool');
+    expect(start).toMatch(/pendingStart = true[\s\S]*captureView == nil, let boite = self\.conteneur, boite\.window != nil \{\s+self\.poserLaVue\(dans: boite\)/);
+    expect(m).toContain('private weak var conteneur: UIView?');
+  });
+});
+
+describe('« Terminer » ne couvre plus la miniature d’Apple', () => {
+  it('sur les iPhone à LiDAR les plus étroits (390 et 393 points)', () => {
+    monter(<ScanScreen />);
+    const bouton = arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Terminer' && n.props.style)[0];
+    const style = StyleSheet.flatten(bouton.props.style);
+    // « Terminer » en 16 points gras : 68 à 70 points de large.
+    const largeur = 70 + 2 * style.paddingHorizontal;
+    const bord = StyleSheet.flatten(
+      arbre!.root.findAll((n) => n.props.pointerEvents === 'box-none' && StyleSheet.flatten(n.props.style)?.bottom !== undefined)[0].props.style,
+    );
+    for (const ecran of [390, 393]) {
+      expect(ecran - (bord.right ?? bord.paddingHorizontal ?? 0) - largeur).toBeGreaterThan(ecran / 2 + 65);
+    }
+  });
+});

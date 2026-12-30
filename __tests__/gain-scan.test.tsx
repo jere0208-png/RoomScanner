@@ -186,18 +186,17 @@ describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () 
     const m = lire('modules/react-native-room-scan/ios/RoomScanManager.swift');
     // Le drapeau se lève dans didEndWith(error), se baisse à chaque session.
     const finEnErreur = m.slice(m.indexOf('didEndWith data: CapturedRoomData'));
-    expect(finEnErreur.slice(0, 400)).toContain('sessionEnPanne = true');
+    expect(finEnErreur.slice(0, 700)).toContain('sessionEnPanne = true');
     const demarrer = m.slice(m.indexOf('func start(fresh: Bool'), m.indexOf('private func noterLeTrajet'));
     expect(demarrer).toContain('sessionEnPanne = false');
     // Une promesse abandonnée ne s'enchaîne pas au relevé suivant.
     expect(demarrer).toContain('clearPromise()');
-    expect(demarrer).toContain('dernierePiece = nil');
+    expect(demarrer).toContain('oublierLesAssemblages()');
+    expect(demarrer).toContain('releves.removeAll()');
     const arreter = m.slice(m.indexOf('func stop(resolve:'), m.indexOf('private func lancerLeMaillage'));
-    expect(arreter).toMatch(
-      /if sessionEnPanne && dernierReleve == nil && embelli == nil \{[\s\S]*?stopRejecter\?\("SCAN_FAILED"[\s\S]*?clearPromise\(\)[\s\S]*?return/,
-    );
+    expect(arreter).toMatch(/if enPause \|\| sessionEnPanne \{\s+lancerLeMaillage\(\)\s+livrerSiPret\(\)\s+return/);
     // Et la réponse passe AVANT l'arrêt d'une session déjà close.
-    expect(arreter.indexOf('if sessionEnPanne')).toBeLessThan(arreter.indexOf('captureSession.stop()'));
+    expect(arreter.indexOf('|| sessionEnPanne')).toBeLessThan(arreter.indexOf('fermerLaSession(garderARKit: false)'));
     // Un assemblage d'un relevé quitté se tait : numéro de relevé, vue d'avant muette.
     expect(demarrer).toContain('generationReleve &+= 1');
     expect(m.match(/guard self\.generationReleve == generation else \{ return \}/g)?.length).toBe(3);
