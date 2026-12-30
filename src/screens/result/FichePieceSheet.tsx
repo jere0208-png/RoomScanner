@@ -26,6 +26,7 @@ import { SOLAIRES } from '../../ui/solaires';
 import { haptic } from '../../ui/haptic';
 import { useModeElec } from '../../store/usage';
 import { SheetShell } from '../../components/Sheet';
+import { titreDeFenetre } from '../../components/EnTeteFenetre';
 
 const fr = (v: number, d = 2) => v.toFixed(d).replace('.', ',');
 const CHECK = 'M9.5 16.2 5.8 12.5l-1.4 1.4 5.1 5.1 10.6-10.6-1.4-1.4z';
@@ -49,10 +50,15 @@ export function FichePieceSheet({
   const modeElec = useModeElec();
   const aPoser = fiche ?fiche.circuits.filter((k) => !k.deja && k.pose) : [];
   return (
-    <SheetShell visible={visible} onClose={onClose} styleFeuille={{ backgroundColor: c.bg }}>
-      <Text style={[s.titre, s.titreSousCroix]} numberOfLines={1}>
-        {nom || 'Pièce sans nom'}
-      </Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      styleFeuille={{ backgroundColor: c.bg }}
+      entete={
+        <Text style={s.titre} numberOfLines={1}>
+          {nom || 'Pièce sans nom'}
+        </Text>
+      }>
       {fiche && (
         <View style={s.corps}>
           {fiche.rampant && (
@@ -229,9 +235,8 @@ function Tuile({ mot, valeur, note, accent }: { mot: string; valeur: string; not
 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
-    titre: { color: c.ink, fontSize: 18, fontWeight: '600' },
-    titreSousCroix: { paddingRight: 34 },
-    corps: { marginTop: 12, gap: 6 },
+    titre: { ...titreDeFenetre(c), marginBottom: 10 },
+    corps: { marginTop: 2, gap: 6 },
     rampant: {
       flexDirection: 'row',
       alignItems: 'center',

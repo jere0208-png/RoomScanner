@@ -11,6 +11,7 @@
 import { StyleSheet } from 'react-native';
 import { estSombre, ombreBouton, ombreAction, radius, shadowCard, themedStyles, type Palette } from '../../theme';
 import { fondDeCarte } from '../../components/PetiteFeuille';
+import { sousTitreDeFenetre, titreDeFenetre } from '../../components/EnTeteFenetre';
 
 export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
@@ -1131,7 +1132,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     width: '100%',
     ...shadowCard,
   },
-  modalTitle: { color: c.ink, fontSize: 17, fontWeight: '600' },
+  modalTitle: titreDeFenetre(c),
   // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
   titreSousCroix: { paddingRight: 48 },
   elecWrap: { width: '100%' },
@@ -1399,13 +1400,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     textAlign: 'center',
     lineHeight: 15,
   },
-  modalSubtitle: {
-    color: c.inkFaint,
-    fontSize: 12.5,
-    lineHeight: 17,
-    marginTop: 4,
-    marginBottom: 12,
-  },
+  // Sert aussi d'étiquette de champ : pas de réserve à droite ici.
+  modalSubtitle: { ...sousTitreDeFenetre(c), paddingRight: 0, marginBottom: 12 },
   modalCopy: { alignItems: 'center', paddingTop: 14 },
   modalCopyText: { color: c.blue, fontSize: 14, fontWeight: '700' },
   modalInput: {

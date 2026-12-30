@@ -19,6 +19,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { SheetShell, useKeyboardInset } from './Sheet';
+import { EnTeteFenetre } from './EnTeteFenetre';
 import {
   EPAISSEURS,
   coupeParDefaut,
@@ -151,14 +152,12 @@ export function MurNeufSheet({
     <SheetShell
       visible={!!pose}
       onClose={onClose}
+      entete={<EnTeteFenetre titre="Nouveau mur" sousTitre={sousTitre} />}
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
         suite?.();
       }}>
-      <Text style={s.titre}>Nouveau mur</Text>
-      <Text style={s.sous}>{sousTitre}</Text>
-
       <Schema
         c={c}
         enT={enT}
@@ -234,6 +233,7 @@ export function MurNeufSheet({
               accessibilityState={{ selected: choisie }}
               style={({ pressed }) => [
                 s.pastille,
+                s.epaisseurCase,
                 choisie && s.pastilleChoisie,
                 pressed && s.presse,
               ]}
@@ -346,8 +346,7 @@ function Schema({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    titre: { color: c.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
-    sous: { color: c.inkFaint, fontSize: 13, marginTop: 3 },
+    enTete: { marginBottom: 4 },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
     etiquette: { color: c.ink, fontSize: 15, fontWeight: '600', width: 112 },
     etiquetteSeule: { width: 'auto', marginTop: 16 },
@@ -384,9 +383,11 @@ const getStyles = themedStyles((c: Palette) =>
     },
     pastilleChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleMot: { color: c.ink, fontSize: 13.5, fontWeight: '600' },
-    // Six cases dans la largeur : « Doublage » en sortait, « Mur ancien » s'y calait à gauche.
-    epaisseurs: { gap: 6 },
-    epaisseurMot: { fontSize: 10.5, textAlign: 'center' },
+    /* Trois par rangée : à six de front, « Doublage » touchait le bord de sa
+       case et « Mur ancien » passait sur deux lignes, à 10,5 points. */
+    epaisseurs: { flexWrap: 'wrap' },
+    epaisseurCase: { flexGrow: 1, flexShrink: 1, flexBasis: '30%' },
+    epaisseurMot: { fontSize: 13, textAlign: 'center' },
     pastilleCote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
     pastilleMotChoisi: { color: c.blue },
     presse: { opacity: 0.7 },
@@ -492,14 +493,12 @@ export function CoupeSheet({
     <SheetShell
       visible={!!part}
       onClose={onClose}
+      entete={<EnTeteFenetre titre="Couper la pièce" sousTitre="Une cloison d’un mur à l’autre." style={s.enTete} />}
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
         suite?.();
       }}>
-      <Text style={s.titre}>Couper la pièce</Text>
-      <Text style={s.sous}>Une cloison d’un mur à l’autre, à la cote du mètre.</Text>
-
       <View style={s.pastilles}>
         {(['longueur', 'largeur'] as const).map((v) => {
           const choisi = sens === v;
@@ -558,7 +557,7 @@ export function CoupeSheet({
               accessibilityRole="button"
               accessibilityLabel={`Épaisseur ${ep.mot}`}
               accessibilityState={{ selected: choisie }}
-              style={({ pressed }) => [s.pastille, choisie && s.pastilleChoisie, pressed && s.presse]}
+              style={({ pressed }) => [s.pastille, s.epaisseurCase, choisie && s.pastilleChoisie, pressed && s.presse]}
               onPress={() => setEpaisseur(ep.m)}>
               <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
               <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
@@ -568,10 +567,6 @@ export function CoupeSheet({
           );
         })}
       </View>
-
-      <Text style={s.note}>
-        Du nu du mur au nu de la cloison. Les deux parties deviennent deux pièces.
-      </Text>
 
       <View style={s.actions}>
         <Pressable style={s.secondaire} onPress={onClose}>
@@ -723,16 +718,17 @@ export function OuvertureSheet({
     <SheetShell
       visible={!!ouverture}
       onClose={onClose}
+      entete={
+        <EnTeteFenetre
+          titre={porte ? 'Cotes de la porte' : nature === 'window' ? 'Cotes de la fenêtre' : 'Cotes de la baie'}
+          sousTitre="Au mètre, d’une face à l’autre."
+        />
+      }
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
         suite?.();
       }}>
-      <Text style={s.titre}>
-        {porte ? 'Cotes de la porte' : nature === 'window' ? 'Cotes de la fenêtre' : 'Cotes de la baie'}
-      </Text>
-      <Text style={s.sous}>Au mètre, d’une face à l’autre.</Text>
-
       {champ('Largeur', largeur, setLargeur, 'champ-largeur', largeursCourantes(nature))}
       {champ('Hauteur', hauteur, setHauteur, 'champ-hauteur', hauteursCourantes(nature))}
       {!porte && champ('Bas (allège)', allege, setAllege, 'champ-allege', ALLEGES_COURANTES)}

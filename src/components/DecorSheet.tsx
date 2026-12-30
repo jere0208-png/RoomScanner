@@ -14,6 +14,7 @@ import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, View
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { SheetShell } from './Sheet';
+import { titreDeFenetre } from './EnTeteFenetre';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
@@ -1118,7 +1119,8 @@ const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     tete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 48, paddingLeft: 2, flexShrink: 0 },
     titres: { flex: 1, minWidth: 0 },
-    titre: { color: c.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+    // La réserve de la croix est sur la rangée (`tete`).
+    titre: { ...titreDeFenetre(c), paddingRight: 0 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
     /* Sur la ligne de la croix, à la hauteur du titre. */
     rondDeTete: { alignSelf: 'flex-start', marginTop: -10 },

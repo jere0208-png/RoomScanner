@@ -39,6 +39,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
+import { EnTeteFenetre, sousTitreDeFenetre } from './EnTeteFenetre';
 import { AlerteHote } from './AlerteHote';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
@@ -277,6 +278,7 @@ export function SheetShell({
   sansHoteAlerte = false,
   styleFeuille,
   styleVoile,
+  entete,
   children,
 }: {
   visible: boolean;
@@ -312,6 +314,11 @@ export function SheetShell({
   styleFeuille?: StyleProp<ViewStyle>;
   /** Et son voile, plus profond. */
   styleVoile?: StyleProp<ViewStyle>;
+  /**
+   * CE QUI RESTE EN HAUT : le titre (voir `EnTeteFenetre`). Écrit dans le
+   * contenu, il défilait avec la liste et passait sous la croix, qui est fixe.
+   */
+  entete?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const c = useTheme();
@@ -533,6 +540,7 @@ export function SheetShell({
                 dans cette application sait désormais se refermer.
               */}
               <CroixFermer coin onFermer={onClose} />
+              {entete}
               {defile ? (
                 <ScrollView
                   ref={liste}
@@ -575,6 +583,23 @@ function useDernier<T>(data: T | null): T | null {
   return data ?? dernier.current;
 }
 
+/** Au-delà, la phrase est un message (une alerte) : elle ne tient pas en une ligne. */
+const PHRASE_COURTE = 90;
+
+/**
+ * LE TITRE RESTE EN HAUT, ET SA LIGNE D'EXPLICATION AVEC LUI. Un long message
+ * défile, lui, avec la suite : fixe, il poussait les boutons hors de la
+ * fenêtre en gros caractères.
+ */
+function enTeteDe(vu: { title: string; subtitle?: string } | null, style: StyleProp<ViewStyle>) {
+  if (!vu) return { haut: null, message: null };
+  const long = (vu.subtitle?.length ?? 0) > PHRASE_COURTE;
+  return {
+    haut: <EnTeteFenetre titre={vu.title} sousTitre={long ? null : vu.subtitle} style={style} />,
+    message: long ? vu.subtitle : null,
+  };
+}
+
 /** Un titre, une phrase, des choix — chacun avec son icône. */
 export function ActionSheet({
   data,
@@ -592,6 +617,7 @@ export function ActionSheet({
   const c = useTheme();
   const styles = getStyles(c);
   const vu = useDernier(data);
+  const enTete = enTeteDe(vu, styles.entete);
   /*
     UN SEUL CHOIX PAR OUVERTURE — relevé de la revue : pendant les 160 ms
     de descente, un second appui sur une autre ligne REMPLAÇAIT l'action
@@ -620,6 +646,7 @@ export function ActionSheet({
       visible={!!data}
       onClose={onClose}
       sansHoteAlerte={sansHoteAlerte}
+      entete={enTete.haut}
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
@@ -628,22 +655,7 @@ export function ActionSheet({
       }}>
       {vu && (
         <>
-          {/*
-            LE TITRE ET LA CROIX SUR LA MÊME LIGNE — relevé du patron : « il
-            manque la croix pour quitter la page ». On ne refermait qu'en
-            visant le voile, à côté d'une feuille qui remplit l'écran : sur
-            un menu de neuf entrées, il n'y avait plus de « à côté ».
-          */}
-          <View style={styles.entete}>
-            <View style={styles.enteteTextes}>
-              <Text style={styles.title}>{vu.title}</Text>
-              {vu.subtitle ? (
-                <Text style={styles.subtitle}>{vu.subtitle}</Text>
-              ) : null}
-            </View>
-            {/* Pas de croix ici : la coquille commune la porte pour
-                toutes les feuilles. */}
-          </View>
+          {enTete.message ? <Text style={styles.message}>{enTete.message}</Text> : null}
           {/*
             UN SEUL BLOC, DES FILETS ENTRE LES LIGNES.
 
@@ -654,7 +666,9 @@ export function ActionSheet({
             l'on gagne un tiers de la hauteur sans rien retirer.
           */}
           {/* Les entrées se rangent en blocs : un par section, un seul sans. */}
-          {enSections(vu.actions).map((groupe, g) => (
+          {enSections(vu.actions).map((groupe, g) => {
+          const avecDessin = groupe.actions.some((a) => a.node);
+          return (
           <React.Fragment key={`${groupe.titre ?? ''}-${g}`}>
           {groupe.titre ? (
             <Text style={[styles.sectionTitre, g === 0 && styles.sectionTitrePremier]} accessibilityRole="header">
@@ -678,11 +692,11 @@ export function ActionSheet({
                 attente.current = a.onPress;
                 onClose();
               }}>
-              {a.node}
+              {a.node ? <View style={styles.dessin}>{a.node}</View> : null}
               {/* Une clé inconnue — donnée d'hier, faute de frappe — rend
                   le choix SANS pictogramme, jamais sans écran. */}
               {a.icon && ICONS[a.icon] && (
-                <View style={[styles.tuile, a.danger && styles.tuileDanger]}>
+                <View style={[styles.tuile, a.danger && styles.tuileDanger, avecDessin && styles.tuileAlignee]}>
                   <Svg width={19} height={19} viewBox="0 0 24 24">
                     <Path
                       d={ICONS[a.icon]}
@@ -714,7 +728,8 @@ export function ActionSheet({
           ))}
           </View>
           </React.Fragment>
-          ))}
+          );
+          })}
         </>
       )}
     </SheetShell>
@@ -743,6 +758,7 @@ export function PromptSheet({
   const c = useTheme();
   const styles = getStyles(c);
   const vu = useDernier(data);
+  const enTete = enTeteDe(vu, styles.entete);
   const [texte, setTexte] = useState('');
   const [faute, setFaute] = useState<FauteDeCote | null>(null);
   // Le refus se DIT : `accessibilityLiveRegion` est muet sur iOS.
@@ -781,6 +797,7 @@ export function PromptSheet({
     <SheetShell
       visible={!!data}
       onClose={onClose}
+      entete={enTete.haut}
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
@@ -788,10 +805,7 @@ export function PromptSheet({
       }}>
       {vu && (
         <>
-          <Text style={styles.title}>{vu.title}</Text>
-          {vu.subtitle ? (
-            <Text style={styles.subtitle}>{vu.subtitle}</Text>
-          ) : null}
+          {enTete.message ? <Text style={styles.message}>{enTete.message}</Text> : null}
           <View style={styles.champRow}>
             <TextInput
               style={styles.champ}
@@ -927,7 +941,8 @@ const getStyles = themedStyles((c: Palette) =>
       alignSelf: 'stretch',
       marginHorizontal: -18,
       paddingTop: 10,
-      paddingBottom: 12,
+      /* Neuf : le titre qui suit est à la hauteur de la croix, au point près. */
+      paddingBottom: 9,
     },
     grip: {
       alignSelf: 'center',
@@ -936,20 +951,9 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: 2,
       backgroundColor: c.lineStrong,
     },
-    title: { color: c.ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
-    subtitle: {
-      color: c.inkFaint,
-      fontSize: 12.5,
-      lineHeight: 17,
-      marginTop: 3,
-    },
-    entete: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-      marginBottom: 12,
-    },
-    enteteTextes: { flex: 1, minWidth: 0 },
+    /* Douze points sous l'en-tête : la liste s'arrête plus bas que la croix. */
+    entete: { marginBottom: 12, flexShrink: 0 },
+    message: { ...sousTitreDeFenetre(c), fontSize: 14, lineHeight: 19, marginTop: 0, marginBottom: 12, paddingRight: 0 },
     /* Le bloc porte la forme et le fond ; les rangées ne sont que ses
        lignes, séparées d'un cheveu. */
     bloc: {
@@ -994,6 +998,13 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    /*
+      UN DESSIN DE CHOIX — une photo, un symbole, une trame. Sa case est la
+      même pour tous : le symbole de « Ligne de spots », plus étroit que les
+      photos, tirait son nom à gauche de ses voisins, et sa ligne était basse.
+    */
+    dessin: { minWidth: 38, minHeight: 37, alignItems: 'center', justifyContent: 'center' },
+    tuileAlignee: { marginHorizontal: 2 },
     tuileDanger: { backgroundColor: 'rgba(229, 72, 77, 0.12)' },
     rowLabel: { color: c.ink, fontSize: 15.5, fontWeight: '700' },
     rowDanger: { color: c.dangerTexte },
@@ -1006,7 +1017,7 @@ const getStyles = themedStyles((c: Palette) =>
       borderWidth: 1,
       borderColor: c.lineStrong,
       paddingHorizontal: 16,
-      marginTop: 14,
+      marginTop: 2,
     },
     champ: {
       flex: 1,

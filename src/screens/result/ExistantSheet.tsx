@@ -67,6 +67,7 @@ import {
   type FauteDuModule,
 } from '../../components/TableauVivant';
 import { SheetShell } from '../../components/Sheet';
+import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 import { pluriel } from '../../ui/mots';
 
 /**
@@ -360,15 +361,22 @@ export function ExistantSheet({
       seul le coffret défile. Son fond est celui de la page : les cases
       blanches s'y détachent.
     */
-    <SheetShell visible={visible} onClose={onClose} onClosed={lancerEnsuite} defile={false} styleFeuille={styles.carte}>
-      <View style={styles.tete}>
-        <Text style={styles.titre}>Tableau existant</Text>
-        <Text style={styles.sousTitre}>
-          {departs.length === 0
-            ? 'Touchez une place du tableau, choisissez ce que vous y voyez.'
-            : `${pluriel(departs.length, 'organe')} · ${pluriel(impl.occupees, 'module')} sur ${impl.places}`}
-        </Text>
-      </View>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      onClosed={lancerEnsuite}
+      defile={false}
+      styleFeuille={styles.carte}
+      entete={
+        <EnTeteFenetre
+          titre="Tableau existant"
+          sousTitre={
+            departs.length === 0
+              ? 'Touchez une place, dites ce que vous y voyez.'
+              : `${pluriel(departs.length, 'organe')} · ${pluriel(impl.occupees, 'module')} sur ${impl.places}`
+          }
+        />
+      }>
       {/* Le rendu réaliste du tableau, tel qu'il sera fini. */}
       {onVoirFini && departs.length > 0 ? (
         <TouchableOpacity
@@ -925,10 +933,6 @@ function Fleche({ mot, label, onPress }: { mot: string; label: string; onPress: 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
     carte: { backgroundColor: c.bg },
-    // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
-    tete: { paddingRight: 34 },
-    titre: { color: c.ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
-    sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
     verdict: {
       flexDirection: 'row',
       alignItems: 'center',
