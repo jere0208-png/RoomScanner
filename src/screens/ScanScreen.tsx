@@ -18,7 +18,7 @@ import { CloseCross } from '../components/CloseCross';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { CompteurVivant } from '../components/CompteurVivant';
-import { panne as expliquer } from '../ui/panne';
+import { ASSEMBLAGE_RATE, panne as expliquer } from '../ui/panne';
 import { alerte } from '../ui/alerte';
 import { alerteEnergie, type EtatEnergie } from '../ui/energie';
 import { nomDuNiveau } from '../geometry/floorplan';
@@ -112,14 +112,14 @@ export function ScanScreen() {
   /* Ce que le post-traitement a refusé de faire : il faut bien le dire. */
   const error = useScanStore((s) => s.error);
   /*
-    LE SCAN EN PANNE NE LAISSE QU'UNE SORTIE. La session RoomPlan est tombée
+    LE SCAN EN PANNE NE LAISSE QUE SON PANNEAU. La session RoomPlan est tombée
     (le panneau « Le relevé n'a pas abouti » le dit) : « Terminer » sur une
     session close lançait un assemblage qui ne venait jamais, et la croix
     disparaissait avec lui — il fallait tuer l'application. Tant que le
-    panneau est là, « Quitter le scan » est la seule chose à toucher.
+    panneau est là, on quitte, ou l'on recommence si des murs ont été vus.
   */
   const enPanne = !!error && !processing;
-  const { pause, resume, stop, cancel } = useRoomScan();
+  const { pause, resume, stop, cancel, recommencer } = useRoomScan();
   /*
     LES MARGES DE L'IPHONE, ET NON 58 POINTS ÉCRITS EN DUR. Sur les iPhone
     Pro récents (62 points de marge haute), la croix et la torche mordaient
@@ -316,6 +316,18 @@ export function ScanScreen() {
         { label: 'Terminer quand même', onPress: stop },
       ],
     );
+  };
+  /*
+    LA SESSION QUI REPART ÉTEINT LA LAMPE : le bouton ne doit pas rester
+    « allumé », ni la reprise d'une pause d'avant la rallumer.
+  */
+  const relancer = async () => {
+    torcheAvantPause.current = false;
+    if (torch) {
+      setTorch(false);
+      RoomScan.setTorch(false).catch(() => {});
+    }
+    await recommencer();
   };
   const toggleTorch = () => {
     const next = !torch;
@@ -573,14 +585,34 @@ export function ScanScreen() {
           */}
           <Text style={styles.panneTitre}>{expliquer('releve').titre}</Text>
           <Text style={styles.panneTexte}>
-            {expliquer('releve', error).message}
+            {wallCount > 0 ? ASSEMBLAGE_RATE : expliquer('releve', error).message}
           </Text>
-          <TouchableOpacity
-            style={styles.panneBouton}
-            accessibilityLabel="Quitter le scan"
-            onPress={cancel}>
-            <Text style={styles.panneBoutonTexte}>Quitter le scan</Text>
-          </TouchableOpacity>
+          {/* Des murs ont été vus : le geste de scanner est bon, on propose de le refaire. */}
+          {wallCount > 0 ? (
+            <View style={styles.panneBoutons}>
+              <TouchableOpacity
+                style={[styles.panneBouton, styles.panneBoutonDiscret]}
+                accessibilityRole="button"
+                accessibilityLabel="Quitter le scan"
+                onPress={cancel}>
+                <Text style={[styles.panneBoutonTexte, styles.panneBoutonTexteDiscret]}>Quitter</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.panneBouton}
+                accessibilityRole="button"
+                accessibilityLabel="Recommencer"
+                onPress={relancer}>
+                <Text style={styles.panneBoutonTexte}>Recommencer</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.panneBouton}
+              accessibilityLabel="Quitter le scan"
+              onPress={cancel}>
+              <Text style={styles.panneBoutonTexte}>Quitter le scan</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
@@ -639,6 +671,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#F4F6FA',
   },
+  // En très grands caractères, ils passent l'un sous l'autre au lieu de déborder.
+  panneBoutons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  panneBoutonDiscret: { backgroundColor: 'rgba(244,246,250,0.14)' },
+  panneBoutonTexteDiscret: { color: '#F4F6FA' },
   panneBoutonTexte: { color: '#0B0D12', fontSize: 15, fontWeight: '700' },
   /* La carte de pause : même allure que le panneau d'échec, au même endroit. */
   pausePanneau: {

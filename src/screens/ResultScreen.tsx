@@ -206,7 +206,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -5090,7 +5090,7 @@ export function ResultScreen() {
                     // lançant, et le README le raconte en entier.
                     hint: 'Retrouve et nomme les espaces clos.',
                     onPress: () => {
-                      useScanStore.getState().redetectRooms();
+                      recalculerLesPieces();
                       haptic('succes');
                     },
                   },

@@ -579,7 +579,8 @@ export function BilanDuReleveCarte({
           )}
         </View>
         {/* Par-dessus tout : les cotillons tombent devant la page. */}
-        <Cotillons actif={bilan.etoiles >= 2 && !calme} c={c} />
+        {/* Pas de fête quand il manque une pièce au plan, même bien notée. */}
+        <Cotillons actif={bilan.etoiles >= 2 && bilan.mention !== 'À compléter' && !calme} c={c} />
       </View>
     </Modal>
   );

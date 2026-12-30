@@ -3066,7 +3066,6 @@ export interface ScanState {
   error: string | null;
 
   // Pendant le scan (aperçu temps réel)
-  instruction: string;
   /**
    * MURS QUE ROOMPLAN VOIT MAL, en direct.
    *
@@ -3931,7 +3930,6 @@ export interface ScanState {
   setPaused: (v: boolean) => void;
   setProcessing: (v: boolean) => void;
   setError: (m: string | null) => void;
-  setInstruction: (i: string) => void;
   applyLiveUpdate: (u: ScanUpdate) => void;
   finalize: (r: ScanResult) => void;
   /**
@@ -5949,7 +5947,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     paused: false,
     processing: false,
     error: null,
-    instruction: '',
     mursDouteux: 0,
     murDouteux: null,
     murValideA: 0,
@@ -10150,7 +10147,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       bandeau « Repassez le mur… » et sa flèche, et le trou du contour du
       relevé d'avant : un « Terminer » rapide répondait « Il manque un mur »
       pour un mur d'une autre pièce. Tout ce que le direct affiche repart de
-      zéro, consigne de RoomPlan comprise.
+      zéro.
     */
     beginScan: () =>
       set({
@@ -10161,7 +10158,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         mursDouteux: 0,
         murDouteux: null,
         trouContour: 0,
-        instruction: '',
       }),
 
     setScreen: (screen) => set({ screen }),
@@ -10189,7 +10185,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     setPaused: (paused) => set({ paused }),
     setProcessing: (processing) => set({ processing }),
     setError: (error) => set({ error }),
-    setInstruction: (instruction) => set({ instruction }),
     setComplement: (v) => set({ complementEnCours: v }),
 
     applyLiveUpdate: (u) =>
@@ -14512,7 +14507,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         paused: false,
         processing: false,
         error: null,
-        instruction: '',
         mursDouteux: 0,
         murDouteux: null,
         murValideA: 0,

@@ -16,16 +16,6 @@ import { filtrerAuNiveau, niveauDe, nomDuNiveau } from '../geometry/floorplan';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
 import { garderLeReleveBrut } from '../ui/relevesBruts';
 
-/** Instructions RoomPlan (enum Swift) → libellés français. */
-const INSTRUCTIONS_FR: Record<string, string> = {
-  normal: 'Balayez lentement la pièce',
-  moveCloseToWall: 'Rapprochez-vous du mur',
-  moveAwayFromWall: 'Éloignez-vous du mur',
-  slowDown: 'Ralentissez',
-  turnOnLight: 'Il faut plus de lumière',
-  lowTexture: 'Surface difficile à détecter',
-};
-
 /**
  * UNE PIÈCE DE PLUS, réunie au relevé courant.
  *
@@ -45,6 +35,13 @@ const INSTRUCTIONS_FR: Record<string, string> = {
  * le départ jusqu'à la sortie, quelle qu'elle soit.
  */
 let partiDUnPlan = false;
+
+/**
+ * DE QUOI REFAIRE LE MÊME SCAN — « Recommencer », après un assemblage raté.
+ * L'échec désarme l'étage et la pièce en cours (sinon le scan SUIVANT y
+ * tomberait) : on retient donc le départ lui-même, qui remet tout à neuf.
+ */
+let refaireLeScan: () => Promise<void> = lancerUnScan;
 
 /**
  * LE TOUR DU SCAN — un de plus à chaque abandon. L'écran d'attente offre de
@@ -77,6 +74,7 @@ export async function demarrerComplement(): Promise<void> {
   const st = useScanStore.getState();
   await exigerLaCamera();
   partiDUnPlan = true;
+  refaireLeScan = demarrerComplement;
   /*
     L'ÉCHEC D'AVANT NE S'INVITE PAS AU SCAN SUIVANT — un scan de pièce raté,
     « Quitter le scan », puis « Scanner une autre pièce » : le nouvel écran
@@ -146,6 +144,7 @@ export async function demarrerEtage(n: number): Promise<void> {
   st.scannerUnEtage(n);
   st.beginScan();
   partiDUnPlan = true;
+  refaireLeScan = () => demarrerEtage(n);
   // L'échec d'un scan précédent ne rouvre pas l'étage sur son panneau.
   st.setError(null);
   try {
@@ -177,6 +176,7 @@ export async function lancerUnScan(): Promise<void> {
   // Un relevé neuf : rien du chantier d'avant (voir `repartirANeuf`).
   st.repartirANeuf();
   partiDUnPlan = false;
+  refaireLeScan = lancerUnScan;
   st.setError(null);
   st.beginScan();
   await RoomScan.start();
@@ -211,9 +211,58 @@ export interface Totaux {
   surface: number;
 }
 
-function totauxDuNiveau(st: EtatDuScan, n: number): Totaux {
-  const b = bilanDuReleve(jeuDuNiveau(st, n));
-  return b ? { pieces: b.pieces, surface: b.surfaceAuDixieme ?? b.surface } : { pieces: 0, surface: 0 };
+/** Les mêmes, avec de quoi dire si la pièce scannée est vraiment venue. */
+interface TotauxDuNiveau extends Totaux {
+  fermees: number;
+  /** Mètres de murs, tous bouts comptés. */
+  longueur: number;
+}
+
+function totauxDuNiveau(st: EtatDuScan, n: number): TotauxDuNiveau {
+  const jeu = jeuDuNiveau(st, n);
+  const b = bilanDuReleve(jeu);
+  if (!b) return { pieces: 0, surface: 0, fermees: 0, longueur: 0 };
+  const longueur = jeu.walls
+    .filter((w) => w.type === 'wall')
+    .reduce((t, w) => t + Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z), 0);
+  return { pieces: b.pieces, surface: b.surfaceAuDixieme ?? b.surface, fermees: b.fermees ?? 0, longueur };
+}
+
+/**
+ * LA PIÈCE SCANNÉE N'EST PAS AU PLAN — tour 5, testeur scan : la cuisine
+ * reprise avec un mur manqué s'annonçait « Relevé complété, Excellent »,
+ * alors qu'elle n'avait ni nom ni surface ; pire, un passage pouvait défaire
+ * une pièce déjà fermée sans un mot.
+ *
+ * Reprendre la MÊME pièce n'est pas un raté : il faut des murs en plus, sans
+ * pièce ni surface en plus. Et le mur aperçu par une porte ne compte pas.
+ */
+function passageRate(
+  avant: TotauxDuNiveau,
+  apres: TotauxDuNiveau,
+  vuParLaPorte: boolean,
+): { titre: string; phrase: string } | null {
+  const perdues = avant.fermees - apres.fermees;
+  if (perdues > 0) {
+    return perdues > 1
+      ? {
+          titre: `${perdues} pièces de moins`,
+          phrase: `Le plan a ${perdues} pièces de moins qu’avant\u00a0: pour les retrouver, touchez Édition, puis Annuler.`,
+        }
+      : {
+          titre: 'Une pièce de moins',
+          phrase: 'Le plan a une pièce de moins qu’avant\u00a0: pour la retrouver, touchez Édition, puis Annuler.',
+        };
+  }
+  // La pièce restée ouverte qui se ferme enfin ne fait pas monter le compte : c'est un succès.
+  const gagne =
+    perdues < 0 || apres.pieces > avant.pieces || apres.surface - avant.surface >= 1;
+  if (gagne || vuParLaPorte || apres.longueur - avant.longueur < 1.5) return null;
+  return {
+    titre: 'Pièce non ajoutée',
+    phrase:
+      'La pièce n’a pas été ajoutée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
+  };
 }
 
 const enM2 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
@@ -255,6 +304,35 @@ function ligneDuLogement(st: EtatDuScan): string | undefined {
 }
 
 /**
+ * « RECALCULER LES PIÈCES » RÉPOND — tour 5, testeur scan : devant une pièce
+ * sans nom ni surface, c'est le bouton qu'on essaie ; il vibrait, et rien
+ * d'autre. Quand rien ne change, il dit maintenant ce qu'il a trouvé, et ce
+ * qui manque pour fermer la pièce restée ouverte.
+ */
+export function recalculerLesPieces(): void {
+  const lire = () => {
+    const st = useScanStore.getState();
+    return jeuDuNiveau(st, st.niveauCourant);
+  };
+  const signature = () => JSON.stringify(lire().rooms.map((r) => [r.id, r.name, r.wallIds]));
+  const avant = signature();
+  useScanStore.getState().redetectRooms();
+  const b = bilanDuReleve(lire());
+  const n = b?.fermees ?? 0;
+  const trouvees = `${n} pièce${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`;
+  astuce(
+    n === 0
+      ? 'Aucune pièce fermée\u00a0: ajoutez le mur qui manque.'
+      : b?.manque || n < (b?.pieces ?? 0)
+        ? `${trouvees}, une autre n’est pas fermée\u00a0: ajoutez le mur qui manque.`
+        : signature() === avant
+          ? `${trouvees}, rien n’a changé.`
+          : `${trouvees}.`,
+    { icone: 'rooms', famille: 'recalcul' },
+  );
+}
+
+/**
  * Abonne le store aux événements natifs et expose les commandes du scan.
  *
  * SANS S'ABONNER LUI-MÊME. Ce crochet appelait `useScanStore()` sans
@@ -273,11 +351,7 @@ export function useRoomScan() {
       scanEvents.addListener('onScanUpdate', (u: ScanUpdate) =>
         useScanStore.getState().applyLiveUpdate(u),
       ),
-      scanEvents.addListener('onInstruction', (e: { instruction: string }) =>
-        useScanStore
-          .getState()
-          .setInstruction(INSTRUCTIONS_FR[e.instruction] ?? e.instruction),
-      ),
+      // Pas d'écoute d'`onInstruction` : RoomPlan affiche lui-même ses consignes.
       scanEvents.addListener('onScanError', (e: { message: string }) =>
         useScanStore.getState().setError(e.message),
       ),
@@ -359,31 +433,42 @@ function cEstLePremierPlan(plansAvant: number): boolean {
 function montrerLeBilan(scene: {
   etage: number | null;
   complement: boolean;
-  avant: Totaux | null;
+  avant: TotauxDuNiveau | null;
   premier: boolean;
   depense: string | null;
   porte: string | null;
 }): boolean {
   const st = useScanStore.getState();
+  // Le bout de mur laissé par la pièce du voisin écartée n'est pas une pièce ratée.
+  const vuParLaPorte = scene.porte !== null;
   let base: ReturnType<typeof bilanDuReleve>;
   let titre: string | undefined;
   let apport: string | undefined;
   let logement: string | undefined;
+  let rate: ReturnType<typeof passageRate> = null;
   if (scene.etage !== null) {
-    base = bilanDuReleve(jeuDuNiveau(st, scene.etage));
+    base = bilanDuReleve({ ...jeuDuNiveau(st, scene.etage), vuParLaPorte });
     titre = `${nomDuNiveau(scene.etage)} relevé`;
     logement = ligneDuLogement(st);
   } else if (scene.complement) {
     const n = st.niveauCourant;
-    base = bilanDuReleve(jeuDuNiveau(st, n));
     const apres = totauxDuNiveau(st, n);
+    rate = scene.avant ? passageRate(scene.avant, apres, vuParLaPorte) : null;
+    // On SAIT qu'il manque une pièce : la note et le mot le disent aussi.
+    base = bilanDuReleve({ ...jeuDuNiveau(st, n), vuParLaPorte, manque: !!rate });
     const gagne = scene.avant ? apres.pieces - scene.avant.pieces : 0;
     // « Pièce ajoutée » seulement si le compte a VRAIMENT monté.
-    titre = gagne > 1 ? 'Pièces ajoutées' : gagne === 1 ? 'Pièce ajoutée' : 'Relevé complété';
+    titre = rate ? rate.titre : gagne > 1 ? 'Pièces ajoutées' : gagne === 1 ? 'Pièce ajoutée' : 'Relevé complété';
     apport = scene.avant ? apportDuPassage(scene.avant, apres) : undefined;
     logement = ligneDuLogement(st);
   } else {
-    base = bilanDuReleve({ rooms: st.rooms, walls: st.walls, openings: st.openings, objects: st.objects });
+    base = bilanDuReleve({
+      rooms: st.rooms,
+      walls: st.walls,
+      openings: st.openings,
+      objects: st.objects,
+      vuParLaPorte,
+    });
   }
   if (base && base.pieces > 0) {
     const bilan: BilanAffiche = {
@@ -393,7 +478,10 @@ function montrerLeBilan(scene: {
       ...(logement ? { logement } : {}),
       ...(scene.premier ? { premier: true } : {}),
       ...(scene.depense ? { noteEnergie: scene.depense } : {}),
-      ...(scene.porte ? { conseilPrioritaire: scene.porte } : {}),
+      // La pièce où l'on est entré, et qui manque, passe avant celle qu'on a seulement aperçue.
+      ...(scene.porte && !base.manque ? { conseilPrioritaire: scene.porte } : {}),
+      // La phrase du passage est plus précise que celle du barème, sur le même critère.
+      ...(rate ? { conseil: rate.phrase } : {}),
     };
     useBilanStore.getState().montrer(bilan);
     return true;
@@ -432,6 +520,7 @@ function resumerLeReleve() {
     // Un relevé neuf : rien du chantier d'avant (voir `repartirANeuf`).
     store.repartirANeuf();
     partiDUnPlan = false;
+    refaireLeScan = lancerUnScan;
     store.setError(null);
     store.beginScan();
     /*
@@ -609,10 +698,28 @@ function resumerLeReleve() {
         // l'étage : sans ça, le scan SUIVANT — celui d'un autre logement —
         // atterrirait au premier étage d'un dossier qui n'a rien demandé.
         useScanStore.getState().scannerUnEtage(null);
+        // Le détail technique ne se montre plus après un vrai relevé : il va au journal.
+        signaler('releve', e, 'scan');
         store.setError(e?.message ?? 'Échec du traitement du scan');
       }
     },
     startComplement: demarrerComplement,
+    /**
+     * RECOMMENCER APRÈS UN ÉCHEC — le même scan, à neuf : compteurs, panneau
+     * et résultat tardif de l'essai raté s'en vont. S'il ne repart pas, le
+     * panneau revient : sans lui, on resterait devant une caméra morte.
+     */
+    recommencer: async () => {
+      tourDuScan += 1;
+      const s = useScanStore.getState();
+      s.setError(null);
+      s.setPaused(false);
+      try {
+        await refaireLeScan();
+      } catch (e: any) {
+        useScanStore.getState().setError(e?.message ?? 'Le scan n’a pas pu démarrer.');
+      }
+    },
     /**
      * ABANDONNE LE SCAN EN COURS — ET RIEN D'AUTRE.
      *

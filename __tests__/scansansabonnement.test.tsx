@@ -40,6 +40,7 @@ jest.mock('react-native-room-scan', () => ({
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import { scanEvents } from 'react-native-room-scan';
 import { useRoomScan } from '../src/native/useRoomScan';
 import { useScanStore } from '../src/store/scanStore';
 
@@ -77,9 +78,21 @@ it('un événement du scan ne re-rend pas l’écran qui porte les commandes', (
         confidence: 'high',
       } as never);
     }
-    useScanStore.getState().setInstruction('Balayez plus lentement');
   });
   expect(rendus).toBe(apresMontage);
+});
+
+it('les consignes de RoomPlan ne passent plus par ici : il les affiche lui-même', () => {
+  /*
+    Tour 5 : elles étaient traduites et rangées au magasin à chaque
+    changement, pendant le scan, et aucun écran ni aucune voix ne les lisait.
+  */
+  (scanEvents.addListener as jest.Mock).mockClear();
+  act(() => {
+    arbre = TestRenderer.create(<Sonde />);
+  });
+  const ecoutes = (scanEvents.addListener as jest.Mock).mock.calls.map((c) => c[0]);
+  expect(ecoutes).toEqual(['onScanUpdate', 'onScanError']);
 });
 
 it('et les commandes marchent toujours — elles lisent le magasin au moment du geste', () => {

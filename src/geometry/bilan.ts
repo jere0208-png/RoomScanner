@@ -21,9 +21,16 @@
  * Trois étoiles, une mention, et pour le critère le plus faible UN conseil
  * — le geste qui le corrige au prochain passage. On n'invente rien : chaque
  * point se lit dans ce que le relevé contient.
+ *
+ * LA PIÈCE QUI MANQUE COMPTE AUSSI — tour 5, testeur scan : un mur oublié
+ * dans le séjour, une autre pièce close à côté, et le séjour disparaît du
+ * plan. Le bilan divisait les pièces fermées par les pièces TROUVÉES :
+ * « 90, Excellent, 1 pièce », et rien d'autre à redire que le plafond. Les
+ * murs de la pièce perdue, eux, sont toujours là : voir `resteUnePieceOuverte`.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { roomParts, type WallSeg } from './floorplan';
+import { pointInPolygon } from './appearance';
+import { facesFermees, pointOnSeg, roomParts, type Pt, type RoomPart, type WallSeg } from './floorplan';
 
 /** Ce que le bilan lit d'une pièce. */
 export interface PieceDuBilan {
@@ -57,6 +64,13 @@ export interface BilanDuReleve {
    * l'en-tête « 44,9 m² » ; deux arrondis pour un chiffre sèment le doute.
    */
   surfaceAuDixieme?: number;
+  /**
+   * Celles qui sont vraiment fermées. Facultatif : un bilan composé à la main
+   * peut ne pas le dire.
+   */
+  fermees?: number;
+  /** Une pièce a été vue, mais ne s'est pas fermée : elle n'est pas au plan. */
+  manque?: boolean;
   murs: number;
   portes: number;
   fenetres: number;
@@ -93,8 +107,11 @@ const BAREME: Record<
   structure: {
     sur: 55,
     libelle: 'Pièces refermées',
+    // Le scan est fini quand on lit cette phrase : elle nomme le bouton qui
+    // le reprend, au lieu de dire « avant de terminer ». Ses espaces ne
+    // se coupent pas : « Scanner » commençait la ligne sans son guillemet.
     conseil:
-      'Un contour reste ouvert : longez le mur manquant avant de terminer.',
+      'Une pièce n’est pas fermée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
   },
   precision: {
     sur: 35,
@@ -142,11 +159,84 @@ function confiance(w: WallSeg): number {
   return 1;
 }
 
+/** En dessous, un poteau ou un retour de mur : pas le côté d'une pièce. */
+const COTE_DE_PIECE = 1.5;
+/** Le bout de couloir fait 0,90 m : tenu des deux côtés, il parle déjà. */
+const BOUT_DE_COULOIR = 0.6;
+/** Plus bas, un muret ou un garde-corps : il ne ferme pas de pièce. */
+const HAUTEUR_DE_MUR = 1.5;
+/** Deux murs qui se touchent, à la soudure près. */
+const CONTACT = 0.05;
+
+/**
+ * RESTE-T-IL UNE PIÈCE OUVERTE ? — les murs qui ne bordent aucune pièce le
+ * disent. Sur 621 bons relevés d'essai il n'en reste pas un ; quand une pièce
+ * manque, il en reste près de sept mètres.
+ *
+ * Ne comptent pas : ce qui tient dans une pièce (un poteau, une cloison
+ * libre), ce qui entoure un vide technique, un muret, un mur isolé dehors (vu
+ * par une fenêtre), un petit retour. Il faut un angle — deux murs qui
+ * tournent —, ou un mur accroché au plan.
+ *
+ * Limite connue : une pièce entourée de voisines fermées (un WC entre deux
+ * chambres) ne laisse aucun mur derrière elle. Rien ne la trahit ici.
+ */
+function resteUnePieceOuverte(
+  murs: readonly WallSeg[],
+  parts: readonly RoomPart[],
+  vuParLaPorte: boolean,
+): boolean {
+  const ranges = new Set(parts.flatMap(p => p.walls.map(w => w.id)));
+  for (const f of facesFermees([...murs])) f.wallIds.forEach(id => ranges.add(id));
+  const dansUnePiece = (w: WallSeg) => {
+    const milieu = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+    return parts.some(p => !!p.surface && pointInPolygon(milieu, p.surface.pts));
+  };
+  const long = (w: WallSeg) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+  const touche = (p: Pt, w: WallSeg) => pointOnSeg(p, w.a, w.b).dist < CONTACT;
+  const seTouchent = (u: WallSeg, v: WallSeg) =>
+    touche(u.a, v) || touche(u.b, v) || touche(v.a, u) || touche(v.b, u);
+  const tournent = (u: WallSeg, v: WallSeg) =>
+    Math.abs((u.b.x - u.a.x) * (v.b.z - v.a.z) - (u.b.z - u.a.z) * (v.b.x - v.a.x)) >
+    0.5 * long(u) * long(v);
+
+  const auPlan = murs.filter(w => ranges.has(w.id));
+  let restent = murs.filter(w => !ranges.has(w.id) && w.height >= HAUTEUR_DE_MUR && !dansUnePiece(w));
+  while (restent.length > 0) {
+    const groupe = [restent[0]];
+    restent = restent.slice(1);
+    for (let k = 0; k < groupe.length; k++) {
+      const voisins = restent.filter(w => seTouchent(w, groupe[k]));
+      groupe.push(...voisins);
+      restent = restent.filter(w => !voisins.includes(w));
+    }
+    const longueur = groupe.reduce((s, w) => s + long(w), 0);
+    if (longueur >= COTE_DE_PIECE && groupe.some(u => groupe.some(v => tournent(u, v)))) return true;
+    /*
+      UN MUR DROIT NE SUFFIT PAS QUAND ON A VU PAR UNE PORTE. Le long mur du
+      couloir borde la pièce scannée et sa voisine, écartée parce qu'on n'y
+      est pas entré : son bout dépasse, et la pièce scannée est bien fermée.
+      La voisine a déjà son message (« entrez-y pour la scanner »).
+    */
+    if (vuParLaPorte) continue;
+    const attaches = groupe
+      .flatMap(w => [w.a, w.b])
+      .filter(p => auPlan.some(v => touche(p, v))).length;
+    if (attaches >= 1 && longueur >= COTE_DE_PIECE) return true;
+    if (attaches >= 2 && longueur >= BOUT_DE_COULOIR) return true;
+  }
+  return false;
+}
+
 export function bilanDuReleve(e: {
   rooms: readonly PieceDuBilan[];
   walls: readonly WallSeg[];
   openings: readonly WallSeg[];
   objects: readonly ObjectData[];
+  /** Des murs vus par une porte ont été écartés (voir `geometry/traversee`). */
+  vuParLaPorte?: boolean;
+  /** Celui qui appelle SAIT qu'il manque une pièce (un passage de plus raté). */
+  manque?: boolean;
 }): BilanDuReleve | null {
   const murs = e.walls.filter(w => w.type === 'wall');
   if (murs.length === 0) return null;
@@ -167,12 +257,13 @@ export function bilanDuReleve(e: {
   );
   const aires = surfaces.map(s => s?.area ?? 0);
   const refermees = surfaces.filter(s => !!s?.exact).length;
+  const manque = !!e.manque || resteUnePieceOuverte(murs, parts, !!e.vuParLaPorte);
   const surface = Math.round(aires.reduce((s, a) => s + a, 0));
   const part = (n: number, d: number) =>
     d > 0 ? Math.max(0, Math.min(1, n / d)) : 0;
 
   const fractions: Record<CleDuCritere, number> = {
-    structure: part(refermees, pieces),
+    structure: part(refermees, pieces + (manque ? 1 : 0)),
     precision: murs.reduce((s, w) => s + confiance(w), 0) / murs.length,
     murs: part(murs.filter(w => !!w.color).length, murs.length),
     // Une couleur de sol RELEVÉE : sa grille le prouve (un sol sans relevé
@@ -193,16 +284,25 @@ export function bilanDuReleve(e: {
       criteres.reduce((s, c) => s + c.points, 0),
     ),
   );
+  /*
+    UNE PIÈCE OUVERTE PASSE AVANT TOUT LE RESTE. Une perdue sur dix ne coûte
+    que cinq points : la note resterait « Excellent », et le conseil, qui suit
+    les points, parlerait du plafond. Or il manque une pièce entière au plan.
+  */
+  const ouverte = fractions.structure < 1;
   // Le conseil vise le critère qui perd le plus de points — s'il en perd vraiment.
   const faible = [...criteres].sort(
     (a, b) => b.sur - b.points - (a.sur - a.points),
   )[0];
-  const cleDuConseil =
-    faible && faible.sur - faible.points >= Math.max(3, faible.sur * 0.3)
+  const cleDuConseil = ouverte
+    ? 'structure'
+    : faible && faible.sur - faible.points >= Math.max(3, faible.sur * 0.3)
       ? faible.cle
       : null;
   return {
     pieces,
+    fermees: refermees,
+    manque,
     surface,
     surfaceAuDixieme: Math.round(aires.reduce((s, a) => s + a, 0) * 10) / 10,
     murs: new Set(murs.map(w => w.id.split('#')[0])).size,
@@ -211,9 +311,10 @@ export function bilanDuReleve(e: {
     fenetres: e.openings.filter(o => o.type === 'window').length,
     meubles: e.objects.length,
     score,
-    etoiles: score >= 85 ? 3 : score >= 60 ? 2 : 1,
-    mention:
-      score >= 85
+    etoiles: score >= 85 && !ouverte ? 3 : score >= 60 ? 2 : 1,
+    mention: ouverte
+      ? 'À compléter'
+      : score >= 85
         ? 'Excellent'
         : score >= 70
         ? 'Très bon'

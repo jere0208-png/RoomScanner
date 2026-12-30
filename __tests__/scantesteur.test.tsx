@@ -97,7 +97,6 @@ async function premierReleve() {
       murDouteux: { code: 1 },
       trouContour: 1.2,
     } as never);
-    st().setInstruction('Ralentissez');
   });
   await act(async () => {
     await cmd.stop();
@@ -116,7 +115,6 @@ describe('le passage suivant repart de zéro', () => {
       expect(s.mursDouteux).toBe(0);
       expect(s.murDouteux).toBeNull();
       expect(s.trouContour).toBe(0);
-      expect(s.instruction).toBe('');
     };
     propre();
     act(() => {
