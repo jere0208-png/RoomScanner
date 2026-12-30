@@ -16,7 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import { castToWall, type Pt, type WallSeg } from '../geometry/floorplan';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
 import { longueurDuRuban } from '../geometry/ruban';
-import { CarteDuMenu, IconeBandeau } from './StripBar';
+import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
@@ -83,6 +83,7 @@ export function CeilingBar({
   onRemove: () => void;
   onDone: () => void;
 }) {
+          const lu = useLuDansLeBandeau();
           const cos = Math.cos(trame);
           const sin = Math.sin(trame);
           /** Les quatre directions d'équerre, comme sur le plan. */
@@ -192,7 +193,7 @@ export function CeilingBar({
               <View style={styles.bandeauEntete}>
                 <IconeBandeau icone={SOLAIRES.plafond} styles={styles} />
                 <View style={styles.bandeauTexte}>
-                  <Text style={styles.bandeauTitre} numberOfLines={1}>
+                  <Text style={styles.bandeauTitre} {...lu(1)}>
                     {CEILINGS[fixture.kind].label}
                     {/* Un ruban se dit à sa longueur : c'est ce qu'on achète. */}
                     {fixture.trace
@@ -294,7 +295,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </TouchableOpacity>
-                      <Text style={styles.bandeauMot}>Centrer</Text>
+                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
                     </View>
                   )}
                   {/* RELIER, à portée de pouce.
@@ -323,7 +324,7 @@ export function CeilingBar({
                     </TouchableOpacity>
                       {/* Le mot sous la pastille : voir `bandeauMot`. Une
                           icône seule ne se comprend qu'en l'essayant. */}
-                      <Text style={styles.bandeauMot}>Relier</Text>
+                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
                     </View>
                   )}
                   {onPonter && (
@@ -368,7 +369,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </TouchableOpacity>
-                      <Text style={styles.bandeauMot}>
+                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
                         {onPonter.lie ? 'Pontés' : 'Seul'}
                       </Text>
                     </View>
@@ -395,7 +396,7 @@ export function CeilingBar({
                         />
                       </Svg>
                     </TouchableOpacity>
-                    <Text style={styles.bandeauMot}>Retirer</Text>
+                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
                   </View>
                   <View style={styles.bandeauCellule}>
                     <TouchableOpacity
@@ -409,7 +410,7 @@ export function CeilingBar({
                         <Path d={SOLAIRES.valider} fill="#FFFFFF" fillRule="evenodd" />
                       </Svg>
                     </TouchableOpacity>
-                    <Text style={styles.bandeauMot}>Terminer</Text>
+                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
                   </View>
               </View>
             </CarteDuMenu>
