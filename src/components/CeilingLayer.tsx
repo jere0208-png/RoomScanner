@@ -12,6 +12,7 @@
  */
 import React from 'react';
 import type { GestureResponderEvent } from 'react-native';
+import { RondAViser, TraceAViser } from './SurLaFeuille';
 import { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { plaqueDeCote } from '../geometry/cotes';
 import type { Palette } from '../theme';
@@ -75,6 +76,7 @@ interface Mapping {
 export function CeilingLayer({
   ceiling,
   ecartsGardes,
+  coteSurTrait = 1,
   showCeiling,
   selectedCeilingId,
   selectedCeilingRow,
@@ -104,6 +106,8 @@ export function CeilingLayer({
    * monté seul, dans un banc.
    */
   ecartsGardes?: Map<string, { x: number; y: number }>;
+  /** L'encre des cotes rapportée à celle des traits : voir `ui/feuilleDuPlan`. */
+  coteSurTrait?: number;
   showCeiling?: boolean;
   selectedCeilingId?: string | null;
   /**
@@ -214,11 +218,9 @@ export function CeilingLayer({
                   strokeLinejoin="round"
                   pointerEvents="none"
                 />
-                <Path
+                <TraceAViser
                   d={cible}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={LARGEUR_CIBLE_RUBAN}
+                  large={LARGEUR_CIBLE_RUBAN}
                   strokeLinecap="round"
                   onPress={onSelectCeiling ? (e: GestureResponderEvent) => onSelectCeiling(cl.id, e) : undefined}
                 />
@@ -233,7 +235,7 @@ export function CeilingLayer({
                 onSelectCeiling ? (e: GestureResponderEvent) => onSelectCeiling(cl.id, e) : undefined
               }>
               {/* La cible du doigt ne rapetisse pas avec le dessin. */}
-              <Circle cx={q.x} cy={q.y} r={Math.max(r + 6, 14)} fill="transparent" />
+              <RondAViser cx={q.x} cy={q.y} corps={r} marge={6} mini={14} />
               {choisi && (
                 <Circle
                   cx={q.x}
@@ -377,19 +379,19 @@ export function CeilingLayer({
                 cote INTERROMPT ce qu'elle survole.
               */}
               <Rect
-                x={e.at.x - plaqueDeCote(e.texte, TAILLE_ECART).w / 2}
-                y={e.at.y - plaqueDeCote(e.texte, TAILLE_ECART).h / 2}
-                width={plaqueDeCote(e.texte, TAILLE_ECART).w}
-                height={plaqueDeCote(e.texte, TAILLE_ECART).h}
+                x={e.at.x - plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).w / 2}
+                y={e.at.y - plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).h / 2}
+                width={plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).w}
+                height={plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).h}
                 rx={3}
                 fill={c.surface}
                 transform={`rotate(${e.angle}, ${e.at.x}, ${e.at.y})`}
               />
               <SvgText
                 x={e.at.x}
-                y={e.at.y + 3.5}
+                y={e.at.y + 3.5 * coteSurTrait}
                 fill={c.inkSoft}
-                fontSize={TAILLE_ECART}
+                fontSize={TAILLE_ECART * coteSurTrait}
                 fontWeight="700"
                 textAnchor="middle"
                 transform={`rotate(${e.angle}, ${e.at.x}, ${e.at.y})`}>
@@ -478,19 +480,19 @@ export function CeilingLayer({
                       coin. Elles portent maintenant la même rotation.
                     */}
                     <Rect
-                      x={mx - plaqueDeCote(texte, 10).w / 2}
-                      y={my - plaqueDeCote(texte, 10).h / 2}
-                      width={plaqueDeCote(texte, 10).w}
-                      height={plaqueDeCote(texte, 10).h}
+                      x={mx - plaqueDeCote(texte, 10 * coteSurTrait).w / 2}
+                      y={my - plaqueDeCote(texte, 10 * coteSurTrait).h / 2}
+                      width={plaqueDeCote(texte, 10 * coteSurTrait).w}
+                      height={plaqueDeCote(texte, 10 * coteSurTrait).h}
                       rx={3}
                       fill={c.surface}
                       transform={`rotate(${angle}, ${mx}, ${my})`}
                     />
                     <SvgText
                       x={mx}
-                      y={my + 4}
+                      y={my + 4 * coteSurTrait}
                       fill={c.blue}
-                      fontSize={10}
+                      fontSize={10 * coteSurTrait}
                       fontWeight="800"
                       textAnchor="middle"
                       transform={`rotate(${angle}, ${mx}, ${my})`}>
