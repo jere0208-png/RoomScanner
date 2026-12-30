@@ -125,7 +125,7 @@ export function CompteurVivant({
               {
                 translateY: bulle.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0, -22],
+                  outputRange: [0, -8],
                 }),
               },
             ],
@@ -142,7 +142,8 @@ const styles = StyleSheet.create({
   // Le « +1 » qui monte au-dessus du chiffre, puis s'efface.
   bulle: {
     position: 'absolute',
-    top: -12,
+    // Court : plus haut, il passait sous l'heure et derrière l'encoche.
+    top: -10,
     alignSelf: 'center',
     fontSize: 13,
     fontWeight: '900',

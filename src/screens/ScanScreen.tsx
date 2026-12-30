@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -34,6 +35,15 @@ import { nomDuNiveau } from '../geometry/floorplan';
  * l'application pour en sortir.
  */
 export const ASSEMBLAGE_TROP_LONG = 90000;
+/**
+ * MURS, PORTES, FENÊTRES ET MEUBLES, OU LES TROIS PREMIERS — la pastille tient
+ * entre la croix et l'éclair, 136 points de moins que l'écran. À quatre nombres de
+ * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large. Les meubles
+ * cèdent leur place, selon l'écran et non selon les nombres : un compteur qui
+ * disparaîtrait en plein relevé ferait croire à une perte. Le bilan les compte.
+ */
+export const quatreCompteurs = (largeur: number) => largeur >= 400;
+
 /** Le rappel de ce qu'on scanne s'efface seul : il se lit en entrant. */
 export const DUREE_CONTEXTE = 4000;
 
@@ -133,6 +143,7 @@ export function ScanScreen() {
     avec les marges d'un iPhone à encoche ordinaire, tout reste en place.
   */
   const marges = useSafeAreaInsets();
+  const largeur = useWindowDimensions().width;
   /*
     LA PLACE DE LA PHRASE D'APPLE — relevé du patron (30/12/2026) : « des textes
     touchent la barre du haut du compteur ». RoomPlan écrit ses consignes
@@ -354,7 +365,7 @@ export function ScanScreen() {
     ['Murs', wallCount, false],
     ['Portes', doorCount, true],
     ['Fenêtres', windowCount, true],
-    ['Meubles', objectCount, false],
+    ...(quatreCompteurs(largeur) ? ([['Meubles', objectCount, false]] as [string, number, boolean][]) : []),
   ];
   /** Ce qu'on vient de relever, pour l'attente : « 6 murs, 2 portes, 1 fenêtre ». */
   const vus = ([[wallCount, 'mur'], [doorCount, 'porte'], [windowCount, 'fenêtre']] as [number, string][])
@@ -726,10 +737,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.scanPill,
     borderRadius: 14,
     paddingVertical: 5,
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
   },
   // Une seule ligne, « 6 murs » : sur deux, il descendait sur la consigne d'Apple.
-  stat: { flexDirection: 'row', alignItems: 'baseline', gap: 3, paddingHorizontal: 6 },
+  stat: { flexDirection: 'row', alignItems: 'baseline', gap: 2, paddingHorizontal: 5 },
   statBorder: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.14)' },
   statValue: { color: c.scanInk, fontSize: 15, lineHeight: 18, fontWeight: '700' },
   /* Revue « Paul » : 9 pt à 62 % sur la caméra, illisible pour un presbyte. */

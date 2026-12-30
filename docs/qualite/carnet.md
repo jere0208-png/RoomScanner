@@ -406,3 +406,7 @@ Suite pour le spécialiste 2D : le lâcher du coin (environ 370 ms, déjà long 
 
 iPhone simulé, 30/12 à 20 h 18 (d49fd2d) : salle d'eau et chambre vues. Carrelage gris clair aux joints nets, pas trop sombre ; ombres au sol justes ; aucune ligne en pointillé sur les murs (défaut du banc seulement). À reprendre : tache de soleil trop floue sur le mur de la salle d'eau ; ni faïence ni plinthe (confié à `specialiste-logement`).
 Version d'essai 89ceb3b : suite verte sur GitHub (6777), coin tiré 23,7 ms sur 30 pièces.
+
+Superviseur design sur 89ceb3b : REFUSÉ, à taille de texte NORMALE. Corrigé : la pastille du compteur passait sous la croix et l'éclair (jusqu'à 393 de large avec des nombres à deux chiffres) ; les meubles y cèdent leur place sous 400 de large, le « +1 » ne monte plus sous l'heure ; au bilan, « Réalité augmentée » tombait à 10,5 points à côté de « Voir en 3D » à 15,5.
+C'était la « disproportion » du patron, ou une partie : en comparant 31f12fa à 89ceb3b, le défaut était dans les DEUX images, et je l'ai donné pour bon. Comparer à la version PUBLIÉE, et regarder l'image pour elle-même.
+`controle-design.js` mesure maintenant la pastille d'un texte, pas seulement ses lettres (il signale l'ancien écran), et a un départ `scan-plein`. En cours chez le spécialiste 2D : lâcher au-delà de ×2,4, cotes trop grosses au zoom, sens de lecture à gauche, « Bureau » contre sa chaise.
