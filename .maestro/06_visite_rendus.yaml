@@ -37,6 +37,33 @@ name: Visite
     timeout: 5000
 
 - takeScreenshot: ${THEME}-60-visite
+# Le carrelage, les fenêtres et le sol, qu'on ne voit pas du séjour.
+- tapOn:
+    text: "Salle d’eau"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${THEME}-61-visite-salle-d-eau
+- swipe:
+    start: "85%,60%"
+    end: "35%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-61-visite-salle-d-eau-tournee
+- tapOn:
+    text: "Chambre"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${THEME}-62-visite-chambre
+- swipe:
+    start: "85%,60%"
+    end: "35%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-62-visite-chambre-tournee
 
 # Retour au grand public pour les parcours suivants.
 - tapOn: "Terminer.*"
