@@ -35,6 +35,8 @@ struct RegleDuRelief {
     var cameraLente: Bool
     /// La mémoire que le système nous laisse encore (Mo) ; `nil` : inconnue.
     var memoire: Int? = nil
+    /// Morceaux de maillage dans l'image du moment.
+    var ancres: Int = 0
   }
 
   /// Relancer une configuration n'est pas gratuit : trois fois par RELEVÉ au plus.
@@ -45,6 +47,8 @@ struct RegleDuRelief {
   static let SANS_PROFONDEUR_MAX = 5
   /// Sous trois cents mégaoctets, iOS finit par fermer l'app, et le relevé avec.
   static let MEMOIRE_MIN = 300
+  /// Suivi bon, maillage annoncé, et rien depuis trois secondes : on ne l'aura pas ainsi.
+  static let MUET_MAX = 3
 
   /// Pourquoi le relief est éteint, en un mot ; `nil` tant qu'il est allumé.
   private(set) var pourquoi: String?
@@ -56,6 +60,8 @@ struct RegleDuRelief {
   private(set) var parRoomPlan = false
   private(set) var relances = 0
   private(set) var profondeurDemandee = false
+  /// RoomPlan le disait allumé sans rien rendre : on l'a demandé quand même.
+  private(set) var insiste = false
 
   /// Refusé d'avance : `ios` (avant iOS 17) ou `appareil` (sans maillage).
   private var refus: String?
@@ -68,6 +74,7 @@ struct RegleDuRelief {
   private var sansProfondeur = 0
   /// Une seule lecture basse peut être un à-coup : il en faut deux de suite.
   private var memoireBasse = 0
+  private var muet = 0
 
   init(refus: String? = nil) {
     self.refus = refus
@@ -87,6 +94,7 @@ struct RegleDuRelief {
     relanceA = nil
     normalDepuisLaRelance = false
     sansProfondeur = 0
+    muet = 0
   }
 
   /// La session est tombée, ou l'app a quitté : ce relevé finit sans relief.
@@ -118,8 +126,23 @@ struct RegleDuRelief {
 
     if vu.relief {
       pourquoi = nil
-      // Celui que RoomPlan allume est à lui : on n'y touche pas.
-      guard parNous else { return profondeur(vu) }
+      guard parNous else {
+        /*
+          CELUI QUE ROOMPLAN ALLUME EST À LUI, tant qu'il rend quelque chose.
+          Un développeur rapporte que sa configuration reconstruit pour elle
+          seule, sans rendre d'ancres : la croire allumée, c'était attendre
+          pour rien tout le scan. On le demande alors à notre compte, une fois.
+        */
+        muet = vu.ancres == 0 && vu.suivi == .normal ? muet + 1 : 0
+        if muet >= Self.MUET_MAX, !insiste, !retireDuPassage, renonce == nil, vu.chaleur < 2,
+           memoireBasse == 0, relances < Self.RELANCES_MAX {
+          insiste = true
+          relancer()
+          parNous = true
+          return .allumer
+        }
+        return profondeur(vu)
+      }
       if let r = renonce { return retirer(r) }
       if vu.chaleur >= 2 { return retirer("chaleur") }
       if memoireBasse >= 2 {
@@ -155,6 +178,15 @@ struct RegleDuRelief {
     guard relances < Self.RELANCES_MAX else {
       // RoomPlan le reprend à chaque fois, ou trop de pauses : il finit son scan seul.
       pourquoi = relancesDuPassage > 0 ? "ecrase" : "relances"
+      return .rien
+    }
+    /*
+      PAS AVANT LA PREMIÈRE IMAGE. RoomPlan finit de monter sa session après
+      avoir dit qu'il est parti : une relance tombée avant peut être perdue. Et
+      l'image d'avant notre geste dit si la profondeur venait sans lui.
+    */
+    guard vu.profondeur != nil else {
+      pourquoi = "image"
       return .rien
     }
     relancer()
@@ -212,5 +244,157 @@ struct RegleDuRelief {
     profondeurDemandee = true
     relancer()
     return .demanderLaProfondeur
+  }
+}
+
+/**
+ CE QUI S'EST PASSÉ, DANS L'ORDRE, ET LE MOT EXACT.
+
+ Premier vrai iPhone : douze secondes de scan, « reliefs non lus », et rien
+ pour dire pourquoi. Jamais demandé, refusé, repris par RoomPlan, vu puis
+ perdu, ou scan trop court : tout donnait la même phrase. Les temps sont en
+ dixièmes de seconde depuis le départ de RoomPlan ; la première fois compte.
+ */
+struct ChronologieDuRelief {
+
+  /// Un coup d'œil à la session, cinq fois par seconde au début du scan.
+  struct Coup {
+    /// Sa configuration : `nil`, elle n'est pas lisible.
+    var relief: Bool?
+    var image = false
+    var normal = false
+    var profondeur = false
+    var maillage = 0
+    var plans = 0
+  }
+
+  /// Moins longtemps que cela, demandé et suivi bon : on ne peut rien conclure (à confirmer).
+  static let ASSEZ = 50
+
+  private(set) var temps: [String: Int] = [:]
+  private(set) var departs = 0
+  /// Relances reprises par RoomPlan : demandé, puis disparu.
+  private(set) var pertes = 0
+  private(set) var maillageMax = 0
+  private(set) var maillageFin: Int?
+  private(set) var imageFin = false
+  private(set) var dernier = 0
+  private var demande = false
+  private var pris = false
+  /// Le maillage était en cours au dernier coup d'œil.
+  private var enCours = false
+  /// Depuis quand il est demandé ET suivi : c'est le temps qu'on lui a laissé.
+  private var depuis: Int?
+  /// Pendant une pause et la reprise, l'horloge ne repart pas de zéro.
+  private var decalage = 0
+
+  /// Ce que RoomPlan avait réglé AVANT notre geste : maillage, profondeur, carte du monde.
+  private(set) var avant: (relief: Int, profondeur: Bool, carte: Bool)?
+  private(set) var sorte: String?
+
+  private mutating func noter(_ quoi: String, _ t: Int) {
+    if temps[quoi] == nil { temps[quoi] = t }
+  }
+
+  mutating func partir() {
+    departs += 1
+    decalage = departs > 1 ? dernier + 1 : 0
+    demande = false
+    pris = false
+    enCours = false
+    depuis = nil
+    maillageFin = nil
+  }
+
+  /// La première configuration lue : son vrai nom si ce n'est pas celle du suivi du monde.
+  mutating func lire(sorte: String, reglages: (relief: Int, profondeur: Bool, carte: Bool)?) {
+    if self.sorte == nil { self.sorte = sorte }
+    if avant == nil { avant = reglages }
+  }
+
+  mutating func regarder(_ c: Coup, a t0: Int) {
+    let t = t0 + decalage
+    dernier = max(dernier, t)
+    if c.image { noter("image", t) }
+    if c.normal { noter("suivi", t) }
+    if c.profondeur { noter(temps["demande"] == nil ? "profondeurAvant" : "profondeurApres", t) }
+    if c.plans > 0 { noter("plan", t) }
+    if c.maillage > 0 { noter("ancre", t) }
+    maillageMax = max(maillageMax, c.maillage)
+    guard let relief = c.relief else { return }
+    noter("configuration", t)
+    if demande, relief, !pris {
+      pris = true
+      noter("prise", t)
+    }
+    if demande, pris, !relief {
+      // Il y était, nous ne l'avons pas ôté : RoomPlan a remis la sienne.
+      noter("repris", t)
+      pertes += 1
+      demande = false
+    }
+    enCours = relief
+    if relief, c.normal { depuis = depuis ?? t }
+    if !relief { depuis = nil }
+  }
+
+  /// Notre demande part ; `tenu` : relue aussitôt, la configuration l'a bien.
+  mutating func demander(a t0: Int, tenu: Bool) {
+    noter("demande", t0 + decalage)
+    if tenu { noter("prise", t0 + decalage) }
+    demande = true
+    pris = tenu
+    enCours = tenu
+    depuis = nil
+  }
+
+  /// Nous l'avons ôté nous-mêmes : sa disparition n'est pas une reprise.
+  mutating func retirer() {
+    demande = false
+    enCours = false
+    depuis = nil
+  }
+
+  /// Au moment de « Terminer », avant l'arrêt.
+  mutating func finir(maillage: Int, image: Bool, a t0: Int?) {
+    maillageFin = maillage
+    imageFin = image
+    if let t0 = t0 { dernier = max(dernier, t0 + decalage) }
+  }
+
+  /**
+   UN MOT, TOUJOURS. `pourquoi` est celui de la règle (chaleur, mémoire…) ;
+   `nil` si elle tient le maillage pour allumé.
+   */
+  func raison(pourquoi: String?, parNous: Bool) -> String {
+    if (maillageFin ?? 0) > 0 { return "lu" }
+    if departs == 0 { return "depart" }
+    if maillageMax > 0 { return imageFin ? "perdu" : "fin" }
+    if let p = pourquoi {
+      // « Repris à chaque fois » suppose qu'il ait été pris au moins une fois.
+      if p == "ecrase", temps["prise"] == nil { return "refuse" }
+      return p
+    }
+    if temps["configuration"] == nil { return "configuration" }
+    if !enCours {
+      if temps["repris"] != nil { return "repris" }
+      if demande { return "refuse" }
+      return "attente"
+    }
+    if temps["suivi"] == nil { return "sansSuivi" }
+    guard let d = depuis, dernier - d >= Self.ASSEZ else { return "court" }
+    return parNous ? "muet" : "muetRoomPlan"
+  }
+
+  func enNombres(pourquoi: String?, parNous: Bool) -> [String: Any] {
+    var out: [String: Any] = [
+      "raison": raison(pourquoi: pourquoi, parNous: parNous),
+      "departs": departs, "pertes": pertes, "duree": dernier, "temps": temps,
+      "ancresFin": maillageFin ?? 0, "imageFin": imageFin,
+    ]
+    if let d = depuis { out["laisse"] = max(0, dernier - d) }
+    if let s = sorte { out["sorte"] = s }
+    if let a = avant { out["avant"] = ["relief": a.relief, "profondeur": a.profondeur, "carte": a.carte] }
+    return out
   }
 }

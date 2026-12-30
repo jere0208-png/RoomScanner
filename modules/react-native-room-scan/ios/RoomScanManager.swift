@@ -722,6 +722,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     guard let session = captureView?.captureSession.arSession else { return }
     // Et celles qu'on avait gardées si l'iPhone a chauffé en route.
     let ancres = gardien.completer(RoomScanMaillage.ancresDe(session))
+    gardien.finir(session, ancres: ancres.count)
     maillageFini.enter()
     DispatchQueue.global(qos: .userInitiated).async {
       let maillage = RoomScanMaillage.construire(ancres)

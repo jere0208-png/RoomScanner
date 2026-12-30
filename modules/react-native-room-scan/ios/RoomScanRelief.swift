@@ -31,6 +31,11 @@ final class GardienDuRelief {
   private weak var session: ARSession?
   private weak var vue: UIView?
   private var minuterie: Timer?
+  /// Au début du scan, on regarde plus souvent : un scan de dix secondes doit répondre.
+  private var guet: Timer?
+  private var fil = ChronologieDuRelief()
+  private var departA: CFTimeInterval = 0
+  private static let GUET: TimeInterval = 20
   /// La session dont NOUS avons allumé le maillage.
   private weak var allumeeParNous: ARSession?
   /// La dernière configuration de RoomPlan sans notre ajout : la sortie de secours.
@@ -91,6 +96,8 @@ final class GardienDuRelief {
   func nouveauReleve() {
     arreter()
     regle = RegleDuRelief(refus: Self.refus())
+    fil = ChronologieDuRelief()
+    departA = 0
     compteur.remettreAZero()
     gardees = []
     origine = nil
@@ -137,6 +144,8 @@ final class GardienDuRelief {
     if !maillageTient { gardees = [] }
     maillageTient = false
     regle.commencer(notre: session === allumeeParNous)
+    fil.partir()
+    departA = CACurrentMediaTime()
     if UserDefaults.standard.bool(forKey: Self.CLE_EN_COURS) {
       UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
       regle.renoncer("plantage")
@@ -146,7 +155,45 @@ final class GardienDuRelief {
     t.tolerance = 0.1
     RunLoop.main.add(t, forMode: .common)
     minuterie = t
+    let g = Timer(timeInterval: 0.2, repeats: true) { [weak self] g in
+      guard let self = self, CACurrentMediaTime() - self.departA < Self.GUET else {
+        g.invalidate()
+        return
+      }
+      self.guetter()
+    }
+    g.tolerance = 0.05
+    RunLoop.main.add(g, forMode: .common)
+    guet = g
     battre()
+  }
+
+  private var dixiemes: Int { Int(((CACurrentMediaTime() - departA) * 10).rounded()) }
+
+  /// Un coup d'œil, sans aucun ordre : ce que la session montre, et quand.
+  private func guetter() {
+    guard let session = session else { return }
+    var coup = autoreleasepool { () -> ChronologieDuRelief.Coup in
+      guard let frame = session.currentFrame else { return ChronologieDuRelief.Coup() }
+      var c = ChronologieDuRelief.Coup(image: true)
+      if case .normal = frame.camera.trackingState { c.normal = true }
+      c.profondeur = frame.sceneDepth != nil || frame.smoothedSceneDepth != nil
+      for a in frame.anchors {
+        if a is ARMeshAnchor { c.maillage += 1 } else if a is ARPlaneAnchor { c.plans += 1 }
+      }
+      return c
+    }
+    if let config = session.configuration {
+      let monde = config as? ARWorldTrackingConfiguration
+      coup.relief = monde.map { !$0.sceneReconstruction.isEmpty }
+      var reglages: (relief: Int, profondeur: Bool, carte: Bool)?
+      if let m = monde {
+        let profondeur = m.frameSemantics.contains(.sceneDepth) || m.frameSemantics.contains(.smoothedSceneDepth)
+        reglages = (relief: Int(m.sceneReconstruction.rawValue), profondeur: profondeur, carte: m.initialWorldMap != nil)
+      }
+      fil.lire(sorte: String(describing: type(of: config)), reglages: reglages)
+    }
+    fil.regarder(coup, a: dixiemes)
   }
 
   /// La pause garde ARKit chaud : on veille. `chaque` : à chaque regard (le bandeau de chaleur).
@@ -196,8 +243,10 @@ final class GardienDuRelief {
     UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
     guard let avant = origine?.copy() as? ARWorldTrackingConfiguration
             ?? config.copy() as? ARWorldTrackingConfiguration else { return }
-    avant.sceneReconstruction = []
+    // Allumé par RoomPlan avant nous, on lui rend le sien ; sinon, rien.
+    if !regle.insiste { avant.sceneReconstruction = [] }
     relancer(session, avant)
+    fil.retirer()
   }
 
   /// Pause, « Terminer », abandon, panne : plus personne ne touche à la session.
@@ -205,6 +254,8 @@ final class GardienDuRelief {
     guard minuterie != nil else { return }
     minuterie?.invalidate()
     minuterie = nil
+    guet?.invalidate()
+    guet = nil
     enPause = false
     compteur.arreter()
     UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
@@ -226,6 +277,13 @@ final class GardienDuRelief {
     arreter()
   }
 
+  /// « Terminer » : ce que la session montre encore, juste avant l'arrêt.
+  func finir(_ session: ARSession, ancres: Int) {
+    let image = autoreleasepool { session.currentFrame != nil }
+    // En pause, l'horloge du passage est arrêtée depuis longtemps.
+    fil.finir(maillage: ancres, image: image, a: minuterie != nil && !enPause ? dixiemes : nil)
+  }
+
   /// Les ancres du moment, et celles qu'on avait gardées en éteignant.
   func completer(_ ancres: [ARMeshAnchor]) -> [ARMeshAnchor] {
     guard !gardees.isEmpty else { return ancres }
@@ -241,6 +299,8 @@ final class GardienDuRelief {
       return
     }
     secondes += 1
+    // Avant tout ordre : on veut l'état que RoomPlan a laissé.
+    guetter()
     let chaleur = Self.rang(ProcessInfo.processInfo.thermalState)
     chaleurPire = max(chaleurPire, chaleur)
     if chaleur >= 2 { secondesChaud += 1 }
@@ -283,7 +343,7 @@ final class GardienDuRelief {
     let ordre = regle.battre(RegleDuRelief.Vu(
       lisible: config != nil && !figee && visible, relief: relief, profondeur: lu?.profondeur,
       suivi: Self.suivi(lu?.suivi), chaleur: chaleur, cameraLente: compteur.cameraLente,
-      memoire: libre > 0 ? libre : nil))
+      memoire: libre > 0 ? libre : nil, ancres: lu?.ancres ?? 0))
     guard let config = config else { return }
     switch ordre {
     case .rien:
@@ -296,7 +356,10 @@ final class GardienDuRelief {
       allumeeParNous = session
       allume = true
       // Aucune option : ni le suivi ni les ancres ne repartent de zéro.
+      if relief { origine = config.copy() as? ARWorldTrackingConfiguration }
       relancer(session, voulue)
+      let relue = session.configuration as? ARWorldTrackingConfiguration
+      fil.demander(a: dixiemes, tenu: relue.map { !$0.sceneReconstruction.isEmpty } ?? false)
     case .demanderLaProfondeur:
       guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth),
             let voulue = config.copy() as? ARWorldTrackingConfiguration else { return }
@@ -345,6 +408,7 @@ final class GardienDuRelief {
       "profondeurDemandee": regle.profondeurDemandee,
     ]
     if let r = regle.pourquoi { relief["eteint"] = r }
+    relief["fil"] = fil.enNombres(pourquoi: regle.pourquoi, parNous: regle.parNous)
     if let p = plans { relief["plans"] = p }
     if let a = premiereAncre { relief["premiereAncre"] = a }
     var out: [String: Any] = [

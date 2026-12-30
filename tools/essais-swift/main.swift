@@ -38,6 +38,7 @@ func enchainements(_ n: Int) {
   for _ in 0..<n {
     let refus: String? = tire(0.1) ? "ios" : nil
     let roomPlanAllume = tire(0.15)
+    let avare = tire(0.3)            // il se dit allumé, et ne rend aucune ancre
     let ecrase = tire(0.15)          // RoomPlan reprend sa configuration
     let sansProfondeur = tire(0.15)  // la profondeur ne vient pas toute seule
     let agite = tire(0.5)            // chaleur, suivi perdu, caméra lente
@@ -57,7 +58,9 @@ func enchainements(_ n: Int) {
       var basses = 0
       var retire = false
       var chaud = 0
-      for s in 1...Int.random(in: 1...60, using: &h) {
+      var rienVu = 0
+      let duree = Int.random(in: 1...60, using: &h)
+      for s in 1...duree {
         if agite, tire(0.05) { chaud = Int.random(in: 0...3, using: &h) }
         let lente = agite && tire(0.02)
         let memoire = agite && tire(0.05) ? 120 : 1500
@@ -66,10 +69,11 @@ func enchainements(_ n: Int) {
           : (agite && tire(0.3) ? [.demarre, .limite, .relocalise].randomElement(using: &h)! : .normal)
         if ecrase, relief, !roomPlanAllume, tire(0.2) { relief = false }
         let lisible = s > 1 || tire(0.7)
+        if relief, !notre { rienVu += 1 }
         let avant = regle.renonce
         let ordre = regle.battre(RegleDuRelief.Vu(
           lisible: lisible, relief: relief && lisible, profondeur: s < 2 ? nil : profondeur,
-          suivi: suivi, chaleur: chaud, cameraLente: lente, memoire: memoire))
+          suivi: suivi, chaleur: chaud, cameraLente: lente, memoire: memoire, ancres: relief && !avare ? 4 : 0))
         if refus != nil, ordre != .rien { faute("ordre malgré un refus") }
         if !lisible, ordre != .rien { faute("ordre sans configuration") }
         switch ordre {
@@ -78,7 +82,10 @@ func enchainements(_ n: Int) {
           if chaud >= 2 { faute("allumé à chaud") }
           if basses > 0 { faute("allumé sans mémoire") }
           if avant != nil { faute("allumé après renoncement") }
-          if roomPlanAllume { faute("rallumé par-dessus RoomPlan") }
+          if roomPlanAllume, !avare { faute("rallumé par-dessus RoomPlan, qui rendait") }
+          if roomPlanAllume, rienVu < RegleDuRelief.MUET_MAX { faute("rallumé trop tôt par-dessus RoomPlan") }
+          if s < 2 { faute("demandé avant la première image") }
+          rienVu = 0
           if retire { faute("clignote dans le passage") }
           relances += 1
           relief = true
@@ -89,10 +96,10 @@ func enchainements(_ n: Int) {
           relances += 1
           profondeur = true
         case .retirer:
-          if roomPlanAllume { faute("éteint le maillage de RoomPlan") }
+          if roomPlanAllume, !regle.insiste { faute("éteint le maillage de RoomPlan") }
           if retire { faute("retiré deux fois") }
           retire = true
-          relief = false
+          relief = roomPlanAllume
           notre = false
         }
         if relances > RegleDuRelief.RELANCES_MAX { faute("trop de relances dans le relevé") }
@@ -101,7 +108,7 @@ func enchainements(_ n: Int) {
           faute("éteint sans raison dite")
         }
       }
-      if refus == nil, !agite, !ecrase, regle.renonce == nil {
+      if refus == nil, !agite, !ecrase, regle.renonce == nil, duree > 2 {
         calmes += 1
         if relief { calmesAllumes += 1 }
       }
@@ -158,7 +165,7 @@ do {
   // Un appel de deux minutes juste après la relance : le suivi n'y est pour rien.
   var a = RegleDuRelief()
   a.commencer(notre: false)
-  _ = a.battre(RegleDuRelief.Vu(lisible: true, relief: false, profondeur: nil, suivi: .demarre, chaleur: 0, cameraLente: false))
+  _ = a.battre(RegleDuRelief.Vu(lisible: true, relief: false, profondeur: false, suivi: .demarre, chaleur: 0, cameraLente: false))
   var ordres = 0
   for _ in 0..<120 where a.battre(RegleDuRelief.Vu(lisible: false, relief: true, profondeur: true, suivi: .demarre, chaleur: 0, cameraLente: false)) != .rien { ordres += 1 }
   let retour = a.battre(RegleDuRelief.Vu(lisible: true, relief: true, profondeur: true, suivi: .demarre, chaleur: 0, cameraLente: false))
@@ -195,6 +202,68 @@ do {
   r.commencer(notre: false)
   _ = r.battre(vu(true, suivi: .normal))
   verifier("le maillage de RoomPlan reste à lui, en pause aussi", r.veiller(vu(true, chaleur: 3)) == .rien)
+}
+
+do {
+  // LE SCAN DE DOUZE SECONDES : chaque panne possible donne SON mot, dès dix secondes.
+  typealias Fil = ChronologieDuRelief
+  /// `prend` : la session garde la demande. `reprise` : RoomPlan l'écrase à ce dixième-là.
+  func scan(_ duree: Int = 100, depart: Bool = true, lisible: Bool = true, image: Bool = true, suivi: Int = 20,
+            prend: Bool = true, reprise: (Int) -> Bool = { _ in false }, ancre: Int? = nil, perdueA: Int = .max,
+            roomPlan: Bool = false, chaud: Bool = false, refus: String? = nil, fin: Bool = true) -> (String, Fil) {
+    var regle = RegleDuRelief(refus: refus)
+    var fil = Fil()
+    var relief = roomPlan
+    if depart {
+      regle.commencer(notre: false)
+      fil.partir()
+    }
+    for t in stride(from: 0, through: depart ? duree : -1, by: 2) {
+      let la = image && t >= 4
+      let n = relief && la && t >= (ancre ?? .max) && t < perdueA ? 5 : 0
+      if reprise(t) { relief = false }
+      if lisible { fil.lire(sorte: "ARWorldTrackingConfiguration", reglages: (relief: roomPlan ? 1 : 0, profondeur: true, carte: false)) }
+      fil.regarder(Fil.Coup(relief: lisible ? relief : nil, image: la, normal: la && t >= suivi,
+                            profondeur: la, maillage: n, plans: la && t > 30 ? 1 : 0), a: t)
+      guard t % 10 == 0 else { continue }
+      let ordre = regle.battre(RegleDuRelief.Vu(
+        lisible: lisible, relief: relief, profondeur: la ? true : nil, suivi: la && t >= suivi ? .normal : .demarre,
+        chaleur: chaud ? 2 : 0, cameraLente: false, memoire: 1500, ancres: n))
+      if ordre == .allumer {
+        relief = prend || roomPlan
+        fil.demander(a: t, tenu: relief)
+      }
+    }
+    let aLaFin = relief && duree >= (ancre ?? .max) && duree < perdueA && fin ? 5 : 0
+    fil.finir(maillage: aLaFin, image: fin && image, a: depart ? duree : nil)
+    return (fil.raison(pourquoi: regle.pourquoi, parNous: regle.parNous), fil)
+  }
+  let cas: [(String, String, String)] = [
+    ("le maillage vient", "lu", scan(ancre: 35).0),
+    ("RoomPlan ne dit jamais qu'il part", "depart", scan(depart: false).0),
+    ("iOS 16", "ios", scan(refus: "ios").0),
+    ("configuration illisible", "inconnue", scan(lisible: false).0),
+    ("aucune image", "image", scan(image: false).0),
+    ("déjà chaud", "chaleur", scan(chaud: true).0),
+    ("ARKit n'applique jamais la demande", "refuse", scan(prend: false).0),
+    ("RoomPlan la reprend à chaque fois", "ecrase", scan(reprise: { $0 % 10 == 6 }).0),
+    ("RoomPlan la reprend au dernier moment", "repris", scan(98, reprise: { $0 == 96 }).0),
+    ("le suivi ne vient pas", "sansSuivi", scan(suivi: 900).0),
+    ("scan de cinq secondes", "court", scan(50).0),
+    ("demandé, gardé, suivi bon, et rien", "muet", scan().0),
+    ("vu, puis disparu", "perdu", scan(ancre: 35, perdueA: 80).0),
+    ("plus d'image à la fin", "fin", scan(ancre: 35, fin: false).0),
+    ("RoomPlan le dit allumé et le rend", "lu", scan(ancre: 35, roomPlan: true).0),
+  ]
+  for (quoi, attendu, eu) in cas { verifier("dix secondes, \(quoi) : « \(attendu) »", eu == attendu, eu) }
+  verifier("chaque panne a un mot à elle", Set(cas.map { $0.1 }).count == cas.count - 1)
+  let (motRP, filRP) = scan(120, roomPlan: true)
+  verifier("RoomPlan le dit allumé et ne rend rien : on le demande quand même, en douze secondes",
+           filRP.temps["demande"] != nil && motRP == "muet", "\(motRP), \(filRP.temps)")
+  let f = scan(ancre: 35).1
+  verifier("la profondeur venait avant notre geste, et cela se lit",
+           f.temps["profondeurAvant"] != nil && (f.temps["demande"] ?? 0) > (f.temps["image"] ?? 99), "\(f.temps)")
+  verifier("les reprises de RoomPlan sont comptées", scan(reprise: { $0 == 16 || $0 == 26 }).1.pertes == 2)
 }
 
 // --------------------------------------------------------------- la lecture

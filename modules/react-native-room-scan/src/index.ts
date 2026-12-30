@@ -210,6 +210,26 @@ export interface MatiereLue {
   decalage: number;
 }
 
+/** Le relief, de son départ à « Terminer ». Tous les temps en dixièmes de seconde. */
+export interface FilDuRelief {
+  /** Le mot exact : `lu`, ou pourquoi il ne l'est pas. */
+  raison: string;
+  /** Combien de fois RoomPlan a dit « je pars ». */
+  departs: number;
+  /** Combien de fois il a remis sa configuration par-dessus la nôtre. */
+  pertes: number;
+  duree: number;
+  /** Première fois : image, suivi, configuration, demande, prise, repris, ancre, plan, profondeurAvant, profondeurApres. */
+  temps: Record<string, number>;
+  /** Le temps laissé au maillage, demandé et suivi bon. */
+  laisse?: number;
+  ancresFin: number;
+  imageFin: boolean;
+  /** Le nom de la configuration de RoomPlan, et ce qu'elle demandait AVANT notre geste. */
+  sorte?: string;
+  avant?: { relief: number; profondeur: boolean; carte: boolean };
+}
+
 /**
  * CE QUE LE SCAN DIT DE LUI-MÊME — des nombres et des mots, jamais de
  * géométrie. Ils répondent, sur un vrai iPhone, à ce qu'on ne peut que
@@ -236,6 +256,8 @@ export interface MesuresDuScan {
     /** Part des images portant une carte de profondeur (%). */
     profondeur: number;
     profondeurDemandee: boolean;
+    /** Ce qui s'est passé, dans l'ordre : même un scan de dix secondes répond (voir `ChronologieDuRelief`). */
+    fil?: FilDuRelief;
   };
   images: {
     affichees: number;

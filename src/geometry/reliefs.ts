@@ -9,7 +9,7 @@
  * Ce bilan part avec le journal et le diagnostic. Des nombres, jamais de
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
-import type { MesuresDuScan, ScanResult } from 'react-native-room-scan';
+import type { FilDuRelief, MesuresDuScan, ScanResult } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 
 export interface BilanDesReliefs {
@@ -44,6 +44,19 @@ const POURQUOI: Record<string, string> = {
   ecrase: 'RoomPlan l’a repris à chaque fois',
   panne: 'la session était tombée',
   plantage: 'l’app s’était fermée pendant un scan',
+  // Les mots de la chronologie (`ChronologieDuRelief`), quand la règle n'en dit rien.
+  depart: 'RoomPlan n’a jamais annoncé son départ',
+  image: 'aucune image de la caméra',
+  configuration: 'RoomPlan n’a pas laissé lire sa configuration',
+  attente: 'la demande n’a pas eu le temps de partir',
+  refuse: 'l’iPhone n’a pas pris la demande',
+  repris: 'RoomPlan a remis sa configuration par-dessus',
+  sansSuivi: 'l’iPhone ne se repérait pas encore',
+  court: 'le scan était trop court pour conclure',
+  muet: 'demandé et gardé, mais l’iPhone n’a rien rendu',
+  muetRoomPlan: 'RoomPlan le dit allumé, mais ne rend rien',
+  perdu: 'vu pendant le scan, disparu à la fin',
+  fin: 'l’image de fin manquait',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -58,6 +71,29 @@ export function reliefsNonLus(r: Pick<ScanResult, 'maillage' | 'mesures'>): stri
   return l && ((l.decales ?? 0) > 0 || (l.sansPlace ?? 0) > 0) ? 'reliefs lus en partie' : null;
 }
 
+/** Un scan sans relief dit la raison exacte, puis les temps qui la prouvent. */
+function direLeFil(f: FilDuRelief): string[] {
+  const s = (d: number) => `${(d / 10).toFixed(1).replace('.', ',')} s`;
+  const t = f.temps;
+  const quand = (nom: string, cle: string) => (t[cle] === undefined ? [] : [`${nom} ${s(t[cle])}`]);
+  return [
+    ...(f.raison === 'lu' ? [] : [`Reliefs non lus : ${POURQUOI[f.raison] ?? f.raison}`]),
+    [
+      `Scan ${s(f.duree)}`,
+      ...quand('image', 'image'),
+      ...quand('repérage', 'suivi'),
+      ...quand('relief demandé', 'demande'),
+      ...(f.pertes > 0 ? [`repris ${f.pertes} fois`] : []),
+      ...(t.ancre === undefined ? ['aucun relief'] : quand('relief', 'ancre')),
+      t.profondeurAvant !== undefined
+        ? 'profondeur sans notre demande'
+        : t.profondeurApres !== undefined
+          ? 'profondeur après notre demande'
+          : 'aucune profondeur',
+    ].join(' · '),
+  ];
+}
+
 /** Les lignes du Diagnostic : le relief, les images, les deux matières, les coffres. */
 export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attentePlan?: number): string[] {
   const out: string[] = [];
@@ -70,6 +106,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
     if (r.plans !== undefined) relief.push(PLANS[r.plans] ?? `plans ${r.plans}`);
     relief.push(`profondeur ${r.profondeur} %`);
     out.push(relief.join(' · '));
+    if (r.fil) out.push(...direLeFil(r.fil));
     const i = m.images;
     out.push(
       [

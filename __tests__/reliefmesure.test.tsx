@@ -51,6 +51,12 @@ const mesures = (r: Partial<MesuresDuScan['relief']> = {}): MesuresDuScan => ({
   },
 });
 
+const fil = {
+  raison: 'muet', departs: 1, pertes: 1, duree: 100, laisse: 80, ancresFin: 0, imageFin: true,
+  temps: { image: 4, suivi: 20, configuration: 0, demande: 10, prise: 10, repris: 16, profondeurAvant: 4 },
+  sorte: 'ARWorldTrackingConfiguration', avant: { relief: 0, profondeur: true, carte: false },
+};
+
 describe('le natif demande le relief', () => {
   const m = natif('RoomScanManager.swift');
   const g = natif('RoomScanRelief.swift');
@@ -138,12 +144,31 @@ describe('le natif demande le relief', () => {
       [...regle.matchAll(/(?:pourquoi = |renonce = |retirer\(|renoncer\(|return )"(\w+)"|\? "(\w+)" : nil|relancesDuPassage > 0 \? "(\w+)" : "(\w+)"/g)]
         .flatMap((x) => x.slice(1).filter(Boolean)),
     );
+    for (const m of corps(regle, 'func raison(').matchAll(/"(\w+)"/g)) mots.add(m[1]!);
+    for (const horsMots of ['lu', 'prise']) mots.delete(horsMots);
     expect([...mots].sort()).toEqual([
-      'appareil', 'chaleur', 'ecrase', 'images', 'inconnue', 'ios', 'memoire', 'panne', 'plantage', 'relances', 'suivi',
+      'appareil', 'attente', 'chaleur', 'configuration', 'court', 'depart', 'ecrase', 'fin', 'image', 'images',
+      'inconnue', 'ios', 'memoire', 'muet', 'muetRoomPlan', 'panne', 'perdu', 'plantage', 'refuse', 'relances',
+      'repris', 'sansSuivi', 'suivi',
     ]);
-    for (const mot of mots) {
+    const dits = [...mots].map((mot) => {
       expect(phrasesDesMesures(mesures({ eteint: mot }))[0]).not.toContain(`: ${mot} ·`);
-    }
+      return phrasesDesMesures(mesures({ fil: { ...fil, raison: mot } }))[1];
+    });
+    // Chaque panne se lit à part ; seules les deux formes d'« illisible » se disent pareil.
+    expect(new Set(dits).size).toBe(dits.length - 1);
+  });
+
+  it('le début du scan se regarde cinq fois par seconde, sans donner d’ordre', () => {
+    // Les pannes se déroulent en vrai Swift : `tools/essais-swift/main.swift`.
+    const guet = corps(g, 'private func guetter()');
+    expect(guet).not.toMatch(/session\.run|relancer|\.copy\(\)/);
+    expect(corps(g, 'func arreter()')).toContain('guet?.invalidate()');
+    expect(corps(g, 'private func battre()').indexOf('guetter()')).toBeLessThan(
+      corps(g, 'private func battre()').indexOf('regle.battre('),
+    );
+    // « Terminer » : la session se regarde une dernière fois avant l'arrêt.
+    expect(corps(m, 'private func lancerLeMaillage()')).toContain('gardien.finir(session, ancres: ancres.count)');
   });
 });
 
@@ -178,6 +203,19 @@ describe('ce que l’app en dit', () => {
     expect(p).toContain('1 sans saillie retenue · 1 non lue');
     expect(p).not.toMatch(/pas de coffre/);
     expect(phrasesDesMesures(mesures({ par: 'personne', premiereAncre: undefined }))[0]).toContain('aucune ancre reçue');
+  });
+
+  it('un scan de dix secondes sans relief dit pourquoi, et les temps qui le prouvent', async () => {
+    const m = mesures({ premiereAncre: undefined, ancresMax: 0, fil });
+    const lignes = phrasesDesMesures(m);
+    expect(lignes[1]).toBe('Reliefs non lus : demandé et gardé, mais l’iPhone n’a rien rendu');
+    expect(lignes[2]).toBe(
+      'Scan 10,0 s · image 0,4 s · repérage 2,0 s · relief demandé 1,0 s · repris 1 fois · aucun relief · profondeur sans notre demande',
+    );
+    usePannes.getState().noterScan({ secondes: 10 }, { ancres: 0 } as never, m, { baies: 0, coffres: 0, ecartes: {} });
+    const parti = JSON.stringify(await instantané());
+    expect(parti).toContain('"raison":"muet"');
+    expect(parti).toContain('"profondeurAvant":4');
   });
 
   it('au diagnostic partent des nombres : ni carte du plafond, ni chemin de fichier', async () => {
