@@ -129,6 +129,8 @@ export interface Place extends Px {
   attache?: Px;
   /** Le nu du mur, en face de la cote : elle y reste accrochée quand le plan grandit sous les doigts. */
   pied?: Px;
+  /** Son nom parmi les places d'une cote (côté, glissement) : la liste s'allonge avec le zoom, un rang n'y suit personne. */
+  nom?: string;
 }
 
 /** Un rectangle à l'écran, en pixels, aligné sur les axes. */

@@ -57,15 +57,15 @@ const TITRE = 17;
 const [L, H] = [402, 700];
 const C = { x: L / 2, y: H / 2 };
 
-function monter() {
+function monter(editable = false, l = L, h = H) {
   let t: TestRenderer.ReactTestRenderer;
   act(() => useScanStore.getState().ouvrirExemple());
   act(() => {
-    t = TestRenderer.create(<FloorplanEditor showMeasures showFixtures={false} editable={false} selectedWallId={null} onSelectWall={() => {}} />);
+    t = TestRenderer.create(<FloorplanEditor showMeasures showFixtures={false} editable={editable} selectedWallId={null} onSelectWall={() => {}} />);
   });
   arbre = t!;
   const hote = () => t!.root.findAllByType(View).find((n) => typeof n.props.onLayout === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')!.props;
-  act(() => hote().onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: L, height: H } } }));
+  act(() => hote().onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: l, height: h } } }));
   return { t: t!, hote };
 }
 
@@ -209,4 +209,22 @@ it('le détail paraît en fondu : à mi-chemin, l’ancien et le neuf se croisen
   passer(600);
   // Rien d'à demi effacé ne traîne.
   expect(cotes().every((o) => o > 0.98)).toBe(true);
+});
+
+it('en édition, la cote d’un refend garde sa face : son chiffre ne change pas au lâcher', () => {
+  // Entre un mur et ses deux faces, la longueur au nu diffère : 3,53 m d'un côté, 3,60 m de l'autre.
+  for (const [l, h] of [[390, 844], [402, 874]]) {
+    for (const vise of [1.75, 2, 2.2]) {
+      const { t, hote } = monter(true, l, h);
+      const lacher = pincer(hote, vise);
+      const cotes = () => lire(t).mots.filter((m) => /^\d+,\d\d m$/.test(m.t));
+      const avant = cotes();
+      lacher();
+      passer(600);
+      const perdues = avant.filter((m) => !cotes().some((x) => x.t === m.t) && cotes().some((x) => Math.hypot(x.x - m.x, x.y - m.y) < 90));
+      expect({ l, vise, perdues: perdues.map(dire) }).toEqual({ l, vise, perdues: [] });
+      act(() => t.unmount());
+      arbre = null;
+    }
+  }
 });

@@ -3577,8 +3577,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // La part de l'écart qui grandit avec le plan : elle va avec l'accroche, pas avec l'encre.
         duPlan = 0,
       ): Place[] => {
+        const nomme = (sens: { x: number; y: number }) => (sens.x * perpS.x + sens.y * perpS.y >= 0 ? '+' : '-');
         const pres = (sens: { x: number; y: number }) =>
           glisses.map((d) => ({
+            nom: `${nomme(sens)}${d}`,
             x: mil.x + sens.x * (face(sens) + ecart) + leLong.x * d * longueurPx,
             y: mil.y + sens.y * (face(sens) + ecart) + leLong.y * d * longueurPx,
             pied: {
@@ -3588,6 +3590,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           }));
         const loin = (sens: { x: number; y: number }) =>
           Array.from({ length: decales }, (_, k) => ({
+            nom: `${nomme(sens)}loin${k}`,
             x: mil.x + sens.x * (face(sens) + ecart + 13 * (k + 1)),
             y: mil.y + sens.y * (face(sens) + ecart + 13 * (k + 1)),
             attache: { x: mil.x + sens.x * face(sens), y: mil.y + sens.y * face(sens) },
@@ -3734,7 +3737,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     [pastillesPosees, nomSurCote, centre],
   );
   /** Où chaque cote est écrite : au lâcher, elle y reste (voir `nomsPoses`). */
-  const cotesPosees = useRef<{ donnees: object; zoom: number; places: Map<string, number> } | null>(null);
+  const cotesPosees = useRef<{ donnees: object; zoom: number; places: Map<string, string> } | null>(null);
   const cotesArbitrees = useMemo(() => {
     const avant = !recadre && cotesPosees.current?.donnees === donneesDesNoms ? cotesPosees.current : null;
     const plusDePlace = !!avant && zoomCotes > avant.zoom * 1.15;
@@ -3823,16 +3826,27 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     encombrants.push(...pastillesSurCotes);
     if (mTraits) for (const t of cotesTotales) encombrants.push(boiteDePoints([t.a, t.b].map((p) => mCotes.toPx(mTraits.toMeters(p)))));
     // Trois points de jeu : deux plaques ne se touchent pas (captures du simulateur).
+    const noms = new Map(items.map((e) => [e.id, new Map(e.places.map((p, k) => [p, p.nom ?? `#${k}`]))]));
     if (avant)
-      for (const e of items) {
-        const k = avant.places.get(e.id);
-        if (k !== undefined && (k === 0 || !plusDePlace)) e.tenue = k;
-      }
+      items.forEach((e, i) => {
+        const sien = avant.places.get(e.id);
+        const k = e.places.findIndex((p) => noms.get(e.id)!.get(p) === sien);
+        if (k < 0) return;
+        if (k === 0 || !plusDePlace) items[i] = { ...e, tenue: k };
+        /*
+          PLUS DE PLACE, MAIS DU MÊME CÔTÉ : l'autre face du mur n'a pas la
+          même longueur au nu, et « 3,53 m » devenait « 3,60 m » au lâcher.
+        */
+        else if (e.places[k].nom) {
+          const memes = e.places.filter((p) => p.nom![0] === sien![0] && !p.attache);
+          items[i] = { ...e, places: [...memes, ...e.places.filter((p) => !memes.includes(p))] };
+        }
+      });
     const poses = placerEtiquettes(items, prises, 3, encombrants);
     cotesPosees.current = {
       donnees: donneesDesNoms,
       zoom: zoomCotes,
-      places: new Map(items.flatMap((e) => (poses.has(e.id) ? [[e.id, e.places.indexOf(poses.get(e.id)!)] as [string, number]] : []))),
+      places: new Map(items.flatMap((e) => (poses.has(e.id) ? [[e.id, noms.get(e.id)!.get(poses.get(e.id)!)!] as [string, string]] : []))),
     };
     const boites = [...poses.entries()].map(([id, p]) => {
       const e = items.find((x) => x.id === id)!;
