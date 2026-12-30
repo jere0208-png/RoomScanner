@@ -25,6 +25,7 @@ import { StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
+import { ActionSheet } from '../src/components/Sheet';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { Toolbar2D, Toolbar3D } from '../src/screens/result/ResultToolbar';
 import { useScanStore } from '../src/store/scanStore';
@@ -79,5 +80,21 @@ it.each([0, 100, 300, 2500])('« Meubler » %i ms après la 3D : le plan est là
   const [outils] = t.root.findAllByType(Toolbar2D as never);
   expect((outils.props as { edition: boolean }).edition).toBe(true);
   expect(valeur((outils.props as { anim: unknown }).anim)).toBeCloseTo(1);
+  act(() => t.unmount());
+});
+
+it('« Ajouter un mur » dans un contour fermé : le mur neuf est choisi, prêt à placer', () => {
+  const t = enTroisD();
+  passer(t, 2500);
+  const avant = new Set(useScanStore.getState().walls.map((w) => w.id));
+  act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Options du plan' && !!n.props.onPress)[0].props.onPress());
+  const feuille = t.root.findAllByType(ActionSheet).find((n) => n.props.data)!;
+  act(() => feuille.props.data.actions.find((x: { label: string }) => x.label === 'Ajouter un mur').onPress());
+  passer(t, 3000);
+  const neufs = useScanStore.getState().walls.filter((w) => !avant.has(w.id));
+  expect(neufs).toHaveLength(1);
+  const [plan] = t.root.findAllByType(FloorplanEditor as never);
+  expect((plan.props as { selectedWallId: string | null }).selectedWallId).toBe(neufs[0].id);
+  expect(opaciteDuPlan(t)).toBe(1);
   act(() => t.unmount());
 });

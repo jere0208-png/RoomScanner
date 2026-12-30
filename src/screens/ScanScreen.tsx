@@ -38,11 +38,12 @@ export const ASSEMBLAGE_TROP_LONG = 90000;
 /**
  * MURS, PORTES, FENÊTRES ET MEUBLES, OU LES TROIS PREMIERS — la pastille tient
  * entre la croix et l'éclair, 136 points de moins que l'écran. À quatre nombres de
- * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large. Les meubles
+ * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large et les
+ * touchait à 402. Les meubles
  * cèdent leur place, selon l'écran et non selon les nombres : un compteur qui
  * disparaîtrait en plein relevé ferait croire à une perte. Le bilan les compte.
  */
-export const quatreCompteurs = (largeur: number) => largeur >= 400;
+export const quatreCompteurs = (largeur: number) => largeur >= 420;
 
 /** Le rappel de ce qu'on scanne s'efface seul : il se lit en entrant. */
 export const DUREE_CONTEXTE = 4000;
@@ -424,8 +425,8 @@ export function ScanScreen() {
             <CompteurVivant
               key={i}
               valeur={n}
-              // « 1 porte », pas « 1 portes ».
-              libelle={(n === 1 ? label.slice(0, -1) : label).toLowerCase()}
+              // « 1 porte », « 0 porte » : le pluriel commence à deux.
+              libelle={(n < 2 ? label.slice(0, -1) : label).toLowerCase()}
               ouverture={ouverture}
               actif={!paused && !processing}
               style={[styles.stat, i > 0 && styles.statBorder]}
@@ -544,7 +545,7 @@ export function ScanScreen() {
           <Text style={styles.panneTexte}>
             {interruption
               ? phraseInterruption(interruption)
-              : 'Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y recale.'}
+              : 'Revenez au même endroit et visez un mur déjà scanné.'}
           </Text>
           <TouchableOpacity
             style={styles.repriseBouton}
