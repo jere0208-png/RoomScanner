@@ -21,6 +21,7 @@
  * conventions du dessin de bâtiment, et les deux erreurs qui ne se voient
  * qu'une fois le mobilier commandé.
  */
+import { symboleDuModele } from '../geometry/symboles2d';
 import { dansLeBati, pocheDesMurs } from '../geometry/poche';
 import { contourDuQuad, seDistingue, type NatureMur } from '../geometry/natureMurs';
 import {
@@ -126,7 +127,7 @@ export interface PlanPourDxf {
     passe un  entier reste accepte.
   */
   fixtures: Pick<Fixture, 'id' | 'kind' | 'wallId' | 'along'>[];
-  objects?: { id: string; transform: number[]; width: number; depth: number }[];
+  objects?: { id: string; modele?: string; transform: number[]; width: number; depth: number }[];
   /**
    * LE PLAFOND — revue « Claire » : le ruban LED n'existait jamais en DXF.
    * Ce qui y est posé, sur son calque ; un ruban, à son tracé.
@@ -524,6 +525,11 @@ export function buildDxf(plan: PlanPourDxf): string {
       z: cz + ux.z * w * sx + uz.z * d * sz,
     });
     out += polyligne(CALQUE.meubles, [coin(-1, -1), coin(1, -1), coin(1, 1), coin(-1, 1)]);
+    // Et son symbole : le vélo, la voiture ou l'évier se lisent dans le logiciel aussi.
+    const symbole = symboleDuModele(o.modele, o.width, o.depth);
+    for (const t of symbole?.traits ?? []) {
+      out += polyligne(CALQUE.meubles, t.map((q) => ({ x: cx + ux.x * q.x + uz.x * q.y, z: cz + ux.z * q.x + uz.z * q.y })), false);
+    }
   }
 
   /*

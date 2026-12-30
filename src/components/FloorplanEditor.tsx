@@ -4063,7 +4063,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const d = f.depth * mTraits.scale;
     // Tenu seul, ou l'un des meubles choisis à plusieurs : même trait bleu.
     const choisi = o.id === selectedObjectId || !!meublesChoisis?.includes(o.id);
-    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o));
+    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), o.modele);
     const refuse = poseRefusee && o.id === selectedObjectId;
     // L'emprise se cerne si le symbole ne la dessine pas, ou si elle a quelque chose à dire.
     const cerne = symbole.corps || choisi || refuse || !!meublesEnConflit?.has(o.id);
