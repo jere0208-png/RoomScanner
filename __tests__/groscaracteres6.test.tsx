@@ -27,6 +27,7 @@ import { CeilingBar } from '../src/components/CeilingBar';
 import { ChoixOuverture } from '../src/components/ChoixOuverture';
 import { ControlePastille } from '../src/components/ControlePastille';
 import { DecorSheet } from '../src/components/DecorSheet';
+import { CATALOGUE as MODELES_OUVERTURE } from '../src/geometry/modelesOuvertures';
 import { PLAFOND_TITRE } from '../src/components/EnTetePage';
 import { RoomBar } from '../src/components/RoomBar';
 import { RoomChoice } from '../src/components/RoomChoice';
@@ -158,9 +159,13 @@ describe('les feuilles et les boutons', () => {
     const p = texte(monter(f, 2), 'Blanc cassé');
     expect([p.numberOfLines, p.maxFontSizeMultiplier]).toEqual([2, PLAFOND_BARRE]);
   });
-  it('« Fenêtre » reste dans sa carte', () => {
-    const p = texte(monter(<ChoixOuverture visible onClose={rien} onChoisir={rien} />, 2), 'Fenêtre');
-    expect([p.maxFontSizeMultiplier, plat(p.style).textAlign]).toEqual([PLAFOND_TITRE, 'center']);
+  it('chaque modèle de porte et de fenêtre garde son nom dans sa case', () => {
+    const t = monter(<ChoixOuverture visible onClose={rien} onChoisir={rien} />, 2);
+    expect(MODELES_OUVERTURE.length).toBeGreaterThan(14);
+    for (const { nom } of MODELES_OUVERTURE) {
+      const p = texte(t, nom);
+      expect([nom, p.maxFontSizeMultiplier, p.numberOfLines, p.adjustsFontSizeToFit]).toEqual([nom, PLAFOND_TITRE, 1, true]);
+    }
   });
   it('le choix d’un appareil : deux tuiles larges par rangée quand c’est agrandi', () => {
     const largeur = (g: number) => {
