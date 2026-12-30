@@ -750,12 +750,12 @@ function signetsDuDossier(feuilles: FeuilleAnnoncee[]): Signet[] {
   let avant: FeuilleAnnoncee | null = null;
   feuilles.forEach((f, page) => {
     const dernier = out[out.length - 1];
-    if (avant && dernier && avant.genre === f.genre && avant.partie === f.partie) {
+    if (avant && dernier && avant.genre === f.genre && avant.partie === f.partie && avant.niveau === f.niveau) {
       if (f.genre === 'elevation') {
         dernier.enfants ??= [{ titre: avant.titre, page: dernier.page }];
         dernier.enfants.push({ titre: f.titre, page });
       }
-      dernier.titre = GENRE_EN_CLAIR[f.genre];
+      dernier.titre = avecNiveau(GENRE_EN_CLAIR[f.genre], f);
     } else {
       out.push({ titre: f.intitule, page });
     }
@@ -1432,6 +1432,58 @@ function drawLegendBox(
     }
   });
   return haut;
+}
+
+/**
+ * LA LÉGENDE ÉTALÉE SUR LA LARGEUR DE LA FEUILLE — quand le plan descend
+ * jusqu'à elle : autant de colonnes que `large` en loge, les plus courtes
+ * possible, les sections dans leur ordre. Une section plus longue que sa
+ * colonne continue sur la suivante, sous un titre blanc.
+ */
+function etalerLaLegende(
+  colonnes: LegendSection[][],
+  large: number,
+  largeurDe: (cols: LegendSection[][]) => number,
+): LegendSection[][] {
+  // Une section sans titre continue la précédente (« Lien de commande »).
+  const sections: LegendSection[] = [];
+  for (const s of colonnes.flat()) {
+    const avant = sections[sections.length - 1];
+    if ((!s.titre || !s.titre.trim()) && avant) avant.lignes = [...avant.lignes, ...s.lignes];
+    else sections.push({ ...s });
+  }
+  const ranger = (rangs: number, couper: boolean) => {
+    const cols: LegendSection[][] = [[]];
+    let pris = 0;
+    const tourner = () => {
+      if (pris > 0) cols.push([]);
+      pris = 0;
+    };
+    for (const s of sections) {
+      let { titre, lignes } = s;
+      const entete = titre ? 1 : 0;
+      if (pris + entete + (couper ? 1 : lignes.length) > rangs) tourner();
+      while (lignes.length > 0) {
+        const n = couper ? rangs - pris - entete : lignes.length;
+        cols[cols.length - 1].push({ ...s, titre, lignes: lignes.slice(0, n) });
+        pris += entete + Math.min(n, lignes.length);
+        lignes = lignes.slice(n);
+        if (lignes.length > 0) tourner();
+        titre = titre ? ' ' : titre;
+      }
+    }
+    return cols;
+  };
+  const total = sections.reduce((n, s) => n + 1 + s.lignes.length, 0);
+  // Une section entière par colonne de préférence, coupée si c'est plus court.
+  for (let rangs = 2; rangs < total; rangs++) {
+    for (const couper of [false, true]) {
+      const cols = ranger(rangs, couper);
+      const trop = cols.some((c) => c.reduce((n, s) => n + (s.titre ? 1 : 0) + s.lignes.length, 0) > rangs);
+      if (!trop && largeurDe(cols) <= large) return cols;
+    }
+  }
+  return colonnes;
 }
 const TITLE_H = 66;
 /**
@@ -2157,16 +2209,10 @@ function draw3DView(
     }
   }
   for (const gauche of enBandes ? [] : [true, false]) {
-    const colonne = etiquettes
+    const siennes = etiquettes
       .filter((e) => e.gauche === gauche)
       .map((e) => ({ ...e, ancre: project(e.monde) }));
-    if (colonne.length === 0) continue;
-    const ys = rangerEnColonne(
-      colonne.map((e) => e.ancre.y),
-      box.y + 16,
-      box.y + box.h - 14,
-      26,
-    );
+    if (siennes.length === 0) continue;
     /*
       LE BORD SUIT LE DESSIN RÉEL — revue « typographie » : calé sur le
       cadrage, il laissait les étiquettes de la page de garde (zoomée) sur
@@ -2177,7 +2223,36 @@ function draw3DView(
     const bordDessin = gauche
       ? Math.min(cadre.x, ...dessines.map((q) => q.x)) - 10
       : Math.max(cadre.x + cadre.w, ...dessines.map((q) => q.x)) + 10;
-    const largeurMax = Math.max(...colonne.map(largeurDe));
+    /*
+      UN NOM LONG NE POUSSE PAS SA COLONNE SUR LA VUE — tour 5 : « Chambre
+      d'amis de Maëlle et Zoé côté for » recouvrait la maquette et son propre
+      point de repère, et entraînait « Bibliothèque » avec lui. Plus large que
+      la marge, il passe sur deux lignes si la hauteur le permet ; sinon il
+      s'abrège.
+    */
+    // La place jusqu'à la maquette elle-même, son coude de trait compris.
+    const xs = dessines.map((q) => q.x);
+    const place = Math.max(60, (gauche ? Math.min(cadre.x + cadre.w, ...xs) - box.x : box.x + box.w - Math.max(cadre.x, ...xs)) - 20);
+    const deuxLignes = (siennes.length - 1) * 36 <= box.h - 40;
+    const enLignes = (nom: string): string[] => {
+      if (largeurDuTexte(nom, 9, true) <= place) return [nom];
+      const court = nomAbrege(nom);
+      if (!deuxLignes) return [fitText(court, 9, place, true)];
+      const entier = [nom, court].map((t) => wrapText(t, 9, place - 1, true)).find((ls) => ls.length <= 2);
+      const lignes = entier ?? wrapText(court, 9, place - 1, true);
+      return [lignes[0], ...(lignes.length > 1 ? [lignes.slice(1).join(' ')] : [])].map((l) => fitText(l, 9, place, true));
+    };
+    const colonne = siennes.map((e) => ({ ...e, lignes: e.nom ? enLignes(e.nom) : [] }));
+    const double = colonne.some((e) => e.lignes.length > 1);
+    const ys = rangerEnColonne(
+      colonne.map((e) => e.ancre.y),
+      box.y + 16,
+      box.y + box.h - (double ? 24 : 14),
+      double ? 36 : 26,
+    );
+    const largeurLignes = (e: (typeof colonne)[0]) =>
+      Math.max(...e.lignes.map((l) => largeurDuTexte(l, 9, true)), largeurDuTexte(e.aire, 7.5));
+    const largeurMax = Math.max(...colonne.map(largeurLignes));
     const bord = gauche
       ? Math.max(box.x + 6 + largeurMax, bordDessin)
       : Math.min(box.x + box.w - 6 - largeurMax, bordDessin);
@@ -2198,10 +2273,10 @@ function draw3DView(
     const surLeDessin = gauche ? bord > bordDessin + 0.5 : bord < bordDessin - 0.5;
     colonne.forEach((e, i) => {
       const y = ys[i];
-      const lw = largeurDe(e) + 4;
-      const haut = e.nom ? 21 : 12;
+      const lw = largeurLignes(e) + 4;
+      const haut = e.nom ? 11 + 10 * e.lignes.length : 12;
       if (surLeDessin) d.rect(gauche ? bord - lw + 2 : bord - 2, (e.nom ? y - 13 : y - 3), lw, haut, '#FFFFFF', null);
-      if (e.nom) d.text(e.nom, bord, y, 9, INK, { bold: true, align });
+      e.lignes.forEach((l, k) => d.text(l, bord, y + 10 * (e.lignes.length - 1 - k), 9, INK, { bold: true, align }));
       d.text(e.aire, bord, e.nom ? y - 10 : y, e.nom ? 7.5 : 9, e.nom ? GREY : INK, { align, bold: !e.nom });
     });
   }
@@ -2734,20 +2809,17 @@ function planPage(
     qu'on venait de corriger — la boîte réservée doit être celle qu'on
     dessine, ici aussi.
   */
-  const legendeW =
-    colonnesLegende.length === 0
+  const largeurLegende = (cols: LegendSection[][]) =>
+    cols.length === 0
       ? 0
-      : Math.max(...colonnesLegende.map(largeurColonne)) *
-          colonnesLegende.length +
-        CADRE_MARGE * (colonnesLegende.length + 1);
+      : Math.max(...cols.map(largeurColonne)) * cols.length + CADRE_MARGE * (cols.length + 1);
+  let legendeW = largeurLegende(colonnesLegende);
   /* Autant de rangs que la colonne la plus fournie — titres compris. */
   const rangsDeColonne = (sections: LegendSection[]) =>
     sections.reduce((t, sec) => t + (sec.titre ? 1 : 0) + sec.lignes.length, 0);
-  let legendeH =
-    colonnesLegende.length === 0
-      ? 0
-      : Math.max(...colonnesLegende.map(rangsDeColonne)) * CADRE_LIGNE +
-        CADRE_MARGE * 2;
+  const hauteurLegende = (cols: LegendSection[][]) =>
+    cols.length === 0 ? 0 : Math.max(...cols.map(rangsDeColonne)) * CADRE_LIGNE + CADRE_MARGE * 2;
+  let legendeH = hauteurLegende(colonnesLegende);
   const avecLegende = colonnesLegende.length > 0;
   /** Le bas de la légende : à seize points du cartouche, moins s'il faut la descendre. */
   let legendeY = FRAME.y + TITLE_H + 16;
@@ -2883,17 +2955,40 @@ function planPage(
       vers le cartouche, puis, en dernier recours, elle perd son titre si elle
       n'a qu'une section (ses lignes se lisent sans lui). L'échelle, elle, ne cède pas : perdre un cran
       pour quelques points rapetisserait toute la feuille.
+
+      NI LE SOUS-TITRE CELLE DU HAUT — tour 5 : un plan qui remplit sa boîte
+      montait ses deux chaînes jusque sur « Surface au nu ». Il redescend d'autant ;
+      et si la légende l'attend en bas, elle s'étale à droite, sur la largeur
+      libre, et perd de la hauteur (voir `etalerLaLegende`).
     */
     const demiHauteur = ((maxZ - minZ) / 2) * scale;
     // Du trait du mur au bas de sa cote : le poché, la chaîne (`RANG_MURS`), le chiffre.
     const pendDeCote = (WALL_T / 2 + SUREPAISSEUR_FACADE) * scale + 27 + 11;
     const milieuBoite = box.y + box.h / 2;
     // Un plan agrandi dans l'aperçu déborde exprès : rien à rattraper.
-    const manque = avecLegende && demiHauteur * 2 <= box.h ? legendeY + legendeH + 6 - (milieuBoite - demiHauteur - pendDeCote) : 0;
+    const aRattraper = demiHauteur * 2 <= box.h;
+    // Sans légende, c'est le cartouche qu'on ne touche pas.
+    const manqueEnBas = () => {
+      if (!aRattraper || !(avecLegende || showDims)) return 0;
+      return (avecLegende ? legendeY + legendeH : FRAME.y + TITLE_H) + 6 - (milieuBoite - demiHauteur - pendDeCote);
+    };
+    let manque = manqueEnBas();
     // Sous le sous-titre ; dix points de plus quand il passe sur deux lignes.
     const sousTitreLong = !!extra?.sub || (ctx.ceiling?.length ?? 0) > 0 || wallNumbers(ctx).size > 0;
     const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (milieuBoite + demiHauteur + pendDeCote);
-    const monte = Math.max(0, Math.min(manque, libreEnHaut));
+    // Six points d'écart et huit de descente possible : au-delà, ça se touche.
+    if (showDims && manque > 0 && manque - libreEnHaut > 8 + 6) {
+      const etalee = etalerLaLegende(colonnesLegende, FRAME.w - 32, largeurLegende);
+      if (hauteurLegende(etalee) < legendeH) {
+        colonnesLegende.splice(0, colonnesLegende.length, ...etalee);
+        legendeW = largeurLegende(etalee);
+        legendeH = hauteurLegende(etalee);
+        manque = manqueEnBas();
+      }
+    }
+    // Négatif, le plan descend : rien ne se cote sur le sous-titre. Sans cotes
+    // (la feuille des gaines), il n'y a rien à écarter.
+    let monte = aRattraper ? Math.min(Math.max(0, manque), showDims ? libreEnHaut : Math.max(0, libreEnHaut)) : 0;
     legendeY -= Math.max(0, Math.min(manque - monte, 8));
     const [seule] = colonnesLegende;
     // Les six points d'écart entamés, le chiffre toucherait le cadre.
@@ -2901,6 +2996,16 @@ function planPage(
       seule[0] = { ...seule[0], titre: undefined };
       legendeH -= CADRE_LIGNE;
     }
+    // À trois points près, l'air du haut se partage : le chiffre du bas garde sa
+    // place sous son trait au lieu de se glisser entre les deux chaînes.
+    if (showDims && aRattraper) monte += Math.max(0, Math.min(manqueEnBas() - monte - 3.5, 3));
+    // Pris des deux côtés : les traits passent d'abord, en bas comme en haut, et
+    // les chiffres se logent ailleurs sur leur ligne (voir `ecrire`).
+    if (showDims) {
+      legendeY -= Math.max(0, Math.min(manqueEnBas() - libreEnHaut - 12 - 12, 5));
+      monte += Math.max(0, manqueEnBas() - monte - 12);
+    }
+    const surLeSousTitre = showDims && aRattraper && monte > libreEnHaut + 4;
     const bcy = milieuBoite + monte - (planView?.fy ?? 0) * (box.h / 2);
     const px = (p0: { x: number; z: number }): Pt => {
       const p = R(p0);
@@ -2957,6 +3062,10 @@ function planPage(
     // Le cadre de la légende se pose en dernier et couvre ce qu'il trouve : il
     // réserve sa place comme les autres, aucun chiffre ne s'écrit dessous.
     if (avecLegende) posees.push({ x: FRAME.x + 16, y: legendeY, w: legendeW, h: legendeH });
+    if (surLeSousTitre) {
+      const lignes = sousTitreLong ? 2 : 1;
+      posees.push({ x: TITRE_X, y: TITRE_Y - 6 - lignes * 10, w: FRAME.w - 48, h: lignes * 10 });
+    }
     /**
      * L'étiquette tient-elle ENTIÈREMENT dans la fenêtre de la feuille ?
      *
@@ -3008,6 +3117,15 @@ function planPage(
     const baieDuPoche = new Map(poche.baies.map((b) => [b.id, b]));
     const massifs = massifsTechniques(walls, openings, ctx.rooms);
     encre.aplat(massifs.map((c) => c.map(px)));
+    /*
+      LA MAÇONNERIE SEULE, à part — tour 5, relecture des documents : la carte
+      d'encre mêle murs, meubles et traits, et le nom d'une pièce étroite,
+      faute de blanc, blanchissait ses deux cloisons comme il aurait couvert
+      un canapé. On croyait voir une ouverture. Un mur ne se couvre jamais.
+    */
+    const maconnerie = new CarteDEncre(FENETRE_PLAN.x, FENETRE_PLAN.y, FENETRE_PLAN.w, FENETRE_PLAN.h);
+    maconnerie.aplat(poche.contours.map((c) => c.map(px)));
+    maconnerie.aplat(massifs.map((c) => c.map(px)));
 
     // Les meubles : leur contour et leurs traits d'architecte, recalés
     // devant les murs de LEUR pièce.
@@ -3641,10 +3759,15 @@ function planPage(
      * m². Un plan de logement sans surface oblige à chercher la feuille du
      * métré pour chaque pièce ; un nom abrégé (« Séj. ») se lit toujours.
      */
-    const cartouchesPose = new Map<
-      string,
-      { x: number; y: number; w: number; h: number; cx: number; cy: number; avecAire: boolean }
-    >();
+    interface CartoucheDePiece extends Boite {
+      cx: number;
+      cy: number;
+      avecAire: boolean;
+      /** Une pièce étroite écrit SES lignes, debout s'il le faut (voir `aLEtroit`). */
+      lignes?: { texte: string; corps: number; gras: boolean }[];
+      debout?: boolean;
+    }
+    const cartouchesPose = new Map<string, CartoucheDePiece>();
     if (showSurfaces) {
       /*
         PLUS DISCRET — relevé du patron : « les noms de pièces sont trop
@@ -3786,7 +3909,7 @@ function planPage(
           variante, pas la première : le cartouche compact, nom abrégé et
           surface.
         */
-        let choisi = emprise(variantes[variantes.length - 1], cp.x, cp.y);
+        let choisi: CartoucheDePiece = emprise(variantes[variantes.length - 1], cp.x, cp.y);
         let gene = true;
         /*
           SUR LE BLANC DE LA PIÈCE, pas sur un meuble ni sur un mur — voir la
@@ -3882,6 +4005,62 @@ function planPage(
           choisi = trouve;
           gene = false;
         }
+        /*
+          UNE PIÈCE PLUS ÉTROITE QUE SON NOM — un cellier de 1,22 m, le WC d'un
+          grand plateau : les lettres elles-mêmes tombaient sur les cloisons.
+          Le nom passe sur deux lignes, puis s'abrège, puis se met debout,
+          comme on l'écrit à la main dans un WC ; il ne se réduit qu'ensuite.
+          La première mise en page qui tient entre les murs l'emporte.
+        */
+        const aLEtroit = (): CartoucheDePiece | null => {
+          const plusLarge = (ls: string[], t: number) => Math.max(...ls.map((l) => largeurDuTexte(l, t, true)));
+          /** Coupé à l'espace qui donne les deux lignes les plus courtes. */
+          const enDeux = (nom: string, t: number) => {
+            const signes = nom.split(' ');
+            return signes
+              .map((_, i) => [signes.slice(0, i).join(' '), signes.slice(i).join(' ')].filter(Boolean))
+              // Une barre ou un tiret finit une ligne, il ne l'ouvre pas.
+              .filter((ls) => !/^[^\p{L}\d]/u.test(ls[1] ?? ''))
+              .reduce((a, b) => (plusLarge(b, t) < plusLarge(a, t) - 0.01 ? b : a), [nom]);
+          };
+          const pas = Array.from({ length: 41 }, (_, i) => i - 20);
+          const places = pas
+            .flatMap((i) => pas.map((j) => [i * 2.5, j * 6]))
+            .sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+          for (const corps of [petit, 6, 5]) {
+            const t = corps * 1.05;
+            const noms = label ? [enDeux(label, t), [abrege], enDeux(abrege, t)] : [[]];
+            for (const debout of [false, true]) {
+              for (const nom of noms) {
+                const lignes = [
+                  ...nom.map((texte) => ({ texte, corps: t, gras: true })),
+                  { texte: area, corps: label ? corps : t, gras: !label },
+                ];
+                const long = Math.max(...lignes.map((l) => largeurDuTexte(l.texte, l.corps, l.gras))) + 2;
+                const epais = lignes.length * (corps + 1.2);
+                let mieux: CartoucheDePiece | null = null;
+                let cout = Infinity;
+                for (const [dx, dy] of places) {
+                  const q = { x: cp.x + dx, y: cp.y + dy };
+                  if (contour.length >= 3 && !dansLaPiece(contour, q)) continue;
+                  const [bw, bh] = debout ? [epais, long] : [long, epais];
+                  const b = { x: q.x - bw / 2, y: q.y - bh / 2, w: bw, h: bh, cx: q.x, cy: q.y, avecAire: true, lignes, debout };
+                  if (maconnerie.sous(b) > 0 || !libre(b) || !entier(b) || surUnSymbole(b)) continue;
+                  const c = encre.sous(b) + Math.hypot(dx, dy) * 0.05;
+                  if (c < cout) {
+                    cout = c;
+                    mieux = b;
+                  }
+                }
+                if (mieux) return mieux;
+              }
+            }
+          }
+          return null;
+        };
+        // Les lettres, sans l'air autour : ce qui déborde de l'air seul, le fond s'en arrange.
+        const lettres = { x: choisi.x + 3.5, y: choisi.y + 2, w: choisi.w - 7, h: choisi.h - 4 };
+        if (maconnerie.sous(lettres) > 0) choisi = aLEtroit() ?? choisi;
         /*
           UNE PIÈCE SATURÉE GARDE SON NOM, ET C'EST LE SIGLE QUI S'EFFACE.
 
@@ -4184,6 +4363,49 @@ function planPage(
         return 0;
       };
 
+      /*
+        UNE FAÇADE EN CREUX SE COTE DANS SA PIÈCE — tour 5 : au fond de la cour
+        d'un logement en U, « 1,71 m » (la longueur côté séjour) s'écrivait dans
+        un vide de 1,57 m, le trait fini dans les deux ailes. Quand un mur part
+        vers le dehors à chaque bout, la place est à la pièce, comme au DXF.
+        Coupé par un refend, le fond de cour se suit d'un morceau à l'autre.
+      */
+      const murVersLeDehors = (w: WallSeg, P: WallSeg['a'], n: WallSeg['a'], vus: Set<string>): boolean => {
+        vus.add(w.id);
+        const u = { x: -n.z, z: n.x };
+        for (const o of walls) {
+          if (vus.has(o.id) || (o.type !== undefined && o.type !== 'wall')) continue;
+          if (pointOnSeg(P, o.a, o.b).dist > 0.06) continue;
+          const lo = segLength(o) || 1;
+          const uo = { x: (o.b.x - o.a.x) / lo, z: (o.b.z - o.a.z) / lo };
+          if (Math.abs(u.x * uo.z - u.z * uo.x) > 0.5) {
+            const sort = Math.max(...[o.a, o.b].map((q) => (q.x - P.x) * n.x + (q.z - P.z) * n.z));
+            if (sort > epaisseurDe(w) / 2 + 0.1) return true;
+          } else if (Math.abs(u.x * uo.z - u.z * uo.x) < 0.05) {
+            const loin = Math.hypot(o.a.x - P.x, o.a.z - P.z) > Math.hypot(o.b.x - P.x, o.b.z - P.z) ? o.a : o.b;
+            if (murVersLeDehors(o, loin, n, vus)) return true;
+          }
+        }
+        return false;
+      };
+      const enCreux = new Set(
+        walls
+          .filter((w) => {
+            const sgn = coteDehors(w);
+            if (sgn === 0) return false;
+            const L = segLength(w) || 1;
+            const n = { x: (-(w.b.z - w.a.z) / L) * sgn, z: ((w.b.x - w.a.x) / L) * sgn };
+            const h = epaisseurDe(w) / 2 + 0.3;
+            const dedans = { x: (w.a.x + w.b.x) / 2 - n.x * h, z: (w.a.z + w.b.z) / 2 - n.z * h };
+            return (
+              dansUnePiece(dedans) && murVersLeDehors(w, w.a, n, new Set()) && murVersLeDehors(w, w.b, n, new Set())
+            );
+          })
+          .map((w) => w.id),
+      );
+      /** Le côté de la chaîne de façade, ou 0 : la cote se pose dans la pièce. */
+      const coteFacade = (w: WallSeg): number => (enCreux.has(w.id) ? 0 : coteDehors(w));
+
       // Les grandes cotes d'abord : à égalité de place, elles gagnent.
       const parLongueur = [...walls].sort((u, v) => segLength(v) - segLength(u));
 
@@ -4193,7 +4415,7 @@ function planPage(
       /** Les cotes de façade posées : une cloison parallèle de même valeur ne se recote pas. */
       const cotesDeFacade: { a: Pt; b: Pt; valeur: number }[] = [];
       for (const w of parLongueur) {
-        const sgn = coteDehors(w);
+        const sgn = coteFacade(w);
         if (sgn === 0) continue;
         const a = px(w.a);
         const b = px(w.b);
@@ -4322,8 +4544,10 @@ function planPage(
       */
       // -------------------------------- les menuiseries hors des façades
       const enFacade = new Set(
-        walls.filter((w) => coteDehors(w) !== 0).flatMap((w) => (baiesDuMur.get(w.id) ?? []).map((o) => o.id)),
+        walls.filter((w) => coteFacade(w) !== 0).flatMap((w) => (baiesDuMur.get(w.id) ?? []).map((o) => o.id)),
       );
+      /** Les traits des baies d'une façade en creux : sa cote ne se pose pas dessus. */
+      const traitsDuCreux: { mur: string; A: Pt }[] = [];
       for (const o of openings) {
         if (enFacade.has(o.id)) continue;
         const a = px(o.a);
@@ -4384,6 +4608,7 @@ function planPage(
         if (!mieux) continue;
         const { A, B, n } = mieux;
         if (!mieux.dansLaBaie) {
+          if (porteur && enCreux.has(porteur.id)) traitsDuCreux.push({ mur: porteur.id, A });
           trace(A, B, 0.6, TRAIT_COTE);
           tiret(A, u, n, 2.4, 0.8, TRAIT_COTE);
           tiret(B, u, n, 2.4, 0.8, TRAIT_COTE);
@@ -4401,7 +4626,7 @@ function planPage(
       */
       const etroite = (w: WallSeg) =>
         largeurDuTexte(`${frLen(longueurCotee(walls, w, parts))} m`, 7.5) > Math.hypot(px(w.b).x - px(w.a).x, px(w.b).y - px(w.a).y) - 4;
-      const cloisons = parLongueur.filter((w) => coteDehors(w) === 0);
+      const cloisons = parLongueur.filter((w) => coteFacade(w) === 0);
       const parPlace = [...cloisons.filter(etroite).reverse(), ...cloisons.filter((w) => !etroite(w))];
       // Les pièces sur la feuille : une cote reste dans la pièce de son mur.
       const piecesPage = surfacesPieces.map((poly) =>
@@ -4487,7 +4712,9 @@ function planPage(
         const audela = courte ? [-(longueurMot / 2 + 3) / longPage, 1 + (longueurMot / 2 + 3) / longPage] : [];
         // Et elle reste près de son mur : loin, rien ne dit plus ce qu'elle
         // mesure — elle traversait la pièce et ses meubles (revue « dessins »).
-        const ecarts = [6, 8.5, 11];
+        // Celle d'une façade en creux n'a que ce côté : elle peut passer sous les
+        // prises et leur nom plutôt que de les barrer.
+        const ecarts = enCreux.has(w.id) ? [6, 8.5, 11, 16, 20, 25] : [6, 8.5, 11];
         let mieux: {
           A: Pt;
           B: Pt;
@@ -4498,7 +4725,7 @@ function planPage(
           attaches: (readonly [Pt, Pt])[];
           mot: string;
         } | null = null;
-        for (const sgn of [1, -1]) {
+        for (const sgn of enCreux.has(w.id) ? [-coteDehors(w)] : [1, -1]) {
           const n = normalePage(w, sgn);
           const F = (sgn > 0 ? facesC.plus : facesC.moins) * scale;
           const portees = [porteeAuBout(a, n), porteeAuBout(b, n)];
@@ -4524,7 +4751,9 @@ function planPage(
             // compte que la portée libre.
             const rogne = Math.min(longPage / 3, F + 4);
             const encreTrait = encre.leLong(plus(A, u, rogne), plus(B, u, -rogne));
-            const barre = barreUnMot(A, B);
+            const barre =
+              barreUnMot(A, B) +
+              (traitsDuCreux.some((q) => q.mur === w.id && Math.abs((q.A.x - A.x) * n.x + (q.A.y - A.y) * n.y) < 4) ? 1 : 0);
             const attaches = (
               [
                 [a, A, portees[0]],
@@ -5083,7 +5312,15 @@ function planPage(
         if (!pose) continue;
         emprises.push(pose);
         // Un fond VOILÉ, pas un pavé blanc : ce qui passerait dessous — un
-        // symbole, un lien — se devine encore.
+        // symbole, un lien — se devine encore. Et il s'arrête au nu des murs :
+        // tout sauf la maçonnerie, en pair-impair (voir `maconnerie`).
+        const surUnMur = maconnerie.sous(pose) > 0;
+        if (surUnMur) {
+          const page = rectArrondi(0, 0, PAGE_W, PAGE_H, 0);
+          d.save();
+          if (massifs.length > 0) d.clipContours([page, ...massifs.map((c) => c.map(px))]);
+          d.clipContours([page, ...poche.contours.map((c) => c.map(px))]);
+        }
         d.poly(
           rectArrondi(pose.x, pose.y, pose.w, pose.h, 3),
           '#FFFFFF',
@@ -5092,6 +5329,18 @@ function planPage(
           false,
           0.8,
         );
+        if (surUnMur) d.restore();
+        if (pose.lignes) {
+          const pasLigne = (pose.debout ? pose.w : pose.h) / pose.lignes.length;
+          pose.lignes.forEach((l, i) => {
+            // Du milieu de la ligne à sa base ; debout, on lit de bas en haut.
+            const k = (i + 0.5) * pasLigne + 0.36 * l.corps;
+            const encreLigne = l.gras ? INK : GREY;
+            if (pose.debout) d.text(l.texte, pose.x + k, pose.cy, l.corps, encreLigne, { bold: l.gras, angle: 90 });
+            else d.text(l.texte, pose.cx, pose.y + pose.h - k, l.corps, encreLigne, { bold: l.gras });
+          });
+          continue;
+        }
         // Nom au-dessus, surface en dessous (l'axe y du PDF monte).
         if (label && pose.avecAire) {
           d.text(label, pose.cx, pose.cy + 2.2, gros, INK, { bold: true });
@@ -5470,7 +5719,7 @@ function menuiseriesPage(
     y -= 22;
     const n = (t: string) => lignes.filter((l) => l.repere.startsWith(t)).length;
     d.text(
-      `${n('P')} porte${n('P') > 1 ? 's' : ''} · ${n('F')} fenêtre${n('F') > 1 ? 's' : ''} · ${n('B')} passage${n('B') > 1 ? 's' : ''} libre${n('B') > 1 ? 's' : ''}. Cotes de tableau relevées au scan — à confirmer sur place avant commande.`,
+      `${n('P')} porte${n('P') > 1 ? 's' : ''} · ${n('F')} fenêtre${n('F') > 1 ? 's' : ''} · ${n('B')} passage${n('B') > 1 ? 's' : ''} libre${n('B') > 1 ? 's' : ''}. Cotes de tableau à confirmer sur place avant commande.`,
       x0,
       y,
       8,
@@ -8489,6 +8738,9 @@ export function buildMaterialPdf(
       const lignesDessous = dessous ? wrapText(dessous, 8, largeurDesignation).slice(0, 2) : [];
       const hauteur = 15 + lignesDessous.length * 10;
       if (r.family !== famille) {
+        // Le rayon fini s'efface AVANT de tourner la page : elle s'ouvrait
+        // sur son rappel « (suite) », sans une seule ligne dessous.
+        famille = '';
         need(30 + hauteur);
         famille = r.family;
         bande = 0;
@@ -8767,7 +9019,7 @@ export function contenuDuDossier(suite: FeuilleAnnoncee[], premiere = 2): LigneD
     const numero = i + premiere;
     const dernier = groupes[groupes.length - 1];
     const g =
-      dernier && dernier.f.genre === f.genre && dernier.f.partie === f.partie
+      dernier && dernier.f.genre === f.genre && dernier.f.partie === f.partie && dernier.f.niveau === f.niveau
         ? dernier
         : (groupes.push({ f, de: numero, a: numero, pieces: new Map() }), groupes[groupes.length - 1]);
     g.a = numero;
@@ -8783,7 +9035,7 @@ export function contenuDuDossier(suite: FeuilleAnnoncee[], premiere = 2): LigneD
     }
     out.push({
       sorte: 'groupe',
-      texte: g.a > g.de ? GENRE_EN_CLAIR[g.f.genre] : g.f.intitule,
+      texte: g.a > g.de ? avecNiveau(GENRE_EN_CLAIR[g.f.genre], g.f) : g.f.intitule,
       pages: g.a > g.de ? `${g.de} à ${g.a}` : String(g.de),
     });
     if (g.f.genre === 'elevation' && g.a > g.de) {
@@ -9129,6 +9381,8 @@ interface FeuilleAnnoncee extends FeuilleDuDossier {
   intitule: string;
   partie: 'logement' | 'electricite' | 'garde';
   pieces?: string[];
+  /** Son étage, dans une maison : un groupe de feuilles n'en mêle jamais deux. */
+  niveau?: string;
 }
 
 /** Une feuille prévue, et la façon de la fabriquer une fois numérotée. */
@@ -9621,7 +9875,9 @@ function planifierLeDossier(
       for (const f of r.feuilles) {
         // Le schéma est celui de la maison : pas de niveau à son titre.
         const deLaMaison = f.genre === 'unifilaire' && !!opts.schemas?.maison;
-        feuilles.push(deLaMaison ? f : { ...f, titre: `${f.titre} — ${nv.nom}`, intitule: `${f.intitule} — ${nv.nom}` });
+        feuilles.push(
+          deLaMaison ? f : { ...f, niveau: nv.nom, titre: `${f.titre} — ${nv.nom}`, intitule: `${f.intitule} — ${nv.nom}` },
+        );
       }
       images.push(...r.images);
       ctxNiveaux!.push({ nom: nv.nom, ctx: r.ctx });
@@ -9629,13 +9885,25 @@ function planifierLeDossier(
     // Le logement : le niveau courant pour la vue d'ensemble, le nom du tout.
     const courant = ctxNiveaux[Math.max(0, niveaux.findIndex((x) => x.courant))].ctx;
     ctx = { ...courant, name: scan.name, filename: pdfFilename(scan.name) };
+    /*
+      LES MURS DE FACE, TOUS AU MÊME CHAPITRE — le schéma n'est bâti que pour
+      le niveau affiché : ses murs partaient sous « L'électricité », ceux des
+      autres niveaux restaient sous « Le logement ». Le chapitre se décide
+      pour la maison entière.
+    */
+    if (feuilles.some((f) => f.partie === 'electricite')) {
+      feuilles = feuilles.map((f) => (f.genre === 'elevation' ? { ...f, partie: 'electricite' as const } : f));
+    }
     // Les deux parties, sur tout le logement : chaque niveau garde son ordre.
-    const rangDePartie = (f: FeuillePlanifiee) => (f.partie === 'electricite' ? 1 : 0);
+    // Le schéma et les gaines d'abord, comme sur un seul niveau.
+    const rangDePartie = (f: FeuillePlanifiee) => (f.partie !== 'electricite' ? 0 : f.genre === 'elevation' ? 2 : 1);
     feuilles = feuilles.map((f, i) => ({ f, i })).sort((p, q) => rangDePartie(p.f) - rangDePartie(q.f) || p.i - q.i).map((x) => x.f);
   }
   // La page de garde ouvre le dossier, et annonce les feuilles qui suivent.
   if (opts.garde) {
-    const suite: FeuilleAnnoncee[] = feuilles.map(({ genre, titre, intitule, partie, pieces }) => ({ genre, titre, intitule, partie, pieces }));
+    const suite: FeuilleAnnoncee[] = feuilles.map(({ genre, titre, intitule, partie, pieces, niveau }) => ({
+      genre, titre, intitule, partie, pieces, niveau,
+    }));
     const duLogement = ctx;
     const parNiveau = ctxNiveaux;
     feuilles.unshift({
