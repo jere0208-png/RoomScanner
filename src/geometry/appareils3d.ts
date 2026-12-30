@@ -1302,8 +1302,9 @@ export function groupesDesAppareils(
           X[0] * nx + Y[0] * ny + Z[0] * nz,
           X[1] * nx + Y[1] * ny + Z[1] * nz,
           X[2] * nx + Y[2] * ny + Z[2] * nz,
-          v[k + 6] / 100,
-          v[k + 7] / 100,
+          // La part de jour et le sens du fil ne sont pas des longueurs : divisés comme les cotes, prises et interrupteurs sortaient noirs.
+          v[k + 6],
+          v[k + 7],
         );
       }
       for (const idx of gl.i) g.i.push(base + idx);

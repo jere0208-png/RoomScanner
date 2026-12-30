@@ -95,6 +95,12 @@ describe('chaque appareil du catalogue a son vrai modèle, à sa place', () => {
 });
 
 describe('une plaque, des fenêtres', () => {
+  it('elle reçoit le jour en entier : la part de lumière n’est pas une longueur, et ne se divise pas', () => {
+    for (const g of groupesDesAppareils(scene([poser('prise2')]).appareils ?? [])) {
+      for (let k = 0; k < g.v.length; k += PAR_SOMMET) expect(g.v[k + 6]).toBeGreaterThan(0.5);
+    }
+  });
+
   it('une double prise est UNE plaque à deux postes', () => {
     const [p] = scene([poser('prise2')]).appareils ?? [];
     expect(p.genre).toBe('plaque');

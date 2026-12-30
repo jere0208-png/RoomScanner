@@ -14,10 +14,13 @@ import {
   CODE_APPAREIL,
   CODE_OMBRE,
   ENTETE_GROUPE,
+  EN_HAUTEUR,
+  jourDuBas,
   maillageDesMeubles,
   modeleDe,
   PAR_SOMMET,
   RENDU,
+  sensDuFil,
   type GroupeLocal,
   type PoseDeMeuble,
 } from '../src/geometry/modeles3d';
@@ -44,7 +47,12 @@ function reference(poses: PoseDeMeuble[], deja: GroupeLocal[]): number[] {
       const base = g.v.length / PAR_SOMMET;
       for (let k = 0; k < gl.v.length; k += PAR_SOMMET) {
         const [x, y, z, nx, ny, nz, u, v] = gl.v.slice(k, k + PAR_SOMMET);
-        g.v.push(p.cx + x * c - z * s, p.yb + y, p.cz + x * s + z * c, nx * c - nz * s, ny, nx * s + nz * c, u, v);
+        // Le pied d'un meuble posé s'assombrit vers le sol ; un bois dit où court son fil dans la pièce.
+        const assombri = r.code < 3 && p.yb < EN_HAUTEUR && !/tapis/.test(p.category);
+        g.v.push(
+          p.cx + x * c - z * s, p.yb + y, p.cz + x * s + z * c, nx * c - nz * s, ny, nx * s + nz * c,
+          assombri ? u * jourDuBas(y, ny) : u, gl.mat === 'bois' ? sensDuFil(p.yaw, v) : v,
+        );
       }
       for (const i of gl.i) g.i.push(base + i);
     }
@@ -94,6 +102,17 @@ describe('l’envoi des meubles s’écrit d’un trait', () => {
     expect(flux.every((x) => Number.isFinite(x))).toBe(true);
     expect(sansOmbres(flux)).toEqual(reference(MEUBLES, appareils));
     expect(flux[0]).toBe(CODE_OMBRE);
+  });
+
+  it('le bas d’un meuble s’assombrit, son dessus jamais ; un fil debout ne tourne pas avec le meuble', () => {
+    expect(jourDuBas(0, 0)).toBeCloseTo(0.78, 6);
+    expect(jourDuBas(0.5, 0)).toBe(1);
+    expect(jourDuBas(0.02, 1)).toBe(1);
+    expect(sensDuFil(1.1, 1)).toBe(sensDuFil(0, 1));
+    expect(sensDuFil(0.4, 0)).toBeCloseTo(0.4, 6);
+    // Un fil n'a pas de sens : un demi-tour ne change rien.
+    expect(sensDuFil(0.4 - Math.PI, 0)).toBeCloseTo(0.4, 6);
+    expect(sensDuFil(-1.2, 2)).toBeGreaterThanOrEqual(0);
   });
 
   it('rien à poser, rien à envoyer', () => {

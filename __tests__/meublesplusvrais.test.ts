@@ -57,6 +57,38 @@ describe('ce qui sonnait faux', () => {
     }
   });
 
+  it('vu de dos, un meuble est fermé : le mur de devant s’efface dans la maquette', () => {
+    /** Ce qu'un regard de dos, à la hauteur y, touche en premier — et si la face touchée le regarde. */
+    const deDos = (m: ModeleLocal, x: number, y: number) => {
+      let mieux = { z: -Infinity, face: false };
+      for (const g of m.groupes) {
+        for (let k = 0; k < g.i.length; k += 3) {
+          const [a, b, c] = [0, 1, 2].map((q) => g.i[k + q] * PAR_SOMMET);
+          const [ax, ay, bx, by, cx, cy] = [g.v[a], g.v[a + 1], g.v[b], g.v[b + 1], g.v[c], g.v[c + 1]];
+          const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+          if (Math.abs(det) < 1e-9) continue;
+          const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+          const l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+          if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
+          const z = l1 * g.v[a + 2] + l2 * g.v[b + 2] + (1 - l1 - l2) * g.v[c + 2];
+          if (z > mieux.z) mieux = { z, face: g.v[a + 5] + g.v[b + 5] + g.v[c + 5] > 0 };
+        }
+      }
+      return mieux;
+    };
+    for (const [cat, modele, W, D, H, hauteurs] of [
+      ['bed', 'lit160', 1.68, 2.1, 1.05, [0.3, 0.6, 0.9]],
+      ['storage', 'armoire', 1.5, 0.6, 2.1, [0.3, 1, 1.9]],
+      ['sofa', 'canape3', 2.1, 0.92, 0.85, [0.3, 0.5, 0.77]],
+      ['sofa', 'fauteuil', 0.85, 0.85, 0.85, [0.3, 0.5, 0.77]],
+      ['bathtub', 'baignoire', 1.7, 0.75, 0.56, [0.2, 0.45]],
+      ['toilet', 'wc', 0.38, 0.68, 0.78, [0.5, 0.65]],
+    ] as [string, string, number, number, number, number[]][]) {
+      const m = faire(cat, modele, W, D, H);
+      for (const y of hauteurs) for (const x of [-0.137, 0.111]) expect([modele, y, deDos(m, x, y).face]).toEqual([modele, y, true]);
+    }
+  });
+
   it('la cuisson est encastrée : un verre noir sans foyer rond, ni manette', () => {
     const plaque = faire('stove', 'plaque', 0.6, 0.6, 0.9);
     const four = faire('oven', 'fourBas', 0.6, 0.6, 0.9);
