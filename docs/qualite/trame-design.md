@@ -17,7 +17,7 @@ Une seule grammaire pour toute l'app, demandée par le patron : « une trame log
 Aucun texte coupé. Aucun mot seul sur sa dernière ligne : raccourcir la phrase.
 
 ## Les pièces communes : on s'en sert, on n'en redessine pas
-- **Rond** : `BoutonRond` (36 dans une fenêtre ou une page, 44 sur la caméra ou une photo).
+- **Rond** : `BoutonRond` (36 dans une fenêtre ; 44 en haut d'une page, comme « Retour », sur la caméra ou une photo).
 - **Fermer** : `CroixFermer`, en haut à droite, à la hauteur du titre, au bord droit du contenu.
 - **Fenêtre** : `SheetShell`. Titre, puis au plus UNE ligne d'explication, qui s'arrête avant la croix (48).
 - **Barre du plan, dock, verre** : ceux de la page du plan. **Couleurs et ombres** : `src/theme.ts`, jamais en dur.

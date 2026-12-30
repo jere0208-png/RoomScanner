@@ -71,7 +71,7 @@ describe('les sorties offertes', () => {
   const tuiles = (t: TestRenderer.ReactTestRenderer) =>
     t.root
       .findAllByType(TouchableOpacity)
-      .filter((n) => typeof n.props.onPress === 'function');
+      .filter((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel !== 'Fermer');
 
   it('range les sorties en liste, une par ligne, dans une vue qui defile', () => {
     const t = monter();

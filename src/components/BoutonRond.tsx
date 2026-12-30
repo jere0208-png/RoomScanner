@@ -13,7 +13,7 @@
  *   — `page` : posé sur le fond gris d'une page ; surface et ombre légère ;
  *   — `image` : posé sur la caméra ou une photo ; verre sombre, bord clair.
  *
- * LE ROND SE VOIT À 36 POINTS, IL SE TOUCHE À 48 AU MOINS : le débord comble
+ * LE ROND SE VOIT À 36 POINTS OU 44, IL SE TOUCHE À 48 AU MOINS : le débord comble
  * la différence, sans que chaque appelant ait à y penser.
  */
 import React from 'react';
@@ -22,9 +22,9 @@ import { themedStyles, useTheme, type Palette } from '../theme';
 
 export type LieuDuRond = 'feuille' | 'page' | 'image';
 
-/** Dans une fenêtre, et par-dessus une image, où le doigt vise moins bien. */
+/** Dans une fenêtre ; et 44 en haut d'une page, comme « Retour », ou sur une image. */
 export const ROND = 36;
-export const ROND_IMAGE = 44;
+export const GRAND_ROND = 44;
 /** Ce que le doigt a, quoi que l'œil voie. */
 const CIBLE = 48;
 
@@ -45,13 +45,14 @@ export function BoutonRond({
   children: React.ReactNode;
 }) {
   const s = getStyles(useTheme());
-  const taille = lieu === 'image' ? ROND_IMAGE : ROND;
+  const taille = lieu === 'feuille' ? ROND : GRAND_ROND;
+  const debord = Math.max(6, (CIBLE - taille) / 2);
   return (
     <TouchableOpacity
       activeOpacity={0.6}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      hitSlop={Math.max(6, (CIBLE - taille) / 2)}
+      hitSlop={{ top: debord, bottom: debord, left: debord, right: debord }}
       style={[
         s.rond,
         { width: taille, height: taille, borderRadius: taille / 2 },

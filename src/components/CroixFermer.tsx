@@ -33,7 +33,7 @@ export function CroixFermer({
   return (
     <BoutonRond accessibilityLabel={nom} lieu={lieu} style={[coin && s.coin, style]} onPress={onFermer}>
       <CloseCross
-        size={lieu === 'image' ? 28 : 24}
+        size={lieu === 'feuille' ? 24 : 28}
         color={lieu === 'image' ? c.scanInk : c.ink}
         weight={2.4}
         reach={11}

@@ -65,14 +65,14 @@ describe('la croix qui ferme', () => {
     expect(fautifs.map((f) => path.basename(f))).toEqual([]);
   });
 
-  it('se voit : 36 points dans une fenêtre, 44 sur une image, et 48 sous le doigt', () => {
-    for (const [lieu, taille] of [['feuille', 36], ['page', 36], ['image', 44]] as const) {
+  it('se voit : 36 points dans une fenêtre, 44 sur une page ou une image, et 48 sous le doigt', () => {
+    for (const [lieu, taille] of [['feuille', 36], ['page', 44], ['image', 44]] as const) {
       const t = poser(<CroixFermer lieu={lieu} onFermer={rien} />);
-      const b = t.root.findAll((n) => n.props.accessibilityLabel === 'Fermer' && typeof n.props.hitSlop === 'number')[0];
+      const b = t.root.findAll((n) => n.props.accessibilityLabel === 'Fermer' && !!n.props.hitSlop)[0];
       const st = StyleSheet.flatten(b.props.style);
       expect([lieu, st.width, st.height]).toEqual([lieu, taille, taille]);
       expect(st.backgroundColor).toBeTruthy();
-      expect(taille + 2 * b.props.hitSlop).toBeGreaterThanOrEqual(48);
+      expect(taille + 2 * b.props.hitSlop.top).toBeGreaterThanOrEqual(48);
       act(() => t.unmount());
     }
   });

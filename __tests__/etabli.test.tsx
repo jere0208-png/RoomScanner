@@ -441,10 +441,12 @@ describe('la mise en page de l’établi', () => {
     const garder = boutonNommé(tree, 'Enregistrer et fermer');
     expect(croix).toBeDefined();
     expect(garder).toBeDefined();
-    // Même rangée : un seul parent les porte.
-    expect(croix!.parent).toBe(garder!.parent);
-    const rangee = croix!.parent!.children.filter((x) => typeof x !== 'string');
-    expect(rangee.indexOf(croix!)).toBeLessThan(rangee.indexOf(garder!));
+    // Même rangée : la croix est dans un enfant du parent de l'autre. On compare des
+    // rangs, jamais deux instances : jest mettait des minutes à en décrire l'écart.
+    const rangee = garder!.parent!.children.filter((x) => typeof x !== 'string');
+    const rang = (b: TestRenderer.ReactTestInstance) => rangee.findIndex((x) => x.findAll((n) => n === b).length > 0);
+    expect(rang(croix!)).toBeGreaterThanOrEqual(0);
+    expect(rang(croix!)).toBeLessThan(rang(garder!));
     // « Enregistrer » est écrit, et c'est la seule chose bleue de l'en-tête.
     expect(garder!.findAllByType(Text).some((t) => t.props.children === 'Enregistrer')).toBe(true);
     expect(style(garder!).backgroundColor).toBeDefined();

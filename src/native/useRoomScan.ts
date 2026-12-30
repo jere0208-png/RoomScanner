@@ -247,11 +247,11 @@ function passageRate(
     return perdues > 1
       ? {
           titre: `${perdues} pièces de moins`,
-          phrase: 'Pour les retrouver, touchez Édition, puis Annuler.',
+          phrase: 'Pour les retrouver, touchez Édition, puis la flèche Annuler.',
         }
       : {
           titre: 'Une pièce de moins',
-          phrase: 'Pour la retrouver, touchez Édition, puis Annuler.',
+          phrase: 'Pour la retrouver, touchez Édition, puis la flèche Annuler.',
         };
   }
   // La pièce restée ouverte qui se ferme enfin ne fait pas monter le compte : c'est un succès.
