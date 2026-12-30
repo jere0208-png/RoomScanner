@@ -42,6 +42,7 @@ import { Line } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
+import { aLEcran } from '../tools/epreuves/feuille';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -76,7 +77,7 @@ const MURS = [
 ];
 /**
  * LES POINTS REPÈRES : quatre coins posés en filigrane. Un `Line` par coin,
- * dont `x1`/`y1` est exactement `mapping.toPx(coin)` du rendu en cours.
+ * dont `x1`/`y1` est exactement `mapping.toPx(coin)` du rendu en cours, une fois passé par sa feuille (`aLEcran`).
  */
 const REPERES = [
   mur('f1', 1, 1, 9, 1),
@@ -207,7 +208,8 @@ function lireCouche(t: Arbre): Couche {
   const candidats = t.root.findAll((n) => {
     if (n.type !== Animated.View) return false;
     const st = ([] as unknown[]).concat(n.props.style).flat(Infinity) as Record<string, unknown>[];
-    return st.some((s) => s && Array.isArray(s.transform));
+    // Celle qui porte le dessin : un nom, sur sa petite vue, n'a que ses mots.
+    return st.some((s) => s && Array.isArray(s.transform)) && n.findAllByType(Line).length > 0;
   });
   expect(candidats).toHaveLength(1);
   const st = ([] as unknown[]).concat(candidats[0].props.style).flat(Infinity) as Record<string, unknown>[];
@@ -252,7 +254,7 @@ function lireToile(t: Arbre): Pt {
 function lireDessin(t: Arbre): Pt[] {
   const traits = t.root.findAllByType(Line).filter((n) => n.props.strokeOpacity === 0.16);
   expect(traits).toHaveLength(REPERES.length);
-  return traits.map((n) => ({ x: Number(n.props.x1), y: Number(n.props.y1) }));
+  return traits.map((n) => aLEcran(n, { x: Number(n.props.x1), y: Number(n.props.y1) }));
 }
 
 interface Vue {

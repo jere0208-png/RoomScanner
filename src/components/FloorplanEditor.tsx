@@ -503,6 +503,7 @@ import {
   ENCRE_TEXTES,
   ENCRE_TRAITS,
   poserLaFeuille,
+  tourDeLaFeuille,
   type CadrageEcran,
 } from '../ui/feuilleDuPlan';
 
@@ -1001,6 +1002,7 @@ function CoucheDuPlan({
  * meubles, par-dessus ses points lumineux, n'importe où chez lui, hors de la
  * pièce avec un trait de rappel, ou de force au milieu.
  */
+const SANS_ECARTS = new Map<string, { x: number; y: number }>();
 type PoseDuNom = 'libre' | 'meubles' | 'portes' | 'tout' | 'hors' | 'force';
 
 /** Où l'écran pose les noms : ce que chacun lit pour se placer, sans que leur couche se redessine. */
@@ -2192,15 +2194,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const encreTraits = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_TRAITS);
   const encreTextes = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_TEXTES);
   const surFeuille = (encre: number) => view.zoom / encre;
-  const cadrerLaFeuille = (zoom: number) => (baseMapping ? cadrerLePlan(baseMapping, { zoom, rot: view.rot, ox: 0, oy: 0 }, centre) : null);
+  const cadrerLaFeuille = (zoom: number, rot: number) => (baseMapping ? cadrerLePlan(baseMapping, { zoom, rot, ox: 0, oy: 0 }, centre) : null);
+  // L'angle du dessin : celui de la vue à l'ouverture et au recadrage, puis il attend (voir `tourDeLaFeuille`).
+  const rotDessinee = useRef(view.rot);
+  const rotDOuverture = useRef(view.rot);
+  if (recadre) rotDOuverture.current = view.rot;
+  rotDessinee.current = recadre || pleinCadre ? view.rot : tourDeLaFeuille(view.rot, rotDessinee.current);
+  const rotTraits = rotDessinee.current;
   const zoomTraits = surFeuille(encreTraits);
   const zoomTextes = surFeuille(encreTextes);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mTraits = useMemo(() => cadrerLaFeuille(zoomTraits), [baseMapping, zoomTraits, view.rot, centre]);
+  const mTraits = useMemo(() => cadrerLaFeuille(zoomTraits, rotTraits), [baseMapping, zoomTraits, rotTraits, centre]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mTextes = useMemo(() => cadrerLaFeuille(zoomTextes), [baseMapping, zoomTextes, view.rot, centre]);
-  const poserFeuille = (encre: number) => poserLaFeuille(encre, view, centre);
-  const fTraits = poserFeuille(encreTraits);
+  const mTextes = useMemo(() => cadrerLaFeuille(zoomTextes, view.rot), [baseMapping, zoomTextes, view.rot, centre]);
+  const poserFeuille = (encre: number, tour = 0) => poserLaFeuille(encre, view, centre, tour);
+  const fTraits = poserFeuille(encreTraits, view.rot - rotTraits);
   const fTextes = poserFeuille(encreTextes);
   const grille = useMemo(() => {
     if (!showGrille || !mTraits || walls.length === 0) return null;
@@ -2261,7 +2269,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const encreCotes = detail === 1 ? 1 : encreTextes;
   const zoomCotes = surFeuille(encreCotes);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mCotes = useMemo(() => cadrerLaFeuille(zoomCotes), [baseMapping, zoomCotes, view.rot, centre]);
+  const mCotes = useMemo(() => cadrerLaFeuille(zoomCotes, view.rot), [baseMapping, zoomCotes, view.rot, centre]);
   const fCotes = poserFeuille(encreCotes);
 
   /**
@@ -2272,10 +2280,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
    * 60 px/m, il ne reste donc qu'un POINT de la couleur de l'appareil — on
    * voit qu'il y a quelque chose, et combien —, et le symbole ne revient
    * qu'au-delà de 100 px/m, quand il a la place de se lire. Entre les deux,
-   * l'un s'efface pendant que l'autre paraît.
+   * l'un s'efface pendant que l'autre paraît. Par quarts : chaque cran
+   * redessine l'appareillage, un zoom continu le refaisait à chaque lâcher.
    */
   const elecLod = mapping
-    ? Math.min(1, Math.max(0, (mapping.scale - 60) / 40))
+    ? Math.round(Math.min(1, Math.max(0, (mapping.scale - 60) / 40)) * 4) / 4
     : 0;
 
 
@@ -4027,7 +4036,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       <G
         key={f.id}
         testID={`meuble-${f.id}`}
-        transform={`translate(${ctr.x}, ${ctr.y}) rotate(${((f.yaw + view.rot) * 180) / Math.PI})`}>
+        transform={`translate(${ctr.x}, ${ctr.y}) rotate(${((f.yaw + rotTraits) * 180) / Math.PI})`}>
         {/*
           ROUGE QUAND ON NE PEUT PAS POSER LÀ — relevé du patron.
           Seul le meuble TENU se colore : les autres n'ont rien à
@@ -4156,7 +4165,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
              bougera pas (manque proposé par l'agent testeur MEUBLES). */
           <G
             testID={`cadenas-${f.id}`}
-            transform={`rotate(${(-(f.yaw + view.rot) * 180) / Math.PI}) translate(-6, -6) scale(0.5)`}>
+            transform={`rotate(${(-(f.yaw + rotTraits) * 180) / Math.PI}) translate(-6, -6) scale(0.5)`}>
             <Path d={SOLAIRES.cadenas} fill={c.amber} fillRule="evenodd" />
           </G>
         )}
@@ -4181,7 +4190,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </G>
     );
   }, [
-    mTraits, partOf, facesPlan, view.rot, selectedObjectId, planElec, c, meublesEnConflit,
+    mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
     onSelectObject, editable, meublesChoisis,
   ]);
 
@@ -4350,7 +4359,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     que ce qu'elle colore. Leurs appuis lisent la sélection du moment par
     `actes` (une couche gardée ne doit pas répondre avec celle de la veille).
   */
-  const nomSurTrait = encreTextes / encreTraits;
+  // Les lames tournent avec les murs : le motif, lui, est compté droit à l'écran.
+  const tourDesLames = ((rotTraits - rotDOuverture.current) * 180) / Math.PI;
   const coucheDesSols = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -4374,6 +4384,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 id="lamesDuSol"
                 x={lames.x}
                 y={0}
+                patternTransform={tourDesLames ? `rotate(${tourDesLames})` : undefined}
                 width={lames.pas}
                 height={lames.pas}
                 patternUnits="userSpaceOnUse">
@@ -4444,25 +4455,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       édition elle se fait plus discrète.
                     */}
                     {editable ? (
-                      <>
-                        <Polygon points={poly} fill="url(#floorDots)" stroke="none" />
-                        {/* Pas de point sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */}
-                        {(() => {
-                          const car = cartouches.get(part.roomId);
-                          if (!car || car.rappel) return null;
-                          const q = mTraits.toPx(car.pos);
-                          return (
-                            <Rect
-                              testID="fond-du-nom"
-                              x={q.x - (car.wpx * nomSurTrait) / 2}
-                              y={q.y - (car.hpx * nomSurTrait) / 2}
-                              width={car.wpx * nomSurTrait}
-                              height={car.hpx * nomSurTrait}
-                              fill={fillOf(part.roomId)}
-                            />
-                          );
-                        })()}
-                      </>
+                      <Polygon points={poly} fill="url(#floorDots)" stroke="none" />
                     ) : !planElec && matieres[part.roomId] === 'parquet' ? (
                       <Polygon testID={`lames-${part.roomId}`} points={poly} fill="url(#lamesDuSol)" stroke="none" />
                     ) : null}
@@ -4477,8 +4470,30 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     showSurfaces, dots, mTraits, parts, editable, onSelectRoom, onSelectObject, onSelectWall,
-    fillOf, planElec, decorDesMurs, c, lames, matieres, cartouches, nomSurTrait,
+    fillOf, planElec, decorDesMurs, c, lames, matieres, tourDesLames,
   ]);
+
+  /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */
+  const coucheDesFonds = useMemo(() => {
+    if (!mTextes || !editable || !showSurfaces) return null;
+    return [...cartouches].map(([id, car]) => {
+      if (car.rappel) return null;
+      const q = mTextes.toPx(car.pos);
+      return (
+        <CacheEnVol key={`fond-${id}`} piece={id}>
+          <Rect
+            testID="fond-du-nom"
+            x={q.x - car.wpx / 2}
+            y={q.y - car.hpx / 2}
+            width={car.wpx}
+            height={car.hpx}
+            fill={fillOf(id)}
+            pointerEvents="none"
+          />
+        </CacheEnVol>
+      );
+    });
+  }, [mTextes, editable, showSurfaces, cartouches, fillOf]);
 
   const coucheDesHalos = useMemo(() => {
     if (!mTraits) return null;
@@ -4545,7 +4560,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   height={d}
                   fill="transparent"
                   transform={`translate(${ctr.x}, ${ctr.y}) rotate(${
-                    ((f.yaw + view.rot) * 180) / Math.PI
+                    ((f.yaw + rotTraits) * 180) / Math.PI
                   })`}
                   onPress={() =>
                     actes.current.toucher(actes.current.cibleDuMeuble(o.id), () =>
@@ -4557,7 +4572,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, editable, objects, partOf, facesPlan, mTraits, view.rot]);
+  }, [onSelectObject, editable, objects, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;
@@ -4629,16 +4644,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     [mursPoses, openings, rooms, poche, corpsDeNature, mTraits, c],
   );
 
-  /** Une place de cote, portée sur la feuille des traits (murs et plafond dessinent la leur). */
-  const coteSurTrait = encreCotes / encreTraits;
-  const placeSurTrait = useCallback(
-    <T extends Place | undefined>(p: T): T => {
-      if (!p || coteSurTrait === 1) return p;
-      const k = (q: { x: number; y: number }) => ({ x: centre.x + (q.x - centre.x) * coteSurTrait, y: centre.y + (q.y - centre.y) * coteSurTrait });
-      return { ...k(p), ...(p.attache ? { attache: k(p.attache) } : {}) } as T;
-    },
-    [coteSurTrait, centre],
-  );
   const coucheDesMurs = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -4654,14 +4659,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             /* Une piece qu'on vient de poser et qu'on n'a pas encore
                lachee : son trait reste ouvert. Voir `WallBody`. */
             neuve={!!roomById.get(roomOf(w) ?? '')?.neuve}
-            showMeasure={
-              placementCotes.murs.has(w.id) &&
-              cotesArbitrees.gardees.has(`w:${w.id}`)
-            }
-            measureAt={placeSurTrait(cotesArbitrees.poses.get(`w:${w.id}`))}
-            coteSurTrait={coteSurTrait}
-            measureOpacity={1 - detail}
-            longueur={longueurDuCote(w, cotesArbitrees.poses.get(`w:${w.id}`))}
+            showMeasure={false}
             selected={editable && w.id === selectedWallId}
             onPress={editable ? appuiDuMur(w.id) : undefined}
           />
@@ -4669,9 +4667,29 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    walls, quads, mTraits, dehorsDesMurs, roomById, placementCotes, cotesArbitrees, detail,
-    longueurDuCote, editable, selectedWallId, appuiDuMur, placeSurTrait, coteSurTrait,
+    walls, quads, mTraits, dehorsDesMurs, roomById, editable, selectedWallId, appuiDuMur,
   ]);
+
+  /** La cote de chaque mur, sur la feuille des cotes : elle se lit droite, quel que soit l'angle. */
+  const coucheDesCotesDesMurs = useMemo(() => {
+    if (!mCotes) return null;
+    return walls
+      .filter((w) => placementCotes.murs.has(w.id) && cotesArbitrees.gardees.has(`w:${w.id}`))
+      .map((w) => (
+        <SuitLeMur
+          key={w.id}
+          wall={w}
+          mapping={mCotes}
+          couche="cote"
+          showMeasure
+          measureAt={cotesArbitrees.poses.get(`w:${w.id}`)}
+          measureOpacity={1 - detail}
+          longueur={longueurDuCote(w, cotesArbitrees.poses.get(`w:${w.id}`))}
+          selected={editable && w.id === selectedWallId}
+          onPress={editable ? appuiDuMur(w.id) : undefined}
+        />
+      ));
+  }, [walls, mCotes, placementCotes, cotesArbitrees, detail, longueurDuCote, editable, selectedWallId, appuiDuMur]);
 
   const coucheDesReperes = useMemo(() => {
     if (!mTextes) return null;
@@ -5137,10 +5155,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     portesBloquees, bloqueesEnVol, editable, onSelectOpening,
   ]);
 
-  const ecartsSurTrait = useMemo(
-    () => new Map([...cotesArbitrees.ecarts].map(([id, p]) => [id, placeSurTrait(p)])),
-    [cotesArbitrees.ecarts, placeSurTrait],
-  );
+  /** Les écarts du plafond sont dessinés avec lui : leurs places passent de la feuille des cotes à celle des traits. */
+  const coteSurTrait = encreCotes / encreTraits;
+  const ecartsSurTrait = useMemo(() => {
+    if (cotesArbitrees.ecarts.size === 0) return SANS_ECARTS;
+    const co = Math.cos(view.rot - rotTraits) * coteSurTrait;
+    const si = Math.sin(view.rot - rotTraits) * coteSurTrait;
+    return new Map(
+      [...cotesArbitrees.ecarts].map(([id, p]) => {
+        const dx = p.x - centre.x;
+        const dy = p.y - centre.y;
+        return [id, { x: centre.x + co * dx + si * dy, y: centre.y - si * dx + co * dy }];
+      }),
+    );
+  }, [cotesArbitrees.ecarts, coteSurTrait, view.rot, rotTraits, centre]);
   const coucheElectrique = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -5275,7 +5303,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           walls={walls}
           quads={quads}
           mapping={mTraits}
-          viewRot={view.rot}
+          viewRot={rotTraits}
           elecLod={elecLod}
           navigating={false}
           onSelectFixture={
@@ -5290,7 +5318,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [
     showFixtures, openings, partOf, mTraits, c, cableRoutes, circuitMarks, ecartsSurTrait, coteSurTrait,
     ceiling, showCeiling, selectedCeilingId, selectedCeilingRow, showMeasures, onSelectCeiling,
-    choisirAuPlafond, fixtures, walls, quads, frame, encre, view.rot, elecLod, onSelectFixture,
+    choisirAuPlafond, fixtures, walls, quads, frame, encre, rotTraits, elecLod, onSelectFixture,
     choisirLAppareil, dehorsDesMurs,
   ]);
 
@@ -5728,6 +5756,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {grille}
 
             {coucheDesSols}
+            </SurLaFeuille>
+            <SurLaFeuille f={fTextes}>{coucheDesFonds}</SurLaFeuille>
+            <SurLaFeuille f={fTraits}>
             {/* La pièce qu'on glisse : son sol suit le doigt (voir `SolEnVol`). */}
             <SolEnVol mapping={mTraits!} parts={parts} />
 
@@ -5880,6 +5911,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 tolérance de toucher, elle, est passée plus bas, sous les
                 meubles. */}
             {coucheDesMurs}
+            </SurLaFeuille>
+            <SurLaFeuille f={fCotes}>{coucheDesCotesDesMurs}</SurLaFeuille>
+            <SurLaFeuille f={fTraits}>
             {/* Les murs nés pendant un geste (voir `MursNesEnVol`). */}
             <MursNesEnVol mapping={mTraits!} roomById={roomById} />
 
@@ -5940,6 +5974,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 );
               })()}
 
+            </SurLaFeuille>
             {/* Le mur sélectionné repasse au-dessus du voile, bien lisible. */}
             {selectedWallId &&
               (() => {
@@ -5951,21 +5986,34 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   placeDuChoisi(w, 0, 1, `${(longueurs.get(w.id) ?? 0).toFixed(2)} m`);
                 // Il suit le doigt quand on tire son coin ou qu'on le tourne.
                 return (
+                  <>
+                  <SurLaFeuille f={fTraits}>
+                    <SuitLeMur
+                      wall={w}
+                      quad={quads.get(w.id)}
+                      mapping={mTraits!}
+                      showMeasure={false}
+                      selected
+                      onPress={editable ? () => onSelectWall(null) : undefined}
+                    />
+                  </SurLaFeuille>
+                  <SurLaFeuille f={fCotes}>
                   <SuitLeMur
                     wall={w}
-                    quad={quads.get(w.id)}
-                    mapping={mTraits!}
+                    mapping={mCotes!}
+                    couche="cote"
                     showMeasure
                     /*
                       LA MÊME COTE, À LA MÊME PLACE que dans la couche des murs :
                       sans elles, « 5,00 m » (l'axe) s'écrivait sur « 4,93 m ».
                     */
-                    measureAt={placeSurTrait(pose)}
-                    coteSurTrait={coteSurTrait}
+                    measureAt={pose}
                     longueur={longueurDuCote(w, pose)}
                     selected
                     onPress={editable ? () => onSelectWall(null) : undefined}
                   />
+                  </SurLaFeuille>
+                  </>
                 );
               })()}
 
@@ -5976,7 +6024,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 toucher l'ouvre. */}
             {/* Les photos prises et redressées par le scan n'ont pas de
                 punaise : chaque mur en a une, elles ne désignent rien. */}
-            </SurLaFeuille>
             <SurLaFeuille f={fTextes}>{coucheDesPhotos}</SurLaFeuille>
 
             {/*
@@ -7064,7 +7111,6 @@ const WallBody = React.memo(function WallBody({
   showMeasure,
   measureAt,
   measureOpacity = 1,
-  coteSurTrait = 1,
   longueur,
   selected,
   neuve,
@@ -7093,8 +7139,6 @@ const WallBody = React.memo(function WallBody({
   measureAt?: Place;
   /** Les cotes globales s'effacent quand les cotes de détail arrivent. */
   measureOpacity?: number;
-  /** L'encre des cotes rapportée à celle des traits : voir `ui/feuilleDuPlan`. */
-  coteSurTrait?: number;
   /** La cote à écrire : au nu pour un mur dessiné (voir `longueurCotee`). */
   longueur?: number;
   selected: boolean;
@@ -7135,7 +7179,8 @@ const WallBody = React.memo(function WallBody({
    * là où rien d'autre n'est dessiné. Toucher un mur prend le mur ; toucher
    * à côté d'un mur ne le prend que si la place est libre.
    */
-  couche?: 'halo' | 'trait';
+  /** `cote` : la cote seule, sur la feuille des cotes (voir `ui/feuilleDuPlan`). */
+  couche?: 'halo' | 'trait' | 'cote';
   /** Le mur borde une pièce en défaut de conformité électrique. */
   onPress?: () => void;
   /**
@@ -7249,7 +7294,7 @@ const WallBody = React.memo(function WallBody({
         n'est donc plus visable QUE par son halo. C'est voulu : qui vise un
         mur fin zoome, comme pour tout le reste du plan.
       */}
-      {neuve ? (
+      {couche === 'cote' ? null : neuve ? (
         // Le contour seul, en tirets : rien n'est poché tant que la pièce
         // n'est pas arrêtée.
         <Line
@@ -7286,7 +7331,7 @@ const WallBody = React.memo(function WallBody({
               x2={mid.x}
               y2={mid.y}
               stroke={c.inkFaint}
-              strokeWidth={0.8 * coteSurTrait}
+              strokeWidth={0.8}
             />
           ) : null}
           {/*
@@ -7296,7 +7341,7 @@ const WallBody = React.memo(function WallBody({
             de débord (`plaqueDeCote`).
           */}
           {(() => {
-            const p = plaqueDeCote(label, 10 * coteSurTrait);
+            const p = plaqueDeCote(label, 10);
             return (
               <Rect
                 x={mid.x - p.w / 2}
@@ -7312,9 +7357,9 @@ const WallBody = React.memo(function WallBody({
           })()}
           <SvgText
             x={mid.x}
-            y={mid.y + 3.5 * coteSurTrait}
+            y={mid.y + 3.5}
             fill={selected ? c.blue : c.inkSoft}
-            fontSize={10 * coteSurTrait}
+            fontSize={10}
             fontWeight="600"
             textAnchor="middle"
             transform={`rotate(${angle}, ${mid.x}, ${mid.y})`}>

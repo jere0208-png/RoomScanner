@@ -78,7 +78,21 @@ export function cadrerLePlan(
   };
 }
 
-/** Où la feuille se pose à l'écran : agrandie de `encre` autour de `c`, puis déplacée. */
+/**
+ * LA FEUILLE TOURNE AUSSI. Deux doigts qui pincent tordent toujours un peu :
+ * redessiner le plan pour deux degrés coûtait un lâcher entier, et tout ce qui
+ * est écrit droit sautait. En deçà de cet angle (radians), la feuille se tourne
+ * d'un bloc ; au-delà, le plan se redessine et ses petits mots se redressent.
+ */
+export const TOUR_MAX = Math.PI / 12;
+
+/** L'angle auquel la feuille est dessinée : celui d'avant tant que la vue n'en est pas trop loin. */
+export function tourDeLaFeuille(vue: number, dessinee: number): number {
+  const d = Math.atan2(Math.sin(vue - dessinee), Math.cos(vue - dessinee));
+  return Math.abs(d) > TOUR_MAX ? vue : dessinee;
+}
+
+/** Où la feuille se pose à l'écran : agrandie de `encre` et tournée de `tour` autour de `c`, puis déplacée. */
 export interface PoseDeLaFeuille {
   encre: number;
   /** Pour le `transform` d'un groupe ; absent quand la feuille est à sa place. */
@@ -87,14 +101,21 @@ export interface PoseDeLaFeuille {
   versFeuille: (p: P) => P;
 }
 
-export function poserLaFeuille(encre: number, vue: { ox: number; oy: number }, c: P): PoseDeLaFeuille {
-  const tx = c.x * (1 - encre) + vue.ox;
-  const ty = c.y * (1 - encre) + vue.oy;
-  const aSaPlace = encre === 1 && tx === 0 && ty === 0;
+export function poserLaFeuille(encre: number, vue: { ox: number; oy: number }, c: P, tour = 0): PoseDeLaFeuille {
+  const co = encre * Math.cos(tour);
+  const si = encre * Math.sin(tour);
+  const tx = c.x - co * c.x + si * c.y + vue.ox;
+  const ty = c.y - si * c.x - co * c.y + vue.oy;
+  const aSaPlace = encre === 1 && si === 0 && tx === 0 && ty === 0;
   return {
     encre,
-    transform: aSaPlace ? undefined : `matrix(${encre} 0 0 ${encre} ${tx} ${ty})`,
-    versEcran: (p) => ({ x: p.x * encre + tx, y: p.y * encre + ty }),
-    versFeuille: (p) => ({ x: (p.x - tx) / encre, y: (p.y - ty) / encre }),
+    transform: aSaPlace ? undefined : `matrix(${co} ${si} ${-si} ${co} ${tx} ${ty})`,
+    versEcran: (p) => ({ x: co * p.x - si * p.y + tx, y: si * p.x + co * p.y + ty }),
+    versFeuille: (p) => {
+      const dx = p.x - tx;
+      const dy = p.y - ty;
+      const k = encre * encre;
+      return { x: (co * dx + si * dy) / k, y: (-si * dx + co * dy) / k };
+    },
   };
 }

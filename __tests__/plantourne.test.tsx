@@ -30,6 +30,7 @@ import { FloorplanEditor, vueDroiteDuPlan, type ViseurPlan, type VuePlan } from 
 import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import type { Visee } from '../src/geometry/traceMurs';
 import { useScanStore } from '../src/store/scanStore';
+import { aLEcran } from '../tools/epreuves/feuille';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -112,8 +113,9 @@ function monter(
       .findAllByType(Line)
       .filter((n) => n.props.strokeOpacity === 0.16)
       .map((n) => {
-        const dx = (Number(n.props.x1) - c.x) * ech;
-        const dy = (Number(n.props.y1) - c.y) * ech;
+        const p = aLEcran(n, { x: Number(n.props.x1), y: Number(n.props.y1) });
+        const dx = (p.x - c.x) * ech;
+        const dy = (p.y - c.y) * ech;
         return {
           x: c.x + dx * Math.cos(rot) - dy * Math.sin(rot) + tx,
           y: c.y + dx * Math.sin(rot) + dy * Math.cos(rot) + ty,
