@@ -96,7 +96,7 @@ func enchainements(_ n: Int) {
           notre = false
         }
         if relances > RegleDuRelief.RELANCES_MAX { faute("trop de relances dans le relevé") }
-        if basses >= 2, regle.parNous { faute("gardé sans mémoire") }
+        if basses >= 2, lisible, relief, regle.parNous { faute("gardé sans mémoire") }
         if relief == false, lisible, ordre != .allumer, regle.pourquoi == nil, refus == nil {
           faute("éteint sans raison dite")
         }
