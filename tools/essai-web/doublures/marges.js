@@ -2,6 +2,12 @@
 import React from 'react';
 import { View } from 'react-native';
 const SE = innerHeight < 700;
+/** L'heure, l'encoche et la barre du bas : iOS les dessine par-dessus tout, et une image sans elles ment sur la place. */
+const ios = document.createElement('div');
+ios.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99998;color:#888;font:600 16px -apple-system,Inter,sans-serif';
+ios.innerHTML = SE ? '<div data-apple="l’heure" style="position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:12px">9:41</div>'
+  : '<div data-apple="l’heure" style="position:absolute;top:19px;left:52px">9:41</div><div data-apple="l’encoche" style="position:absolute;top:11px;left:50%;margin-left:-62px;width:124px;height:36px;border-radius:18px;background:#888"></div><div data-apple="la barre du bas" style="position:absolute;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:#888"></div>';
+document.body.appendChild(ios);
 const marges = { top: SE ? 20 : 59, bottom: SE ? 0 : 34, left: 0, right: 0 };
 export const SafeAreaProvider = ({ children }) => children;
 export const useSafeAreaInsets = () => marges;
