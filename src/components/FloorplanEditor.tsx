@@ -4750,6 +4750,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               strokeOpacity={0.16}
               strokeWidth={5}
               strokeLinecap="round"
+              // L'autre niveau se regarde, il ne se touche pas : posé sur les meubles, il avalait leurs appuis.
+              pointerEvents="none"
             />
           );
         })}
