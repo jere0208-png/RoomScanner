@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17 - iOS 26.2 - FC67E6B0-AA11-4A98-B330-1A05649FBB2D" tests="1" failures="0" time="273.995" timestamp="2026-12-30T12:56:37">
+    <testcase id="Mode Électricité" name="Mode Électricité" classname="Mode Électricité" file=".maestro/05_mode_electricite.yaml" time="272.274" timestamp="2026-12-30T12:56:39" status="SUCCESS"/>
+  </testsuite>
+</testsuites>
