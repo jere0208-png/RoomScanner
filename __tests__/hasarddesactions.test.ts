@@ -524,7 +524,9 @@ function jouer(plan: string, pas: Pas[], ignorer: Set<string> = new Set()): { cl
     // Une pièce à laquelle on n'a pas touché garde sa surface.
     // (une cloison neuve posée dedans, elle, lui prend sa place.)
     const cloisonNeuve = s.walls.some((w) => !avant.walls.some((v) => v.id === w.id));
-    if (!cloisonNeuve && !ignorer.has(`surface/${nom}`)) {
+    // (et « Annuler » qui retire une cloison lui rend la sienne.)
+    const cloisonRendue = ['annuler', 'refaire'].includes(nom) && avant.walls.some((w) => !s.walls.some((v) => v.id === w.id));
+    if (!cloisonNeuve && !cloisonRendue && !ignorer.has(`surface/${nom}`)) {
       for (const [id, v] of surfaces(s)) {
         const a = surfAvant.get(id);
         if (!a || !v.nom || a.bords !== v.bords || a.aire === null || v.aire === null) continue;
