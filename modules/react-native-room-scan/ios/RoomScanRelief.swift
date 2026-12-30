@@ -57,6 +57,15 @@ final class GardienDuRelief {
   /// L'heure de la dernière image vue : la même deux fois, la caméra est coupée.
   private var derniereHeure: TimeInterval?
 
+  /// En pause : on ne surveille que la chaleur et la mémoire, toutes les cinq secondes.
+  private var enPause = false
+  private static let PAS_EN_PAUSE = 5
+  private var secondesEnPause = 0
+  private var chaleurEnPause = 0
+  /// Retiré pendant la pause, et le suivi n'a pas lâché depuis : la même
+  /// origine, donc le maillage d'avant vaut encore à la reprise.
+  private var maillageTient = false
+
   /// Levé tant que notre maillage tourne ; encore là au scan suivant, l'app est tombée.
   private static let CLE_EN_COURS = "echoplan.relief.enCours"
 
@@ -73,7 +82,7 @@ final class GardienDuRelief {
       UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
     }
     centre.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-      guard let self = self, self.minuterie != nil, self.regle.parNous else { return }
+      guard let self = self, self.minuterie != nil, !self.enPause, self.regle.parNous else { return }
       UserDefaults.standard.set(true, forKey: Self.CLE_EN_COURS)
     }
   }
@@ -99,6 +108,9 @@ final class GardienDuRelief {
     memoireMin = nil
     filme = false
     econome = false
+    secondesEnPause = 0
+    chaleurEnPause = 0
+    maillageTient = false
   }
 
   private static func refus() -> String? {
@@ -120,8 +132,10 @@ final class GardienDuRelief {
     self.session = session
     self.vue = vue
     derniereHeure = nil
-    // Le maillage d'avant une pause ne se mélange pas à celui d'après.
-    gardees = []
+    // Le maillage d'avant une pause ne se mélange pas à celui d'après — sauf
+    // si c'est nous qui l'avons éteint en pause, sans que l'origine bouge.
+    if !maillageTient { gardees = [] }
+    maillageTient = false
     regle.commencer(notre: session === allumeeParNous)
     if UserDefaults.standard.bool(forKey: Self.CLE_EN_COURS) {
       UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
@@ -135,11 +149,63 @@ final class GardienDuRelief {
     battre()
   }
 
+  /// La pause garde ARKit chaud : on veille. `chaque` : à chaque regard (le bandeau de chaleur).
+  func veiller(chaque: @escaping () -> Void) {
+    arreter()
+    enPause = true
+    derniereHeure = nil
+    let t = Timer(timeInterval: TimeInterval(Self.PAS_EN_PAUSE), repeats: true) { [weak self] _ in
+      self?.regarderEnPause()
+      chaque()
+    }
+    t.tolerance = 1
+    RunLoop.main.add(t, forMode: .common)
+    minuterie = t
+  }
+
+  private func regarderEnPause() {
+    guard let session = session else { return }
+    let chaleur = Self.rang(ProcessInfo.processInfo.thermalState)
+    secondesEnPause += Self.PAS_EN_PAUSE
+    chaleurEnPause = max(chaleurEnPause, chaleur)
+    let lu = autoreleasepool { () -> (suivi: RegleDuRelief.Suivi, heure: TimeInterval)? in
+      session.currentFrame.map { (Self.suivi($0.camera.trackingState), $0.timestamp) }
+    }
+    /*
+      JAMAIS D'ORDRE À UNE SESSION ARRÊTÉE : la relancer rallumerait la caméra.
+      Il faut l'avoir vue avancer d'un regard à l'autre.
+    */
+    let vivante = lu != nil && derniereHeure != nil && lu?.heure != derniereHeure
+    derniereHeure = lu?.heure
+    if lu?.suivi == .demarre || lu?.suivi == .relocalise { maillageTient = false }
+    let config = session.configuration as? ARWorldTrackingConfiguration
+    let libre = Int(os_proc_available_memory() / 1_048_576)
+    let ordre = regle.veiller(RegleDuRelief.Vu(
+      lisible: config != nil && vivante, relief: config.map { !$0.sceneReconstruction.isEmpty } ?? false,
+      profondeur: nil, suivi: lu?.suivi ?? .demarre, chaleur: chaleur, cameraLente: false,
+      memoire: libre > 0 ? libre : nil))
+    guard ordre == .retirer, let config = config else { return }
+    eteindre(session, config)
+    maillageTient = true
+  }
+
+  /// Le maillage déjà relevé se garde ; la configuration d'avant nous revient.
+  private func eteindre(_ session: ARSession, _ config: ARWorldTrackingConfiguration) {
+    gardees = RoomScanMaillage.ancresDe(session)
+    allumeeParNous = nil
+    UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
+    guard let avant = origine?.copy() as? ARWorldTrackingConfiguration
+            ?? config.copy() as? ARWorldTrackingConfiguration else { return }
+    avant.sceneReconstruction = []
+    relancer(session, avant)
+  }
+
   /// Pause, « Terminer », abandon, panne : plus personne ne touche à la session.
   func arreter() {
     guard minuterie != nil else { return }
     minuterie?.invalidate()
     minuterie = nil
+    enPause = false
     compteur.arreter()
     UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
   }
@@ -237,13 +303,7 @@ final class GardienDuRelief {
       voulue.frameSemantics.insert(.sceneDepth)
       relancer(session, voulue)
     case .retirer:
-      gardees = RoomScanMaillage.ancresDe(session)
-      allumeeParNous = nil
-      UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
-      guard let avant = origine?.copy() as? ARWorldTrackingConfiguration
-              ?? config.copy() as? ARWorldTrackingConfiguration else { return }
-      avant.sceneReconstruction = []
-      relancer(session, avant)
+      eteindre(session, config)
     }
   }
 
@@ -297,6 +357,7 @@ final class GardienDuRelief {
       "ecranFilme": filme,
       "economie": econome,
     ]
+    if secondesEnPause > 0 { out["pause"] = ["secondes": secondesEnPause, "chaleurPire": chaleurEnPause] }
     if let m = memoireMin { out["memoireLibreMin"] = m }
     return out
   }

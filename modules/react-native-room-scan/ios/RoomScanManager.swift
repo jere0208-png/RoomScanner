@@ -297,6 +297,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     enPause = false
     sessionEnPanne = false
     abandonne = false
+    // Fini de veiller : RoomPlan reprend la session, le gardien repart avec lui.
+    gardien.arreter()
     derniereInstruction = ""
     // Les murs vus sont ceux de CE passage : gardés d'une reprise à l'autre, un
     // passage vide se faisait passer pour perdu. Sauf si les données du
@@ -488,6 +490,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     enPause = true
     arretPourPause = true
     gardien.arreter()
+    // ARKit reste chaud pendant la pause : la chaleur aussi se surveille.
+    gardien.veiller { [weak self] in self?.surveillerLEnergie() }
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
     // La boussole aussi : en pause, ses capteurs tournaient pour rien. La
@@ -1550,6 +1554,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         || !brutsEnAttente.isEmpty || assemblagesEnCours > 1 {
       enPause = true
       arretPourPause = true
+      // Trop chaud, souvent : on regarde si ARKit tourne encore derrière.
+      gardien.veiller { [weak self] in self?.surveillerLEnergie() }
       RoomColorSampler.shared.detach()
       PhotographeDesMurs.shared.detach()
       RoomScanCompass.shared.detach()

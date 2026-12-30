@@ -165,6 +165,38 @@ do {
   verifier("un appel ne donne aucun ordre, et n'éteint rien au retour", ordres == 0 && retour == .rien)
 }
 
+do {
+  // La pause : dix minutes sur une table, l'iPhone chauffe à la troisième.
+  func vu(_ relief: Bool, chaleur: Int = 0, lisible: Bool = true, memoire: Int = 1500, suivi: RegleDuRelief.Suivi = .limite) -> RegleDuRelief.Vu {
+    RegleDuRelief.Vu(lisible: lisible, relief: relief, profondeur: nil, suivi: suivi, chaleur: chaleur, cameraLente: false, memoire: memoire)
+  }
+  func enScan() -> RegleDuRelief {
+    var r = RegleDuRelief()
+    r.commencer(notre: false)
+    _ = r.battre(vu(false, suivi: .normal))
+    _ = r.battre(vu(true, suivi: .normal))
+    return r
+  }
+  var p = enScan()
+  var tot = 0
+  for _ in 0..<36 where p.veiller(vu(true, suivi: .demarre)) != .rien { tot += 1 }
+  verifier("en pause au frais, on ne touche à rien, même suivi perdu", tot == 0 && p.parNous)
+  verifier("une session arrêtée ne reçoit pas d'ordre, même brûlante", p.veiller(vu(true, chaleur: 3, lisible: false)) == .rien)
+  verifier("l'iPhone chauffe en pause : retiré", p.veiller(vu(true, chaleur: 2)) == .retirer && p.pourquoi == "chaleur")
+  var allume = 0
+  for _ in 0..<60 where p.veiller(vu(false)) != .rien { allume += 1 }
+  verifier("refroidi, rien ne s'allume pendant la pause", allume == 0)
+  p.commencer(notre: false)
+  verifier("et la reprise le rallume", p.battre(vu(false, suivi: .normal)) == .allumer)
+  var m = enScan()
+  let un = m.veiller(vu(true, memoire: 120))
+  verifier("la mémoire manque en pause : retiré au deuxième regard", un == .rien && m.veiller(vu(true, memoire: 120)) == .retirer)
+  var r = RegleDuRelief()
+  r.commencer(notre: false)
+  _ = r.battre(vu(true, suivi: .normal))
+  verifier("le maillage de RoomPlan reste à lui, en pause aussi", r.veiller(vu(true, chaleur: 3)) == .rien)
+}
+
 // --------------------------------------------------------------- la lecture
 
 func bruit(_ e: Float) -> Float {

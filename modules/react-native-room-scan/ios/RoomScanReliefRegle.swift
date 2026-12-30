@@ -162,6 +162,24 @@ struct RegleDuRelief {
     return .allumer
   }
 
+  /**
+   EN PAUSE, ON NE FAIT QUE RETIRER. RoomPlan est arrêté mais ARKit reste
+   chaud, notre maillage compris : posé sur une table, l'iPhone continuait de
+   chauffer sans que personne regarde. Rien ne s'y allume, et le suivi n'y
+   compte pas ; la reprise rallumera, si l'iPhone a refroidi.
+   */
+  mutating func veiller(_ vu: Vu) -> Ordre {
+    guard vu.lisible else { return .rien }
+    memoireBasse = (vu.memoire ?? Int.max) < Self.MEMOIRE_MIN ? memoireBasse + 1 : 0
+    guard vu.relief, parNous else { return .rien }
+    if vu.chaleur >= 2 { return retirer("chaleur") }
+    if memoireBasse >= 2 {
+      renonce = "memoire"
+      return retirer("memoire")
+    }
+    return .rien
+  }
+
   private mutating func relancer() {
     relances += 1
     relancesDuPassage += 1

@@ -112,6 +112,14 @@ describe('le natif demande le relief', () => {
     expect(m.match(/arSession, repere: (self\.)?repereEnCours\)/g)).toHaveLength(6);
   });
 
+  it('en pause, la chaleur se surveille, sans jamais relancer une session arrêtée', () => {
+    // La règle se déroule en vrai Swift : `RegleDuRelief.veiller`.
+    expect(corps(m, 'func pause()')).toMatch(/gardien\.arreter\(\)[\s\S]*gardien\.veiller \{ \[weak self\] in self\?\.surveillerLEnergie\(\) \}/);
+    const regard = corps(g, 'private func regarderEnPause()');
+    expect(regard).toContain('lisible: config != nil && vivante');
+    expect(regard).not.toMatch(/session\.run|\.allumer/);
+  });
+
   it('le maillage se range avant qu’on mesure sa surface, et un retard se dit', () => {
     const lancer = corps(m, 'private func lancerLeMaillage()');
     expect(lancer.indexOf('self.sommetsReleves = sommets')).toBeLessThan(lancer.indexOf('surfaceDuMonde(ancres)'));
