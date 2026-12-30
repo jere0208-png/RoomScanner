@@ -17,6 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import { Presse } from '../src/components/Presse';
 import { ActionSheet } from '../src/components/Sheet';
 import { LibraryScreen, vueRetenue } from '../src/screens/LibraryScreen';
 import { useScanStore, type SavedScan } from '../src/store/scanStore';
@@ -82,8 +83,8 @@ describe('tous les plans supprimés', () => {
 
   it('avec des plans, un seul lien, au pied de la liste', () => {
     const t = monter([plan('b', 'Studio'), plan('a', 'Maison Leroy', { corbeille: Date.now() })]);
-    const distincts = new Set(lien(t).map((n) => n.props.onPress));
-    expect(distincts.size).toBe(1);
+    const distincts = lien(t).filter((n) => n.type === Presse);
+    expect(distincts).toHaveLength(1);
   });
 });
 

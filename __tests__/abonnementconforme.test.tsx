@@ -177,7 +177,7 @@ describe('un seul achat à la fois', () => {
 describe('le bouton d’achat, plein et juste', () => {
   it('est PLEIN, bleu de la maison, texte blanc — plus contouré', () => {
     const t = monter();
-    const st = StyleSheet.flatten(boutonAchat(t).props.style({ pressed: false })) as ViewStyle;
+    const st = StyleSheet.flatten(boutonAchat(t).props.style) as ViewStyle;
     expect(st.backgroundColor).toBe(light.blue);
     const mot = boutonAchat(t).findAllByType(Text)[0];
     expect(StyleSheet.flatten(mot.props.style).color).toBe('#FFFFFF');
