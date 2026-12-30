@@ -110,7 +110,7 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
   if (dejaRepondu) return null;
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={passer}>
-      <View style={[styles.fond, { paddingTop: marges.top + 8, paddingBottom: Math.max(marges.bottom, 14) + 6 }]}>
+      <View style={[styles.fond, { paddingTop: marges.top + 8 }]}>
         <View style={styles.barre}>
           <Pressable accessibilityRole="button" accessibilityLabel="Passer la question" hitSlop={12} onPress={passer}>
             <Text style={styles.passer}>Passer</Text>
@@ -123,7 +123,7 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
           sa scène teintée et son icône en relief (`IconesUsage`), puis ce
           qu'on y fera. Un appui choisit et ferme, comme avant.
         */}
-        <ScrollView contentContainerStyle={styles.question}>
+        <ScrollView style={styles.defile} contentContainerStyle={[styles.question, { paddingBottom: Math.max(marges.bottom, 14) + 14 }]}>
           <Text style={styles.questionTitre}>À quoi va vous servir EchoPlan ?</Text>
           <Text style={styles.questionPhrase}>
             Vous pourrez changer d’avis à tout moment, dans votre profil.
@@ -173,7 +173,9 @@ const getStyles = themedStyles((c: Palette) =>
     fond: { flex: 1, backgroundColor: c.bg, paddingHorizontal: 20 },
     barre: { flexDirection: 'row', justifyContent: 'flex-end', minHeight: 32 },
     passer: { color: c.inkSoft, fontSize: 16, fontWeight: '600' },
-    question: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 4, paddingBottom: 8 },
+    // Jusqu'aux bords de l'écran : la marge est dedans, l'ombre des cartes a sa place.
+    defile: { marginHorizontal: -20 },
+    question: { flexGrow: 1, justifyContent: 'center', paddingTop: 12, paddingHorizontal: 20 },
     questionTitre: {
       color: c.ink,
       fontSize: 30,
@@ -197,13 +199,14 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.surface,
       borderRadius: 24,
       marginTop: 14,
-      overflow: 'hidden',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.line,
       ...shadowCard,
       shadowOpacity: 0.08,
+      shadowRadius: 12,
     },
-    scene: { height: 156, alignItems: 'center', justifyContent: 'center' },
+    // C'est l'image qui s'arrondit : rogner la carte coupait net son ombre.
+    scene: { borderTopLeftRadius: 23, borderTopRightRadius: 23, height: 156, alignItems: 'center', justifyContent: 'center' },
     texte: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 16 },
     ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     fleche: {

@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -24,7 +25,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/LogoMark';
-import { EnTetePage } from '../components/EnTetePage';
+import { EnTetePage, PLAFOND_TITRE } from '../components/EnTetePage';
 import { LightRibbon } from '../components/LightRibbon';
 import { useAccountStore } from '../store/accountStore';
 import { connexionWeb } from '../native/account';
@@ -48,13 +49,16 @@ const LOGO_GOOGLE: [string, string][] = [
 export function SignInScreen() {
   const c = useTheme();
   const s = themed(c);
-  const { width: largeur } = useWindowDimensions();
+  const { width: largeur, height: hauteur, fontScale } = useWindowDimensions();
   const sombre = estSombre(c);
   const connecter = useAccountStore((st) => st.connecter);
   const entrerEnInvite = useAccountStore((st) => st.entrerEnInvite);
   const depuisLApp = useAccountStore((st) => st.connexionDemandee);
   const connecterApple = useAccountStore((st) => st.connecterApple);
   const [parEmail, setParEmail] = useState(false);
+  // Le formulaire ouvert sur un petit iPhone (SE), ou en gros caractères : l'accroche et la phrase du
+  // bas, déjà lues, lui laissent la place.
+  const serre = parEmail && (hauteur < 700 || fontScale > 1.3);
   const [prenom, setPrenom] = useState('');
   const [email, setEmail] = useState('');
   /*
@@ -194,15 +198,22 @@ export function SignInScreen() {
           l'on était déjà. */}
       {depuisLApp && <EnTetePage onRetour={entrerEnInvite} />}
       <KeyboardAvoidingView
-        style={[s.colonne, depuisLApp && s.colonneSousEnTete]}
+        style={s.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[s.haut, depuisLApp && s.hautSousEnTete]}>
+      {/* Tout tient sans défiler ; en gros caractères ou sous le clavier, rien ne se couvre : la page défile. */}
+      <ScrollView
+        contentContainerStyle={[s.colonne, depuisLApp && s.colonneSousEnTete]}
+        keyboardShouldPersistTaps="handled"
+        alwaysBounceVertical={false}>
+      <View style={[s.haut, serre && s.hautSerre, depuisLApp && s.hautSousEnTete]}>
         <LogoMark size={92} />
-        <Text style={s.titre}>EchoPlan</Text>
-        <Text style={s.sousTitre}>
-          Scannez un logement, repartez avec le plan coté et la 3D — puis
-          entrez dedans.
-        </Text>
+        <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
+        {!serre && (
+          <Text style={s.sousTitre} maxFontSizeMultiplier={1.6}>
+            Scannez un logement, repartez avec le plan coté et la 3D — puis
+            entrez dedans.
+          </Text>
+        )}
       </View>
 
       <View style={s.boutons}>
@@ -222,7 +233,7 @@ export function SignInScreen() {
               <Svg width={17} height={20} viewBox="0 0 814 1000">
                 <Path d={LOGO_APPLE} fill={StyleSheet.flatten(s.btnAppleTexte).color as string} />
               </Svg>
-              <Text style={s.btnAppleTexte}>Continuer avec Apple</Text>
+              <Text style={s.btnAppleTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Continuer avec Apple</Text>
             </View>
           </Pressable>
         </View>
@@ -239,7 +250,7 @@ export function SignInScreen() {
                   <Path key={fill} d={d} fill={fill} />
                 ))}
               </Svg>
-              <Text style={s.btnClairTexte}>Continuer avec Google</Text>
+              <Text style={s.btnClairTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Continuer avec Google</Text>
             </View>
           </Pressable>
         </View>
@@ -252,13 +263,14 @@ export function SignInScreen() {
               accessibilityLabel="Continuer avec un e-mail"
               style={({ pressed }) => [s.btn, s.btnClair, pressed && s.enfonce]}
               onPress={() => setParEmail(true)}>
-              <Text style={s.btnClairTexte}>Continuer avec un e-mail</Text>
+              <Text style={s.btnClairTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Continuer avec un e-mail</Text>
             </Pressable>
           </View>
         ) : codeEnvoye ? (
           <View style={s.formulaire}>
             <Text style={s.codeEnvoye}>{`Code envoyé à ${codeEnvoye}. Il est valable quinze minutes.`}</Text>
             <TextInput
+              maxFontSizeMultiplier={1.6}
               style={s.champ}
               placeholder="Code à 6 chiffres"
               placeholderTextColor={c.inkFaint}
@@ -276,7 +288,7 @@ export function SignInScreen() {
               accessibilityLabel="Se connecter"
               style={({ pressed }) => [s.btn, s.btnBleu, pressed && s.enfonce]}
               onPress={validerCode}>
-              <Text style={s.btnBleuTexte}>Se connecter</Text>
+              <Text style={s.btnBleuTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Se connecter</Text>
             </Pressable>
             <View style={s.codeActions}>
               <Pressable accessibilityRole="button" accessibilityLabel="Renvoyer le code" onPress={viaEmail} hitSlop={8}>
@@ -294,6 +306,7 @@ export function SignInScreen() {
         ) : (
           <View style={s.formulaire}>
             <TextInput
+              maxFontSizeMultiplier={1.6}
               style={s.champ}
               placeholder="Prénom"
               placeholderTextColor={c.inkFaint}
@@ -302,6 +315,7 @@ export function SignInScreen() {
               autoCapitalize="words"
             />
             <TextInput
+              maxFontSizeMultiplier={1.6}
               style={s.champ}
               placeholder="adresse@exemple.fr"
               placeholderTextColor={c.inkFaint}
@@ -316,7 +330,7 @@ export function SignInScreen() {
               accessibilityLabel="Recevoir un code"
               style={({ pressed }) => [s.btn, s.btnBleu, pressed && s.enfonce]}
               onPress={viaEmail}>
-              <Text style={s.btnBleuTexte}>Recevoir un code</Text>
+              <Text style={s.btnBleuTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Recevoir un code</Text>
             </Pressable>
           </View>
         )}
@@ -337,7 +351,7 @@ export function SignInScreen() {
           hitSlop={6}
           style={({ pressed }) => [s.sansCompte, pressed && s.enfonce]}
           onPress={entrerEnInvite}>
-          <Text style={s.sansCompteTexte}>Découvrir sans compte</Text>
+          <Text style={s.sansCompteTexte} maxFontSizeMultiplier={1.6}>Découvrir sans compte</Text>
         </Pressable>
       )}
 
@@ -346,10 +360,13 @@ export function SignInScreen() {
           Revue des découvreurs : le capteur ne se dit plus ici. Il était
           répété de la connexion à l'accueil ; l'accueil le dit, une fois,
           sur la tuile du scan — à l'appareil qui n'en a pas, et à lui seul. */}
-      <Text style={s.mentions}>
-        Scanner et dessiner vos plans, c’est gratuit et sans limite ; le Pro
-        les envoie en PDF ou en 3D, et les garde en ligne.
-      </Text>
+      {!serre && (
+        <Text style={s.mentions} maxFontSizeMultiplier={1.6}>
+          Scanner et dessiner, c’est gratuit et sans limite.{'\n'}
+          Le Pro envoie vos plans et les garde en ligne.
+        </Text>
+      )}
+      </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -358,15 +375,18 @@ export function SignInScreen() {
 const themed = (c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
+    flex: { flex: 1 },
     colonne: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: 28,
       paddingTop: 24,
       paddingBottom: 12,
       justifyContent: 'space-between',
+      gap: 12,
     },
     colonneSousEnTete: { paddingTop: 0 },
     haut: { alignItems: 'center', marginTop: 36 },
+    hautSerre: { marginTop: 8 },
     // Le retour a pris la place du haut : le logo ne descend pas pour autant.
     hautSousEnTete: { marginTop: 0 },
     /* Chaque bouton flotte sur son onde : la bande, posée en absolu et
