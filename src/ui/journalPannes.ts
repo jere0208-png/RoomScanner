@@ -28,8 +28,9 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import type { EnergieDuScan } from 'react-native-room-scan';
+import type { EnergieDuScan, MesuresDuScan } from 'react-native-room-scan';
 import type { MaillageReleve } from '../geometry/maillage';
+import type { BilanDesReliefs } from '../geometry/reliefs';
 
 export interface Panne {
   /** Quand, en millisecondes depuis l'époque : l'affichage met en français. */
@@ -60,6 +61,36 @@ export const PANNES_GARDEES = 10;
  */
 const PILE_MAX = 1000;
 
+/** Ce que le dernier scan a coûté et compté. Des nombres : jamais de géométrie. */
+export type DernierScan = EnergieDuScan & {
+  quand: number;
+  maillage?: MaillageReleve;
+  mesures?: MesuresDuScan;
+  reliefs?: BilanDesReliefs;
+};
+
+/** Le maillage réduit à ses comptes : sa carte du plafond est une géométrie, elle reste au plan. */
+function sansGeometrie(m: MaillageReleve): MaillageReleve {
+  const { ancres, faces, sommets, classe, fichier, octets } = m;
+  return {
+    ancres,
+    faces,
+    sommets,
+    classe,
+    ...(fichier !== undefined ? { fichier } : {}),
+    ...(octets !== undefined ? { octets } : {}),
+  };
+}
+
+/** Le même, prêt à quitter l'iPhone : sans le chemin du fichier, qui n'a de sens qu'ici. */
+export function dernierScanAEnvoyer(): DernierScan | null {
+  const d = usePannes.getState().dernierScan;
+  if (!d?.maillage) return d;
+  const maillage = sansGeometrie(d.maillage);
+  delete maillage.fichier;
+  return { ...d, maillage };
+}
+
 interface EtatPannes {
   charge: boolean;
   incidents: Panne[];
@@ -68,8 +99,8 @@ interface EtatPannes {
    * beaucoup de batterie ». Un chiffre par scan, ici, pour comparer — un scan
    * à l'autre, une version à l'autre.
    */
-  dernierScan: (EnergieDuScan & { quand: number; maillage?: MaillageReleve }) | null;
-  noterScan: (e: EnergieDuScan, maillage?: MaillageReleve) => void;
+  dernierScan: DernierScan | null;
+  noterScan: (e: EnergieDuScan, maillage?: MaillageReleve, mesures?: MesuresDuScan, reliefs?: BilanDesReliefs) => void;
   charger: () => Promise<void>;
   /** Ces pannes-là sont parties : on ne les renverra pas. */
   marquerEnvoyees: (parties: Panne[]) => void;
@@ -80,13 +111,15 @@ export const usePannes = create<EtatPannes>((set) => ({
   charge: false,
   incidents: [],
   dernierScan: null,
-  noterScan: (e, maillage) => {
+  noterScan: (e, maillage, mesures, reliefs) => {
     const d = {
       secondes: e.secondes,
       batterie: e.batterie,
       thermique: e.thermique,
       quand: Date.now(),
-      ...(maillage ? { maillage } : {}),
+      ...(maillage ? { maillage: sansGeometrie(maillage) } : {}),
+      ...(mesures ? { mesures } : {}),
+      ...(reliefs ? { reliefs } : {}),
     };
     set({ dernierScan: d });
     AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});

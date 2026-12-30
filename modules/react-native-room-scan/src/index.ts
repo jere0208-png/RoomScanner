@@ -197,6 +197,90 @@ export interface EnergieDuScan {
   thermique?: string;
 }
 
+/** Ce qu'une matière du LiDAR (maillage, profondeur) a vu des murs, en carreaux de 10 cm. */
+export interface MatiereLue {
+  points: number;
+  /** Carreaux assez vus pour être lus. */
+  vus: number;
+  /** Carreaux de 6 à 20 cm devant leur mur, dont ceux juste au-dessus d'une baie. */
+  relief: number;
+  dessusDesBaies: number;
+  /** Écart d'un mur plat à lui-même, et au mur de RoomPlan (mm). */
+  bruit: number;
+  decalage: number;
+}
+
+/**
+ * CE QUE LE SCAN DIT DE LUI-MÊME — des nombres et des mots, jamais de
+ * géométrie. Ils répondent, sur un vrai iPhone, à ce qu'on ne peut que
+ * supposer ici : le relief est-il allumé, par qui, que coûte-t-il, et quelle
+ * matière voit les coffres (voir `RoomScanRelief.swift`).
+ */
+export interface MesuresDuScan {
+  secondes: number;
+  relief: {
+    /** Qui a allumé le maillage. */
+    par: 'roomplan' | 'echoplan' | 'personne';
+    /**
+     * Pourquoi il est éteint à la fin : ios, appareil, inconnue, chaleur,
+     * suivi, images, ecrase, panne, plantage. Absent s'il tourne.
+     */
+    eteint?: string;
+    classe: boolean;
+    /** `planeDetection` réellement en cours : 0 aucun plan, 1 horizontaux, 2 verticaux, 3 les deux. */
+    plans?: number;
+    relances: number;
+    /** Secondes avant la première ancre ; absent si aucune n'est venue. */
+    premiereAncre?: number;
+    ancresMax: number;
+    /** Part des images portant une carte de profondeur (%). */
+    profondeur: number;
+    profondeurDemandee: boolean;
+  };
+  images: {
+    affichees: number;
+    /** Images par seconde à l'écran, seconde médiane. */
+    mediane: number;
+    perdues: number;
+    /** Arrêts de plus d'un dixième de seconde, et le pire (ms). */
+    arrets: number;
+    pireArret: number;
+    /** Images par seconde de la caméra : médiane, pire mesure, promises par le format. */
+    camera: number;
+    cameraPire: number;
+    cameraAttendue: number;
+    /** Notre travail sur le fil principal : microsecondes par image, pire coup (ms). */
+    nousParImage: number;
+    nousPire: number;
+  };
+  /** Secondes de suivi limité. */
+  suiviLimite: number;
+  /** 0 frais, 1 tiède, 2 chaud, 3 brûlant. */
+  chaleurPire: number;
+  secondesChaud: number;
+  /** Mémoire encore disponible au plus bas (Mo). */
+  memoireLibreMin?: number;
+  /** L'écran était filmé (mode diagnostic) : les images comptées en pâtissent. */
+  ecranFilme: boolean;
+  economie: boolean;
+  lecture?: {
+    murs: number;
+    mursNonOrientes: number;
+    carreaux: number;
+    /** Carreaux que les deux matières voient en relief. */
+    accord: number;
+    maillage: MatiereLue;
+    profondeur: MatiereLue;
+    /** Images dont la profondeur a été gardée. */
+    prises: number;
+    /** Plus grand côté des triangles du maillage (mm) : médiane, neuvième décile. */
+    areteMediane?: number;
+    areteGrande?: number;
+    /** Durée de cette comparaison (ms). */
+    calcul: number;
+  };
+}
+
 /**
  * Résultat d'un scan : le logement d'un seul tenant.
  *
@@ -213,6 +297,8 @@ export interface ScanResult {
   trajet?: number[];
   /** Durée, batterie consommée, chaleur : voir `EnergieDuScan`. */
   energie?: EnergieDuScan;
+  /** Relief, images, chaleur, lecture : voir `MesuresDuScan`. */
+  mesures?: MesuresDuScan;
   /**
    * LE MAILLAGE LIDAR relevé à l'arrêt : combien d'ancres, de faces, s'il
    * est classé, et le fichier où il est écrit (voir `geometry/maillage`).

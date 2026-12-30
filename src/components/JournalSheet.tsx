@@ -25,6 +25,7 @@ import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { datePanne, usePannes } from '../ui/journalPannes';
 import { phraseEnergie } from '../ui/energie';
 import { phraseMaillage } from '../geometry/maillage';
+import { phrasesDesMesures } from '../geometry/reliefs';
 import { RoomScan } from 'react-native-room-scan';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
@@ -82,6 +83,9 @@ export function JournalSheet({
           {dernierScan.maillage && (
             <Text style={s.message}>{`Maillage LiDAR : ${phraseMaillage(dernierScan.maillage)}`}</Text>
           )}
+          {phrasesDesMesures(dernierScan.mesures, dernierScan.reliefs).map((phrase) => (
+            <Text key={phrase} style={s.message}>{phrase}</Text>
+          ))}
           {!!dernierScan.maillage?.fichier && (
             <Pressable
               accessibilityRole="button"

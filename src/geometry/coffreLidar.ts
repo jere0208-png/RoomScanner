@@ -75,12 +75,26 @@ const mediane = (xs: number[]) => {
   return s[Math.floor(s.length / 2)];
 };
 
-export function coffreDuProfil(p: ProfilDessus): CoffreLu | null {
+/**
+ * POURQUOI UN PROFIL N'EST PAS UN COFFRE. `nonVu` : pas assez de points pour
+ * en dire quoi que ce soit ; `plat` : vu, et rien ne dépasse. Un coffre qui
+ * affleure le doublage est plat lui aussi : « aucun coffre vu » ne veut jamais
+ * dire « pas de coffre ».
+ */
+export type RaisonDuProfil = 'nonVu' | 'plat' | 'place' | 'hauteur' | 'irregulier' | 'retombee';
+
+export const coffreDuProfil = (p: ProfilDessus): CoffreLu | null => lireLeProfil(p).coffre;
+
+/** Ce qu'il faut de tranches vues pour dire « plat » plutôt que « pas vu ». */
+const TRANCHES_VUES_MIN = 8;
+
+export function lireLeProfil(p: ProfilDessus): { coffre: CoffreLu | null; raison: RaisonDuProfil | null } {
   const n = Math.min(p.ecarts.length, p.nombres.length);
   const ecart = (i: number) => (p.oriente === false ? Math.abs(p.ecarts[i]) : p.ecarts[i]);
   const mesure = (i: number) => (p.nombres[i] ?? 0) >= POINTS_MIN;
   const saillant = (i: number) => mesure(i) && ecart(i) >= SAILLIE_MIN && ecart(i) <= SAILLIE_MAX;
 
+  let raison: RaisonDuProfil | null = null;
   let i = 0;
   while (i < n) {
     if (!saillant(i)) {
@@ -103,14 +117,23 @@ export function coffreDuProfil(p: ProfilDessus): CoffreLu | null {
 
     const bas = p.depuis + debut * p.pas;
     const hauteur = (fin - debut + 1) * p.pas;
-    if (bas < BAS_MIN - 1e-9 || bas > BAS_MAX + 1e-9) continue;
-    if (hauteur < HAUTEUR_MIN - 1e-9 || hauteur > HAUTEUR_MAX + 1e-9) continue;
+    if (bas < BAS_MIN - 1e-9 || bas > BAS_MAX + 1e-9) {
+      raison = 'place';
+      continue;
+    }
+    if (hauteur < HAUTEUR_MIN - 1e-9 || hauteur > HAUTEUR_MAX + 1e-9) {
+      raison = 'hauteur';
+      continue;
+    }
 
     // Une face régulière : la plupart des tranches tout près de la médiane.
     const vus: number[] = [];
     for (let t = debut; t <= fin; t++) if (saillant(t)) vus.push(ecart(t));
     const saillie = mediane(vus);
-    if (vus.filter((e) => Math.abs(e - saillie) <= 5).length < vus.length * 0.7) continue;
+    if (vus.filter((e) => Math.abs(e - saillie) <= 5).length < vus.length * 0.7) {
+      raison = 'irregulier';
+      continue;
+    }
 
     // Le témoin : la même saillie le long du mur voisin, c'est une retombée.
     if (p.temoin && p.nombresTemoin) {
@@ -122,7 +145,10 @@ export function coffreDuProfil(p: ProfilDessus): CoffreLu | null {
         const e = p.oriente === false ? Math.abs(p.temoin[t]) : p.temoin[t];
         if (e >= SAILLIE_MIN) saillants++;
       }
-      if (lus >= 3 && saillants >= lus * 0.5) continue;
+      if (lus >= 3 && saillants >= lus * 0.5) {
+        raison = 'retombee';
+        continue;
+      }
     }
 
     // Sous le coffre, jusqu'au haut de la baie : encore la baie, en retrait ?
@@ -134,9 +160,13 @@ export function coffreDuProfil(p: ProfilDessus): CoffreLu | null {
     const baieDessous =
       bas >= 0.08 && dessous.length >= 3 && dessous.filter((e) => e <= -2).length >= dessous.length * 0.7;
 
-    return { hauteur, saillie: saillie / 100, bas, baieDessous };
+    return { coffre: { hauteur, saillie: saillie / 100, bas, baieDessous }, raison: null };
   }
-  return null;
+  if (raison) return { coffre: null, raison };
+  // Vu AU-DESSUS de la baie : la menuiserie, en dessous, ne dit rien du coffre.
+  let lues = 0;
+  for (let t = 0; t < n; t++) if (p.depuis + t * p.pas >= 0 && mesure(t)) lues++;
+  return { coffre: null, raison: lues >= TRANCHES_VUES_MIN ? 'plat' : 'nonVu' };
 }
 
 const auCentimetre = (m: number) => Math.round(m * 100) / 100;

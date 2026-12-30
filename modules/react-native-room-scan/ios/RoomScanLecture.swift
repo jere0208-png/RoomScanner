@@ -73,7 +73,8 @@ enum LectureDuRelief {
   static let MARGE_BOUT: Float = 0.15
   static let MARGE_SOL: Float = 0.15
   static let MARGE_PLAFOND: Float = 0.10
-  static let POINTS_MIN = 3
+  /// Deux : à 350 points au mètre carré, en exiger trois laissait la moitié du mur « non vue ».
+  static let POINTS_MIN = 2
 
   /// Un mur lu dans une matière : le relief de chaque carreau, ou rien.
   private struct Grille {
