@@ -534,7 +534,7 @@ export function ExistantSheet({
         </View>
         {!impl.decrit && (
           <Text style={styles.aide}>
-            Deux rangées de treize, supposées : touchez −, + ou la largeur pour décrire le vôtre.
+            Taille supposée : réglez celle du vôtre.
           </Text>
         )}
 

@@ -176,7 +176,7 @@ const getStyles = themedStyles((c: Palette) =>
     compte: {
       position: 'absolute',
       top: -3,
-      right: -5,
+      right: 0,
       minWidth: 18,
       height: 18,
       paddingHorizontal: 4,

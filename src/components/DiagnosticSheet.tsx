@@ -157,7 +157,9 @@ export function DiagnosticSheet({
     if (bravo) haptic('succes');
   }, [bravo]);
 
-  const [filtre, setFiltre] = useState<Filtre>('tout');
+  const [choisi, setFiltre] = useState<Filtre>('tout');
+  // Le dernier constat d'une sorte corrigé, son filtre s'en va : on revoit tout.
+  const filtre: Filtre = (choisi === 'alerte' && alertes === 0) || (choisi === 'info' && infos === 0) ? 'tout' : choisi;
   const visibles = useMemo(
     () => (filtre === 'tout' ? issues : issues.filter((i) => (filtre === 'alerte') === (i.severity === 'alerte'))),
     [issues, filtre],
@@ -264,8 +266,8 @@ export function DiagnosticSheet({
         </View>
       </View>
 
-      {/* Les filtres : on regarde d'abord ce qui bloque. */}
-      {issues.length > 0 && (
+      {/* Les filtres : on regarde d'abord ce qui bloque. D'une seule sorte, il n'y a rien à trier. */}
+      {alertes > 0 && infos > 0 && (
         <View style={styles.filtres}>
           {(
             [

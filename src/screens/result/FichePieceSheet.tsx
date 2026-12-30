@@ -97,7 +97,7 @@ export function FichePieceSheet({
                 valeur={`${fr(fiche.surfaceHabitable)} m²`}
                 // « Celle d'une annonce » promettait le chiffre d'une annonce, que
                 // la loi Carrez veut mesuré par un pro (revue « immobilier »).
-                note={fiche.raisonHabitable ?? (modeElec ? `Sous ${fr(HAUTEUR_HABITABLE)} m exclu (loi Carrez)` : 'Estimation, pas un mesurage Carrez certifié')}
+                note={fiche.raisonHabitable ?? (modeElec ? `Sous ${fr(HAUTEUR_HABITABLE)} m exclu` : 'Estimation, pas un mesurage Carrez certifié')}
                 accent
               />
             )}
@@ -112,7 +112,7 @@ export function FichePieceSheet({
                   : 'La hauteur des murs'
               }
             />
-            <Tuile mot="Volume" valeur={`${fr(fiche.volume, 1)} m³`} note={modeElec ? 'Pour le chauffage et la VMC' : 'Pour choisir un chauffage'} />
+            <Tuile mot="Volume" valeur={`${fr(fiche.volume, 1)} m³`} note={modeElec ? 'Pour le chauffage' : 'Pour choisir un chauffage'} />
             <Tuile mot="Périmètre" valeur={`${fr(fiche.perimetre)} m`} note="Les plinthes" />
             <Tuile mot="Murs à peindre" valeur={`${fr(fiche.mursNets, 1)} m²`} note="Ouvertures déduites" />
           </View>
@@ -139,9 +139,6 @@ export function FichePieceSheet({
                   </View>
                 ))}
               </View>
-            )}
-            {fiche.fenetres > 0 && !fiche.expositions && (
-              <Text style={s.note}>Sans nord relevé au scan, l’exposition ne se dit pas.</Text>
             )}
           </View>
 

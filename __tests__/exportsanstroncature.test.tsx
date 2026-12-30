@@ -78,7 +78,7 @@ describe('la croix', () => {
     const st = StyleSheet.flatten(
       typeof croix.props.style === 'function' ? croix.props.style({ pressed: false }) : croix.props.style,
     ) as { width?: number; height?: number };
-    const marge = typeof croix.props.hitSlop === 'number' ? croix.props.hitSlop : 0;
+    const marge = typeof croix.props.hitSlop === 'number' ? croix.props.hitSlop : croix.props.hitSlop?.top ?? 0;
     expect((st.width ?? 0) + 2 * marge).toBeGreaterThanOrEqual(44);
     expect((st.height ?? 0) + 2 * marge).toBeGreaterThanOrEqual(44);
     act(() => croix.props.onPress());
