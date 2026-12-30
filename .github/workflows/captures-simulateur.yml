@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       parcours:
-        description: "Un parcours seul, en clair (ex. 02_plan_exemple). Vide : tous."
+        description: "Un ou plusieurs parcours, en clair (ex. 02_plan_exemple,06_visite_rendus). Vide : tous."
         required: false
         default: ""
   pull_request:
@@ -151,7 +151,7 @@ jobs:
           # Le pilote XCTest d'un simulateur à froid met parfois plus que les
           # quinze secondes par défaut à répondre (« Failed to connect ») :
           # le premier parcours tombait deux fois de suite.
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
         run: |
           mkdir -p captures/brut captures/debug
           echo "| Thème | Parcours | Résultat |" > captures/bilan.md
@@ -182,8 +182,9 @@ jobs:
           }
           # À la main, sur une branche : un seul parcours, pour juger un rendu sans tout attendre.
           SEUL="${{ inputs.parcours }}"
-          if [[ "$SEUL" =~ ^[a-z0-9_]+$ ]]; then
-            parcourir clair ".maestro/$SEUL.yaml"
+          # Plusieurs, séparés par une virgule : un seul Mac, une seule compilation.
+          if [[ "$SEUL" =~ ^[a-z0-9_]+(,[a-z0-9_]+)*$ ]]; then
+            for P in ${SEUL//,/ }; do parcourir clair ".maestro/$P.yaml"; done
             test "$ECHECS" -eq 0
             exit 0
           fi
