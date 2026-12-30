@@ -130,6 +130,125 @@ enum Reperes {
     return score >= 0.6 ? meilleure : nil
   }
 
+  /// Les poses des passages, dans leur ordre ; `nil` : on ne sait pas.
+  static func poses(_ passages: [Passage], dans murs: [Surface]) -> [Pose?] {
+    passages.map { pose($0.murs, dans: murs) }
+  }
+
+  /// Un passage dont on sait où il est au plan, et l'emprise de ses murs dans SON repère.
+  struct Place {
+    let repere: Int
+    let pose: Pose
+    let bas: SIMD2<Float>
+    let haut: SIMD2<Float>
+
+    /// Le point du plan, ramené chez lui ; `nil` s'il tombe hors de ses murs.
+    func chezLui(_ q: SIMD3<Float>) -> SIMD3<Float>? {
+      let p = pose.reprendre(q)
+      return p.x >= bas.x && p.x <= haut.x && p.z >= bas.y && p.z <= haut.y ? p : nil
+    }
+  }
+
+  static func placer(_ passages: [Passage], dans murs: [Surface]) -> [Place] {
+    zip(passages, poses(passages, dans: murs)).compactMap { p, q in
+      guard let q = q, let e = emprise(p.murs) else { return nil }
+      return Place(repere: p.repere, pose: q, bas: e.bas, haut: e.haut)
+    }
+  }
+
+  /// Le rectangle des murs, dix centimètres de plus.
+  static func emprise(_ murs: [Surface]) -> (bas: SIMD2<Float>, haut: SIMD2<Float>)? {
+    var bas = SIMD2<Float>(repeating: .greatestFiniteMagnitude)
+    var haut = -bas
+    for m in murs {
+      guard let a = m.axe else { continue }
+      for s in [-m.largeur / 2, m.largeur / 2] {
+        let e = SIMD2<Float>(m.centre.x + a.x * s, m.centre.z + a.y * s)
+        bas = SIMD2<Float>(min(bas.x, e.x), min(bas.y, e.y))
+        haut = SIMD2<Float>(max(haut.x, e.x), max(haut.y, e.y))
+      }
+    }
+    return bas.x < haut.x && bas.y < haut.y ? (bas - 0.1, haut + 0.1) : nil
+  }
+
+  // MARK: - La couleur du sol et le nord
+
+  /**
+   LES CASES DE COULEUR DU SOL, DANS LE REPÈRE DU PLAN. On ne gardait que
+   celles de la dernière pièce, dans son repère à elle, et tout le logement
+   prenait sa couleur. Un seul scan, pas bougé : ses cases partent telles
+   quelles. Deux pièces qui réclament la même case : aucune ne l'a.
+   */
+  static func sol(
+    _ cases: [Int: [Int64: [SIMD3<Float>]]], places: [Place], cote: Float
+  ) -> [Int64: [SIMD3<Float>]] {
+    guard let une = places.first else { return [:] }
+    if places.allSatisfy({ $0.repere == une.repere && $0.pose.estIdentite }) { return cases[une.repere] ?? [:] }
+    var out: [Int64: [SIMD3<Float>]] = [:]
+    var disputees = Set<Int64>()
+    var a: [Int64: Int] = [:]
+    for p in places {
+      guard let siennes = cases[p.repere], !siennes.isEmpty else { continue }
+      let coins = [p.bas.x, p.haut.x].flatMap { x in [p.bas.y, p.haut.y].map { p.pose.placer(SIMD3<Float>(x, 0, $0)) } }
+      let xs = coins.map { $0.x }
+      let zs = coins.map { $0.z }
+      guard let x0 = xs.min(), let x1 = xs.max(), let z0 = zs.min(), let z1 = zs.max(),
+            x1 - x0 < 60, z1 - z0 < 60, abs(x0) < 1_000, abs(z0) < 1_000 else { continue }
+      for i in Int((x0 / cote).rounded(.down))...Int((x1 / cote).rounded(.down)) {
+        for j in Int((z0 / cote).rounded(.down))...Int((z1 / cote).rounded(.down)) {
+          let q = SIMD3<Float>((Float(i) + 0.5) * cote, 0, (Float(j) + 0.5) * cote)
+          guard let l = p.chezLui(q),
+                let lot = siennes[cle(Int((l.x / cote).rounded(.down)), Int((l.z / cote).rounded(.down)))] else { continue }
+          let k = cle(i, j)
+          if let autre = a[k], autre != p.repere { disputees.insert(k) }
+          a[k] = p.repere
+          out[k] = lot
+        }
+      }
+    }
+    for k in disputees { out[k] = nil }
+    return out
+  }
+
+  static func cle(_ i: Int, _ j: Int) -> Int64 { (Int64(i) << 32) | Int64(UInt32(bitPattern: Int32(j))) }
+
+  /// Les caps relevés pendant une session : une somme de directions.
+  struct Cap {
+    var x = 0.0
+    var y = 0.0
+    var n = 0
+
+    /// `boussole` : le cap du téléphone (degrés) ; `fx`, `fz` : sa visée, à plat, dans le monde du scan.
+    mutating func ajouter(boussole: Double, fx: Double, fz: Double) {
+      // 0° = axe −Z, sens horaire, comme une boussole.
+      let ecart = boussole * .pi / 180 - atan2(fx, -fz)
+      x += cos(ecart)
+      y += sin(ecart)
+      n += 1
+    }
+  }
+  /// En dessous, on préfère ne rien affirmer.
+  static let CAPS_MIN = 4
+
+  /**
+   LE CAP DE L'AXE −Z DU PLAN, en degrés horaires depuis le nord. Chaque scan
+   a mesuré celui de SON monde : tourné au plan de `a`, il perd `a`. On rendait
+   celui de la dernière pièce pour tout le logement.
+   */
+  static func nord(_ caps: [Int: Cap], places: [Place]) -> Double? {
+    var x = 0.0
+    var y = 0.0
+    var faits = Set<Int>()
+    for p in places where faits.insert(p.repere).inserted {
+      guard let c = caps[p.repere], c.n >= CAPS_MIN else { continue }
+      let (k, s) = (Double(p.pose.c), Double(p.pose.s))
+      x += c.x * k + c.y * s
+      y += c.y * k - c.x * s
+    }
+    guard x * x + y * y > 0.01 else { return nil }
+    return (atan2(y, x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
+  }
+
   // MARK: - Lire un maillage avec ses propres murs
 
   /**
@@ -205,7 +324,7 @@ enum Reperes {
     passages: [Passage], lectures: [Int: Lecture], murs: [Surface], baies: [Surface]
   ) -> Livraison {
     var out = Livraison()
-    let poses = passages.map { pose($0.murs, dans: murs) }
+    let poses = poses(passages, dans: murs)
     for (p, q) in zip(passages, poses) {
       if let q = q { out.poses[p.repere] = out.poses[p.repere] ?? q } else { out.sansPlace += 1 }
     }
@@ -285,20 +404,9 @@ enum Reperes {
       guard let q = q, let v = lectures[p.repere]?.volume, let sol = v["sol"] as? Float,
             let pas = v["pas"] as? Float, let x = v["minX"] as? Float, let z = v["minZ"] as? Float,
             let cols = v["cols"] as? Int, let rows = v["rows"] as? Int, let h = v["plafond"] as? [Int],
-            h.count == cols * rows, !p.murs.isEmpty else { continue }
-      var bas = SIMD2<Float>(repeating: .greatestFiniteMagnitude)
-      var haut = -bas
-      for m in p.murs {
-        guard let a = m.axe else { continue }
-        for s in [-m.largeur / 2, m.largeur / 2] {
-          let e = SIMD2<Float>(m.centre.x + a.x * s, m.centre.z + a.y * s)
-          bas = SIMD2<Float>(min(bas.x, e.x), min(bas.y, e.y))
-          haut = SIMD2<Float>(max(haut.x, e.x), max(haut.y, e.y))
-        }
-      }
-      guard bas.x < haut.x, bas.y < haut.y else { continue }
+            h.count == cols * rows, let e = emprise(p.murs) else { continue }
       cartes.append(Carte(pose: q, sol: sol, pas: pas, minX: x, minZ: z, cols: cols, rows: rows, h: h,
-                          bas: bas - 0.1, haut: haut + 0.1))
+                          bas: e.bas, haut: e.haut))
     }
     guard let une = cartes.first else { return nil }
     var bas = SIMD2<Float>(repeating: .greatestFiniteMagnitude)

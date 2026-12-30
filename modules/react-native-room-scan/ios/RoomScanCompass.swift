@@ -21,7 +21,8 @@ import CoreMotion
    colonne 2 de sa matrice (l'axe −Z du repère caméra).
 
  Leur différence est le cap de l'axe −Z du monde ARKit : une seule valeur,
- constante pour tout le scan, qui suffit ensuite à orienter le plan.
+ constante pour tout le scan, qui suffit ensuite à orienter le plan (voir
+ `Reperes.nord` : une pièce ajoutée a son propre monde).
 
  On la moyenne **circulairement** (somme de vecteurs unitaires) : faire la
  moyenne arithmétique de 359° et 1° donnerait 180°, soit plein sud pour deux
@@ -40,13 +41,12 @@ final class RoomScanCompass {
   private let motion = CMMotionManager()
   private weak var session: ARSession?
   private var timer: Timer?
-  /// Somme des vecteurs unitaires des caps relevés (moyenne circulaire).
-  private var sumX = 0.0
-  private var sumY = 0.0
-  private var count = 0
+  /// Les caps relevés, session par session : chacune a son monde, donc son
+  /// nord (voir `Reperes.nord`).
+  private(set) var caps: [Int: Reperes.Cap] = [:]
+  private var repere = 0
+  private var count: Int { caps[repere]?.n ?? 0 }
 
-  /// Nombre de relevés en dessous duquel on préfère ne rien affirmer.
-  private let minSamples = 4
   /**
    ET AU-DELÀ DUQUEL ON ARRÊTE LE CAPTEUR. Cent vingt relevés à 2 Hz, c'est
    une minute : la moyenne circulaire ne bouge plus d'un dixième de degré
@@ -55,8 +55,9 @@ final class RoomScanCompass {
    */
   private let maxSamples = 120
 
-  func attach(to session: ARSession) {
+  func attach(to session: ARSession, repere: Int) {
     self.session = session
+    self.repere = repere
     guard motion.isDeviceMotionAvailable, count < maxSamples else { return }
     if !motion.isDeviceMotionActive {
       // AU RYTHME DE LA LECTURE : le relevé se prend à 2 Hz (la minuterie
@@ -73,10 +74,9 @@ final class RoomScanCompass {
     timer = t
   }
 
-  func reset() {
-    sumX = 0
-    sumY = 0
-    count = 0
+  /// Un relevé neuf ; une pièce de plus garde les caps des pièces livrées.
+  func reset(garder: Set<Int>) {
+    caps = caps.filter { garder.contains($0.key) }
   }
 
   func detach() {
@@ -100,25 +100,11 @@ final class RoomScanCompass {
     // Téléphone à plat, visant le sol ou le plafond : la projection au sol
     // ne veut plus rien dire, on saute le relevé.
     guard fx * fx + fz * fz > 0.04 else { return }
-    // Cap de la visée DANS le monde ARKit, compté comme une boussole :
-    // 0° = axe −Z, sens horaire.
-    let arkit = atan2(fx, -fz) * 180 / .pi
-    let offset = (data.heading - arkit) * .pi / 180
-    sumX += cos(offset)
-    sumY += sin(offset)
-    count += 1
+    caps[repere, default: Reperes.Cap()].ajouter(boussole: data.heading, fx: fx, fz: fz)
     if count >= maxSamples {
       timer?.invalidate()
       timer = nil
       motion.stopDeviceMotionUpdates()
     }
-  }
-
-  /// Cap de l'axe −Z du monde ARKit, en degrés horaires depuis le nord.
-  /// `nil` tant qu'on n'a pas assez de relevés pour l'affirmer.
-  var northOffset: Double? {
-    guard count >= minSamples, sumX * sumX + sumY * sumY > 0.01 else { return nil }
-    let deg = atan2(sumY, sumX) * 180 / .pi
-    return (deg + 360).truncatingRemainder(dividingBy: 360)
   }
 }

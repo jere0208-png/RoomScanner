@@ -291,7 +291,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     const fond = livrer.indexOf('DispatchQueue.global(qos: .userInitiated).async {');
     expect(fond).toBeGreaterThan(0);
     // L'export, la teinte, les photos et l'attente du maillage sont DANS la file de fond.
-    for (const geste of ['try exporter(usdzURL)', 'Self.tintModel(at: usdzURL)', 'PhotographeDesMurs.shared.livrer()', 'self.maillageFini.wait']) {
+    for (const geste of ['try exporter(usdzURL)', 'Self.tintModel(at: usdzURL)', 'PhotographeDesMurs.shared.livrer(', 'self.maillageFini.wait']) {
       expect([geste, livrer.indexOf(geste) > fond]).toEqual([geste, true]);
     }
   });

@@ -201,7 +201,7 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
+import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -5169,7 +5169,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      */
     const fixtures = reprojectFixtures(jeu.walls, walls, jeu.fixtures);
     const photos = reprojectAnchors(jeu.walls, walls, jeu.photos);
-    const floor = jeu.rooms[0]?.floor ?? st.rooms[0]?.floor ?? null;
     const contours = shapes.map((s) => s.outline);
     const objects = jeu.objects.map((o) => ({
       ...o,
@@ -5215,7 +5214,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // Le type relevé par RoomPlan au scan survit au recalcul : les
         // meubles seuls en savent moins que lui.
         kind: kept?.kind ?? kinds[i] ?? undefined,
-        floor,
+        // Son sol, pas celui de la première pièce de la liste.
+        floor: kept?.floor ?? null,
         ...(n === NIVEAU_RDC ? {} : { niveau: n }),
         ...(declaree ? { declaree: true } : {}),
         ...(kept?.peinture ? { peinture: kept.peinture } : {}),
@@ -5532,7 +5532,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         name: noms[i],
         wallIds: s.wallIds,
         kind: kinds[i] ?? undefined,
-        floor: r.floor ?? r.rooms?.[0]?.floor ?? null,
+        floor: solDeLaPiece(r.floor ?? r.rooms?.[0]?.floor, s.outline.map(versLeBrutEtage)),
         niveau: n,
         ...(releve ? { releve } : {}),
       };
@@ -10485,7 +10485,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const fixtures = reprojectFixtures(jeu.walls, walls, jeu.fixtures);
       const photos = reprojectAnchors(jeu.walls, walls, jeu.photos);
 
-      const floor = r.floor ?? r.rooms?.[0]?.floor ?? jeu.rooms[0]?.floor ?? st.rooms[0]?.floor ?? null;
+      const floor = r.floor ?? r.rooms?.[0]?.floor ?? null;
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
@@ -10572,7 +10572,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           name: garde?.name || auto[i],
           wallIds: sh.wallIds,
           kind: kinds[i] ?? undefined,
-          floor,
+          floor: solDeLaPiece(floor, brut) ?? garde?.floor ?? null,
           ...(n === NIVEAU_RDC ? {} : { niveau: n }),
           ...(releve ? { releve } : {}),
           ...(garde?.declaree ? { declaree: true } : {}),
@@ -11143,7 +11143,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           name: names[i],
           wallIds: s.wallIds,
           kind: kinds[i] ?? undefined,
-          floor,
+          floor: solDeLaPiece(floor, s.outline),
           ...(releve ? { releve } : {}),
         };
       });

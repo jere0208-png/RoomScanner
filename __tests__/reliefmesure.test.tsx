@@ -101,6 +101,17 @@ describe('le natif demande le relief', () => {
     expect(natif('RoomScanTexture.swift')).toMatch(/sessionDuNuage !== session \{\s+self\.nuage\.vider\(\)/);
   });
 
+  it('couleurs, nord et photos se posent là où leur scan est posé', () => {
+    const livrer = corps(m, 'private func livrer(\n');
+    expect(livrer).toContain('Reperes.placer(vus, dans: mursLivres)');
+    for (const x of ['couleurs: places', 'Reperes.nord(caps, places: places)', 'floorPayload(places: places)', 'livrer(places: places)']) {
+      expect(livrer).toContain(x);
+    }
+    // Une pièce de plus n'efface plus les couleurs des pièces livrées.
+    expect(m.match(/\.reset\(garder: garder\)/g)).toHaveLength(2);
+    expect(m.match(/arSession, repere: (self\.)?repereEnCours\)/g)).toHaveLength(6);
+  });
+
   it('le maillage se range avant qu’on mesure sa surface, et un retard se dit', () => {
     const lancer = corps(m, 'private func lancerLeMaillage()');
     expect(lancer.indexOf('self.sommetsReleves = sommets')).toBeLessThan(lancer.indexOf('surfaceDuMonde(ancres)'));

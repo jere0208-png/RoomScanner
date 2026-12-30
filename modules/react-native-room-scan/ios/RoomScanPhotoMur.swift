@@ -74,7 +74,10 @@ final class PhotographeDesMurs {
     var milieu: SIMD3<Float>
     var axe: SIMD3<Float>
     var longueur: Float
+    /// Le numéro du scan : ce milieu et cet axe sont dans SON repère.
+    var repere: Int
   }
+  private var repere = 0
   private var meilleures: [UUID: Meilleure] = [:]
   /// Combien de temps on garde l'image d'ARKit, et combien dure le travail sur la copie.
   private var prises = 0
@@ -88,9 +91,10 @@ final class PhotographeDesMurs {
   /// La largeur de la photo redressée, en pixels.
   private static let LARGEUR: CGFloat = 1280
 
-  func attach(to session: ARSession) {
+  func attach(to session: ARSession, repere: Int) {
     queue.async {
       self.session = session
+      self.repere = repere
       guard self.timer == nil else { return }
       let t = DispatchSource.makeTimerSource(queue: self.queue)
       // Une marge de 12 % de la période : le système peut caler nos réveils
@@ -172,7 +176,7 @@ final class PhotographeDesMurs {
       score: vue.score, jpeg: jpeg, cote: vue.cote, at: Date(),
       milieu: SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z),
       axe: SIMD3<Float>(t.columns.0.x, t.columns.0.y, t.columns.0.z),
-      longueur: mur.dimensions.x)
+      longueur: mur.dimensions.x, repere: repere)
   }
 
   private static func regard(_ cam: ARCamera) -> (oeil: SIMD3<Float>, visee: SIMD3<Float>) {
@@ -318,7 +322,7 @@ final class PhotographeDesMurs {
    d'où on la voyait. Le JavaScript les pose derrière l'élévation de la face
    correspondante (`photosDesMurs`).
    */
-  func livrer() -> [[String: Any]] {
+  func livrer(places: [Reperes.Place]) -> [[String: Any]] {
     queue.sync { () -> [[String: Any]] in
       /*
         DANS `Documents/photos`, COMME LES AUTRES — relevé « fiabilité » :
@@ -337,17 +341,19 @@ final class PhotographeDesMurs {
         let url = docs.appendingPathComponent("mur-\(id.uuidString).jpg")
         do {
           try m.jpeg.write(to: url, options: .atomic)
-          out.append([
+          var photo: [String: Any] = [
             "wallId": id.uuidString,
             "path": url.path,
             "cote": m.cote,
             "at": m.at.timeIntervalSince1970 * 1000,
-            "cx": m.milieu.x,
-            "cz": m.milieu.z,
-            "dx": m.axe.x,
-            "dz": m.axe.z,
-            "longueur": m.longueur,
-          ])
+          ]
+          // Sa place ne vaut qu'au plan ; inconnue, seul l'identifiant la rattache.
+          if let p = places.first(where: { $0.repere == m.repere }) {
+            let c = p.pose.placer(m.milieu)
+            let a = p.pose.tourner(SIMD2(m.axe.x, m.axe.z))
+            photo.merge(["cx": c.x, "cz": c.z, "dx": a.x, "dz": a.y, "longueur": m.longueur]) { x, _ in x }
+          }
+          out.append(photo)
         } catch {
           continue
         }

@@ -168,6 +168,8 @@ func lesReperes() {
     }
   }
 
+  lesCouleursEtLeNord(une, deux)
+
   // Une pause, la même session : les deux pièces dans le même monde.
   let voisine = SIMD3<Float>(4.2, 0, 0)
   let deplacee = Reperes.Passage(repere: 1, murs: deux.murs.map { deplacer($0, 0, voisine) },
@@ -183,4 +185,60 @@ func lesReperes() {
   let saut = lire(1, [une.passage(1), deplacee], m2la, une.trajet + t2)
   verifier("après un appel, l'origine a sauté : la première n'est pas lue, et c'est compté",
            saut.decales == 1 && saut.lecture.dessus["A-f"] == nil && pres(avance(saut.lecture.dessus, "B-f"), 14))
+}
+
+/// Le parquet de la première, le carrelage de la seconde, et le nord de chacune.
+func lesCouleursEtLeNord(_ une: Chambre, _ deux: Chambre) {
+  let cote: Float = 0.4
+  let (bois, gres) = (SIMD3<Float>(0.5, 0.3, 0.1), SIMD3<Float>(0.7, 0.7, 0.7))
+  func cases(_ k: Chambre, _ couleur: SIMD3<Float>) -> [Int64: [SIMD3<Float>]] {
+    var out: [Int64: [SIMD3<Float>]] = [:]
+    for i in -20...20 { for j in -20...20 {
+      let (x, z) = ((Float(i) + 0.5) * cote, (Float(j) + 0.5) * cote)
+      if abs(x) < k.l / 2, z > -k.recul, z < k.p - k.recul { out[Reperes.cle(i, j)] = Array(repeating: couleur, count: 6) }
+    } }
+    return out
+  }
+  func la(_ sol: [Int64: [SIMD3<Float>]], _ q: SIMD3<Float>) -> SIMD3<Float>? {
+    sol[Reperes.cle(Int((q.x / cote).rounded(.down)), Int((q.z / cote).rounded(.down)))]?.first
+  }
+  /// Le téléphone fait un tour ; la boussole dit son cap, à deux degrés près. `nord` : celui de l'axe −Z du scan.
+  func caps(_ nord: Double) -> Reperes.Cap {
+    var c = Reperes.Cap()
+    for k in 0..<24 {
+      let a = Double(k) * 15 * .pi / 180
+      c.ajouter(boussole: nord + Double(k) * 15 + Double(bruit(2)), fx: sin(a), fz: -cos(a))
+    }
+    return c
+  }
+  func ecart(_ a: Double?, _ b: Double) -> Double { a.map { abs(($0 - b + 540).truncatingRemainder(dividingBy: 360) - 180) } ?? 999 }
+
+  let tous = [1: cases(une, bois), 2: cases(deux, gres)]
+  let seul = Reperes.placer([une.passage(1)], dans: une.murs)
+  verifier("un seul scan : ses cases de sol telles quelles", Reperes.sol(tous, places: seul, cote: cote) == tous[1]!)
+  verifier("et son nord", ecart(Reperes.nord([1: caps(40)], places: seul), 40) < 2)
+
+  // La seconde, posée à côté et tournée d'un quart de tour : l'axe −Z du plan reste celui de la première.
+  let (a, t) = (Float.pi / 2, SIMD3<Float>(6, 0.1, 1))
+  let pose = Reperes.Pose(c: cos(a), s: sin(a), t: t)
+  let murs = une.murs + deux.murs.map { deplacer($0, a, t) }
+  let places = Reperes.placer([une.passage(1), deux.passage(2)], dans: murs)
+  let sol = Reperes.sol(tous, places: places, cote: cote)
+  let (chezA, chezB) = (SIMD3<Float>(0, 0, 0.5), pose.placer(SIMD3(0, 0, 0.5)))
+  verifier("l'ancien chemin donnait à la première le sol de la seconde", la(tous[2]!, chezA) == gres && la(tous[2]!, chezB) == nil)
+  verifier("chaque pièce a son sol, à sa place", la(sol, chezA) == bois && la(sol, chezB) == gres)
+  verifier("autant de cases qu'on en a vu, à un dixième près",
+           abs(sol.count - tous[1]!.count - tous[2]!.count) * 10 <= tous[1]!.count + tous[2]!.count, "\(sol.count)")
+  // Le plan est à 40° ; le monde de la seconde, tourné de 90°, se lit à 130.
+  let deuxCaps = [1: caps(40), 2: caps(130)]
+  let vieux = ecart(Reperes.nord([2: deuxCaps[2]!], places: [Reperes.Place(repere: 2, pose: Reperes.Pose(), bas: SIMD2(0, 0), haut: SIMD2(1, 1))]), 40)
+  verifier("l'ancien nord, celui de la dernière pièce, se trompait d'un quart de tour", abs(vieux - 90) < 3, "\(Int(vieux.rounded()))°")
+  let neuf = ecart(Reperes.nord(deuxCaps, places: places), 40)
+  verifier("le nord des deux s'accorde au plan", neuf < 2, "\(Int(neuf.rounded()))° d'écart")
+  verifier("la seconde seule suffit", ecart(Reperes.nord([2: deuxCaps[2]!], places: places), 40) < 2)
+
+  // Apple ne déplace rien : les deux pièces se superposent.
+  let empilees = Reperes.sol(tous, places: Reperes.placer([une.passage(1), deux.passage(2)], dans: une.murs + deux.murs), cote: cote)
+  verifier("deux pièces l'une sur l'autre : pas de couleur plutôt qu'une fausse", la(empilees, chezA) == nil)
+  verifier("sans place connue : ni sol, ni nord", Reperes.sol(tous, places: [], cote: cote).isEmpty && Reperes.nord(deuxCaps, places: []) == nil)
 }

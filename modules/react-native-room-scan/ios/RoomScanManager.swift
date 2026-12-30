@@ -268,9 +268,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     captureView = view
     // Relevé des couleurs ET du cap : lecture seule sur la session ARKit
     // de RoomPlan, l'un comme l'autre.
-    RoomColorSampler.shared.attach(to: view.captureSession.arSession)
-    RoomScanCompass.shared.attach(to: view.captureSession.arSession)
-    PhotographeDesMurs.shared.attach(to: view.captureSession.arSession)
+    RoomColorSampler.shared.attach(to: view.captureSession.arSession, repere: repereEnCours)
+    RoomScanCompass.shared.attach(to: view.captureSession.arSession, repere: repereEnCours)
+    PhotographeDesMurs.shared.attach(to: view.captureSession.arSession, repere: repereEnCours)
     if pendingStart {
       pendingStart = false
       view.captureSession.run(configuration: configuration)
@@ -315,8 +315,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       generationReleve &+= 1
       repereEnCours &+= 1
       oublierLesAssemblages()
-      RoomColorSampler.shared.reset()
-      RoomScanCompass.shared.reset()
+      // Une pièce de plus garde les couleurs et le nord des pièces livrées.
+      let garder: Set<Int> = additif ? Set(releves.prefix(passagesLivres).map { $0.repere }) : []
+      RoomColorSampler.shared.reset(garder: garder)
+      RoomScanCompass.shared.reset(garder: garder)
       gardien.nouveauReleve()
       // Un relevé tout neuf oublie les passages précédents ; un passage
       // ajouté les garde, ce sont eux qu'on va fusionner.
@@ -358,9 +360,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // Une vue d'un scan précédent peut encore traîner, détachée de l'écran :
       // ne relancer la session que sur une vue réellement affichée.
       if let view = self.captureView, view.window != nil {
-        RoomColorSampler.shared.attach(to: view.captureSession.arSession)
-        RoomScanCompass.shared.attach(to: view.captureSession.arSession)
-        PhotographeDesMurs.shared.attach(to: view.captureSession.arSession)
+        RoomColorSampler.shared.attach(to: view.captureSession.arSession, repere: self.repereEnCours)
+        RoomScanCompass.shared.attach(to: view.captureSession.arSession, repere: self.repereEnCours)
+        PhotographeDesMurs.shared.attach(to: view.captureSession.arSession, repere: self.repereEnCours)
         view.captureSession.run(configuration: self.configuration)
       } else {
         self.pendingStart = true
@@ -1135,11 +1137,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // Le polygone exact de chaque sol (iOS 17), quand RoomPlan l'a mesuré.
         "sols": sols,
       ]
-    // Cap du monde ARKit : absent si le magnétomètre n'a rien donné de
-    // sûr — mieux vaut pas de rose des vents qu'une fausse.
-    if let north = RoomScanCompass.shared.northOffset {
-      payload["north"] = north
-    }
     payload["energie"] = energieDuScan()
     let mesures = gardien.mesures()
     RoomColorSampler.shared.detach()
@@ -1183,14 +1180,20 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let repere: Int = repereEnCours
     let depart: CFTimeInterval? = terminerA
     terminerA = nil
+    let caps = RoomScanCompass.shared.caps
     DispatchQueue.global(qos: .userInitiated).async {
       var sortie = pret
+      // Où chaque passage est posé au plan : couleurs, nord et photos s'y rendent.
+      let places = Reperes.placer(vus, dans: mursLivres)
+      // Le nord du plan : absent si le magnétomètre n'a rien donné de sûr —
+      // mieux vaut pas de rose des vents qu'une fausse.
+      if let north = Reperes.nord(caps, places: places) { sortie["north"] = north }
       sortie["surfaces"] = Self.surfacesJSON(
         walls: walls, doors: doors, windows: windows, openings: openings,
-        withColors: true,
+        couleurs: places,
       )
-      sortie["objects"] = Self.objectsJSON(objets, withColors: true)
-      if let floor = RoomColorSampler.shared.floorPayload() {
+      sortie["objects"] = Self.objectsJSON(objets, couleurs: places)
+      if let floor = RoomColorSampler.shared.floorPayload(places: places) {
         sortie["floor"] = floor
       }
       /*
@@ -1208,7 +1211,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         sortie["modelPath"] = ""
       }
       // Chaque mur, photographié de face et redressé (voir `PhotographeDesMurs`).
-      sortie["photosMurs"] = PhotographeDesMurs.shared.livrer()
+      sortie["photosMurs"] = PhotographeDesMurs.shared.livrer(places: places)
       PhotographeDesMurs.shared.detach()
       // Le maillage se bâtit pendant l'assemblage de RoomPlan, qui dure
       // plusieurs secondes : il est presque toujours prêt. Au pire, on
@@ -1573,14 +1576,14 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
 
   // MARK: - Sérialisation JSON
 
-  /// `withColors` : seul le résultat final porte les couleurs relevées —
+  /// `couleurs` (où chaque passage est posé) : seul le résultat final porte les couleurs relevées —
   /// les inclure dans le flux temps réel coûterait cher pour rien.
   static func surfacesJSON(
     walls: [CapturedRoom.Surface],
     doors: [CapturedRoom.Surface],
     windows: [CapturedRoom.Surface],
     openings: [CapturedRoom.Surface],
-    withColors: Bool = false,
+    couleurs: [Reperes.Place]? = nil,
   ) -> [[String: Any]] {
     func encode(_ s: CapturedRoom.Surface, type: String) -> [String: Any] {
       var out: [String: Any] = [
@@ -1594,8 +1597,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         "category": String(describing: s.category),
         "transform": matrixToArray(s.transform),
       ]
-      if withColors {
-        out.merge(RoomColorSampler.shared.payload(for: s)) { a, _ in a }
+      if let places = couleurs {
+        out.merge(RoomColorSampler.shared.payload(for: s, places: places)) { a, _ in a }
       }
       /*
         CE QUE ROOMPLAN SAIT ET QU'ON NE DISAIT PAS (iOS 17) — revue d'un
@@ -1616,17 +1619,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
          + openings.map { encode($0, type: "opening") }
   }
 
-  /// Raccourci pour une pièce entière — le flux temps réel s'en sert.
-  static func surfacesJSON(_ room: CapturedRoom,
-                           withColors: Bool = false) -> [[String: Any]] {
-    surfacesJSON(
-      walls: room.walls, doors: room.doors, windows: room.windows,
-      openings: room.openings, withColors: withColors,
-    )
-  }
-
   static func objectsJSON(_ objets: [CapturedRoom.Object],
-                          withColors: Bool = false) -> [[String: Any]] {
+                          couleurs: [Reperes.Place]? = nil) -> [[String: Any]] {
     objets.map { obj in
       var out: [String: Any] = [
         "id": obj.identifier.uuidString,
@@ -1637,13 +1631,13 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         "confidence": String(describing: obj.confidence),
         "transform": matrixToArray(obj.transform),
       ]
-      if withColors, let color = RoomColorSampler.shared.color(for: obj) {
+      if let places = couleurs, let color = RoomColorSampler.shared.color(for: obj, places: places) {
         out["color"] = color
       }
       // Le dessus et les côtés, chacun sa couleur (voir `sampleObject`).
-      if withColors {
-        let couleurs = RoomColorSampler.shared.couleurs(for: obj)
-        if !couleurs.isEmpty { out["couleurs"] = couleurs }
+      if couleurs != nil {
+        let deux = RoomColorSampler.shared.couleurs(for: obj)
+        if !deux.isEmpty { out["couleurs"] = deux }
       }
       /*
         CE QUE ROOMPLAN PRÉCISE DU MEUBLE — canapé d'angle, table ronde,
