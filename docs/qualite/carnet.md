@@ -60,13 +60,13 @@ Restes connus du tour 1 :
 
 | Testeur | Dernier passage |
 |---|---|
-| testeur-scan | 29/12/2026, tour 2 |
+| testeur-scan | 30/12/2026, tour 5 |
 | testeur-plan-2d | 29/12/2026, tour 2 |
-| testeur-3d | 29/12/2026, tour 2 |
+| testeur-3d | 30/12/2026, tour 5 |
 | testeur-electricien | 29/12/2026, tour 2 |
-| testeur-documents | 29/12/2026, tour 2 |
+| testeur-documents | 30/12/2026, tour 5 |
 | testeur-novice | 29/12/2026, tour 2 |
-| testeur-finitions | 29/12/2026, tour 2 |
+| testeur-finitions | 30/12/2026, tour 5 |
 | testeur-robustesse | 29/12/2026, tour 2 |
 | testeur-simplicite | 29/12/2026, tour 2 |
 | veilleur-concurrence | 29/12/2026, tour 2 |
@@ -247,7 +247,8 @@ recale. Reste connu : « Scinder » après un mur percé puis une pièce glissé
 (`ouverte`, graine 520738260) ; le plan et les surfaces restent justes. Vague 1 terminée : finitions
 (12 points, puis 6 retouches du designer) et mise en page du PDF (7 points). Restes connus des documents : page de garde à 4 niveaux
 (« Contenu du dossier » sur les cases) ; plateau équipé au 1:150 très chargé ; cotes « 0,40 m » des retours d'un petit décrochement
-écrites à moitié sur le mur ; « Mesurer » coupé à 200 %. Vague 2 à ouvrir : scan et 3D, puis électricien et plan 2D, novice et
+écrites à moitié sur le mur ; « Mesurer » coupé à 200 %. Vague 1 PUBLIÉE sur `main` (2430484,
+exécution 52680836706). Vague 2 ouverte : `testeur-scan` et `testeur-3d` (images dans `scratchpad/t5/`), puis électricien et plan 2D, novice et
 simplicité, robustesse et concurrence.
 
 ## Stabilité (30/12)
