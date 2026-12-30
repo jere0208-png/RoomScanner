@@ -236,8 +236,10 @@ iPhone : « Annuler » touché d'un second doigt en plein tracé.
 
 ## REPRISE (30/12/2026)
 
-Tour 4 LIVRÉ : stabilité, cohérence, « Dessiner ». Attend le patron : « Visiter » au lieu d'« Explorer ». Ensuite :
-finitions et documents, puis un tour complet.
+Tour 4 LIVRÉ sur `main` (4625557, exécution 52665853156) : stabilité, cohérence, « Dessiner ». Attend le patron :
+« Visiter » au lieu d'« Explorer ». TOUR 5 OUVERT le 30/12, vague 1 : `testeur-finitions` et `testeur-documents` (que le
+tour 3 n'avait pas eus) ; images dans `scratchpad/t5/`. Ensuite, par deux : scan et 3D ; électricien et plan 2D ; novice et simplicité ;
+robustesse et concurrence.
 
 ## Stabilité (30/12)
 
