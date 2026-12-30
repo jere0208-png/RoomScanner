@@ -103,7 +103,7 @@ const margeDuPlan = (b: { minX: number; maxX: number }): number => MARGE_DU_PLAN
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
 import { markColor } from '../geometry/schema';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
-import { cheminDuPoche, pocheDesMurs, SUREPAISSEUR_FACADE } from '../geometry/poche';
+import { cheminDuPoche, facadesEpaisses, pocheDesMurs, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
 import { CeilingIcon } from './CeilingIcon';
@@ -2278,13 +2278,28 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return m;
   }, [walls, openings]);
 
-  /** Le quadrilatère d'un tronçon de mur, découpé dans l'onglet du mur. */
+  /** Les murs tels que le plan les noircit, façades épaissies. */
+  const quadsNoirs = useMemo(
+    () => facadesEpaisses(walls, quads, roomParts(walls, rooms).map((p) => p.surface?.pts ?? [])),
+    [walls, quads, rooms],
+  );
+  /**
+   * Le quadrilatère d'un tronçon de mur : l'onglet du mur à ses bouts, coupé
+   * d'équerre au bord des ouvertures — le bleu tombe pile sur le noir.
+   */
   const runQuad = useCallback((w: WallSeg, run: WallRun): Pt[] => {
-    const q = quads.get(w.id);
-    const lp = (a: Pt, b: Pt, t: number) => ({
-      x: a.x + (b.x - a.x) * t,
-      z: a.z + (b.z - a.z) * t,
-    });
+    const q = quadsNoirs.get(w.id);
+    const u = { x: w.b.x - w.a.x, z: w.b.z - w.a.z };
+    const l2 = u.x * u.x + u.z * u.z || 1;
+    // Le point de la face à l'aplomb de la cote `t`, prise sur l'axe du mur.
+    const lp = (a: Pt, b: Pt, t: number) => {
+      if (t <= 1e-6) return a;
+      if (t >= 1 - 1e-6) return b;
+      const ta = ((a.x - w.a.x) * u.x + (a.z - w.a.z) * u.z) / l2;
+      const tb = ((b.x - w.a.x) * u.x + (b.z - w.a.z) * u.z) / l2;
+      const k = Math.abs(tb - ta) < 1e-6 ? t : (t - ta) / (tb - ta);
+      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+    };
     if (q) {
       return [
         lp(q.a1, q.b1, run.t0),
@@ -2307,7 +2322,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       { x: p1.x - nx, z: p1.z - nz },
       { x: p0.x - nx, z: p0.z - nz },
     ];
-  }, [quads]);
+  }, [quadsNoirs]);
 
   const pierRun =
     pier != null ? (retours.get(pier.wallId) ?? [])[pier.i] ?? null : null;
@@ -2662,6 +2677,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     obstacles.push(...portes);
     // Les mêmes sans les meubles, le point lumineux à sa taille dessinée.
     const meublesPoses = obstacles.slice(0, foots.length);
+    // Trois points d'air autour du dessin : à ras de la chaise, le halo du nom lui mangeait son trait.
+    const airDuNom = 3 / mapping.scale;
+    const avecDeLAir = (air: number) => [
+      ...meublesPoses.map((o) => ({ ...o, rx: o.rx + air, rz: o.rz + air })),
+      ...obstacles.slice(foots.length),
+    ];
+    const aeres = avecDeLAir(airDuNom);
+    const serres = avecDeLAir(airDuNom / 2);
     const nLampes = showCeiling ? ceiling?.length ?? 0 : 0;
     const rLampe = (rayonDuPointLumineux(mapping.scale) + 1) / mapping.scale;
     const horsMeubles = obstacles
@@ -2714,6 +2737,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     /** Entre les anneaux, pour le repli sur un meuble : dix centimètres décident d'une chaise couverte ou non. */
     const anneauxFins: [number, number][] = [];
     for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) anneauxFins.push([i * 0.1, j * 0.1]);
+    const toutesPlaces = [...anneaux, ...anneauxFins];
     /** Les cartouches déjà posés, à l'écran : un cartouche sorti ne s'y pose pas. */
     const placesHors: Boite[] = [];
     const contoursPx = parts
@@ -2976,7 +3000,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!garde(cand, lw, lh)) return null;
           return cout ? cout(cand, lw, lh) : 0;
         };
-        for (const [ox, oz] of cout ? [...anneaux, ...anneauxFins] : anneaux) {
+        for (const [ox, oz] of toutesPlaces) {
           const cand = { x: part.labelAt.x + ox, z: part.labelAt.z + oz };
           const prix = juger(cand);
           if (prix === null) continue;
@@ -3011,15 +3035,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         for (const essai of lot) for (const f of RESSERRES.filter((x) => x > 0.8)) essais.push([essai, f]);
         for (const essai of lot) for (const f of RESSERRES.filter((x) => x <= 0.8)) essais.push([essai, f]);
       }
-      for (const [essai, f] of essais) {
-        const trouve = chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, obstacles, view.rot), f);
-        if (!trouve) continue;
-        pos = trouve.cand;
-        retenues = essai;
-        boite = trouve.box;
-        echelle = f;
-        gene = false;
-        break;
+      // Le nom entier au ras d'un meuble vaut mieux que son abrégé avec de l'air.
+      const enClair = essais.filter(([essai]) => !abrege(essai));
+      const enBref = essais.filter(([essai]) => abrege(essai));
+      premier: for (const [lot, gardes] of [[enClair, aeres], [enClair, serres], [enClair, obstacles], [enBref, aeres], [enBref, obstacles]] as const) {
+        for (const [essai, f] of lot) {
+          const trouve = chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, view.rot), f);
+          if (!trouve) continue;
+          pos = trouve.cand;
+          retenues = essai;
+          boite = trouve.box;
+          echelle = f;
+          gene = false;
+          break premier;
+        }
       }
       /*
         LA SURFACE NE PART PAS POUR UN LIT — revue « Léa » : sur 390 pt, la
@@ -3029,8 +3058,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
       let place = !gene;
-      // Trois points d'air autour du dessin : à ras de la chaise, le halo du nom lui mangeait son trait.
-      const air = 3 / mapping.scale;
+      const air = airDuNom;
       /** La part du cartouche posée sur des meubles, ou contre eux. */
       const couvert = (cand: Pt, lw: number, lh: number) =>
         meublesPoses.reduce((s, o) => {

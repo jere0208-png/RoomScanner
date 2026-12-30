@@ -331,3 +331,8 @@ mur entier et sa carte remplace celle du bout ; une pièce accolée puis retiré
 
 Demande du patron, 30/12 : « "sur la table" n'est pas compréhensible, enlève ce bouton […] place-le dans les "…" ». Fait : la pastille
 quitte l'écran 3D ; le menu « ⋯ » dit « Voir en réalité augmentée » (« La maquette chez vous, par la caméra. »), et le bilan du scan aussi.
+
+Quatrième contrôle design (refusé, 2 bloquants et 3 gênants), corrigé le 30/12 : les cotes de la maquette se mesurent sur les murs TELS QUE
+DESSINÉS (façades épaissies), pas sur l'épaisseur brute ; une étiquette de surface garde son centre dans sa pièce, préfère rester sur
+la maison, et tous les noms sans surface valent mieux qu'une pièce sans nom ; en 2D, un nom garde de l'air avec les meubles ; le bleu
+d'un bout de mur tombe pile sur le noir ; les rangées de « Décorer » vont jusqu'aux bords, la carte suivante dépasse toujours.

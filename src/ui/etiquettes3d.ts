@@ -19,6 +19,8 @@ const PAS = 6;
 const RAYON = 8;
 /** L'air entre deux étiquettes, et entre une étiquette et son mur. */
 const AIR = 6;
+/** Ce qu'un coin peut mordre sur un mur sans qu'on le remarque. */
+const MUR = 8;
 
 const DECALAGES = (() => {
   const d: [number, number][] = [];
@@ -48,6 +50,7 @@ type Boite = { x: number; y: number; w: number; h: number };
  * hauteur d'une étiquette réduite à son nom, essayée quand l'entière en
  * couvrirait une autre ou sortirait de sa pièce ; `null` quand rien ne tient —
  * maison très inclinée, deux étiquettes l'une sur l'autre ne disent plus rien.
+ * Son centre ne quitte jamais sa pièce.
  */
 export function rangerLesEtiquettes(
   etiquettes: Etiquette3D[],
@@ -61,8 +64,9 @@ export function rangerLesEtiquettes(
   };
   // Les petites pièces d'abord : elles ont le moins de choix.
   const ordre = etiquettes.map((_, i) => i).sort((p, q) => aire(etiquettes[p]) - aire(etiquettes[q]));
-  const posees: Boite[] = [];
-  const out: (PlaceDEtiquette | null)[] = etiquettes.map(() => null);
+  let posees: Boite[] = [];
+
+  const surLaMaison = (x: number, y: number) => etiquettes.some((e) => dansLeContour(x, y, e.contour));
 
   const chercher = (e: Etiquette3D, h: number) => {
     // Seuls les obstacles à portée comptent.
@@ -70,13 +74,16 @@ export function rangerLesEtiquettes(
       (p) => Math.abs(p.x - e.x) < PAS * RAYON + (e.w + p.w) / 2 + AIR && Math.abs(p.y - e.y) < PAS * RAYON + (h + p.h) / 2 + AIR,
     );
     let mieux = Infinity;
-    let place = { x: e.x, y: e.y, couvre: false, sort: 0 };
+    let place = { x: e.x, y: e.y, couvre: false, sort: 0, dehors: 0 };
     for (const [dx, dy] of DECALAGES) {
       const x = e.x + dx;
       const y = e.y + dy;
+      // Hors de sa pièce, elle nommerait la voisine, ou le vide.
+      if ((dx || dy) && !dansLeContour(x, y, e.contour)) continue;
       let prix = 0;
       let couvre = false;
       let sort = 0;
+      let dehors = 0;
       for (const p of posees) {
         const lx = (e.w + p.w) / 2 + AIR - Math.abs(x - p.x);
         const ly = (h + p.h) / 2 + AIR - Math.abs(y - p.y);
@@ -94,6 +101,11 @@ export function rangerLesEtiquettes(
         if (!dansLeContour(x + sx * (e.w / 2 + AIR / 2), y + sy * (h / 2 + AIR / 2), e.contour)) {
           prix += 0.4;
           sort++;
+          // Dépasser chez la voisine se lit ; dépasser dans le vide, sur les cotes, fait négligé.
+          if (!surLaMaison(x + sx * (e.w / 2 - MUR), y + sy * (h / 2 - MUR))) {
+            prix += 0.7;
+            dehors++;
+          }
         }
       }
       const libre = prix === 0;
@@ -101,28 +113,39 @@ export function rangerLesEtiquettes(
       prix += Math.hypot(dx, dy) * 0.017;
       if (prix < mieux - 1e-6) {
         mieux = prix;
-        place = { x, y, couvre, sort };
+        place = { x, y, couvre, sort, dehors };
       }
       if (libre) break;
     }
     return place;
   };
 
-  for (const i of ordre) {
-    const e = etiquettes[i];
-    let p = chercher(e, e.h);
-    let h = e.h;
-    // Une étiquette sans nom n’a rien à réduire.
-    if (hauteurDuNom > 0 && hauteurDuNom + 8 < e.h && (p.couvre || p.sort > 0)) {
-      const q = chercher(e, hauteurDuNom);
-      if ((p.couvre && !q.couvre) || (p.couvre === q.couvre && q.sort < p.sort)) {
-        p = q;
-        h = hauteurDuNom;
+  const ranger = (nomsSeuls: boolean) => {
+    posees = [];
+    const out: (PlaceDEtiquette | null)[] = etiquettes.map(() => null);
+    for (const i of ordre) {
+      const e = etiquettes[i];
+      // Une étiquette sans nom n’a rien à réduire.
+      const reductible = hauteurDuNom > 0 && hauteurDuNom + 8 < e.h;
+      let h = nomsSeuls && reductible ? hauteurDuNom : e.h;
+      let p = chercher(e, h);
+      if (h === e.h && reductible && (p.couvre || p.sort > 0)) {
+        const q = chercher(e, hauteurDuNom);
+        if ((p.couvre && !q.couvre) || (p.couvre === q.couvre && (q.dehors < p.dehors || (q.dehors === p.dehors && q.sort < p.sort)))) {
+          p = q;
+          h = hauteurDuNom;
+        }
       }
+      if (hauteurDuNom > 0 && p.couvre) continue;
+      out[i] = { x: p.x, y: p.y, court: h !== e.h };
+      posees.push({ x: p.x, y: p.y, w: e.w, h });
     }
-    if (hauteurDuNom > 0 && p.couvre) continue;
-    out[i] = { x: p.x, y: p.y, court: h !== e.h };
-    posees.push({ x: p.x, y: p.y, w: e.w, h });
-  }
-  return out;
+    return out;
+  };
+  const muettes = (l: (PlaceDEtiquette | null)[]) => l.filter((p) => !p).length;
+  const entieres = ranger(false);
+  if (hauteurDuNom === 0 || muettes(entieres) === 0) return entieres;
+  // Une pièce sans nom gêne plus que cinq pièces sans surface.
+  const courtes = ranger(true);
+  return muettes(courtes) < muettes(entieres) ? courtes : entieres;
 }
