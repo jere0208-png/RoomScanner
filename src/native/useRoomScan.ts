@@ -16,16 +16,6 @@ import { filtrerAuNiveau, niveauDe, nomDuNiveau } from '../geometry/floorplan';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
 import { garderLeReleveBrut } from '../ui/relevesBruts';
 
-/** Instructions RoomPlan (enum Swift) → libellés français. */
-const INSTRUCTIONS_FR: Record<string, string> = {
-  normal: 'Balayez lentement la pièce',
-  moveCloseToWall: 'Rapprochez-vous du mur',
-  moveAwayFromWall: 'Éloignez-vous du mur',
-  slowDown: 'Ralentissez',
-  turnOnLight: 'Il faut plus de lumière',
-  lowTexture: 'Surface difficile à détecter',
-};
-
 /**
  * UNE PIÈCE DE PLUS, réunie au relevé courant.
  *
@@ -361,11 +351,7 @@ export function useRoomScan() {
       scanEvents.addListener('onScanUpdate', (u: ScanUpdate) =>
         useScanStore.getState().applyLiveUpdate(u),
       ),
-      scanEvents.addListener('onInstruction', (e: { instruction: string }) =>
-        useScanStore
-          .getState()
-          .setInstruction(INSTRUCTIONS_FR[e.instruction] ?? e.instruction),
-      ),
+      // Pas d'écoute d'`onInstruction` : RoomPlan affiche lui-même ses consignes.
       scanEvents.addListener('onScanError', (e: { message: string }) =>
         useScanStore.getState().setError(e.message),
       ),
