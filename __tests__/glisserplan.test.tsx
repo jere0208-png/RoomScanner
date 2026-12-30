@@ -177,7 +177,7 @@ describe('la corbeille', () => {
       jest.advanceTimersByTime(800);
     });
     expect(ligneDe(t, 'Studio Martin')).toBeUndefined();
-    act(() => bouton(t, 'Corbeille').props.onPress());
+    act(() => bouton(t, 'Corbeille, 1 plan, restaurable 30 jours').props.onPress());
     act(() => {
       jest.advanceTimersByTime(800);
     });

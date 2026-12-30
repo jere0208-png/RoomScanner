@@ -48,7 +48,7 @@ const monter = (saves: SavedScan[]) => {
   return arbre!;
 };
 const lien = (t: TestRenderer.ReactTestRenderer) =>
-  t.root.findAll((n) => n.props.accessibilityLabel === 'Corbeille' && typeof n.props.onPress === 'function');
+  t.root.findAll((n) => /^Corbeille, 1 plan,/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function');
 const menu = (t: TestRenderer.ReactTestRenderer) => t.root.findByType(ActionSheet).props.data;
 const toucher = (t: TestRenderer.ReactTestRenderer, nom: string) => {
   const cible = t.root.findAll((n) => n.props.accessibilityLabel === nom && typeof n.props.onPress === 'function')[0];
