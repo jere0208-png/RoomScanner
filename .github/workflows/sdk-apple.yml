@@ -11,12 +11,28 @@ on:
   workflow_dispatch:
   push:
     branches: [tour/lidar]
-    paths: ['.github/workflows/sdk-apple.yml']
+    paths: ['.github/workflows/sdk-apple.yml', 'tools/essais-swift/**']
 
 permissions:
   contents: read
 
 jobs:
+  # Les règles du relief, déroulées en vrai Swift, sans iPhone ni Mac.
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dérouler les essais
+        run: |
+          swift --version
+          mkdir -p essai && cd essai
+          swiftc -O -emit-module -emit-library -static -module-name simd ../tools/essais-swift/simd/simd.swift
+          IOS=../modules/react-native-room-scan/ios
+          swiftc -O -swift-version 5 -I . -L . -lsimd \
+            ../tools/essais-swift/main.swift $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift -o essais
+          ./essais
+
   declarations:
     runs-on: macos-15
     timeout-minutes: 15

@@ -78,6 +78,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   /// Ses sommets, dans le monde : on y lit le relief au-dessus des baies
   /// (voir `RoomScanMaillage.profilsAuDessus`).
   private var sommetsReleves: [SIMD3<Float>] = []
+  /// La surface du maillage, en points, et la finesse de ses triangles : pour
+  /// la comparer à la profondeur (voir `LectureDuRelief`).
+  private var surfaceRelevee: (points: [SIMD3<Float>], aretes: [Int]) = ([], [])
+  /// Demande le relief à ARKit, y renonce s'il gêne, et compte (voir `GardienDuRelief`).
+  private let gardien = GardienDuRelief()
   private let verrouMaillage = NSLock()
   private let maillageFini = DispatchGroup()
   /**
@@ -281,6 +286,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       oublierLesAssemblages()
       RoomColorSampler.shared.reset()
       RoomScanCompass.shared.reset()
+      gardien.nouveauReleve()
       // Un relevé tout neuf oublie les passages précédents ; un passage
       // ajouté les garde, ce sont eux qu'on va fusionner.
       if additif {
@@ -438,6 +444,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     enPause = true
     arretPourPause = true
+    gardien.arreter()
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
     // La boussole aussi : en pause, ses capteurs tournaient pour rien. La
@@ -520,6 +527,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    suivant.
    */
   private func relacherLaVue() {
+    gardien.arreter()
     captureView?.captureSession.arSession.pause()
     captureView?.delegate = nil
     captureView?.captureSession.delegate = nil
@@ -552,6 +560,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     oublierLesAssemblages()
     releves = Array(releves.prefix(passagesLivres))
     tenirEveille(false)
+    gardien.arreter()
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
     RoomScanCompass.shared.detach()
@@ -612,6 +621,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // Le maillage se lit AVANT l'arrêt : une session arrêtée n'a plus
     // d'image courante, donc plus d'ancres.
     lancerLeMaillage()
+    // Relancer une configuration après l'arrêt rallumerait la caméra.
+    gardien.arreter()
     arretPourPause = false
     // Ces deux-là parlent du passage qui se termine ICI, pas de celui d'avant :
     // un raté d'avant l'appel ne se laisse pas remplacer par la fin du scan.
@@ -644,17 +655,21 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     verrouMaillage.lock()
     maillageReleve = nil
     sommetsReleves = []
+    surfaceRelevee = ([], [])
     verrouMaillage.unlock()
     guard let session = captureView?.captureSession.arSession else { return }
-    let ancres = RoomScanMaillage.ancresDe(session)
+    // Et celles qu'on avait gardées si l'iPhone a chauffé en route.
+    let ancres = gardien.completer(RoomScanMaillage.ancresDe(session))
     maillageFini.enter()
     DispatchQueue.global(qos: .userInitiated).async {
       let maillage = RoomScanMaillage.construire(ancres)
       let sommets = RoomScanMaillage.sommetsDuMonde(ancres)
+      let surface = RoomScanMaillage.surfaceDuMonde(ancres)
       self.verrouMaillage.lock()
       if generation == self.generationMaillage {
         self.maillageReleve = maillage
         self.sommetsReleves = sommets
+        self.surfaceRelevee = surface
       }
       self.verrouMaillage.unlock()
       self.maillageFini.leave()
@@ -1055,6 +1070,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       payload["north"] = north
     }
     payload["energie"] = energieDuScan()
+    let mesures = gardien.mesures()
     RoomColorSampler.shared.detach()
     RoomScanCompass.shared.detach()
     let resolve = stopResolver
@@ -1079,6 +1095,14 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         largeur: $0.dimensions.x, hauteur: $0.dimensions.y)
     }
     let chemin: [Float] = trajet
+    let enBoite = { (s: CapturedRoom.Surface) -> LectureDuRelief.Boite in
+      LectureDuRelief.Boite(transform: s.transform, dimensions: s.dimensions)
+    }
+    let mursLus = walls.map(enBoite)
+    let baiesLues = (windows + doors + openings).map(enBoite)
+    let meublesLus = objets.map {
+      LectureDuRelief.Boite(transform: $0.transform, dimensions: $0.dimensions)
+    }
     DispatchQueue.global(qos: .userInitiated).async {
       var sortie = pret
       sortie["surfaces"] = Self.surfacesJSON(
@@ -1113,7 +1137,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       self.verrouMaillage.lock()
       let maillage = generation == self.generationMaillage ? self.maillageReleve : nil
       let sommets = generation == self.generationMaillage ? self.sommetsReleves : []
+      let surface: (points: [SIMD3<Float>], aretes: [Int]) =
+        generation == self.generationMaillage ? self.surfaceRelevee : (points: [], aretes: [])
       self.sommetsReleves = []
+      self.surfaceRelevee = ([], [])
       self.verrouMaillage.unlock()
       if let maillage = maillage {
         sortie["maillage"] = maillage
@@ -1134,11 +1161,57 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       if !tableaux.isEmpty {
         sortie["tableaux"] = tableaux
       }
+      sortie["mesures"] = Self.mesuresCompletes(
+        mesures, surface: surface, profondeur: RoomColorSampler.shared.rendreLaProfondeur(),
+        murs: mursLus, baies: baiesLues, meubles: meublesLus, trajet: chemin)
       resolve?(sortie)
     }
   }
 
+  /**
+   CE QUE LE RELEVÉ DIT DE LUI-MÊME : le relief allumé ou non et par qui, les
+   images, la chaleur, et laquelle des deux matières voit un relief de six à
+   vingt centimètres. Des nombres : aucune géométrie n'en sort.
+   */
+  private static func mesuresCompletes(
+    _ mesures: [String: Any], surface: (points: [SIMD3<Float>], aretes: [Int]),
+    profondeur: (points: [SIMD3<Float>], prises: Int),
+    murs: [LectureDuRelief.Boite], baies: [LectureDuRelief.Boite],
+    meubles: [LectureDuRelief.Boite], trajet: [Float]
+  ) -> [String: Any] {
+    let debut = Date()
+    var lecture = LectureDuRelief.comparer(
+      maillage: surface.points, profondeur: profondeur.points,
+      murs: murs, baies: baies, meubles: meubles, trajet: trajet)
+    lecture["prises"] = profondeur.prises
+    if surface.aretes.count == 2 {
+      lecture["areteMediane"] = surface.aretes[0]
+      lecture["areteGrande"] = surface.aretes[1]
+    }
+    lecture["calcul"] = Int((Date().timeIntervalSince(debut) * 1000).rounded())
+    var out = mesures
+    out["lecture"] = lecture
+    return out
+  }
+
   // MARK: - RoomCaptureSessionDelegate (temps réel)
+
+  /**
+   ROOMPLAN VIENT DE PARTIR, au début ou après une pause : c'est maintenant
+   qu'on peut ajouter le relief à SA configuration (avant, il l'écraserait).
+   Un départ dont la réponse arrive après « Terminer » ou la croix ne compte
+   plus : relancer la session rallumerait la caméra.
+   */
+  func captureSession(_ session: RoomCaptureSession,
+                      didStartWith configuration: RoomCaptureSession.Configuration) {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.captureSession(session, didStartWith: configuration) }
+      return
+    }
+    guard !enPause, !abandonne, !sessionEnPanne, stopResolver == nil,
+          let vue = captureView, vue.captureSession === session else { return }
+    gardien.demarrer(session: session.arSession, vue: vue)
+  }
 
   func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
     // Tout l'état du relevé vit sur le fil principal : on s'y rend.
@@ -1146,6 +1219,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       DispatchQueue.main.async { self.captureSession(session, didUpdate: room) }
       return
     }
+    // Ce que notre travail prend au fil principal se mesure, lui aussi.
+    let debut = CACurrentMediaTime()
+    defer { gardien.compteur.noterNous(CACurrentMediaTime() - debut) }
     mursVus = room.walls.count
     // Le releveur de couleurs a besoin de la géométrie la plus fraîche
     // possible : on la lui passe à chaque mise à jour, sans throttle.
@@ -1344,6 +1420,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     finAttendue = false
     if let error = error {
       sessionEnPanne = true
+      gardien.sessionTombee()
       erreurDeFin = error.localizedDescription
     }
     /*

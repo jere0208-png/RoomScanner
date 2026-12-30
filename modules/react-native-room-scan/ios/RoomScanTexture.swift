@@ -162,6 +162,12 @@ final class RoomColorSampler {
    couleurs moins nourries qu'un scan que le système bride ou interrompt.
    */
   private var battement = 0
+  /**
+   LA PROFONDEUR DES MURS, ACCUMULÉE — la matière de rechange du relief (voir
+   `NuageDeProfondeur`). Prise ici, dans l'image que ce releveur tient déjà :
+   un lecteur de plus sur la session coûterait une image de plus à ARKit.
+   */
+  private var nuage = NuageDeProfondeur()
   private weak var session: ARSession?
   private var room: CapturedRoom?
   private var walls: [UUID: Accum] = [:]
@@ -210,6 +216,7 @@ final class RoomColorSampler {
       self.walls.removeAll()
       self.objects.removeAll()
       self.floorTiles.removeAll()
+      self.nuage.vider()
       self.room = nil
       self.dernierePose = nil
     }
@@ -253,6 +260,11 @@ final class RoomColorSampler {
     guard let img = FrameImage(camera: prise.camera, image: prise.image, donnees: profondeur) else { return }
     defer { img.release() }
 
+    // Une image sur deux, deux à trois fois par seconde : le mouvement remplit.
+    if battement % 2 == 0 {
+      nuage.compterUnePrise()
+      img.verser(dans: &nuage)
+    }
     for wall in room.walls {
       sampleSurface(wall, img: img)
     }
@@ -424,6 +436,15 @@ final class RoomColorSampler {
   }
 
   // MARK: - Résultat
+
+  /// La profondeur accumulée, rendue une fois : sa mémoire repart avec elle.
+  func rendreLaProfondeur() -> (points: [SIMD3<Float>], prises: Int) {
+    queue.sync { () -> (points: [SIMD3<Float>], prises: Int) in
+      let rendu = (points: nuage.points(), prises: nuage.prises)
+      nuage.vider()
+      return rendu
+    }
+  }
 
   /// Couleur et texture d'une surface finale, prêtes pour le pont JS.
   func payload(for s: CapturedRoom.Surface) -> [String: Any] {
@@ -609,6 +630,7 @@ private struct FrameImage {
   let height: Int
   let camPos: SIMD3<Float>
   let camInv: simd_float4x4
+  let pose: simd_float4x4
   let fx: Float, fy: Float, cx: Float, cy: Float
   let fullRange: Bool
   /*
@@ -693,6 +715,7 @@ private struct FrameImage {
     let t = camera.transform
     camPos = SIMD3(t.columns.3.x, t.columns.3.y, t.columns.3.z)
     camInv = t.inverse
+    pose = t
     let k = camera.intrinsics
     fx = k.columns.0.x
     fy = k.columns.1.y
@@ -704,6 +727,34 @@ private struct FrameImage {
     CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
     CVPixelBufferUnlockBaseAddress(depth, .readOnly)
     if let q = confidence { CVPixelBufferUnlockBaseAddress(q, .readOnly) }
+  }
+
+  /**
+   LES MESURES SÛRES DE CETTE IMAGE, posées dans le monde. Un point sur six
+   dans chaque sens, soit un millier. Seulement ce qu'ARKit dit « très sûr »,
+   de trente centimètres à trois mètres et demi, et jamais sur une arête : la
+   profondeur y flotte entre les deux faces et dessinerait un faux relief.
+   */
+  func verser(dans nuage: inout NuageDeProfondeur) {
+    guard let qb = confBase else { return }
+    let pas = 6
+    let ex = Float(width) / Float(dWidth)
+    let ey = Float(height) / Float(dHeight)
+    for j in stride(from: 3, to: dHeight - 3, by: pas) {
+      let ligne = dBase.advanced(by: j * dLigne).assumingMemoryBound(to: Float32.self)
+      let dessous = dBase.advanced(by: (j + 2) * dLigne).assumingMemoryBound(to: Float32.self)
+      let sure = qb.advanced(by: j * confLigne).assumingMemoryBound(to: UInt8.self)
+      for i in stride(from: 3, to: dWidth - 3, by: pas) {
+        let z = ligne[i]
+        guard z > 0.3, z < 3.5, Int(sure[i]) >= ARConfidenceLevel.high.rawValue,
+              abs(ligne[i + 2] - z) < 0.03 * z, abs(dessous[i] - z) < 0.03 * z else { continue }
+        let u = (Float(i) + 0.5) * ex
+        let v = (Float(j) + 0.5) * ey
+        // Repère ARKit : +X à droite, +Y en haut, −Z devant l'objectif.
+        let w = pose * SIMD4<Float>((u - cx) / fx * z, -(v - cy) / fy * z, -z, 1)
+        nuage.ajouter(SIMD3<Float>(w.x, w.y, w.z))
+      }
+    }
   }
 
   /// Couleur (0…255 par canal) du point monde, ou nil s'il n'est pas

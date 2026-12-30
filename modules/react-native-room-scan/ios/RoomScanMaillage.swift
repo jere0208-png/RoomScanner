@@ -234,6 +234,53 @@ enum RoomScanMaillage {
     return out
   }
 
+  /**
+   LA SURFACE DU MAILLAGE, en points, et la finesse de ses triangles.
+   `aretes` : la médiane et le neuvième décile de leur plus grand côté, en
+   millimètres. De petits triangles partout, le relief peut y être ; de très
+   grands sur les murs, ARKit les a aplatis. Personne ne publie ce chiffre.
+   */
+  static func surfaceDuMonde(_ ancres: [ARMeshAnchor]) -> (points: [SIMD3<Float>], aretes: [Int]) {
+    // Assez pour vingt pièces ; au-delà, la mémoire compte plus que la mesure.
+    let plafond = 1_500_000
+    var points = [SIMD3<Float>]()
+    var cotes = [Float]()
+    for ancre in ancres {
+      let g = ancre.geometry
+      let vs = g.vertices
+      let fs = g.faces
+      let t = ancre.transform
+      let base = vs.buffer.contents().advanced(by: vs.offset)
+      let fb = fs.buffer.contents()
+      let n = vs.count
+      func sommet(_ i: Int) -> SIMD3<Float> {
+        let p = base.advanced(by: i * vs.stride).assumingMemoryBound(to: Float.self)
+        let w = t * SIMD4<Float>(p[0], p[1], p[2], 1)
+        return SIMD3<Float>(w.x, w.y, w.z)
+      }
+      func indice(_ i: Int) -> Int {
+        let decalage = i * fs.bytesPerIndex
+        return fs.bytesPerIndex == 4
+          ? Int(fb.advanced(by: decalage).assumingMemoryBound(to: UInt32.self).pointee)
+          : Int(fb.advanced(by: decalage).assumingMemoryBound(to: UInt16.self).pointee)
+      }
+      for i in 0..<fs.count {
+        guard points.count < plafond else { break }
+        let k = i * fs.indexCountPerPrimitive
+        let (ia, ib, ic) = (indice(k), indice(k + 1), indice(k + 2))
+        guard ia < n, ib < n, ic < n else { continue }
+        let (a, b, c) = (sommet(ia), sommet(ib), sommet(ic))
+        LectureDuRelief.remplir(a, b, c, dans: &points)
+        // Un triangle sur huit suffit à une médiane.
+        if i % 8 == 0 { cotes.append(max(simd_distance(a, b), simd_distance(b, c), simd_distance(c, a))) }
+      }
+    }
+    cotes = cotes.filter { $0.isFinite }.sorted()
+    guard !cotes.isEmpty else { return (points, []) }
+    let mm = { (v: Float) -> Int in Int((min(v, 100) * 1000).rounded()) }
+    return (points, [mm(cotes[cotes.count / 2]), mm(cotes[cotes.count * 9 / 10])])
+  }
+
   /// Une baie telle que RoomPlan la donne : son repère, sa largeur, sa hauteur.
   struct Baie {
     let id: String
