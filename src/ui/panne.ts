@@ -95,6 +95,16 @@ const DIT: Record<Sujet, { titre: string; faire: string }> = {
   },
 };
 
+/**
+ * L'ASSEMBLAGE RATÉ APRÈS UN VRAI RELEVÉ — tour 5, testeur scan : seize murs
+ * vus, et l'écran répondait « Éclairez la pièce… », comme si l'on n'avait rien
+ * balayé. Ce n'est pas la faute de celui qui scanne, et il doit savoir que
+ * rien n'est gardé. À part des `SUJETS` : la sortie n'est pas dans la phrase,
+ * c'est le bouton « Recommencer » juste dessous.
+ */
+export const ASSEMBLAGE_RATE =
+  'L’iPhone n’a pas pu assembler ce scan. Rien n’a été enregistré.';
+
 /** L'export qui manque vraiment de place : là, et là seulement, on le dit. */
 const PLACE_EXPORT =
   'Vérifiez qu’il reste de la place sur le téléphone, puis réessayez.';

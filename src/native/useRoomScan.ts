@@ -47,6 +47,13 @@ const INSTRUCTIONS_FR: Record<string, string> = {
 let partiDUnPlan = false;
 
 /**
+ * DE QUOI REFAIRE LE MÊME SCAN — « Recommencer », après un assemblage raté.
+ * L'échec désarme l'étage et la pièce en cours (sinon le scan SUIVANT y
+ * tomberait) : on retient donc le départ lui-même, qui remet tout à neuf.
+ */
+let refaireLeScan: () => Promise<void> = lancerUnScan;
+
+/**
  * LE TOUR DU SCAN — un de plus à chaque abandon. L'écran d'attente offre de
  * quitter un assemblage qui s'éternise ; s'il aboutit après coup, alors
  * qu'un AUTRE scan a commencé (et rallumé `scanning`), son résultat
@@ -77,6 +84,7 @@ export async function demarrerComplement(): Promise<void> {
   const st = useScanStore.getState();
   await exigerLaCamera();
   partiDUnPlan = true;
+  refaireLeScan = demarrerComplement;
   /*
     L'ÉCHEC D'AVANT NE S'INVITE PAS AU SCAN SUIVANT — un scan de pièce raté,
     « Quitter le scan », puis « Scanner une autre pièce » : le nouvel écran
@@ -146,6 +154,7 @@ export async function demarrerEtage(n: number): Promise<void> {
   st.scannerUnEtage(n);
   st.beginScan();
   partiDUnPlan = true;
+  refaireLeScan = () => demarrerEtage(n);
   // L'échec d'un scan précédent ne rouvre pas l'étage sur son panneau.
   st.setError(null);
   try {
@@ -177,6 +186,7 @@ export async function lancerUnScan(): Promise<void> {
   // Un relevé neuf : rien du chantier d'avant (voir `repartirANeuf`).
   st.repartirANeuf();
   partiDUnPlan = false;
+  refaireLeScan = lancerUnScan;
   st.setError(null);
   st.beginScan();
   await RoomScan.start();
@@ -524,6 +534,7 @@ function resumerLeReleve() {
     // Un relevé neuf : rien du chantier d'avant (voir `repartirANeuf`).
     store.repartirANeuf();
     partiDUnPlan = false;
+    refaireLeScan = lancerUnScan;
     store.setError(null);
     store.beginScan();
     /*
@@ -701,10 +712,28 @@ function resumerLeReleve() {
         // l'étage : sans ça, le scan SUIVANT — celui d'un autre logement —
         // atterrirait au premier étage d'un dossier qui n'a rien demandé.
         useScanStore.getState().scannerUnEtage(null);
+        // Le détail technique ne se montre plus après un vrai relevé : il va au journal.
+        signaler('releve', e, 'scan');
         store.setError(e?.message ?? 'Échec du traitement du scan');
       }
     },
     startComplement: demarrerComplement,
+    /**
+     * RECOMMENCER APRÈS UN ÉCHEC — le même scan, à neuf : compteurs, panneau
+     * et résultat tardif de l'essai raté s'en vont. S'il ne repart pas, le
+     * panneau revient : sans lui, on resterait devant une caméra morte.
+     */
+    recommencer: async () => {
+      tourDuScan += 1;
+      const s = useScanStore.getState();
+      s.setError(null);
+      s.setPaused(false);
+      try {
+        await refaireLeScan();
+      } catch (e: any) {
+        useScanStore.getState().setError(e?.message ?? 'Le scan n’a pas pu démarrer.');
+      }
+    },
     /**
      * ABANDONNE LE SCAN EN COURS — ET RIEN D'AUTRE.
      *
