@@ -203,7 +203,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDePieceLibre, nomDeVersion, useScanStore, type TraceEnCours } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -5114,7 +5114,7 @@ export function ResultScreen() {
                           subtitle: enCours
                             ? `« ${scanName} » garde sa dernière version enregistrée ; vos modifications en cours partent dans la nouvelle.`
                             : `« ${scanName} » reste tel quel.`,
-                          value: nomDeVersion(
+                          value: nomDeCopie(
                             scanName,
                             useScanStore.getState().saves.map((x) => x.name),
                           ),

@@ -194,10 +194,10 @@ describe('des noms qui ne se répètent pas', () => {
     useScanStore.setState({ saves: [plan as never] });
     st().duplicateSave('p1');
     st().duplicateSave('p1');
-    const copies = st().saves.map((x) => x.name).filter((n) => n.includes('copie'));
+    const copies = st().saves.map((x) => x.name).filter((n) => /^copie/i.test(n));
     expect(new Set(copies).size).toBe(2);
-    const copie = st().saves.find((x) => x.name === 'Plan (copie)')!;
+    const copie = st().saves.find((x) => x.name === 'Copie de Plan')!;
     st().duplicateSave(copie.id);
-    expect(st().saves.some((x) => x.name.includes('(copie) (copie)'))).toBe(false);
+    expect(st().saves.some((x) => /copie.*copie/i.test(x.name))).toBe(false);
   });
 });

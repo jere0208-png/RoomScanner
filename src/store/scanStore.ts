@@ -1090,6 +1090,31 @@ export function nomDuJour(jour: string, pris: string[]): string {
 }
 
 /**
+ * LE NOM D'UNE COPIE : « Copie de X », puis « Copie 2 de X ».
+ *
+ * « X (copie) » se coupait dans la liste juste avant le mot qui distinguait :
+ * la copie et l'original se lisaient pareil. Ce qui distingue passe devant,
+ * comme pour un plan neuf. Une copie de copie reste « Copie … de X » : on
+ * retire le préfixe, et les fins de nom des versions d'avant (« (copie) »,
+ * « — version 2 »). Le nom d'origine se coupe pour laisser sa place au préfixe.
+ */
+export function nomDeCopie(nom: string, pris: string[], max = NOM_PLAN_MAX): string {
+  const deja = new Set(pris.map((x) => x.trim().toLowerCase()));
+  const base = nom
+    .trim()
+    .replace(/^Copie (?:\d+ )?de (\S.*)$/, '$1')
+    .replace(/^(.*\S) — version \d+$/, '$1')
+    .replace(/^(.*\S) \(copie\)$/, '$1');
+  const essai = (k: number) => {
+    const prefixe = k === 1 ? 'Copie de ' : `Copie ${k} de `;
+    return `${prefixe}${couperLeNom(base, max - prefixe.length)}`;
+  };
+  let k = 1;
+  while (deja.has(essai(k).toLowerCase())) k++;
+  return essai(k);
+}
+
+/**
  * UN APPAREIL DE PLAFOND BOUGE AVEC SON TRACÉ — le ruban LED n'est pas un
  * point : quand la pièce glisse, se recadre ou tourne, chaque point de son
  * tracé suit le même chemin que son ancre.
@@ -8411,17 +8436,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const copie: SavedScan = {
         ...source,
         id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
-        /*
-          UN NOM À ELLE — revues « Fatou » et « Hugo » : deux copies
-          s'appelaient « Plan (copie) », la copie d'une copie
-          « Plan (copie) (copie) ».
-        */
-        // Le « (copie) » tient dans les soixante signes : la base se coupe
-        // avant lui (relevé « bug-données »), comme avant un numéro.
-        name: nomDeVersion(
-          `${couperLeNom(source.name.replace(/ \(copie\)( — version \d+)?$/, ''), NOM_PLAN_MAX - ' (copie)'.length)} (copie)`,
-          st.saves.map((x) => x.name),
-        ),
+        // Un nom à elle (revues « Fatou » et « Hugo ») : voir `nomDeCopie`.
+        name: nomDeCopie(source.name, st.saves.map((x) => x.name)),
         createdAt: now,
         updatedAt: now,
         // Copier, c'est vouloir garder : la copie est enregistrée, et
