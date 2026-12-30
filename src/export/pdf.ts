@@ -1433,6 +1433,58 @@ function drawLegendBox(
   });
   return haut;
 }
+
+/**
+ * LA LÉGENDE ÉTALÉE SUR LA LARGEUR DE LA FEUILLE — quand le plan descend
+ * jusqu'à elle : autant de colonnes que `large` en loge, les plus courtes
+ * possible, les sections dans leur ordre. Une section plus longue que sa
+ * colonne continue sur la suivante, sous un titre blanc.
+ */
+function etalerLaLegende(
+  colonnes: LegendSection[][],
+  large: number,
+  largeurDe: (cols: LegendSection[][]) => number,
+): LegendSection[][] {
+  // Une section sans titre continue la précédente (« Lien de commande »).
+  const sections: LegendSection[] = [];
+  for (const s of colonnes.flat()) {
+    const avant = sections[sections.length - 1];
+    if ((!s.titre || !s.titre.trim()) && avant) avant.lignes = [...avant.lignes, ...s.lignes];
+    else sections.push({ ...s });
+  }
+  const ranger = (rangs: number, couper: boolean) => {
+    const cols: LegendSection[][] = [[]];
+    let pris = 0;
+    const tourner = () => {
+      if (pris > 0) cols.push([]);
+      pris = 0;
+    };
+    for (const s of sections) {
+      let { titre, lignes } = s;
+      const entete = titre ? 1 : 0;
+      if (pris + entete + (couper ? 1 : lignes.length) > rangs) tourner();
+      while (lignes.length > 0) {
+        const n = couper ? rangs - pris - entete : lignes.length;
+        cols[cols.length - 1].push({ ...s, titre, lignes: lignes.slice(0, n) });
+        pris += entete + Math.min(n, lignes.length);
+        lignes = lignes.slice(n);
+        if (lignes.length > 0) tourner();
+        titre = titre ? ' ' : titre;
+      }
+    }
+    return cols;
+  };
+  const total = sections.reduce((n, s) => n + 1 + s.lignes.length, 0);
+  // Une section entière par colonne de préférence, coupée si c'est plus court.
+  for (let rangs = 2; rangs < total; rangs++) {
+    for (const couper of [false, true]) {
+      const cols = ranger(rangs, couper);
+      const trop = cols.some((c) => c.reduce((n, s) => n + (s.titre ? 1 : 0) + s.lignes.length, 0) > rangs);
+      if (!trop && largeurDe(cols) <= large) return cols;
+    }
+  }
+  return colonnes;
+}
 const TITLE_H = 66;
 /**
  * LE BANDEAU DU TITRE EST RESERVE, pas partage.
@@ -2734,20 +2786,17 @@ function planPage(
     qu'on venait de corriger — la boîte réservée doit être celle qu'on
     dessine, ici aussi.
   */
-  const legendeW =
-    colonnesLegende.length === 0
+  const largeurLegende = (cols: LegendSection[][]) =>
+    cols.length === 0
       ? 0
-      : Math.max(...colonnesLegende.map(largeurColonne)) *
-          colonnesLegende.length +
-        CADRE_MARGE * (colonnesLegende.length + 1);
+      : Math.max(...cols.map(largeurColonne)) * cols.length + CADRE_MARGE * (cols.length + 1);
+  let legendeW = largeurLegende(colonnesLegende);
   /* Autant de rangs que la colonne la plus fournie — titres compris. */
   const rangsDeColonne = (sections: LegendSection[]) =>
     sections.reduce((t, sec) => t + (sec.titre ? 1 : 0) + sec.lignes.length, 0);
-  let legendeH =
-    colonnesLegende.length === 0
-      ? 0
-      : Math.max(...colonnesLegende.map(rangsDeColonne)) * CADRE_LIGNE +
-        CADRE_MARGE * 2;
+  const hauteurLegende = (cols: LegendSection[][]) =>
+    cols.length === 0 ? 0 : Math.max(...cols.map(rangsDeColonne)) * CADRE_LIGNE + CADRE_MARGE * 2;
+  let legendeH = hauteurLegende(colonnesLegende);
   const avecLegende = colonnesLegende.length > 0;
   /** Le bas de la légende : à seize points du cartouche, moins s'il faut la descendre. */
   let legendeY = FRAME.y + TITLE_H + 16;
@@ -2883,17 +2932,40 @@ function planPage(
       vers le cartouche, puis, en dernier recours, elle perd son titre si elle
       n'a qu'une section (ses lignes se lisent sans lui). L'échelle, elle, ne cède pas : perdre un cran
       pour quelques points rapetisserait toute la feuille.
+
+      NI LE SOUS-TITRE CELLE DU HAUT — tour 5 : un plan qui remplit sa boîte
+      montait ses deux chaînes jusque sur « Surface au nu ». Il redescend d'autant ;
+      et si la légende l'attend en bas, elle s'étale à droite, sur la largeur
+      libre, et perd de la hauteur (voir `etalerLaLegende`).
     */
     const demiHauteur = ((maxZ - minZ) / 2) * scale;
     // Du trait du mur au bas de sa cote : le poché, la chaîne (`RANG_MURS`), le chiffre.
     const pendDeCote = (WALL_T / 2 + SUREPAISSEUR_FACADE) * scale + 27 + 11;
     const milieuBoite = box.y + box.h / 2;
     // Un plan agrandi dans l'aperçu déborde exprès : rien à rattraper.
-    const manque = avecLegende && demiHauteur * 2 <= box.h ? legendeY + legendeH + 6 - (milieuBoite - demiHauteur - pendDeCote) : 0;
+    const aRattraper = demiHauteur * 2 <= box.h;
+    // Sans légende, c'est le cartouche qu'on ne touche pas.
+    const manqueEnBas = () => {
+      if (!aRattraper || !(avecLegende || showDims)) return 0;
+      return (avecLegende ? legendeY + legendeH : FRAME.y + TITLE_H) + 6 - (milieuBoite - demiHauteur - pendDeCote);
+    };
+    let manque = manqueEnBas();
     // Sous le sous-titre ; dix points de plus quand il passe sur deux lignes.
     const sousTitreLong = !!extra?.sub || (ctx.ceiling?.length ?? 0) > 0 || wallNumbers(ctx).size > 0;
     const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (milieuBoite + demiHauteur + pendDeCote);
-    const monte = Math.max(0, Math.min(manque, libreEnHaut));
+    // Six points d'écart et huit de descente possible : au-delà, ça se touche.
+    if (showDims && manque > 0 && manque - libreEnHaut > 8 + 6) {
+      const etalee = etalerLaLegende(colonnesLegende, FRAME.w - 32, largeurLegende);
+      if (hauteurLegende(etalee) < legendeH) {
+        colonnesLegende.splice(0, colonnesLegende.length, ...etalee);
+        legendeW = largeurLegende(etalee);
+        legendeH = hauteurLegende(etalee);
+        manque = manqueEnBas();
+      }
+    }
+    // Négatif, le plan descend : rien ne se cote sur le sous-titre. Sans cotes
+    // (la feuille des gaines), il n'y a rien à écarter.
+    let monte = aRattraper ? Math.min(Math.max(0, manque), showDims ? libreEnHaut : Math.max(0, libreEnHaut)) : 0;
     legendeY -= Math.max(0, Math.min(manque - monte, 8));
     const [seule] = colonnesLegende;
     // Les six points d'écart entamés, le chiffre toucherait le cadre.
@@ -2901,6 +2973,16 @@ function planPage(
       seule[0] = { ...seule[0], titre: undefined };
       legendeH -= CADRE_LIGNE;
     }
+    // À trois points près, l'air du haut se partage : le chiffre du bas garde sa
+    // place sous son trait au lieu de se glisser entre les deux chaînes.
+    if (showDims && aRattraper) monte += Math.max(0, Math.min(manqueEnBas() - monte - 3.5, 3));
+    // Pris des deux côtés : les traits passent d'abord, en bas comme en haut, et
+    // les chiffres se logent ailleurs sur leur ligne (voir `ecrire`).
+    if (showDims) {
+      legendeY -= Math.max(0, Math.min(manqueEnBas() - libreEnHaut - 12 - 12, 5));
+      monte += Math.max(0, manqueEnBas() - monte - 12);
+    }
+    const surLeSousTitre = showDims && aRattraper && monte > libreEnHaut + 4;
     const bcy = milieuBoite + monte - (planView?.fy ?? 0) * (box.h / 2);
     const px = (p0: { x: number; z: number }): Pt => {
       const p = R(p0);
@@ -2957,6 +3039,10 @@ function planPage(
     // Le cadre de la légende se pose en dernier et couvre ce qu'il trouve : il
     // réserve sa place comme les autres, aucun chiffre ne s'écrit dessous.
     if (avecLegende) posees.push({ x: FRAME.x + 16, y: legendeY, w: legendeW, h: legendeH });
+    if (surLeSousTitre) {
+      const lignes = sousTitreLong ? 2 : 1;
+      posees.push({ x: TITRE_X, y: TITRE_Y - 6 - lignes * 10, w: FRAME.w - 48, h: lignes * 10 });
+    }
     /**
      * L'étiquette tient-elle ENTIÈREMENT dans la fenêtre de la feuille ?
      *
