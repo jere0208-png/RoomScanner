@@ -17,6 +17,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
+import { titreDeFenetre } from './EnTeteFenetre';
 import { nomDuNiveau } from '../geometry/floorplan';
 import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
@@ -156,7 +157,9 @@ export function DiagnosticSheet({
     if (bravo) haptic('succes');
   }, [bravo]);
 
-  const [filtre, setFiltre] = useState<Filtre>('tout');
+  const [choisi, setFiltre] = useState<Filtre>('tout');
+  // Le dernier constat d'une sorte corrigé, son filtre s'en va : on revoit tout.
+  const filtre: Filtre = (choisi === 'alerte' && alertes === 0) || (choisi === 'info' && infos === 0) ? 'tout' : choisi;
   const visibles = useMemo(
     () => (filtre === 'tout' ? issues : issues.filter((i) => (filtre === 'alerte') === (i.severity === 'alerte'))),
     [issues, filtre],
@@ -263,8 +266,8 @@ export function DiagnosticSheet({
         </View>
       </View>
 
-      {/* Les filtres : on regarde d'abord ce qui bloque. */}
-      {issues.length > 0 && (
+      {/* Les filtres : on regarde d'abord ce qui bloque. D'une seule sorte, il n'y a rien à trier. */}
+      {alertes > 0 && infos > 0 && (
         <View style={styles.filtres}>
           {(
             [
@@ -417,7 +420,8 @@ const getStyles = themedStyles((c: Palette) =>
     jaugeCoeur: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
     jaugeChiffre: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
     titles: { flex: 1 },
-    title: { color: c.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
+    // La réserve de la croix est sur la rangée (`head`).
+    title: { ...titreDeFenetre(c), paddingRight: 0 },
     /* La portée : dite en plus petit que le reste, mais dite. */
     portee: { color: c.blue, fontSize: 11.5, lineHeight: 16, marginTop: 4 },
     sub: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 3 },

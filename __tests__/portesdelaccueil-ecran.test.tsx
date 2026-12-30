@@ -33,10 +33,13 @@ const ouvrir = (geste: 'meubler' | 'visiter') => {
 const boutons = (nom: string) =>
   t.root.findAll((n) => n.props.accessibilityLabel === nom && typeof n.props.onPress === 'function');
 
-it('« Meubler » ouvre le catalogue en édition, « Annuler » à portée', () => {
+it('« Meubler » ouvre le catalogue en édition, « Annuler » dès le premier meuble', () => {
   ouvrir('meubler');
   expect(t.root.findByType(FurnitureSheet).props.visible).toBe(true);
+  expect(boutons('Annuler')).toHaveLength(0);
+  act(() => useScanStore.setState({ canUndo: true }));
   expect(boutons('Annuler').length).toBeGreaterThan(0);
+  act(() => useScanStore.setState({ canUndo: false }));
   expect(boutons('Édition')).toHaveLength(0);
   expect(useScanStore.getState().gesteDOuverture).toBeNull();
 });

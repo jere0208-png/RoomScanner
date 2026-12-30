@@ -6027,7 +6027,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       pouce par hasard.
                     */
                     const ECART = 42;
-                    // Pivoter, coter, [plusieurs], [verrou], retirer : la croix reste la dernière.
+                    // Pivoter, coter, [plusieurs], [verrou], retirer : la corbeille reste la dernière.
                     const enPlus = (onSelectionMultiple ? 1 : 0) + (onVerrouObject ? 1 : 0);
                     const rangeeW = ECART * (2 + enPlus);
                     // Au-dessus du contour ; en dessous s'il n'y a pas la place —
@@ -6072,7 +6072,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       { cote: 'profondeur+', n: { x: -Math.sin(f.yaw), z: Math.cos(f.yaw) }, demi: f.depth / 2 },
                       { cote: 'profondeur-', n: { x: Math.sin(f.yaw), z: -Math.cos(f.yaw) }, demi: f.depth / 2 },
                     ];
-                    // Verrouillé : ni glisser, ni tourner, ni étirer — la croix et
+                    // Verrouillé : ni glisser, ni tourner, ni étirer — la corbeille et
                     // les cotes restent (manque proposé par l'agent testeur MEUBLES).
                     const fige = estVerrouille(o);
                     return (
@@ -6156,7 +6156,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           accessibilityLabel="Retirer le meuble"
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           onPress={() => onDeleteObject?.(o.id)}>
-                          <CloseCross size={17} color="#FFFFFF" weight={3.4} />
+                          {/* La corbeille, pas une croix : rouge, celle-ci se lisait « fermer » (patron, 30/12). */}
+                          <Svg width={17} height={17} viewBox="0 0 24 24">
+                            <Path d={SOLAIRES.supprimer} fill="#FFFFFF" fillRule="evenodd" />
+                          </Svg>
                         </TouchableOpacity>
                         {onSelectionMultiple && (
                           <TouchableOpacity

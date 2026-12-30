@@ -77,6 +77,6 @@ it('peindre les murs garde leur nom en titre, sans pot ni liste', () => {
   appuyer(arbre!, 'Murs');
   appuyer(arbre!, 'Murs : Vert sauge');
   const vus = textes(arbre!).join(' | ');
-  expect(vus).toMatch(/Les murs/);
+  expect(vus).toMatch(/Couleur des murs/);
   expect(vus).not.toMatch(/\bpots?\b|liste d’achats/i);
 });

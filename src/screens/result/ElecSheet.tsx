@@ -124,12 +124,9 @@ export function ElecSheet({
                 en grand, le nom dessous. On choisit ce qu'on va lire sur
                 le plan, et on le choisit sans viser.
               */}
-              <CroixFermer coin onFermer={onClose} />
+              <CroixFermer coin style={styles.croixDeCarte} onFermer={onClose} />
               <Text style={[styles.modalTitle, styles.titreSousCroix]}>Ajouter un appareil</Text>
-              <Text style={styles.modalSubtitle}>
-                Touchez ensuite le mur qui le reçoit : il s’y pose à sa
-                hauteur type, puis se règle au doigt ou à la cote.
-              </Text>
+              <Text style={[styles.modalSubtitle, styles.titreSousCroix]}>Puis touchez le mur qui le reçoit.</Text>
               <ScrollView style={styles.elecScroll}>
                 {FIXTURE_FAMILIES.map((family) => (
                   <View key={family.name}>

@@ -38,6 +38,7 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import {
+  PLAFOND_BARRE,
   radius,
   shadowCard,
   themedStyles,
@@ -1193,10 +1194,11 @@ export function WallElevation({
 
   const field = (key: 'g' | 'd' | 'h', label: string, value: number) => (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={styles.fieldLabel} maxFontSizeMultiplier={PLAFOND_BARRE}>{label}</Text>
       <View style={styles.fieldBox}>
         <TextInput
           style={styles.fieldInput}
+          maxFontSizeMultiplier={PLAFOND_BARRE}
           value={editing === key ? draft : selected ? String(cm(value)) : '—'}
           editable={!!selected}
           keyboardType="number-pad"
@@ -1210,7 +1212,7 @@ export function WallElevation({
           onBlur={applyDraft}
           onSubmitEditing={applyDraft}
         />
-        <Text style={styles.fieldUnit}>cm</Text>
+        <Text style={styles.fieldUnit} maxFontSizeMultiplier={PLAFOND_BARRE}>cm</Text>
       </View>
     </View>
   );
@@ -1286,7 +1288,7 @@ export function WallElevation({
         actions: [
           {
             label: 'Abandonner',
-            hint: 'Les appareils reprennent leur place d’origine.',
+            hint: 'Les appareils reprennent leur place.',
             icon: 'supprimer',
             danger: true,
             onPress: abandonner,
@@ -1356,12 +1358,16 @@ export function WallElevation({
         {/* La sortie qui ABANDONNE, à gauche ; celle qui GARDE, à droite. */}
         <CroixFermer lieu="page" nom="Fermer sans garder" onFermer={fermerSansGarder} />
         <View style={styles.enteteTextes}>
-          <Text style={styles.titre} numberOfLines={1}>
+          <Text style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {titreDuMur}
           </Text>
-          <Text style={styles.sousTitre} numberOfLines={1}>
-            {(roomName ? `Côté ${roomName} · ${mesures}` : mesures) +
-              (nomAuDos ? ` · dos : ${nomAuDos}` : '')}
+          {/* Les cotes sont sur le dessin, et « Autre face » mène au dos : la voix les dit encore. */}
+          <Text
+            style={styles.sousTitre}
+            numberOfLines={1}
+            maxFontSizeMultiplier={PLAFOND_BARRE}
+            accessibilityLabel={(roomName ? `Côté ${roomName}, ${mesures}` : mesures) + (nomAuDos ? `, au dos : ${nomAuDos}` : '')}>
+            {roomName ? `Côté ${roomName}` : mesures}
           </Text>
         </View>
         <TouchableOpacity
@@ -1370,7 +1376,7 @@ export function WallElevation({
           accessibilityLabel="Enregistrer et fermer"
           onPress={garderEtFermer}
         >
-          <Text style={styles.garderMot}>Enregistrer</Text>
+          <Text style={styles.garderMot} maxFontSizeMultiplier={PLAFOND_BARRE}>Enregistrer</Text>
         </TouchableOpacity>
       </View>
 
@@ -1407,6 +1413,7 @@ export function WallElevation({
                 conforme ? styles.puceMotOk : styles.puceMotAVoir,
               ]}
               numberOfLines={1}
+              maxFontSizeMultiplier={PLAFOND_BARRE}
             >
               {!objectif
                 ? `${constats.length} point${
@@ -1432,7 +1439,7 @@ export function WallElevation({
               color={voirMeubles ? c.bg : c.inkSoft}
               strokeWidth={2.2}
             />
-            <Text style={[styles.puceMot, voirMeubles && styles.puceMotOn]}>
+            <Text style={[styles.puceMot, voirMeubles && styles.puceMotOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
               {`${meublesDuMur.length} meuble${
                 meublesDuMur.length > 1 ? 's' : ''
               }`}
@@ -1465,7 +1472,7 @@ export function WallElevation({
           <Svg width={15} height={15} viewBox="0 0 24 24">
             <Path d={SOLAIRES.image} fill={c.inkSoft} fillRule="evenodd" />
           </Svg>
-          <Text style={styles.puceMot}>
+          <Text style={styles.puceMot} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {(retourVise ? 'Photo du retour' : 'Photo') +
               (mesPhotos.length > 0 ? ` · ${mesPhotos.length}` : '')}
           </Text>
@@ -1484,7 +1491,7 @@ export function WallElevation({
               haptic('leger');
             }}
           >
-            <Text style={[styles.puceMot, calque && styles.puceMotOn]}>
+            <Text style={[styles.puceMot, calque && styles.puceMotOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
               Photo au fond
             </Text>
           </TouchableOpacity>
@@ -1501,7 +1508,7 @@ export function WallElevation({
               haptic('leger');
             }}
           >
-            <Text style={[styles.puceMot, calant && styles.puceMotOn]}>
+            <Text style={[styles.puceMot, calant && styles.puceMotOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
               {calant ? 'Terminer le calage' : 'Caler la photo'}
             </Text>
           </TouchableOpacity>
@@ -2504,16 +2511,12 @@ export function WallElevation({
                 <Text style={styles.ficheTitre} numberOfLines={1}>
                   {spec.label}
                 </Text>
-                <Text
-                  style={[styles.ficheSous, hauteurKO && styles.ficheSousKO]}
-                  numberOfLines={1}
-                >
-                  {hauteurKO
-                    ? `Trop ${
-                        hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'
-                      } · la règle dit ${cm(spec.std)} cm`
-                    : `Hauteur type ${cm(spec.std)} cm`}
-                </Text>
+                {/* À la bonne hauteur, « Type · 25 » allumé le dit déjà, juste dessous. */}
+                {hauteurKO ? (
+                  <Text style={[styles.ficheSous, styles.ficheSousKO]} numberOfLines={1}>
+                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · la règle dit ${cm(spec.std)} cm`}
+                  </Text>
+                ) : null}
               </View>
               <TouchableOpacity
                 style={styles.rondPetit}
@@ -2567,6 +2570,7 @@ export function WallElevation({
                         }}
                       >
                         <Text
+                          maxFontSizeMultiplier={PLAFOND_BARRE}
                           style={[
                             styles.hauteurMot,
                             actif && styles.hauteurMotOn,
@@ -2584,7 +2588,7 @@ export function WallElevation({
                     style={styles.pavePas}
                     onPress={() => setPas(pas === 0.01 ? 0.05 : 0.01)}
                   >
-                    <Text style={styles.pavePasText}>{`${Math.round(
+                    <Text style={styles.pavePasText} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${Math.round(
                       pas * 100,
                     )} cm`}</Text>
                   </TouchableOpacity>
@@ -2618,7 +2622,7 @@ export function WallElevation({
                       onPressOut={arreterFleche}
                     >
                       <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path d={fleche} fill={c.ink} fillRule="evenodd" />
+                        <Path d={fleche} fill={c.blue} fillRule="evenodd" />
                       </Svg>
                     </TouchableOpacity>
                   ))}
@@ -2713,7 +2717,7 @@ export function WallElevation({
                       key: 'flip',
                       label: 'Autre face',
                       on: true,
-                      tint: c.ink,
+                      tint: c.blue,
                       plein: null,
                       paths: [
                         'M4 9 h16',
@@ -2732,13 +2736,13 @@ export function WallElevation({
                       key: 'mur',
                       label: 'Autre mur',
                       on: autresMurs.length > 0,
-                      tint: c.ink,
+                      tint: c.blue,
                       plein: null,
                       paths: ['M4 20 V8 l8 -4 l8 4 v12', 'M9 13 h6', 'M12.5 10.5 L15 13 l-2.5 2.5'],
                       press: () => {
                         const data: ActionData = {
                           title: 'Déplacer vers…',
-                          subtitle: 'Hauteur, lien et plaque sont gardés. Il se pose au milieu de la place libre.',
+                          subtitle: 'Hauteur, lien et plaque sont gardés.',
                           actions: autresMurs.map(m => ({
                             label: m.label,
                             onPress: () => {
@@ -2818,7 +2822,7 @@ export function WallElevation({
                             )}
                           </Svg>
                         </View>
-                        <Text style={styles.gesteMot} numberOfLines={1}>
+                        <Text style={styles.gesteMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {g.label}
                         </Text>
                       </TouchableOpacity>

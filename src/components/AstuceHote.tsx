@@ -34,7 +34,7 @@ import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { useBilanStore } from '../store/bilanStore';
 import { useScanStore } from '../store/scanStore';
-import { CloseCross } from './CloseCross';
+import { CroixFermer } from './CroixFermer';
 
 /**
  * COMBIEN DE TEMPS ELLE RESTE.
@@ -225,13 +225,7 @@ export function AstuceHote() {
           </Pressable>
         ) : null}
         {/* La croix prend le doigt : pour qui a déjà lu. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Fermer l’astuce"
-          hitSlop={10}
-          onPress={fermer}>
-          <CloseCross size={16} color={fete ? '#FFFFFF' : c.inkFaint} />
-        </Pressable>
+        <CroixFermer nom="Fermer l’astuce" onFermer={fermer} />
       </View>
       </View>
     </Animated.View>
@@ -263,8 +257,9 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       gap: 10,
       maxWidth: 460,
-      paddingVertical: 11,
-      paddingHorizontal: 15,
+      paddingVertical: 6,
+      paddingLeft: 15,
+      paddingRight: 6,
       borderRadius: radius.pill,
       backgroundColor: c.surface,
       borderWidth: 1,

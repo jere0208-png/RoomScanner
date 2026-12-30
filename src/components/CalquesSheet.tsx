@@ -25,6 +25,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
+import { EnTeteFenetre } from './EnTeteFenetre';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
 import { themedStyles, useTheme, type Palette } from '../theme';
@@ -42,7 +43,8 @@ export interface LigneDeCalque {
 }
 
 export interface SectionDeCalques {
-  titre: string;
+  /** Rien, quand la feuille n'a qu'une sorte de calques. */
+  titre?: string;
   lignes: LigneDeCalque[];
 }
 
@@ -98,13 +100,8 @@ export function CalquesSheet({
     onClose();
   };
   return (
-    <SheetShell visible={visible} onClose={onClose} defile={false}>
-      {/* L'en-tête laisse sa place à la croix de la coquille, en haut à
-          droite : c'est elle qui referme sans valider. */}
-      <View style={s.tete}>
-        <Text style={s.titre}>{titre}</Text>
-        {sousTitre ? <Text style={s.sousTitre}>{sousTitre}</Text> : null}
-      </View>
+    // La croix de la coquille, en haut à droite, referme sans valider.
+    <SheetShell visible={visible} onClose={onClose} defile={false} entete={<EnTeteFenetre titre={titre} sousTitre={sousTitre} />}>
       <ScrollView style={s.corps} contentContainerStyle={s.corpsFond}>
         {vue && vue.options.length > 1 ? (
           <View style={s.section}>
@@ -135,8 +132,8 @@ export function CalquesSheet({
         {sections
           .filter((sec) => sec.lignes.length > 0)
           .map((sec) => (
-            <View key={sec.titre} style={s.section}>
-              <Text style={s.sectionTitre}>{sec.titre}</Text>
+            <View key={sec.titre ?? sec.lignes[0].cle} style={s.section}>
+              {sec.titre ? <Text style={s.sectionTitre}>{sec.titre}</Text> : null}
               <View style={s.carte}>
                 {sec.lignes.map((l, i) => {
                   const eteint = !!l.vide;
@@ -208,10 +205,6 @@ export function CalquesSheet({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    // À droite, la place de la croix de la coquille (36 points, plus l'air).
-    tete: { paddingLeft: 4, paddingRight: 48, paddingTop: 2 },
-    titre: { color: c.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
-    sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 2 },
     corps: { maxHeight: 520, flexGrow: 0, flexShrink: 1 },
     corpsFond: { paddingBottom: 14, gap: 14, paddingTop: 12 },
     valider: {

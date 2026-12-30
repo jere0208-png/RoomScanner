@@ -196,7 +196,7 @@ describe('à l’écran', () => {
     const noyer = t.root.findAll((n) => n.props.accessibilityLabel === 'Sol : Noyer' && typeof n.props.onPress === 'function', { deep: false })[0];
     act(() => noyer.props.onPress());
     expect(onSol).toHaveBeenCalledWith('noyer');
-    const auto = t.root.findAll((n) => n.props.accessibilityLabel === 'Sol : Selon la pièce' && typeof n.props.onPress === 'function', { deep: false })[0];
+    const auto = t.root.findAll((n) => n.props.accessibilityLabel === 'Sol : D’origine' && typeof n.props.onPress === 'function', { deep: false })[0];
     act(() => auto.props.onPress());
     expect(onSol).toHaveBeenLastCalledWith(null);
     act(() => t.unmount());

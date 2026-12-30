@@ -14,6 +14,7 @@ import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, View
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { SheetShell } from './Sheet';
+import { titreDeFenetre } from './EnTeteFenetre';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
@@ -633,7 +634,7 @@ export function DecorSheet({
           haptic('leger');
           setPartout((v) => !v);
         }}>
-        <Text style={[s.porteeTexte, partout && s.porteeTexteOn]}>
+        <Text style={[s.porteeTexte, partout && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {partout ? 'Tout le logement' : 'Cette pièce'}
         </Text>
       </Pressable>
@@ -709,7 +710,7 @@ export function DecorSheet({
             Décorer
           </Text>
           {!!nomDuPlan && (
-            <Text style={s.sousTitre} numberOfLines={1}>
+            <Text style={s.sousTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
               {nomDuPlan}
             </Text>
           )}
@@ -794,11 +795,11 @@ export function DecorSheet({
                       <View style={[s.puceTeinte, s.puceTeinte2, { backgroundColor: hexSol(r.sol ?? SOL_DEFAUT, r.solTeinte) }]} />
                     </View>
                     <View style={s.puceMots}>
-                      <Text style={[s.puceTexte, prise && s.puceTextePris]} numberOfLines={1}>
+                      <Text style={[s.puceTexte, prise && s.puceTextePris]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                         {r.name || `Pièce ${rooms.indexOf(r) + 1}`}
                       </Text>
                       {plusieursNiveaux ? (
-                        <Text style={[s.puceNiveau, prise && s.puceTextePris]} numberOfLines={1}>
+                        <Text style={[s.puceNiveau, prise && s.puceTextePris]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {nomDuNiveau(niveauDe(r))}
                         </Text>
                       ) : null}
@@ -820,8 +821,7 @@ export function DecorSheet({
                 LE CADRE DE LA PHOTO — le même arbre que l'aperçu, pour que la
                 maquette ne se remonte pas : il prend, le temps de la capture,
                 la forme de l'image (carré ou 4:3, sur toute la largeur) et
-                passe par-dessus les tuiles. Rien d'autre n'y entre : ni la
-                pastille d'ambiance, ni les boutons.
+                passe par-dessus les tuiles. Rien d'autre n'y entre.
               */}
               <View
                 ref={cadre}
@@ -839,11 +839,6 @@ export function DecorSheet({
                     : StyleSheet.absoluteFill
                 }>
                 <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} />
-                {!capturant && ambianceActuelle && ambianceActuelle.cle !== 'origine' ? (
-                  <View style={s.badgeAmbiance} pointerEvents="none">
-                    <Text style={s.badgeAmbianceTexte}>{ambianceActuelle.nom}</Text>
-                  </View>
-                ) : null}
                 {capturant ? (
                   <View style={s.legendePhoto} pointerEvents="none">
                     <Text style={s.legendePhotoPiece} numberOfLines={1}>
@@ -899,7 +894,7 @@ export function DecorSheet({
             {piece && onglet === 'ambiances' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={s.section}>Une ambiance, en un appui</Text>
+                  <Text style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
                   {portee()}
                 </View>
                 <View style={s.ambiances}>
@@ -908,8 +903,8 @@ export function DecorSheet({
                     accessibilityLabel="Surprise : une ambiance au hasard"
                     style={({ pressed }) => [s.ambiance, s.ambianceSurprise, pressed && { transform: [{ scale: 0.96 }] }]}
                     onPress={surprise}>
-                    <Text style={s.de}>🎲</Text>
-                    <Text style={[s.ambianceNom, { color: '#FFFFFF' }]}>Surprise</Text>
+                    <Text style={s.de} maxFontSizeMultiplier={PLAFOND_BARRE}>🎲</Text>
+                    <Text style={[s.ambianceNom, { color: '#FFFFFF' }]} maxFontSizeMultiplier={PLAFOND_BARRE}>Surprise</Text>
                   </Pressable>
                   {AMBIANCES.map((a) => {
                     const prise = ambianceActuelle?.cle === a.cle;
@@ -926,23 +921,21 @@ export function DecorSheet({
                           <View style={[s.miniMur, { backgroundColor: hexPeinture(a.peinture) }]} />
                           <View style={[s.miniSol, { backgroundColor: hexSol(a.sol) }]} />
                         </View>
-                        <Text style={[s.ambianceNom, prise && s.ambianceNomPris]} numberOfLines={1}>
+                        <Text style={[s.ambianceNom, prise && s.ambianceNomPris]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {a.nom}
                         </Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <Text style={s.aide}>
-                  Une ambiance pose les murs et le sol ensemble ; retouchez ensuite avec « Murs », « Sol » ou « Meubles ».
-                </Text>
               </>
             )}
             {piece && onglet === 'murs' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={s.section} numberOfLines={1}>
-                    {nbsp(`Les murs : ${peinture?.nom ?? ''}${estCouleurLibre(piece.peinture) ? ` ${piece.peinture}` : ''}`)}
+                  {/* La couleur prise se lit sur la tuile et sur sa coche ; une teinte libre n'a que son numéro. */}
+                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                    {nbsp(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`)}
                   </Text>
                   {libre === 'murs' ? null : portee()}
                 </View>
@@ -961,20 +954,19 @@ export function DecorSheet({
                   },
                 )}
                 {libre === 'murs' &&
-                  selecteur('Couleur des murs', peinture?.hex ?? MUR_RELEVE.hex, (hex) => peindre(piece.id, hex))}
+                  selecteur('Autre couleur', peinture?.hex ?? MUR_RELEVE.hex, (hex) => peindre(piece.id, hex))}
                 {/* Une couleur libre n'a pas de pot au rayon : elle se fait teinter. */}
                 {estCouleurLibre(piece.peinture) ? (
                   <Text style={s.aide}>Teinte sur mesure : le pot se fait teinter en magasin.</Text>
                 ) : null}
-                <Text style={s.aide}>
-                  Pour peindre un seul mur : en mode Édition, touchez-le sur le plan, puis « Peindre ».
-                </Text>
               </>
             )}
             {piece && onglet === 'sol' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={s.section}>{nbsp(`Le sol : ${sol?.nom ?? ''}${solLibre ? ` ${solLibre}` : ''}`)}</Text>
+                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                    {nbsp(`Matière du sol${solLibre ? ` : ${solLibre}` : ''}`)}
+                  </Text>
                   {libre === 'sol' ? null : portee()}
                 </View>
                 {nuancier(
@@ -999,9 +991,6 @@ export function DecorSheet({
                     sol?.hex ?? '#D9CBB4',
                     (hex) => teinterSol(piece.id, hex),
                   )}
-                <Text style={s.aide}>
-                  Une autre couleur garde la matière du sol : un parquet reste un parquet, teinté.
-                </Text>
               </>
             )}
             {piece && onglet === 'meubles' && (
@@ -1080,7 +1069,7 @@ export function DecorSheet({
                     }
                     return (
                       <>
-                        <Text style={s.section}>
+                        <Text style={s.section} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
                         </Text>
                         {nuancier(
@@ -1116,12 +1105,13 @@ export function DecorSheet({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    tete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 48, paddingLeft: 2, flexShrink: 0 },
+    tete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 48, flexShrink: 0 },
     titres: { flex: 1, minWidth: 0 },
-    titre: { color: c.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+    // La réserve de la croix est sur la rangée (`tete`).
+    titre: { ...titreDeFenetre(c), paddingRight: 0 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
     /* Sur la ligne de la croix, à la hauteur du titre. */
-    rondDeTete: { alignSelf: 'flex-start', marginTop: -10 },
+    rondDeTete: { alignSelf: 'flex-start', marginTop: -7 },
     partager: {
       width: ROND,
       height: ROND,
@@ -1197,17 +1187,6 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.surfaceVoile,
     },
     preteTexte: { color: c.ink, fontSize: 13, fontWeight: '700' },
-    badgeAmbiance: {
-      position: 'absolute',
-      top: 10,
-      left: 10,
-      paddingHorizontal: 10,
-      height: 26,
-      borderRadius: 13,
-      backgroundColor: c.surfaceVoile,
-      justifyContent: 'center',
-    },
-    badgeAmbianceTexte: { color: c.ink, fontSize: 12.5, fontWeight: '800' },
     tuiles: { flexDirection: 'row', gap: 8, marginTop: 10, flexShrink: 0 },
     tuile: {
       flex: 1,
@@ -1236,7 +1215,7 @@ const getStyles = themedStyles((c: Palette) =>
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
     corps: { flexShrink: 1, minHeight: 140, marginTop: 4 },
     corpsFond: { paddingBottom: 18 },
-    ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
     section: {
       flexShrink: 1,
       color: c.inkSoft,
@@ -1247,9 +1226,9 @@ const getStyles = themedStyles((c: Palette) =>
       marginTop: 14,
       marginBottom: 10,
     },
+    sectionEnLigne: { marginTop: 0, marginBottom: 0 },
     portee: {
       flexShrink: 0,
-      marginTop: 6,
       height: 30,
       paddingHorizontal: 12,
       borderRadius: 15,

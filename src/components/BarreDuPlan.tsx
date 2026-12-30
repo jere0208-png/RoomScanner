@@ -11,7 +11,7 @@
  */
 import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { themedStyles, useTheme, type Palette } from '../theme';
+import { PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
 import { BackChevron } from './BackChevron';
 import { ECART_DOCK, H_DOCK } from './ToolPill';
 import { Presse } from './Presse';
@@ -95,7 +95,7 @@ export function PanneauAfficher({
           {petit ? tuiles.map((x) => React.cloneElement(x as React.ReactElement<{ basse?: boolean }>, { basse: true })) : tuiles}
         </View>
         <Presse style={s.suite} echelle={1} accessibilityRole="button" accessibilityLabel={suite} onPress={onSuite}>
-          <Text style={s.suiteTexte} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          <Text style={s.suiteTexte} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {suite}
           </Text>
           <View style={s.chevron}>

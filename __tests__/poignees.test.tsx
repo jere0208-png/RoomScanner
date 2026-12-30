@@ -18,13 +18,16 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   FloorplanEditor,
   ObjectDragHandle,
   RotateHandle,
 } from '../src/components/FloorplanEditor';
+import { CloseCross } from '../src/components/CloseCross';
+import { light } from '../src/theme';
+import { SOLAIRES } from '../src/ui/solaires';
 import { useScanStore } from '../src/store/scanStore';
 import { usePlanEnVol } from '../src/store/planEnVol';
 import type { WallSeg } from '../src/geometry/floorplan';
@@ -253,6 +256,22 @@ describe('les commandes suivent le meuble', () => {
       .find((st) => st && typeof st.left === 'number');
     return n ? { left: n.left as number, top: n.top as number } : null;
   };
+
+  /*
+    UNE CORBEILLE, PAS UNE CROIX — décision du patron, 30 décembre : la croix
+    rouge se lisait « fermer ». Celle du mur, qu'il a demandée, reste.
+  */
+  it('un meuble se retire par la corbeille commune, au même endroit, sous le même doigt', () => {
+    const tree = planAvec(2.5, 2, false);
+    const bouton = tree.root.findAll(
+      (n) => n.props?.accessibilityLabel === 'Retirer le meuble' && typeof n.props.onPress === 'function',
+    )[0];
+    expect(bouton.findAllByType(CloseCross)).toHaveLength(0);
+    expect(bouton.findAll((n) => n.props?.d === SOLAIRES.supprimer).length).toBeGreaterThan(0);
+    const st = StyleSheet.flatten(bouton.props.style) as { width: number; backgroundColor: string };
+    expect([st.width, bouton.props.hitSlop.top]).toEqual([34, 6]);
+    expect(st.backgroundColor).toBe(light.danger);
+  });
 
   it('pose ses trois commandes en rangée, à quelques points du meuble', () => {
     const tree = planAvec(2.5, 2, false);

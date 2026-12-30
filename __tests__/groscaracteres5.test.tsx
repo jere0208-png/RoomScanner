@@ -86,11 +86,12 @@ describe('la consigne d’un bandeau', () => {
     expect(texte(t, /premier point/).props.numberOfLines).toBe(1);
     expect(texte(t, /Les bouts/).props.numberOfLines).toBe(2);
   });
-  it('agrandie : deux lignes, puis trois', () => {
+  // « 2,93 × 2,50 m / cloison en plaque de plâtre · 14 cm … » : trois lignes ne suffisaient pas.
+  it('agrandie : toutes les lignes qu’il lui faut', () => {
     mockGrossissement = 1.12;
     const t = bandeau();
-    expect(texte(t, /premier point/).props.numberOfLines).toBe(2);
-    expect(texte(t, /Les bouts/).props.numberOfLines).toBe(3);
+    expect(texte(t, /premier point/).props.numberOfLines).toBeUndefined();
+    expect(texte(t, /Les bouts/).props.numberOfLines).toBeUndefined();
   });
 });
 

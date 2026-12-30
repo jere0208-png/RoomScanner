@@ -34,8 +34,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { CloseCross } from './CloseCross';
-import { PLAFOND_BARRE, useTheme } from '../theme';
+import { CroixFermer } from './CroixFermer';
+import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
@@ -286,6 +286,8 @@ export function RangeeDActions({
   children: React.ReactNode;
 }) {
   const c = useTheme();
+  // Le fond du bandeau (voir `bandeau`) : sur un autre, le fondu se voyait en sombre.
+  const fond = estSombre(c) ? c.surfaceSunken : c.surface;
   const defile = useRef<ScrollView>(null);
   const [largeur, setLargeur] = useState(0);
   const [contenu, setContenu] = useState(0);
@@ -301,21 +303,21 @@ export function RangeeDActions({
   const fleche = (cote: 'gauche' | 'droite') => (
     <View pointerEvents="box-none" style={[rangee.bord, cote === 'droite' ? rangee.aDroite : rangee.aGauche]}>
       {/* Le fondu : les pastilles s'effacent sous la flèche, sans s'arrêter net. */}
-      <Svg width={34} height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width={FONDU} height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
           <LinearGradient id={`fondu-${cote}`} x1={cote === 'droite' ? '0' : '1'} y1="0" x2={cote === 'droite' ? '1' : '0'} y2="0">
-            <Stop offset="0" stopColor={c.surface} stopOpacity={0} />
-            <Stop offset="0.55" stopColor={c.surface} stopOpacity={0.92} />
-            <Stop offset="1" stopColor={c.surface} stopOpacity={1} />
+            <Stop offset="0" stopColor={fond} stopOpacity={0} />
+            <Stop offset="0.45" stopColor={fond} stopOpacity={0.95} />
+            <Stop offset="1" stopColor={fond} stopOpacity={1} />
           </LinearGradient>
         </Defs>
-        <Rect x={0} y={0} width={34} height="100%" fill={`url(#fondu-${cote})`} />
+        <Rect x={0} y={0} width={FONDU} height="100%" fill={`url(#fondu-${cote})`} />
       </Svg>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={cote === 'droite' ? 'Voir les autres gestes' : 'Revenir aux premiers gestes'}
         hitSlop={DEBORD_DOIGT}
-        style={[rangee.fleche, { backgroundColor: c.surface, borderColor: c.line }, cote === 'droite' ? rangee.flecheDroite : rangee.flecheGauche]}
+        style={[rangee.fleche, { backgroundColor: estSombre(c) ? SURFACE_BOUTON_SOMBRE : c.surface, borderColor: c.line }, cote === 'droite' ? rangee.flecheDroite : rangee.flecheGauche]}
         onPress={() => aller(cote === 'droite' ? 1 : -1)}>
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path
@@ -351,18 +353,22 @@ export function RangeeDActions({
   );
 }
 
+/** Assez large pour que la pastille coupée et son mot s'effacent avant la flèche. */
+const FONDU = 48;
+
 const rangee = StyleSheet.create({
-  bord: { position: 'absolute', top: 0, bottom: 0, width: 34, justifyContent: 'center' },
+  bord: { position: 'absolute', top: 0, bottom: 0, width: FONDU, justifyContent: 'center' },
   aDroite: { right: 0 },
   aGauche: { left: 0 },
   flecheDroite: { right: 2 },
   flecheGauche: { left: 2 },
   fleche: {
     position: 'absolute',
-    top: 8,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    // À la hauteur des ronds : le filet et ses marges au-dessus, puis leur milieu.
+    top: 21,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -378,26 +384,17 @@ const rangee = StyleSheet.create({
  * l'endroit même où on le lit. Toucher le vide du plan le faisait aussi ;
  * il fallait le savoir.
  */
-export function FermerBandeau({
-  onPress,
-  styles,
-}: {
-  onPress: () => void;
-  styles: Record<string, object>;
-}) {
-  const teinte =
-    (StyleSheet.flatten(styles.bandeauSous as never) as { color?: string })?.color ?? '#5A6472';
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel="Fermer la sélection"
-      hitSlop={DEBORD_DOIGT}
-      style={styles.bandeauFermer}
-      onPress={onPress}>
-      <CloseCross size={12} color={teinte} weight={2.6} />
-    </TouchableOpacity>
-  );
+export function FermerBandeau({ onPress }: { onPress: () => void }) {
+  return <CroixFermer nom="Fermer la sélection" onFermer={onPress} style={enBout.croix} />;
 }
+
+const enBout = StyleSheet.create({ croix: { marginLeft: 'auto' } });
+
+/**
+ * Ce qu'on lit dans le bandeau grossit de moitié au plus : il est posé SUR le
+ * plan, et au double la consigne de « Mesurer » en cachait le tiers.
+ */
+const PLAFOND_CONSIGNE = 1.5;
 
 export function StripBar({
   strong,
@@ -435,7 +432,7 @@ export function StripBar({
   styles: Record<string, object>;
 }) {
   // En caractères agrandis, la consigne se coupait (« Touchez un prem… ») :
-  // une ligne de plus pour chacun. À taille normale, rien ne change.
+  // elle prend alors les lignes qu'il lui faut. À taille normale, rien ne change.
   const agrandi = useWindowDimensions().fontScale > 1;
   return (
     <CarteDuMenu style={styles.bandeau}>
@@ -454,18 +451,19 @@ export function StripBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={icone} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={agrandi ? 2 : 1}>
+          <Text style={styles.bandeauTitre} numberOfLines={agrandi ? undefined : 1} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
             {strong}
           </Text>
-          <Text style={styles.bandeauSous} numberOfLines={agrandi ? 3 : 2}>
+          <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
             {note}
           </Text>
         </View>
-        {onFermer && <FermerBandeau onPress={onFermer} styles={styles} />}
+        {onFermer && <FermerBandeau onPress={onFermer} />}
       </View>
       {illustration}
 
       {/* PARTIE BASSE : CE QU'ON PEUT EN FAIRE — une ligne, qui défile. */}
+      {actions.length > 0 && (
       <RangeeDActions styles={styles}>
         {actions.map((a) => {
           const texte = a.ghost
@@ -539,6 +537,7 @@ export function StripBar({
           );
         })}
       </RangeeDActions>
+      )}
     </CarteDuMenu>
   );
 }

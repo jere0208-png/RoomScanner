@@ -221,10 +221,24 @@ describe('le bouton bleu et les retours', () => {
     expect(touche(t, 'Édition')).toBeDefined();
   });
 
-  it('en édition, les deux retours sont toujours là, pâles quand ils n’ont rien à faire', () => {
+  // Décision du patron, 30 décembre : plus de flèches grises qui ne font rien.
+  it('en édition, chaque retour ne paraît que s’il a quelque chose à faire, et rien ne bouge autour', () => {
     const t = monter();
     presser(t, 'Édition');
-    for (const l of ['Annuler', 'Refaire']) expect([l, touche(t, l)?.props.disabled]).toEqual([l, true]);
+    const place = () => StyleSheet.flatten(t.root.findAll((n) => n.props.testID === 'retours')[0].props.style);
+    const vus = () => ['Annuler', 'Refaire'].filter((l) => !!touche(t, l));
+    const vide = place();
+    expect(vus()).toEqual([]);
+    act(() => useScanStore.setState({ canUndo: true }));
+    expect(vus()).toEqual(['Annuler']);
+    act(() => useScanStore.setState({ canRedo: true }));
+    expect(vus()).toEqual(['Annuler', 'Refaire']);
+    act(() => useScanStore.setState({ canUndo: false }));
+    expect(vus()).toEqual(['Refaire']);
+    // La place est gardée : ni « Mesurer » ni l'autre flèche ne passent sous le doigt.
+    expect(place()).toEqual(vide);
+    expect([vide.width, vide.height]).toEqual([88, 44]);
+    act(() => useScanStore.setState({ canUndo: false, canRedo: false }));
     // « Mesurer » garde sa place en édition : la barre est aux outils de pose.
     expect(touche(t, 'Mesurer')).toBeDefined();
     expect(touche(t, '3D')).toBeDefined();
@@ -241,7 +255,10 @@ describe('ce qui ne bouge pas, et ce qui ne se cache pas', () => {
         .filter((l) => ['2D', '3D', 'Visiter', 'Mesurer', 'Annuler', 'Refaire'].includes(l));
     expect(ordre().slice(-3)).toEqual(['2D', '3D', 'Visiter']);
     presser(t, 'Édition');
-    expect(ordre()).toEqual(['2D', '3D', 'Mesurer', 'Annuler', 'Refaire']);
+    act(() => useScanStore.setState({ canUndo: true, canRedo: true }));
+    // « Mesurer » tient le bord droit : sans retours, la ligne n'a pas de trou.
+    expect(ordre()).toEqual(['2D', '3D', 'Annuler', 'Refaire', 'Mesurer']);
+    act(() => useScanStore.setState({ canUndo: false, canRedo: false }));
   });
 
   it('la consigne de pose se pose sous l’en-tête, jamais sous l’encoche', () => {

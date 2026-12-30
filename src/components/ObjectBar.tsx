@@ -425,7 +425,7 @@ export function ObjectBar({
             style={[local.teinte, { backgroundColor: teinte ?? palette.surface, borderColor: palette.lineStrong }]}
             onPress={onTeinte}>
             {!teinte && (
-              <Svg width={22} height={22} viewBox="0 0 22 22">
+              <Svg width={26} height={26} viewBox="0 0 22 22">
                 <Path d="M2 20 L20 2 M-2 12 L12 -2 M8 24 L24 8" stroke={palette.inkFaint} strokeWidth={1.4} />
               </Svg>
             )}
@@ -606,14 +606,13 @@ const local = StyleSheet.create({
   puceTexte: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
   bloque: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
   teinte: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: 1.5,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
   },
 });
 

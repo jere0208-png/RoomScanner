@@ -205,7 +205,7 @@ describe('2. une barre stable et des boutons hiérarchisés', () => {
   it('la feuille du reste ne répète pas les tuiles du panneau', () => {
     const t = monter(true);
     presser(t, 'Afficher');
-    presser(t, 'Grille, repères, notes, photos');
+    presser(t, 'Grille, repères');
     const lignes = t.root
       .findAll((n) => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function', { deep: false })
       .map((n) => String(n.props.accessibilityLabel));

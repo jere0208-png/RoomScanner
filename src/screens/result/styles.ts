@@ -11,6 +11,10 @@
 import { StyleSheet } from 'react-native';
 import { estSombre, ombreBouton, ombreAction, radius, shadowCard, themedStyles, type Palette } from '../../theme';
 import { fondDeCarte } from '../../components/PetiteFeuille';
+import { sousTitreDeFenetre, titreDeFenetre } from '../../components/EnTeteFenetre';
+
+/** Un tiers de la rangée du catalogue, au point près : écran − voile (28) − carte (20) − deux écarts de 8. */
+export const largeurDeVignette = (ecran: number) => Math.max(84, Math.floor(((ecran - 2 * 28 - 2 * 20 - 2 * 8) / 3) * 10) / 10);
 
 export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
@@ -38,7 +42,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  pali: { opacity: 0.3 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   /** Une capsule de verre : ses boutons côte à côte, chacun sa cible. */
   capsule: { height: 44, flexDirection: 'row', alignItems: 'center' },
@@ -46,6 +49,11 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   demiCapsule: { width: 41, height: 44, alignItems: 'center', justifyContent: 'center' },
   /** La même, debout : à droite d'une carte de réglage. */
   capsuleDebout: { width: 44, alignItems: 'center' },
+  /** La place des deux retours, gardée même vide : rien ne bouge quand ils arrivent. */
+  retours: { width: 88, height: 44, flexDirection: 'row' },
+  retoursDebout: { width: 44, height: 88 },
+  seconde: { marginLeft: 44 },
+  secondeDebout: { marginTop: 44 },
   /*
     LE NOM SE LIT SUR UN PLAN QUI PASSE DESSOUS : zoomé, un mur noir file
     sous l'en-tête. Une ombre de la couleur du fond le détache, sans poser
@@ -459,16 +467,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* La rangée d'outils, dans son calque — et effacée sous le menu fixe. */
   rangeeEnRetrait: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 },
   rangeeCachee: { opacity: 0 },
-  /* La croix du menu : un rond discret, en bout de l'en-tête. */
-  bandeauFermer: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    marginLeft: 'auto',
-    backgroundColor: c.surfaceSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   /*
     LA RANGÉE DES GESTES, D'UNE LIGNE — voir `RangeeDActions`. Le filet la
     sépare de ce qu'on lit, comme avant ; elle glisse au lieu de passer à la
@@ -496,7 +494,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     silhouette de l'élément se pose devant : porte, mur, note, ligne de
     spots se reconnaissent sans lire, comme dans la rangée d'outils.
   */
-  bandeauEntete: { flexDirection: 'row', alignItems: 'center', gap: 9, alignSelf: 'stretch' },
+  bandeauEntete: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
   bandeauTexte: { gap: 1, flexShrink: 1 },
   bandeauTitre: { color: c.ink, fontSize: 14.5, fontWeight: '600' },
   bandeauSous: { color: c.inkSoft, fontSize: 12, lineHeight: 15 },
@@ -1128,10 +1126,14 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: 20,
+    // Le titre à la hauteur du milieu de la croix (16 + 18).
+    paddingTop: 23,
     width: '100%',
     ...shadowCard,
   },
-  modalTitle: { color: c.ink, fontSize: 17, fontWeight: '600' },
+  /** Le bord droit de la croix sur celui du contenu de la carte. */
+  croixDeCarte: { right: 20 },
+  modalTitle: titreDeFenetre(c),
   // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
   titreSousCroix: { paddingRight: 48 },
   elecWrap: { width: '100%' },
@@ -1240,7 +1242,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alors à deux colonnes.
   */
   catCard: {
-    width: '31%',
     minWidth: 84,
     alignItems: 'center',
     backgroundColor: c.surface,
@@ -1272,12 +1273,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   catVoile: { width: '100%' },
   catAide: {
-    // La croix descend jusqu'à cette ligne : douze points d'air au moins.
-    paddingRight: 48,
-    color: c.inkFaint,
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 3,
+    ...sousTitreDeFenetre(c),
     marginBottom: 2,
   },
   catFantomeCadre: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
@@ -1399,13 +1395,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     textAlign: 'center',
     lineHeight: 15,
   },
-  modalSubtitle: {
-    color: c.inkFaint,
-    fontSize: 12.5,
-    lineHeight: 17,
-    marginTop: 4,
-    marginBottom: 12,
-  },
+  // Sert aussi d'étiquette de champ : pas de réserve à droite ici.
+  modalSubtitle: { ...sousTitreDeFenetre(c), paddingRight: 0, marginBottom: 12 },
   modalCopy: { alignItems: 'center', paddingTop: 14 },
   modalCopyText: { color: c.blue, fontSize: 14, fontWeight: '700' },
   modalInput: {
@@ -1422,7 +1413,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   modalGhost: {
     flex: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     paddingVertical: 12,
     alignItems: 'center',
     backgroundColor: c.blueSoft,
@@ -1430,7 +1421,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   modalGhostText: { color: c.blue, fontWeight: '600', fontSize: 14.5 },
   modalPrimary: {
     flex: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     paddingVertical: 12,
     alignItems: 'center',
     backgroundColor: c.blue,

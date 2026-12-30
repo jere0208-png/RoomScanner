@@ -345,8 +345,7 @@ export function Toolbar2D({
     setMenu({
       title: 'Équiper le plafond',
       subtitle:
-        'Choisissez l’appareil, puis touchez la pièce : il se pose sous ' +
-        'votre doigt.',
+        'Choisissez, puis touchez la pièce.',
       actions: [
         ...(rooms.length > 0
           ? [
@@ -357,18 +356,14 @@ export function Toolbar2D({
                   setMenu({
                     title: 'Combien de spots ?',
                     subtitle:
-                      'Ils se répartissent par zones — le retour d’une pièce ' +
-                      'en L reçoit les siens — avec un demi-écart aux ' +
-                      'extrémités. Longueur ou largeur se choisit ensuite, ' +
-                      'sur le plan.',
+                      'Ils se répartissent tout seuls.',
                     actions: [2, 3, 4, 5, 6, 8].map((n) => ({
                       label: `${n} spots`,
                       hint:
                         n <= 3
                           ? 'Petite pièce, ou une simple ligne d’appoint.'
                           : n >= 6
-                          ? 'Grande pièce, ou éclairage général sans ' +
-                            'plafonnier.'
+                          ? 'Grande pièce, ou éclairage sans plafonnier.'
                           : undefined,
                       onPress: () => {
                         seulGeste('plafond');
@@ -606,7 +601,7 @@ export function Toolbar2D({
         bas={bas}
         titre="Afficher sur le plan"
         tuiles={tuiles}
-        suite="Grille, repères, notes, photos"
+        suite={['Grille, repères', contenu.notes > 0 && 'notes', contenu.photos > 0 && 'photos'].filter(Boolean).join(', ')}
         onSuite={() => {
           setAfficher(false);
           setAutres(true);
@@ -625,18 +620,18 @@ export function Toolbar2D({
       visible={autres}
       onClose={() => setAutres(false)}
       titre="Afficher sur le plan"
-      sousTitre="Ce que le plan montre — rien n'est supprimé."
+      sousTitre="Rien n’est supprimé du plan."
       // La feuille ne répète pas les tuiles : elle ne porte que le reste.
       sections={[
         {
-          titre: 'Repères',
           lignes: [
-            { cle: 'grille', icone: 'grille', libelle: 'Grille', aide: 'Un trait tous les 50 cm, pour estimer d’un coup d’œil', actif: showGrille, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setShowGrille(!showGrille) },
-            { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Les portes en ambre, les fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
+            { cle: 'grille', icone: 'grille', libelle: 'Grille', aide: 'Un trait tous les 50 cm', actif: showGrille, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setShowGrille(!showGrille) },
+            { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Portes en ambre, fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
             // Les repères du carnet des menuiseries du PDF (dossier d'architecte du patron).
-            { cle: 'reperesBaies', icone: 'etiquette', libelle: 'Repères des menuiseries', aide: 'P1, F1, B1… : ceux du carnet des menuiseries du PDF', actif: showReperesBaies, vide: nbBaies === 0 ? 'Aucune porte ni fenêtre relevée.' : null, onBascule: () => setShowReperesBaies(!showReperesBaies) },
-            { cle: 'notes', icone: 'note', libelle: 'Notes', aide: 'Les mots écrits sur le plan', actif: showNotes, vide: contenu.notes === 0 ? RIEN.notes : null, onBascule: () => setShowNotes(!showNotes) },
-            { cle: 'photos', icone: 'image', libelle: 'Photos', aide: 'Les repères des photos prises sur place', actif: showPhotos, vide: contenu.photos === 0 ? RIEN.photos : null, onBascule: () => setShowPhotos(!showPhotos) },
+            { cle: 'reperesBaies', icone: 'etiquette', libelle: 'Repères des menuiseries', aide: 'P1, F1, B1…, comme dans le PDF', actif: showReperesBaies, vide: nbBaies === 0 ? 'Aucune porte ni fenêtre relevée.' : null, onBascule: () => setShowReperesBaies(!showReperesBaies) },
+            // Une note, une photo : la ligne n'apparaît qu'avec la première.
+            ...(contenu.notes > 0 ? [{ cle: 'notes', icone: 'note', libelle: 'Notes', aide: 'Les mots écrits sur le plan', actif: showNotes, onBascule: () => setShowNotes(!showNotes) } as const] : []),
+            ...(contenu.photos > 0 ? [{ cle: 'photos', icone: 'image', libelle: 'Photos', aide: 'Les repères des photos prises sur place', actif: showPhotos, onBascule: () => setShowPhotos(!showPhotos) } as const] : []),
           ],
         },
       ]}
@@ -859,7 +854,7 @@ export function Toolbar3D({
           titre: 'Ambiance',
           lignes: [
             { cle: 'couleurs', icone: 'colors', libelle: 'Couleurs relevées', aide: 'La couleur de chaque mur et du sol, relevée au scan', actif: showTextures, vide: colorsAvailable ? null : RIEN.couleurs, onBascule: () => setShowTextures(!showTextures) },
-            { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Les portes en ambre, les fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
+            { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Portes en ambre, fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
           ],
         },
         {

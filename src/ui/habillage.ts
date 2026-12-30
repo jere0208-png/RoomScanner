@@ -32,7 +32,7 @@ export interface Sol extends Peinture {
 export const SOL_DEFAUT = 'auto';
 
 export const SOLS: Sol[] = [
-  { cle: SOL_DEFAUT, nom: 'Selon la pièce', hex: '#D9CBB4', motif: null },
+  { cle: SOL_DEFAUT, nom: 'D’origine', hex: '#D9CBB4', motif: null },
   { cle: 'chene', nom: 'Chêne clair', hex: '#C89A66', motif: 'parquet' },
   { cle: 'blanchi', nom: 'Bois blanchi', hex: '#E2D3BC', motif: 'parquet' },
   { cle: 'noyer', nom: 'Noyer', hex: '#7A5232', motif: 'parquet' },

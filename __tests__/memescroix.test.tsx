@@ -60,7 +60,7 @@ describe('la croix qui ferme', () => {
     photo) et celles d'une ligne de texte, qui ne ferment aucune fenêtre.
   */
   it('vit dans son rond : personne ne dessine la sienne', () => {
-    const permis = ['CroixFermer.tsx', 'CloseCross.tsx', 'AstuceHote.tsx', 'StripBar.tsx', 'SupportSheet.tsx', 'FloorplanEditor.tsx', 'LibraryScreen.tsx'];
+    const permis = ['CroixFermer.tsx', 'CloseCross.tsx', 'SupportSheet.tsx', 'FloorplanEditor.tsx', 'LibraryScreen.tsx'];
     const fautifs = fichiers(SRC).filter((f) => /<CloseCross/.test(fs.readFileSync(f, 'utf8')) && !permis.includes(path.basename(f)));
     expect(fautifs.map((f) => path.basename(f))).toEqual([]);
   });

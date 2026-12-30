@@ -22,6 +22,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { SheetShell } from './Sheet';
+import { EnTeteFenetre } from './EnTeteFenetre';
 import { COTES_MENUISERIE } from '../store/scanStore';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 
@@ -184,7 +185,7 @@ export function ChoixOuverture({
     {
       nature: 'window',
       mot: 'Fenêtre',
-      hint: `${cote('window')} · bas à 95 du sol`,
+      hint: `${cote('window')}, bas à 95`,
       teinte: c.sky,
       Vignette: VignetteFenetre,
     },
@@ -200,23 +201,18 @@ export function ChoixOuverture({
     <SheetShell
       visible={visible}
       onClose={onClose}
+      entete={<EnTeteFenetre titre="Qu’est-ce qu’on perce ?" sousTitre="Elle se pose au milieu du mur." style={styles.entete} />}
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
         suite?.();
       }}>
-      <View style={styles.entete}>
-        <Text style={styles.title}>Qu’est-ce qu’on perce ?</Text>
-        <Text style={styles.subtitle}>
-          Elle se pose au milieu du mur.
-        </Text>
-      </View>
       <View style={styles.rangee}>
         {choix.map(({ nature, mot, hint, teinte, Vignette }) => (
           <Pressable
             key={nature}
             accessibilityRole="button"
-            accessibilityLabel={`${mot}, ${hint}`}
+            accessibilityLabel={`${mot}, ${hint}${nature === 'window' ? ' du sol' : ''}`}
             style={({ pressed }) => [styles.carte, pressed && styles.cartePressee]}
             onPress={() => {
               attente.current = () => onChoisir(nature);
@@ -234,14 +230,7 @@ export function ChoixOuverture({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    entete: { marginBottom: 14, paddingRight: 34 },
-    title: { color: c.ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
-    subtitle: {
-      color: c.inkFaint,
-      fontSize: 12.5,
-      lineHeight: 17,
-      marginTop: 3,
-    },
+    entete: { marginBottom: 14 },
     rangee: { flexDirection: 'row', gap: 10 },
     /* Trois cartes de même largeur : c'est l'égalité qui dit qu'il n'y a
        pas de choix par défaut. */
@@ -249,7 +238,8 @@ const getStyles = themedStyles((c: Palette) =>
       flex: 1,
       alignItems: 'center',
       paddingVertical: 14,
-      paddingHorizontal: 4,
+      // À 375, « 120 × 115, bas à 95 » tient sur sa ligne.
+      paddingHorizontal: 2,
       borderRadius: radius.md,
       backgroundColor: c.surfaceSunken,
     },

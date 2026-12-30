@@ -26,6 +26,7 @@ import { SOLAIRES } from '../../ui/solaires';
 import { haptic } from '../../ui/haptic';
 import { useModeElec } from '../../store/usage';
 import { SheetShell } from '../../components/Sheet';
+import { titreDeFenetre } from '../../components/EnTeteFenetre';
 
 const fr = (v: number, d = 2) => v.toFixed(d).replace('.', ',');
 const CHECK = 'M9.5 16.2 5.8 12.5l-1.4 1.4 5.1 5.1 10.6-10.6-1.4-1.4z';
@@ -49,10 +50,15 @@ export function FichePieceSheet({
   const modeElec = useModeElec();
   const aPoser = fiche ?fiche.circuits.filter((k) => !k.deja && k.pose) : [];
   return (
-    <SheetShell visible={visible} onClose={onClose} styleFeuille={{ backgroundColor: c.bg }}>
-      <Text style={[s.titre, s.titreSousCroix]} numberOfLines={1}>
-        {nom || 'Pièce sans nom'}
-      </Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      styleFeuille={{ backgroundColor: c.bg }}
+      entete={
+        <Text style={s.titre} numberOfLines={1}>
+          {nom || 'Pièce sans nom'}
+        </Text>
+      }>
       {fiche && (
         <View style={s.corps}>
           {fiche.rampant && (
@@ -91,7 +97,7 @@ export function FichePieceSheet({
                 valeur={`${fr(fiche.surfaceHabitable)} m²`}
                 // « Celle d'une annonce » promettait le chiffre d'une annonce, que
                 // la loi Carrez veut mesuré par un pro (revue « immobilier »).
-                note={fiche.raisonHabitable ?? (modeElec ? `Sous ${fr(HAUTEUR_HABITABLE)} m exclu (loi Carrez)` : 'Estimation, pas un mesurage Carrez certifié')}
+                note={fiche.raisonHabitable ?? (modeElec ? `Sous ${fr(HAUTEUR_HABITABLE)} m exclu` : 'Estimation, pas un mesurage Carrez certifié')}
                 accent
               />
             )}
@@ -106,7 +112,7 @@ export function FichePieceSheet({
                   : 'La hauteur des murs'
               }
             />
-            <Tuile mot="Volume" valeur={`${fr(fiche.volume, 1)} m³`} note={modeElec ? 'Pour le chauffage et la VMC' : 'Pour choisir un chauffage'} />
+            <Tuile mot="Volume" valeur={`${fr(fiche.volume, 1)} m³`} note={modeElec ? 'Pour le chauffage' : 'Pour choisir un chauffage'} />
             <Tuile mot="Périmètre" valeur={`${fr(fiche.perimetre)} m`} note="Les plinthes" />
             <Tuile mot="Murs à peindre" valeur={`${fr(fiche.mursNets, 1)} m²`} note="Ouvertures déduites" />
           </View>
@@ -133,9 +139,6 @@ export function FichePieceSheet({
                   </View>
                 ))}
               </View>
-            )}
-            {fiche.fenetres > 0 && !fiche.expositions && (
-              <Text style={s.note}>Sans nord relevé au scan, l’exposition ne se dit pas.</Text>
             )}
           </View>
 
@@ -229,9 +232,8 @@ function Tuile({ mot, valeur, note, accent }: { mot: string; valeur: string; not
 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
-    titre: { color: c.ink, fontSize: 18, fontWeight: '600' },
-    titreSousCroix: { paddingRight: 34 },
-    corps: { marginTop: 12, gap: 6 },
+    titre: { ...titreDeFenetre(c), marginBottom: 10 },
+    corps: { marginTop: 2, gap: 6 },
     rampant: {
       flexDirection: 'row',
       alignItems: 'center',

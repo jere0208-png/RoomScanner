@@ -44,11 +44,11 @@ export interface DefNature {
 
 /** Dans l'ordre du menu : du plus fréquent au plus rare. */
 export const NATURES_MUR: DefNature[] = [
-  { cle: 'porteur', libelle: 'Mur porteur, maçonnerie', aide: 'Béton, parpaing, brique, pierre — noir plein, comme sur un plan d’architecte' },
-  { cle: 'cloison', libelle: 'Cloison en plaque de plâtre', aide: 'Placo sur ossature — en gris, on y passe les gaines sans saignée' },
-  { cle: 'doublage', libelle: 'Doublage isolant', aide: 'Isolant et plaque contre un mur — en boucles, comme l’isolant dessiné' },
-  { cle: 'demolir', libelle: 'À démolir', aide: 'Le mur part avec les travaux — en jaune' },
-  { cle: 'creer', libelle: 'À créer', aide: 'Le mur se monte pendant les travaux — en rouge' },
+  { cle: 'porteur', libelle: 'Mur porteur, maçonnerie', aide: 'Béton, parpaing, brique, pierre' },
+  { cle: 'cloison', libelle: 'Cloison en plaque de plâtre', aide: 'Placo sur ossature' },
+  { cle: 'doublage', libelle: 'Doublage isolant', aide: 'Isolant contre un mur' },
+  { cle: 'demolir', libelle: 'À démolir', aide: 'Il part avec les travaux' },
+  { cle: 'creer', libelle: 'À créer', aide: 'Il se monte pendant les travaux' },
 ];
 
 /** Le mur démoli, tel que la feuille « Projet » le légende. */
@@ -61,6 +61,10 @@ const PAR_CLE = new Map([...NATURES_MUR, FANTOME, ABSENT].map((n) => [n.cle, n])
 export function natureDe(w: { nature?: NatureMur }): NatureMur | null {
   return w.nature && PAR_CLE.has(w.nature) ? w.nature : null;
 }
+
+/** Le nom d'un bandeau : une ligne, avec l'épaisseur à côté. */
+const COURTS: Partial<Record<NatureMur, string>> = { porteur: 'mur porteur', cloison: 'cloison en placo' };
+export const natureCourte = (n: NatureMur): string => COURTS[n] ?? libelleNature(n).toLowerCase();
 
 export const libelleNature = (n: NatureMur): string => PAR_CLE.get(n)?.libelle ?? n;
 

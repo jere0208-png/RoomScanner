@@ -1,7 +1,7 @@
 /**
  * TOURNÉE N°4 — LA BIBLIOTHÈQUE NE PERD PLUS RIEN.
  *
- * - « Fatou » : « Dupliquer pour essayer une autre version » enregistrait
+ * - « Fatou » : « Dupliquer le plan » enregistrait
  *   les modifications en cours DANS la version A ; la copie perdait son
  *   dossier ; dupliquer, renommer ou ranger ne montait jamais en ligne ; le
  *   tableur ne disait pas un mètre du ruban LED.
@@ -51,7 +51,7 @@ describe('une nouvelle version laisse la première intacte', () => {
 
   it('l’écran ne range plus les modifications dans A avant de copier', () => {
     const ecran = source('src', 'screens', 'ResultScreen.tsx');
-    const menu = ecran.slice(ecran.indexOf("label: 'Dupliquer pour essayer une autre version'"));
+    const menu = ecran.slice(ecran.indexOf("label: 'Dupliquer le plan'"));
     expect(menu.slice(0, 2000)).not.toMatch(/commitCurrent\(\)/);
     expect(menu.slice(0, 2000)).toMatch(/partent dans la nouvelle/);
   });

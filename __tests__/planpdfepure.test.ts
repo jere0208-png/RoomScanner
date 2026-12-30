@@ -170,7 +170,9 @@ describe('l’élévation dit d’où on la regarde', () => {
   it('l’établi du mur dit la pièce regardée, et celle du dos', () => {
     const src = readFileSync(join(__dirname, '..', 'src', 'components', 'WallElevation.tsx'), 'utf8');
     expect(src).toContain('pieceDuCote(wall, side, walls, rooms)');
-    expect(src).toContain('`Côté ${roomName} · ${mesures}`');
-    expect(src).toContain('` · dos : ${nomAuDos}`');
+    // À l'écran, la pièce seule : les cotes sont sur le dessin. La voix dit tout.
+    expect(src).toContain('{roomName ? `Côté ${roomName}` : mesures}');
+    expect(src).toContain('`Côté ${roomName}, ${mesures}`');
+    expect(src).toContain('`, au dos : ${nomAuDos}`');
   });
 });
