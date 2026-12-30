@@ -87,9 +87,12 @@ describe('un nom coupé dit encore l’essentiel', () => {
     expect(nomDuJour(jour, ['plan du 29/12/2026', 'Plan 2 du 29/12/2026'])).toBe('Plan 3 du 29/12/2026');
   });
 
-  it('l’en-tête du plan ne compte pas les appareils : le menu les dit', () => {
+  // MIS À JOUR (tour 5) : le menu les disait encore, « 35 élec. » ; il ne les dit plus non plus.
+  it('ni l’en-tête du plan ni son menu n’écrivent « élec. »', () => {
     const ecran = sources.find((s) => s.f === 'screens/ResultScreen.tsx')!.code;
     const chiffres = ecran.slice(ecran.indexOf('const chiffres = metrics'), ecran.indexOf('const detailDuPlan'));
     expect(chiffres).toContain("m.label !== 'élec.'");
+    const menu = ecran.slice(ecran.indexOf('const detailDuPlan'), ecran.indexOf('const detailDuPlan') + 200);
+    expect(menu).toContain("m.label !== 'élec.'");
   });
 });

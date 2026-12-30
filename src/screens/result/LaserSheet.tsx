@@ -228,7 +228,7 @@ export function LaserSheet({
         disabled={mesure === null}
         accessibilityLabel="Appliquer la mesure"
         onPress={appliquer}>
-        <Text style={styles.validerTexte}>
+        <Text style={[styles.validerTexte, mesure === null && styles.validerTexteEteint]}>
           {k?.suspect && !confirme
             ? 'Appliquer quand même'
             : mesure !== null
@@ -309,4 +309,6 @@ const getStyles = (c: Palette) =>
     },
     validerEteint: { backgroundColor: c.surface },
     validerTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+    // Le fond éteint est blanc en clair : « En attente d'une mesure » y était invisible.
+    validerTexteEteint: { color: c.inkFaint },
   });

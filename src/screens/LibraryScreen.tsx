@@ -1326,7 +1326,7 @@ export function LibraryScreen() {
         },
         {
           label: 'Dupliquer',
-          hint: 'Pour comparer deux variantes du même logement.',
+          hint: 'Pour comparer deux variantes.',
           icon: 'dupliquer',
           onPress: () => {
             const idCopie = duplicateSave(item.id);
@@ -1503,7 +1503,9 @@ export function LibraryScreen() {
     });
   };
 
-  const vide = saves.length === 0 && folders.length === 0;
+  // Le plan masqué en attendant « Annuler » n'est déjà plus là pour l'œil : compté,
+  // le dernier supprimé laissait une page blanche sous un « 0 ».
+  const vide = saves.every((x) => x.id === suppression.masque) && folders.length === 0;
   /*
     LA CORBEILLE — revues « Fatou » et « Hugo ». Un plan supprimé y attend
     30 jours, avec sa copie en ligne : il se restaure d'un geste, ou
@@ -1511,10 +1513,12 @@ export function LibraryScreen() {
     il disparaissait avec le dernier plan supprimé, au moment où l'on en a
     le plus besoin.
   */
-  const lienCorbeille = aLaCorbeille.length > 0 && (
+  const n = aLaCorbeille.length;
+  const contenuCorbeille = `${pluriel(n, 'plan')}, restaurable${n > 1 ? 's' : ''} 30 jours`;
+  const lienCorbeille = n > 0 && (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="Corbeille"
+      accessibilityLabel={`Corbeille, ${contenuCorbeille}`}
       onPress={() =>
         setMenu({
           title: 'Corbeille',
@@ -1532,7 +1536,7 @@ export function LibraryScreen() {
             })),
             {
               label: 'Vider la corbeille',
-              hint: 'Efface ces plans pour de bon',
+              hint: n > 1 ? 'Efface ces plans pour de bon' : 'Efface ce plan pour de bon',
               danger: true,
               onPress: () =>
                 alerte(
@@ -1554,7 +1558,7 @@ export function LibraryScreen() {
         })
       }>
       <Text style={styles.emptyFolder}>
-        {`Corbeille · ${aLaCorbeille.length} plan${aLaCorbeille.length > 1 ? 's' : ''}, restaurables 30 jours`}
+        {`Corbeille · ${contenuCorbeille}`}
       </Text>
     </TouchableOpacity>
   );
@@ -1871,7 +1875,7 @@ export function LibraryScreen() {
                 </View>
               )}
 
-              {liste.length === 0 && (
+              {lignes.length === 0 && (
                 <View style={styles.emptyFolderBox}>
                   <EmptyPlanArt c={palette} />
                   <Text style={styles.emptyFolder}>
@@ -2163,7 +2167,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     ...ombreBouton,
   },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  emptyTitle: { color: c.ink, fontSize: 19, fontWeight: '600', marginTop: 14 },
+  emptyTitle: { color: c.ink, fontSize: 19, fontWeight: '600', marginTop: 14, textAlign: 'center' },
   emptyText: {
     color: c.inkSoft,
     fontSize: 14,
@@ -2182,5 +2186,5 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     ...ombreAction,
   },
-  primaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  primaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
 }));

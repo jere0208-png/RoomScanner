@@ -1257,7 +1257,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 4,
     textAlign: 'center',
   },
-  catDims: { color: c.inkFaint, fontSize: 9.5, fontWeight: '600', marginTop: 1 },
+  catDims: { color: c.inkFaint, fontSize: 9.5, fontWeight: '600', marginTop: 1, textAlign: 'center' },
   /*
     LE GLISSER-POSER DU CATALOGUE.
 

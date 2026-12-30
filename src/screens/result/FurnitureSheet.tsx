@@ -446,7 +446,7 @@ function TuileMeuble({
         {item.label}
       </Text>
       <Text style={styles.catDims}>
-        {`${fr(item.w, 2)} × ${fr(item.d, 2)} m`}
+        {`${fr(item.w, 2)} × ${fr(item.d, 2)}\u00A0m`}
       </Text>
     </Animated.View>
   );
@@ -654,10 +654,18 @@ export function FurnitureSheet({
         onPress={onClose}>
         <Animated.View style={[styles.catVoile, { opacity: voile }]}>
           <Pressable
-            style={[styles.modalCard, auClavier && { maxHeight: hauteurEcran - clavier - marges.top - 16 }]}
+            style={[
+              styles.modalCard,
+              /*
+                BORNÉE MÊME SANS CLAVIER — « Meuble sur mesure » ouvert sur un
+                petit iPhone, la fenêtre, centrée, dépassait des deux bouts : le
+                titre et la croix étaient hors de l'écran. La liste cède la place.
+              */
+              { maxHeight: auClavier ? hauteurEcran - clavier - marges.top - 16 : hauteurEcran - 2 * Math.max(marges.top, 28) },
+            ]}
             onPress={() => {}}>
             <CroixFermer coin onFermer={onClose} />
-            <Text style={[styles.modalTitle, styles.titreSousCroix]} numberOfLines={1}>{titre}</Text>
+            <Text style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={1}>{titre}</Text>
             {!auClavier && (
               <Text style={styles.catAide}>
                 {titre !== TITRE_AJOUT && !onGlisser
@@ -759,7 +767,9 @@ export function FurnitureSheet({
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              style={familles.rangee}
+              // Un défilement rétrécit d'office : dans la fenêtre bornée, la rangée
+              // s'écrasait avant la liste. Clavier sorti, elle peut céder à « Poser ».
+              style={[familles.rangee, !auClavier && { flexShrink: 0 }]}
               contentContainerStyle={familles.contenu}>
               {[null, ...CATALOGUE.map((f) => f.name)].map((nom) => {
                 const choisie = familleChoisie === nom;
@@ -793,7 +803,7 @@ export function FurnitureSheet({
               })}
             </ScrollView>
             <ScrollView
-              style={[styles.catScroll, auClavier && { flexShrink: 1 }]}
+              style={[styles.catScroll, { flexShrink: 1 }]}
               keyboardShouldPersistTaps="handled">
               {montres.map(({ famille, trouves }) => (
                 <View key={famille.name}>

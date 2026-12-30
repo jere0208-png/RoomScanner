@@ -198,8 +198,8 @@ export function RoomBar({
           et son mot dessous — la forme commune à tous les bandeaux du bas. */}
       <RangeeDActions styles={styles}>
         <Geste
-          nom="Nommer la pièce"
-          mot="Nommer"
+          nom="Renommer la pièce"
+          mot="Renommer"
           d={SOLAIRES.crayon}
           plein
           styles={styles}
@@ -259,7 +259,7 @@ export function RoomBar({
         />
         {!!onFusionner && (
           <Geste
-            nom="Fusionner avec une autre pièce"
+            nom="Fusionner avec une pièce voisine"
             mot="Fusionner"
             d={SOLAIRES.fusionner}
             styles={styles}

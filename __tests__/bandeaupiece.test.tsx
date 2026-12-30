@@ -97,11 +97,11 @@ describe('les gestes d’une piece', () => {
   it('sont tous a l’ecran, aucun derriere trois points', () => {
     const vus = boutons(monter());
     for (const geste of [
-      'Nommer la pièce',
+      'Renommer la pièce',
       'Cotes de la pièce',
       'Hauteur sous plafond',
       'Dupliquer la pièce',
-      'Fusionner avec une autre pièce',
+      'Fusionner avec une pièce voisine',
       'Couper la pièce',
       'Retirer la pièce',
     ]) {
@@ -151,7 +151,7 @@ describe('la hauteur', () => {
 describe('ce qui ne peut pas aboutir ne s’affiche pas', () => {
   it('pas de fusion quand la piece n’a pas de voisine', () => {
     expect(boutons(monter({ onFusionner: undefined }))).not.toContain(
-      'Fusionner avec une autre pièce',
+      'Fusionner avec une pièce voisine',
     );
   });
 

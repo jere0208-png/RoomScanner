@@ -807,7 +807,7 @@ const themed = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    seConnecterTexte: { color: c.bg, fontSize: 14, fontWeight: '700' },
+    seConnecterTexte: { color: c.bg, fontSize: 14, fontWeight: '700', textAlign: 'center' },
     // Les titres de section : petits, gras, à gauche — ils découpent la
     // page sans jamais se disputer la vedette avec le nom.
     section: {

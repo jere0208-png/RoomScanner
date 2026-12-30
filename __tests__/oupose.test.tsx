@@ -65,7 +65,7 @@ function menuPour(pieces: [nom: string, largeur: number][]) {
 
 it('nomme les pièces trop petites, et numérote parmi toutes', () => {
   const m = menuPour([['Salon', 5], ['WC', 1], ['', 4], ['', 1.1]]);
-  expect(m.title).toBe('Où poser mon canapé ?');
+  expect(m.title).toBe('Où poser « Mon canapé » ?');
   expect(m.actions.map((a) => a.label)).toEqual(['Salon', 'Pièce 3']);
   expect(m.subtitle).toContain('Trop petit : WC, Pièce 4.');
 });

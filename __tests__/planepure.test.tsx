@@ -147,7 +147,7 @@ describe('1. le bandeau de chiffres ne garde que l’utile', () => {
     }
   });
 
-  it('pour l’électricien : le même bandeau, le nombre d’appareils reste dans le menu (il s’y coupait)', () => {
+  it('pour l’électricien : le même bandeau, sans le nombre d’appareils (il s’y coupait)', () => {
     const vu = textes(monter(true));
     expect(chiffres(vu)).toMatch(/^\d+ pièces · ≈? ?[\d,]+ m²$/);
   });

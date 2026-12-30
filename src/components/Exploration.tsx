@@ -65,7 +65,7 @@ import {
   trousDuMur,
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
-import { ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
 import { usePriseDeVue } from '../ui/partageRendu';
@@ -1498,6 +1498,9 @@ const getStyles = themedStyles((c: Palette) =>
       milieu ; on s'attendait à pouvoir les toucher. Ils deviennent une
       indication : un contour fin, un fond à peine teinté, sans ombre, un
       peu plus petits. Seule la photo garde l'allure d'un bouton.
+
+      EN SOMBRE, LE FOND DE LA PHOTO : la maquette reste claire, et le bleu
+      nuit à demi transparent y donnait un gris où le dessin s'effaçait.
     */
     repere: { position: 'absolute' },
     repereGauche: { left: 30 },
@@ -1508,7 +1511,7 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: 22,
       borderWidth: 1.5,
       borderColor: c.blue,
-      backgroundColor: `${c.blueSoft}8C`,
+      backgroundColor: estSombre(c) ? c.surfaceVoile : `${c.blueSoft}8C`,
       alignItems: 'center',
       justifyContent: 'center',
     },

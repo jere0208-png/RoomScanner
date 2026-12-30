@@ -600,6 +600,7 @@ export function ActionSheet({
     suivants sont ignorés jusqu'à la prochaine ouverture.
   */
   const ouverte = !!data;
+  const agrandi = useWindowDimensions().fontScale > 1.1;
   const choisi = useRef(false);
   useEffect(() => {
     if (ouverte) choisi.current = false;
@@ -701,8 +702,10 @@ export function ActionSheet({
                     trois lignes et faisaient à elles seules la hauteur d'une
                     carte. Ce qui ne tient pas en une ligne se dit dans
                     l'écran qui suit, pas dans le menu qui y mène.
+                    En caractères agrandis, une aide pesée pour une ligne
+                    s'y coupait : elle a droit à la seconde.
                   */
-                  <Text style={styles.rowHint} numberOfLines={1}>
+                  <Text style={styles.rowHint} numberOfLines={agrandi ? 2 : 1}>
                     {a.hint}
                   </Text>
                 ) : null}
