@@ -22,6 +22,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { captureRef } from 'react-native-view-shot';
 import { RoomScan } from 'react-native-room-scan';
 import { ResultScreen } from '../src/screens/ResultScreen';
+import { TableauFiniSheet } from '../src/components/TableauFiniSheet';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { useScanStore } from '../src/store/scanStore';
@@ -128,12 +129,12 @@ describe('partager l’image du plan', () => {
 });
 
 describe('les feuilles qui s’enchaînent', () => {
-  it('le tableau fini après le relevé du tableau : la minuterie part avec l’écran', () => {
+  it('du tableau fini à sa modification : la minuterie part avec l’écran', () => {
     const t = monter();
     const poser = jest.spyOn(global, 'setTimeout');
     const lever = jest.spyOn(global, 'clearTimeout');
     act(() => {
-      t.root.findAll((n) => typeof n.props?.onVoirFini === 'function')[0].props.onVoirFini();
+      t.root.findByType(TableauFiniSheet).props.onModifier();
     });
     const appel = poser.mock.calls.findIndex((c) => c[1] === 450);
     expect(appel).toBeGreaterThanOrEqual(0);
