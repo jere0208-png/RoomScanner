@@ -225,24 +225,21 @@ gauche, un appel reçu pendant un tracé.
 
 Après le juge (30/12) : 15 dessins sur 15 justes (2 avant). Les seuils sont en tête de `traceMurs.ts` et se règlent sur
 `mainimprecise` (`MAIN_TIRAGES=60 MAIN_BAVARDE=1`), jamais sur un seul dessin. À NE PAS REFAIRE : borner l'aide à l'écart du
-doigt (elle lâche les longues cloisons) ; refermer à 60 cm (un passage de 55 disparaît). Reste : tirée de mur à mur, la
-cloison se lit d'axe en axe sous le doigt (6,94) et de nu à nu sur le plan (6,80).
+doigt (elle lâche les longues cloisons) ; refermer à 60 cm (un passage de 55 disparaît). Sous le doigt, la
+longueur se lit de nu à nu, du même calcul que le plan (`retraitDuBout`).
 
-## REPRISE (29/12/2026, arrêt à 97 % d'utilisation)
+## REPRISE (30/12/2026)
 
-- `tour/en-cours` (= `tour4/integration`) réunit : accueil au logo gris, électricité E1 à E7, cohérence, « Dessiner ». NON PUBLIÉ :
-  suite complète pas encore lancée sur cet ensemble.
-- `tour/stabilite-4` : équipe stabilité arrêtée en route ; relire son dernier commit (« EN COURS » s'il y en a un), finir, faire juger, fusionner.
-- Deux juges neufs arrêtés avant leur avis, à relancer : `designer` sur la cohérence, `testeur-novice` sur « Dessiner »
-  (logements variés, main imprécise, passage de 50 cm que l'accroche à 60 cm pourrait refermer). Les chefs d'équipe n'ont pas l'outil Agent :
-  c'est l'orchestrateur qui lance les juges.
-- Puis : suite complète, main, lien IPA. Au patron : « Visiter » au lieu d'« Explorer » sur le plan ?
+`tour/integration-4` réunit stabilité, cohérence et « Dessiner » corrigés après leurs juges ; suite complète verte. Reste :
+l'avis du dernier juge sur « Dessiner », puis main et lien IPA. Attend le patron : « Visiter » au lieu d'« Explorer ».
 
 ## Stabilité (30/12)
 
 Le banc `hasarddesactions` tire des gestes au sort sur sept plans et vérifie tout après chacun ; `apreslegeste` garde les
-cas trouvés. Pour chasser : `HASARD_SUITES=80 HASARD_GRAINE=<n>` (une minute). Juge neuf : 5,5 puis 7/10 ; ses régressions sont corrigées et gardées dans `apreslegeste`. Retenir : ce qui tient à un mur ne
+cas trouvés. Pour chasser : `HASARD_SUITES=80 HASARD_GRAINE=<n>` (une minute). Juge neuf : 5,5, 7 puis 8,5/10 ; ses régressions sont corrigées et gardées dans `apreslegeste`. Retenir : ce qui tient à un mur ne
 se reporte que par `surLesMorceaux` (étages superposés !) ; un geste ne jette que les
 points d'annulation QU'IL a écrits ; à un coin, le voisin le plus d'équerre mène ; un plan de la bibliothèque se relit par
 `relireLePlan`, jamais par `migrateSave` nu. Reste, rare : « Recalculer » peut changer une surface après un mur ajouté en
-travers ; allonger un refend contre une cloison en biais (5° et plus) le laisse à son ancienne cote, la pièce est juste.
+travers ; allonger un refend contre une cloison en biais (5° et plus) le laisse à son ancienne cote, la pièce est juste. Vu aussi : un mur
+de moins de 6 mm naît parfois d'un tracé sur l'exemple (`tracer@658045769`) ; « Annuler » après avoir renommé le plan défait
+le geste d'avant.
