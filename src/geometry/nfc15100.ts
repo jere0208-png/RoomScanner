@@ -26,6 +26,7 @@
 import { estMicroOndes, type RoomKind } from './furniture';
 import {
   CEILINGS,
+  estLuminaire,
   puissanceDuPlafonnier,
   type CeilingFixture,
   type CeilingKind,
@@ -43,6 +44,7 @@ import { roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } fro
 import {
   FIXTURES,
   postsOf,
+  seCommande,
   rjOf,
   socketsOf,
   USAGES,
@@ -1014,12 +1016,16 @@ export function logementEntier(
  *
  * Une ligne par SORTE d'appareil : six thermostats ne font pas six rappels.
  */
-export function alimentationsAPrevoir(fixtures: { kind: FixtureKind }[]): string[] {
-  const sortes: [FixtureKind, string][] = [
+export function alimentationsAPrevoir(
+  fixtures: { kind: FixtureKind }[],
+  ceiling: readonly { kind: CeilingKind }[] = [],
+): string[] {
+  const sortes: [FixtureKind | CeilingKind, string][] = [
     ['thermostat', 'Thermostat'],
+    ['camera', 'Caméra'],
   ];
   return sortes
-    .filter(([kind]) => fixtures.some((f) => f.kind === kind))
+    .filter(([kind]) => [...fixtures, ...ceiling].some((f) => f.kind === kind))
     .map(([, nom]) => `${nom} : alimentation non comptée, à prévoir`);
 }
 
@@ -1466,11 +1472,19 @@ export function checkElectrical(
   }
 
   // ------------------------------------------------------ vue d'ensemble
-  const principales =
-    logement?.principales ?? rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
+  const principalesIci = rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
+  const principales = logement?.principales ?? principalesIci;
   const rj45Total = logement?.rj45 ?? fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0);
   const rj45Min = Math.max(2, principales);
   if (principales > 0 && rj45Total < rj45Min) {
+    /*
+      CE QUI MANQUE À L'ÉTAGE SE POSE À L'ÉTAGE — « Normes auto » au rez-de-
+      chaussée mettait cinq RJ45 dans le séjour, dont quatre pour des chambres
+      du dessus, qui recevaient ensuite les leurs. Chaque pièce principale
+      réclame déjà la sienne chez elle : le bouton ne sert qu'à un niveau qui
+      les a toutes.
+    */
+    const ailleurs = principales > principalesIci;
     out.push({
       code: 'rj45',
       severity: 'alerte',
@@ -1479,11 +1493,12 @@ export function checkElectrical(
       } RJ45 sur ${rj45Min}`,
       regle:
         'Une prise de communication au minimum par pièce principale, et ' +
-        'jamais moins de deux dans le logement.',
+        'jamais moins de deux dans le logement.' +
+        (ailleurs ? ' Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.' : ''),
       // Sans pièce : le constat vaut pour le logement, et c'est ce qui le dit
       // une seule fois dans une maison à étages (`constatsDuLogement`). La
       // pose choisit la pièce elle-même.
-      fix: { type: 'poser', kind: 'rj45', label: 'Poser RJ45' },
+      ...(ailleurs ? {} : { fix: { type: 'poser' as const, kind: 'rj45' as const, label: 'Poser RJ45' } }),
     });
   }
   /**
@@ -1527,7 +1542,7 @@ export function checkElectrical(
         'branchement. Il se pose en tête de tableau, au plus près de l’AGCP.',
     });
   }
-  for (const message of alimentationsAPrevoir(fixtures)) {
+  for (const message of alimentationsAPrevoir(fixtures, ceiling)) {
     out.push({
       code: 'circuits',
       severity: 'info',
@@ -1622,7 +1637,7 @@ export function checkElectrical(
     if (use === 'autre') continue;
     const label = room.name || USE_LABEL[use];
     const points = ceiling.filter(
-      (cl) => cl.roomId === room.id && CEILINGS[cl.kind].watts > 0,
+      (cl) => cl.roomId === room.id && estLuminaire(cl.kind),
     );
     const appliques = fixtures.filter(
       (f) => f.kind === 'applique' && roomOfFixture(f) === room.id,
@@ -1641,13 +1656,15 @@ export function checkElectrical(
       });
       continue;
     }
-    // Un point posé mais que rien n'allume : la moitié du travail.
+    // Un point posé mais que rien n'allume : la moitié du travail. Un détecteur
+    // de présence l'allume, c'est même ce que dit sa fiche.
+    const detecteur = ceiling.some((cl) => cl.roomId === room.id && cl.kind === 'detecteur');
     const commandes = fixtures.filter(
       (f) =>
         roomOfFixture(f) === room.id && COMMANDES_MURALES.includes(f.kind),
     );
     const relies = points.some((p) => (p.commands ?? []).length > 0);
-    if (points.length > 0 && !relies && commandes.length === 0) {
+    if (points.length > 0 && !relies && commandes.length === 0 && !detecteur) {
       out.push({
         code: 'eclairage',
         roomId: room.id,
@@ -1982,6 +1999,13 @@ export interface Circuit {
    * tient alors au nombre de commandes du circuit. Voir `estVaEtVient`.
    */
   vaEtVient?: boolean;
+  /**
+   * LESQUELLES DE SES COMMANDES sont en va-et-vient, et leur rang sur LEUR
+   * point : la première (0) reçoit la phase, les autres renvoient le retour.
+   * Un seul va-et-vient faisait acheter des navettes pour tous les
+   * interrupteurs du circuit. Absent tant que rien n'est en va-et-vient.
+   */
+  rangsVaEtVient?: Record<string, number>;
   note?: string;
   /**
    * Métré de câble (m), quand la géométrie est connue : c'est la seule
@@ -2143,7 +2167,21 @@ export function planCircuits(
     });
   }
 
-  const socles = fixtures.filter((f) => socketsOf(f.kind) > 0);
+  /*
+    UNE PRISE COMMANDÉE EST UN POINT LUMINEUX : on y branche une lampe, et son
+    fil vient de l'interrupteur, sur le 16 A de l'éclairage. Laissée au circuit
+    des prises, elle mêlait deux disjoncteurs dans le même boîtier. L'interrupteur
+    général n'en fait pas une : il coupe, il ne commande pas.
+  */
+  const commandees = fixtures.filter(
+    (f) =>
+      seCommande(f.kind) &&
+      socketsOf(f.kind) > 0 &&
+      (f.commands ?? []).some((cid) =>
+        fixtures.some((x) => x.id === cid && x.kind !== 'interGeneral' && COMMANDES_MURALES.includes(x.kind)),
+      ),
+  );
+  const socles = fixtures.filter((f) => socketsOf(f.kind) > 0 && !commandees.includes(f));
   const cuisine = socles.filter(isKitchen);
   const ailleurs = socles.filter((f) => !isKitchen(f));
   chunkByLoad(cuisine, MAX_SOCLES_CUISINE, (f) => socketsOf(f.kind)).forEach((lot, i) =>
@@ -2180,7 +2218,7 @@ export function planCircuits(
    * des commandes — et à ne dessiner aucune gaine jusqu'à elles.
    */
   const commandes = fixtures.filter((f) => COMMANDES_MURALES.includes(f.kind));
-  const lumieres = fixtures.filter((f) => f.kind === 'applique');
+  const lumieres = [...fixtures.filter((f) => f.kind === 'applique'), ...commandees];
   /**
    * LES POINTS DU PLAFOND COMPTENT AUSSI.
    *
@@ -2189,7 +2227,14 @@ export function planCircuits(
    * fumée ou une bouche de VMC, non — le premier a sa propre pile, la
    * seconde ne consomme rien.
    */
-  const plafonniers = ceiling.filter((c) => CEILINGS[c.kind].watts > 0);
+  const plafonniers = ceiling.filter((c) => estLuminaire(c.kind));
+  /*
+    LE DÉTECTEUR DE PRÉSENCE EST UNE COMMANDE : câblé sur ce circuit, avec les
+    lampes de sa pièce, sans compter parmi les huit points. La caméra, elle,
+    n'y est pas : PoE ou 12 V, elle ne se branche pas sur l'éclairage en 230 V
+    (`alimentationsAPrevoir` la rappelle).
+  */
+  const detecteurs = ceiling.filter((c) => c.kind === 'detecteur');
   /*
     UNE COMMANDE ET SES POINTS NE SE SÉPARENT JAMAIS — revue « Karim » : les
     commandes et les points se répartissaient chacun de leur côté, puis
@@ -2211,6 +2256,7 @@ export function planCircuits(
     ...commandes.filter((f) => f.kind !== 'interGeneral').map((f) => ({ id: f.id, mural: f, piece: nomDe(f), point: false })),
     ...lumieres.map((f) => ({ id: f.id, mural: f, piece: nomDe(f), point: true })),
     ...plafonniers.map((h) => ({ id: h.id, haut: h, piece: suffixe.get(h.roomId) ?? '', point: true })),
+    ...detecteurs.map((h) => ({ id: h.id, haut: h, piece: suffixe.get(h.roomId) ?? '', point: false })),
   ];
   const parent = new Map(elements.map((e) => [e.id, e.id]));
   const racine = (id: string): string => {
@@ -2228,6 +2274,9 @@ export function planCircuits(
   for (const e of elements) {
     const liens = e.haut?.commands ?? e.mural?.commands ?? [];
     for (const cid of liens) unir(e.id, cid);
+  }
+  for (const d of detecteurs) {
+    for (const p of plafonniers) if (p.roomId === d.roomId) unir(p.id, d.id);
   }
   // Ce qui n'est relié à rien reste avec sa pièce.
   const seulParPiece = new Map<string, string>();
@@ -2335,17 +2384,18 @@ export function planCircuits(
         (193 m de navette pour 4 va-et-vient réels sur 17 commandes), et
         l'interrupteur général en ajoutait une à chaque point.
       */
-      const commandeurs = (p: { id: string; commands?: string[] }) =>
-        new Set(
+      const commandeurs = (p: { id: string; commands?: string[] }) => [
+        ...new Set(
           (p.commands ?? []).filter((cid) => {
             if (cid === p.id) return false;
             const k = fixtures.find((x) => x.id === cid)?.kind;
             // Un poussoir commande un télérupteur : pas de navette (revue « Nadia »).
             return !!k && COMMANDES_MURALES.includes(k) && k !== 'interGeneral' && k !== 'poussoir';
           }),
-        ).size;
+        ),
+      ];
       const pointsIci: { id: string; commands?: string[] }[] = [
-        ...lot.filter((f) => f.kind === 'applique'),
+        ...lot.filter((f) => lumieres.includes(f)),
         ...hauts,
       ];
       const lies = pointsIci.some((p) => (p.commands ?? []).length > 0);
@@ -2356,11 +2406,21 @@ export function planCircuits(
         portait deux interrupteurs (des pièces différentes) ; le devis
         achetait des navettes pour rien. Seul un « va » posé le dit.
       */
-      const vaEtVient = lies || vaDeclare ? vaDeclare || pointsIci.some((p) => commandeurs(p) >= 2) : false;
+      const vaEtVient = lies || vaDeclare ? vaDeclare || pointsIci.some((p) => commandeurs(p).length >= 2) : false;
+      const rangsVaEtVient: Record<string, number> = {};
+      if (vaEtVient) {
+        const noter = (ids: string[]) => ids.forEach((id, k) => (rangsVaEtVient[id] ??= k));
+        for (const p of pointsIci) if (commandeurs(p).length >= 2) noter(commandeurs(p));
+        // Un « va » que rien ne relie encore à un second : par paires, dans l'ordre.
+        lot
+          .filter((f) => f.kind === 'va' && rangsVaEtVient[f.id] === undefined)
+          .forEach((f, k) => (rangsVaEtVient[f.id] = k % 2));
+      }
       add({
         label: `Éclairage ${i + 1}`,
         nature: 'eclairage',
         ...(vaEtVient !== undefined ? { vaEtVient } : {}),
+        ...(vaEtVient ? { rangsVaEtVient } : {}),
         points,
         section: 1.5,
         breaker: 16,

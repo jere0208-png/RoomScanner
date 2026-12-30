@@ -11,8 +11,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { catalogItem } from '../src/geometry/catalogue';
-import { socketsOf } from '../src/geometry/electrical';
+import { buyingList, pullSchedule } from '../src/geometry/conduits';
+import { rjOf, socketsOf } from '../src/geometry/electrical';
 import { appartementExemple } from '../src/data/exemple';
+import { chargeEnPosant, diagnosticExistant, type DepartExistant } from '../src/geometry/existant';
 import { circuitsDesAppareils } from '../src/geometry/fichePiece';
 import { filtrerAuNiveau, roomParts } from '../src/geometry/floorplan';
 import { constatsDuLogement, listeDuLogement, placerAuxNiveaux } from '../src/geometry/listedulogement';
@@ -21,10 +23,12 @@ import {
   exigencesDeLaPiece,
   fixturePlacement,
   logementEntier,
+  planCircuits,
   plansDeTravailParMur,
   roomInputsOf,
   wallToRooms,
 } from '../src/geometry/nfc15100';
+import { multiWire, schemaRows } from '../src/geometry/schema';
 import { ancrerElec } from '../src/geometry/viseur';
 import { useScanStore } from '../src/store/scanStore';
 
@@ -289,5 +293,233 @@ describe('La cuisine ouverte garde ses six socles, en plus de ceux du séjour', 
       for (const b of bas)
         if (a !== b && a.wallId === b.wallId) expect(Math.abs(a.along - b.along)).toBeGreaterThan(0.29);
     expect(normesAuto()).toBe(0);
+  });
+});
+
+describe('Une caméra n’éclaire pas, un détecteur de présence commande', () => {
+  const chambre = () => {
+    neuf();
+    const r = piece('Chambre', 0, 0, 4, 3);
+    porte(r, 's');
+    return r;
+  };
+  const eclairage = () => circuits().filter((c) => c.nature === 'eclairage');
+
+  it.each(['camera', 'detecteur', 'vmc', 'daaf'] as const)('%s : la chambre reste sans point lumineux', (kind) => {
+    const r = chambre();
+    st().addCeiling(kind, r, { x: 2, z: 1.5 });
+    expect(alertes()).toContain('Chambre : aucun point lumineux');
+    normesAuto();
+    expect(alertes()).not.toContain('Chambre : aucun point lumineux');
+    // Et pas l'un sur l'autre au centre de la pièce.
+    const lampe = st().ceiling.find((c) => c.kind === 'dcl')!;
+    const autre = st().ceiling.find((c) => c.kind === kind)!;
+    expect(Math.hypot(lampe.at.x - autre.at.x, lampe.at.z - autre.at.z)).toBeGreaterThan(0.4);
+    expect(normesAuto()).toBe(0);
+  });
+
+  it('la caméra n’est pas sur le circuit 230 V de l’éclairage, et le contrôle la rappelle', () => {
+    const r = chambre();
+    st().addCeiling('dcl', r, { x: 2, z: 1.5 });
+    const cam = st().addCeiling('camera', r, { x: 1, z: 1 });
+    expect(circuits().flatMap((c) => c.ceilingIds ?? [])).not.toContain(cam);
+    expect(eclairage().map((c) => c.points)).toEqual([1]);
+    expect(constats().map((i) => i.message)).toContain('Caméra : alimentation non comptée, à prévoir');
+  });
+
+  it('le détecteur vaut interrupteur : câblé avec sa lampe, sans compter dans les huit points', () => {
+    const r = chambre();
+    const lampe = st().addCeiling('dcl', r, { x: 2, z: 1.5 });
+    const det = st().addCeiling('detecteur', r, { x: 1, z: 1 });
+    expect(constats().map((i) => i.message)).not.toContain('Chambre : point lumineux sans commande');
+    expect(eclairage()).toHaveLength(1);
+    expect(eclairage()[0].points).toBe(1);
+    expect([...eclairage()[0].ceilingIds!].sort()).toEqual([lampe, det].sort());
+    normesAuto();
+    expect(st().fixtures.some((f) => f.kind === 'inter')).toBe(false);
+  });
+});
+
+describe('Les prises RJ45, une par pièce et pas une de plus', () => {
+  const rj = (nom: string) => enPlace().filter((f) => f.piece === nom).reduce((n, f) => n + rjOf(f.kind), 0);
+  /** Un séjour en bas, deux chambres au-dessus, au même endroit. */
+  const maison = () => {
+    neuf();
+    porte(piece('Séjour', 0, 0, 7, 4), 's');
+    st().allerAuNiveau(1);
+    porte(piece('Chambre 1', 0, 0, 3.5, 4), 's');
+    porte(piece('Chambre 2', 3.5, 0, 7, 4), 's');
+  };
+
+  it.each([[[0, 1]], [[1, 0]]])('maison à étage, « Normes auto » dans l’ordre %s', (ordre) => {
+    maison();
+    for (const n of ordre) normesAuto(n);
+    expect([rj('Séjour'), rj('Chambre 1'), rj('Chambre 2')]).toEqual([1, 1, 1]);
+    expect(alertes()).toEqual([]);
+    expect(normesAuto(0) + normesAuto(1)).toBe(0);
+  });
+
+  it('un studio garde ses deux prises, et le bouton pour les poser', () => {
+    neuf();
+    porte(piece('Séjour', 0, 0, 5, 4), 's');
+    normesAuto();
+    expect(rj('Séjour')).toBe(2);
+  });
+
+  it('l’exemple a les siennes sous des plaques combinées : aucune à ajouter', () => {
+    neuf();
+    useScanStore.setState(appartementExemple() as never);
+    const total = () => st().fixtures.reduce((n, f) => n + rjOf(f.kind), 0);
+    const avant = total();
+    normesAuto();
+    expect(total()).toBe(avant);
+  });
+});
+
+describe('Un va-et-vient ne met pas tout son circuit en navettes', () => {
+  const mural = (i: string, kind: string) => ({ id: i, kind, wallId: 'w', along: 1, height: 1.1, side: 1 }) as never;
+  const dcl = (i: string, commands: string[]) => ({ id: i, kind: 'dcl', roomId: 'p', at: { x: 0, z: 0 }, commands }) as never;
+  /** Mètres de fil par rôle, chaque départ mesurant 10 m. */
+  const fil = (fixtures: never[], plafond: never[]) => {
+    const liste = planCircuits(fixtures, () => 'p', () => false, () => 'Pièce', plafond);
+    const metre = new Map(
+      liste.map((c) => {
+        const troncons = [
+          ...c.fixtureIds.map((i) => ({ id: i, conduit: 10, cable: 10, role: 'commande' as const })),
+          ...(c.ceilingIds ?? []).map((i) => ({ id: i, conduit: 10, cable: 10, role: 'lumiere' as const })),
+        ];
+        return [c.id, { conduit: 10 * troncons.length, cable: 10 * troncons.length, runs: troncons.length, troncons }];
+      }),
+    );
+    const achats = buyingList(pullSchedule(liste, metre, undefined, fixtures), fixtures, plafond);
+    const m = (role: string) => Number(/^(\d+) m/.exec(achats.find((l) => l.code === `fil-1.5-${role}`)?.note ?? '0 m')?.[1]);
+    return { phase: m('phase'), navette: m('navette'), retour: m('retour') };
+  };
+
+  it('quatre interrupteurs simples et un va-et-vient : navettes aux deux seules commandes du va-et-vient', () => {
+    const inters = ['i1', 'i2', 'i3', 'i4'];
+    const f = [...inters.map((i) => mural(i, 'inter')), mural('v1', 'va'), mural('v2', 'va')];
+    const c = [...inters.map((i) => dcl(`d-${i}`, [i])), dcl('d-va', ['v1', 'v2'])];
+    // Phase : quatre simples + la première du va-et-vient. Retour : quatre
+    // simples + la seconde, et les cinq lampes.
+    expect(fil(f, c)).toEqual({ phase: 50, navette: 40, retour: 100 });
+  });
+
+  it('deux va-et-vient : la phase monte à la première commande de CHACUN', () => {
+    const f = ['a1', 'a2', 'b1', 'b2'].map((i) => mural(i, 'va'));
+    expect(fil(f, [dcl('da', ['a1', 'a2']), dcl('db', ['b1', 'b2'])])).toEqual({ phase: 20, navette: 80, retour: 40 });
+  });
+
+  it('deux interrupteurs reliés au même point font un va-et-vient, sans toucher au voisin', () => {
+    const f = ['x', 'y', 'z'].map((i) => mural(i, 'inter'));
+    expect(fil(f, [dcl('d1', ['x', 'y']), dcl('d2', ['z'])])).toEqual({ phase: 20, navette: 40, retour: 40 });
+  });
+});
+
+describe('La prise commandée est un point lumineux', () => {
+  /** Un salon : une prise simple, une prise commandée par `it`, un plafonnier et son interrupteur. */
+  const salon = () => {
+    neuf();
+    const r = piece('Séjour', 0, 0, 5, 4);
+    porte(r, 's');
+    const o = mur(r, 'o').id;
+    st().addFixture('tableau', mur(r, 'e').id, 1);
+    const libre = st().addFixture('prise', o, 0.6)!;
+    const com = st().addFixture('prise', o, 1.4)!;
+    const itPrise = st().addFixture('inter', o, 2.2)!;
+    const itLampe = st().addFixture('inter', o, 3)!;
+    const lampe = st().addCeiling('dcl', r, { x: 2, z: 1.5 })!;
+    st().toggleCeilingCommand(lampe, itLampe);
+    return { r, o, libre, com, itPrise };
+  };
+  const documents = () => {
+    const s = st();
+    const l = listeDuLogement(s.walls, s.rooms, s.fixtures, s.ceiling, s.openings, s.objects);
+    return { ...l, unifilaire: schemaRows(l.liste.circuits, [], s.fixtures, s.ceiling) };
+  };
+  const de = (i: string) => circuits().filter((c) => c.fixtureIds.includes(i));
+
+  it('reliée, elle passe au circuit de son interrupteur, comptée une fois ; déliée, elle revient', () => {
+    const { libre, com, itPrise } = salon();
+    const avant = circuits();
+    expect(st().lierElements(com, itPrise)).toBe(true);
+    expect(de(com)).toHaveLength(1);
+    expect(de(com)[0]).toMatchObject({ nature: 'eclairage', breaker: 16, points: 2 });
+    expect(de(com)[0].fixtureIds).toContain(itPrise);
+    expect(de(libre)[0]).toMatchObject({ nature: 'prises', points: 1 });
+    // L'interrupteur supprimé : plus rien ne la commande.
+    st().removeFixture(itPrise);
+    expect(de(com)[0].nature).toBe('prises');
+    expect(avant.find((c) => c.fixtureIds.includes(com))!.nature).toBe('prises');
+  });
+
+  it('l’unifilaire, les fils et la gaine suivent', () => {
+    const { com, itPrise } = salon();
+    st().lierElements(com, itPrise);
+    const { liste, pull, unifilaire } = documents();
+    const c = liste.circuits.find((x) => x.fixtureIds.includes(com))!;
+    expect(unifilaire.find((l) => l.circuitId === c.id)!.points).toContain('1 × prise 16 A commandée');
+    // Neutre, terre et retour : la phase reste à l'interrupteur, et la gaine
+    // vient du tableau, pas de la prise voisine.
+    const t = pull.find((p) => p.circuitId === c.id)!.troncons.find((x) => x.id === com)!;
+    expect(t.role).toBe('lumiere');
+    const blocs = multiWire(c, st().fixtures, 'C1').runs;
+    expect(blocs.map((b) => b.titre)).toEqual(['Vers la commande', 'Vers le point lumineux']);
+  });
+
+  it('deux prises voisines commandées par deux interrupteurs ne se pontent pas', () => {
+    const { com, itPrise, o } = salon();
+    const com2 = st().addFixture('prise', o, 1.7)!;
+    const it2 = st().addFixture('inter', o, 2.5)!;
+    st().lierElements(com, itPrise);
+    st().lierElements(com2, it2);
+    const t = documents().pull.flatMap((p) => p.troncons).filter((x) => [com, com2].includes(x.id));
+    expect(t.every((x) => x.conduit > 2)).toBe(true);
+  });
+
+  it('l’interrupteur général ne fait pas d’une prise un point lumineux', () => {
+    const { com, o } = salon();
+    const ig = st().addFixture('interGeneral', o, 2.6)!;
+    useScanStore.setState({ fixtures: st().fixtures.map((f) => (f.id === com ? { ...f, commands: [ig] } : f)) });
+    expect(de(com)[0].nature).toBe('prises');
+  });
+});
+
+describe('Au tableau existant, un contacteur ou un télérupteur n’est pas un circuit', () => {
+  const tableau = (n: number): DepartExistant[] => [
+    { id: 'ag', organe: 'agcp', calibre: 45 },
+    { id: 'id', organe: 'differentiel', calibre: 40, sensibilite: 30, typeDiff: 'A' },
+    ...Array.from({ length: n }, (_, k) => ({
+      id: `d${k}`, organe: 'disjoncteur' as const, calibre: 16, usage: `Prises ${k}`, sousDifferentiel: 'id',
+    })),
+    { id: 'ct', organe: 'contacteur', calibre: 25, usage: 'Chauffe-eau', sousDifferentiel: 'id' },
+    { id: 'tl', organe: 'telerupteur', calibre: 16, sousDifferentiel: 'id' },
+  ];
+  const charge = (n: number) => diagnosticExistant(tableau(n)).find((c) => c.id === 'charge-id')?.titre;
+
+  it('huit disjoncteurs et leurs auxiliaires : rien à redire ; neuf : neuf circuits', () => {
+    expect(charge(8)).toBeUndefined();
+    expect(charge(9)).toBe('9 circuits sous un même différentiel (huit au plus)');
+  });
+
+  it('poser un télérupteur au bout de huit circuits ne dit pas « neuf circuits »', () => {
+    const t = tableau(8).slice(0, -1);
+    const place = { rangees: 1, parRangee: 18 };
+    expect(chargeEnPosant(t, place, { organe: 'telerupteur', calibre: 16 })?.circuits).toBe(8);
+    expect(chargeEnPosant(t, place, { organe: 'disjoncteur', calibre: 16 })?.circuits).toBe(9);
+  });
+});
+
+describe('La boîte de la prise 32 A', () => {
+  const f = (i: string, kind: string) => ({ id: i, kind, wallId: 'w', along: 1, height: 0.25, side: 1 }) as never;
+  const boites = (l: never[]) =>
+    buyingList([], l).filter((x) => x.code?.startsWith('boite-encastrement')).map((x) => [x.label, x.quantity]);
+
+  it('elle a sa boîte Ø 85, les autres gardent leur Ø 67', () => {
+    expect(boites([f('a', 'prise'), f('b', 'inter'), f('c', 'prise32')])).toEqual([
+      ['Boîte d’encastrement Ø 67 mm', 2],
+      ['Boîte d’encastrement Ø 85 mm', 1],
+    ]);
+    expect(boites([f('a', 'prise')])).toEqual([['Boîte d’encastrement Ø 67 mm', 1]]);
   });
 });
