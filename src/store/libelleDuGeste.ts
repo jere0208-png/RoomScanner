@@ -58,6 +58,7 @@ const LIBELLES: Record<string, string> = {
   battant: 'sens d’ouverture',
   allege: 'hauteur d’allège',
   coffre: 'coffre du volet',
+  volet: 'volets',
   teintePorte: 'teinte des portes',
   // Meubles.
   addObject: 'ajout du meuble',

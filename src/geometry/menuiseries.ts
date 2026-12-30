@@ -16,6 +16,7 @@
 import { estTraversante, murPorteurDe, roomParts, segLength, solDesMurs, type WallSeg } from './floorplan';
 import { ficheDe, modeleDe } from './modelesOuvertures';
 import { baiesDeLaPiece } from './mursnets';
+import { NOM_DU_VOLET, voletDe } from './volets';
 
 export interface LigneMenuiserie {
   /** L'identifiant de la baie : le plan y pose le repère. */
@@ -24,6 +25,8 @@ export interface LigneMenuiserie {
   /** La pièce, ou les deux pièces qu'elle relie. */
   pieces: string;
   type: string;
+  /** Son type dit aussi ses volets. */
+  volet?: true;
   /** Largeur de la baie (m). */
   largeur: number;
   /** Hauteur de passage ou de jour (m). */
@@ -86,13 +89,15 @@ export function carnetDesMenuiseries(
     const sol = porteur === o.yCenter - o.height / 2 ? solDesMurs(walls) : porteur;
     const allege = o.type === 'window' ? Math.max(0, o.yCenter - o.height / 2 - sol) : null;
     const sorte = typeDeMenuiserie(o, sol);
+    const volet = voletDe(o, sol);
     return {
       id: o.id,
       repere: `${lettre}${compte[lettre]}`,
       pieces: (piecesDe.get(o.id) ?? ['—']).join(' / '),
       // Une porte qui ne donne que sur une pièce (et pas un placard) ouvre
       // sur le dehors ou le palier : c'est la porte d'entrée.
-      type: sorte === 'Porte' && (piecesDe.get(o.id)?.length ?? 0) === 1 ? 'Porte d’entrée' : sorte,
+      type: sorte === 'Porte' && (piecesDe.get(o.id)?.length ?? 0) === 1 ? 'Porte d’entrée' : volet ? `${sorte}, ${NOM_DU_VOLET[volet]}` : sorte,
+      ...(volet ? { volet: true as const } : {}),
       largeur: segLength(o),
       hauteur: o.height,
       // Une porte-fenêtre n'a pas d'allège à dire.

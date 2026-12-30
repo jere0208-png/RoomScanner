@@ -78,6 +78,7 @@ import {
   murPorteurDe,
 } from '../geometry/floorplan';
 import type { TraceGaine } from '../geometry/routing';
+import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { bat, ficheDe, modeleDe, traitsCoulissants } from '../geometry/modelesOuvertures';
@@ -2512,6 +2513,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     () => pocheDesMurs(mursPoses, openings, rooms),
     [mursPoses, openings, rooms],
   );
+  const volets = useMemo(() => new Map(posesDesVolets(mursPoses, openings, rooms).map((p) => [p.id, traitsDuVolet(p)])), [mursPoses, openings, rooms]);
   const baieDuPoche = useMemo(() => new Map(poche.baies.map((b) => [b.id, b])), [poche]);
   /*
     LA NATURE DES MURS, PAR-DESSUS LE POCHÉ — relevé du patron, plan
@@ -5099,6 +5101,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ) : null,
                   )}
+                {/* Ses volets, ouverts : les battants contre la façade, ou le tablier roulé en tireté. */}
+                {volets.get(o.id)?.map((t, i) => (
+                  <Path
+                    key={`volet${i}`}
+                    testID={`volet-${o.id}`}
+                    d={t.pts.map((p, k) => `${k ? 'L' : 'M'} ${mTraits.toPx(p).x} ${mTraits.toPx(p).y}`).join(' ')}
+                    fill="none"
+                    stroke={choisie ? c.blue : bleuFenetre(c)}
+                    strokeWidth={1}
+                    strokeDasharray={t.tirete ? '4,3' : undefined}
+                  />
+                ))}
                 {/* Le vitrage : deux traits serrés au cœur du mur. */}
                 {o.type === 'window' && !coulissants &&
                   [0.015, -0.015].map((d, i) => {
@@ -5211,7 +5225,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    openings, baieDuPoche, mTraits, colorOpenings, c, selectedOpeningId, partOf, pivots,
+    openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, pivots,
     portesBloquees, bloqueesEnVol, editable, onSelectOpening,
   ]);
 

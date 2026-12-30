@@ -207,6 +207,7 @@ import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
+import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
@@ -4113,6 +4114,8 @@ export interface ScanState {
    * en décide autrement.
    */
   toggleCoffre: (id: string, hauteur?: number) => void;
+  /** Les volets de ces fenêtres (voir `volets`) ; `null` les retire. Un seul geste annulable. */
+  setVolet: (ids: string[], genre: GenreDeVolet | null) => void;
   /** Pose ou retire le détecteur d'ouverture d'une menuiserie (alarme). */
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
@@ -12479,6 +12482,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
+    setVolet: (ids, genre) => {
+      const vises = new Set(ids);
+      pushHistory('volet');
+      set({
+        openings: get().openings.map((o) => {
+          if (!vises.has(o.id)) return o;
+          const neuf = { ...o };
+          delete neuf.volet;
+          return genre ? { ...neuf, volet: genre } : neuf;
+        }),
+        dirty: true,
+      });
+    },
+
     toggleCoffre: (id, hauteur) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
@@ -12775,6 +12792,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 placard: undefined,
                 // Un modèle de porte ne survit pas à une fenêtre.
                 modele: undefined,
+                // Une porte n'a pas de volets.
+                ...(type !== 'window' ? { volet: undefined } : {}),
               }
             : x,
         ),
@@ -12811,6 +12830,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         yCenter: base + height / 2,
       };
+      // Un hublot, une porte n'ont pas de volets : ils s'en vont, au lieu d'attendre cachés.
+      if (neuf.volet && !voletsPossibles(neuf, sol).includes(neuf.volet)) delete neuf.volet;
       set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });
     },
 

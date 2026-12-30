@@ -101,6 +101,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
+import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, hauteurVisible } from '../geometry/gardecorps';
 import { PastilleNature } from '../components/PastilleNature';
 import {
@@ -148,6 +149,7 @@ import {
   niveauDe,
   niveauxPresents,
   murPorteurDe,
+  type WallSeg,
   wallQuadsOf,
   roomExtent,
   hauteurDeLaPiece,
@@ -1899,6 +1901,28 @@ export function ResultScreen() {
     if (autres.length === 0) return;
     astuce('Garde-corps posé.', {
       action: { label: 'Tout le balcon', faire: () => apres.setBordsDuBalcon(autres.map((w) => w.id), true) },
+    });
+  };
+  /** Les fenêtres de son étage qui peuvent avoir un volet : elles donnent dehors. */
+  const fenetresQuiEnPrennent = (o: WallSeg) => {
+    const st = useScanStore.getState();
+    const ici = <T extends { niveau?: number }>(l: T[]) => l.filter((x) => niveauDe(x) === niveauDe(o));
+    return fenetresAVolet(ici(st.walls), ici(st.openings), st.rooms);
+  };
+  /** Un appui : aucun, roulant, battants. L'astuce le dit, et l'étend à toute la façade. */
+  const changerLeVolet = (o: WallSeg) => {
+    const st = useScanStore.getState();
+    const solDe = (x: WallSeg) => murPorteurDe(x, st.walls.filter((w) => niveauDe(w) === niveauDe(x))).sol;
+    const genre = voletSuivant(o, solDe(o));
+    st.setVolet([o.id], genre);
+    haptic('leger');
+    const autres = fenetresQuiEnPrennent(o).filter((x) => x.id !== o.id && voletDe(x, solDe(x)) !== genre && (!genre || voletsPossibles(x, solDe(x)).includes(genre)));
+    const nom = genre ? NOM_DU_VOLET[genre] : 'sans volet';
+    astuce(`${nom[0].toUpperCase()}${nom.slice(1)}`, {
+      icone: 'volets',
+      // Le choix suivant remplace la phrase, et son bouton avec elle.
+      famille: 'volet',
+      ...(autres.length > 0 ? { action: { label: 'Toutes les fenêtres', faire: () => st.setVolet(autres.map((x) => x.id), genre) } } : {}),
     });
   };
   const percerLeMur = (wallId: string, ici?: [number, number]) => {
@@ -7420,7 +7444,9 @@ export function ResultScreen() {
             )} m`}
             note={
               selectedOpening.type === 'window'
-                ? 'fenêtre'
+                ? selectedOpening.volet
+                  ? `fenêtre · ${NOM_DU_VOLET[selectedOpening.volet]}`
+                  : 'fenêtre'
                 : selectedOpening.type === 'door'
                 ? 'porte'
                 : 'baie'
@@ -7585,6 +7611,19 @@ export function ResultScreen() {
                         haptic('leger');
                         astuce(`Porte : ${t.nom}`, { icone: 'colors' });
                       },
+                    },
+                  ]
+                : []),
+              ...(fenetresQuiEnPrennent(selectedOpening).some((o) => o.id === selectedOpening.id)
+                ? [
+                    {
+                      // Chaque appui passe au suivant : aucun, roulant, battants (voir `volets`).
+                      label: 'Volets de la fenêtre',
+                      mot: 'Volet',
+                      icone: SOLAIRES.volets,
+                      sansMot: true,
+                      ghost: !selectedOpening.volet,
+                      onPress: () => changerLeVolet(selectedOpening),
                     },
                   ]
                 : []),

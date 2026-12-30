@@ -7,6 +7,7 @@
  */
 import { facadesEpaisses, maconnerieSeule } from './poche';
 import { boutsDuGardeCorps } from './natureMurs';
+import { groupesDesVolets, piecesDuVolet, posesDesVolets, TEINTE_DU_VOLET } from './volets';
 import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE, piecesDuGardeCorps, TEINTE_GARDE_CORPS } from './gardecorps';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
@@ -1878,7 +1879,7 @@ export interface Scene {
    * meubles (voir `appareils3d`).
    */
   appareils?: PoseDAppareil[];
-  /** Les garde-corps, fabriqués et posés, prêts pour la carte graphique (voir `gardecorps`). */
+  /** Les garde-corps et les volets, fabriqués et posés, prêts pour la carte graphique. */
   ouvrages?: GroupeLocal[];
 }
 
@@ -2830,6 +2831,22 @@ export function buildScene(
         fill: TEINTE_GARDE_CORPS,
         stroke: null,
         wallId: w.id,
+        enVolume: true,
+      });
+    }
+  }
+
+  // LES VOLETS, de même : leur face pour le canevas, leur volume pour la carte graphique.
+  const volets = posesDesVolets(walls, openings, opts.rooms, quads);
+  for (const p of volets) {
+    for (const { origine: o, u, n, boite: [x0, x1, y0, y1, , z1] } of piecesDuVolet(p)) {
+      const coin = (x: number, y: number) => ({ x: o.x + u.x * x + n.x * z1, y, z: o.z + u.z * x + n.z * z1 });
+      faces.push({
+        pts: [coin(x0, y0), coin(x1, y0), coin(x1, y1), coin(x0, y1)],
+        fill: TEINTE_DU_VOLET,
+        stroke: null,
+        wallId: p.murId,
+        menuiserie: true,
         enVolume: true,
       });
     }
@@ -4643,7 +4660,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: groupesDesGardeCorps(walls) };
+  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
 }
 
 /**

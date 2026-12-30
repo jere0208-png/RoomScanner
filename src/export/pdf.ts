@@ -26,6 +26,7 @@ import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
 import { bat, estRond, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
+import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
 import { dansLeBati, pocheDesMurs, porteurDe, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cotesExterieurs } from '../geometry/cibleMur';
@@ -3305,6 +3306,10 @@ function planPage(
         }
       }
     }
+    // Les volets : battants ouverts contre la façade, ou le tablier roulé en tireté.
+    for (const p of posesDesVolets(walls, openings, ctx.rooms)) {
+      for (const t of traitsDuVolet(p)) traitsMenuiserie.push({ pts: t.pts.map(px), w: 0.5, c: BLEU_FENETRE, tirete: t.tirete });
+    }
     for (const t of traitsMenuiserie) encre.trait(t.pts, Math.max(0.8, t.w));
     // Les gaines, en faisceau : elles passent sous les mots comme le reste.
     const gainesDuPlan =
@@ -5803,7 +5808,11 @@ function menuiseriesPage(
   const lignes = carnetDesMenuiseries(ctx.walls, ctx.openings, ctx.rooms, ctx.roomNames);
   const x0 = FRAME.x + 24;
   const w = FRAME.w - 48;
-  const cols = [0, 0.1, 0.42, 0.66, 0.84].map((f) => x0 + f * w);
+  // Une fenêtre dit aussi ses volets : le type prend la place qui reste devant les cotes, et se serre au besoin.
+  const avecVolets = lignes.some((l) => l.volet);
+  const cols = [0, 0.1, avecVolets ? 0.38 : 0.42, 0.66, 0.84].map((f) => x0 + f * w);
+  const placeDuType = avecVolets ? cols[4] - 8 - largeurDuTexte('0,00 × 0,00', 9.5, false) - 10 - cols[2] : cols[3] - cols[2] - 6;
+  const corpsDuType = (t: string) => (avecVolets ? Math.max(7.5, Math.min(9.5, (9.5 * (placeDuType - 2)) / largeurDuTexte(t, 9.5, false))) : 9.5);
   const heads = ['Repère', 'Pièce', 'Type', 'L × H (m)', 'Allège (m)'];
   let y = TETE - 22;
   const titre = avecNiveau(tranche.page > 1 ? 'Menuiseries, suite' : 'Menuiseries', ctx);
@@ -5825,7 +5834,7 @@ function menuiseriesPage(
     const cells = [
       l.repere,
       l.pieces,
-      fitText(l.type, 9.5, cols[3] - cols[2] - 6),
+      fitText(l.type, corpsDuType(l.type), placeDuType),
       `${frLen(l.largeur)} × ${frLen(l.hauteur)}`,
       l.allege === null ? '—' : frLen(l.allege),
     ];
@@ -5834,7 +5843,7 @@ function menuiseriesPage(
         ecrireNomDePiece(d, cells[i], xDe(i), y, cols[2] - cols[1] - 6, { corps: 9.5, gras: false, encre: '#2A3340' });
         continue;
       }
-      d.text(cells[i], xDe(i), y, i === 0 ? 10 : 9.5, i === 0 ? INK : '#2A3340', {
+      d.text(cells[i], xDe(i), y, i === 0 ? 10 : i === 2 ? corpsDuType(l.type) : 9.5, i === 0 ? INK : '#2A3340', {
         align: aDroite(i) ? 'right' : 'left',
         bold: i === 0,
       });

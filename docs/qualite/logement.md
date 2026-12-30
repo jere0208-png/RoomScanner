@@ -12,7 +12,7 @@ Les autres agents l'ouvrent pour une seule question : « que verrait-on ici, che
 - Fenêtres, dormant, vantaux, crémone ; hublot, porte-fenêtre, baie : **présent**.
 - Tablette de fenêtre, côté pièce : **écarté**. La fenêtre est posée au nu intérieur, il n'y a pas de place pour elle.
 - Coffre de volet roulant : **présent** s'il a été mesuré. Sinon **écarté** : la moitié des logements n'en a pas.
-- Volets, grilles, moustiquaires : **manque**. Rien ne dit lesquels ; à proposer comme un choix de la fenêtre.
+- Volets : **présent**, fenêtre par fenêtre. Pastille « Volet » de la fenêtre choisie : aucun, roulant, battants ; « Toutes les fenêtres » en un appui. Ouverts, vus du dehors et à travers la vitre ; au plan, au PDF, au carnet des menuiseries et au DXF. Rien sur une fenêtre entre deux pièces ni un hublot ; une baie coulissante ne prend que le roulant. Volets coulissants : **manque**.
 - Appui de fenêtre, dehors : **manque**. Vrai presque partout, visible seulement quand la 3D est couchée.
 - Poutre, caisson, coffrage : **catalogue** (outil « Caisson »).
 - Corniche, moulures, rosace : **écarté**. L'ancien seulement ; deviner serait inventer.

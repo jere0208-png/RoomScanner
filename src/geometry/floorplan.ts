@@ -139,6 +139,8 @@ export interface WallSeg {
    * se désynchroniser.
    */
   coffre?: number;
+  /** SES VOLETS, quand on les a choisis (voir `volets`). Absent : elle n'en a pas. */
+  volet?: 'roulant' | 'battant';
   /**
    * UN DÉTECTEUR D'OUVERTURE SUR CETTE MENUISERIE — le contact d'alarme que
    * le plan d'architecte écrit en bleu dans la baie (« détecteur

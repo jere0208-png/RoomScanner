@@ -22,6 +22,7 @@
  * qu'une fois le mobilier commandé.
  */
 import { dansLeBati, pocheDesMurs } from '../geometry/poche';
+import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { contourDuQuad, seDistingue, tracesDesGardeCorps, type NatureMur } from '../geometry/natureMurs';
 import {
   arcDuBattant,
@@ -81,6 +82,7 @@ export const DXF_CALQUES: CalqueDxf[] = [
   */
   { nom: 'ECHOPLAN-PORTES', couleur: 5 },
   { nom: 'ECHOPLAN-FENETRES', couleur: 4 },
+  { nom: 'ECHOPLAN-VOLETS', couleur: 9 },
   /*
     UN CALQUE PAR NATURE DE MUR (voir `natureMurs`) : le contour de chaque
     cloison, doublage, mur à démolir ou à créer, par-dessus la maçonnerie —
@@ -389,6 +391,9 @@ export function buildDxf(plan: PlanPourDxf): string {
   // le parcours des faces du logement à chaque menuiserie.
   const decoupage = roomParts(plan.walls, plan.rooms);
   const baies = new Map(poche.baies.map((x) => [x.id, x]));
+  for (const p of posesDesVolets(plan.walls, plan.openings, plan.rooms)) {
+    for (const t of traitsDuVolet(p)) out += polyligne('ECHOPLAN-VOLETS', t.pts, false);
+  }
   for (const o of plan.openings) {
     const baie = baies.get(o.id);
     const coulissants = baie ? traitsCoulissants(o, baie, coteDuPanneau(o, decoupage)) : null;
