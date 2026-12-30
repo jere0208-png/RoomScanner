@@ -14,7 +14,8 @@ import { themedStyles, useTheme, type Palette } from '../theme';
 import { consigneDuMur } from '../geometry/murDouteux';
 import { useScanStore } from '../store/scanStore';
 import { useRoomScan } from '../native/useRoomScan';
-import { CloseCross } from '../components/CloseCross';
+import { BoutonRond } from '../components/BoutonRond';
+import { CroixFermer } from '../components/CroixFermer';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { CompteurVivant } from '../components/CompteurVivant';
@@ -365,28 +366,22 @@ export function ScanScreen() {
         qui peut être frôlé.
       */}
       {!processing && (
-        <TouchableOpacity
+        <CroixFermer
+          lieu="image"
+          nom="Arrêter le scan"
           style={[styles.cancelButton, { top: haut }]}
-          // 40 pt de bouton, 52 de toucher (revue « Bernard »).
-          hitSlop={6}
-          accessibilityLabel="Arrêter le scan"
-          onPress={abandonner}>
-          <CloseCross size={20} color={c.scanInk} weight={3} />
-        </TouchableOpacity>
+          onFermer={abandonner}
+        />
       )}
 
-      {/* Torche : rond façon bouton de thème, avec un éclair. */}
-      <TouchableOpacity
-        style={[
-          styles.torchButton,
-          { top: haut },
-          torch && styles.torchButtonOn,
-          processing && styles.cacheEnAssemblage,
-        ]}
-        accessibilityLabel={torch ? 'Éteindre la torche' : 'Allumer la torche'}
-        hitSlop={6}
+      {/* Torche : le même rond que la croix, avec un éclair. */}
+      <BoutonRond
+        lieu="image"
+        allume={torch}
+        style={[styles.torchButton, { top: haut }, processing && styles.cacheEnAssemblage]}
+        nom={torch ? 'Éteindre la torche' : 'Allumer la torche'}
         onPress={toggleTorch}>
-        <Svg width={18} height={18} viewBox="0 0 24 24">
+        <Svg width={24} height={24} viewBox="0 0 24 24">
           <Path
             d="M13 2 L5 13.5 h5 L8 22 l8.5 -11.5 h-5 z"
             stroke={torch ? '#0B0D12' : '#F4F6FA'}
@@ -395,7 +390,7 @@ export function ScanScreen() {
             fill={torch ? '#0B0D12' : 'none'}
           />
         </Svg>
-      </TouchableOpacity>
+      </BoutonRond>
 
       {/* RoomPlan affiche déjà ses propres instructions : pas de doublon. */}
       <View style={[styles.topHud, { top: haut }]} pointerEvents="none">
@@ -708,28 +703,15 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   cancelButton: {
     position: 'absolute',
     top: 58,
-    left: 20,
+    left: 16,
     zIndex: 2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: c.scanPillSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   torchButton: {
     position: 'absolute',
     top: 58,
-    right: 20,
+    right: 16,
     zIndex: 2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: c.scanPillSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  torchButtonOn: { backgroundColor: '#F4F6FA' },
   /* Sous le voile d'assemblage : plus rien à toucher. */
   cacheEnAssemblage: { opacity: 0, zIndex: 0 },
   topHud: {
@@ -811,6 +793,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     height: 54,
     borderRadius: 27,
     backgroundColor: c.scanPill,
+    // Le bord clair de la croix et de la torche (voir `BoutonRond`).
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },

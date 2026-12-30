@@ -950,14 +950,6 @@ const getStyles = themedStyles((c: Palette) =>
       marginBottom: 12,
     },
     enteteTextes: { flex: 1, minWidth: 0 },
-    croix: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: c.surfaceSunken,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     /* Le bloc porte la forme et le fond ; les rangées ne sont que ses
        lignes, séparées d'un cheveu. */
     bloc: {

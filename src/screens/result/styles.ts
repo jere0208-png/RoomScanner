@@ -1272,6 +1272,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   catVoile: { width: '100%' },
   catAide: {
+    // La croix descend jusqu'à cette ligne.
+    paddingRight: 44,
     color: c.inkFaint,
     fontSize: 11.5,
     fontWeight: '600',

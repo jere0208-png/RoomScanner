@@ -13,6 +13,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import fs from 'fs';
 import path from 'path';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
@@ -50,6 +51,30 @@ describe('la croix qui ferme', () => {
   it('est un tracé, jamais un caractère du clavier', () => {
     const fautifs = fichiers(SRC).filter((f) => />\s*[✕×]\s*<\/Text>/.test(fs.readFileSync(f, 'utf8')));
     expect(fautifs.map((f) => path.basename(f))).toEqual([]);
+  });
+
+  /*
+    Relevé du patron : « la croix devrait avoir un encadrement circulaire pour
+    mieux la voir ». Un écran qui dessine la sienne en sort : on l'interdit.
+    Restent nues celles qui RETIRENT quelque chose (un meuble, un mur, une
+    photo) et celles d'une ligne de texte, qui ne ferment aucune fenêtre.
+  */
+  it('vit dans son rond : personne ne dessine la sienne', () => {
+    const permis = ['CroixFermer.tsx', 'CloseCross.tsx', 'AstuceHote.tsx', 'StripBar.tsx', 'SupportSheet.tsx', 'FloorplanEditor.tsx', 'LibraryScreen.tsx'];
+    const fautifs = fichiers(SRC).filter((f) => /<CloseCross/.test(fs.readFileSync(f, 'utf8')) && !permis.includes(path.basename(f)));
+    expect(fautifs.map((f) => path.basename(f))).toEqual([]);
+  });
+
+  it('se voit : 36 points dans une fenêtre, 44 sur une image, et 48 sous le doigt', () => {
+    for (const [lieu, taille] of [['feuille', 36], ['page', 36], ['image', 44]] as const) {
+      const t = poser(<CroixFermer lieu={lieu} onFermer={rien} />);
+      const b = t.root.findAll((n) => n.props.accessibilityLabel === 'Fermer' && typeof n.props.hitSlop === 'number')[0];
+      const st = StyleSheet.flatten(b.props.style);
+      expect([lieu, st.width, st.height]).toEqual([lieu, taille, taille]);
+      expect(st.backgroundColor).toBeTruthy();
+      expect(taille + 2 * b.props.hitSlop).toBeGreaterThanOrEqual(48);
+      act(() => t.unmount());
+    }
   });
 
   it.each([

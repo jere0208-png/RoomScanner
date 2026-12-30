@@ -412,7 +412,7 @@ export function DiagnosticSheet({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingRight: 36 },
+    head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingRight: 48 },
     jauge: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
     jaugeCoeur: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
     jaugeChiffre: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },

@@ -12,7 +12,6 @@ import {
   Easing,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
@@ -25,7 +24,7 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { CEILINGS, CEILING_SYMBOL, type CeilingKind } from '../geometry/ceiling';
-import { CloseCross } from './CloseCross';
+import { CroixFermer } from './CroixFermer';
 
 /**
  * « On attend que vous désigniez un mur. »
@@ -197,12 +196,7 @@ export function EnAttente({
               : 'Touchez un mur'}
         </Text>
       </View>
-      <TouchableOpacity
-        style={styles.attenteClose}
-        onPress={onCancel}
-        accessibilityLabel="Annuler la pose">
-        <CloseCross size={17} color={c.inkSoft} weight={3} />
-      </TouchableOpacity>
+      <CroixFermer nom="Annuler la pose" onFermer={onCancel} />
     </View>
   );
 }
@@ -261,13 +255,5 @@ const getStyles = themedStyles((c: Palette) =>
     attenteTextes: { flex: 1 },
     attenteNom: { color: c.ink, fontSize: 13.5, fontWeight: '600' },
     attenteHint: { color: c.inkFaint, fontSize: 11, marginTop: 1 },
-    attenteClose: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.surfaceSunken,
-  },
   }),
 );

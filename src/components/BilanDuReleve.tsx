@@ -45,6 +45,7 @@ import type { BilanAffiche } from '../store/bilanStore';
 import { haptic } from '../ui/haptic';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { SOLAIRES, type IconeSolaire } from '../ui/solaires';
+import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, type Palette } from '../theme';
 import { GESTES } from '../ui/mots';
 
@@ -437,16 +438,7 @@ export function BilanDuReleveCarte({
                 {pastille}
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Fermer le bilan"
-              hitSlop={10}
-              style={({ pressed }) => [s.fermer, pressed && s.enfonce]}
-              onPress={onFermer}>
-              <Svg width={14} height={14} viewBox="0 0 14 14">
-                <Path d="M2 2 L12 12 M12 2 L2 12" stroke={c.inkSoft} strokeWidth={2.2} strokeLinecap="round" />
-              </Svg>
-            </Pressable>
+            <CroixFermer lieu="page" nom="Fermer le bilan" onFermer={onFermer} />
           </View>
 
           {/* LE HÉROS : le score, la mention, les étoiles. */}
@@ -615,18 +607,6 @@ const creer = (c: Palette) =>
     haut: { height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     pastille: { backgroundColor: c.blueSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
     pastilleTexte: { color: c.blue, fontSize: 12, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
-    fermer: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 2 },
-    },
     heros: {
       borderRadius: 28,
       overflow: 'hidden',

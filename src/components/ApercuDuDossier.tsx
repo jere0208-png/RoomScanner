@@ -43,7 +43,7 @@ import type { FeuilleDuDossier } from '../export/pdf';
 import { light, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
-import { CloseCross } from './CloseCross';
+import { CroixFermer } from './CroixFermer';
 
 /**
  * Les feuilles du dossier sont des A4 DEBOUT — relevé du testeur
@@ -418,9 +418,7 @@ function Visionneuse({
           <Text style={s.voileTitre} numberOfLines={1}>
             {ici + 1} / {sommaire.length} · {sommaire[ici]?.titre ?? ''}
           </Text>
-          <TouchableOpacity accessibilityLabel="Fermer l’aperçu" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onClose}>
-            <CloseCross size={22} color="#FFFFFF" />
-          </TouchableOpacity>
+          <CroixFermer lieu="image" nom="Fermer l’aperçu" onFermer={onClose} />
         </View>
         {ouverture !== null && (
           <FlatList

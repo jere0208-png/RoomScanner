@@ -208,8 +208,8 @@ export function CalquesSheet({
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    // À droite, la place de la croix de la coquille (32 points, plus l'air).
-    tete: { paddingLeft: 4, paddingRight: 44, paddingTop: 2 },
+    // À droite, la place de la croix de la coquille (36 points, plus l'air).
+    tete: { paddingLeft: 4, paddingRight: 48, paddingTop: 2 },
     titre: { color: c.ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 2 },
     corps: { maxHeight: 520, flexGrow: 0, flexShrink: 1 },

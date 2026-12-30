@@ -111,7 +111,7 @@ import { haptic } from '../ui/haptic';
 import { annoncerAccesPhotos, cheminVivant } from '../ui/photos';
 import { CalquePhotoFond, CalquePhotoPoignee } from './CalquePhoto';
 import { SOLAIRES } from '../ui/solaires';
-import { CloseCross } from './CloseCross';
+import { CroixFermer } from './CroixFermer';
 import { AppareilDeFace, DefsAppareils, empriseDeFace } from './AppareilDeFace';
 import { habillerLesTableaux, posesDUnLot, postesDuLot, type PoseDAppareil } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
@@ -1354,14 +1354,7 @@ export function WallElevation({
     <View style={[styles.page, { paddingTop: margesSysteme.top + 6 }]}>
       <View style={styles.entete}>
         {/* La sortie qui ABANDONNE, à gauche ; celle qui GARDE, à droite. */}
-        <TouchableOpacity
-          style={styles.rond}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel="Fermer sans garder"
-          onPress={fermerSansGarder}
-        >
-          <CloseCross size={17} color={c.ink} weight={3} />
-        </TouchableOpacity>
+        <CroixFermer lieu="page" nom="Fermer sans garder" onFermer={fermerSansGarder} />
         <View style={styles.enteteTextes}>
           <Text style={styles.titre} numberOfLines={1}>
             {titreDuMur}
@@ -3039,15 +3032,6 @@ const getStyles = themedStyles((c: Palette) =>
       paddingBottom: 8,
     },
     /** Les ronds de l'en-tête : le même gabarit que la cloche de l'accueil. */
-    rond: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...shadowCard,
-    },
     rondPetit: {
       width: 32,
       height: 32,

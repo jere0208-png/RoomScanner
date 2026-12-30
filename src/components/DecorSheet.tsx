@@ -1121,7 +1121,10 @@ const getStyles = themedStyles((c: Palette) =>
     titres: { flex: 1, minWidth: 0 },
     titre: { color: c.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
+    /* « Partager », « Annuler » et la croix sur une seule ligne, à la hauteur du titre. */
     annuler: {
+      alignSelf: 'flex-start',
+      marginTop: -12,
       flexDirection: 'row',
       gap: 6,
       height: 36,
@@ -1133,6 +1136,8 @@ const getStyles = themedStyles((c: Palette) =>
     },
     annulerMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     partager: {
+      alignSelf: 'flex-start',
+      marginTop: -12,
       width: 36,
       height: 36,
       borderRadius: 18,
