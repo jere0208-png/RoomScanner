@@ -838,7 +838,7 @@ export function Toolbar3D({
       // La pièce isolée n'a de sens qu'à partir de deux pièces.
       vue={pieces.length < 2 ? null : {
         titre: 'Pièce isolée',
-        aide: 'La maquette se réduit à la pièce choisie, en coupe.',
+        aide: 'La maquette se réduit à la pièce choisie.',
         options: [{ cle: '', libelle: 'Tout le logement' }, ...pieces.map((r, i) => ({ cle: r.id, libelle: r.name || `Pièce ${i + 1}` }))],
         actuel: pieceIsolee ?? '',
         onChoix: (cle) => setPieceIsolee(cle || null),
@@ -849,7 +849,7 @@ export function Toolbar3D({
           titre: 'Le logement',
           lignes: [
             { cle: 'sol', icone: 'grille', libelle: 'Sol', aide: 'Le sol de chaque pièce, ses lattes ou son image relevée', actif: showSol, vide: contenu.pieces === 0 ? RIEN.surfaces : null, onBascule: () => setShowSol(!showSol) },
-            { cle: 'murs', icone: 'murs', libelle: 'Murs pleins', aide: 'Éteint, les murs qui vous font face s’effacent', actif: solidWalls, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: toggleSolidWalls },
+            { cle: 'murs', icone: 'murs', libelle: 'Murs pleins', aide: 'Éteint, ceux de devant s’effacent en vue basse', actif: solidWalls, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: toggleSolidWalls },
             { cle: 'arase', icone: 'selection', libelle: 'Haut des murs en noir', aide: 'Comme sur le plan. Éteint, il prend la couleur du mur', actif: hautDesMursNoir, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setHautDesMursNoir(!hautDesMursNoir) },
           ],
         },

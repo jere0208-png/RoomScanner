@@ -1051,11 +1051,32 @@ export function ResultScreen() {
     ox: vuePlanRef.current.ox,
     oy: vuePlanRef.current.oy,
   });
+  /**
+   * ELLE S'INCLINE, ET RIEN NE LE DISAIT — contrôle « compréhension » : posée à
+   * plat sur le plan, la maquette passait pour une photo. Un glissé vers le bas
+   * ne faisait rien, de côté elle tournait à plat. Dit une seule fois.
+   */
+  const direCommentIncliner = () => {
+    const vues = usePremieresFois.getState();
+    if (!vues.estNeuve('incliner')) return;
+    vues.marquer('incliner');
+    astuce('Glissez vers le haut pour incliner la maison.', { icone: 'model' });
+  };
+  /**
+   * DE RETOUR SUR LE PLAN, TOUT LE LOGEMENT REVIENT — même contrôle : une pièce
+   * isolée le restait en silence, et la 3D rouvrait sur elle seule, dans un
+   * coin de l'écran, comme si le logement avait disparu.
+   */
+  const poserSurLePlan = () => {
+    setTab('2d');
+    setIsolee(null);
+  };
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
   const releverLePlan = () => {
     if (passageRef.current === 'attente') {
       if (reduireLesAnimations()) {
         setPassage(null);
+        direCommentIncliner();
         return;
       }
       setPassage('monte');
@@ -1065,7 +1086,10 @@ export function ResultScreen() {
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
-      plusTard(() => setPassage(null), DUREE_DU_PASSAGE.monte + 80);
+      plusTard(() => {
+        setPassage(null);
+        direCommentIncliner();
+      }, DUREE_DU_PASSAGE.monte + 80);
       return;
     }
     if (!attendReleve.current) return;
@@ -1221,7 +1245,7 @@ export function ResultScreen() {
         return;
       }
       const finir = () => {
-        setTab('2d');
+        poserSurLePlan();
         setVue('2d');
         setPassage(null);
         voilePlan.setValue(1);
@@ -1275,7 +1299,7 @@ export function ResultScreen() {
     } else {
       attendReleve.current = false;
       // On rabat d'abord : la maquette redevient le plan, tel qu'on l'avait laissé.
-      allerVers(vueAPlat(), 450, () => setTab('2d'));
+      allerVers(vueAPlat(), 450, poserSurLePlan);
     }
   };
   /*
@@ -3857,7 +3881,7 @@ export function ResultScreen() {
     if (!roomId || !targetPart) return;
     setPrompt({
       title: 'Hauteur sous plafond',
-      subtitle: 'Elle sert au volume, aux vues 3D et au métré.',
+      subtitle: `${rooms.find((r) => r.id === roomId)?.name || 'Cette pièce'} · sert au volume et à la 3D.`,
       value: hauteurDeLaPiece(targetPart).toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,

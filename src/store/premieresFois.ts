@@ -43,6 +43,8 @@ export const PREMIERES = [
   'allumer',
   /** Le premier plan enregistré : le seul moment où l'app doit se réjouir. */
   'planGarde',
+  /** La maquette arrive vue du dessus : rien d'autre ne dit qu'elle s'incline. */
+  'incliner',
 ] as const;
 
 export type PremiereFois = (typeof PREMIERES)[number];

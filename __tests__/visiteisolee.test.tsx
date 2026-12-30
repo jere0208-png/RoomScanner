@@ -118,3 +118,21 @@ it('l’écran du plan donne à la visite la pièce isolée', () => {
   expect(visite()).toBe(bureau);
   act(() => t.unmount());
 });
+
+it('de retour sur le plan, tout le logement revient : la 3D ne rouvre pas sur la seule pièce', () => {
+  poser();
+  let t!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    t = TestRenderer.create(<ResultScreen />);
+  });
+  const aller = (vue: '2D' | '3D') => {
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === vue && typeof n.props.onPress === 'function')[0].props.onPress());
+    for (let k = 0; k < 12; k++) act(() => jest.advanceTimersByTime(200));
+  };
+  aller('3D');
+  act(() => t.root.findByType(Toolbar3D).props.setPieceIsolee(bureau));
+  aller('2D');
+  aller('3D');
+  expect(t.root.findByType(Toolbar3D).props.pieceIsolee).toBeNull();
+  act(() => t.unmount());
+});

@@ -2276,7 +2276,8 @@ export function Iso3DView({
             y: q.sy,
             name: roomNames.get(room.roomId) ?? '',
             area: `${room.surface.exact ? '' : '≈ '}${room.surface.area
-              .toFixed(1)
+              // La même surface que sur le plan, au centième.
+              .toFixed(2)
               .replace('.', ',')} m²`,
           });
         }

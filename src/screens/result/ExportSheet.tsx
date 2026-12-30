@@ -81,7 +81,7 @@ export function ExportSheet({
         cherchait le schéma ailleurs. Le dossier de l'électricien porte, coché
         d'office, le schéma unifilaire et les murs de face où il perce.
       */
-      modeElec ? 'Coté, métré, unifilaire, murs de face.' : 'Coté, métré, vues 3D.',
+      modeElec ? 'Coté, métré, unifilaire, murs de face.' : 'Cotes, surfaces, vues 3D.',
       onPdf,
     ],
     [
