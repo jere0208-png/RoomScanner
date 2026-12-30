@@ -199,7 +199,7 @@ import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
-import { aireSignee, contourCroise, type Accroche } from '../geometry/traceMurs';
+import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
 import {
   deduceRoomKind, deduireLaPiece,
@@ -4647,6 +4647,68 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (savedDepth > history.length) savedDepth--;
     }
   };
+  /**
+   * LA CLOISON DESSINÉE AVANT LE TOUR — juge de « Dessiner » : on trace le
+   * refend, puis le contour par-dessus ses bouts ; les axes du contour passent
+   * une demi-épaisseur dehors, la cloison s'arrêtait donc à 7 cm d'eux, et le
+   * plan disait « 1 pièce ». Ses bouts libres, un peu courts ou un peu longs,
+   * vont jusqu'au mur neuf, et le niveau se redécoupe sous le même « Annuler ».
+   */
+  const raccorderAuTour = (roomId: string, epaisseur: number) => {
+    const st = get();
+    const n = st.niveauCourant;
+    const tour = new Set(st.rooms.find((r) => r.id === roomId)?.wallIds ?? []);
+    const duNiveau = st.walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+    const neufs = duNiveau.filter((w) => tour.has(w.id));
+    const anciens = duNiveau.filter((w) => !tour.has(w.id));
+    const bout = (w: WallSeg, p: Pt, autre: Pt): Pt => {
+      if (anciens.some((o) => o.id !== w.id && pointOnSeg(p, o.a, o.b).dist < 0.05)) return p;
+      const L = Math.hypot(p.x - autre.x, p.z - autre.z);
+      if (L < 1e-6) return p;
+      const u = { x: (p.x - autre.x) / L, z: (p.z - autre.z) / L };
+      const portee = Math.min(JONCTION_DEPART_M + epaisseur / 2, L / 2);
+      let mieux: { q: Pt; d: number } | null = null;
+      for (const m of neufs) {
+        const v = { x: m.b.x - m.a.x, z: m.b.z - m.a.z };
+        const den = u.x * v.z - u.z * v.x;
+        // Il longe la cloison, il ne la barre pas.
+        if (Math.abs(den) < 0.5 * Math.hypot(v.x, v.z)) continue;
+        const t = ((m.a.x - autre.x) * v.z - (m.a.z - autre.z) * v.x) / den;
+        const k = ((m.a.x - autre.x) * u.z - (m.a.z - autre.z) * u.x) / den;
+        const d = Math.abs(t - L);
+        if (k < 0 || k > 1 || d > portee || (mieux && d >= mieux.d)) continue;
+        mieux = { q: { x: autre.x + u.x * t, z: autre.z + u.z * t }, d };
+      }
+      return mieux ? mieux.q : p;
+    };
+    let touches = false;
+    const walls = st.walls.map((w) => {
+      if (!anciens.includes(w)) return w;
+      const a = bout(w, w.a, w.b);
+      const b = bout(w, w.b, w.a);
+      if (a !== w.a || b !== w.b) touches = true;
+      return a === w.a && b === w.b ? w : { ...w, a, b };
+    });
+    if (!touches) return;
+    set({
+      walls,
+      fixtures: surLesMorceaux(st.walls, walls, st.fixtures, reprojectFixtures),
+      photos: surLesMorceaux(st.walls, walls, st.photos, reprojectAnchors),
+    });
+    const avant = st.rooms.length;
+    if (!redetecterUnNiveau(n, false)) return;
+    const s = get();
+    if (s.rooms.length <= avant) return;
+    const surface = roomParts(s.walls, s.rooms)
+      .filter((p) => p.surface && niveauDe(s.rooms.find((r) => r.id === p.roomId) ?? {}) === n)
+      .reduce((t, p) => t + p.surface!.area, 0);
+    const combien = s.rooms.filter((r) => niveauDe(r) === n).length;
+    astuce(`${combien} pièces : ${surface.toFixed(2).replace('.', ',')} m². Pour les nommer, touchez la coche bleue, puis une pièce.`, {
+      icone: 'rooms',
+      famille: 'trace',
+    });
+  };
+
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
   let gestesEmboites = 0;
   const sansTraceSiRien =
@@ -7295,7 +7357,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         */
         const axes = opts.accroche ? pts : contourAuNu(pts, [], () => -e / 2);
         const roomId = get().addRoomPolygone(axes, { epaisseur: e });
-        return roomId ? { roomId, murs: axes.length } : null;
+        if (!roomId) return null;
+        raccorderAuTour(roomId, e);
+        return { roomId, murs: axes.length };
       }
       if (pts.length < 2) return null;
       let murs = 0;

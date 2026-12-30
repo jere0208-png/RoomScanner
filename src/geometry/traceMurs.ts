@@ -72,7 +72,7 @@ export const MUR_TIRE_MIN_PX = 32;
  */
 const JONCTION_PX = 34;
 const JONCTION_M = 0.45;
-const JONCTION_DEPART_M = 0.6;
+export const JONCTION_DEPART_M = 0.6;
 /**
  * Un bout qui DÉPASSE un mur de moins que cela s'arrête sur lui. Partie juste
  * dehors, une cloison traversait la façade et ne coupait pas la pièce. Un mur
@@ -105,8 +105,14 @@ const TOLERANCE_ANGLE = 7;
  * soixante centimètres sortait à 77°. Il est droit tant que le doigt n'est pas
  * à plus de tant de points de côté — sans manger les 45°.
  */
-const ECART_DE_COTE_PX = 20;
+const ECART_DE_COTE_PX = 26;
 const TOLERANCE_COURT = 27;
+/** De combien le départ d'une cloison glisse sur son mur pour qu'elle arrive droite à un angle (points, et degrés au plus). */
+const GLISSE_DU_DEPART_PX = 36;
+const GLISSE_MAX = 15;
+
+/** Les murs du tracé en cours, pas encore posés, portent ce préfixe. */
+const DU_TRACE = 'trace-';
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 const auCentimetre = (v: number) => Math.round(v * 100) / 100;
@@ -229,6 +235,13 @@ export function viser(
 ): Visee {
   const dernier = coins.length > 0 ? coins[coins.length - 1] : null;
   const avant = coins.length > 1 ? coins[coins.length - 2] : null;
+  /*
+    LE MUR QUI REFERME SE LIT COMME LES AUTRES CÔTÉS DU TOUR : de coin à coin.
+    Le premier mur du tracé, qu'il rejoint, n'est pas encore posé ; compté
+    comme un mur du plan, il lui prenait 7 cm — 3,95 d'un côté du rectangle,
+    3,88 de l'autre.
+  */
+  const duPlan = coins.length >= 2 ? walls.filter((w) => !w.id.startsWith(DU_TRACE)) : walls;
   const mesure = (p: Pt, accroche: Accroche, murId?: string): Visee => {
     // À trois centimètres du premier coin, c'est lui, quel que soit le chemin :
     // arrivé là par le mur ou par l'aplomb, le contour restait ouvert.
@@ -237,7 +250,7 @@ export function viser(
       p,
       accroche,
       longueur: dernier
-        ? auCentimetre(Math.max(0, dist(dernier, p) - epaisseurAuBout(dernier, p, walls) - epaisseurAuBout(p, dernier, walls)))
+        ? auCentimetre(Math.max(0, dist(dernier, p) - epaisseurAuBout(dernier, p, duPlan) - epaisseurAuBout(p, dernier, accroche === 'premier' ? duPlan : walls)))
         : null,
       angle: dernier ? angleEntre(avant, dernier, p) : null,
       ...(murId ? { murId } : {}),
@@ -356,7 +369,7 @@ export function viser(
     const ax = { x: Math.cos(cadre), z: Math.sin(cadre) };
     const az = { x: -Math.sin(cadre), z: Math.cos(cadre) };
     const reperes = [...coins.slice(0, -1), ...murs.flatMap((w) => [w.a, w.b])];
-    let mieux: { q: Pt; d: number } | null = null;
+    let mieux: { q: Pt; d: number; premier: boolean } | null = null;
     for (const r of reperes) {
       const premier = r === coins[0];
       for (const n of [ax, az]) {
@@ -367,7 +380,7 @@ export function viser(
         if (t <= 0.05) continue;
         const q = { x: dernier.x + ux * t, z: dernier.z + uz * t };
         const d = dist(q, p) * (premier ? PORTEE_AIMANT_PX / PORTEE_FERMER_PX : 1);
-        if (d < rayon && (!mieux || d < mieux.d)) mieux = { q, d };
+        if (d < rayon && (!mieux || (premier && !mieux.premier) || (premier === mieux.premier && d < mieux.d))) mieux = { q, d, premier };
       }
     }
     if (mieux) {
@@ -487,7 +500,7 @@ export function lireLeGeste(g: {
     Jamais le mur dont on tient le bout — ce serait revenir sur ses pas.
   */
   const enMurs = (pts: Pt[]): WallSeg[] =>
-    pts.slice(1).map((b, i) => ({ id: `trace-${i}`, type: 'wall', a: pts[i], b, height: 1, yCenter: 0, auNu: true }));
+    pts.slice(1).map((b, i) => ({ id: `${DU_TRACE}${i}`, type: 'wall', a: pts[i], b, height: 1, yCenter: 0, auNu: true }));
 
   // Le même tableau tant qu'il se peut : les faces des murs se gardent par lui.
   const avec = (siens: WallSeg[]) => (siens.length ? [...g.walls, ...siens] : g.walls);
@@ -514,12 +527,65 @@ export function lireLeGeste(g: {
   // L'autre bout aussi : parti un peu à côté du mur, dedans ou dehors, le trait repart de lui.
   if (g.aimant && origine && depart.de === 'neuf' && depart.accroche === null) {
     const contre = murAuBout(visee.p, origine, murs, rayon, JONCTION_DEPART_M);
-    if (contre?.joint) {
+    const o = origine;
+    const devant = { x: visee.p.x - o.x, z: visee.p.z - o.z };
+    // Dans l'axe, le trait rase parfois le bout du mur sans le couper, ou le
+    // coupe à trois doigts de l'angle : il part alors de l'angle.
+    const [angle] = murs
+      .flatMap((w) => (w.type === 'wall' ? [w.a, w.b] : []))
+      .map((q) => ({ q, d: dist(q, contre?.joint ? contre.p : o) }))
+      .filter(({ q, d }) =>
+        contre?.joint
+          ? d < rayon / 2
+          : d < Math.min(JONCTION_PX / g.parMetre, JONCTION_DEPART_M) && (q.x - o.x) * devant.x + (q.z - o.z) * devant.z < 0,
+      )
+      .sort((x, y) => x.d - y.d);
+    if (angle) {
+      origine = { x: angle.q.x, z: angle.q.z };
+      depart = { de: 'neuf', p: origine, accroche: 'coin' };
+    } else if (contre?.joint) {
       const cale = depuisLAngle(contre.p, contre.w, murs, rayon, g.epaisseur ?? WALL_T);
       origine = cale?.p ?? contre.p;
       repere = cale?.repere;
       depart = { de: 'neuf', p: origine, accroche: 'mur' };
-      visee = viser(g.doigt, [origine], murs, rayon, g.aimant, g.cadre, elan, g.epaisseur);
+    }
+    if (depart.accroche) visee = viser(g.doigt, [origine], murs, rayon, g.aimant, g.cadre, elan, g.epaisseur);
+  }
+  /*
+    VERS UN ANGLE, C'EST LE DÉPART QUI GLISSE. L'angle ne bouge pas ; parti
+    vingt points trop bas sur le mur d'en face, la cloison se posait penchée
+    de douze degrés, sans un mot. Le départ, libre sur son mur, vient d'aplomb.
+  */
+  if (g.aimant && origine && depart.de === 'neuf' && depart.accroche === 'mur' && visee.accroche !== 'premier') {
+    const o = origine;
+    const duQuart = (q: Pt) => {
+      const vers = Math.atan2(o.z - q.z, o.x - q.x);
+      const quart = g.cadre + Math.round((vers - g.cadre) / (Math.PI / 2)) * (Math.PI / 2);
+      return { quart, ecart: Math.abs(vers - quart) };
+    };
+    // Arrivée d'aplomb sur un mur, elle est où on l'a voulue.
+    const juste = visee.accroche === 'mur' && duQuart(visee.p).ecart * dist(o, visee.p) < 0.01;
+    // Lâchée dans le vide juste à côté d'un angle, c'est à lui qu'elle allait.
+    const angles =
+      visee.accroche === 'coin'
+        ? [visee.p]
+        : juste
+        ? []
+        : murs.flatMap((w) => (w.type === 'wall' ? [w.a, w.b] : [])).filter((q) => dist(q, g.doigt) < JONCTION_PX / g.parMetre && dist(q, o) > 2 * dist(q, g.doigt));
+    let mieux: { q: Pt; coin: Pt; d: number } | null = null;
+    for (const coin of angles) {
+      const { quart, ecart } = duQuart(coin);
+      if (ecart > (GLISSE_MAX * Math.PI) / 180) continue;
+      const hote = murs.find((w) => w.type === 'wall' && pointOnSeg(o, w.a, w.b).dist < 0.02 && croise(coin, quart, w));
+      const q = hote && croise(coin, quart, hote);
+      const d = dist(coin, g.doigt);
+      if (q && dist(q, o) < GLISSE_DU_DEPART_PX / g.parMetre && (!mieux || d < mieux.d)) mieux = { q, coin, d };
+    }
+    if (mieux && (visee.accroche !== 'coin' || dist(mieux.q, o) > 1e-3)) {
+      origine = mieux.q;
+      repere = undefined;
+      depart = { de: 'neuf', p: mieux.q, accroche: 'mur' };
+      visee = viser(mieux.coin, [mieux.q], murs, rayon, g.aimant, g.cadre, null, g.epaisseur);
     }
   }
   if (!origine) return { depart, origine, visee, repere: visee.repere, rien: false };
