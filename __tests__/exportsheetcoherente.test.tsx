@@ -79,25 +79,13 @@ describe('« gratuit », dit une fois', () => {
   });
 });
 
-describe('en sombre, la fenêtre se détache du plan', () => {
-  it('un voile plus profond, une surface plus claire que le plan, un liseré', () => {
-    const s = getStyles(dark);
-    const feuille = StyleSheet.flatten([s.modalCard, s.exportFeuille]) as {
-      backgroundColor: string;
-      borderWidth?: number;
-    };
-    expect(feuille.backgroundColor).not.toBe(dark.surface);
-    expect(feuille.backgroundColor).not.toBe(dark.bg);
-    expect(feuille.borderWidth ?? 0).toBeGreaterThan(0);
-    const voile = StyleSheet.flatten([s.modalBackdrop, s.exportVoile]) as { backgroundColor: string };
-    expect(voile.backgroundColor).not.toBe(StyleSheet.flatten(s.modalBackdrop).backgroundColor);
-    // Les cartes, à leur tour, se détachent de la fenêtre.
-    expect(fondDeCarte(dark)).not.toBe(feuille.backgroundColor);
-  });
-
-  it('en clair, rien ne change : le blanc se lit déjà sur le voile', () => {
-    const s = getStyles(light);
-    expect(StyleSheet.flatten([s.modalCard, s.exportFeuille]).backgroundColor).toBe(light.surface);
+describe('la fenêtre d’export est celle de toute l’app', () => {
+  // Contrôle du 30/12 : elle seule avait en sombre une autre teinte, un filet et un voile plus noir.
+  it('aucune teinte ni filet à elle, en clair comme en sombre', () => {
+    for (const p of [light, dark]) {
+      expect(StyleSheet.flatten(getStyles(p).exportFeuille)).toEqual({ paddingBottom: 0 });
+      expect(fondDeCarte(p)).not.toBe(p.surface);
+    }
   });
 
   it('la feuille porte bien ces styles', () => {

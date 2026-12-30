@@ -76,6 +76,14 @@ const ICONE_DU_CODE: Record<string, string> = {
  * dans chacune, les alertes avant les conseils, et ce qui se règle d'un
  * appui avant le reste. À égalité, l'ordre du plan est gardé.
  */
+/** Sous le nom de sa pièce, un constat ne le répète pas : « 9 socles, soit 2 circuits ». */
+export function sansLaPiece(message: string, piece: string): string {
+  const tete = `${piece} : `;
+  if (!message.startsWith(tete)) return message;
+  const reste = message.slice(tete.length);
+  return reste.charAt(0).toUpperCase() + reste.slice(1);
+}
+
 export function ordonnerLesConstats<G extends { alertes: number; lignes: Constat[] }>(groupes: G[]): G[] {
   const rang = (l: Constat) => (l.severity === 'alerte' ? 0 : 2) + (l.fix ? 0 : 1);
   return groupes
@@ -224,7 +232,7 @@ export function DiagnosticSheet({
               `${infos} point${infos > 1 ? 's' : ''} à vérifier sur place.`;
 
   return (
-    <SheetShell defile={false} visible={visible} onClose={onClose}>
+    <SheetShell defile={false} visible={visible} onClose={onClose} styleFeuille={styles.feuille}>
       <View style={styles.head}>
         {/* La jauge : ce qui est fait, sur ce qu'il y avait à faire. */}
         <View style={styles.jauge} testID="jauge-controle">
@@ -311,7 +319,7 @@ export function DiagnosticSheet({
         </View>
       )}
 
-      <ScrollView style={styles.scroll}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollFond}>
         {issues.length === 0 || (bravo && infos === 0) ? (
           <View style={styles.fete}>
             <View style={styles.feteRond}>
@@ -375,7 +383,7 @@ export function DiagnosticSheet({
                             {ko ? 'À corriger' : 'À vérifier'}
                           </Text>
                         </View>
-                        <Text style={styles.message}>{issue.message}</Text>
+                        <Text style={styles.message}>{sansLaPiece(issue.message, g.titre)}</Text>
                         <Text style={styles.hint}>
                           {issue.hint}
                         </Text>
@@ -416,10 +424,12 @@ export function DiagnosticSheet({
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingRight: 48 },
-    jauge: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
+    // L'anneau, dessiné à deux points du bord de son carré, s'aligne sur la marge.
+    jauge: { width: 64, height: 64, marginLeft: -2, alignItems: 'center', justifyContent: 'center' },
     jaugeCoeur: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
     jaugeChiffre: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
-    titles: { flex: 1 },
+    /* Le titre à la hauteur de la croix, comme dans toutes les fenêtres. */
+    titles: { flex: 1, alignSelf: 'flex-start' },
     // La réserve de la croix est sur la rangée (`head`).
     title: { ...titreDeFenetre(c), paddingRight: 0 },
     /* La portée : dite en plus petit que le reste, mais dite. */
@@ -450,7 +460,10 @@ const getStyles = themedStyles((c: Palette) =>
     },
     filtreComptePris: { backgroundColor: '#FFFFFF' },
     filtreCompteTexte: { color: c.inkSoft, fontSize: 12, fontWeight: '800' },
-    scroll: { maxHeight: 400, marginTop: 6 },
+    scroll: { maxHeight: 434, marginTop: 6 },
+    /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
+    feuille: { paddingBottom: 0 },
+    scrollFond: { paddingBottom: 34 },
     fete: { alignItems: 'center', justifyContent: 'center', paddingVertical: 26 },
     feteRond: {
       width: 76,

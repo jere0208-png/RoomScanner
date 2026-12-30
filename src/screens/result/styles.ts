@@ -949,25 +949,12 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   roomActionText: { color: c.blue, fontWeight: '700', fontSize: 13.5 },
   /* La liste des sorties : une carte par ligne, sa petite feuille à gauche. */
-  exportListe: { gap: 8, paddingBottom: 2 },
+  /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
+  exportFeuille: { paddingBottom: 0 },
+  exportListe: { gap: 8, paddingBottom: 34 },
   // Le chevron de l'app (tracé vers la gauche), tourné vers le bas : la
   // liste se déplie sur place.
   exportAutresChevron: { transform: [{ rotate: '-90deg' }] },
-  /*
-    LA FEUILLE D'EXPORT, EN SOMBRE, SE DÉTACHE DU PLAN — revue « sombre-20 » :
-    la carte avait la surface du plan sous un voile léger, et l'œil ne
-    savait plus où finissait la fenêtre. Un voile plus profond, une surface
-    un cran plus claire, et un liseré fin comme les fenêtres d'iOS en
-    sombre. En clair, rien ne change : le blanc sur le voile se lit déjà.
-  */
-  exportVoile: estSombre(c) ? { backgroundColor: 'rgba(0,0,0,0.66)' } : {},
-  exportFeuille: estSombre(c)
-    ? {
-        backgroundColor: '#1A2029',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: c.lineStrong,
-      }
-    : {},
   /* L'en-tête : la croix est celle de la coquille commune (`SheetShell`),
      posée en haut à droite, comme sur les autres feuilles. */
   exportEntete: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

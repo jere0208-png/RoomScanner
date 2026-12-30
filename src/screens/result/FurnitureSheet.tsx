@@ -46,7 +46,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Line as SvgLine, Rect as SvgRect } from 'react-native-svg';
-import { useTheme } from '../../theme';
+import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
 import { CATALOGUE, cleSurMesure, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
@@ -659,6 +659,7 @@ export function FurnitureSheet({
           <Pressable
             style={[
               styles.modalCard,
+              { paddingBottom: 0 },
               /*
                 BORNÉE MÊME SANS CLAVIER — « Meuble sur mesure » ouvert sur un
                 petit iPhone, la fenêtre, centrée, dépassait des deux bouts : le
@@ -679,7 +680,9 @@ export function FurnitureSheet({
               </Text>
             )}
             <TextInput
-              style={styles.catSearch}
+              // Clavier sorti, le conseil s'en va : le champ garde son air sous la croix.
+              style={[styles.catSearch, auClavier && { marginTop: 18 }]}
+              maxFontSizeMultiplier={PLAFOND_BARRE}
               value={quete}
               onChangeText={onQuete}
               placeholder="Rechercher un meuble…"
@@ -767,14 +770,16 @@ export function FurnitureSheet({
                 </TouchableOpacity>
               </View>
             )}
+            {dire && (
             <ScrollView
               ref={rangee}
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               // Un défilement rétrécit d'office : dans la fenêtre bornée, la rangée
-              // s'écrasait avant la liste. Clavier sorti, elle peut céder à « Poser ».
-              style={[familles.rangee, !auClavier && { flexShrink: 0 }]}
+              // s'écrasait avant la liste, jusqu'à un liseré sans mot. Elle garde sa
+              // hauteur, ou s'en va tout entière quand « Poser » a besoin de la place.
+              style={[familles.rangee, { flexShrink: 0 }]}
               contentContainerStyle={familles.contenu}>
               {[null, ...CATALOGUE.map((f) => f.name)].map((nom) => {
                 const choisie = familleChoisie === nom;
@@ -807,8 +812,11 @@ export function FurnitureSheet({
                 );
               })}
             </ScrollView>
+            )}
             <ScrollView
               style={[styles.catScroll, { flexShrink: 1 }]}
+              // La marge du bas défile avec la liste : rien ne s'arrête net avant le bord.
+              contentContainerStyle={{ paddingBottom: 20 }}
               keyboardShouldPersistTaps="handled">
               {montres.map(({ famille, trouves }) => (
                 <View key={famille.name}>
@@ -877,8 +885,8 @@ const vide = StyleSheet.create({
 
 const familles = StyleSheet.create({
   rangee: { flexGrow: 0, marginTop: 8, marginBottom: 2 },
-  contenu: { gap: 6, paddingRight: 8 },
-  puce: { paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center' },
+  contenu: { gap: 7, paddingRight: 8 },
+  puce: { paddingHorizontal: 10, height: 30, borderRadius: 15, justifyContent: 'center' },
   texte: { fontSize: 13, fontWeight: '600' },
   texteChoisi: { color: '#FFFFFF' },
 });
