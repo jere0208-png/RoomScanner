@@ -423,8 +423,9 @@ const enBout = StyleSheet.create({ croix: { marginLeft: 'auto' } });
 const PLAFOND_CONSIGNE = 1.5;
 
 /** La cote du bandeau, tenue à jour pendant qu'on tire le mur. */
-function CoteEnVol({ cote, enDirect }: { cote: string; enDirect: (plan: PlanEnVol) => string }) {
-  return <>{usePlanEnVol((st) => (st.plan ? enDirect(st.plan) : cote))}</>;
+function CoteEnVol({ cote, enDirect, ...texte }: { cote: string; enDirect?: (plan: PlanEnVol) => string } & React.ComponentProps<typeof Text>) {
+  const lue = usePlanEnVol((st) => (st.plan && enDirect ? enDirect(st.plan) : cote));
+  return <Text {...texte}>{lue}</Text>;
 }
 
 export function StripBar({
@@ -485,9 +486,13 @@ export function StripBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={icone} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={agrandi ? undefined : 1} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
-            {enDirect ? <CoteEnVol cote={strong} enDirect={enDirect} /> : strong}
-          </Text>
+          <CoteEnVol
+            cote={strong}
+            enDirect={enDirect}
+            style={styles.bandeauTitre}
+            numberOfLines={agrandi ? undefined : 1}
+            maxFontSizeMultiplier={PLAFOND_CONSIGNE}
+          />
           {note ? (
             <Text style={styles.bandeauSous} numberOfLines={agrandi ? undefined : 2} maxFontSizeMultiplier={PLAFOND_CONSIGNE}>
               {note}
