@@ -20,16 +20,24 @@ Le crédit s'épuise, le conteneur disparaît : on repart de ce qui est écrit, 
 
 **Mettre à l'abri** à chaque étape finie : l'état du tour dans le carnet, un commit, `git push origin HEAD:refs/heads/tour/en-cours` ; les branches des correcteurs sur `tour/<lot>`. Ces branches ne lancent aucune compilation. GitHub refuse à la session d'effacer une branche : ne pas insister, laisser les anciennes en place. Une branche `tour/<lot>` dont le contenu est sur `main`, ou que le carnet ne cite plus, est finie.
 
+## L'équipe
+
+Cinq superviseurs, un par domaine : `superviseur-design`, `superviseur-fonction`, `superviseur-comprehension`, `superviseur-fluidite`, `superviseur-modernite`. Chacun a ses spécialistes (tableau de `docs/qualite/equipe.md`) et rend un verdict : **ACCEPTÉ** ou **REFUSÉ**. Un REFUSÉ bloque la livraison, sans discussion : on corrige, et le même superviseur rejuge. `contradicteur` vérifie les constats, `correcteur` corrige, `intendant` contrôle l'équipe entière. Un agent n'en lance pas d'autres : c'est l'orchestrateur (toi) qui lance, transmet et relance. Tous lisent `docs/qualite/regles-des-agents.md`. Si le type d'agent n'est pas proposé, lancer un agent général et lui faire lire la fiche.
+
+Deux agents à la fois au plus ; quatre seulement si le patron est là et le demande.
+
 ## Un tour
 
-1. **Préparer.** `npm ci` si `node_modules` manque ; `cd tools/essai-web && npm ci --ignore-scripts` si besoin ; bâtir le banc. Prendre en premier les diagnostics et demandes du patron.
-2. **Essayer.** Un tour complet passe TOUS les testeurs de `.claude/agents/` (le `designer`, lui, relit les changements à l'étape 5), par vagues de 3 ou 4, le plus ancien passage d'abord (tableau « Rotation »). Chaque vague va au bout (étapes 3 à 7) avant la suivante. Chacun a son dossier d'images. Si le type d'agent n'est pas proposé, lancer un agent général et lui faire lire le fichier. D'un tour à l'autre, changer de logement, de but et de réglages : refaire le même parcours ne trouve plus rien.
-3. **Contredire.** Donner les constats à `contradicteur`. Seuls les « confirmés » continuent.
-4. **Corriger.** Grouper par fichiers, au plus 3 ou 4 `correcteur` à la fois, sans fichier commun, chacun dans sa copie hors du dépôt (`git worktree add`, `cp -al node_modules`).
-5. **Vérifier.** Relire chaque diff. Tout changement VISIBLE passe devant `designer`, images à l'appui, et ses ajustements s'appliquent avant de livrer. Réunir, puis `npx tsc --noEmit`, `npx eslint --quiet src App.tsx __tests__ modules/react-native-room-scan/src`, la suite Jest en deux moitiés parallèles (`--shard=1/2` et `--shard=2/2`, `--maxWorkers=2`), les bancs PHP si le serveur change, et un parcours au banc avec images regardées. Un rouge = on retire la correction fautive.
-6. **Livrer.** Pousser sur `main` seulement si tout est vert, une fois par vague. Attendre l'IPA. Serveur modifié : ne pas déployer, donner au patron la liste des fichiers.
-7. **Noter.** Carnet : rotation, corrigé, démenti, à décider, état du tour.
-8. **Rendre compte** au patron en quelques lignes : ce qui s'améliore pour lui, ce qu'il doit décider, le lien de l'IPA. Puis tour suivant.
+1. **Les pannes d'abord.** `node tools/diagnostics/lire.js` : ce que l'app a signalé toute seule, et les rapports filmés. Une panne passe devant tout le reste : `--pile <dossier>` donne `fichier:ligne`, puis une épreuve qui la refait, la correction, la livraison. Noter « Dernier diagnostic lu » au carnet. Si la copie du dépôt privé manque, la rattacher (`add_repo`). Puis les demandes du patron.
+2. **Préparer.** `npm ci` si `node_modules` manque ; `cd tools/essai-web && npm ci --ignore-scripts` si besoin ; bâtir le banc.
+3. **Essayer.** Deux superviseurs et leurs spécialistes par vague, le plus ancien passage d'abord (tableau « Rotation »). Une vague va au bout avant la suivante. Changer de logement, de but et de réglages à chaque tour.
+4. **Contredire.** Les constats passent à `contradicteur` ; seuls les « confirmés » continuent. Une mesure de `controle-design.js` ou une panne reçue n'a pas besoin de contradiction.
+5. **Corriger.** Grouper par fichiers, sans fichier commun, chaque `correcteur` dans sa copie.
+6. **Juger.** Relire chaque diff. Réunir, puis `npx tsc --noEmit`, `npx eslint --quiet src App.tsx __tests__ modules/react-native-room-scan/src`, la suite Jest en deux moitiés parallèles (`--shard=1/2` et `--shard=2/2`, `--maxWorkers=2`), les bancs PHP si le serveur change. Écran changé : `superviseur-design` et `superviseur-comprehension` rejugent. Geste changé : `superviseur-fonction`. 3D ou dessin changé : `superviseur-fluidite`. Il faut leur ACCEPTÉ pour livrer. Exception : une panne qui ferme l'app se publie dès que la suite est verte, et se juge ensuite.
+7. **Livrer.** Pousser sur `main` seulement si tout est vert et accepté, une fois par vague. Attendre l'IPA. Serveur modifié : ne pas déployer, donner au patron la liste des fichiers.
+8. **Contrôler l'équipe.** `intendant` à la fin du tour, et tout de suite quand le patron trouve un défaut dans un domaine accepté.
+9. **Noter.** Carnet : rotation, corrigé, démenti, à décider, état du tour. Registre de l'équipe.
+10. **Rendre compte** au patron en quelques lignes : ce qui s'améliore pour lui, ce qu'il doit décider, le lien de l'IPA. Une image qu'on lui envoie se regarde d'abord en grand. Puis tour suivant.
 
 ## Ce qui attend le patron
 

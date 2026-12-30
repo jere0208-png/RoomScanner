@@ -214,7 +214,7 @@ export const CalqueTrace = memo(function CalqueTrace({
     quitte. Seulement sans tracé ouvert : ailleurs, un appui sur un mur est le
     coin suivant du tracé.
   */
-  const longer = (e: PlaceDuDoigt) => {
+  const longer = (place: PlaceDuDoigt) => {
     const a = pose.current;
     if (!a || tire.current || !aimant || coins.length > 0) return;
     const depuis = mapping.toMeters(visible(versCadre(a)));
@@ -222,7 +222,7 @@ export const CalqueTrace = memo(function CalqueTrace({
       const v = viser(depuis, [], walls, PORTEE_AIMANT_PX / mapping.scale);
       rail.current = (v.accroche === 'mur' && walls.find((w) => w.id === v.murId)) || null;
     }
-    if (rail.current && suitLeMur(depuis, mapping.toMeters(visible(versCadre(e))), rail.current, mapping.scale)) pose.current = e;
+    if (rail.current && suitLeMur(depuis, mapping.toMeters(visible(versCadre(place))), rail.current, mapping.scale)) pose.current = place;
   };
   const finir = () => {
     pose.current = null;
