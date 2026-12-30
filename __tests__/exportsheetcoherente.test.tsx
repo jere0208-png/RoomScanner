@@ -71,7 +71,7 @@ describe('« gratuit », dit une fois', () => {
   it('le badge le dit, le texte ne le répète pas', () => {
     const t = monter(false);
     expect(t.root.findAll((n) => n.props.testID === 'badge-gratuit-image').length).toBeGreaterThan(0);
-    const detail = textes(t).find((x) => x.startsWith('Vos cotes'))!;
+    const detail = textes(t).find((x) => x.includes('logo'))!;
     expect(detail).not.toMatch(/gratuit/i);
     // Ce qui distingue l'image gratuite reste dit : le logo.
     expect(detail).toMatch(/logo EchoPlan/);

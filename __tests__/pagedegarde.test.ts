@@ -128,6 +128,6 @@ describe('la page de garde', () => {
         { genre: 'metre', titre: 'Métré' },
         { genre: 'metre', titre: 'Métré (suite)' },
       ]),
-    ).toBe('1 page de garde · 1 plan · 1 métré');
+    ).toBe('Page de garde, plan, métré');
   });
 });

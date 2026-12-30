@@ -11,6 +11,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
@@ -911,6 +912,7 @@ const styles = getStyles(c);
     }).start();
   }, [fade]);
 
+  const grosTexte = useWindowDimensions().fontScale > 1.3;
   const basculer = (fait: () => void) => {
     fait();
     haptic('leger');
@@ -973,7 +975,7 @@ const styles = getStyles(c);
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Renseigner : Titre du dossier"
-            style={[styles.dossierCase, styles.dossierTitreCase]}
+            style={[styles.dossierCase, styles.dossierPleine, styles.dossierTitreCase]}
             onPress={() =>
               setPrompt({
                 title: 'Titre du dossier',
@@ -996,7 +998,7 @@ const styles = getStyles(c);
               {scanName}
             </Text>
           </TouchableOpacity>
-          <View style={styles.dossier}>
+          <View style={[styles.dossier, grosTexte && styles.dossierEnPile]}>
             {(
               [
                 /*
@@ -1018,7 +1020,7 @@ const styles = getStyles(c);
                 key={titre}
                 accessibilityRole="button"
                 accessibilityLabel={`Renseigner : ${invite}`}
-                style={styles.dossierCase}
+                style={[styles.dossierCase, grosTexte && styles.dossierPleine]}
                 onPress={() =>
                   setPrompt({
                     title: invite,
@@ -1048,7 +1050,7 @@ const styles = getStyles(c);
           <Carte
             icone={SOLAIRES.maison}
             titre="Page de garde"
-            dit="Adresse, surfaces et vue d’ensemble."
+            dit="L’adresse, les surfaces et la vue d’ensemble."
             pages={pagesDe(garde, combien(sommaire, 'garde'), 1)}
             actif={garde}
             label="Page de garde"
@@ -1359,7 +1361,11 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   dossierValeur: { color: c.ink, fontSize: 14.5, fontWeight: '700', marginTop: 3 },
   dossierVide: { color: c.inkFaint, fontWeight: '600' },
-  dossierTitreCase: { flex: 0, marginTop: 4 },
+  dossierTitreCase: { marginTop: 4 },
+  /* À sa hauteur : la case grandit avec son texte. */
+  dossierPleine: { flex: undefined, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  /* Gros caractères : l'un sous l'autre, « Non renseigné » ne se coupe plus. */
+  dossierEnPile: { flexDirection: 'column' },
   section: {
     color: c.inkSoft,
     fontSize: 12.5,

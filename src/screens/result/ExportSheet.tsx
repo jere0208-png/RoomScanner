@@ -81,7 +81,7 @@ export function ExportSheet({
         cherchait le schéma ailleurs. Le dossier de l'électricien porte, coché
         d'office, le schéma unifilaire et les murs de face où il perce.
       */
-      modeElec ? 'Coté, métré, schéma unifilaire, murs de face.' : 'Coté, métré, vues 3D.',
+      modeElec ? 'Coté, métré, unifilaire, murs de face.' : 'Coté, métré, vues 3D.',
       onPdf,
     ],
     [
@@ -110,7 +110,7 @@ export function ExportSheet({
       modeElec ? 'Métré CSV' : 'Tableau des surfaces',
       modeElec
         ? 'En colonnes, pour chiffrer dans Excel.'
-        : 'Pièce par pièce, à ouvrir dans Excel ou Numbers.',
+        : 'Pièce par pièce : Excel, Numbers.',
       onCsv,
     ],
     /*
@@ -125,7 +125,7 @@ export function ExportSheet({
     [
       'dxf',
       'Plan DXF',
-      modeElec ? 'En calques, pour AutoCAD. À envoyer à l’architecte.' : 'À envoyer à l’architecte ou au cuisiniste.',
+      modeElec ? 'En calques : AutoCAD, architecte.' : 'Pour l’architecte ou le cuisiniste.',
       onDxf,
     ],
     [
@@ -137,8 +137,8 @@ export function ExportSheet({
       // Revue « clair-20 » : le badge « GRATUIT » puis « Gratuite » dans
       // la même carte — le badge le dit, le texte ne le répète pas.
       pro
-        ? 'Vos cotes, à envoyer ou à imprimer, sans logo.'
-        : 'Vos cotes, à envoyer ou à imprimer, avec le logo EchoPlan.',
+        ? 'À envoyer ou à imprimer, sans logo.'
+        : 'À envoyer ou imprimer, logo EchoPlan.',
       onImage,
     ],
   ];
@@ -254,7 +254,7 @@ export function ExportSheet({
               </View>
               <View style={styles.exportCarteTextes}>
                 <Text style={styles.exportCarteTitre}>Autres formats</Text>
-                <Text style={styles.exportCarteDetail}>3D, plan DXF, tableau des surfaces</Text>
+                <Text style={styles.exportCarteDetail}>Modèle 3D, DXF, tableau</Text>
               </View>
               {/* Le chevron de l'app, tourné vers le bas : la liste se
                   déplie sur place, on ne change pas d'écran. */}

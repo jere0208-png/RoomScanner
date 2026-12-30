@@ -92,7 +92,7 @@ describe('le sommaire est celui du document', () => {
         { genre: 'elevation', titre: 'Mur 1' },
         { genre: 'elevation', titre: 'Mur 2' },
       ]),
-    ).toBe('1 plan · 1 métré · 2 murs de face');
+    ).toBe('Plan, métré, 2\u00A0murs de face');
   });
 });
 

@@ -17,7 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { Line, Text as SvgText } from 'react-native-svg';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   ApercuDuDossier,
@@ -148,16 +148,10 @@ describe('les mots de l’offre', () => {
   });
 });
 
-describe('le compte des feuilles n’est pas un bouton', () => {
-  it('ni fond plein, ni appui : du texte, à l’encre', () => {
+describe('le compte des feuilles se dit une fois', () => {
+  it('le bouton du bas le porte (« Exporter le PDF · 4 feuilles ») : l’aperçu ne le répète pas', () => {
     const t = monter({ images: null });
-    const compte = t.root.findAll((n) => n.props.testID === 'compte-feuilles')[0];
-    expect(compte.props.onPress).toBeUndefined();
-    expect(compte.props.accessibilityRole).toBe('text');
-    expect(compte.props.accessibilityLabel).toBe('4 feuilles');
-    const st = StyleSheet.flatten(compte.props.style) as { backgroundColor?: string };
-    expect(st.backgroundColor).toBeUndefined();
-    const chiffre = compte.findAllByType(Text)[0];
-    expect(StyleSheet.flatten(chiffre.props.style).color).not.toBe('#FFFFFF');
+    const dits = t.root.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
+    expect(dits.filter((x) => /\d+ feuilles?/.test(x))).toEqual([]);
   });
 });
