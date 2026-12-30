@@ -68,6 +68,14 @@ const DEPARTS = {
   elec: { o: { exemple: true, elec: true }, chemin: ['2D', 'Édition'] },
   profil: { o: {}, chemin: ['Mon compte'] },
   mesplans: { o: {}, chemin: ['Mes plans'] },
+  premier: { o: { vierge: true }, chemin: [] },
+  dessiner: { o: {}, chemin: ['Dessiner un plan sans scanner'] },
+  // Un point `[x, y]` touche le plan lui-même (en fractions de l'écran).
+  piece: { o: { exemple: true }, chemin: ['2D', 'Édition', [0.76, 0.375]] },
+  mur: { o: { exemple: true }, chemin: ['2D', 'Édition', [0.843, 0.45]] },
+  meuble: { o: { exemple: true }, chemin: ['2D', 'Édition', [0.8, 0.43]] },
+  scan: { o: {}, chemin: ['Commencer le scan', 2500] },
+  bilan: { o: {}, chemin: ['Commencer le scan', 7500, 'Terminer', 2500] },
 };
 /** Ces boutons ne mènent à aucun écran, ou en sortent. */
 const SANS_SUITE = /^(Retour|Fermer|Annuler|Refaire|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)/;
@@ -76,18 +84,21 @@ async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 
   const { ouvrir } = require('./iphone'); const { batirSiBesoin } = require('./batir'); await batirSiBesoin();
   fs.mkdirSync(sortie, { recursive: true });
   const file = Object.entries(DEPARTS).filter(([n]) => !depart || depart.split(',').includes(n)).map(([n, d]) => ({ depart: n, o: d.o, chemin: d.chemin, prof: 0 }));
-  const vus = new Set(), rapport = []; let faits = 0, actifs = 0;
+  const vus = new Set(), suivis = new Set(), rapport = []; let faits = 0, actifs = 0;
   const boutons = (t) => t.page.evaluate(() => [...document.querySelectorAll('[role=button],[role=tab],button')].filter((e) => { const r = e.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight || (r.width > innerWidth * 0.95 && r.height > innerHeight * 0.3)) return false; const v = document.elementFromPoint(r.x + r.width / 2, Math.min(innerHeight - 1, r.y + r.height / 2)); return v && (e.contains(v) || v.contains(e)) && e.getAttribute('aria-disabled') !== 'true'; }).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter(Boolean));
   const visiter = async (v) => {
     const t = await ouvrir({ sortie, taille, theme, pro: true, ...v.o }); 
     try {
-      for (const l of v.chemin) await t.toucher(l, 900);
+      for (const l of v.chemin) await (Array.isArray(l) ? t.taper(l[0] * taille.width, l[1] * taille.height, 900) : typeof l === 'number' ? t.attendre(l) : t.toucher(l, 900));
       const bs = [...new Set(await boutons(t))]; const cle = bs.map((b) => b.replace(/[\d,.]+/g, '#')).sort().join('|');
       if (vus.has(cle)) return; vus.add(cle);
       const nom = [v.depart, ...v.chemin.slice(DEPARTS[v.depart].chemin.length)].join('--').replace(/[^\p{L}\d-]+/gu, '_').slice(0, 90);
       const f = path.join(sortie, `${nom}.png`); await t.page.screenshot({ path: f });
       rapport.push({ ecran: [v.depart, ...v.chemin].join(' > '), image: f, fautes: await t.page.evaluate(mesurer), pannes: t.erreurs.filter((e) => /^PANNE/.test(e)) });
-      if (v.prof < 2) for (const b of bs) if (!SANS_SUITE.test(b)) file.push({ ...v, chemin: [...v.chemin, b], prof: v.prof + 1 });
+      // « Murs : Craie », « Murs : Lin »… : une seule teinte suffit. Un bouton déjà suivi ailleurs aussi.
+      const famille = (b) => b.replace(/[\d,.]+/g, '#').split(/ : |, /)[0];
+      let n = 0;
+      if (v.prof < 2) for (const b of bs) if (!SANS_SUITE.test(b) && !suivis.has(famille(b)) && n++ < 24) suivis.add(famille(b)) && file.push({ ...v, chemin: [...v.chemin, b], prof: v.prof + 1 });
     } catch (e) { if (!/Introuvable/.test(String(e))) rapport.push({ ecran: v.chemin.join(' > '), fautes: [], pannes: ['essai : ' + String(e).slice(0, 160)] }); }
     finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer().catch(() => {}); }
   };

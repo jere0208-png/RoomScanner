@@ -178,7 +178,8 @@ describe('1. « Le renseigner » ouvre la saisie, et l’export repart', () => {
     // Le dossier parti porte le client : la relance n'a pas pris l'état d'avant.
     const pdf = Buffer.from(partager.mock.calls[0][0], 'base64').toString('latin1');
     expect(pdf).toContain('Mme Durand');
-  });
+  // Le dossier entier s'écrit deux fois : vingt secondes n'ont pas suffi à une machine de GitHub chargée.
+  }, 60_000);
 
   it('l’adresse déjà connue : le nom suffit', async () => {
     act(() => useScanStore.getState().setClientInfo('', '3 rue Pasteur'));
