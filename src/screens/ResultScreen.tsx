@@ -7930,7 +7930,7 @@ export function ResultScreen() {
                     title: 'Nature du mur',
                     subtitle: devinee
                       ? 'Devinée : touchez la bonne pour confirmer.'
-                      : 'Change le dessin du plan et du PDF.',
+                      : 'Change le plan, la 3D et le PDF.',
                     actions: [
                       ...NATURES_MUR.map((n) => ({
                         label: n.libelle,

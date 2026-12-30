@@ -39,10 +39,10 @@ export function construire(g, p, maquette, jour = null) {
     if (c === 3 || c === 6) { pose(geom, new THREE.MeshLambertMaterial({ color: rgb(R, V, B), transparent: true, opacity: c === 6 ? 0.25 : 0.5, side: THREE.DoubleSide, depthWrite: false }), false, 7); continue; }
     pose(geom, new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois([R, V, B]) } : { color: rgb(R, V, B) }), vertexColors: true, roughness: Math.max(0.35, ru), metalness: me * 0.4, side: c === 4 ? THREE.DoubleSide : THREE.FrontSide })); }
 }
-export function lumieres(scene, r, groupe, maquette, fond, cuit = false) {
+export function lumieres(scene, r, groupe, maquette, fond, cuit = false, jardin = false) {
   scene.children.filter((x) => x.isLight || x.userData.pose || x.userData.cible).forEach((x) => { if (x.shadow && x.shadow.map) x.shadow.map.dispose(); scene.remove(x); });
   r.shadowMap.enabled = maquette; r.shadowMap.type = THREE.PCFShadowMap; if (fond) scene.background = new THREE.Color(fond);
-  if (!maquette) { lumieresDeLaVisite(scene, fond, cuit); return; }
+  if (!maquette) { lumieresDeLaVisite(scene, fond, cuit, jardin); return; }
   // Debout, même si la maquette est encore à plat sous le plan : comme `placerLesJours`.
   const [ky, py] = [groupe.scale.y, groupe.position.y]; groupe.scale.y = 1; groupe.position.y = 0; groupe.updateMatrixWorld(true);
   const B = new THREE.Box3().setFromObject(groupe); groupe.scale.y = ky; groupe.position.y = py; groupe.updateMatrixWorld(true); if (B.isEmpty()) return; const ctr = B.getCenter(new THREE.Vector3()), ray = B.getSize(new THREE.Vector3()).length() / 2;

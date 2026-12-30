@@ -258,8 +258,8 @@ export function piecesDuVolet(p: PoseDeVolet): PieceDeVolet[] {
   });
 }
 
-/** Le blanc des menuiseries. */
-export const TEINTE_DU_VOLET = TEINTES.laque;
+/** Anthracite, comme le garde-corps : en blanc, un volet se perdait sur la façade. */
+export const TEINTE_DU_VOLET = TEINTES.anthracite;
 
 /** TOUS LES VOLETS EN UN SEUL GROUPE, posé dans la scène (voir `Scene.ouvrages`). */
 export function groupesDesVolets(poses: readonly PoseDeVolet[]): GroupeLocal[] {

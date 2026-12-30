@@ -328,6 +328,17 @@ describe('la fenêtre s’ouvre vite, et défile sans travailler', () => {
     expect(ordre).toEqual([11, 12, 14, 8, 29, 0]);
   });
 
+  it('une vignette faite avant de savoir où elle est se montre, même si la dernière faite se voyait', () => {
+    const regard = new RegardDuCatalogue();
+    regard.hauteur = 300;
+    const vues: string[] = [];
+    // « inconnue » n'a pas encore sa place : elle passe pour lointaine.
+    regard.attendre({ famille: 'inconnue', rang: 1, rangs: 4 }, () => regard.cadres.set('f', { y: 0, h: 100 }), () => vues.push('inconnue'));
+    regard.attendre({ famille: 'f', rang: 3, rangs: 4 }, () => {}, () => vues.push('f'));
+    jest.advanceTimersByTime(3000);
+    expect(vues.sort()).toEqual(['f', 'inconnue']);
+  });
+
   it('les tailles d’un même article se suivent en croissant', () => {
     for (const f of CATALOGUE) {
       const vus = new Map<string, number>();

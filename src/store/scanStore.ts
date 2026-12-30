@@ -6146,7 +6146,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const apres = estUnBalcon(elle?.name);
       let walls = st.walls;
       if (apres && !avant) {
-        const bords = new Set(bordsDuBalcon({ ...st, rooms }, roomId).filter((w) => !duReleve(w.id) && !w.nature).map((w) => w.id));
+        const bords = new Set(bordsDuBalcon({ ...st, rooms }, roomId).filter((w) => !duReleve(w.id) && (!w.nature || w.natureDevinee)).map((w) => w.id));
         if (bords.size > 0) walls = walls.map((w) => (bords.has(w.id) ? { ...w, nature: 'gardecorps', natureDevinee: true } : w));
       } else if (avant && !apres) {
         const siens = new Set(elle?.wallIds);

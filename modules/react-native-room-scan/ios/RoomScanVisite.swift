@@ -154,6 +154,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     set { if Self.recevoir(newValue, dans: &fBaies) { rebatir(.bati) } }
   }
 
+  /// Le plan a un garde-corps : dehors, la pelouse remplace la terrasse (voir `imageDuJardin`).
+  @objc var jardin: Bool = false {
+    didSet { if jardin != oldValue { rebatir(.bati) } }
+  }
+
   @objc var sols: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fSols) { rebatir(.sols) } }
@@ -1087,6 +1092,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let meubles: [Float]
     let texturees: [Float]
     let baies: [Float]
+    let jardin: Bool
     let textures: [String]
     let choix: Rendu
   }
@@ -1125,7 +1131,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, jardin: jardin,
       textures: textures.map { $0 as String },
       choix: choix)
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
@@ -1160,7 +1166,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies,
         encore: { numero.estToujours(c.numero) })
       guard numero.estToujours(c.numero) else { return nil }
-      if cuit != nil { o.dehors = imageDuDehors }
+      if cuit != nil { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
     }
     if c.sale.contains(.bati) {
       var noeuds: [SCNNode] = []

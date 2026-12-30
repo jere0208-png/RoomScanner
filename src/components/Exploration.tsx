@@ -45,7 +45,7 @@ import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
-import { filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
+import { estGardeCorps, filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
 import { buildScene, type ScenePalette } from '../geometry/scene3d';
 import { baiesDuJour } from '../geometry/jourvisite';
 import { cameraNative, maillageDeLaVisite } from '../geometry/visite3d';
@@ -579,6 +579,7 @@ export function Exploration({
       ...maillageDeLaVisite(faces, { sansMeubles: true }),
       // Par où le jour entre : le natif en cuit les ombres, une fois (voir `jourvisite`).
       baies: baiesDuJour(walls, openings, rooms),
+      jardin: walls.some(estGardeCorps),
       // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
       portes: (meubles ?? []).filter((m) => m.category === 'porte3d'),
       meubles: maillageDesMeubles(
@@ -1172,6 +1173,7 @@ export function Exploration({
               texturees={maille.texturees}
               meubles={maille.meubles}
               baies={maille.baies}
+              jardin={maille.jardin}
               camera={cameraPlate}
               cle={cle}
               fond={fond}

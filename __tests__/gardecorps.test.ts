@@ -65,6 +65,18 @@ describe('la règle', () => {
     expect(natures()['mur-bf']).toBeNull();
   });
 
+  it('un côté dont l’app avait deviné la nature suit les autres ; choisie à la main, elle reste', () => {
+    const p = plan();
+    const avec = (natureDevinee?: boolean) =>
+      charger({ ...p, walls: p.walls.map((w) => (w.id === 'mur-bd' ? { ...w, nature: 'porteur' as NatureMur, natureDevinee } : w)) });
+    avec(true);
+    useScanStore.getState().setRoomName('balcon', 'Balcon');
+    expect(natures()['mur-bd']).toBe('gardecorps');
+    avec();
+    useScanStore.getState().setRoomName('balcon', 'Balcon');
+    expect(natures()['mur-bd']).toBe('porteur');
+  });
+
   it('un mur relevé par le scan ne change jamais tout seul, muret compris', () => {
     const p = plan('0A1B2C3D-0000-4000-8000-00000000000');
     p.walls = p.walls.map((w) => ({ ...w, height: w.roomId === 'balcon' ? 1.05 : 2.5 }));

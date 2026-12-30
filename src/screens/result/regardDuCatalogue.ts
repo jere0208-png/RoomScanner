@@ -152,12 +152,13 @@ export class RegardDuCatalogue {
     this.attentes.delete(prochaine.a);
     prochaine.a.fabriquer();
     if (prochaine.points === 0) prochaine.a.montrer();
-    else {
-      this.pretes.add(prochaine.a);
-      if (this.pretes.size >= PAR_PAQUET || this.attentes.size === 0) {
-        for (const a of this.pretes) a.montrer();
-        this.pretes.clear();
-      }
+    else this.pretes.add(prochaine.a);
+    // Même quand la dernière faite se voyait : sinon les autres restaient cachées.
+    const toutes = this.pretes.size >= PAR_PAQUET || this.attentes.size === 0;
+    for (const a of [...this.pretes]) {
+      if (!toutes && this.distance(a)?.points !== 0) continue;
+      this.pretes.delete(a);
+      a.montrer();
     }
     if (calme < REPOS) setTimeout(this.tour, AU_PAS);
     else apresUneImage(this.tour);

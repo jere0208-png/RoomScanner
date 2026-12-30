@@ -438,6 +438,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           lumière égale d'avant.
         */
         baies?: number[];
+        /** Le plan a un garde-corps : dehors, une pelouse au lieu de la terrasse. */
+        jardin?: boolean;
         /*
           LES VRAIES IMAGES DU RELEVÉ — leurs chemins, et les faces qu'elles
           habillent : seize nombres par triangle (voir `geometry/habillage`).

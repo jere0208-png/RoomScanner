@@ -23,7 +23,7 @@ export function RoomScanVisite(p) {
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
   React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
-    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies]);
+    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.jardin]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
   const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
@@ -49,7 +49,7 @@ function creer(hote) {
     const b = taille(); if (!b.width || !props) return;
     if (orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
     r.render(scene, cam); }); };
-  const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit); };
+  const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit, !!props.jardin); };
   return { scene, r,
     bati(p, jour = null) { props = p; cuit = jour; groupe.clear(); const maq = !!(p.orbite && p.orbite.length >= 10); construire(groupe, p, maq, jour);
       if (!maq && !jour && !window.essai.sansJour) jourDe(p).then((j) => { if (j && props === p) this.bati(p, j); }); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
