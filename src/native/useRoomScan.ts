@@ -365,17 +365,19 @@ function montrerLeBilan(scene: {
   porte: string | null;
 }): boolean {
   const st = useScanStore.getState();
+  // Le bout de mur laissé par la pièce du voisin écartée n'est pas une pièce ratée.
+  const vuParLaPorte = scene.porte !== null;
   let base: ReturnType<typeof bilanDuReleve>;
   let titre: string | undefined;
   let apport: string | undefined;
   let logement: string | undefined;
   if (scene.etage !== null) {
-    base = bilanDuReleve(jeuDuNiveau(st, scene.etage));
+    base = bilanDuReleve({ ...jeuDuNiveau(st, scene.etage), vuParLaPorte });
     titre = `${nomDuNiveau(scene.etage)} relevé`;
     logement = ligneDuLogement(st);
   } else if (scene.complement) {
     const n = st.niveauCourant;
-    base = bilanDuReleve(jeuDuNiveau(st, n));
+    base = bilanDuReleve({ ...jeuDuNiveau(st, n), vuParLaPorte });
     const apres = totauxDuNiveau(st, n);
     const gagne = scene.avant ? apres.pieces - scene.avant.pieces : 0;
     // « Pièce ajoutée » seulement si le compte a VRAIMENT monté.
@@ -383,7 +385,13 @@ function montrerLeBilan(scene: {
     apport = scene.avant ? apportDuPassage(scene.avant, apres) : undefined;
     logement = ligneDuLogement(st);
   } else {
-    base = bilanDuReleve({ rooms: st.rooms, walls: st.walls, openings: st.openings, objects: st.objects });
+    base = bilanDuReleve({
+      rooms: st.rooms,
+      walls: st.walls,
+      openings: st.openings,
+      objects: st.objects,
+      vuParLaPorte,
+    });
   }
   if (base && base.pieces > 0) {
     const bilan: BilanAffiche = {
@@ -393,7 +401,8 @@ function montrerLeBilan(scene: {
       ...(logement ? { logement } : {}),
       ...(scene.premier ? { premier: true } : {}),
       ...(scene.depense ? { noteEnergie: scene.depense } : {}),
-      ...(scene.porte ? { conseilPrioritaire: scene.porte } : {}),
+      // La pièce où l'on est entré, et qui manque, passe avant celle qu'on a seulement aperçue.
+      ...(scene.porte && !base.manque ? { conseilPrioritaire: scene.porte } : {}),
     };
     useBilanStore.getState().montrer(bilan);
     return true;
