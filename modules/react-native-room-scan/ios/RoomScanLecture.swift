@@ -238,7 +238,10 @@ enum LectureDuRelief {
       }
     }
     let nu: Float = mur.count >= 10 ? mediane(mur) : 0
-    return lots.map { $0.count >= 3 ? Int(((mediane($0) - nu) * 1000).rounded()) : NSNull() }
+    return lots.map { lot -> Any in
+      guard lot.count >= 3 else { return NSNull() }
+      return Int(((mediane(lot) - nu) * 1000).rounded())
+    }
   }
 
   private struct Compte {

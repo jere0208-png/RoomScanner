@@ -116,7 +116,7 @@ describe('le natif demande le relief', () => {
   it('les mots du natif sont ceux que l’app sait dire', () => {
     const regle = natif('RoomScanReliefRegle.swift') + g;
     const mots = new Set(
-      [...regle.matchAll(/(?:pourquoi = |renonce = |retirer\(|renoncer\(|return )"(\w+)"|\? "(\w+)" : (?:nil|"(\w+)")/g)]
+      [...regle.matchAll(/(?:pourquoi = |renonce = |retirer\(|renoncer\(|return )"(\w+)"|\? "(\w+)" : nil|relancesDuPassage > 0 \? "(\w+)" : "(\w+)"/g)]
         .flatMap((x) => x.slice(1).filter(Boolean)),
     );
     expect([...mots].sort()).toEqual([
