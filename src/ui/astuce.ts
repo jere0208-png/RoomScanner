@@ -45,6 +45,13 @@ export interface DonneesAstuce {
    */
   action?: { label: string; faire: () => void };
   /**
+   * L'AUTRE RÉPONSE, quand l'astuce est une question : « Oui » est l'action,
+   * « Non » est ici. Sans réponse, elle passe comme les autres.
+   */
+  refus?: { label: string; faire: () => void };
+  /** L'ouverture dont parle la question : le plan l'entoure tant qu'elle est affichée. */
+  cible?: string;
+  /**
    * UNE FAMILLE SE REMPLACE, ELLE NE FAIT PAS LA QUEUE.
    *
    * « Annulé : longueur du mur », puis « Annulé : épaisseur du mur » trois
@@ -63,6 +70,8 @@ interface EtatAstuce {
   fermer: () => void;
   /** Retire les « Annuler » en attente : hors du plan, ils ne valent plus. */
   oublierLesAnnulations: () => void;
+  /** Retire les questions sur le plan : ailleurs, elles ne désignent plus rien. */
+  oublierLesQuestions: () => void;
   /**
    * OÙ SE POSER, EN HAUT — le bas de la rangée « Visiter · 2D » du plan,
    * mesuré dans la fenêtre. `null` : l'écran n'a rien déclaré, l'astuce
@@ -111,8 +120,8 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
       lèvent la même astuce — deux liens noués coup sur coup — la feraient
       passer deux fois de suite, ce qui se lit comme un bégaiement.
     */
-    if (st.courante?.texte === a.texte) return;
-    if (st.file.some((x) => x.texte === a.texte)) return;
+    const memes = (x: DonneesAstuce | null) => x?.texte === a.texte && x.cible === a.cible;
+    if (memes(st.courante) || st.file.some(memes)) return;
     /*
       « ANNULER » PASSE DEVANT — revue « Paul » : « Mur retiré · Annuler »
       attendait derrière la durée du scan et la batterie, et ne paraissait
@@ -140,6 +149,16 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
     const [suivante, ...reste] = file;
     set({ courante: suivante ?? null, file: reste });
   },
+  oublierLesQuestions: () => {
+    const st = get();
+    const file = st.file.filter((x) => !x.cible);
+    if (!st.courante?.cible) {
+      if (file.length !== st.file.length) set({ file });
+      return;
+    }
+    const [suivante, ...reste] = file;
+    set({ courante: suivante ?? null, file: reste });
+  },
   fermer: () => {
     const st = get();
     const [suivante, ...reste] = st.file;
@@ -155,6 +174,8 @@ export function astuce(
     fete?: boolean;
     action?: DonneesAstuce['action'];
     famille?: string;
+    refus?: DonneesAstuce['refus'];
+    cible?: string;
   },
 ) {
   useAstuce.getState().poser({ texte, ...options });

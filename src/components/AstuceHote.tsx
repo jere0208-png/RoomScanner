@@ -9,7 +9,7 @@
  * ELLE NE PREND JAMAIS LE DOIGT. Une pastille qui avale un appui pendant les
  * quatre secondes où elle passe, c'est un bouton manqué et un utilisateur qui
  * ne comprend pas pourquoi. Elle est traversante d'un bout à l'autre — sauf
- * sa croix et le geste qu'elle propose, les seuls endroits où l'on peut
+ * sa croix et les gestes qu'elle propose, les seuls endroits où l'on peut
  * vouloir la toucher.
  *
  * ELLE VIT EN BAS DE `App`, comme l'alerte et pour la même raison : elle naît
@@ -56,6 +56,8 @@ export const DUREE_ASTUCE = 3000;
  * d'appuyer — deux temps, pas un.
  */
 export const DUREE_ASTUCE_ACTION = 5000;
+/** Une question se lit, se cherche des yeux sur le plan, PUIS se tranche. */
+export const DUREE_ASTUCE_QUESTION = 12000;
 /** L'en-tête d'une page (12 + 40 points, voir `EnTetePage`) et un peu d'air. */
 export const SOUS_L_EN_TETE = 60;
 /** L'air entre la pastille et les bords de l'écran. */
@@ -155,7 +157,9 @@ export function AstuceHote() {
     */
     const suite = Animated.sequence([
       entrer,
-      Animated.delay(courante.action ? DUREE_ASTUCE_ACTION : DUREE_ASTUCE),
+      Animated.delay(
+        courante.refus ? DUREE_ASTUCE_QUESTION : courante.action ? DUREE_ASTUCE_ACTION : DUREE_ASTUCE,
+      ),
       sortir,
     ]);
     suite.start(({ finished }) => {
@@ -172,7 +176,8 @@ export function AstuceHote() {
   const fete = !!courante.fete;
   const dessous =
     !!courante.action &&
-    boutonDessous(courante.texte, courante.action.label, largeurMax, fontScale);
+    // Deux réponses côte à côte ne laissent pas sa place à la question.
+    (!!courante.refus || boutonDessous(courante.texte, courante.action.label, largeurMax, fontScale));
   const dessin = courante.icone ?? (fete ? 'etoile' : 'baguette');
   /*
     EN HAUT, PARTOUT. Le patron l'avait demandé pour le plan, où elle couvrait
@@ -186,29 +191,32 @@ export function AstuceHote() {
   */
   const haut =
     ancreHaute !== null ? ancreHaute + 8 : marges.top + SOUS_L_EN_TETE;
-  const bouton = courante.action ? (
+  const geste = (g: { label: string; faire: () => void }, second = false) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={courante.action.label}
-      hitSlop={10}
+      accessibilityLabel={g.label}
+      hitSlop={courante.refus ? { top: 10, bottom: 10, left: 5, right: 5 } : 10}
       style={({ pressed }) => [
         styles.action,
         fete && styles.actionFete,
+        !!courante.refus && styles.reponse,
+        second && styles.actionSeconde,
         pressed && styles.actionPressee,
       ]}
       onPress={() => {
-        courante.action?.faire();
+        g.faire();
         fermer();
       }}
     >
       <Text
         maxFontSizeMultiplier={PLAFOND_ASTUCE}
-        style={[styles.actionTexte, fete && styles.actionTexteFete]}
+        style={[styles.actionTexte, fete && styles.actionTexteFete, second && styles.actionTexteSecond]}
       >
-        {courante.action.label}
+        {g.label}
       </Text>
     </Pressable>
-  ) : null;
+  );
+  const bouton = courante.action ? geste(courante.action) : null;
   /** Une onde : elle part du contour, s'élargit et s'éteint. */
   const onde = (debut: number, ampleur: number, opacite: number) => ({
     opacity: echo.interpolate({
@@ -320,6 +328,7 @@ export function AstuceHote() {
           {dessous ? (
             <View pointerEvents="box-none" style={styles.dessous}>
               {bouton}
+              {courante.refus ? geste(courante.refus, true) : null}
             </View>
           ) : null}
         </View>
@@ -359,7 +368,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     // Le bouton dessous : sous le texte, aligné sur lui, l'arrondi d'une carte.
     piluleHaute: { borderRadius: radius.lg, paddingVertical: 10 },
-    dessous: { flexDirection: 'row', paddingLeft: 27, paddingTop: 8 },
+    dessous: { flexDirection: 'row', paddingLeft: 27, paddingTop: 8, gap: 10 },
     rangee: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     /* La fête prend la couleur de la maison : on ne félicite pas en gris. */
     pilulefete: { backgroundColor: c.blue, borderColor: c.blue },
@@ -383,6 +392,10 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.blue,
     },
     actionFete: { backgroundColor: '#FFFFFF' },
+    reponse: { minWidth: 72, alignItems: 'center' },
+    // « Non » pèse autant sous le doigt, moins à l'œil.
+    actionSeconde: { backgroundColor: c.blueSoft },
+    actionTexteSecond: { color: c.blue },
     actionPressee: { opacity: 0.7 },
     actionTexte: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
     actionTexteFete: { color: c.blue },

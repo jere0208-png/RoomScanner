@@ -233,31 +233,59 @@ export function lireLeProfil(p: ProfilDessus): { coffre: CoffreLu | null; raison
 
 const auCentimetre = (m: number) => Math.round(m * 100) / 100;
 
+/** Trois questions au plus par relevé : au-delà, on n'aide plus, on interroge. */
+export const QUESTIONS_MAX = 3;
+
 /**
- * LE COFFRE TROUVÉ SE POSE SUR SA BAIE — sa hauteur (`coffre`, la même que
- * celle qu'on déclare à la main : l'élévation, le dossier et le contrôle la
- * lisent déjà) et sa saillie (`coffreSaillie`, qui le dessine en volume).
- * Un coffre déjà déclaré garde sa hauteur. Si la baie avait été cadrée sous
- * un tablier, elle remonte jusque sous le coffre.
+ * UN COFFRE RECONNU EST UNE QUESTION, PAS UN DESSIN. Sur des fenêtres tirées
+ * au hasard, le contre-expert a vu passer pour un coffre 45 à 50 cantonnières
+ * et 10 à 20 climatiseurs sur 100 (30/12/2026). On propose donc les trois plus
+ * avancés ; rien n'est dessiné ni coté sans « Oui ».
  */
 export function avecCoffresDuLidar(
   segments: WallSeg[],
   dessus: Record<string, ProfilDessus> | undefined,
 ): WallSeg[] {
   if (!dessus) return segments;
+  const lus = segments.flatMap((s) => {
+    const c = s.type !== 'wall' && !s.coffre && dessus[s.id] ? coffreDuProfil(dessus[s.id]) : null;
+    return c ? [{ id: s.id, c }] : [];
+  });
+  const poses = new Map(
+    lus.sort((x, y) => y.c.saillie - x.c.saillie).slice(0, QUESTIONS_MAX).map(({ id, c }) => [id, c]),
+  );
   return segments.map((s) => {
-    if (s.type === 'wall') return s;
-    const p = dessus[s.id];
-    if (!p) return s;
-    const c = coffreDuProfil(p);
-    if (!c) return s;
-    const remonte = c.baieDessous ? auCentimetre(c.bas) : 0;
+    const c = poses.get(s.id);
+    if (!c || s.type === 'wall') return s;
     return {
       ...s,
-      height: s.height + remonte,
-      yCenter: s.yCenter + remonte / 2,
-      coffre: s.coffre ?? auCentimetre(c.hauteur),
-      coffreSaillie: auCentimetre(c.saillie),
+      coffrePropose: {
+        hauteur: auCentimetre(c.hauteur),
+        saillie: auCentimetre(c.saillie),
+        remonte: c.baieDessous ? auCentimetre(c.bas) : 0,
+      },
     };
   });
 }
+
+/** Les baies dont on attend encore la réponse. */
+export const coffresADemander = (baies: readonly WallSeg[]): WallSeg[] =>
+  baies.filter((o) => o.coffrePropose && !o.coffre && !o.coffreRefuse);
+
+/** La baie, une fois la réponse donnée. */
+export function repondreAuCoffre(o: WallSeg, oui: boolean): WallSeg {
+  const { coffrePropose: p, ...baie } = o;
+  if (!p) return o;
+  if (!oui) return { ...baie, coffreRefuse: true };
+  return {
+    ...baie,
+    height: o.height + p.remonte,
+    yCenter: o.yCenter + p.remonte / 2,
+    coffre: o.coffre ?? p.hauteur,
+    coffreSaillie: p.saillie,
+  };
+}
+
+/** Une ligne et demie sur l'iPhone le plus étroit : la baie dont on parle est entourée sur le plan. */
+export const questionDuCoffre = (o: Pick<WallSeg, 'type'>): string =>
+  `Coffre de volet au-dessus de cette ${o.type === 'window' ? 'fenêtre' : o.type === 'door' ? 'porte' : 'ouverture'} ?`;

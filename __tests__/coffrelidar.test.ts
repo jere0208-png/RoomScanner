@@ -16,7 +16,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avecCoffresDuLidar, coffreDuProfil, lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
+import { avecCoffresDuLidar, coffreDuProfil, lireLeProfil, repondreAuCoffre, type ProfilDessus } from '../src/geometry/coffreLidar';
 import { avecLesBordsDuLidar } from '../src/geometry/logique';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene } from '../src/geometry/scene3d';
@@ -105,7 +105,8 @@ describe('la lecture du profil au-dessus d’une baie', () => {
   });
 });
 
-describe('le coffre trouvé se pose sur sa baie', () => {
+describe('le coffre trouvé se propose sur sa baie, et « Oui » le pose', () => {
+  const poser = (l: WallSeg[], d: Parameters<typeof avecCoffresDuLidar>[1]) => avecCoffresDuLidar(l, d).map((o) => repondreAuCoffre(o, true));
   const baie = (id: string, extra: Partial<WallSeg> = {}): WallSeg => ({
     id,
     type: 'window',
@@ -117,14 +118,14 @@ describe('le coffre trouvé se pose sur sa baie', () => {
   });
 
   it('hauteur et saillie, au centimètre', () => {
-    const [o] = avecCoffresDuLidar([baie('f1')], { f1: profil(COFFRE) });
+    const [o] = poser([baie('f1')], { f1: profil(COFFRE) });
     expect(o.coffre).toBeCloseTo(0.25, 1);
     expect(o.coffreSaillie).toBeCloseTo(0.18, 2);
   });
 
-  it('un coffre déjà déclaré à la main garde sa hauteur', () => {
-    const [o] = avecCoffresDuLidar([baie('f1', { coffre: 0.3 })], { f1: profil(COFFRE) });
-    expect(o.coffre).toBe(0.3);
+  it('un coffre déjà déclaré à la main ne se demande pas', () => {
+    const avant = baie('f1', { coffre: 0.3 });
+    expect(avecCoffresDuLidar([avant], { f1: profil(COFFRE) })[0]).toBe(avant);
   });
 
   it('un mur, ou une baie sans profil, passe tel quel', () => {
@@ -137,7 +138,7 @@ describe('le coffre trouvé se pose sur sa baie', () => {
   it('volet à moitié descendu : la baie remonte jusque sous le coffre', () => {
     const p = profil((v) => (v < 0.3 ? -4 : v < 0.52 ? 20 : 0));
     const avant = baie('f1');
-    const [o] = avecCoffresDuLidar([avant], { f1: p });
+    const [o] = poser([avant], { f1: p });
     const haut = (s: WallSeg) => s.yCenter + s.height / 2;
     const bas = (s: WallSeg) => s.yCenter - s.height / 2;
     expect(haut(o) - haut(avant)).toBeCloseTo(0.3, 2);
@@ -225,7 +226,7 @@ describe('le fil du natif au plan', () => {
     expect(gerant).toContain('sortie["dessus"] = dessus');
   });
 
-  it('les trois façons de finir un scan posent les coffres', () => {
+  it('les trois façons de finir un scan proposent les coffres', () => {
     const store = lire('src/store/scanStore.ts');
     expect(store.match(/avecCoffresDuLidar\(/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
   });

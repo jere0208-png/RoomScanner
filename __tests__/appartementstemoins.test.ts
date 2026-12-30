@@ -360,9 +360,12 @@ describe('les défauts du scan, réparés en fin de scan', () => {
     scanner(PAN_COUPE);
     const baie = st().openings.find((o) => segLength(o) > 2)!;
     expect(baie.type).toBe('window');
-    // Le coffre lu dans le maillage (à la tranche de 2 cm près), en volume.
-    expect(baie.coffre).toBeCloseTo(0.25, 1);
-    expect(baie.coffreSaillie).toBeCloseTo(0.18, 2);
+    // Le coffre lu dans le maillage (à la tranche de 2 cm près) se demande ; « Oui » le pose, en volume.
+    expect(baie.coffre).toBeUndefined();
+    act(() => st().repondreCoffre(baie.id, true));
+    const coiffee = st().openings.find((o) => o.id === baie.id)!;
+    expect(coiffee.coffre).toBeCloseTo(0.25, 1);
+    expect(coiffee.coffreSaillie).toBeCloseTo(0.18, 2);
     // Elle descend toujours au sol.
     expect(baie.yCenter - baie.height / 2 - solDesMurs(st().walls)).toBeLessThan(0.05);
     // La porte d'entrée, elle, reste une porte.

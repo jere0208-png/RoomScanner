@@ -259,6 +259,7 @@ import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
 import { ficheElec } from './result/ficheElec';
 import { astuce, useAstuce } from '../ui/astuce';
+import { demanderLesCoffres, rangerLesQuestions } from '../ui/questionsDuPlan';
 import { teinteDePorteSuivante } from '../ui/teintesPortes';
 import { celebrerSiAuxNormes, resetCelebration } from '../ui/auxNormes';
 import { useModeElec, useUsage } from '../store/usage';
@@ -3689,6 +3690,16 @@ export function ResultScreen() {
     else ancrerLesAstuces();
   }, [capturing, ancrerLesAstuces]);
   useEffect(() => () => useAstuce.getState().ancrer(null), []);
+  // Ce que le scan croit avoir vu se demande sur le plan, où la baie s'entoure.
+  useEffect(() => {
+    if (vue !== '2d') return;
+    const { openings: baies, repondreCoffre } = useScanStore.getState();
+    demanderLesCoffres(baies.filter((o) => niveauDe(o) === niveauCourant), (id, oui) => {
+      repondreCoffre(id, oui);
+      haptic(oui ? 'succes' : 'leger');
+    });
+    return rangerLesQuestions;
+  }, [vue, niveauCourant]);
 
   const sortirDuPlan = () => {
     rangerLeTravail();

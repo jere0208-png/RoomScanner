@@ -127,7 +127,7 @@ it('un maillage arrivé trop tard se dit aussi', async () => {
   expect(await terminer({ mesures: { ...eteint.mesures, maillageAbsent: 'retard' } })).toContain('reliefs non lus');
 });
 
-it('un rideau tiré devant la fenêtre ne pose pas de coffre au plan ; un coffre, si', async () => {
+it('un rideau tiré devant la fenêtre ne se propose pas ; un coffre, si, et rien n’est posé', async () => {
   const profil = (forme: (v: number) => number) => {
     const ecarts = Array.from({ length: 50 }, (_, i) => forme(-0.1 + (i + 0.5) * 0.02));
     return { pas: 0.02, depuis: -0.1, oriente: true, ecarts, nombres: ecarts.map(() => 12) };
@@ -138,7 +138,8 @@ it('un rideau tiré devant la fenêtre ne pose pas de coffre au plan ; un coffre
       maillage: PLEIN,
       dessus: { f: profil(forme) },
     });
-    return useScanStore.getState().openings.map((o) => o.coffre ?? 0);
+    expect(useScanStore.getState().openings.some((o) => o.coffre)).toBe(false);
+    return useScanStore.getState().openings.map((o) => o.coffrePropose?.hauteur ?? 0);
   };
   expect(await coffres((v) => (v < 0.18 ? 11 : 0))).toEqual([0]);
   expect((await coffres((v) => (v < 0 ? -12 : v < 0.24 ? 14 : 0)))[0]).toBeCloseTo(0.24);

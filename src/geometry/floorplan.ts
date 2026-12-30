@@ -153,6 +153,15 @@ export interface WallSeg {
    */
   coffreSaillie?: number;
   /**
+   * CE QUE LE SCAN PREND POUR UN COFFRE, EN ATTENTE DE RÉPONSE (m). Rien ne
+   * le dessine, ne le cote ni ne l'imprime : c'est une question, posée sur le
+   * plan. « Oui » le pose (`coffre`, `coffreSaillie`) et remonte la baie de
+   * `remonte`, si un tablier à demi descendu l'avait fait cadrer trop bas.
+   */
+  coffrePropose?: { hauteur: number; saillie: number; remonte: number };
+  /** « Non, ce n'est pas un coffre » : ne se redemande jamais. */
+  coffreRefuse?: boolean;
+  /**
    * DE QUEL BORD LA PORTE PIVOTE — quand quelqu'un l'a dit.
    *
    * Le plan le devine (`pivotsDesBattants` range les portes dos à dos pour

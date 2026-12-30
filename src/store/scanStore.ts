@@ -146,7 +146,7 @@ import {
   type Pt,
   type WallSeg,
 } from '../geometry/floorplan';
-import { avecCoffresDuLidar } from '../geometry/coffreLidar';
+import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
 import { avecLesBordsDuLidar, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -4105,6 +4105,8 @@ export interface ScanState {
    * en décide autrement.
    */
   toggleCoffre: (id: string, hauteur?: number) => void;
+  /** La réponse à « coffre de volet ? » : « Oui » le pose, « Non » se retient (voir `coffrePropose`). */
+  repondreCoffre: (id: string, oui: boolean) => void;
   /** Pose ou retire le détecteur d'ouverture d'une menuiserie (alarme). */
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
@@ -10434,9 +10436,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         décoration des pièces plus bas.
       */
       const rendu = cale?.rendu;
+      const bruts = sansBruts();
       const walls = devinerLesNatures(
         mursRetouches(
-      const bruts = sansBruts();
           rendu,
           jeu.walls,
           (tracesALaMain.length > 0
@@ -10444,9 +10446,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             : venus
           ).map(auNiveau),
           repere,
+          bruts,
         ),
       );
-          bruts,
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
@@ -10457,9 +10459,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls,
         repere,
         refait,
+        bruts,
       );
       const milieu = (o: WallSeg) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
-        bruts,
       const baiesALaMain = jeu.openings.filter(
         (o) =>
           !duReleve(o.id) &&
@@ -12434,11 +12436,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('coffre');
       const neuf = hauteur ?? (o.coffre ? undefined : COFFRE_H);
       set({
-        openings: st.openings.map((x) =>
-          x.id === id ? { ...x, coffre: neuf } : x,
-        ),
+        openings: st.openings.map((x) => {
+          if (x.id !== id) return x;
+          // Posé ou retiré à la main : le scan n'a plus rien à demander sur cette baie.
+          const baie = { ...x, coffre: neuf };
+          delete baie.coffrePropose;
+          if (neuf) delete baie.coffreRefuse;
+          else baie.coffreRefuse = true;
+          return baie;
+        }),
         dirty: true,
       });
+    },
+
+    repondreCoffre: (id, oui) => {
+      const st = get();
+      if (!st.openings.some((x) => x.id === id && x.coffrePropose)) return;
+      pushHistory('coffre');
+      set({ openings: st.openings.map((x) => (x.id === id ? repondreAuCoffre(x, oui) : x)), dirty: true });
     },
 
     resizeOpening: sansTraceSiRien<Parameters<ScanState['resizeOpening']>>((id, width, height) => {

@@ -1,7 +1,7 @@
 /**
  * UN SCAN SIMULÉ : les murs arrivent un à un, puis le relevé complet, au format
  * que rend RoomPlan. Géométries inventées, avec le bruit d'un vrai relevé.
- *   ?scan=t2 (défaut) | studio | l | plein (nombres à deux chiffres) | absent | refus | echec
+ *   ?scan=t2 (défaut) | studio | l | coffres (le t2, deux coffres de volet vus) | plein (nombres à deux chiffres) | absent | refus | echec
  */
 const H = 2.5;
 const LOGEMENTS = {
@@ -34,6 +34,11 @@ function releve(nom) {
   const objects = L.obj.map(([category, x, z, width, height, depth, ang], i) => ({ id: `obj-${i}`, category, width, height, depth, confidence: 'high', transform: mat(ang, x, height / 2, z) }));
   return { surfaces: [...murs, ...ouv].map(({ _a, _A, ...s }) => s), objects };
 }
+/** Un coffre de 24 cm de haut au-dessus des deux premières fenêtres, tel que le mesure `profilsAuDessus`. */
+function coffres({ surfaces }) {
+  const profil = (cm) => { const ecarts = Array.from({ length: 50 }, (_, i) => (i < 5 ? -12 : i < 17 ? cm : 0)); return { pas: 0.02, depuis: -0.1, oriente: true, ecarts, nombres: ecarts.map(() => 12) }; };
+  return Object.fromEntries(surfaces.filter((s) => s.type === 'window').slice(0, 2).map((s, i) => [s.id, profil(14 + 4 * i)]));
+}
 export function scanner(bus, q) {
   const cas = q.get('scan') || 't2'; let n = 0, minuterie = null, pause = false;
   const jouer = () => {
@@ -52,7 +57,7 @@ export function scanner(bus, q) {
     startRoomScan: async () => { pause = false; jouer(); }, startAdditionalScan: async () => { pause = false; jouer(); },
     pauseRoomScan() { pause = true; }, resumeRoomScan() { pause = false; }, abandonRoomScan() { clearInterval(minuterie); },
     stopRoomScan: async () => { clearInterval(minuterie); await new Promise((f) => setTimeout(f, 900)); const r = releve(cas);
-      return { ...r, modelPath: '', passages: 1, energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
+      return { ...r, ...(cas === 'coffres' ? { dessus: coffres(r) } : {}), modelPath: '', passages: 1, energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
     setTorch: async (on) => on,
   };
 }

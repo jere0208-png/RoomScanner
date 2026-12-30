@@ -492,6 +492,7 @@ import {
   type Place,
 } from '../geometry/cotes';
 import { haptic, releaseHaptic } from '../ui/haptic';
+import { useAstuce } from '../ui/astuce';
 import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
@@ -6360,6 +6361,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             </SurLaFeuille>
 
             <SurLaFeuille f={fTraits}>{coucheDesRappels}</SurLaFeuille>
+            {mTraits && <SurLaFeuille f={fTraits}><BaieDemandee openings={openings} mapping={mTraits} c={c} /></SurLaFeuille>}
             {/* Le calque de capture : au-dessus de TOUT, et seulement
                 pendant une pose. */}
             {/*
@@ -7681,6 +7683,36 @@ function MursNesEnVol({
           enVol
         />
       ))}
+    </G>
+  );
+}
+
+/**
+ * LA BAIE DONT PARLE LA QUESTION (« coffre de volet ? ») : entourée tant que la
+ * bulle est là. Hors du plan principal, et sur l'image qu'on partage, la bulle
+ * n'a pas d'ancre : rien ne s'entoure.
+ */
+function BaieDemandee({ openings, mapping, c }: { openings: readonly WallSeg[]; mapping: EffMapping; c: Palette }) {
+  const cible = useAstuce((e) => (e.ancreHaute === null ? undefined : e.courante?.cible));
+  const o = cible ? openings.find((x) => x.id === cible) : undefined;
+  if (!o) return null;
+  const [a, b] = [mapping.toPx(o.a), mapping.toPx(o.b)];
+  const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+  const [l, h] = [Math.hypot(b.x - a.x, b.y - a.y) + 10, 24];
+  return (
+    <G pointerEvents="none" testID="baie-demandee">
+      <Rect
+        x={x - l / 2}
+        y={y - h / 2}
+        width={l}
+        height={h}
+        rx={h / 2}
+        transform={`rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI} ${x} ${y})`}
+        fill={c.blue}
+        fillOpacity={0.14}
+        stroke={c.blue}
+        strokeWidth={2.5}
+      />
     </G>
   );
 }
