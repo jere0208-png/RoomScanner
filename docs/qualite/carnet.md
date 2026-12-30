@@ -11,6 +11,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Finir en douceur (29/12/2026) : ne jamais se laisser couper par la limite d'utilisation. Aucun outil ne donne le pourcentage : donc sauvegarder sur `tour/en-cours` après chaque étape, petits lots, deux agents à la fois au plus, et ne rien lancer de long en fin de crédit.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
+- « Visiter » est le seul mot pour la visite 3D, à l'accueil comme sur le plan (30/12/2026). Ne plus reposer la question.
 
 ## Tour en cours
 
@@ -172,7 +173,7 @@ Le patron, sur son iPhone : titre et cadres « trop zoomés ». Titre −20 %, t
 PLAFOND ATTEINT : toute nouveauté devra remplacer quelque chose. Écartés : vignette du dernier plan (double la barre
 noire), « Mesurer » (se confond avec Scanner), contrôle aux normes (électricien seulement), conseil du moment (du texte).
 Règle : un cadre a un rayon de 24, une ligne est une capsule. À voir sur iPhone : espacement des lettres du titre
-(−0,045 réglé pour 47 ; si serré, −0,035). Au patron : « Explorer » (plan) et « Visiter » (accueil) sont la même visite.
+(−0,045 réglé pour 47 ; si serré, −0,035). « Visiter » partout, tranché par le patron le 30/12.
 
 ## Tour 3, constats du 29/12, contredits le même jour
 
@@ -236,8 +237,8 @@ iPhone : « Annuler » touché d'un second doigt en plein tracé.
 
 ## REPRISE (30/12/2026)
 
-Tour 4 LIVRÉ sur `main` (4625557, exécution 52665853156) : stabilité, cohérence, « Dessiner ». Attend le patron :
-« Visiter » au lieu d'« Explorer ». TOUR 5 OUVERT le 30/12, vague 1 : `testeur-finitions` et `testeur-documents` (que le
+Tour 4 LIVRÉ sur `main` (4625557, exécution 52665853156) : stabilité, cohérence, « Dessiner ». Le patron garde
+« Visiter » (30/12). TOUR 5 OUVERT le 30/12, vague 1 : `testeur-finitions` et `testeur-documents` (que le
 tour 3 n'avait pas eus) ; images dans `scratchpad/t5/`. Ensuite, par deux : scan et 3D ; électricien et plan 2D ; novice et simplicité ;
 robustesse et concurrence.
 
