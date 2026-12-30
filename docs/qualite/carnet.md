@@ -14,6 +14,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Équipe intransigeante (30/12/2026) : un superviseur par domaine, un agent qui veille à l'équipe, chaque page et chaque fenêtre épurée, une trame de design commune (`trame-design.md`).
 - Les bugs se signalent tout seuls (30/12/2026) : on les lit et on les corrige sans que le patron ait à les envoyer. Dernier diagnostic lu : 2026-10-18_20-42-05
 - « Visiter » est le seul mot pour la visite 3D, à l'accueil comme sur le plan (30/12/2026). Ne plus reposer la question.
+- Le veinage discret du bois sur les meubles RESTE (30/12/2026) : il remplace la consigne « enlève les textures sur les meubles » pour le bois seulement ; les tissus restent sans trame. Ne plus reposer la question.
 
 ## Tour en cours
 
