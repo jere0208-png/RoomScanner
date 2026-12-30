@@ -7107,28 +7107,23 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     sens={sens}
                     borne={{ w: layout.w, h: layout.h }}
                   />
-                  {onDeleteWall
-                    ? (() => {
-                        /*
-                          LA CROIX À CÔTÉ DE LA ROTATION — relevé du patron :
-                          « une croix de suppression à côté du bouton de
-                          rotation, directement à côté du mur, pour gagner du
-                          temps ». Même flanc que la poignée, un cran plus loin
-                          le long du mur : jamais sur la barre du mur, qui est
-                          de l'autre côté.
-                        */
-                        const at = croixDuMurAt(w, mapping, sens, { w: layout.w, h: layout.h });
-                        return (
-                          <TouchableOpacity
-                            style={[styles.wallDelete, { left: at.x - 15, top: at.y - 15 }]}
-                            accessibilityLabel="Retirer le mur"
-                            hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
-                            onPress={() => onDeleteWall(w.id)}>
-                            <CloseCross size={14} color="#FFFFFF" weight={3.2} />
-                          </TouchableOpacity>
-                        );
-                      })()
-                    : null}
+                  {/*
+                    LA CROIX À CÔTÉ DE LA ROTATION — relevé du patron :
+                    « une croix de suppression à côté du bouton de
+                    rotation, directement à côté du mur, pour gagner du
+                    temps ». Même flanc que la poignée, un cran plus loin
+                    le long du mur : jamais sur la barre du mur, qui est
+                    de l'autre côté.
+                  */}
+                  {onDeleteWall ? (
+                    <CroixDuMur
+                      wall={w}
+                      mapping={mapping}
+                      sens={sens}
+                      borne={{ w: layout.w, h: layout.h }}
+                      onPress={() => onDeleteWall(w.id)}
+                    />
+                  ) : null}
                 </React.Fragment>
               );
             })()}
@@ -9055,6 +9050,34 @@ export function croixDuMurAt(
     !borne || (q.x >= 21 && q.x <= borne.w - 21 && q.y >= 21 && q.y <= borne.h - 21);
   const q = pose(1);
   return dedans(q) ? q : pose(-1);
+}
+
+/** La croix du mur choisi : elle suit le mur qu'on tire, comme sa poignée. */
+function CroixDuMur({
+  wall,
+  mapping,
+  sens,
+  borne,
+  onPress,
+}: {
+  wall: WallSeg;
+  mapping: EffMapping;
+  sens: 1 | -1;
+  borne: { w: number; h: number };
+  onPress: () => void;
+}) {
+  const styles = getStyles(useTheme());
+  const enVol = usePlanEnVol((st) => st.plan?.murs.get(wall.id) ?? null);
+  const at = croixDuMurAt(enVol ?? wall, mapping, sens, borne);
+  return (
+    <TouchableOpacity
+      style={[styles.wallDelete, { left: at.x - 15, top: at.y - 15 }]}
+      accessibilityLabel="Retirer le mur"
+      hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
+      onPress={onPress}>
+      <CloseCross size={14} color="#FFFFFF" weight={3.2} />
+    </TouchableOpacity>
+  );
 }
 
 function CornerHandle({
