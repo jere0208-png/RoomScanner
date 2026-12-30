@@ -108,7 +108,7 @@ const ORGANES: { cle: string; organe: Organe; nom: string; note: string; modele:
     note: '63 A · 2 places',
     modele: { organe: 'interrupteur', calibre: 63 },
   },
-  { cle: 'repartiteur', organe: 'repartiteur', nom: 'Répartiteur', note: '4 × 14 départs · 6 places', modele: { organe: 'repartiteur', calibre: null } },
+  { cle: 'repartiteur', organe: 'repartiteur', nom: 'Répartiteur', note: '4 × 14 départs · 6\u00a0places', modele: { organe: 'repartiteur', calibre: null } },
   {
     cle: 'diff-a',
     organe: 'differentiel',

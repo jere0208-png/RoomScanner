@@ -5,7 +5,7 @@
  * dire de quel niveau ils étaient.
  */
 import { buildScanPdf } from '../src/export/pdf';
-import { detectRooms, type WallSeg } from '../src/geometry/floorplan';
+import { detectRooms, splitAtJunctions, type WallSeg } from '../src/geometry/floorplan';
 
 const latin1 = (b: Uint8Array) => {
   let s = '';
@@ -68,5 +68,29 @@ describe('le sommaire d’une maison à étage', () => {
     const s = sommaire(0, false);
     expect(s).not.toContain('L’ÉLECTRICITÉ');
     expect(s).toContain('Élévations — Rez-de-chaussée');
+  });
+
+  it('quatre niveaux : la liste reste sous les cases, et rien n’y manque', () => {
+    const etage = (k: number) => {
+      const m = (id: string, ax: number, az: number, bx: number, bz: number) => mur(`${id}${k}`, ax, az, bx, bz, { niveau: k });
+      const walls = splitAtJunctions([
+        m('n', 0, 0, 16, 0), m('e', 16, 0, 16, 8), m('s', 16, 8, 0, 8), m('o', 0, 8, 0, 0),
+        m('m', 0, 4, 16, 4), m('a', 4, 0, 4, 8), m('b', 8, 0, 8, 8), m('c', 12, 0, 12, 8),
+      ]);
+      const rooms = detectRooms(walls).map((r, i) => ({ id: `r${k}${i}`, wallIds: r.wallIds, niveau: k }));
+      const roomNames = Object.fromEntries(rooms.map((r, i) => [r.id, `Chambre ${k}${i}`]));
+      return { nom: ['Rez-de-chaussée', '1er étage', '2e étage', 'Combles'][k], courant: k === 0, scan: { walls, openings: [], objects: [], rooms, roomNames, fixtures: [] } };
+    };
+    const niveaux = [0, 1, 2, 3].map(etage);
+    const page = pagesDe(
+      buildScanPdf({ name: 'Grande maison', ...niveaux[0].scan, modeElec: true } as never, true, {
+        garde: true, metre: true, elevations: true, toutesElevations: true, niveaux,
+        schemas: { rows: [{ id: 'c1', mark: 'C1', label: 'Prises' }], differentials: [], multi: [], marks: new Map(), maison: { nom: 'Maison', ceiling: [], fixtures: [] } },
+      } as never),
+    )[0];
+    const haut = (mot: string) => +page.match(new RegExp(`1 0 0 1 [\\d.]+ ([\\d.]+) Tm[^\\n]*\\(${mot}`))![1];
+    // La case fait 46 pt, son intitulé est à 16 pt de son bord haut.
+    expect(haut('Contenu du dossier') + 14).toBeLessThan(haut('SURFACE AU SOL') - 30);
+    for (const k of [0, 1, 2, 3]) expect(page).toContain(`Chambre ${k}2 : `);
   });
 });

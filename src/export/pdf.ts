@@ -9045,12 +9045,13 @@ export function contenuDuDossier(suite: FeuilleAnnoncee[], premiere = 2): LigneD
   return out;
 }
 
-/** Les pièces d'un groupe à la suite (« Séjour 7 à 9 · Cuisine 14, 23 »), au lieu d'une ligne chacune. */
+/** Les pièces d'un groupe à la suite (« Séjour : 7 à 9 · Cuisine : 14, 23 »), au lieu d'une ligne chacune. */
 function serrerLesPieces(contenu: LigneDuContenu[], largeur: number): LigneDuContenu[] {
   const out: LigneDuContenu[] = [];
   for (const l of contenu) {
     const avant = out[out.length - 1];
-    const mot = l.sorte === 'piece' ? `${l.texte} ${l.pages}` : '';
+    // Les deux-points : « Chambre 1 24 à 27 » se lisait « Chambre 124 ».
+    const mot = l.sorte === 'piece' ? `${l.texte} : ${l.pages}` : '';
     const ligne = avant?.sorte === 'piece' ? `${avant.texte} \u00b7 ${mot}` : '';
     if (l.sorte !== 'piece') out.push(l);
     // Jamais coupé au milieu d'une pièce.
@@ -9210,7 +9211,18 @@ function gardePage(
     const serre = serrerLesPieces(contenu, w - 34);
     if (y - 20 - basDe(serre) > 120) contenu = serre;
   }
-  const basVue = basDe(contenu);
+  /*
+    LA LISTE NE MONTE PAS SUR LES CHIFFRES — relecture des documents : une
+    maison de quatre niveaux posait « Contenu du dossier » sur ses trois
+    cases. Sans place pour la vue, les pièces se serrent aussi ; puis les
+    lignes se rapprochent, juste de ce qu'il faut.
+  */
+  const plafond = y - 14;
+  if (basDe(contenu) > plafond) contenu = serrerLesPieces(contenu, w - 34);
+  const hauteurDesLignes = contenu.reduce((h, l) => h + PAS_DU_CONTENU[l.sorte], 0);
+  const serrage = Math.max(0.8, Math.min(1, (plafond - FRAME.y - TITLE_H - 52) / Math.max(1, hauteurDesLignes)));
+  const pasDe = (l: LigneDuContenu) => PAS_DU_CONTENU[l.sorte] * serrage;
+  const basVue = Math.min(basDe(contenu), plafond);
   if (montrerLaVue && y - 20 - basVue > 120) {
     draw3DView(
       d,
@@ -9242,8 +9254,8 @@ function gardePage(
   yl -= 6;
   d.line(x0, yl, x0 + w, yl, 0.6, INK);
   for (const l of contenu) {
-    if (yl - PAS_DU_CONTENU[l.sorte] < FRAME.y + TITLE_H + 10) break;
-    yl -= PAS_DU_CONTENU[l.sorte];
+    if (yl - pasDe(l) < FRAME.y + TITLE_H + 10) break;
+    yl -= pasDe(l);
     if (l.sorte === 'partie') {
       d.text(l.texte.toUpperCase(), x0, yl, 8, GREY, { bold: true, align: 'left' });
       continue;
