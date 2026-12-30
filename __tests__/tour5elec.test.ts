@@ -27,6 +27,7 @@ import {
   roomInputsOf,
   wallToRooms,
 } from '../src/geometry/nfc15100';
+import { multiWire, schemaRows } from '../src/geometry/schema';
 import { ancrerElec } from '../src/geometry/viseur';
 import { useScanStore } from '../src/store/scanStore';
 
@@ -411,5 +412,74 @@ describe('Un va-et-vient ne met pas tout son circuit en navettes', () => {
   it('deux interrupteurs reliés au même point font un va-et-vient, sans toucher au voisin', () => {
     const f = ['x', 'y', 'z'].map((i) => mural(i, 'inter'));
     expect(fil(f, [dcl('d1', ['x', 'y']), dcl('d2', ['z'])])).toEqual({ phase: 20, navette: 40, retour: 40 });
+  });
+});
+
+describe('La prise commandée est un point lumineux', () => {
+  /** Un salon : une prise simple, une prise commandée par `it`, un plafonnier et son interrupteur. */
+  const salon = () => {
+    neuf();
+    const r = piece('Séjour', 0, 0, 5, 4);
+    porte(r, 's');
+    const o = mur(r, 'o').id;
+    st().addFixture('tableau', mur(r, 'e').id, 1);
+    const libre = st().addFixture('prise', o, 0.6)!;
+    const com = st().addFixture('prise', o, 1.4)!;
+    const itPrise = st().addFixture('inter', o, 2.2)!;
+    const itLampe = st().addFixture('inter', o, 3)!;
+    const lampe = st().addCeiling('dcl', r, { x: 2, z: 1.5 })!;
+    st().toggleCeilingCommand(lampe, itLampe);
+    return { r, o, libre, com, itPrise };
+  };
+  const documents = () => {
+    const s = st();
+    const l = listeDuLogement(s.walls, s.rooms, s.fixtures, s.ceiling, s.openings, s.objects);
+    return { ...l, unifilaire: schemaRows(l.liste.circuits, [], s.fixtures, s.ceiling) };
+  };
+  const de = (i: string) => circuits().filter((c) => c.fixtureIds.includes(i));
+
+  it('reliée, elle passe au circuit de son interrupteur, comptée une fois ; déliée, elle revient', () => {
+    const { libre, com, itPrise } = salon();
+    const avant = circuits();
+    expect(st().lierElements(com, itPrise)).toBe(true);
+    expect(de(com)).toHaveLength(1);
+    expect(de(com)[0]).toMatchObject({ nature: 'eclairage', breaker: 16, points: 2 });
+    expect(de(com)[0].fixtureIds).toContain(itPrise);
+    expect(de(libre)[0]).toMatchObject({ nature: 'prises', points: 1 });
+    // L'interrupteur supprimé : plus rien ne la commande.
+    st().removeFixture(itPrise);
+    expect(de(com)[0].nature).toBe('prises');
+    expect(avant.find((c) => c.fixtureIds.includes(com))!.nature).toBe('prises');
+  });
+
+  it('l’unifilaire, les fils et la gaine suivent', () => {
+    const { com, itPrise } = salon();
+    st().lierElements(com, itPrise);
+    const { liste, pull, unifilaire } = documents();
+    const c = liste.circuits.find((x) => x.fixtureIds.includes(com))!;
+    expect(unifilaire.find((l) => l.circuitId === c.id)!.points).toContain('1 × prise 16 A commandée');
+    // Neutre, terre et retour : la phase reste à l'interrupteur, et la gaine
+    // vient du tableau, pas de la prise voisine.
+    const t = pull.find((p) => p.circuitId === c.id)!.troncons.find((x) => x.id === com)!;
+    expect(t.role).toBe('lumiere');
+    const blocs = multiWire(c, st().fixtures, 'C1').runs;
+    expect(blocs.map((b) => b.titre)).toEqual(['Vers la commande', 'Vers le point lumineux']);
+  });
+
+  it('deux prises voisines commandées par deux interrupteurs ne se pontent pas', () => {
+    const { com, itPrise, o } = salon();
+    const com2 = st().addFixture('prise', o, 1.7)!;
+    const it2 = st().addFixture('inter', o, 2.5)!;
+    st().lierElements(com, itPrise);
+    st().lierElements(com2, it2);
+    const t = documents().pull.flatMap((p) => p.troncons).filter((x) => [com, com2].includes(x.id));
+    expect(t.every((x) => x.conduit > 2)).toBe(true);
+  });
+
+  it('l’interrupteur général ne fait pas d’une prise un point lumineux', () => {
+    const { com, o } = salon();
+    const ig = st().addFixture('interGeneral', o, 2.6)!;
+    useScanStore.setState({ fixtures: st().fixtures.map((f) => (f.id === com ? { ...f, commands: [ig] } : f)) });
+    expect(de(com)[0].nature).toBe('prises');
   });
 });

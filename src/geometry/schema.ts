@@ -23,7 +23,7 @@
  * Ce module ne dessine rien : il produit la STRUCTURE des deux schémas. Le
  * PDF s'occupe du tracé, l'écran pourra s'en servir plus tard.
  */
-import { FIXTURES, postsOf, socketsOf, type Fixture, type FixtureKind } from './electrical';
+import { FIXTURES, postsOf, seCommande, socketsOf, type Fixture, type FixtureKind } from './electrical';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import type { Circuit, Differential } from './nfc15100';
 import { conduitFor } from './conduits';
@@ -70,6 +70,8 @@ export const COMMANDES: FixtureKind[] = [
 ];
 /** Les POINTS LUMINEUX : sans l'un d'eux, il n'y a rien à retourner. */
 export const LUMIERES: FixtureKind[] = ['applique', 'boite', 'sortieCable'];
+/** Sur un circuit d'ÉCLAIRAGE, une prise ne peut être que commandée (voir `planCircuits`). */
+const estPoint = (kind: FixtureKind) => LUMIERES.includes(kind) || seCommande(kind);
 
 /**
  * Les conducteurs d'un circuit — ceux qu'on tire VRAIMENT.
@@ -129,7 +131,7 @@ export function wiresOf(circuit: Circuit, fixtures?: Fixture[]): Wire[] {
   */
   const auPlafond = circuit.ceilingIds?.length ?? 0;
   const lumieres =
-    (poses ? poses.filter((f) => LUMIERES.includes(f.kind)).length : 1) +
+    (poses ? poses.filter((f) => estPoint(f.kind)).length : 1) +
     auPlafond;
   // Les liens tracés décident quand on les a (voir `Circuit.vaEtVient`).
   const vaEtVient =
@@ -169,8 +171,8 @@ export type RoleDepart = 'commande' | 'lumiere' | 'autre';
  *     chaque côté, jamais six dans la même gaine ;
  *   — VERS UN POINT LUMINEUX : le neutre, la terre, et le retour de lampe.
  *     C'est exactement ce que dit le relevé — « retour lampe, bleu, terre » ;
- *   — VERS AUTRE CHOSE, une prise commandée par exemple : phase, neutre,
- *     terre, comme n'importe quel socle.
+ *     La prise commandée en est un : elle se câble comme une lampe ;
+ *   — VERS AUTRE CHOSE : phase, neutre, terre, comme n'importe quel socle.
  *
  * ET ÇA NE CHANGE PAS QUE LE DESSIN. Le diamètre de la gaine se calcule sur
  * le nombre de fils qu'elle avale (règle du tiers, voir `conduitPour`) :
@@ -304,6 +306,10 @@ function pointsOf(circuit: Circuit, fixtures: Fixture[], ceiling: CeilingFixture
   const parType = new Map<string, number>();
   const compter = (libelle: string) => parType.set(libelle, (parType.get(libelle) ?? 0) + 1);
   for (const f of siens) {
+    if (circuit.nature === 'eclairage' && socketsOf(f.kind) > 0) {
+      compter(`${enMinuscule(FIXTURES[f.kind].label)} commandée`);
+      continue;
+    }
     for (const k of postsOf(f.kind) as FixtureKind[]) {
       if (circuit.nature !== 'specialise' && circuit.nature !== 'cuisson' && circuit.nature !== 'sortie' && socketsOf(k) > 0) continue;
       compter(enMinuscule(FIXTURES[k].label));
@@ -402,10 +408,10 @@ export function multiWire(
   */
   const aCommande = devices.some((d) => COMMANDES.includes(d.kind));
   const aLumiere =
-    devices.some((d) => LUMIERES.includes(d.kind)) ||
+    devices.some((d) => estPoint(d.kind)) ||
     (circuit.ceilingIds?.length ?? 0) > 0;
   const aAutre = devices.some(
-    (d) => !COMMANDES.includes(d.kind) && !LUMIERES.includes(d.kind),
+    (d) => !COMMANDES.includes(d.kind) && !estPoint(d.kind),
   );
   const runs: { titre: string; wires: Wire[] }[] = [];
   if (circuit.nature !== 'eclairage' || circuit.section === null) {

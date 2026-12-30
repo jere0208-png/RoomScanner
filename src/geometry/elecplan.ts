@@ -11,6 +11,7 @@ import {
   faceX,
   facePoint,
   wallFace,
+  seCommande,
   type Fixture,
 } from './electrical';
 import {
@@ -210,6 +211,8 @@ export function planRoutes(
       — même pan de mur et même face : on ne ponte pas à travers une porte,
         et pas non plus d'un côté d'une cloison à l'autre ;
       — la prise ne l'a pas refusé (`sansPontage`).
+    La prise commandée, sur le circuit d'éclairage, ne se ponte pas non plus :
+    comme l'interrupteur, son retour lui est propre.
 
     LA TÊTE DE CHAÎNE EST LA PLUS PROCHE DU TABLEAU, et non la première par
     ordre d'abscisse : c'est elle qu'on alimente, et les autres se prennent
@@ -219,6 +222,7 @@ export function planRoutes(
   const murParId = new Map(walls.map((w) => [w.id, w]));
   const chaines = (c: Circuit): Map<string, string[]> => {
     const groupes = new Map<string, Fixture[]>();
+    if (c.nature === 'eclairage') return new Map();
     for (const id of c.fixtureIds) {
       const f = fixtures.find((x) => x.id === id);
       if (!f || f.kind !== 'prise' || f.sansPontage) continue;
@@ -435,7 +439,7 @@ export function planRoutes(
           ? 'lumiere'
           : COMMANDES.includes(mural.kind)
           ? 'commande'
-          : LUMIERES.includes(mural.kind)
+          : LUMIERES.includes(mural.kind) || (c.nature === 'eclairage' && seCommande(mural.kind))
           ? 'lumiere'
           : 'autre';
         return { id: r.fixtureId, conduit: r.conduit, cable: r.length, role };

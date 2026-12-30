@@ -44,6 +44,7 @@ import { roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } fro
 import {
   FIXTURES,
   postsOf,
+  seCommande,
   rjOf,
   socketsOf,
   USAGES,
@@ -2166,7 +2167,21 @@ export function planCircuits(
     });
   }
 
-  const socles = fixtures.filter((f) => socketsOf(f.kind) > 0);
+  /*
+    UNE PRISE COMMANDÉE EST UN POINT LUMINEUX : on y branche une lampe, et son
+    fil vient de l'interrupteur, sur le 16 A de l'éclairage. Laissée au circuit
+    des prises, elle mêlait deux disjoncteurs dans le même boîtier. L'interrupteur
+    général n'en fait pas une : il coupe, il ne commande pas.
+  */
+  const commandees = fixtures.filter(
+    (f) =>
+      seCommande(f.kind) &&
+      socketsOf(f.kind) > 0 &&
+      (f.commands ?? []).some((cid) =>
+        fixtures.some((x) => x.id === cid && x.kind !== 'interGeneral' && COMMANDES_MURALES.includes(x.kind)),
+      ),
+  );
+  const socles = fixtures.filter((f) => socketsOf(f.kind) > 0 && !commandees.includes(f));
   const cuisine = socles.filter(isKitchen);
   const ailleurs = socles.filter((f) => !isKitchen(f));
   chunkByLoad(cuisine, MAX_SOCLES_CUISINE, (f) => socketsOf(f.kind)).forEach((lot, i) =>
@@ -2203,7 +2218,7 @@ export function planCircuits(
    * des commandes — et à ne dessiner aucune gaine jusqu'à elles.
    */
   const commandes = fixtures.filter((f) => COMMANDES_MURALES.includes(f.kind));
-  const lumieres = fixtures.filter((f) => f.kind === 'applique');
+  const lumieres = [...fixtures.filter((f) => f.kind === 'applique'), ...commandees];
   /**
    * LES POINTS DU PLAFOND COMPTENT AUSSI.
    *
@@ -2380,7 +2395,7 @@ export function planCircuits(
         ),
       ];
       const pointsIci: { id: string; commands?: string[] }[] = [
-        ...lot.filter((f) => f.kind === 'applique'),
+        ...lot.filter((f) => lumieres.includes(f)),
         ...hauts,
       ];
       const lies = pointsIci.some((p) => (p.commands ?? []).length > 0);
