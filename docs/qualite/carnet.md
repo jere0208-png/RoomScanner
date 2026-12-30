@@ -359,3 +359,13 @@ l'iPhone (`iphone.js`). (2) « Des textes touchent la barre du compteur », « l
 clarté des traits sautent et les noms changent de place, 0,3 s après l'arrêt du doigt ; le mouvement, lui, tient 60 images par seconde. Confié à
 `specialiste-plan-2d`. (4) « Un agent spécialisé dans le scan lidar » : `specialiste-lidar`. (5) « Tous les défauts dont je t'ai parlé auraient dû être
 déjà trouvés par les agents, ils doivent s'améliorer » : `intendant`.
+
+30/12/2026, scan LiDAR (spécialiste). Corrigé, Swift compilé, À VOIR SUR IPHONE : session tombée (chaud, trop grand, suivi perdu) = relevé gardé et
+« Scan interrompu » ; passage raté en arrière-plan retenté à « Terminer » ; assemblage refusé = passage le plus complet + phrase au bilan ; caméra coupée
+après « Terminer » en pause ; écran gardé allumé ; « Il manque un mur » voit les pans de plus de 3,50 m (12 % → 64 % des oublis simulés, 0 fausse alerte
+sur 320) ; « Terminer » dégage la maquette d'Apple. Épreuve permanente : `justessescan`.
+Reste : cloison relevée d'un seul côté = 3 à 13 % de surface en trop (simulé), attend un vrai relevé de deux pièces mesuré au mètre ; « Scanner une autre
+pièce » repart d'un repère neuf, cause probable des assemblages refusés ; murs courbes et non rectangulaires ignorés ; porte du couloir 0,81 pour 0,83 m ;
+taille du mur manquant fausse de plus de 50 cm une fois sur dix.
+Les trois suivantes : épaisseur des cloisons lue dans le maillage ; même repère d'une pièce à l'autre ; scan gardé sur le disque à chaque pause.
+Visite (30/12) : vrai jour calculé une fois à l'ouverture (`RoomScanJour.m`, `RoomScanJourVisite.swift`). À voir sur iPhone ; carrelage peut-être trop sombre.
