@@ -6,7 +6,7 @@ import { buildScene, sceneFraming, type ScenePalette } from '../src/geometry/sce
 import { avanceDeLaCible, cameraOrbite, projeterParLaCamera, reculDeLOeil } from '../src/geometry/maquette3d';
 import { pocheDesMurs, facadesEpaisses } from '../src/geometry/poche';
 import { roomParts, wallQuadsOf, type WallSeg } from '../src/geometry/floorplan';
-import { vueSurLePlan } from '../src/ui/vueMaquette';
+import { enInclinant, vueSurLePlan } from '../src/ui/vueMaquette';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg =>
   ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25 }) as WallSeg;
@@ -54,4 +54,12 @@ test('en inclinant, la cible redescend au milieu du logement sans à-coup', () =
     expect(Math.abs(r - avant)).toBeLessThan(0.3);
     avant = r;
   }
+});
+
+test('en inclinant, la maison revient entière à l’écran ; un zoom voulu se garde', () => {
+  const duPlan = { theta: 0, tilt: 0, zoom: 1.2, ox: 4, oy: -12 };
+  expect(enInclinant(duPlan, 0)).toEqual(duPlan);
+  expect(enInclinant(duPlan, 40)).toMatchObject({ zoom: 1, ox: 0, oy: -0, tilt: 40 });
+  const zoomee = { theta: 0, tilt: 0, zoom: 2.4, ox: 4, oy: -12 };
+  expect(enInclinant(zoomee, 40)).toEqual({ ...zoomee, tilt: 40 });
 });

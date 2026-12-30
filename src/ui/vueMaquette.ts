@@ -21,6 +21,19 @@ export function estCadree(v: View3DParams): boolean {
   return Math.abs(v.zoom - 1) < 0.02 && Math.abs(v.ox) < 1 && Math.abs(v.oy) < 1;
 }
 
+/**
+ * LA MAISON ENTIÈRE QUAND ON L'INCLINE. Vue du dessus, elle garde l'échelle du
+ * plan, qui remplit l'écran ; penchée et tournée, ses angles en sortaient. Le
+ * cadrage revient donc en douceur à la vue entière pendant qu'on incline — sauf
+ * si l'on a zoomé ou déplacé le plan exprès : ce cadrage-là se garde.
+ */
+export function enInclinant(base: View3DParams, tilt: number): View3DParams {
+  const venueDuPlan = base.tilt < 25 && base.zoom > 1 && base.zoom < 1.4 && Math.hypot(base.ox, base.oy) < 60;
+  if (!venueDuPlan) return { ...base, tilt };
+  const t = Math.min(1, Math.max(0, (tilt - base.tilt) / (25 - base.tilt)));
+  return { ...base, tilt, zoom: base.zoom + (1 - base.zoom) * t, ox: base.ox * (1 - t), oy: base.oy * (1 - t) };
+}
+
 /** Même zoom et même place, quels que soient l'angle et l'inclinaison. */
 export function memeCadrage(a: View3DParams, b: View3DParams): boolean {
   return Math.abs(a.zoom - b.zoom) < 0.02 && Math.abs(a.ox - b.ox) < 1 && Math.abs(a.oy - b.oy) < 1;

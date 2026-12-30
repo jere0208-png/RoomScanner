@@ -114,7 +114,7 @@ import {
 } from '../geometry/electrical';
 import type { Circuit } from '../geometry/nfc15100';
 import type { CeilingFixture } from '../geometry/ceiling';
-import { vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import { annoncerLaMaquette, cleDeLaMaquette } from '../ui/realiteAugmentee';
 import { circuitColor } from '../geometry/schema';
 
@@ -1183,11 +1183,11 @@ export function Iso3DView({
         } else {
           const ddx = g.dx - base.dx0;
           const ddy = g.dy - base.dy0;
+          const tilt = clamp(base.v.tilt - ddy * 0.3, 0, 80);
           update({
-            ...base.v,
+            ...enInclinant(base.v, tilt),
             // Glisser à droite « pousse » la face avant vers la droite.
             theta: base.v.theta - ddx * 0.45,
-            tilt: clamp(base.v.tilt - ddy * 0.3, 0, 80),
           });
         }
       },
