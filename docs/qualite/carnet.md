@@ -73,6 +73,9 @@ Restes connus du tour 1 :
 | testeur-robustesse | 29/12/2026, tour 2 |
 | testeur-simplicite | 29/12/2026, tour 2 |
 | veilleur-concurrence | 29/12/2026, tour 2 |
+| superviseur-design | 30/12/2026, tour 5, REFUSÉ |
+| superviseur-comprehension, -fonction, -fluidite, -modernite | jamais |
+| intendant | jamais |
 
 ## Corrigé
 
@@ -109,6 +112,12 @@ Restes connus du tour 1 :
 
 ## À décider par le patron
 
+- Annuler et refaire, gris tant qu'il n'y a rien à défaire : les cacher ? (superviseur design, 30/12)
+- « Exporter ou imprimer » est dans le menu « ⋯ » et sous Partager, juste à côté : n'en garder qu'un ?
+- La croix rouge qui retire un meuble ressemble à « fermer » : une corbeille à la place ? (La croix du mur est sa demande.)
+- « Annuler » et la croix dans la même fenêtre de saisie : n'en garder qu'un ?
+- Bilan du scan : note sur 100, étoiles et « Excellent » disent la même chose : n'en garder qu'un ou deux ?
+- Signaler aussi les pannes des autres utilisateurs, une fois l'app publiée ? (Ajout serveur, et à déclarer à Apple.)
 - **Règles électriques : ne plus demander.** Consigne du 29/12/2026 : « fie-toi au mieux à la norme NF C 15-100, sans me demander ».
 - Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
 - « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
@@ -259,19 +268,18 @@ Tour 5, vagues 2 et 3 (30/12), PUBLIÉ : « Dessiner » (deux pièces sous le m�
 « Pièce non ajoutée » ; « Recalculer » qui répond ; « Recommencer » après un assemblage raté ; consignes jamais affichées retirées) ; page de
 garde à quatre niveaux ; électricité, points 1 à 4 (plaque de la fiche en 6 mm² / 32 A, tableau hors salle d'eau et WC, prise du lave-linge
 hors volumes, cuisine ouverte = séjour sur la surface moins 8 m² + six socles, d'après les guides Schneider et EDF).
-RESTE DU LOT ÉLECTRICITÉ, à reprendre (scripts et `constats.md` du relecteur dans `scratchpad/t5/elec/`, qui peut disparaître) :
-- 5. caméra et détecteur de présence comptés comme éclairage (`nfc15100.ts`, test `watts > 0`, deux endroits ; `auto.ts`, « n'importe quel
-  appareil de plafond vaut lumière ») : une seule fonction « est un luminaire » ; la caméra (PoE, 12 V) hors des circuits d'éclairage ; le
-  détecteur vaut commande.
-- 6. RJ45 en trop : `corrigerConstat` pose au niveau affiché ce qui manque à un autre niveau ; `compte('rj45')` ignore les plaques combinées
-  (employer `rjOf`).
-- 7. `conduits.ts` : un seul va-et-vient fait compter en navettes toutes les commandes du circuit (T3 : 83 m au lieu de 28).
-- 8. prise commandée : Legrand la met sur le circuit d'éclairage, comptée comme un point ; l'app la laisse en 20 A. À faire seulement si le
-  tableau, le schéma et la liste suivent.
-- 9. prise 32 A : boîte Ø 85, pas Ø 67 ; tableau existant : contacteur et télérupteur ne sont pas des circuits.
+Électricité, points 5 à 9 : LIVRÉS (30/12, `tour5elec`). Restes : multifilaire incomplet quand un circuit mêle simples et va-et-vient ; permutateur
+compté 3 fils au lieu de 4.
 Idée notée, pas un défaut : encastrer la plaque dans un îlot (celle du catalogue est un meuble complet, elle se range à côté).
 À voir sur iPhone : où RoomPlan arrête ses murs entre deux pièces ; l'avertissement « Il manque un mur » (natif, `trouDuContour`), muet
 44 fois sur 48 dans les essais. Ensuite, par deux : plan 2D et novice ; simplicité et robustesse ; concurrence.
+
+ÉTAT du 30/12, midi. `main` = 6317dcd : croix et torche communes (`BoutonRond`, `CroixFermer`), pannes signalées toutes seules
+(`pannesAuto`, compte administrateur seulement, rien à téléverser), électricité 5 à 9, retouches du bilan. Compilation 52745835322 ; les Mac de
+GitHub manquaient ce jour-là : « not acquired by Runner » n'est pas un défaut de l'app, relancer.
+`superviseur-design` a REFUSÉ : ses constats sont dans `docs/qualite/design-30-12.md` (à effacer une fois tout traité). Deux correcteurs :
+`tour/design-a` (fenêtres, plan) et `tour/design-b` (pages, puis l'outil `controle-design.js`). Ensuite : fusion, nouveau passage de
+`superviseur-design` jusqu'à ACCEPTÉ, puis `superviseur-comprehension`, les autres domaines par deux, et `intendant`.
 
 ## Stabilité (30/12)
 
