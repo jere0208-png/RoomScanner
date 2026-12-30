@@ -59,6 +59,7 @@ import { castToWall, planFrameAngle, segLength } from '../src/geometry/floorplan
 
 import type { CeilingFixture } from '../src/geometry/ceiling';
 import { Presse } from '../src/components/Presse';
+import { AddRoomSheet } from '../src/screens/result/AddRoomSheet';
 import { ChoixOuverture } from '../src/components/ChoixOuverture';
 
 /** Un bouton de l'app : `TouchableOpacity`, ou `Presse` (pastilles, ronds d'en-tête). */
@@ -2265,3 +2266,22 @@ describe('une ouverture qu’on vient de poser', () => {
     expect(plan().selectedOpeningId).toBe(SNAPSHOT_OPENINGS[0].id);
   });
 });
+
+describe('une pièce demandée depuis un bout de mur', () => {
+  it('s’accole à ce mur, et sa carte prend la place de celle du bout', () => {
+    const tree = monter();
+    const plan = () => tree.root.findByType(FloorplanEditor).props;
+    const mur = SNAPSHOT_WALLS[0];
+    const jeton = plan().retourEfface;
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.3 }));
+    const feuille = () => tree.root.findByType(AddRoomSheet).props;
+    expect(feuille().accolee).toBe(true);
+    act(() => feuille().onChoose(1.4, 1, 'WC'));
+    expect(useScanStore.getState().rooms.map((r) => r.name)).toContain('WC');
+    const neuve = useScanStore.getState().rooms.find((r) => r.name === 'WC')!;
+    // Le mur du bout touché borde maintenant la pièce neuve.
+    expect((neuve.wallIds ?? []).some((w) => w === mur.id || w.startsWith(`${mur.id}#`))).toBe(true);
+    expect(plan().retourEfface).toBeGreaterThan(jeton);
+  });
+});
+

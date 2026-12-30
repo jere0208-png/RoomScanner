@@ -323,3 +323,8 @@ une pièce accolée à une façade relevée ne la met plus de biais (`tenirLesFa
 bout de mur touché et reste seule choisie ; l'en-tête nomme la pièce isolée en 3D. Gardé par `cotesecran` et `compris3012`.
 Reste : « Cette pièce | Tout le logement » côte à côte dans Décorer ; « Porte » qui cache la fenêtre (voir le catalogue) ;
 mots de métier hors électricité (retour, allège, retombée) ; 1,41 m sur le plan contre 1,48 m dans la carte d'un bout de mur.
+
+Second contrôle de compréhension (refusé, 1 bloquant), corrigé le 30/12 : une pièce demandée depuis un BOUT de mur s'accole à son
+mur entier et sa carte remplace celle du bout ; une pièce accolée puis retirée rend le mur qu'elle avait coupé, d'un seul tenant
+(`recollerApresRetrait`, éprouvé contre chaque mur de l'exemple) ; « Caisson posé. » ; « Ajouter une pièce » a l'en-tête commun
+(son aide passait sous la croix) et une seule phrase.

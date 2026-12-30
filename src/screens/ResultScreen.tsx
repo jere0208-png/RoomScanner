@@ -2889,6 +2889,13 @@ export function ResultScreen() {
 
   const selectedWall = walls.find((w) => w.id === selectedWallId) ?? null;
   /*
+    LE MUR CONTRE LEQUEL S'ACCOLE UNE PIÈCE — contrôle du 30/12 : sur un mur
+    percé, l'appui prend un BOUT, et la pièce demandée « contre ce mur »
+    partait à côté du plan. Un bout désigne son mur entier.
+  */
+  const murDAppui =
+    selectedWallId ?? walls.find((w) => w.id === pier?.wallId && niveauDe(w) === niveauCourant)?.id ?? null;
+  /*
     LE DÉCOUPAGE EN PIÈCES SE MÉMOÏSE — et pas seulement pour lui-même.
 
     Il était appelé nu, à chaque rendu de l'écran. C'est déjà du travail
@@ -5032,6 +5039,26 @@ export function ResultScreen() {
                           hint: 'En image ou en PDF, à envoyer ou à imprimer.',
                           onPress: () => setExporting(true),
                         },
+                        /*
+                          LA RÉALITÉ AUGMENTÉE EST DANS LE MENU — relevé du patron :
+                          « "sur la table" n'est pas compréhensible, enlève ce
+                          bouton très peu utilisé, place-le dans les "…" ». Son
+                          vrai nom, une phrase qui dit ce qu'on verra, et la vue
+                          3D garde sa place pour le plan.
+                        */
+                        ...(walls.length > 0
+                          ? [
+                              {
+                                section: 'Le dossier',
+                                label: 'Voir en réalité augmentée',
+                                icon: 'model' as const,
+                                hint: 'La maquette chez vous, par la caméra.',
+                                onPress: () => {
+                                  voirChezSoi();
+                                },
+                              },
+                            ]
+                          : []),
                       ]
                     : []),
                   ...(modeElec
@@ -5087,7 +5114,7 @@ export function ResultScreen() {
                     icon: 'piece' as const,
                     hint: scanPossible
                       ? 'La scanner ou la dessiner, sur ce plan.'
-                      : 'Devant vous : poussez, étirez les côtés.',
+                      : 'À vos mesures, contre un mur ou à côté.',
                     onPress: () => {
                       if (!scanPossible) {
                         dessinerUnePiece();
@@ -5108,7 +5135,7 @@ export function ResultScreen() {
                           {
                             label: 'Choisir une pièce toute faite',
                             icon: 'crayon' as const,
-                            hint: 'Devant vous : poussez, étirez les côtés.',
+                            hint: 'À vos mesures, sans la scanner.',
                             onPress: dessinerUnePiece,
                           },
                         ],
@@ -6379,22 +6406,7 @@ export function ResultScreen() {
                   onPress={explorer}
                 />
               )
-            ) : (
-              /*
-                « SUR LA TABLE », PLUS « RA » — relevé « rénovation » : le
-                sigle ne disait rien à personne. Le mot dit le geste : la
-                maquette posée sur la table, à travers la caméra.
-              */
-              walls.length > 0 && (
-                <PiluleDeVerre
-                  icone={SOLAIRES.model}
-                  mot={GESTES.surLaTable}
-                  label="Réalité augmentée"
-                  indice="Poser la maquette chez soi, à travers la caméra"
-                  onPress={() => voirChezSoi()}
-                />
-              )
-            )}
+            ) : null}
           </View>
         )}
 
@@ -7855,7 +7867,7 @@ export function ResultScreen() {
                     haptic('succes');
                     seuleSelection('meuble');
                     setSelectedObjectId(id);
-                    astuce('Caisson posé. Ses cotes se règlent en bas.', {
+                    astuce('Caisson posé.', {
                       icone: 'undo',
                       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
                     });
@@ -8295,17 +8307,20 @@ export function ResultScreen() {
       {/* ---------- Ajouter une pièce ---------- */}
       <AddRoomSheet
         visible={ajoutPiece}
-        accolee={!!selectedWallId}
+        accolee={!!murDAppui}
         onClose={() => setAjoutPiece(false)}
         onChoose={(largeur, profondeur, nom) => {
           // Accolée au mur choisi, s'il y en a un : c'est ainsi qu'on bâtit
           // un appartement de proche en proche.
           // Des cotes intérieures : voir `AddRoomSheet`.
-          const id = selectedWallId
-            ? addRoomBox(largeur, profondeur, nom, selectedWallId, { auNu: true })
+          const id = murDAppui
+            ? addRoomBox(largeur, profondeur, nom, murDAppui, { auNu: true })
             : addRoomLibre(largeur, profondeur, nom, { auNu: true });
           setAjoutPiece(false);
           seuleSelection('piece');
+          // Le bout de mur s'efface : sa carte cachait celle de la pièce neuve,
+          // et son « Retirer » enlevait la façade.
+          effacerRetour();
           // Une SEULE pièce en pointillés à la fois : celle qu'on vient de
           // poser. Sans ça, deux « Ajouter une pièce » de suite laissaient
           // la première ouverte, dessinée en pointillés pour toujours.

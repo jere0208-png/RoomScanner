@@ -22,6 +22,7 @@ import { RoomChoice } from '../../components/RoomChoice';
 import { getStyles } from './styles';
 import { BORNES_PIECE, fauteDeMetres, lireMetres, type FauteDeCote } from '../../ui/saisieCote';
 import { annoncer } from '../../ui/annoncer';
+import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 import { SheetShell } from '../../components/Sheet';
 
 /** Les gabarits proposés : des pièces qu'on rencontre, aux cotes usuelles. */
@@ -112,17 +113,16 @@ export function AddRoomSheet({
     onChoose(lireMetres(l)!, lireMetres(pr)!, nom.trim());
   };
 
+  // Une phrase, deux lignes au plus : les champs disent déjà d'où part chaque cote.
   const sousTitre = surMesure
     ? accolee
-      ? 'Cotes intérieures : la largeur le long du mur choisi, depuis son début ; la profondeur, du nu de ce mur au nu du mur du fond.'
-      : 'Cotes intérieures, de mur à mur, en mètres — celles du mètre ruban.'
+      ? 'Contre le mur choisi. Cotes intérieures, de mur à mur.'
+      : 'Cotes intérieures, de mur à mur, en mètres.'
     : accolee
-      ? 'Elle s’accole au mur choisi et le partage avec lui, depuis son début : ' +
-        'la largeur se prend le long du mur, la profondeur s’en éloigne.'
+      ? 'Contre le mur choisi. Ses cotes se règlent ensuite.'
       : planVide
-        ? 'Choisissez un gabarit, puis ajustez ses cotes — ou tapez-les avec « Sur mesure ».'
-        : 'Elle se pose à côté du plan. Pour l’accoler, touchez ' +
-          'd’abord le mur qui les séparera, puis ajoutez-la.';
+        ? 'Ses cotes se règlent ensuite.'
+        : 'À côté du plan. Pour l’accoler, touchez d’abord un mur.';
 
   const champ = (
     label: string,
@@ -147,17 +147,22 @@ export function AddRoomSheet({
           returnKeyType={suivant ? 'next' : 'done'}
           onSubmitEditing={suivant}
         />
-        <Text style={styles.modalSubtitle}>m</Text>
+        <Text style={[styles.modalSubtitle, styles.uniteDeChamp]}>m</Text>
       </View>
     </View>
   );
 
   return (
-    <SheetShell visible={visible} onClose={onClose}>
-      <Text style={[styles.modalTitle, styles.titreSousCroix]}>
-        {surMesure ? 'Pièce sur mesure' : 'Ajouter une pièce'}
-      </Text>
-      <Text style={styles.modalSubtitle}>{sousTitre}</Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      entete={
+        <EnTeteFenetre
+          titre={surMesure ? 'Pièce sur mesure' : 'Ajouter une pièce'}
+          sousTitre={sousTitre}
+          style={styles.enTeteAjout}
+        />
+      }>
       {surMesure ? (
         <View>
           {/* Les mêmes mots que « Cotes » (revue « Inès ») : gauche-droite,
