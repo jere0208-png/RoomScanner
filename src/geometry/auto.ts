@@ -791,7 +791,12 @@ export function corrigerConstat(
   const candidates = roomId
     ? ctx.rooms.filter((r) => r.id === roomId)
     : [...ctx.rooms]
-        .filter((r) => roomUse(r.name, r.kind) !== 'exterieur')
+        .filter((r) => {
+          const use = roomUse(r.name, r.kind);
+          // Le tableau ne va jamais dans une pièce d'eau, même s'il n'y a
+          // qu'elle : le contrôle le déclarait interdit aussitôt posé.
+          return use !== 'exterieur' && !(fix.kind === 'tableau' && (use === 'sdb' || use === 'wc'));
+        })
         .sort((a, b) => {
           const rang = (r: RoomInput) => {
             const use = roomUse(r.name, r.kind);

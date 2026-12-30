@@ -4646,9 +4646,12 @@ export function ResultScreen() {
     if (!res) {
       alerte(
         'Aucune place libre',
-        'Tous les murs de la pièce sont pris — meubles, menuiseries ou ' +
-          'appareils déjà posés. Déplacez un meuble, ou posez l’appareil ' +
-          'à la main où vous avez la place.',
+        fix.type === 'poser' && fix.kind === 'tableau'
+          ? 'Le tableau ne va ni dans une salle d’eau ni dans les WC, et aucun ' +
+              'autre mur n’est libre. Posez-le à la main dans une autre pièce.'
+          : 'Tous les murs de la pièce sont pris — meubles, menuiseries ou ' +
+              'appareils déjà posés. Déplacez un meuble, ou posez l’appareil ' +
+              'à la main où vous avez la place.',
       );
       return;
     }
