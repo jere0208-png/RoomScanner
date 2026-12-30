@@ -25,6 +25,7 @@ import { BilanDuReleveCarte } from '../src/components/BilanDuReleve';
 import { Bouton } from '../src/components/Bouton';
 import { CeilingBar } from '../src/components/CeilingBar';
 import { ChoixOuverture } from '../src/components/ChoixOuverture';
+import { ControlePastille } from '../src/components/ControlePastille';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { PLAFOND_TITRE } from '../src/components/EnTetePage';
 import { RoomBar } from '../src/components/RoomBar';
@@ -138,6 +139,9 @@ describe('les bandeaux du plan', () => {
 });
 
 describe('les feuilles et les boutons', () => {
+  it('le compte des alertes reste dans sa pastille', () => {
+    expect(texte(monter(<ControlePastille releve alertes={1} onPress={rien} />, 2), '1').maxFontSizeMultiplier).toBe(PLAFOND_BARRE);
+  });
   it('l’aide d’un menu a trois lignes à 200 %, une à taille normale', () => {
     const menu = <ActionSheet data={{ title: 'Plan', actions: [{ label: 'Pièce', hint: 'Une aide.', onPress: rien }] }} onClose={rien} />;
     expect([texte(monter(menu), 'Une aide.').numberOfLines, texte(monter(menu, 2), 'Une aide.').numberOfLines]).toEqual([1, 3]);
