@@ -42,6 +42,8 @@ export interface Panne {
   ecran: string;
   /** Fatale : l'application se serait fermée sans le garde-fou. */
   fatale: boolean;
+  /** Déjà signalée au développeur (voir `diagnostic/pannesAuto`). */
+  envoyee?: boolean;
 }
 
 const CLE = 'roomscanner.pannes.v1';
@@ -69,6 +71,8 @@ interface EtatPannes {
   dernierScan: (EnergieDuScan & { quand: number; maillage?: MaillageReleve }) | null;
   noterScan: (e: EnergieDuScan, maillage?: MaillageReleve) => void;
   charger: () => Promise<void>;
+  /** Ces pannes-là sont parties : on ne les renverra pas. */
+  marquerEnvoyees: (parties: Panne[]) => void;
   vider: () => void;
 }
 
@@ -113,7 +117,19 @@ export const usePannes = create<EtatPannes>((set) => ({
             typeof (x as Panne).quand === 'number',
         ) as Panne[])
       : [];
-    set({ charge: true, incidents: propre.slice(0, PANNES_GARDEES) });
+    // Une panne pendant la lecture du disque ne doit pas être effacée par elle.
+    // Elle attendait nos lignes pour s'écrire à leur suite (voir `enregistrerPanne`).
+    const { charge, incidents: tombees } = usePannes.getState();
+    if (charge) return;
+    const tout = [...tombees, ...propre].slice(0, PANNES_GARDEES);
+    set({ charge: true, incidents: tout });
+    if (tombees.length > 0) AsyncStorage.setItem(CLE, JSON.stringify(tout)).catch(() => {});
+  },
+  marquerEnvoyees: (parties) => {
+    const cle = (p: Panne) => `${p.quand}|${p.message}`;
+    const faites = new Set(parties.map(cle));
+    set((e) => ({ incidents: e.incidents.map((p) => (faites.has(cle(p)) ? { ...p, envoyee: true } : p)) }));
+    AsyncStorage.setItem(CLE, JSON.stringify(usePannes.getState().incidents)).catch(() => {});
   },
   vider: () => {
     set({ incidents: [] });
@@ -145,7 +161,9 @@ export function enregistrerPanne(
   const pile = (() => {
     try {
       const p = erreur instanceof Error ? erreur.stack ?? '' : '';
-      return p.slice(0, PILE_MAX);
+      // Le chemin du programme sur l'iPhone, répété à chaque ligne, mangeait
+      // les mille signes : on ne gardait que sept appels sur vingt.
+      return p.replace(/(?:file:\/\/)?\/[^\s()]*\/main\.jsbundle/g, 'main.jsbundle').slice(0, PILE_MAX);
     } catch {
       return '';
     }
@@ -169,7 +187,10 @@ export function enregistrerPanne(
       l'écriture était différée — regroupée, retardée d'une seconde —, la
       seule panne qui compte vraiment serait justement celle qu'on perdrait.
     */
-    AsyncStorage.setItem(CLE, JSON.stringify(apres)).catch(() => {});
+    // AVANT LA LECTURE DU DISQUE, on écrirait par-dessus les pannes d'hier :
+    // la lecture, lancée ici si besoin, écrit alors les deux ensemble.
+    if (usePannes.getState().charge) AsyncStorage.setItem(CLE, JSON.stringify(apres)).catch(() => {});
+    else usePannes.getState().charger().catch(() => {});
   } catch {
     // Le journal ne fait jamais tomber ce qu'il observe.
   }

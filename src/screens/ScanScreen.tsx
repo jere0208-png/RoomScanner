@@ -379,7 +379,7 @@ export function ScanScreen() {
         lieu="image"
         allume={torch}
         style={[styles.torchButton, { top: haut }, processing && styles.cacheEnAssemblage]}
-        nom={torch ? 'Éteindre la torche' : 'Allumer la torche'}
+        accessibilityLabel={torch ? 'Éteindre la torche' : 'Allumer la torche'}
         onPress={toggleTorch}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
           <Path

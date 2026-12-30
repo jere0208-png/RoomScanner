@@ -104,10 +104,9 @@ async function laisserFiler(ms = 200) {
 }
 
 describe('« Décorer » : partager la pièce', () => {
-  it('un bouton « Partager » dans l’en-tête, à côté d’« Annuler »', async () => {
+  it('un bouton « Partager » dans l’en-tête', async () => {
     const t = await monterDecor();
     expect(boutonPartager(t)).toBeTruthy();
-    expect(t.root.findAll((n) => n.props?.accessibilityLabel === 'Annuler le dernier changement').length).toBeGreaterThan(0);
   });
 
   it('deux appuis : une capture, un partage, et « Image prête »', async () => {

@@ -184,9 +184,9 @@ describe('les teintes et le retour en arrière', () => {
     expect(peinture()).toBe('sauge');
     act(() => annuler(t).props.onPress());
     expect(peinture()).toBeNull();
-    // Plus rien de fait dans la feuille : « Annuler » s'éteint, il ne défait
+    // Plus rien de fait dans la feuille : « Annuler » s'en va, il ne défait
     // pas ce qui précédait son ouverture.
-    expect(annuler(t).props.disabled).toBe(true);
+    expect(annuler(t)).toBeUndefined();
   });
 
   it('« Annuler » ne remonte pas avant l’ouverture de la feuille', () => {
@@ -201,6 +201,6 @@ describe('les teintes et le retour en arrière', () => {
       t = TestRenderer.create(<DecorSheet visible onClose={() => {}} pieceInitiale="room-1" />);
     });
     arbre = t;
-    expect(annuler(t).props.disabled).toBe(true);
+    expect(annuler(t)).toBeUndefined();
   });
 });

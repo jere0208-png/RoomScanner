@@ -65,7 +65,7 @@ export function identiteMasquee(identifiant: string | undefined | null): string 
 }
 
 /** L'instantané : où en est l'app, et sur quel appareil. */
-async function instantané() {
+export async function instantané() {
   const s = useScanStore.getState();
   const infos = await infosDeLApp();
   return {

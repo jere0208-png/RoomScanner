@@ -73,7 +73,7 @@ describe('le catalogue et le clavier', () => {
   it('clavier fermé : la fenêtre comme avant, consigne et lien compris', () => {
     const { t } = catalogue();
     const vu = textes(t).join(' | ');
-    expect(vu).toMatch(/Touchez pour poser au centre/);
+    expect(vu).toMatch(/Touchez-le, ou glissez-le/);
     expect(vu).toMatch(/Meuble sur mesure/);
   });
 
@@ -101,10 +101,10 @@ describe('le catalogue et le clavier', () => {
     const { t, monter, descendre } = catalogue();
     monter(340);
     const vu = textes(t).join(' | ');
-    expect(vu).not.toMatch(/Touchez pour poser au centre/);
+    expect(vu).not.toMatch(/Touchez-le, ou glissez-le/);
     expect(vu).not.toMatch(/Meuble sur mesure/);
     expect(vu).toMatch(/Réfrigérateur|Frigo/i);
     descendre();
-    expect(textes(t).join(' | ')).toMatch(/Touchez pour poser au centre/);
+    expect(textes(t).join(' | ')).toMatch(/Touchez-le, ou glissez-le/);
   });
 });

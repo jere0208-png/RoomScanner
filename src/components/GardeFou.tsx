@@ -55,6 +55,8 @@ export class GardeFou extends React.Component<
      * par l'application, pour que ce composant ne dépende d'aucun magasin.
      */
     mettreALAbri?: () => void;
+    /** La panne part-elle toute seule ? Alors on ne demande rien à personne. */
+    signaleSeul?: () => boolean;
   },
   Etat
 > {
@@ -131,6 +133,14 @@ export class GardeFou extends React.Component<
     }
   }
 
+  private partSeule(): boolean {
+    try {
+      return !!this.props.signaleSeul?.();
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * LA FRONTIÈRE DOIT BASCULER ICI, ET PAS AILLEURS.
    *
@@ -177,8 +187,9 @@ export class GardeFou extends React.Component<
         <View style={styles.bloc}>
           <Text style={styles.titre}>L’application s’est arrêtée net</Text>
           <Text style={styles.phrase}>
-            Votre relevé est toujours en mémoire. Reprenez : si le problème
-            revient au même endroit, envoyez-nous le détail ci-dessous.
+            {this.partSeule()
+              ? 'Votre relevé est toujours en mémoire, et le problème vient d’être signalé tout seul. Touchez « Reprendre ».'
+              : 'Votre relevé est toujours en mémoire. Reprenez : si le problème revient au même endroit, envoyez-nous le détail ci-dessous.'}
           </Text>
           {/*
             LE DÉTAIL EST LISIBLE, PAS CACHÉ.

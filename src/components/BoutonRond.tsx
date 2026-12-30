@@ -29,14 +29,14 @@ export const ROND_IMAGE = 44;
 const CIBLE = 48;
 
 export function BoutonRond({
-  nom,
+  accessibilityLabel,
   onPress,
   lieu = 'feuille',
   allume = false,
   style,
   children,
 }: {
-  nom: string;
+  accessibilityLabel: string;
   onPress: () => void;
   lieu?: LieuDuRond;
   /** Une bascule en marche (la torche) : le rond se remplit. */
@@ -50,7 +50,7 @@ export function BoutonRond({
     <TouchableOpacity
       activeOpacity={0.6}
       accessibilityRole="button"
-      accessibilityLabel={nom}
+      accessibilityLabel={accessibilityLabel}
       hitSlop={Math.max(6, (CIBLE - taille) / 2)}
       style={[
         s.rond,

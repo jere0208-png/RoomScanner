@@ -101,6 +101,8 @@ describe('le journal garde ce qui s’est passé', () => {
 
   it('il survit au redémarrage', async () => {
     enregistrerPanne(new Error('avant la fermeture'), { ecran: 'result' });
+    // Tombée avant la lecture du disque, elle s'écrit à la suite de celles d'hier.
+    await act(async () => {});
     act(() => usePannes.setState({ charge: false, incidents: [] }));
     await act(async () => {
       await usePannes.getState().charger();

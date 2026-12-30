@@ -36,6 +36,7 @@ import { astuce } from './src/ui/astuce';
 import { identiteDuCompte, useAccountStore } from './src/store/accountStore';
 import { useModeDiagnostic } from './src/diagnostic/mode';
 import { activerDiagnostic, desactiverDiagnostic } from './src/diagnostic/controleur';
+import { veillerAuxPannes } from './src/diagnostic/pannesAuto';
 
 /**
  * LE GARDE-FOU ENVELOPPE TOUT — voir `src/components/GardeFou.tsx`.
@@ -53,6 +54,12 @@ import { activerDiagnostic, desactiverDiagnostic } from './src/diagnostic/contro
  * puisque l'abonnement est peut-être ce qui vient de tomber.
  */
 export default function App() {
+  /*
+    LES PANNES SE SIGNALENT SEULES, D'ICI ET PAS DE PLUS BAS : quand la page
+    d'erreur s'affiche, `Application` est démontée, et un envoi qu'elle
+    porterait s'arrêterait juste au moment où il sert.
+  */
+  useEffect(() => veillerAuxPannes(), []);
   return (
     <GardeFou
       ecran={() => useScanStore.getState().screen}
@@ -60,7 +67,8 @@ export default function App() {
         // Le relevé en cours et un « Enregistrer » qui attendait encore.
         brouillonAuDepart();
         ecrirePlansMaintenant();
-      }}>
+      }}
+      signaleSeul={() => useAccountStore.getState().admin}>
       <Application />
     </GardeFou>
   );

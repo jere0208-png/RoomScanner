@@ -30,6 +30,7 @@ import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { BoutonRond, ROND } from './BoutonRond';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
 const sombre = (hex: string) => {
@@ -713,6 +714,27 @@ export function DecorSheet({
             </Text>
           )}
         </View>
+        {/*
+          DES RONDS, ET SEULEMENT CEUX QUI SERVENT — relevé du patron :
+          « Partager » collait à la barre grise du haut, poussé là par un
+          « Annuler » le plus souvent éteint. Annuler ne paraît qu'une fois
+          qu'il y a quelque chose à défaire, et à gauche des autres : ni
+          « Partager » ni la croix ne bougent sous le doigt.
+        */}
+        {peutAnnuler && (
+          <BoutonRond
+            accessibilityLabel="Annuler le dernier changement"
+            style={s.rondDeTete}
+            onPress={() => {
+              haptic('leger');
+              st().undo();
+              setFaits((n) => Math.max(0, n - 1));
+            }}>
+            <Svg width={17} height={17} viewBox="0 0 24 24">
+              <Path d={SOLAIRES.undo} fill={c.ink} fillRule="evenodd" />
+            </Svg>
+          </BoutonRond>
+        )}
         {piece ? (
           <Pressable
             accessibilityRole="button"
@@ -722,7 +744,7 @@ export function DecorSheet({
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && choisirFormat()}
             accessibilityState={{ busy: !!capturant }}
             hitSlop={8}
-            style={({ pressed }) => [s.partager, pressed && { opacity: 0.6 }]}
+            style={({ pressed }) => [s.partager, s.rondDeTete, pressed && { opacity: 0.6 }]}
             onPress={() => partager('carre')}
             onLongPress={choisirFormat}>
             <Svg width={17} height={17} viewBox="0 0 24 24">
@@ -730,29 +752,6 @@ export function DecorSheet({
             </Svg>
           </Pressable>
         ) : null}
-        {/* Annuler sans quitter : on ose essayer quand on peut revenir.
-            Revue de lisibilité : une flèche seule, à 35 % quand rien n'est
-            à défaire, ne se lisait pas. Le mot l'accompagne, et l'état
-            éteint passe par la couleur (`inkFaint`, 4,5:1), pas l'opacité. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Annuler le dernier changement"
-          accessibilityState={{ disabled: !peutAnnuler }}
-          disabled={!peutAnnuler}
-          hitSlop={8}
-          style={({ pressed }) => [s.annuler, pressed && { opacity: 0.6 }]}
-          onPress={() => {
-            haptic('leger');
-            st().undo();
-            setFaits((n) => Math.max(0, n - 1));
-          }}>
-          <Svg width={16} height={16} viewBox="0 0 24 24">
-            <Path d={SOLAIRES.undo} fill={peutAnnuler ? c.ink : c.inkFaint} fillRule="evenodd" />
-          </Svg>
-          <Text style={[s.annulerMot, !peutAnnuler && s.annulerMotEteint]} maxFontSizeMultiplier={PLAFOND_BARRE}>
-            Annuler
-          </Text>
-        </Pressable>
       </View>
 
       {nommees.length === 0 ? (
@@ -1121,31 +1120,18 @@ const getStyles = themedStyles((c: Palette) =>
     titres: { flex: 1, minWidth: 0 },
     titre: { color: c.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
-    /* « Partager », « Annuler » et la croix sur une seule ligne, à la hauteur du titre. */
-    annuler: {
-      alignSelf: 'flex-start',
-      marginTop: -12,
-      flexDirection: 'row',
-      gap: 6,
-      height: 36,
-      paddingHorizontal: 12,
-      borderRadius: 18,
-      backgroundColor: c.surfaceSunken,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    annulerMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
+    /* Sur la ligne de la croix, à la hauteur du titre. */
+    rondDeTete: { alignSelf: 'flex-start', marginTop: -10 },
     partager: {
-      alignSelf: 'flex-start',
-      marginTop: -12,
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: ROND,
+      height: ROND,
+      borderRadius: ROND / 2,
+      borderWidth: 1,
+      borderColor: c.lineStrong,
       backgroundColor: c.surfaceSunken,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    annulerMotEteint: { color: c.inkFaint },
     pucesBande: { flexGrow: 0, flexShrink: 0, height: 48, marginTop: 10 },
     puces: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
     puce: {

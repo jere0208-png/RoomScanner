@@ -670,7 +670,7 @@ export function FurnitureSheet({
               <Text style={styles.catAide}>
                 {titre !== TITRE_AJOUT && !onGlisser
                   ? 'Le nouveau meuble prend la même place.'
-                  : 'Touchez pour poser au centre, maintenez pour glisser sur le plan.'}
+                  : 'Touchez-le, ou glissez-le sur le plan.'}
               </Text>
             )}
             <TextInput

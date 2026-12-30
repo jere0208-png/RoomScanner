@@ -1133,7 +1133,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   modalTitle: { color: c.ink, fontSize: 17, fontWeight: '600' },
   // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
-  titreSousCroix: { paddingRight: 34 },
+  titreSousCroix: { paddingRight: 48 },
   elecWrap: { width: '100%' },
   // L'établi est une PAGE : il prend tout, et range lui-même ses étages.
   elecWrapPlein: { flex: 1, width: '100%' },
@@ -1272,8 +1272,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   catVoile: { width: '100%' },
   catAide: {
-    // La croix descend jusqu'à cette ligne.
-    paddingRight: 44,
+    // La croix descend jusqu'à cette ligne : douze points d'air au moins.
+    paddingRight: 48,
     color: c.inkFaint,
     fontSize: 11.5,
     fontWeight: '600',

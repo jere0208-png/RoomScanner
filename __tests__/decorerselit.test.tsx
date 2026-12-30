@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { useScanStore } from '../src/store/scanStore';
@@ -46,22 +46,20 @@ function pieceAvecContour() {
   return st.rooms.find((r) => r.id === part.roomId)!;
 }
 
-describe('« Annuler » se lit', () => {
-  it('le mot accompagne la flèche, et l’état éteint ne passe plus par l’opacité', () => {
-    const piece = pieceAvecContour();
-    act(() => {
-      arbre = TestRenderer.create(<DecorSheet visible onClose={jest.fn()} pieceInitiale={piece.id} />);
-    });
-    const bouton = () =>
-      arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Annuler le dernier changement' && typeof n.props.onPress === 'function', { deep: false })[0];
-    expect(bouton().findAllByType(Text).map((n) => n.props.children)).toContain('Annuler');
-    // Éteint (rien à défaire) : aucune opacité sous 1 sur le bouton.
-    expect(bouton().props.disabled).toBe(true);
-    const style = StyleSheet.flatten(
-      typeof bouton().props.style === 'function' ? bouton().props.style({ pressed: false }) : bouton().props.style,
-    ) as { opacity?: number };
-    expect(style.opacity ?? 1).toBe(1);
+it('« Annuler » ne paraît que quand il y a quelque chose à défaire', () => {
+  // Éteint, il ne servait à rien et poussait « Partager » contre la barre du haut (relevé du patron).
+  const piece = pieceAvecContour();
+  act(() => {
+    arbre = TestRenderer.create(<DecorSheet visible onClose={jest.fn()} pieceInitiale={piece.id} />);
   });
+  const boutons = () =>
+    arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Annuler le dernier changement' && typeof n.props.onPress === 'function', { deep: false });
+  expect(boutons()).toHaveLength(0);
+  appuyer(arbre!, 'Murs');
+  appuyer(arbre!, 'Murs : Vert sauge');
+  expect(boutons()).toHaveLength(1);
+  act(() => boutons()[0].props.onPress());
+  expect(boutons()).toHaveLength(0);
 });
 
 it('la tuile Ambiance ne coupe plus son mot sur deux lignes (« Personnalisé / e »)', () => {

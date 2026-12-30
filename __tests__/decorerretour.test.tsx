@@ -70,8 +70,8 @@ it('la consigne du remplacement dit que la place reste', () => {
     return out;
   };
   expect(textes('Remplacer « Canapé » par')).toContain('Le nouveau meuble prend la même place.');
-  expect(textes('Remplacer « Canapé » par')).not.toContain('poser au centre');
-  expect(textes()).toContain('poser au centre');
+  expect(textes('Remplacer « Canapé » par')).not.toContain('glissez-le sur le plan');
+  expect(textes()).toContain('glissez-le sur le plan');
 });
 
 it('la photo garde la pièce entière : sa sphère tient dans le cadre', () => {
