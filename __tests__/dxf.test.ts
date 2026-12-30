@@ -378,3 +378,16 @@ describe('les menuiseries dans le DXF', () => {
     expect(employes.has('ECHOPLAN-PORTES')).toBe(false);
   });
 });
+
+describe('l’arc d’une porte', () => {
+  it('reste ouvert : fermé, une corde barrait la porte', () => {
+    const porte = { ...mur('p', 1, 0, 1.9, 0), type: 'door' as const, height: 2.04, yCenter: 1.02 };
+    const p = paires(buildDxf({ ...PLAN, openings: [porte] } as never));
+    const fermetures: string[] = [];
+    p.forEach(([c, v], i) => {
+      if (c === '0' && v.trim() === 'POLYLINE' && /PORTE/i.test(p[i + 1][1])) fermetures.push(p.slice(i, i + 6).find(([k]) => k === '70')![1].trim());
+    });
+    expect(fermetures.length).toBeGreaterThan(0);
+    expect(new Set(fermetures)).toEqual(new Set(['0']));
+  });
+});

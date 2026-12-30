@@ -420,7 +420,8 @@ export function buildDxf(plan: PlanPourDxf): string {
       out += ligne(CALQUE.portes, g, { x: g.x + nx * r, z: g.z + nz * r });
       // Et l'arc qu'il décrit, du dormant au vantail — le calcul commun,
       // qui ramène l'écart d'angle dans le demi-tour (voir `arcDuBattant`).
-      out += polyligne(CALQUE.portes, arcDuBattant(g, q, { x: nx, z: nz }, r, 8));
+      // Ouvert : fermé, il barrait la porte d'une corde.
+      out += polyligne(CALQUE.portes, arcDuBattant(g, q, { x: nx, z: nz }, r, 8), false);
     }
   }
 
