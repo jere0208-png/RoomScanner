@@ -2,7 +2,7 @@
  * React Native dans le navigateur : react-native-web, plus ce qui lui manque
  * pour que l'app croie tourner sur un iPhone.
  */
-import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
+import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Animated as AnimeWeb, useWindowDimensions as dimsWeb, PixelRatio as PRWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
 import React from 'react';
 import { unstable_createElement as creer } from 'react-native-web';
 import useResponderEvents from 'react-native-web/dist/modules/useResponderEvents';
@@ -28,14 +28,22 @@ const Trace = ({ tag, props }) => {
 const SVG = new Set('svg g path rect circle ellipse line polygon polyline text tspan textPath image use'.split(' '));
 export const unstable_createElement = (tag, props, o) => (SVG.has(tag) ? React.createElement(Trace, { tag, props }) : creer(tag, props, o));
 
+/** Les gros caractères de l'iPhone (`?gros=2`), avec les plafonds de chaque texte. */
+const GROS = parseFloat(new URLSearchParams(location.search).get('gros')) || 1;
+const grossir = (style, max, permis) => { if (GROS === 1 || permis === false) return style; const k = max ? Math.min(GROS, max) : GROS; const f = SS.flatten(style) || {}; const o = {};
+  if (typeof f.fontSize === 'number') o.fontSize = f.fontSize * k; if (typeof f.lineHeight === 'number') o.lineHeight = f.lineHeight * k; return [style, o]; };
 /** `adjustsFontSizeToFit` : iOS rétrécit le texte jusqu'à ce qu'il tienne ; le navigateur, non. */
-export const Text = React.forwardRef(function Text({ adjustsFontSizeToFit, minimumFontScale = 0.3, ...p }, ref) {
-  const n = React.useRef(null);
+export const Text = React.forwardRef(function Text({ adjustsFontSizeToFit, minimumFontScale = 0.3, maxFontSizeMultiplier, allowFontScaling, ...p }, ref) {
+  const n = React.useRef(null); const style = grossir(p.style, maxFontSizeMultiplier, allowFontScaling); const nominal = (SS.flatten(style) || {}).fontSize;
   React.useLayoutEffect(() => { const e = n.current; if (!e || !adjustsFontSizeToFit) return;
-    e.style.fontSize = ''; const plein = parseFloat(getComputedStyle(e).fontSize);
+    e.style.fontSize = nominal ? nominal + 'px' : ''; const plein = parseFloat(getComputedStyle(e).fontSize);
     for (let k = 1; k > minimumFontScale && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2); k -= 0.04) e.style.fontSize = plein * k + 'px'; });
-  return React.createElement(TexteWeb, { ...p, ref: (x) => { n.current = x; if (typeof ref === 'function') ref(x); else if (ref) ref.current = x; } });
+  return React.createElement(TexteWeb, { ...p, style, ref: (x) => { n.current = x; if (typeof ref === 'function') ref(x); else if (ref) ref.current = x; } });
 });
+export const Animated = { ...AnimeWeb, Text: AnimeWeb.createAnimatedComponent(Text) };
+export const TextInput = Object.assign(React.forwardRef(({ maxFontSizeMultiplier, allowFontScaling, ...p }, ref) => React.createElement(ChampWeb, { ...p, style: grossir(p.style, maxFontSizeMultiplier, allowFontScaling), ref })), { State: ChampWeb.State });
+export const useWindowDimensions = () => { const d = dimsWeb(); return React.useMemo(() => ({ ...d, fontScale: GROS }), [d.width, d.height]); };
+export const PixelRatio = Object.assign(Object.create(PRWeb), { get: () => PRWeb.get(), roundToNearestPixel: (x) => PRWeb.roundToNearestPixel(x), getPixelSizeForLayoutSize: (x) => PRWeb.getPixelSizeForLayoutSize(x), getFontScale: () => GROS });
 
 export const Platform = { ...PlatformWeb, OS: 'ios', Version: '26.0', isPad: false, isTV: false,
   select: (o) => ('ios' in o ? o.ios : 'native' in o ? o.native : o.default) };
