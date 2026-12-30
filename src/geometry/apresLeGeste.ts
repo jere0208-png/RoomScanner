@@ -21,10 +21,13 @@ import {
 } from './floorplan';
 
 /** Une menuiserie est « sur » un mur jusqu'à cet écart (m) : le scan les pose rarement pile sur l'axe. */
-const SUR_LE_MUR = 0.1;
+export const SUR_LE_MUR = 0.1;
 
 /** Un mur plus court que cela (m) ne loge pas une menuiserie. */
 const PLUS_COURT_LOGIS = 0.3;
+
+/** L'autre face d'un même mur, relevé deux fois (m). */
+const DERRIERE = 0.35;
 
 /** Rabotée sous cette largeur (m), une ouverture ne se voit ni ne se touche plus. */
 const PORTE_ECRASEE = 0.05;
@@ -81,8 +84,32 @@ export function baiesQuiTiennent(
   avant: readonly WallSeg[],
   restants: readonly WallSeg[],
   ouvertures: readonly WallSeg[],
+  /** Un mur relevé deux fois, une par face : la porte passe sur celui qui reste. */
+  passerAuDouble = true,
 ): WallSeg[] {
-  return ouvertures.filter((o) => horsDuMur(o, restants) <= horsDuMur(o, avant) + SUR_LE_MUR);
+  const tiennent = ouvertures.filter((o) => horsDuMur(o, restants) <= horsDuMur(o, avant) + SUR_LE_MUR);
+  if (!passerAuDouble || tiennent.length === ouvertures.length) return tiennent;
+  const la = new Set(tiennent);
+  return ouvertures.flatMap((o) => {
+    if (la.has(o)) return [o];
+    const double = restants.find((w) => estSonDouble(o, w));
+    if (!double) return [];
+    const remise = remettreDans(o, double);
+    // Vue des deux faces, elle aussi : l'autre y est déjà.
+    const dejaLa = tiennent.some(
+      (x) => niveauDe(x) === niveauDe(o) && pointOnSeg({ x: (x.a.x + x.b.x) / 2, z: (x.a.z + x.b.z) / 2 }, remise.a, remise.b).dist < SUR_LE_MUR,
+    );
+    return dejaLa ? [] : [remise];
+  });
+}
+
+/** Ce mur longe-t-il l'ouverture, juste derrière, sur toute sa largeur ? */
+function estSonDouble(o: WallSeg, w: WallSeg): boolean {
+  if (w.type !== 'wall' || niveauDe(w) !== niveauDe(o)) return false;
+  const l = segLength(o) * segLength(w);
+  if (l < 1e-9) return false;
+  const sinus = Math.abs((o.b.x - o.a.x) * (w.b.z - w.a.z) - (o.b.z - o.a.z) * (w.b.x - w.a.x)) / l;
+  return sinus < 0.1 && [o.a, o.b].every((p) => pointOnSeg(p, w.a, w.b).dist < DERRIERE);
 }
 
 /** L'ouverture remise dans ce mur : au plus près d'où elle est, sans en dépasser. */
@@ -119,7 +146,11 @@ export function ouverturesAuMur(
   for (const o of ouvertures) {
     const vieille = vieilles.get(o.id);
     // Son mur s'est réduit à quelques centimètres : une porte d'un centimètre n'en est plus une.
-    if (vieille && segLength(o) < PORTE_ECRASEE && segLength(vieille) >= PORTE_ECRASEE) change = true;
+    // Sauf si un autre mur passe maintenant là où elle était.
+    if (vieille && segLength(o) < PORTE_ECRASEE && segLength(vieille) >= PORTE_ECRASEE) {
+      change = true;
+      if (horsDuMur(vieille, apres) <= SUR_LE_MUR) out.push(vieille);
+    }
     else out.push(remise(o, vieille));
   }
   return change ? out : ouvertures;

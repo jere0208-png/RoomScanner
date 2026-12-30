@@ -154,7 +154,9 @@ import {
 } from '../geometry/niche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
 import {
+  SUR_LE_MUR,
   baiesQuiTiennent,
+  horsDuMur,
   bordsSansConfondus,
   mursConfondus,
   ouverturesAuMur,
@@ -1745,6 +1747,18 @@ function migrateSave(entree: SavedScan): SavedScan {
   */
   return aJour ? s : { ...s, schema: SCHEMA_PLAN };
 }
+
+/**
+ * UN PLAN DE LA BIBLIOTHÈQUE, TEL QU'ON L'A LAISSÉ.
+ *
+ * Ce qui est en mémoire est déjà à jour (voir `ecrirePlans`, qui l'estampille
+ * sur le disque) : chargé, il a été migré ; fait ici, il est à son format. Sans
+ * la marque, chaque réouverture dans la même session rejouait les migrations
+ * des vieux plans : la porte qu'on venait de poser reculait de sept
+ * centimètres, et « Revenir à la version enregistrée » écartait les chaises.
+ */
+const relireLePlan = (plan: SavedScan): SavedScan =>
+  migrateSave({ ...plan, schema: Math.max(Number.isFinite(plan.schema) ? (plan.schema as number) : 0, SCHEMA_PLAN) });
 
 /**
  * L'ancienne clé : TOUTE la bibliothèque dans une seule chaîne JSON.
@@ -4396,12 +4410,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ),
         fixtures: reporter(st.fixtures, reprojectFixtures),
         photos: reporter(st.photos, reprojectAnchors),
-        // La porte d'un mur écrasé n'a plus de mur du tout.
-        openings: st.openings.filter((o) => {
+        // La porte d'un mur écrasé n'a plus de mur du tout… sauf si un autre
+        // passe maintenant là où elle est : elle y reste, à ses cotes.
+        openings: st.openings.flatMap((o) => {
           const n = niveauDe(o);
           const vieille = ouverturesAvant.find((x) => x.id === o.id) ?? o;
           const hote = murDeLOuverture(vieille, avant.filter((w) => niveauDe(w) === n));
-          return !hote || !partis.has(hote.id);
+          if (!hote || !partis.has(hote.id)) return [o];
+          return horsDuMur(vieille, walls) <= SUR_LE_MUR ? [vieille] : [];
         }),
       });
     }
@@ -4409,9 +4425,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const remises = ouverturesAuMur(avant, walls, ouverturesAvant, openings);
     if (remises !== openings) setVrai({ openings: remises });
   };
+  /** Couper, scinder, glisser une pièce : ce qui se pose pile sur un autre mur s'y fond. */
+  const rangeApres =
+    <A extends unknown[], R>(geste: (...args: A) => R) =>
+    (...args: A): R => {
+      const { walls, openings } = getVrai();
+      const rendu = geste(...args);
+      if (getVrai().walls !== walls) rangerApresLeGeste(walls, openings);
+      return rendu;
+    };
   // Un geste en appelle d'autres (l'étage scanné se tourne et se recentre,
   // voir `finalizeEtage`) : ils n'ajoutent pas de point de reprise au sien.
   let suiteDuGeste = false;
+  // Ce qu'un geste a écrit dans l'historique : voir `sansTraceSiRien`.
+  let pointsPoses = 0;
+  let pointsFondus = 0;
   const pushHistory = (key: string) => {
     // Un essai à blanc ne laisse pas de trace : voir `simuler`.
     if (essaiABlanc || suiteDuGeste) return;
@@ -4440,6 +4468,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (continu) pasDeGeste();
     if (continu && key === lastKey && now - lastAt < 800) {
       lastAt = now;
+      pointsFondus++;
       return;
     }
     lastKey = key;
@@ -4467,6 +4496,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       savedDepth = history.length;
       signatureEnregistree = signatureHorsHistoire();
     }
+    pointsPoses++;
     history.push({
       walls: st.walls,
       openings: st.openings,
@@ -4559,9 +4589,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * appuyé. Ces points-là se jettent, et la marque d'enregistrement recule
    * d'autant.
    */
-  const jeterLesPointsVides = () => {
+  const jeterLesPointsVides = (auPlus = Infinity) => {
     const st = get();
-    while (history.length > 0 && pointVide(history[history.length - 1], st)) {
+    for (let k = 0; k < auPlus && history.length > 0 && pointVide(history[history.length - 1], st); k++) {
       history.pop();
       if (savedDepth > history.length) savedDepth--;
     }
@@ -4571,7 +4601,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const sansTraceSiRien =
     <A extends unknown[], R = void>(geste: (...args: A) => R) =>
     (...args: A): R => {
-      const profondeur = history.length;
+      const poses = pointsPoses;
+      const fondus = pointsFondus;
       const { dirty } = get();
       gestesEmboites++;
       let rendu: R;
@@ -4582,10 +4613,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       // Un geste appelé PAR un autre ne juge rien : celui du dehors n'a pas fini, son point servirait encore.
       if (essaiABlanc || gestesEmboites > 0) return rendu;
+      /*
+        IL NE JETTE QUE CE QU'IL A ÉCRIT — juge de la stabilité : « Répartir »
+        pose un point, puis range chaque meuble ; le premier ne bougeait pas,
+        et le point du geste ENTIER partait. « Annuler » défaisait alors aussi
+        le geste d'avant.
+      */
+      const siens = pointsPoses - poses;
       // Fondu dans le geste d'avant (quatre « Pivoter » de suite), il a pu le ramener à son départ.
-      const fondu = history.length <= profondeur;
+      const fondu = siens === 0;
+      if (fondu && pointsFondus === fondus) return rendu;
       const avant = history.length;
-      jeterLesPointsVides();
+      jeterLesPointsVides(Math.max(1, siens));
       if (history.length < avant) {
         lastKey = '';
         set({ dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
@@ -6094,7 +6133,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    moveRoom: sansTraceSiRien<Parameters<ScanState['moveRoom']>>((roomId, dx, dz, aimant = true) => {
+    moveRoom: sansTraceSiRien(rangeApres<Parameters<ScanState['moveRoom']>, void>((roomId, dx, dz, aimant = true) => {
       if (!sontFinis(dx, dz)) return;
       const st = get();
       const piece = st.rooms.find((r) => r.id === roomId);
@@ -6319,7 +6358,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         })(),
         dirty: true,
       });
-    }),
+    })),
 
     removeRoom: (roomId) => {
       const st = get();
@@ -6486,7 +6525,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    couperPiece: (roomId, saisie) => {
+    couperPiece: rangeApres<Parameters<ScanState['couperPiece']>, boolean>((roomId, saisie) => {
       const st = get();
       const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === roomId);
       if (!part?.surface) return false;
@@ -6520,9 +6559,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Sous le même point de reprise que la cloison : un « Annuler » défait le tout (revue « Nicolas »).
       redetecterUnNiveau(niveauDe(wall), false);
       return true;
-    },
+    }),
 
-    splitRoom: (roomId) => {
+    splitRoom: rangeApres<Parameters<ScanState['splitRoom']>, void>((roomId) => {
       const st = get();
       const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === roomId);
       if (!part?.surface) return;
@@ -6624,7 +6663,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ walls: [...st.walls, wall], dirty: true });
       // Sous le même point de reprise que la cloison : un « Annuler » défait le tout (revue « Nicolas »).
       redetecterUnNiveau(niveauDe(wall), false);
-    },
+    }),
 
     straightenPlan: sansTraceSiRien<Parameters<ScanState['straightenPlan']>>(() => {
       const st = get();
@@ -6839,7 +6878,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ailleurs (voir `nearestWall`). Une porte copiée reste une porte, au
         même endroit du même mur.
       */
-      const baies = baiesQuiTiennent(st.walls, mursSource, st.openings)
+      const baies = baiesQuiTiennent(st.walls, mursSource, st.openings, false)
         .map((o, i) => ({
           ...o,
           id: `op-${cle}-${i}`,
@@ -7291,6 +7330,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         walls: 'epaisseur' in epaisseur ? devinerLesNatures(soude.walls, ids) : soude.walls,
         rooms: soude.rooms,
+        // Un mur partagé se coupe : ses prises et ses photos passent sur leur morceau.
+        fixtures: reprojectFixtures([...st.walls, ...neufs], soude.walls, st.fixtures),
+        photos: reprojectAnchors([...st.walls, ...neufs], soude.walls, st.photos),
         dirty: true,
       });
       const part = roomParts(get().walls, get().rooms).find((x) => x.roomId === roomId);
@@ -7392,6 +7434,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               pointOnSeg(a, w.a, w.b).dist < 0.02 &&
               pointOnSeg(b, w.a, w.b).dist < 0.02,
           );
+      if (dessous?.nonSeparateur) {
+        // Retracer la cloison entre deux pièces réunies, c'est les séparer.
+        pushHistory('addWall');
+        set({ walls: st.walls.map((w) => (w.id === dessous.id ? { ...w, nonSeparateur: undefined } : w)), dirty: true });
+        redetecterUnNiveau(n, false);
+      }
+      if (dessous && dessous.height < h - 0.01) {
+        // Un muret retracé d'un bout à l'autre devient un mur. Retracé en
+        // partie, il reste ce qu'il est.
+        const enEntier = [dessous.a, dessous.b].every((p) => pointOnSeg(p, a, b).dist < 0.05);
+        if (enEntier) {
+          pushHistory('addWall');
+          set({
+            walls: get().walls.map((w) => (w.id === dessous.id ? { ...w, height: h, yCenter: h / 2 } : w)),
+            dirty: true,
+          });
+        }
+      }
       if (dessous) return dessous.id;
       pushHistory('addWall');
       /** Les murs de son niveau que touche ce bout. */
@@ -11282,6 +11342,38 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ajouts.push(nouveau);
         return nouveau.id;
       };
+      /*
+        LE MUR POUSSÉ RETROUVE SES VOISINS — enquête des chiffres : le mur
+        était translaté tel quel, ses voisins glissaient sur LEUR ligne
+        jusqu'à la sienne. Pour un angle droit poussé d'équerre, c'est le
+        même point ; pour un pan coupé (ou une poussée qui n'est pas
+        d'équerre), le bout du voisin et celui du mur ne se retrouvaient
+        plus, la pièce s'ouvrait et sa surface devenait « ≈ ». Chaque bout du
+        mur poussé se pose là où son voisin le rejoint.
+
+        LE VOISIN LE PLUS D'ÉQUERRE MÈNE — juge de la stabilité : à un coin de
+        trois murs, la cloison en biais (16°) menait, son croisement tombait
+        1,70 m plus loin, et le refend dont on venait de taper la cote partait
+        en oblique. Un voisin dans l'alignement ne mène jamais.
+      */
+      const rejointes: { a?: Pt; b?: Pt } = {};
+      for (const bout of ['a', 'b'] as const) {
+        const p = wall[bout];
+        let force = PRESQUE_ALIGNE;
+        for (const w of st.walls) {
+          if (w.id === id || niveauDe(w) !== niveauDe(wall) || colle(w.a, p) === colle(w.b, p)) continue;
+          const q = colle(w.a, p) ? w.b : w.a;
+          if (colle(q, wall.a) || colle(q, wall.b)) continue;
+          const siennes = piecesDe(w.id);
+          if (miennes.size > 0 && siennes.length > 0 && !siennes.some((r) => miennes.has(r))) continue;
+          const l = Math.hypot(p.x - q.x, p.z - q.z) * Math.hypot(B2.x - A2.x, B2.z - A2.z);
+          if (l < 1e-9) continue;
+          const sinus = Math.abs((p.x - q.x) * (B2.z - A2.z) - (p.z - q.z) * (B2.x - A2.x)) / l;
+          if (sinus <= force + 1e-6) continue;
+          force = sinus;
+          rejointes[bout] = versLaLigne(w, p);
+        }
+      }
       const suivi = (w: WallSeg): WallSeg => {
         if (w.id === id) return { ...w, a: A2, b: B2 };
         if (niveauDe(w) !== niveauDe(wall)) return w;
@@ -11291,27 +11383,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         const k = bouts[0];
         const p = w[k];
-        const cible = versLaLigne(w, p);
-        // Le mur poussé s'arrête là où le voisin le rejoint.
-        const finDuMur = colle(p, wall.a) ? 'a' : 'b';
-        const rejoint = () => {
-          // Un voisin dans l'alignement ne croise pas la ligne : il ne borne rien.
-          const q = k === 'a' ? w.b : w.a;
-          const lq = Math.hypot(p.x - q.x, p.z - q.z);
-          const lm = Math.hypot(B2.x - A2.x, B2.z - A2.z);
-          if (lq < 1e-9 || lm < 1e-9) return;
-          const croise = Math.abs((p.x - q.x) * (B2.z - A2.z) - (p.z - q.z) * (B2.x - A2.x)) / (lq * lm) > PRESQUE_ALIGNE;
-          if (croise && !rejointes[finDuMur]) rejointes[finDuMur] = cible;
-        };
+        // Tout le coin va au même point : celui de son meneur.
+        const cible = rejointes[colle(p, wall.a) ? 'a' : 'b'] ?? versLaLigne(w, p);
         if (miennes.size === 0) {
-          rejoint();
           return { ...w, [k]: cible } as WallSeg;
         }
         const siennes = piecesDe(w.id);
         const communes = siennes.filter((r) => miennes.has(r));
         const autres = siennes.filter((r) => !miennes.has(r));
         if (siennes.length > 0 && communes.length === 0) return w;
-        rejoint();
         if (siennes.length === 0 || autres.length === 0) return { ...w, [k]: cible } as WallSeg;
         // Partagé : la voisine garde son mur entier.
         const q = k === 'a' ? w.b : w.a;
@@ -11344,16 +11424,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         for (const r of communes) ajouter(r, w.id, [prolongement]);
         return w;
       };
-      /*
-        LE MUR POUSSÉ RETROUVE SES VOISINS — enquête des chiffres : le mur
-        était translaté tel quel, ses voisins glissaient sur LEUR ligne
-        jusqu'à la sienne. Pour un angle droit poussé d'équerre, c'est le
-        même point ; pour un pan coupé (ou une poussée qui n'est pas
-        d'équerre), le bout du voisin et celui du mur ne se retrouvaient
-        plus, la pièce s'ouvrait et sa surface devenait « ≈ ». Chaque bout du
-        mur poussé se pose là où son voisin le rejoint.
-      */
-      const rejointes: { a?: Pt; b?: Pt } = {};
       /*
         ET CEUX QUI SUIVENT LE BOUT DU MUR vont où il s'est posé, pas où la
         seule translation l'aurait mis : à un coin de trois murs, le retour
@@ -11698,8 +11768,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           const siennes = desPieces(w.id);
           return pieces.size === 0 || siennes.length === 0 || siennes.some((r) => pieces.has(r.id));
         };
-        /** Où va chaque nœud de la ligne : là où l'y rejoint le mur coté, sinon son premier voisin. Pour TOUS ceux qui s'y touchent. */
-        const suiveurs = [wall, ...st.walls.filter((w) => w.id !== id)].filter(suit);
+        /** Où va chaque nœud de la ligne : là où l'y rejoint le mur coté, sinon son voisin le plus d'équerre (voir `moveWall`). Pour TOUS ceux qui s'y touchent. */
+        const deBiais = (w: WallSeg) => {
+          const l = segLength(w) || 1;
+          return Math.abs(((w.b.x - w.a.x) * ub.z - (w.b.z - w.a.z) * ub.x) / l);
+        };
+        const suiveurs = [wall, ...st.walls.filter((w) => w.id !== id).sort((v, w) => deBiais(w) - deBiais(v))].filter(suit);
         const auNoeud = (p: Pt): Pt => {
           const v = suiveurs.find((w) => memeBout(w.a, p) || memeBout(w.b, p));
           return v ? versLaLigne(v, p) : glisse(p);
@@ -12822,7 +12896,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    alignerMeubles: (ids, mode, rot) => {
+    alignerMeubles: sansTraceSiRien<Parameters<ScanState['alignerMeubles']>>((ids, mode, rot) => {
       const meubles = get().objects.filter((o) => ids.includes(o.id));
       const vers = cibleDAlignement(meubles, mode, rot);
       if (vers.size === 0) return;
@@ -12830,15 +12904,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // comme au lâcher du doigt : le mur l'arrête, le voisin ne se traverse pas.
       pushHistory('alignerMeubles');
       for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'alignerMeubles', true);
-    },
+    }),
 
-    repartirMeubles: (ids, axe, rot) => {
+    repartirMeubles: sansTraceSiRien<Parameters<ScanState['repartirMeubles']>>((ids, axe, rot) => {
       const meubles = get().objects.filter((o) => ids.includes(o.id));
       const vers = cibleDeRepartition(meubles, axe, rot);
       if (vers.size === 0) return;
       pushHistory('repartirMeubles');
       for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'repartirMeubles', true);
-    },
+    }),
 
     deplacerMeubles: sansTraceSiRien<Parameters<ScanState['deplacerMeubles']>>((ids, dx, dz, opts) => {
       if (!sontFinis(dx, dz)) return;
@@ -13443,7 +13517,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!save) return;
       // Revenir au plan enregistré, c'est renoncer à ce qui l'attendait.
       if (save.retouche) get().jeterRetouche(save.id);
-      const migrated = migrateSave(save);
+      const migrated = relireLePlan(save);
       set({
         walls: migrated.walls,
         openings: migrated.openings,
@@ -13961,18 +14035,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         modifications » y ramène.
       */
       const enAttente = !!found.retouche || !!found.supprimeLe;
-      /*
-        CE QUI EST EN MÉMOIRE EST DÉJÀ À JOUR (voir `ecrirePlans`, qui
-        l'estampille sur le disque) : chargé, il a été migré ; fait ici, il est
-        à son format. Sans la marque, chaque réouverture dans la même session
-        rejouait les migrations des vieux plans : la porte qu'on venait de
-        poser reculait de sept centimètres, et revenait au lancement suivant.
-      */
-      const save = migrateSave({
-        ...found,
-        ...(found.retouche ? found.retouche.plan : null),
-        schema: Math.max(Number.isFinite(found.schema) ? (found.schema as number) : 0, SCHEMA_PLAN),
-      });
+      const save = relireLePlan({ ...found, ...(found.retouche ? found.retouche.plan : null) });
       set({
         modelPath: save.modelPath,
         scanName: save.name,

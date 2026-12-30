@@ -301,3 +301,119 @@ describe('retirer, copier, couper', () => {
     expect(remplaces.size).toBe(2);
   });
 });
+
+describe('ce que le juge de la stabilité a trouvé', () => {
+  const poser = (walls: WallSeg[], openings: WallSeg[], rooms: unknown[], objects: unknown[] = []) => {
+    st().reset();
+    useScanStore.setState({ screen: 'result', dirty: true, walls, openings, rooms: rooms as never, objects: objects as never });
+  };
+  const porte = (id: string, ax: number, az: number, bx: number, bz: number) =>
+    ({ ...mur(id, ax, az, bx, bz, { height: 2.04, yCenter: 1.02 }), type: 'door' }) as WallSeg;
+  const meuble = (id: string, x: number, z: number) => ({
+    id, category: 'table', modele: 'tableRepas', width: 0.5, depth: 0.5, height: 0.7, roomId: 'room-1',
+    transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0.35, z, 1],
+  });
+  const ou = () => st().objects.map((o) => [o.id, o.transform[12].toFixed(3), o.transform[14].toFixed(3)].join(' '));
+  const aire = (id: string) => roomParts(st().walls, st().rooms).find((r) => r.roomId === id)?.surface;
+
+  it('« Répartir » avec un premier meuble bloqué s’annule seul, sans emporter le geste d’avant', () => {
+    poser(
+      [mur('n', 0, 0, 8, 0), mur('e', 8, 0, 8, 6), mur('s', 8, 6, 3, 6), mur('r1', 3, 6, 3, 3), mur('r2', 3, 3, 0, 3), mur('o', 0, 3, 0, 0)],
+      [],
+      [{ id: 'room-1', name: 'Salon', wallIds: ['n', 'e', 's', 'r1', 'r2', 'o'], floor: null }],
+      [meuble('b', 3.25, 4.5), meuble('c', 5, 1), meuble('d', 7.6, 2), meuble('a', 0.6, 1)],
+    );
+    st().addNote('à voir', { x: 7, z: 5 });
+    const avant = ou();
+    st().repartirMeubles(['a', 'b', 'c', 'd'], 'horizontal' as never, 0);
+    expect(ou()).not.toEqual(avant);
+    st().undo();
+    expect(ou()).toEqual(avant);
+    expect(st().notes).toHaveLength(1);
+  });
+
+  it('le refend tiré sur l’angle garde la fenêtre de la façade', () => {
+    maison();
+    const f = { ...mur('fb', 5.8, 0, 7.2, 0, { height: 1.2, yCenter: 1.55 }), type: 'window' } as WallSeg;
+    useScanStore.setState({ openings: [...st().openings, f] });
+    st().poserLeCoin('refend', 'a', { x: 8, z: 0 });
+    const reste = st().openings.find((o) => o.id === 'fb');
+    expect(reste && [reste.a.x, reste.b.x]).toEqual([5.8, 7.2]);
+    expect(dansLeVide()).toEqual([]);
+  });
+
+  it.each([5, 12, 16, 20, 30, 45])('une cote tapée au coin d’une cloison en biais de %i° tombe juste', (deg) => {
+    const d = 4 * Math.tan((deg * Math.PI) / 180);
+    poser(
+      [
+        mur('no', 0, 0, 4, 0), mur('ne', 4, 0, 9, 0), mur('e', 9, 0, 9, 8), mur('s', 9, 8, 4 + d, 8), mur('so', 4 + d, 8, 0, 8),
+        mur('o', 0, 8, 0, 4), mur('o2', 0, 4, 0, 0), mur('c1', 4, 0, 4, 4), mur('c2', 4, 4, 4 + d, 8), mur('ref', 0, 4, 4, 4),
+      ],
+      [porte('p', 4, 2.9, 4, 3.73)],
+      [
+        { id: 'A', name: 'A', wallIds: ['no', 'c1', 'ref', 'o2'], floor: null },
+        { id: 'B', name: 'B', wallIds: ['ref', 'c2', 'so', 'o'], floor: null },
+        { id: 'C', name: 'C', wallIds: ['ne', 'e', 's', 'c2', 'c1'], floor: null },
+      ],
+    );
+    st().setWallLength('ref', 3.5);
+    const w = st().walls.find((x) => x.id === 'ref')!;
+    expect(segLength(w)).toBeCloseTo(3.5, 3);
+    expect(w.a.z).toBeCloseTo(w.b.z, 6);
+    expect(aire('A')?.area).toBeCloseTo(14, 2);
+    expect(aire('A')?.exact).toBe(true);
+    expect(segLength(st().openings[0])).toBeCloseTo(0.83, 3);
+  });
+
+  it('« Revenir à la version enregistrée » remet les meubles où ils étaient', () => {
+    maison();
+    useScanStore.setState({ objects: [meuble('t', 2, 2), meuble('c', 2.2, 2.1)] as never });
+    st().commitCurrent();
+    const avant = ou();
+    st().addNote('en trop', { x: 1, z: 1 });
+    st().revertCurrent();
+    expect(ou()).toEqual(avant);
+    expect(st().notes).toEqual([]);
+  });
+
+  it.each([0.12, 0.2, 0.3])('un mur relevé deux fois, à %f m : en retirer un laisse la porte dans l’autre', (e) => {
+    poser([mur('mA', 4, 0, 4, 4), mur('mB', 4 + e, 0, 4 + e, 4)], [porte('p', 4, 1, 4, 1.83)], []);
+    st().removeWall('mA');
+    expect(st().openings).toHaveLength(1);
+    expect(dansLeVide()).toEqual([]);
+  });
+
+  it('un muret retracé d’un bout à l’autre devient un mur, et s’annule', () => {
+    maison();
+    useScanStore.setState({ walls: [...st().walls, mur('muret', 2, 0, 2, 4.2, { height: 1.1, yCenter: 0.55 })] });
+    const n = st().walls.length;
+    st().addWallBetween({ x: 2, z: 0 }, { x: 2, z: 4.2 });
+    expect([st().walls.length, st().walls.find((w) => w.id === 'muret')?.height]).toEqual([n, 2.5]);
+    st().undo();
+    expect(st().walls.find((w) => w.id === 'muret')?.height).toBe(1.1);
+  });
+
+  it('retracer la cloison entre deux pièces réunies les sépare', () => {
+    maison();
+    st().mergeRooms('room-1', 'room-2');
+    expect(st().rooms).toHaveLength(1);
+    st().addWallBetween({ x: 5, z: 0 }, { x: 5, z: 4.2 });
+    expect(st().rooms).toHaveLength(2);
+    st().undo();
+    expect(st().rooms).toHaveLength(1);
+  });
+
+  it('une pièce tracée contre un mur équipé : la prise reste où elle est', () => {
+    maison();
+    useScanStore.setState({ fixtures: [{ id: 'pr', wallId: 'e', side: 1, along: 3.8, height: 0.25, kind: 'prise' }] as never });
+    const place = () => {
+      const f = st().fixtures[0];
+      const w = st().walls.find((x) => x.id === f.wallId)!;
+      const k = f.along / segLength(w);
+      return { x: w.a.x + (w.b.x - w.a.x) * k, z: w.a.z + (w.b.z - w.a.z) * k, dedans: f.along <= segLength(w) + 1e-6 };
+    };
+    st().poserLeTrace([{ x: 8, z: 0 }, { x: 11, z: 0 }, { x: 11, z: 2 }, { x: 8, z: 2 }], { ferme: true, accroche: true });
+    const p = place();
+    expect([p.x.toFixed(2), p.z.toFixed(2), p.dedans]).toEqual(['8.00', '3.80', true]);
+  });
+});

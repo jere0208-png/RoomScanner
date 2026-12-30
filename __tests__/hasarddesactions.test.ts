@@ -297,6 +297,14 @@ const ACTIONS: Record<string, Action> = {
     const ids = s.objects.filter(() => u() < 0.2).map((o) => o.id);
     if (ids.length) s.deplacerMeubles(ids, entre(u, -2, 2), entre(u, -2, 2), { ranger: true });
   },
+  alignerDesMeubles: (u, s) => {
+    const ids = s.objects.filter(() => u() < 0.4).map((o) => o.id);
+    s.alignerMeubles(ids, parmi(u, ['gauche', 'droite', 'haut', 'bas'] as Parameters<ScanState['alignerMeubles']>[1][])!, 0);
+  },
+  repartirDesMeubles: (u, s) => {
+    const ids = s.objects.filter(() => u() < 0.5).map((o) => o.id);
+    s.repartirMeubles(ids, parmi(u, ['horizontal', 'vertical'] as Parameters<ScanState['repartirMeubles']>[1][])!, 0);
+  },
   retirerDesMeubles: (u, s) => {
     const ids = s.objects.filter(() => u() < 0.1).map((o) => o.id);
     if (ids.length) s.retirerLesMeubles(ids);
