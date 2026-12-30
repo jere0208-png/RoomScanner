@@ -50,7 +50,14 @@ type Fabrique = (a: Atelier, g: Gabarit, c: Commande) => void;
 
 const PLASTIQUE = '#E4E6E8';
 const CORDE = '#CDB894';
-const CARTON = '#C9A87C';
+const CARTON = CORDE;
+/*
+  LES TOUCHES DE COULEUR — les mêmes partout. Une teinte à soi, c'est un lot de
+  dessin de plus dans la scène : une boule, un outil, un bouchon la partagent.
+*/
+const ROUGE = '#B4483C';
+const JAUNE = '#E0B95A';
+const VERT = '#4E8A5C';
 const EAU = '#A9D3DD';
 
 // ---------------------------------------------------------------- outils
@@ -309,7 +316,7 @@ const bureauEnfant: Fabrique = (a, { W, D, H }, c) => {
   livres(a, 0.02, W / 2 - 0.03, yP, H - yP - 0.02, D / 2 - 0.006, 0.13, c.hasard);
   const [px, pz] = [-W * 0.3, z - 0.09];
   pot(a, px, yP, pz, 0.032, 0.085, 'laque', TEINTES.sauge);
-  for (const [k, t] of [TEINTES.terreCuite, '#E0B95A', TEINTES.ardoiseBleue].entries()) a.tube([px, yP + 0.05, pz], [px + (k - 1) * 0.026, yP + 0.15, pz + (k % 2 ? 0.014 : -0.01)], 0.005, 0.005, 'laque', t, { seg: 5, bouts: 'haut' });
+  for (const [k, t] of [TEINTES.terreCuite, JAUNE, TEINTES.ardoiseBleue].entries()) a.tube([px, yP + 0.05, pz], [px + (k - 1) * 0.026, yP + 0.15, pz + (k % 2 ? 0.014 : -0.01)], 0.005, 0.005, 'laque', t, { seg: 5, bouts: 'haut' });
   a.boite(0.04, 0.25, yP, yP + 0.003, -D / 2 + 0.06, -D / 2 + 0.2, 'papier', TEINTES.linge, { sans: ['bas'] });
 };
 
@@ -327,12 +334,12 @@ const coffreJouets: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-0.07, 0.07, h - 0.09, h - 0.06, -D / 2 - 0.0006, -D / 2 + 0.004, 'noir', TEINTES.anthracite, { sans: ['arriere'] });
   const y = h * 0.56;
   boule(a, -W * 0.27, y + 0.11, -0.03, 0.115, 'laque', TEINTES.terreCuite, 18);
-  boule(a, W * 0.05, y + 0.08, -D * 0.16, 0.085, 'laque', '#E0B95A', 16);
+  boule(a, W * 0.05, y + 0.08, -D * 0.16, 0.085, 'laque', JAUNE, 16);
   a.avec(tourner('y', 0.4, [W * 0.3, 0, 0]), () => a.boite(W * 0.3 - 0.07, W * 0.3 + 0.07, y + 0.05, y + 0.19, -0.07, 0.07, 'laque', TEINTES.ardoiseBleue, { r: 0.01 }));
   // L'ours : une tête, deux oreilles, un museau.
   const [ox, oy, oz] = [W * 0.08, y + 0.2, 0.05];
-  boule(a, ox, oy, oz, 0.085, 'tissu', '#B98F66', 16);
-  for (const s of [-1, 1]) boule(a, ox + s * 0.062, oy + 0.07, oz, 0.03, 'tissu', '#B98F66', 10);
+  boule(a, ox, oy, oz, 0.085, 'tissu', TEINTES.terreCuite, 16);
+  for (const s of [-1, 1]) boule(a, ox + s * 0.062, oy + 0.07, oz, 0.03, 'tissu', TEINTES.terreCuite, 10);
   boule(a, ox, oy - 0.018, oz - 0.066, 0.034, 'tissu', TEINTES.ecru, 10);
 };
 
@@ -418,7 +425,7 @@ const congelateur: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-0.12, 0.12, H - 0.08, H - 0.035, zF - 0.002, zF + 0.002, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
   // Le flocon : trois traits croisés, la seule marque d'un froid qui gèle.
   a.avec(deplacer(0, H - 0.0575, zF - 0.004), () => {
-    for (let k = 0; k < 3; k++) a.avec(tourner('z', (k * Math.PI) / 3), () => a.boite(-0.014, 0.014, -0.0016, 0.0016, 0, 0.001, 'papier', '#8FD0EE', { sans: ['arriere'] }));
+    for (let k = 0; k < 3; k++) a.avec(tourner('z', (k * Math.PI) / 3), () => a.boite(-0.014, 0.014, -0.0016, 0.0016, 0, 0.001, 'papier', TEINTES.bleu, { sans: ['arriere'] }));
   });
   poignee(a, W / 2 - 0.05, H * 0.6, zF, Math.min(0.5, H * 0.35), true);
 };
@@ -444,7 +451,7 @@ const evierDouble: Fabrique = (a, g, c) => {
   robinet(a, x0 + l + 0.02, H, z1 + 0.05, 0.3, 0.2);
   // L'égouttoir : des rainures dans le plan, à droite.
   const xr = x0 + 2 * l + 0.09;
-  for (let k = 0; xr + k * 0.05 < W / 2 - 0.05; k++) a.boite(xr + k * 0.05, xr + k * 0.05 + 0.012, H + 0.0004, H + 0.0012, z0 + 0.03, z1 - 0.02, 'pierre', '#CFCBC2', { sans: ['bas'] });
+  for (let k = 0; xr + k * 0.05 < W / 2 - 0.05; k++) a.boite(xr + k * 0.05, xr + k * 0.05 + 0.012, H + 0.0004, H + 0.0012, z0 + 0.03, z1 - 0.02, 'inox', TEINTES.inoxBrosse, { sans: ['bas'] });
 };
 
 /** LA HOTTE INCLINÉE : une vitre noire penchée, son conduit d'acier au mur. */
@@ -516,7 +523,7 @@ const desserte: Fabrique = (a, { W, D, H }, c) => {
     a.boite(-x, x, y, y + 0.014, -z, z, 'bois', TEINTES.chene, { r: 0.004 });
     for (const s of [-1, 1]) a.tube([-x, y + 0.05, s * z], [x, y + 0.05, s * z], 0.005, 0.005, 'noir', metal, { seg: 6, bouts: 'aucun' });
     const yy = y + 0.014;
-    if (k === 0) for (const bx of [-0.12, -0.02, 0.09]) a.tour([[0, yy], [0.036, yy, true], [0.036, yy + 0.18], [0.013, yy + 0.24], [0.013, yy + 0.29, true], [0, yy + 0.29]], bx, 0, 'laque', ['#4E6B52', '#5B3A33', '#4E6B52'][Math.round(bx * 9 + 1)] ?? '#4E6B52', { seg: 8 });
+    if (k === 0) for (const bx of [-0.12, -0.02, 0.09]) a.tour([[0, yy], [0.036, yy, true], [0.036, yy + 0.18], [0.013, yy + 0.24], [0.013, yy + 0.29, true], [0, yy + 0.29]], bx, 0, 'laque', [VERT, ROUGE, VERT][Math.round(bx * 9 + 1)] ?? '#4E6B52', { seg: 8 });
     if (k === 1) for (let j = 0; j < 3; j++) a.tour([[0, yy + j * 0.014], [0.09, yy + j * 0.014 + 0.012, true], [0, yy + j * 0.014 + 0.013]], -0.08, 0, 'ceramique', TEINTES.ceramique, { seg: 14 });
     if (k === 1) pot(a, 0.13, yy, 0, 0.05, 0.12, 'ceramique', TEINTES.sauge);
     if (k === 2) pot(a, -0.13, yy, 0, 0.055, 0.1, 'terre', TEINTES.terre);
@@ -666,12 +673,12 @@ const poeleGranules: Fabrique = (a, { W, D, H }, c) => {
   const zF = -D / 2 + 0.036;
   a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0, 0.05, zF + 0.03, D / 2 - 0.03, 'noir', TEINTES.noir);
   a.boite(-W / 2, W / 2, 0.05, H - 0.03, zF, D / 2, 'noir', corps, { r: [0.05, 0, 0.05], seg: 4 });
-  a.boite(-W / 2, W / 2, H - 0.03, H, zF, D / 2, 'pierre', TEINTES.ardoise, { r: [0.05, 0.006, 0.05], seg: 4 });
+  a.boite(-W / 2, W / 2, H - 0.03, H, zF, D / 2, 'noir', TEINTES.anthracite, { r: [0.05, 0.006, 0.05], seg: 4 });
   // La porte : une grande vitre et le feu derrière.
   const [y0, y1, l] = [H * 0.33, H * 0.78, W * 0.33];
   a.boite(-l - 0.03, l + 0.03, y0 - 0.03, y1 + 0.03, zF - 0.02, zF, 'noir', TEINTES.noir, { r: 0.012, seg: 2, sans: ['arriere'] });
   a.verreSombre(-l, l, y0, y1, zF - 0.0215, TEINTES.ecran);
-  for (const [k, [x, h, t]] of ([[-0.06, 0.13, '#F0A24A'], [0.03, 0.18, '#F6C068'], [0.09, 0.1, '#E98A3C'], [-0.015, 0.1, '#FBE0A0']] as [number, number, string][]).entries()) {
+  for (const [k, [x, h, t]] of ([[-0.06, 0.13, '#F0A24A'], [0.03, 0.18, '#F0A24A'], [0.09, 0.1, '#F0A24A'], [-0.015, 0.1, TEINTES.livres[3]]] as [number, number, string][]).entries()) {
     // Chacune un millimètre devant la précédente.
     const z = zF - 0.0235 - k * 0.001;
     a.polygone([[x - 0.035, y0 + 0.03, z], [x + 0.035, y0 + 0.03, z], [x + 0.025, y0 + 0.03 + h * 0.5, z], [x, y0 + 0.03 + h, z], [x - 0.028, y0 + 0.03 + h * 0.45, z]], [0, 0, -1], 'papier', t);
@@ -928,7 +935,7 @@ const bureauDebout: Fabrique = (a, { W, D, H }, c) => {
 
 /** L'ARMOIRE DE BUREAU : des classeurs en haut, deux portes de métal en bas. */
 const armoireBureau: Fabrique = (a, { W, D, H }, c) => {
-  const metal = c.teinte ?? '#DDDEDC';
+  const metal = c.teinte ?? PLASTIQUE;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   const e = 0.02;
   const h = H * 0.46;
@@ -949,7 +956,7 @@ const armoireBureau: Fabrique = (a, { W, D, H }, c) => {
     const hC = Math.min(0.29, pas - 0.04);
     for (let j = 0; j < nb; j++) {
       const x = -W / 2 + e + 0.01 + j * ep;
-      a.boite(x, x + ep - 0.003, y, y + hC, zF + 0.03, D / 2 - 0.03, 'papier', [TEINTES.ardoiseBleue, TEINTES.anthracite, TEINTES.terreCuite, TEINTES.sauge][Math.floor(((k * 7 + j) % 12) / 3)], { sans: ['bas', 'arriere'] });
+      a.boite(x, x + ep - 0.003, y, y + hC, zF + 0.03, D / 2 - 0.03, 'papier', [TEINTES.livres[2], TEINTES.bleu, TEINTES.livres[4], TEINTES.sauge][Math.floor(((k * 7 + j) % 12) / 3)], { sans: ['bas', 'arriere'] });
       a.polygone([[x + 0.012, y + hC * 0.52, zF + 0.029], [x + ep - 0.015, y + hC * 0.52, zF + 0.029], [x + ep - 0.015, y + hC * 0.86, zF + 0.029], [x + 0.012, y + hC * 0.86, zF + 0.029]], [0, 0, -1], 'papier', TEINTES.linge);
     }
   }
@@ -967,8 +974,8 @@ const imprimante: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W / 2 + 0.012, W / 2 - 0.012, H * 0.92, H, zF + 0.02, D / 2 - 0.005, 'noir', TEINTES.anthracite, { r: 0.008, seg: 2 });
   // Le bac et la feuille imprimée.
   a.boite(-W * 0.3, W * 0.3, H * 0.3, H * 0.34, -D / 2, zF + 0.02, 'noir', TEINTES.anthracite, { r: 0.005 });
-  a.boite(-0.105, 0.105, H * 0.34 + 0.001, H * 0.34 + 0.007, -D / 2 + 0.01, zF + 0.05, 'papier', '#FBFAF6', { sans: ['bas'] });
-  for (let k = 0; k < 4; k++) a.boite(-0.08, k === 3 ? 0.01 : 0.08, H * 0.34 + 0.0075, H * 0.34 + 0.008, -D / 2 + 0.024 + k * 0.014, -D / 2 + 0.029 + k * 0.014, 'papier', '#A6A8AA', { sans: ['bas'] });
+  a.boite(-0.105, 0.105, H * 0.34 + 0.001, H * 0.34 + 0.007, -D / 2 + 0.01, zF + 0.05, 'papier', TEINTES.linge, { sans: ['bas'] });
+  for (let k = 0; k < 4; k++) a.boite(-0.08, k === 3 ? 0.01 : 0.08, H * 0.34 + 0.0075, H * 0.34 + 0.008, -D / 2 + 0.024 + k * 0.014, -D / 2 + 0.029 + k * 0.014, 'papier', TEINTES.bleu, { sans: ['bas'] });
   a.boite(-0.05, 0.05, H * 0.64, H * 0.84, zF - 0.002, zF + 0.002, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
 };
 
@@ -976,13 +983,13 @@ const imprimante: Fabrique = (a, { W, D, H }, c) => {
 const tableauBlanc: Fabrique = (a, { W, D, H }, c) => {
   const z = D / 2;
   const alu = c.teinte ?? TEINTES.inoxBrosse;
-  a.boite(-W / 2 + 0.004, W / 2 - 0.004, 0.034, H - 0.004, z - 0.014, z - 0.002, 'ceramique', '#FBFBFA', { sans: ['arriere'] });
+  a.boite(-W / 2 + 0.004, W / 2 - 0.004, 0.034, H - 0.004, z - 0.014, z - 0.002, 'ceramique', TEINTES.ceramique, { sans: ['arriere'] });
   const b = 0.018;
   for (const [x0, x1, y0, y1] of [[-W / 2, W / 2, 0.03, 0.03 + b], [-W / 2, W / 2, H - b, H], [-W / 2, -W / 2 + b, 0.03 + b, H - b], [W / 2 - b, W / 2, 0.03 + b, H - b]]) a.boite(x0, x1, y0, y1, z - 0.02, z, 'inox', alu, { r: 0.004 });
   const l = Math.min(0.3, W * 0.25);
   a.boite(-l, l, 0, 0.01, -D / 2, z - 0.004, 'inox', alu, { r: 0.004 });
   a.boite(-l, l, 0.01, 0.03, z - 0.018, z - 0.004, 'inox', alu);
-  [TEINTES.ardoiseBleue, TEINTES.terreCuite, '#4E8A5C'].forEach((t, k) => a.tube([-l + 0.05 + k * 0.15, 0.019, -D / 2 + 0.014], [-l + 0.16 + k * 0.15, 0.019, -D / 2 + 0.014], 0.008, 0.008, 'laque', t, { seg: 8 }));
+  [TEINTES.ardoiseBleue, TEINTES.terreCuite, VERT].forEach((t, k) => a.tube([-l + 0.05 + k * 0.15, 0.019, -D / 2 + 0.014], [-l + 0.16 + k * 0.15, 0.019, -D / 2 + 0.014], 0.008, 0.008, 'laque', t, { seg: 8 }));
   // Un croquis : trois cases et leurs flèches.
   const trait = (x0: number, y0: number, x1: number, y1: number, t: string) => {
     const [dx, dy] = [x1 - x0, y1 - y0];
@@ -993,11 +1000,11 @@ const tableauBlanc: Fabrique = (a, { W, D, H }, c) => {
   const [u, v] = [W * 0.1, H * 0.12];
   [[-0.28, 0.66], [0.02, 0.66], [0.02, 0.32]].forEach(([fx, fy]) => {
     const [x, y] = [fx * W, fy * H];
-    for (const [p, q, r, s] of [[-u, -v, u, -v], [u, -v, u, v], [u, v, -u, v], [-u, v, -u, -v]]) trait(x + p, y + q, x + r, y + s, TEINTES.ardoiseBleue);
+    for (const [p, q, r, s] of [[-u, -v, u, -v], [u, -v, u, v], [u, v, -u, v], [-u, v, -u, -v]]) trait(x + p, y + q, x + r, y + s, TEINTES.livres[2]);
   });
-  trait(-0.17 * W, 0.66 * H, -0.09 * W, 0.66 * H, TEINTES.terreCuite);
-  trait(0.02 * W, 0.53 * H, 0.02 * W, 0.45 * H, TEINTES.terreCuite);
-  for (let k = 0; k < 4; k++) trait(0.22 * W, (0.72 - k * 0.09) * H, (0.38 - (k % 2) * 0.05) * W, (0.72 - k * 0.09) * H, '#4E8A5C');
+  trait(-0.17 * W, 0.66 * H, -0.09 * W, 0.66 * H, TEINTES.livres[4]);
+  trait(0.02 * W, 0.53 * H, 0.02 * W, 0.45 * H, TEINTES.livres[4]);
+  for (let k = 0; k < 4; k++) trait(0.22 * W, (0.72 - k * 0.09) * H, (0.38 - (k % 2) * 0.05) * W, (0.72 - k * 0.09) * H, TEINTES.livres[1]);
 };
 
 // --------------------------------------------------------------- l'entrée
@@ -1259,12 +1266,12 @@ const etagereMetal: Fabrique = (a, { W, D, H }, c) => {
     const place = (H - 0.12) / (n - 1) - 0.07;
     if (k % 2 === 0) {
       a.boite(-W * 0.42, -W * 0.04, y, y + Math.min(0.28, place), -D * 0.4, D * 0.4, 'papier', CARTON, { r: 0.004, sans: ['bas'] });
-      a.boite(-W * 0.42 - 0.0005, -W * 0.04 + 0.0005, y + 0.12, y + 0.16, -D * 0.4 - 0.0008, D * 0.4 + 0.0008, 'papier', '#DCC4A0', { sans: ['bas', 'haut'] });
+      a.boite(-W * 0.42 - 0.0005, -W * 0.04 + 0.0005, y + 0.12, y + 0.16, -D * 0.4 - 0.0008, D * 0.4 + 0.0008, 'papier', TEINTES.livres[3], { sans: ['bas', 'haut'] });
       a.boite(W * 0.04, W * 0.34, y, y + Math.min(0.2, place), -D * 0.36, D * 0.36, 'papier', CARTON, { r: 0.004, sans: ['bas'] });
     } else {
       for (const [x, t] of [[-W * 0.22, TEINTES.ardoiseBleue], [W * 0.2, PLASTIQUE]] as [number, string][]) {
         a.boite(x - W * 0.17, x + W * 0.17, y, y + Math.min(0.22, place), -D * 0.4, D * 0.4, 'laque', t, { r: 0.02, seg: 2, sans: ['bas'] });
-        a.boite(x - W * 0.18, x + W * 0.18, y + Math.min(0.22, place), y + Math.min(0.245, place + 0.025), -D * 0.42, D * 0.42, 'laque', TEINTES.anthracite, { r: 0.008 });
+        a.boite(x - W * 0.18, x + W * 0.18, y + Math.min(0.22, place), y + Math.min(0.245, place + 0.025), -D * 0.42, D * 0.42, 'noir', TEINTES.anthracite, { r: 0.008 });
       }
     }
   }
@@ -1301,7 +1308,7 @@ const etabli: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W * 0.24 - 0.1, -W * 0.24, yb + 0.11, yb + 0.25, zP - 0.02, zP - 0.001, 'bois', TEINTES.noyer, { r: 0.012, seg: 2 });
   for (let k = 0; k < 3; k++) {
     const x = W * 0.1 + k * 0.065;
-    a.tube([x, yh - 0.1, zP - 0.014], [x, yh, zP - 0.014], 0.013, 0.011, 'laque', [TEINTES.terreCuite, '#E0B95A', '#4E8A5C'][k], { seg: 8 });
+    a.tube([x, yh - 0.1, zP - 0.014], [x, yh, zP - 0.014], 0.013, 0.011, 'laque', [TEINTES.terreCuite, JAUNE, VERT][k], { seg: 8 });
     a.tube([x, yh - 0.1, zP - 0.014], [x, yh - 0.22, zP - 0.014], 0.004, 0.004, 'inox', TEINTES.inox, { seg: 6 });
   }
   for (let k = 0; k < 4; k++) a.boite(W * 0.29 + k * 0.045, W * 0.29 + k * 0.045 + 0.016, yh - 0.12 - k * 0.03, yh, zP - 0.008, zP - 0.002, 'inox', TEINTES.inox, { sans: ['arriere'] });
@@ -1372,7 +1379,7 @@ const velo: Fabrique = (a, { W, D, H }, c) => {
     a.tube([boitier[0], boitier[1], s * 0.05], bout, 0.008, 0.008, 'inox', TEINTES.inox, { seg: 6 });
     a.boite(bout[0] - 0.045, bout[0] + 0.045, bout[1] - 0.012, bout[1] + 0.012, bout[2] - (s < 0 ? 0.09 : 0), bout[2] + (s < 0 ? 0 : 0.09), 'noir', TEINTES.noir, { r: 0.005 });
   }
-  a.avec(composer(deplacer(boitier[0], boitier[1], -0.045), tourner('x', Math.PI / 2)), () => a.tour([[0.07, -0.002, true], [0.09, -0.002, true], [0.09, 0.002, true], [0.07, 0.002, true], [0.07, -0.002, true]], 0, 0, 'inox', TEINTES.anthracite, { seg: 20 }));
+  a.avec(composer(deplacer(boitier[0], boitier[1], -0.045), tourner('x', Math.PI / 2)), () => a.tour([[0.07, -0.002, true], [0.09, -0.002, true], [0.09, 0.002, true], [0.07, 0.002, true], [0.07, -0.002, true]], 0, 0, 'noir', TEINTES.anthracite, { seg: 20 }));
   a.tube(selle, [selle[0] + 0.012, H * 0.86, 0], 0.012, 0.012, 'inox', TEINTES.inox, { seg: 8 });
   decoupe(a, [[selle[0] + 0.13, -0.07], [selle[0] + 0.15, 0], [selle[0] + 0.13, 0.07], [selle[0] + 0.03, 0.05], [selle[0] - 0.12, 0.018], [selle[0] - 0.13, 0], [selle[0] - 0.12, -0.018], [selle[0] + 0.03, -0.05]], H * 0.86, H * 0.905, 'noir', TEINTES.noyer, { rond: true, bas: true });
   // Le guidon : potence, cintre, poignées tirées vers le cycliste.
@@ -1387,58 +1394,80 @@ const velo: Fabrique = (a, { W, D, H }, c) => {
 
 /** LA VOITURE : une compacte d'aujourd'hui, sa caisse galbée et ses vitres sombres. */
 const voiture: Fabrique = (a, { W, D, H }, c) => {
-  const teinte = c.teinte ?? TEINTES.ardoiseBleue;
+  const teinte = c.teinte ?? PLASTIQUE;
+  const vitre = (pts: V3[], n: V3) => a.polygone(pts, n, 'ecran', TEINTES.hublot);
   const b = W / 2 - 0.012;
-  // La caisse : le profil du capot au hayon ; en travers, un flanc bombé et une épaule.
+  // La caisse : un avant court et haut, une ceinture qui monte un peu, un arrière droit.
   const profil: [number, number, number, number][] = [
     // z (part de la longueur), hauteur du dessus, bas de caisse, part de la largeur
-    [-0.5, 0.36, 0.3, 0.8], [-0.493, 0.46, 0.2, 0.86], [-0.465, 0.52, 0.17, 0.94], [-0.4, 0.57, 0.16, 0.985], [-0.22, 0.61, 0.15, 1], [0, 0.625, 0.15, 1], [0.2, 0.64, 0.15, 1], [0.38, 0.655, 0.16, 0.985], [0.465, 0.65, 0.18, 0.94], [0.493, 0.6, 0.24, 0.88], [0.5, 0.42, 0.3, 0.82],
+    [-0.5, 0.52, 0.17, 0.83], [-0.493, 0.6, 0.155, 0.89], [-0.468, 0.635, 0.14, 0.95], [-0.38, 0.665, 0.13, 0.985], [-0.27, 0.69, 0.13, 1], [0.1, 0.69, 0.13, 1], [0.38, 0.7, 0.13, 0.985], [0.468, 0.69, 0.14, 0.95], [0.493, 0.65, 0.155, 0.9], [0.5, 0.56, 0.17, 0.84],
   ];
-  const demi: [number, number][] = [[0.93, 0], [0.99, 0.25], [1, 0.55], [0.97, 0.82], [0.9, 0.96], [0.6, 1.01]];
-  const travers = [...demi.map(([x, y]): [number, number] => [-x, y]), [0, 1.02] as [number, number], ...demi.slice().reverse()];
-  a.drap(travers.length - 1, profil.length - 1, (i, j) => {
+  const demi: [number, number][] = [[0.93, 0], [0.99, 0.25], [1, 0.6], [0.975, 0.85], [0.9, 0.965], [0.6, 1.0]];
+  const travers = [...demi.map(([x, y]): [number, number] => [-x, y]), [0, 1.01] as [number, number], ...demi.slice().reverse()];
+  const caisse = (i: number, j: number): V3 => {
     const [z, y1, y0, l] = profil[j];
     const [x, y] = travers[i];
-    return [x * b * l, H * (y0 + (y1 - y0) * y), z * (D - 0.004)];
+    return [x * b * l, H * (y0 + (y1 - y0) * y), z * (D - 0.03)];
+  };
+  a.drap(travers.length - 1, profil.length - 1, caisse, 'laque', teinte);
+  for (const [j, s] of [[0, -1], [profil.length - 1, 1]]) a.polygone(travers.map((_, i) => caisse(i, j)), [0, 0, s], 'laque', teinte);
+  a.boite(-b * 0.9, b * 0.9, H * 0.12, H * 0.17, -D * 0.44, D * 0.44, 'noir', TEINTES.noir);
+
+  // L'habitacle : peint, le pare-brise couché, le toit en arc, le hayon presque droit. Les vitres se posent dessus.
+  const arc: [number, number][] = [[-0.3, 0.675], [-0.19, 0.84], [-0.095, 0.945], [0.02, 0.99], [0.19, 0.985], [0.36, 0.94], [0.435, 0.81], [0.475, 0.68]];
+  const dessus = (z: number) => {
+    const k = Math.max(1, arc.findIndex(([q]) => q >= z - 1e-9));
+    const [[z0, y0], [z1, y1]] = [arc[k - 1], arc[k]];
+    return y0 + ((y1 - y0) * (z - z0)) / (z1 - z0);
+  };
+  const ceinture = 0.665;
+  /** Le flanc : un plan qui rentre en montant ; il ne dépend que de la hauteur. */
+  const flanc = (y: number) => b * (0.93 - 0.62 * (y - ceinture));
+  const coupe = (i: number, y: number): [number, number] => {
+    const p = Math.min(0.05, (y - ceinture) * 0.8);
+    return ([[flanc(ceinture), ceinture], [flanc(y - p), y - p], [flanc(y) - 0.035, y - 0.012], [flanc(y) * 0.5, y + 0.002], [0, y + 0.005]] as [number, number][])[i];
+  };
+  a.drap(8, arc.length - 1, (i, j) => {
+    const [x, y] = coupe(i <= 4 ? i : 8 - i, arc[j][1]);
+    return [(i <= 4 ? -1 : 1) * x, y * H, arc[j][0] * D];
   }, 'laque', teinte);
-  // L'avant et l'arrière se ferment, peints comme la caisse.
-  for (const [j, s] of [[0, -1], [profil.length - 1, 1]]) {
-    const [z, y1, y0, l] = profil[j];
-    a.polygone(travers.map(([x, y]): V3 => [x * b * l, H * (y0 + (y1 - y0) * y), z * (D - 0.004)]), [0, 0, s], 'laque', teinte);
+  for (const zs of [[-0.283, -0.19, -0.107], [0.378, 0.435, 0.466]]) {
+    a.drap(2, 2, (i, j) => {
+      const y = dessus(zs[j]);
+      return [(i - 1) * flanc(y) * 0.87, H * (y + (i === 1 ? 0.012 : 0.009)), zs[j] * D + (zs[0] < 0 ? -0.004 : 0.008)];
+    }, 'ecran', TEINTES.hublot);
   }
-  a.boite(-b * 0.9, b * 0.9, H * 0.12, H * 0.17, -D * 0.45, D * 0.45, 'noir', TEINTES.noir);
-  // Le vitrage : une bulle sombre ; le toit, peint, posé dessus.
-  const verre: [number, number, number][] = [[-0.235, 0.6, 0.86], [-0.13, 0.86, 0.76], [-0.05, 0.965, 0.7], [0.1, 0.985, 0.69], [0.26, 0.965, 0.68], [0.36, 0.86, 0.72], [0.435, 0.64, 0.82]];
-  const coupe: [number, number][] = [[-1.0, 0], [-0.9, 0.9], [-0.8, 1], [0, 1.0], [0.8, 1], [0.9, 0.9], [1.0, 0]];
-  const pavillon = (e: number, j0: number, j1: number, i0: number, i1: number, mat: Matiere, t: string) =>
-    a.drap(i1 - i0, j1 - j0, (i, j) => {
-      const [z, y, l] = verre[j + j0];
-      const [x, k] = coupe[i + i0];
-      const base = 0.6;
-      const large = 0.9 + (l - 0.9) * k;
-      return [x * b * large * (1 + e), H * (base + (y - base) * k) + e * 0.3, z * D];
-    }, mat, t);
-  pavillon(0, 0, verre.length - 1, 0, 6, 'ecran', TEINTES.hublot);
-  pavillon(0.012, 2, 4, 1, 5, 'laque', teinte);
-  // Les montants, au milieu et derrière : un trait de peinture sur la vitre.
-  for (const s of [-1, 1]) for (const [z, y1] of [[0.055, 0.95], [0.3, 0.88]]) a.bloc([[s * b * 0.925, H * 0.62, z * D - 0.03], [s * b * 0.94, H * 0.62, z * D - 0.03], [s * b * 0.94, H * 0.62, z * D + 0.04], [s * b * 0.925, H * 0.62, z * D + 0.04], [s * b * 0.72, H * y1, z * D - 0.02], [s * b * 0.735, H * y1, z * D - 0.02], [s * b * 0.735, H * y1, z * D + 0.02], [s * b * 0.72, H * y1, z * D + 0.02]], 'laque', teinte);
-  // Les roues, leur passage sombre, leurs jantes.
-  const R = Math.min(0.325, H * 0.215);
   for (const s of [-1, 1]) {
-    for (const z of [-D * 0.305, D * 0.3]) {
-      a.tube([s * (b * 0.8), R + 0.034, z], [s * (b + 0.004), R + 0.034, z], R + 0.032, R + 0.032, 'noir', '#232427', { seg: 24, bouts: 'haut' });
-      a.tube([s * (b - 0.02), R, z], [s * (W / 2 - 0.002), R, z], R, R - 0.012, 'noir', TEINTES.noir, { seg: 24, bouts: 'haut' });
-      a.tube([s * (W / 2 - 0.012), R, z], [s * (W / 2 - 0.0005), R, z], R * 0.68, R * 0.62, 'inox', TEINTES.inox, { seg: 16, bouts: 'haut' });
+    for (const carreau of [[[-0.215, 0.7], [0.06, 0.7], [0.06, 0.93], [0.02, 0.93], [-0.075, 0.895]], [[0.078, 0.7], [0.345, 0.715], [0.31, 0.875], [0.25, 0.915], [0.078, 0.93]]]) {
+      vitre(carreau.map(([z, y]): V3 => [s * (flanc(y) + 0.004), y * H, z * D]), [s, 0.4, 0]);
     }
-    // Les phares, les feux, les rétroviseurs, les poignées.
-    a.boite(s * b * 0.5, s * b * 0.82, H * 0.45, H * 0.5, -D * 0.4995, -D * 0.47, 'papier', '#F3F6F7', { r: 0.012, seg: 2 });
-    a.boite(s * b * 0.46, s * b * 0.8, H * 0.53, H * 0.6, D * 0.48, D * 0.4995, 'laque', '#A83A34', { r: 0.01 });
-    a.boite(s * b * 0.93, s * (W / 2), H * 0.62, H * 0.7, -D * 0.175, -D * 0.145, 'laque', teinte, { r: 0.015, seg: 2 });
-    for (const z of [-0.02, 0.19]) a.boite(s * (b * 0.985), s * (b + 0.008), H * 0.545, H * 0.56, z * D, z * D + 0.16, 'laque', teinte, { r: 0.005 });
   }
-  a.boite(-b * 0.55, b * 0.55, H * 0.31, H * 0.36, -D * 0.4998, -D * 0.48, 'noir', TEINTES.noir, { sans: ['arriere'] });
-  a.boite(-b * 0.79, b * 0.79, H * 0.17, H * 0.305, -D * 0.494, -D * 0.44, 'noir', TEINTES.anthracite, { r: 0.02 });
-  a.boite(-0.26, 0.26, H * 0.36, H * 0.43, D * 0.49, D * 0.4998, 'papier', TEINTES.linge, { r: 0.004 });
+
+  // Les roues : grandes, cinq branches ; le passage et le bas de caisse sombres.
+  const R = Math.min(0.35, H * 0.235);
+  const [zAv, zAr] = [-D * 0.315, D * 0.305];
+  for (const s of [-1, 1]) {
+    for (const z of [zAv, zAr]) {
+      a.tube([s * (b * 0.8), R + 0.045, z], [s * (b + 0.003), R + 0.045, z], R + 0.043, R + 0.043, 'noir', TEINTES.anthracite, { seg: 24, bouts: 'haut' });
+      a.tube([s * (b - 0.02), R, z], [s * (W / 2 - 0.002), R, z], R, R - 0.012, 'noir', TEINTES.noir, { seg: 24, bouts: 'haut' });
+      a.tube([s * (W / 2 - 0.006), R, z], [s * (W / 2 - 0.001), R, z], R * 0.76, R * 0.74, 'inox', TEINTES.inox, { seg: 20, bouts: 'haut' });
+      for (let k = 0; k < 5; k++) {
+        const t = (q: number, r: number): V3 => [s * (W / 2 - 0.0002), R + r * R * Math.sin((k + q) * Math.PI * 0.4), z + r * R * Math.cos((k + q) * Math.PI * 0.4)];
+        a.polygone([t(0.5, 0.2), t(0.27, 0.65), t(0.5, 0.68), t(0.73, 0.65)], [s, 0, 0], 'noir', TEINTES.noir);
+      }
+    }
+    a.boite(s < 0 ? -b - 0.001 : b * 0.93, s < 0 ? -b * 0.93 : b + 0.001, H * 0.12, H * 0.225, zAv + R, zAr - R, 'noir', TEINTES.anthracite, { r: 0.012 });
+    // L'optique fine, son feu derrière, le rétroviseur, les poignées.
+    a.boite(s < 0 ? -b * 0.85 : b * 0.5, s < 0 ? -b * 0.5 : b * 0.85, H * 0.5, H * 0.56, -D * 0.4985, -D * 0.465, 'papier', TEINTES.linge, { r: 0.008 });
+    a.boite(s < 0 ? -W / 2 : b * 0.88, s < 0 ? -b * 0.88 : W / 2, H * 0.7, H * 0.775, -D * 0.2, -D * 0.17, 'laque', teinte, { r: 0.02, seg: 2 });
+    for (const z of [0.0, 0.21]) a.boite(s < 0 ? -b - 0.006 : b * 0.98, s < 0 ? -b * 0.98 : b + 0.006, H * 0.585, H * 0.6, z * D, z * D + 0.15, 'laque', teinte, { sans: ['arriere'] });
+  }
+  a.boite(-b * 0.5, b * 0.5, H * 0.525, H * 0.553, -D * 0.4982, -D * 0.47, 'noir', TEINTES.noir, { sans: ['arriere'] });
+  a.boite(-b * 0.62, b * 0.62, H * 0.2, H * 0.33, -D * 0.4995, -D * 0.47, 'noir', TEINTES.noir, { r: 0.02 });
+  a.boite(-b * 0.82, b * 0.82, H * 0.585, H * 0.612, D * 0.47, D * 0.4985, 'laque', ROUGE, { r: 0.008 });
+  a.boite(-b * 0.75, b * 0.75, H * 0.2, H * 0.3, D * 0.47, D * 0.4995, 'noir', TEINTES.anthracite, { r: 0.02 });
+  a.boite(-0.26, 0.26, H * 0.42, H * 0.49, D * 0.49, D * 0.4999, 'papier', TEINTES.linge, { r: 0.004 });
+  a.boite(-0.26, 0.26, H * 0.375, H * 0.445, -D * 0.4999, -D * 0.49, 'papier', TEINTES.linge, { r: 0.004 });
 };
 
 // -------------------------------------------------------- le balcon, le jardin
@@ -1595,9 +1624,9 @@ const potager: Fabrique = (a, { W, D, H }, c) => {
     for (let j = 0; j < 9; j++) feuille(x, -D * 0.26, j * 0.7 + k, 0.35 + (j % 3) * 0.5, 0.1, (j + k) % 2 ? 2 : 0);
     for (let j = 0; j < 5; j++) feuille(x + 0.05, 0, j * 1.3 + k, 1.6, 0.11, 1);
     const [px, pz, haut] = [x, D * 0.27, H - 0.012 - (k % 2) * 0.05];
-    a.tube([px, yT, pz], [px, haut, pz], 0.006, 0.006, 'bois', CORDE, { seg: 5 });
+    a.tube([px, yT, pz], [px, haut, pz], 0.006, 0.006, 'bois', TEINTES.chene, { seg: 5 });
     for (let j = 0; j < 8; j++) a.feuille([px, yT + ((haut - yT) * (j + 0.6)) / 9, pz], [Math.cos(j * 2.4) , 0.3, Math.sin(j * 2.4)], [0, 1, 0], 0.075, 0.045, TEINTES.vert[j % 3]);
-    for (const [dx, f] of [[0.03, 0.4], [-0.03, 0.62]]) boule(a, px + dx, yT + (haut - yT) * f, pz - 0.035, 0.018, 'laque', '#C4513E', 8);
+    for (const [dx, f] of [[0.03, 0.4], [-0.03, 0.62]]) boule(a, px + dx, yT + (haut - yT) * f, pz - 0.035, 0.018, 'laque', ROUGE, 8);
   }
 };
 
@@ -1613,8 +1642,8 @@ const abri: Fabrique = (a, { W, D, H }, c) => {
   for (let k = 1; k < n; k++) {
     const y = (k * h) / n;
     for (const s of [-1, 1]) {
-      a.boite(-w + 0.004, w - 0.004, y, y + 0.008, s < 0 ? -d - 0.001 : d - 0.002, s < 0 ? -d + 0.002 : d + 0.001, 'noir', TEINTES.noyerClair);
-      a.boite(s < 0 ? -w - 0.001 : w - 0.002, s < 0 ? -w + 0.002 : w + 0.001, y, y + 0.008, -d + 0.004, d - 0.004, 'noir', TEINTES.noyerClair);
+      a.boite(-w + 0.004, w - 0.004, y, y + 0.008, s < 0 ? -d - 0.001 : d - 0.002, s < 0 ? -d + 0.002 : d + 0.001, 'noir', TEINTES.noyer);
+      a.boite(s < 0 ? -w - 0.001 : w - 0.002, s < 0 ? -w + 0.002 : w + 0.001, y, y + 0.008, -d + 0.004, d - 0.004, 'noir', TEINTES.noyer);
     }
   }
   // Les pignons, puis le toit qui déborde.
@@ -1653,7 +1682,7 @@ const tapisDeCourse: Fabrique = (a, { W, D, H }, c) => {
   // On court face au mur : le tableau de bord est au fond.
   const zM = D / 2 - 0.3;
   a.boite(-W / 2 + 0.04, W / 2 - 0.04, 0.03, 0.12, -D / 2, zM + 0.05, 'noir', corps, { r: 0.012 });
-  a.boite(-W / 2 + 0.13, W / 2 - 0.13, 0.12, 0.128, -D / 2 + 0.03, zM - 0.02, 'noir', '#1E1F22', { sans: ['bas'] });
+  a.boite(-W / 2 + 0.13, W / 2 - 0.13, 0.12, 0.128, -D / 2 + 0.03, zM - 0.02, 'noir', TEINTES.noir, { sans: ['bas'] });
   for (const s of [-1, 1]) a.boite(s * (W / 2 - 0.087) - 0.034, s * (W / 2 - 0.087) + 0.034, 0.12, 0.137, -D / 2 + 0.02, zM, 'inox', TEINTES.inoxBrosse, { r: 0.005 });
   a.boite(-W / 2 + 0.05, W / 2 - 0.05, 0.03, 0.24, zM, D / 2, 'noir', TEINTES.noir, { r: [0.05, 0.06, 0.05], seg: 3 });
   for (const s of [-1, 1]) {
@@ -1666,7 +1695,7 @@ const tapisDeCourse: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W / 2 + 0.013, W / 2 - 0.013, H - 0.28, H - 0.23, zM - 0.09, zM + 0.07, 'noir', corps, { r: 0.018, seg: 2 });
   a.avec(tourner('x', 0.3, [0, H - 0.23, zM]), () => {
     a.boite(-W * 0.3, W * 0.3, H - 0.23, H - 0.005, zM - 0.015, zM + 0.02, 'noir', TEINTES.noir, { r: 0.012, seg: 2 });
-    a.verreSombre(-W * 0.27, W * 0.27, H - 0.205, H - 0.03, zM - 0.017, '#24435A');
+    a.verreSombre(-W * 0.27, W * 0.27, H - 0.205, H - 0.03, zM - 0.017, TEINTES.hublot);
   });
 };
 
@@ -1697,7 +1726,7 @@ const veloAppart: Fabrique = (a, { W, D, H }, c) => {
   }
   a.avec(tourner('x', 0.4, [0, H - 0.18, zG - 0.03]), () => {
     a.boite(-0.12, 0.12, H - 0.18, H + 0.008, zG - 0.045, zG - 0.015, 'noir', TEINTES.noir, { r: 0.012, seg: 2 });
-    a.verreSombre(-0.1, 0.1, H - 0.16, H - 0.012, zG - 0.047, '#24435A');
+    a.verreSombre(-0.1, 0.1, H - 0.16, H - 0.012, zG - 0.047, TEINTES.hublot);
   });
 };
 
@@ -1716,7 +1745,7 @@ const babyfoot: Fabrique = (a, { W, D, H }, c) => {
     a.boite(s < 0 ? -W / 2 + e - 0.001 : W / 2 - e - 0.002, s < 0 ? -W / 2 + e + 0.002 : W / 2 - e + 0.001, y0 + 0.11, y0 + 0.19, -0.1, 0.1, 'noir', TEINTES.noir);
   }
   const yT = y0 + 0.1;
-  a.boite(-W / 2 + e, W / 2 - e, y0 + 0.005, yT, -d + e, d - e, 'laque', '#5E8F69', { sans: ['bas'] });
+  a.boite(-W / 2 + e, W / 2 - e, y0 + 0.005, yT, -d + e, d - e, 'laque', VERT, { sans: ['bas'] });
   const ligne = (x0: number, x1: number, z0: number, z1: number) => a.polygone([[x0, yT + 0.001, z0], [x1, yT + 0.001, z0], [x1, yT + 0.001, z1], [x0, yT + 0.001, z1]], [0, 1, 0], 'papier', TEINTES.linge);
   ligne(-0.004, 0.004, -d + e, d - e);
   for (const s of [-1, 1]) ligne(s * W * 0.33 - 0.004, s * W * 0.33 + 0.004, -0.16, 0.16);
@@ -1731,7 +1760,7 @@ const babyfoot: Fabrique = (a, { W, D, H }, c) => {
     a.tube([x, yB, s * (D / 2 - 0.1)], [x, yB, s * (D / 2 - 0.002)], 0.015, 0.018, 'noir', TEINTES.noir, { seg: 8 });
     for (let j = 0; j < n; j++) {
       const z = (j - (n - 1) / 2) * ((2 * d - 0.14) / Math.max(n, 2.4));
-      a.boite(x - 0.013, x + 0.013, yT + 0.015, yB + 0.04, z - 0.02, z + 0.02, 'laque', camp ? TEINTES.ardoiseBleue : '#B4483C', { sans: ['bas'] });
+      a.boite(x - 0.013, x + 0.013, yT + 0.015, yB + 0.04, z - 0.02, z + 0.02, 'laque', camp ? TEINTES.ardoiseBleue : ROUGE, { sans: ['bas'] });
     }
   });
   for (const s of [-1, 1]) a.boite(-W / 2, W / 2, H - 0.03, H, s < 0 ? -d - 0.01 : d - e - 0.01, s < 0 ? -d + e + 0.01 : d + 0.01, 'noir', TEINTES.anthracite, { r: 0.006 });
@@ -1756,10 +1785,10 @@ const billard: Fabrique = (a, { W, D, H }, c) => {
   }
   for (const x of [-1, 0, 1]) for (const z of [-1, 1]) a.tour([[0.058, H + 0.0012], [0, H + 0.0016]], x * (W / 2 - b + 0.005), z * (D / 2 - b + (x ? 0.005 : -0.012)), 'noir', TEINTES.noir, { seg: 18 });
   const r = 0.028;
-  const teintes = ['#E0B95A', '#B4483C', TEINTES.ardoiseBleue, '#5B4A72', '#D08A4E', '#2C2D30'];
+  const teintes = [JAUNE, ROUGE, TEINTES.ardoiseBleue, ROUGE, VERT, JAUNE];
   let k = 0;
-  for (let rang = 0; rang < 3; rang++) for (let j = 0; j <= rang; j++) boule(a, W * 0.2 + rang * r * 1.75, y + r, (j - rang / 2) * r * 2.02, r, 'ceramique', teintes[k++], 8);
-  boule(a, -W * 0.22, y + r, 0.03, r, 'ceramique', TEINTES.linge, 8);
+  for (let rang = 0; rang < 3; rang++) for (let j = 0; j <= rang; j++) boule(a, W * 0.2 + rang * r * 1.75, y + r, (j - rang / 2) * r * 2.02, r, 'laque', teintes[k++], 8);
+  boule(a, -W * 0.22, y + r, 0.03, r, 'ceramique', TEINTES.ceramique, 8);
   a.tube([-W * 0.36, y + 0.014, -D * 0.27], [W * 0.2, y + 0.009, -D * 0.18], 0.013, 0.006, 'bois', TEINTES.noyerClair, { seg: 8 });
 };
 
@@ -1905,8 +1934,9 @@ const fauteuilRoulant: Fabrique = (a, { W, D, H }, c) => {
     T([s * x, y + 0.2, zd], [s * x, y + 0.2, za + 0.06]);
     T([s * x, y + 0.2, za + 0.06], [s * x, 0.2, za + 0.02]);
     a.boite(s * x - 0.028, s * x + 0.028, y + 0.21, y + 0.24, za + 0.05, zd - 0.06, 'noir', TEINTES.noir, { r: 0.012 });
-    T([s * x, y - 0.02, za], [s * (x - 0.06), 0.1, -D / 2 + 0.16]);
-    a.boite(s < 0 ? -x + 0.03 : 0.02, s < 0 ? -0.02 : x - 0.03, 0.08, 0.095, -D / 2, -D / 2 + 0.2, 'noir', TEINTES.anthracite, { r: 0.006 });
+    T([s * x, y - 0.02, za], [s * (x - 0.06), 0.09, -D / 2 + 0.09]);
+    // La palette, petite, au bout de sa potence.
+    a.boite(s < 0 ? -x + 0.045 : x - 0.175, s < 0 ? -x + 0.175 : x - 0.045, 0.078, 0.094, -D / 2, -D / 2 + 0.14, 'noir', TEINTES.anthracite, { r: 0.006 });
     roue(a, s * x, 0.075, za + 0.05, 0.075, 0.028, 'x', { plein: true, seg: 12 });
     T([s * x, 0.13, za + 0.05], [s * x, 0.24, za + 0.05], 0.01);
   }
