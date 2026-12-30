@@ -628,6 +628,8 @@ describe('la sélection ne redessine pas tout', () => {
 });
 
 describe('le temps par image, avant → après (voir l’en-tête)', () => {
+  // Un hoquet de la machine (81 ms pour 24 d'ordinaire, sur GitHub) passe au nouvel essai ; une vraie lenteur échoue trois fois.
+  jest.retryTimes(2);
   const N = 10;
   const lignes: string[] = [];
   afterAll(() => {

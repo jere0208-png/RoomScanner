@@ -232,6 +232,8 @@ function compter(faire: () => void) {
 const N = 20;
 
 describe('glisser un meuble', () => {
+  // Un hoquet de la machine (81 ms pour 24 d'ordinaire, sur GitHub) passe au nouvel essai ; une vraie lenteur échoue trois fois.
+  jest.retryTimes(2);
   for (const gros of [false, true]) {
     it(`ne rend ni l’écran ni le plan à chaque mouvement${gros ? ' — plan trois fois plus gros' : ''}`, () => {
       const tree = monter(gros);
