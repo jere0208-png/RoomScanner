@@ -103,27 +103,32 @@ export function tourDeLaFeuille(vue: number, dessinee: number): number {
   return Math.abs(d) > TOUR_MAX ? vue : dessinee;
 }
 
+/** Un mur scanné n'est jamais tout à fait d'aplomb : à moins de ces degrés, il est debout. */
+const PRESQUE_DEBOUT = 10;
+
 /**
- * DANS QUEL SENS SE LIT UN CHIFFRE ÉCRIT LE LONG DE `a`→`b`, et de quel côté il
- * se pose : jamais à l'envers, plutôt vers le haut de l'écran.
+ * DANS QUEL SENS SE LIT UN CHIFFRE écrit le long d'un trait (degrés, l'axe y
+ * descend). UNE SEULE RÈGLE, à l'écran comme au PDF : jamais à l'envers, et
+ * tout ce qui est debout se lit de bas en haut, comme la cote totale.
  *
- * Un mur vertical est pile à la frontière : deux degrés de torsion, et sa cote
- * se retournait en changeant de côté. Tant que le plan est resté à peu près
- * droit, on garde donc le sens qu'elle avait à l'ouverture.
+ * Le sens suivait celui du tracé : sur un plan scanné, « 4,20 m » et « 1,80 m »
+ * se lisaient de haut en bas à côté d'un « 6,48 m » de bas en haut.
+ *
+ * `tour` : tant que le plan est resté à peu près droit, une cote garde le sens
+ * qu'elle avait à l'ouverture. Deux degrés de torsion ne la retournent pas.
  */
+export function angleDeLecture(angle: number, tour = 0): number {
+  const t = Math.abs(tour) <= TOUR_MAX ? (tour * 180) / Math.PI : 0;
+  let d = (((angle - t) % 180) + 180) % 180;
+  if (d > 90 - PRESQUE_DEBOUT) d -= 180;
+  return d + t;
+}
+
+/** Le sens de lecture le long de `a`→`b`, et le côté où la cote se pose d'abord : au-dessus de ses lettres. */
 export function lectureDuTrait(a: P, b: P, tour = 0): { angle: number; n: P } {
-  const t = Math.abs(tour) <= TOUR_MAX ? tour : 0;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const norm = Math.hypot(dx, dy) || 1;
-  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  const depart = angle - (t * 180) / Math.PI;
-  const rase = t === 0 ? 0 : 1e-6;
-  if (depart > 90 + rase) angle -= 180;
-  if (depart < -90 - rase) angle += 180;
-  let n = { x: -dy / norm, y: dx / norm };
-  if (n.y * Math.cos(t) - n.x * Math.sin(t) > rase) n = { x: -n.x, y: -n.y };
-  return { angle, n };
+  const angle = angleDeLecture((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI, tour);
+  const r = (angle * Math.PI) / 180;
+  return { angle, n: { x: Math.sin(r), y: -Math.cos(r) } };
 }
 
 /** Où la feuille se pose à l'écran : agrandie de `encre` et tournée de `tour` autour de `c`, puis déplacée. */

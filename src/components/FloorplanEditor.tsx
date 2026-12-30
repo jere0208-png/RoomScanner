@@ -4366,8 +4366,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const dx = B.x - A.x;
     const dy = B.y - A.y;
     const norm = Math.hypot(dx, dy) || 1;
-    let n = { x: -dy / norm, y: dx / norm };
-    if (n.y > 0) n = { x: -n.x, y: -n.y };
+    const { n } = lectureDuTrait(A, B, mCotes.tour);
     const au = (t: number) => ({ x: A.x + dx * t, y: A.y + dy * t });
     const vu = milieuVisible(fCotes.versEcran(au(t0)), fCotes.versEcran(au(t1)), layout);
     const mil = vu ? fCotes.versFeuille(vu) : au((t0 + t1) / 2);
@@ -4388,8 +4387,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const h = car.hpx * nomSurCote;
       return { x: q.x - w / 2, y: q.y - h / 2, w, h };
     });
-    // L'angle LU, entre -90 et 90 : au-delà, `encombrement` rend une largeur négative.
-    const taille = encombrement(texte, 10, (Math.atan(dy / (dx || 1e-9)) * 180) / Math.PI);
+    const taille = encombrement(texte, 10, lectureDuTrait(A, B, mCotes.tour).angle);
     return (
       placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], [...cotesArbitrees.boites, ...prises]).get(
         'choisi',
@@ -4935,9 +4933,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const l = Math.hypot(dx, dy) || 1;
           const u = { x: dx / l, y: dy / l };
           const m = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 };
-          let { angle } = lectureDuTrait(t.a, t.b, tourDesCotes);
-          // Une cote debout se lit de bas en haut, comme sur tout plan.
-          if (angle - (tourDesCotes * 180) / Math.PI > 89.9) angle -= 180;
+          const { angle } = lectureDuTrait(t.a, t.b, tourDesCotes);
           const texte = `${t.longueur.toFixed(2).replace('.', ',')} m`;
           const plaque = plaqueDeCote(texte, 10.5);
           // Une pointe ouverte à chaque bout, tournée vers le mur qu'elle touche.
@@ -6138,10 +6134,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             const B = mCotes!.toPx(to);
                             const len = Math.hypot(B.x - A.x, B.y - A.y);
                             if (len < 18) return null;
-                            let angle =
-                              (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
-                            if (angle > 90) angle -= 180;
-                            if (angle < -90) angle += 180;
+                            const { angle } = lectureDuTrait(A, B, tourDesCotes);
                             const mx = (A.x + B.x) / 2;
                             const my = (A.y + B.y) / 2;
                             // Revue « Marc » : « 100 » pour 0,99999 m, et aucune unité —
@@ -6204,9 +6197,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 if (!w) return null;
                 const A = mCotes!.toPx(w.a);
                 const B = mCotes!.toPx(w.b);
-                let angle = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
-                if (angle > 90) angle -= 180;
-                if (angle < -90) angle += 180;
+                const { angle } = lectureDuTrait(A, B, tourDesCotes);
                 /*
                   Coté de près, le retour a déjà son chiffre sur le plan : on
                   le repasse en bleu, même valeur, même place. Sinon le sien

@@ -315,9 +315,8 @@ export function encombrement(
   // plein, et une estimation généreuse ne peut que sacrifier une cote de
   // plus — jamais en laisser passer une illisible.
   const l = texte.length * fontSize * 0.55;
-  const r = (Math.abs(angleDeg) * Math.PI) / 180;
-  return {
-    w: l * Math.cos(r) + fontSize * Math.sin(r),
-    h: l * Math.sin(r) + fontSize * Math.cos(r),
-  };
+  const r = (angleDeg * Math.PI) / 180;
+  const co = Math.abs(Math.cos(r));
+  const si = Math.abs(Math.sin(r));
+  return { w: l * co + fontSize * si, h: l * si + fontSize * co };
 }

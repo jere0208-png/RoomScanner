@@ -15,6 +15,7 @@ import type { GestureResponderEvent } from 'react-native';
 import { RondAViser, TraceAViser } from './SurLaFeuille';
 import { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { plaqueDeCote } from '../geometry/cotes';
+import { angleDeLecture } from '../ui/feuilleDuPlan';
 import type { Palette } from '../theme';
 import {
   LienQuiSeTisse,
@@ -446,10 +447,7 @@ export function CeilingLayer({
                 const A = mapping.toPx(cl.at);
                 const B = mapping.toPx(to);
                 if (Math.hypot(B.x - A.x, B.y - A.y) < 22) return null;
-                let angle =
-                  (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI;
-                if (angle > 90) angle -= 180;
-                if (angle < -90) angle += 180;
+                const angle = angleDeLecture((Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI);
                 const mx = (A.x + B.x) / 2;
                 const my = (A.y + B.y) / 2;
                 const texte =
