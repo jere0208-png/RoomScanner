@@ -42,6 +42,8 @@ export function VignetteProduit({
       <Text
         style={styles.nom}
         numberOfLines={3}
+        // Il remplace une image, dans un carré fixe : il ne grossit pas.
+        maxFontSizeMultiplier={1}
         adjustsFontSizeToFit
         minimumFontScale={0.6}
         ellipsizeMode="tail"

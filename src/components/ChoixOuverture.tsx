@@ -24,6 +24,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { COTES_MENUISERIE } from '../store/scanStore';
+import { PLAFOND_TITRE } from './EnTetePage';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 
 export type NatureOuverture = 'door' | 'window' | 'opening';
@@ -222,8 +223,8 @@ export function ChoixOuverture({
               onClose();
             }}>
             <Vignette teinte={teinte} trait={c.inkFaint} />
-            <Text style={styles.mot}>{mot}</Text>
-            <Text style={styles.cote}>{hint}</Text>
+            <Text style={styles.mot} maxFontSizeMultiplier={PLAFOND_TITRE}>{mot}</Text>
+            <Text style={styles.cote} maxFontSizeMultiplier={PLAFOND_TITRE}>{hint}</Text>
           </Pressable>
         ))}
       </View>
@@ -247,7 +248,7 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.surfaceSunken,
     },
     cartePressee: { backgroundColor: c.line },
-    mot: { color: c.ink, fontSize: 14.5, fontWeight: '700', marginTop: 8 },
+    mot: { color: c.ink, fontSize: 14.5, fontWeight: '700', marginTop: 8, textAlign: 'center' },
     cote: {
       color: c.inkFaint,
       fontSize: 11,
