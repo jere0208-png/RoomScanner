@@ -1,6 +1,6 @@
 # La visite 3D, telle qu'on la voit — relevé du patron : « supprime la
 # possibilité d'éclairer la pièce en appuyant sur le bouton lors de la
-# visite ». Plus de lampes à allumer : une seule capture, à l'éclairage de
+# visite ». Plus de lampes à allumer : des captures à l'éclairage de
 # base de la pièce.
 appId: ${APP_ID}
 name: Visite
