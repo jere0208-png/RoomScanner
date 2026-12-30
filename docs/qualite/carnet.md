@@ -404,3 +404,12 @@ Une planche à 200 % montrée sans légende a fait croire au patron que tout ét
 Demande du patron, 30/12 au soir : « Tu n'as pas pensé à tout : les plinthes […] Mets un agent sur tout l'équipement normal d'un appartement/maison. Ajoute des meubles aussi dans ce sens pour combler un max de demandes. »
 Livraison 3, partie de la livraison 2 : `tour7/logement` (plinthes d'abord, puis inventaire `logement.md` et autres absences du bâti ; pousse `tour/logement`) et `tour7/mobilier` (50 à 70 articles de catalogue ; pousse `tour/mobilier`).
 Livraison 2 remise sur la livraison 1 : les portes coulissantes et le meneau se dessinent sur la feuille du plan (`mTraits`), la croix du mur garde sa touche en gelée. Suite complète à relancer.
+Coin tiré et rotation allégés (38613e9), 30 pièces, millisecondes par image : coin 12,1 avant le nouveau zoom, 38,0 avec, 14,5 maintenant ; rotation 13,2, 43,9, 16,8. La borne de 80 n'a pas bougé. Le geste cherchait à chaque image où écrire le nom des pièces, que personne ne lit en vol.
+Suite pour le spécialiste 2D : le lâcher du coin (environ 370 ms, déjà long avant) cherche la place des trente noms et compte deux fois les pièces fermées ; la première image du geste ; à essayer sur un vrai iPhone.
+
+iPhone simulé, 30/12 à 20 h 18 (d49fd2d) : salle d'eau et chambre vues. Carrelage gris clair aux joints nets, pas trop sombre ; ombres au sol justes ; aucune ligne en pointillé sur les murs (défaut du banc seulement). À reprendre : tache de soleil trop floue sur le mur de la salle d'eau ; ni faïence ni plinthe (confié à `specialiste-logement`).
+Version d'essai 89ceb3b : suite verte sur GitHub (6777), coin tiré 23,7 ms sur 30 pièces.
+
+Superviseur design sur 89ceb3b : REFUSÉ, à taille de texte NORMALE. Corrigé : la pastille du compteur passait sous la croix et l'éclair (jusqu'à 393 de large avec des nombres à deux chiffres) ; les meubles y cèdent leur place sous 400 de large, le « +1 » ne monte plus sous l'heure ; au bilan, « Réalité augmentée » tombait à 10,5 points à côté de « Voir en 3D » à 15,5.
+C'était la « disproportion » du patron, ou une partie : en comparant 31f12fa à 89ceb3b, le défaut était dans les DEUX images, et je l'ai donné pour bon. Comparer à la version PUBLIÉE, et regarder l'image pour elle-même.
+`controle-design.js` mesure maintenant la pastille d'un texte, pas seulement ses lettres (il signale l'ancien écran), et a un départ `scan-plein`. En cours chez le spécialiste 2D : lâcher au-delà de ×2,4, cotes trop grosses au zoom, sens de lecture à gauche, « Bureau » contre sa chaise.

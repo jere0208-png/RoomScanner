@@ -92,14 +92,14 @@ describe('« Dessiner », « Meubler », « Décorer »', () => {
 });
 
 describe('le bilan du relevé', () => {
-  it('« Réalité augmentée » passe à la ligne quand il est agrandi', () => {
+  it('« Réalité augmentée » a ses deux lignes, à toute taille', () => {
     const bilan = {
       score: 63, etoiles: 1, mention: 'À compléter', titre: 'Pièce non ajoutée', conseil: 'Rescannez-la.', cleDuConseil: 'structure',
       pieces: 1, surface: 20, murs: 4, portes: 1, fenetres: 0, meubles: 0, criteres: [],
     } as unknown as BilanAffiche;
     const lignes = (g: number) =>
       texte(monter(<BilanDuReleveCarte bilan={bilan} onFermer={rien} onVoir3D={rien} onRealiteAugmentee={rien} />, g), 'Réalité augmentée').numberOfLines;
-    expect([lignes(1), lignes(2)]).toEqual([1, 2]);
+    expect([lignes(1), lignes(2)]).toEqual([2, 2]);
   });
 });
 

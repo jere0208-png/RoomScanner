@@ -54,6 +54,14 @@ function mesurer() {
   }
   // Le mot d'un bouton appartient à son bouton : ce sont les deux boutons qui se comparent.
   const libres = T.filter((t) => !B.some((b) => b.e.contains(t.e)));
+  // LA PASTILLE d'un texte compte aussi, pas seulement ses lettres : le compteur du scan passait sous la croix et l'éclair sans que ses mots y touchent.
+  const pastilles = new Set();
+  for (const t of libres) for (let p = t.e; p && p.id !== 'app'; p = p.parentElement) { const q = p.getBoundingClientRect(); if (q.width > W * 0.95 || q.height > 60) break; if (peint(p) && q.width > 40) { pastilles.add(p); break; } }
+  for (const p of pastilles) for (const b of B) {
+    if (p.contains(b.e) || b.e.contains(p)) continue;
+    const r = p.getBoundingClientRect(), g = ecart(r, b.r), k = Math.max(g.x, g.y);
+    if (k < 4 && g.y < 0) fautes.push(['pastille sous un bouton', `« ${p.textContent.trim().slice(0, 40)} » et « ${b.n} » : ${pt(k)} pt`]);
+  }
   for (const t of libres) for (const b of B) {
     if (b.e.contains(t.e) || t.e.contains(b.e)) continue;
     // « cm » contre son champ, le mot centré sous son icône : ils vont ensemble.
@@ -110,6 +118,7 @@ const DEPARTS = {
   mur: { o: { exemple: true }, chemin: ['2D', 'Édition', { pres: [0.26, 0.72], voir: /Retirer le mur/ }] },
   meuble: { o: { exemple: true }, chemin: ['2D', 'Édition', { pres: [-1.2, 0.37], voir: /Retirer le meuble/ }] },
   scan: { o: {}, chemin: ['Commencer le scan', 2500] },
+  'scan-plein': { o: { scan: 'plein' }, chemin: ['Commencer le scan', 2500], seul: true },
   bilan: { o: {}, chemin: ['Commencer le scan', 7500, 'Terminer', 2500] },
   'message-court': { o: {}, chemin: [{ message: 'court' }], seul: true },
   'message-bouton': { o: {}, chemin: [{ message: 'bouton' }], seul: true },
