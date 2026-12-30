@@ -360,7 +360,7 @@ export function BilanDuReleveCarte({
   const c = useTheme();
   const s = styles(c);
   const insets = useSafeAreaInsets();
-  const { height, fontScale } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const actif = !!bilan;
   const monte = useRef(new Animated.Value(0)).current;
   const calme = useReduceMotion();
@@ -515,10 +515,10 @@ export function BilanDuReleveCarte({
                 <Path d={CUBE} stroke="#FFFFFF" strokeWidth={1.9} strokeLinejoin="round" fill="none" />
               </Svg>
               <View style={base.flexe}>
-                <Text style={s.porteTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
+                <Text style={s.porteTitre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.9}>
                   Voir en 3D
                 </Text>
-                <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.6}>
+                <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.9}>
                   Tournez autour
                 </Text>
               </View>
@@ -531,12 +531,12 @@ export function BilanDuReleveCarte({
               <Degrade id="bilan-ra" de="#06B6D4" a="#2563EB" />
               <Icone nom="maison" taille={entre(k, 26, 32)} teinte="#FFFFFF" />
               <View style={base.flexe}>
-                {/* Agrandi, il passe à la ligne : sur une seule, « Réalité augm… ». À taille normale, à 375 de large, 0,7 le coupait encore d'une lettre. */}
-                <Text style={s.porteTitre} numberOfLines={fontScale > 1 ? 2 : 1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.6}>
+                {/* Sur deux lignes, à la taille de sa jumelle : resserré sur une seule, il tombait à 10 points à côté de 15. */}
+                <Text style={s.porteTitre} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.9}>
                   {GESTES.realiteAugmentee}
                 </Text>
-                <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.6}>
-                  La maquette chez vous
+                <Text style={s.porteSous} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.9}>
+                  Chez vous
                 </Text>
               </View>
             </Pressable>

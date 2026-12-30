@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { constatsDeChute } from '../geometry/chute';
 import { BackChevron } from '../components/BackChevron';
 import { EnTetePage } from '../components/EnTetePage';
@@ -1097,6 +1097,26 @@ export function ResultScreen() {
     setTab('2d');
     setIsolee(null);
   };
+  /**
+   * QUITTER LA 3D SANS SA PASTILLE — « Meubler », un constat, un appareil à poser,
+   * un mur à tracer. Tout ce qui était en route s'arrête, et l'on est sur le plan.
+   */
+  const quitterLaMaquette = () => {
+    if (releve.current) clearInterval(releve.current);
+    releve.current = null;
+    attendReleve.current = false;
+    setVoyage(null);
+    setPassage(null);
+    poserSurLePlan();
+  };
+  /*
+    SUR LE PLAN, LE PLAN SE VOIT — superviseur fonctionnalité, 30/12/2026 : la
+    montée en 3D l'efface, et seul le retour par la pastille le rallumait. « 3D »,
+    « Meubler », un meuble choisi : page blanche. Une règle, à un seul endroit.
+  */
+  useLayoutEffect(() => {
+    if (vue === '2d' && passage === null) voilePlan.setValue(1);
+  }, [vue, passage, voilePlan]);
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
   const releverLePlan = () => {
     imagePrete.current = true;
@@ -1114,6 +1134,8 @@ export function ResultScreen() {
         useNativeDriver: true,
       }).start();
       plusTard(() => {
+        // Repartie sur le plan entre-temps : plus rien à incliner.
+        if (passageRef.current !== 'monte') return;
         setPassage(null);
         direCommentIncliner();
       }, DUREE_DU_PASSAGE.monte + 80);
@@ -2057,24 +2079,35 @@ export function ResultScreen() {
   // Le diagnostic et la pose d'un appareil passent aussi en édition sans
   // toucher au bouton : l'animation est déclenchée par l'écart entre les
   // deux états, jamais par le geste, sinon la moitié des cas l'oublierait.
+  /*
+    LA BARRE REVIENT TOUJOURS — superviseur fonctionnalité, 30/12/2026 : « Terminer »
+    puis « 3D » aussitôt laissait des boutons pâles, ou une barre vide. Changer de vue
+    change de barre et coupe l'animation : elle n'allait au bout que si rien ne la
+    coupait. Elle repart maintenant avec la vue, et finit toujours allumée.
+  */
   useEffect(() => {
-    if (editMode === barMode) return;
-    Animated.timing(swap, {
-      toValue: 0,
-      duration: 130,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (!finished) return;
-      setBarMode(editMode);
+    if (editMode === barMode) {
       Animated.timing(swap, {
         toValue: 1,
         duration: 260,
         easing: Easing.out(Easing.back(1.6)),
         useNativeDriver: true,
       }).start();
+      return undefined;
+    }
+    let vivant = true;
+    Animated.timing(swap, {
+      toValue: 0,
+      duration: 130,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      if (vivant) setBarMode(editMode);
     });
-  }, [editMode, barMode, swap]);
+    return () => {
+      vivant = false;
+    };
+  }, [editMode, barMode, vue, swap]);
 
   /*
     LE MODE ÉLECTRICITÉ — voir `store/usage`. Les vues (plan, volume) le lisent
@@ -3697,7 +3730,7 @@ export function ResultScreen() {
   /** Amène sous les yeux l'élément visé par un constat. */
   const goToIssue = (issue: Constat) => {
     setChecking(false);
-    setTab('2d');
+    if (vue === '3d' || tab === '3d') quitterLaMaquette();
     setEditMode(true);
     setSelectedObjectId(null);
     // Revue « Nadia » : « Prise 16 A en volume 2 » menait à la pièce. Le
@@ -4226,7 +4259,7 @@ export function ResultScreen() {
     // Aucun mur designe : on ferme et on attend un appui sur le plan.
     setElecOpen(false);
     setPendingKind(kind);
-    setTab('2d');
+    if (vue === '3d' || tab === '3d') quitterLaMaquette();
     setEditMode(true);
     // Rien ne reste choisi, porte comprise : ses poignées passent devant le
     // plan et prendraient l'appui destiné au mur.
@@ -4989,6 +5022,19 @@ export function ResultScreen() {
     useScanStore.getState().poserDAuto(res.fixtures, []);
   };
 
+  /** Ce qui se fait au doigt sur le plan : depuis la 3D, on y revient d'abord. */
+  const surLePlan = (faire: () => void) => {
+    if (vue !== '3d' && tab !== '3d') {
+      faire();
+      return;
+    }
+    basculerVue();
+    ouvrirApres(() => {
+      // Appuyé pendant que la maquette monte, `basculerVue` ne répond pas.
+      quitterLaMaquette();
+      faire();
+    });
+  };
   /*
     « MEUBLER », DANS LES DEUX VUES — revue des « découvreurs » : la barre
     garde ses pastilles aux mêmes places en 2D et en 3D. Le meuble se pose
@@ -5002,12 +5048,7 @@ export function ResultScreen() {
       setShowFurniture(true);
       setCatalogue(true);
     };
-    if (vue === '3d') {
-      basculerVue();
-      ouvrirApres(ouvrir);
-      return;
-    }
-    ouvrir();
+    surLePlan(ouvrir);
   };
 
   /*
@@ -5299,14 +5340,14 @@ export function ResultScreen() {
                     label: 'Tracer des murs',
                     icon: 'murer' as const,
                     hint: 'Au doigt, un mur après l’autre.',
-                    onPress: commencerLeTrace,
+                    onPress: () => surLePlan(commencerLeTrace),
                   },
                   {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
                     icon: 'regle' as const,
                     hint: 'En tapant sa longueur.',
-                    onPress: () => {
+                    onPress: () => surLePlan(() => {
                       // Relus au magasin : un tracé vient peut-être de s'y poser.
                       const murs = useScanStore.getState().walls.filter((w) => niveauDe(w) === niveauCourant);
                       /*
@@ -5363,7 +5404,7 @@ export function ResultScreen() {
                           { x: cx + 0.5, z: cz },
                         );
                       haptic('succes');
-                    },
+                    }),
                   },
                   {
                     /**
