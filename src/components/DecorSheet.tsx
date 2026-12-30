@@ -73,7 +73,8 @@ export { nomDuMeuble };
 export const DEGRES_PAR_SECONDE = 24;
 const IMAGE_MIN = 50;
 const REPOS_APRES_LE_DOIGT = 2500;
-const ZOOM_DECOR = 1.3;
+// En perspective, le coin avant vient vers l'œil : au-delà, il sortait par le bas en tournant.
+const ZOOM_DECOR = 1.16;
 /*
   LA PHOTO, SOUS UN BEL ANGLE — revue « découvreurs » (influenceuse déco) :
   une image partagée ne se prend pas au hasard du tour. Le temps de la

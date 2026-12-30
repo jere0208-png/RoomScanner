@@ -18,7 +18,7 @@ export function RoomScanVisite(p) {
   const hote = React.useRef(null); const vue = React.useRef(null);
   React.useEffect(() => {
     const v = (vue.current = creer(hote.current)); if (p.cle) { vues.set(p.cle, v); for (const [q, x] of Object.entries(attente.get(p.cle) || {})) v[q](x); }
-    window.essai.vue3d = v;
+    window.essai.vue3d = v; (window.essai.vues3d = window.essai.vues3d || []).push(v);
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
   React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
@@ -38,8 +38,8 @@ function creer(hote) {
   const taille = () => { const b = hote.getBoundingClientRect(); r.setSize(b.width, b.height); return b; };
   const dessiner = () => { cancelAnimationFrame(jeton); jeton = requestAnimationFrame(() => {
     const b = taille(); if (!b.width || !props) return;
-    if (cam === ortho && orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
-    r.render(scene, RENDU.perspective && orb ? persp : cam); }); };
+    if (orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
+    r.render(scene, cam); }); };
   const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond); };
   return { scene, r,
     bati(p) { props = p; groupe.clear(); construire(groupe, p, !!(p.orbite && p.orbite.length >= 10)); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },

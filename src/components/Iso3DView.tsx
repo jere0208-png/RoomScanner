@@ -126,7 +126,7 @@ export interface View3DParams {
 export const DEFAULT_VIEW3D: View3DParams = {
   theta: -32,
   /* Le logement vu d'assez haut pour lire chaque pièce derrière des murs pleins. */
-  tilt: 40,
+  tilt: 34,
   zoom: 1,
   ox: 0,
   oy: 0,
