@@ -438,7 +438,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // iOS 17 garde ARKit chaud : la reprise se relocalise au lieu de
     // repartir de zéro.
     fermerLaSession(garderARKit: true)
-    // Le téléphone oublié en pause finit par s'endormir.
+    laisserDormirPlusTard()
+  }
+
+  /// Le téléphone oublié en pause finit par s'endormir : trois minutes.
+  private func laisserDormirPlusTard() {
     let generation: Int = generationReleve
     DispatchQueue.main.asyncAfter(deadline: .now() + 180) { [weak self] in
       guard let self = self, self.generationReleve == generation, self.enPause else { return }
@@ -1323,6 +1327,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       RoomColorSampler.shared.detach()
       PhotographeDesMurs.shared.detach()
       RoomScanCompass.shared.detach()
+      laisserDormirPlusTard()
       RoomScanEvents.shared?.emit(name: "onScanInterrompu",
                                   body: ["raison": Self.raison(de: error)])
     } else {
