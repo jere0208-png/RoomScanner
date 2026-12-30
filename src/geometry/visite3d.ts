@@ -236,6 +236,100 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     la mesure aurait gardé : les coupes, et donc les traits, sont les mêmes.
   */
   const MARGE = 2 * TOL;
+  /*
+    UNE ARÊTE AU MILIEU D'UNE FACE PLATE N'EST PAS UN ANGLE — testeur 3D,
+    tour 5 : deux pièces accolées se recouvrent d'une demi-épaisseur en
+    façade ; le bout de chaque mur tombe au milieu de la face de l'autre, et
+    la façade, d'un seul plan, portait deux traits verticaux à 7 cm l'un de
+    l'autre. Le reste du calcul ne compare que des CÔTÉS : il ne voyait pas
+    qu'une face passait là.
+
+    Une face du même plan que l'une des faces du tronçon le recouvre ; si
+    aucune des autres ne dépasse devant elle (un refend, une joue, eux, y
+    font un vrai angle), le trait se retire là où elle passe, et là
+    seulement : un mur plus haut que son voisin garde le sien au-dessus.
+
+    Les faces se rangent par plan, une fois : on ne regarde que celles du
+    même plan, et presque toutes sont seules dans le leur.
+  */
+  const plans = polys.map(({ pts, n }) => n.x * pts[0].x + n.y * pts[0].y + n.z * pts[0].z);
+  const clePlan = (f: number, decale: number) => {
+    const { x, y, z } = polys[f].n;
+    return ((Math.round(x * 20) + 20) * 41 + Math.round(y * 20) + 20) * 41 + Math.round(z * 20) + 20 + 1e5 * (Math.round(plans[f] / 0.02) + decale);
+  };
+  const parPlan = new Map<number, number[]>();
+  polys.forEach((_, f) => {
+    const k = clePlan(f, 0);
+    const l = parPlan.get(k);
+    if (l) l.push(f);
+    else parPlan.set(k, [f]);
+  });
+  const memePlan: (number[] | undefined)[] = [];
+  const dansSonPlan = (f: number): number[] =>
+    (memePlan[f] ??= [-1, 0, 1]
+      .flatMap((decale) => parPlan.get(clePlan(f, decale)) ?? [])
+      .filter((g) => g !== f && Math.abs(plans[g] - plans[f]) <= TOL));
+  // Le rayon de chaque face autour de son centre : trop loin du trait, on ne la mesure pas.
+  const rayons = polys.map(({ pts }, f) => Math.max(...pts.map((p) => Math.hypot(p.x - centres[f].x, p.y - centres[f].y, p.z - centres[f].z))));
+  /** Les parts [t0, t1] de `a`→`b` que la face `f` recouvre, à cheval sur le trait. */
+  const recouvertes = (a: P3, b: P3, f: number): [number, number][] => {
+    const { pts, n } = polys[f];
+    const L = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L, z: (b.z - a.z) / L };
+    const v = { x: n.y * u.z - n.z * u.y, y: n.z * u.x - n.x * u.z, z: n.x * u.y - n.y * u.x };
+    // Le contour à plat : `s` le long du trait, `w` en travers.
+    let gauche = 0;
+    let droite = 0;
+    const q = pts.map((p) => {
+      const [x, y, z] = [p.x - a.x, p.y - a.y, p.z - a.z];
+      const w = x * v.x + y * v.y + z * v.z;
+      gauche = Math.min(gauche, w);
+      droite = Math.max(droite, w);
+      return { s: x * u.x + y * u.y + z * u.z, w };
+    });
+    // La face doit passer des DEUX côtés du trait : sinon c'est son bord.
+    if (gauche > -MARGE || droite < MARGE) return [];
+    const long = (ecart: number): [number, number][] => {
+      const coupes: number[] = [];
+      for (let i = 0; i < q.length; i++) {
+        const p = q[i];
+        const r = q[(i + 1) % q.length];
+        if (p.w > ecart !== r.w > ecart) coupes.push(p.s + ((r.s - p.s) * (ecart - p.w)) / (r.w - p.w));
+      }
+      coupes.sort((x, y) => x - y);
+      return coupes.flatMap((x, i): [number, number][] => (i % 2 ? [[coupes[i - 1], x]] : []));
+    };
+    const parts: [number, number][] = [];
+    for (const [g0, g1] of long(-MARGE)) {
+      for (const [d0, d1] of long(MARGE)) {
+        const s0 = Math.max(g0, d0, 0);
+        const s1 = Math.min(g1, d1, L);
+        if (s1 - s0 > TOL) parts.push([s0 / L, s1 / L]);
+      }
+    }
+    return parts;
+  };
+  /** Ce qui reste du tronçon, une fois retiré ce qu'une face plate recouvre. */
+  const visibles = (a: P3, b: P3, m: P3, touchees: number[]): [number, number][] => {
+    let reste: [number, number][] = [[0, 1]];
+    const demi = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 2;
+    for (const f of touchees) {
+      for (const g of dansSonPlan(f)) {
+        const q = centres[g];
+        if (Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z) > rayons[g] + demi || touchees.includes(g)) continue;
+        const { n } = polys[g];
+        const couvre = recouvertes(a, b, g);
+        if (couvre.length === 0) continue;
+        const devant = touchees.some((t) => polys[t].pts.some((p) => (p.x - m.x) * n.x + (p.y - m.y) * n.y + (p.z - m.z) * n.z > MARGE));
+        if (devant) continue;
+        for (const [t0, t1] of couvre) {
+          reste = reste.flatMap(([r0, r1]): [number, number][] => [[r0, Math.min(r1, t0)], [Math.max(r0, t1), r1]]).filter(([r0, r1]) => r1 - r0 > 1e-3);
+        }
+        if (reste.length === 0) return reste;
+      }
+    }
+    return reste;
+  };
   for (const c of cotes) {
     const proches = voisins(c.a, c.b);
     const coupes = [0, 1];
@@ -305,7 +399,9 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
           const q = normales[i];
           if (p.x * q.x + p.y * q.y + p.z * q.z < 0.94) pli = true;
         }
-        if (!pli) continue;
+        // Deux murs qui se recouvrent finissent sur la même ligne, au pied : deux
+        // rectangles du même côté du trait, c'est un BORD (il restait un trou de 7 cm).
+        if (!pli && !touchees.every((f) => polys[f].pts.length === 4)) continue;
       }
       let mx = 0;
       let my = 0;
@@ -317,7 +413,12 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
       }
       const l = Math.hypot(mx, my, mz) || 1;
       const d = 0.004 / l;
-      out.push(a.x + mx * d, a.y + my * d, a.z + mz * d, b.x + mx * d, b.y + my * d, b.z + mz * d);
+      for (const [r0, r1] of visibles(a, b, m, touchees)) {
+        const p = r0 === 0 ? a : at(t0 + (t1 - t0) * r0);
+        const q = r1 === 1 ? b : at(t0 + (t1 - t0) * r1);
+        if (Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.02) continue;
+        out.push(p.x + mx * d, p.y + my * d, p.z + mz * d, q.x + mx * d, q.y + my * d, q.z + mz * d);
+      }
     }
   }
   return out;
