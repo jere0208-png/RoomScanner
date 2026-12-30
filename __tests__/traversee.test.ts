@@ -197,7 +197,8 @@ describe('le natif note le chemin, et ses compteurs font de même', () => {
     expect(m).toContain('noterLeTrajet(camera)');
     // Les compteurs, les murs douteux et le trou du contour ne voient que ce qui compte.
     expect(m).toContain('let vus = VuDuTrajet.filtrer(room, chemin: trajet)');
-    expect(m).toContain('let trou = RoomScanManager.trouDuContour(vus.murs)');
+    expect(m).toContain('RoomScanManager.trouDuContour(vus.murs)');
+    expect(m).toContain('VuDuTrajet.trouVuDuChemin(vus.murs, chemin: trajet)');
     const t = lire(
       'modules/react-native-room-scan/ios/RoomScanTraversee.swift',
     );

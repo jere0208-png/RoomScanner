@@ -7,9 +7,10 @@ import { useAccountStore } from '../../../src/store/accountStore';
 import { useUsage } from '../../../src/store/usage';
 import { useEnVol, useGeste } from '../../../src/store/geste';
 import { usePlanEnVol } from '../../../src/store/planEnVol';
+import { useAstuce } from '../../../src/ui/astuce';
 // JAMAIS LE VRAI SERVEUR : comptes fantômes et notifications chez le client.
 SERVEUR.url = '';
-Object.assign(window.essai, { scan: useScanStore, compte: useAccountStore, usage: useUsage, vol: useEnVol, planEnVol: usePlanEnVol, geste: useGeste });
+Object.assign(window.essai, { scan: useScanStore, compte: useAccountStore, usage: useUsage, vol: useEnVol, planEnVol: usePlanEnVol, geste: useGeste, astuce: useAstuce });
 /*
   LE DOIGT SURVIT À LA VUE D'OÙ IL PART, comme sur l'iPhone. Une pièce qu'on
   glisse se redessine dans un autre calque : la forme touchée disparaît, et un

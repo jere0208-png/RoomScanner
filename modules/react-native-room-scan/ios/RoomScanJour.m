@@ -1,0 +1,754 @@
+/*
+  LE JOUR DE LA VISITE, CUIT UNE FOIS — relevé du patron (30/12/2026) : « la
+  visite n'est pas aussi réaliste que sur le modèle 3D ». Murs, sols et plafonds
+  y étaient des aplats : aucune ombre, aucun dégradé.
+
+  Le plafond bouche le ciel de la maquette : dedans, le jour entre par les
+  baies, rebondit sur les murs, et s'éteint dans les angles, sous les meubles,
+  derrière une colonne de four. Tout cela ne dépend pas de l'œil : on le calcule
+  UNE fois, à l'ouverture, sur la file du chantier, et la carte graphique n'a
+  plus qu'une image à lire. Marcher ne coûte rien de plus — moins, même : les
+  murs n'ont plus de lampe à calculer.
+
+  1. Tout ce qui est posé (murs, sols, plafonds, vrais meubles) se range dans
+     une grille de petits cubes de cinq centimètres.
+  2. Chaque face reçoit sa part d'une grande image : un point tous les douze
+     centimètres. Un même endroit donne toujours la même valeur : deux pans
+     d'un mur se raccordent sans couture.
+  3. De chaque point, on regarde les baies (le jour direct, avec les ombres des
+     meubles), puis la pièce autour (les creux, et ce que les murs renvoient).
+  4. Les meubles lisent le même jour, sur une grille lâche, sommet par sommet.
+
+  DU C, ET RIEN D'AUTRE : ni iOS, ni bibliothèque. Le même fichier se compile et
+  s'éprouve sur n'importe quelle machine (voir `__tests__/jourvisite.test.ts`), et
+  le banc web montre ses vrais nombres. L'appel est dans `RoomScanVisite.swift`.
+*/
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define PAS_IMAGE 0.125f   /* un point de jour tous les douze centimètres et demi */
+#define LARGE_IMAGE 512
+#define COTE_MAX 120       /* points au plus sur un côté de face : au-delà, ils s'écartent */
+#define FINESSE 3          /* un sol se peint trois fois plus fin : la flaque de soleil a un bord */
+#define RAYONS 64
+#define PAS_LACHE 0.30f    /* la grille lâche des meubles */
+#define PAS_REBOND 0.25f
+#define PORTEE 9.0f
+#define NOMBRES_BAIE 8
+
+/* Ce que pèse chaque lumière : le jour de fond, le jour des baies, ce que la pièce renvoie. */
+#define FOND 0.40f
+#define DIRECT 2.8f
+#define RENVOI 2.4f
+#define SOLEIL 0.85f
+/* L'image va au-delà du blanc : une flaque de soleil est plus claire que la teinte du sol. */
+#define MARGE 1.25f
+
+typedef struct { float x, y, z; } P3;
+static inline P3 plus(P3 a, P3 b, float k) { P3 r = {a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; return r; }
+static inline P3 moins(P3 a, P3 b) { P3 r = {a.x - b.x, a.y - b.y, a.z - b.z}; return r; }
+static inline float scal(P3 a, P3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline P3 croix(P3 a, P3 b) { P3 r = {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; return r; }
+static inline float norme(P3 a) { return sqrtf(scal(a, a)); }
+
+/* Une face, et sa place dans l'image. */
+typedef struct {
+  P3 n, u, v, o;
+  float pu, pv;      /* l'écart réel entre deux points */
+  int nu, nv, x, y;  /* sa taille et son coin, en points d'image */
+  int premier;       /* le rang de son premier point */
+  int fin;           /* combien de points d'image par point de jour (les sols : `FINESSE`) */
+  float *flaque;     /* le soleil, à cette finesse */
+  float u1, v1;
+} Face;
+
+typedef struct {
+  /* la grille */
+  float h, pasL;
+  P3 o;
+  int nx, ny, nz;
+  uint8_t *plein;    /* 1 : bâti, 2 : meuble, 4 : air où l'on circule, 8 : le trou d'une baie */
+  uint8_t *clair;    /* ce que le cube renvoie de lumière, 0 à 255 */
+  /* les baies */
+  float *baies; int nBaies;
+  /* les faces et leurs points */
+  Face *faces; int nFaces;
+  int nTriM, nTriS;
+  int *faceDe;       /* la face de chaque triangle : bâti, puis sols */
+  int largeur, hauteur;
+  int nPts;          /* points des faces, puis nœuds de la grille lâche */
+  int nPtsFaces;
+  P3 *pos, *nor;
+  uint8_t *bon;
+  float *direct, *total, *plat; /* plat : la tache de soleil */
+  P3 soleil;
+  /* le renvoi */
+  int rx, ry, rz;
+  float *rSomme; int *rCompte;
+  float moyen;
+  float pas;         /* l'écart de deux points de jour : `PAS_IMAGE`, plus large dans une grande maison */
+  float pose;        /* l'exposition : voir `exposer` */
+  /* la grille lâche */
+  int lx, ly, lz;
+  int *noeud;        /* le rang du point de chaque nœud et de chaque sens, ou −1 */
+  P3 rayons[RAYONS];
+} Jour;
+
+static inline int caseDe(const Jour *j, P3 p, int *x, int *y, int *z) {
+  *x = (int)floorf((p.x - j->o.x) / j->h);
+  *y = (int)floorf((p.y - j->o.y) / j->h);
+  *z = (int)floorf((p.z - j->o.z) / j->h);
+  return *x >= 0 && *y >= 0 && *z >= 0 && *x < j->nx && *y < j->ny && *z < j->nz;
+}
+static inline size_t rang(const Jour *j, int x, int y, int z) { return ((size_t)z * j->ny + y) * j->nx + x; }
+
+static void poserTriangle(Jour *j, P3 a, P3 b, P3 c, uint8_t quoi, float clair) {
+  P3 ab = moins(b, a), ac = moins(c, a), bc = moins(c, b);
+  float L = fmaxf(norme(ab), fmaxf(norme(ac), norme(bc)));
+  if (!(L < 200)) return;
+  int n = (int)ceilf(L / (j->h * 0.7f));
+  if (n < 1) n = 1;
+  uint8_t k = (uint8_t)(fminf(1, fmaxf(0, clair)) * 255);
+  for (int s = 0; s <= n; s++) for (int t = 0; t <= n - s; t++) {
+    P3 p = plus(plus(a, ab, (float)s / n), ac, (float)t / n);
+    int x, y, z;
+    if (!caseDe(j, p, &x, &y, &z)) continue;
+    size_t r = rang(j, x, y, z);
+    j->plein[r] |= quoi;
+    j->clair[r] = k;
+  }
+}
+
+/* Marche de cube en cube jusqu'au premier plein. Rend la distance, ou `max` si rien n'arrête. */
+static float marcher(const Jour *j, P3 p, P3 d, float max, uint8_t arrete, size_t *touche) {
+  int x, y, z;
+  *touche = SIZE_MAX;
+  if (!caseDe(j, p, &x, &y, &z)) return max;
+  const float h = j->h;
+  int sx = d.x > 0 ? 1 : -1, sy = d.y > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1;
+  float ix = 1 / fmaxf(1e-6f, fabsf(d.x)), iy = 1 / fmaxf(1e-6f, fabsf(d.y)), iz = 1 / fmaxf(1e-6f, fabsf(d.z));
+  /* Jamais négatif : un point posé juste entre deux cubes tombait, d'un arrondi, « derrière » lui-même. */
+  float fx = fmaxf(0, p.x - j->o.x - x * h), fy = fmaxf(0, p.y - j->o.y - y * h), fz = fmaxf(0, p.z - j->o.z - z * h);
+  float tx = (sx > 0 ? h - fx : fx) * ix, ty = (sy > 0 ? h - fy : fy) * iy, tz = (sz > 0 ? h - fz : fz) * iz;
+  float dx = h * ix, dy = h * iy, dz = h * iz, t = 0;
+  long r = (long)rang(j, x, y, z);
+  long px = sx, py = (long)sy * j->nx, pz = (long)sz * j->nx * j->ny;
+  for (;;) {
+    if (j->plein[r] & arrete) { *touche = (size_t)r; return t; }
+    if (tx < ty && tx < tz) { t = tx; tx += dx; x += sx; r += px; if (x < 0 || x >= j->nx) return max; }
+    else if (ty < tz) { t = ty; ty += dy; y += sy; r += py; if (y < 0 || y >= j->ny) return max; }
+    else { t = tz; tz += dz; z += sz; r += pz; if (z < 0 || z >= j->nz) return max; }
+    if (t >= max) return max;
+  }
+}
+
+static inline int air(const Jour *j, P3 p) {
+  int x, y, z;
+  return caseDe(j, p, &x, &y, &z) && (j->plein[rang(j, x, y, z)] & 4);
+}
+
+/* Le tableau d'une baie, dans l'épaisseur du mur, et le cadre qu'il porte : la lumière les rase tous. */
+static int dansLeTableau(const Jour *j, P3 p) {
+  for (int b = 0; b < j->nBaies; b++) {
+    const float *w = j->baies + b * NOMBRES_BAIE;
+    float dx = p.x - w[0], dz = p.z - w[2], demi = fmaxf(0.05f, sqrtf(w[3] * w[3] + w[4] * w[4])), fond = dx * w[6] + dz * w[7];
+    if (fond > -0.6f && fond < 0.1f && fabsf(p.y - w[1]) < w[5] + 0.12f && fabsf(dx * w[3] + dz * w[4]) / demi < demi + 0.12f) return 1;
+  }
+  return 0;
+}
+
+/* L'air où l'on circule, de proche en proche : l'intérieur d'un mur ou d'un meuble n'en est pas. */
+static void remplirDAir(Jour *j, const float *sols, int nSols) {
+  size_t total = (size_t)j->nx * j->ny * j->nz;
+  uint32_t *pile = malloc(total * sizeof(uint32_t));
+  if (!pile) return;
+  size_t n = 0;
+  /* On ne sort pas par les fenêtres : la façade ne se voit pas d'ici, et fausserait la pose. */
+  for (int b = 0; b < j->nBaies; b++) {
+    const float *w = j->baies + b * NOMBRES_BAIE;
+    float demi = sqrtf(w[3] * w[3] + w[4] * w[4]), pas = j->h * 0.4f;
+    if (demi < 0.05f || demi > 20 || w[5] > 10) continue;
+    for (float a = -demi - 0.1f; a <= demi + 0.1f; a += pas) for (float y = -w[5] - 0.1f; y <= w[5] + 0.1f; y += pas) for (int e = 0; e < 2; e++) {
+      P3 p = {w[0] + w[3] / demi * a - w[6] * e * j->h * 0.7f, w[1] + y, w[2] + w[4] / demi * a - w[7] * e * j->h * 0.7f};
+      int x, yy, z;
+      if (caseDe(j, p, &x, &yy, &z)) j->plein[rang(j, x, yy, z)] |= 8;
+    }
+  }
+  for (int i = 0; i + 6 <= nSols;) {
+    int t = (int)sols[i + 5];
+    i += 6;
+    if (t <= 0 || i + t * 9 > nSols) break;
+    for (int k = 0; k < t; k++, i += 9) {
+      /* Un point au-dessus de chaque triangle de sol, assez haut pour passer les meubles. */
+      P3 c = {(sols[i] + sols[i + 3] + sols[i + 6]) / 3, sols[i + 1], (sols[i + 2] + sols[i + 5] + sols[i + 8]) / 3};
+      for (float y = 0.3f; y < 2.3f; y += 0.3f) {
+        int x, yy, z;
+        P3 p = {c.x, c.y + y, c.z};
+        if (!caseDe(j, p, &x, &yy, &z)) continue;
+        size_t r = rang(j, x, yy, z);
+        if (!j->plein[r]) { j->plein[r] = 4; pile[n++] = (uint32_t)r; }
+      }
+    }
+  }
+  const long pas[6] = {1, -1, j->nx, -j->nx, (long)j->nx * j->ny, -(long)j->nx * j->ny};
+  while (n > 0) {
+    long r = pile[--n];
+    int x = (int)(r % j->nx), y = (int)((r / j->nx) % j->ny), z = (int)(r / ((long)j->nx * j->ny));
+    for (int k = 0; k < 6; k++) {
+      if ((k == 0 && x + 1 >= j->nx) || (k == 1 && x == 0) || (k == 2 && y + 1 >= j->ny) || (k == 3 && y == 0) || (k == 4 && z + 1 >= j->nz) || (k == 5 && z == 0)) continue;
+      long q = r + pas[k];
+      if (j->plein[q]) continue;
+      j->plein[q] = 4;
+      pile[n++] = (uint32_t)q;
+    }
+  }
+  free(pile);
+}
+
+static P3 pt(const float *v) { P3 p = {v[0], v[1], v[2]}; return p; }
+static int fini(const float *v, int n) { for (int i = 0; i < n; i++) if (!isfinite(v[i])) return 0; return 1; }
+
+/* Les triangles qui se suivent dans un même plan, et se touchent, font une seule face. */
+static void rangerEnFaces(Jour *j, P3 (*tris)[3], int n) {
+  j->faces = calloc(n > 0 ? n : 1, sizeof(Face));
+  j->faceDe = malloc((n > 0 ? n : 1) * sizeof(int));
+  int debut = 0;
+  float u0 = 0, v0 = 0;
+  for (int t = 0; t < n; t++) {
+    P3 *q = tris[t];
+    P3 nr = croix(moins(q[1], q[0]), moins(q[2], q[0]));
+    float l = norme(nr);
+    if (l > 1e-9f) { nr.x /= l; nr.y /= l; nr.z /= l; } else { nr.x = 0; nr.y = 1; nr.z = 0; }
+    Face *f = j->nFaces > 0 ? &j->faces[j->nFaces - 1] : NULL;
+    int suite = 0;
+    if (f && t != j->nTriM && scal(f->n, nr) > 0.999f && fabsf(scal(moins(q[0], f->o), nr)) < 0.003f) {
+      for (int k = debut; k < t && !suite; k++) for (int a = 0; a < 3 && !suite; a++) for (int b = 0; b < 3; b++)
+        if (norme(moins(tris[k][a], q[b])) < 0.002f) { suite = 1; break; }
+    }
+    if (!suite) {
+      f = &j->faces[j->nFaces++];
+      debut = t;
+      f->n = nr; f->o = q[0];
+      if (fabsf(nr.y) > 0.9f) { P3 u = {1, 0, 0}, v = {0, 0, 1}; f->u = u; f->v = v; }
+      else { P3 haut = {0, 1, 0}; P3 u = croix(haut, nr); float m = norme(u); u.x /= m; u.y /= m; u.z /= m; f->u = u; f->v = croix(nr, u); }
+      f->pu = f->pv = 0; f->u1 = f->v1 = 0;
+      u0 = v0 = 0;
+    }
+    for (int a = 0; a < 3; a++) {
+      P3 d = moins(q[a], f->o);
+      float u = scal(d, f->u), v = scal(d, f->v);
+      /* Pendant le rangement : pu, pv tiennent le coin bas. */
+      if (u < u0) u0 = u;
+      if (v < v0) v0 = v;
+      if (u > f->u1) f->u1 = u;
+      if (v > f->v1) f->v1 = v;
+    }
+    f->pu = u0; f->pv = v0;
+    j->faceDe[t] = j->nFaces - 1;
+  }
+}
+
+static int cote(const Jour *j, float long_) {
+  int n = (int)ceilf(long_ / j->pas) + 1;
+  return n < 2 ? 2 : n > COTE_MAX ? COTE_MAX : n;
+}
+
+/* La taille d'une face dans l'image. */
+static inline int large(const Face *f) { return (f->nu - 1) * f->fin + 1; }
+static inline int haute(const Face *f) { return (f->nv - 1) * f->fin + 1; }
+
+/* Chaque face prend sa place dans l'image, rangée par rangée, les plus hautes d'abord. */
+static void placerLesFaces(Jour *j) {
+  for (int i = 0; i < j->nFaces; i++) {
+    Face *f = &j->faces[i];
+    float L = f->u1 - f->pu, H = f->v1 - f->pv;
+    f->o = plus(plus(f->o, f->u, f->pu), f->v, f->pv);
+    f->nu = cote(j, L); f->nv = cote(j, H);
+    f->pu = L / (f->nu - 1); f->pv = H / (f->nv - 1);
+    f->fin = f->n.y > 0.9f && L > 0.5f && H > 0.5f && j->nBaies > 0 ? FINESSE : 1;
+    if (f->fin > 1) f->flaque = calloc((size_t)large(f) * haute(f), sizeof(float));
+  }
+  /* Un tri par seaux sur la hauteur. */
+  int x = 0, y = 0, etage = 0;
+  j->largeur = LARGE_IMAGE;
+  for (int h = COTE_MAX * FINESSE; h >= 2; h--) for (int i = 0; i < j->nFaces; i++) {
+    Face *f = &j->faces[i];
+    if (haute(f) != h) continue;
+    if (x + large(f) + 2 > LARGE_IMAGE) { x = 0; y += etage; etage = 0; }
+    f->x = x + 1; f->y = y + 1;
+    x += large(f) + 2;
+    if (h + 2 > etage) etage = h + 2;
+  }
+  j->hauteur = y + etage > 0 ? y + etage : 1;
+}
+
+/* Le départ d'un point : décollé de sa face, et poussé hors du mur ou du meuble qu'il touche. */
+static int decoller(const Jour *j, const Face *f, P3 p, P3 *out) {
+  static const float pousse[4] = {0, 1.0f, 1.7f, 2.6f};
+  P3 c = plus(plus(f->o, f->u, f->pu * (f->nu - 1) / 2), f->v, f->pv * (f->nv - 1) / 2);
+  P3 vers = moins(c, p);
+  float su = scal(vers, f->u) >= 0 ? j->h : -j->h, sv = scal(vers, f->v) >= 0 ? j->h : -j->h;
+  for (int somme = 0; somme <= 6; somme++) for (int a = 0; a < 4; a++) {
+    int b = somme - a;
+    if (b < 0 || b > 3) continue;
+    P3 q = plus(plus(plus(p, f->n, j->h * 1.05f), f->u, su * pousse[a]), f->v, sv * pousse[b]);
+    if (air(j, q)) { *out = q; return 1; }
+  }
+  return 0;
+}
+
+static float jourDirect(const Jour *j, P3 p, P3 n) {
+  float somme = 0;
+  for (int b = 0; b < j->nBaies; b++) {
+    const float *w = j->baies + b * NOMBRES_BAIE;
+    P3 c = {w[0], w[1], w[2]}, u = {w[3], 0, w[4]}, nin = {w[6], 0, w[7]};
+    float hh = w[5], demi = sqrtf(w[3] * w[3] + w[4] * w[4]);
+    P3 vc = moins(p, c);
+    if (scal(vc, nin) < 0.01f) continue;                       /* derrière la baie */
+    float loin2 = scal(vc, vc), aire = 4 * demi * hh;
+    if (aire / (3.1416f * (loin2 + 0.1f)) < 0.003f) continue;  /* trop loin pour compter */
+    /* De loin, une fenêtre se lit en moins de morceaux. */
+    float grain = fmaxf(0.28f, 0.13f * sqrtf(loin2));
+    int nu = (int)ceilf(2 * demi / grain), nv = (int)ceilf(2 * hh / grain);
+    nu = nu < 3 ? 3 : nu > 8 ? 8 : nu; nv = nv < 3 ? 3 : nv > 8 ? 8 : nv;
+    float dA = aire / (nu * nv);
+    for (int a = 0; a < nu; a++) for (int e = 0; e < nv; e++) {
+      P3 q = plus(c, u, (a + 0.5f) / nu * 2 - 1);
+      q.y += hh * ((e + 0.5f) / nv * 2 - 1);
+      P3 d = moins(q, p);
+      float l2 = scal(d, d), l = sqrtf(l2);
+      if (l < 1e-3f) continue;
+      d.x /= l; d.y /= l; d.z /= l;
+      float cp = scal(d, n), cb = -scal(d, nin);
+      if (cp <= 0 || cb <= 0) continue;
+      /* Le ciel est clair, le sol du dehors l'est moins. */
+      float m = d.y * 4 + 0.5f;
+      float clarte = 0.42f + 0.58f * fminf(1, fmaxf(0, m));
+      float part = clarte * cp * cb * dA / (3.1416f * (l2 + 0.06f));
+      if (part < 2e-5f) continue;
+      size_t t;
+      if (marcher(j, p, d, l, 3, &t) >= l) somme += part;
+    }
+  }
+  return somme;
+}
+
+/*
+  LA FLAQUE DE SOLEIL — ce que le patron aime de la maquette : un soleil bas, et
+  une ombre franche. Dedans, il entre par la plus grande baie, de biais, et se
+  pose au sol ; un meuble y fait son ombre. Seize lectures autour du point : le
+  bord est doux, comme celui d'un vrai soleil à quelques mètres d'une fenêtre.
+*/
+static float jourDuSoleil(const Jour *j, P3 p, P3 n, float ecart) {
+  float face = scal(n, j->soleil);
+  if (face <= 0.02f) return 0;
+  P3 u = fabsf(n.y) > 0.9f ? (P3){1, 0, 0} : (P3){-n.z, 0, n.x};
+  P3 v = croix(n, u);
+  float recu = 0;
+  for (int b = 0; b < j->nBaies; b++) {
+    const float *w = j->baies + b * NOMBRES_BAIE;
+    P3 c = {w[0], w[1], w[2]}, nin = {w[6], 0, w[7]};
+    float entre = -scal(j->soleil, nin), demi = sqrtf(w[3] * w[3] + w[4] * w[4]);
+    float t = scal(moins(p, c), nin) / fmaxf(1e-4f, entre);
+    if (entre < 0.15f || t <= 0 || demi < 0.05f) continue;
+    P3 q = moins(plus(p, j->soleil, t), c);
+    if (fabsf(q.y) > w[5] + 0.3f || fabsf(q.x * w[3] + q.z * w[4]) / demi > demi + 0.3f) continue;
+    for (int k = 0; k < 16; k++) {
+      P3 o = plus(plus(p, u, ((k & 3) - 1.5f) * ecart * 0.3f), v, ((k >> 2) - 1.5f) * ecart * 0.3f);
+      float l = scal(moins(o, c), nin) / entre;
+      q = moins(plus(o, j->soleil, l), c);
+      if (l <= 0 || fabsf(q.y) > w[5] || fabsf(q.x * w[3] + q.z * w[4]) / demi > demi) continue;
+      size_t touche;
+      l += 0.18f;  /* jusque dans l'épaisseur du mur : les montants de la fenêtre font leur ombre */
+      if (marcher(j, o, j->soleil, l, 3, &touche) >= l) recu += 1.0f / 16;
+    }
+  }
+  return fminf(1, recu) * face;
+}
+
+static size_t caseRenvoi(const Jour *j, P3 p) {
+  int x = (int)((p.x - j->o.x) / PAS_REBOND), y = (int)((p.y - j->o.y) / PAS_REBOND), z = (int)((p.z - j->o.z) / PAS_REBOND);
+  x = x < 0 ? 0 : x >= j->rx ? j->rx - 1 : x; y = y < 0 ? 0 : y >= j->ry ? j->ry - 1 : y; z = z < 0 ? 0 : z >= j->rz ? j->rz - 1 : z;
+  return ((size_t)z * j->ry + y) * j->rx + x;
+}
+
+/* Les creux et le renvoi : la pièce, vue du point. */
+static void jourAutour(const Jour *j, P3 p, P3 n, float *creux, float *renvoi) {
+  P3 u = fabsf(n.y) > 0.9f ? (P3){1, 0, 0} : (P3){-n.z, 0, n.x};
+  float l = norme(u); u.x /= l; u.y /= l; u.z /= l;
+  P3 v = croix(n, u);
+  float c = 0, r = 0;
+  for (int k = 0; k < RAYONS; k++) {
+    P3 e = j->rayons[k];
+    P3 d = {u.x * e.x + v.x * e.y + n.x * e.z, u.y * e.x + v.y * e.y + n.y * e.z, u.z * e.x + v.z * e.y + n.z * e.z};
+    size_t t;
+    float loin = marcher(j, p, d, PORTEE, 3, &t);
+    c += 1 - expf(-loin / 0.55f);
+    if (t == SIZE_MAX) continue;
+    size_t q = caseRenvoi(j, plus(p, d, loin));
+    float recu = j->rCompte[q] > 0 ? j->rSomme[q] / j->rCompte[q] : j->moyen * 0.7f;
+    r += recu * j->clair[t] / 255.0f;
+  }
+  *creux = c / RAYONS;
+  *renvoi = r / RAYONS;
+}
+
+/* ------------------------------------------------------------------ l'appel */
+
+void jour_liberer(void *poignee) {
+  Jour *j = poignee;
+  if (!j) return;
+  for (int i = 0; i < j->nFaces; i++) free(j->faces[i].flaque);
+  free(j->plein); free(j->clair); free(j->baies); free(j->faces); free(j->faceDe); free(j->pos); free(j->nor);
+  free(j->bon); free(j->direct); free(j->total); free(j->plat); free(j->rSomme); free(j->rCompte); free(j->noeud); free(j);
+}
+
+static int codeEclaire(int brut) { int c = brut % 100; return c != 9 && c != 3 && c != 6; }
+
+/*
+  Range la scène et prépare les points. Les trois tableaux sont ceux de la vue
+  (voir `maillage`, `sols`, `meubles`) ; `baies` : huit nombres par baie — son
+  centre, sa demi-largeur (x, z), sa demi-hauteur, et vers où est la pièce (x, z).
+  Rend une poignée, ou NULL si la scène ne s'y prête pas.
+*/
+void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t nS, const float *meubles, int32_t nF, const float *baies, int32_t nB) {
+  int nTriM = nM / 12, nTriS = 0;
+  for (int i = 0; i + 6 <= nS;) { int t = (int)sols[i + 5]; i += 6; if (t <= 0 || i + t * 9 > nS) break; nTriS += t; i += t * 9; }
+  if (nTriM + nTriS < 1 || nTriS < 1 || !fini(maillage, nM) || !fini(sols, nS) || !fini(baies, nB)) return NULL;
+  Jour *j = calloc(1, sizeof(Jour));
+  P3 (*tris)[3] = malloc((nTriM + nTriS) * sizeof(*tris));
+  float *clairs = malloc((nTriM + nTriS) * sizeof(float));
+  if (!j || !tris || !clairs) { free(j); free(tris); free(clairs); return NULL; }
+  j->nTriM = nTriM; j->nTriS = nTriS;
+  for (int t = 0; t < nTriM; t++) {
+    const float *v = maillage + t * 12;
+    for (int k = 0; k < 3; k++) tris[t][k] = pt(v + k * 3);
+    clairs[t] = powf(0.3f * v[9] + 0.6f * v[10] + 0.1f * v[11], 2.2f);
+  }
+  for (int i = 0, t = nTriM; i + 6 <= nS && t < nTriM + nTriS;) {
+    int n = (int)sols[i + 5];
+    float c = powf(0.3f * sols[i + 2] + 0.6f * sols[i + 3] + 0.1f * sols[i + 4], 2.2f);
+    i += 6;
+    for (int k = 0; k < n; k++, t++, i += 9) { for (int a = 0; a < 3; a++) tris[t][a] = pt(sols + i + a * 3); clairs[t] = c; }
+  }
+  P3 bas = {1e9f, 1e9f, 1e9f}, haut = {-1e9f, -1e9f, -1e9f};
+  for (int t = 0; t < nTriM + nTriS; t++) for (int k = 0; k < 3; k++) {
+    P3 p = tris[t][k];
+    bas.x = fminf(bas.x, p.x); bas.y = fminf(bas.y, p.y); bas.z = fminf(bas.z, p.z);
+    haut.x = fmaxf(haut.x, p.x); haut.y = fmaxf(haut.y, p.y); haut.z = fmaxf(haut.z, p.z);
+  }
+  float ex = haut.x - bas.x + 0.6f, ey = haut.y - bas.y, ez = haut.z - bas.z + 0.6f;
+  if (ex > 150 || ez > 150 || ey > 30) { free(j); free(tris); free(clairs); return NULL; }
+  j->h = fmaxf(0.05f, cbrtf(ex * (ey + 0.1f) * ez / 7e6f));
+  j->o.x = bas.x - 0.3f; j->o.y = bas.y - j->h * 0.5f; j->o.z = bas.z - 0.3f;
+  j->nx = (int)(ex / j->h) + 1; j->ny = (int)(ey / j->h + 0.5f) + 1; j->nz = (int)(ez / j->h) + 1;
+  size_t total = (size_t)j->nx * j->ny * j->nz;
+  j->plein = calloc(total, 1); j->clair = calloc(total, 1);
+  for (int t = 0; t < nTriM + nTriS; t++) poserTriangle(j, tris[t][0], tris[t][1], tris[t][2], 1, clairs[t]);
+  for (int32_t k = 0; k + 8 <= nF;) {
+    const float *e = meubles + k;
+    int brut = (int)e[0], s = (int)e[6], n = (int)e[7];
+    k += 8;
+    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    const float *v = meubles + k, *i = v + s * 8;
+    float c = powf(0.3f * e[1] + 0.6f * e[2] + 0.1f * e[3], 2.2f);
+    if (codeEclaire(brut) && brut < 100) for (int t = 0; t + 2 < n; t += 3) {
+      int a = (int)i[t], b = (int)i[t + 1], d = (int)i[t + 2];
+      if (a < 0 || b < 0 || d < 0 || a >= s || b >= s || d >= s) continue;
+      if (!fini(v + a * 8, 3) || !fini(v + b * 8, 3) || !fini(v + d * 8, 3)) continue;
+      poserTriangle(j, pt(v + a * 8), pt(v + b * 8), pt(v + d * 8), 2, c);
+    }
+    k += s * 8 + n;
+  }
+  j->nBaies = nB / NOMBRES_BAIE;
+  j->baies = malloc((nB > 0 ? nB : 1) * sizeof(float));
+  if (nB > 0) memcpy(j->baies, baies, nB * sizeof(float));
+  remplirDAir(j, sols, nS);
+  /* Le soleil entre par la plus grande baie, d'un peu de côté, à quarante degrés. */
+  float large = 0;
+  for (int b = 0; b < j->nBaies; b++) {
+    const float *w = j->baies + b * NOMBRES_BAIE;
+    float aire = sqrtf(w[3] * w[3] + w[4] * w[4]) * w[5];
+    if (aire <= large) continue;
+    large = aire;
+    float c = cosf(0.62f), si = sinf(0.62f), he = 0.70f;
+    P3 d = {(-w[6] * c + w[7] * si) * cosf(he), sinf(he), (-w[7] * c - w[6] * si) * cosf(he)};
+    j->soleil = d;
+  }
+  /* Une grande maison se lit un peu plus large : l'attente, à l'ouverture, ne grandit pas avec elle. */
+  float aire = 0;
+  for (int t = 0; t < nTriM + nTriS; t++) aire += norme(croix(moins(tris[t][1], tris[t][0]), moins(tris[t][2], tris[t][0]))) * 0.5f;
+  j->pas = PAS_IMAGE * fminf(1.6f, sqrtf(fmaxf(1, aire / 600)));
+  rangerEnFaces(j, tris, nTriM + nTriS);
+  placerLesFaces(j);
+  free(tris); free(clairs);
+  for (int i = 0; i < j->nFaces; i++) { j->faces[i].premier = j->nPtsFaces; j->nPtsFaces += j->faces[i].nu * j->faces[i].nv; }
+
+  /* La grille lâche des meubles : seuls servent les nœuds qui entourent un sommet. */
+  j->lx = (int)(ex / PAS_LACHE) + 3; j->ly = (int)(ey / PAS_LACHE) + 3; j->lz = (int)(ez / PAS_LACHE) + 3;
+  size_t nL = (size_t)j->lx * j->ly * j->lz * 6;
+  j->noeud = malloc(nL * sizeof(int));
+  memset(j->noeud, 0xff, nL * sizeof(int));
+  int nN = 0;
+  for (int32_t k = 0; k + 8 <= nF;) {
+    int brut = (int)meubles[k], s = (int)meubles[k + 6], n = (int)meubles[k + 7];
+    k += 8;
+    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    if (codeEclaire(brut)) for (int i = 0; i < s; i++) {
+      const float *v = meubles + k + i * 8;
+      if (!fini(v, 6)) continue;
+      int g[3] = {(int)floorf((v[0] + v[3] * 0.12f - j->o.x) / PAS_LACHE), (int)floorf((v[1] + v[4] * 0.12f - j->o.y) / PAS_LACHE), (int)floorf((v[2] + v[5] * 0.12f - j->o.z) / PAS_LACHE)};
+      if (g[0] < 0 || g[1] < 0 || g[2] < 0 || g[0] + 1 >= j->lx || g[1] + 1 >= j->ly || g[2] + 1 >= j->lz) continue;
+      for (int c = 0; c < 8; c++) for (int a = 0; a < 3; a++) {
+        if (v[3 + a] * v[3 + a] < 0.02f) continue;
+        size_t r = ((((size_t)(g[2] + (c >> 2)) * j->ly + g[1] + ((c >> 1) & 1)) * j->lx) + g[0] + (c & 1)) * 6 + a * 2 + (v[3 + a] < 0);
+        if (j->noeud[r] < 0) j->noeud[r] = j->nPtsFaces + nN++;
+      }
+    }
+    k += s * 8 + n;
+  }
+  j->nPts = j->nPtsFaces + nN;
+  j->pos = calloc(j->nPts, sizeof(P3)); j->nor = calloc(j->nPts, sizeof(P3)); j->bon = calloc(j->nPts, 1);
+  j->direct = calloc(j->nPts, sizeof(float)); j->total = calloc(j->nPts, sizeof(float)); j->plat = calloc(j->nPts, sizeof(float));
+  for (int i = 0; i < j->nFaces; i++) {
+    Face *f = &j->faces[i];
+    for (int b = 0, r = f->premier; b < f->nv; b++) for (int a = 0; a < f->nu; a++, r++) {
+      P3 p = plus(plus(f->o, f->u, f->pu * a), f->v, f->pv * b);
+      j->nor[r] = f->n;
+      j->bon[r] = (uint8_t)decoller(j, f, p, &j->pos[r]);
+    }
+  }
+  for (size_t r = 0; r < nL; r++) if (j->noeud[r] >= 0) {
+    int q = j->noeud[r], a = (int)(r % 6);
+    size_t c = r / 6;
+    P3 p = {j->o.x + (c % j->lx) * PAS_LACHE, j->o.y + ((c / j->lx) % j->ly) * PAS_LACHE, j->o.z + (c / ((size_t)j->lx * j->ly)) * PAS_LACHE};
+    P3 n = {0, 0, 0};
+    float s = a % 2 ? -1 : 1;
+    if (a / 2 == 0) n.x = s; else if (a / 2 == 1) n.y = s; else n.z = s;
+    j->pos[q] = p; j->nor[q] = n; j->bon[q] = (uint8_t)air(j, p);
+  }
+  j->rx = (int)(ex / PAS_REBOND) + 2; j->ry = (int)(ey / PAS_REBOND) + 2; j->rz = (int)(ez / PAS_REBOND) + 2;
+  size_t nR = (size_t)j->rx * j->ry * j->rz;
+  j->rSomme = calloc(nR, sizeof(float)); j->rCompte = calloc(nR, sizeof(int));
+  /* Des directions toujours les mêmes, serrées autour de la normale : aucun grain. */
+  for (int k = 0; k < RAYONS; k++) {
+    float r2 = (k + 0.5f) / RAYONS, a = k * 2.39996323f, r = sqrtf(r2);
+    P3 d = {r * cosf(a), r * sinf(a), sqrtf(1 - r2)};
+    j->rayons[k] = d;
+  }
+  return j;
+}
+
+/* La flaque de soleil d'un sol, une ligne sur `sur`. */
+static void peindreLaFlaque(const Jour *j, const Face *f, int part, int sur) {
+  int L = large(f), H = haute(f);
+  float pu = f->pu / f->fin, pv = f->pv / f->fin;
+  for (int b = part; b < H; b += sur) for (int a = 0; a < L; a++) {
+    P3 p = plus(plus(plus(f->o, f->n, j->h * 1.05f), f->u, pu * a), f->v, pv * b);
+    f->flaque[b * L + a] = SOLEIL * jourDuSoleil(j, p, f->n, pu);
+  }
+}
+
+/* Le travail se partage en `sur` parts égales, à faire dans n'importe quel ordre : d'abord les
+   baies (étape 0), puis `jour_relier`, puis la pièce (étape 1). */
+void jour_part(void *poignee, int32_t etape, int32_t part, int32_t sur) {
+  Jour *j = poignee;
+  if (etape == 0) for (int i = 0; i < j->nFaces; i++) if (j->faces[i].flaque) peindreLaFlaque(j, &j->faces[i], part, sur);
+  /* Un point sur `sur` : les parts pèsent toutes le même poids. */
+  for (int r = part; r < j->nPts; r += sur) {
+    if (!j->bon[r]) continue;
+    if (etape == 0) {
+      j->direct[r] = jourDirect(j, j->pos[r], j->nor[r]);
+      if (r < j->nPtsFaces) j->plat[r] = SOLEIL * jourDuSoleil(j, j->pos[r], j->nor[r], j->pas);
+      continue;
+    }
+    float creux, renvoi;
+    jourAutour(j, j->pos[r], j->nor[r], &creux, &renvoi);
+    /* Le mur derrière une colonne ou un frigo : caché, il prend le jour d'à côté (voir `jour_finir`). */
+    if (r < j->nPtsFaces && fabsf(j->nor[r].y) < 0.5f && creux < 0.3f) { j->bon[r] = 0; continue; }
+    j->total[r] = FOND * creux + DIRECT * j->direct[r] + RENVOI * renvoi;
+  }
+}
+
+void jour_relier(void *poignee) {
+  Jour *j = poignee;
+  double s = 0;
+  int n = 0;
+  for (int r = 0; r < j->nPtsFaces; r++) if (j->bon[r]) {
+    size_t c = caseRenvoi(j, j->pos[r]);
+    float d = j->direct[r] + 0.30f * j->plat[r];
+    j->rSomme[c] += d; j->rCompte[c]++;
+    s += d; n++;
+  }
+  j->moyen = n > 0 ? (float)(s / n) : 0;
+}
+
+/*
+  UN BLANC RESTE BLANC — relevé du patron : « en visite, le plus blanc donne un
+  gris ». Comme un photographe, on règle la pose sur les murs du logement : le
+  quart le mieux éclairé rend sa teinte presque entière, qu'il ait une baie
+  vitrée ou une lucarne. La courbe s'aplatit vers le blanc, sans le brûler.
+*/
+static float exposer(const Jour *j, float e) { return 1 - expf(-2.3f * e / j->pose); }
+
+static int croissant(const void *a, const void *b) {
+  float x = *(const float *)a, y = *(const float *)b;
+  return (x > y) - (x < y);
+}
+
+static void reglerLaPose(Jour *j) {
+  float *v = malloc((j->nPtsFaces > 0 ? j->nPtsFaces : 1) * sizeof(float));
+  int n = 0;
+  if (v) for (int r = 0; r < j->nPtsFaces; r++) if (j->bon[r]) v[n++] = j->total[r];
+  if (n > 0) qsort(v, n, sizeof(float), croissant);
+  j->pose = n > 0 ? fmaxf(0.05f, v[(int)(n * 0.8f)]) : 1;
+  free(v);
+}
+
+int32_t jour_largeur(void *poignee) { return ((Jour *)poignee)->largeur; }
+int32_t jour_hauteur(void *poignee) { return ((Jour *)poignee)->hauteur; }
+int32_t jour_points(void *poignee) { return ((Jour *)poignee)->nPts; }
+
+static uint8_t ecran(float l) {
+  l = fminf(1, fmaxf(0, l));
+  float s = l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1 / 2.4f) - 0.055f;
+  return (uint8_t)(s * 255 + 0.5f);
+}
+
+/*
+  Un voile de lissage : soixante-quatre regards laissent de fines marches. Le bord
+  d'une face ne se lisse que le long de lui-même : son voisin fait pareil, et la
+  couture reste invisible.
+*/
+static void lisser(float *t, int nu, int nv) {
+  float av[COTE_MAX + 1], ap[COTE_MAX + 1];
+  for (int tour = 0; tour < 2; tour++) {
+    for (int b = 0; b < nv; b++) {
+      float *l = t + b * nu, g = l[0];
+      for (int a = 1; a + 1 < nu; a++) { float c = l[a]; l[a] = 0.25f * g + 0.5f * c + 0.25f * l[a + 1]; g = c; }
+    }
+    memcpy(av, t, nu * sizeof(float));
+    for (int b = 1; b + 1 < nv; b++) {
+      memcpy(ap, t + b * nu, nu * sizeof(float));
+      for (int a = 0; a < nu; a++) t[b * nu + a] = 0.25f * av[a] + 0.5f * ap[a] + 0.25f * t[(b + 1) * nu + a];
+      memcpy(av, ap, nu * sizeof(float));
+    }
+  }
+}
+
+/*
+  Rend l'image du jour (RVBA, `largeur` × `hauteur`), la place de chaque sommet
+  dans cette image — deux nombres par sommet, bâti puis sols —, et multiplie le
+  jour des meubles (le septième nombre de chaque sommet) par celui de leur coin.
+*/
+void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *maillage, float *uvSols, const float *sols, float *meubles, int32_t nF) {
+  Jour *j = poignee;
+  int W = j->largeur, H = j->hauteur;
+  memset(pixels, 255, (size_t)W * H * 4);
+  reglerLaPose(j);
+  for (int i = 0; i < j->nFaces; i++) {
+    Face *f = &j->faces[i];
+    float *t = j->total + f->premier;
+    uint8_t *bon = j->bon + f->premier;
+    int n = f->nu * f->nv, connus = 0;
+    for (int k = 0; k < n; k++) connus += bon[k] ? 1 : 0;
+    /* Un point caché dans un mur ou derrière un meuble prend le jour de ses voisins. */
+    while (connus > 0 && connus < n) {
+      int avant = connus;
+      for (int b = 0; b < f->nv; b++) for (int a = 0; a < f->nu; a++) {
+        int k = b * f->nu + a;
+        if (bon[k]) continue;
+        float s = 0; int m = 0;
+        for (int db = -1; db <= 1; db++) for (int da = -1; da <= 1; da++) {
+          int x = a + da, y = b + db;
+          if (x < 0 || y < 0 || x >= f->nu || y >= f->nv || bon[y * f->nu + x] != 1) continue;
+          s += t[y * f->nu + x]; m++;
+        }
+        if (m > 0) { t[k] = s / m; bon[k] = 2; connus++; }
+      }
+      for (int k = 0; k < n; k++) if (bon[k] == 2) bon[k] = 1;
+      if (connus == avant) break;
+    }
+    if (connus > 0) lisser(t, f->nu, f->nv);
+    if (connus == 0) {
+      /* Le tableau d'une fenêtre est en plein jour. L'intérieur d'une cloison ne paraît que
+         dans la fente d'un angle : clair, il y ferait un fil lumineux. */
+      P3 m = plus(plus(plus(f->o, f->u, f->pu * (f->nu - 1) * 0.5f), f->v, f->pv * (f->nv - 1) * 0.5f), f->n, j->h * 0.6f);
+      float seul = dansLeTableau(j, m) ? j->pose : 0.55f * j->pose;
+      for (int k = 0; k < n; k++) t[k] = seul;
+    }
+    int L = large(f), Ha = haute(f);
+    const float *so = j->plat + f->premier;
+    for (int b = -1; b <= Ha; b++) for (int a = -1; a <= L; a++) {
+      int x = a < 0 ? 0 : a >= L ? L - 1 : a, y = b < 0 ? 0 : b >= Ha ? Ha - 1 : b;
+      int x0 = x / f->fin, y0 = y / f->fin, x1 = x0 + 1 < f->nu ? x0 + 1 : x0, y1 = y0 + 1 < f->nv ? y0 + 1 : y0;
+      float kx = (float)(x % f->fin) / f->fin, ky = (float)(y % f->fin) / f->fin;
+      float e = (t[y0 * f->nu + x0] * (1 - kx) + t[y0 * f->nu + x1] * kx) * (1 - ky) + (t[y1 * f->nu + x0] * (1 - kx) + t[y1 * f->nu + x1] * kx) * ky;
+      float l = exposer(j, e), rayon = f->flaque ? f->flaque[y * L + x] : so[y0 * f->nu + x0];
+      uint8_t *p = pixels + ((size_t)(f->y + b) * W + f->x + a) * 4;
+      /* L'ombre d'une pièce est un rien plus chaude que son jour, et le soleil plus encore. */
+      p[0] = ecran((l * (1 + 0.035f * (1 - l)) + rayon) / MARGE);
+      p[1] = ecran((l + rayon * 0.93f) / MARGE);
+      p[2] = ecran((l * (1 - 0.07f * (1 - l)) + rayon * 0.80f) / MARGE);
+    }
+  }
+  for (int t = 0, i = 0, dansSol = 0; t < j->nTriM + j->nTriS; t++) {
+    const float *v;
+    float *uv;
+    if (t < j->nTriM) { v = maillage + t * 12; uv = uvMaillage + t * 6; }
+    else {
+      if (dansSol == 0) { dansSol = (int)sols[i + 5]; i += 6; }
+      v = sols + i; i += 9; dansSol--;
+      uv = uvSols + (t - j->nTriM) * 6;
+    }
+    const Face *f = &j->faces[j->faceDe[t]];
+    for (int k = 0; k < 3; k++) {
+      P3 d = moins(pt(v + k * 3), f->o);
+      float a = f->pu > 1e-6f ? scal(d, f->u) / f->pu : 0, b = f->pv > 1e-6f ? scal(d, f->v) / f->pv : 0;
+      uv[k * 2] = (f->x + a * f->fin + 0.5f) / W;
+      uv[k * 2 + 1] = (f->y + b * f->fin + 0.5f) / H;
+    }
+  }
+  for (int32_t k = 0; k + 8 <= nF;) {
+    int brut = (int)meubles[k], s = (int)meubles[k + 6], n = (int)meubles[k + 7];
+    k += 8;
+    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    if (codeEclaire(brut)) for (int i = 0; i < s; i++) {
+      float *v = meubles + k + i * 8;
+      if (!fini(v, 7)) continue;
+      P3 p = {v[0] + v[3] * 0.12f, v[1] + v[4] * 0.12f, v[2] + v[5] * 0.12f};
+      float q[3] = {(p.x - j->o.x) / PAS_LACHE, (p.y - j->o.y) / PAS_LACHE, (p.z - j->o.z) / PAS_LACHE};
+      int g[3] = {(int)floorf(q[0]), (int)floorf(q[1]), (int)floorf(q[2])};
+      if (g[0] < 0 || g[1] < 0 || g[2] < 0 || g[0] + 1 >= j->lx || g[1] + 1 >= j->ly || g[2] + 1 >= j->lz) continue;
+      float somme = 0, poids = 0;
+      for (int c = 0; c < 8; c++) {
+        int d[3] = {c & 1, (c >> 1) & 1, c >> 2};
+        float w = 1;
+        for (int a = 0; a < 3; a++) { float r = q[a] - g[a]; w *= d[a] ? r : 1 - r; }
+        w += 0.001f;
+        size_t base = (((size_t)(g[2] + d[2]) * j->ly + g[1] + d[1]) * j->lx + g[0] + d[0]) * 6;
+        int vu = -1;
+        for (int a = 0; a < 3; a++) {
+          float na = v[3 + a] * v[3 + a];
+          int r = na < 0.02f ? -1 : j->noeud[base + a * 2 + (v[3 + a] < 0)];
+          if (r < 0 || !j->bon[r]) continue;
+          if (vu < 0) {
+            /* Un nœud de l'autre côté d'une cloison n'éclaire pas ce meuble. */
+            P3 e = moins(j->pos[r], p);
+            float l = norme(e);
+            size_t t;
+            vu = l < 0.01f || marcher(j, p, (P3){e.x / l, e.y / l, e.z / l}, l, 1, &t) >= l;
+          }
+          if (!vu) break;
+          somme += w * na * j->total[r]; poids += w * na;
+        }
+      }
+      float l = poids > 1e-5f ? exposer(j, somme / poids) : 0.6f;
+      if (dansLeTableau(j, p)) l = fmaxf(l, 0.88f);
+      v[6] *= fmaxf(0.35f, fminf(1.05f, l * 1.12f));
+    }
+    k += s * 8 + n;
+  }
+}

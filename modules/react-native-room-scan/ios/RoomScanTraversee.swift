@@ -60,8 +60,10 @@ enum VuDuTrajet {
       let k: Float = max(0, (L - 0.04) / L)
       let fin: SIMD2<Float> = p + v * k
       var libre = true
-      for (i, m) in murs.enumerated() where !sauf.contains(i) {
-        if coupe(p, fin, m) {
+      // Le croisement d'abord : quatre produits, contre une recherche dans un
+      // ensemble, et presque aucun mur ne coupe le regard.
+      for (i, m) in murs.enumerated() {
+        if coupe(p, fin, m), !sauf.contains(i) {
           libre = false
           break
         }
@@ -69,6 +71,114 @@ enum VuDuTrajet {
       if libre { return true }
     }
     return false
+  }
+
+  /// Un trou du contour : ses deux bords, et de combien d'endroits on l'a vu.
+  private struct Trou {
+    let a: SIMD2<Float>
+    let b: SIMD2<Float>
+    var voix: Int
+  }
+
+  private static let rayonsDuTour = 120
+  private static let allongeDuTour: Float = 0.15
+  private static let trouMini: Float = 0.5
+  private static let voixMini = 2
+
+  /**
+   LE MUR QUI MANQUE, VU DE L'INTÉRIEUR.
+
+   `trouDuContour` cherche deux bouts de mur LIBRES à moins de 3,50 m : un
+   grand pan oublié lui échappait, et une cloison qui touche le bout du mur
+   suffisait à le faire taire. Ici, depuis quelques points du chemin, on
+   regarde tout autour : là où aucun mur n'arrête le regard, le contour est
+   ouvert. Le trou va du bout du dernier mur touché au bout du suivant, et ne
+   compte que s'il est vu de deux endroits.
+
+   Un point d'où presque la moitié du tour est vide ne juge pas : il est
+   dehors, ou le relevé commence à peine.
+   */
+  static func trouVuDuChemin(_ surfaces: [CapturedRoom.Surface], chemin brut: [Float]) -> Float {
+    guard surfaces.count >= 3 else { return 0 }
+    var points: [SIMD2<Float>] = []
+    var cases = Set<SIMD2<Int32>>()
+    var i = 0
+    while i + 1 < brut.count {
+      let p = SIMD2<Float>(brut[i], brut[i + 1])
+      i += 2
+      let c = SIMD2<Int32>(Int32((p.x / 0.75).rounded(.down)), Int32((p.y / 0.75).rounded(.down)))
+      if cases.insert(c).inserted { points.append(p) }
+    }
+    if points.count > 40 {
+      let tous: [SIMD2<Float>] = points
+      points = (0..<40).map { tous[$0 * tous.count / 40] }
+    }
+    let murs: [Trait] = surfaces.map { trait($0, allonge: 0) }
+    let longs: [Trait] = surfaces.map { trait($0, allonge: allongeDuTour) }
+    let n: Int = rayonsDuTour
+    let regards: [SIMD2<Float>] = (0..<n).map { k in
+      let angle: Float = 2 * Float.pi * Float(k) / Float(n)
+      return SIMD2<Float>(cos(angle), sin(angle))
+    }
+    var trous: [Trou] = []
+    for o in points {
+      let touches: [Int] = regards.map { premierMur(depuis: o, vers: $0, murs: longs) }
+      let vide: Int = touches.filter { $0 < 0 }.count
+      if vide == 0 || vide * 20 > n * 9 { continue }
+      for k in 0..<n where touches[k] >= 0 && touches[(k + 1) % n] < 0 {
+        var j: Int = (k + 1) % n
+        while touches[j] < 0 { j = (j + 1) % n }
+        let a: SIMD2<Float> = bord(murs[touches[k]], vuDe: o, vers: regards[k], sens: 1)
+        let b: SIMD2<Float> = bord(murs[touches[j]], vuDe: o, vers: regards[j], sens: -1)
+        if simd_distance(a, b) < trouMini { continue }
+        let connu: Int? = trous.firstIndex {
+          simd_distance($0.a, a) < 0.3 && simd_distance($0.b, b) < 0.3
+        }
+        if let connu = connu {
+          trous[connu].voix += 1
+        } else {
+          trous.append(Trou(a: a, b: b, voix: 1))
+        }
+      }
+    }
+    var voix = 0
+    var taille: Float = 0
+    for t in trous where t.voix >= voixMini {
+      let d: Float = simd_distance(t.a, t.b)
+      if t.voix > voix || (t.voix == voix && d > taille) {
+        voix = t.voix
+        taille = d
+      }
+    }
+    return taille
+  }
+
+  /// Le premier mur que rencontre le regard, ou -1.
+  private static func premierMur(depuis o: SIMD2<Float>, vers d: SIMD2<Float>, murs: [Trait]) -> Int {
+    var pres: Float = .greatestFiniteMagnitude
+    var lequel = -1
+    for (i, m) in murs.enumerated() {
+      let e: SIMD2<Float> = m.b - m.a
+      let den: Float = d.x * e.y - d.y * e.x
+      if abs(den) < 1e-6 { continue }
+      let w: SIMD2<Float> = m.a - o
+      let t: Float = (w.x * e.y - w.y * e.x) / den
+      let s: Float = (w.x * d.y - w.y * d.x) / den
+      if t > 0, s >= 0, s <= 1, t < pres {
+        pres = t
+        lequel = i
+      }
+    }
+    return lequel
+  }
+
+  /// Le bout du mur du côté du vide, en tournant dans le sens donné.
+  private static func bord(_ m: Trait, vuDe o: SIMD2<Float>, vers d: SIMD2<Float>, sens: Float) -> SIMD2<Float> {
+    let ra: SIMD2<Float> = m.a - o
+    let rb: SIMD2<Float> = m.b - o
+    let ca: Float = sens * (d.x * ra.y - d.y * ra.x)
+    let cb: Float = sens * (d.x * rb.y - d.y * rb.x)
+    return ca > cb ? m.a : m.b
   }
 
   /// Les murs parallèles qui passent à moins de `ecart` du milieu de `s` : ses porteurs.

@@ -2283,5 +2283,25 @@ describe('une pièce demandée depuis un bout de mur', () => {
     expect((neuve.wallIds ?? []).some((w) => w === mur.id || w.startsWith(`${mur.id}#`))).toBe(true);
     expect(plan().retourEfface).toBeGreaterThan(jeton);
   });
+
+  it('depuis une cloison entre deux pièces, la feuille ne promet pas ce mur, et la pièce se pose à côté', () => {
+    const tree = monter();
+    const plan = () => tree.root.findByType(FloorplanEditor).props;
+    const { rooms, walls } = useScanStore.getState();
+    const cloison = walls.find((w) => rooms.filter((r) => r.wallIds?.includes(w.id)).length > 1) ?? walls[0];
+    // Le relevé d'essai peut n'avoir qu'une pièce : on lui donne une voisine derrière ce mur.
+    if (rooms.filter((r) => r.wallIds?.includes(cloison.id)).length < 2) {
+      act(() => useScanStore.setState({ rooms: [
+        ...rooms.map((r, i) => (i === 0 && !r.wallIds?.includes(cloison.id) ? { ...r, wallIds: [...(r.wallIds ?? []), cloison.id] } : r)),
+        { id: 'voisine', name: 'Voisine', wallIds: [cloison.id] } as never,
+      ] }));
+    }
+    act(() => plan().onPierChange({ wallId: cloison.id, t0: 0, t1: 0.3 }));
+    const feuille = () => tree.root.findByType(AddRoomSheet).props;
+    expect(feuille().accolee).toBe(false);
+    act(() => feuille().onChoose(1.4, 1, 'WC'));
+    const neuve = useScanStore.getState().rooms.find((r) => r.name === 'WC')!;
+    expect(neuve.wallIds).not.toContain(cloison.id);
+  });
 });
 

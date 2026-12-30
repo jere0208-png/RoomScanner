@@ -69,6 +69,8 @@ const texteDe = (n: TestRenderer.ReactTestInstance) => ([] as unknown[]).concat(
 function cartouches(t: TestRenderer.ReactTestRenderer) {
   return t.root
     .findAll((n) => typeof n.props?.piece === 'string' && n.findAll((m) => m.type === Rect).length > 0 && n.findAllByType(SvgText).length > 0)
+    // Un nom et sa vue portent la même pièce : on garde le plus haut.
+    .filter((n) => n.parent?.props?.piece !== n.props.piece)
     .map((n) => {
       const r = n.findAll((m) => m.type === Rect)[0].props;
       const g = n.findAll((m) => m.type === G)[0];
@@ -76,7 +78,8 @@ function cartouches(t: TestRenderer.ReactTestRenderer) {
         piece: n.props.piece as string,
         boite: { x: r.x as number, y: r.y as number, w: r.width as number, h: r.height as number },
         lignes: n.findAllByType(SvgText).filter((m) => m.props.testID !== 'halo-nom').map((m) => ({ t: texteDe(m), fs: Number(m.props.fontSize) })),
-        sorti: n.findAll((m) => typeof m.props?.testID === 'string' && m.props.testID.startsWith('rappel-')).length > 0,
+        // Le trait de rappel vit dans le dessin, le nom sur sa vue.
+        sorti: t.root.findAll((m) => m.props?.testID === `rappel-${n.props.piece}`).length > 0,
         deForce: g.props.pointerEvents === 'none',
       };
     });

@@ -168,10 +168,14 @@ describe('côté natif : le jour d’avant, fixe', () => {
 });
 
 describe('le parcours de captures', () => {
-  it('une seule capture de la visite, sans « Tout allumer »', () => {
+  it('la visite se photographie à son seul éclairage, une fois par vue', () => {
     const flow = lire('.maestro/06_visite_rendus.yaml');
     expect(flow).not.toContain('tout-allumer');
     expect(flow).toContain('takeScreenshot: ${THEME}-60-visite\n');
-    expect((flow.match(/takeScreenshot:/g) ?? []).length).toBe(1);
+    // Le séjour, la salle d'eau, la chambre : des vues différentes, jamais deux éclairages.
+    const photos = [...flow.matchAll(/takeScreenshot: (\S+)/g)].map((m) => m[1]);
+    expect(new Set(photos).size).toBe(photos.length);
+    expect(photos.filter((p) => !p.includes('-visite'))).toEqual([]);
+    expect(flow.replace(/#.*/g, '')).not.toMatch(/allum|éteindre|lampe/i);
   });
 });

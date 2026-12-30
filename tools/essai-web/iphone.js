@@ -10,7 +10,7 @@
  *   })();
  */
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const { execFileSync } = require('child_process');
-const { batirSiBesoin, DIST } = require('./batir');
+const { batirSiBesoin, DIST } = require('./batir'); const { cuire } = require('./jour');
 async function ouvrir(o = {}) {
   await batirSiBesoin();
   const taille = o.taille || { width: 390, height: 844 };
@@ -24,12 +24,27 @@ async function ouvrir(o = {}) {
     const f = path.join(DIST, path.basename(u.pathname) || 'index.html');
     return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); });
   const p = await ctx.newPage();
+  /*
+    UN `flex: 1` PÈSE ZÉRO, COMME SUR L'IPHONE. Dans une rangée qui épouse son contenu, Yoga compte zéro pour l'enfant en `flex: 1` ;
+    un navigateur compte son texte. Le banc montrait donc une pastille parfaite là où l'iPhone n'affichait plus un mot (relevé du patron, 30/12/2026).
+  */
+  await p.addInitScript(() => {
+    const vus = new WeakMap();
+    const regler = () => { for (const e of document.querySelectorAll('#app *, body > div *')) { const cle = e.className + '|' + (e.parentElement && e.parentElement.className); if (vus.get(e) === cle) continue; vus.set(e, cle);
+      if (!(e instanceof HTMLElement)) continue; const s = getComputedStyle(e); if (s.position === 'absolute' || s.position === 'fixed') continue; const rang = e.parentElement && getComputedStyle(e.parentElement);
+      const nul = parseFloat(s.flexGrow) > 0 && /^0(%|px)$/.test(s.flexBasis) && rang && /flex/.test(rang.display);
+      e.style.contain = nul && /^row/.test(rang.flexDirection) ? 'inline-size' : ''; e.style.flexBasis = nul ? '0px' : ''; } };
+    addEventListener('DOMContentLoaded', () => new MutationObserver(regler).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }));
+  });
   p.on('pageerror', (e) => erreurs.push('PANNE ' + (e.stack || e).toString().split('\n').slice(0, 5).join('\n  ')));
   p.on('console', (m) => { if (m.type() === 'error' && !/Unknown event handler property|Invalid DOM property|React does not recognize|non-boolean attribute/.test(m.text())) erreurs.push('console ' + m.text().slice(0, 300)); });
   // L'aperçu du dossier, rendu pour de vrai (sans le flou ni le filigrane de l'iPhone).
   await p.exposeFunction('__apercuPdf', (b64, largeur, max) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'apercu-'));
     try { fs.writeFileSync(path.join(d, 'a.pdf'), Buffer.from(b64, 'base64')); execFileSync('pdftoppm', ['-jpeg', '-scale-to-x', String(Math.round(largeur)), '-scale-to-y', '-1', '-l', String(max || 30), path.join(d, 'a.pdf'), path.join(d, 'p')]);
       return fs.readdirSync(d).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(d, f)).toString('base64')); } catch { return null; } finally { fs.rmSync(d, { recursive: true }); } });
+  // Le jour de la visite : le vrai calcul du module, fait ici (voir jour.js).
+  await p.exposeFunction('__jourCuit', (scene) => { const j = cuire(scene); if (!j) return null; const b = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
+    return { largeur: j.largeur, hauteur: j.hauteur, durees: j.durees, pixels: b(j.pixels), uvMaillage: b(j.uvMaillage), uvSols: b(j.uvSols), meubles: b(j.meubles) }; });
   await p.goto(`http://essai.local/index.html?scan=${o.scan || 't2'}&gros=${o.gros || 1}`);
   await p.waitForFunction(() => window.essai && window.essai.scan);
   const attendre = (ms) => p.waitForTimeout(ms);
@@ -59,7 +74,7 @@ async function ouvrir(o = {}) {
     async ecrire(nom, texte) { const l = await cible(nom); await l.fill(texte); await attendre(400); },
     /** L'écran en mots : `B` = bouton, avec sa place [x,y,l,h]. */
     lire: () => p.evaluate(() => { const vus = []; const W = innerWidth, HH = innerHeight;
-      const visible = (e, r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < HH && r.right > 0 && r.left < W && getComputedStyle(e).visibility !== 'hidden';
+      const visible = (e, r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < HH && r.right > 0 && r.left < W && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[data-apple]');
       const place = (r) => `[${[r.x, r.y, r.width, r.height].map(Math.round)}]`;
       document.querySelectorAll('#app *, body > div *').forEach((e) => { const r = e.getBoundingClientRect(); if (!visible(e, r)) return;
         const role = e.getAttribute('role'), lab = e.getAttribute('aria-label'); const propre = [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('').trim();

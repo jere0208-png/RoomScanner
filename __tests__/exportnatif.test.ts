@@ -12,8 +12,10 @@ const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSe
   ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25 }) as WallSeg;
 
 describe('le natif livre', () => {
-  it('les sols de la structure fusionnée, à chaque livraison à plusieurs passages', () => {
-    expect(swift.match(/sols: Self\.solsJSON\(structure\.floors\)/g)).toHaveLength(2);
+  it('les sols de la structure fusionnée, dans la seule livraison à plusieurs passages', () => {
+    expect(swift.match(/sols: Self\.solsJSON\(structure\.floors\)/g)).toHaveLength(1);
+    // Aucune autre réunion de passages ne part sans ses sols.
+    expect(swift.match(/walls: structure\.walls/g)).toHaveLength(1);
   });
   it('le mur porteur, les bords vus et l’étage de chaque surface (iOS 17)', () => {
     expect(swift).toContain('out["parentId"] = parent.uuidString');

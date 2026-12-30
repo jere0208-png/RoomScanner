@@ -302,6 +302,11 @@ export interface ScanResult {
    */
   passages?: number;
   /**
+   * Passages que l'iPhone n'a pas su réunir à celui-ci (après une pause, un
+   * appel) : ils manquent au plan, et l'app le dit.
+   */
+  passagesPerdus?: number;
+  /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
    */
@@ -413,6 +418,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         /* LE MODE ORBITE — la maquette du plan (voir `geometry/maquette3d`). */
         orientes?: number[];
         ecorche?: number[];
+        /** La bande d'un ruban LED : elle ne projette pas d'ombre. */
+        legers?: number[];
         voile?: boolean;
         /** Murs de devant ouverts sous tout angle : une pièce seule. */
         facadesOuvertes?: boolean;
@@ -424,6 +431,13 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           physiques, groupés par matière (voir `geometry/modeles3d`).
         */
         meubles?: number[];
+        /*
+          LE JOUR DE LA VISITE — combien de baies, puis huit nombres par baie
+          (voir `geometry/jourvisite`). Présent : le natif cuit la lumière de la
+          pièce une fois, à l'ouverture. Absent, ou binaire antérieur : la
+          lumière égale d'avant.
+        */
+        baies?: number[];
         /*
           LES VRAIES IMAGES DU RELEVÉ — leurs chemins, et les faces qu'elles
           habillent : seize nombres par triangle (voir `geometry/habillage`).
@@ -492,7 +506,7 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
- * 'onScanError', 'onTorche' et 'onEnergie'.
+ * 'onScanError', 'onScanInterrompu', 'onTorche' et 'onEnergie'.
  * iOS émet via le module RoomScanEvents, Android via le DeviceEventEmitter.
  */
 export const scanEvents = new NativeEventEmitter(

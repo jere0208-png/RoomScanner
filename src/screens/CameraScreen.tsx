@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { EnTetePage } from '../components/EnTetePage';
+import { EnTetePage, PLAFOND_TITRE } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import {
   Linking,
@@ -69,8 +69,8 @@ export function CameraScreen() {
         <View style={styles.glyphCard}>
           <CameraGlyph color={c.blue} />
         </View>
-        <Text style={styles.title}>Accès à la caméra</Text>
-        <Text style={styles.text}>
+        <Text style={styles.title} maxFontSizeMultiplier={PLAFOND_TITRE}>Accès à la caméra</Text>
+        <Text style={styles.text} maxFontSizeMultiplier={PLAFOND_TEXTE}>
           Le scan se fait avec la caméra.{'\n'}Aucune image n’est envoyée.
         </Text>
         {/*
@@ -80,21 +80,24 @@ export function CameraScreen() {
           compte : le chemin des Réglages prend la place du conseil.
         */}
         {denied ? (
-          <Text style={styles.deniedText}>Autorisez-la dans les Réglages.</Text>
+          <Text style={styles.deniedText} maxFontSizeMultiplier={PLAFOND_TEXTE}>Autorisez-la dans les Réglages.</Text>
         ) : (
-          <Text style={styles.geste}>Passez de pièce en pièce, sans terminer.</Text>
+          <Text style={styles.geste} maxFontSizeMultiplier={PLAFOND_TEXTE}>Passez de pièce en pièce, sans terminer.</Text>
         )}
       </View>
 
       <TouchableOpacity style={styles.cta} accessibilityRole="button" onPress={ask}>
-        <Text style={styles.ctaText}>
+        <Text style={styles.ctaText} maxFontSizeMultiplier={PLAFOND_TITRE}>
           {denied ? 'Ouvrir les Réglages' : 'Autoriser la caméra'}
         </Text>
       </TouchableOpacity>
-      {!denied && <Text style={styles.hint}>Le scan démarre dès que l’accès est accordé.</Text>}
+      {!denied && <Text style={styles.hint} maxFontSizeMultiplier={PLAFOND_TEXTE}>Le scan démarre dès que l’accès est accordé.</Text>}
     </RetourGlisse>
   );
 }
+
+/** La page ne défile pas : au double, « Autorisez-la dans les Réglages » passait sous le bouton. */
+const PLAFOND_TEXTE = 1.6;
 
 const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {

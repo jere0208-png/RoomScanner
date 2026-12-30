@@ -8,13 +8,16 @@ import { signaler } from '../ui/panne';
 import { useAccountStore } from '../store/accountStore';
 import { useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
-import { usePannes } from '../ui/journalPannes';
 import { phraseEnergie } from '../ui/energie';
 import { bilanDuReleve } from '../geometry/bilan';
 import { useBilanStore, type BilanAffiche } from '../store/bilanStore';
 import { filtrerAuNiveau, niveauDe, nomDuNiveau } from '../geometry/floorplan';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
 import { garderLeReleveBrut } from '../ui/relevesBruts';
+import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../ui/interruption';
+import { haptic } from '../ui/haptic';
+import { annoncer } from '../ui/annoncer';
+import { enregistrerPanne, usePannes } from '../ui/journalPannes';
 
 /**
  * UNE PIÈCE DE PLUS, réunie au relevé courant.
@@ -354,6 +357,18 @@ export function useRoomScan() {
       scanEvents.addListener('onScanError', (e: { message: string }) =>
         useScanStore.getState().setError(e.message),
       ),
+      /*
+        LA SESSION EST TOMBÉE, LE RELEVÉ EST GARDÉ : on passe en pause au lieu
+        d'annoncer un échec. Reprendre ou terminer, comme après un appel.
+      */
+      scanEvents.addListener('onScanInterrompu', (e: { raison?: string }) => {
+        const s = useScanStore.getState();
+        if (!s.scanning || s.processing || s.interruption) return;
+        const raison = lireLaRaison(e?.raison);
+        useScanStore.setState({ paused: true, interruption: raison });
+        haptic('alerte');
+        annoncer(`Scan interrompu. ${phraseInterruption(raison)}`);
+      }),
     ];
     return () => subs.forEach((s) => s.remove());
   }, []);
@@ -436,6 +451,8 @@ function montrerLeBilan(scene: {
   premier: boolean;
   depense: string | null;
   porte: string | null;
+  /** Des passages que l'iPhone n'a pas su réunir : passe devant tout le reste. */
+  perdus?: string | null;
 }): boolean {
   const st = useScanStore.getState();
   // Le bout de mur laissé par la pièce du voisin écartée n'est pas une pièce ratée.
@@ -482,6 +499,7 @@ function montrerLeBilan(scene: {
       ...(scene.porte && !base.manque ? { conseilPrioritaire: scene.porte } : {}),
       // La phrase du passage est plus précise que celle du barème, sur le même critère.
       ...(rate ? { conseil: rate.phrase } : {}),
+      ...(scene.perdus ? { conseilPrioritaire: scene.perdus } : {}),
     };
     useBilanStore.getState().montrer(bilan);
     return true;
@@ -682,12 +700,16 @@ function resumerLeReleve() {
         const premier = cEstLePremierPlan(plansAvant);
         const depense = phraseDeLaDepense(result);
         const porte = ecartes ? direCeQuiEstEcarte(ecartes) : null;
-        const enCarte = montrerLeBilan({ etage, complement, avant, premier, depense, porte });
+        const perdus = phrasePassagesPerdus(result?.passagesPerdus);
+        // Au journal aussi : on saura si ça arrive souvent, et pour combien de passages.
+        if (perdus) enregistrerPanne(`Passages non réunis : ${result?.passagesPerdus}`, { ecran: 'scan · releve', fatale: false });
+        const enCarte = montrerLeBilan({ etage, complement, avant, premier, depense, porte, perdus });
         if (!enCarte) {
           // Pas de carte : les bandeaux d'avant, que rien ne recouvre.
           if (premier) astuce(FETE_DU_PREMIER_PLAN, { fete: true });
           if (depense) astuce(depense, { icone: 'elec' });
           if (porte) astuce(porte, { icone: 'ouvertures' });
+          if (perdus) astuce(perdus, { icone: 'rooms' });
         }
       } catch (e: any) {
         // L'échec d'un scan quitté ne se pose pas sur le suivant.

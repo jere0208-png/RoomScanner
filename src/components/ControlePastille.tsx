@@ -21,7 +21,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { ombreBouton, themedStyles, useTheme, type Palette } from '../theme';
+import { ombreBouton, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
 import { useReduceMotion } from '../ui/useReduceMotion';
 
 /**
@@ -160,7 +160,7 @@ export function ControlePastille({
       */}
       {enAlerte && (
         <View style={styles.compte} pointerEvents="none" testID="compte-alertes">
-          <Text style={styles.compteTexte} numberOfLines={1}>
+          <Text style={styles.compteTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {alertes > 99 ? '99+' : String(alertes)}
           </Text>
         </View>

@@ -25,7 +25,7 @@
  */
 import { create } from 'zustand';
 import type { ObjectData } from 'react-native-room-scan';
-import { niveauDe, wallQuads, type WallQuad, type WallSeg } from '../geometry/floorplan';
+import { niveauDe, roomParts, wallQuads, type RoomPart, type WallQuad, type WallSeg } from '../geometry/floorplan';
 import { finirLeGeste } from './geste';
 import {
   cloreLeGesteDansLHistorique,
@@ -49,6 +49,11 @@ export interface PlanEnVol {
   baies: Map<string, WallSeg>;
   /** Les meubles qui bougent — ceux de la pièce qu'on glisse. */
   meubles: Map<string, ObjectData>;
+  /** Tout l'étage tel que le lâcher l'écrira : ses murs, leurs onglets, ses baies, ses pièces. */
+  tous: WallSeg[];
+  onglets: Map<string, WallQuad>;
+  toutesLesBaies: WallSeg[];
+  parts: RoomPart[];
   /** La pièce qu'on glisse, et de combien : son sol la suit. */
   piece: { id: string; dx: number; dz: number } | null;
 }
@@ -57,6 +62,14 @@ export const usePlanEnVol = create<{ plan: PlanEnVol | null }>(() => ({ plan: nu
 
 const memePoint = (p: { x: number; z: number }, q: { x: number; z: number }) =>
   p.x === q.x && p.z === q.z;
+
+const lesMemes = (v: WallSeg, w: WallSeg): boolean =>
+  v === w ||
+  (memePoint(v.a, w.a) &&
+    memePoint(v.b, w.b) &&
+    [...new Set([...Object.keys(v), ...Object.keys(w)])].every(
+      (k) => k === 'a' || k === 'b' || v[k as keyof WallSeg] === w[k as keyof WallSeg],
+    ));
 
 /**
  * MONTRE EN VOL ce qu'écrirait `action` — sans rien écrire.
@@ -78,7 +91,14 @@ export function volerLAction(
     CE QUI BOUGE SE LIT AUX COORDONNÉES, PAS À L'IDENTITÉ : poser un angle
     recopie tous les murs de l'étage, même ceux qu'il ne touche pas.
   */
-  const duNiveau = apres.walls.filter((w) => niveauDe(w) === niveau);
+  // Un mur recopié à l'identique redevient celui d'avant : les pièces qu'il
+  // borde se gardent (voir `roomParts`) — trente recalculées, c'était 94 ms.
+  const duNiveau = apres.walls
+    .filter((w) => niveauDe(w) === niveau)
+    .map((w) => {
+      const v = anciens.get(w.id);
+      return v && lesMemes(v, w) ? v : w;
+    });
   const murs = new Map<string, WallSeg>();
   const nes: WallSeg[] = [];
   for (const w of duNiveau) {
@@ -108,7 +128,20 @@ export function volerLAction(
       meubles.set(o.id, o);
     }
   }
-  usePlanEnVol.setState({ plan: { murs, nes, quads, baies, meubles, piece } });
+  usePlanEnVol.setState({
+    plan: {
+      murs,
+      nes,
+      quads,
+      baies,
+      meubles,
+      piece,
+      tous: duNiveau,
+      onglets: tousLesOnglets,
+      toutesLesBaies: apres.openings.filter((o) => niveauDe(o) === niveau),
+      parts: roomParts(duNiveau, apres.rooms),
+    },
+  });
   return true;
 }
 

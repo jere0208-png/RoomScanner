@@ -14,7 +14,7 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { CarteDuMenu, IconeBandeau } from './StripBar';
+import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
 import { frCategory } from '../geometry/furniture';
 import { catalogItem } from '../geometry/catalogue';
 import type { PromptData } from './Sheet';
@@ -281,6 +281,7 @@ export function ObjectBar({
   onRecoller?: () => void;
 }) {
   const verrou = estVerrouille(object);
+  const lu = useLuDansLeBandeau();
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
 
@@ -372,7 +373,7 @@ export function ObjectBar({
       </TouchableOpacity>
       {/* Le mot sous la pastille : voir `bandeauMot`. Il reste — un bouton
           muet se touche pour savoir, et c'est un relevé du patron. */}
-      <Text style={styles.bandeauMot}>{mot}</Text>
+      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 
@@ -412,7 +413,7 @@ export function ObjectBar({
           </View>
         ) : null}
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={1}>
+          <Text style={styles.bandeauTitre} {...lu(1)}>
             {/* Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */}
             {object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category)}
           </Text>
@@ -504,7 +505,7 @@ export function ObjectBar({
             </TouchableOpacity>
           ) : null}
           {bloque ? (
-            <Text style={[local.bloque, { color: palette.dangerTexte }]} numberOfLines={1}>
+            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(1)}>
               {bloque}
             </Text>
           ) : null}

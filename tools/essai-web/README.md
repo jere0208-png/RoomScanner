@@ -26,11 +26,35 @@ L'app se rebâtit seule quand les sources changent. Internet est coupé et l'adr
 
 ## Le contrôle de design
 
-`node tools/essai-web/controle-design.js --sortie /dossier [--taille 375x667] [--theme dark] [--gros 2] [--depart mur,meuble] [--max 90]` : touche chaque bouton, photographie et mesure chaque écran (distances, textes coupés, hauteurs, bords, doublons), puis le mesure encore défilé. Rend 1 si un chemin est « essai raté » ou si l'app tombe en panne ; les défauts de design, eux, se lisent et se jugent sur l'image.
+`node tools/essai-web/controle-design.js --sortie /dossier [--taille 375x667] [--theme dark] [--gros 2] [--depart mur,meuble] [--max 90]` : touche chaque bouton, photographie et mesure chaque écran (distances, textes coupés, hauteurs, bords, doublons), puis le mesure encore défilé. Rend 1 si un chemin est « essai raté », si l'app tombe en panne ou si un texte est écrasé sur l'iPhone ; les défauts de design, eux, se lisent et se jugent sur l'image.
+
+Trois mesures y sont jointes : la place refaite par le moteur de l'iPhone (`comme-iphone.js` : « écrasé sur l’iPhone » est un vrai défaut, même si l'image est belle) ; ce qu'Apple dessine (l'heure, l'encoche, la barre du bas, la phrase du scan) ; les messages de trois secondes (départs `message-*`).
+
+## Le film des gestes, et l'attente
+
+`node tools/essai-web/controle-gestes.js --sortie /dossier [--geste zoom,coin]` : fait le geste, le tient, le lâche, et mesure ce qui change sans que personne ne touche (épaisseur, place, taille, apparitions). Trois images par geste : sous les doigts, au lâcher, après. `--attente` : de chaque appui à la première image, le meilleur de trois essais (ne vaut que machine au repos ; `uptime` sous 3). Un geste de plus : une ligne dans `GESTES`.
+
+`node tools/essai-web/cote-a-cote.js --sortie /dossier` : les captures de l'iPhone simulé par paires (maquette et visite, inclinée et couchée…), avec leur âge.
+
+## Ce que le banc ne voit pas, et où le vérifier
+
+| Angle mort | Où le vérifier |
+|---|---|
+| Lumière, ombres, matières de la 3D et de la visite (SceneKit) | captures de l'iPhone simulé (`.maestro/02`, `06`), ouvertes par paires avec `cote-a-cote.js` |
+| Ce qui change PENDANT qu'on tourne ou incline la 3D | captures `15`, `15b`, `15c` : trois positions seulement. Le chemin entre elles : une vidéo du simulateur, sinon le patron |
+| Temps de la 3D, images par seconde, chaleur, mémoire | `--attente` ne voit que l'attente de notre code. Le reste : le diagnostic filmé, sinon le patron |
+| Mise en page Yoga | vérifiée ici (`comme-iphone.js`) : même moteur, même version que l'app |
+| Coupe des mots et largeur des lettres (police d'Apple) | captures de l'iPhone simulé ; ici, 2 à 3 % d'écart |
+| Le verre, les flous, les alertes et fenêtres d'iOS | captures de l'iPhone simulé |
+| Vrai clavier : hauteur, suggestions, pavé des chiffres | captures de l'iPhone simulé (aucun parcours n'en ouvre encore) |
+| Scan : caméra, phrases d'Apple dans l'ordre réel, justesse, pièces assemblées | seulement le patron, ou un rapport filmé (`tools/diagnostics/lire.js`). Le simulateur n'a pas de LiDAR |
+| Réalité augmentée, vibrations, laser, boussole, photos | seulement le patron |
+| Achats, connexion Apple ou Google | seulement le patron |
+| Évènement tactile vidé, geste coupé par un appel | épreuves (`evenementsgardes`, `gestesdutrace`) |
 
 ## Écarts connus avec l'iPhone — ne pas les signaler
 
-- 3D et visite : moteur de secours en SVG, pas SceneKit. Beauté, ombres, fluidité : injugeables ici.
+- 3D et visite : WebGL, pas SceneKit. Le jour de la visite est le vrai calcul de l'iPhone (`RoomScanJour.m`, compilé par `jour.js` ; il faut `cc` ou `clang`), relu par `doublures/rendu-visite.js` ; les matières des meubles, le liseré et le verre sont approchés. Beauté et fluidité : se jugent sur l'iPhone (tableau ci-dessus).
 - Police voisine de celle d'Apple : largeurs différentes de 2 à 3 %. Un texte coupé d'un cheveu se revérifie.
 - Avant d'accuser un bouton ou un élément du plan qui « ne répond pas », refaire l'essai avec `appuiLong(x, y, 150)`.
 - Une rangée ancrée à droite et trop large déborde à droite au banc, à gauche sur l'iPhone, et `onLayout` n'y voit pas sa vraie largeur.

@@ -92,7 +92,7 @@ it('les consignes de RoomPlan ne passent plus par ici : il les affiche lui-même
     arbre = TestRenderer.create(<Sonde />);
   });
   const ecoutes = (scanEvents.addListener as jest.Mock).mock.calls.map((c) => c[0]);
-  expect(ecoutes).toEqual(['onScanUpdate', 'onScanError']);
+  expect(ecoutes).toEqual(['onScanUpdate', 'onScanError', 'onScanInterrompu']);
 });
 
 it('et les commandes marchent toujours — elles lisent le magasin au moment du geste', () => {

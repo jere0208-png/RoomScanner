@@ -44,6 +44,8 @@ export interface MaillageDeMaquette {
   orientes: number[];
   /** Faces extérieures des murs : orientées, et voilées selon l'angle. */
   ecorche: number[];
+  /** La bande bleue d'un ruban LED : dessinée, mais sans ombre portée. */
+  legers: number[];
   /** Les sols, avec leur matière (voir `visite3d`). */
   sols: number[];
   /** Les vraies images du relevé, et les faces qu'elles habillent (voir `visite3d`). */
@@ -90,6 +92,7 @@ export function maillageDeLaMaquette(
     maillage: [],
     orientes: [],
     ecorche: [],
+    legers: [],
     sols: [],
     textures: [],
     texturees: [],
@@ -132,7 +135,7 @@ export function maillageDeLaMaquette(
       for (const t of tris) for (const i of t) out.sols.push(face.pts[i].x, face.pts[i].y, face.pts[i].z);
       continue;
     }
-    const cible = face.cutaway && face.normal ? out.ecorche : oriente ? out.orientes : out.maillage;
+    const cible = face.sansModele ? out.legers : face.cutaway && face.normal ? out.ecorche : oriente ? out.orientes : out.maillage;
     for (const t of tris) {
       for (const i of t) cible.push(face.pts[i].x, face.pts[i].y, face.pts[i].z);
       cible.push(r, g, b);

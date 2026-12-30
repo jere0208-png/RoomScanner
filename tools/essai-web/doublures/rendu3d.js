@@ -1,5 +1,6 @@
 /** Le rendu ACTUEL de l'iPhone, tel que réglé dans `RoomScanVisite.swift` : maquette à ombres douces, visite sans ombre. */
 import * as THREE from 'three';
+import { batirLaVisite, lumieresDeLaVisite } from './rendu-visite.js';
 const S = THREE.SRGBColorSpace; const pi = Math.PI; const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, S);
 export const RENDU = { perspective: true,
   cadrer(o, b, ortho, persp, choisir) { const k = b.width / Math.max(1, b.height), d = o[9], recul = o[10] || 0; const plat = recul <= 1; const cam = plat ? ortho : persp; const loin = plat ? 80 : recul;
@@ -24,11 +25,13 @@ function bois(t) { const cle = 'bois' + t.join(); if (images.has(cle)) return im
     x.fillStyle = css(-0.5, 0.16); x.fillRect(0, r * H, L, 1.5); x.restore(); }
   const i = new THREE.CanvasTexture(c); i.wrapS = i.wrapT = THREE.RepeatWrapping; i.colorSpace = S; i.anisotropy = 8; images.set(cle, i); return i; }
 const uvBois = (x, y, z, fil) => (fil > 8 ? [y / 2, (x + z) / 0.5] : [(x * Math.cos(fil) + z * Math.sin(fil)) / 2, (z * Math.cos(fil) - x * Math.sin(fil) + y) / 0.5]);
-export function construire(g, p, maquette) {
+export function construire(g, p, maquette, jour = null) {
+  if (!maquette) { batirLaVisite(g, p, jour, { G, sol, bois, uvBois }); return; }
   const pose = (geom, mat, ombre = true, ordre = 0) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = ombre && maquette; m.receiveShadow = maquette; m.renderOrder = ordre; g.add(m); };
   const mur = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o }); const cl = maquette ? 0.12 : 0.05;
   pose(p.maillage && triangles(p.maillage, cl), mur({ side: THREE.DoubleSide })); pose(p.orientes && triangles(p.orientes, cl), mur({ shadowSide: THREE.DoubleSide }));
   pose(p.ecorche && triangles(p.ecorche, cl), mur({ shadowSide: THREE.DoubleSide, ...(p.facadesOuvertes ? { transparent: true, opacity: 0.18, depthWrite: false } : {}) }), true, p.facadesOuvertes ? 6 : 0);
+  pose(p.legers && triangles(p.legers, cl), mur({ side: THREE.DoubleSide }), false);
   const d = p.sols || []; for (let i = 0; i < d.length;) { const [m, sens, R, V, B, n] = d.slice(i, i + 6); i += 6; const pos = [], uv = [], nor = []; for (let k = 0; k < n * 3; k++) { const x = d[i + k * 3], y = d[i + k * 3 + 1], z = d[i + k * 3 + 2]; pos.push(x, y, z); nor.push(0, 1, 0); uv.push(sens === 0 ? x : z, sens === 0 ? z : x); } i += n * 9;
     pose(G(pos, nor, null, uv), new THREE.MeshLambertMaterial(m ? { map: sol(m, [R, V, B]), side: THREE.DoubleSide } : { color: rgb(R, V, B), side: THREE.DoubleSide }), false); }
   const q = p.meubles || []; for (let k = 0; k + 8 <= q.length;) { const [brut, R, V, B, ru, me, nS, nI] = q.slice(k, k + 8); k += 8; const c = brut % 100; const pos = [], nor = [], uv = [], col = []; for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); col.push(j, j, j); } k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
@@ -36,10 +39,10 @@ export function construire(g, p, maquette) {
     if (c === 3 || c === 6) { pose(geom, new THREE.MeshLambertMaterial({ color: rgb(R, V, B), transparent: true, opacity: c === 6 ? 0.25 : 0.5, side: THREE.DoubleSide, depthWrite: false }), false, 7); continue; }
     pose(geom, new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois([R, V, B]) } : { color: rgb(R, V, B) }), vertexColors: true, roughness: Math.max(0.35, ru), metalness: me * 0.4, side: c === 4 ? THREE.DoubleSide : THREE.FrontSide })); }
 }
-export function lumieres(scene, r, groupe, maquette, fond) {
+export function lumieres(scene, r, groupe, maquette, fond, cuit = false) {
   scene.children.filter((x) => x.isLight || x.userData.pose || x.userData.cible).forEach((x) => { if (x.shadow && x.shadow.map) x.shadow.map.dispose(); scene.remove(x); });
   r.shadowMap.enabled = maquette; r.shadowMap.type = THREE.PCFShadowMap; if (fond) scene.background = new THREE.Color(fond);
-  if (!maquette) { scene.add(new THREE.AmbientLight('#fff', 0.62 * pi)); const j = new THREE.DirectionalLight('#fff', 0.42 * pi); j.position.set(1, 2, 1); scene.add(j); return; }
+  if (!maquette) { lumieresDeLaVisite(scene, fond, cuit); return; }
   // Debout, même si la maquette est encore à plat sous le plan : comme `placerLesJours`.
   const [ky, py] = [groupe.scale.y, groupe.position.y]; groupe.scale.y = 1; groupe.position.y = 0; groupe.updateMatrixWorld(true);
   const B = new THREE.Box3().setFromObject(groupe); groupe.scale.y = ky; groupe.position.y = py; groupe.updateMatrixWorld(true); if (B.isEmpty()) return; const ctr = B.getCenter(new THREE.Vector3()), ray = B.getSize(new THREE.Vector3()).length() / 2;

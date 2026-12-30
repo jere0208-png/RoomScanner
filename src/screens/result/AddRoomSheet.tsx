@@ -113,16 +113,16 @@ export function AddRoomSheet({
     onChoose(lireMetres(l)!, lireMetres(pr)!, nom.trim());
   };
 
-  // Une phrase, deux lignes au plus : les champs disent déjà d'où part chaque cote.
+  // Une phrase, une ligne : les champs disent déjà d'où part chaque cote.
   const sousTitre = surMesure
     ? accolee
-      ? 'Contre le mur choisi. Cotes intérieures, de mur à mur.'
-      : 'Cotes intérieures, de mur à mur, en mètres.'
+      ? 'Contre le mur choisi. Cotes intérieures.'
+      : 'Cotes intérieures, de mur à mur.'
     : accolee
-      ? 'Contre le mur choisi. Ses cotes se règlent ensuite.'
+      ? 'Contre le mur choisi, à vos cotes.'
       : planVide
         ? 'Ses cotes se règlent ensuite.'
-        : 'À côté du plan. Pour l’accoler, touchez d’abord un mur.';
+        : 'Pour l’accoler, touchez un mur extérieur.';
 
   const champ = (
     label: string,

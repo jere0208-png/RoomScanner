@@ -336,7 +336,8 @@ function aplatDuMeuble(t: TestRenderer.ReactTestRenderer): Pt[] {
     .find((n) =>
       String(n.props.accessibilityLabel ?? '').startsWith('Autour du meuble '),
     )!;
-  const dessin = tolerante.parent!.findAllByType(Rect)[0];
+  // Le groupe : au-dessus de la cible et de l'enveloppe qui compte sa marge.
+  const dessin = tolerante.parent!.parent!.findAllByType(Rect)[0];
   const x = Number(dessin.props.x);
   const y = Number(dessin.props.y);
   const w = Number(dessin.props.width);

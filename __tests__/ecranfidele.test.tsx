@@ -76,6 +76,7 @@ import { Line } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
+import { aLEcran } from '../tools/epreuves/feuille';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 type Pt = { x: number; y: number };
@@ -279,13 +280,13 @@ class EcranFabric {
     return this.familles.get(inst)?.affiche.transform;
   }
 
-  /** La couche du geste : la seule vue dont la transformation porte une échelle. */
+  /** La couche du geste : la seule vue à porter une échelle et tout le dessin (un nom n'a que ses mots). */
   couche(): object {
     const t = this.arbre!;
     const c = t.root.findAll((n) => {
       if (n.type !== View || !n.instance) return false;
       const tr = aplatir(n.props as Attrs).transform;
-      return Array.isArray(tr) && tr.some((x) => 'scale' in (x as object));
+      return Array.isArray(tr) && tr.some((x) => 'scale' in (x as object)) && n.findAllByType(Line).length > 0;
     });
     if (c.length !== 1) throw new Error(`${c.length} couche(s) de geste`);
     return c[0].instance as object;
@@ -309,9 +310,10 @@ class EcranFabric {
     if (!this.familles.has(inst)) throw new Error('couche inconnue de l’écran');
     const tr = this.transformeAffichee(inst);
     const c = { x: LARGEUR / 2, y: HAUTEUR / 2 };
-    return traits.map((n) =>
-      transformer(tr, { x: Number(n.props.x1) + toile.x, y: Number(n.props.y1) + toile.y }, c),
-    );
+    return traits.map((n) => {
+      const p = aLEcran(n, { x: Number(n.props.x1), y: Number(n.props.y1) });
+      return transformer(tr, { x: p.x + toile.x, y: p.y + toile.y }, c);
+    });
   }
 }
 

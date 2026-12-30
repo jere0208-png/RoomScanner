@@ -336,3 +336,67 @@ Quatrième contrôle design (refusé, 2 bloquants et 3 gênants), corrigé le 30
 DESSINÉS (façades épaissies), pas sur l'épaisseur brute ; une étiquette de surface garde son centre dans sa pièce, préfère rester sur
 la maison, et tous les noms sans surface valent mieux qu'une pièce sans nom ; en 2D, un nom garde de l'air avec les meubles ; le bleu
 d'un bout de mur tombe pile sur le noir ; les rangées de « Décorer » vont jusqu'aux bords, la carte suivante dépasse toujours.
+
+Troisième contrôle de compréhension : ACCEPTÉ (30/12, version 1e082a1). Corrigé ensuite : depuis une cloison entre deux pièces, la feuille
+ne promet plus « contre le mur choisi » et dit de toucher un mur EXTÉRIEUR ; la recherche de l'accueil trouve la réalité augmentée ;
+« La scanner ou la choisir ». Reste, pour la livraison du catalogue : la pièce accolée part du début du mur, pas du bout touché.
+
+Cinquième contrôle design : ACCEPTÉ (30/12, version 1e082a1). Corrigé ensuite : sous-titres d'« Ajouter une pièce » sur une ligne ; nom de
+pièce ajusté à deux centimètres près ; chiffre écarté d'un trait plus court que lui. Reste : à 375, « Bureau » de l'exemple touche presque
+sa chaise ; à 375, clavier ouvert, « Gabarits / Ajouter » passent dessous (à vérifier).
+
+RETOURS DU PATRON SUR LA VERSION D'ESSAI (30/12). « Lors de l'inclinaison, l'intérieur perd son ombre » : une façade voilée n'écrit plus la
+profondeur, SceneKit la retirait aussi de la carte d'ombre. Un double des murs, sans couleur (`noeudDesOmbres`), porte désormais l'ombre à lui
+seul, le même sous tous les angles ; le ruban LED (bande et tube) n'en projette plus. « On voit le temps de chargement » : la maquette se monte
+sous le plan au repos (0,7 s, doigt levé), à plat, invisible ; « 3D » n'a plus qu'à la déplier (au banc : 119 ms avant le départ, contre 346),
+en 0,56 s au lieu de 0,72. Le mot « Glissez vers le haut » ne reste plus affiché de retour sur le plan.
+« La visite n'est pas aussi réaliste que la 3D » : en cours, à part.
+
+Patron, 30/12, 18 h 21 à 18 h 24. (1) « Message de sauvegarde sur l'accueil mal fait » : CORRIGÉ. Un `flex: 1` dans une pastille qui épouse son
+contenu pèse zéro sur l'iPhone : TOUS les messages du haut étaient sans texte depuis le 29/12 (966c96e, publié). Le banc compte désormais comme
+l'iPhone (`iphone.js`). (2) « Des textes touchent la barre du compteur », « le flash en gras même inactif » : CORRIGÉ. Apple écrit ses consignes de 40 à
+88 points sous la marge ; compteur sur une ligne au-dessus, nos messages dessous. (3) Vidéo : au lâcher d'un zoom du plan 2D, l'épaisseur et la
+clarté des traits sautent et les noms changent de place, 0,3 s après l'arrêt du doigt ; le mouvement, lui, tient 60 images par seconde. Confié à
+`specialiste-plan-2d`. (4) « Un agent spécialisé dans le scan lidar » : `specialiste-lidar`. (5) « Tous les défauts dont je t'ai parlé auraient dû être
+déjà trouvés par les agents, ils doivent s'améliorer » : `intendant`.
+
+30/12/2026, scan LiDAR (spécialiste). Corrigé, Swift compilé, À VOIR SUR IPHONE : session tombée (chaud, trop grand, suivi perdu) = relevé gardé et
+« Scan interrompu » ; passage raté en arrière-plan retenté à « Terminer » ; assemblage refusé = passage le plus complet + phrase au bilan ; caméra coupée
+après « Terminer » en pause ; écran gardé allumé ; « Il manque un mur » voit les pans de plus de 3,50 m (12 % → 64 % des oublis simulés, 0 fausse alerte
+sur 320) ; « Terminer » dégage la maquette d'Apple. Épreuve permanente : `justessescan`.
+Reste : cloison relevée d'un seul côté = 3 à 13 % de surface en trop (simulé), attend un vrai relevé de deux pièces mesuré au mètre ; « Scanner une autre
+pièce » repart d'un repère neuf, cause probable des assemblages refusés ; murs courbes et non rectangulaires ignorés ; porte du couloir 0,81 pour 0,83 m ;
+taille du mur manquant fausse de plus de 50 cm une fois sur dix.
+Les trois suivantes : épaisseur des cloisons lue dans le maillage ; même repère d'une pièce à l'autre ; scan gardé sur le disque à chaque pause.
+Visite (30/12) : vrai jour calculé une fois à l'ouverture (`RoomScanJour.m`, `RoomScanJourVisite.swift`). À voir sur iPhone ; carrelage peut-être trop sombre.
+
+Scan, relecture critique du même jour (contradicteur, drapeaux simulés 30 000 fois) : 9 points corrigés. Le grave : après un appel, le passage d'AVANT pouvait être
+remplacé par celui d'après, sans un mot. Aussi : « Terminer » puis verrouiller (la seconde chance attend le premier plan), pièce vide annoncée « Excellent », fausse
+alerte de perte, caméra derrière le panneau d'échec, écran jamais éteint, conseil impossible avant iOS 17, attente de 60 s au lieu de 20.
+Leçon : un drapeau qui parle d'« un passage » doit dire LEQUEL ; toute réécriture du scan passe par une simulation des enchaînements avant d'être livrée.
+Supposé, à voir sur iPhone : l'assemblage échoue en arrière-plan ; les données rendues avec une erreur suffisent à refaire le plan.
+
+INTENDANT, 30/12. Les six défauts trouvés par le patron sont devenus huit leçons (`lecons.md`, dix au plus). Contrôles neufs, essayés sur l'ancien code : `flexquipesezero`,
+`comme-iphone.js` (le moteur de mise en page de l'iPhone au banc), `controle-gestes.js` (film du geste, `--attente`), `cote-a-cote.js`, l'heure, l'encoche et la phrase d'Apple au banc.
+Frères : message du haut coupé (« Recoin fermé… », grands caractères) → CORRIGÉ (`AstuceHote`, le bouton passe dessous) ; coin de cloison tiré contre une façade, qui penche puis se
+redresse → confié au spécialiste du plan 2D. À corriger : textes coupés à 200 % (modèles de « Dessiner », « Meuble TV suspendu », « Scandinave », « Bord de mer », « Réalité augmentée » au
+bilan). À mesurer au repos : « Visiter », « Meubler », retour en 2D. L'ombre de la 3D n'a aucun contrôle automatique : captures 15, 15b, 15c à ouvrir par paires.
+Fautes du meneur : une version d'essai donnée avec deux verdicts sur cinq ; captures non refaites après les travaux 3D.
+
+30/12, plan 2D, le lâcher invisible (spécialiste). Relevé du patron (vidéo) : au lâcher d'un zoom, les traits changeaient de clarté et les noms sautaient. Cause : image
+agrandie sous les doigts, dessin à épaisseur fixe après. Le plan est maintenant une feuille qu'on agrandit d'un bloc (`feuilleDuPlan.ts`) : 66 traits sur 66 changeaient, aucun aujourd'hui.
+Calcul au lâcher (processeur bridé) : glisser 400 → 41 ms, pincer 365 → 88 ; sur 30 pièces 1290 → 67 et 1550 → 260.
+Coin tiré contre une façade : la cause annoncée (deux fonctions différentes) était fausse ; le dessin pendant le geste oubliait l'épaisseur de façade. Corrigé, pour quelques ms par image… à tort : trop lourd sur 30 pièces (82 ms par image sur GitHub, borne 80), à alléger avant livraison.
+Pourquoi personne ne l'avait vu : l'épreuve du pincer suivait la PLACE du plan, jamais l'épaisseur des traits ni les noms.
+Reste : iPhone réel ; allègement au-delà de ×3 à ×4 ; pincer en tournant sur gros plan (470 ms) ; à 375 le geste « meuble » de `controle-gestes.js` ne bouge rien.
+Au patron : seuil avant que le plan tourne en pinçant ; élan au glissé et recadrage animé ?
+
+30/12, texte plus grand. À 375 de large et 200 %, une vingtaine d'écrans coupaient ou cassaient leurs mots (« Reno/mmer », « Appare/nce », « 3,40 × 3,… », « Réalité augm… ») : corrigés.
+Règle : là où la place est comptée, le mot plafonne et se resserre ; ailleurs, il prend ses lignes ; quand un mot ne tient pas dans une vignette, deux larges par rangée au lieu de trois.
+La règle des bandeaux est écrite une fois, dans `StripBar` (`MOT_DE_PASTILLE`, `useLuDansLeBandeau`). Épreuve : `groscaracteres6`. Menu « 2 éléments ici » corrigé aussi ; le contrôle de design trouve
+de nouveau pièce, mur et meuble à 375 (« SdE »). Reste : le bas du bilan à 375 en 200 % (page à redessiner).
+
+iPhone simulé, 30/12 à 19 h 32 : l'ombre de la 3D tient dessus, tournée, inclinée et couchée ; la visite a son jour, son jardin et ses ombres. Le robot n'était pas allé dans la salle d'eau
+(le bouton se nomme « Aller dans : … ») : corrigé, carrelage encore à juger. À regarder : fines lignes verticales en pointillé sur des murs, au banc seulement jusqu'ici ; l'arrivée dans une
+pièce regarde la porte, pas la pièce (question « départ de la visite » en attente du patron).
+Une planche à 200 % montrée sans légende a fait croire au patron que tout était cassé : toute planche porte la taille d'écran, la taille du texte et le thème.

@@ -54,6 +54,21 @@ name: Plan d'exemple
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-15-vue-3d-tournee
+# Inclinée, deux fois : l'ombre des murs doit rester la même (façades voilées comprises).
+- swipe:
+    start: "50%,60%"
+    end: "50%,48%"
+    duration: 700
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-15b-vue-3d-inclinee
+- swipe:
+    start: "50%,60%"
+    end: "50%,42%"
+    duration: 700
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-15c-vue-3d-couchee
 - tapOn:
     text: "2D"
     optional: true

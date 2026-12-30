@@ -439,7 +439,7 @@ describe('ce qui suit le meuble tenu, sans l’écran', () => {
 
 describe('le plan lui-même', () => {
   for (const gros of [false, true]) {
-    it(`se déplace sans aucun rendu, et ne se redessine qu’une fois au lâcher${gros ? ' — gros plan' : ''}`, () => {
+    it(`se déplace sans aucun rendu, et ne redessine pas ses murs au lâcher${gros ? ' — gros plan' : ''}`, () => {
       const tree = monter(gros);
       const h = editeur(tree).findAllByType(View)[0].props;
       const m = doigt();
@@ -451,10 +451,10 @@ describe('le plan lui-même', () => {
         for (let i = 1; i <= N; i++) act(() => h.onResponderMove(m.bouger(212 + i * 2, 300 + i)));
       });
       expect(r.total).toBe(0);
-      const murs = useScanStore.getState().walls.length;
       const l = compter(() => act(() => h.onResponderRelease(m.lever())));
-      // Deux tracés par mur (le halo et le trait), une seule fois : un rendu.
-      expect(l.de('WallBody')).toBe(2 * murs);
+      // Un glissé pousse la feuille (voir `ui/feuilleDuPlan`) : au lâcher non
+      // plus, aucun mur n'est redessiné.
+      expect(l.de('WallBody')).toBe(0);
       expect(l.de('ResultScreen')).toBe(0);
     });
   }

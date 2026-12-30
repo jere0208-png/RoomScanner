@@ -189,7 +189,9 @@ export function rangerLesCotes(
     const r = (angle * Math.PI) / 180;
     // Le « haut » du texte à l'écran (l'axe y descend).
     const haut = { x: Math.sin(r), y: -Math.cos(r) };
-    const decale = fuite.x * haut.x + fuite.y * haut.y >= 0 ? 3.5 : -12.5;
+    // Plus court que son chiffre, un trait met ses petits obliques dessous : on s'en écarte.
+    const large = Math.hypot(lx, ly) < largeurDuChiffre(k.texte) + 9 ? 1.5 : 0;
+    const decale = fuite.x * haut.x + fuite.y * haut.y >= 0 ? 3.5 + large : -12.5 - large;
     return {
       a,
       b,
