@@ -66,6 +66,9 @@ function lire(): { tableau: TableauExistant | null; projete: boolean } {
   return vu;
 }
 
+// La feuille finit son animation avant que Jest ne démonte l'environnement (voir `relevetableau`).
+afterAll(() => new Promise((r) => setTimeout(r, 600)));
+
 describe('le tableau de référence', () => {
   it('sur le plan d’exemple, rien de constitué : celui que le plan appelle, avec ses disjoncteurs', () => {
     poserLExemple();

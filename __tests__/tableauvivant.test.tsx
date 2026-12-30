@@ -482,7 +482,8 @@ describe('le tableau existant, revu — huit circuits, le type AC, le défilemen
 
   it('la carte n’est plus un bouton : le défilement ne se dispute pas', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/screens/result/ExistantSheet.tsx'), 'utf8');
-    expect(src).toContain('<Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fermer le tableau" onPress={onClose} />');
+    // La coquille commune pose son voile à côté de la carte ; la feuille garde son propre défilement.
+    expect(src).toMatch(/<SheetShell[^>]*defile=\{false\}/);
     expect(src).not.toContain('<Pressable style={styles.carte}');
   });
 });

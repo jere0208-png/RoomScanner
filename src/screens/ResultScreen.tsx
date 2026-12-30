@@ -3082,8 +3082,8 @@ export function ResultScreen() {
     démontage.
 
     Le délai reste un délai : la bonne attente serait la fermeture EFFECTIVE
-    (`onClosed` de la coquille, comme le font les menus), mais les feuilles
-    d'où partent ces suites — le tableau existant, le tableau fini,
+    (`onClosed` de la coquille, comme le font les menus et le tableau
+    existant), mais les feuilles d'où partent ces suites — le tableau fini,
     « Décorer » — ne l'exposent pas encore.
   */
   const suitesEnAttente = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -8188,10 +8188,7 @@ export function ResultScreen() {
         onPlacer={poserLeTableau}
         onVoir={tableauDuPlan ? () => voirAuMur(tableauDuPlan) : undefined}
         pieces={rooms.map((r, i) => r.name || `Pièce ${i + 1}`)}
-        onVoirFini={() => {
-          setExistantOuvert(false);
-          ouvrirApres(() => setTableauFini(true));
-        }}
+        onVoirFini={() => setTableauFini(true)}
       />
 
       {/* ---------- Le tableau fini, en vrai ---------- */}
