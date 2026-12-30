@@ -1471,11 +1471,19 @@ export function checkElectrical(
   }
 
   // ------------------------------------------------------ vue d'ensemble
-  const principales =
-    logement?.principales ?? rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
+  const principalesIci = rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
+  const principales = logement?.principales ?? principalesIci;
   const rj45Total = logement?.rj45 ?? fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0);
   const rj45Min = Math.max(2, principales);
   if (principales > 0 && rj45Total < rj45Min) {
+    /*
+      CE QUI MANQUE À L'ÉTAGE SE POSE À L'ÉTAGE — « Normes auto » au rez-de-
+      chaussée mettait cinq RJ45 dans le séjour, dont quatre pour des chambres
+      du dessus, qui recevaient ensuite les leurs. Chaque pièce principale
+      réclame déjà la sienne chez elle : le bouton ne sert qu'à un niveau qui
+      les a toutes.
+    */
+    const ailleurs = principales > principalesIci;
     out.push({
       code: 'rj45',
       severity: 'alerte',
@@ -1484,11 +1492,12 @@ export function checkElectrical(
       } RJ45 sur ${rj45Min}`,
       regle:
         'Une prise de communication au minimum par pièce principale, et ' +
-        'jamais moins de deux dans le logement.',
+        'jamais moins de deux dans le logement.' +
+        (ailleurs ? ' Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.' : ''),
       // Sans pièce : le constat vaut pour le logement, et c'est ce qui le dit
       // une seule fois dans une maison à étages (`constatsDuLogement`). La
       // pose choisit la pièce elle-même.
-      fix: { type: 'poser', kind: 'rj45', label: 'Poser RJ45' },
+      ...(ailleurs ? {} : { fix: { type: 'poser' as const, kind: 'rj45' as const, label: 'Poser RJ45' } }),
     });
   }
   /**

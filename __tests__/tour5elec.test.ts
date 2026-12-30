@@ -11,7 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { catalogItem } from '../src/geometry/catalogue';
-import { socketsOf } from '../src/geometry/electrical';
+import { rjOf, socketsOf } from '../src/geometry/electrical';
 import { appartementExemple } from '../src/data/exemple';
 import { circuitsDesAppareils } from '../src/geometry/fichePiece';
 import { filtrerAuNiveau, roomParts } from '../src/geometry/floorplan';
@@ -333,5 +333,41 @@ describe('Une caméra n’éclaire pas, un détecteur de présence commande', ()
     expect([...eclairage()[0].ceilingIds!].sort()).toEqual([lampe, det].sort());
     normesAuto();
     expect(st().fixtures.some((f) => f.kind === 'inter')).toBe(false);
+  });
+});
+
+describe('Les prises RJ45, une par pièce et pas une de plus', () => {
+  const rj = (nom: string) => enPlace().filter((f) => f.piece === nom).reduce((n, f) => n + rjOf(f.kind), 0);
+  /** Un séjour en bas, deux chambres au-dessus, au même endroit. */
+  const maison = () => {
+    neuf();
+    porte(piece('Séjour', 0, 0, 7, 4), 's');
+    st().allerAuNiveau(1);
+    porte(piece('Chambre 1', 0, 0, 3.5, 4), 's');
+    porte(piece('Chambre 2', 3.5, 0, 7, 4), 's');
+  };
+
+  it.each([[[0, 1]], [[1, 0]]])('maison à étage, « Normes auto » dans l’ordre %s', (ordre) => {
+    maison();
+    for (const n of ordre) normesAuto(n);
+    expect([rj('Séjour'), rj('Chambre 1'), rj('Chambre 2')]).toEqual([1, 1, 1]);
+    expect(alertes()).toEqual([]);
+    expect(normesAuto(0) + normesAuto(1)).toBe(0);
+  });
+
+  it('un studio garde ses deux prises, et le bouton pour les poser', () => {
+    neuf();
+    porte(piece('Séjour', 0, 0, 5, 4), 's');
+    normesAuto();
+    expect(rj('Séjour')).toBe(2);
+  });
+
+  it('l’exemple a les siennes sous des plaques combinées : aucune à ajouter', () => {
+    neuf();
+    useScanStore.setState(appartementExemple() as never);
+    const total = () => st().fixtures.reduce((n, f) => n + rjOf(f.kind), 0);
+    const avant = total();
+    normesAuto();
+    expect(total()).toBe(avant);
   });
 });

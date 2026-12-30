@@ -29,6 +29,7 @@ import {
   FIXTURES,
   facePoint,
   faceX,
+  rjOf,
   socketsOf,
   wallFace,
   type Fixture,
@@ -428,7 +429,6 @@ export function poserAuxNormes(input: {
     const dedans = input.fixtures.filter(
       (f) => input.placement.get(f.id) === room.id,
     );
-    const compte = (k: FixtureKind) => dedans.filter((f) => f.kind === k).length;
     /*
       LES SOCLES, PAS LES PRISES SIMPLES — revue « Mehdi » : un séjour à
       12 socles sur 12 (en doubles et triples) recevait 4 prises de plus,
@@ -609,7 +609,9 @@ export function poserAuxNormes(input: {
       }
     }
 
-    const manqueRj = Math.max(0, besoin.rj45 - compte('rj45'));
+    // Comme au contrôle (`rjOf`) : la RJ45 d'une plaque « RJ45 + prise » compte,
+    // sinon l'exemple, déjà conforme, en recevait trois de trop.
+    const manqueRj = Math.max(0, besoin.rj45 - dedans.reduce((n, f) => n + rjOf(f.kind), 0));
     if (manqueRj > 0) {
       // Le rapport annonce ce qui a ÉTÉ posé, pas ce qui manquait : une
       // RJ45 sur deux trouvée, le texte disait quand même « 2 prises ».
