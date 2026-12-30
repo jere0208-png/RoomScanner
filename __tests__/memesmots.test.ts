@@ -90,7 +90,7 @@ describe('un nom coupé dit encore l’essentiel', () => {
   // MIS À JOUR (tour 5) : le menu les disait encore, « 35 élec. » ; il ne les dit plus non plus.
   it('ni l’en-tête du plan ni son menu n’écrivent « élec. »', () => {
     const ecran = sources.find((s) => s.f === 'screens/ResultScreen.tsx')!.code;
-    const chiffres = ecran.slice(ecran.indexOf('const chiffres = metrics'), ecran.indexOf('const detailDuPlan'));
+    const chiffres = ecran.slice(ecran.indexOf('const chiffres = '), ecran.indexOf('const detailDuPlan'));
     expect(chiffres).toContain("m.label !== 'élec.'");
     const menu = ecran.slice(ecran.indexOf('const detailDuPlan'), ecran.indexOf('const detailDuPlan') + 200);
     expect(menu).toContain("m.label !== 'élec.'");

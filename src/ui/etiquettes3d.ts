@@ -11,7 +11,7 @@ export interface Etiquette3D {
   y: number;
   w: number;
   h: number;
-  /** Le sol de la pièce, à l'écran. */
+  /** L'ouverture de la pièce, à l'écran : là où l'on voit dedans. */
   contour: { x: number; y: number }[];
 }
 
@@ -34,8 +34,26 @@ const dansLeContour = (x: number, y: number, c: { x: number; y: number }[]) => {
   return dedans;
 };
 
-export function rangerLesEtiquettes(etiquettes: Etiquette3D[]): { x: number; y: number }[] {
-  const out = etiquettes.map(({ x, y }) => ({ x, y }));
+export interface PlaceDEtiquette {
+  x: number;
+  y: number;
+  /** Le nom seul : la surface ne tenait pas. */
+  court: boolean;
+}
+
+type Boite = { x: number; y: number; w: number; h: number };
+
+/**
+ * `obstacles` : ce qu'aucune ne doit couvrir (les cotes). `hauteurDuNom` : la
+ * hauteur d'une étiquette réduite à son nom, essayée quand l'entière en
+ * couvrirait une autre ou sortirait de sa pièce ; `null` quand rien ne tient —
+ * maison très inclinée, deux étiquettes l'une sur l'autre ne disent plus rien.
+ */
+export function rangerLesEtiquettes(
+  etiquettes: Etiquette3D[],
+  obstacles: Boite[] = [],
+  hauteurDuNom = 0,
+): (PlaceDEtiquette | null)[] {
   const aire = (e: Etiquette3D) => {
     const xs = e.contour.map((p) => p.x);
     const ys = e.contour.map((p) => p.y);
@@ -43,32 +61,68 @@ export function rangerLesEtiquettes(etiquettes: Etiquette3D[]): { x: number; y: 
   };
   // Les petites pièces d'abord : elles ont le moins de choix.
   const ordre = etiquettes.map((_, i) => i).sort((p, q) => aire(etiquettes[p]) - aire(etiquettes[q]));
-  const posees: { x: number; y: number; w: number; h: number }[] = [];
-  for (const i of ordre) {
-    const e = etiquettes[i];
+  const posees: Boite[] = [];
+  const out: (PlaceDEtiquette | null)[] = etiquettes.map(() => null);
+
+  const chercher = (e: Etiquette3D, h: number) => {
+    // Seuls les obstacles à portée comptent.
+    const pres = obstacles.filter(
+      (p) => Math.abs(p.x - e.x) < PAS * RAYON + (e.w + p.w) / 2 + AIR && Math.abs(p.y - e.y) < PAS * RAYON + (h + p.h) / 2 + AIR,
+    );
     let mieux = Infinity;
+    let place = { x: e.x, y: e.y, couvre: false, sort: 0 };
     for (const [dx, dy] of DECALAGES) {
       const x = e.x + dx;
       const y = e.y + dy;
       let prix = 0;
+      let couvre = false;
+      let sort = 0;
       for (const p of posees) {
         const lx = (e.w + p.w) / 2 + AIR - Math.abs(x - p.x);
-        const ly = (e.h + p.h) / 2 + AIR - Math.abs(y - p.y);
-        if (lx > 0 && ly > 0) prix += 1 + (lx * ly) / (e.w * e.h);
+        const ly = (h + p.h) / 2 + AIR - Math.abs(y - p.y);
+        if (lx > 0 && ly > 0) {
+          prix += 1 + (lx * ly) / (e.w * h);
+          if (lx > AIR - 2 && ly > AIR - 2) couvre = true;
+        }
+      }
+      // Un chiffre caché se remarque plus qu'un coin qui dépasse de la pièce.
+      if (pres.some((p) => Math.abs(x - p.x) < (e.w + p.w) / 2 + AIR / 2 && Math.abs(y - p.y) < (h + p.h) / 2 + AIR / 2)) {
+        prix += 1.7;
+        couvre = true;
       }
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        if (!dansLeContour(x + sx * (e.w / 2 + AIR / 2), y + sy * (e.h / 2 + AIR / 2), e.contour)) prix += 0.4;
+        if (!dansLeContour(x + sx * (e.w / 2 + AIR / 2), y + sy * (h / 2 + AIR / 2), e.contour)) {
+          prix += 0.4;
+          sort++;
+        }
       }
       const libre = prix === 0;
       // Trop grande pour sa pièce, elle ne s'en éloigne pas pour gagner un coin.
       prix += Math.hypot(dx, dy) * 0.017;
       if (prix < mieux - 1e-6) {
         mieux = prix;
-        out[i] = { x, y };
+        place = { x, y, couvre, sort };
       }
       if (libre) break;
     }
-    posees.push({ ...out[i], w: e.w, h: e.h });
+    return place;
+  };
+
+  for (const i of ordre) {
+    const e = etiquettes[i];
+    let p = chercher(e, e.h);
+    let h = e.h;
+    // Une étiquette sans nom n’a rien à réduire.
+    if (hauteurDuNom > 0 && hauteurDuNom + 8 < e.h && (p.couvre || p.sort > 0)) {
+      const q = chercher(e, hauteurDuNom);
+      if ((p.couvre && !q.couvre) || (p.couvre === q.couvre && q.sort < p.sort)) {
+        p = q;
+        h = hauteurDuNom;
+      }
+    }
+    if (hauteurDuNom > 0 && p.couvre) continue;
+    out[i] = { x: p.x, y: p.y, court: h !== e.h };
+    posees.push({ x: p.x, y: p.y, w: e.w, h });
   }
   return out;
 }

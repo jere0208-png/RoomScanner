@@ -85,11 +85,14 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
 
 export function ChoixOuverture({
   visible,
+  surUnBout = false,
   onClose,
   onChoisir,
   actuel = null,
 }: {
   visible: boolean;
+  /** Un bout de mur est choisi : elle s'y pose, et non au milieu. */
+  surUnBout?: boolean;
   onClose: () => void;
   onChoisir: (modele: CleModele) => void;
   /** Le modèle de l'ouverture qu'on change ; absent quand on en pose une neuve. */
@@ -145,7 +148,7 @@ export function ChoixOuverture({
       entete={
         <EnTeteFenetre
           titre={changer ? 'Changer de modèle' : 'Ajouter sur ce mur'}
-          sousTitre={changer ? 'Ses cotes ne changent pas.' : 'Posé au milieu, puis réglé à vos mesures.'}
+          sousTitre={changer ? 'Ses cotes ne changent pas.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
           style={s.entete}
         />
       }

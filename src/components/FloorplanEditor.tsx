@@ -3032,11 +3032,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
       let place = !gene;
-      /** La part du cartouche posée sur des meubles. */
+      // Trois points d'air autour du dessin : à ras de la chaise, le halo du nom lui mangeait son trait.
+      const air = 3 / mapping.scale;
+      /** La part du cartouche posée sur des meubles, ou contre eux. */
       const couvert = (cand: Pt, lw: number, lh: number) =>
         meublesPoses.reduce((s, o) => {
-          const lx = Math.min(cand.x + lw / 2, o.x + o.rx) - Math.max(cand.x - lw / 2, o.x - o.rx);
-          const lz = Math.min(cand.z + lh / 2, o.z + o.rz) - Math.max(cand.z - lh / 2, o.z - o.rz);
+          const lx = Math.min(cand.x + lw / 2, o.x + o.rx + air) - Math.max(cand.x - lw / 2, o.x - o.rx - air);
+          const lz = Math.min(cand.z + lh / 2, o.z + o.rz + air) - Math.max(cand.z - lh / 2, o.z - o.rz - air);
           return s + (lx > 0 && lz > 0 ? (lx * lz) / (lw * lh) : 0);
         }, 0);
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
@@ -9053,7 +9055,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: c.surface,
+    backgroundColor: estSombre(c) ? SURFACE_BOUTON_SOMBRE : c.surface,
+    borderWidth: estSombre(c) ? 1 : 0,
+    borderColor: c.lineStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadowCard,

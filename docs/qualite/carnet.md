@@ -313,5 +313,13 @@ meubles du plan électrique. Écarté : grossir RJ45, LV, PL (le patron veut que
 Second contrôle design (refusé, 8 bloquants corrigés, gardés par `controle3012`) : la rangée des gestes va par pages (`pagesDeGestes`) pour
 qu'aucun ne soit coupé sous la flèche ; étiquettes de la maquette rangées dans leur pièce (`etiquettes3d`) ; cotes
 de la vue du dessus au faîte des murs ; ronds du mur choisi jamais sur un nom ; nom de pièce qui s'écarte d'un meuble au
-centimètre. Reste : ombre du bouton Retour coupée par le fond du titre ;
+centimètre. Reste :
 pastille « D'origine » des murs légèrement bleutée.
+
+Troisième contrôle design (refusé, 3 bloquants sur les cotes 3D) et contrôle de compréhension (refusé, 2 bloquants), corrigés le 30/12 :
+les cotes de la maquette cherchent leur place À L'ÉCRAN (`ui/cotesEcran` : hors de la maison, sans se croiser, sinon rien ;
+éprouvé sous 36 angles et deux largeurs) ; les étiquettes de surface les évitent, se réduisent au nom, puis se taisent ;
+une pièce accolée à une façade relevée ne la met plus de biais (`tenirLesFaces`, `faceTenue`) ; une ouverture se pose sur le
+bout de mur touché et reste seule choisie ; l'en-tête nomme la pièce isolée en 3D. Gardé par `cotesecran` et `compris3012`.
+Reste : « Cette pièce | Tout le logement » côte à côte dans Décorer ; « Porte » qui cache la fenêtre (voir le catalogue) ;
+mots de métier hors électricité (retour, allège, retombée) ; 1,41 m sur le plan contre 1,48 m dans la carte d'un bout de mur.

@@ -59,6 +59,7 @@ import { castToWall, planFrameAngle, segLength } from '../src/geometry/floorplan
 
 import type { CeilingFixture } from '../src/geometry/ceiling';
 import { Presse } from '../src/components/Presse';
+import { ChoixOuverture } from '../src/components/ChoixOuverture';
 
 /** Un bouton de l'app : `TouchableOpacity`, ou `Presse` (pastilles, ronds d'en-tête). */
 const estUneTouche = (n: { type: unknown }) => n.type === TouchableOpacity || n.type === Presse;
@@ -1247,7 +1248,7 @@ describe('les feuilles de l’écran des résultats', () => {
     // Le menu regroupé (revue des « découvreurs ») : « Ajouter une pièce »,
     // puis la façon.
     actionDuMenu(tree, 'Ajouter une pièce');
-    actionDuMenu(tree, 'Dessiner une pièce à la main');
+    actionDuMenu(tree, 'Choisir une pièce toute faite');
     // Les gabarits sont la...
     expect(textes(tree)).toContain('WC');
     // ...et le calque qui attendait un glissement n'y est plus.
@@ -1269,7 +1270,7 @@ describe('les feuilles de l’écran des résultats', () => {
     const avant = useScanStore.getState().rooms.length;
     act(() => bouton(tree, 'Options du plan')!.props.onPress());
     actionDuMenu(tree, 'Ajouter une pièce');
-    actionDuMenu(tree, 'Dessiner une pièce à la main');
+    actionDuMenu(tree, 'Choisir une pièce toute faite');
     const wc = tree.root
       .findAll(
         (n) =>
@@ -2230,3 +2231,37 @@ describe('la pastille qui referme un trou', () => {
   });
 });
 
+describe('une ouverture qu’on vient de poser', () => {
+  it('est choisie, et elle seule : la croix rouge ne vise plus le mur', () => {
+    const tree = monter();
+    const plan = () => tree.root.findByType(FloorplanEditor).props;
+    if (!plan().editable) act(() => tree.root.findAll((n) => estUneTouche(n) && n.props.accessibilityLabel === 'Édition')[0].props.onPress());
+    const mur = [...SNAPSHOT_WALLS].sort((p, q) => segLength(q) - segLength(p)).find((w) => {
+      const id = useScanStore.getState().addOpening(w.id, 'window');
+      if (id) act(() => useScanStore.getState().undo());
+      return !!id;
+    })!;
+    act(() => plan().onSelectWall(mur.id));
+    expect(plan().selectedWallId).toBe(mur.id);
+    act(() => tree.root.findAll((n) => estUneTouche(n) && n.props.accessibilityLabel === 'Porte ou fenêtre')[0].props.onPress());
+    const avant = new Set(useScanStore.getState().openings.map((o) => o.id));
+    const choix = tree.root.findAllByType(ChoixOuverture).find((n) => n.props.visible)!;
+    act(() => choix.props.onChoisir('window'));
+    const neuve = useScanStore.getState().openings.find((o) => !avant.has(o.id))!;
+    expect(plan().selectedOpeningId).toBe(neuve.id);
+    expect(plan().selectedWallId).toBeNull();
+    // Le bout de mur se redessine autour d'elle : elle reste choisie.
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.2 }));
+    act(() => plan().onPierChange(null));
+  });
+
+  it('demandée sur un bout de mur, elle reste choisie quand ce bout se redessine', () => {
+    const tree = monter();
+    const plan = () => tree.root.findByType(FloorplanEditor).props;
+    const mur = SNAPSHOT_WALLS[0];
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.5 }));
+    act(() => plan().onSelectOpening(SNAPSHOT_OPENINGS[0].id));
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.2 }));
+    expect(plan().selectedOpeningId).toBe(SNAPSHOT_OPENINGS[0].id);
+  });
+});

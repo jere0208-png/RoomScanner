@@ -7,8 +7,6 @@ import { light } from '../src/theme';
 import { RangeeDActions } from '../src/components/StripBar';
 import { pagesDeGestes } from '../src/ui/pagesDeGestes';
 import { sansLaPiece } from '../src/components/DiagnosticSheet';
-import { cotesExterieures } from '../src/geometry/cotes3d';
-import type { WallSeg } from '../src/geometry/floorplan';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -72,20 +70,5 @@ describe('le contrôle ne répète pas la pièce sous son nom', () => {
     expect(sansLaPiece('Séjour : 14 socles, soit 2 circuits', 'Séjour')).toBe('14 socles, soit 2 circuits');
     expect(sansLaPiece('Séjour : prise manquante', 'Séjour')).toBe('Prise manquante');
     expect(sansLaPiece('Le plan est ouvert', 'Séjour')).toBe('Le plan est ouvert');
-  });
-});
-
-describe('les cotes de la maquette vue du dessus', () => {
-  const mur = (id: string, ax: number, az: number, bx: number, bz: number) =>
-    ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25 }) as unknown as WallSeg;
-  const murs = [mur('n', 0, 0, 4, 0), mur('e', 4, 0, 4, 3), mur('s', 4, 3, 0, 3), mur('o', 0, 3, 0, 0)];
-  const pieces = [{ surface: { pts: murs.map((m) => m.a) } }] as never;
-  const hauteurs = (dessus: boolean) =>
-    cotesExterieures(murs, pieces, { x: 0, z: 1 }, undefined, 'gauche', dessus)
-      .filter((k) => k.genre === 'longueur')
-      .map((k) => k.a.y);
-  it('toutes au faîte : aucune ne glisse sous le noir des murs', () => {
-    expect(new Set(hauteurs(true))).toEqual(new Set([2.5]));
-    expect(hauteurs(false)).toContain(0);
   });
 });

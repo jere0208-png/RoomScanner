@@ -66,7 +66,7 @@ describe('le menu du plan', () => {
     // « Jeter », « Activer », « Annuler » sont des boutons d'alerte, pas des
     // entrées ; les deux lignes de la feuille « Ajouter une pièce » n'ont pas
     // de section (deux choix, un seul bloc).
-    const HORS = ['Jeter', 'Activer', 'Annuler', 'Scanner une autre pièce', 'Dessiner une pièce à la main'];
+    const HORS = ['Jeter', 'Activer', 'Annuler', 'Scanner une autre pièce', 'Choisir une pièce toute faite'];
     const labels = [...bloc.matchAll(/^\s*label: '([^']+)'/gm)].map((m) => m[1]).filter((l) => !HORS.includes(l));
     expect(labels.length).toBeGreaterThanOrEqual(13);
     expect(entrees.map((e) => e.label).sort()).toEqual([...labels].sort());

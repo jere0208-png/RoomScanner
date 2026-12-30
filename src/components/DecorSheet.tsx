@@ -519,8 +519,15 @@ export function DecorSheet({
               )}
             </Pressable>
             {/* Un mot seul se resserre : agrandi, « D'origine » se coupait en « D'origin / e ». */}
+            {/* Toucher le nom choisit aussi ; il est déjà annoncé par le rond. */}
             <Text
               style={[s.teinteNom, on && s.teinteNomPrise]}
+              suppressHighlighting
+              accessible={false}
+              onPress={() => {
+                haptic('leger');
+                choisir(p.cle);
+              }}
               numberOfLines={p.nom.includes(' ') ? 2 : 1}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
@@ -568,7 +575,16 @@ export function DecorSheet({
               )}
             </View>
           </Pressable>
-          <Text style={[s.teinteNom, autre.actif && s.teinteNomPrise]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text
+            style={[s.teinteNom, autre.actif && s.teinteNomPrise]}
+            numberOfLines={2}
+            maxFontSizeMultiplier={PLAFOND_BARRE}
+            suppressHighlighting
+            accessible={false}
+            onPress={() => {
+              haptic('leger');
+              autre.ouvrir();
+            }}>
             {autre.actif ? autre.hex.toUpperCase() : 'Autre…'}
           </Text>
         </View>
