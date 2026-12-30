@@ -74,7 +74,7 @@ async function ouvrir(o = {}) {
     async ecrire(nom, texte) { const l = await cible(nom); await l.fill(texte); await attendre(400); },
     /** L'écran en mots : `B` = bouton, avec sa place [x,y,l,h]. */
     lire: () => p.evaluate(() => { const vus = []; const W = innerWidth, HH = innerHeight;
-      const visible = (e, r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < HH && r.right > 0 && r.left < W && getComputedStyle(e).visibility !== 'hidden';
+      const visible = (e, r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < HH && r.right > 0 && r.left < W && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[data-apple]');
       const place = (r) => `[${[r.x, r.y, r.width, r.height].map(Math.round)}]`;
       document.querySelectorAll('#app *, body > div *').forEach((e) => { const r = e.getBoundingClientRect(); if (!visible(e, r)) return;
         const role = e.getAttribute('role'), lab = e.getAttribute('aria-label'); const propre = [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('').trim();

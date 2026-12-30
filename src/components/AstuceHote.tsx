@@ -29,7 +29,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import {
+  radius,
+  shadowCard,
+  themedStyles,
+  useTheme,
+  type Palette,
+} from '../theme';
 import { SOLAIRES } from '../ui/solaires';
 import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
@@ -64,15 +70,40 @@ export const GLISSE_ASTUCE = 220;
  */
 export const ECHO_ASTUCE = 560;
 
+/**
+ * LE TEXTE PLUS GRAND EST SUIVI JUSQU'À 1,3 — au-delà, la pastille couvrirait
+ * la moitié du plan et ses mots se coupaient au milieu.
+ */
+const PLAFOND_ASTUCE = 1.3;
+
+/**
+ * LE BOUTON PASSE DESSOUS QUAND LE TEXTE N'A PLUS SA PLACE. À côté d'un long
+ * bouton, « Recoin fermé sans porte : compté comme une gaine » n'avait plus que
+ * 90 points et se coupait. Deux lignes au plus à côté du bouton ; au-delà, le
+ * texte prend toute la largeur. Largeurs moyennes d'un caractère : 7 et 7,6.
+ */
+export function boutonDessous(
+  texte: string,
+  bouton: string,
+  largeur: number,
+  echelle: number,
+): boolean {
+  const e = Math.min(PLAFOND_ASTUCE, Math.max(1, echelle));
+  // Marges, icône, croix et les trois écarts ; puis le bouton et ses bords.
+  const reste = largeur - 21 - 17 - 34 - 30 - (bouton.length * 7.6 * e + 26);
+  const mot = Math.max(...texte.split(/\s+/).map(m => m.length)) * 7 * e;
+  return reste < mot || (texte.length * 7 * e) / reste > 2;
+}
+
 export function AstuceHote() {
-  const courante = useAstuce((s) => s.courante);
-  const fermer = useAstuce((s) => s.fermer);
+  const courante = useAstuce(s => s.courante);
+  const fermer = useAstuce(s => s.fermer);
   const c = useTheme();
   const styles = getStyles(c);
   const marges = useSafeAreaInsets();
-  const ancreHaute = useAstuce((s) => s.ancreHaute);
+  const ancreHaute = useAstuce(s => s.ancreHaute);
   const immobile = useReduceMotion();
-  const { width: largeurEcran } = useWindowDimensions();
+  const { width: largeurEcran, fontScale } = useWindowDimensions();
   const largeurMax = Math.min(460, largeurEcran - 2 * MARGE);
   /*
     LA FILE ATTEND QUE LE BILAN SE REFERME. Le bilan du relevé est une
@@ -82,10 +113,10 @@ export function AstuceHote() {
     son temps qu'une fois la carte fermée. La carte ne vit que sur l'écran
     du plan : ailleurs, un bilan resté en mémoire ne retient rien.
   */
-  const bilanEnMemoire = useBilanStore((s) => s.bilan !== null);
-  const surLePlan = useScanStore((s) => s.screen === 'result');
+  const bilanEnMemoire = useBilanStore(s => s.bilan !== null);
+  const surLePlan = useScanStore(s => s.screen === 'result');
   // Même attente sous un doigt qui trace : la pastille se posait sur sa loupe.
-  const retenue = useAstuce((e) => e.retenue);
+  const retenue = useAstuce(e => e.retenue);
   const enAttente = (bilanEnMemoire && surLePlan) || retenue;
   const vie = useRef(new Animated.Value(0)).current;
   const echo = useRef(new Animated.Value(1)).current;
@@ -139,6 +170,9 @@ export function AstuceHote() {
 
   if (!courante || enAttente) return null;
   const fete = !!courante.fete;
+  const dessous =
+    !!courante.action &&
+    boutonDessous(courante.texte, courante.action.label, largeurMax, fontScale);
   const dessin = courante.icone ?? (fete ? 'etoile' : 'baguette');
   /*
     EN HAUT, PARTOUT. Le patron l'avait demandé pour le plan, où elle couvrait
@@ -150,13 +184,53 @@ export function AstuceHote() {
     haut. Le plan déclare le bas de sa rangée « Visiter ·
     2D » (voir `ancrer`) ; ailleurs, c'est le bas de l'en-tête commun.
   */
-  const haut = ancreHaute !== null ? ancreHaute + 8 : marges.top + SOUS_L_EN_TETE;
+  const haut =
+    ancreHaute !== null ? ancreHaute + 8 : marges.top + SOUS_L_EN_TETE;
+  const bouton = courante.action ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={courante.action.label}
+      hitSlop={10}
+      style={({ pressed }) => [
+        styles.action,
+        fete && styles.actionFete,
+        pressed && styles.actionPressee,
+      ]}
+      onPress={() => {
+        courante.action?.faire();
+        fermer();
+      }}
+    >
+      <Text
+        maxFontSizeMultiplier={PLAFOND_ASTUCE}
+        style={[styles.actionTexte, fete && styles.actionTexteFete]}
+      >
+        {courante.action.label}
+      </Text>
+    </Pressable>
+  ) : null;
   /** Une onde : elle part du contour, s'élargit et s'éteint. */
   const onde = (debut: number, ampleur: number, opacite: number) => ({
-    opacity: echo.interpolate({ inputRange: [debut, debut + 0.05, 1], outputRange: [0, opacite, 0], extrapolate: 'clamp' }),
+    opacity: echo.interpolate({
+      inputRange: [debut, debut + 0.05, 1],
+      outputRange: [0, opacite, 0],
+      extrapolate: 'clamp',
+    }),
     transform: [
-      { scaleX: echo.interpolate({ inputRange: [debut, 1], outputRange: [1, 1 + ampleur * 0.45], extrapolate: 'clamp' }) },
-      { scaleY: echo.interpolate({ inputRange: [debut, 1], outputRange: [1, 1 + ampleur], extrapolate: 'clamp' }) },
+      {
+        scaleX: echo.interpolate({
+          inputRange: [debut, 1],
+          outputRange: [1, 1 + ampleur * 0.45],
+          extrapolate: 'clamp',
+        }),
+      },
+      {
+        scaleY: echo.interpolate({
+          inputRange: [debut, 1],
+          outputRange: [1, 1 + ampleur],
+          extrapolate: 'clamp',
+        }),
+      },
     ],
   });
   return (
@@ -177,61 +251,78 @@ export function AstuceHote() {
             },
             // Le petit rebond de l'entrée, qui accompagne l'écho.
             {
-              scale: echo.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.9, 1.03, 1] }),
+              scale: echo.interpolate({
+                inputRange: [0, 0.35, 1],
+                outputRange: [0.9, 1.03, 1],
+              }),
             },
           ],
         },
-      ]}>
+      ]}
+    >
       <View pointerEvents="box-none">
-      {!immobile && (
-        <>
-          <Animated.View pointerEvents="none" style={[styles.onde, onde(0, 0.9, 0.55)]} />
-          <Animated.View pointerEvents="none" style={[styles.onde, onde(0.22, 0.65, 0.4)]} />
-        </>
-      )}
-      {/*
+        {!immobile && (
+          <>
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.onde,
+                dessous && styles.piluleHaute,
+                onde(0, 0.9, 0.55),
+              ]}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.onde,
+                dessous && styles.piluleHaute,
+                onde(0.22, 0.65, 0.4),
+              ]}
+            />
+          </>
+        )}
+        {/*
         LA PASTILLE AUSSI EST TRAVERSANTE. Seule la bande invisible autour
         l'était : posée sur « Terminer », la pastille gardait l'appui trois
         secondes. `box-none` lui retire le sien, et l'icône et le mot sont
         réunis sous un `none` — sans lui, c'est le texte qui le prendrait.
       */}
-      <View pointerEvents="box-none" style={[styles.pilule, { maxWidth: largeurMax }, fete && styles.pilulefete]}>
-        <View pointerEvents="none" style={styles.message}>
-          <Svg width={17} height={17} viewBox="0 0 24 24">
-            <Path
-              d={SOLAIRES[dessin] ?? SOLAIRES.etoile}
-              fill={fete ? '#FFFFFF' : c.blue}
-              fillRule="evenodd"
-            />
-          </Svg>
-          <Text
-            style={[styles.texte, fete && styles.texteFete]}
-            numberOfLines={3}>
-            {courante.texte}
-          </Text>
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.pilule,
+            dessous && styles.piluleHaute,
+            { maxWidth: largeurMax },
+            fete && styles.pilulefete,
+          ]}
+        >
+          <View pointerEvents="box-none" style={styles.rangee}>
+            <View pointerEvents="none" style={styles.message}>
+              <Svg width={17} height={17} viewBox="0 0 24 24">
+                <Path
+                  d={SOLAIRES[dessin] ?? SOLAIRES.etoile}
+                  fill={fete ? '#FFFFFF' : c.blue}
+                  fillRule="evenodd"
+                />
+              </Svg>
+              <Text
+                style={[styles.texte, fete && styles.texteFete]}
+                maxFontSizeMultiplier={PLAFOND_ASTUCE}
+                numberOfLines={4}
+              >
+                {courante.texte}
+              </Text>
+            </View>
+            {dessous ? null : bouton}
+            {/* La croix prend le doigt : pour qui a déjà lu. */}
+            <CroixFermer nom="Fermer l’astuce" onFermer={fermer} />
+          </View>
+          {dessous ? (
+            <View pointerEvents="box-none" style={styles.dessous}>
+              {bouton}
+            </View>
+          ) : null}
         </View>
-        {courante.action ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={courante.action.label}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.action,
-              fete && styles.actionFete,
-              pressed && styles.actionPressee,
-            ]}
-            onPress={() => {
-              courante.action?.faire();
-              fermer();
-            }}>
-            <Text style={[styles.actionTexte, fete && styles.actionTexteFete]}>
-              {courante.action.label}
-            </Text>
-          </Pressable>
-        ) : null}
-        {/* La croix prend le doigt : pour qui a déjà lu. */}
-        <CroixFermer nom="Fermer l’astuce" onFermer={fermer} />
-      </View>
       </View>
     </Animated.View>
   );
@@ -257,9 +348,6 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.blue,
     },
     pilule: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
       paddingVertical: 6,
       paddingLeft: 15,
       paddingRight: 6,
@@ -269,6 +357,10 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.line,
       ...shadowCard,
     },
+    // Le bouton dessous : sous le texte, aligné sur lui, l'arrondi d'une carte.
+    piluleHaute: { borderRadius: radius.lg, paddingVertical: 10 },
+    dessous: { flexDirection: 'row', paddingLeft: 27, paddingTop: 8 },
+    rangee: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     /* La fête prend la couleur de la maison : on ne félicite pas en gris. */
     pilulefete: { backgroundColor: c.blue, borderColor: c.blue },
     /*
@@ -276,7 +368,12 @@ const getStyles = themedStyles((c: Palette) =>
       contenu ; un `flex: 1` y pèse zéro sur l'iPhone, et le texte disparaissait
       (relevé du patron, 30/12/2026 : « message de sauvegarde mal fait »).
     */
-    message: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    message: {
+      flexShrink: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
     texte: { flexShrink: 1, color: c.ink, fontSize: 13.5, lineHeight: 18 },
     texteFete: { color: '#FFFFFF' },
     action: {

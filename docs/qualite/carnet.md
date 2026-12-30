@@ -375,3 +375,10 @@ remplacé par celui d'après, sans un mot. Aussi : « Terminer » puis verrouill
 alerte de perte, caméra derrière le panneau d'échec, écran jamais éteint, conseil impossible avant iOS 17, attente de 60 s au lieu de 20.
 Leçon : un drapeau qui parle d'« un passage » doit dire LEQUEL ; toute réécriture du scan passe par une simulation des enchaînements avant d'être livrée.
 Supposé, à voir sur iPhone : l'assemblage échoue en arrière-plan ; les données rendues avec une erreur suffisent à refaire le plan.
+
+INTENDANT, 30/12. Les six défauts trouvés par le patron sont devenus huit leçons (`lecons.md`, dix au plus). Contrôles neufs, essayés sur l'ancien code : `flexquipesezero`,
+`comme-iphone.js` (le moteur de mise en page de l'iPhone au banc), `controle-gestes.js` (film du geste, `--attente`), `cote-a-cote.js`, l'heure, l'encoche et la phrase d'Apple au banc.
+Frères : message du haut coupé (« Recoin fermé… », grands caractères) → CORRIGÉ (`AstuceHote`, le bouton passe dessous) ; coin de cloison tiré contre une façade, qui penche puis se
+redresse → confié au spécialiste du plan 2D. À corriger : textes coupés à 200 % (modèles de « Dessiner », « Meuble TV suspendu », « Scandinave », « Bord de mer », « Réalité augmentée » au
+bilan). À mesurer au repos : « Visiter », « Meubler », retour en 2D. L'ombre de la 3D n'a aucun contrôle automatique : captures 15, 15b, 15c à ouvrir par paires.
+Fautes du meneur : une version d'essai donnée avec deux verdicts sur cinq ; captures non refaites après les travaux 3D.

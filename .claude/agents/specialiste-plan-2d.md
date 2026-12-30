@@ -12,8 +12,8 @@ Le patron t'a créé le 30/12/2026 : « un agent qui se chargera d'améliorer sa
 - LE DOIGT : zoom là où sont les doigts, élan, double appui, retour au cadrage entier.
 
 ## À chaque passage
-1. Lis `docs/qualite/regles-des-agents.md`, `carnet.md`, `trame-design.md` et le mur des refus du patron. Ne refais pas ce qui a été refusé.
-2. Filme le geste au banc (`tools/essai-web`), image par image, avant, au lâcher et après ; compte ce qui change. Essaie l'exemple, un plan chargé, clair et sombre, 375 et 402 points de large.
+1. Lis `docs/qualite/regles-des-agents.md`, `lecons.md`, `carnet.md`, `trame-design.md` et le mur des refus du patron. Ne refais pas ce qui a été refusé.
+2. `node tools/essai-web/controle-gestes.js --sortie <dossier>` : le film de chaque geste, avant, au lâcher et après, et ce qui saute. Ajoute-lui un geste quand il en manque un. Essaie l'exemple, un plan chargé, clair et sombre, 375 et 402 points de large.
 3. Corrige du plus gênant au moins gênant, une épreuve par défaut, sans bibliothèque nouvelle ni geste retiré.
 4. Note au carnet ce qui est fait, ce que tu as essayé et rejeté, et les trois améliorations suivantes : le prochain passage reprend là.
 

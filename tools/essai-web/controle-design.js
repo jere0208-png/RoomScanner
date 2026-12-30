@@ -20,14 +20,15 @@ function mesurer() {
   const bouton = (e) => ['button', 'switch', 'tab'].includes(e.getAttribute('role')) || e.tagName === 'BUTTON' || e.tagName === 'INPUT';
   const dansLEcran = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;
   // Ce qui est couvert (la page sous une fenêtre) ou coupé par un défilement ne se juge pas.
-  const enHaut = (e, r) => { const v = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.x + r.width / 2)), Math.min(H - 1, Math.max(0, r.y + r.height / 2))); return !!v && (v === e || e.contains(v) || v.contains(e)); };
+  // Un texte qui laisse passer le doigt (compteur du scan, messages) est invisible à cette question : on le rend touchable le temps de la poser.
+  const enHaut = (e, r) => { const passe = getComputedStyle(e).pointerEvents === 'none', avant = e.style.pointerEvents; if (passe) e.style.pointerEvents = 'auto'; const v = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.x + r.width / 2)), Math.min(H - 1, Math.max(0, r.y + r.height / 2))); if (passe) e.style.pointerEvents = avant; return !!v && (v === e || e.contains(v) || v.contains(e)); };
   const rogne = (e, r) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/hidden|auto|scroll/.test(s.overflowX + s.overflowY)) { const q = p.getBoundingClientRect(); if (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 1 || r.bottom > q.bottom + 1) return true; } } return false; };
   const opaque = (e) => { for (let p = e; p; p = p.parentElement) if (+getComputedStyle(p).opacity < 0.1) return false; return true; };
   // Un bouton sans fond se voit par son mot ou son icône, pas par sa zone de toucher.
   const peint = (e) => { const s = getComputedStyle(e); return !/, 0\)$|transparent/.test(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0; };
   const vu = (e, r) => { if (e.tagName === 'INPUT' || peint(e)) return r; const q = []; for (const d of e.querySelectorAll('*')) { if (d.closest('svg') && d.tagName !== 'svg') continue; if (d.tagName === 'svg' || peint(d)) q.push(d.getBoundingClientRect()); else for (const c of d.childNodes) if (c.nodeType === 3) { const g = document.createRange(); g.selectNode(c); q.push(g.getBoundingClientRect()); } }
     if (!q.length) return r; const o = { left: Math.max(r.left, Math.min(...q.map((x) => x.left))), right: Math.min(r.right, Math.max(...q.map((x) => x.right))), top: Math.max(r.top, Math.min(...q.map((x) => x.top))), bottom: Math.min(r.bottom, Math.max(...q.map((x) => x.bottom))) }; return { ...o, width: o.right - o.left, height: o.bottom - o.top }; };
-  const tous = [...document.querySelectorAll('#app *, body > div *')].filter((e) => !e.closest('svg'));
+  const tous = [...document.querySelectorAll('#app *, body > div *')].filter((e) => !e.closest('svg') && !e.closest('[data-apple]'));
   const B = [], T = [];
   for (const e of tous) {
     const r = e.getBoundingClientRect(); if (!dansLEcran(r) || !opaque(e)) continue;
@@ -60,6 +61,10 @@ function mesurer() {
     const g = ecart(t.r, b.r), seuil = g.x > g.y ? 10 : 4, k = Math.max(g.x, g.y);
     if (k < seuil) fautes.push([k < 0 ? 'texte sous un bouton' : 'texte collé à un bouton', `« ${t.n} » et « ${b.n} » : ${pt(k)} pt`]);
   }
+  // CE QU'APPLE DESSINE : l'heure, l'encoche, la barre du bas, la phrase du scan. Rien de nous dessus, ni contre.
+  const peinte = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { const q = p.getBoundingClientRect(); if (q.width > W * 0.9 && q.height > H * 0.3) break; if (peint(p)) return q; } return null; };
+  for (const a of document.querySelectorAll('[data-apple]')) { const p = a.getBoundingClientRect(); if (!p.width) continue;
+    for (const c of [...B, ...T]) { const q = B.includes(c) ? c.r : peinte(c.e) || c.r, g = ecart(p, q), k = Math.max(g.x, g.y); if (k < 3) fautes.push([k < 0 ? 'couvre ce qu’Apple écrit' : 'collé à ce qu’Apple écrit', `« ${c.n} » et ${a.dataset.apple} : ${pt(k)} pt`]); } }
   const poignees = [...document.querySelectorAll('[data-testid="poignee-feuille"] > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.width < 60);
   for (const p of poignees) for (const c of [...B, ...T]) { const g = ecart(p, c.r), k = Math.max(g.x, g.y); if (k < 8) fautes.push(['collé à la barre de la fenêtre', `« ${c.n} » : ${pt(k)} pt`]); }
   for (const b of B) {
@@ -82,6 +87,13 @@ function mesurer() {
   return [...new Set(fautes.map((f) => f.join(' | ')))];
 }
 
+/** CE QUI PASSE EN TROIS SECONDES SE JUGE AUSSI : aucun bouton n'y mène, et personne ne les photographiait (30/12/2026). */
+const MESSAGES = {
+  court: { texte: 'Plan enregistré', icone: 'save' },
+  bouton: { texte: 'Modifications non enregistrées', icone: 'save', action: 'Enregistrer' },
+  // Le vrai message le plus à l'étroit de l'app (`scanStore.ts`, « Recoin fermé ») : le garder à jour.
+  long: { texte: 'Recoin fermé sans porte : compté comme une gaine, en noir.', icone: 'save', action: 'C’est un placard' },
+};
 const DEPARTS = {
   accueil: { o: {}, chemin: [] },
   plan: { o: { exemple: true }, chemin: ['2D'] },
@@ -99,12 +111,15 @@ const DEPARTS = {
   meuble: { o: { exemple: true }, chemin: ['2D', 'Édition', { pres: [-1.2, 0.37], voir: /Retirer le meuble/ }] },
   scan: { o: {}, chemin: ['Commencer le scan', 2500] },
   bilan: { o: {}, chemin: ['Commencer le scan', 7500, 'Terminer', 2500] },
+  'message-court': { o: {}, chemin: [{ message: 'court' }], seul: true },
+  'message-bouton': { o: {}, chemin: [{ message: 'bouton' }], seul: true },
+  'message-long': { o: { exemple: true }, chemin: ['2D', { message: 'long' }], seul: true },
 };
 /** Ces boutons ne mènent à aucun écran, ou en sortent. */
-const SANS_SUITE = /^(Retour|Fermer|Annuler|Refaire|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)/;
+const SANS_SUITE = /^(Retour|Fermer|Annuler|Refaire|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)|, Modifié /; // (Ce dernier porte l'heure : la minute d'après, il a changé de nom.)
 
 async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 'light', gros, max = 90, depart, ouvriers = 3 }) {
-  const { ouvrir } = require('./iphone'); const { batirSiBesoin } = require('./batir'); await batirSiBesoin();
+  const { ouvrir } = require('./iphone'); const { commeIphone } = require('./comme-iphone'); const { batirSiBesoin } = require('./batir'); await batirSiBesoin();
   fs.mkdirSync(sortie, { recursive: true });
   for (const n of depart ? depart.split(',') : []) if (!DEPARTS[n]) throw new Error(`départ inconnu : « ${n} » (${Object.keys(DEPARTS).join(', ')})`);
   const file = Object.entries(DEPARTS).filter(([n]) => !depart || depart.split(',').includes(n)).map(([n, d]) => ({ depart: n, o: d.o, chemin: d.chemin, prof: 0 }));
@@ -112,6 +127,7 @@ async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 
   const boutons = (t) => t.page.evaluate(() => [...document.querySelectorAll('[role=button],[role=tab],button')].filter((e) => { const r = e.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight || (r.width > innerWidth * 0.95 && r.height > innerHeight * 0.3)) return false; const v = document.elementFromPoint(r.x + r.width / 2, Math.min(innerHeight - 1, r.y + r.height / 2)); return v && (e.contains(v) || v.contains(e)) && e.getAttribute('aria-disabled') !== 'true'; }).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).filter(Boolean));
   // « Murs : Craie », « Murs : Lin »… : une seule teinte suffit. Un bouton déjà suivi ailleurs aussi.
   const famille = (b) => b.replace(/[\d,.]+/g, '#').split(/ : |, /)[0];
+  const poserMessage = async (t, nom) => { await t.page.evaluate((m) => { const { astuce } = window.essai; astuce.setState({ courante: null, file: [] }); astuce.getState().poser({ ...m, action: m.action && { label: m.action, faire() {} } }); }, MESSAGES[nom]); await t.attendre(700); };
   const viser = async (t, { pres: [x, y], voir }) => {
     const mot = async (n) => { const b = await t.page.getByText(n, { exact: true }).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const [ox, oy] = await mot('Chambre'), un = (await mot('Salle d’eau'))[1] - oy;
@@ -131,15 +147,15 @@ async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 
     let t;
     try {
       t = await ouvrir({ sortie, taille, theme, gros, pro: true, ...v.o });
-      for (const l of v.chemin) await (l.voir ? viser(t, l) : typeof l === 'number' ? t.attendre(l) : t.toucher(l, 900));
+      for (const l of v.chemin) await (l.message ? poserMessage(t, l.message) : l.voir ? viser(t, l) : typeof l === 'number' ? t.attendre(l) : t.toucher(l, 900));
       const bs = [...new Set(await boutons(t))]; const cle = bs.map((b) => b.replace(/[\d,.]+/g, '#')).sort().join('|');
       if (vus.has(cle)) return; vus.add(cle);
       const nom = [v.depart, ...v.chemin.slice(DEPARTS[v.depart].chemin.length)].join('--').replace(/[^\p{L}\d-]+/gu, '_').slice(0, 90);
       const f = path.join(sortie, `${nom}.png`); await t.page.screenshot({ path: f });
-      const fautes = await t.page.evaluate(mesurer);
+      const fautes = [...(await t.page.evaluate(mesurer)), ...(await commeIphone(t.page))];
       rapport.push({ ecran: [v.depart, ...v.chemin.filter((l) => typeof l === 'string')].join(' > '), image: f, fautes: [...new Set([...fautes, ...(await defiler(t))])], pannes: t.erreurs.filter((e) => /^PANNE/.test(e)) });
       let n = 0;
-      if (v.prof < 2) for (const b of bs) if (!SANS_SUITE.test(b) && !suivis.has(famille(b)) && n++ < 24) suivis.add(famille(b)) && file.push({ ...v, chemin: [...v.chemin, b], prof: v.prof + 1 });
+      if (v.prof < 2 && !DEPARTS[v.depart].seul) for (const b of bs) if (!SANS_SUITE.test(b) && !suivis.has(famille(b)) && n++ < 24) suivis.add(famille(b)) && file.push({ ...v, chemin: [...v.chemin, b], prof: v.prof + 1 });
     } catch (e) {
       // Une seconde chance ; puis le chemin est dit raté, et le même bouton reste à suivre ailleurs.
       if (!v.redite) file.push({ ...v, redite: true });
@@ -160,6 +176,7 @@ if (require.main === module) {
     for (const r of rapport) if (r.fautes.length || r.pannes.length) console.log(`\n${r.ecran}\n` + [...r.pannes, ...r.fautes].map((x) => '  ' + x).join('\n'));
     const rates = rapport.filter((r) => r.rate).length, pannes = rapport.filter((r) => !r.rate && r.pannes.length).length;
     console.log(`\n${rapport.length - rates} écrans différents, ${faits} chemins suivis, ${reste} non suivis (--max), ${rates} essai(s) raté(s), ${pannes} écran(s) en panne.`);
-    process.exit(rates || pannes || rapport.length === 0 ? 1 : 0);
+    const ecrases = rapport.filter((r) => r.fautes.some((f) => /^écrasé/.test(f))).length; if (ecrases) console.log(`${ecrases} écran(s) avec un texte écrasé sur l’iPhone.`);
+    process.exit(rates || pannes || ecrases || rapport.length === 0 ? 1 : 0);
   }).catch((e) => { console.error('essai raté : ' + e.message); process.exit(1); });
 }
