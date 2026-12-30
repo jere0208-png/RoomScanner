@@ -77,7 +77,6 @@ interface Mapping {
 export function CeilingLayer({
   ceiling,
   ecartsGardes,
-  coteSurTrait = 1,
   showCeiling,
   selectedCeilingId,
   selectedCeilingRow,
@@ -96,19 +95,12 @@ export function CeilingLayer({
   encre?: string;
   ceiling?: CeilingFixture[];
   /**
-   * LES ÉCARTS QUE LE PLAN A GARDÉS, ET OÙ IL LES A POSÉS.
-   *
-   * Le plan place TOUTES les étiquettes ensemble — cotes de mur, cotes de
-   * tronçon, écarts de plafond — chacune à la première de ses places qui soit
-   * libre. Il dit ici lesquelles survivent, et à quel endroit : un écart peut
-   * s'être décalé perpendiculairement pour laisser passer une cote de mur.
-   *
-   * Absent, on dessine tout à sa place d'origine : c'est le cas d'un calque
-   * monté seul, dans un banc.
+   * LES ÉCARTS QUE LE PLAN A GARDÉS. Le plan place TOUTES les étiquettes
+   * ensemble et les écrit lui-même (voir `EtiquetteDuPlan`) : ce calque ne
+   * trace alors que leurs lignes. Absent, il écrit tout : c'est le cas d'un
+   * calque monté seul, dans un banc.
    */
-  ecartsGardes?: Map<string, { x: number; y: number }>;
-  /** L'encre des cotes rapportée à celle des traits : voir `ui/feuilleDuPlan`. */
-  coteSurTrait?: number;
+  ecartsGardes?: ReadonlySet<string>;
   showCeiling?: boolean;
   selectedCeilingId?: string | null;
   /**
@@ -358,10 +350,7 @@ export function CeilingLayer({
         showMeasures &&
         etiquettesDesEcarts(ceiling, partOf, walls, frame, mapping.toPx)
           .filter((e) => !ecartsGardes || ecartsGardes.has(e.id))
-          .map((brut) => {
-            // La place que le plan lui a trouvée, à défaut la sienne.
-            const pose = ecartsGardes?.get(brut.id);
-            const e = pose ? { ...brut, at: pose } : brut;
+          .map((e) => {
             return (
             <G key={e.id}>
               <Line
@@ -373,31 +362,7 @@ export function CeilingLayer({
                 strokeWidth={1}
                 strokeDasharray="4 3"
               />
-              {/*
-                LE NOMBRE SE LIT TOUJOURS À L'ENDROIT, sur une plaque OPAQUE
-                taillée à sa mesure — voir `plaqueDeCote`. Une plaque de cote
-                est opaque en dessin technique : c'est sa raison d'être, la
-                cote INTERROMPT ce qu'elle survole.
-              */}
-              <Rect
-                x={e.at.x - plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).w / 2}
-                y={e.at.y - plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).h / 2}
-                width={plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).w}
-                height={plaqueDeCote(e.texte, TAILLE_ECART * coteSurTrait).h}
-                rx={3}
-                fill={c.surface}
-                transform={`rotate(${e.angle}, ${e.at.x}, ${e.at.y})`}
-              />
-              <SvgText
-                x={e.at.x}
-                y={e.at.y + 3.5 * coteSurTrait}
-                fill={c.inkSoft}
-                fontSize={TAILLE_ECART * coteSurTrait}
-                fontWeight="700"
-                textAnchor="middle"
-                transform={`rotate(${e.angle}, ${e.at.x}, ${e.at.y})`}>
-                {e.texte}
-              </SvgText>
+              {ecartsGardes ? null : <ChiffreDuPlafond at={e.at} angle={e.angle} texte={e.texte} corps={TAILLE_ECART} teinte={c.inkSoft} c={c} />}
             </G>
             );
           })}
@@ -416,92 +381,63 @@ export function CeilingLayer({
             (x) => x.id === selectedCeilingId,
           );
           if (!cl) return null;
-          const murs = partOf.get(cl.roomId)?.walls ?? walls;
-          /**
-           * D'ÉQUERRE AVEC LES MURS, pas avec le monde.
-           *
-           * Les quatre rayons partaient le long des axes x et z du repère
-           * de scan. Or ARKit oriente ce repère selon l'endroit où le scan
-           * a commencé : un logement relevé de biais donnait des cotes en
-           * écharpe, qui traversaient la pièce et annonçaient trois mètres
-           * dix jusqu'à un coin. On les lance donc sur la TRAME du
-           * logement — les mêmes axes que ceux du plan redressé.
-           */
-          const cos = Math.cos(frame);
-          const sin = Math.sin(frame);
-          const sens = [
-            { x: cos, z: sin },
-            { x: -cos, z: -sin },
-            { x: -sin, z: cos },
-            { x: sin, z: -cos },
-          ];
-          return (
-            <G>
-              {sens.map((d, ci) => {
-                const gap = castToWall(cl.at, d, murs, facesDesMurs(walls));
-                if (gap === null || gap < 0.02 || gap > 12) return null;
-                const to = {
-                  x: cl.at.x + d.x * gap,
-                  z: cl.at.z + d.z * gap,
-                };
-                const A = mapping.toPx(cl.at);
-                const B = mapping.toPx(to);
-                if (Math.hypot(B.x - A.x, B.y - A.y) < 22) return null;
-                const angle = angleDeLecture((Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI);
-                const mx = (A.x + B.x) / 2;
-                const my = (A.y + B.y) / 2;
-                const texte =
-                  gap < 1
-                    ? `${Math.round(gap * 100)}`
-                    : gap.toFixed(2).replace('.', ',');
-                return (
-                  <G key={`clcote-${ci}`}>
-                    <Line
-                      x1={A.x}
-                      y1={A.y}
-                      x2={B.x}
-                      y2={B.y}
-                      stroke={c.blue}
-                      strokeWidth={1}
-                      strokeDasharray="3 3"
-                    />
-                    <Circle cx={B.x} cy={B.y} r={2} fill={c.blue} />
-                    {/*
-                      LA PLAQUE SUIT SON TEXTE — ET ELLE TOURNE AVEC LUI.
-
-                      Deux défauts d'un coup. Elle prenait sept points de
-                      blanc de chaque côté (« × 7,2 + 14 ») quand deux
-                      suffisent, et elle était translucide, donc traversée
-                      par les tiretés. Mais surtout : le TEXTE tournait avec
-                      la cote et la plaque, elle, restait droite — sur une
-                      cote en biais, le chiffre sortait de son fond par un
-                      coin. Elles portent maintenant la même rotation.
-                    */}
-                    <Rect
-                      x={mx - plaqueDeCote(texte, 10 * coteSurTrait).w / 2}
-                      y={my - plaqueDeCote(texte, 10 * coteSurTrait).h / 2}
-                      width={plaqueDeCote(texte, 10 * coteSurTrait).w}
-                      height={plaqueDeCote(texte, 10 * coteSurTrait).h}
-                      rx={3}
-                      fill={c.surface}
-                      transform={`rotate(${angle}, ${mx}, ${my})`}
-                    />
-                    <SvgText
-                      x={mx}
-                      y={my + 4 * coteSurTrait}
-                      fill={c.blue}
-                      fontSize={10 * coteSurTrait}
-                      fontWeight="800"
-                      textAnchor="middle"
-                      transform={`rotate(${angle}, ${mx}, ${my})`}>
-                      {texte}
-                    </SvgText>
-                  </G>
-                );
-              })}
-            </G>
-          );
+          return degagementsDuPlafond(cl, partOf.get(cl.roomId)?.walls ?? walls, walls, frame).map(({ to, gap, sens }) => {
+            const A = mapping.toPx(cl.at);
+            const B = mapping.toPx(to);
+            if (Math.hypot(B.x - A.x, B.y - A.y) < 22) return null;
+            return (
+              <G key={`clcote-${sens}`}>
+                <Line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c.blue} strokeWidth={1} strokeDasharray="3 3" />
+                <Circle cx={B.x} cy={B.y} r={2} fill={c.blue} />
+                {ecartsGardes ? null : (
+                  <ChiffreDuPlafond
+                    at={{ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }}
+                    angle={angleDeLecture((Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI)}
+                    texte={gap < 1 ? `${Math.round(gap * 100)}` : gap.toFixed(2).replace('.', ',')}
+                    corps={10}
+                    teinte={c.blue}
+                    c={c}
+                  />
+                )}
+              </G>
+            );
+          });
         })()}
     </>
   );
+}
+
+/** Un chiffre sur sa plaque OPAQUE, taillée à sa mesure et tournée avec lui : une cote interrompt ce qu'elle survole. */
+function ChiffreDuPlafond({ at, angle, texte, corps, teinte, c }: { at: { x: number; y: number }; angle: number; texte: string; corps: number; teinte: string; c: Palette }) {
+  const p = plaqueDeCote(texte, corps);
+  const tourne = `rotate(${angle}, ${at.x}, ${at.y})`;
+  return (
+    <>
+      <Rect x={at.x - p.w / 2} y={at.y - p.h / 2} width={p.w} height={p.h} rx={3} fill={c.surface} transform={tourne} />
+      <SvgText x={at.x} y={at.y + corps * 0.37} fill={teinte} fontSize={corps} fontWeight={corps === 10 ? '800' : '700'} textAnchor="middle" transform={tourne}>
+        {texte}
+      </SvgText>
+    </>
+  );
+}
+
+/**
+ * Ce qui sépare un appareil de plafond des quatre murs qui l'entourent.
+ * D'ÉQUERRE AVEC LES MURS, pas avec le monde : ARKit oriente son repère selon
+ * l'endroit où le scan a commencé, et un logement relevé de biais donnait des
+ * cotes en écharpe jusqu'à un coin.
+ */
+export function degagementsDuPlafond(cl: Pick<CeilingFixture, 'at'>, murs: WallSeg[], tous: WallSeg[], trame: number): { sens: number; gap: number; to: Pt }[] {
+  const cos = Math.cos(trame);
+  const sin = Math.sin(trame);
+  const faces = facesDesMurs(tous);
+  return [
+    { x: cos, z: sin },
+    { x: -cos, z: -sin },
+    { x: -sin, z: cos },
+    { x: sin, z: -cos },
+  ].flatMap((d, sens) => {
+    const gap = castToWall(cl.at, d, murs, faces);
+    return gap === null || gap < 0.02 || gap > 12 ? [] : [{ sens, gap, to: { x: cl.at.x + d.x * gap, z: cl.at.z + d.z * gap } }];
+  });
 }

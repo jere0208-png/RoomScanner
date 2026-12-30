@@ -127,6 +127,8 @@ export interface EtiquetteMobile extends Omit<Etiquette, 'at'> {
 export interface Place extends Px {
   /** Le point du mur où mène le trait d'attache ; absent, la cote est contre lui. */
   attache?: Px;
+  /** Le nu du mur, en face de la cote : elle y reste accrochée quand le plan grandit sous les doigts. */
+  pied?: Px;
 }
 
 /** Un rectangle à l'écran, en pixels, aligné sur les axes. */

@@ -42,21 +42,27 @@ interface P {
 export const ENCRE_MIN = 0.45;
 
 /**
- * Jusqu'où l'encre grandit : cela dépend de la place qu'elle prend déjà à
- * l'ouverture (`echelle`, points par mètre). Un appartement s'ouvre aéré : ses
- * traits peuvent suivre le papier jusqu'au bout. Trente pièces sur un téléphone
- * s'ouvrent serrées : c'est en approchant que le dessin se démêle, son encre
- * doit donc s'arrêter plus tôt.
+ * Les traits et les symboles grandissent avec le papier, presque jusqu'au bout
+ * du zoom : aucun ne change d'épaisseur au lâcher, sur un studio comme sur
+ * trente pièces, et le plan n'a pas à se redessiner.
  */
-const borner = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-/** Les traits et les symboles. */
-export const encreMaxDesTraits = (echelle: number) => borner(echelle / 8.5, 3, 4);
-/** Les noms et les cotes, un peu moins : passé vingt-cinq points, un mot ne se lit pas mieux. */
-export const encreMaxDesTextes = (echelle: number) => borner(echelle / 14, 1.6, 2.4);
+export const ENCRE_MAX_DES_TRAITS = 5;
+/**
+ * CE QUI SE LIT S'ARRÊTE BIEN PLUS TÔT — « tout semble disproportionné, le
+ * texte » (patron, 30/12/2026) : à ×2, une cote de 20 points écrasait le titre
+ * de la page, qui en fait 17. Un nom de pièce reste sous 15 points, une cote
+ * sous 13, à tout zoom. Le mot s'arrête sous les doigts, pas au lâcher : voir
+ * `contreEncre`.
+ */
+export const ENCRE_MAX_DES_NOMS = 1.4;
+export const ENCRE_MAX_DES_COTES = 1.25;
 
 export function encreDuPlan(zoom: number, max: number): number {
   return Math.min(max, Math.max(ENCRE_MIN, zoom));
 }
+
+/** De combien un mot se réduit, sur un plan agrandi de `zoom`, pour garder la taille où il s'arrête. */
+export const contreEncre = (zoom: number, max: number): number => encreDuPlan(zoom, max) / zoom;
 
 /** Le cadrage d'ouverture (`base`), agrandi, tourné et déplacé autour de `c`. */
 export function cadrerLePlan(
@@ -97,10 +103,16 @@ export function cadrerLePlan(
  */
 export const TOUR_MAX = Math.PI / 12;
 
+/** Un nom reste droit pendant que sa pièce tourne sous lui : au-delà de cinq degrés, il se cherche une autre place. */
+export const TOUR_DES_NOMS = Math.PI / 36;
+
+/** Le palier sous ce zoom : de l'un à l'autre, un cinquième de place en plus. */
+export const palierDuZoom = (zoom: number): number => 1.2 ** Math.floor(Math.log(zoom) / Math.log(1.2) + 1e-6);
+
 /** L'angle auquel la feuille est dessinée : celui d'avant tant que la vue n'en est pas trop loin. */
-export function tourDeLaFeuille(vue: number, dessinee: number): number {
+export function tourDeLaFeuille(vue: number, dessinee: number, max = TOUR_MAX): number {
   const d = Math.atan2(Math.sin(vue - dessinee), Math.cos(vue - dessinee));
-  return Math.abs(d) > TOUR_MAX ? vue : dessinee;
+  return Math.abs(d) > max ? vue : dessinee;
 }
 
 /** Un mur scanné n'est jamais tout à fait d'aplomb : à moins de ces degrés, il est debout. */

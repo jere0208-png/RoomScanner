@@ -16,6 +16,7 @@
  */
 import React from 'react';
 import { G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { EtiquetteDuPlan } from './EtiquetteDuPlan';
 import type { Palette } from '../theme';
 import type { PlanNote } from '../store/scanStore';
 
@@ -65,8 +66,8 @@ export function NotesLayer({
           // cartouche qu'on veut simplement assez grand.
           const larg = Math.max(34, court.length * TAILLE * 0.56 + 22);
           return (
+            <EtiquetteDuPlan key={n.id} ancre={p} boite={{ x: p.x - 1, y: p.y - TAILLE - 1, w: larg + 8, h: TAILLE + 10 }} mots={court} droit>
             <G
-              key={n.id}
               accessibilityLabel={`Note : ${n.text}`}
               onPress={onSelect ? () => onSelect(n.id) : undefined}>
               {/* Le cartouche : un fond franc, parce qu'un mot posé sur des
@@ -97,6 +98,7 @@ export function NotesLayer({
                 {court}
               </SvgText>
             </G>
+            </EtiquetteDuPlan>
           );
         })}
     </>
