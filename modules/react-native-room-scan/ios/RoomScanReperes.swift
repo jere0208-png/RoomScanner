@@ -290,14 +290,15 @@ enum Reperes {
   /**
    CE QUE LE MAILLAGE D'UNE SESSION DIT DE SES PROPRES PASSAGES. `bons` : ceux
    qu'il recouvre. Le doute ne se pose que s'il y en a plusieurs (une pause,
-   un appel) : un scan d'un trait est forcément dans son repère.
+   un appel) : un scan d'un trait est forcément dans son repère. Sans
+   maillage, la profondeur en juge : tout écarter faisait taire les deux.
    */
   static func lire(
     repere: Int, passages: [Passage], sommets: [SIMD3<Float>], surface: [SIMD3<Float>],
-    volume: [String: Any]?, trajet: [Float]
+    profondeur: [SIMD3<Float>] = [], volume: [String: Any]?, trajet: [Float]
   ) -> (lecture: Lecture, bons: [Passage], decales: Int, recouvre: Int) {
     let siens = passages.filter { $0.repere == repere }
-    let parts = siens.map { couverture(surface, $0.murs) }
+    let parts = siens.map { couverture(surface.isEmpty ? profondeur : surface, $0.murs) }
     let bons = zip(siens, parts).filter { siens.count == 1 || $0.1 >= COUVERTURE_MIN }.map { $0.0 }
     var lecture = Lecture()
     let baies = bons.flatMap { $0.baies }.map {

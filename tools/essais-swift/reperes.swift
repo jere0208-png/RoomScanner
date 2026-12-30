@@ -181,6 +181,12 @@ func lesReperes() {
            pause.decales == 0 && pres(avance(pause.lecture.dessus, "A-f"), 0) && pres(avance(pause.lecture.dessus, "B-f"), 14),
            "recouvre \(pause.recouvre) %")
 
+  // Le premier vrai iPhone n'a rendu aucun maillage : la profondeur seule doit rester lue.
+  let seule = Reperes.lire(repere: 1, passages: [une.passage(1), deplacee], sommets: [], surface: [],
+                           profondeur: RoomScanMaillage.surfaceDuMonde(m1 + m2la).points, volume: nil, trajet: une.trajet + t2)
+  verifier("après une pause, sans maillage : la profondeur garde les deux passages",
+           seule.bons.count == 2 && seule.decales == 0, "recouvre \(seule.recouvre) %")
+
   // Un appel, et ARKit repart d'ailleurs : le maillage ne tombe plus sur la première.
   let saut = lire(1, [une.passage(1), deplacee], m2la, une.trajet + t2)
   verifier("après un appel, l'origine a sauté : la première n'est pas lue, et c'est compté",

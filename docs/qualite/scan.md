@@ -15,6 +15,60 @@ SUPPOSÉ
 - Apple écrit qu'ARKit APLATIT le maillage là où il reconnaît un plan. RoomPlan peut dépendre de cette reconnaissance : on la note, on ne la coupe pas. Conséquence : un mur aplati a peu de sommets, or `profilsAuDessus` ne lit que des sommets.
 - iOS 27 : plusieurs développeurs rapportent des arrêts de RoomPlan lui-même (forum 848389, 855198) ; iOS 26 : tracé d'Apple saccadé (809725). Une saccade n'est donc pas forcément à nous : c'est ce que les comptes doivent départager.
 
+## LA PREMIÈRE RÉPONSE D'UN VRAI IPHONE (iPhone 15 Pro, iOS 26.7.1, version 97919b1)
+« 12 s, reliefs NON LUS », iPhone frais ; 2 murs, une pièce de 1,2 m² non fermée. Le diagnostic complet n'est pas encore arrivé. Il reste dans l'iPhone tant qu'aucun autre scan ne l'a remplacé : le bouton rouge l'envoie SANS rescanner.
+
+Cette phrase seule n'élimine presque rien : elle s'affichait pour chacun des cas ci-dessous.
+| Cas | Ce que porte le diagnostic de cette version | Mot de la version suivante (`mesures.relief.fil.raison`) |
+|---|---|---|
+| Notre délégué `ARSession` ne reçoit pas les ancres | IMPOSSIBLE : on n'en a pas, on lit `currentFrame.anchors` | |
+| L'iPhone chauffait | ÉCARTÉ par « iPhone frais » | `chaleur` |
+| Suivi jamais revenu (15 s), caméra lente (15 s) | ÉCARTÉS par la durée | `suivi`, `images` |
+| Relance jamais partie : RoomPlan n'a pas dit « je pars » | `secondes: 0`, `par: personne`, profondeur 0 % | `depart` |
+| Relance jamais partie : configuration illisible | `eteint: inconnue` | `inconnue`, `sorte` donne son nom |
+| Renoncé d'avance : app fermée pendant un scan précédent | `eteint: plantage` | `plantage` |
+| Moins de 300 Mo libres | `eteint: memoire`, `memoireLibreMin` | `memoire` |
+| RoomPlan reprend sa configuration à chaque fois | `eteint: ecrase`, `relances: 3` | `ecrase`, `pertes: 3` |
+| ARKit n'applique pas la demande | le même `ecrase` : indiscernable | `refuse`, sans `temps.prise` |
+| Repris au dernier moment | `par: echoplan`, sans `eteint` : indiscernable | `repris` |
+| RoomPlan se dit allumé sans rien rendre | `par: roomplan`, `ancresMax: 0` | `muetRoomPlan` ; demandé quand même au bout de 3 s |
+| Trop court | `par: echoplan`, sans `eteint`, `ancresMax: 0` | `court` (moins de 5 s demandé et suivi bon : `laisse`) |
+| Demandé, gardé, suivi bon, et rien | le même : indiscernable du précédent | `muet` |
+| Ancres vues, disparues à la fin | `ancresMax` > 0 | `perdu`, ou `fin` si l'image manquait |
+
+SUPPOSÉ : reprise par RoomPlan, ou demande partie trop tôt. La nôtre partait à l'instant de `didStartWith`, avant toute image ; un développeur a vu RoomPlan remettre la position à zéro juste APRÈS cet appel. Elle attend désormais la première image.
+
+### Maillage ou profondeur : ce que disent les sources
+- Apple (WWDC23 10192) cite « la géométrie de la scène » comme usage d'une session fournie. Rien sur la profondeur, rien sur une relance.
+- Forum 728601 : la session de `RoomCaptureView`, la NÔTRE, porte `sceneDepth` sans rien demander ; une `RoomCaptureSession` seule, non. Un développeur, sans réponse d'Apple.
+- Forum 763400 : avec une session fournie, la profondeur disparaît ; elle revient en relançant la configuration après `didStart`. Rien sur le maillage.
+- Chez nous, relevé du 18/10/2026 : des couleurs, donc de la profondeur, SANS relance.
+- Un projet public écrit « vérifié sur l'appareil » : le maillage s'ajoute à la configuration de RoomPlan, qui continue. Il redemande toutes les demi-secondes, sans limite, et fournit sa propre session. Parole d'un inconnu, pas une preuve.
+
+| | Maillage | Profondeur de chaque image |
+|---|---|---|
+| Demande une relance | oui, trois au plus | non |
+| Preuve sur nos iPhone | aucune, un échec | des couleurs de mur ; à confirmer par `profondeurAvant` |
+| Aplati sur les plans | oui, dit Apple | non |
+| Bruit | déjà lissé | 1 cm par point environ (supposé) : accumuler, prendre la médiane |
+| Dérive | suivie par ARKit, qui déplace les ancres | nos points posés ne bougent plus |
+| Coût | mémoire et chaleur, à mesurer | déjà payé pour les couleurs |
+| Plafond et sol nommés | oui | non, à déduire |
+
+Avis : la PROFONDEUR devient la voie principale à prouver, le maillage un renfort. Au banc, le lecteur actuel lui trouve 22 coffres sur 40 et en invente 24 sur 100 : la matière ne suffit pas, il faut le lecteur neuf.
+Défaut corrigé au passage : après une pause, sans maillage, la profondeur était jetée aussi.
+
+### Sans l'un ni l'autre
+Murs, baies et meubles de RoomPlan ; les réglages à la main (coffre, retour, plinthes) ; une question sur la baie, photo à l'appui, sans cote annoncée. Pas de coffre deviné : « reliefs non lus », jamais « pas de coffre ».
+
+### CE QUE LE PROCHAIN ESSAI DOIT PROUVER, EN UN SEUL SCAN
+Trente secondes, une pièce avec une fenêtre à coffre, rideaux ouverts, viser le haut de la fenêtre dix secondes ; avancée et hauteur au mètre dans la note ; bouton rouge.
+1. `fil.raison` : un seul mot, et `fil.temps` qui le prouve.
+2. `fil.avant.profondeur` et `temps.profondeurAvant` : la profondeur vient-elle sans notre demande ? Si oui, elle tient même si le maillage échoue.
+3. `lecture.profondeur.points` et `lecture.baies` : l'avancée du mètre, à 3 cm près, au-dessus de la baie. C'est LA question.
+4. `ancresMax` et la même ligne côté maillage.
+Si 2 et 3 sont bons : lecteur neuf sur la profondeur. Si 2 est bon et 3 faux : viser plus près, puis revoir la promesse. Si 2 est faux : la demander, et recommencer. Un scan de dix secondes suffit pour 1 et 2, pas pour 3.
+
 ## Fait le 30/12/2026
 1. LE RELIEF DEMANDÉ (`RoomScanRelief.swift`, règle pure dans `RoomScanReliefRegle.swift`). Dès iOS 17, à chaque départ de RoomPlan (début, reprise, pièce de plus), sans réinitialiser le suivi. Trois relances au plus pour tout le relevé. Retour au scan d'avant : iPhone chaud, moins de 300 Mo de mémoire deux secondes de suite, suivi jamais revenu en 15 s, caméra sous 20 images/s trois mesures de suite, session tombée, app fermée pendant un scan. Le maillage déjà relevé est gardé.
 2. DEUX MATIÈRES COMPARÉES (`RoomScanLecture.swift`). La profondeur « très sûre » s'accumule deux fois par seconde, dans l'image que le releveur de couleurs tient déjà : pas un lecteur de plus. À la fin, sur les mêmes carreaux de 10 cm, on compte ceux que chaque matière voit de 6 à 35 cm devant leur mur, dont ceux au haut des baies. Et par baie, l'avancée médiane (mm) par tranche de 5 cm, de 30 cm sous son haut à 60 au-dessus : c'est elle qui se compare au mètre.
@@ -45,7 +99,16 @@ SUPPOSÉ
 | Appel | la même image d'une seconde à l'autre : aucun ordre, aucune conclusion. Avant, un appel vidéo de 15 s faisait renoncer pour « caméra lente » | règle déroulée ; la détection, lue |
 | App fermée par iOS pendant un appel | passait pour un plantage et privait le scan suivant de relief ; corrigé | lu |
 | Écran quitté pendant la relance | plus d'ordre dès que la vue n'est plus à l'écran ; la croix arrête le gardien avant ARKit | lu |
-| Pause longue | ARKit reste chaud, maillage compris, sans que le gardien surveille la chaleur | lu, NON corrigé |
+| Pause longue | ARKit reste chaud, maillage compris ; le gardien veille maintenant toutes les cinq secondes et ne fait que retirer | déroulé (règle) ; l'arrêt réel, lu |
+
+### Le même jour, ensuite
+- PHOTO DE MUR : elle travaille sur une copie réduite. L'image d'ARKit se rend après la copie, plus après le redressement et le JPEG. Sur un Mac : 130 ms retenus deviennent 17, puis 93 deviennent 6. Un défaut ancien s'est montré : un mur coupé par le bord de l'image était étiré (jusqu'à 266 pixels d'écart) ; corrigé, l'épreuve Mac attend une machine.
+- BOUSSOLE : elle rendait l'image d'ARKit à la fin du tour du fil principal ; aussitôt, désormais.
+- PLUSIEURS PIÈCES : couleurs, sol et nord se posent là où leur scan est posé, une couleur de sol par pièce.
+- TROIS SCANS : meubles déplacés, portes retirées et réglages tenaient au deuxième scan, pas au troisième. Corrigé (`retouchestroisscans`).
+- BANC DU FUTUR LECTEUR (`tools/epreuves/scenesDuScan.ts`), sans le lecteur. Dispersion de la face en profondeur : plis 13 mm, coffre 7, tissu tendu 7 : la face seule ne sépare pas un tissu tendu d'un coffre.
+- 300 Mo de mémoire minimale : un choix, à régler sur `memoireLibreMin` du relevé du patron.
+- RÈGLE : un coffre reconnu devient UNE question. Rien n'est dessiné ni compté sans « Oui » ; « Non » ne se redemande jamais. La branche `tour/coffre-question` porte ces réponses (`coffrePropose`, `coffreRefuse`, `repondreAuCoffre`) ; sa bulle est remplacée par les pages de fin de scan (`questions-scan.md`).
 
 ## À vérifier sur iPhone
 Un scan court, sans filmer l'écran, RIDEAUX OUVERTS, d'une pièce avec un coffre qui dépasse ; avancée ET hauteur du coffre au mètre, dans la note. Puis bouton rouge, une note, envoyer. Les nombres disent :
@@ -128,5 +191,5 @@ Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés su
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
-3. La photo de mur sur copie, la boussole qui rend sa prise.
-Ensuite : une seule origine pour toutes les pièces d'un logement. Apple la demande pour réunir des scans ; aujourd'hui chacune a la sienne, cause probable des réunions refusées. La couleur du sol et la rose des vents d'un plan à plusieurs pièces souffrent du même défaut (lu, pas corrigé).
+3. Les coffres dans les questions de fin de scan.
+Ensuite : une seule origine pour toutes les pièces d'un logement. Apple la demande pour réunir des scans ; aujourd'hui chacune a la sienne, cause probable des réunions refusées.

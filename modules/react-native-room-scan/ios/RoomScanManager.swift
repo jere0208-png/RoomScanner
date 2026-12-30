@@ -1232,9 +1232,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // Les autres sessions ont déjà été lues, chacune dans son repère.
       var lues = self.lectures
       self.verrouMaillage.unlock()
+      let profondeur = RoomColorSampler.shared.rendreLaProfondeur()
       let lu = Reperes.lire(
         repere: repere, passages: vus, sommets: sommets, surface: surface.points,
-        volume: maillage?["volume"] as? [String: Any],
+        profondeur: profondeur.points, volume: maillage?["volume"] as? [String: Any],
         trajet: Reperes.chemin(chemin, coupes, repere: repere))
       lues[repere] = lu.lecture
       self.verrouMaillage.lock()
@@ -1268,7 +1269,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // Arrivé trop tard, ou pas de session : à dire, jamais à taire.
       if maillage == nil { comptes["maillageAbsent"] = aTemps ? "session" : "retard" }
       comptes = Self.mesuresCompletes(
-        comptes, surface: surface, profondeur: RoomColorSampler.shared.rendreLaProfondeur(),
+        comptes, surface: surface, profondeur: profondeur,
         passages: lu.bons, trajet: Reperes.chemin(chemin, coupes, repere: repere),
         places: ["passages": vus.count, "decales": lu.decales, "sansPlace": livraison.sansPlace,
                  "recouvre": lu.recouvre])
