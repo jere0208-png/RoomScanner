@@ -13,7 +13,7 @@ But : que l'app soit un peu meilleure après chaque tour, et jamais moins bonne.
 
 Le crédit s'épuise, le conteneur disparaît : on repart de ce qui est écrit, jamais de zéro.
 
-1. Des agents travaillent encore ? Ne rien lancer.
+1. Des agents travaillent encore ? Ne rien lancer, sauf `specialiste-lidar` s'il est à l'arrêt.
 2. `git fetch origin`, lire « Tour en cours » dans `docs/qualite/carnet.md` (sur `origin/tour/en-cours` si cette branche est en avance sur `main`), puis les branches `origin/tour/*`.
 3. Reprendre à l'étape inscrite. Un agent coupé en route se relance avec sa consigne et ce qu'il avait déjà commité.
 4. Rien en cours : ouvrir le tour suivant.
@@ -26,7 +26,9 @@ Cinq superviseurs, un par domaine : `superviseur-design`, `superviseur-fonction`
 
 `specialiste-plan-2d`, `specialiste-lidar` et `specialiste-logement` (ce qui MANQUE dans un vrai logement) sont PERMANENTS (demandes du patron, 30/12/2026) : un passage chacun à chaque tour, dans leur copie, en reprenant leurs « trois améliorations suivantes » du carnet.
 
-Deux agents à la fois au plus ; quatre seulement si le patron est là et le demande.
+LE SCAN NE S'ARRÊTE PAS (patron, 30/12/2026 : « un spécialiste qui focus H24 la partie scan ») : `specialiste-lidar` a sa place réservée, en plus des deux autres. À chaque relance, s'il n'est pas au travail et que `docs/qualite/scan.md` a une suite, il repart ; `juge-scan` confirme ou refuse, avant puis après le code.
+
+Deux agents à la fois au plus (le scan en plus) ; quatre seulement si le patron est là et le demande.
 
 ## Un tour
 

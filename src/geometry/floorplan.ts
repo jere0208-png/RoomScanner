@@ -737,8 +737,10 @@ export function tenirLesFaces(avant: WallSeg[], apres: WallSeg[]): WallSeg[] {
 function piecesFermees(walls: WallSeg[]): Map<string, Pt[]> {
   const out = new Map<string, Pt[]>();
   for (const { roomId, items } of groupByRoom(walls.filter((v) => v.type === 'wall'))) {
-    const s = roomSurface(items);
-    if (s?.exact && s.pts.length >= 3) out.set(roomId, s.pts);
+    // La boucle seule (voir `roomSurface`) : le contour approché d'une chaîne
+    // ouverte coûte cher, et l'on ne s'en servirait pas.
+    const boucle = closedLoop(items);
+    if (boucle && boucle.length >= 3 && !seRecoupe(boucle)) out.set(roomId, boucle);
   }
   return out;
 }
@@ -2308,6 +2310,9 @@ export interface RoomPart {
   labelAt: Pt;
 }
 
+/** Une pièce sans la place de son nom : voir `piecesSansNom`. */
+export type PieceSansNom = Omit<RoomPart, 'labelAt'>;
+
 /**
  * Une pièce ACCOLÉE : tracée aux cotes intérieures, sauf le mur relevé
  * d'une voisine contre lequel on l'a posée (voir `addRoomBox`).
@@ -2606,6 +2611,12 @@ export function marquerLesFacesVues(walls: WallSeg[], chemin: Pt[]): WallSeg[] {
 
 /** Complète une pièce : contour, centre, et point de pose du cartouche. */
 function makePart(roomId: string, items: WallSeg[]): RoomPart {
+  const part = pieceSansNom(roomId, items);
+  const { surface, centroid } = part;
+  return { ...part, labelAt: surface ? placeDuNom(surface.pts, obstaclesDedans(items, surface.pts)) : centroid };
+}
+
+function pieceSansNom(roomId: string, items: WallSeg[]): PieceSansNom {
   let surface = roomSurface(items);
   // Une pièce dessinée se compte au nu : voir `contourAuNu`.
   if (surface?.exact && (estDessine(items) || estAccolee(items))) {
@@ -2666,13 +2677,7 @@ function makePart(roomId: string, items: WallSeg[]): RoomPart {
     surface = { ...surface, nu, area: Math.max(loopAreaM2(nu), 0) };
   }
   const centroid = wallsCentroid(items);
-  return {
-    roomId,
-    walls: items,
-    surface,
-    centroid,
-    labelAt: surface ? placeDuNom(surface.pts, obstaclesDedans(items, surface.pts)) : centroid,
-  };
+  return { roomId, walls: items, surface, centroid };
 }
 
 /*
@@ -2737,29 +2742,57 @@ const partsGardees = new WeakMap<
   { items: WallSeg[]; part: RoomPart }
 >();
 
+/** Ses murs, tant qu'ils sont ceux de la dernière fois : la pièce gardée. */
+const pieceGardee = (r: RoomShape, items: WallSeg[]): RoomPart | null => {
+  const garde = partsGardees.get(r);
+  // Les deux sens : un mur disparu change le compte, un mur remplacé change
+  // la référence.
+  return garde && garde.items.length === items.length && garde.items.every((w, i) => w === items[i]) ? garde.part : null;
+};
+
+/** Son faux plafond d'abord, puis la hauteur que le LiDAR a lue. */
+const plafondPropre = (r: RoomShape) =>
+  r.hauteur ?? hauteurLue((r as { releve?: { plafond?: Parameters<typeof hauteurLue>[0] } | null }).releve?.plafond);
+
+/** Les murs qui ne bordent aucune pièce : un poteau, une cloison libre. */
+const mursLibres = (walls: WallSeg[], rooms: RoomShape[]) => {
+  const reclames = new Set(rooms.flatMap((r) => r.wallIds ?? []));
+  return walls.filter((w) => w.type === 'wall' && !reclames.has(w.id));
+};
+
+/**
+ * LES PIÈCES D'UN PLAN EN VOL — les mêmes surfaces, sans la place du nom.
+ *
+ * Chercher où écrire le nom est le gros du calcul (dix à seize millisecondes
+ * par image sur trente pièces), et personne ne le lit pendant le geste : le
+ * nom reste où il était. Celles que le geste ne touche pas sont les gardées ;
+ * celles qu'il touche ne se gardent PAS — elles chasseraient celles du plan.
+ */
+export function piecesSansNom(walls: WallSeg[], rooms?: RoomShape[]): PieceSansNom[] {
+  if (!rooms || !rooms.some((r) => r.wallIds)) return groupByRoom(walls).map(({ roomId, items }) => pieceSansNom(roomId, items));
+  const byId = new Map(walls.map((w) => [w.id, w]));
+  const libres = mursLibres(walls, rooms);
+  return rooms.map((r) => {
+    const items = (r.wallIds ?? []).map((id) => byId.get(id)).filter((w): w is WallSeg => !!w);
+    const h = plafondPropre(r);
+    const part = pieceGardee(r, items) ?? { ...pieceSansNom(r.id, items), ...(h ? { hauteur: h } : {}) };
+    const dedans = massifsDedans(part, libres);
+    return dedans.length ? { ...part, surface: surfaceSansMassifs(part.surface!, dedans) } : part;
+  });
+}
+
 export function roomParts(walls: WallSeg[], rooms?: RoomShape[]): RoomPart[] {
   if (rooms && rooms.some((r) => r.wallIds)) {
     const byId = new Map(walls.map((w) => [w.id, w]));
-    // Les murs qui ne bordent aucune pièce : un poteau, une cloison libre.
-    const reclames = new Set(rooms.flatMap((r) => r.wallIds ?? []));
-    const libres = walls.filter((w) => w.type === 'wall' && !reclames.has(w.id));
+    const libres = mursLibres(walls, rooms);
     const laPiece = (r: RoomShape): RoomPart => {
       const items = (r.wallIds ?? [])
         .map((id) => byId.get(id))
         .filter((w): w is WallSeg => !!w);
-      const garde = partsGardees.get(r);
-      if (
-        garde &&
-        // Les deux sens : un mur disparu change le compte, un mur remplacé
-        // change la référence.
-        garde.items.length === items.length &&
-        garde.items.every((w, i) => w === items[i])
-      ) {
-        return garde.part;
-      }
+      const garde = pieceGardee(r, items);
+      if (garde) return garde;
       const brute = makePart(r.id, items);
-      // Son faux plafond d'abord, puis la hauteur que le LiDAR a lue.
-      const h = r.hauteur ?? hauteurLue((r as { releve?: { plafond?: Parameters<typeof hauteurLue>[0] } | null }).releve?.plafond);
+      const h = plafondPropre(r);
       const part = h ? { ...brute, hauteur: h } : brute;
       partsGardees.set(r, { items, part });
       return part;
@@ -2799,19 +2832,17 @@ function groupesRelies(walls: WallSeg[]): WallSeg[][] {
   return out;
 }
 
-function sansLesMassifs(part: RoomPart, libres: WallSeg[]): RoomPart {
+/** Les murs libres qui tiennent tout entiers dans une pièce. */
+function massifsDedans(part: PieceSansNom, libres: WallSeg[]): WallSeg[] {
   const s = part.surface;
-  if (libres.length === 0 || !s || s.pts.length < 3) return part;
+  if (libres.length === 0 || !s || s.pts.length < 3) return [];
   const contour = s.nu ?? s.pts;
   const niveau = part.walls[0] ? niveauDe(part.walls[0]) : NIVEAU_RDC;
-  const dedans = libres.filter(
-    (w) => niveauDe(w) === niveau && dansLeContour(w.a, contour) && dansLeContour(w.b, contour),
-  );
-  if (dedans.length === 0) return part;
-  const garde = massifsGardes.get(part);
-  if (garde && garde.dedans.length === dedans.length && garde.dedans.every((w, i) => w === dedans[i])) {
-    return garde.part;
-  }
+  return libres.filter((w) => niveauDe(w) === niveau && dansLeContour(w.a, contour) && dansLeContour(w.b, contour));
+}
+
+/** La surface de la pièce, moins le sol que ses massifs couvrent. */
+function surfaceSansMassifs(s: RoomSurface, dedans: WallSeg[]): RoomSurface {
   /*
     UN POTEAU RENDU EN QUATRE MURS FERMÉS se compte par l'aire qu'ils
     entourent : leurs traits sont ses faces (un mur relevé d'un côté). Compter
@@ -2826,12 +2857,23 @@ function sansLesMassifs(part: RoomPart, libres: WallSeg[]): RoomPart {
     for (const w of groupe) enBoucle.add(w);
   }
   couvert += dedans.filter((w) => !enBoucle.has(w)).reduce((t, w) => t + segLength(w) * epaisseurDe(w), 0);
+  return { ...s, area: Math.max(0, s.area - couvert) };
+}
+
+function sansLesMassifs(part: RoomPart, libres: WallSeg[]): RoomPart {
+  const dedans = massifsDedans(part, libres);
+  if (dedans.length === 0) return part;
+  const garde = massifsGardes.get(part);
+  if (garde && garde.dedans.length === dedans.length && garde.dedans.every((w, i) => w === dedans[i])) {
+    return garde.part;
+  }
+  const s = part.surface!;
   // Et le nom de la pièce ne se pose pas dessus.
   const labelAt = placeDuNom(s.pts, [
     ...obstaclesDedans(part.walls, s.pts),
     ...dedans.map((w) => ({ a: w.a, b: w.b, demi: epaisseurDe(w) / 2 })),
   ]);
-  const out = { ...part, labelAt, surface: { ...s, area: Math.max(0, s.area - couvert) } };
+  const out = { ...part, labelAt, surface: surfaceSansMassifs(s, dedans) };
   massifsGardes.set(part, { dedans, part: out });
   return out;
 }

@@ -401,6 +401,20 @@ iPhone simulé, 30/12 à 19 h 32 : l'ombre de la 3D tient dessus, tournée, incl
 pièce regarde la porte, pas la pièce (question « départ de la visite » en attente du patron).
 Une planche à 200 % montrée sans légende a fait croire au patron que tout était cassé : toute planche porte la taille d'écran, la taille du texte et le thème.
 
+Coin tiré et rotation allégés (38613e9), 30 pièces, millisecondes par image : coin 12,1 avant le nouveau zoom, 38,0 avec, 14,5 maintenant ; rotation 13,2, 43,9, 16,8. La borne de 80 n'a pas bougé. Le geste cherchait à chaque image où écrire le nom des pièces, que personne ne lit en vol.
+Suite pour le spécialiste 2D : le lâcher du coin (environ 370 ms, déjà long avant) cherche la place des trente noms et compte deux fois les pièces fermées ; la première image du geste ; à essayer sur un vrai iPhone.
+
+iPhone simulé, 30/12 à 20 h 18 (d49fd2d) : salle d'eau et chambre vues. Carrelage gris clair aux joints nets, pas trop sombre ; ombres au sol justes ; aucune ligne en pointillé sur les murs (défaut du banc seulement). À reprendre : tache de soleil trop floue sur le mur de la salle d'eau ; ni faïence ni plinthe (confié à `specialiste-logement`).
+Version d'essai 89ceb3b : suite verte sur GitHub (6777), coin tiré 23,7 ms sur 30 pièces.
+
+Superviseur design sur 89ceb3b : REFUSÉ, à taille de texte NORMALE. Corrigé : la pastille du compteur passait sous la croix et l'éclair (jusqu'à 393 de large avec des nombres à deux chiffres) ; les meubles y cèdent leur place sous 400 de large, le « +1 » ne monte plus sous l'heure ; au bilan, « Réalité augmentée » tombait à 10,5 points à côté de « Voir en 3D » à 15,5.
+C'était la « disproportion » du patron, ou une partie : en comparant 31f12fa à 89ceb3b, le défaut était dans les DEUX images, et je l'ai donné pour bon. Comparer à la version PUBLIÉE, et regarder l'image pour elle-même.
+`controle-design.js` mesure maintenant la pastille d'un texte, pas seulement ses lettres (il signale l'ancien écran), et a un départ `scan-plein`. En cours chez le spécialiste 2D : lâcher au-delà de ×2,4, cotes trop grosses au zoom, sens de lecture à gauche, « Bureau » contre sa chaise.
+
+Superviseur fonctionnalité sur 1409b9a : REFUSÉ. Quitter la 3D autrement que par sa pastille (« Meubler », un constat) laissait la page blanche : la montée efface le plan, un seul chemin de retour le rallumait. Corrigé par une règle unique (`vue` 2D et aucun passage : plan visible), gardée par `quitterla3d`. Corrigé aussi : barre restée pâle quand la vue change pendant son fondu (18 essais au banc de 0 à 400 ms, 0 mal ; ancien code : 10 sur 36) ; zone morte au doigt là où un meuble avait été lâché ; « Tracer des murs » et « Ajouter un mur » depuis la 3D reviennent au plan.
+Leçon : un état visible qui se cache à un endroit et se rallume à un autre finit par rester caché. L'écrire comme une règle sur l'état, jamais comme une étape d'une animation ; et suivre TOUTES les sorties d'un mode, pas celle qu'on a en tête.
+Reste à lui faire essayer : étage, messages du haut, pause du scan, enregistrer et rouvrir, exports. « Ajouter un mur » promet « En tapant sa longueur » et pose, sur un contour fermé, un mur d'un mètre au milieu sans rien demander.
+
 30/12, le logement (spécialiste). Relevé du patron : « Tu n'as pas pensé à tout : les plinthes ». Elles viennent seules en 3D et en visite, avec le sol sous les portes, la barre de seuil,
 la crédence, la faïence de douche et de baignoire. Garage, balcon et buanderie n'ont plus de parquet. Rien en 2D ni dans les documents, sauf ce parquet retiré. Rien en Swift.
 Coût mesuré, 30 pièces : bâti 4 624 → 5 212 triangles, cuisson du jour +7 % de points. Inventaire complet : `logement.md`.

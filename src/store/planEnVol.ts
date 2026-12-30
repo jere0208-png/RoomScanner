@@ -25,7 +25,7 @@
  */
 import { create } from 'zustand';
 import type { ObjectData } from 'react-native-room-scan';
-import { niveauDe, roomParts, wallQuads, type RoomPart, type WallQuad, type WallSeg } from '../geometry/floorplan';
+import { niveauDe, piecesSansNom, wallQuads, type PieceSansNom, type WallQuad, type WallSeg } from '../geometry/floorplan';
 import { finirLeGeste } from './geste';
 import {
   cloreLeGesteDansLHistorique,
@@ -53,7 +53,7 @@ export interface PlanEnVol {
   tous: WallSeg[];
   onglets: Map<string, WallQuad>;
   toutesLesBaies: WallSeg[];
-  parts: RoomPart[];
+  parts: PieceSansNom[];
   /** La pièce qu'on glisse, et de combien : son sol la suit. */
   piece: { id: string; dx: number; dz: number } | null;
 }
@@ -92,7 +92,7 @@ export function volerLAction(
     recopie tous les murs de l'étage, même ceux qu'il ne touche pas.
   */
   // Un mur recopié à l'identique redevient celui d'avant : les pièces qu'il
-  // borde se gardent (voir `roomParts`) — trente recalculées, c'était 94 ms.
+  // borde se gardent (voir `piecesSansNom`) — trente recalculées, c'était 94 ms.
   const duNiveau = apres.walls
     .filter((w) => niveauDe(w) === niveau)
     .map((w) => {
@@ -139,7 +139,7 @@ export function volerLAction(
       tous: duNiveau,
       onglets: tousLesOnglets,
       toutesLesBaies: apres.openings.filter((o) => niveauDe(o) === niveau),
-      parts: roomParts(duNiveau, apres.rooms),
+      parts: piecesSansNom(duNiveau, apres.rooms),
     },
   });
   return true;
