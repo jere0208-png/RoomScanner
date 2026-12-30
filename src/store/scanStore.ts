@@ -5881,6 +5881,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               ? { ...f, along: recaler(f.along, f.wallId) }
               : f,
         ),
+        // Le meuble posé dehors que la pièce englobe devient le sien. Pas sous
+        // le doigt : un bord tiré puis ramené l'aurait pris au passage.
+        ...(!origine && {
+          objects: st.objects.map((o) =>
+            !st.rooms.some((r) => r.id === o.roomId) &&
+            niveauDe(murs[0]) === NIVEAU_RDC &&
+            pointInPolygon({ x: o.transform[12], z: o.transform[14] }, bApres)
+              ? { ...o, roomId }
+              : o,
+          ),
+        }),
         dirty: true,
       });
   };
@@ -10700,19 +10711,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // vit à cet étage voyage avec lui, sinon on recalerait les murs en
         // laissant les meubles vingt mètres plus loin.
         objects: st.objects.map((o) => {
-          const piece = st.rooms.find((r) => r.id === o.roomId);
-          if (!piece || niveauDe(piece) !== n) return o;
+          // Hors de toute pièce, il est au rez-de-chaussée, comme dans le filtre
+          // (`filtrerAuNiveau`) : l'étage bougé, il restait seul sur place.
+          if (niveauDe(st.rooms.find((r) => r.id === o.roomId)) !== n) return o;
           const t = [...o.transform];
           t[12] += dx;
           t[14] += dz;
           return { ...o, transform: t };
         }),
-        ceiling: st.ceiling.map((cl) => {
-          const piece = st.rooms.find((r) => r.id === cl.roomId);
-          return piece && niveauDe(piece) === n
-            ? avecSaTrace(cl, bouge)
-            : cl;
-        }),
+        ceiling: st.ceiling.map((cl) =>
+          niveauDe(st.rooms.find((r) => r.id === cl.roomId)) === n ? avecSaTrace(cl, bouge) : cl,
+        ),
         /*
           LES NOTES SUIVENT LEUR ÉTAGE. Elles portent leur niveau en propre
           (voir `filtrerAuNiveau`), et le recalage les oubliait : on posait
@@ -10743,10 +10752,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const d = tourne({ x: pn.dx, z: pn.dz });
         set({ passagesNatifs: { ...pn, dx: d.x, dz: d.z, angle: (pn.angle ?? 0) + angle } });
       }
-      const dansLeNiveau = (roomId?: string) => {
-        const piece = st.rooms.find((r) => r.id === roomId);
-        return !!piece && niveauDe(piece) === n;
-      };
+      // Hors de toute pièce, au rez-de-chaussée (voir `recalerNiveau`).
+      const dansLeNiveau = (roomId?: string) => niveauDe(st.rooms.find((r) => r.id === roomId)) === n;
       set({
         walls: pivoterNiveau(st.walls, n, c, angle),
         openings: pivoterNiveau(st.openings, n, c, angle),

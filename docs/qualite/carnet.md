@@ -241,6 +241,11 @@ Tour 4 LIVRÉ sur `main` (4625557, exécution 52665853156) : stabilité, cohére
 tour 3 n'avait pas eus) ; images dans `scratchpad/t5/`. Ensuite, par deux : scan et 3D ; électricien et plan 2D ; novice et simplicité ;
 robustesse et concurrence.
 
+Tour 5, corrigé : murs de face faux quand la cloison est dessinée avant le tour ; cour d'un U vue de dehors ; contrôle
+de la cuisine sans meuble bas ; corde en travers des portes du DXF ; meuble hors des pièces laissé sur place par un étage qu'on
+recale. Reste connu : « Scinder » après un mur percé puis une pièce glissée peut laisser un éclat de 5 mm, superposé à un mur
+(`ouverte`, graine 520738260) ; le plan et les surfaces restent justes. En attente : lots `tour/pdf-5` et `tour/finitions-5`.
+
 ## Stabilité (30/12)
 
 Le banc `hasarddesactions` tire des gestes au sort sur sept plans et vérifie tout après chacun ; `apreslegeste` garde les

@@ -529,4 +529,23 @@ describe('ce que le juge de la stabilité a trouvé', () => {
       expect([w.id.slice(-1), pieceDuCote(w, s, walls, rooms)]).toEqual([w.id.slice(-1), rooms[0].id]);
     }
   });
+
+  it('le meuble posé hors des pièces suit son étage, et la pièce qui grandit jusqu’à lui le prend', () => {
+    st().reset();
+    st().commencerAuClavier();
+    st().poserLeTrace([{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 4, z: 3 }, { x: 0, z: 3 }], { ferme: true, accroche: false });
+    const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0.4, 1.5, 1];
+    const dehors = { id: 'm', category: 'table', width: 0.8, depth: 0.8, height: 0.75, transform: T };
+    const ou = () => [st().objects[0].transform[12], st().objects[0].transform[14]];
+    const coin = () => st().walls[0].a;
+    useScanStore.setState({ objects: [dehors] as never });
+    const ecart = [ou()[0] - coin().x, ou()[1] - coin().z];
+    st().recalerNiveau(0, 1, 2);
+    expect([ou()[0] - coin().x, ou()[1] - coin().z]).toEqual(ecart);
+    st().tournerNiveau(0, Math.PI / 2);
+    expect(Math.hypot(ou()[0] - coin().x, ou()[1] - coin().z)).toBeCloseTo(Math.hypot(...ecart), 6);
+    st().tournerNiveau(0, -Math.PI / 2);
+    st().resizeRoom(st().rooms[0].id, 7, 3);
+    expect(st().objects[0].roomId).toBe(st().rooms[0].id);
+  });
 });

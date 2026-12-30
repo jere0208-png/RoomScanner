@@ -201,7 +201,8 @@ const surUnMeuble = (f: (u: Tirage, s: ScanState, o: ScanState['objects'][0]) =>
   if (o) f(u, s, o);
 };
 const surUnAppareil = (f: (u: Tirage, s: ScanState, o: ScanState['fixtures'][0]) => void): Action => (u, s) => {
-  const o = parmi(u, s.fixtures);
+  // Ceux de l'étage affiché : le doigt n'atteint pas les autres.
+  const o = parmi(u, s.fixtures.filter((x) => niveauDe(s.walls.find((w) => w.id === x.wallId)) === s.niveauCourant));
   if (o) f(u, s, o);
 };
 const TYPES = ['door', 'window', 'opening'] as const;
