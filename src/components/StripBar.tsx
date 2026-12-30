@@ -30,6 +30,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -433,7 +434,9 @@ export function StripBar({
   onFermer?: () => void;
   styles: Record<string, object>;
 }) {
-
+  // En caractères agrandis, la consigne se coupait (« Touchez un prem… ») :
+  // une ligne de plus pour chacun. À taille normale, rien ne change.
+  const agrandi = useWindowDimensions().fontScale > 1;
   return (
     <CarteDuMenu style={styles.bandeau}>
       {/*
@@ -451,10 +454,10 @@ export function StripBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={icone} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} numberOfLines={1}>
+          <Text style={styles.bandeauTitre} numberOfLines={agrandi ? 2 : 1}>
             {strong}
           </Text>
-          <Text style={styles.bandeauSous} numberOfLines={2}>
+          <Text style={styles.bandeauSous} numberOfLines={agrandi ? 3 : 2}>
             {note}
           </Text>
         </View>

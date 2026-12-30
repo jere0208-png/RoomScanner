@@ -637,6 +637,9 @@ const themed = (c: Palette) =>
       paddingHorizontal: 26,
       paddingVertical: 9,
       borderRadius: radius.pill,
+      // « Annuel » et ses mois offerts font deux lignes : « Mensuel » restait collé en haut.
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     /*
       LA PASTILLE ACTIVE SE DÉTACHE VRAIMENT — relevé du patron : le design

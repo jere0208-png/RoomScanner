@@ -100,7 +100,8 @@ describe('le bandeau du mur tient dans son bloc', () => {
       .findAllByType(Text)
       .find((n) => n.props.children === '1,19 m')!;
     // Elle n'a plus à résister à personne : elle ne partage plus sa ligne.
-    expect(cote.props.numberOfLines).toBe(1);
+    // Jest se dit en caractères doublés : la seconde ligne n'y est qu'un droit (voir `groscaracteres5`).
+    expect(cote.props.numberOfLines).toBeLessThanOrEqual(2);
     // La rangée des gestes : une ligne qui défile (voir `RangeeDActions`).
     const rangee = t.root
       .findAll((n) => n.props?.horizontal === true && !!n.props?.contentContainerStyle)

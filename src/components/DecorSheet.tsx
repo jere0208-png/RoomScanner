@@ -28,7 +28,7 @@ import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
-import { radius, themedStyles, useTheme, type Palette } from '../theme';
+import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
 const sombre = (hex: string) => {
@@ -655,10 +655,16 @@ export function DecorSheet({
           setOnglet(cle);
         }}>
         {visuel}
-        <Text style={[s.tuileNom, pris && s.tuileNomPris]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {/* L'onglet a une hauteur fixe : au-delà du plafond, la valeur poussait le nom dehors. */}
+        <Text
+          style={[s.tuileNom, pris && s.tuileNomPris]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          maxFontSizeMultiplier={PLAFOND_BARRE}>
           {nom}
         </Text>
-        <Text style={s.tuileValeur} numberOfLines={2}>
+        <Text style={s.tuileValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {valeur}
         </Text>
       </Pressable>
@@ -690,7 +696,10 @@ export function DecorSheet({
         {/* Le nom du plan : ouverte depuis l'accueil, la feuille cache le sien,
             et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
         <View style={s.titres}>
-          <Text style={s.titre}>Décorer</Text>
+          {/* Une ligne : en gros caractères, le mot se cassait en « Décore / r ». */}
+          <Text style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
+            Décorer
+          </Text>
           {!!nomDuPlan && (
             <Text style={s.sousTitre} numberOfLines={1}>
               {nomDuPlan}
@@ -733,7 +742,9 @@ export function DecorSheet({
           <Svg width={16} height={16} viewBox="0 0 24 24">
             <Path d={SOLAIRES.undo} fill={peutAnnuler ? c.ink : c.inkFaint} fillRule="evenodd" />
           </Svg>
-          <Text style={[s.annulerMot, !peutAnnuler && s.annulerMotEteint]}>Annuler</Text>
+          <Text style={[s.annulerMot, !peutAnnuler && s.annulerMotEteint]} maxFontSizeMultiplier={PLAFOND_BARRE}>
+            Annuler
+          </Text>
         </Pressable>
       </View>
 
