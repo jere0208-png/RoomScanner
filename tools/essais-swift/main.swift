@@ -175,7 +175,7 @@ do {
 do {
   // La pause : dix minutes sur une table, l'iPhone chauffe à la troisième.
   func vu(_ relief: Bool, chaleur: Int = 0, lisible: Bool = true, memoire: Int = 1500, suivi: RegleDuRelief.Suivi = .limite) -> RegleDuRelief.Vu {
-    RegleDuRelief.Vu(lisible: lisible, relief: relief, profondeur: nil, suivi: suivi, chaleur: chaleur, cameraLente: false, memoire: memoire)
+    RegleDuRelief.Vu(lisible: lisible, relief: relief, profondeur: true, suivi: suivi, chaleur: chaleur, cameraLente: false, memoire: memoire)
   }
   func enScan() -> RegleDuRelief {
     var r = RegleDuRelief()
@@ -320,6 +320,8 @@ func avancees(_ d: [String: Any], _ matiere: String) -> [Int] {
 let coffre = { (u: Float, v: Float) -> Float in abs(u - 0.5) < 0.6 && v > 0.55 && v < 0.80 ? 0.14 : 0 }
 let plat = { (_: Float, _: Float) -> Float in 0 }
 
+// Son tirage à elle : une épreuve de plus à la règle ne change pas ces nuages.
+h = Hasard(e: 20261231)
 do {
   let d = compter(balayer(0.01, plat), balayer(0.01, coffre))
   print(d)
@@ -329,8 +331,12 @@ do {
   verifier("le bruit d'un mur plat reste sous 1 cm", (1...10).contains(n(d, "maillage", "bruit")))
 }
 do {
-  let d = compter(balayer(0.01, coffre), balayer(0.01, coffre))
-  verifier("les deux voient : elles s'accordent", n(d, "accord") >= 10, "\(n(d, "accord"))")
+  // Quatre passages : un seul laissait des carreaux vides au hasard, et l'accord avec.
+  let quatre = { (0..<4).flatMap { _ in balayer(0.01, coffre) } }
+  let d = compter(quatre(), quatre())
+  let moins = min(n(d, "maillage", "relief"), n(d, "profondeur", "relief"))
+  verifier("les deux voient : elles s'accordent", moins >= 15 && n(d, "accord") * 10 >= moins * 9,
+           "\(n(d, "accord")) sur \(moins)")
 }
 do {
   // La cote prise au mètre se retrouve, de 6 à 28 cm, même la fenêtre cadrée 20 cm trop haut.
