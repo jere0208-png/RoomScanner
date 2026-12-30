@@ -21,7 +21,7 @@ import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from '../../components/Sheet';
 import { useTheme } from '../../theme';
-import { PEINTURES, PEINTURE_DEFAUT, type Peinture } from '../../ui/peintures';
+import { COCHE_CLAIRE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, type Peinture } from '../../ui/peintures';
 import { SOLS, SOL_DEFAUT } from '../../ui/habillage';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
@@ -34,6 +34,9 @@ const sombre = (hex: string) => {
 import { SOLAIRES } from '../../ui/solaires';
 import { getStyles } from './styles';
 
+/** « D'origine » en tête, comme dans « Décorer » : retirer la peinture n'est pas la peindre en blanc. */
+const NUANCIER_PIECE = [MUR_RELEVE, ...PEINTURES];
+
 export function PeintureSheet({
   visible,
   nomPiece,
@@ -42,7 +45,7 @@ export function PeintureSheet({
   onClose,
   titre,
   aide,
-  nuancier = PEINTURES,
+  nuancier = NUANCIER_PIECE,
   defaut = PEINTURE_DEFAUT,
   sol,
 }: {
@@ -60,15 +63,15 @@ export function PeintureSheet({
   defaut?: string;
   /** Le sol de la pièce, sous ses murs. */
   sol?: { choisi: string | null; onChoisir: (cle: string | null) => void };
-  /** La clé posée sur la pièce, ou `null` : elle est alors au blanc. */
+  /** La clé posée sur la pièce, ou `null` : elle est alors d'origine. */
   choisie: string | null;
   onChoisir: (cle: string | null) => void;
   onClose: () => void;
 }) {
   const c = useTheme();
   const styles = getStyles(c);
-  // Une pièce sans peinture EST au blanc cassé : la première case porte donc
-  // la coche, plutôt que de laisser le nuancier sans réponse.
+  // Une pièce sans peinture est d'origine : la première case porte la coche,
+  // plutôt que de laisser le nuancier sans réponse.
   /*
     LA FEUILLE GARDE SES MOTS EN DESCENDANT : la page oublie le mur ou le
     meuble visé à l'instant où l'on choisit, et le titre changeait sous les
@@ -123,7 +126,7 @@ export function PeintureSheet({
                       fill="none"
                       /* La coche se pose SUR la teinte : sur un
                          anthracite, une coche sombre ne se voit pas. */
-                      stroke={sombre(p.hex) ? '#FFFFFF' : c.ink}
+                      stroke={sombre(p.hex) ? '#FFFFFF' : COCHE_CLAIRE}
                       strokeWidth={2.2}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -176,7 +179,7 @@ export function PeintureSheet({
                         <Path
                           d={SOLAIRES.coche}
                           fill="none"
-                          stroke={sombre(s.hex) ? '#FFFFFF' : c.ink}
+                          stroke={sombre(s.hex) ? '#FFFFFF' : COCHE_CLAIRE}
                           strokeWidth={2.2}
                           strokeLinecap="round"
                           strokeLinejoin="round"

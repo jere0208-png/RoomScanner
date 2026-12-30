@@ -206,11 +206,15 @@ Simplicité (scans `t2` et `l`) :
 Règles communes, tenues par les bancs `memesmots`, `memescroix`, `entetecommun` :
 - un geste, un nom (`GESTES`, `src/ui/mots.ts`) : Visiter, Exporter, Sur la table, Poser une question ; et une seule icône ;
 - une page prend `EnTetePage` (retour 40 points à 20 du bord, titre au centre). « Mes plans » garde son titre à gauche, le plan sa barre ;
-- tout ce qui s'ouvre par-dessus est une feuille (`SheetShell`) ; seuls les deux catalogues sont des fenêtres. La sortie est `CroixFermer`, en haut à droite ;
-- un message (`astuce`) se pose sous l'en-tête, jamais sur les boutons du bas ; ce qui peut se couper passe en dernier.
+- tout ce qui s'ouvre par-dessus est une feuille (`SheetShell`), tableau existant compris ; seuls les deux
+  catalogues sont des fenêtres. La sortie est `CroixFermer`, en haut à droite ;
+- un message (`astuce`) se pose sous l'en-tête, jamais sur les boutons du bas ; ce qui peut se couper passe en dernier ;
+- ce qui s'annule est en bas (`BandeauAnnuler`), sous le pouce ; ce que la page montre déjà (une copie dans la liste) ne se dit pas
+  en plus, et deux messages ne se croisent jamais ;
+- ce qui distingue passe devant : « Copie 2 de X », « Plan 2 du … », jamais en queue où la liste coupe.
 
 Au patron : « Décorer » depuis la 2D laisse en 3D ; le « + » de « Mes plans » crée un dossier ; deux icônes pour exporter
-(flèche à l'accueil, partage sur le plan). Reste : `ExistantSheet` (tableau existant) n'est pas encore dans la feuille commune.
+(flèche à l'accueil, partage sur le plan).
 ## Tour 4, « Dessiner » (29/12)
 
 Tranché par le patron (« des erreurs si on glisse le doigt et qu'on lâche ») : un glissé tire un mur, un appui pose un

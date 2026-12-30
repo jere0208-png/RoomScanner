@@ -340,7 +340,7 @@ describe('noms des plans', () => {
     const id = st().duplicateSave('a');
     expect(id).not.toBeNull();
     const copie = st().saves.find((s) => s.id === id)!;
-    expect(copie.name).toBe('Maison (copie)');
+    expect(copie.name).toBe('Copie de Maison');
     // `saves[0]` n'est PAS la copie : c'est ce que le message lisait.
     expect(st().saves[0].id).toBe('z');
   });
@@ -362,7 +362,8 @@ describe('noms des plans', () => {
     const noms = [id1, id2].map((id) => st().saves.find((s) => s.id === id)!.name);
     for (const n of noms) expect(Array.from(n).length).toBeLessThanOrEqual(NOM_PLAN_MAX);
     expect(new Set(noms).size).toBe(2);
-    expect(noms[1]).toMatch(/ — version 2$/);
+    // « (copie) — version 2 » à l'époque ; ce qui distingue passe devant (voir `copiede`).
+    expect(noms[1]).toMatch(/^Copie 2 de /);
   });
 
   it('nomDeVersion coupe la base avant le numéro', () => {

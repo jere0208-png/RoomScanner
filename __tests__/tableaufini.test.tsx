@@ -31,6 +31,7 @@ import { etiquettesDuTableau, tableauDepuisLePlan } from '../src/geometry/tablea
 import type { Circuit, Differential } from '../src/geometry/nfc15100';
 import { nommerOrgane } from '../src/components/TableauVivant';
 import { TableauRealiste } from '../src/components/TableauRealiste';
+import { SheetShell } from '../src/components/Sheet';
 import { TableauFiniSheet } from '../src/components/TableauFiniSheet';
 import { ExistantSheet } from '../src/screens/result/ExistantSheet';
 import { SOLAIRES } from '../src/ui/solaires';
@@ -56,6 +57,9 @@ const textes = (t: TestRenderer.ReactTestRenderer) => [
   ...t.root.findAllByType(Text).map((n) => (Array.isArray(n.props.children) ? n.props.children.join('') : String(n.props.children ?? ''))),
 ];
 const traces = (t: TestRenderer.ReactTestRenderer) => t.root.findAllByType(Path).map((p) => String(p.props.d));
+
+// La feuille finit son animation avant que Jest ne démonte l'environnement (voir `relevetableau`).
+afterAll(() => new Promise((r) => setTimeout(r, 600)));
 
 describe('la construction du tableau', () => {
   it('l’interrupteur général et le répartiteur se posent sur le rail, à leur largeur', () => {
@@ -231,10 +235,12 @@ describe('la construction, dans la feuille du tableau', () => {
   });
 
   it('« Voir le tableau fini » ouvre son rendu', () => {
+    // Une fois la feuille partie : voir `tableauenfeuille`, qui rejoue la descente.
     const voir = jest.fn();
     const t = monter({ onVoirFini: voir });
     const b = t.root.findAll((n) => n.props?.accessibilityLabel === 'Voir le tableau fini' && typeof n.props?.onPress === 'function')[0];
     act(() => b.props.onPress());
+    act(() => t.root.findAllByType(SheetShell)[0].props.onClosed());
     expect(voir).toHaveBeenCalled();
     act(() => t.unmount());
   });

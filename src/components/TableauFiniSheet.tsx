@@ -22,7 +22,7 @@ import { dimensionsDuCoffret, implanter, type TableauExistant } from '../geometr
 import { etiquettesDuTableau } from '../geometry/tableauFini';
 import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
-import { BackChevron } from './BackChevron';
+import { EnTetePage } from './EnTetePage';
 import { TableauRealiste, teinteDeLEtiquette } from './TableauRealiste';
 import { nommerOrgane } from './TableauVivant';
 
@@ -55,23 +55,16 @@ export function TableauFiniSheet({
     return { impl, ordre, largeurMm, etiquettes: etiquettesDuTableau(tableau) };
   }, [tableau]);
   if (!visible) return null;
-  const echelle = lecture ? Math.max(0.6, (width - 32) / lecture.largeurMm) : 1;
+  const echelle = lecture ? Math.max(0.6, (width - 40) / lecture.largeurMm) : 1;
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={[s.fond, { paddingTop: marges.top + 6 }]}>
-        <View style={s.tete}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={10} style={s.retour} onPress={onClose}>
-            <BackChevron color={c.ink} size={22} />
-          </Pressable>
-          <View style={s.titres}>
-            <Text style={s.titre}>Le tableau</Text>
-            <Text style={s.sous}>
-              {projete
-                ? 'Projeté d’après le plan — constituez-le pour qu’il soit le vôtre.'
-                : 'Tel que vous l’avez constitué.'}
-            </Text>
-          </View>
-        </View>
+      <View style={[s.fond, { paddingTop: marges.top }]}>
+        <EnTetePage titre="Le tableau" onRetour={onClose} />
+        <Text style={s.sous}>
+          {projete
+            ? 'Projeté d’après le plan — constituez-le pour qu’il soit le vôtre.'
+            : 'Tel que vous l’avez constitué.'}
+        </Text>
         {onModifier ? (
           <Pressable
             accessibilityRole="button"
@@ -126,20 +119,9 @@ export function TableauFiniSheet({
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
-    tete: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 },
-    retour: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    titres: { flex: 1 },
-    titre: { color: c.ink, fontSize: 22, fontWeight: '700' },
-    sous: { color: c.inkSoft, fontSize: 13, marginTop: 2 },
+    sous: { color: c.inkSoft, fontSize: 13, textAlign: 'center', marginHorizontal: 20 },
     modifier: {
-      marginHorizontal: 16,
+      marginHorizontal: 20,
       marginTop: 12,
       height: 44,
       borderRadius: radius.pill,
@@ -148,7 +130,7 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
     },
     modifierTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-    dessin: { paddingHorizontal: 16, paddingTop: 16 },
+    dessin: { paddingHorizontal: 20, paddingTop: 16 },
     section: {
       color: c.inkSoft,
       fontSize: 13,
@@ -157,19 +139,19 @@ const getStyles = themedStyles((c: Palette) =>
       letterSpacing: 0.4,
       marginTop: 18,
       marginBottom: 6,
-      marginHorizontal: 16,
+      marginHorizontal: 20,
     },
     ligne: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
       paddingVertical: 8,
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
     },
     pastille: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
     ligneTextes: { flex: 1 },
     ligneNom: { color: c.ink, fontSize: 15, fontWeight: '600' },
     ligneDetail: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
-    vide: { color: c.inkSoft, fontSize: 14, margin: 16 },
+    vide: { color: c.inkSoft, fontSize: 14, margin: 20 },
   }),
 );

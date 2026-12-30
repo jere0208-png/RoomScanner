@@ -257,7 +257,9 @@ export function PaywallScreen() {
       <RetourGlisse
         onRetour={fermer}
         style={[s.fond, { paddingTop: insets.top }]}>
-        <EnTetePage titre="Abonnement" onRetour={fermer} />
+        {/* Sans titre : « Passer en EchoPlan Pro » est celui de la page, et trois
+            titres s'empilaient. */}
+        <EnTetePage onRetour={fermer} />
 
         {/*
           L'IDENTITÉ DE LA MAISON, DERRIÈRE LE TITRE.
@@ -292,13 +294,15 @@ export function PaywallScreen() {
             il tient l'écran comme une affiche, et le regard tombe droit
             sur le nom.
           */}
-          <Text style={s.titre}>Passer en</Text>
-          <TexteVif
-            texte="EchoPlan Pro"
-            taille={31}
-            fond={c.bg}
-            style={s.titreNom}
-          />
+          <View accessible accessibilityRole="header" accessibilityLabel="Passer en EchoPlan Pro">
+            <Text style={s.titre}>Passer en</Text>
+            <TexteVif
+              texte="EchoPlan Pro"
+              taille={31}
+              fond={c.bg}
+              style={s.titreNom}
+            />
+          </View>
           <Text style={s.sousTitre}>
             Tout l’outil. Résiliable à tout moment.
           </Text>

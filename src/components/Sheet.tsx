@@ -254,6 +254,21 @@ export function glisserFerme(dy: number, vy: number, hauteur: number): boolean {
   return dy > Math.max(1, hauteur) * 0.3 || vy > 0.8;
 }
 
+/** L'air laissé entre le champ et le bord : on voit que la feuille continue. */
+const AIR_DU_CHAMP = 16;
+
+/**
+ * DE COMBIEN DÉFILER POUR VOIR LE CHAMP ACTIF — zéro s'il est déjà en vue :
+ * une feuille qui bouge sans raison fait perdre la ligne. Un champ plus haut
+ * que la place montre son début, là où l'on commence à lire.
+ */
+export function versLeChamp(champ: { haut: number; bas: number }, vue: { haut: number; bas: number }): number {
+  const parLeHaut = champ.haut - vue.haut - AIR_DU_CHAMP;
+  if (champ.haut < vue.haut) return parLeHaut;
+  if (champ.bas <= vue.bas) return 0;
+  return Math.max(0, Math.min(champ.bas - vue.bas + AIR_DU_CHAMP, parLeHaut));
+}
+
 export function SheetShell({
   visible,
   onClose,
@@ -335,6 +350,26 @@ export function SheetShell({
   */
   const marges = useSafeAreaInsets();
   const hauteurMax = Math.max(220, hauteurEcran - clavier - marges.top - 10);
+  /*
+    LE CHAMP QU'ON REMPLIT RESTE EN VUE — vu à 375 × 667 : iOS amène le champ
+    en vue au moment où on le touche, AVANT que le clavier lève la feuille et
+    la raccourcisse ; « Nom de la pièce » finissait dessous. On regarde donc
+    une fois la feuille à sa nouvelle hauteur, mesures à l'écran en main.
+  */
+  const liste = useRef<ScrollView>(null);
+  const defileDe = useRef(0);
+  const montrerLeChamp = () => {
+    if (clavier <= 0) return;
+    const champ = TextInput.State.currentlyFocusedInput?.();
+    const vue = liste.current as unknown as Pick<View, 'measureInWindow'> | null;
+    if (!champ || !vue?.measureInWindow) return;
+    vue.measureInWindow((_x, haut, _l, h) =>
+      champ.measureInWindow((_cx, y, _cl, ch) => {
+        const pas = versLeChamp({ haut: y, bas: y + ch }, { haut, bas: haut + h });
+        if (pas) liste.current?.scrollTo({ y: Math.max(0, defileDe.current + pas), animated: !reduit });
+      }),
+    );
+  };
   const monte = useRef(new Animated.Value(0)).current;
   /*
     « RÉDUIRE LES ANIMATIONS » : UN FONDU, SANS GLISSEMENT — revue UX iOS.
@@ -404,6 +439,8 @@ export function SheetShell({
     }
     if (partie.current) return;
     partie.current = true;
+    // La liste se démonte avec la fenêtre : rouverte, elle repart d'en haut.
+    defileDe.current = 0;
     onClosed?.();
   }, [rendu, onClosed]);
   return (
@@ -498,8 +535,14 @@ export function SheetShell({
               <CroixFermer coin onFermer={onClose} />
               {defile ? (
                 <ScrollView
+                  ref={liste}
                   style={styles.defile}
                   bounces={false}
+                  scrollEventThrottle={32}
+                  onScroll={(e) => {
+                    defileDe.current = e.nativeEvent.contentOffset.y;
+                  }}
+                  onLayout={montrerLeChamp}
                   keyboardShouldPersistTaps="handled"
                   keyboardDismissMode="none">
                   {children}

@@ -40,7 +40,7 @@ import { ancrerElec } from '../geometry/viseur';
 import { mursNetsDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
-import { PEINTURES, hexDePeinture } from '../ui/peintures';
+import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
 import { LaserSheet } from './result/LaserSheet';
@@ -203,7 +203,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDePieceLibre, nomDeVersion, useScanStore, type TraceEnCours } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -3082,8 +3082,8 @@ export function ResultScreen() {
     démontage.
 
     Le délai reste un délai : la bonne attente serait la fermeture EFFECTIVE
-    (`onClosed` de la coquille, comme le font les menus), mais les feuilles
-    d'où partent ces suites — le tableau existant, le tableau fini,
+    (`onClosed` de la coquille, comme le font les menus et le tableau
+    existant), mais les feuilles d'où partent ces suites — le tableau fini,
     « Décorer » — ne l'exposent pas encore.
   */
   const suitesEnAttente = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -5114,7 +5114,7 @@ export function ResultScreen() {
                           subtitle: enCours
                             ? `« ${scanName} » garde sa dernière version enregistrée ; vos modifications en cours partent dans la nouvelle.`
                             : `« ${scanName} » reste tel quel.`,
-                          value: nomDeVersion(
+                          value: nomDeCopie(
                             scanName,
                             useScanStore.getState().saves.map((x) => x.name),
                           ),
@@ -8188,10 +8188,7 @@ export function ResultScreen() {
         onPlacer={poserLeTableau}
         onVoir={tableauDuPlan ? () => voirAuMur(tableauDuPlan) : undefined}
         pieces={rooms.map((r, i) => r.name || `Pièce ${i + 1}`)}
-        onVoirFini={() => {
-          setExistantOuvert(false);
-          ouvrirApres(() => setTableauFini(true));
-        }}
+        onVoirFini={() => setTableauFini(true)}
       />
 
       {/* ---------- Le tableau fini, en vrai ---------- */}
@@ -8465,7 +8462,7 @@ export function ResultScreen() {
             titre="Peindre ce mur"
             aide={`Côté ${nom} seulement : l’autre face garde sa teinte. En 3D, rien ne change au relevé.`}
             nuancier={[
-              { cle: 'piece', nom: 'Comme la pièce', hex: hexDePeinture(piece?.peinture) ?? '#FFFCF6' },
+              { cle: 'piece', nom: 'Comme la pièce', hex: hexDePeinture(piece?.peinture) ?? MUR_RELEVE.hex },
               ...PEINTURES,
             ]}
             defaut="piece"

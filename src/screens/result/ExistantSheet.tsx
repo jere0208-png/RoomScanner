@@ -27,11 +27,9 @@
  * téléphone ; chaque organe se pose en un ou deux appuis, les valeurs qu'on
  * rencontre vraiment (2, 10, 16, 20, 32 A) sont des boutons, pas un clavier.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -39,7 +37,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { radius, shadowCard, useTheme, type Palette } from '../../theme';
+import { radius, useTheme, type Palette } from '../../theme';
 import {
   bilanExistant,
   calibreMaxDe,
@@ -68,7 +66,8 @@ import {
   usePulsation,
   type FauteDuModule,
 } from '../../components/TableauVivant';
-import { CroixFermer } from '../../components/CroixFermer';
+import { SheetShell } from '../../components/Sheet';
+import { pluriel } from '../../ui/mots';
 
 /**
  * Les calibres qu'on rencontre vraiment sur un rail, dans cet ordre — 25 A
@@ -334,534 +333,524 @@ export function ExistantSheet({
 
   /*
     CE QUI OUVRE UN AUTRE ÉCRAN ATTEND QUE LA FEUILLE SOIT PARTIE. Le mur
-    s'ouvre dans une autre fenêtre : demandée pendant que celle-ci descend,
-    iOS la refuse. On part d'abord, on agit ensuite — à la fin de la
-    descente, ou au plus tard une demi-seconde après.
+    et le tableau fini s'ouvrent dans une autre fenêtre : demandée pendant
+    que celle-ci descend, iOS la refuse. On part d'abord, on agit ensuite, au
+    signal de la coquille (`onClosed`) et non à un délai deviné.
   */
   const ensuite = useRef<null | (() => void)>(null);
-  const lancerEnsuite = () => {
+  const lancerEnsuite = useCallback(() => {
     const f = ensuite.current;
     ensuite.current = null;
     f?.();
-  };
+  }, []);
   const quitterPuis = (f: () => void) => {
     ensuite.current = f;
     onClose();
   };
   useEffect(() => {
-    if (visible || !ensuite.current) return;
-    const t = setTimeout(lancerEnsuite, 500);
-    return () => clearTimeout(t);
+    // Rouverte pendant la descente : la suite d'avant n'a plus lieu d'être.
+    if (visible) ensuite.current = null;
   }, [visible]);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={lancerEnsuite}>
+    /*
+      LE DÉFILEMENT NE SE DISPUTE PAS — relevé du patron : « dans le menu du
+      tableau existant, le scroll est bug ». La feuille ne défile pas
+      elle-même (`defile`) : le verdict reste en vue pendant qu'on clipse, et
+      seul le coffret défile. Son fond est celui de la page : les cases
+      blanches s'y détachent.
+    */
+    <SheetShell visible={visible} onClose={onClose} onClosed={lancerEnsuite} defile={false} styleFeuille={styles.carte}>
+      <View style={styles.tete}>
+        <Text style={styles.titre}>Tableau existant</Text>
+        <Text style={styles.sousTitre}>
+          {departs.length === 0
+            ? 'Touchez une place du tableau, choisissez ce que vous y voyez.'
+            : `${pluriel(departs.length, 'organe')} · ${pluriel(impl.occupees, 'module')} sur ${impl.places}`}
+        </Text>
+      </View>
+      {/* Le rendu réaliste du tableau, tel qu'il sera fini. */}
+      {onVoirFini && departs.length > 0 ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Voir le tableau fini"
+          style={[styles.lienBouton, styles.voirFini]}
+          onPress={() => {
+            haptic('leger');
+            quitterPuis(onVoirFini);
+          }}>
+          <Text style={styles.lienBoutonTexte}>Voir le tableau fini</Text>
+        </TouchableOpacity>
+      ) : null}
       {/*
-        LE DÉFILEMENT NE SE DISPUTE PLUS — relevé du patron : « dans le menu
-        du tableau existant, le scroll est bug ». La carte était un bouton
-        (pour que toucher dedans ne ferme pas la feuille) : il réclamait
-        chaque geste au défilement, qui hésitait, sautait ou ne partait pas.
-        Le fond qui ferme est maintenant posé À CÔTÉ de la carte, derrière
-        elle — la carte est une simple vue, et le défilement est seul maître.
+        DÉDUIT DU PLAN, PAS RELEVÉ — revue « Marc » : on pouvait remettre
+        au client un tableau fictif déclaré conforme. Le bandeau le dit
+        tant qu'on n'a pas confirmé l'avoir vérifié.
       */}
-      <View style={styles.fond}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Fermer le tableau" onPress={onClose} />
-        <View style={styles.carte}>
-          <View style={styles.tete}>
-            <View style={styles.teteTexte}>
-              <Text style={styles.titre}>Tableau existant</Text>
-              <Text style={styles.sousTitre}>
-                {departs.length === 0
-                  ? 'Touchez une place du tableau, choisissez ce que vous y voyez.'
-                  : `${departs.length} organe(s) · ${impl.occupees} module(s) sur ${impl.places}`}
-              </Text>
-            </View>
-            <CroixFermer onFermer={onClose} />
-          </View>
-          {/* Le rendu réaliste du tableau, tel qu'il sera fini. */}
-          {onVoirFini && departs.length > 0 ? (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Voir le tableau fini"
-              style={[styles.lienBouton, styles.voirFini]}
-              onPress={() => {
-                haptic('leger');
-                onVoirFini();
-              }}>
-              <Text style={styles.lienBoutonTexte}>Voir le tableau fini</Text>
-            </TouchableOpacity>
-          ) : null}
-          {/*
-            DÉDUIT DU PLAN, PAS RELEVÉ — revue « Marc » : on pouvait remettre
-            au client un tableau fictif déclaré conforme. Le bandeau le dit
-            tant qu'on n'a pas confirmé l'avoir vérifié.
-          */}
-          {existant?.projete ? (
-            <View style={styles.projete} testID="tableau-projete">
-              <Text style={styles.projeteTitre}>Tableau projeté, pas relevé</Text>
-              <Text style={styles.projeteTexte}>
-                L’app l’a déduit du plan. Ajustez-le organe par organe, ou repartez d’un coffret vide.
-              </Text>
-              <View style={styles.projeteBoutons}>
-                {onVider ? (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="Partir d’un coffret vide"
-                    onPress={() => {
-                      haptic('leger');
-                      onVider();
-                    }}>
-                    <Text style={styles.projeteLien}>Partir d’un coffret vide</Text>
-                  </TouchableOpacity>
-                ) : null}
-                {onConfirmerReleve ? (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="C’est bien le tableau en place"
-                    onPress={() => {
-                      haptic('succes');
-                      onConfirmerReleve();
-                    }}>
-                    <Text style={styles.projeteLien}>C’est bien le tableau en place</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            </View>
-          ) : null}
-          {/*
-            REPARTIR DE ZÉRO — ouvert sur un tableau jamais constitué, la
-            feuille se remplit de celui que le plan appelle. Qui relève un
-            tableau ancien, différent, le vide d'abord ; un second geste le
-            confirme, et « Annuler » du plan le rend.
-          */}
-          {onVider && departs.length > 0 ? (
-            <View style={styles.viderLigne}>
+      {existant?.projete ? (
+        <View style={styles.projete} testID="tableau-projete">
+          <Text style={styles.projeteTitre}>Tableau projeté, pas relevé</Text>
+          <Text style={styles.projeteTexte}>
+            L’app l’a déduit du plan. Ajustez-le organe par organe, ou repartez d’un coffret vide.
+          </Text>
+          <View style={styles.projeteBoutons}>
+            {onVider ? (
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={aVider ? 'Confirmer : retirer tous les organes' : 'Vider le tableau'}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityLabel="Partir d’un coffret vide"
                 onPress={() => {
-                  if (!aVider) {
-                    haptic('leger');
-                    setAVider(true);
-                    return;
-                  }
-                  haptic('alerte');
-                  setAVider(false);
+                  haptic('leger');
                   onVider();
                 }}>
-                <Text style={[styles.viderTexte, aVider && { color: c.dangerTexte }]}>
-                  {aVider ? `Retirer les ${departs.length} organe(s) ?` : 'Vider le tableau'}
-                </Text>
+                <Text style={styles.projeteLien}>Partir d’un coffret vide</Text>
               </TouchableOpacity>
-              {aVider ? (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Garder le tableau" onPress={() => setAVider(false)}>
-                  <Text style={styles.viderTexte}>Garder</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+            ) : null}
+            {onConfirmerReleve ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="C’est bien le tableau en place"
+                onPress={() => {
+                  haptic('succes');
+                  onConfirmerReleve();
+                }}>
+                <Text style={styles.projeteLien}>C’est bien le tableau en place</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+      {/*
+        REPARTIR DE ZÉRO — ouvert sur un tableau jamais constitué, la
+        feuille se remplit de celui que le plan appelle. Qui relève un
+        tableau ancien, différent, le vide d'abord ; un second geste le
+        confirme, et « Annuler » du plan le rend.
+      */}
+      {onVider && departs.length > 0 ? (
+        <View style={styles.viderLigne}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={aVider ? 'Confirmer : retirer tous les organes' : 'Vider le tableau'}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => {
+              if (!aVider) {
+                haptic('leger');
+                setAVider(true);
+                return;
+              }
+              haptic('alerte');
+              setAVider(false);
+              onVider();
+            }}>
+            <Text style={[styles.viderTexte, aVider && { color: c.dangerTexte }]}>
+              {aVider ? departs.length > 1 ? `Retirer les ${departs.length} organes ?` : 'Retirer l’organe ?' : 'Vider le tableau'}
+            </Text>
+          </TouchableOpacity>
+          {aVider ? (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Garder le tableau" onPress={() => setAVider(false)}>
+              <Text style={styles.viderTexte}>Garder</Text>
+            </TouchableOpacity>
           ) : null}
+        </View>
+      ) : null}
 
-          {/*
-            LE VERDICT, EN HAUT ET TOUT DE SUITE — et il bat quand il change.
-            On voit le tableau se juger à mesure qu'on le reconstruit ; la
-            jauge des règles tenues se remplit, et passe au vert.
-          */}
-          {departs.length > 0 && (
-            <Animated.View
-              testID="verdict-du-tableau"
-              style={[
-                styles.verdict,
-                { backgroundColor: auVert ? c.green : bilan.dangers > 0 ? c.danger : c.amber, transform: [{ scale: pulse }] },
-              ]}>
-              <Svg width={16} height={16} viewBox="0 0 24 24">
-                <Path d={auVert ? CHECK : CADENAS} fill="#FFFFFF" />
-              </Svg>
-              <Text style={styles.verdictTexte}>
-                {auVert
-                  ? 'Conforme à ce qui se voit'
-                  : `${bilan.bloquants} point${bilan.bloquants > 1 ? 's' : ''} bloquant${bilan.bloquants > 1 ? 's' : ''}`}
-              </Text>
-              <Text style={styles.verdictRegles}>
-                {tenues}/{jugees.length} règles
-              </Text>
-            </Animated.View>
-          )}
-          {departs.length > 0 && (
-            <View style={styles.jauge}>
-              <Animated.View
-                style={[
-                  styles.jaugePleine,
-                  {
-                    backgroundColor: auVert ? c.green : c.blue,
-                    width: jauge.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-                  },
-                ]}
-              />
+      {/*
+        LE VERDICT, EN HAUT ET TOUT DE SUITE — et il bat quand il change.
+        On voit le tableau se juger à mesure qu'on le reconstruit ; la
+        jauge des règles tenues se remplit, et passe au vert.
+      */}
+      {departs.length > 0 && (
+        <Animated.View
+          testID="verdict-du-tableau"
+          style={[
+            styles.verdict,
+            { backgroundColor: auVert ? c.green : bilan.dangers > 0 ? c.danger : c.amber, transform: [{ scale: pulse }] },
+          ]}>
+          <Svg width={16} height={16} viewBox="0 0 24 24">
+            <Path d={auVert ? CHECK : CADENAS} fill="#FFFFFF" />
+          </Svg>
+          <Text style={styles.verdictTexte}>
+            {auVert
+              ? 'Conforme à ce qui se voit'
+              : `${bilan.bloquants} point${bilan.bloquants > 1 ? 's' : ''} bloquant${bilan.bloquants > 1 ? 's' : ''}`}
+          </Text>
+          <Text style={styles.verdictRegles}>
+            {tenues}/{jugees.length} règles
+          </Text>
+        </Animated.View>
+      )}
+      {departs.length > 0 && (
+        <View style={styles.jauge}>
+          <Animated.View
+            style={[
+              styles.jaugePleine,
+              {
+                backgroundColor: auVert ? c.green : c.blue,
+                width: jauge.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+              },
+            ]}
+          />
+        </View>
+      )}
+
+      <ScrollView style={styles.corps} contentContainerStyle={styles.corpsFond} keyboardShouldPersistTaps="handled">
+        {/* ------------------------------------------- le coffret */}
+        <View style={styles.coffretReglages}>
+          <View style={styles.pas}>
+            <Text style={styles.pasMot}>Rangées</Text>
+            <TouchableOpacity
+              accessibilityLabel="Une rangée de moins"
+              style={styles.pasBouton}
+              onPress={() => changerRangees(impl.rangees - 1)}>
+              <Text style={styles.pasSigne}>−</Text>
+            </TouchableOpacity>
+            <Text style={[styles.pasValeur, impl.rangees < RANGEES_MIN && { color: c.dangerTexte }]}>{impl.rangees}</Text>
+            <TouchableOpacity
+              accessibilityLabel="Une rangée de plus"
+              style={styles.pasBouton}
+              onPress={() => changerRangees(impl.rangees + 1)}>
+              <Text style={styles.pasSigne}>+</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.segment}>
+            {[13, 18].map((m) => (
+              <TouchableOpacity
+                key={m}
+                accessibilityLabel={`${m} modules par rangée`}
+                accessibilityState={{ selected: impl.parRangee === m }}
+                style={[styles.segmentCase, impl.parRangee === m && { backgroundColor: c.blue }]}
+                onPress={() => changerLargeur(m)}>
+                <Text style={[styles.segmentTexte, impl.parRangee === m && { color: '#FFFFFF' }]}>{m}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+        {!impl.decrit && (
+          <Text style={styles.aide}>
+            Deux rangées de treize, supposées : touchez −, + ou la largeur pour décrire le vôtre.
+          </Text>
+        )}
+
+        <TableauVivant
+          impl={impl}
+          fautes={fautes}
+          choisi={choisi}
+          rangeeVisee={choisi ? null : visee}
+          onPlace={(r) => {
+            setChoisi(null);
+            setVisee(r);
+            setRefus(null);
+            haptic('leger');
+          }}
+          onModule={(id) => {
+            setChoisi(choisi === id ? null : id);
+            setRefus(null);
+            haptic('leger');
+          }}
+        />
+
+        {refus && (
+          <View style={styles.refus} accessibilityLiveRegion="polite">
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Path d={CADENAS} fill={c.danger} />
+            </Svg>
+            <Text style={styles.refusTexte}>{refus}</Text>
+          </View>
+        )}
+
+        {/* ------------------------------ ce qu'on clipse, ou ce qu'on règle */}
+        {!choix && visee !== null && (
+          <View style={styles.palette} testID="palette-du-tableau">
+            <Text style={styles.section}>
+              Rangée {visee + 1} · {impl.libres[visee] ?? 0} place{(impl.libres[visee] ?? 0) > 1 ? 's' : ''} libre
+              {(impl.libres[visee] ?? 0) > 1 ? 's' : ''}
+            </Text>
+            <Text style={styles.aide}>Disjoncteur — le calibre lu sur la manette :</Text>
+            <View style={styles.rangeeBoutons}>
+              {CALIBRES.map((a) => (
+                <TouchableOpacity
+                  key={a}
+                  style={styles.calibre}
+                  accessibilityLabel={`Disjoncteur ${a} ampères`}
+                  onPress={() => poser({ organe: 'disjoncteur', calibre: a })}>
+                  <Text style={styles.calibreTexte}>{a} A</Text>
+                </TouchableOpacity>
+              ))}
             </View>
-          )}
-
-          <ScrollView style={styles.corps} contentContainerStyle={styles.corpsFond} keyboardShouldPersistTaps="handled">
-            {/* ------------------------------------------- le coffret */}
-            <View style={styles.coffretReglages}>
-              <View style={styles.pas}>
-                <Text style={styles.pasMot}>Rangées</Text>
-                <TouchableOpacity
-                  accessibilityLabel="Une rangée de moins"
-                  style={styles.pasBouton}
-                  onPress={() => changerRangees(impl.rangees - 1)}>
-                  <Text style={styles.pasSigne}>−</Text>
-                </TouchableOpacity>
-                <Text style={[styles.pasValeur, impl.rangees < RANGEES_MIN && { color: c.dangerTexte }]}>{impl.rangees}</Text>
-                <TouchableOpacity
-                  accessibilityLabel="Une rangée de plus"
-                  style={styles.pasBouton}
-                  onPress={() => changerRangees(impl.rangees + 1)}>
-                  <Text style={styles.pasSigne}>+</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.segment}>
-                {[13, 18].map((m) => (
+            <View style={[styles.rangeeBoutons, { marginTop: 10 }]}>
+              {ORGANES.map((o) => {
+                const manque = (impl.libres[visee] ?? 0) < largeurDe(o.modele);
+                return (
                   <TouchableOpacity
-                    key={m}
-                    accessibilityLabel={`${m} modules par rangée`}
-                    accessibilityState={{ selected: impl.parRangee === m }}
-                    style={[styles.segmentCase, impl.parRangee === m && { backgroundColor: c.blue }]}
-                    onPress={() => changerLargeur(m)}>
-                    <Text style={[styles.segmentTexte, impl.parRangee === m && { color: '#FFFFFF' }]}>{m}</Text>
+                    key={o.cle}
+                    accessibilityLabel={`Clipser : ${o.nom}${o.modele.typeDiff ? ` type ${o.modele.typeDiff}` : ''}`}
+                    accessibilityState={{ disabled: manque }}
+                    style={[
+                      styles.tuile,
+                      o.organe === 'differentiel' && { backgroundColor: c.blue },
+                      manque && styles.tuileManque,
+                    ]}
+                    onPress={() =>
+                      manque
+                        ? refuser(`${o.nom} : ${largeurDe(o.modele)} places, il n’en reste ${impl.libres[visee] ?? 0} en rangée ${visee + 1}.`)
+                        : poser(o.modele)
+                    }>
+                    <Text style={[styles.tuileNom, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>{o.nom}</Text>
+                    <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: 'rgba(255,255,255,0.85)' }]}>
+                      {manque ? 'plus de place ici' : o.note}
+                    </Text>
                   </TouchableOpacity>
-                ))}
-              </View>
+                );
+              })}
             </View>
-            {!impl.decrit && (
-              <Text style={styles.aide}>
-                Deux rangées de treize, supposées : touchez −, + ou la largeur pour décrire le vôtre.
+            {departs.length > 0 && <Text style={styles.aide}>Touchez un organe du tableau pour noter ce qu’il commande.</Text>}
+          </View>
+        )}
+
+        {choix && choixImpl && (
+          <View style={styles.reglage} testID="reglage-organe">
+            <View style={styles.reglageTete}>
+              <Text style={styles.reglageNom}>{nommerOrgane(choix)}</Text>
+              <Text style={styles.reglageOu}>
+                Rangée {choixImpl.rangee + 1}
+                {choix.sousDifferentiel
+                  ? ` · sous le différentiel ${numeroDuDiff(impl, choix.sousDifferentiel)}`
+                  : choix.organe === 'disjoncteur' || choix.organe === 'fusible'
+                    ? ' · sans différentiel en amont'
+                    : ''}
               </Text>
-            )}
-
-            <TableauVivant
-              impl={impl}
-              fautes={fautes}
-              choisi={choisi}
-              rangeeVisee={choisi ? null : visee}
-              onPlace={(r) => {
-                setChoisi(null);
-                setVisee(r);
-                setRefus(null);
-                haptic('leger');
-              }}
-              onModule={(id) => {
-                setChoisi(choisi === id ? null : id);
-                setRefus(null);
-                haptic('leger');
-              }}
-            />
-
-            {refus && (
-              <View style={styles.refus} accessibilityLiveRegion="polite">
-                <Svg width={14} height={14} viewBox="0 0 24 24">
-                  <Path d={CADENAS} fill={c.danger} />
-                </Svg>
-                <Text style={styles.refusTexte}>{refus}</Text>
-              </View>
-            )}
-
-            {/* ------------------------------ ce qu'on clipse, ou ce qu'on règle */}
-            {!choix && visee !== null && (
-              <View style={styles.palette} testID="palette-du-tableau">
-                <Text style={styles.section}>
-                  Rangée {visee + 1} · {impl.libres[visee] ?? 0} place{(impl.libres[visee] ?? 0) > 1 ? 's' : ''} libre
-                  {(impl.libres[visee] ?? 0) > 1 ? 's' : ''}
-                </Text>
-                <Text style={styles.aide}>Disjoncteur — le calibre lu sur la manette :</Text>
+            </View>
+            {fautesDuChoix.map((k) => (
+              <Text key={k.id} style={[styles.fauteLigne, { color: c[TEINTE[k.gravite]] as string }]}>
+                {k.titre} — {k.remede}
+              </Text>
+            ))}
+            {choix.organe === 'differentiel' ? (
+              <>
+                <Text style={styles.aide}>Type</Text>
+                <Puces
+                  valeurs={['A', 'AC', 'F'] as const}
+                  actuelle={choix.typeDiff}
+                  mot={(t) => t}
+                  onChoix={(t) => onModifier(choix.id, { typeDiff: t })}
+                />
+                <Text style={styles.aide}>Sensibilité</Text>
+                <Puces
+                  valeurs={[30, 300]}
+                  actuelle={choix.sensibilite}
+                  mot={(s) => `${s} mA`}
+                  onChoix={(s) => onModifier(choix.id, { sensibilite: s })}
+                />
+              </>
+            ) : choix.organe === 'parafoudre' ||
+              choix.organe === 'agcp' ||
+              choix.organe === 'interrupteur' ||
+              choix.organe === 'repartiteur' ? null : (
+              <>
+                <Text style={styles.aide}>Ce qu’il commande</Text>
                 <View style={styles.rangeeBoutons}>
-                  {CALIBRES.map((a) => (
-                    <TouchableOpacity
-                      key={a}
-                      style={styles.calibre}
-                      accessibilityLabel={`Disjoncteur ${a} ampères`}
-                      onPress={() => poser({ organe: 'disjoncteur', calibre: a })}>
-                      <Text style={styles.calibreTexte}>{a} A</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <View style={[styles.rangeeBoutons, { marginTop: 10 }]}>
-                  {ORGANES.map((o) => {
-                    const manque = (impl.libres[visee] ?? 0) < largeurDe(o.modele);
+                  {USAGES_DU_TABLEAU.map((u) => {
+                    const pris = choix.usage === u.nom;
+                    const max = calibreMaxDe(u.nom);
+                    const tropFort = !!(max && choix.calibre && choix.calibre > max && choix.organe === 'disjoncteur');
                     return (
                       <TouchableOpacity
-                        key={o.cle}
-                        accessibilityLabel={`Clipser : ${o.nom}${o.modele.typeDiff ? ` type ${o.modele.typeDiff}` : ''}`}
-                        accessibilityState={{ disabled: manque }}
-                        style={[
-                          styles.tuile,
-                          o.organe === 'differentiel' && { backgroundColor: c.blue },
-                          manque && styles.tuileManque,
-                        ]}
-                        onPress={() =>
-                          manque
-                            ? refuser(`${o.nom} : ${largeurDe(o.modele)} places, il n’en reste ${impl.libres[visee] ?? 0} en rangée ${visee + 1}.`)
-                            : poser(o.modele)
-                        }>
-                        <Text style={[styles.tuileNom, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>{o.nom}</Text>
-                        <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: 'rgba(255,255,255,0.85)' }]}>
-                          {manque ? 'plus de place ici' : o.note}
-                        </Text>
+                        key={u.nom}
+                        accessibilityLabel={u.nom}
+                        accessibilityState={{ selected: pris }}
+                        style={[styles.choix, pris && { backgroundColor: u.teinte }]}
+                        onPress={() => {
+                          onModifier(choix.id, { usage: u.nom });
+                          haptic(tropFort ? 'alerte' : 'leger');
+                        }}>
+                        <View style={[styles.pastilleUsage, { backgroundColor: pris ? '#FFFFFF' : u.teinte }]} />
+                        <Text style={[styles.choixTexte, pris && { color: '#FFFFFF' }]}>{u.nom}</Text>
                       </TouchableOpacity>
                     );
                   })}
                 </View>
-                {departs.length > 0 && <Text style={styles.aide}>Touchez un organe du tableau pour noter ce qu’il commande.</Text>}
-              </View>
-            )}
-
-            {choix && choixImpl && (
-              <View style={styles.reglage} testID="reglage-organe">
-                <View style={styles.reglageTete}>
-                  <Text style={styles.reglageNom}>{nommerOrgane(choix)}</Text>
-                  <Text style={styles.reglageOu}>
-                    Rangée {choixImpl.rangee + 1}
-                    {choix.sousDifferentiel
-                      ? ` · sous le différentiel ${numeroDuDiff(impl, choix.sousDifferentiel)}`
-                      : choix.organe === 'disjoncteur' || choix.organe === 'fusible'
-                        ? ' · sans différentiel en amont'
-                        : ''}
-                  </Text>
-                </View>
-                {fautesDuChoix.map((k) => (
-                  <Text key={k.id} style={[styles.fauteLigne, { color: c[TEINTE[k.gravite]] as string }]}>
-                    {k.titre} — {k.remede}
-                  </Text>
-                ))}
-                {choix.organe === 'differentiel' ? (
+                {choix.organe !== 'telerupteur' && choix.organe !== 'contacteur' && (
                   <>
-                    <Text style={styles.aide}>Type</Text>
+                    <Text style={styles.aide}>Calibre</Text>
                     <Puces
-                      valeurs={['A', 'AC', 'F'] as const}
-                      actuelle={choix.typeDiff}
-                      mot={(t) => t}
-                      onChoix={(t) => onModifier(choix.id, { typeDiff: t })}
-                    />
-                    <Text style={styles.aide}>Sensibilité</Text>
-                    <Puces
-                      valeurs={[30, 300]}
-                      actuelle={choix.sensibilite}
-                      mot={(s) => `${s} mA`}
-                      onChoix={(s) => onModifier(choix.id, { sensibilite: s })}
+                      valeurs={CALIBRES}
+                      actuelle={choix.calibre ?? undefined}
+                      mot={(a) => `${a} A`}
+                      alerte={(a) => {
+                        const max = calibreMaxDe(choix.usage);
+                        const parFil = calibreMaxSection(choix.section);
+                        return (
+                          choix.organe === 'disjoncteur' &&
+                          ((!!max && a > max) || (!!parFil && a > parFil))
+                        );
+                      }}
+                      onChoix={(a) => onModifier(choix.id, { calibre: a })}
                     />
                   </>
-                ) : choix.organe === 'parafoudre' ||
-                  choix.organe === 'agcp' ||
-                  choix.organe === 'interrupteur' ||
-                  choix.organe === 'repartiteur' ? null : (
+                )}
+                {/*
+                  LA SECTION DU FIL — revue « Marc ». Le disjoncteur
+                  protège le fil : sans sa section, le contrôle ne peut
+                  pas dire qu'un 25 A sur du 2,5 mm² le laisse chauffer.
+                */}
+                {choix.organe === 'disjoncteur' && (
                   <>
-                    <Text style={styles.aide}>Ce qu’il commande</Text>
+                    <Text style={styles.aide}>Section du fil</Text>
+                    <Puces
+                      valeurs={SECTIONS_MM2}
+                      actuelle={choix.section}
+                      mot={(s) => `${String(s).replace('.', ',')} mm²`}
+                      alerte={(s) => {
+                        const max = calibreMaxSection(s);
+                        return !!max && !!choix.calibre && choix.calibre > max;
+                      }}
+                      onChoix={(s) => onModifier(choix.id, { section: s })}
+                    />
+                  </>
+                )}
+                {/*
+                  LA PIÈCE QU'IL DESSERT — elle s'écrit sous le disjoncteur
+                  dans le rendu du tableau fini (relevé du patron : « avec
+                  leur pièce si possible »).
+                */}
+                {pieces && pieces.length > 0 && (
+                  <>
+                    <Text style={styles.aide}>Pièce</Text>
                     <View style={styles.rangeeBoutons}>
-                      {USAGES_DU_TABLEAU.map((u) => {
-                        const pris = choix.usage === u.nom;
-                        const max = calibreMaxDe(u.nom);
-                        const tropFort = !!(max && choix.calibre && choix.calibre > max && choix.organe === 'disjoncteur');
+                      {pieces.map((p) => {
+                        const prise = choix.piece === p;
                         return (
                           <TouchableOpacity
-                            key={u.nom}
-                            accessibilityLabel={u.nom}
-                            accessibilityState={{ selected: pris }}
-                            style={[styles.choix, pris && { backgroundColor: u.teinte }]}
+                            key={p}
+                            accessibilityLabel={`Pièce : ${p}`}
+                            accessibilityState={{ selected: prise }}
+                            style={[styles.choix, prise && { backgroundColor: c.blue }]}
                             onPress={() => {
-                              onModifier(choix.id, { usage: u.nom });
-                              haptic(tropFort ? 'alerte' : 'leger');
+                              haptic('leger');
+                              onModifier(choix.id, { piece: prise ? undefined : p });
                             }}>
-                            <View style={[styles.pastilleUsage, { backgroundColor: pris ? '#FFFFFF' : u.teinte }]} />
-                            <Text style={[styles.choixTexte, pris && { color: '#FFFFFF' }]}>{u.nom}</Text>
+                            <Text style={[styles.choixTexte, prise && { color: '#FFFFFF' }]}>{p}</Text>
                           </TouchableOpacity>
                         );
                       })}
                     </View>
-                    {choix.organe !== 'telerupteur' && choix.organe !== 'contacteur' && (
-                      <>
-                        <Text style={styles.aide}>Calibre</Text>
-                        <Puces
-                          valeurs={CALIBRES}
-                          actuelle={choix.calibre ?? undefined}
-                          mot={(a) => `${a} A`}
-                          alerte={(a) => {
-                            const max = calibreMaxDe(choix.usage);
-                            const parFil = calibreMaxSection(choix.section);
-                            return (
-                              choix.organe === 'disjoncteur' &&
-                              ((!!max && a > max) || (!!parFil && a > parFil))
-                            );
-                          }}
-                          onChoix={(a) => onModifier(choix.id, { calibre: a })}
-                        />
-                      </>
-                    )}
-                    {/*
-                      LA SECTION DU FIL — revue « Marc ». Le disjoncteur
-                      protège le fil : sans sa section, le contrôle ne peut
-                      pas dire qu'un 25 A sur du 2,5 mm² le laisse chauffer.
-                    */}
-                    {choix.organe === 'disjoncteur' && (
-                      <>
-                        <Text style={styles.aide}>Section du fil</Text>
-                        <Puces
-                          valeurs={SECTIONS_MM2}
-                          actuelle={choix.section}
-                          mot={(s) => `${String(s).replace('.', ',')} mm²`}
-                          alerte={(s) => {
-                            const max = calibreMaxSection(s);
-                            return !!max && !!choix.calibre && choix.calibre > max;
-                          }}
-                          onChoix={(s) => onModifier(choix.id, { section: s })}
-                        />
-                      </>
-                    )}
-                    {/*
-                      LA PIÈCE QU'IL DESSERT — elle s'écrit sous le disjoncteur
-                      dans le rendu du tableau fini (relevé du patron : « avec
-                      leur pièce si possible »).
-                    */}
-                    {pieces && pieces.length > 0 && (
-                      <>
-                        <Text style={styles.aide}>Pièce</Text>
-                        <View style={styles.rangeeBoutons}>
-                          {pieces.map((p) => {
-                            const prise = choix.piece === p;
-                            return (
-                              <TouchableOpacity
-                                key={p}
-                                accessibilityLabel={`Pièce : ${p}`}
-                                accessibilityState={{ selected: prise }}
-                                style={[styles.choix, prise && { backgroundColor: c.blue }]}
-                                onPress={() => {
-                                  haptic('leger');
-                                  onModifier(choix.id, { piece: prise ? undefined : p });
-                                }}>
-                                <Text style={[styles.choixTexte, prise && { color: '#FFFFFF' }]}>{p}</Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      </>
-                    )}
                   </>
                 )}
-                {onDeplacer && (
-                  <View style={styles.deplacer}>
-                    <Fleche mot="◀" label="Une place à gauche" onPress={() => onDeplacer(choix.id, { pas: -1 })} />
-                    <Fleche mot="▶" label="Une place à droite" onPress={() => onDeplacer(choix.id, { pas: 1 })} />
-                    <Fleche
-                      mot="▲"
-                      label="Rangée du dessus"
-                      onPress={() =>
-                        choixImpl.rangee > 0
-                          ? deplacerVers(choixImpl.rangee - 1)
-                          : refuser('C’est déjà la rangée du haut.')
-                      }
-                    />
-                    <Fleche
-                      mot="▼"
-                      label="Rangée du dessous"
-                      onPress={() =>
-                        choixImpl.rangee < impl.rangees - 1
-                          ? deplacerVers(choixImpl.rangee + 1)
-                          : refuser('C’est déjà la rangée du bas : ajoutez-en une pour descendre.')
-                      }
-                    />
-                  </View>
-                )}
-                <TouchableOpacity
-                  style={styles.retirer}
-                  onPress={() => {
-                    onRetirer(choix.id);
-                    setChoisi(null);
-                    haptic('leger');
-                  }}>
-                  <Text style={styles.retirerTexte}>Retirer cet organe</Text>
-                </TouchableOpacity>
+              </>
+            )}
+            {onDeplacer && (
+              <View style={styles.deplacer}>
+                <Fleche mot="◀" label="Une place à gauche" onPress={() => onDeplacer(choix.id, { pas: -1 })} />
+                <Fleche mot="▶" label="Une place à droite" onPress={() => onDeplacer(choix.id, { pas: 1 })} />
+                <Fleche
+                  mot="▲"
+                  label="Rangée du dessus"
+                  onPress={() =>
+                    choixImpl.rangee > 0
+                      ? deplacerVers(choixImpl.rangee - 1)
+                      : refuser('C’est déjà la rangée du haut.')
+                  }
+                />
+                <Fleche
+                  mot="▼"
+                  label="Rangée du dessous"
+                  onPress={() =>
+                    choixImpl.rangee < impl.rangees - 1
+                      ? deplacerVers(choixImpl.rangee + 1)
+                      : refuser('C’est déjà la rangée du bas : ajoutez-en une pour descendre.')
+                  }
+                />
               </View>
             )}
+            <TouchableOpacity
+              style={styles.retirer}
+              onPress={() => {
+                onRetirer(choix.id);
+                setChoisi(null);
+                haptic('leger');
+              }}>
+              <Text style={styles.retirerTexte}>Retirer cet organe</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
-            {impl.horsRail.length > 0 && (
-              <View style={styles.horsRail}>
-                <Text style={styles.section}>Hors du rail</Text>
-                {impl.horsRail.map((d) => (
-                  <Text key={d.id} style={styles.aide}>
-                    {nommerOrgane(d)} : plus de place pour lui — ajoutez une rangée.
+        {impl.horsRail.length > 0 && (
+          <View style={styles.horsRail}>
+            <Text style={styles.section}>Hors du rail</Text>
+            {impl.horsRail.map((d) => (
+              <Text key={d.id} style={styles.aide}>
+                {nommerOrgane(d)} : plus de place pour lui — ajoutez une rangée.
+              </Text>
+            ))}
+          </View>
+        )}
+
+        {/* --------------------------------------- la grille du contrôle */}
+        {departs.length > 0 && (
+          <>
+            <Text style={styles.section}>Le contrôle</Text>
+            <View style={styles.grille}>
+              {grille.map((g) => (
+                <View key={g.id} style={styles.regle} accessibilityLabel={`${g.titre} : ${g.ok === null ? 'à relever' : g.ok ? 'respectée' : 'bloquante'}`}>
+                  <View
+                    style={[
+                      styles.regleRond,
+                      { backgroundColor: g.ok === null ? c.surfaceSunken : g.ok ? c.green : c.danger },
+                    ]}>
+                    {g.ok !== null && (
+                      <Svg width={11} height={11} viewBox="0 0 24 24">
+                        <Path d={g.ok ? CHECK : CADENAS} fill="#FFFFFF" />
+                      </Svg>
+                    )}
+                  </View>
+                  <Text style={[styles.regleTexte, g.ok === null && { color: c.inkFaint }]}>
+                    {g.titre}
+                    {g.ok === null ? ' — à relever' : ''}
                   </Text>
-                ))}
-              </View>
-            )}
-
-            {/* --------------------------------------- la grille du contrôle */}
-            {departs.length > 0 && (
-              <>
-                <Text style={styles.section}>Le contrôle</Text>
-                <View style={styles.grille}>
-                  {grille.map((g) => (
-                    <View key={g.id} style={styles.regle} accessibilityLabel={`${g.titre} : ${g.ok === null ? 'à relever' : g.ok ? 'respectée' : 'bloquante'}`}>
-                      <View
-                        style={[
-                          styles.regleRond,
-                          { backgroundColor: g.ok === null ? c.surfaceSunken : g.ok ? c.green : c.danger },
-                        ]}>
-                        {g.ok !== null && (
-                          <Svg width={11} height={11} viewBox="0 0 24 24">
-                            <Path d={g.ok ? CHECK : CADENAS} fill="#FFFFFF" />
-                          </Svg>
-                        )}
-                      </View>
-                      <Text style={[styles.regleTexte, g.ok === null && { color: c.inkFaint }]}>
-                        {g.titre}
-                        {g.ok === null ? ' — à relever' : ''}
-                      </Text>
-                    </View>
-                  ))}
                 </View>
-              </>
-            )}
+              ))}
+            </View>
+          </>
+        )}
 
-            {/* --------------------------------------------- ce qu'il faut reprendre */}
-            {departs.length > 0 && constats.length > 0 && (
-              <>
-                <Text style={styles.section}>Ce qu’il faut reprendre</Text>
-                {constats.map((k) => (
-                  <View key={k.id} style={styles.constat}>
-                    <View style={[styles.etiquette, { backgroundColor: c[TEINTE[k.gravite]] as string }]}>
-                      <Text style={styles.etiquetteTexte}>{MOT[k.gravite]}</Text>
-                    </View>
-                    <Text style={styles.constatTitre}>{k.titre}</Text>
-                    <Text style={styles.constatDetail}>{k.detail}</Text>
-                    <Text style={styles.constatRemede}>→ {k.remede}</Text>
-                  </View>
-                ))}
-              </>
-            )}
-
-            {/* ------------------------------------------- le même, sur le plan */}
-            {(onPlacer || onVoir) && (
-              <View style={styles.lien} testID="lien-plan-tableau">
-                <Text style={styles.lienTitre}>{surLePlan ? 'Sur le plan' : 'Pas encore sur le plan'}</Text>
-                <Text style={styles.lienTexte}>
-                  {surLePlan
-                    ? `Posé${surLePlan.piece ? ` — ${surLePlan.piece}` : ''} : il s’y dessine tel qu’ici, organe pour organe, au mur comme en 3D.`
-                    : 'Posez-le au mur : il s’y dessinera tel qu’ici, organe pour organe.'}
-                </Text>
-                {surLePlan && onVoir ? (
-                  <TouchableOpacity style={styles.lienBouton} onPress={() => quitterPuis(onVoir)}>
-                    <Text style={styles.lienBoutonTexte}>Voir sur le mur</Text>
-                  </TouchableOpacity>
-                ) : !surLePlan && onPlacer ? (
-                  <TouchableOpacity style={styles.lienBouton} onPress={() => quitterPuis(onPlacer)}>
-                    <Text style={styles.lienBoutonTexte}>Le poser sur le plan</Text>
-                  </TouchableOpacity>
-                ) : null}
+        {/* --------------------------------------------- ce qu'il faut reprendre */}
+        {departs.length > 0 && constats.length > 0 && (
+          <>
+            <Text style={styles.section}>Ce qu’il faut reprendre</Text>
+            {constats.map((k) => (
+              <View key={k.id} style={styles.constat}>
+                <View style={[styles.etiquette, { backgroundColor: c[TEINTE[k.gravite]] as string }]}>
+                  <Text style={styles.etiquetteTexte}>{MOT[k.gravite]}</Text>
+                </View>
+                <Text style={styles.constatTitre}>{k.titre}</Text>
+                <Text style={styles.constatDetail}>{k.detail}</Text>
+                <Text style={styles.constatRemede}>→ {k.remede}</Text>
               </View>
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+            ))}
+          </>
+        )}
+
+        {/* ------------------------------------------- le même, sur le plan */}
+        {(onPlacer || onVoir) && (
+          <View style={styles.lien} testID="lien-plan-tableau">
+            <Text style={styles.lienTitre}>{surLePlan ? 'Sur le plan' : 'Pas encore sur le plan'}</Text>
+            <Text style={styles.lienTexte}>
+              {surLePlan
+                ? `Posé${surLePlan.piece ? ` — ${surLePlan.piece}` : ''} : il s’y dessine tel qu’ici, organe pour organe, au mur comme en 3D.`
+                : 'Posez-le au mur : il s’y dessinera tel qu’ici, organe pour organe.'}
+            </Text>
+            {surLePlan && onVoir ? (
+              <TouchableOpacity style={styles.lienBouton} onPress={() => quitterPuis(onVoir)}>
+                <Text style={styles.lienBoutonTexte}>Voir sur le mur</Text>
+              </TouchableOpacity>
+            ) : !surLePlan && onPlacer ? (
+              <TouchableOpacity style={styles.lienBouton} onPress={() => quitterPuis(onPlacer)}>
+                <Text style={styles.lienBoutonTexte}>Le poser sur le plan</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+      </ScrollView>
+    </SheetShell>
   );
 
   function deplacerVers(r: number) {
@@ -935,24 +924,10 @@ function Fleche({ mot, label, onPress }: { mot: string; label: string; onPress: 
 
 const getStyles = (c: Palette) =>
   StyleSheet.create({
-    fond: {
-      flex: 1,
-      backgroundColor: 'rgba(11,13,18,0.45)',
-      justifyContent: 'flex-end',
-    },
-    carte: {
-      backgroundColor: c.bg,
-      borderTopLeftRadius: radius.lg,
-      borderTopRightRadius: radius.lg,
-      paddingHorizontal: 16,
-      paddingTop: 14,
-      paddingBottom: 20,
-      maxHeight: '94%',
-      ...shadowCard,
-    },
-    tete: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    teteTexte: { flex: 1 },
-    titre: { color: c.ink, fontSize: 19, fontWeight: '600' },
+    carte: { backgroundColor: c.bg },
+    // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
+    tete: { paddingRight: 34 },
+    titre: { color: c.ink, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
     sousTitre: { color: c.inkFaint, fontSize: 13, marginTop: 2 },
     verdict: {
       flexDirection: 'row',
@@ -967,8 +942,9 @@ const getStyles = (c: Palette) =>
     verdictRegles: { color: 'rgba(255,255,255,0.9)', fontSize: 12.5, fontWeight: '600' },
     jauge: { height: 5, borderRadius: 3, backgroundColor: c.surfaceSunken, marginTop: 8, overflow: 'hidden' },
     jaugePleine: { height: 5, borderRadius: 3 },
-    corps: { marginTop: 10 },
-    corpsFond: { paddingBottom: 20, gap: 4 },
+    // La feuille est bornée en hauteur : c'est le coffret qui cède la place.
+    corps: { marginTop: 10, flexGrow: 0, flexShrink: 1 },
+    corpsFond: { paddingBottom: 4, gap: 4 },
     coffretReglages: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
     pas: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     pasMot: { color: c.inkSoft, fontSize: 13.5, fontWeight: '600' },
