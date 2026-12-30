@@ -2227,21 +2227,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   // L'angle du dessin : celui de la vue à l'ouverture et au recadrage, puis il attend (voir `tourDeLaFeuille`).
   const rotDessinee = useRef(view.rot);
   const rotDOuverture = useRef(view.rot);
-  if (recadre) rotDOuverture.current = view.rot;
+  if (recadre) rotDOuverture.current = vueDroite.rot;
   rotDessinee.current = recadre || pleinCadre ? view.rot : tourDeLaFeuille(view.rot, rotDessinee.current);
   const rotTraits = rotDessinee.current;
   const zoomTraits = surFeuille(encreTraits);
   /*
-    LA PLACE DES MOTS SE REVOIT PAR PALIERS. Un nom et une cote sont accrochés
-    au plan et gardent leur taille : agrandir de dix pour cent leur laisse
-    seulement un peu plus d'air. Leur feuille est donc celle du palier d'en
-    dessous, et un petit pincement ne recalcule ni les noms ni les cotes.
-    Les cotes tournent avec leur mur ; un nom reste droit, il se revoit plus tôt.
+    LES MOTS ONT UNE SEULE FEUILLE, CELLE DE L'OUVERTURE — relevé du patron sur
+    son iPhone (30/12/2026) : « les noms des pièces ne font que s'adapter au
+    zoom et à la position ». Leur place se cherchait de nouveau à chaque palier
+    de zoom, à chaque quart de tour. Elle se cherche UNE fois, sur le plan tel
+    qu'il s'ouvre ; ensuite un mot est un point du plan et un écart en points.
+    Agrandir ne lui retire jamais de place : ce qui tenait tient toujours.
   */
-  const zoomTextes = pleinCadre ? surFeuille(encreTextes) : palierDuZoom(surFeuille(encreTextes));
-  const rotNomsRef = useRef(view.rot);
-  rotNomsRef.current = recadre || pleinCadre ? view.rot : tourDeLaFeuille(view.rot, rotNomsRef.current, TOUR_DES_NOMS);
-  const rotNoms = rotNomsRef.current;
+  const zoomTextes = pleinCadre ? view.zoom : 1;
+  const rotNoms = pleinCadre ? view.rot : rotDOuverture.current;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const mTraits = useMemo(() => cadrerLaFeuille(zoomTraits, rotTraits), [baseMapping, zoomTraits, rotTraits, centre]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2318,9 +2317,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
    * l'un s'efface pendant que l'autre paraît. Par quarts : chaque cran
    * redessine l'appareillage, un zoom continu le refaisait à chaque lâcher.
    */
-  const elecLod = mapping
-    ? Math.round(Math.min(1, Math.max(0, (mapping.scale - 60) / 40)) * 4) / 4
-    : 0;
+  const elecLod = lodDesSymboles(mapping?.scale ?? 0);
+
 
 
   /**
@@ -2694,28 +2692,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     UN NOM SORTI RESTE DANS LE CADRE D'OUVERTURE, pas dans ce que l'écran montre
     à cet instant : sinon chaque glissement lui cherchait une autre place.
   */
-  const cadreDesNoms = useMemo(() => {
-    if (layout.w === 0) return null;
-    if (pleinCadre) return { x0: 4, y0: 4, x1: layout.w - 4, y1: layout.h - 4 };
-    const k = Math.max(1, zoomTextes);
-    return {
-      x0: centre.x + (4 - centre.x) * k,
-      y0: centre.y + (4 - centre.y) * k,
-      x1: centre.x + (layout.w - 4 - centre.x) * k,
-      y1: centre.y + (layout.h - 4 - centre.y) * k,
-    };
-  }, [layout.w, layout.h, pleinCadre, zoomTextes, centre]);
-  /*
-    UN NOM GARDE SA PLACE ET SES MOTS TANT QU'ILS TIENNENT — relevé du patron,
-    vidéo à l'appui : au lâcher, « Ch. · 10,34 m² » devenait « Chambre »
-    ailleurs, « Entrée » partait dehors avec un trait. Un quart de degré de
-    torsion suffisait : la recherche repartait de zéro à chaque lâcher.
-
-    Elle part maintenant de ce qui est écrit. Le nom reste s'il tient encore,
-    se décale du moins possible sinon, et ne reprend ses mots en entier que
-    lorsque le zoom lui a donné de la place. Un plan retouché, ou recadré, se
-    range comme à l'ouverture.
-  */
+  const cadreDesNoms = useMemo(
+    () => (layout.w === 0 ? null : { x0: 4, y0: 4, x1: layout.w - 4, y1: layout.h - 4 }),
+    [layout.w, layout.h],
+  );
   const donneesDesNoms = useMemo(
     () => ({}),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2735,27 +2715,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         : [],
     [showMeasures, mTraits, rooms.length, planElec, editable, poche, frame],
   );
-  const nomsPoses = useRef<{ donnees: object; zoom: number; rot: number; lod: number; noms: Map<string, NomPose> } | null>(null);
-  /** Ce qu'on a déjà rangé à chaque palier : un aller-retour des doigts ne se recalcule pas, et rend les noms où ils étaient. */
-  const nomsParPalier = useRef<{ donnees: object; paliers: Map<string, Map<string, NomPose>> }>({ donnees: {}, paliers: new Map() });
+  /** Les symboles tels qu'ils s'ouvrent : ceux que le zoom fait naître ne déplacent pas les noms. */
+  const lodDesNoms = pleinCadre ? elecLod : lodDesSymboles(baseMapping?.scale ?? 0);
+  /*
+    LA RECHERCHE, UNE FOIS POUR TOUTES : ni le zoom, ni l'angle, ni le
+    glissement n'entrent ici. Seul un plan qui change (un mur, un meuble, une
+    porte, un nom, le mode) la relance.
+  */
   const cartouches = useMemo(() => {
-    const avant = !recadre && nomsPoses.current?.donnees === donneesDesNoms ? nomsPoses.current : null;
-    if (nomsParPalier.current.donnees !== donneesDesNoms) nomsParPalier.current = { donnees: donneesDesNoms, paliers: new Map() };
-    const palier = `${recadre ? 'ouverture' : ''}|${zoomTextes.toFixed(3)}|${rotNoms.toFixed(4)}|${elecLod}`;
-    const connus = nomsParPalier.current.paliers.get(palier);
-    /*
-      AGRANDIR NE DÉRANGE PERSONNE : à angle égal, un nom qui tenait tient encore.
-      Seul un nom à l'étroit a droit à mieux, et seulement s'il se voit : trente
-      pièces se rangeaient de nouveau à chaque agrandissement, pour trois à l'écran.
-    */
-    const desserre = !!avant && zoomTextes >= avant.zoom - 1e-9 && avant.rot === rotNoms && (!showFixtures || avant.lod === elecLod);
-    const seVoit = (p: Pt) => {
-      const q = fTextes.versEcran(mTextes!.toPx(p));
-      return q.x > -40 && q.x < layout.w + 40 && q.y > -40 && q.y < layout.h + 40;
-    };
-    /** Le zoom vient de donner de la place : un nom serré ou abrégé a droit à mieux. */
-    const plusDePlace = !!avant && zoomTextes > avant.zoom * 1.15;
-    let out = new Map<string, NomPose>();
+    const out = new Map<string, NomPose>();
     if (!mTextes || !showSurfaces || !cadreDesNoms) return out;
     const foots = objects.map((o) => footprintOf(o, partOf, facesPlan));
     const obstacles = [
@@ -2788,7 +2756,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       */
       ...(showFixtures
         ? unitesDesAppareils(fixtures ?? [], walls, quads).map((u) => {
-            const q = mTextes.toMeters(poseDeLUnite(u, mTextes, walls, dehorsDesMurs, elecLod).p);
+            const q = mTextes.toMeters(poseDeLUnite(u, mTextes, walls, dehorsDesMurs, lodDesNoms).p);
             const r = (rayonDAppareil(mTextes.scale) + 3) / mTextes.scale;
             return { x: q.x, z: q.z, rx: r, rz: r };
           })
@@ -2997,15 +2965,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     };
     for (const part of parts) {
       const roomName = roomById.get(part.roomId)?.name ?? '';
-      const tenu = avant?.noms.get(part.roomId);
-      const auLarge = !!tenu && tenu.pose === 'libre' && tenu.echelle >= 0.85 && !(plusDePlace && tenu.textes.some((l) => l.t.startsWith(nomAbrege(roomName)) && !l.t.startsWith(roomName)));
-      const repris = (desserre && tenu && (auLarge || !plusDePlace || !seVoit(tenu.pos)) ? tenu : undefined) ?? connus?.get(part.roomId);
-      if (repris) {
-        out.set(part.roomId, repris);
-        const e = mTextes.toPx(repris.pos);
-        placesHors.push({ x: e.x - repris.wpx / 2, y: e.y - repris.hpx / 2, w: repris.wpx, h: repris.hpx });
-        continue;
-      }
       // Au centième, comme la fiche, le métré et l'image partagée (revue « immobilier »).
       const areaText = part.surface
         ? `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)} m²`
@@ -3224,36 +3183,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Le nom entier au ras d'un meuble vaut mieux que son abrégé avec de l'air.
       const enClair = essais.filter(([essai]) => !abrege(essai));
       const enBref = essais.filter(([essai]) => abrege(essai));
-      const ancien = avant?.noms.get(part.roomId);
-      const memesMots = (essai: typeof textes) => ancien?.textes.length === essai.length && ancien.textes.every((l, i) => l.t === essai[i].t && l.role === essai[i].role);
-      const sienne = ancien && variantes.find(memesMots);
-      let garde = false;
-      // De la place en plus : il peut dire plus, grandir ou se dégager. Jamais changer de mots pour en dire autant.
-      const revoir = !!ancien && !!sienne && plusDePlace && (ancien.pose !== 'libre' || ancien.echelle < 0.85 || abrege(sienne));
-      const enDitPlus = (essai: typeof textes, f: number) =>
-        !ancien || !sienne || abrege(sienne) || essai.length > sienne.length || (memesMots(essai) && f >= ancien.echelle);
-      if (ancien && sienne) {
-        const interdits = { libre: obstacles, meubles: horsMeubles, portes, tout: [], hors: null, force: null }[ancien.pose];
-        const auPlusJuste = ancien.pose === 'meubles' || ancien.pose === 'portes';
-        const jeu = auPlusJuste ? airDuNom : 0;
-        const trouve = interdits && chercher(sienne, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2 + jeu, lh / 2 + jeu, interdits, rotNoms), ancien.echelle, undefined, ancien.pos, auPlusJuste);
-        if (trouve) {
-          pos = trouve.cand;
-          retenues = sienne;
-          boite = trouve.box;
-          echelle = ancien.echelle;
-          posee = ancien.pose;
-          gene = posee !== 'libre';
-          garde = true;
-        }
-      }
       premier: for (const [lot, gardes] of [[enClair, aeres], [enClair, serres], [enClair, obstacles], [enBref, aeres], [enBref, obstacles]] as const) {
-        if (garde && !revoir) break;
         for (const [essai, f] of lot) {
-          if (garde && !enDitPlus(essai, f)) continue;
           const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotNoms);
-          // D'abord là où il est déjà écrit : il ne se déplace que s'il le faut.
-          const trouve = (ancien && ancien.pose !== 'hors' ? chercher(essai, juste, f, undefined, ancien.pos) : null) ?? chercher(essai, juste, f);
+          const trouve = chercher(essai, juste, f);
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
           const aLAise =
@@ -3277,7 +3210,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         n'est libre, le cartouche à surface se pose PAR-DESSUS un meuble
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
-      let place = garde || !gene;
+      let place = !gene;
       const air = airDuNom;
       /** La part du cartouche posée sur des meubles, ou contre eux. */
       const mordu = (cand: Pt, lw: number, lh: number, air: number) =>
@@ -3394,50 +3327,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       }
       plafond = Math.max(0.85, Math.min(plafond, e.echelle));
     }
-    // Personne n'a bougé : rien de ce qui se range autour des noms ne se refait.
-    const memes = avant && avant.noms.size === out.size && [...out].every(([id, e]) => avant.noms.get(id) === e);
-    if (memes) out = avant.noms;
-    nomsPoses.current = {
-      donnees: donneesDesNoms,
-      zoom: zoomTextes,
-      rot: rotNoms,
-      lod: elecLod,
-      noms: out,
-    };
-    nomsParPalier.current.paliers.set(palier, out);
-    if (recadre) nomsParPalier.current.paliers.set(palier.replace('ouverture', ''), out);
     return out;
-    // `seVoit` lit la vue du moment : glisser ne range rien de neuf.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    donneesDesNoms,
-    recadre,
-    zoomTextes,
-    echelleImage,
-    cadreDesNoms,
-    rotNoms,
-    parts,
-    partOf,
-    facesPlan,
-    roomById,
-    objects,
-    openings,
-    pivots,
-    ceiling,
-    showCeiling,
-    showFixtures,
-    fixtures,
-    walls,
-    quads,
-    dehorsDesMurs,
-    elecLod,
-    showSurfaces,
-    showMeasures,
-    editable,
-    mTextes,
-    mTraits,
-    cotesTotales,
-    pastillesPosees,
+    echelleImage, cadreDesNoms, rotNoms, parts, partOf, facesPlan, roomById, objects, openings, pivots, ceiling, showCeiling,
+    showFixtures, fixtures, walls, quads, dehorsDesMurs, lodDesNoms, showSurfaces, showMeasures, editable, mTextes, mTraits,
+    cotesTotales, pastillesPosees,
   ]);
 
   /**
@@ -7498,6 +7392,9 @@ const CoteDuMur = React.memo(function CoteDuMur({
     />
   );
 });
+
+/** Le niveau de détail de l'appareillage à cette échelle (points par mètre), par quarts. */
+const lodDesSymboles = (echelle: number) => Math.round(Math.min(1, Math.max(0, (echelle - 60) / 40)) * 4) / 4;
 
 /** La pastille d'une mesure tracée à la règle. */
 const largeurDeMesure = (texte: string) => texte.length * 6.8 + 12;
