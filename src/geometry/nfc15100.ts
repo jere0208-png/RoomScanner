@@ -26,6 +26,7 @@
 import { estMicroOndes, type RoomKind } from './furniture';
 import {
   CEILINGS,
+  estLuminaire,
   puissanceDuPlafonnier,
   type CeilingFixture,
   type CeilingKind,
@@ -1014,12 +1015,16 @@ export function logementEntier(
  *
  * Une ligne par SORTE d'appareil : six thermostats ne font pas six rappels.
  */
-export function alimentationsAPrevoir(fixtures: { kind: FixtureKind }[]): string[] {
-  const sortes: [FixtureKind, string][] = [
+export function alimentationsAPrevoir(
+  fixtures: { kind: FixtureKind }[],
+  ceiling: readonly { kind: CeilingKind }[] = [],
+): string[] {
+  const sortes: [FixtureKind | CeilingKind, string][] = [
     ['thermostat', 'Thermostat'],
+    ['camera', 'Caméra'],
   ];
   return sortes
-    .filter(([kind]) => fixtures.some((f) => f.kind === kind))
+    .filter(([kind]) => [...fixtures, ...ceiling].some((f) => f.kind === kind))
     .map(([, nom]) => `${nom} : alimentation non comptée, à prévoir`);
 }
 
@@ -1527,7 +1532,7 @@ export function checkElectrical(
         'branchement. Il se pose en tête de tableau, au plus près de l’AGCP.',
     });
   }
-  for (const message of alimentationsAPrevoir(fixtures)) {
+  for (const message of alimentationsAPrevoir(fixtures, ceiling)) {
     out.push({
       code: 'circuits',
       severity: 'info',
@@ -1622,7 +1627,7 @@ export function checkElectrical(
     if (use === 'autre') continue;
     const label = room.name || USE_LABEL[use];
     const points = ceiling.filter(
-      (cl) => cl.roomId === room.id && CEILINGS[cl.kind].watts > 0,
+      (cl) => cl.roomId === room.id && estLuminaire(cl.kind),
     );
     const appliques = fixtures.filter(
       (f) => f.kind === 'applique' && roomOfFixture(f) === room.id,
@@ -1641,13 +1646,15 @@ export function checkElectrical(
       });
       continue;
     }
-    // Un point posé mais que rien n'allume : la moitié du travail.
+    // Un point posé mais que rien n'allume : la moitié du travail. Un détecteur
+    // de présence l'allume, c'est même ce que dit sa fiche.
+    const detecteur = ceiling.some((cl) => cl.roomId === room.id && cl.kind === 'detecteur');
     const commandes = fixtures.filter(
       (f) =>
         roomOfFixture(f) === room.id && COMMANDES_MURALES.includes(f.kind),
     );
     const relies = points.some((p) => (p.commands ?? []).length > 0);
-    if (points.length > 0 && !relies && commandes.length === 0) {
+    if (points.length > 0 && !relies && commandes.length === 0 && !detecteur) {
       out.push({
         code: 'eclairage',
         roomId: room.id,
@@ -2189,7 +2196,14 @@ export function planCircuits(
    * fumée ou une bouche de VMC, non — le premier a sa propre pile, la
    * seconde ne consomme rien.
    */
-  const plafonniers = ceiling.filter((c) => CEILINGS[c.kind].watts > 0);
+  const plafonniers = ceiling.filter((c) => estLuminaire(c.kind));
+  /*
+    LE DÉTECTEUR DE PRÉSENCE EST UNE COMMANDE : câblé sur ce circuit, avec les
+    lampes de sa pièce, sans compter parmi les huit points. La caméra, elle,
+    n'y est pas : PoE ou 12 V, elle ne se branche pas sur l'éclairage en 230 V
+    (`alimentationsAPrevoir` la rappelle).
+  */
+  const detecteurs = ceiling.filter((c) => c.kind === 'detecteur');
   /*
     UNE COMMANDE ET SES POINTS NE SE SÉPARENT JAMAIS — revue « Karim » : les
     commandes et les points se répartissaient chacun de leur côté, puis
@@ -2211,6 +2225,7 @@ export function planCircuits(
     ...commandes.filter((f) => f.kind !== 'interGeneral').map((f) => ({ id: f.id, mural: f, piece: nomDe(f), point: false })),
     ...lumieres.map((f) => ({ id: f.id, mural: f, piece: nomDe(f), point: true })),
     ...plafonniers.map((h) => ({ id: h.id, haut: h, piece: suffixe.get(h.roomId) ?? '', point: true })),
+    ...detecteurs.map((h) => ({ id: h.id, haut: h, piece: suffixe.get(h.roomId) ?? '', point: false })),
   ];
   const parent = new Map(elements.map((e) => [e.id, e.id]));
   const racine = (id: string): string => {
@@ -2228,6 +2243,9 @@ export function planCircuits(
   for (const e of elements) {
     const liens = e.haut?.commands ?? e.mural?.commands ?? [];
     for (const cid of liens) unir(e.id, cid);
+  }
+  for (const d of detecteurs) {
+    for (const p of plafonniers) if (p.roomId === d.roomId) unir(p.id, d.id);
   }
   // Ce qui n'est relié à rien reste avec sa pièce.
   const seulParPiece = new Map<string, string>();

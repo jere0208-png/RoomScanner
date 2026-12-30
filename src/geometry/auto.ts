@@ -39,7 +39,7 @@ import type { Pt, WallSeg } from './floorplan';
 import { pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
 import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
-import { CEILINGS } from './ceiling';
+import { CEILINGS, estLuminaire } from './ceiling';
 import {
   constatsDePose,
   equipeeEnCuisine,
@@ -649,7 +649,7 @@ export function poserAuxNormes(input: {
       }
     }
     // Un point lumineux au centre, s'il n'y en a aucun.
-    const dejaLumiere = input.ceiling.some((c) => c.roomId === room.id);
+    const dejaLumiere = input.ceiling.some((c) => c.roomId === room.id && estLuminaire(c.kind));
     if (!dejaLumiere) {
       /*
         RELIÉ À SA COMMANDE — revue « Nadia » : les points posés ici ne
@@ -666,7 +666,8 @@ export function poserAuxNormes(input: {
         id: input.id('dcl'),
         kind: 'dcl',
         roomId: room.id,
-        at: { ...room.interieur },
+        // La bouche de VMC ou la caméra tient parfois déjà le centre.
+        at: placeAuPlafond(room, input.ceiling),
         ...(commandesIci.length === 1 ? { commands: [commandesIci[0].id] } : {}),
       });
       pose.push('1 point lumineux');

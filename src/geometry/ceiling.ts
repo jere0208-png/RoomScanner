@@ -40,7 +40,7 @@ export interface CeilingSpec {
   /** Diamètre du symbole au plan, en mètres réels. */
   d: number;
   color: string;
-  /** Puissance d'usage, pour le bilan (W). Nulle si l'appareil n'éclaire pas. */
+  /** Puissance d'usage (W). Elle ne dit pas s'il éclaire : voir `estLuminaire`. */
   watts: number;
   /** Se commande par un interrupteur ? Un détecteur, non. */
   commandable: boolean;
@@ -176,6 +176,14 @@ export const CEILINGS: Record<CeilingKind, CeilingSpec> = {
     note: 'Extraction en pièce humide, amenée d’air en pièce sèche.',
   },
 };
+
+/**
+ * EST-CE UN LUMINAIRE ? La seule réponse, pour le contrôle, « Normes auto » et
+ * les circuits. On la lisait à la puissance : la caméra (6 W) et le détecteur
+ * de présence (2 W) passaient pour des lampes, et une chambre sans lumière
+ * devenait « conforme » dès qu'on y posait une caméra.
+ */
+export const estLuminaire = (kind: CeilingKind): boolean => CEILINGS[kind].family === 'Éclairage';
 
 /** Un appareil de plafond posé dans une pièce. */
 export interface CeilingFixture {
@@ -364,9 +372,9 @@ export function lightingLoad(
 ): Map<string, { points: number; watts: number }> {
   const out = new Map<string, { points: number; watts: number }>();
   for (const c of items) {
-    const spec = CEILINGS[c.kind];
+    if (!estLuminaire(c.kind)) continue;
     const cur = out.get(c.roomId) ?? { points: 0, watts: 0 };
-    if (spec.watts > 0) cur.points += 1;
+    cur.points += 1;
     cur.watts += puissanceDuPlafonnier(c);
     out.set(c.roomId, cur);
   }

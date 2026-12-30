@@ -3314,7 +3314,7 @@ export function ResultScreen() {
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
   );
-  const aPrevoir = alimentationsAPrevoir(fixtures).length > 0;
+  const aPrevoir = alimentationsAPrevoir(fixtures, ceiling).length > 0;
   /*
     LE PLAN PASSE AUX NORMES — et l'application le dit, une fois.
 
@@ -4563,7 +4563,7 @@ export function ResultScreen() {
         [
           'Chaque pièce a son compte de socles, ses prises RJ45, sa commande ' +
             'd’éclairage et son point lumineux.' + (aPrevoir ? '' : ' Rien à ajouter.'),
-          ...alimentationsAPrevoir(fixtures).map((l) => `${l}.`),
+          ...alimentationsAPrevoir(fixtures, ceiling).map((l) => `${l}.`),
         ].join(SAUT),
       );
       return;

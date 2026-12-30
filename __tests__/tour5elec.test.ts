@@ -291,3 +291,47 @@ describe('La cuisine ouverte garde ses six socles, en plus de ceux du séjour', 
     expect(normesAuto()).toBe(0);
   });
 });
+
+describe('Une caméra n’éclaire pas, un détecteur de présence commande', () => {
+  const chambre = () => {
+    neuf();
+    const r = piece('Chambre', 0, 0, 4, 3);
+    porte(r, 's');
+    return r;
+  };
+  const eclairage = () => circuits().filter((c) => c.nature === 'eclairage');
+
+  it.each(['camera', 'detecteur', 'vmc', 'daaf'] as const)('%s : la chambre reste sans point lumineux', (kind) => {
+    const r = chambre();
+    st().addCeiling(kind, r, { x: 2, z: 1.5 });
+    expect(alertes()).toContain('Chambre : aucun point lumineux');
+    normesAuto();
+    expect(alertes()).not.toContain('Chambre : aucun point lumineux');
+    // Et pas l'un sur l'autre au centre de la pièce.
+    const lampe = st().ceiling.find((c) => c.kind === 'dcl')!;
+    const autre = st().ceiling.find((c) => c.kind === kind)!;
+    expect(Math.hypot(lampe.at.x - autre.at.x, lampe.at.z - autre.at.z)).toBeGreaterThan(0.4);
+    expect(normesAuto()).toBe(0);
+  });
+
+  it('la caméra n’est pas sur le circuit 230 V de l’éclairage, et le contrôle la rappelle', () => {
+    const r = chambre();
+    st().addCeiling('dcl', r, { x: 2, z: 1.5 });
+    const cam = st().addCeiling('camera', r, { x: 1, z: 1 });
+    expect(circuits().flatMap((c) => c.ceilingIds ?? [])).not.toContain(cam);
+    expect(eclairage().map((c) => c.points)).toEqual([1]);
+    expect(constats().map((i) => i.message)).toContain('Caméra : alimentation non comptée, à prévoir');
+  });
+
+  it('le détecteur vaut interrupteur : câblé avec sa lampe, sans compter dans les huit points', () => {
+    const r = chambre();
+    const lampe = st().addCeiling('dcl', r, { x: 2, z: 1.5 });
+    const det = st().addCeiling('detecteur', r, { x: 1, z: 1 });
+    expect(constats().map((i) => i.message)).not.toContain('Chambre : point lumineux sans commande');
+    expect(eclairage()).toHaveLength(1);
+    expect(eclairage()[0].points).toBe(1);
+    expect([...eclairage()[0].ceilingIds!].sort()).toEqual([lampe, det].sort());
+    normesAuto();
+    expect(st().fixtures.some((f) => f.kind === 'inter')).toBe(false);
+  });
+});
