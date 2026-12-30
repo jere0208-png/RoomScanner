@@ -13,8 +13,9 @@ import { estSombre, ombreBouton, ombreAction, radius, shadowCard, themedStyles, 
 import { fondDeCarte } from '../../components/PetiteFeuille';
 import { sousTitreDeFenetre, titreDeFenetre } from '../../components/EnTeteFenetre';
 
-/** Un tiers de la rangée du catalogue, au point près : écran − voile (28) − carte (20) − deux écarts de 8. */
-export const largeurDeVignette = (ecran: number) => Math.max(84, Math.floor(((ecran - 2 * 28 - 2 * 20 - 2 * 8) / 3) * 10) / 10);
+/** Un tiers de la rangée du catalogue (la moitié en gros caractères), au point près : écran − voile (28) − carte (20) − les écarts de 8. */
+export const largeurDeVignette = (ecran: number, colonnes = 3) =>
+  Math.max(84, Math.floor(((ecran - 2 * 28 - 2 * 20 - (colonnes - 1) * 8) / colonnes) * 10) / 10);
 
 export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
