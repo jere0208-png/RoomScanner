@@ -7,7 +7,7 @@
  * supprimé entre-temps est dit plutôt que laissé vide.
  */
 import React from 'react';
-import { Image, Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Modal, Pressable, Text, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { segLength, type WallSeg } from '../../geometry/floorplan';
 import { useScanStore } from '../../store/scanStore';
@@ -20,6 +20,7 @@ import {
 } from '../../ui/photos';
 import { fr } from './format';
 import { getStyles } from './styles';
+import { Presse } from '../../components/Presse';
 
 export function PhotoSheet({
   photoId,
@@ -107,7 +108,7 @@ export function PhotoSheet({
               <View style={styles.photoManque}>
                 <Text style={styles.photoManqueTexte}>{aDire.texte}</Text>
                 {aDire.geste ? (
-                  <TouchableOpacity
+                  <Presse
                     accessibilityRole="button"
                     onPress={() => reparer(ph.id, aDire.geste!)}>
                     <Text style={styles.photoManqueGeste}>
@@ -115,7 +116,7 @@ export function PhotoSheet({
                         ? 'Choisir les photos'
                         : 'Ouvrir les Réglages'}
                     </Text>
-                  </TouchableOpacity>
+                  </Presse>
                 ) : null}
               </View>
             ) : null}
@@ -123,9 +124,9 @@ export function PhotoSheet({
               <Text style={styles.photoLegende} numberOfLines={1}>
                 {mur ? `Mur de ${fr(segLength(mur), 2)} m` : 'Mur supprimé'}
               </Text>
-              <TouchableOpacity onPress={() => onDelete(ph.id)}>
+              <Presse onPress={() => onDelete(ph.id)}>
                 <Text style={styles.photoSuppr}>Supprimer</Text>
-              </TouchableOpacity>
+              </Presse>
             </View>
           </>
         ) : null}

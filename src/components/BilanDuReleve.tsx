@@ -32,7 +32,6 @@ import {
   Animated,
   Easing,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -48,6 +47,7 @@ import { SOLAIRES, type IconeSolaire } from '../ui/solaires';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, type Palette } from '../theme';
 import { GESTES } from '../ui/mots';
+import { Presse } from './Presse';
 
 /** Un nombre qui monte jusqu'à sa cible, à l'ouverture de la page. */
 function useCompteur(
@@ -505,10 +505,10 @@ export function BilanDuReleveCarte({
 
           {/* LES DEUX PORTES, puis le retour au plan. */}
           <Animated.View style={[s.portes, { height: porte }, apparition(60)]}>
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Voir en 3D"
-              style={({ pressed }) => [s.porte, pressed && s.enfonce]}
+              style={s.porte}
               onPress={onVoir3D}>
               <Degrade id="bilan-3d" de="#111827" a="#374151" />
               <Svg width={entre(k, 26, 32)} height={entre(k, 26, 32)} viewBox="0 0 24 24">
@@ -522,11 +522,11 @@ export function BilanDuReleveCarte({
                   Tournez autour
                 </Text>
               </View>
-            </Pressable>
-            <Pressable
+            </Presse>
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Voir en réalité augmentée"
-              style={({ pressed }) => [s.porte, pressed && s.enfonce]}
+              style={s.porte}
               onPress={onRealiteAugmentee}>
               <Degrade id="bilan-ra" de="#06B6D4" a="#2563EB" />
               <Icone nom="maison" taille={entre(k, 26, 32)} teinte="#FFFFFF" />
@@ -538,18 +538,18 @@ export function BilanDuReleveCarte({
                   Réalité augmentée
                 </Text>
               </View>
-            </Pressable>
+            </Presse>
           </Animated.View>
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Continuer sur le plan"
-            style={({ pressed }) => [s.continuer, { height: bouton }, pressed && s.enfonce]}
+            style={[s.continuer, { height: bouton }]}
             onPress={onFermer}>
             <Text style={s.continuerTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>Continuer sur le plan</Text>
             <Svg width={18} height={18} viewBox="0 0 24 24">
               <Path d="M5 12h13M13 6l6 6-6 6" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
             </Svg>
-          </Pressable>
+          </Presse>
           {/*
             EN PETIT, AU BAS DE LA CARTE : tout le logement quand il a
             plusieurs niveaux (« au sol », pas une surface réglementaire), et
@@ -704,5 +704,4 @@ const creer = (c: Palette) =>
     continuerTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
     notes: { alignItems: 'center', gap: 2, marginTop: -2 },
     note: { color: c.inkSoft, fontSize: 11.5, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
-    enfonce: { transform: [{ scale: 0.97 }], opacity: 0.92 },
   });

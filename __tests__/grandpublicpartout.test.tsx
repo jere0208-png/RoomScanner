@@ -37,7 +37,8 @@ jest.mock('../src/native/account', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { Line } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScanScreen } from '../src/screens/ScanScreen';
@@ -94,7 +95,7 @@ const textesDe = (t: TestRenderer.ReactTestRenderer) =>
 
 const libelles = (t: TestRenderer.ReactTestRenderer) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .map((n) => String(n.props.accessibilityLabel ?? ''));
 
 const PIECES = SNAPSHOT_ROOMS.map((r, i) => ({
@@ -132,7 +133,7 @@ describe('1 — le scan : un scanner, pas un outil de pose', () => {
 describe('2 — la fin du scan ne propose que ce qui se verra', () => {
   const cases = (t: TestRenderer.ReactTestRenderer) =>
     t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) => n.props.accessibilityRole === 'checkbox')
       .map((n) => pourChercher(String(n.props.accessibilityLabel)));
 

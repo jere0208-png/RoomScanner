@@ -15,7 +15,7 @@
  * appelle (`tableauDepuisLePlan`), et le dit.
  */
 import React, { useMemo } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dimensionsDuCoffret, implanter, type TableauExistant } from '../geometry/existant';
@@ -25,6 +25,7 @@ import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { EnTetePage } from './EnTetePage';
 import { TableauRealiste, teinteDeLEtiquette } from './TableauRealiste';
 import { nommerOrgane } from './TableauVivant';
+import { Presse } from './Presse';
 
 export function TableauFiniSheet({
   visible,
@@ -66,13 +67,13 @@ export function TableauFiniSheet({
             : 'Tel que vous l’avez constitué.'}
         </Text>
         {onModifier ? (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={projete ? 'Constituer le tableau' : 'Modifier le tableau'}
-            style={({ pressed }) => [s.modifier, pressed && { opacity: 0.8 }]}
+            style={s.modifier}
             onPress={onModifier}>
             <Text style={s.modifierTexte}>{projete ? 'Constituer le tableau' : 'Modifier le tableau'}</Text>
-          </Pressable>
+          </Presse>
         ) : null}
         <ScrollView contentContainerStyle={{ paddingBottom: marges.bottom + 24 }}>
           {lecture && tableau ? (

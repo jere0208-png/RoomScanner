@@ -9,7 +9,6 @@ import React, { useState } from 'react';
 import {
   ScrollView,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -20,6 +19,7 @@ import { useAccountStore } from '../../store/accountStore';
 import { SheetShell } from '../../components/Sheet';
 import { BackChevron } from '../../components/BackChevron';
 import { GESTES } from '../../ui/mots';
+import { Presse } from '../../components/Presse';
 
 /**
  * La hauteur d'une carte. C'est un MINIMUM — revue de lancement : « En
@@ -206,10 +206,9 @@ export function ExportSheet({
                la carte n'était pas lu par VoiceOver. */
             const statut = pro ? '' : art === 'image' ? ', gratuit' : ', réservé à l’abonnement Pro';
             return (
-              <TouchableOpacity
+              <Presse
                 key={titre}
                 style={styles.exportCarte}
-                activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel={`${titre}${statut}`}
                 accessibilityHint={detail}
@@ -231,13 +230,12 @@ export function ExportSheet({
                   </View>
                   <Text style={styles.exportCarteDetail}>{detail}</Text>
                 </View>
-              </TouchableOpacity>
+              </Presse>
             );
           })}
           {secondaires.length > 0 && !autres && (
-            <TouchableOpacity
+            <Presse
               style={styles.exportCarte}
-              activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel="Autres formats"
               accessibilityHint="Modèle 3D, plan DXF, tableau des surfaces"
@@ -261,7 +259,7 @@ export function ExportSheet({
               <View style={styles.exportAutresChevron}>
                 <BackChevron size={18} color={teinte.inkFaint} />
               </View>
-            </TouchableOpacity>
+            </Presse>
           )}
         </ScrollView>
       </View>

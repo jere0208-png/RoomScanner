@@ -5,7 +5,6 @@ import {
   Linking,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -14,6 +13,7 @@ import { RoomScan } from 'react-native-room-scan';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { useScanStore } from '../store/scanStore';
 import { useRoomScan } from '../native/useRoomScan';
+import { Presse } from '../components/Presse';
 
 function CameraGlyph({ size = 72, color }: { size?: number; color: string }) {
   return (
@@ -86,11 +86,11 @@ export function CameraScreen() {
         )}
       </View>
 
-      <TouchableOpacity style={styles.cta} accessibilityRole="button" onPress={ask}>
+      <Presse style={styles.cta} accessibilityRole="button" onPress={ask}>
         <Text style={styles.ctaText}>
           {denied ? 'Ouvrir les Réglages' : 'Autoriser la caméra'}
         </Text>
-      </TouchableOpacity>
+      </Presse>
       {!denied && <Text style={styles.hint}>Le scan démarre dès que l’accès est accordé.</Text>}
     </RetourGlisse>
   );

@@ -17,7 +17,7 @@
  * quand il s'agit d'en parler à quelqu'un au téléphone.
  */
 import React, { useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from '../../components/Sheet';
 import { useTheme } from '../../theme';
@@ -33,6 +33,7 @@ const sombre = (hex: string) => {
 };
 import { SOLAIRES } from '../../ui/solaires';
 import { getStyles } from './styles';
+import { Presse } from '../../components/Presse';
 
 /** « D'origine » en tête, comme dans « Décorer » : retirer la peinture n'est pas la peindre en blanc. */
 const NUANCIER_PIECE = [MUR_RELEVE, ...PEINTURES];
@@ -102,7 +103,7 @@ export function PeintureSheet({
         {nuancier.map((p) => {
           const prise = p.cle === active;
           return (
-            <Pressable
+            <Presse
               key={p.cle}
               accessibilityRole="button"
               accessibilityState={{ selected: prise }}
@@ -137,7 +138,7 @@ export function PeintureSheet({
               <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                 {p.nom}
               </Text>
-            </Pressable>
+            </Presse>
           );
         })}
       </View>
@@ -148,7 +149,7 @@ export function PeintureSheet({
             {SOLS.map((s) => {
               const prise = s.cle === solActif;
               return (
-                <Pressable
+                <Presse
                   key={s.cle}
                   accessibilityRole="button"
                   accessibilityState={{ selected: prise }}
@@ -190,7 +191,7 @@ export function PeintureSheet({
                   <Text style={styles.peintureNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                     {s.nom}
                   </Text>
-                </Pressable>
+                </Presse>
               );
             })}
           </View>

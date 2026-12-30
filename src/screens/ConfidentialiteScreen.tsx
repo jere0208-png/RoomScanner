@@ -14,7 +14,7 @@
  * pas est un mensonge écrit noir sur blanc.
  */
 import React from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { useScanStore, type Screen } from '../store/scanStore';
@@ -26,6 +26,7 @@ import {
   type AccesPhotos,
 } from '../ui/photos';
 import { EnTetePage } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 /** L'adresse à qui l'on écrit — la même que le tchat du service client. */
 export const COURRIEL_SUPPORT = 'echoplansupport@gmail.com';
@@ -151,19 +152,19 @@ function AccesPhotosLigne({ s }: { s: ReturnType<typeof themed> }) {
     <View style={s.acces}>
       <Text style={s.accesTexte}>{ETAT_ACCES_PHOTOS[acces]}</Text>
       {acces === 'limite' && (
-        <Pressable
+        <Presse
           accessibilityRole="button"
           hitSlop={8}
           onPress={() => {
             choisirPhotosVisibles().then((a) => a && setAcces(a));
           }}>
           <Text style={s.accesGeste}>Choisir les photos visibles</Text>
-        </Pressable>
+        </Presse>
       )}
       {(acces === 'limite' || acces === 'refuse') && (
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={ouvrirReglagesPhotos}>
+        <Presse accessibilityRole="button" hitSlop={8} onPress={ouvrirReglagesPhotos}>
           <Text style={s.accesGeste}>Ouvrir les Réglages</Text>
-        </Pressable>
+        </Presse>
       )}
     </View>
   );

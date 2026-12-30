@@ -11,7 +11,7 @@
  * même famille de bandeau.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, IconeBandeau } from './StripBar';
@@ -20,6 +20,7 @@ import type { ActionData } from './Sheet';
 import type { Palette } from '../theme';
 import type { AxeDeRepartition, ModeDAlignement } from '../geometry/alignement';
 import { pluriel } from '../ui/mots';
+import { Presse } from './Presse';
 
 export function SelectionMeublesBar({
   ids,
@@ -51,7 +52,7 @@ export function SelectionMeublesBar({
   const n = ids.length;
   const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void) => (
     <View style={styles.bandeauCellule}>
-      <TouchableOpacity
+      <Presse
         style={styles.iconBtn}
         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
         accessibilityLabel={label}
@@ -59,7 +60,7 @@ export function SelectionMeublesBar({
         <Svg width={17} height={17} viewBox="0 0 24 24">
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
       <Text style={styles.bandeauMot}>{mot}</Text>
     </View>
   );

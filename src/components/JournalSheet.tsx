@@ -18,7 +18,7 @@
  * garder, l'envoyer, le coller dans un message.
  */
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
@@ -34,6 +34,7 @@ import {
   phraseDuReleveBrut,
   type ReleveBrutResume,
 } from '../ui/relevesBruts';
+import { Presse } from './Presse';
 
 export function JournalSheet({
   visible,
@@ -83,7 +84,7 @@ export function JournalSheet({
             <Text style={s.message}>{`Maillage LiDAR : ${phraseMaillage(dernierScan.maillage)}`}</Text>
           )}
           {!!dernierScan.maillage?.fichier && (
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Partager le maillage"
               style={s.partager}
@@ -91,7 +92,7 @@ export function JournalSheet({
                 RoomScan.shareFile(dernierScan.maillage!.fichier!).catch(() => {});
               }}>
               <Text style={s.partagerMot}>Partager le maillage</Text>
-            </Pressable>
+            </Presse>
           )}
         </View>
       )}
@@ -107,7 +108,7 @@ export function JournalSheet({
             Le scan tel que l’iPhone l’a vu. Envoyez-le avec vos cotes prises au mètre pour améliorer la précision des plans.
           </Text>
           {releves.slice(0, 5).map((r) => (
-            <Pressable
+            <Presse
               key={r.cle}
               accessibilityRole="button"
               accessibilityLabel={`Envoyer le relevé brut du ${phraseDuReleveBrut(r)}`}
@@ -133,7 +134,7 @@ export function JournalSheet({
               }}>
               <Text style={s.partagerMot}>Envoyer le relevé brut</Text>
               <Text style={s.releve}>{phraseDuReleveBrut(r)}</Text>
-            </Pressable>
+            </Presse>
           ))}
         </View>
       )}
@@ -158,13 +159,13 @@ export function JournalSheet({
               </View>
             ))}
           </ScrollView>
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Effacer le diagnostic"
             style={s.vider}
             onPress={vider}>
             <Text style={s.viderMot}>Effacer le diagnostic</Text>
-          </Pressable>
+          </Presse>
         </>
       )}
       </>

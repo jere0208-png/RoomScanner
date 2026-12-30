@@ -42,7 +42,6 @@ import {
   Text,
   TextInput,
   useWindowDimensions,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import Svg, { Line as SvgLine, Rect as SvgRect } from 'react-native-svg';
@@ -57,6 +56,7 @@ import { haptic } from '../../ui/haptic';
 import { fr } from './format';
 import { getStyles, largeurDeVignette } from './styles';
 import { CroixFermer } from '../../components/CroixFermer';
+import { Presse } from '../../components/Presse';
 
 /** Recherche sans accent ni casse : « evier » doit trouver « Évier ». */
 const sansAccent = (s: string) =>
@@ -693,10 +693,9 @@ export function FurnitureSheet({
             {dire && ailleurs && (
               <View style={vide.ligne}>
                 <Text style={[vide.texte, { color: teinte.inkFaint }]}>{`Rien dans ${familleChoisie}.`}</Text>
-                <TouchableOpacity
+                <Presse
                   accessibilityRole="button"
                   accessibilityLabel="Chercher partout"
-                  activeOpacity={0.7}
                   hitSlop={8}
                   style={surMesure.ouvrir}
                   onPress={() => {
@@ -704,15 +703,14 @@ export function FurnitureSheet({
                     setFamilleChoisie(null);
                   }}>
                   <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>Chercher partout</Text>
-                </TouchableOpacity>
+                </Presse>
               </View>
             )}
             {(!auClavier || mesure.ouvert || nullePart) && (
-            <TouchableOpacity
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Meuble sur mesure"
               accessibilityState={{ expanded: mesure.ouvert }}
-              activeOpacity={0.7}
               style={surMesure.ouvrir}
               onPress={() => {
                 haptic('leger');
@@ -722,7 +720,7 @@ export function FurnitureSheet({
               <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>
                 {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos cotes'}
               </Text>
-            </TouchableOpacity>
+            </Presse>
             )}
             {mesure.ouvert && (
               <View style={[surMesure.cadre, { backgroundColor: teinte.surfaceSunken }]}>
@@ -757,14 +755,13 @@ export function FurnitureSheet({
                     />
                   ))}
                 </View>
-                <TouchableOpacity
+                <Presse
                   accessibilityRole="button"
                   accessibilityLabel="Poser le meuble sur mesure"
-                  activeOpacity={0.8}
                   style={[surMesure.poser, { backgroundColor: surMesurePret ? teinte.blue : teinte.line }]}
                   onPress={poserSurMesure}>
                   <Text style={[surMesure.poserTexte, !surMesurePret && { color: teinte.inkSoft }]}>Poser</Text>
-                </TouchableOpacity>
+                </Presse>
               </View>
             )}
             <ScrollView
@@ -779,7 +776,7 @@ export function FurnitureSheet({
               {[null, ...CATALOGUE.map((f) => f.name)].map((nom) => {
                 const choisie = familleChoisie === nom;
                 return (
-                  <TouchableOpacity
+                  <Presse
                     key={nom ?? 'tout'}
                     accessibilityRole="button"
                     accessibilityLabel={`Famille ${nom ?? 'Tout'}`}
@@ -791,7 +788,6 @@ export function FurnitureSheet({
                         rangee.current?.scrollTo?.({ x: Math.max(0, e.nativeEvent.layout.x - 60), animated: false });
                       }
                     }}
-                    activeOpacity={0.7}
                     style={[
                       familles.puce,
                       { backgroundColor: choisie ? teinte.blue : teinte.surfaceSunken },
@@ -803,7 +799,7 @@ export function FurnitureSheet({
                     <Text style={[familles.texte, choisie ? familles.texteChoisi : { color: teinte.ink }]}>
                       {nom ?? 'Tout'}
                     </Text>
-                  </TouchableOpacity>
+                  </Presse>
                 );
               })}
             </ScrollView>

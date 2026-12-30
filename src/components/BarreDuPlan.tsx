@@ -94,7 +94,7 @@ export function PanneauAfficher({
         <View style={s.tuiles}>
           {petit ? tuiles.map((x) => React.cloneElement(x as React.ReactElement<{ basse?: boolean }>, { basse: true })) : tuiles}
         </View>
-        <Presse style={s.suite} echelle={1} accessibilityRole="button" accessibilityLabel={suite} onPress={onSuite}>
+        <Presse style={s.suite} accessibilityRole="button" accessibilityLabel={suite} onPress={onSuite}>
           <Text style={s.suiteTexte} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {suite}
           </Text>

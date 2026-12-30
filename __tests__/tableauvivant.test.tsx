@@ -27,7 +27,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { Rect } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
@@ -382,7 +383,7 @@ describe('la feuille : on touche, on choisit, ça se clipse', () => {
     const t = monter({ onClose, onPlacer });
     appuyer(t, 'Disjoncteur 16 ampères');
     const poser = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => {
         const txt = n.findAllByType(Text).map((x) => x.props.children).join('');
         return txt === 'Le poser sur le plan';

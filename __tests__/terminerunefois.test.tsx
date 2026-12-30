@@ -13,7 +13,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScanScreen } from '../src/screens/ScanScreen';
@@ -52,7 +53,7 @@ const monter = () => {
 
 const terminer = (t: TestRenderer.ReactTestRenderer) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((n) => n.findAllByType(Text).some((x) => x.props.children === 'Terminer'))!;
 
 it('deux appuis dans la même image : un seul arrêt du natif', async () => {

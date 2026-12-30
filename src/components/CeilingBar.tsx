@@ -11,7 +11,7 @@
  * bandeau est en bas de l'écran, et le clavier le recouvre en entier.
  */
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { castToWall, type Pt, type WallSeg } from '../geometry/floorplan';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
@@ -23,6 +23,7 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import type { PromptData } from './Sheet';
 import type { Palette } from '../theme';
 import { lireCentimetres, verifierCentimetres } from '../ui/saisieCote';
+import { Presse } from './Presse';
 
 export function CeilingBar({
   fixture,
@@ -130,7 +131,7 @@ export function CeilingBar({
             k: keyof typeof AXES,
             titre: string,
           ) => (
-            <TouchableOpacity
+            <Presse
               style={styles.clChamp}
               accessibilityLabel={titre}
               hitSlop={DEBORD_COTE}
@@ -171,7 +172,7 @@ export function CeilingBar({
                 />
               </Svg>
               <Text style={styles.clValeur}>{cm(ecart(k))}</Text>
-            </TouchableOpacity>
+            </Presse>
           );
 
           return (
@@ -212,7 +213,7 @@ export function CeilingBar({
                     {fixture.trace ? (
                       onRetrait ? (
                         <>
-                          <TouchableOpacity
+                          <Presse
                             style={styles.clChamp}
                             accessibilityLabel="Retrait du ruban"
                             hitSlop={DEBORD_COTE}
@@ -232,7 +233,7 @@ export function CeilingBar({
                               })
                             }>
                             <Text style={styles.clValeur}>{`Retrait ${Math.round(onRetrait.actuel * 100)}`}</Text>
-                          </TouchableOpacity>
+                          </Presse>
                           <Text style={styles.unit}>cm</Text>
                         </>
                       ) : null
@@ -272,7 +273,7 @@ export function CeilingBar({
                   */}
                   {centre && (
                     <View style={styles.bandeauCellule}>
-                      <TouchableOpacity
+                      <Presse
                         hitSlop={DEBORD_DOIGT}
                         style={styles.iconBtn}
                         accessibilityLabel="Centrer dans la pièce"
@@ -293,7 +294,7 @@ export function CeilingBar({
                             fillRule="evenodd"
                           />
                         </Svg>
-                      </TouchableOpacity>
+                      </Presse>
                       <Text style={styles.bandeauMot}>Centrer</Text>
                     </View>
                   )}
@@ -305,7 +306,7 @@ export function CeilingBar({
                       un geste qu'on répète à chaque point lumineux. */}
                   {onLink && (
                     <View style={styles.bandeauCellule}>
-                    <TouchableOpacity
+                    <Presse
                       hitSlop={DEBORD_DOIGT}
                       style={styles.iconBtn}
                       accessibilityLabel="Relier à une commande"
@@ -320,7 +321,7 @@ export function CeilingBar({
                           fillRule="evenodd"
                         />
                       </Svg>
-                    </TouchableOpacity>
+                    </Presse>
                       {/* Le mot sous la pastille : voir `bandeauMot`. Une
                           icône seule ne se comprend qu'en l'essayant. */}
                       <Text style={styles.bandeauMot}>Relier</Text>
@@ -328,7 +329,7 @@ export function CeilingBar({
                   )}
                   {onPonter && (
                     <View style={styles.bandeauCellule}>
-                      <TouchableOpacity
+                      <Presse
                         hitSlop={DEBORD_DOIGT}
                         style={styles.iconBtn}
                         /*
@@ -367,7 +368,7 @@ export function CeilingBar({
                             strokeDasharray={onPonter.lie ? undefined : '2 3'}
                           />
                         </Svg>
-                      </TouchableOpacity>
+                      </Presse>
                       <Text style={styles.bandeauMot}>
                         {onPonter.lie ? 'Pontés' : 'Seul'}
                       </Text>
@@ -379,7 +380,7 @@ export function CeilingBar({
                       barres de l'app portent leur étiquette ; celles-ci
                       l'avaient perdue en chemin. */}
                   <View style={styles.bandeauCellule}>
-                    <TouchableOpacity
+                    <Presse
                       hitSlop={DEBORD_DOIGT}
                       style={styles.iconBtn}
                       accessibilityLabel="Retirer"
@@ -394,11 +395,11 @@ export function CeilingBar({
                           fillRule="evenodd"
                         />
                       </Svg>
-                    </TouchableOpacity>
+                    </Presse>
                     <Text style={styles.bandeauMot}>Retirer</Text>
                   </View>
                   <View style={styles.bandeauCellule}>
-                    <TouchableOpacity
+                    <Presse
                       hitSlop={DEBORD_DOIGT}
                       style={styles.iconBtnOk}
                       accessibilityLabel="Terminer"
@@ -408,7 +409,7 @@ export function CeilingBar({
                       <Svg width={17} height={17} viewBox="0 0 24 24">
                         <Path d={SOLAIRES.valider} fill="#FFFFFF" fillRule="evenodd" />
                       </Svg>
-                    </TouchableOpacity>
+                    </Presse>
                     <Text style={styles.bandeauMot}>Terminer</Text>
                   </View>
               </View>

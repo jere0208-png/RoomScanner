@@ -23,7 +23,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { RoomScan, laserEvents } from 'react-native-room-scan';
@@ -33,6 +32,7 @@ import { haptic } from '../../ui/haptic';
 import { fr } from './format';
 import { SheetShell } from '../../components/Sheet';
 import { EnTeteFenetre } from '../../components/EnTeteFenetre';
+import { Presse } from '../../components/Presse';
 
 type Etat =
   | 'recherche'
@@ -198,14 +198,14 @@ export function LaserSheet({
       {etat !== 'connecte' && (
         <ScrollView style={styles.liste} keyboardShouldPersistTaps="handled">
           {appareils.map((a) => (
-            <TouchableOpacity
+            <Presse
               key={a.id}
               style={styles.appareil}
               accessibilityLabel={`Se connecter à ${a.nom}`}
               onPress={() => RoomScan.laserConnecter(a.id).catch(() => {})}>
               <Text style={styles.appareilNom}>{a.nom}</Text>
               <Text style={styles.appareilAction}>Connecter</Text>
-            </TouchableOpacity>
+            </Presse>
           ))}
           {appareils.length === 0 && (
             <Text style={styles.vide}>
@@ -231,7 +231,7 @@ export function LaserSheet({
         </View>
       )}
 
-      <TouchableOpacity
+      <Presse
         style={[styles.valider, mesure === null && styles.validerEteint]}
         disabled={mesure === null}
         accessibilityLabel="Appliquer la mesure"
@@ -243,7 +243,7 @@ export function LaserSheet({
               ? `Appliquer ${fr(mesure, 2)} m`
               : 'En attente d’une mesure'}
         </Text>
-      </TouchableOpacity>
+      </Presse>
     </SheetShell>
   );
 }

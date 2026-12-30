@@ -28,7 +28,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
   type ViewStyle,
@@ -39,6 +38,7 @@ import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../th
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
+import { Presse } from './Presse';
 
 export interface StripAction {
   label: string;
@@ -333,7 +333,7 @@ export function RangeeDActions({
         </Defs>
         <Rect x={0} y={0} width={FONDU} height="100%" fill={`url(#fondu-${cote})`} />
       </Svg>
-      <TouchableOpacity
+      <Presse
         accessibilityRole="button"
         accessibilityLabel={cote === 'droite' ? 'Voir les autres gestes' : 'Revenir aux premiers gestes'}
         hitSlop={DEBORD_DOIGT}
@@ -349,7 +349,7 @@ export function RangeeDActions({
             fill="none"
           />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
     </View>
   );
   return (
@@ -528,7 +528,7 @@ export function StripBar({
                 : styles.bandeauIconePleine,
             ) as { color?: string })?.color ?? teinte;
           const bouton = (
-            <TouchableOpacity
+            <Presse
               key={a.label}
               style={[
                 pale ? styles.bandeauBtnGhost : styles.bandeauBtn,
@@ -555,7 +555,7 @@ export function StripBar({
                   {a.label}
                 </Text>
               )}
-            </TouchableOpacity>
+            </Presse>
           );
           /*
             LE MOT SOUS LA PASTILLE — relevé du patron : « on doit comprendre

@@ -47,6 +47,7 @@ import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import type { FauteDeCote } from '../ui/saisieCote';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 /**
  * LES ICÔNES DES CHOIX — les silhouettes Solar de l'app, dans leur tuile.
@@ -684,13 +685,12 @@ export function ActionSheet({
           ) : null}
           <View style={styles.bloc}>
           {groupe.actions.map((a, i) => (
-            <Pressable
+            <Presse
               key={a.label}
-              style={({ pressed }) => [
-                styles.row,
-                i > 0 && styles.rowFilet,
-                pressed && styles.rowPressed,
-              ]}
+              accessibilityRole="button"
+              accessibilityLabel={a.label}
+              accessibilityHint={a.hint}
+              style={[styles.row, i > 0 && styles.rowFilet]}
               onPress={() => {
                 if (choisi.current) return;
                 choisi.current = true;
@@ -729,7 +729,7 @@ export function ActionSheet({
                   </Text>
                 ) : null}
               </View>
-            </Pressable>
+            </Presse>
           ))}
           </View>
           </React.Fragment>
@@ -840,10 +840,10 @@ export function PromptSheet({
                 {faute.message}
               </Text>
               {faute.proposition ? (
-                <Pressable
+                <Presse
                   accessibilityRole="button"
                   accessibilityLabel={`Utiliser ${faute.proposition}`}
-                  style={({ pressed }) => [styles.pastille, styles.pastilleCourante, pressed && styles.pastillePressee]}
+                  style={[styles.pastille, styles.pastilleCourante]}
                   onPress={() => {
                     const v = faute.proposition!;
                     setTexte(v);
@@ -852,7 +852,7 @@ export function PromptSheet({
                   <Text style={[styles.pastilleTexte, styles.pastilleTexteCourant]}>
                     {`Utiliser ${faute.proposition}${vu.unit ? ` ${vu.unit}` : ''}`}
                   </Text>
-                </Pressable>
+                </Presse>
               ) : null}
             </View>
           ) : null}
@@ -870,7 +870,7 @@ export function PromptSheet({
               {vu.choix.map((ch) => {
                 const courante = ch.value === texte;
                 return (
-                  <Pressable
+                  <Presse
                     key={ch.value}
                     accessibilityRole="button"
                     /* « Cote 83 » se lit ; « 83 » tout seul, non. Mais une
@@ -879,11 +879,7 @@ export function PromptSheet({
                     accessibilityLabel={
                       /^[0-9]/.test(ch.label) ? `Cote ${ch.label}` : ch.label
                     }
-                    style={({ pressed }) => [
-                      styles.pastille,
-                      courante && styles.pastilleCourante,
-                      pressed && styles.pastillePressee,
-                    ]}
+                    style={[styles.pastille, courante && styles.pastilleCourante]}
                     onPress={() => {
                       setTexte(ch.value);
                       valider(ch.value);
@@ -895,15 +891,15 @@ export function PromptSheet({
                       ]}>
                       {ch.label}
                     </Text>
-                  </Pressable>
+                  </Presse>
                 );
               })}
             </View>
           ) : null}
           <View style={styles.actions}>
-            <Pressable style={styles.primary} onPress={() => valider()}>
+            <Presse style={styles.primary} onPress={() => valider()}>
               <Text style={styles.primaryText}>{vu.okLabel ?? 'Valider'}</Text>
-            </Pressable>
+            </Presse>
           </View>
         </>
       )}
@@ -990,7 +986,6 @@ const getStyles = themedStyles((c: Palette) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.line,
     },
-    rowPressed: { backgroundColor: c.line },
     rowTexts: { flex: 1 },
     // La tuile de l'icône : la silhouette Solar, teintée, dans son carré doux.
     tuile: {
@@ -1047,7 +1042,6 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.lineStrong,
     },
     pastilleCourante: { borderColor: c.blue, backgroundColor: c.blueSoft },
-    pastillePressee: { backgroundColor: c.line },
     pastilleTexte: { color: c.ink, fontSize: 15, fontWeight: '700' },
     pastilleTexteCourant: { color: c.blue },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },

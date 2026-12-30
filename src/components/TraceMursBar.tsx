@@ -18,12 +18,13 @@
  * flèche restait éteinte quand « Annuler » marchait, et l'inverse.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu } from './StripBar';
 import { PLAFOND_BARRE, type Palette } from '../theme';
 import { EPAISSEURS } from '../geometry/floorplan';
+import { Presse } from './Presse';
 
 /** Ce que la barre dit du prochain geste, selon le tracé. */
 export function consigneDuTrace(coins: number): string {
@@ -71,7 +72,7 @@ export function TraceMursBar({
   */
   const geste = (label: string, mot: string, d: string, teinte: string, onPress: () => void) => (
     <View style={styles.bandeauCellule}>
-      <TouchableOpacity
+      <Presse
         style={styles.iconBtn}
         hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
         accessibilityRole="button"
@@ -80,21 +81,21 @@ export function TraceMursBar({
         <Svg width={17} height={17} viewBox="0 0 24 24">
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
       <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {mot}
       </Text>
     </View>
   );
   const pastille = (label: string, texte: string, onPress: () => void, allumee: boolean) => (
-    <TouchableOpacity
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       style={[local.pastille, { borderColor: allumee ? palette.blue : palette.line, backgroundColor: allumee ? palette.blueSoft : 'transparent' }]}
       onPress={onPress}>
       <Text style={[local.pastilleTexte, { color: palette.ink }]}>{texte}</Text>
-    </TouchableOpacity>
+    </Presse>
   );
   return (
     <CarteDuMenu style={styles.bandeau}>

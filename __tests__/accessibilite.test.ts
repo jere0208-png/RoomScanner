@@ -14,7 +14,7 @@
  * nouveau dossier de la bibliothèque, la remise à zéro des cadrages.
  *
  * Cette épreuve lit le CODE plutôt qu'un rendu : elle attrape chaque
- * `<TouchableOpacity>` de l'app et exige qu'il porte un nom, ou du texte
+ * `<Presse>` de l'app et exige qu'il porte un nom, ou du texte
  * qui en tienne lieu. Un bouton muet ajouté demain la fera tomber.
  */
 import * as fs from 'fs';
@@ -40,7 +40,7 @@ function fichiers(dossier: string): string[] {
  */
 function muets(src: string): number[] {
   const out: number[] = [];
-  const re = /<TouchableOpacity\b((?:[^>]|\n)*?)>/g;
+  const re = /<(?:TouchableOpacity|Presse)\b((?:[^>]|\n)*?)>/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(src))) {
     if (m[1].includes('accessibilityLabel')) continue;
@@ -69,14 +69,14 @@ describe('les boutons de l’app', () => {
    * Un détecteur qui ne détecte plus rien passe au vert tous les jours.
    */
   it('et l’épreuve reconnaît encore un bouton muet', () => {
-    expect(muets('<TouchableOpacity onPress={f}><Svg /></TouchableOpacity>')).toHaveLength(
+    expect(muets('<Presse onPress={f}><Svg /></Presse>')).toHaveLength(
       1,
     );
     expect(
-      muets('<TouchableOpacity accessibilityLabel="X" onPress={f}><Svg /></TouchableOpacity>'),
+      muets('<Presse accessibilityLabel="X" onPress={f}><Svg /></Presse>'),
     ).toHaveLength(0);
     expect(
-      muets('<TouchableOpacity onPress={f}><Text>Enregistrer</Text></TouchableOpacity>'),
+      muets('<Presse onPress={f}><Text>Enregistrer</Text></Presse>'),
     ).toHaveLength(0);
   });
 });

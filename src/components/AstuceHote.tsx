@@ -21,7 +21,6 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -35,6 +34,7 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { useBilanStore } from '../store/bilanStore';
 import { useScanStore } from '../store/scanStore';
 import { CroixFermer } from './CroixFermer';
+import { Presse } from './Presse';
 
 /**
  * COMBIEN DE TEMPS ELLE RESTE.
@@ -206,15 +206,11 @@ export function AstuceHote() {
           </Text>
         </View>
         {courante.action ? (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={courante.action.label}
             hitSlop={10}
-            style={({ pressed }) => [
-              styles.action,
-              fete && styles.actionFete,
-              pressed && styles.actionPressee,
-            ]}
+            style={[styles.action, fete && styles.actionFete]}
             onPress={() => {
               courante.action?.faire();
               fermer();
@@ -222,7 +218,7 @@ export function AstuceHote() {
             <Text style={[styles.actionTexte, fete && styles.actionTexteFete]}>
               {courante.action.label}
             </Text>
-          </Pressable>
+          </Presse>
         ) : null}
         {/* La croix prend le doigt : pour qui a déjà lu. */}
         <CroixFermer nom="Fermer l’astuce" onFermer={fermer} />
@@ -278,7 +274,6 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.blue,
     },
     actionFete: { backgroundColor: '#FFFFFF' },
-    actionPressee: { opacity: 0.7 },
     actionTexte: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
     actionTexteFete: { color: c.blue },
   }),

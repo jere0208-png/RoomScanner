@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -71,6 +70,7 @@ import { signaler } from '../ui/panne';
 import { cheminVivant, phrasePhotosIntrouvables } from '../ui/photos';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EnTetePage } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 /**
  * LA VUE 3D DU DOSSIER : celle du dossier lui-même, pas celle de l'écran. La
@@ -970,7 +970,7 @@ const styles = getStyles(c);
             très gros sur la page de garde et dans chaque cartouche, et le
             renommage caché au fond d'un menu. Il se change ici, où on le lit.
           */}
-          <TouchableOpacity
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Renseigner : Titre du dossier"
             style={[styles.dossierCase, styles.dossierPleine, styles.dossierTitreCase]}
@@ -995,7 +995,7 @@ const styles = getStyles(c);
             <Text style={styles.dossierValeur} numberOfLines={1}>
               {scanName}
             </Text>
-          </TouchableOpacity>
+          </Presse>
           <View style={[styles.dossier, grosTexte && styles.dossierEnPile]}>
             {(
               [
@@ -1014,7 +1014,7 @@ const styles = getStyles(c);
                     ]),
               ] as [string, string, string, (t: string) => void][]
             ).map(([titre, valeur, invite, poser]) => (
-              <TouchableOpacity
+              <Presse
                 key={titre}
                 accessibilityRole="button"
                 accessibilityLabel={`Renseigner : ${invite}`}
@@ -1037,7 +1037,7 @@ const styles = getStyles(c);
                 <Text style={[styles.dossierValeur, !valeur && styles.dossierVide]} numberOfLines={1}>
                   {valeur || 'Non renseigné'}
                 </Text>
-              </TouchableOpacity>
+              </Presse>
             ))}
           </View>
 
@@ -1150,14 +1150,14 @@ const styles = getStyles(c);
                     ['equipes', 'Murs équipés'],
                   ] as const
                 ).map(([m, mot]) => (
-                  <TouchableOpacity
+                  <Presse
                     key={m}
                     accessibilityLabel={mot}
                     accessibilityState={{ selected: murs === m }}
                     style={[styles.segmentCase, murs === m && styles.segmentCaseOn]}
                     onPress={() => choisirMurs(m)}>
                     <Text style={[styles.segmentMot, murs === m && styles.segmentMotOn]}>{mot}</Text>
-                  </TouchableOpacity>
+                  </Presse>
                 ))}
               </View>
             )}
@@ -1191,14 +1191,14 @@ const styles = getStyles(c);
                     <Text style={styles.avantEnvoiPoint}>{pt.titre}</Text>
                     <Text style={styles.avantEnvoiDetail}>{pt.detail}</Text>
                   </View>
-                  <TouchableOpacity
+                  <Presse
                     accessibilityRole="button"
                     accessibilityLabel={pt.geste === 'client' ? `Compléter avant l’envoi : ${pt.titre}` : `Corriger sur le plan : ${pt.titre}`}
                     hitSlop={8}
                     style={styles.avantEnvoiGeste}
                     onPress={() => (pt.geste === 'client' ? renseignerPuisExporter(false) : setScreen('result'))}>
                     <Text style={styles.avantEnvoiGesteTexte}>{pt.geste === 'client' ? 'Renseigner' : 'Au plan'}</Text>
-                  </TouchableOpacity>
+                  </Presse>
                 </View>
               ))}
             </View>
@@ -1210,7 +1210,7 @@ const styles = getStyles(c);
           il débloque le PDF — c'est l'offre, au moment où le dossier est
           sous les yeux. (« Déflouter » n'existe pas : revue « clair-22 ».)
         */}
-        <TouchableOpacity
+        <Presse
           style={[styles.exportButton, preparation && styles.exportButtonOccupe]}
           accessibilityRole="button"
           accessibilityLabel={
@@ -1232,7 +1232,7 @@ const styles = getStyles(c);
               ? `Exporter le PDF · ${sommaire.length} feuille${sommaire.length > 1 ? 's' : ''}`
               : 'Débloquer le PDF'}
           </Text>
-        </TouchableOpacity>
+        </Presse>
         <PromptSheet data={prompt} onClose={() => setPrompt(null)} />
       </Animated.View>
     </RetourGlisse>

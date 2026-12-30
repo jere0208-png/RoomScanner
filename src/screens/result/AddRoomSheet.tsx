@@ -16,13 +16,14 @@
  * sous le champ — la feuille reste ouverte.
  */
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { RoomChoice } from '../../components/RoomChoice';
 import { getStyles } from './styles';
 import { BORNES_PIECE, fauteDeMetres, lireMetres, type FauteDeCote } from '../../ui/saisieCote';
 import { annoncer } from '../../ui/annoncer';
 import { SheetShell } from '../../components/Sheet';
+import { Presse } from '../../components/Presse';
 
 /** Les gabarits proposés : des pièces qu'on rencontre, aux cotes usuelles. */
 export const MODELES_DE_PIECE = [
@@ -189,7 +190,7 @@ export function AddRoomSheet({
             </Text>
           )}
           {faute?.proposition ? (
-            <Pressable
+            <Presse
               style={[styles.modalGhost, { flex: 0, marginTop: 8, paddingHorizontal: 14, alignSelf: 'flex-start' }]}
               accessibilityRole="button"
               accessibilityLabel={`Utiliser ${faute.proposition} m`}
@@ -200,10 +201,10 @@ export function AddRoomSheet({
                 ajouter(faute.champ === 'l' ? v : largeur, faute.champ === 'p' ? v : profondeur);
               }}>
               <Text style={styles.modalGhostText}>{`Utiliser ${faute.proposition} m`}</Text>
-            </Pressable>
+            </Presse>
           ) : null}
           <View style={styles.modalActions}>
-            <Pressable
+            <Presse
               style={styles.modalGhost}
               accessibilityRole="button"
               accessibilityLabel="Retour aux gabarits"
@@ -218,14 +219,14 @@ export function AddRoomSheet({
                 setFaute(null);
               }}>
               <Text style={styles.modalGhostText}>Gabarits</Text>
-            </Pressable>
-            <Pressable
+            </Presse>
+            <Presse
               style={styles.modalPrimary}
               accessibilityRole="button"
               accessibilityLabel="Ajouter la pièce"
               onPress={() => ajouter()}>
               <Text style={styles.modalPrimaryText}>Ajouter</Text>
-            </Pressable>
+            </Presse>
           </View>
         </View>
       ) : (

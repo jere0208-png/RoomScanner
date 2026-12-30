@@ -33,7 +33,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { readFileSync } from 'node:fs';
@@ -161,7 +162,7 @@ describe('et l’on mesure', () => {
     });
     arbre = t;
     const fin = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.findAllByType(Text).some((x) => x.props.children === 'Terminer'))!;
     await act(async () => {
       await fin.props.onPress();

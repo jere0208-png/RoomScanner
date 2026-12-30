@@ -1,67 +1,171 @@
 /**
- * LA TOUCHE QUI S'ENFONCE — le même retour au doigt pour tous les petits
- * boutons répétés (pastilles du plan, ronds d'en-tête).
+ * LA TOUCHE EN GELÉE — le même retour au doigt pour tous les boutons de l'app.
  *
- * Le `Bouton` de la maison répondait déjà au doigt : un léger enfoncement,
- * puis il revient. Les pastilles, elles, ne faisaient que pâlir — le
- * `TouchableOpacity` d'origine — et l'on avait deux allures pour un même
- * geste. Revue UX iOS : « chaque appui doit répondre de la même façon ».
+ * Demande du patron (30/12/2026) : « l'animation rapide au clic sur des boutons,
+ * comme s'ils étaient appuyés, puis relâchés comme de la gelée […] sa fluidité a une
+ * importance ». La touche s'écrase sous le doigt, puis revient en tremblant un peu :
+ * la largeur et la hauteur ont chacune leur ressort, et c'est leur décalage qui fait
+ * la matière molle.
  *
- * POURQUOI PAS UN RESSORT ANIMÉ COMME `Bouton` : la revue de performance
- * a mesuré qu'un `TouchableOpacity` (une `Animated.View`) coûte quatre à
- * cinq fois plus cher qu'un `Pressable` à chaque rendu du parent — et
- * l'écran du plan en rend une trentaine, à chaque sélection. Une valeur
- * animée par touche ramènerait exactement ce coût. L'enfoncement est donc
- * un STYLE d'appui, posé par `Pressable` lui-même : rien ne tourne au repos,
- * rien ne se recalcule quand le parent se redessine.
+ * CE QUI LA REND GRATUITE POUR LE RESTE DE L'APP :
+ *  - tout tourne sur le fil natif : un plan qui se recalcule ne la saccade pas ;
+ *  - rien ne tourne au repos, et une touche ne se redessine jamais pour s'animer ;
+ *  - elle coûte au rendu ce que coûtait le `TouchableOpacity` qu'elle remplace,
+ *    qui portait déjà sa vue animée.
  *
- * L'enfoncement (0,94) et le léger voile (0,85) se lisent sans masquer
- * l'icône — un doigt ganté sent mal l'appui, il doit le VOIR.
+ * L'ÉCRASEMENT SE COMPTE EN POINTS, PAS EN POURCENTAGE : cinq points de moins sur un
+ * rond de 44 se voient ; en proportion, une ligne pleine largeur aurait perdu quarante
+ * points et la liste entière aurait semblé respirer.
+ *
+ * ELLE NE REBONDIT QUE SI L'APPUI COMPTE. Un doigt qui fait défiler une liste, ou qui
+ * ressort de la touche, la laisse revenir sans bruit : rebondir dirait « c'est fait ».
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import {
+  Animated,
   Pressable,
   StyleSheet,
+  type View,
+  type GestureResponderEvent,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
 
-/** Échelle de la touche sous le doigt. */
-export const PRESSE_ECHELLE = 0.94;
+/** Ce que la touche perd sous le doigt : cinq points, plus deux centièmes de sa cote. */
+export const PRESSE_CREUX = 5;
+/** L'échelle ne descend jamais plus bas, même sur la plus petite touche. */
+export const PRESSE_ECHELLE_MIN = 0.88;
 /** Opacité de la touche sous le doigt. */
 export const PRESSE_OPACITE = 0.85;
 
+/** L'échelle d'une touche enfoncée, selon sa plus grande cote (en points). */
+export function echelleEnfoncee(cote: number): number {
+  return cote > 0 ? Math.max(PRESSE_ECHELLE_MIN, 0.98 - PRESSE_CREUX / cote) : 0.94;
+}
+
+type Hote = { getBoundingClientRect?: () => { width: number; height: number } };
+const coteDe = (e?: GestureResponderEvent): number => {
+  const r = (e?.currentTarget as unknown as Hote | undefined)?.getBoundingClientRect?.();
+  return r ? Math.max(r.width, r.height) : 0;
+};
+
+/*
+  LES DEUX RESSORTS. Au doigt, un aller sec, sans dépassement. Au lâcher, la largeur
+  part plus vite que la hauteur : elles se croisent deux fois, et tout est posé en
+  moins d'une demi-seconde.
+*/
+const ENFONCE = { stiffness: 900, damping: 45, mass: 1, useNativeDriver: true } as const;
+const REBOND_LARGEUR = { stiffness: 520, damping: 13, mass: 1, useNativeDriver: true } as const;
+const REBOND_HAUTEUR = { stiffness: 330, damping: 12, mass: 1, useNativeDriver: true } as const;
+const REPOS = { stiffness: 500, damping: 40, mass: 1, useNativeDriver: true } as const;
+
+/** Le mouvement d'une touche, gardé d'un rendu à l'autre (voir `useGelee`). */
+function fabriquer() {
+  const largeur = new Animated.Value(1);
+  const hauteur = new Animated.Value(1);
+  const appui = new Animated.Value(0);
+  /** Validée avant que la touche ne se relève (un appui bref) : elle rebondira. */
+  let valide = false;
+  const voiler = (vers: number) =>
+    Animated.timing(appui, { toValue: vers, duration: vers ? 60 : 180, useNativeDriver: true }).start();
+  const rebondir = () => {
+    voiler(0);
+    if (reduireLesAnimations()) return;
+    Animated.spring(largeur, { ...REBOND_LARGEUR, toValue: 1 }).start();
+    Animated.spring(hauteur, { ...REBOND_HAUTEUR, toValue: 1 }).start();
+  };
+  let enfoncee = false;
+  return {
+    largeur,
+    hauteur,
+    appui,
+    enfoncer: (cote: number, fixe: boolean) => {
+      valide = false;
+      enfoncee = true;
+      voiler(1);
+      if (fixe || reduireLesAnimations()) return;
+      const e = echelleEnfoncee(cote);
+      Animated.spring(largeur, { ...ENFONCE, toValue: e }).start();
+      Animated.spring(hauteur, { ...ENFONCE, toValue: e }).start();
+    },
+    lacher: () => {
+      enfoncee = false;
+      if (valide) {
+        valide = false;
+        rebondir();
+        return;
+      }
+      voiler(0);
+      Animated.spring(largeur, { ...REPOS, toValue: 1 }).start();
+      Animated.spring(hauteur, { ...REPOS, toValue: 1 }).start();
+    },
+    /** L'appui compte. iOS le dit tantôt avant de relever la touche, tantôt juste après. */
+    valider: () => {
+      if (enfoncee) valide = true;
+      else rebondir();
+    },
+  };
+}
+
+function useGelee(opaciteAuRepos: number, opaciteEnfoncee: number) {
+  const ref = useRef<{ gelee: ReturnType<typeof fabriquer>; cle: number; style: object } | null>(null);
+  const cle = opaciteAuRepos * 1000 + opaciteEnfoncee;
+  // Le même style d'un rendu à l'autre : rien à rebrancher côté natif.
+  if (!ref.current || ref.current.cle !== cle) {
+    const g = ref.current?.gelee ?? fabriquer();
+    ref.current = {
+      gelee: g,
+      cle,
+      style: {
+        // Le voile S'AJOUTE à l'opacité propre : une touche grisée ne s'éclaircit pas sous le doigt.
+        opacity: g.appui.interpolate({
+          inputRange: [0, 1],
+          outputRange: [opaciteAuRepos, opaciteAuRepos * opaciteEnfoncee],
+        }),
+        transform: [{ scaleX: g.largeur }, { scaleY: g.hauteur }],
+      },
+    };
+  }
+  return ref.current;
+}
+
+const PressableAnime = Animated.createAnimatedComponent(Pressable);
+
 export type PresseProps = Omit<PressableProps, 'style'> & {
+  ref?: React.Ref<View>;
   style?: StyleProp<ViewStyle>;
-  /**
-   * L'enfoncement. Une LIGNE pleine largeur (devis, magasin) ne rétrécit
-   * pas — elle pâlit, comme une cellule d'iOS : `echelle={1}`.
-   */
-  echelle?: number;
+  /** `true` : elle pâlit sans bouger (une surface qui tient à ses voisines). */
+  fixe?: boolean;
   /** Le voile sous le doigt. */
   opacite?: number;
 };
 
-/** Le style d'une touche, selon qu'elle est enfoncée ou non. */
-export function stylePresse(
-  style: StyleProp<ViewStyle>,
-  enfoncee: boolean,
-  echelle = PRESSE_ECHELLE,
-  opacite = PRESSE_OPACITE,
-): StyleProp<ViewStyle> {
-  if (!enfoncee) return style;
-  // Le voile S'AJOUTE à l'opacité propre de la touche : une pastille grisée
-  // (0,6) ne doit pas s'éclaircir sous le doigt. Lu à l'appui seulement.
+export function Presse({ style, children, fixe = false, opacite = PRESSE_OPACITE, onPress, onPressIn, onPressOut, ...reste }: PresseProps) {
   const propre = (StyleSheet.flatten(style) as { opacity?: number } | undefined)?.opacity ?? 1;
-  const opacity = propre * opacite;
-  return [style, echelle === 1 ? { opacity } : { opacity, transform: [{ scale: echelle }] }];
-}
-
-export function Presse({ style, children, echelle, opacite, ...reste }: PresseProps) {
+  const { gelee, style: anime } = useGelee(propre, opacite);
   return (
-    <Pressable {...reste} style={({ pressed }) => stylePresse(style, pressed, echelle, opacite)}>
+    <PressableAnime
+      {...reste}
+      onPressIn={(e: GestureResponderEvent) => {
+        gelee.enfoncer(coteDe(e), fixe);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e: GestureResponderEvent) => {
+        gelee.lacher();
+        onPressOut?.(e);
+      }}
+      onPress={
+        onPress
+          ? (e: GestureResponderEvent) => {
+              gelee.valider();
+              onPress(e);
+            }
+          : undefined
+      }
+      style={[style, anime]}>
       {children}
-    </Pressable>
+    </PressableAnime>
   );
 }

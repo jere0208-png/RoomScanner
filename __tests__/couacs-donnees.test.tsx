@@ -27,7 +27,8 @@ jest.mock('../src/net/coffrePlans', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   NOM_PLAN_MAX,
@@ -144,7 +145,7 @@ describe('ouvrir un plan depuis la bibliothèque', () => {
   };
   const ligne = (tree: TestRenderer.ReactTestRenderer, mot: string) =>
     tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.findAllByType(Text).some((t) => String(t.props.children).includes(mot)));
 
   it('demande avant d’écraser le relevé interrompu', () => {
@@ -172,7 +173,7 @@ describe('ouvrir un plan depuis la bibliothèque', () => {
     try {
       const trier = () =>
         tree.root
-          .findAllByType(TouchableOpacity)
+          .findAllByType(Presse)
           .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Trier par'))!;
       expect(trier().props.accessibilityLabel).toBe('Trier par nom');
       act(() => trier().props.onPress());

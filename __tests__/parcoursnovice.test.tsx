@@ -9,7 +9,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScanScreen } from '../src/screens/ScanScreen';
@@ -62,7 +63,7 @@ async function terminerUnScan() {
     arbre = TestRenderer.create(<ScanScreen />);
   });
   const fin = arbre!.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((x) => x.findAllByType(Text).some((t) => t.props.children === 'Terminer'))!;
   await act(async () => {
     await fin.props.onPress();

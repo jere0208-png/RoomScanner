@@ -17,13 +17,14 @@
  * fait une fois.
  */
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
+import { Presse } from './Presse';
 
 export interface ChoixDuScan {
   meubles: boolean;
@@ -167,7 +168,7 @@ export function ChoixScan({
       {/* Revue « Léa » : deux fenêtres « Relevé terminé » de suite, elle
           croyait avoir déjà validé. */}
       {lignes.map(l => (
-        <TouchableOpacity
+        <Presse
           key={l.cle}
           // Le lecteur d'écran entend le VRAI titre (nombre compris), sait
           // que c'est une case, et dans quel état elle est.
@@ -175,7 +176,6 @@ export function ChoixScan({
           accessibilityRole="checkbox"
           accessibilityState={{ checked: choix[l.cle] }}
           style={[styles.ligne, choix[l.cle] && styles.ligneCochee]}
-          activeOpacity={0.8}
           onPress={() => bascule(l.cle)}
         >
           <View style={styles.puce}>
@@ -192,19 +192,18 @@ export function ChoixScan({
             <Text style={styles.ligneDetail}>{l.detail}</Text>
           </View>
           <Coche pleine={choix[l.cle]} teinte={c} />
-        </TouchableOpacity>
+        </Presse>
       ))}
-      <TouchableOpacity
+      <Presse
         accessibilityLabel="C’est bon"
         style={styles.valider}
-        activeOpacity={0.85}
         onPress={() => {
           haptic('succes');
           onValider(choix);
         }}
       >
         <Text style={styles.validerTexte}>C’est bon</Text>
-      </TouchableOpacity>
+      </Presse>
     </SheetShell>
   );
 }
