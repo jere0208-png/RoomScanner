@@ -2738,6 +2738,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const anneauxFins: [number, number][] = [];
     for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) anneauxFins.push([i * 0.1, j * 0.1]);
     const toutesPlaces = [...anneaux, ...anneauxFins];
+    /** Tous les deux centimètres, du plus près au plus loin : la grille sautait la seule place à l'aise. */
+    const placesFines: [number, number][] = [];
+    for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) placesFines.push([i * 0.02, j * 0.02]);
+    placesFines.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
     /** Les cartouches déjà posés, à l'écran : un cartouche sorti ne s'y pose pas. */
     const placesHors: Boite[] = [];
     const contoursPx = parts
@@ -2976,7 +2980,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           }
           return coins.some((k) => pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2);
         });
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
         const lw = box.w / mapping.scale;
@@ -3019,8 +3023,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!garde(cand, lw, lh)) return null;
           return cout ? cout(cand, lw, lh) : 0;
         };
-        for (const [ox, oz] of toutesPlaces) {
-          const cand = { x: part.labelAt.x + ox, z: part.labelAt.z + oz };
+        const centre = autour ?? part.labelAt;
+        for (const [ox, oz] of autour ? placesFines : toutesPlaces) {
+          const cand = { x: centre.x + ox, z: centre.z + oz };
           const prix = juger(cand);
           if (prix === null) continue;
           if (!cout) return { cand, box, prix: 0 };
@@ -3061,7 +3066,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         for (const [essai, f] of lot) {
           const trouve = chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, view.rot), f);
           if (!trouve) continue;
-          pos = trouve.cand;
+          // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
+          const aLAise =
+            gardes === aeres
+              ? null
+              : chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, aeres, view.rot), f, undefined, trouve.cand) ??
+                chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, serres, view.rot), f, undefined, trouve.cand);
+          pos = (aLAise ?? trouve).cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;

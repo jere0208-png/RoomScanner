@@ -340,3 +340,7 @@ d'un bout de mur tombe pile sur le noir ; les rangées de « Décorer » vont ju
 Troisième contrôle de compréhension : ACCEPTÉ (30/12, version 1e082a1). Corrigé ensuite : depuis une cloison entre deux pièces, la feuille
 ne promet plus « contre le mur choisi » et dit de toucher un mur EXTÉRIEUR ; la recherche de l'accueil trouve la réalité augmentée ;
 « La scanner ou la choisir ». Reste, pour la livraison du catalogue : la pièce accolée part du début du mur, pas du bout touché.
+
+Cinquième contrôle design : ACCEPTÉ (30/12, version 1e082a1). Corrigé ensuite : sous-titres d'« Ajouter une pièce » sur une ligne ; nom de
+pièce ajusté à deux centimètres près ; chiffre écarté d'un trait plus court que lui. Reste : à 375, « Bureau » de l'exemple touche presque
+sa chaise ; à 375, clavier ouvert, « Gabarits / Ajouter » passent dessous (à vérifier).
