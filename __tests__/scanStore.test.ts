@@ -202,7 +202,8 @@ describe('détection automatique des pièces', () => {
       objects: [objectAt('o1', 'toilet', 2, 1.5)],
     });
     const st = useScanStore.getState();
-    expect(st.rooms[0].name).toBe('WC');
+    // 12 m² où l'on n'a vu que la cuvette : une salle d'eau (voir `tour7noms`).
+    expect(st.rooms[0].name).toBe('Salle d’eau');
     // Un scan terminé se sauvegarde tout seul.
     expect(st.saves).toHaveLength(1);
     expect(st.saves[0].rooms[0].wallIds).toHaveLength(4);

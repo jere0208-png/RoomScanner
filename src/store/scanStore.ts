@@ -160,6 +160,8 @@ import {
   placeLibreAuMur,
   seGenent,
 } from '../geometry/niche';
+import { carnetDesMenuiseries } from '../geometry/menuiseries';
+import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
 import {
   SUR_LE_MUR,
@@ -819,12 +821,80 @@ function nommerLesPlacards(
   });
 }
 
+/** Une entrée plus grande que cela est une pièce de vie dont on n'a pas vu les meubles (m²). */
+const ENTREE_AU_PLUS = 12;
+
+/**
+ * LA PIÈCE OÙ DONNE LA PORTE DU LOGEMENT EST L'ENTRÉE — tour 7 : elle
+ * s'appelait « Pièce 5 ». Le carnet des menuiseries sait déjà quelle porte ne
+ * donne que d'un côté ; on lit la même réponse, pour qu'un document ne
+ * contredise jamais le plan.
+ *
+ * UN NOM FAUX EST PIRE QU'UN NUMÉRO, d'où les réserves : rien d'autre ne la
+ * nomme, on n'y cuisine, n'y dort ni ne s'y assoit, elle mène à une autre
+ * pièce, et elle n'est ni la plus grande ni une grande pièce (un séjour encore
+ * vide). Et si des portes donnent dehors depuis deux pièces, rien ne dit
+ * laquelle est la bonne : on se tait.
+ */
+function nommerLEntree(
+  names: string[],
+  kinds: (RoomKind | null)[],
+  shapes: { outline: Pt[]; wallIds: string[]; area: number }[],
+  categoriesDe: (i: number) => string[],
+  walls: WallSeg[],
+  openings: WallSeg[],
+): string[] {
+  if (shapes.length < 2) return names;
+  const rang = (i: number) => String(i);
+  const carnet = carnetDesMenuiseries(
+    walls,
+    // Une porte vers une pièce qu'on n'a pas relevée n'est pas celle du palier.
+    openings.filter((o) => !o.versNonReleve),
+    shapes.map((s, i) => ({ id: rang(i), wallIds: s.wallIds })),
+    Object.fromEntries(shapes.map((_, i) => [rang(i), rang(i)])),
+  );
+  /** Derrière elle, encore l'intérieur du bâti : une pièce qui manque au relevé, pas le palier. */
+  const versLInterieur = (id: string) => {
+    const o = openings.find((x) => x.id === id)!;
+    const L = segLength(o) || 1;
+    return [0.45, -0.45].every((d) =>
+      dansLeBati(walls, {
+        x: (o.a.x + o.b.x) / 2 - ((o.b.z - o.a.z) / L) * d,
+        z: (o.a.z + o.b.z) / 2 + ((o.b.x - o.a.x) / L) * d,
+      }),
+    );
+  };
+  const dehors = new Set(
+    carnet.filter((l) => l.type === 'Porte d’entrée' && !versLInterieur(l.id)).map((l) => l.pieces),
+  );
+  if (dehors.size !== 1) return names;
+  const i = shapes.findIndex((_, k) => dehors.has(rang(k)));
+  if (i < 0 || kinds[i] || names[i] !== `Pièce ${i + 1}`) return names;
+  if (categoriesDe(i).some((c) => /refrigerator|stove|oven|dishwasher|sink|bed|sofa|couch/i.test(c))) return names;
+  const aire = shapes[i].area;
+  if (aire > ENTREE_AU_PLUS || shapes.every((s) => s.area <= aire)) return names;
+  if (!carnet.some((l) => l.pieces.split(' / ').length > 1 && l.pieces.split(' / ').includes(rang(i)))) return names;
+  return names.map((n, k) => (k === i ? 'Entrée' : n));
+}
+
+/** Au-delà, une pièce où seule la cuvette est reconnue n'est plus un cabinet de toilette (m²). */
+const WC_AU_PLUS = 3;
+
+/*
+  « WC, 7,19 m² » — tour 7, essai au doigt : dans une salle d'eau, le scan ne
+  reconnaît souvent que la cuvette, et la pièce s'appelait « WC ». Un cabinet
+  de toilette fait un à deux mètres carrés ; plus grand, c'est une salle d'eau
+  dont la douche ou le lavabo a échappé au relevé. Le type est réécrit avec le
+  nom : les règles électriques lisent les deux, et ne doivent pas se contredire.
+*/
 function nameRooms(kinds: (RoomKind | null)[], contours?: Pt[][]): string[] {
   const taken: string[] = [];
   return kinds.map((kind, i) => {
     const couloir = !kind && !!contours?.[i] && estUnCouloir(contours[i]);
     if (!kind && !couloir) return `Pièce ${i + 1}`;
-    const base = kind ? roomKindLabel(kind) : 'Couloir';
+    const grandWc = kind === 'wc' && Math.abs(aireSignee(contours?.[i] ?? [])) > WC_AU_PLUS;
+    if (grandWc) kinds[i] = 'bathroom';
+    const base = grandWc ? 'Salle d’eau' : kind ? roomKindLabel(kind) : 'Couloir';
     const same = taken.filter(
       (n) => n === base || n.startsWith(`${base} `),
     ).length;
@@ -10589,7 +10659,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       openings = lesPortesDeGarage(openings, nommerLesGarages(kinds, contours, categoriesDe, openings, walls));
       // La niche fermée par une façade de placard, comme au premier scan.
-      const auto = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const devines = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const auto = n === NIVEAU_RDC ? nommerLEntree(devines, kinds, shapes, categoriesDe, walls, openings) : devines;
       // Les noms donnés à la main survivent au second passage : on rattache
       // chaque pièce neuve à l'ancienne dont le cartouche tombe dedans.
       const anciennes = roomParts(jeu.walls, jeu.rooms);
@@ -11175,7 +11246,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       /* Chaque mur, photographié et redressé pendant le scan. */
       const photosAuto = photosDesMurs(r.photosMurs ?? [], surfaces, walls);
-      const names = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const names = nommerLEntree(
+        nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings),
+        kinds,
+        shapes,
+        categoriesDe,
+        walls,
+        openings,
+      );
       // Les caissons sous plafond, que RoomPlan ne relève pas (voir `caissonsDuScan`).
       const caissons = caissonsDuScan(
         r,
