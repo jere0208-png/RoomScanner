@@ -344,3 +344,10 @@ ne promet plus « contre le mur choisi » et dit de toucher un mur EXTÉRIEUR ; 
 Cinquième contrôle design : ACCEPTÉ (30/12, version 1e082a1). Corrigé ensuite : sous-titres d'« Ajouter une pièce » sur une ligne ; nom de
 pièce ajusté à deux centimètres près ; chiffre écarté d'un trait plus court que lui. Reste : à 375, « Bureau » de l'exemple touche presque
 sa chaise ; à 375, clavier ouvert, « Gabarits / Ajouter » passent dessous (à vérifier).
+
+RETOURS DU PATRON SUR LA VERSION D'ESSAI (30/12). « Lors de l'inclinaison, l'intérieur perd son ombre » : une façade voilée n'écrit plus la
+profondeur, SceneKit la retirait aussi de la carte d'ombre. Un double des murs, sans couleur (`noeudDesOmbres`), porte désormais l'ombre à lui
+seul, le même sous tous les angles ; le ruban LED (bande et tube) n'en projette plus. « On voit le temps de chargement » : la maquette se monte
+sous le plan au repos (0,7 s, doigt levé), à plat, invisible ; « 3D » n'a plus qu'à la déplier (au banc : 119 ms avant le départ, contre 346),
+en 0,56 s au lieu de 0,72. Le mot « Glissez vers le haut » ne reste plus affiché de retour sur le plan.
+« La visite n'est pas aussi réaliste que la 3D » : en cours, à part.

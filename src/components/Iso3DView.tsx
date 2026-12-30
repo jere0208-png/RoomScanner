@@ -304,7 +304,7 @@ export function tailleDuSigle(scale: number): number {
 /** Où en est le passage du plan à la maquette (voir `Props.passage`). */
 export type PassageDeLaMaquette = 'attente' | 'monte' | 'descend';
 /** Ce que dure le passage, en millisecondes : bref, le geste se répète. */
-export const DUREE_DU_PASSAGE = { monte: 720, descend: 340 } as const;
+export const DUREE_DU_PASSAGE = { monte: 560, descend: 340 } as const;
 
 interface Props {
   /**
@@ -3107,6 +3107,7 @@ export function Iso3DView({
               maillage={maquette.maillage}
               orientes={maquette.orientes}
               ecorche={maquette.ecorche}
+              legers={maquette.legers}
               aretes={maquette.aretes}
               sols={maquette.sols}
               textures={maquette.textures}

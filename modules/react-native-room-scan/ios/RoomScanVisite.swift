@@ -110,6 +110,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var fSols: [Float] = []
   private var fOrientes: [Float] = []
   private var fEcorche: [Float] = []
+  private var fLegers: [Float] = []
   private var fMeubles: [Float] = []
   private var fTexturees: [Float] = []
   private var fAretes: [Float] = []
@@ -266,6 +267,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   @objc var ecorche: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fEcorche) { rebatir(.bati) } }
+  }
+
+  /// La bande bleue d'un ruban LED : une ligne de lumière, qui ne projette pas d'ombre.
+  @objc var legers: [NSNumber] {
+    get { [] }
+    set { if Self.recevoir(newValue, dans: &fLegers) { rebatir(.bati) } }
   }
 
   /// Le voile de l'écorché : une matière qui change, pas un logement à rebâtir.
@@ -1057,6 +1064,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let aretes: [Float]
     let orientes: [Float]
     let ecorche: [Float]
+    let legers: [Float]
     let sols: [Float]
     let meubles: [Float]
     let texturees: [Float]
@@ -1069,6 +1077,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private static let NOEUD_DIFFUSEUR = "diffuseur-eteint"
   /// L'ombre peinte autour de la maison — lue aussi par l'export en réalité augmentée, qui l'écarte.
   static let NOEUD_POSE = "ombre-du-logement"
+  /// Le double sans couleur qui porte l'ombre des murs (voir `noeudDesOmbres`) — écarté aussi de l'export.
+  static let NOEUD_OMBRES = "ombre-des-murs"
 
   /// Ce qu'elle rend : des nœuds finis, par famille — `nil`, famille non rebâtie.
   private struct Ouvrage {
@@ -1091,7 +1101,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let compteur = numero
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
-      maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche,
+      maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
       sols: fSols, meubles: fMeubles, texturees: fTexturees,
       textures: textures.map { $0 as String },
       choix: choix)
@@ -1142,6 +1152,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         o.noeudEcorche = n
         o.voilee = matiereEnVoile(g.firstMaterial)
         if let temoin = temoinDuVoile(c.ecorche, matiere: o.voilee) { noeuds.append(temoin) }
+      }
+      // La maquette seule : la visite n'a pas d'ombre portée.
+      if !c.ecorche.isEmpty, let ombre = noeudDesOmbres(c.maillage + c.orientes + c.ecorche) {
+        for n in noeuds { n.castsShadow = false }
+        noeuds.append(ombre)
+      }
+      if let g = geometrie(c.legers, deuxFaces: true) {
+        o.matieresDuBati.append(contentsOf: g.materials)
+        let n = SCNNode(geometry: g)
+        n.castsShadow = false
+        noeuds.append(n)
       }
       o.bati = noeuds
     }
@@ -1269,6 +1290,30 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     m.blendMode = .alpha
     m.writesToDepthBuffer = false
     return m
+  }
+
+  /*
+    L'OMBRE DES MURS NE DÉPEND PLUS DE CE QU'ON VOIT D'EUX — relevé du patron
+    (30/12/2026) : « lors de l'inclinaison, l'intérieur perd son ombre […] une
+    impression bizarre de coupure nette ». Une façade voilée n'écrit plus la
+    profondeur, et SceneKit la retirait aussi de la carte d'ombre : d'un angle à
+    l'autre, il ne restait au sol que l'ombre du noir des murs. Un double des
+    murs, sans couleur, porte donc l'ombre à lui seul, toujours le même. Peint en
+    dernier : la profondeur qu'il écrit ne cache plus rien à personne.
+  */
+  private static func noeudDesOmbres(_ v: [Float]) -> SCNNode? {
+    guard let g = geometrie(v, deuxFaces: true) else { return nil }
+    let m = SCNMaterial()
+    m.lightingModel = .constant
+    m.isDoubleSided = true
+    m.colorBufferWriteMask = []
+    m.writesToDepthBuffer = true
+    g.materials = [m]
+    let n = SCNNode(geometry: g)
+    n.name = NOEUD_OMBRES
+    n.castsShadow = true
+    n.renderingOrder = 50
+    return n
   }
 
   /// Un triangle d'un millimètre, au coin d'une façade et de sa couleur : dessiné, jamais vu.
@@ -1462,7 +1507,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       if code == 9 { n.renderingOrder = 5 }
       if code == 3 || code == 6 { n.renderingOrder = 6 }
       // Le soleil passe par les vitres, et une ombre peinte n'en projette pas.
-      if code == 3 || code == 6 || code == 9 { n.castsShadow = false }
+      // Ni un diffuseur : le tube d'un ruban LED doublait d'un trait l'ombre du mur.
+      if code == 3 || code == 5 || code == 6 || code == 9 { n.castsShadow = false }
       out.append(n)
       // Le liseré : pour ce qui a une forme pleine (ni ombre, ni verre, ni
       // feuille, ni lumière — un diffuseur allumé n'a pas de bord sombre).

@@ -413,6 +413,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         /* LE MODE ORBITE — la maquette du plan (voir `geometry/maquette3d`). */
         orientes?: number[];
         ecorche?: number[];
+        /** La bande d'un ruban LED : elle ne projette pas d'ombre. */
+        legers?: number[];
         voile?: boolean;
         /** Murs de devant ouverts sous tout angle : une pièce seule. */
         facadesOuvertes?: boolean;

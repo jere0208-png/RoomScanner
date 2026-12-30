@@ -287,6 +287,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
       ['sols', 'fSols', 'sols'],
       ['orientes', 'fOrientes', 'bati'],
       ['ecorche', 'fEcorche', 'bati'],
+      ['legers', 'fLegers', 'bati'],
       ['meubles', 'fMeubles', 'meubles'],
       ['texturees', 'fTexturees', 'images'],
     ];

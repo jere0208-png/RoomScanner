@@ -955,6 +955,28 @@ export function ResultScreen() {
   const voilePlan = useRef(new Animated.Value(1)).current;
   const cadragePlan = useRef<CadrageDuPlan | null>(null);
   const cadre3d = useRef<CadreDeLaMaquette | null>(null);
+  /*
+    LA MAQUETTE SE PRÉPARE PENDANT QU'ON REGARDE LE PLAN — relevé du patron
+    (30/12/2026) : « améliorer la fluidité, la rapidité du passage du 2D en 3D.
+    On voit le temps de chargement ». Tout se bâtissait APRÈS l'appui. Le plan au
+    repos, elle se monte dessous, à plat et invisible ; « 3D » n'a plus qu'à la
+    déplier. Une retouche du plan la retire, le repos suivant la refait.
+  */
+  const plan3d = useMemo(
+    () => ({}),
+    // Un jeton neuf dès que ce qu'elle montre change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tousLesMurs, toutesLesOuvertures, tousLesMeubles, toutesLesPieces, toutLAppareillage, toutLePlafond, niveauCourant],
+  );
+  const plan3dRef = useRef(plan3d);
+  plan3dRef.current = plan3d;
+  const [preparee, setPreparee] = useState<object | null>(null);
+  /** Sa première image est faite : le passage peut partir sans attendre. */
+  const imagePrete = useRef(false);
+  /** Le doigt sur le plan : on ne prépare rien sous un geste. */
+  const doigtSurLePlan = useRef({ pose: false, vers: 0 });
+  /** Le dernier dessin de la maquette endormie : rien ne la redessine sous le plan. */
+  const endormie = useRef<React.ReactElement | null>(null);
   const [voyage, setVoyage] = useState<{ vers: View3DParams; duree: number; fini: () => void } | null>(null);
   const minuteurs = useRef<ReturnType<typeof setTimeout>[]>([]);
   const plusTard = (f: () => void, ms: number) => {
@@ -1060,7 +1082,7 @@ export function ResultScreen() {
     const vues = usePremieresFois.getState();
     if (!vues.estNeuve('incliner')) return;
     vues.marquer('incliner');
-    astuce('Glissez vers le haut pour l’incliner.', { icone: 'model' });
+    astuce('Glissez vers le haut pour l’incliner.', { icone: 'model', famille: 'incliner' });
   };
   /**
    * DE RETOUR SUR LE PLAN, TOUT LE LOGEMENT REVIENT — même contrôle : une pièce
@@ -1068,11 +1090,16 @@ export function ResultScreen() {
    * coin de l'écran, comme si le logement avait disparu.
    */
   const poserSurLePlan = () => {
+    // Elle reste montée sous le plan : revenir en 3D est immédiat.
+    if (RoomScanVisite) setPreparee(plan3dRef.current);
+    // Le mot qui apprend à l'incliner ne vaut plus rien sur le plan.
+    if (useAstuce.getState().courante?.famille === 'incliner') useAstuce.getState().fermer();
     setTab('2d');
     setIsolee(null);
   };
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
   const releverLePlan = () => {
+    imagePrete.current = true;
     if (passageRef.current === 'attente') {
       if (reduireLesAnimations()) {
         setPassage(null);
@@ -1225,7 +1252,7 @@ export function ResultScreen() {
     if (!RoomScanVisite || !plan) return false;
     cadragePlan.current = plan;
     voilePlan.setValue(1);
-    setView3d({ ...vueAPlat(), tilt: 0 });
+    setView3d(cadre3d.current && imagePrete.current ? vueSurLePlan(plan, cadre3d.current) : { ...vueAPlat(), tilt: 0 });
     setPassage('attente');
     // Les deux d'un coup : ni fondu ni recul, le plan reste à l'écran.
     setTab('3d');
@@ -1329,6 +1356,20 @@ export function ResultScreen() {
       }
     }, 16);
   };
+  /*
+    DÉJÀ PRÊTE, elle ne l'annoncera pas une seconde fois : on part de soi-même,
+    deux images plus tard — le temps que l'œil se pose au-dessus du plan.
+  */
+  const releverRef = useRef(releverLePlan);
+  releverRef.current = releverLePlan;
+  useEffect(() => {
+    if (vue !== '3d' || !imagePrete.current) return;
+    if (passageRef.current !== 'attente' && !attendReleve.current) return;
+    const h = setTimeout(() => {
+      if (passageRef.current === 'attente' || attendReleve.current) releverRef.current();
+    }, 34);
+    return () => clearTimeout(h);
+  }, [vue]);
   /*
     LA PIÈCE ISOLÉE EN 3D, PAR SON IDENTIFIANT (null : tout le logement).
     Rangée par son RANG, elle devenait une autre pièce dès qu'on en retirait
@@ -2234,6 +2275,37 @@ export function ResultScreen() {
   /** Capture la vue affichée (2D ou 3D) en PNG — avec watermark EchoPlan —
    *  et ouvre le partage. Le watermark n'apparaît que sur l'image. */
   const [capturing, setCapturing] = useState(false);
+  /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
+  const maquetteMontee = vue === '3d' || (preparee === plan3d && !capturing);
+  // La levée du scan appartient au montage : la changer en route la rejouerait.
+  const leveeDuMontage = useRef(false);
+  const etaitMontee = useRef(false);
+  if (maquetteMontee !== etaitMontee.current) {
+    etaitMontee.current = maquetteMontee;
+    leveeDuMontage.current = maquetteMontee && vue === '3d' && leveeDue.current;
+    if (!maquetteMontee) {
+      endormie.current = null;
+      imagePrete.current = false;
+    }
+  }
+  const garderEndormie = (dessin: React.ReactElement) => {
+    endormie.current = vue === '2d' && passage === null ? dessin : null;
+    return dessin;
+  };
+  const aPreparer =
+    !!RoomScanVisite && vue === '2d' && walls.length > 0 && !editMode && !explorant && !decorant && !exporting && !capturing && preparee !== plan3d;
+  useEffect(() => {
+    if (!aPreparer) return;
+    let h: ReturnType<typeof setTimeout>;
+    const essayer = () => {
+      // Le doigt sur le plan, ou à peine levé : plus tard.
+      const { pose, vers } = doigtSurLePlan.current;
+      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
+      else setPreparee(plan3d);
+    };
+    h = setTimeout(essayer, 700);
+    return () => clearTimeout(h);
+  }, [aPreparer, plan3d]);
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
 
   /*
@@ -5566,6 +5638,9 @@ export function ResultScreen() {
           <Animated.View
             key="plan"
             pointerEvents={vue === '2d' ? 'auto' : 'none'}
+            onTouchStart={() => (doigtSurLePlan.current = { pose: true, vers: Date.now() })}
+            onTouchEnd={() => (doigtSurLePlan.current = { pose: false, vers: Date.now() })}
+            onTouchCancel={() => (doigtSurLePlan.current = { pose: false, vers: Date.now() })}
             accessibilityElementsHidden={vue !== '2d'}
             importantForAccessibility={vue === '2d' ? 'auto' : 'no-hide-descendants'}
             style={[styles.canvas, passage !== null && styles.planPose, { opacity: voilePlan }]}>
@@ -6178,54 +6253,64 @@ export function ResultScreen() {
           />
           </Animated.View>
         )}
-        {vue === '3d' && (
-          <Iso3DView
+        {maquetteMontee && (
+          <View
             key="maquette"
-            onPrete={releverLePlan}
-            onCadre={recevoirCadre}
-            passage={passage === 'retour' ? null : passage}
-            voyage={voyage}
-            showMeasures={show3DMeasures}
-            showElecTags={showElecTags}
-            // Toucher le tableau sur la maquette ouvre son rendu réaliste.
-            onTapTableau={modeElec ? () => setTableauFini(true) : undefined}
-            /* Le même calque que sur le plan, mais en volume : le tube
-               monte du tableau, court sous le plafond et retombe le long
-               du mur (relevé du patron, voir `routing.ts`). C'est ce
-               dessin-là qu'on emporte sur le chantier. */
-            cableRoutes={showRoutes ? cheminements?.traces : undefined}
-            routeHeights={showRoutes ? hauteursDesservies : undefined}
-            showNorth={false}
-            showCeiling={showCeiling}
-            showVolumes={showVolumes}
-            nuit={nuit}
-            /*
-              LE LOGEMENT SE LÈVE, UNE FOIS, AU RETOUR D'UN SCAN.
+            pointerEvents={vue === '3d' ? 'auto' : 'none'}
+            accessibilityElementsHidden={vue !== '3d'}
+            importantForAccessibility={vue === '3d' ? 'auto' : 'no-hide-descendants'}
+            style={vue === '3d' ? styles.canvas : styles.maquetteEndormie}>
+            {vue === '2d' && passage === null && endormie.current
+              ? endormie.current
+              : garderEndormie(
+                  <Iso3DView
+                    onPrete={releverLePlan}
+                    onCadre={recevoirCadre}
+                    passage={vue === '2d' && !passage ? 'attente' : passage === 'retour' ? null : passage}
+                    voyage={voyage}
+                    showMeasures={show3DMeasures}
+                    showElecTags={showElecTags}
+                    // Toucher le tableau sur la maquette ouvre son rendu réaliste.
+                    onTapTableau={modeElec ? () => setTableauFini(true) : undefined}
+                    /* Le même calque que sur le plan, mais en volume : le tube
+                       monte du tableau, court sous le plafond et retombe le long
+                       du mur (relevé du patron, voir `routing.ts`). C'est ce
+                       dessin-là qu'on emporte sur le chantier. */
+                    cableRoutes={showRoutes ? cheminements?.traces : undefined}
+                    routeHeights={showRoutes ? hauteursDesservies : undefined}
+                    showNorth={false}
+                    showCeiling={showCeiling}
+                    showVolumes={showVolumes}
+                    nuit={nuit}
+                    /*
+                      LE LOGEMENT SE LÈVE, UNE FOIS, AU RETOUR D'UN SCAN.
 
-              C'est le moment fort du produit : on vient de balayer un
-              logement, la maquette se construit sous les yeux. Elle ne
-              rejoue pas — ni au retour du plan vers le volume, ni sur un
-              dossier rouvert depuis la bibliothèque : une animation qu'on
-              revoit dix fois devient une attente.
-            */
-            leveeAuMontage={leveeDue.current}
-            /* On touche une prise, ses sœurs du même départ s'entourent — et
-               le tableau avec elles. Les circuits sont ceux du dossier, pas
-               un découpage refait dans la vue : voir `circuitsDuPlan`.
+                      C'est le moment fort du produit : on vient de balayer un
+                      logement, la maquette se construit sous les yeux. Elle ne
+                      rejoue pas — ni au retour du plan vers le volume, ni sur un
+                      dossier rouvert depuis la bibliothèque : une animation qu'on
+                      revoit dix fois devient une attente.
+                    */
+                    leveeAuMontage={leveeDuMontage.current}
+                    /* On touche une prise, ses sœurs du même départ s'entourent — et
+                       le tableau avec elles. Les circuits sont ceux du dossier, pas
+                       un découpage refait dans la vue : voir `circuitsDuPlan`.
 
-               ILS NE DÉPENDENT D'AUCUN CALQUE, à la différence des repères
-               qui accompagnent les gaines : essayer une installation n'a rien
-               à voir avec ce qu'on a choisi d'afficher. */
-            circuits={circuitsDuPlan}
-            // L'image partagée sort du rendu que la capture sait lire.
-            gpu={!capturing}
-            /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
-               derrière, ne rebâtit pas son logement à chaque teinte. */
-            enPause={decorant}
-            value={view3d}
-            onChange={setView3d}
-            focusRoomId={pieceIsolee}
-          />
+                       ILS NE DÉPENDENT D'AUCUN CALQUE, à la différence des repères
+                       qui accompagnent les gaines : essayer une installation n'a rien
+                       à voir avec ce qu'on a choisi d'afficher. */
+                    circuits={circuitsDuPlan}
+                    // L'image partagée sort du rendu que la capture sait lire.
+                    gpu={!capturing}
+                    /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
+                       derrière, ne rebâtit pas son logement à chaque teinte. */
+                    enPause={decorant}
+                    value={view3d}
+                    onChange={setView3d}
+                    focusRoomId={pieceIsolee}
+                  />,
+                )}
+          </View>
         )}
         </Animated.View>
 

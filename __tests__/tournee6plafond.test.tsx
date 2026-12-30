@@ -103,7 +103,10 @@ describe('le ruban LED en 3D et en visite', () => {
     expect(ruban.length).toBeGreaterThan(0);
     expect(ruban.every((f) => f.sansModele)).toBe(true);
     const seul = { ...sc, faces: ruban };
-    expect(maillageDeLaMaquette(seul.faces, { sansMeubles: true }).maillage.length + maillageDeLaMaquette(seul.faces, { sansMeubles: true }).orientes.length).toBeGreaterThan(0);
+    // Dans la maquette, à part des murs : le ruban n'y projette pas d'ombre.
+    const m = maillageDeLaMaquette(seul.faces, { sansMeubles: true });
+    expect(m.legers.length).toBeGreaterThan(0);
+    expect(m.maillage.length + m.orientes.length + m.ecorche.length).toBe(0);
     expect(maillageDeLaVisite(seul.faces, { sansMeubles: true }).maillage.length).toBeGreaterThan(0);
   });
 

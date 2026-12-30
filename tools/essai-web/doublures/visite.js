@@ -23,7 +23,7 @@ export function RoomScanVisite(p) {
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
   React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
-    [p.maillage, p.orientes, p.ecorche, p.sols, p.meubles, p.aretes, p.voile, p.fond]);
+    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
   const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
@@ -51,6 +51,6 @@ function creer(hote) {
     // La même course que `RoomScanVisite.construire` : le haut des murs ne bouge pas.
     construire(monte, pivot, duree) { const t0 = performance.now(); const image = () => { const t = Math.min(1, (performance.now() - t0) / duree); const e = monte ? 1 - Math.pow(1 - t, 3) : t * t; const k = Math.max(0.001, monte ? e : 1 - e);
       groupe.scale.y = k; groupe.position.y = pivot * (1 - k); dessiner(); if (t < 1) requestAnimationFrame(image); }; image(); },
-    donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, sols: props.sols, meubles: props.meubles, aretes: props.aretes, fond: props.fond, orbite: orb },
+    donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, fond: props.fond, orbite: orb },
     fin() { r.dispose(); hote.innerHTML = ''; } };
 }
