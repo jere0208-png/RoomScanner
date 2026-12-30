@@ -261,9 +261,9 @@ describe('3. pousser une cloison alignée sur une autre : la voisine reste droit
 
 describe('4. « Redresser » s’annule d’un seul geste', () => {
   it('un seul Annuler rend le plan d’avant le redressement', () => {
-    // Un plan un peu de travers, comme un vrai relevé. (Au-delà de l'aimant : à
-    // neuf centimètres, le coin revenait à sa place et rien n'avait bougé.)
-    st().moveWallPoint('ouest', 'a', { x: -0.28, z: 6 });
+    // Un plan un peu de travers, comme un vrai relevé. (Entre l'aimant, qui
+    // ramène le coin à sa place, et la vraie diagonale, que « Redresser » respecte.)
+    st().moveWallPoint('ouest', 'a', { x: -0.16, z: 6 });
     horloge += 10_000;
     const avant = photo();
     st().straightenPlan();

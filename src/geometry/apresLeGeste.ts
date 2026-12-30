@@ -26,6 +26,9 @@ const SUR_LE_MUR = 0.1;
 /** Un mur plus court que cela (m) ne loge pas une menuiserie. */
 const PLUS_COURT_LOGIS = 0.3;
 
+/** Rabotée sous cette largeur (m), une ouverture ne se voit ni ne se touche plus. */
+const PORTE_ECRASEE = 0.05;
+
 const meme = (p: Pt, q: Pt, tol = 2e-3) => Math.hypot(p.x - q.x, p.z - q.z) <= tol;
 
 /**
@@ -112,9 +115,17 @@ export function ouverturesAuMur(
   const vieilles = new Map(ouverturesAvant.map((o) => [o.id, o]));
   const parId = new Map(apres.map((w) => [w.id, w]));
   let change = false;
-  const out = ouvertures.map((o) => {
-    if (horsDuMur(o, apres) <= SUR_LE_MUR) return o;
+  const out: WallSeg[] = [];
+  for (const o of ouvertures) {
     const vieille = vieilles.get(o.id);
+    // Son mur s'est réduit à quelques centimètres : une porte d'un centimètre n'en est plus une.
+    if (vieille && segLength(o) < PORTE_ECRASEE && segLength(vieille) >= PORTE_ECRASEE) change = true;
+    else out.push(remise(o, vieille));
+  }
+  return change ? out : ouvertures;
+
+  function remise(o: WallSeg, vieille: WallSeg | undefined): WallSeg {
+    if (horsDuMur(o, apres) <= SUR_LE_MUR) return o;
     if (!vieille || horsDuMur(vieille, avant) > SUR_LE_MUR) return o;
     // Son mur à elle, s'il est toujours là ; sinon celui qui a pris sa place.
     const n = niveauDe(o);
@@ -127,8 +138,7 @@ export function ouverturesAuMur(
     if (!mur) return o;
     change = true;
     return remettreDans(o, mur);
-  });
-  return change ? out : ouvertures;
+  }
 }
 
 /**
@@ -168,6 +178,12 @@ export function mursConfondus(
     );
     if (autre && w.id === tenu) remplaces.set(autre.id, w.id);
     else if (autre) remplaces.set(w.id, autre.id);
+  }
+  // Trois murs réunis en un : le premier a pu passer au second, parti à son tour.
+  for (const [parti, reste] of remplaces) {
+    let fin = reste;
+    while (remplaces.has(fin)) fin = remplaces.get(fin)!;
+    remplaces.set(parti, fin);
   }
   return { partis, remplaces };
 }

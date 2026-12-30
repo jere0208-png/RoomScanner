@@ -18,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import { niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
+import { mursConfondus } from '../src/geometry/apresLeGeste';
 
 const st = () => useScanStore.getState();
 const mur = (id: string, ax: number, az: number, bx: number, bz: number, plus: Partial<WallSeg> = {}): WallSeg => ({
@@ -261,5 +262,42 @@ describe('retirer, copier, couper', () => {
     st().rangerMeuble(o.id, 3.07, 5.07);
     expect(st().objects[0].transform[12]).toBeLessThan(3);
     expect(st().objects[0].roomId).toBe(st().rooms[0].id);
+  });
+
+  /** Un WC de 1,14 × 1,04 : ses murs passent par x = 0 et z = 1,04. */
+  const petitWC = () => {
+    st().commencerAuClavier();
+    st().poserLeTrace([{ x: 0, z: 0 }, { x: 1.14, z: 0 }, { x: 1.14, z: 1.04 }, { x: 0, z: 1.04 }], { ferme: true, accroche: true });
+  };
+
+  it('tracer le long d’un mur déjà là n’en pose pas un second dessus', () => {
+    petitWC();
+    st().poserLeTrace([{ x: 1.14, z: 1.04 }, { x: 0, z: 1.04 }, { x: 0, z: 0.237 }], { ferme: false, epaisseur: 0.07, accroche: true });
+    expect(st().walls).toHaveLength(4);
+  });
+
+  it('un bout de trait de trois centimètres contre un mur ne laisse pas de mur sans longueur', () => {
+    petitWC();
+    st().poserLeTrace([{ x: 0, z: 0.927 }, { x: 0.035, z: 0.927 }, { x: 0.035, z: 7.3 }], { ferme: false, accroche: true });
+    expect(st().walls.filter((x) => segLength(x) < 0.02)).toEqual([]);
+    expect(st().walls).toHaveLength(5);
+  });
+
+  it('la pièce qui s’en va avec son mur ne garde pas ses meubles à son nom', () => {
+    st().commencerAuClavier();
+    st().addRoomLibre(2, 2, 'WC', { auNu: true });
+    st().addObject({ key: 'wc', label: 'WC', category: 'toilet', w: 0.4, d: 0.7, h: 0.8 } as never, 0, 0, false);
+    for (const w of [...st().walls].slice(0, 3)) st().removeWall(w.id);
+    const la = new Set(st().rooms.map((r) => r.id));
+    expect(la.size).toBe(0);
+    expect(st().objects).toHaveLength(1);
+    expect(st().objects.filter((o) => o.roomId && !la.has(o.roomId))).toEqual([]);
+  });
+
+  it('trois murs réunis en un : la pièce compte sur celui qui reste', () => {
+    const m = (id: string, x: number): WallSeg => ({ id, type: 'wall', a: { x: 0, z: 0 }, b: { x, z: 0 }, height: 2.5, yCenter: 1.25 }) as WallSeg;
+    const { remplaces } = mursConfondus([m('a', 3), m('b', 4), m('c', 5)], [m('a', 5), m('b', 5), m('c', 5)]);
+    for (const reste of remplaces.values()) expect(remplaces.has(reste)).toBe(false);
+    expect(remplaces.size).toBe(2);
   });
 });

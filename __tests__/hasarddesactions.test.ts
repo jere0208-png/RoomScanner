@@ -355,9 +355,9 @@ const SAC = Object.keys(ACTIONS).flatMap((n) => Array<string>(Math.max(1, Math.r
 const CONTENU = ['walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'north', 'existant'] as const;
 type Contenu = Pick<ScanState, (typeof CONTENU)[number]>;
 const contenu = (s: ScanState = st()): Contenu => Object.fromEntries(CONTENU.map((k) => [k, s[k]])) as Contenu;
-// Au micron : une cote reposée se recalcule, ses derniers chiffres bougent. Un champ absent et `null` disent le même « rien ».
-const auMicron = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 + 0 : v ?? undefined);
-const texte = (x: unknown) => JSON.stringify(x, auMicron);
+// Au dixième de millimètre, comme `pointVide` : une cote reposée se recalcule, ses derniers chiffres bougent. Un champ absent et `null` disent le même « rien ».
+const auDixieme = (_: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v ?? undefined);
+const texte = (x: unknown) => JSON.stringify(x, auDixieme);
 const memes = (a: Contenu, b: Contenu) => CONTENU.every((k) => a[k] === b[k] || texte(a[k]) === texte(b[k]));
 const differe = (a: Contenu, b: Contenu) => CONTENU.filter((k) => a[k] !== b[k] && texte(a[k]) !== texte(b[k]));
 
@@ -617,12 +617,9 @@ const suite = (graine: number, longueur: number): Pas[] => {
 };
 
 /**
- * Ce qu'on sait déjà : tout vient du tracé des murs au doigt, repris à part.
- * Un tracé ouvert de N murs demande N « Annuler » ; un tracé fermé sur un mur
- * existant le coupe sans reporter ses prises ; un mur tracé pile sur un autre
- * s'ajoute par-dessus.
+ * Un tracé ouvert de N murs demande N « Annuler » : c'est voulu.
  */
-const CONNUS = new Set<string>((process.env.HASARD_IGNORER ?? 'annuler/tracer,refaire/tracer,appareil hors de son mur/tracer,mur en double/tracer,mur en double/ajouterUnMur,annuler pour rien/tracer,annuler pour rien/ajouterUnMur,annuler/ajouterUnMur').split(',').filter(Boolean));
+const CONNUS = new Set<string>((process.env.HASARD_IGNORER ?? 'annuler/tracer,refaire/tracer').split(',').filter(Boolean));
 
 const SUITES = Number(process.env.HASARD_SUITES ?? 30);
 const LONGUEUR = Number(process.env.HASARD_LONGUEUR ?? 14);

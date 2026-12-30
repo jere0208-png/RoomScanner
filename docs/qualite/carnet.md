@@ -228,3 +228,10 @@ gauche, un appel reçu pendant un tracé.
   (logements variés, main imprécise, passage de 50 cm que l'accroche à 60 cm pourrait refermer). Les chefs d'équipe n'ont pas l'outil Agent :
   c'est l'orchestrateur qui lance les juges.
 - Puis : suite complète, main, lien IPA. Au patron : « Visiter » au lieu d'« Explorer » sur le plan ?
+
+## Stabilité (30/12)
+
+Le banc `hasarddesactions` tire des gestes au sort sur sept plans et vérifie tout après chacun ; `apreslegeste` garde les
+cas trouvés. Pour chasser : `HASARD_SUITES=80 HASARD_GRAINE=<n>` (une minute). Reste, rare : une pièce glissée PAR-DESSUS
+une autre peut laisser deux morceaux de mur confondus ; un meuble posé avant toute pièce n'est pas pris par la pièce libre
+qu'on pose autour de lui.

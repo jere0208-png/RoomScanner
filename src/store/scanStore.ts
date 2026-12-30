@@ -4529,17 +4529,25 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * CE POINT DE REPRISE EST-IL L'ÉTAT D'AUJOURD'HUI ? Le contenu fait foi, pas
    * les tableaux : « Redresser » en refait de neufs même quand rien ne penche.
    */
-  // Une cote reposée se recalcule : les derniers chiffres bougent, pas le mur.
+  // Une cote reposée se recalcule, un coin se ressoude : cela bouge de quelques
+  // microns, et le plan est le même. Au dixième de millimètre, rien ne se voit.
   // Et « rien » s'écrit de deux façons (champ absent, ou `null`) : c'est le même rien.
-  const auMicron = (_: string, v: unknown) =>
-    typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v ?? undefined;
+  const auDixieme = (_: string, v: unknown) =>
+    typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v ?? undefined;
+  const pareil = (a: unknown, b: unknown) =>
+    JSON.stringify(a ?? null, auDixieme) === JSON.stringify(b ?? null, auDixieme);
   const pointVide = (point: Snapshot, st: ScanState): boolean => {
     if (point.renomme) return false;
     return (Object.keys(point) as (keyof Snapshot)[]).every((k) => {
       if (k === 'cle' || k === 'renomme') return true;
       const a = point[k];
       const b = (st as unknown as Record<string, unknown>)[k];
-      return a === b || JSON.stringify(a ?? null, auMicron) === JSON.stringify(b ?? null, auMicron);
+      if (a === b) return true;
+      // Un meuble glissé refait la liste entière, soixante fois par seconde : on n'écrit que celui qui a changé.
+      if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((x, i) => x === b[i] || pareil(x, b[i]));
+      }
+      return pareil(a, b);
     });
   };
   /**
@@ -4561,18 +4569,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
   let gestesEmboites = 0;
   const sansTraceSiRien =
-    <A extends unknown[]>(geste: (...args: A) => void) =>
-    (...args: A) => {
+    <A extends unknown[], R = void>(geste: (...args: A) => R) =>
+    (...args: A): R => {
       const profondeur = history.length;
       const { dirty } = get();
       gestesEmboites++;
+      let rendu: R;
       try {
-        geste(...args);
+        rendu = geste(...args);
       } finally {
         gestesEmboites--;
       }
       // Un geste appelé PAR un autre ne juge rien : celui du dehors n'a pas fini, son point servirait encore.
-      if (essaiABlanc || gestesEmboites > 0) return;
+      if (essaiABlanc || gestesEmboites > 0) return rendu;
       // Fondu dans le geste d'avant (quatre « Pivoter » de suite), il a pu le ramener à son départ.
       const fondu = history.length <= profondeur;
       const avant = history.length;
@@ -4581,6 +4590,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         lastKey = '';
         set({ dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
       }
+      return rendu;
     };
 
   /**
@@ -6994,6 +7004,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       let mursReunis = walls;
       let meubles = st.objects;
       let plafond = st.ceiling;
+      /*
+        LA PIÈCE S'EN VA, CE QU'ELLE CONTENAIT RESTE — les meubles gardaient le
+        nom d'une pièce qui n'existe plus : rattachés à rien, ils ne suivaient
+        plus aucun geste. Son plafond, lui, n'a plus où tenir.
+      */
+      const encore = new Set(rooms.map((r) => r.id));
+      const disparues = new Set(st.rooms.filter((r) => !encore.has(r.id)).map((r) => r.id));
+      if (disparues.size > 0) {
+        const parts = roomParts(walls, rooms);
+        meubles = meubles.map((o) => {
+          if (!o.roomId || !disparues.has(o.roomId)) return o;
+          const q = { x: o.transform[12], z: o.transform[14] };
+          const ici = parts.find((p) => p.surface?.exact && pointInPolygon(q, p.surface.pts));
+          return { ...o, roomId: ici?.roomId };
+        });
+        plafond = plafond.filter((c) => !disparues.has(c.roomId));
+      }
       const deuxCotes = st.rooms.filter((r) => r.wallIds?.includes(wallId));
       const [p1, p2] = deuxCotes;
       if (!confondu && deuxCotes.length === 2 && rooms.some((r) => r.id === p1.id) && rooms.some((r) => r.id === p2.id)) {
@@ -7008,8 +7035,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           .map((r) => (r.id === garde.id ? { ...r, wallIds: reunis } : r));
         // Un autre pan commun reste dessiné, mais ne sépare plus (voir `mergeRooms`).
         if (communs.size > 0) mursReunis = walls.map((w) => (communs.has(w.id) ? { ...w, nonSeparateur: true } : w));
-        meubles = st.objects.map((o) => (roomOf(o) === absorbee.id ? { ...o, roomId: garde.id } : o));
-        plafond = st.ceiling.map((c) => (c.roomId === absorbee.id ? { ...c, roomId: garde.id } : c));
+        meubles = meubles.map((o) => (roomOf(o) === absorbee.id ? { ...o, roomId: garde.id } : o));
+        plafond = plafond.map((c) => (c.roomId === absorbee.id ? { ...c, roomId: garde.id } : c));
       }
       set({
         walls: mursReunis,
@@ -7276,7 +7303,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return roomId;
     },
 
-    addWallBetween: (a, b, opts) => {
+    addWallBetween: sansTraceSiRien<Parameters<ScanState['addWallBetween']>, string | undefined>((a, b, opts) => {
       const st = get();
       if (!sontFinis(a.x, a.z, b.x, b.z)) return undefined;
       /*
@@ -7285,7 +7312,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         deux voisins.
       */
       if (Math.hypot(b.x - a.x, b.z - a.z) < (opts?.duTrace ? 0.02 : 0.2)) return undefined;
-      pushHistory('addWall');
       const depart = opts?.depuis
         ? st.walls.find((w) => w.id === opts.depuis)
         : undefined;
@@ -7353,6 +7379,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       a = versLAxe(a);
       b = versLAxe(b);
+      // Un bout de trait posé le long d'un mur : ses deux bouts tombent au même point de l'axe.
+      if (Math.hypot(b.x - a.x, b.z - a.z) < ECLAT) return undefined;
+      // LE MUR Y EST DÉJÀ : tracer le long d'un mur en posait un second dessus,
+      // compté deux fois au métré ; retirer l'un laissait l'autre à la même place.
+      const dessous = prolonge
+        ? undefined
+        : st.walls.find(
+            (w) =>
+              w.type === 'wall' &&
+              niveauDe(w) === n &&
+              pointOnSeg(a, w.a, w.b).dist < 0.02 &&
+              pointOnSeg(b, w.a, w.b).dist < 0.02,
+          );
+      if (dessous) return dessous.id;
+      pushHistory('addWall');
       /** Les murs de son niveau que touche ce bout. */
       const touche = (p: Pt) =>
         st.walls.filter(
@@ -7475,7 +7516,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
       }
       return lui?.id ?? id;
-    },
+    }),
 
     setEpaisseurMur: (id, epaisseur) => {
       if (!sontFinis(epaisseur) || epaisseur <= 0) return;
