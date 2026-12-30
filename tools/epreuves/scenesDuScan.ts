@@ -1,0 +1,285 @@
+/**
+ * LE BANC DU LECTEUR DE COFFRE — les scènes et le juge, sans le lecteur.
+ *
+ * Une fenêtre, ce qui l'entoure, et ce qu'un iPhone en rapporte dans trois
+ * matières : le maillage aplati (ARKit rabat sur le plan ce qu'il prend pour
+ * un mur), le maillage fin, la profondeur brute. Les rayons partent du
+ * téléphone, à hauteur d'œil : le dessous d'un coffre se voit, une cantonnière
+ * est creuse, ce qui est caché ne rend rien.
+ *
+ * Repère du relevé : `u` le long du mur depuis l'axe de la baie CADRÉE, `v`
+ * depuis le HAUT de la baie CADRÉE, `w` vers la pièce. Mètres. Le lecteur n'a
+ * que ce que RoomPlan croit ; la vérité reste au juge.
+ *
+ * Seuils du contre-expert : `juge-scan`, 30/12/2026.
+ */
+export type Matiere = 'aplati' | 'fin' | 'profondeur';
+export type Point = [u: number, v: number, w: number];
+export type Famille =
+  | 'coffre' | 'rideau' | 'cantonniere' | 'cantonniere2cm' | 'tissuTendu' | 'store' | 'climatiseur' | 'meubleHaut'
+  | 'murNu' | 'affleurant' | 'petitRelief';
+
+/** Ce que le lecteur reçoit. */
+export interface ReleveDeBaie {
+  points: Point[];
+  matiere: Matiere;
+  /** La baie telle que RoomPlan la cadre (m). */
+  largeur: number;
+  hauteur: number;
+}
+/** Ce qu'il rend. `question` : il y a quelque chose, il ne sait pas quoi. Places dans le repère du relevé. */
+export interface Lecture {
+  coffre?: { avance: number; bas: number; haut: number; gauche: number; droite: number };
+  question?: boolean;
+}
+export type Lecteur = (r: ReleveDeBaie) => Lecture;
+
+interface Boite { u: [number, number]; v: [number, number]; w: [number, number] }
+/** Un tissu : sans épaisseur, plissé ou tendu, creux derrière. */
+interface Tissu { u: [number, number]; v: [number, number]; w: number; pli: number; onde: number }
+export interface Scene {
+  famille: Famille;
+  /** La baie vraie : largeur, haut et bas depuis le sol. `fond` : la menuiserie, en retrait, au nu (0), ou une vitre sans un point (null). */
+  baie: { largeur: number; haut: number; bas: number; fond: number | null };
+  /** L'erreur de RoomPlan : décalage, haut, largeur (m), et mur de travers (radians). */
+  cadre: { du: number; dv: number; dl: number; angle: number };
+  boites: Boite[];
+  tissus: Tissu[];
+}
+
+/** Ce que la simulation impose à toutes les matières (m, points/m²). */
+export const SIMULATION = { bruit: 0.01, densite: 350, arrondi: 0.02, trous: 0.2, derive: 0.02 };
+export const SEUILS = {
+  coffres: 40, trouves: 36,
+  pieges: 100, inventes: 1, questions: 15,
+  nus: 100, inventesNus: 0,
+  avanceMediane: 0.015, avance9sur10: 0.03, place9sur10: 0.05,
+};
+
+/** Un tirage qui se rejoue à l'identique. */
+export function hasard(graine: number) {
+  let e = graine >>> 0;
+  const nu = () => {
+    e = (e + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(e ^ (e >>> 15), 1 | e);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return {
+    nu,
+    entre: (a: number, b: number) => a + nu() * (b - a),
+    bruit: (s: number) => Math.sqrt(-2 * Math.log(nu() + 1e-12)) * Math.cos(2 * Math.PI * nu()) * s,
+  };
+}
+type Hasard = ReturnType<typeof hasard>;
+
+export const mediane = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const quantile = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(xs.length * q) - 1)];
+
+/** Une scène de la famille, tirée au hasard. `deTravers` : fenêtre décalée, trop large ou trop étroite, mur tourné. */
+export function tirer(famille: Famille, h: Hasard, deTravers = false): Scene {
+  const largeur = h.entre(0.8, 1.8);
+  const haut = h.entre(2.0, 2.15);
+  const demi = largeur / 2;
+  const fonds = [-h.entre(0.08, 0.2), 0, null];
+  const s: Scene = {
+    famille,
+    baie: { largeur, haut, bas: haut - h.entre(1, 1.3), fond: fonds[Math.floor(h.nu() * 3)] },
+    cadre: deTravers
+      ? { du: h.entre(-0.12, 0.12), dv: h.entre(-0.06, 0.06), dl: h.entre(-0.12, 0.12), angle: h.entre(-0.02, 0.02) }
+      : { du: h.bruit(0.01), dv: h.bruit(0.01), dl: h.bruit(0.01), angle: 0 },
+    boites: [],
+    tissus: [],
+  };
+  const boite = (d: number, bas: number, hauteur: number, avance: number, centre = 0) =>
+    s.boites.push({ u: [centre - d, centre + d], v: [haut + bas, haut + bas + hauteur], w: [0, avance] });
+  const tissu = (d: number, bas: number, h2: number, w: number, pli: number) =>
+    s.tissus.push({ u: [-d, d], v: [bas, h2], w, pli, onde: h.entre(35, 55) });
+  switch (famille) {
+    case 'coffre': boite(demi + h.entre(0, 0.1), 0, h.entre(0.16, 0.3), h.entre(0.06, 0.25)); break;
+    case 'affleurant': boite(demi + 0.05, 0, h.entre(0.16, 0.3), h.entre(0, 0.01)); break;
+    case 'petitRelief': boite(demi + h.entre(0, 0.1), 0, h.entre(0.16, 0.3), h.entre(0.02, 0.04)); break;
+    case 'rideau': tissu(demi + h.entre(0.08, 0.35), 0.05, haut + h.entre(0.08, 0.25), h.entre(0.08, 0.15), 0.03); break;
+    case 'cantonniere': tissu(demi + h.entre(0.05, 0.15), haut - h.entre(0.04, 0.09), haut + h.entre(0.12, 0.2), h.entre(0.08, 0.18), 0.02); break;
+    // Son bas à 2 cm du haut de la baie, dessus ou dessous : le cas que le lecteur du 30/12/2026 prend pour un coffre.
+    case 'cantonniere2cm': tissu(demi + h.entre(0.05, 0.15), haut + h.entre(-0.02, 0.02), haut + h.entre(0.17, 0.27), h.entre(0.08, 0.18), 0.02); break;
+    case 'tissuTendu': tissu(demi + h.entre(0.05, 0.15), haut + h.entre(-0.06, 0.02), haut + h.entre(0.17, 0.27), h.entre(0.08, 0.18), 0); break;
+    case 'store': boite(demi + 0.05, 0, h.entre(0.07, 0.11), h.entre(0.06, 0.1)); break;
+    case 'climatiseur': boite(h.entre(0.36, 0.46), h.entre(0.02, 0.17), h.entre(0.25, 0.32), h.entre(0.18, 0.24), h.entre(-0.15, 0.15)); break;
+    case 'meubleHaut': boite(demi + h.entre(-0.1, 0.2), h.entre(0.03, 0.08), h.entre(0.3, 0.38), h.entre(0.24, 0.35)); break;
+    case 'murNu': break;
+  }
+  return s;
+}
+
+/** Le premier point que touche un rayon (`t` sur [0, 1.5]) ; `null` : la vitre, ou rien. */
+function toucher(s: Scene, o: Point, d: Point): Point | null {
+  let t = Infinity;
+  const en = (k: number): Point => [o[0] + d[0] * k, o[1] + d[1] * k, o[2] + d[2] * k];
+  const garder = (k: number) => { if (k > 1e-6 && k < t) t = k; };
+  for (const b of s.boites) {
+    let [de, a] = [0, Infinity];
+    [b.u, b.v, b.w].forEach(([min, max], i) => {
+      const [x, y] = [(min - o[i]) / d[i], (max - o[i]) / d[i]];
+      de = Math.max(de, Math.min(x, y));
+      a = Math.min(a, Math.max(x, y));
+    });
+    if (de <= a) garder(de);
+  }
+  for (const f of s.tissus) {
+    // Le tissu ondule : quelques pas suffisent à trouver où le rayon le perce.
+    let k = (f.w - o[2]) / d[2];
+    for (let i = 0; i < 6; i++) k = (f.w + f.pli * Math.sin(en(k)[0] * f.onde) - o[2]) / d[2];
+    const [u, v] = en(k);
+    if (u > f.u[0] && u < f.u[1] && v > f.v[0] && v < f.v[1]) garder(k);
+  }
+  const { largeur, haut, bas, fond } = s.baie;
+  const mur = -o[2] / d[2];
+  const [u, v] = en(mur);
+  if (Math.abs(u) >= largeur / 2 || v >= haut || v <= bas) garder(mur);
+  else if (mur < t) {
+    if (fond === null) return null;
+    // Le fond de la baie, ou le tableau que le rayon rencontre avant lui.
+    const k = (fond - o[2]) / d[2];
+    const cote = d[0] === 0 ? Infinity : ((d[0] > 0 ? largeur : -largeur) / 2 - o[0]) / d[0];
+    const dessus = d[1] > 0 ? (haut - o[1]) / d[1] : d[1] < 0 ? (bas - o[1]) / d[1] : Infinity;
+    garder(Math.min(k, cote, dessus));
+  }
+  return Number.isFinite(t) ? en(t) : null;
+}
+
+/** Balayer la scène : trois passages, à hauteur d'œil, de 1,5 à 2,5 m du mur. */
+export function balayer(s: Scene, matiere: Matiere, h: Hasard, reglages: Partial<typeof SIMULATION> = {}): ReleveDeBaie {
+  const r = { ...SIMULATION, ...reglages };
+  const demi = s.baie.largeur / 2 + 0.8;
+  const [vMin, vMax] = [s.baie.haut - 0.6, s.baie.haut + 0.6];
+  const phase = Math.floor(h.nu() * 1000);
+  const troue = (u: number, v: number) => {
+    const n = Math.sin((Math.floor(u / 0.3) + phase) * 127.1 + Math.floor(v / 0.3) * 311.7) * 43758.5453;
+    return n - Math.floor(n) < r.trous;
+  };
+  const bruts: Point[] = [];
+  const rayons = Math.round(2 * demi * (vMax - vMin) * 700);
+  for (let passage = 0; passage < 3; passage++) {
+    const oeil: Point = [h.entre(-1.2, 1.2), h.entre(1.3, 1.6), h.entre(1.5, 2.5)];
+    // La dérive du suivi : tout le passage glisse d'un bloc.
+    const glisse = [0, 1, 2].map(() => (passage === 0 ? 0 : h.entre(-r.derive, r.derive) / 2));
+    for (let i = 0; i < rayons; i++) {
+      const vers: Point = [h.entre(-demi, demi), h.entre(vMin, vMax), 0];
+      if (troue(vers[0], vers[1])) continue;
+      const p = toucher(s, oeil, [vers[0] - oeil[0], vers[1] - oeil[1], vers[2] - oeil[2]]);
+      if (p) bruts.push([p[0] + glisse[0], p[1] + glisse[1], p[2] + glisse[2]]);
+    }
+  }
+  let points: Point[];
+  if (matiere === 'profondeur') {
+    points = bruts.map(([u, v, w]) => [u + h.bruit(r.bruit), v + h.bruit(r.bruit), w + h.bruit(r.bruit)]);
+  } else {
+    // Le maillage : un sommet par case, la moyenne de ce qu'elle a vu — les arêtes s'arrondissent.
+    const pas = Math.sqrt(1 / r.densite);
+    const cases = new Map<string, [number, number, number, number]>();
+    for (const [u, v, w] of bruts) {
+      const cle = `${Math.floor(u / pas)}:${Math.floor(v / pas)}:${Math.floor((w + r.arrondi) / pas)}`;
+      const c = cases.get(cle) ?? [0, 0, 0, 0];
+      cases.set(cle, [c[0] + u, c[1] + v, c[2] + w, c[3] + 1]);
+    }
+    points = [...cases.values()].map(([u, v, w, n]) => [u / n, v / n, w / n + h.bruit(r.bruit)]);
+    // HYPOTHÈSE, la pire : tout ce qui est à moins de 25 cm du plan y est rabattu. Le relevé du patron dira le vrai.
+    if (matiere === 'aplati') points = points.map(([u, v, w]) => [u, v, Math.abs(w) < 0.25 ? h.bruit(0.003) : w]);
+  }
+  const { du, dv, dl, angle } = s.cadre;
+  return {
+    matiere,
+    largeur: s.baie.largeur + dl,
+    hauteur: s.baie.haut - s.baie.bas + dv,
+    points: points.map(([u, v, w]) => [u - du, v - s.baie.haut - dv, w + (u - du) * Math.tan(angle)]),
+  };
+}
+
+/** La dispersion d'une face (écart absolu médian, m) : ce qui sépare un plissé d'un coffre, pas un tissu tendu. */
+export function dispersion(points: Point[], u: [number, number], v: [number, number], w: [number, number]): number {
+  const face = points.filter((p) => p[0] > u[0] && p[0] < u[1] && p[1] > v[0] && p[1] < v[1] && p[2] > w[0] && p[2] < w[1]).map((p) => p[2]);
+  if (face.length === 0) return NaN;
+  const m = mediane(face);
+  return mediane(face.map((x) => Math.abs(x - m)));
+}
+
+export const PIEGES: Famille[] = ['rideau', 'cantonniere', 'cantonniere2cm', 'tissuTendu', 'store', 'climatiseur', 'meubleHaut'];
+export const NUS: Famille[] = ['murNu', 'affleurant', 'petitRelief'];
+
+export interface Verdict {
+  matiere: Matiere;
+  trouves: number;
+  questionsSurCoffres: number;
+  inventes: Partial<Record<Famille, number>>;
+  totalInventes: number;
+  questions: number;
+  inventesNus: number;
+  avanceMediane: number;
+  avance9sur10: number;
+  place9sur10: number;
+  /** Les seuils manqués, en clair ; vide : accepté. */
+  manques: string[];
+}
+
+export interface Cas { scene: Scene; releve: ReleveDeBaie }
+export interface Epreuve { matiere: Matiere; coffres: Cas[]; pieges: Cas[]; nus: Cas[] }
+
+/** Les 240 fenêtres d'une épreuve, dans une matière. Une sur trois est cadrée de travers. */
+export function preparer(matiere: Matiere, graine = 1): Epreuve {
+  const h = hasard(graine);
+  const serie = (n: number, familles: Famille[]): Cas[] =>
+    Array.from({ length: n }, (_, i) => {
+      const scene = tirer(familles[i % familles.length], h, i % 3 === 2);
+      return { scene, releve: balayer(scene, matiere, h) };
+    });
+  return { matiere, coffres: serie(SEUILS.coffres, ['coffre']), pieges: serie(SEUILS.pieges, PIEGES), nus: serie(SEUILS.nus, NUS) };
+}
+
+/** Faire passer la grille à un lecteur. */
+export function juger(lecteur: Lecteur, epreuve: Epreuve): Verdict {
+  const v: Verdict = {
+    matiere: epreuve.matiere, trouves: 0, questionsSurCoffres: 0, inventes: {}, totalInventes: 0, questions: 0, inventesNus: 0,
+    avanceMediane: NaN, avance9sur10: NaN, place9sur10: NaN, manques: [],
+  };
+  const avances: number[] = [];
+  const places: number[] = [];
+  for (const { scene: s, releve } of epreuve.coffres) {
+    const l = lecteur(releve);
+    if (!l.coffre) {
+      if (l.question) v.questionsSurCoffres++;
+      continue;
+    }
+    v.trouves++;
+    const b = s.boites[0];
+    const c = l.coffre;
+    avances.push(Math.abs(c.avance - b.w[1]));
+    places.push(Math.max(
+      Math.abs(c.gauche + s.cadre.du - b.u[0]), Math.abs(c.droite + s.cadre.du - b.u[1]),
+      Math.abs(c.bas + s.cadre.dv + s.baie.haut - b.v[0]), Math.abs(c.haut + s.cadre.dv + s.baie.haut - b.v[1]),
+    ));
+  }
+  for (const { scene: { famille: f }, releve } of epreuve.pieges) {
+    const l = lecteur(releve);
+    if (l.coffre) {
+      v.inventes[f] = (v.inventes[f] ?? 0) + 1;
+      v.totalInventes++;
+    } else if (l.question) v.questions++;
+  }
+  for (const { releve } of epreuve.nus) if (lecteur(releve).coffre) v.inventesNus++;
+  if (avances.length > 0) {
+    v.avanceMediane = mediane(avances);
+    v.avance9sur10 = quantile(avances, 0.9);
+    v.place9sur10 = quantile(places, 0.9);
+  }
+  const exiger = (ok: boolean, quoi: string) => { if (!ok) v.manques.push(quoi); };
+  exiger(v.trouves >= SEUILS.trouves, `${v.trouves} coffres trouvés sur ${SEUILS.coffres}`);
+  exiger(v.totalInventes <= SEUILS.inventes, `${v.totalInventes} inventés sur ${SEUILS.pieges} pièges`);
+  exiger(v.questions <= SEUILS.questions, `${v.questions} questions sur ${SEUILS.pieges} pièges`);
+  exiger(v.inventesNus <= SEUILS.inventesNus, `${v.inventesNus} inventés sur ${SEUILS.nus} murs nus`);
+  // Écrit à l'envers exprès : un NaN (rien trouvé) manque le seuil.
+  exiger(v.avanceMediane <= SEUILS.avanceMediane, 'avancée médiane');
+  exiger(v.avance9sur10 <= SEUILS.avance9sur10, 'avancée, 9 sur 10');
+  exiger(v.place9sur10 <= SEUILS.place9sur10, 'place, 9 sur 10');
+  return v;
+}
