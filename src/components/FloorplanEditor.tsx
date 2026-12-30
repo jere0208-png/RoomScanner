@@ -2825,6 +2825,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       ),
       h: (PAD * 2 + ls.length * LH) * f,
     });
+    /** Ses seules lettres, sans la marge : ce que l'œil voit toucher un meuble. */
+    const lettres = (ls: { t: string; role: string }[], f = 1) => ({
+      w: Math.max(...ls.map((l) => l.t.length * TAILLES[l.role] * f * (l.t.length < 10 ? 0.6 : 0.52))) + 2,
+      h: ((ls.length - 1) * LH + 0.75 * TAILLES[ls[0].role]) * f + 2,
+    });
     /*
       UN NOM SE RESSERRE AVANT DE PERDRE SES MOTS — demande du patron : « un
       plan intelligent, qui s'adapte à toute situation ». Sur un téléphone,
@@ -3093,11 +3098,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           }
           return coins.some((k) => pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2);
         });
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste = false) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
-        const lw = box.w / mTextes.scale;
-        const lh = box.h / mTextes.scale;
+        const place = auPlusJuste ? lettres(essai, f) : box;
+        const lw = place.w / mTextes.scale;
+        const lh = place.h / mTextes.scale;
         // L'étiquette reste droite à l'écran : ses coins tournent avec le plan.
         const cos = Math.cos(view.rot);
         const sin = Math.sin(view.rot);
@@ -3181,7 +3187,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       let garde = false;
       if (ancien && sienne && !(plusDePlace && (ancien.pose !== 'libre' || ancien.echelle < 0.85 || abrege(sienne)))) {
         const interdits = { libre: obstacles, meubles: horsMeubles, portes, tout: [], hors: null, force: null }[ancien.pose];
-        const trouve = interdits && chercher(sienne, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot), ancien.echelle, undefined, ancien.pos);
+        const trouve = interdits && chercher(sienne, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot), ancien.echelle, undefined, ancien.pos, ancien.pose === 'meubles' || ancien.pose === 'portes');
         if (trouve) {
           pos = trouve.cand;
           retenues = sienne;
@@ -3224,12 +3230,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       let place = garde || !gene;
       const air = airDuNom;
       /** La part du cartouche posée sur des meubles, ou contre eux. */
-      const couvert = (cand: Pt, lw: number, lh: number) =>
+      const mordu = (cand: Pt, lw: number, lh: number, air: number) =>
         meublesPoses.reduce((s, o) => {
           const lx = Math.min(cand.x + lw / 2, o.x + o.rx + air) - Math.max(cand.x - lw / 2, o.x - o.rx - air);
           const lz = Math.min(cand.z + lh / 2, o.z + o.rz + air) - Math.max(cand.z - lh / 2, o.z - o.rz - air);
           return s + (lx > 0 && lz > 0 ? (lx * lz) / (lw * lh) : 0);
         }, 0);
+      // Mordre sur le trait coûte plus que manquer d'air.
+      const couvert = (cand: Pt, lw: number, lh: number) => mordu(cand, lw, lh, air) + 2 * mordu(cand, lw, lh, 0);
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
       for (const interdits of [horsMeubles, portes]) {
         if (place) break;
@@ -3238,6 +3246,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           s'écrivait en plein sur la chaise, à deux pas d'une place presque
           libre. On garde l'endroit qui en couvre le moins, et l'on préfère
           une écriture un peu plus courte à un nom posé sur un dessin.
+
+          Et l'on compte SES LETTRES, pas sa marge : à 375 de large, faute de
+          place pour la marge, « Bureau » se collait au dossier de la chaise.
+          « Bureau · 4,38 m² », sur une ligne, tient dessous avec de l'air.
         */
         let moindre = Infinity;
         for (const [essai, f] of essais) {
@@ -3247,9 +3259,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, interdits, view.rot),
             f,
             couvert,
+            undefined,
+            true,
           );
           // Le même texte, un cran plus petit : dès qu'il dégage un peu le meuble.
-          if (!trouve || trouve.prix > moindre - (essai === retenues ? 0.03 : 0.15)) continue;
+          if (!trouve || trouve.prix > moindre - (abrege(essai) ? 0.15 : 0.02)) continue;
           moindre = trouve.prix;
           pos = trouve.cand;
           retenues = essai;

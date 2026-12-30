@@ -23,10 +23,11 @@ import React from 'react';
 import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { G, Rect, Text as SvgText } from 'react-native-svg';
-import { FloorplanEditor } from '../src/components/FloorplanEditor';
+import { FloorplanEditor, type ViseurPlan } from '../src/components/FloorplanEditor';
+import { aLEcran, encreDe } from '../tools/epreuves/feuille';
 import { useScanStore, type PlanNote } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
-import type { WallSeg } from '../src/geometry/floorplan';
+import { toFootprint, type WallSeg } from '../src/geometry/floorplan';
 
 const st = () => useScanStore.getState();
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -114,6 +115,48 @@ describe('le nom de la pièce se resserre avant de sortir', () => {
     const sdb = st().rooms.find((r) => r.name === 'Salle d’eau')!;
     expect(cs.find((c) => c.piece === entree.id)!.sorti).toBe(false);
     expect(cs.find((c) => c.piece === sdb.id)!.lignes.map((l) => l.t)).toContain('Salle d’eau');
+  });
+
+  /*
+    « BUREAU » COLLÉ À SA CHAISE — contrôle du 30/12, à 375 de large, texte
+    normal. Le plan cherchait une place pour la boîte du nom, marge comprise ;
+    faute d'en trouver, il la posait à cheval, lettres contre le dossier.
+  */
+  it.each([375, 390, 402, 430])('à %i de large, les lettres de « Bureau » ne touchent ni la chaise ni le bureau', (W) => {
+    const H = Math.round(W * 1.8);
+    let viseur: ViseurPlan | null = null;
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(
+        <FloorplanEditor showMeasures editable={false} selectedWallId={null} onSelectWall={() => {}} marges={{ haut: 48, bas: 170 }} onViseur={(v) => (viseur = v ?? viseur)} />,
+      );
+    });
+    arbre = t;
+    act(() => {
+      t.root.findAllByType(View)[0].props.onLayout?.({ nativeEvent: { layout: { width: W, height: H } } });
+    });
+    const cadre = { x: 0, y: 0, w: W, h: H };
+    const o = viseur!.viser({ x: 10, y: 10 }, cadre)!;
+    const p = viseur!.viser({ x: 110, y: 10 }, cadre)!;
+    const ech = 100 / Math.hypot(p.x - o.x, p.z - o.z);
+    const auMetre = (q: { x: number; y: number }) => viseur!.viser(q, cadre)!;
+    const lignes = t.root.findAllByType(SvgText).filter((m) => m.props.testID !== 'halo-nom' && /Bureau|4,38/.test(texteDe(m)));
+    expect(lignes.length).toBeGreaterThan(0);
+    for (const l of lignes) {
+      const corps = Number(l.props.fontSize) * encreDe(l);
+      // Inter gras : 0,51 à 0,58 de corps par signe, mesuré ; les capitales font 0,73.
+      const mot = texteDe(l);
+      const lw = (mot.length * corps * (mot.length < 10 ? 0.58 : 0.51)) / 2;
+      const c = aLEcran(l, { x: Number(l.props.x), y: Number(l.props.y) });
+      for (const m of st().objects.filter((x) => /chair|table|storage/.test(x.category))) {
+        const f = toFootprint(m);
+        const q = auMetre({ x: c.x, y: c.y - corps * 0.365 });
+        const rx = (Math.abs(Math.cos(f.yaw)) * f.width + Math.abs(Math.sin(f.yaw)) * f.depth) / 2;
+        const rz = (Math.abs(Math.sin(f.yaw)) * f.width + Math.abs(Math.cos(f.yaw)) * f.depth) / 2;
+        const jeu = Math.max((Math.abs(q.x - f.cx) - rx) * ech - lw, (Math.abs(q.z - f.cz) - rz) * ech - corps * 0.365);
+        expect({ mot, meuble: m.category, colle: jeu < 2.5, jeu: jeu < 2.5 ? jeu : 0 }).toEqual({ mot, meuble: m.category, colle: false, jeu: 0 });
+      }
+    }
   });
 
   it('un couloir de quatorze mètres sur un dix : son nom sur une ligne, dedans', () => {

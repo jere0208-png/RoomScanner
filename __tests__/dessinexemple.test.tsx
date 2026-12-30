@@ -203,7 +203,7 @@ describe('aucune surface retirée sur l’exemple', () => {
   it('et un nom trop long pour sa pièce s’abrège à la manière du dossier', () => {
     const t = plan(320, 520, false);
     const ecrits = t.root.findAllByType(SvgText).map(texteDe);
-    // Chaque pièce garde un nom, entier ou abrégé.
+    // Chaque pièce garde un nom, entier ou abrégé, seul ou sur la ligne de sa surface.
     for (const [entier, court] of [
       ['Séjour-cuisine', 'Séj.-cuis.'],
       ['Salle d’eau', 'SdE'],
@@ -211,7 +211,7 @@ describe('aucune surface retirée sur l’exemple', () => {
       ['Bureau', 'Bur.'],
       ['Entrée', 'Entr.'],
     ]) {
-      expect(ecrits.some((x) => x === entier || x === court)).toBe(true);
+      expect(ecrits.some((x) => [entier, court].includes(x.split(' · ')[0]))).toBe(true);
     }
   });
 });
