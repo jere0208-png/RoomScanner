@@ -38,11 +38,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { Animated, View } from 'react-native';
-import { Line } from 'react-native-svg';
+import { Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
-import { aLEcran } from '../tools/epreuves/feuille';
+import { aLEcran, encreDe } from '../tools/epreuves/feuille';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -255,6 +255,21 @@ function lireDessin(t: Arbre): Pt[] {
   const traits = t.root.findAllByType(Line).filter((n) => n.props.strokeOpacity === 0.16);
   expect(traits).toHaveLength(REPERES.length);
   return traits.map((n) => aLEcran(n, { x: Number(n.props.x1), y: Number(n.props.y1) }));
+}
+
+/**
+ * L'ENCRE À L'ÉCRAN — vidéo du patron du 30/12 : « au relâché, les traits
+ * changent de clarté ». Ce banc suivait la PLACE du plan, jamais l'épaisseur
+ * de ses traits : elle changeait de moitié au lâcher et tout restait vert.
+ */
+function lireEncre(t: Arbre): { traits: number[]; mots: string[] } {
+  const { ech } = lireCouche(t);
+  const traits = [Line, Path, Polygon]
+    .flatMap((type) => t.root.findAllByType(type as typeof Line))
+    .filter((n) => n.props.stroke && n.props.stroke !== 'transparent' && n.props.stroke !== 'none' && Number(n.props.strokeWidth) > 0)
+    .map((n) => Number(n.props.strokeWidth) * encreDe(n) * ech);
+  const mots = t.root.findAllByType(SvgText).map((n) => String([n.props.children].flat(3).join('')));
+  return { traits, mots: [...new Set(mots)].sort() };
 }
 
 interface Vue {
@@ -549,6 +564,7 @@ type Banc = ReturnType<typeof monter>;
  */
 function lacher(b: Banc, id: number, comment: 'lever' | 'interrompre' = 'lever') {
   const avant = b.voir();
+  const encreAvant = lireEncre(b.tree);
   const vieille = avant.couche.noeuds;
   const espions = [vieille.tx, vieille.ty, vieille.ech, vieille.rot].map((v) => jest.spyOn(v, 'setValue'));
   const n0 = b.commits.length;
@@ -558,6 +574,11 @@ function lacher(b: Banc, id: number, comment: 'lever' | 'interrompre' = 'lever')
   expect(b.tient).toBe(false);
   const apres = b.voir();
   memesPoints('le relâcher ne fait pas bouger le plan', apres.ecran, avant.ecran);
+  const encreApres = lireEncre(b.tree);
+  expect(encreAvant.traits.length).toBeGreaterThan(3);
+  expect(encreApres.traits).toHaveLength(encreAvant.traits.length);
+  encreApres.traits.forEach((e, i) => expect(e / encreAvant.traits[i]).toBeCloseTo(1, 3));
+  expect(encreApres.mots).toEqual(encreAvant.mots);
   aPlat('la couche montée après le relâcher', apres.couche);
   expect(apres.couche.noeuds.tx).not.toBe(vieille.tx);
   for (const s of espions) {

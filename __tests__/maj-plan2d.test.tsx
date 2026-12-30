@@ -413,6 +413,67 @@ describe('tirer un coin, tourner un mur : en vol, écrit au lâcher', () => {
     expect(coords(st().walls)).toEqual(murs0);
   });
 
+  /*
+    LA FAÇADE NE PENCHE PLUS SOUS LE DOIGT — relevé du 30/12 : le poché en vol
+    se refaisait sans les murs tirés, les façades voisines perdaient leur
+    épaisseur et leur angle, et tout se redressait au lâcher. On compare donc
+    le NOIR, point par point : sous le doigt, puis écrit.
+  */
+  it('le noir des murs sous le doigt est celui que le lâcher écrit', () => {
+    const { tree, montrer } = editeurSeul('exemple');
+    const contours = (id: string) =>
+      tree.root
+        .findAll((n) => n.props?.testID === id && typeof n.props.d === 'string')
+        .slice(0, 1)
+        .flatMap((n) =>
+          (n.props.d as string)
+            .split('Z')
+            .map((s) => (s.match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []).map(Number))
+            .filter((v) => v.length >= 6)
+            .map((v) => Array.from({ length: v.length / 2 }, (_, i) => ({ x: v[2 * i], y: v[2 * i + 1] }))),
+        );
+    const noir = (polys: { x: number; y: number }[][], x: number, y: number) =>
+      polys.reduce((dedans, p) => {
+        for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+          if (p[i].y > y !== p[j].y > y && x < ((p[j].x - p[i].x) * (y - p[i].y)) / (p[j].y - p[i].y) + p[i].x) dedans = !dedans;
+        return dedans;
+      }, false);
+    let essais = 0;
+    for (const w of st().walls.filter((q) => st().rooms.filter((r) => r.wallIds?.includes(q.id)).length === 2)) {
+      montrer({ mur: w.id });
+      const { h, x, y } = poignee(tree, 'Tirer le coin du mur');
+      const m = doigt();
+      act(() => {
+        h.onStartShouldSetResponder(m.poser(x, y));
+        h.onResponderGrant(m.poser(x, y));
+        h.onResponderMove(m.bouger(x + 12, y + 2));
+      });
+      act(() => h.onResponderMove(m.bouger(x + 16, y + 12)));
+      if (!usePlanEnVol.getState().plan) continue;
+      const reste = contours('poche-des-murs');
+      const vol = contours('poche-en-vol');
+      act(() => h.onResponderRelease(m.lever()));
+      const ecrit = contours('poche-des-murs');
+      expect(vol.length).toBeGreaterThan(0);
+      const pts = ecrit.flat();
+      let faux = 0;
+      let noirs = 0;
+      const [x0, x1] = [Math.min(...pts.map((p) => p.x)) - 8, Math.max(...pts.map((p) => p.x)) + 8];
+      const [y0, y1] = [Math.min(...pts.map((p) => p.y)) - 8, Math.max(...pts.map((p) => p.y)) + 8];
+      for (let px = x0; px <= x1; px += 1.3)
+        for (let py = y0; py <= y1; py += 1.3) {
+          const e = noir(ecrit, px, py);
+          noirs += Number(e);
+          faux += Number(e !== (noir(reste, px, py) || noir(vol, px, py)));
+        }
+      essais++;
+      expect(noirs).toBeGreaterThan(500);
+      expect(`${w.id} : ${((100 * faux) / noirs).toFixed(1)} % de noir faux`).toBe(`${w.id} : ${Math.min(1, (100 * faux) / noirs).toFixed(1)} % de noir faux`);
+      act(() => st().undo());
+    }
+    expect(essais).toBeGreaterThan(2);
+  });
+
   it('le mur tourne en vol, le magasin reçoit l’angle au lâcher', () => {
     const { tree, montrer } = editeurSeul('exemple');
     const mur = unRefend('exemple');
