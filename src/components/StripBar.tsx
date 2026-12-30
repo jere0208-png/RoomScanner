@@ -36,6 +36,7 @@ import {
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
+import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
@@ -290,68 +291,46 @@ export function RangeeDActions({
   const fond = estSombre(c) ? c.surfaceSunken : c.surface;
   const defile = useRef<ScrollView>(null);
   const [largeur, setLargeur] = useState(0);
-  const [contenuVu, setContenu] = useState(0);
   const [x, setX] = useState(0);
-  /*
-    ON S'ARRÊTE SUR UN GESTE ENTIER — contrôle du 30/12 : la flèche couvrait la
-    moitié de « Peindre ». La rangée se cale sur le bord d'une pastille, à
-    droite de la flèche, et le bout de la course est rallongé jusqu'au
-    calage suivant pour que cela vaille aussi en fin de liste.
-  */
   const mesures = useRef<Record<number, number>>({});
-  const [largeurs, setLargeurs] = useState<number[]>([]);
+  const [, relire] = useState(0);
   const enfants = React.Children.toArray(children);
   const noter = (k: number, l: number) => {
     if (mesures.current[k] === l) return;
     mesures.current[k] = l;
-    const tous = enfants.map((_, i) => mesures.current[i]);
-    if (tous.every((v) => v !== undefined)) setLargeurs(tous);
+    if (enfants.every((_, i) => mesures.current[i] !== undefined)) relire((n) => n + 1);
   };
-  const connues = largeurs.length === enfants.length && enfants.length > 0;
-  const total = largeurs.reduce((s, l) => s + l, 0);
-  /*
-    AU REPOS AUSSI — second contrôle du 30/12 : à l'ouverture, « Peindre » se
-    lisait « Pein » sous la flèche. Les gestes entiers s'écartent d'un rien,
-    juste assez pour que le suivant commence sous elle.
-  */
-  let ecart = ECART;
-  if (connues && largeur > 0 && total + ECART * (enfants.length - 1) + 4 > largeur + 4) {
-    let bout = 0;
-    let n = 0;
-    while (n < largeurs.length && bout + largeurs[n] <= largeur - RESERVE - 2) bout += largeurs[n++] + ECART;
-    if (n > 0 && n < largeurs.length) ecart = ECART + Math.max(0, largeur - RESERVE - bout) / n;
-  }
-  const bords: number[] = [];
-  if (connues) largeurs.reduce((gauche, l) => (bords.push(gauche), gauche + l + ecart), 0);
-  const contenu = connues ? total + ecart * (enfants.length - 1) + 4 : contenuVu;
-  const course = contenu - largeur;
-  const arrets = bords.slice(1).map((b) => b - FONDU).filter((b) => b > 0);
-  const rallonge = course > 4 ? Math.max(0, (arrets.find((b) => b >= course) ?? course) - course) : 0;
-  const deborde = largeur > 0 && contenu > largeur + 4;
+  // Des pages de gestes entiers, dès que tout est mesuré (voir `pagesDeGestes`).
+  const largeurs = enfants.map((_, i) => mesures.current[i]);
+  const connues = largeur > 0 && enfants.length > 0 && largeurs.every((l) => l !== undefined);
+  const deborde = connues && largeurs.reduce((s, l) => s + l + ECART, -ECART) > largeur;
+  const pages = deborde ? pagesDeGestes(largeurs, largeur) : null;
   const auDebut = x <= 4;
-  const aLaFin = x >= course + rallonge - 4;
+  const aLaFin = !pages || x >= pages.arrets[pages.arrets.length - 1] - 4;
   const aller = (vers: 1 | -1) => {
+    if (!pages) return;
     haptic('leger');
-    // En avant, le premier geste qu'on ne voit pas entier vient se poser après la flèche.
-    const suivant = bords.find((b, k) => b + largeurs[k] > x + largeur - RESERVE);
-    const vise = vers > 0 && suivant !== undefined ? Math.max(x + 8, suivant - FONDU) : x + vers * (largeur - 2 * FONDU);
     const cible =
-      vise <= 0 ? 0 : vise >= course ? course + rallonge : [...arrets].reverse().find((b) => b <= vise + 1 && (vers < 0 || b > x + 4)) ?? vise;
+      vers > 0
+        ? pages.arrets.find((b) => b > x + 4) ?? pages.arrets[pages.arrets.length - 1]
+        : [...pages.arrets].reverse().find((b) => b < x - 4) ?? 0;
     defile.current?.scrollTo({ x: cible, animated: true });
   };
   const fleche = (cote: 'gauche' | 'droite') => (
     <View pointerEvents="box-none" style={[rangee.bord, cote === 'droite' ? rangee.aDroite : rangee.aGauche]}>
       {/* Le fondu : les pastilles s'effacent sous la flèche, sans s'arrêter net ; le filet du dessus, lui, reste entier. */}
-      <Svg width={FONDU} height="100%" style={[StyleSheet.absoluteFill, { top: 10 }]} pointerEvents="none">
-        <Defs>
-          <LinearGradient id={`fondu-${cote}`} x1={cote === 'droite' ? '0' : '1'} y1="0" x2={cote === 'droite' ? '1' : '0'} y2="0">
-            <Stop offset="0" stopColor={fond} stopOpacity={0} />
-            <Stop offset={1 - RESERVE / FONDU} stopColor={fond} stopOpacity={1} />
-            <Stop offset="1" stopColor={fond} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={FONDU} height="100%" fill={`url(#fondu-${cote})`} />
-      </Svg>
+      <View pointerEvents="none" style={rangee.fondu}>
+        <Svg width={FONDU} height="100%">
+          <Defs>
+            <LinearGradient id={`fondu-${cote}`} x1={cote === 'droite' ? '0' : '1'} y1="0" x2={cote === 'droite' ? '1' : '0'} y2="0">
+              <Stop offset="0" stopColor={fond} stopOpacity={0} />
+              <Stop offset={1 - RESERVE / FONDU} stopColor={fond} stopOpacity={1} />
+              <Stop offset="1" stopColor={fond} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={FONDU} height="100%" fill={`url(#fondu-${cote})`} />
+        </Svg>
+      </View>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={cote === 'droite' ? 'Voir les autres gestes' : 'Revenir aux premiers gestes'}
@@ -379,15 +358,17 @@ export function RangeeDActions({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         style={styles.bandeauRangee}
-        contentContainerStyle={[styles.bandeauRangeeContenu, { gap: ecart }, rallonge > 0 && { paddingRight: 4 + rallonge }]}
-        snapToOffsets={arrets.length > 0 && course > 4 ? [0, ...arrets.filter((b) => b < course), course + rallonge] : undefined}
+        contentContainerStyle={[styles.bandeauRangeeContenu, pages && { gap: 0, paddingRight: 0, width: pages.large }]}
+        snapToOffsets={pages?.arrets}
+        decelerationRate={pages ? 'fast' : undefined}
         onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
-        // La rallonge n'est pas du contenu : la compter la ferait grandir sans fin.
-        onContentSizeChange={(w) => setContenu(w - rallonge)}
         scrollEventThrottle={32}
         onScroll={(e) => setX(e.nativeEvent.contentOffset.x)}>
         {enfants.map((e, k) => (
-          <View key={k} onLayout={(ev) => noter(k, ev.nativeEvent.layout.width)}>
+          <View
+            key={k}
+            style={pages && k > 0 ? { marginLeft: pages.gauches[k] - pages.gauches[k - 1] - largeurs[k - 1] } : undefined}
+            onLayout={(ev) => noter(k, ev.nativeEvent.layout.width)}>
             {e}
           </View>
         ))}
@@ -398,15 +379,10 @@ export function RangeeDActions({
   );
 }
 
-/** Assez large pour que la pastille coupée et son mot s'effacent avant la flèche. */
-const FONDU = 46;
-/** Ce qu'une flèche prend au bord : elle, et dix points d'air. */
-const RESERVE = 38;
-/** L'écart de base entre deux gestes. */
-const ECART = 7;
-
 const rangee = StyleSheet.create({
   bord: { position: 'absolute', top: 0, bottom: 0, width: FONDU, justifyContent: 'center' },
+  // Sous le filet, et sans dépasser la carte.
+  fondu: { position: 'absolute', top: 10, bottom: 0, left: 0, right: 0, overflow: 'hidden' },
   aDroite: { right: 0 },
   aGauche: { left: 0 },
   flecheDroite: { right: 2 },
