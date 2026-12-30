@@ -38,11 +38,12 @@ export const ASSEMBLAGE_TROP_LONG = 90000;
 /**
  * MURS, PORTES, FENÊTRES ET MEUBLES, OU LES TROIS PREMIERS — la pastille tient
  * entre la croix et l'éclair, 136 points de moins que l'écran. À quatre nombres de
- * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large. Les meubles
+ * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large et les
+ * touchait à 402. Les meubles
  * cèdent leur place, selon l'écran et non selon les nombres : un compteur qui
  * disparaîtrait en plein relevé ferait croire à une perte. Le bilan les compte.
  */
-export const quatreCompteurs = (largeur: number) => largeur >= 400;
+export const quatreCompteurs = (largeur: number) => largeur >= 420;
 
 /** Le rappel de ce qu'on scanne s'efface seul : il se lit en entrant. */
 export const DUREE_CONTEXTE = 4000;
