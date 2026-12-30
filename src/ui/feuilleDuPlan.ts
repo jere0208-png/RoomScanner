@@ -22,6 +22,8 @@ export interface CadrageEcran {
   toPx: (p: { x: number; z: number }) => { x: number; y: number };
   deltaToMeters: (dx: number, dy: number) => { x: number; z: number };
   toMeters: (px: { x: number; y: number }) => { x: number; z: number };
+  /** De combien ce cadrage a tourné depuis l'ouverture, en radians : voir `lectureDuTrait`. */
+  tour?: number;
 }
 
 interface Pose {
@@ -38,10 +40,19 @@ interface P {
 
 /** En dessous, un trait ne se voit plus : l'encre cesse de maigrir. */
 export const ENCRE_MIN = 0.45;
-/** Les traits et les symboles suivent le papier jusque-là. */
-export const ENCRE_TRAITS = 2.4;
-/** Les noms et les cotes, un peu moins : passé seize points, un mot ne se lit pas mieux. */
-export const ENCRE_TEXTES = 1.6;
+
+/**
+ * Jusqu'où l'encre grandit : cela dépend de la place qu'elle prend déjà à
+ * l'ouverture (`echelle`, points par mètre). Un appartement s'ouvre aéré : ses
+ * traits peuvent suivre le papier jusqu'au bout. Trente pièces sur un téléphone
+ * s'ouvrent serrées : c'est en approchant que le dessin se démêle, son encre
+ * doit donc s'arrêter plus tôt.
+ */
+const borner = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** Les traits et les symboles. */
+export const encreMaxDesTraits = (echelle: number) => borner(echelle / 8.5, 3, 4);
+/** Les noms et les cotes, un peu moins : passé vingt-cinq points, un mot ne se lit pas mieux. */
+export const encreMaxDesTextes = (echelle: number) => borner(echelle / 14, 1.6, 2.4);
 
 export function encreDuPlan(zoom: number, max: number): number {
   return Math.min(max, Math.max(ENCRE_MIN, zoom));
@@ -90,6 +101,29 @@ export const TOUR_MAX = Math.PI / 12;
 export function tourDeLaFeuille(vue: number, dessinee: number): number {
   const d = Math.atan2(Math.sin(vue - dessinee), Math.cos(vue - dessinee));
   return Math.abs(d) > TOUR_MAX ? vue : dessinee;
+}
+
+/**
+ * DANS QUEL SENS SE LIT UN CHIFFRE ÉCRIT LE LONG DE `a`→`b`, et de quel côté il
+ * se pose : jamais à l'envers, plutôt vers le haut de l'écran.
+ *
+ * Un mur vertical est pile à la frontière : deux degrés de torsion, et sa cote
+ * se retournait en changeant de côté. Tant que le plan est resté à peu près
+ * droit, on garde donc le sens qu'elle avait à l'ouverture.
+ */
+export function lectureDuTrait(a: P, b: P, tour = 0): { angle: number; n: P } {
+  const t = Math.abs(tour) <= TOUR_MAX ? tour : 0;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const norm = Math.hypot(dx, dy) || 1;
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const depart = angle - (t * 180) / Math.PI;
+  const rase = t === 0 ? 0 : 1e-6;
+  if (depart > 90 + rase) angle -= 180;
+  if (depart < -90 - rase) angle += 180;
+  let n = { x: -dy / norm, y: dx / norm };
+  if (n.y * Math.cos(t) - n.x * Math.sin(t) > rase) n = { x: -n.x, y: -n.y };
+  return { angle, n };
 }
 
 /** Où la feuille se pose à l'écran : agrandie de `encre` et tournée de `tour` autour de `c`, puis déplacée. */

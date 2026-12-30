@@ -500,8 +500,9 @@ import { frM2 } from '../ui/mots';
 import {
   cadrerLePlan,
   encreDuPlan,
-  ENCRE_TEXTES,
-  ENCRE_TRAITS,
+  encreMaxDesTextes,
+  encreMaxDesTraits,
+  lectureDuTrait,
   poserLaFeuille,
   tourDeLaFeuille,
   type CadrageEcran,
@@ -2191,10 +2192,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
     L'image partagée garde son dessin d'avant, à l'encre de l'écran.
   */
-  const encreTraits = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_TRAITS);
-  const encreTextes = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_TEXTES);
+  const encreTraits = pleinCadre ? 1 : encreDuPlan(view.zoom, encreMaxDesTraits(baseMapping?.scale ?? 0));
+  const encreTextes = pleinCadre ? 1 : encreDuPlan(view.zoom, encreMaxDesTextes(baseMapping?.scale ?? 0));
   const surFeuille = (encre: number) => view.zoom / encre;
-  const cadrerLaFeuille = (zoom: number, rot: number) => (baseMapping ? cadrerLePlan(baseMapping, { zoom, rot, ox: 0, oy: 0 }, centre) : null);
+  const cadrerLaFeuille = (zoom: number, rot: number) => (baseMapping ? { ...cadrerLePlan(baseMapping, { zoom, rot, ox: 0, oy: 0 }, centre), tour: rot - rotDOuverture.current } : null);
   // L'angle du dessin : celui de la vue à l'ouverture et au recadrage, puis il attend (voir `tourDeLaFeuille`).
   const rotDessinee = useRef(view.rot);
   const rotDOuverture = useRef(view.rot);
@@ -2263,14 +2264,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const detail = mapping ? familleDesCotes(mapping.scale, detailPrecedent.current) : detailPrecedent.current;
   detailPrecedent.current = detail;
   /*
-    LES COTES ONT LEUR FEUILLE : de loin, l'encre des noms. De près, celle de
-    l'écran — les cotes de détail arrivent avec le zoom, il leur faut la place.
+    LES COTES ONT LEUR FEUILLE : de loin, l'encre des noms. De près, les cotes
+    de détail paraissent à la taille de l'écran — il leur faut la place —, puis
+    grandissent à leur tour avec le papier.
   */
-  const encreCotes = detail === 1 ? 1 : encreTextes;
+  const encreCotes = detail === 1 ? (pleinCadre || !mapping ? 1 : Math.min(1.6, Math.max(1, mapping.scale / SEUIL_TRONCONS))) : encreTextes;
   const zoomCotes = surFeuille(encreCotes);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const mCotes = useMemo(() => cadrerLaFeuille(zoomCotes, view.rot), [baseMapping, zoomCotes, view.rot, centre]);
   const fCotes = poserFeuille(encreCotes);
+  const tourDesCotes = mCotes?.tour ?? 0;
 
   /**
    * Niveau de détail de l'appareillage, de 0 à 1.
@@ -3433,11 +3436,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const norm = Math.hypot(dx, dy) || 1;
-      let n = { x: -dy / norm, y: dx / norm };
-      if (n.y > 0) n = { x: -n.x, y: -n.y };
-      let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-      if (angle > 90) angle -= 180;
-      if (angle < -90) angle += 180;
+      const { angle, n } = lectureDuTrait(a, b, mCotes.tour);
       const leLong = { x: dx / norm, y: dy / norm };
       /*
         DE QUEL CÔTÉ, ET À QUELLE DISTANCE — revue des six testeurs (capture
@@ -3648,7 +3647,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           })),
     [pastillesPosees, nomSurCote, centre],
   );
+  /** Où chaque cote est écrite : au lâcher, elle y reste (voir `nomsPoses`). */
+  const cotesPosees = useRef<{ donnees: object; zoom: number; places: Map<string, number> } | null>(null);
   const cotesArbitrees = useMemo(() => {
+    const avant = !recadre && cotesPosees.current?.donnees === donneesDesNoms ? cotesPosees.current : null;
+    const plusDePlace = !!avant && zoomCotes > avant.zoom * 1.15;
     const vide = {
       poses: new Map<string, Place>(),
       gardees: new Set<string>(),
@@ -3734,7 +3737,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     encombrants.push(...pastillesSurCotes);
     for (const t of cotesTotales) encombrants.push(boiteDePoints([t.a, t.b]));
     // Trois points de jeu : deux plaques ne se touchent pas (captures du simulateur).
+    if (avant)
+      for (const e of items) {
+        const k = avant.places.get(e.id);
+        if (k !== undefined && (k === 0 || !plusDePlace)) e.tenue = k;
+      }
     const poses = placerEtiquettes(items, prises, 3, encombrants);
+    cotesPosees.current = {
+      donnees: donneesDesNoms,
+      zoom: zoomCotes,
+      places: new Map(items.flatMap((e) => (poses.has(e.id) ? [[e.id, e.places.indexOf(poses.get(e.id)!)] as [string, number]] : []))),
+    };
     const boites = [...poses.entries()].map(([id, p]) => {
       const e = items.find((x) => x.id === id)!;
       return {
@@ -3770,6 +3783,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     pastillesSurCotes,
     nomSurCote,
     cotesTotales,
+    donneesDesNoms,
+    recadre,
+    zoomCotes,
   ]);
 
   /**
@@ -4822,11 +4838,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               {(runsAuNu.get(w.id) ?? []).map((run, ri) => {
                 const A = mCotes.toPx(w.a);
                 const B = mCotes.toPx(w.b);
-                const dx = B.x - A.x;
-                const dy = B.y - A.y;
-                let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-                if (angle > 90) angle -= 180;
-                if (angle < -90) angle += 180;
+                const { angle } = lectureDuTrait(A, B, mCotes.tour);
                 // Où elle s'écrit — et si elle s'écrit : le placement a
                 // déjà tranché, valeur par valeur.
                 const cle = `${w.id}#${ri}`;
@@ -4888,11 +4900,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const l = Math.hypot(dx, dy) || 1;
           const u = { x: dx / l, y: dy / l };
           const m = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 };
-          let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-          if (angle > 90) angle -= 180;
-          if (angle < -90) angle += 180;
+          let { angle } = lectureDuTrait(t.a, t.b, tourDesCotes);
           // Une cote debout se lit de bas en haut, comme sur tout plan.
-          if (angle > 89.9) angle -= 180;
+          if (angle - (tourDesCotes * 180) / Math.PI > 89.9) angle -= 180;
           const texte = `${t.longueur.toFixed(2).replace('.', ',')} m`;
           const plaque = plaqueDeCote(texte, 10.5);
           // Une pointe ouverte à chaque bout, tournée vers le mur qu'elle touche.
@@ -4933,7 +4943,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         })}
       </G>
     );
-  }, [cotesTotales, detail, c]);
+  }, [cotesTotales, detail, c, tourDesCotes]);
 
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
@@ -7193,9 +7203,6 @@ const WallBody = React.memo(function WallBody({
   const c = useTheme();
   const a = mapping.toPx(wall.a);
   const b = mapping.toPx(wall.b);
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const norm = Math.hypot(dx, dy) || 1;
   // Sous une certaine échelle le poché est plus fin qu'un trait : on garde
   // alors un trait plein, sinon le mur disparaît quand on dézoome.
   const bodyPx = WALL_T * mapping.scale;
@@ -7208,11 +7215,7 @@ const WallBody = React.memo(function WallBody({
       : null;
 
   // Cote : petit texte posé le long du mur, sans cadre, jamais à l'envers.
-  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  if (angle > 90) angle -= 180;
-  if (angle < -90) angle += 180;
-  let n = { x: -dy / norm, y: dx / norm };
-  if (n.y > 0) n = { x: -n.x, y: -n.y }; // toujours du côté "haut" écran
+  const { angle, n } = lectureDuTrait(a, b, mapping.tour); // du côté « haut » de l'écran
   const mid = measureAt ?? {
     x: (a.x + b.x) / 2 + n.x * (bodyPx / 2 + 9),
     y: (a.y + b.y) / 2 + n.y * (bodyPx / 2 + 9),
