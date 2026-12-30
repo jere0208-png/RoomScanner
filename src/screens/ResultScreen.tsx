@@ -105,7 +105,7 @@ import {
   type View3DParams,
 } from '../components/Iso3DView';
 import { estCadree, vueEntre, vueRecentree } from '../ui/vueMaquette';
-import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
   meubleDansLaPiece,
@@ -367,8 +367,10 @@ function RondDeVerre({
 }
 
 /**
- * REVENIR, REFAIRE — une capsule qui ne bouge pas : ce qui n'a rien à faire
- * pâlit au lieu de disparaître, et l'autre reste sous le même pouce.
+ * REVENIR, REFAIRE — chacun ne paraît que s'il a quelque chose à faire
+ * (décision du patron, 30 décembre : deux flèches grises ne servaient à rien).
+ * Leur PLACE, elle, est gardée : une flèche qui arrive ne pousse rien, et
+ * « Refaire » ne vient jamais sous le doigt qui répète « Annuler ».
  */
 function RetoursEnArriere({
   peutAnnuler,
@@ -387,25 +389,38 @@ function RetoursEnArriere({
   const styles = getStyles(c);
   /* Une flèche au trait : la silhouette pleine du jeu d'icônes, un pavé percé,
      pesait plus lourd que tout le reste de la ligne. */
-  const touche = (label: string, icone: string, actif: boolean, onPress: () => void) => (
-    <Presse
-      key={label}
-      style={[styles.rond, !actif && styles.pali]}
-      disabled={!actif}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !actif }}
-      onPress={onPress}>
+  const touche = (label: string, icone: string, onPress: () => void) => (
+    <Presse key={label} style={styles.rond} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
       <Svg width={21} height={21} viewBox="0 0 24 24">
         <Trace d={icone} fill="none" stroke={c.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </Presse>
   );
+  const utile = peutAnnuler || peutRefaire;
+  const immobile = useReduceMotion();
+  const vie = useRef(new Animated.Value(utile ? 1 : 0)).current;
+  useEffect(() => {
+    if (immobile || !utile) {
+      vie.setValue(utile ? 1 : 0);
+      return;
+    }
+    const anim = Animated.timing(vie, { toValue: 1, duration: 180, useNativeDriver: true });
+    anim.start();
+    return () => anim.stop();
+  }, [utile, immobile, vie]);
+  // « Refaire » seul reste à SA place, la seconde.
+  const seconde = !peutAnnuler && (debout ? styles.secondeDebout : styles.seconde);
   return (
-    <Verre style={debout ? styles.capsuleDebout : styles.capsule}>
-      {touche('Annuler', 'M9 5 4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11', peutAnnuler, onAnnuler)}
-      {touche('Refaire', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', peutRefaire, onRefaire)}
-    </Verre>
+    <View testID="retours" pointerEvents="box-none" style={debout ? styles.retoursDebout : styles.retours}>
+      {utile && (
+        <Animated.View style={[{ opacity: vie }, seconde]}>
+          <Verre style={debout ? styles.capsuleDebout : styles.capsule}>
+            {peutAnnuler && touche('Annuler', 'M9 5 4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11', onAnnuler)}
+            {peutRefaire && touche('Refaire', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', onRefaire)}
+          </Verre>
+        </Animated.View>
+      )}
+    </View>
   );
 }
 
@@ -6137,9 +6152,9 @@ export function ResultScreen() {
         {/*
           LA LIGNE DE VUE, au-dessus de la barre — le regard qu'on porte sur
           le relevé à gauche (plan ou maquette), ce qu'on y fait à droite. Rien
-          ne change de côté : 2D/3D reste à gauche dans tous les modes, et les
-          retours en arrière au bord droit, carte ouverte ou non. « Mesurer »
-          y a sa place en édition : la barre est aux outils de pose.
+          ne change de côté : 2D/3D reste à gauche dans tous les modes, « Mesurer »
+          au bord droit en édition (la barre est aux outils de pose), et les
+          retours en arrière juste avant : sans eux, la ligne n'a pas de trou.
         */}
         {!capturing && !carteOuverte && !afficher && (
           <View style={[styles.ligneDeVue, { bottom: ligneVue }]} pointerEvents="box-none">
@@ -6163,6 +6178,7 @@ export function ResultScreen() {
             )}
             {enEdition ? (
               <>
+                <RetoursEnArriere {...retours} />
                 {walls.length > 0 && (
                   <RondDeVerre
                     icone={SOLAIRES.cotes3d}
@@ -6174,7 +6190,6 @@ export function ResultScreen() {
                     }}
                   />
                 )}
-                <RetoursEnArriere {...retours} />
               </>
             ) : vue === '2d' ? (
               /*

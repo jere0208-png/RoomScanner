@@ -42,7 +42,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  pali: { opacity: 0.3 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   /** Une capsule de verre : ses boutons côte à côte, chacun sa cible. */
   capsule: { height: 44, flexDirection: 'row', alignItems: 'center' },
@@ -50,6 +49,11 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   demiCapsule: { width: 41, height: 44, alignItems: 'center', justifyContent: 'center' },
   /** La même, debout : à droite d'une carte de réglage. */
   capsuleDebout: { width: 44, alignItems: 'center' },
+  /** La place des deux retours, gardée même vide : rien ne bouge quand ils arrivent. */
+  retours: { width: 88, height: 44, flexDirection: 'row' },
+  retoursDebout: { width: 44, height: 88 },
+  seconde: { marginLeft: 44 },
+  secondeDebout: { marginTop: 44 },
   /*
     LE NOM SE LIT SUR UN PLAN QUI PASSE DESSOUS : zoomé, un mur noir file
     sous l'en-tête. Une ombre de la couleur du fond le détache, sans poser
