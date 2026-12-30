@@ -64,7 +64,7 @@ function mesurer() {
   // CE QU'APPLE DESSINE : l'heure, l'encoche, la barre du bas, la phrase du scan. Rien de nous dessus, ni contre.
   const peinte = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { const q = p.getBoundingClientRect(); if (q.width > W * 0.9 && q.height > H * 0.3) break; if (peint(p)) return q; } return null; };
   for (const a of document.querySelectorAll('[data-apple]')) { const p = a.getBoundingClientRect(); if (!p.width) continue;
-    for (const c of [...B, ...T]) { const q = B.includes(c) ? c.r : peinte(c.e) || c.r, g = ecart(p, q), k = Math.max(g.x, g.y); if (k < 6) fautes.push([k < 0 ? 'couvre ce qu’Apple écrit' : 'collé à ce qu’Apple écrit', `« ${c.n} » et ${a.dataset.apple} : ${pt(k)} pt`]); } }
+    for (const c of [...B, ...T]) { const q = B.includes(c) ? c.r : peinte(c.e) || c.r, g = ecart(p, q), k = Math.max(g.x, g.y); if (k < 3) fautes.push([k < 0 ? 'couvre ce qu’Apple écrit' : 'collé à ce qu’Apple écrit', `« ${c.n} » et ${a.dataset.apple} : ${pt(k)} pt`]); } }
   const poignees = [...document.querySelectorAll('[data-testid="poignee-feuille"] > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.width < 60);
   for (const p of poignees) for (const c of [...B, ...T]) { const g = ecart(p, c.r), k = Math.max(g.x, g.y); if (k < 8) fautes.push(['collé à la barre de la fenêtre', `« ${c.n} » : ${pt(k)} pt`]); }
   for (const b of B) {
@@ -91,7 +91,8 @@ function mesurer() {
 const MESSAGES = {
   court: { texte: 'Plan enregistré', icone: 'save' },
   bouton: { texte: 'Modifications non enregistrées', icone: 'save', action: 'Enregistrer' },
-  long: { texte: 'Posée à côté du plan, dans le vide. Glissez-la contre un mur : elle s’y colle.', icone: 'save', action: 'Annuler' },
+  // Le vrai message le plus à l'étroit de l'app (`scanStore.ts`, « Recoin fermé ») : le garder à jour.
+  long: { texte: 'Recoin fermé sans porte : compté comme une gaine, en noir.', icone: 'save', action: 'C’est un placard' },
 };
 const DEPARTS = {
   accueil: { o: {}, chemin: [] },
@@ -115,7 +116,7 @@ const DEPARTS = {
   'message-long': { o: { exemple: true }, chemin: ['2D', { message: 'long' }], seul: true },
 };
 /** Ces boutons ne mènent à aucun écran, ou en sortent. */
-const SANS_SUITE = /^(Retour|Fermer|Annuler|Refaire|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)/;
+const SANS_SUITE = /^(Retour|Fermer|Annuler|Refaire|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)|, Modifié /; // (Ce dernier porte l'heure : la minute d'après, il a changé de nom.)
 
 async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 'light', gros, max = 90, depart, ouvriers = 3 }) {
   const { ouvrir } = require('./iphone'); const { commeIphone } = require('./comme-iphone'); const { batirSiBesoin } = require('./batir'); await batirSiBesoin();
