@@ -400,3 +400,7 @@ iPhone simulé, 30/12 à 19 h 32 : l'ombre de la 3D tient dessus, tournée, incl
 (le bouton se nomme « Aller dans : … ») : corrigé, carrelage encore à juger. À regarder : fines lignes verticales en pointillé sur des murs, au banc seulement jusqu'ici ; l'arrivée dans une
 pièce regarde la porte, pas la pièce (question « départ de la visite » en attente du patron).
 Une planche à 200 % montrée sans légende a fait croire au patron que tout était cassé : toute planche porte la taille d'écran, la taille du texte et le thème.
+
+Demande du patron, 30/12 au soir : « Tu n'as pas pensé à tout : les plinthes […] Mets un agent sur tout l'équipement normal d'un appartement/maison. Ajoute des meubles aussi dans ce sens pour combler un max de demandes. »
+Livraison 3, partie de la livraison 2 : `tour7/logement` (plinthes d'abord, puis inventaire `logement.md` et autres absences du bâti ; pousse `tour/logement`) et `tour7/mobilier` (50 à 70 articles de catalogue ; pousse `tour/mobilier`).
+Livraison 2 remise sur la livraison 1 : les portes coulissantes et le meneau se dessinent sur la feuille du plan (`mTraits`), la croix du mur garde sa touche en gelée. Suite complète à relancer.

@@ -24,7 +24,7 @@ Le crédit s'épuise, le conteneur disparaît : on repart de ce qui est écrit, 
 
 Cinq superviseurs, un par domaine : `superviseur-design`, `superviseur-fonction`, `superviseur-comprehension`, `superviseur-fluidite`, `superviseur-modernite`. Chacun a ses spécialistes (tableau de `docs/qualite/equipe.md`) et rend un verdict : **ACCEPTÉ** ou **REFUSÉ**. Un REFUSÉ bloque la livraison, sans discussion : on corrige, et le même superviseur rejuge. `contradicteur` vérifie les constats, `correcteur` corrige, `intendant` contrôle l'équipe entière. Un agent n'en lance pas d'autres : c'est l'orchestrateur (toi) qui lance, transmet et relance. Tous lisent `docs/qualite/regles-des-agents.md` et `docs/qualite/lecons.md`. Si le type d'agent n'est pas proposé, lancer un agent général et lui faire lire la fiche.
 
-`specialiste-plan-2d` et `specialiste-lidar` sont PERMANENTS (demande du patron, 30/12/2026) : un passage chacun à chaque tour, dans leur copie, en reprenant leurs « trois améliorations suivantes » du carnet.
+`specialiste-plan-2d`, `specialiste-lidar` et `specialiste-logement` (ce qui MANQUE dans un vrai logement) sont PERMANENTS (demandes du patron, 30/12/2026) : un passage chacun à chaque tour, dans leur copie, en reprenant leurs « trois améliorations suivantes » du carnet.
 
 Deux agents à la fois au plus ; quatre seulement si le patron est là et le demande.
 

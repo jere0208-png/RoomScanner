@@ -19,3 +19,5 @@
    Contrôle : l'échec se cite dans le message du commit ; `controle-gestes.js` refuse un geste sans effet.
 8. **Ce qui passe vite n'a pas été regardé.** On a cru : « tous les écrans sont photographiés » ; le message de trois secondes, jamais. Penser : messages, attentes, vides, erreurs, première fois : ce qu'aucun bouton n'ouvre se provoque.
    Contrôle : départs `message-court`, `message-bouton`, `message-long` de `controle-design.js`.
+9. **Ce qui manque ne se voit pas.** On a cru : « tout ce qui est à l'écran est juste, donc la pièce est juste » ; il n'y avait de plinthe nulle part, et vingt agents ont regardé ces murs. Penser : fermer l'app, énumérer le vrai du sol au plafond, puis rouvrir et cocher. Vaut aussi pour un écran, un document, un geste : qu'attendrait-on ici qui n'y est pas ?
+   Contrôle : l'inventaire `docs/qualite/logement.md`, tenu par `specialiste-logement`.
