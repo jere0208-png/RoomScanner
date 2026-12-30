@@ -18,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import { niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
+import { lireLeGeste } from '../src/geometry/traceMurs';
 import { mursConfondus } from '../src/geometry/apresLeGeste';
 
 const st = () => useScanStore.getState();
@@ -465,5 +466,32 @@ describe('ce que le juge de la stabilité a trouvé', () => {
     const murs = geometrie();
     st().addWallBetween({ x: 5, z: 1 }, { x: 5, z: 1.6 });
     expect(geometrie()).toBe(murs);
+  });
+
+  it('une prise posée pile où l’on coupe son mur reste sur ce mur', () => {
+    maison();
+    useScanStore.setState({ fixtures: [{ id: 'p', wallId: 'e', side: 1, along: 2, height: 0.25, kind: 'prise' }] as never });
+    const e = st().walls.find((w) => w.id === 'e')!;
+    const L = Math.hypot(e.b.x - e.a.x, e.b.z - e.a.z);
+    const u = { x: (e.b.x - e.a.x) / L, z: (e.b.z - e.a.z) / L };
+    const y = e.a.z + u.z * 2;
+    st().poserLeTrace([{ x: e.a.x, z: y }, { x: e.a.x + 3, z: y }, { x: e.a.x + 3, z: y + u.z * 2 }, { x: e.a.x, z: y + u.z * 2 }], { ferme: true, accroche: true });
+    const w = st().walls.find((m) => m.id === st().fixtures[0].wallId)!;
+    expect(Math.abs(w.b.x - w.a.x)).toBeLessThan(1e-6);
+  });
+
+  it('au doigt, la cloison de deux pièces réunies se retrace d’un bout à l’autre, pas à moitié', () => {
+    maison();
+    st().mergeRooms('room-1', 'room-2');
+    const c = st().walls.find((w) => w.nonSeparateur)!;
+    const milieu = { x: (c.a.x + c.b.x) / 2, z: (c.a.z + c.b.z) / 2 };
+    const geste = (de: Pt, a: Pt) =>
+      lireLeGeste({ pose: de, doigt: a, tire: true, coins: [], walls: st().walls, parMetre: 55, aimant: true, cadre: 0 });
+    expect(geste(c.a, milieu).rien).toBe(true);
+    const lu = geste(c.a, c.b);
+    expect(lu.rien).toBe(false);
+    st().poserLeTrace([lu.origine!, lu.visee.p], { ferme: false, accroche: true });
+    expect(st().walls.some((w) => w.nonSeparateur)).toBe(false);
+    expect(roomParts(st().walls, st().rooms)).toHaveLength(2);
   });
 });

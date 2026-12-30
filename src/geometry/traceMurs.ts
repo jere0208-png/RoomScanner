@@ -527,10 +527,16 @@ export function lireLeGeste(g: {
   const memeCoin = dist(origine, visee.p) < MEME_COIN_PX / g.parMetre;
   // Un angle nul : le trait repasse sur le mur qui l'amène.
   const surSesPas = visee.accroche !== 'premier' && visee.angle !== null && visee.angle < 3;
-  // D'un point à l'autre du même mur : il est déjà là.
+  // D'un point à l'autre du même mur : il est déjà là. Sauf la cloison de deux
+  // pièces réunies, retracée d'un bout à l'autre : elle les sépare de nouveau.
   const dejaLa =
     visee.accroche !== 'premier' &&
-    murs.some((w) => w.type === 'wall' && [origine, visee.p].every((q) => pointOnSeg(q, w.a, w.b).dist < 0.02));
+    murs.some(
+      (w) =>
+        w.type === 'wall' &&
+        [origine, visee.p].every((q) => pointOnSeg(q, w.a, w.b).dist < 0.02) &&
+        !(w.nonSeparateur && [w.a, w.b].every((q) => pointOnSeg(q, origine, visee.p).dist < 0.05)),
+    );
   return { depart, origine, visee, ...(repere ? { repere } : {}), rien: memeCoin || surSesPas || dejaLa };
 }
 

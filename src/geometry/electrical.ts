@@ -1008,10 +1008,16 @@ export function reprojectFixtures(
 
     let cible = newWalls[0];
     let best = Infinity;
+    let droit = 0;
     for (const v of newWalls) {
       const d = pointOnSeg(p, v.a, v.b).dist;
-      if (d < best) {
-        best = d;
+      if (d > best + 1e-6) continue;
+      // Posé pile où l'on coupe son mur, l'appareil touche aussi la cloison
+      // qui en part : il reste sur le morceau qui prolonge le sien.
+      const align = Math.abs((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) / (segLength(v) || 1);
+      if (d < best - 1e-6 || align > droit + 1e-6) {
+        best = Math.min(best, d);
+        droit = align;
         cible = v;
       }
     }
