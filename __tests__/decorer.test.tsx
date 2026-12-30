@@ -111,7 +111,9 @@ describe('décorer sans se battre avec l’écran', () => {
     const t = monter();
     const vue = t.root.findAllByType(Iso3DView)[0];
     expect(vue.props.cutaway).toBe(true);
-    expect(vue.props.value.zoom).toBeGreaterThan(1.2);
+    // Serrée, sans que le coin avant sorte de l'image quand la pièce tourne en perspective.
+    expect(vue.props.value.zoom).toBeGreaterThan(1.1);
+    expect(vue.props.value.zoom).toBeLessThan(1.2);
     act(() => t.unmount());
   });
 
