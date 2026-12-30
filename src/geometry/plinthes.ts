@@ -28,25 +28,29 @@ const CHAMBRANLE = 0.04;
 /** Plus court, un bout de plinthe est une miette. */
 const MIETTE = 0.02;
 
-export interface EntreesDesPlinthes {
+/** Le bâti tel que la scène le dessine. */
+export interface Batis {
   walls: WallSeg[];
   quads: Map<string, WallQuad>;
   holes: Map<string, WallHole[]>;
   /** Les cœurs de jonction, maçonnés eux aussi (voir `jonctionsDeMurs`). */
   jonctions: Pt[][];
+  /** L'abscisse du trait d'un mur, reportée d'équerre sur un de ses nus. */
+  auNu: (axe: { a: Pt; b: Pt }, A: Pt, B: Pt, t: number) => Pt;
+}
+
+export interface EntreesDesPlinthes extends Batis {
   /** Les pièces qui en ont une, leur contour, et sa teinte. */
   pieces: { roomId: string; contour: Pt[]; teinte: string }[];
   /** Ce qui se pose contre le mur jusqu'au sol, et prend la place de la plinthe. */
   encastres: Pt[][];
-  /** L'abscisse du trait d'un mur, reportée d'équerre sur un de ses nus. */
-  auNu: (axe: { a: Pt; b: Pt }, A: Pt, B: Pt, t: number) => Pt;
   /** Une ouverture qu'on traverse sans porte : la plinthe tourne dans son tableau. */
   traversante: (o: WallSeg) => boolean;
   /** Une porte à chambranle : la plinthe s'arrête contre lui. */
   chambranle: (o: WallSeg) => boolean;
 }
 
-type Intervalle = [number, number];
+export type Intervalle = [number, number];
 interface Bande {
   p: Pt;
   q: Pt;
@@ -57,12 +61,12 @@ interface Bande {
   teinte: string;
 }
 
-const long = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.z - a.z);
-const entre = (p: Pt, q: Pt, t: number): Pt => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t });
-const avance = (p: Pt, n: Pt, d: number): Pt => ({ x: p.x + n.x * d, z: p.z + n.z * d });
+export const long = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.z - a.z);
+export const entre = (p: Pt, q: Pt, t: number): Pt => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t });
+export const avance = (p: Pt, n: Pt, d: number): Pt => ({ x: p.x + n.x * d, z: p.z + n.z * d });
 
 /** Les parts de `p`→`q` qui tombent dans un contour, quel qu'il soit. */
-function dedans(p: Pt, q: Pt, poly: Pt[]): Intervalle[] {
+export function dedans(p: Pt, q: Pt, poly: Pt[]): Intervalle[] {
   const dx = q.x - p.x;
   const dz = q.z - p.z;
   const ts = [0, 1];
@@ -97,7 +101,7 @@ function dedans(p: Pt, q: Pt, poly: Pt[]): Intervalle[] {
 }
 
 /** Des parts, moins une autre. */
-const sans = (parts: Intervalle[], [a, b]: Intervalle): Intervalle[] =>
+export const sans = (parts: Intervalle[], [a, b]: Intervalle): Intervalle[] =>
   b <= a ? parts : parts.flatMap(([x, y]): Intervalle[] => [[x, Math.min(y, a)], [Math.max(x, b), y]]).filter(([x, y]) => y - x > 1e-9);
 
 /** Le point commun de deux droites, `null` si elles sont parallèles. */
@@ -108,7 +112,19 @@ function croisement(a: Pt, da: Pt, b: Pt, db: Pt): Pt | null {
   return { x: a.x + da.x * t, z: a.z + da.z * t };
 }
 
-function bandes(o: EntreesDesPlinthes): Bande[] {
+/** Une face de maçonnerie, de `p` à `q`, la pièce à sa gauche (voir `outwardOf`), et ce qui en reste à l'air libre. */
+export interface Nu {
+  wallId: string;
+  p: Pt;
+  q: Pt;
+  /** Vers la pièce. */
+  n: Pt;
+  L: number;
+  libre: Intervalle[];
+}
+
+/** Lit une face de mur, sans ce qu'un autre mur en recouvre. */
+export function lecteurDesNus(o: Batis): (wallId: string, p: Pt, q: Pt) => Nu | null {
   const corps = o.walls
     .filter((w) => w.type === 'wall')
     .flatMap((w) => {
@@ -116,20 +132,37 @@ function bandes(o: EntreesDesPlinthes): Bande[] {
       return q ? [{ id: w.id, poly: [q.a1, q.b1, q.b2, q.a2] }] : [];
     });
   corps.push(...o.jonctions.map((poly) => ({ id: '', poly })));
-  const out: Bande[] = [];
-  /** Une face de maçonnerie, de `p` à `q`, la pièce à sa gauche (voir `outwardOf`). */
-  const face = (wallId: string, p: Pt, q: Pt, trous: Intervalle[]) => {
+  return (wallId, p, q) => {
     const L = long(p, q);
-    if (L < 1e-3) return;
+    if (L < 1e-3) return null;
     const n = { x: -(q.z - p.z) / L, z: (q.x - p.x) / L };
     let libre: Intervalle[] = [[0, 1]];
-    for (const t of trous) libre = sans(libre, t);
-    const devant = (d: number) => [avance(p, n, d), avance(q, n, d)] as const;
-    const auRas = devant(0.003);
     for (const c of corps) {
       if (c.id === wallId || libre.length === 0) continue;
-      for (const t of dedans(auRas[0], auRas[1], c.poly)) libre = sans(libre, t);
+      for (const t of dedans(avance(p, n, 0.003), avance(q, n, 0.003), c.poly)) libre = sans(libre, t);
     }
+    return { wallId, p, q, n, L, libre };
+  };
+}
+
+/** La part d'une face que prend une baie, élargie de `marge` mètres de chaque côté. */
+export function largeurDeLaBaie(o: Batis, w: WallSeg, A: Pt, B: Pt, h: WallHole, marge = 0): Intervalle {
+  const m = marge / (long(w.a, w.b) || 1);
+  const l = long(A, B) || 1;
+  const [t0, t1] = [h.t0 - m, h.t1 + m].map((t) => long(A, o.auNu(w, A, B, Math.max(0, Math.min(1, t)))) / l);
+  return [Math.min(t0, t1), Math.max(t0, t1)];
+}
+
+function bandes(o: EntreesDesPlinthes): Bande[] {
+  const lire = lecteurDesNus(o);
+  const out: Bande[] = [];
+  const face = (wallId: string, p: Pt, q: Pt, trous: Intervalle[]) => {
+    const nu = lire(wallId, p, q);
+    if (!nu) return;
+    const { n, L } = nu;
+    let libre = nu.libre;
+    for (const t of trous) libre = sans(libre, t);
+    const devant = (d: number) => [avance(p, n, d), avance(q, n, d)] as const;
     const contreLui = devant(0.03);
     for (const c of o.encastres) for (const t of dedans(contreLui[0], contreLui[1], c)) libre = sans(libre, t);
     // Deux murs confondus, relevés chacun par sa pièce : une seule plinthe.
@@ -158,14 +191,7 @@ function bandes(o: EntreesDesPlinthes): Bande[] {
     if (w.type !== 'wall' || !q || w.height < PLINTHE_H * 2) continue;
     // Ce qui s'ouvre au pied : une porte, un passage, une baie au sol. Sous une fenêtre, elle passe.
     const auSol = (o.holes.get(w.id) ?? []).filter((h) => h.y0 < PLINTHE_H + 0.02);
-    const L = long(w.a, w.b) || 1;
-    const trous = (A: Pt, B: Pt): Intervalle[] =>
-      auSol.map((h) => {
-        const marge = o.chambranle(h.seg) ? CHAMBRANLE / L : 0;
-        const l = long(A, B) || 1;
-        const [t0, t1] = [h.t0 - marge, h.t1 + marge].map((t) => long(A, o.auNu(w, A, B, Math.max(0, Math.min(1, t)))) / l);
-        return [Math.min(t0, t1), Math.max(t0, t1)];
-      });
+    const trous = (A: Pt, B: Pt) => auSol.map((h) => largeurDeLaBaie(o, w, A, B, h, o.chambranle(h.seg) ? CHAMBRANLE : 0));
     face(w.id, q.a1, q.b1, trous(q.a1, q.b1));
     face(w.id, q.b2, q.a2, trous(q.b2, q.a2));
     face(w.id, q.a2, q.a1, []);

@@ -1,0 +1,67 @@
+/**
+ * LE SOL SOUS LES PORTES, ET CELUI DES ANNEXES — inventaire du logement
+ * (30/12/2026). Chaque porte intérieure posait une dalle beige de deux
+ * centimètres entre deux parquets ; un garage et un balcon avaient du parquet.
+ */
+import { buildScene } from '../src/geometry/scene3d';
+import type { WallSeg } from '../src/geometry/floorplan';
+import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../src/ui/maquette';
+
+const mur = (id: string, ax: number, az: number, bx: number, bz: number) =>
+  ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25, deuxFaces: true }) as WallSeg;
+const porte = (ax: number, az: number, bx: number, bz: number) =>
+  ({ id: `p${ax}-${az}`, type: 'door', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.04, yCenter: 1.02 }) as WallSeg;
+// Deux pièces, l'une à gauche, l'autre à droite, plus longues en z qu'en x.
+const MURS = [
+  mur('n1', 0, 0, 3, 0), mur('n2', 3, 0, 6, 0), mur('e', 6, 0, 6, 4), mur('s2', 6, 4, 3, 4), mur('s1', 3, 4, 0, 4), mur('o', 0, 4, 0, 0),
+  mur('r', 3, 0, 3, 4),
+];
+const pieces = (a: string, b: string) => [
+  { id: 'a', name: a, wallIds: ['n1', 'r', 's1', 'o'] },
+  { id: 'b', name: b, wallIds: ['n2', 'e', 's2', 'r'] },
+];
+const scene = (a: string, b: string, baies: WallSeg[], avec = true) => {
+  const rooms = pieces(a, b);
+  return buildScene(MURS, baies, [], {
+    palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms),
+    ...(avec ? { plinthes: plinthesDesPieces(rooms) } : {}),
+  });
+};
+const INTERIEURE = porte(3, 1, 3, 1.83);
+/** Ce qui est posé dans l'épaisseur de la cloison, au droit de la porte, entre le sol et trois centimètres. */
+const dansLaPorte = (s: ReturnType<typeof scene>) =>
+  s.faces.filter((f) => f.fill && f.pts.length >= 3 && f.pts.every((p) => p.y < 0.03 && Math.abs(p.x - 3) < 0.2 && p.z > 0.9 && p.z < 1.95));
+
+it('prolonge le parquet d’une pièce à l’autre, sans dalle ni barre', () => {
+  const f = dansLaPorte(scene('Séjour', 'Chambre', [INTERIEURE]));
+  expect(f).toHaveLength(2);
+  expect(f.every((x) => x.isFloor && x.matiere === 'parquet')).toBe(true);
+  // Du nu au nu, sans trou au milieu.
+  const xs = f.flatMap((x) => x.pts.map((p) => p.x));
+  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.05);
+  expect(f.every((x) => x.pts.some((p) => Math.abs(p.x - 3) < 1e-6))).toBe(true);
+});
+
+it('pose une barre de seuil là où parquet et carrelage se rencontrent', () => {
+  const f = dansLaPorte(scene('Séjour', 'Cuisine', [INTERIEURE]));
+  expect(new Set(f.filter((x) => x.isFloor).map((x) => x.matiere))).toEqual(new Set(['parquet', 'carrelage']));
+  const barre = f.filter((x) => !x.isFloor);
+  expect(barre).toHaveLength(2);
+  expect(Math.max(...barre.flatMap((x) => x.pts.map((p) => p.y)))).toBeLessThan(0.01);
+});
+
+it('garde le seuil de la porte d’entrée, et celui du canevas', () => {
+  const dehors = [porte(0, 1, 0, 1.83)];
+  const bloc = (s: ReturnType<typeof scene>, x: number) =>
+    s.faces.filter((f) => f.fill && f.pts.length >= 3 && Math.max(...f.pts.map((p) => p.y)) > 0.019 && f.pts.every((p) => p.y < 0.021 && Math.abs(p.x - x) < 0.2));
+  expect(bloc(scene('Séjour', 'Chambre', dehors), 0).length).toBeGreaterThan(0);
+  expect(bloc(scene('Séjour', 'Chambre', [INTERIEURE], false), 3).length).toBeGreaterThan(0);
+  expect(bloc(scene('Séjour', 'Chambre', [INTERIEURE]), 3)).toHaveLength(0);
+});
+
+it('ne met de parquet ni au garage, ni dehors, ni à la buanderie', () => {
+  const sol = (name: string) => matieresDesSols([{ id: 'x', name }]).x;
+  expect(['Garage', 'Cave', 'Atelier'].map(sol)).toEqual([undefined, undefined, undefined]);
+  expect(['Balcon', 'Terrasse', 'Buanderie', 'Cellier'].map(sol)).toEqual(Array(4).fill('carrelage'));
+  expect(['Séjour', 'Chambre', 'Bureau (ancien garage)', 'Chambre côté jardin', 'Entrée', 'Pièce 3'].map(sol)).toEqual(Array(6).fill('parquet'));
+});

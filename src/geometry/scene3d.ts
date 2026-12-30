@@ -9,6 +9,8 @@ import { facadesEpaisses } from './poche';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
 import { facesDesPlinthes } from './plinthes';
+import { facesDesRevetements, type MeubleRevetu } from './revetements';
+import { pasDePorte, type SolDePiece } from './seuils';
 import type { PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
 import type { FloorData, ObjectData, SurfaceTexture } from 'react-native-room-scan';
@@ -2112,6 +2114,8 @@ export function buildScene(
   // entièrement contenues dans SON contour.
   /** Les pièces carrelées : leur plinthe est du même carrelage. */
   const carreles = new Set<string>();
+  /** Ce que chaque sol prolonge sous une porte (voir `seuils`). */
+  const solsDesPieces: SolDePiece[] = [];
   const rooms: SceneRoom[] = parts.map((part) => {
     const floor = opts.floors?.[part.roomId] ?? null;
     /*
@@ -2146,6 +2150,10 @@ export function buildScene(
         pal.floor;
     if (matiere === 'carrelage') carreles.add(part.roomId);
     const surface = part.surface;
+    if (surface && surface.pts.length >= 3) {
+      const etendue = (k: 'x' | 'z') => Math.max(...surface.pts.map((p) => p[k])) - Math.min(...surface.pts.map((p) => p[k]));
+      solsDesPieces.push({ roomId: part.roomId, contour: surface.pts, teinte: floorFill, matiere, sens: etendue('x') >= etendue('z') ? 'x' : 'z' });
+    }
     if (surface && opts.plafonds) {
       /*
         Le plafond suit le contour de la pièce, à SA hauteur — une
@@ -3040,6 +3048,22 @@ export function buildScene(
         distingue d'une baie : son SEUIL.
       */
       if (porte || estTraversante(hole.seg)) {
+        // Entre deux pièces, la carte graphique prolonge leurs sols jusqu'à la barre (voir `seuils`).
+        const bornes = perce.get(hole) ?? hole;
+        const pas =
+          opts.plinthes && (opts.showSol ?? opts.showSurfaces) && hole.y0 < 0.02 && bornes.t1 - bornes.t0 > 1e-3
+            ? pasDePorte(
+                {
+                  a1: auNu(w, q.a1, q.b1, bornes.t0),
+                  b1: auNu(w, q.a1, q.b1, bornes.t1),
+                  b2: auNu(w, q.a2, q.b2, bornes.t1),
+                  a2: auNu(w, q.a2, q.b2, bornes.t0),
+                },
+                solsDesPieces,
+                mixHex(pal.plinthe ?? pal.wall, '#8F9396', 0.55),
+              )
+            : null;
+        if (pas) faces.push(...pas);
         /*
           LE SEUIL — ce qui distingue une porte d'un trou dans un mur.
 
@@ -3064,7 +3088,7 @@ export function buildScene(
           // Le vantail en volume se pose après les meubles : voir `portesAPoser`.
           portesAPoser.push({ seg: hole.seg, w, ...(perce.get(hole) ?? hole), y0: hole.y0, y1: hole.y1 });
           const teinte = opts.colorOpenings ? pal.door : pal.opening;
-          pushWallBlock(q, hole.t0, hole.t1, hole.y0, hole.y0 + 0.02, {
+          if (!pas) pushWallBlock(q, hole.t0, hole.t1, hole.y0, hole.y0 + 0.02, {
             axe: w,
             fill: teinte,
             top: mixHex(teinte, '#FFFFFF', 0.25),
@@ -4512,19 +4536,22 @@ export function buildScene(
     meubles tels qu'ils viennent d'être posés (voir `plinthes`).
   */
   if (opts.plinthes) {
+    const bati = { walls, quads, holes, jonctions, auNu };
+    // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
+    const revetus = poses.flatMap((m) => {
+      const genre = estEncastre(m) ? genreRevetu(m) : null;
+      return genre ? [{ emprise: empriseAuSol(m), genre, haut: m.yb + m.height }] : [];
+    });
     faces.push(
+      ...facesDesRevetements({ ...bati, meubles: revetus, teinte: mixHex(pal.floor, '#E3E6E4', 0.8) }),
       ...facesDesPlinthes({
-        walls,
-        quads,
-        holes,
-        jonctions,
+        ...bati,
         pieces: rooms.flatMap(({ roomId, surface, floorFill }) =>
           opts.plinthes?.[roomId] && surface && surface.pts.length >= 3
             ? [{ roomId, contour: surface.pts, teinte: carreles.has(roomId) ? floorFill : pal.plinthe ?? pal.wallInside ?? pal.wall }]
             : [],
         ),
         encastres: poses.filter(estEncastre).map(empriseAuSol),
-        auNu,
         traversante: (s) => s.type !== 'door' && estTraversante(s),
         chambranle: (s) => s.type === 'door' && !s.garage && !s.placard,
       }),
@@ -4543,6 +4570,15 @@ const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i
 const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|ilot|evier|colonnefour)/i;
 const estEncastre = (m: PoseDeMeuble): boolean =>
   m.yb < 0.05 && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+
+/** Ce qu'un élément appelle sur son mur : de la faïence, ou une crédence (voir `revetements`). */
+const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
+  const modele = m.modele ?? '';
+  if (/bathtub|shower/i.test(m.category)) return 'eau';
+  if (/^colonnefour/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
+  if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
+  return /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+};
 
 /** Les quatre coins d'un meuble posé, vus de dessus. */
 const empriseAuSol = (m: PoseDeMeuble): Pt[] => {

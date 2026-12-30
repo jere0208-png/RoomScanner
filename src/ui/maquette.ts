@@ -157,6 +157,9 @@ export const AMBRE_MEUBLE = '#EFC978';
  */
 export const MEUBLE_MOELLEUX = /bed|sofa|couch|armchair|chair|stool/i;
 
+const SOL_BRUT = /garage|cave|sous-sol|local|chaufferie|parking|stationnement|\bbox\b|atelier|remise|\babri\b|jardin/i;
+const SOL_CARRELE = /buanderie|lingerie|laverie|cellier|arri[èe]re.?cuisine|balcon|terrasse|loggia|v[ée]randa|patio|\bcour\b/i;
+
 /**
  * LA MATIÈRE DU SOL, D'APRÈS L'USAGE DE LA PIÈCE — relevé du patron :
  * « revoir aussi le sol et murs pour un réalisme profond ». Carrelage dans
@@ -164,16 +167,24 @@ export const MEUBLE_MOELLEUX = /bed|sofa|couch|armchair|chair|stool/i;
  * logements français, et celle qu'on lit d'un coup d'œil sur la maquette.
  * L'usage vient du NOM de la pièce — la même lecture que le contrôle
  * NF C 15-100, pour que la maquette et la norme parlent du même logement.
+ *
+ * NI PARQUET AU GARAGE, NI PARQUET AU BALCON : une dalle nue dans le garage,
+ * la cave et les annexes ; du carrelage à la buanderie, au cellier et dehors.
  */
 export function matieresDesSols(
   pieces: { id: string; name?: string | null; kind?: string | null }[],
-): Record<string, 'parquet' | 'carrelage'> {
-  const out: Record<string, 'parquet' | 'carrelage'> = {};
+): Record<string, 'parquet' | 'carrelage' | undefined> {
+  const out: Record<string, 'parquet' | 'carrelage' | undefined> = {};
   for (const p of pieces) {
-    const usage = roomUse(p.name ?? '', p.kind as never);
+    const nom = p.name ?? '';
+    const usage = roomUse(nom, p.kind as never);
+    // « Bureau (ancien garage) » est un bureau : l'usage reconnu passe devant.
+    const annexe = usage === 'autre' || usage === 'exterieur';
     out[p.id] =
-      usage === 'cuisine' || usage === 'sdb' || usage === 'wc'
+      usage === 'cuisine' || usage === 'sdb' || usage === 'wc' || (annexe && SOL_CARRELE.test(nom))
         ? 'carrelage'
+        : annexe && SOL_BRUT.test(nom)
+        ? undefined
         : 'parquet';
   }
   return out;
