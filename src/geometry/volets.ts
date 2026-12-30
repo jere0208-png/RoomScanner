@@ -206,6 +206,26 @@ export function traitsDuVolet(p: PoseDeVolet): TraitDeVolet[] {
   });
 }
 
+/** Du nu de la façade au dehors d'un battant rabattu, plié en deux compris. */
+const SAILLIE_DES_BATTANTS = 0.01 + 2 * EP;
+
+/**
+ * CE QUE LES COTES ÉVITENT. Des battants rabattus : les cotes de façade se
+ * comptent alors depuis le volet, toutes, pour rester alignées. Et les vantaux
+ * restés d'équerre, qu'une cote contourne comme un meuble.
+ */
+export function voletsDesCotes(poses: readonly PoseDeVolet[]): { recul: number; equerre: Pt[][] } {
+  let recul = 0;
+  const equerre: Pt[][] = [];
+  for (const p of poses) {
+    p.vantaux.forEach((v, i) => {
+      if (v.u === p.n) equerre.push(traitsDuVolet(p)[i].pts);
+      else recul = SAILLIE_DES_BATTANTS;
+    });
+  }
+  return { recul, equerre };
+}
+
 /** Une pièce du volet, dans le repère de son vantail (ou de sa baie) : x le long, y debout, z vers le dehors. */
 export interface PieceDeVolet {
   origine: Pt;

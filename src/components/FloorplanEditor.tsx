@@ -78,7 +78,7 @@ import {
   murPorteurDe,
 } from '../geometry/floorplan';
 import type { TraceGaine } from '../geometry/routing';
-import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
+import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { bat, ficheDe, modeleDe, traitsCoulissants } from '../geometry/modelesOuvertures';
@@ -2515,7 +2515,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     () => pocheDesMurs(mursPoses, openings, rooms),
     [mursPoses, openings, rooms],
   );
-  const volets = useMemo(() => new Map(posesDesVolets(mursPoses, openings, rooms).map((p) => [p.id, traitsDuVolet(p)])), [mursPoses, openings, rooms]);
+  const [volets, voletsACoter] = useMemo(() => {
+    const poses = posesDesVolets(mursPoses, openings, rooms);
+    return [new Map(poses.map((p) => [p.id, traitsDuVolet(p)])), voletsDesCotes(poses)] as const;
+  }, [mursPoses, openings, rooms]);
   const baieDuPoche = useMemo(() => new Map(poche.baies.map((b) => [b.id, b])), [poche]);
   /*
     LA NATURE DES MURS, PAR-DESSUS LE POCHÉ — relevé du patron, plan
@@ -3492,7 +3495,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       /** Du trait à la face du côté `sens` (écran), en pixels. */
       const face = (sens: { x: number; y: number }) => {
         const s = sens.x * perpS.x + sens.y * perpS.y >= 0 ? 1 : -1;
-        return ((s > 0 ? demi.plus : demi.moins) + (ext === s ? SUREPAISSEUR_FACADE : 0)) * mCotes.scale;
+        return ((s > 0 ? demi.plus : demi.moins) + (ext === s ? SUREPAISSEUR_FACADE + voletsACoter.recul : 0)) * mCotes.scale;
       };
       /*
         LES PLACES, DE LA MEILLEURE À LA MOINS BONNE : contre le mur et
@@ -3613,7 +3616,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       Il rend maintenant ses CANDIDATS. Voir `cotesArbitrees`.
     */
     return { murs, runs, items };
-  }, [walls, mCotes, milieux, layout.w, showMeasures, detail, dehorsDesMurs, facesPlan, parts, runsAuNu, editable, rooms.length]);
+  }, [walls, mCotes, milieux, layout.w, showMeasures, detail, dehorsDesMurs, facesPlan, parts, runsAuNu, editable, rooms.length, voletsACoter]);
 
   /*
     LES DEUX COTES TOTALES — images de référence du patron : la largeur et la
@@ -3759,6 +3762,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     for (const coins of battantsDuPlan(openings, partOf)) {
       encombrants.push(boiteDePoints(coins.map((p) => mCotes.toPx(p))));
     }
+    for (const pts of voletsACoter.equerre) encombrants.push(boiteDePoints(pts.map((p) => mCotes.toPx(p))));
     encombrants.push(...pastillesSurCotes);
     for (const t of cotesTotales) encombrants.push(boiteDePoints([t.a, t.b]));
     // Trois points de jeu : deux plaques ne se touchent pas (captures du simulateur).
@@ -3796,6 +3800,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     objects,
     openings,
     baieDuPoche,
+    voletsACoter,
     facesPlan,
     ceiling,
     showCeiling,

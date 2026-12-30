@@ -1925,26 +1925,27 @@ export function ResultScreen() {
       action: { label: 'Tout le balcon', faire: () => apres.setBordsDuBalcon(autres.map((w) => w.id), true) },
     });
   };
-  /** Les fenêtres de son étage qui peuvent avoir un volet : elles donnent dehors. */
-  const fenetresQuiEnPrennent = (o: WallSeg) => {
+  /** Les fenêtres d'un étage qui peuvent avoir un volet : elles donnent dehors. */
+  const fenetresQuiEnPrennent = (niveau: number) => {
     const st = useScanStore.getState();
-    const ici = <T extends { niveau?: number }>(l: T[]) => l.filter((x) => niveauDe(x) === niveauDe(o));
+    const ici = <T extends { niveau?: number }>(l: T[]) => l.filter((x) => niveauDe(x) === niveau);
     return fenetresAVolet(ici(st.walls), ici(st.openings), st.rooms);
   };
-  /** Un appui : aucun, roulant, battants. L'astuce le dit, et l'étend à toute la façade. */
+  /** Un appui : aucun, roulant, battants. L'astuce le dit, et l'étend à tout le logement. */
   const changerLeVolet = (o: WallSeg) => {
     const st = useScanStore.getState();
     const solDe = (x: WallSeg) => murPorteurDe(x, st.walls.filter((w) => niveauDe(w) === niveauDe(x))).sol;
     const genre = voletSuivant(o, solDe(o));
     st.setVolet([o.id], genre);
     haptic('leger');
-    const autres = fenetresQuiEnPrennent(o).filter((x) => x.id !== o.id && voletDe(x, solDe(x)) !== genre && (!genre || voletsPossibles(x, solDe(x)).includes(genre)));
+    const etages = [...new Set(st.walls.map(niveauDe))];
+    const autres = etages.flatMap(fenetresQuiEnPrennent).filter((x) => x.id !== o.id && voletDe(x, solDe(x)) !== genre && (!genre || voletsPossibles(x, solDe(x)).includes(genre)));
     const nom = genre ? NOM_DU_VOLET[genre] : 'sans volet';
     astuce(`${nom[0].toUpperCase()}${nom.slice(1)}`, {
       icone: 'volets',
       // Le choix suivant remplace la phrase, et son bouton avec elle.
       famille: 'volet',
-      ...(autres.length > 0 ? { action: { label: 'Toutes les fenêtres', faire: () => st.setVolet(autres.map((x) => x.id), genre) } } : {}),
+      ...(autres.length > 0 ? { action: { label: 'Partout', faire: () => st.setVolet(autres.map((x) => x.id), genre) } } : {}),
     });
   };
   const percerLeMur = (wallId: string, ici?: [number, number]) => {
@@ -4047,7 +4048,7 @@ export function ResultScreen() {
       const poses = bordsDuBalcon(plan, targetRoom.id).filter((w) => estGardeCorps(w) && w.natureDevinee);
       if (poses.length > 0) {
         astuce('Garde-corps posé.', {
-          action: { label: 'Garder les murs', faire: () => plan.setBordsDuBalcon(poses.map((w) => w.id), false) },
+          action: { label: 'Garder le mur', faire: () => plan.setBordsDuBalcon(poses.map((w) => w.id), false) },
         });
       }
     } else {
@@ -7655,7 +7656,7 @@ export function ResultScreen() {
                     },
                   ]
                 : []),
-              ...(fenetresQuiEnPrennent(selectedOpening).some((o) => o.id === selectedOpening.id)
+              ...(fenetresQuiEnPrennent(niveauDe(selectedOpening)).some((o) => o.id === selectedOpening.id)
                 ? [
                     {
                       // Chaque appui passe au suivant : aucun, roulant, battants (voir `volets`).
