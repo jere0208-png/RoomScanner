@@ -263,7 +263,7 @@ export function MurNeufSheet({
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, !pret && s.inactif]}
           onPress={valider}>
-          <Text style={s.principalTexte}>Poser le mur</Text>
+          <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Poser le mur</Text>
         </Pressable>
       </View>
     </SheetShell>
@@ -405,7 +405,9 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.blue,
     },
     principalTexte: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
-    inactif: { opacity: 0.4 },
+    // Les couleurs du bouton éteint commun (`Bouton`) : l'opacité effaçait aussi le mot.
+    inactif: { backgroundColor: c.surfaceSunken },
+    inactifTexte: { color: c.inkFaint },
     courantes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginLeft: 122 },
     courante: {
       minHeight: 32,
@@ -578,7 +580,7 @@ export function CoupeSheet({
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, !pret && s.inactif]}
           onPress={valider}>
-          <Text style={s.principalTexte}>Couper</Text>
+          <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Couper</Text>
         </Pressable>
       </View>
     </SheetShell>
@@ -782,7 +784,7 @@ export function OuvertureSheet({
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, !pret && s.inactif]}
           onPress={valider}>
-          <Text style={s.principalTexte}>Appliquer</Text>
+          <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Appliquer</Text>
         </Pressable>
       </View>
     </SheetShell>

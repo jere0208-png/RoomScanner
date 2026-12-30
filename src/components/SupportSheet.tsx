@@ -190,7 +190,7 @@ export function SupportSheet({
           pressed && s.enfonce,
         ]}
         onPress={envoyer}>
-        <Text style={s.envoyerMot}>Envoyer</Text>
+        <Text style={[s.envoyerMot, !pret && s.envoyerMotEteint]}>Envoyer</Text>
       </Pressable>
       </>
     </SheetShell>
@@ -248,8 +248,10 @@ const themed = (c: Palette) =>
       marginTop: 16,
     },
     // Éteint tant qu'il n'y a rien à envoyer : un bouton qui ne fait rien
-    // doit se voir avant d'être touché, pas après.
-    envoyerEteint: { backgroundColor: c.lineStrong },
+    // doit se voir avant d'être touché, pas après. Et se lire : blanc sur gris
+    // clair, le mot disparaissait. Les couleurs du bouton éteint commun (`Bouton`).
+    envoyerEteint: { backgroundColor: c.surfaceSunken },
+    envoyerMotEteint: { color: c.inkFaint },
     envoyerMot: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '600' },
     enfonce: { transform: [{ scale: 0.97 }] },
   });

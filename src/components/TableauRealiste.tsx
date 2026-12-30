@@ -27,6 +27,7 @@ import {
 } from '../geometry/existant';
 import { etiquettesDuTableau, type EtiquetteDuModule } from '../geometry/tableauFini';
 import { SOLAIRES } from '../ui/solaires';
+import { useTheme } from '../theme';
 import { usageDuTableau } from './TableauVivant';
 import { AppareilResi9, DefsResi9 } from './AppareilsResi9';
 
@@ -102,6 +103,8 @@ export function TableauRealiste({
   /** Points par millimètre. */
   echelle?: number;
 }) {
+  // Les cotes s'écrivent sur la page, hors du coffret : en sombre, l'encre du dessin s'y perdait.
+  const encreDesCotes = useTheme().ink;
   const impl = implanter(tableau);
   const etiquettes = etiquettesDuTableau(tableau);
   const dims = dimensionsDuCoffret({ rangees: impl.rangees, parRangee: impl.parRangee });
@@ -132,7 +135,7 @@ export function TableauRealiste({
       <DefsResi9 />
       {/* Les cotes du coffret. */}
       {fleche(ox, oy - 12, ox + W, oy - 12)}
-      <SvgText x={ox + W / 2} y={oy - 16} fontSize={7} fill={ENCRE} textAnchor="middle" fontWeight="600">
+      <SvgText x={ox + W / 2} y={oy - 16} fontSize={7} fill={encreDesCotes} textAnchor="middle" fontWeight="600">
         {`L : ${W} mm`}
       </SvgText>
       {fleche(ox + W + 14, oy, ox + W + 14, oy + H)}
@@ -140,7 +143,7 @@ export function TableauRealiste({
         x={ox + W + 24}
         y={oy + H / 2}
         fontSize={7}
-        fill={ENCRE}
+        fill={encreDesCotes}
         textAnchor="middle"
         fontWeight="600"
         transform={`rotate(90 ${ox + W + 24} ${oy + H / 2})`}>
