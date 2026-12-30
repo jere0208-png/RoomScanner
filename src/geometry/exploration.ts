@@ -45,6 +45,7 @@ import {
   type RoomShape,
   type WallSeg,
 } from './floorplan';
+import { glisse } from './modelesOuvertures';
 
 /**
  * LA PIÈCE D'UN MEUBLE, MÊME SANS ÉTIQUETTE — celle qu'il porte si le plan
@@ -205,7 +206,9 @@ export function obstaclesDeLaVisite(
     if (o.type !== 'door') return false;
     if (portes) {
       const pose = poseDe.get(`porte-${o.id}`);
-      return !!pose && ['PorteAngle', 'PorteAngle2'].some((cle) => Number(attribut(pose, cle) ?? 0) > 0);
+      return !!pose && (['PorteAngle', 'PorteAngle2'].some((cle) => Number(attribut(pose, cle) ?? 0) > 0) ||
+        // Coulissante ou à galandage, assez rangée pour qu'on y passe.
+        (glisse(o) && Number(attribut(pose, 'PorteGlisse') ?? 0) >= 70));
     }
     if (o.garage || o.placard) return false;
     const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;

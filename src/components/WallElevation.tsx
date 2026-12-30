@@ -47,7 +47,6 @@ import {
 } from '../theme';
 import { OndeePose, useNaissances } from './Vivant';
 import {
-  estTraversante,
   roomOf,
   roomParts,
   segLength,
@@ -55,6 +54,8 @@ import {
   wallRuns,
   solDesMurs,
 } from '../geometry/floorplan';
+import { nomSurLeMur } from '../geometry/menuiseries';
+import { estRond } from '../geometry/modelesOuvertures';
 import {
   BOITE_D,
   ENTRAXE,
@@ -1889,6 +1890,9 @@ export function WallElevation({
                       y={py(hole.y1)}
                       width={w * scale}
                       height={(hole.y1 - hole.y0) * scale}
+                      // Un hublot est rond : le cadre s'arrondit jusqu'au cercle.
+                      rx={estRond(hole.seg) ? (w * scale) / 2 : 0}
+                      ry={estRond(hole.seg) ? ((hole.y1 - hole.y0) * scale) / 2 : 0}
                       fill={c.blueSoft}
                       stroke={c.blue}
                       strokeWidth={1.4}
@@ -1905,11 +1909,7 @@ export function WallElevation({
                         {/* La NATURE nomme, pas un drapeau : une baie posée à
                           la main s'appelait « Porte ». Voir
                           `estTraversante`. */}
-                        {hole.seg.type === 'window'
-                          ? 'Fenêtre'
-                          : estTraversante(hole.seg)
-                          ? 'Passage'
-                          : 'Porte'}
+                        {nomSurLeMur(hole.seg, hole.y0)}
                       </SvgText>
                     )}
                     {/*

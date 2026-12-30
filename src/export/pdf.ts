@@ -22,8 +22,9 @@ import {
   type NatureMur,
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
-import { jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
-import { carnetDesMenuiseries } from '../geometry/menuiseries';
+import { coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
+import { bat, estRond, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
 import { dansLeBati, pocheDesMurs, porteurDe, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cotesExterieurs } from '../geometry/cibleMur';
@@ -40,7 +41,6 @@ import {
   empriseDuCoffre,
   massifsTechniques,
   arcDuBattant,
-  estTraversante,
   pivotsDesBattants,
   wallAreaM2,
   wallQuads,
@@ -3189,7 +3189,7 @@ function planPage(
         .map((o) => ({ id: o.id, a: o.a, b: o.b, pivot: o.pivot })),
     );
     /** Les traits des menuiseries — battant, arc, dormants — calculés une fois. */
-    const traitsMenuiserie: { pts: Pt[]; w: number; c: string }[] = [];
+    const traitsMenuiserie: { pts: Pt[]; w: number; c: string; tirete?: boolean }[] = [];
     for (const o of openings) {
       const dx = o.b.x - o.a.x;
       const dz = o.b.z - o.a.z;
@@ -3209,7 +3209,36 @@ function planPage(
         inz = -inz;
       }
 
-      if (o.type === 'door' && !o.garage && !o.placard) {
+      const coulissants = baie ? traitsCoulissants(o, baie, coteDuPanneau(o, parts)) : null;
+      if (o.modele === 'deux' || o.modele === 'portefenetre') {
+        // Le meneau entre ses deux battants.
+        if (baie) {
+          const m = { x: (baie.a.x + baie.b.x) / 2, z: (baie.a.z + baie.b.z) / 2 };
+          const au = (k: number) => px({ x: m.x + baie.n.x * k, z: m.z + baie.n.z * k });
+          traitsMenuiserie.push({ pts: [au(baie.plus), au(-baie.moins)], w: 0.8, c: BLEU_FENETRE });
+        }
+      }
+      if (coulissants) {
+        // Porte coulissante, galandage, placard, baie : le dessin de l'écran.
+        const encreVantail = o.type === 'window' ? BLEU_FENETRE : colorOpenings ? AMBER : GREY;
+        for (const t of coulissants) {
+          traitsMenuiserie.push({
+            pts: t.pts.map(px),
+            w: t.role === 'course' ? 0.6 : 0.9,
+            c: t.role === 'poche' ? '#FFFFFF' : encreVantail,
+            tirete: t.role === 'course',
+          });
+        }
+        if (o.type === 'window' && baie) {
+          for (const k of [baie.plus, -baie.moins]) {
+            traitsMenuiserie.push({
+              pts: [baie.a, baie.b].map((p) => px({ x: p.x + baie.n.x * k, z: p.z + baie.n.z * k })),
+              w: 0.7,
+              c: BLEU_FENETRE,
+            });
+          }
+        }
+      } else if (bat(o)) {
         // Battant + arc d'ouverture, sur la charnière CHOISIE : deux
         // portes en vis-à-vis se rangent dos à dos plutôt que de croiser
         // leurs quarts de cercle.
@@ -4201,7 +4230,10 @@ function planPage(
     }
 
     // Ouvertures : les traits calculés plus haut, tels qu'encrés.
-    for (const t of traitsMenuiserie) d.path(t.pts, t.w, t.c);
+    for (const t of traitsMenuiserie) {
+      if (t.tirete) d.dashedPath(t.pts, t.w, t.c, [2.5, 2]);
+      else d.path(t.pts, t.w, t.c);
+    }
 
     /*
       LES COTES SE RANGENT COMME CHEZ L'ARCHITECTE.
@@ -7241,15 +7273,21 @@ function dessinerUneFace(
     const xb = faceXofT(face, t.t1);
     const gx = Math.min(xa, xb);
     const larg = Math.abs(xb - xa);
-    d.rect(
-      px(gx),
-      py(t.y0),
-      larg * scale,
-      (t.y1 - t.y0) * scale,
-      '#EAF2FA',
-      SKY,
-      1,
-    );
+    if (estRond(t.seg)) {
+      // Un hublot est rond, y compris vu de face.
+      const [cx, cy] = [px(gx + larg / 2), py((t.y0 + t.y1) / 2)];
+      d.poly(
+        Array.from({ length: 32 }, (_, i) => ({
+          x: cx + Math.cos((i / 16) * Math.PI) * (larg / 2) * scale,
+          y: cy + Math.sin((i / 16) * Math.PI) * ((t.y1 - t.y0) / 2) * scale,
+        })),
+        '#EAF2FA',
+        SKY,
+        1,
+      );
+    } else {
+      d.rect(px(gx), py(t.y0), larg * scale, (t.y1 - t.y0) * scale, '#EAF2FA', SKY, 1);
+    }
     /*
       LE COFFRE DE VOLET, au-dessus de sa baie — la zone où l'on ne perce
       pas. Le scan ne le voit pas ; déclaré à la main, il s'imprime comme
@@ -7280,17 +7318,9 @@ function dessinerUneFace(
     }
     if (larg * scale > 40) {
       d.text(
-        // Une baie vitrée qui part du sol est une PORTE-FENÊTRE (revues du
-        // dossier : « Fenêtre » pour une baie de 240 × 205 sans allège).
-        t.seg.type === 'window'
-          ? t.y0 < 0.05
-            ? 'Porte-fenêtre'
-            : 'Fenêtre'
-          : estTraversante(t.seg)
-          ? 'Passage'
-          : t.seg.placard
-          ? 'Placard'
-          : 'Porte',
+        // Le nom du carnet : « Porte-fenêtre » pour une baie qui part du sol,
+        // « Porte à galandage » pour ce qu'on a choisi au catalogue.
+        nomSurLeMur(t.seg, t.y0),
         px(gx + larg / 2),
         // Au-dessus du COFFRE quand il y en a un : posé sur le linteau, le
         // nom de la baie tombait en plein dans le bandeau ambre.

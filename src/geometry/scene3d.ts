@@ -33,6 +33,7 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
+import { bat, estRond, glisse, modeleDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -1534,6 +1535,36 @@ const outwardOf = (p: Pt, q: Pt): P3 => {
   return { x: -dz / len, y: 0, z: dx / len };
 };
 
+/** L'abscisse `t` du trait d'un mur, reportée d'équerre sur un de ses nus (voir `pushWallBlock`). */
+const auNu = (axe: { a: Pt; b: Pt } | undefined, A: Pt, B: Pt, t: number): Pt => {
+  if (!axe || t <= 1e-6 || t >= 1 - 1e-6) return lerp2(A, B, t);
+  const { a, b } = axe;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const l2 = dx * dx + dz * dz;
+  if (l2 < 1e-12) return lerp2(A, B, t);
+  const sA = ((A.x - a.x) * dx + (A.z - a.z) * dz) / l2;
+  const sB = ((B.x - a.x) * dx + (B.z - a.z) * dz) / l2;
+  if (Math.abs(sB - sA) < 1e-9) return lerp2(A, B, t);
+  return lerp2(A, B, Math.max(0, Math.min(1, (t - sA) / (sB - sA))));
+};
+
+const lerp3 = (p: Pt, r: Pt, s: number) => ({ x: p.x + (r.x - p.x) * s, z: p.z + (r.z - p.z) * s });
+
+/** Le vitrage carré d'un hublot, ramené à l'ovale inscrit (coins dans l'ordre de `vquad`). */
+const enRond = (c: P3[]): P3[] => {
+  if (c.length !== 4) return c;
+  const n = 4 * FACETTES_DU_QUART;
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i / n) * Math.PI * 2;
+    const s = 0.5 + 0.5 * Math.cos(t);
+    return { ...lerp3(c[0], c[1], s), y: c[0].y + (c[2].y - c[0].y) * (0.5 + 0.5 * Math.sin(t)) };
+  });
+};
+
+/** Le nombre de côtés d'un quart de hublot : le cercle se lit rond à 28 facettes. */
+const FACETTES_DU_QUART = 7;
+
 /** Ouverture rattachée à un mur, en fraction de longueur et en hauteur. */
 export interface WallHole {
   seg: WallSeg;
@@ -2559,18 +2590,7 @@ export function buildScene(
       restent ceux du nu, onglet compris : un trumeau rejoint toujours
       l'angle.
     */
-    const surLeNu = (A: Pt, B: Pt, t: number): Pt => {
-      if (!o.axe || t <= 1e-6 || t >= 1 - 1e-6) return lerp2(A, B, t);
-      const { a, b } = o.axe;
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const l2 = dx * dx + dz * dz;
-      if (l2 < 1e-12) return lerp2(A, B, t);
-      const sA = ((A.x - a.x) * dx + (A.z - a.z) * dz) / l2;
-      const sB = ((B.x - a.x) * dx + (B.z - a.z) * dz) / l2;
-      if (Math.abs(sB - sA) < 1e-9) return lerp2(A, B, t);
-      return lerp2(A, B, Math.max(0, Math.min(1, (t - sA) / (sB - sA))));
-    };
+    const surLeNu = (A: Pt, B: Pt, t: number): Pt => auNu(o.axe, A, B, t);
     const plus0 = surLeNu(q.a1, q.b1, t0);
     const plus1 = surLeNu(q.a1, q.b1, t1);
     const moins0 = surLeNu(q.a2, q.b2, t0);
@@ -2913,6 +2933,53 @@ export function buildScene(
         depthY: w.height / 2,
       });
     }
+    /*
+      UN HUBLOT EST ROND. Les morceaux de mur se découpent d'équerre : on
+      rend à la maçonnerie les quatre coins entre le carré et le cercle, sur
+      les deux nus, à la teinte du mur — et le contour du carré s'efface.
+    */
+    for (const h of mine) {
+      if (!estRond(h.seg)) continue;
+      const nus = [
+        { p: auNu(w, q.a1, q.b1, h.t0), r: auNu(w, q.a1, q.b1, h.t1), fond: fondPlus, dehors: !plusIsInner },
+        { p: auNu(w, q.a2, q.b2, h.t1), r: auNu(w, q.a2, q.b2, h.t0), fond: fondMoins, dehors: plusIsInner },
+      ];
+      const auBord = (f: P3) =>
+        f.y > h.y0 - 1e-3 &&
+        f.y < h.y1 + 1e-3 &&
+        nus.some(({ p, r }) => {
+          const d = pointOnSeg({ x: f.x, z: f.z }, p, r);
+          return d.dist < 1e-3;
+        });
+      for (let k = faces.length - 1; k >= avantMur; k--) {
+        if (faces[k].pts.length === 2 && faces[k].pts.every(auBord)) faces.splice(k, 1);
+      }
+      const ym = (h.y0 + h.y1) / 2;
+      const ry = (h.y1 - h.y0) / 2;
+      for (const { p, r, fond, dehors } of nus) {
+        const en = (s: number, y: number): P3 => ({ ...lerp3(p, r, s), y });
+        const arc = (i: number) => {
+          const t = (i / FACETTES_DU_QUART) * (Math.PI / 2);
+          return en(0.5 + 0.5 * Math.cos(t), ym + ry * Math.sin(t));
+        };
+        for (let k = 0; k < 4; k++) {
+          const coin = en(k === 0 || k === 3 ? 1 : 0, k < 2 ? h.y1 : h.y0);
+          for (let i = 0; i < FACETTES_DU_QUART; i++) {
+            const n0 = k * FACETTES_DU_QUART + i;
+            faces.push({
+              pts: [coin, arc(n0 + 1), arc(n0)],
+              fill: fond,
+              stroke: null,
+              shade: true,
+              captured: !!teinteMur,
+              normal: outwardOf(p, r),
+              cutaway: dehors,
+              depthAt: { x: (p.x + r.x) / 2, y: w.height / 2, z: (p.z + r.z) / 2 },
+            });
+          }
+        }
+      }
+    }
 
     // ---------------------------------------- portes / fenêtres du mur
     /*
@@ -3060,6 +3127,9 @@ export function buildScene(
         saute (`enVolume`) et reçoit la vraie menuiserie (`fenetresAPoser`).
       */
       const enVolume = hole.seg.type === 'window';
+      if (estRond(hole.seg)) {
+        for (let k = avantMenuiserie; k < faces.length; k++) faces[k].pts = enRond(faces[k].pts);
+      }
       if (enVolume) fenetresAPoser.push({ seg: hole.seg, w, ...(perce.get(hole) ?? hole), y0: hole.y0, y1: hole.y1 });
       for (let k = avantMenuiserie; k < faces.length; k++) {
         faces[k].menuiserie = true;
@@ -4303,6 +4373,36 @@ export function buildScene(
       }
       return 0;
     };
+    /*
+      CE QUI COULISSE S'OUVRE EN SE RANGEANT — entre deux pièces, comme un
+      battant : autant que le mur le permet, sans couvrir l'ouverture voisine
+      ni passer dans un meuble. Le galandage, lui, disparaît dans le mur.
+    */
+    const cle = modeleDe(p.seg, p.seg.yCenter - p.seg.height / 2);
+    const rangeVersB = p.seg.pivot === 'b';
+    const boutRange = rangeVersB ? p.seg.b : p.seg.a;
+    const versT = (boutRange.x - centre.x) * u.x + (boutRange.z - centre.z) * u.z > 0 ? 1 : -1;
+    const ouvertureGlissee = (): number => {
+      if (!deuxPieces) return 0;
+      const [t0, t1] = [p.t0 * L, p.t1 * L];
+      const voisines = (holes.get(p.w.id) ?? []).filter((h) => h.seg.id !== p.seg.id);
+      const libre =
+        versT > 0
+          ? Math.min(L, ...voisines.map((h) => h.t0 * L).filter((t) => t >= t1 - 1e-3)) - t1
+          : t0 - Math.max(0, ...voisines.map((h) => h.t1 * L).filter((t) => t <= t0 + 1e-3));
+      let part = Math.min(0.92, Math.max(0, libre) / largeur);
+      if (cle === 'coulissante') {
+        for (let k = 1; k <= 8; k++) {
+          const d = largeur / 2 + (part * largeur * k) / 8;
+          const e = sens * (ep / 2 + 0.05);
+          if (heurte({ x: centre.x + u.x * versT * d + n.x * e, z: centre.z + u.z * versT * d + n.z * e })) {
+            part = (part * (k - 1)) / 8;
+            break;
+          }
+        }
+      }
+      return Math.round(part * 100);
+    };
     poses.push({
       id: `porte-${p.seg.id}`,
       category: 'porte3d',
@@ -4314,9 +4414,11 @@ export function buildScene(
       yaw: Math.atan2(u.z, u.x),
       yb: Math.max(0, p.y0),
       attributes: [
-        `PorteAngle:${angleLibre(gond)}`,
-        `PorteGond:${gond === 1 ? 'droite' : 'gauche'}`,
+        `PorteAngle:${bat(p.seg) ? angleLibre(gond) : 0}`,
+        `PorteGond:${(glisse(p.seg) ? versT : gond) === 1 ? 'droite' : 'gauche'}`,
         `PorteSens:${sens}`,
+        ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
+        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee()}`] : []),
         ...(deuxVantaux ? ['PorteVantaux:2', `PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : []),
       ],
       // La teinte choisie pour cette porte (voir `teintesPortes`).
@@ -4348,8 +4450,11 @@ export function buildScene(
     const dedans = interiorOf.get(roomOf(f.seg)) ?? interiorOf.get(roomOf(f.w));
     const sens = dedans && (dedans.x - centre.x) * n.x + (dedans.z - centre.z) * n.z < 0 ? -1 : 1;
     const auSol = f.y0 < 0.3;
-    const type = auSol ? (largeur >= 1.8 ? 'coulissant' : 'portefenetre') : 'fenetre';
-    const vantaux = type === 'coulissant' ? 2 : largeur >= 0.9 ? 2 : 1;
+    // Le modèle choisi au catalogue commande ; sans lui, la largeur décide.
+    const choisi = f.seg.modele;
+    const coulissant = choisi ? choisi === 'baie2' || choisi === 'baie3' : auSol && largeur >= 1.8;
+    const type = estRond(f.seg) ? 'hublot' : coulissant ? 'coulissant' : auSol ? 'portefenetre' : 'fenetre';
+    const vantaux = coulissant ? (choisi === 'baie3' ? 3 : 2) : choisi === 'un' ? 1 : choisi || largeur >= 0.9 ? 2 : 1;
     poses.push({
       id: `fenetre-${f.seg.id}`,
       category: 'fenetre3d',

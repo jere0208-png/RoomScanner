@@ -37,7 +37,9 @@ import {
   type Pt,
   type WallSeg,
   normaleVersLaPiece,
+  coteDuPanneau,
 } from '../geometry/floorplan';
+import { bat, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
 import { longueurDuRuban } from '../geometry/ruban';
@@ -383,7 +385,17 @@ export function buildDxf(plan: PlanPourDxf): string {
   // Le découpage se calcule UNE fois : appelé par porte, il refaisait tout
   // le parcours des faces du logement à chaque menuiserie.
   const decoupage = roomParts(plan.walls, plan.rooms);
+  const baies = new Map(poche.baies.map((x) => [x.id, x]));
   for (const o of plan.openings) {
+    const baie = baies.get(o.id);
+    const coulissants = baie ? traitsCoulissants(o, baie, coteDuPanneau(o, decoupage)) : null;
+    if (coulissants) {
+      // Ce qui coulisse a ses panneaux, dessinés comme à l'écran et au PDF.
+      const calque = o.type === 'window' ? CALQUE.fenetres : CALQUE.portes;
+      out += ligne(calque, o.a, o.b);
+      for (const t of coulissants) out += polyligne(calque, t.pts, false);
+      continue;
+    }
     if (o.type !== 'door') {
       out += ligne(
         o.type === 'window' ? CALQUE.fenetres : CALQUE.ouvertures,
@@ -395,7 +407,7 @@ export function buildDxf(plan: PlanPourDxf): string {
     // Le dormant.
     out += ligne(CALQUE.portes, o.a, o.b);
     // La porte de garage ne bat pas : le dormant suffit.
-    if (o.garage || o.placard) continue;
+    if (!bat(o)) continue;
     const len = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
     if (len < 0.05) continue;
     const ux = (o.b.x - o.a.x) / len;

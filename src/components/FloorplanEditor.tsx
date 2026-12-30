@@ -74,10 +74,13 @@ import {
   wallQuadsOf,
   jonctionsDetaillees,
   normaleVersLaPiece,
+  coteDuPanneau,
+  murPorteurDe,
 } from '../geometry/floorplan';
 import type { TraceGaine } from '../geometry/routing';
 import { dessinDesNatures, renduNature } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
+import { bat, ficheDe, modeleDe, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
 import {
   faceX,
@@ -196,7 +199,7 @@ export function cartoucheHeurte(
 export function battantsDuPlan(openings: WallSeg[], partOf: Map<string, RoomPart>): Pt[][] {
   const out: Pt[][] = [];
   for (const o of openings) {
-    if (o.type !== 'door' || o.garage || o.placard) continue;
+    if (!bat(o)) continue;
     const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
     if (l < 0.05) continue;
     // Vers la pièce de la porte : voir `normaleVersLaPiece`.
@@ -3728,7 +3731,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = openings.find((x) => x.id === id);
     return {
       cle: `baie:${id}`,
-      libelle: !o ? 'Menuiserie' : o.type === 'window' ? 'Fenêtre' : o.type === 'door' ? (o.garage ? 'Porte de garage' : o.placard ? 'Façade de placard' : 'Porte') : 'Passage',
+      libelle: !o ? 'Menuiserie' : ficheDe(modeleDe(o, murPorteurDe(o, walls).sol)).nomLong,
       genre: 'Menuiserie',
       icone: (
         <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -4681,6 +4684,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               : c.sky
             : c.inkFaint;
           const choisie = o.id === selectedOpeningId;
+          const coulissants = baie ? traitsCoulissants(o, baie, coteDuPanneau(o, [...partOf.values()])) : null;
           /*
             OÙ S'OUVRE LE VANTAIL : vers la pièce, jamais vers le mur.
 
@@ -4691,8 +4695,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           */
           const battant = (() => {
             // La porte de garage ne bat pas (voir `porteDeGarage`), la
-            // façade de placard coulisse (voir `facadesDePlacard`).
-            if (o.type !== 'door' || o.garage || o.placard) return null;
+            // façade de placard coulisse, comme les portes du même nom
+            // (voir `traitsCoulissants`).
+            if (!bat(o)) return null;
             // Vers la pièce de la porte, sondée des deux côtés de la baie
             // (voir `normaleVersLaPiece`).
             const versPiece = normaleVersLaPiece(o, [...partOf.values()]);
@@ -4768,7 +4773,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     ) : null,
                   )}
                 {/* Le vitrage : deux traits serrés au cœur du mur. */}
-                {o.type === 'window' &&
+                {o.type === 'window' && !coulissants &&
                   [0.015, -0.015].map((d, i) => {
                     const v = vitre((baie?.coeur ?? 0) + d) ?? [a, b];
                     return (
@@ -4803,22 +4808,32 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 {o.type === 'door' && o.garage && (
                   <Line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={choisie ? c.blue : color} strokeWidth={1.4} />
                 )}
-                {/* La façade de placard : ses vantaux coulissants, deux traits décalés. */}
-                {o.type === 'door' && o.placard && (() => {
-                  const ex = b.x - a.x;
-                  const ey = b.y - a.y;
-                  const l = Math.hypot(ex, ey) || 1;
-                  const nx = (-ey / l) * 2.5;
-                  const ny = (ex / l) * 2.5;
-                  const mx = (a.x + b.x) / 2;
-                  const my = (a.y + b.y) / 2;
-                  const trait = choisie ? c.blue : color;
+                {/* Ce qui coulisse : porte, galandage, placard, baie (voir `traitsCoulissants`). */}
+                {coulissants?.map((t, i) => {
+                  const trait = choisie ? c.blue : o.type === 'window' ? bleuFenetre(c) : color;
+                  const d = `M ${t.pts
+                    .map((p) => mapping.toPx(p))
+                    .map((p) => `${p.x} ${p.y}`)
+                    .join(' L ')}`;
                   return (
-                    <>
-                      <Line x1={a.x + nx} y1={a.y + ny} x2={mx + ex * 0.06 + nx} y2={my + ey * 0.06 + ny} stroke={trait} strokeWidth={1.3} />
-                      <Line x1={mx - ex * 0.06 - nx} y1={my - ey * 0.06 - ny} x2={b.x - nx} y2={b.y - ny} stroke={trait} strokeWidth={1.3} />
-                    </>
+                    <Path
+                      key={`c${i}`}
+                      d={d}
+                      // Le caisson se lit en clair dans le noir du mur.
+                      stroke={t.role === 'poche' ? c.surface : trait}
+                      strokeWidth={t.role === 'course' ? 1 : 1.1}
+                      strokeDasharray={t.role === 'course' ? '4,3' : undefined}
+                      fill={t.role === 'vantail' && o.type === 'door' ? c.surface : 'none'}
+                    />
                   );
+                })}
+                {/* Le meneau d'une fenêtre à deux battants choisie au catalogue. */}
+                {(o.modele === 'deux' || o.modele === 'portefenetre') && (() => {
+                  const [f1, f2] = [face(1), face(-1)];
+                  if (!f1 || !f2) return null;
+                  const m = (f: { x: number; y: number }[]) => ({ x: (f[0].x + f[1].x) / 2, y: (f[0].y + f[1].y) / 2 });
+                  const [p, q] = [m(f1), m(f2)];
+                  return <Line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={choisie ? c.blue : bleuFenetre(c)} strokeWidth={1.1} />;
                 })()}
                 {/* La baie choisie : soulignée, quel que soit son genre. */}
                 {choisie && o.type !== 'window' && (

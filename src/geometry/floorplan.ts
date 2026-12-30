@@ -1,6 +1,8 @@
 import type { OrthoDeFace } from './habillage';
+import type { ModeleOuverture } from './modelesOuvertures';
 import type { NatureMur } from './natureMurs';
 import type { ObjectData, SurfaceData, SurfaceTexture } from 'react-native-room-scan';
+import { estRond, glisse } from './modelesOuvertures';
 
 /** Épaisseur d'un mur dont personne n'a dit l'épaisseur (m). */
 export const WALL_T = 0.14;
@@ -115,6 +117,11 @@ export interface WallSeg {
    * s'en sert pour désigner les murs à vérifier.
    */
   confidence?: string;
+  /**
+   * LE MODÈLE CHOISI AU CATALOGUE — porte vitrée, coulissante, hublot… Absent :
+   * une menuiserie scannée, dont le modèle se lit à ses cotes (`modeleDe`).
+   */
+  modele?: ModeleOuverture;
   /** Le mur qui la porte, selon RoomPlan (iOS 17) : une porte, une fenêtre. */
   parentId?: string;
   /**
@@ -4057,7 +4064,8 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
   const dehors = (p: Pt) => !lesContours.some((c) => insidePoly(p, c));
   return openings.map((o) => {
     const l = segLength(o);
-    if (o.type !== 'door' || o.garage || o.placard || l < LARGEUR_DE_BAIE) return o;
+    // Choisie au catalogue : personne ne la requalifie.
+    if (o.type !== 'door' || o.garage || o.placard || o.modele || l < LARGEUR_DE_BAIE) return o;
     let facade: boolean;
     if (l >= BAIE_SANS_DOUTE) {
       /*
@@ -4165,7 +4173,7 @@ export function porteDeGarage(
   const dehors = (p: Pt) => !contours.some((c) => c.length >= 3 && insidePoly(p, c));
   let porte: WallSeg | null = null;
   for (const o of openings) {
-    if (o.type === 'opening' || o.placard || !surLeContour(o)) continue;
+    if (o.type === 'opening' || o.placard || o.modele || !surLeContour(o)) continue;
     const l = segLength(o);
     const bas = o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol;
     const n = { x: -(o.b.z - o.a.z) / l, z: (o.b.x - o.a.x) / l };
@@ -4220,7 +4228,7 @@ export function facadesDePlacard<S extends WallSeg>(
 ): { segments: S[]; meublesDuPlacard: Set<string> } {
   const walls = segments.filter((s) => s.type === 'wall');
   const meublesDuPlacard = new Set<string>();
-  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard);
+  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele);
   if (portes.length === 0) return { segments, meublesDuPlacard };
   const repere = (o: WallSeg) => {
     const L = segLength(o);
@@ -6499,6 +6507,13 @@ export function normaleVersLaPiece(
   return plus ? n : null;
 }
 
+/** Le côté du mur où court une porte coulissante : sa pièce, ou l'autre si elle est retournée. */
+export function coteDuPanneau(o: WallSeg, parts: readonly RoomPart[]): Pt | null {
+  if (!glisse(o)) return null;
+  const n = normaleVersLaPiece(o, parts);
+  return n && o.versExterieur ? { x: -n.x, z: -n.z } : n;
+}
+
 /** Le point est-il dans le contour ? Parité des croisements d'un rayon. */
 function dansLeContour(p: Pt, pts: Pt[]): boolean {
   let dedans = false;
@@ -7017,7 +7032,9 @@ export function ouvertureCotee(
   const l = Math.min(Math.max(0.1, s.largeur), Math.max(0.1, L - 0.02));
   const allege =
     o.type === 'door' ? 0 : Math.max(0, Math.min(s.allege ?? 0, plafond - 0.2));
-  const h = Math.min(Math.max(0.2, s.hauteur), Math.max(0.2, plafond - allege));
+  // Un hublot est rond : une seule cote, son diamètre.
+  const voulue = estRond(o) ? l : s.hauteur;
+  const h = Math.min(Math.max(0.2, voulue), Math.max(0.2, plafond - allege));
   /*
     ENTRE LES DEUX NUS, PAS ENTRE LES DEUX AXES — enquête 2D : cotée depuis
     l'autre coin, la porte venait se loger de 7 cm dans le mur d'angle d'en

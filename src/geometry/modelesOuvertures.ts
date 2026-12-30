@@ -1,0 +1,223 @@
+/**
+ * LE CATALOGUE DES PORTES ET DES FENÊTRES — quinze modèles, une seule liste.
+ *
+ * Relevé du patron : « j'ai l'impression qu'il manque des choix sur l'option
+ * porte lors d'un clic sur un mur comme une baie vitrée double, hublot,
+ * etc. ». Trois choix (porte, fenêtre, baie libre) ne disaient ni une porte à
+ * galandage, ni une porte d'entrée, ni un hublot.
+ *
+ * UN MODÈLE EST VRAI PARTOUT. La fenêtre de choix, le plan, la 3D, la visite,
+ * le PDF, le DXF et le carnet lisent ce fichier : aucun ne décide dans son
+ * coin de ce qu'est une porte coulissante.
+ *
+ * CE QUI SE DÉDUIT NE S'ÉCRIT PAS. Une porte de garage, un placard, une porte
+ * double et un passage se reconnaissent déjà à leurs champs (`garage`,
+ * `placard`, `vantaux`, `type`) ; `WallSeg.modele` ne porte que les autres.
+ * Une menuiserie scannée n'en a pas : `modeleDe` la lit à ses cotes.
+ */
+import type { Pt, WallSeg } from './floorplan';
+
+/** Les modèles qui s'écrivent sur l'ouverture (voir `WallSeg.modele`). */
+export type ModeleOuverture =
+  | 'vitree'
+  | 'galandage'
+  | 'coulissante'
+  | 'entree'
+  | 'deux'
+  | 'un'
+  | 'hublot'
+  | 'portefenetre'
+  | 'baie2'
+  | 'baie3';
+
+/** Les quinze cases du catalogue. */
+export type CleModele = ModeleOuverture | 'porte' | 'double' | 'placard' | 'garage' | 'passage';
+
+export type FamilleOuverture = 'portes' | 'fenetres' | 'baies' | 'autres';
+
+export interface FicheOuverture {
+  cle: CleModele;
+  /** Ce qu'on lit sous la vignette. */
+  nom: string;
+  /** Le nom complet, hors de sa section : bandeau, élévation, carnet. */
+  nomLong: string;
+  famille: FamilleOuverture;
+  type: 'door' | 'window' | 'opening';
+  largeur: number;
+  hauteur: number;
+  allege: number;
+  /** La teinte de pose (voir `ui/teintesPortes`) ; absente : le blanc d'office. */
+  teinte?: string;
+}
+
+const CHENE = '#CDAA81';
+const ANTHRACITE = '#4A4D52';
+const NOIR = '#26272A';
+
+export const CATALOGUE: readonly FicheOuverture[] = [
+  { cle: 'porte', nom: 'Porte', nomLong: 'Porte', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'double', nom: 'Porte double', nomLong: 'Porte double', famille: 'portes', type: 'door', largeur: 1.46, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'vitree', nom: 'Porte vitrée', nomLong: 'Porte vitrée', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: NOIR },
+  { cle: 'galandage', nom: 'À galandage', nomLong: 'Porte à galandage', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'coulissante', nom: 'Coulissante', nomLong: 'Porte coulissante', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'entree', nom: 'Porte d’entrée', nomLong: 'Porte d’entrée', famille: 'portes', type: 'door', largeur: 0.9, hauteur: 2.15, allege: 0, teinte: ANTHRACITE },
+  { cle: 'deux', nom: 'Deux battants', nomLong: 'Fenêtre à deux battants', famille: 'fenetres', type: 'window', largeur: 1.2, hauteur: 1.15, allege: 0.95 },
+  { cle: 'un', nom: 'Un battant', nomLong: 'Fenêtre à un battant', famille: 'fenetres', type: 'window', largeur: 0.6, hauteur: 0.95, allege: 1.15 },
+  { cle: 'hublot', nom: 'Hublot', nomLong: 'Hublot', famille: 'fenetres', type: 'window', largeur: 0.6, hauteur: 0.6, allege: 1.3 },
+  { cle: 'portefenetre', nom: 'Porte-fenêtre', nomLong: 'Porte-fenêtre', famille: 'baies', type: 'window', largeur: 1.4, hauteur: 2.15, allege: 0 },
+  { cle: 'baie2', nom: 'Coulissante', nomLong: 'Baie coulissante', famille: 'baies', type: 'window', largeur: 2.4, hauteur: 2.15, allege: 0 },
+  { cle: 'baie3', nom: 'Trois panneaux', nomLong: 'Baie à trois panneaux', famille: 'baies', type: 'window', largeur: 3, hauteur: 2.15, allege: 0 },
+  { cle: 'placard', nom: 'Placard', nomLong: 'Porte de placard', famille: 'autres', type: 'door', largeur: 1.8, hauteur: 2.5, allege: 0 },
+  { cle: 'garage', nom: 'Garage', nomLong: 'Porte de garage', famille: 'autres', type: 'door', largeur: 2.4, hauteur: 2, allege: 0 },
+  { cle: 'passage', nom: 'Passage libre', nomLong: 'Passage libre', famille: 'autres', type: 'opening', largeur: 0.9, hauteur: 2.1, allege: 0 },
+];
+
+const PAR_CLE = new Map(CATALOGUE.map((f) => [f.cle, f]));
+
+export const ficheDe = (cle: CleModele): FicheOuverture => PAR_CLE.get(cle)!;
+
+/** « 83 × 204 », « Ø 60 ». */
+export function cotesDeLaFiche(f: FicheOuverture): string {
+  const cm = (v: number) => Math.round(v * 100);
+  return f.cle === 'hublot' ? `Ø ${cm(f.largeur)}` : `${cm(f.largeur)} × ${cm(f.hauteur)}`;
+}
+
+/**
+ * CE QUE CE MODÈLE ÉCRIT SUR L'OUVERTURE. Chaque champ y figure, même vide :
+ * passer d'une porte de garage à un hublot doit effacer le garage.
+ */
+export function champsDuModele(cle: CleModele): Partial<WallSeg> {
+  const f = ficheDe(cle);
+  const deduit = cle === 'porte' || cle === 'double' || cle === 'placard' || cle === 'garage' || cle === 'passage';
+  return {
+    type: f.type,
+    modele: deduit ? undefined : (cle as ModeleOuverture),
+    garage: cle === 'garage' ? true : undefined,
+    placard: cle === 'placard' ? true : undefined,
+    vantaux: cle === 'double' ? 2 : undefined,
+    teintePorte: f.type === 'door' ? f.teinte : undefined,
+  };
+}
+
+/** À partir de cette largeur, une baie au sol non déclarée coulisse (m). */
+const LARGEUR_QUI_COULISSE = 1.8;
+
+/**
+ * LE MODÈLE D'UNE OUVERTURE, déclaré ou lu à ses cotes. `sol` : le niveau du
+ * sol sous elle dans le repère du relevé (voir `murPorteurDe`).
+ */
+export function modeleDe(o: WallSeg, sol = 0): CleModele {
+  if (o.type === 'opening') return 'passage';
+  if (o.type === 'door') {
+    if (o.garage) return 'garage';
+    if (o.placard) return 'placard';
+    if (o.modele && ficheDe(o.modele)?.type === 'door') return o.modele;
+    return o.vantaux === 2 ? 'double' : 'porte';
+  }
+  if (o.modele && ficheDe(o.modele)?.type === 'window') return o.modele;
+  const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+  if (o.yCenter - o.height / 2 - sol < 0.15) return l >= LARGEUR_QUI_COULISSE ? 'baie2' : 'portefenetre';
+  return l >= 0.9 ? 'deux' : 'un';
+}
+
+/** Une porte qui coulisse le long du mur ou dans son épaisseur. */
+export const glisse = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard'>): boolean =>
+  o.type === 'door' && !o.garage && !o.placard && (o.modele === 'galandage' || o.modele === 'coulissante');
+
+/** Une porte qui a un BATTANT : elle balaie un quart de cercle, elle a un gond. */
+export const bat = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard'>): boolean =>
+  o.type === 'door' && !o.garage && !o.placard && !glisse(o);
+
+/** Un hublot : rond, sa hauteur suit sa largeur. */
+export const estRond = (o: Pick<WallSeg, 'type' | 'modele'>): boolean => o.type === 'window' && o.modele === 'hublot';
+
+/** Le nombre de panneaux d'un modèle qui en fait coulisser plusieurs ; 0 sinon. */
+export function panneauxDe(o: WallSeg): number {
+  if (o.placard) return Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) >= 1.5 ? 3 : 2;
+  if (o.type !== 'window') return 0;
+  return o.modele === 'baie3' ? 3 : o.modele === 'baie2' ? 2 : 0;
+}
+
+// --------------------------------------------------- le dessin en plan
+
+/** Un trait du plan, en mètres. */
+export interface TraitDeMenuiserie {
+  pts: Pt[];
+  /**
+   * `vantail` : ce qui bouge ; `verre` : un vitrage ; `poche` : le caisson noyé
+   * dans la maçonnerie (il se dessine EN CLAIR sur le noir du mur) ;
+   * `course` : le trajet, en tireté.
+   */
+  role: 'vantail' | 'verre' | 'poche' | 'course';
+}
+
+/** L'épaisseur du mur autour de la baie (voir `BaieDuPoche`). */
+export interface EpaisseurDeBaie {
+  a: Pt;
+  b: Pt;
+  n: Pt;
+  plus: number;
+  moins: number;
+  coeur: number;
+}
+
+const EP_VANTAIL = 0.04;
+
+/**
+ * CE QUI COULISSE, DESSINÉ COMME CHEZ UN ARCHITECTE. Null pour tout ce qui
+ * bat ou reste fixe : ceux-là gardent leur dessin.
+ *
+ *   — coulissante : le panneau le long du mur, à demi ouvert, et sa course ;
+ *   — galandage : le panneau à demi rentré, et le caisson dans le mur ;
+ *   — baie, placard : les panneaux décalés, chacun sur son rail.
+ *
+ * `versPiece` : la normale du côté où court la porte coulissante.
+ */
+export function traitsCoulissants(o: WallSeg, baie: EpaisseurDeBaie, versPiece: Pt | null): TraitDeMenuiserie[] | null {
+  const { a, b, n } = baie;
+  const L = Math.hypot(b.x - a.x, b.z - a.z);
+  if (L < 0.05) return null;
+  const u = { x: (b.x - a.x) / L, z: (b.z - a.z) / L };
+  const en = (t: number, d: number): Pt => ({ x: a.x + u.x * t + n.x * d, z: a.z + u.z * t + n.z * d });
+  const lame = (t0: number, t1: number, d0: number, d1: number, role: TraitDeMenuiserie['role']): TraitDeMenuiserie => ({
+    pts: [en(t0, d0), en(t1, d0), en(t1, d1), en(t0, d1), en(t0, d0)],
+    role,
+  });
+  if (glisse(o)) {
+    // Vers `a`, le panneau recule ; vers `b`, il avance (voir `flipBattant`).
+    const versA = (Math.abs((baie.a.x - o.a.x) * u.x + (baie.a.z - o.a.z) * u.z) < L / 2) === ((o.pivot ?? 'a') === 'a');
+    const cote = versA ? -1 : 1;
+    const t0 = (cote * L) / 2;
+    const bout = versA ? 0 : L;
+    if (o.modele === 'galandage') {
+      const e = Math.min(EP_VANTAIL / 2, (baie.plus + baie.moins) / 6);
+      const c = Math.min(e * 2, (baie.plus + baie.moins) / 3);
+      return [
+        {
+          pts: [en(bout, baie.coeur - c), en(bout + cote * L, baie.coeur - c), en(bout + cote * L, baie.coeur + c), en(bout, baie.coeur + c)],
+          role: 'poche',
+        },
+        lame(t0, t0 + L, baie.coeur - e, baie.coeur + e, 'vantail'),
+      ];
+    }
+    const s = versPiece && versPiece.x * n.x + versPiece.z * n.z < 0 ? -1 : 1;
+    const nu = s > 0 ? baie.plus : baie.moins;
+    const [d0, d1] = [s * (nu + 0.015), s * (nu + 0.015 + EP_VANTAIL)];
+    const dc = s * (nu + 0.015 + EP_VANTAIL / 2);
+    return [
+      lame(t0, t0 + L, d0, d1, 'vantail'),
+      { pts: versA ? [en(L / 2, dc), en(L, dc)] : [en(0, dc), en(L / 2, dc)], role: 'course' },
+    ];
+  }
+  const p = panneauxDe(o);
+  if (p === 0) return null;
+  const role = o.type === 'window' ? 'verre' : 'vantail';
+  const ecart = Math.min(0.03, (baie.plus + baie.moins) / 5);
+  const recouvre = 0.05;
+  return Array.from({ length: p }, (_, k) => {
+    const d = baie.coeur + (k % 2 === 0 ? ecart : -ecart);
+    const t0 = Math.max(0, (k * L) / p - recouvre / 2);
+    const t1 = Math.min(L, ((k + 1) * L) / p + recouvre / 2);
+    return lame(t0, t1, d - ecart * 0.55, d + ecart * 0.55, role);
+  });
+}

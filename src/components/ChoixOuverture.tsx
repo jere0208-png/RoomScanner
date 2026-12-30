@@ -1,256 +1,242 @@
 /**
- * QUELLE MENUISERIE ON POSE — la question d'abord, le trou ensuite.
+ * LE CATALOGUE DES PORTES ET DES FENÊTRES — on voit, on choisit, on valide.
  *
- * Relevé de chantier : « j'ai essayé de créer une ouverture sur un mur, ça
- * devrait proposer directement si on veut une porte, une fenêtre, etc. avec
- * un beau pop-up imagé ».
+ * Relevés du patron : « ça devrait proposer directement si on veut une porte,
+ * une fenêtre, etc. avec un beau pop-up imagé », puis « il manque des choix
+ * […] comme une baie vitrée double, hublot, etc. » (30/12/2026).
  *
- * Le menu du mur posait une baie, toujours, aux proportions d'aucune
- * menuiserie — 60 % de la longueur du mur, 85 % de sa hauteur. Il fallait
- * ensuite ouvrir le bandeau, entrer dans « Réglages de la menuiserie »,
- * déclarer la nature, puis recoter la largeur et la hauteur : quatre gestes
- * pour une porte, et un plan couvert de trous entre-temps.
+ * TOUCHER N'AJOUTE PAS. La case touchée passe en bleu, sa menuiserie s'ouvre
+ * et se referme une fois : on a vu ce qu'on prend. C'est le bouton du bas qui
+ * la pose — on peut donc en essayer trois sans percer trois fois le mur.
  *
- * TROIS VIGNETTES, PAS TROIS LIGNES DE TEXTE. Une porte, une fenêtre et une
- * baie se reconnaissent d'un coup d'œil quand elles sont DESSINÉES ; en
- * mots, il faut les lire, et « ouverture » ne veut plus rien dire à la
- * troisième ligne. Chaque vignette est une élévation — ce qu'on voit en se
- * plantant devant le mur — et porte sa cote de départ dessous : c'est elle
- * qui sera posée, et elle se corrige ensuite au bandeau.
+ * La liste, les noms et les cotes viennent de `modelesOuvertures` : ce qu'on
+ * lit ici est ce qui sera posé.
  */
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
-import { COTES_MENUISERIE } from '../store/scanStore';
+import { Bouton } from './Bouton';
+import { Presse } from './Presse';
+import { CASE, VignetteOuverture } from './VignetteOuverture';
+import {
+  CATALOGUE,
+  cotesDeLaFiche,
+  ficheDe,
+  type CleModele,
+  type FamilleOuverture,
+  type FicheOuverture,
+} from '../geometry/modelesOuvertures';
+import { haptic } from '../ui/haptic';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 
-export type NatureOuverture = 'door' | 'window' | 'opening';
+const SECTIONS: { famille: FamilleOuverture; titre: string; puce?: string }[] = [
+  { famille: 'portes', titre: 'Portes', puce: 'Portes' },
+  { famille: 'fenetres', titre: 'Fenêtres', puce: 'Fenêtres' },
+  { famille: 'baies', titre: 'Baies vitrées', puce: 'Baies vitrées' },
+  { famille: 'autres', titre: 'Autres' },
+];
 
-/** La cote de départ, dite comme un menuisier : 83 × 204. */
-const cote = (n: NatureOuverture) => {
-  const c = COTES_MENUISERIE[n];
-  return `${Math.round(c.largeur * 100)} × ${Math.round(c.hauteur * 100)}`;
-};
+const COLONNES = 3;
+const ECART = 10;
+/** Les marges de la feuille, de part et d'autre (voir `Sheet`). */
+const MARGES = 36;
 
-/**
- * LES TROIS ÉLÉVATIONS, en 60 × 64.
- *
- * Même main que le reste : le trait porte le dessin, l'aplat ne fait que
- * l'asseoir. Le sol est toujours à la même hauteur d'une vignette à
- * l'autre — c'est lui qui rend les trois comparables d'un regard, et c'est
- * lui qui dit qu'une fenêtre a une allège et qu'une porte n'en a pas.
- */
-const SOL = 56;
+/** Le mouvement d'une menuiserie : elle s'ouvre, marque un temps, se referme. */
+export const DUREE_OUVERTURE = 380;
+export const DUREE_FERMETURE = 420;
+const PAUSE = 160;
 
-function VignettePorte({ teinte, trait }: { teinte: string; trait: string }) {
+const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
+  fiche,
+  largeur,
+  jeu,
+  choisie,
+  onToucher,
+}: {
+  fiche: FicheOuverture;
+  largeur: number;
+  jeu?: Animated.Value;
+  choisie: boolean;
+  onToucher: (cle: CleModele) => void;
+}) {
+  const s = getStyles(useTheme());
+  const cotes = cotesDeLaFiche(fiche);
   return (
-    <Svg width={60} height={64} viewBox="0 0 60 64">
-      <Line x1={2} y1={SOL} x2={58} y2={SOL} stroke={trait} strokeWidth={2} />
-      {/* Le dormant, puis le vantail : une porte, c'est deux traits. */}
-      <Rect
-        x={14}
-        y={8}
-        width={32}
-        height={48}
-        rx={1.5}
-        fill={teinte}
-        fillOpacity={0.18}
-        stroke={teinte}
-        strokeWidth={2}
-      />
-      <Rect
-        x={18}
-        y={12}
-        width={24}
-        height={44}
-        rx={1}
-        fill="none"
-        stroke={teinte}
-        strokeWidth={1.2}
-        opacity={0.7}
-      />
-      {/* La poignée : le seul détail qui distingue une porte d'un panneau. */}
-      <Circle cx={22.5} cy={34} r={2.1} fill={teinte} />
-    </Svg>
+    <Presse
+      accessibilityRole="button"
+      accessibilityLabel={`${fiche.nomLong}, ${cotes}`}
+      accessibilityState={{ selected: choisie }}
+      style={[s.case, { width: largeur }, choisie && s.caseChoisie]}
+      onPress={() => onToucher(fiche.cle)}>
+      <View style={s.image}>
+        <VignetteOuverture modele={fiche.cle} largeur={largeur - 2 * BORD} jeu={jeu} />
+      </View>
+      <Text style={[s.nom, choisie && s.nomChoisi]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+        {fiche.nom}
+      </Text>
+      <Text style={s.cotes} numberOfLines={1}>
+        {cotes}
+      </Text>
+    </Presse>
   );
-}
-
-function VignetteFenetre({ teinte, trait }: { teinte: string; trait: string }) {
-  return (
-    <Svg width={60} height={64} viewBox="0 0 60 64">
-      <Line x1={2} y1={SOL} x2={58} y2={SOL} stroke={trait} strokeWidth={2} />
-      {/* L'allège, hachurée d'un seul trait : c'est de la maçonnerie, et
-          c'est là que passe la prise qu'on posera dessous. */}
-      <Line
-        x1={12}
-        y1={SOL}
-        x2={12}
-        y2={38}
-        stroke={trait}
-        strokeWidth={1}
-        opacity={0.5}
-      />
-      <Line
-        x1={48}
-        y1={SOL}
-        x2={48}
-        y2={38}
-        stroke={trait}
-        strokeWidth={1}
-        opacity={0.5}
-      />
-      <Rect
-        x={12}
-        y={12}
-        width={36}
-        height={26}
-        rx={1.5}
-        fill={teinte}
-        fillOpacity={0.18}
-        stroke={teinte}
-        strokeWidth={2}
-      />
-      {/* Les deux ouvrants, et l'appui qui déborde. */}
-      <Line x1={30} y1={12} x2={30} y2={38} stroke={teinte} strokeWidth={1.6} />
-      <Line x1={8} y1={39.5} x2={52} y2={39.5} stroke={teinte} strokeWidth={2} />
-    </Svg>
-  );
-}
-
-function VignetteBaie({ teinte, trait }: { teinte: string; trait: string }) {
-  return (
-    <Svg width={60} height={64} viewBox="0 0 60 64">
-      <Line x1={2} y1={SOL} x2={58} y2={SOL} stroke={trait} strokeWidth={2} />
-      {/* Deux tableaux et un linteau : le vide au milieu EST le dessin. */}
-      <Path
-        d={`M 14 ${SOL} V 8 H 46 V ${SOL}`}
-        fill="none"
-        stroke={teinte}
-        strokeWidth={2}
-        strokeLinejoin="round"
-      />
-      <Path
-        d={`M 14 ${SOL} V 8 H 46 V ${SOL}`}
-        fill={teinte}
-        fillOpacity={0.1}
-        stroke="none"
-      />
-      {/* La flèche qui traverse : on passe là, il n'y a rien à ouvrir. */}
-      <Line x1={20} y1={34} x2={40} y2={34} stroke={teinte} strokeWidth={1.6} />
-      <Path
-        d="M 36 30 L 40 34 L 36 38"
-        fill="none"
-        stroke={teinte}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
+});
 
 export function ChoixOuverture({
   visible,
   onClose,
   onChoisir,
+  actuel = null,
 }: {
   visible: boolean;
   onClose: () => void;
-  onChoisir: (nature: NatureOuverture) => void;
+  onChoisir: (modele: CleModele) => void;
+  /** Le modèle de l'ouverture qu'on change ; absent quand on en pose une neuve. */
+  actuel?: CleModele | null;
 }) {
   const c = useTheme();
-  const styles = getStyles(c);
+  const s = getStyles(c);
+  const { width, height } = useWindowDimensions();
+  const [famille, setFamille] = useState<FamilleOuverture | null>(null);
+  const [choisi, setChoisi] = useState<CleModele | null>(null);
+  const jeu = useRef(new Animated.Value(0)).current;
   /*
-    Le choix attend que la feuille soit PARTIE — même raison qu'ailleurs :
-    iOS ne présente qu'une fenêtre modale à la fois, et poser l'ouverture
-    peut en ouvrir une autre (le bandeau de la menuiserie).
+    Le choix attend que la feuille soit PARTIE — iOS ne présente qu'une
+    fenêtre modale à la fois, et poser l'ouverture ouvre celle de ses cotes.
   */
-  const attente = React.useRef<null | (() => void)>(null);
-  const choix: {
-    nature: NatureOuverture;
-    mot: string;
-    hint: string;
-    teinte: string;
-    Vignette: (p: { teinte: string; trait: string }) => React.ReactElement;
-  }[] = [
-    {
-      nature: 'door',
-      mot: 'Porte',
-      hint: cote('door'),
-      teinte: c.amber,
-      Vignette: VignettePorte,
+  const attente = useRef<null | (() => void)>(null);
+
+  // Rouverte, elle repart de zéro — ou du modèle en place.
+  useEffect(() => {
+    if (!visible) return;
+    setChoisi(actuel);
+    setFamille(null);
+    jeu.setValue(0);
+  }, [visible, actuel, jeu]);
+
+  const toucher = useCallback(
+    (cle: CleModele) => {
+      haptic('leger');
+      setChoisi(cle);
+      jeu.stopAnimation();
+      jeu.setValue(0);
+      if (reduireLesAnimations()) return;
+      const vers = (toValue: number, duration: number) =>
+        Animated.timing(jeu, { toValue, duration, easing: Easing.inOut(Easing.cubic), useNativeDriver: true });
+      Animated.sequence([vers(1, DUREE_OUVERTURE), Animated.delay(PAUSE), vers(0, DUREE_FERMETURE)]).start();
     },
-    {
-      nature: 'window',
-      mot: 'Fenêtre',
-      hint: `${cote('window')}, bas à 95`,
-      teinte: c.sky,
-      Vignette: VignetteFenetre,
-    },
-    {
-      nature: 'opening',
-      mot: 'Baie libre',
-      hint: cote('opening'),
-      teinte: c.inkSoft,
-      Vignette: VignetteBaie,
-    },
-  ];
+    [jeu],
+  );
+
+  // Sur tablette, la feuille est une carte de 560 points (voir `SheetShell`).
+  const dispo = (width > 620 ? 560 : width) - MARGES;
+  const largeur = Math.floor((dispo - ECART * (COLONNES - 1)) / COLONNES);
+  const changer = actuel !== null;
+  const fiche = choisi ? ficheDe(choisi) : null;
+  const inchange = changer && choisi === actuel;
+  const montrees = SECTIONS.filter((x) => famille === null || x.famille === famille);
+
   return (
     <SheetShell
       visible={visible}
       onClose={onClose}
-      entete={<EnTeteFenetre titre="Qu’est-ce qu’on perce ?" sousTitre="Elle se pose au milieu du mur." style={styles.entete} />}
+      defile={false}
+      entete={
+        <EnTeteFenetre
+          titre={changer ? 'Changer de modèle' : 'Ajouter sur ce mur'}
+          sousTitre={changer ? 'Ses cotes ne changent pas.' : 'Posé au milieu, puis réglé à vos mesures.'}
+          style={s.entete}
+        />
+      }
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
         suite?.();
       }}>
-      <View style={styles.rangee}>
-        {choix.map(({ nature, mot, hint, teinte, Vignette }) => (
-          <Pressable
-            key={nature}
-            accessibilityRole="button"
-            accessibilityLabel={`${mot}, ${hint}${nature === 'window' ? ' du sol' : ''}`}
-            style={({ pressed }) => [styles.carte, pressed && styles.cartePressee]}
-            onPress={() => {
-              attente.current = () => onChoisir(nature);
-              onClose();
-            }}>
-            <Vignette teinte={teinte} trait={c.inkFaint} />
-            <Text style={styles.mot}>{mot}</Text>
-            <Text style={styles.cote}>{hint}</Text>
-          </Pressable>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.puces} contentContainerStyle={s.pucesContenu}>
+        {[{ famille: null, puce: 'Tout' }, ...SECTIONS.filter((x) => x.puce)].map((x) => {
+          const on = famille === x.famille;
+          return (
+            <Presse
+              key={x.puce}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              hitSlop={6}
+              style={[s.puce, on && s.puceOn]}
+              onPress={() => {
+                haptic('leger');
+                setFamille(x.famille);
+              }}>
+              <Text style={[s.puceMot, on && s.puceMotOn]}>{x.puce}</Text>
+            </Presse>
+          );
+        })}
+      </ScrollView>
+      <ScrollView style={{ maxHeight: height * 0.56 }} contentContainerStyle={s.liste} showsVerticalScrollIndicator={false}>
+        {montrees.map((x) => (
+          <View key={x.famille}>
+            {famille === null && <Text style={s.section}>{x.titre}</Text>}
+            <View style={s.grille}>
+              {CATALOGUE.filter((f) => f.famille === x.famille).map((f) => (
+                <CaseDuCatalogue
+                  key={f.cle}
+                  fiche={f}
+                  largeur={largeur}
+                  choisie={choisi === f.cle}
+                  jeu={choisi === f.cle ? jeu : undefined}
+                  onToucher={toucher}
+                />
+              ))}
+            </View>
+          </View>
         ))}
+      </ScrollView>
+      <View style={s.pied}>
+        <Bouton
+          label={!fiche ? 'Choisissez un modèle' : changer ? 'Changer' : 'Ajouter'}
+          accessibilityLabel={!fiche ? 'Choisissez un modèle' : `${changer ? 'Changer pour' : 'Ajouter'} : ${fiche.nomLong}`}
+          disabled={!fiche || inchange}
+          onPress={() => {
+            if (!fiche || inchange) return;
+            attente.current = () => onChoisir(fiche.cle);
+            onClose();
+          }}
+        />
       </View>
     </SheetShell>
   );
 }
 
+/** L'épaisseur du cadre : la même au repos et choisie, rien ne saute. */
+const BORD = 2;
+
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     entete: { marginBottom: 14 },
-    rangee: { flexDirection: 'row', gap: 10 },
-    /* Trois cartes de même largeur : c'est l'égalité qui dit qu'il n'y a
-       pas de choix par défaut. */
-    carte: {
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: 14,
-      // À 375, « 120 × 115, bas à 95 » tient sur sa ligne.
-      paddingHorizontal: 2,
+    puces: { flexGrow: 0, flexShrink: 0, marginHorizontal: -18 },
+    pucesContenu: { gap: 8, paddingHorizontal: 18, paddingBottom: 4 },
+    puce: { paddingHorizontal: 13, height: 32, borderRadius: 16, justifyContent: 'center', backgroundColor: c.surfaceSunken },
+    puceOn: { backgroundColor: c.blue },
+    puceMot: { fontSize: 13.5, fontWeight: '600', color: c.ink },
+    puceMotOn: { color: '#FFFFFF' },
+    liste: { paddingBottom: 14 },
+    section: { color: c.inkSoft, fontSize: 13, fontWeight: '700', marginTop: 16, marginBottom: 9 },
+    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, marginTop: 2 },
+    case: {
+      borderWidth: BORD,
+      borderColor: c.surfaceSunken,
       borderRadius: radius.md,
       backgroundColor: c.surfaceSunken,
+      overflow: 'hidden',
+      paddingBottom: 9,
+      alignItems: 'center',
     },
-    cartePressee: { backgroundColor: c.line },
-    mot: { color: c.ink, fontSize: 14.5, fontWeight: '700', marginTop: 8 },
-    cote: {
-      color: c.inkFaint,
-      fontSize: 11,
-      fontWeight: '600',
-      marginTop: 2,
-      textAlign: 'center',
-    },
+    caseChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
+    image: { height: undefined, aspectRatio: CASE.l / CASE.h, alignSelf: 'stretch' },
+    nom: { color: c.ink, fontSize: 13, fontWeight: '700', marginTop: 8, paddingHorizontal: 4 },
+    nomChoisi: { color: c.blue },
+    cotes: { color: c.inkSoft, fontSize: 11.5, fontWeight: '500', marginTop: 1 },
+    pied: { paddingTop: 12 },
   }),
 );

@@ -33,6 +33,7 @@ import {
   normaleVersLaPiece,
 } from './floorplan';
 import { nomDuMeuble } from './furniture';
+import { bat } from './modelesOuvertures';
 
 /** Le battant d'une porte, en mètres dans le repère du plan. */
 export interface Battant {
@@ -50,8 +51,8 @@ export function battantsDesPortes(
   walls: WallSeg[],
   rooms?: RoomShape[],
 ): Battant[] {
-  // La porte de garage ne bat pas : elle ne balaie rien.
-  const portes = openings.filter((o) => o.type === 'door' && !o.garage && !o.placard);
+  // Garage, placard, coulissante, galandage : ce qui ne bat pas ne balaie rien.
+  const portes = openings.filter(bat);
   if (portes.length === 0) return [];
   const partOf = new Map(roomParts(walls, rooms).map((p) => [p.roomId, p]));
   const pivots = pivotsDesBattants(portes.map((o) => ({ id: o.id, a: o.a, b: o.b, pivot: o.pivot })));

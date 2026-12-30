@@ -1,4 +1,5 @@
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
+import { champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
 import { battantsDesPortes, meublesQuiBloquent } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
@@ -1448,6 +1449,10 @@ function occupeesSurLeMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [nu
   }
   return out.sort((x, y) => x[0] - y[0]);
 }
+
+/** Les champs vides ne s'écrivent pas sur une ouverture neuve. */
+const sansVides = <T extends object>(o: T): T =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
 /** Les places libres d'un mur, entre ses menuiseries (voir `occupeesSurLeMur`). */
 function placesLibresDuMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [number, number][] {
@@ -4043,8 +4048,10 @@ export interface ScanState {
    */
   addOpening: (
     wallId: string,
-    nature?: 'door' | 'window' | 'opening',
+    nature?: 'door' | 'window' | 'opening' | CleModele,
   ) => string | undefined;
+  /** Donne à une ouverture un modèle du catalogue ; ses cotes relevées restent. */
+  setModeleOuverture: (id: string, cle: CleModele) => void;
   /**
    * TOUTES LES COTES D'UNE OUVERTURE, EN UN GESTE — largeur, hauteur,
    * allège, et la position depuis le nu du coin. Voir `OuvertureSheet`.
@@ -12263,7 +12270,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!wall) return;
       const wallLen = segLength(wall);
       if (wallLen < 0.4) return;
-      const cotes = COTES_MENUISERIE[nature];
+      // Une nature seule garde les cotes d'avant ; un modèle apporte les siennes.
+      const modele = nature === 'door' || nature === 'window' || nature === 'opening' ? null : ficheDe(nature);
+      const cotes = modele ?? COTES_MENUISERIE[nature as 'door' | 'window' | 'opening'];
       /*
         ELLE SE POSE DANS UNE PLACE LIBRE — agent testeur PLAN 2D : la
         menuiserie neuve tombait toujours au milieu du mur, par-dessus la
@@ -12298,10 +12307,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const mid = { x: wall.a.x + ux * tc, z: wall.a.z + uz * tc };
       const base = wall.yCenter - wall.height / 2;
       const allege = Math.min(cotes.allege, Math.max(0, wall.height - 0.4));
-      const h = Math.min(cotes.hauteur, wall.height - allege);
+      const h = Math.min(modele?.cle === 'hublot' ? len : cotes.hauteur, wall.height - allege);
+      // Ce qui coulisse se range du côté où le mur laisse le plus de place.
+      const range = place[1] - (tc + len / 2) > tc - len / 2 - place[0] ? ('b' as const) : ('a' as const);
       const opening: WallSeg = {
         id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        type: nature,
+        ...(modele ? sansVides(champsDuModele(modele.cle)) : {}),
+        type: modele ? modele.type : (nature as 'door' | 'window' | 'opening'),
+        ...(modele && (modele.cle === 'coulissante' || modele.cle === 'galandage') ? { pivot: range } : {}),
         roomId: roomOf(wall),
         /*
           À L'ÉTAGE DE SON MUR — revue « Léa » : sans niveau, une fenêtre
@@ -12402,7 +12415,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         Deux bornes soigneusement posées, et le seul nombre dont on avait
         vraiment peur passait entre les deux.
       */
-      const l =
+      const lue =
         width !== undefined && Number.isFinite(width)
           ? Math.max(0.1, Math.min(6, width))
           : len;
@@ -12415,8 +12428,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const { sol: solDuMur, hauteur: hauteurDuMur } = murPorteurDe(o, st.walls.filter((w) => niveauDe(w) === niveauDe(o)));
       const plafondDeBaie = Math.max(0.2, hauteurDuMur - (base - solDuMur));
-      const h =
-        height !== undefined && Number.isFinite(height)
+      // Un hublot est rond : sa hauteur suit sa largeur, et l'inverse.
+      const rond = estRond(o);
+      const l = rond && width === undefined && height !== undefined && Number.isFinite(height) ? Math.max(0.2, Math.min(3, plafondDeBaie, height)) : lue;
+      const h = rond
+        ? Math.max(0.2, Math.min(3, plafondDeBaie, l))
+        : height !== undefined && Number.isFinite(height)
           ? Math.max(0.2, Math.min(3, plafondDeBaie, height))
           : o.height;
       /*
@@ -12663,11 +12680,45 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 // une façade de placard.
                 garage: undefined,
                 placard: undefined,
+                // Un modèle de porte ne survit pas à une fenêtre.
+                modele: undefined,
               }
             : x,
         ),
         dirty: true,
       });
+    },
+
+    /*
+      CHANGER DE MODÈLE NE CHANGE PAS LES COTES. L'ouverture est là, mesurée :
+      une porte de 78 qui devient vitrée reste à 78. Seules exceptions, celles
+      qu'un modèle impose : une porte part du sol, un hublot est rond.
+    */
+    setModeleOuverture: (id, cle) => {
+      const st = get();
+      const o = st.openings.find((x) => x.id === id);
+      if (!o) return;
+      const murs = st.walls.filter((w) => niveauDe(w) === niveauDe(o));
+      const { sol, hauteur: plafond } = murPorteurDe(o, murs);
+      if (modeleDe(o, sol) === cle) return;
+      pushHistory(`nature:${id}`);
+      const f = ficheDe(cle);
+      const avant = o.yCenter - o.height / 2;
+      const height = cle === 'hublot' ? Math.min(segLength(o), plafond) : o.height;
+      let base = avant;
+      if (f.allege === 0) base = sol;
+      // Une fenêtre qui touchait le sol prend l'allège de son modèle, si le mur la contient.
+      else if (avant - sol < 0.05) base = sol + Math.max(0, Math.min(f.allege, plafond - height));
+      const neuf: WallSeg = {
+        ...o,
+        ...champsDuModele(cle),
+        // Une porte garde la teinte qu'on lui avait donnée.
+        teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
+        open: undefined,
+        height,
+        yCenter: base + height / 2,
+      };
+      set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });
     },
 
     /*

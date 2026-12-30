@@ -922,12 +922,21 @@ const attribut = (c: Commande, type: string): string | undefined => {
  * À DEUX VANTAUX (`PorteVantaux:2`) : chacun de son tableau jusqu'au milieu,
  * comme sur le plan. `PorteAngle` est celui du vantail de `PorteGond`,
  * `PorteAngle2` celui d'en face.
+ *
+ * LE MODÈLE (`PorteModele`, voir `modelesOuvertures`) : `vitree` et `entree`
+ * changent le vantail ; `galandage` et `coulissante` le font glisser de
+ * `PorteGlisse` pour cent de sa largeur vers `PorteGond` ; `garage` et
+ * `placard` ont leur propre façade.
  */
 function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const angleDe = (cle: string) => ((Number(attribut(c, cle) ?? 0) || 0) * Math.PI) / 180;
   const double = attribut(c, 'PorteVantaux') === '2';
   const premier: 1 | -1 = attribut(c, 'PorteGond') === 'droite' ? 1 : -1;
   const sens = attribut(c, 'PorteSens') === '-1' ? -1 : 1;
+  const modele = attribut(c, 'PorteModele');
+  if (modele === 'garage') return porteDeGarage3d(a, { W, D, H }, c);
+  if (modele === 'placard') return placard3d(a, { W, D, H }, c);
+  const coulisse = modele === 'coulissante' || modele === 'galandage';
   const teinte = c.teinte ?? TEINTES.laque;
   const cadre = Math.min(0.05, W * 0.08);
   const prof = D + 0.012;
@@ -944,7 +953,7 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     a.boite(-W / 2 + 0.02, W / 2 - 0.02, H - 0.02, H + lCh, z0, z1, 'laque', teinte, { r: [0, 0.004, 0.004], sans: ['gauche', 'droite', z < 0 ? 'arriere' : 'avant'] });
   }
   // La feuillure : l'ombre du jeu autour d'un vantail fermé, vue des deux côtés.
-  if (Math.abs(angleDe('PorteAngle')) < 0.02 && !double) {
+  if (Math.abs(angleDe('PorteAngle')) < 0.02 && !double && !coulisse) {
     const [xj, yj] = [W / 2 - cadre, H - cadre];
     for (const z of [-0.012, 0.012]) {
       for (const [x0, x1, y0, y1] of [[-xj, -xj + 0.005, 0, yj], [xj - 0.005, xj, 0, yj], [-xj, xj, yj - 0.006, yj]]) {
@@ -957,16 +966,61 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const passage = W - 2 * cadre;
   const largeur = Math.max(0.2, (double ? passage / 2 : passage) - 0.009);
   const hV = Math.max(0.3, H - cadre - 0.01);
+  if (coulisse) {
+    // Le panneau, rangé d'autant qu'il est ouvert ; sa poignée cuvette des deux côtés.
+    const part = borne((Number(attribut(c, 'PorteGlisse') ?? 0) || 0) / 100, 0, 1);
+    const surMur = modele === 'coulissante';
+    const l = surMur ? W + 0.06 : passage + 0.02;
+    const x = premier * part * (surMur ? W : passage);
+    const zP = surMur ? sens * (D / 2 + 0.045) : 0;
+    a.boite(x - l / 2, x + l / 2, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
+    const xp = x - premier * (l / 2 - 0.07);
+    for (const cote of [-1, 1]) {
+      const zf = zP + cote * (e / 2);
+      a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
+    }
+    if (surMur) {
+      // Le rail apparent, du bord de la baie au bout de la course, et ses deux galets.
+      const [r0, r1] = [premier * -(W / 2 + 0.05), premier * (W * 1.5 + 0.05)];
+      const yR = H + 0.085;
+      a.boite(r0, r1, yR - 0.018, yR + 0.018, zP - 0.006, zP + 0.006, 'noir', TEINTES.noir, { r: 0.003 });
+      for (const k of [-0.32, 0.32]) {
+        a.boite(x + k * l - 0.014, x + k * l + 0.014, H - 0.06, yR + 0.02, zP + sens * 0.02, zP + sens * 0.028, 'noir', TEINTES.noir, { r: 0.003 });
+        a.tube([x + k * l, yR + 0.03, zP + sens * 0.006], [x + k * l, yR + 0.03, zP + sens * 0.03], 0.034, 0.034, 'noir', TEINTES.noir, { seg: 16 });
+      }
+    }
+    return;
+  }
   const vantail = (gond: 1 | -1, angle: number) => {
     const xg = gond * (W / 2 - cadre);
     a.avec(tourner('y', gond * sens * angle, [xg, 0, 0]), () => {
       const x0 = xg - gond * 0.0045;
       const x1 = xg - gond * largeur;
-      a.boite(x0, x1, 0.008, 0.008 + hV, -e / 2, e / 2, 'laque', teinte, { r: 0.004 });
+      if (modele === 'vitree') verriere(a, Math.min(x0, x1), Math.max(x0, x1), 0.008, 0.008 + hV, e, teinte);
+      else a.boite(x0, x1, 0.008, 0.008 + hV, -e / 2, e / 2, 'laque', teinte, { r: 0.004 });
+      if (modele === 'entree') {
+        // Vue des deux côtés : un jour vertical dépoli près du gond, trois joints creux.
+        const xj = xg - gond * (largeur * 0.24);
+        for (const cote of [-1, 1]) {
+          const zf = cote * (e / 2);
+          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'verre', TEINTES.vitreClaire, { r: 0.002 });
+          for (const y of [0.25, 0.5, 0.75]) {
+            const [j0, j1] = [xj - gond * 0.09, x1 + gond * 0.02];
+            a.boite(j0, j1, hV * y - 0.003, hV * y + 0.003, zf - cote * 0.001, zf + cote * 0.001, 'noir', JOINT);
+          }
+        }
+        // La barre de tirage, du côté où la porte ne s'ouvre pas : le dehors.
+        const zb = -sens * (e / 2);
+        const xb = xg - gond * (largeur - 0.09);
+        for (const y of [0.75, 1.45]) a.tube([xb, y, zb], [xb, y, zb - sens * 0.05], 0.008, 0.008, 'inox', TEINTES.inox, { seg: 8 });
+        a.tube([xb, 0.6, zb - sens * 0.055], [xb, 1.6, zb - sens * 0.055], 0.014, 0.014, 'inox', TEINTES.inox, { seg: 12 });
+      }
       // Les poignées, une de chaque côté, à 1,05 m, à l'opposé du gond.
       const xp = xg - gond * (largeur - 0.065);
       const yp = Math.min(1.05, hV * 0.5);
       for (const cote of [-1, 1]) {
+        // Dehors, la porte d'entrée a sa barre de tirage.
+        if (modele === 'entree' && cote === -sens) continue;
         const zr = cote * (e / 2 + 0.002);
         a.boite(xp - 0.018, xp + 0.018, yp - 0.07, yp + 0.07, zr, zr + cote * 0.008, 'chrome', TEINTES.chrome, { r: 0.004 });
         a.tube([xp, yp + 0.03, zr], [xp, yp + 0.03, zr + cote * 0.05], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 10 });
@@ -976,6 +1030,87 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   };
   vantail(premier, angleDe('PorteAngle'));
   if (double) vantail(premier === 1 ? -1 : 1, angleDe('PorteAngle2'));
+}
+
+/** Un vantail vitré à petits bois : un cadre fin, une traverse à mi-jambe, huit carreaux. */
+function verriere(a: Atelier, x0: number, x1: number, y0: number, y1: number, e: number, teinte: string) {
+  const m = 0.055;
+  const fin = 0.018;
+  const z = e / 2;
+  a.boite(x0, x0 + m, y0, y1, -z, z, 'laque', teinte, { r: 0.003 });
+  a.boite(x1 - m, x1, y0, y1, -z, z, 'laque', teinte, { r: 0.003 });
+  a.boite(x0 + m, x1 - m, y1 - m, y1, -z, z, 'laque', teinte, { r: 0.003 });
+  a.boite(x0 + m, x1 - m, y0, y0 + 0.11, -z, z, 'laque', teinte, { r: 0.003 });
+  const [xa, xb, ya, yb] = [x0 + m, x1 - m, y0 + 0.11, y1 - m];
+  const xm = (xa + xb) / 2;
+  a.boite(xm - fin / 2, xm + fin / 2, ya, yb, -z * 0.7, z * 0.7, 'laque', teinte);
+  for (const k of [1, 2, 3]) {
+    const y = ya + ((yb - ya) * k) / 4;
+    a.boite(xa, xb, y - fin / 2, y + fin / 2, -z * 0.7, z * 0.7, 'laque', teinte);
+  }
+  a.boite(xa, xb, ya, yb, -0.004, 0.004, 'verre', TEINTES.vitreClaire);
+}
+
+/** La porte de garage sectionnelle : quatre panneaux, un rang de hublots en haut. */
+function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const teinte = c.teinte ?? TEINTES.laque;
+  const cadre = Math.min(0.06, W * 0.05);
+  a.boite(-W / 2, -W / 2 + cadre, 0, H, -D / 2, D / 2, 'laque', teinte);
+  a.boite(W / 2 - cadre, W / 2, 0, H, -D / 2, D / 2, 'laque', teinte);
+  a.boite(-W / 2, W / 2, H - cadre, H, -D / 2, D / 2, 'laque', teinte);
+  const [x0, x1, hP] = [-W / 2 + cadre, W / 2 - cadre, (H - cadre) / 4];
+  for (let k = 0; k < 4; k++) {
+    // Le jeu entre deux panneaux fait la ligne d'ombre qui les dit.
+    a.boite(x0, x1, k * hP + 0.006, (k + 1) * hP - 0.006, -0.022, 0.022, 'laque', teinte, { r: 0.008 });
+    if (k > 0) a.boite(x0, x1, k * hP - 0.006, k * hP + 0.006, -0.012, 0.012, 'noir', JOINT);
+  }
+  const n = Math.max(2, Math.round((x1 - x0) / 0.58));
+  const pas = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) {
+    const xm = x0 + (i + 0.5) * pas;
+    const ym = 3.5 * hP;
+    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'verre', TEINTES.vitreClaire, { r: 0.004 });
+  }
+  for (const cote of [-1, 1]) a.boite(-0.07, 0.07, hP * 0.5 - 0.012, hP * 0.5 + 0.012, cote * 0.02, cote * 0.045, 'noir', TEINTES.noir, { r: 0.004 });
+}
+
+/** La façade de placard : deux ou trois panneaux sur deux rails, un miroir au milieu des trois. */
+function placard3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const teinte = c.teinte ?? TEINTES.laque;
+  const n = W >= 1.5 ? 3 : 2;
+  const prof = Math.min(D, 0.09);
+  const cadre = 0.025;
+  for (const [y0, y1] of [[0, 0.012], [H - 0.035, H]]) a.boite(-W / 2, W / 2, y0, y1, -prof / 2, prof / 2, 'inox', TEINTES.inoxBrosse);
+  const pas = W / n;
+  for (let k = 0; k < n; k++) {
+    const [x0, x1] = [Math.max(-W / 2, -W / 2 + k * pas - 0.02), Math.min(W / 2, -W / 2 + (k + 1) * pas + 0.02)];
+    const z = (k % 2 === 0 ? 1 : -1) * prof * 0.24;
+    const [y0, y1] = [0.014, H - 0.036];
+    // Le profil aluminium tout autour, le panneau en retrait dedans.
+    a.boite(x0, x0 + cadre, y0, y1, z - 0.014, z + 0.014, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
+    a.boite(x1 - cadre, x1, y0, y1, z - 0.014, z + 0.014, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
+    const glace = n === 3 && k === 1;
+    a.boite(x0 + cadre, x1 - cadre, y0, y1, z - 0.009, z + 0.009, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte);
+  }
+}
+
+/** Un hublot : un anneau, son vitrage, et la lèvre qui couvre le joint des deux côtés. */
+function hublot3d(a: Atelier, { W, D, H }: Gabarit, vitre: string, matVitre: Matiere) {
+  const R = Math.min(W, H) / 2;
+  const [sx, sz] = [W / 2 / R, H / 2 / R];
+  // Tourné autour de la verticale, puis redressé : son axe devient celui du mur.
+  a.avec(tourner('x', -Math.PI / 2, [0, H / 2, 0]), () => {
+    const y = H / 2;
+    const p = D / 2 + 0.012;
+    a.tour(
+      [
+        [R - 0.055, y - p, true], [R + 0.03, y - p, true], [R + 0.03, y - D / 2, true], [R + 0.002, y - D / 2, true],
+        [R + 0.002, y + D / 2, true], [R + 0.03, y + D / 2, true], [R + 0.03, y + p, true], [R - 0.055, y + p, true], [R - 0.055, y - p, true],
+      ],
+      0, 0, 'laque', TEINTES.laque, { seg: 40, sx, sz },
+    );
+    a.tour([[0, y - 0.01], [R - 0.05, y - 0.01, true], [R - 0.05, y + 0.01, true], [0, y + 0.01]], 0, 0, matVitre, vitre, { seg: 40, sx, sz });
+  });
 }
 
 /**
@@ -1002,6 +1137,7 @@ function fenetre3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const clair = attribut(c, 'Vitrage') === 'clair';
   const vitre = clair ? TEINTES.vitreClaire : c.teinte ?? TEINTES.ciel;
   const matVitre: Matiere = clair ? 'verre' : 'vitrage';
+  if (type === 'hublot') return hublot3d(a, { W, D, H }, vitre, matVitre);
   const blanc = TEINTES.laque;
   const auSol = type === 'portefenetre' || type === 'coulissant';
   // Le dormant : un cadre de cinq centimètres, côté pièce dans l'épaisseur.
@@ -1053,18 +1189,19 @@ function fenetre3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   };
 
   if (type === 'coulissant') {
-    // Deux rails, deux vantaux qui se recouvrent de quatre centimètres.
-    const milieu = (xi0 + xi1) / 2;
+    // Deux rails ; les panneaux s'y rangent un sur deux et se recouvrent de quatre centimètres.
+    const n = Math.max(2, vantaux);
     const recouvre = 0.04;
     const ep = 0.035;
-    const zExt = zc - sens * 0.02;
-    const zInt = zc + sens * 0.02;
-    vantail(xi0, milieu + recouvre / 2, zExt, ep, 0.08);
-    vantail(milieu - recouvre / 2, xi1, zInt, ep, 0.08);
+    const pas = (xi1 - xi0) / n;
+    const rail = (k: number) => zc + sens * (k % 2 === 0 ? -0.02 : 0.02);
+    for (let k = 0; k < n; k++) {
+      vantail(xi0 + k * pas - (k > 0 ? recouvre / 2 : 0), xi0 + (k + 1) * pas + (k < n - 1 ? recouvre / 2 : 0), rail(k), ep, 0.08);
+    }
     // Les poignées cuvettes, sur les montants extérieurs, côté pièce.
     for (const [x, zv] of [
-      [xi0 + 0.03, zExt],
-      [xi1 - 0.03, zInt],
+      [xi0 + 0.03, rail(0)],
+      [xi1 - 0.03, rail(n - 1)],
     ] as const) {
       const zf = zv + sens * (ep / 2);
       a.boite(x - 0.011, x + 0.011, yMain - 0.13, yMain + 0.13, zf, zf + sens * 0.012, 'inox', TEINTES.inox, { r: 0.004 });

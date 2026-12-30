@@ -70,6 +70,7 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
+import { bat, glisse, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
 import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
@@ -706,7 +707,7 @@ export function ResultScreen() {
   const resizeOpening = useScanStore((s) => s.resizeOpening);
   const removeOpening = useScanStore((s) => s.removeOpening);
   const setAllege = useScanStore((s) => s.setAllege);
-  const setOpeningType = useScanStore((s) => s.setOpeningType);
+  const setModeleOuverture = useScanStore((s) => s.setModeleOuverture);
   const addObject = useScanStore((s) => s.addObject);
 
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -1677,6 +1678,8 @@ export function ResultScreen() {
   */
   const natureAChanger = useRef<string | null>(null);
   const [choixNature, setChoixNature] = useState(false);
+  /** Le modèle de l'ouverture qu'on change, lu à l'ouverture du catalogue. */
+  const [modeleEnPlace, setModeleEnPlace] = useState<CleModele | null>(null);
   /**
    * L'origine des cotes d'une pièce, DANS LA TRAME DU LOGEMENT.
    *
@@ -7352,12 +7355,13 @@ export function ResultScreen() {
                   elle sert aussi bien à corriger qu'à créer, et l'on ne
                   décrit plus en mots ce qu'un dessin montre.
                 */
-                label: 'Nature',
+                label: 'Modèle',
                 icone: SOLAIRES.ouvertures,
                 sansMot: true,
                 ghost: true,
                 onPress: () => {
                   natureAChanger.current = selectedOpening.id;
+                  setModeleEnPlace(modeleDe(selectedOpening, murPorteurDe(selectedOpening, walls).sol));
                   setChoixNature(true);
                 },
               },
@@ -7370,10 +7374,12 @@ export function ResultScreen() {
                 côté des paumelles, et une porte dessinée à l'envers envoie
                 percer derrière le battant.
               */
-              ...(selectedOpening.type === 'door'
+              ...(selectedOpening.type === 'door' && (bat(selectedOpening) || glisse(selectedOpening))
                 ? [
                     {
-                      label: 'Charnière',
+                      // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
+                      label: glisse(selectedOpening) ? 'Côté où elle se range' : 'Charnière',
+                      mot: glisse(selectedOpening) ? 'Côté' : 'Charnière',
                       icone: SOLAIRES.charniere,
                       sansMot: true,
                       ghost: true,
@@ -7384,8 +7390,9 @@ export function ResultScreen() {
                         haptic('succes');
                       },
                     },
-                    {
-                      label: 'Sens d’ouverture',
+                    // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
+                    ...(selectedOpening.modele === 'galandage' ? [] : [{
+                      label: glisse(selectedOpening) ? 'Changer de côté du mur' : 'Sens d’ouverture',
                       mot: 'Sens',
                       icone: SOLAIRES.sens,
                       sansMot: true,
@@ -7396,7 +7403,11 @@ export function ResultScreen() {
                           .flipBattant(selectedOpening.id, 'sens');
                         haptic('succes');
                       },
-                    },
+                    }]),
+                  ]
+                : []),
+              ...(selectedOpening.type === 'door'
+                ? [
                     {
                       /*
                         LA TEINTE DE LA PORTE — relevé du patron : « les
@@ -8446,23 +8457,24 @@ export function ResultScreen() {
       */}
       <ChoixOuverture
         visible={choixNature}
+        actuel={modeleEnPlace}
         onClose={() => setChoixNature(false)}
-        onChoisir={(nature) => {
+        onChoisir={(modele) => {
           const id = natureAChanger.current;
           natureAChanger.current = null;
           if (!id) return;
-          setOpeningType(id, nature);
+          setModeleOuverture(id, modele);
           haptic('succes');
         }}
       />
       <ChoixOuverture
         visible={choixOuverture}
         onClose={() => setChoixOuverture(false)}
-        onChoisir={(nature) => {
+        onChoisir={(modele) => {
           const mur = murAPercer.current;
           murAPercer.current = null;
           if (!mur) return;
-          const id = addOpening(mur, nature);
+          const id = addOpening(mur, modele);
           haptic('succes');
           /*
             LA MENUISERIE NEUVE DEMANDE SES COTES — relevé du patron :

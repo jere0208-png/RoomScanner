@@ -38,6 +38,7 @@ import {
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
 import { pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
+import { glisse } from './modelesOuvertures';
 import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
 import { CEILINGS, estLuminaire } from './ceiling';
@@ -293,8 +294,15 @@ function aCoteDeLaPorte(
   const RECUL = 0.25;
   for (const { o, m, proj } of candidates) {
     const b = battants.find((x) => x.id === o.id);
-    const tPivot = b ? proj(b.pivot) : proj(o.a);
-    const tAutre = b && b.ferme ? proj(b.ferme) : proj(o.b);
+    /*
+      UNE PORTE QUI COULISSE se range d'un côté : le long du mur, elle
+      cacherait l'interrupteur ; dans le mur, il n'y a pas de place pour sa
+      boîte. Il va de l'autre côté, toujours.
+    */
+    const coulisse = glisse(o);
+    const range = o.pivot === 'b' ? o.b : o.a;
+    const tPivot = b ? proj(b.pivot) : proj(coulisse ? range : o.a);
+    const tAutre = b && b.ferme ? proj(b.ferme) : proj(coulisse && range === o.b ? o.a : o.b);
     const t0 = Math.min(proj(o.a), proj(o.b));
     const t1 = Math.max(proj(o.a), proj(o.b));
     // Le côté poignée : le tableau opposé au gond (deux vantaux : les deux se valent).
@@ -307,7 +315,7 @@ function aCoteDeLaPorte(
       (b.ouvert.x - b.pivot.x) * (room.interieur.x - b.pivot.x) +
         (b.ouvert.z - b.pivot.z) * (room.interieur.z - b.pivot.z) >
         0;
-    const essais = o.vantaux === 2 || !ouvreIci ? [cotePoignee, coteGond] : [cotePoignee];
+    const essais = !coulisse && (o.vantaux === 2 || !ouvreIci) ? [cotePoignee, coteGond] : [cotePoignee];
     for (const along of essais) {
       if (!m.libres.some(([x0, x1]) => along >= x0 && along <= x1)) continue;
       m.libres = retirer(m.libres, along - ECART, along + ECART);

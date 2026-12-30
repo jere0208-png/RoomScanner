@@ -359,7 +359,7 @@ export function sansBaiesEnDouble(openings: WallSeg[]): WallSeg[] {
 const JEU_ENTRE_VANTAUX = 0.03;
 const PORTE_A_DEUX_VANTAUX = 1.2;
 const estUnVantail = (o: WallSeg, L: number) =>
-  o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && L >= 0.3 && L <= 1;
+  o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && !o.modele && L >= 0.3 && L <= 1;
 
 export function portesDoubles(
   openings: WallSeg[],
@@ -372,7 +372,7 @@ export function portesDoubles(
     const o = openings[i];
     if (prises.has(o.id)) continue;
     const L = segLength(o);
-    if (o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && L >= PORTE_A_DEUX_VANTAUX) {
+    if (o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && !o.modele && L >= PORTE_A_DEUX_VANTAUX) {
       out.push({ ...o, vantaux: 2, pivot: undefined });
       prises.add(o.id);
       continue;
