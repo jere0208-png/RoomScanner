@@ -246,17 +246,30 @@ Tour 5, corrigé : murs de face faux quand la cloison est dessinée avant le tou
 de la cuisine sans meuble bas ; corde en travers des portes du DXF ; meuble hors des pièces laissé sur place par un étage qu'on
 recale. Reste connu : « Scinder » après un mur percé puis une pièce glissée peut laisser un éclat de 5 mm, superposé à un mur
 (`ouverte`, graine 520738260) ; le plan et les surfaces restent justes. Vague 1 terminée : finitions
-(12 points, puis 6 retouches du designer) et mise en page du PDF (7 points). Restes connus des documents : page de garde à 4 niveaux
+(12 points, puis 6 retouches du designer) et mise en page du PDF (7 points). Restes connus des documents : (page de garde à 4 niveaux : fait)
 (« Contenu du dossier » sur les cases) ; plateau équipé au 1:150 très chargé ; cotes « 0,40 m » des retours d'un petit décrochement
 écrites à moitié sur le mur ; « Mesurer » coupé à 200 %. Vague 1 PUBLIÉE sur `main` (2430484,
 exécution 52680836706). Vague 2 ouverte : `testeur-scan` et `testeur-3d` (images dans `scratchpad/t5/`), puis électricien et plan 2D, novice et
 simplicité, robustesse et concurrence.
 
-Tour 5, vague 2 : `testeur-3d` a rendu 7 constats. Les deux graves (deux pièces sous le même numéro quand un tour en U ou en L passe sur
-sa cloison ; contour penché par une première cloison en biais, voir `cadreDuTrace`) sont corrigés et publiés à part. Les cinq
-autres (couleur des meubles, muraux décollés, traits des pièces accolées, douches, plaque de 60) : branche `tour/3d-5`, en cours.
-`testeur-scan` : en cours, notes dans `scratchpad/t5/scan/constats.md`. La relecture a aussi noté, pour la question de la visite
-face à un mur : `pointDeDepart` choisit où l'on marche le plus loin, pas où l'on voit le plus loin.
+Tour 5, vagues 2 et 3 (30/12), PUBLIÉ : « Dessiner » (deux pièces sous le même numéro, contour penché par une cloison en biais, voir
+`cadreDuTrace`) ; les sept constats 3D ; le scan (`prolongerLesBouts` : la pièce perdue pour un mur arrêté à 15 cm ; bilan « À compléter » ;
+« Pièce non ajoutée » ; « Recalculer » qui répond ; « Recommencer » après un assemblage raté ; consignes jamais affichées retirées) ; page de
+garde à quatre niveaux ; électricité, points 1 à 4 (plaque de la fiche en 6 mm² / 32 A, tableau hors salle d'eau et WC, prise du lave-linge
+hors volumes, cuisine ouverte = séjour sur la surface moins 8 m² + six socles, d'après les guides Schneider et EDF).
+RESTE DU LOT ÉLECTRICITÉ, à reprendre (scripts et `constats.md` du relecteur dans `scratchpad/t5/elec/`, qui peut disparaître) :
+- 5. caméra et détecteur de présence comptés comme éclairage (`nfc15100.ts`, test `watts > 0`, deux endroits ; `auto.ts`, « n'importe quel
+  appareil de plafond vaut lumière ») : une seule fonction « est un luminaire » ; la caméra (PoE, 12 V) hors des circuits d'éclairage ; le
+  détecteur vaut commande.
+- 6. RJ45 en trop : `corrigerConstat` pose au niveau affiché ce qui manque à un autre niveau ; `compte('rj45')` ignore les plaques combinées
+  (employer `rjOf`).
+- 7. `conduits.ts` : un seul va-et-vient fait compter en navettes toutes les commandes du circuit (T3 : 83 m au lieu de 28).
+- 8. prise commandée : Legrand la met sur le circuit d'éclairage, comptée comme un point ; l'app la laisse en 20 A. À faire seulement si le
+  tableau, le schéma et la liste suivent.
+- 9. prise 32 A : boîte Ø 85, pas Ø 67 ; tableau existant : contacteur et télérupteur ne sont pas des circuits.
+Idée notée, pas un défaut : encastrer la plaque dans un îlot (celle du catalogue est un meuble complet, elle se range à côté).
+À voir sur iPhone : où RoomPlan arrête ses murs entre deux pièces ; l'avertissement « Il manque un mur » (natif, `trouDuContour`), muet
+44 fois sur 48 dans les essais. Ensuite, par deux : plan 2D et novice ; simplicité et robustesse ; concurrence.
 
 ## Stabilité (30/12)
 
