@@ -35,6 +35,7 @@ import {
   SNAPSHOT_ROOMS,
   SNAPSHOT_WALLS,
 } from '../src/export/snapshotFixture';
+import { aLEcran } from '../tools/epreuves/feuille';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -138,7 +139,10 @@ const A_PLAT: Pose = [
 const empreinte = (t: TestRenderer.ReactTestRenderer) =>
   t.root
     .findAll((n) => typeof n.props?.x1 === 'number')
-    .map((n) => `${n.props.x1},${n.props.y1}`)
+    .map((n) => {
+      const p = aLEcran(n, { x: n.props.x1, y: n.props.y1 });
+      return `${p.x},${p.y}`;
+    })
     .join('|');
 
 const toileDe = (tree: TestRenderer.ReactTestRenderer) =>
