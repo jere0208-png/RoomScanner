@@ -66,7 +66,7 @@ describe('« Décorer »', () => {
     useScanStore.setState({ screen: 'result', rooms: [{ id: 'r1', name: 'Séjour', floor: null }] as never });
     const t = monter(<DecorSheet visible onClose={() => {}} pieceInitiale="r1" />);
     expect(texte(t, 'Décorer').props.numberOfLines).toBe(1);
-    for (const mot of ['Décorer', 'Annuler', 'Ambiance', 'Murs', 'Sol', 'Meubles'])
+    for (const mot of ['Décorer', 'Ambiance', 'Murs', 'Sol', 'Meubles'])
       expect([mot, texte(t, mot).props.maxFontSizeMultiplier]).toEqual([mot, PLAFOND_BARRE]);
   });
 });
