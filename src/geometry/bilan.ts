@@ -107,11 +107,11 @@ const BAREME: Record<
   structure: {
     sur: 55,
     libelle: 'Pièces refermées',
-    // Le scan est fini quand on lit cette phrase : elle nomme le bouton qui
-    // le reprend, au lieu de dire « avant de terminer ». Ses espaces ne
-    // se coupent pas : « Scanner » commençait la ligne sans son guillemet.
+    // Le scan est fini quand on lit cette phrase : elle dit où le reprendre,
+    // au lieu de « avant de terminer ». Ses espaces ne se coupent pas : le
+    // bouton commençait la ligne sans son guillemet.
     conseil:
-      'Une pièce n’est pas fermée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
+      'Une pièce n’est pas fermée\u00a0: rescannez-la par «\u00a0Ajouter une pièce\u00a0», menu\u00a0⋯ du plan.',
   },
   precision: {
     sur: 35,

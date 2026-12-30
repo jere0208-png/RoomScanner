@@ -254,6 +254,8 @@ describe('La cuisine ouverte garde ses six socles, en plus de ceux du séjour', 
     const socles = (m2: number) => exigencesDeLaPiece('sejour', m2, true).socles - 6;
     expect([12, 20, 28, 32, 36, 60].map(socles)).toEqual([5, 5, 5, 6, 7, 7]);
     expect(exigencesDeLaPiece('sejour', 30, true)).toMatchObject({ rj45: 1, surPlan: 4 });
+    // La règle dit les nombres de cette pièce, en deux lignes.
+    expect(exigencesDeLaPiece('sejour', 31, true).regle).toBe('Séjour : 6 socles, 1 RJ45. Cuisine ouverte : 6, dont 4 au plan de travail.');
     // Un séjour sans cuisine, ou une cuisine fermée, gardent leur compte.
     expect(exigencesDeLaPiece('sejour', 30, false).socles).toBe(7);
     expect(exigencesDeLaPiece('cuisine', 12, false).socles).toBe(6);

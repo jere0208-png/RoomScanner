@@ -1051,7 +1051,7 @@ export function DecorSheet({
                               hauteur={VIGNETTE_CARTE.hauteur}
                               testID={`vignette-meuble-${o.id}`}
                             />
-                            <View style={[s.meubleTeinte, { backgroundColor: teinte?.hex ?? c.surface }]} />
+                            {laTeinteSeVoit(o) && <View style={[s.meubleTeinte, { backgroundColor: teinte?.hex ?? c.surface }]} />}
                             {rang ? (
                               <View style={s.meubleRang}>
                                 <Text style={s.meubleRangTexte}>{rang}</Text>
@@ -1072,10 +1072,10 @@ export function DecorSheet({
                     // Un WC, une télévision : aucune couleur n'y changerait rien, on n'en propose pas.
                     if (!laTeinteSeVoit(meuble)) {
                       return (
-                        <>
-                          <Text style={s.section}>{nom}</Text>
+                        // La place d'un nuancier : la feuille ne saute pas d'un meuble à l'autre.
+                        <View style={{ minHeight: 110 }}>
                           <Text style={s.aide}>Ce modèle garde sa couleur d’origine.</Text>
-                        </>
+                        </View>
                       );
                     }
                     return (
