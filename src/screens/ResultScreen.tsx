@@ -5384,7 +5384,8 @@ export function ResultScreen() {
         lisent sous le nom.
       */}
       <View ref={rangeeDuHaut} onLayout={ancrerLesAstuces} style={[styles.tete, { top: hautTete }]} pointerEvents="box-none">
-        <Verre>
+        {/* Au-dessus du fond du titre, qui coupait net son ombre. */}
+        <Verre style={styles.retourDevant}>
           <Presse
             style={styles.rond}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
