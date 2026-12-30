@@ -17,7 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { RoomScan, scanEvents } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useRoomScan } from '../src/native/useRoomScan';
@@ -166,5 +166,27 @@ describe('le natif ne perd plus de passage', () => {
     expect(corps(m, 'private func relacherLaVue()')).toContain('arSession.pause()');
     expect(corps(m, 'func start(fresh: Bool')).toContain('tenirEveille(true)');
     expect(corps(m, 'func abandonner()')).toContain('tenirEveille(false)');
+  });
+
+  it('« Recommencer » sur le même écran retrouve une vue, même rendue', () => {
+    const start = corps(m, 'func start(fresh: Bool');
+    expect(start).toMatch(/pendingStart = true[\s\S]*captureView == nil, let boite = self\.conteneur, boite\.window != nil \{\s+self\.poserLaVue\(dans: boite\)/);
+    expect(m).toContain('private weak var conteneur: UIView?');
+  });
+});
+
+describe('« Terminer » ne couvre plus la miniature d’Apple', () => {
+  it('sur les iPhone à LiDAR les plus étroits (390 et 393 points)', () => {
+    monter(<ScanScreen />);
+    const bouton = arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Terminer' && n.props.style)[0];
+    const style = StyleSheet.flatten(bouton.props.style);
+    // « Terminer » en 16 points gras : 68 à 70 points de large.
+    const largeur = 70 + 2 * style.paddingHorizontal;
+    const bord = StyleSheet.flatten(
+      arbre!.root.findAll((n) => n.props.pointerEvents === 'box-none' && StyleSheet.flatten(n.props.style)?.bottom !== undefined)[0].props.style,
+    );
+    for (const ecran of [390, 393]) {
+      expect(ecran - (bord.right ?? bord.paddingHorizontal ?? 0) - largeur).toBeGreaterThan(ecran / 2 + 65);
+    }
   });
 });

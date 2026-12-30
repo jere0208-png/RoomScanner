@@ -32,6 +32,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   static let shared = RoomScanManager()
 
   private(set) var captureView: RoomCaptureView?
+  /// L'écran de scan affiché, qui survit à la vue qu'on lui a donnée.
+  private weak var conteneur: UIView?
   private let configuration = RoomCaptureSession.Configuration()
   private var stopResolver: RCTPromiseResolveBlock?
   private var stopRejecter: RCTPromiseRejectBlock?
@@ -195,11 +197,17 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   func makeContainer() -> UIView {
     let boite = UIView(frame: .zero)
+    conteneur = boite
+    poserLaVue(dans: boite)
+    return boite
+  }
+
+  private func poserLaVue(dans boite: UIView) {
     let scan = makeCaptureView()
     scan.frame = boite.bounds
     scan.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    boite.subviews.forEach { $0.removeFromSuperview() }
     boite.addSubview(scan)
-    return boite
   }
 
   func makeCaptureView() -> RoomCaptureView {
@@ -301,6 +309,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         view.captureSession.run(configuration: self.configuration)
       } else {
         self.pendingStart = true
+        // « Recommencer » sur le même écran, sa vue déjà rendue (voir
+        // `relacherLaVue`) : une vue neuve prend sa place, et démarre.
+        if self.captureView == nil, let boite = self.conteneur, boite.window != nil {
+          self.poserLaVue(dans: boite)
+        }
       }
     }
   }

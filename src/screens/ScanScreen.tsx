@@ -801,7 +801,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   stopButton: {
     backgroundColor: c.blue,
     borderRadius: 27,
-    paddingHorizontal: 26,
+    // Resserré : la miniature qu'Apple dessine en bas au centre (130 points de
+    // large) passait dessous. Le bouton garde ses 50 points de haut.
+    paddingHorizontal: 18,
     paddingVertical: 16,
     shadowColor: c.blue,
     shadowOpacity: 0.5,
