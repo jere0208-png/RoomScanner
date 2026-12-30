@@ -400,3 +400,9 @@ iPhone simulé, 30/12 à 19 h 32 : l'ombre de la 3D tient dessus, tournée, incl
 (le bouton se nomme « Aller dans : … ») : corrigé, carrelage encore à juger. À regarder : fines lignes verticales en pointillé sur des murs, au banc seulement jusqu'ici ; l'arrivée dans une
 pièce regarde la porte, pas la pièce (question « départ de la visite » en attente du patron).
 Une planche à 200 % montrée sans légende a fait croire au patron que tout était cassé : toute planche porte la taille d'écran, la taille du texte et le thème.
+
+30/12, le logement (spécialiste). Relevé du patron : « Tu n'as pas pensé à tout : les plinthes ». Elles viennent seules en 3D et en visite, avec le sol sous les portes, la barre de seuil,
+la crédence, la faïence de douche et de baignoire. Garage, balcon et buanderie n'ont plus de parquet. Rien en 2D ni dans les documents, sauf ce parquet retiré. Rien en Swift.
+Coût mesuré, 30 pièces : bâti 4 624 → 5 212 triangles, cuisson du jour +7 % de points. Inventaire complet : `logement.md`.
+Pourquoi personne ne l'avait vu : chacun jugeait ce qui est dessiné, personne ne dressait la liste de ce qui devrait l'être.
+Les trois suivantes : garde-corps du balcon (accord du patron) ; appui de fenêtre dehors ; volets au choix de la fenêtre.

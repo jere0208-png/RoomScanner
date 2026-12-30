@@ -4567,7 +4567,7 @@ export function buildScene(
  * continue, comme chez soi.
  */
 const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i;
-const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|ilot|evier|colonnefour)/i;
+const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|meubleangle|ilot|evier|colonne(four|cuisine))/i;
 const estEncastre = (m: PoseDeMeuble): boolean =>
   m.yb < 0.05 && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
 
@@ -4575,7 +4575,7 @@ const estEncastre = (m: PoseDeMeuble): boolean =>
 const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   const modele = m.modele ?? '';
   if (/bathtub|shower/i.test(m.category)) return 'eau';
-  if (/^colonnefour/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
+  if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
   if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
   return /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
