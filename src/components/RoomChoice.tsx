@@ -15,7 +15,7 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
-import { radius, themedStyles, useTheme, type Palette } from '../theme';
+import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 
 export interface RoomModel {
   nom: string;
@@ -123,10 +123,10 @@ export function RoomChoice({
             W={W}
             H={H}
           />
-          <Text style={styles.nom} numberOfLines={1}>
+          <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
             {m.nom}
           </Text>
-          <Text style={styles.cotes} numberOfLines={1}>
+          <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {`${fr(m.largeur)} × ${fr(m.profondeur)} m`}
           </Text>
         </TouchableOpacity>
@@ -154,10 +154,10 @@ export function RoomChoice({
             strokeDasharray="5 4"
           />
         </Svg>
-        <Text style={styles.nom} numberOfLines={1}>
+        <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           Sur mesure
         </Text>
-        <Text style={styles.cotes} numberOfLines={1}>
+        <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
           À vos cotes
         </Text>
       </TouchableOpacity>
@@ -179,6 +179,7 @@ const getStyles = themedStyles((c: Palette) => ({
     flexGrow: 1,
     alignItems: 'center' as const,
     paddingVertical: 10,
+    paddingHorizontal: 6,
     borderRadius: radius.md,
     backgroundColor: c.surfaceSunken,
     borderWidth: 1,

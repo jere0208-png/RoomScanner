@@ -480,11 +480,16 @@ describe('7. un vrai écran de pause', () => {
     expect(textes(t)).not.toContain('Scan en pause');
   });
 
-  it('il propose aussi de terminer, et les commandes du bas restent', () => {
+  it('il propose aussi de terminer, et rien ne le redit en bas', () => {
     enScan({ paused: true });
     const t = monter(<ScanScreen />);
     expect(parLabel(t, 'Terminer le scan')).toHaveLength(1);
-    expect(parLabel(t, 'Reprendre le scan')).toHaveLength(1);
+    expect(parLabel(t, 'Reprendre')).toHaveLength(1);
+    // Sous la carte, les mêmes boutons doublaient les siens.
+    expect(parLabel(t, 'Reprendre le scan')).toHaveLength(0);
+    expect(parLabel(t, 'Terminer')).toHaveLength(0);
+    act(() => useScanStore.setState({ paused: false }));
+    expect(parLabel(t, 'Mettre en pause')).toHaveLength(1);
     expect(parLabel(t, 'Terminer')).toHaveLength(1);
   });
 });
@@ -507,11 +512,9 @@ describe('8. les boutons du scan suivent les marges de l’iPhone', () => {
   it('la page caméra aussi', () => {
     act(() => useScanStore.setState({ screen: 'camera' } as never));
     const t = monter(<CameraScreen />);
-    const page = t.root.findAll((x) => {
-      const s = StyleSheet.flatten(x.props?.style);
-      return !!s && s.paddingTop !== undefined && s.paddingHorizontal === 24;
-    })[0];
-    expect(StyleSheet.flatten(page.props.style).paddingTop).toBe(59 + 4);
+    // La zone sûre, puis la marge de l'en-tête commun : la hauteur de toutes les pages.
+    const hauts = t.root.findAllByType(View).map((x) => StyleSheet.flatten(x.props.style)?.paddingTop);
+    expect(hauts).toContain(59);
   });
 });
 
@@ -539,6 +542,6 @@ describe('9. des mots qui guident', () => {
 
   it('la page caméra, seule page vue avant le premier scan, dit le bon geste', () => {
     const t = monter(<CameraScreen />);
-    expect(textes(t)).toContain('Passez de pièce en pièce sans terminer : tout sera assemblé ensemble.');
+    expect(textes(t)).toContain('Passez de pièce en pièce, sans terminer.');
   });
 });

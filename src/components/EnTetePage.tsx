@@ -8,12 +8,15 @@
  * même largeur : plus de rond vide à droite pour l'équilibrer.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ombreBouton, themedStyles, useTheme, type Palette } from '../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { themedStyles, useTheme, type Palette } from '../theme';
 import { BackChevron } from './BackChevron';
+import { BoutonRond } from './BoutonRond';
 
 /** Sous la zone sûre, à la hauteur de l'accueil et de « Mes plans ». */
 export const HAUT_EN_TETE = 12;
+/** Un titre entre deux ronds grossit un peu, sans se couper ni les toucher. */
+export const PLAFOND_TITRE = 1.3;
 
 export function EnTetePage({
   titre,
@@ -37,7 +40,7 @@ export function EnTetePage({
         </RondBarre>
       </View>
       {titre ? (
-        <Text style={s.titre} numberOfLines={1} accessibilityRole="header" maxFontSizeMultiplier={1.6}>
+        <Text style={s.titre} numberOfLines={1} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>
           {titre}
         </Text>
       ) : null}
@@ -46,28 +49,14 @@ export function EnTetePage({
   );
 }
 
-/** Un bouton rond de l'en-tête : jumeau du retour. */
-export function RondBarre({
-  accessibilityLabel,
-  onPress,
-  children,
-}: {
+/** Un bouton rond de l'en-tête, le retour compris : le rond commun, taille page. */
+export function RondBarre(p: {
   /** Une icône seule se nomme toujours : la garde `voixhaute` y veille. */
   accessibilityLabel: string;
   onPress: () => void;
   children: React.ReactNode;
 }) {
-  const s = getStyles(useTheme());
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [s.rond, pressed && s.presse]}
-      hitSlop={10}
-      onPress={onPress}>
-      {children}
-    </Pressable>
-  );
+  return <BoutonRond lieu="page" {...p} />;
 }
 
 const getStyles = themedStyles((c: Palette) =>
@@ -83,15 +72,5 @@ const getStyles = themedStyles((c: Palette) =>
     cote: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
     droite: { justifyContent: 'flex-end' },
     titre: { color: c.ink, fontSize: 17, fontWeight: '700' },
-    rond: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...ombreBouton,
-    },
-    presse: { opacity: 0.6 },
   }),
 );

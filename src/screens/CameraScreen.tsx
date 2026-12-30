@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackChevron } from '../components/BackChevron';
+import { EnTetePage } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import {
   Linking,
@@ -62,15 +62,8 @@ export function CameraScreen() {
   };
 
   return (
-    <RetourGlisse onRetour={() => setScreen('home')} style={[styles.container, { paddingTop: marges.top + 4 }]}>
-      <TouchableOpacity
-        style={styles.backButton}
-        // Le chevron est un tracé : il ne dit rien à un lecteur d'écran,
-        // le nom s'écrit — comme sur les trois autres écrans.
-        accessibilityLabel="Retour"
-        onPress={() => setScreen('home')}>
-        <BackChevron color={c.ink} />
-      </TouchableOpacity>
+    <RetourGlisse onRetour={() => setScreen('home')} style={[styles.container, { paddingTop: marges.top, paddingBottom: marges.bottom + 12 }]}>
+      <EnTetePage onRetour={() => setScreen('home')} />
 
       <View style={styles.body}>
         <View style={styles.glyphCard}>
@@ -78,32 +71,27 @@ export function CameraScreen() {
         </View>
         <Text style={styles.title}>Accès à la caméra</Text>
         <Text style={styles.text}>
-          EchoPlan scanne votre pièce avec la caméra et le LiDAR de l'iPhone.
-          Sans cet accès, le scan est impossible. Aucune image n'est envoyée
-          nulle part : tout reste sur votre appareil.
+          Le scan se fait avec la caméra.{'\n'}Aucune image n’est envoyée.
         </Text>
         {/*
           LE BON GESTE, DIT UNE FOIS, sur la seule page vue avant le premier
           scan — pas de tutoriel : une phrase. Un seul passage de pièce en
-          pièce donne le plan le mieux aligné.
+          pièce donne le plan le mieux aligné. Accès refusé, une seule chose
+          compte : le chemin des Réglages prend la place du conseil.
         */}
-        <Text style={styles.geste}>
-          Passez de pièce en pièce sans terminer : tout sera assemblé ensemble.
-        </Text>
-        {denied && (
-          <Text style={styles.deniedText}>
-            L'accès a été refusé : autorisez la caméra dans les Réglages pour
-            continuer.
-          </Text>
+        {denied ? (
+          <Text style={styles.deniedText}>Autorisez-la dans les Réglages.</Text>
+        ) : (
+          <Text style={styles.geste}>Passez de pièce en pièce, sans terminer.</Text>
         )}
       </View>
 
-      <TouchableOpacity style={styles.cta} onPress={ask}>
+      <TouchableOpacity style={styles.cta} accessibilityRole="button" onPress={ask}>
         <Text style={styles.ctaText}>
           {denied ? 'Ouvrir les Réglages' : 'Autoriser la caméra'}
         </Text>
       </TouchableOpacity>
-      <Text style={styles.hint}>Le scan démarre dès que l'accès est accordé.</Text>
+      {!denied && <Text style={styles.hint}>Le scan démarre dès que l’accès est accordé.</Text>}
     </RetourGlisse>
   );
 }
@@ -112,21 +100,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: c.bg,
-    paddingTop: 58,
-    paddingHorizontal: 24,
-    paddingBottom: 40,
   },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   glyphCard: {
     width: 120,
     height: 120,
@@ -137,7 +112,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginBottom: 26,
     ...shadowCard,
   },
-  title: { color: c.ink, fontSize: 25, fontWeight: '700', letterSpacing: -0.4 },
+  title: { color: c.ink, fontSize: 25, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
   text: {
     color: c.inkSoft,
     fontSize: 15,
@@ -162,8 +137,9 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     fontWeight: '600',
   },
   cta: {
+    marginHorizontal: 20,
     backgroundColor: c.blue,
-    borderRadius: radius.md + 2,
+    borderRadius: radius.pill,
     paddingVertical: 17,
     alignItems: 'center',
     shadowColor: c.blue,

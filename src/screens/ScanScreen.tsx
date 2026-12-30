@@ -479,39 +479,19 @@ export function ScanScreen() {
       </View>
 
       {/* Coins inférieurs uniquement : le centre-bas appartient à la
-          miniature 3D live de RoomPlan. En panne, rien : voir `enPanne`. */}
-      {!enPanne && (
+          miniature 3D live de RoomPlan. En panne, rien : voir `enPanne`. En
+          pause non plus : la carte porte « Reprendre » et « Terminer », les
+          redire en bas faisait deux fois chaque bouton. */}
+      {!enPanne && !paused && (
         <View style={[styles.bottomHud, { bottom: bas }]} pointerEvents="box-none">
           <TouchableOpacity
             style={styles.pauseButton}
-            accessibilityLabel={paused ? 'Reprendre le scan' : 'Mettre en pause'}
-            onPress={paused ? resume : pause}>
+            accessibilityLabel="Mettre en pause"
+            onPress={pause}>
             {/* Icône dessinée : même hauteur (18) que l'éclair et la croix. */}
             <Svg width={18} height={18} viewBox="0 0 24 24">
-              {paused ? (
-                <Path
-                  d="M8 4.5 L19.5 12 L8 19.5 z"
-                  fill="#F4F6FA"
-                  stroke="#F4F6FA"
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                />
-              ) : (
-                <>
-                  <Path
-                    d="M8.5 5 v14"
-                    stroke="#F4F6FA"
-                    strokeWidth={4}
-                    strokeLinecap="round"
-                  />
-                  <Path
-                    d="M15.5 5 v14"
-                    stroke="#F4F6FA"
-                    strokeWidth={4}
-                    strokeLinecap="round"
-                  />
-                </>
-              )}
+              <Path d="M8.5 5 v14" stroke="#F4F6FA" strokeWidth={4} strokeLinecap="round" />
+              <Path d="M15.5 5 v14" stroke="#F4F6FA" strokeWidth={4} strokeLinecap="round" />
             </Svg>
           </TouchableOpacity>
           {/* Pendant l'assemblage, « Terminer » s'efface et ne répond plus. */}
@@ -531,14 +511,13 @@ export function ScanScreen() {
         pause » ne disait pas l'essentiel : au retour d'un appel, il faut
         revenir où l'on était et viser un mur déjà relevé, pour que l'iPhone
         s'y recale — c'est ce qui décide si le passage suivant se raccorde.
-        Les commandes du bas restent où elles sont.
+        Elle porte seule « Reprendre » et « Terminer ».
       */}
       {paused && !processing && !enPanne && (
         <View style={styles.pausePanneau}>
           <Text style={styles.panneTitre}>Scan en pause</Text>
           <Text style={styles.panneTexte}>
-            Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y
-            recale avant de continuer.
+            Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y recale.
           </Text>
           <TouchableOpacity
             style={styles.repriseBouton}
@@ -730,7 +709,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 2,
   },
-  stat: { alignItems: 'center', paddingHorizontal: 9 },
+  // À 375 de large, 9 collait la pilule à la croix et à la torche.
+  stat: { alignItems: 'center', paddingHorizontal: 6 },
   statBorder: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.14)' },
   statValue: { color: c.scanInk, fontSize: 15, fontWeight: '600' },
   /* Revue « Paul » : 9 pt à 62 % sur la caméra, illisible pour un presbyte. */
@@ -784,8 +764,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   bottomHud: {
     position: 'absolute',
     bottom: 46,
-    left: 22,
-    right: 22,
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
