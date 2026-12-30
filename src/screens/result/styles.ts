@@ -1413,7 +1413,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   modalGhost: {
     flex: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     paddingVertical: 12,
     alignItems: 'center',
     backgroundColor: c.blueSoft,
@@ -1421,7 +1421,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   modalGhostText: { color: c.blue, fontWeight: '600', fontSize: 14.5 },
   modalPrimary: {
     flex: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     paddingVertical: 12,
     alignItems: 'center',
     backgroundColor: c.blue,

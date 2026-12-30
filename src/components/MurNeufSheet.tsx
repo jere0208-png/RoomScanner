@@ -254,9 +254,6 @@ export function MurNeufSheet({
       )}
 
       <View style={s.actions}>
-        <Pressable style={s.secondaire} onPress={onClose}>
-          <Text style={s.secondaireTexte}>Annuler</Text>
-        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Poser le mur"
@@ -569,9 +566,6 @@ export function CoupeSheet({
       </View>
 
       <View style={s.actions}>
-        <Pressable style={s.secondaire} onPress={onClose}>
-          <Text style={s.secondaireTexte}>Annuler</Text>
-        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Couper"
@@ -774,9 +768,12 @@ export function OuvertureSheet({
       </View>
 
       <View style={s.actions}>
-        <Pressable style={s.secondaire} onPress={onClose}>
-          <Text style={s.secondaireTexte}>{neuve ? 'Garder ainsi' : 'Annuler'}</Text>
-        </Pressable>
+        {/* Une menuiserie neuve est déjà posée : fermer la garde, et ce bouton le dit. */}
+        {neuve && (
+          <Pressable style={s.secondaire} onPress={onClose}>
+            <Text style={s.secondaireTexte}>Garder ainsi</Text>
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Appliquer les cotes"

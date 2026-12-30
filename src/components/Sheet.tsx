@@ -897,9 +897,6 @@ export function PromptSheet({
             </View>
           ) : null}
           <View style={styles.actions}>
-            <Pressable style={styles.ghost} onPress={onClose}>
-              <Text style={styles.ghostText}>Annuler</Text>
-            </Pressable>
             <Pressable style={styles.primary} onPress={() => valider()}>
               <Text style={styles.primaryText}>{vu.okLabel ?? 'Valider'}</Text>
             </Pressable>
@@ -1049,16 +1046,9 @@ const getStyles = themedStyles((c: Palette) =>
     pastilleTexte: { color: c.ink, fontSize: 15, fontWeight: '700' },
     pastilleTexteCourant: { color: c.blue },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
-    ghost: {
-      flex: 1,
-      borderRadius: radius.pill,
-      paddingVertical: 13,
-      alignItems: 'center',
-      backgroundColor: c.blueSoft,
-    },
-    ghostText: { color: c.blue, fontWeight: '700', fontSize: 15 },
+    // Seul : la croix est la sortie (patron, 30/12).
     primary: {
-      flex: 1.4,
+      flex: 1,
       borderRadius: radius.pill,
       paddingVertical: 13,
       alignItems: 'center',

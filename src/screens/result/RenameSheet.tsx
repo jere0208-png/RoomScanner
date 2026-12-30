@@ -3,15 +3,18 @@
  *
  * Une boîte au milieu de l'écran avec un champ de saisie finit toujours par
  * se faire manger la moitié : le clavier iOS occupe le bas de l'écran, et
- * recouvrait ici le champ lui-même, « Annuler », « Renommer » et la copie.
+ * recouvrait ici le champ lui-même, « Renommer » et la copie.
  * La feuille, elle, monte avec lui.
  */
 import React from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { SheetShell } from '../../components/Sheet';
+import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 import { getStyles } from './styles';
 import { NOM_PLAN_MAX } from '../../store/scanStore';
+
+const EN_TETE = { marginBottom: 12 };
 
 export function RenameSheet({
   visible,
@@ -31,12 +34,11 @@ export function RenameSheet({
 }) {
   const styles = getStyles(useTheme());
   return (
-    <SheetShell visible={visible} onClose={onClose}>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      entete={<EnTeteFenetre titre="Nom du plan" sousTitre="On le lit dans vos plans et sur le dossier." style={EN_TETE} />}>
       <View>
-        <Text style={styles.modalTitle}>Nom du plan</Text>
-        {/* Revue « Yasmine » : la phrase renvoyait à un bouton qui n'existe
-            plus — le plan s'enregistre tout seul. */}
-        <Text style={styles.modalSubtitle}>Le nom qu’on lit dans vos plans et sur le dossier.</Text>
         <TextInput
           style={styles.modalInput}
           value={valeur}
@@ -53,9 +55,6 @@ export function RenameSheet({
           <Text style={styles.modalSubtitle}>{`${valeur.length}/${NOM_PLAN_MAX} caractères`}</Text>
         )}
         <View style={styles.modalActions}>
-          <TouchableOpacity style={styles.modalGhost} onPress={onClose}>
-            <Text style={styles.modalGhostText}>Annuler</Text>
-          </TouchableOpacity>
           <TouchableOpacity style={styles.modalPrimary} onPress={onRename}>
             <Text style={styles.modalPrimaryText}>Renommer</Text>
           </TouchableOpacity>
