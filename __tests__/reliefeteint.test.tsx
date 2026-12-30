@@ -18,7 +18,9 @@ import { Text, TouchableOpacity } from 'react-native';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScanScreen } from '../src/screens/ScanScreen';
-import { instantané } from '../src/diagnostic/envoi';
+import { envoyerDiagnostic, instantané } from '../src/diagnostic/envoi';
+import { SERVEUR } from '../src/config/serveur';
+import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
 import { useUsage } from '../src/store/usage';
@@ -90,6 +92,35 @@ it('le bouton rouge envoie le compte : personne, zéro ancre, et la raison', asy
   expect(scan.mesures.relief).toMatchObject({ par: 'personne', eteint: 'appareil', ancresMax: 0 });
   // De « Terminer » au plan.
   expect(scan.attentePlan).toBeGreaterThanOrEqual(0);
+});
+
+/** Le patron compare ces nombres à la cote prise au mètre : ils doivent arriver tels quels au serveur. */
+it('le bouton rouge emporte l’avancée au haut de chaque baie, dans les deux matières', async () => {
+  const matiere = { vus: 210, relief: 9, dessusDesBaies: 6, points: 4000 };
+  const lecture = {
+    murs: 4, mursNonOrientes: 0, carreaux: 640, accord: 5, maillage: matiere, profondeur: matiere,
+    baies: [{ maillage: [null, 2, 3, 1], profondeur: [null, 4, 141, 139] }, { maillage: [], profondeur: [] }],
+  };
+  await terminer({ maillage: PLEIN, mesures: { ...eteint.mesures, lecture } });
+  useAccountStore.setState({ compte: { id: 'c1', prenom: 'Sam', methode: 'email' }, jeton: 'jeton-de-test' });
+  const vraieUrl = SERVEUR.url;
+  SERVEUR.url = 'https://serveur.exemple';
+  const corps: FormData[] = [];
+  const vraiFetch = global.fetch;
+  global.fetch = jest.fn(async (_: unknown, init: { body: FormData }) => {
+    corps.push(init.body);
+    return { json: async () => ({ ok: true }) };
+  }) as never;
+  try {
+    expect(await envoyerDiagnostic({ message: 'coffre : 14 cm', videos: [], gestes: [] })).toBe('envoye');
+  } finally {
+    global.fetch = vraiFetch;
+    SERVEUR.url = vraieUrl;
+    useAccountStore.setState({ compte: null, jeton: null });
+  }
+  const fd = corps[0] as unknown as { getParts?: () => { fieldName: string; string: string }[]; get?: (n: string) => string };
+  const journal = JSON.parse(fd.getParts ? fd.getParts().find((x) => x.fieldName === 'journal')!.string : fd.get!('journal'));
+  expect(journal.instant.dernierScan.mesures.lecture.baies).toEqual(lecture.baies);
 });
 
 it('un maillage arrivé trop tard se dit aussi', async () => {
