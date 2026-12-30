@@ -247,11 +247,11 @@ function passageRate(
     return perdues > 1
       ? {
           titre: `${perdues} pièces de moins`,
-          phrase: `Le plan a ${perdues} pièces de moins qu’avant\u00a0: pour les retrouver, touchez Édition, puis Annuler.`,
+          phrase: 'Pour les retrouver, touchez Édition, puis Annuler.',
         }
       : {
           titre: 'Une pièce de moins',
-          phrase: 'Le plan a une pièce de moins qu’avant\u00a0: pour la retrouver, touchez Édition, puis Annuler.',
+          phrase: 'Pour la retrouver, touchez Édition, puis Annuler.',
         };
   }
   // La pièce restée ouverte qui se ferme enfin ne fait pas monter le compte : c'est un succès.
@@ -260,8 +260,7 @@ function passageRate(
   if (gagne || vuParLaPorte || apres.longueur - avant.longueur < 1.5) return null;
   return {
     titre: 'Pièce non ajoutée',
-    phrase:
-      'La pièce n’a pas été ajoutée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
+    phrase: 'La pièce n’est pas fermée\u00a0: refaites «\u00a0Scanner une autre pièce\u00a0», mur par mur.',
   };
 }
 
@@ -324,7 +323,7 @@ export function recalculerLesPieces(): void {
     n === 0
       ? 'Aucune pièce fermée\u00a0: ajoutez le mur qui manque.'
       : b?.manque || n < (b?.pieces ?? 0)
-        ? `${trouvees}, une autre n’est pas fermée\u00a0: ajoutez le mur qui manque.`
+        ? 'Un mur manque à une pièce\u00a0: ajoutez-le.'
         : signature() === avant
           ? `${trouvees}, rien n’a changé.`
           : `${trouvees}.`,
@@ -459,7 +458,8 @@ function montrerLeBilan(scene: {
     const gagne = scene.avant ? apres.pieces - scene.avant.pieces : 0;
     // « Pièce ajoutée » seulement si le compte a VRAIMENT monté.
     titre = rate ? rate.titre : gagne > 1 ? 'Pièces ajoutées' : gagne === 1 ? 'Pièce ajoutée' : 'Relevé complété';
-    apport = scene.avant ? apportDuPassage(scene.avant, apres) : undefined;
+    // Raté, le titre dit déjà ce qui manque : « −1 pièce » le répétait.
+    apport = scene.avant && !rate ? apportDuPassage(scene.avant, apres) : undefined;
     logement = ligneDuLogement(st);
   } else {
     base = bilanDuReleve({

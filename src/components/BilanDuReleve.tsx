@@ -119,8 +119,8 @@ function Anneau({ score, actif, taille, trait }: { score: number; actif: boolean
         />
       </Svg>
       <View style={[StyleSheet.absoluteFill, base.centre]} pointerEvents="none">
-        <Text style={[base.score, { fontSize: Math.round(taille * 0.3) }]}>{vu}</Text>
-        <Text style={base.sur}>/ 100</Text>
+        <Text style={[base.score, { fontSize: Math.round(taille * 0.3) }]} maxFontSizeMultiplier={PLAFOND_BARRE}>{vu}</Text>
+        <Text style={base.sur} maxFontSizeMultiplier={PLAFOND_BARRE}>/ 100</Text>
       </View>
     </View>
   );
@@ -336,7 +336,7 @@ function Jauge({
         </View>
       </View>
       {/* L'ambre sur blanc faisait 2,2:1 (revue « Paul ») : le nom reste lisible, l'anneau dit l'alerte. */}
-      <Text style={[s.jaugeNom, faible && { color: c.ink, fontWeight: '700' }]} numberOfLines={2}>
+      <Text style={[s.jaugeNom, faible && { color: c.ink, fontWeight: '700' }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {CRITERE[cle].court}
       </Text>
     </View>
@@ -434,7 +434,7 @@ export function BilanDuReleveCarte({
         <View style={[s.colonne, { gap: entre(k, 8, 12) }]}>
           <View style={s.haut}>
             <View style={s.pastille}>
-              <Text style={s.pastilleTexte} numberOfLines={1}>
+              <Text style={s.pastilleTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {pastille}
               </Text>
             </View>
@@ -448,7 +448,7 @@ export function BilanDuReleveCarte({
             <Anneau score={bilan.score} actif={actif} taille={anneau} trait={entre(k, 9, 11)} />
             <View style={s.herosDroite}>
               <Animated.View style={{ opacity: mention }}>
-                <Text style={[s.mention, { fontSize: entre(k, 24, 30) }]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[s.mention, { fontSize: entre(k, 24, 30) }]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit>
                   {bilan.mention}
                 </Text>
               </Animated.View>
@@ -495,7 +495,7 @@ export function BilanDuReleveCarte({
               <View style={s.conseil}>
                 {faible >= 0 && <View style={[s.conseilFleche, { left: `${((faible + 0.5) * 100) / bilan.criteres.length}%` }]} />}
                 <Icone nom={bilan.conseilPrioritaire ? 'ouvertures' : 'lumiere'} taille={18} teinte={c.amber} />
-                <Text style={s.conseilTexte} numberOfLines={3}>
+                <Text style={s.conseilTexte} numberOfLines={3} maxFontSizeMultiplier={1.4}>
                   {conseil}
                 </Text>
               </View>
@@ -544,7 +544,7 @@ export function BilanDuReleveCarte({
             accessibilityLabel="Continuer sur le plan"
             style={({ pressed }) => [s.continuer, { height: bouton }, pressed && s.enfonce]}
             onPress={onFermer}>
-            <Text style={s.continuerTexte}>Continuer sur le plan</Text>
+            <Text style={s.continuerTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>Continuer sur le plan</Text>
             <Svg width={18} height={18} viewBox="0 0 24 24">
               <Path d="M5 12h13M13 6l6 6-6 6" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
             </Svg>

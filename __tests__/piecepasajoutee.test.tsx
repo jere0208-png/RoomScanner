@@ -94,7 +94,7 @@ describe('la pièce scannée n’est pas venue', () => {
     await encore([...SALON, ...CUISINE_SANS_FOND]);
     expect(st().rooms).toHaveLength(1);
     expect(bilan().titre).toBe('Pièce non ajoutée');
-    expect(net(bilan().conseil)).toMatch(/pas été ajoutée.*« Scanner une autre pièce »/);
+    expect(net(bilan().conseil)).toMatch(/pas fermée.*« Scanner une autre pièce »/);
     expect([bilan().mention, bilan().cleDuConseil]).toEqual(['À compléter', 'structure']);
   });
 
@@ -111,6 +111,8 @@ describe('la pièce scannée n’est pas venue', () => {
     expect(st().rooms).toHaveLength(1);
     expect(bilan().titre).toBe('Une pièce de moins');
     expect(net(bilan().conseil)).toMatch(/Édition.*Annuler/);
+    // Le titre et le conseil le disent déjà : pas de « −1 pièce » en plus.
+    expect(bilan().apport).toBeUndefined();
     expect(bilan().mention).toBe('À compléter');
     act(() => st().undo());
     expect(st().rooms).toHaveLength(2);
@@ -155,7 +157,7 @@ describe('« Recalculer les pièces » répond toujours', () => {
 
   it('une pièce n’est pas fermée : il dit quoi ajouter', async () => {
     await premier([...SALON, ...CUISINE_SANS_FOND]);
-    expect(dit()).toBe('1 pièce trouvée, une autre n’est pas fermée : ajoutez le mur qui manque.');
+    expect(dit()).toBe('Un mur manque à une pièce : ajoutez-le.');
   });
 
   it('une seule pièce, ouverte : pareil', async () => {

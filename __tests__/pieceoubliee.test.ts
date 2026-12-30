@@ -75,7 +75,7 @@ describe('une pièce ne s’est pas fermée', () => {
     expect(b.cleDuConseil).toBe('structure');
     expect(b.conseil).toMatch(/pas fermée/);
     // Quoi faire, avec le nom du bouton, sans jargon.
-    expect(b.conseil!.replace(/\u00a0/g, ' ')).toContain('« Scanner une autre pièce »');
+    expect(b.conseil!.replace(/\u00a0/g, ' ')).toContain('« Ajouter une pièce »');
     expect(b.conseil).not.toMatch(/contour|polygone/i);
   });
 
