@@ -1501,6 +1501,61 @@ export function LibraryScreen() {
   };
 
   const vide = saves.length === 0 && folders.length === 0;
+  /*
+    LA CORBEILLE — revues « Fatou » et « Hugo ». Un plan supprimé y attend
+    30 jours, avec sa copie en ligne : il se restaure d'un geste, ou
+    s'efface pour de bon. Le lien vit hors de la liste : au pied de celle-ci,
+    il disparaissait avec le dernier plan supprimé, au moment où l'on en a
+    le plus besoin.
+  */
+  const lienCorbeille = aLaCorbeille.length > 0 && (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel="Corbeille"
+      onPress={() =>
+        setMenu({
+          title: 'Corbeille',
+          subtitle: enLigne
+            ? 'Effacés au bout de 30 jours, ici et de votre sauvegarde en ligne.'
+            : 'Effacés au bout de 30 jours.',
+          actions: [
+            ...aLaCorbeille.map((x) => ({
+              label: x.name,
+              hint: `Restaurer · supprimé le ${new Date(x.corbeille!).toLocaleDateString('fr-FR')}`,
+              onPress: () => {
+                useScanStore.getState().restaurerDeLaCorbeille(x.id);
+                haptic('succes');
+              },
+            })),
+            {
+              label: 'Vider la corbeille',
+              hint: 'Efface ces plans pour de bon',
+              danger: true,
+              onPress: () =>
+                alerte(
+                  'Vider la corbeille ?',
+                  `${aLaCorbeille.length} plan${aLaCorbeille.length > 1 ? 's' : ''} ${
+                    aLaCorbeille.length > 1 ? 'seront effacés' : 'sera effacé'
+                  } pour de bon${enLigne ? ', ici et de votre sauvegarde en ligne' : ''}.`,
+                  [
+                    { label: 'Annuler' },
+                    {
+                      label: 'Vider',
+                      danger: true,
+                      onPress: () => useScanStore.getState().viderLaCorbeille(),
+                    },
+                  ],
+                ),
+            },
+          ],
+        })
+      }>
+      <Text style={styles.emptyFolder}>
+        {`Corbeille · ${aLaCorbeille.length} plan${aLaCorbeille.length > 1 ? 's' : ''}, restaurables 30 jours`}
+      </Text>
+    </TouchableOpacity>
+  );
+
   // Une recherche qui ne trouve aucun plan ne garde que les dossiers de ce nom :
   // les autres repoussaient sa réponse sous le clavier d'un petit iPhone.
   const cherche = queteDifferee.trim().toLowerCase();
@@ -1765,6 +1820,7 @@ export function LibraryScreen() {
             onPress={() => setScreen('home')}>
             <Text style={styles.primaryText}>Scanner ou dessiner</Text>
           </TouchableOpacity>
+          {lienCorbeille && <View style={styles.corbeilleVide}>{lienCorbeille}</View>}
         </View>
       ) : (
         <FlatList
@@ -1830,58 +1886,7 @@ export function LibraryScreen() {
           }
           ListFooterComponent={
             <>
-              {/*
-                LA CORBEILLE — revues « Fatou » et « Hugo ». Un plan supprimé y
-                attend 30 jours, avec sa copie en ligne : il se restaure d'un
-                geste, ou s'efface pour de bon.
-              */}
-              {!dossierOuvert && aLaCorbeille.length > 0 && (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Corbeille"
-                  onPress={() =>
-                    setMenu({
-                      title: 'Corbeille',
-                      subtitle: enLigne
-                        ? 'Effacés au bout de 30 jours, ici et de votre sauvegarde en ligne.'
-                        : 'Effacés au bout de 30 jours.',
-                      actions: [
-                        ...aLaCorbeille.map((x) => ({
-                          label: x.name,
-                          hint: `Restaurer · supprimé le ${new Date(x.corbeille!).toLocaleDateString('fr-FR')}`,
-                          onPress: () => {
-                            useScanStore.getState().restaurerDeLaCorbeille(x.id);
-                            haptic('succes');
-                          },
-                        })),
-                        {
-                          label: 'Vider la corbeille',
-                          hint: 'Efface ces plans pour de bon',
-                          danger: true,
-                          onPress: () =>
-                            alerte(
-                              'Vider la corbeille ?',
-                              `${aLaCorbeille.length} plan${aLaCorbeille.length > 1 ? 's' : ''} ${
-                                aLaCorbeille.length > 1 ? 'seront effacés' : 'sera effacé'
-                              } pour de bon${enLigne ? ', ici et de votre sauvegarde en ligne' : ''}.`,
-                              [
-                                { label: 'Annuler' },
-                                {
-                                  label: 'Vider',
-                                  danger: true,
-                                  onPress: () => useScanStore.getState().viderLaCorbeille(),
-                                },
-                              ],
-                            ),
-                        },
-                      ],
-                    })
-                  }>
-                  <Text style={styles.emptyFolder}>
-                    {`Corbeille · ${aLaCorbeille.length} plan${aLaCorbeille.length > 1 ? 's' : ''}, restaurables 30 jours`}
-                  </Text>
-                </TouchableOpacity>
-              )}
+              {!dossierOuvert && lienCorbeille}
             </>
           }
         />
@@ -2164,6 +2169,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 8,
     marginBottom: 24,
   },
+  // Elle reprend la marge de l'état vide : sinon « jours » passait seul à la ligne à 375 points.
+  corbeilleVide: { marginHorizontal: -24, marginTop: 6 },
   primaryButton: {
     backgroundColor: c.blue,
     borderRadius: radius.pill,
