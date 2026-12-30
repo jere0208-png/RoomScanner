@@ -265,6 +265,10 @@ describe('la feuille resserrée', () => {
   });
 
   it('garde une explication d’une seule ligne', () => {
+    // À taille normale : Jest se déclare en caractères doublés, où l'aide en a deux.
+    const { Dimensions } = require('react-native');
+    const fenetre = Dimensions.get('window');
+    act(() => Dimensions.set({ window: { ...fenetre, fontScale: 1 } }));
     const t = monterFeuille(2);
     const hints = t.root.findAll(
       (n) => n.props?.children === 'Une explication courte.',
@@ -275,6 +279,7 @@ describe('la feuille resserrée', () => {
     // c'est un mode d'emploi.
     for (const h of hints) expect(h.props.numberOfLines).toBe(1);
     act(() => t.unmount());
+    act(() => Dimensions.set({ window: fenetre }));
   });
 });
 
