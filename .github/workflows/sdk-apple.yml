@@ -52,14 +52,13 @@ jobs:
       - name: RoomPlan, les déclarations de la session et de la vue
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          F=$(find "$SDK/System/Library/Frameworks/RoomPlan.framework" -name 'arm64-apple-ios.swiftinterface' | head -1)
+          F=$(find "$SDK/System/Library/Frameworks/RoomPlan.framework" -name '*.swiftinterface' | head -1)
+          find "$SDK/System/Library/Frameworks/RoomPlan.framework" -maxdepth 4
+          if [ -z "$F" ]; then echo "::error::déclarations de RoomPlan introuvables"; exit 1; fi
           echo "$F"
           grep -n -E -B3 'class RoomCapture|arSession|ARSession|func run|func stop|struct Configuration|isCoachingEnabled|enum CaptureError|case (exceed|worldTracking|deviceTooHot|invalid|device|internal)|didStartWith|didEndWith|didAdd|didChange|didUpdate|didRemove|func captureView|enum Instruction|enum Confidence|polygonCorners|Curve|isModelEnabled' "$F" || true
 
-          # Mal écrite, cette méthode ne serait jamais appelée, sans un mot du compilateur.
-          grep -q 'didStartWith configuration: RoomPlan.RoomCaptureSession.Configuration' "$F" \
-            && echo "::notice::didStartWith : la signature est la nôtre" || echo "::warning::didStartWith : signature à revoir"
-          grep -E 'arSession|func stop' "$F" | sort -u | while IFS= read -r l; do echo "::notice::${l}"; done
+          grep -E 'arSession|func stop|didStartWith' "$F" | sort -u | while IFS= read -r l; do echo "::notice::${l}"; done
 
       - name: ARKit, le relief, la profondeur, la session
         run: |
@@ -110,5 +109,12 @@ jobs:
               print(s.arSession.configuration as Any)
             }
           }
+
+          // Mal écrite, la méthode ci-dessus ne serait jamais appelée, sans un mot
+          // du compilateur. Appelée À TRAVERS LE PROTOCOLE, elle doit y exister.
+          @available(iOS 16.0, *)
+          func parLeProtocole(_ d: any RoomCaptureSessionDelegate, _ s: RoomCaptureSession, _ c: RoomCaptureSession.Configuration) {
+            d.captureSession(s, didStartWith: c)
+          }
           SWIFT
-          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.0 essai/Essai.swift && echo "ESSAI COMPILÉ"
+          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.0 essai/Essai.swift && echo "::notice::ESSAI COMPILÉ, didStartWith est bien dans le protocole"
