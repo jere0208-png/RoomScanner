@@ -67,6 +67,8 @@ export type DernierScan = EnergieDuScan & {
   maillage?: MaillageReleve;
   mesures?: MesuresDuScan;
   reliefs?: BilanDesReliefs;
+  /** De « Terminer » au plan prêt (ms). */
+  attentePlan?: number;
 };
 
 /** Le maillage réduit à ses comptes : sa carte du plafond est une géométrie, elle reste au plan. */
@@ -101,13 +103,15 @@ interface EtatPannes {
    */
   dernierScan: DernierScan | null;
   noterScan: (e: EnergieDuScan, maillage?: MaillageReleve, mesures?: MesuresDuScan, reliefs?: BilanDesReliefs) => void;
+  /** Le plan est prêt : combien de temps « Terminer » l'a fait attendre. */
+  noterLePlan: (ms: number) => void;
   charger: () => Promise<void>;
   /** Ces pannes-là sont parties : on ne les renverra pas. */
   marquerEnvoyees: (parties: Panne[]) => void;
   vider: () => void;
 }
 
-export const usePannes = create<EtatPannes>((set) => ({
+export const usePannes = create<EtatPannes>((set, get) => ({
   charge: false,
   incidents: [],
   dernierScan: null,
@@ -121,6 +125,13 @@ export const usePannes = create<EtatPannes>((set) => ({
       ...(mesures ? { mesures } : {}),
       ...(reliefs ? { reliefs } : {}),
     };
+    set({ dernierScan: d });
+    AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
+  },
+  noterLePlan: (ms) => {
+    const avant = get().dernierScan;
+    if (!avant) return;
+    const d = { ...avant, attentePlan: Math.round(ms) };
     set({ dernierScan: d });
     AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
   },

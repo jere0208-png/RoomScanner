@@ -16,7 +16,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avecCoffresDuLidar, coffreDuProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
+import { avecCoffresDuLidar, coffreDuProfil, lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
+import { avecLesBordsDuLidar } from '../src/geometry/logique';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
@@ -143,11 +144,18 @@ describe('le coffre trouvé se pose sur sa baie', () => {
     expect(bas(o)).toBeCloseTo(bas(avant), 6);
   });
 
-  it('un linteau plat entre la baie et le coffre : la baie ne bouge pas', () => {
+  it('du mur nu entre la baie et ce qui avance : climatiseur ou meuble, rien ne se pose', () => {
     const p = profil((v) => (v < 0 ? -12 : v < 0.12 ? 0 : v < 0.36 ? 18 : 0));
-    const [o] = avecCoffresDuLidar([baie('f1')], { f1: p });
-    expect(o.coffre).toBeDefined();
-    expect(o.height).toBe(1.35);
+    const avant = baie('f1');
+    expect(avecCoffresDuLidar([avant], { f1: p })[0]).toBe(avant);
+    expect(lireLeProfil(p).raison).toBe('detache');
+  });
+
+  it('ce qui descend devant la baie est un rideau : ni coffre, ni bord de baie', () => {
+    const p = profil((v) => (v < 0.18 ? 10 : 0));
+    const avant = baie('f1');
+    expect(lireLeProfil(p).raison).toBe('descend');
+    expect(avecLesBordsDuLidar(avecCoffresDuLidar([avant], { f1: p }), { f1: p }, undefined)[0]).toBe(avant);
   });
 
   it('sans profils du tout, la liste revient intacte', () => {

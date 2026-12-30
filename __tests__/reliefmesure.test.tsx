@@ -89,12 +89,39 @@ describe('le natif demande le relief', () => {
     expect(natif('RoomScanTexture.swift').match(/makeTimerSource/g)).toHaveLength(1);
   });
 
+  it('un maillage ne se lit qu’avec les murs de sa session (deux pièces, deux origines)', () => {
+    // La géométrie se déroule en vrai Swift : `tools/essais-swift/reperes.swift`.
+    const livrer = corps(m, 'private func livrer(\n');
+    expect(livrer).not.toMatch(/RoomScanMaillage\.profils/);
+    expect(livrer).toContain('Reperes.lire(');
+    expect(livrer).toContain('passages: lu.bons');
+    // Une vue neuve est une session neuve ; un relevé neuf aussi.
+    expect(corps(m, 'func makeCaptureView()')).toContain('repereEnCours &+= 1');
+    expect(corps(m, 'func start(fresh: Bool')).toContain('repereEnCours &+= 1');
+    expect(natif('RoomScanTexture.swift')).toMatch(/sessionDuNuage !== session \{\s+self\.nuage\.vider\(\)/);
+  });
+
+  it('le maillage se range avant qu’on mesure sa surface, et un retard se dit', () => {
+    const lancer = corps(m, 'private func lancerLeMaillage()');
+    expect(lancer.indexOf('self.sommetsReleves = sommets')).toBeLessThan(lancer.indexOf('surfaceDuMonde(ancres)'));
+    expect(m).toContain('aTemps ? "session" : "retard"');
+  });
+
+  it('un relevé jeté ou rendu ne garde pas son maillage', () => {
+    expect(corps(m, 'func abandonner()')).toContain('oublierLeMaillage()');
+    expect(corps(m, 'private func relacherLaVue()')).toContain('gardien.relacher()');
+    expect(corps(g, 'func relacher()')).toContain('gardees = []');
+  });
+
   it('les mots du natif sont ceux que l’app sait dire', () => {
     const regle = natif('RoomScanReliefRegle.swift') + g;
     const mots = new Set(
-      [...regle.matchAll(/(?:pourquoi = |renonce = |retirer\(|renoncer\(|return )"(\w+)"|\? "(appareil)"/g)].map((x) => x[1] ?? x[2]),
+      [...regle.matchAll(/(?:pourquoi = |renonce = |retirer\(|renoncer\(|return )"(\w+)"|\? "(\w+)" : (?:nil|"(\w+)")/g)]
+        .flatMap((x) => x.slice(1).filter(Boolean)),
     );
-    expect([...mots].sort()).toEqual(['appareil', 'chaleur', 'ecrase', 'images', 'inconnue', 'ios', 'panne', 'plantage', 'suivi']);
+    expect([...mots].sort()).toEqual([
+      'appareil', 'chaleur', 'ecrase', 'images', 'inconnue', 'ios', 'memoire', 'panne', 'plantage', 'relances', 'suivi',
+    ]);
     for (const mot of mots) {
       expect(phrasesDesMesures(mesures({ eteint: mot }))[0]).not.toContain(`: ${mot} ·`);
     }
@@ -125,6 +152,9 @@ describe('ce que l’app en dit', () => {
     expect(p).toContain('40 perdues sur 3540');
     expect(p).toContain('maillage 3 en relief sur 700 vus (0 au-dessus des baies)');
     expect(p).toContain('profondeur 21 en relief sur 640 vus (14 au-dessus des baies)');
+    expect(phrasesDesMesures(undefined, { baies: 3, coffres: 1, ecartes: { descend: 1, plat: 1 } })[0]).toBe(
+      'Coffres : 1 vu pour 3 baies · 1 avancée non posée · 1 sans saillie retenue',
+    );
     // « Aucun coffre vu » n'est jamais « pas de coffre ».
     expect(p).toContain('1 sans saillie retenue · 1 non lue');
     expect(p).not.toMatch(/pas de coffre/);

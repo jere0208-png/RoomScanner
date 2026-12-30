@@ -10,7 +10,7 @@ import { useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
 import { phraseEnergie } from '../ui/energie';
 import { bilanDuReleve } from '../geometry/bilan';
-import { bilanDesReliefs } from '../geometry/reliefs';
+import { bilanDesReliefs, reliefsNonLus } from '../geometry/reliefs';
 import { useBilanStore, type BilanAffiche } from '../store/bilanStore';
 import { filtrerAuNiveau, niveauDe, nomDuNiveau } from '../geometry/floorplan';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
@@ -397,7 +397,8 @@ function phraseDeLaDepense(r: ScanResult | null | undefined): string | null {
   // La durée et la batterie se lisent par tous ; le maillage reste au métier.
   // Sans maillage, coffres et retours n'ont pas été cherchés : tous doivent le
   // savoir, sinon « rien trouvé » se lit « il n'y en a pas ».
-  if (r.maillage?.ancres === 0) bouts.push('reliefs non lus');
+  const nonLus = reliefsNonLus(r);
+  if (nonLus) bouts.push(nonLus);
   else if (r.maillage && useUsage.getState().modeElec) {
     bouts.push(`maillage LiDAR ${r.maillage.ancres} ancre${r.maillage.ancres > 1 ? 's' : ''}`);
   }
@@ -600,6 +601,7 @@ function resumerLeReleve() {
         ? totauxDuNiveau(useScanStore.getState(), useScanStore.getState().niveauCourant)
         : null;
       const tour = tourDuScan;
+      const depart = Date.now();
       try {
         // Le post-traitement RoomPlan prend quelques secondes.
         const brut = await RoomScan.stop();
@@ -697,6 +699,7 @@ function resumerLeReleve() {
         */
         // Arrivé au plan : le prochain scan dira lui-même d'où il part.
         partiDUnPlan = false;
+        usePannes.getState().noterLePlan(Date.now() - depart);
         const premier = cEstLePremierPlan(plansAvant);
         const depense = phraseDeLaDepense(result);
         const porte = ecartes ? direCeQuiEstEcarte(ecartes) : null;

@@ -54,11 +54,29 @@ final class GardienDuRelief {
   private var memoireMin: Int?
   private var filme = false
   private var econome = false
+  /// L'heure de la dernière image vue : la même deux fois, la caméra est coupée.
+  private var derniereHeure: TimeInterval?
 
   /// Levé tant que notre maillage tourne ; encore là au scan suivant, l'app est tombée.
   private static let CLE_EN_COURS = "echoplan.relief.enCours"
 
   // MARK: - Cycle de vie
+
+  init() {
+    /*
+      TUÉE EN ARRIÈRE-PLAN N'EST PAS PLANTÉE. Un appel, puis iOS ferme l'app
+      pour reprendre sa mémoire : le témoin restait levé, et le scan suivant
+      renonçait au relief sans raison.
+    */
+    let centre = NotificationCenter.default
+    centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+      UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
+    }
+    centre.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self, self.minuterie != nil, self.regle.parNous else { return }
+      UserDefaults.standard.set(true, forKey: Self.CLE_EN_COURS)
+    }
+  }
 
   /// Un relevé neuf (ou une pièce de plus) : les comptes repartent.
   func nouveauReleve() {
@@ -101,6 +119,7 @@ final class GardienDuRelief {
     arreter()
     self.session = session
     self.vue = vue
+    derniereHeure = nil
     // Le maillage d'avant une pause ne se mélange pas à celui d'après.
     gardees = []
     regle.commencer(notre: session === allumeeParNous)
@@ -123,6 +142,15 @@ final class GardienDuRelief {
     minuterie = nil
     compteur.arreter()
     UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
+  }
+
+  /// Le relevé est rendu, ou jeté : le maillage gardé pèse des dizaines de mégaoctets.
+  func relacher() {
+    arreter()
+    gardees = []
+    origine = nil
+    session = nil
+    vue = nil
   }
 
   /// La session est tombée pendant que notre maillage tournait : la reprise
@@ -156,12 +184,21 @@ final class GardienDuRelief {
     if ProcessInfo.processInfo.isLowPowerModeEnabled { econome = true }
 
     // La prise repart aussitôt : on n'en garde que trois réponses.
-    let lu = autoreleasepool { () -> (suivi: ARCamera.TrackingState, ancres: Int, profondeur: Bool)? in
+    let lu = autoreleasepool { () -> (suivi: ARCamera.TrackingState, ancres: Int, profondeur: Bool, heure: TimeInterval)? in
       guard let frame = session.currentFrame else { return nil }
       let ancres = frame.anchors.reduce(0) { $1 is ARMeshAnchor ? $0 + 1 : $0 }
-      return (frame.camera.trackingState, ancres, frame.sceneDepth != nil || frame.smoothedSceneDepth != nil)
+      return (frame.camera.trackingState, ancres, frame.sceneDepth != nil || frame.smoothedSceneDepth != nil,
+              frame.timestamp)
     }
-    if let lu = lu {
+    /*
+      UN APPEL VIDÉO PREND LA CAMÉRA, OU L'ÉCRAN DU SCAN EST PARTI : la même
+      image d'une seconde à l'autre. On ne relance rien sur une session
+      coupée, et l'on n'en tire aucune conclusion.
+    */
+    let figee = lu != nil && lu?.heure == derniereHeure
+    derniereHeure = lu?.heure
+    let visible = vue?.window != nil
+    if let lu = lu, !figee {
       if lu.ancres > 0, premiereAncre == nil { premiereAncre = secondes }
       ancresMax = max(ancresMax, lu.ancres)
       profondeurLue += 1
@@ -178,8 +215,9 @@ final class GardienDuRelief {
       if !relief { origine = config.copy() as? ARWorldTrackingConfiguration }
     }
     let ordre = regle.battre(RegleDuRelief.Vu(
-      lisible: config != nil, relief: relief, profondeur: lu?.profondeur,
-      suivi: Self.suivi(lu?.suivi), chaleur: chaleur, cameraLente: compteur.cameraLente))
+      lisible: config != nil && !figee && visible, relief: relief, profondeur: lu?.profondeur,
+      suivi: Self.suivi(lu?.suivi), chaleur: chaleur, cameraLente: compteur.cameraLente,
+      memoire: libre > 0 ? libre : nil))
     guard let config = config else { return }
     switch ordre {
     case .rien:
@@ -192,12 +230,12 @@ final class GardienDuRelief {
       allumeeParNous = session
       allume = true
       // Aucune option : ni le suivi ni les ancres ne repartent de zéro.
-      session.run(voulue)
+      relancer(session, voulue)
     case .demanderLaProfondeur:
       guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth),
             let voulue = config.copy() as? ARWorldTrackingConfiguration else { return }
       voulue.frameSemantics.insert(.sceneDepth)
-      session.run(voulue)
+      relancer(session, voulue)
     case .retirer:
       gardees = RoomScanMaillage.ancresDe(session)
       allumeeParNous = nil
@@ -205,8 +243,14 @@ final class GardienDuRelief {
       guard let avant = origine?.copy() as? ARWorldTrackingConfiguration
               ?? config.copy() as? ARWorldTrackingConfiguration else { return }
       avant.sceneReconstruction = []
-      session.run(avant)
+      relancer(session, avant)
     }
+  }
+
+  /// La seconde qui suit se compte à part : c'est le prix de notre geste.
+  private func relancer(_ session: ARSession, _ config: ARWorldTrackingConfiguration) {
+    compteur.noterRelance()
+    session.run(config)
   }
 
   private static func suivi(_ etat: ARCamera.TrackingState?) -> RegleDuRelief.Suivi {
@@ -290,6 +334,12 @@ final class CompteurDImages: NSObject {
   private var lentesDeSuite = 0
   private var attendues = 0
 
+  /// La seconde qui suit chacune de nos relances, à part du reste.
+  private var relanceA: CFTimeInterval = 0
+  private var affichees1 = 0
+  private var perdues1 = 0
+  private var pireArret1: Double = 0
+
   private var nous: Double = 0
   private var pireNous: Double = 0
 
@@ -305,6 +355,10 @@ final class CompteurDImages: NSObject {
     cadences = []
     lentesDeSuite = 0
     attendues = 0
+    relanceA = 0
+    affichees1 = 0
+    perdues1 = 0
+    pireArret1 = 0
     nous = 0
     pireNous = 0
   }
@@ -319,9 +373,12 @@ final class CompteurDImages: NSObject {
     lien = l
   }
 
+  func noterRelance() { relanceA = CACurrentMediaTime() }
+
   func arreter() {
     lien?.invalidate()
     lien = nil
+    relanceA = 0
     debut = 0
     dernier = 0
     cible = 0
@@ -345,8 +402,18 @@ final class CompteurDImages: NSObject {
     let ecart = dernier > 0 ? t - dernier : 0
     let periode = max(1.0 / 240, l.targetTimestamp - l.timestamp)
     let retard = cible > 0 ? t - cible : 0
+    let premiere = dernier == 0
     dernier = t
     cible = l.targetTimestamp
+    if relanceA > 0, t - relanceA < 1 {
+      affichees1 += 1
+      if retard > periode * 0.5 { perdues1 += max(1, Int((retard / periode).rounded())) }
+      // Le tout premier battement n'a pas de précédent : on part de la relance.
+      pireArret1 = max(pireArret1, premiere ? t - relanceA : ecart)
+      secondeEnCours = -1
+      rafaleEnCours = -1
+      return
+    }
     // La première seconde est celle de RoomPlan qui se monte ; au-delà de
     // deux secondes, l'app était ailleurs (un appel, un verrouillage).
     guard ecoulees > 1, ecart < 2 else {
@@ -396,7 +463,8 @@ final class CompteurDImages: NSObject {
     // Une seule image en une seconde : la caméra est figée, c'est zéro.
     let cadence: Double = duree > 0.2 ? Double(imagesDeRafale - 1) / duree : 0
     if cadences.count < 2_000 { cadences.append(cadence) }
-    lentesDeSuite = cadence < 20 ? lentesDeSuite + 1 : 0
+    // Figée tout à fait, elle est coupée (un appel) : éteindre le relief n'y ferait rien.
+    if imagesDeRafale > 1 { lentesDeSuite = cadence < 20 ? lentesDeSuite + 1 : 0 }
   }
 
   func enNombres() -> [String: Any] {
@@ -420,6 +488,9 @@ final class CompteurDImages: NSObject {
       "camera": triees.isEmpty ? 0 : Int(triees[triees.count / 2].rounded()),
       "cameraPire": triees.isEmpty ? 0 : Int(triees[0].rounded()),
       "cameraAttendue": attendues,
+      "relance": [
+        "affichees": affichees1, "perdues": perdues1, "pireArret": Int((pireArret1 * 1000).rounded()),
+      ],
       // Notre part du fil principal : en microsecondes par image, et le pire coup (ms).
       "nousParImage": affichees > 0 ? Int((nous / Double(affichees) * 1_000_000).rounded()) : 0,
       "nousPire": Int((pireNous * 1000).rounded()),

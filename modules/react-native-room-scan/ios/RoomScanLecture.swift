@@ -66,9 +66,15 @@ enum LectureDuRelief {
 
   /// Des carreaux de dix centimètres.
   static let pas: Float = 0.10
-  /// Ce qu'on cherche : de six à vingt centimètres devant le mur.
+  /// Ce qu'on cherche : de six à trente-cinq centimètres devant le mur. Arrêté
+  /// à vingt, un coffre qui avance de vingt et un comptait pour rien.
   static let RELIEF_MIN: Float = 0.06
-  static let RELIEF_MAX: Float = 0.20
+  static let RELIEF_MAX: Float = 0.35
+  static let PORTEE: Float = 0.45
+  /// La fenêtre cadrée trop haut mange le bas du coffre : on regarde dès trente
+  /// centimètres sous son haut.
+  static let SOUS_LE_HAUT: Float = 0.30
+  static let SUR_LE_HAUT: Float = 0.60
   /// Près d'un bout, le mur d'à côté passe pour du relief ; près du sol, la plinthe.
   static let MARGE_BOUT: Float = 0.15
   static let MARGE_SOL: Float = 0.15
@@ -135,8 +141,9 @@ enum LectureDuRelief {
           guard abs(u) < demi - MARGE_BOUT else { continue }
           var libre = true
           for b in trous {
-            if abs(u - b.u) < b.l + 0.05, abs(v - b.v) < b.h + 0.05 { libre = false }
-            if abs(u - b.u) < b.l, v > b.v + b.h, v < b.v + b.h + 0.6 { dessus[r * cols + k] = true }
+            let duHaut = v - (b.v + b.h)
+            if abs(u - b.u) < b.l + 0.05, v > b.v - b.h - 0.05, duHaut < -SOUS_LE_HAUT { libre = false }
+            if abs(u - b.u) < b.l, duHaut >= -SOUS_LE_HAUT, duHaut < SUR_LE_HAUT { dessus[r * cols + k] = true }
           }
           if libre { garde[r * cols + k] = true }
         }
@@ -153,7 +160,7 @@ enum LectureDuRelief {
           let dx = p.x - c.x
           let dz = p.z - c.z
           let w = dx * nz.x + dz * nz.z
-          guard w > -0.10, w < 0.35 else { continue }
+          guard w > -0.10, w < PORTEE else { continue }
           let u = dx * ex.x + dz * ex.z
           guard abs(u) < demi else { continue }
           let k = min(cols - 1, Int((u + demi) / pas))
@@ -182,7 +189,56 @@ enum LectureDuRelief {
       "accord": accord,
       "maillage": compteM.enNombres(points: maillage.count),
       "profondeur": compteP.enNombres(points: profondeur.count),
+      "baies": baies.prefix(BAIES_MAX).map { b -> [String: Any] in
+        [
+          "maillage": avancees(maillage, b, trajet: trajet),
+          "profondeur": avancees(profondeur, b, trajet: trajet),
+        ]
+      },
     ]
+  }
+
+  static let BAIES_MAX = 24
+  static let TRANCHE: Float = 0.05
+
+  /**
+   CE QUI AVANCE AU HAUT D'UNE BAIE, tranche de cinq centimètres par tranche,
+   de trente sous son haut à soixante au-dessus : l'avancée médiane en
+   millimètres devant le mur d'à côté, `null` si l'on n'y a rien vu. C'est le
+   nombre qui se compare à la cote prise au mètre, dans chaque matière. Vide :
+   on ne sait pas de quel côté est la pièce.
+   */
+  static func avancees(_ points: [SIMD3<Float>], _ b: Boite, trajet: [Float]) -> [Any] {
+    let t = b.transform
+    let c = SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z)
+    var ex = SIMD3<Float>(t.columns.0.x, 0, t.columns.0.z)
+    guard simd_length(ex) > 1e-4, b.dimensions.x > 0.3 else { return [] }
+    ex = simd_normalize(ex)
+    var nz = SIMD3<Float>(-ex.z, 0, ex.x)
+    guard let cote = coteDeLaPiece(centre: c, normale: nz, trajet: trajet) else { return [] }
+    nz *= cote
+    let demi = b.dimensions.x / 2
+    let haut = c.y + b.dimensions.y / 2
+    let n = Int(((SOUS_LE_HAUT + SUR_LE_HAUT) / TRANCHE).rounded())
+    var lots = [[Float]](repeating: [], count: n)
+    var mur: [Float] = []
+    for i in stride(from: 0, to: points.count, by: max(1, points.count / 500_000)) {
+      let p = points[i]
+      let v = p.y - haut + SOUS_LE_HAUT
+      guard v >= 0, v < SOUS_LE_HAUT + SUR_LE_HAUT else { continue }
+      let dx = p.x - c.x
+      let dz = p.z - c.z
+      let w = dx * nz.x + dz * nz.z
+      guard abs(w) < 0.6 else { continue }
+      let u = abs(dx * ex.x + dz * ex.z)
+      if u <= demi - 0.1 {
+        lots[min(n - 1, Int(v / TRANCHE))].append(w)
+      } else if u > demi + 0.15, u < demi + 0.6, abs(w) < RELIEF_MIN {
+        mur.append(w)
+      }
+    }
+    let nu: Float = mur.count >= 10 ? mediane(mur) : 0
+    return lots.map { $0.count >= 3 ? Int(((mediane($0) - nu) * 1000).rounded()) : NSNull() }
   }
 
   private struct Compte {

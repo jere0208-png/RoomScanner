@@ -33,18 +33,22 @@ struct RegleDuRelief {
     var chaleur: Int
     /// La caméra livre trop peu d'images depuis trois mesures.
     var cameraLente: Bool
+    /// La mémoire que le système nous laisse encore (Mo) ; `nil` : inconnue.
+    var memoire: Int? = nil
   }
 
-  /// Relancer une configuration n'est pas gratuit : trois fois par passage au plus.
+  /// Relancer une configuration n'est pas gratuit : trois fois par RELEVÉ au plus.
   static let RELANCES_MAX = 3
   /// Le suivi doit être revenu quinze secondes après notre relance.
   static let SUIVI_MAX = 15
   /// Cinq secondes d'images sans profondeur : elle ne viendra pas toute seule.
   static let SANS_PROFONDEUR_MAX = 5
+  /// Sous trois cents mégaoctets, iOS finit par fermer l'app, et le relevé avec.
+  static let MEMOIRE_MIN = 300
 
   /// Pourquoi le relief est éteint, en un mot ; `nil` tant qu'il est allumé.
   private(set) var pourquoi: String?
-  /// Renoncé pour tout le relevé (suivi, images, panne, plantage).
+  /// Renoncé pour tout le relevé (suivi, images, mémoire, panne, plantage).
   private(set) var renonce: String?
   /// Le maillage tourne parce que NOUS l'avons demandé.
   private(set) var parNous = false
@@ -62,6 +66,8 @@ struct RegleDuRelief {
   private var relanceA: Int?
   private var normalDepuisLaRelance = false
   private var sansProfondeur = 0
+  /// Une seule lecture basse peut être un à-coup : il en faut deux de suite.
+  private var memoireBasse = 0
 
   init(refus: String? = nil) {
     self.refus = refus
@@ -90,7 +96,9 @@ struct RegleDuRelief {
   }
 
   mutating func battre(_ vu: Vu) -> Ordre {
-    secondes += 1
+    // Un appel, l'écran quitté : ces secondes-là ne comptent pas contre le suivi.
+    if vu.lisible || !regardee { secondes += 1 }
+    memoireBasse = (vu.memoire ?? Int.max) < Self.MEMOIRE_MIN ? memoireBasse + 1 : 0
     if let r = refus {
       if vu.relief, !regardee { parRoomPlan = true }
       regardee = regardee || vu.lisible
@@ -114,6 +122,10 @@ struct RegleDuRelief {
       guard parNous else { return profondeur(vu) }
       if let r = renonce { return retirer(r) }
       if vu.chaleur >= 2 { return retirer("chaleur") }
+      if memoireBasse >= 2 {
+        renonce = "memoire"
+        return retirer("memoire")
+      }
       if vu.cameraLente {
         renonce = "images"
         return retirer("images")
@@ -136,9 +148,13 @@ struct RegleDuRelief {
       pourquoi = "chaleur"
       return .rien
     }
-    guard relancesDuPassage < Self.RELANCES_MAX else {
-      // RoomPlan le reprend à chaque fois : on le laisse faire son scan.
-      pourquoi = "ecrase"
+    if memoireBasse > 0 {
+      pourquoi = "memoire"
+      return .rien
+    }
+    guard relances < Self.RELANCES_MAX else {
+      // RoomPlan le reprend à chaque fois, ou trop de pauses : il finit son scan seul.
+      pourquoi = relancesDuPassage > 0 ? "ecrase" : "relances"
       return .rien
     }
     relancer()
@@ -174,7 +190,7 @@ struct RegleDuRelief {
     }
     sansProfondeur += 1
     guard sansProfondeur >= Self.SANS_PROFONDEUR_MAX, !profondeurDemandee, vu.chaleur < 2,
-          relancesDuPassage < Self.RELANCES_MAX else { return .rien }
+          relances < Self.RELANCES_MAX else { return .rien }
     profondeurDemandee = true
     relancer()
     return .demanderLaProfondeur

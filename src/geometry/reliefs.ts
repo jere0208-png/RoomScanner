@@ -10,7 +10,7 @@
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
 import type { MesuresDuScan, ScanResult } from 'react-native-room-scan';
-import { lireLeProfil, type RaisonDuProfil } from './coffreLidar';
+import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 
 export interface BilanDesReliefs {
   /** Portes, fenêtres et passages du relevé. */
@@ -39,6 +39,8 @@ const POURQUOI: Record<string, string> = {
   chaleur: 'l’iPhone chauffait',
   suivi: 'le suivi ne revenait pas',
   images: 'la caméra ralentissait',
+  memoire: 'la mémoire manquait',
+  relances: 'trop de reprises',
   ecrase: 'RoomPlan l’a repris à chaque fois',
   panne: 'la session était tombée',
   plantage: 'l’app s’était fermée pendant un scan',
@@ -46,8 +48,18 @@ const POURQUOI: Record<string, string> = {
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
+/**
+ * Les reliefs ont-ils été cherchés ? Sans maillage, ou venu trop tard, non ;
+ * quand un passage ne se place pas, en partie seulement. `null` : oui.
+ */
+export function reliefsNonLus(r: Pick<ScanResult, 'maillage' | 'mesures'>): string | null {
+  if (r.maillage?.ancres === 0 || r.mesures?.maillageAbsent) return 'reliefs non lus';
+  const l = r.mesures?.lecture;
+  return l && ((l.decales ?? 0) > 0 || (l.sansPlace ?? 0) > 0) ? 'reliefs lus en partie' : null;
+}
+
 /** Les lignes du Diagnostic : le relief, les images, les deux matières, les coffres. */
-export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs): string[] {
+export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attentePlan?: number): string[] {
   const out: string[] = [];
   if (m) {
     const r = m.relief;
@@ -68,6 +80,13 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs): strin
         ...(m.ecranFilme ? ['écran filmé'] : []),
       ].join(' · '),
     );
+    const secondes = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',');
+    const temps = [
+      ...(i.relance?.affichees ? [`Départ du relief : pire arrêt ${i.relance.pireArret} ms`] : []),
+      ...(m.attente !== undefined ? [`« Terminer » : relevé en ${secondes(m.attente)} s`] : []),
+      ...(attentePlan !== undefined ? [`plan en ${secondes(attentePlan)} s`] : []),
+    ];
+    if (temps.length > 0) out.push(temps.join(' · '));
     const l = m.lecture;
     if (l) {
       const dire = (nom: string, x: { relief: number; vus: number; dessusDesBaies: number }) =>
@@ -77,10 +96,13 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs): strin
   }
   if (b && b.baies > 0) {
     const nonVu = b.ecartes.nonVu ?? 0;
-    const autres = b.baies - b.coffres - nonVu;
+    // Quelque chose avance, sans être sûr : un rideau, un climatiseur, un meuble.
+    const doutes = [...DOUTES].reduce((n, r) => n + (b.ecartes[r] ?? 0), 0);
+    const autres = b.baies - b.coffres - nonVu - doutes;
     out.push(
       [
         `Coffres : ${b.coffres} ${b.coffres > 1 ? 'vus' : 'vu'} pour ${pluriel(b.baies, 'baie')}`,
+        ...(doutes > 0 ? [`${doutes} avancée${doutes > 1 ? 's' : ''} non posée${doutes > 1 ? 's' : ''}`] : []),
         ...(autres > 0 ? [`${autres} sans saillie retenue`] : []),
         ...(nonVu > 0 ? [`${nonVu} non lue${nonVu > 1 ? 's' : ''}`] : []),
       ].join(' · '),

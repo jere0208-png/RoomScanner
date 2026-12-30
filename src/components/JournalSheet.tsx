@@ -83,7 +83,7 @@ export function JournalSheet({
           {dernierScan.maillage && (
             <Text style={s.message}>{`Maillage LiDAR : ${phraseMaillage(dernierScan.maillage)}`}</Text>
           )}
-          {phrasesDesMesures(dernierScan.mesures, dernierScan.reliefs).map((phrase) => (
+          {phrasesDesMesures(dernierScan.mesures, dernierScan.reliefs, dernierScan.attentePlan).map((phrase) => (
             <Text key={phrase} style={s.message}>{phrase}</Text>
           ))}
           {!!dernierScan.maillage?.fichier && (

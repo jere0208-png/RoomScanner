@@ -36,7 +36,7 @@
  *    un pan coupé, une imposte — et il reste.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { coffreDuProfil, type ProfilDessus } from './coffreLidar';
+import { DOUTES, lireLeProfil, type ProfilDessus } from './coffreLidar';
 import { reprojectOpenings, segLength, straightenWalls, type Pt, type WallSeg } from './floorplan';
 
 /** Les écarts que le scan fait, et en deçà desquels on aligne (m, °). */
@@ -123,7 +123,9 @@ export function avecLesBordsDuLidar(
     let o = s;
     // Le haut : sous le linteau.
     const pd = dessus?.[s.id];
-    if (pd && !coffreDuProfil(pd)) {
+    const lu = pd ? lireLeProfil(pd) : null;
+    // Un rideau ou un meuble qui avance n'est pas le bord de la baie.
+    if (pd && lu && !lu.coffre && !(lu.raison && DOUTES.has(lu.raison))) {
       const d = areteDuProfil(pd.ecarts, pd.nombres, pd.pas, pd.depuis, pd.oriente !== false);
       if (d !== null && Math.abs(d) >= 0.01) {
         o = { ...o, height: o.height + d, yCenter: o.yCenter + d / 2 };

@@ -57,11 +57,15 @@ export interface CoffreLu {
 /** Points du maillage qu'il faut dans une tranche pour la croire. */
 const POINTS_MIN = 6;
 const POINTS_MIN_TEMOIN = 4;
+/** Une saillie déjà lue se poursuit sur moins : à 350 points/m², une tranche sur deux en a moins de six. */
+const POINTS_MIN_SUITE = 2;
 /** La saillie d'un coffre (cm). */
 const SAILLIE_MIN = 6;
 const SAILLIE_MAX = 50;
-/** Sa hauteur (m) : un tunnel courant fait 20 à 35 cm. */
-const HAUTEUR_MIN = 0.1;
+/** Au-delà (cm), c'est un meuble haut plus souvent qu'un coffre : on ne pose pas. */
+const SAILLIE_SURE = 30;
+/** Sa hauteur (m) : un tunnel courant fait 20 à 35 cm ; dix, c'est un store enrouleur. */
+const HAUTEUR_MIN = 0.14;
 const HAUTEUR_MAX = 0.6;
 /**
  * Où il peut commencer, au-dessus du haut que RoomPlan donne à la baie (m).
@@ -81,7 +85,25 @@ const mediane = (xs: number[]) => {
  * affleure le doublage est plat lui aussi : « aucun coffre vu » ne veut jamais
  * dire « pas de coffre ».
  */
-export type RaisonDuProfil = 'nonVu' | 'plat' | 'place' | 'hauteur' | 'irregulier' | 'retombee';
+export type RaisonDuProfil =
+  | 'nonVu'
+  | 'plat'
+  | 'place'
+  | 'hauteur'
+  | 'irregulier'
+  | 'retombee'
+  /*
+    LES DOUTES : quelque chose avance, et rien ne dit que c'est un coffre. Un
+    coffre naît AU HAUT de la baie. Ce qui descend devant elle est un rideau
+    ou une cantonnière ; ce que le mur nu sépare d'elle, un climatiseur ou un
+    meuble. Rien n'est posé, tout est compté.
+  */
+  | 'descend'
+  | 'detache'
+  | 'profond';
+
+/** Ce qui avance sans être sûr : ni coffre au plan, ni bord de baie à en tirer. */
+export const DOUTES: ReadonlySet<RaisonDuProfil> = new Set(['descend', 'detache', 'profond', 'irregulier']);
 
 export const coffreDuProfil = (p: ProfilDessus): CoffreLu | null => lireLeProfil(p).coffre;
 
@@ -92,7 +114,22 @@ export function lireLeProfil(p: ProfilDessus): { coffre: CoffreLu | null; raison
   const n = Math.min(p.ecarts.length, p.nombres.length);
   const ecart = (i: number) => (p.oriente === false ? Math.abs(p.ecarts[i]) : p.ecarts[i]);
   const mesure = (i: number) => (p.nombres[i] ?? 0) >= POINTS_MIN;
-  const saillant = (i: number) => mesure(i) && ecart(i) >= SAILLIE_MIN && ecart(i) <= SAILLIE_MAX;
+  const enSaillie = (i: number) => ecart(i) >= SAILLIE_MIN && ecart(i) <= SAILLIE_MAX;
+  const saillant = (i: number) => mesure(i) && enSaillie(i);
+  const suite = (i: number) => (p.nombres[i] ?? 0) >= POINTS_MIN_SUITE && enSaillie(i);
+  /** Les points d'une bande de tranches : en saillie, en retrait du mur, à son nu. */
+  const bande = (de: number, a: number) => {
+    const b = { saillie: 0, retrait: 0, nu: 0 };
+    for (let t = Math.max(0, de); t < Math.min(n, a); t++) {
+      const k = p.nombres[t] ?? 0;
+      if (enSaillie(t)) b.saillie += k;
+      else if (ecart(t) <= -2) b.retrait += k;
+      else b.nu += k;
+    }
+    return b;
+  };
+  /** La tranche qui commence au haut de la baie. */
+  const haut = Math.round(-p.depuis / p.pas);
 
   let raison: RaisonDuProfil | null = null;
   let i = 0;
@@ -105,14 +142,16 @@ export function lireLeProfil(p: ProfilDessus): { coffre: CoffreLu | null; raison
     let fin = i;
     let k = i + 1;
     while (k < n) {
-      if (saillant(k)) {
+      if (suite(k)) {
         fin = k;
         k++;
-      } else if (k + 1 < n && saillant(k + 1)) {
+      } else if (k + 1 < n && suite(k + 1)) {
         k++;
       } else break;
     }
-    const debut = i;
+    // Et vers le bas : ses premières tranches peuvent n'avoir que peu de points.
+    let debut = i;
+    while (debut > 0 && (suite(debut - 1) || (debut > 1 && suite(debut - 2)))) debut--;
     i = fin + 1;
 
     const bas = p.depuis + debut * p.pas;
@@ -128,7 +167,7 @@ export function lireLeProfil(p: ProfilDessus): { coffre: CoffreLu | null; raison
 
     // Une face régulière : la plupart des tranches tout près de la médiane.
     const vus: number[] = [];
-    for (let t = debut; t <= fin; t++) if (saillant(t)) vus.push(ecart(t));
+    for (let t = debut; t <= fin; t++) if (suite(t)) vus.push(ecart(t));
     const saillie = mediane(vus);
     if (vus.filter((e) => Math.abs(e - saillie) <= 5).length < vus.length * 0.7) {
       raison = 'irregulier';
@@ -149,6 +188,29 @@ export function lireLeProfil(p: ProfilDessus): { coffre: CoffreLu | null; raison
         raison = 'retombee';
         continue;
       }
+    }
+
+    // Il descend devant la baie : encore là, deux tranches sous son haut.
+    const compte = (b: { saillie: number; retrait: number; nu: number }) => b.saillie + b.retrait + b.nu;
+    let devant = bande(haut - 2, haut - 1);
+    if (compte(devant) === 0) devant = bande(haut - 5, haut - 2);
+    if (devant.saillie > compte(devant) * 0.6) {
+      raison = 'descend';
+      continue;
+    }
+    // Il ne touche pas la baie : plus d'une tranche de mur nu entre les deux,
+    // ou six centimètres dont on ne sait rien.
+    if (debut > haut + 1) {
+      const entre = bande(haut, debut);
+      const lus = compte(entre);
+      if (lus > 0 ? entre.nu >= lus * 0.5 : bas >= 0.06) {
+        raison = 'detache';
+        continue;
+      }
+    }
+    if (saillie > SAILLIE_SURE) {
+      raison = 'profond';
+      continue;
     }
 
     // Sous le coffre, jusqu'au haut de la baie : encore la baie, en retrait ?

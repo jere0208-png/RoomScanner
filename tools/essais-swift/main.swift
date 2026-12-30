@@ -1,6 +1,7 @@
 /*
   LES RÈGLES DU RELIEF, DÉROULÉES SANS IPHONE — le vrai Swift de l'app
-  (`RoomScanReliefRegle.swift`, `RoomScanLecture.swift`), pas une copie.
+  (`RoomScanReliefRegle.swift`, `RoomScanLecture.swift`, `RoomScanReperes.swift`,
+  `RoomScanMaillage.swift`), pas une copie.
   Lancé par le travail « SDK Apple (scan) », sur Linux.
 */
 import Foundation
@@ -44,6 +45,7 @@ func enchainements(_ n: Int) {
     var notre = false
     var relief = false
     var panne = false
+    var relances = 0
     for _ in 0..<Int.random(in: 1...4, using: &h) {
       regle.commencer(notre: notre)
       // RoomPlan relance la session : notre ajout y est encore, ou non.
@@ -52,12 +54,14 @@ func enchainements(_ n: Int) {
       if !garde { notre = false }
       if tire(0.03) { regle.renoncer("plantage") }
       var profondeur = !sansProfondeur
-      var relances = 0
+      var basses = 0
       var retire = false
       var chaud = 0
       for s in 1...Int.random(in: 1...60, using: &h) {
         if agite, tire(0.05) { chaud = Int.random(in: 0...3, using: &h) }
         let lente = agite && tire(0.02)
+        let memoire = agite && tire(0.05) ? 120 : 1500
+        basses = memoire < RegleDuRelief.MEMOIRE_MIN ? basses + 1 : 0
         let suivi: RegleDuRelief.Suivi = s < 3 ? .demarre
           : (agite && tire(0.3) ? [.demarre, .limite, .relocalise].randomElement(using: &h)! : .normal)
         if ecrase, relief, !roomPlanAllume, tire(0.2) { relief = false }
@@ -65,13 +69,14 @@ func enchainements(_ n: Int) {
         let avant = regle.renonce
         let ordre = regle.battre(RegleDuRelief.Vu(
           lisible: lisible, relief: relief && lisible, profondeur: s < 2 ? nil : profondeur,
-          suivi: suivi, chaleur: chaud, cameraLente: lente))
+          suivi: suivi, chaleur: chaud, cameraLente: lente, memoire: memoire))
         if refus != nil, ordre != .rien { faute("ordre malgré un refus") }
         if !lisible, ordre != .rien { faute("ordre sans configuration") }
         switch ordre {
         case .rien: break
         case .allumer:
           if chaud >= 2 { faute("allumé à chaud") }
+          if basses > 0 { faute("allumé sans mémoire") }
           if avant != nil { faute("allumé après renoncement") }
           if roomPlanAllume { faute("rallumé par-dessus RoomPlan") }
           if retire { faute("clignote dans le passage") }
@@ -90,7 +95,8 @@ func enchainements(_ n: Int) {
           relief = false
           notre = false
         }
-        if relances > RegleDuRelief.RELANCES_MAX { faute("trop de relances") }
+        if relances > RegleDuRelief.RELANCES_MAX { faute("trop de relances dans le relevé") }
+        if basses >= 2, regle.parNous { faute("gardé sans mémoire") }
         if relief == false, lisible, ordre != .allumer, regle.pourquoi == nil, refus == nil {
           faute("éteint sans raison dite")
         }
@@ -139,6 +145,26 @@ do {
   verifier("refroidi, le passage suivant le rallume", m.battre(vu(false, .normal)) == .allumer)
 }
 
+do {
+  // Quatre pauses dont RoomPlan ne garde rien : trois relances, puis plus.
+  var r = RegleDuRelief()
+  var n = 0
+  for _ in 0..<4 {
+    r.commencer(notre: false)
+    if r.battre(RegleDuRelief.Vu(lisible: true, relief: false, profondeur: true, suivi: .normal, chaleur: 0, cameraLente: false)) == .allumer { n += 1 }
+  }
+  verifier("trois relances pour tout le relevé, et la raison", n == 3 && r.pourquoi == "relances", "\(n), \(r.pourquoi ?? "-")")
+
+  // Un appel de deux minutes juste après la relance : le suivi n'y est pour rien.
+  var a = RegleDuRelief()
+  a.commencer(notre: false)
+  _ = a.battre(RegleDuRelief.Vu(lisible: true, relief: false, profondeur: nil, suivi: .demarre, chaleur: 0, cameraLente: false))
+  var ordres = 0
+  for _ in 0..<120 where a.battre(RegleDuRelief.Vu(lisible: false, relief: true, profondeur: true, suivi: .demarre, chaleur: 0, cameraLente: false)) != .rien { ordres += 1 }
+  let retour = a.battre(RegleDuRelief.Vu(lisible: true, relief: true, profondeur: true, suivi: .demarre, chaleur: 0, cameraLente: false))
+  verifier("un appel ne donne aucun ordre, et n'éteint rien au retour", ordres == 0 && retour == .rien)
+}
+
 // --------------------------------------------------------------- la lecture
 
 func bruit(_ e: Float) -> Float {
@@ -185,6 +211,10 @@ func n(_ d: [String: Any], _ a: String, _ b: String? = nil) -> Int {
   guard let b = b else { return d[a] as? Int ?? -1 }
   return (d[a] as? [String: Any])?[b] as? Int ?? -1
 }
+/// Les avancées d'une matière au haut de la baie, en millimètres ; -999 : pas vu.
+func avancees(_ d: [String: Any], _ matiere: String) -> [Int] {
+  ((d["baies"] as? [[String: Any]])?.first?[matiere] as? [Any] ?? []).map { $0 as? Int ?? -999 }
+}
 /// Un coffre de 14 cm, haut de 25, juste au-dessus de la fenêtre.
 let coffre = { (u: Float, v: Float) -> Float in abs(u - 0.5) < 0.6 && v > 0.55 && v < 0.80 ? 0.14 : 0 }
 let plat = { (_: Float, _: Float) -> Float in 0 }
@@ -200,6 +230,28 @@ do {
 do {
   let d = compter(balayer(0.01, coffre), balayer(0.01, coffre))
   verifier("les deux voient : elles s'accordent", n(d, "accord") >= 10, "\(n(d, "accord"))")
+}
+do {
+  // La cote prise au mètre se retrouve, de 6 à 28 cm, même la fenêtre cadrée 20 cm trop haut.
+  var pire: Float = 0
+  var muets = 0
+  var perdus = 0
+  for cm in [6, 8, 10, 14, 18, 20, 21, 25, 28] {
+    let s = Float(cm) / 100
+    let p = balayer(0.01) { u, v in abs(u - 0.5) < 0.65 && v > 0.55 && v < 0.80 ? s : 0 }
+    let d = compter(p, p)
+    if cm >= 8, n(d, "maillage", "dessusDesBaies") < 8 { muets += 1 }
+    let a = avancees(d, "profondeur")
+    // Le haut de la baie est à la tranche 6 : le coffre remplit 6 à 10.
+    if a.count == 18 { for k in 7...9 where a[k] != -999 { pire = max(pire, abs(Float(a[k]) / 1000 - s)) } } else { perdus += 1 }
+    let haute = LectureDuRelief.Boite(transform: repere(angle, monde(murT, 0.5, 0, 0)), dimensions: SIMD3(1.2, 1.5, 0))
+    let h = LectureDuRelief.comparer(maillage: p, profondeur: p, murs: [mur], baies: [haute], meubles: [], trajet: chemin)
+    let b = avancees(h, "maillage").filter { $0 > Int(s * 1000) - 30 && $0 < Int(s * 1000) + 30 }
+    if b.count < 3 || (cm >= 8 && n(h, "maillage", "dessusDesBaies") < 8) { perdus += 1 }
+  }
+  verifier("coffres de 8 à 28 cm : aucun ne compte zéro", muets == 0, "\(muets) muets")
+  verifier("leur avancée se lit à 2 cm près", pire < 0.02, "pire \(pire)")
+  verifier("fenêtre cadrée 20 cm trop haut : l'avancée se lit encore", perdus == 0, "\(perdus) perdus")
 }
 do {
   var inventes = 0
@@ -246,6 +298,8 @@ do {
   let ms = Date().timeIntervalSince(t) * 1000
   verifier("le pire logement se compare en moins d'une seconde (Linux)", ms < 1000, "\(Int(ms)) ms")
 }
+
+lesReperes()
 
 print(rates == 0 ? "TOUT EST JUSTE" : "\(rates) RATÉS")
 exit(rates == 0 ? 0 : 1)

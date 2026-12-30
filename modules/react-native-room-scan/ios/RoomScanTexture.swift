@@ -168,6 +168,8 @@ final class RoomColorSampler {
    un lecteur de plus sur la session coûterait une image de plus à ARKit.
    */
   private var nuage = NuageDeProfondeur()
+  /// La session qui l'a rempli : une autre a une autre origine, il repart de zéro.
+  private weak var sessionDuNuage: ARSession?
   private weak var session: ARSession?
   private var room: CapturedRoom?
   private var walls: [UUID: Accum] = [:]
@@ -189,6 +191,10 @@ final class RoomColorSampler {
   func attach(to session: ARSession) {
     queue.async {
       self.session = session
+      if self.sessionDuNuage !== session {
+        self.nuage.vider()
+        self.sessionDuNuage = session
+      }
       guard self.timer == nil else { return }
       let t = DispatchSource.makeTimerSource(queue: self.queue)
       // Une marge de 12 % de la période : le système peut caler nos réveils
@@ -208,6 +214,11 @@ final class RoomColorSampler {
       self.timer = nil
       self.session = nil
     }
+  }
+
+  /// Le relevé est jeté : sa profondeur aussi.
+  func oublierLaProfondeur() {
+    queue.async { self.nuage.vider() }
   }
 
   /// Repart de zéro : appelé au démarrage d'un nouveau scan.

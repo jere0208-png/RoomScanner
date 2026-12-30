@@ -223,7 +223,7 @@ export interface MesuresDuScan {
     par: 'roomplan' | 'echoplan' | 'personne';
     /**
      * Pourquoi il est éteint à la fin : ios, appareil, inconnue, chaleur,
-     * suivi, images, ecrase, panne, plantage. Absent s'il tourne.
+     * suivi, images, memoire, ecrase, relances, panne, plantage. Absent s'il tourne.
      */
     eteint?: string;
     classe: boolean;
@@ -249,6 +249,8 @@ export interface MesuresDuScan {
     camera: number;
     cameraPire: number;
     cameraAttendue: number;
+    /** La seconde qui suit chacune de nos relances, comptée à part. */
+    relance?: { affichees: number; perdues: number; pireArret: number };
     /** Notre travail sur le fil principal : microsecondes par image, pire coup (ms). */
     nousParImage: number;
     nousPire: number;
@@ -263,6 +265,10 @@ export interface MesuresDuScan {
   /** L'écran était filmé (mode diagnostic) : les images comptées en pâtissent. */
   ecranFilme: boolean;
   economie: boolean;
+  /** Pas de maillage : aucune session à lire, ou il est arrivé trop tard. */
+  maillageAbsent?: 'session' | 'retard';
+  /** De « Terminer » au relevé rendu (ms). */
+  attente?: number;
   lecture?: {
     murs: number;
     mursNonOrientes: number;
@@ -271,6 +277,18 @@ export interface MesuresDuScan {
     accord: number;
     maillage: MatiereLue;
     profondeur: MatiereLue;
+    /**
+     * Au haut de chaque baie, tranche de 5 cm par tranche, de 30 cm sous son
+     * haut à 60 au-dessus : l'avancée médiane (mm) devant le mur, `null` si
+     * rien n'y a été vu. À comparer à la cote prise au mètre.
+     */
+    baies?: { maillage: (number | null)[]; profondeur: (number | null)[] }[];
+    /** Passages réunis ; ceux que le maillage ne recouvre pas ; ceux qu'on ne sait pas placer. */
+    passages?: number;
+    decales?: number;
+    sansPlace?: number;
+    /** Part des murs où passe le maillage (%), au pire des passages. */
+    recouvre?: number;
     /** Images dont la profondeur a été gardée. */
     prises: number;
     /** Plus grand côté des triangles du maillage (mm) : médiane, neuvième décile. */

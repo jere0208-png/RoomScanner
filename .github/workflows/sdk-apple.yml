@@ -15,6 +15,8 @@ on:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'
       - 'modules/react-native-room-scan/ios/RoomScanLecture.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanReperes.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanMaillage.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
 
 permissions:
@@ -31,10 +33,13 @@ jobs:
         run: |
           swift --version
           mkdir -p essai && cd essai
-          swiftc -O -emit-module -emit-library -static -module-name simd ../tools/essais-swift/simd/simd.swift
+          S=../tools/essais-swift
+          swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
+          swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
-          swiftc -O -swift-version 5 -I . -L . -lsimd \
-            ../tools/essais-swift/main.swift $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift -o essais
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift \
+            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift \
+            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
           ./essais
 
   # Les Mac manquent : celui-ci ne part que si le message de commit dit [sdk].
