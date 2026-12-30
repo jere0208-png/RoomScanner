@@ -39,8 +39,8 @@ import { roomUse } from '../geometry/nfc15100';
 
 /** L'encre du haut des murs, celle du poché du plan 2D (voir `ScenePalette.arase`). */
 export const ENCRE_DES_MURS = '#1B1F27';
-/** Sur l'écran sombre, le même noir se perdait dans le fond : un ton d'ardoise l'en détache. */
-export const ENCRE_DES_MURS_SOMBRE = '#465061';
+/** Sur l'écran sombre, les murs du plan sont blancs : ceux de la maquette aussi (accord du patron, 30/12). */
+export const ENCRE_DES_MURS_SOMBRE = '#F2F5F9';
 
 export const MAQUETTE: ScenePalette = {
   /* Le sol : un sable clair, pas un gris d'écran. */

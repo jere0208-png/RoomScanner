@@ -1061,7 +1061,7 @@ export function ResultScreen() {
     const vues = usePremieresFois.getState();
     if (!vues.estNeuve('incliner')) return;
     vues.marquer('incliner');
-    astuce('Glissez vers le haut pour incliner la maison.', { icone: 'model' });
+    astuce('Glissez vers le haut pour l’incliner.', { icone: 'model' });
   };
   /**
    * DE RETOUR SUR LE PLAN, TOUT LE LOGEMENT REVIENT — même contrôle : une pièce
