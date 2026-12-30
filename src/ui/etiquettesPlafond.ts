@@ -24,6 +24,7 @@
  */
 import { ceilingChain, type CeilingFixture } from '../geometry/ceiling';
 import { encombrement } from '../geometry/cotes';
+import { angleDeLecture } from './feuilleDuPlan';
 import type { Pt, RoomPart, WallSeg } from '../geometry/floorplan';
 
 /** Un point à l'écran, en pixels. */
@@ -97,9 +98,7 @@ export function etiquettesDesEcarts(
       if (Math.hypot(b.x - a.x, b.y - a.y) < TRAIT_MINIMAL) return;
       // Le nombre se lit toujours à l'endroit : on ramène l'inclinaison du
       // trait dans le quart de tour qui garde la tête en haut.
-      let angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-      if (angle > 90) angle -= 180;
-      if (angle < -90) angle += 180;
+      const angle = angleDeLecture((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
       const texte = `${Math.round(val * 100)}`;
       out.push({
         id: `plafond:${row}:${i}`,

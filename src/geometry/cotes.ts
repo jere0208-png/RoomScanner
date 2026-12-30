@@ -127,6 +127,10 @@ export interface EtiquetteMobile extends Omit<Etiquette, 'at'> {
 export interface Place extends Px {
   /** Le point du mur où mène le trait d'attache ; absent, la cote est contre lui. */
   attache?: Px;
+  /** Le nu du mur, en face de la cote : elle y reste accrochée quand le plan grandit sous les doigts. */
+  pied?: Px;
+  /** Son nom parmi les places d'une cote (côté, glissement) : la liste s'allonge avec le zoom, un rang n'y suit personne. */
+  nom?: string;
 }
 
 /** Un rectangle à l'écran, en pixels, aligné sur les axes. */
@@ -315,9 +319,8 @@ export function encombrement(
   // plein, et une estimation généreuse ne peut que sacrifier une cote de
   // plus — jamais en laisser passer une illisible.
   const l = texte.length * fontSize * 0.55;
-  const r = (Math.abs(angleDeg) * Math.PI) / 180;
-  return {
-    w: l * Math.cos(r) + fontSize * Math.sin(r),
-    h: l * Math.sin(r) + fontSize * Math.cos(r),
-  };
+  const r = (angleDeg * Math.PI) / 180;
+  const co = Math.abs(Math.cos(r));
+  const si = Math.abs(Math.sin(r));
+  return { w: l * co + fontSize * si, h: l * si + fontSize * co };
 }

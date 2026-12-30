@@ -294,7 +294,9 @@ describe('le plan se pose d’une traite', () => {
           const st = StyleSheet.flatten(n.props?.style) as { transform?: unknown[] } | undefined;
           return Array.isArray(st?.transform) && st!.transform!.some((x) => 'scale' in (x as object));
         })
-        .pop()!;
+        // (La couche du geste, pas un des mots qu'elle porte.)
+        .filter((n) => (StyleSheet.flatten(n.props.style) as { transform: object[] }).transform.some((x) => 'rotate' in x))
+        .shift()!;
       return JSON.stringify((StyleSheet.flatten(c.props.style) as { transform: unknown[] }).transform);
     };
     const vues: string[] = [brute()];
