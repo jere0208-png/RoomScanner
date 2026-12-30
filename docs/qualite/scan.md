@@ -8,6 +8,7 @@ PROUVÉ
 - Avant le 30/12/2026, rien dans notre Swift n'ALLUMAIT ce maillage.
 - La profondeur, elle, arrivait : un relevé réel du 18/10/2026 (iOS 26.7.1) porte des murs aux couleurs variées, et une couleur ne se garde que si la profondeur confirme le point.
 - Le même relevé, une pièce entière aux murs bien vus, n'a rendu AUCUNE hauteur de plafond. Elle ne se lit que dans le maillage : quatre carreaux de 25 cm auraient suffi.
+- Les API employées existent et compilent dans le SDK (Xcode 26.3, travail « SDK Apple (scan) ») : `didStartWith` du protocole, `run(_:options:)` qui garde suivi et ancres sans option, `supportsSceneReconstruction`, et, si un jour il le faut, `RoomCaptureView(frame:arSession:)` et `stop(pauseARSession:)`.
 SUPPOSÉ
 - Donc le maillage n'arrivait pas. Fort, pas prouvé : le plafond a pu ne pas être visé, ou le maillage arriver sans classes.
 - Une session FOURNIE par nous perd la profondeur dès que RoomPlan démarre (deux développeurs, forum Apple 763400 et 808834). C'est pourquoi on ne la fournit pas : on ajoute le maillage à la configuration de RoomPlan, après son départ.
