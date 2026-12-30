@@ -87,7 +87,7 @@ describe('dans la visite : plus aucun bouton de lumière', () => {
     expect(t.root.findAll((n) => n.props?.testID === 'tout-allumer')).toHaveLength(0);
     const textes = t.root.findAllByType(Text).map((n) => [].concat(n.props.children).join('')).join(' | ');
     expect(textes).not.toMatch(/Tout allumer|Tout éteindre|interrupteur|\bK\b/);
-    expect(textes).toContain('Pouce gauche pour marcher · glissez à droite pour regarder');
+    expect(textes).toContain('Pouce gauche : marcher · droit : regarder');
 
     const vue = t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0];
     expect(vue).toBeDefined();

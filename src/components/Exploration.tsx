@@ -1360,7 +1360,7 @@ export function Exploration({
         */}
         {!aBouge && (
           <View style={[styles.consigne, { bottom: marges.bottom + 118 }]} pointerEvents="none">
-            <Text style={styles.consigneTexte}>Pouce gauche pour marcher · glissez à droite pour regarder</Text>
+            <Text style={styles.consigneTexte}>Pouce gauche : marcher · droit : regarder</Text>
           </View>
         )}
 
@@ -1441,7 +1441,8 @@ const getStyles = themedStyles((c: Palette) =>
     },
     pieceIci: { backgroundColor: c.blue },
     pieceTexte: { color: c.ink, fontSize: 12, fontWeight: '600' },
-    pieceTexteIci: { color: c.surface },
+    // Blanc en sombre aussi : la surface y est presque noire, sur le bleu.
+    pieceTexteIci: { color: '#FFFFFF' },
     enfonce: { opacity: 0.7 },
     photo: {
       position: 'absolute',
