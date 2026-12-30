@@ -24,8 +24,8 @@ import {
   useTheme,
   type Palette,
 } from '../theme';
-import { DEFAULT_VIEW3D } from '../components/Iso3DView';
 import {
+  DEFAULT_PDF_VIEWS,
   PHOTO_A_BLANC,
   chantierDuDossier,
   nouveauCacheDuDossier,
@@ -73,13 +73,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EnTetePage } from '../components/EnTetePage';
 
 /**
- * LA VUE 3D DU DOSSIER : le trois-quarts d'ouverture. Son cadrage se réglait
- * sur cet écran, qui devenait un second éditeur ; retiré à la demande du
- * patron (alléger).
+ * LA VUE 3D DU DOSSIER : celle du dossier lui-même, pas celle de l'écran. La
+ * maquette de l'écran s'ouvre plus basse, en perspective ; imprimée, elle se
+ * lit mieux de haut. Une seule source : la garde et la page 3D se reprennent.
  */
-const VUES_DU_DOSSIER = [
-  { theta: DEFAULT_VIEW3D.theta, tilt: DEFAULT_VIEW3D.tilt, zoom: DEFAULT_VIEW3D.zoom, fx: 0, fy: 0 },
-];
+const VUES_DU_DOSSIER = DEFAULT_PDF_VIEWS;
 
 /**
  * LES ÉLÉVATIONS QUE LE DOSSIER IMPRIME — deux cases franches.

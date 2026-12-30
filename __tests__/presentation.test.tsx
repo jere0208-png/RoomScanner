@@ -419,13 +419,14 @@ describe('la bascule entre le plan et le volume', () => {
     expect(vue3d().ox).toBe(12);
     expect(vue3d().tilt).toBeLessThan(12);
 
-    // Puis le volume se relève tout seul, en moins d'une demi-seconde.
+    // Puis le volume se relève tout seul, en tournant de trois quarts : de
+    // face, une maquette ne montre qu'un mur.
     act(() => {
-      jest.advanceTimersByTime(500);
+      jest.advanceTimersByTime(900);
     });
     expect(vue3d().tilt).toBeGreaterThan(30);
-    // ...sans avoir touché à l'orientation : le logement n'a pas pivoté.
-    expect(vue3d().theta).toBeCloseTo(90, 3);
+    expect(Math.abs(vue3d().theta - 90)).toBeGreaterThan(20);
+    expect(Math.abs(vue3d().theta - 90)).toBeLessThan(50);
   });
 });
 

@@ -8006,7 +8006,7 @@ function elevationWalls(
  * une, en grand ; les autres angles s'ajoutent avant l'export, quand ils
  * apportent quelque chose.
  */
-const DEFAULT_PDF_VIEWS: View3DParams[] = [
+export const DEFAULT_PDF_VIEWS: View3DParams[] = [
   { theta: -32, tilt: 58, zoom: 1, fx: 0, fy: 0 },
 ];
 
