@@ -20,11 +20,15 @@
  */
 import { pointInPolygon } from './appearance';
 import { epaisseurDe, roomParts, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { balconsOuverts } from './gardecorps';
 
 export const NOMBRES_PAR_BAIE = 8;
 
 export function baiesDuJour(walls: WallSeg[], openings: WallSeg[], rooms?: RoomShape[]): number[] {
+  // Un balcon derrière son garde-corps est dehors : la porte-fenêtre qui y mène éclaire le séjour.
+  const balcons = new Set(balconsOuverts(walls, rooms).map((b) => b.id));
   const contours = roomParts(walls, rooms)
+    .filter((p) => !balcons.has(p.roomId))
     .map((p) => p.surface?.pts)
     .filter((c): c is Pt[] => !!c && c.length >= 3);
   const sol = walls.length > 0 ? Math.min(...walls.map((w) => w.yCenter - w.height / 2)) : 0;

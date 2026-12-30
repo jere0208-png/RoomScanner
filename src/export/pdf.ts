@@ -19,6 +19,7 @@ import {
   natureDe,
   naturesPresentes,
   renduNature,
+  tracesDesGardeCorps,
   type NatureMur,
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
@@ -130,6 +131,7 @@ import { assignOpenings } from '../geometry/scene3d';
 import {
   demiFacesDe,
   epaisseurDe,
+  estGardeCorps,
   facesDesMurs,
   estDessine,
   etendueDeLaPiece,
@@ -1388,9 +1390,10 @@ function drawLegendBox(
           // Un tronçon de mur, tel que le plan le dessine.
           const r = renduNature(ligne.nature, INK, '#FFFFFF');
           const x0 = tx;
-          const y0 = base - 0.5;
+          const mince = ligne.nature === 'gardecorps';
+          const y0 = base - 0.5 + (mince ? 1.9 : 0);
           const w0 = CADRE_PUCE - 5;
-          const h0 = 6;
+          const h0 = mince ? 2.2 : 6;
           const cadre = [
             { x: x0, y: y0 },
             { x: x0 + w0, y: y0 },
@@ -2718,13 +2721,14 @@ function planPage(
         */
         lignes: [
           ...naturesDuPlan.map((n) => ({
-            texte: walls.some((w) => w.type === 'wall' && w.nature === n && estDevinee(w))
+            // Un garde-corps tient au nom de la pièce, qu'on a choisi : rien à confirmer.
+            texte: n !== 'gardecorps' && walls.some((w) => w.type === 'wall' && w.nature === n && estDevinee(w))
               ? `${libelleNature(n).split(',')[0]} (${n === 'cloison' ? 'supposée' : 'supposé'}, à confirmer)`
               : libelleNature(n),
             nature: n,
           })),
           // Un plan dessiné : ses façades noires restaient sans légende.
-          ...(!naturesDuPlan.includes('porteur') && walls.some((w) => w.type === 'wall' && !natureDe(w))
+          ...(!naturesDuPlan.includes('porteur') && naturesDuPlan.some((n) => n !== 'gardecorps') && walls.some((w) => w.type === 'wall' && !natureDe(w))
             ? [{ texte: 'Mur, nature non précisée', nature: 'porteur' as const }]
             : []),
         ],
@@ -3127,6 +3131,9 @@ function planPage(
     };
     const poche = pocheDesMurs(walls, openings, ctx.rooms);
     encre.aplat(poche.contours.map((c) => c.map(px)));
+    // Un garde-corps est un trait du plan : une cote ne s'écrit pas dessus.
+    const gardeCorps = tracesDesGardeCorps(walls).contours.map((c) => c.map(px));
+    if (gardeCorps.length > 0) encre.aplat(gardeCorps);
     const baieDuPoche = new Map(poche.baies.map((b) => [b.id, b]));
     const massifs = massifsTechniques(walls, openings, ctx.rooms);
     encre.aplat(massifs.map((c) => c.map(px)));
@@ -4193,6 +4200,9 @@ function planPage(
       `pocheDesMurs`) : les murs se fondent à leurs jonctions, les façades
       prennent leur épaisseur vers le dehors, les baies sont des vides.
     */
+    // Les garde-corps d'abord, en deux traits fins : le poché les arrête à la face du mur.
+    if (gardeCorps.length > 0) d.contoursPleins(gardeCorps, '#FFFFFF');
+    for (const contour of gardeCorps) d.path([...contour, contour[0]], 0.5, INK);
     d.contoursPleins(poche.contours.map((c) => c.map(px)), INK);
     /*
       LA NATURE DES MURS, PAR-DESSUS LE POCHÉ — comme à l'écran : cloison en
@@ -7808,12 +7818,13 @@ function dessinerUneFace(
  * feuilles d'élévation.
  *
  * Les murs de moins de 30 cm en sont écartés — un tableau de fenêtre, un
- * bout de refend : rien qu'on désigne, et rien où poser une pastille.
+ * bout de refend : rien qu'on désigne, et rien où poser une pastille. Un
+ * garde-corps non plus : rien ne s'y pose.
  */
 function wallsInOrder(ctx: SheetContext): WallSeg[] {
   const ordre = new Map((ctx.rooms ?? []).map((r, i) => [r.id, i]));
   return ctx.walls
-    .filter((w) => w.type === 'wall' && segLength(w) > 0.3)
+    .filter((w) => w.type === 'wall' && segLength(w) > 0.3 && !estGardeCorps(w))
     .map((w, i) => ({ w, i, r: ordre.get(roomOf(w) ?? '') ?? 999 }))
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map((e) => e.w);

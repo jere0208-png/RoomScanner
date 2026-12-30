@@ -22,7 +22,7 @@
  * qu'une fois le mobilier commandé.
  */
 import { dansLeBati, pocheDesMurs } from '../geometry/poche';
-import { contourDuQuad, seDistingue, type NatureMur } from '../geometry/natureMurs';
+import { contourDuQuad, seDistingue, tracesDesGardeCorps, type NatureMur } from '../geometry/natureMurs';
 import {
   arcDuBattant,
   demiFacesDe,
@@ -94,6 +94,7 @@ export const DXF_CALQUES: CalqueDxf[] = [
   */
   { nom: 'ECHOPLAN-A-DEMOLIR', couleur: 2, tirete: true },
   { nom: 'ECHOPLAN-A-CREER', couleur: 1 },
+  { nom: 'ECHOPLAN-GARDE-CORPS', couleur: 8 },
   { nom: 'ECHOPLAN-MEUBLES', couleur: 8 },
   { nom: 'ECHOPLAN-ELEC', couleur: 1 },
   // Le plafond : points lumineux et rubans LED (revue « Claire »).
@@ -352,6 +353,8 @@ export function buildDxf(plan: PlanPourDxf): string {
   const poche = pocheDesMurs(plan.walls, plan.openings, plan.rooms);
   for (const contour of poche.contours) out += polyligne(CALQUE.murs, contour);
   const quads = wallQuadsOf(plan.walls);
+  // Un garde-corps n'est pas dans le contour des murs : ses deux traits, sur son calque.
+  for (const contour of tracesDesGardeCorps(plan.walls).contours) out += polyligne('ECHOPLAN-GARDE-CORPS', contour);
   for (const w of plan.walls) {
     if (!quads.get(w.id)) out += ligne(CALQUE.murs, w.a, w.b);
   }

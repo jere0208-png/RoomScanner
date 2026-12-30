@@ -1577,12 +1577,15 @@ export function Iso3DView({
         ? maillageDesMeubles(
             // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
             (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
-            groupesDesAppareils(
-              habillerLesTableaux(
-                (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
-                rail,
+            [
+              ...groupesDesAppareils(
+                habillerLesTableaux(
+                  (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
+                  rail,
+                ),
               ),
-            ),
+              ...(focusWallId ? [] : scene.ouvrages ?? []),
+            ],
           )
         : null,
     [natif, scene, focusWallId, rail],

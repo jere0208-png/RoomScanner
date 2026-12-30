@@ -118,6 +118,7 @@ import {
   coteDeLaFace,
   demiFacesDe,
   epaisseurDe,
+  estGardeCorps,
   faceDuCote,
   facesDesMurs,
   tenirLesFaces,
@@ -206,6 +207,7 @@ import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
+import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
 import {
@@ -3458,6 +3460,8 @@ export interface ScanState {
    * démolir, à créer ; `null` la retire. Voir `natureMurs`.
    */
   setNatureMur: (id: string, nature: NatureMur | null) => void;
+  /** Tout le bord d'un balcon d'un seul geste : en garde-corps, ou en murs. */
+  setBordsDuBalcon: (ids: string[], gardeCorps: boolean) => void;
   /**
    * DEVINE LA NATURE DE TOUS LES MURS qui n'en ont pas de choisie (épaisseur,
    * façade — voir `devinerNature`). Rend le nombre de murs qui en ont reçu
@@ -6128,8 +6132,32 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ? { ...r, name: couperLeNom(name.trim(), NOM_PIECE_MAX) }
           : r,
       );
+      /*
+        NOMMÉE BALCON, SON BORD CÔTÉ DEHORS DEVIENT UN GARDE-CORPS — les murs
+        tracés à la main seulement (voir `gardecorps`) : un mur que le scan a
+        vu existe. Un autre nom reprend ceux que celui-ci avait posés.
+      */
+      const st = get();
+      const elle = rooms.find((r) => r.id === roomId);
+      const avant = estUnBalcon(st.rooms.find((r) => r.id === roomId)?.name);
+      const apres = estUnBalcon(elle?.name);
+      let walls = st.walls;
+      if (apres && !avant) {
+        const bords = new Set(bordsDuBalcon({ ...st, rooms }, roomId).filter((w) => !duReleve(w.id) && !w.nature).map((w) => w.id));
+        if (bords.size > 0) walls = walls.map((w) => (bords.has(w.id) ? { ...w, nature: 'gardecorps', natureDevinee: true } : w));
+      } else if (avant && !apres) {
+        const siens = new Set(elle?.wallIds);
+        walls = walls.map((w) => {
+          if (!siens.has(w.id) || !w.natureDevinee || !estGardeCorps(w)) return w;
+          const mur: WallSeg = { ...w };
+          delete mur.nature;
+          delete mur.natureDevinee;
+          return mur;
+        });
+      }
       set({
         rooms,
+        walls,
         ...nomQuiSuit(rooms),
         dirty: true,
       });
@@ -7858,6 +7886,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const w = st.walls.find((x) => x.id === id);
       if (!w || w.type !== 'wall') return;
       if ((w.nature ?? null) === nature && !w.natureDevinee) return;
+      // Rien ne tient sur un garde-corps : ce que ce mur porte se retire d'abord.
+      if (nature === 'gardecorps' && estOccupe(w, st.openings, st.fixtures)) return;
       // Un geste discret : chaque choix s'annule pour lui-même.
       pushHistory('natureMur');
       set({
@@ -7868,6 +7898,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Choisie : elle n'est plus devinée, et ne se reprendra plus seule.
           delete reste.natureDevinee;
           return nature ? { ...reste, nature } : reste;
+        }),
+        dirty: true,
+      });
+    },
+
+    setBordsDuBalcon: (ids, gardeCorps) => {
+      const vises = new Set(ids);
+      pushHistory('natureMur');
+      set({
+        walls: get().walls.map((x) => {
+          if (!vises.has(x.id)) return x;
+          const reste: WallSeg = { ...x };
+          delete reste.nature;
+          delete reste.natureDevinee;
+          return gardeCorps ? { ...reste, nature: 'gardecorps' } : reste;
         }),
         dirty: true,
       });
@@ -8512,7 +8557,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     addFixture: (kind, wallId, at, cote) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
-      if (!wall) return null;
+      if (!wall || estGardeCorps(wall)) return null;
       pushHistory('addFixture');
       const id = `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       /*
@@ -9547,7 +9592,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const f = st.fixtures.find((x) => x.id === id);
       const ancien = f ? st.walls.find((w) => w.id === f.wallId) : undefined;
       const mur = st.walls.find((w) => w.id === wallId && w.type === 'wall');
-      if (!f || !ancien || !mur || wallId === f.wallId) return false;
+      if (!f || !ancien || !mur || estGardeCorps(mur) || wallId === f.wallId) return false;
       const quads = wallQuadsOf(st.walls);
       const face0 = wallFace(ancien, quads.get(ancien.id), f.side);
       const lot = f.group
@@ -9793,7 +9838,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const quads = wallQuadsOf(st.walls);
       // Les faces de la pièce cible qui donnent dans la pièce.
       const facesCible = mursDeLaPiece(cibleId)
-        .filter((w) => w.type === 'wall' && segLength(w) > 0.3)
+        .filter((w) => w.type === 'wall' && segLength(w) > 0.3 && !estGardeCorps(w))
         .flatMap((w) =>
           ([1, -1] as const)
             .filter((sd) => pieceDuCote(w, sd, st.walls, st.rooms) === cibleId)
@@ -12312,7 +12357,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const wall = st.walls.find((w) => w.id === wallId);
       // Rien à poser : pas d'entrée d'historique non plus, sinon l'annulation
       // suivante ne défait rien et se lit comme un geste raté.
-      if (!wall) return;
+      if (!wall || estGardeCorps(wall)) return;
       const wallLen = segLength(wall);
       if (wallLen < 0.4) return;
       // Une nature seule garde les cotes d'avant ; un modèle apporte les siennes.

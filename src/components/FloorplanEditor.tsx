@@ -78,7 +78,7 @@ import {
   murPorteurDe,
 } from '../geometry/floorplan';
 import type { TraceGaine } from '../geometry/routing';
-import { dessinDesNatures, renduNature, seDistingue } from '../geometry/natureMurs';
+import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { bat, ficheDe, modeleDe, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
@@ -7558,6 +7558,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
         corps: natures.corps.filter((m) => !ids.has(m.id)),
         coeurs: natures.coeurs.filter((m) => !m.poly.some(pres)),
         maconnerie: natures.maconnerie.filter((m) => !m.some(pres)),
+        gardeCorps: tracesDesGardeCorps(murs.filter((w) => !ids.has(w.id))),
       },
     };
   }, [emportes, murs, baies, parts, natures]);
@@ -7611,6 +7612,18 @@ function DessinDuPoche({
 }) {
   return (
     <>
+      {/* Les garde-corps d'abord : le poché les arrête à la face du mur qu'ils touchent. */}
+      {corpsDeNature?.gardeCorps.ids.length ? (
+        <Path
+          testID="garde-corps"
+          d={cheminDuPoche(corpsDeNature.gardeCorps.contours, mapping.toPx)}
+          fill={c.surface}
+          fillRule="evenodd"
+          stroke={c.ink}
+          strokeWidth={Math.min(1.4, Math.max(0.8, mapping.scale * 0.012))}
+          pointerEvents="none"
+        />
+      ) : null}
       <Path
         testID={id === 'poche' ? 'poche-des-murs' : 'poche-en-vol'}
         d={cheminDuPoche(contours, mapping.toPx)}

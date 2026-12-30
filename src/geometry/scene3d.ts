@@ -5,13 +5,15 @@
  * de murs, mêmes bandes, mêmes couleurs relevées. Tout est donc calculé ici,
  * chaque rendu ne s'occupant plus que de projeter et de peindre.
  */
-import { facadesEpaisses } from './poche';
+import { facadesEpaisses, maconnerieSeule } from './poche';
+import { boutsDuGardeCorps } from './natureMurs';
+import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE, piecesDuGardeCorps, TEINTE_GARDE_CORPS } from './gardecorps';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
 import { facesDesPlinthes } from './plinthes';
 import { facesDesRevetements, surLeRevetement, type MeubleRevetu } from './revetements';
 import { pasDePorte, type SolDePiece } from './seuils';
-import type { PoseDeMeuble } from './modeles3d';
+import type { GroupeLocal, PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
 import type { FloorData, ObjectData, SurfaceTexture } from 'react-native-room-scan';
 import {
@@ -24,7 +26,6 @@ import {
   roomParts,
   toFootprint,
   wallQuads,
-  jonctionsDeMurs,
   demiFacesDe,
   epaisseurDe,
   wallsCentroid,
@@ -1666,15 +1667,21 @@ export function assignOpenings(
       deux murs posés l'un sur l'autre (deux pièces glissées l'une contre
       l'autre, un plan d'avant la soudure) ; un seul se perçait, et la porte
       restait murée en 3D pendant que la visite la traversait.
+
+      « CONFONDUS » : LEURS ÉPAISSEURS SE MORDENT — un balcon tracé contre la
+      façade a son propre mur, à sept centimètres de l'autre ; vue du séjour,
+      la porte-fenêtre était murée. Deux murs qui se touchent seulement (un
+      doublage, le fond d'un placard) restent deux murs.
     */
     const b0 = best.wall;
     const lb = Math.hypot(b0.b.x - b0.a.x, b0.b.z - b0.a.z) || 1;
     const ub = { x: (b0.b.x - b0.a.x) / lb, z: (b0.b.z - b0.a.z) / lb };
-    const surSaLigne = (q: Pt) => Math.abs((q.x - b0.a.x) * ub.z - (q.z - b0.a.z) * ub.x) < 0.03;
+    const surSaLigne = (x: WallSeg, q: Pt) =>
+      Math.abs((q.x - b0.a.x) * ub.z - (q.z - b0.a.z) * ub.x) < Math.max(0.03, (epaisseurDe(b0) + epaisseurDe(x)) / 2 - 0.03);
     const cibles = walls.filter(
       (x) =>
         x === b0 ||
-        (x.type === 'wall' && surSaLigne(x.a) && surSaLigne(x.b) && pointOnSeg(mid, x.a, x.b).dist < 0.6),
+        (x.type === 'wall' && surSaLigne(x, x.a) && surSaLigne(x, x.b) && pointOnSeg(mid, x.a, x.b).dist < 0.6),
     );
     let pose = false;
     for (const w of cibles) {
@@ -1871,6 +1878,8 @@ export interface Scene {
    * meubles (voir `appareils3d`).
    */
   appareils?: PoseDAppareil[];
+  /** Les garde-corps, fabriqués et posés, prêts pour la carte graphique (voir `gardecorps`). */
+  ouvrages?: GroupeLocal[];
 }
 
 /**
@@ -2102,11 +2111,20 @@ export function buildScene(
   const parts = roomParts(walls, opts.rooms);
   // Les nœuds de `wallQuads` sont déjà cloisonnés par pièce : un seul appel
   // suffit, deux pièces mitoyennes n'y forment pas d'onglet commun.
-  const quads = facadesEpaisses(
+  const {
+    murs: pleins,
+    quads,
+    jonctions,
+  } = maconnerieSeule(
     walls,
-    wallQuads(walls),
-    parts.map((p) => p.surface?.pts ?? []),
+    facadesEpaisses(
+      walls,
+      wallQuads(walls),
+      parts.map((p) => p.surface?.pts ?? []),
+    ),
   );
+  /** Un balcon n'a pas de plafond ; une loggia garde le sien. */
+  const sansPlafond = new Set(balconsOuverts(walls, opts.rooms).filter((b) => !b.couvert).map((b) => b.id));
   const interiorOf = new Map(parts.map((p) => [p.roomId, p.labelAt]));
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
@@ -2173,7 +2191,7 @@ export function buildScene(
     const { matiere, floorFill } = solDe(part.roomId);
     if (matiere === 'carrelage') carreles.add(part.roomId);
     const surface = part.surface;
-    if (surface && opts.plafonds) {
+    if (surface && opts.plafonds && !sansPlafond.has(part.roomId)) {
       /*
         Le plafond suit le contour de la pièce, à SA hauteur — une
         mezzanine et un séjour n'ont pas la même. On inverse l'ordre des
@@ -2776,7 +2794,48 @@ export function buildScene(
     return (opts.fixtures ?? []).some((f) => f.wallId === w.id);
   };
 
+  /*
+    LES GARDE-CORPS : leur nez de dalle, à la place du pied de mur, et leurs
+    barreaux. La carte graphique a les siens en volume (`ouvrages`) ; ces
+    faces-ci servent au canevas, au PDF et aux fichiers 3D.
+  */
   for (const w of walls) {
+    const q = w.type === 'wall' && w.nature === 'gardecorps' ? quads.get(w.id) : null;
+    if (!q) continue;
+    const dalle = mixHex(pal.floor, '#8C8F92', 0.35);
+    const tour = [q.a1, q.b1, q.b2, q.a2];
+    faces.push({ pts: tour.map((p) => ({ x: p.x, y: NEZ_DE_DALLE, z: p.z })), fill: dalle, stroke: null, normal: { x: 0, y: 1, z: 0 }, wallId: w.id });
+    const c = { x: (q.a1.x + q.b2.x) / 2, z: (q.a1.z + q.b2.z) / 2 };
+    tour.forEach((p, i) => {
+      const r = tour[(i + 1) % 4];
+      const L = Math.hypot(r.x - p.x, r.z - p.z);
+      if (L < 1e-6) return;
+      const n = { x: (r.z - p.z) / L, y: 0, z: -(r.x - p.x) / L };
+      const s = (p.x - c.x) * n.x + (p.z - c.z) * n.z >= 0 ? 1 : -1;
+      const bout = [
+        { x: p.x, y: 0, z: p.z },
+        { x: r.x, y: 0, z: r.z },
+        { x: r.x, y: NEZ_DE_DALLE, z: r.z },
+        { x: p.x, y: NEZ_DE_DALLE, z: p.z },
+      ];
+      faces.push({ pts: bout, fill: mixHex(dalle, '#000000', 0.12), stroke: null, normal: { x: n.x * s, y: 0, z: n.z * s }, wallId: w.id });
+    });
+    const { a: de, b: vers } = boutsDuGardeCorps(w, walls);
+    const L = Math.hypot(vers.x - de.x, vers.z - de.z) || 1;
+    const u = { x: (vers.x - de.x) / L, z: (vers.z - de.z) / L };
+    for (const [x0, x1, y0, y1] of piecesDuGardeCorps(L, hauteurDuGardeCorps(w))) {
+      const coin = (x: number, y: number) => ({ x: de.x + u.x * x, y, z: de.z + u.z * x });
+      faces.push({
+        pts: [coin(x0, y0), coin(x1, y0), coin(x1, y1), coin(x0, y1)],
+        fill: TEINTE_GARDE_CORPS,
+        stroke: null,
+        wallId: w.id,
+        enVolume: true,
+      });
+    }
+  }
+
+  for (const w of pleins) {
     const q = quads.get(w.id);
     if (!q) continue;
     // Seule la face tournée vers la pièce a été vue par la caméra — et c'est
@@ -2860,7 +2919,7 @@ export function buildScene(
     const teinteMur = peintPlus ?? peintMoins ?? avg;
     /** Une extrémité est jointe si un autre mur y aboutit, ou la porte. */
     const jointe = (p: Pt) =>
-      walls.some(
+      pleins.some(
         (v) =>
           v.id !== w.id &&
           ([v.a, v.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1e-3) ||
@@ -2908,7 +2967,7 @@ export function buildScene(
       dans la maçonnerie d'un autre mur ne se dessine plus.
     */
     const bas = w.yCenter - w.height / 2;
-    const voisins = walls.filter((v) => {
+    const voisins = pleins.filter((v) => {
       if (v.id === w.id || v.type !== 'wall') return false;
       const vb = v.yCenter - v.height / 2;
       return vb < bas + w.height - 0.05 && vb + v.height > bas + 0.05;
@@ -3914,11 +3973,10 @@ export function buildScene(
     haut, un puits dans l'arase. On lui pose son dessus, à la hauteur des
     murs qui s'y rejoignent et de la couleur de leur arase.
   */
-  const jonctions = jonctionsDeMurs(walls, undefined, quads);
   for (const j of jonctions) {
     const cx = j.reduce((a, p) => a + p.x, 0) / j.length;
     const cz = j.reduce((a, p) => a + p.z, 0) / j.length;
-    const autour = walls.filter((w) =>
+    const autour = pleins.filter((w) =>
       [w.a, w.b].some((p) => Math.hypot(p.x - cx, p.z - cz) < 0.3),
     );
     if (autour.length === 0) continue;
@@ -4555,7 +4613,7 @@ export function buildScene(
     meubles tels qu'ils viennent d'être posés (voir `plinthes`).
   */
   if (opts.plinthes) {
-    const bati = { walls, quads, holes, jonctions, auNu };
+    const bati = { walls: pleins, quads, holes, jonctions, auNu };
     // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
     const revetus = poses.flatMap((m) => {
       const genre = estEncastre(m) ? genreRevetu(m) : null;
@@ -4585,7 +4643,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils };
+  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: groupesDesGardeCorps(walls) };
 }
 
 /**

@@ -62,7 +62,7 @@ Les autres agents l'ouvrent pour une seule question : « que verrait-on ici, che
 
 ## Balcon, terrasse
 - Carrelage, sans plinthe : **présent** (c'était du parquet).
-- Garde-corps : **manque**. Le plus visible de ce qui reste : un balcon a aujourd'hui de vrais murs. Demande un type de bord neuf, donc un accord.
+- Garde-corps : **présent**. Une pièce tracée à la main et nommée balcon ou terrasse reçoit un garde-corps à ses bords qui donnent dehors ; une loggia garde ses côtés. Un mur relevé par le scan, muret compris, ne change jamais seul : il se choisit dans « Nature du mur ». Plus de plafond au-dessus d'un balcon ; ni prise ni porte sur un garde-corps.
 - Mobilier de jardin, jardinière, parasol, barbecue : **catalogue**.
 
 ## Combles, étage

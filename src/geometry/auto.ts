@@ -37,7 +37,7 @@ import {
 } from './electrical';
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
-import { pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
+import { estGardeCorps, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
 import { glisse } from './modelesOuvertures';
 import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
@@ -452,7 +452,7 @@ export function poserAuxNormes(input: {
     const commandes =
       dedans.filter((f) => COMMANDES_MURALES.includes(f.kind)).length +
       input.ceiling.filter((c) => c.roomId === room.id && c.kind === 'detecteur').length;
-    const murs = input.walls.filter((w) => room.wallIds.includes(w.id));
+    const murs = input.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
     const objets = input.objects.filter((o) => !o.roomId || o.roomId === room.id);
     // Les places libres, hauteur par hauteur : un plan de travail cache une
@@ -849,7 +849,7 @@ export function corrigerConstat(
           return rang(a) - rang(b);
         });
   for (const room of candidates) {
-    const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id));
+    const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
     /*
       Une prise d'appareil sans appareil relevé va au-dessus du meuble bas —
@@ -999,7 +999,7 @@ function derriereUnAppareil(
   const pieces = roomId ? [...ctx.rooms.filter((r) => r.id === roomId), ...ctx.rooms.filter((r) => r.id !== roomId)] : ctx.rooms;
   const sol = solDesMurs(ctx.walls);
   for (const room of pieces) {
-    const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id));
+    const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
     const zones = wetZones(ctx.objects.filter((o) => !o.roomId || o.roomId === room.id) as never, sol);
     for (const o of ctx.objects) {

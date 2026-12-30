@@ -408,4 +408,5 @@ Relecture de fluidité, refusé puis corrigé : le sol sous les portes était po
 toutes les arêtes à chaque douche déplacée (8 → 165 ms). Lots revenus exactement à avant, arêtes gardées. Leçon : compter les LOTS DE DESSIN, pas seulement les triangles.
 Pourquoi personne ne l'avait vu : chacun jugeait ce qui est dessiné, personne ne dressait la liste de ce qui devrait l'être.
 Carreaux de la faïence (accord du patron) : joints taillés dans le panneau, aucune image, rien en Swift. 30 pièces : 6 160 → 7 096 triangles, 126 lots de dessin en visite, aucun de plus.
-Les trois suivantes : garde-corps du balcon (accord du patron) ; appui de fenêtre dehors ; volets au choix de la fenêtre.
+Garde-corps du balcon (accord du patron) : une nature de mur de plus, posée d'office sur les seuls murs tracés à la main d'une pièce qu'on nomme balcon. Un lot de dessin de plus (65 → 66 en 3D, 67 → 68 en visite), 608 triangles pour 7,80 m, points de jour 49 022 → 46 261. Aucune surface, aucun périmètre, aucune cote de mur ne bouge ; le hors tout s'arrête aux façades, la surface à peindre perd le garde-corps. Trouvé en route : une porte-fenêtre restait murée vue du séjour quand le balcon a son propre mur à quelques centimètres de la façade.
+Les trois suivantes : volets au choix de la fenêtre (accord du patron) ; appui de fenêtre dehors ; garde-corps d'escalier.

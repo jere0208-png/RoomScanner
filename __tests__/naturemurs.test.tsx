@@ -43,8 +43,8 @@ const mur = (id: string, ax: number, az: number, bx: number, bz: number, extra: 
 });
 
 describe('le modèle', () => {
-  it('cinq natures, dans l’ordre du menu ; le porteur garde le noir du poché', () => {
-    expect(NATURES_MUR.map((n) => n.cle)).toEqual(['porteur', 'cloison', 'doublage', 'demolir', 'creer']);
+  it('six natures, dans l’ordre du menu ; le porteur garde le noir du poché', () => {
+    expect(NATURES_MUR.map((n) => n.cle)).toEqual(['porteur', 'cloison', 'doublage', 'demolir', 'creer', 'gardecorps']);
     expect(seDistingue(mur('a', 0, 0, 1, 0, { nature: 'porteur' }))).toBe(false);
     expect(seDistingue(mur('a', 0, 0, 1, 0, { nature: 'cloison' }))).toBe(true);
     expect(seDistingue(mur('a', 0, 0, 1, 0))).toBe(false);

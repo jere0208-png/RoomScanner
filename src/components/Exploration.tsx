@@ -549,7 +549,7 @@ export function Exploration({
   */
   const maille = useMemo(() => {
     if (!natif || !visible || walls.length === 0) return null;
-    const { faces, meubles, appareils } = buildScene(walls, openings, objects, {
+    const { faces, meubles, appareils, ouvrages } = buildScene(walls, openings, objects, {
       palette,
       colorOpenings,
       showSurfaces: true,
@@ -583,7 +583,7 @@ export function Exploration({
       portes: (meubles ?? []).filter((m) => m.category === 'porte3d'),
       meubles: maillageDesMeubles(
         meubles ?? [],
-        groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), rangsDesLampes(lampes)),
+        [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), rangsDesLampes(lampes)), ...(ouvrages ?? [])],
       ),
     };
   }, [

@@ -21,13 +21,15 @@ export function PastilleNature({ nature }: { nature: NatureMur }) {
     nature === 'doublage'
       ? bouclesDuDoublage({ a1: { x: 0, z: 0 }, b1: { x: L, z: 0 }, b2: { x: L, z: H }, a2: { x: 0, z: H } } as never)
       : null;
+  // Un garde-corps : deux traits serrés, au milieu.
+  const h = nature === 'gardecorps' ? 4 : H;
   return (
     <Svg width={L + 2} height={H + 2} viewBox={`-1 -1 ${L + 2} ${H + 2}`}>
       <Rect
         x={0}
-        y={0}
+        y={(H - h) / 2}
         width={L}
-        height={H}
+        height={h}
         fill={r.fond}
         stroke={nature === 'porteur' ? 'none' : r.contour}
         strokeWidth={1}

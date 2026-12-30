@@ -42,12 +42,15 @@
 import {
   demiFacesDe,
   epaisseurDe,
+  estGardeCorps,
   jonctionsDeMurs,
+  jonctionsDetaillees,
   pointOnSeg,
   roomParts,
   wallQuadsOf,
   type Pt,
   type RoomShape,
+  type WallQuad,
   type WallSeg,
 } from './floorplan';
 
@@ -373,8 +376,44 @@ export function porteurDe(o: WallSeg, walls: WallSeg[]): WallSeg | null {
 
 let memo: { walls: WallSeg[]; openings: WallSeg[]; rooms: RoomShape[] | undefined; facade: number; poche: Poche } | null = null;
 
+/**
+ * LES MURS SANS LES GARDE-CORPS : ce qui est plein. Leurs onglets restent ceux du
+ * plan entier — les cotes ne bougent pas — sauf au bout qui ne touchait qu'un
+ * garde-corps : il se coupe droit, au lieu de garder la pointe de l'onglet.
+ */
+export function maconnerieSeule(
+  walls: WallSeg[],
+  quads: Map<string, WallQuad> = wallQuadsOf(walls),
+): { murs: WallSeg[]; quads: Map<string, WallQuad>; jonctions: Poly[] } {
+  const gardes = walls.filter(estGardeCorps);
+  if (gardes.length === 0) return { murs: walls, quads, jonctions: jonctionsDeMurs(walls, undefined, quads) };
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.01;
+  const murs = walls.filter((w) => !estGardeCorps(w));
+  const touche = (w: WallSeg, p: Pt) => pres(w.a, p) || pres(w.b, p);
+  const bras = (p: Pt) => murs.filter((w) => touche(w, p)).length;
+  const finit = (p: Pt) => bras(p) === 1 && gardes.some((w) => touche(w, p));
+  const droits = new Map(quads);
+  for (const w of murs) {
+    const q = quads.get(w.id);
+    const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+    if (!q || L < 1e-6) continue;
+    const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+    const pied = (face: Pt, p: Pt) => {
+      const t = (p.x - face.x) * u.x + (p.z - face.z) * u.z;
+      return { x: face.x + u.x * t, z: face.z + u.z * t };
+    };
+    const neuf = { ...q };
+    if (finit(w.a)) Object.assign(neuf, { a1: pied(q.a1, w.a), a2: pied(q.a2, w.a) });
+    if (finit(w.b)) Object.assign(neuf, { b1: pied(q.b1, w.b), b2: pied(q.b2, w.b) });
+    droits.set(w.id, neuf);
+  }
+  const jonctions = jonctionsDetaillees(walls, undefined, quads).filter((j) => bras(j.p) >= 2).map((j) => j.poly);
+  return { murs, quads: droits, jonctions };
+}
+
 /** La maçonnerie à l'épaisseur des murs, avec le cœur de leurs nœuds. */
-function corpsDesMurs(walls: WallSeg[], quads = wallQuadsOf(walls)): Poly[] {
+function corpsDesMurs(tous: WallSeg[], onglets = wallQuadsOf(tous), pleins = maconnerieSeule(tous, onglets)): Poly[] {
+  const { murs: walls, quads, jonctions } = pleins;
   const corps: Poly[] = [];
   for (const w of walls) {
     if (Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) < 1e-6) continue;
@@ -384,7 +423,7 @@ function corpsDesMurs(walls: WallSeg[], quads = wallQuadsOf(walls)): Poly[] {
   }
   // Le cœur des nœuds de trois murs : la maçonnerie commune, sans laquelle
   // les murs ne se toucheraient qu'en un point.
-  corps.push(...jonctionsDeMurs(walls, undefined, quads));
+  corps.push(...jonctions);
   return corps;
 }
 
@@ -403,9 +442,10 @@ let memoBati: { walls: WallSeg[]; contours: Poly[] } | null = null;
  */
 export function dansLeBati(walls: WallSeg[], p: Pt): boolean {
   if (!memoBati || memoBati.walls !== walls) {
+    // Un garde-corps compte ici : le balcon reste du bâti, ses cotes ne changent pas de côté.
     // Les contours extérieurs seuls : les trous sont les pièces et les vides
     // murés, que le contour extérieur entoure déjà.
-    memoBati = { walls, contours: region(corpsDesMurs(walls)).filter((c) => aireSignee(c) > 0) };
+    memoBati = { walls, contours: region(corpsDesMurs(walls, undefined, { murs: walls, quads: wallQuadsOf(walls), jonctions: jonctionsDeMurs(walls) })).filter((c) => aireSignee(c) > 0) };
   }
   return memoBati.contours.some((c) => dansPoly(p, c));
 }
@@ -454,6 +494,19 @@ export function pocheDUnePartie(
   return batirLePoche(corpsDesMurs(partie, plan.quads), plan.tous, baies, contoursDesPieces(plan.parts), SUREPAISSEUR_FACADE, coupe).contours;
 }
 
+/** Le contour, avec un sommet de plus en face de chaque point qui le touche presque. */
+function recouper(c: Poly, points: Pt[]): Poly {
+  return c.flatMap((a, i) => {
+    const b = c[(i + 1) % c.length];
+    const ts = points
+      .map((p) => pointOnSeg(p, a, b))
+      .filter(({ dist, t }) => dist < 0.35 && t > 1e-3 && t < 1 - 1e-3)
+      .map(({ t }) => t)
+      .sort((x, y) => x - y);
+    return [a, ...ts.filter((t, k) => k === 0 || t - ts[k - 1] > 1e-6).map((t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }))];
+  });
+}
+
 function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], pieces: Pt[][], facade: number, coupe?: (a: Pt, b: Pt) => boolean): Poche {
   const dansUnePiece = (p: Pt) => pieces.some((poly) => dansPoly(p, poly));
   /*
@@ -480,8 +533,12 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
   // 2. La bande de façade, le long des bords extérieurs qui donnent dehors.
   const bandes: Poly[] = [];
   if (facade > 0) {
-    for (const c of brute) {
-      if (aireSignee(c) <= 0) continue; // un trou : une pièce, pas le dehors
+    // Sans le mur du balcon, la façade est d'un seul trait : elle se recoupe au
+    // pied du garde-corps, dehors d'un côté, sur le balcon de l'autre.
+    const pieds = walls.filter(estGardeCorps).flatMap((w) => [w.a, w.b]);
+    for (const entier of brute) {
+      if (aireSignee(entier) <= 0) continue; // un trou : une pièce, pas le dehors
+      const c = pieds.length > 0 ? recouper(entier, pieds) : entier;
       const n = c.length;
       const dehors: boolean[] = [];
       const normales: Pt[] = [];

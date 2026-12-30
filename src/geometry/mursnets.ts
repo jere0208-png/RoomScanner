@@ -9,7 +9,7 @@
  * retirée à la demande du patron, l'app se concentre sur le scan et le plan.
  */
 import type { Pt, RoomPart, WallSeg } from './floorplan';
-import { hauteurDeLaPiece } from './floorplan';
+import { estGardeCorps, hauteurDeLaPiece } from './floorplan';
 
 /** Une baie est rattachée au mur qui la porte s'il passe à moins de ça. */
 const PRES_DU_MUR = 0.3;
@@ -90,7 +90,8 @@ export function mursNetsDe(
       const d = Math.abs(((m.x - w.a.x) * -(w.b.z - w.a.z) + (m.z - w.a.z) * (w.b.x - w.a.x)) / lw);
       if (d <= 0.35 && d < mieux) {
         mieux = d;
-        h = Math.min(w.height, hauteur);
+        // Un garde-corps n'a pas de face : ni peinture ni papier peint.
+        h = estGardeCorps(w) ? 0 : Math.min(w.height, hauteur);
       }
     }
     aire += L * h;

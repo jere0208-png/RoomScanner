@@ -101,6 +101,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
+import { bordsDuBalcon, estOccupe, hauteurVisible } from '../geometry/gardecorps';
 import { PastilleNature } from '../components/PastilleNature';
 import {
   DEFAULT_VIEW3D,
@@ -134,6 +135,7 @@ import {
   type SaisieOuverture,
   EPAISSEURS,
   epaisseurDe,
+  estGardeCorps,
   type PoseDeMur,
   type SaisieMurNeuf,
   cadreDuTrace,
@@ -1872,7 +1874,35 @@ export function ResultScreen() {
     CE QU'ON FAIT D'UN MUR — les gestes de l'ancienne barre flottante, que le
     menu fixe porte désormais : percer, l'appareillage, retirer.
   */
+  /** Rien ne se pose sur un garde-corps : on le dit, au lieu de ne rien faire. */
+  const refuseLeGardeCorps = (wallId: string): boolean => {
+    if (!useScanStore.getState().walls.some((w) => w.id === wallId && estGardeCorps(w))) return false;
+    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez sa nature pour retrouver un mur.');
+    return true;
+  };
+  /** Le mur choisi devient un garde-corps ; le reste du balcon se propose, d'un appui. */
+  const poserUnGardeCorps = (id: string) => {
+    const plan = useScanStore.getState();
+    const mur = plan.walls.find((w) => w.id === id);
+    if (!mur) return;
+    if (estOccupe(mur, plan.openings, plan.fixtures)) {
+      alerte('Ce mur est occupé', 'Retirez d’abord sa porte, sa fenêtre ou ses prises.');
+      return;
+    }
+    plan.setNatureMur(id, 'gardecorps');
+    haptic('succes');
+    const apres = useScanStore.getState();
+    const autres = apres.rooms
+      .filter((r) => r.wallIds?.includes(id))
+      .flatMap((r) => bordsDuBalcon(apres, r.id))
+      .filter((w) => !estGardeCorps(w));
+    if (autres.length === 0) return;
+    astuce('Garde-corps posé.', {
+      action: { label: 'Tout le balcon', faire: () => apres.setBordsDuBalcon(autres.map((w) => w.id), true) },
+    });
+  };
   const percerLeMur = (wallId: string, ici?: [number, number]) => {
+    if (refuseLeGardeCorps(wallId)) return;
     // On demande CE QU'ON PERCE avant de percer : voir `ChoixOuverture`.
     murAPercer.current = { id: wallId, ici };
     setChoixOuverture(true);
@@ -3955,6 +3985,14 @@ export function ResultScreen() {
         .rooms.filter((r) => r.id !== targetRoom.id)
         .map((r) => r.name);
       setRoomName(targetRoom.id, nomDePieceLibre(clean, autres));
+      // Le balcon vient de recevoir ses garde-corps : on le dit, et l'on peut garder les murs.
+      const plan = useScanStore.getState();
+      const poses = bordsDuBalcon(plan, targetRoom.id).filter((w) => estGardeCorps(w) && w.natureDevinee);
+      if (poses.length > 0) {
+        astuce('Garde-corps posé.', {
+          action: { label: 'Garder les murs', faire: () => plan.setBordsDuBalcon(poses.map((w) => w.id), false) },
+        });
+      }
     } else {
       setRoomName(targetRoom.id, '');
     }
@@ -4165,6 +4203,7 @@ export function ResultScreen() {
             : undefined
         : undefined;
     const retour = vise?.retour ? { wallId, ...vise.retour } : pier;
+    if (refuseLeGardeCorps(wallId)) return;
     const id = addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote);
     setPendingKind(null);
     if (!id) return;
@@ -7666,17 +7705,17 @@ export function ResultScreen() {
             */
             /* La cote du plan : au nu pour un mur dessiné (revues « Sophie » et « Karim »). */
             strong={`${fr(longueurCotee(walls, selectedWall, parts), 2)} × ${fr(
-              selectedWall.height,
+              hauteurVisible(selectedWall),
               2,
             )} m`}
             enDirect={(plan) => {
               const w = plan.tous.find((x) => x.id === selectedWall.id) ?? selectedWall;
-              return `${fr(longueurCotee(plan.tous, w, plan.parts), 2)} × ${fr(w.height, 2)} m`;
+              return `${fr(longueurCotee(plan.tous, w, plan.parts), 2)} × ${fr(hauteurVisible(w), 2)} m`;
             }}
             note={`${(() => {
               const n = natureDe(selectedWall);
               return n ? `${natureCourte(n)}${estDevinee(selectedWall) ? ' (devinée)' : ''}` : 'mur';
-            })()} · ${Math.round(epaisseurDe(selectedWall) * 100)} cm`}
+            })()}${estGardeCorps(selectedWall) ? '' : ` · ${Math.round(epaisseurDe(selectedWall) * 100)} cm`}`}
             onFermer={fermerLaCarte}
             actions={[
               /*
@@ -7814,6 +7853,7 @@ export function ResultScreen() {
                         hint: n.cle === actuelle ? (devinee ? 'Devinée — touchez pour confirmer' : 'Nature actuelle') : n.aide,
                         node: <PastilleNature nature={n.cle} />,
                         onPress: () => {
+                          if (n.cle === 'gardecorps') return poserUnGardeCorps(id);
                           useScanStore.getState().setNatureMur(id, n.cle);
                           haptic('succes');
                         },

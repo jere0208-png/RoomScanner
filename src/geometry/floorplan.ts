@@ -249,6 +249,13 @@ export interface WallSeg {
   natureDevinee?: boolean;
 }
 
+/**
+ * UN GARDE-CORPS N'EST PAS UN MUR : on voit au travers, et rien ne s'y pose. Il
+ * reste un trait du plan comme les autres, il ferme donc sa pièce : surfaces,
+ * périmètres et cotes ne bougent pas quand un mur en devient un.
+ */
+export const estGardeCorps = (w: { nature?: NatureMur }): boolean => w.nature === 'gardecorps';
+
 /** Pièce d'un élément, valeur par défaut comprise. */
 export const roomOf = (item: { roomId?: string }): string =>
   item.roomId ?? DEFAULT_ROOM_ID;
@@ -2688,6 +2695,8 @@ function obstaclesDedans(items: WallSeg[], contour: Pt[]): { a: Pt; b: Pt; demi:
 /** Ce qu'il faut savoir d'une pièce pour la dessiner : ses murs. */
 export interface RoomShape {
   id: string;
+  /** Son nom, quand l'appelant le connaît : un balcon n'a pas de plafond (voir `gardecorps`). */
+  name?: string;
   /** Murs qui la bordent. Absent = anciens scans, on retombe sur `roomId`. */
   wallIds?: string[];
   /**
