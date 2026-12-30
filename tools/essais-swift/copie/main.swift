@@ -84,6 +84,57 @@ for (nom, c, rapport) in cas {
   verifier("\(nom) : la même photo", avant.l == apres.l && avant.h == apres.h && ecart < 3 && faux / max(1, n) > ecart * 1.5,
            "écart moyen \(String(format: "%.2f", ecart)) sur 255 (décalée de 8 pixels : \(String(format: "%.2f", faux / max(1, n)))), copie \(CVPixelBufferGetWidth(copie.image)) × \(CVPixelBufferGetHeight(copie.image))")
 }
+/*
+  D'OÙ VIENT CHAQUE POINT — une image où le gris dit la place (de gauche à
+  droite, puis de haut en bas), et l'homographie exacte pour juge : les deux
+  chemins se mesurent à la géométrie, pas seulement l'un à l'autre.
+*/
+func degrade(_ enLargeur: Bool) -> CVPixelBuffer {
+  let p = image()
+  CVPixelBufferLockBaseAddress(p, [])
+  let y = CVPixelBufferGetBaseAddressOfPlane(p, 0)!.assumingMemoryBound(to: UInt8.self)
+  let ly = CVPixelBufferGetBytesPerRowOfPlane(p, 0)
+  for j in 0..<H { for i in 0..<L { y[j * ly + i] = UInt8(enLargeur ? i * 255 / (L - 1) : j * 255 / (H - 1)) } }
+  let c = CVPixelBufferGetBaseAddressOfPlane(p, 1)!.assumingMemoryBound(to: UInt8.self)
+  memset(c, 128, CVPixelBufferGetBytesPerRowOfPlane(p, 1) * H / 2)
+  CVPixelBufferUnlockBaseAddress(p, [])
+  return p
+}
+/// Le point de l'image sous la place (a, b) du mur, de 0 à 1 depuis son coin haut gauche.
+func sousLeMur(_ c: CoinsDuMur, _ a: Double, _ b: Double) -> CGPoint {
+  let (p0, p1, p2, p3) = (c.hautGauche, c.hautDroite, c.basDroite, c.basGauche)
+  let (dx1, dx2, dx3) = (p1.x - p2.x, p3.x - p2.x, p0.x - p1.x + p2.x - p3.x)
+  let (dy1, dy2, dy3) = (p1.y - p2.y, p3.y - p2.y, p0.y - p1.y + p2.y - p3.y)
+  let d = dx1 * dy2 - dx2 * dy1
+  let g = (dx3 * dy2 - dx2 * dy3) / d
+  let h = (dx1 * dy3 - dx3 * dy1) / d
+  let w = g * a + h * b + 1
+  return CGPoint(x: ((p1.x - p0.x + g * p1.x) * a + (p3.x - p0.x + h * p3.x) * b + p0.x) / w,
+                 y: ((p1.y - p0.y + g * p1.y) * a + (p3.y - p0.y + h * p3.y) * b + p0.y) / w)
+}
+let (enLargeur, enHauteur) = (degrade(true), degrade(false))
+for (nom, c, rapport) in cas {
+  var dit = ""
+  for (chemin, reduit) in [("image entière", false), ("copie", true)] {
+    var pire = 0.0
+    var ou = ""
+    for (source, horizontal) in [(enLargeur, true), (enHauteur, false)] {
+      let k = reduit ? CopieReduite.copier(source, coins: c, finesse: 1280)! : (image: source, coins: c)
+      let p = points(Redressement.jpeg(k.image, coins: k.coins, rapport: rapport, largeur: 1280, contexte: contexte)!)
+      for a in stride(from: 0.05, to: 1, by: 0.1) { for b in stride(from: 0.05, to: 1, by: 0.1) {
+        let v = sousLeMur(c, a, b)
+        guard v.x > 30, v.x < Double(L) - 30, v.y > 30, v.y < Double(H) - 30 else { continue }
+        let gris = Double(p.p[(Int(b * Double(p.h)) * p.l + Int(a * Double(p.l))) * 4])
+        let lu = gris / 255 * Double((horizontal ? L : H) - 1)
+        let e = abs(lu - (horizontal ? v.x : v.y))
+        if e > pire { pire = e; ou = String(format: "%@ en (%.2f, %.2f) : lu %.0f, vrai %.0f", horizontal ? "x" : "y", a, b, lu, horizontal ? v.x : v.y) }
+      } }
+    }
+    dit += "\(chemin) \(String(format: "%.0f", pire)) px (\(ou)) ; "
+    // Un cran de gris vaut 7,5 pixels : deux crans, et le JPEG.
+    if reduit { verifier("\(nom) : chaque point vient du bon endroit", pire < 20, dit) }
+  }
+}
 verifier("un mur hors de l'image ne se copie pas",
          CopieReduite.copier(source, coins: coins([(2000, 0), (2400, 0), (2000, 900), (2400, 900)]), finesse: 1280) == nil, "")
 print(String(format: "Sur ce Mac : image retenue %.1f ms avant, %.1f ms après", pireAvant * 1000, pireCopie * 1000))
