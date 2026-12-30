@@ -79,7 +79,13 @@ const poserLeDoigt = (p: Px) => {
   act(() => zone().props.onPressIn(evt(p)));
   act(() => cadre().props.onTouchStart(evt(p)));
 };
-const glisserVers = (p: Px) => act(() => zone().props.onResponderMove(evt(p)));
+/** Comme sur l'iPhone : l'évènement d'un glissé est VIDÉ sitôt traité (voir `placeDuDoigt`). */
+const glisserVers = (p: Px, doigts = 1) =>
+  act(() => {
+    const e: { nativeEvent: ReturnType<typeof evt>['nativeEvent'] | null } = evt(p, doigts);
+    zone().props.onResponderMove(e);
+    e.nativeEvent = null;
+  });
 /** Le doigt suit `chemin`, puis se lève. */
 const doigt = (...chemin: Px[]) => {
   poserLeDoigt(chemin[0]);

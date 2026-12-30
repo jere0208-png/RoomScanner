@@ -22,7 +22,7 @@ import { Circle, ClipPath, Defs, G, Line, Polyline, Rect, Text as SvgText } from
 import { epaisseurDe, pointOnSeg, type Pt, type WallSeg } from '../geometry/floorplan';
 import { boutTenu, lireLeGeste, MUR_TIRE_MIN_PX, PORTEE_AIMANT_PX, suitLeMur, viser, type DepartDuMur, type LectureDuGeste, type Repere, type Visee } from '../geometry/traceMurs';
 import { useAstuce } from '../ui/astuce';
-import { GLISSEMENT_MIN } from '../ui/geste';
+import { GLISSEMENT_MIN, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
 
 type Px = { x: number; y: number };
 
@@ -119,7 +119,7 @@ export interface CalqueTraceProps {
   /** L'épaisseur du mur à venir (m). */
   epaisseur?: number;
   /** Écran → cadre du plan (voir `pointDuCadre` de l'éditeur). */
-  versCadre: (e: GestureResponderEvent) => { x: number; y: number };
+  versCadre: (e: PlaceDuDoigt) => { x: number; y: number };
   /** Un coin est posé ; `depart` : un mur est tiré, et voici d'où. */
   onCoin: (v: Visee, depart?: DepartDuMur) => void;
   /** Ce que l'en-tête et la barre laissent voir du plan : rien ne se pose dessous. */
@@ -145,9 +145,9 @@ export const CalqueTrace = memo(function CalqueTrace({
   couleurs,
 }: CalqueTraceProps) {
   const [vu, setVu] = useState<{ doigt: Px; montre: boolean; lu: LectureDuGeste } | null>(null);
-  /** L'évènement de la pose et le dernier suivi : relus DANS LE CADRE à chaque fois, voir `lire`. */
-  const pose = useRef<GestureResponderEvent | null>(null);
-  const suivi = useRef<GestureResponderEvent | null>(null);
+  /** Où le doigt s'est posé, et où il est : relus DANS LE CADRE à chaque fois, voir `lire`. */
+  const pose = useRef<PlaceDuDoigt | null>(null);
+  const suivi = useRef<PlaceDuDoigt | null>(null);
   /** Il a glissé assez pour tirer un mur. Une fois vrai, vrai jusqu'au lâcher. */
   const tire = useRef(false);
   /** Le mur d'où l'on part : le départ glisse sur lui tant qu'on le longe. */
@@ -214,7 +214,7 @@ export const CalqueTrace = memo(function CalqueTrace({
     quitte. Seulement sans tracé ouvert : ailleurs, un appui sur un mur est le
     coin suivant du tracé.
   */
-  const longer = (e: GestureResponderEvent) => {
+  const longer = (e: PlaceDuDoigt) => {
     const a = pose.current;
     if (!a || tire.current || !aimant || coins.length > 0) return;
     const depuis = mapping.toMeters(visible(versCadre(a)));
@@ -438,8 +438,8 @@ export const CalqueTrace = memo(function CalqueTrace({
           // lu. Le suivant attend qu'il se lève.
           useAstuce.getState().fermer();
           useAstuce.getState().retenir(true);
-          pose.current = e;
-          suivi.current = e;
+          pose.current = placeDuDoigt(e);
+          suivi.current = pose.current;
           attente.current = setTimeout(() => {
             tenu.current = true;
             setVu(lireRef.current());
@@ -449,8 +449,8 @@ export const CalqueTrace = memo(function CalqueTrace({
         onResponderMove={(e: GestureResponderEvent) => {
           if (!pose.current) return;
           if (plusieursDoigts?.()) return finir();
-          suivi.current = e;
-          longer(e);
+          suivi.current = placeDuDoigt(e);
+          longer(suivi.current);
           setVu(lire());
         }}
         /* LE PLAN REPREND LA MAIN (deux doigts) : on zoome, on ne pose rien. */

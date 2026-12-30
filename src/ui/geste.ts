@@ -80,3 +80,20 @@ export function creerSeuil(seuil = GLISSEMENT_MIN) {
     },
   };
 }
+
+/** Où était le doigt, sur l'écran : ce qu'on a le droit de garder d'un évènement. */
+export interface PlaceDuDoigt {
+  nativeEvent: { pageX: number; pageY: number };
+}
+
+/**
+ * GARDER LA PLACE DU DOIGT, JAMAIS L'ÉVÈNEMENT — relevé du patron : « si je
+ * fais un glisser déposer dans Dessiner, une page d'erreur apparaît ». React
+ * Native recycle ses évènements : sitôt le gestionnaire rendu, `nativeEvent`
+ * vaut `null`. L'appui y échappe (`Touchable` appelle `persist`), pas le
+ * glissé : relu au lâcher, il faisait tomber l'écran. Ni le navigateur ni les
+ * épreuves ne recyclent rien, et personne ne l'avait vu.
+ */
+export const placeDuDoigt = (e: PlaceDuDoigt): PlaceDuDoigt => ({
+  nativeEvent: { pageX: e.nativeEvent.pageX, pageY: e.nativeEvent.pageY },
+});

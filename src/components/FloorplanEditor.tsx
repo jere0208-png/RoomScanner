@@ -453,7 +453,7 @@ import {
   type Place,
 } from '../geometry/cotes';
 import { haptic, releaseHaptic } from '../ui/haptic';
-import { creerSeuil, estUnGlissement, estUnTap } from '../ui/geste';
+import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
@@ -1361,7 +1361,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /** Les deux coins du rectangle qu'on est en train de tirer, en metres. */
   const [tirage, setTirage] = useState<{ a: Pt; b: Pt } | null>(null);
   /** L'appui qui a ouvert le rectangle : son premier coin se relit dessus. */
-  const poseDuTirage = useRef<GestureResponderEvent | null>(null);
+  const poseDuTirage = useRef<PlaceDuDoigt | null>(null);
 
   /*
     ET IL NE LE DIT QU'UNE FOIS LE DOIGT LEVÉ.
@@ -1637,7 +1637,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     UNE SEULE FONCTION pour tous les calques qui situent un appui : un
     calque oublié retombait dans l'ancien décalage.
   */
-  const pointDuCadre = (e: GestureResponderEvent) => {
+  const pointDuCadre = (e: PlaceDuDoigt) => {
     const org = origineDuCadre.current;
     return { x: e.nativeEvent.pageX - org.x, y: e.nativeEvent.pageY - org.y };
   };
@@ -5727,7 +5727,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     reconnait plus rien, et l'on doublerait le mur.
                   */
                   const p = aimanterCoin(mapping.toMeters(pointDuCadre(e)), walls);
-                  poseDuTirage.current = e;
+                  poseDuTirage.current = placeDuDoigt(e);
                   setTirage({ a: p, b: p });
                 }}
                 onResponderMove={(e) => {
