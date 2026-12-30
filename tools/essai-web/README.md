@@ -24,6 +24,10 @@ const { ouvrir } = require('<dépôt>/tools/essai-web/iphone');
 
 L'app se rebâtit seule quand les sources changent. Internet est coupé et l'adresse du serveur vidée : aucun essai ne touche les vrais comptes.
 
+## Le contrôle de design
+
+`node tools/essai-web/controle-design.js --sortie /dossier [--taille 375x667] [--theme dark] [--gros 2] [--depart mur,meuble] [--max 90]` : touche chaque bouton, photographie et mesure chaque écran (distances, textes coupés, hauteurs, bords, doublons), puis le mesure encore défilé. Rend 1 si un chemin est « essai raté » ou si l'app tombe en panne ; les défauts de design, eux, se lisent et se jugent sur l'image.
+
 ## Écarts connus avec l'iPhone — ne pas les signaler
 
 - 3D et visite : moteur de secours en SVG, pas SceneKit. Beauté, ombres, fluidité : injugeables ici.
