@@ -1,8 +1,6 @@
 import Foundation
 import ARKit
 import CoreImage
-import CoreImage.CIFilterBuiltins
-import ImageIO
 import RoomPlan
 import UIKit
 
@@ -78,6 +76,10 @@ final class PhotographeDesMurs {
     var longueur: Float
   }
   private var meilleures: [UUID: Meilleure] = [:]
+  /// Combien de temps on garde l'image d'ARKit, et combien dure le travail sur la copie.
+  private var prises = 0
+  private var tenuePire: CFTimeInterval = 0
+  private var travailPire: CFTimeInterval = 0
 
   /// Deux regards par seconde : un mur se photographie en passant devant.
   private static let rate = 2.0
@@ -114,6 +116,9 @@ final class PhotographeDesMurs {
   func reset() {
     queue.async {
       self.meilleures.removeAll()
+      self.prises = 0
+      self.tenuePire = 0
+      self.travailPire = 0
       self.room = nil
       self.dernierePose = nil
     }
@@ -135,13 +140,11 @@ final class PhotographeDesMurs {
     default:
       break
     }
+    // D'abord la caméra seule : on note chaque mur sans retenir une image.
     guard let session = session, let room = room,
-          let prise = Self.lire(session) else { return }
-    let cam = prise.camera
+          let cam = autoreleasepool(invoking: { session.currentFrame?.camera }) else { return }
     guard case .normal = cam.trackingState else { return }
-    let m = cam.transform
-    let oeil = SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z)
-    let visee = -SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z)
+    let (oeil, visee) = Self.regard(cam)
     // L'œil n'a pas bougé : rien de neuf à voir.
     if let p = dernierePose,
        simd_distance(p.position, oeil) < 0.05,
@@ -149,38 +152,57 @@ final class PhotographeDesMurs {
       return
     }
     dernierePose = (oeil, visee)
-    let taille = cam.imageResolution
-    var choix: (mur: CapturedRoom.Surface, score: Float, cote: Int, gain: Float)?
+    var choix: (mur: CapturedRoom.Surface, gain: Float)?
     for mur in room.walls {
-      guard let note = noter(mur, parmi: room.walls, camera: cam, oeil: oeil, visee: visee, taille: taille)
+      guard let note = noter(mur, parmi: room.walls, camera: cam, oeil: oeil, visee: visee, taille: cam.imageResolution)
       else { continue }
-      let (score, cote) = note
-      let gain = score - (meilleures[mur.identifier]?.score ?? 0)
+      let gain = note.0 - (meilleures[mur.identifier]?.score ?? 0)
       guard gain > Self.GAIN_MIN else { continue }
-      if choix == nil || gain > choix!.gain { choix = (mur, score, cote, gain) }
+      if choix == nil || gain > choix!.gain { choix = (mur, gain) }
     }
-    guard let c = choix,
-          let jpeg = redresser(c.mur, cote: c.cote, camera: cam, image: prise.image, taille: taille)
-    else { return }
-    let t = c.mur.transform
-    meilleures[c.mur.identifier] = Meilleure(
-      score: c.score, jpeg: jpeg, cote: c.cote, at: Date(),
+    guard let mur = choix?.mur, let vue = prendre(mur, parmi: room.walls, dans: session) else { return }
+    let debut = CACurrentMediaTime()
+    guard let jpeg = Redressement.jpeg(
+      vue.image, coins: vue.coins, rapport: CGFloat(mur.dimensions.y / mur.dimensions.x),
+      largeur: Self.LARGEUR, contexte: contexte) else { return }
+    prises += 1
+    travailPire = max(travailPire, CACurrentMediaTime() - debut)
+    let t = mur.transform
+    meilleures[mur.identifier] = Meilleure(
+      score: vue.score, jpeg: jpeg, cote: vue.cote, at: Date(),
       milieu: SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z),
       axe: SIMD3<Float>(t.columns.0.x, t.columns.0.y, t.columns.0.z),
-      longueur: c.mur.dimensions.x)
+      longueur: mur.dimensions.x)
+  }
+
+  private static func regard(_ cam: ARCamera) -> (oeil: SIMD3<Float>, visee: SIMD3<Float>) {
+    let m = cam.transform
+    return (SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z),
+            -SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z))
   }
 
   /*
-    LA CAMÉRA ET L'IMAGE, PAS LA PRISE ENTIÈRE. Une `ARFrame` retient aussi
-    ses cartes de profondeur et de confiance, ses ancres, ses points : la
-    garder pendant le redressement et l'encodage privait ARKit de tampons
-    qu'il recycle. On n'en garde que ce qui sert ; la prise elle-même est
-    rendue en sortant d'ici, même si ARKit l'avait mise en libération différée.
+    L'IMAGE NE SORT PAS D'ICI. On la gardait pendant la note de tous les
+    murs, le redressement et l'encodage, et ARKit manquait d'un tampon tout ce
+    temps. Le temps d'une copie, et elle repart : le mur est renoté avec la
+    caméra de CETTE image, l'œil a pu bouger entre les deux.
   */
-  private static func lire(_ session: ARSession) -> (camera: ARCamera, image: CVPixelBuffer)? {
-    autoreleasepool { () -> (camera: ARCamera, image: CVPixelBuffer)? in
-      guard let frame = session.currentFrame else { return nil }
-      return (frame.camera, frame.capturedImage)
+  private func prendre(
+    _ mur: CapturedRoom.Surface, parmi murs: [CapturedRoom.Surface], dans session: ARSession
+  ) -> (image: CVPixelBuffer, coins: CoinsDuMur, score: Float, cote: Int)? {
+    autoreleasepool { () -> (image: CVPixelBuffer, coins: CoinsDuMur, score: Float, cote: Int)? in
+      let debut = CACurrentMediaTime()
+      defer { tenuePire = max(tenuePire, CACurrentMediaTime() - debut) }
+      guard let frame = session.currentFrame, case .normal = frame.camera.trackingState else { return nil }
+      let cam = frame.camera
+      let taille = cam.imageResolution
+      let (oeil, visee) = Self.regard(cam)
+      guard let (score, cote) = noter(mur, parmi: murs, camera: cam, oeil: oeil, visee: visee, taille: taille),
+            score - (meilleures[mur.identifier]?.score ?? 0) > Self.GAIN_MIN,
+            let copie = CopieReduite.copier(
+              frame.capturedImage, coins: coins(mur, cote: cote, camera: cam, taille: taille),
+              finesse: Int(Self.LARGEUR)) else { return nil }
+      return (copie.image, copie.coins, score, cote)
     }
   }
 
@@ -259,14 +281,11 @@ final class PhotographeDesMurs {
   // MARK: - Redresser
 
   /**
-   LA PHOTO REDRESSÉE : les quatre coins du mur, projetés dans l'image par la
-   caméra même qui l'a prise, ramenés à un rectangle au rapport exact du mur.
-   La gauche est celle de qui regarde le mur : c'est celle de l'élévation de
-   cette face. Ce que l'image ne montrait pas devient un gris neutre.
+   LES QUATRE COINS DU MUR, projetés dans l'image par la caméra même qui l'a
+   prise. La gauche est celle de qui regarde le mur : c'est celle de
+   l'élévation de cette face.
    */
-  private func redresser(
-    _ mur: CapturedRoom.Surface, cote: Int, camera: ARCamera, image: CVPixelBuffer, taille: CGSize
-  ) -> Data? {
+  private func coins(_ mur: CapturedRoom.Surface, cote: Int, camera: ARCamera, taille: CGSize) -> CoinsDuMur {
     let t = mur.transform
     let L = mur.dimensions.x
     let H = mur.dimensions.y
@@ -278,37 +297,21 @@ final class PhotographeDesMurs {
     let droite = SIMD3<Float>(n.z, 0, -n.x)
     let x = simd_dot(u, droite) >= 0 ? u : -u
     func dansLImage(_ p: SIMD3<Float>) -> CGPoint {
-      let q = camera.projectPoint(p, orientation: .landscapeRight, viewportSize: taille)
-      // Core Image compte depuis le bas.
-      return CGPoint(x: q.x, y: taille.height - q.y)
+      camera.projectPoint(p, orientation: .landscapeRight, viewportSize: taille)
     }
-    let filtre = CIFilter.perspectiveCorrection()
-    filtre.inputImage = CIImage(cvPixelBuffer: image)
-    filtre.topLeft = dansLImage(c - x * (L / 2) + v * (H / 2))
-    filtre.topRight = dansLImage(c + x * (L / 2) + v * (H / 2))
-    filtre.bottomLeft = dansLImage(c - x * (L / 2) - v * (H / 2))
-    filtre.bottomRight = dansLImage(c + x * (L / 2) - v * (H / 2))
-    guard let redresse = filtre.outputImage else { return nil }
-    let e = redresse.extent
-    guard e.width > 1, e.height > 1, e.width.isFinite, e.height.isFinite else { return nil }
-    let largeur = Self.LARGEUR
-    let hauteur = (largeur * CGFloat(H / L)).rounded()
-    let cadre = CGRect(x: 0, y: 0, width: largeur, height: hauteur)
-    let mis = redresse
-      .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
-      .transformed(by: CGAffineTransform(scaleX: largeur / e.width, y: hauteur / e.height))
-    let fond = CIImage(color: CIColor(red: 0.86, green: 0.86, blue: 0.85)).cropped(to: cadre)
-    // Le JPEG directement depuis l'image Core Image : sans passer par une
-    // image bitmap puis une UIImage, deux copies de moins par photo.
-    let espace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    let qualite = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
-    return contexte.jpegRepresentation(
-      of: mis.composited(over: fond).cropped(to: cadre),
-      colorSpace: espace,
-      options: [qualite: 0.8])
+    return CoinsDuMur(
+      hautGauche: dansLImage(c - x * (L / 2) + v * (H / 2)), hautDroite: dansLImage(c + x * (L / 2) + v * (H / 2)),
+      basGauche: dansLImage(c - x * (L / 2) - v * (H / 2)), basDroite: dansLImage(c + x * (L / 2) - v * (H / 2)))
   }
 
   // MARK: - Livrer
+
+  /// En millisecondes. Avant la copie, l'image d'ARKit restait prise `tenuePire` + `travailPire`.
+  func mesures() -> [String: Any] {
+    queue.sync {
+      ["prises": prises, "tenuePire": Int((tenuePire * 1000).rounded()), "travailPire": Int((travailPire * 1000).rounded())]
+    }
+  }
 
   /**
    Les photos gardées, écrites dans les Documents : une par mur, avec le côté

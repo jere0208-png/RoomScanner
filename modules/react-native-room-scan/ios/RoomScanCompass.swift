@@ -87,9 +87,13 @@ final class RoomScanCompass {
   }
 
   private func sample() {
+    /*
+      LA PRISE REPART AUSSITÔT. On est sur le fil principal : sans ce bloc,
+      l'image, ses profondeurs et ses ancres restaient prises jusqu'au bout du
+      tour de boucle, deux fois par seconde.
+    */
     guard let data = motion.deviceMotion, data.heading >= 0,
-          let frame = session?.currentFrame else { return }
-    let t = frame.camera.transform
+          let t = autoreleasepool(invoking: { session?.currentFrame?.camera.transform }) else { return }
     // Visée de la caméra = −Z de son repère, projetée au sol.
     let fx = Double(-t.columns.2.x)
     let fz = Double(-t.columns.2.z)

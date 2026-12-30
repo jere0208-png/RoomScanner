@@ -266,7 +266,23 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     expect(texture).toContain('Self.garder(c, dans: &floorTiles[key, default: []])');
     const mur = natif('RoomScanPhotoMur.swift');
     expect(mur).toContain('.priorityRequestLow: true');
-    expect(mur).toContain('contexte.jpegRepresentation(');
+    expect(natif('RoomScanCopie.swift')).toContain('contexte.jpegRepresentation(');
+  });
+
+  it('l’image d’ARKit repart avant qu’on la redresse, et la boussole ne garde pas la sienne', () => {
+    // La copie elle-même se déroule sur un Mac : `tools/essais-swift/copie`.
+    const mur = natif('RoomScanPhotoMur.swift');
+    // Un seul endroit touche à l'image, dans un bloc qui la rend, et il n'en sort que la copie.
+    expect(mur.match(/capturedImage/g)).toHaveLength(1);
+    const prendre = mur.slice(mur.indexOf('private func prendre('), mur.indexOf('LA NOTE D\'UNE VUE'));
+    expect(prendre).toContain('autoreleasepool');
+    expect(prendre).toContain('CopieReduite.copier(');
+    expect(prendre).not.toContain('Redressement');
+    for (const f of ['RoomScanPhotoMur.swift', 'RoomScanCompass.swift', 'RoomScanTexture.swift', 'RoomScanRelief.swift']) {
+      const code = natif(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      const prises = code.match(/currentFrame/g)?.length ?? 0;
+      expect([f, prises]).toEqual([f, code.match(/autoreleasepool/g)?.length ?? 0]);
+    }
   });
 
   it('la fin du scan écrit sur le disque hors du fil de l’interface', () => {

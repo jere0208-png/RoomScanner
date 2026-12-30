@@ -267,6 +267,8 @@ export interface MesuresDuScan {
   economie: boolean;
   /** Pas de maillage : aucune session à lire, ou il est arrivé trop tard. */
   maillageAbsent?: 'session' | 'retard';
+  /** Photos de mur : combien, et au pire (ms) l'image d'ARKit retenue, puis le travail sur sa copie. */
+  photos?: { prises: number; tenuePire: number; travailPire: number };
   /** De « Terminer » au relevé rendu (ms). */
   attente?: number;
   lecture?: {

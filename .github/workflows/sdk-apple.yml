@@ -18,6 +18,7 @@ on:
       - 'modules/react-native-room-scan/ios/RoomScanReperes.swift'
       - 'modules/react-native-room-scan/ios/RoomScanMaillage.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanCopie.swift'
 
 permissions:
   contents: read
@@ -48,11 +49,19 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       # Le même Xcode que la compilation de l'app.
       - name: Choisir Xcode 26
         run: |
           sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
+
+      - name: La photo d'un mur, depuis l'image entière et depuis sa copie
+        run: |
+          swiftc -O -swift-version 5 modules/react-native-room-scan/ios/RoomScanCopie.swift \
+            tools/essais-swift/copie/main.swift -o copie
+          ./copie | while IFS= read -r l; do echo "::notice::${l}"; echo "${l}"; done
+          ./copie > /dev/null
 
       - name: RoomPlan, les déclarations de la session et de la vue
         run: |

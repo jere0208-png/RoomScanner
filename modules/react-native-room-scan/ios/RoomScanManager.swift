@@ -1268,6 +1268,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       if let depart = depart {
         comptes["attente"] = Int(((CACurrentMediaTime() - depart) * 1000).rounded())
       }
+      comptes["photos"] = PhotographeDesMurs.shared.mesures()
       sortie["mesures"] = comptes
       resolve?(sortie)
     }
