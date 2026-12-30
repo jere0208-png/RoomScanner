@@ -16,7 +16,7 @@ import type { ObjectData } from 'react-native-room-scan';
 import { SheetShell } from './Sheet';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';
-import { COULEUR_PERSONNALISEE, PEINTURES, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
+import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
@@ -169,16 +169,8 @@ function PieceTournante({
 
 type Onglet = 'ambiances' | 'murs' | 'sol' | 'meubles';
 
-/*
-  « D'ORIGINE » N'EST PAS « BLANC CASSÉ » — revue « Inès » : le blanc se
-  rangeait comme « aucune peinture », et sur un plan scanné le mur gardait
-  la couleur relevée ; « Scandinave » laissait des murs verts. Le blanc
-  s'enregistre désormais pour lui-même, et « D'origine » a sa pastille.
-*/
-const ORIGINE = 'origine';
-const MUR_RELEVE = { cle: ORIGINE, nom: 'D’origine', hex: '#E6E9EE' };
-/** Une coche se lit sur la teinte, quel que soit le thème. */
-const COCHE_CLAIRE = '#0B0D12';
+/** La clé d'un mur ou d'une ambiance sans rien de posé (voir `MUR_RELEVE`). */
+const ORIGINE = PEINTURE_DEFAUT;
 const nbsp = (texte: string) => texte.replace(/ :/g, '\u00A0:');
 
 /*

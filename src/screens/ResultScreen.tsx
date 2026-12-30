@@ -40,7 +40,7 @@ import { ancrerElec } from '../geometry/viseur';
 import { mursNetsDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
-import { PEINTURES, hexDePeinture } from '../ui/peintures';
+import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
 import { LaserSheet } from './result/LaserSheet';
@@ -8465,7 +8465,7 @@ export function ResultScreen() {
             titre="Peindre ce mur"
             aide={`Côté ${nom} seulement : l’autre face garde sa teinte. En 3D, rien ne change au relevé.`}
             nuancier={[
-              { cle: 'piece', nom: 'Comme la pièce', hex: hexDePeinture(piece?.peinture) ?? '#FFFCF6' },
+              { cle: 'piece', nom: 'Comme la pièce', hex: hexDePeinture(piece?.peinture) ?? MUR_RELEVE.hex },
               ...PEINTURES,
             ]}
             defaut="piece"

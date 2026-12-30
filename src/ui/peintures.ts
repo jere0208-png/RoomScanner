@@ -24,8 +24,9 @@
  * (`components/NuancierLibre`), dont la couleur s'enregistre en `#RRGGBB`
  * à la place de la clé.
  *
- * LE BLANC CASSÉ OUVRE LA LISTE parce qu'il est l'état de départ d'un mur —
- * choisir le premier de la liste, c'est revenir à ce qu'on avait.
+ * LE BLANC CASSÉ OUVRE LA LISTE, mais ce n'est pas « rien » : un mur jamais
+ * peint est « D'origine » (`MUR_RELEVE`), et sur un plan scanné il garde la
+ * couleur relevée.
  */
 
 import { estHex } from './couleurLibre';
@@ -38,8 +39,17 @@ export interface Peinture {
   hex: string;
 }
 
-/** La clé de l'état de départ : un mur non peint. */
-export const PEINTURE_DEFAUT = 'blanc';
+/*
+  « D'ORIGINE » N'EST PAS « BLANC CASSÉ » — revue « Inès » : le blanc se
+  rangeait comme « aucune peinture », et sur un plan scanné le mur gardait
+  la couleur relevée ; « Scandinave » laissait des murs verts. Le blanc
+  s'enregistre pour lui-même, et « D'origine » a sa pastille. Elle vit ici
+  pour que « Décorer » et « Peindre » montrent la même : « Peindre » cochait
+  encore « Blanc cassé » sur un mur nu, et le toucher effaçait la peinture.
+*/
+/** La clé de l'état de départ : un mur non peint. Elle ne s'enregistre pas. */
+export const PEINTURE_DEFAUT = 'origine';
+export const MUR_RELEVE: Peinture = { cle: PEINTURE_DEFAUT, nom: 'D’origine', hex: '#E6E9EE' };
 
 /**
  * LES TREIZE — les douze d'origine, et le blanc pur que le patron a demandé.
@@ -96,6 +106,8 @@ export function estCouleurLibre(cle: string | null | undefined): cle is string {
 
 /** Ce qu'on dit d'une couleur libre, partout où une teinte a un nom. */
 export const COULEUR_PERSONNALISEE = 'Couleur personnalisée';
+/** L'encre d'une coche posée sur une teinte claire, quel que soit le thème : elle se lit sur la teinte. */
+export const COCHE_CLAIRE = '#0B0D12';
 /** Le nom d'une clé, pour le dire à l'écran. */
 export function nomDePeinture(cle: string | null | undefined): string | null {
   if (!cle) return null;

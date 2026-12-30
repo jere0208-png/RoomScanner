@@ -135,8 +135,11 @@ describe('la palette est imposée, et elle se tient', () => {
     }
   });
 
-  it('le blanc cassé ouvre la liste : c’est l’état de départ d’un mur', () => {
-    expect(PEINTURES[0].cle).toBe(PEINTURE_DEFAUT);
+  it('le blanc cassé est une couleur ; un mur nu, lui, est « D’origine »', () => {
+    // Il a été l'état de départ : le toucher effaçait la peinture (voir `peindredorigine`).
+    expect(PEINTURES.map((p) => p.cle)).not.toContain(PEINTURE_DEFAUT);
+    expect(hexDePeinture(PEINTURE_DEFAUT)).toBeNull();
+    expect(PEINTURES[0].cle).toBe('blanc');
   });
 
   it('une clé inconnue ne rend pas une couleur au hasard', () => {
