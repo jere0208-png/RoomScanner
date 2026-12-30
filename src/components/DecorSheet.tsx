@@ -22,6 +22,7 @@ import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
 import { nomDuMeuble } from '../geometry/furniture';
+import { laTeinteSeVoit } from '../geometry/modeles3d';
 import { useScanStore } from '../store/scanStore';
 import { niveauDe, nomDuNiveau } from '../geometry/floorplan';
 import { useImageSansLogo } from '../store/accountStore';
@@ -1069,6 +1070,15 @@ export function DecorSheet({
                     const nom = nomsDesMeubles.get(meuble.id) ?? nomDuMeuble(meuble);
                     const pastille = pastilleDe(meuble);
                     const horsNuancier = pastille?.cle === PRISE_LIBRE;
+                    // Un WC, une télévision : aucune couleur n'y changerait rien, on n'en propose pas.
+                    if (!laTeinteSeVoit(meuble)) {
+                      return (
+                        <>
+                          <Text style={s.section}>{nom}</Text>
+                          <Text style={s.aide}>Ce modèle garde sa couleur d’origine.</Text>
+                        </>
+                      );
+                    }
                     return (
                       <>
                         <Text style={s.section}>

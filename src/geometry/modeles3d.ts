@@ -1047,7 +1047,7 @@ export const marchesDEscalier = (H: number) => borne(Math.round(H / 0.18), 3, 20
 */
 function lit(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   if (c.modele.startsWith('litsuperpose')) return litSuperpose(a, { W, D, H }, c);
-  if (c.modele.startsWith('litbebe') || (W < 0.8 && D < 1.45)) return berceau(a, { W, D, H });
+  if (c.modele.startsWith('litbebe') || (W < 0.8 && D < 1.45)) return berceau(a, { W, D, H }, c);
   const tete = H >= 0.7 ? borne(D * 0.045, 0.06, 0.09) : 0;
   const zT = D / 2 - tete;
   const dessusCouette = tete ? Math.min(0.6, H - 0.18) : H - Math.min(0.12, H * 0.2);
@@ -1134,8 +1134,8 @@ function couette(a: Atelier, W: number, y0: number, y1: number, z0: number, z1: 
 }
 
 /* Le lit de bébé : barreaux, rails, matelas. */
-function berceau(a: Atelier, { W, D, H }: Gabarit) {
-  const bois = TEINTES.laque;
+function berceau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const bois = c.teinte ?? TEINTES.laque;
   const e = 0.04;
   for (const x of [-W / 2 + e / 2, W / 2 - e / 2]) {
     for (const z of [-D / 2 + e / 2, D / 2 - e / 2]) a.boite(x - e / 2, x + e / 2, 0, H, z - e / 2, z + e / 2, 'laque', bois, { r: 0.008 });
@@ -1569,7 +1569,7 @@ function rangement(a: Atelier, g: Gabarit, c: Commande) {
   if (m.startsWith('meublebas') || m.startsWith('ilot') || (!m && H >= 0.78 && H <= 1.0 && D >= 0.5)) return cuisineBas(a, g, c);
   if (m.startsWith('meubletv')) return meubleTv(a, g, c);
   if (m.startsWith('chevet') || (!m && W <= 0.6 && H <= 0.72)) return chevet(a, g, c);
-  if (m.startsWith('caisson')) return caisson(a, g);
+  if (m.startsWith('caisson')) return caisson(a, g, c);
   if (m.startsWith('meublechaussures')) return meubleChaussures(a, g, c);
   if (m.startsWith('commode') || (!m && W <= 1.1 && H > 0.7)) return commode(a, g, c);
   return buffet(a, g, c);
@@ -1742,13 +1742,22 @@ function hotte(a: Atelier, { W, D, H }: Gabarit) {
   a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0.0, 0.0001, -D / 2 + 0.03, D / 2 - 0.03, 'noir', TEINTES.anthracite, { sans: ['haut'] });
 }
 
+/*
+  LA COULEUR CHOISIE VAUT POUR TOUS — testeur 3D, tour 5 : « Décorer »
+  proposait ses couleurs à la commode, au caisson, au meuble à chaussures, aux
+  étagères, aux casiers, au portemanteau, au portant, au miroir et au lit
+  bébé, qui ne lisaient pas `c.teinte` : ils restaient blancs ou de bois
+  clair. Comme au chevet, elle habille tout le meuble ; ce qu'on y pose
+  (livres, linge, vêtements) et le métal des poignées gardent la leur.
+*/
 function commode(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const bois = c.teinte ?? c.cotes ?? TEINTES.chene;
   const hPied = Math.min(0.14, H * 0.15);
-  pieds(a, [-W / 2 + 0.04, W / 2 - 0.04], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.018, 0.012, 'bois', c.cotes ?? TEINTES.chene);
+  pieds(a, [-W / 2 + 0.04, W / 2 - 0.04], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.018, 0.012, 'bois', bois);
   const zF = -D / 2 + SAILLIE_BOUTON;
-  a.boite(-W / 2, W / 2, hPied, H, zF + 0.019, D / 2, 'bois', c.cotes ?? TEINTES.chene, { r: 0.004 });
+  a.boite(-W / 2, W / 2, hPied, H, zF + 0.019, D / 2, 'bois', bois, { r: 0.004 });
   const n = Math.max(2, Math.round((H - hPied) / 0.22));
-  tiroirs(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.025, zF, new Array(n).fill(1), TEINTES.laque, 'laque', true);
+  tiroirs(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.025, zF, new Array(n).fill(1), c.teinte ?? TEINTES.laque, 'laque', true);
 }
 
 // La couleur choisie habille tout le meuble, pas seulement ses côtés (revue « Théo »).
@@ -1768,24 +1777,26 @@ function chevet(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   bouton(a, 0, H - e - hT / 2, zF);
 }
 
-function caisson(a: Atelier, { W, D, H }: Gabarit) {
+function caisson(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const corps = c.teinte ?? TEINTES.laque;
   for (const x of [-W / 2 + 0.04, W / 2 - 0.04]) {
     for (const z of [-D / 2 + 0.04, D / 2 - 0.04]) a.tube([x - 0.012, 0.022, z], [x + 0.012, 0.022, z], 0.022, 0.022, 'noir', TEINTES.noir, { seg: 10 });
   }
   const zF = -D / 2 + SAILLIE_POIGNEE;
-  a.boite(-W / 2, W / 2, 0.045, H, zF + 0.019, D / 2, 'laque', TEINTES.laque, { r: 0.004 });
-  tiroirs(a, -W / 2, W / 2, 0.045, H, zF, [1, 1, 1.8], TEINTES.laque);
+  a.boite(-W / 2, W / 2, 0.045, H, zF + 0.019, D / 2, 'laque', corps, { r: 0.004 });
+  tiroirs(a, -W / 2, W / 2, 0.045, H, zF, [1, 1, 1.8], corps);
 }
 
 function meubleChaussures(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const corps = c.teinte ?? TEINTES.laque;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, 0, 0.05, zF + 0.04, D / 2, 'noir', TEINTES.anthracite);
   // Le caisson s'arrête sous le plateau : leurs dessus confondus se
   // disputaient l'écran, et le haut clignotait d'une matière à l'autre
   // (diagnostic du patron, version 746).
-  a.boite(-W / 2, W / 2, 0.05, H - 0.022, zF + 0.019, D / 2, 'laque', TEINTES.laque, { r: 0.003 });
-  a.boite(-W / 2, W / 2, H - 0.022, H, -D / 2, D / 2, 'bois', c.dessus ?? c.cotes ?? TEINTES.chene, { r: 0.003 });
-  tiroirs(a, -W / 2, W / 2, 0.05, H - 0.022, zF, [1, 1, 1].slice(0, Math.max(2, Math.round((H - 0.07) / 0.38))), TEINTES.laque);
+  a.boite(-W / 2, W / 2, 0.05, H - 0.022, zF + 0.019, D / 2, 'laque', corps, { r: 0.003 });
+  a.boite(-W / 2, W / 2, H - 0.022, H, -D / 2, D / 2, 'bois', c.dessus ?? c.teinte ?? c.cotes ?? TEINTES.chene, { r: 0.003 });
+  tiroirs(a, -W / 2, W / 2, 0.05, H - 0.022, zF, [1, 1, 1].slice(0, Math.max(2, Math.round((H - 0.07) / 0.38))), corps);
 }
 
 function meubleTv(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
@@ -1901,7 +1912,7 @@ function etagereMurale(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     }
     return;
   }
-  a.boite(-W / 2, W / 2, 0, 0.025, -D / 2, D / 2, 'bois', TEINTES.chene, { r: 0.003 });
+  a.boite(-W / 2, W / 2, 0, 0.025, -D / 2, D / 2, 'bois', c.teinte ?? TEINTES.chene, { r: 0.003 });
   livres(a, -W / 2, W / 2 - 0.15, 0.025, H - 0.03, D / 2, D - 0.02, c.hasard);
   // Une plante en pot au bout.
   const r = Math.min(0.05, D / 3);
@@ -1917,7 +1928,7 @@ function casiers(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const cadre = 0.04;
   const sep = 0.016;
   const mat: Matiere = 'laque';
-  const t = TEINTES.laque;
+  const t = c.teinte ?? TEINTES.laque;
   a.boite(-W / 2, -W / 2 + cadre, 0, H, -D / 2, D / 2, mat, t, { r: 0.003 });
   a.boite(W / 2 - cadre, W / 2, 0, H, -D / 2, D / 2, mat, t, { r: 0.003 });
   a.boite(-W / 2 + cadre, W / 2 - cadre, H - cadre, H, -D / 2, D / 2, mat, t, { r: 0.003 });
@@ -2352,21 +2363,40 @@ function baignoire(a: Atelier, g: Gabarit, c: Commande) {
   a.tube([xR, H + 0.09, D / 2 - m / 2], [xR - 0.13, H + 0.09, D / 2 - m / 2], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
 }
 
+/*
+  ON Y ENTRE, ET LA VITRE EST DU CÔTÉ OUVERT — testeur 3D, tour 5. La vitre ne
+  laissait que 25 cm : personne n'y passe. L'entrée en prend cinquante, et la
+  colonne passe derrière le verre, sans quoi elle arroserait le passage.
+
+  La paroi du flanc était toujours à gauche, donc collée au mur dans un angle
+  sur deux. La scène, qui connaît les murs, dit lequel des flancs en touche un
+  (`DoucheMur`) : la douche se fabrique alors dans un miroir, comme la
+  méridienne d'un canapé. Entre deux murs, le flanc n'a pas de verre du tout.
+*/
 function douche(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // À l'italienne : de plain-pied, une seule paroi, rien à enjamber.
   const plainPied = c.modele.startsWith('doucheitalienne');
+  const mur = attribut(c, 'DoucheMur');
+  // Le verre du flanc va du côté libre ; celui, seul, de l'italienne part du mur.
+  if (mur === (plainPied ? 'droite' : 'gauche')) {
+    const attributs = c.attributs.filter((x) => !/^douchemur:/i.test(x));
+    a.avec([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], () => douche(a, { W, D, H }, { ...c, attributs }));
+    return;
+  }
+  const flanc = !plainPied && mur !== 'deux';
   const hR = plainPied ? 0.006 : 0.045;
   a.boite(-W / 2, W / 2, 0, hR, -D / 2, D / 2, 'ceramique', TEINTES.ceramique, { r: [0.01, 0.006, 0.01] });
   a.tour([[0, hR + 0.0005], [0.06, hR + 0.0005], [0.06, hR + 0.0015], [0, hR + 0.0015]], 0, 0, 'chrome', TEINTES.chrome, { seg: 20 });
   // Deux parois de verre, l'avant et le flanc gauche, cerclées de chrome ; à l'italienne, l'avant seul.
   const hV = H - 0.05;
-  a.boite(-W / 2 + 0.01, W / 2 - 0.25, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013, 'verre', TEINTES.verre);
-  if (!plainPied) a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
-  a.tube([-W / 2 + 0.01, hV, -D / 2 + 0.009], [W / 2 - 0.25, hV, -D / 2 + 0.009], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
-  if (!plainPied) a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
+  const xV = W / 2 - Math.min(0.5, W * 0.45);
+  a.boite(-W / 2 + 0.01, xV, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013, 'verre', TEINTES.verre);
+  if (flanc) a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
+  a.tube([-W / 2 + 0.01, hV, -D / 2 + 0.009], [xV, hV, -D / 2 + 0.009], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
+  if (flanc) a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
   a.tube([-W / 2 + 0.009, hR, -D / 2 + 0.009], [-W / 2 + 0.009, hV, -D / 2 + 0.009], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 8 });
   // La colonne : barre, bras, pomme de tête, mitigeur.
-  const xc = W / 2 - 0.2;
+  const xc = (xV - W / 2) / 2;
   const zc = D / 2 - 0.04;
   a.tube([xc, 0.95, zc], [xc, H - 0.12, zc], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 12 });
   a.tube([xc, H - 0.12, zc], [xc, H - 0.12, zc - 0.32], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 12 });
@@ -2514,15 +2544,16 @@ function tapis(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   a.boite(-W / 2 + 0.07, W / 2 - 0.07, 0, h, -D / 2 + 0.07, D / 2 - 0.07, 'tissu', c.teinte ?? TEINTES.lin2, { sans: ['bas'] });
 }
 
-function portemanteau(a: Atelier, { W, D, H }: Gabarit) {
+function portemanteau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const bois = c.teinte ?? TEINTES.chene;
   const r = Math.min(W, D) / 2;
   a.tour([[0, 0], [r * 0.6, 0, true], [r * 0.6, 0.015], [r * 0.45, 0.03], [0, 0.032]], 0, 0, 'noir', TEINTES.noir, { seg: 28 });
-  a.tube([0, 0.03, 0], [0, H - 0.03, 0], 0.016, 0.016, 'bois', TEINTES.chene, { seg: 12 });
-  a.tour([[0, H - 0.04], [0.025, H - 0.03], [0.022, H - 0.01], [0, H]], 0, 0, 'bois', TEINTES.chene, { seg: 14 });
+  a.tube([0, 0.03, 0], [0, H - 0.03, 0], 0.016, 0.016, 'bois', bois, { seg: 12 });
+  a.tour([[0, H - 0.04], [0.025, H - 0.03], [0.022, H - 0.01], [0, H]], 0, 0, 'bois', bois, { seg: 14 });
   for (let k = 0; k < 6; k++) {
     const ang = (k / 6) * Math.PI * 2;
     const y = H - 0.12 - (k % 2) * 0.12;
-    a.tube([0, y, 0], [Math.cos(ang) * (r - 0.03), y + 0.07, Math.sin(ang) * (r - 0.03)], 0.007, 0.007, 'bois', TEINTES.chene, { seg: 8 });
+    a.tube([0, y, 0], [Math.cos(ang) * (r - 0.03), y + 0.07, Math.sin(ang) * (r - 0.03)], 0.007, 0.007, 'bois', bois, { seg: 8 });
   }
 }
 
@@ -2553,7 +2584,7 @@ function miroir(a: Atelier, { W, D, H }: Gabarit, c?: Commande) {
     a.boite(W / 2 - b - l, W / 2 - b, b, H - b, zl, zl + 0.002, 'lumiere', LUEUR);
     return;
   }
-  a.boite(-W / 2, W / 2, 0, H, z1 - ep, z1, 'bois', TEINTES.chene, { r: 0.008, seg: 1 });
+  a.boite(-W / 2, W / 2, 0, H, z1 - ep, z1, 'bois', c?.teinte ?? TEINTES.chene, { r: 0.008, seg: 1 });
   a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0.03, H - 0.03, z1 - ep - 0.002, z1 - ep + 0.001, 'miroir', TEINTES.chrome, { sans: ['arriere'] });
 }
 
@@ -3117,7 +3148,7 @@ function litSuperpose(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 
 /** Le portant : deux pieds, une barre, des vêtements sur leurs cintres. */
 function portant(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
-  const metal = TEINTES.noir;
+  const metal = c.teinte ?? TEINTES.noir;
   const xm = W / 2 - 0.02;
   for (const s of [-1, 1]) {
     a.boite(s * xm - 0.02, s * xm + 0.02, 0, 0.03, -D / 2, D / 2, 'noir', metal, { r: 0.008 });
@@ -3238,7 +3269,7 @@ export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'cate
   if (cat === 'porte3d') porte3d(a, gab, cmd);
   else if (cat === 'fenetre3d') fenetre3d(a, gab, cmd);
   else if (m.startsWith('tapis') || cat.includes('tapis') || cat.includes('rug')) tapis(a, gab, cmd);
-  else if (m.startsWith('portemanteau') || cat.includes('portemanteau')) portemanteau(a, gab);
+  else if (m.startsWith('portemanteau') || cat.includes('portemanteau')) portemanteau(a, gab, cmd);
   else if (m.startsWith('miroir') || cat.includes('miroir') || cat.includes('mirror')) miroir(a, gab, cmd);
   else if (m.startsWith('lampe') || m.startsWith('lampadaire') || cat.includes('lampe') || cat.includes('lamp')) lampe(a, gab, cmd);
   else if (m.startsWith('pouf') || cat.includes('pouf')) pouf(a, gab, cmd);
@@ -3368,6 +3399,19 @@ export function modeleDe(p: PoseDeMeuble): ModeleLocal {
   }
   ATELIER_CACHE.set(cle, modele);
   return modele;
+}
+
+/** Une couleur qu'aucun modèle n'emploie : si elle ressort, la teinte se voit. */
+const TEINTE_TEMOIN = '#010203';
+
+/**
+ * LA COULEUR CHOISIE SE VERRAIT-ELLE ? « Décorer » en proposait au WC, à la
+ * baignoire, à la télévision, dont le modèle garde la sienne : on touchait, et
+ * rien ne changeait. La réponse se lit sur le modèle, jamais dans une liste à
+ * tenir à jour — celui qui apprendra à se teinter retrouvera ses couleurs.
+ */
+export function laTeinteSeVoit(o: Pick<PoseDeMeuble, 'id' | 'category' | 'modele' | 'width' | 'depth' | 'height' | 'attributes'>): boolean {
+  return modeleDe({ ...o, cx: 0, cz: 0, yaw: 0, yb: 0, color: TEINTE_TEMOIN }).groupes.some((g) => g.couleur === TEINTE_TEMOIN);
 }
 
 const composantesDe = (hex: string): [number, number, number] => {
