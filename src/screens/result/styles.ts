@@ -460,16 +460,6 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* La rangée d'outils, dans son calque — et effacée sous le menu fixe. */
   rangeeEnRetrait: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 },
   rangeeCachee: { opacity: 0 },
-  /* La croix du menu : un rond discret, en bout de l'en-tête. */
-  bandeauFermer: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    marginLeft: 'auto',
-    backgroundColor: c.surfaceSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   /*
     LA RANGÉE DES GESTES, D'UNE LIGNE — voir `RangeeDActions`. Le filet la
     sépare de ce qu'on lit, comme avant ; elle glisse au lieu de passer à la
@@ -497,7 +487,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     silhouette de l'élément se pose devant : porte, mur, note, ligne de
     spots se reconnaissent sans lire, comme dans la rangée d'outils.
   */
-  bandeauEntete: { flexDirection: 'row', alignItems: 'center', gap: 9, alignSelf: 'stretch' },
+  bandeauEntete: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch' },
   bandeauTexte: { gap: 1, flexShrink: 1 },
   bandeauTitre: { color: c.ink, fontSize: 14.5, fontWeight: '600' },
   bandeauSous: { color: c.inkSoft, fontSize: 12, lineHeight: 15 },

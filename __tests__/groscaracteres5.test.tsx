@@ -66,7 +66,8 @@ describe('« Décorer »', () => {
     useScanStore.setState({ screen: 'result', rooms: [{ id: 'r1', name: 'Séjour', floor: null }] as never });
     const t = monter(<DecorSheet visible onClose={() => {}} pieceInitiale="r1" />);
     expect(texte(t, 'Décorer').props.numberOfLines).toBe(1);
-    for (const mot of ['Décorer', 'Annuler', 'Ambiance', 'Murs', 'Sol', 'Meubles'])
+    // « Annuler » est un rond depuis la retouche des croix : plus de mot à plafonner.
+    for (const mot of ['Décorer', 'Ambiance', 'Murs', 'Sol', 'Meubles'])
       expect([mot, texte(t, mot).props.maxFontSizeMultiplier]).toEqual([mot, PLAFOND_BARRE]);
   });
 });
@@ -86,11 +87,12 @@ describe('la consigne d’un bandeau', () => {
     expect(texte(t, /premier point/).props.numberOfLines).toBe(1);
     expect(texte(t, /Les bouts/).props.numberOfLines).toBe(2);
   });
-  it('agrandie : deux lignes, puis trois', () => {
+  // « 2,93 × 2,50 m / cloison en plaque de plâtre · 14 cm … » : trois lignes ne suffisaient pas.
+  it('agrandie : toutes les lignes qu’il lui faut', () => {
     mockGrossissement = 1.12;
     const t = bandeau();
-    expect(texte(t, /premier point/).props.numberOfLines).toBe(2);
-    expect(texte(t, /Les bouts/).props.numberOfLines).toBe(3);
+    expect(texte(t, /premier point/).props.numberOfLines).toBeUndefined();
+    expect(texte(t, /Les bouts/).props.numberOfLines).toBeUndefined();
   });
 });
 

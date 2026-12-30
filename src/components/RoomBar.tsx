@@ -147,8 +147,10 @@ export function RoomBar({
     Elle vivait DANS un bouton — « H 2,50 m » —, ce qui mélangeait les deux
     moitiés du bandeau : un bouton qui affiche une valeur se lit comme une
     étiquette, et l'on ne sait plus lequel des quatre fait quelque chose.
-    Elle rejoint la surface et les dimensions, en haut, avec ce qu'on lit ;
-    son bouton ne dit plus que le geste.
+    Elle a ensuite rejoint la surface et les dimensions, en haut : la ligne
+    en faisait deux, un « · » pendu au bout. Elle se lit dans la fenêtre
+    « Hauteur », qui s'ouvre sur sa valeur, et dans la fiche ; la voix la dit
+    toujours ici.
 
     Et la surface s'écrit au centième, comme le cartouche du plan et le PDF
     (enquête des chiffres : « 12,35 m² » sur le plan, « 12,3 m² » ici).
@@ -160,7 +162,7 @@ export function RoomBar({
           2,
         )} × ${fr(extent.depth, 2)} m`
       : `${fr(extent.width, 2)} × ${fr(extent.depth, 2)} m`
-  }  ·  H\u00a0${fr(hauteur, 2)}\u00a0m`;
+  }`;
 
   return (
     <CarteDuMenu style={styles.bandeau}>
@@ -172,7 +174,10 @@ export function RoomBar({
           <Text style={styles.bandeauTitre} numberOfLines={1}>
             {room.name || 'Pièce sans nom'}
           </Text>
-          <Text style={styles.bandeauSous} numberOfLines={2}>
+          <Text
+            style={styles.bandeauSous}
+            numberOfLines={2}
+            accessibilityLabel={`${mesures}, hauteur ${fr(hauteur, 2)}\u00a0m`}>
             {mesures}
           </Text>
           {/*
@@ -191,7 +196,7 @@ export function RoomBar({
             </Text>
           )}
         </View>
-        {onFermer && <FermerBandeau onPress={onFermer} styles={styles} />}
+        {onFermer && <FermerBandeau onPress={onFermer} />}
       </View>
 
       {/* EN BAS : ce qu'on touche. Une pastille par geste, sa silhouette

@@ -126,10 +126,11 @@ describe('les gestes d’une piece', () => {
 });
 
 describe('la hauteur', () => {
-  it('se lit avec les autres mesures, pas dans un bouton', () => {
+  it('se dit avec les autres mesures, sans prendre une seconde ligne', () => {
     const t = monter();
-    // En haut, avec la surface et les dimensions.
-    expect(mots(t)).toMatch(/2,50/);
+    // La ligne tient seule sans elle ; la voix la dit, sa fenêtre et la fiche l'écrivent.
+    expect(mots(t)).not.toMatch(/2,50/);
+    expect(t.root.findAllByType(Text).some((n) => /hauteur 2,50/.test(n.props.accessibilityLabel ?? ''))).toBe(true);
     // Et plus DANS le bouton : celui-ci ne dit que le geste.
     const bouton = t.root
       .findAll((n) => n.props?.accessibilityLabel === 'Hauteur sous plafond')
