@@ -30,7 +30,7 @@ import { Rect } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
-import { roomParts, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { longueurCotee, roomParts, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { angleEntre, pointALaLongueur, lireLeGeste, viser, type Visee } from '../src/geometry/traceMurs';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ResultScreen } from '../src/screens/ResultScreen';
@@ -426,5 +426,37 @@ describe('l’écran du plan, de bout en bout', () => {
     poser(t, { x: 3, z: 2 });
     act(() => bouton(t, 'Terminer').props.onPress());
     expect(st().walls).toHaveLength(2);
+  });
+});
+
+describe('la longueur sous le doigt est celle que le plan affichera', () => {
+  const contour = [{ x: 0, z: 0 }, { x: 5, z: 0 }, { x: 5, z: 7 }, { x: 0, z: 7 }];
+  const piece = () => {
+    useScanStore.getState().reset();
+    useScanStore.getState().poserLeTrace(contour, { ferme: true, accroche: true });
+    return useScanStore.getState().walls;
+  };
+  const cotee = () => {
+    const st = useScanStore.getState();
+    return longueurCotee(st.walls, st.walls[st.walls.length - 1], roomParts(st.walls, st.rooms));
+  };
+  const poser = (v: Visee) => useScanStore.getState().poserLeTrace([{ x: 2, z: 0 }, v.p], { ferme: false, accroche: true });
+
+  it('de mur à mur, de nu à nu', () => {
+    const v = viser({ x: 2, z: 6.9 }, [{ x: 2, z: 0 }], piece(), 0.3, true);
+    expect(v.p.z).toBeCloseTo(7, 3);
+    expect(v.longueur!).toBeLessThan(6.95);
+    poser(v);
+    expect(cotee()).toBeCloseTo(v.longueur!, 2);
+  });
+  it('partie d’un mur, elle tombe rond depuis sa face', () => {
+    const v = viser({ x: 2, z: 3.02 }, [{ x: 2, z: 0 }], piece(), 0.3, true);
+    const pas = (v.longueur! * 100) / 5;
+    expect(pas).toBeCloseTo(Math.round(pas), 4);
+    poser(v);
+    expect(cotee()).toBeCloseTo(v.longueur!, 2);
+  });
+  it('dans le vide, elle ne change pas', () => {
+    expect(viser({ x: 3, z: 0.02 }, [{ x: 0, z: 0 }], [], 0.3, true).longueur).toBeCloseTo(3, 3);
   });
 });

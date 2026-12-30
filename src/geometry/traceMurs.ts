@@ -25,7 +25,7 @@
  * glissé tire un mur. Le dessin et la pose lisent la MÊME réponse — ce que
  * le trait montre au moment de lâcher est ce qui se pose.
  */
-import { demiFacesDe, faceDuCote, pointOnSeg, WALL_T, type Pt, type WallSeg } from './floorplan';
+import { demiFacesDe, faceDuCote, pointOnSeg, retraitDuBout, WALL_T, type Pt, type WallSeg } from './floorplan';
 
 export type Accroche = 'premier' | 'coin' | 'mur' | 'aligne' | 'equerre' | 'biais' | null;
 
@@ -34,7 +34,7 @@ export interface Visee {
   p: Pt;
   /** Ce à quoi il s'accroche : voir l'en-tête. */
   accroche: Accroche;
-  /** Le mur qu'il donnerait depuis le dernier coin (m), s'il y a un dernier coin. */
+  /** Le mur qu'il donnerait depuis le dernier coin (m), de nu à nu : ce que le plan affichera (`epaisseurAuBout`). */
   longueur: number | null;
   /** L'angle entre ce mur et le précédent (degrés, 90 = à l'équerre). */
   angle: number | null;
@@ -236,7 +236,9 @@ export function viser(
     return {
       p,
       accroche,
-      longueur: dernier ? auCentimetre(dist(dernier, p)) : null,
+      longueur: dernier
+        ? auCentimetre(Math.max(0, dist(dernier, p) - epaisseurAuBout(dernier, p, walls) - epaisseurAuBout(p, dernier, walls)))
+        : null,
       angle: dernier ? angleEntre(avant, dernier, p) : null,
       ...(murId ? { murId } : {}),
     };
@@ -334,7 +336,9 @@ export function viser(
   const vz = brut.z - dernier.z;
   const brute = Math.hypot(vx, vz);
   if (brute < 1e-6) return mesure(dernier, null);
-  const longueur = aimant ? auPas(brute, rayon) : auCentimetre(brute);
+  // Le compte rond est celui qu'on lit : depuis la face du mur d'où l'on part.
+  const nu = Math.min(brute, epaisseurAuBout(dernier, brut, walls));
+  const longueur = nu + (aimant ? auPas(brute - nu, rayon) : auCentimetre(brute - nu));
   const angle = droit ? droit.a : Math.atan2(vz, vx);
   let accroche: Accroche = droit ? (droit.droit ? 'equerre' : 'biais') : null;
   let p = { x: dernier.x + Math.cos(angle) * longueur, z: dernier.z + Math.sin(angle) * longueur };
@@ -379,6 +383,18 @@ export function viser(
   const faces = demiFacesDe(walls, bout.w);
   const passage = auCentimetre(dist(p, bout.p) - (faces.plus + faces.moins) / 2);
   return passage > 0 ? { ...v, passage } : v;
+}
+
+/**
+ * CE QUE LE MUR TOUCHÉ MANGE À CE BOUT (m), du même calcul que la cote du plan
+ * (`retraitDuBout`) et que la longueur tapée. Sous le doigt, une cloison de mur
+ * à mur se lisait d'axe en axe (6,94) quand le plan, une fois posée, en
+ * affichait 6,80.
+ */
+function epaisseurAuBout(p: Pt, vers: Pt, walls: WallSeg[]): number {
+  if (dist(p, vers) < 1e-6 || !walls.some((w) => w.type === 'wall' && pointOnSeg(p, w.a, w.b).dist < 0.02)) return 0;
+  const essai: WallSeg = { id: 'essai', type: 'wall', a: p, b: vers, height: 1, yCenter: 0, niveau: walls[0].niveau };
+  return retraitDuBout(walls, essai, p);
 }
 
 /**
