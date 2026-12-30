@@ -10434,9 +10434,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         décoration des pièces plus bas.
       */
       const rendu = cale?.rendu;
+      const bruts = sansBruts();
       const walls = devinerLesNatures(
         mursRetouches(
-      const bruts = sansBruts();
           rendu,
           jeu.walls,
           (tracesALaMain.length > 0
@@ -10444,9 +10444,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             : venus
           ).map(auNiveau),
           repere,
+          bruts,
         ),
       );
-          bruts,
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
@@ -10457,9 +10457,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls,
         repere,
         refait,
+        bruts,
       );
       const milieu = (o: WallSeg) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
-        bruts,
       const baiesALaMain = jeu.openings.filter(
         (o) =>
           !duReleve(o.id) &&
