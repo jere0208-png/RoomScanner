@@ -2957,6 +2957,25 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               h: Math.max(...contour.map((q) => q.z)) - Math.min(...contour.map((q) => q.z)),
             }
           : null;
+      /*
+        UNE PIÈCE ENCLAVÉE DANS UNE AUTRE — la salle d'eau au milieu d'un
+        plateau. Le nom de la grande se posait à cheval sur ses murs, et
+        prenait l'appui du doigt qui les visait.
+      */
+      const enclaves =
+        contour && contour.length >= 3
+          ? parts.filter((p) => p !== part && (p.surface?.pts.length ?? 0) >= 3 && p.surface!.pts.every((q) => insidePoly(q, contour)))
+          : [];
+      const mursEnclaves = enclaves.flatMap((p) => p.walls.filter((w) => w.type === 'wall'));
+      const surUneEnclave = (coins: Pt[], cand: Pt) =>
+        enclaves.some((p) => insidePoly(cand, p.surface!.pts)) ||
+        mursEnclaves.some((w) => {
+          const n = Math.max(1, Math.ceil(Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) / 0.1));
+          for (let i = 0; i <= n; i++) {
+            if (insidePoly({ x: w.a.x + ((w.b.x - w.a.x) * i) / n, z: w.a.z + ((w.b.z - w.a.z) * i) / n }, coins)) return true;
+          }
+          return coins.some((k) => pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2);
+        });
       const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
@@ -2995,7 +3014,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 !insidePoly(k, contour) ||
                 part.walls.some((w) => w.type === 'wall' && pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2),
             );
-            if (deborde) return null;
+            if (deborde || surUneEnclave(coins, cand)) return null;
           }
           if (!garde(cand, lw, lh)) return null;
           return cout ? cout(cand, lw, lh) : 0;
