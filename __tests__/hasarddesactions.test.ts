@@ -538,6 +538,16 @@ function jouer(plan: string, pas: Pas[], ignorer: Set<string> = new Set()): { cl
         if (avant[k] !== apres[k] && autres(avant) !== autres(apres)) return rend(`autre étage/${nom}`, k, i);
       }
     }
+    // Ni aux prises et aux photos accrochées à ses murs.
+    if (!['annuler', 'refaire', 'retirerLeNiveau'].includes(nom)) {
+      for (const k of ['fixtures', 'photos'] as const) {
+        const ailleurs = (c: Contenu) => {
+          const etage = new Map(c.walls.map((w) => [w.id, niveauDe(w)]));
+          return JSON.stringify((c[k] as { id: string; wallId: string }[]).filter((x) => etage.get(x.wallId) !== avantNiveau));
+        };
+        if (avant[k] !== apres[k] && ailleurs(avant) !== ailleurs(apres)) return rend(`autre étage/${nom}`, k, i);
+      }
+    }
     // Ce qui se dessine ne doit pas tomber.
     try {
       for (const q of wallQuads(ici(s)).values()) {

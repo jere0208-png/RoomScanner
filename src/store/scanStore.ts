@@ -1749,6 +1749,32 @@ function migrateSave(entree: SavedScan): SavedScan {
 }
 
 /**
+ * CE QUI TIENT À UN MUR COUPÉ PASSE SUR SON MORCEAU — et rien d'autre ne bouge.
+ *
+ * `reprojectFixtures` prend le mur le plus proche, tous étages confondus. Dans
+ * une maison dont les étages se superposent, tracer une pièce en bas y faisait
+ * descendre toutes les prises du haut (juge de la stabilité).
+ */
+function surLesMorceaux<T extends { wallId: string }>(
+  avant: WallSeg[],
+  apres: WallSeg[],
+  items: T[],
+  faire: (vieux: WallSeg[], neufs: WallSeg[], items: T[]) => T[],
+): T[] {
+  if (avant === apres || items.length === 0) return items;
+  const vieux = new Map(avant.map((w) => [w.id, w]));
+  const restes = new Map(apres.map((w) => [w.id, w]));
+  let change = false;
+  const out = items.map((x) => {
+    const v = vieux.get(x.wallId);
+    if (!v || restes.get(x.wallId) === v) return x;
+    change = true;
+    return faire([v], apres.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(v)), [x])[0];
+  });
+  return change ? out : items;
+}
+
+/**
  * UN PLAN DE LA BIBLIOTHÈQUE, TEL QU'ON L'A LAISSÉ.
  *
  * Ce qui est en mémoire est déjà à jour (voir `ecrirePlans`, qui l'estampille
@@ -6313,8 +6339,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls: soude.walls,
         rooms: soude.rooms,
         // L'appareillage d'un mur soudé passe sur le mur conservé, par sa position.
-        fixtures: soude.walls === deplaces ? st.fixtures : reprojectFixtures(deplaces, soude.walls, st.fixtures),
-        photos: soude.walls === deplaces ? st.photos : reprojectAnchors(deplaces, soude.walls, st.photos),
+        fixtures: surLesMorceaux(deplaces, soude.walls, st.fixtures, reprojectFixtures),
+        photos: surLesMorceaux(deplaces, soude.walls, st.photos, reprojectAnchors),
         // Et la porte dont le mur s'est soudé à un plus court y rentre.
         openings: ouverturesAuMur(st.walls, soude.walls, st.openings, openings),
         // Le mobilier et le plafond de la pièce voyagent avec elle.
@@ -7331,8 +7357,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls: 'epaisseur' in epaisseur ? devinerLesNatures(soude.walls, ids) : soude.walls,
         rooms: soude.rooms,
         // Un mur partagé se coupe : ses prises et ses photos passent sur leur morceau.
-        fixtures: reprojectFixtures([...st.walls, ...neufs], soude.walls, st.fixtures),
-        photos: reprojectAnchors([...st.walls, ...neufs], soude.walls, st.photos),
+        fixtures: surLesMorceaux(st.walls, soude.walls, st.fixtures, reprojectFixtures),
+        photos: surLesMorceaux(st.walls, soude.walls, st.photos, reprojectAnchors),
         dirty: true,
       });
       const part = roomParts(get().walls, get().rooms).find((x) => x.roomId === roomId);
@@ -7434,23 +7460,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               pointOnSeg(a, w.a, w.b).dist < 0.02 &&
               pointOnSeg(b, w.a, w.b).dist < 0.02,
           );
-      if (dessous?.nonSeparateur) {
-        // Retracer la cloison entre deux pièces réunies, c'est les séparer.
+      // Retracé d'un bout à l'autre, un muret devient un mur, et la cloison
+      // entre deux pièces réunies les sépare de nouveau. Un bout de trait posé
+      // dessus ne change rien.
+      if (
+        dessous &&
+        (dessous.nonSeparateur || dessous.height < h - 0.01) &&
+        [dessous.a, dessous.b].every((p) => pointOnSeg(p, a, b).dist < 0.05)
+      ) {
         pushHistory('addWall');
-        set({ walls: st.walls.map((w) => (w.id === dessous.id ? { ...w, nonSeparateur: undefined } : w)), dirty: true });
-        redetecterUnNiveau(n, false);
-      }
-      if (dessous && dessous.height < h - 0.01) {
-        // Un muret retracé d'un bout à l'autre devient un mur. Retracé en
-        // partie, il reste ce qu'il est.
-        const enEntier = [dessous.a, dessous.b].every((p) => pointOnSeg(p, a, b).dist < 0.05);
-        if (enEntier) {
-          pushHistory('addWall');
-          set({
-            walls: get().walls.map((w) => (w.id === dessous.id ? { ...w, height: h, yCenter: h / 2 } : w)),
-            dirty: true,
-          });
-        }
+        const haut = Math.max(h, dessous.height);
+        set({
+          walls: st.walls.map((w) =>
+            w.id === dessous.id ? { ...w, height: haut, yCenter: haut > w.height ? haut / 2 : w.yCenter, nonSeparateur: undefined } : w,
+          ),
+          dirty: true,
+        });
+        if (dessous.nonSeparateur) redetecterUnNiveau(n, false);
       }
       if (dessous) return dessous.id;
       pushHistory('addWall');
@@ -8157,8 +8183,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 : r,
             );
             // Ce qui était posé sur le reste du mur passe sur son morceau.
-            fixtures = reprojectFixtures(st.walls, walls, st.fixtures);
-            photos = reprojectAnchors(st.walls, walls, st.photos);
+            fixtures = surLesMorceaux(st.walls, walls, st.fixtures, reprojectFixtures);
+            photos = surLesMorceaux(st.walls, walls, st.photos, reprojectAnchors);
           }
           // Un côté qui tombe sur le mur d'une autre pièce le partage (voir `souderLesRecouvrements`).
           const soude = souderLesRecouvrements(
@@ -8178,8 +8204,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           );
           set({
             walls: soude.walls,
-            fixtures: soude.walls === walls ? fixtures : reprojectFixtures(walls, soude.walls, fixtures),
-            photos,
+            fixtures: surLesMorceaux(walls, soude.walls, fixtures, reprojectFixtures),
+            photos: surLesMorceaux(walls, soude.walls, photos, reprojectAnchors),
             rooms: soude.rooms,
             dirty: true,
           });
@@ -8260,7 +8286,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         walls: soude.walls,
         rooms: soude.rooms,
-        fixtures: reprojectFixtures([...st.walls, ...murs], soude.walls, st.fixtures),
+        fixtures: surLesMorceaux(st.walls, soude.walls, st.fixtures, reprojectFixtures),
+        photos: surLesMorceaux(st.walls, soude.walls, st.photos, reprojectAnchors),
         dirty: true,
       });
       return roomId;
@@ -11405,16 +11432,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           cloison séjour/entrée qui la prolongeait ; celle-ci partait en
           oblique, l'entrée perdait 0,23 m² et le passage restait dans le
           vide. Elle reste où elle est, et un retour d'équerre la relie au
-          mur poussé, pour les pièces qu'ils bordent tous deux.
+          mur poussé, pour les pièces qu'ils bordent tous deux. De même quand
+          le meneur du coin (voir `rejointes`) l'emmènerait hors de sa ligne :
+          la cloison droite d'une pièce qu'on ne touche pas penchait de 30 cm.
         */
-        const lw = Math.hypot(B2.x - A2.x, B2.z - A2.z) || 1;
-        const alignee = Math.abs((p.x - q.x) * (B2.z - A2.z) - (p.z - q.z) * (B2.x - A2.x)) / (L * lw) < PRESQUE_ALIGNE;
-        if (!surSaLigne && alignee) {
+        if (!surSaLigne) {
           const retour = morceau(w, p, cible);
           for (const r of communes) ajouter(r, w.id, [retour]);
           return w;
         }
-        if (!surSaLigne || Math.abs(s - 1) < 1e-9) return { ...w, [k]: cible } as WallSeg;
+        if (Math.abs(s - 1) < 1e-9) return { ...w, [k]: cible } as WallSeg;
         if (s < 1) {
           const reste = morceau(w, cible, p);
           for (const r of autres) ajouter(r, w.id, [reste]);

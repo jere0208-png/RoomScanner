@@ -92,7 +92,7 @@ export function baiesQuiTiennent(
   const la = new Set(tiennent);
   return ouvertures.flatMap((o) => {
     if (la.has(o)) return [o];
-    const double = restants.find((w) => estSonDouble(o, w));
+    const double = restants.find((w) => estSonDouble(o, w, avant));
     if (!double) return [];
     const remise = remettreDans(o, double);
     // Vue des deux faces, elle aussi : l'autre y est déjà.
@@ -103,13 +103,26 @@ export function baiesQuiTiennent(
   });
 }
 
-/** Ce mur longe-t-il l'ouverture, juste derrière, sur toute sa largeur ? */
-function estSonDouble(o: WallSeg, w: WallSeg): boolean {
+/**
+ * Ce mur longe-t-il l'ouverture, juste derrière, sur toute sa largeur ? Pas si
+ * un petit mur relie les deux : c'est alors une gaine, et sa trappe n'a rien à
+ * faire dans la façade.
+ */
+function estSonDouble(o: WallSeg, w: WallSeg, avant: readonly WallSeg[]): boolean {
   if (w.type !== 'wall' || niveauDe(w) !== niveauDe(o)) return false;
   const l = segLength(o) * segLength(w);
   if (l < 1e-9) return false;
   const sinus = Math.abs((o.b.x - o.a.x) * (w.b.z - w.a.z) - (o.b.z - o.a.z) * (w.b.x - w.a.x)) / l;
-  return sinus < 0.1 && [o.a, o.b].every((p) => pointOnSeg(p, w.a, w.b).dist < DERRIERE);
+  if (sinus >= 0.1 || ![o.a, o.b].every((p) => pointOnSeg(p, w.a, w.b).dist < DERRIERE)) return false;
+  const n = niveauDe(o);
+  const hote = murDeLOuverture(o, avant.filter((m) => niveauDe(m) === n));
+  if (!hote) return true;
+  const touche = (p: Pt, m: WallSeg) => pointOnSeg(p, m.a, m.b).dist < 0.05;
+  return !avant.some(
+    (f) =>
+      f.type === 'wall' && f.id !== hote.id && f.id !== w.id && niveauDe(f) === n && segLength(f) < DERRIERE + 0.1 &&
+      ((touche(f.a, hote) && touche(f.b, w)) || (touche(f.b, hote) && touche(f.a, w))),
+  );
 }
 
 /** L'ouverture remise dans ce mur : au plus près d'où elle est, sans en dépasser. */

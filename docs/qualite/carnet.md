@@ -232,7 +232,8 @@ gauche, un appel reçu pendant un tracé.
 ## Stabilité (30/12)
 
 Le banc `hasarddesactions` tire des gestes au sort sur sept plans et vérifie tout après chacun ; `apreslegeste` garde les
-cas trouvés. Pour chasser : `HASARD_SUITES=80 HASARD_GRAINE=<n>` (une minute). Juge neuf : 5,5/10, six régressions, toutes corrigées et gardées dans `apreslegeste`. Retenir : un geste ne jette que les
+cas trouvés. Pour chasser : `HASARD_SUITES=80 HASARD_GRAINE=<n>` (une minute). Juge neuf : 5,5 puis 7/10 ; ses régressions sont corrigées et gardées dans `apreslegeste`. Retenir : ce qui tient à un mur ne
+se reporte que par `surLesMorceaux` (étages superposés !) ; un geste ne jette que les
 points d'annulation QU'IL a écrits ; à un coin, le voisin le plus d'équerre mène ; un plan de la bibliothèque se relit par
 `relireLePlan`, jamais par `migrateSave` nu. Reste, rare : « Recalculer » peut changer une surface après un mur ajouté en
 travers ; allonger un refend contre une cloison en biais (5° et plus) le laisse à son ancienne cote, la pièce est juste.

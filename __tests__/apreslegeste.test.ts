@@ -416,4 +416,54 @@ describe('ce que le juge de la stabilité a trouvé', () => {
     const p = place();
     expect([p.x.toFixed(2), p.z.toFixed(2), p.dedans]).toEqual(['8.00', '3.80', true]);
   });
+
+  it('tracer une pièce en bas ne fait pas descendre les prises de l’étage', () => {
+    maison(2);
+    const prise = (id: string, wallId: string) => ({ id, wallId, side: 1, along: 2, height: 0.25, kind: 'prise' });
+    const photo = { id: 'ph', wallId: 'he', along: 1, side: 1, height: 1.2, path: 'x.jpg' };
+    useScanStore.setState({ fixtures: [prise('bas', 'e'), prise('haut', 'he'), prise('haut2', 'hno')] as never, photos: [photo] as never });
+    st().poserLeTrace([{ x: 8, z: 0 }, { x: 11, z: 0 }, { x: 11, z: 3 }, { x: 8, z: 3 }], { ferme: true, accroche: true });
+    const etage = (wallId: string) => niveauDe(st().walls.find((w) => w.id === wallId)!);
+    expect(st().fixtures.map((f) => [f.id, etage(f.wallId)])).toEqual([['bas', 0], ['haut', 1], ['haut2', 1]]);
+    expect(st().photos.map((f) => etage(f.wallId))).toEqual([1]);
+  });
+
+  it.each([12, 16, 20, 30, 45])('pousser une cloison en biais de %i° ne penche pas la cloison droite d’à côté', (deg) => {
+    const d = 4 * Math.tan((deg * Math.PI) / 180);
+    poser(
+      [
+        mur('no', 0, 0, 4, 0), mur('ne', 4, 0, 9, 0), mur('e', 9, 0, 9, 8), mur('s', 9, 8, 4 + d, 8), mur('so', 4 + d, 8, 0, 8),
+        mur('o', 0, 8, 0, 4), mur('o2', 0, 4, 0, 0), mur('c1', 4, 0, 4, 4), mur('c2', 4, 4, 4 + d, 8), mur('ref', 0, 4, 4, 4),
+      ],
+      [porte('p', 4, 1, 4, 1.83)],
+      [
+        { id: 'A', name: 'A', wallIds: ['no', 'c1', 'ref', 'o2'], floor: null },
+        { id: 'B', name: 'B', wallIds: ['ref', 'c2', 'so', 'o'], floor: null },
+        { id: 'C', name: 'C', wallIds: ['ne', 'e', 's', 'c2', 'c1'], floor: null },
+      ],
+    );
+    st().moveWall('c2', 0.2, 0, false);
+    const c1 = st().walls.find((w) => w.id === 'c1')!;
+    expect(c1.b.x - c1.a.x).toBeCloseTo(0, 6);
+    expect(aire('A')?.area).toBeCloseTo(16, 2);
+    for (const id of ['A', 'B', 'C']) expect([id, aire(id)?.exact]).toEqual([id, true]);
+  });
+
+  it('retirer le devant d’une gaine ne pose pas sa trappe dans la façade', () => {
+    poser(
+      [mur('n', 0, 0, 8, 0), mur('g1', 2, 0, 2, 0.3), mur('devant', 2, 0.3, 3.5, 0.3), mur('g2', 3.5, 0.3, 3.5, 0)],
+      [porte('trappe', 2.4, 0.3, 3, 0.3)],
+      [],
+    );
+    st().removeWall('devant');
+    expect(st().openings).toEqual([]);
+  });
+
+  it('un bout de trait sur la cloison de deux pièces réunies ne les sépare pas', () => {
+    maison();
+    st().mergeRooms('room-1', 'room-2');
+    const murs = geometrie();
+    st().addWallBetween({ x: 5, z: 1 }, { x: 5, z: 1.6 });
+    expect(geometrie()).toBe(murs);
+  });
 });
