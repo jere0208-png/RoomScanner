@@ -27,6 +27,23 @@ export interface PlanRendu extends Cale {
   objects: ObjectData[];
 }
 
+/**
+ * CE QUE L'IPHONE AVAIT RENDU SOUS CHAQUE RETOUCHE, par identifiant au plan.
+ * Sans lui, le passage retenait la retouche comme si elle venait du relevé, et
+ * le passage SUIVANT la défaisait : la porte retirée revenait au troisième.
+ */
+export interface Bruts {
+  walls: Map<string, object>;
+  openings: Map<string, WallSeg>;
+  objects: Map<string, ObjectData>;
+}
+export const sansBruts = (): Bruts => ({ walls: new Map(), openings: new Map(), objects: new Map() });
+
+/** Ce que le passage a rendu : le plan, avec sous chaque retouche ce que l'iPhone en disait. */
+export function sousLesRetouches<T extends { id: string }>(plan: readonly T[], bruts: Map<string, T>): T[] {
+  return [...plan.filter((x) => !bruts.has(x.id)), ...bruts.values()];
+}
+
 const ORIGINE: Pt = { x: 0, z: 0 };
 export const versLePlan = (p: Pt, c: Cale): Pt => {
   const q = c.angle ? pivoterPoint(p, ORIGINE, c.angle) : p;
@@ -62,6 +79,7 @@ export function meublesRetouches(
   venus: readonly ObjectData[],
   cale: Cale,
   oublier: (p: Pt) => boolean = () => false,
+  bruts?: Bruts,
 ): { venus: ObjectData[]; gardes: ObjectData[] } {
   if (!rendu) return { venus: [...venus], gardes: [] };
   const ecartes = new Set<ObjectData>();
@@ -84,6 +102,10 @@ export function meublesRetouches(
         .filter((v) => !ecartes.has(v) && v.category === o.category && ecart(versLeBrut(place(v), cale), p) < MEME_MEUBLE)
         .sort((x, y) => ecart(versLeBrut(place(x), cale), p) - ecart(versLeBrut(place(y), cale), p))[0];
     if (lui) ecartes.add(lui);
+    const id = c?.id ?? lui?.id;
+    // Pas revu cette fois : ce qu'on en savait vaut encore, si l'étage n'a pas bougé.
+    const su = lui ?? (rendu.dx === cale.dx && rendu.dz === cale.dz && (rendu.angle ?? 0) === (cale.angle ?? 0) ? o : null);
+    if (id && su) bruts?.objects.set(id, { ...su, id });
   }
   return { venus: venus.filter((v) => !ecartes.has(v)), gardes };
 }
@@ -101,6 +123,7 @@ export function baiesRetouchees(
   murs: readonly WallSeg[],
   cale: Cale,
   oublier: (p: Pt) => boolean = () => false,
+  bruts?: Bruts,
 ): { baies: WallSeg[]; retouchees: Map<string, WallSeg> } {
   const retouchees = new Map<string, WallSeg>();
   if (!rendu) return { baies: [...venues], retouchees };
@@ -120,6 +143,7 @@ export function baiesRetouchees(
         .filter((v) => v.type === o.type && ecart(versLeBrut(milieu(v), cale), p) < MEME_BAIE)
         .sort((x, y) => ecart(versLeBrut(milieu(x), cale), p) - ecart(versLeBrut(milieu(y), cale), p))[0];
     if (!elle) continue;
+    bruts?.openings.set(elle.id, elle);
     if (!c) {
       remplacees.set(elle, null);
       continue;
@@ -168,7 +192,7 @@ export function memeBattant(o: WallSeg, avant: WallSeg, piecesAvant: readonly Ro
 const REGLAGES_DU_MUR = ['height', 'epaisseur', 'nature', 'natureDevinee', 'color'] as const;
 
 /** Les murs : hauteur, épaisseur, nature et teinte choisies passent au mur neuf de la même place. */
-export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, ici: readonly WallSeg[], venus: readonly W[], cale: Cale): W[] {
+export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, ici: readonly WallSeg[], venus: readonly W[], cale: Cale, bruts?: Bruts): W[] {
   if (!rendu) return [...venus];
   const regles = ici.flatMap((c) => {
     const o = rendu.walls.find((w) => w.id === c.id);
@@ -191,6 +215,7 @@ export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, i
     );
     if (!r) return w;
     const neuf = { ...w } as Record<string, unknown>;
+    bruts?.walls.set(w.id, Object.fromEntries(r.champs.map((k) => [k, neuf[k]])));
     for (const k of r.champs) {
       const v = (r.c as unknown as Record<string, unknown>)[k];
       if (v === undefined) delete neuf[k];

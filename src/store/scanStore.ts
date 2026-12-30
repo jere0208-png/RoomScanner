@@ -9,6 +9,9 @@ import {
   meublesRetouches,
   mursDeplaces,
   mursRetouches,
+  sansBruts,
+  sousLesRetouches,
+  type Bruts,
   pieceRescannee,
   versLeBrut as versLeBrutDe,
   versLePlan,
@@ -5281,7 +5284,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   };
 
   /** Retient ce que ce passage vient de rendre : tout écart, ensuite, est une retouche (voir `geometry/retouches`). */
-  const noterLeRendu = (r: ScanResult) => {
+  const noterLeRendu = (r: ScanResult, bruts: Bruts = sansBruts()) => {
     const { passagesNatifs: pn, walls, openings, objects } = get();
     if (!pn) return;
     set({
@@ -5292,10 +5295,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           dx: pn.dx,
           dz: pn.dz,
           angle: pn.angle,
-          walls: walls.filter((w) => niveauDe(w) === pn.niveau),
+          walls: walls.filter((w) => niveauDe(w) === pn.niveau).map((w) => ({ ...w, ...bruts.walls.get(w.id) })),
           // Ce qu'on a posé à la main n'est pas au relevé : il reste, quoi qu'il arrive.
-          openings: openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)),
-          objects: objects.filter((o) => duReleve(o.id)),
+          openings: sousLesRetouches(openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)), bruts.openings),
+          objects: sousLesRetouches(objects.filter((o) => duReleve(o.id)), bruts.objects),
         },
       },
     });
@@ -10433,6 +10436,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const rendu = cale?.rendu;
       const walls = devinerLesNatures(
         mursRetouches(
+      const bruts = sansBruts();
           rendu,
           jeu.walls,
           (tracesALaMain.length > 0
@@ -10442,6 +10446,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           repere,
         ),
       );
+          bruts,
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
@@ -10454,6 +10459,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         refait,
       );
       const milieu = (o: WallSeg) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
+        bruts,
       const baiesALaMain = jeu.openings.filter(
         (o) =>
           !duReleve(o.id) &&
@@ -10515,7 +10521,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls,
       ), walls), walls);
       // Le meuble retiré ne revient pas ; le déplacé, le teinté reste où il est.
-      const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait);
+      const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait, bruts);
       const meublesALaMain = [...tries.gardes, ...jeu.objects.filter((o) => !duReleve(o.id))].map((o) => ({
         ...o,
         roomId: idPiece(roomIndexAt({ x: o.transform[12], z: o.transform[14] }, contours)),
@@ -10634,7 +10640,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         dirty: true,
       });
-      noterLeRendu(r);
+      noterLeRendu(r, bruts);
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });
