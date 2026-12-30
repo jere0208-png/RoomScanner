@@ -115,8 +115,21 @@ enum Redressement {
     let H = CGFloat(CVPixelBufferGetHeight(image))
     // Core Image compte depuis le bas.
     let c = coins.deplaces { CGPoint(x: $0.x, y: H - $0.y) }
+    /*
+      LE MUR ENTIER, MÊME CE QUI SORT DU CADRE. Le filtre rogne son résultat à
+      ce que l'image montre ; étiré ensuite à la taille du mur, un pan coupé
+      par le bord décalait tout ce qu'il portait (266 pixels à l'essai). On lui
+      donne donc un fond neutre aussi grand que le mur.
+    */
+    let vue = CIImage(cvPixelBuffer: image)
+    let xs = c.tous.map { $0.x }
+    let ys = c.tous.map { $0.y }
+    guard let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max(),
+          max(x1 - x0, y1 - y0) < 12 * max(vue.extent.width, H) else { return nil }
+    let neutre = CIImage(color: CIColor(red: 0.86, green: 0.86, blue: 0.85))
     let filtre = CIFilter.perspectiveCorrection()
-    filtre.inputImage = CIImage(cvPixelBuffer: image)
+    filtre.inputImage = vue.composited(over: neutre.cropped(
+      to: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0).insetBy(dx: -4, dy: -4).integral.union(vue.extent)))
     filtre.topLeft = c.hautGauche
     filtre.topRight = c.hautDroite
     filtre.bottomLeft = c.basGauche
@@ -129,7 +142,7 @@ enum Redressement {
     let mis = redresse
       .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
       .transformed(by: CGAffineTransform(scaleX: largeur / e.width, y: hauteur / e.height))
-    let fond = CIImage(color: CIColor(red: 0.86, green: 0.86, blue: 0.85)).cropped(to: cadre)
+    let fond = neutre.cropped(to: cadre)
     // Le JPEG directement depuis l'image Core Image : sans passer par une
     // image bitmap puis une UIImage, deux copies de moins par photo.
     let espace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
