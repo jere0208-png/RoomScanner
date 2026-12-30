@@ -474,6 +474,14 @@ const auPluriel = (n: number, mot: string, pluriel = `${mot}s`) => `${n} ${n >= 
 export const MAX_CIRCUITS_PAR_DIFF = 8;
 
 /**
+ * LES CIRCUITS SOUS UN DIFFÉRENTIEL. Le contacteur du chauffe-eau et le
+ * télérupteur n'en sont pas : ils sont sur le circuit d'un disjoncteur déjà
+ * compté. Huit disjoncteurs et ces deux-là faisaient « 10 circuits ».
+ */
+const circuitsSous = (departs: DepartExistant[], id: string) =>
+  departs.filter((d) => d.sousDifferentiel === id && d.organe !== 'contacteur' && d.organe !== 'telerupteur');
+
+/**
  * LE DIFFÉRENTIEL QUI RECEVRAIT CET ORGANE, ET CE QU'IL PORTERAIT ALORS.
  *
  * Relevé du patron : « on n'empêche pas de mettre plus de huit disjoncteurs
@@ -498,7 +506,7 @@ export function chargeEnPosant(
   if (!diff || !protegeLesPersonnes(diff)) return null;
   return {
     differentiel: diff.id,
-    circuits: rattaches.filter((d) => d.sousDifferentiel === diff.id).length,
+    circuits: circuitsSous(rattaches, diff.id).length,
   };
 }
 
@@ -669,7 +677,7 @@ export function diagnosticExistant(
   }
 
   for (const d of trenteMA) {
-    const portes = departs.filter((x) => x.sousDifferentiel === d.id);
+    const portes = circuitsSous(departs, d.id);
     if (portes.length > MAX_CIRCUITS_PAR_DIFF) {
       dire({
         id: `charge-${d.id}`,

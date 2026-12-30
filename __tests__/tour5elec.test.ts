@@ -14,6 +14,7 @@ import { catalogItem } from '../src/geometry/catalogue';
 import { buyingList, pullSchedule } from '../src/geometry/conduits';
 import { rjOf, socketsOf } from '../src/geometry/electrical';
 import { appartementExemple } from '../src/data/exemple';
+import { chargeEnPosant, diagnosticExistant, type DepartExistant } from '../src/geometry/existant';
 import { circuitsDesAppareils } from '../src/geometry/fichePiece';
 import { filtrerAuNiveau, roomParts } from '../src/geometry/floorplan';
 import { constatsDuLogement, listeDuLogement, placerAuxNiveaux } from '../src/geometry/listedulogement';
@@ -481,5 +482,30 @@ describe('La prise commandée est un point lumineux', () => {
     const ig = st().addFixture('interGeneral', o, 2.6)!;
     useScanStore.setState({ fixtures: st().fixtures.map((f) => (f.id === com ? { ...f, commands: [ig] } : f)) });
     expect(de(com)[0].nature).toBe('prises');
+  });
+});
+
+describe('Au tableau existant, un contacteur ou un télérupteur n’est pas un circuit', () => {
+  const tableau = (n: number): DepartExistant[] => [
+    { id: 'ag', organe: 'agcp', calibre: 45 },
+    { id: 'id', organe: 'differentiel', calibre: 40, sensibilite: 30, typeDiff: 'A' },
+    ...Array.from({ length: n }, (_, k) => ({
+      id: `d${k}`, organe: 'disjoncteur' as const, calibre: 16, usage: `Prises ${k}`, sousDifferentiel: 'id',
+    })),
+    { id: 'ct', organe: 'contacteur', calibre: 25, usage: 'Chauffe-eau', sousDifferentiel: 'id' },
+    { id: 'tl', organe: 'telerupteur', calibre: 16, sousDifferentiel: 'id' },
+  ];
+  const charge = (n: number) => diagnosticExistant(tableau(n)).find((c) => c.id === 'charge-id')?.titre;
+
+  it('huit disjoncteurs et leurs auxiliaires : rien à redire ; neuf : neuf circuits', () => {
+    expect(charge(8)).toBeUndefined();
+    expect(charge(9)).toBe('9 circuits sous un même différentiel (huit au plus)');
+  });
+
+  it('poser un télérupteur au bout de huit circuits ne dit pas « neuf circuits »', () => {
+    const t = tableau(8).slice(0, -1);
+    const place = { rangees: 1, parRangee: 18 };
+    expect(chargeEnPosant(t, place, { organe: 'telerupteur', calibre: 16 })?.circuits).toBe(8);
+    expect(chargeEnPosant(t, place, { organe: 'disjoncteur', calibre: 16 })?.circuits).toBe(9);
   });
 });
