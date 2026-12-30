@@ -27,14 +27,14 @@ export function pluriel(n: number, mot: string, pluriels?: string): string {
  *
  * Chaque écran avait écrit le sien : la promenade se disait « Visiter » à
  * l'accueil et « Explorer » sur le plan, la réalité augmentée « Sur la table »
- * puis « Chez moi ». Qui a compris un écran devait réapprendre le suivant. Les
+ * puis « Chez moi » (deux noms que personne n'a compris). Qui a compris un écran devait réapprendre le suivant. Les
  * gestes qu'on rencontre à plusieurs endroits s'écrivent donc ici ; le banc
  * `memesmots` veille à ce que l'ancien mot ne revienne pas.
  */
 export const GESTES = {
   visiter: 'Visiter',
   exporter: 'Exporter',
-  surLaTable: 'Sur la table',
+  realiteAugmentee: 'Réalité augmentée',
   aide: 'Poser une question',
 } as const;
 

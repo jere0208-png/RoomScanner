@@ -90,3 +90,45 @@ describe('une ouverture sur le bout de mur touché', () => {
     expect(st().openings).toHaveLength(avant);
   });
 });
+
+describe('une pièce accolée puis retirée', () => {
+  /** Les murs, sans leur ordre ni leur sens : où ils passent, et qui ils bordent. */
+  const trace = () =>
+    st()
+      .walls.map((w) => {
+        const bouts = [w.a, w.b].map((q) => `${q.x.toFixed(3)},${q.z.toFixed(3)}`).sort().join(' ');
+        const pieces = st().rooms.filter((r) => r.wallIds?.includes(w.id)).map((r) => r.name).sort().join('+');
+        return `${w.id} ${bouts} ${pieces}`;
+      })
+      .sort();
+  const faces = () => {
+    const quads = wallQuads(st().walls);
+    return st().walls.map((w) => `${w.id} ${JSON.stringify(quads.get(w.id))}`).sort();
+  };
+  const aires = () => roomParts(st().walls, st().rooms).map((p) => `${p.roomId} ${p.surface?.area.toFixed(3)}`).sort();
+
+  it.each([
+    ['plus étroite', 1.0, 1.2],
+    ['plus large', 3.4, 3],
+    ['bien plus large que la façade', 5, 3],
+  ])('%s : chaque mur redevient ce qu’il était, contre chacun des murs', (_n, l, p) => {
+    const murs = st().walls.map((w) => w.id);
+    let essais = 0;
+    for (const mur of murs) {
+      st().ouvrirExemple();
+      const avant = { t: trace(), f: faces(), a: aires(), o: st().openings, x: st().fixtures };
+      const n = st().rooms.length;
+      const id = st().addRoomBox(l, p, 'Neuve', mur, { auNu: true });
+      if (!id || st().rooms.length !== n + 1) continue;
+      essais++;
+      st().removeRoom(id);
+      expect(aires()).toEqual(avant.a);
+      expect(trace()).toEqual(avant.t);
+      expect(faces()).toEqual(avant.f);
+      expect(st().fixtures.map((f) => [f.id, f.wallId])).toEqual(avant.x.map((f) => [f.id, f.wallId]));
+      expect(st().openings).toHaveLength(avant.o.length);
+    }
+    expect(essais).toBeGreaterThan(4);
+  });
+});
+

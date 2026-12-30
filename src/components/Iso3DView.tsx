@@ -36,6 +36,7 @@ import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
 import { facadesACoter } from '../geometry/cotes3d';
+import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
 import { rangerLesEtiquettes, type Etiquette3D } from '../ui/etiquettes3d';
 import { mettreAPlat } from '../ui/canevas';
@@ -1512,7 +1513,11 @@ export function Iso3DView({
   const { center, radius3d } = useMemo(() => sceneFraming(faces), [faces]);
   /** Le haut des murs : à la verticale, c'est lui qui est à l'échelle du plan (voir `avanceDeLaCible`). */
   /** Les façades à coter : elles ne dépendent pas de l'angle de vue. */
-  const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms), [keptWalls, scene.rooms]);
+  const mursDessines = useMemo(
+    () => facadesEpaisses(keptWalls, wallQuads(keptWalls), scene.rooms.map((r) => r.surface?.pts ?? [])),
+    [keptWalls, scene.rooms],
+  );
+  const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms, mursDessines), [keptWalls, scene.rooms, mursDessines]);
   const hautDesMurs = useMemo(
     () => scene.floorY + keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
     [keptWalls, scene.floorY],
@@ -2292,11 +2297,11 @@ export function Iso3DView({
       showMeasures && !interacting && !pov
         ? rangerLesCotes(
             facades,
-            pleinsDeLaMaison(keptWalls, scene.rooms.map((r) => r.surface?.pts ?? []), versLEcran),
+            pleinsDeLaMaison(keptWalls, mursDessines, scene.rooms.map((r) => r.surface?.pts ?? []), versLEcran),
             { x: st, z: ct },
             versLEcran,
             layout,
-            cp < 0.85,
+            cp >= 0.85,
           )
         : [];
     if (showSurfaces && !interacting) {

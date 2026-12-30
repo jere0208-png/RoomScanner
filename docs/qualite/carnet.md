@@ -219,7 +219,7 @@ Simplicité (scans `t2` et `l`) :
 ## La même langue partout (29/12/2026)
 
 Règles communes, tenues par les bancs `memesmots`, `memescroix`, `entetecommun` :
-- un geste, un nom (`GESTES`, `src/ui/mots.ts`) : Visiter, Exporter, Sur la table, Poser une question ; et une seule icône ;
+- un geste, un nom (`GESTES`, `src/ui/mots.ts`) : Visiter, Exporter, Réalité augmentée, Poser une question ; et une seule icône ;
 - une page prend `EnTetePage` (retour 40 points à 20 du bord, titre au centre). « Mes plans » garde son titre à gauche, le plan sa barre ;
 - tout ce qui s'ouvre par-dessus est une feuille (`SheetShell`), tableau existant compris ; seuls les deux
   catalogues sont des fenêtres. La sortie est `CroixFermer`, en haut à droite ;
@@ -323,3 +323,16 @@ une pièce accolée à une façade relevée ne la met plus de biais (`tenirLesFa
 bout de mur touché et reste seule choisie ; l'en-tête nomme la pièce isolée en 3D. Gardé par `cotesecran` et `compris3012`.
 Reste : « Cette pièce | Tout le logement » côte à côte dans Décorer ; « Porte » qui cache la fenêtre (voir le catalogue) ;
 mots de métier hors électricité (retour, allège, retombée) ; 1,41 m sur le plan contre 1,48 m dans la carte d'un bout de mur.
+
+Second contrôle de compréhension (refusé, 1 bloquant), corrigé le 30/12 : une pièce demandée depuis un BOUT de mur s'accole à son
+mur entier et sa carte remplace celle du bout ; une pièce accolée puis retirée rend le mur qu'elle avait coupé, d'un seul tenant
+(`recollerApresRetrait`, éprouvé contre chaque mur de l'exemple) ; « Caisson posé. » ; « Ajouter une pièce » a l'en-tête commun
+(son aide passait sous la croix) et une seule phrase.
+
+Demande du patron, 30/12 : « "sur la table" n'est pas compréhensible, enlève ce bouton […] place-le dans les "…" ». Fait : la pastille
+quitte l'écran 3D ; le menu « ⋯ » dit « Voir en réalité augmentée » (« La maquette chez vous, par la caméra. »), et le bilan du scan aussi.
+
+Quatrième contrôle design (refusé, 2 bloquants et 3 gênants), corrigé le 30/12 : les cotes de la maquette se mesurent sur les murs TELS QUE
+DESSINÉS (façades épaissies), pas sur l'épaisseur brute ; une étiquette de surface garde son centre dans sa pièce, préfère rester sur
+la maison, et tous les noms sans surface valent mieux qu'une pièce sans nom ; en 2D, un nom garde de l'air avec les meubles ; le bleu
+d'un bout de mur tombe pile sur le noir ; les rangées de « Décorer » vont jusqu'aux bords, la carte suivante dépasse toujours.

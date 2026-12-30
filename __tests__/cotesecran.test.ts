@@ -4,7 +4,8 @@
  * barrée par une autre cote, chiffre caché sous une étiquette de surface.
  */
 import { facadesACoter, type P3 } from '../src/geometry/cotes3d';
-import { detectRooms, roomParts, type WallSeg } from '../src/geometry/floorplan';
+import { detectRooms, roomParts, wallQuads, type WallSeg } from '../src/geometry/floorplan';
+import { facadesEpaisses } from '../src/geometry/poche';
 import { avanceDeLaCible, grandissement, reculDeLOeil } from '../src/geometry/maquette3d';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes, type CoteEcran } from '../src/ui/cotesEcran';
 import { rangerLesEtiquettes } from '../src/ui/etiquettes3d';
@@ -47,11 +48,12 @@ const VUES = [0, 12, 25, 40, 55, 65].flatMap((tilt) => [0, 30, 90, 145, 230, 315
 
 describe.each(Object.entries(PLANS))('les cotes de la maquette : %s', (_nom, murs) => {
   const pieces = roomParts(murs, detectRooms(murs).map((r, i) => ({ id: `r${i}`, wallIds: r.wallIds })));
-  const facades = facadesACoter(murs, pieces);
+  const dessines = facadesEpaisses(murs, wallQuads(murs), pieces.map((p) => p.surface!.pts));
+  const facades = facadesACoter(murs, pieces, dessines);
   const poser = (theta: number, tilt: number, w: number) => {
     const o = oeil(murs, theta, tilt, w);
-    const pleins = pleinsDeLaMaison(murs, pieces.map((p) => p.surface!.pts), o.project);
-    return { pleins, cotes: rangerLesCotes(facades, pleins, o.vers, o.project, { w, h: w + 300 }, tilt > 32) };
+    const pleins = pleinsDeLaMaison(murs, dessines, pieces.map((p) => p.surface!.pts), o.project);
+    return { pleins, cotes: rangerLesCotes(facades, pleins, o.vers, o.project, { w, h: w + 300 }, tilt <= 32) };
   };
   const dans = (x: number, y: number, c: { x: number; y: number }[]) => {
     let oui = false;
@@ -70,10 +72,26 @@ describe.each(Object.entries(PLANS))('les cotes de la maquette : %s', (_nom, mur
       const { pleins, cotes } = poser(theta, tilt, w);
       for (const k of cotes) {
         const sur = (t: number) => ({ x: k.a.x + (k.b.x - k.a.x) * t, y: k.a.y + (k.b.y - k.a.y) * t });
-        for (const p of [sur(0.13), sur(0.5), sur(0.87), milieu(k)]) {
+        // Quatre points d'air avec le mur TEL QU'IL EST DESSINÉ, de part et d'autre de la ligne.
+        const l = Math.hypot(k.b.x - k.a.x, k.b.y - k.a.y);
+        const loin = (t: number, s: number) => ({ x: sur(t).x - ((k.b.y - k.a.y) / l) * 3.9 * s, y: sur(t).y + ((k.b.x - k.a.x) / l) * 3.9 * s });
+        for (const p of [loin(0.5, 1), loin(0.5, -1), sur(0.25), sur(0.5), sur(0.75), milieu(k)]) {
           expect([tilt, theta, w, k.texte, pleins.some((v) => dans(p.x, p.y, v.pts))]).toEqual([tilt, theta, w, k.texte, false]);
         }
       }
+    }
+  });
+
+  it('vue du dessus, deux rangées qui se font face ont la même longueur', () => {
+    for (const w of [375, 430]) {
+      const { cotes } = poser(0, 0, w);
+      const etendue = (haut: boolean) => {
+        const l = cotes.filter((k) => Math.abs(k.a.y - k.b.y) < 1).sort((p, q) => p.a.y - q.a.y);
+        const y = l[haut ? 0 : l.length - 1].a.y;
+        const xs = l.filter((k) => Math.abs(k.a.y - y) < 1).flatMap((k) => [k.a.x, k.b.x]);
+        return [Math.min(...xs), Math.max(...xs)];
+      };
+      if (_nom === 'trois pièces') etendue(true).forEach((x, i) => expect(x).toBeCloseTo(etendue(false)[i], 0));
     }
   });
 

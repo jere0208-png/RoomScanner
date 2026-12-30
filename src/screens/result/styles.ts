@@ -1126,6 +1126,9 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   modalTitle: titreDeFenetre(c),
   // Le titre s'arrête avant la croix du coin : voir `CroixFermer`.
   titreSousCroix: { paddingRight: 48 },
+  enTeteAjout: { marginBottom: 14 },
+  // Au milieu du champ, pas à la hauteur d'un sous-titre.
+  uniteDeChamp: { marginTop: 0, marginBottom: 0 },
   elecWrap: { width: '100%' },
   // L'établi est une PAGE : il prend tout, et range lui-même ses étages.
   elecWrapPlein: { flex: 1, width: '100%' },

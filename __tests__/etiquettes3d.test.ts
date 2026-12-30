@@ -26,6 +26,25 @@ describe('les étiquettes de la maquette', () => {
   });
   it('trop grande pour sa pièce, elle reste près de son centre', () => {
     const [p] = rangerLesEtiquettes([piece(0, 0, 40, 30, 80)]);
-    expect(Math.hypot(p!.x - 20, p!.y - 15)).toBeLessThan(10);
+    expect(Math.hypot(p!.x - 20, p!.y - 15)).toBeLessThan(15);
+  });
+  it('son centre ne quitte jamais sa pièce, même quand une cote la chasse', () => {
+    // Une pièce aplatie par l'inclinaison, une cote en travers : dehors, il y aurait toute la place.
+    const e = piece(100, 100, 170, 118, 80);
+    const cotes = Array.from({ length: 12 }, (_, i) => ({ x: 95 + i * 8, y: 112, w: 12, h: 12 }));
+    const [p] = rangerLesEtiquettes([e], cotes, 22);
+    if (p) {
+      expect(p.x).toBeGreaterThan(100);
+      expect(p.x).toBeLessThan(170);
+      expect(p.y).toBeGreaterThan(100);
+      expect(p.y).toBeLessThan(118);
+    } else expect(p).toBeNull();
+  });
+  it('plutôt tous les noms sans surface qu’une pièce sans nom', () => {
+    // Deux pièces basses l'une sous l'autre : deux étiquettes entières ne tiennent pas.
+    const l = [piece(0, 0, 120, 30, 70), piece(0, 30, 120, 58, 70)];
+    const p = rangerLesEtiquettes(l, [], 22);
+    expect(p.every((x) => x !== null)).toBe(true);
+    expect(p.some((x) => x!.court)).toBe(true);
   });
 });

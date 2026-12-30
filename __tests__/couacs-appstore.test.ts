@@ -105,10 +105,11 @@ describe('les textes', () => {
     expect(fiche).toContain('le scan nécessite un iPhone équipé du LiDAR');
   });
 
-  it('la pastille de réalité augmentée dit « Sur la table », plus « RA »', () => {
+  it('la réalité augmentée est dans le menu, en toutes lettres : plus de pastille', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).not.toContain('>RA</Text>');
-    expect(ecran).toContain('mot={GESTES.surLaTable}');
+    expect(ecran).not.toContain('surLaTable');
+    expect(ecran).toContain("label: 'Voir en réalité augmentée'");
   });
 
   it('le modèle de départ n’est plus une dépendance', () => {
