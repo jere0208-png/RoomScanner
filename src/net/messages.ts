@@ -32,6 +32,8 @@ export interface Message {
   date: number;
   titre: string;
   texte: string;
+  /** Ce que la liste montre à la place du début du texte, qui s'y couperait. */
+  resume?: string;
   genre: GenreMessage;
   /** Le bouton au pied du message : un écran de l'app, ou une adresse web. */
   action?: { libelle: string; ecran?: EcranMessage; url?: string };
