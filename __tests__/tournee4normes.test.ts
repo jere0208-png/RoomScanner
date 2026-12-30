@@ -166,7 +166,7 @@ describe('le plan 2D', () => {
     // Les tapis d'abord — et les caissons sous plafond en dernier.
     expect(plan).toMatch(/const rangDuDessin = \(o: \{ category\?: string \}\) => \(o\.category === 'tapis' \? 0 : estUnCaisson\(o\) \? 2 : 1\);/);
     expect(plan).toContain('.sort((a, b) => rangDuDessin(a) - rangDuDessin(b))');
-    expect(plan).toContain('o.teinte ?? c.blueSoft');
+    expect(plan).toContain('o.teinte ?? c.surface');
   });
 });
 

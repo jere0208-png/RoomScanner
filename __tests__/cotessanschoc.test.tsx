@@ -174,6 +174,8 @@ interface Bte {
 const boites = (t: TestRenderer.ReactTestRenderer): Bte[] =>
   t.root
     .findAllByType(SvgText)
+    // Le liseré d'un nom est sous le nom lui-même : un seul mot à l'œil.
+    .filter((n) => n.props.testID !== 'halo-nom')
     .map((n) => {
       const txt = Array.isArray(n.props.children)
         ? n.props.children.join('')

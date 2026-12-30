@@ -38,7 +38,7 @@ afterEach(() => {
   arbre = null;
 });
 
-function plan(walls: WallSeg[], openings: WallSeg[], rooms: { id: string; name: string; wallIds: string[] }[], w: number, h: number, zoom = 1) {
+function plan(walls: WallSeg[], openings: WallSeg[], rooms: { id: string; name: string; wallIds: string[] }[], w: number, h: number, zoom = 1, edition = false) {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
     useScanStore.setState({
@@ -53,7 +53,7 @@ function plan(walls: WallSeg[], openings: WallSeg[], rooms: { id: string; name: 
       showSurfaces: true,
     });
     t = TestRenderer.create(
-      <FloorplanEditor showMeasures editable={false} selectedWallId={null} onSelectWall={() => {}} vueInitiale={{ zoom, ox: 0, oy: 0, rot: 0 }} />,
+      <FloorplanEditor showMeasures editable={edition} selectedWallId={null} onSelectWall={() => {}} vueInitiale={{ zoom, ox: 0, oy: 0, rot: 0 }} />,
     );
   });
   act(() => {
@@ -139,8 +139,8 @@ it('refend entre deux pièces dessinées : l’écran écrit la face de la pièc
   const cB = longueurCotee(W, W[0], [parts[1]]);
   expect(cA).toBeCloseTo(2.93, 6);
   expect(cB).toBeCloseTo(2.7, 6);
-  // Petite échelle : seules les cotes globales s'écrivent.
-  const t = plan(W, [], R, 400, 300);
+  // Petite échelle : seules les cotes globales s'écrivent, refends compris en édition.
+  const t = plan(W, [], R, 400, 300, 1, true);
   const ecran = textes(t);
   const coteR = ecran.filter((x) => x.txt === '2,93 m' || x.txt === '2,70 m');
   // Le refend est à x ≈ milieu de l'écran ; sa cote est celle qui en est la

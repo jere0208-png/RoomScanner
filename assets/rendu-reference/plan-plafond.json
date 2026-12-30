@@ -296,6 +296,60 @@
                "children": null
               }
              ]
+            },
+            {
+             "type": "RNSVGPattern",
+             "props": {
+              "x": 3.859,
+              "y": 0,
+              "width": 11,
+              "height": 11,
+              "name": "lamesDuSol",
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               3.859,
+               0
+              ],
+              "patternTransform": [
+               1,
+               0,
+               0,
+               1,
+               3.859,
+               0
+              ],
+              "patternUnits": 1,
+              "patternContentUnits": 1
+             },
+             "children": [
+              {
+               "type": "RNSVGLine",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "stroke": {
+                 "type": 0,
+                 "payload": 4278914322
+                },
+                "strokeWidth": 0.6,
+                "propList": [
+                 "stroke",
+                 "strokeWidth"
+                ],
+                "opacity": 0.09,
+                "x1": 0.5,
+                "y1": 0,
+                "x2": 0.5,
+                "y2": 11
+               },
+               "children": null
+              }
+             ]
             }
            ]
           },

@@ -315,7 +315,7 @@ describe('glisser un meuble', () => {
     const m = doigt();
     let rouge = false;
     const aplat = () =>
-      tree.root.findAll((n) => n.props?.testID === `meuble-${id}`)[0].findAll((n) => n.props?.rx === 3)[0];
+      tree.root.findAll((n) => n.props?.testID === `meuble-${id}`)[0].findAll((n) => n.props?.rx === 1.5)[0];
     act(() => {
       h.onStartShouldSetResponder(m.poser(x, y));
       h.onResponderGrant(m.poser(x, y));

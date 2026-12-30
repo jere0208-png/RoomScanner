@@ -585,9 +585,8 @@ export function furnitureStrokes(
       LA TABLE : le plateau, et son piqué central pour les rondes.
     */
     case 'table':
-      return Math.abs(w - d) < 0.12
-        ? [cercle(0, 0, 0.92, 16)]
-        : [rect(-0.9, -0.9, 0.9, 0.9)];
+      // Au bord de son emprise : en retrait, le plateau doublait le contour du meuble.
+      return Math.abs(w - d) < 0.12 ? [cercle(0, 0, 1, 24)] : [rect(-1, -1, 1, 1)];
 
     case 'chair':
       // Assise et dossier : le dossier du côté du dos.
@@ -659,8 +658,11 @@ export function furnitureStrokes(
       return [
         // Réservoir, contre le mur.
         rect(-0.8, -1, 0.8, -0.55),
-        // Cuvette.
-        cercle(0, 0.2, 0.62),
+        // Cuvette : un ovale qui touche son réservoir, jusqu'au bord de l'emprise.
+        Array.from({ length: 21 }, (_, i) => {
+          const a = (i / 20) * Math.PI * 2;
+          return { x: hw * 0.74 * Math.cos(a), y: hd * (0.22 + 0.77 * Math.sin(a)) };
+        }),
       ];
 
     /*
@@ -672,4 +674,56 @@ export function furnitureStrokes(
     default:
       return [];
   }
+}
+
+/**
+ * LE SYMBOLE PLEIN D'UN MEUBLE, partagé par l'écran et le dossier.
+ *
+ * `corps` : son emprise se trace (un plan de travail, un lit). Une chaise, une
+ * table ronde, un WC, une plante ONT leur forme : cernés en plus de leur
+ * rectangle, ils se lisaient comme une boîte dans une boîte. Les tracés fermés
+ * se remplissent, les autres restent des traits.
+ */
+export function symboleDuMeuble(
+  category: string,
+  w: number,
+  d: number,
+  meridienne?: 'gauche' | 'droite' | null,
+): { corps: boolean; traits: { x: number; y: number }[][] } {
+  const c = category.toLowerCase();
+  const m = Math.min(w, d) / 2;
+  const rond = (r: number, n = 24) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      return { x: m * r * Math.cos(a), y: m * r * Math.sin(a) };
+    });
+  if (c === 'plante') {
+    // Le feuillage vu de dessus : huit feuilles autour du pot.
+    const feuilles = Array.from({ length: 65 }, (_, i) => {
+      const a = (i / 64) * Math.PI * 2;
+      const r = m * (0.72 + 0.28 * Math.abs(Math.cos(4 * a)));
+      return { x: r * Math.cos(a), y: r * Math.sin(a) };
+    });
+    feuilles[64] = feuilles[0];
+    return { corps: false, traits: [feuilles, rond(0.3, 16)] };
+  }
+  if (c === 'pouf' || c === 'vase' || c === 'poele') return { corps: false, traits: [rond(1), rond(0.55)] };
+  if (c === 'lampe') {
+    const t = m * 0.45;
+    return {
+      corps: false,
+      traits: [rond(1), [{ x: -t, y: 0 }, { x: t, y: 0 }], [{ x: 0, y: -t }, { x: 0, y: t }]],
+    };
+  }
+  const kind = furnKind(category);
+  return {
+    corps: kind !== 'table' && kind !== 'chair' && kind !== 'toilet' && kind !== 'tv',
+    traits: furnitureStrokes(kind, w, d, meridienne),
+  };
+}
+
+/** Un tracé qui revient à son départ se remplit. */
+export function traceFerme(t: readonly { x: number; y: number }[]): boolean {
+  const z = t[t.length - 1];
+  return t.length > 3 && Math.abs(t[0].x - z.x) < 1e-3 && Math.abs(t[0].y - z.y) < 1e-3;
 }

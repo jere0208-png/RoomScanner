@@ -199,32 +199,21 @@ describe('les conventions du dessin de plan', () => {
   });
 
   /**
-   * LE CARTOUCHE LAISSE VOIR, SANS SE FAIRE TRAVERSER.
-   *
-   * Il a été translucide à 55 % (les meubles le traversaient), puis
-   * OPAQUE. Le patron a retranché : depuis que le cartouche ESQUIVE les
-   * meubles ET les appareils du plafond, la transparence ne coûte plus la
-   * lisibilité — un fond à 85 % couvre ce qu'il annote et laisse deviner
-   * ce qui passe dessous. Ni vitre, ni dalle.
+   * LE NOM SE POSE À MÊME LE SOL — image de référence du patron (30/12/2026).
+   * Le cartouche a été opaque, puis translucide ; il n'a plus ni fond ni cadre.
+   * Un liseré de la teinte du sol, sous chaque ligne, garde le texte lisible.
    */
-  it('donne au cartouche un fond translucide mais couvrant', () => {
-    // Le plan d'architecte : sans la couche électrique.
+  it('écrit le nom des pièces sans cadre, détaché par un liseré', () => {
     const tree = rendu(false, undefined, false, false);
-    const cartouches = tous(tree, 'Rect').filter((n) => n.props.rx === 5);
-    expect(cartouches.length).toBeGreaterThan(0);
-    for (const r of cartouches) {
-      const op = Number(r.props.fillOpacity ?? 1);
-      /*
-        Il a été opaque, puis à 85 %, et il descend à 70 — relevé du
-        patron : « le bloc qui affiche la surface avec le nom de pièce est
-        trop gros et devrait avoir une opacité du fond ». Il vit au milieu
-        du sol, là où l'on pose les meubles : ce qui passe dessous doit se
-        deviner. En dessous de 60, en revanche, le nom ne se lirait plus
-        sur un sol teinté — ce n'est pas une vitre.
-      */
-      expect(op).toBeGreaterThanOrEqual(0.6);
-      expect(op).toBeLessThanOrEqual(0.8);
+    const boites = tous(tree, 'Rect').filter((n) => n.props.rx === 5);
+    expect(boites.length).toBeGreaterThan(0);
+    for (const r of boites) {
+      expect(Number(r.props.fillOpacity)).toBe(0);
+      expect(r.props.stroke).toBe('none');
     }
+    const halos = tree.root.findAll((n) => n.props?.testID === 'halo-nom' && typeof n.props.strokeWidth === 'number');
+    expect(halos.length).toBeGreaterThan(0);
+    for (const h of halos) expect(h.props.stroke).toEqual(h.props.fill);
   });
 
   /*
