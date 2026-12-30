@@ -52,7 +52,7 @@ const MOUILLE = /bathtub|shower/i;
  * l'app doit le dire plutôt que de rassurer à tort.
  */
 export function wetZones(
-  objects: {
+  objects: readonly {
     category?: string;
     width: number;
     depth: number;

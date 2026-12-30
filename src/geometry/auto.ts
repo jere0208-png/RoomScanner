@@ -24,17 +24,27 @@
  *      et se tait pour dire que tout était déjà conforme.
  */
 import { pointInPolygon } from './appearance';
-import { COMMANDES_MURALES, FIXTURES, socketsOf, type Fixture, type FixtureKind } from './electrical';
+import {
+  COMMANDES_MURALES,
+  FIXTURES,
+  facePoint,
+  faceX,
+  socketsOf,
+  wallFace,
+  type Fixture,
+  type FixtureKind,
+} from './electrical';
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
 import { pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
-import { volumeAt, volumeVerdict, wetZones } from './volumes';
+import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
 import { CEILINGS } from './ceiling';
 import {
   constatsDePose,
   equipeeEnCuisine,
   estCuisine,
+  estSpecialise,
   exigencesDeLaPiece,
   fixturePlacement,
   roomUse,
@@ -349,6 +359,26 @@ function auDroitDesPlans(places: MurLibre[], plans: Map<string, Worktop[]>): Mur
   return out;
 }
 
+/**
+ * TROP PRÈS DE LA DOUCHE OU DE LA BAIGNOIRE pour cet appareil : toute pose
+ * automatique passe par ici, sinon le contrôle la déclare « interdite » aussitôt.
+ * Jugé au nu du mur, comme lui, et à deux centimètres près : une prise pile sur
+ * la limite, admise ici, était refusée là.
+ */
+export function interditParLEau(
+  kind: FixtureKind,
+  place: { wall: WallSeg; along: number; side: 1 | -1 },
+  height: number,
+  zones: WetZone[],
+): boolean {
+  if (zones.length === 0) return false;
+  const face = wallFace(place.wall, undefined, place.side);
+  return [-0.02, 0, 0.02].some((jeu) => {
+    const v = volumeAt(facePoint(face, faceX(face, place.along) + jeu, 0.05), height, zones);
+    return v !== null && !volumeVerdict(kind, v).allowed;
+  });
+}
+
 /** L'emprise d'un meuble le long d'un mur : abscisses depuis `a`, et sa distance. */
 function emprise(
   o: { width: number; depth: number; transform: number[] },
@@ -435,19 +465,11 @@ export function poserAuxNormes(input: {
       l'appareil est interdit se refuse, et l'on prend la suivante.
     */
     const zones = wetZones(objets as never, sol);
-    const permis = (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) => {
-      if (zones.length === 0) return true;
-      const L = segLength(wall) || 1;
-      const u = { x: (wall.b.x - wall.a.x) / L, z: (wall.b.z - wall.a.z) / L };
-      const nrm = perpOf(u);
-      const p = {
-        x: wall.a.x + u.x * along + nrm.x * side * 0.05,
-        z: wall.a.z + u.z * along + nrm.z * side * 0.05,
-      };
-      const v = volumeAt(p, height, zones);
-      return v === null || volumeVerdict(kind, v).allowed;
-    };
+    const permis = (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) =>
+      !interditParLEau(kind, { wall, along, side }, height, zones);
     const pose: string[] = [];
+    /** Les plans de travail de chaque mur, en cuisine. */
+    const plans = new Map<string, Worktop[]>();
 
     /** Pose `n` appareils d'une nature, et dit combien ont trouvé leur place. */
     const poser = (kind: FixtureKind, n: number, height: number, places = placesPour(height), serie = false) => {
@@ -457,6 +479,10 @@ export function poserAuxNormes(input: {
         const place = file ? file.shift() : prendre(places);
         if (!place) break;
         if (!permis(kind, place.wall, place.along, place.side, height)) continue;
+        // Ni en plinthe au droit d'un plan de travail, même à 70 cm du mur : le
+        // contrôle la juge « trop bas » (il regarde plus loin que le mobilier
+        // plaqué écarté plus haut, voir `worktopsOnWall`).
+        if (height < 0.8 && plans.get(place.wall.id)?.some((w) => place.along > w.from - 0.1 && place.along < w.to + 0.1)) continue;
         // Jamais sur un mur plus bas que la pose (revue « Nadia » : la jambette).
         if (place.wall.height < height + 0.1) continue;
         i++;
@@ -477,7 +503,6 @@ export function poserAuxNormes(input: {
     const cuisine = estCuisine(room.name, room.kind, !!room.equipeeCuisine || equipeeEnCuisine(room.outline, objets));
     // Les mêmes exigences que le contrôle : un séjour-cuisine compte ses six socles.
     const besoin = exigencesDeLaPiece(use, room.area, use !== 'cuisine' && cuisine);
-    const plans = new Map<string, Worktop[]>();
     if (cuisine) {
       for (const w of murs) {
         const p = plansDuMur(w, room.interieur, objets, true, sol);
@@ -778,8 +803,15 @@ export function corrigerConstat(
   const kindAppareil = fix.kind === 'prise20' || fix.kind === 'prise32' ? fix.kind : null;
   const appareil = fix.type === 'poser' && kindAppareil !== null;
   if (appareil && kindAppareil) {
-    const derriere = derriereUnAppareil(kindAppareil, fix.height, roomId, ctx);
+    const { pose: derriere, auBordDeLEau } = derriereUnAppareil(kindAppareil, fix.height, roomId, ctx);
     if (derriere) return { fixtures: [derriere], ceiling: [] };
+    /*
+      LA MACHINE COLLÉE À LA DOUCHE GARDE SON CONSTAT : une 20 A sans nom,
+      posée ailleurs à sa place, le faisait taire alors que le lave-linge
+      n'avait toujours rien pour se brancher.
+    */
+    const attend = kindAppareil === 'prise32' ? 3 : ctx.fixtures.filter(estSpecialise).length + auBordDeLEau;
+    if (auBordDeLEau > 0 && attend >= 3) return null;
   }
 
   // Poser au mur : les pièces candidates, la visée d'abord, puis toutes —
@@ -791,7 +823,12 @@ export function corrigerConstat(
   const candidates = roomId
     ? ctx.rooms.filter((r) => r.id === roomId)
     : [...ctx.rooms]
-        .filter((r) => roomUse(r.name, r.kind) !== 'exterieur')
+        .filter((r) => {
+          const use = roomUse(r.name, r.kind);
+          // Le tableau ne va jamais dans une pièce d'eau, même s'il n'y a
+          // qu'elle : le contrôle le déclarait interdit aussitôt posé.
+          return use !== 'exterieur' && !(fix.kind === 'tableau' && (use === 'sdb' || use === 'wc'));
+        })
         .sort((a, b) => {
           const rang = (r: RoomInput) => {
             const use = roomUse(r.name, r.kind);
@@ -853,23 +890,13 @@ export function corrigerConstat(
     // Une commande se pose à l'entrée, côté poignée (voir `aCoteDeLaPorte`).
     if (commande) {
       const pres = aCoteDeLaPorte(room, ctx.openings, ctx.walls, ctx.rooms, places);
-      if (pres && pres.wall.height >= hauteur + 0.1) place = pres;
+      if (pres && pres.wall.height >= hauteur + 0.1 && !interditParLEau(fix.kind, pres, hauteur, zones)) place = pres;
     }
     for (let essai = 0; essai < 24 && !place; essai++) {
       const p = prendre(places);
       if (!p) break;
       if (p.wall.height < hauteur + 0.1) continue;
-      if (zones.length > 0) {
-        const L = segLength(p.wall) || 1;
-        const u = { x: (p.wall.b.x - p.wall.a.x) / L, z: (p.wall.b.z - p.wall.a.z) / L };
-        const nrm = perpOf(u);
-        const pt = {
-          x: p.wall.a.x + u.x * p.along + nrm.x * p.side * 0.05,
-          z: p.wall.a.z + u.z * p.along + nrm.z * p.side * 0.05,
-        };
-        const v = volumeAt(pt, hauteur, zones);
-        if (v !== null && !volumeVerdict(fix.kind, v).allowed) continue;
-      }
+      if (interditParLEau(fix.kind, p, hauteur, zones)) continue;
       place = p;
       break;
     }
@@ -904,7 +931,7 @@ export function corrigerConstat(
 }
 
 /** Le sigle de l'appareil relevé, écrit dans le rond du symbole. */
-function sigleDe(categorie: string): string | undefined {
+export function sigleDe(categorie: string): string | undefined {
   if (/dishwasher/i.test(categorie)) return 'LV';
   if (/dryer/i.test(categorie)) return 'SL';
   if (/washer/i.test(categorie)) return 'LL';
@@ -919,8 +946,12 @@ const APPAREILS: Record<'prise20' | 'prise32', RegExp> = {
   prise32: /stove|cooktop/i,
 };
 
-/** Où se décaler derrière l'appareil quand son milieu est pris : une main de côté, encore dans son emprise. */
-const DECALAGES = [0, 0.2, -0.2];
+/**
+ * Où se décaler derrière l'appareil quand son milieu est pris : une main de
+ * côté, puis jusqu'à son flanc — à vingt centimètres, le lave-linge voisin
+ * d'une douche était encore dans ses volumes.
+ */
+export const DECALAGES = [0, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4];
 
 /**
  * À QUELLE HAUTEUR POSER LA PRISE DE CET APPAREIL. Ce qui se glisse sous un
@@ -943,19 +974,23 @@ export function hauteurDerriere(
  * Derrière quel appareil, encore sans sa prise, poser celle-ci : le mur de
  * sa pièce le plus proche de lui, au droit de son milieu — ou juste à côté,
  * ou sur le mur suivant, quand la place est prise par une baie ou un
- * appareil. `null` : aucun appareil relevé ne l'attend, ou n'a de place.
+ * appareil. `pose` nulle : aucun appareil relevé ne l'attend, ou n'a de
+ * place ; `auBordDeLEau` compte ceux que seule la douche ou la baignoire prive
+ * de leur prise.
  */
 function derriereUnAppareil(
   kind: 'prise20' | 'prise32',
   hauteurVoulue: number | undefined,
   roomId: string | undefined,
   ctx: ContexteCorrection,
-): Fixture | null {
+): { pose: Fixture | null; auBordDeLEau: number } {
+  let auBordDeLEau = 0;
   const pieces = roomId ? [...ctx.rooms.filter((r) => r.id === roomId), ...ctx.rooms.filter((r) => r.id !== roomId)] : ctx.rooms;
   const sol = solDesMurs(ctx.walls);
   for (const room of pieces) {
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id));
     if (murs.length === 0) continue;
+    const zones = wetZones(ctx.objects.filter((o) => !o.roomId || o.roomId === room.id) as never, sol);
     for (const o of ctx.objects) {
       if (o.roomId !== room.id || !APPAREILS[kind].test(o.category ?? '') || estMicroOndes(o)) continue;
       const c = { x: o.transform[12], z: o.transform[14] };
@@ -976,6 +1011,7 @@ function derriereUnAppareil(
           proches.some((m) => m.wall.id === f.wallId && Math.abs(f.along - auMur(m, 0)) < 0.6),
       );
       if (servi) continue;
+      let mouille = false;
       for (const m of proches) {
         const u = { x: (m.wall.b.x - m.wall.a.x) / m.L, z: (m.wall.b.z - m.wall.a.z) / m.L };
         const nrm = perpOf(u);
@@ -995,12 +1031,17 @@ function derriereUnAppareil(
           // La baie et le coffre du volet, jugés par le contrôle lui-même :
           // sans pièce donnée, il ne dit que ce qui tombe dans le vide.
           if (constatsDePose([m.wall], ctx.openings, [], [pose]).length > 0) continue;
-          return { ...pose, id: ctx.id(kind) };
+          if (interditParLEau(kind, { wall: m.wall, along, side }, height, zones)) {
+            mouille = true;
+            continue;
+          }
+          return { pose: { ...pose, id: ctx.id(kind) }, auBordDeLEau };
         }
       }
+      if (mouille) auBordDeLEau += 1;
     }
   }
-  return null;
+  return { pose: null, auBordDeLEau };
 }
 
 /**

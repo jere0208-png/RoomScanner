@@ -1,0 +1,293 @@
+/**
+ * TOUR 5, ÉLECTRICITÉ — ce que « Normes auto », la fiche de la pièce et le
+ * contrôle se disaient de contradictoire, relevé sur de vrais petits plans
+ * (studio, cuisine ouverte, maison à étage) montés comme à l'écran.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
+import { catalogItem } from '../src/geometry/catalogue';
+import { socketsOf } from '../src/geometry/electrical';
+import { appartementExemple } from '../src/data/exemple';
+import { circuitsDesAppareils } from '../src/geometry/fichePiece';
+import { filtrerAuNiveau, roomParts } from '../src/geometry/floorplan';
+import { constatsDuLogement, listeDuLogement, placerAuxNiveaux } from '../src/geometry/listedulogement';
+import {
+  checkElectrical,
+  exigencesDeLaPiece,
+  fixturePlacement,
+  logementEntier,
+  plansDeTravailParMur,
+  roomInputsOf,
+  wallToRooms,
+} from '../src/geometry/nfc15100';
+import { ancrerElec } from '../src/geometry/viseur';
+import { useScanStore } from '../src/store/scanStore';
+
+const st = () => useScanStore.getState();
+/** Un plan vierge, comme après « Dessiner ». */
+const neuf = () => {
+  st().reset();
+  st().commencerAuClavier();
+};
+const piece = (nom: string, x0: number, z0: number, x1: number, z1: number) =>
+  st().addRoomRect({ x: x0, z: z0 }, { x: x1, z: z1 }, nom)!;
+const meuble = (cle: string, x: number, z: number) => st().addObject(catalogItem(cle)!, x, z);
+/** Le mur d'une pièce du côté demandé. */
+const mur = (roomId: string, cote: 'n' | 's' | 'o' | 'e') => {
+  const p = roomParts(st().walls, st().rooms).find((q) => q.roomId === roomId)!;
+  const vers = { n: [0, -1], s: [0, 1], o: [-1, 0], e: [1, 0] }[cote];
+  const rang = (w: { a: { x: number; z: number }; b: { x: number; z: number } }) =>
+    (w.a.x + w.b.x) * vers[0] + (w.a.z + w.b.z) * vers[1];
+  return [...p.walls].sort((a, b) => rang(b) - rang(a))[0];
+};
+const circuits = () => {
+  const s = st();
+  return listeDuLogement(s.walls, s.rooms, s.fixtures, s.ceiling, s.openings, s.objects).liste.circuits;
+};
+const porte = (roomId: string, cote: 'n' | 's' | 'o' | 'e') => st().addOpening(mur(roomId, cote).id, 'door');
+
+let rang = 0;
+const id = (prefixe: string) => `${prefixe}-auto-${++rang}`;
+/** L'appui sur « Normes auto » au niveau affiché, tel que l'écran le fait (`poserNormes`). */
+const normesAuto = (niveau = 0) => {
+  const s = st();
+  const x = filtrerAuNiveau(
+    { walls: s.walls, openings: s.openings, rooms: s.rooms, fixtures: s.fixtures, photos: [], objects: s.objects, ceiling: s.ceiling },
+    niveau,
+  );
+  const parts = roomParts(x.walls, x.rooms);
+  const entrees = roomInputsOf(x.rooms.map((r) => ({ ...r, name: r.name ?? '' })), parts);
+  const rooms = entrees.map((r) => ({ ...r, interieur: parts.find((p) => p.roomId === r.id)!.labelAt }));
+  const plan = { rooms, walls: x.walls, openings: x.openings, objects: x.objects, id };
+  const pose = poserAuxNormes({
+    ...plan,
+    fixtures: x.fixtures,
+    ceiling: x.ceiling,
+    placement: fixturePlacement(x.fixtures, x.walls, entrees),
+  });
+  const plansDeTravail = plansDeTravailParMur(x.walls, x.rooms, x.objects);
+  const suite = completerAuxNormes(
+    { ...plan, fixtures: [...x.fixtures, ...pose.fixtures], ceiling: [...x.ceiling, ...pose.ceiling] },
+    (fx, cl) =>
+      checkElectrical(
+        entrees,
+        fx,
+        wallToRooms(entrees),
+        fixturePlacement(fx, x.walls, entrees),
+        undefined,
+        plansDeTravail,
+        cl,
+        { walls: x.walls, openings: x.openings },
+        logementEntier(
+          s.rooms,
+          [...s.fixtures.filter((f) => !fx.some((y) => y.id === f.id)), ...fx],
+          [...s.ceiling.filter((c) => !cl.some((y) => y.id === c.id)), ...cl],
+        ),
+      ),
+  );
+  st().poserDAuto(
+    [...pose.fixtures, ...suite.fixtures],
+    [...pose.ceiling, ...suite.ceiling],
+    [...pose.liens, ...suite.liens],
+  );
+  return pose.fixtures.length + suite.fixtures.length + pose.ceiling.length + suite.ceiling.length;
+};
+const constats = () => constatsDuLogement(st());
+const alertes = () => constats().filter((i) => i.severity === 'alerte').map((i) => i.message);
+/** Ce que porte chaque pièce : son nom, puis combien de chaque appareil. */
+const enPlace = () => {
+  const s = st();
+  const { placement } = placerAuxNiveaux(s.walls, s.rooms, s.fixtures, s.objects);
+  return s.fixtures.map((f) => ({ ...f, piece: s.rooms.find((r) => r.id === placement.get(f.id))?.name }));
+};
+
+describe('La fiche de la pièce pose le bon circuit', () => {
+  const cuisine = () => {
+    neuf();
+    const r = piece('Cuisine', 0, 0, 4, 3);
+    meuble('plaque', 1, 0.35);
+    meuble('fourBas', 1.7, 0.35);
+    meuble('lv', 2.4, 0.35);
+    return r;
+  };
+  const conseils = () => {
+    const s = st();
+    return circuitsDesAppareils(s.objects, s.walls, s.fixtures, s.walls);
+  };
+  /** Le geste « Poser » de la fiche : voir `poserLesCircuits`. */
+  const poser = (quels: ReturnType<typeof conseils>) => {
+    const s = st();
+    const { fixtures } = ancrerElec(
+      quels.map((k) => ({ kind: k.kind, usage: k.usage, wallId: k.pose!.wallId, along: k.pose!.along, height: k.pose!.height, x: 0, y: 0, z: 0 })),
+      s.walls,
+      roomParts(s.walls, s.rooms).map((p) => ({ id: p.roomId, outline: p.surface?.pts })),
+    );
+    s.poserDAuto(fixtures, []);
+  };
+
+  it('la plaque part en 6 mm² sous 32 A, les machines portent leur nom', () => {
+    cuisine();
+    poser(conseils());
+    const c = circuits();
+    expect(c.find((x) => x.nature === 'cuisson')).toMatchObject({ section: 6, breaker: 32 });
+    expect(c.some((x) => /Sorties de câble/.test(x.label))).toBe(false);
+    expect(c.filter((x) => x.nature === 'specialise').map((x) => x.label.split(' — ')[0]).sort()).toEqual(['Four', 'Lave-vaisselle']);
+    expect(conseils().every((k) => k.deja)).toBe(true);
+  });
+
+  it('la prise du lave-vaisselle ne sert pas le four ; un socle 32 A sert la plaque', () => {
+    const r = cuisine();
+    poser(conseils().filter((k) => k.appareil === 'Lave-vaisselle'));
+    expect(conseils().filter((k) => k.deja).map((k) => k.appareil)).toEqual(['Lave-vaisselle']);
+    st().addFixture('prise32', mur(r, 'n').id, 1);
+    expect(conseils().find((k) => k.appareil === 'Plaque de cuisson')!.deja).toBe(true);
+  });
+
+  it('un ancien plan sans sigle reste servi', () => {
+    cuisine();
+    poser(conseils().filter((k) => k.usage === 'FO').map(({ usage: _, ...k }) => k));
+    expect(conseils().find((k) => k.usage === 'FO')!.deja).toBe(true);
+  });
+});
+
+describe('« Normes auto » ne pose rien que son propre contrôle interdit', () => {
+  it.each([
+    ['Salle d’eau', 2.2],
+    ['WC', 1.5],
+  ])('le tableau évite la pièce %s, même créée la première', (nom, l) => {
+    neuf();
+    const eau = piece(nom, 0, 0, l, 1.9);
+    const sejour = piece('Séjour', l, 0, 7, 4);
+    porte(eau, 'e');
+    porte(sejour, 'e');
+    normesAuto();
+    expect(enPlace().filter((f) => f.kind === 'tableau').map((f) => f.piece)).toEqual(['Séjour']);
+    expect(alertes()).toEqual([]);
+  });
+
+  it('une salle d’eau seule ne reçoit pas de tableau, et le contrôle le réclame toujours', () => {
+    neuf();
+    porte(piece('Salle d’eau', 0, 0, 2.2, 1.9), 's');
+    normesAuto();
+    expect(st().fixtures.some((f) => f.kind === 'tableau')).toBe(false);
+    expect(alertes().join()).toMatch(/Aucun tableau/);
+  });
+});
+
+describe('Le lave-linge à côté de la douche', () => {
+  /** Une douche dans l'angle, un lave-linge contre elle, une cuisine à côté. */
+  const logement = (x: number, z: number, l = 2.4, prof = 2.2) => {
+    neuf();
+    const eau = piece('Salle d’eau', 0, 0, l, prof);
+    const cuisine = piece('Cuisine', l, 0, 7, 4);
+    porte(eau, 'e');
+    porte(cuisine, 'e');
+    meuble('douche', 0.5, 0.5);
+    meuble('ll', x, z);
+  };
+  const siennes = () => enPlace().filter((f) => f.kind === 'prise20' && f.usage === 'LL');
+
+  it.each([
+    [1.35, 0.35],
+    [1.5, 0.35],
+    [0.35, 1.35],
+  ])('sa 20 A se décale hors des volumes (%s ; %s)', (x, z) => {
+    logement(x, z);
+    normesAuto();
+    expect(siennes()).toHaveLength(1);
+    expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
+    expect(normesAuto()).toBe(0);
+  });
+
+  it('sans place au sec, elle n’est pas posée et le contrôle la réclame', () => {
+    logement(0.5, 1.25, 1.45, 1.6);
+    normesAuto();
+    expect(siennes()).toEqual([]);
+    expect(alertes()).toEqual(expect.arrayContaining([expect.stringMatching(/2 circuits spécialisés sur 3/)]));
+    expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
+    expect(normesAuto()).toBe(0);
+  });
+
+  it('la fiche de la pièce suit la même règle', () => {
+    logement(1.35, 0.35);
+    const conseil = () => {
+      const s = st();
+      return circuitsDesAppareils(s.objects, s.walls, s.fixtures, s.walls).find((k) => k.usage === 'LL')!;
+    };
+    expect(conseil().pose!.along).toBeGreaterThan(1.55);
+    logement(0.5, 1.25, 1.45, 1.6);
+    expect(conseil()).toMatchObject({ pose: null, tropPresDeLEau: true });
+  });
+
+  it('« Poser l’interrupteur » ne le met pas à une main de la douche', () => {
+    neuf();
+    const eau = piece('Salle d’eau', 0, 0, 3.8, 2.5);
+    porte(eau, 'n');
+    // Côté poignée, passé la porte : la place où l'interrupteur va d'habitude.
+    meuble('douche', 3.3, 0.5);
+    const s = st();
+    const parts = roomParts(s.walls, s.rooms);
+    const res = corrigerConstat({ type: 'poser', kind: 'inter', label: '' }, eau, {
+      rooms: roomInputsOf(s.rooms, parts).map((r) => ({ ...r, interieur: parts[0].labelAt })),
+      walls: s.walls,
+      openings: s.openings,
+      objects: s.objects,
+      fixtures: [],
+      id,
+    })!;
+    s.poserDAuto(res.fixtures, []);
+    expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
+  });
+});
+
+describe('La cuisine ouverte garde ses six socles, en plus de ceux du séjour', () => {
+  it('le séjour se compte sans les 8 m² de cuisine, la RJ45 ne change pas', () => {
+    const socles = (m2: number) => exigencesDeLaPiece('sejour', m2, true).socles - 6;
+    expect([12, 20, 28, 32, 36, 60].map(socles)).toEqual([5, 5, 5, 6, 7, 7]);
+    expect(exigencesDeLaPiece('sejour', 30, true)).toMatchObject({ rj45: 1, surPlan: 4 });
+    // Un séjour sans cuisine, ou une cuisine fermée, gardent leur compte.
+    expect(exigencesDeLaPiece('sejour', 30, false).socles).toBe(7);
+    expect(exigencesDeLaPiece('cuisine', 12, false).socles).toBe(6);
+  });
+
+  it('l’exemple reste conforme', () => {
+    neuf();
+    useScanStore.setState(appartementExemple() as never);
+    expect(alertes()).toEqual([]);
+  });
+
+  /** Un studio meublé : évier, plaque, meuble bas, réfrigérateur et lit. */
+  it.each([
+    [3.5, 3.5],
+    [4.5, 5],
+    [6, 5.4],
+  ])('« Normes auto » va jusqu’au compte sans entasser (%s × %s)', (l, p) => {
+    neuf();
+    const sejour = piece('Séjour-cuisine', 0, 0, l, p);
+    const eau = piece('Salle d’eau', l, 0, l + 1.5, 1.8);
+    st().addOpening(mur(sejour, 'n').id, 'window');
+    porte(sejour, 's');
+    porte(eau, 'o');
+    meuble('evier', 0.5, 0.35);
+    meuble('plaque', 0.5, 1.2);
+    meuble('meubleBas120', 0.4, 2.2);
+    meuble('frigo', 0.4, 3.1);
+    meuble('lit140', l - 1, p - 1);
+    normesAuto();
+    expect(alertes()).toEqual([]);
+    const socles = enPlace().filter((f) => f.piece === 'Séjour-cuisine' && !f.usage && socketsOf(f.kind) > 0);
+    const aire = roomParts(st().walls, st().rooms).find((x) => x.roomId === sejour)!.surface!.area;
+    expect(socles.length).toBe(exigencesDeLaPiece('sejour', aire, true).socles);
+    // Jamais deux socles du séjour à moins de 30 cm l'un de l'autre.
+    const bas = socles.filter((f) => f.height < 0.9);
+    for (const a of bas)
+      for (const b of bas)
+        if (a !== b && a.wallId === b.wallId) expect(Math.abs(a.along - b.along)).toBeGreaterThan(0.29);
+    expect(normesAuto()).toBe(0);
+  });
+});

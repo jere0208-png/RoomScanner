@@ -25,7 +25,8 @@ import type { ObjectData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { FIXTURES, type Fixture } from './electrical';
 import { estMicroOndes, frCategory } from './furniture';
-import { hauteurDerriere } from './auto';
+import { DECALAGES, hauteurDerriere, interditParLEau, sigleDe } from './auto';
+import { wetZones } from './volumes';
 import { bearingName } from './naming';
 import { baiesDeLaPiece, mursNetsDe } from './mursnets';
 import {
@@ -344,6 +345,10 @@ export interface CircuitConseille {
   quoi: string;
   /** Où le poser : le mur derrière l'appareil, au droit de son centre. */
   pose: { wallId: string; along: number; height: number } | null;
+  /** Pas de place où le poser parce que la douche ou la baignoire est trop près. */
+  tropPresDeLEau?: boolean;
+  /** Son sigle (« PL », « LV »…) : c'est lui qui donne son circuit à ce qu'on pose. */
+  usage?: string;
   /** Déjà posé : un appareil de ce genre est à moins d'un mètre et demi. */
   deja: boolean;
 }
@@ -364,6 +369,7 @@ export function circuitsDesAppareils(
 ): CircuitConseille[] {
   const out: CircuitConseille[] = [];
   const sol = solDesMurs(tousLesMurs);
+  const zones = wetZones(objets, sol);
   for (const o of objets) {
     const d = DEMANDES.find((x) => x.motif.test(o.category ?? ''));
     if (!d || estMicroOndes(o)) continue;
@@ -379,16 +385,33 @@ export function circuitsDesAppareils(
       if (t < 0 || t > 1) continue;
       if (!best || q.dist < best.dist) best = { w, dist: q.dist, along: t * l };
     }
-    const pose =
-      best && best.dist <= Math.max(o.depth ?? 0.6, 0.6) + 0.4
-        ? {
-            wallId: best.w.id,
-            along: Math.max(0.1, Math.min(segLength(best.w) - 0.1, best.along)),
-            height: d.kind === 'prise20' ? hauteurDerriere('prise20', o, sol) : 0.25,
-          }
-        : null;
+    /*
+      PAS DANS LES VOLUMES DE LA DOUCHE — le lave-linge posé contre elle
+      recevait sa 20 A au droit de son milieu, « interdite » au contrôle.
+      Même recherche que « Normes auto » : on se décale, sinon on ne pose pas.
+    */
+    let pose: CircuitConseille['pose'] = null;
+    let tropPresDeLEau = false;
+    if (best && best.dist <= Math.max(o.depth ?? 0.6, 0.6) + 0.4) {
+      const { w, along: milieu } = best;
+      const height = d.kind === 'prise20' ? hauteurDerriere('prise20', o, sol) : 0.25;
+      const along = DECALAGES.map((x) => Math.max(0.1, Math.min(segLength(w) - 0.1, milieu + x))).find(
+        (x) => ![1, -1].some((side) => interditParLEau(d.kind, { wall: w, along: x, side: side as 1 | -1 }, height, zones)),
+      );
+      if (along !== undefined) pose = { wallId: w.id, along, height };
+      else tropPresDeLEau = true;
+    }
+    /*
+      LA PRISE DU VOISIN N'EST PAS LA SIENNE — la 20 A du lave-vaisselle, à un
+      mètre, faisait passer le four pour servi. Le sigle tranche ; sans sigle,
+      on s'en tient au genre, et un socle 32 A vaut la sortie de la plaque
+      (« Normes auto » pose l'un, cette fiche l'autre).
+    */
+    const usage = sigleDe(o.category ?? '');
     const deja = fixtures.some((f) => {
-      if (f.kind !== d.kind) return false;
+      const genre = f.kind === d.kind || (usage === 'PL' && f.kind === 'prise32');
+      const nommee = f.kind === 'prise20' || f.kind === 'prise32' || f.kind === 'sortieCable';
+      if (f.usage ? !(nommee && f.usage === usage) : !genre) return false;
       const p = pointDe(f, tousLesMurs);
       return !!p && Math.hypot(p.x - centre.x, p.z - centre.z) < 1.5;
     });
@@ -398,6 +421,8 @@ export function circuitsDesAppareils(
       kind: d.kind,
       quoi: d.quoi,
       pose,
+      ...(tropPresDeLEau ? { tropPresDeLEau } : {}),
+      ...(usage ? { usage } : {}),
       deja,
     });
   }

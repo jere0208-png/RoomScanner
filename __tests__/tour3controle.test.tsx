@@ -44,10 +44,14 @@ let k = 0;
 const f = (kind: FixtureKind, wallId: string, along: number, height: number, plus: Partial<Fixture> = {}): Fixture => ({
   id: `f${++k}`, kind, wallId, along, height, side: 1, ...plus,
 });
-/** Tout ce que la cuisine ouverte demande — et la prise du réfrigérateur, en plus. */
+/**
+ * Tout ce que la cuisine ouverte demande — et la prise du réfrigérateur, en
+ * plus. Onze socles et non six : depuis le tour 5, les cinq du séjour
+ * s'ajoutent à ceux de la cuisine au lieu de s'y confondre.
+ */
 const EQUIPE = [
   ...[0.5, 0.9, 1.3, 1.7].map((a) => f('prise', 'n', a, 1.1)),
-  f('prise', 's', 1, 0.25), f('prise', 's', 2, 0.25),
+  ...[0.6, 1.2, 1.8, 2.4, 3, 3.6, 4.2].map((a) => f('prise', 's', a, 0.25)),
   f('prise', 'n', 4, 1.1, { usage: 'FRI' }),
   f('prise32', 'n', 2.8, 0.25),
   ...['LV', 'LL', 'FO'].map((usage, i) => f('prise20', 'e', 1 + i, 1.1, { usage })),
@@ -71,9 +75,9 @@ describe('« Face au mur » dit ce que dit le contrôle (E4)', () => {
     return arbre.root.findAllByType(Text).map((n) => [n.props.children].flat(9).filter((x) => typeof x === 'string').join('')).join(' | ');
   };
 
-  it('cuisine ouverte équipée : 6 socles sur 6, et pas de « 32 A hors cuisine »', () => {
+  it('cuisine ouverte équipée : 11 socles sur 11, et pas de « 32 A hors cuisine »', () => {
     const texte = lu(EQUIPE);
-    expect(texte).toContain('Salon · 6/6 socles');
+    expect(texte).toContain('Salon · 11/11 socles');
     expect(texte).not.toContain('hors cuisine');
     expect(texte).toContain('Cuisine ouverte');
   });
@@ -86,7 +90,7 @@ describe('« Face au mur » dit ce que dit le contrôle (E4)', () => {
 
 describe('les autres comptes suivent le contrôle (E4)', () => {
   it('la prise du réfrigérateur n’avance pas la pièce', () => {
-    expect(avancementDesPieces(SALON, MURS, EQUIPE).get('r1')!.poses).toBe(6);
+    expect(avancementDesPieces(SALON, MURS, EQUIPE).get('r1')!.poses).toBe(11);
   });
 
   it('« Mes plans » ne teinte pas un salon-cuisine conforme', () => {

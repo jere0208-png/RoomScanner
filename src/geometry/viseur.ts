@@ -236,6 +236,11 @@ export interface AncreElec {
    * murs, et un point lumineux visé près d'une cloison devenait une applique.
    */
   plafond?: boolean;
+  /**
+   * La machine qu'il alimente (« PL », « LV »…), quand on la connaît. Sans ce
+   * sigle, la sortie d'une plaque partait sur un circuit 20 A en 2,5 mm².
+   */
+  usage?: string;
   x: number;
   y: number;
   z: number;
@@ -356,6 +361,7 @@ export function ancrerElec(
           along: Math.max(0.02, Math.min(l - 0.02, a.along)),
           height: Math.max(0.05, Math.min(nomme.height - 0.05, pose.hauteur)),
           side,
+          ...(a.usage ? { usage: a.usage } : {}),
         });
         return;
       }
@@ -443,6 +449,7 @@ export function ancrerElec(
       // baie peut revenir au-dessus du linteau.
       height: Math.max(0.05, Math.min(best.w.height - 0.05, pose.hauteur)),
       side,
+      ...(a.usage ? { usage: a.usage } : {}),
     });
     // `surFace` ne sert qu'à vérifier que la pose tient sur la face ; un
     // point visé au ras d'un angle se recale sur le premier centimètre.
