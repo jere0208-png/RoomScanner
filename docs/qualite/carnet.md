@@ -110,13 +110,14 @@ Restes connus du tour 1 :
   - Écrans : thème sombre avec une teinte (`teintesombre`), notifications, magasin, gammes, liste d'achats.
 - 28/12/2026, plan 2D : écarter deux doigts d'autant ne zoomait pas, et le lâcher ouvrait la fiche de la pièce (`pincementsymetrique.test.tsx`).
 
+## Tranché par le patron (30/12/2026)
+
+- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble : une corbeille (la croix du mur reste). Fenêtres de saisie : la croix seule, sans « Annuler ».
+- « Exporter ou imprimer » RESTE dans le menu « ⋯ ». Ne pas le reproposer.
+- Bilan du scan, à redessiner plus tard : « elle fait trop gaming et pas professionnelle. Manque de visuel sur le scan etc. » Des maquettes au patron avant de coder ; d'ici là, n'y rien retoucher.
+
 ## À décider par le patron
 
-- Annuler et refaire, gris tant qu'il n'y a rien à défaire : les cacher ? (superviseur design, 30/12)
-- « Exporter ou imprimer » est dans le menu « ⋯ » et sous Partager, juste à côté : n'en garder qu'un ?
-- La croix rouge qui retire un meuble ressemble à « fermer » : une corbeille à la place ? (La croix du mur est sa demande.)
-- « Annuler » et la croix dans la même fenêtre de saisie : n'en garder qu'un ?
-- Bilan du scan : note sur 100, étoiles et « Excellent » disent la même chose : n'en garder qu'un ou deux ?
 - Signaler aussi les pannes des autres utilisateurs, une fois l'app publiée ? (Ajout serveur, et à déclarer à Apple.)
 - **Règles électriques : ne plus demander.** Consigne du 29/12/2026 : « fie-toi au mieux à la norme NF C 15-100, sans me demander ».
 - Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
