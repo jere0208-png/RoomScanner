@@ -277,10 +277,21 @@ function scene(objets?: ReturnType<typeof appartementExemple>['objects']) {
     rooms: ex.rooms,
   });
 }
+/**
+ * La normale TOURNÉE, comme la visite la donne : un plafond regarde en bas.
+ * Depuis le tour 5, le calcul lit qui est DEVANT une face (`aretesaccolees`) ;
+ * un plafond laissé tourné vers le haut lui cachait le haut des murs.
+ */
+const normaleTournee = (f: ReturnType<typeof scene>['faces'][number]): P3 => {
+  const voulue: P3 | null = f.isFloor ? { x: 0, y: 1, z: 0 } : f.isCeiling ? { x: 0, y: -1, z: 0 } : f.normal ?? null;
+  const n = normaleDuContour(f.pts);
+  const envers = voulue && n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0;
+  return envers ? { x: -n.x, y: -n.y, z: -n.z } : n;
+};
 const polysDe = (faces: ReturnType<typeof scene>['faces']) =>
   faces
     .filter((f) => f.pts.length >= 3 && f.fill && !f.ombre && !f.meuble && !f.appareil)
-    .map((f) => ({ pts: f.pts, n: normaleDuContour(f.pts) }));
+    .map((f) => ({ pts: f.pts, n: normaleTournee(f) }));
 
 describe('1. les arêtes de la visite', () => {
   beforeEach(() => oublierLesAretesGardees());
@@ -312,12 +323,7 @@ describe('1. les arêtes de la visite', () => {
             !f.habillage?.length &&
             (plafonds || !f.isCeiling),
         )
-        .map((f) => {
-          const voulue: P3 | null = f.isFloor ? { x: 0, y: 1, z: 0 } : f.isCeiling ? { x: 0, y: -1, z: 0 } : f.normal ?? null;
-          const n = normaleDuContour(f.pts);
-          const envers = voulue && n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0;
-          return { pts: f.pts, n: envers ? { x: -n.x, y: -n.y, z: -n.z } : n };
-        });
+        .map((f) => ({ pts: f.pts, n: normaleTournee(f) }));
     expect(visite.aretes).toEqual(aretesDeReference(tourner(true)));
     expect(maquette.aretes.length).toBeGreaterThan(0);
   });
