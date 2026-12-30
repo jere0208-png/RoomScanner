@@ -7,6 +7,8 @@ import React from 'react';
 import { unstable_createElement as creer } from 'react-native-web';
 import useResponderEvents from 'react-native-web/dist/modules/useResponderEvents';
 import { natifs, vueNative } from './natif.js';
+import { RoomScanVisite, regie } from './visite.js';
+natifs.RoomScanVisiteRegie = regie;
 export * from 'react-native-web';
 
 /**
@@ -44,8 +46,8 @@ export const StyleSheet = Object.assign(Object.create(SS), SS, {
   create: SS.create, flatten: SS.flatten, compose: SS.compose, hairlineWidth: 0.5,
 });
 export const NativeModules = natifs;
-export const requireNativeComponent = (nom) => vueNative(nom);
-export const UIManager = { ...UIWeb, getViewManagerConfig: () => undefined };
+export const requireNativeComponent = (nom) => (nom === 'RoomScanVisite' ? RoomScanVisite : vueNative(nom));
+export const UIManager = { ...UIWeb, getViewManagerConfig: (nom) => (nom === 'RoomScanVisite' ? {} : undefined) };
 export const TurboModuleRegistry = { get: () => null, getEnforcing: () => ({}) };
 export class NativeEventEmitter {
   constructor(m) { this.m = m && m.__bus ? m : null; }
