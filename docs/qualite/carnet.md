@@ -403,3 +403,6 @@ Une planche à 200 % montrée sans légende a fait croire au patron que tout ét
 
 Coin tiré et rotation allégés (38613e9), 30 pièces, millisecondes par image : coin 12,1 avant le nouveau zoom, 38,0 avec, 14,5 maintenant ; rotation 13,2, 43,9, 16,8. La borne de 80 n'a pas bougé. Le geste cherchait à chaque image où écrire le nom des pièces, que personne ne lit en vol.
 Suite pour le spécialiste 2D : le lâcher du coin (environ 370 ms, déjà long avant) cherche la place des trente noms et compte deux fois les pièces fermées ; la première image du geste ; à essayer sur un vrai iPhone.
+
+iPhone simulé, 30/12 à 20 h 18 (d49fd2d) : salle d'eau et chambre vues. Carrelage gris clair aux joints nets, pas trop sombre ; ombres au sol justes ; aucune ligne en pointillé sur les murs (défaut du banc seulement). À reprendre : tache de soleil trop floue sur le mur de la salle d'eau ; ni faïence ni plinthe (confié à `specialiste-logement`).
+Version d'essai 89ceb3b : suite verte sur GitHub (6777), coin tiré 23,7 ms sur 30 pièces.
