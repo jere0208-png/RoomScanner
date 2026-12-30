@@ -118,6 +118,14 @@ const vantail = (l: number, h: number, main?: 'gauche' | 'droite') => (id: strin
   </>
 );
 
+/** Un panneau de placard : plein, un profilé d'aluminium à chaque bord. */
+const panneauDePlacard = () => (
+  <>
+    <Rect x={0.4} y={0} width={27.2} height={47} fill="#F4F5F7" stroke={FILET} strokeWidth={0.8} />
+    <Path d="M1.6 0V47M26.4 0V47" stroke="#9AA3AF" strokeWidth={1.2} />
+  </>
+);
+
 const DESSINS: Record<CleModele, Dessin> = {
   porte: {
     baie: (<>{cadre(34, 12, 24, 50)}{piece(34, 12, 24, 50)}</>),
@@ -273,10 +281,12 @@ const DESSINS: Record<CleModele, Dessin> = {
       </>
     ),
     panneaux: [
-      { x: 36, y: 12, l: 20, h: 50, bouge: { dx: -17 }, dessin: (id) => (<><Rect x={0.4} y={0} width={19.2} height={50} fill={`url(#v${id})`} stroke={FILET} strokeWidth={0.8} /></>) },
-      { x: 18, y: 12, l: 19, h: 50, dessin: () => (<><Rect x={0.4} y={0} width={18.2} height={50} fill="#F4F5F7" stroke={FILET} strokeWidth={0.8} />{poignee(16.4, 26)}</>) },
-      { x: 55, y: 12, l: 19, h: 50, dessin: () => (<><Rect x={0.4} y={0} width={18.2} height={50} fill="#F4F5F7" stroke={FILET} strokeWidth={0.8} />{poignee(2.6, 26)}</>) },
+      // Deux panneaux pleins et leurs profilés, sans poignée ; celui de devant glisse sur l'autre.
+      { x: 19, y: 15, l: 28, h: 47, dessin: panneauDePlacard },
+      { x: 45, y: 15, l: 28, h: 47, bouge: { dx: -25 }, dessin: panneauDePlacard },
     ],
+    // Le bandeau qui cache le rail.
+    devant: <Rect x={18} y={12} width={56} height={4} fill={BLANC} stroke={FILET} strokeWidth={0.6} />,
   },
   garage: {
     baie: (<>{cadre(14, 16, 64, 46)}<Rect x={14} y={16} width={64} height={46} fill="#8E8A83" /><Rect x={14} y={56} width={64} height={6} fill="#6F6B65" /></>),

@@ -55,7 +55,7 @@ import {
   solDesMurs,
 } from '../geometry/floorplan';
 import { nomSurLeMur } from '../geometry/menuiseries';
-import { estRond } from '../geometry/modelesOuvertures';
+import { estRond, jointsDeFace } from '../geometry/modelesOuvertures';
 import {
   BOITE_D,
   ENTRAXE,
@@ -1897,6 +1897,10 @@ export function WallElevation({
                       stroke={c.blue}
                       strokeWidth={1.4}
                     />
+                    {/* Ses panneaux, ses vantaux : autant que sur le plan ; le trait s'arrête au-dessus du nom. */}
+                    {jointsDeFace(hole.seg).map((k) => (
+                      <Line key={k} x1={px(x0 + w * k)} y1={py(hole.y1)} x2={px(x0 + w * k)} y2={py(hole.y0) - (w * scale > 54 ? 22 : 0)} stroke={c.blue} strokeWidth={1} />
+                    ))}
                     {w * scale > 54 && (
                       <SvgText
                         x={px(x0 + w / 2)}

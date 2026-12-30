@@ -24,7 +24,7 @@ import {
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
-import { bat, estRond, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { bat, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
 import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
@@ -7299,6 +7299,10 @@ function dessinerUneFace(
       );
     } else {
       d.rect(px(gx), py(t.y0), larg * scale, (t.y1 - t.y0) * scale, '#EAF2FA', SKY, 1);
+      // Ses panneaux, ses vantaux : autant que sur le plan.
+      // Le trait s'arrête au-dessus des cotes écrites dans la baie.
+      const pied = py(t.y0) + (larg * scale > 40 && t.y0 < 0.15 ? 18 : 0);
+      for (const k of jointsDeFace(t.seg)) d.line(px(gx + larg * k), pied, px(gx + larg * k), py(t.y1), 0.7, SKY);
     }
     /*
       LE COFFRE DE VOLET, au-dessus de sa baie — la zone où l'on ne perce

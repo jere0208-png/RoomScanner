@@ -37,6 +37,7 @@
  */
 
 import { MODELES_MAISON } from './modelesMaison3d';
+import { aLeMiroir } from './modelesOuvertures';
 
 /** Les matières réelles. */
 export type Matiere =
@@ -1076,23 +1077,34 @@ function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   for (const cote of [-1, 1]) a.boite(-0.07, 0.07, hP * 0.5 - 0.012, hP * 0.5 + 0.012, cote * 0.02, cote * 0.045, 'noir', TEINTES.noir, { r: 0.004 });
 }
 
-/** La façade de placard : deux ou trois panneaux sur deux rails, un miroir au milieu des trois. */
+/**
+ * LA FAÇADE DE PLACARD, comme sur la photo du patron : des panneaux pleins sur
+ * deux rails, un fin profilé d'aluminium à chaque bord pour les tirer, un
+ * bandeau contre le plafond qui cache le rail, et de chaque côté le jour
+ * sombre d'un panneau qui ne ferme jamais tout à fait. Aucune poignée.
+ * `PortePanneaux` : leur nombre ; `PorteMiroir` : l'un d'eux est un miroir.
+ */
 function placard3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const teinte = c.teinte ?? TEINTES.laque;
-  const n = W >= 1.5 ? 3 : 2;
+  const n = Math.max(2, Number(attribut(c, 'PortePanneaux')) || 2);
+  const miroir = attribut(c, 'PorteMiroir') === '1';
+  const devant = attribut(c, 'PorteSens') === '-1' ? -1 : 1;
   const prof = Math.min(D, 0.09);
-  const cadre = 0.025;
-  for (const [y0, y1] of [[0, 0.012], [H - 0.035, H]]) a.boite(-W / 2, W / 2, y0, y1, -prof / 2, prof / 2, 'inox', TEINTES.inoxBrosse);
+  const cadre = 0.022;
+  const jeu = Math.min(0.014, W * 0.02);
+  const bandeau = 0.085;
+  a.boite(-W / 2, W / 2, 0, 0.01, -prof / 2, prof / 2, 'inox', TEINTES.inoxBrosse, { sans: ['bas', 'gauche', 'droite'] });
+  a.boite(-W / 2, W / 2, H - bandeau, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.003 });
+  for (const x of [-1, 1]) a.boite(x * (W / 2 - 0.05), x * (W / 2), 0.01, H - bandeau, -0.002, 0.002, 'noir', JOINT, { sans: ['bas', 'haut', 'gauche', 'droite'] });
   const pas = W / n;
   for (let k = 0; k < n; k++) {
-    const [x0, x1] = [Math.max(-W / 2, -W / 2 + k * pas - 0.02), Math.min(W / 2, -W / 2 + (k + 1) * pas + 0.02)];
-    const z = (k % 2 === 0 ? 1 : -1) * prof * 0.24;
-    const [y0, y1] = [0.014, H - 0.036];
-    // Le profil aluminium tout autour, le panneau en retrait dedans.
-    a.boite(x0, x0 + cadre, y0, y1, z - 0.014, z + 0.014, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
-    a.boite(x1 - cadre, x1, y0, y1, z - 0.014, z + 0.014, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
-    const glace = n === 3 && k === 1;
-    a.boite(x0 + cadre, x1 - cadre, y0, y1, z - 0.009, z + 0.009, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte);
+    const [x0, x1] = [k === 0 ? -W / 2 + jeu : -W / 2 + k * pas - 0.02, k === n - 1 ? W / 2 - jeu : -W / 2 + (k + 1) * pas + 0.02];
+    // Le panneau de devant est du côté de la pièce.
+    const z = (k % 2 === 0 ? devant : -devant) * prof * 0.24;
+    const [y0, y1] = [0.014, H - bandeau - 0.004];
+    for (const x of [x0, x1 - cadre]) a.boite(x, x + cadre, y0, y1, z - 0.013, z + 0.013, 'inox', TEINTES.inoxBrosse, { r: 0.004, sans: ['bas', 'haut'] });
+    const glace = miroir && aLeMiroir(k, n);
+    a.boite(x0 + cadre, x1 - cadre, y0, y1, z - 0.009, z + 0.009, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte, { sans: ['bas', 'gauche', 'droite'] });
   }
 }
 

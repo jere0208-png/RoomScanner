@@ -95,6 +95,8 @@ export function champsDuModele(cle: CleModele): Partial<WallSeg> {
     garage: cle === 'garage' ? true : undefined,
     placard: cle === 'placard' ? true : undefined,
     vantaux: cle === 'double' ? 2 : undefined,
+    panneaux: undefined,
+    miroir: undefined,
     teintePorte: f.type === 'door' ? f.teinte : undefined,
   };
 }
@@ -131,11 +133,41 @@ export const bat = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard'>):
 /** Un hublot : rond, sa hauteur suit sa largeur. */
 export const estRond = (o: Pick<WallSeg, 'type' | 'modele'>): boolean => o.type === 'window' && o.modele === 'hublot';
 
+/**
+ * UN PANNEAU DE PLACARD NE DÉPASSE PAS 1,30 M — photo du patron : son dressing
+ * de deux mètres a deux panneaux d'un mètre ; l'app lui en donnait trois. Le
+ * commerce vend deux panneaux jusqu'à 2,10 m, et le sur-mesure va jusque-là.
+ */
+const PANNEAU_MAX = 1.3;
+const panneauxDOffice = (o: Pick<WallSeg, 'a' | 'b'>): number =>
+  Math.max(2, Math.ceil(Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) / PANNEAU_MAX - 0.01));
+
+/** Un appui de plus sur « Panneaux » : deux, trois, deux… ; `undefined`, le nombre d'office. */
+export function panneauxSuivants(o: WallSeg): number | undefined {
+  const office = panneauxDOffice(o);
+  const [peu, plus] = office <= 3 ? [2, 3] : [office - 1, office];
+  const suivant = panneauxDe(o) === peu ? plus : peu;
+  return suivant === office ? undefined : suivant;
+}
+
+/** Le panneau de placard qui porte le miroir : un des deux, ou ceux du milieu. */
+export const aLeMiroir = (k: number, n: number): boolean => (n === 2 ? k === 0 : k > 0 && k < n - 1);
+
 /** Le nombre de panneaux d'un modèle qui en fait coulisser plusieurs ; 0 sinon. */
 export function panneauxDe(o: WallSeg): number {
-  if (o.placard) return Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) >= 1.5 ? 3 : 2;
+  if (o.placard) return o.panneaux ?? panneauxDOffice(o);
   if (o.type !== 'window') return 0;
   return o.modele === 'baie3' ? 3 : o.modele === 'baie2' ? 2 : 0;
+}
+
+/**
+ * VUE DE FACE, OÙ SE TOUCHENT SES PANNEAUX — en parts de sa largeur. Un mur
+ * dessiné de face montre autant de panneaux que le plan et le volume. Une
+ * fenêtre scannée n'en a pas : on n'invente pas ses battants.
+ */
+export function jointsDeFace(o: WallSeg): number[] {
+  const n = panneauxDe(o) || ((bat(o) && o.vantaux === 2) || o.modele === 'deux' || o.modele === 'portefenetre' ? 2 : 1);
+  return Array.from({ length: n - 1 }, (_, k) => (k + 1) / n);
 }
 
 // --------------------------------------------------- le dessin en plan

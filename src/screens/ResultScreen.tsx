@@ -70,7 +70,7 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
-import { bat, glisse, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
+import { bat, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
 import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
@@ -100,6 +100,7 @@ import {
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, hauteurVisible } from '../geometry/gardecorps';
@@ -7492,11 +7493,45 @@ export function ResultScreen() {
                 ? selectedOpening.volet
                   ? `fenêtre · ${NOM_DU_VOLET[selectedOpening.volet]}`
                   : 'fenêtre'
+                : selectedOpening.placard
+                ? 'placard'
                 : selectedOpening.type === 'door'
                 ? 'porte'
                 : 'baie'
             }
             actions={[
+              /*
+                LA FAÇADE DE PLACARD D'ABORD SES PANNEAUX — photo du patron :
+                deux panneaux pleins, où l'app en montrait trois et un miroir.
+                Un appui chacun, et le plan répond aussitôt.
+              */
+              ...(selectedOpening.placard
+                ? [
+                    {
+                      label: `Changer le nombre de panneaux : ${panneauxDe(selectedOpening)}`,
+                      mot: `${panneauxDe(selectedOpening)} panneaux`,
+                      icone: ICONE_PANNEAUX,
+                      sansMot: true,
+                      ghost: true,
+                      onPress: () => {
+                        useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { panneaux: panneauxSuivants(selectedOpening) });
+                        haptic('leger');
+                      },
+                    },
+                    {
+                      label: selectedOpening.miroir ? 'Retirer le miroir' : 'Mettre un miroir',
+                      mot: 'Miroir',
+                      icone: ICONE_MIROIR,
+                      sansMot: true,
+                      ghost: !selectedOpening.miroir,
+                      onPress: () => {
+                        useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { miroir: selectedOpening.miroir ? undefined : true });
+                        haptic('leger');
+                        astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures' });
+                      },
+                    },
+                  ]
+                : []),
               /*
                 TOUS LES GESTES D'UNE MENUISERIE, EN PASTILLES NOMMÉES.
 

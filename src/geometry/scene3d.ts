@@ -38,7 +38,7 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
-import { bat, estRond, glisse, modeleDe } from './modelesOuvertures';
+import { bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -4561,6 +4561,7 @@ export function buildScene(
         `PorteSens:${sens}`,
         ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
         ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee()}`] : []),
+        ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : [])] : []),
         ...(deuxVantaux ? ['PorteVantaux:2', `PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : []),
       ],
       // La teinte choisie pour cette porte (voir `teintesPortes`).

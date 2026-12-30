@@ -4120,6 +4120,8 @@ export interface ScanState {
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
   setTeintePorte: (id: string, hex: string | null) => void;
+  /** Les panneaux d'une façade de placard : leur nombre (`undefined`, celui de sa largeur), un miroir ou non. */
+  setFacadeDePlacard: (id: string, facade: { panneaux?: number; miroir?: boolean }) => void;
   removeOpening: (id: string) => void;
   /**
    * La même menuiserie, une place plus loin sur son mur : à côté d'elle,
@@ -12466,6 +12468,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
+    setFacadeDePlacard: (id, facade) => {
+      const st = get();
+      if (!st.openings.some((o) => o.id === id && o.placard)) return;
+      pushHistory('facade');
+      set({ openings: st.openings.map((o) => (o.id === id ? sansVides({ ...o, ...facade }) : o)), dirty: true });
+    },
+
     toggleDetecteurOuverture: (id) => {
       const st = get();
       if (!st.openings.some((o) => o.id === id)) return;
@@ -12790,6 +12799,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 // une façade de placard.
                 garage: undefined,
                 placard: undefined,
+                panneaux: undefined,
+                miroir: undefined,
                 // Un modèle de porte ne survit pas à une fenêtre.
                 modele: undefined,
                 // Une porte n'a pas de volets.
