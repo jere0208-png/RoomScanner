@@ -93,6 +93,10 @@ import { estVerrouille } from '../geometry/alignement';
 
 /** De l'axe des murs au bord de l'écran : les cotes de façade, puis la cote totale, y tiennent. */
 const MARGE_DU_PLAN = 46;
+
+/** De combien le milieu d'une cote peut sortir de l'écran avant qu'elle se recentre, en points. */
+const MARGE_DE_COTE = 22;
+
 /**
  * Quatre points de plus pour un logement courant : la cote totale touchait
  * presque le bord. Un très grand plan garde toute la largeur, ses noms la valent.
@@ -3410,7 +3414,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const noter = (cle: string, w: WallSeg, t0: number, t1: number) => {
       const au = (t: number) => mapping.toPx({ x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t });
       const m = au((t0 + t1) / 2);
-      if (m.x >= 0 && m.x <= layout.w && m.y >= 0 && m.y <= layout.h) return;
+      // À cheval sur le bord, elle reste chez elle : le lâcher l'en arrachait
+      // de 39 pt alors qu'on en lisait encore la moitié sous le doigt.
+      const hors = Math.max(-m.x, m.x - layout.w, -m.y, m.y - layout.h);
+      if (hors <= MARGE_DE_COTE) return;
       const a = au(t0);
       const b = au(t1);
       const v = milieuVisible(a, b, layout);
