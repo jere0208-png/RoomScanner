@@ -1398,7 +1398,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       let donnees: Data = v[debut..<fin].withUnsafeBufferPointer { Data(buffer: $0) }
       let positions = Self.source(donnees, .vertex, nS, composantes: 3, decalage: 0)
       let normales = Self.source(donnees, .normal, nS, composantes: 3, decalage: 12)
-      let uvs = Self.source(donnees, .texcoord, nS, composantes: 2, decalage: 24)
+      // Le bois lit son image le long de son fil (voir `imageDuBois`) ; le reste garde ses deux nombres.
+      let uvs = code == 1
+        ? Self.uvDuBois(v, debut: debut, nS: nS)
+        : Self.source(donnees, .texcoord, nS, composantes: 2, decalage: 24)
       k = fin
       var indices: [UInt32] = []
       indices.reserveCapacity(nI)
@@ -1610,14 +1613,25 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     m.isDoubleSided = false
     m.cullMode = .back
     switch code {
-    case 1, 2:
+    case 1:
       /*
-        PLUS DE TEXTURE DESSINÉE SUR LES MEUBLES — relevé du patron : « enlève
-        les textures sur les meubles ». Le fil du bois et la trame du tissu,
-        dessinés à la main, faisaient des rayures plus que de la matière. Le
-        bois et le tissu gardent leur teinte et leur rugosité : c'est la
-        lumière qui fait la matière.
+        LE BOIS A RETROUVÉ SON FIL — le patron avait fait retirer les textures
+        des meubles : dessinées à grands traits, elles faisaient des rayures.
+        Ses images de référence du 30/12/2026 montrent de vrais bois ; celui-ci
+        se peint comme le parquet qu'il a retenu, à sa taille réelle, dans la
+        teinte du meuble. `BOIS_VEINE` à faux rend l'aplat d'avant.
       */
+      if Self.BOIS_VEINE, let image = Self.imageDuBois(teinte) {
+        m.diffuse.contents = image
+        m.diffuse.wrapS = .repeat
+        m.diffuse.wrapT = .repeat
+        m.diffuse.mipFilter = .linear
+        m.diffuse.minificationFilter = .linear
+        m.diffuse.magnificationFilter = .linear
+        m.diffuse.maxAnisotropy = 8
+      }
+    case 2:
+      // Le tissu reste sans trame : c'est la lumière, et ses plis, qui font la matière.
       break
     case 3:
       m.transparency = 0.3
@@ -1669,6 +1683,127 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
     }
     return m
+  }
+
+  // --------------------------------------------------------------- bois des meubles
+
+  /// Le veinage du bois des meubles. À faux : l'aplat de teinte, sans image.
+  private static let BOIS_VEINE = true
+  /// L'image couvre deux mètres le long du fil, un demi-mètre en travers : quatre lames.
+  private static let BOIS_LONG: Float = 2
+  private static let BOIS_LARGE: Float = 0.5
+
+  /**
+   * OÙ LIRE L'IMAGE DU BOIS. Le huitième nombre d'un sommet dit où court le
+   * fil (voir `sensDuFil`, modeles3d) : un angle au sol, ou 9 pour une pièce
+   * debout. Le long du fil, puis en travers ; la hauteur s'ajoute au travers,
+   * si bien qu'une façade et un plateau se lisent de la même façon.
+   */
+  private static func uvDuBois(_ v: [Float], debut: Int, nS: Int) -> SCNGeometrySource {
+    var uv: [Float] = []
+    uv.reserveCapacity(nS * 2)
+    for i in 0..<nS {
+      let b = debut + i * 8
+      let x: Float = v[b]
+      let y: Float = v[b + 1]
+      let z: Float = v[b + 2]
+      let fil: Float = v[b + 7]
+      var leLong: Float = y
+      var enTravers: Float = x + z
+      if fil.isFinite && fil < 8 {
+        let c: Float = cosf(fil)
+        let s: Float = sinf(fil)
+        leLong = x * c + z * s
+        enTravers = z * c - x * s + y
+      }
+      uv.append(leLong / BOIS_LONG)
+      uv.append(enTravers / BOIS_LARGE)
+    }
+    let donnees: Data = uv.withUnsafeBufferPointer { Data(buffer: $0) }
+    return SCNGeometrySource(
+      data: donnees, semantic: .texcoord, vectorCount: nS, usesFloatComponents: true,
+      componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8)
+  }
+
+  /// Le bois dans cette teinte : dessiné une fois, gardé avec les images des sols.
+  private static func imageDuBois(_ teinte: UIColor) -> UIImage? {
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    teinte.getRed(&r, green: &g, blue: &b, alpha: &a)
+    let cle = "bois-\(entier(r * 255))-\(entier(g * 255))-\(entier(b * 255))"
+    if let deja = Self.imagesDesSols.object(forKey: cle as NSString) { return deja }
+    let image = dessinerLeBois(teinte)
+    let cout: Int = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+    Self.imagesDesSols.setObject(image, forKey: cle as NSString, cost: cout)
+    return image
+  }
+
+  /**
+   * QUATRE LAMES DE BOIS, à répéter. Dans une lame, tous les fils suivent la
+   * même onde — plus ample au cœur, presque droite aux bords : c'est le ramage
+   * d'une planche. Chaque onde fait un nombre entier de tours sur la longueur,
+   * l'image se raccorde donc à elle-même. Le tirage est fixe.
+   */
+  private static func dessinerLeBois(_ teinte: UIColor) -> UIImage {
+    let format = UIGraphicsImageRendererFormat.default()
+    format.scale = 1
+    format.preferredRange = .standard
+    format.opaque = true
+    let taille = CGSize(width: 1024, height: 512)
+    let noir = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
+    return UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
+      let c = ctx.cgContext
+      var graine: UInt64 = 0x2F_91D4_6A35_0C7B
+      func hasard() -> CGFloat {
+        graine = graine &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return CGFloat((graine >> 33) & 0xFF_FFFF) / CGFloat(0xFF_FFFF)
+      }
+      let tour: CGFloat = 2 * CGFloat.pi
+      let lame: CGFloat = taille.height / 4
+      let sombre = melange(teinte, noir, 0.42)
+      let clair = melange(teinte, .white, 0.3)
+      for r in 0..<4 {
+        let y0 = CGFloat(r) * lame
+        let zone = CGRect(x: 0, y: y0, width: taille.width, height: lame)
+        let ton: CGFloat = (hasard() - 0.5) * 0.1
+        let phase1: CGFloat = hasard() * tour
+        let phase2: CGFloat = hasard() * tour
+        let onde1: CGFloat = 5 + hasard() * 9
+        let onde2: CGFloat = 2 + hasard() * 4
+        let coeur: CGFloat = 0.25 + hasard() * 0.5
+        c.saveGState()
+        c.clip(to: zone)
+        c.setFillColor((ton >= 0 ? melange(teinte, .white, ton) : melange(teinte, noir, -ton)).cgColor)
+        c.fill(zone)
+        for k in 0..<34 {
+          let part: CGFloat = (CGFloat(k) + hasard()) / 34
+          let ecart: CGFloat = abs(part - coeur)
+          let large = k % 6 == 0
+          let fonce = hasard() < 0.76
+          let force: CGFloat = large ? 0.05 + hasard() * 0.05 : 0.07 + hasard() * 0.13
+          let trait: CGFloat = large ? 7 + hasard() * 9 : 0.7 + hasard() * 1.7
+          let ampleur: CGFloat = 0.35 + 1.5 * max(0, 0.5 - ecart)
+          c.setStrokeColor((fonce ? sombre : clair).withAlphaComponent(force).cgColor)
+          c.setLineWidth(trait)
+          c.beginPath()
+          var x: CGFloat = 0
+          while x <= taille.width {
+            let t: CGFloat = tour * x / taille.width
+            let o1: CGFloat = onde1 * CGFloat(sin(Double(t + phase1)))
+            let o2: CGFloat = onde2 * CGFloat(sin(Double(3 * t + phase2)))
+            let q = CGPoint(x: x, y: y0 + part * lame + ampleur * (o1 + o2))
+            if x == 0 { c.move(to: q) } else { c.addLine(to: q) }
+            x += 16
+          }
+          c.strokePath()
+        }
+        c.setFillColor(sombre.withAlphaComponent(0.18).cgColor)
+        c.fill(CGRect(x: 0, y: y0, width: taille.width, height: 1.5))
+        c.restoreGState()
+      }
+    }
   }
 
   /*

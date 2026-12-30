@@ -105,10 +105,17 @@ describe('le rendu retenu : C, « Chaleureux du soir », sans ses lampes', () =>
     expect(expl).toMatch(/MURS_DE_LA_VISITE = '#F6F1E8'/);
   });
 
-  it('« enlève les textures sur les meubles » : plus de fil de bois ni de trame dessinés', () => {
+  it('« enlève les textures sur les meubles » : aucune trame sur les tissus, et un bois peint comme le parquet, jamais rayé', () => {
     expect(swift).not.toMatch(/textureDuMeuble/);
     const meuble = swift.slice(swift.indexOf('private static func materiauDuMeuble'), swift.indexOf('static func teinteReelle'));
     expect(meuble).not.toMatch(/contentsTransform/);
+    // Le tissu reste un aplat : sa matière vient de la lumière et de ses plis.
+    const tissu = meuble.slice(meuble.indexOf('case 2:'), meuble.indexOf('case 3'));
+    expect(tissu).toMatch(/^case 2:/);
+    expect(tissu).not.toMatch(/contents/);
+    // Le bois a retrouvé son fil (images de référence du patron, 30/12/2026) ; un seul mot rend l'aplat.
+    expect(meuble).toMatch(/if Self\.BOIS_VEINE, let image = Self\.imageDuBois\(teinte\)/);
+    expect(swift).toMatch(/static let BOIS_VEINE = (true|false)/);
   });
 
   it('le parquet garde son veinage, les meubles leur teinte de matière et leur ombre de contact', () => {
