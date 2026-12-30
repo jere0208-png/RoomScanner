@@ -250,7 +250,7 @@ describe('3. le menu du plan, regroupé', () => {
       'Scanner un sous-sol',
       'Dessiner un étage',
       'Dessiner un sous-sol',
-      'Dessiner une pièce à la main',
+      'Choisir une pièce toute faite',
       'Redétecter les pièces',
       'Décorer',
       'Placer prises et interrupteurs',

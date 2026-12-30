@@ -1666,7 +1666,7 @@ export function ResultScreen() {
     qui la rend visible est déjà retombé à `null` quand le choix arrive. Le
     mur voyage donc dans une référence, qui, elle, ne se vide pas en route.
   */
-  const murAPercer = useRef<string | null>(null);
+  const murAPercer = useRef<{ id: string; ici?: [number, number] } | null>(null);
   const [choixOuverture, setChoixOuverture] = useState(false);
   /*
     LA MENUISERIE DONT ON CHANGE LA NATURE.
@@ -1828,9 +1828,9 @@ export function ResultScreen() {
     CE QU'ON FAIT D'UN MUR — les gestes de l'ancienne barre flottante, que le
     menu fixe porte désormais : percer, l'appareillage, retirer.
   */
-  const percerLeMur = (wallId: string) => {
+  const percerLeMur = (wallId: string, ici?: [number, number]) => {
     // On demande CE QU'ON PERCE avant de percer : voir `ChoixOuverture`.
-    murAPercer.current = wallId;
+    murAPercer.current = { id: wallId, ici };
     setChoixOuverture(true);
   };
   const [renaming, setRenaming] = useState(false);
@@ -4626,7 +4626,15 @@ export function ResultScreen() {
   // « 35 élec. » ne s'écrit plus : à côté des m², il coupait le nom du plan, et
   // l'abréviation restait seule dans le menu. VoiceOver, qui dit « 35 points
   // électriques », le garde.
-  const chiffres = metrics
+  /*
+    UNE PIÈCE ISOLÉE EN 3D SE NOMME EN HAUT — contrôle du 30/12 : l'en-tête
+    disait toujours « 5 pièces », et rien ne rappelait qu'on n'en regardait
+    qu'une.
+  */
+  const seule = vue === '3d' && pieceIsolee ? rooms.find((r) => r.id === pieceIsolee) : undefined;
+  const surfaceSeule = seule ? parts.find((x) => x.roomId === seule.id)?.surface : undefined;
+  const aireSeule = surfaceSeule ? `${surfaceSeule.exact ? '' : '≈ '}${surfaceSeule.area.toFixed(2).replace('.', ',')} m²` : '';
+  const chiffres = seule ? [seule.name, aireSeule].filter(Boolean).join(' · ') : metrics
     .filter((m) => m.label !== 'élec.')
     // Un écran étroit (iPhone SE en affichage agrandi) ne garde que la surface.
     .filter((m) => (!surfaceMaison && winLargeur >= 360) || /m²/.test(m.label))
@@ -5098,7 +5106,7 @@ export function ResultScreen() {
                             onPress: scannerUnePiece,
                           },
                           {
-                            label: 'Dessiner une pièce à la main',
+                            label: 'Choisir une pièce toute faite',
                             icon: 'crayon' as const,
                             hint: 'Devant vous : poussez, étirez les côtés.',
                             onPress: dessinerUnePiece,
@@ -6052,7 +6060,9 @@ export function ResultScreen() {
             onEditRoomName={promptRoomFor}
             onPierChange={(p) => {
               // Un retour pris efface tout le reste — sauf lui-même.
-              if (p) seuleSelection('retour');
+              // Déjà pris, il se redessine (une ouverture vient d'y être posée) : ce
+              // n'est pas un choix, et la porte neuve reste choisie.
+              if (p && p.wallId !== pier?.wallId) seuleSelection('retour');
               setPier(p);
             }}
             onSelectFixture={(id, wallId) => {
@@ -7845,7 +7855,7 @@ export function ResultScreen() {
                     haptic('succes');
                     seuleSelection('meuble');
                     setSelectedObjectId(id);
-                    astuce('Caisson posé : 40 cm de profondeur, 30 cm de retombée. Ses cotes se règlent dans sa barre.', {
+                    astuce('Caisson posé. Ses cotes se règlent en bas.', {
                       icone: 'undo',
                       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
                     });
@@ -8002,7 +8012,7 @@ export function ResultScreen() {
                     mot: 'Porte',
                     icone: SOLAIRES.ouvertures,
                     sansMot: true,
-                    onPress: () => percerLeMur(mur.id),
+                    onPress: () => percerLeMur(mur.id, [pier.t0, pier.t1]),
                   },
                   {
                     label: modeElec ? 'Élec' : 'De face',
@@ -8045,7 +8055,7 @@ export function ResultScreen() {
                   ? 'Touchez le second point'
                   : 'Touchez un point'
             }
-            note={regle.b ? '' : 'S’accroche aux murs et aux meubles'}
+            note={regle.b ? '' : 'Mur, coin ou meuble'}
             // Avant le premier point, le geste se montre (diagnostic du patron).
             illustration={!regle.a ? <AnimationDeMesure /> : undefined}
             onFermer={() => sortirLaRegle(false)}
@@ -8458,12 +8468,13 @@ export function ResultScreen() {
       />
       <ChoixOuverture
         visible={choixOuverture}
+        surUnBout={!!murAPercer.current?.ici}
         onClose={() => setChoixOuverture(false)}
         onChoisir={(nature) => {
           const mur = murAPercer.current;
           murAPercer.current = null;
           if (!mur) return;
-          const id = addOpening(mur, nature);
+          const id = addOpening(mur.id, nature, mur.ici);
           haptic('succes');
           /*
             LA MENUISERIE NEUVE DEMANDE SES COTES — relevé du patron :
@@ -8472,13 +8483,23 @@ export function ResultScreen() {
             on donne maintenant d'un coup ce qu'on a mesuré.
           */
           if (id) {
+            /*
+              ELLE EST CHOISIE, ET ELLE SEULE — le mur restait choisi sous elle :
+              la carte montrait la fenêtre, la croix rouge emportait le mur
+              entier (contrôle de compréhension du 30/12).
+            */
+            seuleSelection('ouverture');
+            effacerRetour();
             setSelectedOpeningId(id);
             setCoteOuverture(id);
             ouvertureNeuve.current = id;
           } else {
             // Plus une place libre entre ses menuiseries : on le dit plutôt
             // que d'empiler une ouverture sur une autre (agent testeur PLAN 2D).
-            astuce('Plus de place sur ce mur : déplacez ou réduisez une ouverture.', { icone: 'ouvertures' });
+            astuce(
+              mur.ici ? 'Ce bout de mur est trop court pour une ouverture.' : 'Plus de place sur ce mur : déplacez ou réduisez une ouverture.',
+              { icone: 'ouvertures' },
+            );
           }
         }}
       />

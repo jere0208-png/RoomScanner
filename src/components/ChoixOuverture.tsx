@@ -153,10 +153,13 @@ function VignetteBaie({ teinte, trait }: { teinte: string; trait: string }) {
 
 export function ChoixOuverture({
   visible,
+  surUnBout = false,
   onClose,
   onChoisir,
 }: {
   visible: boolean;
+  /** Un bout de mur est choisi : elle s'y pose, et non au milieu. */
+  surUnBout?: boolean;
   onClose: () => void;
   onChoisir: (nature: NatureOuverture) => void;
 }) {
@@ -201,7 +204,7 @@ export function ChoixOuverture({
     <SheetShell
       visible={visible}
       onClose={onClose}
-      entete={<EnTeteFenetre titre="Qu’est-ce qu’on perce ?" sousTitre="Elle se pose au milieu du mur." style={styles.entete} />}
+      entete={<EnTeteFenetre titre="Qu’est-ce qu’on perce ?" sousTitre={surUnBout ? 'Elle se pose sur le bout de mur choisi.' : 'Elle se pose au milieu du mur.'} style={styles.entete} />}
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;

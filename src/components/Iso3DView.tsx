@@ -35,7 +35,8 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
-import { cotesExterieures } from '../geometry/cotes3d';
+import { facadesACoter } from '../geometry/cotes3d';
+import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
 import { rangerLesEtiquettes, type Etiquette3D } from '../ui/etiquettes3d';
 import { mettreAPlat } from '../ui/canevas';
 import { estUnGlissement, estUnTap } from '../ui/geste';
@@ -142,6 +143,9 @@ const tailleDeLEtiquette = (nom: string, aire: string) => ({
   w: Math.max(46, Math.max(nom.length, aire.length) * 6 + 14),
   h: nom ? 38 : 24,
 });
+
+/** La même, réduite à son nom. */
+const HAUTEUR_DU_NOM = 22;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -1507,6 +1511,8 @@ export function Iso3DView({
   // dépend du nombre de points est un centre qui bouge pour rien.
   const { center, radius3d } = useMemo(() => sceneFraming(faces), [faces]);
   /** Le haut des murs : à la verticale, c'est lui qui est à l'échelle du plan (voir `avanceDeLaCible`). */
+  /** Les façades à coter : elles ne dépendent pas de l'angle de vue. */
+  const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms), [keptWalls, scene.rooms]);
   const hautDesMurs = useMemo(
     () => scene.floorY + keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
     [keptWalls, scene.floorY],
@@ -1829,6 +1835,11 @@ export function Iso3DView({
       };
     };
 
+    const versLEcran = (p: P3) => {
+      const q = project(p);
+      return { x: q.sx, y: q.sy };
+    };
+
     // Faces de volume qui tournent le dos à la caméra : jetées avant même
     // d'être projetées. Un mur ne peut donc plus montrer ses deux faces à la
     // fois, et aucun tri en profondeur n'a à les départager.
@@ -2137,6 +2148,8 @@ export function Iso3DView({
           /** Nom de la pièce, tel qu'il est posé sur le plan 2D. */
           name: string;
           area: string;
+          /** Sans la surface : elle ne tenait pas dans la pièce. */
+          court?: boolean;
         }
       | {
           /** Une cote d'architecte : ses traits, et son chiffre sur la ligne. */
@@ -2266,6 +2279,26 @@ export function Iso3DView({
       lattes ou carreaux) : les points ne disaient plus rien qu'elle ne
       dise mieux. L'ÉTIQUETTE, elle, reste — « le nom et le sol ».
     */
+    /*
+      LES COTES DE L'ENVELOPPE, À LA FAÇON D'UN ARCHITECTE — relevé du
+      patron : « plus professionnelles, sans gêner le plan avec les
+      délimitations et sans gros bloc blanc arrière ». Seule l'enveloppe se
+      cote, hors du volume : la ligne parallèle à la façade, deux rappels
+      fins, une oblique à chaque bout, le chiffre sans fond. La hauteur, une
+      fois. Leur place se cherche à l'écran (`ui/cotesEcran`), avant celle
+      des étiquettes, qui s'en écartent.
+    */
+    const cotes =
+      showMeasures && !interacting && !pov
+        ? rangerLesCotes(
+            facades,
+            pleinsDeLaMaison(keptWalls, scene.rooms.map((r) => r.surface?.pts ?? []), versLEcran),
+            { x: st, z: ct },
+            versLEcran,
+            layout,
+            cp < 0.85,
+          )
+        : [];
     if (showSurfaces && !interacting) {
       const posees: Etiquette3D[] = [];
       const premiere = items.length;
@@ -2273,10 +2306,16 @@ export function Iso3DView({
         if (!room.surface) continue;
         // Même cartouche qu'en 2D, au même endroit : le nom donné sur le
         // plan se retrouve au centre de la pièce sur le modèle.
-        const q = project({ x: room.labelAt.x, y: 0, z: room.labelAt.z });
+        /*
+          À HAUTEUR DU FAÎTE : c'est par l'ouverture du haut qu'on voit dans
+          une pièce. Au sol, maison inclinée, le point visé passait derrière
+          la cloison et « Chambre » se lisait sur le canapé du séjour.
+        */
+        const yNom = pov ? 0 : hautDesMurs;
+        const q = project({ x: room.labelAt.x, y: yNom, z: room.labelAt.z });
         // Et elle ne s'écrit pas sur une façade aveugle : quand un pan
         // PLEIN se dresse entre l'œil et son point, on se tait.
-        if (!solidWalls || !masqueParUnMur(room.labelAt, q)) {
+        if (!solidWalls || !masqueParUnMur(room.labelAt, project({ x: room.labelAt.x, y: 0, z: room.labelAt.z }))) {
           const nom = roomNames.get(room.roomId) ?? '';
           const aire = `${room.surface.exact ? '' : '≈ '}${room.surface.area
             // La même surface que sur le plan, au centième.
@@ -2288,7 +2327,7 @@ export function Iso3DView({
             y: q.sy,
             ...taille,
             contour: room.surface.pts.map((p) => {
-              const e = project({ x: p.x, y: 0, z: p.z });
+              const e = project({ x: p.x, y: yNom, z: p.z });
               return { x: e.sx, y: e.sy };
             }),
           });
@@ -2302,13 +2341,13 @@ export function Iso3DView({
           });
         }
       }
-      rangerLesEtiquettes(posees).forEach((p, k) => {
+      const places = rangerLesEtiquettes(posees, obstaclesDesCotes(cotes), HAUTEUR_DU_NOM);
+      places.forEach((p, k) => {
         const it = items[premiere + k];
-        if (it.kind === 'area') {
-          it.x = p.x;
-          it.y = p.y;
-        }
+        if (p && it.kind === 'area') Object.assign(it, p);
       });
+      // Celles qui n'ont de place nulle part se taisent, la dernière d'abord.
+      for (let k = places.length - 1; k >= 0; k--) if (!places[k]) items.splice(premiere + k, 1);
     }
 
     // ------------------------------------------- appareillage électrique
@@ -2666,7 +2705,8 @@ export function Iso3DView({
         if (norm < 22) return;
         const courte = norm < 46;
         const opacity = fine || courte ? detail : 1;
-        if (opacity < 0.03) return;
+        // Franche ou absente : à demi effacée, elle se lit comme un défaut.
+        if (opacity < 0.6) return;
         let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
         if (angle > 90) angle -= 180;
         if (angle < -90) angle += 180;
@@ -2688,7 +2728,8 @@ export function Iso3DView({
       const solY = keptWalls.length
         ? Math.min(...keptWalls.map((x) => x.yCenter - x.height / 2))
         : 0;
-      for (const o of keptOpenings) {
+      // Vue du dessus, une menuiserie n'a ni hauteur ni face : sa cote tombait sur le mur.
+      for (const o of cp > 0.9 && !pov ? [] : keptOpenings) {
         const y0 = Math.max(0, o.yCenter - o.height / 2 - solY);
         const y1 = y0 + o.height;
         const pa = project({ x: o.a.x, y: y1, z: o.a.z });
@@ -2698,57 +2739,17 @@ export function Iso3DView({
         edgeLabel(bas, pa, `${o.height.toFixed(2).replace('.', ',')} m`, true);
       }
 
-      /*
-        LES COTES DE L'ENVELOPPE, À LA FAÇON D'UN ARCHITECTE — relevé du
-        patron : « plus professionnelles, sans gêner le plan avec les
-        délimitations et sans gros bloc blanc arrière ». Un chiffre détouré
-        de blanc se posait au faîte de CHAQUE mur, cloisons comprises, et
-        une hauteur sur chaque angle. Seule l'enveloppe se cote, hors du
-        volume (voir `geometry/cotes3d`) : la ligne de cote parallèle à la
-        façade, deux rappels fins, une oblique à chaque bout, le chiffre sur
-        la ligne, côté extérieur, sans fond. La hauteur, une fois.
-      */
-      const centre = project(center);
-      for (const k of cotesExterieures(keptWalls, scene.rooms, { x: st, z: ct }, undefined, 'gauche', cp > 0.9)) {
-        const pa = project(k.a);
-        const pb = project(k.b);
-        const lx = pb.sx - pa.sx;
-        const ly = pb.sy - pa.sy;
-        const l = Math.hypot(lx, ly);
-        // Trop courte à l'écran, la cote ne porterait pas son chiffre.
-        if (l < 24) continue;
-        const traits = k.rappels.map(([r0, r1]) => {
-          const q0 = project(r0);
-          const q1 = project(r1);
-          return { x1: q0.sx, y1: q0.sy, x2: q1.sx, y2: q1.sy, w: 0.75 };
-        });
-        traits.push({ x1: pa.sx, y1: pa.sy, x2: pb.sx, y2: pb.sy, w: 1 });
+      for (const k of cotes) {
+        const l = Math.hypot(k.b.x - k.a.x, k.b.y - k.a.y);
+        const traits = k.rappels.map(([p, q]) => ({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, w: 0.75 }));
+        traits.push({ x1: k.a.x, y1: k.a.y, x2: k.b.x, y2: k.b.y, w: 1 });
         // L'oblique d'architecte, à 45° de la ligne, à chaque bout.
-        const ux = lx / l;
-        const uy = ly / l;
+        const ux = (k.b.x - k.a.x) / l;
+        const uy = (k.b.y - k.a.y) / l;
         const ox = (ux - uy) * Math.SQRT1_2 * 4;
         const oy = (ux + uy) * Math.SQRT1_2 * 4;
-        for (const q of [pa, pb]) traits.push({ x1: q.sx - ox, y1: q.sy - oy, x2: q.sx + ox, y2: q.sy + oy, w: 1.3 });
-        // Le chiffre suit la ligne, lisible de gauche à droite, côté extérieur.
-        let angle = (Math.atan2(ly, lx) * 180) / Math.PI;
-        if (angle > 90) angle -= 180;
-        if (angle <= -90) angle += 180;
-        const rad3 = (angle * Math.PI) / 180;
-        // Le « haut » du texte à l'écran (l'axe y descend).
-        const haut = { x: Math.sin(rad3), y: -Math.cos(rad3) };
-        const mx = (pa.sx + pb.sx) / 2;
-        const my = (pa.sy + pb.sy) / 2;
-        const dehors = (mx - centre.sx) * haut.x + (my - centre.sy) * haut.y >= 0;
-        const decale = dehors ? 3.5 : -12.5;
-        items.push({
-          kind: 'cote',
-          depth: 1e6,
-          traits,
-          x: mx + haut.x * decale,
-          y: my + haut.y * decale,
-          angle,
-          text: k.texte,
-        });
+        for (const q of [k.a, k.b]) traits.push({ x1: q.x - ox, y1: q.y - oy, x2: q.x + ox, y2: q.y + oy, w: 1.3 });
+        items.push({ kind: 'cote', depth: 1e6, traits, x: k.x, y: k.y, angle: k.angle, text: k.texte });
       }
     }
 
@@ -3633,7 +3634,8 @@ export function Iso3DView({
                 (() => {
                   // Cartouche identique à celui du plan 2D : cadre, nom
                   // au-dessus, surface en dessous.
-                  const { w: wpx, h: hpx } = tailleDeLEtiquette(item.name, item.area);
+                  const { w: wpx, h: entiere } = tailleDeLEtiquette(item.name, item.area);
+                  const hpx = item.court ? HAUTEUR_DU_NOM : entiere;
                   return (
                     <React.Fragment key={i}>
                       <Rect
@@ -3649,7 +3651,7 @@ export function Iso3DView({
                       {item.name !== '' && (
                         <SvgText
                           x={item.x}
-                          y={item.y - 3}
+                          y={item.y + (item.court ? 4 : -3)}
                           fontSize={11}
                           fontWeight="700"
                           fill={c.ink}
@@ -3657,15 +3659,17 @@ export function Iso3DView({
                           {item.name}
                         </SvgText>
                       )}
-                      <SvgText
-                        x={item.x}
-                        y={item.y + (item.name !== '' ? 12 : 4)}
-                        fontSize={item.name !== '' ? 10 : 11}
-                        fontWeight="700"
-                        fill={c.inkSoft}
-                        textAnchor="middle">
-                        {item.area}
-                      </SvgText>
+                      {!item.court && (
+                        <SvgText
+                          x={item.x}
+                          y={item.y + (item.name !== '' ? 12 : 4)}
+                          fontSize={item.name !== '' ? 10 : 11}
+                          fontWeight="700"
+                          fill={c.inkSoft}
+                          textAnchor="middle">
+                          {item.area}
+                        </SvgText>
+                      )}
                     </React.Fragment>
                   );
                 })()

@@ -113,10 +113,12 @@ import {
   longueurCotee,
   bornesAuNu,
   repereDePiece,
+  coteDeLaFace,
   demiFacesDe,
   epaisseurDe,
   faceDuCote,
   facesDesMurs,
+  tenirLesFaces,
   NIVEAU_RDC,
   niveauDe,
   niveauxPresents,
@@ -1809,6 +1811,12 @@ function migrateSave(entree: SavedScan): SavedScan {
   */
   return aJour ? s : { ...s, schema: SCHEMA_PLAN };
 }
+
+/** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
+const tenues = <T extends { walls: WallSeg[] }>(avant: WallSeg[], soude: T): T => ({
+  ...soude,
+  walls: tenirLesFaces(avant, soude.walls),
+});
 
 /**
  * CE QUI TIENT À UN MUR COUPÉ PASSE SUR SON MORCEAU — et rien d'autre ne bouge.
@@ -4044,6 +4052,8 @@ export interface ScanState {
   addOpening: (
     wallId: string,
     nature?: 'door' | 'window' | 'opening',
+    /** Le bout de mur touché, en fractions du mur (0 à 1) : elle s'y pose, ou nulle part. */
+    ici?: [number, number],
   ) => string | undefined;
   /**
    * TOUTES LES COTES D'UNE OUVERTURE, EN UN GESTE — largeur, hauteur,
@@ -6462,7 +6472,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       // La soudure de tout recouvrement, partiel compris (voir `souderLesRecouvrements`).
       const soude = aimant
-        ? souderLesRecouvrements(deplaces, pieces, mesMurs)
+        ? tenues(murs, souderLesRecouvrements(deplaces, pieces, mesMurs))
         : { walls: deplaces, rooms: pieces };
       // Les menuiseries de ces murs suivent, sinon elles restent en l'air.
       const suiveuses = new Set<string>();
@@ -7517,7 +7527,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         wallIds,
       };
       // Un côté qui longe en partie un mur existant le partage (`souderLesRecouvrements`).
-      const soude = souderLesRecouvrements([...st.walls, ...neufs], [...st.rooms, piece], new Set(neufs.map((w) => w.id)));
+      const soude = tenues(
+        st.walls,
+        souderLesRecouvrements([...st.walls, ...neufs], [...st.rooms, piece], new Set(neufs.map((w) => w.id))),
+      );
       const ids = new Set(neufs.map((w) => w.id));
       set({
         walls: 'epaisseur' in epaisseur ? devinerLesNatures(soude.walls, ids) : soude.walls,
@@ -8328,8 +8341,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             // Tracé à la main : voir `WallSeg.auNu`.
             auNu: true,
           }));
+          /*
+            LE PROLONGEMENT EST DANS L'ALIGNEMENT DU MUR : contre une façade
+            relevée, il en reprend la face. Centré sur le trait, il faisait
+            une marche de sept centimètres dans la pièce neuve.
+          */
+          const face = coteDeLaFace(st.walls, contre);
           const prolongement: WallSeg[] = prolongee
-            ? [{ ...murs[0], id: `mur-${cle}-p`, a: { ...contre.b }, b: { ...fin } }]
+            ? [
+                {
+                  ...murs[0],
+                  id: `mur-${cle}-p`,
+                  a: { ...contre.b },
+                  b: { ...fin },
+                  ...(face ? { auNu: undefined, vu: face, faceTenue: true, epaisseur: contre.epaisseur } : {}),
+                },
+              ]
             : [];
           let walls: WallSeg[] = [...st.walls, ...murs, ...prolongement];
           let rooms = st.rooms;
@@ -8353,7 +8380,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             photos = surLesMorceaux(st.walls, walls, st.photos, reprojectAnchors);
           }
           // Un côté qui tombe sur le mur d'une autre pièce le partage (voir `souderLesRecouvrements`).
-          const soude = souderLesRecouvrements(
+          const soude = tenues(st.walls, souderLesRecouvrements(
             walls,
             [
               ...rooms,
@@ -8367,7 +8394,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               },
             ],
             new Set([...murs, ...prolongement].map((w) => w.id)),
-          );
+          ));
           set({
             walls: soude.walls,
             fixtures: surLesMorceaux(walls, soude.walls, fixtures, reprojectFixtures),
@@ -8435,7 +8462,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // Tracé à la main : voir `WallSeg.auNu`.
         auNu: true,
       }));
-      const soude = souderLesRecouvrements(
+      const soude = tenues(st.walls, souderLesRecouvrements(
         [...st.walls, ...murs],
         [
           ...st.rooms,
@@ -8448,7 +8475,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           },
         ],
         new Set(murs.map((w) => w.id)),
-      );
+      ));
       set({
         walls: soude.walls,
         rooms: soude.rooms,
@@ -12255,7 +12282,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       Le paramètre est facultatif : `addOpening(mur)` continue de poser une
       baie, comme le geste d'avant.
     */
-    addOpening: (wallId, nature = 'opening') => {
+    addOpening: (wallId, nature = 'opening', ici) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
       // Rien à poser : pas d'entrée d'historique non plus, sinon l'annulation
@@ -12279,9 +12306,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .map((x): [number, number] =>
           plein(x) ? x : [x[0] <= 0 ? 0.1 : x[0] + 0.02, x[1] >= wallLen ? wallLen - 0.1 : x[1] - 0.02],
         )
+        // Le bout de mur touché borne sa place : ailleurs, on croyait que rien ne s'était passé (30/12).
+        .map(([t0, t1]): [number, number] => (ici ? [Math.max(t0, ici[0] * wallLen), Math.min(t1, ici[1] * wallLen)] : [t0, t1]))
         .filter(([t0, t1]) => t1 - t0 >= minimum - 1e-9);
       if (libres.length === 0) return;
-      const auMilieu = libres.find(([t0, t1]) => t0 <= wallLen / 2 && t1 >= wallLen / 2);
+      const milieu = (ici ? (ici[0] + ici[1]) / 2 : 0.5) * wallLen;
+      const auMilieu = libres.find(([t0, t1]) => t0 <= milieu && t1 >= milieu);
       const place =
         auMilieu && auMilieu[1] - auMilieu[0] >= Math.min(cotes.largeur, wallLen * 0.9)
           ? auMilieu
@@ -12294,7 +12324,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const len = Math.min(cotes.largeur, pleinMur ? wallLen * 0.9 : place[1] - place[0]);
       const ux = (wall.b.x - wall.a.x) / wallLen;
       const uz = (wall.b.z - wall.a.z) / wallLen;
-      const tc = Math.min(Math.max(wallLen / 2, place[0] + len / 2), place[1] - len / 2);
+      const tc = Math.min(Math.max(milieu, place[0] + len / 2), place[1] - len / 2);
       const mid = { x: wall.a.x + ux * tc, z: wall.a.z + uz * tc };
       const base = wall.yCenter - wall.height / 2;
       const allege = Math.min(cotes.allege, Math.max(0, wall.height - 0.4));
