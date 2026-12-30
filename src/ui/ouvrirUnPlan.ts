@@ -11,7 +11,7 @@ import { rangerLeTravail } from './miseDeCote';
 import { dernierPlan, exempleGarde } from './recherche';
 import { quandLu, sansPerdreLeReleve } from './releveInterrompu';
 
-export type GesteDOuverture = 'plan' | '3d' | 'decorer' | 'envoyer' | 'visiter' | 'meubler';
+export type GesteDOuverture = 'plan' | '3d' | 'ra' | 'decorer' | 'envoyer' | 'visiter' | 'meubler';
 
 export function ouvrirUnPlan(id: string, geste: GesteDOuverture = 'plan', niveau?: number): void {
   const { saves, brouillon } = useScanStore.getState();

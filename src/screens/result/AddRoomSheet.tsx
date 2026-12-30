@@ -122,7 +122,7 @@ export function AddRoomSheet({
       ? 'Contre le mur choisi. Ses cotes se règlent ensuite.'
       : planVide
         ? 'Ses cotes se règlent ensuite.'
-        : 'À côté du plan. Pour l’accoler, touchez d’abord un mur.';
+        : 'À côté du plan. Pour l’accoler, touchez d’abord un mur extérieur.';
 
   const champ = (
     label: string,

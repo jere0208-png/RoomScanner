@@ -79,6 +79,26 @@ describe('sur l’accueil', () => {
     act(() => t.unmount());
   });
 
+  it('« caméra » ou « réalité » y trouvent la réalité augmentée', () => {
+    useScanStore.setState({ saves: [
+      { id: 'b', name: 'Maison des Pins', createdAt: 3, updatedAt: 3, walls: [{ id: 'm', type: 'wall', a: { x: 0, z: 0 }, b: { x: 3, z: 0 }, height: 2.5, yCenter: 1.25 }], openings: [], objects: [], rooms: [] },
+    ] as never });
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(<HomeScreen />);
+    });
+    const touche = (l: string) =>
+      t.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === l)[0];
+    act(() => touche('Rechercher un plan, une pièce ou une fonction').props.onPress());
+    for (const mot of ['réalité', 'caméra']) {
+      act(() => t.root.findByType(TextInput).props.onChangeText(mot));
+      expect(touche('Voir en réalité augmentée, Maison des Pins')).toBeTruthy();
+    }
+    act(() => touche('Voir en réalité augmentée, Maison des Pins').props.onPress());
+    expect(useScanStore.getState().gesteDOuverture).toBe('ra');
+    act(() => t.unmount());
+  });
+
   it('dit quand rien ne correspond', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {

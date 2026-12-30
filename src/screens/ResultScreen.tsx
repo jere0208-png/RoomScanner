@@ -2151,6 +2151,10 @@ export function ResultScreen() {
       setCatalogue(true);
       return;
     }
+    if (geste === 'ra') {
+      voirChezSoi();
+      return;
+    }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
     // Une fois, à l'arrivée.
@@ -2893,8 +2897,12 @@ export function ResultScreen() {
     percé, l'appui prend un BOUT, et la pièce demandée « contre ce mur »
     partait à côté du plan. Un bout désigne son mur entier.
   */
-  const murDAppui =
+  const murChoisi =
     selectedWallId ?? walls.find((w) => w.id === pier?.wallId && niveauDe(w) === niveauCourant)?.id ?? null;
+  // Une cloison entre deux pièces n'a pas de côté libre : la feuille promettait
+  // « contre le mur choisi » et la pièce partait à l'autre bout du logement.
+  const cloisonChoisie = !!murChoisi && rooms.filter((r) => r.wallIds?.includes(murChoisi)).length > 1;
+  const murDAppui = cloisonChoisie ? null : murChoisi;
   /*
     LE DÉCOUPAGE EN PIÈCES SE MÉMOÏSE — et pas seulement pour lui-même.
 
@@ -5113,7 +5121,7 @@ export function ResultScreen() {
                     label: 'Ajouter une pièce',
                     icon: 'piece' as const,
                     hint: scanPossible
-                      ? 'La scanner ou la dessiner, sur ce plan.'
+                      ? 'La scanner ou la choisir, sur ce plan.'
                       : 'À vos mesures, contre un mur ou à côté.',
                     onPress: () => {
                       if (!scanPossible) {
@@ -5135,7 +5143,7 @@ export function ResultScreen() {
                           {
                             label: 'Choisir une pièce toute faite',
                             icon: 'crayon' as const,
-                            hint: 'À vos mesures, sans la scanner.',
+                            hint: 'Sans scanner. Ses cotes se règlent ensuite.',
                             onPress: dessinerUnePiece,
                           },
                         ],

@@ -336,3 +336,7 @@ Quatrième contrôle design (refusé, 2 bloquants et 3 gênants), corrigé le 30
 DESSINÉS (façades épaissies), pas sur l'épaisseur brute ; une étiquette de surface garde son centre dans sa pièce, préfère rester sur
 la maison, et tous les noms sans surface valent mieux qu'une pièce sans nom ; en 2D, un nom garde de l'air avec les meubles ; le bleu
 d'un bout de mur tombe pile sur le noir ; les rangées de « Décorer » vont jusqu'aux bords, la carte suivante dépasse toujours.
+
+Troisième contrôle de compréhension : ACCEPTÉ (30/12, version 1e082a1). Corrigé ensuite : depuis une cloison entre deux pièces, la feuille
+ne promet plus « contre le mur choisi » et dit de toucher un mur EXTÉRIEUR ; la recherche de l'accueil trouve la réalité augmentée ;
+« La scanner ou la choisir ». Reste, pour la livraison du catalogue : la pièce accolée part du début du mur, pas du bout touché.
