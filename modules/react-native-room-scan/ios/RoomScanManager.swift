@@ -1200,7 +1200,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     cibleDouteuse = gardee?.identifier ?? (lequel?["ident"] as? UUID)
     // Le plus grand trou du contour, au centimètre (voir `trouDuContour`).
-    let trou = RoomScanManager.trouDuContour(vus.murs)
+    // Deux bouts libres face à face d'abord ; sinon le regard, depuis le chemin.
+    let faceAFace: Float = RoomScanManager.trouDuContour(vus.murs)
+    let trou: Float = faceAFace > 0 ? faceAFace : VuDuTrajet.trouVuDuChemin(vus.murs, chemin: trajet)
     let apercu = [
       vus.murs.count, vus.objets, vus.portes, vus.fenetres, douteux,
       Int((trou * 100).rounded()),
