@@ -313,5 +313,5 @@ meubles du plan électrique. Écarté : grossir RJ45, LV, PL (le patron veut que
 Second contrôle design (refusé, 8 bloquants corrigés, gardés par `controle3012`) : la rangée des gestes va par pages (`pagesDeGestes`) pour
 qu'aucun ne soit coupé sous la flèche ; étiquettes de la maquette rangées dans leur pièce (`etiquettes3d`) ; cotes
 de la vue du dessus au faîte des murs ; ronds du mur choisi jamais sur un nom ; nom de pièce qui s'écarte d'un meuble au
-centimètre. Reste : ombre du bouton Retour coupée par le fond du titre ; en sombre, le haut des murs est blanc en 2D
-et ardoise en 3D (au patron de choisir) ; pastille « D'origine » des murs légèrement bleutée.
+centimètre. Reste : ombre du bouton Retour coupée par le fond du titre ;
+pastille « D'origine » des murs légèrement bleutée.

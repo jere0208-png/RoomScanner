@@ -850,7 +850,7 @@ export function Toolbar3D({
           lignes: [
             { cle: 'sol', icone: 'grille', libelle: 'Sol', aide: 'Le sol de chaque pièce, ses lattes ou son image relevée', actif: showSol, vide: contenu.pieces === 0 ? RIEN.surfaces : null, onBascule: () => setShowSol(!showSol) },
             { cle: 'murs', icone: 'murs', libelle: 'Murs pleins', aide: 'Éteint, ceux de devant s’effacent', actif: solidWalls, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: toggleSolidWalls },
-            { cle: 'arase', icone: 'selection', libelle: 'Haut des murs en noir', aide: 'Comme sur le plan. Éteint, il prend la couleur du mur', actif: hautDesMursNoir, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setHautDesMursNoir(!hautDesMursNoir) },
+            { cle: 'arase', icone: 'selection', libelle: 'Haut des murs comme le plan', aide: 'Éteint, il prend la couleur du mur', actif: hautDesMursNoir, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setHautDesMursNoir(!hautDesMursNoir) },
           ],
         },
         {

@@ -270,7 +270,7 @@ describe('la maquette 3D', () => {
     ouvrirLeReste(t, 'Sol, murs, couleurs, pièce isolée');
     const vu = textes(t);
     expect(vu).toContain('Afficher sur la maquette');
-    for (const mot of ['Sol', 'Murs pleins', 'Haut des murs en noir', 'Volumes de salle d’eau', 'Pièce isolée', 'Tout le logement', 'Séjour']) {
+    for (const mot of ['Sol', 'Murs pleins', 'Haut des murs comme le plan', 'Volumes de salle d’eau', 'Pièce isolée', 'Tout le logement', 'Séjour']) {
       expect(vu).toContain(mot);
     }
     expect(vu).not.toContain('Points cardinaux');
