@@ -11,11 +11,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { catalogItem } from '../src/geometry/catalogue';
+import { socketsOf } from '../src/geometry/electrical';
+import { appartementExemple } from '../src/data/exemple';
 import { circuitsDesAppareils } from '../src/geometry/fichePiece';
 import { filtrerAuNiveau, roomParts } from '../src/geometry/floorplan';
 import { constatsDuLogement, listeDuLogement, placerAuxNiveaux } from '../src/geometry/listedulogement';
 import {
   checkElectrical,
+  exigencesDeLaPiece,
   fixturePlacement,
   logementEntier,
   plansDeTravailParMur,
@@ -239,5 +242,52 @@ describe('Le lave-linge à côté de la douche', () => {
     })!;
     s.poserDAuto(res.fixtures, []);
     expect(alertes().filter((m) => /interdit/.test(m))).toEqual([]);
+  });
+});
+
+describe('La cuisine ouverte garde ses six socles, en plus de ceux du séjour', () => {
+  it('le séjour se compte sans les 8 m² de cuisine, la RJ45 ne change pas', () => {
+    const socles = (m2: number) => exigencesDeLaPiece('sejour', m2, true).socles - 6;
+    expect([12, 20, 28, 32, 36, 60].map(socles)).toEqual([5, 5, 5, 6, 7, 7]);
+    expect(exigencesDeLaPiece('sejour', 30, true)).toMatchObject({ rj45: 1, surPlan: 4 });
+    // Un séjour sans cuisine, ou une cuisine fermée, gardent leur compte.
+    expect(exigencesDeLaPiece('sejour', 30, false).socles).toBe(7);
+    expect(exigencesDeLaPiece('cuisine', 12, false).socles).toBe(6);
+  });
+
+  it('l’exemple reste conforme', () => {
+    neuf();
+    useScanStore.setState(appartementExemple() as never);
+    expect(alertes()).toEqual([]);
+  });
+
+  /** Un studio meublé : évier, plaque, meuble bas, réfrigérateur et lit. */
+  it.each([
+    [3.5, 3.5],
+    [4.5, 5],
+    [6, 5.4],
+  ])('« Normes auto » va jusqu’au compte sans entasser (%s × %s)', (l, p) => {
+    neuf();
+    const sejour = piece('Séjour-cuisine', 0, 0, l, p);
+    const eau = piece('Salle d’eau', l, 0, l + 1.5, 1.8);
+    st().addOpening(mur(sejour, 'n').id, 'window');
+    porte(sejour, 's');
+    porte(eau, 'o');
+    meuble('evier', 0.5, 0.35);
+    meuble('plaque', 0.5, 1.2);
+    meuble('meubleBas120', 0.4, 2.2);
+    meuble('frigo', 0.4, 3.1);
+    meuble('lit140', l - 1, p - 1);
+    normesAuto();
+    expect(alertes()).toEqual([]);
+    const socles = enPlace().filter((f) => f.piece === 'Séjour-cuisine' && !f.usage && socketsOf(f.kind) > 0);
+    const aire = roomParts(st().walls, st().rooms).find((x) => x.roomId === sejour)!.surface!.area;
+    expect(socles.length).toBe(exigencesDeLaPiece('sejour', aire, true).socles);
+    // Jamais deux socles du séjour à moins de 30 cm l'un de l'autre.
+    const bas = socles.filter((f) => f.height < 0.9);
+    for (const a of bas)
+      for (const b of bas)
+        if (a !== b && a.wallId === b.wallId) expect(Math.abs(a.along - b.along)).toBeGreaterThan(0.29);
+    expect(normesAuto()).toBe(0);
   });
 });

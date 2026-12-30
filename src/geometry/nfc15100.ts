@@ -335,6 +335,9 @@ export function requirementFor(use: RoomUse, area: number): RoomRequirement {
   }
 }
 
+/** Ce que la cuisine ouverte prend au séjour, quand on compte ses socles (m²). */
+const PART_DE_LA_CUISINE_OUVERTE = 8;
+
 /**
  * CE QU'UNE PIÈCE DOIT PORTER, CUISINE OUVERTE COMPRISE — le contrôle et
  * « Normes auto » lisent la même règle (revue « Gérard » : l'auto posait
@@ -343,14 +346,32 @@ export function requirementFor(use: RoomUse, area: number): RoomRequirement {
  */
 export function exigencesDeLaPiece(use: RoomUse, area: number, cuisineOuverte: boolean): RoomRequirement {
   const base = requirementFor(use, area);
-  return cuisineOuverte && area >= 4
-    ? {
-        ...base,
-        socles: Math.max(base.socles, 6),
-        surPlan: 4,
-        regle: base.regle + ' Cuisine ouverte : six socles au moins, dont quatre au-dessus du plan de travail.',
-      }
-    : base;
+  if (!cuisineOuverte || area < 4) return base;
+  if (use !== 'sejour') {
+    return {
+      ...base,
+      socles: Math.max(base.socles, 6),
+      surPlan: 4,
+      regle: base.regle + ' Cuisine ouverte : six socles au moins, dont quatre au-dessus du plan de travail.',
+    };
+  }
+  /*
+    LE SÉJOUR ET LA CUISINE COMPTENT CHACUN LES LEURS — on prenait le plus
+    grand des deux : un séjour-cuisine de 31 m² se disait conforme à sept
+    socles, les quatre du plan de travail compris. Les guides Schneider et EDF
+    retirent 8 m² pour la cuisine, comptent le séjour sur le reste, et la
+    cuisine garde ses six.
+  */
+  return {
+    ...base,
+    socles: requirementFor(use, area - PART_DE_LA_CUISINE_OUVERTE).socles + 6,
+    surPlan: 4,
+    regle:
+      'Cuisine ouverte sur le séjour : six socles 16 A pour la cuisine, dont ' +
+      'quatre au-dessus du plan de travail, plus ceux du séjour : un par ' +
+      'tranche de 4 m² (sans compter 8 m² de cuisine), cinq au minimum, sept ' +
+      'au-delà de 28 m². Et au moins une prise RJ45.',
+  };
 }
 
 // ------------------------------------------------------- hauteurs de pose

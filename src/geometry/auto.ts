@@ -468,6 +468,8 @@ export function poserAuxNormes(input: {
     const permis = (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) =>
       !interditParLEau(kind, { wall, along, side }, height, zones);
     const pose: string[] = [];
+    /** Les plans de travail de chaque mur, en cuisine. */
+    const plans = new Map<string, Worktop[]>();
 
     /** Pose `n` appareils d'une nature, et dit combien ont trouvé leur place. */
     const poser = (kind: FixtureKind, n: number, height: number, places = placesPour(height), serie = false) => {
@@ -477,6 +479,10 @@ export function poserAuxNormes(input: {
         const place = file ? file.shift() : prendre(places);
         if (!place) break;
         if (!permis(kind, place.wall, place.along, place.side, height)) continue;
+        // Ni en plinthe au droit d'un plan de travail, même à 70 cm du mur : le
+        // contrôle la juge « trop bas » (il regarde plus loin que le mobilier
+        // plaqué écarté plus haut, voir `worktopsOnWall`).
+        if (height < 0.8 && plans.get(place.wall.id)?.some((w) => place.along > w.from - 0.1 && place.along < w.to + 0.1)) continue;
         // Jamais sur un mur plus bas que la pose (revue « Nadia » : la jambette).
         if (place.wall.height < height + 0.1) continue;
         i++;
@@ -497,7 +503,6 @@ export function poserAuxNormes(input: {
     const cuisine = estCuisine(room.name, room.kind, !!room.equipeeCuisine || equipeeEnCuisine(room.outline, objets));
     // Les mêmes exigences que le contrôle : un séjour-cuisine compte ses six socles.
     const besoin = exigencesDeLaPiece(use, room.area, use !== 'cuisine' && cuisine);
-    const plans = new Map<string, Worktop[]>();
     if (cuisine) {
       for (const w of murs) {
         const p = plansDuMur(w, room.interieur, objets, true, sol);
