@@ -5313,7 +5313,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       .filter((p) => p.surface && niveauDe(s.rooms.find((r) => r.id === p.roomId) ?? {}) === n)
       .reduce((t, p) => t + p.surface!.area, 0);
     const combien = s.rooms.filter((r) => niveauDe(r) === n).length;
-    astuce(`${combien} pièces : ${surface.toFixed(2).replace('.', ',')} m². Pour les nommer : la coche, puis une pièce.`, {
+    astuce(`${combien} pièces : ${surface.toFixed(2).replace('.', ',')} m². Pour les nommer, touchez la coche bleue, puis une pièce.`, {
       icone: 'rooms',
       famille: 'trace',
     });
@@ -8241,7 +8241,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       const part = roomParts(get().walls, get().rooms).find((x) => x.roomId === roomId);
       if (part?.surface) {
-        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Pour la nommer : la coche, puis la pièce.`, {
+        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Touchez la coche, puis la pièce pour la nommer.`, {
           icone: 'rooms',
           famille: 'trace',
         });

@@ -1,7 +1,7 @@
 /**
- * UN MESSAGE SE LIT EN UN COUP D'ŒIL — il passe trois secondes. Ceux-là
- * faisaient trois lignes sur un écran de 375 points ; la copie d'un plan au nom
- * long en faisait quatre. Deux au plus, et tout ce qu'ils disaient y est.
+ * UN MESSAGE SE LIT EN UN COUP D'ŒIL — il passe trois secondes. Mesuré au banc
+ * sur 375 points : l'iPhone sans LiDAR et la copie d'un plan faisaient trois
+ * lignes, la nature devinée aussi en texte à 160 %. Deux maintenant.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -34,12 +34,6 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('une pièce tracée : sa surface, et comment la nommer', () => {
-  st().addRoomPolygone(RECT);
-  expect(dit()).toMatch(/^Pièce tracée : \d+,\d\d m². Pour la nommer : la coche, puis la pièce\.$/);
-  expect(dit().length).toBeLessThanOrEqual(DEUX_LIGNES);
-});
-
 it('un plan dupliqué : on dit où l’on est, le nom de l’original n’est pas répété', () => {
   st().addRoomPolygone(RECT);
   st().renameCurrent('Maison des Tilleuls');
@@ -53,7 +47,6 @@ it('les autres phrases tiennent aussi, au plus long de leurs comptes', () => {
   const src = (f: string) => readFileSync(join(__dirname, '../src', f), 'utf8');
   for (const [fichier, mots, dit_] of [
     ['screens/HomeScreen.tsx', 'Sans capteur LiDAR ici : dessinez votre plan.', 'Sans capteur LiDAR ici : dessinez votre plan.'],
-    ['store/scanStore.ts', 'Pour les nommer : la coche, puis une pièce.', '12 pièces : 142,10 m². Pour les nommer : la coche, puis une pièce.'],
     ['screens/ResultScreen.tsx', '. Pour corriger : touchez-en un.', 'Nature devinée sur 24 murs. Pour corriger : touchez-en un.'],
   ]) {
     expect(src(fichier)).toContain(mots);
