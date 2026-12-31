@@ -11,6 +11,7 @@ import { groupesDesVolets, piecesDuVolet, posesDesVolets, TEINTE_DU_VOLET } from
 import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE, piecesDuGardeCorps, TEINTE_GARDE_CORPS } from './gardecorps';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
+import { marchesDuPlan, pieceALeurHauteur } from './marches';
 import { facesDesPlinthes } from './plinthes';
 import { facesDesRevetements, surLeRevetement, type MeubleRevetu } from './revetements';
 import { pasDePorte, type SolDePiece } from './seuils';
@@ -2118,11 +2119,24 @@ function avecLesMursDeLaDouche(o: ObjectFootprint, attributs: string[] | undefin
 
 /** Construit la scène complète : sol, murs, ouvertures, meubles. */
 export function buildScene(
-  walls: WallSeg[],
-  openings: WallSeg[],
+  murs: WallSeg[],
+  baies: WallSeg[],
   objects: ObjectData[],
-  opts: SceneOptions,
+  options: SceneOptions,
 ): Scene {
+  // Une marche entre deux pièces : chacune à la hauteur de son sol (voir `marches`).
+  const montees = pieceALeurHauteur(murs, options.rooms);
+  const solDuNiveau = montees?.h ?? (() => 0);
+  const walls = montees?.walls ?? murs;
+  const opts: SceneOptions = !montees ? options : {
+    ...options,
+    rooms: options.rooms?.map((r) => (r.hauteur ? { ...r, hauteur: r.hauteur + solDuNiveau(r.id) } : r)),
+    fixtures: options.fixtures?.map((f) => {
+      const w = murs.find((x) => x.id === f.wallId);
+      const h = w ? solDuNiveau(pieceDeLaFace(w, f.side, murs, options.rooms) ?? roomOf(w)) : 0;
+      return h ? { ...f, height: f.height + h } : f;
+    }),
+  };
   const { palette: pal } = opts;
   const faces: Face3D[] = [];
   const parts = roomParts(walls, opts.rooms);
@@ -2148,6 +2162,14 @@ export function buildScene(
   const fallbackInterior = wallsCentroid(walls);
   const floorY =
     walls.length > 0 ? Math.min(...walls.map((w) => w.yCenter - w.height / 2)) : 0;
+  /* La porte d'une marche s'ouvre au sol du haut : dessous, la contremarche reste pleine. */
+  const surUneMarche = new Map(montees ? marchesDuPlan(baies, options.rooms ?? [], parts).map((m) => [m.baie.id, m.haut]) : []);
+  const openings = surUneMarche.size === 0 ? baies : baies.map((o) => {
+    const haut = surUneMarche.get(o.id);
+    if (haut === undefined) return o;
+    const [y0, y1] = [floorY + solDuNiveau(haut), o.yCenter + o.height / 2];
+    return { ...o, height: y1 - y0, yCenter: (y0 + y1) / 2 };
+  });
 
   // --------------------------------------------------------------- sols
   // Un sol par pièce : sa couleur moyenne, puis le détail des cases
@@ -2227,7 +2249,8 @@ export function buildScene(
       });
     }
     if (surface && (opts.showSol ?? opts.showSurfaces)) {
-      const pts = surface.pts.map((p) => ({ x: p.x, y: 0, z: p.z }));
+      const h = solDuNiveau(part.roomId);
+      const pts = surface.pts.map((p) => ({ x: p.x, y: h, z: p.z }));
       faces.push({
         pts,
         fill: floorFill,
@@ -2240,8 +2263,8 @@ export function buildScene(
         for (const [a, b] of jointsDuSol(surface.pts, matiere, undefined)) {
           faces.push({
             pts: [
-              { x: a.x, y: 0.004, z: a.z },
-              { x: b.x, y: 0.004, z: b.z },
+              { x: a.x, y: h + 0.004, z: a.z },
+              { x: b.x, y: h + 0.004, z: b.z },
             ],
             fill: null,
             stroke: joint,
@@ -3241,6 +3264,10 @@ export function buildScene(
             shade: true,
             depthY: w.height / 2,
           });
+        } else if (surUneMarche.has(hole.seg.id)) {
+          // Le sol du haut file sur la marche.
+          const teinte = solDe(surUneMarche.get(hole.seg.id)!).floorFill;
+          pushWallBlock(q, hole.t0, hole.t1, hole.y0, hole.y0 + 0.004, { axe: w, fill: teinte, top: teinte, stroke: pal.wallStroke, topStroke: pal.wallStroke, depthY: w.height / 2 });
         }
         continue;
       }
@@ -3951,7 +3978,7 @@ export function buildScene(
     */
     if (cl.kind === 'spotSol') {
       const rs = Math.max(0.04, spec.d / 2);
-      const ys = floorY + 0.006;
+      const ys = floorY + solDuNiveau(cl.roomId) + 0.006;
       const disque = Array.from({ length: 10 }, (_, i) => ({
         x: cl.at.x + rs * Math.cos((i / 10) * Math.PI * 2),
         y: ys,
@@ -4139,7 +4166,9 @@ export function buildScene(
       dans le catalogue porte sa hauteur voulue ; seul un relevé brut se
       rattrape.
     */
-    if (yb > 0 && yb < 0.45 && !obj.modele && POSE_AU_SOL.test(obj.category ?? '')) yb = 0;
+    const sousLui = solDuNiveau(pieceDuMeuble);
+    if (yb > sousLui && yb < sousLui + 0.45 && !obj.modele && POSE_AU_SOL.test(obj.category ?? '')) yb = sousLui;
+    yb = Math.max(yb, sousLui);
     /*
       L'AMBRE DU MOBILIER MOELLEUX — lits, canapés, fauteuils.
 
@@ -4249,7 +4278,7 @@ export function buildScene(
      * Rien pour ce qui ne touche pas le sol : une ombre au pied d'une télé
      * accrochée au mur désignerait un objet qui n'est pas là.
      */
-    if ((opts.showSol ?? opts.showSurfaces) !== false && yb < 0.3) {
+    if ((opts.showSol ?? opts.showSurfaces) !== false && yb < sousLui + 0.3) {
       const nappe = (marge: number, force: number) => {
         const pts = [
           [-1, -1],
@@ -4261,7 +4290,7 @@ export function buildScene(
           const lz = sz * (obj.depth / 2 + marge);
           return {
             x: obj.cx + lx * cosY - lz * sinY + 0.05,
-            y: 0,
+            y: sousLui,
             z: obj.cz + lx * sinY + lz * cosY + 0.05,
           };
         });
@@ -4701,20 +4730,24 @@ export function buildScene(
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
-    faces.push(
-      ...panneaux,
-      ...facesDesPlinthes({
+    const auxPlinthes = rooms.flatMap(({ roomId, surface, floorFill }) =>
+      opts.plinthes?.[roomId] && surface && surface.pts.length >= 3
+        ? [{ roomId, contour: surface.pts, teinte: carreles.has(roomId) ? floorFill : pal.plinthe ?? pal.wallInside ?? pal.wall }]
+        : [],
+    );
+    faces.push(...panneaux);
+    // Au pied de chaque sol : une porte s'ouvre à la hauteur de sa pièce.
+    for (const h of new Set(auxPlinthes.map((p) => solDuNiveau(p.roomId)))) {
+      const plinthes = facesDesPlinthes({
         ...bati,
-        pieces: rooms.flatMap(({ roomId, surface, floorFill }) =>
-          opts.plinthes?.[roomId] && surface && surface.pts.length >= 3
-            ? [{ roomId, contour: surface.pts, teinte: carreles.has(roomId) ? floorFill : pal.plinthe ?? pal.wallInside ?? pal.wall }]
-            : [],
-        ),
+        holes: h ? new Map([...holes].map(([k, v]) => [k, v.map((x) => ({ ...x, y0: Math.max(0, x.y0 - h), y1: x.y1 - h }))])) : holes,
+        pieces: auxPlinthes.filter((p) => solDuNiveau(p.roomId) === h),
         encastres: poses.filter(estEncastre).map(empriseAuSol),
         traversante: (s) => s.type !== 'door' && estTraversante(s),
         chambranle: (s) => s.type === 'door' && !s.garage && !s.placard,
-      }),
-    );
+      });
+      faces.push(...(h ? plinthes.map((f) => ({ ...f, pts: f.pts.map((p) => ({ ...p, y: p.y + h })) })) : plinthes));
+    }
   }
 
   return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };

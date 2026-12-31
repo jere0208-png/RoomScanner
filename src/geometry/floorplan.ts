@@ -1577,6 +1577,8 @@ export function separerMeubles<
         // À des étages différents, ils ne se gênent pas.
         const haut = Math.min(objets[i].y1, objets[j].y1) - Math.max(objets[i].y0, objets[j].y0);
         if (haut <= FRANC) continue;
+        // Vissé au mur : le canapé dont la boîte le mord ne l'envoie pas dans la pièce.
+        if (objets[i].category === 'radiateur' || objets[j].category === 'radiateur') continue;
         const ecartX = objets[i].cx + bouges[i].dx - (objets[j].cx + bouges[j].dx);
         const ecartZ = objets[i].cz + bouges[i].dz - (objets[j].cz + bouges[j].dz);
         const portee = rayons[i] + rayons[j];

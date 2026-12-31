@@ -161,6 +161,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
+import { niveauxDesSols, type NiveauDuSol } from '../geometry/marches';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -335,9 +336,10 @@ export interface RoomEntry {
   /**
    * CE QUE LE SCAN A MESURÉ DE LA PIÈCE, au-delà de ses murs : son plafond
    * relevé au LiDAR (hauteurs, rampant, surface habitable) et la surface de
-   * son sol selon RoomPlan. Absent sur un relevé d'avant, ou dessiné.
+   * son sol selon RoomPlan, et la hauteur de ce sol s'il y a une marche
+   * (`geometry/marches`). Absent sur un relevé d'avant, ou dessiné.
    */
-  releve?: { plafond?: PlafondDeLaPiece | null; surfaceSol?: number | null };
+  releve?: { plafond?: PlafondDeLaPiece | null; surfaceSol?: number | null; niveau?: NiveauDuSol };
 }
 
 /**
@@ -391,10 +393,11 @@ function releveDeLaPiece(
   murs: readonly { a: Pt; b: Pt; height: number }[] = [],
   /** Les caissons trouvés dans la pièce, dans le repère du scan : pas son plafond. */
   caissons: readonly Pt[][] = [],
+  niveau?: NiveauDuSol,
 ): RoomEntry['releve'] | undefined {
   const plafond = plafondDeLaPiece(r.maillage?.volume, contour, aire, murs, caissons);
   const surfaceSol = solReleveDe(r.sols, contour, murs);
-  return plafond || surfaceSol ? { plafond, surfaceSol } : undefined;
+  return plafond || surfaceSol || niveau ? { plafond, surfaceSol, ...(niveau ? { niveau } : {}) } : undefined;
 }
 
 /**
@@ -6424,6 +6427,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       solDe(walls),
       marque,
     );
+    const niveaux = niveauxDesSols(r, shapes.map((s) => s.outline.map(versLeBrutEtage)));
     const pieces: RoomEntry[] = shapes.map((s, i) => {
       const releve = releveDeLaPiece(
         r,
@@ -6433,6 +6437,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           .filter((w) => s.wallIds.includes(w.id))
           .map((w) => ({ a: versLeBrutEtage(w.a), b: versLeBrutEtage(w.b), height: w.height })),
         caissons.emprises.get(idPiece(i)),
+        niveaux[i],
       );
       return {
         id: idPiece(i),
@@ -11596,6 +11601,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       /** L'ancien numéro de chaque pièce, et le sien aujourd'hui. */
       const numeros = new Map<string, string>();
+      const niveaux = niveauxDesSols(r, contours.map((c) => c.map(versLeBrut)));
       const kept: RoomEntry[] = shapes.map((sh, i) => {
         const avant = anciennes.find((pa) =>
           pointInPolygon(pa.labelAt, sh.outline),
@@ -11609,7 +11615,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const sesMurs = walls
           .filter((w) => sh.wallIds.includes(w.id))
           .map((w) => ({ a: versLeBrut(w.a), b: versLeBrut(w.b), height: w.height }));
-        const releve = releveDeLaPiece(r, brut, sh.area, sesMurs, caissons.emprises.get(idPiece(i))) ?? garde?.releve;
+        const releve = releveDeLaPiece(r, brut, sh.area, sesMurs, caissons.emprises.get(idPiece(i)), niveaux[i]) ?? garde?.releve;
         if (garde) numeros.set(garde.id, numeros.get(garde.id) ?? idPiece(i));
         // Sa décoration et sa hauteur la suivent, comme dans `redetectRooms`.
         const accents = garde?.accents ? accentsRepris(garde.accents, sh.wallIds, jeu.walls, walls) : undefined;
@@ -12186,6 +12192,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         Date.now().toString(36),
       );
       const objetsDuPlan = [...objects, ...caissons.objets];
+      const niveaux = niveauxDesSols(r, shapes.map((s) => s.outline));
       const kept: RoomEntry[] = shapes.map((s, i) => {
         const releve = releveDeLaPiece(
           r,
@@ -12193,6 +12200,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           s.area,
           walls.filter((w) => s.wallIds.includes(w.id)),
           caissons.emprises.get(`room-${i + 1}`),
+          niveaux[i],
         );
         return {
           id: `room-${i + 1}`,

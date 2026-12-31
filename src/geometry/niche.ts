@@ -424,7 +424,7 @@ export function alignerLesMeubles<O extends ObjectData>(objets: O[], walls: Wall
     if (!change) break;
     out = suivant;
   }
-  return out;
+  return adosserLesRadiateurs(out, walls);
 }
 
 /**
@@ -471,6 +471,31 @@ export function contreLeMurLePlusProche(
     // Le dos (+z local) regarde le mur : ez = −n.
     yaw: Math.atan2(n.x, -n.z),
   };
+}
+
+/**
+ * LE RADIATEUR LU (`geometry/radiateurs`) SUIT SON MUR, que le plan a redressé,
+ * réuni avec son autre face, parfois retiré. Le côté se lit à son avant, jamais à
+ * sa place : il n'est qu'à six centimètres du trait. Son mur n'est plus là : lui non plus.
+ */
+function adosserLesRadiateurs<O extends ObjectData>(objets: O[], walls: WallSeg[]): O[] {
+  if (!objets.some((o) => o.category === 'radiateur')) return objets;
+  return objets.flatMap((o) => {
+    if (o.category !== 'radiateur') return [o];
+    const r = repereDe(o);
+    const devant = { x: r.c.x - r.ez.x * 0.3, z: r.c.z - r.ez.z * 0.3 };
+    const sien = (w: WallSeg) => {
+      const L = segLength(w);
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      const [dx, dz] = [r.c.x - w.a.x, r.c.z - w.a.z];
+      const t = dx * u.x + dz * u.z;
+      return Math.abs(u.x * r.ex.x + u.z * r.ex.z) > PARALLELE && Math.abs(dz * u.x - dx * u.z) < 0.3 && t > 0 && t < L;
+    };
+    const pose = contreLeMurLePlusProche(devant, o, walls, devant, sien);
+    if (!pose) return [];
+    const [c, s] = [Math.cos(pose.yaw), Math.sin(pose.yaw)];
+    return [{ ...o, transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, pose.centre.x, o.transform[13], pose.centre.z, 1] }];
+  });
 }
 
 /** Ce qui occupe un mur : l'emprise d'un meuble déjà posé, et ses hauteurs. */

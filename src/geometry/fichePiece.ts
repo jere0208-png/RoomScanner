@@ -227,7 +227,7 @@ export function solReleveDe(
   if (!sols) return null;
   const cadre = contour.length >= 3 ? contour : enveloppeConvexe(murs.flatMap((m) => [m.a, m.b]));
   if (cadre.length < 3) return null;
-  const tris = oreilles(cadre);
+  const tris = triangles(cadre);
   let meilleure = 0;
   for (const s of sols) {
     const pts: Pt[] = [];
@@ -289,7 +289,7 @@ export function couperParConvexe(sujet: Pt[], convexe: Pt[]): Pt[] {
 }
 
 /** Découpe un contour simple en triangles, par les oreilles. */
-function oreilles(poly: Pt[]): Pt[][] {
+export function triangles(poly: Pt[]): Pt[][] {
   const pts = aireSigneeDe(poly) >= 0 ? [...poly] : [...poly].reverse();
   const croix = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
   const dansTri = (p: Pt, a: Pt, b: Pt, c: Pt) => croix(a, b, p) >= -1e-12 && croix(b, c, p) >= -1e-12 && croix(c, a, p) >= -1e-12;

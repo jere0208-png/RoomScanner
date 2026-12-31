@@ -1,0 +1,69 @@
+/**
+ * LA MARCHE ENTRE DEUX PIÈCES (`src/geometry/marches`), du relevé au plan fini.
+ * Banc : `tools/epreuves/marches`. Le tableau complet se demande :
+ * `MARCHES=/chemin/tableau.txt N=200 npx jest --runTestsByPath __tests__/marches.test.ts`.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined),
+}));
+import { writeFileSync } from 'fs';
+import { pointInPolygon } from '../src/geometry/appearance';
+import { roomParts, type WallSeg } from '../src/geometry/floorplan';
+import { buildScene } from '../src/geometry/scene3d';
+import { useScanStore } from '../src/store/scanStore';
+import { MAQUETTE } from '../src/ui/maquette';
+import { BRUITS_DES_SOLS, MARCHES, SANS_MARCHE, releverLesSols, type BruitDesSols } from '../tools/epreuves/marches';
+import { hasard } from '../tools/epreuves/scenesDuScan';
+
+const st = () => useScanStore.getState();
+const vider = () => {
+  st().reset();
+  useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
+};
+/** Le sol de la 3D, vu d'en haut, à cet endroit. */
+const solVu = (p: { x: number; z: number }, walls: WallSeg[] = st().walls) => {
+  const { faces } = buildScene(walls, st().openings, [], { palette: MAQUETTE, showSurfaces: true, rooms: st().rooms });
+  const ys = faces.filter((f) => f.isFloor && f.pts.length > 2 && pointInPolygon(p, f.pts)).map((f) => f.pts[0].y);
+  return ys.length ? Math.max(...ys) : NaN;
+};
+function juger(nom: string, bruit: BruitDesSols, graine: number) {
+  const h = hasard(graine);
+  const scene = (MARCHES[nom] ?? SANS_MARCHE[nom])(h);
+  const { brut, milieux } = releverLesSols(scene, h, bruit);
+  vider();
+  st().finalize(brut);
+  const bas = Math.min(...milieux.map((m) => m.sol));
+  const vus = milieux.map((m) => solVu(m));
+  const dit = vus.some((y) => y > 0.005);
+  const juste = vus.every((y, i) => Math.abs(y - (milieux[i].sol - bas)) < 0.06);
+  return { pieces: roomParts(st().walls, st().rooms).length === milieux.length, dit, juste };
+}
+
+if (process.env.MARCHES) {
+  it('tableau', () => {
+    const n = Number(process.env.N ?? 50);
+    const lignes = ['scène | bruit | justes | rien de dit | fausses | pièces mal lues'];
+    for (const nom of [...Object.keys(MARCHES), ...Object.keys(SANS_MARCHE)]) for (const b of Object.keys(BRUITS_DES_SOLS) as BruitDesSols[]) {
+      const t = { juste: 0, rien: 0, faux: 0, pieces: 0 };
+      for (let i = 0; i < n; i++) {
+        const j = juger(nom, b, Number(process.env.GRAINE ?? 100) + 101 * i);
+        if (!j.pieces) t.pieces++;
+        if (nom in SANS_MARCHE ? !j.dit : !j.dit) t.rien++; else if (nom in MARCHES && j.juste) t.juste++; else t.faux++;
+      }
+      lignes.push([nom, b, t.juste, t.rien, t.faux, t.pieces].join(' | '));
+    }
+    writeFileSync(process.env.MARCHES!, lignes.join('\n') + '\n');
+  }, 3_600_000);
+}
+
+/** Une petite marche dont le plafond monte aussi ressemble à une dérive du scan : manquée, jamais inventée. */
+const DOUTE = 'une marche, et le plafond monte avec';
+
+describe('la marche', () => {
+  it.each(Object.keys(MARCHES).filter((n) => n !== DOUTE))('%s : chaque sol à sa hauteur en 3D', (nom) => {
+    for (const g of [1, 2, 3]) expect(juger(nom, 'bruit faible', g)).toEqual({ pieces: true, dit: true, juste: true });
+  });
+  it.each(Object.keys(SANS_MARCHE))('%s : aucune marche', (nom) => {
+    for (const g of [1, 2, 3]) for (const b of Object.keys(BRUITS_DES_SOLS) as BruitDesSols[]) expect(juger(nom, b, g).dit).toBe(false);
+  });
+});
