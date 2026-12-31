@@ -1,0 +1,10 @@
+--- ../v_doublage/src/geometry/doublages.ts	2026-12-31 09:16:05.000000000 +0000
++++ ../v_doub2/src/geometry/doublages.ts	2026-12-31 12:17:06.191462766 +0000
+@@ -74,6 +74,7 @@
+     const ou = siennes.reduce((s, o) => s + (d(o.a) + d(o.b)) / 2, 0) / siennes.length;
+     const fond = suite[0] ? 0 : suite[1] ? 1 : ou - rives[0] < rives[1] - ou ? 1 : 0;
+     const [face, cloison] = [cotes[1 - fond], cotes[fond]];
++    if (face.some((w) => w.deuxFaces)) continue;
+ 
+     // Le mur épais : d'une face vue à l'autre, sur son axe.
+     const [bas, haut] = [rives[0] - demi[0], rives[1] + demi[1]];

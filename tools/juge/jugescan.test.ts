@@ -153,6 +153,7 @@ CAS["G2 gaine lue, un mur, un trait"] = (h) => [gaineLue(h, { un: true }), D7]; 
 CAS['G2 gaine lue a 3 cm pres, deux murs'] = (h) => [gaineLue(h, { deux: true, err: 0.03 }), D7]; CAS['G2 gaine lue, deux murs, derive 3'] = (h) => [gaineLue(h, { deux: true }), { ...D7, derive: 0.03 }];
 /** Un mètre de cloison qui finit dans la pièce, lu en refend : rien d'autre à dire que le poser ou non. */
 
+for (const [n, a, b] of [['10-15', .1, .15], ['15-20', .15, .2], ['20-25', .2, .25], ['25-30', .25, .3], ['30-40', .3, .4]] as [string, number, number][]) CAS[`X4 croix de murs ${n}`] = (h) => [grille(h, { e: [a, b] }), B7];
 it('juge', () => {
   const N = Number(process.env.N ?? 10), G = Number(process.env.G ?? 1), F = process.env.F && new RegExp(process.env.F); const out: any = {};
   Object.entries(CAS).forEach(([nom, f], c) => { if (F && !F.test(nom)) return; out[nom] = [];

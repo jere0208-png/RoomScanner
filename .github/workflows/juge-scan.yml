@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always()
+    if: always() && !contains(github.event.head_commit.message, '[suites]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,3 +79,36 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : chiffres du juge' && git push origin HEAD:essai/juge-scan
+  suites:
+    if: contains(github.event.head_commit.message, '[suites]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ['pose-lue 162ad72', 'pose-avant 3990bf6', 'lidar4 5fd34c6']
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: |
+          set -- ${{ matrix.v }}; git checkout -q $2; npm ci --no-audit --no-fund; mkdir -p "$RUNNER_TEMP/r"
+          npx jest --forceExit --shard=${{ matrix.part }}/3 > /tmp/j.txt 2>&1 || true
+          (echo "== $1 ${{ matrix.part }}"; grep -E "^(FAIL|Tests:|Test Suites:)|^  ● " /tmp/j.txt | sort -u; grep -A25 "^  ● " /tmp/j.txt | head -80) > "$RUNNER_TEMP/r/$1-${{ matrix.part }}.txt"
+          echo "N=$1-${{ matrix.part }}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'r-${{ env.N }}', path: '${{ runner.temp }}/r' }
+  rendre:
+    needs: suites
+    if: always() && contains(github.event.head_commit.message, '[suites]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: r }
+      - run: |
+          cat r/*/*.txt > resultats/suites.txt
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : suites du juge' && git push origin HEAD:essai/juge-scan
