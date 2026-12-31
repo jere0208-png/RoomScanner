@@ -122,6 +122,35 @@ describe('LUS DANS LA PROFONDEUR, POSÉS EN VRAIS MURS', () => {
     }
   });
 
+  it('les baies et les meubles du mur ne bougent pas ; un étage et un passage de plus le posent aussi', () => {
+    const plat = (id: string, x0: number, x1: number, type: string, h: number, y: number) => ({
+      id: `00000000-0000-4000-8000-0000000000${id}`, type, category: type, confidence: 'high', length: x1 - x0, height: h,
+      transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (x0 + x1) / 2, y, 0, 1],
+    });
+    const h = hasard(26);
+    const { surfaces, retours } = lissee('saillie', [5, 3], 0.4, 0.25, 2.6, h, 0);
+    const lit = { id: '00000000-0000-4000-8000-0000000000aa', category: 'bed', width: 1.4, height: 0.5, depth: 1.9, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1.3, -1, 2, 1] };
+    const r = { modelPath: '', passages: 1, objects: [lit], retours, surfaces: [...surfaces, plat('b1', 0.6, 1.8, 'window', 1.2, 0.2), plat('b2', 3.6, 4.4, 'door', 2.05, -0.22)] };
+    const places = () => st().openings.map((o) => [Math.min(o.a.x, o.b.x), Math.max(o.a.x, o.b.x), o.a.z].map((x) => Math.round(x * 100) / 100 + 0)).sort((x, y) => x[0] - y[0]);
+    finir({ ...r, retours: [] });
+    const [sans, meuble] = [places(), st().objects[0].transform.slice(12)];
+    const p = finir(r);
+    expect(p[0].surface?.area).toBeCloseTo(15 - 0.1, 1);
+    expect(p[0].surface?.pts).toHaveLength(8);
+    expect(places()).toEqual(sans);
+    expect(st().objects[0].transform.slice(12)).toEqual(meuble);
+    // Un passage de plus relivre la pièce : le retour y est encore, une seule fois.
+    const murs = st().walls.length;
+    st().finalizeMerge({ ...r, passages: 2 } as never);
+    expect(st().walls).toHaveLength(murs);
+    expect(roomParts(st().walls, st().rooms as never)[0].surface?.area).toBeCloseTo(15 - 0.1, 1);
+    // Le même relevé, posé en étage.
+    st().finalizeEtage(r as never, 1);
+    const haut = st().walls.filter((w) => w.niveau === 1);
+    expect(haut).toHaveLength(st().walls.filter((w) => !w.niveau).length);
+    expect(st().openings.filter((o) => o.niveau === 1)).toHaveLength(2);
+  });
+
   const rectangle = (L = 4, l = 3): WallSeg[] => [[0, 0], [L, 0], [L, l], [0, l]].map((p, i, c) => ({
     id: `m${i}`, type: 'wall', a: { x: p[0], z: p[1] }, b: { x: c[(i + 1) % 4][0], z: c[(i + 1) % 4][1] }, height: 2.5, yCenter: 1.25,
   } as WallSeg));
