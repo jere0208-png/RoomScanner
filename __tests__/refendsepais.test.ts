@@ -96,4 +96,12 @@ describe('un placard de la même profondeur n’est pas un mur', () => {
     expect(r.surfaces).toHaveLength(4);
     expect(r.epais).toEqual([]);
   });
+  it('un doublage de 30 cm devant une cloison de 26, d’une face à l’autre 56 : le doublage reste au plan', () => {
+    const chambre: P[] = [[0, 0], [3.5, 0], [3.5, 0.79], [3.2, 0.79], [3.2, 3.9], [0, 3.9]];
+    const r = relever({ pieces: [chambre, boite(3.76, 0, 7.3, 3.9)], portes: [[[3.2, 2.1], [3.2, 2.9]]] }, 2, 0.007);
+    expect(r.surfaces).toHaveLength(2);
+    // Son retour, à 79 cm du mur.
+    expect(r.walls.filter((w) => Math.abs(w.a.z - 0.79) < 0.05 && Math.abs(w.b.z - 0.79) < 0.05)).toHaveLength(1);
+    expect(r.epais).toEqual([]);
+  });
 });

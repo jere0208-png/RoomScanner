@@ -442,7 +442,9 @@ Deux faces se réunissaient jusqu'à 45 cm ; au-delà, c'est la profondeur d'un 
 
 CE QUI TRANCHE (`geometry/refends`) : ON A MARCHÉ D'UNE PIÈCE À L'AUTRE, donc elles communiquent. Une porte prise entre deux faces de 40 à 65 cm, qui réunit deux parties du logement que rien d'autre ne réunit, traverse un mur. On décide pour toute la ligne du refend. LE FILET : chaque pièce du plan d'avant doit s'y retrouver, à 3 % de sa surface, et aucune ne s'ajoute sous 2 m². Sinon, rien ne change.
 
-Banc du contre-expert (`jugelogis`), six qualités de relevé, 18 480 logements de graines neuves : 16 523 sains, dont **2 abîmés** (une surface fausse de 4 à 5 %) ; **127 guéris**. Portes qui ne disaient qu'une de leurs deux pièces : 2 301 → 531. Pièces inventées : 41 → 41. Ses autres bancs : aucune pièce perdue, inventée ou faussée de plus.
+Banc du contre-expert (`jugelogis`), six qualités de relevé, 18 480 logements de graines neuves : 16 523 sains, dont **2 abîmés** (une surface fausse de 4 à 5 %) ; **127 guéris**. Portes qui ne disaient qu'une de leurs deux pièces : 2 301 → 555. Pièces inventées : 41 → 41. Ses autres bancs : aucune pièce perdue, inventée ou faussée de plus.
+
+UN PIÈGE TROUVÉ EN CHEMIN : 30 cm de doublage devant une cloison de 26 font 56 cm d'une face à l'autre, et le doublage disparaissait du plan (42 fois sur 120). Un mur dont le bout rentre vers l'autre face est un doublage ou une gaine : il ne compte pas. Ancien banc : 0 décroché perdu.
 
 L'essai précédent (`tour/refend-epais`, refusé) ajoutait un trait face par face : 69 sains abîmés pour 36 guéris. Il n'en reste rien ici.
 

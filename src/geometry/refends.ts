@@ -65,7 +65,25 @@ function parties(plan: Plan, pieces: readonly Piece[]): number[] {
 
 /** Les lignes de refend dont une porte, ou la part déjà réunie, dit que c'est un mur. */
 export function refendsEpais(murs: WallSeg[], plan: Plan): BandeDeRefend[] {
-  const faces = preEquerrage(murs).filter((w) => w.type === 'wall' && segLength(w) >= 0.6);
+  const tous = preEquerrage(murs).filter((w) => w.type === 'wall');
+  const faces = tous.filter((w) => segLength(w) >= 0.6);
+  /*
+    LE DOUBLAGE ET LA GAINE NE SONT PAS L'ÉPAISSEUR DU MUR. 25 cm de doublage
+    devant une cloison de 25 : d'une face à l'autre, 50. Mais au bout du
+    doublage un retour rentre vers le mur, et c'est de là qu'il se mesure.
+  */
+  const avance = (w: WallSeg, versLAutre: Pt, e: number) =>
+    [w.a, w.b].some((p) =>
+      tous.some((r) =>
+        r !== w &&
+        ([[r.a, r.b], [r.b, r.a]] as const).some(([pied, loin]) => {
+          if (Math.hypot(pied.x - p.x, pied.z - p.z) > 0.1) return false;
+          const [dx, dz] = [loin.x - pied.x, loin.z - pied.z];
+          const k = dx * versLAutre.x + dz * versLAutre.z;
+          return k > 0.08 && k < e - 0.05 && Math.abs(dx * versLAutre.z - dz * versLAutre.x) < 0.08;
+        }),
+      ),
+    );
   let pieces: Piece[] | undefined;
   let groupe: number[] = [];
   const lire = () => {
@@ -90,6 +108,7 @@ export function refendsEpais(murs: WallSeg[], plan: Plan): BandeDeRefend[] {
       if (t1 - t0 < 0.6) continue;
       const s = Math.sign(ca + cb);
       const n = { x: -u.z * s, z: u.x * s };
+      if (avance(w, n, e) || avance(o, { x: -n.x, z: -n.z }, e)) continue;
       const au = (k: number, d: number): Pt => ({ x: w.a.x + u.x * k + n.x * d, z: w.a.z + u.z * k + n.z * d });
       // Une pièce entre les deux : un placard relevé, un couloir étroit.
       const entre = (k: number) => {
