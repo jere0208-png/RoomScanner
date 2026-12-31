@@ -457,6 +457,7 @@ export function StripBar({
   strong,
   enDirect,
   note,
+  gene,
   actions,
   icone,
   onFermer,
@@ -474,6 +475,8 @@ export function StripBar({
   enDirect?: (plan: PlanEnVol) => string;
   /** Ce que c'est, en gris — « porte », « m sous plafond ». */
   note: string;
+  /** Pourquoi le plan la montre en rouge : la porte qu'un meuble gêne. */
+  gene?: string | null;
   actions: StripAction[];
   /**
    * LA SILHOUETTE DE CE QU'ON A TOUCHÉ, devant la cote.
@@ -518,6 +521,11 @@ export function StripBar({
           {note ? (
             <Text style={styles.bandeauSous} {...lu(2)}>
               {note}
+            </Text>
+          ) : null}
+          {gene ? (
+            <Text style={[styles.bandeauSous, styles.bandeauGene]} {...lu(2)}>
+              {gene}
             </Text>
           ) : null}
         </View>

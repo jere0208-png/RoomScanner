@@ -105,7 +105,7 @@ import { typeDeMenuiserie } from '../geometry/menuiseries';
 import { ICONE_COULISSE, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
-import { bordsDuBalcon, estOccupe, hauteurVisible } from '../geometry/gardecorps';
+import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
 import { PastilleNature } from '../components/PastilleNature';
 import {
   DEFAULT_VIEW3D,
@@ -132,7 +132,11 @@ import {
   normaleSortante,
   murNeufCote,
   coupeDePiece,
-  ecartsAuxMurs,
+  ecartsDuMeuble,
+  ecartEnClair,
+  empriseAuPlan,
+  facesDesMurs,
+  roomOf,
   centrePourEcart,
   type SaisieCoupe,
   ouvertureCotee,
@@ -3006,8 +3010,10 @@ export function ResultScreen() {
         (familleDeLaPiece(nomDe(p)) === famille || (famille === 'Cuisine' && /cuisine/i.test(nomDe(p))));
       setMenu({
         // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
-        title: `Où poser « ${item.label} » ?`,
-        subtitle: `Il se pose ${
+        // Les guillemets tiennent au nom : en gros texte, « « » finissait une ligne.
+        title: `Où poser «\u00a0${item.label}\u00a0»\u00a0?`,
+        // Sans « il » : « Commode » est au féminin, et le nom peut être le vôtre.
+        subtitle: `Se pose ${
           sAdosse(item.key) || seFixeAuMur(item.key) ? 'contre un mur' : 'au centre de la pièce'
         }.${tropPetit}`,
         actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
@@ -3267,6 +3273,12 @@ export function ResultScreen() {
   const battants = useMemo(() => battantsDesPortes(openings, walls, rooms), [openings, walls, rooms]);
   const bloquages = useMemo(() => meublesQuiBloquent(battants, objects, solDesMurs(walls)), [battants, objects, walls]);
   const portesBloquees = useMemo(() => new Set(bloquages.keys()), [bloquages]);
+  /** Pourquoi cette porte est rouge : le meuble qui la gêne. Rien, tant qu'elle ne l'est pas. */
+  const gene = (porteId: string): string | null => {
+    const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
+    const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDuMeuble(o).toLowerCase());
+    return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.join(', ')}` : null;
+  };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
   const calage = useMemo(() => (selectedObject ? calerDansLaNiche(selectedObject, walls) : null), [selectedObject, walls]);
   /** Le meuble choisi rentre-t-il dans sa pièce ? Voir `meubleDansLaPiece`. */
@@ -4128,6 +4140,22 @@ export function ResultScreen() {
     });
   };
 
+  /**
+   * UN BALCON RELEVÉ GARDE SES MURS — contrôle « compréhension » : seul un mur
+   * tracé à la main devient garde-corps tout seul, et rien ne disait que
+   * « Nature » le change. Dit une seule fois.
+   */
+  const direLeGardeCorps = (id: string) => {
+    const { rooms: pieces, walls: murs } = useScanStore.getState();
+    const piece = pieces.find((r) => r.id === id);
+    if (!piece || !estUnBalcon(piece.name)) return;
+    if (murs.some((w) => piece.wallIds?.includes(w.id) && estGardeCorps(w))) return;
+    const vues = usePremieresFois.getState();
+    if (!vues.estNeuve('gardeCorps')) return;
+    vues.marquer('gardeCorps');
+    astuce('Un garde-corps ? Touchez le mur, puis Nature.', { icone: 'murs' });
+  };
+
   /** Applique un nom choisi dans la liste, en numérotant les homonymes. */
   const applyRoomName = (name: string) => {
     if (!targetRoom) return;
@@ -4146,7 +4174,7 @@ export function ResultScreen() {
         astuce('Garde-corps posé.', {
           action: { label: 'Garder le mur', faire: () => plan.setBordsDuBalcon(poses.map((w) => w.id), false) },
         });
-      }
+      } else direLeGardeCorps(targetRoom.id);
     } else {
       setRoomName(targetRoom.id, '');
     }
@@ -4884,6 +4912,8 @@ export function ResultScreen() {
         return;
       }
       undo();
+      // « Étage d'avant remplacé · Annuler » défaisait alors un relevé de plus.
+      useAstuce.getState().oublierLesAnnulations();
       direLeRetour('annule', cleDuDernierRetour());
     },
     onRefaire: () => {
@@ -6983,14 +7013,6 @@ export function ResultScreen() {
                       la gauche qu'on voit.
                     */
                     const obj = selectedObject;
-                    const t0 = obj.transform;
-                    const centre = { x: t0[12], z: t0[14] };
-                    const box = {
-                      width: obj.baseWidth ?? obj.width,
-                      depth: obj.baseDepth ?? obj.depth,
-                      yaw: Math.atan2(t0[2], t0[0]),
-                    };
-                    const murs = parts.find((p2) => p2.roomId === obj.roomId)?.walls ?? walls;
                     const cs = Math.cos(vuePlanRef.current.rot);
                     const sn = Math.sin(vuePlanRef.current.rot);
                     const cote = (d: { x: number; z: number }) => {
@@ -7000,17 +7022,14 @@ export function ResultScreen() {
                         ? sx > 0 ? 'À droite' : 'À gauche'
                         : sy > 0 ? 'En bas' : 'En haut';
                     };
-                    // Les autres meubles du niveau : on cote jusqu'à eux, pas à travers (revue « Théo »).
-                    const voisins = objects
-                      .filter((o) => o.id !== obj.id)
-                      .map((o) => ({
-                        centre: { x: o.transform[12], z: o.transform[14] },
-                        width: o.baseWidth ?? o.width,
-                        depth: o.baseDepth ?? o.depth,
-                        yaw: Math.atan2(o.transform[2], o.transform[0]),
-                        nom: nomDuMeuble(o).toLowerCase(),
-                      }));
-                    const ecarts = ecartsAuxMurs(centre, box, murs, voisins).filter((e) => e.ecart !== null);
+                    // La mesure du plan, au même obstacle (voir `ecartsDuMeuble`).
+                    const part = parts.find((p2) => p2.roomId === roomOf(obj));
+                    const faces = facesDesMurs(walls);
+                    const f = empriseAuPlan(obj, part, faces);
+                    const centre = { x: f.cx, z: f.cz };
+                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase()).filter(
+                      (e) => e.ecart !== null,
+                    );
                     if (ecarts.length === 0) {
                       alerte('Aucun mur en face', 'Ce meuble ne regarde aucun mur : il se place au doigt ou aux flèches.');
                       return;
@@ -7021,7 +7040,7 @@ export function ResultScreen() {
                       title: 'Placer le meuble',
                       subtitle: 'Choisissez un côté, puis sa distance.',
                       actions: ecarts.map((e) => ({
-                        label: `${cote(e.dir)} · ${cm(e)} cm ${e.vers ? `(${e.vers})` : 'du mur'}`,
+                        label: `${cote(e.dir)} · ${ecartEnClair(cm(e) / 100)} ${e.vers ? `(${e.vers})` : 'du mur'}`,
                         icon: 'regle' as const,
                         onPress: () =>
                           setPrompt({
@@ -7616,6 +7635,7 @@ export function ResultScreen() {
                 selectedOpening.type === 'window' && selectedOpening.volet ? ` · ${NOM_DU_VOLET[selectedOpening.volet]}` : ''
               }`
             }
+            gene={gene(selectedOpening.id)}
             actions={[
               /*
                 LA FAÇADE DE PLACARD D'ABORD SES PANNEAUX — photo du patron :

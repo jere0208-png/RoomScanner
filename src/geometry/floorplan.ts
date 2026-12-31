@@ -7615,6 +7615,12 @@ export function coupeParDefaut(
  * mur d'en face devient la cote (`vers` le nomme). L'écart peut être
  * négatif : le meuble mord déjà dans ce qu'il regarde.
  */
+export interface EcartDuMeuble {
+  dir: Pt;
+  ecart: number | null;
+  /** Le meuble qui se dresse avant le mur. */
+  vers?: string;
+}
 export interface VoisinDeMeuble {
   centre: Pt;
   width: number;
@@ -7628,7 +7634,9 @@ export function ecartsAuxMurs(
   box: { width: number; depth: number; yaw: number },
   walls: WallSeg[],
   voisins: VoisinDeMeuble[] = [],
-): { dir: Pt; ecart: number | null; vers?: string }[] {
+  /** Les faces lues sur le plan entier : voir `castToWall`. */
+  faces?: Map<string, DemiFaces>,
+): EcartDuMeuble[] {
   const c = Math.cos(box.yaw);
   const sn = Math.sin(box.yaw);
   const ax = { x: c, z: sn };
@@ -7654,7 +7662,7 @@ export function ecartsAuxMurs(
     { dir: az, demi: box.depth / 2, perp: ax, demiPerp: box.width / 2 },
     { dir: { x: -az.x, z: -az.z }, demi: box.depth / 2, perp: ax, demiPerp: box.width / 2 },
   ].map(({ dir, demi, perp, demiPerp }) => {
-    const d = castToWall(centre, dir, pleins);
+    const d = castToWall(centre, dir, pleins, faces);
     let ecart = d === null ? null : d - demi;
     let vers: string | undefined;
     for (const { v, coins } of lesCoins) {
@@ -7674,6 +7682,49 @@ export function ecartsAuxMurs(
     return vers ? { dir, ecart, vers } : { dir, ecart };
   });
 }
+
+/** Le meuble tel que le plan le dessine : recadré contre les murs de sa pièce. */
+export function empriseAuPlan(o: ObjectData, part: RoomPart | undefined, faces: Map<string, DemiFaces>): ObjectFootprint {
+  const f = toFootprint(o);
+  return part ? clampFootprint(f, part.walls, part.labelAt, undefined, undefined, faces, part.surface?.pts) : f;
+}
+
+/**
+ * LES ÉCARTS QU'ON LIT, AU PLAN ET DANS « PLACER » — contrôle
+ * « compréhension » (31/12/2026) : du même côté de la table, le plan écrivait
+ * « 1,65 m » et la liste « 3 cm (chaise) ». Une seule mesure pour les deux.
+ *
+ * Elle s'arrête au premier obstacle : le mur, ou le meuble qui se dresse
+ * devant. N'en est pas un ce qui se glisse dessous ou passe au-dessus : le
+ * tapis, le meuble haut, et les chaises d'une table, qui se rangent sous elle.
+ */
+export function ecartsDuMeuble(
+  o: ObjectData,
+  objects: readonly ObjectData[],
+  part: RoomPart | undefined,
+  walls: WallSeg[],
+  faces: Map<string, DemiFaces>,
+  nomDe?: (x: ObjectData) => string,
+): (EcartDuMeuble & { bord: Pt })[] {
+  const f = empriseAuPlan(o, part, faces);
+  const bas = (e: ObjectFootprint) => e.yCenter - e.height / 2;
+  const voisins = objects
+    .filter((x) => x.id !== o.id && !(o.category === 'table' && x.category === 'chair'))
+    .map((x) => ({ x, e: toFootprint(x) }))
+    .filter(({ e }) => e.height >= 0.05 && Math.min(bas(e) + e.height, bas(f) + f.height) - Math.max(bas(e), bas(f)) >= 0.05)
+    .map(({ x, e }) => ({ centre: { x: e.cx, z: e.cz }, width: e.width, depth: e.depth, yaw: e.yaw, nom: nomDe?.(x) }));
+  const centre = { x: f.cx, z: f.cz };
+  return ecartsAuxMurs(centre, f, part?.walls ?? walls, voisins, faces).map((e, i) => {
+    const demi = (i < 2 ? f.width : f.depth) / 2;
+    return { ...e, bord: { x: centre.x + e.dir.x * demi, z: centre.z + e.dir.z * demi } };
+  });
+}
+
+/** « 60 cm », « 1,65 m » : comme le plan l'écrit. */
+export const ecartEnClair = (v: number): string => {
+  const cm = Math.round(v * 100);
+  return cm < 100 ? `${cm} cm` : `${(cm / 100).toFixed(2).replace('.', ',')} m`;
+};
 
 /**
  * Le centre qui met CE bord du meuble à `voulu` du mur d'en face. Le
