@@ -136,7 +136,7 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 
 ## Tranché par le patron (30/12/2026)
 
-- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble : une corbeille (la croix du mur reste). Fenêtres de saisie : la croix seule, sans « Annuler ».
+- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble ou un mur : une corbeille (pour le mur, tranché le 31/12 : la croix rouge se lisait « fermer »). Une fiche part avec ce qu'elle décrit (31/12). Fenêtres de saisie : la croix seule, sans « Annuler ».
 - « Exporter ou imprimer » RESTE dans le menu « ⋯ ». Ne pas le reproposer.
 - Bilan du scan, à redessiner plus tard : « elle fait trop gaming et pas professionnelle. Manque de visuel sur le scan etc. » Des maquettes au patron avant de coder ; d'ici là, n'y rien retoucher.
 

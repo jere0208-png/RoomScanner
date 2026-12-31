@@ -130,7 +130,6 @@ import type { Boite } from '../ui/ecarter';
 import { pointInPolygon as insidePoly } from '../geometry/appearance';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
 import { C_LED, CEILINGS, type CeilingFixture } from '../geometry/ceiling';
-import { CloseCross } from './CloseCross';
 import { CardinalRing, NorthBadge } from './CardinalRing';
 
 /**
@@ -7625,7 +7624,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     borne={{ w: layout.w, h: layout.h }}
                   />
                   {/*
-                    LA CROIX À CÔTÉ DE LA ROTATION — relevé du patron :
+                    LA CORBEILLE À CÔTÉ DE LA ROTATION — relevé du patron :
                     « une croix de suppression à côté du bouton de
                     rotation, directement à côté du mur, pour gagner du
                     temps ». Même flanc que la poignée, un cran plus loin
@@ -7633,7 +7632,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     de l'autre côté.
                   */}
                   {onDeleteWall ? (
-                    <CroixDuMur
+                    <CorbeilleDuMur
                       wall={w}
                       mapping={mapping}
                       sens={sens}
@@ -9607,8 +9606,8 @@ export function croixDuMurAt(
   return dedans(q) ? q : pose(-1);
 }
 
-/** La croix du mur choisi : elle suit le mur qu'on tire, comme sa poignée. */
-function CroixDuMur({
+/** La corbeille du mur choisi : elle suit le mur qu'on tire, comme sa poignée. */
+function CorbeilleDuMur({
   wall,
   mapping,
   sens,
@@ -9626,11 +9625,14 @@ function CroixDuMur({
   const at = croixDuMurAt(enVol ?? wall, mapping, sens, borne);
   return (
     <Presse
-      style={[styles.wallDelete, { left: at.x - 15, top: at.y - 15 }]}
+      style={[styles.objDelete, { left: at.x - 17, top: at.y - 17 }]}
       accessibilityLabel="Retirer le mur"
-      hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       onPress={onPress}>
-      <CloseCross size={14} color="#FFFFFF" weight={3.2} />
+      {/* La corbeille du meuble, telle quelle : la croix rouge se lisait « fermer » (patron, 31/12). */}
+      <Svg width={17} height={17} viewBox="0 0 24 24">
+        <Path d={SOLAIRES.supprimer} fill="#FFFFFF" fillRule="evenodd" />
+      </Svg>
     </Presse>
   );
 }
@@ -9818,20 +9820,6 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     justifyContent: 'center',
     ...shadowCard,
     shadowOpacity: 0.1,
-  },
-  /** La croix du mur choisi : la pastille rouge du meuble, à la taille de la rotation. */
-  wallDelete: {
-    position: 'absolute',
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: c.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0B0D12',
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
   },
   wallAngle: {
     position: 'absolute',
