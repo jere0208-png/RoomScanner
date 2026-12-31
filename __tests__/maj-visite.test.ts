@@ -573,7 +573,6 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(a).toMatch(/forKey: "clarte"\)[\s\S]*forKey: "clarteFlancs"\)/);
     expect(a).toContain('appliquerVoile()');
     expect(a).toContain('[matiereContour]');
-    expect(a).toContain('[diffuseurEteint]');
     const guet = a.indexOf('if !premiereAnnoncee && !gBati.childNodes.isEmpty {');
     expect(guet).toBeGreaterThan(a.indexOf('gBati.addChildNode'));
     expect(a.indexOf('imagesAGuetter = 2')).toBeGreaterThan(guet);

@@ -17,6 +17,7 @@
 import { castToWall, interiorPole, type Pt, type WallSeg } from './floorplan';
 import { pointInPolygon } from './appearance';
 import { longueurDuRuban } from './ruban';
+import type { Luminaire } from './luminaires';
 
 export type CeilingKind =
   | 'dcl'
@@ -225,6 +226,8 @@ export interface CeilingFixture {
    * bord d'un caisson : il se retouche (revue « Yasmine »).
    */
   retrait?: number;
+  /** À quoi il ressemble. Absent : le luminaire par défaut de sa pièce. */
+  luminaire?: Luminaire;
 }
 
 /**

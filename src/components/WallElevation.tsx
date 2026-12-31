@@ -77,6 +77,7 @@ import {
   usagesPour,
   type FixtureKind,
 } from '../geometry/electrical';
+import { contexteDuPoint } from '../geometry/lumieres';
 import {
   avancementDesPieces,
   checkElectrical,
@@ -571,6 +572,7 @@ export function WallElevation({
     Un tableau, lui, est assez grand pour garder l'échelle du mur.
   */
   const { dessins, emprises } = useMemo(() => {
+    const mur = walls.find(w => w.id === wallId);
     const d: { pose: PoseDAppareil; k: number }[] = [];
     const e: { id: string; x: number; y: number; w: number; h: number }[] = [];
     if (!face || scale <= 0) return { dessins: d, emprises: e };
@@ -590,6 +592,10 @@ export function WallElevation({
           postesDuLot(lot, f => faceX(face, f.along)),
           (x, y) => ({ x, y, z: 0 }),
           { nx: 0, nz: 1 },
+          // La même pièce que dans la maquette : la même applique par défaut.
+          mur && lot.some(f => f.kind === 'applique')
+            ? contexteDuPoint(pieceDuCote(mur, side, walls, rooms), mur.height, rooms)
+            : undefined,
         ),
         rail,
       );
@@ -597,12 +603,15 @@ export function WallElevation({
         const tour = empriseDeFace(pose);
         // Trente-deux points, pas trente pile : le facteur se calcule en
         // flottants, et une plaque à 29,999 points tomberait sous la règle.
-        const k = Math.max(scale, (32 * 100) / Math.min(tour.w, tour.h));
+        // Un luminaire se juge à son grand côté : une barre de miroir garde sa longueur.
+        const applique = pose.genre === 'applique';
+        const k = Math.max(scale, (32 * 100) / (applique ? Math.max(tour.w, tour.h) : Math.min(tour.w, tour.h)));
+        const doigt = applique ? 32 : 0;
         d.push({ pose, k });
         const ox = originX + pose.x * scale;
         const oy = originY - pose.y * scale;
         if (pose.genre !== 'plaque') {
-          e.push({ id: pose.id, x: ox, y: oy, w: (tour.w * k) / 100, h: (tour.h * k) / 100 });
+          e.push({ id: pose.id, x: ox, y: oy, w: Math.max(doigt, (tour.w * k) / 100), h: Math.max(doigt, (tour.h * k) / 100) });
           continue;
         }
         const ids = new Set((pose.postes ?? []).map(q => q.source ?? pose.id));
@@ -617,7 +626,7 @@ export function WallElevation({
       }
     }
     return { dessins: d, emprises: e };
-  }, [face, scale, mine, side, wallId, originX, originY, rail]);
+  }, [face, scale, mine, side, wallId, originX, originY, rail, walls, rooms]);
 
   // Le PanResponder se crée une fois : il lit l'état courant dans une boîte
   // mise à jour à chaque rendu, sinon il travaillerait sur des valeurs figées.

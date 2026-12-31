@@ -9,7 +9,7 @@
  * balcon, le mur a été tracé à la main, rien n'y est posé, et il n'y a rien
  * derrière. Un mur RELEVÉ par le scan — un muret, un acrotère, un mur jusqu'au
  * plafond — existe vraiment : il ne change que si l'utilisateur le dit, dans
- * « Nature du mur ». La 2D est dans `natureMurs` et `poche`.
+ * « Type de mur ». La 2D est dans `natureMurs` et `poche`.
  */
 import { pointInPolygon } from './appearance';
 import { epaisseurDe, estGardeCorps, pointOnSeg, roomParts, type Pt, type RoomShape, type WallSeg } from './floorplan';

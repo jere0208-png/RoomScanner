@@ -44,7 +44,7 @@ async function ouvrir(o = {}) {
       return fs.readdirSync(d).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(d, f)).toString('base64')); } catch { return null; } finally { fs.rmSync(d, { recursive: true }); } });
   // Le jour de la visite : le vrai calcul du module, fait ici (voir jour.js).
   await p.exposeFunction('__jourCuit', (scene) => { const j = cuire(scene); if (!j) return null; const b = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
-    return { largeur: j.largeur, hauteur: j.hauteur, durees: j.durees, pixels: b(j.pixels), uvMaillage: b(j.uvMaillage), uvSols: b(j.uvSols), meubles: b(j.meubles) }; });
+    return { largeur: j.largeur, hauteur: j.hauteur, durees: j.durees, pixels: b(j.pixels), uvMaillage: b(j.uvMaillage), uvSols: b(j.uvSols), meubles: b(j.meubles), ambres: b(j.ambres) }; });
   await p.goto(`http://essai.local/index.html?scan=${o.scan || 't2'}&gros=${o.gros || 1}`);
   await p.waitForFunction(() => window.essai && window.essai.scan);
   const attendre = (ms) => p.waitForTimeout(ms);
