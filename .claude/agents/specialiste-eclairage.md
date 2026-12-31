@@ -52,6 +52,9 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - Le nom de la carte choisie se répète sur la grande image : sans lui, personne n'est sûr que la carte la change.
 - Une épreuve de temps sur une machine partagée est un garde-fou large, pas une mesure.
 - Quand une règle change exprès, changer aussi le juge, par une règle qui peut encore échouer ; et faire tourner l'épreuve AVANT de pousser.
+- Aucune applique au milieu d'une cuisine, même de lecture : entre l'évier, la plaque et la hotte, ce sont les spots du plan de travail. Une règle de place se met là où NAÎT la lampe, pas dans une seule de ses familles.
+- Une règle du juge qui ne trouve rien sur l'ancien moteur ne prouve rien : le hasard doit d'abord dessiner la situation (de vraies rangées de cuisine, pas des meubles semés).
+- Rien ne se pose sur la grande image : le nom et le bouton sont au-dessus, la pièce entière dessous. Une lampe cachée est une lampe qu'on ne choisit pas.
 
 ## Interdits
 Marque, forme signée reconnaissable, modèle ou texture téléchargés, article qui ne se vend plus, bibliothèque nouvelle, prix.
