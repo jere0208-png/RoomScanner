@@ -4,6 +4,7 @@
  *   — le schéma unifilaire s'arrêtait sur « 20 départs de plus », et taisait
  *     un différentiel sans départ ;
  *   — un étage sans tableau n'avait pas son plan des gaines ;
+ *   — un petit logement avait deux feuilles presque vides, métré et menuiseries ;
  */
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
 import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
@@ -106,5 +107,34 @@ describe('les gaines d’une maison', () => {
     expect(p[1]).toContain('Arrivée du tableau');
     expect(p[1].replace(/\|/g, ' ')).toContain('Rez-de-chaussée');
     expect(p[0]).not.toContain('Arrivée du tableau');
+  });
+});
+
+/** Une baie dans le mur `mur`, à `le` mètres de son début. */
+const baie = (id: string, w: WallSeg, type: 'door' | 'window' = 'window'): WallSeg => {
+  const u = { x: Math.sign(w.b.x - w.a.x), z: Math.sign(w.b.z - w.a.z) };
+  const a = { x: w.a.x + u.x, z: w.a.z + u.z };
+  return { id, type, wallId: w.id, a, b: { x: a.x + u.x * 0.9, z: a.z + u.z * 0.9 }, height: 1.2, yCenter: 1.5 } as never;
+};
+
+describe('le métré et les menuiseries', () => {
+  const dossier = (n: number, cols: number) => {
+    const g = grille(n, cols);
+    const openings = g.walls.filter((w) => w.id.startsWith('h')).slice(0, n).map((w, i) => baie(`b${i}`, w));
+    return { name: 'Essai', objects: [], openings, ...g };
+  };
+  it('partagent une feuille quand le logement est petit', () => {
+    const scan = dossier(4, 2);
+    const s = sommaireDuDossier(scan as never, false, { metre: true });
+    expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré et menuiseries']);
+    expect(resumeDuDossier(s)).toBe('Plan, métré, carnet des menuiseries');
+    const f = feuilles(buildScanPdf(scan as never, false, { metre: true }))[1];
+    for (const mot of ['Total', 'Menuiseries', 'F1', 'F4', 'Chambre 4']) expect(f.map((m) => m.mot)).toContain(mot);
+    // Rien dans le cartouche, qui monte à 96 pt.
+    expect(Math.min(...f.filter((m) => /^F\d$|tableau/.test(m.mot)).map((m) => m.y))).toBeGreaterThan(100);
+  });
+  it('et gardent la leur quand il est grand', () => {
+    const s = sommaireDuDossier(dossier(16, 4) as never, false, { metre: true });
+    expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré', 'Menuiseries']);
   });
 });

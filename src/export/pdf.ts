@@ -5883,6 +5883,19 @@ function feuillesDesMenuiseries(ctx: Pick<SheetContext, 'walls' | 'openings' | '
 }
 
 /**
+ * LE MÉTRÉ ET LES MENUISERIES SUR UNE FEUILLE, quand les deux y tiennent : un
+ * petit logement donnait deux feuilles aux trois quarts vides, et on lit la
+ * baie avec la pièce qui la porte. Vingt points par ligne, le reste est fixe :
+ * en-têtes, total, habitable, mentions.
+ */
+function metreEtMenuiseriesEnsemble(ctx: Pick<SheetContext, 'walls' | 'openings' | 'rooms' | 'roomNames'>): boolean {
+  const baies = carnetDesMenuiseries(ctx.walls, ctx.openings, ctx.rooms, ctx.roomNames).length;
+  const pieces = roomParts(ctx.walls, ctx.rooms).length;
+  const place = TETE - 22 - (FRAME.y + TITLE_H + 16);
+  return baies > 0 && pieces > 0 && 210 + 20 * (pieces + baies) <= place;
+}
+
+/**
  * LE CARNET DES MENUISERIES — voir `geometry/menuiseries`. Le tableau que
  * l'architecte joint à son dossier (« MEX ») : repère, pièce, type,
  * largeur × hauteur, allège. Ce qu'on envoie au menuisier pour un devis.
@@ -5893,6 +5906,26 @@ function menuiseriesPage(
   tranche: { page: number; pages: number },
 ): string {
   const d = new Draw();
+  const titre = avecNiveau(tranche.page > 1 ? 'Menuiseries, suite' : 'Menuiseries', ctx);
+  d.text(titre, TITRE_X, TITRE_Y, TITRE_H1, INK, { bold: true, align: 'left' });
+  tableauDesMenuiseries(d, ctx, tranche, TETE - 22);
+  drawSheetChrome(d, {
+    project: ctx.name,
+    filename: ctx.filename,
+    client: ctx.client,
+    particulier: ctx.particulier,
+    entreprise: ctx.entreprise,
+    address: ctx.address,
+    sheetTitle: avecNiveau('Menuiseries', ctx),
+    sheet,
+    scaleLabel: null,
+    releveLe: ctx.releveLe,
+  });
+  return d.stream();
+}
+
+/** Le tableau des menuiseries, à partir de `y` : sur sa feuille, ou sous le métré. */
+function tableauDesMenuiseries(d: Draw, ctx: SheetContext, tranche: { page: number; pages: number }, y: number) {
   const lignes = carnetDesMenuiseries(ctx.walls, ctx.openings, ctx.rooms, ctx.roomNames);
   const x0 = FRAME.x + 24;
   const w = FRAME.w - 48;
@@ -5902,9 +5935,6 @@ function menuiseriesPage(
   const placeDuType = avecVolets ? cols[4] - 8 - largeurDuTexte('0,00 × 0,00', 9.5, false) - 10 - cols[2] : cols[3] - cols[2] - 6;
   const corpsDuType = (t: string) => (avecVolets ? Math.max(7.5, Math.min(9.5, (9.5 * (placeDuType - 2)) / largeurDuTexte(t, 9.5, false))) : 9.5);
   const heads = ['Repère', 'Pièce', 'Type', 'L × H (m)', 'Allège (m)'];
-  let y = TETE - 22;
-  const titre = avecNiveau(tranche.page > 1 ? 'Menuiseries, suite' : 'Menuiseries', ctx);
-  d.text(titre, TITRE_X, TITRE_Y, TITRE_H1, INK, { bold: true, align: 'left' });
   /*
     LES COTES À DROITE — relecture « tableaux chiffrés » : les nombres
     s'alignent sur leurs unités, l'en-tête avec eux.
@@ -5961,19 +5991,6 @@ function menuiseriesPage(
     y -= 22;
     d.text('Suite sur la feuille suivante.', x0, y, 8.5, GREY, { align: 'left' });
   }
-  drawSheetChrome(d, {
-    project: ctx.name,
-    filename: ctx.filename,
-    client: ctx.client,
-    particulier: ctx.particulier,
-    entreprise: ctx.entreprise,
-    address: ctx.address,
-    sheetTitle: avecNiveau('Menuiseries', ctx),
-    sheet,
-    scaleLabel: null,
-    releveLe: ctx.releveLe,
-  });
-  return d.stream();
 }
 
 function metrePage(
@@ -5981,6 +5998,8 @@ function metrePage(
   sheet: string,
   /** La feuille du métré (à partir de 1), et combien il en a. */
   tranche: { page: number; pages: number } = { page: 1, pages: 1 },
+  /** Les menuiseries suivent sur la même feuille (voir `metreEtMenuiseriesEnsemble`). */
+  avecMenuiseries = false,
 ): string {
   const d = new Draw();
   const parts = roomParts(ctx.walls, ctx.rooms);
@@ -6212,6 +6231,11 @@ function metrePage(
     GREY,
     { align: 'left' },
   );
+  if (avecMenuiseries) {
+    y -= 36;
+    d.text('Menuiseries', TITRE_X, y, TITRE_H1, INK, { bold: true, align: 'left' });
+    tableauDesMenuiseries(d, ctx, { page: 1, pages: 1 }, y - 22);
+  }
 
   drawSheetChrome(d, {
     project: ctx.name,
@@ -6220,7 +6244,7 @@ function metrePage(
     particulier: ctx.particulier,
     entreprise: ctx.entreprise,
     address: ctx.address,
-    sheetTitle: avecNiveau('Métré par pièce', ctx),
+    sheetTitle: avecNiveau(avecMenuiseries ? 'Métré et menuiseries' : 'Métré par pièce', ctx),
     sheet,
     scaleLabel: null,
     releveLe: ctx.releveLe,
@@ -10003,19 +10027,20 @@ function planifierUnNiveau(
   }
   if (withMetre) {
     const pages = feuillesDuMetre(scan.walls, scan.rooms);
+    const ensemble = metreEtMenuiseriesEnsemble(ctx);
     for (let page = 1; page <= pages; page++) {
       logement.push({
         genre: 'metre',
-        titre: page > 1 ? 'Métré (suite)' : 'Métré',
+        titre: ensemble ? 'Métré et menuiseries' : page > 1 ? 'Métré (suite)' : 'Métré',
         // Le titre que porte la feuille (voir `metrePage`).
-        intitule: page > 1 ? 'Métré par pièce, suite' : 'Métré par pièce',
+        intitule: ensemble ? 'Métré et menuiseries' : page > 1 ? 'Métré par pièce, suite' : 'Métré par pièce',
         partie: LOGEMENT,
-        fabriquer: (n) => metrePage(ctx, n, { page, pages }),
-        depend: { ctx, lit: RIEN_DE_SELECTIF, args: [page, pages] },
+        fabriquer: (n) => metrePage(ctx, n, { page, pages }, ensemble),
+        depend: { ctx, lit: RIEN_DE_SELECTIF, args: [page, pages, ensemble] },
       });
     }
     // Les menuiseries suivent le métré : les baies de chaque pièce, cotées.
-    const pagesMenuiseries = feuillesDesMenuiseries(ctx);
+    const pagesMenuiseries = ensemble ? 0 : feuillesDesMenuiseries(ctx);
     for (let page = 1; page <= pagesMenuiseries; page++) {
       logement.push({
         genre: 'menuiseries',
