@@ -504,7 +504,7 @@ export function segmentDansCadre(
 type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
 import type { AccrocheAuMur } from '../geometry/niche';
-import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, useScanStore } from '../store/scanStore';
+import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, tableeAuDoigt, useScanStore } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
 import type { PlanNote } from '../store/scanStore';
@@ -1186,7 +1186,8 @@ export function SuitLeDoigt({
   objet: ObjectData;
   render: (o: ObjectData, refuse: boolean) => React.ReactNode;
 }) {
-  const enVol = useEnVol((s) => (s.objet?.id === objet.id ? s.objet : null));
+  // Tenu lui-même, ou chaise de la table qu'on tient.
+  const enVol = useEnVol((s) => (s.objet?.id === objet.id ? s.objet : s.suite?.get(objet.id) ?? null));
   // Le rouge ne regarde que le meuble tenu : les autres ne se rendent pas
   // quand il bascule.
   const refuse = useEnVol((s) => s.objet?.id === objet.id && s.refuse);
@@ -8798,6 +8799,8 @@ export function ObjectDragHandle({
     murs: WallSeg[];
     faces?: ReturnType<typeof facesDesMurs>;
     accrocher?: ReturnType<typeof mursDAccroche>;
+    /** La table et ses chaises, où elles étaient à l'appui. */
+    suite?: ReturnType<typeof tableeAuDoigt>;
   }>({ murs: [] });
   /** Le mur qui a tourné le meuble pendant CE geste (voir `accrocherAuMur`). */
   const accroche = useRef<AccrocheAuMur | null>(null);
@@ -8815,8 +8818,11 @@ export function ObjectDragHandle({
       */
       const poserAuLacher = (vise: { x: number; z: number }) => {
         const st = useScanStore.getState();
+        const tablee = prepare.current.suite?.tablee ?? null;
         st.setObjectCenter(objectId, vise.x, vise.z, true, accroche.current?.yaw);
-        st.rangerMeuble(objectId, vise.x, vise.z);
+        st.rangerMeuble(objectId, vise.x, vise.z, undefined, false, tablee?.chaises.map((c) => c.id));
+        // Depuis leurs places de l'appui : ce que le mur leur a pris en route leur est rendu.
+        st.suivreLaTable(tablee, `moveObject:${objectId}`);
         dernierVise.current = null;
         mettreEnVol(null);
         /*
@@ -8865,7 +8871,12 @@ export function ObjectDragHandle({
           */
           const etat = useScanStore.getState();
           const murs = etat.walls;
-          prepare.current = { murs, faces: facesDesMurs(murs), accrocher: mursDAccroche(etat, objectId) };
+          prepare.current = {
+            murs,
+            faces: facesDesMurs(murs),
+            accrocher: mursDAccroche(etat, objectId),
+            suite: tableeAuDoigt(etat, objectId),
+          };
           accroche.current = null;
         },
         /*
@@ -8916,7 +8927,7 @@ export function ObjectDragHandle({
             ; seules les vues qui le dessinent se rendent.
           */
           const pose = tenu && meubleAuDoigt(tenu, vise.x, vise.z, prepare.current.murs, prepare.current.faces, accroche.current?.yaw);
-          if (pose) mettreEnVol(pose);
+          if (pose) mettreEnVol(pose, prepare.current.suite?.suivre(pose));
           dire?.(!essai.valide);
           // On range CE point-là au lâcher, valable ou non : c'est le mur qui
           // arrêtera, pas un retour en arrière.
@@ -9122,6 +9133,8 @@ export function RotateHandle({
   const base = useRef({ yaw: 0, touche: 0 });
   /** Le cap montré en vol, que le magasin n'a pas encore reçu. */
   const dernierCap = useRef<number | null>(null);
+  /** La table et ses chaises, lues une fois, à l'appui (voir `ObjectDragHandle`). */
+  const suite = useRef<ReturnType<typeof tableeAuDoigt>>(null);
   const poserLeCap = useMemo(
     () => () => {
       const yaw = dernierCap.current;
@@ -9152,6 +9165,7 @@ export function RotateHandle({
         onPanResponderGrant: () => {
           seuil.reprendre();
           dernierCap.current = null;
+          suite.current = tableeAuDoigt(useScanStore.getState(), objectId);
           const L = live.current;
           base.current = {
             yaw: Math.atan2(L.raw.transform[2], L.raw.transform[0]),
@@ -9193,7 +9207,7 @@ export function RotateHandle({
           const tourne = tenu && meubleTourne(tenu, yaw);
           if (tourne) {
             dernierCap.current = yaw;
-            mettreEnVol(tourne);
+            mettreEnVol(tourne, suite.current?.suivre(tourne));
           }
           const deg = Math.round(((yaw - vr) * 180) / Math.PI);
           setAngle(((deg % 360) + 360) % 360);
@@ -9214,10 +9228,11 @@ export function RotateHandle({
             poserLeCap();
             // Tourné au doigt, il se range lui aussi (voir `rotateObject`).
             const o = useScanStore.getState().objects.find((x) => x.id === objectId);
+            const tablee = suite.current?.tablee ?? null;
             if (o) {
-              useScanStore
-                .getState()
-                .rangerMeuble(objectId, o.transform[12], o.transform[14], `yaw:${objectId}`);
+              const st = useScanStore.getState();
+              st.rangerMeuble(objectId, o.transform[12], o.transform[14], `yaw:${objectId}`, false, tablee?.chaises.map((c) => c.id));
+              st.suivreLaTable(tablee, `yaw:${objectId}`);
             }
           }
           mettreEnVol(null);
