@@ -13,6 +13,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ActionSheet, type ActionData } from '../src/components/Sheet';
+import { COMMANDES_MURALES } from '../src/geometry/electrical';
 import { massifsTechniques, murNeufCote, posesDeMur, posesEnT } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -111,7 +112,7 @@ it('« Normes auto » pose, le dit en une ligne, et tout s’annule d’un coup'
 it('les lampes qui attendaient se relient à l’interrupteur posé, et « Annuler » défait les deux', () => {
   exemple();
   act(() => useScanStore.setState({
-    fixtures: st().fixtures.filter((f) => !/^(inter|vaetvient|poussoir|variateur)/.test(f.kind)),
+    fixtures: st().fixtures.filter((f) => !COMMANDES_MURALES.includes(f.kind)),
     ceiling: st().ceiling.map((c) => ({ ...c, commands: [] })),
   }));
   const avant = st().fixtures.map((f) => f.id);
