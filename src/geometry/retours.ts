@@ -614,8 +614,8 @@ export function facadePleine(cells: readonly CelluleDeMur[], de: number, a: numb
 /** Un panneau de placard est au nu du mur, à ça près (m). */
 const NU = 0.035;
 
-/** Derrière elle, le laser retrouve la pièce : trois points sur quatre, et assez pour que ce ne soit pas un hasard. */
-const estUnMiroir = (reflet?: number[]) => !!reflet && reflet[0] >= 150 && reflet[1] >= 0.75 * reflet[0];
+/** Derrière elle, le laser retrouve la pièce : un point sur deux (on n'a pas tout vu de face), et assez pour que ce ne soit pas un hasard. */
+const estUnMiroir = (reflet?: number[]) => !!reflet && reflet[0] >= 150 && reflet[1] >= 0.5 * reflet[0];
 
 /** En dessous, une « porte » reste une porte : personne ne la prend pour une baie (voir `baiesVitrees`). */
 const GRANDE = 1.6;

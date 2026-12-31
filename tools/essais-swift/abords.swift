@@ -282,7 +282,7 @@ func leReflet() {
     let ms = String(format: "%.1f", Date().timeIntervalSince(t) * 1000)
     let part = r[0] > 0 ? Double(r[1]) / Double(r[0]) : 0
     verifier(miroir ? "un miroir : le laser y retrouve la pièce" : "une baie sur un balcon : non",
-             r[0] >= 150 && (miroir ? part > 0.9 : part < 0.4), "\(r[1]) sur \(r[0]), \(ms) ms (Linux)")
+             r[0] >= 150 && (miroir ? part > 0.65 : part < 0.2), "\(r[1]) sur \(r[0]), \(ms) ms (Linux)")
   }
   let petite = MemoireDeProfondeur().auHaut(fenetre(), sommets: [], trajet: chemin)
   verifier("une petite fenêtre ne se le demande pas", petite != nil && petite?["reflet"] == nil)
