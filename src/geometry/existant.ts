@@ -37,6 +37,11 @@
 /** Ce qu'on trouve sur un rail : un organe, et ce qu'il commande. */
 export interface DepartExistant {
   id: string;
+  /**
+   * LE REPÈRE DU PLAN (« C5 », « ID2 »), quand l'organe vient de lui : le
+   * rail, la prise et le dossier disent alors le même. Absent d'un relevé.
+   */
+  repere?: string;
   organe:
     | 'disjoncteur'
     /** Interrupteur différentiel : c'est lui qui protège les personnes. */

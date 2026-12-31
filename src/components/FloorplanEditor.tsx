@@ -1092,8 +1092,6 @@ const milieuDuNom = (car: NomPose, m: Pick<EffMapping, 'toPx'>, k: number) => {
   const q = m.toPx(car.accroche);
   return { x: q.x, y: q.y + car.montee * k };
 };
-/** Ce que coûte à un nom d'être au ras d'un mur, en part de lui posée sur un meuble. */
-const COLLE_AU_MUR = 0.1;
 /** De la première ligne d'un nom au milieu de sa boîte, à l'encre 1. */
 const monteeDuNom = (lignes: number, echelle: number) => ((lignes - 1) / 2) * 12.5 * echelle;
 /** Celle de ses deux écritures qui se lit à ce zoom. */
@@ -3389,23 +3387,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         }, 0);
       // Mordre sur le trait coûte plus que manquer d'air.
       const couvert = (cand: Pt, lw: number, lh: number) => mordu(cand, lw, lh, air) + 2 * mordu(cand, lw, lh, 0);
-      /*
-        NI CONTRE LE MUR — trente bureaux (31/12/2026) : « Bureau 2 » s'écrivait
-        au ras de la façade, son liseré la mordait. À une place qui se vaut,
-        celle qui respire. Le même texte, au même corps : lui ne change pas.
-      */
-      const colleAuMur = (cand: Pt, lw: number, lh: number) => {
-        const a = 1.5 / mMots.scale;
-        return part.walls.some((w) => {
-          if (w.type !== 'wall') return false;
-          const loin = epaisseurDe(w) / 2 + a;
-          return [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([i, j]) => {
-            const [dx, dy] = [(i * lw) / 2, (j * lh) / 2];
-            const coin = { x: cand.x + dx * Math.cos(rotMots) + dy * Math.sin(rotMots), z: cand.z - dx * Math.sin(rotMots) + dy * Math.cos(rotMots) };
-            return pointOnSeg(coin, w.a, w.b).dist < loin;
-          });
-        });
-      };
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
       for (const interdits of sue ? [] : [horsMeublesIci, portesIci]) {
         if (place) break;
@@ -3434,15 +3415,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!trouve || trouve.prix > moindre - (abrege(essai) ? 0.15 : 0.02)) continue;
           moindre = trouve.prix;
           pos = trouve.cand;
-          const respire = pleinCadre ? null : chercher(
-            essai,
-            (cand, lw, lh) => !colleAuMur(cand, lw, lh) && !cartoucheHeurte(cand, lw / 2 + air, lh / 2 + air, interdits, rotMots),
-            f,
-            couvert,
-            undefined,
-            0,
-          );
-          if (respire && respire.prix <= trouve.prix + COLLE_AU_MUR) pos = respire.cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;
@@ -4686,13 +4658,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     tant qu'une place reste. Faute de mieux, la première : on ne la tait pas.
   */
   /** La place que tient chaque cote écrite, sur la feuille de l'étape. */
-  const boitesDesCotes = () => {
-    const { m, poses, tailles } = cotesArbitrees;
+  const boitesDesCotes = (m = cotesArbitrees.m) => {
+    const { poses, tailles } = cotesArbitrees;
     return m && mMots ? [...poses].map(([id, p]) => autourDe(porterLaPlace(p, mMots, m), tailles.get(id)!)) : [];
   };
   const placeDuChoisi = (w: WallSeg, t0: number, t1: number, texte: string, cle: string): Place | undefined => {
-    const { m, prises } = cotesArbitrees;
-    if (!mMots || !m) return undefined;
+    /*
+      SUR LA FEUILLE DE CE ZOOM-CI, pas de l'étape : entre deux étapes, le plan
+      grandit d'un cinquième et pas les mots. « 2,26 m », bien posé à l'étape,
+      revenait toucher le « 0,33 » d'à côté.
+    */
+    const m = cadrerLaFeuille(view.zoom / encreCotes, rotMots);
+    const deLEtape = cotesArbitrees.m;
+    if (!mMots || !m || !deLEtape) return undefined;
+    const prises = cotesArbitrees.prises.map((b) => autourDe(m.toPx(deLEtape.toMeters({ x: b.x + b.w / 2, y: b.y + b.h / 2 })), b));
     const A = m.toPx(w.a);
     const B = m.toPx(w.b);
     const dx = B.x - A.x;
@@ -4708,8 +4687,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const ecart = WALL_T * m.scale + 10;
     // Au milieu des deux côtés d'abord, puis en glissant le long de ce qu'elle
     // mesure : les ronds du mur choisi tiennent le bas de son côté.
-    const places = [ecart, ecart + 13, ecart + 26].flatMap((k) =>
-      [0, 0.3, -0.3].flatMap((g) =>
+    const enGlissant = (glisses: number[]) => [ecart, ecart + 13, ecart + 26].flatMap((k) =>
+      glisses.flatMap((g) =>
         (seul ? [k] : [k, -k]).map((e) => ({
           x: mil.x + n.x * e + dx * (t1 - t0) * g,
           y: mil.y + n.y * e + dy * (t1 - t0) * g,
@@ -4720,9 +4699,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         })),
       ),
     );
+    // Les pas d'entre-deux ensuite : une petite cote voisine peut tenir les premiers.
+    const places = [...enGlissant([0, 0.3, -0.3]), ...enGlissant([0.15, -0.15, 0.4, -0.4])];
     const taille = encombrement(texte, 10, lectureDuTrait(A, B, m.tour).angle);
-    const trouvee = placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], [...boitesDesCotes(), ...prises]);
-    return porterLaPlace(trouvee.get('choisi') ?? places[0], m, mMots);
+    const trouver = (occupees: Boite[]) => placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], occupees).get('choisi');
+    // Plutôt sur un meuble que sur un autre chiffre.
+    return porterLaPlace(trouver([...boitesDesCotes(m), ...prises]) ?? trouver(boitesDesCotes(m)) ?? places[0], m, mMots);
   };
 
   /*
@@ -6194,7 +6176,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               repasse en bleu, même valeur, même place. Sinon le sien se range
               à côté des autres (voir `placeDuChoisi`).
             */
-            const ri = (runsAuNu.get(w.id) ?? []).findIndex((x) => x.kind === 'mur' && x.t0 === pierRun.t0);
+            const ri = (runsAuNu.get(w.id) ?? []).findIndex((x) => x.kind === 'mur' && x.t0 < pierRun.t1 && x.t1 > pierRun.t0);
             const enMetres = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
             const pose = cotesArbitrees.poses.get(`r:${cleDuTroncon(w.id, ri)}`) ?? placeDuChoisi(w, pierRun.t0, pierRun.t1, enMetres(pierRun.length), cleDuTroncon(w.id, ri));
             if (!pose) return null;
