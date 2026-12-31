@@ -1,0 +1,7 @@
+DOIGT 1798746562.693 étape : Découvrir sans compte
+DOIGT 1798746564.398 étape : Mesurer et aménager
+DOIGT 1798746565.993 étape : Voir un exemple.*
+DOIGT 1798746570.488 appui Continuer avec ce plan
+DOIGT 1798746580.875 appui Mes plans.*
+DOIGT 1798746583.299 appui .*(pièces?|m²).*
+DOIGT 1798746584.618 appui Visiter

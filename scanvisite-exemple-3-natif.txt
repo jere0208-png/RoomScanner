@@ -1,0 +1,195 @@
+1798747836.8380 assemblage
+1798747836.8412 memoire 60
+1798747839.8390 releve
+1798747839.8895 memoire 61
+1798747839.9830 etat voile=pose
+1798747839.9850 etat vue=2d
+1798747839.9850 etat enFin=true
+1798747839.9850 etat explorant=false
+1798747839.9850 etat passage=null
+1798747839.9850 etat maquette=false
+1798747839.9850 etat choix=rien
+1798747839.9850 etat fiche=false
+1798747839.9960 js 158
+1798747840.0018 memoire 64
+1798747840.0230 vu voile=pose
+1798747840.0260 vu vue=2d
+1798747840.0260 vu enFin=true
+1798747840.0260 vu explorant=false
+1798747840.0260 vu passage=null
+1798747840.0260 vu maquette=false
+1798747840.0260 vu choix=rien
+1798747840.0260 vu fiche=false
+1798747840.0603 principal 91
+1798747840.0729 cibles
+1798747840.0734 cibles finies
+1798747840.1708 memoire 66
+1798747840.2230 memoire 67
+1798747840.2650 js 205
+1798747840.2947 memoire 72
+1798747840.3450 memoire 73
+1798747840.3982 memoire 75
+1798747840.4552 memoire 76
+1798747840.5571 memoire 84
+1798747840.5594 cibles
+1798747840.5598 cible 201 91 Votre plan est prêt
+1798747840.5599 cible 201 120 5 pièces · 48,00 m² · plafond à 2,50 m
+1798747840.5607 cible 193 341 Autour du meuble Tapis
+1798747840.5608 cible 79 302 Autour du meuble Réfrigérateur
+1798747840.5609 cible 109 301 Autour du meuble Rangement
+1798747840.5609 cible 140 301 Autour du meuble Plaque de cuisson
+1798747840.5609 cible 160 301 Autour du meuble Four
+1798747840.5610 cible 110 361 Autour du meuble Table
+1798747840.5610 cible 95 338 Autour du meuble Chaise
+1798747840.5610 cible 125 338 Autour du meuble Chaise
+1798747840.5611 cible 95 385 Autour du meuble Chaise
+1798747840.5611 cible 125 385 Autour du meuble Chaise
+1798747840.5612 cible 217 341 Autour du meuble Canapé
+1798747840.5612 cible 182 341 Autour du meuble Table
+1798747840.5613 cible 193 390 Autour du meuble Chaise
+1798747840.5613 cible 76 420 Autour du meuble Plante
+1798747840.5613 cible 302 351 Autour du meuble Lit
+1798747840.5614 cible 330 318 Autour du meuble Rangement
+1798747840.5614 cible 330 384 Autour du meuble Rangement
+1798747840.5615 cible 247 316 Autour du meuble Rangement
+1798747840.5615 cible 320 430 Autour du meuble Baignoire
+1798747840.5615 cible 273 423 Autour du meuble Évier
+1798747840.5616 cible 317 481 Autour du meuble WC
+1798747840.5616 cible 278 482 Autour du meuble Lave-linge
+1798747840.5616 cible 77 462 Autour du meuble Table
+1798747840.5616 cible 98 462 Autour du meuble Chaise
+1798747840.5617 cible 125 439 Autour du meuble Rangement
+1798747840.5617 cible 222 477 Autour du meuble Plante
+1798747840.5624 cible 56 651 2D
+1798747840.5625 cible 56 651 2D
+1798747840.5625 cible 100 651 3D
+1798747840.5625 cible 100 651 3D
+1798747840.5625 cible 201 738 Continuer avec ce plan
+1798747840.5626 cible 201 738 Continuer avec ce plan
+1798747840.5626 cible 201 804 Refaire le scan
+1798747840.5626 cible 201 804 Refaire le scan
+1798747840.5627 cibles finies
+1798747840.5692 principal 275
+1798747840.6122 memoire 104
+1798747840.7322 memoire 107
+1798747840.7370 calcul buildScene 45
+1798747840.7970 memoire 109
+1798747840.8780 calcul maillageDeLaMaquette 134
+1798747840.9234 memoire 110
+1798747840.9740 memoire 111
+1798747841.0255 memoire 113
+1798747841.0260 calcul maillageDesMeubles 148
+1798747841.0380 etat maquette=true
+1798747841.0390 js 362
+1798747841.0970 vu maquette=true
+1798747841.1259 memoire 131
+1798747841.2734 en fenetre
+1798747841.2838 memoire 132
+1798747841.0982 doigt pose 201 738
+1798747841.1648 doigt leve 201 738
+1798747841.2898 principal 252
+1798747841.2960 cibles
+1798747841.2968 cible 201 90 Votre plan est prêt
+1798747841.2969 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798747841.2976 cible 193 341 Autour du meuble Tapis
+1798747841.2979 cible 79 301 Autour du meuble Réfrigérateur
+1798747841.2980 cible 109 300 Autour du meuble Rangement
+1798747841.2981 cible 139 300 Autour du meuble Plaque de cuisson
+1798747841.2981 cible 160 300 Autour du meuble Four
+1798747841.2983 cible 110 361 Autour du meuble Table
+1798747841.2983 cible 95 338 Autour du meuble Chaise
+1798747841.2984 cible 125 338 Autour du meuble Chaise
+1798747841.2985 cible 95 385 Autour du meuble Chaise
+1798747841.2985 cible 125 385 Autour du meuble Chaise
+1798747841.2986 cible 218 341 Autour du meuble Canapé
+1798747841.2986 cible 182 341 Autour du meuble Table
+1798747841.2986 cible 193 390 Autour du meuble Chaise
+1798747841.2987 cible 76 420 Autour du meuble Plante
+1798747841.2987 cible 302 351 Autour du meuble Lit
+1798747841.2988 cible 330 318 Autour du meuble Rangement
+1798747841.2988 cible 330 384 Autour du meuble Rangement
+1798747841.2989 cible 247 316 Autour du meuble Rangement
+1798747841.2989 cible 320 430 Autour du meuble Baignoire
+1798747841.2990 cible 274 423 Autour du meuble Évier
+1798747841.2990 cible 317 481 Autour du meuble WC
+1798747841.2991 cible 279 483 Autour du meuble Lave-linge
+1798747841.2991 cible 76 462 Autour du meuble Table
+1798747841.2992 cible 98 462 Autour du meuble Chaise
+1798747841.2992 cible 125 439 Autour du meuble Rangement
+1798747841.2993 cible 222 478 Autour du meuble Plante
+1798747841.3006 cible 56 652 2D
+1798747841.3013 cible 56 652 2D
+1798747841.3013 cible 100 652 3D
+1798747841.3013 cible 100 652 3D
+1798747841.3014 cible 201 739 Continuer avec ce plan
+1798747841.3014 cible 201 739 Continuer avec ce plan
+1798747841.3014 cible 201 805 Refaire le scan
+1798747841.3015 cible 201 805 Refaire le scan
+1798747841.3015 cibles finies
+1798747841.3015 commandee maquette-myc00sua-xwewif
+1798747841.3320 etat enFin=false
+1798747841.3714 memoire 149
+1798747841.4610 js 129
+1798747841.4695 memoire 176
+1798747841.4860 vu enFin=false
+1798747842.0162 memoire 177
+1798747842.6907 image 0.0010 maquette-myc00sua-xwewif
+1798747842.7329 image 0.0010 maquette-myc00sua-xwewif
+1798747842.7440 image 0.0010 maquette-myc00sua-xwewif
+1798747842.7931 image 0.0010 maquette-myc00sua-xwewif
+1798747842.8270 js 57
+1798747842.8426 image 0.0010 maquette-myc00sua-xwewif
+1798747842.8515 image 0.0010 maquette-myc00sua-xwewif
+1798747842.8592 image 0.0010 maquette-myc00sua-xwewif
+1798747842.8710 image 0.0010 maquette-myc00sua-xwewif
+1798747842.8716 cibles
+1798747842.8719 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 20h10
+1798747842.8720 cible 125 80 T3 · 31/12
+1798747842.8721 cible 125 99 5 pièces · 48,00 m²
+1798747842.8723 cible 328 88 Exporter ou imprimer le plan
+1798747842.8724 cible 370 88 Options du plan
+1798747842.8724 cible 34 88 Retour
+1798747842.8724 cibles finies
+1798747842.8724 cibles
+1798747842.8726 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 20h10
+1798747842.8726 cible 125 80 T3 · 31/12
+1798747842.8729 cible 125 99 5 pièces · 48,00 m²
+1798747842.8732 cible 328 88 Exporter ou imprimer le plan
+1798747842.8733 cible 370 88 Options du plan
+1798747842.8734 cible 34 88 Retour
+1798747842.8735 cibles finies
+1798747842.8737 cibles
+1798747842.8741 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 20h10
+1798747842.8743 cible 125 80 T3 · 31/12
+1798747842.8743 cible 125 99 5 pièces · 48,00 m²
+1798747842.8744 cible 328 88 Exporter ou imprimer le plan
+1798747842.8744 cible 370 88 Options du plan
+1798747842.8745 cible 34 88 Retour
+1798747842.8745 cibles finies
+1798747842.8745 accrochee maquette-myc00sua-xwewif
+1798747842.8749 principal 1530
+1798747843.0919 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1046 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1114 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1368 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1535 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1645 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1746 image 0.0010 maquette-myc00sua-xwewif
+1798747843.1878 image 0.0010 maquette-myc00sua-xwewif
+1798747843.2060 image 0.0010 maquette-myc00sua-xwewif
+1798747843.2166 memoire 187
+1798747843.2212 image 0.0010 maquette-myc00sua-xwewif
+1798747843.2337 prete maquette-myc00sua-xwewif
+1798747843.2361 principal 361
+1798747843.2820 js 56
+1798747843.2897 memoire 225
+1798747843.3533 memoire 234
+1798747843.4094 memoire 244
+1798747843.5079 memoire 249
+1798747848.9188 image 0.0010 maquette-myc00sua-xwewif
+1798747848.9213 principal 3418
+1798747849.1252 image 0.0010 maquette-myc00sua-xwewif
+1798747849.1274 image 0.0010 maquette-myc00sua-xwewif
+1798747850.2939 image 0.0010 maquette-myc00sua-xwewif
+1798747850.5309 image 0.0010 maquette-myc00sua-xwewif
+1798747850.5357 image 0.0010 maquette-myc00sua-xwewif

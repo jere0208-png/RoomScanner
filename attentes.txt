@@ -1,0 +1,229 @@
+== scan3d-exemple
+   page                                 212
+   maquette commandee                   1232
+   maquette accrochee                   3205
+   maquette prete                       3714
+   visite prete                         None
+   3D : ordre                           535
+   3D : fini                            6091
+   calculs                              {'buildScene': ['31'], 'maillageDeLaMaquette': ['112'], 'maillageDesMeubles': ['169']}
+   memoire                              251
+   plus longs arrets js                 [348, 216, 213, 191, 138, 94]
+   plus longs arrets ecran              [5567, 1552, 505, 393, 315, 314]
+== scanvisite-exemple
+   page                                 321
+   maquette commandee                   1088
+   maquette accrochee                   2827
+   maquette prete                       3731
+   visite prete                         12916
+   visite : ouverte                     1047
+   visite : image                       9860
+   visite : envois a l appui            1
+   visite : voile leve                  6278
+   calculs                              {'buildScene': ['21', '38'], 'maillageDeLaMaquette': ['82'], 'maillageDesMeubles': ['128', '49'], 'maillageDeLaVisite': ['168']}
+   memoire                              257
+   plus longs arrets js                 [338, 252, 177, 175, 134, 133]
+   plus longs arrets ecran              [5000, 1823, 1258, 413, 289, 147]
+== scan3dlu-exemple
+   page                                 358
+   maquette commandee                   1238
+   maquette accrochee                   2723
+   maquette prete                       10477
+   visite prete                         None
+   3D : ordre                           2176
+   3D : fini                            2599
+   calculs                              {'buildScene': ['43'], 'maillageDeLaMaquette': ['130'], 'maillageDesMeubles': ['155']}
+   memoire                              253
+   plus longs arrets js                 [432, 368, 181, 153, 125, 51]
+   plus longs arrets ecran              [5177, 1690, 483, 295, 287, 276]
+== scanvisitelu-exemple
+   page                                 154
+   maquette commandee                   1125
+   maquette accrochee                   2351
+   maquette prete                       7961
+   visite prete                         13548
+   visite : ouverte                     2219
+   visite : image                       5480
+   visite : envois a l appui            1
+   visite : voile leve                  4934
+   calculs                              {'buildScene': ['27', '28'], 'maillageDeLaMaquette': ['102'], 'maillageDesMeubles': ['143', '74'], 'maillageDeLaVisite': ['276']}
+   memoire                              260
+   plus longs arrets js                 [509, 293, 172, 152, 143, 62]
+   plus longs arrets ecran              [4528, 1922, 282, 242, 237, 104]
+== scanquitte-exemple
+   page                                 298
+   maquette commandee                   1143
+   maquette accrochee                   2841
+   maquette prete                       3298
+   visite prete                         None
+   quitter : arrets ecran               [451, 7015]
+   calculs                              {'buildScene': ['25'], 'maillageDeLaMaquette': ['105'], 'maillageDesMeubles': ['145']}
+   memoire                              250
+   plus longs arrets js                 [304, 160, 141, 134, 110]
+   plus longs arrets ecran              [7015, 1391, 451, 252, 194]
+== scanrouvre-exemple
+   3D : ordre                           4726
+   3D : fini                            6568
+   calculs                              {'buildScene': ['29'], 'maillageDeLaMaquette': ['149'], 'maillageDesMeubles': ['156']}
+   memoire                              223
+   plus longs arrets js                 [367, 156, 79, 57, 53, 51]
+   plus longs arrets ecran              [2038, 366, 266, 177, 106, 100]
+== scanrouvrevisite-exemple
+   visite : ouverte                     514
+   visite : image                       None
+   visite : envois a l appui            1
+   visite : voile leve                  3192
+   calculs                              {'buildScene': ['46', '73'], 'maillageDeLaMaquette': ['120'], 'maillageDesMeubles': ['153', '52'], 'maillageDeLaVisite': ['225']}
+   memoire                              227
+   plus longs arrets js                 [490, 348, 148, 62]
+   plus longs arrets ecran              [316, 233, 173, 149, 65]
+== scan3d-exemple-2
+   page                                 230
+   maquette commandee                   1322
+   maquette accrochee                   3385
+   maquette prete                       4135
+   visite prete                         None
+   3D : ordre                           5666
+   3D : fini                            7509
+   calculs                              {'buildScene': ['42'], 'maillageDeLaMaquette': ['198'], 'maillageDesMeubles': ['158']}
+   memoire                              243
+   plus longs arrets js                 [431, 266, 199, 123, 104, 81]
+   plus longs arrets ecran              [5396, 2312, 348, 280, 169, 58]
+== scanvisite-exemple-2
+   page                                 213
+   maquette commandee                   1193
+   maquette accrochee                   27481
+   maquette prete                       34649
+   visite prete                         None
+   calculs                              {'buildScene': ['33'], 'maillageDeLaMaquette': ['105'], 'maillageDesMeubles': ['146']}
+   memoire                              233
+   plus longs arrets js                 [324, 186, 166, 165, 92, 76]
+   plus longs arrets ecran              [25521, 5320, 1711, 444, 298, 265]
+== scan3dlu-exemple-2
+   page                                 220
+   maquette commandee                   1305
+   maquette accrochee                   4247
+   maquette prete                       12296
+   visite prete                         None
+   3D : ordre                           8488
+   3D : fini                            9084
+   calculs                              {'buildScene': ['46'], 'maillageDeLaMaquette': ['156'], 'maillageDesMeubles': ['179']}
+   memoire                              247
+   plus longs arrets js                 [434, 387, 381, 198, 196, 188]
+   plus longs arrets ecran              [8064, 819, 781, 570, 381, 349]
+== scanvisitelu-exemple-2
+   page                                 241
+   maquette commandee                   1215
+   maquette accrochee                   2570
+   maquette prete                       8154
+   visite prete                         13207
+   visite : ouverte                     2132
+   visite : image                       4966
+   visite : envois a l appui            1
+   visite : voile leve                  4831
+   calculs                              {'buildScene': ['22', '61'], 'maillageDeLaMaquette': ['119'], 'maillageDesMeubles': ['129', '41'], 'maillageDeLaVisite': ['194']}
+   memoire                              254
+   plus longs arrets js                 [409, 312, 236, 219, 134, 69]
+   plus longs arrets ecran              [4577, 1815, 421, 189, 163, 104]
+== scanquitte-exemple-2
+   page                                 302
+   maquette commandee                   1399
+   maquette accrochee                   3912
+   maquette prete                       10596
+   visite prete                         None
+   quitter : arrets ecran               [6716]
+   calculs                              {'buildScene': ['46'], 'maillageDeLaMaquette': ['167'], 'maillageDesMeubles': ['169']}
+   memoire                              247
+   plus longs arrets js                 [417, 309, 279, 279, 158, 69]
+   plus longs arrets ecran              [6716, 2033, 978, 455, 368, 59]
+== scanrouvre-exemple-2
+   3D : ordre                           6117
+   3D : fini                            7963
+   calculs                              {'buildScene': ['47'], 'maillageDeLaMaquette': ['147'], 'maillageDesMeubles': ['177']}
+   memoire                              205
+   plus longs arrets js                 [405, 193, 55, 55]
+   plus longs arrets ecran              [3395, 404, 177, 119, 99]
+== scanrouvrevisite-exemple-2
+   visite : ouverte                     421
+   visite : image                       8812
+   visite : envois a l appui            1
+   visite : voile leve                  5753
+   calculs                              {'buildScene': ['38', '40'], 'maillageDeLaMaquette': ['107'], 'maillageDesMeubles': ['130', '49'], 'maillageDeLaVisite': ['199']}
+   memoire                              257
+   plus longs arrets js                 [396, 319, 146, 61]
+   plus longs arrets ecran              [5121, 792, 306, 121, 50]
+== scan3d-exemple-3
+   page                                 191
+   maquette commandee                   1276
+   maquette accrochee                   3141
+   maquette prete                       3930
+   visite prete                         None
+   3D : ordre                           4976
+   3D : fini                            6820
+   calculs                              {'buildScene': ['38'], 'maillageDeLaMaquette': ['181'], 'maillageDesMeubles': ['140']}
+   memoire                              238
+   plus longs arrets js                 [399, 181, 152, 110, 106, 102]
+   plus longs arrets ecran              [4748, 2011, 449, 319, 225]
+== scanvisite-exemple-3
+   page                                 187
+   maquette commandee                   1199
+   maquette accrochee                   3036
+   maquette prete                       3395
+   visite prete                         None
+   calculs                              {'buildScene': ['45'], 'maillageDeLaMaquette': ['134'], 'maillageDesMeubles': ['148']}
+   memoire                              249
+   plus longs arrets js                 [362, 205, 158, 129, 57, 56]
+   plus longs arrets ecran              [3418, 1530, 361, 275, 252, 91]
+== scan3dlu-exemple-3
+   page                                 210
+   maquette commandee                   1209
+   maquette accrochee                   2528
+   maquette prete                       8861
+   visite prete                         None
+   3D : ordre                           295
+   3D : fini                            1805
+   calculs                              {'buildScene': ['40'], 'maillageDeLaMaquette': ['114'], 'maillageDesMeubles': ['134']}
+   memoire                              247
+   plus longs arrets js                 [325, 224, 192, 190, 87, 82]
+   plus longs arrets ecran              [5028, 1235, 296, 282, 275, 189]
+== scanvisitelu-exemple-3
+   page                                 328
+   maquette commandee                   1137
+   maquette accrochee                   2333
+   maquette prete                       8630
+   visite prete                         14234
+   visite : ouverte                     2241
+   visite : image                       5569
+   visite : envois a l appui            1
+   visite : voile leve                  4942
+   calculs                              {'buildScene': ['31', '48'], 'maillageDeLaMaquette': ['111'], 'maillageDesMeubles': ['135', '44'], 'maillageDeLaVisite': ['174']}
+   memoire                              243
+   plus longs arrets js                 [459, 299, 176, 159, 145, 68]
+   plus longs arrets ecran              [4898, 2018, 300, 203, 148, 135]
+== scanquitte-exemple-3
+   page                                 406
+   maquette commandee                   1219
+   maquette accrochee                   3197
+   maquette prete                       3840
+   visite prete                         None
+   quitter : arrets ecran               [1064, 5152]
+   calculs                              {'buildScene': ['24'], 'maillageDeLaMaquette': ['118'], 'maillageDesMeubles': ['138']}
+   memoire                              243
+   plus longs arrets js                 [311, 233, 198, 161, 92, 85]
+   plus longs arrets ecran              [5152, 1558, 1064, 338, 187]
+== scanrouvre-exemple-3
+   3D : ordre                           5349
+   3D : fini                            7198
+   calculs                              {'buildScene': ['47'], 'maillageDeLaMaquette': ['151'], 'maillageDesMeubles': ['168']}
+   memoire                              205
+   plus longs arrets js                 [400, 140, 84]
+   plus longs arrets ecran              [3651, 317, 278, 158, 141, 141]
+== scanrouvrevisite-exemple-3
+   visite : ouverte                     406
+   visite : image                       8363
+   visite : envois a l appui            1
+   visite : voile leve                  5122
+   calculs                              {'buildScene': ['41', '55'], 'maillageDeLaMaquette': ['125'], 'maillageDesMeubles': ['149', '36'], 'maillageDeLaVisite': ['175']}
+   memoire                              256
+   plus longs arrets js                 [376, 335, 127, 51]
+   plus longs arrets ecran              [4498, 862, 335, 99]
