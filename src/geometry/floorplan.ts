@@ -4079,10 +4079,10 @@ const DECROCHE_MIN = 0.08;
  * `retoursDeRoomPlan`). Deux bouts en vis-à-vis que rien d'autre ne touche : la
  * joue est là, d'équerre entre eux.
  */
-export function avecLesJouesManquantes(walls: WallSeg[]): WallSeg[] {
+export function avecLesJouesManquantes(walls: WallSeg[], decroches = true): WallSeg[] {
   const murs = walls.filter((w) => w.type === 'wall' && segLength(w) >= 0.1);
   // Une joue relevée à 9 cm est là : la poser une seconde fois ouvrait la pièce.
-  const tous = walls.filter((w) => w.type === 'wall');
+  const tous = decroches ? walls.filter((w) => w.type === 'wall') : murs;
   const ajouts: WallSeg[] = [];
   for (let i = 0; i < murs.length; i++) {
     for (let j = i + 1; j < murs.length; j++) {
@@ -4110,7 +4110,7 @@ export function avecLesJouesManquantes(walls: WallSeg[]): WallSeg[] {
         (x) =>
           x !== w &&
           x !== o &&
-          !derriere(x) &&
+          !(decroches && derriere(x)) &&
           ([x.a, x.b].some((p) => pointOnSeg(p, seg.a, seg.b).dist < 0.12) ||
             [fin, pres].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12)),
       );
@@ -4130,8 +4130,10 @@ export function fusionnerMursDoubles(
     jusqu'à 45 cm.
   */
   ecartMax = 0.45,
+  /** Reconnaître ce qui avance devant un mur (voir `nettoyerLesMurs`). */
+  decroches = true,
 ): WallSeg[] {
-  const walls = avecLesJouesManquantes(sansEclatsLeLong(murs));
+  const walls = avecLesJouesManquantes(sansEclatsLeLong(murs), decroches);
   const out: WallSeg[] = [];
   const absorbes = new Set<string>();
   const retenus = new Set<string>();
@@ -4159,7 +4161,7 @@ export function fusionnerMursDoubles(
   // Le plus long d'abord : c'est lui qui garde son identité.
   const tries = [...walls].sort((a, b) => segLength(b) - segLength(a));
   /** L'un des deux avance-t-il devant le mur dont l'autre est une face ? */
-  const devant = new Map(walls.filter((x) => x.type === 'wall').map((x) => [x.id, devantQuelsMurs(x, walls)]));
+  const devant = new Map(decroches ? walls.filter((x) => x.type === 'wall').map((x) => [x.id, devantQuelsMurs(x, walls)]) : []);
   const avance = (w: WallSeg, o: WallSeg, cote: (p: Pt) => number) => {
     const d = (x: WallSeg) => (cote(x.a) + cote(x.b)) / 2;
     /** Les deux passent-ils au même endroit, ne serait-ce que sur 15 cm ? */
@@ -4206,7 +4208,7 @@ export function fusionnerMursDoubles(
       ajout = false;
       for (const o of tries) {
         // Un mur déjà retenu garde sa place : seul un plus long l'aurait absorbé.
-        if (o.id === w.id || absorbes.has(o.id) || retenus.has(o.id) || o.type !== 'wall') continue;
+        if (o.id === w.id || absorbes.has(o.id) || (decroches && retenus.has(o.id)) || o.type !== 'wall') continue;
         const lo2 = segLength(o) || 1;
         const uo = { x: (o.b.x - o.a.x) / lo2, z: (o.b.z - o.a.z) / lo2 };
         if (Math.abs(u.x * uo.x + u.z * uo.z) < 0.95) continue;
@@ -4227,7 +4229,7 @@ export function fusionnerMursDoubles(
         if (commun <= 0.05) continue;
         const decale = Math.abs((cote(o.a) + cote(o.b)) / 2) >= DEUX_FACES;
         if (decale && commun <= Math.min(0.15, 0.5 * Math.min(lo2, hi - lo))) continue;
-        if (decale && (joues(w, o, walls) || avance(w, o, cote))) continue;
+        if (decale && (joues(w, o, walls) || (decroches && avance(w, o, cote)))) continue;
         // Absorbé : le mur retenu prend l'enveloppe des deux.
         absorbes.add(o.id);
         ajout = true;
@@ -5533,7 +5535,7 @@ export function anglesRemarquables(walls: WallSeg[], sauf?: string): number[] {
 /** Deux bouts plus proches que ça (m) sont le même coin, retour de cloison ou pas. */
 const COIN_SERRE = 0.03;
 
-export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
+export function weldCorners(walls: WallSeg[], tol = 0.15, decroches = true): WallSeg[] {
   /*
     D'ABORD LES BOUTS QUI SE TOUCHENT PRESQUE, ENSUITE LES AUTRES. Un
     décroché de 6 à 16 cm — une gaine, un doublage arrêté — n'est respecté
@@ -5589,7 +5591,7 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
   const enRetrait = (face: number, coin: number) => {
     const { wall: x, end } = points[face];
     const q = points[coin].wall[points[coin].end];
-    if (serre || Math.hypot(q.x - x[end].x, q.z - x[end].z) < COIN_SERRE) return false;
+    if (serre || !decroches || Math.hypot(q.x - x[end].x, q.z - x[end].z) < COIN_SERRE) return false;
     if (!devant.has(x)) devant.set(x, devantQuelsMurs(x, out, true));
     const lat = (p: Pt, w: WallSeg) => {
       const u = unit(w);
@@ -5781,7 +5783,7 @@ function boutsLibres(walls: WallSeg[]): BoutLibre[] {
  * droites se coupent à moins de `portee` de chacun (en prolongeant ou en
  * rognant), se rejoignent là — sauf si le prolongement traverse un autre mur.
  */
-export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
+export function joindreLesCoins(walls: WallSeg[], portee = 0.4, decroches = true): WallSeg[] {
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
   const libres = boutsLibres(out);
   const croise = (p: Pt, q: Pt, r: Pt, s: Pt) => {
@@ -5807,7 +5809,7 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
       // On ne rogne jamais plus du tiers d'un mur.
       if (s < -A.L / 3 || t < -B.L / 3) continue;
       // Ni un mur qui va jusqu'à un autre, au-delà : ce n'est pas un bout qui dépasse.
-      if ((s < -0.03 && arrive(A, B.w)) || (t < -0.03 && arrive(B, A.w))) continue;
+      if (decroches && ((s < -0.03 && arrive(A, B.w)) || (t < -0.03 && arrive(B, A.w)))) continue;
       const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
       const bloque = out.some(
         (v) => v.type === 'wall' && v !== A.w && v !== B.w && (croise(A.p, X, v.a, v.b) || croise(B.p, X, v.a, v.b)),
@@ -5846,14 +5848,14 @@ const AU_RAS_DU_COIN = 0.12;
  * d'une seule face : 50 fois sur 50). Pareil pour une cloison arrêtée à 25 cm
  * du mur où elle bute. Le bout avance donc tout droit jusqu'au premier mur.
  */
-export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
+export function prolongerLesBouts(walls: WallSeg[], decroches = true): WallSeg[] {
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
   /*
     LE TROU D'UN POTEAU QUE ROOMPLAN N'A PAS RENDU — la façade s'arrête, reprend
     30 cm plus loin sur la même ligne, et la pièce n'avait plus de sol. Mieux
     vaut un mur droit sans son poteau qu'un séjour en moins.
   */
-  const libres = boutsLibres(out);
+  const libres = decroches ? boutsLibres(out) : [];
   for (const A of libres) {
     for (const B of libres) {
       if (A.w === B.w || roomOf(A.w) !== roomOf(B.w) || A.u.x * B.u.x + A.u.z * B.u.z > -0.99) continue;
@@ -5882,7 +5884,7 @@ export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
       if (mieux && s >= mieux.s) continue;
       const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
       const coin = [v.a, v.b].find((q) => Math.hypot(q.x - X.x, q.z - X.z) < AU_RAS_DU_COIN);
-      if (!coin && s > PORTEE_DU_BOUT) continue;
+      if (!(coin && decroches) && s > PORTEE_DU_BOUT) continue;
       mieux = { s, X: coin ? { ...coin } : X };
     }
     if (mieux) A.w[A.end] = mieux.X;
@@ -6859,6 +6861,39 @@ export function detectRooms(
           (f.area >= AIRE_SANS_PORTE || f.wallIds.some((id) => ouverts.has(id)))),
     )
     .sort((a, b) => b.area - a.area);
+}
+
+/**
+ * LES MURS DU RELEVÉ, SOUDÉS ET RECOUPÉS. Les coins restés ouverts se ferment
+ * (sinon la pièce perd son sol) ; les éclats de 0 cm que la soudure laisse s'en
+ * vont. `decroches` : reconnaître ce qui avance devant un mur, une gaine, un
+ * poteau, un doublage.
+ */
+export function souderLesMurs(murs: WallSeg[], decroches = true): WallSeg[] {
+  const reunis = fusionnerMursDoubles(preEquerrage(murs), undefined, decroches);
+  const joints = joindreLesCoins(epaisseursAccordees(weldCorners(reunis, undefined, decroches)), undefined, decroches);
+  return sansEclats(mergeColinear(splitAtJunctions(prolongerLesBouts(joints, decroches))), []).walls;
+}
+
+/**
+ * UN DÉCROCHÉ NE COÛTE JAMAIS UNE PIÈCE — le chemin d'un scan neuf, d'un étage,
+ * d'un passage de plus. Les murs se soudent aussi sans les règles des décrochés :
+ * si elles perdent une pièce ou un sol, ou inventent un recoin, on s'en passe.
+ * `baies` : la porte qui fait d'un recoin une pièce.
+ */
+export function nettoyerLesMurs(murs: WallSeg[], baies: WallSeg[] = []): WallSeg[] {
+  const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
+  const pareil = (w: WallSeg, v?: WallSeg) =>
+    !!v && w.id === v.id && w.a.x === v.a.x && w.a.z === v.a.z && w.b.x === v.b.x && w.b.z === v.b.z;
+  // Aucun décroché : rien à départager.
+  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return neuf;
+  const compte = (walls: WallSeg[]) => {
+    const pieces = detectRooms(walls, undefined, baies);
+    const parts = roomParts(walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds })));
+    return { sols: parts.filter((p) => p.surface?.exact).length, recoins: pieces.filter((p) => p.area < AIRE_SANS_PORTE).length };
+  };
+  const [n, v] = [compte(neuf), compte(simple)];
+  return n.sols < v.sols || n.recoins > v.recoins ? simple : neuf;
 }
 
 /** La longueur du segment [a, b] qui passe dans le contour. */

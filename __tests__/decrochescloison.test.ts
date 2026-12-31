@@ -7,7 +7,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined),
 }));
 import { useScanStore } from '../src/store/scanStore';
-import { fusionnerMursDoubles, joindreLesCoins, massifsTechniques, roomParts, type WallSeg } from '../src/geometry/floorplan';
+import { detectRooms, fusionnerMursDoubles, joindreLesCoins, massifsTechniques, nettoyerLesMurs, prolongerLesBouts, roomParts, souderLesMurs, toSegment, type WallSeg } from '../src/geometry/floorplan';
 import { DECROCHES, logement, type Decroche, type Logement, type PLAGES } from '../tools/epreuves/logements';
 import { aire, contourTenu } from '../tools/epreuves/retoursDeRoomPlan';
 import { hasard } from '../tools/epreuves/scenesDuScan';
@@ -56,6 +56,28 @@ it('RoomPlan a sauté le poteau tout entier : la pièce garde son sol', () => {
     expect(tableau(quoi, { large: [0.2, 0.34], avance: [0.15, 0.3], sansJoues: 0.35 }).cinqPieces).toBe(12);
   }
 });
+describe('la plaque sur rail, la petite gaine : 3 à 13 cm, sur des cloisons de 5 à 20 cm', () => {
+  const EPAISSEURS: [number, number][] = [[0.05, 0.07], [0.07, 0.1], [0.1, 0.13], [0.13, 0.2]];
+  const cinq = (quoi: Decroche, plages: Partial<typeof PLAGES>, n = 12) =>
+    EPAISSEURS.map((cloison) => tableau(quoi, { ...plages, cloison }, n)).map((r) => [r.cinqPieces, r.baies]);
+  const TOUTES = EPAISSEURS.map(() => [12, 12]);
+  it('un doublage de 7 à 13 cm : aucune pièce perdue, et il se dessine', () => {
+    for (const sansJoues of [0, 0.305]) expect(cinq('doublageCloison', { avance: [0.07, 0.13], sansJoues })).toEqual(TOUTES);
+    // En dessous de 10 cm, un sur trois se fond encore dans la cloison.
+    expect(EPAISSEURS.map((cloison) => tableau('doublageCloison', { avance: [0.1, 0.13], cloison }).sejour)).toEqual([12, 12, 12, 12]);
+  });
+  it('une gaine entre deux cloisons, de 5 à 13 cm', () => {
+    expect(cinq('gaineCloisons', { avance: [0.05, 0.13] })).toEqual(TOUTES);
+  });
+  it('une gaine de façade de 3 à 7 cm : le séjour garde son sol', () => {
+    expect(cinq('gaineFacade', { avance: [0.03, 0.07] })).toEqual(TOUTES);
+  });
+  it('à 15 mm de bruit : ni pièce perdue, ni pièce inventée', () => {
+    for (const quoi of ['doublageCloison', 'gaineCloisons', 'saillieCloison'] as const) {
+      expect(cinq(quoi, { avance: [0.05, 0.13], bruit: 0.015 }).map(([p]) => p)).toEqual([12, 12, 12, 12]);
+    }
+  });
+});
 it('le vide derrière un poteau adossé à une cloison se dessine plein, et les pièces restent claires', () => {
   finir(logement(hasard(905), 'saillieCloison'));
   const pleins = massifsTechniques(st().walls, st().openings, st().rooms as never);
@@ -79,4 +101,45 @@ it('une croix se rogne toujours ; un mur qui va jusqu’au suivant, non', () => 
   expect(croix[0].b).toEqual({ x: 4, z: 0 });
   const passe = joindreLesCoins([trait('a', 4, 0, 4, 3), trait('b', 3.4, 2.76, 4, 2.76), trait('c', 0, 3, 8, 3)]);
   expect(passe[0].b).toEqual({ x: 4, z: 3 });
+});
+it('une cloison en baïonnette garde ses deux faces : deux pièces', () => {
+  const contour = (id: string, p: [number, number][]) => p.map(([x, z], i) => trait(`${id}${i}`, x, z, ...p[(i + 1) % p.length]));
+  const murs = [
+    ...contour('a', [[0, 0], [3.71, 0], [3.71, 1.25], [3.85, 1.25], [3.85, 3.73], [0, 3.73]]),
+    ...contour('b', [[3.84, 0], [7.57, 0], [7.57, 3.73], [3.98, 3.73], [3.98, 1.12], [3.84, 1.12]]),
+  ];
+  expect(fusionnerMursDoubles(murs).filter((w) => w.deuxFaces)).toHaveLength(2);
+  expect(detectRooms(nettoyerLesMurs(murs))).toHaveLength(2);
+});
+it('un trou de 35 cm se ferme, un trou de 42 cm reste ; une cloison arrêtée à 35 cm du mur d’en face aussi', () => {
+  const trou = (l: number) => prolongerLesBouts([trait('a', 0, 0, 2, 0), trait('b', 2 + l, 0, 5, 0)]);
+  expect(trou(0.35)[0].b.x).toBeCloseTo(2.175, 6);
+  expect(trou(0.42)[0].b.x).toBe(2);
+  const epi = prolongerLesBouts([trait('a', 0, 3, 6, 3), trait('b', 3, 0, 3, 2.65)]);
+  expect(epi[1].b.z).toBe(2.65);
+});
+it('le filet : si les décrochés coûtent une pièce, les murs se soudent sans eux', () => {
+  for (const [quoi, plages] of [['gaineFacade', { avance: [0.03, 0.07] }], ['doublageCloison', { avance: [0.05, 0.13], bruit: 0.02 }]] as [Decroche, Partial<typeof PLAGES>][]) {
+    for (let i = 0; i < 40; i++) {
+      const l = logement(hasard(905 + i), quoi, plages);
+      const segs = l.surfaces.map((x) => toSegment(x));
+      const murs = segs.filter((x) => x.type === 'wall');
+      const n = (w: WallSeg[]) => detectRooms(w, undefined, segs.filter((x) => x.type !== 'wall')).length;
+      expect(n(nettoyerLesMurs(murs, segs.filter((x) => x.type !== 'wall')))).toBeGreaterThanOrEqual(n(souderLesMurs(murs, false)));
+    }
+  }
+});
+it('un placard dont le scan a raté la porte reste clair ; un poteau se remplit', () => {
+  const vide = (large: number, fond: number) => {
+    const murs = [
+      trait('n', 0, 0, 5, 0), trait('e', 5, 0, 5, 4), trait('s', 5, 4, 0, 4), trait('o', 0, 4, 0, 0),
+      trait('j', 5, 1, 5 - fond, 1), trait('f', 5 - fond, 1, 5 - fond, 1 + large), trait('k', 5 - fond, 1 + large, 5, 1 + large),
+    ];
+    return massifsTechniques(murs, [], [{ id: 'r', name: 'Séjour', wallIds: murs.map((w) => w.id) }] as never).length;
+  };
+  expect(vide(1, 0.6)).toBe(0);
+  expect(vide(0.9, 0.35)).toBe(0);
+  expect(vide(0.6, 0.3)).toBe(1);
+  expect(vide(0.4, 0.4)).toBe(1);
+  expect(vide(2.4, 0.13)).toBe(1);
 });

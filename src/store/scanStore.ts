@@ -111,12 +111,9 @@ import {
   wallQuadsOf,
   wallRuns,
   weldCorners,
-  joindreLesCoins,
-  prolongerLesBouts,
-  preEquerrage,
-  epaisseursAccordees,
   facadesDePlacard,
-  fusionnerMursDoubles,
+  nettoyerLesMurs,
+  souderLesMurs,
   estDessine,
   longueurCotee,
   bornesAuNu,
@@ -349,20 +346,10 @@ const meublesEn = (objets: readonly ObjectData[], placer: (p: Pt) => Pt): Object
   });
 
 /**
- * LES MURS DU RELEVÉ, SOUDÉS ET RECOUPÉS — le même chemin pour un scan neuf, un
- * étage, un passage de plus. Les coins restés ouverts se ferment (sinon la
- * pièce perd son sol) ; les éclats de 0 cm que la soudure laisse s'en vont.
+ * La surface des pièces que ces murs referment : de quoi refuser un retour qui en
+ * casserait une. Une fois par retour essayé : une seule soudure, sans filet.
  */
-const nettoyerLesMurs = (murs: WallSeg[]): WallSeg[] =>
-  sansEclats(
-    mergeColinear(
-      splitAtJunctions(prolongerLesBouts(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(murs))))))),
-    ),
-    [],
-  ).walls;
-
-/** La surface des pièces que ces murs referment : de quoi refuser un retour qui en casserait une. */
-const piecesDesMurs = (murs: WallSeg[]): number[] => detectRooms(nettoyerLesMurs(murs)).map((p) => p.area);
+const piecesDesMurs = (murs: WallSeg[]): number[] => detectRooms(souderLesMurs(murs)).map((p) => p.area);
 
 /** Les surfaces du relevé, en traits du plan : les coffres et les bords du LiDAR, les façades de placard. */
 const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objets: readonly ObjectData[]) =>
@@ -5624,7 +5611,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const segments = tracerLesRetours(placardsEtage.segments, r.retours, piecesDesMurs);
     // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` : sinon la
     // même chambre, juste au rez-de-chaussée, disparaissait à l'étage.
-    const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'));
+    const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
     if (nettoyes.length === 0) {
       // Rien d'exploitable : on rend le plan tel qu'il était (voir `stop`, qui le dit).
       set({
@@ -10716,7 +10703,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         pièce. Sans les réunir, chaque arête doublée fausse le parcours des
         faces, et le logement ressort en une seule pièce, ou en aucune.
       */
-      const nettoyes = nettoyerLesMurs(segments.filter((x) => x.type === 'wall'));
+      const nettoyes = nettoyerLesMurs(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
       if (nettoyes.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
         set({
@@ -11389,7 +11376,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'étage les réunissaient ; ici, les deux pièces ressortaient en une
         seule, ouverte, « deux murs se superposent ».
       */
-      const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'));
+      const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
       /*
         LA LOGIQUE DE CONSTRUCTION — relevé du patron : « même si le scan
         repère quelques centimètres de différence, il doit les réaligner ».
