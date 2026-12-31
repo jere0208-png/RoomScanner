@@ -100,11 +100,11 @@ const motsDuPlan = (t: TestRenderer.ReactTestRenderer): string[] => {
   const mots = t.root.findByType(FloorplanEditor).props.pourquoi as Map<string, string> | undefined;
   return st().fixtures.flatMap((f) => mots?.get(f.id) ?? []);
 };
-/** Le plan rouvert après « Continuer » puis « Annuler » : plus rien n'est posé. */
+/** Le plan après « Continuer », à plat : rien n'est encore posé. */
 const planNu = async () => {
   const t = await finDeScan();
   await continuer(t);
-  await act(async () => { messages()[0]!.action!.faire(); });
+  // La fin d'un scan ne pose rien : la norme attend l'appui.
   expect(poses()).toBe(0);
   // Les mots s'écrivent sur le plan à plat.
   await act(async () => { bouton(t, '2D').props.onPress(); });
