@@ -26,7 +26,7 @@ jest.mock('react-native-room-scan', () => {
     construireLaMaquette: noter('construire'),
     passerLaMaquette: (...args: unknown[]) => {
       mockJournal.push({ quoi: 'passer', args });
-      mockFins.push(args[6] as (a: boolean) => void);
+      mockFins.push(args[6] as never);
       return true;
     },
   };
@@ -104,26 +104,29 @@ it('la maquette part à l’appui, sans attendre un rendu ni une horloge', () =>
   act(() => t.unmount());
 });
 
-it.each(['3D', '2D'] as const)('vers %s, le dernier pas ne monte, ne démonte et ne déplace rien', (sens) => {
+it.each(['3D', '2D'] as const)('vers %s, de l’appui à l’arrivée, rien ne se monte, ne se démonte ni ne change de conteneur', (sens) => {
   const t = ouvrir();
   if (sens === '2D') {
     touche(t, '3D');
     passer(1500);
     finir();
-    passer(500);
+    passer(1500);
   }
   touche(t, sens);
-  passer(1500);
-  const avant = { plans: plans(t).length, natif: natif(t), props: { ...natif(t).props }, autour: alentours(natif(t)), plan: alentours(plans(t)[0]) };
+  // Une photo de l'écran toutes les 20 ms ; le natif finit à 400 ms.
+  const photo = () => {
+    const { onPremiereImage: _, ...props } = natif(t).props;
+    return { plans: plans(t).map(alentours), maquette: alentours(natif(t)), props };
+  };
+  const depart = photo();
+  expect(depart.plans).toHaveLength(1);
   mockJournal.length = 0;
-  finir();
-  passer(1500);
-  expect(plans(t)).toHaveLength(avant.plans);
-  expect(alentours(natif(t))).toEqual(avant.autour);
-  expect(alentours(plans(t)[0])).toEqual(avant.plan);
-  // Pas une propriété native ne change : ni géométrie renvoyée, ni levée, ni taille.
-  for (const k of Object.keys(avant.props)) expect([k, natif(t).props[k]]).toEqual([k, avant.props[k]]);
-  // La hauteur reposée est celle où l'on est arrivé.
+  for (let ms = 0; ms < 2000; ms += 20) {
+    if (ms === 400) finir();
+    passer(20);
+    expect({ ms, ...photo() }).toEqual({ ms, ...depart });
+  }
+  // Et si la hauteur se repose à la fin, c'est là où l'on est arrivé.
   for (const l of appels('levee')) expect(l.args[1]).toBe(sens === '3D' ? 1 : 0);
   act(() => t.unmount());
 });

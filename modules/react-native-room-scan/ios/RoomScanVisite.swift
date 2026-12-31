@@ -1097,7 +1097,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     regleLeMode(maquette: true)
     reveiller(max(0, duree) + 0.5)
     // Vue sans fenêtre, app en arrière-plan : aucune image ne viendra dire la fin.
-    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, duree) + 0.7) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, duree) + 1.5) { [weak self] in
       self?.finirLaCourse(numero)
     }
   }
