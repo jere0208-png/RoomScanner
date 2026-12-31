@@ -163,6 +163,21 @@ describe('un plan enregistré', () => {
     expect(p.parAppareil().get(collee.id)).toBe(avant);
   });
 
+  it('un second circuit d’éclairage vidé ne fait pas couper celui qui reste', () => {
+    const quatre = (piece: string) => plusieurs(4, () => lampe(piece));
+    const p = new Logement([app('prise32', 'Cuisine')], [...quatre('Séjour'), ...quatre('Cuisine'), ...quatre('Chambre')]).enregistrer();
+    const avant = p.parAppareil();
+    expect(p.circuits().filter((c) => c.nature === 'eclairage')).toHaveLength(2);
+    p.plafond = p.plafond.slice(0, 8);
+    p.montrer();
+    for (const [id, m] of p.parAppareil()) expect([id, m]).toEqual([id, avant.get(id)]);
+    // Un seul circuit d'éclairage ne suffit pas : le premier point nouveau en ouvre un second.
+    p.plafond = p.plafond.slice(0, 6).concat(lampe('Chambre'));
+    p.montrer();
+    expect(p.circuits().filter((c) => c.nature === 'eclairage')).toHaveLength(2);
+    for (const l of p.plafond.slice(0, 6)) expect(p.parAppareil().get(l.id)).toBe(avant.get(l.id));
+  });
+
   it('un numéro seulement vu à l’écran se redonne ; écrit, jamais', () => {
     const p = t2().enregistrer();
     const n = p.circuits().length;
