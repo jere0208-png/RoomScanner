@@ -8,7 +8,8 @@
  */
 import React from 'react';
 import { Image, Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { AlerteHote } from '../../components/AlerteHote';
+import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { segLength, type WallSeg } from '../../geometry/floorplan';
 import { useScanStore } from '../../store/scanStore';
 import {
@@ -26,6 +27,7 @@ export function PhotoSheet({
   photos,
   walls,
   onClose,
+  onAutre,
   onDelete,
 }: {
   /** La photo ouverte, ou `null` quand il n'y en a pas. */
@@ -33,6 +35,8 @@ export function PhotoSheet({
   photos: { id: string; wallId: string; path: string }[];
   walls: WallSeg[];
   onClose: () => void;
+  /** Reprendre ce mur en photo, sans quitter celle-ci. */
+  onAutre?: (wallId: string) => void;
   onDelete: (id: string) => void;
 }) {
   const styles = getStyles(useTheme());
@@ -77,7 +81,13 @@ export function PhotoSheet({
       transparent
       animationType="fade"
       onRequestClose={onClose}>
-      <Pressable style={styles.photoFond} onPress={onClose}>
+      {/* Sans `accessible={false}`, VoiceOver ne voit qu'un seul grand bouton,
+          et ceux du bas sont hors d'atteinte ; son geste de retour ferme. */}
+      <Pressable
+        style={styles.photoFond}
+        accessible={false}
+        onAccessibilityEscape={onClose}
+        onPress={onClose}>
         {ph ? (
           <>
             {/*
@@ -123,6 +133,13 @@ export function PhotoSheet({
               <Text style={styles.photoLegende} numberOfLines={1}>
                 {mur ? `Mur de ${fr(segLength(mur), 2)} m` : 'Mur supprimé'}
               </Text>
+              {mur && onAutre ? (
+                <TouchableOpacity accessibilityRole="button" hitSlop={12} onPress={() => onAutre(mur.id)}>
+                  <Text style={styles.photoAutre} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                    En prendre une autre
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity onPress={() => onDelete(ph.id)}>
                 <Text style={styles.photoSuppr}>Supprimer</Text>
               </TouchableOpacity>
@@ -130,6 +147,9 @@ export function PhotoSheet({
           </>
         ) : null}
       </Pressable>
+      {/* « Accès aux Photos refusé » se dit juste après la prise, donc ici :
+          iOS n'ouvre pas l'alerte de l'app par-dessus cette fenêtre. */}
+      <AlerteHote imbrique actif={!!photoId} />
     </Modal>
   );
 }
