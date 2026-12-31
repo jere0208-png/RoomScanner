@@ -137,7 +137,7 @@ export function EclairageSheet({
   /** Grand texte : une carte par rang, et sa raison dedans ; le pied laisse sa place au choix. */
   const gros = fontScale > 1.3;
   const carte = gros ? large : (large - ECART) / 2;
-  const hautDeLaVue = Math.round(Math.min(290, height * (gros ? 0.24 : 0.31)));
+  const hautDeLaVue = Math.round(Math.min(290, height * (gros ? 0.24 : height < 700 ? 0.27 : 0.31)));
   const choisir = (cle: string) => {
     if (cle === prise?.id) return;
     haptic('leger');
@@ -203,9 +203,11 @@ export function EclairageSheet({
               <PieceTournante pieceId={id} repos={repos} essai={essai} />
             ) : null}
             <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
-            <View pointerEvents="none" style={s.etiquette} accessible={false}>
-              <Text style={s.etiquetteMot} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
-            </View>
+            {enPlan ? null : (
+              <View pointerEvents="none" style={s.etiquette} accessible={false}>
+                <Text style={s.etiquetteMot} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
+              </View>
+            )}
             <Presse
               accessibilityRole="button"
               accessibilityLabel={enPlan ? 'Voir en 3D' : 'Voir d’en haut'}
@@ -303,7 +305,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     penombre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0E0B08' },
     // Le liseré bleu de la carte choisie, repris sur la grande image : c'est elle qu'on regarde.
-    etiquette: { position: 'absolute', left: 10, bottom: 10, maxWidth: '86%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
+    etiquette: { position: 'absolute', left: 0, top: 10, maxWidth: '64%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
     etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
     basculeMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },

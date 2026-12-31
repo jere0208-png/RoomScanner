@@ -134,7 +134,7 @@ export function soiree(pal: ScenePalette): ScenePalette {
   const dorer = (hex: string, garde = 0.8): string => {
     const n = parseInt(hex.replace('#', ''), 16);
     const v = (x: number, k: number) => Math.round(Math.min(255, x * garde * k)).toString(16).padStart(2, '0');
-    return `#${v((n >> 16) & 255, 1.04)}${v((n >> 8) & 255, 0.95)}${v(n & 255, 0.82)}`;
+    return `#${v((n >> 16) & 255, 1.03)}${v((n >> 8) & 255, 0.97)}${v(n & 255, 0.87)}`;
   };
   return {
     ...pal,
@@ -143,7 +143,7 @@ export function soiree(pal: ScenePalette): ScenePalette {
     wall: dorer(pal.wall),
     ...(pal.wallInside ? { wallInside: dorer(pal.wallInside) } : {}),
     wallStroke: dorer(pal.wallStroke),
-    wallTop: dorer(pal.wallTop, 0.86),
+    wallTop: dorer(pal.wallTop, 0.9),
     wallTopStroke: dorer(pal.wallTopStroke),
     ...(pal.plinthe ? { plinthe: dorer(pal.plinthe) } : {}),
     opening: dorer(pal.opening),

@@ -68,8 +68,11 @@ describe('les propositions, dans toutes les pièces du banc', () => {
       // Elle peut céder quelques points pour être plus sobre ou servir la table ; aucune autre ne la bat partout à la fois.
       const sert = (q: (typeof c.ps)[number]) => (q.familles.some((f) => f === 'table' || f === 'ilot') ? 2 : q.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1 : 0);
       const sortes = (q: (typeof c.ps)[number]) => new Set(q.familles).size;
+      const charge = (q: (typeof c.ps)[number]) => q.familles.includes('corniche') && q.familles.some((f) => /^(trame|lignes?|angles|paires|pourtour)$/.test(f));
       const tete = c.ps[0];
-      expect([c.nom, c.ps.filter((q) => q.note > tete.note + 10 || (q.note > tete.note && q.points.length <= tete.points.length && sortes(q) <= sortes(tete) && sert(q) >= sert(tete))).map((q) => q.nom)]).toEqual([c.nom, []]);
+      // Des spots semés ET une bande LED : trop pour ce qu'on conseille en premier.
+      expect([c.nom, charge(tete)]).toEqual([c.nom, false]);
+      expect([c.nom, c.ps.filter((q) => q.note > tete.note + 10 || (q.note > tete.note && q.points.length <= tete.points.length && sortes(q) <= sortes(tete) && sert(q) >= sert(tete) && !charge(q))).map((q) => q.nom)]).toEqual([c.nom, []]);
       expect([c.nom, c.ps[0].points.length <= Math.max(12, aireDuSol(c.piece.contour) / 3)]).toEqual([c.nom, true]);
       expect(new Set(c.ps.map((p) => p.id)).size).toBe(c.ps.length);
     }
