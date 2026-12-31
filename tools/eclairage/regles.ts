@@ -56,6 +56,7 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
       if (piece.ouvertures.some((o) => auSegment(q.at, o.a, o.b) < 0.08)) out.add('applique sur une ouverture');
       if ((piece.zonesHumides ?? []).some((z) => dedans(devant, z.pts))) out.add('applique dans la douche');
       if (meubles.some((x) => { const v = vuDe(x, devant); return x.haut > q.mur!.hauteur && x.bas < q.mur!.hauteur && !/miroir|cadre|rideau/.test(x.category) && v.u < x.width / 2 && v.v < x.depth / 2; })) out.add('applique derrière un meuble');
+      if (/^(cuisine|sejour)$/.test(piece.usage) && meubles.some((x) => { const v = vuDe(x, devant); return /^(sink|stove|cooktop|oven|refrigerator)$/.test(x.category) && v.u < x.width / 2 + 0.1 && v.v < x.depth / 2 + 0.1; })) out.add('applique au milieu de la cuisine');
       continue;
     }
     if (!dedans(q.at, piece.contour)) { out.add('hors de la pièce'); continue; }
@@ -68,7 +69,10 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
       // La tête d'un lit est du côté de son dos.
       for (const x of meubles) if (x.category === 'bed' && auMur({ x: x.cx, z: x.cz }, piece.contour) < x.depth / 2 + 0.15) {
         const [a, b] = [q.at.x - x.cx, q.at.z - x.cz];
-        const v = -a * Math.sin(x.yaw) + b * Math.cos(x.yaw);
+        // Un lit tourné à l'envers dans le relevé a quand même sa tête au mur.
+        const bout = (k: number) => auMur({ x: x.cx - Math.sin(x.yaw) * k, z: x.cz + Math.cos(x.yaw) * k }, piece.contour);
+        const sens = bout(x.depth / 2) < bout(-x.depth / 2) - 0.1 ? -1 : 1;
+        const v = sens * (-a * Math.sin(x.yaw) + b * Math.cos(x.yaw));
         if (Math.abs(a * Math.cos(x.yaw) + b * Math.sin(x.yaw)) < x.width / 2 && v > -x.depth / 2 && v < -x.depth / 2 + 0.8) out.add('un spot au-dessus de l’oreiller');
       }
     }
