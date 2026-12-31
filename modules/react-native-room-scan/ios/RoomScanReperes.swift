@@ -50,8 +50,10 @@ enum Reperes {
   struct Lecture {
     var dessus: [String: [String: Any]] = [:]
     var tableaux: [String: [String: Any]] = [:]
-    /// Les points au haut de chaque baie, et si on l'a regardée (voir `AbordsDesBaies`).
+    /// Les points au haut de chaque baie, et si on l'a regardée (voir `RoomScanAbords.swift`).
     var abords: [String: [String: Any]] = [:]
+    /// Ce qui se tient devant chaque mur : de quoi y lire un retour de placo.
+    var devants: [String: [String: Any]] = [:]
     /// La carte du plafond, dans le repère de la session (voir `RoomScanMaillage.volume`).
     var volume: [String: Any]?
   }
@@ -294,10 +296,11 @@ enum Reperes {
    qu'il recouvre. Le doute ne se pose que s'il y en a plusieurs (une pause,
    un appel) : un scan d'un trait est forcément dans son repère. Sans
    maillage, la profondeur en juge : tout écarter faisait taire les deux.
+   `memoire` : la profondeur de la session (voir `MemoireDeProfondeur`).
    */
   static func lire(
     repere: Int, passages: [Passage], sommets: [SIMD3<Float>], surface: [SIMD3<Float>],
-    profondeur: [SIMD3<Float>] = [], pres: AbordsDesBaies = AbordsDesBaies(),
+    profondeur: [SIMD3<Float>] = [], memoire: MemoireDeProfondeur = MemoireDeProfondeur(),
     volume: [String: Any]?, trajet: [Float]
   ) -> (lecture: Lecture, bons: [Passage], decales: Int, recouvre: Int) {
     let siens = passages.filter { $0.repere == repere }
@@ -310,9 +313,12 @@ enum Reperes {
     lecture.dessus = RoomScanMaillage.profilsAuDessus(sommets: sommets, baies: baies, trajet: trajet)
     lecture.tableaux = RoomScanMaillage.profilsDesTableaux(sommets: sommets, baies: baies, trajet: trajet)
     for b in bons.flatMap({ $0.baies }) {
-      if let a = pres.rendre(b.boite, id: b.id, nuage: profondeur, sommets: sommets, trajet: trajet) {
-        lecture.abords[b.id] = a
-      }
+      if let a = memoire.auHaut(b.boite, sommets: sommets, trajet: trajet) { lecture.abords[b.id] = a }
+    }
+    let toutes = bons.flatMap { $0.baies }.map { $0.boite }
+    let meubles = bons.flatMap { $0.meubles }
+    for m in bons.flatMap({ $0.murs }) where lecture.devants[m.id] == nil {
+      if let d = memoire.devant(m.boite, baies: toutes, meubles: meubles, trajet: trajet) { lecture.devants[m.id] = d }
     }
     lecture.volume = bons.isEmpty ? nil : volume
     return (lecture, bons, siens.count - bons.count, Int(((parts.min() ?? 0) * 100).rounded()))
@@ -324,6 +330,8 @@ enum Reperes {
     var dessus: [String: [String: Any]] = [:]
     var tableaux: [String: [String: Any]] = [:]
     var abords: [String: [String: Any]] = [:]
+    /// Le devant de chaque mur, et où ce mur est au plan (absent si on ne le sait pas).
+    var devants: [[String: Any]] = []
     var volume: [String: Any]?
     var poses: [Int: Pose] = [:]
     /// Les passages dont on ne sait pas où ils sont posés : rien n'en est lu au plan.
@@ -337,6 +345,19 @@ enum Reperes {
     let poses = poses(passages, dans: murs)
     for (p, q) in zip(passages, poses) {
       if let q = q { out.poses[p.repere] = out.poses[p.repere] ?? q } else { out.sansPlace += 1 }
+    }
+    var lus = Set<String>()
+    for (p, q) in zip(passages, poses) {
+      for m in p.murs {
+        guard let d = lectures[p.repere]?.devants[m.id], lus.insert("\(p.repere) \(m.id)").inserted else { continue }
+        var ici = d
+        ici["id"] = m.id
+        if let q = q, let a = m.axe {
+          let (c, u) = (q.placer(m.centre), q.tourner(a))
+          ici["place"] = [c.x, c.z, u.x, u.y].map { Double($0) }
+        }
+        out.devants.append(ici)
+      }
     }
     let connues = Set(passages.flatMap { $0.baies.map { $0.id } })
     for b in baies {

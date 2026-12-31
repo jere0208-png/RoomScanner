@@ -43,10 +43,57 @@ const PROFOND_MAX = 0.5;
  */
 const climatiseur = (avance: number, haut: number, large: number) => avance > 0.17 && haut > 0.235 && large < 1.02;
 const meuble = (avance: number, haut: number) => avance > 0.235 && haut > 0.28;
+/** Un coffre déborde à peine de sa baie. Vingt-cinq centimètres d'un côté : une poutre, une retombée. */
+const DEBORD_MAX = 0.25;
 /** Ce que la face remue de plus que le mur d'à côté : 0 à 5 mm un coffre, 12 des plis de 2 cm. */
 const PLIS = 0.0065;
 /** Au-delà, la profondeur est lissée : tout bord a l'air d'avoir un dessous, donc aucun ne le prouve. */
 const LISSE = 0.015;
+
+/** La hauteur du plafond au-dessus de la baie (m), s'il est là et qu'il ferme tout. */
+function plafondAuRas(p: readonly PointDeBaie[], demi: number): number | null {
+  const loin = p.filter(([u, v, w]) => Math.abs(u) < demi + 0.2 && v > -0.08 && v < 0.6 && w > 0.35);
+  if (loin.length < 12) return null;
+  const v = mediane(loin.map((x) => x[1]));
+  if (loin.filter((x) => Math.abs(x[1] - v) < 0.025).length < loin.length * 0.8) return null;
+  // Couché : il occupe toute la profondeur, pas seulement le devant d'un meuble.
+  if (p.filter(([u, y, w]) => Math.abs(u) < demi + 0.2 && Math.abs(y - v) < 0.03 && w > 0.05 && w < 0.35).length < 12) return null;
+  const dessus = p.filter(([u, y]) => Math.abs(u) < demi && y > v + 0.05).length;
+  return dessus <= p.filter(([u, y]) => Math.abs(u) < demi && y > v - 0.05).length * 0.02 ? v : null;
+}
+
+/**
+ * LE VRAI FLOU D'UNE ARÊTE : la largeur sur laquelle la profondeur passe du
+ * mur à la face, aux bords qui n'ont pas de dessous (m). Nette, elle se lit au
+ * tremblement près ; devinée par l'iPhone, elle fait plusieurs centimètres. Ce
+ * chiffre du premier relevé réel décidera des réglages.
+ */
+function largeurDeLaMarche(p: readonly PointDeBaie[], avance: number, [u0, u1, v0, v1]: readonly [number, number, number, number]): number | undefined {
+  const bords: number[] = [];
+  const lire = (xs: { d: number; w: number }[]) => {
+    // De part et d'autre du bord, l'avancée moyenne tous les cinq millimètres.
+    const part = Array.from({ length: 40 }, () => [0, 0]);
+    for (const { d, w } of xs) {
+      const c = part[Math.floor((d + 0.1) / 0.005)];
+      if (c && w > -0.05 && w < avance + 0.05) { c[0] += Math.max(0, Math.min(1, w / avance)); c[1]++; }
+    }
+    const passe = (seuil: number) => {
+      for (let i = 0; i + 2 < 40; i++) {
+        const [s0, n] = [part[i][0] + part[i + 1][0] + part[i + 2][0], part[i][1] + part[i + 1][1] + part[i + 2][1]];
+        if (n >= 3 && s0 / n < seuil) return i * 0.005;
+      }
+      return NaN;
+    };
+    // Du 80 % au 20 % de l'avancée, moins la fenêtre de lecture.
+    const l = passe(0.2) - passe(0.8);
+    if (xs.length >= 30 && Number.isFinite(l)) bords.push(Math.max(0, l));
+  };
+  const [ici, haut] = [p.filter((x) => x[1] > v0 + 0.03 && x[1] < v1 - 0.03), p.filter((x) => x[0] > u0 + 0.05 && x[0] < u1 - 0.05)];
+  lire(ici.map(([u, , w]) => ({ d: u0 - u, w })).filter((x) => Math.abs(x.d) < 0.1));
+  lire(ici.map(([u, , w]) => ({ d: u - u1, w })).filter((x) => Math.abs(x.d) < 0.1));
+  lire(haut.map(([, v, w]) => ({ d: v - v1, w })).filter((x) => Math.abs(x.d) < 0.1));
+  return bords.length ? mediane(bords) : undefined;
+}
 
 export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): HautLu {
   const demi = largeur / 2;
@@ -77,6 +124,14 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
   for (const [u, v] of dessus) etages[colonne(u)][v < 0.12 ? 0 : v < 0.21 ? 1 : 2]++;
   const vu = etages.filter(([a, b, c]) => (a >= 2 && b >= 2) || (c >= 2 && a + b >= 2)).length / cols;
   /*
+    LE PLAFOND AU RAS DE LA FENÊTRE : une surface couchée, à la même hauteur du
+    mur jusqu'à plus de trente-cinq centimètres devant lui, et rien au-dessus.
+    Il n'y a pas la place d'un coffre : c'est « rien », et on sait pourquoi. On
+    disait « l'iPhone n'y a rien lu de sûr », ce qui était faux.
+  */
+  const auPlafond = plafondAuRas(p, demi);
+  if (auPlafond !== null && auPlafond < 0.09) return { etat: 'rien', raison: 'plafond', vu };
+  /*
     UN COFFRE EST AUSSI LARGE QUE SA BAIE : la moitié de la largeur suffit à le
     voir, ou à être sûr qu'il n'y est pas. Un trou dans le relevé n'en cache pas un.
   */
@@ -97,7 +152,7 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
   // Une petite avancée ne doit pas ramasser le bruit du mur.
   const tient = Math.min(Math.max(0.03, 2.5 * tremble), avance * 0.45);
   const surFace = (x: PointDeBaie) => Math.abs(x[2] - avance) < tient;
-  const face = p.filter((x) => surFace(x) && x[1] > -0.6 && x[1] < 0.75);
+  const face = p.filter((x) => surFace(x) && x[1] > -0.6 && x[1] < (auPlafond === null ? 0.75 : auPlafond - 0.02));
   const faceIci = face.filter(([u, v]) => Math.abs(u) < demi && v > 0 && v < 0.34);
   const colsFace = new Set(faceIci.map(([u]) => colonne(u))).size / cols;
   if (Number.isNaN(avance) || faceIci.length < Math.max(8, dessus.length * 0.12) || colsFace < 0.35) {
@@ -138,8 +193,18 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
   if (!enU) return { etat: 'rien', vu };
   // Un bord que le relevé n'a pas vu : rien ne dit qu'il s'arrête avant la baie.
   const nuACote = (de: number, a: number) => p.filter(([u, v, w]) => u > de && u < a && v > v0 + 0.02 && v < v1 - 0.02 && Math.abs(w) < 0.03).length;
-  const u0 = enU[0] > -demi && nuACote(-demi, enU[0]) < 4 ? -demi : enU[0];
-  const u1 = enU[1] < demi && nuACote(enU[1], demi) < 4 ? demi : enU[1];
+  /*
+    CE QUI DÉBORDE ONDULE-T-IL ? Un rideau ouvert pend à côté du coffre, à la
+    même distance du mur : il l'allongeait d'autant. Une poutre, elle, est aussi
+    plane au bout qu'au milieu.
+  */
+  const remue = (de: number, a: number) => mediane(face.filter(([u, v]) => u > de && u < a && v > v0 + 0.02 && v < v1 - 0.02).map((x) => Math.abs(x[2] - avance)));
+  const calme = remue(-demi + 0.1, demi - 0.1);
+  const rideau = (de: number, a: number) => a - de > DEBORD_MAX - 0.1 && remue(de, a) > Math.max(0.007, 1.8 * calme);
+  const g0 = rideau(enU[0], -demi - 0.05) ? -demi : enU[0];
+  const g1 = rideau(demi + 0.05, enU[1]) ? demi : enU[1];
+  const u0 = g0 > -demi && nuACote(-demi, g0) < 4 ? -demi : g0;
+  const u1 = g1 < demi && nuACote(g1, demi) < 4 ? demi : g1;
   const hauteur = v1 - v0;
   const dedans = face.filter(([u, v]) => u > u0 + 0.03 && u < u1 - 0.03 && v > v0 + 0.02 && v < v1 - 0.02);
   const plis = Math.sqrt(Math.max(0, mediane(dedans.map((x) => Math.abs(x[2] - avance))) ** 2 - (tremble / 1.48) ** 2));
@@ -154,7 +219,8 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
   const marge = Math.max(0.025, 2 * tremble);
   const entre = ([, , w]: PointDeBaie) => w > marge && w < avance - marge;
   const nCols = Math.max(4, Math.round((u1 - u0) / 0.08));
-  const milieux = p.filter(entre);
+  // Le plafond couvre toute la profondeur : contre lui, un bord n'en est pas un.
+  const milieux = p.filter((x) => entre(x) && (auPlafond === null || x[1] < auPlafond - 0.035));
   const enBas = milieux.filter(([u, v]) => Math.abs(v - v0) < 0.035 && u > u0 && u < u1);
   const dessous = new Set(enBas.map(([u]) => Math.floor(((u - u0) / (u1 - u0)) * nCols))).size / nCols;
   // Par mètre de bord. Au plafond, il n'y a pas de bord haut : pas de mur au-dessus, on ne le compte pas.
@@ -188,13 +254,20 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
   const sur = pointsNus >= 15 && nuA(v0 - mur * 0.7 - 0.01, v0 - 0.01) >= 0.5;
   const colle = mur <= 0.025 ? 1 : mur >= 0.24 || !sur ? 0.5 : 0;
 
-  const preuves = { face: dedans.length, plis, dessous, pente, colle };
+  const deborde = Math.max(-demi - u0, u1 - demi);
+  const marche = largeurDeLaMarche(p, avance, [u0, u1, v0, v1]);
+  const preuves = { face: dedans.length, plis, dessous, pente, colle, avance, hauteur, deborde, tremble, ...(marche === undefined ? {} : { marche }) };
   const dire = (etat: EtatDuHaut, raison?: RaisonDuHaut): HautLu => ({ etat, vu, preuves, ...(raison ? { raison } : {}) });
 
   // Autre chose, reconnu.
   const ailleurs = p.filter(([u, v]) => Math.abs(u) > demi + 0.35 && Math.abs(u) < demi + 0.75 && v > v0 + 0.02 && v < v1 - 0.02);
   if (ailleurs.length >= 12 && ailleurs.filter(surFace).length > ailleurs.length * 0.5) return dire('rien', 'retombee');
-  if (plis > PLIS) return dire('rien', 'plis');
+  /*
+    UNE FACE QUI ONDULE, MAIS UN DESSOUS : un tissu n'en a pas. C'est un relevé
+    dont le suivi a glissé entre deux passages, et peut-être un coffre. Dire
+    « rien » serait faux (contre-expert, dérive de ±3 cm).
+  */
+  if (plis > PLIS) return dessous >= 0.7 && hauteur >= COFFRE.hautMin && v0 >= -0.2 ? dire('doute', 'plis') : dire('rien', 'plis');
   if (hauteur < COFFRE.hautMin) return dire('rien', 'mince');
   if (v0 < -0.2) return dire('rien', 'plis');
   // Trop peu pour être tracé : la promesse commence à 6 cm.
@@ -211,13 +284,13 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
   // Un relevé qui tremble sème des points partout : il en faut plus pour y croire.
   if (dessous < (tremble > 0.015 ? 0.7 : 0.4) || pente > LISSE) return dire('doute', 'sansDessous');
   const coffre = { avance, bas: v0, haut: v1, gauche: u0, droite: u1 };
-  const deborde = Math.max(-demi - u0, u1 - demi);
   if (avance > COFFRE.avanceMax) {
     // Au ras de la baie ET de sa largeur : la seule boîte dont on demande ce qu'elle est.
-    return colle === 1 && mur < 0.02 && v0 < 0.055 && deborde < 0.25 ? { ...dire('doute', 'profond'), coffre } : dire('rien', 'profond');
+    return colle === 1 && mur < 0.02 && v0 < 0.055 && deborde < DEBORD_MAX ? { ...dire('doute', 'profond'), coffre } : dire('rien', 'profond');
   }
   if ((colle < 1 || mur > 0.005 || manque > 0.1 || u0 !== enU[0] || u1 !== enU[1] || v0 > 0.055) && climatiseur(avance, hauteur, enU[1] - enU[0])) return dire('doute', 'boite');
   if ((colle < 1 || mur > 0.005 || manque > 0.1 || v0 > 0.02) && meuble(avance, hauteur)) return dire('doute', 'boite');
+  if (deborde > DEBORD_MAX) return dire('doute', 'deborde');
   return { ...dire('coffre'), coffre };
 }
 
@@ -242,7 +315,7 @@ export function trancher(profondeur: HautLu, maillage: HautLu | null): HautLu {
   const m = maillage?.etat === 'coffre' ? maillage : null;
   if (profondeur.etat === 'coffre') return m ? { ...profondeur, accord: true } : profondeur;
   if (!m) return profondeur;
-  if (profondeur.raison === 'sansDessous' || profondeur.raison === 'irregulier') return { ...m, vu: profondeur.vu, accord: true };
+  if (profondeur.raison === 'sansDessous' || profondeur.raison === 'moyens' || profondeur.raison === 'irregulier') return { ...m, vu: profondeur.vu, accord: true };
   if (profondeur.etat === 'pasRegarde') return { etat: 'doute', raison: 'maillageSeul', vu: profondeur.vu };
   return { ...profondeur, accord: false };
 }
@@ -264,6 +337,19 @@ function unMeubleLa(s: SurfaceData, objets: readonly ObjectData[]): boolean {
 }
 
 /**
+ * LES POINTS SÛRS D'ABORD. Mêlés aux moyens, ils perdent l'arête du coffre :
+ * de six coffres sur huit, il en restait un ou aucun. Les moyens ne servent
+ * que là où l'iPhone n'a rien eu de sûr, et ne posent jamais un coffre seuls :
+ * il faut que le maillage le voie aussi (voir `trancher`).
+ */
+function profondeurDe(a: AbordsDeBaie, largeur: number): HautLu {
+  const surs = lireLeHaut(enPoints(a.profondeur), largeur);
+  if (surs.etat !== 'pasRegarde' || surs.raison === 'plafond' || !a.moyens?.length) return surs;
+  const { coffre, ...lu } = lireLeHaut(enPoints([...a.profondeur, ...a.moyens]), largeur);
+  return coffre ? { ...lu, etat: 'doute', raison: 'moyens' } : lu;
+}
+
+/**
  * LE RELEVÉ, SES BAIES TRANCHÉES. Une fois, à l'arrivée : les points bruts
  * s'arrêtent ici, ni le plan, ni le relevé gardé, ni le diagnostic ne les
  * portent.
@@ -279,7 +365,7 @@ export function avecLesHautsLus<R extends ScanResult>(r: R): R {
       hauts[s.id] = { etat: 'pasRegarde', raison: 'cote', vu: 0 };
       continue;
     }
-    const dit = trancher(lireLeHaut(enPoints(a.profondeur), s.length), a.maillage.length ? lireLeHaut(enPoints(a.maillage), s.length) : null);
+    const dit = trancher(profondeurDe(a, s.length), a.maillage.length ? lireLeHaut(enPoints(a.maillage), s.length) : null);
     const lu: HautLu = dit.coffre && unMeubleLa(s, r.objects ?? []) ? { etat: 'rien', raison: 'boite', preuves: dit.preuves, vu: dit.vu } : dit;
     hauts[s.id] = { ...lu, regard: a.regard, ...(lu.etat === 'pasRegarde' ? { raison: pourquoiPasRegarde(a.regard) } : {}) };
   }

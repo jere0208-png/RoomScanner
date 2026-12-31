@@ -206,6 +206,25 @@ export function sansCeQuOnAVuParLaPorte(r: ScanResult): {
     if (vus) garde.add(s.id);
   }
   if (garde.size < 3) return rien;
+  /*
+    LA JOUE D'UN DÉCROCHÉ — ses deux voisins, allongés de huit centimètres,
+    cachent un retour de vingt : une saillie y perdait parfois un côté. Un
+    petit mur tenu à ses deux bouts par des murs qu'on garde est à eux.
+  */
+  const tenu = (p: Pt) =>
+    murs.some(
+      ({ s, g }) =>
+        garde.has(s.id) &&
+        [g.a, g.b].some(q => Math.hypot(p.x - q.x, p.z - q.z) < 0.1),
+    );
+  const joues = murs.filter(
+    ({ s, g }) =>
+      !garde.has(s.id) &&
+      Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z) < 0.7 &&
+      tenu(g.a) &&
+      tenu(g.b),
+  );
+  for (const { s } of joues) garde.add(s.id);
   // Les ouvertures : vues en leur milieu, leur mur porteur excepté.
   for (const { s, g } of segs) {
     if (s.type === 'wall') continue;

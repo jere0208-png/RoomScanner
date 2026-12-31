@@ -7,7 +7,7 @@ import simd
  Deux lectures du LiDAR existent : le MAILLAGE d'ARKit, et la PROFONDEUR de
  chaque image. Apple écrit que le maillage est APLATI là où ARKit reconnaît un
  plan ; un coffre de dix centimètres peut donc y disparaître avant nous. On
- accumule la profondeur pendant le scan et, à la fin, on compare les deux sur
+ accumule la profondeur pendant le scan (`MemoireDeProfondeur`) et, à la fin, on compare les deux sur
  les mêmes carreaux de mur.
 
  Il n'en sort QUE DES NOMBRES : ni place, ni forme, ni mur. Rien n'est posé
@@ -15,47 +15,6 @@ import simd
 
  Sans ARKit, exprès : l'essai se déroule sur un Mac (`tools/essais-swift`).
  */
-struct NuageDeProfondeur {
-  /// Des grains de deux centimètres, chacun à la moyenne de ce qu'on y a vu.
-  static let grain: Float = 0.02
-  /// Au-delà, on ne prend plus de grain neuf : une dizaine de mégaoctets.
-  static let PLAFOND = 250_000
-
-  private var grains: [Int64: SIMD4<Float>] = [:]
-  private(set) var prises = 0
-
-  var compte: Int { grains.count }
-
-  mutating func vider() {
-    grains.removeAll()
-    prises = 0
-  }
-
-  mutating func compterUnePrise() { prises += 1 }
-
-  mutating func ajouter(_ p: SIMD3<Float>) {
-    guard p.x.isFinite, p.y.isFinite, p.z.isFinite,
-          abs(p.x) < 200, abs(p.y) < 200, abs(p.z) < 200 else { return }
-    func rang(_ v: Float) -> Int64 { Int64((v / Self.grain).rounded(.down)) + 1_000_000 }
-    let cle = (rang(p.x) << 42) | (rang(p.y) << 21) | rang(p.z)
-    if let deja = grains[cle] {
-      if deja.w < 60 { grains[cle] = deja + SIMD4<Float>(p.x, p.y, p.z, 1) }
-    } else if grains.count < Self.PLAFOND {
-      grains[cle] = SIMD4<Float>(p.x, p.y, p.z, 1)
-    }
-  }
-
-  /// Un grain vu une seule fois est un accident : il ne sort pas.
-  func points() -> [SIMD3<Float>] {
-    var out = [SIMD3<Float>]()
-    out.reserveCapacity(grains.count)
-    for g in grains.values where g.w >= 2 {
-      out.append(SIMD3<Float>(g.x, g.y, g.z) / g.w)
-    }
-    return out
-  }
-}
-
 enum LectureDuRelief {
 
   /// Un mur, une baie, un meuble : son repère et ses dimensions.

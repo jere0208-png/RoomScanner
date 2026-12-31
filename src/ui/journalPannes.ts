@@ -30,7 +30,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { EnergieDuScan, MesuresDuScan } from 'react-native-room-scan';
 import type { MaillageReleve } from '../geometry/maillage';
-import type { BilanDesReliefs } from '../geometry/reliefs';
+import type { BilanDesReliefs, BilanDesRetours } from '../geometry/reliefs';
 
 export interface Panne {
   /** Quand, en millisecondes depuis l'époque : l'affichage met en français. */
@@ -105,6 +105,8 @@ interface EtatPannes {
   noterScan: (e: EnergieDuScan, maillage?: MaillageReleve, mesures?: MesuresDuScan, reliefs?: BilanDesReliefs) => void;
   /** Le plan est prêt : combien de temps « Terminer » l'a fait attendre. */
   noterLePlan: (ms: number) => void;
+  /** Les retours du scan noté à `quand`, lus après l'affichage du plan. */
+  noterLesRetours: (quand: number | undefined, retours: BilanDesRetours) => void;
   charger: () => Promise<void>;
   /** Ces pannes-là sont parties : on ne les renverra pas. */
   marquerEnvoyees: (parties: Panne[]) => void;
@@ -132,6 +134,13 @@ export const usePannes = create<EtatPannes>((set, get) => ({
     const avant = get().dernierScan;
     if (!avant) return;
     const d = { ...avant, attentePlan: Math.round(ms) };
+    set({ dernierScan: d });
+    AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
+  },
+  noterLesRetours: (quand, retours) => {
+    const avant = get().dernierScan;
+    if (!avant?.reliefs || avant.quand !== quand) return;
+    const d = { ...avant, reliefs: { ...avant.reliefs, retours } };
     set({ dernierScan: d });
     AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
   },

@@ -13,6 +13,8 @@
  *
  * Seuils du contre-expert : `juge-scan`, 30/12/2026.
  */
+import { filmer, retenir, type Prise, type Reglages, type V3 } from './camera';
+
 export type Matiere = 'aplati' | 'fin' | 'profondeur';
 export type Point = [u: number, v: number, w: number];
 export type Famille =
@@ -22,6 +24,8 @@ export type Famille =
 /** Ce que le lecteur reçoit. */
 export interface ReleveDeBaie {
   points: Point[];
+  /** Là où l'iPhone n'était sûr qu'à moitié. */
+  moyens?: Point[];
   matiere: Matiere;
   /** La baie telle que RoomPlan la cadre (m). */
   largeur: number;
@@ -150,7 +154,7 @@ export function tirer(famille: Famille, h: Hasard, deTravers = false): Scene {
 }
 
 /** Le premier point que touche un rayon (`t` sur [0, 1.5]) ; `null` : la vitre, ou rien. */
-function toucher(s: Scene, o: Point, d: Point): Point | null {
+export function toucher(s: Scene, o: Point, d: Point): Point | null {
   let t = Infinity;
   const en = (k: number): Point => [o[0] + d[0] * k, o[1] + d[1] * k, o[2] + d[2] * k];
   const garder = (k: number) => { if (k > 1e-6 && k < t) t = k; };
@@ -276,6 +280,94 @@ export function balayer(s: Scene, matiere: Matiere, h: Hasard, reglages: Partial
     hauteur: s.baie.haut - s.baie.bas + dv,
     points: points.map(([u, v, w]) => [u - du, v - s.baie.haut - dv, w + (u - du) * Math.tan(angle)]),
   };
+}
+
+/**
+ * CE QUI TROMPE UN LECTEUR, dit le contre-expert : la poutre, le linteau, le
+ * store bateau, le climatiseur d'une petite baie ; et ce qui ne doit pas le
+ * gêner : le plafond au ras, l'angle, les rideaux ouverts. `oui` : un coffre.
+ */
+export const MISES_EN_SCENE: Record<string, { coffre: boolean; faire: (h: Hasard, i: number) => Scene }> = (() => {
+  const nue = (h: Hasard, i: number) => tirer('murNu', h, i % 3 === 2);
+  const bte = (s: Scene, u: [number, number], v: [number, number], w: [number, number]) => s.boites.push({ u, v: [s.baie.haut + v[0], s.baie.haut + v[1]], w });
+  const drap = (s: Scene, h: Hasard, u: [number, number], haut: number, w: number) => s.tissus.push({ u, v: [-1, s.baie.haut + haut], w, pli: 0.03, onde: h.entre(35, 55) });
+  const demi = (s: Scene) => s.baie.largeur / 2;
+  const plafond = (s: Scene, v: number) => bte(s, [-9, 9], [v, 3], [-3, 6]);
+  const avecCoffre = (h: Hasard, i: number): [Scene, number] => {
+    const s = nue(h, i);
+    const d = demi(s) + h.entre(0, 0.1);
+    const haut = h.entre(0.16, 0.3);
+    bte(s, [-d, d], [0, haut], [0, h.entre(0.06, 0.25)]);
+    return [s, haut];
+  };
+  const seul = (f: (s: Scene, h: Hasard) => void) => ({ coffre: false, faire: (h: Hasard, i: number) => { const s = nue(h, i); f(s, h); return s; } });
+  return {
+    'coffre': { coffre: true, faire: (h, i) => avecCoffre(h, i)[0] },
+    'coffre jusqu’au plafond': { coffre: true, faire: (h, i) => { const [s, t] = avecCoffre(h, i); plafond(s, t); return s; } },
+    'coffre, rideaux ouverts': { coffre: true, faire: (h, i) => {
+      const [s, t] = avecCoffre(h, i);
+      const [w, d] = [s.boites[0].w[1] + 0.06, demi(s)];
+      drap(s, h, [-d - 0.25, -d + 0.1], t + 0.05, w);
+      drap(s, h, [d - 0.1, d + 0.25], t + 0.05, w);
+      return s;
+    } },
+    'mur nu': seul(() => undefined),
+    'fenêtre jusqu’au plafond': seul((s, h) => plafond(s, h.entre(0, 0.08))),
+    'faux plafond bas': seul((s, h) => plafond(s, h.entre(0.1, 0.35))),
+    'retombée sur tout le mur': seul((s, h) => { const t = h.entre(0.2, 0.4); bte(s, [-9, 9], [h.entre(0, 0.05), t], [0, h.entre(0.08, 0.3)]); plafond(s, t); }),
+    'poutre qui déborde': seul((s, h) => { const d = demi(s); bte(s, [-d - h.entre(0.3, 0.6), d + h.entre(0.3, 0.6)], [0, h.entre(0.18, 0.3)], [0, h.entre(0.08, 0.22)]); }),
+    'linteau épais': seul((s, h) => { const d = demi(s) + h.entre(0.1, 0.2); bte(s, [-d, d], [0, h.entre(0.16, 0.25)], [0, h.entre(0.06, 0.12)]); }),
+    'rideau fermé, rail au plafond': seul((s, h) => { const [d, t] = [demi(s) + h.entre(0.1, 0.4), h.entre(0.25, 0.45)]; drap(s, h, [-d, d], t, h.entre(0.08, 0.15)); plafond(s, t); }),
+    'store bateau remonté': seul((s, h) => { const d = demi(s) + h.entre(0, 0.08); bte(s, [-d, d], [h.entre(-0.06, 0.02), h.entre(0.16, 0.26)], [0.01, h.entre(0.06, 0.11)]); }),
+    'cantonnière rigide': seul((s, h) => {
+      const [d, a, t, b] = [demi(s) + h.entre(0.03, 0.12), h.entre(0.1, 0.18), h.entre(0.17, 0.27), h.entre(-0.03, 0.02)];
+      bte(s, [-d, d], [b, t], [a - 0.018, a]);
+      bte(s, [-d, d], [t - 0.018, t], [0, a]);
+      bte(s, [-d, -d + 0.018], [b, t], [0, a]);
+      bte(s, [d - 0.018, d], [b, t], [0, a]);
+    }),
+    'climatiseur, petite baie': seul((s, h) => {
+      s.baie.largeur = h.entre(0.7, 1);
+      const [d, b] = [h.entre(0.37, 0.46), h.entre(0, 0.04)];
+      bte(s, [-d, d], [b, b + h.entre(0.25, 0.31)], [0, h.entre(0.17, 0.24)]);
+    }),
+  };
+})();
+
+/** Ce que rendrait un iPhone de cette baie, tenu debout, en deux ou trois passages ; `reg` : flou, dérive. */
+export function filmerLaBaie(s: Scene, h: Hasard, reg: Partial<Reglages> & { images?: number; passages?: number } = {}): ReleveDeBaie {
+  const { images = 24, passages = 2 } = reg;
+  const { du, dv, dl, angle } = s.cadre;
+  const demi = (s.baie.largeur + dl) / 2;
+  const prises: Prise[] = [];
+  for (let q = 0; q < passages; q++) {
+    const o: V3 = [h.entre(-1, 1), h.entre(1.3, 1.6), h.entre(1.5, 2.5)];
+    const va = [h.entre(-0.3, 0.3), h.entre(-0.05, 0.05), h.entre(-0.2, 0.2)];
+    const [cu, cv] = [h.entre(-0.3, 0.3), s.baie.haut + h.entre(-0.5, 0.1)];
+    const n = Math.max(1, Math.round(images / passages));
+    for (let k = 0; k < n; k++) {
+      const t = n > 1 ? k / (n - 1) : 0;
+      prises.push({ oeil: [o[0] + va[0] * t, o[1] + va[1] * t, o[2] + va[2] * t], vise: [cu + 0.5 * (t - 0.5), cv + 0.15 * (t - 0.5), 0], passage: q });
+    }
+  }
+  const { haut } = s.baie;
+  const rayon = (o: V3, d: V3) => {
+    if (d[2] > -0.02) return null;
+    // Loin de la baie, le natif n'en garderait rien : inutile de le tirer.
+    const m = -o[2] / d[2];
+    const [u, v] = [o[0] + d[0] * m, o[1] + d[1] * m - haut];
+    if (Math.abs(u) > s.baie.largeur / 2 + 1.1 || v < -0.95 || v > 1.15) return null;
+    const p = toucher(s, o, d);
+    return p ? (p[2] - o[2]) / d[2] : null;
+  };
+  const [surs, moyens]: Point[][] = [[], []];
+  for (const { p, sur } of retenir(filmer(rayon, prises, h, reg), h)) {
+    const q: Point = [p[0] - du, p[1] - haut - dv, p[2] + (p[0] - du) * Math.tan(angle)];
+    if (Math.abs(q[0]) < demi + 0.75 && q[1] > -0.6 && q[1] < 0.76 && q[2] > -0.2 && q[2] < 0.6) (sur ? surs : moyens).push(q.map((x) => Math.round(x * 1000) / 1000) as Point);
+  }
+  // Un point sur tant quand il y en a trop, comme `enMillimetres`.
+  const garder = (xs: Point[]) => { const n = Math.min(xs.length, 5000); return Array.from({ length: n }, (_, k) => xs[Math.floor((k * xs.length) / n)]); };
+  return { matiere: 'profondeur', largeur: s.baie.largeur + dl, hauteur: s.baie.haut - s.baie.bas + dv, points: garder(surs), moyens: garder(moyens) };
 }
 
 /** La dispersion d'une face (écart absolu médian, m) : ce qui sépare un plissé d'un coffre, pas un tissu tendu. */

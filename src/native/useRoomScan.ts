@@ -13,9 +13,12 @@ import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuS
 import { ceQuOnRefait } from '../ui/refaire';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
+import { avecLesRetoursLus } from '../geometry/retours';
+import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
-import { garderLeReleveBrut } from '../ui/relevesBruts';
+import { garderLeReleveBrut, type ModeDuReleve } from '../ui/relevesBruts';
+import { lireApresLePlan } from './lireApresLePlan';
 import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../ui/interruption';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
@@ -622,11 +625,20 @@ export function useRoomScan() {
       try {
         // Le post-traitement RoomPlan prend quelques secondes.
         const rendu = await RoomScan.stop();
-        // Le haut de chaque baie se tranche ici, une fois ; ses points s'arrêtent là.
-        const brut = rendu && avecLesHautsLus(rendu);
+        /*
+          LE HAUT DES BAIES SE LIT ICI : un coffre remonte sa fenêtre, il ne
+          peut pas arriver après coup sans bouger une cote (dix baies : 0,2 s
+          sans compilateur). Les murs, eux, se lisent après l'affichage. Leurs
+          points n'entrent ni au plan, ni au relevé gardé.
+        */
+        const lu = rendu && avecLesHautsLus(rendu);
+        const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
+        const brut = lu && (devants ? { ...lu, devants: undefined } : avecLesRetoursLus(lu));
+        const mode: ModeDuReleve = etage !== null ? 'etage' : complement ? 'complement' : 'scan';
+        const quand = Date.now();
         // Le relevé tel que RoomPlan l'a rendu, pour pouvoir l'envoyer
         // (profil › Diagnostic) avec les cotes prises au mètre.
-        if (brut) garderLeReleveBrut(brut, etage !== null ? 'etage' : complement ? 'complement' : 'scan');
+        const garde = brut && garderLeReleveBrut(brut, mode, quand);
         /*
           CE QU'ON A VU PAR LA PORTE N'EST PAS RELEVÉ : il faut traverser
           l'ouvrant (voir `geometry/traversee`). Écarté ici, une fois, avant
@@ -758,6 +770,10 @@ export function useRoomScan() {
         if (refait) useScanStore.getState().ecrireBrouillon();
         enRefait = null;
         if (refait) cotes.oublierDeCote?.(deCote?.jeton ?? 0);
+        if (devants && brut) {
+          const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
+          lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore });
+        }
       } catch (e: any) {
         // L'échec d'un scan quitté ne se pose pas sur le suivant.
         if (tour !== tourDuScan) return;

@@ -62,8 +62,10 @@ import type {
   FloorData,
   JugementDePhoto,
   ObjectData,
+  RetourDuMur,
   ScanResult,
   ScanUpdate,
+  SurfaceData,
 } from 'react-native-room-scan';
 import {
   ECLAT,
@@ -150,6 +152,8 @@ import {
   type WallSeg,
 } from '../geometry/floorplan';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
+import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
+import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
 import { avecLesBordsDuLidar, portesDoubles, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
@@ -342,6 +346,38 @@ const meublesEn = (objets: readonly ObjectData[], placer: (p: Pt) => Pt): Object
     transform[14] = p.z;
     return { ...o, transform };
   });
+
+/**
+ * LES MURS DU RELEVÉ, SOUDÉS ET RECOUPÉS — le même chemin pour un scan neuf, un
+ * étage, un passage de plus. Les coins restés ouverts se ferment (sinon la
+ * pièce perd son sol) ; les éclats de 0 cm que la soudure laisse s'en vont.
+ */
+const nettoyerLesMurs = (murs: WallSeg[]): WallSeg[] =>
+  sansEclats(
+    mergeColinear(
+      splitAtJunctions(prolongerLesBouts(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(murs))))))),
+    ),
+    [],
+  ).walls;
+
+/** La surface des pièces que ces murs referment : de quoi refuser un retour qui en casserait une. */
+const piecesDesMurs = (murs: WallSeg[]): number[] => detectRooms(nettoyerLesMurs(murs)).map((p) => p.area);
+
+/** Les surfaces du relevé, en traits du plan : les coffres et les bords du LiDAR, les façades de placard. */
+const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objets: readonly ObjectData[]) =>
+  facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux), objets);
+
+/**
+ * LES RETOURS LUS, POSÉS À BLANC : combien tiendraient au plan, et pourquoi les
+ * autres non. Rien ne s'écrit au magasin.
+ */
+export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParEtapes<Pick<RetoursPoses, 'poses' | 'ecartes'>> {
+  const pieces = r.rooms?.length ? r.rooms : [r];
+  const { segments } = segmentsDuReleve(r, pieces.flatMap((x) => x.surfaces ?? []), pieces.flatMap((x) => x.objects ?? []));
+  yield;
+  const { poses, ecartes } = yield* poserParEtapes(segments, lus, piecesDesMurs);
+  return { poses, ecartes };
+}
 
 /** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
@@ -5555,31 +5591,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR ;
     // et l'encadrement réel de chaque baie (voir `geometry/logique`).
     // Les façades de placard, que RoomPlan range parmi les portes.
-    const placardsEtage = facadesDePlacard(
-      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
-      entrants,
-    );
-    const segments = placardsEtage.segments;
-    const nettoyes = sansEclats(
-      mergeColinear(
-        splitAtJunctions(
-          /*
-            LE COIN RESTÉ OUVERT SE FERME ICI AUSSI, comme dans `finalize` :
-            deux murs arrêtés à 20 cm de leur angle, et la pièce n'avait plus
-            de sol — la même chambre, juste au rez-de-chaussée, disparaissait
-            à l'étage.
-          */
-          prolongerLesBouts(
-            joindreLesCoins(
-              epaisseursAccordees(
-                weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))),
-              ),
-            ),
-          ),
-        ),
-      ),
-      [],
-    ).walls;
+    const placardsEtage = segmentsDuReleve(r, surfaces, entrants);
+    const segments = tracerLesRetours(placardsEtage.segments, r.retours, piecesDesMurs);
+    // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` : sinon la
+    // même chambre, juste au rez-de-chaussée, disparaissait à l'étage.
+    const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'));
     if (nettoyes.length === 0) {
       // Rien d'exploitable : on rend le plan tel qu'il était (voir `stop`, qui le dit).
       set({
@@ -10586,11 +10602,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dx === 0 && dz === 0 && angle === 0 ? w : { ...w, a: placer(w.a), b: placer(w.b) };
       // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR.
       // Les façades de placard, reconnues dans le repère du passage.
-      const placardsPassage = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus, r.hauts), r.dessus, r.tableaux),
-        entrants,
-      );
-      const relivres = placardsPassage.segments.map(decaler);
+      const placardsPassage = segmentsDuReleve(r, surfaces, entrants);
+      const relivres = tracerLesRetours(placardsPassage.segments, r.retours, piecesDesMurs).map(decaler);
       /*
         CE QUI A ÉTÉ RETIRÉ NE REVIENT PAS — revue « Thomas » : la pièce du
         voisin, retirée, revenait à chaque passage. Ce que le passage relivre
@@ -10629,23 +10642,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         pièce. Sans les réunir, chaque arête doublée fausse le parcours des
         faces, et le logement ressort en une seule pièce, ou en aucune.
       */
-      // Les éclats de 0 cm que la soudure des coins laisse s'en vont (voir `ECLAT`).
-      const nettoyes = sansEclats(
-        mergeColinear(
-          splitAtJunctions(
-            // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` :
-            // sinon compléter le relevé perdait une pièce qu'il venait de voir.
-            prolongerLesBouts(
-              joindreLesCoins(
-                epaisseursAccordees(
-                  weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((x) => x.type === 'wall')))),
-                ),
-              ),
-            ),
-          ),
-        ),
-        [],
-      ).walls;
+      const nettoyes = nettoyerLesMurs(segments.filter((x) => x.type === 'wall'));
       if (nettoyes.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
         set({
@@ -11304,11 +11301,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // et l'encadrement réel de chaque baie (voir `geometry/logique`).
       // Les façades de placard, que RoomPlan range parmi les portes : voir
       // `facadesDePlacard`.
-      const placards = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
-        incomingObjects,
-      );
-      const segments = placards.segments;
+      const placards = segmentsDuReleve(r, surfaces, incomingObjects);
+      // Les retours lus dans la profondeur, avant tout le reste ; aucun tant que `RETOURS_LUS` est éteint.
+      const segments = tracerLesRetours(placards.segments, r.retours, piecesDesMurs);
       // Souder les coins, COUPER les murs là où une cloison vient buter
       // (sans ça aucun cycle ne passe par elle et tout l'appartement ressort
       // en une seule pièce), recoller les morceaux alignés, PUIS chercher les
@@ -11320,12 +11315,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'étage les réunissaient ; ici, les deux pièces ressortaient en une
         seule, ouverte, « deux murs se superposent ».
       */
-      const nettoyes = sansEclats(
-        mergeColinear(
-          splitAtJunctions(prolongerLesBouts(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))))))),
-        ),
-        [],
-      ).walls;
+      const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'));
       /*
         LA LOGIQUE DE CONSTRUCTION — relevé du patron : « même si le scan
         repère quelques centimètres de différence, il doit les réaligner ».

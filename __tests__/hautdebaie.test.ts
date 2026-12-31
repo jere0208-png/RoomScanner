@@ -18,7 +18,7 @@ import { coffresADemander } from '../src/geometry/coffreLidar';
 import { avecLesHautsLus, lireLeHaut, trancher, type HautLu } from '../src/geometry/hautDeBaie';
 import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import { useScanStore } from '../src/store/scanStore';
-import { balayer, CONDITIONS, hasard, NUS, PIEGES, tirer, type Famille } from '../tools/epreuves/scenesDuScan';
+import { balayer, CONDITIONS, filmerLaBaie, hasard, MISES_EN_SCENE, NUS, PIEGES, tirer, type Famille } from '../tools/epreuves/scenesDuScan';
 
 const st = () => useScanStore.getState();
 const idDe = (court: string) =>
@@ -56,6 +56,50 @@ describe('le lecteur, sur des fenêtres simulées', () => {
     expect(demandes('coffreProfond').length).toBeGreaterThanOrEqual(4);
     expect(demandes('meubleProfond')).toHaveLength(0);
   });
+});
+
+describe('les mises en scène du contre-expert, par une caméra simulée', () => {
+  const filme = (nom: string, n: number, vue: Parameters<typeof filmerLaBaie>[2] = {}, graine = 7) => {
+    const h = hasard(graine);
+    return Array.from({ length: n }, (_, i) => {
+      const s = MISES_EN_SCENE[nom].faire(h, i);
+      const r = filmerLaBaie(s, h, { images: 12, ...vue });
+      return { s, r, l: lireLeHaut(r.points, r.largeur) };
+    });
+  };
+  it('une poutre qui déborde la baie de 30 cm : un doute, jamais un coffre', () => {
+    const x = filme('poutre qui déborde', 5);
+    expect(compter(x, 'coffre')).toBe(0);
+    expect(x.some((y) => y.l.etat === 'doute' && y.l.raison === 'deborde')).toBe(true);
+  });
+  it('des rideaux ouverts à côté du coffre ne l’allongent pas', () => {
+    const x = filme('coffre, rideaux ouverts', 5).filter((y) => y.l.etat === 'coffre');
+    expect(x.length).toBeGreaterThanOrEqual(3);
+    for (const { l, r } of x) expect(Math.max(-l.coffre!.gauche, l.coffre!.droite) - r.largeur / 2).toBeLessThan(0.2);
+  });
+  it('la fenêtre au ras du plafond : rien, et on sait pourquoi', () => {
+    for (const { l } of filme('fenêtre jusqu’au plafond', 4)) expect([l.etat, l.raison]).toEqual(['rien', 'plafond']);
+    for (const { l } of filme('coffre jusqu’au plafond', 4)) expect(l.raison).not.toBe('plafond');
+  });
+});
+
+/** Un relevé dont le suivi a glissé entre deux passages : la face en double, le dessous bien là. */
+it('une face qui ondule avec un dessous est un doute ; sans dessous, un rideau : rien', () => {
+  const h = hasard(9);
+  const de = (dessous: boolean) => {
+    const p: [number, number, number][] = [];
+    for (let i = 0; i < 5000; i++) {
+      const [u, v] = [h.entre(-1.3, 1.3), h.entre(-0.55, 0.75)];
+      if (Math.abs(u) < 0.6 && v < 0) continue;
+      const coffre = Math.abs(u) < 0.64 && v > 0 && v < 0.24;
+      p.push([u, v, (coffre ? 0.15 + ((i % 3) - 1) * 0.022 : 0) + h.bruit(0.003)]);
+    }
+    if (dessous) for (let i = 0; i < 400; i++) p.push([h.entre(-0.64, 0.64), h.bruit(0.004), h.entre(0, 0.15)]);
+    const l = lireLeHaut(p, 1.2);
+    return [l.etat, l.raison];
+  };
+  expect(de(true)).toEqual(['doute', 'plis']);
+  expect(de(false)).toEqual(['rien', 'plis']);
 });
 
 describe('les deux matières, croisées', () => {
@@ -126,6 +170,18 @@ describe('du relevé au plan', () => {
     expect(JSON.stringify(r).length).toBeLessThan(6000);
   });
 
+  it('des points moyens ne posent pas un coffre seuls ; confirmés par le maillage, si', () => {
+    const r = releve();
+    const f0 = r.abords![idDe('f0')];
+    const seuls = { ...f0, profondeur: [], moyens: f0.profondeur, maillage: [] };
+    const lire = (a: typeof f0) => avecLesHautsLus({ ...r, abords: { [idDe('f0')]: a } }).hauts![idDe('f0')];
+    expect(lire(seuls)).toMatchObject({ etat: 'doute', raison: 'moyens' });
+    expect(lire(seuls).coffre).toBeUndefined();
+    expect(lire({ ...seuls, maillage: f0.profondeur })).toMatchObject({ etat: 'coffre', accord: true });
+    // Des points sûrs : les moyens ne changent rien.
+    expect(lire({ ...f0, moyens: f0.profondeur.map((x) => x + 200) })).toEqual(lire(f0));
+  });
+
   it('quatre fenêtres, quatre états, et une seule question', () => {
     st().finalize(avecLesHautsLus(releve()));
     expect(baie('f0')).toMatchObject({ hautVu: 'coffre' });
@@ -162,6 +218,10 @@ describe('du relevé au plan', () => {
       'Haut de 4 baies : 1 coffre · 1 regardée, rien · 1 avancée non posée (plus de 30 cm) · 1 pas regardée (jamais dans l’image)',
     ]);
     expect(JSON.stringify(b)).not.toMatch(/gauche|droite|"bas"|"haut"/);
+    // De quoi régler le lecteur sur le premier vrai relevé.
+    const m = b.hauts!.mesures[0];
+    expect(Math.abs(m.avance! - 150)).toBeLessThan(4);
+    expect([m.tremble! < 12, Math.abs(m.hauteur! - 240) < 20, m.deborde! < 80, m.marche! < 30]).toEqual([true, true, true, true]);
   });
 
   it.each([

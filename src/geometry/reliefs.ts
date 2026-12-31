@@ -9,8 +9,9 @@
  * Ce bilan part avec le journal et le diagnostic. Des nombres, jamais de
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
-import type { FilDuRelief, HautDeBaie, MesuresDuScan, ScanResult } from 'react-native-room-scan';
+import type { FilDuRelief, HautDeBaie, MesuresDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
+import type { Ecarte } from './retoursPoses';
 
 export interface BilanDesReliefs {
   /** Portes, fenêtres et passages du relevé. */
@@ -20,13 +21,34 @@ export interface BilanDesReliefs {
   ecartes: Partial<Record<RaisonDuProfil, number>>;
   /** Le haut de chaque baie, tranché (`geometry/hautDeBaie`) ; absent d'un relevé d'avant. */
   hauts?: BilanDesHauts;
+  /** Les retours de placo lus dans la profondeur (`geometry/retours`) ; absent d'un relevé d'avant. */
+  retours?: BilanDesRetours;
+}
+
+/** Combien de murs lus, de retours, et pourquoi les autres ne se dessinent pas. Des cotes de retours, jamais leur place. */
+export interface BilanDesRetours {
+  murs: number;
+  pasRegardes: number;
+  saillies: number;
+  refends: number;
+  raisons: Record<string, number>;
+  /** Tremblement médian du mur nu (mm). */
+  tremble?: number;
+  /** Largeur et avancée (mm) ; `raison` : il n'est pas posé. */
+  mesures: { largeur: number; avance: number; raison?: string }[];
+  /** Posés à blanc, après l'affichage (`geometry/retoursPoses`) : combien tiendraient au plan, pourquoi pas les autres. */
+  poses?: number;
+  ecartes?: Partial<Record<Ecarte, number>>;
+  /** Ce que cette lecture a coûté sur cet iPhone (ms) : en tout, et le plus long moment sans rendre la main. */
+  calcul?: number;
+  pire?: number;
 }
 
 /**
  * COFFRE, RIEN, DOUTE, PAS REGARDÉ : quatre comptes, et pourquoi. « Regardé,
  * rien » et « pas regardé » ne se confondent jamais. `mesures` : ce qui a
  * emporté chaque décision, pour régler le lecteur sur un vrai iPhone — ni
- * place, ni largeur, ni nom.
+ * place, ni largeur de la baie, ni nom.
  */
 export interface BilanDesHauts {
   coffre: number;
@@ -44,12 +66,18 @@ export interface BilanDesHauts {
     dessous?: number;
     pente?: number;
     face?: number;
+    /** Le tremblement du mur, la hauteur de l'avancée, ce qu'elle déborde, la largeur de sa marche (mm). */
+    tremble?: number;
+    hauteur?: number;
+    deborde?: number;
+    marche?: number;
     accord?: boolean;
     regard?: HautDeBaie['regard'];
   }[];
 }
 
-const HAUTS_MAX = 24;
+const HAUTS_MAX = 40;
+const mm = (x: number) => Math.round(x * 1000);
 
 export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts {
   const out: BilanDesHauts = { coffre: 0, rien: 0, doute: 0, pasRegarde: 0, raisons: {}, mesures: [] };
@@ -62,8 +90,12 @@ export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts 
       etat: h.etat,
       ...(h.raison ? { raison: h.raison } : {}),
       vu: Math.round(h.vu * 100),
-      ...(h.coffre ? { avance: Math.round(h.coffre.avance * 1000) } : {}),
-      ...(p ? { plis: Math.round(p.plis * 1000), dessous: Math.round(p.dessous * 100), pente: Math.round(p.pente * 1000), face: p.face } : {}),
+      ...(p
+        ? {
+            avance: mm(p.avance), plis: mm(p.plis), dessous: Math.round(p.dessous * 100), pente: mm(p.pente), face: p.face,
+            tremble: mm(p.tremble), hauteur: mm(p.hauteur), deborde: mm(p.deborde), ...(p.marche === undefined ? {} : { marche: mm(p.marche) }),
+          }
+        : {}),
       ...(h.accord !== undefined ? { accord: h.accord } : {}),
       ...(h.regard ? { regard: h.regard } : {}),
     });
@@ -71,9 +103,29 @@ export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts 
   return out;
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts'>): BilanDesReliefs {
+export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
+  const lus = murs.flatMap((m) => m.retours);
+  const doutes = murs.flatMap((m) => m.doutes);
+  const raisons: Record<string, number> = {};
+  for (const d of doutes) raisons[d.raison] = (raisons[d.raison] ?? 0) + 1;
+  const t = murs.flatMap((m) => (m.tremble === undefined ? [] : [m.tremble])).sort((a, b) => a - b);
+  return {
+    murs: murs.length,
+    pasRegardes: murs.filter((m) => m.etat === 'pasRegarde').length,
+    saillies: lus.filter((x) => x.type === 'saillie').length,
+    refends: lus.filter((x) => x.type === 'refend').length,
+    raisons,
+    ...(t.length > 0 ? { tremble: mm(t[Math.floor(t.length / 2)]) } : {}),
+    mesures: [
+      ...lus.map((x) => ({ largeur: mm(x.a - x.de), avance: mm(x.avance) })),
+      ...doutes.map((x) => ({ largeur: mm(x.largeur), avance: mm(x.avance), raison: x.raison })),
+    ].slice(0, HAUTS_MAX),
+  };
+}
+
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
-  const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {} };
+  const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {}, ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}) };
   if (r.hauts) {
     const hauts = bilanDesHauts(r.hauts);
     return { ...out, coffres: hauts.coffre, hauts };
@@ -125,9 +177,36 @@ const HAUT: Record<string, string> = {
   irregulier: 'trop peu de points',
   profond: 'plus de 30 cm',
   maillageSeul: 'vu par le maillage seul',
+  moyens: 'l’iPhone n’en était sûr qu’à moitié',
+  deborde: 'plus large que la baie',
+  plis: 'le relevé a bougé',
+};
+/** Un retour de placo : pourquoi il n'est pas dessiné. */
+const RETOUR_NON_POSE: Record<string, string> = {
+  placard: 'peut-être un placard',
+  irregulier: 'face irrégulière',
+  sansJoue: 'côtés non vus',
+  baie: 'sur une baie',
+  meuble: 'un meuble',
+  rideau: 'peut-être un rideau',
+  unSeulEndroit: 'vu d’un seul endroit',
+  incomplet: 'vu en partie',
+};
+/** Un retour lu, qui ne tient pas au plan. */
+const RETOUR_ECARTE: Record<Ecarte, string> = {
+  place: 'mur non retrouvé',
+  dejaLa: 'déjà là',
+  angle: 'angle ouvert',
+  contour: 'la pièce ne tenait plus',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+/** Rien n'en est tracé : ce que le plan en aurait pris. */
+function direLesPoses(poses: number, ecartes: Partial<Record<Ecarte, number>>): string {
+  const causes = (Object.keys(ecartes) as Ecarte[]).map((x) => `${ecartes[x]} : ${RETOUR_ECARTE[x]}`);
+  return `non tracés, ${poses} tiendrai${poses > 1 ? 'en' : ''}t au plan${causes.length ? ` (${causes.join(', ')})` : ''}`;
+}
 
 /** Un scan sans relief dit la raison exacte, puis les temps qui la prouvent. */
 function direLeFil(f: FilDuRelief): string[] {
@@ -187,6 +266,12 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       const dire = (nom: string, x: { relief: number; vus: number; dessusDesBaies: number }) =>
         `${nom} ${x.relief} en relief sur ${x.vus} vus (${x.dessusDesBaies} au-dessus des baies)`;
       out.push(`Carreaux de mur : ${dire('maillage', l.maillage)} · ${dire('profondeur', l.profondeur)}`);
+      const p = l.memoire;
+      if (p) {
+        out.push(
+          `Profondeur : ${p.confiance[0]} % sûre, ${p.confiance[1]} % moyenne, ${p.confiance[2]} % douteuse · ${pluriel(p.prises, 'image')} · ${Math.round(p.octets / 1e6)} Mo${p.refus > 0 ? ' · mémoire pleine' : ''}`,
+        );
+      }
     }
   }
   if (b?.hauts && b.baies > 0) {
@@ -216,6 +301,20 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         ...(doutes > 0 ? [`${doutes} avancée${doutes > 1 ? 's' : ''} non posée${doutes > 1 ? 's' : ''}`] : []),
         ...(autres > 0 ? [`${autres} sans saillie retenue`] : []),
         ...(nonVu > 0 ? [`${nonVu} non lue${nonVu > 1 ? 's' : ''}`] : []),
+      ].join(' · '),
+    );
+  }
+  const p = b?.retours;
+  if (p && p.murs > 0) {
+    const doutes = Object.values(p.raisons).reduce((n, x) => n + x, 0);
+    const causes = Object.keys(p.raisons).map((x) => RETOUR_NON_POSE[x]).filter(Boolean);
+    out.push(
+      [
+        `Retours sur ${pluriel(p.murs, 'mur')} : ${pluriel(p.saillies + p.refends, 'lu')}`,
+        ...(doutes > 0 ? [`${doutes} non posé${doutes > 1 ? 's' : ''} (${causes.join(', ')})`] : []),
+        ...(p.pasRegardes > 0 ? [`${pluriel(p.pasRegardes, 'mur')} trop peu vu${p.pasRegardes > 1 ? 's' : ''}`] : []),
+        ...(p.poses === undefined || p.saillies + p.refends === 0 ? [] : [direLesPoses(p.poses, p.ecartes ?? {})]),
+        ...(p.tremble === undefined ? [] : [`mur nu à ${p.tremble} mm`]),
       ].join(' · '),
     );
   }
