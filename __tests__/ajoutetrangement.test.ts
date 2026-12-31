@@ -98,6 +98,8 @@ const panne = async (x: { range: boolean; genre?: 'etage' | 'complement' }) => {
   }));
   mockCopie = JSON.stringify({ at: AT, trajet: [1, 1, 2, 1.5, 3, 2], ...chambre('h') });
   mockDejaLue = null;
+  // `finalize` a compté le rez-de-chaussée : on compte à partir d'ici.
+  useAccountStore.setState({ plansUtilises: 0 });
   await relancer();
   expect(st().brouillon?.ajout?.genre).toBe(x.genre ?? 'etage');
 };
