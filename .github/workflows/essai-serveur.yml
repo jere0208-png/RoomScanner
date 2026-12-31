@@ -1,0 +1,38 @@
+# ESSAI SEULEMENT, jamais fusionné : le serveur sur un vrai MySQL, et les épreuves voisines.
+name: Essai serveur
+on:
+  push:
+    branches: [essai/serveur-mysql]
+permissions: { contents: read }
+jobs:
+  mysql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: php -v | head -1; for t in server/tests/*-test.php; do echo "## $t"; php $t | tail -2 || exit 1; done
+        shell: bash
+      - run: bash tools/essai-serveur/mysql.sh
+  # L'hébergement peut être plus ancien : PHP 8.1 (exceptions de mysqli) et 7.4 (sans).
+  versions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy: { fail-fast: false, matrix: { php: ["7.4", "8.1", "8.4"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "${{ matrix.php }}", extensions: "mysqli, curl, sqlite3, openssl, mbstring" }
+      - run: for f in server/*.php; do php -l $f; done
+      - run: bash tools/essai-serveur/mysql.sh
+  epreuves:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit && npx eslint --quiet __tests__
+      - run: npx jest fichiersduserveur paywall abonnementconforme compte codesinternes serveurechoplan preuveaudepot telephonescroises lectureplanretiree connexionsure notifications 2>&1 | tail -60
+        shell: bash
+        if: always()
