@@ -23,7 +23,7 @@ export function bandeFranche(mots: readonly number[], vue: number, bord: number,
       if (x + l > vue) { coupe = Math.max(0, (vue - x) / l); break; }
       x += l + ecart;
     }
-    const p = 100 * Math.max(0, Math.abs(coupe - 0.5) - 0.08) + Math.abs(marge - voulue.marge) + 0.5 * Math.abs(ecart - voulue.ecart);
+    const p = 100 * Math.max(0, Math.abs(coupe - 0.5) - 0.02) + Math.abs(marge - voulue.marge) + 0.5 * Math.abs(ecart - voulue.ecart);
     if (p < prix) [mieux, prix] = [{ ecart, marge }, p];
   }
   return mieux;
