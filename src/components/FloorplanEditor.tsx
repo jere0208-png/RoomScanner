@@ -6253,7 +6253,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     inputRange: [-Math.PI, Math.PI],
                     outputRange: ['-180deg', '180deg'],
                   }) },
-                { scale: glisse.ech },
+                { scaleX: glisse.ech }, { scaleY: glisse.ech },
                 // La marque de la couche : voir `nouvelleCouche`.
                 { translateX: glisse.marque },
               ],
