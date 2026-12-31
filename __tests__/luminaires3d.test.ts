@@ -23,7 +23,8 @@ const boite = (o: ModeleLocal) => {
 };
 
 /** Ceux dont on regarde le contour de près, à hauteur d'œil. */
-const RONDS = ['abat-jour', 'globe-opalin', 'dome', 'cloche', 'papier', 'verre-souffle', 'plafonnier-tissu', 'plafonnier-dome', 'plafonnier-globe', 'trois-globes'];
+const RONDS = ['abat-jour', 'globe-opalin', 'dome', 'cloche', 'papier', 'verre-souffle', 'plafonnier-tissu', 'plafonnier-dome', 'plafonnier-globe', 'trois-globes',
+  'trois-alignes', 'disque-suspendu', 'plafonnier-disque', 'anneau'];
 
 // Demande du patron, sur les images de l'iPhone simulé : la boule en papier se voyait en polygone.
 describe.each(RONDS)('%s : un contour rond, même de près', (id) => {
