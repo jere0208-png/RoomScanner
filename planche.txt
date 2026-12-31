@@ -1,0 +1,2019 @@
+PASS __tests__/renderplan.test.tsx (9.956 s)
+  ● Console
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:158:32)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:191:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:207:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:207:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:207:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:207:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:226:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:226:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:226:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:226:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:226:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:281:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:281:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:281:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:281:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:281:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:281:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:289:21)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:313:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 82 |[39m   [36mconst[39m murs [33m=[39m biais [33m?[39m [33mSNAPSHOT_WALLS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_WALLS[39m[33m;[39m
+     [90m 83 |[39m   [36mconst[39m baies [33m=[39m biais [33m?[39m [33mSNAPSHOT_OPENINGS[39m[33m.[39mmap(tourner) [33m:[39m [33mSNAPSHOT_OPENINGS[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 84 |[39m   useScanStore[33m.[39msetState({
+     [90m    |[39m                [31m[1m^[22m[39m
+     [90m 85 |[39m     walls[33m:[39m murs[33m,[39m
+     [90m 86 |[39m     openings[33m:[39m baies[33m,[39m
+     [90m 87 |[39m     objects[33m:[39m [33mSNAPSHOT_OBJECTS[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+      at forceStoreRerender (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5432:24)
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:5417:11
+      at node_modules/zustand/vanilla.js:11:39
+          at Set.forEach (<anonymous>)
+      at Function.setState (node_modules/zustand/vanilla.js:11:17)
+      at setState (__tests__/renderplan.test.tsx:84:16)
+      at Object.rendu (__tests__/renderplan.test.tsx:340:18)
+
+PASS __tests__/dezoomdesnoms.test.tsx
+PASS __tests__/motssouslesdoigts.test.tsx (13.408 s)
+PASS __tests__/maj-plan2d.test.tsx (46.747 s)
+  ● Console
+
+    console.log
+      Temps par image (médiane, ms ; rendus éditeur/écran par image)
+        éditeur exemple   coin               13.8 ms  0
+        éditeur exemple   rotation           20.9 ms  0
+        éditeur exemple   piece              33.7 ms  0
+        éditeur exemple   choisirUnMur         15 ms  1
+        éditeur exemple   choisirUnePiece    13.3 ms  1
+        écran   exemple   coin               14.4 ms  0/0
+        écran   exemple   lâcher du coin      315 ms
+        écran   exemple   choisirUnMur       81.8 ms  1/1
+        éditeur 30 pièces coin               17.9 ms  0
+        éditeur 30 pièces rotation           23.6 ms  0
+        éditeur 30 pièces piece              37.2 ms  0
+        éditeur 30 pièces choisirUnMur       19.3 ms  1
+        éditeur 30 pièces choisirUnePiece    28.8 ms  1
+        écran   30 pièces coin               16.7 ms  0/0
+        écran   30 pièces lâcher du coin    819.8 ms
+        écran   30 pièces choisirUnMur       88.6 ms  1/1
+
+      at Object.log (__tests__/maj-plan2d.test.tsx:703:13)
+
+
+Test Suites: 4 passed, 4 total
+Tests:       34 passed, 34 total
+Snapshots:   0 total
+Time:        47.165 s
+Ran all test suites matching /renderplan|maj-plan2d|dezoomdesnoms|motssouslesdoigts/i.

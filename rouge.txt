@@ -1,0 +1,94 @@
+FAIL __tests__/nomsnets.test.tsx (6.678 s)
+  ✕ les distances d’un meuble choisi aussi (499 ms)
+  en lecture
+    ✕ de ×1 à ×5, tourné, et retour : au lâcher et au repos (877 ms)
+  en Édition
+    ✕ de ×1 à ×5, tourné, et retour : au lâcher et au repos (659 ms)
+
+  ● en lecture › de ×1 à ×5, tourné, et retour : au lâcher et au repos
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    [0m [90m 48 |[39m     demonter [33m=[39m d[33m;[39m
+     [90m 49 |[39m     expect(vuesDesMots(r)[33m.[39mlength)[33m.[39mtoBeGreaterThan([35m8[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 50 |[39m     expect(vuesDesMots(r)[33m.[39mevery((v) [33m=>[39m v[33m.[39mdansLeMot[33m.[39mincludes([32m'scaleX'[39m) [33m&&[39m v[33m.[39mdansLeMot[33m.[39mincludes([32m'scaleY'[39m)))[33m.[39mtoBe([36mtrue[39m)[33m;[39m
+     [90m    |[39m                                                                                                           [31m[1m^[22m[39m
+     [90m 51 |[39m     expect(enProfondeur(r))[33m.[39mtoEqual([])[33m;[39m
+     [90m 52 |[39m     [36mfor[39m ([36mconst[39m [k[33m,[39m a] [36mof[39m [[[35m1.6[39m[33m,[39m [35m0[39m][33m,[39m [[35m1.7[39m[33m,[39m [35m0.02[39m][33m,[39m [[35m1.8[39m[33m,[39m [33m-[39m[35m0.01[39m][33m,[39m [[35m0.6[39m[33m,[39m [35m0.5[39m][33m,[39m [[35m0.5[39m[33m,[39m [35m0[39m][33m,[39m [[35m0.5[39m[33m,[39m [35m0[39m]]) {
+     [90m 53 |[39m       doigts[33m.[39mpincer(k[33m,[39m a)()[33m;[39m[0m
+
+      at Object.toBe (__tests__/nomsnets.test.tsx:50:107)
+
+  ● en Édition › de ×1 à ×5, tourné, et retour : au lâcher et au repos
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    [0m [90m 48 |[39m     demonter [33m=[39m d[33m;[39m
+     [90m 49 |[39m     expect(vuesDesMots(r)[33m.[39mlength)[33m.[39mtoBeGreaterThan([35m8[39m)[33m;[39m
+    [31m[1m>[22m[39m[90m 50 |[39m     expect(vuesDesMots(r)[33m.[39mevery((v) [33m=>[39m v[33m.[39mdansLeMot[33m.[39mincludes([32m'scaleX'[39m) [33m&&[39m v[33m.[39mdansLeMot[33m.[39mincludes([32m'scaleY'[39m)))[33m.[39mtoBe([36mtrue[39m)[33m;[39m
+     [90m    |[39m                                                                                                           [31m[1m^[22m[39m
+     [90m 51 |[39m     expect(enProfondeur(r))[33m.[39mtoEqual([])[33m;[39m
+     [90m 52 |[39m     [36mfor[39m ([36mconst[39m [k[33m,[39m a] [36mof[39m [[[35m1.6[39m[33m,[39m [35m0[39m][33m,[39m [[35m1.7[39m[33m,[39m [35m0.02[39m][33m,[39m [[35m1.8[39m[33m,[39m [33m-[39m[35m0.01[39m][33m,[39m [[35m0.6[39m[33m,[39m [35m0.5[39m][33m,[39m [[35m0.5[39m[33m,[39m [35m0[39m][33m,[39m [[35m0.5[39m[33m,[39m [35m0[39m]]) {
+     [90m 53 |[39m       doigts[33m.[39mpincer(k[33m,[39m a)()[33m;[39m[0m
+
+      at Object.toBe (__tests__/nomsnets.test.tsx:50:107)
+
+  ● les distances d’un meuble choisi aussi
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 30
+
+    - Array []
+    + Array [
+    +   "1,73 m",
+    +   "4,93 m",
+    +   "2,93 m",
+    +   "2,26 m",
+    +   "2,53 m",
+    +   "0,80",
+    +   "1,40",
+    +   "0,90",
+    +   "1,40",
+    +   "0,43",
+    +   "0,70",
+    +   "0,93",
+    +   "0,63",
+    +   "0,33",
+    +   "0,73",
+    +   "0,67",
+    +   "1,40",
+    +   "0,33",
+    +   "0,43",
+    +   "0,83",
+    +   "0,47",
+    +   "1,07 m",
+    +   "1,00 m",
+    +   "94 cm",
+    +   "Séjour-cuisine / 20,36 m²",
+    +   "Salle d’eau / 6,83 m²",
+    +   "Bureau / 4,38 m²",
+    +   "Entrée / 3,91 m²",
+    + ]
+
+    [0m [90m 65 |[39m   demonter [33m=[39m d[33m;[39m
+     [90m 66 |[39m   doigts[33m.[39mpincer([35m3.5[39m)()[33m;[39m
+    [31m[1m>[22m[39m[90m 67 |[39m   expect(enProfondeur(r))[33m.[39mtoEqual([])[33m;[39m
+     [90m    |[39m                           [31m[1m^[22m[39m
+     [90m 68 |[39m })[33m;[39m
+     [90m 69 |[39m[0m
+
+      at Object.toEqual (__tests__/nomsnets.test.tsx:67:27)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 3 total
+Snapshots:   0 total
+Time:        6.745 s
+Ran all test suites matching /nomsnets/i.
