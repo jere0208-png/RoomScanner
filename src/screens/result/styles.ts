@@ -1342,7 +1342,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* Une carte de pouce, pas une pilule : trois par rangée, le symbole en
      grand, le nom dessous. */
   elecChip: {
-    width: '31.5%',
+    // Trois par rangée jusque sur un écran de 375 : à 31,5 %, la troisième passait à la ligne.
+    width: '31%',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
