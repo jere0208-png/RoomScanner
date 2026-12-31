@@ -128,16 +128,20 @@ export const glisse = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard'
 
 /**
  * DEUX VANTAUX, OU UN — la double porte coulissante du patron. Une battante le
- * porte sur elle (`vantaux`) ; ce qui coulisse en a deux aussi dès qu'un seul
- * panneau dépasserait 1,30 m.
+ * porte sur elle (`vantaux`) ; un modèle du catalogue en a deux aussi dès qu'un
+ * seul dépasserait un mètre, ou 1,30 m s'il coulisse.
  */
 export const aDeuxVantaux = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard' | 'vantaux' | 'a' | 'b'>): boolean =>
-  o.type === 'door' && !o.garage && !o.placard && (o.vantaux === 2 || (glisse(o) && Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) > PANNEAU_MAX + 0.01));
+  o.type === 'door' &&
+  !o.garage &&
+  !o.placard &&
+  (o.vantaux === 2 || (!!o.modele && Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) > (glisse(o) ? PANNEAU_MAX + 0.01 : 1.05)));
 
 /** Le nom complet d'une ouverture : bandeau, élévation, carnet. */
 export function nomDuModele(o: WallSeg, sol = 0): string {
   const cle = modeleDe(o, sol);
   if (glisse(o) && aDeuxVantaux(o)) return cle === 'galandage' ? 'Double porte à galandage' : 'Double porte coulissante';
+  if (cle === 'vitree' && aDeuxVantaux(o)) return 'Double porte vitrée';
   return ficheDe(cle).nomLong;
 }
 
@@ -206,6 +210,47 @@ export interface EpaisseurDeBaie {
   plus: number;
   moins: number;
   coeur: number;
+  /** Le mur libre au-delà de chaque tableau (voir `placeDuPanneau`). Absent : on n'en sait rien. */
+  libre?: { a: number; b: number };
+}
+
+/**
+ * OÙ UN PANNEAU PEUT SE RANGER — le mur plein au-delà de `o.a` et de `o.b`,
+ * jusqu'au premier refend, au bout du mur ou à la menuiserie voisine (m). Le
+ * caisson d'une porte à galandage traversait le refend et finissait dans la
+ * pièce d'à côté (superviseur design, 30/12/2026).
+ */
+export function placeDuPanneau(o: WallSeg, walls: readonly WallSeg[], openings: readonly WallSeg[]): { a: number; b: number } {
+  const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+  if (L < 1e-6) return { a: 0, b: 0 };
+  const u = { x: (o.b.x - o.a.x) / L, z: (o.b.z - o.a.z) / L };
+  const t = (p: Pt) => (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
+  const d = (p: Pt) => (p.z - o.a.z) * u.x - (p.x - o.a.x) * u.z;
+  let porte = { a: Infinity, b: Infinity };
+  const place = { a: Infinity, b: Infinity };
+  const borner = (de: number, a: number) => {
+    if (a <= L / 2) place.a = Math.min(place.a, Math.max(0, -a));
+    else if (de >= L / 2) place.b = Math.min(place.b, Math.max(0, de - L));
+  };
+  for (const w of walls) {
+    if (w.type !== 'wall') continue;
+    const [t0, t1, d0, d1] = [t(w.a), t(w.b), d(w.a), d(w.b)];
+    if (Math.abs(d0 - d1) < 0.1 * Math.abs(t1 - t0)) {
+      // Le mur qui la porte s'arrête quelque part.
+      if (Math.abs(d0) < 0.2 && Math.min(t0, t1) < L / 2 && Math.max(t0, t1) > L / 2) porte = { a: Math.max(0, -Math.min(t0, t1)), b: Math.max(0, Math.max(t0, t1) - L) };
+      continue;
+    }
+    // Un mur en travers, qui touche ou coupe le nôtre.
+    if (Math.min(d0, d1) > 0.2 || Math.max(d0, d1) < -0.2) continue;
+    const x = Math.abs(d1 - d0) < 1e-6 ? t0 : t0 + ((t1 - t0) * Math.min(1, Math.max(0, -d0 / (d1 - d0))));
+    const e = (w.epaisseur ?? 0.14) / 2;
+    borner(x - e, x + e);
+  }
+  for (const q of openings) {
+    if (q.id === o.id || Math.abs(d(q.a)) > 0.2 || Math.abs(d(q.b)) > 0.2) continue;
+    borner(Math.min(t(q.a), t(q.b)), Math.max(t(q.a), t(q.b)));
+  }
+  return { a: Math.min(place.a, porte.a), b: Math.min(place.b, porte.b) };
 }
 
 const EP_VANTAIL = 0.04;
@@ -236,23 +281,26 @@ export function traitsCoulissants(o: WallSeg, baie: EpaisseurDeBaie, versPiece: 
     // Vers `a`, le panneau recule ; vers `b`, il avance (voir `flipBattant`).
     const versA = (Math.abs((baie.a.x - o.a.x) * u.x + (baie.a.z - o.a.z) * u.z) < L / 2) === ((o.pivot ?? 'a') === 'a');
     const cote = versA ? -1 : 1;
-    const t0 = (cote * L) / 2;
+    const place = (s: number, voulu: number) => Math.min(voulu, (s < 0 ? baie.libre?.a : baie.libre?.b) ?? Infinity);
+    const t0 = cote * place(cote, L / 2);
     const bout = versA ? 0 : L;
     if (o.modele === 'galandage') {
       const e = Math.min(EP_VANTAIL / 2, (baie.plus + baie.moins) / 6);
       const c = Math.min(e * 2, (baie.plus + baie.moins) / 3);
+      const fond = bout + cote * place(cote, L);
       if (deux) {
         return [-1, 1].flatMap((s): TraitDeMenuiserie[] => {
-          const [p0, p1] = s < 0 ? [-L / 2, 0] : [L, (3 * L) / 2];
+          const [p0, p1] = s < 0 ? [-place(s, L / 2), 0] : [L, L + place(s, L / 2)];
+          const x = s < 0 ? -place(s, L / 4) : L / 2 + place(s, L / 4);
           return [
             { pts: s < 0 ? [en(p1, baie.coeur - c), en(p0, baie.coeur - c), en(p0, baie.coeur + c), en(p1, baie.coeur + c)] : [en(p0, baie.coeur - c), en(p1, baie.coeur - c), en(p1, baie.coeur + c), en(p0, baie.coeur + c)], role: 'poche' },
-            lame(s < 0 ? -L / 4 : (3 * L) / 4, s < 0 ? L / 4 : (5 * L) / 4, baie.coeur - e, baie.coeur + e, 'vantail'),
+            lame(x, x + L / 2, baie.coeur - e, baie.coeur + e, 'vantail'),
           ];
         });
       }
       return [
         {
-          pts: [en(bout, baie.coeur - c), en(bout + cote * L, baie.coeur - c), en(bout + cote * L, baie.coeur + c), en(bout, baie.coeur + c)],
+          pts: [en(bout, baie.coeur - c), en(fond, baie.coeur - c), en(fond, baie.coeur + c), en(bout, baie.coeur + c)],
           role: 'poche',
         },
         lame(t0, t0 + L, baie.coeur - e, baie.coeur + e, 'vantail'),
@@ -263,15 +311,16 @@ export function traitsCoulissants(o: WallSeg, baie: EpaisseurDeBaie, versPiece: 
     const [d0, d1] = [s * (nu + 0.015), s * (nu + 0.015 + EP_VANTAIL)];
     const dc = s * (nu + 0.015 + EP_VANTAIL / 2);
     if (deux) {
+      const [ga, dr] = [place(-1, L / 4), place(1, L / 4)];
       return [
-        lame(-L / 4, L / 4, d0, d1, 'vantail'),
-        lame((3 * L) / 4, (5 * L) / 4, d0, d1, 'vantail'),
-        { pts: [en(L / 4, dc), en((3 * L) / 4, dc)], role: 'course' },
+        lame(-ga, L / 2 - ga, d0, d1, 'vantail'),
+        lame(L / 2 + dr, L + dr, d0, d1, 'vantail'),
+        { pts: [en(L / 2 - ga, dc), en(L / 2 + dr, dc)], role: 'course' },
       ];
     }
     return [
       lame(t0, t0 + L, d0, d1, 'vantail'),
-      { pts: versA ? [en(L / 2, dc), en(L, dc)] : [en(0, dc), en(L / 2, dc)], role: 'course' },
+      { pts: versA ? [en(L + t0, dc), en(L, dc)] : [en(0, dc), en(t0, dc)], role: 'course' },
     ];
   }
   const p = panneauxDe(o);

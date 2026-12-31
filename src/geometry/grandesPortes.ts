@@ -78,12 +78,12 @@ const deLaPorteDuReleve = (o: WallSeg) => !o.choisie && !o.modele && !o.garage &
  *   — elle ferme un dressing (petit, sans fenêtre, sans autre porte, avec rien
  *     d'autre que du rangement) ;
  *   — ou elle fait 1,80 m et plus : deux battants de 90 balaieraient la pièce.
- * Trop large pour deux panneaux de 1,30, c'est une façade de placard ou une
- * baie. Une véranda garde sa baie vitrée (revues « Gérard » et « Bérénice »).
+ * Trop large pour deux panneaux de 1,30, un dressing a une façade de placard ;
+ * entre deux pièces de vie, c'est une baie. Une véranda garde sa baie vitrée (revues « Gérard » et « Bérénice »).
  */
 export function coulissantesDoubles<O extends WallSeg>(openings: O[], walls: WallSeg[], objets: readonly ObjectData[] = [], contours?: Pt[][]): O[] {
   const candidate = (o: WallSeg) =>
-    o.type === 'door' && deLaPorteDuReleve(o) && segLength(o) > UN_SEUL_VANTAIL && segLength(o) <= 2 * PANNEAU_MAX + 0.02;
+    o.type === 'door' && deLaPorteDuReleve(o) && segLength(o) > UN_SEUL_VANTAIL;
   if (!openings.some(candidate)) return openings;
   const cotes = lecteurDesCotes(openings, walls, objets, contours);
   let change = false;
@@ -93,12 +93,17 @@ export function coulissantesDoubles<O extends WallSeg>(openings: O[], walls: Wal
     if (!x || !y) {
       // Une pièce vue par elle, et la sienne a son jour ailleurs : elle ne donne pas dehors.
       const seul = x ?? y;
-      if (!seul || !o.versNonReleve || seul.jour === 0 || segLength(o) < LARGEUR_QUI_COULISSE) return o;
+      if (!seul || !o.versNonReleve || seul.jour === 0 || segLength(o) < LARGEUR_QUI_COULISSE || segLength(o) > 2 * PANNEAU_MAX + 0.02) return o;
       change = true;
       return { ...o, modele: 'coulissante' as const, vantaux: 2 as const, pivot: undefined };
     }
     if (x.contour === y.contour) return o;
     const dressing = x.dressing !== y.dressing;
+    if (segLength(o) > 2 * PANNEAU_MAX + 0.02) {
+      if (!dressing) return o;
+      change = true;
+      return { ...o, placard: true, open: undefined, pivot: undefined, vantaux: undefined };
+    }
     if (!dressing && (segLength(o) < LARGEUR_QUI_COULISSE || x.veranda || y.veranda)) return o;
     change = true;
     return { ...o, modele: 'coulissante' as const, vantaux: 2 as const, pivot: undefined };

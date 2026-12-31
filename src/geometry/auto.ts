@@ -317,7 +317,7 @@ function aCoteDeLaPorte(
         0;
     // Deux panneaux s'écartent, un de chaque côté : l'interrupteur va au bout de leur course.
     const course = coulisse && aDeuxVantaux(o) ? (t1 - t0) / 2 : 0;
-    const essais = course ? [t1 + course + RECUL, t0 - course - RECUL] : !coulisse && (o.vantaux === 2 || !ouvreIci) ? [cotePoignee, coteGond] : [cotePoignee];
+    const essais = course ? [t1 + course + RECUL, t0 - course - RECUL] : !coulisse && (aDeuxVantaux(o) || !ouvreIci) ? [cotePoignee, coteGond] : [cotePoignee];
     for (const along of essais) {
       if (!m.libres.some(([x0, x1]) => along >= x0 && along <= x1)) continue;
       m.libres = retirer(m.libres, along - ECART, along + ECART);

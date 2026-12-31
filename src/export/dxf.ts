@@ -41,7 +41,7 @@ import {
   normaleVersLaPiece,
   coteDuPanneau,
 } from '../geometry/floorplan';
-import { bat, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
 import { longueurDuRuban } from '../geometry/ruban';
@@ -434,7 +434,7 @@ export function buildDxf(plan: PlanPourDxf): string {
     const gond = pivots.get(o.id) === 'b' ? o.b : o.a;
     const opp = gond === o.a ? o.b : o.a;
     // Deux vantaux : chacun de son tableau jusqu'au milieu.
-    const feuilles: [Pt, Pt][] = o.vantaux === 2 ? [[o.a, mid], [o.b, mid]] : [[gond, opp]];
+    const feuilles: [Pt, Pt][] = aDeuxVantaux(o) ? [[o.a, mid], [o.b, mid]] : [[gond, opp]];
     for (const [g, q] of feuilles) {
       const r = Math.hypot(q.x - g.x, q.z - g.z);
       // Le vantail, ouvert à angle droit.

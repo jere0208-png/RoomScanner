@@ -1,5 +1,5 @@
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
-import { aDeuxVantaux, champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, champsDuModele, estRond, ficheDe, glisse as coulisse, modeleDe, placeDuPanneau, type CleModele } from '../geometry/modelesOuvertures';
 import { battantsDesPortes, meublesQuiBloquent } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
@@ -1467,6 +1467,12 @@ function occupeesSurLeMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [nu
   }
   return out.sort((x, y) => x[0] - y[0]);
 }
+
+/** Le bout de l'ouverture au-delà duquel le mur laisse le plus de place. */
+const coteLibre = (o: WallSeg, murs: WallSeg[], openings: WallSeg[]): 'a' | 'b' => {
+  const place = placeDuPanneau(o, murs, openings.filter((x) => niveauDe(x) === niveauDe(o)));
+  return place.b > place.a ? 'b' : 'a';
+};
 
 /** Les champs vides ne s'écrivent pas sur une ouverture neuve. */
 const sansVides = <T extends object>(o: T): T =>
@@ -12875,6 +12881,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         choisie: true,
         // Deux vantaux qui battaient deviennent deux vantaux qui glissent.
         ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
+        // Elle se range du côté où le mur a de la place, pas dans le refend.
+        ...((cle === 'coulissante' || cle === 'galandage') && !coulisse(o) && !aDeuxVantaux(o) ? { pivot: coteLibre(o, murs, st.openings) } : {}),
         // Une porte garde la teinte qu'on lui avait donnée.
         teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
         open: undefined,

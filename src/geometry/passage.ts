@@ -33,7 +33,7 @@ import {
   normaleVersLaPiece,
 } from './floorplan';
 import { nomDuMeuble } from './furniture';
-import { bat } from './modelesOuvertures';
+import { aDeuxVantaux, bat } from './modelesOuvertures';
 
 /** Le battant d'une porte, en mètres dans le repère du plan. */
 export interface Battant {
@@ -68,7 +68,7 @@ export function battantsDesPortes(
     // … ou vers l'autre, quand le vantail s'ouvre de ce côté-là.
     if (o.versExterieur) n = { x: -n.x, z: -n.z };
     // La porte à deux vantaux : chacun bat de son tableau jusqu'au milieu.
-    if (o.vantaux === 2) {
+    if (aDeuxVantaux(o)) {
       for (const pivot of [o.a, o.b]) {
         out.push({ id: o.id, pivot, ferme: m, ouvert: { x: pivot.x + (n.x * r) / 2, z: pivot.z + (n.z * r) / 2 }, r: r / 2 });
       }

@@ -81,7 +81,7 @@ import type { TraceGaine } from '../geometry/routing';
 import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
-import { bat, nomDuModele, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, nomDuModele, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
 import {
   faceX,
@@ -216,7 +216,7 @@ export function battantsDuPlan(openings: WallSeg[], partOf: Map<string, RoomPart
       nx = -nx;
       nz = -nz;
     }
-    const r = o.vantaux === 2 ? l / 2 : l;
+    const r = aDeuxVantaux(o) ? l / 2 : l;
     out.push([o.a, o.b, { x: o.a.x + nx * r, z: o.a.z + nz * r }, { x: o.b.x + nx * r, z: o.b.z + nz * r }]);
   }
   return out;
@@ -245,8 +245,8 @@ function lamesDesBattants(openings: WallSeg[], partOf: Map<string, RoomPart>, pi
         out.push([q(t0, 0), q(t1, 0), q(t0, h), q(t1, h)]);
       }
     };
-    if (o.vantaux === 2 || pivots.get(o.id) !== 'b') vantail(a, 1);
-    if (o.vantaux === 2 || pivots.get(o.id) === 'b') vantail(b, -1);
+    if (aDeuxVantaux(o) || pivots.get(o.id) !== 'b') vantail(a, 1);
+    if (aDeuxVantaux(o) || pivots.get(o.id) === 'b') vantail(b, -1);
   }
   return out;
 }
@@ -5143,7 +5143,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return { pivot, bout, autre: opp, r: rv, sens: croix > 0 ? 1 : 0 };
             };
             // La porte à deux vantaux : chacun de son tableau jusqu'au milieu.
-            if (o.vantaux === 2) return [vantail(a, { x: mx, y: my }), vantail(b, { x: mx, y: my })];
+            if (aDeuxVantaux(o)) return [vantail(a, { x: mx, y: my }), vantail(b, { x: mx, y: my })];
             const cote = pivots.get(o.id) === 'b' ? b : a;
             return [vantail(cote, cote === a ? b : a)];
           })();

@@ -13,8 +13,9 @@ import type { ObjectData, SurfaceData } from 'react-native-room-scan';
 import { roomParts, segLength, type WallSeg } from '../src/geometry/floorplan';
 import { coulissantesDoubles, fenetresDouteuses } from '../src/geometry/grandesPortes';
 import { nomSurLeMur } from '../src/geometry/menuiseries';
-import { aDeuxVantaux, bat, jointsDeFace, modeleDe, nomDuModele, traitsCoulissants } from '../src/geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, jointsDeFace, modeleDe, nomDuModele, panneauxDe, placeDuPanneau, traitsCoulissants } from '../src/geometry/modelesOuvertures';
 import { modeleDe as volumeDe } from '../src/geometry/modeles3d';
+import { pocheDesMurs } from '../src/geometry/poche';
 import { buildScene } from '../src/geometry/scene3d';
 import { buildDxf } from '../src/export/dxf';
 import { useScanStore } from '../src/store/scanStore';
@@ -77,7 +78,8 @@ const LARGEURS = [0.63, 0.73, 0.83, 0.93, 1.03, 1.1, 1.2, 1.4, 1.46, 1.6, 1.8, 2
 const HAUTEURS = [1.95, 2.04, 2.15, 2.3];
 const attendu = (d: Derriere, L: number): string => {
   if (L <= 1.05) return 'porte';
-  if (d === 'dressing' && L <= 2.6) return 'coulissante double';
+  // Trop large pour deux panneaux : la façade de placard en a trois.
+  if (d === 'dressing') return L <= 2.6 ? 'coulissante double' : 'placard';
   if (d === 'séjour' && L >= 1.8 && L <= 2.6) return 'coulissante double';
   if (d === 'dehors' ? L >= 1.6 : L >= 2) return 'baie2';
   return 'double';
@@ -95,7 +97,7 @@ describe.each<Derriere>(['dressing', 'séjour', 'véranda', 'dehors'])('derrièr
         expect(o.height).toBeCloseTo(h, 2);
         // Un battant ne dépasse jamais un mètre et cinq, un panneau 1,30 m.
         if (bat(o)) expect(L / (aDeuxVantaux(o) ? 2 : 1)).toBeLessThanOrEqual(1.05);
-        else if (o.type === 'door') expect(L / 2).toBeLessThanOrEqual(1.31);
+        else if (o.type === 'door') expect(L / (panneauxDe(o) || 2)).toBeLessThanOrEqual(1.31);
       }
     }
   });
@@ -144,6 +146,50 @@ describe('la double coulissante est vraie partout', () => {
     st().setModeleOuverture(o.id, 'coulissante');
     expect(aDeuxVantaux(st().openings.find((x) => x.id === o.id)!)).toBe(false);
   });
+});
+
+/*
+  « LE CAISSON D'UNE PORTE À GALANDAGE TRAVERSE LE MUR DE REFEND » — superviseur
+  design, 30/12/2026.
+*/
+describe('ce qui coulisse reste dans son mur', () => {
+  const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25 });
+  // Une façade de 8 m, un refend à x = 5 ; la porte à 60 cm du refend.
+  const murs = [mur('f', 0, 0, 8, 0), mur('r', 5, 0, 5, 4)];
+  const porte = (plus: object = {}): WallSeg => ({ id: 'p', type: 'door', a: { x: 5.6, z: 0 }, b: { x: 6.5, z: 0 }, height: 2.04, yCenter: 1.02, modele: 'galandage', ...plus });
+  const baieDe = (o: WallSeg, ouvertures = [o]) => pocheDesMurs(murs, ouvertures).baies.find((b) => b.id === 'p')!;
+  const bords = (o: WallSeg, ouvertures?: WallSeg[]) => {
+    const xs = traitsCoulissants(o, baieDe(o, ouvertures), { x: 0, z: 1 })!.flatMap((t) => t.pts.map((q) => q.x));
+    return [Math.min(...xs), Math.max(...xs)].map((v) => Math.round(v * 100) / 100);
+  };
+  it('il s’arrête au refend, au bout du mur, à la fenêtre voisine', () => {
+    expect(placeDuPanneau(porte(), murs, [porte()]).a).toBeCloseTo(0.53, 2);
+    expect(placeDuPanneau(porte(), murs, [porte()]).b).toBeCloseTo(1.5, 2);
+    for (const modele of ['galandage', 'coulissante']) for (const plus of [{}, { vantaux: 2 }]) expect(bords(porte({ modele, ...plus }))[0]).toBeGreaterThanOrEqual(5.07);
+    const fenetre: WallSeg = { ...porte(), id: 'v', type: 'window', modele: undefined, a: { x: 6.8, z: 0 }, b: { x: 7.4, z: 0 } };
+    expect(bords(porte({ pivot: 'b' }), [porte({ pivot: 'b' }), fenetre])[1]).toBeLessThanOrEqual(6.8);
+    // Là où il a la place, rien ne change.
+    expect(bords(porte({ pivot: 'b' }))).toEqual([5.6 + 0.45, 7.4]);
+  });
+  it('changée en galandage, elle se range du côté libre', () => {
+    const o = porte({ modele: undefined });
+    useScanStore.setState({ walls: murs, openings: [o], objects: [], rooms: [] } as never);
+    st().setModeleOuverture('p', 'galandage');
+    expect(st().openings[0].pivot).toBe('b');
+  });
+});
+
+it('une porte vitrée de 1,46 m a deux vantaux, comme une porte d’entrée ; à 93, un seul', () => {
+  const o = poser('séjour', 1.46, 2.04);
+  for (const cle of ['vitree', 'entree'] as const) {
+    st().setModeleOuverture(o.id, cle);
+    const la = st().openings.find((x) => x.id === o.id)!;
+    expect([modeleDe(la, SOL), aDeuxVantaux(la), jointsDeFace(la)]).toEqual([cle, true, [0.5]]);
+    expect(attribut(poseDe(la.id), 'PorteVantaux')).toBe('2');
+  }
+  const p = poser('séjour', 0.93, 2.04);
+  st().setModeleOuverture(p.id, 'vitree');
+  expect(aDeuxVantaux(st().openings.find((x) => x.id === p.id)!)).toBe(false);
 });
 
 describe('l’app décide seule', () => {

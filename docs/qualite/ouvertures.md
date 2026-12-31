@@ -9,8 +9,8 @@ L'inventaire du `specialiste-ouvertures`. **Scan** : reconnue toute seule. **Cho
 | Porte double battante | oui, dès 1,05 m | oui | oui | deux vantaux, qu'elle soit ouverte ou fermée au scan |
 | Coulissante le long du mur | non | oui | oui | le scan ne voit pas la différence avec une battante |
 | **Double coulissante** | oui | oui (« Coulisse ») | oui | deux panneaux qui s'écartent ; dressing, ou 1,80 m et plus entre deux pièces |
-| À galandage, un ou deux vantaux | non | oui | oui | caisson raccourci ou retourné s'il sortirait du mur : **manque** |
-| Vitrée (verrière) | non | oui | oui | à deux vantaux, elle redevient pleine : **manque** |
+| À galandage, un ou deux vantaux | non | oui | oui | le caisson choisit le côté libre, et s'arrête au refend ou à la fenêtre voisine |
+| Vitrée, un ou deux vantaux | non | oui | oui | deux dès 1,05 m, comme la porte d'entrée |
 | Porte d'entrée | non | oui | oui | même symbole au plan qu'une battante, c'est la convention |
 | Tiercée (un grand vantail, un petit) | non | non | non | 1,05 à 1,30 m ; dessinée en deux moitiés égales |
 | Pliante, accordéon | non | non | non | |
@@ -56,7 +56,19 @@ L'inventaire du `specialiste-ouvertures`. **Scan** : reconnue toute seule. **Cho
 ## Comment l'app décide (`src/geometry/grandesPortes.ts`, `logique.ts`, `floorplan.ts`)
 Dans cet ordre, sur ce que RoomPlan appelle « porte » : façade de placard (du plafond au sol), deux vantaux (plus de 1,05 m), double coulissante, baie vitrée. Un choix à la main (`choisie`) n'est jamais repris. Épreuves : `facadedeuxpanneaux`, `grandesportes` (16 largeurs, 4 hauteurs, ouverte et fermée, 4 fonds : 512 portes).
 
+## Lire les panneaux sur la photo du mur : étudié, pas branché
+Le scan redresse déjà une photo de chaque mur (1 280 points de large ; un montant de 2 cm y fait 5 à 8 points). Essai du 31/12/2026 sur 120 images de synthèse par cas, 2 à 4 panneaux :
+| Cas | Compte juste | Compte faux | Se tait |
+|---|---|---|---|
+| Net, blanc sur blanc, flou, sombre, poignées, bandeaux | 100 % | 0 | 0 |
+| Redressement faux de 3 cm par mètre | 91 % | 0 | 9 % |
+| Un lit devant, sur 45 % de la hauteur | 52 % | 0 | 48 % |
+| Une ombre verticale ; un panneau en miroir | 25 % | 0 | 75 % |
+| Décor bois à fil vertical | 0 | 0 | 100 % |
+
+Il ne se trompe pas, il se tait : la largeur décide alors, comme aujourd'hui. **Le miroir n'est pas fiable** : un lit devant en fait inventer un, une fois sur deux. Une vraie photo fera moins bien. Avant de brancher : cinq vraies façades, et la lecture dans le module natif (JavaScript ne sait pas ouvrir une photo).
+
 ## Les trois suivants
-1. Porte vitrée à deux vantaux, et la verrière d'atelier.
-2. Placard à portes battantes, à la place des panneaux.
+1. Placard à portes battantes, à la place des panneaux.
+2. Verrière d'atelier, la cloison vitrée entre cuisine et séjour.
 3. Fenêtre à trois vantaux.
