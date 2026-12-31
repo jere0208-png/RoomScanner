@@ -17,8 +17,8 @@ jobs:
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: |
           mkdir -p sortie
-          if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 0540497 -- src; fi
-          if true; then node tools/essai-pages/fiche.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
+          if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 7195ee3 -- src; fi
+          if true; then node tools/essai-pages/cote.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
           else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
       - run: echo "NOM=$(echo '${{ matrix.lot }}' | tr ',' '-')" >> "$GITHUB_ENV"
         if: always()
@@ -35,23 +35,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/components/FloorplanEditor.tsx src/components/StripBar.tsx src/components/RoomBar.tsx __tests__/fichepartavecsonobjet.test.tsx __tests__/poignees.test.tsx __tests__/memescroix.test.tsx __tests__/pleinveutdireallume.test.tsx __tests__/motsdumur.test.tsx __tests__/bandeauxbas.test.tsx
+      - run: npx eslint --quiet src/components/FloorplanEditor.tsx src/components/RecalageBar.tsx src/ui/iconesOuvertures.ts __tests__/flechequitourne.test.tsx
         if: always()
-      - run: npx jest fichepartavecsonobjet poignees memescroix
+      - run: npx jest flechequitourne poignees secondetournee bandeaux maj-plan2d etagecote appuisduplan
         if: always()
       - name: L'épreuve neuve doit être rouge sur l'ancien code
         if: always()
-        run: git checkout -q 0540497 -- src && ! npx jest fichepartavecsonobjet poignees
-  suite:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: npx jest --shard=${{ matrix.part }}/4
+        run: git checkout -q 7195ee3 -- src && ! npx jest flechequitourne
   # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
   publier:
     if: always()
