@@ -83,7 +83,8 @@ import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '.
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
-import { calerDansLaNiche, sAdosse } from '../geometry/niche';
+import { calerDansLaNiche } from '../geometry/niche';
+import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
@@ -188,7 +189,7 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
-import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
+import { familleDeLaPiece, familleDuMeuble, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -2802,6 +2803,24 @@ export function ResultScreen() {
     à autre chose, et la nouvelle décide.
   */
   const derniereFamille = useRef<{ nom: string; pieces: (string | null | undefined)[] } | null>(null);
+  /**
+   * LE DERNIER MEUBLE POSÉ, le temps de la même séance : on continue souvent de
+   * meubler sa pièce. Le meuble et non la pièce : glissé ailleurs, il y emmène
+   * la suite ; repris par « Annuler », il ne dit plus rien.
+   */
+  const dernierMeuble = useRef<string | null>(null);
+  /*
+    LE PLAN À L'ÉCRAN, mesuré quand le catalogue s'ouvre : la réponse arrive une
+    image plus tard, et un appui sur un meuble n'attend pas. Rien ne bouge
+    dessous tant qu'il est ouvert.
+  */
+  const cadreVu = useRef<CadreEcran | null>(null);
+  useEffect(() => {
+    if (!catalogue) return;
+    viseurPlan.current?.mesurer((c) => {
+      cadreVu.current = c;
+    });
+  }, [catalogue]);
 
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
@@ -2815,6 +2834,7 @@ export function ResultScreen() {
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
+    dernierMeuble.current = id;
     if (famille) {
       const chezLui = useScanStore.getState().objects.find((o) => o.id === id)?.roomId;
       derniereFamille.current = { nom: famille, pieces: [chezLui, targetRoomId] };
@@ -2952,13 +2972,25 @@ export function ResultScreen() {
   };
 
   /**
-   * Choisit la pièce avant de poser.
-   *
-   * Deux garde-fous, parce qu'un meuble posé au petit bonheur est un meuble
-   * qu'il faut ensuite rattraper au doigt : on refuse ce qui ne RENTRE pas
-   * (un lit de 2 m dans un dégagement de 1,20 ne se place pas, il se
-   * coince), et quand le scan compte plusieurs pièces on demande laquelle
-   * plutôt que de parier sur la plus grande.
+   * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
+   * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
+   * croirait que le choix n'a pas été entendu.
+   */
+  const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite} : ` : ''}« ${item.label} » est dans ${piece}.`;
+    astuce(texte, {
+      icone: 'meubles',
+      // Avec les retours en arrière : « Annulé : … » le remplace.
+      famille: 'historique',
+      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
+    annoncer(`${texte} Annuler disponible.`);
+  };
+
+  /**
+   * Pose le meuble dans la pièce qui lui va (voir `pieceDuMeuble`), sans
+   * demander laquelle. On refuse ce qui ne RENTRE nulle part : un lit de 2 m
+   * dans un dégagement de 1,20 ne se place pas, il se coince.
    */
   const placeObject = (item: CatalogItem) => {
     const salles = parts.filter((p) => p.surface);
@@ -2992,53 +3024,34 @@ export function ResultScreen() {
       return;
     }
 
-    if (possibles.length > 1) {
-      setCatalogue(false);
-      /*
-        Une pièce tapée « Sur mesure » n'a pas encore de nom : jamais un
-        bouton vide (revue « Théo »). Son rang se compte parmi TOUTES les
-        pièces, comme dans « Décorer » : compté parmi les possibles, la
-        troisième du plan devenait « Pièce 2 » ici seulement.
-      */
-      const nomDe = (p: RoomPart) => {
-        const i = rooms.findIndex((r) => r.id === p.roomId);
-        return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
-      };
-      /*
-        LES ABSENTES SE NOMMENT — la liste taisait les pièces trop petites :
-        on y cherchait le WC, et l'on croyait le relevé incomplet. Trois
-        noms, puis un compte : c'est un sous-titre, pas une seconde liste.
-      */
-      const exclues = salles.filter((p) => !possibles.includes(p)).map(nomDe);
-      const enPlus = exclues.length - 3;
-      const tropPetit =
-        exclues.length > 0
-          ? ` Trop petit\u00A0: ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
-          : '';
-      // La pièce du meuble d'abord : le réfrigérateur en cuisine, ouverte ou non.
-      const famille = familleDuMeuble({ modele: item.key, category: item.category });
-      const laSienne = (p: RoomPart) =>
-        famille !== null &&
-        (familleDeLaPiece(nomDe(p)) === famille || (famille === 'Cuisine' && /cuisine/i.test(nomDe(p))));
-      setMenu({
-        // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
-        // Les guillemets tiennent au nom : en gros texte, « « » finissait une ligne.
-        title: `Où poser «\u00a0${item.label}\u00a0»\u00a0?`,
-        // Sans « il » : « Commode » est au féminin, et le nom peut être le vôtre.
-        subtitle: `Se pose ${
-          sAdosse(item.key) || seFixeAuMur(item.key) ? 'contre un mur' : 'au centre de la pièce'
-        }.${tropPetit}`,
-        actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
-          label: nomDe(p),
-          hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
-          icon: 'piece' as const,
-          onPress: () => poserDans(item, p),
-        })),
-      });
+    /*
+      Une pièce tapée « Sur mesure » n'a pas encore de nom (revue « Théo »).
+      Son rang se compte parmi TOUTES les pièces, comme dans « Décorer ».
+    */
+    const nomDe = (p: RoomPart) => {
+      const i = rooms.findIndex((r) => r.id === p.roomId);
+      return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
+    };
+    const plan = viseurPlan.current?.cadrage() ?? null;
+    const cadre = cadreVu.current;
+    const choisie = targetRoomId;
+    const cible = pieceDuMeuble(
+      possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
+      {
+        famille: familleDuMeuble({ modele: item.key, category: item.category }),
+        choisie,
+        derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
+        vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
+      },
+    );
+    if (cible) {
+      poserDans(item, cible.part);
+      // Une seule pièce : il ne pouvait aller nulle part ailleurs.
+      if (salles.length > 1) direPose(item, cible.nom, salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
       return;
     }
 
-    poserDans(item, possibles[0] ?? salles[0] ?? null);
+    poserDans(item, null);
   };
 
   /*
@@ -4632,6 +4645,7 @@ export function ResultScreen() {
         setObjDims(false);
         // La séance de meublage finit ici : la suivante repart de la pièce.
         derniereFamille.current = null;
+        dernierMeuble.current = null;
         // Le plan qu'on relit est fini : plus un mur en tirets.
         fermerPiecesNeuves();
       }

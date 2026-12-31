@@ -3,9 +3,9 @@
  * contrôle « compréhension » (31/12/2026).
  *
  * « Placer le meuble » écrivait « 3 cm (chaise) » du côté où le plan montrait
- * 1,65 m ; toucher une porte rouge n'expliquait rien ; « Où poser « Commode » ?
- * Il se pose… » ; un balcon relevé gardait ses murs sans dire comment les
- * changer. Joué par l'écran du plan, sur l'appartement d'exemple.
+ * 1,65 m ; toucher une porte rouge n'expliquait rien ; un balcon relevé gardait
+ * ses murs sans dire comment les changer. Joué par l'écran du plan, sur
+ * l'appartement d'exemple.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -21,10 +21,8 @@ import { AstuceHote } from '../src/components/AstuceHote';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { RoomNameSheet } from '../src/screens/result/RoomNameSheet';
 import { ActionSheet } from '../src/components/Sheet';
-import { catalogItem } from '../src/geometry/catalogue';
 import { ecartsDuMeuble, facesDesMurs, type WallSeg } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
-import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { usePremieresFois } from '../src/store/premieresFois';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
@@ -142,14 +140,6 @@ it('« Cotes du meuble » : la hauteur se dit « Du sol »', () => {
   expect(mots()).toContain('Du sol');
   expect(mots()).not.toContain('Pose');
   expect(mots().filter((m) => /maintenir/.test(m))).toHaveLength(1);
-});
-
-it('« Où poser « Commode » ? » : la phrase s’accorde avec tous les noms', () => {
-  ouvrir();
-  act(() => t.root.findByType(FurnitureSheet).props.onPick(catalogItem('commode')!));
-  // Insécables : aucun signe ne se retrouve seul au bord d'une ligne.
-  expect(feuille().title).toBe('Où poser «\u00a0Commode\u00a0»\u00a0?');
-  expect(feuille().subtitle).toMatch(/^Se pose contre un mur\./);
 });
 
 it('un message ne commence jamais une ligne par « : » ou « ? »', () => {
