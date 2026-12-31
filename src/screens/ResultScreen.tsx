@@ -2189,6 +2189,15 @@ export function ResultScreen() {
   // permanence pour un réglage qu'on ne fait qu'une fois.
   const [objDims, setObjDims] = useState(false);
   const [quete, setQuete] = useState('');
+  /*
+    LA PIÈCE QU'ON MEUBLE, quand « Décorer » l'a déjà dite : le catalogue s'ouvre
+    sur sa famille, et le meuble s'y pose sans redemander « Où poser ? ». Le
+    temps d'un catalogue : refermé, on n'en sait plus rien.
+  */
+  const [pieceAMeubler, setPieceAMeubler] = useState<string | null>(null);
+  useEffect(() => {
+    if (!catalogue) setPieceAMeubler(null);
+  }, [catalogue]);
 
   // Le diagnostic et la pose d'un appareil passent aussi en édition sans
   // toucher au bouton : l'animation est déclenchée par l'écart entre les
@@ -3034,7 +3043,7 @@ export function ResultScreen() {
     };
     const plan = viseurPlan.current?.cadrage() ?? null;
     const cadre = cadreVu.current;
-    const choisie = targetRoomId;
+    const choisie = pieceAMeubler ?? targetRoomId;
     const cible = pieceDuMeuble(
       possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
       {
@@ -5287,10 +5296,11 @@ export function ResultScreen() {
     sur le plan : depuis la maquette, on y revient d'abord, en édition, et le
     catalogue s'ouvre une fois le plan à l'écran.
   */
-  const ajouterUnMeuble = () => {
+  const ajouterUnMeuble = (piece: string | null = null) => {
     const ouvrir = () => {
       setEditMode(true);
       seulGeste();
+      setPieceAMeubler(piece);
       setShowFurniture(true);
       setCatalogue(true);
     };
@@ -6711,7 +6721,7 @@ export function ResultScreen() {
               basculerVue();
               setDecorant(true);
             }}
-            onAjouterMeuble={ajouterUnMeuble}
+            onAjouterMeuble={() => ajouterUnMeuble()}
           />
           </View>
         ) : (
@@ -6738,7 +6748,7 @@ export function ResultScreen() {
             pieceIsolee={pieceIsolee}
             setPieceIsolee={setIsolee}
             onDecorer={() => setDecorant(true)}
-            onAjouterMeuble={ajouterUnMeuble}
+            onAjouterMeuble={() => ajouterUnMeuble()}
           />
         )}
 
@@ -9170,6 +9180,15 @@ export function ResultScreen() {
         // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
         pieceInitiale={pieceIsolee ?? selectedRoomId ?? decoree}
         onDecoree={setDecoree}
+        onMeubler={(id) => {
+          setDecorant(false);
+          // « Décorer » liste tout le logement ; le catalogue pose au niveau affiché.
+          const piece = toutesLesPieces.find((r) => r.id === id);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          // Un meuble resté choisi donnerait sa famille au catalogue, à la place de la pièce.
+          seuleSelection();
+          ouvrirApres(() => ajouterUnMeuble(id));
+        }}
       />
 
       {/* ---------- Un mur d'accent, côté pièce ---------- */}
@@ -9238,8 +9257,9 @@ export function ResultScreen() {
           const sienne = o && familleDuMeuble(o);
           if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
           const derniere = derniereFamille.current;
-          const ailleurs = !!targetRoom && !derniere?.pieces.includes(targetRoom.id);
-          return (ailleurs ? familleDeLaPiece(targetRoom.name) : null) ?? derniere?.nom ?? familleDeLaPiece(targetRoom?.name);
+          const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
+          const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
+          return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
         })()}
         onClose={() => {
           setCatalogue(false);
