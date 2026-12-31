@@ -1,0 +1,60 @@
+# ESSAI SEULEMENT, jamais fusionné : les images du lot « restes », ses épreuves sur l'ancien code, et le contrôle de design comparé.
+name: Essai restes
+on:
+  push:
+    branches: [essai/images-restes]
+concurrency: { group: essai-restes, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { reglage: ["2:light", "2:dark", "1:light", "1:dark", "1.6:light", "1.6:dark"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils && fc-match Inter
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: node tools/essai-restes/images.js sortie "${{ matrix.reglage }}" 2>&1 | tee sortie.txt
+      - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ':' '-')" >> "$GITHUB_ENV" && mkdir -p sortie && cp sortie.txt sortie/
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "images-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  temoin:
+    if: contains(github.event.head_commit.message, '[complet]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: neuf }
+      - uses: actions/checkout@v4
+        with: { path: vieux, ref: 761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd vieux && npm ci
+      - run: |
+          E="groscaracteres7 entetetirable pulsationduscan cartedelavisite choixsansobjet messagesduplan"
+          for e in $E; do cp neuf/__tests__/$e.test.tsx vieux/__tests__/; done
+          cd vieux && npx jest --verbose $E 2>&1 | grep -vE "^\s+at " | tee ../temoin.txt || true
+      - uses: actions/upload-artifact@v4
+        with: { name: temoin, path: temoin.txt, retention-days: 3 }
+  controle:
+    if: contains(github.event.head_commit.message, '[complet]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { version: [avant, apres], reglage: ["390x844 --theme light", "375x667 --theme light --gros 2", "375x667 --theme dark"] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.version == 'avant' && '495648b6747ae61bd94608fc77d88f5f6f9924d0' || github.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: node tools/essai-web/controle-design.js --sortie sortie --taille ${{ matrix.reglage }} --max 400 2>&1 | tee sortie.txt
+      - run: mkdir -p sortie && cp sortie.txt sortie/ && echo "NOM=$(echo '${{ matrix.version }}-${{ matrix.reglage }}' | tr -d ' ' | tr -c 'a-zA-Z0-9\n' '-')" >> "$GITHUB_ENV"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "controle-${{ env.NOM }}", path: sortie, retention-days: 3 }
