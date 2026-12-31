@@ -37,6 +37,7 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type ProfilDessus } from './coffreLidar';
+import { percerLesDoublages } from './doublages';
 import { AIRE_SANS_PORTE, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type Pt, type WallSeg } from './floorplan';
 
 /** Les écarts que le scan fait, et en deçà desquels on aligne (m, °). */
@@ -526,15 +527,17 @@ export function releveLogique(walls: WallSeg[], openings: WallSeg[]): { walls: W
  * étage, d'un passage de plus, soudés puis ramenés à la logique. Ils se soudent
  * aussi sans les règles des décrochés : si elles perdent une pièce ou un sol, ou
  * inventent un recoin, on s'en passe. On juge le plan FINI : redresser peut
- * encore croiser deux murs. La porte fait d'un recoin une pièce.
+ * encore croiser deux murs. La porte fait d'un recoin une pièce : celle d'un
+ * doublage le traverse, on n'en fait qu'un mur épais (`percerLesDoublages`).
  */
 export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg[]; openings: WallSeg[] } {
   const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
-  const fini = releveLogique(neuf, baies);
   const pareil = (w: WallSeg, v?: WallSeg) =>
     !!v && w.id === v.id && Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z, w.b.x - v.b.x, w.b.z - v.b.z) < 1e-4;
   // Aucun décroché : rien à départager.
-  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return fini;
+  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return releveLogique(neuf, baies);
+  const perce = percerLesDoublages(neuf, baies);
+  const fini = releveLogique(perce.walls, perce.openings);
   const sans = releveLogique(simple, baies);
   const [a, b] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
   const recoins = (pieces: typeof a) => pieces.filter((p) => p.area < AIRE_SANS_PORTE).length;

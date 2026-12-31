@@ -98,6 +98,20 @@ describe('CE QUE ROOMPLAN REND, L’APP LE GARDE', () => {
   });
 });
 
+it('une cloison qui finit dans la pièce : un trait, à sa place, sans miette au bout', () => {
+  const h = hasard(33);
+  for (let i = 0; i < 40; i++) {
+    const [b, x] = [h.entre(0.3, 1.2), h.entre(1, 2.6)];
+    expect(finir({ surfaces: mursDe(FORMES.refend([4, 3], 0, b, x), h, 0.01) })[0].surface?.exact).toBeTruthy();
+    const dedans = st().walls.filter((w) => Math.max(w.a.z, w.b.z) > 0.1 && Math.min(w.a.z, w.b.z) < b + 0.1 && Math.min(w.a.x, w.b.x) > 0.5 && Math.max(w.a.x, w.b.x) < 3.5);
+    expect(dedans).toHaveLength(1);
+    const [w] = dedans;
+    expect(Math.abs((w.a.x + w.b.x) / 2 - x - 0.05)).toBeLessThan(0.03);
+    expect(Math.abs(Math.max(w.a.z, w.b.z) - b)).toBeLessThan(0.05);
+    expect(Math.abs(w.epaisseur! - 0.1)).toBeLessThan(0.05);
+  }
+});
+
 it.each(Object.keys(FORMES) as Forme[])('« vu par la porte » ne jette aucun mur d’un décroché (%s)', (f) => {
   const h = hasard(31);
   for (let i = 0; i < 40; i++) {
