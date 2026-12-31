@@ -516,6 +516,7 @@ import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { frM2 } from '../ui/mots';
 import { Presse } from './Presse';
@@ -9099,21 +9100,7 @@ export function RotateHandle({
         hitSlop={DEBORD_DOIGT}
         style={[styles.rotHandle, { left: at.x - 17, top: at.y - 17 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path
-            d="M4.5 12 a7.5 7.5 0 1 1 3 6"
-            stroke={c.blue}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M3.2 8.2 l1.6 4.2 4.2 -1.6"
-            stroke={c.blue}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -9518,22 +9505,8 @@ function WallRotateHandle({
         accessibilityLabel="Tourner le mur"
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
-        <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path
-            d="M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3"
-            stroke={c.blue}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M19.8 3.8 v4.4 h-4.4"
-            stroke={c.blue}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+        <Svg width={19} height={19} viewBox="0 0 24 24">
+          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
