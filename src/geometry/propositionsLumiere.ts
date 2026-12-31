@@ -27,7 +27,7 @@
  * AJOUTER UNE CIRCONSTANCE : un besoin de plus dans `lesBesoins`, sa solution
  * dans `lesTaches`. Jamais un cas particulier ici.
  */
-import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, type CoucheDeLumiere, type Famille } from './eclairageCouches';
+import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, surTable, type CoucheDeLumiere, type Famille } from './eclairageCouches';
 import { eclaireLaPiece, juger, lumiereDe, premierTri, tropPres, type Critere, type Idee, type Jugement, type Lumiere } from './eclairageNote';
 import { borne, dist, enMots, lire, Maj, pointInZone, tient, type Besoin, type Lecture, type P, type PieceAEclairer, type PointPropose } from './eclairagePiece';
 import type { Pt } from './floorplan';
@@ -399,7 +399,7 @@ function habiller(l: Lecture, i: Idee, style: StyleDeLuminaire, k: number): Idee
   for (const p of i.points) {
     if (i.couches.some((c) => c.genre === 'X' && c.points.includes(p))) { neufs.set(p, p); continue; }
     const f = luminaire(l, p.role, p.voulu, style, p.kind === 'spot' ? 0 : k);
-    if (!f || (p.kind === 'dcl' && !tient(l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
+    if (!f || (p.kind === 'dcl' && !tient(i.couches.some((c) => c.besoin?.plateau && c.points.includes(p)) ? surTable(l) : l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
     // Un autre modèle est parfois plus large.
     if (i.couches.some((c) => c.famille === 'salon' && c.points.includes(p)) && aMoitieSurLeRepas(l, p.at, f.d / 2)) return null;
     neufs.set(p, { ...p, luminaire: { ...f.lum }, modele: f.m });
@@ -459,6 +459,11 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     if (!j.grave) bonnes = jugees.filter((x) => x.j.note > j.note + 1);
   }
 
+  // Au banc : une table sans lampe, à quelle étape l'a-t-elle perdue ?
+  if (journal) for (const b of l.besoins.filter(estUnPlateau)) {
+    const n = (is: Idee[]) => is.filter((i) => plateauxServis({ ...l, besoins: [b] }, i.couches)).length;
+    journal(`plateau ${b.meuble!.cx.toFixed(2)};${b.meuble!.cz.toFixed(2)} : ${n(triees.map((x) => x.idee))} composées, ${n(saines.map((x) => x.idee))} claires, ${n(finales.map((x) => x.idee))} finales, ${n(bonnes.map((x) => x.idee))} bonnes`);
+  }
   const pris = new Set<string>();
   const usages = new Map<string, number>();
   const posees: P[][] = [];

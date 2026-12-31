@@ -440,8 +440,9 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
   }
   // ---- la pièce couverte, quelle que soit sa forme.
   // … seulement si elle ne se met pas en rangs : à côté de vrais rangs, des spots semés font désordre.
+  // Une grande pièce sans équerre n'a que ses ronds, six spots au plus : trop peu pour elle.
   const enRangs = out.filter((c) => c.famille !== 'angles' && c.famille !== 'paires').length;
-  if (enRangs === 0 || (tordue(l) && enRangs < 2)) for (const k of [0.72, 0.95]) {
+  if (enRangs === 0 || (tordue(l) && enRangs < 2) || (l.biais && l.aire > 30)) for (const k of [0.72, 0.95]) {
     const pts = couvrir(l, 'spot', max * k, 0.1, 24);
     const points = pts && spots(l, pts.map((p) => [p]), 'general');
     if (points) out.push({ cle: `S:suit:${points.length}`, genre: 'S', famille: points.length > 1 ? 'trame' : 'ligne', points, soin: l.biais ? 0.85 : 0.7, nom: points.length > 1 ? `${enMots(points.length)} spots répartis` : 'un spot au centre', phrase: points.length > 1 ? 'ils suivent la forme de la pièce' : 'à la meilleure place libre' });
@@ -653,11 +654,19 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
 
 // -------------------------------------------------------------- T : les tâches
 
+/**
+ * AU-DESSUS D'UNE TABLE, on ne passe pas : la lampe suit la table. Une table
+ * haute contre le mur a son milieu à trente centimètres de lui ; il suffit que
+ * la lampe ne le touche pas.
+ */
+export const surTable = (l: Lecture): Lecture => (l.serre ? l : { ...l, serre: true });
+
 /** AU-DESSUS D'UN PLATEAU : une, deux, trois suspensions, ou une barre. */
-function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheDeLumiere | null {
+function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre', reduite = 1): CoucheDeLumiere | null {
   const p: Plateau = b.plateau!;
   const ilot = b.quoi === 'ilot';
-  const dessus = ilot || p.m.haut > 0.95 ? R.AU_DESSUS_ILOT : R.AU_DESSUS_TABLE;
+  // Sous un plafond de deux mètres, la lampe n'a plus la place de son fil : elle descend de quelques centimètres de plus.
+  const dessus = borne(l.H - p.m.haut - 0.45, 0.55, ilot || p.m.haut > 0.95 ? R.AU_DESSUS_ILOT : R.AU_DESSUS_TABLE);
   const descente = l.H - p.m.haut - dessus;
   if (descente < 0.35) return null;
   const angle = Math.atan2(p.u.z, p.u.x);
@@ -668,16 +677,19 @@ function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheD
     if (p.rond || p.L < 1.3) return null;
     const voulu = { taille: p.L * R.BARRE_TABLE, descente, angle };
     const f = luminaire(l, 'barre', voulu);
-    if (!f || f.d > p.L - 0.3 || !tient(l, p.c, 'suspension', 0.2, true) || aMoitieSurLeRepas(l, p.c, 0.1, b)) return null;
+    if (!f || f.d > p.L - 0.3 || !tient(surTable(l), p.c, 'suspension', 0.2, true) || aMoitieSurLeRepas(l, p.c, 0.1, b)) return null;
     return { ...base, cle: `${ici}:barre`, points: [point('dcl', p.c, f, 'tache', 'barre', voulu)], nom: `barre lumineuse sur ${ou}` };
   }
   // Une seule au milieu d'une table de 2,20 m laisse ses bouts dans l'ombre.
   if (quoi === 1 && !p.rond && p.L > 2.05) return null;
   if (quoi > 1 && (p.rond || p.L < (quoi === 2 ? 1.35 : 1.85))) return null;
-  const voulu = { taille: p.W * (quoi === 1 ? R.DIAMETRE_TABLE + 0.06 : quoi === 2 ? 0.36 : 0.26), descente };
-  const role = quoi === 1 ? 'table' : 'petite';
+  // Trop large pour la place : la même, plus petite. Une petite lampe vaut mieux qu'une table dans l'ombre.
+  if (quoi === 1 && reduite < 1 && p.W * reduite * (R.DIAMETRE_TABLE + 0.06) < 0.15) return null;
+  const voulu = { taille: p.W * (quoi === 1 ? reduite * (R.DIAMETRE_TABLE + 0.06) : quoi === 2 ? 0.36 : 0.26), descente };
+  const role = quoi === 1 && reduite > 0.5 ? 'table' : 'petite';
   const f = luminaire(l, role, voulu);
-  if (!f || f.d > p.W * 0.75) return null;
+  const plusPetite = () => (quoi === 1 && reduite > 0.5 ? surLePlateau(l, b, 1, reduite > 0.8 ? 0.7 : 0.45) : null);
+  if (!f || f.d > p.W * 0.75) return plusPetite();
   const pas = quoi === 1 ? 0 : borne((p.L - 2 * R.BOUT_DE_TABLE - f.d * 0.5) / (quoi - 1), R.ENTRE_SUSPENSIONS.min, R.ENTRE_SUSPENSIONS.max);
   if (quoi > 1 && (pas < f.d + 0.12 || ((quoi - 1) * pas + f.d) / 2 > p.L / 2 - 0.08)) return null;
   rang += 1;
@@ -686,7 +698,7 @@ function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheD
     return { ...point('dcl', { x: p.c.x + p.u.x * t, z: p.c.z + p.u.z * t }, f, 'tache', role, voulu), ...(quoi > 1 ? { rang } : {}) };
   });
   // La table n'arrête pas une porte, mais le mur, l'armoire et le détecteur comptent.
-  if (!points.every((q) => tient(l, q.at, 'plafonnier', f.d) && !aMoitieSurLeRepas(l, q.at, f.d / 2, b))) return null;
+  if (!points.every((q) => tient(surTable(l), q.at, 'plafonnier', f.d) && !aMoitieSurLeRepas(l, q.at, f.d / 2, b))) return plusPetite();
   return { ...base, cle: `${ici}:${quoi}`, points, nom: quoi === 1 ? `suspension sur ${ou}` : `${enMots(quoi)} suspensions sur ${ou}` };
 }
 
