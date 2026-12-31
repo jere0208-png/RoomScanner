@@ -7,7 +7,7 @@
  * « Normes auto » : l'interrupteur de la pièce, ou celui qu'on pose à l'entrée.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { interrupteurDeLaPiece, sansPlaceALEntree } from './auto';
+import { interrupteurDeLaPiece, sansPlaceALEntree, separerLesCommandes } from './auto';
 import { estLuminaire, type CeilingFixture } from './ceiling';
 import { COMMANDES_MURALES, facePoint, faceX, wallFace, type Fixture } from './electrical';
 import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprint, type Pt, type RoomPart, type WallSeg } from './floorplan';
@@ -16,7 +16,7 @@ import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse }
 import { battantsDesPortes } from './passage';
 import { luminaireDe, modeleDe, type PointDeLumiere, type StyleDeLuminaire } from './luminaires';
 import { contexteDuPoint } from './lumieres';
-import { PREFIXE } from './origineDesLampes';
+import { PREFIXE, SECONDE } from './origineDesLampes';
 import { proposerEclairage, type PieceAEclairer, type PointPropose, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
 
@@ -29,6 +29,8 @@ export interface PlanAEclairer {
   fixtures: Fixture[];
   ceiling: CeilingFixture[];
   trame: number;
+  /** Le mode Électricité est allumé. Sans lui on choisit des lampes, et les commandes de la pièce n'y gagnent aucun mécanisme. */
+  electricite?: boolean;
 }
 
 /** Ce que cette page a posé porte ce préfixe : une autre proposition le remplace. */
@@ -271,7 +273,36 @@ export function poseDeLaProposition(
       liens = [f.id];
     }
   }
-  const commands = liens.length ? { commands: liens } : {};
+  /*
+    CHAQUE GROUPE DE LAMPES S'ALLUME À PART : la lumière de la pièce d'un côté,
+    le reste de l'autre. Sur un double allumage, chacun a sa touche ; avec des
+    va-et-vient, chacun a les siens, sous la même plaque.
+  */
+  const premiere = p.points.some((q) => q.couche === 'general') ? 'general' : p.points[0]?.couche;
+  const second = (q: PointPropose) => q.couche !== premiere;
+  let duSecond = liens.filter((c) => c.startsWith(SECONDE));
+  if (duSecond.length > 0) {
+    liens = liens.filter((c) => !duSecond.includes(c));
+    if (!deuxCouches && !p.complete) {
+      // Un seul groupe maintenant : les seconds mécanismes n'allumeraient plus rien.
+      retirer.push(...duSecond, ...liens);
+      const seules = (f: Fixture) => plan.fixtures.filter((x) => x.group === f.group && !duSecond.includes(x.id)).length < 2;
+      fixtures.push(...commandes.filter((f) => liens.includes(f.id)).map((f) => (seules(f) ? { ...f, group: undefined } : f)));
+      duSecond = [];
+    }
+  } else if (plan.electricite && deuxCouches && !p.complete && fixtures.length === 0 && liens.length === commandes.length && commandes.every((f) => liens.includes(f.id))) {
+    const deux = separerLesCommandes({ ...plan, rooms: outlines, placement: place }, roomId, part?.labelAt ?? { x: 0, z: 0 }, commandes, (k) => (k === SECONDE ? id('bis') : id(k)));
+    if (deux) {
+      retirer.push(...deux.changes.map((f) => f.id));
+      fixtures.push(...deux.changes, ...deux.secondes);
+      duSecond = deux.secondes.map((f) => f.id);
+    }
+  }
+  const doubleAllumage = liens.length === 1 && [...fixtures, ...commandes].find((f) => f.id === liens[0])?.kind === 'inter2';
+  const allumage = (q: PointPropose) => ({
+    ...(liens.length ? { commands: duSecond.length && second(q) ? duSecond : liens } : {}),
+    ...(doubleAllumage && second(q) ? { touche: 2 as const } : {}),
+  });
   const rangs = new Map<number, string>();
   const row = (r: number | undefined) => {
     if (r === undefined) return {};
@@ -306,7 +337,7 @@ export function poseDeLaProposition(
         height: q.mur.hauteur,
         side: q.mur.nx * n.x + q.mur.nz * n.z >= 0 ? 1 : -1,
         luminaire: q.luminaire,
-        ...commands,
+        ...allumage(q),
       });
       continue;
     }
@@ -319,7 +350,7 @@ export function poseDeLaProposition(
       ...row(q.rang),
       ...(q.axe ? { axe: q.axe } : {}),
       ...(q.trace ? { trace: q.trace, ferme: q.ferme, retrait: q.retrait } : {}),
-      ...commands,
+      ...allumage(q),
     });
   }
   return { retirer, ceiling, fixtures, ...(dehors ? { sansInterrupteur: [roomId] } : {}) };

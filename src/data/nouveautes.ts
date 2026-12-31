@@ -31,16 +31,16 @@ export const NOUVEAUTES: Message[] = [
   {
     id: 'version-2026-10',
     date: Date.UTC(2026, 9, 10, 9),
-    titre: 'Nouveau : un accueil, un exemple et des cotes au millimètre',
+    titre: 'Nouveau : un accueil, un exemple et des mesures au millimètre',
     genre: 'nouveaute',
     resume: 'Vos plans d’un coup d’œil, vos murs au mètre ruban.',
     texte:
       'L’accueil a été refait : vos derniers plans sont visibles d’un coup d’œil, et un ' +
       'appartement d’exemple se visite en 3D sans rien scanner.\n\n' +
       'Les murs, les cloisons, les portes, les fenêtres et les meubles se placent ' +
-      'maintenant aux cotes de votre mètre ruban, d’une face à l’autre — l’épaisseur ' +
+      'maintenant aux mesures de votre mètre ruban, d’une face à l’autre — l’épaisseur ' +
       'de chaque mur est prise en compte.\n\n' +
-      'Les étages se recalent au centimètre et au demi-degré, et les spots se cotent ' +
+      'Les étages se recalent au centimètre et au demi-degré, et les spots se mesurent ' +
       'depuis le mur le plus proche.',
   },
 ];

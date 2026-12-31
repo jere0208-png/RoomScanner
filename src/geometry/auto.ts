@@ -26,6 +26,7 @@
 import { pointInPolygon } from './appearance';
 import {
   COMMANDES_MURALES,
+  ENTRAXE,
   FIXTURES,
   USAGES,
   facePoint,
@@ -46,7 +47,7 @@ import { CEILINGS, estLuminaire } from './ceiling';
 import { centreDe, derriereUnePorte, dessusDe, devantLeMur, empriseAuMur, lireLeMur, surLeMur, type MeublePose } from './faitsDePiece';
 import { equiperLaPiece, interrupteurDuLit, type PieceAEquiper } from './placementElec';
 import { placeDuFrigo, placeDuLaveLinge, placeDuTableau } from './pansDegages';
-import { PREFIXE } from './origineDesLampes';
+import { PREFIXE, SECONDE } from './origineDesLampes';
 import { ACCES_ELOIGNES, RECUL_VOLET } from './reperesPlacement';
 import {
   constatsDePose,
@@ -82,6 +83,16 @@ const HAUTEUR_VOISINE = 0.5;
 export interface LienAuto {
   ceilingId: string;
   commandeId: string;
+  /** La commande qu'elle quitte : son groupe de lampes a maintenant la sienne. */
+  aLaPlaceDe?: string;
+}
+
+/** Les liens d'un point, une fois la pose faite ; rien quand elle ne le touche pas. */
+export function liensApres(x: { id: string; commands?: string[] }, liens: LienAuto[]): { commands?: string[] } {
+  const siens = liens.filter((l) => l.ceilingId === x.id);
+  if (siens.length === 0) return {};
+  const quittees = siens.map((l) => l.aLaPlaceDe);
+  return { commands: [...new Set([...(x.commands ?? []).filter((c) => !quittees.includes(c)), ...siens.map((l) => l.commandeId)])] };
 }
 
 export interface PoseAuto {
@@ -89,8 +100,8 @@ export interface PoseAuto {
   ceiling: CeilingFixture[];
   /** Les points lumineux déjà au plan qu'on relie à l'interrupteur posé. */
   liens: LienAuto[];
-  /** Les interrupteurs déjà au plan qui deviennent des va-et-vient : on vient de leur en poser un second. */
-  enVaEtVient: string[];
+  /** Les interrupteurs déjà au plan, tels qu'ils deviennent : on vient de leur poser un va-et-vient. */
+  changes: Fixture[];
   /** Ce qu'on a posé, pièce par pièce, en clair. */
   rapport: string[];
   /** Rien à faire : tout était déjà conforme. */
@@ -346,6 +357,45 @@ const sousUnMeuble = (objets: MeubleAuSol[], p: Pt): boolean =>
 const placesDeCommande =
   (murs: WallSeg[], openings: WallSeg[], objets: Parameters<typeof placesLibres>[2], fixtures: Fixture[], interieur: Pt, sol: number) => (bord: number) =>
     placesLibres(murs, openings, objets.filter((o) => o.category !== 'voiture'), fixtures, interieur, H_INTER, sol, ECART, bord);
+
+type Place = Pick<Fixture, 'wallId' | 'along' | 'height' | 'side'>;
+/**
+ * LA PLACE D'UN SECOND MÉCANISME à côté de chacune de ces commandes, sous la
+ * même plaque. Il en faut à toutes : un va-et-vient a deux bouts. `null` sinon.
+ */
+function secondesCommandes(
+  commandes: Place[],
+  ici: {
+    murs: WallSeg[];
+    openings: WallSeg[];
+    objets: Parameters<typeof placesLibres>[2];
+    fixtures: Fixture[];
+    interieur: Pt;
+    sol: number;
+    permis: (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) => boolean;
+  },
+): Place[] | null {
+  const out = commandes.flatMap((c): Place[] => {
+    const mur = placesLibres(ici.murs.filter((w) => w.id === c.wallId), ici.openings, ici.objets.filter((o) => o.category !== 'voiture'), [], ici.interieur, c.height, ici.sol, ECART, 0.1)[0];
+    if (!mur || mur.side !== c.side) return [];
+    const along = [c.along + ENTRAXE, c.along - ENTRAXE].find(
+      (t) =>
+        mur.libres.some(([x0, x1]) => t >= x0 - 1e-6 && t <= x1 + 1e-6) &&
+        ici.permis('va', mur.wall, t, mur.side, c.height) &&
+        !ici.fixtures.some((f) => f.wallId === c.wallId && f.side === c.side && Math.abs(f.along - t) < ENTRAXE - 0.001 && Math.abs(f.height - c.height) < ENTRAXE),
+    );
+    return along === undefined ? [] : [{ wallId: c.wallId, along, height: c.height, side: c.side }];
+  });
+  return out.length === commandes.length ? out : null;
+}
+
+/** Met chaque second mécanisme sous la plaque du premier, et les rend. */
+function plaquesDoubles(commandes: Fixture[], voisines: Place[], id: (prefixe: string) => string): Fixture[] {
+  return commandes.map((c, i) => {
+    c.group ??= id('pl');
+    return { id: id(SECONDE), kind: 'va', ...voisines[i], group: c.group };
+  });
+}
 
 /**
  * LES COMMANDES D'UNE PIÈCE QUI N'EN A PAS : à l'entrée, côté poignée ; et à
@@ -618,6 +668,47 @@ export function interrupteurDeLaPiece(
 }
 
 /**
+ * DEUX GROUPES DE LAMPES DANS UNE PIÈCE DÉJÀ ÉQUIPÉE par « Normes auto » : les
+ * commandes telles qu'il les aurait posées après coup. Un interrupteur devient
+ * double ; un va-et-vient reçoit son jumeau à chaque accès. `null` dès qu'une
+ * commande a été posée ou déplacée à la main : on n'y touche pas.
+ */
+export function separerLesCommandes(
+  plan: { walls: WallSeg[]; openings: WallSeg[]; rooms: RoomInput[]; objects: (MeublePose & { roomId?: string })[]; fixtures: Fixture[]; placement: Map<string, string | null> },
+  roomId: string,
+  interieur: Pt,
+  commandes: Fixture[],
+  id: (prefixe: string) => string,
+): { changes: Fixture[]; secondes: Fixture[] } | null {
+  const aLaMain = (f: Fixture) => f.id.startsWith('el-');
+  const attendu = commandes.length === 1 ? /^inter2?$/ : /^va$/;
+  if (commandes.length === 0 || commandes.some((c) => aLaMain(c) || !attendu.test(c.kind))) return null;
+  // La même règle, sur la pièce telle qu'elle était avant : une commande en place est restée où l'app l'a mise.
+  const rooms = plan.rooms.map((r) => ({ ...r, interieur }));
+  const regle = poserAuxNormes({ ...plan, rooms, fixtures: plan.fixtures.filter(aLaMain), ceiling: [], id, seulement: roomId }).fixtures;
+  const enPlace = (c: Fixture) =>
+    regle.some((f) => /^(inter|va)$/.test(f.kind) && f.wallId === c.wallId && f.side === c.side && Math.abs(f.along - c.along) < 0.01 && Math.abs(f.height - c.height) < 0.01);
+  if (!commandes.every(enPlace)) return null;
+  if (commandes.length === 1) return { changes: [{ ...commandes[0], kind: 'inter2' }], secondes: [] };
+  const room = plan.rooms.find((r) => r.id === roomId)!;
+  const objets = meublesDeLaPiece(plan.objects, room, plan.rooms);
+  const sol = solDesMurs(plan.walls);
+  const zones = wetZones(objets, sol);
+  const voisines = secondesCommandes(commandes, {
+    murs: plan.walls.filter((w) => room.wallIds.includes(w.id)),
+    openings: plan.openings,
+    objets,
+    fixtures: plan.fixtures,
+    interieur,
+    sol,
+    permis: (kind, wall, along, side, height) => !interditParLEau(kind, { wall, along, side }, height, zones),
+  });
+  if (!voisines) return null;
+  const changes = commandes.map((c) => ({ ...c }));
+  return { changes, secondes: plaquesDoubles(changes, voisines, id) };
+}
+
+/**
  * AUCUNE PLACE À L'ENTRÉE : l'interrupteur se pose dehors, à côté de la porte.
  * `interrupteurDeLaPiece` ne rend alors rien, et celui qui l'appelle doit le
  * dire, comme « Normes auto ». À demander pour une pièce encore sans commande.
@@ -730,11 +821,13 @@ export function poserAuxNormes(input: {
   placement: Map<string, string | null>;
   /** Fabrique un identifiant : le store a le sien. */
   id: (prefixe: string) => string;
+  /** Cette pièce seulement. */
+  seulement?: string;
 }): PoseAuto {
   const fixtures: Fixture[] = [];
   const ceiling: CeilingFixture[] = [];
   const liens: LienAuto[] = [];
-  const enVaEtVient: string[] = [];
+  const changes: Fixture[] = [];
   const rapport: string[] = [];
   const pour = new Map<string, string>();
   const sol = solDesMurs(input.walls);
@@ -743,6 +836,7 @@ export function poserAuxNormes(input: {
   const studio = nombreDePrincipales(input.rooms) === 1 && input.rooms.some((r) => roomUse(r.name, r.kind) === 'cuisine');
 
   for (const room of input.rooms) {
+    if (input.seulement && room.id !== input.seulement) continue;
     const use = roomUse(room.name, room.kind);
     const dedans = input.fixtures.filter(
       (f) => input.placement.get(f.id) === room.id,
@@ -972,13 +1066,27 @@ export function poserAuxNormes(input: {
       const auLit = entrees.length === 1 && entrees.acces !== 0 ? interrupteurDuLit(piece) : null;
       const lesCommandes = auLit ? [...entrees, auLit] : entrees;
       const kind: FixtureKind = lesCommandes.length > 1 ? 'va' : 'inter';
-      for (const c of aCompleter ? lesCommandes.slice(1) : lesCommandes) {
+      /*
+        UN DOUBLE ALLUMAGE TIENT DEUX GROUPES DE LAMPES SÉPARÉS : un seul
+        va-et-vient les allumerait ensemble. Il en faut un par groupe, deux
+        mécanismes sous la même plaque à chaque accès ; sans la place, ou sans
+        savoir quelle touche allume quoi, le double reste tel quel, et on le dit.
+      */
+      const siennes = aCompleter ? [...input.ceiling, ...input.fixtures].filter((x) => x.commands?.includes(aCompleter.id)) : [];
+      const double = aCompleter?.kind === 'inter2' && lesCommandes.length > 1;
+      const voisines =
+        double && siennes.some((x) => x.touche === 2) && siennes.some((x) => x.touche !== 2)
+          ? secondesCommandes([aCompleter, ...lesCommandes.slice(1)], { murs, openings: input.openings, objets: meubles, fixtures: dedans, interieur: room.interieur, sol, permis })
+          : null;
+      const garde = double && !voisines;
+      for (const c of garde ? [] : aCompleter ? lesCommandes.slice(1) : lesCommandes) {
         fixtures.push({ id: input.id(kind), kind, wallId: c.wallId, along: c.along, height: c.height, side: c.side });
       }
+      const ou = auLit ? 'à l’entrée et au lit' : (entrees.acces ?? 2) > 2 ? 'à l’entrée et à l’accès le plus éloigné' : 'aux deux accès';
       if (aCompleter && lesCommandes.length === 1) {
         // Elle suffit : rien à ajouter, rien à dire.
-      } else if (auLit) pose.push('va-et-vient à l’entrée et au lit');
-      else if (entrees.length > 1) pose.push((entrees.acces ?? 2) > 2 ? 'va-et-vient à l’entrée et à l’accès le plus éloigné' : 'va-et-vient aux deux accès');
+      } else if (garde) pose.push(`double allumage gardé, il sépare deux groupes de lampes : va-et-vient ${auLit ? 'au lit' : 'au second accès'} à poser à la main`);
+      else if (lesCommandes.length > 1) pose.push(`va-et-vient ${ou}${voisines ? ', un par groupe de lampes' : ''}`);
       else if (entrees.length === 1) pose.push(entrees.acces === 0 ? '1 interrupteur' : 'interrupteur à l’entrée');
       else pose.push('interrupteur à poser à l’extérieur de la pièce : aucune place permise dedans');
       /*
@@ -994,9 +1102,17 @@ export function poserAuxNormes(input: {
         liens.push(...attendent.flatMap((c) => [...(aCompleter ? [aCompleter] : []), ...neuves].map((f) => ({ ceilingId: c.id, commandeId: f.id }))));
         if (aCompleter) {
           // Un va-et-vient et un simple ne marchent pas ensemble ; et les deux allument les mêmes lampes.
-          enVaEtVient.push(aCompleter.id);
-          const siennes = [...input.ceiling, ...input.fixtures].filter((x) => x.commands?.includes(aCompleter.id));
-          liens.push(...siennes.flatMap((x) => neuves.map((f) => ({ ceilingId: x.id, commandeId: f.id }))));
+          const devenue: Fixture = { ...aCompleter, kind: 'va' };
+          changes.push(devenue);
+          const secondes = voisines ? plaquesDoubles([devenue, ...neuves], voisines, input.id) : [];
+          fixtures.push(...secondes);
+          liens.push(
+            ...siennes.flatMap((x): LienAuto[] =>
+              secondes.length > 0 && x.touche === 2
+                ? secondes.map((f) => ({ ceilingId: x.id, commandeId: f.id, aLaPlaceDe: aCompleter.id }))
+                : neuves.map((f) => ({ ceilingId: x.id, commandeId: f.id })),
+            ),
+          );
         }
         const n = attendent.length;
         if (n > 0) pose.push(`${n} point${n > 1 ? 's' : ''} lumineux relié${n > 1 ? 's' : ''} à l’interrupteur`);
@@ -1016,7 +1132,8 @@ export function poserAuxNormes(input: {
       */
       const commandesIci = [
         ...dedans.filter((f) => COMMANDES_MURALES.includes(f.kind)),
-        ...fixtures.slice(avantInter).filter((f) => COMMANDES_MURALES.includes(f.kind)),
+        // Le second groupe de lampes garde ses commandes pour lui.
+        ...fixtures.slice(avantInter).filter((f) => COMMANDES_MURALES.includes(f.kind) && !f.id.startsWith(SECONDE)),
       ];
       ceiling.push({
         id: input.id('dcl'),
@@ -1038,7 +1155,7 @@ export function poserAuxNormes(input: {
     fixtures,
     ceiling,
     liens,
-    enVaEtVient,
+    changes,
     rapport,
     pour,
     conforme: fixtures.length === 0 && ceiling.length === 0 && liens.length === 0,

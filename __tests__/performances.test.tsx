@@ -262,7 +262,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     const texture = natif('RoomScanTexture.swift');
     expect(texture).toContain('withUnsafeTemporaryAllocation(of: SIMD3<Float>.self, capacity: 9)');
     // Le sol garde son lot en place (un seul accès), renouvelé comme celui des murs.
-    expect(texture).toContain('Self.garder(c, dans: &floorTiles[key, default: []])');
+    expect(texture).toContain('Self.garder(SIMD3<Float>(c.x, c.y, c.z), dans: &floorTiles[key, default: []])');
     const mur = natif('RoomScanPhotoMur.swift');
     expect(mur).toContain('.priorityRequestLow: true');
     expect(natif('RoomScanCopie.swift')).toContain('contexte.jpegRepresentation(');

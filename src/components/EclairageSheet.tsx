@@ -125,7 +125,10 @@ export function EclairageSheet({
     « seront remplacées », à une perte ; « mon plan », à un devis. Le bouton dit ce qu'on fait, toujours pareil ; la
     phrase dit ce qui s'en va, et qu'on peut revenir. (Une lampe recentrée revient : elle ne s'en va pas.)
   */
-  const partent = entiere && pose ? entiere.retirer.length - (prise?.deplace ? pose.retirer.length : 0) : 0;
+  // Une commande refaite (double allumage, va-et-vient) part et revient aussi : ce n'est pas une lampe.
+  const lampesDuPlan = useMemo(() => new Set([...plan.ceiling, ...plan.fixtures.filter((f) => f.kind === 'applique')].map((x) => x.id)), [plan]);
+  const combien = (p: PoseDEclairage | null) => (p ? p.retirer.filter((x) => lampesDuPlan.has(x)).length : 0);
+  const partent = combien(entiere) - (prise?.deplace ? combien(pose) : 0);
   const neuvesPosees = entiere ? entiere.ceiling.length + entiere.fixtures.filter((f) => f.kind === 'applique').length : 0;
   const remplace = partent ? `${neuvesPosees > 1 ? 'Elles prennent' : 'Elle prend'} la place de ${partent > 1 ? `vos ${partent} lampes` : 'votre lampe'}. Vous pourrez annuler.` : null;
   const modeElec = useModeElec();

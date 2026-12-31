@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Circle } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { CeilingLayer } from '../src/components/CeilingLayer';
@@ -32,6 +32,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 import { useAstuce } from '../src/ui/astuce';
+import { installer } from '../tools/placement-elec/installer';
 import { planDuBanc } from '../tools/eclairage/logements';
 import { aLEcran } from '../tools/epreuves/feuille';
 
@@ -101,6 +102,8 @@ describe('la tuile « Lampes »', () => {
     expect(electricite()).not.toEqual(avant);
     // « Vous pourrez annuler » : le mot est écrit, pas seulement une flèche.
     expect(mots(decor())).toMatch(/\bAnnuler\b/);
+    // Et le bouton s'élargit pour lui : resté rond, le mot passait sous « Partager ».
+    expect(StyleSheet.flatten(decor().findAll((n) => n.props.accessibilityLabel === 'Annuler le dernier changement' && !!n.props.style)[0].props.style).width).toBe('auto');
     toucher(decor(), /^Annuler/);
     expect(electricite()).toEqual(avant);
   });
@@ -116,6 +119,32 @@ describe('la tuile « Lampes »', () => {
     expect([mot.texte, mot.action?.label]).toEqual(['Éclairage posé.', 'Annuler']);
     act(() => mot.action!.faire());
     expect(electricite()).toEqual(avant);
+  });
+
+  it('en mode Électricité, une idée à deux groupes refait la commande ; « Annuler » la rend, elle aussi', () => {
+    mode(true);
+    const commandes = () => st().fixtures.filter((f) => /^(inter|va|pouss|bouton)/.test(f.kind));
+    const refaites: string[] = [];
+    // Équipé par « Normes auto » : ses commandes se refont ; celles posées à la main, jamais.
+    act(() => {
+      const { fixtures, ceiling } = installer({ ...st(), fixtures: [], ceiling: [] } as never);
+      useScanStore.setState({ fixtures, ceiling });
+    });
+    monter();
+    for (const r of st().rooms) {
+      const plan = idees().props.plan;
+      const piece = lirePieceAEclairer(plan, r.id);
+      for (const idee of piece ? proposerEclairage(piece) : []) {
+        const avant = electricite();
+        const mures = commandes();
+        act(() => idees().props.onPoser(poseDeLaProposition(plan, r.id, idee), r.id));
+        if (JSON.stringify(commandes()) !== JSON.stringify(mures)) refaites.push(`${r.name} ${idee.nom}`);
+        act(() => st().undo());
+        // Tout revient d'un seul coup : lampes, commandes, liens, plaques.
+        expect(electricite()).toEqual(avant);
+      }
+    }
+    expect(refaites.length).toBeGreaterThan(0);
   });
 
   it('refermée sans rien poser, elle rend « Décorer » et ne change rien', () => {
