@@ -25,7 +25,7 @@ export interface LuminaireDeFace {
 }
 
 const cache = new Map<string, LuminaireDeFace>();
-const TONS = 8;
+const TONS = 24;
 
 export function luminaireDeFace(l: LuminaireComplet): LuminaireDeFace {
   const cle = JSON.stringify(l);
@@ -35,6 +35,10 @@ export function luminaireDeFace(l: LuminaireComplet): LuminaireDeFace {
   const b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
   for (const g of fabriquerLuminaire(l).groupes) {
     const allume = RENDU[g.mat].code === RENDU.lumiere.code;
+    // Ce qui éclaire se peint d'une seule clarté : celle de chaque sommet ferait
+    // ici des bandes, une par rangée de triangles.
+    let clarte = 0;
+    for (let k = 6; k < g.v.length; k += PAR_SOMMET) clarte += (g.v[k] * PAR_SOMMET) / g.v.length;
     const teinte = [1, 3, 5].map((i) => parseInt(g.couleur.slice(i, i + 2), 16));
     for (let t = 0; t < g.i.length; t += 3) {
       const s = [0, 1, 2].map((k) => g.i[t + k] * PAR_SOMMET);
@@ -44,8 +48,8 @@ export function luminaireDeFace(l: LuminaireComplet): LuminaireDeFace {
       // De dos, ou par la tranche : rien à voir d'ici.
       if (aire <= 1e-4) continue;
       // Éclairé d'en haut à gauche, comme les autres appareils de cette vue.
-      const jour = allume ? m(6) : 0.8 + 0.2 * Math.max(0, m(5)) + 0.12 * m(4) - 0.08 * m(3);
-      const ton = Math.round(Math.min(1.08, jour) * TONS * 2) / (TONS * 2);
+      const jour = allume ? Math.max(0.97, clarte) : 0.8 + 0.2 * Math.max(0, m(5)) + 0.12 * m(4) - 0.08 * m(3);
+      const ton = Math.round(Math.min(1.08, jour) * TONS) / TONS;
       const c = teinte.map((x) => Math.min(255, Math.round(x * ton)));
       faces.push({
         z: m(2),

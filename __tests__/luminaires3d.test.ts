@@ -7,6 +7,8 @@ import { fabriquerAppareil, type PoseDAppareil } from '../src/geometry/appareils
 import { foyersDuLuminaire } from '../src/geometry/lumieres';
 import { LUMINAIRES, bornes, hauteurDuCorps, luminaireDe, type LuminaireComplet, type ModeleDeLuminaire } from '../src/geometry/luminaires';
 import { fabriquerLuminaire } from '../src/geometry/luminaires3d';
+import { luminaireDeFace } from '../src/geometry/luminairesDeFace';
+import { empriseDeFace } from '../src/components/AppareilDeFace';
 import { PAR_SOMMET, type ModeleLocal } from '../src/geometry/modeles3d';
 
 const TRACE = { points: [{ x: 0, z: 0 }, { x: 3, z: 0 }, { x: 3, z: 2 }], ferme: false };
@@ -89,4 +91,15 @@ it('un point posé rend le modèle choisi, et un autre choix ne sort pas du cach
   const pose = (modele: string): PoseDAppareil => ({ id: modele, genre: 'plafond', plafond: 'dcl', x: 0, y: 2.5, z: 0, nx: 0, nz: 1, luminaire: luminaireDe({ modele }, 'dcl', { hauteur: 2.5 }) });
   const [a, b] = ['globe-opalin', 'anneau'].map((m) => fabriquerAppareil(pose(m)));
   expect(a.triangles).not.toBe(b.triangles);
+});
+
+it('de face au mur, chaque applique garde sa taille et peu de tracés', () => {
+  for (const m of LUMINAIRES.filter((x) => x.pose === 'mural')) {
+    const l = complet(m);
+    const d = luminaireDeFace(l);
+    const [x0, x1, y0, y1] = boite(fabriquerLuminaire(l));
+    expect([d.x0, d.x1, d.y0, d.y1].map((v, k) => Math.abs(v - [x0, x1, y0, y1][k]) < 0.6)).toEqual([true, true, true, true]);
+    expect(d.aplats.length).toBeLessThan(130);
+    expect(empriseDeFace({ id: 'a', genre: 'applique', x: 0, y: 0, z: 0, nx: 0, nz: 1, luminaire: l }).w).toBeGreaterThanOrEqual(d.x1 - d.x0 - 0.01);
+  }
 });

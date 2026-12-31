@@ -98,8 +98,8 @@ export function foyersDuLuminaire(l: LuminaireComplet, trace?: { points: Pt[]; f
     const corniche = l.modele === 'ruban-corniche';
     const j = jalonsDuRuban(points, trace!.ferme, corniche ? 0.1 : 0.2, 90);
     const total = fluxDe(l, longueurDuRuban(points, trace!.ferme));
-    // Une corniche lèche le plafond loin devant elle : son foyer se prend un peu plus bas que la moulure.
-    return j.map((q) => foyer(total / j.length, [q.x, corniche ? -0.17 : -0.08, q.z], corniche ? HAUT : BAS, corniche ? 110 : 120, corniche ? 0.02 : 0.04, corniche ? 0.25 : 0.18, chaud));
+    // Le foyer d'une corniche se prend juste sous sa moulure : il rase ainsi le plafond, loin devant elle.
+    return j.map((q) => foyer(total / j.length, [q.x, corniche ? -0.12 : -0.08, q.z], corniche ? HAUT : BAS, corniche ? 150 : 120, corniche ? 0.02 : 0.04, corniche ? 0.25 : 0.18, chaud));
   }
   /** Le long du luminaire, à `x` mètres de son centre. */
   const le = (x: number, y: number): [number, number, number] => [x * c, y, x * s];
@@ -154,7 +154,7 @@ export function foyersDuLuminaire(l: LuminaireComplet, trace?: { points: Pt[]; f
     }
     // --- au mur
     case 'applique-haut-bas':
-      return [un(0.5, [0, 0.09, 0.09], [0, 1, 0.06], 75, 0, 0.04), un(0.5, [0, -0.09, 0.09], [0, -1, 0.06], 75, 0, 0.04)];
+      return [un(0.5, [0, 0.05, 0.13], [0, 1, 0], 88, 0, 0.1), un(0.5, [0, -0.05, 0.13], [0, -1, 0], 88, 0, 0.1)];
     case 'applique-abat-jour':
       return [un(0.45, [0, corps * 0.55, T / 2 + 0.04], HAUT, 95, 0.12, T * 0.25), un(0.55, [0, -corps * 0.45, T / 2 + 0.04], BAS, 110, 0.2, T * 0.25)];
     case 'liseuse':
