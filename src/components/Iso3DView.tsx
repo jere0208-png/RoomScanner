@@ -119,7 +119,7 @@ import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } fro
 import type { CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import { annoncerLaMaquette, cleDeLaMaquette } from '../ui/realiteAugmentee';
-import { circuitColor } from '../geometry/schema';
+import { circuitMarks, markColor } from '../geometry/schema';
 
 /** Paramètres de caméra de la vue 3D (contrôlables de l'extérieur). */
 export interface View3DParams {
@@ -3043,7 +3043,7 @@ export function Iso3DView({
   /**
    * LE DÉPART MONTRÉ, MIS EN FORME — repère, teinte, libellé.
    *
-   * Le repère et la teinte se déduisent du RANG dans le tableau, exactement
+   * Le repère et la teinte se déduisent de son NUMÉRO au tableau, exactement
    * comme le plan, le PDF et le schéma unifilaire les déduisent : `C3` est le
    * troisième départ, et sa couleur est la troisième de la roue. Une teinte
    * choisie ici dirait « C2 » en vert sur le dossier et en bleu sur le modèle.
@@ -3059,6 +3059,7 @@ export function Iso3DView({
     const rang = (circuits ?? []).findIndex((x) => x.id === departMontre.circuit);
     if (rang < 0) return null;
     const circuit = (circuits ?? [])[rang];
+    const repere = circuitMarks(circuits ?? []).get(circuit.id)!;
     // La virgule décimale du métier : « 2,5 mm² », jamais « 2.5 ».
     const section =
       circuit.section === null ? null : String(circuit.section).replace('.', ',');
@@ -3070,7 +3071,7 @@ export function Iso3DView({
       id: circuit.id,
       /** Les points de PLAFOND du départ : eux aussi portent la bague. */
       plafond: new Set(circuit.ceilingIds ?? []),
-      teinte: circuitColor(rang),
+      teinte: markColor(repere),
       /*
         DEUX LIGNES, ET C'EST UNE MESURE, PAS UN GOÛT.
 
@@ -3087,7 +3088,7 @@ export function Iso3DView({
         largeur, même hauteur, même partage. Deux cartouches sur une maquette
         ne s'inventent pas chacun leur mise en page.
       */
-      titre: `C${rang + 1} · ${circuit.label}`,
+      titre: `${repere} · ${circuit.label}`,
       protection,
     };
   })();

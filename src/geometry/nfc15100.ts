@@ -32,6 +32,7 @@ import {
   type CeilingKind,
 } from './ceiling';
 import { pointInPolygon } from './appearance';
+import { dejaCables, numeroter, repartirSousLesGardes, sansDeplacer, type Reperes } from './reperes';
 import { RANGEES_MIN } from './existant';
 import { auPluriel, MODULES_IG, MODULES_PAR_RANGEE, organesDuTableau, RANGEES_MAX, tailleDuCoffret, type TailleDuCoffret } from './coffret';
 import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type VolumeVerdict, type WetZone } from './volumes';
@@ -2120,6 +2121,8 @@ export type CircuitNature =
 
 export interface Circuit {
   id: string;
+  /** « C4 » : 4. Absent d'un plan qui n'a pas encore de repères gardés : c'est alors le rang (voir `reperes`). */
+  numero?: number;
   label: string;
   nature: CircuitNature;
   /** Nombre de points portés par le circuit. */
@@ -2263,6 +2266,8 @@ export function planCircuits(
   principales = 0,
   /** La surface du logement (m²), voir `surfaceDesPieces`. */
   surface = 0,
+  /** Les numéros gardés avec le plan : chacun reste sur son circuit, et chaque circuit à son numéro. */
+  reperes?: Reperes | null,
 ): Circuit[] {
   const out: Circuit[] = [];
   let n = 0;
@@ -2321,6 +2326,12 @@ export function planCircuits(
     return out2;
   };
 
+  /** Les lots d'une nature : ce qui est déjà câblé ne change pas de circuit, le reste se remplit comme avant. */
+  const enLots = (nature: CircuitNature, liste: Fixture[], max: number, poids: (f: Fixture) => number = () => 1) => {
+    const { lots, reste } = sansDeplacer(liste, max, poids, dejaCables(reperes, nature), (f) => roomIdOf?.(f) ?? roomNameOf(f));
+    return [...lots, ...chunkByLoad(reste, max, poids)];
+  };
+
   for (const f of fixtures.filter((x) => x.kind === 'prise32')) {
     add({
       label: `Cuisson — ${nomDe(f)}`,
@@ -2365,7 +2376,7 @@ export function planCircuits(
   const socles = fixtures.filter((f) => socketsOf(f.kind) > 0 && !commandees.includes(f));
   const cuisine = socles.filter(isKitchen);
   const ailleurs = socles.filter((f) => !isKitchen(f));
-  chunkByLoad(cuisine, MAX_SOCLES_CUISINE, (f) => socketsOf(f.kind)).forEach((lot, i) =>
+  enLots('prises', cuisine, MAX_SOCLES_CUISINE, (f) => socketsOf(f.kind)).forEach((lot, i) =>
     add({
       label: `Prises cuisine ${i + 1}`,
       nature: 'prises',
@@ -2377,7 +2388,7 @@ export function planCircuits(
       note: 'Les prises de cuisine ne partagent pas leur circuit : six socles au plus.',
     }),
   );
-  chunkByLoad(ailleurs, MAX_SOCLES, (f) => socketsOf(f.kind)).forEach((lot, i) =>
+  enLots('prises', ailleurs, MAX_SOCLES, (f) => socketsOf(f.kind)).forEach((lot, i) =>
     add({
       label: `Prises ${i + 1}`,
       nature: 'prises',
@@ -2459,14 +2470,17 @@ export function planCircuits(
   for (const d of detecteurs) {
     for (const p of plafonniers) if (p.roomId === d.roomId) unir(p.id, d.id);
   }
-  // Ce qui n'est relié à rien reste avec sa pièce.
+  // Où chacun est déjà câblé, si le plan garde ses repères (voir `reperes`).
+  const cablees = dejaCables(reperes, 'eclairage');
+  // Ce qui n'est relié à rien reste avec sa pièce — et sur le circuit où il est déjà.
   const seulParPiece = new Map<string, string>();
   for (const e of elements) {
     const lie = elements.some((x) => x !== e && racine(x.id) === racine(e.id));
     if (lie) continue;
-    const ancre = seulParPiece.get(e.piece);
+    const cle = `${cablees.get(e.id) ?? ''}|${e.piece}`;
+    const ancre = seulParPiece.get(cle);
     if (ancre) unir(ancre, e.id);
-    else seulParPiece.set(e.piece, e.id);
+    else seulParPiece.set(cle, e.id);
   }
   const groupes: Element[][] = [];
   const indexDu = new Map<string, number>();
@@ -2498,7 +2512,35 @@ export function planCircuits(
     for (const w of va.values()) points += Math.max(1, Math.ceil(w / VA_PAR_POINT_DE_SPOTS));
     return points;
   };
-  for (const g of groupes) {
+  /*
+    CE QUI EST DÉJÀ CÂBLÉ RESTE OÙ IL EST : le groupe garde son circuit tant
+    qu'il y tient, et un groupe nouveau prend la place libre, d'abord auprès de
+    sa pièce. Un groupe trop gros pour un circuit était déjà coupé : il le
+    reste aux mêmes endroits. Le reste se répartit comme avant.
+  */
+  const parties = groupes.flatMap((g) => {
+    if (cablees.size === 0 || pointsDe(g) <= MAX_LUMIERE) return [g];
+    const parNumero = new Map<number | undefined, Element[]>();
+    for (const e of g) parNumero.set(cablees.get(e.id), [...(parNumero.get(cablees.get(e.id)) ?? []), e]);
+    return [...parNumero.values()];
+  });
+  const gardes = new Map<number, Element[]>();
+  const nouveaux: Element[][] = [];
+  for (const g of parties) {
+    const ancien = g.find((e) => e.point && cablees.has(e.id)) ?? g.find((e) => cablees.has(e.id));
+    const n = ancien && cablees.get(ancien.id)!;
+    const lot = n === undefined ? [] : (gardes.get(n) ?? []);
+    if (n === undefined || pointsDe([...lot, ...g]) > MAX_LUMIERE) nouveaux.push(g);
+    else gardes.set(n, [...lot, ...g]);
+  }
+  lotsEclairage.push(...[...gardes].sort((a, b) => a[0] - b[0]).map(([, l]) => l));
+  const aRepartir = nouveaux.filter((g) => {
+    const libres = lotsEclairage.filter((l) => pointsDe([...l, ...g]) <= MAX_LUMIERE);
+    const lot = libres.find((l) => l.some((e) => e.piece === g[0].piece)) ?? libres[libres.length - 1];
+    lot?.push(...g);
+    return !lot;
+  });
+  for (const g of aRepartir) {
     if (pointsDe(g) > MAX_LUMIERE) {
       if (courant.length > 0) lotsEclairage.push(courant);
       courant = [];
@@ -2674,7 +2716,7 @@ export function planCircuits(
   for (const f of dediees.filter((x) => x.usage !== 'CL')) add(dedie(f));
   const clims = dediees.filter((x) => x.usage === 'CL');
   const chauffage = fixtures.filter((f) => f.kind === 'sortieCable' && !!f.usage && !!WATTS_DU_CHAUFFAGE[f.usage]);
-  const lotsChauffage = chunkByLoad(chauffage, MAX_CHAUFFAGE_W, (f) => WATTS_DU_CHAUFFAGE[f.usage!]).map(
+  const lotsChauffage = enLots('sortie', chauffage, MAX_CHAUFFAGE_W, (f) => WATTS_DU_CHAUFFAGE[f.usage!]).map(
     (lot, i): Omit<Circuit, 'id'> => ({
       label: `Chauffage ${i + 1}`,
       nature: 'sortie',
@@ -2688,7 +2730,7 @@ export function planCircuits(
     }),
   );
   const sorties = fixtures.filter((f) => f.kind === 'sortieCable' && !chauffage.includes(f) && !(f.usage && DEDIEES[f.usage]));
-  const lotsSorties = chunk(sorties, MAX_SORTIES).map(
+  const lotsSorties = enLots('sortie', sorties, MAX_SORTIES).map(
     (lot, i): Omit<Circuit, 'id'> => ({
       label: `Sorties de câble ${i + 1}`,
       nature: 'sortie',
@@ -2714,7 +2756,7 @@ export function planCircuits(
     LES VOLETS ROULANTS ont leur circuit, en 1,5 mm² sous 16 A : posés, ils
     n'étaient ni au tableau ni au câble.
   */
-  chunk(fixtures.filter((f) => f.kind === 'volet'), MAX_SORTIES).forEach((lot, i) =>
+  enLots('sortie', fixtures.filter((f) => f.kind === 'volet'), MAX_SORTIES).forEach((lot, i) =>
     add({
       label: `Volets roulants ${i + 1}`,
       nature: 'sortie',
@@ -2767,11 +2809,15 @@ export function planCircuits(
       note: 'Circuit dédié au caisson, à placer : son câble n’est pas compté. Sans objet si la VMC est collective.',
     });
   }
-  return out;
+  return numeroter(out, reperes);
 }
 
 /** Un interrupteur différentiel et les circuits qu'il protège. */
 export interface Differential {
+  /** « ID2 » : 2. Absent sans repères gardés : c'est alors le rang. */
+  numero?: number;
+  /** À un seul circuit (voir `Circuit.differentielPropre`). */
+  propre?: boolean;
   label: string;
   type: 'A' | 'AC';
   rating: number;
@@ -2876,9 +2922,21 @@ export function calibreDuDifferentiel(circuits: Circuit[], minimum: number): num
   return Math.max(minimum, [25, 40].find((a) => charge <= a) ?? 63);
 }
 
-export function planDifferentials(circuits: Circuit[], surface?: number): Differential[] {
+export function planDifferentials(circuits: Circuit[], surface?: number, reperes?: Reperes | null): Differential[] {
   const proteges = circuits.filter((c) => c.nature !== 'vdi');
   if (proteges.length === 0) return [];
+  if (reperes && reperes.differentiels.length > 0) {
+    const mini = minimumAC(surface);
+    return repartirSousLesGardes(circuits, reperes, mini.nombre).map((l) => ({
+      numero: l.n,
+      ...(l.propre ? { propre: true } : {}),
+      label: l.propre ? `Différentiel type A — ${l.circuits[0].label}` : `Différentiel type ${l.type} ${l.rang}`,
+      type: l.type,
+      rating: calibreDuDifferentiel(l.circuits, l.type === 'A' ? 40 : mini.calibre),
+      circuits: l.circuits.map((c) => c.label),
+      circuitIds: l.circuits.map((c) => c.id),
+    }));
+  }
   const propres = proteges.filter((c) => c.differentielPropre);
   const typeA = proteges.filter(
     (c) => !c.differentielPropre && (c.nature === 'cuisson' || c.nature === 'specialise'),
@@ -2926,6 +2984,7 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
   // La borne de recharge, chacune derrière le sien — au moins de son calibre.
   for (const c of propres) {
     out.push({
+      propre: true,
       label: `Différentiel type A — ${c.label}`,
       type: 'A',
       rating: calibreDuDifferentiel([c], 40),
@@ -2993,6 +3052,8 @@ export function materialList(
   contexte?: {
     worktops?: Map<string, PlansDuMur>;
     logement?: LogementEntier;
+    /** Les numéros gardés avec le plan (voir `reperes`). */
+    reperes?: Reperes | null;
   },
 ): MaterialList {
   const roomById = new Map(rooms.map((r) => [r.id, r]));
@@ -3054,8 +3115,9 @@ export function materialList(
     (id) => roomById.get(id)?.name,
     nombreDePrincipales(rooms),
     surface,
+    contexte?.reperes,
   );
-  const differentials = planDifferentials(circuits, surface);
+  const differentials = planDifferentials(circuits, surface, contexte?.reperes);
 
   const breakers = new Map<number, number>();
   for (const c of circuits) {
