@@ -58,7 +58,10 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'Les plans, les cotes, l’appareillage et le métré sont écrits dans le ' +
       'stockage de l’application, sur votre appareil. Ils n’ont besoin ' +
       'd’aucune connexion : EchoPlan fonctionne entièrement hors ligne, et ' +
-      'c’est voulu — un chantier n’a pas toujours de réseau.',
+      'c’est voulu — un chantier n’a pas toujours de réseau. Si la ' +
+      'sauvegarde iCloud de votre iPhone est activée, elle les garde aussi, ' +
+      'avec le reste du téléphone. Elle se règle dans les Réglages de ' +
+      'l’iPhone ; EchoPlan, de son côté, n’y envoie rien.',
   },
   {
     titre: TITRE_PHOTOS,
@@ -72,8 +75,9 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'la pellicule, sans album (iOS ne le permet pas). Si vous refusez, ' +
       'elles restent dans l’application et disparaissent avec elle. Les ' +
       'photos prises automatiquement pendant le scan, elles, restent ' +
-      'toujours dans l’application. Aucune de ces images n’est envoyée à ' +
-      'nos serveurs, ni à personne d’autre.',
+      'toujours dans l’application. La sauvegarde de votre iPhone, si elle ' +
+      'est activée, garde les unes et les autres. EchoPlan n’envoie aucune ' +
+      'de ces images à nos serveurs, ni à personne d’autre.',
   },
   {
     titre: 'Ce qui monte sous votre compte',
@@ -82,8 +86,9 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'ouvertures, de l’appareillage, et les identifiants de vos photos — ' +
       'est déposé sous votre compte. Quelques dizaines de kilo-octets. ' +
       'C’est ce qui vous les rend après une réinstallation ou sur un ' +
-      'nouveau téléphone. Sans le Pro, rien ne monte : vos relevés restent ' +
-      'sur le téléphone. Les images, elles, restent toujours chez vous : le ' +
+      'nouveau téléphone. Sans le Pro, rien ne monte chez nous : vos relevés ' +
+      'restent sur le téléphone, et dans sa sauvegarde si vous en avez une. ' +
+      'Les images, elles, restent toujours chez vous : le ' +
       'plan ne porte que leurs renvois.',
   },
   {

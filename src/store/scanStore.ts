@@ -50,7 +50,7 @@ import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
-import { CLE_MONTES, identiteDuCompte, useAccountStore } from './accountStore';
+import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
 import {
   CEILINGS,
   insetOnRing,
@@ -2176,8 +2176,11 @@ const HAUT_DES_MURS_KEY = 'roomscanner.hautDesMursNoir.v1';
  *
  * Sans lui, chaque lancement reposerait les plans que l'électricien a
  * supprimés la veille : le contraire d'un service.
+ *
+ * La sauvegarde iCloud le ramène avec les plans : sur un iPhone neuf, c'est le
+ * compte qui l'efface (voir `charger` dans `accountStore`).
  */
-const REPRISE_KEY = 'roomscanner.reprise.v1';
+const REPRISE_KEY = CLE_REPRISE;
 
 /**
  * TROIS CHOIX, ET « SYSTÈME » EN FAIT PARTIE.
