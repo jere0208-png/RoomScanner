@@ -5900,6 +5900,10 @@ export function weldCorners(walls: WallSeg[], tol = 0.15, decroches = true): Wal
       if (t * lv < BOUT_DE_T || (1 - t) * lv < BOUT_DE_T) continue;
       const q = { x: v.a.x + dx * t, z: v.a.z + dz * t };
       const d = Math.hypot(p.x - q.x, p.z - q.z);
+      // Il PART de ce mur, il n'y arrive pas : un bout de cloison de 20 à 24 cm s'y couchait tout entier.
+      const pied = wall[end === 'a' ? 'b' : 'a'];
+      const large = segLength(wall);
+      if (decroches && wall.deuxFaces && large > DECROCHE_MIN && d > 0.85 * large && pointOnSeg(pied, v.a, v.b).dist < 0.5 * large) continue;
       if (d < teeTol && (!best || d < best.d)) best = { d, q };
     }
     if (best) wall[end] = best.q;
