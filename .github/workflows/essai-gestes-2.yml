@@ -3,7 +3,7 @@ name: Essai gestes 2
 on:
   push:
     branches: [essai/gestes-2]
-concurrency: { group: essai-gestes-2, cancel-in-progress: true }
+concurrency: { group: "essai-gestes-2-${{ github.sha }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   epreuves:
@@ -29,7 +29,7 @@ jobs:
   banc:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { quoi: [images, gestes, appuis] } }
+    strategy: { fail-fast: false, matrix: { quoi: "${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[\"images\",\"gestes\",\"appuis\"]' || '[\"images\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,6 +47,7 @@ jobs:
         if: always()
         with: { name: "banc-${{ matrix.quoi }}", path: sortie, retention-days: 3 }
   iphone:
+    if: contains(github.event.head_commit.message, '[iphone]')
     runs-on: macos-15
     timeout-minutes: 80
     steps:
