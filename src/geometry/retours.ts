@@ -559,6 +559,87 @@ export function* lireLesMurs(devants: readonly DevantDeMur[]): ParEtapes<RetourD
   return retours;
 }
 
+/**
+ * PLEINE, OU VITRÉE ? Relevé du patron : son dressing fermé, une double porte de
+ * plus d'un mètre soixante jamais ouverte, sortait en baie vitrée. RoomPlan dit
+ * « porte » des deux. Le laser, lui, s'arrête sur un panneau et traverse une
+ * vitre ; et ce qui bouche une vitre ne se tient pas là : un volet est derrière
+ * elle, un store au fond du tableau, un rideau devant le mur. Un panneau de
+ * placard est au nu du mur, à trois centimètres près ; son voisin, sur l'autre
+ * rail, un peu derrière.
+ *
+ * `pleine` : sûr ; sinon le plan ne change pas. Un miroir ne renvoie que la
+ * pièce : un panneau plein à côté de lui suffit, deux miroirs restent un doute.
+ * `null` : le mur à côté n'est pas assez vu pour en juger.
+ */
+type GrandeBaie = NonNullable<ScanResult['grandes']>[string];
+export function facadePleine(cells: readonly CelluleDeMur[], de: number, a: number, haut: number): GrandeBaie | null {
+  const face = cells.filter((c) => c.face === 0 && Math.abs(c.w) < 0.25);
+  const autour = face.filter((c) => Math.abs(c.w) < 0.06 && (c.u < de - 0.06 || c.u > a + 0.06 || c.v > haut + 0.1));
+  // Sans mur vu à côté, « au nu du mur » ne veut rien dire.
+  if (pese(autour) < 60) return null;
+  const nu = mediane(autour.map((c) => ({ x: c.w, n: c.n })));
+  const [bas, sommet] = [Math.round(0.6 / BANDE), Math.floor((Math.min(haut - 0.12, 1.9)) / BANDE)];
+  const pas = 2 * COL;
+  const n = Math.floor((a - de - 2 * pas) / pas);
+  if (n < 8 || sommet - bas < 8) return null;
+  const par = Array.from({ length: n }, () => [] as CelluleDeMur[]);
+  for (const c of face) {
+    const b = Math.floor(c.v / BANDE);
+    if (b >= bas && b < sommet) par[Math.floor((c.u - de - pas) / pas)]?.push(c);
+  }
+  /** Le plan de chaque colonne ; `NaN` : rien n'en revient ; `null` : autre chose. */
+  const plans = par.map((cs) => {
+    if (pese(cs) < 0.25 * (sommet - bas)) return NaN;
+    const w = mediane(cs.map((c) => ({ x: c.w, n: c.n })));
+    const ici = cs.filter((c) => Math.abs(c.w - w) < 0.03);
+    const plein = new Set(ici.map((c) => Math.floor(c.v / BANDE))).size >= 0.8 * (sommet - bas);
+    const net = pese(ici) >= 0.8 * pese(cs) && pese(ici.filter((c) => !c.moyen)) >= 0.5 * pese(ici);
+    return plein && net && w - nu > -0.1 && w - nu < NU ? w - nu : null;
+  });
+  const vues = plans.filter((w): w is number => w !== null && !Number.isNaN(w));
+  const devant = vues.filter((w) => w > -NU);
+  // Entre deux panneaux, une colonne à cheval ; au-delà, ce n'est pas une façade.
+  const autre = plans.filter((w) => w === null).length;
+  const pleine = autre <= Math.max(1, 0.1 * n) && vues.length >= 0.4 * n && devant.length >= 0.3 * n;
+  const milieu = mediane(par.flat().map((c) => ({ x: c.w, n: c.n })));
+  return { pleine, part: vues.length / n, revient: 1 - plans.filter(Number.isNaN).length / n, ...(Number.isNaN(milieu) ? {} : { retrait: nu - milieu }) };
+}
+/** Un panneau de placard est au nu du mur, à ça près (m). */
+const NU = 0.035;
+
+/** En dessous, une « porte » reste une porte : personne ne la prend pour une baie (voir `baiesVitrees`). */
+const GRANDE = 1.6;
+
+/**
+ * LES GRANDES BAIES D'UN RELEVÉ, avant le plan. Un seul mur se lit pour chacune ;
+ * un relevé qui n'en a pas ne coûte rien. Les fenêtres se lisent aussi : elles ne
+ * changent pas, mais une vraie vitre dit ce que le laser y voit.
+ */
+export function avecLesGrandesBaies<R extends ScanResult>(r: R): R {
+  const { devants } = r;
+  if (!devants?.length) return r;
+  const surfaces = [r, ...(r.rooms ?? [])].flatMap((x) => x.surfaces ?? []);
+  const grandes: NonNullable<ScanResult['grandes']> = {};
+  for (const o of surfaces) {
+    const t = o.transform;
+    if ((o.type !== 'door' && o.type !== 'window') || o.length < GRANDE || !t || grandes[o.id]) continue;
+    for (const d of devants) {
+      const mur = d.place && surfaces.find((x) => x.id === d.id && x.type === 'wall');
+      if (!mur?.transform) continue;
+      const [cx, cz, ux, uz] = d.place!;
+      const [dx, dz] = [t[12] - cx, t[14] - cz];
+      const u = dx * ux + dz * uz + d.longueur / 2;
+      if (Math.abs(t[0] * ux + t[2] * uz) < 0.98 || Math.abs(dz * ux - dx * uz) > 0.2) continue;
+      if (u - o.length / 2 < -0.1 || u + o.length / 2 > d.longueur + 0.1) continue;
+      const haut = t[13] + o.height / 2 - (mur.transform[13] - mur.height / 2);
+      const lue = facadePleine(deplier(d.cases), u - o.length / 2, u + o.length / 2, haut);
+      if (lue) grandes[o.id] = lue;
+    }
+  }
+  return Object.keys(grandes).length ? { ...r, grandes } : r;
+}
+
 /** Les seuls murs où une façade peut se cacher sous une porte : ceux qui portent une baie de plus d'un mètre. */
 export const lireLesGrandesBaies = (devants: readonly DevantDeMur[] = []): RetourDuMur[] =>
   dunTrait(lireLesMurs(devants.filter((d) => d.baies.some(([u0, u1]) => u1 - u0 > 1050))));

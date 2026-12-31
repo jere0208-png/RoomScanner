@@ -93,6 +93,8 @@ export interface WallSeg {
    * relevée (revue « Amandine ») : le diagnostic le garde en mémoire.
    */
   versNonReleve?: boolean;
+  /** Le laser s'arrête sur elle, au nu du mur : ce n'est pas une vitre (voir `facadePleine`). */
+  pleine?: boolean;
   /**
    * PORTE DE GARAGE — sectionnelle, basculante : elle ne bat pas. Ni
    * battant ni quart de cercle sur le plan, et elle ne devient pas une baie
@@ -4615,7 +4617,7 @@ export function portesVuesOuvertes<O extends WallSeg>(openings: O[], walls: Wall
  * Rend l'identifiant de la porte de garage, ou `null`.
  */
 export const LARGEUR_PORTE_DE_GARAGE = 2.2;
-const ON_Y_VIT = /bed|sofa|couch|television|^tv$|bathtub|shower|toilet|stove|oven|dishwasher|fireplace|chair/i;
+export const ON_Y_VIT = /bed|sofa|couch|television|^tv$|bathtub|shower|toilet|stove|oven|dishwasher|fireplace|chair/i;
 
 export function porteDeGarage(
   contour: Pt[],
@@ -4710,7 +4712,7 @@ const NICHE = { min: 0.3, max: 0.9 };
   jour, a un placard ; un séjour a une baie.
 */
 const SOUS_BANDEAU = { hauteur: 2.2, jeu: 0.21 };
-const ENTREE_MAX = 10;
+export const ENTREE_MAX = 10;
 
 export function facadesDePlacard<S extends WallSeg>(
   segments: S[],
