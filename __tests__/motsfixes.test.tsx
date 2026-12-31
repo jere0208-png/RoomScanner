@@ -16,6 +16,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
+import { Rect } from 'react-native-svg';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { CadreDesMotsContext, CoteEcrite, EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
@@ -118,4 +119,17 @@ it('un nom abrégé a ses deux écritures dès l’ouverture, au même point : l
   expect(new Set(ecritures.map((n) => n.split(' @ ')[1])).size).toBe(1);
   // Au retour, le plan de l'ouverture.
   expect(lus[lus.length - 1]).toEqual(lus[0]);
+});
+
+it('le fond d’un nom ne teinte pas la pièce d’à côté', () => {
+  const { r } = monter({ editable: true }, 375);
+  const fonds = r.findAll((n) => n.type === Rect && n.props.testID === 'fond-du-nom').map((n) => n.props);
+  expect(fonds.length).toBeGreaterThan(4);
+  // Aucun ne dépasse ses lettres de plus d'un liseré.
+  const textes = r.findAll((n) => n.props.testID === 'halo-nom' && typeof n.props.fontSize === 'number' && typeof n.props.t === 'string').map((n) => n.props);
+  for (const f of fonds) {
+    const siens = textes.filter((t) => Math.abs(t.x - (f.x + f.width / 2)) < 1 && t.y > f.y && t.y < f.y + f.height + 2);
+    expect(siens.length).toBeGreaterThan(0);
+    expect(f.width).toBeLessThanOrEqual(Math.max(...siens.map((t) => t.t.length * t.fontSize * (t.t.length < 10 ? 0.6 : 0.52))) + 6.1);
+  }
 });

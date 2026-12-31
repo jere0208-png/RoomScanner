@@ -4518,13 +4518,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (car.rappel) return null;
       const q = mMots.toPx(car.pos);
       const k = pleinCadre ? 1 : encreDuNom(view.zoom, car.echelle) / view.zoom;
+      // Au plus juste : à la largeur du cartouche, il passait sous la cloison et teintait la pièce d'à côté.
+      const large = Math.max(...lignesDuNom(car, echelleImage, true).lignes.map((l) => l.large)) + 4;
       return (
         <CacheEnVol key={`fond-${id}`} piece={id}>
           <Rect
             testID="fond-du-nom"
-            x={q.x - (car.wpx * k) / 2}
+            x={q.x - (large * k) / 2}
             y={q.y - (car.hpx * k) / 2}
-            width={car.wpx * k}
+            width={large * k}
             height={car.hpx * k}
             fill={fillOf(id)}
             pointerEvents="none"
@@ -4532,7 +4534,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </CacheEnVol>
       );
     });
-  }, [mMots, editable, showSurfaces, cartouches, fillOf, pleinCadre, view.zoom]);
+  }, [mMots, editable, showSurfaces, cartouches, fillOf, pleinCadre, view.zoom, echelleImage]);
 
   const coucheDesHalos = useMemo(() => {
     if (!mTraits) return null;
