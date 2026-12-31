@@ -81,7 +81,7 @@ export function ExportSheet({
         cherchait le schéma ailleurs. Le dossier de l'électricien porte, coché
         d'office, le schéma unifilaire et les murs de face où il perce.
       */
-      modeElec ? 'Coté, métré, unifilaire, murs de face.' : 'Cotes, surfaces, vues 3D.',
+      modeElec ? 'Coté, métré, unifilaire, murs de face.' : 'Mesures, surfaces, vues 3D.',
       onPdf,
     ],
     [
@@ -138,7 +138,7 @@ export function ExportSheet({
       // la même carte — le badge le dit, le texte ne le répète pas.
       pro
         ? 'À envoyer ou à imprimer, sans logo.'
-        : 'À envoyer ou imprimer, logo EchoPlan.',
+        : 'À envoyer ou imprimer, avec le logo EchoPlan.',
       onImage,
     ],
   ];

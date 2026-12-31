@@ -47,7 +47,7 @@ it('les autres phrases tiennent aussi, au plus long de leurs comptes', () => {
   const src = (f: string) => readFileSync(join(__dirname, '../src', f), 'utf8');
   for (const [fichier, mots, dit_] of [
     ['screens/HomeScreen.tsx', 'Sans capteur LiDAR ici : dessinez votre plan.', 'Sans capteur LiDAR ici : dessinez votre plan.'],
-    ['screens/ResultScreen.tsx', '. Pour corriger : touchez-en un.', 'Nature devinée sur 24 murs. Pour corriger : touchez-en un.'],
+    ['screens/ResultScreen.tsx', '. Pour corriger : touchez-en un.', 'Type deviné sur 24 murs. Pour corriger : touchez-en un.'],
   ]) {
     expect(src(fichier)).toContain(mots);
     expect(dit_.length).toBeLessThanOrEqual(DEUX_LIGNES);

@@ -121,6 +121,16 @@ export const CODE_APPAREIL = 7;
  */
 export const CODE_MENUISERIE = 8;
 const EST_MENUISERIE = /^(porte|fenetre|placard)3d$/;
+/**
+ * CE QUI EST BLANC EST BLANC, MEUBLES COMPRIS. Une armoire de laque, une
+ * baignoire, un lave-linge sortaient d'un gris de béton à côté d'un mur clair :
+ * leur blanc était tassé, puis éclairé deux fois. Ils prennent la règle des
+ * menuiseries, qui ne dépasse jamais la teinte : le blanc brûlé d'autrefois
+ * ne peut pas revenir. À partir de cette clarté ; une teinte choisie plus
+ * foncée garde sa matière.
+ */
+const CLAIR = 0.63;
+const EST_LISSE: Partial<Record<Matiere, true>> = { laque: true, ceramique: true };
 /** Nombres d'en-tête d'un groupe, puis huit par sommet, un par indice. */
 export const ENTETE_GROUPE = 8;
 export const PAR_SOMMET = 8;
@@ -142,7 +152,7 @@ export const TEINTES = {
   ecru: '#ECE5D8',
   quartz: '#EDEAE3',
   inoxBrosse: '#B9BDBF',
-  grisAppareil: '#94999C',
+  grisAppareil: '#A3A7AA',
   receveur: '#8C8E8D',
   laineGrise: '#8D877E',
   linge: '#F4F1EB',
@@ -159,6 +169,8 @@ export const TEINTES = {
   verre: '#CFE3EA',
   /** Une vitre vue du dehors, sur la maquette : claire, sans le bleu qui faisait dessin animé. */
   vitreClaire: '#EEF2F3',
+  /** Le jour dépoli d'une porte d'entrée, un hublot de garage : posé sur un panneau plein, il ne laisse rien voir derrière. */
+  depoli: '#BFD0D6',
   /** Le bleu du dehors, quand la scène ne donne pas le sien. */
   ciel: '#BFE3F4',
   hublot: '#3A4650',
@@ -214,9 +226,9 @@ export interface GroupeLocal {
   mat: Matiere;
   couleur: string;
   /**
-   * Le rang de la LAMPE dont c'est le diffuseur (voir `lumieres`). Il
-   * voyage dans le code du groupe — `code + 100 × (rang + 1)` — pour que la
-   * vue native le retrouve, et lui donne sa matière éteinte.
+   * Cette matière appartient à un LUMINAIRE (voir `lumieres`) : 100 s'ajoute
+   * au code du groupe, et le calcul de la lumière ne lui fait pas faire
+   * d'ombre à sa propre lampe.
    */
   lampe?: number;
   /** x, y, z, nx, ny, nz, u, v — huit nombres par sommet. */
@@ -1038,7 +1050,7 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
         const xj = xg - gond * (largeur * 0.24);
         for (const cote of [-1, 1]) {
           const zf = cote * (e / 2);
-          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'verre', TEINTES.vitreClaire, { r: 0.002 });
+          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'ecran', TEINTES.depoli, { r: 0.002 });
           for (const y of [0.25, 0.5, 0.75]) {
             const [j0, j1] = [xj - gond * 0.09, x1 + gond * 0.02];
             a.boite(j0, j1, hV * y - 0.003, hV * y + 0.003, zf - cote * 0.001, zf + cote * 0.001, 'noir', JOINT);
@@ -1104,7 +1116,7 @@ function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   for (let i = 0; i < n; i++) {
     const xm = x0 + (i + 0.5) * pas;
     const ym = 3.5 * hP;
-    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'verre', TEINTES.vitreClaire, { r: 0.004 });
+    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'ecran', TEINTES.depoli, { r: 0.004 });
   }
   for (const cote of [-1, 1]) a.boite(-0.07, 0.07, hP * 0.5 - 0.012, hP * 0.5 + 0.012, cote * 0.02, cote * 0.045, 'noir', TEINTES.noir, { r: 0.004 });
 }
@@ -1329,8 +1341,8 @@ export const SAILLIE_BOUTON = 0.024;
  * est ce que l'on pose aujourd'hui : une face plate qui prend le jour, des
  * bouts qui rejoignent la façade. Vingt-six triangles.
  */
-export function poignee(a: Atelier, x: number, y: number, zFace: number, long: number, verticale: boolean) {
-  const [e, d] = [0.005, long / 2];
+export function poignee(a: Atelier, x: number, y: number, zFace: number, long: number, verticale: boolean, e = 0.005) {
+  const d = long / 2;
   const [zAv, zAr] = [zFace - 0.034, zFace - 0.026];
   const [l, h] = verticale ? [e, d] : [d, e];
   a.boite(x - l, x + l, y - h, y + h, zAv, zAr, 'inox', TEINTES.inox, { sans: ['arriere'] });
@@ -2013,7 +2025,42 @@ export function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: 
   for (const x of [-W / 2, W / 2 - j]) a.boite(x, x + j, 0.07, H, zF - 0.002, zF + 0.02, matC, caisse, { r: 0.003, sans: ['arriere'] });
   a.boite(-W / 2 + j, W / 2 - j, H - 0.03, H, zF - 0.002, zF + 0.02, matC, caisse, { r: 0.003, sans: ['arriere'] });
   const n = nForce ?? portesDArmoire(W);
-  portes(a, -W / 2 + j, W / 2 - j, 0.07, H - 0.03, zF, n, corps, 'laque', Math.min(1.05, H * 0.5));
+  vantauxACadre(a, -W / 2 + j, W / 2 - j, 0.07, H - 0.03, zF, n, corps, Math.min(1.05, H * 0.5));
+}
+
+/**
+ * DES VANTAUX À CADRE FIN. Une porte lisse, haute de deux mètres, vue de près,
+ * n'est qu'une plaque : rien n'y dit où elle commence. Un cadre de sept
+ * centimètres, son panneau en retrait de neuf millimètres, l'ombre qu'il
+ * reçoit en haut : on compte les portes d'un coup d'œil. Vingt-six triangles
+ * par porte, quatre de moins que la plaque aux arêtes chanfreinées.
+ */
+function vantauxACadre(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, n: number, couleur: string, yPoignee: number) {
+  const [jeu, creux, b] = [0.005, 0.009, 0.07];
+  joint(a, x0 + 0.001, x1 - 0.001, y0 + 0.001, y1 - 0.001, zFace + creux);
+  const lp = (x1 - x0 - jeu * (n + 1)) / n;
+  type Cadre = [number, number, number, number, number];
+  /** Un tour de porte : du contour `u` au contour `v`, un quart par côté (bas, droite, haut, gauche), chacun sa part de jour. */
+  const tour = (u: Cadre, v: Cadre, normales: V3[], jours: number[]) => {
+    const coins = ([p0, p1, q0, q1, z]: Cadre): V3[] => [[p0, q0, z], [p1, q0, z], [p1, q1, z], [p0, q1, z]];
+    const [A, B] = [coins(u), coins(v)];
+    for (let k = 0; k < 4; k++) a.dansLOmbre(jours[k], () => a.polygone([A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]], normales[k], 'laque', couleur));
+  };
+  const face: V3 = [0, 0, -1];
+  const dehors: V3[] = [[0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]];
+  const dedans = dehors.map((q): V3 => [-q[0], -q[1], 0]);
+  for (let k = 0; k < n; k++) {
+    const [p0, p1] = [x0 + jeu + k * (lp + jeu), x0 + jeu + k * (lp + jeu) + lp];
+    const [q0, q1] = [y0 + jeu, y1 - jeu];
+    const [i0, i1, h0, h1] = [p0 + b, p1 - b, q0 + b, q1 - b];
+    tour([p0, p1, q0, q1, zFace], [p0, p1, q0, q1, zFace + 0.019], dehors, [0.8, 0.8, 1, 0.8]);
+    tour([p0, p1, q0, q1, zFace], [i0, i1, h0, h1, zFace], [face, face, face, face], [1, 1, 1, 1]);
+    // Le tranchant du cadre : clair en bas, où tombe le jour, sombre en haut.
+    tour([i0, i1, h0, h1, zFace], [i0, i1, h0, h1, zFace + creux], dedans, [1, 0.7, 0.5, 0.7]);
+    a.dansLOmbre(0.94, () => a.polygone([[i0, h0, zFace + creux], [i1, h0, zFace + creux], [i1, h1, zFace + creux], [i0, h1, zFace + creux]], face, 'laque', couleur));
+    const versDroite = k % 2 === 0 && k + 1 < n;
+    poignee(a, versDroite ? p1 - b / 2 : p0 + b / 2, yPoignee, zFace, Math.min(0.32, (y1 - y0) * 0.22), true, 0.006);
+  }
 }
 
 /** L'arête d'un plan de travail, adoucie devant et derrière : c'est elle qui prend le jour. Les bouts restent francs, un module joint l'autre. */
@@ -2220,52 +2267,218 @@ function buffet(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   portes(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.03, zF, n, TEINTES.laque);
 }
 
-/** Des livres sur une tablette : des dos de toutes les tailles, quelques-uns penchés. */
-export function livres(a: Atelier, x0: number, x1: number, y: number, hMax: number, zFond: number, profMax: number, hasard: () => number) {
-  let x = x0 + 0.01;
-  const fin = x1 - 0.01;
-  const remplissage = 0.45 + hasard() * 0.45;
-  const limite = x0 + (x1 - x0) * remplissage;
-  while (x < limite) {
-    const ep = 0.018 + hasard() * 0.03;
-    const h = Math.min(hMax - 0.02, 0.17 + hasard() * 0.12);
-    const p = Math.min(profMax, 0.14 + hasard() * 0.07);
-    if (x + ep > fin || h < 0.08) break;
-    const couleur = TEINTES.livres[Math.floor(hasard() * TEINTES.livres.length)];
-    a.boite(x, x + ep, y, y + h, zFond - p, zFond, 'papier', couleur, { sans: ['bas', 'arriere'] });
-    x += ep + (hasard() < 0.12 ? 0.004 : 0.0008);
+/** Une tablette à garnir : de x0 à x1, posée en y, haute de h, son bord avant en zBord, son fond en zFond. */
+export interface Tablette { x0: number; x1: number; y: number; h: number; zBord: number; zFond: number }
+
+/** Où s'alignent les dos : à deux centimètres du bord, comme on les range à la main. */
+const RETRAIT_DES_DOS = 0.02;
+
+/**
+ * UNE RANGÉE DE LIVRES, debout, dos au jour.
+ *
+ * Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des
+ * étagères ». Ils partaient du FOND ; ils partent du bord, et le vide est
+ * derrière eux, où personne ne le voit. La tranche du haut montre ses pages. Un
+ * flanc que le voisin cache ne se fabrique pas. Rend où elle s'arrête.
+ */
+function rangee(a: Atelier, t: Tablette, hasard: () => number, serre = false): number {
+  const [pages, ...couvertures] = TEINTES.livres;
+  const fin = t.x1 - 0.006;
+  const grand = Math.min(t.h - 0.025, 0.2 + hasard() * 0.075);
+  if (grand < 0.08) return t.x0;
+  let x = t.x0 + 0.004;
+  let derniere = -1;
+  let haut = grand;
+  const lots: { x0: number; x1: number; h: number; z: number; teinte: number; jour: number }[] = [];
+  while (x + 0.016 < fin) {
+    const x0 = x;
+    const h = grand * (0.72 + hasard() * 0.28);
+    // Le plus grand vient un peu plus au bord : de deux voisins, un seul montre alors son flanc.
+    const z = t.zBord + RETRAIT_DES_DOS + (1 - h / grand) * 0.045;
+    // Jamais deux séries voisines de la même couleur.
+    let teinte = Math.floor(hasard() * TEINTES.livres.length);
+    if (teinte === derniere) teinte = (teinte + 1) % TEINTES.livres.length;
+    derniere = teinte;
+    const jour = 0.88 + hasard() * 0.16;
+    const moyenne = 0.016 + hasard() * hasard() * 0.032;
+    // Un seul livre le plus souvent, deux ou trois tomes parfois : au-delà, ils se lisent comme un bloc rayé.
+    const tirage = hasard();
+    const n = tirage < 0.5 ? 1 : tirage < 0.82 ? 2 : 3;
+    for (let k = 0; k < n; k++) {
+      // D'un tome à l'autre, l'épaisseur change, et un peu la lumière.
+      const ep = moyenne * (n > 1 ? 0.72 + hasard() * 0.62 : 1);
+      if (x + ep > fin) break;
+      const j = jour * (n > 1 ? 0.94 + hasard() * 0.12 : 1);
+      // Le dos est rond : une arête au jour, l'autre dans l'ombre. C'est ce trait sombre qui sépare deux livres.
+      const rond: [number, number, number, number, number][] = [[x, z, -0.35, -1, j * 1.06], [x + ep, z, 0.35, -1, j * 0.68]];
+      if (ep > 0.034) rond.splice(1, 0, [x + ep * 0.72, z, 0, -1, j]);
+      a.nappe(rond, t.y, t.y + h, 'papier', TEINTES.livres[teinte]);
+      x += ep;
+    }
+    if (x === x0) break;
+    lots.push({ x0, x1: x, h, z, teinte, jour });
+    // Le titre : un trait clair sur les dos foncés, foncé sur les clairs.
+    if (x - x0 > 0.02 && hasard() < 0.45) {
+      const yt = t.y + h * (0.62 + hasard() * 0.18);
+      const encre = teinte === 0 || teinte === 3 ? couvertures[Math.floor(hasard() * 2) * 2 + 1] : pages;
+      a.boite(x0 + 0.002, x - 0.002, yt, yt + h * 0.055, z - 0.0012, z, 'papier', encre, { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] });
+    }
+    haut = h;
+    x += 0.0008;
   }
-  // Le dernier, penché contre ses voisins.
-  if (x + 0.06 < fin && hasard() < 0.6) {
-    const h = Math.min(hMax - 0.03, 0.2);
-    a.avec(tourner('z', -0.22, [x, y, 0]), () => {
-      a.boite(x, x + 0.025, y, y + h, zFond - 0.16, zFond, 'papier', TEINTES.livres[Math.floor(hasard() * TEINTES.livres.length)], {
-        sans: ['bas', 'arriere'],
-      });
-    });
-    x += 0.07;
-  }
-  // Un vase, parfois, au bout de la rangée.
-  if (fin - x > 0.14 && hasard() < 0.45) {
-    const r = Math.min(0.055, (fin - x) / 3);
-    const hv = Math.min(hMax - 0.03, 0.16);
-    a.tour(
-      [
-        [0, y],
-        [r * 0.8, y, true],
-        [r, y + hv * 0.4],
-        [r * 0.55, y + hv * 0.85],
-        [r * 0.6, y + hv, true],
-        [r * 0.45, y + hv],
-        [0, y + hv * 0.7],
-      ],
-      fin - r - 0.02,
-      zFond - Math.min(profMax, 0.15) / 2,
-      'ceramique',
-      hasard() < 0.5 ? TEINTES.ceramique : TEINTES.sauge,
-      { seg: 14 },
+  lots.forEach((l, k) => {
+    const p = Math.min(t.zFond - l.z, l.h * 0.72);
+    const cache = (v?: { h: number }) => !!v && v.h >= l.h;
+    const sans: OptionsBoite['sans'] = ['bas', 'haut', 'avant', 'arriere'];
+    if (cache(lots[k - 1])) sans.push('gauche');
+    if (cache(lots[k + 1])) sans.push('droite');
+    if (sans.length < 6) a.dansLOmbre(l.jour * 0.86, () => a.boite(l.x0, l.x1, t.y, t.y + l.h, l.z, l.z + p, 'papier', TEINTES.livres[l.teinte], { sans }));
+    a.dansLOmbre(0.86, () => a.boite(l.x0, l.x1, t.y, t.y + l.h, l.z, l.z + p, 'papier', pages, { sans: ['bas', 'gauche', 'droite', 'avant', 'arriere'] }));
+  });
+  // La rangée ne va pas jusqu'au bout : le dernier s'y appuie, son pied un peu plus loin.
+  if (!serre) {
+    const h = Math.min(grand, haut) * 0.96;
+    const pente = 0.17;
+    const pied = x + h * Math.sin(pente);
+    const z = t.zBord + RETRAIT_DES_DOS + 0.004;
+    a.avec(tourner('z', pente, [pied, t.y, 0]), () =>
+      a.boite(pied, pied + 0.022, t.y, t.y + h, z, Math.min(t.zFond, z + h * 0.7), 'papier', TEINTES.livres[(Math.max(0, derniere) + 2) % TEINTES.livres.length], { sans: ['bas', 'arriere'] }),
     );
+    x = pied + 0.024;
   }
+  return x;
+}
+
+/** Des livres couchés, en pile, du plus grand au plus petit. */
+function pile(a: Atelier, t: Tablette, n: number, hasard: () => number): number {
+  let y = t.y;
+  const l = Math.min(0.24, t.x1 - t.x0);
+  const de = Math.floor(hasard() * TEINTES.livres.length);
+  for (let k = 0; k < n; k++) {
+    const ep = 0.02 + hasard() * 0.016;
+    if (y + ep > t.y + t.h - 0.02) break;
+    const w = l * (1 - k * 0.07);
+    const x = t.x0 + (l - w) * hasard();
+    const z = t.zBord + RETRAIT_DES_DOS + 0.004 + hasard() * 0.012;
+    a.boite(x, x + w, y, y + ep, z, Math.min(t.zFond, z + 0.17 - k * 0.01), 'papier', TEINTES.livres[(de + k) % TEINTES.livres.length], { sans: ['bas', 'arriere'] });
+    y += ep;
+  }
+  return y;
+}
+
+/** Un vase à col, ou une coupe évasée. */
+function vasePose(a: Atelier, x: number, y: number, z: number, r: number, h: number, coupe: boolean) {
+  const profil: [number, number, boolean?][] = coupe
+    ? [[r * 0.5, y, true], [r * 0.95, y + h * 0.3], [r * 1.12, y + h * 0.6, true], [r * 1.02, y + h * 0.6, true], [0, y + h * 0.16]]
+    : [[r * 0.72, y, true], [r, y + h * 0.4], [r * 0.5, y + h * 0.86], [r * 0.58, y + h, true], [r * 0.4, y + h * 0.9]];
+  a.tour(profil, x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
+}
+
+/** Un serre-livres : un quart de rond de bois, son dos droit contre le dernier livre. */
+function serreLivres(a: Atelier, x: number, y: number, z0: number, z1: number, bois: string) {
+  const r = 0.095;
+  const tour = [0, 1, 2, 3, 4].map((k) => (k * Math.PI) / 8);
+  const pts = (z: number) => tour.map((q): V3 => [x + r * Math.cos(q), y + r * 1.25 * Math.sin(q), z]);
+  const n = tour.map((q): V3 => [Math.cos(q), Math.sin(q), 0]);
+  a.polygone([[x, y, z0], ...pts(z0)], [0, 0, -1], 'bois', bois);
+  a.bande(pts(z0), pts(z1), n, n, 'bois', bois, false);
+}
+
+/** Une petite plante en pot : elle retombe un peu devant la tablette. */
+function plantule(a: Atelier, x: number, y: number, z: number, r: number, h: number) {
+  a.tour([[r * 0.76, y, true], [r, y + r * 1.7, true], [r - 0.006, y + r * 1.7, true], [0, y + r * 1.5]], x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
+  for (let k = 0; k < 9; k++) {
+    const ang = k * 2.4;
+    const ouvert = 0.35 + (k % 3) * 0.3;
+    a.feuille([x, y + r * 1.4, z], [Math.cos(ang) * ouvert, 0.8, Math.sin(ang) * ouvert], [0, 1, 0], Math.min(0.12, h - r * 1.7) * (0.75 + (k % 3) * 0.12), 0.036, TEINTES.vert[k % 2]);
+  }
+}
+
+/** Un cadre photo, appuyé en arrière. */
+function cadrePose(a: Atelier, x: number, y: number, z: number, w: number, h: number, bois: string) {
+  a.avec(tourner('x', 0.13, [0, y, z]), () => {
+    const face: OptionsBoite = { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] };
+    a.boite(x, x + w, y, y + h, z, z + 0.014, 'bois', bois, { sans: ['bas', 'arriere'] });
+    a.boite(x + 0.012, x + w - 0.012, y + 0.012, y + h - 0.012, z - 0.001, z, 'papier', TEINTES.livres[0], face);
+    a.boite(x + w * 0.24, x + w * 0.76, y + h * 0.22, y + h * 0.52, z - 0.002, z, 'papier', TEINTES.livres[1], face);
+    a.boite(x + w * 0.24, x + w * 0.76, y + h * 0.52, y + h * 0.78, z - 0.002, z, 'papier', TEINTES.livres[3], face);
+  });
+}
+
+/** Une boîte de rangement, son couvercle et son étiquette. */
+function boiteRangee(a: Atelier, t: Tablette, h: number, teinte: string) {
+  const [z, zf] = [t.zBord + 0.022, Math.min(t.zFond, t.zBord + 0.3)];
+  a.boite(t.x0 + 0.004, t.x1 - 0.004, t.y, t.y + h * 0.76, z + 0.004, zf, 'papier', teinte, { sans: ['bas', 'haut', 'arriere'] });
+  a.dansLOmbre(0.93, () => a.boite(t.x0, t.x1, t.y + h * 0.76, t.y + h, z, zf, 'papier', teinte, { sans: ['arriere'] }));
+  const m = (t.x0 + t.x1) / 2;
+  a.boite(m - 0.03, m + 0.03, t.y + h * 0.3, t.y + h * 0.52, z + 0.0025, z + 0.004, 'papier', TEINTES.livres[0], { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] });
+}
+
+/**
+ * CE QU'ON POSE SUR UNE TABLETTE. Des livres surtout, et ce qui vit avec eux.
+ * `rang` tourne sur des compositions différentes, une sur deux retournée :
+ * d'une tablette à la suivante, on ne retrouve jamais la même.
+ */
+export function livres(a: Atelier, t: Tablette, hasard: () => number, rang = Math.floor(hasard() * 12), bois: string = TEINTES.chene) {
+  const L = t.x1 - t.x0;
+  if (L < 0.06 || t.h < 0.1) return;
+  const miroir: Affine = [-1, 0, 0, t.x0 + t.x1, 0, 1, 0, 0, 0, 0, 1, 0];
+  const garnir = () => {
+    const sur = (de: number, a1: number): Tablette => ({ ...t, x0: t.x0 + de, x1: t.x0 + a1 });
+    const zObjet = Math.min(t.zBord + 0.1, (t.zBord + t.zFond) / 2);
+    const r = Math.min(0.052, (t.zFond - t.zBord) / 2 - 0.012);
+    // Trop court pour composer : des livres, et de l'air au bout.
+    if (L < 0.5) {
+      const cas = rang % 4;
+      if (cas === 1 && L > 0.2) {
+        const y = pile(a, sur(0.02, Math.min(L - 0.02, 0.24)), 4, hasard);
+        if (t.y + t.h - y > 0.12) vasePose(a, t.x0 + 0.13, y, zObjet, r * 0.8, 0.09, true);
+      } else rangee(a, sur(0, L * (cas === 0 ? 0.92 : 0.62)), hasard, cas === 0);
+      return;
+    }
+    const droite = L - 0.03;
+    switch (rang % 6) {
+      case 0: // Des livres, puis une pile et ce qu'on a posé dessus.
+        rangee(a, sur(0, L - 0.36), hasard);
+        {
+          const y = pile(a, sur(droite - 0.235, droite), 3, hasard);
+          if (t.y + t.h - y > 0.13) vasePose(a, t.x0 + droite - 0.12, y, zObjet, r * 0.85, Math.min(0.11, t.y + t.h - y - 0.03), hasard() < 0.5);
+        }
+        break;
+      case 1: // Deux boîtes, et des livres serrés contre elles.
+        {
+          const l = Math.min(0.27, L * 0.3);
+          const h = Math.min(t.h - 0.05, 0.17);
+          boiteRangee(a, sur(0.02, 0.02 + l), h, TEINTES.livres[3]);
+          rangee(a, sur(0.035 + l, L), hasard, true);
+        }
+        break;
+      case 2: // Un cadre, une plante, et quelques livres.
+        rangee(a, sur(0, L - 0.42), hasard);
+        cadrePose(a, t.x0 + droite - 0.31, t.y, t.zBord + 0.075, 0.155, Math.min(t.h - 0.04, 0.21), bois);
+        plantule(a, t.x0 + droite - 0.065, t.y, zObjet, r, Math.min(0.24, t.h - 0.03));
+        break;
+      case 3: // La rangée pleine.
+        rangee(a, sur(0, L), hasard, true);
+        break;
+      case 4: // Un serre-livres, un vase.
+        {
+          const x = rangee(a, sur(0, L - 0.28), hasard, true);
+          serreLivres(a, x + 0.002, t.y, t.zBord + 0.03, Math.min(t.zFond, t.zBord + 0.13), bois);
+          vasePose(a, t.x0 + droite - 0.065, t.y, zObjet, r, Math.min(0.2, t.h - 0.04), false);
+        }
+        break;
+      default: // Une pile au milieu, entre deux rangées.
+        {
+          const m = Math.max(0.2, L * 0.36);
+          rangee(a, sur(0, m), hasard, true);
+          pile(a, sur(m + 0.02, m + 0.25), 5, hasard);
+          rangee(a, sur(m + 0.27, L), hasard, true);
+        }
+    }
+  };
+  if (Math.floor(rang / 6 + rang) % 2) a.avec(miroir, garnir);
+  else garnir();
 }
 
 function bibliotheque(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
@@ -2276,15 +2489,26 @@ function bibliotheque(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   a.boite(-W / 2, -W / 2 + e, 0, H, -D / 2, D / 2, mat, bois, { r: 0.002 });
   a.boite(W / 2 - e, W / 2, 0, H, -D / 2, D / 2, mat, bois, { r: 0.002 });
   a.boite(-W / 2 + e, W / 2 - e, H - e, H, -D / 2, D / 2, mat, bois);
-  a.boite(-W / 2 + e, W / 2 - e, 0, hSocle, -D / 2 + 0.01, D / 2, mat, bois);
+  // La plinthe, presque au nu : trois centimètres en retrait, la tablette du bas la cachait, et le meuble flottait.
+  a.dansLOmbre(0.9, () => a.boite(-W / 2 + e, W / 2 - e, 0, hSocle - e, -D / 2 + 0.01, D / 2, mat, bois, { sans: ['haut', 'bas', 'gauche', 'droite', 'arriere'] }));
   // Le fond, au creux des tablettes : le jour n'y entre qu'à moitié.
-  a.dansLOmbre(0.62, () => a.boite(-W / 2 + e, W / 2 - e, hSocle, H - e, D / 2 - 0.006, D / 2, mat, bois));
+  // Il passe devant la plinthe du mur (12 mm) : elle traversait le bas du meuble d'un trait blanc.
+  const zFond = D / 2 - 0.018;
+  a.dansLOmbre(0.62, () => a.boite(-W / 2 + e, W / 2 - e, hSocle, H - e, zFond, D / 2, mat, bois, { sans: ['haut', 'bas', 'gauche', 'droite'] }));
+  // Une tablette de plus d'un mètre plie sous les livres : un montant la porte.
+  const travees = Math.max(1, Math.round(W / 0.85));
+  const l = (W - e * (travees + 1)) / travees;
   const n = Math.max(2, Math.round((H - hSocle) / 0.34));
   const pas = (H - hSocle - e) / n;
-  for (let k = 0; k < n; k++) {
-    const y = hSocle + k * pas;
-    if (k > 0) a.boite(-W / 2 + e, W / 2 - e, y - e / 2, y + e / 2, -D / 2 + 0.005, D / 2 - 0.006, mat, bois);
-    livres(a, -W / 2 + e, W / 2 - e, y + (k > 0 ? e / 2 : 0), pas - e, D / 2 - 0.008, D - 0.03, c.hasard);
+  const depart = Math.floor(c.hasard() * 6);
+  for (let v = 0; v < travees; v++) {
+    const x0 = -W / 2 + e + v * (l + e);
+    if (v > 0) a.boite(x0 - e, x0, hSocle, H - e, -D / 2 + 0.002, zFond, mat, bois, { sans: ['haut', 'bas', 'arriere'] });
+    for (let k = 0; k < n; k++) {
+      const y = hSocle + k * pas;
+      a.boite(x0, x0 + l, y - (k > 0 ? e / 2 : e), y + (k > 0 ? e / 2 : 0), -D / 2 + 0.005, zFond, mat, bois, { sans: ['gauche', 'droite', 'arriere'] });
+      livres(a, { x0, x1: x0 + l, y: y + (k > 0 ? e / 2 : 0), h: pas - e, zBord: -D / 2 + 0.005, zFond }, c.hasard, depart + k * 5 + v * 2, bois);
+    }
   }
 }
 
@@ -2306,14 +2530,7 @@ function etagereMurale(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     return;
   }
   a.boite(-W / 2, W / 2, 0, 0.025, -D / 2, D / 2, 'bois', c.teinte ?? TEINTES.chene, { r: 0.003 });
-  livres(a, -W / 2, W / 2 - 0.15, 0.025, H - 0.03, D / 2, D - 0.02, c.hasard);
-  // Une plante en pot au bout.
-  const r = Math.min(0.05, D / 3);
-  a.tour([[0, 0.025], [r * 0.8, 0.025, true], [r, 0.025 + 0.09], [r - 0.006, 0.025 + 0.09, true], [0, 0.025 + 0.08]], W / 2 - 0.08, 0, 'ceramique', TEINTES.ceramique, { seg: 16 });
-  for (let k = 0; k < 9; k++) {
-    const ang = (k / 9) * Math.PI * 2;
-    a.feuille([W / 2 - 0.08, 0.11, 0], [Math.cos(ang) * 0.6, 0.8, Math.sin(ang) * 0.6], [0, 1, 0], Math.min(0.1, H - 0.1), 0.035, TEINTES.vert[k % 3]);
-  }
+  livres(a, { x0: -W / 2 + 0.03, x1: W / 2 - 0.02, y: 0.025, h: H - 0.03, zBord: -D / 2, zFond: D / 2 - 0.002 }, c.hasard, 2, c.teinte ?? TEINTES.chene);
 }
 
 function casiers(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
@@ -2343,39 +2560,71 @@ function casiers(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       if (tirage < 0.3) {
         const tt = [TEINTES.lin, TEINTES.sauge, TEINTES.argile][Math.floor(c.hasard() * 3)];
         a.boite(x0 + 0.012, x0 + lx - 0.012, y0, y0 + ly - 0.012, -D / 2 + 0.01, D / 2 - 0.01, 'tissu', tt, { r: 0.012, seg: 1 });
-      } else if (tirage < 0.7) {
-        livres(a, x0, x0 + lx, y0, ly, D / 2 - 0.005, D - 0.03, c.hasard);
+        // La poignée du panier : une ouverture, sans matière de plus.
+        a.dansLOmbre(0.45, () => a.boite(x0 + lx / 2 - 0.045, x0 + lx / 2 + 0.045, y0 + ly * 0.72, y0 + ly * 0.72 + 0.026, -D / 2 + 0.0085, -D / 2 + 0.01, 'tissu', tt, { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] }));
+      } else if (tirage < 0.8) {
+        livres(a, { x0, x1: x0 + lx, y: y0, h: ly, zBord: -D / 2, zFond: D / 2 - 0.005 }, c.hasard, i + j * 3);
       }
     }
   }
 }
 
+/**
+ * UNE PORTE DE MÉTAL BROSSÉ. Une plaque d'un seul gris se lit comme du carton :
+ * ce qui dit « acier », c'est la bande claire, debout, que le jour y étire. Elle
+ * part dans le jour des sommets (voir `Atelier.creux`) : ni image, ni lampe.
+ * Les deux arêtes debout sont rondes ; la face regarde vers −z.
+ */
+function porteBrossee(a: Atelier, x0: number, x1: number, y0: number, y1: number, zF: number, ep: number, mat: Matiere, couleur: string) {
+  const [r, l] = [0.014, x1 - x0];
+  type Point = [number, number, number, number, number];
+  const rond = (cx: number, s: number): Point[] => [0, 1, 2].map((k) => {
+    const [c, n] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+    return [cx + s * r * c, zF + r - r * n, s * c, -n, 0.8];
+  });
+  const profil: Point[] = [
+    [x0, zF + ep, -1, 0, 0.74],
+    ...rond(x0 + r, -1),
+    ...([[0.16, 0.9], [0.36, 1.16], [0.48, 1.08], [0.8, 0.88]] as const).map(([t, jour]): Point => [x0 + l * t, zF, 0, -1, jour]),
+    ...rond(x1 - r, 1).reverse(),
+    [x1, zF + ep, 1, 0, 0.74],
+  ];
+  a.nappe(profil, y0, y1, mat, couleur);
+  for (const [y, n] of [[y0, -1], [y1, 1]]) a.polygone(profil.map(([x, z]): V3 => [x, y, z]), [0, n, 0], mat, couleur);
+}
+
 /*
-  LE RÉFRIGÉRATEUR — portes galbées, poignées barres, congélateur en bas.
+  LE RÉFRIGÉRATEUR — la caisse, son joint noir, puis les portes : c'est le
+  retrait du joint qui détache une porte. Congélateur en bas, et deux poignées
+  qui se font face de part et d'autre de la séparation.
 */
 function refrigerateur(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   /*
     L'INOX BROSSÉ des images de référence, en gris satiné : un vrai métal n'a
-    rien à refléter dans la maquette, il y sortait noir. Les flancs, eux, sont
-    d'un gris plus soutenu, comme sur les appareils d'aujourd'hui.
+    rien à refléter dans la maquette, il y sortait noir. Les flancs sont peints,
+    d'un gris un peu plus soutenu, comme sur les appareils d'aujourd'hui.
   */
   const corps = c.teinte ?? TEINTES.inoxBrosse;
-  const flancs = c.teinte ?? TEINTES.grisAppareil;
   const zF = -D / 2 + 0.035;
+  const [ep, joints] = [0.045, 0.01];
+  const zC = zF + ep + joints;
+  const caisse = (mat: Matiere, couleur: string) => {
+    a.boite(-W / 2, W / 2, 0.02, H, zC, D / 2, mat, couleur, { r: 0.01, seg: 1, sans: ['bas'] });
+    // Le joint, huit millimètres en retrait, et le socle.
+    a.boite(-W / 2 + 0.008, W / 2 - 0.008, 0.06, H - 0.008, zF + ep, zC, 'noir', TEINTES.anthracite, { sans: ['avant', 'arriere'] });
+    a.boite(-W / 2 + 0.01, W / 2 - 0.01, 0, 0.06, zF + 0.05, D / 2 - 0.02, 'noir', TEINTES.anthracite, { sans: ['bas', 'haut', 'arriere'] });
+  };
   if (W > 0.8) {
     // L'AMÉRICAIN : deux portes pleine hauteur, le distributeur sur la gauche.
-    const inox = c.teinte ?? TEINTES.inox;
-    a.boite(-W / 2, W / 2, 0.02, H, zF + 0.045, D / 2, 'inox', inox, { r: 0.012, seg: 1, sans: ['bas'] });
-    a.boite(-W / 2 + 0.01, W / 2 - 0.01, 0, 0.06, zF + 0.05, D / 2 - 0.02, 'noir', TEINTES.anthracite);
-    a.boite(-W / 2, -0.004, 0.06, H, zF, zF + 0.045, 'inox', inox, { r: 0.012, seg: 1, sans: ['arriere'] });
-    a.boite(0.004, W / 2, 0.06, H, zF, zF + 0.045, 'inox', inox, { r: 0.012, seg: 1, sans: ['arriere'] });
+    const inox = c.teinte ?? TEINTES.inoxBrosse;
+    caisse('inox', inox);
+    porteBrossee(a, -W / 2, -0.004, 0.06, H, zF, ep, 'inox', inox);
+    porteBrossee(a, 0.004, W / 2, 0.06, H, zF, ep, 'inox', inox);
     a.boite(-W / 4 - 0.1, -W / 4 + 0.1, H * 0.52, H * 0.72, zF - 0.004, zF, 'noir', TEINTES.noir, { r: 0.01 });
-    poignee(a, -0.04, H * 0.55, zF, Math.min(0.9, H * 0.5), true);
-    poignee(a, 0.04, H * 0.55, zF, Math.min(0.9, H * 0.5), true);
+    for (const x of [-0.045, 0.045]) poignee(a, x, H * 0.55, zF, Math.min(0.9, H * 0.5), true, 0.008);
     return;
   }
-  a.boite(-W / 2, W / 2, 0.02, H, zF + 0.045, D / 2, 'laque', flancs, { r: 0.01, seg: 1, sans: ['bas'] });
-  a.boite(-W / 2 + 0.01, W / 2 - 0.01, 0, 0.06, zF + 0.05, D / 2 - 0.02, 'noir', TEINTES.anthracite);
+  caisse('laque', c.teinte ?? TEINTES.grisAppareil);
   /*
     LE FRIGO TOP — agent testeur PLAN 3D : un réfrigérateur de 50 cm sous
     un plan de travail recevait les deux poignées d'un combiné, à 30 cm
@@ -2384,15 +2633,16 @@ function refrigerateur(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     un mètre, c'est une seule porte et une seule poignée, dans sa hauteur.
   */
   if (H < 1) {
-    a.boite(-W / 2, W / 2, 0.06, H, zF, zF + 0.045, 'laque', corps, { r: 0.012, seg: 1, sans: ['arriere'] });
-    poignee(a, W / 2 - 0.05, 0.06 + (H - 0.06) * 0.55, zF, Math.min(0.36, (H - 0.06) * 0.5), true);
+    porteBrossee(a, -W / 2, W / 2, 0.06, H, zF, ep, 'laque', corps);
+    poignee(a, W / 2 - 0.05, 0.06 + (H - 0.06) * 0.55, zF, Math.min(0.36, (H - 0.06) * 0.5), true, 0.007);
     return;
   }
   const hb = Math.min(0.75, H * 0.36);
-  a.boite(-W / 2, W / 2, 0.06, hb - 0.003, zF, zF + 0.045, 'laque', corps, { r: 0.012, seg: 1, sans: ['arriere'] });
-  a.boite(-W / 2, W / 2, hb + 0.003, H, zF, zF + 0.045, 'laque', corps, { r: 0.012, seg: 1, sans: ['arriere'] });
-  poignee(a, W / 2 - 0.05, hb + 0.3, zF, 0.36, true);
-  poignee(a, W / 2 - 0.05, hb - 0.2, zF, 0.24, true);
+  porteBrossee(a, -W / 2, W / 2, 0.06, hb - 0.005, zF, ep, 'laque', corps);
+  porteBrossee(a, -W / 2, W / 2, hb + 0.005, H, zF, ep, 'laque', corps);
+  const [basse, haute] = [Math.min(0.3, (hb - 0.06) * 0.6), Math.min(0.46, (H - hb) * 0.5)];
+  poignee(a, W / 2 - 0.05, hb + 0.06 + haute / 2, zF, haute, true, 0.007);
+  poignee(a, W / 2 - 0.05, hb - 0.06 - basse / 2, zF, basse, true, 0.007);
 }
 
 /*
@@ -2498,41 +2748,27 @@ export function electromenager(a: Atelier, g: Gabarit, c: Commande) {
   const corps = c.teinte ?? TEINTES.laque;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, 0, H, zF, D / 2, 'laque', corps, { r: [0.015, 0.012, 0.015], seg: 1 });
-  // Le bandeau : bac à produits, afficheur, manette.
-  a.boite(-W / 2 + 0.03, -W / 2 + 0.2, H - 0.11, H - 0.03, zF - 0.004, zF, 'laque', TEINTES.laque, { r: 0.004 });
-  a.boite(0.0, 0.1, H - 0.085, H - 0.055, zF - 0.002, zF, 'ecran', TEINTES.ecran);
-  a.tube([W / 2 - 0.09, H - 0.07, zF], [W / 2 - 0.09, H - 0.07, zF - 0.025], 0.028, 0.026, 'inox', TEINTES.chrome, { seg: 16 });
-  // Le hublot : un anneau chromé, une vitre fumée bombée.
-  const R = Math.min(W, H) * 0.3;
-  const yc = Math.min(H * 0.45, H - 0.13 - R);
+  /** Un trait d'ombre dans la façade : la fente entre deux pièces, à fleur de tôle. */
+  const fente = (x0: number, x1: number, y0: number, y1: number) =>
+    a.polygone([[x0, y0, zF - 0.0008], [x1, y0, zF - 0.0008], [x1, y1, zF - 0.0008], [x0, y1, zF - 0.0008]], [0, 0, -1], 'noir', JOINT);
+  /*
+    LA FAÇADE EN TROIS PIÈCES : le bandeau, la porte, le socle. Sans leurs
+    fentes, la machine était un cube à hublot. Le bac à produits se détache de
+    même, d'un filet autour de lui.
+  */
+  const yB = H - 0.13;
+  fente(-W / 2 + 0.012, W / 2 - 0.012, yB - 0.004, yB);
+  fente(-W / 2 + 0.012, W / 2 - 0.012, 0.086, 0.09);
+  fente(-W / 2 + 0.027, -W / 2 + 0.203, H - 0.113, H - 0.027);
+  a.boite(-W / 2 + 0.03, -W / 2 + 0.2, H - 0.11, H - 0.03, zF - 0.004, zF, 'laque', corps, { r: 0.004, sans: ['arriere'] });
+  a.boite(0.02, W / 2 - 0.03, H - 0.1, H - 0.04, zF - 0.002, zF, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
+  a.tube([-0.045, H - 0.07, zF], [-0.045, H - 0.07, zF - 0.025], 0.03, 0.028, 'inox', TEINTES.inox, { seg: 16, bouts: 'haut' });
+  // Le hublot : un large verre fumé et bombé, cerclé d'un anneau mince.
+  const R = Math.min(W, H) * 0.33;
+  const yc = Math.max(0.1 + R, (yB + 0.09) / 2);
   a.avec(composer(deplacer(0, yc, zF), tourner('x', -Math.PI / 2)), () => {
-    a.tour(
-      [
-        [R * 0.74, 0, true],
-        [R, 0, true],
-        [R, 0.012],
-        [R * 0.96, 0.026],
-        [R * 0.8, 0.028],
-        [R * 0.74, 0.016, true],
-      ],
-      0,
-      0,
-      'chrome',
-      TEINTES.chrome,
-      { seg: 32 },
-    );
-    a.tour(
-      [
-        [R * 0.75, 0.012, true],
-        [R * 0.5, 0.02],
-        [0, 0.024],
-      ],
-      0,
-      0,
-      'ecran',
-      TEINTES.hublot,
-      { seg: 32 },
-    );
+    a.tour([[R, 0, true], [R, 0.016], [R * 0.95, 0.027], [R * 0.86, 0.026, true]], 0, 0, 'chrome', TEINTES.chrome, { seg: 32 });
+    a.tour([[R * 0.86, 0.026, true], [R * 0.62, 0.014], [R * 0.3, 0.03], [0, 0.036]], 0, 0, 'ecran', TEINTES.hublot, { seg: 32 });
   });
 }
 
@@ -4071,11 +4307,18 @@ function ombreDe(m: ModeleLocal, W: number, D: number, [gauche, droite]: Joints 
   const [ex, ez] = [W / 2 + marge, D / 2 + marge];
   if (force > OMBRE_FRANCHE) {
     // Du bout gauche au bout droit ; contre un voisin, le bout reste au cœur de l'image (u = 0,5) et s'arrête au joint.
-    const bouts: [number, number][] = [gauche === null ? [-ex, 0] : [-gauche, 0.5]];
-    if ((gauche === null) !== (droite === null)) bouts.push([0, 0.5]);
-    bouts.push(droite === null ? [ex, 1] : [droite, 0.5]);
+    // Un bout libre s'arrondit sur la profondeur du meuble, pas sur sa largeur : étirée sous un meuble
+    // long, l'ombre faisait un ventre au milieu, rien aux angles, et le meuble flottait.
+    const arrondi = Math.min(ex, ez);
+    const bouts: [number, number][] = gauche === null ? [[-ex, 0]] : [[-gauche, 0.5]];
+    if (gauche === null && !(seul && ex - arrondi < 0.02)) bouts.push([-ex + arrondi, 0.5]);
+    if (droite === null) {
+      if (ex - arrondi >= 0.02 || gauche !== null) bouts.push([ex - arrondi, 0.5]);
+      bouts.push([ex, 1]);
+    } else bouts.push([droite, 0.5]);
     for (let k = 1; k < bouts.length; k++) {
       const [[xa, ua], [xb, ub]] = [bouts[k - 1], bouts[k]];
+      if (xb - xa < 1e-6) continue;
       quad(pose(xa, -ez, ua, 0), pose(xb, -ez, ub, 0), pose(xb, ez, ub, 1), pose(xa, ez, ua, 1));
     }
   } else {
@@ -4200,7 +4443,8 @@ export function maillageDesMeubles(
     let g = groupes.get(cle);
     if (!g) {
       const rgb = composantesDe(couleur);
-      g = { code, rgb: code === CODE_MENUISERIE ? rgb : adoucirLeBlanc(rgb), rug, met, nV: 0, nI: 0, parts: [] };
+      // Ce qui éclaire garde sa clarté : c'est la lampe qui la règle (voir `luminaires3d`).
+      g = { code, rgb: code === CODE_MENUISERIE || code % 100 === RENDU.lumiere.code ? rgb : adoucirLeBlanc(rgb), rug, met, nV: 0, nI: 0, parts: [] };
       groupes.set(cle, g);
     }
     return g;
@@ -4211,7 +4455,7 @@ export function maillageDesMeubles(
     const modele = modeleDe(p);
     for (const gl of modele.groupes) {
       const r = RENDU[gl.mat];
-      const blanche = visite && gl.mat === 'laque' && EST_MENUISERIE.test(p.category) && Math.max(...composantesDe(gl.couleur)) > SEUIL_DU_BLANC;
+      const blanche = visite && EST_LISSE[gl.mat] && Math.max(...composantesDe(gl.couleur)) > (EST_MENUISERIE.test(p.category) ? SEUIL_DU_BLANC : CLAIR);
       const g = groupe(`${blanche ? 'menuiserie|' : ''}${gl.mat}|${gl.couleur}`, blanche ? CODE_MENUISERIE : r.code, gl.couleur, r.rugosite, r.metal);
       g.parts.push({ gl, p, y: p.yb });
       g.nV += gl.v.length;
@@ -4235,7 +4479,7 @@ export function maillageDesMeubles(
     const code = r.code === 0 ? CODE_APPAREIL : r.code;
     const g = groupe(
       lampe === null ? `app|${gl.mat}|${gl.couleur}` : `${gl.mat}|${gl.couleur}|L${lampe}`,
-      lampe === null ? code : r.code + 100 * (lampe + 1),
+      lampe === null ? code : code + 100 * (lampe + 1),
       gl.couleur,
       r.rugosite,
       r.metal,
@@ -4266,7 +4510,7 @@ export function maillageDesMeubles(
         const c = Math.cos(p.yaw);
         const s = Math.sin(p.yaw);
         const bois = gl.mat === 'bois';
-        const ombree = g.code < 3 && p.yb < EN_HAUTEUR && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`);
+        const ombree = (g.code < 3 || (g.code === CODE_MENUISERIE && !EST_MENUISERIE.test(p.category))) && p.yb < EN_HAUTEUR && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`);
         for (let j = 0; j < v.length; j += PAR_SOMMET) {
           const x = v[j];
           const z = v[j + 2];

@@ -250,3 +250,67 @@ func laPoseLue() {
   verifier("un arrêt après un virage trop rapide laisse son image", arrets == 60 && muets == 0, "\(arrets) sur 60")
   verifier("et la main arrêtée ne relit pas la même", gardees == 60 && immobiles == 241, "\(gardees) gardées, \(immobiles) sautées")
 }
+
+/**
+ Virages vifs entre deux arrêts, cinq lectures par seconde. Une image prise à
+ plus d'un quart de tour par seconde ne se garde pas ; et chaque arrêt laisse la sienne.
+ */
+func lAllure() {
+  var (gardees, floues, arrets, vus) = (0, 0, 0, 0)
+  var (gardeesAvant, flouesAvant) = (0, 0)
+  for _ in 0..<40 {
+    var gestes: [(t0: Double, t1: Double, a0: Double, a1: Double)] = []
+    var (t, a) = (0.0, 0.0)
+    while t < 60 {
+      let d = Double.random(in: 0.3...1.2, using: &h)
+      gestes.append((t, t + d, a, a)); t += d
+      let k = Double.random(in: 0.25...0.7, using: &h)
+      let b = a + (Bool.random(using: &h) ? 1 : -1) * Double.random(in: 0.5...2.1, using: &h)
+      gestes.append((t, t + k, a, b)); (t, a) = (t + k, b)
+    }
+    func ou(_ t: Double) -> (angle: Double, geste: Int) {
+      let i = gestes.firstIndex { t < $0.t1 } ?? gestes.count - 1
+      let g = gestes[i], s = min(1, max(0, (t - g.t0) / (g.t1 - g.t0)))
+      return (g.a0 + (g.a1 - g.a0) * s * s * (3 - 2 * s) + 0.0035 * sin(23 * t), i)
+    }
+    func viser(_ t: Double) -> SIMD3<Float> { let x = ou(t).angle; return SIMD3<Float>(Float(sin(x)), 0, Float(cos(x))) }
+    /// L'image la plus récente à cet instant : ARKit en livre une tous les soixantièmes.
+    func image(_ t: Double) -> Double { (t * 60).rounded(.down) / 60 }
+    let o = SIMD3<Float>(0, 1.45, 0)
+    var (pose, poseAvant) = (PoseLue(), PoseLue())
+    var lectureAvant: Allure?
+    var ici = Set<Int>()
+    var k = 1.0
+    while k * 0.2 < t - 0.3 {
+      let un = image(k * 0.2 + Double.random(in: 0...0.024, using: &h))
+      let deux = image(un + Allure.ECART + Double.random(in: 0.001...0.018, using: &h))
+      k += 1
+      let vraie = { (t: Double) in abs(ou(t + 0.004).angle - ou(t - 0.004).angle) / 0.008 }
+      // Avant : la moyenne depuis la lecture d'avant.
+      let l = Allure(quand: un, visee: viser(un))
+      let v = lectureAvant?.vitesse(l) ?? 0
+      lectureAvant = l
+      if poseAvant.neuve(o, l.visee) {
+        poseAvant.lue(o, l.visee, vitesse: v)
+        if v <= MemoireDeProfondeur.TROP_VITE { gardeesAvant += 1; flouesAvant += vraie(un) > 1.57 ? 1 : 0 }
+      }
+      // Maintenant, dans l'ordre de `RoomColorSampler`.
+      guard pose.neuve(o, l.visee) else { ici.insert(ou(un).geste); continue }
+      let m = Allure(quand: deux, visee: viser(deux))
+      guard let w = l.vitesse(m), pose.neuve(o, m.visee) else { continue }
+      pose.lue(o, m.visee, vitesse: w)
+      guard w <= MemoireDeProfondeur.TROP_VITE else { continue }
+      gardees += 1
+      floues += vraie(deux) > 1.57 ? 1 : 0
+      ici.insert(ou(deux).geste)
+    }
+    for (i, g) in gestes.enumerated() where i % 2 == 0 && i > 0 && g.t1 < t - 0.5 && g.t1 - g.t0 > 0.45 {
+      arrets += 1
+      vus += ici.contains(i) ? 1 : 0
+    }
+  }
+  let part = { (n: Int, sur: Int) in "\(n) sur \(sur)" }
+  verifier("une image prise en plein virage ne se garde plus", Double(floues) < 0.05 * Double(gardees) && flouesAvant > 3 * floues,
+    "\(part(floues, gardees)), \(part(flouesAvant, gardeesAvant)) d'une lecture à l'autre")
+  verifier("et chaque arrêt d'une demi-seconde laisse la sienne", vus == arrets, part(vus, arrets))
+}

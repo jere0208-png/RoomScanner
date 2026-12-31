@@ -31,13 +31,13 @@ import { Presse } from './Presse';
   LA QUESTION, APRÈS LE FILM — et seulement si personne n'y a répondu.
   Après avoir vu ce que fait l'application, pas avant : demander « êtes-vous
   électricien ? » à qui ne sait pas encore ce qu'il a téléchargé, c'est lui
-  faire choisir à l'aveugle. « Passer » reste possible et laisse le grand
-  public ; le menu du plan reproposera le mode à qui le cherche.
+  faire choisir à l'aveugle. Le menu du plan repropose le mode à qui le
+  cherche.
 */
 const CHOIX: { elec: boolean; titre: string; phrase: string }[] = [
   {
     elec: false,
-    titre: 'Mesurer et aménager',
+    titre: 'Mesurer et meubler',
     phrase: 'Scanner son logement, le mesurer, le meubler. C’est gratuit.',
   },
   /*
@@ -96,8 +96,10 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
     onFini();
   };
   /*
-    « PASSER » EST UNE RÉPONSE : LE GRAND PUBLIC — relevé « renovation » :
-    « Passer » au premier lancement allumait ensuite le mode Électricité.
+    PLUS DE « PASSER » — personne ne savait ce qu'il sautait, et il répondait
+    déjà comme la première carte (patron, 31/12). Seul le geste de retour du
+    système passe encore par ici. C'EST UNE RÉPONSE : LE GRAND PUBLIC —
+    relevé « renovation » : elle allumait ensuite le mode Électricité.
     Laissée sans réponse, la question ouvrait la porte à `deduireDuPasse` :
     au lancement suivant, le plan d'exemple enregistré (qui porte des
     prises) suffisait à tout passer en électricité, dans le dos de celui qui
@@ -113,11 +115,6 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={passer}>
       <View style={[styles.fond, { paddingTop: marges.top + 8 }]}>
-        <View style={styles.barre}>
-          <Presse accessibilityRole="button" accessibilityLabel="Passer la question" hitSlop={12} onPress={passer}>
-            <Text style={styles.passer}>Passer</Text>
-          </Presse>
-        </View>
         {/*
           LA FICHE DU CHOIX — demande du patron : « une belle fiche moderne au
           début pour le choix si on veut l'élec ou pas, avec des grosses icônes
@@ -173,8 +170,6 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg, paddingHorizontal: 20 },
-    barre: { flexDirection: 'row', justifyContent: 'flex-end', minHeight: 32 },
-    passer: { color: c.inkSoft, fontSize: 16, fontWeight: '600' },
     // Jusqu'aux bords de l'écran : la marge est dedans, l'ombre des cartes a sa place.
     defile: { marginHorizontal: -20 },
     question: { flexGrow: 1, justifyContent: 'center', paddingTop: 12, paddingHorizontal: 20 },

@@ -23,7 +23,7 @@ export function RoomScanVisite(p) {
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
   React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
-    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.jardin]);
+    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.foyers, p.jardin]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
   const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
@@ -33,9 +33,9 @@ export function RoomScanVisite(p) {
 /** Le jour de la visite, cuit par le vrai fichier du module (voir jour.js) ; `null` sans compilateur. */
 async function jourDe(p) {
   if (!p.baies || !window.__jourCuit) return null; const T = (x) => Array.from(x || []);
-  const j = await window.__jourCuit({ maillage: T(p.maillage), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1) }); if (!j) return null;
+  const j = await window.__jourCuit({ maillage: T(p.maillage), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1), foyers: T(p.foyers) }); if (!j) return null;
   const o = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const f = (s) => new Float32Array(o(s).buffer);
-  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), baies: T(p.baies).slice(1) };
+  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), ambres: f(j.ambres), baies: T(p.baies).slice(1) };
 }
 
 function creer(hote) {
@@ -65,6 +65,6 @@ function creer(hote) {
         const k = Math.max(0.001, Math.min(1, kDe + (kVers - kDe) * v(0))); groupe.scale.y = k; groupe.position.y = pivot * (1 - k);
         orb = ecart.map((e, j) => v(j + 1) + e * (1 - t) * (1 - t)); dessiner(); if (t < 1) requestAnimationFrame(image); else requestAnimationFrame(() => fini(true)); };
       requestAnimationFrame(image); },
-    donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, baies: props.baies, fond: props.fond, orbite: orb },
+    donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, baies: props.baies, foyers: props.foyers, fond: props.fond, orbite: orb },
     fin() { r.dispose(); hote.innerHTML = ''; } };
 }

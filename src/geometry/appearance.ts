@@ -38,13 +38,13 @@ export function inkOn(hex: string): string {
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const valid = (c?: string): c is string => !!c && HEX.test(c);
 
-const rgbDe = (hex: string): [number, number, number] => [
+export const rgbDe = (hex: string): [number, number, number] => [
   parseInt(hex.slice(1, 3), 16),
   parseInt(hex.slice(3, 5), 16),
   parseInt(hex.slice(5, 7), 16),
 ];
 
-const hexDe = (c: [number, number, number]) =>
+export const hexDe = (c: [number, number, number]) =>
   `#${c
     .map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0'))
     .join('')}`;
@@ -661,7 +661,7 @@ export function couleurMajoritaire(
 }
 
 /** sRGB (0–255) → CIELAB, blanc D65. */
-function versLab(r: number, g: number, b: number): [number, number, number] {
+export function versLab(r: number, g: number, b: number): [number, number, number] {
   const lin = (v: number) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;

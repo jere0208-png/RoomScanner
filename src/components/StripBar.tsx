@@ -46,7 +46,7 @@ import { DELAI_EN_LISTE, Presse } from './Presse';
 export interface StripAction {
   label: string;
   onPress: () => void;
-  /** Second rôle : contour discret plutôt qu'aplat plein. */
+  /** Rond pâle (`true`) ou plein (`false`) : plein veut dire « en marche ». */
   ghost?: boolean;
   /**
    * Le crayon devant le mot : il dit « ça s'édite » là où le mot seul ne
@@ -537,14 +537,14 @@ export function StripBar({
       {/* PARTIE BASSE : CE QU'ON PEUT EN FAIRE — une ligne, qui défile. */}
       {actions.length > 0 && (
       <RangeeDActions styles={styles}>
-        {actions.map((a, rang) => {
+        {actions.map((a) => {
           /*
-            UN SEUL GESTE PLEIN, LE PREMIER — contrôle du 30/12 : huit ronds bleus
-            à la file, et aucun ne se distinguait. Les autres sont pâles, sauf
-            celui qui dit un état (`ghost: false`). Un geste qui retire l'est
-            toujours : rouge sur bleu, on ne le voyait pas.
+            UN ROND PLEIN DIT « ALLUMÉ », ET RIEN D'AUTRE (`ghost: false`). Le
+            premier l'était aussi, pour se distinguer : cinq lecteurs neufs sur
+            neuf hésitaient avec « Mesures », « déjà allumé ». Un geste qui retire
+            est toujours pâle : rouge sur bleu, on ne le voyait pas.
           */
-          const pale = !!a.danger || (a.ghost ?? (rang > 0 && !!a.sansMot));
+          const pale = !!a.danger || (a.ghost ?? !!a.sansMot);
           const texte = pale
             ? styles.bandeauBtnGhostTexte
             : styles.bandeauBtnTexte;

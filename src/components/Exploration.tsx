@@ -46,6 +46,7 @@ import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { estGardeCorps, filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
 import { buildScene, type ScenePalette } from '../geometry/scene3d';
 import { baiesDuJour } from '../geometry/jourvisite';
@@ -54,7 +55,8 @@ import { maillageDesMeubles } from '../geometry/modeles3d';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
-import { lampesDeLaScene, rangsDesLampes } from '../geometry/lumieres';
+import { affinerSousLesLampes } from '../geometry/flaques';
+import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
@@ -68,7 +70,7 @@ import {
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { PLAFOND_TITRE } from './EnTetePage';
-import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
 import { usePriseDeVue } from '../ui/partageRendu';
@@ -448,11 +450,14 @@ export const MURS_DE_LA_VISITE = '#F6F1E8';
 export function Exploration({
   visible,
   pieceInitiale,
+  versLaMaquette = false,
   onClose,
 }: {
   visible: boolean;
   /** La pièce où entrer : celle qu'on a isolée. Sans elle, la plus grande. */
   pieceInitiale?: string | null;
+  /** Entré depuis la 3D, on y revient : « Retour au plan » serait faux. */
+  versLaMaquette?: boolean;
   onClose: () => void;
 }) {
   const teinte = useTheme();
@@ -465,7 +470,7 @@ export function Exploration({
   const toutesLesPieces = useScanStore((s) => s.rooms);
   const tousLesMeubles = useScanStore((s) => s.objects);
   const niveauCourant = useScanStore((s) => s.niveauCourant);
-  // L'appareillage ne se voit qu'en mode Électricité — comme partout.
+  // L'appareillage ne se voit qu'en mode Électricité ; les lampes, toujours (voir `geometry/lampes`).
   const modeElec = useModeElec();
   const toutLAppareillage = useScanStore((s) => s.fixtures);
   /* Le tableau relevé, tel quel, au mur de la visite. */
@@ -490,10 +495,10 @@ export function Exploration({
           walls: tousLesMurs,
           openings: toutesLesOuvertures,
           rooms: toutesLesPieces,
-          fixtures: modeElec ? toutLAppareillage : [],
+          fixtures: modeElec ? toutLAppareillage : lesAppliques(toutLAppareillage),
           photos: [],
           objects: tousLesMeubles,
-          ceiling: modeElec ? toutLePlafond : [],
+          ceiling: modeElec ? toutLePlafond : lesLampes(toutLePlafond),
         },
         niveauCourant,
       ),
@@ -581,27 +586,25 @@ export function Exploration({
       sols,
       accents,
     });
+    const foyers = foyersDeLaScene(appareils ?? []);
     // Les caisses restent au canevas : la visite a les vrais meubles, et la
     // vraie prise au mur (voir `appareils3d`).
-    /*
-      LES LUMINAIRES SE VOIENT, ÉTEINTS — relevé du patron : « supprime la
-      possibilité d'éclairer la pièce en appuyant sur le bouton lors de la
-      visite ». Chaque lampe garde son diffuseur à elle, qui porte son rang :
-      c'est ce qui le distingue, côté natif, de la lueur des diffuseurs de la
-      maquette. Dans la visite, il reste toujours éteint.
-    */
-    const lampes = lampesDeLaScene(appareils ?? []);
     return {
       ...maillageDeLaVisite(faces, { sansMeubles: true }),
       // Par où le jour entre : le natif en cuit les ombres, une fois (voir `jourvisite`).
       baies: baiesDuJour(walls, openings, rooms),
+      // Les luminaires, allumés en entrant : leur lumière se cuit avec le jour (voir `lumieres`).
+      foyers: foyersEnNombres(foyers),
       jardin: walls.some(estGardeCorps),
       // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
       portes: (meubles ?? []).filter((m) => m.category === 'porte3d'),
-      meubles: maillageDesMeubles(
-        meubles ?? [],
-        [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), rangsDesLampes(lampes)), ...(ouvrages ?? [])],
-        true,
+      meubles: affinerSousLesLampes(
+        maillageDesMeubles(
+          meubles ?? [],
+          [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), true), ...(ouvrages ?? [])],
+          true,
+        ),
+        foyers,
       ),
     };
   }, [
@@ -1179,8 +1182,8 @@ export function Exploration({
       animationType="fade"
       presentationStyle="fullScreen"
       onRequestClose={onClose}>
-      {/* Le « Z » à deux doigts de VoiceOver termine la visite, comme
-          « Terminer ». */}
+      {/* Le « Z » à deux doigts de VoiceOver quitte la visite, comme
+          le bouton du haut. */}
       <View
         style={styles.fond}
         onAccessibilityEscape={() => {
@@ -1200,6 +1203,7 @@ export function Exploration({
               texturees={maille.texturees}
               meubles={maille.meubles}
               baies={maille.baies}
+              foyers={maille.foyers}
               jardin={maille.jardin}
               camera={cameraPlate}
               cle={cle}
@@ -1310,7 +1314,7 @@ export function Exploration({
             PAS DE CARTE SANS MUR — relevé « bug-3d » : sur un niveau sans
             mur, le cadre de la mini-carte naissait d'un minimum sans valeur
             (Infinity), et tout son dessin tombait en NaN. Une vue vide tient
-            sa place : « Terminer » reste à droite.
+            sa place : le retour reste à droite.
           */}
           {walls.length > 0 ? (
             <MiniCarte
@@ -1325,7 +1329,7 @@ export function Exploration({
             <View />
           )}
           {/*
-            « TERMINER » EST SA PILULE — relevé du patron : « le bouton quitter
+            LE RETOUR EST SA PILULE — relevé du patron : « le bouton quitter
             est mal fait, le bouton plus petit que le texte ». Le mot vivait
             dans une vue native de verre, posée dans le bouton : sa taille ne
             suivait pas celle du texte. Le bouton porte maintenant lui-même
@@ -1335,15 +1339,17 @@ export function Exploration({
           <View style={styles.hautDroite} pointerEvents="box-none">
           <Presse
             accessibilityRole="button"
-            accessibilityLabel="Terminer la visite"
+            accessibilityLabel={versLaMaquette ? 'Retour' : 'Retour au plan'}
+            accessibilityHint="Quitte la visite"
             style={styles.terminer}
             hitSlop={10}
             onPress={() => {
               arreterTout();
               onClose();
             }}>
-            <Text style={styles.terminerTexte} numberOfLines={1}>
-              Terminer
+            {/* « Terminer » inquiétait : « est-ce que ça ferme tout ? » (patron, 31/12). */}
+            <Text style={styles.terminerTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+              {versLaMaquette ? 'Retour' : 'Retour au plan'}
             </Text>
           </Presse>
           </View>
@@ -1355,7 +1361,7 @@ export function Exploration({
           et donne une couleur à celui de la pièce où l'on se trouve ». Une
           rangée de grosses pilules barrait le haut de la vue, en plein
           regard. Elles se rangent en colonne, petites et voilées, sous
-          « Terminer », contre le bord droit : le regard passe au milieu.
+          le retour, contre le bord droit : le regard passe au milieu.
           Celle de la pièce où l'on est se teinte, et suit le visiteur.
         */}
         {piecesNommees.length > 1 && (

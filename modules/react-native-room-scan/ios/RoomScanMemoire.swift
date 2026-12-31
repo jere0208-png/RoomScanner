@@ -46,7 +46,7 @@ struct MemoireDeProfondeur {
     let cy: Float
     let largeur: Float
     let hauteur: Float
-    /// Radians par seconde depuis l'image d'avant.
+    /// Radians par seconde à l'instant de l'image (`Allure`).
     let vitesse: Float
 
     /// Où tombe un point dans l'image, de 0 à 1 ; `nil` derrière l'objectif.
@@ -289,6 +289,28 @@ struct MemoireDeProfondeur {
       "cases": compte, "refus": refus, "prises": prises, "rapides": rapides, "octets": octetsPris,
       "confiance": [confiances.x, confiances.y, confiances.z].map { Int((Double($0) * 100 / Double(n)).rounded()) },
     ]
+  }
+}
+
+/**
+ À QUELLE VITESSE L'ŒIL TOURNE, À L'INSTANT DE L'IMAGE.
+
+ Mesurée d'une lecture à l'autre, à 0,2 seconde, c'était une moyenne : on se
+ mettait à tourner juste après une lecture calme, et l'image prise en plein
+ virage passait pour lente (une image gardée sur quatre, dans les gestes vifs).
+ Deux coups d'œil à la pose, à 40 millièmes de seconde, le disent sans moyenne ;
+ l'heure est celle de l'image, pas celle où l'on y pense.
+ */
+struct Allure {
+  static let ECART = 0.04
+  let quand: Double
+  let visee: SIMD3<Float>
+
+  /// Radians par seconde jusqu'à cette autre image ; `nil` si c'est la même, ou trop loin pour le dire.
+  func vitesse(_ apres: Allure) -> Float? {
+    let dt = apres.quand - quand
+    guard dt > 0.005, dt < 0.3 else { return nil }
+    return 2 * asin(min(1, simd_distance(visee, apres.visee) / 2)) / Float(dt)
   }
 }
 

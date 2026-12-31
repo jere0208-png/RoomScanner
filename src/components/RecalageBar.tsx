@@ -17,6 +17,7 @@ import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useRepetition } from './ObjectBar';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { Presse } from './Presse';
@@ -100,8 +101,8 @@ export function RecalageBar({
         {b('Déplacer l’étage vers la droite', SOLAIRES.flecheDroite, () => onPas(1, 0))}
         {b('Déplacer l’étage vers le bas', SOLAIRES.flecheBas, () => onPas(0, 1))}
         <View style={s.separation} />
-        {b('Tourner l’étage à gauche', SOLAIRES.pivoter, () => onTourner(-1), true)}
-        {b('Tourner l’étage à droite', SOLAIRES.pivoter, () => onTourner(1))}
+        {b('Tourner l’étage à gauche', ICONE_TOURNER, () => onTourner(-1), true)}
+        {b('Tourner l’étage à droite', ICONE_TOURNER, () => onTourner(1))}
       </View>
       <Text style={s.note}>1 cm · ½° · maintenir</Text>
     </View>

@@ -546,27 +546,47 @@ export function buildDxf(plan: PlanPourDxf): string {
     */
     const plusBas = (d: number): Pt => ({ x: part.labelAt.x + d * sinT, z: part.labelAt.z + d * cosT });
     const contour = part.surface?.pts ?? [];
-    const demiNom = (sansAccent(nom).length * 0.2 * CHASSE) / 2;
-    const surUnPoint = (d: number) =>
+    /*
+      LE NOM TIENT ENTRE LES COTES — en pièce étroite, « Salle de bains » au
+      corps courant passait sur les cotes des deux murs, et sur les murs. Il
+      cède de la hauteur : 20, 16, puis 13 cm.
+    */
+    const demiDe = (h: number) => (sansAccent(nom).length * h * CHASSE) / 2;
+    const auBord = (k: number): Pt => ({ x: part.labelAt.x + k * cosT, z: part.labelAt.z - k * sinT });
+    const HN =
+      [0.2, 0.16, 0.13].find((h) => contour.length < 3 || [1, -1].every((s) => dansLeContour(auBord(s * (demiDe(h) + 0.35)), contour))) ?? 0.13;
+    const demiNom = demiDe(HN);
+    const surUnPoint = (haut: number, bas: number) =>
       (plan.ceiling ?? []).some((c) => {
         if (c.trace) return false;
         const g = tourner({ x: c.at.x - part.labelAt.x, z: c.at.z - part.labelAt.z });
-        return Math.abs(g.x) < demiNom + 0.12 && g.z > d - 0.2 - 0.12 && g.z < d + 0.3 + 0.12;
+        return Math.abs(g.x) < demiNom + 0.12 && g.z > haut - 0.12 && g.z < bas + 0.12;
       });
-    const ecart =
-      [0, -0.5, 0.5, -0.8, 0.8].find(
-        (d) =>
-          !surUnPoint(d) &&
-          (d === 0 || (dansLeContour(plusBas(d - 0.2), contour) && dansLeContour(plusBas(d + 0.3), contour))),
-      ) ?? 0;
-    if (nom) out += texteCentre(CALQUE.pieces, plusBas(ecart), 200, 0, nom);
+    /*
+      LOIN DES COTES D'ABORD — elles courent à trente centimètres du mur, leur
+      chiffre dessous. Sinon le nom et la surface encadrent le point lumineux,
+      en se serrant ; à défaut, ils restent où la pièce le permet.
+    */
+    const tient = (haut: number, bas: number) => dansLeContour(plusBas(haut), contour) && dansLeContour(plusBas(bas), contour);
+    const places: { nom: number; aire: number; marge: number }[] = [
+      ...[0, -0.5, 0.5, -0.8, 0.8].map((d) => ({ nom: d, aire: d + 0.3, marge: 0.5 })),
+      { nom: -0.14, aire: 0.3, marge: 0.4 },
+      ...[0, -0.5, 0.5, -0.8, 0.8].map((d) => ({ nom: d, aire: d + 0.3, marge: 0 })),
+    ];
+    const pose =
+      places.find((c) =>
+        c.nom === -0.14
+          ? !surUnPoint(c.nom - HN, c.nom - 0.02) && !surUnPoint(c.aire - 0.13, c.aire) && tient(c.nom - HN - c.marge, c.aire + c.marge)
+          : !surUnPoint(c.nom - 0.2, c.aire) && (c.nom === 0 && c.marge === 0 ? true : tient(c.nom - 0.2 - c.marge, c.aire + c.marge)),
+      ) ?? places[0];
+    if (nom) out += texteCentre(CALQUE.pieces, plusBas(pose.nom), Math.round(HN * MM), 0, nom);
     if (aire > 0) {
       out += texteCentre(
         CALQUE.pieces,
-        // Trente centimètres SOUS le nom sur la feuille : l'écart part dans le
-        // sens inverse de la trame, `tourner` le remet d'aplomb avec le reste.
-        plusBas(ecart + 0.3),
-        150,
+        // SOUS le nom sur la feuille : l'écart part dans le sens inverse de la
+        // trame, `tourner` le remet d'aplomb avec le reste.
+        plusBas(pose.aire),
+        Math.min(150, Math.round(HN * MM)),
         0,
         `${frM2(aire)} m2`,
       );
@@ -615,6 +635,8 @@ export function buildDxf(plan: PlanPourDxf): string {
     .map((x) => x.surface?.pts)
     .filter((x): x is Pt[] => !!x && x.length >= 3);
   const dansUnePiece = (q: Pt) => contoursDesPieces.some((c) => dansLeContour(q, c));
+  /** Les traits de cote déjà tirés : un chiffre ne s'écrit pas dessus. */
+  const traits: BoiteDxf[] = [];
   for (const w of plan.walls) {
     const lax = segLength(w);
     if (lax < 1e-6) continue;
@@ -655,16 +677,7 @@ export function buildDxf(plan: PlanPourDxf): string {
     // PDF — un refend vu des deux faces ou un pan coupé ne reculent pas d'une
     // demi-épaisseur forfaitaire.
     const { s0, s1 } = bornesAuNu(plan.walls, w, sesPieces);
-    const sMil = (s0 + s1) / 2;
-    const D = e + 0.3;
     const sur = (s: number, k: number): Pt => ({ x: w.a.x + u.x * s + n.x * k, z: w.a.z + u.z * s + n.z * k });
-    out += ligne(CALQUE.cotes, sur(s0, D), sur(s1, D));
-    for (const s of [s0, s1]) {
-      // La ligne d'attache, de la face du mur à un peu au-delà du trait.
-      out += ligne(CALQUE.cotes, sur(s, e + 0.02), sur(s, D + 0.05));
-      // Le tiret à 45°.
-      out += ligne(CALQUE.cotes, sur(s - 0.06, D - 0.06), sur(s + 0.06, D + 0.06));
-    }
     // Le chiffre se lit depuis le bas ou la droite de la feuille, posé du
     // côté de la pièce, à 5 cm de son trait.
     const ur = tourner(u);
@@ -677,8 +690,46 @@ export function buildDxf(plan: PlanPourDxf): string {
     const nr = tourner(n);
     const versLaPiece = haut.x * nr.x + haut.z * nr.z > 0;
     const H = 0.12;
-    const base = sur(sMil, D + 0.05 + (versLaPiece ? 0 : H));
-    out += texteCentre(CALQUE.cotes, base, H * MM, angle, `${L.toFixed(2).replace('.', ',')} m`);
+    const mot = `${L.toFixed(2).replace('.', ',')} m`;
+    const demiMot = (sansAccent(mot).length * H * MM * CHASSE) / 2;
+    /*
+      LA COTE S'ÉCARTE DE CE QUI EST ÉCRIT — en pièce étroite, les cotes des
+      deux murs se croisaient, et passaient sur le nom. À trente centimètres du
+      nu quand rien ne gêne ; sinon le chiffre glisse sur son trait, ou le
+      trait se rapproche du mur. À défaut, là où il gêne le moins.
+    */
+    let mieux: { D: number; s: number; trait: BoiteDxf; gene: number } | null = null;
+    for (const recul of [0.3, 0.2, 0.15]) {
+      const D = e + recul;
+      const [p0, p1] = [pt(sur(s0, D)), pt(sur(s1, D))];
+      const trait = { x0: Math.min(p0.x, p1.x), y0: Math.min(p0.y, p1.y), x1: Math.max(p0.x, p1.x), y1: Math.max(p0.y, p1.y) };
+      for (const part of [0.5, 0.33, 0.67, 0.2, 0.8]) {
+        const s = s0 + (s1 - s0) * part;
+        const pied = pt(sur(s, D + 0.05 + (versLaPiece ? 0 : H)));
+        const boite = empriseDuTexte(pied, r, -demiMot, demiMot, H * MM);
+        const chocs =
+          // De combien il mord : effleurer un mot vaut mieux que le barrer.
+          ecrits
+            .filter((x) => seTouchent(x, boite))
+            .reduce((t, x) => t + 0.2 + Math.min(boite.x1 - x.x0, x.x1 - boite.x0, boite.y1 - x.y0, x.y1 - boite.y0) / (H * MM), 0) +
+          ecrits.filter((x) => seTouchent(x, trait)).length +
+          traits.filter((x) => seTouchent(x, boite)).length;
+        // À gêne égale, au plus près du mur : le milieu se dégage.
+        const gene = chocs > 0 ? chocs + recul : 0;
+        if (!mieux || gene < mieux.gene) mieux = { D, s, trait, gene };
+      }
+    }
+    const { D, s: sMot, trait } = mieux!;
+    traits.push(trait);
+    out += ligne(CALQUE.cotes, sur(s0, D), sur(s1, D));
+    for (const s of [s0, s1]) {
+      // La ligne d'attache, de la face du mur à un peu au-delà du trait.
+      out += ligne(CALQUE.cotes, sur(s, e + 0.02), sur(s, D + 0.05));
+      // Le tiret à 45°.
+      out += ligne(CALQUE.cotes, sur(s - 0.06, D - 0.06), sur(s + 0.06, D + 0.06));
+    }
+    const base = sur(sMot, D + 0.05 + (versLaPiece ? 0 : H));
+    out += texteCentre(CALQUE.cotes, base, H * MM, angle, mot);
   }
 
   /*

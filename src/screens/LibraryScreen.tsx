@@ -47,6 +47,7 @@ import { COURRIEL_SUPPORT, envoyerUnDiagnostic, infosDeLApp } from '../native/su
 import { haptic } from '../ui/haptic';
 import { dureeDuMouvement, reduireLesAnimations } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
+import { estEquipe } from '../geometry/origineDesLampes';
 import { useModeElec } from '../store/usage';
 import {
   ActionSheet,
@@ -175,6 +176,8 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
   try {
     const inputs = roomInputsOf(scan.rooms, parts);
     const fx = scan.fixtures ?? [];
+    // Rien de posé, ou de simples lampes : la norme n'a encore rien à dire de ce plan.
+    if (!estEquipe(scan)) return out;
     out = roomsInAlert(
       checkElectrical(
         inputs,

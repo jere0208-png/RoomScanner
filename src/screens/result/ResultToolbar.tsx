@@ -15,6 +15,7 @@ import { Animated, View } from 'react-native';
 import { BarreDuPlan, PanneauAfficher } from '../../components/BarreDuPlan';
 import { ToolPill, TuileCalque } from '../../components/ToolPill';
 import { CeilingIcon } from '../../components/CeilingIcon';
+import { SigneDesIdees } from '../../components/PlanEclaire';
 import { VignetteProduit } from '../../components/VignetteProduit';
 import { photoDe } from '../../ui/produits';
 
@@ -74,7 +75,7 @@ import { astuce } from '../../ui/astuce';
   le chercher. `null` : il y a de quoi montrer, la pastille s'allume.
 */
 const RIEN = {
-  cotes: 'Aucun mur à coter : scannez ou dessinez une pièce.',
+  cotes: 'Aucun mur à mesurer : scannez ou dessinez une pièce.',
   meubles2D: 'Aucun meuble à afficher — passez en mode édition pour en ajouter.',
   meubles3D: 'Aucun meuble à afficher — ajoutez-en en mode édition, sur le plan.',
   appareils: 'Aucun appareil à afficher — passez en mode édition pour en poser.',
@@ -240,7 +241,7 @@ export function Toolbar2D({
   seulGeste,
   setMenu,
   setPendingCeiling,
-  setPendingSpots,
+  onEclairer,
   onDecorer,
   onAjouterMeuble,
   onMesurer,
@@ -284,7 +285,8 @@ export function Toolbar2D({
   seulGeste: (garde?: 'mur' | 'plafond' | 'lien' | 'reglage') => void;
   setMenu: (m: ActionData | null) => void;
   setPendingCeiling: (k: CeilingKind | null) => void;
-  setPendingSpots: (n: number | null) => void;
+  /** Les idées d'éclairage : la pièce choisie, sinon celle qu'on touchera. */
+  onEclairer: () => void;
 }) {
   const rooms = useScanStore((s) => s.rooms);
   const showFurniture = useScanStore((s) => s.showFurniture);
@@ -310,9 +312,9 @@ export function Toolbar2D({
   /*
     « REDRESSER » DIT CE QU'IL A FAIT — revue « Léa » : il remettait tout le
     plan d'équerre sans un mot ; elle croyait qu'il redressait un meuble, ou
-    qu'il ne faisait rien. Et il s'appelle « Aligner » (revue des
-    « découvreurs » : « Redresser » ne disait pas QUOI) — il aligne les murs
-    presque droits, les remet d'équerre.
+    qu'il ne faisait rien. Et il s'appelle « Murs droits » : ni « Redresser »
+    ni « Aligner » ne disait QUOI, quatre lecteurs neufs sur quatre s'y sont
+    arrêtés (patron, 31/12).
   */
   const redresser = () => {
     const avant = new Map(useScanStore.getState().walls.map((w) => [w.id, w]));
@@ -324,9 +326,9 @@ export function Toolbar2D({
         return !v || Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z) > 1e-3 || Math.hypot(w.b.x - v.b.x, w.b.z - v.b.z) > 1e-3;
       });
     if (bouge) {
-      astuce('Murs alignés et remis d’équerre.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+      astuce('Murs remis droits.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
     } else {
-      astuce('Le plan était déjà d’équerre.');
+      astuce('Les murs étaient déjà droits.');
     }
   };
 
@@ -334,10 +336,9 @@ export function Toolbar2D({
    * LE MENU DU PLAFOND.
    *
    * On choisit l'appareil, puis on touche la pièce qui le reçoit — comme
-   * pour les murs. La LIGNE DE SPOTS y tient la première place : quatre
-   * spots dans un séjour, c'était quatre poses suivies de quatre réglages,
-   * un quart d'heure pour ce que personne ne fait à la main sur un
-   * chantier.
+   * pour les murs. LES IDÉES D'ÉCLAIRAGE tiennent la première place : l'app
+   * regarde la pièce et propose. La ligne de spots au nombre voulu y est la
+   * dernière carte (« Combien de spots ? » demandait avant de montrer).
    */
   const menuDuPlafond = () => {
     seulGeste('plafond');
@@ -350,27 +351,9 @@ export function Toolbar2D({
         ...(rooms.length > 0
           ? [
               {
-                label: 'Ligne de spots',
-                node: <CeilingIcon kind="spots" />,
-                onPress: () =>
-                  setMenu({
-                    title: 'Combien de spots ?',
-                    subtitle:
-                      'Ils se répartissent tout seuls.',
-                    actions: [2, 3, 4, 5, 6, 8].map((n) => ({
-                      label: `${n} spots`,
-                      hint:
-                        n <= 3
-                          ? 'Petite pièce, ou une simple ligne d’appoint.'
-                          : n >= 6
-                          ? 'Grande pièce, ou éclairage sans plafonnier.'
-                          : undefined,
-                      onPress: () => {
-                        seulGeste('plafond');
-                        setPendingSpots(n);
-                      },
-                    })),
-                  }),
+                label: 'Idées d’éclairage',
+                node: <SigneDesIdees />,
+                onPress: onEclairer,
               },
             ]
           : []),
@@ -391,14 +374,14 @@ export function Toolbar2D({
           produit ; le plafond restait en pictogrammes, faute de photos
           pour le spot, la DCL, le plafonnier et le ventilateur. Elles
           existent maintenant : on choisit ce qu'on posera, tel qu'on
-          l'achètera. La LIGNE de spots garde son pictogramme — c'est un
+          l'achètera. Les IDÉES gardent un pictogramme — c'est un
           geste, pas un produit.
         */
         /*
           SANS PHOTO, SON DESSIN — pas son nom écrit dans une pastille.
           Le ruban LED et le spot au sol n'ont pas de photo : leur vignette
           écrivait « Ruban LED » en petit au milieu des produits. Ils
-          prennent leur pictogramme, comme la ligne de spots.
+          prennent leur pictogramme.
         */
         ...CEILING_KINDS.map((k) => ({
           label: CEILINGS[k].label,
@@ -498,8 +481,9 @@ export function Toolbar2D({
         */
         <ToolPill
           key="square"
+          auMot={modeElec}
           icon="square"
-          label="Aligner"
+          label="Murs droits"
           active={false}
           onPress={redresser}
         />,
@@ -527,6 +511,7 @@ export function Toolbar2D({
         // hors édition.
         <ToolPill
           key="furniture"
+          auMot={modeElec}
           icon="furniture"
           /*
             « MEUBLE », AU SINGULIER — relevé du patron.
@@ -545,6 +530,7 @@ export function Toolbar2D({
         />,
         <ToolPill
           key="plus"
+          auMot={modeElec}
           icon="appareil"
           label="Appareil"
           active={!!pendingKind}
@@ -555,6 +541,7 @@ export function Toolbar2D({
         // on touche la pièce qui le reçoit.
         <ToolPill
           key="plafond"
+          auMot={modeElec}
           icon="plafond"
           label="Plafond"
           active={!!pendingCeiling}
@@ -575,6 +562,7 @@ export function Toolbar2D({
         */
         <ToolPill
           key="note"
+          auMot={modeElec}
           icon="note"
           label="Note"
           active={pendingNote}

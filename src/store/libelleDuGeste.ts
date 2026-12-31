@@ -23,7 +23,7 @@ const LIBELLES: Record<string, string> = {
   moveWall: 'déplacement du mur',
   wallHeight: 'hauteur du mur',
   epaisseur: 'épaisseur du mur',
-  natureMur: 'nature du mur',
+  natureMur: 'type de mur',
   detacher: 'mur détaché',
   addWall: 'ajout du mur',
   removeWall: 'suppression du mur',
@@ -59,7 +59,7 @@ const LIBELLES: Record<string, string> = {
   removeOpening: 'suppression de la menuiserie',
   dupliquerOuverture: 'copie de la menuiserie',
   opening: 'taille de la menuiserie',
-  coterOuverture: 'cotes de la menuiserie',
+  coterOuverture: 'mesures de la menuiserie',
   nature: 'type de menuiserie',
   battant: 'sens d’ouverture',
   allege: 'hauteur d’allège',
@@ -94,6 +94,10 @@ const LIBELLES: Record<string, string> = {
   constituerLeTableau: 'tableau électrique',
   viderLeTableau: 'tableau vidé',
   detecteurOuverture: 'détecteur',
+  // Lampes.
+  eclairage: 'pose des lampes',
+  retirerLampes: 'suppression de la lampe',
+  luminaire: 'modèle de la lampe',
   // Plafond.
   addCeiling: 'pose au plafond',
   removeCeiling: 'suppression au plafond',

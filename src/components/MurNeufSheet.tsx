@@ -730,9 +730,9 @@ export function OuvertureSheet({
       onClose={onClose}
       entete={
         <EnTeteFenetre
-          titre={modele ? ficheDe(modele).nomLong : 'Ses cotes'}
+          titre={modele ? ficheDe(modele).nomLong : 'Ses mesures'}
           // Le catalogue vient de dire « réglé à vos mesures » : ici, ce qu'on peut faire.
-          sousTitre={neuve ? 'Changez les mesures si besoin.' : 'Ses cotes, au mètre, d’une face à l’autre.'}
+          sousTitre={neuve ? 'Changez les mesures si besoin.' : 'Ses mesures, au mètre, d’une face à l’autre.'}
         />
       }
       onClosed={() => {
@@ -793,7 +793,7 @@ export function OuvertureSheet({
         )}
         <Presse
           accessibilityRole="button"
-          accessibilityLabel="Appliquer les cotes"
+          accessibilityLabel="Appliquer les mesures"
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, !empiles && s.partFaire, !pret && s.inactif]}
           onPress={valider}>

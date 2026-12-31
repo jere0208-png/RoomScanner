@@ -103,10 +103,10 @@ it('« Tout est aux normes » le dit aussi', () => {
     const menu = t.root.findByType(ActionSheet).props.data as ActionData;
     act(() => menu.actions.find((a) => a.label === 'Normes auto')!.onPress!());
   };
-  // La première passe complète le plan ; la seconde n'a plus rien à poser.
+  // La première passe complète le plan, sans fenêtre ; la seconde n’a plus rien à poser.
   normesAuto();
   normesAuto();
-  const [titre, texte] = dit.mock.calls[1];
+  const [titre, texte] = dit.mock.calls[dit.mock.calls.length - 1];
   expect(titre).toBe('Tout est aux normes');
   expect(texte).toContain(THERMOSTAT);
   expect(texte).not.toContain('Rien à ajouter');

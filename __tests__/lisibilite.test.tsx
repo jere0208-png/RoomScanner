@@ -49,8 +49,7 @@ describe('le plan 2D s’ouvre avec ses pièces nommées ; la 3D, sur les meuble
 });
 
 describe('la fin du scan, une fenêtre à la fois', () => {
-  it('ce que le scan a trouvé attend « Continuer avec ce plan »', () => {
-    expect(lire('src/screens/ResultScreen.tsx')).toContain('{!!arrivage && !nu && !rienACocher && <DesLArrivee');
+  it('la page de fin seule à l’écran ; après elle, rien ne se pose (voir `finelecsansfenetre`)', () => {
     expect(lire('src/screens/ResultScreen.tsx')).toContain('const nu = capturing || enFin;');
   });
 });
@@ -64,10 +63,10 @@ describe('les boutons font ce qu’ils disent', () => {
     expect(ecran).not.toContain('demarrerEtage(Math.max(...niveaux) + 1).catch(() => {});');
   });
 
-  it('« Refaire un scan » relance un scan ; « Nouveau scan » demande, puis scanne', () => {
+  it('« Refaire un scan » relance un scan ; il ne demande plus rien (`faitpuisannule`)', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).toContain('lancerUnScan');
-    expect(ecran).toContain('Commencer un nouveau scan ?');
+    expect(ecran).not.toContain('Commencer un nouveau scan ?');
     expect(lire('src/native/useRoomScan.ts')).toContain('export async function lancerUnScan(');
   });
 

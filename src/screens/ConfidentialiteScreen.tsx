@@ -57,7 +57,7 @@ const SECTIONS: { titre: string; texte: string }[] = [
   {
     titre: 'Vos relevés vivent sur votre téléphone',
     texte:
-      'Les plans, les cotes, l’appareillage et le métré sont écrits dans le ' +
+      'Les plans, les mesures, l’appareillage et le métré sont écrits dans le ' +
       'stockage de l’application, sur votre appareil. Ils n’ont besoin ' +
       'd’aucune connexion : EchoPlan fonctionne entièrement hors ligne, et ' +
       'c’est voulu — un chantier n’a pas toujours de réseau. Si la ' +

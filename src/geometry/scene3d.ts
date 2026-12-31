@@ -40,10 +40,13 @@ import {
 } from './floorplan';
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
+import { couleursDesMurs } from './couleursMurs';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
+import { contexteDuPoint } from './lumieres';
+import { luminaireDe } from './luminaires';
 import type { TraceGaine } from './routing';
 import {
   FIXTURES,
@@ -52,6 +55,7 @@ import {
   facePoint,
   wallFace,
   type Fixture,
+  pieceDuCote as pieceDeLaFace,
 } from './electrical';
 
 export interface P3 {
@@ -2765,6 +2769,21 @@ export function buildScene(
   // dessous. Plus rien ne se superpose, donc plus une seule couleur qui en
   // recouvre une autre selon l'angle.
   const holes = assignOpenings(walls, openings, floorY);
+  /** La couleur relevée de chaque mur ; un mur absent garde celle du bâti. */
+  const releveDesMurs = opts.showTextures
+    ? couleursDesMurs(
+        pleins.map((w) => ({
+          id: w.id,
+          piece: roomOf(w),
+          longueur: Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1,
+          hauteur: w.height,
+          color: w.color,
+          texture: w.texture,
+          baies: (holes.get(w.id) ?? []).map((h) => ({ t0: h.t0, t1: h.t1, y0: h.y0, y1: h.y1, vitree: h.seg.type === 'window' })),
+        })),
+        [...Object.values(opts.floors ?? {}).map((f) => couleurMajoritaire(f?.texture, f?.color)), ...objects.map((o) => o.color)],
+      )
+    : new Map<string, string>();
   /** Les portes de la scène, que la carte graphique dessinera en volume. */
   const portesAPoser: { seg: WallSeg; w: WallSeg; t0: number; t1: number; y0: number; y1: number }[] = [];
   /** Les fenêtres et les baies vitrées, de même. */
@@ -2938,7 +2957,8 @@ export function buildScene(
     */
     // Le pic du relevé, pas sa moyenne : même règle que le sol — la teinte
     // du mur là où la lumière le montre.
-    const avg = opts.showTextures ? couleurMajoritaire(w.texture, w.color) : undefined;
+    // Sans la baie ni son rideau, et la pénombre compensée (voir `couleursMurs`).
+    const avg = releveDesMurs.get(w.id);
     /*
       LA PEINTURE CHOISIE PASSE DEVANT LE RELEVÉ.
 
@@ -3590,6 +3610,9 @@ export function buildScene(
           return { x: q.x, y: fy, z: q.z };
         },
         { nx: face.nx, nz: face.nz },
+        lot.some((f) => f.kind === 'applique')
+          ? contexteDuPoint(pieceDeLaFace(w, lot[0].side, walls, opts.rooms), w.height, opts.rooms)
+          : undefined,
       ),
     );
 
@@ -3868,7 +3891,7 @@ export function buildScene(
           nz: 0,
           trace: tr.map((q) => ({ x: q.x - tr[0].x, z: q.z - tr[0].z })),
           ferme: cl.ferme,
-          ...(dedans ? { profile: true } : null),
+          luminaire: luminaireDe(cl.luminaire, 'led', contexteDuPoint(cl.roomId, haut, opts.rooms)),
         });
       }
       const teinteDuRuban = dedans ? '#F3F1EA' : spec.color;
@@ -3962,6 +3985,9 @@ export function buildScene(
       id: `cl-${cl.id}`,
       genre: 'plafond',
       plafond: cl.kind,
+      ...(cl.kind === 'dcl' || cl.kind === 'spot' || cl.kind === 'applique'
+        ? { luminaire: luminaireDe(cl.luminaire, cl.kind, contexteDuPoint(cl.roomId, haut, opts.rooms, cl.at, objects)) }
+        : null),
       x: cl.at.x,
       y: haut,
       z: cl.at.z,

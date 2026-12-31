@@ -43,7 +43,8 @@ const garde = (bruts: WallSeg[], noms: string[]) => {
     .filter((l) => l.includes('0.08 0.1 0.13 rg') && / l f$/.test(l) && pts(l).length > 8)
     .map((l) => ({ x: pts(l)[0].x - 1.5, y: pts(l)[0].y }));
   // Les étiquettes : la surface en 7,5, et le nom en gras au-dessus.
-  const dansLaCase = mots.filter((m) => m.y0 > 286 && m.y1 < 532);
+  const [, , bas, , haut] = /([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) re W n/.exec(page)!.map(Number);
+  const dansLaCase = mots.filter((m) => m.y0 > bas && m.y1 < bas + haut);
   const aires = dansLaCase.filter((m) => m.t === 7.5 && /^\d+,\d\d m/.test(m.mot));
   const lignes = dansLaCase.filter((m) => m.t === 9);
   return { aires, lignes, reperes, faces };

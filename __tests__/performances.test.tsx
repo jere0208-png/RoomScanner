@@ -251,8 +251,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
   it('la visite : deux pixels par point, des diffuseurs réutilisés, une coque sans chaînes', () => {
     const visite = natif('RoomScanVisite.swift');
     expect(visite).toContain('vue.contentScaleFactor = min(2, UIScreen.main.scale)');
-    // Une seule matière de diffuseur (toujours éteint), créée une fois — pas une par luminaire.
-    expect(visite).toContain('private lazy var diffuseurEteint: SCNMaterial');
+    // Pas de matière par luminaire : leurs diffuseurs partent réunis du JavaScript (voir `lumieresvisite`).
     expect(visite).not.toMatch(/materiauDeDiffuseur/);
     // La coque des meubles soude ses normales sur une clé entière, pas une chaîne.
     expect(visite).toContain('var cumul: [SIMD3<Int32>: SCNVector3] = [:]');
@@ -263,7 +262,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     const texture = natif('RoomScanTexture.swift');
     expect(texture).toContain('withUnsafeTemporaryAllocation(of: SIMD3<Float>.self, capacity: 9)');
     // Le sol garde son lot en place (un seul accès), renouvelé comme celui des murs.
-    expect(texture).toContain('Self.garder(c, dans: &floorTiles[key, default: []])');
+    expect(texture).toContain('Self.garder(SIMD3<Float>(c.x, c.y, c.z), dans: &floorTiles[key, default: []])');
     const mur = natif('RoomScanPhotoMur.swift');
     expect(mur).toContain('.priorityRequestLow: true');
     expect(natif('RoomScanCopie.swift')).toContain('contexte.jpegRepresentation(');

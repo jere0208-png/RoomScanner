@@ -110,7 +110,7 @@ export function JournalSheet({
         <View style={s.bloc}>
           <Text style={s.entete}>RELEVÉS BRUTS</Text>
           <Text style={s.message}>
-            Le scan tel que l’iPhone l’a vu. Envoyez-le avec vos cotes prises au mètre pour améliorer la précision des plans.
+            Le scan tel que l’iPhone l’a vu. Envoyez-le avec vos mesures prises au mètre pour améliorer la précision des plans.
           </Text>
           {releves.slice(0, 5).map((r) => (
             <Presse

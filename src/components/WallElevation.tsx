@@ -77,6 +77,7 @@ import {
   usagesPour,
   type FixtureKind,
 } from '../geometry/electrical';
+import { contexteDuPoint } from '../geometry/lumieres';
 import {
   avancementDesPieces,
   checkElectrical,
@@ -192,6 +193,7 @@ import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
 import { Presse } from './Presse';
+import { LuminaireDuPlan } from './LuminaireSheet';
 
 interface Props {
   wallId: string;
@@ -267,6 +269,8 @@ export function WallElevation({
   const styles = getStyles(c);
 
   const [layout, setLayout] = useState({ w: 0, h: 0 });
+  /** L'applique dont on choisit le modèle. */
+  const [modeleDe, setModeleDe] = useState<string | null>(null);
   /*
     LE CALQUE PHOTO — l'avant/après du chantier.
 
@@ -571,6 +575,7 @@ export function WallElevation({
     Un tableau, lui, est assez grand pour garder l'échelle du mur.
   */
   const { dessins, emprises } = useMemo(() => {
+    const mur = walls.find(w => w.id === wallId);
     const d: { pose: PoseDAppareil; k: number }[] = [];
     const e: { id: string; x: number; y: number; w: number; h: number }[] = [];
     if (!face || scale <= 0) return { dessins: d, emprises: e };
@@ -590,6 +595,10 @@ export function WallElevation({
           postesDuLot(lot, f => faceX(face, f.along)),
           (x, y) => ({ x, y, z: 0 }),
           { nx: 0, nz: 1 },
+          // La même pièce que dans la maquette : la même applique par défaut.
+          mur && lot.some(f => f.kind === 'applique')
+            ? contexteDuPoint(pieceDuCote(mur, side, walls, rooms), mur.height, rooms)
+            : undefined,
         ),
         rail,
       );
@@ -597,12 +606,15 @@ export function WallElevation({
         const tour = empriseDeFace(pose);
         // Trente-deux points, pas trente pile : le facteur se calcule en
         // flottants, et une plaque à 29,999 points tomberait sous la règle.
-        const k = Math.max(scale, (32 * 100) / Math.min(tour.w, tour.h));
+        // Un luminaire se juge à son grand côté : une barre de miroir garde sa longueur.
+        const applique = pose.genre === 'applique';
+        const k = Math.max(scale, (32 * 100) / (applique ? Math.max(tour.w, tour.h) : Math.min(tour.w, tour.h)));
+        const doigt = applique ? 32 : 0;
         d.push({ pose, k });
         const ox = originX + pose.x * scale;
         const oy = originY - pose.y * scale;
         if (pose.genre !== 'plaque') {
-          e.push({ id: pose.id, x: ox, y: oy, w: (tour.w * k) / 100, h: (tour.h * k) / 100 });
+          e.push({ id: pose.id, x: ox, y: oy, w: Math.max(doigt, (tour.w * k) / 100), h: Math.max(doigt, (tour.h * k) / 100) });
           continue;
         }
         const ids = new Set((pose.postes ?? []).map(q => q.source ?? pose.id));
@@ -617,7 +629,7 @@ export function WallElevation({
       }
     }
     return { dessins: d, emprises: e };
-  }, [face, scale, mine, side, wallId, originX, originY, rail]);
+  }, [face, scale, mine, side, wallId, originX, originY, rail, walls, rooms]);
 
   // Le PanResponder se crée une fois : il lit l'état courant dans une boîte
   // mise à jour à chaque rendu, sinon il travaillerait sur des valeurs figées.
@@ -983,7 +995,7 @@ export function WallElevation({
     // Le tableau se juge à ses manettes, d'après les rangées qu'on lui voit.
     const r = selected.kind === 'tableau'
       ? regleDuTableau(rail.rangees)
-      : heightRuleAt(selected.kind, faceX(face, selected.along), plansDeTravail);
+      : heightRuleAt(selected.kind, faceX(face, selected.along), priseDAppareil(selected) ? [] : plansDeTravail);
     if (!r) return null;
     /*
       LA COTE PROPOSÉE EST CELLE DE LA RÈGLE D'ICI — revue « Bernard » :
@@ -2373,7 +2385,7 @@ export function WallElevation({
           <View accessibilityLabel="Le mur, vu de face">
             <Text style={styles.dockTitre}>Le mur, vu de face</Text>
             <Text style={styles.dockSous}>
-              Ses cotes, ses portes et fenêtres, et les meubles posés devant :
+              Ses mesures, ses portes et fenêtres, et les meubles posés devant :
               de quoi prévoir une faïence, une arrivée d’eau, une étagère.
             </Text>
           </View>
@@ -2672,6 +2684,15 @@ export function WallElevation({
                 <View style={styles.gestes}>
                   {[
                     {
+                      key: 'modele',
+                      label: 'Modèle',
+                      on: selected.kind === 'applique',
+                      tint: c.blue,
+                      plein: SOLAIRES.lumiere,
+                      paths: [] as string[],
+                      press: () => setModeleDe(selected.id),
+                    },
+                    {
                       key: 'rep',
                       label: 'Répéter',
                       on: !!peutRepeter,
@@ -2851,7 +2872,7 @@ export function WallElevation({
             <Text style={styles.dockTitre}>Poser un appareil</Text>
             <Text style={styles.dockSous}>
               Un appui le pose à sa hauteur type ; glissez-le ensuite, ou tapez
-              ses cotes.
+              ses mesures.
             </Text>
             <ScrollView
               horizontal
@@ -2908,6 +2929,7 @@ export function WallElevation({
           </View>
         )}
       </View>
+      <LuminaireDuPlan id={modeleDe} onClose={() => setModeleDe(null)} />
     </View>
   );
 }

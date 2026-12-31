@@ -65,6 +65,7 @@ import { pointsAvantEnvoi } from '../export/avantEnvoi';
 import { useAccountStore, useDossierNet } from '../store/accountStore';
 import { deviceNames } from '../geometry/naming';
 import { PromptSheet, type PromptData } from '../components/Sheet';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
 import type { CeilingFixture } from '../geometry/ceiling';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
@@ -200,6 +201,15 @@ const styles = getStyles(c);
   // Revue « Karim » : l'électricien imprime son tirage — coché pour lui.
   const [gaines, setGaines] = useCaseRetenue(modeExport, 'gaines', modeElec);
   const plafondStocke = useScanStore((s) => s.ceiling);
+  /** Sans le mode, le dossier porte les lampes, et rien d'autre de l'électricité (voir `geometry/lampes`). */
+  const lampesDuNiveau = (nv: number) => {
+    if (modeElec) return undefined;
+    const x = filtrerAuNiveau(
+      { walls: tousLesMurs, openings: [], rooms: toutesLesPieces, fixtures: lesAppliques(appareillageStocke), photos: [], objects: [], ceiling: lesLampes(plafondStocke) },
+      nv,
+    );
+    return x.ceiling.length + x.fixtures.length > 0 ? { plafond: x.ceiling, appliques: x.fixtures } : undefined;
+  };
   const toutLePlafond = modeElec ? plafondStocke : AUCUN_PLAFOND;
   const toutesLesNotes = useScanStore((s) => s.notes);
   /**
@@ -439,12 +449,13 @@ const styles = getStyles(c);
     */
     if (niveaux.length > 1) {
       if (toutLAppareillage.length === 0) return null;
-      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, reperes);
+      const { liste, traces } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, reperes);
       return {
         rows: schemaRows(liste.circuits, liste.differentials, toutLAppareillage, toutLePlafond),
         differentials: liste.differentials,
         multi: liste.circuits.map((circ) => multiWire(circ, toutLAppareillage, circuitMarks(liste.circuits).get(circ.id)!)),
         marks: pointMarks(liste.circuits),
+        traces,
         maison: {
           nom: scanName,
           fixtures: toutLAppareillage,
@@ -491,8 +502,27 @@ const styles = getStyles(c);
       // Le lien entre le plan et le tableau : chaque appareil sait de quel
       // départ il dépend, et c'est ce repère qui s'écrit sur le tracé.
       marks: pointMarks(list.circuits),
+      traces: cheminements?.traces,
     };
   }, [rooms, parts, objects, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north, reperes]);
+  /*
+    LES GAINES DE LA MAISON, NIVEAU PAR NIVEAU — le tableau est à un seul
+    étage, et les autres n'avaient pas leur plan des gaines. Tirées pour tout le
+    logement, chacune se dessine sur le niveau de l'appareil où elle arrive.
+  */
+  const tracesDe = (x: { fixtures: { id: string }[]; ceiling: { id: string }[] }) => {
+    if (niveaux.length <= 1) return cheminements?.traces;
+    const ici = new Set([...x.fixtures, ...x.ceiling].map((f) => f.id));
+    return schemas?.traces?.filter((t) => ici.has(t.id));
+  };
+  const avecGaines = multi
+    ? parNiveau.some((x) => !!tracesDe(x)?.length)
+    : niveaux.length > 1
+      ? !!tracesDe({ fixtures, ceiling })?.length
+      : !!cheminements;
+  /** Seul dans son dossier, un étage sans tableau dit où il est. */
+  const murDuTableau = toutLAppareillage.find((f) => f.kind === 'tableau')?.wallId;
+  const niveauDuTableau = tousLesMurs.find((w) => w.id === murDuTableau)?.niveau ?? 0;
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
   /** Abonné : les feuilles de l'aperçu sont nettes ; sinon floutées. */
   const net = useDossierNet();
@@ -647,11 +677,12 @@ const styles = getStyles(c);
         objects: showFurniture ? objects : [],
         rooms,
         fixtures,
+        lampes: lampesDuNiveau(niveauCourant),
         // LE TRACÉ SUIT SA SEULE CASE — relevé de l'électricien : « Plan des
         // gaines » décoché, la feuille sortait encore dès que les schémas
         // étaient cochés. Le PDF ne lit ces tracés que pour cette feuille-là
         // (les schémas se tirent des circuits, pas du cheminement).
-        routes: gaines ? cheminements?.traces : undefined,
+        routes: gaines ? tracesDe({ fixtures, ceiling }) : undefined,
         // Les mots du relevé passent au dossier : c'est celui qui pose
         // qui les lit, et il lit cette feuille-là.
         notes,
@@ -685,6 +716,7 @@ const styles = getStyles(c);
         measures2D: true,
         measures3D: false,
         schemas: schema ? schemas : null,
+        tableauA: murDuTableau && !multi && niveauDuTableau !== niveauCourant ? nomDuNiveau(niveauDuTableau) : undefined,
         // Le plafond se dessine sur le plan d'ensemble, quand on le demande.
         ceiling: plafond ? ceiling : undefined,
         surfaces: showSurfaces,
@@ -705,7 +737,8 @@ const styles = getStyles(c);
                   objects: showFurniture ? x.objects : [],
                   rooms: x.rooms,
                   fixtures: x.fixtures,
-                  routes: courant && gaines ? cheminements?.traces : undefined,
+                  lampes: lampesDuNiveau(x.nv),
+                  routes: gaines ? tracesDe(x) : undefined,
                   notes: x.notes,
                   mesures: toutesLesMesures.filter((m) => (m.niveau ?? 0) === x.nv),
                   floors: floorsOf(x.rooms),
@@ -763,6 +796,7 @@ const styles = getStyles(c);
     rooms.length,
     fixtures.length,
     ceiling.length,
+    modeElec ? 0 : lesLampes(plafondStocke).length + lesAppliques(appareillageStocke).length,
     photos.length,
     showFurniture,
     showSurfaces,
@@ -1087,7 +1121,7 @@ const styles = getStyles(c);
           )}
 
           {/* ------------------------------------------ le plan des gaines */}
-          {cheminements && (
+          {avecGaines && (
             <Carte
               icone={EXPORT_ICONS.gaines}
               titre="Plan des gaines"

@@ -17,6 +17,7 @@
 import { castToWall, interiorPole, type Pt, type WallSeg } from './floorplan';
 import { pointInPolygon } from './appearance';
 import { longueurDuRuban } from './ruban';
+import type { Luminaire } from './luminaires';
 
 export type CeilingKind =
   | 'dcl'
@@ -201,6 +202,8 @@ export interface CeilingFixture {
    * qu'un plan d'implantation dit de plus qu'un inventaire.
    */
   commands?: string[];
+  /** Sur un double allumage, la touche qui l'allume : la seconde. Absente : la première. */
+  touche?: 2;
   /**
    * LA LIGNE à laquelle il appartient, quand il a été posé en série.
    *
@@ -225,6 +228,8 @@ export interface CeilingFixture {
    * bord d'un caisson : il se retouche (revue « Yasmine »).
    */
   retrait?: number;
+  /** À quoi il ressemble. Absent : le luminaire par défaut de sa pièce. */
+  luminaire?: Luminaire;
 }
 
 /**
@@ -446,7 +451,13 @@ export function insetOnRing(ring: Pt[], p: Pt, marge: number): Pt {
  * échardes des murs en biais, qu'un découpage par bandes verticales
  * transformerait en dizaines de fausses zones.
  */
-export function roomZones(ring: Pt[], frame: number, max = 3): Zone[] {
+export function roomZones(
+  ring: Pt[],
+  frame: number,
+  max = 3,
+  /** Où l'on peut poser, dans le repère de la trame : sous une pente, le plafond plat seulement. */
+  permis?: (p: Pt) => boolean,
+): Zone[] {
   if (ring.length < 3 || max < 1) return [];
   const cos = Math.cos(frame);
   const sin = Math.sin(frame);
@@ -469,7 +480,8 @@ export function roomZones(ring: Pt[], frame: number, max = 3): Zone[] {
   let libre = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
-      libre[j * nx + i] = pointInPolygon({ x: cx(i), z: cz(j) }, pts) ? 1 : 0;
+      const p = { x: cx(i), z: cz(j) };
+      libre[j * nx + i] = pointInPolygon(p, pts) && (!permis || permis(p)) ? 1 : 0;
     }
   }
   // Érosion : on ôte les cases trop près d'un bord, MARGE en cases.

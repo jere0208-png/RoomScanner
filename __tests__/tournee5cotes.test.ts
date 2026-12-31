@@ -73,7 +73,7 @@ describe('la page de garde', () => {
   const pdf = readFileSync(join(__dirname, '..', 'src', 'export', 'pdf.ts'), 'utf8');
 
   it('dit « à vérifier » dans l’intitulé de la case, pas dans le chiffre', () => {
-    expect(pdf).toContain("aVerifier > 0 ? 'Habitable estimée · à vérifier' : 'Habitable estimée'");
+    expect(pdf).toContain("aVerifier > 0 ? 'Habitable, à vérifier' : 'Habitable estimée'");
     expect(pdf).not.toContain("' (à vérifier)'");
   });
 

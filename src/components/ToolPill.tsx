@@ -122,11 +122,17 @@ export function ToolPill({
   vide,
   ajout,
   compte,
+  auMot,
 }: {
   icon: ToolIcon;
   label: string;
   active: boolean;
   onPress: () => void;
+  /**
+   * CINQ CASES : CHACUNE PREND LA LARGEUR DE SON MOT. À parts égales, « Murs
+   * droits » finissait en « Murs dro… » quand « Note » gardait du vide.
+   */
+  auMot?: boolean;
   /** Rien à faire ici : la phrase qui le dit (voir `useAppui`). */
   vide?: string | null;
   /**
@@ -145,7 +151,7 @@ export function ToolPill({
   const { cellule, toucher } = useAppui(vide, false, onPress);
   const teinte = eteint ? c.inkFaint : active ? c.bleuTexte : c.ink;
   return (
-    <View style={styles.case} ref={cellule}>
+    <View style={auMot ? styles.caseAuMot : styles.case} ref={cellule}>
       <Presse
         style={[styles.appui, active && !eteint && styles.appuiActif, eteint && styles.eteint]}
         accessibilityLabel={label}
@@ -368,6 +374,7 @@ export function BoutonMode({
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     case: { flex: 1, minWidth: 0 },
+    caseAuMot: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
     appui: {
       height: H_DOCK - 12,
       borderRadius: (H_DOCK - 12) / 2,

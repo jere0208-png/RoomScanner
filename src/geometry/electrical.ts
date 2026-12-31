@@ -36,6 +36,7 @@ import {
   type WallQuad,
   type WallSeg,
 } from './floorplan';
+import type { Luminaire } from './luminaires';
 
 export type FixtureKind =
   | 'prise'
@@ -96,6 +97,10 @@ export interface Fixture {
    * le filet du lien. Réservé à ce qui SE COMMANDE (`seCommande`).
    */
   commands?: string[];
+  /** Voir `CeilingFixture.touche`. */
+  touche?: 2;
+  /** À quoi elle ressemble (applique seulement). Absent : le luminaire par défaut de sa pièce. */
+  luminaire?: Luminaire;
   /**
    * CETTE PRISE PART SEULE DU TABLEAU — elle refuse le pontage.
    *

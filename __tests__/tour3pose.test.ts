@@ -44,10 +44,11 @@ describe('la 20 A se pose là où l’appareil se branche (E2)', () => {
     expect(poser20({ objects: [meuble('oven', 1, 0.3, 0.9)] })).toMatchObject({ usage: 'FO', height: 0.25 });
   });
 
-  it('lave-linge, sèche-linge et four en colonne : au-dessus, à 1,10 m', () => {
+  // Le four en colonne : jamais dans son dos, où la prise le pousserait (règle du patron, 31/12/2026).
+  it('lave-linge et sèche-linge au-dessus, à 1,10 m ; four en colonne en bas, sous le four', () => {
     expect(poser20({ objects: [meuble('washer', 1, 0.3)] })).toMatchObject({ usage: 'LL', height: 1.1 });
     expect(poser20({ objects: [meuble('dryer', 1, 0.3)] })).toMatchObject({ usage: 'SL', height: 1.1 });
-    expect(poser20({ objects: [meuble('oven', 1, 0.3, 2.1)] })).toMatchObject({ usage: 'FO', height: 1.1 });
+    expect(poser20({ objects: [meuble('oven', 1, 0.3, 2.1)] })).toMatchObject({ usage: 'FO', height: 0.25 });
   });
 
   it('jamais dans une baie : sous la fenêtre, oui ; dans son vide, non', () => {

@@ -8,15 +8,40 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
 - Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
 - Alléger l'app et la rendre plus ludique (29/12/2026) : supprimer le DEVIS (écran, magasin, gammes, prix, pastille, PDF) et la pose d'appareils électriques PENDANT le scan. La liste du matériel, la liste d'achats et le mode électricité restent.
-- Finir en douceur (29/12/2026) : ne jamais se laisser couper par la limite d'utilisation. Aucun outil ne donne le pourcentage : donc sauvegarder sur `tour/en-cours` après chaque étape, petits lots, deux agents à la fois au plus, et ne rien lancer de long en fin de crédit.
+- Ne jamais se mettre en pause (31/12/2026, remplace « finir en douceur ») : pousser sa branche à chaque étape pour que rien ne se perde si la session est coupée.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 - Équipe intransigeante (30/12/2026) : un superviseur par domaine, un agent qui veille à l'équipe, chaque page et chaque fenêtre épurée, une trame de design commune (`trame-design.md`).
 - Les bugs se signalent tout seuls (30/12/2026) : on les lit et on les corrige sans que le patron ait à les envoyer. Dernier diagnostic lu : 2026-10-18_20-42-05
+- Prise du réfrigérateur DERRIÈRE lui, jamais en crédence (31/12/2026) : « personne ne branche sa prise de frigo en crédence ». Une prise se place comme on s'en sert vraiment. Ne plus reposer la question.
 - « Visiter » est le seul mot pour la visite 3D, à l'accueil comme sur le plan (30/12/2026). Ne plus reposer la question.
 - Le veinage discret du bois sur les meubles RESTE (30/12/2026) : il remplace la consigne « enlève les textures sur les meubles » pour le bois seulement ; les tissus restent sans trame. Ne plus reposer la question.
 
 ## Tour en cours
+
+### Où reprendre (31/12/2026, 19 h 30 UTC)
+- **Dernière version envoyée au patron** : 398a31b, exécution 53018763198 (scan accepté, 35 luminaires, corbeille du mur). `tour8/ensemble` a en plus les idées d'éclairage. Publiée sur main : 6317dcd.
+- **Avant main** : suite verte et les cinq superviseurs d'accord ; aucun ne s'est encore prononcé sur cette réunion.
+- **À finir puis réunir** : `tour8/placement-elec` (interrupteur derrière le lit à corriger), `tour8/eclairage-2` (défauts 1, 2, 4 à 7 et 9 du contre-expert), puis `tour8/lampes-pour-tous`, `tour8/pages-2`, `tour8/eclairage-modeles-2`, `tour8/pret-apres-scan` (d208489 ou après, jamais 9941966 : la préparation ralentissait la 3D).
+- **Accords du patron, 31/12** : « Essayer sans compte » en bouton ; « Passer » retiré du premier lancement ; « Aligner » devient « Murs droits » ; la visite dit « Retour au plan » ; tuile « Lampes » dans « Décorer », lampes visibles hors mode Électricité.
+- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : même en mode Électricité, un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Elle commence au premier appareil posé ou à « Normes auto ». Ne pas y revenir.
+- **LE SCAN PASSE DEVANT TOUT** (patron, 31/12) : « il doit impressionner l'utilisateur […] il doit tout capter ». Coffre sur tout le mur (`tour8/coffre-du-mur`), inventaire des manques (`tour8/banc-logements`), écran pendant le scan (planches d'abord).
+- **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
+- **En attente de relance** : exports (voir « Exports, où reprendre »), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
+- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
+
+### Exports, où reprendre (`tour8/exports-3`, 31/12/2026)
+- **Fait et vu en image** : page de garde ; unifilaire sur plusieurs feuilles ; gaines par niveau ; métré et menuiseries réunis si le logement est petit ; légende commune des élévations par deux ; grand plan en ensemble et zones (1:50 ou 1:75), gaines et tirage compris ; DXF en pièce étroite ; titre et m² sur l'image 3D. Épreuve : `exportsrestes`.
+- **Images regardées en grand** : l'exemple et le même « chargé » (la proposition d'éclairage la plus fournie de chaque pièce, volets, nord, note, mesure), en dossier d'électricien : plan, métré, unifilaire, gaines, toutes les élévations, liste du matériel, DXF, images. PDF clair du plan chargé et de la maison à étage aussi. Pas encore : dossier d'électricien de la maison, trente pièces après la dernière réunion.
+- **Reste, du plus au moins grave** :
+  1. Plan coté : une grille de spots répète la même cote à chaque rang (82, 164, 164, 82, quatre fois), et des chiffres quittent leur trait : on ne sait plus ce qu'ils mesurent. Une seule fois par alignement. Ces cotes en long sont noires, celles en travers bleues ; la légende ne connaît que le bleu.
+  2. Plan des gaines : retirer les cotes des lampes et les mesures (déjà au plan coté) ; le plan passerait au 1:50 avec le tirage à part.
+  3. Plan coté : « ×3 », « FO », « ×3 » l'un sur l'autre au-dessus du four ; « ×2 » sur un spot de la chambre.
+  4. DXF chargé : « Point lumineux DCL » et « Spot encastré » écrits à chaque lampe, sur le nom du séjour et sur les points ; « Bureau », « Entrée » encore serrés, « Interrupteur » de l'entrée dans le mur.
+  5. Murs de face : meubles étroits sans nom, ou coupés (« Réfrigér… », « Table… ») : réduire le corps, puis écrire debout. Le symbole tombe sous sa ligne de hauteur ; ronds blancs visibles sur le mur teinté.
+  6. Repères « C10 » à « C12 » plus larges que leur losange. « VMC — » sans pièce à l'unifilaire.
+  7. L'exemple (8,48 × 6,48 m) sort au 1:75 dans une feuille à moitié vide ; la maison, de même taille, est tournée et sort au 1:50. Comprendre pourquoi l'un tourne et pas l'autre.
+  8. Image du plan en 2D : ni titre, ni note entière (coupée au bord) ; la 3D, elle, a son titre.
 
 Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 
@@ -85,6 +110,10 @@ Restes connus du tour 1 :
 
 Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
 
+Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés. La fenêtre « Points lumineux reliés » ne pouvait pas paraître : une lampe ne se relie qu'à un interrupteur posé au même instant, donc déjà compté.
+« Commencer un nouveau scan ? » ne protégeait rien : le bouton ne paraît que sur un plan sans aucun mur, et ce qu'on quitte se range comme avec la flèche de retour. Seul le fil des « Annuler » s'arrête là, comme à chaque sortie d'un plan.
+« Tout est aux normes » reste : il n'y a rien à annuler, et il porte la liste de ce qui reste à prévoir.
+
 ## Fin de scan (demande du patron, 31/12, capture à l'appui)
 
 « Cette page de fin de scan ne me convient pas, elle n'apporte pas des informations très utiles, je ne vois pas trop l'intérêt d'une notation, on devrait avoir une page très professionnelle présentant le plan avec la possibilité de refaire un scan ou alors de continuer avec celui-ci. » REFUSÉ pour toujours : note, étoiles, tuiles d'icônes, ronds de réussite. Maquettes montrées (plan en grand, 2D/3D, « Continuer avec ce plan », « Refaire le scan » ; incomplet : « Il manque des murs », traits orange, l'ordre des boutons s'inverse) ; à coder après son accord. « Refaire » ne jette l'ancien relevé qu'une fois le nouveau terminé. Les mesures (durée, batterie, relief) restent dans le diagnostic, plus à l'écran.
@@ -128,7 +157,8 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 
 ## Tranché par le patron (30/12/2026)
 
-- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble : une corbeille (la croix du mur reste). Fenêtres de saisie : la croix seule, sans « Annuler ».
+- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble ou un mur : une corbeille (pour le mur, tranché le 31/12 : la croix rouge se lisait « fermer »). Une fiche part avec ce qu'elle décrit (31/12). Fenêtres de saisie : la croix seule, sans « Annuler ».
+- Premiers mots, planches acceptées le 31/12 : « Essayer sans compte » en vrai bouton ; plus de « Passer » au premier lancement, « Mesurer et meubler » ; « Aligner » devient « Murs droits » ; la visite se quitte par « Retour au plan » (« Retour » si l'on vient de la 3D). « Terminer » reste le mot du scan.
 - « Exporter ou imprimer » RESTE dans le menu « ⋯ ». Ne pas le reproposer.
 - Bilan du scan, à redessiner plus tard : « elle fait trop gaming et pas professionnelle. Manque de visuel sur le scan etc. » Des maquettes au patron avant de coder ; d'ici là, n'y rien retoucher.
 
@@ -157,8 +187,17 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 - Scan mis en pause, puis assemblage refusé par l'iPhone : seule la dernière partie est livrée, sans un mot (Swift, `RoomScanManager.swift` vers 1127, 807, 1034, 964 ; sous iOS 16, toute pause). Tout livrer bout à bout avec un avertissement, ou prévenir seulement ?
 - Quelques cotes du PDF se lisent à l'axe au lieu du nu sur un relevé bruité (1,46 pour 1,43) : la cause touche au découpage des faces, réglage protégé. Y toucher ?
 
+- **Où la norme parle encore sans qu'on l'appelle** (mode Électricité, relevé du 31/12). Proposition, planche faite, rien de livré : ce qui est FAUX s'affiche toujours (prise au ras du sol, appareil dans une baie, volume d'une douche) ; ce qui MANQUE se lit seulement en ouvrant le contrôle.
+  - Le bouclier passe au rouge et compte tout le logement dès le premier appareil. Proposé : gris et sans compte s'il ne fait que manquer.
+  - « Mes plans » peint en rouge les murs des pièces à qui il manque des prises.
+  - Le mur de face écrit « 0/5 socles » avant la première prise.
+  - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
+  - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
+- **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier.
+
 ## À nettoyer un jour
 
+- Siri et Spotlight : `src/ui/raccourci.ts` répond « Enregistrez le plan en cours avant d'en ouvrir un autre » alors que l'app range déjà le plan toute seule partout ailleurs. À aligner un jour ; pas touché.
 
 ## À vérifier sur iPhone
 
@@ -464,6 +503,19 @@ Réalisme de la 3D, 31/12 (`tour8/realisme`). Écrit sans rien exécuter, puis c
 Vignettes : la lumière tournait le dos aux façades (58 % de leur teinte, 86 maintenant) ; en thème sombre seulement, les noirs remontent. Points gris près des fenêtres : une arête longue du trumeau contre trois courtes à côté ; le trumeau se coud aux coins des baies, 8 triangles par fenêtre, 4 par porte. Baignoire et lavabo d'une seule peau ; baignoire îlot sans carreaux au mur.
 Triangles, vérifiés par le programme sur l'ancien et le nouveau code : baignoire 370 → 344, lavabo 534 → 502, meuble bas de 1,20 m 468 → 334, évier 896 → 618, armoire 312 → 222, chaise 394 → 294 (chaque pied avant était posé deux fois, au même endroit ; la méridienne du canapé d’angle aussi, 48 de moins), fauteuil de bureau 708 → 680. Catalogue entier : 122 785 → 118 573, aucun article plus lourd, aucune matière de plus.
 Vus en grand et gardés : baignoire, chaise, fauteuil de bureau. Les poignées étrier sortaient en trait blanc : au-delà de 0,5 de métal, le natif ne plafonne pas la couleur. Inox brossé à 0,45, teinte soutenue : il ne dépasse plus sa teinte et 15 %, sous aucune lampe.
+
+Ce qui se voit au premier coup d'œil, 31/12 (`tour8/realisme-2`, vu sur l'iPhone simulé, de jour). Les meubles blancs sortaient gris béton : la laque et la céramique claires prennent la règle des menuiseries (jamais plus clair que leur teinte) et gardent l'ombre du bas ; foncés et maquette inchangés. Réfrigérateur en acier brossé : bande claire peinte dans le jour des sommets, joint noir, arêtes rondes. Armoire : deux vantaux à cadre et leurs poignées. Lave-linge : bandeau, porte et socle séparés.
+Compte : armoire 1,50 m 222 → 210 triangles, réfrigérateur 154 → 180, lave-linge 612 → 522 ; logement d'exemple en visite 15 948 → 15 850 et 36 → 34 appels de dessin.
+
+Bibliothèque, 31/12 (`tour8/bibliotheque`). Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des étagères ». Ils partaient du FOND du meuble ; ils s'alignent à 2 ou 3 cm du bord, quelle que soit la profondeur relevée. Six compositions tournent d'une tablette à l'autre (pile, boîte, cadre et plante, serre-livres, rangée pleine) ; un montant au plus tous les mètres ; le fond passe devant la plinthe du mur, qui le traversait d'un trait blanc.
+Moyenne de vingt tirages : bibliothèque 1 099 → 1 085 triangles, étagère murale 338 → 204, flottante 405 → 239, casiers 4×4 699 → 903 (une case vide sur cinq au lieu d'une sur trois) ; catalogue plus léger. Entre deux livres d'une série, les côtés ne se fabriquent pas : c'est ce qui paie le reste.
+
+Couleur des murs, 31/12 (`tour8/couleur-des-murs`). Un soir de scan, le mur de la fenêtre sort brun presque noir : c'était le rideau. La baie votait, son rideau aussi, et une case jamais vue reprend la médiane du mur : le rideau votait encore. `couleursMurs.ts` écarte la baie, 45 cm de chaque côté d'une fenêtre, et les cases jamais vues ; un mur qui n'est pas sûr prend la teinte de ses voisins de pièce, sinon celle du bâti.
+La pénombre se compense d'un seul gain, si la surface la plus claire du logement est entre 35 et 62 de clarté et sans couleur franche. Un mur foncé vu de bout en bout reste foncé. Vaut pour les plans déjà enregistrés. Reste : un rideau de mur à mur, vu en entier, ressemble à une peinture foncée ; seule la profondeur le dirait, donc le natif.
+
+Au scan (`tour8/couleur-au-scan`, `RoomScanPeinture.swift`) : `texture.cases` dit ce que vaut chaque case, jamais vue, mur, baie, ou devant le mur. Avec chaque couleur, le relevé garde de combien le point est devant le plan de RoomPlan ; la vraie face est l'écart le plus reculé qui revient sur un cinquième des cases, et ce qui la dépasse de 3 cm est un rideau. Ne pas resserrer le seuil de 8 cm : le plan se trompe de plusieurs centimètres. `color` et `texels` ne changent pas.
+
+Bibliothèque, retouches du 31/12 (`tour8/bibliotheque-2`). Cinq à dix livres pareils se lisaient comme un bloc rayé : trois au plus à la suite, d'épaisseurs différentes, un seul le plus souvent. Un flanc que le voisin cache ne se fabrique plus (bibliothèque : 1 077 triangles). Le meuble flottait : la plinthe touchait bien le sol, mais à 3 cm en retrait la tablette du bas la cachait (1 cm maintenant), et l'ombre de contact, une image étirée sur toute la largeur, s'éteignait aux angles. Ses bouts s'arrondissent désormais sur la profondeur : quatre triangles de plus par meuble long, et cela vaut pour tous (buffets, canapés, armoires).
 Vu sur image seulement : l'étoile allégée du fauteuil de bureau passait pour un socle plein, un carré noir au sol (`assiseDe`, seuil de 3 à 4 cm). Et chaque caisson d'une cuisine posait son ombre arrondie, un feston de taches sous le plan : contre un voisin, l'ombre se coupe au milieu du joint, deux triangles de plus aux bouts, aucun entre deux voisins.
 Points en ligne sur les coussins et tirets d'un mur : le lissage du navigateur d'essai, pas l'app. Sans lissage, il n'en reste aucun à ces endroits. Ne plus les signaler sur une image du banc. Vérifié sur l'iPhone simulé (plaid, coussins, mur du séjour) : rien, ni avant ni après. Les points gris près des fenêtres n'y sont pas non plus, même avant : la couture ne se juge qu'au banc.
 
@@ -471,3 +523,11 @@ Passage 2D / 3D, 31/12 (`tour8/passage`). Relevé du patron : « on voit une cou
 Quatre causes : le cadrage de la maquette posé après l'arrivée ; « prête » dit par une image commencée AVANT que la maison soit accrochée, ou par le secours de 8 s ; la vue 3D retirée de la fenêtre et remise à chaque passage, pour un changement de style ; le pivot et la hauteur écrits l'un après l'autre, d'où une image à pleine hauteur au milieu du repli (7 retours sur 18).
 Désormais : une seule course, menée par la carte graphique, partie à l'appui (`passerLaMaquette`) ; elle dit elle-même sa fin ; un appui en route repart de là où l'on est ; plan et maquette restent montés l'un sur l'autre, seul leur voile change. Aller 340 ms (560 + 80 avant), retour 280 à 440 (jusqu'à 760 avant). Tout est dans `ui/passageMaquette.ts`.
 Contrôles : `passagefluide` (l'écran relu toutes les 20 ms, vu échouer sur l'ancien code) ; le film et le journal de la carte graphique, `tools/film-passage`, dans les captures. Le film seul ne suffit pas : le Mac de GitHub manque des images, et son heure s'écarte d'une seconde de celle du doigt. Une première mesure fondée sur cette heure criait autant avant qu'après : jetée.
+
+L'interrupteur à l'entrée, 31/12 (`tour8/placement-elec`). Porte près d'un angle : il partait derrière la tête de lit. « Normes auto », « Idées d'éclairage » et « Poser l'interrupteur » avaient chacun leur repli ; ils suivent la même règle (`commandesDEntree`). Contrôles : `interrupteuralaporte`, et `ordreeclairagenormes` pour les lampes choisies avant « Normes auto ».
+Sur 1 751 pièces au hasard, meubles jetés n'importe où, gond par défaut puis l'autre : sans interrupteur, 32 et 32 avant, 27 et 29 après. La voiture garée ne cache plus la place, et une bande de mur de quarante centimètres suffit.
+Les 12 pièces qui en avaient un avant et n'en ont plus, vues une à une, tirages 170, 487, 603, 1033, 1098, 1459, 1515, 1536, 1615, 1727, 1923, 1938 : porte percée dans un mur de moins de 1,20 m (4), porte barrée par un lit, un canapé ou une bibliothèque (3), deux portes face à face dans un placard ou des toilettes (2), douche à l'italienne au bord de la porte (1), porte entre une fenêtre et une table (1). Discutable, une seule : la 1615, un dressing de 1,25 m de large avec 31 cm de mur entre l'angle et la fenêtre ; il s'y pose à la main, ou dehors.
+
+Deux groupes de lampes, deux accès, 31/12 (`tour8/placement-elec-2`). Le double allumage des idées d'éclairage devenait un seul va-et-vient et mélangeait les groupes : il y en a un par groupe, deux mécanismes sous une plaque double à chaque accès (`secondesCommandes`). La lampe dit sa touche (`touche`). Contrôle : `doubleallumage`, commandes, fils et achats comptés dans les deux ordres.
+Reste tel quel, et « Normes auto » le dit : le double allumage d'un plan d'avant, dont rien ne dit quelle touche allume quoi. À savoir : dans la visite, un double allumage allume encore toutes ses lampes d'un appui.
+Hors du mode Électricité, une idée d'éclairage ne sépare rien : les commandes de l'électricien n'y gagnent aucun mécanisme (`electricite`, épreuve `lampessansmecanisme`).

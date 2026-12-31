@@ -1,5 +1,6 @@
 /**
- * LA VISITE SANS LAMPES — le contrat d'aujourd'hui.
+ * LA VISITE SANS BOUTON DE LUMIÈRE — le contrat d'aujourd'hui. Depuis le 31/12/2026 (« allume-les par défaut lors de la
+ * visite »), les luminaires éclairent dès l'entrée (voir `lumieresvisite`) : ce qui reste interdit est ici.
  *
  * Relevé du patron : « Le système de lumière est mal fait et nuit au
  * développement de l'app. Supprime la possibilité d'éclairer la pièce en
@@ -13,7 +14,7 @@
  *   — côté natif, le jour fixe d'avant (620 / 420 / 200 en visite, la
  *     maquette a le sien, avec son ciel et ses ombres), plus de température ;
  *   — et ce qui reste : le ciel derrière les baies, le vrai verre, les
- *     diffuseurs des luminaires (toujours éteints).
+ *     diffuseurs des luminaires.
  */
 jest.mock('react-native-room-scan', () => ({
   RoomScan: { isSupported: jest.fn(async () => true), viewModel: jest.fn(async () => false) },
@@ -57,7 +58,31 @@ describe('dans la visite : plus aucun bouton de lumière', () => {
   beforeAll(() => jest.useFakeTimers());
   afterAll(() => jest.useRealTimers());
 
-  it('ni pastille, ni « Tout allumer », ni lampe passée au natif — même en mode Électricité, avec des lampes', () => {
+  it('hors du mode Électricité, les lampes éclairent la visite comme dans le mode ; la prise reste cachée', () => {
+    const visite = (modeElec: boolean, plus: object) => {
+      act(() => {
+        useUsage.setState({ modeElec, choisi: true, charge: true } as never);
+        useScanStore.setState({ walls: MURS, openings: [], objects: [], rooms: ROOMS as never, niveauCourant: 0, fixtures: [], ceiling: [], ...plus } as never);
+      });
+      let t!: TestRenderer.ReactTestRenderer;
+      act(() => { t = TestRenderer.create(<Exploration visible onClose={() => {}} />); });
+      act(() => { jest.advanceTimersByTime(50); });
+      const vue = t.root.findAll((n) => Array.isArray(n.props.foyers))[0].props;
+      const vu = JSON.stringify([vue.foyers, vue.meubles]);
+      act(() => t.unmount());
+      return { foyers: vue.foyers.length as number, vu };
+    };
+    const ceiling: CeilingFixture[] = [{ id: 'd', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 } }];
+    const applique: Fixture = { id: 'ap', kind: 'applique', wallId: 'n', along: 1, height: 1.9, side: 1 };
+    const prise: Fixture = { id: 'p', kind: 'prise', wallId: 'n', along: 3, height: 0.3, side: 1 };
+    const lampes = visite(false, { ceiling, fixtures: [applique] });
+    expect(visite(false, {}).foyers).toBe(0);
+    expect(lampes.foyers).toBeGreaterThan(0);
+    expect(lampes.foyers).toBe(visite(true, { ceiling, fixtures: [applique] }).foyers);
+    expect(visite(false, { ceiling, fixtures: [applique, prise] }).vu).toBe(lampes.vu);
+  });
+
+  it('ni pastille, ni « Tout allumer », ni question — même en mode Électricité, avec des lampes', () => {
     const fixtures: Fixture[] = [
       { id: 'i', kind: 'inter', wallId: 'n', along: 3, height: 1.1, side: 1 },
       { id: 'ap', kind: 'applique', wallId: 'n', along: 1, height: 1.9, side: 1 },
@@ -94,7 +119,9 @@ describe('dans la visite : plus aucun bouton de lumière', () => {
     expect(vue.props).not.toHaveProperty('temperature');
     expect(vue.props).not.toHaveProperty('piecesDuMaillage');
     expect(vue.props).not.toHaveProperty('piecesDesSols');
-    // Les luminaires se voient toujours : leurs diffuseurs portent leur rang (code ≥ 100).
+    // Allumés sans rien toucher : la vue reçoit leurs foyers, et leurs diffuseurs (code 105).
+    expect((vue.props.foyers as number[]).length).toBeGreaterThanOrEqual(2 * 12);
+    expect((vue.props.foyers as number[]).length % 12).toBe(0);
     const flux = vue.props.meubles as number[];
     const codes: number[] = [];
     for (let k = 0; k < flux.length; k += 8 + flux[k + 6] * 8 + flux[k + 7]) codes.push(flux[k]);
@@ -152,11 +179,11 @@ describe('côté natif : le jour d’avant, fixe', () => {
     expect(m).not.toMatch(/RCT_EXTERN_METHOD\(lampes:/);
   });
 
-  it('le diffuseur d’un luminaire prend toujours la matière éteinte', () => {
-    // Nommé sur la file de fond, habillé à l'accrochage (relevé « pont natif lourd »).
-    expect(swift).toContain('if code == 5 && lampe >= 0 { n.name = Self.NOEUD_DIFFUSEUR }');
-    expect(swift).toContain('if noeud.name == Self.NOEUD_DIFFUSEUR { noeud.geometry?.materials = [diffuseurEteint] }');
-    expect(swift).not.toMatch(/diffuseurAllume/);
+  it('les luminaires passent par l’image du jour, pas par des lampes à calculer à chaque image', () => {
+    expect(lire('modules/react-native-room-scan/ios/RoomScan.m')).toContain('RCT_EXPORT_VIEW_PROPERTY(foyers, NSArray)');
+    expect(swift).toContain('baies: c.baies, foyers: c.foyers,');
+    expect(swift).not.toMatch(/diffuseurEteint|type = \.(omni|spot|area)/);
+    expect(swift).toContain('m.shaderModifiers = [.fragment: Self.nuanceurDiffuseur]');
   });
 
   it('le ciel derrière les baies et le vrai verre demeurent', () => {

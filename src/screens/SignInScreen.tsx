@@ -210,7 +210,7 @@ export function SignInScreen() {
         <Text accessibilityRole="header" style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
         {!serre && (
           <Text style={s.sousTitre} maxFontSizeMultiplier={1.6}>
-            Scannez un logement, repartez avec le plan coté et la 3D — puis
+            Scannez un logement, repartez avec le plan, ses mesures et la 3D — puis
             entrez dedans.
           </Text>
         )}
@@ -340,8 +340,9 @@ export function SignInScreen() {
       </View>
 
       {/*
-        LA PORTE SANS COMPTE — sous les trois connexions, discrète mais
-        entière. Le cœur de l'app est local ; un curieux qui vient
+        LA PORTE SANS COMPTE — sous les trois connexions, un vrai bouton :
+        en petit lien gris, une lectrice qui voulait seulement essayer touchait
+        « Continuer avec Apple » et s'arrêtait là (patron, 31/12). Le cœur de l'app est local ; un curieux qui vient
         d'installer ne doit pas buter sur un formulaire avant sa première
         seconde d'usage (et la revue Apple refuse qu'on l'y oblige). Le
         palier gratuit, lui, se compte par appareil : l'invité n'y échappe
@@ -350,11 +351,10 @@ export function SignInScreen() {
       {!depuisLApp && (
         <Presse
           accessibilityRole="button"
-          accessibilityLabel="Découvrir sans compte"
-          hitSlop={6}
-          style={s.sansCompte}
+          accessibilityLabel="Essayer sans compte"
+          style={[s.btn, s.sansCompte]}
           onPress={entrerEnInvite}>
-          <Text style={s.sansCompteTexte} maxFontSizeMultiplier={1.6}>Découvrir sans compte</Text>
+          <Text style={s.sansCompteTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Essayer sans compte</Text>
         </Presse>
       )}
 
@@ -366,7 +366,7 @@ export function SignInScreen() {
       {!serre && (
         <Text style={s.mentions} maxFontSizeMultiplier={1.6}>
           Scanner et dessiner, c’est gratuit et sans limite.{'\n'}
-          Le Pro envoie vos plans et les garde en ligne.
+          L’abonnement Pro envoie vos plans et les garde en ligne.
         </Text>
       )}
       </ScrollView>
@@ -448,14 +448,9 @@ const themed = (c: Palette) =>
     btnClairTexte: { color: c.ink, fontSize: 16, fontWeight: '600' },
     btnBleu: { backgroundColor: c.blue },
     btnBleuTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-    /* Un lien, pas un quatrième bouton : la porte est offerte, pas vendue. */
-    sansCompte: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16 },
-    sansCompteTexte: {
-      color: c.inkSoft,
-      fontSize: 14.5,
-      fontWeight: '600',
-      textDecorationLine: 'underline',
-    },
+    /* Bleu pâle : il se voit comme un bouton, sans passer devant les connexions. */
+    sansCompte: { backgroundColor: c.blueSoft },
+    sansCompteTexte: { color: c.bleuTexte, fontSize: 16, fontWeight: '700' },
     formulaire: { gap: 10 },
     codeEnvoye: { color: c.inkSoft, fontSize: 14, lineHeight: 19, textAlign: 'center' },
     codeActions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },

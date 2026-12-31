@@ -28,6 +28,12 @@ export interface SurfaceTexture {
   cols: number;
   rows: number;
   texels: string[];
+  /**
+   * Ce que vaut chaque case d'un mur, dans l'ordre de `texels` : 0 jamais vue
+   * (sa teinte est celle du mur entier), 1 le mur, 2 dans une baie, 3 devant le
+   * mur (un rideau). Absent des relevés d'avant.
+   */
+  cases?: number[];
 }
 
 /**
@@ -406,6 +412,8 @@ export interface RetourDuMur {
   /** De `de` à `a` le long du mur, et ce qu'il avance (négatif : le mur recule), en mètres. */
   retours: { type: 'saillie' | 'refend'; de: number; a: number; avance: number }[];
   doutes: { raison: string; largeur: number; avance: number }[];
+  /** Les façades coulissantes reconnues : leur largeur sur le mur, leur panneau de devant, l'écart des deux rails, en mètres. */
+  facades?: { de: number; a: number; avance: number; decalage: number; panneaux: number }[];
   /** Le tremblement du mur nu (m) ; absent quand on n'en a pas vu assez. */
   tremble?: number;
 }
@@ -697,6 +705,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           lumière égale d'avant.
         */
         baies?: number[];
+        /** Les foyers des luminaires, douze nombres chacun (voir `geometry/lumieres`) : cuits avec le jour. */
+        foyers?: number[];
         /** Le plan a un garde-corps : dehors, une pelouse au lieu de la terrasse. */
         jardin?: boolean;
         /*

@@ -220,7 +220,7 @@ describe('le bandeau d’une note', () => {
             label: 'Déplacer',
             icone: SOLAIRES.points,
             sansMot: true,
-            ghost: armee,
+            ghost: !armee,
             onPress: () => {},
           },
           { label: 'Retirer', icone: SOLAIRES.retirer, sansMot: true, onPress: () => {} },

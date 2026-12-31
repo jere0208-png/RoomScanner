@@ -65,11 +65,6 @@ describe('au premier lancement', () => {
     act(() => {
       arbre = TestRenderer.create(<PremierLancement onFini={() => {}} />);
     });
-    // Passer le film mène à la question du mode.
-    const passer = arbre!.root.findAll(
-      (n) => typeof n.props?.onPress === 'function' && String(n.props?.accessibilityLabel ?? '').startsWith('Passer'),
-    )[0];
-    act(() => passer.props.onPress());
     return arbre!;
   };
 
@@ -80,7 +75,7 @@ describe('au premier lancement', () => {
     expect(vu).toContain(AVIS_SANS_LIDAR);
     expect(vu).not.toContain('iPhone Pro');
     // Rien n'est bloqué : les deux choix restent.
-    expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Mesurer et aménager' && n.props.onPress).length).toBeGreaterThan(0);
+    expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Mesurer et meubler' && n.props.onPress).length).toBeGreaterThan(0);
     expect(vu).toContain('Dessiner son logement');
   });
 
