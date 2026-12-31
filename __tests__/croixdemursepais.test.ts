@@ -71,4 +71,15 @@ describe('des murs porteurs épais gardent leurs pièces', () => {
       ).toHaveLength(5);
     }
   });
+
+  it('une baïonnette de 12 à 20 cm dans un refend de 38 : quatre pièces, et le refend ne penche pas', () => {
+    const e = 0.38;
+    for (const s of [0.12, 0.16, 0.2]) {
+      const w = murs([boite(0, 0, 4, 3.2), boite(4 + e, 0, 7.5 + e, 3.2), boite(0, 3.2 + e, 4 + s, 6 + e), boite(4 + s + e, 3.2 + e, 7.5 + e, 6 + e)]);
+      expect(surfaces(w)).toHaveLength(4);
+      const haut = releveSoude(w, []).walls.filter((x) => x.epaisseur && Math.max(x.a.z, x.b.z) < 3.6 && Math.abs(x.a.z - x.b.z) > 2);
+      expect(haut).toHaveLength(1);
+      expect(Math.abs(haut[0].a.x - haut[0].b.x)).toBeLessThan(0.05);
+    }
+  });
 });

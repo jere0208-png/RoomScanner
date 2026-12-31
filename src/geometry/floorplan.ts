@@ -4499,7 +4499,20 @@ export function fusionnerMursDoubles(
     return p;
   };
   const fusionnes = new Set(recales.map((r) => r.id));
-  const poser = (w: WallSeg, end: 'a' | 'b'): Pt => auNoeud.get(`${w.id}:${end}`) ?? (fusionnes.has(w.id) ? w[end] : recaler(w[end], w));
+  /*
+    LE REFEND ÉPAIS EN BAÏONNETTE GARDE SON AXE : le nœud est sur une de ses deux
+    faces. À 35 cm de mur, l'y mener le penchait de 18, et son pied manquait la
+    cloison d'en face : deux pièces n'en faisaient plus qu'une.
+  */
+  const poser = (w: WallSeg, end: 'a' | 'b'): Pt => {
+    const noeud = auNoeud.get(`${w.id}:${end}`);
+    if (!fusionnes.has(w.id)) return noeud ?? recaler(w[end], w);
+    if (!noeud) return w[end];
+    const u = unit(w);
+    const k = (noeud.x - w.a.x) * u.x + (noeud.z - w.a.z) * u.z;
+    const surLAxe = { x: w.a.x + u.x * k, z: w.a.z + u.z * k };
+    return Math.hypot(noeud.x - surLAxe.x, noeud.z - surLAxe.z) > HORS_DE_LAXE ? surLAxe : noeud;
+  };
   /*
     LE BOUT D'UNE CLOISON EST DANS SON ÉPAISSEUR — une cloison qui finit dans la
     pièce a trois faces. Les deux longues font un trait, et la petite, qui les
@@ -4515,9 +4528,47 @@ export function fusionnerMursDoubles(
       if (a === w.a || b === w.b || Math.hypot(a.x - b.x, a.z - b.z) >= DEUX_FACES) return false;
       return !out.some((x) => x !== w && x.id !== r.id && x.type === 'wall' && [w.a, w.b].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12));
     });
-  return out
+  const poses = out
     .filter((w) => w.type !== 'wall' || decoupes.has(w.id) || !leBout(w))
     .map((w) => (w.type !== 'wall' || decoupes.has(w.id) ? w : { ...w, a: poser(w, 'a'), b: poser(w, 'b') }));
+  return decroches ? aTraversLeRefend(poses) : poses;
+}
+/** Un nœud plus loin de l'axe d'un mur (m) est sur sa face. */
+const HORS_DE_LAXE = 0.1;
+
+/**
+ * LE MUR SE CONTINUE DANS L'ÉPAISSEUR DE CELUI QU'IL CROISE. Ses deux moitiés,
+ * relevées de part et d'autre d'un refend de 35 cm, s'arrêtent chacune à une de
+ * ses faces ; ce qui les sépare est de la maçonnerie.
+ */
+function aTraversLeRefend(walls: WallSeg[]): WallSeg[] {
+  const epais = walls.filter((w) => w.type === 'wall' && w.deuxFaces);
+  const refends = epais.filter((w) => (w.epaisseur ?? 0) > 0.15);
+  if (refends.length === 0) return walls;
+  const bouts = epais.flatMap((w) => (['a', 'b'] as const).map((end) => ({ w, end, p: w[end], u: unit(end === 'b' ? w : { ...w, a: w.b, b: w.a }) })));
+  const deplaces = new Map<string, Pt>();
+  bouts.forEach((A, i) => {
+    for (const B of bouts.slice(i + 1)) {
+      const v = { x: B.p.x - A.p.x, z: B.p.z - A.p.z };
+      const s = v.x * A.u.x + v.z * A.u.z;
+      if (B.w === A.w || roomOf(A.w) !== roomOf(B.w) || A.u.x * B.u.x + A.u.z * B.u.z > -0.99) continue;
+      // En deçà, la soudure les réunit.
+      if (s < 0.1 || s > 0.5 || Math.abs(v.x * A.u.z - v.z * A.u.x) > 0.06) continue;
+      const plein = refends.some((C) => {
+        const c = unit(C);
+        if (Math.abs(c.x * A.u.x + c.z * A.u.z) > 0.1) return false;
+        const [ka, kb] = [C.a, C.b].map((q) => (q.x - A.p.x) * A.u.x + (q.z - A.p.z) * A.u.z);
+        const [la, lb] = [C.a, C.b].map((q) => Math.abs((q.x - A.p.x) * A.u.z - (q.z - A.p.z) * A.u.x));
+        const [axe, loin] = la < lb ? [ka, la] : [kb, lb];
+        const e = C.epaisseur! / 2 + 0.04;
+        // Son pied est déjà sur cette ligne ; sinon, c'est la croix de `joindreLesCoins`.
+        return loin < 0.08 && axe - e < 0 && axe + e > s;
+      });
+      if (plein) deplaces.set(`${A.w.id}:${A.end}`, { ...B.p });
+    }
+  });
+  if (deplaces.size === 0) return walls;
+  return walls.map((w) => ({ ...w, a: deplaces.get(`${w.id}:a`) ?? w.a, b: deplaces.get(`${w.id}:b`) ?? w.b }));
 }
 
 /**
