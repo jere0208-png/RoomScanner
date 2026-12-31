@@ -7,7 +7,7 @@ on:
 concurrency: { group: 'planche-iphone-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
 env:
-  AVANT: bdcb7d59886c67d74559f3038e1b6195f77c7a65
+  AVANT: 02b45c3db9c4a00c10d15f936e237a0011fb7deb
   MAESTRO_VERSION: 2.10.0
   MAESTRO_CLI_NO_ANALYTICS: 1
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true

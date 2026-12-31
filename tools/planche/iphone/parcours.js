@@ -6,3 +6,4 @@ s += '- tapOn: "Visiter"\n- extendedWaitUntil:\n    visible: "Terminer.*"\n    t
 for (const nom of Object.keys(VUES)) s += '- tapOn:\n    text: "Aller dans : Chambre"\n' + w(5000) + '- extendedWaitUntil:\n    notVisible: "Jamais à l’écran"\n    timeout: 3000\n' + w(4000) + `- takeScreenshot: ${nom}\n`;
 s += '- tapOn: "Terminer.*"\n' + w(5000) + '- tapOn: "Meubler"\n' + w(8000) + '- takeScreenshot: vignettes\n';
 fs.writeFileSync(process.argv[2], s);
+// Second lot sous les lampes.
