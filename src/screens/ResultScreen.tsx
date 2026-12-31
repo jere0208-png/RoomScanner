@@ -1937,6 +1937,8 @@ export function ResultScreen() {
     celle-là reste jusqu'à « Terminer ».
   */
   const ouvertAuToucher = useRef<string | null>(null);
+  /** Où en était l'historique à cet appui : ce qui vient après est ce qu'on a retouché dans la fiche. */
+  const avantLeToucher = useRef<readonly object[]>([]);
   const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
     ouvertAuToucher.current = null;
     poserEditMode(v);
@@ -2969,6 +2971,9 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
+    // Meubler, c'est modifier le plan : l'Édition ne tient plus au meuble touché, et la
+    // séance continue. La rangée d'outils le dit au doigt ; VoiceOver ne la touche pas.
+    ouvertAuToucher.current = null;
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
     dernierMeuble.current = id;
     if (famille) {
@@ -4016,8 +4021,32 @@ export function ResultScreen() {
     // Une cote choisie avant garderait la place de la fiche une fois celle-ci fermée.
     setSelMesure(null);
     ouvertAuToucher.current = id;
+    avantLeToucher.current = useScanStore.getState().pointsDeReprise();
     poserEditMode(true);
   };
+  /**
+   * La fiche ouverte au toucher se ferme : on relit. Le bouton « Annuler » part
+   * avec l'Édition ; après une retouche, le message le porte, sans quoi il
+   * faudrait la rouvrir. Il rend le plan d'avant l'appui, d'un seul geste.
+   */
+  const rendreLaLecture = useCallback(() => {
+    rangerLEdition();
+    setEditMode(false);
+    const avant = avantLeToucher.current;
+    if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
+    astuce('Plan modifié.', {
+      icone: 'undo',
+      // Avec les retours en arrière : le dernier remplace le précédent.
+      famille: 'historique',
+      action: {
+        label: 'Annuler',
+        faire: () => {
+          while (useScanStore.getState().retouchesDepuis(avant) > 0) useScanStore.getState().undo();
+        },
+      },
+    });
+    annoncer('Plan modifié. Annuler disponible.');
+  }, [rangerLEdition, setEditMode]);
   /*
     LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
     croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
@@ -4043,11 +4072,10 @@ export function ResultScreen() {
       ouvertAuToucher.current = null;
       return;
     }
-    rangerLEdition();
-    setEditMode(false);
+    rendreLaLecture();
   }, [
     editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
-    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rangerLEdition, setEditMode,
+    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture,
   ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
@@ -6678,8 +6706,7 @@ export function ResultScreen() {
               // édition, la pièce n'y répond pas, et ce n'est pas elle qu'on visait.
               if (id && ouvertAuToucher.current) {
                 fermerLaCarte();
-                rangerLEdition();
-                setEditMode(false);
+                rendreLaLecture();
                 return;
               }
               seuleSelection('piece');

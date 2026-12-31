@@ -2,6 +2,13 @@
 
 Lues par chacun avant de commencer, puis `docs/qualite/lecons.md` : ce que l'équipe a déjà raté, et comment regarder pour ne plus le rater.
 
+## Le cap du patron (31/12/2026), avant toute autre règle
+« L'application doit être intelligente et s'adapter à toute situation et circonstance. Peu importe le sujet, l'utilisateur moyen ne connaît pas l'application, et on ne possède pas de tutoriel : il faut simplifier au maximum visuellement pour guider l'utilisateur naturellement. Il ne faut pas penser à comment toi ou moi voyons les choses, car on connaît déjà l'application. »
+1. **Tu connais trop l'app pour en juger.** « Je comprends » ne prouve rien. La preuve est l'ŒIL NEUF : montrer la seule image de l'écran, avec un but, à un lecteur qui ne sait rien (ni code, ni documents, ni nom de l'app) : « où es-tu, que peux-tu faire, que touches-tu en premier, que va-t-il se passer ? ». Sa réponse est notée telle quelle.
+2. **L'image guide, pas la notice.** Dans l'ordre : l'app le fait seule ; la forme le montre (place, taille, dessin, mouvement) ; un ou deux mots ; une phrase en dernier. Jamais un tutoriel pour rattraper un écran obscur.
+3. **Une chose à faire par écran, et elle se voit.** Le reste recule ou attend.
+4. **Toute circonstance.** Vide, un, trop ; pièce bizarre, sans nom, sans meuble ; pressé, âgé, débutant, une main, dehors au soleil. Une règle qui lit la situation, pas une liste de cas ; un doute ne fait rien d'absurde et ne pose pas de question.
+
 ## L'outil
 `tools/essai-web/README.md` est ton iPhone. Tu ESSAIES l'app avec ; lire le code ne remplace pas l'essai. Consulte ses écarts connus avant d'accuser l'app ; pour ce qu'il ne montre pas, son tableau dit où le vérifier.
 
