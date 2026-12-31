@@ -163,10 +163,7 @@
        "rotate": "0deg"
       },
       {
-       "scaleX": 1
-      },
-      {
-       "scaleY": 1
+       "scale": 1
       },
       {
        "translateX": 0
