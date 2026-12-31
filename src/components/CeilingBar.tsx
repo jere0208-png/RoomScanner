@@ -149,7 +149,7 @@ export function CeilingBar({
                   title: titre,
                   subtitle:
                     'Distance entre l’appareil et le nu du mur, en ' +
-                    'centimètres. C’est la cote que porte le plan.',
+                    'centimètres. C’est la mesure que porte le plan.',
                   value: String(Math.round(actuel * 100)),
                   unit: 'cm',
                   numeric: true,

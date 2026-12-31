@@ -104,6 +104,29 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
     expect(creux(4)).toBeLessThan(creux(0) - 0.2);
   });
 
+  // Vu sur l'iPhone simulé (31/12/2026) : une table et ses chaises flottaient, leur ombre était trop pâle sur un parquet clair.
+  it('un pied de chaise a son ombre au sol, et un plateau la sienne, plus large', () => {
+    const pave = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+      const v: number[] = [], i: number[] = [];
+      const face = (n: number[], q: number[][]) => { const k = v.length / 8; for (const p of q) v.push(...p, ...n, 1, 0); i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+      face([0, 1, 0], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]);
+      face([0, -1, 0], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
+      face([0, 0, -1], [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]);
+      face([0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]);
+      face([-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);
+      face([1, 0, 0], [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]);
+      return [0, 0.5, 0.4, 0.3, 0.8, 0, v.length / 8, i.length, ...v, ...i];
+    };
+    const perte = (meubles: number[], x: number, z: number) => auSol(vide, nue.points, x, z) - auSol(cuire({ ...nue, meubles }) as Cuit, nue.points, x, z);
+    const pied = pave(1.05, 1.09, 0, 0.45, 3.0, 3.04);
+    expect(perte(pied, 1, 3)).toBeGreaterThan(12);
+    expect(Math.abs(perte(pied, 1.5, 3))).toBeLessThan(6);
+    // Un plateau à hauteur de table : un voile dessous, rien à deux mètres.
+    const plateau = pave(0.5, 1.5, 0.71, 0.75, 2.5, 3.5);
+    expect(perte(plateau, 1, 3)).toBeGreaterThan(12);
+    expect(Math.abs(perte(plateau, 3.5, 1))).toBeLessThan(6);
+  });
+
   it('un blanc reste blanc : le mur le mieux éclairé garde presque toute sa teinte', () => {
     // Le mur face à la baie, à mi-hauteur : 0,8 (sa marge de 1,25) vaut la teinte entière, soit 231 à l'écran.
     const t = 8 * 6; // après les huit triangles du mur percé
@@ -119,18 +142,19 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
   };
   const [MUR_GAUCHE, MUR_DROIT, PLAFOND] = [5, 6, 7];
 
-  it('au-dessus d’une hotte qui touche presque le plafond, pas de suie', () => {
+  // À vingt centimètres, il restait une tache grise (vue au-dessus de la cheminée, et au-dessus d'une porte vitrée).
+  it.each([[2.4, 40], [2.3, 20]])('au-dessus d’une hotte haute de %s m, qui touche presque le plafond, pas de suie', (h, dessus) => {
     const m = piece();
     const v: number[] = [], i: number[] = [];
     const face = (n: number[], q: number[][]) => { const k = v.length / 8; for (const p of q) v.push(...p, ...n, 1, 0); i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
-    const [a, b, c, d, h] = [1.4, 2.6, 3.5, 4, 2.4];
+    const [a, b, c, d] = [1.4, 2.6, 3.5, 4];
     face([0, 1, 0], [[a, h, c], [b, h, c], [b, h, d], [a, h, d]]);
     face([0, 0, -1], [[a, 0, c], [b, 0, c], [b, h, c], [a, h, c]]);
     face([-1, 0, 0], [[a, 0, c], [a, 0, d], [a, h, d], [a, h, c]]);
     face([1, 0, 0], [[b, 0, c], [b, 0, d], [b, h, d], [b, h, c]]);
     const hotte = cuire({ ...m, meubles: [0, 0.9, 0.9, 0.9, 0.8, 0, v.length / 8, i.length, ...v, ...i] }) as Cuit;
     // Au ras de la hotte, devant et sur le côté ; puis au-dessus d'elle, là où naissait le noir.
-    for (const [x, z, perte] of [[2, 3.45, 20], [1.35, 3.7, 20], [2, 3.75, 40]]) {
+    for (const [x, z, perte] of [[2, 3.45, 20], [1.35, 3.7, 20], [2, 3.75, dessus]]) {
       expect(surLePan(hotte, PLAFOND, x / 4, z / 4)).toBeGreaterThan(surLePan(vide, PLAFOND, x / 4, z / 4) - perte);
     }
   });

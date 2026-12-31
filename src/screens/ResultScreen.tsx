@@ -1810,7 +1810,7 @@ export function ResultScreen() {
           : []),
         {
           label: 'Modifier',
-          hint: 'Ouvre son mur : liens, cotes, hauteur.',
+          hint: 'Ouvre son mur : liens, mesures, hauteur.',
           icon: 'regle' as const,
           onPress: () => {
             setEditMode(true);
@@ -3386,8 +3386,8 @@ export function ResultScreen() {
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
   /** Ce que les idées d'éclairage lisent : l'étage affiché. */
   const planAEclairer = useMemo(
-    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame }),
-    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame],
+    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
+    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame, modeElec],
   );
   const surface = totalArea(parts);
   /*
@@ -4250,20 +4250,13 @@ export function ResultScreen() {
     alerte(p.titre, p.message);
   };
   /*
-    « NOUVEAU SCAN » SCANNE — correctif de l'audit : il ramenait à l'accueil.
-    Il demande d'abord : le plan ouvert est rangé, pas perdu, mais on quitte.
+    « NOUVEAU SCAN » SCANNE, SANS DEMANDER : le bouton ne paraît que sur un
+    plan sans mur, et ce qu'on quitte se range comme avec la flèche de retour.
   */
-  const nouveauScan = () =>
-    alerte('Commencer un nouveau scan ?', 'Ce plan est rangé dans Mes plans : vous le retrouverez tel quel.', [
-      { label: 'Annuler' },
-      {
-        label: 'Scanner',
-        onPress: () => {
-          repartirDeZero();
-          lancerUnScan().catch(refusDuScan);
-        },
-      },
-    ]);
+  const nouveauScan = () => {
+    repartirDeZero();
+    lancerUnScan().catch(refusDuScan);
+  };
 
   /** Amène sous les yeux l'élément visé par un constat. */
   const goToIssue = (issue: Constat) => {
@@ -4967,9 +4960,9 @@ export function ResultScreen() {
   };
 
   /** « … retiré · Annuler » : à l'écran et à VoiceOver ; le dernier remplace le précédent. */
-  const direRetire = (texte: string) => {
+  const direRetire = (texte: string, icone: 'undo' | 'rooms' | 'elec' = 'undo') => {
     astuce(texte, {
-      icone: 'undo',
+      icone,
       // Avec les retours en arrière : « Annulé : … » le remplace.
       famille: 'historique',
       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
@@ -5131,12 +5124,12 @@ export function ResultScreen() {
         {!niveauVideAilleurs && (
         <Text style={styles.emptyText}>
           {planVierge
-            ? 'Posez une première pièce à ses cotes : les murs, les ' +
+            ? 'Posez une première pièce à ses mesures : les murs, les ' +
               'surfaces et le métré en découlent, exactement comme après un ' +
               'scan.'
             : 'Balayez plus lentement, du sol au plafond, avec davantage de ' +
               'lumière. Les grandes surfaces vitrées et les miroirs peuvent ' +
-              'gêner la détection — ou tracez la pièce à ses cotes.'}
+              'gêner la détection — ou tracez la pièce à ses mesures.'}
         </Text>
         )}
         {/*
@@ -5160,17 +5153,8 @@ export function ResultScreen() {
           <Presse
             style={styles.emptyGhost}
             accessibilityLabel="Refaire un scan"
-            onPress={() => {
-              // Il RELANCE un scan : il ramenait à l'accueil. Et il range ce
-              // qui existe, après avoir demandé (revue « Hugo » : il
-              // remettait le plan à zéro sans un mot).
-              if (tousLesMurs.length > 0) {
-                nouveauScan();
-                return;
-              }
-              reset();
-              lancerUnScan().catch(refusDuScan);
-            }}>
+            // Il RELANCE un scan : il ramenait à l'accueil. Et il range ce qui existe.
+            onPress={nouveauScan}>
             <Text style={styles.emptyGhostText}>Refaire un scan</Text>
           </Presse>
         )}
@@ -5411,7 +5395,7 @@ export function ResultScreen() {
         walls,
         openings,
         objects: frais.objects,
-        fixtures: [...frais.fixtures.map((f) => (pose.enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...pose.fixtures],
+        fixtures: [...frais.fixtures.map((f) => pose.changes.find((c) => c.id === f.id) ?? f), ...pose.fixtures],
         ceiling: [...frais.ceiling, ...pose.ceiling],
         id: (prefixe) =>
           `${prefixe}-${Date.now().toString(36)}-${Math.random()
@@ -5455,7 +5439,7 @@ export function ResultScreen() {
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
     const poser = () => {
-      useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens], pose.enVaEtVient);
+      useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens], pose.changes);
       const mots = new Map(pose.pour);
       for (const f of lesFixtures) {
         const mot = motDeLUsage(f) ?? (f.kind === 'tableau' ? 'Tableau' : undefined);
@@ -5465,27 +5449,17 @@ export function ResultScreen() {
     };
     const total = lesFixtures.length + leCeiling.length;
     poser();
-    if (total === 0) {
-      // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
-      alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
-      return;
-    }
     /*
-      PAS DE FENÊTRE SUR UNE POSE RÉUSSIE : elle cachait le plan, où tout se lit
-      maintenant. Elle ne s'ouvre que s'il reste quelque chose à faire à la main.
+      ON LE FAIT, ON LE DIT, ÇA S'ANNULE : une fenêtre arrêtait tout pour montrer
+      ce que le plan montre déjà. Ce qui reste à la main se compte dans la même
+      ligne ; le détail, pièce par pièce, est au second appui sur « Normes auto ».
     */
-    const restes = pose.rapport.flatMap((l) => {
-      const [piece, ...faits] = l.split(' : ');
-      return faits.join(' : ').split(', ').filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).map((x) => `${piece} : ${x}`);
-    });
-    restes.push(...suite.manques);
-    const mot = `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.`;
-    if (restes.length > 0) alerte(mot, restes.join(SAUT));
-    astuce(`${mot} Tout se déplace.`, {
-      icone: 'elec',
-      famille: 'historique',
-      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
-    });
+    const restes =
+      suite.manques.length +
+      pose.rapport.flatMap((l) => l.split(', ')).filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).length;
+    // Rien de posé, mais des lampes reliées ou une commande devenue va-et-vient.
+    const fait = total === 0 ? 'Lampes reliées à leur interrupteur' : `${pluriel(total, 'appareil posé', 'appareils posés')}`;
+    direRetire(`${fait}. ${restes > 0 ? `${restes} à poser à la main.` : 'Tout se déplace.'}`, 'elec');
   };
 
   /**
@@ -5858,7 +5832,7 @@ export function ResultScreen() {
                           {
                             label: 'Choisir une pièce toute faite',
                             icon: 'crayon' as const,
-                            hint: 'Sans scanner. Ses cotes se règlent ensuite.',
+                            hint: 'Sans scanner. Ses mesures se règlent ensuite.',
                             onPress: dessinerUnePiece,
                           },
                         ],
@@ -5905,7 +5879,7 @@ export function ResultScreen() {
                             label: 'Dessiner un étage',
                             // Le crayon : on DESSINE, la flèche double reste au scan.
                             icon: 'crayon' as const,
-                            hint: 'Un niveau vide, à dessiner aux cotes.',
+                            hint: 'Un niveau vide, à dessiner à vos mesures.',
                             onPress: () => dessinerUnNiveau(Math.max(...niveaux) + 1),
                           },
                           ...(scanPossible
@@ -6396,19 +6370,12 @@ export function ResultScreen() {
               LE RECOIN EN NOIR SE DÉCLARE — revue « Karim » : un placard
               fermé sans porte comptait comme une gaine, hors des surfaces.
             */
-            onRecoin={(at) =>
-              alerte(
-                'Recoin fermé sans porte',
-                'Il compte comme une gaine technique : en noir, hors des surfaces. Si c’est un placard, il entre dans le métré.',
-                [
-                  { label: 'Laisser en gaine' },
-                  {
-                    label: 'C’est un placard',
-                    onPress: () => useScanStore.getState().declarerRecoin(at),
-                  },
-                ],
-              )
-            }
+            onRecoin={(at) => {
+              // On ne touche un recoin noir que pour ça : c'est fait, et ça s'annule (patron : questions « intempestives »).
+              const avant = useScanStore.getState().rooms.length;
+              useScanStore.getState().declarerRecoin(at);
+              if (useScanStore.getState().rooms.length > avant) direRetire('Placard ajouté.', 'rooms');
+            }}
             showObjectDims={objDims}
             onToggleObjectDims={() => setObjDims((v) => !v)}
             selectedWallId={selectedWallId}
@@ -6634,7 +6601,7 @@ export function ResultScreen() {
                     },
                     {
                       label: 'Bord d’un caisson de faux plafond',
-                      hint: 'À 60 cm des murs, ou à la cote tapée',
+                      hint: 'À 60 cm des murs, ou à la mesure tapée',
                       node: icone,
                       onPress: () => enRetrait('Caisson de faux plafond', 60),
                     },
@@ -9004,7 +8971,7 @@ export function ResultScreen() {
                 styles={stylesBarres}
                 icone={SOLAIRES.ruler}
                 strong={texteDeMesure(m)}
-                note="cote posée à la règle"
+                note="mesure posée à la règle"
                 onFermer={() => setSelMesure(null)}
                 actions={[
                   {
@@ -9028,12 +8995,21 @@ export function ResultScreen() {
           vérifier le prorata. Le temps de la capture, la carte porte la
           liste : chaque pièce, sa surface, et le total.
         */}
-        {capturing && vue === '2d' && (legendeSurfaces.lignes.length > 1 || niveaux.length > 1) && (
+        {/*
+          EN 3D AUSSI : vue de dessus, l'image n'avait ni titre ni unité, et
+          « 13,20 » sous un nom de pièce ne disait pas des mètres carrés.
+        */}
+        {capturing && (vue === '3d' || (legendeSurfaces.lignes.length > 1 || niveaux.length > 1)) && (
           <View style={styles.legendeImage} pointerEvents="none">
             {/* De quel étage il s'agit — revue « Nadia ». */}
             {niveaux.length > 1 && (
               <Text style={[styles.legendeImageLigne, styles.legendeImageTitre]} numberOfLines={1}>
                 {nomDuNiveau(niveauCourant)}
+              </Text>
+            )}
+            {vue === '3d' && niveaux.length <= 1 && (
+              <Text style={[styles.legendeImageLigne, styles.legendeImageTitre]} numberOfLines={1}>
+                {scanName}
               </Text>
             )}
             {legendeSurfaces.lignes.map((l) => (

@@ -2279,9 +2279,8 @@ const RETRAIT_DES_DOS = 0.02;
  *
  * Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des
  * étagères ». Ils partaient du FOND ; ils partent du bord, et le vide est
- * derrière eux, où personne ne le voit. Ils vont par séries (même taille, même
- * couleur), et la tranche du haut montre ses pages. Entre deux livres d'une
- * série, les côtés se touchent : on ne les fabrique pas. Rend où elle s'arrête.
+ * derrière eux, où personne ne le voit. La tranche du haut montre ses pages. Un
+ * flanc que le voisin cache ne se fabrique pas. Rend où elle s'arrête.
  */
 function rangee(a: Atelier, t: Tablette, hasard: () => number, serre = false): number {
   const [pages, ...couvertures] = TEINTES.livres;
@@ -2291,38 +2290,52 @@ function rangee(a: Atelier, t: Tablette, hasard: () => number, serre = false): n
   let x = t.x0 + 0.004;
   let derniere = -1;
   let haut = grand;
+  const lots: { x0: number; x1: number; h: number; z: number; teinte: number; jour: number }[] = [];
   while (x + 0.016 < fin) {
-    const h = grand * (0.74 + hasard() * 0.26);
-    const ep = 0.015 + hasard() * hasard() * 0.034;
-    const voulus = hasard() < 0.42 ? 3 + Math.floor(hasard() * 4) : 1 + Math.floor(hasard() * 2);
-    const n = Math.min(voulus, Math.max(1, Math.floor(0.14 / ep)), Math.floor((fin - x) / ep));
-    if (n < 1) break;
+    const x0 = x;
+    const h = grand * (0.72 + hasard() * 0.28);
+    // Le plus grand vient un peu plus au bord : de deux voisins, un seul montre alors son flanc.
+    const z = t.zBord + RETRAIT_DES_DOS + (1 - h / grand) * 0.045;
     // Jamais deux séries voisines de la même couleur.
     let teinte = Math.floor(hasard() * TEINTES.livres.length);
     if (teinte === derniere) teinte = (teinte + 1) % TEINTES.livres.length;
     derniere = teinte;
-    const couleur = TEINTES.livres[teinte];
-    const z = t.zBord + RETRAIT_DES_DOS + hasard() * 0.012;
-    const p = Math.min(t.zFond - z, h * 0.72);
     const jour = 0.88 + hasard() * 0.16;
+    const moyenne = 0.016 + hasard() * hasard() * 0.032;
+    // Un seul livre le plus souvent, deux ou trois tomes parfois : au-delà, ils se lisent comme un bloc rayé.
+    const tirage = hasard();
+    const n = tirage < 0.5 ? 1 : tirage < 0.82 ? 2 : 3;
     for (let k = 0; k < n; k++) {
-      const x0 = x + k * ep;
+      // D'un tome à l'autre, l'épaisseur change, et un peu la lumière.
+      const ep = moyenne * (n > 1 ? 0.72 + hasard() * 0.62 : 1);
+      if (x + ep > fin) break;
+      const j = jour * (n > 1 ? 0.94 + hasard() * 0.12 : 1);
       // Le dos est rond : une arête au jour, l'autre dans l'ombre. C'est ce trait sombre qui sépare deux livres.
-      const rond: [number, number, number, number, number][] = [[x0, z, -0.35, -1, jour * 1.06], [x0 + ep, z, 0.35, -1, jour * 0.68]];
-      if (ep > 0.034) rond.splice(1, 0, [x0 + ep * 0.72, z, 0, -1, jour]);
-      a.nappe(rond, t.y, t.y + h, 'papier', couleur);
+      const rond: [number, number, number, number, number][] = [[x, z, -0.35, -1, j * 1.06], [x + ep, z, 0.35, -1, j * 0.68]];
+      if (ep > 0.034) rond.splice(1, 0, [x + ep * 0.72, z, 0, -1, j]);
+      a.nappe(rond, t.y, t.y + h, 'papier', TEINTES.livres[teinte]);
+      x += ep;
     }
-    a.dansLOmbre(jour * 0.86, () => a.boite(x, x + n * ep, t.y, t.y + h, z, z + p, 'papier', couleur, { sans: ['bas', 'haut', 'avant', 'arriere'] }));
-    a.dansLOmbre(0.86, () => a.boite(x, x + n * ep, t.y, t.y + h, z, z + p, 'papier', pages, { sans: ['bas', 'gauche', 'droite', 'avant', 'arriere'] }));
+    if (x === x0) break;
+    lots.push({ x0, x1: x, h, z, teinte, jour });
     // Le titre : un trait clair sur les dos foncés, foncé sur les clairs.
-    if (ep > 0.02 && hasard() < 0.6) {
-      const yt = t.y + h * (0.66 + hasard() * 0.12);
+    if (x - x0 > 0.02 && hasard() < 0.45) {
+      const yt = t.y + h * (0.62 + hasard() * 0.18);
       const encre = teinte === 0 || teinte === 3 ? couvertures[Math.floor(hasard() * 2) * 2 + 1] : pages;
-      a.boite(x + 0.002, x + n * ep - 0.002, yt, yt + h * 0.055, z - 0.0012, z, 'papier', encre, { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] });
+      a.boite(x0 + 0.002, x - 0.002, yt, yt + h * 0.055, z - 0.0012, z, 'papier', encre, { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] });
     }
     haut = h;
-    x += n * ep + 0.0008;
+    x += 0.0008;
   }
+  lots.forEach((l, k) => {
+    const p = Math.min(t.zFond - l.z, l.h * 0.72);
+    const cache = (v?: { h: number }) => !!v && v.h >= l.h;
+    const sans: OptionsBoite['sans'] = ['bas', 'haut', 'avant', 'arriere'];
+    if (cache(lots[k - 1])) sans.push('gauche');
+    if (cache(lots[k + 1])) sans.push('droite');
+    if (sans.length < 6) a.dansLOmbre(l.jour * 0.86, () => a.boite(l.x0, l.x1, t.y, t.y + l.h, l.z, l.z + p, 'papier', TEINTES.livres[l.teinte], { sans }));
+    a.dansLOmbre(0.86, () => a.boite(l.x0, l.x1, t.y, t.y + l.h, l.z, l.z + p, 'papier', pages, { sans: ['bas', 'gauche', 'droite', 'avant', 'arriere'] }));
+  });
   // La rangée ne va pas jusqu'au bout : le dernier s'y appuie, son pied un peu plus loin.
   if (!serre) {
     const h = Math.min(grand, haut) * 0.96;
@@ -2477,8 +2490,8 @@ function bibliotheque(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   a.boite(-W / 2, -W / 2 + e, 0, H, -D / 2, D / 2, mat, bois, { r: 0.002 });
   a.boite(W / 2 - e, W / 2, 0, H, -D / 2, D / 2, mat, bois, { r: 0.002 });
   a.boite(-W / 2 + e, W / 2 - e, H - e, H, -D / 2, D / 2, mat, bois);
-  // La plinthe en retrait : le meuble se détache du sol.
-  a.dansLOmbre(0.82, () => a.boite(-W / 2 + e, W / 2 - e, 0, hSocle - e, -D / 2 + 0.03, D / 2, mat, bois, { sans: ['haut', 'bas', 'gauche', 'droite', 'arriere'] }));
+  // La plinthe, presque au nu : trois centimètres en retrait, la tablette du bas la cachait, et le meuble flottait.
+  a.dansLOmbre(0.9, () => a.boite(-W / 2 + e, W / 2 - e, 0, hSocle - e, -D / 2 + 0.01, D / 2, mat, bois, { sans: ['haut', 'bas', 'gauche', 'droite', 'arriere'] }));
   // Le fond, au creux des tablettes : le jour n'y entre qu'à moitié.
   // Il passe devant la plinthe du mur (12 mm) : elle traversait le bas du meuble d'un trait blanc.
   const zFond = D / 2 - 0.018;
@@ -4295,11 +4308,18 @@ function ombreDe(m: ModeleLocal, W: number, D: number, [gauche, droite]: Joints 
   const [ex, ez] = [W / 2 + marge, D / 2 + marge];
   if (force > OMBRE_FRANCHE) {
     // Du bout gauche au bout droit ; contre un voisin, le bout reste au cœur de l'image (u = 0,5) et s'arrête au joint.
-    const bouts: [number, number][] = [gauche === null ? [-ex, 0] : [-gauche, 0.5]];
-    if ((gauche === null) !== (droite === null)) bouts.push([0, 0.5]);
-    bouts.push(droite === null ? [ex, 1] : [droite, 0.5]);
+    // Un bout libre s'arrondit sur la profondeur du meuble, pas sur sa largeur : étirée sous un meuble
+    // long, l'ombre faisait un ventre au milieu, rien aux angles, et le meuble flottait.
+    const arrondi = Math.min(ex, ez);
+    const bouts: [number, number][] = gauche === null ? [[-ex, 0]] : [[-gauche, 0.5]];
+    if (gauche === null && !(seul && ex - arrondi < 0.02)) bouts.push([-ex + arrondi, 0.5]);
+    if (droite === null) {
+      if (ex - arrondi >= 0.02 || gauche !== null) bouts.push([ex - arrondi, 0.5]);
+      bouts.push([ex, 1]);
+    } else bouts.push([droite, 0.5]);
     for (let k = 1; k < bouts.length; k++) {
       const [[xa, ua], [xb, ub]] = [bouts[k - 1], bouts[k]];
+      if (xb - xa < 1e-6) continue;
       quad(pose(xa, -ez, ua, 0), pose(xb, -ez, ub, 0), pose(xb, ez, ub, 1), pose(xa, ez, ua, 1));
     }
   } else {

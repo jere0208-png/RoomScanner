@@ -3235,8 +3235,11 @@ export function materialList(
       SANS LA MARQUE DE CUISINE, qui ne sert qu'aux circuits : le contrôle de
       l'écran juge la cuisine ouverte sur sa plaque et son évier, et la liste
       ne doit pas réclamer autre chose que lui.
+
+      ET LA NORME ATTEND LE PREMIER APPAREIL (patron, 31/12) : le fichier d'un
+      plan sans une prise listait tout ce qui « manque » au logement.
     */
-    issues: checkElectrical(
+    issues: fixtures.length + (ceiling?.length ?? 0) === 0 ? [] : checkElectrical(
       rooms.map((r) => ({ ...r, equipeeCuisine: undefined })),
       fixtures,
       roomOfWall,

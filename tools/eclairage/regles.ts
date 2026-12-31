@@ -4,6 +4,7 @@
  * trompe pas avec lui. Et deux comptes : les pièces à moins de trois idées, les
  * idées jumelles.
  */
+import { axeDeLaPiece } from '../../src/geometry/eclairagePiece';
 import { empriseDe, modeleDe } from '../../src/geometry/luminaires';
 import type { Pt } from '../../src/geometry/floorplan';
 import type { MeubleDePiece, PieceAEclairer, PointPropose, PropositionDEclairage } from '../../src/geometry/propositionsLumiere';
@@ -176,14 +177,20 @@ export function fautesDuChoix(piece: PieceAEclairer, ps: PropositionDEclairage[]
 }
 
 /** DEUX POINTS PRESQUE ALIGNÉS, de 3 à 17 cm : l'œil les voit de travers. Se compte, ne se refuse pas encore. */
-export function presqueAlignes(piece: PieceAEclairer, p: PropositionDEclairage): boolean {
-  const [c, s] = [Math.cos(piece.trame), Math.sin(piece.trame)];
-  const pts = p.points.filter((q) => !q.mur && !q.trace).map((q) => ({ x: q.at.x * c + q.at.z * s, z: -q.at.x * s + q.at.z * c, rang: q.rang }));
-  return pts.some((a, i) => pts.some((b, k) => k > i && (a.rang === undefined || a.rang !== b.rang) && ([['x', 'z'], ['z', 'x']] as const).some(([u, w]) => {
+export function pairesPresqueAlignees(piece: PieceAEclairer, p: PropositionDEclairage): [PointPropose, PointPropose][] {
+  // Une pièce ronde ou hachée : ses spots suivent la forme, pas une ligne.
+  if (piece.contour.length > 8) return [];
+  // L'axe de la pièce, pas celui du logement : dans une pièce de biais, c'est lui que l'œil suit.
+  const axe = axeDeLaPiece(piece.contour, piece.trame);
+  const [c, s] = [Math.cos(axe), Math.sin(axe)];
+  const pts = p.points.filter((q) => !q.mur && !q.trace).map((q) => ({ x: q.at.x * c + q.at.z * s, z: -q.at.x * s + q.at.z * c, q }));
+  return pts.flatMap((a, i) => pts.slice(i + 1).filter((b) => (a.q.rang === undefined || a.q.rang !== b.q.rang) && ([['x', 'z'], ['z', 'x']] as const).some(([u, w]) => {
     const [e, o] = [Math.abs(a[u] - b[u]), Math.abs(a[w] - b[w])];
-    return e > 0.03 && e < 0.17 && o > 0.4 && o < 3.2;
-  })));
+    // L'œil compare deux VOISINES : une autre lampe entre les deux, il ne le voit plus.
+    return e > 0.03 && e < 0.17 && o > 0.4 && o < 3.2 && !pts.some((m) => m !== a && m !== b && Math.abs(m[u] - (a[u] + b[u]) / 2) < 0.25 && (m[w] - a[w]) * (m[w] - b[w]) < 0);
+  })).map((b): [PointPropose, PointPropose] => [a.q, b.q]));
 }
+export const presqueAlignes = (piece: PieceAEclairer, p: PropositionDEclairage): boolean => pairesPresqueAlignees(piece, p).length > 0;
 
 /** Deux idées qu'on ne distingue pas : autant de lampes, de même sorte, aux mêmes endroits. */
 export function jumelles(a: PropositionDEclairage, b: PropositionDEclairage): boolean {

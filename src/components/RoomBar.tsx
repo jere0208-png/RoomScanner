@@ -231,8 +231,8 @@ export function RoomBar({
         */}
         {!!onCotes && (
           <Geste
-            nom="Cotes de la pièce"
-            mot="Cotes"
+            nom="Mesures de la pièce"
+            mot="Mesures"
             d={SOLAIRES.cotes}
             styles={styles}
             onPress={onCotes}
