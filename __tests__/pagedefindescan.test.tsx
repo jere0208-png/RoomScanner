@@ -162,7 +162,7 @@ describe('le plan est complet', () => {
     const t = await apresLeScan(boite(0, 0, 4, 3));
     act(() => { jest.advanceTimersByTime(2000); });
     expect(dire.mock.calls.some(([x]) => String(x).startsWith('Votre plan est prêt'))).toBe(true);
-    expect(bouton(t, 'Refaire le scan').props.accessibilityHint).toBe('Ce plan reste gardé');
+    expect(bouton(t, 'Refaire le scan').props.accessibilityHint).toBe('Ce plan reste jusqu’à la fin du nouveau scan');
   });
 });
 

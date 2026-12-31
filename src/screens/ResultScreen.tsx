@@ -1119,6 +1119,8 @@ export function ResultScreen() {
    * ne faisait rien, de côté elle tournait à plat. Dit une seule fois.
    */
   const direCommentIncliner = () => {
+    // La page de fin de scan ne montre aucun message : « Continuer » le dira, si l'on reste en 3D.
+    if (useFinDuScan.getState().fin) return;
     const vues = usePremieresFois.getState();
     if (!vues.estNeuve('incliner')) return;
     vues.marquer('incliner');
@@ -1933,6 +1935,8 @@ export function ResultScreen() {
     CE QU'ON FAIT D'UN MUR — les gestes de l'ancienne barre flottante, que le
     menu fixe porte désormais : percer, l'appareillage, retirer.
   */
+  /** Son bas, compté du sol de son mur. */
+  const basDeLaBaie = (o: WallSeg): number => o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol;
   /** Rien ne se pose sur un garde-corps : on le dit, au lieu de ne rien faire. */
   const refuseLeGardeCorps = (wallId: string): boolean => {
     if (!useScanStore.getState().walls.some((w) => w.id === wallId && estGardeCorps(w))) return false;
@@ -2359,6 +2363,7 @@ export function ResultScreen() {
     // Le nouveau scan est moins bon que l'ancien : ce bouton-là y ramène.
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else continuerAvecCePlan();
+    if (vue === '3d') direCommentIncliner();
   };
   const refaitEnRoute = useRef(false);
   const refaire = () => {
@@ -7717,7 +7722,8 @@ export function ResultScreen() {
                 ghost: true,
                 onPress: () => promptOpening(selectedOpening.id, 'hauteur'),
               },
-              ...(selectedOpening.type !== 'door'
+              // Un passage part du sol lui aussi ; un passe-plat, non.
+              ...(selectedOpening.type === 'window' || (selectedOpening.type === 'opening' && basDeLaBaie(selectedOpening) > 0.15)
                 ? [
                     {
                       // Une porte a le sol pour allège, par définition : un
@@ -8046,13 +8052,14 @@ export function ResultScreen() {
                   ]
                 : []),
               // Le geste le plus courant sur un mur, et il vivait hors de l'écran.
-              {
+              // Rien ne se pose sur un garde-corps, et il n'a pas d'épaisseur de mur.
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Porte ou fenêtre',
                 mot: 'Porte',
                 icone: SOLAIRES.ouvertures,
                 sansMot: true,
                 onPress: () => percerLeMur(selectedWall.id),
-              },
+              }]),
               /*
                 DÉTACHER — pour allonger un retour sans emmener son voisin.
 
@@ -8071,7 +8078,7 @@ export function ResultScreen() {
                 comptent ». RoomPlan ne la mesure pas ; elle se dit ici,
                 d'un choix, et le plan, la 3D et le PDF la suivent.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Épaisseur',
                 icone: SOLAIRES.largeur,
                 sansMot: true,
@@ -8091,7 +8098,7 @@ export function ResultScreen() {
                     })),
                   });
                 },
-              },
+              }]),
               /*
                 LA NATURE DU MUR — relevé du patron, plan d'architecte à
                 l'appui : « marquer la nature des murs, comme les murs

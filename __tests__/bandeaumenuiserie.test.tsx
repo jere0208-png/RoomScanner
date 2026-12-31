@@ -23,10 +23,10 @@
  * charniere, ni sens d'ouverture. Un bouton qui ne peut rien faire se lit
  * comme un geste rate — c'est deja la regle de la maison, elle vaut ici.
  *
- * MAIS RIEN NE DISPARAIT AU PASSAGE. Une baie libre garde son allege : un
- * passe-plat, une baie de comptoir se cotent depuis le plancher, et une
- * refonte de bandeau n'est pas l'occasion de retirer un reglage qui
- * marchait.
+ * MAIS RIEN NE DISPARAIT AU PASSAGE. Un passe-plat, une baie de comptoir se
+ * cotent depuis le plancher : ils gardent leur allege. Un passage libre part
+ * du sol comme une porte, et n'en montre pas (controle du 31/12/2026) ;
+ * « Position » ouvre toutes les cotes, la sienne comprise.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -101,8 +101,8 @@ const toucher = (t: TestRenderer.ReactTestRenderer, nom: string) => {
 };
 
 /** L'ecran, une menuiserie choisie, en mode edition. */
-const choisir = (type: 'door' | 'window' | 'opening') => {
-  poser(MENUISERIE(type));
+const choisir = (type: 'door' | 'window' | 'opening', plus: Partial<WallSeg> = {}) => {
+  poser({ ...MENUISERIE(type), ...plus });
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
     t = TestRenderer.create(<ResultScreen />);
@@ -182,17 +182,34 @@ describe('les gestes d’une baie libre', () => {
     expect(vus).toContain('Largeur');
     expect(vus).toContain('Position sur le mur');
     expect(vus).toContain('Modèle');
-    /*
-      ELLE GARDE SON ALLEGE. Une baie libre n'est pas forcement au sol : un
-      passe-plat, une baie de comptoir, une trémie de cuisine ouverte se
-      cotent depuis le plancher. Le reglage existait pour tout ce qui n'est
-      pas une porte, et rien ne justifiait de le lui retirer au passage —
-      une refonte de bandeau ne doit rien faire disparaitre en chemin.
-    */
-    expect(vus).toContain('Bas de fenêtre (allège)');
     // Mais pas de vantail : ni bord de pivot, ni sens d'ouverture.
     expect(vus).not.toContain('Charnière');
     expect(vus).not.toContain('Sens d’ouverture');
+  });
+});
+
+describe('un bouton qui ne sert à rien ne se montre pas', () => {
+  it('un passage qui part du sol n’a pas d’allège ; un passe-plat, si', () => {
+    expect(boutons(choisir('opening'))).not.toContain('Bas de fenêtre (allège)');
+    act(() => arbre!.unmount());
+    expect(boutons(choisir('opening', { height: 1, yCenter: 1.5 }))).toContain('Bas de fenêtre (allège)');
+  });
+
+  it('un garde-corps n’a ni porte ni épaisseur ; un mur, si', () => {
+    const duMur = (nature?: WallSeg['nature']) => {
+      poser(MENUISERIE('door'));
+      act(() => useScanStore.setState({ walls: useScanStore.getState().walls.map((w) => (w.id === 's' && nature ? { ...w, nature } : w)) }));
+      act(() => {
+        arbre = TestRenderer.create(<ResultScreen />);
+      });
+      toucher(arbre!, 'Édition');
+      act(() => arbre!.root.findByType(FloorplanEditor).props.onSelectWall('s'));
+      const vus = boutons(arbre!);
+      act(() => arbre!.unmount());
+      return ['Mesures', 'Porte ou fenêtre', 'Épaisseur', 'Nature'].filter((b) => vus.includes(b));
+    };
+    expect(duMur()).toEqual(['Mesures', 'Porte ou fenêtre', 'Épaisseur', 'Nature']);
+    expect(duMur('gardecorps')).toEqual(['Mesures', 'Nature']);
   });
 });
 

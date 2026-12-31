@@ -4155,7 +4155,7 @@ export interface ScanState {
    * plus ancien dont on n'a plus besoin (jamais une pile) : il part une fois
    * le nouveau sur le disque. Sans un seul mur neuf, rien ne change.
    */
-  finalize: (r: ScanResult, refait?: { remplace: string | null }) => void;
+  finalize: (r: ScanResult, refait?: { remplace: string | null; complet: boolean }) => void;
   /**
    * UN PASSAGE DE PLUS, réuni au relevé courant.
    *
@@ -4252,8 +4252,6 @@ export interface ScanState {
   photoDuPlan: () => PhotoDuPlan;
   /** Le remet tel quel. La bibliothèque, elle, ne bouge pas. */
   remettreLePlan: (p: PhotoDuPlan) => void;
-  /** Supprime un plan remplacé, une fois celui de l'écran écrit sur le disque. */
-  supprimerApresEcriture: (id: string) => void;
   /** Écrit dans le plan les modifications qui l'attendaient. */
   enregistrerRetouche: (id: string) => void;
   /** Laisse le plan tel qu'il a été enregistré. */
@@ -10470,7 +10468,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pour un mur d'une autre pièce. Tout ce que le direct affiche repart de
       zéro.
     */
-    beginScan: () =>
+    beginScan: () => {
+      useAstuce.getState().toutOublier();
       set({
         wallCount: 0,
         objectCount: 0,
@@ -10480,7 +10479,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murDouteux: null,
         trouContour: 0,
         interruption: null,
-      }),
+      });
+    },
 
     setScreen: (screen) => set({ screen }),
     ouvrirDiagnostic: (id) => set({ diagnosticId: id, screen: 'diagnostic' }),
@@ -11549,7 +11549,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       apresEcriture().then((ok) => {
         if (ok && draftEcrit === '') AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
         // Le nouveau est en sûreté : l'essai dont on n'a plus besoin peut partir.
-        if (ok && refait?.remplace) get().deleteSave(refait.remplace);
+        if (!ok || !refait?.remplace) return;
+        // Un plan complet ne s'efface pas : il attend à la corbeille.
+        if (refait.complet) get().mettreALaCorbeille(refait.remplace);
+        else get().deleteSave(refait.remplace);
       });
       // Un scan terminé est un dossier : il monte comme les autres, sans
       // attendre que le patron pense à toucher « Enregistrer ».
@@ -12534,13 +12537,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ ...p.etat, dirty: p.etat.dirty || enAttente, canUndo: history.length > 0, canRedo: avenir.length > 0 });
       // Le filet portait l'autre relevé.
       get().ecrireBrouillon();
-    },
-
-    supprimerApresEcriture: (id) => {
-      persistSoon(get().saves);
-      apresEcriture().then((ok) => {
-        if (ok && get().currentSaveId !== id) get().deleteSave(id);
-      });
     },
 
     enregistrerRetouche: (id) => {

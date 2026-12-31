@@ -16,7 +16,7 @@
  * la cote : une valeur juste mesurée du mauvais côté est une valeur fausse.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { SheetShell, useKeyboardInset } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
@@ -260,7 +260,7 @@ export function MurNeufSheet({
           accessibilityRole="button"
           accessibilityLabel="Poser le mur"
           accessibilityState={{ disabled: !pret }}
-          style={[s.principal, !pret && s.inactif]}
+          style={[s.principal, s.partFaire, !pret && s.inactif]}
           onPress={valider}>
           <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Poser le mur</Text>
         </Pressable>
@@ -395,8 +395,12 @@ const getStyles = themedStyles((c: Palette) =>
     presse: { opacity: 0.7 },
     note: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17, marginTop: 12 },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+    // Texte grossi : un bouton par ligne, sinon « Garder ainsi » se casse en deux.
+    actionsEmpilees: { flexDirection: 'column' },
+    // Côte à côte : à part, car un `flex` dans une colonne écrase la hauteur du bouton.
+    partGarder: { flex: 1 },
+    partFaire: { flex: 1.4 },
     secondaire: {
-      flex: 1,
       borderRadius: radius.pill,
       paddingVertical: 13,
       alignItems: 'center',
@@ -404,7 +408,6 @@ const getStyles = themedStyles((c: Palette) =>
     },
     secondaireTexte: { color: c.blue, fontWeight: '600', fontSize: 15 },
     principal: {
-      flex: 1.4,
       borderRadius: radius.pill,
       paddingVertical: 13,
       alignItems: 'center',
@@ -575,7 +578,7 @@ export function CoupeSheet({
           accessibilityRole="button"
           accessibilityLabel="Couper"
           accessibilityState={{ disabled: !pret }}
-          style={[s.principal, !pret && s.inactif]}
+          style={[s.principal, s.partFaire, !pret && s.inactif]}
           onPress={valider}>
           <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Couper</Text>
         </Pressable>
@@ -623,6 +626,7 @@ export function OuvertureSheet({
   const [depuisB, setDepuisB] = useState(false);
   const attente = useRef<null | (() => void)>(null);
   const porte = ouverture?.type === 'door';
+  const empiles = useWindowDimensions().fontScale > 1.3;
   const nature: Nature = (ouverture?.type as Nature) ?? 'opening';
   // Les nus du mur se lisent sur les pièces découpées : une fois par ouverture, pas à chaque frappe.
   const pos = useMemo(() => (ouverture ? positionOuverture(ouverture, walls) : null), [ouverture, walls]);
@@ -723,7 +727,8 @@ export function OuvertureSheet({
       entete={
         <EnTeteFenetre
           titre={modele ? ficheDe(modele).nomLong : 'Ses cotes'}
-          sousTitre="Ses cotes, au mètre, d’une face à l’autre."
+          // Le catalogue vient de dire « réglé à vos mesures » : ici, ce qu'on peut faire.
+          sousTitre={neuve ? 'Changez les mesures si besoin.' : 'Ses cotes, au mètre, d’une face à l’autre.'}
         />
       }
       onClosed={() => {
@@ -775,10 +780,10 @@ export function OuvertureSheet({
         </Pressable>
       </View>
 
-      <View style={s.actions}>
+      <View style={[s.actions, empiles && s.actionsEmpilees]}>
         {/* Une menuiserie neuve est déjà posée : fermer la garde, et ce bouton le dit. */}
         {neuve && (
-          <Pressable style={s.secondaire} onPress={onClose}>
+          <Pressable accessibilityRole="button" style={[s.secondaire, !empiles && s.partGarder]} onPress={onClose}>
             <Text style={s.secondaireTexte}>Garder ainsi</Text>
           </Pressable>
         )}
@@ -786,7 +791,7 @@ export function OuvertureSheet({
           accessibilityRole="button"
           accessibilityLabel="Appliquer les cotes"
           accessibilityState={{ disabled: !pret }}
-          style={[s.principal, !pret && s.inactif]}
+          style={[s.principal, !empiles && s.partFaire, !pret && s.inactif]}
           onPress={valider}>
           <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Appliquer</Text>
         </Pressable>

@@ -63,6 +63,8 @@ interface EtatAstuce {
   fermer: () => void;
   /** Retire les « Annuler » en attente : hors du plan, ils ne valent plus. */
   oublierLesAnnulations: () => void;
+  /** Un scan commence : ce qui attendait parlait du plan. Rend ce qu'on a jeté. */
+  toutOublier: () => DonneesAstuce[];
   /**
    * OÙ SE POSER, EN HAUT — le bas de la rangée « Visiter · 2D » du plan,
    * mesuré dans la fenêtre. `null` : l'écran n'a rien déclaré, l'astuce
@@ -139,6 +141,12 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
     }
     const [suivante, ...reste] = file;
     set({ courante: suivante ?? null, file: reste });
+  },
+  toutOublier: () => {
+    const { courante, file } = get();
+    if (!courante) return [];
+    set({ courante: null, file: [] });
+    return [courante, ...file];
   },
   fermer: () => {
     const st = get();

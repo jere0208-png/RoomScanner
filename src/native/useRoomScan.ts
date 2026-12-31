@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { RoomScan, scanEvents, type ScanUpdate } from 'react-native-room-scan';
 import { useScanStore } from '../store/scanStore';
-import { astuce } from '../ui/astuce';
+import { astuce, useAstuce, type DonneesAstuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
 import { useAccountStore } from '../store/accountStore';
@@ -10,6 +10,7 @@ import { bilanDuReleve } from '../geometry/bilan';
 import { rangerSansMot } from '../ui/miseDeCote';
 import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
+import { ceQuOnRefait } from '../ui/refaire';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
 import { bilanDesReliefs } from '../geometry/reliefs';
@@ -52,7 +53,9 @@ let refaireLeScan: () => Promise<void> = lancerUnScan;
  * de scan. Tant que le nouveau n'est pas assemblé, il reste où il est : dans
  * le magasin, dans la bibliothèque et sur le disque (voir `refaireLeReleve`).
  */
-let enRefait: { fin: FinDuScan; jeton: number } | null = null;
+let enRefait: { fin: FinDuScan; jeton: number; astuces: DonneesAstuce[] } | null = null;
+/** « Continuer » vient d'être touché : le relevé d'avant peut encore revenir (voir `proposerDAnnuler`). */
+let annulable = false;
 /** L'iPhone garde les passages de chaque relevé mis de côté sous un numéro. Muet sur un binaire d'avant. */
 let dernierJeton = 0;
 const cotes = RoomScan as {
@@ -62,7 +65,7 @@ const cotes = RoomScan as {
 };
 // Choisi, ou un autre plan ouvert : l'iPhone n'a plus rien à garder.
 useFinDuScan.subscribe((e, avant) => {
-  if (avant.fin && !e.fin && !enRefait) cotes.oublierDeCote?.(0);
+  if (avant.fin && !e.fin && !enRefait && !annulable) cotes.oublierDeCote?.(0);
 });
 /** L'écran de scan le dit en entrant, et quand on abandonne. */
 export const onRefait = (): boolean => enRefait !== null;
@@ -246,18 +249,19 @@ export async function refaireLeReleve(): Promise<void> {
   refaireLeScan = refaireLeReleve;
   // « Recommencer » après un échec : ses passages sont déjà de côté.
   const jeton = enRefait?.fin === fin ? enRefait.jeton : ++dernierJeton;
+  // Ce qui attendait d'être dit parle du plan : rien pendant le scan, tout si l'on y revient.
+  const astuces = enRefait?.fin === fin ? enRefait.astuces : useAstuce.getState().toutOublier();
   if (enRefait?.fin !== fin) cotes.mettreDeCote?.(jeton);
-  enRefait = { fin, jeton };
+  enRefait = { fin, jeton, astuces };
   st.setError(null);
   st.beginScan();
   try {
     if (additif) await RoomScan.startAdditional();
     else await RoomScan.start();
   } catch (e) {
-    enRefait = null;
     // Rien n'a démarré : l'iPhone reprend les passages mis de côté.
     (RoomScan as { abandon?: () => void }).abandon?.();
-    cotes.reprendreDeCote?.(jeton);
+    revenirAuReleveDAvant();
     throw e;
   }
   if (fin.genre === 'etage') st.scannerUnEtage(fin.niveau);
@@ -265,6 +269,14 @@ export async function refaireLeReleve(): Promise<void> {
   st.setScreen('scan');
   st.setScanning(true);
   st.setPaused(false);
+}
+
+/** Le nouveau scan n'aura rien donné : passages et messages d'avant reviennent. */
+function revenirAuReleveDAvant(): void {
+  if (!enRefait) return;
+  cotes.reprendreDeCote?.(enRefait.jeton);
+  for (const a of enRefait.astuces) useAstuce.getState().poser(a);
+  enRefait = null;
 }
 
 /**
@@ -282,15 +294,60 @@ function relevePourRevenir(refait: { fin: FinDuScan; jeton: number }): ReleveDAv
   return { fin, jeton: refait.jeton, photo: useScanStore.getState().photoDuPlan() };
 }
 
-/** « CONTINUER AVEC CE PLAN » — l'ancien relevé s'en va maintenant, et pas avant. */
+/**
+ * « CONTINUER AVEC CE PLAN » — l'ancien relevé cède la place maintenant, et pas
+ * avant. Contrôle « compréhension » (31/12/2026) : deux pièces refaites en une
+ * seule, un appui, et le bon plan disparaissait. Un logement va donc à la
+ * corbeille, où il attend trente jours ; et l'on peut annuler aussitôt.
+ */
 export function continuerAvecCePlan(): void {
   const { fin, fermer } = useFinDuScan.getState();
+  annulable = !!fin?.avant;
   fermer();
   if (!fin?.avant) return;
   const st = useScanStore.getState();
   if (fin.genre === 'neuf') {
-    if (fin.avant.fin.plan) st.supprimerApresEcriture(fin.avant.fin.plan);
+    if (fin.avant.fin.plan) st.mettreALaCorbeille(fin.avant.fin.plan);
   } else if (!useUsage.getState().modeElec) st.enregistrerAuto();
+  proposerDAnnuler(fin, fin.avant);
+}
+
+/** Le temps du message, l'iPhone garde aussi les passages d'avant. */
+function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant): void {
+  const famille = 'refait';
+  const plan = useScanStore.getState().currentSaveId;
+  astuce(ceQuOnRefait(fin).remplace, {
+    icone: 'undo',
+    famille,
+    action: {
+      label: 'Annuler',
+      faire: () => {
+        const st = useScanStore.getState();
+        if (st.currentSaveId !== plan) return;
+        cotes.reprendreDeCote?.(avant.jeton);
+        if (fin.genre === 'neuf') {
+          if (avant.fin.plan) st.restaurerDeLaCorbeille(avant.fin.plan);
+          st.remettreLePlan(avant.photo);
+          // Le nouveau attend à son tour à la corbeille : rien ne se perd.
+          if (plan) st.mettreALaCorbeille(plan);
+          return;
+        }
+        st.remettreLePlan(avant.photo);
+        // Le plan enregistré portait déjà le nouveau relevé.
+        if (!useUsage.getState().modeElec) {
+          useScanStore.setState({ dirty: true });
+          st.enregistrerAuto();
+        }
+      },
+    },
+  });
+  const cesser = useAstuce.subscribe((e) => {
+    if ([e.courante, ...e.file].some((x) => x?.famille === famille)) return;
+    cesser();
+    annulable = false;
+    // Un scan qu'on refait garde ses propres passages de côté.
+    if (!enRefait) cotes.oublierDeCote?.(0);
+  });
 }
 
 /** « GARDER LE PLAN D'AVANT » — il revient entier, passages de l'iPhone compris ; l'essai moins bon s'en va. */
@@ -302,13 +359,6 @@ export function reprendreLePlanDAvant(): void {
   const st = useScanStore.getState();
   st.remettreLePlan(fin.avant.photo);
   if (fin.genre === 'neuf' && fin.plan) st.deleteSave(fin.plan);
-}
-
-/** « Refaire… » dit ce qu'il refait : la page, le bouton et la pastille du scan parlent pareil. */
-export function motPourRefaire(fin: Pick<FinDuScan, 'genre' | 'niveau'>): string {
-  if (fin.genre === 'complement') return 'Refaire cette pièce';
-  if (fin.genre === 'neuf') return 'Refaire le scan';
-  return fin.niveau < 0 ? 'Refaire ce sous-sol' : fin.niveau > 0 ? 'Refaire cet étage' : 'Refaire ce niveau';
 }
 
 type EtatDuScan = ReturnType<typeof useScanStore.getState>;
@@ -640,7 +690,13 @@ export function useRoomScan() {
           const essais = refait ? [refait.fin.plan, refait.fin.avant?.fin.plan] : [];
           useScanStore.getState().finalize(
             result,
-            refait ? { remplace: essais.find((p) => p && deCote && p !== deCote.fin.plan) ?? null } : undefined,
+            refait
+              ? {
+                  remplace: essais.find((p) => p && deCote && p !== deCote.fin.plan) ?? null,
+                  // Le relevé qu'on vient de refaire a pris la place d'un plan complet.
+                  complet: !!refait.fin.avant && deCote !== refait.fin.avant && !refait.fin.avant.fin.incomplet,
+                }
+              : undefined,
           );
         }
         /*
@@ -652,8 +708,7 @@ export function useRoomScan() {
         */
         if ((etage !== null || complement || refait) && useScanStore.getState().walls === mursAvant) {
           partiDUnPlan = false;
-          enRefait = null;
-          if (refait) cotes.reprendreDeCote?.(refait.jeton);
+          revenirAuReleveDAvant();
           if (photo) useScanStore.getState().remettreLePlan(photo);
           useScanStore.setState({
             processing: false,
@@ -768,8 +823,7 @@ export function useRoomScan() {
       if (abandon) abandon();
       else RoomScan.pause();
       tourDuScan += 1;
-      if (enRefait) cotes.reprendreDeCote?.(enRefait.jeton);
-      enRefait = null;
+      revenirAuReleveDAvant();
       const s = useScanStore.getState();
       if (partiDUnPlan || s.complementEnCours || s.etageEnCours !== null) {
         partiDUnPlan = false;

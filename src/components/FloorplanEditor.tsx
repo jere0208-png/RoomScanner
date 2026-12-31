@@ -3944,10 +3944,44 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     }
     return null;
   };
+  /** La pièce dont le doigt touche les lettres. Un nom reste droit et à sa taille : son cadre se lit à l'écran. */
+  const nomSousLeDoigt = (): string | null => {
+    const p = dernierToucher.current;
+    if (!p || !mapping || !onEditRoomName) return null;
+    for (const { roomId } of parts) {
+      const car = roomId && roomId !== pieceReglee ? cartouches.get(roomId) : undefined;
+      if (!car) continue;
+      const q = mapping.toPx(car.pos);
+      const k = pleinCadre ? view.zoom : encreDuNom(view.zoom, car.echelle);
+      const dessous = lignesDuNom(car, echelleImage, !!roomById.get(roomId)?.name).lignes.some(
+        (l) => Math.abs(p.x - q.x) <= (l.large / 2) * k && Math.abs(p.y - q.y - l.y * k) <= (l.haut / 2) * k,
+      );
+      if (dessous) return roomId;
+    }
+    return null;
+  };
+  /** Toucher un nom, en édition ou non : le nom EST le bouton de sa pièce. */
+  const choisirParSonNom = (roomId: string) => {
+    if (editable) {
+      // Toucher le sol, c'est quitter le meuble.
+      onSelectObject?.(null);
+      onSelectRoom?.(roomId);
+    }
+    onEditRoomName?.(roomId);
+  };
+  /**
+   * UN PASSAGE LIBRE CÈDE AU NOM : il n'est qu'un vide entre deux murs, et sa
+   * tolérance couvrait « Entrée ». Une vraie porte passe toujours avant.
+   */
+  const appuiSurLaBaie = (id: string) => {
+    const nom = openings.find((o) => o.id === id)?.type === 'opening' ? nomSousLeDoigt() : null;
+    if (nom) choisirParSonNom(nom);
+    else onSelectOpening?.(id === selectedOpeningId ? null : id);
+  };
   const appuiSurLeMur = (id: string) => {
     const baie = baieSousLeDoigt();
     if (baie) {
-      onSelectOpening?.(baie === selectedOpeningId ? null : baie);
+      appuiSurLaBaie(baie);
       return;
     }
     onSelectWall(id === selectedWallId ? null : id);
@@ -4268,6 +4302,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     fonctions de CE rendu — elle lirait une sélection périmée.
   */
   const actes = useRef({
+    appuiSurLaBaie,
+    choisirParSonNom,
     appuiSurLeMur,
     toucher,
     cibleDuMeuble,
@@ -4279,6 +4315,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     selectedRoomId,
   });
   actes.current = {
+    appuiSurLaBaie,
+    choisirParSonNom,
     appuiSurLeMur,
     toucher,
     cibleDuMeuble,
@@ -5125,7 +5163,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 testID={`baie-${o.id}`}
                 onPress={
                   editable && onSelectOpening
-                    ? () => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => onSelectOpening(choisie ? null : o.id))
+                    ? () => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => actes.current.appuiSurLaBaie(o.id))
                     : undefined
                 }>
                 {/* Cible tactile : une menuiserie fait 3 px d'épaisseur. */}
@@ -5649,14 +5687,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             tour={droitNoms}
             // En édition, le nom EST le bouton de renommage. Hors édition aussi,
             // il ouvre ce qu'on peut faire de la pièce : sa fiche d'abord.
-            onPress={() => {
-              if (editable) {
-                // Toucher le sol, c'est quitter le meuble.
-                onSelectObject?.(null);
-                onSelectRoom?.(roomId);
-              }
-              onEditRoomName?.(roomId);
-            }}>
+            onPress={() => actes.current.choisirParSonNom(roomId)}>
             {lignes.map((l, i) => (
               <Rect key={i} x={-l.large / 2} y={l.y - l.haut / 2} width={l.large} height={l.haut} fill="transparent" />
             ))}
@@ -5664,7 +5695,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </CacheEnVol>
       );
     });
-  }, [mMots, selectedCeilingId, editable, parts, cartouches, echelleImage, roomById, reduitDuNom, droitNoms, onSelectObject, onSelectRoom, onEditRoomName, pieceReglee]);
+  }, [mMots, selectedCeilingId, editable, parts, cartouches, echelleImage, roomById, reduitDuNom, droitNoms, onEditRoomName, pieceReglee]);
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
   const doigtsDesCotes = useMemo(() => {
