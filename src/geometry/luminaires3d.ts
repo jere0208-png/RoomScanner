@@ -156,6 +156,26 @@ function moduler(m: ModeleLocal, f: (x: number, y: number, z: number, ny: number
   }
 }
 
+/**
+ * UN NOIR N'EST PAS UN TROU. Une laque sombre ne renvoie presque rien du jour
+ * diffus : le dôme se lisait comme une silhouette découpée. Ce qu'elle a, en
+ * vrai, c'est un reflet : les clartés de la pièce qui glissent sur son épaule,
+ * et un dessus plus clair que ses flancs. Trois reflets au tour : d'où qu'on
+ * regarde, on en voit un.
+ */
+const sombre = (c: string) => Math.max(...rgb(c)) <= 90;
+function satiner(m: ModeleLocal) {
+  for (const g of m.groupes) {
+    if ((g.mat !== 'laque' && g.mat !== 'noir') || !sombre(g.couleur)) continue;
+    for (let k = 0; k < g.v.length; k += PAR_SOMMET) {
+      const [nx, ny, nz] = [g.v[k + 3], g.v[k + 4], g.v[k + 5]];
+      const epaule = Math.exp(-(((ny - 0.5) / 0.26) ** 2));
+      const cote = (0.5 + 0.5 * Math.cos(3 * Math.atan2(nz, nx) - 1)) ** 2;
+      g.v[k + 6] = 1 + 0.7 * Math.max(0, ny) + epaule * (0.3 + 1.7 * cote);
+    }
+  }
+}
+
 /** Le modèle d'un luminaire, en centimètres. `trace` : celui d'un ruban, relatif à son premier point (m). */
 export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; ferme: boolean }): ModeleLocal {
   const a = new Atelier();
@@ -197,7 +217,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
       case 'cone-ceramique': {
         // Trois silhouettes, une même construction : (rayon, hauteur) du bord au col, de 0 à 1.
         const s: [number, number][] =
-          l.modele === 'dome' ? [[1, 0], [0.99, 0.14], [0.96, 0.29], [0.9, 0.44], [0.81, 0.59], [0.69, 0.72], [0.54, 0.84], [0.35, 0.94], [0.13, 1]]
+          l.modele === 'dome' ? [[1, 0], [1, 0.05], [0.96, 0.29], [0.9, 0.44], [0.81, 0.59], [0.69, 0.72], [0.54, 0.84], [0.35, 0.94], [0.13, 1]]
           : l.modele === 'cloche' ? [[1, 0], [0.86, 0.1], [0.72, 0.26], [0.62, 0.46], [0.54, 0.66], [0.4, 0.84], [0.14, 1]]
           : [[1, 0], [0.97, 0.05], [0.72, 0.36], [0.45, 0.7], [0.26, 0.92], [0.12, 1]];
         const col = l.modele === 'cone-ceramique' ? 3 : 5;
@@ -210,6 +230,8 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         const dedans = s.filter((_, k) => k % 2 === 0 || k === s.length - 1).map(([r, y]): [number, number] => [Math.max(0.2, r * R - e), yb + (k0(y) * h)]);
         coque(a, dehors, dedans, l.modele === 'cone-ceramique' ? { mat: 'ceramique', c: f.c } : f, lampe, 30, 24);
         ampoule(a, Math.min(4.5, R * 0.3), yb + h * 0.5, lampe);
+        // Sur une coque sombre, le bord prend la lumière du dedans : un filet doré.
+        if (sombre(f.c)) a.tour([[R + 0.04, yb], [R + 0.04, yb + 0.5]], 0, 0, 'lumiere', '#A08A66', { seg: 30 });
         clarte = (x, y, z, ny) => (Math.hypot(x, z) < R * 0.31 && ny !== 0 && Math.abs(y - yb - h * 0.5) < R * 0.31 ? 1 : 0.78 + 0.24 * ((y - yb) / h));
         break;
       }
@@ -506,6 +528,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
   const force = 0.72 + 0.28 * l.intensite;
   const c = clarte as ((x: number, y: number, z: number, ny: number) => number) | null;
   moduler(modele, (x, y, z, ny) => force * (c ? c(x, y, z, ny) : 1));
+  satiner(modele);
   // Un bois tourné ou debout a son fil debout ; une barre, le sien en long (voir `sensDuFil`).
   for (const g of modele.groupes) if (g.mat === 'bois') for (let k = 7; k < g.v.length; k += PAR_SOMMET) g.v[k] = l.modele === 'barre' ? ((l.angle % Math.PI) + Math.PI) % Math.PI : 9;
   return modele;

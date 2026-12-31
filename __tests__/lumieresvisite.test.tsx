@@ -6,6 +6,7 @@
  * jour ajoute à l'image des murs et des sols. Le calcul mesuré ici est celui de l'iPhone, compilé (`tools/essai-web/jour`).
  */
 import { foyersDeLaScene, foyersEnNombres, NOMBRES_PAR_FOYER } from '../src/geometry/lumieres';
+import { affinerSousLesLampes } from '../src/geometry/flaques';
 import { groupesDesAppareils } from '../src/geometry/appareils3d';
 import { maillageDesMeubles } from '../src/geometry/modeles3d';
 import { buildScene, type ScenePalette } from '../src/geometry/scene3d';
@@ -108,9 +109,8 @@ siCompilateur('la lumière cuite', () => {
   it('un spot fait un rond de lumière sous lui, et rien derrière la cloison', () => {
     expect(auSol(allume, 1.5, 1.5)).toBeGreaterThan(auSol(allume, 0.25, 0.25) + 15);
     expect(auSol(allume, 1.5, 1.5)).toBeGreaterThan(auSol(eteint, 1.5, 1.5) + 5);
-    // De l'autre côté : au ton près de la pose, abaissée de cinq centièmes.
-    expect(auSol(allume, 4.5, 1.5)).toBeLessThanOrEqual(auSol(eteint, 4.5, 1.5));
-    expect(auSol(allume, 4.5, 1.5)).toBeGreaterThan(auSol(eteint, 4.5, 1.5) - 9);
+    // De l'autre côté, une pièce sans luminaire : son jour ne baisse pas d'un ton.
+    expect(auSol(allume, 4.5, 1.5)).toBe(auSol(eteint, 4.5, 1.5));
   });
 
   it('il n’est jamais brûlé, et un blanc chaud ne jaunit que ce qu’il éclaire', () => {
@@ -130,5 +130,52 @@ siCompilateur('la lumière cuite', () => {
     const luminaire = cuire({ ...base, meubles: plateau(101), foyers: spot(1.5, 1.5) }) as Cuit;
     expect(auSol(table, 1.5, 1.5)).toBeLessThan(auSol(allume, 1.5, 1.5) - 10);
     expect(Math.abs(auSol(luminaire, 1.5, 1.5) - auSol(allume, 1.5, 1.5))).toBeLessThan(3);
+  });
+
+  // Une grande table de chêne, quatre coins ; une suspension en dôme au-dessus de son milieu.
+  const table = (couleur = [0.72, 0.6, 0.45]) => {
+    const v: number[] = [], i: number[] = [];
+    for (const [ny, y] of [[1, 0.75], [-1, 0.7]]) { const r = v.length / 8; for (const [x, z] of [[0.6, 1], [2.4, 1], [2.4, 2], [0.6, 2]]) v.push(x, y, z, 0, ny, 0, 1, 0.3); i.push(r, r + 1, r + 2, r, r + 2, r + 3); }
+    return [0, ...couleur, 0.8, 0, v.length / 8, i.length, ...v, ...i];
+  };
+  const dome = foyersDeLaScene([{ id: 'd', genre: 'plafond', plafond: 'dcl', x: 1.5, y: 2.5, z: 1.5, nx: 0, nz: 1, luminaire: { modele: 'dome', finition: 'noir', taille: 0.45, angle: 0, blanc: 2700, intensite: 1, descente: 0.95 } as never }]);
+  const jourA = (m: Float32Array, x: number, z: number, y = 0.75) => {
+    let [mieux, loin] = [NaN, 1e9];
+    for (let k = 0; k < m[6]; k++) { const o = 8 + k * 8; const d = Math.hypot(m[o] - x, m[o + 2] - z); if (Math.abs(m[o + 1] - y) < 0.01 && m[o + 4] > 0.9 && d < loin) [mieux, loin] = [m[o + 6], d]; }
+    return mieux;
+  };
+
+  it('une suspension pose une flaque chaude sur la table : vive au milieu, douce au bord', () => {
+    const fine = affinerSousLesLampes(table(), dome);
+    const c = cuire({ ...base, meubles: fine, foyers: foyersEnNombres(dome) }) as Cuit & { ambres: Float32Array };
+    expect(jourA(c.meubles, 1.5, 1.5)).toBeGreaterThan(jourA(c.meubles, 0.6, 1) * 1.25);
+    expect(Math.max(...c.ambres)).toBeGreaterThan(0.2);
+    // Un plan de travail blanc s'éclaire aussi, sans brûler.
+    const blanc = cuire({ ...base, meubles: affinerSousLesLampes(table([0.96, 0.96, 0.95]), dome), foyers: foyersEnNombres(dome) }) as Cuit;
+    expect(jourA(blanc.meubles, 1.5, 1.5)).toBeLessThan(1.25);
+    expect(jourA(blanc.meubles, 1.5, 1.5)).toBeGreaterThan(1);
+  });
+
+  it('un plateau ne se découpe que sous une lampe, sans changer de forme', () => {
+    const t = table();
+    expect(affinerSousLesLampes(t, [])).toBe(t);
+    expect(affinerSousLesLampes(t, dome.map((f) => ({ ...f, x: 9 })))).toBe(t);
+    const f = affinerSousLesLampes([...t, ...t], dome);
+    const aire = (m: number[]) => {
+      let s = 0;
+      for (let k = 0; k < m.length;) {
+        const [nV, nI] = [m[k + 6], m[k + 7]]; const v = k + 8; const i = v + nV * 8;
+        for (let q = 0; q < nI; q += 3) {
+          const [a, b, c] = [0, 1, 2].map((e) => v + m[i + q + e] * 8);
+          expect(Math.max(m[i + q], m[i + q + 1], m[i + q + 2])).toBeLessThan(nV);
+          s += Math.abs((m[b] - m[a]) * (m[c + 2] - m[a + 2]) - (m[c] - m[a]) * (m[b + 2] - m[a + 2])) / 2;
+        }
+        k = i + nI;
+      }
+      return s;
+    };
+    expect(aire(f)).toBeCloseTo(aire([...t, ...t]), 6);
+    expect(f[7] / 3).toBeGreaterThan(60);
+    expect(f[7] / 3).toBeLessThan(500);
   });
 });

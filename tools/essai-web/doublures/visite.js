@@ -35,7 +35,7 @@ async function jourDe(p) {
   if (!p.baies || !window.__jourCuit) return null; const T = (x) => Array.from(x || []);
   const j = await window.__jourCuit({ maillage: T(p.maillage), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1), foyers: T(p.foyers) }); if (!j) return null;
   const o = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const f = (s) => new Float32Array(o(s).buffer);
-  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), baies: T(p.baies).slice(1) };
+  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), ambres: f(j.ambres), baies: T(p.baies).slice(1) };
 }
 
 function creer(hote) {

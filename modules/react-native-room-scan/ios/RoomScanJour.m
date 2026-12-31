@@ -46,8 +46,15 @@
 #define RENVOI 2.4f
 #define SOLEIL 0.85f
 /* Un lux de lampe, dans la même unité. Les lampes s'ajoutent au jour (voir `melanger`). */
-#define LAMPE 0.0040f
-#define SOUS_LES_LAMPES 0.95f /* lampes allumées, la pose se règle un rien plus bas : leurs faisceaux se lisent */
+#define LAMPE 0.0019f
+/* Dans une pièce allumée, le jour laisse de la place aux lampes (voir `melanger`) : un rien plus bas, plus creusé. */
+#define PLACE_AUX_LAMPES 0.10f       /* un mur blanc : il doit rester blanc */
+#define PLACE_SUR_LES_TEINTES 0.27f  /* un sol, un plateau : là se lisent les flaques */
+#define CREUSE 0.45f
+#define RENVOI_LAMPE 0.9f  /* moins que le jour (`RENVOI`) : une flaque garde un bord, la pièce ne se remplit pas */
+#define PIECE_ALLUMEE 0.012f /* ce qu'une pièce renvoie de ses lampes, quand on la dit allumée */
+#define CRETE_SOL 1.24f    /* un sol, un plateau ne sont pas blancs : sous une lampe, ils ont de la marge */
+#define CRETE_MEUBLE 1.45f
 #define CRETE 1.10f        /* le plus clair qu'une lampe rende une surface : sa teinte, et dix pour cent */
 #define LUX_NEGLIGEABLE 0.6f
 /* L'image va au-delà du blanc : une flaque de soleil est plus claire que la teinte du sol. */
@@ -100,6 +107,11 @@ typedef struct {
   float *rSomme; int *rCompte;
   float *rLampe, *rDore; /* ce que les lampes y posent */
   float *lampe, *dore;   /* par point de jour : direct, puis avec ce que la pièce renvoie */
+  float *rendu;          /* ce que la pièce renvoie des lampes, seul : dit si elle est allumée */
+  /* le dessus des meubles : la flaque d'une lampe s'y lit sommet par sommet */
+  int nDessus;
+  P3 *dPos, *dNor;
+  float *dLampe, *dDore; /* -1 : sommet caché, il lit la grille lâche */
   float moyen;
   float pas;         /* l'écart de deux points de jour : `PAS_IMAGE`, plus large dans une grande maison */
   float pose;        /* l'exposition : voir `exposer` */
@@ -475,8 +487,12 @@ void jour_liberer(void *poignee) {
   for (int i = 0; i < j->nFaces; i++) { free(j->faces[i].flaque); free(j->faces[i].lampe); free(j->faces[i].dore); }
   free(j->plein); free(j->clair); free(j->baies); free(j->faces); free(j->faceDe); free(j->pos); free(j->nor);
   free(j->bon); free(j->direct); free(j->total); free(j->plat); free(j->rSomme); free(j->rCompte); free(j->noeud);
-  free(j->foyers); free(j->rLampe); free(j->rDore); free(j->lampe); free(j->dore); free(j);
+  free(j->foyers); free(j->rLampe); free(j->rDore); free(j->lampe); free(j->dore); free(j->rendu);
+  free(j->dPos); free(j->dNor); free(j->dLampe); free(j->dDore); free(j);
 }
+
+/* Le dessus d'un meuble : ce qu'une lampe éclaire d'abord. */
+static int estUnDessus(const float *v) { return fini(v, 7) && v[4] > 0.8f; }
 
 /* L'ombre, le verre, le vitrage n'ont pas de jour ; ce qui éclaire non plus : il le donne. */
 static int codeEclaire(int brut) { int c = brut % 100; return c != 9 && c != 3 && c != 6 && c != 5; }
@@ -576,6 +592,7 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
     if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
     if (codeEclaire(brut)) for (int i = 0; i < s; i++) {
       const float *v = meubles + k + i * 8;
+      if (estUnDessus(v)) j->nDessus++;
       if (!fini(v, 6)) continue;
       int g[3] = {(int)floorf((v[0] + v[3] * 0.12f - j->o.x) / PAS_LACHE), (int)floorf((v[1] + v[4] * 0.12f - j->o.y) / PAS_LACHE), (int)floorf((v[2] + v[5] * 0.12f - j->o.z) / PAS_LACHE)};
       if (g[0] < 0 || g[1] < 0 || g[2] < 0 || g[0] + 1 >= j->lx || g[1] + 1 >= j->ly || g[2] + 1 >= j->lz) continue;
@@ -598,6 +615,22 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
       j->nor[r] = f->n;
       j->bon[r] = (uint8_t)decoller(j, f, p, &j->pos[r]);
     }
+  }
+  j->rendu = calloc(j->nPts, sizeof(float));
+  if (j->nFoyers == 0) j->nDessus = 0;
+  j->dPos = malloc((j->nDessus + 1) * sizeof(P3)); j->dNor = malloc((j->nDessus + 1) * sizeof(P3));
+  j->dLampe = malloc((j->nDessus + 1) * sizeof(float)); j->dDore = calloc(j->nDessus + 1, sizeof(float));
+  int d = 0;
+  for (int32_t k = 0; j->nDessus > 0 && k + 8 <= nF;) {
+    int brut = (int)meubles[k], s = (int)meubles[k + 6], n = (int)meubles[k + 7];
+    k += 8;
+    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    if (codeEclaire(brut)) for (int i = 0; i < s; i++) {
+      const float *v = meubles + k + i * 8;
+      if (!estUnDessus(v)) continue;
+      j->dPos[d] = pt(v); j->dNor[d] = pt(v + 3); j->dLampe[d++] = -1;
+    }
+    k += s * 8 + n;
   }
   for (size_t r = 0; r < nL; r++) if (j->noeud[r] >= 0) {
     int q = j->noeud[r], a = (int)(r % 6);
@@ -651,6 +684,15 @@ void jour_part(void *poignee, int32_t etape, int32_t part, int32_t sur) {
     if (j->faces[i].flaque) peindreLaFlaque(j, &j->faces[i], part, sur);
     if (j->faces[i].lampe) peindreLesLampes(j, &j->faces[i], part, sur);
   }
+  if (etape == 0) for (int d = part; d < j->nDessus; d += sur) {
+    /* On part du premier cube d'air au-dessus du plateau : le plateau ne se fait pas d'ombre. */
+    for (float e = 1.05f; e < 3; e += 0.65f) {
+      P3 q = plus(j->dPos[d], (P3){0, 1, 0}, j->h * e);
+      if (!air(j, q)) continue;
+      j->dLampe[d] = lampesDirectes(j, q, j->dNor[d], &j->dDore[d]);
+      break;
+    }
+  }
   /* Un point sur `sur` : les parts pèsent toutes le même poids. */
   for (int r = part; r < j->nPts; r += sur) {
     if (!j->bon[r]) continue;
@@ -665,9 +707,10 @@ void jour_part(void *poignee, int32_t etape, int32_t part, int32_t sur) {
     /* Le mur derrière une colonne ou un frigo : caché, il prend le jour d'à côté (voir `jour_finir`). */
     if (r < j->nPtsFaces && fabsf(j->nor[r].y) < 0.5f && creux < 0.3f) { j->bon[r] = 0; continue; }
     j->total[r] = FOND * creux + DIRECT * j->direct[r] + RENVOI * renvoi;
+    j->rendu[r] = RENVOI_LAMPE * lampe;
     /* Sur une face, le direct est déjà peint, plus fin ; un meuble n'a que ce point. */
-    j->lampe[r] = (r < j->nPtsFaces ? 0 : j->lampe[r]) + RENVOI * lampe;
-    j->dore[r] = (r < j->nPtsFaces ? 0 : j->dore[r]) + RENVOI * dore;
+    j->lampe[r] = (r < j->nPtsFaces ? 0 : j->lampe[r]) + RENVOI_LAMPE * lampe;
+    j->dore[r] = (r < j->nPtsFaces ? 0 : j->dore[r]) + RENVOI_LAMPE * dore;
   }
 }
 
@@ -776,13 +819,16 @@ static void boucherLesLampes(Face *f) {
 
 /*
   LES LAMPES S'AJOUTENT AU JOUR, SANS LE BRÛLER. Elles comblent ce qui manque
-  jusqu'au blanc, et à peine plus : un mur déjà clair prend un reflet, un coin
-  sombre s'éclaire. `ambre` : ce que la lampe a de doré, pour ce qu'elle ajoute
-  seulement — le blanc du jour reste blanc.
+  jusqu'au blanc, et à peine plus. Mais sur un mur déjà blanc, une lampe ne se
+  voit pas : dans une pièce allumée, le jour descend donc un peu et se creuse,
+  comme l'œil le fait. `rendu`, ce que la pièce renvoie de ses lampes, le dose
+  sans couture ; une pièce sans luminaire garde son jour entier. `ambre` : ce que
+  la lampe a de doré, pour ce qu'elle ajoute seulement — le blanc reste blanc.
 */
-static float melanger(float l, float lampe, float dore, float *ambre) {
-  l *= SOUS_LES_LAMPES;
-  float ajout = fmaxf(0, CRETE - l) * (1 - expf(-2.3f * lampe));
+static float melanger(float l, float lampe, float dore, float rendu, float crete, float *ambre) {
+  float allumee = 1 - expf(-rendu / PIECE_ALLUMEE);
+  l *= 1 - allumee * ((crete > CRETE ? PLACE_SUR_LES_TEINTES : PLACE_AUX_LAMPES) + CREUSE * fmaxf(0, 1 - l));
+  float ajout = fmaxf(0, crete - l) * (1 - expf(-2.3f * lampe));
   *ambre = lampe > 1e-6f ? ajout * fminf(1, dore / lampe) : 0;
   return l + ajout;
 }
@@ -791,8 +837,9 @@ static float melanger(float l, float lampe, float dore, float *ambre) {
   Rend l'image du jour (RVBA, `largeur` × `hauteur`), la place de chaque sommet
   dans cette image — deux nombres par sommet, bâti puis sols —, et multiplie le
   jour des meubles (le septième nombre de chaque sommet) par celui de leur coin.
+  `ambres` : par sommet de meuble, dans l'ordre, la part dorée de sa lumière.
 */
-void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *maillage, float *uvSols, const float *sols, float *meubles, int32_t nF) {
+void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *maillage, float *uvSols, const float *sols, float *meubles, int32_t nF, float *ambres) {
   Jour *j = poignee;
   int W = j->largeur, H = j->hauteur;
   memset(pixels, 255, (size_t)W * H * 4);
@@ -829,13 +876,13 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
         const int q[4] = {y0 * f->nu + x0, y0 * f->nu + x1, y1 * f->nu + x0, y1 * f->nu + x1};
         const float w[4] = {(1 - kx) * (1 - ky), kx * (1 - ky), (1 - kx) * ky, kx * ky};
         for (int c = 0; c < 4; c++) { k += w[c] * la[q[c]]; d += w[c] * ld[q[c]]; }
-        l = melanger(l, k + f->lampe[y * L + x], d + f->dore[y * L + x], &ambre);
+        l = melanger(l, k + f->lampe[y * L + x], d + f->dore[y * L + x], k, f->n.y > 0.9f ? CRETE_SOL : CRETE, &ambre);
       }
       uint8_t *p = pixels + ((size_t)(f->y + b) * W + f->x + a) * 4;
       /* L'ombre d'une pièce est un rien plus chaude que son jour, et le soleil plus encore. */
       p[0] = ecran((l * (1 + 0.035f * fmaxf(0, 1 - l)) + rayon) / MARGE);
-      p[1] = ecran((l + rayon * 0.93f - 0.07f * ambre) / MARGE);
-      p[2] = ecran((l * (1 - 0.07f * fmaxf(0, 1 - l)) + rayon * 0.80f - 0.20f * ambre) / MARGE);
+      p[1] = ecran((l + rayon * 0.93f - 0.09f * ambre) / MARGE);
+      p[2] = ecran((l * (1 - 0.07f * fmaxf(0, 1 - l)) + rayon * 0.80f - 0.28f * ambre) / MARGE);
     }
   }
   for (int t = 0, i = 0, dansSol = 0; t < j->nTriM + j->nTriS; t++) {
@@ -855,18 +902,24 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       uv[k * 2 + 1] = (f->y + b * f->fin + 0.5f) / H;
     }
   }
+  int d1 = 0;
   for (int32_t k = 0; k + 8 <= nF;) {
     int brut = (int)meubles[k], s = (int)meubles[k + 6], n = (int)meubles[k + 7];
     k += 8;
     if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    float *or = ambres;
+    ambres += s;
+    /* Un plan de travail blanc est déjà au plus clair ; un chêne, un tissu ont de la marge. */
+    float crete = fminf(CRETE_MEUBLE, fmaxf(CRETE, 0.95f / fmaxf(0.05f, powf(0.3f * meubles[k - 7] + 0.6f * meubles[k - 6] + 0.1f * meubles[k - 5], 2.2f))));
     if (codeEclaire(brut)) for (int i = 0; i < s; i++) {
       float *v = meubles + k + i * 8;
+      int dessus = j->nDessus > 0 && estUnDessus(v) ? d1++ : -1;
       if (!fini(v, 7)) continue;
       P3 p = {v[0] + v[3] * 0.12f, v[1] + v[4] * 0.12f, v[2] + v[5] * 0.12f};
       float q[3] = {(p.x - j->o.x) / PAS_LACHE, (p.y - j->o.y) / PAS_LACHE, (p.z - j->o.z) / PAS_LACHE};
       int g[3] = {(int)floorf(q[0]), (int)floorf(q[1]), (int)floorf(q[2])};
       if (g[0] < 0 || g[1] < 0 || g[2] < 0 || g[0] + 1 >= j->lx || g[1] + 1 >= j->ly || g[2] + 1 >= j->lz) continue;
-      float somme = 0, poids = 0, lampe = 0, ambre;
+      float somme = 0, poids = 0, lampe = 0, dore = 0, rendu = 0, ambre = 0;
       for (int c = 0; c < 8; c++) {
         int d[3] = {c & 1, (c >> 1) & 1, c >> 2};
         float w = 1;
@@ -886,13 +939,22 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
             vu = l < 0.01f || marcher(j, p, (P3){e.x / l, e.y / l, e.z / l}, l, 1, &t) >= l;
           }
           if (!vu) break;
-          somme += w * na * j->total[r]; poids += w * na; lampe += w * na * j->lampe[r];
+          somme += w * na * j->total[r]; poids += w * na; lampe += w * na * j->lampe[r]; dore += w * na * j->dore[r]; rendu += w * na * j->rendu[r];
         }
       }
       float l = poids > 1e-5f ? exposer(j, somme / poids) : 0.6f;
-      if (j->nFoyers > 0 && poids > 1e-5f) l = melanger(l, lampe / poids, 0, &ambre);
+      if (j->nFoyers > 0 && poids > 1e-5f) {
+        lampe /= poids; dore /= poids; rendu /= poids;
+        /* Sous une lampe, la flaque a un bord : ce sommet l'a lue pour lui seul. */
+        if (dessus >= 0 && j->dLampe[dessus] >= 0) {
+          dore = j->dDore[dessus] + (lampe > 1e-6f ? rendu * fminf(1, dore / lampe) : 0);
+          lampe = j->dLampe[dessus] + rendu;
+        }
+        l = melanger(l, lampe, dore, rendu, dessus >= 0 ? crete : CRETE, &ambre);
+        or[i] = l > 1e-3f ? fminf(1, ambre / l) : 0;
+      }
       if (dansLeTableau(j, p)) l = fmaxf(l, 0.88f);
-      v[6] *= fmaxf(0.35f, fminf(1.05f, l * 1.12f));
+      v[6] *= fmaxf(0.35f, fminf(j->nFoyers > 0 ? CRETE_MEUBLE * 1.12f : 1.05f, l * 1.12f));
     }
     k += s * 8 + n;
   }
