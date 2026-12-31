@@ -13,7 +13,8 @@
  * (`components/TableauFiniSheet`) les lisent.
  */
 import type { IconeSolaire } from '../ui/solaires';
-import { implanter, PAR_RANGEE_DEFAUT, RANGEES_MIN, type DepartExistant, type TableauExistant } from './existant';
+import { MODULES_IG, type OrganeDuTableau } from './coffret';
+import { implanter, largeurDe, PAR_RANGEE_DEFAUT, type DepartExistant, type TableauExistant } from './existant';
 import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomShape, type WallSeg } from './floorplan';
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
@@ -152,7 +153,12 @@ function usageDuCircuit(c: Circuit): string | undefined {
  * suivi de ses départs, une rangée par différentiel (une de plus s'il en
  * déborde). Les courants faibles, sans disjoncteur, n'y sont pas.
  */
-export function tableauDepuisLePlan(circuits: Circuit[], differentiels: Differential[]): TableauExistant {
+export function tableauDepuisLePlan(
+  circuits: Circuit[],
+  differentiels: Differential[],
+  /** Contacteurs et télérupteurs (`organesDuTableau`) : ils prennent leur module, comme à la liste. */
+  organes: readonly Pick<OrganeDuTableau, 'code' | 'quantity'>[] = [],
+): TableauExistant {
   /*
     L'INTERRUPTEUR GÉNÉRAL OUVRE LA PREMIÈRE RANGÉE, AVEC LE PREMIER
     DIFFÉRENTIEL — relecture « tableaux chiffrés » : seul sur sa rangée, il
@@ -163,7 +169,7 @@ export function tableauDepuisLePlan(circuits: Circuit[], differentiels: Differen
   const departs: DepartExistant[] = [{ id: 'plan-ig', organe: 'interrupteur', calibre: 63, rangee: 0 }];
   const poses = new Set<string>();
   let rangee = 0;
-  let enTete = 2;
+  let enTete = MODULES_IG;
   const departDe = (c: Circuit, r: number): DepartExistant => {
     const usage = usageDuCircuit(c);
     return {
@@ -207,7 +213,7 @@ export function tableauDepuisLePlan(circuits: Circuit[], differentiels: Differen
   const restes = circuits.filter((c) => c.breaker !== null && !poses.has(c.id));
   if (restes.length > 0) {
     let r = rangee;
-    let rempli = 0;
+    let rempli = enTete;
     for (const c of restes) {
       if (rempli + 1 > PAR_RANGEE_DEFAUT) {
         r += 1;
@@ -218,8 +224,25 @@ export function tableauDepuisLePlan(circuits: Circuit[], differentiels: Differen
     }
     rangee = r + 1;
   }
-  const coffret = coffretDuPlan(circuits, differentiels).rangees;
-  return { departs, rangees: Math.max(RANGEES_MIN, rangee, coffret), parRangee: PAR_RANGEE_DEFAUT };
+  // Les organes de commande : la première place libre, puis une rangée de plus.
+  const occupe: number[] = Array.from({ length: rangee }, () => 0);
+  for (const d of departs) occupe[d.rangee ?? 0] += largeurDe(d);
+  for (const o of organes) {
+    for (let k = 0; k < o.quantity; k++) {
+      let r = occupe.findIndex((x) => x < PAR_RANGEE_DEFAUT);
+      if (r < 0) r = occupe.push(0) - 1;
+      occupe[r] += 1;
+      departs.push({
+        id: `plan-${o.code}-${k + 1}`,
+        organe: o.code === 'telerupteur' ? 'telerupteur' : 'contacteur',
+        calibre: o.code === 'telerupteur' ? 16 : o.code === 'contacteur-ig' ? 25 : 20,
+        rangee: r,
+        usage: o.code === 'contacteur-jn' ? 'Chauffe-eau' : 'Éclairage',
+      });
+    }
+  }
+  // La taille est celle du coffret qu'on commande : la liste et le dessin la lisent au même endroit.
+  return { departs, rangees: coffretDuPlan(circuits, differentiels, organes).rangees, parRangee: PAR_RANGEE_DEFAUT };
 }
 
 /**
@@ -274,10 +297,11 @@ export function tableauDeReference(
   circuits: Circuit[],
   /** La surface du logement : elle fixe le nombre de différentiels. */
   surface?: number,
+  organes: readonly OrganeDuTableau[] = [],
 ): TableauExistant | null {
   if (existant) return existant;
   if (!circuits.some((c) => c.breaker !== null)) return null;
-  return tableauDepuisLePlan(circuits, planDifferentials(circuits, surface));
+  return tableauDepuisLePlan(circuits, planDifferentials(circuits, surface), organes);
 }
 
 /** La surface au sol du logement, tous niveaux : chaque niveau découpé chez lui. */

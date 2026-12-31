@@ -32,7 +32,7 @@ import {
   type CeilingKind,
 } from './ceiling';
 import { pointInPolygon } from './appearance';
-import { auPluriel, MODULES_PAR_RANGEE, organesDuTableau, tailleDuCoffret, type TailleDuCoffret } from './coffret';
+import { auPluriel, MODULES_IG, MODULES_PAR_RANGEE, organesDuTableau, RANGEES_MAX, tailleDuCoffret, type TailleDuCoffret } from './coffret';
 import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type VolumeVerdict, type WetZone } from './volumes';
 import {
   COMMANDES_MURALES,
@@ -2729,8 +2729,9 @@ export interface Differential {
 /** Les circuits d'un différentiel, chacun une seule fois (voir `circuitIds`). */
 /**
  * LES GROUPES DU TABLEAU — chaque différentiel (deux modules) suivi de ses
- * disjoncteurs, puis les disjoncteurs qu'aucun ne reprend. C'est ce que
- * `tailleDuCoffret` range, rangée par rangée.
+ * disjoncteurs, puis les disjoncteurs qu'aucun ne reprend ; l'interrupteur
+ * général ouvre le premier. C'est ce que `tailleDuCoffret` range, rangée par
+ * rangée.
  */
 export function groupesDuTableau(circuits: Circuit[], differentials: Differential[]): number[] {
   const repris = new Set<string>();
@@ -2740,7 +2741,8 @@ export function groupesDuTableau(circuits: Circuit[], differentials: Differentia
     return 2 + siens.length;
   });
   const restes = circuits.filter((c) => c.breaker !== null && !repris.has(c.id)).length;
-  return restes > 0 ? [...groupes, restes] : groupes;
+  const tous = restes > 0 ? [...groupes, restes] : groupes;
+  return tous.map((g, i) => (i === 0 ? g + MODULES_IG : g));
 }
 
 /** Le coffret du plan : la règle unique (`tailleDuCoffret`), lue sur les circuits. */
@@ -3025,7 +3027,13 @@ export function materialList(
   */
   const coffret = coffretDuPlan(circuits, differentials, organesDuTableau(fixtures, ceiling ?? []));
   if (coffret.rangees > 0) {
-    board.push({ label: `Coffret de répartition ${auPluriel(coffret.rangees, 'rangée')} (${coffret.rangees * MODULES_PAR_RANGEE} modules)`, quantity: 1 });
+    // Quatre rangées au plus par coffret : au-delà, il s'en pose un second.
+    const pleins = Math.floor(coffret.rangees / RANGEES_MAX);
+    for (const [rangees, quantity] of [[RANGEES_MAX, pleins], [coffret.rangees % RANGEES_MAX, 1]]) {
+      if (rangees > 0 && quantity > 0) {
+        board.push({ label: `Coffret de répartition ${auPluriel(rangees, 'rangée')} (${rangees * MODULES_PAR_RANGEE} modules)`, quantity });
+      }
+    }
     board.push({ label: 'Peigne d’alimentation (un par rangée)', quantity: coffret.rangees });
   }
   if (circuits.some((c) => c.nature === 'vdi')) {

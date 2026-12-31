@@ -7,10 +7,13 @@ import type { CeilingFixture, CeilingKind } from '../src/geometry/ceiling';
 import { rjOf, type Fixture, type FixtureKind } from '../src/geometry/electrical';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement, listeDuLogement } from '../src/geometry/listedulogement';
+import { boardRows } from '../src/export/pdf';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
+import { organesDuTableau } from '../src/geometry/coffret';
 import { planRoutes } from '../src/geometry/elecplan';
+import { implanter } from '../src/geometry/existant';
 import { circuitsDuLogement, tableauDepuisLePlan } from '../src/geometry/tableauFini';
-import { fixturePlacement, planCircuits, planDifferentials, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
+import { coffretDuPlan, fixturePlacement, planCircuits, planDifferentials, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -450,5 +453,36 @@ describe('13. les prises doubles et triples se pontent, et la hauteur se compte'
   it('celle qui refuse, et la plaque RJ45 + prise, repartent du tableau', () => {
     expect(metre([app('prise', 'n1', 1, 0.25), app('prise2', 'n1', 2.5, 0.25, { sansPontage: true })])[1].kind).toBe('plafond');
     expect(metre([app('prise', 'n1', 1, 0.25), app('rjPrise', 'n1', 2.5, 0.25)])[1].kind).toBe('plafond');
+  });
+});
+
+describe('15. la liste, le PDF et le tableau dessiné ont le même nombre de rangées', () => {
+  /** Les rangées de la règle, du tableau dessiné et du PDF, puis ce qui déborde du dessin. */
+  const rangees = (fixtures: Fixture[], surface: number) => {
+    const c = circuits(fixtures);
+    const d = planDifferentials(c, surface);
+    const organes = organesDuTableau(fixtures);
+    const t = tableauDepuisLePlan(c, d, organes);
+    return [coffretDuPlan(c, d, organes).rangees, t.rangees, boardRows({ circuits: c, differentials: d } as never, organes).length, implanter(t).horsRail.length];
+  };
+  const spe = (k: number) => Array.from({ length: k }, () => app('prise20', 'n1', 1, 0.25));
+  const prises = (k: number) => Array.from({ length: k }, () => app('prise', 'n1', 1, 0.25));
+
+  it('au-delà de quatre rangées, la liste ne s’arrête plus à quatre', () => {
+    // Deux différentiels type A (neuf spécialisés), trois AC au-delà de 100 m² : cinq rangées.
+    expect(rangees([...spe(9), ...prises(36)], 132)).toEqual([5, 5, 5, 0]);
+  });
+
+  it('les contacteurs comptent au tableau dessiné aussi', () => {
+    const f = [...spe(7), app('sortieCable', 'n1', 1, 0.3, { usage: 'CU' }), app('poussoir', 'n1', 1, 1.1), ...prises(12)];
+    const c = circuits(f);
+    const t = tableauDepuisLePlan(c, planDifferentials(c, 60), organesDuTableau(f));
+    expect(t.departs.map((d) => d.organe)).toEqual(expect.arrayContaining(['contacteur', 'telerupteur']));
+    const [liste, dessin, pdf, dehors] = rangees(f, 60);
+    expect([dessin, pdf, dehors]).toEqual([liste, liste, 0]);
+  });
+
+  it('un petit logement garde ses deux rangées partout', () => {
+    expect(rangees(prises(5), 30)).toEqual([2, 2, 2, 0]);
   });
 });
