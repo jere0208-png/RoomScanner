@@ -1,0 +1,2 @@
+135.9 pt/m, 17 lignes de nom, 28 cotes, 5 attendues
+manque, faute de place : 0,55 (t30-c0#1, 75 pt)

@@ -1,0 +1,8 @@
+PASS __tests__/cotechoisie.test.tsx (22.091 s)
+PASS __tests__/plansdereference.test.tsx (41.682 s)
+
+Test Suites: 2 passed, 2 total
+Tests:       29 passed, 29 total
+Snapshots:   0 total
+Time:        42.388 s
+Ran all test suites matching /plansdereference|cotechoisie/i.
