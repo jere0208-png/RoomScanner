@@ -141,7 +141,7 @@ describe('la visite ne travaille que pour être vue', () => {
   const swift = lire('modules/react-native-room-scan/ios/RoomScanVisite.swift');
 
   it('fermée, elle ne refait pas la maison à chaque retouche', () => {
-    expect(lire('src/components/Exploration.tsx')).toContain('if (!natif || !visible || walls.length === 0) return null;');
+    expect(lire('src/components/Exploration.tsx')).toContain("visible ? 'maintenant' : preparer ? 'repos' : 'non'");
   });
 
   it('tous les liserés partent en un seul dessin', () => {

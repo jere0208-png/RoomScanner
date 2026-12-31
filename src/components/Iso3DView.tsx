@@ -25,12 +25,13 @@ import {
 import {
   cameraOrbite,
   grandissement,
-  maillageDeLaMaquette,
+  maquetteParEtapes,
   projeterParLaCamera,
   avanceDeLaCible,
   reculDeLOeil,
 } from '../geometry/maquette3d';
-import { maillageDesMeubles } from '../geometry/modeles3d';
+import { meublesParEtapes } from '../geometry/modeles3d';
+import { useCalculDavance } from '../ui/calculDavance';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
@@ -473,6 +474,10 @@ interface Props {
    * Absent : d'aplomb.
    */
   passage?: PassageDeLaMaquette | null;
+  /** Préparée sous le plan, personne ne l'attend : elle se calcule par tranches, sans gêner le doigt. */
+  auRepos?: boolean;
+  /** Un doigt travaille : la préparation patiente. */
+  occupe?: () => boolean;
   /** Reçoit de quoi lancer le passage À L'APPUI : attendre un rendu coûtait un dixième de seconde. */
   commandes?: React.RefObject<CommandesDeLaMaquette | null>;
   /** L'opacité des cotes et des noms posés sur la maquette. Absente : pleine. */
@@ -601,6 +606,8 @@ export function Iso3DView({
   cutaway,
   onPrete,
   passage = null,
+  auRepos = false,
+  occupe,
   commandes,
   voileDesNoms,
   onCadre,
@@ -1580,15 +1587,17 @@ export function Iso3DView({
     La première personne garde son chemin (l'exploration a le sien), et le
     rendu allégé des vignettes aussi : ni l'un ni l'autre ne tourne au doigt.
   */
-  const maquette = useMemo(
-    () =>
-      natif
-        ? maillageDeLaMaquette(
-            faces.filter((f) => visibleAvecLeMur(f, focusWallId)),
-            { sansMeubles: true },
-          )
-        : null,
-    [natif, faces, focusWallId],
+  const quand = !natif ? 'non' : auRepos ? 'repos' : 'maintenant';
+  const recetteDuBati = useMemo(
+    () => ({}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [faces, focusWallId],
+  );
+  const maquette = useCalculDavance(
+    recetteDuBati,
+    () => maquetteParEtapes(faces.filter((f) => visibleAvecLeMur(f, focusWallId)), { sansMeubles: true }),
+    quand,
+    occupe,
   );
   /*
     LES VRAIS MEUBLES — relevé du patron : « des modèles réalistes aux
@@ -1604,24 +1613,30 @@ export function Iso3DView({
     leurs cotes (`appareils3d`), dans le même flux que les meubles. Un mur
     isolé ne garde que ses appareils, comme il ne garde que ses caisses.
   */
-  const meublesNatifs = useMemo(
+  const recetteDesMeubles = useMemo(
+    () => ({}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scene, focusWallId, rail],
+  );
+  const meublesNatifs = useCalculDavance(
+    recetteDesMeubles,
     () =>
-      natif
-        ? maillageDesMeubles(
-            // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
-            (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
-            [
-              ...groupesDesAppareils(
-                habillerLesTableaux(
-                  (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
-                  rail,
-                ),
-              ),
-              ...(focusWallId ? [] : scene.ouvrages ?? []),
-            ],
-          )
-        : null,
-    [natif, scene, focusWallId, rail],
+      meublesParEtapes(
+        // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
+        (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
+        [
+          ...groupesDesAppareils(
+            habillerLesTableaux(
+              (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
+              rail,
+            ),
+          ),
+          ...(focusWallId ? [] : scene.ouvrages ?? []),
+        ],
+      ),
+    // Les murs d'abord, les meubles ensuite : deux calculs entremêlés se rendraient la main l'un à l'autre.
+    quand === 'repos' && !maquette ? 'non' : quand,
+    occupe,
   );
 
   /*
@@ -1640,7 +1655,8 @@ export function Iso3DView({
   const cleMaquette = useRef(
     `maquette-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   ).current;
-  const vueNativeMontee = natif && !!maquette && !!RoomScanVisite;
+  // Murs et meubles partent ensemble : une seule construction, une seule préparation.
+  const vueNativeMontee = natif && !!maquette && !!meublesNatifs && !!RoomScanVisite;
   /*
     LA MAQUETTE S'ANNONCE — pour qu'on puisse la poser chez soi, en réalité
     augmentée, telle qu'elle est à l'écran (voir `ui/realiteAugmentee`).
@@ -3189,7 +3205,7 @@ export function Iso3DView({
             géométrie, elle — trois cents formes recalculées à chaque image
             —, passe au canevas natif : une seule vue, un seul dessin.
           */}
-          {natif && maquette && RoomScanVisite ? (
+          {vueNativeMontee && maquette && RoomScanVisite ? (
             <RoomScanVisite
               testID="maquette-native"
               style={{ width: layout.w, height: layout.h }}
@@ -3213,7 +3229,7 @@ export function Iso3DView({
               {...({ onPremiereImage: surPremiereImage } as object)}
             />
           ) : (
-            !!RoomScanCanvas && (
+            !natif && !!RoomScanCanvas && (
               <RoomScanCanvas
                 style={{ width: layout.w, height: layout.h }}
                 formes={rendered.canevas.formes}

@@ -38,6 +38,7 @@
 
 import { MODELES_MAISON } from './modelesMaison3d';
 import { aLeMiroir } from './modelesOuvertures';
+import { dunTrait, type ParEtapes } from './parEtapes';
 
 /** Les matières réelles. */
 export type Matiere =
@@ -4241,6 +4242,11 @@ export function maillageDesMeubles(
   /** La visite donne aux menuiseries blanches la lumière des murs (voir `CODE_MENUISERIE`). */
   visite = false,
 ): number[] {
+  return dunTrait(meublesParEtapes(poses, dejaPoses, visite));
+}
+
+/** Le même maillage, un meuble à la fois : il peut rendre la main au doigt (voir `parEtapes`). */
+export function* meublesParEtapes(poses: PoseDeMeuble[], dejaPoses: GroupeLocal[] = [], visite = false): ParEtapes<number[]> {
   /*
     ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
     tableau de groupe, puis recopié dans l'envoi : un demi-million de nombres
@@ -4269,8 +4275,7 @@ export function maillageDesMeubles(
     return g;
   };
   const tapisPoses = poses.filter((p) => estUnTapis(p) && p.width > 0 && p.depth > 0);
-  for (const p of poses) {
-    if (!(p.width > 0) || !(p.depth > 0) || !(p.height > 0)) continue;
+  const compter = (p: PoseDeMeuble) => {
     const modele = modeleDe(p);
     for (const gl of modele.groupes) {
       const r = RENDU[gl.mat];
@@ -4288,6 +4293,11 @@ export function maillageDesMeubles(
       g.nV += gl.v.length;
       g.nI += gl.i.length;
     }
+  };
+  for (const p of poses) {
+    if (!(p.width > 0) || !(p.depth > 0) || !(p.height > 0)) continue;
+    yield;
+    compter(p);
   }
   for (const gl of dejaPoses) {
     if (gl.i.length === 0) continue;
@@ -4311,6 +4321,38 @@ export function maillageDesMeubles(
   const ordre = [...groupes.values()].sort((a, b) => (a.code === CODE_OMBRE ? -1 : b.code === CODE_OMBRE ? 1 : 0));
   const out = new Array<number>(ordre.reduce((n, g) => n + ENTETE_GROUPE + g.nV + g.nI, 0));
   let k = 0;
+  // Les sommets, puis les indices : deux curseurs avancent ensemble.
+  let q = 0;
+  let base = 0;
+  const ecrire = (g: Groupe, { gl, p, y }: Groupe['parts'][number]) => {
+    const v = gl.v;
+    if (p) {
+      const c = Math.cos(p.yaw);
+      const s = Math.sin(p.yaw);
+      const bois = gl.mat === 'bois';
+      const ombree = (g.code < 3 || (g.code === CODE_MENUISERIE && !EST_MENUISERIE.test(p.category))) && p.yb < EN_HAUTEUR && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`);
+      for (let j = 0; j < v.length; j += PAR_SOMMET) {
+        const x = v[j];
+        const z = v[j + 2];
+        const nx = v[j + 3];
+        const nz = v[j + 5];
+        out[k++] = p.cx + x * c - z * s;
+        out[k++] = y + v[j + 1];
+        out[k++] = p.cz + x * s + z * c;
+        out[k++] = nx * c - nz * s;
+        out[k++] = v[j + 4];
+        out[k++] = nx * s + nz * c;
+        out[k++] = ombree ? v[j + 6] * jourDuBas(v[j + 1], v[j + 4]) : v[j + 6];
+        out[k++] = bois ? sensDuFil(p.yaw, v[j + 7]) : v[j + 7];
+      }
+    } else {
+      for (let j = 0; j < v.length; j++) out[k++] = v[j];
+    }
+    const idx = gl.i;
+    for (let j = 0; j < idx.length; j++) out[q++] = base + idx[j];
+    base += v.length / PAR_SOMMET;
+  };
+  let ecrits = 0;
   for (const g of ordre) {
     out[k++] = g.code;
     out[k++] = g.rgb[0];
@@ -4320,36 +4362,14 @@ export function maillageDesMeubles(
     out[k++] = g.met;
     out[k++] = g.nV / PAR_SOMMET;
     out[k++] = g.nI;
-    // Les sommets, puis les indices : deux curseurs avancent ensemble.
-    let q = k + g.nV;
-    let base = 0;
-    for (const { gl, p, y } of g.parts) {
-      const v = gl.v;
-      if (p) {
-        const c = Math.cos(p.yaw);
-        const s = Math.sin(p.yaw);
-        const bois = gl.mat === 'bois';
-        const ombree = (g.code < 3 || (g.code === CODE_MENUISERIE && !EST_MENUISERIE.test(p.category))) && p.yb < EN_HAUTEUR && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`);
-        for (let j = 0; j < v.length; j += PAR_SOMMET) {
-          const x = v[j];
-          const z = v[j + 2];
-          const nx = v[j + 3];
-          const nz = v[j + 5];
-          out[k++] = p.cx + x * c - z * s;
-          out[k++] = y + v[j + 1];
-          out[k++] = p.cz + x * s + z * c;
-          out[k++] = nx * c - nz * s;
-          out[k++] = v[j + 4];
-          out[k++] = nx * s + nz * c;
-          out[k++] = ombree ? v[j + 6] * jourDuBas(v[j + 1], v[j + 4]) : v[j + 6];
-          out[k++] = bois ? sensDuFil(p.yaw, v[j + 7]) : v[j + 7];
-        }
-      } else {
-        for (let j = 0; j < v.length; j++) out[k++] = v[j];
+    q = k + g.nV;
+    base = 0;
+    for (const part of g.parts) {
+      ecrire(g, part);
+      if ((ecrits += part.gl.v.length) > 20000) {
+        ecrits = 0;
+        yield;
       }
-      const idx = gl.i;
-      for (let j = 0; j < idx.length; j++) out[q++] = base + idx[j];
-      base += v.length / PAR_SOMMET;
     }
     k = q;
   }

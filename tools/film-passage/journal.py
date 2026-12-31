@@ -15,7 +15,7 @@ natif, appuis = sys.argv[1:3]
 if not os.path.exists(natif):
     sys.exit(f"{natif} : l'app n'a rien écrit")
 lignes = [l.rstrip().split(' ', 1) for l in open(natif, encoding='utf-8') if ' ' in l]
-lignes = [(float(t), q) for t, q in lignes]
+lignes = sorted(((float(t), q) for t, q in lignes), key=lambda l: l[0])
 doigts = [l.split(' ', 2) for l in open(appuis, encoding='utf-8') if l.startswith('DOIGT')]
 doigts = [(float(t), q.strip()) for _, t, q in doigts if q.startswith('appui')]
 JEU = 0.02

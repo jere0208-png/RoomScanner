@@ -185,8 +185,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       vue.backgroundColor = couleur(fond) ?? .white
       guard fond != oldValue else { return }
       // Le ciel de la visite se refait sur la nouvelle teinte.
-      if modePose == false { scene.background.contents = Self.imageDuCiel(couleur(fond) ?? .white) }
-      poserLeDehors()
+      quandLibre("fond") { [weak self] in
+        guard let self = self else { return }
+        if self.modePose == false { self.scene.background.contents = Self.imageDuCiel(self.couleur(self.fond) ?? .white) }
+        self.poserLeDehors()
+      }
     }
   }
 
@@ -312,7 +315,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /// Le voile de l'écorché : une matière qui change, pas un logement à rebâtir.
   @objc var voile: Bool = true {
-    didSet { if voile != oldValue { appliquerVoile() } }
+    didSet { if voile != oldValue { quandLibre("matiere du voile") { [weak self] in self?.appliquerVoile() } } }
   }
 
   /// Une pièce seule (« Décorer ») : ses murs de devant restent ouverts sous tout angle.
@@ -631,7 +634,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // JavaScript, par-dessus.
     isUserInteractionEnabled = false
     vue.isUserInteractionEnabled = false
-    vue.scene = scene
+    // La scène n'est donnée à dessiner qu'une fois le logement dedans : voir `Phase`.
     vue.backgroundColor = couleur(fond) ?? .white
     vue.antialiasingMode = .multisampling4X
     vue.preferredFramesPerSecond = 60
@@ -669,7 +672,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     cam.screenSpaceAmbientOcclusionIntensity = 0
     oeil.camera = cam
     scene.rootNode.addChildNode(oeil)
-    vue.pointOfView = oeil
 
     // LA LUMIÈRE : une ambiance franche, un jour qui vient d'en haut et
     // d'un côté, un contre-jour plus faible de l'autre — assez pour que
@@ -776,6 +778,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    // Prêtée à l'écran de la visite : c'est lui qui lui donne sa taille.
+    guard vue.superview === self else { return }
     let change = vue.frame.size != bounds.size
     vue.frame = bounds
     if change { reveiller() }
@@ -784,7 +788,54 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
-    if window != nil { reveiller() }
+    if window == nil, let porte = porte { emmenager(porte) }
+    if window != nil {
+      rentrer()
+      reveiller()
+    }
+  }
+
+  /*
+    ON S'EN VA PENDANT LA PRÉPARATION. Retirer de l'écran une vue que la carte
+    graphique prépare fige tout jusqu'à ce qu'elle ait fini : 4,7 s mesurées sur
+    l'iPhone simulé (31/12/2026). La vue 3D finit donc à l'abri, invisible, dans la
+    même fenêtre, puis s'efface : le plan se ferme tout de suite.
+  */
+  private final class Abri: UIView {}
+  private var abri: Abri?
+  /// Celles qui finissent à l'abri : plus personne d'autre ne les tient.
+  private static var alAbri: [RoomScanVisite] = []
+
+  override func willMove(toWindow neuve: UIWindow?) {
+    super.willMove(toWindow: neuve)
+    guard neuve == nil, let ici = window, phase == .prepare, vue.superview === self else { return }
+    // La visite l'attend : elle finit là-bas.
+    if let porte = porte, porte.window != nil {
+      emmenager(porte)
+      return
+    }
+    let a = Abri(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+    a.alpha = 0.01
+    a.clipsToBounds = true
+    a.isUserInteractionEnabled = false
+    a.accessibilityElementsHidden = true
+    ici.insertSubview(a, at: 0)
+    a.addSubview(vue)
+    abri = a
+    Self.alAbri.append(self)
+    journal.noter("a l'abri \(cle)")
+  }
+
+  /// Revenue à l'écran, ou préparation finie : l'abri se défait.
+  private func rentrer() {
+    guard let a = abri else { return }
+    abri = nil
+    if vue.superview === a {
+      addSubview(vue)
+      vue.frame = bounds
+    }
+    a.removeFromSuperview()
+    Self.alAbri.removeAll { $0 === self }
   }
 
   /*
@@ -808,8 +859,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var sommeilPrevu = false
 
   private func reveiller(_ duree: Double = 0.6) {
-    vue.isPlaying = true
-    vue.setNeedsDisplay()
+    if !(phase == .prepare && vue.isPlaying) {
+      vue.isPlaying = true
+      vue.setNeedsDisplay()
+    }
     let fin = DispatchTime.now() + duree
     if fin > finDuReveil { finDuReveil = fin }
     guard !sommeilPrevu else { return }
@@ -820,6 +873,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private func planifierSommeil() {
     DispatchQueue.main.asyncAfter(deadline: finDuReveil) { [weak self] in
       guard let self = self else { return }
+      // Tant que la première image se prépare, on ne touche à rien.
+      if self.phase == .prepare { self.finDuReveil = DispatchTime.now() + 0.3 }
       if DispatchTime.now() < self.finDuReveil {
         self.planifierSommeil()
         return
@@ -857,18 +912,151 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     imageCommencee = false
     let reste = imagesAGuetter
     verrouDeCourse.unlock()
-    journal.noter(String(format: "image %.4f", bati.presentation.scale.y))
+    journal.noter(String(format: "image %.4f ", bati.presentation.scale.y) + cle)
     if let n = arrivee { DispatchQueue.main.async { [weak self] in self?.finirLaCourse(n) } }
     guard compte else { return }
     DispatchQueue.main.async { [weak self] in
-      guard let self = self, !self.premiereAnnoncee else { return }
+      guard let self = self else { return }
       guard reste == 0 else {
         self.reveiller(0.2)
         return
       }
+      guard !self.premiereAnnoncee else {
+        // La visite est à l'écran, à la place où l'on entre.
+        self.porte?.montrer()
+        return
+      }
       self.premiereAnnoncee = true
+      self.liberer()
+      self.journal.noter("prete \(self.cle)")
       self.onPremiereImage?([:])
     }
+  }
+
+  /// Dire quand `n` images neuves, commencées à partir d'ici, auront été dessinées.
+  private func guetter(_ n: Int) {
+    verrouDeCourse.lock()
+    imagesAGuetter = n
+    imageCommencee = false
+    verrouDeCourse.unlock()
+  }
+
+  /*
+    PENDANT QUE LA CARTE GRAPHIQUE DÉCOUVRE LES MATIÈRES, ON NE TOUCHE PAS À LA
+    SCÈNE. La première image les compile toutes, et SceneKit tient la scène fermée
+    tout ce temps ; la moindre écriture du fil de l'interface (une caméra reposée)
+    attendait derrière, et l'écran entier avec elle. Mesuré sur l'iPhone simulé, le
+    plan sous le doigt pendant que la maquette se préparait dessous : 1 à 12 s
+    figées. Ce qui arrive pendant la préparation attend donc la seconde image ; et
+    la scène n'est donnée à dessiner qu'une fois le logement dedans, pour qu'il n'y
+    ait qu'une préparation.
+  */
+  private enum Phase { case vide, prepare, libre }
+  /// Fil principal seulement, comme `enAttente`.
+  private var phase = Phase.vide
+  private var enAttente: [(quoi: String, faire: () -> Void)] = []
+
+  /// Tout de suite, sauf pendant la préparation : alors ensuite, et la dernière seulement.
+  private func quandLibre(_ quoi: String, _ faire: @escaping () -> Void) {
+    guard phase == .prepare else {
+      faire()
+      return
+    }
+    enAttente.removeAll { $0.quoi == quoi }
+    enAttente.append((quoi, faire))
+  }
+
+  private func liberer() {
+    phase = .libre
+    let suite = enAttente
+    enAttente = []
+    for e in suite { e.faire() }
+    rentrer()
+    guard enReserve else { return }
+    // Fini de regarder la maison de loin : l'œil prend sa place.
+    placerOeilIci()
+    if let porte = porte { emmenager(porte) }
+  }
+
+  /*
+    LA VISITE SE PRÉPARE DERRIÈRE LE PLAN — demande du patron (31/12/2026) : « que
+    tout soit préchargé et fluide ». Une vue en réserve, toute petite et invisible,
+    reçoit le logement, cuit son jour et dessine deux images de la maison ENTIÈRE,
+    vue de loin : chaque matière et chaque meuble passent ainsi par la carte
+    graphique avant qu'on entre. À l'appui, l'écran de la visite emprunte cette vue
+    telle quelle (`RoomScanVisitePorte`) : rien ne repasse par le JavaScript.
+  */
+  @objc var enReserve = false
+  private weak var porte: RoomScanVisitePorte?
+  /// Le centre et le rayon du logement, pour le voir en entier.
+  private var boite: (centre: SCNVector3, rayon: Float)?
+
+  func preter(_ a: RoomScanVisitePorte) {
+    porte = a
+    // On l'attend désormais : ce qui se cuisait doucement passe devant.
+    if phase == .vide { Self.chantier.async(qos: .userInitiated, flags: .enforceQoS) {} }
+    // La carte graphique y travaille : on la laisse finir, sans l'attendre pour toujours.
+    guard phase == .prepare, window != nil else {
+      emmenager(a)
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak a] in
+      if let a = a { self?.emmenager(a) }
+    }
+  }
+
+  func reprendre(_ de: RoomScanVisitePorte) {
+    guard porte === de else { return }
+    porte = nil
+    guard vue.superview === de else { return }
+    addSubview(vue)
+    vue.frame = bounds
+  }
+
+  private func emmenager(_ a: RoomScanVisitePorte) {
+    guard porte === a, vue.superview !== a else { return }
+    a.insertSubview(vue, at: 0)
+    vue.frame = a.bounds
+    // Une préparation remise à plus tard, l'iPhone étant trop chaud : cette fois on l'attend.
+    if !sale.isEmpty { rebatir([]) }
+    if premiereAnnoncee { guetter(2) }
+    reveiller()
+  }
+
+  /// L'iPhone est déjà très chaud : ce que personne n'attend encore patiente.
+  private var tropChaudPourPreparer: Bool {
+    guard enReserve, porte == nil else { return false }
+    let etat = ProcessInfo.processInfo.thermalState
+    return etat == .serious || etat == .critical
+  }
+
+  private static func boiteDe(_ v: [Float]) -> (centre: SCNVector3, rayon: Float)? {
+    guard v.count >= 12 else { return nil }
+    var bas = [v[0], v[1], v[2]]
+    var haut = bas
+    for t in stride(from: 0, to: v.count - 11, by: 12) {
+      for k in 0..<9 {
+        let x = v[t + k]
+        if x < bas[k % 3] { bas[k % 3] = x }
+        if x > haut[k % 3] { haut[k % 3] = x }
+      }
+    }
+    let d = [haut[0] - bas[0], haut[1] - bas[1], haut[2] - bas[2]]
+    let rayon = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / 2
+    guard rayon.isFinite else { return nil }
+    return (SCNVector3(x: (bas[0] + haut[0]) / 2, y: (bas[1] + haut[1]) / 2, z: (bas[2] + haut[2]) / 2), max(1, rayon))
+  }
+
+  private func reculerPourToutVoir(_ b: (centre: SCNVector3, rayon: Float)) {
+    let d = b.rayon * 1.5
+    SCNTransaction.begin()
+    SCNTransaction.animationDuration = 0
+    SCNTransaction.disableActions = true
+    oeil.position = SCNVector3(x: b.centre.x + d, y: b.centre.y + d, z: b.centre.z + d)
+    oeil.look(at: b.centre, up: SCNVector3(x: 0, y: 1, z: 0), localFront: SCNVector3(x: 0, y: 0, z: -1))
+    oeil.camera?.fieldOfView = 60
+    oeil.camera?.zFar = Double(b.rayon * 5)
+    SCNTransaction.commit()
   }
 
   // ------------------------------------------------------------ couleurs
@@ -901,7 +1089,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   // ------------------------------------------------------------- caméra
 
-  private func placerOeil() {
+  private func placerOeil() { quandLibre("oeil") { [weak self] in self?.placerOeilIci() } }
+
+  private func placerOeilIci() {
     if orbite.count >= 10 {
       placerOrbite()
       return
@@ -909,6 +1099,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     oeil.camera?.usesOrthographicProjection = false
     regleLeMode(maquette: false)
     regleLeContour(0.003)
+    if enReserve, !premiereAnnoncee, porte == nil, let b = boite {
+      reculerPourToutVoir(b)
+      return
+    }
     guard camera.count >= 6 else { return }
     let x = camera[0].floatValue
     let y = camera[1].floatValue
@@ -933,6 +1127,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       up: SCNVector3(x: 0, y: 1, z: 0),
       localFront: SCNVector3(x: 0, y: 0, z: -1))
     oeil.camera?.fieldOfView = CGFloat(ouverture)
+    if enReserve { oeil.camera?.zFar = 120 }
     SCNTransaction.commit()
   }
 
@@ -1007,7 +1202,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * bouge pas : tout ce qui est dessus s'écrase vers lui, puis se relève.
    * C'est exactement ce que fait la projection des cotes par-dessus.
    */
-  private func lever() {
+  private func lever() { quandLibre("levee") { [weak self] in self?.leverIci() } }
+
+  private func leverIci() {
     SCNTransaction.begin()
     SCNTransaction.animationDuration = 0
     SCNTransaction.disableActions = true
@@ -1233,6 +1430,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       self.rebatirPrevu = false
+      if self.tropChaudPourPreparer {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.rebatir([]) }
+        return
+      }
       self.rebatirMaintenant()
     }
   }
@@ -1316,6 +1517,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let jardin: Bool
     let textures: [String]
     let choix: Rendu
+    /// Encore à plat sous le plan : personne ne la regarde, l'ombre peinte vient avec le reste.
+    let endormie: Bool
+    let enReserve: Bool
   }
 
   /// Les nœuds qui attendent une matière partagée, posée à l'accrochage.
@@ -1333,9 +1537,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var voilee: SCNMaterial?
     var noeudEcorche: SCNNode?
     var sols: [SCNNode]?
+    var pose: SCNNode?
     var images: [SCNNode]?
     var meubles: [SCNNode]?
     var dehors: UIImage?
+    var boite: (centre: SCNVector3, rayon: Float)?
   }
 
   private func rebatirMaintenant() {
@@ -1353,19 +1559,22 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
       sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
       textures: textures.map { $0 as String },
-      choix: choix)
+      choix: choix, endormie: levee.floatValue < 0.01, enReserve: enReserve)
+    journal.noter("commandee \(cle)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
-    RoomScanVisite.chantier.async {
+    // Préparé d'avance, le jour se cuit à petite priorité : le doigt garde les cœurs rapides.
+    RoomScanVisite.chantier.async(qos: commande.enReserve ? .utility : .userInitiated, flags: .enforceQoS) {
       // Déjà remplacée avant d'avoir commencé : rien à bâtir.
       guard compteur.estToujours(commande.numero) else { return }
-      let ouvrage = RoomScanVisite.construire(commande, numero: compteur)
+      var ouvrage = RoomScanVisite.construire(commande, numero: compteur)
+      if commande.endormie, ouvrage?.sols != nil { ouvrage?.pose = RoomScanVisite.noeudDeLaPose(commande.sols) }
       DispatchQueue.main.async {
         vue?.accrocher(ouvrage, numero: commande.numero)
       }
       // L'ombre peinte autour de la maison suit : la maquette ne l'attend pas.
-      guard ouvrage?.sols != nil else { return }
+      guard ouvrage?.sols != nil, !commande.endormie else { return }
       let pose = RoomScanVisite.noeudDeLaPose(commande.sols)
       DispatchQueue.main.async {
         vue?.accrocherLaPose(pose, numero: commande.numero)
@@ -1381,6 +1590,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     defer { SCNTransaction.commit() }
     var o = Ouvrage()
     var cuit: JourCuit?
+    if c.enReserve, c.sale.contains(.bati) { o.boite = boiteDe(c.maillage) }
     if !c.baies.isEmpty, c.sale.contains(.bati) {
       cuit = cuireLeJour(
         maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies, foyers: c.foyers,
@@ -1451,9 +1661,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** L'accrochage, sur le fil principal : la seule étape qui touche la scène affichée. */
   private func accrocher(_ ouvrage: Ouvrage?, numero n: Int) {
+    quandLibre("logement") { [weak self] in self?.accrocherIci(ouvrage, numero: n) }
+  }
+
+  private func accrocherIci(_ ouvrage: Ouvrage?, numero n: Int) {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
+    journal.noter("accrochee \(cle)")
     if let d = o.dehors {
       leDehors = d
       poserLeDehors()
@@ -1476,6 +1691,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // L'ombre peinte d'avant reste jusqu'à la nouvelle : une teinte de sol ne la fait pas clignoter.
       for ancien in gSols.childNodes where ancien.name != Self.NOEUD_POSE { ancien.removeFromParentNode() }
       for noeud in noeuds { gSols.addChildNode(noeud) }
+      if let pose = o.pose {
+        for ancienne in gSols.childNodes where ancienne.name == Self.NOEUD_POSE { ancienne.removeFromParentNode() }
+        pose.isHidden = modePose != true
+        gSols.addChildNode(pose)
+      }
       solsPoses = n
     }
     if let noeuds = o.images {
@@ -1491,12 +1711,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
     }
     placerLesJours()
+    if let b = o.boite { boite = b }
+    if phase == .vide {
+      if enReserve { placerOeilIci() }
+      vue.scene = scene
+      vue.pointOfView = oeil
+      phase = gBati.childNodes.isEmpty ? .libre : .prepare
+    }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
-      verrouDeCourse.lock()
-      imagesAGuetter = 2
       // Celle qui est en route a commencé sans la maison.
-      imageCommencee = false
-      verrouDeCourse.unlock()
+      guetter(2)
     }
     reveiller()
   }
@@ -1506,6 +1730,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** L'ombre peinte autour de la maison, un instant après elle (fil principal). */
   private func accrocherLaPose(_ pose: SCNNode?, numero n: Int) {
+    quandLibre("ombre peinte") { [weak self] in self?.accrocherLaPoseIci(pose, numero: n) }
+  }
+
+  private func accrocherLaPoseIci(_ pose: SCNNode?, numero n: Int) {
     guard solsPoses == n else { return }
     let premiere = !gSols.childNodes.contains { $0.name == Self.NOEUD_POSE }
     for ancienne in gSols.childNodes where ancienne.name == Self.NOEUD_POSE { ancienne.removeFromParentNode() }
@@ -1555,6 +1783,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /// — sauf façades ouvertes, voilées toujours.
   private func reglerLeVoile(_ hauteur: Float) {
     derniereHauteur = hauteur
+    quandLibre("voile") { [weak self] in self?.reglerLeVoileIci() }
+  }
+
+  private func reglerLeVoileIci() {
+    let hauteur = derniereHauteur
     let t = facadesOuvertes ? 1 : max(0, min(1, (0.616 - hauteur) / (0.616 - 0.375)))
     let force = t * t * (3 - 2 * t)
     guard abs(force - forceDuVoile) > 0.004 || (force == 0) != (forceDuVoile == 0) else { return }
@@ -1960,6 +2193,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** L'épaisseur du liseré, en mètres — un point d'écran, au zoom du moment. */
   private func regleLeContour(_ metres: Float) {
+    quandLibre("contour") { [weak self] in self?.regleLeContourIci(metres) }
+  }
+
+  private func regleLeContourIci(_ metres: Float) {
     guard metres.isFinite, metres > 0 else { return }
     let voulue = min(0.05, max(0.002, metres))
     // Rien à reposer : en visite, l'épaisseur est fixe, et chaque image
@@ -2855,6 +3092,54 @@ final class RoomScanVisiteManager: RCTViewManager {
 }
 
 /**
+ * LA PORTE DE LA VISITE — l'écran de la visite, qui emprunte la vue préparée
+ * derrière le plan (voir `RoomScanVisite.enReserve`) et la rend en partant.
+ */
+final class RoomScanVisitePorte: UIView {
+  @objc var onPremiereImage: RCTDirectEventBlock?
+  @objc var cle: String = "" {
+    didSet { if cle != oldValue { ouvrir() } }
+  }
+  private weak var pretee: RoomScanVisite?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil {
+      pretee?.reprendre(self)
+      pretee = nil
+    } else {
+      ouvrir()
+    }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    for v in subviews where v.frame != bounds { v.frame = bounds }
+  }
+
+  private func ouvrir() {
+    guard window != nil, pretee == nil, let vue = RoomScanVisite.parCle(cle) else { return }
+    pretee = vue
+    vue.preter(self)
+  }
+
+  func montrer() {
+    JournalDuPassage.partage.noter("prete porte-\(cle)")
+    onPremiereImage?([:])
+  }
+}
+
+@objc(RoomScanVisitePorteManager)
+final class RoomScanVisitePorteManager: RCTViewManager {
+  override static func requiresMainQueueSetup() -> Bool { true }
+  override func view() -> UIView! {
+    let v = RoomScanVisitePorte()
+    v.isUserInteractionEnabled = false
+    return v
+  }
+}
+
+/**
  * CE QUE LA CARTE GRAPHIQUE A VRAIMENT DESSINÉ pendant un passage — le film de
  * l'iPhone simulé manque des images ; elle, non. Muet, sauf lancé par nos essais
  * avec `-journal-passage YES` (voir `tools/film-passage`).
@@ -2874,9 +3159,9 @@ final class JournalDuPassage {
     cahier = try? FileHandle(forWritingTo: url)
   }
 
-  func noter(_ quoi: @autoclosure () -> String) {
+  func noter(_ quoi: @autoclosure () -> String, a t: Double = Date().timeIntervalSince1970) {
     guard let cahier = cahier else { return }
-    let ligne = String(format: "%.4f ", Date().timeIntervalSince1970) + quoi() + "\n"
+    let ligne = String(format: "%.4f ", t) + quoi() + "\n"
     plume.async { cahier.write(Data(ligne.utf8)) }
   }
 }

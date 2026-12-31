@@ -38,10 +38,12 @@ import {
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type StyleProp,
+  type TextStyle,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RoomScanVisite, poserCameraDeVisite } from 'react-native-room-scan';
+import { RoomScanVisite, RoomScanVisitePorte, poserCameraDeVisite } from 'react-native-room-scan';
 import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
@@ -49,8 +51,9 @@ import { useModeElec } from '../store/usage';
 import { estGardeCorps, filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
 import { buildScene, type ScenePalette } from '../geometry/scene3d';
 import { baiesDuJour } from '../geometry/jourvisite';
-import { cameraNative, maillageDeLaVisite } from '../geometry/visite3d';
-import { maillageDesMeubles } from '../geometry/modeles3d';
+import { cameraNative, visiteParEtapes } from '../geometry/visite3d';
+import { meublesParEtapes } from '../geometry/modeles3d';
+import { useCalculDavance } from '../ui/calculDavance';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
@@ -189,8 +192,12 @@ const PERIODE_CARTE = 100;
  * déjà là.
  */
 export const SECOURS_PREMIERE_IMAGE = 2500;
+/** Le binaire d'aujourd'hui annonce toujours la sienne : on ne découvre plus un ciel vide. */
+const SECOURS_DU_SECOURS = 8000;
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
+/** En deçà, l'attente ne se dit pas : un mot qui clignote inquiète plus qu'un voile bref. */
+export const ATTENTE_QUI_SE_DIT = 300;
 /**
  * « ALLER DANS » UNE PIÈCE : UN FONDU, PAS UN SAUT — revue « 3D / visite ».
  * Le voile monte en 120 ms, la caméra se pose dessous, il redescend en
@@ -443,15 +450,34 @@ const MiniCarte = React.memo(function MiniCarte({
   );
 });
 
+/** Il ne paraît que si l'attente dure ; seul, pour ne pas redessiner tout l'écran avec lui. */
+function MotDAttente({ style }: { style: StyleProp<TextStyle> }) {
+  const [dit, setDit] = useState(false);
+  useEffect(() => {
+    const h = setTimeout(() => setDit(true), ATTENTE_QUI_SE_DIT);
+    return () => clearTimeout(h);
+  }, []);
+  return dit ? <Text style={style}>Préparation de la visite…</Text> : null;
+}
+
+/** En réserve, l'œil regarde la maison entière (voir le natif) : ces nombres n'y servent pas, et ne changent jamais. */
+const CAMERA_EN_RESERVE = [0, HAUTEUR_OEIL, 0, 0, 0, 60];
+
 /** Les murs côté pièce de la visite (voir `palette`). */
 export const MURS_DE_LA_VISITE = '#F6F1E8';
 
 export function Exploration({
   visible,
+  preparer = false,
+  occupe,
   pieceInitiale,
   onClose,
 }: {
   visible: boolean;
+  /** Le plan est au repos : la visite se bâtit derrière lui, invisible. */
+  preparer?: boolean;
+  /** Un doigt travaille : la préparation patiente. */
+  occupe?: () => boolean;
   /** La pièce où entrer : celle qu'on a isolée. Sans elle, la plus grande. */
   pieceInitiale?: string | null;
   onClose: () => void;
@@ -561,11 +587,19 @@ export function Exploration({
     FERMÉE, ELLE NE CALCULE RIEN — demande du patron : « une fluidité
     maximale ». La visite reste montée derrière le plan : chaque teinte
     essayée dans « Décorer », chaque meuble déplacé refaisait ici toute la
-    maison, soixante à cent millisecondes que personne ne voyait. Le calcul
-    se fait à l'ouverture, derrière le voile d'entrée.
+    maison, soixante à cent millisecondes que personne ne voyait.
+
+    SAUF QUAND L'ÉCRAN DU PLAN LE DEMANDE (`preparer`, 31/12/2026 : « que tout
+    soit préchargé et fluide ») : le plan au repos, sans doigt dessus, elle se
+    calcule par tranches. Sinon à l'ouverture, d'un trait, derrière le voile.
   */
-  const maille = useMemo(() => {
-    if (!natif || !visible || walls.length === 0) return null;
+  const recette = useMemo(
+    () => ({}),
+    // Un jeton neuf dès que ce que la visite montre change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [walls, openings, objects, palette, colorOpenings, showTextures, rooms, fixtures, ceiling, peintures, sols, accents, rail],
+  );
+  const batir = function* () {
     const { faces, meubles, appareils, ouvrages } = buildScene(walls, openings, objects, {
       palette,
       colorOpenings,
@@ -585,46 +619,33 @@ export function Exploration({
     const foyers = foyersDeLaScene(appareils ?? []);
     // Les caisses restent au canevas : la visite a les vrais meubles, et la
     // vraie prise au mur (voir `appareils3d`).
+    yield;
+    // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
+    const portes = (meubles ?? []).filter((m) => m.category === 'porte3d');
+    const bruts = yield* meublesParEtapes(
+      meubles ?? [],
+      [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), true), ...(ouvrages ?? [])],
+      true,
+    );
+    yield;
     return {
-      ...maillageDeLaVisite(faces, { sansMeubles: true }),
+      ...(yield* visiteParEtapes(faces, { sansMeubles: true })),
       // Par où le jour entre : le natif en cuit les ombres, une fois (voir `jourvisite`).
       baies: baiesDuJour(walls, openings, rooms),
       // Les luminaires, allumés en entrant : leur lumière se cuit avec le jour (voir `lumieres`).
       foyers: foyersEnNombres(foyers),
       jardin: walls.some(estGardeCorps),
-      // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
-      portes: (meubles ?? []).filter((m) => m.category === 'porte3d'),
-      meubles: affinerSousLesLampes(
-        maillageDesMeubles(
-          meubles ?? [],
-          [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), true), ...(ouvrages ?? [])],
-          true,
-        ),
-        foyers,
-      ),
+      obstacles: obstaclesDeLaVisite(walls, openings, objects, rooms, portes),
+      meubles: affinerSousLesLampes(bruts, foyers),
     };
-  }, [
-    natif,
-    visible,
-    walls,
-    openings,
-    objects,
-    palette,
-    colorOpenings,
-    showTextures,
-    rooms,
-    fixtures,
-    ceiling,
-    peintures,
-    sols,
-    accents,
-    rail,
-  ]);
-  const portesDeLaScene = maille?.portes;
+  };
+  const maille = useCalculDavance(
+    recette, batir, !natif || walls.length === 0 ? 'non' : visible ? 'maintenant' : preparer ? 'repos' : 'non', occupe,
+  );
   const obstacles = useMemo(
     // Fermée, la visite n'a rien à contourner : chaque meuble posé sur le plan les refaisait.
-    () => (visible ? obstaclesDeLaVisite(walls, openings, objects, rooms, portesDeLaScene) : []),
-    [visible, walls, openings, objects, rooms, portesDeLaScene],
+    () => maille?.obstacles ?? (visible ? obstaclesDeLaVisite(walls, openings, objects, rooms, undefined) : []),
+    [visible, walls, openings, objects, rooms, maille],
   );
   // Derrière les baies : un ciel clair, dans la teinte du thème.
   const fond = useMemo(() => mixHex(teinte.sky, '#FFFFFF', 0.55), [teinte.sky]);
@@ -668,6 +689,24 @@ export function Exploration({
     `visite-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   ).current;
   const natifPret = natif && !!maille;
+  /*
+    LA VUE PRÉPARÉE DERRIÈRE LE PLAN — l'écran de la visite l'emprunte telle
+    quelle : rien n'est renvoyé ni rebâti. Encore absente à l'appui, la visite
+    s'ouvre par son propre chemin, comme avant. Cela se décide en entrant.
+  */
+  const cleReserve = `${cle}-reserve`;
+  const reserveMontee = useRef(false);
+  const etaitVisible = useRef(false);
+  const parLaPorte = useRef(false);
+  if (visible !== etaitVisible.current) {
+    etaitVisible.current = visible;
+    parLaPorte.current = visible && reserveMontee.current && !!maille;
+  }
+  const enReserve = !!RoomScanVisitePorte && !!maille && (visible ? parLaPorte.current : preparer);
+  useEffect(() => {
+    reserveMontee.current = enReserve;
+  }, [enReserve]);
+  const cleVive = visible && parLaPorte.current ? cleReserve : cle;
 
   /*
     LA CARTE SUIT SANS REDESSINER L'ÉCRAN — voir `SourceDeCarte`. La pose
@@ -715,7 +754,7 @@ export function Exploration({
   const publier = (arret: boolean) => {
     if (natifPret) {
       const cam = cameraNative(cameraDe(pose.current));
-      const pris = typeof poserCameraDeVisite === 'function' && poserCameraDeVisite(cle, cam);
+      const pris = typeof poserCameraDeVisite === 'function' && poserCameraDeVisite(cleVive, cam);
       if (!pris) setSecours(cam);
     } else {
       montrer(arret);
@@ -835,6 +874,8 @@ export function Exploration({
     poserCarte({ ...pose.current });
     setEntree({ ...pose.current });
     setSecours(null);
+    // Celle qui attendait derrière le plan ne reçoit sa place que d'ici.
+    if (parLaPorte.current) publier(true);
     setABouge(false);
     // On n'y revient qu'en rouvrant : un plan modifié pendant la visite ne
     // doit pas téléporter le visiteur.
@@ -858,7 +899,7 @@ export function Exploration({
       voileEntree.setValue(1);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), SECOURS_PREMIERE_IMAGE);
+    const h = setTimeout(() => setPremiereImage(true), RoomScanVisitePorte ? SECOURS_DU_SECOURS : SECOURS_PREMIERE_IMAGE);
     return () => clearTimeout(h);
   }, [vueNativeMontee, voileEntree]);
   useEffect(() => {
@@ -1172,7 +1213,32 @@ export function Exploration({
     [secours, entree, ouverture], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  /** Ce que la carte graphique reçoit : le même logement, préparé ou non. */
+  const logement = maille && {
+    maillage: maille.maillage,
+    aretes: maille.aretes,
+    sols: maille.sols,
+    textures: maille.textures,
+    texturees: maille.texturees,
+    meubles: maille.meubles,
+    baies: maille.baies,
+    foyers: maille.foyers,
+    jardin: maille.jardin,
+    fond,
+  };
+
   return (
+    <>
+    {enReserve && RoomScanVisite && logement && (
+      <View
+        testID="visite-en-reserve"
+        style={styles.reserve}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
+        <RoomScanVisite style={StyleSheet.absoluteFill} {...logement} camera={CAMERA_EN_RESERVE} cle={cleReserve} enReserve />
+      </View>
+    )}
     <Modal
       visible={visible}
       animationType="fade"
@@ -1189,21 +1255,15 @@ export function Exploration({
         {/* La 3D, à hauteur d'œil. Elle ne prend aucun doigt : les deux
             pouces sont pour la manette et le regard. */}
         <View ref={vueCapturee} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {visible && walls.length > 0 && RoomScanVisite && maille && (
+          {visible && enReserve && RoomScanVisitePorte && (
+            <RoomScanVisitePorte style={StyleSheet.absoluteFill} cle={cleReserve} onPremiereImage={surPremiereImage} />
+          )}
+          {visible && !enReserve && walls.length > 0 && RoomScanVisite && logement && (
             <RoomScanVisite
               style={StyleSheet.absoluteFill}
-              maillage={maille.maillage}
-              aretes={maille.aretes}
-              sols={maille.sols}
-              textures={maille.textures}
-              texturees={maille.texturees}
-              meubles={maille.meubles}
-              baies={maille.baies}
-              foyers={maille.foyers}
-              jardin={maille.jardin}
+              {...logement}
               camera={cameraPlate}
               cle={cle}
-              fond={fond}
               onPremiereImage={surPremiereImage}
             />
           )}
@@ -1235,7 +1295,7 @@ export function Exploration({
             testID="voile-entree"
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.voileEntree, { backgroundColor: fond, opacity: voileEntree }]}>
-            {!premiereImage && <Text style={styles.voileTexte}>Préparation de la visite…</Text>}
+            {!premiereImage && <MotDAttente style={styles.voileTexte} />}
           </Animated.View>
         )}
         {/* « Aller dans » : le voile du changement de pièce, transparent au repos. */}
@@ -1432,6 +1492,7 @@ export function Exploration({
         <AlerteHote imbrique actif={visible} />
       </View>
     </Modal>
+    </>
   );
 }
 
@@ -1554,6 +1615,8 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    // Minuscule, sous tout le reste ; pas à zéro, la carte graphique n'y dessinerait rien.
+    reserve: { position: 'absolute', left: 0, top: 0, width: 64, height: 64, zIndex: -1, opacity: 0.01 },
     voileEntree: { alignItems: 'center', justifyContent: 'center' },
     voileTexte: { color: c.inkSoft, fontSize: 15, fontWeight: '600' },
     nomDePiece: {

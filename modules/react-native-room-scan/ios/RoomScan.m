@@ -184,6 +184,13 @@ RCT_EXPORT_VIEW_PROPERTY(foyers, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(jardin, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(textures, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(texturees, NSArray)
+RCT_EXPORT_VIEW_PROPERTY(enReserve, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(onPremiereImage, RCTDirectEventBlock)
+@end
+
+/* La visite preparee derriere le plan, empruntee par son ecran. */
+@interface RCT_EXTERN_MODULE(RoomScanVisitePorteManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(cle, NSString)
 RCT_EXPORT_VIEW_PROPERTY(onPremiereImage, RCTDirectEventBlock)
 @end
 
