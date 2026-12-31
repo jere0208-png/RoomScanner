@@ -528,9 +528,9 @@ function unPoint(l: Lecture, z: Zone, bon: (p: Pt) => boolean): { at: Pt; cout: 
   return c.find((p) => bon(p.at)) ?? null;
 }
 
-/** Au-dessus d'une table où l'on mange, mais pas à son milieu. */
-export const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin) => l.meubles.some((m) => {
-  if (m.category !== 'table' || m.haut < 0.6 || m.haut > 1.15 || m.bas > 0.4 || m === sauf?.meuble) return false;
+/** Au-dessus d'une table où l'on mange (ou de la table basse : `basse`), mais pas à son milieu. */
+export const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin, basse = false) => l.meubles.some((m) => {
+  if (m.category !== 'table' || (m.haut < 0.6) !== basse || m.haut > 1.15 || m.bas > 0.4 || m === sauf?.meuble) return false;
   const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
   const v = { x: p.x - m.cx, z: p.z - m.cz };
   return Math.hypot(v.x, v.z) > 0.05 && Math.abs(v.x * c + v.z * s) < m.width / 2 + rayon + 0.1 && Math.abs(v.z * c - v.x * s) < m.depth / 2 + rayon + 0.1;
@@ -561,6 +561,8 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
         if (!p) { points.length = 0; break; }
         // Au milieu de la table où l'on mange : c'est la lampe de la table, à sa hauteur à elle.
         if (suspendu && l.besoins.some((b) => b.quoi === 'manger' && dist(p.at, b.c) < 0.05)) { points.length = 0; break; }
+        // À cheval sur la table basse : ni dessus, ni dégagée. Celle du salon, juste au-dessus, prend sa place.
+        if (suspendu && l.besoins.some((b) => b.quoi === 'salon') && aMoitieSurLeRepas(l, p.at, f.d / 2, undefined, true)) { points.length = 0; break; }
         cout += Math.max(0, p.cout);
         points.push(point('dcl', p.at, f, 'general', role, voulu));
       } else {
