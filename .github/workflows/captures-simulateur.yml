@@ -207,6 +207,9 @@ jobs:
             for P in ${SEUL//,/ }; do
               if [ "$P" = zoom ]; then zoomer clair; else parcourir clair ".maestro/$P.yaml"; fi
             done
+            # ESSAI : le même parcours en sombre, dans la même course.
+            xcrun simctl ui "$SIM_UDID" appearance dark
+            for P in ${SEUL//,/ }; do parcourir sombre ".maestro/$P.yaml"; done
             test "$ECHECS" -eq 0
             exit 0
           fi
