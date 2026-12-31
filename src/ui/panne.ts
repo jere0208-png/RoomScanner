@@ -56,7 +56,7 @@ const DIT: Record<Sujet, { titre: string; faire: string }> = {
       PAS DE « PLACE SUR LE TÉLÉPHONE » PAR DÉFAUT — revue « fiabilité » :
       la consigne accusait toujours le stockage, même quand le dossier
       n'avait pas pu se calculer. On faisait vider son iPhone pour rien. Le
-      stockage n'est accusé que quand le système le dit (`PLACE_EXPORT`).
+      stockage n'est accusé que quand le système le dit (`MANQUE_PLACE`).
     */
     faire: 'Un problème est survenu en préparant le fichier. Réessayez dans un instant.',
   },
@@ -120,8 +120,8 @@ const ACHAT_SANS_DEBIT = {
   faire: 'Rien n’a été débité. Vérifiez votre connexion et réessayez.',
 };
 
-/** L'export qui manque vraiment de place : là, et là seulement, on le dit. */
-const PLACE_EXPORT =
+/** Le fichier ou l'image qui manque vraiment de place : là, et là seulement, on le dit. */
+const MANQUE_PLACE =
   'Vérifiez qu’il reste de la place sur le téléphone, puis réessayez.';
 
 /**
@@ -159,9 +159,18 @@ function texteEtCode(cause: unknown): string {
   return `${texteDe(cause)} ${code}`;
 }
 
-/** Le système dit-il que le stockage est plein ? */
+/**
+ * Le système dit-il que le stockage est plein ?
+ *
+ * La capture d'image n'a pas de code à elle : sa bibliothèque rend le message
+ * traduit d'iOS, et l'erreur d'origine en dessous. Le 28 du système
+ * (« ENOSPC ») s'y lit quelle que soit la langue du téléphone.
+ */
 function manqueDePlace(cause: unknown): boolean {
-  return MANQUE_DE_PLACE.test(texteEtCode(cause));
+  if (MANQUE_DE_PLACE.test(texteEtCode(cause))) return true;
+  const dessous = (cause as { userInfo?: { NSUnderlyingError?: { domain?: unknown; code?: unknown } } } | null | undefined)
+    ?.userInfo?.NSUnderlyingError;
+  return dessous?.domain === 'NSPOSIXErrorDomain' && String(dessous.code) === '28';
 }
 
 /**
@@ -181,7 +190,7 @@ export function panne(
       : DIT[sujet];
   const { titre } = dit;
   const faire =
-    sujet === 'export' && manqueDePlace(cause) ? PLACE_EXPORT : dit.faire;
+    (sujet === 'export' || sujet === 'capture') && manqueDePlace(cause) ? MANQUE_PLACE : dit.faire;
   const detail = texteDe(cause);
   const utile =
     detail.length > 0 && detail.length <= DETAIL_MAX && !faire.includes(detail);
