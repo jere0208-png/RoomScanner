@@ -1,0 +1,44 @@
+# LES MESURES DU SCAN, sur une machine Linux de GitHub. Ne part que sur la
+# branche de mesures ; ne bâtit ni ne publie rien.
+name: Mesures (scan)
+
+on:
+  push:
+    branches: [tour/lidar-mesures]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesures-lidar
+  cancel-in-progress: true
+
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: coin apres, cmd: 'D=c1 N=200 G=60000 node coin.cjs' }
+          - { nom: coin avant, cmd: 'D=p0 N=200 G=60000 node coin.cjs' }
+          - { nom: doublages, cmd: 'for d in p0 c1; do D=$d N=60 node raison.cjs & D=$d N=60 X=30 node baies.cjs > b_$d.txt & done; wait; cat b_p0.txt b_c1.txt' }
+          - { nom: refends, cmd: 'for d in p0 c1; do echo "== $d"; D=$d N=200 X=3 node refends.cjs; done' }
+          - { nom: pieges net aucun, cmd: 'for p in 0 1 2 3; do C="net" DE=0 PART=$p D=c1 N=40 node pieges.cjs & done; wait' }
+          - { nom: pieges net tous, cmd: 'for p in 0 1 2 3; do C="net" DE=1 PART=$p D=c1 N=40 node pieges.cjs & done; wait' }
+          - { nom: pieges flou aucun, cmd: 'for p in 0 1 2 3; do C="flou 1 px, dérive ±2 cm" DE=0 PART=$p D=c1 N=40 node pieges.cjs & done; wait' }
+          - { nom: pieges court aucun, cmd: 'for p in 0 1 2 3; do C="scan court" DE=0 PART=$p D=c1 N=40 node pieges.cjs & done; wait' }
+    name: ${{ matrix.nom }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          tools/mesures/batir.sh b80e465 p0
+          tools/mesures/batir.sh HEAD c1
+      - name: Mesurer
+        working-directory: tools/mesures
+        run: ${{ matrix.cmd }}
