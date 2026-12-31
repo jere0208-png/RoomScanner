@@ -4326,6 +4326,10 @@ export interface ScanState {
    * geste défait se lit ensuite par `cleDuDernierRetour`.
    */
   undo: () => void;
+  /** Les points de reprise du moment : un repère, à rendre à `retouchesDepuis`. */
+  pointsDeReprise: () => readonly object[];
+  /** Combien de gestes l'historique compte de plus qu'à ce repère : ce qu'« Annuler » aurait à défaire. */
+  retouchesDepuis: (repere: readonly object[]) => number;
   /** Refait ce qu'une annulation vient de retirer. Voir `avenir`. */
   redo: () => void;
   canUndo: boolean;
@@ -10842,6 +10846,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return { copies: appareils.length + plafond.length, sansPlace };
     },
 
+    pointsDeReprise: () => [...history],
+    retouchesDepuis: (repere) => {
+      // Un geste revenu à son départ n'est pas une retouche.
+      jeterLesPointsVides();
+      if (history.length === 0 && get().canUndo) set({ canUndo: false, dirty: salePourDeBon(get()) });
+      const connus = new Set(repere);
+      return history.filter((x) => !connus.has(x)).length;
+    },
     undo: () => {
       jeterLesPointsVides();
       if (history.length === 0 && get().canUndo) set({ canUndo: false, dirty: salePourDeBon(get()) });
