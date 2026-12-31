@@ -808,9 +808,10 @@ if ($action === 'deposer') {
     envoi. `depart` est la version qu'elle vient de lire (0 : aucune). Si ce
     n'est plus celle d'ici, on n'écrit pas : l'app gardera les deux.
 
-    La comparaison est DANS l'écriture (`maj = ?`, `INSERT IGNORE`) : relire
-    puis écrire laisserait le même trou, en plus petit. Sans `depart`, une
-    ancienne app est servie comme avant.
+    La comparaison est DANS l'écriture (`maj = ?`, `maj = maj`) : relire puis
+    écrire laisserait le même trou, en plus petit. `maj = maj` ne touche à rien
+    et compte zéro ligne ; `INSERT IGNORE` taisait aussi les vraies erreurs.
+    Sans `depart`, une ancienne app est servie comme avant.
   */
   $depart = is_int($corps['depart'] ?? null) ? $corps['depart'] : null;
   if ($depart !== null) {
@@ -821,7 +822,7 @@ if ($action === 'deposer') {
     mysqli_stmt_bind_param($req, 'ssissii', $nom, $contenu, $maj, $identifiant, $scan, $depart, $maj);
     mysqli_stmt_execute($req);
     if ($depart === 0 && mysqli_stmt_affected_rows($req) < 1) {
-      $req = mysqli_prepare($db, 'INSERT IGNORE INTO plans (identifiant, scan, nom, contenu, maj) VALUES (?, ?, ?, ?, ?)');
+      $req = mysqli_prepare($db, 'INSERT INTO plans (identifiant, scan, nom, contenu, maj) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE maj = maj');
       mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
       mysqli_stmt_execute($req);
     }
