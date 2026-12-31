@@ -48,6 +48,7 @@ import { getStyles } from '../src/screens/result/styles';
 import { StripBar } from '../src/components/StripBar';
 import { RoomBar } from '../src/components/RoomBar';
 import { CeilingBar } from '../src/components/CeilingBar';
+import { IconeDuMeuble } from '../src/components/IconeDuMeuble';
 import { ObjectBar } from '../src/components/ObjectBar';
 import { SOLAIRES } from '../src/ui/solaires';
 import type { WallSeg } from '../src/geometry/floorplan';
@@ -166,9 +167,11 @@ const COQUILLES: [string, () => React.ReactElement][] = [
 
 const JEU = new Set<string>(Object.values(SOLAIRES));
 
-/** Tous les traces dessines dans une coquille. */
-const traces = (t: TestRenderer.ReactTestRenderer) =>
-  t.root.findAllByType(Path).map((n) => String(n.props.d));
+/** Tous les traces dessines dans une coquille — sauf la silhouette du meuble : c'est son symbole du plan, calcule. */
+const traces = (t: TestRenderer.ReactTestRenderer) => {
+  const silhouettesDuPlan = t.root.findAllByType(IconeDuMeuble).flatMap((n) => n.findAllByType(Path));
+  return t.root.findAllByType(Path).filter((n) => !silhouettesDuPlan.includes(n)).map((n) => String(n.props.d));
+};
 
 /**
  * LES PASTILLES D'ACTION : un bouton qui ne porte QU'une silhouette.

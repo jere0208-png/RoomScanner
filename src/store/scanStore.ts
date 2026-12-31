@@ -227,7 +227,7 @@ import {
 } from '../geometry/electrical';
 import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
-import { emmenerLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
+import { deplacementDuBloc, emmenerLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
@@ -4804,8 +4804,8 @@ export interface ScanState {
   /**
    * Déplace l'ensemble de (dx, dz). `depuis` : les positions de départ d'un
    * glisser (le doigt donne un déplacement depuis l'appui, pas depuis l'image
-   * d'avant) ; `ranger` : au lâcher, chacun se range hors des murs et des
-   * voisins. Un glisser entier ne coûte qu'un « Annuler ».
+   * d'avant) ; `ranger` : au lâcher, le bloc s'arrête aux murs et aux voisins,
+   * écarts gardés. Un glisser entier ne coûte qu'un « Annuler ».
    */
   deplacerMeubles: (
     ids: string[],
@@ -14525,22 +14525,30 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const cle = `deplacerMeubles:${[...ids].sort().join(',')}`;
       pushHistory(cle);
       const depart = (o: ObjectData) => opts?.depuis?.[o.id] ?? { x: o.transform[12], z: o.transform[14] };
-      if (opts?.ranger) {
-        for (const o of bougent) {
-          const d = depart(o);
-          get().rangerMeuble(o.id, d.x + dx, d.z + dz, cle, true);
-        }
-        return;
-      }
+      const en = (o: ObjectData, d: { x: number; z: number }): ObjectData => {
+        const p = depart(o);
+        const t = [...o.transform];
+        t[12] = p.x + d.x;
+        t[14] = p.z + d.z;
+        return { ...o, transform: t };
+      };
       const ensemble = new Set(bougent.map((o) => o.id));
+      let d = { x: dx, z: dz };
+      let pieces: ReturnType<typeof roomParts> = [];
+      if (opts?.ranger) {
+        // Au lâcher, d'un bloc : c'est lui que le mur arrête (voir `deplacementDuBloc`).
+        const st = get();
+        const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === bougent[0].roomId)) ?? st.niveauCourant);
+        pieces = roomParts(jeu.walls, jeu.rooms);
+        const contours = pieces.map((p) => p.surface?.pts ?? []);
+        d = deplacementDuBloc(bougent.map((o) => en(o, { x: 0, z: 0 })), d, jeu.walls, facesDesMurs(jeu.walls), contours, st.objects);
+      }
       set({
         objects: get().objects.map((o) => {
           if (!ensemble.has(o.id)) return o;
-          const d = depart(o);
-          const t = [...o.transform];
-          t[12] = d.x + dx;
-          t[14] = d.z + dz;
-          return { ...o, transform: t };
+          const la = en(o, d);
+          const chez = pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
+          return chez ? { ...la, roomId: chez.roomId } : la;
         }),
         dirty: true,
       });

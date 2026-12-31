@@ -21,8 +21,9 @@ export function IconeDuMeuble({ meuble, teinte }: { meuble: ObjectData; teinte: 
   const [w, d] = [l * k, p * k];
   const { corps, traits } = symboleDuMeuble(meuble.category, w, d, meridienneDe(meuble), meuble.modele);
   const emprise = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) => ({ x: (x * w) / 2, y: (y * d) / 2 }));
+  // Demi-tour : le plan dessine un meuble dos en bas ; seul, on attend la tête du lit et le dossier en haut.
   const trace = [...(corps ? [emprise] : []), ...traits]
-    .map((t) => t.map((q, i) => `${i ? 'L' : 'M'}${(COTE / 2 + q.x).toFixed(1)} ${(COTE / 2 + q.y).toFixed(1)}`).join(''))
+    .map((t) => t.map((q, i) => `${i ? 'L' : 'M'}${(COTE / 2 - q.x).toFixed(1)} ${(COTE / 2 - q.y).toFixed(1)}`).join(''))
     .join('');
   return (
     <Svg width={COTE} height={COTE}>
