@@ -64,6 +64,14 @@ Le bouton dit « Mettre dans mon plan », toujours : « Remplacer les lampes » 
 compte au-dessus. Un nom dit une lampe, puis où elle est ; un lieu seul (« plan de travail », « centre ») n'est pas une
 lampe. `node tools/eclairage/lancer.mjs noms.ts` écrit tous les noms possibles : les relire après chaque ajout.
 
+Une carte montre la lampe elle-même (`LampesDeLaCarte`), pas seulement sa lumière : un halo ne dit pas ce qu'on pose.
+
+## Compter avant de corriger
+
+Une table sans lampe, un spot de travers : d'abord compter les causes (`causes.ts`, `alignes.ts`), puis corriger la plus
+grosse. Lire le tirage jusqu'à « FAUTES » avant d'enregistrer. Le moteur et le juge mesurent pareil : même axe, celui de
+la pièce. Une lampe déjà posée ne bouge jamais.
+
 ## Les lampes se voient pour tout le monde
 
 Hors du mode Électricité, seulement les lampes, partout : `geometry/lampes.ts` fait le tri, aucun écran ne le refait.
