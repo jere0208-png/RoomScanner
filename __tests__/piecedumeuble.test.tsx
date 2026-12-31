@@ -16,7 +16,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ActionSheet } from '../src/components/Sheet';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
-import { catalogItem, SUR_MESURE } from '../src/geometry/catalogue';
+import { CATALOG_ITEMS, catalogItem, motDeLaPose, SUR_MESURE } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { pieceDuMeuble, type PiecePossible } from '../src/geometry/pieceDuMeuble';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
@@ -93,6 +93,38 @@ describe('la règle', () => {
   });
 });
 
+const MASCULINS = [
+  'Abri', 'Aquarium', 'Arbre', 'Baby-foot', 'Bac', 'Bain', 'Ballon', 'Banc', 'Barbecue', 'Billard', 'Bout', 'Buffet',
+  'Bureau', 'Caisson', 'Canapé', 'Chauffe-eau', 'Climatiseur', 'Coffre', 'Congélateur', 'Convertible', 'Dressing',
+  'Fauteuil', 'Four', 'Grand', 'Lampadaire', 'Lavabo', 'Lave', 'Lave-linge', 'Lave-mains', 'Lave-vaisselle', 'Lit',
+  'Meuble', 'Micro-ondes', 'Miroir', 'Panier', 'Parasol', 'Petit', 'Piano', 'Portant', 'Porte-parapluies',
+  'Portemanteau', 'Pouf', 'Poêle', 'Radiateur', 'Réfrigérateur', 'Siège', 'Spa', 'Sèche-linge', 'Sèche-serviettes',
+  'Tableau', 'Tabouret', 'Tapis', 'Transat', 'Triptyque', 'Ventilateur', 'Vestiaire', 'Vélo', 'WC', 'Écran',
+  'Établi', 'Étendoir', 'Évier', 'Îlot',
+];
+
+describe('le message de la pose s’accorde', () => {
+  const premier = (label: string) => label.split(' ')[0];
+  const dits = (fin: string) =>
+    [...new Set(CATALOG_ITEMS.filter((i) => motDeLaPose(i) === `${i.label} ${fin}`).map((i) => premier(i.label)))].sort((a, b) => a.localeCompare(b, 'fr'));
+
+  it('« Baignoire posée », « Lits superposés posés »', () => {
+    const mot = (label: string) => motDeLaPose(CATALOG_ITEMS.find((i) => i.label === label)!);
+    expect(['Lavabo', 'Baignoire', 'Baignoire-douche', 'Étagère murale', 'Tableau', 'Lits superposés', 'Patères', 'Double vasque', 'Grand vase'].map(mot)).toEqual([
+      'Lavabo posé', 'Baignoire posée', 'Baignoire-douche posée', 'Étagère murale posée', 'Tableau posé', 'Lits superposés posés', 'Patères posées', 'Double vasque posée', 'Grand vase posé',
+    ]);
+  });
+
+  // Un meuble de plus au catalogue, au masculin par défaut : cette liste oblige à se demander son genre.
+  it('au masculin, il ne reste que des noms masculins', () => {
+    expect(dits('posé')).toEqual([...MASCULINS].sort((a, b) => a.localeCompare(b, 'fr')));
+  });
+
+  it('un meuble sur mesure, nommé à la main : « Meuble posé », juste dans tous les cas', () => {
+    expect(motDeLaPose({ key: SUR_MESURE, label: 'Caisse' })).toBe('Meuble posé');
+  });
+});
+
 describe('sur l’écran', () => {
   let t: TestRenderer.ReactTestRenderer;
   beforeAll(() => jest.useFakeTimers());
@@ -136,7 +168,7 @@ describe('sur l’écran', () => {
     prendre(catalogItem('lavabo')!);
     expect(menu()).toBeUndefined();
     expect(meubles().map((o) => o.roomId)).toEqual(['r2']);
-    expect(mot()!.texte).toBe('« Lavabo » est dans Salle d’eau.');
+    expect(mot()!.texte).toBe('Lavabo posé : Salle d’eau');
     expect(mot()!.action!.label).toBe('Annuler');
     act(() => mot()!.action!.faire());
     expect(meubles()).toEqual([]);
@@ -148,7 +180,7 @@ describe('sur l’écran', () => {
     act(() => editeur().props.onSelectRoom('r1'));
     prendre(catalogItem('lavabo')!);
     expect(meubles()[0].roomId).toBe('r1');
-    expect(mot()!.texte).toBe('« Lavabo » est dans Chambre.');
+    expect(mot()!.texte).toBe('Lavabo posé : Chambre');
   });
 
   it('le suivant suit le dernier posé, sauf quand sa famille dit le contraire', () => {
@@ -176,7 +208,7 @@ describe('sur l’écran', () => {
     act(() => editeur().props.onSelectRoom('r2'));
     prendre(catalogItem('lit160')!);
     expect(meubles()[0].roomId).toBe('r1');
-    expect(mot()!.texte).toBe('Trop grand pour WC : « Lit 160 » est dans Chambre.');
+    expect(mot()!.texte).toBe('Trop grand pour WC. Lit 160 posé : Chambre');
   });
 
   it('trop grand partout : rien ne se pose, et la fenêtre dit la place qu’il faudrait', () => {
@@ -190,7 +222,7 @@ describe('sur l’écran', () => {
   it('une pièce sans nom se compte parmi toutes, comme dans « Décorer »', () => {
     ouvrir([['Salon', 3], ['WC', 1], ['', 6]]);
     prendre({ key: SUR_MESURE, label: 'Caisse', category: 'storage', w: 2, d: 2, h: 0.5 });
-    expect(mot()!.texte).toBe('« Caisse » est dans Pièce 3.');
+    expect(mot()!.texte).toBe('Meuble posé : Pièce 3');
   });
 
   it('une seule pièce : il ne pouvait aller nulle part ailleurs, on ne dit rien', () => {

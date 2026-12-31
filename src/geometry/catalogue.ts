@@ -466,6 +466,17 @@ export function catalogItem(key: string): CatalogItem | undefined {
   return CATALOG_ITEMS.find((i) => i.key === key) ?? RETIRES.find((i) => i.key === key);
 }
 
+/** Les noms du catalogue qui ne sont pas au masculin singulier : « Baignoire posé » se lisait comme une faute. */
+const AU_FEMININ =
+  /^(affiche|armoire|baignoire|banquette|barre|bibliothèque|cave|chaise|chaudière|cheminée|coiffeuse|colonne|commode|console|desserte|double vasque|douche|étagère|grande|horloge|hotte|imprimante|jardinière|lampe|méridienne|patères|piscine|planche|plante|plaque|pompe|poubelle|table|télévision|vitrine|voiture)(?=$|[ -])/i;
+const AU_PLURIEL = /^(cadres|lits|patères|rideaux)(?=$|[ -])/i;
+
+/** « Lavabo posé », « Baignoire posée ». Le nom d'un meuble sur mesure est tapé à la main : son genre ne se sait pas. */
+export function motDeLaPose({ key, label }: Pick<CatalogItem, 'key' | 'label'>): string {
+  if (!catalogItem(key)) return 'Meuble posé';
+  return `${label} posé${AU_FEMININ.test(label) ? 'e' : ''}${AU_PLURIEL.test(label) ? 's' : ''}`;
+}
+
 /*
   CE QUI SE FIXE AU MUR — agent testeur MEUBLES : un meuble haut de cuisine,
   une télévision, un tableau, un radiateur posés depuis le catalogue

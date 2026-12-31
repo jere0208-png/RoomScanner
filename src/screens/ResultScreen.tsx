@@ -189,7 +189,7 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
-import { familleDeLaPiece, familleDuMeuble, type CatalogItem } from '../geometry/catalogue';
+import { familleDeLaPiece, familleDuMeuble, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -2986,14 +2986,14 @@ export function ResultScreen() {
    * croirait que le choix n'a pas été entendu.
    */
   const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
-    const texte = `${tropPetite ? `Trop grand pour ${tropPetite} : ` : ''}« ${item.label} » est dans ${piece}.`;
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${motDeLaPose(item)} : ${piece}`;
     astuce(texte, {
       icone: 'meubles',
       // Avec les retours en arrière : « Annulé : … » le remplace.
       famille: 'historique',
       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
     });
-    annoncer(`${texte} Annuler disponible.`);
+    annoncer(`${texte}. Annuler disponible.`);
   };
 
   /**
