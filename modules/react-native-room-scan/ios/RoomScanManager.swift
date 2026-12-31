@@ -1739,6 +1739,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     openings: [CapturedRoom.Surface],
     couleurs: [Reperes.Place]? = nil,
   ) -> [[String: Any]] {
+    let baies = doors + windows + openings
     func encode(_ s: CapturedRoom.Surface, type: String) -> [String: Any] {
       var out: [String: Any] = [
         "id": s.identifier.uuidString,
@@ -1752,7 +1753,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         "transform": matrixToArray(s.transform),
       ]
       if let places = couleurs {
-        out.merge(RoomColorSampler.shared.payload(for: s, places: places)) { a, _ in a }
+        out.merge(RoomColorSampler.shared.payload(for: s, places: places, baies: baies)) { a, _ in a }
       }
       /*
         CE QUE ROOMPLAN SAIT ET QU'ON NE DISAIT PAS (iOS 17) — revue d'un

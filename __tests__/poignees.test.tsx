@@ -276,7 +276,7 @@ describe('les commandes suivent le meuble', () => {
   it('pose ses trois commandes en rangée, à quelques points du meuble', () => {
     const tree = planAvec(2.5, 2, false);
     const tourne = pose(tree, 'Pivoter le meuble');
-    const coter = pose(tree, 'Cotes du meuble');
+    const coter = pose(tree, 'Mesures du meuble');
     const retirer = pose(tree, 'Retirer le meuble');
     expect(tourne).not.toBeNull();
     expect(coter).not.toBeNull();
@@ -313,7 +313,7 @@ describe('les commandes suivent le meuble', () => {
    */
   it('ne pose aucune commande sur une poignée', () => {
     const tree = planAvec(2.5, 2, true);
-    const rangee = pose(tree, 'Cotes du meuble')!;
+    const rangee = pose(tree, 'Mesures du meuble')!;
     const haut = pose(tree, 'Étirer le côté profondeur-')!;
     // La pastille fait 34 points, la zone de la poignée 40.
     const basRangee = rangee.top + 34;

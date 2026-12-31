@@ -21,7 +21,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
-import { emporterLesPrises } from '../geometry/auto';
+import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -4836,9 +4836,9 @@ export interface ScanState {
     fixtures: Fixture[],
     ceiling: CeilingFixture[],
     /** Points déjà posés à relier à une commande : voir `LienAuto`. */
-    liens?: { ceilingId: string; commandeId: string }[],
-    /** Interrupteurs déjà posés qui deviennent des va-et-vient. */
-    enVaEtVient?: string[],
+    liens?: LienAuto[],
+    /** Interrupteurs déjà posés, tels qu'ils deviennent : voir `PoseAuto.changes`. */
+    changes?: Fixture[],
   ) => void;
   /**
    * POSE UNE PROPOSITION D'ÉCLAIRAGE : l'ancien éclairage de la pièce part, le
@@ -14297,17 +14297,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * Un seul pas d'historique : c'est UN geste pour l'électricien, même s'il
      * ajoute quinze appareils. Devoir annuler quinze fois serait une punition.
      */
-    poserDAuto: (fixtures, ceiling, liens = [], enVaEtVient = []) => {
+    poserDAuto: (fixtures, ceiling, liens = [], changes = []) => {
       if (fixtures.length === 0 && ceiling.length === 0 && liens.length === 0) return;
       pushHistory('normesAuto');
       const st = get();
       // Les points déjà posés qu'on relie, dans le même « Annuler » (peaufinage ÉLECTRICITÉ).
-      const relier = <T extends CeilingFixture | Fixture>(c: T): T => {
-        const l = liens.filter((x) => x.ceilingId === c.id).map((x) => x.commandeId);
-        return l.length > 0 ? { ...c, commands: [...new Set([...(c.commands ?? []), ...l])] } : c;
-      };
+      const relier = <T extends CeilingFixture | Fixture>(c: T): T => ({ ...c, ...liensApres(c, liens) });
       set({
-        fixtures: [...st.fixtures.map((f) => (enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...fixtures].map(relier),
+        fixtures: [...st.fixtures.map((f) => changes.find((c) => c.id === f.id) ?? f), ...fixtures].map(relier),
         ceiling: [...st.ceiling, ...ceiling].map(relier),
         dirty: true,
       });

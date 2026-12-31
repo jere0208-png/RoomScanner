@@ -323,7 +323,7 @@ export function ObjectBar({
         onPrompt({
           title: titre,
           subtitle:
-            sous ?? `${frCategory(object.category)} — la cote se prend au sol.`,
+            sous ?? `${frCategory(object.category)} — la mesure se prend au sol.`,
           value: fr2(valeur),
           unit: 'm',
           numeric: true,

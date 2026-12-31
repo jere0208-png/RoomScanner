@@ -28,6 +28,12 @@ export interface SurfaceTexture {
   cols: number;
   rows: number;
   texels: string[];
+  /**
+   * Ce que vaut chaque case d'un mur, dans l'ordre de `texels` : 0 jamais vue
+   * (sa teinte est celle du mur entier), 1 le mur, 2 dans une baie, 3 devant le
+   * mur (un rideau). Absent des relevés d'avant.
+   */
+  cases?: number[];
 }
 
 /**
