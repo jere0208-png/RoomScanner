@@ -435,7 +435,7 @@ export interface RadiateurLu {
     /** Son bas, ses côtés n'ont pas été vus ; quelque chose est devant lui. */
     | 'basPasVu' | 'bordPasVu' | 'cache'
     /** Une planche appuyée ; un meuble que RoomPlan a vu là. */
-    | 'penche' | 'meuble';
+    | 'penche' | 'ondule' | 'meuble';
 }
 
 /** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
