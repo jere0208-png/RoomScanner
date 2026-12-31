@@ -31,9 +31,14 @@ export function installer(plan: PlanDuBanc, plafond: CeilingFixture[] = []): Ins
     const place = fixturePlacement(fx, plan.walls, rooms);
     return checkElectrical(avecEauRelevee(rooms, plan.objects), fx, murs, place, volumesDesAppareils(plan.walls, rooms, fx, place, plan.objects), plans, cl, { walls: plan.walls, openings: plan.openings });
   };
-  const relie = plafond.map((c) => ({ ...c, commands: [...(c.commands ?? []), ...pose.liens.filter((l) => l.ceilingId === c.id).map((l) => l.commandeId)] }));
-  const suite = completerAuxNormes({ ...base, fixtures: [...plan.fixtures, ...pose.fixtures], ceiling: [...relie, ...pose.ceiling] } as never, verifier);
-  const fixtures = [...plan.fixtures, ...pose.fixtures, ...suite.fixtures];
+  const liens = (x: { id: string; commands?: string[] }) => {
+    const l = pose.liens.filter((k) => k.ceilingId === x.id).map((k) => k.commandeId);
+    return l.length > 0 ? { commands: [...(x.commands ?? []), ...l] } : {};
+  };
+  const relie = plafond.map((c) => ({ ...c, commands: c.commands ?? [], ...liens(c) }));
+  const deja = plan.fixtures.map((f) => ({ ...f, ...liens(f), ...(pose.enVaEtVient?.includes(f.id) ? { kind: 'va' as const } : {}) }));
+  const suite = completerAuxNormes({ ...base, fixtures: [...deja, ...pose.fixtures], ceiling: [...relie, ...pose.ceiling] } as never, verifier);
+  const fixtures = [...deja, ...pose.fixtures, ...suite.fixtures];
   const ceiling = [...relie, ...pose.ceiling, ...suite.ceiling].map((c) => ({ ...c, commands: [...(c.commands ?? []), ...suite.liens.filter((l) => l.ceilingId === c.id).map((l) => l.commandeId)] }));
   return {
     fixtures,

@@ -92,7 +92,8 @@ export function pieceAuHasard(graine: number): { l: LogementDuBanc; p: PieceDuBa
     }
   }
   for (let i = 0; i < essais; i++) {
-    const cle = parmi(MEUBLES[genre]);
+    // Une cuisine ouverte a souvent un îlot ; une chambre d'enfants, deux lits.
+    const cle = i === 0 && /^(Séjour-cuisine|Loft)$/.test(nom) && r() < 0.5 ? 'ilotRepas' : i < 2 && nom === 'Chambre enfant' && r() < 0.6 ? 'lit90' : parmi(MEUBLES[genre]);
     const m = catalogItem(cle);
     if (!m) throw new Error(`Meuble inconnu : ${cle}`);
     const milieu = /^(table|ilot|voiture)/.test(cle) && r() < 0.75;

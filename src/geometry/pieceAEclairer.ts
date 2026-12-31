@@ -7,7 +7,7 @@
  * « Normes auto » : l'interrupteur de la pièce, ou celui qu'on pose à l'entrée.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { interrupteurDeLaPiece } from './auto';
+import { interrupteurDeLaPiece, PREFIXE } from './auto';
 import { estLuminaire, type CeilingFixture } from './ceiling';
 import { COMMANDES_MURALES, facePoint, faceX, wallFace, type Fixture } from './electrical';
 import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprint, type Pt, type RoomPart, type WallSeg } from './floorplan';
@@ -31,7 +31,7 @@ export interface PlanAEclairer {
 }
 
 /** Ce que cette page a posé porte ce préfixe : une autre proposition le remplace. */
-export const PREFIXE = 'ecl-';
+export { PREFIXE };
 
 /** En dessous, une jambette : le plafond en part, et il monte. */
 const JAMBETTE = 1.9;
