@@ -20,6 +20,8 @@ function autour(rayons) {
 }
 /* Dans la page : le mur choisi, lu dans le plan. */
 const CHOISI = `(() => { const s = [...document.querySelectorAll('svg')].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0]; let p = s[Object.keys(s).find((k) => k.startsWith('__reactFiber$'))]; let r = p; while (r.return) r = r.return; const voir = (f) => { for (let q = f; q; q = q.sibling) { const m = q.memoizedProps || {}; if (m.onSelectWall && 'selectedWallId' in m) return { mur: m.selectedWallId, baie: m.selectedOpeningId ?? null, meuble: m.selectedObjectId ?? null }; const x = q.child && voir(q.child); if (x) return x; } return null; }; return voir(r.stateNode.current); })()`;
+/* Dans la page : à combien de points du doigt est la baie DESSINÉE (ses traits visibles), et le chiffre. */
+const ECART = `(id, x, y, v) => { const d = (a) => Math.hypot(Math.max(a.left - x, 0, x - a.right), Math.max(a.top - y, 0, y - a.bottom)); const traits = [...document.querySelectorAll('[data-testid="baie-' + id + '"] *, [data-testid="baie-' + id + '"]')].filter((e) => { const s = getComputedStyle(e); const vu = (c) => c && c !== 'none' && c !== 'transparent' && !/, 0\\)$/.test(c); return !e.children.length && (vu(s.fill) || vu(s.stroke)); }); const m = traits.map((e) => d(e.getBoundingClientRect())); return { baie: m.length ? +Math.min(...m).toFixed(1) : null, chiffre: +Math.hypot(Math.max(0, Math.abs(x - v.x) - v.l / 2), Math.max(0, Math.abs(y - v.y) - v.h / 2)).toFixed(1) }; }`;
 const rayons = [0, 4, 8, 12, 16];
 async function balayer(t, titre) { const vues = await t.page.evaluate(`(${autour})(${JSON.stringify(rayons)})`); console.log(`## ${titre} : ${vues.length} cotes`);
   for (const r of rayons) { const n = {}; vues.flatMap((v) => v.o[r]).forEach((x) => (n[x] = (n[x] || 0) + 1)); console.log(`   à ${r} points : ${JSON.stringify(n)}`); } return vues; }
@@ -40,7 +42,7 @@ async function voisins(t, vues, titre) { let bons = 0, n = 0; const autres = {};
   const t = await ouvrir({ sortie, taille: { width: 393, height: 852 }, nettete: 2, exemple: true, pro: true });
   for (const p of ['2D', 'Édition']) await t.toucher(p, 1200);
   const vues = await balayer(t, `${nom} exemple 393`);
-  let bons = 0, total = 0; for (const v of vues.slice(0, 6)) for (const d of [0, -8, 8]) { await t.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 700); const c = await t.page.evaluate(CHOISI); total++; if (c.mur === v.mur) bons++; else console.log(`   ${v.texte} à ${d} : ${dit(c, v.mur)}`); await lacher(t); }
+  let bons = 0, total = 0; for (const v of vues.slice(0, 6)) for (const d of [0, -8, 8]) { await t.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 700); const c = await t.page.evaluate(CHOISI); total++; if (c.mur === v.mur) bons++; else { const mes = c.baie ? await t.page.evaluate(`(${ECART})(${JSON.stringify(c.baie)}, ${v.x + (v.debout ? d : 0)}, ${v.y + (v.debout ? 0 : d)}, ${JSON.stringify(v)})`) : null; console.log(`   ${v.texte} à ${d} : ${dit(c, v.mur)} ${mes ? JSON.stringify(mes) : ''}`); } await lacher(t); }
   console.log(`   LES MÊMES 18 APPUIS : ${bons} sur ${total}`);
   await gestes(t, vues, 'exemple');
   await t.toucher('2D', 600); const c = vues.find((v) => /^4,93/.test(v.texte)) || vues[0];
