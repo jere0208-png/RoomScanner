@@ -14,58 +14,24 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
-import React from 'react';
-import { View } from 'react-native';
 import { Rect } from 'react-native-svg';
-import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
-import { CadreDesMotsContext, CoteEcrite, EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
-import { FloorplanEditor } from '../src/components/FloorplanEditor';
+import { act } from 'react-test-renderer';
 import * as abreviations from '../src/geometry/floorplan';
-import { useScanStore } from '../src/store/scanStore';
-import { doigtsSurLePlan } from '../tools/epreuves/doigts';
+import { cotes, monterLePlan, noms } from '../tools/epreuves/motsDuPlan';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
-let arbre: TestRenderer.ReactTestRenderer | null = null;
+let demonter: (() => void) | null = null;
 afterEach(() => {
-  act(() => arbre?.unmount());
-  arbre = null;
+  demonter?.();
+  demonter = null;
   jest.restoreAllMocks();
 });
-
-const H = 700;
 function monter(props: { editable: boolean }, L = 390) {
-  act(() => useScanStore.getState().ouvrirExemple());
-  act(() => {
-    arbre = TestRenderer.create(<FloorplanEditor showMeasures showFixtures={false} selectedWallId={null} onSelectWall={() => {}} {...props} />);
-  });
-  const r = arbre!.root;
-  const hote = () => r.findAllByType(View).find((n) => typeof n.props.onLayout === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')!.props;
-  act(() => hote().onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: L, height: H } } }));
-  return { r, doigts: doigtsSurLePlan(hote, { x: L / 2, y: H / 2 }) };
+  const plan = monterLePlan(props, L);
+  demonter = plan.demonter;
+  return plan;
 }
-interface Fibre {
-  type: unknown;
-  return: Fibre | null;
-  memoizedProps: { value: { toMeters: (p: { x: number; y: number }) => { x: number; z: number } } };
-}
-/** La feuille d'un mot : son contexte, que l'arbre d'épreuve ne montre pas. */
-const cadre = (n: ReactTestInstance) => {
-  let f: Fibre | null = (n as unknown as { _fiber: Fibre })._fiber;
-  while (f && f.type !== CadreDesMotsContext && f.type !== CadreDesMotsContext.Provider) f = f.return;
-  if (!f) throw new Error('un mot hors de sa couche');
-  return f.memoizedProps.value;
-};
-const enMetres = (n: ReactTestInstance, p: { x: number; y: number }) => {
-  const q = cadre(n).toMeters(p);
-  return `${q.x.toFixed(3)} ; ${q.z.toFixed(3)}`;
-};
-/** Chaque nom : ses mots, et le point du plan où il est accroché. */
-const noms = (r: ReactTestInstance) =>
-  r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²|Nommer/.test(n.props.mots)).map((n) => `${n.props.mots.replace(/\n/g, ' / ')} @ ${enMetres(n, n.props.ancre)}`);
-/** Chaque cote : son chiffre, et le point du mur où elle est accrochée. */
-const cotes = (r: ReactTestInstance) =>
-  r.findAll((n) => n.type === (CoteEcrite as unknown as { type: unknown }).type).map((n) => `${n.props.texte} @ ${enMetres(n, n.props.place.attache ?? n.props.place.pied ?? n.props.place)}`);
 
 describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_, editable) => {
   it('de ×1 à ×5 et retour, puis tourné : les noms ne bougent pas, et ne se cherchent plus', () => {

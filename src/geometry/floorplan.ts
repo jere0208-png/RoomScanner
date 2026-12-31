@@ -2467,11 +2467,13 @@ export function bornesAuNu(
     // faces, ou d'un mur dessiné, est à une demi-épaisseur.
     const h = w.auNu || w.deuxFaces ? epaisseurDe(w) / 2 : 0;
     let face = 0;
+    let entiere = false;
     let bornes = { s0: 0, s1: L };
-    for (const part of parts) {
-      const nu = part.surface?.nu;
-      if (!nu || nu.length < 3) continue;
-      if (part.walls && !part.walls.some((x) => x.id === w.id)) continue;
+    const siennes = parts.filter((p) => (p.surface?.nu?.length ?? 0) >= 3 && (!p.walls || p.walls.some((x) => x.id === w.id)));
+    for (const part of siennes) {
+      const nu = part.surface!.nu!;
+      let ici = 0;
+      let bornesIci = bornes;
       for (let i = 0; i < nu.length; i++) {
         const a = nu[i];
         const b = nu[(i + 1) % nu.length];
@@ -2484,19 +2486,59 @@ export function bornesAuNu(
         if (Math.abs(d - h) > 0.02) continue;
         const t = ((m.x - w.a.x) * u.x + (m.z - w.a.z) * u.z) / L;
         if (t < -0.01 || t > 1.01) continue;
-        if (le > face) {
-          face = le;
+        if (le > ici) {
+          ici = le;
           const ta = (a.x - w.a.x) * u.x + (a.z - w.a.z) * u.z;
           const tb = (b.x - w.a.x) * u.x + (b.z - w.a.z) * u.z;
-          bornes = { s0: Math.min(ta, tb), s1: Math.max(ta, tb) };
+          bornesIci = { s0: Math.min(ta, tb), s1: Math.max(ta, tb) };
         }
       }
+      /*
+        LA FACE ENTIÈRE AVANT LE MORCEAU — refus du design (31/12/2026) : la
+        cloison du séjour et de la chambre se cotait 3,60 m, un morceau de la
+        face du séjour (4,13 m), quand la chambre en lit 3,53 d'un coin à
+        l'autre. Personne ne peut poser un mètre sur 3,60.
+      */
+      const toute = ici > 0 && siennes.length > 1 && (faceEntiere(w, part) ?? 0) <= ici + 0.02;
+      if (ici > 0 && (toute === entiere ? ici > face : toute)) [face, entiere, bornes] = [ici, toute, bornesIci];
     }
     if (face > 0) return bornes;
   }
   if (!w.auNu) return { s0: 0, s1: L };
   const s0 = retraitDuBout(walls, w, w.a);
   return { s0, s1: Math.max(s0, L - retraitDuBout(walls, w, w.b)) };
+}
+
+/**
+ * DE QUEL CÔTÉ SE LIT UN REFEND : +1 du côté de sa normale (−dz, dx), −1 de
+ * l'autre, 0 quand les deux disent la même longueur. Une mesure ne dépend pas
+ * de l'écran : à 375 points la cote trouvait sa place dans la chambre
+ * (3,53 m), à 390 dans le séjour (3,60 m). Ce côté-là est celui que cote
+ * `longueurCotee`. `t0`, `t1` : pour un tronçon seulement.
+ */
+export function coteDuRefend(
+  walls: WallSeg[],
+  w: WallSeg,
+  parts: { surface: RoomSurface | null; walls: WallSeg[] }[],
+  t0 = 0,
+  t1 = 1,
+): -1 | 0 | 1 {
+  const L = segLength(w);
+  const siennes = parts.filter((p) => p.surface?.nu && p.walls.some((x) => x.id === w.id));
+  if (siennes.length < 2 || L < 1e-6) return 0;
+  const long = (ps?: typeof parts) => {
+    const { s0, s1 } = bornesAuNu(walls, w, ps);
+    return (t0 > 0 || t1 < 1 ? Math.min(t1 * L, s1) - Math.max(t0 * L, s0) : s1 - s0).toFixed(2);
+  };
+  const t = (t0 + t1) / 2;
+  const m = { x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t };
+  const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+  const dit = long(siennes);
+  const juste = ([1, -1] as const).filter((s) => {
+    const ici = siennes.find((p) => insidePoly({ x: m.x + n.x * s * 0.3, z: m.z + n.z * s * 0.3 }, p.surface!.nu!));
+    return ici && long([ici]) === dit;
+  });
+  return juste.length === 1 ? juste[0] : 0;
 }
 
 /**
