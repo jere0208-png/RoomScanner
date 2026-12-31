@@ -36,7 +36,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { AccessibilityInfo, Image, Text } from 'react-native';
+import { AccessibilityInfo, Image, Modal, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { PremierLancement } from '../src/components/PremierLancement';
 import { FilmTutoriel, planDuFilm } from '../src/components/FilmTutoriel';
@@ -282,7 +282,7 @@ describe('le premier lancement : la question, sans film', () => {
     const t = premier();
     expect(t.root.findAll((n) => typeof n.props?.onPasser === 'function')).toHaveLength(0);
     expect(mots(t)).toContain('À quoi va vous servir EchoPlan ?');
-    expect(bouton(t, 'Mesurer et aménager')).toBeDefined();
+    expect(bouton(t, 'Mesurer et meubler')).toBeDefined();
     expect(bouton(t, 'Prévoir l’électricité')).toBeDefined();
   });
 
@@ -295,22 +295,36 @@ describe('le premier lancement : la question, sans film', () => {
     expect(fini).toHaveBeenCalledTimes(1);
   });
 
-  it('« Mesurer et aménager » laisse le grand public, et c’est une RÉPONSE', () => {
+  it('« Mesurer et meubler » laisse le grand public, et c’est une RÉPONSE', () => {
     const t = premier();
-    act(() => bouton(t, 'Mesurer et aménager').props.onPress());
+    act(() => bouton(t, 'Mesurer et meubler').props.onPress());
     expect(useUsage.getState().modeElec).toBe(false);
     expect(useUsage.getState().choisi).toBe(true);
   });
 
-  it('on peut aussi la passer', () => {
+  it('plus de « Passer » : deux cartes, et rien d’autre à toucher', () => {
+    const t = premier();
+    const noms = t.root.findAll((n) => typeof n.props?.onPress === 'function' && !!n.props.accessibilityLabel).map((n) => n.props.accessibilityLabel);
+    expect([...new Set(noms)]).toEqual(['Mesurer et meubler', 'Prévoir l’électricité']);
+    expect(mots(t)).not.toContain('Passer');
+  });
+
+  it('le retour du système n’enferme personne : il répond comme la première carte', () => {
     const fini = jest.fn();
     const t = premier(fini);
-    act(() => bouton(t, 'Passer la question').props.onPress());
+    act(() => t.root.findByType(Modal).props.onRequestClose());
     expect(fini).toHaveBeenCalledTimes(1);
-    // Passer laisse le grand public, et c'est une réponse (relevé
+    // Il laisse le grand public, et c'est une réponse (relevé
     // « renovation ») : voir `couacs-electricite.test.tsx`.
     expect(useUsage.getState().modeElec).toBe(false);
     expect(useUsage.getState().choisi).toBe(true);
+  });
+
+  it('app relancée sans avoir répondu : la question revient', () => {
+    premier();
+    act(() => arbre!.unmount());
+    expect(useUsage.getState().choisi).toBe(false);
+    expect(bouton(premier(), 'Mesurer et meubler')).toBeDefined();
   });
 
   it('déjà répondu : rien ne s’affiche, et l’accueil reprend la main', () => {

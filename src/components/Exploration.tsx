@@ -70,7 +70,7 @@ import {
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { PLAFOND_TITRE } from './EnTetePage';
-import { estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
 import { usePriseDeVue } from '../ui/partageRendu';
@@ -450,11 +450,14 @@ export const MURS_DE_LA_VISITE = '#F6F1E8';
 export function Exploration({
   visible,
   pieceInitiale,
+  versLaMaquette = false,
   onClose,
 }: {
   visible: boolean;
   /** La pièce où entrer : celle qu'on a isolée. Sans elle, la plus grande. */
   pieceInitiale?: string | null;
+  /** Entré depuis la 3D, on y revient : « Retour au plan » serait faux. */
+  versLaMaquette?: boolean;
   onClose: () => void;
 }) {
   const teinte = useTheme();
@@ -1179,8 +1182,8 @@ export function Exploration({
       animationType="fade"
       presentationStyle="fullScreen"
       onRequestClose={onClose}>
-      {/* Le « Z » à deux doigts de VoiceOver termine la visite, comme
-          « Terminer ». */}
+      {/* Le « Z » à deux doigts de VoiceOver quitte la visite, comme
+          le bouton du haut. */}
       <View
         style={styles.fond}
         onAccessibilityEscape={() => {
@@ -1310,7 +1313,7 @@ export function Exploration({
             PAS DE CARTE SANS MUR — relevé « bug-3d » : sur un niveau sans
             mur, le cadre de la mini-carte naissait d'un minimum sans valeur
             (Infinity), et tout son dessin tombait en NaN. Une vue vide tient
-            sa place : « Terminer » reste à droite.
+            sa place : le retour reste à droite.
           */}
           {walls.length > 0 ? (
             <MiniCarte
@@ -1325,7 +1328,7 @@ export function Exploration({
             <View />
           )}
           {/*
-            « TERMINER » EST SA PILULE — relevé du patron : « le bouton quitter
+            LE RETOUR EST SA PILULE — relevé du patron : « le bouton quitter
             est mal fait, le bouton plus petit que le texte ». Le mot vivait
             dans une vue native de verre, posée dans le bouton : sa taille ne
             suivait pas celle du texte. Le bouton porte maintenant lui-même
@@ -1335,15 +1338,17 @@ export function Exploration({
           <View style={styles.hautDroite} pointerEvents="box-none">
           <Presse
             accessibilityRole="button"
-            accessibilityLabel="Terminer la visite"
+            accessibilityLabel={versLaMaquette ? 'Retour' : 'Retour au plan'}
+            accessibilityHint="Quitte la visite"
             style={styles.terminer}
             hitSlop={10}
             onPress={() => {
               arreterTout();
               onClose();
             }}>
-            <Text style={styles.terminerTexte} numberOfLines={1}>
-              Terminer
+            {/* « Terminer » inquiétait : « est-ce que ça ferme tout ? » (patron, 31/12). */}
+            <Text style={styles.terminerTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+              {versLaMaquette ? 'Retour' : 'Retour au plan'}
             </Text>
           </Presse>
           </View>
@@ -1355,7 +1360,7 @@ export function Exploration({
           et donne une couleur à celui de la pièce où l'on se trouve ». Une
           rangée de grosses pilules barrait le haut de la vue, en plein
           regard. Elles se rangent en colonne, petites et voilées, sous
-          « Terminer », contre le bord droit : le regard passe au milieu.
+          le retour, contre le bord droit : le regard passe au milieu.
           Celle de la pièce où l'on est se teinte, et suit le visiteur.
         */}
         {piecesNommees.length > 1 && (
