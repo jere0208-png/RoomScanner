@@ -1,0 +1,11 @@
+PASS __tests__/pincerrelacher.test.tsx (14.679 s)
+PASS __tests__/ecranfidele.test.tsx (19.335 s)
+PASS __tests__/motsfixes.test.tsx (6.997 s)
+PASS __tests__/nomsnets.test.tsx
+PASS __tests__/chiffresduplan.test.tsx (25.169 s)
+
+Test Suites: 5 passed, 5 total
+Tests:       58 passed, 58 total
+Snapshots:   0 total
+Time:        25.707 s
+Ran all test suites matching /nomsnets|motsfixes|chiffresduplan|pincerrelacher|ecranfidele/i.
