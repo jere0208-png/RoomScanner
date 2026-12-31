@@ -206,6 +206,9 @@ jobs:
           if [[ "$SEUL" =~ ^[a-z0-9_]+(,[a-z0-9_]+)*$ ]]; then
             for P in ${SEUL//,/ }; do
               if [ "$P" = zoom ]; then zoomer clair; else parcourir clair ".maestro/$P.yaml"; fi
+              maestro --device "$SIM_UDID" hierarchy > "captures/brut/$P-hierarchie.json" 2>/dev/null || true
+              xcrun simctl ui "$SIM_UDID" appearance dark; parcourir sombre ".maestro/$P.yaml"
+              xcrun simctl ui "$SIM_UDID" appearance light; xcrun simctl ui "$SIM_UDID" content_size accessibility-extra-extra-large; parcourir gros ".maestro/$P.yaml"
             done
             test "$ECHECS" -eq 0
             exit 0
@@ -271,6 +274,8 @@ jobs:
           rm -rf "$DEST" && mkdir -p "$DEST/ecrans" "$DEST/journal"
           cp captures/ecrans/*.png "$DEST/ecrans/" 2>/dev/null || true
           cp captures/bilan.md "$DEST/" 2>/dev/null || true
+          find . "$HOME/.maestro" -name '*-table-et-chaises.mp4' -not -path './node_modules/*' -exec cp -n {} "$DEST/" \; 2>/dev/null || true
+          cp captures/brut/*-hierarchie.json "$DEST/" 2>/dev/null || true
           mkdir -p "$DEST/passage" && cp captures/passage/* "$DEST/passage/" 2>/dev/null || true
           # Le journal de l'app elle-même (erreurs JS, SceneKit…), borné.
           xcrun simctl spawn "$SIM_UDID" log show --last 60m --style compact \
@@ -286,7 +291,7 @@ jobs:
           git commit -q -m "Captures du simulateur — ${GITHUB_SHA::7}"
           # Hors de main, une branche à elle : l'essai n'efface pas les captures de référence.
           CIBLE=captures
-          [ "$GITHUB_REF_NAME" = "main" ] || CIBLE="captures-essai"
+          [ "$GITHUB_REF_NAME" = "main" ] || CIBLE="captures-meuble"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "captures:$CIBLE"
 
       - name: Journal du simulateur si un parcours a échoué

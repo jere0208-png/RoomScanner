@@ -1,0 +1,39 @@
+# ESSAI SEULEMENT : la fiche du meuble, et les chaises qui suivent leur table, sous un vrai geste.
+appId: ${APP_ID}
+name: Table et chaises
+---
+- launchApp
+- runFlow: commun/vers-accueil.yaml
+- runFlow: commun/ouvrir-exemple.yaml
+- tapOn: "Édition"
+- waitForAnimationToEnd: { timeout: 4000 }
+- startRecording: ${THEME}-table-et-chaises
+- tapOn: { point: "20%,44%" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m1-fiche
+- swipe: { start: "20%,44%", end: "27%,48%", duration: 1600 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m2-glissee
+- swipe: { start: "24%,48%", end: "11%,46%", duration: 1800 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m3-contre-le-mur
+- tapOn: { text: "Annuler", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m4-annule
+- tapOn: { point: "25.5%,51.3%" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m5-chaise
+- swipe: { start: "25.5%,51.3%", end: "14%,50%", duration: 1200 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { point: "27%,48%" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- swipe: { start: "27%,48%", end: "24%,44%", duration: 1400 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m6-chaise-restee
+- tapOn: { text: "Tourner le meuble", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m7-tournee
+- stopRecording
+- tapOn: { text: "Mesures du meuble", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: ${THEME}-m8-mesures
