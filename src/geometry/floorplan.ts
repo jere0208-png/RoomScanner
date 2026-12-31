@@ -4081,6 +4081,8 @@ const DECROCHE_MIN = 0.08;
  */
 export function avecLesJouesManquantes(walls: WallSeg[]): WallSeg[] {
   const murs = walls.filter((w) => w.type === 'wall' && segLength(w) >= 0.1);
+  // Une joue relevée à 9 cm est là : la poser une seconde fois ouvrait la pièce.
+  const tous = walls.filter((w) => w.type === 'wall');
   const ajouts: WallSeg[] = [];
   for (let i = 0; i < murs.length; i++) {
     for (let j = i + 1; j < murs.length; j++) {
@@ -4104,7 +4106,7 @@ export function avecLesJouesManquantes(walls: WallSeg[]): WallSeg[] {
         const c = (cote(x.a) + cote(x.b)) / 2;
         return Math.abs(unit(x).x * u.x + unit(x).z * u.z) > 0.95 && (c * cote(pres) <= 0 || Math.abs(c) >= d + 0.04);
       };
-      const pris = murs.some(
+      const pris = tous.some(
         (x) =>
           x !== w &&
           x !== o &&
@@ -5826,9 +5828,11 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
 }
 
 /** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
-const PORTEE_DU_BOUT = 0.4;
+const PORTEE_DU_BOUT = 0.3;
+/** Jusqu'à un angle : la gaine que RoomPlan a sautée. En plein mur, une cloison arrêtée là s'arrête là. */
+const PORTEE_A_L_ANGLE = 0.4;
 /** Sur une même ligne, un trou plus court n'est pas un passage : c'est un poteau. */
-const TROU_DE_POTEAU = 0.45;
+const TROU_DE_POTEAU = 0.4;
 /** Un bout qui arrive aussi près d'un angle est cet angle. */
 const AU_RAS_DU_COIN = 0.12;
 
@@ -5874,10 +5878,11 @@ export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
       if (Math.abs(den) < 0.5) continue; // moins de 30° : il le longe
       const s = ((v.a.x - A.p.x) * d.z - (v.a.z - A.p.z) * d.x) / den;
       const t = ((v.a.x - A.p.x) * A.u.z - (v.a.z - A.p.z) * A.u.x) / den;
-      if (s <= 0 || s > PORTEE_DU_BOUT || t < -AU_RAS_DU_COIN || t > L + AU_RAS_DU_COIN) continue;
+      if (s <= 0 || s > PORTEE_A_L_ANGLE || t < -AU_RAS_DU_COIN || t > L + AU_RAS_DU_COIN) continue;
       if (mieux && s >= mieux.s) continue;
       const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
       const coin = [v.a, v.b].find((q) => Math.hypot(q.x - X.x, q.z - X.z) < AU_RAS_DU_COIN);
+      if (!coin && s > PORTEE_DU_BOUT) continue;
       mieux = { s, X: coin ? { ...coin } : X };
     }
     if (mieux) A.w[A.end] = mieux.X;
