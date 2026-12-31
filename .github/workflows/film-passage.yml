@@ -118,7 +118,9 @@ jobs:
       - name: Filmer et mesurer
         id: film
         continue-on-error: true
-        run: tools/film-passage/filmer.sh film ${{ inputs.scenes }}
+        env:
+          SCENES: ${{ inputs.scenes }}
+        run: tools/film-passage/filmer.sh film $SCENES
 
       - name: Publier sur la branche captures-passage
         if: always()
