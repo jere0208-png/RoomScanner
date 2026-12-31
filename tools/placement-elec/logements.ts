@@ -44,7 +44,7 @@ export const LOGEMENTS: LogementDuBanc[] = [
   {
     nom: '01 Cuisine en L',
     pieces: [
-      { id: 'cuis', nom: 'Cuisine', au: [0, 0], forme: [4.2, 3.4], meubles: [['frigo', 0.35, 0.33], ['meubleBas80', 1.05, 0.3], ['evier', 1.85, 0.3], ['lv', 2.55, 0.3], ['meubleBas80', 3.25, 0.3], ['meubleAngle', 3.72, 0.48], ['meubleBas80', 3.9, 1.35, 90], ['plaque', 3.9, 2.05, 90], ['meubleBas', 3.9, 2.65, 90], ['hotte', 3.95, 2.05, 90], ['tableRonde', 1.3, 2.4]] },
+      { id: 'cuis', nom: 'Cuisine', au: [0, 0], forme: [4.2, 3.4], meubles: [['frigo', 0.35, 0.33], ['meubleBas80', 1.05, 0.3], ['evier', 1.85, 0.3], ['lv', 2.55, 0.3], ['meubleBas80', 3.25, 0.3], ['meubleAngle', 3.72, 0.48], ['meubleBas80', 3.9, 1.35, 90], ['plaque', 3.9, 2.05, 90], ['meubleBas', 3.9, 2.65, 90], ['hotte', 3.95, 2.05, 90], ['tableRonde', 2.2, 2.1]] },
     ],
     baies: [porte(0.2, 3.4, 1.03, 3.4), fenetre(1.35, 0, 2.35, 0, 1.15)],
   },
@@ -77,7 +77,7 @@ export const LOGEMENTS: LogementDuBanc[] = [
       { id: 'sej', nom: 'Séjour', au: [1.6, 0], forme: [5.2, 3.9], meubles: [['canape3', 3.3, 0.5], ['tableBasse', 3.3, 1.7], ['meubleTv', 3.3, 3.68, 180], ['tableRepas', 0.9, 2.6, 90]] },
       { id: 'cui', nom: 'Cuisine', au: [6.9, 0], forme: [2.4, 3.4], meubles: [['frigo', 2.07, 0.35, 90], ['meubleBas', 2.1, 1.0, 90], ['evier', 2.1, 1.7, 90], ['plaque', 2.1, 2.4, 90], ['meubleBas40', 2.1, 2.9, 90], ['lv', 0.3, 0.4, 270], ['meubleBas120', 0.3, 1.3, 270]] },
       { id: 'cha', nom: 'Chambre', au: [1.6, 4.0], forme: [3.6, 3.3], meubles: [['lit160', 1.05, 1.6, 270], ['chevet', 0.2, 0.45, 270], ['chevet', 0.2, 2.75, 270], ['armoire', 3.3, 1.2, 90]] },
-      { id: 'sde', nom: 'Salle d’eau', au: [5.3, 4.0], forme: [2.4, 2.0], meubles: [['baignoire', 0.85, 1.6], ['meubleVasque', 1.0, 0.27], ['ll', 0.32, 0.32]] },
+      { id: 'sde', nom: 'Salle d’eau', au: [5.3, 4.0], forme: [2.4, 2.0], meubles: [['baignoire', 0.85, 1.6], ['meubleVasque', 1.0, 0.27], ['ll', 0.32, 0.86, 270]] },
     ],
     baies: [porte(0.3, 0, 1.2, 0), porte(1.55, 1.2, 1.55, 2.03), porte(6.85, 2.5, 6.85, 3.33), porte(2.2, 3.95, 3.03, 3.95), porte(6.8, 3.95, 7.53, 3.95), fenetre(3.6, 0, 5.6, 0, 0, 'roulant'), fenetre(7.6, 0, 8.6, 0, 1.1), fenetre(2.6, 7.3, 4.2, 7.3, 0.95, 'roulant')],
   },
@@ -118,7 +118,7 @@ export const LOGEMENTS: LogementDuBanc[] = [
   {
     nom: '09 Logement commencé',
     pieces: [
-      { id: 'sej', nom: 'Séjour', au: [0, 0], forme: [5.0, 4.0], meubles: [['canape3', 2.5, 3.5, 180], ['meubleTv', 2.5, 0.25]] },
+      { id: 'sej', nom: 'Séjour', au: [0, 0], forme: [5.0, 4.0], meubles: [['canape2', 3.0, 3.5, 180], ['meubleTv', 3.0, 0.25]] },
       { id: 'cha', nom: 'Chambre', au: [5.1, 0], forme: [3.4, 4.0], meubles: [['lit160', 1.7, 1.05]] },
       { id: 'cui', nom: 'Cuisine', au: [0, 4.1], forme: [3.2, 2.8], meubles: [['meubleBas80', 0.6, 2.5, 180], ['evier', 1.4, 2.5, 180], ['plaque', 2.1, 2.5, 180], ['meubleBas80', 2.8, 2.5, 180]] },
     ],
@@ -157,7 +157,7 @@ export const LOGEMENTS: LogementDuBanc[] = [
       { id: 'cui', nom: 'Cuisine', au: [2.4, 4.5], forme: [5.9, 2.6], meubles: [['frigo', 0.35, 2.27, 180], ['meubleBas120', 1.3, 2.3, 180], ['evier', 2.3, 2.3, 180], ['lv', 3.0, 2.3, 180], ['meubleBas120', 3.9, 2.3, 180], ['plaque80', 4.9, 2.3, 180], ['meubleBas40', 5.5, 2.3, 180]] },
       { id: 'gar', nom: 'Garage', au: [8.4, 0], forme: [3.0, 5.5] },
     ],
-    baies: [porte(0.15, 0, 1.05, 0), porte(1.25, 3.0, 1.25, 3.83), porte(1.25, 4.8, 1.25, 5.53), porte(3.0, 4.45, 3.83, 4.45), porte(8.35, 0.5, 8.35, 1.33), porte(0.2, 6.5, 1.03, 6.5), passage(6.0, 4.45, 7.4, 4.45), fenetre(5.6, 0, 7.4, 0, 0, 'roulant'), fenetre(4.2, 7.1, 5.6, 7.1, 1.15)],
+    baies: [porte(0.15, 0, 1.05, 0), porte(1.25, 3.0, 1.25, 3.83), porte(1.25, 4.8, 1.25, 5.53), porte(8.35, 0.5, 8.35, 1.33), porte(0.2, 6.5, 1.03, 6.5), passage(6.0, 4.45, 7.4, 4.45), fenetre(5.6, 0, 7.4, 0, 0, 'roulant'), fenetre(4.2, 7.1, 5.6, 7.1, 1.15)],
   },
   {
     nom: '13 Petites pièces',

@@ -555,11 +555,11 @@ function besoinMenage(a: Atelier): Besoin[] {
   const mot = 'une simple près de la porte';
   const m = p.commande ? a.mur(p.commande.wallId) : undefined;
   const sous = m && p.commande ? a.autour(bloc(m, p.commande.along, R.H_PLINTHE, [['prise']]), 0.3) : null;
-  if (sous) return unBesoin('Aspirateur', 5, [{ blocs: [sous], q: 1, mot }]);
+  if (sous) return unBesoin('Ménage', 5, [{ blocs: [sous], q: 1, mot }]);
   const porte = a.entree;
   if (!porte) return [];
   return unBesoin(
-    'Aspirateur',
+    'Ménage',
     5,
     p.murs.flatMap((mur): Option[] => {
       const { t } = surLeMur(mur, porte);
