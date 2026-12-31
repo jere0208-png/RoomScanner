@@ -18,30 +18,39 @@ function autour(rayons) {
     vues.push({ mur, texte, x, y, debout, l: Math.round(b.width), h: Math.round(b.height), o }); }
   return vues;
 }
-(async () => { for (const width of [393, 375]) {
-  const t = await ouvrir({ sortie, taille: { width, height: width === 393 ? 852 : 667 }, nettete: 2, exemple: true, pro: true });
-  const photo = async (n) => { await t.page.screenshot({ path: `${sortie}/${nom}-${width}-${n}.png` }); console.log(`== ${nom}-${width}-${n}\n${await t.lire()}`); };
+/* Dans la page : le mur choisi, lu dans le plan. */
+const CHOISI = `(() => { const s = [...document.querySelectorAll('svg')].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0]; let p = s[Object.keys(s).find((k) => k.startsWith('__reactFiber$'))]; let r = p; while (r.return) r = r.return; const voir = (f) => { for (let q = f; q; q = q.sibling) { const m = q.memoizedProps || {}; if (m.onSelectWall && 'selectedWallId' in m) return { mur: m.selectedWallId, baie: m.selectedOpeningId ?? null, meuble: m.selectedObjectId ?? null }; const x = q.child && voir(q.child); if (x) return x; } return null; }; return voir(r.stateNode.current); })()`;
+const rayons = [0, 4, 8, 12, 16];
+async function balayer(t, titre) { const vues = await t.page.evaluate(`(${autour})(${JSON.stringify(rayons)})`); console.log(`## ${titre} : ${vues.length} cotes`);
+  for (const r of rayons) { const n = {}; vues.flatMap((v) => v.o[r]).forEach((x) => (n[x] = (n[x] || 0) + 1)); console.log(`   à ${r} points : ${JSON.stringify(n)}`); } return vues; }
+const lacher = async (t) => { if (/B Fermer la sélection/.test(await t.lire())) await t.toucher('Fermer la sélection', 500); };
+const dit = (c, mur) => (c.mur === mur ? 'son mur' : c.mur ? 'AUTRE MUR' : c.baie ? 'baie' : c.meuble ? 'meuble' : 'rien');
+async function gestes(t, vues, titre) { let faux = 0;
+  for (const v of vues.slice(0, 6)) { await t.glisser(v.x, v.y, v.x + (v.x > 190 ? -45 : 45), v.y + 30); let c = await t.page.evaluate(CHOISI); if (c.mur || c.baie || c.meuble) { faux++; console.log(`   GLISSER depuis ${v.texte} choisit ${dit(c, v.mur)}`); } await lacher(t); await t.glisser(v.x + (v.x > 190 ? -45 : 45), v.y + 30, v.x, v.y);
+    await lacher(t); await t.pincer(v.x + 30, v.y, 60, 72, 300); c = await t.page.evaluate(CHOISI); if (c.mur || c.baie || c.meuble) { faux++; console.log(`   PINCER depuis ${v.texte} choisit ${dit(c, v.mur)}`); } await lacher(t); await t.pincer(v.x + 30, v.y, 72, 60, 300); await lacher(t); }
+  console.log(`   ${titre} : 12 glissés et pincés depuis une cote, ${faux} choisissent quelque chose`); }
+/* Deux chiffres voisins : entre les deux, chacun de son côté. */
+async function voisins(t, vues, titre) { let bons = 0, n = 0; const autres = {};
+  const loin = (v, x, y) => { const [w, h] = [v.l / 2, v.h / 2]; return Math.hypot(Math.max(0, Math.abs(x - v.x) - w), Math.max(0, Math.abs(y - v.y) - h)); };
+  const paires = vues.flatMap((a, i) => vues.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) < 55).slice(0, 10);
+  for (const [a, b] of paires) for (const k of [0.4, 0.6]) { const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; const proche = [...vues].sort((p, q) => loin(p, x, y) - loin(q, x, y))[0]; if (loin(proche, x, y) > 11) continue;
+    await t.taper(x, y, 600); const c = await t.page.evaluate(CHOISI); n++; const r = dit(c, proche.mur); if (r === 'son mur') bons++; else { autres[r] = (autres[r] || 0) + 1; if (r === 'AUTRE MUR') console.log(`   VOLÉ : entre ${a.texte} et ${b.texte}, ${proche.texte} attendu`); } await lacher(t); }
+  console.log(`   ${titre} : ${paires.length} paires voisines, ${n} appuis entre deux, ${bons} choisissent la plus proche, ${JSON.stringify(autres)}`); }
+(async () => {
+  const t = await ouvrir({ sortie, taille: { width: 393, height: 852 }, nettete: 2, exemple: true, pro: true });
   for (const p of ['2D', 'Édition']) await t.toucher(p, 1200);
-  const rayons = [0, 4, 8, 12, 16]; const vues = await t.page.evaluate(`(${autour})(${JSON.stringify(rayons)})`);
-  console.log(`## ${nom} ${width} : ${vues.length} cotes`); for (const v of vues) console.log(`   ${v.texte} ${v.debout ? 'debout' : 'couchée'} ${v.l}x${v.h} | ${rayons.map((r) => `${r}: ${v.o[r].join('/')}`).join(' | ')}`);
-  for (const r of rayons) { const c = vues.flatMap((v) => v.o[r]); const n = {}; c.forEach((x) => (n[x] = (n[x] || 0) + 1)); console.log(`   à ${r} points : ${JSON.stringify(n)}`); }
-  // De vrais doigts, sur les cotes, à 0 puis à 8 points, chaque côté.
-  let bons = 0, total = 0;
-  for (const v of vues.slice(0, 6)) for (const d of [0, -8, 8]) { await t.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 700); const l = await t.lire(); const ok = /Retirer le mur/.test(l); total++; if (ok) bons++; else console.log(`   vrai doigt ${v.texte} à ${d} : ${(l.match(/B (Retirer|Fermer)[^\[]*/g) || ['rien']).join(', ')}`); if (/B Fermer la sélection/.test(l)) await t.toucher('Fermer la sélection', 500); }
-  console.log(`   vrais doigts : ${bons} sur ${total}`);
-  // Le chemin entier, sur la cote que les lecteurs ont touchée.
-  await photo('1-plan');
-  const c = vues.find((v) => /^4,(93|13)/.test(v.texte)) || vues[0];
-  await t.taper(c.x, c.y, 900); await photo('2-cote-touchee');
-  await t.toucher('Mesures', 1100); await photo('3-mesures');
-  await t.page.keyboard.press('Escape'); await t.fermer().catch(() => {});
-  const u = await ouvrir({ sortie, taille: { width, height: width === 393 ? 852 : 667 }, nettete: 2, exemple: true, pro: true });
-  const photo2 = async (n) => { await u.page.screenshot({ path: `${sortie}/${nom}-${width}-${n}.png` }); console.log(`== ${nom}-${width}-${n}\n${await u.lire()}`); };
-  for (const p of ['2D', 'Édition']) await u.toucher(p, 1200);
-  // Un meuble au milieu, choisi : la flèche qui tourne, à côté d'« Annuler ».
-  const m = await u.page.evaluate(() => { const s = window.essai.scan.getState(); const o = s.objects.find((x) => /bed|sofa|table/i.test(x.category || x.type || '')) || s.objects[0]; s.moveObject?.(o.id, 0.01, 0); return o.id; });
-  await u.attendre(500);
-  const place = await u.page.evaluate((id) => { for (const e of document.querySelectorAll('svg *')) { const k = Object.keys(e).find((x) => x.startsWith('__reactFiber$')); for (let p = e[k], i = 0; p && i < 6; p = p.return, i++) if (p.key === `prise-${id}`) { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; } } return null; }, m);
-  if (place) await u.taper(place[0], place[1], 1000); await photo2('4-meuble');
-  await u.fermer().catch(() => {});
-} })().catch((e) => { console.log('ARRET', e.stack); process.exitCode = 1; });
+  const vues = await balayer(t, `${nom} exemple 393`);
+  let bons = 0, total = 0; for (const v of vues.slice(0, 6)) for (const d of [0, -8, 8]) { await t.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 700); const c = await t.page.evaluate(CHOISI); total++; if (c.mur === v.mur) bons++; else console.log(`   ${v.texte} à ${d} : ${dit(c, v.mur)}`); await lacher(t); }
+  console.log(`   LES MÊMES 18 APPUIS : ${bons} sur ${total}`);
+  await gestes(t, vues, 'exemple');
+  await t.toucher('2D', 600); const c = vues.find((v) => /^4,93/.test(v.texte)) || vues[0];
+  await t.taper(c.x, c.y - 8, 900); await t.page.screenshot({ path: `${sortie}/${nom}-mur-choisi.png` }); await t.fermer().catch(() => {});
+  for (const [titre, o, zoom] of [['exemple 375, au plus petit', { exemple: true }, 0.35], ['trente 375', { scan: 'trente' }, 1], ['trente 375, au plus petit', { scan: 'trente' }, 0.35], ['trente 375, deux fois', { scan: 'trente' }, 2]]) {
+    const u = await ouvrir({ sortie, taille: { width: 375, height: 812 }, nettete: 2, pro: true, ...o });
+    try { if (o.exemple) await u.toucher('2D', 1200); else { await u.scanner(); await u.toucher('Continuer avec ce plan', 2500); }
+      await u.toucher('Édition', 1500); if (zoom < 1) await u.pincer(187, 400, 220, 60); if (zoom > 1) await u.pincer(187, 400, 80, 80 * zoom); await u.attendre(500);
+      await u.page.screenshot({ path: `${sortie}/${nom}-${titre.replace(/[^a-z0-9]+/gi, '-')}.png` });
+      const w = await balayer(u, `${nom} ${titre}`); let ok = 0, n = 0; const non = {}; for (const v of w.filter((q) => q.x > 20 && q.x < 355 && q.y > 130 && q.y < 620).slice(0, 8)) for (const d of [0, -8, 8]) { await u.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 600); const c2 = await u.page.evaluate(CHOISI); n++; const r = dit(c2, v.mur); if (r === 'son mur') ok++; else non[r] = (non[r] || 0) + 1; await lacher(u); }
+      console.log(`   vrais doigts : ${ok} sur ${n}, sinon ${JSON.stringify(non)}`); await voisins(u, w.filter((q) => q.x > 20 && q.x < 355 && q.y > 130 && q.y < 620), titre); await gestes(u, w.filter((q) => q.x > 60 && q.x < 315 && q.y > 150 && q.y < 560), titre);
+    } catch (e) { console.log('RATÉ', titre, String(e.stack).split('\n').slice(0, 2).join(' ')); } await u.fermer().catch(() => {}); }
+})().catch((e) => { console.log('ARRET', e.stack); process.exitCode = 1; });

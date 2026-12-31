@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["apres", "planches", "appuis"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["avant", "apres", "planches", "appuis"] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -17,9 +17,10 @@ jobs:
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: |
           mkdir -p sortie
-          if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 7195ee3 -- src; fi
+          if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 398a31b -- src; fi
           if [ "${{ matrix.lot }}" = planches ]; then node tools/essai-pages/planches.js sortie 2>&1 | tee sortie/lu.txt
-          elif [ "${{ matrix.lot }}" = appuis ]; then set -o pipefail; node tools/essai-web/controle-gestes.js --appuis --sortie sortie 2>&1 | tee sortie/lu.txt
+            npm run snapshots > /dev/null 2>&1; mkdir -p sortie/reference && cp $(git diff --name-only -- assets/rendu-reference) sortie/reference/ || true; git diff --stat -- assets | tee -a sortie/lu.txt
+          elif [ "${{ matrix.lot }}" = appuis ]; then set -o pipefail; node tools/essai-web/controle-gestes.js --appuis --plan exemple,t2,trente --sortie sortie 2>&1 | tee sortie/lu.txt
           elif true; then node tools/essai-pages/cote.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
           else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
       - run: echo "NOM=$(echo '${{ matrix.lot }}' | tr ',' '-')" >> "$GITHUB_ENV"
@@ -43,7 +44,7 @@ jobs:
         if: always()
       - name: L'épreuve neuve doit être rouge sur l'ancien code
         if: always()
-        run: git checkout -q 7195ee3 -- src && ! npx jest flechequitourne doigtdunecote
+        run: git checkout -q 398a31b -- src && ! npx jest flechequitourne doigtdunecote
   suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
