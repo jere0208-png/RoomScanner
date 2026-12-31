@@ -401,6 +401,7 @@ lesReperes()
 lesAbords()
 laPoseLue()
 lAllure()
+leReflet()
 lesPhotosDeMur()
 laCopieDeSecours()
 

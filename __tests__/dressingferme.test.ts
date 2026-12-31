@@ -67,6 +67,18 @@ describe('une grande porte jamais ouverte', () => {
   });
 });
 
+describe('deux miroirs : la pièce se voit dedans', () => {
+  const avec = (reflet: number[]) => {
+    const r = chambre(scene('deuxMiroirs', 60), 60, fenetre);
+    return porteAuPlan(avecLesGrandesBaies({ ...r, abords: { p: { profondeur: [], maillage: [], regard: { champ: 0, pres: 0, lent: 0, lus: 0, faibles: 0 }, reflet } } }));
+  };
+  it('le laser y retrouve la pièce : un placard ; un balcon, ou trop peu de points : la baie reste', () => {
+    expect(avec([600, 560])).toMatchObject({ placard: true });
+    expect(avec([600, 90]).type).toBe('window');
+    expect(avec([80, 80]).type).toBe('window');
+  });
+});
+
 describe('pleine, mais pas forcément sur une cloison', () => {
   const s = scene('auNu', 40);
   const lu = (extra: (L: number) => SurfaceData[], plus: Partial<ScanResult> = {}, l?: number) => porteAuPlan({ ...avecLesGrandesBaies(chambre(s, 40, extra, l)), ...plus });

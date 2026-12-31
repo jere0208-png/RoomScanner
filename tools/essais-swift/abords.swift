@@ -225,6 +225,68 @@ func lesAbords() {
   print("     relire, mémoire pleine : une baie \(ms(tb)) ms, un mur \(ms(Date().timeIntervalSince(t2) * 1000)) ms (Linux)")
 }
 
+/**
+ UN PLACARD À MIROIRS, OU UNE BAIE SUR UN BALCON ? Une pièce de 3 m de profond,
+ un meuble au milieu ; en `z = 0`, une porte de 1,70 m. Miroir, le rayon revient
+ dans la pièce ; vitre, il trouve un garde-corps plein à 1,30 m, et les murs de la
+ loggia dans le prolongement de ceux de la pièce.
+ */
+func leReflet() {
+  let porte = B(transform: repere(0, SIMD3(0, 1.05, 0)), dimensions: SIMD3(1.7, 2.1, 0))
+  func distance(_ o: SIMD3<Float>, _ d: SIMD3<Float>, miroir: Bool) -> Float? {
+    /// La pièce, vue depuis `o` : ses murs et son meuble, plus loin que `de`.
+    func piece(_ o: SIMD3<Float>, _ d: SIMD3<Float>, _ de: Float) -> Float {
+      var t = Float.infinity
+      func garder(_ k: Float) { if k > de, k < t { t = k } }
+      if d.y < 0 { garder(-o.y / d.y) } else { garder((2.5 - o.y) / d.y) }
+      garder(((d.x > 0 ? 1.8 : -1.8) - o.x) / d.x)
+      if d.z > 0 { garder((3 - o.z) / d.z) }
+      let bornes: [(Float, Float)] = [(-0.9, 0.5), (0, 1.1), (1.7, 2.3)]
+      var (entre, sort) = (Float(0), Float.infinity)
+      for k in 0..<3 {
+        let (p, q) = ((bornes[k].0 - o[k]) / d[k], (bornes[k].1 - o[k]) / d[k])
+        entre = max(entre, min(p, q))
+        sort = min(sort, max(p, q))
+      }
+      if entre <= sort { garder(entre) }
+      return t
+    }
+    let t = piece(o, d, 0)
+    let mur = -o.z / d.z
+    guard d.z < 0, mur < t else { return t.isFinite ? t : nil }
+    let p = o + d * mur
+    guard abs(p.x) < 0.85, p.y < 2.1 else { return mur }
+    if miroir { return piece(SIMD3(o.x, o.y, -o.z), SIMD3(d.x, d.y, -d.z), mur) }
+    var k = min((-1.3 - o.z) / d.z, ((d.x > 0 ? 1.8 : -1.8) - o.x) / d.x)
+    if (o + d * k).y > 1.1, k == (-1.3 - o.z) / d.z { return nil }
+    if d.y < 0 { k = min(k, -o.y / d.y) }
+    return k
+  }
+  for miroir in [true, false] {
+    var a = MemoireDeProfondeur()
+    for k in 0..<36 {
+      let x = Float(k % 12) * 0.12 - 0.66
+      let o = SIMD3<Float>(x, 1.45, k < 24 ? 1.2 : 0.7)
+      let vers = SIMD3<Float>(x * 0.3, k % 2 == 0 ? 0.7 : 1.4, k < 24 ? 0 : 3)
+      let (_, m) = oeil(o, vers: vers)
+      var z = [Float32](repeating: 0, count: L * H)
+      for j in 0..<H { for i in 0..<L {
+        let d = m * SIMD4<Float>((Float(i) + 0.5 - 128) / 210, -(Float(j) + 0.5 - 96) / 210, -1, 0)
+        if let t = distance(o, SIMD3(d.x, d.y, d.z), miroir: miroir) { z[j * L + i] = t + bruit(0.004) }
+      } }
+      regarder(&a, o, vers: vers, toute: z)
+    }
+    let t = Date()
+    let r = a.auHaut(porte, sommets: [], trajet: [0, 1, 0, 1.5])?["reflet"] as? [Int] ?? [0, 0]
+    let ms = String(format: "%.1f", Date().timeIntervalSince(t) * 1000)
+    let part = r[0] > 0 ? Double(r[1]) / Double(r[0]) : 0
+    verifier(miroir ? "un miroir : le laser y retrouve la pièce" : "une baie sur un balcon : non",
+             r[0] >= 150 && (miroir ? part > 0.9 : part < 0.4), "\(r[1]) sur \(r[0]), \(ms) ms (Linux)")
+  }
+  let petite = MemoireDeProfondeur().auHaut(fenetre(), sommets: [], trajet: [0, 1, 0, 1.5])
+  verifier("une petite fenêtre ne se le demande pas", petite != nil && petite?["reflet"] == nil)
+}
+
 /// On se tourne d'un coup vers un mur, on s'arrête dessus, on repart : chaque arrêt doit laisser une image.
 func laPoseLue() {
   var (arrets, muets, gardees, immobiles) = (0, 0, 0, 0)

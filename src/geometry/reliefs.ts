@@ -24,7 +24,7 @@ export interface BilanDesReliefs {
   /** Les retours de placo lus dans la profondeur (`geometry/retours`) ; absent d'un relevé d'avant. */
   retours?: BilanDesRetours;
   /** Les baies de 1,60 m et plus : pleines, ou le laser passe au travers. En mm et en pour cent, sans leur place. */
-  grandes?: { largeur: number; porte: boolean; pleine: boolean; part: number; revient: number; retrait?: number }[];
+  grandes?: { largeur: number; porte: boolean; pleine: boolean; part: number; revient: number; retrait?: number; reflet?: number[] }[];
 }
 
 /** Combien de murs lus, de retours, et pourquoi les autres ne se dessinent pas. Des cotes de retours, jamais leur place. */
@@ -134,7 +134,7 @@ export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hau
   const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {}, ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}) };
   if (r.grandes) out.grandes = baies.flatMap((s) => {
     const g = r.grandes![s.id];
-    return g ? [{ largeur: mm(s.length), porte: s.type === 'door', pleine: g.pleine, part: Math.round(g.part * 100), revient: Math.round(g.revient * 100), ...(g.retrait === undefined ? {} : { retrait: mm(g.retrait) }) }] : [];
+    return g ? [{ largeur: mm(s.length), porte: s.type === 'door', pleine: g.pleine, part: Math.round(g.part * 100), revient: Math.round(g.revient * 100), ...(g.retrait === undefined ? {} : { retrait: mm(g.retrait) }), ...(g.reflet ? { reflet: g.reflet } : {}) }] : [];
   });
   if (r.hauts) {
     const hauts = bilanDesHauts(r.hauts);
@@ -320,7 +320,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
   if (b?.grandes?.length)
     out.push(
       `Grandes baies : ${b.grandes
-        .map((g) => `${(g.largeur / 1000).toFixed(2).replace('.', ',')} m, ${g.pleine ? 'pleine' : g.revient < 50 ? 'le laser passe' : 'le laser s’arrête, pas au nu du mur'} (${g.part}/${g.revient} %${g.retrait === undefined ? '' : `, ${g.retrait} mm`})`)
+        .map((g) => `${(g.largeur / 1000).toFixed(2).replace('.', ',')} m, ${g.pleine ? 'pleine' : g.revient < 50 ? 'le laser passe' : 'le laser s’arrête, pas au nu du mur'} (${g.part}/${g.revient} %${g.retrait === undefined ? '' : `, ${g.retrait} mm`}${g.reflet ? `, reflet ${g.reflet[1]}/${g.reflet[0]}` : ''})`)
         .join(' · ')}`,
     );
   const p = b?.retours;

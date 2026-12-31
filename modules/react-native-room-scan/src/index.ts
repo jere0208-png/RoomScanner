@@ -373,6 +373,8 @@ export interface AbordsDeBaie {
   moyens?: number[];
   maillage: number[];
   regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
+  /** Une grande baie : les points vus derrière elle, et combien sont le reflet de la pièce. */
+  reflet?: number[];
 }
 
 /**
@@ -509,9 +511,10 @@ export interface ScanResult {
   /**
    * Les grandes portes et fenêtres vues au laser, par `id` : pleines à coup sûr, ou
    * non ; la part de leur largeur où un panneau se tient, celle d'où quelque chose
-   * revient, et le retrait de ce qu'on y voit sur le nu du mur (m).
+   * revient, le retrait de ce qu'on y voit sur le nu du mur (m), et le `reflet`
+   * de la pièce (voir `AbordsDeBaie`). Un miroir est un panneau.
    */
-  grandes?: Record<string, { pleine: boolean; part: number; revient: number; retrait?: number }>;
+  grandes?: Record<string, { pleine: boolean; part: number; revient: number; retrait?: number; reflet?: number[] }>;
   /** Le même, tranché ; absent d'un relevé d'avant. */
   hauts?: Record<string, HautDeBaie>;
   /**
