@@ -93,7 +93,7 @@ export function CompteurVivant({
     }
   }, [valeur, actif, ouverture, saut, calme]);
   return (
-    <View style={style} accessibilityLabel={`${valeur} ${libelle}`}>
+    <View style={style} accessible accessibilityLabel={`${valeur} ${libelle}`}>
       {/* Le bandeau tient entre la croix et la torche : agrandi, il les couvrait. */}
       <Animated.Text maxFontSizeMultiplier={1} style={[styleValeur, { transform: [{ scale: saut }] }]}>
         {valeur}

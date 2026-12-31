@@ -188,7 +188,7 @@ export function ExportSheet({
       <View testID="feuille-export">
         <EnTeteTirable style={styles.exportEntete}>
           <View style={styles.exportEnteteTextes}>
-            <Text style={styles.modalTitle}>{GESTES.exporter}</Text>
+            <Text accessibilityRole="header" style={styles.modalTitle}>{GESTES.exporter}</Text>
           </View>
           {/* Pas de croix ici : la coquille commune la porte. */}
         </EnTeteTirable>

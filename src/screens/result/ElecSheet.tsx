@@ -104,7 +104,7 @@ export function ElecSheet({
           geste, et le déroulé ne partait que depuis un libellé. Le voile
           est posé DERRIÈRE la carte : il ne reçoit que ce qui la manque.
         */}
-        {!plein && <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />}
+        {!plein && <Pressable accessibilityRole="button" accessibilityLabel="Fermer" style={StyleSheet.absoluteFill} onPress={onClose} />}
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={[styles.elecWrap, plein && styles.elecWrapPlein]}
@@ -133,7 +133,7 @@ export function ElecSheet({
                 le plan, et on le choisit sans viser.
               */}
               <CroixFermer coin style={styles.croixDeCarte} onFermer={onClose} />
-              <Text style={[styles.modalTitle, styles.titreSousCroix]} maxFontSizeMultiplier={PLAFOND_TITRE}>Ajouter un appareil</Text>
+              <Text accessibilityRole="header" style={[styles.modalTitle, styles.titreSousCroix]} maxFontSizeMultiplier={PLAFOND_TITRE}>Ajouter un appareil</Text>
               <Text style={[styles.modalSubtitle, styles.titreSousCroix]}>Puis touchez le mur qui le reçoit.</Text>
               <ScrollView style={styles.elecScroll}>
                 {FIXTURE_FAMILIES.map((family) => (

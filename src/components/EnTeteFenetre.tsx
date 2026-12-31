@@ -45,7 +45,7 @@ export function EnTeteFenetre({
   const s = getStyles(useTheme());
   return (
     <View style={style}>
-      <Text style={s.titre}>{titre}</Text>
+      <Text style={s.titre} accessibilityRole="header">{titre}</Text>
       {sousTitre ? <Text style={s.sousTitre}>{sousTitre}</Text> : null}
     </View>
   );

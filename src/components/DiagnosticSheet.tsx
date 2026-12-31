@@ -264,7 +264,7 @@ export function DiagnosticSheet({
           </View>
         </View>
         <View style={styles.titles}>
-          <Text style={styles.title}>{titre}</Text>
+          <Text accessibilityRole="header" style={styles.title}>{titre}</Text>
           <Text style={styles.sub}>{sousTitre}</Text>
           {plusieursNiveaux && (
             <Text style={styles.portee}>
@@ -350,6 +350,9 @@ export function DiagnosticSheet({
             <View key={g.cle}>
               <Presse
                 style={styles.groupe}
+                // « Séjour 3 › » ne disait ni ce qu'on compte, ni que ça se déplie.
+                accessibilityLabel={`${g.titre}, ${g.lignes.length} point${g.lignes.length > 1 ? 's' : ''}`}
+                accessibilityState={{ expanded: deplie }}
                 onPress={() => {
                   haptic('leger');
                   setReplies((r) => ({ ...r, [g.cle]: deplie }));
@@ -368,7 +371,14 @@ export function DiagnosticSheet({
                   return (
                     <Presse
                       key={issue.key}
-                      accessibilityLabel={issue.message}
+                      accessibilityLabel={`${ko ? 'À corriger' : 'À vérifier'} : ${issue.message}`}
+                      accessibilityHint={issue.hint}
+                      /* Un bouton dans un bouton : VoiceOver n'atteint pas celui du dedans.
+                         « Corriger » se propose donc au balayage vertical, comme dans Mail. */
+                      accessibilityActions={issue.fix && onFix ? [{ name: 'corriger', label: issue.fix.label }] : undefined}
+                      onAccessibilityAction={(e) => {
+                        if (e.nativeEvent.actionName === 'corriger') onFix?.(issue);
+                      }}
                       style={styles.carte}
                       onPress={() => onGoToIssue(issue)}>
                       <View style={[styles.tuile, { backgroundColor: `${teinte}1F` }]}>

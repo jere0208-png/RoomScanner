@@ -255,6 +255,12 @@ export function CalquePhotoPoignee({
         accessibilityRole="adjustable"
         accessibilityLabel="Rideau de la photo"
         accessibilityValue={{ min: 0, max: 100, now: Math.round(rideau * 100) }}
+        // VoiceOver ne tire pas : un balayage vertical ouvre ou ferme d'un dixième.
+        accessible
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) =>
+          onRideau(bornerRideau(rideau + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)))
+        }
         /* Quarante-quatre points de préhension pour un trait de deux : un
            filet ne se vise pas au pouce. */
         style={{

@@ -490,6 +490,9 @@ const TuileMeuble = React.memo(function Tuile({
 
   return (
     <Animated.View
+      // Sans `accessible`, VoiceOver lisait le nom sans pouvoir poser le meuble : la vignette est un geste, pas un bouton d'iOS.
+      accessible
+      onAccessibilityTap={() => onPick(item)}
       accessibilityRole="button"
       accessibilityLabel={`${item.label}, ${fr(item.w, 2)} sur ${fr(
         item.d,
@@ -772,7 +775,14 @@ export function FurnitureSheet({
       transparent
       animationType="fade"
       onRequestClose={onClose}>
+      {/*
+        LE VOILE ET LA CARTE NE SONT PAS DES BOUTONS POUR VOICEOVER. Sur iOS un
+        élément accessible cache tout ce qu'il contient : le catalogue entier se
+        lisait d'un bloc, et aucun meuble ne pouvait se choisir. Le « Z » à deux
+        doigts referme, comme les autres feuilles.
+      */}
       <Pressable
+        accessible={false}
         style={[
           styles.modalBackdrop,
           auClavier && { justifyContent: 'flex-start', paddingTop: marges.top + 8, paddingBottom: clavier + 8 },
@@ -780,6 +790,9 @@ export function FurnitureSheet({
         onPress={onClose}>
         <Animated.View style={[styles.catVoile, { opacity: voile }]}>
           <Pressable
+            accessible={false}
+            accessibilityViewIsModal
+            onAccessibilityEscape={onClose}
             style={[
               styles.modalCard,
               { paddingBottom: 0 },
@@ -792,7 +805,7 @@ export function FurnitureSheet({
             ]}
             onPress={() => {}}>
             <CroixFermer coin style={styles.croixDeCarte} onFermer={onClose} />
-            <Text style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            <Text accessibilityRole="header" style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
               {titre}
             </Text>
             {!auClavier && (
@@ -812,6 +825,7 @@ export function FurnitureSheet({
                 onBlur={() => setQueteEnCours(false)}
                 value={quete}
                 onChangeText={onQuete}
+                accessibilityLabel="Rechercher un meuble"
                 placeholder="Rechercher un meuble…"
                 placeholderTextColor={teinte.inkFaint}
                 autoCorrect={false}

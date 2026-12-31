@@ -438,7 +438,7 @@ export function PaywallScreen() {
               }}>
               <Text style={s.lien}>Restaurer l’achat</Text>
             </Presse>
-            <Text style={s.lienPoint}>·</Text>
+            <Text accessible={false} style={s.lienPoint}>·</Text>
             <Presse
               accessibilityRole="button"
               accessibilityLabel="J’ai un code"
@@ -497,7 +497,7 @@ export function PaywallScreen() {
               }}>
               <Text style={s.lien}>Conditions d’utilisation</Text>
             </Presse>
-            <Text style={s.lienPoint}>·</Text>
+            <Text accessible={false} style={s.lienPoint}>·</Text>
             <Presse
               accessibilityRole="link"
               accessibilityLabel="Politique de confidentialité"

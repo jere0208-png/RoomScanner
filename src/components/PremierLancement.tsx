@@ -126,7 +126,7 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
           qu'on y fera. Un appui choisit et ferme, comme avant.
         */}
         <ScrollView style={styles.defile} contentContainerStyle={[styles.question, { paddingBottom: Math.max(marges.bottom, 14) + 14 }]}>
-          <Text style={styles.questionTitre}>À quoi va vous servir EchoPlan ?</Text>
+          <Text accessibilityRole="header" style={styles.questionTitre}>À quoi va vous servir EchoPlan ?</Text>
           <Text style={styles.questionPhrase}>
             Vous pourrez changer d’avis à tout moment, dans votre profil.
           </Text>

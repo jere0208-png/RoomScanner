@@ -96,7 +96,7 @@ export function TableauFiniSheet({
                 if (!e) return null;
                 const detail = [d.usage, d.piece].filter(Boolean).join(' · ');
                 return (
-                  <View key={d.id} style={s.ligne} accessibilityLabel={`${e.repere}, ${nommerOrgane(d)}${detail ? `, ${detail}` : ''}`}>
+                  <View key={d.id} style={s.ligne} accessible accessibilityLabel={`${e.repere}, ${nommerOrgane(d)}${detail ? `, ${detail}` : ''}`}>
                     <View style={[s.pastille, { backgroundColor: `${teinteDeLEtiquette(d)}22` }]}>
                       <Svg width={18} height={18} viewBox="0 0 24 24">
                         <Path d={SOLAIRES[e.icone]} fill={teinteDeLEtiquette(d)} fillRule="evenodd" />

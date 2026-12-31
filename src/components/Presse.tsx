@@ -153,6 +153,8 @@ export function Presse({ style, children, fixe = false, opacite = PRESSE_OPACITE
   const { gelee, style: anime } = useGelee(propre, opacite);
   return (
     <PressableAnime
+      // Quatre-vingts touches ne le disaient pas : VoiceOver lisait « Terminer » comme un simple mot.
+      accessibilityRole="button"
       {...reste}
       onPressIn={(e: GestureResponderEvent) => {
         gelee.enfoncer(coteDe(e), fixe);

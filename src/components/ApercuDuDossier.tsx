@@ -420,6 +420,7 @@ function Visionneuse({
                       source={{ uri: `data:image/jpeg;base64,${images[i]}` }}
                       resizeMode="contain"
                       style={{ width: larg, height: haut, borderRadius: 6 }}
+                      accessible
                       accessibilityLabel={`Feuille ${i + 1} : ${f.titre}`}
                     />
                   ) : (

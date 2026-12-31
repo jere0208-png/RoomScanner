@@ -1254,6 +1254,7 @@ export function Exploration({
         {/* Les deux pouces, une seule vue : voir « UN SEUL GESTE ». */}
         <View
           style={StyleSheet.absoluteFill}
+          accessible
           accessibilityLabel="Marcher et regarder"
           accessibilityHint="Pouce gauche pour marcher, pouce droit pour regarder"
           onStartShouldSetResponder={() => true}

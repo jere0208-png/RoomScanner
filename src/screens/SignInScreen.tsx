@@ -207,7 +207,7 @@ export function SignInScreen() {
         alwaysBounceVertical={false}>
       <View style={[s.haut, serre && s.hautSerre, depuisLApp && s.hautSousEnTete]}>
         <LogoMark size={92} />
-        <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
+        <Text accessibilityRole="header" style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
         {!serre && (
           <Text style={s.sousTitre} maxFontSizeMultiplier={1.6}>
             Scannez un logement, repartez avec le plan coté et la 3D — puis
@@ -272,6 +272,7 @@ export function SignInScreen() {
             <TextInput
               maxFontSizeMultiplier={1.6}
               style={s.champ}
+              accessibilityLabel="Code à 6 chiffres"
               placeholder="Code à 6 chiffres"
               placeholderTextColor={c.inkFaint}
               value={code}
@@ -308,6 +309,7 @@ export function SignInScreen() {
             <TextInput
               maxFontSizeMultiplier={1.6}
               style={s.champ}
+              accessibilityLabel="Prénom"
               placeholder="Prénom"
               placeholderTextColor={c.inkFaint}
               value={prenom}
@@ -317,6 +319,7 @@ export function SignInScreen() {
             <TextInput
               maxFontSizeMultiplier={1.6}
               style={s.champ}
+              accessibilityLabel="Adresse e-mail"
               placeholder="adresse@exemple.fr"
               placeholderTextColor={c.inkFaint}
               value={email}

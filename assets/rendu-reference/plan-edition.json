@@ -5862,7 +5862,9 @@
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
-                    }
+                    },
+                    "accessibilityLabel": "Pièce 1, 21,00 mètres carrés",
+                    "accessible": true
                    },
                    "children": [
                     {

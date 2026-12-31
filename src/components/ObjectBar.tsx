@@ -308,7 +308,7 @@ export function ObjectBar({
     mot?: string,
   ) => verrou ? (
     // Verrouillé : la cote se lit, elle ne s'ouvre plus.
-    <View style={[styles.clChamp, local.cote, local.fige]} accessibilityLabel={`${titre}, verrouillé`}>
+    <View style={[styles.clChamp, local.cote, local.fige]} accessible accessibilityLabel={`${titre}, verrouillé`}>
       {mot ? <Text style={styles.clMot} maxFontSizeMultiplier={PLAFOND_COTE}>{mot}</Text> : null}
       <Text style={styles.clValeur} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_COTE}>
         {fr2(valeur)}
@@ -375,7 +375,7 @@ export function ObjectBar({
       </Presse>
       {/* Le mot sous la pastille : voir `bandeauMot`. Il reste — un bouton
           muet se touche pour savoir, et c'est un relevé du patron. */}
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 
@@ -408,7 +408,7 @@ export function ObjectBar({
         <IconeBandeau icone={SOLAIRES.meubles} styles={styles} />
         {verrou ? (
           /* Le cadenas devant le nom : on sait pourquoi rien ne bouge. */
-          <View accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
+          <View accessible accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
             <Svg width={14} height={14} viewBox="0 0 24 24">
               <Path d={SOLAIRES.cadenas} fill={palette.amber} fillRule="evenodd" />
             </Svg>

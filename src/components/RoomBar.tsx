@@ -80,7 +80,8 @@ function Geste({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      {/* Le bouton a déjà dit son nom. */}
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 }

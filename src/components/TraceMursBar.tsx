@@ -83,7 +83,7 @@ export function TraceMursBar({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+      <Text accessible={false} style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {mot}
       </Text>
     </View>

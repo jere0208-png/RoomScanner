@@ -610,7 +610,7 @@ export function StripBar({
           return (
             <View key={a.label} style={styles.bandeauCellule}>
               {bouton}
-              <Text style={styles.bandeauMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+              <Text accessible={false} style={styles.bandeauMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {a.mot ?? a.label}
               </Text>
             </View>

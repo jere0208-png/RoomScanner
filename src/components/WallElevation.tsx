@@ -1199,6 +1199,7 @@ export function WallElevation({
       <Text style={styles.fieldLabel} maxFontSizeMultiplier={PLAFOND_BARRE}>{label}</Text>
       <View style={styles.fieldBox}>
         <TextInput
+          accessibilityLabel={`${label}, en centimètres`}
           style={styles.fieldInput}
           maxFontSizeMultiplier={PLAFOND_BARRE}
           value={editing === key ? draft : selected ? String(cm(value)) : '—'}
@@ -1360,7 +1361,7 @@ export function WallElevation({
         {/* La sortie qui ABANDONNE, à gauche ; celle qui GARDE, à droite. */}
         <CroixFermer lieu="page" nom="Fermer sans garder" onFermer={fermerSansGarder} />
         <View style={styles.enteteTextes}>
-          <Text style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {titreDuMur}
           </Text>
           {/* Les cotes sont sur le dessin, et « Autre face » mène au dos : la voix les dit encore. */}

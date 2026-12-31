@@ -112,7 +112,7 @@ export function SupportSheet({
       entete={
         <>
           <View style={s.entete}>
-            <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
+            <Text accessibilityRole="header" style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
           </View>
           <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
         </>

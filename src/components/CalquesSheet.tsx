@@ -108,7 +108,7 @@ export function CalquesSheet({
       <ScrollView style={s.corps} contentContainerStyle={s.corpsFond}>
         {vue && vue.options.length > 1 ? (
           <View style={s.section}>
-            <Text style={s.sectionTitre}>{vue.titre}</Text>
+            <Text accessibilityRole="header" style={s.sectionTitre}>{vue.titre}</Text>
             <View style={s.puces}>
               {vue.options.map((o) => {
                 const pris = o.cle === vueActuelle;
@@ -136,7 +136,7 @@ export function CalquesSheet({
           .filter((sec) => sec.lignes.length > 0)
           .map((sec) => (
             <View key={sec.titre ?? sec.lignes[0].cle} style={s.section}>
-              {sec.titre ? <Text style={s.sectionTitre}>{sec.titre}</Text> : null}
+              {sec.titre ? <Text accessibilityRole="header" style={s.sectionTitre}>{sec.titre}</Text> : null}
               <View style={s.carte}>
                 {sec.lignes.map((l, i) => {
                   const eteint = !!l.vide;

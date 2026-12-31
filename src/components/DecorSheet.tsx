@@ -728,7 +728,7 @@ export function DecorSheet({
             et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
         <View style={s.titres}>
           {/* Une ligne : en gros caractères, le mot se cassait en « Décore / r ». */}
-          <Text style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
             Décorer
           </Text>
           {!!nomDuPlan && (
@@ -921,7 +921,7 @@ export function DecorSheet({
             {piece && onglet === 'ambiances' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
+                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
                   {portee()}
                 </View>
                 <View style={s.ambiances}>
@@ -961,7 +961,7 @@ export function DecorSheet({
               <>
                 <View style={s.ligneTitre}>
                   {/* La couleur prise se lit sur la tuile et sur sa coche ; une teinte libre n'a que son numéro. */}
-                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                     {nbsp(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`)}
                   </Text>
                   {libre === 'murs' ? null : portee()}
@@ -991,7 +991,7 @@ export function DecorSheet({
             {piece && onglet === 'sol' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                     {nbsp(`Matière du sol${solLibre ? ` : ${solLibre}` : ''}`)}
                   </Text>
                   {libre === 'sol' ? null : portee()}

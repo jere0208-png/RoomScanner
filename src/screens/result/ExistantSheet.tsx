@@ -798,7 +798,7 @@ export function ExistantSheet({
             <Text style={styles.section}>Le contrôle</Text>
             <View style={styles.grille}>
               {grille.map((g) => (
-                <View key={g.id} style={styles.regle} accessibilityLabel={`${g.titre} : ${g.ok === null ? 'à relever' : g.ok ? 'respectée' : 'bloquante'}`}>
+                <View key={g.id} style={styles.regle} accessible accessibilityLabel={`${g.titre} : ${g.ok === null ? 'à relever' : g.ok ? 'respectée' : 'bloquante'}`}>
                   <View
                     style={[
                       styles.regleRond,

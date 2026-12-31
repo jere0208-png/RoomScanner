@@ -935,7 +935,7 @@ export function FilmTutoriel({
     <View style={[styles.fond, { paddingTop: marges.top + 8, paddingBottom: Math.max(marges.bottom, 14) + 6 }]}>
       {/* La barre des chapitres, et la sortie. */}
       <View style={styles.barre}>
-        <View style={styles.pistes} accessibilityLabel={`Étape ${rang + 1} sur ${CHAPITRES.length}`}>
+        <View style={styles.pistes} accessible accessibilityLabel={`Étape ${rang + 1} sur ${CHAPITRES.length}`}>
           {CHAPITRES.map((ch, i) => (
             <View key={ch.cle} style={styles.piste} testID={`piste-${i}`}>
               <Animated.View

@@ -257,7 +257,7 @@ export function ProfilScreen() {
           </Presse>
         )}
 
-        <Text style={s.section}>Abonnement</Text>
+        <Text accessibilityRole="header" style={s.section}>Abonnement</Text>
         {/*
           LA CARTE DIT L'ÉTAT, PAS L'ENVIE.
 
@@ -394,7 +394,7 @@ export function ProfilScreen() {
           qu'il ajoute, en mots de particulier — quelqu'un qui hésite doit
           pouvoir trancher sans connaître la NF C 15-100.
         */}
-        <Text style={s.section}>Mon usage</Text>
+        <Text accessibilityRole="header" style={s.section}>Mon usage</Text>
         <View style={s.carteAbo}>
           <View style={s.aboTextes}>
             <Text style={s.aboTitre}>Mode Électricité</Text>
@@ -424,7 +424,7 @@ export function ProfilScreen() {
         */}
         {modeElec || pro ? (
           <>
-            <Text style={s.section}>Mon entreprise</Text>
+            <Text accessibilityRole="header" style={s.section}>Mon entreprise</Text>
             <Text style={s.sectionDit}>Remplace EchoPlan en tête de vos dossiers.</Text>
             {CHAMPS_ENTREPRISE.map((f) => (
               <Rangee
@@ -462,7 +462,7 @@ export function ProfilScreen() {
         */}
         {admin && (
           <>
-            <Text style={s.section}>Administrateur</Text>
+            <Text accessibilityRole="header" style={s.section}>Administrateur</Text>
             <View style={s.carteAbo}>
               <View style={s.aboTextes}>
                 <Text style={s.aboTitre}>Mode diagnostic</Text>
@@ -664,7 +664,7 @@ export function ProfilScreen() {
           </View>
         )}
 
-        <Text style={s.section}>Données et compte</Text>
+        <Text accessibilityRole="header" style={s.section}>Données et compte</Text>
         <Rangee
           s={s}
           c={c}

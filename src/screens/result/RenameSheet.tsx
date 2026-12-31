@@ -42,6 +42,7 @@ export function RenameSheet({
       entete={<EnTeteFenetre titre="Nom du plan" sousTitre="On le lit dans vos plans et sur le dossier." style={EN_TETE} />}>
       <View>
         <TextInput
+          accessibilityLabel="Nom du plan"
           style={styles.modalInput}
           value={valeur}
           onChangeText={onChange}

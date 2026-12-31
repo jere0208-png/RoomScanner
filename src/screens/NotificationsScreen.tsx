@@ -299,7 +299,7 @@ export function NotificationsScreen() {
           <ScrollView contentContainerStyle={[s.detailCorps, { paddingBottom: insets.bottom + 40 }]}>
             {/* « Information » n'apprend rien : seuls les autres genres se nomment. */}
             {ouvert.genre !== 'info' && <Puce genre={ouvert.genre} c={c} />}
-            <Text style={[s.detailTitre, ouvert.genre !== 'info' && s.detailTitreSousPuce]}>{ouvert.titre}</Text>
+            <Text accessibilityRole="header" style={[s.detailTitre, ouvert.genre !== 'info' && s.detailTitreSousPuce]}>{ouvert.titre}</Text>
             <Text style={s.detailDate}>{dateLongue(ouvert.date)}</Text>
             {ouvert.texte.split(/\n{2,}/).map((p, i) => (
               <Text key={i} style={s.detailTexte}>

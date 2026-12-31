@@ -1748,6 +1748,7 @@ export function LibraryScreen() {
               maxFontSizeMultiplier={PLAFOND_BARRE}
               value={quete}
               onChangeText={setQuete}
+              accessibilityLabel="Rechercher un plan"
               placeholder="Nom, client, adresse…"
               placeholderTextColor={palette.inkFaint}
               autoCorrect={false}

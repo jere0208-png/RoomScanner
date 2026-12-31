@@ -218,7 +218,7 @@ export function ConfidentialiteScreen() {
         </Text>
         {SECTIONS.map((sec) => (
           <View key={sec.titre} style={s.bloc}>
-            <Text style={s.blocTitre}>{sec.titre}</Text>
+            <Text accessibilityRole="header" style={s.blocTitre}>{sec.titre}</Text>
             <Text style={s.blocTexte}>{sec.texte}</Text>
             {sec.titre === TITRE_PHOTOS && <AccesPhotosLigne s={s} />}
           </View>

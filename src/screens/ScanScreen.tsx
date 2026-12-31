@@ -176,6 +176,24 @@ export function ScanScreen() {
     return () => clearTimeout(t);
   }, [processing]);
   /*
+    CE QUI REMPLACE LES BOUTONS SE DIT. L'attente, la pause et l'échec
+    arrivent à la place de ce que VoiceOver était en train de lire, sans un
+    mot : on restait devant une caméra muette. (La pause imposée par un appel
+    s'annonce déjà, avec sa raison, dans `useRoomScan`.)
+  */
+  const annonceDeLEtat = processing
+    ? assemblageLong
+      ? 'C’est plus long que prévu. Vous pouvez attendre, ou quitter le scan.'
+      : 'Votre plan arrive.'
+    : enPanne
+      ? `${expliquer('releve').titre}. ${wallCount > 0 ? ASSEMBLAGE_RATE : expliquer('releve', error).message}`
+      : paused && !interruption
+        ? 'Scan en pause. Revenez au même endroit et visez un mur déjà scanné.'
+        : null;
+  useEffect(() => {
+    annoncer(annonceDeLEtat);
+  }, [annonceDeLEtat]);
+  /*
     CE QU'ON SCANNE, RAPPELÉ EN ENTRANT — voir `contexteDuScan`. Lu une fois,
     à l'ouverture : l'étage et la pièce ajoutée sont décidés avant l'écran.
     La pastille tient quatre secondes : elle partait au premier mur trouvé,
@@ -186,6 +204,7 @@ export function ScanScreen() {
   const [contexteVisible, setContexteVisible] = useState(true);
   useEffect(() => {
     if (!contexte) return;
+    annoncer(contexte);
     const t = setTimeout(() => setContexteVisible(false), DUREE_CONTEXTE);
     return () => clearTimeout(t);
   }, [contexte]);

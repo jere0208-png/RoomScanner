@@ -782,6 +782,9 @@ export function enSections(actions: SheetAction[]): { titre?: string; actions: S
   return out;
 }
 
+/** L'unité du champ, en toutes lettres : seule à côté de lui, elle se lisait « m ». */
+const UNITES_DITES: Record<string, string> = { m: 'mètres', cm: 'centimètres' };
+
 /** Une valeur à saisir. Le champ prend le focus, et le clavier le pousse. */
 export function PromptSheet({
   data,
@@ -843,6 +846,7 @@ export function PromptSheet({
           {enTete.message ? <Text style={styles.message}>{enTete.message}</Text> : null}
           <View style={styles.champRow}>
             <TextInput
+              accessibilityLabel={vu.unit ? `${vu.title}, en ${UNITES_DITES[vu.unit] ?? vu.unit}` : vu.title}
               style={styles.champ}
               value={texte}
               onChangeText={(t) => {
@@ -857,7 +861,7 @@ export function PromptSheet({
               placeholderTextColor={c.inkFaint}
               {...(vu.maxLength ? { maxLength: vu.maxLength } : {})}
             />
-            {vu.unit ? <Text style={styles.unit}>{vu.unit}</Text> : null}
+            {vu.unit ? <Text accessible={false} style={styles.unit}>{vu.unit}</Text> : null}
             {vu.maxLength && texte.length >= vu.maxLength - 10 ? (
               <Text style={styles.unit} accessibilityLabel={`${texte.length} caractères sur ${vu.maxLength}`}>
                 {`${texte.length}/${vu.maxLength}`}

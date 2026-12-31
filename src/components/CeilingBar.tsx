@@ -297,7 +297,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
                     </View>
                   )}
                   {/* RELIER, à portée de pouce.
@@ -326,7 +326,7 @@ export function CeilingBar({
                     </Presse>
                       {/* Le mot sous la pastille : voir `bandeauMot`. Une
                           icône seule ne se comprend qu'en l'essayant. */}
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
                     </View>
                   )}
                   {onPonter && (
@@ -371,7 +371,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
                         {onPonter.lie ? 'Pontés' : 'Seul'}
                       </Text>
                     </View>
@@ -398,7 +398,7 @@ export function CeilingBar({
                         />
                       </Svg>
                     </Presse>
-                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
+                    <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
                   </View>
                   <View style={styles.bandeauCellule}>
                     <Presse
@@ -412,7 +412,7 @@ export function CeilingBar({
                         <Path d={SOLAIRES.valider} fill="#FFFFFF" fillRule="evenodd" />
                       </Svg>
                     </Presse>
-                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
+                    <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
                   </View>
               </View>
             </CarteDuMenu>

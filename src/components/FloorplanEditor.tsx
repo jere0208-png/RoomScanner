@@ -1108,6 +1108,10 @@ function MotEnVol({ piece, t, ...texte }: { piece: string; t: string } & Omit<Re
   return <SvgText {...texte}>{mot}</SvgText>;
 }
 
+/** Le nom d'une pièce, tel que VoiceOver le dit : entier, même quand le plan l'abrège. */
+export const ditLaPiece = (nom: string, surface: { area: number } | null | undefined) =>
+  [nom || 'Pièce sans nom', surface && `${frM2(surface.area)} mètres carrés`].filter(Boolean).join(', ');
+
 const etendueEcrite = (s: Parameters<typeof etendueDeLaPiece>[0]) => {
   const e = etendueDeLaPiece(s);
   return `${e.width.toFixed(2)} × ${e.depth.toFixed(2)} m`.replace(/\./g, ',');
@@ -4878,6 +4882,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <Rect
                   key={`prise-${f.id}`}
+                  // Sans lui, le meuble a un nom que VoiceOver ne trouve jamais. En lecture, vingt-six meubles sépareraient les pièces des boutons.
+                  accessible={editable}
                   accessibilityLabel={`Meuble ${frCategory(f.category)}`}
                   x={-w / 2}
                   y={-d / 2}
@@ -4897,7 +4903,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, prenable, objects, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, editable, objects, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;
@@ -5781,7 +5787,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               mots={car.textes.map((t) => t.t).join('\n')}
               // Un point d'air autour : le liseré du texte déborde de sa boîte.
               boite={{ x: p.x - wpx / 2 - 2, y: p.y - hpx / 2 - 2, w: wpx + 4, h: hpx + 4 }}>
-              <G>
+              {/* Le dessin est muet pour VoiceOver : la pièce se dit d'un seul nom, et l'appui double la choisit comme le doigt. */}
+              <G accessible accessibilityLabel={ditLaPiece(roomName, part.surface)}>
                 <Rect
                   x={p.x - wpx / 2}
                   y={p.y - hpx / 2}

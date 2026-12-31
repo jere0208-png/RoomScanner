@@ -57,7 +57,7 @@ export function FichePieceSheet({
       onClose={onClose}
       styleFeuille={{ backgroundColor: c.bg }}
       entete={
-        <Text style={s.titre} numberOfLines={1}>
+        <Text accessibilityRole="header" style={s.titre} numberOfLines={1}>
           {nom || 'Pièce sans nom'}
         </Text>
       }>
@@ -224,7 +224,7 @@ function Tuile({ mot, valeur, note, accent }: { mot: string; valeur: string; not
   // Deux lignes suffisent à taille normale ; agrandie, « Estimation, pas un… » perdait l'essentiel.
   const agrandi = useWindowDimensions().fontScale > 1;
   return (
-    <View style={[s.tuile, accent && { borderColor: c.blue, borderWidth: 1.5 }]} accessibilityLabel={`${mot} : ${valeur}`}>
+    <View style={[s.tuile, accent && { borderColor: c.blue, borderWidth: 1.5 }]} accessible accessibilityLabel={`${mot} : ${valeur}, ${note}`}>
       <Text style={s.tuileMot}>{mot}</Text>
       <Text style={s.tuileValeur}>{valeur}</Text>
       <Text style={s.tuileNote} numberOfLines={agrandi ? undefined : 2}>
