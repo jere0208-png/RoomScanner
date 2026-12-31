@@ -14,7 +14,8 @@ import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions } fro
 import { ligneDeSpots, SPOTS_MAXI, SPOTS_MINI } from '../geometry/ligneDeSpots';
 import type { StyleDeLuminaire } from '../geometry/luminaires';
 import { autresPieces, avecLaPose, lirePieceAEclairer, poseDeLaProposition, poseDuLogement, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
-import { proposerEclairage, remettreDAplomb, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
+import { enElectricien, proposerEclairage, remettreDAplomb, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
+import { useModeElec } from '../store/usage';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { bandeFranche, type Bande } from '../ui/bandeFranche';
 import { haptic } from '../ui/haptic';
@@ -120,12 +121,15 @@ export function EclairageSheet({
     if (entiere && id) onPoser(entiere, id);
   };
   /*
-    « REMPLACER LES LAMPES » FAISAIT CROIRE À UN ACHAT — deux lecteurs neufs sur deux, arrêtés au dernier geste. Le bouton
-    dit donc toujours la même chose, et où cela se passe. Les lampes qui s'en vont se comptent au-dessus (une lampe
-    recentrée revient : elle ne s'en va pas).
+    LE DERNIER GESTE NE FAIT PAS PEUR — neuf lecteurs neufs. « Remplacer les lampes » faisait croire à un achat ;
+    « seront remplacées », à une perte ; « mon plan », à un devis. Le bouton dit ce qu'on fait, toujours pareil ; la
+    phrase dit ce qui s'en va, et qu'on peut revenir. (Une lampe recentrée revient : elle ne s'en va pas.)
   */
   const partent = entiere && pose ? entiere.retirer.length - (prise?.deplace ? pose.retirer.length : 0) : 0;
-  const remplace = partent > 1 ? `Vos ${partent} lampes actuelles seront remplacées.` : partent ? 'Votre lampe actuelle sera remplacée.' : null;
+  const neuvesPosees = entiere ? entiere.ceiling.length + entiere.fixtures.filter((f) => f.kind === 'applique').length : 0;
+  const remplace = partent ? `${neuvesPosees > 1 ? 'Elles prennent' : 'Elle prend'} la place de ${partent > 1 ? `vos ${partent} lampes` : 'votre lampe'}. Vous pourrez annuler.` : null;
+  const modeElec = useModeElec();
+  const dire = (mots: string) => (modeElec ? enElectricien(mots) : mots);
 
   /*
     LA PIÈCE S'ALLUME — à l'ouverture, et à chaque carte touchée. Trois lecteurs
@@ -171,7 +175,7 @@ export function EclairageSheet({
     if (b.ecart !== bande.ecart || b.marge !== bande.marge) setBande(b);
   };
 
-  const nomDe = (p: PropositionDEclairage) => (p.id === AU_NOMBRE ? `${nombre} spots en ligne` : p.nom);
+  const nomDe = (p: PropositionDEclairage) => (p.id === AU_NOMBRE ? `${nombre} spots en ligne` : dire(p.nom));
 
   const laCarte = (p: PropositionDEclairage, i: number) => {
     const cette = p.id === prise?.id;
@@ -182,7 +186,7 @@ export function EclairageSheet({
         <Presse
           accessibilityRole="button"
           accessibilityLabel={i === 0 && !compte ? `${nom}, conseillé` : nom}
-          accessibilityHint={p.raison}
+          accessibilityHint={dire(p.raison)}
           accessibilityState={{ selected: cette }}
           onPress={() => choisir(p.id)}>
           <View style={s.dessin}>
@@ -191,7 +195,7 @@ export function EclairageSheet({
           </View>
           {i === 0 && !compte ? <Text style={s.conseil}>Conseillé</Text> : null}
           <Text style={[s.nom, cette && s.nomPris, compte && s.nomCompte]}>{nom}</Text>
-          {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{p.raison}</Text> : null}
+          {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{dire(p.raison)}</Text> : null}
         </Presse>
         {compte ? (
           <View style={s.compteur}>
@@ -287,11 +291,11 @@ export function EclairageSheet({
           <View style={s.pied}>
             {!gros || remplace ? (
               <Text style={s.raison}>
-                {gros ? null : prise.raison}
-                {remplace ? <Text style={s.remplace}>{gros ? remplace : ` ${remplace}`}</Text> : null}
+                {gros ? null : dire(prise.raison)}
+                {remplace ? (gros ? remplace : ` ${remplace}`) : null}
               </Text>
             ) : null}
-            <Bouton label="Mettre dans mon plan" onPress={poser} />
+            <Bouton label="Mettre ces lampes" onPress={poser} />
           </View>
         </>
       )}
@@ -339,7 +343,6 @@ const getStyles = themedStyles((c: Palette) =>
     filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
     pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
     raisonDeCarte: { paddingHorizontal: 10, marginTop: 4 },
-    remplace: { color: c.ink, fontWeight: '700' },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );

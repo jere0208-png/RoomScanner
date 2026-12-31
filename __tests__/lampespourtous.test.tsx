@@ -81,7 +81,7 @@ const poserDansLeBureau = () => {
   attendre();
   expect(decor().props.visible).toBe(false);
   expect(idees().props.roomId).toBe(bureau());
-  toucher(idees(), /^Mettre dans mon plan$/);
+  toucher(idees(), /^Mettre ces lampes$/);
   attendre();
 };
 const electricite = () => ({ fixtures: st().fixtures, ceiling: st().ceiling });
@@ -99,7 +99,22 @@ describe('la tuile « Lampes »', () => {
     const avant = electricite();
     poserDansLeBureau();
     expect(electricite()).not.toEqual(avant);
+    // « Vous pourrez annuler » : le mot est écrit, pas seulement une flèche.
+    expect(mots(decor())).toMatch(/\bAnnuler\b/);
     toucher(decor(), /^Annuler/);
+    expect(electricite()).toEqual(avant);
+  });
+
+  it('ouverte d’ailleurs que « Décorer » : le message qui suit la pose porte « Annuler », et il rend tout', () => {
+    const avant = electricite();
+    monter();
+    act(() => useAstuce.setState({ courante: null, file: [] }));
+    const r = lirePieceAEclairer({ ...(idees().props.plan as object) } as never, bureau())!;
+    act(() => idees().props.onPoser(poseDeLaProposition(idees().props.plan, bureau(), proposerEclairage(r)[0]), bureau()));
+    expect(electricite()).not.toEqual(avant);
+    const mot = useAstuce.getState().courante!;
+    expect([mot.texte, mot.action?.label]).toEqual(['Éclairage posé.', 'Annuler']);
+    act(() => mot.action!.faire());
     expect(electricite()).toEqual(avant);
   });
 
@@ -235,7 +250,7 @@ describe('les lampes d’un particulier ne font pas de lui un électricien', () 
     toucher(decor(), 'Chambre');
     toucher(decor(), 'Lampes');
     attendre();
-    toucher(idees(), /^Mettre dans mon plan$/);
+    toucher(idees(), /^Mettre ces lampes$/);
     attendre();
     expect(st().ceiling.length + st().fixtures.length).toBeGreaterThan(1);
     expect(estEquipe(st())).toBe(false);
