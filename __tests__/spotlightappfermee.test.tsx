@@ -55,6 +55,9 @@ it.each([
   let t!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     t = TestRenderer.create(<App />);
+  });
+  // À part : l'app ne démarre (ses effets) qu'à la sortie du premier `act`.
+  await act(async () => {
     await jest.advanceTimersByTimeAsync(400);
   });
   expect(st().screen).toBe(ecran);
