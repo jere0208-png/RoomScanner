@@ -17,7 +17,7 @@
  *     appellent — posables d'un appui, derrière l'appareil.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { CircuitConseille, FicheDeLaPiece } from '../../geometry/fichePiece';
 import { HAUTEUR_HABITABLE } from '../../geometry/fichePiece';
@@ -27,6 +27,7 @@ import { haptic } from '../../ui/haptic';
 import { useModeElec } from '../../store/usage';
 import { SheetShell } from '../../components/Sheet';
 import { titreDeFenetre } from '../../components/EnTeteFenetre';
+import { Presse } from '../../components/Presse';
 
 const fr = (v: number, d = 2) => v.toFixed(d).replace('.', ',');
 const CHECK = 'M9.5 16.2 5.8 12.5l-1.4 1.4 5.1 5.1 10.6-10.6-1.4-1.4z';
@@ -182,7 +183,7 @@ export function FichePieceSheet({
                         <Text style={s.etatTexte}>Posée</Text>
                       </View>
                     ) : k.pose ? (
-                      <TouchableOpacity
+                      <Presse
                         accessibilityLabel={`Poser : ${k.quoi} — ${k.appareil}`}
                         style={s.poser}
                         onPress={() => {
@@ -190,14 +191,14 @@ export function FichePieceSheet({
                           haptic('accroche');
                         }}>
                         <Text style={s.poserTexte}>Poser</Text>
-                      </TouchableOpacity>
+                      </Presse>
                     ) : (
                       <Text style={s.note}>{k.tropPresDeLEau ? 'Trop près de l’eau' : 'Pas de mur derrière'}</Text>
                     )}
                   </View>
                 ))}
                 {aPoser.length > 1 && (
-                  <TouchableOpacity
+                  <Presse
                     accessibilityLabel="Poser tous les circuits"
                     style={s.toutPoser}
                     onPress={() => {
@@ -205,7 +206,7 @@ export function FichePieceSheet({
                       haptic('succes');
                     }}>
                     <Text style={s.toutPoserTexte}>Tout poser ({aPoser.length})</Text>
-                  </TouchableOpacity>
+                  </Presse>
                 )}
               </View>
             </>

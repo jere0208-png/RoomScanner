@@ -350,8 +350,10 @@ const FIXTURES_EXEMPLE: Fixture[] = [
   appareil('plan-droite', 'prise3', 2.91, 0, 'sud', 1.1),
   // Le coin repas : une double au mur, entre les chaises.
   appareil('prises-repas', 'prise2', 0, 2.1, 'est', 0.25),
-  // Le bout du canapé : la box internet et la lampe.
-  appareil('box-canape', 'rjPrise2', 5, 0.38, 'ouest', 0.25),
+  // Le bout du canapé : la box internet et le téléviseur sur deux RJ45 côte à
+  // côte, et la lampe.
+  appareil('box-canape', 'rj2', 5, 0.3, 'ouest', 0.25),
+  appareil('prises-canape', 'prise2', 5, 0.46, 'ouest', 0.25),
   // Entre la porte-fenêtre et l'angle : le lampadaire, le balcon.
   appareil('prise-fenetre', 'prise', 4.72, 0, 'sud', 0.25),
   // Le mur du passage : une prise dans l'angle, et en entrant, la commande

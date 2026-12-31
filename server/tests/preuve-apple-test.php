@@ -135,6 +135,10 @@ attendre('un produit étranger est refusé', $verifier(jws(['productId' => 'autr
 attendre('un abonnement expiré est refusé', $verifier(jws(['expiresDate' => $maintenant - 1] + $charge, $chaine, $cleF)) === null);
 attendre('un abonnement remboursé est refusé', $verifier(jws(['revocationDate' => $maintenant - 5] + $charge, $chaine, $cleF)) === null);
 
+$rendu = lirePreuveApple(jws(['revocationDate' => $maintenant - 5] + $charge, $chaine, $cleF), $maintenant, $empreinte, $bundle);
+attendre('… mais la lecture le dit remboursé', is_array($rendu) && $rendu['remboursee'] === true && $rendu['transaction'] === '2000000000000001');
+attendre('… et un bon n’est pas remboursé', $r['remboursee'] === false);
+
 attendre('une racine inconnue est refusée', $verifier(jws($charge, [$feuilleX, $interX, $autre], $cleXF)) === null);
 attendre('la racine Apple par défaut refuse la racine de test', verifierPreuveApple($bon, $maintenant, null, $bundle) === null);
 attendre('une chaîne recousue (intermédiaire étranger) est refusée', $verifier(jws($charge, [$feuilleX, $inter, $racine], $cleXF)) === null);

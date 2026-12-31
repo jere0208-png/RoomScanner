@@ -39,7 +39,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import Svg, { Path } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { light } from '../src/theme';
@@ -187,7 +188,7 @@ const traces = (t: TestRenderer.ReactTestRenderer) =>
  */
 const pastillesAction = (t: TestRenderer.ReactTestRenderer) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .filter((n) => n.findAllByType(Path).length > 0)
     .filter((n) => n.findAllByType(Text).length === 0)
     .map((n) => ({ n, st: plat(n.props.style) }))
@@ -211,7 +212,7 @@ const silhouettes = (t: TestRenderer.ReactTestRenderer) =>
 /** Le trace porte par le bouton dont l'etiquette parlee commence ainsi. */
 const traceDe = (t: TestRenderer.ReactTestRenderer, debut: string) => {
   const b = t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((n) => String(n.props.accessibilityLabel ?? '').startsWith(debut));
   if (!b) return null;
   const p = b.findAllByType(Path);
@@ -301,7 +302,7 @@ describe('une seule taille', () => {
   it('le pave directionnel suit la meme regle que le reste', () => {
     const t = monter(COQUILLES[2][1]());
     const touches = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) =>
         /^Déplacer vers/.test(String(n.props.accessibilityLabel ?? '')),
       );

@@ -4,7 +4,6 @@ import {
   AppState,
   StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -27,6 +26,7 @@ import { alerte } from '../ui/alerte';
 import { alerteEnergie, type EtatEnergie } from '../ui/energie';
 import { phraseInterruption } from '../ui/interruption';
 import { nomDuNiveau } from '../geometry/floorplan';
+import { Presse } from '../components/Presse';
 
 /**
  * L'ASSEMBLAGE QUI NE FINIT PAS — au-delà, l'écran d'attente offre une
@@ -426,7 +426,7 @@ export function ScanScreen() {
       {/* RoomPlan affiche déjà ses propres instructions : pas de doublon. */}
       <View style={[styles.topHud, { top: haut }]} pointerEvents="none">
         <View style={styles.statsPill}>
-          {/* Chaque trouvaille saute, monte en « +1 » et vibre : voir `CompteurVivant`. */}
+          {/* Chaque trouvaille saute et vibre : voir `CompteurVivant`. */}
           {stats.map(([label, n, ouverture], i) => (
             <CompteurVivant
               key={i}
@@ -438,7 +438,6 @@ export function ScanScreen() {
               style={[styles.stat, i > 0 && styles.statBorder]}
               styleValeur={styles.statValue}
               styleLibelle={styles.statLabel}
-              teinte={c.sky}
             />
           ))}
         </View>
@@ -517,7 +516,7 @@ export function ScanScreen() {
           redire en bas faisait deux fois chaque bouton. */}
       {!enPanne && !paused && (
         <View style={[styles.bottomHud, { bottom: bas }]} pointerEvents="box-none">
-          <TouchableOpacity
+          <Presse
             style={styles.pauseButton}
             accessibilityLabel="Mettre en pause"
             onPress={pause}>
@@ -526,16 +525,16 @@ export function ScanScreen() {
               <Path d="M8.5 5 v14" stroke="#F4F6FA" strokeWidth={4} strokeLinecap="round" />
               <Path d="M15.5 5 v14" stroke="#F4F6FA" strokeWidth={4} strokeLinecap="round" />
             </Svg>
-          </TouchableOpacity>
+          </Presse>
           {/* Pendant l'assemblage, « Terminer » s'efface et ne répond plus. */}
-          <TouchableOpacity
+          <Presse
             style={[styles.stopButton, processing && styles.cacheEnAssemblage]}
             accessibilityLabel="Terminer"
             accessibilityState={{ disabled: processing }}
             disabled={processing}
             onPress={terminer}>
             <Text style={styles.stopText}>Terminer</Text>
-          </TouchableOpacity>
+          </Presse>
         </View>
       )}
 
@@ -554,20 +553,20 @@ export function ScanScreen() {
               ? phraseInterruption(interruption)
               : 'Revenez au même endroit et visez un mur déjà scanné.'}
           </Text>
-          <TouchableOpacity
+          <Presse
             style={styles.repriseBouton}
             accessibilityRole="button"
             accessibilityLabel="Reprendre"
             onPress={resume}>
             <Text style={styles.repriseTexte}>Reprendre</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </Presse>
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Terminer le scan"
             hitSlop={10}
             onPress={terminer}>
             <Text style={styles.pauseLien}>Terminer</Text>
-          </TouchableOpacity>
+          </Presse>
         </View>
       )}
 
@@ -599,28 +598,28 @@ export function ScanScreen() {
           {/* Des murs ont été vus : le geste de scanner est bon, on propose de le refaire. */}
           {wallCount > 0 ? (
             <View style={styles.panneBoutons}>
-              <TouchableOpacity
+              <Presse
                 style={[styles.panneBouton, styles.panneBoutonDiscret]}
                 accessibilityRole="button"
                 accessibilityLabel="Quitter le scan"
                 onPress={cancel}>
                 <Text style={[styles.panneBoutonTexte, styles.panneBoutonTexteDiscret]}>Quitter</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Presse>
+              <Presse
                 style={styles.panneBouton}
                 accessibilityRole="button"
                 accessibilityLabel="Recommencer"
                 onPress={relancer}>
                 <Text style={styles.panneBoutonTexte}>Recommencer</Text>
-              </TouchableOpacity>
+              </Presse>
             </View>
           ) : (
-            <TouchableOpacity
+            <Presse
               style={styles.panneBouton}
               accessibilityLabel="Quitter le scan"
               onPress={cancel}>
               <Text style={styles.panneBoutonTexte}>Quitter le scan</Text>
-            </TouchableOpacity>
+            </Presse>
           )}
         </View>
       )}
@@ -636,13 +635,13 @@ export function ScanScreen() {
                 C’est plus long que prévu. Vous pouvez encore attendre, ou
                 quitter le scan.
               </Text>
-              <TouchableOpacity
+              <Presse
                 style={styles.panneBouton}
                 accessibilityRole="button"
                 accessibilityLabel="Quitter le scan"
                 onPress={cancel}>
                 <Text style={styles.panneBoutonTexte}>Quitter le scan</Text>
-              </TouchableOpacity>
+              </Presse>
             </>
           )}
         </View>

@@ -4,12 +4,13 @@
  * faire ; dès la première lettre, elle ne garde que ce qui répond.
  */
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themedStyles, useTheme, type Palette } from '../theme';
 import type { SavedScan } from '../store/scanStore';
 import { correspond, plansTrouves } from '../ui/recherche';
 import { IconeAccueil, type CleIcone } from './IconeAccueil';
+import { Presse } from './Presse';
 
 export interface Fonction {
   cle: string;
@@ -62,9 +63,9 @@ export function RechercheAccueil({
             returnKeyType="search"
           />
         </View>
-        <Pressable accessibilityRole="button" hitSlop={10} style={s.annuler} onPress={onClose}>
+        <Presse accessibilityRole="button" hitSlop={10} style={s.annuler} onPress={onClose}>
           <Text style={s.annulerMot}>Annuler</Text>
-        </Pressable>
+        </Presse>
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -100,10 +101,10 @@ function Ligne({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={detail ? `${titre}, ${detail}` : titre}
-      style={({ pressed }) => [s.ligne, pressed && s.lignePressee]}
+      style={s.ligne}
       onPress={onPress}>
       <View style={s.rond}>
         <IconeAccueil quoi={icone} couleur={c.ink} taille={20} />
@@ -112,7 +113,7 @@ function Ligne({
         <Text style={s.nom} numberOfLines={1}>{titre}</Text>
         {!!detail && <Text style={s.detail} numberOfLines={1}>{detail}</Text>}
       </View>
-    </Pressable>
+    </Presse>
   );
 }
 
@@ -135,7 +136,6 @@ const getStyles = themedStyles((c: Palette) =>
     annulerMot: { color: c.blue, fontSize: 16, fontWeight: '500' },
     titre: { color: c.inkSoft, fontSize: 13, fontWeight: '600', marginTop: 18, marginBottom: 4, paddingHorizontal: 20 },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingHorizontal: 20 },
-    lignePressee: { backgroundColor: c.surfaceSunken },
     rond: {
       width: 40,
       height: 40,

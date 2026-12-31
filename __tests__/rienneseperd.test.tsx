@@ -12,7 +12,7 @@
  *   — un scan neuf lancé de l'accueil héritait des notes, des cotes, du
  *     tableau, du devis et de l'étage du chantier d'avant ;
  *   — « Dessiner », « Voir un exemple » jetaient le
- *     relevé interrompu sans rien demander ;
+ *     relevé interrompu (il se range maintenant : voir `planencoursrange`) ;
  *   — le brouillon s'effaçait AVANT que le plan soit sur le disque, et un
  *     disque plein laissait croire que tout était enregistré.
  */
@@ -185,23 +185,17 @@ describe('le relevé interrompu, à l’accueil', () => {
     // « Décorer », lui, décore le plan en cours : voir `accueil.test.tsx`.
     ['Dessiner un plan sans scanner', 'result'],
   ] as const) {
-    it(`« ${tuile} » demande avant de le remplacer`, () => {
+    it(`« ${tuile} » le range avant de partir, sans rien demander`, async () => {
       useScanStore.setState({ screen: 'home', supported: true, brouillon: brouillon as never });
       let t!: TestRenderer.ReactTestRenderer;
       act(() => {
         t = TestRenderer.create(<HomeScreen />);
       });
       act(() => bouton(t, tuile).props.onPress());
-      // Rien n'a bougé : une question est posée.
-      expect(st().screen).toBe('home');
-      expect(st().brouillon).toBeTruthy();
-      const q = useAlerte.getState().courante!;
-      expect(q.titre).toMatch(/plan en cours/i);
-      expect(q.actions!.map((a) => a.label)).toContain('Reprendre');
-      // On confirme : le geste a lieu.
-      const go = q.actions!.find((a) => a.danger)!;
-      act(() => go.onPress!());
+      await laisserEcrire();
+      expect(useAlerte.getState().courante).toBeNull();
       expect(st().screen).toBe(apres);
+      expect(st().saves.map((s) => s.name)).toEqual(['Visite']);
       act(() => t.unmount());
     });
   }

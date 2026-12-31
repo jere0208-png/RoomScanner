@@ -14,7 +14,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ExportSheet, HAUTEUR_CARTE } from '../src/screens/result/ExportSheet';
 import { ETIQUETTES, PLAN_EXEMPLE, PetiteFeuille, cadrerLePlan, fondDeCarte } from '../src/components/PetiteFeuille';
@@ -70,7 +71,7 @@ describe('les sorties offertes', () => {
   */
   const tuiles = (t: TestRenderer.ReactTestRenderer) =>
     t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel !== 'Fermer');
 
   it('range les sorties en liste, une par ligne, dans une vue qui defile', () => {
@@ -241,7 +242,7 @@ describe('pour le particulier', () => {
     expect(titres()).toContain('Plan PDF');
     expect(titres()).toContain('Image du plan');
     expect(titres()).not.toContain('Plan DXF');
-    const autres = t.root.findAllByType(TouchableOpacity).find((n) => n.props.accessibilityLabel === 'Autres formats')!;
+    const autres = t.root.findAllByType(Presse).find((n) => n.props.accessibilityLabel === 'Autres formats')!;
     act(() => autres.props.onPress());
     expect(titres()).toContain('Plan DXF');
     act(() => t.unmount());

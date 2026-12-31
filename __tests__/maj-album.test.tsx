@@ -116,7 +116,7 @@ describe('le natif demande l’accès qui permet l’album', () => {
     expect(coffre).toBeGreaterThan(ecrit);
     // Et la prise rend l'état de l'accès, sur le fil principal.
     expect(delegue).toMatch(
-      /self\.archiver\(fait\.donnees\) \{ id, statut in\s*let acces = Self\.mot\(statut\)\s*DispatchQueue\.main\.async \{\s*self\.finish\(fait\.chemin, asset: id, acces: acces\)/,
+      /self\.archiver\(fait\.donnees\) \{ id, statut in\s*let acces = Self\.mot\(statut\)\s*DispatchQueue\.main\.async \{[^}]*\}\s*self\.finish\(chemin, asset: id, acces: acces\)/,
     );
   });
 

@@ -9,22 +9,26 @@
  *              Envoie un code à six chiffres à l'adresse : c'est la preuve
  *              qu'on la possède.
  *   connecter  {identifiant, prenom?, email?, appareil, + SA PREUVE}
- *              → {ok, jeton, pro, plans} ou {ok:false, raison}
+ *              → {ok, jeton, pro, echeance, plans} ou {ok:false, raison}
  *              La preuve dépend de la méthode : `code` pour l'e-mail,
  *              `sig` pour Google (posée par auth-google.php), `jetonApple`
  *              pour Apple (le jeton d'identité signé par Apple).
- *   etat       {identifiant, jeton}          → {ok, pro, plans}
+ *   etat       {identifiant, jeton}          → {ok, pro, echeance, plans}
  *   plan       {identifiant, jeton}          → {ok, plans}   (n += 1)
  *   code       {identifiant, jeton, code}    → {ok, pro}
 
  *
  *   supprimer  {identifiant, jeton}          → {ok}  le compte ET ses plans
+ *   deposer    {identifiant, jeton, scan, nom, maj, contenu, depart?, preuve?}
+ *              → {ok, ecrit, maj}  `ecrit` : le contenu envoyé est bien celui
+ *              gardé ; `maj` : la version en ligne.
+ *              `depart` : la version en ligne dont on part (0 : aucune). Si
+ *              ce n'est plus elle : {ok:false, ecrit:false, maj, raison}.
+ *              `preuve` : l'abonnement signé par Apple (preuve-apple.php).
+ *              Valable, il s'inscrit au compte ; sinon, le dépôt se fait
+ *              quand même. Nécessite migration-abonnement.sql pour s'inscrire.
  *   retirer    {identifiant, jeton, scan}    → {ok}  un plan déposé
- *   lire_plan  {identifiant, jeton, image, media, textes, preuve?}
- *              → {ok, lecture, essai}  un plan papier lu par Claude
- *              (voir lecture-plan.php) — une lecture d'essai, puis le Pro.
- *              `preuve` : la transaction d'abonnement signée par Apple,
- *              vérifiée ici (voir preuve-apple.php).
+ *   lire_plan  → {ok:false, raison}  retiré : une phrase, aucun appel payant
  *
  * Le jeton est un HMAC de l'identifiant : sans état côté serveur, il prouve
  * que l'appelant est bien passé par `connecter`.
@@ -41,8 +45,18 @@
   part désormais au journal du serveur, et l'app reçoit une phrase.
 */
 @ini_set('display_errors', '0');
+
+/**
+ * CE QUI S'ÉCRIT AU JOURNAL. Une phrase de MySQL cite la valeur refusée
+ * (l'e-mail d'un client) ou l'utilisateur de la base : on n'en garde que le
+ * numéro, qui suffit à chercher.
+ */
+function erreurPourLeJournal(Throwable $e): string {
+  $quoi = $e instanceof \mysqli_sql_exception ? 'MySQL ' . $e->getCode() : $e->getMessage();
+  return $quoi . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')';
+}
 set_exception_handler(function (Throwable $e): void {
-  error_log('EchoPlan api.php : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+  error_log('EchoPlan api.php : ' . erreurPourLeJournal($e));
   if (!headers_sent()) {
     http_response_code(500);
     header('Content-Type: application/json; charset=utf-8');
@@ -239,11 +253,13 @@ $action = $corps['action'] ?? '';
 function base(): mysqli {
   static $db = null;
   if ($db === null) {
-    // PHP 8.1 et suivants : un échec lève une exception, PHP 7 rend false.
+    // Un échec lève une exception, comme d'office depuis PHP 8.1 : avant, une
+    // écriture refusée passait sans bruit.
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     try {
       $db = mysqli_connect(DB_HOTE, DB_UTILISATEUR, DB_MOT_DE_PASSE, DB_BASE);
     } catch (Throwable $e) {
-      error_log('EchoPlan api.php : base injoignable (' . $e->getMessage() . ')');
+      error_log('EchoPlan api.php : base injoignable, ' . erreurPourLeJournal($e));
       $db = false;
     }
     if (!$db) {
@@ -342,6 +358,10 @@ function prepareTolerant(mysqli $db, string $sql) {
  * Le compte, s'il existe — avec l'échéance de son abonnement quand la base
  * la connaît (`pro_echeance`, voir migration-abonnement.sql ; sans elle,
  * `null` : on ne sait pas, on ne retire rien).
+ *
+ * UN ABONNEMENT ÉCHU RETOMBE, ICI : `connecter` lisait le compte sans passer
+ * par ce contrôle, et rendait le Pro d'un abonnement fini. Un renouvellement
+ * le rendra, au prochain dépôt qui en apporte la preuve.
  */
 function compteDe(mysqli $db, string $identifiant): ?array {
   $req = prepareTolerant($db, 'SELECT id, email, pro, plans, pro_echeance FROM comptes WHERE identifiant = ?');
@@ -352,37 +372,114 @@ function compteDe(mysqli $db, string $identifiant): ?array {
   mysqli_stmt_execute($req);
   $res = mysqli_stmt_get_result($req);
   $ligne = mysqli_fetch_assoc($res);
-  return $ligne ?: null;
+  if (!$ligne) {
+    return null;
+  }
+  $maintenant = (int) floor(microtime(true) * 1000);
+  if ($ligne['pro'] === 'abonnement' && $ligne['pro_echeance'] !== null && (int) $ligne['pro_echeance'] <= $maintenant) {
+    // L'échéance se recompare DANS l'écriture : un renouvellement a pu
+    // s'inscrire depuis la lecture, et ce serait lui qu'on effacerait.
+    $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ? AND pro = 'abonnement' AND pro_echeance <= ?");
+    mysqli_stmt_bind_param($req, 'ii', $ligne['id'], $maintenant);
+    mysqli_stmt_execute($req);
+    if (mysqli_stmt_affected_rows($req) === 0) {
+      return compteDe($db, $identifiant);
+    }
+    $ligne['pro'] = '';
+  }
+  return $ligne;
+}
+
+/** La fin (ms) de l'abonnement que la base connaît, pour que l'app s'arrête à temps ; `null` sinon. */
+function echeanceDe(array $compte): ?int {
+  return $compte['pro'] === 'abonnement' && $compte['pro_echeance'] !== null ? (int) $compte['pro_echeance'] : null;
 }
 
 /**
- * INSCRIRE L'ABONNEMENT QU'APPLE A SIGNÉ — `comptes.pro = 'abonnement'`, et
- * son échéance si la base a la colonne. Rend `false` si la transaction est
- * déjà attachée à UN AUTRE compte : une preuve recopiée ne fait pas autant
- * d'abonnés qu'on veut (une transaction, un compte ; supprimer le compte la
- * libère). Un ancien code (`pro = 'code'`) n'est jamais écrasé.
+ * INSCRIRE L'ABONNEMENT QU'APPLE A SIGNÉ — `comptes.pro = 'abonnement'` et
+ * son échéance. Un ancien code (`pro = 'code'`) n'est jamais écrasé.
+ *
+ * UNE TRANSACTION, UN SEUL COMPTE : LE DERNIER. Un abonné qui passe de son
+ * compte e-mail à son compte Apple garde son abonnement, et l'ancien compte
+ * le perd dans le même geste. Une preuve recopiée ne fait donc jamais deux
+ * abonnés à la fois.
+ *
+ * UNE VIEILLE PREUVE NE RACCOURCIT RIEN : un téléphone peut renvoyer celle
+ * d'avant le renouvellement. Pour une même transaction d'origine, la fin la
+ * plus lointaine l'emporte.
+ *
+ * UN REMBOURSEMENT, SI : il arrête la période qu'il vise, pas une plus
+ * récente. L'échéance et la transaction restent alors inscrites, sans le Pro :
+ * c'est à elles qu'on reconnaît la preuve d'avant le remboursement.
+ *
+ * Sans les colonnes de migration-abonnement.sql, on n'inscrit RIEN : sans
+ * échéance connue, ce Pro ne s'arrêterait jamais.
  */
 function inscrireAbonnement(mysqli $db, array $compte, array $preuve): bool {
-  if ($preuve['transaction'] !== '') {
-    $req = prepareTolerant($db, 'SELECT id FROM comptes WHERE apple_transaction = ? AND id <> ?');
+  if ($preuve['transaction'] === '') {
+    return false;
+  }
+  if ($preuve['remboursee']) {
+    $req = prepareTolerant($db, "UPDATE comptes SET pro = '', pro_echeance = ? WHERE apple_transaction = ? AND pro = 'abonnement' AND pro_echeance <= ?");
     if ($req) {
-      mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $compte['id']);
+      mysqli_stmt_bind_param($req, 'isi', $preuve['expiration'], $preuve['transaction'], $preuve['expiration']);
       mysqli_stmt_execute($req);
-      if (mysqli_fetch_assoc(mysqli_stmt_get_result($req))) {
-        return false;
-      }
     }
+    return false;
   }
+  // Ce que la base sait déjà de cet abonnement, sur quelque compte qu'il soit.
+  $req = prepareTolerant($db, 'SELECT pro, pro_echeance FROM comptes WHERE apple_transaction = ? AND pro_echeance >= ? ORDER BY pro_echeance DESC LIMIT 1');
+  if (!$req) {
+    return false;
+  }
+  mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $preuve['expiration']);
+  mysqli_stmt_execute($req);
+  $connu = mysqli_fetch_assoc(mysqli_stmt_get_result($req));
+  if ($connu && $connu['pro'] === '') {
+    return false;
+  }
+  $fin = $connu ? (int) $connu['pro_echeance'] : $preuve['expiration'];
+  $req = prepareTolerant($db, "UPDATE comptes SET pro = CASE WHEN pro = 'abonnement' THEN '' ELSE pro END, pro_echeance = NULL, apple_transaction = NULL "
+    . 'WHERE apple_transaction = ? AND id <> ?');
+  if (!$req) {
+    return false;
+  }
+  mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $compte['id']);
+  mysqli_stmt_execute($req);
   $pro = $compte['pro'] === 'code' ? 'code' : 'abonnement';
-  $req = prepareTolerant($db, 'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? WHERE id = ?');
-  if ($req) {
-    mysqli_stmt_bind_param($req, 'sisi', $pro, $preuve['expiration'], $preuve['transaction'], $compte['id']);
-  } else {
-    $req = mysqli_prepare($db, 'UPDATE comptes SET pro = ? WHERE id = ?');
-    mysqli_stmt_bind_param($req, 'si', $pro, $compte['id']);
-  }
+  // Et la comparaison se refait dans l'écriture, pour deux dépôts au même instant.
+  $req = mysqli_prepare(
+    $db,
+    'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? '
+      . 'WHERE id = ? AND (apple_transaction IS NULL OR apple_transaction <> ? OR pro_echeance IS NULL OR pro_echeance < ?)',
+  );
+  mysqli_stmt_bind_param($req, 'sisisi', $pro, $fin, $preuve['transaction'], $compte['id'], $preuve['transaction'], $fin);
   mysqli_stmt_execute($req);
   return true;
+}
+
+/**
+ * LA PREUVE JOINTE À UN DÉPÔT — inscrite si elle tient, ignorée sinon. Elle ne
+ * REFUSE jamais rien : absente, fausse, configuration vide (`APPLE_BUNDLE_ID`)
+ * ou base pas migrée, le plan est déjà gardé et le reste.
+ *
+ * ET RIEN NE S'EN JOURNALISE, pas même l'erreur : la preuve est le reçu d'un
+ * client, et un message de MySQL peut citer la valeur qu'il refuse.
+ */
+function noterLAbonnement(mysqli $db, array $compte, $jws): void {
+  if (!is_string($jws) || $jws === '') {
+    return;
+  }
+  try {
+    $preuve = lirePreuveApple($jws, (int) floor(microtime(true) * 1000));
+    // Un achat de test (Sandbox, Xcode) est signé comme un vrai, et gratuit.
+    $deTest = defined('ABONNEMENTS_DE_TEST') && ABONNEMENTS_DE_TEST === true;
+    if ($preuve !== null && ($deTest || $preuve['environnement'] === 'Production')) {
+      inscrireAbonnement($db, $compte, $preuve);
+    }
+  } catch (Throwable $e) {
+    // Le plan est déposé : c'est ce qu'on nous demandait.
+  }
 }
 
 /** base64url → octets. */
@@ -531,6 +628,10 @@ function preuveRefusee(mysqli $db, string $identifiant, array $corps, ?array &$c
     return null;
   }
   if (strncmp($identifiant, 'google:', 7) === 0) {
+    // Un identifiant Google n'est fait que de chiffres : le reste ne vient pas de lui.
+    if (!identiteGoogle($identifiant)) {
+      return 'Connexion Google non vérifiée : recommencez.';
+    }
     // La signature que auth-google.php a posée sur l'identité reçue de Google.
     $attendue = hash_hmac(
       'sha256',
@@ -603,6 +704,7 @@ if ($action === 'connecter') {
     'ok' => true,
     'jeton' => jeton($identifiant),
     'pro' => $compte['pro'],
+    'echeance' => echeanceDe($compte),
     'plans' => max((int) $compte['plans'], $duTelephone),
     'codes' => codesInternesOuverts(),
     // L'app garde ce drapeau pour montrer, au seul administrateur, le réglage
@@ -621,22 +723,8 @@ if (!$compte) {
   sortir(['ok' => false, 'raison' => 'Compte inconnu.']);
 }
 
-/*
-  UN ABONNEMENT ÉCHU RETOMBE. L'échéance inscrite avec la preuve d'Apple
-  passée, le Pro par abonnement s'en va : un renouvellement le rendra, à la
-  prochaine preuve que l'app enverra. Sans échéance connue (base pas
-  migrée), on ne retire rien.
-*/
-if ($compte['pro'] === 'abonnement' && $compte['pro_echeance'] !== null
-  && (int) $compte['pro_echeance'] <= (int) floor(microtime(true) * 1000)) {
-  $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ?");
-  mysqli_stmt_bind_param($req, 'i', $compte['id']);
-  mysqli_stmt_execute($req);
-  $compte['pro'] = '';
-}
-
 if ($action === 'etat') {
-  sortir(['ok' => true, 'pro' => $compte['pro'], 'plans' => (int) $compte['plans'], 'codes' => codesInternesOuverts(), 'admin' => estAdmin($compte, $identifiant)]);
+  sortir(['ok' => true, 'pro' => $compte['pro'], 'echeance' => echeanceDe($compte), 'plans' => (int) $compte['plans'], 'codes' => codesInternesOuverts(), 'admin' => estAdmin($compte, $identifiant)]);
 }
 
 if ($action === 'plan') {
@@ -722,24 +810,70 @@ if ($action === 'deposer') {
     sortir(['ok' => false, 'raison' => 'Trop de plans gardés sur ce compte.']);
   }
   /*
-    UNE VERSION PLUS ANCIENNE N'ÉCRASE PAS LA PLUS RÉCENTE — revue
-    « données » : un téléphone resté sur une vieille copie, ou une requête
-    abandonnée qui arrive en retard, remplaçait le plan du serveur. Le
-    contenu et le nom ne changent que si `maj` n'est pas plus vieux ; `maj`
-    se met à jour EN DERNIER (MySQL évalue les affectations dans l'ordre :
-    les IF lisent encore l'ancien).
+    DEUX TÉLÉPHONES QUI SE CROISENT. L'app compare la version en ligne avant
+    d'envoyer, mais l'autre téléphone peut déposer entre sa lecture et son
+    envoi. `depart` est la version qu'elle vient de lire (0 : aucune). Si ce
+    n'est plus celle d'ici, on n'écrit pas : l'app gardera les deux.
+
+    La comparaison est DANS l'écriture (`maj = ?`, `maj = maj`) : relire puis
+    écrire laisserait le même trou, en plus petit. `maj = maj` ne touche à rien
+    et compte zéro ligne ; `INSERT IGNORE` taisait aussi les vraies erreurs.
+    Sans `depart`, une ancienne app est servie comme avant.
   */
-  $req = mysqli_prepare(
-    $db,
-    'INSERT INTO plans (identifiant, scan, nom, contenu, maj)
-     VALUES (?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE nom = IF(VALUES(maj) >= maj, VALUES(nom), nom),
-       contenu = IF(VALUES(maj) >= maj, VALUES(contenu), contenu),
-       maj = GREATEST(maj, VALUES(maj))',
-  );
-  mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
-  mysqli_stmt_execute($req);
-  sortir(['ok' => true]);
+  $depart = is_int($corps['depart'] ?? null) ? $corps['depart'] : null;
+  if ($depart !== null) {
+    $req = mysqli_prepare(
+      $db,
+      'UPDATE plans SET nom = ?, contenu = ?, maj = ? WHERE identifiant = ? AND scan = ? AND maj = ? AND maj <= ?',
+    );
+    mysqli_stmt_bind_param($req, 'ssissii', $nom, $contenu, $maj, $identifiant, $scan, $depart, $maj);
+    mysqli_stmt_execute($req);
+    if ($depart === 0 && mysqli_stmt_affected_rows($req) < 1) {
+      $req = mysqli_prepare($db, 'INSERT INTO plans (identifiant, scan, nom, contenu, maj) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE maj = maj');
+      mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
+      mysqli_stmt_execute($req);
+    }
+  } else {
+    /*
+      UNE VERSION PLUS ANCIENNE N'ÉCRASE PAS LA PLUS RÉCENTE — revue
+      « données » : un téléphone resté sur une vieille copie, ou une requête
+      abandonnée qui arrive en retard, remplaçait le plan du serveur. Le
+      contenu et le nom ne changent que si `maj` n'est pas plus vieux ; `maj`
+      se met à jour EN DERNIER (MySQL évalue les affectations dans l'ordre :
+      les IF lisent encore l'ancien).
+    */
+    $req = mysqli_prepare(
+      $db,
+      'INSERT INTO plans (identifiant, scan, nom, contenu, maj)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE nom = IF(VALUES(maj) >= maj, VALUES(nom), nom),
+         contenu = IF(VALUES(maj) >= maj, VALUES(contenu), contenu),
+         maj = GREATEST(maj, VALUES(maj))',
+    );
+    mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
+    mysqli_stmt_execute($req);
+  }
+  /*
+    A-T-ON VRAIMENT ÉCRIT ? On répondait « ok » même quand une version plus
+    récente était restée. Zéro ligne changée, c'est elle, ou bien le même plan
+    renvoyé à l'identique : on relit pour le savoir.
+  */
+  $ecrit = mysqli_stmt_affected_rows($req) > 0;
+  $enLigne = $maj;
+  if (!$ecrit) {
+    $req = mysqli_prepare($db, 'SELECT contenu, maj FROM plans WHERE identifiant = ? AND scan = ?');
+    mysqli_stmt_bind_param($req, 'ss', $identifiant, $scan);
+    mysqli_stmt_execute($req);
+    $la = mysqli_fetch_assoc(mysqli_stmt_get_result($req));
+    $enLigne = $la ? (int) $la['maj'] : 0;
+    $ecrit = $la && $enLigne === $maj && $la['contenu'] === $contenu;
+  }
+  // APRÈS le dépôt : quoi qu'il arrive à la preuve, il est déjà joué.
+  noterLAbonnement($db, $compte, $corps['preuve'] ?? null);
+  if (!$ecrit && $depart !== null) {
+    sortir(['ok' => false, 'ecrit' => false, 'maj' => $enLigne, 'raison' => 'Ce plan a changé en ligne entre-temps.']);
+  }
+  sortir(['ok' => true, 'ecrit' => $ecrit, 'maj' => $enLigne]);
 }
 
 if ($action === 'catalogue') {
@@ -812,115 +946,14 @@ if ($action === 'retirer') {
 }
 
 /*
-  LIRE UN PLAN PAPIER — relevé du patron : « une lecture de plan papier, à la
-  place de "Comment ça marche" ; réservée au Pro, avec un essai offert ».
-
-  QUI A DROIT À UNE LECTURE :
-    — le Pro que la BASE connaît (`comptes.pro` : 'code' ou 'abonnement') ;
-    — tout compte, une fois : la lecture d'essai.
-  Et personne plus de LECTURES_PAR_JOUR fois par jour : chaque lecture coûte
-  un appel à l'IA.
-
-  LE SERVEUR NE CROIT PLUS L'APP SUR PAROLE — revue « sécurité » : le champ
-  `abonne` envoyé par l'app suffisait à passer Pro ; n'importe qui pouvait
-  l'écrire et lire des plans à volonté, aux frais de l'IA. Il est ignoré :
-  seul l'état du compte en base compte.
-
-  L'ABONNEMENT APP STORE SE PROUVE — l'app joint `preuve`, la transaction
-  d'abonnement telle qu'Apple l'a signée (StoreKit 2). `verifierPreuveApple`
-  la vérifie (chaîne jusqu'à Apple Root CA - G3, signature, application,
-  produit Pro, échéance à venir, pas de remboursement) ; valide, elle inscrit
-  `comptes.pro = 'abonnement'` et son échéance, et la lecture passe en Pro.
-  Une preuve absente ou refusée ne bloque rien : le compte garde ses droits.
-
-  AU DÉPLOIEMENT :
-    — renseigner `const APPLE_BUNDLE_ID = 'fr.echoplan.app';` dans
-      config-echoplan.php (vide, AUCUNE preuve n'est acceptée) ;
-    — déposer preuve-apple.php à côté d'api.php ;
-    — importer migration-abonnement.sql (l'échéance, et la transaction qui
-      attache un abonnement à un seul compte). Sans elle, le Pro s'inscrit
-      quand même, mais ne retombe pas tout seul à l'échéance ;
-    — aucune clé privée, aucun secret Apple : la vérification n'utilise que
-      ce qu'Apple publie.
-
-  Une photo qui n'est pas un plan ne consomme pas l'essai, mais compte dans
-  le plafond du jour. Rien n'est gardé : ni l'image, ni la lecture —
-  seulement le compte des lectures.
+  LIRE UN PLAN PAPIER : RETIRÉ. L'app ne le propose plus, mais une ancienne
+  version, ou n'importe qui avec un compte, pouvait encore le demander, et
+  chaque demande lançait des appels payants à l'IA. On répond, sans rien
+  appeler ni rien compter. La phrase est dans `raison` : c'est elle que les
+  anciennes versions affichent.
 */
 if ($action === 'lire_plan') {
-  // Trois lectures en parallèle, et au pire un second essai : voir lecture-plan.php.
-  @set_time_limit(340);
-  $req = mysqli_prepare($db, 'SELECT lectures, lectures_jour, jour_lecture FROM comptes WHERE id = ?');
-  if (!$req) {
-    sortir(['ok' => false, 'raison' => 'La base n’est pas à jour : importez migration-lecture.sql.']);
-  }
-  mysqli_stmt_bind_param($req, 'i', $compte['id']);
-  mysqli_stmt_execute($req);
-  $l = mysqli_fetch_assoc(mysqli_stmt_get_result($req)) ?: ['lectures' => 0, 'lectures_jour' => 0, 'jour_lecture' => null];
-  $estPro = $compte['pro'] === 'code' || $compte['pro'] === 'abonnement';
-  if (!$estPro && is_string($corps['preuve'] ?? null)) {
-    $preuve = verifierPreuveApple($corps['preuve'], (int) floor(microtime(true) * 1000));
-    if ($preuve !== null && inscrireAbonnement($db, $compte, $preuve)) {
-      $estPro = true;
-    }
-  }
-  $messagePro = 'Votre lecture d’essai est utilisée : la lecture de plans papier est réservée au Pro.';
-  if (!$estPro && (int) $l['lectures'] >= 1) {
-    sortir(['ok' => false, 'raison' => 'pro', 'message' => $messagePro]);
-  }
-  $parJour = defined('LECTURES_PAR_JOUR') ? (int) LECTURES_PAR_JOUR : 20;
-  $messageQuota = 'Vous avez lu ' . $parJour . ' plans aujourd’hui : la lecture reprend demain.';
-  /*
-    LA LECTURE SE COMPTE AVANT L'APPEL, d'un seul coup — revue « sécurité » :
-    comptée après, et seulement si la photo était un plan, une photo qui
-    n'en était pas un ne consommait rien, et l'on pouvait lancer des appels
-    payants sans fin ; trente requêtes simultanées passaient aussi toutes
-    l'essai. Une seule ligne touchée, ou pas de lecture.
-  */
-  $pro = $estPro ? 1 : 0;
-  $req = mysqli_prepare(
-    $db,
-    'UPDATE comptes SET lectures = lectures + 1, '
-      . 'lectures_jour = IF(jour_lecture = CURDATE(), lectures_jour + 1, 1), '
-      . 'jour_lecture = CURDATE() '
-      . 'WHERE id = ? AND (? = 1 OR lectures < 1) '
-      . 'AND (jour_lecture IS NULL OR jour_lecture <> CURDATE() OR lectures_jour < ?)',
-  );
-  mysqli_stmt_bind_param($req, 'iii', $compte['id'], $pro, $parJour);
-  mysqli_stmt_execute($req);
-  if (mysqli_stmt_affected_rows($req) < 1) {
-    sortir($estPro
-      ? ['ok' => false, 'raison' => 'quota', 'message' => $messageQuota]
-      : ['ok' => false, 'raison' => (int) $l['lectures'] >= 1 ? 'pro' : 'quota', 'message' => (int) $l['lectures'] >= 1 ? $messagePro : $messageQuota]);
-  }
-  /** Rend ce qu'on vient de compter : `$jour` aussi, ou l'essai seulement. */
-  $rendre = function (bool $jour) use ($db, $compte): void {
-    $req = mysqli_prepare(
-      $db,
-      'UPDATE comptes SET lectures = GREATEST(lectures - 1, 0)'
-        . ($jour ? ', lectures_jour = GREATEST(lectures_jour - 1, 0)' : '')
-        . ' WHERE id = ?',
-    );
-    mysqli_stmt_bind_param($req, 'i', $compte['id']);
-    mysqli_stmt_execute($req);
-  };
-  require __DIR__ . '/lecture-plan.php';
-  $r = lirePlanPapier(
-    (string) ($corps['image'] ?? ''),
-    (string) ($corps['media'] ?? 'image/jpeg'),
-    is_array($corps['textes'] ?? null) ? $corps['textes'] : [],
-  );
-  if (!$r['ok']) {
-    // La panne est la nôtre (photo refusée avant l'appel, IA injoignable) : tout est rendu.
-    $rendre(true);
-    sortir($r);
-  }
-  // Une photo qui n'est pas un plan ne consomme pas l'essai — mais elle
-  // compte dans le plafond du jour : l'appel à l'IA, lui, a bien eu lieu.
-  if (empty($r['lecture']['est_un_plan'])) {
-    $rendre(false);
-  }
-  sortir(['ok' => true, 'lecture' => $r['lecture'], 'essai' => !$estPro]);
+  sortir(['ok' => false, 'raison' => 'La lecture d’un plan papier n’est plus disponible.']);
 }
 
 sortir(['ok' => false, 'raison' => 'Action inconnue.']);

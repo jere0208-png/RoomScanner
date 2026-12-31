@@ -179,8 +179,8 @@ faces aux jonctions · `DEBORD_PLAQUE` (2 px) · `POIDS_ECART` (500) ·
 **Les 44 points du doigt** valent pour la CIBLE, jamais pour le dessin. La
 **lecture d'un plan papier** a été RETIRÉE de l'app à la demande du patron
 (29/12/2026), avec la liste des plans de l'accueil : « Mes plans » est une
-tuile. Le serveur garde `lecture-plan.php` tant que d'anciennes versions
-tournent. Ne pas la remettre.
+tuile. Aux anciennes versions, le serveur répond qu'elle n'est plus disponible,
+sans appel payant (`lire_plan`). Ne pas la remettre.
 
 **L'ACCUEIL suit un modèle choisi par le patron** (maquette jointe le
 29/12/2026), puis réduit d'un cinquième à sa demande (« trop zoomés ») : les

@@ -18,7 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { TouchableOpacity } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ObjectBar } from '../src/components/ObjectBar';
 import { light } from '../src/theme';
@@ -54,7 +54,7 @@ function monter() {
   });
   const fleche = (label: string) =>
     arbre.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === label)!;
   return { arbre, pas, fleche };
 }

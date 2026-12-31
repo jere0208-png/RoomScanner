@@ -21,7 +21,6 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -42,6 +41,7 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 import { useFinDuScan } from '../store/finDuScan';
 import { useScanStore } from '../store/scanStore';
 import { CroixFermer } from './CroixFermer';
+import { Presse } from './Presse';
 
 /**
  * COMBIEN DE TEMPS ELLE RESTE.
@@ -194,15 +194,11 @@ export function AstuceHote() {
   const haut =
     ancreHaute !== null ? ancreHaute + 8 : marges.top + SOUS_L_EN_TETE;
   const bouton = courante.action ? (
-    <Pressable
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={courante.action.label}
       hitSlop={10}
-      style={({ pressed }) => [
-        styles.action,
-        fete && styles.actionFete,
-        pressed && styles.actionPressee,
-      ]}
+      style={[styles.action, fete && styles.actionFete]}
       onPress={() => {
         courante.action?.faire();
         fermer();
@@ -214,7 +210,7 @@ export function AstuceHote() {
       >
         {courante.action.label}
       </Text>
-    </Pressable>
+    </Presse>
   ) : null;
   /** Une onde : elle part du contour, s'élargit et s'éteint. */
   const onde = (debut: number, ampleur: number, opacite: number) => ({
@@ -390,7 +386,6 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.blue,
     },
     actionFete: { backgroundColor: '#FFFFFF' },
-    actionPressee: { opacity: 0.7 },
     actionTexte: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
     actionTexteFete: { color: c.blue },
   }),

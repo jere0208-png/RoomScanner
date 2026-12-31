@@ -32,16 +32,36 @@ sa base — une base seule ne suffit pas, il faut où poser les `.php`.
    notez l'hôte (`xxxxx.mysql.db`), le nom, l'utilisateur, le mot de passe.
 2. **Importer le schéma** : phpMyAdmin → votre base → Importer →
    `server/schema.sql`. Trois tables (comptes, appareils, codes_promo) et
-   deux codes déjà semés : CARIDI12 (100 % — déverrouille le Pro) et
-   FIRST20 (20 % — la remise de bienvenue du popup « Surprise ! », qui
-   baisse le prix sans rien déverrouiller).
+   un code déjà semé : FIRST20 (20 % — la remise de bienvenue du popup
+   « Surprise ! », qui baisse le prix sans rien déverrouiller). Un code qui
+   déverrouille le Pro (`VOTRE-CODE`, 100 %) se crée à la main dans
+   phpMyAdmin, jamais dans ce dépôt : il est public.
+   Importez ensuite `server/migration-connexion.sql` (les codes par e-mail)
+   et `server/migration-plans.sql` (les plans gardés en ligne). Une base
+   créée avant ces fichiers a aussi besoin, une seule fois chacun, de
+   `migration-2026-08-20.sql` et de `migration-abonnement.sql`.
 3. **Téléverser l'API** : par FTP (ou le gestionnaire de fichiers OVH),
-   copiez `server/api.php` et `server/auth-google.php` dans un dossier du
-   site, par ex. `www/echoplan/`.
+   copiez ces fichiers de `server/` dans un dossier du site, par ex.
+   `www/echoplan/`, **`api.php` en dernier** : il appelle les autres.
+   - `garde-fous.php`, `preuve-apple.php`, `diagnostic-depot.php` et
+     `auth-google.php` ;
+   - `.user.ini` (la taille des envois) et `diagnostics/.htaccess` (ce
+     dossier ne se lit pas depuis le web) — des fichiers cachés, à afficher
+     dans le logiciel de FTP ;
+   - `echoplan-messages.php` (la page des notifications) et `echoplan.html`
+     (la page vitrine) ;
+   - `messages.json`, la PREMIÈRE fois seulement : le remplacer effacerait
+     les messages publiés ;
+   - `api.php`.
+
+   Ne partent pas : `config-echoplan.php` et `messages-cle.php` déjà en
+   place, les `*.exemple.php`, les `.sql`, `server/tests/`, et
+   `lecture-plan.php`, qui ne sert plus (à retirer du serveur s'il y est).
 4. **Configurer** : copiez `server/config-echoplan.exemple.php` en `config-echoplan.php` DANS
    LE MÊME DOSSIER sur le serveur, remplissez la base et le secret :
    `php -r "echo bin2hex(random_bytes(32));"` (ou n'importe quel générateur
-   de 64 hexadécimaux). Ne versionnez jamais `config-echoplan.php` — et le nom porte « echoplan » pour ne jamais écraser le config.php d’un site déjà en place.
+   de 64 hexadécimaux). De même, `messages-cle.exemple.php` se copie en
+   `messages-cle.php`, avec un mot de passe long. Ne versionnez jamais `config-echoplan.php` — et le nom porte « echoplan » pour ne jamais écraser le config.php d’un site déjà en place.
 5. **Brancher l'app** : dans `src/config/serveur.ts`, posez
    `url: 'https://votre-domaine.fr/echoplan'`. Dès lors : le verrou « un
    compte par téléphone » se juge AUSSI en base, le quota et le Pro se

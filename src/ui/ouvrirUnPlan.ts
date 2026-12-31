@@ -14,32 +14,27 @@ import { quandLu, sansPerdreLeReleve } from './releveInterrompu';
 export type GesteDOuverture = 'plan' | '3d' | 'ra' | 'decorer' | 'envoyer' | 'visiter' | 'meubler';
 
 export function ouvrirUnPlan(id: string, geste: GesteDOuverture = 'plan', niveau?: number): void {
-  const { saves, brouillon } = useScanStore.getState();
+  const { brouillon } = useScanStore.getState();
   // Le plan en cours EST ce plan : le reprendre, et non l'opposer à lui-même.
   if (brouillon?.saveId === id) {
     ouvrirLePlanEnCours(geste);
     return;
   }
-  const nom = saves.find((x) => x.id === id)?.name;
-  sansPerdreLeReleve(
-    () => {
-      const s = useScanStore.getState();
-      // Échu pendant que la question était posée : on ne jette rien pour lui.
-      if (!s.saves.some((x) => x.id === id)) return;
-      s.oublierBrouillon();
-      rangerLeTravail();
-      s.openSave(id);
-      useScanStore.setState({
-        // « Retour » ramène d'où l'on vient : l'accueil, pas la bibliothèque.
-        resultOrigin: 'scan',
-        gesteDOuverture: geste === 'plan' ? null : geste,
-      });
-      // Une pièce de l'étage cherchée par son nom : on arrive à son étage.
-      if (niveau !== undefined) s.allerAuNiveau(niveau);
-    },
-    nom ? `Le plan « ${nom} »` : 'Ce plan',
-    'Ouvrir',
-  );
+  sansPerdreLeReleve(() => {
+    const s = useScanStore.getState();
+    // Échu pendant que le plan en cours s'écrivait : on ne jette rien pour lui.
+    if (!s.saves.some((x) => x.id === id)) return;
+    s.oublierBrouillon();
+    rangerLeTravail();
+    s.openSave(id);
+    useScanStore.setState({
+      // « Retour » ramène d'où l'on vient : l'accueil, pas la bibliothèque.
+      resultOrigin: 'scan',
+      gesteDOuverture: geste === 'plan' ? null : geste,
+    });
+    // Une pièce de l'étage cherchée par son nom : on arrive à son étage.
+    if (niveau !== undefined) s.allerAuNiveau(niveau);
+  });
 }
 
 /**
@@ -60,14 +55,10 @@ export function ouvrirLePlanEnCours(geste: GesteDOuverture = 'plan'): void {
 
 /** L'appartement d'exemple, au même endroit : on essaie sans avoir de plan. */
 export function ouvrirLExemple(geste: Exclude<GesteDOuverture, 'envoyer'> = 'plan'): void {
-  sansPerdreLeReleve(
-    () => {
-      useScanStore.getState().ouvrirExemple();
-      useScanStore.setState({ gesteDOuverture: geste === 'plan' ? null : geste });
-    },
-    'L’exemple',
-    'Voir l’exemple',
-  );
+  sansPerdreLeReleve(() => {
+    useScanStore.getState().ouvrirExemple();
+    useScanStore.setState({ gesteDOuverture: geste === 'plan' ? null : geste });
+  });
 }
 
 /**

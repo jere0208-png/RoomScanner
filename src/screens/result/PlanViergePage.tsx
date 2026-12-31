@@ -17,11 +17,12 @@
  * retire-la »). Les gabarits, trois par rangée, tiennent sur un écran.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { RoomChoice, type RoomModel } from '../../components/RoomChoice';
 import { PLAFOND_TITRE } from '../../components/EnTetePage';
 import { themedStyles, useTheme, type Palette } from '../../theme';
 import { MODELES_DE_PIECE } from './AddRoomSheet';
+import { Presse } from '../../components/Presse';
 
 export function PlanViergePage({
   onChoose,
@@ -43,13 +44,13 @@ export function PlanViergePage({
   return (
     <View style={s.page} testID="plan-vierge-page">
       {onTracer && (
-        <TouchableOpacity
+        <Presse
           style={s.tracer}
           accessibilityRole="button"
           accessibilityLabel="Tracer les murs au doigt"
           onPress={onTracer}>
           <Text style={s.tracerTitre} maxFontSizeMultiplier={PLAFOND_TITRE}>Tracer les murs au doigt</Text>
-        </TouchableOpacity>
+        </Presse>
       )}
       <Text style={s.phrase}>{onTracer ? 'Ou partez d’une pièce toute faite' : 'Partez d’une pièce toute faite'}</Text>
       <View style={s.grille}>

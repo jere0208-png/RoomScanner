@@ -257,7 +257,7 @@ export function enveloppeConvexe(points: Pt[]): Pt[] {
 }
 
 /** Un polygone quelconque, coupé par un polygone CONVEXE (Sutherland–Hodgman). */
-function couperParConvexe(sujet: Pt[], convexe: Pt[]): Pt[] {
+export function couperParConvexe(sujet: Pt[], convexe: Pt[]): Pt[] {
   let sens = 0;
   for (let i = 0; i < convexe.length; i++) {
     const a = convexe[i];

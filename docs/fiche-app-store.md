@@ -106,7 +106,7 @@ des trous de configuration. À cocher un par un.
 - [x] **L'avis contre un relevé est retiré.** Le popup « laissez un avis,
       gagnez un relevé » récompensait un avis, ce que les règles de l'App
       Store interdisent. Il n'existe plus, ni son URL d'avis.
-- [x] **Plus de code maison ni de remise appliquée par l'app.** « CARIDI12 »
+- [x] **Plus de code maison ni de remise appliquée par l'app.** Un code interne
       donnait le Pro sans passer par l'App Store (interdit, règle 3.1.1) et le
       « −20 % » s'affichait sans être facturé. Les prix sont lus à l'App Store,
       la remise est une offre de lancement Apple, « J'ai un code » ouvre la
@@ -120,7 +120,7 @@ des trous de configuration. À cocher un par un.
       chacun, « paiement au fur et à mesure », par exemple 3,92 € le premier
       mois et 39,20 € la première année (−20 %). Le popup « Surprise ! » ne
       s'affiche que si elle existe ; sans elle, l'app mène droit à la page Pro.
-- [ ] **Ton accès Pro à toi** : « CARIDI12 » n'existe plus. Crée un *code
+- [ ] **Ton accès Pro à toi** : l'ancien code interne n'existe plus. Crée un *code
       d'offre* dans App Store Connect (Abonnements → Codes d'offre), saisis-le
       via « J'ai un code » — c'est gratuit, et c'est la voie autorisée.
 - [ ] **L'adresse de la politique de confidentialité** : App Store Connect exige
@@ -133,6 +133,8 @@ des trous de configuration. À cocher un par un.
       ET **les plans** (« Contenu utilisateur », lié à l'identité) : quand on
       est connecté, ils sont déposés sur le serveur pour suivre le compte d'un
       téléphone à l'autre. Les photos, elles, restent sur le téléphone.
+      ET **l'abonnement** (« Historique d'achats », lié à l'identité) : son
+      numéro et sa date de fin sont gardés avec le compte.
 - [ ] **La phrase d'usage de la caméra** (`NSCameraUsageDescription`) relue :
       Apple refuse les phrases vagues.
 - [ ] **Un compte de démonstration** pour l'équipe de revue, et une note qui

@@ -15,7 +15,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
-import { ActionSheet } from '../src/components/Sheet';
 import { catalogItem } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
@@ -54,11 +53,11 @@ const toutLacher = () => act(() => editeur().props.onSelectObject(null));
 /** Le grand bouton du bas : « Édition », puis « Terminer ». */
 const edition = () =>
   act(() => t.root.findAll((n) => ['Édition', 'Terminer'].includes(n.props?.label) && typeof n.props.onPress === 'function')[0].props.onPress());
-/** Choisi au catalogue, puis « Où poser ? » → cette pièce. */
+/** Choisi au catalogue : il se pose au séjour, qui est la pièce d'avant (voir `piecedumeuble`). */
 function poser(cle: string, piece: string) {
   act(() => t.root.findByType(FurnitureSheet).props.onPick(catalogItem(cle)!));
-  const menu = t.root.findAllByType(ActionSheet).map((n) => n.props.data).find((d) => !!d);
-  act(() => menu.actions.find((a: { label: string }) => a.label === piece).onPress());
+  const { objects, rooms } = useScanStore.getState();
+  expect(rooms.find((r) => r.id === objects.at(-1)!.roomId)!.name).toBe(piece);
 }
 
 it('le meuble encore choisi donne sa famille', () => {
@@ -91,14 +90,4 @@ it('l’édition terminée, la séance suivante repart de la pièce', () => {
   expect(conseil()).toBeNull();
   choisirLaPiece('r2');
   expect(conseil()).toBe('Bureau');
-});
-
-it('« Où poser » dit la vérité : contre un mur, ou au centre', () => {
-  const phrase = (cle: string) => {
-    act(() => t.root.findByType(FurnitureSheet).props.onPick(catalogItem(cle)!));
-    return t.root.findAllByType(ActionSheet).map((n) => n.props.data).find((d) => !!d).subtitle as string;
-  };
-  expect(phrase('meubleBas')).toContain('contre un mur');
-  expect(phrase('tv')).toContain('contre un mur');
-  expect(phrase('tableRepas')).toContain('au centre de la pièce');
 });

@@ -51,7 +51,8 @@ jest.mock('react-native-room-scan', () => ({
 }));
 
 import React from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { WallElevation } from '../src/components/WallElevation';
 import { useScanStore } from '../src/store/scanStore';
@@ -233,7 +234,7 @@ describe('l’établi montre « Lier » sur l’interrupteur aussi', () => {
 
   const lier = (t: TestRenderer.ReactTestRenderer) =>
     t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Lier');
 
   it('un interrupteur choisi porte le bouton', () => {
