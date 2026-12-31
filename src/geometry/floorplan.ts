@@ -7769,7 +7769,7 @@ export function ecartsDuMeuble(
 }
 
 /** Une chaise se range sous une table ; pas un fauteuil, et pas sous une table basse. */
-const glisseDessous = (chaise: ObjectData, table: ObjectData) =>
+export const glisseDessous = (chaise: ObjectData, table: ObjectData) =>
   table.category === 'table' && table.height >= 0.6 && Math.max(chaise.width, chaise.depth) < 0.75;
 
 /** Les meubles qui peuvent l'arrêter : à sa hauteur, et pas les chaises d'une table. */
@@ -7800,7 +7800,7 @@ export function placerAuPlusPres(
   part: RoomPart | undefined,
   walls: WallSeg[],
   faces: Map<string, DemiFaces>,
-): { centre: Pt; ecart: number } | null {
+): { centre: Pt; ecart: number; lu: number } | null {
   if (!(voulu >= 0) || !Number.isFinite(voulu)) return null;
   const e = ecartsDuMeuble(o, objects, part, walls, faces)[cote];
   if (!e || e.ecart === null) return null;
@@ -7832,9 +7832,14 @@ export function placerAuPlusPres(
   t[14] = vers.z;
   // On garde la place où le plan le dessine : le contrôle des chevauchements lit celle-là.
   const g = empriseAuPlan({ ...o, transform: t }, part, faces);
+  t[12] = g.cx;
+  t[14] = g.cz;
+  const ecart = e.ecart - ((g.cx - depart.x) * e.dir.x + (g.cz - depart.z) * e.dir.z);
   return {
     centre: { x: g.cx, z: g.cz },
-    ecart: e.ecart - ((g.cx - depart.x) * e.dir.x + (g.cz - depart.z) * e.dir.z),
+    ecart,
+    // De biais, ou devant un autre meuble une fois déplacé : le chiffre que le plan écrira.
+    lu: ecartsDuMeuble({ ...o, transform: t }, objects, part, walls, faces)[cote]?.ecart ?? ecart,
   };
 }
 

@@ -20,6 +20,7 @@ import Svg, { G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native
 import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { ombreBouton, ombreAction, PLAFOND_BARRE, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { bounds, niveauDe, roomParts, totalArea, WALL_T } from '../geometry/floorplan';
+import { surfacesHabitables } from '../geometry/habitable';
 import {
   checkElectrical,
   fixturePlacement,
@@ -192,13 +193,21 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
 
 /** Ce qu'un plan raconte en une ligne : `src/ui/mots.ts` sait l'accorder. */
 function ligneDetails(item: SavedScan, parts: ReturnType<typeof roomParts>): string {
-  // Niveau par niveau, comme l'en-tête du plan : empilés, un étage et le rez-de-chaussée se partageaient un mur, et un centième.
-  const niveaux = new Set(item.rooms.map(niveauDe));
-  const surfaces = niveaux.size < 2
-    ? [totalArea(parts)]
-    : [...niveaux].map((n) => totalArea(roomParts(item.walls.filter((w) => niveauDe(w) === n), item.rooms.filter((r) => niveauDe(r) === n))));
-  const connues = surfaces.filter((s) => s !== null);
-  const surface = connues.length ? { area: connues.reduce((a, s) => a + s.area, 0), exact: connues.every((s) => s.exact) } : null;
+  /*
+    LE CHIFFRE DE L'EN-TÊTE DU PLAN, pas un voisin : l'habitable, pièce par
+    pièce arrondie, niveau par niveau (69,31 ici, 69,32 une fois ouvert).
+  */
+  const niveaux = [...new Set(item.rooms.map(niveauDe))];
+  const lus = niveaux.map((n) => {
+    const pieces = item.rooms.filter((r) => niveauDe(r) === n);
+    const partsN = niveaux.length < 2 ? parts : roomParts(item.walls.filter((w) => niveauDe(w) === n), pieces);
+    const ids = new Set(pieces.map((r) => r.id));
+    const hab = surfacesHabitables(pieces, partsN, (item.objects ?? []).filter((o) => niveaux.length < 2 || (!!o.roomId && ids.has(o.roomId))));
+    const sol = totalArea(partsN);
+    return hab.pieces.length ? { area: hab.total, exact: (sol?.exact ?? true) && hab.aVerifier === 0 } : sol;
+  });
+  const connues = lus.filter((s) => s !== null);
+  const surface = connues.length ? { area: connues.reduce((a, s) => a + s.area, 0), exact: connues.every((s) => s.exact) } : totalArea(parts);
   return resumeDuScan({ pieces: parts.length, murs: item.walls.length, surface });
 }
 

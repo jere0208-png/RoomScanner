@@ -86,6 +86,7 @@ import {
   murDeLOuverture,
   pushOutOfObjects,
   separerMeubles,
+  glisseDessous,
   castToWall,
   pushOutOfWalls,
   nearestOnRing,
@@ -14028,6 +14029,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const piece = part?.roomId ?? roomOf(obj);
       const voisins = st.objects
         .filter((o) => o.id !== id && roomOf(o) === piece)
+        // Tourner la table à manger la faisait sauter de 1,20 m, chassée par ses propres chaises.
+        .filter((o) => !(o.category === 'chair' && glisseDessous(o, obj)))
         .map((o) => ({
           cx: o.transform[12],
           cz: o.transform[14],
@@ -14174,6 +14177,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             break;
           }
         }
+      }
+      /*
+        TOURNER N'EST PAS DÉPLACER — refus « fonction » (31/12/2026) : un
+        canapé tourné de 21° entre deux meubles partait à 2,27 m. Il s'écarte
+        d'un pas s'il le faut ; plus loin, il reste où on le voyait, hors des
+        murs, et le plan dit en rouge ce qu'il touche.
+      */
+      if (
+        /^(yaw|rotate):/.test(cle ?? '') &&
+        Math.hypot(pose.x - x, pose.z - z) > Math.max(0.6, Math.hypot(box.width, box.depth) / 2) &&
+        poserLibre(arrete, box, murs, facesDesMurs(jeu.walls)).valide
+      ) {
+        pose = arrete;
       }
       /*
         ET IL S'AJUSTE À LA NICHE OÙ IL ATTERRIT — s'il est RELEVÉ. RoomPlan

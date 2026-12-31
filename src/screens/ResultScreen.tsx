@@ -7059,7 +7059,8 @@ export function ResultScreen() {
                               if (Math.abs(pose.ecart - (e.ecart ?? 0)) > 0.001)
                                 useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true);
                               if (court)
-                                astuce(`Pas la place\u00a0: ${ecartEnClair(Math.max(0, pose.ecart))} au ${v > pose.ecart ? 'plus' : 'moins'}.`, { icone: 'longueur' });
+                                astuce(`Pas la place\u00a0: ${ecartEnClair(Math.max(0, pose.lu))} au ${v > pose.ecart ? 'plus' : 'moins'}.`, { icone: 'longueur', famille: 'placer' });
+                              else if (useAstuce.getState().courante?.famille === 'placer') useAstuce.getState().fermer();
                               haptic(court ? 'butee' : 'succes');
                             },
                           }),

@@ -128,3 +128,35 @@ it('l’appartement exemple : aucun meuble ne sort ni n’entre dans un autre', 
   expect(essais).toBeGreaterThan(150);
   expect(fautes).toEqual([]);
 });
+
+/* La poignée « Pivoter » lâche le meuble là où il est : la table à manger partait à 1,20 m, chassée par ses chaises. */
+it('tourner un meuble ne le fait pas sauter', () => {
+  const st = () => useScanStore.getState();
+  const sauts: string[] = [];
+  st().ouvrirExemple();
+  for (const { id } of st().objects) {
+    for (const deg of [21, 37, 60]) {
+      st().ouvrirExemple();
+      const o = st().objects.find((x) => x.id === id)!;
+      const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+      const [a, b] = [o.transform[0], o.transform[2]];
+      const t = [...o.transform];
+      t[0] = a * c - b * s;
+      t[2] = b * c + a * s;
+      t[8] = -t[2];
+      t[10] = t[0];
+      useScanStore.setState({ objects: st().objects.map((x) => (x.id === id ? { ...x, transform: t } : x)) });
+      st().rangerMeuble(id, t[12], t[14], `yaw:${id}`);
+      const p = st().objects.find((x) => x.id === id)!.transform;
+      const d = Math.hypot(p[12] - t[12], p[14] - t[14]);
+      if (d > Math.max(0.6, Math.hypot(o.width, o.depth) / 2)) sauts.push(`${id} ${deg}° ${d.toFixed(2)}`);
+    }
+  }
+  expect(sauts).toEqual([]);
+  // La table à manger, elle, ne bouge pas : ses chaises ne la chassent plus.
+  st().ouvrirExemple();
+  const table = st().objects.find((x) => /tableRepas/.test(x.id))!;
+  st().rangerMeuble(table.id, table.transform[12], table.transform[14] + 0.5);
+  const p = st().objects.find((x) => x.id === table.id)!.transform;
+  expect(Math.hypot(p[12] - table.transform[12], p[14] - table.transform[14] - 0.5)).toBeLessThan(0.05);
+});
