@@ -602,6 +602,8 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
       const role = genre === 'suspension' ? 'centre' : 'plafonnier';
       const f = luminaire(l, role, voulu);
       const pts = f && couvrir(l, genre === 'suspension' ? 'plafonnier' : genre, 2.4, f.d, 8);
+      // Au coin du lit quand une autre tient déjà son axe : l'œil ne voit que l'écart.
+      if (out.length && pts?.some((p) => l.meubles.some((m) => m.category === 'bed' && m.dos && pointInPolygon(p, m.coins) && Math.abs(contreLeMur(m.dos, p).t - contreLeMur(m.dos, { x: m.cx, z: m.cz }).t) > 0.05))) continue;
       if (!pts || !f || (genre === 'suspension' && !pts.every((p) => tient(l, p, 'suspension', f.d)))) continue;
       const n = pts.length;
       const mot = genre === 'suspension' ? 'suspension' : 'plafonnier';

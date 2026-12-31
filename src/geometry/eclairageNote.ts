@@ -150,7 +150,7 @@ function convenance(l: Lecture, cs: CoucheDeLumiere[], style?: StyleDeLuminaire)
   let v = 0.8;
   if (u === 'sejour' || u === 'chambre') v = pend ? 1 : a((c) => c.genre === 'T' && c.besoin!.poids > 0.5) ? 0.9 : V ? 0.72 : S ? 0.62 : 0.5;
   if (u === 'bureau') v = pend ? 0.9 : S || V?.famille === 'trait' ? 0.95 : 0.8;
-  if (u === 'cuisine') v = a((c) => c.genre === 'T') ? 1 : S ? 0.85 : 0.7;
+  if (u === 'cuisine') v = a((c) => c.genre === 'T') ? 1 : S ? 0.74 : 0.62;
   if (u === 'autre') v = V?.famille === 'rail' ? 0.65 : V && !pend ? 1 : S ? 0.92 : 0.6;
   // Une cave, un garage : on y passe, on y cherche. Une ou deux bonnes lampes, pas un plafond de salon.
   if (u === 'autre' && /cave|cellier|garage|buanderie|local|technique|placard|cabanon|d[ée]barras/i.test(l.piece.nom ?? '')) v -= Math.min(0.4, 0.09 * Math.max(0, cs.reduce((t, c) => t + c.points.length, 0) - Math.max(2, l.aire / 6)));
