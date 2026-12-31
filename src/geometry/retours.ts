@@ -543,6 +543,10 @@ export function* lireLesMurs(devants: readonly DevantDeMur[]): ParEtapes<RetourD
   return retours;
 }
 
+/** Les seuls murs où une façade peut se cacher sous une porte : ceux qui portent une baie de plus d'un mètre. */
+export const lireLesGrandesBaies = (devants: readonly DevantDeMur[] = []): RetourDuMur[] =>
+  dunTrait(lireLesMurs(devants.filter((d) => d.baies.some(([u0, u1]) => u1 - u0 > 1050))));
+
 /** LE RELEVÉ, SES MURS LUS, D'UN TRAIT : les cases s'arrêtent ici. Des secondes sur l'iPhone (voir `RETOURS_LUS`). */
 export function avecLesRetoursLus<R extends ScanResult>(r: R): R {
   if (!r.devants) return r;

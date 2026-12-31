@@ -16,7 +16,7 @@ import { cleDuDernierRetour } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
-import { avecLesRetoursLus } from '../geometry/retours';
+import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
@@ -662,7 +662,7 @@ export function useRoomScan() {
         */
         const lu = rendu && avecLesHautsLus(rendu);
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
-        const brut = lu && (devants ? { ...lu, devants: undefined } : avecLesRetoursLus(lu));
+        const brut = lu && (devants ? { ...lu, devants: undefined, ...(RETOURS_LUS.coulissants ? { retours: lireLesGrandesBaies(devants) } : {}) } : avecLesRetoursLus(lu));
         const mode: ModeDuReleve = etage !== null ? 'etage' : complement ? 'complement' : 'scan';
         const quand = Date.now();
         // Le relevé tel que RoomPlan l'a rendu, pour pouvoir l'envoyer

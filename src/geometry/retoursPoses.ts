@@ -19,8 +19,12 @@ import { dunTrait, type ParEtapes } from './parEtapes';
  * l'affichage, et ne se tracent pas. Contre-essai du 31/12/2026 : 14 à 37 faux
  * sur 336 pièges, dans six familles absentes du banc. On l'allumera sur un
  * relevé réel. Allumé, les murs se lisent AVANT le plan, qui les attend.
+ *
+ * `coulissants`, à part : la porte vue sur deux rails devient un placard (voir
+ * `marquerLesCoulissants`). Aucun mur ne bouge, et seuls les murs qui portent une
+ * grande baie se lisent avant le plan. Éteint aussi, jusqu'à l'accord du contre-expert.
  */
-export const RETOURS_LUS = { tracer: false };
+export const RETOURS_LUS = { tracer: false, coulissants: false };
 
 type Pt = { x: number; z: number };
 const long = (w: { a: Pt; b: Pt }) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
@@ -156,7 +160,10 @@ export const poserLesRetours = (segments: readonly WallSeg[], lus: readonly Reto
 
 /** Ce que le plan en trace : rien, tant que l'interrupteur est éteint. */
 export const tracerLesRetours = (segments: WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): WallSeg[] =>
-  RETOURS_LUS.tracer ? poserLesRetours(marquerLesCoulissants(segments, lus), lus, pieces).murs : segments;
+{
+  const vus = RETOURS_LUS.coulissants ? marquerLesCoulissants(segments, lus) : segments;
+  return RETOURS_LUS.tracer ? poserLesRetours(vus, lus, pieces).murs : vus;
+};
 
 /**
  * LA PORTE QU'ON A VUE COULISSER : RoomPlan dit « porte » et une largeur, le

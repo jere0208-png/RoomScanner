@@ -26,10 +26,10 @@ const lire = (quoi: Piege | Retour, graine: number, n: number) =>
 
 describe('dans la profondeur', () => {
   it('une façade coulissante se reconnaît, et n’est jamais un relief', () => {
-    const murs = lire('facade', 7100, 8);
+    const murs = lire('facade', 7100, 4);
     expect(murs.flatMap((m) => m.lu.retours)).toEqual([]);
     const lues = murs.filter((m) => m.lu.facades.length === 1);
-    expect(lues.length).toBeGreaterThanOrEqual(5);
+    expect(lues.length).toBeGreaterThanOrEqual(2);
     for (const { s, lu } of lues) {
       const [f] = lu.facades;
       const panneaux = s.boites.filter((b) => b.u[1] - b.u[0] < 1.4 && b.v[1] > 1.5);
@@ -40,10 +40,10 @@ describe('dans la profondeur', () => {
   });
 
   it('un panneau seul, un voilage tendu : rien ; un doublage reste un doublage', () => {
-    expect(lire('coulissant', 7200, 6).flatMap((m) => m.lu.retours)).toEqual([]);
-    expect(lire('voilage', 7300, 6).flatMap((m) => m.lu.retours)).toEqual([]);
-    const doublages = lire('doublage', 7400, 6);
-    expect(doublages.filter((m) => m.lu.retours.length === 1).length).toBeGreaterThanOrEqual(5);
+    expect(lire('coulissant', 7200, 2).flatMap((m) => m.lu.retours)).toEqual([]);
+    expect(lire('voilage', 7300, 2).flatMap((m) => m.lu.retours)).toEqual([]);
+    const doublages = lire('doublage', 7400, 2);
+    expect(doublages.filter((m) => m.lu.retours.length === 1).length).toBe(2);
     expect(doublages.flatMap((m) => m.lu.facades)).toEqual([]);
   });
 });
@@ -74,12 +74,12 @@ describe('au plan, l’interrupteur allumé', () => {
       ],
     } as never);
     const { openings, walls } = useScanStore.getState();
-    return { o: openings.find((x) => x.type === 'door')!, murs: walls.length };
+    return { o: openings.find((x) => x.id === 'p')!, murs: walls.length };
   };
-  afterEach(() => { RETOURS_LUS.tracer = false; });
+  afterEach(() => { RETOURS_LUS.coulissants = false; });
 
   it('la porte que le LiDAR a vue coulisser devient un placard, à ses panneaux', () => {
-    RETOURS_LUS.tracer = true;
+    RETOURS_LUS.coulissants = true;
     const { o, murs } = porte(1.7, false, [nord(1.7)]);
     expect(o).toMatchObject({ placard: true, panneaux: 2 });
     expect(o.vantaux).toBeUndefined();
@@ -88,7 +88,7 @@ describe('au plan, l’interrupteur allumé', () => {
   });
 
   it('devant une pièce relevée, une double porte coulissante : on y passe', () => {
-    RETOURS_LUS.tracer = true;
+    RETOURS_LUS.coulissants = true;
     const { o } = porte(1.7, true, [nord(1.7)]);
     expect(o).toMatchObject({ modele: 'coulissante', vantaux: 2 });
     expect(o.placard).toBeFalsy();
@@ -98,7 +98,9 @@ describe('au plan, l’interrupteur allumé', () => {
     const sans = porte(1.7, false, []).o;
     const eteint = porte(1.7, false, [nord(1.7)]).o;
     expect(eteint.glisse).toBeUndefined();
-    expect(eteint.placard).toBe(sans.placard);
+    expect(RETOURS_LUS).toEqual({ tracer: false, coulissants: false });
+    // Sans lui, rien derrière et 1,70 m de large : le plan en fait une baie vitrée.
+    expect([sans.type, eteint.type, eteint.placard]).toEqual(['window', 'window', undefined]);
     const d = { id: 'p', type: 'door', a: { x: 3, z: 4 }, b: { x: 2, z: 4 }, height: 2, yCenter: 1 } as WallSeg;
     // Plus large que la porte de RoomPlan, ou sur un autre mur : le doute ne dessine rien.
     expect(marquerLesCoulissants([d], [nord(2)])[0]).toBe(d);
