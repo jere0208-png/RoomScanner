@@ -399,6 +399,7 @@ do {
 
 lesReperes()
 lesAbords()
+laPoseLue()
 lesPhotosDeMur()
 laCopieDeSecours()
 

@@ -607,8 +607,15 @@ const styles = getStyles(c);
         ]);
         return;
       }
+      /*
+        L'APERÇU NE PART QUE S'IL N'A PAS DE PHOTO À BLANC : il en pose une
+        pour chaque photo du plan. Quand aucune ne se relisait, `vignettes`
+        était vide, et le dossier partait avec ses carrés gris. Sans feuille
+        de mur, aucune photo ne s'imprime : l'aperçu reste bon.
+      */
+      const apercuSansPhoto = photosVides.length === 0 || !(elevations || cotesElec);
       const bytes =
-        pret.current && pret.current.cle === empreinte && vignettes.length === 0
+        pret.current && pret.current.cle === empreinte && apercuSansPhoto
           ? pret.current.bytes
           : batir(vignettes);
       await RoomScan.sharePDF(

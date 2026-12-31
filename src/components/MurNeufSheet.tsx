@@ -20,6 +20,7 @@ import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-na
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { SheetShell, useKeyboardInset } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
+import { PLAFOND_TITRE } from './EnTetePage';
 import {
   EPAISSEURS,
   coupeParDefaut,
@@ -237,8 +238,8 @@ export function MurNeufSheet({
               accessibilityState={{ selected: choisie }}
               style={[s.pastille, s.epaisseurCase, choisie && s.pastilleChoisie]}
               onPress={() => setEpaisseur(ep.m)}>
-              <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
-              <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
+              <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]} maxFontSizeMultiplier={PLAFOND_TITRE}>{ep.mot}</Text>
+              <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                 {`${Math.round(ep.m * 100)} cm`}
               </Text>
             </Presse>
@@ -387,7 +388,8 @@ const getStyles = themedStyles((c: Palette) =>
     pastilleChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleMot: { color: c.ink, fontSize: 13.5, fontWeight: '600' },
     /* Trois par rangée : à six de front, « Doublage » touchait le bord de sa
-       case et « Mur ancien » passait sur deux lignes, à 10,5 points. */
+       case et « Mur ancien » passait sur deux lignes, à 10,5 points.
+       En gros texte, le plafond : « Doublage » passait sur ses voisines. */
     epaisseurs: { flexWrap: 'wrap' },
     epaisseurCase: { flexGrow: 1, flexShrink: 1, flexBasis: '30%' },
     epaisseurMot: { fontSize: 13, textAlign: 'center' },
@@ -516,10 +518,10 @@ export function CoupeSheet({
               accessibilityState={{ selected: choisi }}
               style={[s.pastille, choisi && s.pastilleChoisie]}
               onPress={() => choisirSens(v)}>
-              <Text style={[s.pastilleMot, choisi && s.pastilleMotChoisi]}>
+              <Text style={[s.pastilleMot, choisi && s.pastilleMotChoisi]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                 {v === 'longueur' ? 'Dans la longueur' : 'Dans la largeur'}
               </Text>
-              <Text style={[s.pastilleCote, choisi && s.pastilleMotChoisi]}>
+              <Text style={[s.pastilleCote, choisi && s.pastilleMotChoisi]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                 {m(v === 'longueur' ? dims?.longueur : dims?.largeur)}
               </Text>
             </Presse>
@@ -565,8 +567,8 @@ export function CoupeSheet({
               accessibilityState={{ selected: choisie }}
               style={[s.pastille, s.epaisseurCase, choisie && s.pastilleChoisie]}
               onPress={() => setEpaisseur(ep.m)}>
-              <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
-              <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
+              <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]} maxFontSizeMultiplier={PLAFOND_TITRE}>{ep.mot}</Text>
+              <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                 {`${Math.round(ep.m * 100)} cm`}
               </Text>
             </Presse>

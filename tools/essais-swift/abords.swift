@@ -224,3 +224,29 @@ func lesAbords() {
   _ = logement.devant(mur(), baies: [], meubles: [], trajet: chemin)
   print("     relire, mémoire pleine : une baie \(ms(tb)) ms, un mur \(ms(Date().timeIntervalSince(t2) * 1000)) ms (Linux)")
 }
+
+/// On se tourne d'un coup vers un mur, on s'arrête dessus, on repart : chaque arrêt doit laisser une image.
+func laPoseLue() {
+  var (arrets, muets, gardees, immobiles) = (0, 0, 0, 0)
+  var pose = PoseLue()
+  var avant: Float?
+  let o = SIMD3<Float>(0, 1.45, 0)
+  for tour in 0..<60 {
+    let vers = Float(tour) * 0.9
+    var ici = 0
+    for lecture in 0..<6 {
+      // Cinq lectures par seconde ; la main arrêtée tremble d'un cinquième de degré.
+      let a = vers + Float.random(in: -0.0035...0.0035, using: &h)
+      let vitesse = avant.map { abs(a - $0) * 5 } ?? 0
+      avant = a
+      let visee = SIMD3<Float>(sin(a), 0, cos(a))
+      guard pose.neuve(o, visee) else { immobiles += 1; continue }
+      pose.lue(o, visee, vitesse: vitesse)
+      if vitesse <= MemoireDeProfondeur.TROP_VITE { ici += 1 } else if lecture > 0 { muets += 1 }
+    }
+    arrets += ici > 0 ? 1 : 0
+    gardees += ici
+  }
+  verifier("un arrêt après un virage trop rapide laisse son image", arrets == 60 && muets == 0, "\(arrets) sur 60")
+  verifier("et la main arrêtée ne relit pas la même", gardees == 60 && immobiles == 241, "\(gardees) gardées, \(immobiles) sautées")
+}

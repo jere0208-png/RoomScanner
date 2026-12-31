@@ -2605,7 +2605,15 @@ export function planCircuits(
     const total = pointsDe(lotsEclairage[0]);
     let mieux = 0;
     let ecart = Infinity;
-    for (let k = 1; k < groupes.length; k++) {
+    /*
+      CE QUI EST CÂBLÉ NE SE COUPE PAS : un second circuit vidé, on coupait en
+      deux celui qui reste, et des points étiquetés C7 passaient sur C14. Seuls
+      les points nouveaux forment le second.
+    */
+    const cable = (g: Element[]) => g.some((e) => cablees.has(e.id));
+    const tenus = groupes.filter(cable).length;
+    if (tenus > 0) groupes.sort((a, b) => Number(cable(b)) - Number(cable(a)));
+    for (let k = Math.max(1, tenus); k < (tenus > 0 ? tenus + 1 : groupes.length); k++) {
       const avant = pointsDe(groupes.slice(0, k).flat());
       const apres = pointsDe(groupes.slice(k).flat());
       if (avant === 0 || apres === 0) continue;

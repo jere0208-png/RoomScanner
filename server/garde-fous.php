@@ -21,6 +21,11 @@ const IMAGE_COTE_MAX = 10000;
 /** Plans qu'un compte peut garder sur le serveur. */
 const PLANS_PAR_COMPTE_MAX = 2000;
 
+/** Un identifiant de compte Google, tel que auth-google.php le fabrique : des chiffres seuls. */
+function identiteGoogle(string $identifiant): bool {
+  return preg_match('/^google:[0-9]+$/D', $identifiant) === 1;
+}
+
 /**
  * L'E-MAIL PROUVÉ d'un compte qui se connecte, ou '' :
  *   — e-mail : l'adresse de l'identifiant, celle à qui le code est parti ;
@@ -61,6 +66,10 @@ function estAdminParmi(?array $compte, string $identifiant, array $emails, array
     if (hash_equals((string) $admis, $identifiant)) {
       return true;
     }
+  }
+  // La forme de l'identifiant se contrôle ici aussi, comme à la connexion.
+  if (strncmp($identifiant, 'google:', 7) === 0 && !identiteGoogle($identifiant)) {
+    return false;
   }
   $email = strncmp($identifiant, 'email:', 6) === 0
     ? strtolower(trim(substr($identifiant, 6)))

@@ -162,7 +162,10 @@ export function ProfilScreen() {
   const restaurer = async () => {
     // L'invité restaure aussi : l'abonnement est à l'identifiant Apple.
     try {
-      const ok = (await restaurerPro()) === 'restaure';
+      const issue = await restaurerPro();
+      // Annulé, ou déjà en route : rien à dire.
+      if (issue !== 'restaure' && issue !== 'aucun') return;
+      const ok = issue === 'restaure';
       alerte(
         ok ? 'Abonnement restauré' : 'Aucun achat trouvé',
         ok
