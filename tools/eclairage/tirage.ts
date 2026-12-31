@@ -57,8 +57,10 @@ function essayer(g: number, l: LogementDuBanc, p: PieceDuBanc) {
   const sert = (q: (typeof ps)[number]) => 2 * plateaux.filter((x) => pendAuDessus(x.m, q.points, piece.hauteur)).length + (q.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1 : 0);
   const sortes = (q: (typeof ps)[number]) => new Set(q.familles).size;
   const charge = (q: (typeof ps)[number]) => q.familles.includes('corniche') && q.familles.some((f) => /^(trame|lignes?|angles|paires|pourtour)$/.test(f));
+  // La mieux notée, mais de travers, ne bat pas celle qui est droite.
+  const droite = ps.length > 0 && !presqueAlignes(piece, ps[0]);
   for (const q of ps.slice(1)) {
-    if (q.note > ps[0].note && q.points.length <= ps[0].points.length && sortes(q) <= sortes(ps[0]) && sert(q) >= sert(ps[0]) && (charge(ps[0]) || !charge(q))) faute('la conseillée est battue partout', ou(q.nom));
+    if (q.note > ps[0].note && !(droite && presqueAlignes(piece, q)) && q.points.length <= ps[0].points.length && sortes(q) <= sortes(ps[0]) && sert(q) >= sert(ps[0]) && (charge(ps[0]) || !charge(q))) faute('la conseillée est battue partout', ou(q.nom));
     if (q.note > ps[0].note + 10) faute('la conseillée est bien moins bonne qu’une autre', ou(`${ps[0].nom} ${ps[0].note} < ${q.nom} ${q.note}`));
   }
   for (const f of fautesDuChoix(piece, ps)) faute(f.replace(/ (?:: |\().*/, ''), ou(f));
