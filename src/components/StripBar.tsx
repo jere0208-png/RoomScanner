@@ -40,6 +40,7 @@ import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 export interface StripAction {
@@ -315,7 +316,7 @@ export function RangeeDActions({
       vers > 0
         ? pages.arrets.find((b) => b > x + 4) ?? pages.arrets[pages.arrets.length - 1]
         : [...pages.arrets].reverse().find((b) => b < x - 4) ?? 0;
-    defile.current?.scrollTo({ x: cible, animated: true });
+    defile.current?.scrollTo({ x: cible, animated: !reduireLesAnimations() });
   };
   const fleche = (cote: 'gauche' | 'droite') => (
     <View pointerEvents="box-none" style={[rangee.bord, cote === 'droite' ? rangee.aDroite : rangee.aGauche]}>

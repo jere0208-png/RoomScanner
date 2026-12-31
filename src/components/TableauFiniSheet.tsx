@@ -60,7 +60,7 @@ export function TableauFiniSheet({
   if (!visible) return null;
   const echelle = lecture ? Math.max(0.6, (width - 40) / lecture.largeurMm) : 1;
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduireLesAnimations() ? 'fade' : 'slide'} presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={[s.fond, { paddingTop: marges.top }]}>
         <EnTetePage titre="Le tableau" onRetour={onClose} />
         <Text style={s.sous}>

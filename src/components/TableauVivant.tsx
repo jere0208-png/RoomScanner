@@ -195,6 +195,10 @@ function Module({
   /* IL SE CLIPSE : il tombe d'un rien et se pose d'un ressort court. */
   const arrivee = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduireLesAnimations()) {
+      arrivee.setValue(1);
+      return;
+    }
     Animated.spring(arrivee, {
       toValue: 1,
       stiffness: 420,
@@ -416,6 +420,7 @@ export function usePulsation(cle: string | number): Animated.Value {
       premier.current = false;
       return;
     }
+    if (reduireLesAnimations()) return;
     v.setValue(0.92);
     Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2.2)), useNativeDriver: true }).start();
   }, [cle, v]);

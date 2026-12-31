@@ -156,13 +156,13 @@ export function AstuceHote() {
     if (!immobile) onde.start();
     const entrer = Animated.timing(vie, {
       toValue: 1,
-      duration: GLISSE_ASTUCE,
+      duration: immobile ? 0 : GLISSE_ASTUCE,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     const sortir = Animated.timing(vie, {
       toValue: 0,
-      duration: GLISSE_ASTUCE,
+      duration: immobile ? 0 : GLISSE_ASTUCE,
       easing: Easing.in(Easing.cubic),
       useNativeDriver: true,
     });

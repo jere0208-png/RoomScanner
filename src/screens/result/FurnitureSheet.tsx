@@ -54,6 +54,7 @@ import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
+import { dureeDuMouvement, reduireLesAnimations } from '../../ui/useReduceMotion';
 import { fr } from './format';
 import { getStyles, largeurDeVignette } from './styles';
 import { CroixFermer } from '../../components/CroixFermer';
@@ -414,7 +415,7 @@ const TuileMeuble = React.memo(function Tuile({
           depart.current = { x: pageX, y: pageY };
           leve.current = false;
           renonce.current = false;
-          Animated.timing(prise, {
+          if (!reduireLesAnimations()) Animated.timing(prise, {
             toValue: 0.5,
             duration: ATTENTE_LEVEE,
             useNativeDriver: true,
@@ -424,7 +425,7 @@ const TuileMeuble = React.memo(function Tuile({
             leve.current = true;
             setEnMain(true);
             haptic('leger');
-            Animated.spring(prise, {
+            if (!reduireLesAnimations()) Animated.spring(prise, {
               toValue: 1,
               friction: 6,
               tension: 120,
@@ -660,7 +661,7 @@ export function FurnitureSheet({
   React.useEffect(() => {
     Animated.timing(voile, {
       toValue: enMain ? 0 : 1,
-      duration: enMain ? 160 : 130,
+      duration: dureeDuMouvement(enMain ? 160 : 130),
       useNativeDriver: true,
     }).start();
   }, [enMain, voile]);

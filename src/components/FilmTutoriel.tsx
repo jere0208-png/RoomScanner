@@ -883,8 +883,9 @@ export function FilmTutoriel({
   /** La fin d'un chapitre : l'image se fige, « Suivant » apparaît. */
   const conclure = useCallback(() => {
     setFini(true);
-    Animated.spring(bouton, { toValue: 1, damping: 15, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
-  }, [bouton]);
+    if (reduit) bouton.setValue(1);
+    else Animated.spring(bouton, { toValue: 1, damping: 15, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
+  }, [bouton, reduit]);
 
   useEffect(() => {
     setFini(false);
@@ -924,9 +925,9 @@ export function FilmTutoriel({
       onFini();
       return;
     }
-    Animated.timing(coupure, { toValue: 1, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
+    Animated.timing(coupure, { toValue: 1, duration: reduit ? 0 : 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
       setRang((r) => r + 1);
-      Animated.timing(coupure, { toValue: 0, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+      Animated.timing(coupure, { toValue: 0, duration: reduit ? 0 : 160, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     });
   };
 

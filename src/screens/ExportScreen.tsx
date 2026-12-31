@@ -37,6 +37,7 @@ import {
 import { batirDUneTraite, batirSansFiger, type BatisseSansFiger } from '../export/batirSansFiger';
 import { ApercuDuDossier, imagesAlignees } from '../components/ApercuDuDossier';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement } from '../ui/useReduceMotion';
 import {
   filtrerAuNiveau,
   niveauxPresents,
@@ -885,7 +886,7 @@ const styles = getStyles(c);
   useEffect(() => {
     Animated.timing(fade, {
       toValue: 1,
-      duration: 240,
+      duration: dureeDuMouvement(240),
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();

@@ -40,6 +40,7 @@ import { messagesVisibles, useNotifications } from '../store/notifications';
 import type { GenreMessage, Message } from '../net/messages';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement } from '../ui/useReduceMotion';
 import { EnTetePage, PLAFOND_TITRE, RondBarre } from '../components/EnTetePage';
 import { Presse } from '../components/Presse';
 
@@ -168,10 +169,10 @@ export function NotificationsScreen() {
     marquerLu(m.id);
     setOuvert(m);
     detail.setValue(0);
-    Animated.timing(detail, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(detail, { toValue: 1, duration: dureeDuMouvement(320), easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   };
   const fermer = (apres?: () => void) => {
-    Animated.timing(detail, { toValue: 0, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+    Animated.timing(detail, { toValue: 0, duration: dureeDuMouvement(240), easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
       setOuvert(null);
       apres?.();
     });

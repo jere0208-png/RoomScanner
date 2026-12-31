@@ -57,6 +57,7 @@ import {
 } from '../../geometry/existant';
 import type { TableauExistant } from '../../store/scanStore';
 import { haptic } from '../../ui/haptic';
+import { dureeDuMouvement } from '../../ui/useReduceMotion';
 import { annoncer } from '../../ui/annoncer';
 import {
   nommerOrgane,
@@ -242,7 +243,7 @@ export function ExistantSheet({
   useEffect(() => {
     Animated.timing(jauge, {
       toValue: jugees.length > 0 ? tenues / jugees.length : 0,
-      duration: 380,
+      duration: dureeDuMouvement(380),
       useNativeDriver: false,
     }).start();
   }, [jauge, tenues, jugees.length]);

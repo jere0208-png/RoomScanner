@@ -86,7 +86,7 @@ export function ElecSheet({
       transparent
       // La page du mur monte du bas, comme toute page entière d'iOS ; le
       // catalogue, simple fenêtre, apparaît en fondu.
-      animationType={plein ? 'slide' : 'fade'}
+      animationType={plein && !reduireLesAnimations() ? 'slide' : 'fade'}
       onRequestClose={onClose}>
       <View
         style={[

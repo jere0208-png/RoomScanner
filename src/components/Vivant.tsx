@@ -32,6 +32,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 import { Circle, G, Polyline } from 'react-native-svg';
+import { dureeDuMouvement, reduireLesAnimations } from '../ui/useReduceMotion';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
@@ -68,6 +69,8 @@ export function useNaissances(ids: string[], vie = VIE_ONDEE): Set<string> {
     const neufs = ids.filter((id) => !vus.current!.has(id));
     if (neufs.length === 0) return;
     for (const id of neufs) vus.current!.add(id);
+    // « Réduire les animations » : la pose est là, sans anneau ni tissage.
+    if (reduireLesAnimations()) return;
     setNes((avant) => new Set([...avant, ...neufs]));
     const m = setTimeout(() => {
       setNes((avant) => {
@@ -225,7 +228,7 @@ export function ApparitionSvg({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     Animated.timing(t, {
       toValue: 1,
-      duration: 300,
+      duration: dureeDuMouvement(300),
       easing: Easing.out(Easing.quad),
       useNativeDriver: false,
     }).start();

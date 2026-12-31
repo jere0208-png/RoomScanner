@@ -251,7 +251,7 @@ export function PaywallScreen() {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={fermer}>
+    <Modal visible={visible} animationType={reduireLesAnimations() ? 'fade' : 'slide'} onRequestClose={fermer}>
       {/* Le bord gauche ferme la page, comme la flèche et comme le bouton
           « retour » d'Android : une page qui s'ouvre en glissant doit pouvoir
           se fermer pareil. */}

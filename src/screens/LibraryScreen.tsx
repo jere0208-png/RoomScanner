@@ -45,6 +45,7 @@ import {
 } from '../store/scanStore';
 import { COURRIEL_SUPPORT, envoyerUnDiagnostic, infosDeLApp } from '../native/support';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement, reduireLesAnimations } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
 import { useModeElec } from '../store/usage';
 import {
@@ -609,6 +610,7 @@ function FolderTile({
       premier.current = false;
       return;
     }
+    if (reduireLesAnimations()) return;
     chute.setValue(0);
     Animated.timing(chute, {
       toValue: 1,
@@ -1167,7 +1169,7 @@ export function LibraryScreen() {
     shift.setValue(0);
     Animated.timing(lift, {
       toValue: 0,
-      duration: 160,
+      duration: dureeDuMouvement(160),
       useNativeDriver: true,
     }).start();
     if (deposer && scan && cible) {
@@ -1226,6 +1228,10 @@ export function LibraryScreen() {
       setDragId(id);
       // Elle naît là où le doigt se trouve, pas au coin de l'écran.
       bulle.setValue({ ...doigt.current });
+      if (reduireLesAnimations()) {
+        lift.setValue(1);
+        return;
+      }
       Animated.spring(lift, {
         toValue: 1,
         damping: 15,

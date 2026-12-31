@@ -991,7 +991,8 @@ export function Iso3DView({
    */
   const battement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (allumees.size === 0) return;
+    // « Réduire les animations » : la lampe reste allumée, sans souffler.
+    if (allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.sequence([
         Animated.timing(battement, {
@@ -1010,7 +1011,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, battement]);
+  }, [allumees.size, battement, reduitAnimations]);
   /*
     LA NUIT ÉCLAIRE PLUS FORT — voir `ECLAT_LAMPE`. Éteindre la maquette
     sans rehausser les halos, c'est perdre des deux côtés : le bâti s'assombrit
@@ -1048,7 +1049,8 @@ export function Iso3DView({
    */
   const onde = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (allumees.size === 0) return;
+    // Sans l'onde, le premier anneau reste : la prise se lit encore alimentée.
+    if (allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.timing(onde, {
         toValue: 1,
@@ -1059,7 +1061,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, onde]);
+  }, [allumees.size, onde, reduitAnimations]);
   /** L'éclat de l'anneau de rang `k` : il passe, puis c'est au suivant. */
   const eclat = (k: number) =>
     onde.interpolate({
