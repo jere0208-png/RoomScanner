@@ -89,6 +89,10 @@ const BRUTS: WallSeg[] = [
   placo(refend('sejour-sud', 0, 4.2, 5, 4.2)),
   placo(refend('bureau-est', 2.6, 4.2, 2.6, 6)),
   placo(refend('chambre-sud', 5, 3.6, 8, 3.6)),
+  // ESSAI : un couloir, un studio, et une pièce de vitres.
+  mur('couloir-n', 10, 0, 15.5, 0), mur('couloir-e', 15.5, 0, 15.5, 1.2), mur('couloir-s', 15.5, 1.2, 10, 1.2), mur('couloir-o', 10, 1.2, 10, 0),
+  mur('studio-n', 10, 2.5, 15.5, 2.5), mur('studio-e', 15.5, 2.5, 15.5, 6.9), mur('studio-s', 15.5, 6.9, 10, 6.9), mur('studio-o', 10, 6.9, 10, 2.5),
+  mur('verres-n', 17, 0, 21.6, 0), mur('verres-e', 21.6, 0, 21.6, 4.6), mur('verres-s', 21.6, 4.6, 17, 4.6), mur('verres-o', 17, 4.6, 17, 0),
 ];
 
 const WALLS = mergeColinear(splitAtJunctions(weldCorners(BRUTS)));
@@ -115,6 +119,9 @@ const baie = (
 });
 
 const OPENINGS: WallSeg[] = [
+  baie('c-1', 'door', 11, 1.2, 11.83, 1.2, 2.04), baie('c-2', 'door', 13, 1.2, 13.83, 1.2, 2.04), baie('c-3', 'door', 10, 0.2, 10, 1.03, 2.04),
+  baie('st-f1', 'window', 12.4, 6.9, 13.6, 6.9, 1.2, 0.95), baie('st-f2', 'window', 14.1, 6.9, 15, 6.9, 1.2, 0.95), baie('st-p', 'door', 14.3, 2.5, 15.13, 2.5, 2.04),
+  baie('v-f', 'window', 19.2, 0, 20.4, 0, 1.2, 0.95), baie('v-p', 'door', 19.6, 4.6, 20.43, 4.6, 2.04),
   // La porte palière, dans l'entrée.
   baie('porte-entree', 'door', 3.3, 6, 4.23, 6, 2.04),
   // L'entrée s'ouvre sur le séjour par un passage sans porte.
@@ -167,6 +174,7 @@ const PIECES: { nom: string; kind?: RoomKind; ici: { x: number; z: number } }[] 
   { nom: 'Salle d’eau', kind: 'bathroom', ici: { x: 6.5, z: 4.8 } },
   { nom: 'Bureau', ici: { x: 1.3, z: 5.1 } },
   { nom: 'Entrée', ici: { x: 3.8, z: 5.1 } },
+  { nom: 'Couloir', ici: { x: 12, z: 0.6 } }, { nom: 'Studio', kind: 'sejourCuisine', ici: { x: 12.5, z: 4 } }, { nom: 'Vitres', ici: { x: 19.3, z: 2.3 } },
 ];
 
 const ITEMS = new Map<string, CatalogItem>(
@@ -264,6 +272,13 @@ const OBJECTS: ObjectData[] = [
   meuble('biblio', 1.75, 4.2 + NU + 0.14, 2),
   // Entrée.
   meuble('plante', 4.62, 5.55),
+  meuble('console', 15.32, 0.6, 3), meuble('tapis', 12.6, 0.6),
+  meuble('frigo', 10.37, 2.83, 2), meuble('meubleBas120', 11.27, 2.80, 2), meuble('plaque', 12.17, 2.80, 2),
+  meuble('lit140', 10.95, 5.9), meuble('chevet', 11.95, 6.7),
+  meuble('tableRonde', 13.3, 4.2), meuble('chaise', 13.3, 3.4, 2), meuble('chaise', 13.3, 5.0),
+  meuble('canape2', 15.05, 5.0, 3), meuble('planteHaute', 15.1, 6.5),
+  meuble('doucheItalienne', 17.95, 0.46, 2), meuble('douche', 21.14, 0.46, 3), meuble('baignoireDouche', 21.22, 2.8, 3),
+  meuble('vitrine', 17.22, 1.9, 1), meuble('aquarium', 17.21, 3.2, 1), meuble('cheminee', 18.6, 4.32),
 ];
 
 /*
@@ -454,7 +469,15 @@ export function appartementExemple() {
   const [S, C, E, B, H] = [/jour/i, /chambre/i, /eau|bain/i, /bureau/i, /entr/i].map(de);
   const pt = (roomId: string, id: string, kind: CeilingKind, x: number, z: number, luminaire?: object, plus: object = {}) =>
     ({ id, kind, roomId, at: { x, z }, commands: ['exemple-inter-sejour'], ...(luminaire ? { luminaire } : null), ...plus }) as CeilingFixture;
+  const [K, T, V] = [/couloir/i, /studio/i, /vitres/i].map(de);
+  const ajouts = [
+    pt(K, 'k-a', 'dcl', 11.4, 0.6), pt(K, 'k-b', 'dcl', 14, 0.6),
+    pt(T, 't-a', 'dcl', 13.3, 4.2, { modele: 'abat-jour' }), pt(T, 't-b', 'spot', 10.9, 3.4), pt(T, 't-c', 'spot', 12.1, 3.4), pt(T, 't-d', 'dcl', 11.0, 5.4),
+    pt(V, 'v-a', 'dcl', 19.8, 1.0, { modele: 'verre-souffle' }), pt(V, 'v-b', 'dcl', 18.3, 1.3, { modele: 'verre-souffle', finition: 'ambre' }),
+    pt(V, 'v-c', 'dcl', 20.5, 1.2, { modele: 'verre-souffle', finition: 'clair' }),
+  ];
   const garni = [
+    ...ajouts,
     pt(S, 'repas', 'dcl', 1.3, 2.1, { modele: 'dome', finition: 'noir', taille: 0.45, descente: 0.95 }),
     pt(S, 'salon', 'dcl', 3.75, 1.75, { modele: 'plafonnier-tissu' }),
     pt(S, 's1', 'spot', 1.0, 0.75), pt(S, 's2', 'spot', 1.9, 0.75), pt(S, 's3', 'spot', 2.8, 0.75),
@@ -468,7 +491,7 @@ export function appartementExemple() {
     : /chevet/.test(f.id) ? [f, { ...f, id: `ap-${f.id}`, kind: 'applique', height: 1.35, luminaire: { modele: 'applique-haut-bas' } } as Fixture]
     : [f]);
   // Le catalogue entier, une lampe par regard (voir `.maestro/07_eclairage.yaml`).
-  if (rooms.length > 0) {
+  if (rooms.length > 99) {
     const catalogue = [
       pt(S, 'k1', 'dcl', 2.8, 2.85, { modele: 'dome', finition: 'noir', taille: 0.45, descente: 0.38 }),
       pt(S, 'k2', 'dcl', 3.7, 2.55, { modele: 'globe-opalin' }),
