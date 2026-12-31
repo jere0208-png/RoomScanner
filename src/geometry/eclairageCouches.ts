@@ -739,9 +739,18 @@ function auMur(l: Lecture, mur: MurLu, t: number, hauteur: number, large: number
   return !l.humides.length || [-0.5, 0, 0.5].every((k) => [0.06, 0.15].every((d) => { const v = volumeAt(surLeMur({ mur }, t + k * large, d), hauteur, l.humides); return v === null || v === 2; }));
 }
 
+/** Entre les meubles hauts et la hotte, une applique d'ambiance n'a rien à faire : la cuisine a ses spots. */
+const surLaCuisine = (l: Lecture, p: Pt): boolean => {
+  if (l.piece.usage !== 'cuisine' && l.piece.usage !== 'sejour') return false;
+  const devant = (mur: MurLu, ts: number[]) => { const { t, d } = contreLeMur(mur, p); return Math.abs(d) < 0.2 && t > Math.min(...ts) - 0.2 && t < Math.max(...ts) + 0.2; };
+  return l.besoins.some((b) => b.quoi === 'cuisiner' && !!b.rangee && devant(b.rangee.mur, [b.rangee.de, b.rangee.a]))
+    // Un évier seul, un réfrigérateur au bout de la rangée : la même chose.
+    || l.meubles.some((m) => !!m.dos && /^(sink|stove|cooktop|oven|refrigerator)$/.test(m.category) && devant(m.dos, m.coins.map((c) => contreLeMur(m.dos!, c).t)));
+};
+
 function applique(l: Lecture, role: RoleDeLuminaire, mur: MurLu, t: number, hauteur: number, couche: Couche, voulu: Voulu = {}): P | null {
   const f = luminaire(l, role, voulu);
-  if (!f || !auMur(l, mur, t, hauteur, f.d)) return null;
+  if (!f || !auMur(l, mur, t, hauteur, f.d) || surLaCuisine(l, surLeMur({ mur }, t, 0))) return null;
   return { ...point('mural', surLeMur({ mur }, t, 0), f, couche, role, voulu), mur: { hauteur, nx: mur.n.x, nz: mur.n.z } };
 }
 
@@ -897,15 +906,6 @@ function lavage(l: Lecture): CoucheDeLumiere | null {
 /** Au-dessus des yeux ; sous un plafond bas ou une pente, juste ce qu'il faut plus bas. */
 const hautDApplique = (l: Lecture): number => Math.max(1.6, Math.min(R.COULOIR.hauteur, l.H - 0.36));
 
-/** Entre les meubles hauts et la hotte, une applique d'ambiance n'a rien à faire : la cuisine a ses spots. */
-const surLaCuisine = (l: Lecture, p: Pt): boolean => {
-  if (l.piece.usage !== 'cuisine' && l.piece.usage !== 'sejour') return false;
-  const devant = (mur: MurLu, ts: number[]) => { const { t, d } = contreLeMur(mur, p); return Math.abs(d) < 0.2 && t > Math.min(...ts) - 0.2 && t < Math.max(...ts) + 0.2; };
-  return l.besoins.some((b) => b.quoi === 'cuisiner' && !!b.rangee && devant(b.rangee.mur, [b.rangee.de, b.rangee.a]))
-    // Un évier seul, un réfrigérateur au bout de la rangée : la même chose.
-    || l.meubles.some((m) => !!m.dos && /^(sink|stove|cooktop|oven|refrigerator)$/.test(m.category) && devant(m.dos, m.coins.map((c) => contreLeMur(m.dos!, c).t)));
-};
-
 /** Des appliques sur un mur, entre deux bornes, là où il est assez haut : à écarts égaux, ou moins nombreuses. */
 function surCeMur(l: Lecture, mur: MurLu, de: number, a: number, h = hautDApplique(l)): P[] {
   const bas = (t: number) => l.hauteurEn(surLeMur({ mur }, t, 0.06)) < h + 0.35;
@@ -916,7 +916,7 @@ function surCeMur(l: Lecture, mur: MurLu, de: number, a: number, h = hautDAppliq
     for (const k of n > 1 ? [1, 0.85, 1.12] : [1]) for (const e of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, ...(n === 1 ? [0.8, -0.8, 1.1, -1.1, 1.4, -1.4] : [])]) {
       const c = (de + a) / 2;
       const ps = repartis(de, a, n).map((t) => applique(l, 'applique', mur, c + (t - c) * k + e, h, 'general'));
-      if (ps.every((p): p is P => !!p && !surLaCuisine(l, p.at))) return ps;
+      if (ps.every((p): p is P => !!p)) return ps;
     }
   }
   return [];
