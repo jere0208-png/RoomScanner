@@ -4255,6 +4255,20 @@ export function avecLesJouesManquantes(walls: WallSeg[], decroches = true): Wall
   return ajouts.length ? [...walls, ...ajouts] : walls;
 }
 
+/** Le mur court-il sur l'une des deux faces du refend ? */
+const surLaBande = (w: WallSeg, r: BandeDeRefend): boolean => {
+  const [a, b] = [w.a, w.b].map((p) => (p.x - r.o.x) * r.n.x + (p.z - r.o.z) * r.n.z);
+  return Math.abs(a - b) < 0.1 && Math.min(Math.abs((a + b) / 2), Math.abs((a + b) / 2 - r.e)) < 0.09;
+};
+
+/** Un refend reconnu, plus épais que la fusion ordinaire : sa ligne, ses deux faces à 0 et à `e` le long de `n` (voir `refends`). */
+export interface BandeDeRefend {
+  o: Pt;
+  u: Pt;
+  n: Pt;
+  e: number;
+}
+
 export function fusionnerMursDoubles(
   murs: WallSeg[],
   /*
@@ -4266,6 +4280,7 @@ export function fusionnerMursDoubles(
   ecartMax = 0.45,
   /** Reconnaître ce qui avance devant un mur (voir `releveSoude`). */
   decroches = true,
+  refends: readonly BandeDeRefend[] = [],
 ): WallSeg[] {
   const walls = avecLesJouesManquantes(sansEclatsLeLong(murs), decroches);
   const out: WallSeg[] = [];
@@ -4357,7 +4372,7 @@ export function fusionnerMursDoubles(
         const uo = { x: (o.b.x - o.a.x) / lo2, z: (o.b.z - o.a.z) / lo2 };
         if (Math.abs(u.x * uo.x + u.z * uo.z) < 0.95) continue;
         // Distance latérale : les deux bouts doivent longer la même ligne.
-        if (Math.abs(cote(o.a)) > ecartMax || Math.abs(cote(o.b)) > ecartMax) continue;
+        if ((Math.abs(cote(o.a)) > ecartMax || Math.abs(cote(o.b)) > ecartMax) && !refends.some((r) => surLaBande(w, r) && surLaBande(o, r))) continue;
         // Recouvrement le long de l'axe : bout à bout ne compte pas.
         const t0 = Math.min(t(o.a), t(o.b));
         const t1 = Math.max(t(o.a), t(o.b));
@@ -7136,8 +7151,8 @@ export function detectRooms(
  * vont. `decroches` : reconnaître ce qui avance devant un mur, une gaine, un
  * poteau, un doublage.
  */
-export function souderLesMurs(murs: WallSeg[], decroches = true): WallSeg[] {
-  const reunis = fusionnerMursDoubles(preEquerrage(murs), undefined, decroches);
+export function souderLesMurs(murs: WallSeg[], decroches = true, refends: readonly BandeDeRefend[] = []): WallSeg[] {
+  const reunis = fusionnerMursDoubles(preEquerrage(murs), undefined, decroches, refends);
   const joints = joindreLesCoins(epaisseursAccordees(weldCorners(reunis, undefined, decroches)), undefined, decroches);
   return sansEclats(mergeColinear(splitAtJunctions(prolongerLesBouts(joints, decroches))), []).walls;
 }

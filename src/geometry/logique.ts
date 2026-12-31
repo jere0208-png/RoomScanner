@@ -38,7 +38,8 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type ProfilDessus } from './coffreLidar';
 import { percerLesDoublages } from './doublages';
-import { AIRE_SANS_PORTE, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type Pt, type WallSeg } from './floorplan';
+import { AIRE_SANS_PORTE, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type BandeDeRefend, type Pt, type WallSeg } from './floorplan';
+import { gardeLesPieces, refendsEpais } from './refends';
 
 /** Les écarts que le scan fait, et en deçà desquels on aligne (m, °). */
 export const TOLERANCES_DU_RELEVE = {
@@ -531,7 +532,28 @@ export function releveLogique(walls: WallSeg[], openings: WallSeg[]): { walls: W
  * doublage le traverse, on n'en fait qu'un mur épais (`percerLesDoublages`).
  */
 export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg[]; openings: WallSeg[] } {
-  const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
+  let plan = souderEtJuger(murs, baies);
+  const refends = refendsEpais(murs, plan);
+  if (refends.length === 0) return plan;
+  // Tous d'un coup ; s'il en coûte une pièce, un par un.
+  const essayer = (liste: BandeDeRefend[]) => {
+    const essai = souderEtJuger(murs, baies, liste);
+    return gardeLesPieces(plan, essai) ? essai : null;
+  };
+  const tous = essayer(refends);
+  if (tous || refends.length === 1) return tous ?? plan;
+  const tenus: BandeDeRefend[] = [];
+  for (const r of refends.slice(0, 6)) {
+    const essai = essayer([...tenus, r]);
+    if (!essai) continue;
+    plan = essai;
+    tenus.push(r);
+  }
+  return plan;
+}
+
+function souderEtJuger(murs: WallSeg[], baies: WallSeg[], refends: readonly BandeDeRefend[] = []): { walls: WallSeg[]; openings: WallSeg[] } {
+  const [neuf, simple] = [souderLesMurs(murs, true, refends), souderLesMurs(murs, false, refends)];
   const pareil = (w: WallSeg, v?: WallSeg) =>
     !!v && w.id === v.id && Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z, w.b.x - v.b.x, w.b.z - v.b.z) < 1e-4;
   // Aucun décroché : rien à départager.
