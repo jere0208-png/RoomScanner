@@ -83,6 +83,21 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 | Saillie de 10 à 30 cm de large | 0 à 13 | 25 à 71 |
 | La face elle-même manque | 0 | 0 (RoomPlan ne l'a pas rendue) |
 
+**1 bis. Dans un logement entier** (`tools/epreuves/logements` : cinq pièces, chacune relevée sur ses propres faces ; graines 20000 à 20199, tirées une fois le réglage fini). LA CAUSE : la face d'un décroché, à 30 cm de la cloison, passait pour l'autre face de cette cloison (`fusionnerMursDoubles` réunit jusqu'à 45 cm). Le décroché s'effaçait ; dans un angle de façade, sa joue emportait le coin, et la pièce avec. Corrigé : ce qu'une joue d'équerre relie à un mur avance DEVANT lui, ce n'est pas son autre face.
+
+| Sur 200 logements, bruit 7 mm | Cinq pièces, avant | après | Séjour à son contour, avant | après |
+|---|---|---|---|---|
+| Gaine, angle de façade et cloison | 167 | 200 | 142 | 200 |
+| Gaine, angle de deux cloisons | 200 | 200 | 0 | 200 |
+| Poteau de façade | 198 | 200 | 198 | 200 |
+| Poteau sur cloison | 200 | 200 | 0 | 200 |
+| Doublage arrêté sur cloison | 200 | 200 | 0 | 200 |
+| Sans décroché | 200 | 200 | 200 | 200 |
+
+- Poteaux de 15 à 40 cm, RoomPlan ayant sauté tout mur de moins de 35 cm : la façade restait trouée et le séjour perdait son sol 126 fois sur 200 ; avec une gaine d'angle, 76 fois. Il n'en reste aucun : le mur se referme droit, sans le poteau.
+- Le vide derrière un poteau adossé à une cloison restait blanc ; il se dessine plein, comme une gaine.
+- Restent : bruit de 15 mm et gaine de façade, 8 contours faux sur 200 (66 avant), aucune pièce perdue (29 avant) ; poteau de façade de moins de 30 cm, 24 sur 200 sans leur contour, comme avant ; mur de façade décalé de 12 cm d'une pièce à l'autre, recollé en biais comme avant.
+
 **2. Une seule mémoire de profondeur** (`RoomScanMemoire.swift`), dès la première image, un pixel sur quatre, sans attendre la fenêtre. Elle remplace le nuage général (plein à 250 000 grains) et les abords des baies. Mesuré sur Linux, avec le vrai Swift : 0,5 ms par image (99 sur 100 sous 0,75 ; pire 10, quand elle double), 18,2 Mo au plus, 1 Mo au départ. Relire, mémoire pleine : 5 ms par baie, 10 ms par mur. Elle note où regarde chaque surface, si l'iPhone en était sûr, et si on l'a vue de deux endroits à 50 cm.
 
 **CE QUI EST LIVRÉ** : les retours rendus par RoomPlan, et la mémoire de profondeur. CEUX QUE NOUS LISONS NE SE TRACENT PAS (`RETOURS_LUS.tracer`, un seul interrupteur) : ils se comptent. Le contre-essai confirme 60 à 65 justes sur 70, mais trouve 14 à 37 faux sur 336 pièges, dans six familles absentes de notre banc : colonne de 20 à 31 cm au plafond, meuble de 28 à 32 cm de fond au plafond, porte de 2,40 m ouverte contre le mur, placard coulissant toute hauteur, voilage tendu sans fenêtre déclarée, rideau poussé loin d'une fenêtre. On rallumera sur un relevé réel.

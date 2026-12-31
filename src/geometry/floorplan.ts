@@ -4025,6 +4025,47 @@ function joues(w: WallSeg, o: WallSeg, walls: WallSeg[]): boolean {
   });
 }
 
+/**
+ * CE QUI AVANCE DEVANT UN MUR N'EST PAS SON AUTRE FACE — une gaine, un poteau,
+ * un doublage adossés à la cloison d'à côté : leur face est à 30 cm du mur de
+ * la pièce voisine, et la fusion l'y couchait. La gaine disparaissait ; dans
+ * un angle de façade, sa joue emportait le coin, et UNE PIÈCE ENTIÈRE avec
+ * (banc `logements`, 6 sur 40). `x` avance si une joue d'équerre la relie, à
+ * son bout, au mur `p` qu'elle prolonge en décalé.
+ */
+function devantQuelsMurs(x: WallSeg, walls: WallSeg[]): WallSeg[] {
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.08;
+  const [lx, u] = [segLength(x), unit(x)];
+  const out: WallSeg[] = [];
+  for (const j of walls) {
+    const lj = segLength(j);
+    if (j.type !== 'wall' || j === x || lj < DEUX_FACES || lj > RETOUR_MAX) continue;
+    const uj = unit(j);
+    if (Math.abs(uj.x * u.x + uj.z * u.z) > 0.2) continue;
+    for (const [ici, la] of [[j.a, j.b], [j.b, j.a]]) {
+      const bout = pres(ici, x.a) ? x.a : pres(ici, x.b) ? x.b : null;
+      if (!bout) continue;
+      const loin = bout === x.a ? x.b : x.a;
+      const v = { x: (loin.x - bout.x) / lx, z: (loin.z - bout.z) / lx };
+      for (const p of walls) {
+        if (p.type !== 'wall' || p === x || p === j || !(pres(la, p.a) || pres(la, p.b))) continue;
+        const up = unit(p);
+        if (Math.abs(up.x * u.x + up.z * u.z) < 0.95) continue;
+        /*
+          DU MÊME CÔTÉ DE LA JOUE, les deux se font face : le flanc d'un poteau
+          à 40 cm de l'angle, et la cloison. Un mur, lui, est plus long qu'épais.
+        */
+        const m = { x: (p.a.x + p.b.x) / 2 - bout.x, z: (p.a.z + p.b.z) / 2 - bout.z };
+        if (m.x * v.x + m.z * v.z < 0 || (lj >= 0.15 && Math.min(lx, segLength(p)) < 1.2 * lj)) out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/** Au-delà de cet écart (m), deux relevés parallèles sont les deux faces d'un mur, pas la même vue deux fois. */
+const DEUX_FACES = 0.05;
+
 /** En deçà (m), un décalage sans joue peut n'être que du bruit : on ne dessine rien. */
 const DECROCHE_MIN = 0.08;
 
@@ -4055,12 +4096,17 @@ export function avecLesJouesManquantes(walls: WallSeg[]): WallSeg[] {
       const d = Math.abs(cote(pres));
       if (d < DECROCHE_MIN || d > 0.45 || (auBout ? t(loin) < L : t(loin) > 0)) continue;
       if (Math.abs(t(pres) - t(fin)) > (d < 0.12 ? 0.05 : 0.1)) continue;
-      // Un troisième mur vient là : c'est lui qui les sépare, ou une cloison.
+      // Un troisième mur vient là : c'est lui qui les sépare, ou une cloison. L'autre face du mur, derrière, non.
       const seg = { a: fin, b: pres };
+      const derriere = (x: WallSeg) => {
+        const c = (cote(x.a) + cote(x.b)) / 2;
+        return Math.abs(unit(x).x * u.x + unit(x).z * u.z) > 0.95 && (c * cote(pres) <= 0 || Math.abs(c) >= d + 0.04);
+      };
       const pris = murs.some(
         (x) =>
           x !== w &&
           x !== o &&
+          !derriere(x) &&
           ([x.a, x.b].some((p) => pointOnSeg(p, seg.a, seg.b).dist < 0.12) ||
             [fin, pres].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12)),
       );
@@ -4084,6 +4130,7 @@ export function fusionnerMursDoubles(
   const walls = avecLesJouesManquantes(sansEclatsLeLong(murs));
   const out: WallSeg[] = [];
   const absorbes = new Set<string>();
+  const retenus = new Set<string>();
   /*
     UN MUR ÉPAIS VU DE SES DEUX CÔTÉS — revue « Sébastien ». Entre une
     chambre et un garage, les deux faces d'un mur de 20 cm étaient réunies
@@ -4094,7 +4141,6 @@ export function fusionnerMursDoubles(
     leur écart, et les murs qui s'arrêtaient sur l'une ou l'autre face
     viennent le rejoindre.
   */
-  const DEUX_FACES = 0.05;
   const recales: {
     origine: Pt;
     u: Pt;
@@ -4108,11 +4154,24 @@ export function fusionnerMursDoubles(
   }[] = [];
   // Le plus long d'abord : c'est lui qui garde son identité.
   const tries = [...walls].sort((a, b) => segLength(b) - segLength(a));
+  /** L'un des deux avance-t-il devant le mur dont l'autre est une face ? */
+  const devant = new Map(walls.filter((x) => x.type === 'wall').map((x) => [x.id, devantQuelsMurs(x, walls)]));
+  const avance = (w: WallSeg, o: WallSeg, cote: (p: Pt) => number) => {
+    const d = (x: WallSeg) => (cote(x.a) + cote(x.b)) / 2;
+    // Entre les deux, plus près de l'un : le mur, le vrai. Sauf s'il n'est que le fond d'une niche.
+    const cache = (x: WallSeg, y: WallSeg) =>
+      devant.get(x.id)!.some((p) => {
+        const [large, reste] = [Math.abs(d(x) - d(y)), Math.abs(d(p) - d(y))];
+        return large - reste >= DEUX_FACES && Math.abs(large - reste - Math.abs(d(x) - d(p))) < 0.03 && segLength(x) < 3 * segLength(p);
+      });
+    return cache(o, w) || cache(w, o);
+  };
   for (const w of tries) {
     if (absorbes.has(w.id) || w.type !== 'wall') {
       if (w.type !== 'wall') out.push(w);
       continue;
     }
+    retenus.add(w.id);
     const l = segLength(w) || 1;
     const origine = { ...w.a };
     const u = { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
@@ -4134,7 +4193,8 @@ export function fusionnerMursDoubles(
     for (let ajout = true; ajout; ) {
       ajout = false;
       for (const o of tries) {
-        if (o.id === w.id || absorbes.has(o.id) || o.type !== 'wall') continue;
+        // Un mur déjà retenu garde sa place : seul un plus long l'aurait absorbé.
+        if (o.id === w.id || absorbes.has(o.id) || retenus.has(o.id) || o.type !== 'wall') continue;
         const lo2 = segLength(o) || 1;
         const uo = { x: (o.b.x - o.a.x) / lo2, z: (o.b.z - o.a.z) / lo2 };
         if (Math.abs(u.x * uo.x + u.z * uo.z) < 0.95) continue;
@@ -4155,7 +4215,7 @@ export function fusionnerMursDoubles(
         if (commun <= 0.05) continue;
         const decale = Math.abs((cote(o.a) + cote(o.b)) / 2) >= DEUX_FACES;
         if (decale && commun <= Math.min(0.15, 0.5 * Math.min(lo2, hi - lo))) continue;
-        if (decale && joues(w, o, walls)) continue;
+        if (decale && (joues(w, o, walls) || avance(w, o, cote))) continue;
         // Absorbé : le mur retenu prend l'enveloppe des deux.
         absorbes.add(o.id);
         ajout = true;
@@ -5508,6 +5568,23 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
       return cluster.some((k) => memePoint(points[k].wall[points[k].end], autre));
     });
   };
+  /*
+    LA GAINE NE SE SOUDE PAS À L'ANGLE QU'ELLE CACHE : 13 cm devant la façade,
+    contre la cloison, sa face finissait dans le coin et partait en biais. Un
+    bout plus près du mur en retrait que de la face qui avance est à ce mur.
+  */
+  const devant = new Map<WallSeg, WallSeg[]>();
+  const enRetrait = (face: number, coin: number) => {
+    const { wall: x, end } = points[face];
+    const q = points[coin].wall[points[coin].end];
+    if (serre || Math.hypot(q.x - x[end].x, q.z - x[end].z) < COIN_SERRE) return false;
+    if (!devant.has(x)) devant.set(x, devantQuelsMurs(x, out));
+    const lat = (p: Pt, w: WallSeg) => {
+      const u = unit(w);
+      return Math.abs((p.x - w.a.x) * u.z - (p.z - w.a.z) * u.x);
+    };
+    return devant.get(x)!.some((p) => lat(q, p) < lat(q, x));
+  };
   const assigned = new Set<number>();
   const welded = new Set<number>();
   for (let i = 0; i < points.length; i++) {
@@ -5534,7 +5611,7 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
           const pk = points[k].wall[points[k].end];
           return Math.hypot(pk.x - pj.x, pk.z - pj.z) < tol;
         });
-        if (proche && !relies(cluster, j)) {
+        if (proche && !relies(cluster, j) && !cluster.some((k) => enRetrait(j, k) || enRetrait(k, j))) {
           cluster.push(j);
           ajout = true;
         }
@@ -5695,6 +5772,8 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
     const v = ((r.x - p.x) * (q.z - p.z) - (r.z - p.z) * (q.x - p.x)) / d;
     return t > 1e-6 && t < 1 - 1e-6 && v > 1e-6 && v < 1 - 1e-6;
   };
+  const arrive = (A: BoutLibre, sauf: WallSeg) =>
+    out.some((v) => v.type === 'wall' && v !== A.w && v !== sauf && segLength(v) >= 0.3 && pointOnSeg(A.p, v.a, v.b).dist < 0.03);
   const paires: { i: number; j: number; X: Pt; cout: number }[] = [];
   for (let i = 0; i < libres.length; i++) {
     for (let j = i + 1; j < libres.length; j++) {
@@ -5708,6 +5787,8 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
       if (Math.abs(s) > portee || Math.abs(t) > portee) continue;
       // On ne rogne jamais plus du tiers d'un mur.
       if (s < -A.L / 3 || t < -B.L / 3) continue;
+      // Ni un mur qui va jusqu'à un autre, au-delà : ce n'est pas un bout qui dépasse.
+      if ((s < -0.03 && arrive(A, B.w)) || (t < -0.03 && arrive(B, A.w))) continue;
       const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
       const bloque = out.some(
         (v) => v.type === 'wall' && v !== A.w && v !== B.w && (croise(A.p, X, v.a, v.b) || croise(B.p, X, v.a, v.b)),
@@ -5728,7 +5809,9 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
 }
 
 /** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
-const PORTEE_DU_BOUT = 0.3;
+const PORTEE_DU_BOUT = 0.4;
+/** Sur une même ligne, un trou plus court n'est pas un passage : c'est un poteau. */
+const TROU_DE_POTEAU = 0.45;
 /** Un bout qui arrive aussi près d'un angle est cet angle. */
 const AU_RAS_DU_COIN = 0.12;
 
@@ -5744,6 +5827,24 @@ const AU_RAS_DU_COIN = 0.12;
  */
 export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
+  /*
+    LE TROU D'UN POTEAU QUE ROOMPLAN N'A PAS RENDU — la façade s'arrête, reprend
+    30 cm plus loin sur la même ligne, et la pièce n'avait plus de sol. Mieux
+    vaut un mur droit sans son poteau qu'un séjour en moins.
+  */
+  const libres = boutsLibres(out);
+  for (const A of libres) {
+    for (const B of libres) {
+      if (A.w === B.w || roomOf(A.w) !== roomOf(B.w) || A.u.x * B.u.x + A.u.z * B.u.z > -0.99) continue;
+      const v = { x: B.p.x - A.p.x, z: B.p.z - A.p.z };
+      const s = v.x * A.u.x + v.z * A.u.z;
+      if (s <= 0 || s > TROU_DE_POTEAU || Math.abs(v.x * A.u.z - v.z * A.u.x) > 0.06) continue;
+      if (out.some((x) => x !== A.w && x !== B.w && x.type === 'wall' && [0, 0.25, 0.5, 0.75, 1].some((k) => pointOnSeg({ x: A.p.x + v.x * k, z: A.p.z + v.z * k }, x.a, x.b).dist < 0.12))) continue;
+      const m = { x: (A.p.x + B.p.x) / 2, z: (A.p.z + B.p.z) / 2 };
+      A.w[A.end] = { ...m };
+      B.w[B.end] = { ...m };
+    }
+  }
   for (const A of boutsLibres(out)) {
     // Déjà contre un mur : la coupe en T s'en charge (`splitAtJunctions`, 8 cm).
     if (out.some((v) => v.type === 'wall' && v !== A.w && pointOnSeg(A.p, v.a, v.b).dist <= 0.08)) continue;
@@ -6653,15 +6754,25 @@ export function massifsTechniques(
     .map((r) => new Set(r.wallIds ?? []))
     .filter((l) => l.size > 0);
   // Le morceau d'un mur déjà recoupé (`X#1`) se compare aussi tel quel.
-  const reclamee = (ids: string[]) =>
-    listes.some((liste) => ids.every((id) => liste.has(id) || liste.has(id.split('#')[0])));
-  return facesFermees(propres)
+  /*
+    LA PIÈCE EST LA PLUS GRANDE FACE DE SES MURS — le vide derrière un poteau
+    adossé à une cloison n'est bordé, lui aussi, que des murs de la pièce : il
+    restait blanc, comme un placard fantôme.
+  */
+  const faces = facesFermees(propres);
+  const pieces = new Set(
+    listes.flatMap((liste) => {
+      const siennes = faces.filter((f) => f.wallIds.every((id) => liste.has(id) || liste.has(id.split('#')[0])));
+      return siennes.length ? [siennes.reduce((m, f) => (f.area > m.area ? f : m))] : [];
+    }),
+  );
+  return faces
     .filter(
       (f) =>
         f.area > 0.02 &&
         f.area < AIRE_SANS_PORTE &&
         !f.wallIds.some((id) => ouverts.has(id)) &&
-        !reclamee(f.wallIds),
+        !pieces.has(f),
     )
     .map((f) => f.outline);
 }
