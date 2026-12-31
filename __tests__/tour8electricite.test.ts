@@ -8,7 +8,7 @@ import type { Fixture, FixtureKind } from '../src/geometry/electrical';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
-import { fixturePlacement, planCircuits, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
+import { fixturePlacement, planCircuits, planDifferentials, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -205,5 +205,30 @@ describe('4. le chauffage se partage à 4 500 W', () => {
     expect(dit(sorties(4))).toMatchObject([{ severity: 'info', message: '4 sorties de câble sans nom : puissance à vérifier' }]);
     expect(dit(sorties(4, 'CH'))).toEqual([]);
     expect(circuits(sorties(4)).map((x) => x.label)).toEqual(['Sorties de câble 1']);
+  });
+});
+
+describe('5. le calibre du différentiel suit ce qu’il porte', () => {
+  const prises = (k: number) => Array.from({ length: k }, () => app('prise', 'n1', 1, 0.25));
+  const calibres = (f: Fixture[], surface: number) => planDifferentials(circuits(f, [], surface), surface).map((d) => `${d.type}${d.rating}`);
+
+  it('une plaque et trois machines derrière un type A : 63 A', () => {
+    // 32/2 + 3 × 20/2 = 46 A.
+    const machines = ['LL', 'LV', 'FO'].map((usage) => app('prise20', 'n1', 1, 0.25, { usage }));
+    expect(calibres([app('prise32', 'n1', 1, 0.25), ...machines], 60)).toEqual(['A63']);
+    // Une plaque et une seule machine : 26 A, le 40 suffit.
+    expect(calibres([app('prise32', 'n1', 1, 0.25), machines[0]], 60)).toEqual(['A40']);
+  });
+
+  it('le chauffage compte en entier, les prises pour moitié', () => {
+    const chauffage = Array.from({ length: 9 }, () => app('sortieCable', 'n1', 1, 0.3, { usage: 'CH' }));
+    expect(calibres(chauffage, 30)).toEqual(['A40', 'AC63']);
+    expect(calibres(prises(36), 30)).toEqual(['A40', 'AC40']);
+    // Un petit studio garde son 25 A.
+    expect(calibres(prises(5), 30)).toEqual(['A40', 'AC25']);
+  });
+
+  it('le nombre de différentiels, lui, ne bouge pas', () => {
+    expect([30, 80, 132].map((s) => calibres(prises(60), s).length)).toEqual([2, 3, 4]);
   });
 });

@@ -2052,6 +2052,8 @@ export interface Circuit {
    * avec la plaque ou le chauffe-eau. Voir `planDifferentials`.
    */
   differentielPropre?: boolean;
+  /** Compté à pleine charge pour le calibre du différentiel (voir `calibreDuDifferentiel`). */
+  pleineCharge?: boolean;
   /**
    * UN VA-ET-VIENT, D'APRÈS LES LIENS TRACÉS — un point lumineux commandé par
    * deux interrupteurs au moins (l'interrupteur général ne compte pas : il
@@ -2512,6 +2514,7 @@ export function planCircuits(
       nature: 'specialise',
       section: 2.5,
       breaker: 20,
+      pleineCharge: true,
       note: 'Circuit dédié, commandé par un contacteur heures creuses.',
     },
     VE: {
@@ -2521,6 +2524,7 @@ export function planCircuits(
       breaker: 40,
       note: 'Circuit dédié (7,4 kW), différentiel 30 mA type A ou F ; section à vérifier selon la longueur.',
       differentielPropre: true,
+      pleineCharge: true,
     },
   };
   for (const u of USAGES.filter((x) => GROS_APPAREILS.includes(x.sigle))) {
@@ -2540,6 +2544,7 @@ export function planCircuits(
       breaker: 20,
       rooms: roomsOf(lot),
       fixtureIds: lot.map((f) => f.id),
+      pleineCharge: true,
       note: '4 500 W au plus : 1 500 W comptés par radiateur, 1 000 W par sèche-serviettes. À vérifier sur l’appareil.',
     }),
   );
@@ -2553,6 +2558,8 @@ export function planCircuits(
       breaker: 20,
       rooms: roomsOf(lot),
       fixtureIds: lot.map((f) => f.id),
+      // Peut-être un radiateur : on compte comme si c'en était un.
+      pleineCharge: true,
       note: 'À revoir selon la puissance raccordée.',
     }),
   );
@@ -2670,6 +2677,7 @@ export function circuitsDuDifferentiel(d: Differential, circuits: Circuit[]): Ci
  *   - jusqu'à 35 m² : un 25 A type AC et un 40 A type A ;
  *   - de 35 à 100 m² : deux 40 A type AC et un 40 A type A ;
  *   - au-delà de 100 m² : trois 40 A type AC et un 40 A type A.
+ * Ces calibres sont des minima : voir `calibreDuDifferentiel`.
  * Sans surface connue, on s'en tient au nombre de circuits (huit au plus
  * derrière chacun). Les circuits se RÉPARTISSENT entre les AC, au lieu de
  * remplir le premier.
@@ -2686,6 +2694,18 @@ export function minimumAC(surface: number | undefined): { nombre: number; calibr
   return { nombre: 3, calibre: 40 };
 }
 
+/**
+ * LE CALIBRE SUIT CE QU'IL PORTE — un différentiel de 40 A derrière une plaque
+ * et trois machines, ou un 25 A derrière trois circuits, peut chauffer sans que
+ * rien ne coupe. On additionne ses départs : le chauffage, le chauffe-eau et la
+ * borne en entier, le reste pour moitié. Au-delà de 40 A, c'est un 63 A, qui
+ * couvre aussi tout branchement jusqu'à 60 A : pas besoin de plus.
+ */
+export function calibreDuDifferentiel(circuits: Circuit[], minimum: number): number {
+  const charge = circuits.reduce((t, c) => t + (c.breaker ?? 0) * (c.pleineCharge ? 1 : 0.5), 0);
+  return Math.max(minimum, [25, 40].find((a) => charge <= a) ?? 63);
+}
+
 export function planDifferentials(circuits: Circuit[], surface?: number): Differential[] {
   const proteges = circuits.filter((c) => c.nature !== 'vdi');
   if (proteges.length === 0) return [];
@@ -2699,7 +2719,7 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
     out.push({
       label: `Différentiel type A ${i + 1}`,
       type: 'A',
-      rating: 40,
+      rating: calibreDuDifferentiel(lot, 40),
       circuits: lot.map((c) => c.label),
       circuitIds: lot.map((c) => c.id),
     }),
@@ -2716,7 +2736,7 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
         out.push({
           label: `Différentiel type AC ${i + 1}`,
           type: 'AC',
-          rating: mini.calibre,
+          rating: calibreDuDifferentiel(lot, mini.calibre),
           circuits: lot.map((c) => c.label),
           circuitIds: lot.map((c) => c.id),
         }),
@@ -2738,7 +2758,7 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
     out.push({
       label: `Différentiel type A — ${c.label}`,
       type: 'A',
-      rating: Math.max(40, c.breaker ?? 40),
+      rating: calibreDuDifferentiel([c], 40),
       circuits: [c.label],
       circuitIds: [c.id],
     });

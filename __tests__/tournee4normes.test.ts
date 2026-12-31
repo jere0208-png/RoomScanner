@@ -194,7 +194,8 @@ describe('les plafonds de la norme', () => {
       () => false,
     );
     const types = (s: number) => planDifferentials(circuits, s).map((d) => `${d.type}${d.rating}`);
-    expect(types(30)).toEqual(['A40', 'AC25']);
+    // Le minimum est 25 A ; deux circuits de prises et l'éclairage (28 A) en demandent 40 (tour 8).
+    expect(types(30)).toEqual(['A40', 'AC40']);
     expect(types(80)).toEqual(['A40', 'AC40', 'AC40']);
     // 132 m², la maison de Mehdi : trois AC et un A.
     expect(types(132)).toEqual(['A40', 'AC40', 'AC40', 'AC40']);
