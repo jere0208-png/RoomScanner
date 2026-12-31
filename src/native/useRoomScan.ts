@@ -811,7 +811,7 @@ export function useRoomScan() {
         if (refait) trierDeCote();
         if (devants && brut) {
           const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
-          lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore });
+          lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore, abords: rendu?.abords });
         }
       } catch (e: any) {
         // L'échec d'un scan quitté ne se pose pas sur le suivant.
