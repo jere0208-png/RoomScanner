@@ -95,11 +95,11 @@ export function foyersDuLuminaire(l: LuminaireComplet, trace?: { points: Pt[]; f
   if (m.pose === 'ruban') {
     const points = trace?.points ?? [];
     if (points.length < 2) return [];
-    const j = jalonsDuRuban(points, trace!.ferme, 0.2, 60);
-    const total = fluxDe(l, longueurDuRuban(points, trace!.ferme));
     const corniche = l.modele === 'ruban-corniche';
+    const j = jalonsDuRuban(points, trace!.ferme, corniche ? 0.1 : 0.2, 90);
+    const total = fluxDe(l, longueurDuRuban(points, trace!.ferme));
     // Une corniche lèche le plafond loin devant elle : son foyer se prend un peu plus bas que la moulure.
-    return j.map((q) => foyer(total / j.length, [q.x, corniche ? -0.24 : -0.08, q.z], corniche ? HAUT : BAS, corniche ? 150 : 120, corniche ? 0.02 : 0.04, corniche ? 0.25 : 0.18, chaud));
+    return j.map((q) => foyer(total / j.length, [q.x, corniche ? -0.17 : -0.08, q.z], corniche ? HAUT : BAS, corniche ? 110 : 120, corniche ? 0.02 : 0.04, corniche ? 0.25 : 0.18, chaud));
   }
   /** Le long du luminaire, à `x` mètres de son centre. */
   const le = (x: number, y: number): [number, number, number] => [x * c, y, x * s];
