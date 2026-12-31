@@ -194,9 +194,14 @@ export function meublesQuiBloquent(
     return o.height >= AU_RAS_DU_SOL && dessous < AU_DESSUS_DE_LA_PORTE;
   });
   if (pleins.length === 0) return out;
+  const poses = pleins.map((o) => ({ id: o.id, x: o.transform[12], z: o.transform[14], rayon: Math.hypot(o.width, o.depth) / 2 + 0.02, sol: emprise(o) }));
   for (const b of battants) {
+    // Hors de portée du vantail et du pas de derrière : c'est presque toujours, et cela se sait d'une distance.
+    const portee = Math.max(b.r, Math.hypot(b.ferme.x - b.pivot.x, b.ferme.z - b.pivot.z)) + RECUL_DERRIERE;
+    const pres = poses.filter((o) => Math.hypot(o.x - b.pivot.x, o.z - b.pivot.z) <= portee + o.rayon);
+    if (pres.length === 0) continue;
     const zones = [quartDeCercle(b), derriereLaPorte(b)];
-    const heurtes = pleins.filter((o) => zones.some((z) => z && chevauchent(z, emprise(o)))).map((o) => o.id);
+    const heurtes = pres.filter((o) => zones.some((z) => z && chevauchent(z, o.sol))).map((o) => o.id);
     // Deux vantaux, une seule porte : le second ne doit pas effacer le premier.
     if (heurtes.length > 0) out.set(b.id, [...new Set([...(out.get(b.id) ?? []), ...heurtes])]);
   }

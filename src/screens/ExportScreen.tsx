@@ -35,7 +35,7 @@ import {
   type FeuilleDuDossier,
 } from '../export/pdf';
 import { batirDUneTraite, batirSansFiger, type BatisseSansFiger } from '../export/batirSansFiger';
-import { ApercuDuDossier, imagesAlignees } from '../components/ApercuDuDossier';
+import { ApercuDuDossier, imagesAlignees, type ZoneDuDossier } from '../components/ApercuDuDossier';
 import { haptic } from '../ui/haptic';
 import { dureeDuMouvement } from '../ui/useReduceMotion';
 import {
@@ -826,6 +826,12 @@ const styles = getStyles(c);
   const [apercu, setApercu] = useState<{ feuilles: FeuilleDuDossier[]; pages: string[] } | null>(null);
   /** Chaque image sous SA feuille, même quand le sommaire a bougé depuis. */
   const images = useMemo(() => (apercu ? imagesAlignees(sommaire, apercu.feuilles, apercu.pages) : null), [sommaire, apercu]);
+  /** Une part d'une feuille, plus fine : le natif a gardé le dossier NET qu'il vient de rendre, jamais un flouté. */
+  const zone = useMemo<ZoneDuDossier | undefined>(
+    () => (apercu && images ? async (rang, part, l) => RoomScan.apercuPdfZone(apercu.pages.indexOf(images[rang]), part, l) : undefined),
+    [apercu, images],
+  );
+  useEffect(() => () => void RoomScan.oublierApercu(), []);
   const [enCours, setEnCours] = useState(true);
   const generation = useRef(0);
   useEffect(() => {
@@ -936,6 +942,7 @@ const styles = getStyles(c);
           <ApercuDuDossier
             sommaire={sommaire}
             images={images}
+            zone={zone}
             enCours={enCours}
             net={net}
             murs={walls}

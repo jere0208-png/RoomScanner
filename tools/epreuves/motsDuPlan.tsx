@@ -7,13 +7,16 @@ import { useScanStore } from '../../src/store/scanStore';
 import { doigtsSurLePlan } from './doigts';
 
 type Vue = React.ComponentProps<typeof FloorplanEditor>;
-/** Le plan de l'exemple, monté pour lire ce qui est écrit dessus. `L` : la largeur du téléphone. */
-export function monterLePlan(props: Partial<Vue> & { editable: boolean }, L = 390, H = 700) {
-  act(() => useScanStore.getState().ouvrirExemple());
-  let arbre!: TestRenderer.ReactTestRenderer;
-  const plan = (de: typeof props) => <FloorplanEditor showMeasures showFixtures={false} selectedWallId={null} onSelectWall={() => {}} {...de} />;
+/** Le plan de l'exemple (ou `plan`), monté pour lire ce qui est écrit dessus. `L` : la largeur du téléphone. */
+export function monterLePlan(props: Partial<Vue> & { editable: boolean }, L = 390, H = 700, plan?: Partial<ReturnType<typeof useScanStore.getState>>) {
   act(() => {
-    arbre = TestRenderer.create(plan(props));
+    useScanStore.getState().ouvrirExemple();
+    if (plan) useScanStore.setState(plan);
+  });
+  let arbre!: TestRenderer.ReactTestRenderer;
+  const vue = (de: typeof props) => <FloorplanEditor showMeasures showFixtures={false} selectedWallId={null} onSelectWall={() => {}} {...de} />;
+  act(() => {
+    arbre = TestRenderer.create(vue(props));
   });
   const r = arbre.root;
   const hote = () => r.findAllByType(View).find((n) => typeof n.props.onLayout === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')!.props;
@@ -21,7 +24,7 @@ export function monterLePlan(props: Partial<Vue> & { editable: boolean }, L = 39
   return {
     r,
     doigts: doigtsSurLePlan(hote, { x: L / 2, y: H / 2 }),
-    changer: (de: Partial<Vue>) => act(() => arbre.update(plan({ ...props, ...de }))),
+    changer: (de: Partial<Vue>) => act(() => arbre.update(vue({ ...props, ...de }))),
     demonter: () => act(() => arbre.unmount()),
   };
 }
