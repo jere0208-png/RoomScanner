@@ -125,11 +125,11 @@ export interface PlanPourDxf {
   rooms: { id: string; name: string; wallIds?: string[] }[];
   /*
     L appareillage, reduit a ce que le dessin en fait : ce qu il est, sur
-    quel mur, et a quelle cote. Sa hauteur, sa face et son groupe ne se
-    voient pas sur un plan — on ne les demande donc pas, et un appelant qui
-    passe un  entier reste accepte.
+    quel mur, et a quelle cote. Sa hauteur et son groupe ne se voient pas
+    sur un plan — on ne les demande donc pas. Sa face, quand on la connait,
+    dit de quel cote d'un refend ecrire son nom.
   */
-  fixtures: Pick<Fixture, 'id' | 'kind' | 'wallId' | 'along'>[];
+  fixtures: (Pick<Fixture, 'id' | 'kind' | 'wallId' | 'along'> & { side?: 1 | -1 })[];
   objects?: { id: string; modele?: string; transform: number[]; width: number; depth: number }[];
   /**
    * LE PLAFOND — revue « Claire » : le ruban LED n'existait jamais en DXF.
@@ -206,6 +206,35 @@ const pt = (p: Pt) => {
  */
 export const TIRETE_MM = { trait: 150, blanc: 75 };
 
+/*
+  LES TEXTES DÉJÀ ÉCRITS, en millimètres du dessin : le nom d'un appareil s'en
+  écarte (voir `sigle`). Remis à zéro à chaque `buildDxf`.
+*/
+interface BoiteDxf {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+let ecrits: BoiteDxf[] = [];
+/** La chasse d'une lettre, en part de sa hauteur : chaque logiciel a sa police, on prend large. */
+const CHASSE = 0.85;
+
+/** La place d'un texte de `de` à `a` le long de sa ligne (`r`, en radians), à partir de son pied. */
+function empriseDuTexte(pied: { x: number; y: number }, r: number, de: number, a: number, h: number): BoiteDxf {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const s of [de, a]) {
+    for (const k of [0, h]) {
+      xs.push(pied.x + Math.cos(r) * s - Math.sin(r) * k);
+      ys.push(pied.y + Math.sin(r) * s + Math.cos(r) * k);
+    }
+  }
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+const seTouchent = (a: BoiteDxf, b: BoiteDxf) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
 /** La marge autour du dessin dans l'étendue déclarée : 5 % de chaque côté. */
 const MARGE_ETENDUE = 0.05;
 
@@ -257,16 +286,64 @@ function polyligne(calque: string, points: Pt[], fermee = true): string {
   return out + paire(0, 'SEQEND') + paire(8, calque);
 }
 
-function texte(calque: string, p: Pt, hauteurMm: number, s: string): string {
+/**
+ * LE NOM D'UN APPAREIL, D'ÉQUERRE AU MUR — revue des exports : posés à plat,
+ * les noms de trois prises voisines s'écrivaient l'un sur l'autre, et dans la
+ * maçonnerie. `places` donne les sens où l'écrire, le préféré d'abord, et à
+ * quelle distance du point il commence. La première place libre l'emporte, en
+ * se décalant au besoin de quelques lignes ; rien de libre, la première.
+ * `autres` : les points voisins, dont le nom ne s'approche pas plus que du sien.
+ */
+function sigle(calque: string, p: Pt, places: { n: Pt; loin: number }[], s: string, autres: Pt[] = []): string {
+  const H = 100;
   const q = pt(p);
+  const L = sansAccent(s).length * H * CHASSE;
+  const voisins = autres.map(pt);
+  let pose: { x: number; y: number; r: number; retourne: boolean; boite: BoiteDxf } | null = null;
+  let libre = false;
+  for (const { n, loin } of places) {
+    const d = tourner(n);
+    // Lisible depuis le bas ou la droite : vers la gauche ou le bas, le mot
+    // se retourne et FINIT contre son appareil.
+    const brut = (Math.atan2(-d.z, d.x) * 180) / Math.PI;
+    const retourne = brut > 90.5 || brut <= -89.5;
+    const r = ((retourne ? brut + 180 : brut) * Math.PI) / 180;
+    const sens = retourne ? -1 : 1;
+    for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+      const h = k * 1.3 * H - H / 2;
+      const x = q.x + Math.cos(r) * sens * loin * MM - Math.sin(r) * h;
+      const y = q.y + Math.sin(r) * sens * loin * MM + Math.cos(r) * h;
+      const boite = empriseDuTexte({ x, y }, r, retourne ? -L : 0, retourne ? 0 : L, H);
+      const ecart = (c: { x: number; y: number }) => Math.hypot(x - Math.sin(r) * (H / 2) - c.x, y + Math.cos(r) * (H / 2) - c.y);
+      libre = !ecrits.some((b) => seTouchent(b, boite)) && voisins.every((v) => ecart(v) > ecart(q));
+      if (libre || !pose) pose = { x, y, r, retourne, boite };
+      if (libre) break;
+    }
+    if (libre) break;
+  }
+  if (!pose) return '';
+  const { x, y, r, retourne, boite } = pose;
+  ecrits.push(boite);
+  // Écrit hors des murs, il compte dans l'étendue : sans quoi le dessin
+  // s'ouvrirait sur des noms coupés.
+  etendue = {
+    x0: Math.min(etendue.x0, boite.x0),
+    y0: Math.min(etendue.y0, boite.y0),
+    x1: Math.max(etendue.x1, boite.x1),
+    y1: Math.max(etendue.y1, boite.y1),
+  };
+  const debut = retourne ? { x: x - Math.cos(r) * L, y: y - Math.sin(r) * L } : { x, y };
   return (
     paire(0, 'TEXT') +
     paire(8, calque) +
-    paire(10, q.x.toFixed(2)) +
-    paire(20, q.y.toFixed(2)) +
+    paire(10, debut.x.toFixed(2)) +
+    paire(20, debut.y.toFixed(2)) +
     paire(30, '0.0') +
-    paire(40, hauteurMm.toFixed(1)) +
-    paire(1, sansAccent(s))
+    paire(40, H.toFixed(1)) +
+    paire(1, sansAccent(s)) +
+    paire(50, ((r * 180) / Math.PI).toFixed(1)) +
+    // Calé à droite, le R12 prend le point d'alignement (11/21).
+    (retourne ? paire(72, 2) + paire(11, x.toFixed(2)) + paire(21, y.toFixed(2)) + paire(31, '0.0') : '')
   );
 }
 
@@ -277,6 +354,8 @@ function texte(calque: string, p: Pt, hauteurMm: number, s: string): string {
  */
 function texteCentre(calque: string, p: Pt, hauteurMm: number, angle: number, s: string): string {
   const q = pt(p);
+  const demi = (sansAccent(s).length * hauteurMm * CHASSE) / 2;
+  ecrits.push(empriseDuTexte(q, (angle * Math.PI) / 180, -demi, demi, hauteurMm));
   return (
     paire(0, 'TEXT') +
     paire(8, calque) +
@@ -330,6 +409,7 @@ export function buildDxf(plan: PlanPourDxf): string {
   const sinT = Math.sin(-trame);
   tourner = (p: Pt) => ({ x: p.x * cosT - p.z * sinT, z: p.x * sinT + p.z * cosT });
   etendue = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  ecrits = [];
 
   /*
     LES ENTITÉS D'ABORD, L'EN-TÊTE ENSUITE — l'en-tête déclare l'étendue du
@@ -459,57 +539,38 @@ export function buildDxf(plan: PlanPourDxf): string {
   for (const part of roomParts(plan.walls, plan.rooms)) {
     const nom = plan.rooms.find((r) => r.id === part.roomId)?.name ?? '';
     const aire = part.surface?.area ?? 0;
-    if (nom) out += texteCentre(CALQUE.pieces, part.labelAt, 200, 0, nom);
+    /*
+      LE NOM S'ÉCARTE DU POINT LUMINEUX — revue des exports : tous deux tombent
+      au milieu de la pièce, et « Chambre 1 » s'écrivait sous le cercle. Les
+      deux lignes montent ou descendent ensemble, sans quitter la pièce.
+    */
+    const plusBas = (d: number): Pt => ({ x: part.labelAt.x + d * sinT, z: part.labelAt.z + d * cosT });
+    const contour = part.surface?.pts ?? [];
+    const demiNom = (sansAccent(nom).length * 0.2 * CHASSE) / 2;
+    const surUnPoint = (d: number) =>
+      (plan.ceiling ?? []).some((c) => {
+        if (c.trace) return false;
+        const g = tourner({ x: c.at.x - part.labelAt.x, z: c.at.z - part.labelAt.z });
+        return Math.abs(g.x) < demiNom + 0.12 && g.z > d - 0.2 - 0.12 && g.z < d + 0.3 + 0.12;
+      });
+    const ecart =
+      [0, -0.5, 0.5, -0.8, 0.8].find(
+        (d) =>
+          !surUnPoint(d) &&
+          (d === 0 || (dansLeContour(plusBas(d - 0.2), contour) && dansLeContour(plusBas(d + 0.3), contour))),
+      ) ?? 0;
+    if (nom) out += texteCentre(CALQUE.pieces, plusBas(ecart), 200, 0, nom);
     if (aire > 0) {
       out += texteCentre(
         CALQUE.pieces,
         // Trente centimètres SOUS le nom sur la feuille : l'écart part dans le
         // sens inverse de la trame, `tourner` le remet d'aplomb avec le reste.
-        { x: part.labelAt.x + 0.3 * sinT, z: part.labelAt.z + 0.3 * cosT },
+        plusBas(ecart + 0.3),
         150,
         0,
         `${frM2(aire)} m2`,
       );
     }
-  }
-
-  /*
-    L'APPAREILLAGE : un cercle et un sigle, à sa cote sur le mur.
-
-    On ne redessine pas les symboles normalisés — ils ne se retoucheraient
-    pas, et chaque logiciel a les siens. Un repère à la bonne place, sur son
-    propre calque, est ce qui sert vraiment : l'architecte voit où passent
-    les points, et les efface d'un clic s'il n'en veut pas.
-  */
-  for (const f of plan.fixtures) {
-    const mur = plan.walls.find((w) => w.id === f.wallId);
-    if (!mur) continue;
-    const L = segLength(mur) || 1;
-    const t = Math.min(1, Math.max(0, f.along / L));
-    const p = {
-      x: mur.a.x + (mur.b.x - mur.a.x) * t,
-      z: mur.a.z + (mur.b.z - mur.a.z) * t,
-    };
-    out += cercle(CALQUE.elec, p, 60);
-    // En toutes lettres (revue « Claire » : « inter », « prise2 », « rjPrise »).
-    out += texte(CALQUE.elec, { x: p.x + 0.1, z: p.z }, 100, FIXTURES[f.kind].label);
-  }
-
-  /* Le plafond : chaque point à sa place, chaque ruban à son tracé. */
-  for (const c of plan.ceiling ?? []) {
-    if (c.trace && c.trace.length >= 2) {
-      out += polyligne(CALQUE.eclairage, c.trace, !!c.ferme);
-      const L = longueurDuRuban(c.trace, c.ferme);
-      out += texte(
-        CALQUE.eclairage,
-        { x: c.trace[0].x + 0.1, z: c.trace[0].z },
-        100,
-        `LED ${L.toFixed(2).replace('.', ',')} m`,
-      );
-      continue;
-    }
-    out += cercle(CALQUE.eclairage, c.at, 80);
-    out += texte(CALQUE.eclairage, { x: c.at.x + 0.12, z: c.at.z }, 100, CEILINGS[c.kind].label);
   }
 
   /*
@@ -618,6 +679,70 @@ export function buildDxf(plan: PlanPourDxf): string {
     const H = 0.12;
     const base = sur(sMil, D + 0.05 + (versLaPiece ? 0 : H));
     out += texteCentre(CALQUE.cotes, base, H * MM, angle, `${L.toFixed(2).replace('.', ',')} m`);
+  }
+
+  /*
+    L'APPAREILLAGE : un cercle et un sigle, à sa cote sur le mur.
+
+    On ne redessine pas les symboles normalisés — ils ne se retoucheraient
+    pas, et chaque logiciel a les siens. Un repère à la bonne place, sur son
+    propre calque, est ce qui sert vraiment : l'architecte voit où passent
+    les points, et les efface d'un clic s'il n'en veut pas.
+
+    APRÈS LES COTES : leurs noms s'écartent de ce qui est déjà écrit.
+  */
+  // Du point jusqu'au nu du mur, dans le sens `n` : le nom ne s'écrit pas dans la maçonnerie.
+  const horsDuMur = (p: Pt, n: Pt) => {
+    let d = 0.03;
+    const plein = (k: number) =>
+      poche.contours.filter((c) => dansLeContour({ x: p.x + n.x * k, z: p.z + n.z * k }, c)).length % 2 === 1;
+    while (d < 0.8 && plein(d)) d += 0.02;
+    return Math.max(d + 0.04, 0.12);
+  };
+  for (const f of plan.fixtures) {
+    const mur = plan.walls.find((w) => w.id === f.wallId);
+    if (!mur) continue;
+    const L = segLength(mur) || 1;
+    const t = Math.min(1, Math.max(0, f.along / L));
+    const p = {
+      x: mur.a.x + (mur.b.x - mur.a.x) * t,
+      z: mur.a.z + (mur.b.z - mur.a.z) * t,
+    };
+    out += cercle(CALQUE.elec, p, 60);
+    // Dehors pour une façade, où rien n'est écrit ; dans sa pièce pour un refend.
+    const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
+    const vers = (s: number) => ({ x: -u.z * s, z: u.x * s });
+    const enPiece = (s: number) => {
+      const n = vers(s);
+      const k = horsDuMur(p, n) + 0.1;
+      return dansUnePiece({ x: p.x + n.x * k, z: p.z + n.z * k });
+    };
+    const face = f.side ?? 1;
+    const cotes = enPiece(face) && !enPiece(-face) ? [-face, face] : [face, -face];
+    out += sigle(
+      CALQUE.elec,
+      p,
+      cotes.map((s) => ({ n: vers(s), loin: horsDuMur(p, vers(s)) })),
+      // En toutes lettres (revue « Claire » : « inter », « prise2 », « rjPrise »).
+      FIXTURES[f.kind].label,
+    );
+  }
+
+  /* Le plafond : chaque point à sa place, chaque ruban à son tracé. */
+  // La droite et la gauche de la FEUILLE, dans le repère du relevé.
+  const deCotes = (loin: number) => [1, -1].map((s) => ({ n: { x: cosT * s, z: -sinT * s }, loin }));
+  for (const c of plan.ceiling ?? []) {
+    if (c.trace && c.trace.length >= 2) {
+      out += polyligne(CALQUE.eclairage, c.trace, !!c.ferme);
+      const L = longueurDuRuban(c.trace, c.ferme);
+      out += sigle(CALQUE.eclairage, c.trace[0], deCotes(0.1), `LED ${L.toFixed(2).replace('.', ',')} m`);
+      continue;
+    }
+    out += cercle(CALQUE.eclairage, c.at, 80);
+    // Le détecteur et le point lumineux d'une entrée se touchent presque : décalé,
+    // le nom de l'un se lisait à côté de l'autre.
+    const autres = (plan.ceiling ?? []).filter((x) => x !== c && !x.trace).map((x) => x.at);
+    out += sigle(CALQUE.eclairage, c.at, deCotes(0.12), CEILINGS[c.kind].label, autres);
   }
 
   out += paire(0, 'ENDSEC');
