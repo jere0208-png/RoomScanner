@@ -14,7 +14,7 @@
  *   deux mille lignes. Il a désormais son fichier, et ses styles avec lui.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';
@@ -23,6 +23,7 @@ import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import type { ElecFix } from '../geometry/nfc15100';
+import { Presse } from './Presse';
 
 /** Un constat du diagnostic, d'où qu'il vienne — géométrie ou électricité. */
 export interface Constat {
@@ -287,12 +288,11 @@ export function DiagnosticSheet({
             const pris = filtre === cle;
             const libelle = `${mot} · ${n}`;
             return (
-              <TouchableOpacity
+              <Presse
                 key={cle}
                 accessibilityRole="button"
                 accessibilityLabel={libelle}
                 accessibilityState={{ selected: pris }}
-                activeOpacity={0.8}
                 style={[styles.filtre, pris && styles.filtrePris]}
                 onPress={() => {
                   haptic('leger');
@@ -313,7 +313,7 @@ export function DiagnosticSheet({
                     {n}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </Presse>
             );
           })}
         </View>
@@ -347,9 +347,8 @@ export function DiagnosticSheet({
           const deplie = ouvert(g);
           return (
             <View key={g.cle}>
-              <TouchableOpacity
+              <Presse
                 style={styles.groupe}
-                activeOpacity={0.7}
                 onPress={() => {
                   haptic('leger');
                   setReplies((r) => ({ ...r, [g.cle]: deplie }));
@@ -360,17 +359,16 @@ export function DiagnosticSheet({
                   <Text style={[styles.puceText, g.alertes > 0 && styles.puceTextKo]}>{g.lignes.length}</Text>
                 </View>
                 <Text style={[styles.chevronGroupe, deplie && styles.chevronOuvert]}>›</Text>
-              </TouchableOpacity>
+              </Presse>
               {deplie &&
                 g.lignes.map((issue) => {
                   const ko = issue.severity === 'alerte';
                   const teinte = ko ? c.danger : c.amber;
                   return (
-                    <TouchableOpacity
+                    <Presse
                       key={issue.key}
                       accessibilityLabel={issue.message}
                       style={styles.carte}
-                      activeOpacity={0.8}
                       onPress={() => onGoToIssue(issue)}>
                       <View style={[styles.tuile, { backgroundColor: `${teinte}1F` }]}>
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -392,10 +390,9 @@ export function DiagnosticSheet({
                           appui, la carte s'en va, et la jauge avance.
                         */}
                         {issue.fix && onFix && (
-                          <TouchableOpacity
+                          <Presse
                             accessibilityLabel={issue.fix.label}
                             style={styles.corriger}
-                            activeOpacity={0.8}
                             onPress={() => {
                               haptic('succes');
                               onFix(issue);
@@ -404,13 +401,13 @@ export function DiagnosticSheet({
                               <Path d={SOLAIRES.baguette} fill="#FFFFFF" fillRule="evenodd" />
                             </Svg>
                             <Text style={styles.corrigerTexte}>{issue.fix.label}</Text>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                       </View>
                       <View style={styles.voir}>
                         <Text style={styles.chevron}>›</Text>
                       </View>
-                    </TouchableOpacity>
+                    </Presse>
                   );
                 })}
             </View>

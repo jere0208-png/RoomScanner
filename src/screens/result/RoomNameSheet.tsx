@@ -6,11 +6,12 @@
  * demander. « Autre… » reste là pour le dixième.
  */
 import React, { useRef } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SheetShell } from '../../components/Sheet';
 import { useTheme } from '../../theme';
 import { ROOM_NAME_CHOICES } from '../../geometry/furniture';
 import { getStyles } from './styles';
+import { Presse } from '../../components/Presse';
 
 export function RoomNameSheet({
   visible,
@@ -48,7 +49,7 @@ export function RoomNameSheet({
             nomActuel === choice ||
             (nomActuel ?? '').startsWith(`${choice} `);
           return (
-            <TouchableOpacity
+            <Presse
               key={choice}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
@@ -58,11 +59,11 @@ export function RoomNameSheet({
                 style={[styles.nameChipText, on && styles.nameChipTextOn]}>
                 {choice}
               </Text>
-            </TouchableOpacity>
+            </Presse>
           );
         })}
         {/* La dixième pastille, avec les autres : la croix annule déjà. */}
-        <TouchableOpacity
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Autre nom"
           style={styles.nameChip}
@@ -71,7 +72,7 @@ export function RoomNameSheet({
             onClose();
           }}>
           <Text style={[styles.nameChipText, styles.nameChipTextOn]}>Autre…</Text>
-        </TouchableOpacity>
+        </Presse>
       </View>
     </SheetShell>
   );

@@ -21,7 +21,6 @@ import {
   Easing,
   Platform,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -4713,12 +4712,12 @@ export function ResultScreen() {
             <Text style={styles.emptyText}>
               Le reste du logement est intact. Posez une pièce à ce niveau, ou revenez au plan.
             </Text>
-            <TouchableOpacity
+            <Presse
               style={styles.emptyPrimary}
               accessibilityLabel="Revenir au plan"
               onPress={() => useScanStore.getState().allerAuNiveau(niveauDeDepart(tousLesMurs))}>
               <Text style={styles.primaryText}>Revenir au plan</Text>
-            </TouchableOpacity>
+            </Presse>
           </>
         ) : null}
         {/*
@@ -4766,16 +4765,16 @@ export function ResultScreen() {
           rempli l'écran et poussé le texte contre le bord haut, où il s'est
           fait couper. Un style de rangée ne se réutilise pas dans une pile.
         */}
-        <TouchableOpacity
+        <Presse
           style={niveauVideAilleurs ? styles.emptyGhost : styles.emptyPrimary}
           accessibilityLabel="Ajouter une pièce"
           onPress={() => setAjoutPiece(true)}>
           <Text style={niveauVideAilleurs ? styles.emptyGhostText : styles.primaryText}>Ajouter une pièce</Text>
-        </TouchableOpacity>
+        </Presse>
           </>
         )}
         {!planVierge && !niveauVideAilleurs && (
-          <TouchableOpacity
+          <Presse
             style={styles.emptyGhost}
             accessibilityLabel="Refaire un scan"
             onPress={() => {
@@ -4790,7 +4789,7 @@ export function ResultScreen() {
               lancerUnScan().catch(refusDuScan);
             }}>
             <Text style={styles.emptyGhostText}>Refaire un scan</Text>
-          </TouchableOpacity>
+          </Presse>
         )}
         {/* La feuille d'ajout vit aussi ici : sans elle, le bouton
             n'ouvrirait rien tant qu'il n'y a pas un seul mur. */}
@@ -5771,7 +5770,7 @@ export function ResultScreen() {
           chiffres en toutes lettres et « enregistré il y a… » se lisent ; ce
           que fait l'appui passe en indice.
         */}
-        <TouchableOpacity
+        <Presse
           style={styles.titleCol}
           accessibilityRole="button"
           accessibilityLabel={[scanName, ...metrics.map((m) => libelleDeMesure(m.value, m.label)), ...(majTexte ? [majTexte] : [])].join(', ')}
@@ -5797,7 +5796,7 @@ export function ResultScreen() {
             </Text>
           ) : null}
           </View>
-        </TouchableOpacity>
+        </Presse>
         {/*
           LE CONTRÔLE NE PARLE QU'À L'ÉLECTRICIEN : un verdict NF C 15-100
           était l'une des premières choses qu'un particulier voyait sur
@@ -6883,7 +6882,7 @@ export function ResultScreen() {
                     </View>
                   ) : null}
                   {verdict && !verdict.ok ? (
-                    <TouchableOpacity
+                    <Presse
                       accessibilityRole="button"
                       accessibilityLabel={verdict.court}
                       style={[styles.puceDuMeuble, { borderColor: teinte.amber }]}
@@ -6891,10 +6890,10 @@ export function ResultScreen() {
                       <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
                         {verdict.court}
                       </Text>
-                    </TouchableOpacity>
+                    </Presse>
                   ) : null}
                   {v.calage ? (
-                    <TouchableOpacity
+                    <Presse
                       accessibilityRole="button"
                       accessibilityLabel="Caler le meuble dans sa niche"
                       style={[styles.puceDuMeuble, { borderColor: teinte.blue }]}
@@ -6902,7 +6901,7 @@ export function ResultScreen() {
                       <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
                         Caler dans sa niche
                       </Text>
-                    </TouchableOpacity>
+                    </Presse>
                   ) : null}
                 </View>
               );

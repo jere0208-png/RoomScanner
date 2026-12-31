@@ -22,7 +22,6 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -63,6 +62,7 @@ import { alerte } from '../ui/alerte';
 import { AlerteHote } from '../components/AlerteHote';
 import { signaler } from '../ui/panne';
 import { EnTetePage } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 /**
  * CE QU'ON ACHÈTE, ÉNUMÉRÉ.
@@ -319,7 +319,7 @@ export function PaywallScreen() {
             {(['mensuel', 'annuel'] as Offre[]).map((o) => {
               const actif = offre === o;
               return (
-                <Pressable
+                <Presse
                   key={o}
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -338,7 +338,7 @@ export function PaywallScreen() {
                       </Text>
                     )
                   )}
-                </Pressable>
+                </Presse>
               );
             })}
           </View>
@@ -406,7 +406,7 @@ export function PaywallScreen() {
             ne sert qu'à qui la cherche.
           */}
           <View style={s.liens}>
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Restaurer l’achat"
               hitSlop={8}
@@ -435,9 +435,9 @@ export function PaywallScreen() {
                 }
               }}>
               <Text style={s.lien}>Restaurer l’achat</Text>
-            </Pressable>
+            </Presse>
             <Text style={s.lienPoint}>·</Text>
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="J’ai un code"
               hitSlop={8}
@@ -466,7 +466,7 @@ export function PaywallScreen() {
                 codeOffre().catch(() => {});
               }}>
               <Text style={s.lien}>J’ai un code</Text>
-            </Pressable>
+            </Presse>
           </View>
           {motDuCode ? <Text style={s.motDuCode}>{motDuCode}</Text> : null}
 
@@ -486,7 +486,7 @@ export function PaywallScreen() {
               '24 heures avant la fin de la période en cours, depuis les réglages de votre compte Apple.'}
           </Text>
           <View style={s.liens}>
-            <Pressable
+            <Presse
               accessibilityRole="link"
               accessibilityLabel="Conditions d’utilisation"
               hitSlop={8}
@@ -494,9 +494,9 @@ export function PaywallScreen() {
                 Linking.openURL(URL_CONDITIONS).catch(() => {});
               }}>
               <Text style={s.lien}>Conditions d’utilisation</Text>
-            </Pressable>
+            </Presse>
             <Text style={s.lienPoint}>·</Text>
-            <Pressable
+            <Presse
               accessibilityRole="link"
               accessibilityLabel="Politique de confidentialité"
               hitSlop={8}
@@ -505,7 +505,7 @@ export function PaywallScreen() {
                 ouvrirConfidentialite();
               }}>
               <Text style={s.lien}>Confidentialité</Text>
-            </Pressable>
+            </Presse>
           </View>
         </ScrollView>
 
@@ -534,17 +534,13 @@ export function PaywallScreen() {
             ET IL NE S'APPUIE QU'UNE FOIS — revue « double appui » : pendant
             l'achat, il se grise, se tait, et le dit.
           */}
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="S’abonner"
             accessibilityState={{ disabled: achatEnCours, busy: achatEnCours }}
             disabled={achatEnCours}
             testID="bouton-sabonner"
-            style={({ pressed }) => [
-              s.cta,
-              achatEnCours && s.ctaEteint,
-              pressed && !achatEnCours && s.enfonce,
-            ]}
+            style={[s.cta, achatEnCours && s.ctaEteint]}
             onPress={acheter}>
             {achatEnCours ? (
               <>
@@ -558,7 +554,7 @@ export function PaywallScreen() {
                 {libelleAchat(offres, offre, prixPlein)}
               </Text>
             )}
-          </Pressable>
+          </Presse>
         </View>
 
       </RetourGlisse>
@@ -758,5 +754,4 @@ const themed = (c: Palette) =>
       flexShrink: 1,
     },
     ctaMotEteint: { color: c.inkFaint },
-    enfonce: { transform: [{ scale: 0.97 }] },
   });

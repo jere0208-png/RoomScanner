@@ -18,7 +18,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -49,6 +48,7 @@ import { dernierPlan, exempleGarde, toucheLe } from '../ui/recherche';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { useMaintenant } from '../ui/miseDeCote';
 import { GESTES } from '../ui/mots';
+import { Presse } from '../components/Presse';
 
 /**
  * « il y a un quart d'heure » plutôt qu'une date.
@@ -518,7 +518,7 @@ export function HomeScreen() {
             dit combien on n'en a pas lu ; au-delà de neuf, « 9+ » : un
             nombre qui déborde du rond ne se lit plus.
           */}
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={nonLus > 0 ? `Notifications, ${nonLus} non lue${nonLus > 1 ? 's' : ''}` : 'Notifications'}
             style={styles.rondEntete}
@@ -532,20 +532,20 @@ export function HomeScreen() {
                 <Text style={styles.pastilleMot}>{nonLus > 9 ? '9+' : String(nonLus)}</Text>
               </View>
             )}
-          </Pressable>
+          </Presse>
           {/*
             LE COMPTE EST UN ROND, EN HAUT À DROITE — l'initiale ou la
             silhouette, jamais le nom en couleur. C'est la porte de la page
             du compte, et de là, de l'offre.
           */}
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Mon compte"
             style={styles.profilBloc}
             hitSlop={12}
             onPress={() => setScreen('profil')}>
             <Avatar compte={compte} taille={40} />
-          </Pressable>
+          </Presse>
         </Animated.View>
 
         {panneDuReleve && (
@@ -578,14 +578,14 @@ export function HomeScreen() {
 
         <View style={AIR.champ} />
         <Animated.View style={fadeIn(6)}>
-          <Pressable
+          <Presse
             accessibilityRole="search"
             accessibilityLabel="Rechercher un plan, une pièce ou une fonction"
-            style={({ pressed }) => [styles.champ, { minHeight: m.champ }, pressed && styles.presse]}
+            style={[styles.champ, { minHeight: m.champ }]}
             onPress={() => setCherche(true)}>
             <IconeAccueil quoi="chercher" couleur={c.ink} taille={24} />
             <Text style={styles.champMot} numberOfLines={uneColonne ? 2 : 1}>Plan, pièce ou fonction</Text>
-          </Pressable>
+          </Presse>
         </Animated.View>
 
         {/*
@@ -603,12 +603,12 @@ export function HomeScreen() {
                 ['meubler', 'Meubler', 'Placer un meuble dans'],
               ] as const
             ).map(([geste, mot, aide]) => (
-              <Pressable
+              <Presse
                 key={geste}
                 accessibilityRole="button"
                 accessibilityLabel={mot}
                 accessibilityHint={`${aide} ${courant.nom}`}
-                style={({ pressed }) => [styles.accesBouton, { minHeight: m.acces, borderRadius: m.acces / 2 }, pressed && styles.presse]}
+                style={[styles.accesBouton, { minHeight: m.acces, borderRadius: m.acces / 2 }]}
                 onPress={() => {
                   haptic('leger');
                   surLePlanCourant(geste);
@@ -618,18 +618,18 @@ export function HomeScreen() {
                   <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
                 </View>
                 <Text style={styles.accesMot} numberOfLines={1}>{mot}</Text>
-              </Pressable>
+              </Presse>
             ))}
           </Animated.View>
         )}
 
         <View style={AIR.barre} />
         <Animated.View style={[styles.barre, fadeIn(8)]}>
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={suite.label}
             accessibilityHint={suite.aide}
-            style={({ pressed }) => [styles.pilule, { minHeight: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
+            style={[styles.pilule, { minHeight: m.barre, borderRadius: m.barre / 2 }]}
             onPress={() => {
               haptic('leger');
               suite.faire();
@@ -641,17 +641,17 @@ export function HomeScreen() {
               <Text style={styles.piluleNom} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.titre}</Text>
               <Text style={styles.piluleSous} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.sous}</Text>
             </View>
-          </Pressable>
-          <Pressable
+          </Presse>
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={suite.rondLabel}
-            style={({ pressed }) => [styles.rondNoir, { width: m.barre, height: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
+            style={[styles.rondNoir, { width: m.barre, height: m.barre, borderRadius: m.barre / 2 }]}
             onPress={() => {
               haptic('leger');
               suite.rondFaire();
             }}>
             <IconeAccueil quoi={suite.rond} couleur="#FFFFFF" taille={Math.round((m.barre - 20) * 0.63)} />
-          </Pressable>
+          </Presse>
         </Animated.View>
       </ScrollView>
 
@@ -707,28 +707,23 @@ function Tuile({
   pastille?: number;
 }) {
   const styles = getStyles(c);
-  const appui = useRef(new Animated.Value(1)).current;
-  const vers = (v: number) =>
-    Animated.spring(appui, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
   const rond = Math.round(hauteur * 0.4);
   return (
-    <Pressable
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={sous ?? aide}
       accessibilityState={{ disabled: !!desactivee }}
       disabled={desactivee}
       style={styles.remplit}
-      onPressIn={() => vers(0.96)}
-      onPressOut={() => vers(1)}
       onPress={() => {
         haptic('leger');
         onPress();
       }}>
-      <Animated.View
+      <View
         style={[
           styles.tuile,
-          { backgroundColor: fond, minHeight: hauteur, transform: [{ scale: appui }] },
+          { backgroundColor: fond, minHeight: hauteur },
           (neutre || eteinte) && styles.tuileCernee,
         ]}>
         <View
@@ -745,8 +740,8 @@ function Tuile({
           {titre}
         </Text>
         {!!sous && <Text style={styles.tuileSous} numberOfLines={2}>{sous}</Text>}
-      </Animated.View>
-    </Pressable>
+      </View>
+    </Presse>
   );
 }
 
@@ -837,7 +832,6 @@ const getStyles = themedStyles((c: Palette) => {
     },
     accesEtroit: { marginRight: -3 },
     accesMot: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
-    presse: { opacity: 0.8 },
     barre: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 - BORD },
     pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
     piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },

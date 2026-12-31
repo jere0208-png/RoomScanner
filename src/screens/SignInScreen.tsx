@@ -14,7 +14,6 @@ import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +32,7 @@ import { SERVEUR } from '../config/serveur';
 import { estSombre, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
+import { Presse } from '../components/Presse';
 
 /** Le logo Apple (règles de « Se connecter avec Apple »). */
 const LOGO_APPLE =
@@ -219,10 +219,10 @@ export function SignInScreen() {
       <View style={s.boutons}>
         <View style={s.slot}>
           {ruban}
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Continuer avec Apple"
-            style={({ pressed }) => [s.btn, s.btnApple, pressed && s.enfonce]}
+            style={[s.btn, s.btnApple]}
             onPress={viaApple}>
             {/*
               LE LOGO APPLE SUR LE BOUTON — vu sur les captures du simulateur :
@@ -235,14 +235,14 @@ export function SignInScreen() {
               </Svg>
               <Text style={s.btnAppleTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Continuer avec Apple</Text>
             </View>
-          </Pressable>
+          </Presse>
         </View>
         <View style={s.slot}>
           {ruban}
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Continuer avec Google"
-            style={({ pressed }) => [s.btn, s.btnClair, pressed && s.enfonce]}
+            style={[s.btn, s.btnClair]}
             onPress={viaGoogle}>
             <View style={s.btnLigne}>
               <Svg width={19} height={19} viewBox="0 0 48 48">
@@ -252,19 +252,19 @@ export function SignInScreen() {
               </Svg>
               <Text style={s.btnClairTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Continuer avec Google</Text>
             </View>
-          </Pressable>
+          </Presse>
         </View>
 
         {!parEmail ? (
           <View style={s.slot}>
             {ruban}
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Continuer avec un e-mail"
-              style={({ pressed }) => [s.btn, s.btnClair, pressed && s.enfonce]}
+              style={[s.btn, s.btnClair]}
               onPress={() => setParEmail(true)}>
               <Text style={s.btnClairTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Continuer avec un e-mail</Text>
-            </Pressable>
+            </Presse>
           </View>
         ) : codeEnvoye ? (
           <View style={s.formulaire}>
@@ -283,24 +283,24 @@ export function SignInScreen() {
               returnKeyType="done"
               onSubmitEditing={validerCode}
             />
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Se connecter"
-              style={({ pressed }) => [s.btn, s.btnBleu, pressed && s.enfonce]}
+              style={[s.btn, s.btnBleu]}
               onPress={validerCode}>
               <Text style={s.btnBleuTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Se connecter</Text>
-            </Pressable>
+            </Presse>
             <View style={s.codeActions}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Renvoyer le code" onPress={viaEmail} hitSlop={8}>
+              <Presse accessibilityRole="button" accessibilityLabel="Renvoyer le code" onPress={viaEmail} hitSlop={8}>
                 <Text style={s.codeLien}>Renvoyer le code</Text>
-              </Pressable>
-              <Pressable
+              </Presse>
+              <Presse
                 accessibilityRole="button"
                 accessibilityLabel="Changer d’adresse"
                 onPress={() => setCodeEnvoye(null)}
                 hitSlop={8}>
                 <Text style={s.codeLien}>Changer d’adresse</Text>
-              </Pressable>
+              </Presse>
             </View>
           </View>
         ) : (
@@ -325,13 +325,13 @@ export function SignInScreen() {
               keyboardType="email-address"
               autoCorrect={false}
             />
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Recevoir un code"
-              style={({ pressed }) => [s.btn, s.btnBleu, pressed && s.enfonce]}
+              style={[s.btn, s.btnBleu]}
               onPress={viaEmail}>
               <Text style={s.btnBleuTexte} maxFontSizeMultiplier={PLAFOND_TITRE}>Recevoir un code</Text>
-            </Pressable>
+            </Presse>
           </View>
         )}
       </View>
@@ -345,14 +345,14 @@ export function SignInScreen() {
         pas.
       */}
       {!depuisLApp && (
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Découvrir sans compte"
           hitSlop={6}
-          style={({ pressed }) => [s.sansCompte, pressed && s.enfonce]}
+          style={s.sansCompte}
           onPress={entrerEnInvite}>
           <Text style={s.sansCompteTexte} maxFontSizeMultiplier={1.6}>Découvrir sans compte</Text>
-        </Pressable>
+        </Presse>
       )}
 
       {/* Revue de lisibilité : « DXF » ne parle qu'au dessinateur — le
@@ -414,7 +414,6 @@ const themed = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    enfonce: { transform: [{ scale: 0.97 }] },
     btnLigne: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     /*
       LE BOUTON APPLE EST NOIR SUR CLAIR, ET BLANC SUR SOMBRE.

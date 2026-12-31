@@ -22,12 +22,13 @@
  * de douze points au bout d'une ligne grise, non.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, FermerBandeau, IconeBandeau, MOT_DE_PASTILLE, RangeeDActions, useLuDansLeBandeau } from './StripBar';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { frM2 } from '../ui/mots';
+import { Presse } from './Presse';
 
 const fr = (v: number, d = 1) => v.toFixed(d).replace('.', ',');
 
@@ -66,7 +67,7 @@ function Geste({
     ) as { color?: string })?.color ?? '#1F5BFF';
   return (
     <View style={styles.bandeauCellule}>
-      <TouchableOpacity
+      <Presse
         hitSlop={DEBORD_DOIGT}
         style={[
           plein ? styles.bandeauBtn : styles.bandeauBtnGhost,
@@ -77,7 +78,7 @@ function Geste({
         <Svg width={17} height={17} viewBox="0 0 24 24">
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
       <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );

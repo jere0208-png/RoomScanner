@@ -32,7 +32,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { light } from '../src/theme';
 import { getStyles } from '../src/screens/result/styles';
@@ -65,7 +66,7 @@ const monter = (n: React.ReactElement) => {
 /** Les boutons du bandeau : ce qui se touche et porte un nom. */
 const boutons = (t: TestRenderer.ReactTestRenderer) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .filter((n) => typeof n.props.onPress === 'function');
 
 /** La rangée d'actions : le conteneur qui les porte tous. */

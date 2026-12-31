@@ -13,7 +13,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import Svg, { G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
@@ -55,6 +54,7 @@ import {
 import { MoreDots } from '../components/MoreDots';
 import { pluriel, resumeDuScan } from '../ui/mots';
 import { CloseCross } from '../components/CloseCross';
+import { DELAI_EN_LISTE, Presse } from '../components/Presse';
 
 /**
  * Le dessin de l'état vide.
@@ -615,8 +615,8 @@ function FolderTile({
   return (
     <Animated.View style={[styles.tile, { transform: [{ scale }] }]}>
       <View ref={bind} collapsable={false}>
-        <TouchableOpacity
-          activeOpacity={0.8}
+        <Presse
+          unstable_pressDelay={DELAI_EN_LISTE}
           // Le dossier s'annonce AVEC SON COMPTE : un lecteur d'écran qui
           // énumère le contenu de la tuile dit « Chantier, 3 » sans qu'on
           // sache si trois est un nombre de plans ou un rang. « plans »,
@@ -653,7 +653,7 @@ function FolderTile({
           <Text style={styles.tileName} numberOfLines={2}>
             {folder.name}
           </Text>
-        </TouchableOpacity>
+        </Presse>
       </View>
 
     </Animated.View>
@@ -755,9 +755,9 @@ const ScanRow = React.memo(function ScanRow({
           « Nouveau dossier » l'étaient, mais pas ouvrir un relevé. Un
           lecteur d'écran annonçait le contenu de la ligne sans jamais dire
           ce qu'un appui ferait. */}
-      <TouchableOpacity
+      <Presse
+        unstable_pressDelay={DELAI_EN_LISTE}
         style={styles.rowMain}
-        activeOpacity={0.75}
         disabled={fige}
         accessibilityRole="button"
         accessibilityLabel={libelleDeLigne(item, maintenant)}
@@ -817,16 +817,16 @@ const ScanRow = React.memo(function ScanRow({
           )}
           <Text style={styles.rowDetails}>{decoupageDe(item).details}</Text>
         </View>
-      </TouchableOpacity>
+      </Presse>
       {!pris && (
-        <TouchableOpacity
+        <Presse
           style={styles.more}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           accessibilityRole="button"
           accessibilityLabel={`Options de ${item.name}`}
           onPress={onMenu}>
           <MoreDots size={20} color={palette.inkSoft} />
-        </TouchableOpacity>
+        </Presse>
       )}
     </Animated.View>
   );
@@ -1533,7 +1533,7 @@ export function LibraryScreen() {
   const n = aLaCorbeille.length;
   const contenuCorbeille = `${pluriel(n, 'plan')}, restaurable${n > 1 ? 's' : ''} 30 jours`;
   const lienCorbeille = n > 0 && (
-    <TouchableOpacity
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={`Corbeille, ${contenuCorbeille}`}
       onPress={() =>
@@ -1577,7 +1577,7 @@ export function LibraryScreen() {
       <Text style={styles.emptyFolder}>
         {`Corbeille · ${contenuCorbeille}`}
       </Text>
-    </TouchableOpacity>
+    </Presse>
   );
 
   // Une recherche qui ne trouve aucun plan ne garde que les dossiers de ce nom :
@@ -1618,7 +1618,7 @@ export function LibraryScreen() {
           if (dossierOuvert) tileRefs.current.set(RACINE, node);
           else tileRefs.current.delete(RACINE);
         }}>
-        <TouchableOpacity
+        <Presse
           style={styles.backButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           // Le chevron était un caractère, et c'est lui qui nommait le
@@ -1628,7 +1628,7 @@ export function LibraryScreen() {
           accessibilityLabel="Retour"
           onPress={() => (dossierOuvert ? setInside(null) : setScreen('home'))}>
           <BackChevron color={palette.ink} />
-        </TouchableOpacity>
+        </Presse>
         {/*
           LE TITRE SUIT LE BOUTON DE RETOUR, LA PASTILLE LE SUIT.
 
@@ -1659,7 +1659,7 @@ export function LibraryScreen() {
           verre, jumeau du retour, le « + » à l'encre de la maison.
         */}
         {!dossierOuvert && !vide && (
-          <TouchableOpacity
+          <Presse
             accessibilityRole="button"
             style={styles.ajouter}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -1677,7 +1677,7 @@ export function LibraryScreen() {
                 />
               ))}
             </Svg>
-          </TouchableOpacity>
+          </Presse>
         )}
       </View>
 
@@ -1695,12 +1695,12 @@ export function LibraryScreen() {
           <Text style={styles.menageTexte} numberOfLines={2}>
             {`${Math.round(placeRendue / 1e6)} Mo rendus : anciens modèles 3D effacés`}
           </Text>
-          <TouchableOpacity
+          <Presse
             accessibilityLabel="Fermer"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             onPress={() => useScanStore.getState().oublierPlaceRendue()}>
             <CloseCross size={16} color={palette.inkFaint} />
-          </TouchableOpacity>
+          </Presse>
         </View>
       )}
 
@@ -1710,7 +1710,7 @@ export function LibraryScreen() {
         présent sur le disque. On le compte, et on propose de l'envoyer.
       */}
       {plansIllisibles.length > 0 && (
-        <TouchableOpacity
+        <Presse
           style={styles.menageRow}
           accessibilityRole="button"
           accessibilityLabel={
@@ -1727,7 +1727,7 @@ export function LibraryScreen() {
               {plansIllisibles.length > 1 ? 'les envoyer au support' : 'l’envoyer au support'}
             </Text>
           </Text>
-        </TouchableOpacity>
+        </Presse>
       )}
 
       {!vide && (
@@ -1753,7 +1753,7 @@ export function LibraryScreen() {
               clearButtonMode="while-editing"
             />
           </View>
-          <TouchableOpacity
+          <Presse
             style={styles.triBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
@@ -1761,7 +1761,7 @@ export function LibraryScreen() {
             accessibilityValue={{ text: LIBELLE_DU_TRI[tri].court }}
             onPress={() => setTri(TRI_SUIVANT[tri])}>
             <Text style={styles.triText} maxFontSizeMultiplier={PLAFOND_BARRE}>{LIBELLE_DU_TRI[tri].court}</Text>
-          </TouchableOpacity>
+          </Presse>
         </View>
       )}
 
@@ -1840,11 +1840,11 @@ export function LibraryScreen() {
           <Text style={styles.emptyText}>
             Scannez ou dessinez votre logement : vos plans se rangeront ici.
           </Text>
-          <TouchableOpacity
+          <Presse
             style={styles.primaryButton}
             onPress={() => setScreen('home')}>
             <Text style={styles.primaryText}>Scanner ou dessiner</Text>
-          </TouchableOpacity>
+          </Presse>
           {lienCorbeille && <View style={styles.corbeilleVide}>{lienCorbeille}</View>}
         </View>
       ) : (

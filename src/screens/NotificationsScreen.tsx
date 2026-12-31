@@ -41,6 +41,7 @@ import type { GenreMessage, Message } from '../net/messages';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
 import { EnTetePage, PLAFOND_TITRE, RondBarre } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 /** La cloche — dessinée ici, le jeu commun n'en a pas. */
 export const CLOCHE =
@@ -196,7 +197,7 @@ export function NotificationsScreen() {
       style={[s.fond, { paddingTop: insets.top }]}>
       <EnTetePage titre="Notifications" onRetour={() => setScreen('home')}>
         {nonLus > 0 ? (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Tout marquer comme lu"
             hitSlop={10}
@@ -206,7 +207,7 @@ export function NotificationsScreen() {
               haptic('succes');
             }}>
             <Text style={s.toutLire} maxFontSizeMultiplier={PLAFOND_BARRE}>Tout lire</Text>
-          </Pressable>
+          </Presse>
         ) : null}
       </EnTetePage>
 
@@ -221,7 +222,7 @@ export function NotificationsScreen() {
           ).map(([cle, mot]) => {
             const actif = filtre === cle;
             return (
-              <Pressable
+              <Presse
                 key={cle}
                 accessibilityRole="button"
                 accessibilityLabel={cle === 'toutes' ? 'Toutes les notifications' : 'Notifications non lues'}
@@ -229,7 +230,7 @@ export function NotificationsScreen() {
                 style={[s.filtre, actif && s.filtreActif]}
                 onPress={() => setFiltre(cle)}>
                 <Text style={[s.filtreMot, actif && s.filtreMotActif]}>{mot}</Text>
-              </Pressable>
+              </Presse>
             );
           })}
         </View>
@@ -324,7 +325,7 @@ export function NotificationsScreen() {
         <View style={[s.bandeau, { bottom: insets.bottom + 18 }]} pointerEvents="box-none">
           <View style={s.bandeauPilule}>
             <Text style={s.bandeauMot}>Notification supprimée</Text>
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Annuler la suppression"
               hitSlop={10}
@@ -333,7 +334,7 @@ export function NotificationsScreen() {
                 setAnnulable(null);
               }}>
               <Text style={s.bandeauAnnuler}>Annuler</Text>
-            </Pressable>
+            </Presse>
           </View>
         </View>
       )}

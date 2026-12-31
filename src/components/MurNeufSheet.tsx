@@ -16,7 +16,7 @@
  * la cote : une valeur juste mesurée du mauvais côté est une valeur fausse.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { SheetShell, useKeyboardInset } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
@@ -45,6 +45,7 @@ import {
   type Nature,
 } from '../ui/cotesCourantes';
 import { lireCentimetres } from '../ui/saisieCote';
+import { Presse } from './Presse';
 
 /** « 83,5 » → 0.835 m ; rien de lisible → null. */
 /*
@@ -206,11 +207,11 @@ export function MurNeufSheet({
             />
             <Text style={s.unite}>cm</Text>
           </View>
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Mesurer depuis l’autre coin"
             hitSlop={6}
-            style={({ pressed }) => [s.autreCoin, pressed && s.presse]}
+            style={s.autreCoin}
             onPress={() => {
               const b = !depuisB;
               setDepuisB(b);
@@ -219,7 +220,7 @@ export function MurNeufSheet({
               if (pose) setDepuis(ecrireCm(depuisParDefaut(walls, pose, epaisseur, b)));
             }}>
             <Text style={s.autreCoinTexte}>Autre coin</Text>
-          </Pressable>
+          </Presse>
         </View>
       )}
 
@@ -228,23 +229,18 @@ export function MurNeufSheet({
         {EPAISSEURS.map((ep) => {
           const choisie = Math.abs(ep.m - epaisseur) < 1e-6;
           return (
-            <Pressable
+            <Presse
               key={ep.mot}
               accessibilityRole="button"
               accessibilityLabel={`Épaisseur ${ep.mot}`}
               accessibilityState={{ selected: choisie }}
-              style={({ pressed }) => [
-                s.pastille,
-                s.epaisseurCase,
-                choisie && s.pastilleChoisie,
-                pressed && s.presse,
-              ]}
+              style={[s.pastille, s.epaisseurCase, choisie && s.pastilleChoisie]}
               onPress={() => setEpaisseur(ep.m)}>
               <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
               <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
                 {`${Math.round(ep.m * 100)} cm`}
               </Text>
-            </Pressable>
+            </Presse>
           );
         })}
       </View>
@@ -256,14 +252,14 @@ export function MurNeufSheet({
       )}
 
       <View style={s.actions}>
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Poser le mur"
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, s.partFaire, !pret && s.inactif]}
           onPress={valider}>
           <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Poser le mur</Text>
-        </Pressable>
+        </Presse>
       </View>
     </SheetShell>
   );
@@ -392,7 +388,6 @@ const getStyles = themedStyles((c: Palette) =>
     epaisseurMot: { fontSize: 13, textAlign: 'center' },
     pastilleCote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
     pastilleMotChoisi: { color: c.blue },
-    presse: { opacity: 0.7 },
     note: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17, marginTop: 12 },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
     // Texte grossi : un bouton par ligne, sinon « Garder ainsi » se casse en deux.
@@ -508,12 +503,12 @@ export function CoupeSheet({
         {(['longueur', 'largeur'] as const).map((v) => {
           const choisi = sens === v;
           return (
-            <Pressable
+            <Presse
               key={v}
               accessibilityRole="button"
               accessibilityLabel={v === 'longueur' ? 'Couper la longueur' : 'Couper la largeur'}
               accessibilityState={{ selected: choisi }}
-              style={({ pressed }) => [s.pastille, choisi && s.pastilleChoisie, pressed && s.presse]}
+              style={[s.pastille, choisi && s.pastilleChoisie]}
               onPress={() => choisirSens(v)}>
               <Text style={[s.pastilleMot, choisi && s.pastilleMotChoisi]}>
                 {v === 'longueur' ? 'Dans la longueur' : 'Dans la largeur'}
@@ -521,7 +516,7 @@ export function CoupeSheet({
               <Text style={[s.pastilleCote, choisi && s.pastilleMotChoisi]}>
                 {m(v === 'longueur' ? dims?.longueur : dims?.largeur)}
               </Text>
-            </Pressable>
+            </Presse>
           );
         })}
       </View>
@@ -542,14 +537,14 @@ export function CoupeSheet({
           />
           <Text style={s.unite}>cm</Text>
         </View>
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Mesurer depuis le mur d’en face"
           hitSlop={6}
-          style={({ pressed }) => [s.autreCoin, pressed && s.presse]}
+          style={s.autreCoin}
           onPress={() => setDepuisAutre((x) => !x)}>
           <Text style={s.autreCoinTexte}>Mur d’en face</Text>
-        </Pressable>
+        </Presse>
       </View>
 
       <Text style={[s.etiquette, s.etiquetteSeule]}>Épaisseur de la cloison</Text>
@@ -557,31 +552,31 @@ export function CoupeSheet({
         {EPAISSEURS.map((ep) => {
           const choisie = Math.abs(ep.m - epaisseur) < 1e-6;
           return (
-            <Pressable
+            <Presse
               key={ep.mot}
               accessibilityRole="button"
               accessibilityLabel={`Épaisseur ${ep.mot}`}
               accessibilityState={{ selected: choisie }}
-              style={({ pressed }) => [s.pastille, s.epaisseurCase, choisie && s.pastilleChoisie, pressed && s.presse]}
+              style={[s.pastille, s.epaisseurCase, choisie && s.pastilleChoisie]}
               onPress={() => setEpaisseur(ep.m)}>
               <Text style={[s.pastilleMot, s.epaisseurMot, choisie && s.pastilleMotChoisi]}>{ep.mot}</Text>
               <Text style={[s.pastilleCote, choisie && s.pastilleMotChoisi]}>
                 {`${Math.round(ep.m * 100)} cm`}
               </Text>
-            </Pressable>
+            </Presse>
           );
         })}
       </View>
 
       <View style={s.actions}>
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Couper"
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, s.partFaire, !pret && s.inactif]}
           onPress={valider}>
           <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Couper</Text>
-        </Pressable>
+        </Presse>
       </View>
     </SheetShell>
   );
@@ -705,14 +700,14 @@ export function OuvertureSheet({
             const t = ecrireCm(v);
             const choisie = t === valeur;
             return (
-              <Pressable
+              <Presse
                 key={t}
                 accessibilityRole="button"
                 accessibilityLabel={mot + ' ' + t}
-                style={({ pressed }) => [s.courante, choisie && s.pastilleChoisie, pressed && s.presse]}
+                style={[s.courante, choisie && s.pastilleChoisie]}
                 onPress={() => poser(t)}>
                 <Text style={[s.couranteTexte, choisie && s.pastilleMotChoisi]}>{t}</Text>
-              </Pressable>
+              </Presse>
             );
           })}
         </View>
@@ -758,10 +753,10 @@ export function OuvertureSheet({
         </View>
       </View>
       <View style={s.courantes}>
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Mesurer depuis l’autre coin"
-          style={({ pressed }) => [s.courante, pressed && s.presse]}
+          style={s.courante}
           onPress={() => {
             // La MÊME menuiserie, cotée de l'autre côté : la cote change,
             // la menuiserie ne bouge pas.
@@ -770,31 +765,31 @@ export function OuvertureSheet({
             if (pos) setDepuis(ecrireCm(Math.max(0, b ? pos.depuisB : pos.depuisA)));
           }}>
           <Text style={s.couranteTexte}>Autre coin</Text>
-        </Pressable>
-        <Pressable
+        </Presse>
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Centrer sur le mur"
-          style={({ pressed }) => [s.courante, pressed && s.presse]}
+          style={s.courante}
           onPress={centrer}>
           <Text style={s.couranteTexte}>Centrer</Text>
-        </Pressable>
+        </Presse>
       </View>
 
       <View style={[s.actions, empiles && s.actionsEmpilees]}>
         {/* Une menuiserie neuve est déjà posée : fermer la garde, et ce bouton le dit. */}
         {neuve && (
-          <Pressable accessibilityRole="button" style={[s.secondaire, !empiles && s.partGarder]} onPress={onClose}>
+          <Presse accessibilityRole="button" style={[s.secondaire, !empiles && s.partGarder]} onPress={onClose}>
             <Text style={s.secondaireTexte}>Garder ainsi</Text>
-          </Pressable>
+          </Presse>
         )}
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Appliquer les cotes"
           accessibilityState={{ disabled: !pret }}
           style={[s.principal, !empiles && s.partFaire, !pret && s.inactif]}
           onPress={valider}>
           <Text style={[s.principalTexte, !pret && s.inactifTexte]}>Appliquer</Text>
-        </Pressable>
+        </Presse>
       </View>
     </SheetShell>
   );

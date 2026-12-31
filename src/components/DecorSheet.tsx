@@ -10,7 +10,7 @@
  * s'applique aussitôt — la maquette, au-dessus, se repeint sous les yeux.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { SheetShell } from './Sheet';
@@ -32,6 +32,7 @@ import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { BoutonRond, ROND } from './BoutonRond';
+import { Presse } from './Presse';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
 const sombre = (hex: string) => {
@@ -482,7 +483,9 @@ export function DecorSheet({
         */
         return (
           <View key={p.cle} style={s.teinte}>
-            <Pressable
+            {/* La touche tient ses propres échelles : c'est ce qui l'entoure qui la grossit. */}
+            <View style={on && s.pastilleChoisie}>
+            <Presse
               accessibilityRole="button"
               accessibilityLabel={dire(p)}
               accessibilityState={{ selected: on }}
@@ -491,12 +494,7 @@ export function DecorSheet({
                 haptic('leger');
                 choisir(p.cle);
               }}
-              style={({ pressed }) => [
-                s.pastille,
-                { width: taille, height: taille, borderRadius: taille / 2, backgroundColor: p.hex },
-                on && { borderColor: c.blue, borderWidth: 3, transform: [{ scale: 1.08 }] },
-                pressed && { transform: [{ scale: 0.92 }] },
-              ]}>
+              style={[s.pastille, { width: taille, height: taille, borderRadius: taille / 2, backgroundColor: p.hex }, on && { borderColor: c.blue, borderWidth: 3 }]}>
               {p.motif ? (
                 <Svg width={taille} height={taille} viewBox="0 0 24 24" style={StyleSheet.absoluteFill}>
                   {p.motif === 'parquet'
@@ -519,7 +517,8 @@ export function DecorSheet({
                   />
                 </Svg>
               )}
-            </Pressable>
+            </Presse>
+            </View>
             {/* Un mot seul se resserre : agrandi, « D'origine » se coupait en « D'origin / e ». */}
             {/* Toucher le nom choisit aussi ; il est déjà annoncé par le rond. */}
             <Text
@@ -541,7 +540,8 @@ export function DecorSheet({
       })}
       {autre ? (
         <View style={s.teinte}>
-          <Pressable
+          <View style={(autre.actif || autre.ouvert) && s.pastilleChoisie}>
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={`${autre.quoi} : autre couleur…`}
             accessibilityHint="Ouvre le sélecteur de couleur RGB"
@@ -552,12 +552,7 @@ export function DecorSheet({
               haptic('leger');
               autre.ouvrir();
             }}
-            style={({ pressed }) => [
-              s.pastille,
-              { width: taille, height: taille, borderRadius: taille / 2 },
-              (autre.actif || autre.ouvert) && { borderColor: c.blue, borderWidth: 3, transform: [{ scale: 1.08 }] },
-              pressed && { transform: [{ scale: 0.92 }] },
-            ]}>
+            style={[s.pastille, { width: taille, height: taille, borderRadius: taille / 2 }, (autre.actif || autre.ouvert) && { borderColor: c.blue, borderWidth: 3 }]}>
             {/* L'arc-en-ciel, et la couleur libre du moment au cœur. */}
             <Svg width={taille} height={taille} viewBox="0 0 24 24" style={StyleSheet.absoluteFill}>
               {ARC_EN_CIEL.map((t, i) => (
@@ -576,7 +571,8 @@ export function DecorSheet({
                 </Svg>
               )}
             </View>
-          </Pressable>
+          </Presse>
+          </View>
           <Text
             style={[s.teinteNom, autre.actif && s.teinteNomPrise]}
             numberOfLines={2}
@@ -645,7 +641,7 @@ export function DecorSheet({
   /** « Cette pièce » / « Tout le logement » : là où l'on choisit une ambiance, une peinture, un sol. */
   const portee = () =>
     nommees.length > 1 ? (
-      <Pressable
+      <Presse
         accessibilityRole="switch"
         accessibilityLabel="Tout le logement"
         accessibilityState={{ checked: partout }}
@@ -658,7 +654,7 @@ export function DecorSheet({
         <Text style={[s.porteeTexte, partout && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {partout ? 'Tout le logement' : 'Cette pièce'}
         </Text>
-      </Pressable>
+      </Presse>
     ) : null;
 
   /*
@@ -672,12 +668,12 @@ export function DecorSheet({
   const tuile = (cle: Onglet, nom: string, valeur: string, visuel: React.ReactNode) => {
     const pris = onglet === cle;
     return (
-      <Pressable
+      <Presse
         key={cle}
         accessibilityRole="tab"
         accessibilityLabel={nom}
         accessibilityState={{ selected: pris }}
-        style={({ pressed }) => [s.tuile, pris && s.tuilePrise, pressed && { transform: [{ scale: 0.96 }] }]}
+        style={[s.tuile, pris && s.tuilePrise]}
         onPress={() => {
           haptic('leger');
           // Chaque onglet s'ouvre en haut : il gardait le défilement du précédent.
@@ -697,7 +693,7 @@ export function DecorSheet({
         <Text style={s.tuileValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {valeur}
         </Text>
-      </Pressable>
+      </Presse>
     );
   };
   const rondTuile = (hex: string, motif?: 'parquet' | 'carrelage' | null, icone?: string) => (
@@ -758,7 +754,7 @@ export function DecorSheet({
           </BoutonRond>
         )}
         {piece ? (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Partager une image de la pièce"
             accessibilityHint="Appui long pour choisir carré ou paysage 4:3"
@@ -766,13 +762,13 @@ export function DecorSheet({
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && choisirFormat()}
             accessibilityState={{ busy: !!capturant }}
             hitSlop={8}
-            style={({ pressed }) => [s.partager, s.rondDeTete, pressed && { opacity: 0.6 }]}
+            style={[s.partager, s.rondDeTete]}
             onPress={() => partager('carre')}
             onLongPress={choisirFormat}>
             <Svg width={17} height={17} viewBox="0 0 24 24">
               <Path d={SOLAIRES.partage} fill={c.ink} fillRule="evenodd" />
             </Svg>
-          </Pressable>
+          </Presse>
         ) : null}
       </View>
 
@@ -795,7 +791,7 @@ export function DecorSheet({
               {nommees.map((r, i) => {
                 const prise = r.id === piece?.id;
                 return (
-                  <Pressable
+                  <Presse
                     key={r.id}
                     accessibilityRole="button"
                     accessibilityLabel={nomDeLaPiece(r, i)}
@@ -825,7 +821,7 @@ export function DecorSheet({
                         </Text>
                       ) : null}
                     </View>
-                  </Pressable>
+                  </Presse>
                 );
               })}
             </ScrollView>
@@ -924,23 +920,23 @@ export function DecorSheet({
                   {portee()}
                 </View>
                 <View style={s.ambiances}>
-                  <Pressable
+                  <Presse
                     accessibilityRole="button"
                     accessibilityLabel="Surprise : une ambiance au hasard"
-                    style={({ pressed }) => [s.ambiance, s.ambianceSurprise, pressed && { transform: [{ scale: 0.96 }] }]}
+                    style={[s.ambiance, s.ambianceSurprise]}
                     onPress={surprise}>
                     <Text style={s.de} maxFontSizeMultiplier={PLAFOND_BARRE}>🎲</Text>
                     <Text style={[s.ambianceNom, { color: '#FFFFFF' }]} maxFontSizeMultiplier={PLAFOND_BARRE}>Surprise</Text>
-                  </Pressable>
+                  </Presse>
                   {AMBIANCES.map((a) => {
                     const prise = ambianceActuelle?.cle === a.cle;
                     return (
-                      <Pressable
+                      <Presse
                         key={a.cle}
                         accessibilityRole="button"
                         accessibilityLabel={`Ambiance : ${a.nom}`}
                         accessibilityState={{ selected: prise }}
-                        style={({ pressed }) => [s.ambiance, prise && s.ambiancePrise, pressed && { transform: [{ scale: 0.96 }] }]}
+                        style={[s.ambiance, prise && s.ambiancePrise]}
                         onPress={() => appliquer(a)}>
                         {/* Le mur au-dessus, le sol en dessous : la pièce en miniature. */}
                         <View style={s.miniature}>
@@ -950,7 +946,7 @@ export function DecorSheet({
                         <Text style={[s.ambianceNom, prise && s.ambianceNomPris]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {a.nom}
                         </Text>
-                      </Pressable>
+                      </Presse>
                     );
                   })}
                 </View>
@@ -1043,12 +1039,12 @@ export function DecorSheet({
                       // Le numéro à part : coupé en fin de nom, il ne distinguait plus rien.
                       const rang = nom === nomDuMeuble(o) ? null : nom.slice(nomDuMeuble(o).length + 1);
                       return (
-                        <Pressable
+                        <Presse
                           key={o.id}
                           accessibilityRole="button"
                           accessibilityLabel={nom}
                           accessibilityState={{ selected: pris }}
-                          style={({ pressed }) => [s.meubleCarte, { width: carteMeuble }, pris && s.meubleCartePrise, pressed && { transform: [{ scale: 0.96 }] }]}
+                          style={[s.meubleCarte, { width: carteMeuble }, pris && s.meubleCartePrise]}
                           onPress={() => {
                             haptic('leger');
                             setMeubleId(o.id);
@@ -1076,7 +1072,7 @@ export function DecorSheet({
                           <Text style={[s.meubleNom, pris && s.meubleNomPris]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
                             {nomDuMeuble(o)}
                           </Text>
-                        </Pressable>
+                        </Presse>
                       );
                     })}
                   </ScrollView>
@@ -1295,6 +1291,7 @@ const getStyles = themedStyles((c: Palette) =>
     teinte: { alignItems: 'center', width: '20%' },
     teinteNom: { color: c.inkSoft, fontSize: 12, lineHeight: 15, marginTop: 5, textAlign: 'center' },
     teinteNomPrise: { color: c.ink, fontWeight: '700' },
+    pastilleChoisie: { transform: [{ scale: 1.08 }] },
     pastille: {
       borderWidth: 1,
       borderColor: c.line,

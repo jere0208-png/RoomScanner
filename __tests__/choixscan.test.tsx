@@ -18,7 +18,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useScanStore } from '../src/store/scanStore';
 import type { ObjectData, SurfaceData } from 'react-native-room-scan';
@@ -158,7 +159,7 @@ describe('le popup du choix', () => {
     const onValider = jest.fn();
     const tree = monter(2, onValider);
     const ligneElec = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) =>
         String(n.props.accessibilityLabel ?? '').includes('Électricité'),
       )!;
@@ -166,7 +167,7 @@ describe('le popup du choix', () => {
     const valider = () =>
       act(() =>
         tree.root
-          .findAllByType(TouchableOpacity)
+          .findAllByType(Presse)
           .find((n) => n.props.accessibilityLabel === 'C’est bon')!
           .props.onPress(),
       );
@@ -183,7 +184,7 @@ describe('le popup du choix', () => {
   it('sans meuble détecté, la ligne des meubles ne paraît pas', () => {
     const tree = monter(0);
     const ligne = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) =>
         String(n.props.accessibilityLabel ?? '').includes('Meubles'),
       );

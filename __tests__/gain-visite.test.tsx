@@ -37,6 +37,7 @@ import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { Circle, Line, Path } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { ObjectData } from 'react-native-room-scan';
+import { Presse } from '../src/components/Presse';
 import {
   DUREE_NOM_DE_PIECE,
   Exploration,
@@ -392,9 +393,9 @@ describe('5. les repères « marcher / regarder » ne ressemblent plus au bouton
       .filter((s) => s && s.borderWidth && s.width === 44);
     expect(ronds).toHaveLength(2);
     const photo = t.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Prendre une photo de la visite' && typeof n.props?.style === 'function',
+      (n) => n.props?.accessibilityLabel === 'Prendre une photo de la visite' && n.type === Presse,
     )[0];
-    const stylePhoto = StyleSheet.flatten(photo.props.style({ pressed: false }));
+    const stylePhoto = StyleSheet.flatten(photo.props.style);
     expect(stylePhoto.shadowOpacity).toBeGreaterThan(0);
     for (const s of ronds) {
       expect(s.shadowOpacity ?? 0).toBe(0);

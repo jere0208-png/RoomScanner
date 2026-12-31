@@ -31,7 +31,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScanScreen } from '../src/screens/ScanScreen';
@@ -80,7 +81,7 @@ const monter = () => {
 
 const croix = (t: TestRenderer.ReactTestRenderer) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((n) => n.props.accessibilityLabel === 'Arrêter le scan')!;
 
 
@@ -214,7 +215,7 @@ describe('une fin de scan qui echoue', () => {
       .join(' | ');
     expect(vu).toMatch(/Aucun mur détecté/);
     const sortie = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').includes('Quitter le scan'));
     expect(sortie).toBeDefined();
     act(() => sortie!.props.onPress());
@@ -242,7 +243,7 @@ describe('abandonner pendant l’assemblage', () => {
     });
     const t = monter();
     const terminer = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) =>
         n.findAllByType(Text).some((x) => x.props.children === 'Terminer'),
       )!;
@@ -253,7 +254,7 @@ describe('abandonner pendant l’assemblage', () => {
     // La croix ne doit meme plus etre la pendant l'assemblage.
     expect(
       t.root
-        .findAllByType(TouchableOpacity)
+        .findAllByType(Presse)
         .some((n) => n.props.accessibilityLabel === 'Arrêter le scan'),
     ).toBe(false);
     // Mais si elle l'a ete — ou si l'on abandonne autrement — le resultat

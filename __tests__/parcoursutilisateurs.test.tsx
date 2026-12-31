@@ -32,6 +32,7 @@ import { join } from 'node:path';
 import React from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
+import { Presse } from '../src/components/Presse';
 import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore } from '../src/store/scanStore';
 import { useAlerte } from '../src/ui/alerte';
@@ -116,7 +117,7 @@ describe('ce qu’on paie, dit avant de payer (Thomas, Nadia, Marie)', () => {
     });
     const parLabel = (l: string) => t.root.findAll((n) => n.props?.accessibilityLabel === l && typeof n.props?.onPress === 'function');
     // Une seule zone d'achat : le bouton.
-    expect(parLabel('J’en profite')).toHaveLength(1);
+    expect(parLabel('J’en profite').filter((n) => n.type === Presse)).toHaveLength(1);
     expect(parLabel('J’en profite')[0].findAll((n) => n.type === Text).map((n) => n.props.children).join('')).toBe('J’en profite');
     act(() => parLabel('Non merci')[0].props.onPress());
     expect(useAccountStore.getState().surpriseVisible).toBe(false);

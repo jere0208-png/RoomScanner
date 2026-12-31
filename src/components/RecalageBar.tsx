@@ -12,12 +12,13 @@
  * rotation au demi-degré, et toutes se répètent tant qu'on les tient.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useRepetition } from './ObjectBar';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 /** Un pas de rotation : un demi-degré, en radians. */
 export const PAS_ROTATION = (0.5 * Math.PI) / 180;
@@ -39,7 +40,7 @@ function Bouton({
 }) {
   const { demarrer, arreter } = useRepetition(onPas);
   return (
-    <TouchableOpacity
+    <Presse
       style={style}
       hitSlop={DEBORD_DOIGT}
       accessibilityLabel={nom}
@@ -52,7 +53,7 @@ function Bouton({
         style={miroir ? MIROIR : undefined}>
         <Path d={d} fill={couleur} fillRule="evenodd" />
       </Svg>
-    </TouchableOpacity>
+    </Presse>
   );
 }
 
@@ -85,12 +86,12 @@ export function RecalageBar({
         <Text style={s.texte} numberOfLines={2}>
           {texte}
         </Text>
-        <TouchableOpacity
+        <Presse
           accessibilityLabel="Terminer le recalage"
           hitSlop={DEBORD_DOIGT}
           onPress={onTerminer}>
           <Text style={s.fini}>Terminé</Text>
-        </TouchableOpacity>
+        </Presse>
       </View>
       <View style={s.rangee}>
         {b('Déplacer l’étage vers le haut', SOLAIRES.flecheHaut, () => onPas(0, -1))}

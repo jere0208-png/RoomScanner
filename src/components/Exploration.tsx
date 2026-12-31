@@ -30,7 +30,6 @@ import {
   Animated,
   Image,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -74,6 +73,7 @@ import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import { Presse } from './Presse';
 
 /*
   LES BOUTONS DE PIÈCE, À LA TAILLE D'UN DOIGT — revue d'accessibilité.
@@ -1306,10 +1306,10 @@ export function Exploration({
             qu'on touche, et le mot ne peut plus en sortir.
           */}
           <View style={styles.hautDroite} pointerEvents="box-none">
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Terminer la visite"
-            style={({ pressed }) => [styles.terminer, pressed && styles.enfonce]}
+            style={styles.terminer}
             hitSlop={10}
             onPress={() => {
               arreterTout();
@@ -1318,7 +1318,7 @@ export function Exploration({
             <Text style={styles.terminerTexte} numberOfLines={1}>
               Terminer
             </Text>
-          </Pressable>
+          </Presse>
           </View>
         </View>
 
@@ -1344,19 +1344,19 @@ export function Exploration({
             {piecesNommees.map((p) => {
               const ici = p.id === pieceIci;
               return (
-                <Pressable
+                <Presse
                   key={p.id}
                   accessibilityRole="button"
                   accessibilityLabel={`Aller dans : ${p.nom}`}
                   accessibilityState={{ selected: ici }}
                   hitSlop={{ top: PIECE_DEBORD, bottom: PIECE_DEBORD, left: 8, right: 8 }}
                   onLayout={(e) => hautsDesPieces.current.set(p.id, e.nativeEvent.layout.y)}
-                  style={({ pressed }) => [styles.piece, ici && styles.pieceIci, pressed && styles.enfonce]}
+                  style={[styles.piece, ici && styles.pieceIci]}
                   onPress={() => allerDans(p.id, p.nom)}>
                   <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
                     {p.nom}
                   </Text>
-                </Pressable>
+                </Presse>
               );
             })}
           </ScrollView>
@@ -1379,17 +1379,17 @@ export function Exploration({
           photo (il n'est pas dans l'image, qui ne porte que la 3D).
         */}
         {!capturant && (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Prendre une photo de la visite"
             accessibilityHint="Capture la vue et ouvre le partage"
             hitSlop={8}
-            style={({ pressed }) => [styles.photo, { bottom: marges.bottom + 30 }, pressed && styles.enfonce]}
+            style={[styles.photo, { bottom: marges.bottom + 30 }]}
             onPress={photographier}>
             <Svg width={22} height={22} viewBox="0 0 24 24">
               <Path d={SOLAIRES.image} fill={teinte.ink} fillRule="evenodd" />
             </Svg>
-          </Pressable>
+          </Presse>
         )}
         {prete && !capturant && (
           <View
@@ -1454,7 +1454,6 @@ const getStyles = themedStyles((c: Palette) =>
     pieceTexte: { color: c.ink, fontSize: 12, fontWeight: '600' },
     // Blanc en sombre aussi : la surface y est presque noire, sur le bleu.
     pieceTexteIci: { color: '#FFFFFF' },
-    enfonce: { opacity: 0.7 },
     photo: {
       position: 'absolute',
       alignSelf: 'center',

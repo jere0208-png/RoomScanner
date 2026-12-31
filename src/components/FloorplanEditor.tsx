@@ -519,6 +519,7 @@ import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
 import { useModeElec } from '../store/usage';
 import { frM2 } from '../ui/mots';
+import { Presse } from './Presse';
 import {
   BORNES_DES_MOTS,
   cadrerLePlan,
@@ -1203,10 +1204,9 @@ function ChoixSousLeDoigt({
       <View style={[styles.choixCarte, { left, top: Math.max(plafond, top), width: LARGEUR }]} accessibilityRole="menu">
         <Text style={styles.choixTitre} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${choix.cibles.length} éléments ici`}</Text>
         {choix.cibles.map((cb) => (
-          <TouchableOpacity
+          <Presse
             key={cb.cle}
             style={styles.choixLigne}
-            activeOpacity={0.6}
             accessibilityRole="menuitem"
             accessibilityLabel={`Choisir ${cb.libelle}`}
             onPress={() => {
@@ -1222,7 +1222,7 @@ function ChoixSousLeDoigt({
                 {cb.genre}
               </Text>
             </View>
-          </TouchableOpacity>
+          </Presse>
         ))}
       </View>
     </>
@@ -7142,7 +7142,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           frame={frame}
                         />
                         )}
-                        <TouchableOpacity
+                        <Presse
                           style={[
                             styles.objDelete,
                             { left: bx + ECART * (2 + enPlus) - 17, top: by - 17 },
@@ -7154,9 +7154,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           <Svg width={17} height={17} viewBox="0 0 24 24">
                             <Path d={SOLAIRES.supprimer} fill="#FFFFFF" fillRule="evenodd" />
                           </Svg>
-                        </TouchableOpacity>
+                        </Presse>
                         {onSelectionMultiple && (
-                          <TouchableOpacity
+                          <Presse
                             style={[styles.objMeasure, { left: bx + ECART * 2 - 17, top: by - 17 }]}
                             accessibilityLabel="Sélectionner plusieurs meubles"
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -7164,13 +7164,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             <Svg width={17} height={17} viewBox="0 0 24 24">
                               <Path d={SOLAIRES.selection} fill={c.ink} fillRule="evenodd" />
                             </Svg>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                         {/* On copie une chaise plus souvent qu'on ne la fige : « Dupliquer »
                             tient la place du cadenas ouvert (accord du patron). Le verrou
                             reste dans la carte, et revient ici dès qu'il est mis. */}
                         {onDupliquerObject && !fige && (
-                          <TouchableOpacity
+                          <Presse
                             style={[
                               styles.objMeasure,
                               { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
@@ -7181,10 +7181,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             <Svg width={17} height={17} viewBox="0 0 24 24">
                               <Path d={SOLAIRES.dupliquer} fill={c.ink} fillRule="evenodd" />
                             </Svg>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                         {onVerrouObject && fige && (
-                          <TouchableOpacity
+                          <Presse
                             style={[
                               styles.objMeasure,
                               { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
@@ -7195,13 +7195,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             <Svg width={17} height={17} viewBox="0 0 24 24">
                               <Path d={SOLAIRES.cadenas} fill={c.amber} fillRule="evenodd" />
                             </Svg>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                         {/* Les cotes à la demande : le bandeau du bas et les
                             dégagements ne s'affichent que si on les réclame. Ils
                             couvraient le plan en permanence pour un réglage qu'on
                             ne fait qu'une fois. */}
-                        <TouchableOpacity
+                        <Presse
                           style={[
                             styles.objMeasure,
                             showObjectDims && styles.objMeasureOn,
@@ -7228,7 +7228,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                               />
                             ))}
                           </Svg>
-                        </TouchableOpacity>
+                        </Presse>
                       </>
                     );
                   }}
@@ -7290,7 +7290,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const mx = pc ? pc.x : (p0.x + p1.x) / 2;
               const my = pc ? pc.y : (p0.y + p1.y) / 2;
               return (
-                <TouchableOpacity
+                <Presse
                   key={`combler-${i}`}
                   style={[
                     styles.trouPastille,
@@ -7335,7 +7335,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ))}
                   </Svg>
-                </TouchableOpacity>
+                </Presse>
               );
             })}
 
@@ -9445,13 +9445,13 @@ function CroixDuMur({
   const enVol = usePlanEnVol((st) => st.plan?.murs.get(wall.id) ?? null);
   const at = croixDuMurAt(enVol ?? wall, mapping, sens, borne);
   return (
-    <TouchableOpacity
+    <Presse
       style={[styles.wallDelete, { left: at.x - 15, top: at.y - 15 }]}
       accessibilityLabel="Retirer le mur"
       hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
       onPress={onPress}>
       <CloseCross size={14} color="#FFFFFF" weight={3.2} />
-    </TouchableOpacity>
+    </Presse>
   );
 }
 

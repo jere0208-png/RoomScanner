@@ -143,7 +143,6 @@ export function FinBoutons({
       {boutons.map((b, i) => (
         <Presse
           key={b.mot}
-          echelle={0.98}
           style={[s.bouton, i === 0 ? s.plein : s.blanc]}
           accessibilityRole="button"
           accessibilityLabel={b.mot}
