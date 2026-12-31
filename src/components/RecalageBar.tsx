@@ -123,7 +123,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     entete: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     texte: { flex: 1, color: c.inkSoft, fontSize: 12.5, fontWeight: '600' },
-    fini: { color: c.blue, fontSize: 14, fontWeight: '600' },
+    fini: { color: c.bleuTexte, fontSize: 14, fontWeight: '600' },
     rangee: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     btn: {
       width: 38,

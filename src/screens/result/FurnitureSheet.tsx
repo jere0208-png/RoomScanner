@@ -848,7 +848,7 @@ export function FurnitureSheet({
                     haptic('leger');
                     setFamilleChoisie(null);
                   }}>
-                  <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>Chercher partout</Text>
+                  <Text style={[surMesure.ouvrirTexte, { color: teinte.bleuTexte }]}>Chercher partout</Text>
                 </Presse>
               </View>
             )}
@@ -863,7 +863,7 @@ export function FurnitureSheet({
                 // Le nom qu'on vient de chercher en vain est celui du meuble : on ne le retape pas.
                 setMesure((m) => ({ ...m, ouvert: !m.ouvert, nom: nullePart && !m.ouvert ? quete.trim() : m.nom }));
               }}>
-              <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>
+              <Text style={[surMesure.ouvrirTexte, { color: teinte.bleuTexte }]}>
                 {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos cotes'}
               </Text>
             </Presse>

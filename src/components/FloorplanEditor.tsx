@@ -5057,7 +5057,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 angle={angle}
                 texte={longueurDuTroncon(w, ri, pose).toFixed(2).replace('.', ',')}
                 corps={corpsDesCotes.troncon}
-                teinte={run.kind === 'mur' ? c.inkSoft : c.blue}
+                teinte={run.kind === 'mur' ? c.inkSoft : c.bleuTexte}
                 trait={c.inkFaint}
                 fond={c.surface}
                 voile={0.92}
@@ -5121,7 +5121,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               droit>
             <G pointerEvents="none" testID={`repere-${r.texte}`}>
               <Rect x={p.x - larg / 2} y={p.y - 7.5} width={larg} height={15} rx={4} fill={c.surface} stroke={c.blue} strokeWidth={1} />
-              <SvgText x={p.x} y={p.y + 3.6} fontSize={10} fontWeight="700" fill={c.blue} textAnchor="middle">
+              <SvgText x={p.x} y={p.y + 3.6} fontSize={10} fontWeight="700" fill={c.bleuTexte} textAnchor="middle">
                 {r.texte}
               </SvgText>
             </G>
@@ -5766,13 +5766,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             fill:
               t.role === 'nom' || t.role === 'ligne'
                 ? selectedRoomId === part.roomId && editable
-                  ? c.blue
+                  ? c.bleuTexte
                   : c.ink
                 : t.role === 'aire'
                   ? roomName !== ''
                     ? c.inkSoft
                     : c.ink
-                  : c.inkFaint,
+                  : // Les dimensions aussi : le gris pâle tombait à 3,6:1 sur un sol, en sombre.
+                    c.inkSoft,
             bold: t.role === 'nom' || t.role === 'ligne' || t.role === 'invite' || roomName === '',
           }));
           const p = mMots.toPx(pos);
@@ -6090,7 +6091,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         <EtiquetteDuPlan key={i} ancre={ancre} boite={{ x: m.x - w / 2, y: m.y - h / 2, w, h }} mots={texte} droit max={ENCRE_MAX_DU_CHOISI}>
           <G testID="degagement">
             <Rect x={m.x - w / 2} y={m.y - h / 2} width={w} height={h} rx={5} fill={c.surface} opacity={0.94} />
-            <SvgText x={m.x} y={m.y + 3.9} fill={c.blue} fontSize={11} fontWeight="800" textAnchor="middle">
+            <SvgText x={m.x} y={m.y + 3.9} fill={c.bleuTexte} fontSize={11} fontWeight="800" textAnchor="middle">
               {texte}
             </SvgText>
           </G>
@@ -6110,7 +6111,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         angle={lectureDuTrait(A, B, mMots!.tour).angle}
         texte={texte}
         gras="800"
-        teinte={c.blue}
+        teinte={c.bleuTexte}
         fond={c.surface}
       />
     );
@@ -6168,7 +6169,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 angle={angle}
                 texte={touche ? mesure.replace(' m', '') : mesure}
                 gras="800"
-                teinte={c.blue}
+                teinte={c.bleuTexte}
                 fond={c.surface}
               />
             );
@@ -6190,7 +6191,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const p = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
           const texte = texteDeMesure(m);
           const w = largeurDeMesure(texte);
-          const encreDuMot = vive || cle === selectedMesureId ? c.blue : c.ink;
+          const encreDuMot = vive || cle === selectedMesureId ? c.bleuTexte : c.ink;
           return (
             <EtiquetteDuPlan key={cle} ancre={p} boite={{ x: p.x - w / 2 - 1, y: p.y - 11, w: w + 2, h: 22 }} mots={texte} droit max={ENCRE_MAX_DU_CHOISI}>
               <G>
@@ -7827,7 +7828,7 @@ const CoteDuMur = React.memo(function CoteDuMur({
       texte={`${(direct ?? longueur ?? segLength(w)).toFixed(2).replace('.', ',')} m`}
       corps={corps}
       gras="600"
-      teinte={selected ? c.blue : c.inkSoft}
+      teinte={selected ? c.bleuTexte : c.inkSoft}
       trait={c.inkFaint}
       fond={c.surface}
       voile={0.92}
@@ -9799,7 +9800,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
-  pierNoteTitle: { color: c.blue, fontSize: 12, fontWeight: '600' },
+  pierNoteTitle: { color: c.bleuTexte, fontSize: 12, fontWeight: '600' },
   pierNoteHint: {
     color: c.inkSoft,
     fontSize: 10,

@@ -153,7 +153,7 @@ export function TableauVivant({
                       return (
                         <View key={k} style={[s.place, { width: pas - 2 }, garde && s.placeReserve]}>
                           {k === 0 && !garde ? (
-                            <Text style={[s.plus, visee && { color: c.blue }]}>+</Text>
+                            <Text style={[s.plus, visee && { color: '#8AB0FF' /* La place est sombre dans les deux thèmes. */ }]}>+</Text>
                           ) : garde ? (
                             <Svg width={9} height={9} viewBox="0 0 24 24">
                               <Path d={CADENAS} fill={c.inkFaint} />

@@ -239,7 +239,7 @@ const themed = (c: Palette) =>
       paddingVertical: 9,
       marginTop: 12,
     },
-    joindreMot: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    joindreMot: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     envoyer: {
       height: 50,
       borderRadius: radius.md,

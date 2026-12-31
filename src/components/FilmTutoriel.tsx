@@ -1129,7 +1129,7 @@ const getStyles = themedStyles((c: Palette) =>
     etiquetteNom: { color: c.ink, fontSize: 12.5, fontWeight: '800' },
     etiquetteAire: { color: c.inkSoft, fontSize: 11.5, fontWeight: '600', marginTop: 1 },
     cote: { position: 'absolute', height: 1.5, backgroundColor: c.blue },
-    coteTexte: { position: 'absolute', textAlign: 'center', color: c.blue, fontSize: 12, fontWeight: '800' },
+    coteTexte: { position: 'absolute', textAlign: 'center', color: c.bleuTexte, fontSize: 12, fontWeight: '800' },
     coteVerticale: { width: 80 },
     catalogue: {
       position: 'absolute',

@@ -459,7 +459,7 @@ const themed = (c: Palette) =>
     formulaire: { gap: 10 },
     codeEnvoye: { color: c.inkSoft, fontSize: 14, lineHeight: 19, textAlign: 'center' },
     codeActions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-    codeLien: { color: c.blue, fontSize: 14, fontWeight: '600' },
+    codeLien: { color: c.bleuTexte, fontSize: 14, fontWeight: '600' },
     champ: {
       height: 48,
       borderRadius: 12,

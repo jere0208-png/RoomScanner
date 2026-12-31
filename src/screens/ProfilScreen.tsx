@@ -872,7 +872,7 @@ const themed = (c: Palette) =>
     aboSous: { color: c.inkSoft, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
     // La date se lit d'un ton en dessous : c'est une précision, pas le
     // titre — mais elle porte la graisse, parce qu'on vient la chercher.
-    aboDate: { color: c.blue, fontSize: 12, fontWeight: '700', marginTop: 3 },
+    aboDate: { color: c.bleuTexte, fontSize: 12, fontWeight: '700', marginTop: 3 },
     aboAttente: { color: c.dangerTexte, fontSize: 12, fontWeight: '700', marginTop: 3 },
     // Le bouton de la carte est PLEIN et sombre, comme dans le design : sur
     // une carte blanche, c'est le seul contraste qui dit « touche ici ».
@@ -953,7 +953,7 @@ const themed = (c: Palette) =>
       ...shadowCard,
       shadowOpacity: 0.08,
     },
-    apparenceMotActif: { color: c.blue, fontWeight: '600' },
+    apparenceMotActif: { color: c.bleuTexte, fontWeight: '600' },
     rangee: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -250,7 +250,7 @@ const getStyles = themedStyles((c: Palette) =>
     caseChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     image: { height: undefined, aspectRatio: CASE.l / CASE.h, alignSelf: 'stretch' },
     nom: { color: c.ink, textAlign: 'center', fontSize: 13, fontWeight: '700', marginTop: 8, paddingHorizontal: 4 },
-    nomChoisi: { color: c.blue },
+    nomChoisi: { color: c.bleuTexte },
     cotes: { color: c.inkSoft, fontSize: 11.5, fontWeight: '500', marginTop: 1 },
     pied: { paddingTop: 12 },
   }),

@@ -283,7 +283,7 @@ const getStyles = (c: Palette) =>
       marginBottom: 8,
     },
     appareilNom: { flex: 1, color: c.ink, fontSize: 15, fontWeight: '700' },
-    appareilAction: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    appareilAction: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     vide: {
       color: c.inkFaint,
       fontSize: 12.5,

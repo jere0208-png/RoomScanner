@@ -143,7 +143,7 @@ export function ToolPill({
   const styles = getStyles(c);
   const eteint = !!vide;
   const { cellule, toucher } = useAppui(vide, false, onPress);
-  const teinte = eteint ? c.inkFaint : active ? c.blue : c.ink;
+  const teinte = eteint ? c.inkFaint : active ? c.bleuTexte : c.ink;
   return (
     <View style={styles.case} ref={cellule}>
       <Presse

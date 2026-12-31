@@ -651,14 +651,14 @@ const themed = (c: Palette) =>
       elevation: 3,
     },
     ongletMot: { color: c.inkSoft, fontSize: 14.5, fontWeight: '700' },
-    ongletMotActif: { color: c.blue, fontWeight: '800' },
+    ongletMotActif: { color: c.bleuTexte, fontWeight: '800' },
     /*
       LE MOT « ÉCONOMIE » VIT SUR L'ONGLET, pas dans la carte : c'est au
       moment de CHOISIR la facturation qu'on veut savoir ce que l'annuel
       fait gagner — après, il est trop tard, on a déjà choisi.
     */
     ongletNote: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 10.5,
       fontWeight: '800',
       textAlign: 'center',
@@ -706,7 +706,7 @@ const themed = (c: Palette) =>
       gap: 12,
       marginTop: 8,
     },
-    lien: { color: c.blue, fontSize: 13, fontWeight: '600', paddingVertical: 6 },
+    lien: { color: c.bleuTexte, fontSize: 13, fontWeight: '600', paddingVertical: 6 },
     motDuCode: { color: c.dangerTexte, fontSize: 13, textAlign: 'center', marginTop: 6 },
     lienPoint: { color: c.inkFaint, fontSize: 13 },
     mentions: {
@@ -728,7 +728,7 @@ const themed = (c: Palette) =>
       borderTopColor: c.line,
     },
     remiseNote: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 12.5,
       fontWeight: '700',
       textAlign: 'center',

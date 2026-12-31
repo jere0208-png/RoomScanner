@@ -1079,7 +1079,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     pastilleCourante: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleTexte: { color: c.ink, fontSize: 15, fontWeight: '700' },
-    pastilleTexteCourant: { color: c.blue },
+    pastilleTexteCourant: { color: c.bleuTexte },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
     // Seul : la croix est la sortie (patron, 30/12).
     primary: {

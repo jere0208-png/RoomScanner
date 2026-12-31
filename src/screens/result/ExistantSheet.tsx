@@ -604,7 +604,7 @@ export function ExistantSheet({
                         : poser(o.modele)
                     }>
                     <Text style={[styles.tuileNom, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>{o.nom}</Text>
-                    <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: 'rgba(255,255,255,0.85)' }]}>
+                    <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>
                       {manque ? 'plus de place ici' : o.note}
                     </Text>
                   </Presse>
@@ -1068,7 +1068,7 @@ const getStyles = (c: Palette) =>
     etiquetteTexte: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
     constatTitre: { color: c.ink, fontSize: 14.5, fontWeight: '700' },
     constatDetail: { color: c.inkSoft, fontSize: 13, marginTop: 3, lineHeight: 18 },
-    constatRemede: { color: c.blue, fontSize: 13, marginTop: 6, fontWeight: '600' },
+    constatRemede: { color: c.bleuTexte, fontSize: 13, marginTop: 6, fontWeight: '600' },
     lien: {
       marginTop: 14,
       backgroundColor: c.blueSoft,
@@ -1100,6 +1100,6 @@ const getStyles = (c: Palette) =>
     projeteTitre: { color: c.ink, fontSize: 14, fontWeight: '800' },
     projeteTexte: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
     projeteBoutons: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 8 },
-    projeteLien: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    projeteLien: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     viderTexte: { fontSize: 13, fontWeight: '600', color: c.inkSoft },
   });

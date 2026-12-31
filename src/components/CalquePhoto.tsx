@@ -285,7 +285,7 @@ export function CalquePhotoPoignee({
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{ color: c.blue, fontSize: 13, fontWeight: '700' }}>
+          <Text style={{ color: c.bleuTexte, fontSize: 13, fontWeight: '700' }}>
             ↔
           </Text>
         </View>

@@ -204,7 +204,7 @@ const getStyles = themedStyles((c: Palette) =>
     /* La pile en petit : elle sert à la recopier, pas à la lire. */
     pile: { color: c.inkFaint, fontSize: 10.5, lineHeight: 14, marginTop: 6 },
     partager: { alignSelf: 'flex-start', paddingVertical: 8, marginTop: 6 },
-    partagerMot: { color: c.blue, fontSize: 14.5, fontWeight: '700' },
+    partagerMot: { color: c.bleuTexte, fontSize: 14.5, fontWeight: '700' },
     releve: { color: c.inkSoft, fontSize: 12, marginTop: 2 },
     vider: { alignSelf: 'center', paddingVertical: 12, marginTop: 4 },
     viderMot: { color: c.dangerTexte, fontSize: 14.5, fontWeight: '700' },

@@ -264,9 +264,9 @@ const themed = (c: Palette) =>
       gap: 8,
     },
     accesTexte: { color: c.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
-    accesGeste: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    accesGeste: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     contact: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 13.5,
       fontWeight: '700',
       textAlign: 'center',

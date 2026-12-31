@@ -95,7 +95,7 @@ const getStyles = themedStyles((c: Palette) =>
     eteint: { backgroundColor: c.surfaceSunken, borderWidth: 0 },
     mot: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, textAlign: 'center' },
     motPrimaire: { color: '#FFFFFF' },
-    motSecondaire: { color: c.blue },
+    motSecondaire: { color: c.bleuTexte },
     motDiscret: { color: c.ink },
     motEteint: { color: c.inkFaint },
     droite: { marginLeft: 10 },

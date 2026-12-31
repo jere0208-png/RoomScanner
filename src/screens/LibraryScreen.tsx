@@ -1968,7 +1968,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
   },
   menageTexte: { flex: 1, color: c.inkSoft, fontSize: 13 },
-  illisibleAction: { color: c.blue, fontWeight: '700' },
+  illisibleAction: { color: c.bleuTexte, fontWeight: '700' },
   chercheRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   champ: {
     flex: 1,
@@ -1988,8 +1988,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
     justifyContent: 'center',
   },
-  triText: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
-  rowClient: { color: c.blue, fontSize: 12, fontWeight: '700', marginTop: 1 },
+  triText: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
+  rowClient: { color: c.bleuTexte, fontSize: 12, fontWeight: '700', marginTop: 1 },
   backButton: {
     width: 44,
     height: 44,
@@ -2022,7 +2022,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  countText: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
+  countText: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
   /**
    * LA BULLE — une carte qu'on tient au bout du doigt.
    *

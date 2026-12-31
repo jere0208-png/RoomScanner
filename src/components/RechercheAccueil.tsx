@@ -134,7 +134,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     saisie: { flex: 1, color: c.ink, fontSize: 16, paddingVertical: 0 },
     annuler: { minHeight: 44, justifyContent: 'center' },
-    annulerMot: { color: c.blue, fontSize: 16, fontWeight: '500' },
+    annulerMot: { color: c.bleuTexte, fontSize: 16, fontWeight: '500' },
     titre: { color: c.inkSoft, fontSize: 13, fontWeight: '600', marginTop: 18, marginBottom: 4, paddingHorizontal: 20 },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingHorizontal: 20 },
     rond: {

@@ -536,7 +536,7 @@ const getStyles = themedStyles((c: Palette) =>
     fond: { flex: 1, backgroundColor: c.bg },
     flex: { flex: 1 },
     toutLireZone: { minHeight: 28, justifyContent: 'center' },
-    toutLire: { color: c.blue, fontSize: 15, fontWeight: '600' },
+    toutLire: { color: c.bleuTexte, fontSize: 15, fontWeight: '600' },
     filtres: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 6 },
     filtre: {
       paddingHorizontal: 14,

@@ -293,5 +293,5 @@ const getStyles = (c: Palette) =>
     poser: { backgroundColor: c.blue, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
     poserTexte: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
     toutPoser: { alignItems: 'center', paddingVertical: 10, borderRadius: radius.md, backgroundColor: c.blueSoft },
-    toutPoserTexte: { color: c.blue, fontSize: 14, fontWeight: '700' },
+    toutPoserTexte: { color: c.bleuTexte, fontSize: 14, fontWeight: '700' },
   });

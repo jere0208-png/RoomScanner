@@ -407,6 +407,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     actionFete: { backgroundColor: '#FFFFFF' },
     actionTexte: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+    // Sur du blanc, en clair comme en sombre : `bleuTexte`, éclairci pour le sombre, s'y perdrait.
     actionTexteFete: { color: c.blue },
   }),
 );

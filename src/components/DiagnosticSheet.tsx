@@ -309,7 +309,7 @@ export function DiagnosticSheet({
                   <Text
                     style={[
                       styles.filtreCompteTexte,
-                      (pris || (cle === 'alerte' && n > 0)) && { color: pris ? c.blue : '#FFFFFF' },
+                      (pris || (cle === 'alerte' && n > 0)) && { color: pris ? c.bleuTexte : '#FFFFFF' },
                     ]}>
                     {n}
                   </Text>
@@ -387,8 +387,8 @@ export function DiagnosticSheet({
                         </Svg>
                       </View>
                       <View style={styles.texts}>
-                        <View style={[styles.etiquette, { backgroundColor: `${teinte}1F` }]}>
-                          <Text style={[styles.etiquetteMot, { color: ko ? c.danger : c.ink }]}>
+                        <View style={[styles.etiquette, { backgroundColor: `${teinte}14` /* À 1F, le mot tombait à 4,3:1 en sombre. */ }]}>
+                          <Text style={[styles.etiquetteMot, { color: ko ? c.dangerTexte : c.ink }]}>
                             {ko ? 'À corriger' : 'À vérifier'}
                           </Text>
                         </View>
@@ -441,7 +441,7 @@ const getStyles = themedStyles((c: Palette) =>
     // La réserve de la croix est sur la rangée (`head`).
     title: { ...titreDeFenetre(c), paddingRight: 0 },
     /* La portée : dite en plus petit que le reste, mais dite. */
-    portee: { color: c.blue, fontSize: 11.5, lineHeight: 16, marginTop: 4 },
+    portee: { color: c.bleuTexte, fontSize: 11.5, lineHeight: 16, marginTop: 4 },
     sub: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
     filtres: { flexDirection: 'row', gap: 8, marginTop: 14 },
     filtre: {

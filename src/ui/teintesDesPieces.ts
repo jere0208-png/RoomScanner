@@ -20,8 +20,8 @@ const PASTELS: Record<RoomUse, string> = {
   autre: '#F3EDE8',
 };
 
-/** Le sol d'une pièce d'après son usage. En sombre, la même teinte, éteinte dans le fond. */
+/** Le sol d'une pièce d'après son usage. En sombre, la même teinte, éteinte dans le fond : à 0,2 la surface écrite dessus tombait à 4,4:1. */
 export function pastelDeLaPiece(name: string | null | undefined, kind: string | null | undefined, fondSombre?: string): string {
   const p = PASTELS[roomUse(name ?? '', (kind ?? null) as never)];
-  return fondSombre ? meler(p, fondSombre, 0.2) : p;
+  return fondSombre ? meler(p, fondSombre, 0.18) : p;
 }

@@ -1246,7 +1246,7 @@ const getStyles = themedStyles((c: Palette) =>
       overflow: 'hidden',
     },
     tuileNom: { color: c.ink, fontSize: 13.5, fontWeight: '700', marginTop: 6 },
-    tuileNomPris: { color: c.blue, fontWeight: '800' },
+    tuileNomPris: { color: c.bleuTexte, fontWeight: '800' },
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
     corps: { flexShrink: 1, minHeight: 140, marginTop: 4, marginHorizontal: -BORD },
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
@@ -1294,7 +1294,7 @@ const getStyles = themedStyles((c: Palette) =>
     miniMur: { flex: 1.4 },
     miniSol: { flex: 1 },
     ambianceNom: { color: c.ink, fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center' },
-    ambianceNomPris: { color: c.blue, fontWeight: '800' },
+    ambianceNomPris: { color: c.bleuTexte, fontWeight: '800' },
     // Cinq par rangée, sur toute la largeur : plus de vide à droite.
     nuancier: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
     teinte: { alignItems: 'center', width: '20%' },

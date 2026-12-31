@@ -175,7 +175,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 10,
   },
-  editBadgeIcon: { color: c.blue, fontSize: 17, fontWeight: '700' },
+  editBadgeIcon: { color: c.bleuTexte, fontSize: 17, fontWeight: '700' },
   /**
    * LA LIGNE AU-DESSUS DE LA BARRE : la vue à gauche, ce qu'on y fait à
    * droite. Elle était en haut à droite du dessin ; elle est sous le pouce.
@@ -196,7 +196,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   segment: { minWidth: 44, height: 36, paddingHorizontal: 10, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   segmentActif: { backgroundColor: c.blueSoft },
   segmentTexte: { color: c.inkSoft, fontSize: 15, fontWeight: '600' },
-  segmentTexteActif: { color: c.blue },
+  segmentTexteActif: { color: c.bleuTexte },
   segments: { height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   pilule: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15 },
   piluleTexte: { color: c.ink, fontSize: 15, fontWeight: '600' },
@@ -378,7 +378,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
   },
-  wallStripGhostText: { color: c.blue, fontSize: 13, fontWeight: '600' },
+  wallStripGhostText: { color: c.bleuTexte, fontSize: 13, fontWeight: '600' },
   // Une seule ligne, au pied du plan, et LOIN du bouton d'enregistrement :
   // le bandeau faisait deux étages et son bouton de validation finissait
   // derrière la pastille bleue.
@@ -637,11 +637,11 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     Le mot sous la pastille, lui, garde son gris de légende : ce sont les
     silhouettes qu'on uniformise, pas les étiquettes.
   */
-  bandeauIcone: { color: c.blue },
+  bandeauIcone: { color: c.bleuTexte },
   bandeauIconeDanger: { color: c.dangerTexte },
   bandeauIconePleine: { color: '#FFFFFF' },
   bandeauBtnTexte: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
-  bandeauBtnGhostTexte: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
+  bandeauBtnGhostTexte: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
   /*
     L'ANCIENNE CARTE, gardée pour les bandeaux qui portent des CHAMPS et pas
     seulement des boutons — les cotes d'un meuble, celles d'un appareil de
@@ -923,7 +923,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginLeft: 'auto',
     marginRight: 8,
   },
-  openingText: { color: c.blue, fontWeight: '700', fontSize: 13 },
+  openingText: { color: c.bleuTexte, fontWeight: '700', fontSize: 13 },
   applyButton: {
     backgroundColor: c.blue,
     borderRadius: radius.sm,
@@ -957,7 +957,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  roomActionText: { color: c.blue, fontWeight: '700', fontSize: 13.5 },
+  roomActionText: { color: c.bleuTexte, fontWeight: '700', fontSize: 13.5 },
   /* La liste des sorties : une carte par ligne, sa petite feuille à gauche. */
   /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
   exportFeuille: { paddingBottom: 0 },
@@ -1024,7 +1024,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   issueTexts: { flex: 1 },
   issueMessage: { color: c.ink, fontSize: 14.5, fontWeight: '600' },
   /* La consigne d'une pièce neuve : lisible, discrète, sur une ligne. */
-  roomNeuve: { color: c.blue, fontSize: 12.5, fontWeight: '600', marginTop: 4 },
+  roomNeuve: { color: c.bleuTexte, fontSize: 12.5, fontWeight: '600', marginTop: 4 },
   issueHint: { color: c.inkFaint, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
   // Les dix-neuf noms d'un coup d'œil : à 260, deux restaient cachés dessous.
   nameScroll: { maxHeight: 360 },
@@ -1042,7 +1042,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   nameChipText: { color: c.ink, fontSize: 14, fontWeight: '600' },
   /** Les cotes de la pièce proposée, sous son nom. */
   nameChipDim: { color: c.inkFaint, fontSize: 11, fontWeight: '600' },
-  nameChipTextOn: { color: c.blue, fontWeight: '600' },
+  nameChipTextOn: { color: c.bleuTexte, fontWeight: '600' },
   removeRoomButton: {
     backgroundColor: 'rgba(229,72,77,0.12)',
     borderRadius: radius.sm,
@@ -1113,7 +1113,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowOpacity: 0.05,
   },
   secondaryText: { color: c.ink, fontSize: 14, fontWeight: '600' },
-  secondaryTextBlue: { color: c.blue, fontWeight: '700' },
+  secondaryTextBlue: { color: c.bleuTexte, fontWeight: '700' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(11,13,18,0.45)',
@@ -1183,7 +1183,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 5,
   },
   elecCardMore: {
-    color: c.blue,
+    color: c.bleuTexte,
     fontSize: 12,
     fontWeight: '700',
     marginTop: 9,
@@ -1207,7 +1207,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
-  elecSeeText: { color: c.blue, fontSize: 12.5, fontWeight: '700' },
+  elecSeeText: { color: c.bleuTexte, fontSize: 12.5, fontWeight: '700' },
   /* Les tuiles ont grandi : la fenêtre aussi, sinon on ne verrait qu'une
      famille et demie. */
   elecScroll: { maxHeight: 480 },
@@ -1401,7 +1401,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   // Sert aussi d'étiquette de champ : pas de réserve à droite ici.
   modalSubtitle: { ...sousTitreDeFenetre(c), paddingRight: 0, marginBottom: 12 },
   modalCopy: { alignItems: 'center', paddingTop: 14 },
-  modalCopyText: { color: c.blue, fontSize: 14, fontWeight: '700' },
+  modalCopyText: { color: c.bleuTexte, fontSize: 14, fontWeight: '700' },
   modalInput: {
     backgroundColor: c.bg,
     color: c.ink,
@@ -1421,7 +1421,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: c.blueSoft,
   },
-  modalGhostText: { color: c.blue, fontWeight: '600', fontSize: 14.5 },
+  modalGhostText: { color: c.bleuTexte, fontWeight: '600', fontSize: 14.5 },
   modalPrimary: {
     flex: 1,
     borderRadius: radius.pill,

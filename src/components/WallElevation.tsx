@@ -3403,7 +3403,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 10,
     },
     fusionHead: { flexDirection: 'row', alignItems: 'center' },
-    fusionTitle: { color: c.blue, fontSize: 13, fontWeight: '600', flex: 1 },
+    fusionTitle: { color: c.bleuTexte, fontSize: 13, fontWeight: '600', flex: 1 },
     fusionNon: { color: c.inkFaint, fontSize: 12.5, fontWeight: '700' },
     fusionRule: {
       color: c.inkSoft,
@@ -3484,7 +3484,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 8,
     },
     percageTitle: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 10,
       fontWeight: '600',
       textTransform: 'uppercase',

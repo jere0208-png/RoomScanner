@@ -1462,7 +1462,7 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
       ...ombreBouton,
     },
-    terminerTexte: { color: c.blue, fontSize: 16, fontWeight: '600' },
+    terminerTexte: { color: c.bleuTexte, fontSize: 16, fontWeight: '600' },
     hautDroite: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     /* Une colonne contre le bord droit : sa hauteur, voir `hauteurColonnePieces`.
        Le débord du haut et du bas tient dans la colonne (rembourrage). */
