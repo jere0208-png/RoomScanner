@@ -27,7 +27,6 @@
   XCUIApplication *_app;
   CGPoint _p2, _p3;
   CGSize _ecran;
-  BOOL _flaner;
 }
 
 static void dire(NSString *quoi) {
@@ -100,13 +99,6 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
       if (!e.exists) continue;
       CGRect r = e.frame;
       if (CGRectIsEmpty(r)) continue;
-      if (_flaner && [m hasPrefix:@"Voir un exemple"]) {
-        // Celui qui reste un moment à l'accueil : la carte graphique y apprend nos matières.
-        _flaner = NO;
-        // La maquette, puis la visite.
-        [self attendreLigne:@"prete temoin" apres:[self attendreLigne:@"prete temoin" apres:0] + 1];
-        attendre(1);
-      }
       dire([@"étape : " stringByAppendingString:m]);
       toucher(CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r)));
       attendre(0.8);
@@ -237,12 +229,6 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
 }
 
 /** L'app relancée, le plan rouvert depuis « Mes plans », et « 3D » aussitôt. */
-/** Le même, mais après un moment à l'accueil (voir `Echauffement`). */
-- (void)testScanaccueil {
-  _flaner = YES;
-  [self testScan3d];
-}
-
 /** Il referme le plan aussitôt, la maquette se préparant dessous : l'écran ne doit pas se figer. */
 - (void)testScanquitte {
   NSUInteger i = [self finirUnScan:1];
