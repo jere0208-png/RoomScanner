@@ -46,7 +46,6 @@ private func piece(_ suffixe: String = "") -> [FormeDuScan] {
 }
 
 private func pres(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ t: Float = 0.5) -> Bool { simd_length(a - b) < t }
-private func simd_length(_ a: SIMD2<Float>) -> Float { (a * a).sum().squareRoot() }
 
 func lHabillage() {
   laProjection()
