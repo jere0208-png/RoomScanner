@@ -11,6 +11,8 @@ import { rangerSansMot } from '../ui/miseDeCote';
 import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
+import { avecLesHautsLus } from '../geometry/hautDeBaie';
+import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
 import { garderLeReleveBrut } from '../ui/relevesBruts';
 import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../ui/interruption';
@@ -566,9 +568,12 @@ export function useRoomScan() {
       const complement = useScanStore.getState().complementEnCours;
       const etage = useScanStore.getState().etageEnCours;
       const tour = tourDuScan;
+      const depart = Date.now();
       try {
         // Le post-traitement RoomPlan prend quelques secondes.
-        const brut = await RoomScan.stop();
+        const rendu = await RoomScan.stop();
+        // Le haut de chaque baie se tranche ici, une fois ; ses points s'arrêtent là.
+        const brut = rendu && avecLesHautsLus(rendu);
         // Le relevé tel que RoomPlan l'a rendu, pour pouvoir l'envoyer
         // (profil › Diagnostic) avec les cotes prises au mètre.
         if (brut) garderLeReleveBrut(brut, etage !== null ? 'etage' : complement ? 'complement' : 'scan');
@@ -583,7 +588,7 @@ export function useRoomScan() {
         // Ce que ce scan a coûté : noté même si l'on abandonne ensuite, c'est
         // une mesure, pas un dossier.
         if (result?.energie) {
-          usePannes.getState().noterScan(result.energie, result.maillage);
+          usePannes.getState().noterScan(result.energie, result.maillage, result.mesures, bilanDesReliefs(result));
         }
         /*
           ET SI L'ON A ABANDONNÉ ENTRE-TEMPS, ON N'OUVRE RIEN.
@@ -683,6 +688,7 @@ export function useRoomScan() {
         partiDUnPlan = false;
         // La page dit « Votre plan est prêt » : l'écran du plan ne le refête pas.
         usePremieresFois.getState().marquer('planGarde');
+        usePannes.getState().noterLePlan(Date.now() - depart);
         const perdus = phrasePassagesPerdus(result?.passagesPerdus);
         // Au journal aussi : on saura si ça arrive souvent, et pour combien de passages.
         if (perdus) enregistrerPanne(`Passages non réunis : ${result?.passagesPerdus}`, { ecran: 'scan · releve', fatale: false });

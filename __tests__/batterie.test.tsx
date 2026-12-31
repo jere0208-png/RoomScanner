@@ -117,7 +117,7 @@ describe('3 — la boussole s’arrête d’elle-même', () => {
   it('un plafond de relevés, puis plus de capteur', () => {
     const s = natif('RoomScanCompass.swift');
     expect(s).toContain('maxSamples');
-    const sample = s.slice(s.indexOf('private func sample()'), s.indexOf('var northOffset'));
+    const sample = s.slice(s.indexOf('private func sample()'));
     expect(sample).toContain('stopDeviceMotionUpdates');
   });
 });

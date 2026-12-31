@@ -10,6 +10,9 @@ import {
   meublesRetouches,
   mursDeplaces,
   mursRetouches,
+  sansBruts,
+  sousLesRetouches,
+  type Bruts,
   pieceRescannee,
   versLeBrut as versLeBrutDe,
   versLePlan,
@@ -57,6 +60,7 @@ import {
 } from '../geometry/ceiling';
 import type {
   FloorData,
+  JugementDePhoto,
   ObjectData,
   ScanResult,
   ScanUpdate,
@@ -146,7 +150,7 @@ import {
   type WallSeg,
 } from '../geometry/floorplan';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
-import { avecCoffresDuLidar } from '../geometry/coffreLidar';
+import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
 import { avecLesBordsDuLidar, portesDoubles, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -211,7 +215,7 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
+import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -412,7 +416,7 @@ export interface ScanFolder {
  * réinstallation, comme le `.usdz` du scan, et l'app doit donc supporter
  * qu'il ait disparu.
  */
-export interface ScanPhoto {
+export interface ScanPhoto extends JugementDePhoto {
   id: string;
   wallId: string;
   /** Cote sur le mur (m depuis A), pour la punaise du plan. */
@@ -4315,6 +4319,8 @@ export interface ScanState {
   toggleCoffre: (id: string, hauteur?: number) => void;
   /** Les volets de ces fenêtres (voir `volets`) ; `null` les retire. Un seul geste annulable. */
   setVolet: (ids: string[], genre: GenreDeVolet | null) => void;
+  /** La réponse à « Est-ce un coffre de volet ? » : « Oui » le pose, « Non » se retient (voir `coffrePropose`). */
+  repondreCoffre: (id: string, oui: boolean) => void;
   /** Pose ou retire le détecteur d'ouverture d'une menuiserie (alarme). */
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
@@ -5386,7 +5392,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      */
     const fixtures = reprojectFixtures(jeu.walls, walls, jeu.fixtures);
     const photos = reprojectAnchors(jeu.walls, walls, jeu.photos);
-    const floor = jeu.rooms[0]?.floor ?? st.rooms[0]?.floor ?? null;
     const contours = shapes.map((s) => s.outline);
     const objects = jeu.objects.map((o) => ({
       ...o,
@@ -5432,7 +5437,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // Le type relevé par RoomPlan au scan survit au recalcul : les
         // meubles seuls en savent moins que lui.
         kind: kept?.kind ?? kinds[i] ?? undefined,
-        floor,
+        // Son sol, pas celui de la première pièce de la liste.
+        floor: kept?.floor ?? null,
         ...(n === NIVEAU_RDC ? {} : { niveau: n }),
         ...(declaree ? { declaree: true } : {}),
         ...(kept?.peinture ? { peinture: kept.peinture } : {}),
@@ -5498,7 +5504,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   };
 
   /** Retient ce que ce passage vient de rendre : tout écart, ensuite, est une retouche (voir `geometry/retouches`). */
-  const noterLeRendu = (r: ScanResult) => {
+  const noterLeRendu = (r: ScanResult, bruts: Bruts = sansBruts()) => {
     const { passagesNatifs: pn, walls, openings, objects } = get();
     if (!pn) return;
     set({
@@ -5509,10 +5515,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           dx: pn.dx,
           dz: pn.dz,
           angle: pn.angle,
-          walls: walls.filter((w) => niveauDe(w) === pn.niveau),
+          walls: walls.filter((w) => niveauDe(w) === pn.niveau).map((w) => ({ ...w, ...bruts.walls.get(w.id) })),
           // Ce qu'on a posé à la main n'est pas au relevé : il reste, quoi qu'il arrive.
-          openings: openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)),
-          objects: objects.filter((o) => duReleve(o.id)),
+          openings: sousLesRetouches(openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)), bruts.openings),
+          objects: sousLesRetouches(objects.filter((o) => duReleve(o.id)), bruts.objects),
         },
       },
     });
@@ -5552,7 +5558,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // et l'encadrement réel de chaque baie (voir `geometry/logique`).
     // Les façades de placard, que RoomPlan range parmi les portes.
     const placardsEtage = facadesDePlacard(
-      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus), r.dessus, r.tableaux),
+      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
       entrants,
     );
     const segments = placardsEtage.segments;
@@ -5750,7 +5756,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         name: noms[i],
         wallIds: s.wallIds,
         kind: kinds[i] ?? undefined,
-        floor: r.floor ?? r.rooms?.[0]?.floor ?? null,
+        floor: solDeLaPiece(r.floor ?? r.rooms?.[0]?.floor, s.outline.map(versLeBrutEtage)),
         niveau: n,
         ...(releve ? { releve } : {}),
       };
@@ -10581,7 +10587,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR.
       // Les façades de placard, reconnues dans le repère du passage.
       const placardsPassage = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus), r.dessus, r.tableaux),
+        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus, r.hauts), r.dessus, r.tableaux),
         entrants,
       );
       const relivres = placardsPassage.segments.map(decaler);
@@ -10690,6 +10696,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         décoration des pièces plus bas.
       */
       const rendu = cale?.rendu;
+      const bruts = sansBruts();
       const walls = devinerLesNatures(
         mursRetouches(
           rendu,
@@ -10699,6 +10706,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             : venus
           ).map(auNiveau),
           repere,
+          bruts,
         ),
       );
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
@@ -10711,6 +10719,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls,
         repere,
         refait,
+        bruts,
       );
       const milieu = (o: WallSeg) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
       const baiesALaMain = jeu.openings.filter(
@@ -10744,7 +10753,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const fixtures = reprojectFixtures(jeu.walls, walls, jeu.fixtures);
       const photos = reprojectAnchors(jeu.walls, walls, jeu.photos);
 
-      const floor = r.floor ?? r.rooms?.[0]?.floor ?? jeu.rooms[0]?.floor ?? st.rooms[0]?.floor ?? null;
+      const floor = r.floor ?? r.rooms?.[0]?.floor ?? null;
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
@@ -10774,7 +10783,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls,
       ), walls), walls);
       // Le meuble retiré ne revient pas ; le déplacé, le teinté reste où il est.
-      const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait);
+      const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait, bruts);
       const meublesALaMain = [...tries.gardes, ...jeu.objects.filter((o) => !duReleve(o.id))].map((o) => ({
         ...o,
         roomId: idPiece(roomIndexAt({ x: o.transform[12], z: o.transform[14] }, contours)),
@@ -10833,7 +10842,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           name: garde?.name || auto[i],
           wallIds: sh.wallIds,
           kind: kinds[i] ?? undefined,
-          floor,
+          floor: solDeLaPiece(floor, brut) ?? garde?.floor ?? null,
           ...(n === NIVEAU_RDC ? {} : { niveau: n }),
           ...(releve ? { releve } : {}),
           ...(garde?.declaree ? { declaree: true } : {}),
@@ -10895,7 +10904,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         dirty: true,
       });
-      noterLeRendu(r);
+      noterLeRendu(r, bruts);
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });
@@ -11296,7 +11305,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Les façades de placard, que RoomPlan range parmi les portes : voir
       // `facadesDePlacard`.
       const placards = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus), r.dessus, r.tableaux),
+        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
         incomingObjects,
       );
       const segments = placards.segments;
@@ -11412,7 +11421,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           name: names[i],
           wallIds: s.wallIds,
           kind: kinds[i] ?? undefined,
-          floor,
+          floor: solDeLaPiece(floor, s.outline),
           ...(releve ? { releve } : {}),
         };
       });
@@ -12763,11 +12772,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('coffre');
       const neuf = hauteur ?? (o.coffre ? undefined : COFFRE_H);
       set({
-        openings: st.openings.map((x) =>
-          x.id === id ? { ...x, coffre: neuf } : x,
-        ),
+        openings: st.openings.map((x) => {
+          if (x.id !== id) return x;
+          // Posé ou retiré à la main : le scan n'a plus rien à demander sur cette baie.
+          const baie = { ...x, coffre: neuf };
+          delete baie.coffrePropose;
+          if (neuf) delete baie.coffreRefuse;
+          else baie.coffreRefuse = true;
+          return baie;
+        }),
         dirty: true,
       });
+    },
+
+    repondreCoffre: (id, oui) => {
+      const st = get();
+      if (!st.openings.some((x) => x.id === id && x.coffrePropose)) return;
+      pushHistory('coffre');
+      set({ openings: st.openings.map((x) => (x.id === id ? repondreAuCoffre(x, oui) : x)), dirty: true });
     },
 
     resizeOpening: sansTraceSiRien<Parameters<ScanState['resizeOpening']>>((id, width, height) => {

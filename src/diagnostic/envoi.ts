@@ -36,6 +36,7 @@ import { useUsage } from '../store/usage';
 import { infosDeLApp } from '../native/support';
 import { astuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
+import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
 import { evenementsDeLaSession, noter, viderJournal, type EvenementJournal } from './journal';
 
 /** Le plan courant, réduit à ce qui sert à reproduire un défaut. */
@@ -68,6 +69,8 @@ export function identiteMasquee(identifiant: string | undefined | null): string 
 export async function instantané() {
   const s = useScanStore.getState();
   const infos = await infosDeLApp();
+  // Le dernier scan date peut-être d'avant ce lancement : il se relit du disque.
+  if (!usePannes.getState().dernierScan) await usePannes.getState().charger().catch(() => {});
   return {
     app: infos.version,
     appareil: infos.appareil,
@@ -83,6 +86,8 @@ export async function instantané() {
       meubles: s.objects.length,
       appareils: s.fixtures.length,
     },
+    // Relief allumé ou non, images perdues, chaleur : des nombres seulement.
+    dernierScan: dernierScanAEnvoyer(),
   };
 }
 

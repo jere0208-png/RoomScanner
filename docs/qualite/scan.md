@@ -3,13 +3,246 @@
 Tenu par `specialiste-lidar`, jugé par `juge-scan`. Le patron, 30/12/2026 : « le lidar manque de fluidité, ne voit pas les retours placo, coffres de volets roulants […] améliorations nettes et continues sur cet aspect qui reste le principal ».
 
 ## Ce qu'on sait
-- RoomPlan rend des murs PLANS. Le relief n'est que dans le maillage d'ARKit (`ARMeshAnchor`).
-- Rien dans notre Swift n'ACTIVE ce maillage (`sceneReconstruction` n'y est nulle part) : `RoomScanMaillage.ancresDe` lit ce que la session de RoomPlan veut bien avoir. Apple ne dit nulle part qu'elle l'allume. Sans lui, coffres, tableaux et volume ne trouvent RIEN, et l'app ne le dit pas. AUCUN relevé reçu ne prouve qu'une ancre soit jamais arrivée.
-- iOS 17 : une session à nous est acceptée (WWDC23, « Explore enhancements to RoomPlan »). Un développeur rapporte que `run` la reconfigure et retire la profondeur ; il relance sa configuration après `didStart` (forum Apple 763400). Non vérifié pour le maillage.
-- Même présent, le maillage n'est lu qu'à « Terminer », et seulement au-dessus et autour des baies : aucun retour de placo, gaine, poteau ou niche n'est cherché le long des murs.
+PROUVÉ
+- RoomPlan rend des murs PLANS. Le relief n'est que dans le maillage d'ARKit (`ARMeshAnchor`) ou dans la profondeur de chaque image (`sceneDepth`).
+- Avant le 30/12/2026, rien dans notre Swift n'ALLUMAIT ce maillage.
+- La profondeur, elle, arrivait : un relevé réel du 18/10/2026 (iOS 26.7.1) porte des murs aux couleurs variées, et une couleur ne se garde que si la profondeur confirme le point.
+- Le même relevé, une pièce entière aux murs bien vus, n'a rendu AUCUNE hauteur de plafond. Elle ne se lit que dans le maillage : quatre carreaux de 25 cm auraient suffi.
+- Les API employées existent et compilent dans le SDK (Xcode 26.3, travail « SDK Apple (scan) ») : `didStartWith` du protocole, `run(_:options:)` qui garde suivi et ancres sans option, `supportsSceneReconstruction`, et, si un jour il le faut, `RoomCaptureView(frame:arSession:)` et `stop(pauseARSession:)`.
+SUPPOSÉ
+- Donc le maillage n'arrivait pas. Fort, pas prouvé : le plafond a pu ne pas être visé, ou le maillage arriver sans classes.
+- Une session FOURNIE par nous perd la profondeur dès que RoomPlan démarre (deux développeurs, forum Apple 763400 et 808834). C'est pourquoi on ne la fournit pas : on ajoute le maillage à la configuration de RoomPlan, après son départ.
+- Apple écrit qu'ARKit APLATIT le maillage là où il reconnaît un plan. RoomPlan peut dépendre de cette reconnaissance : on la note, on ne la coupe pas. Conséquence : un mur aplati a peu de sommets, or `profilsAuDessus` ne lit que des sommets.
+- iOS 27 : plusieurs développeurs rapportent des arrêts de RoomPlan lui-même (forum 848389, 855198) ; iOS 26 : tracé d'Apple saccadé (809725). Une saccade n'est donc pas forcément à nous : c'est ce que les comptes doivent départager.
 
-## En cours
+## LA PREMIÈRE RÉPONSE D'UN VRAI IPHONE (iPhone 15 Pro, iOS 26.7.1, version 97919b1)
+« 12 s, reliefs NON LUS », iPhone frais ; 2 murs, une pièce de 1,2 m² non fermée. Le diagnostic complet n'est pas encore arrivé. Il reste dans l'iPhone tant qu'aucun autre scan ne l'a remplacé : le bouton rouge l'envoie SANS rescanner.
+
+Cette phrase seule n'élimine presque rien : elle s'affichait pour chacun des cas ci-dessous.
+| Cas | Ce que porte le diagnostic de cette version | Mot de la version suivante (`mesures.relief.fil.raison`) |
+|---|---|---|
+| Notre délégué `ARSession` ne reçoit pas les ancres | IMPOSSIBLE : on n'en a pas, on lit `currentFrame.anchors` | |
+| L'iPhone chauffait | ÉCARTÉ par « iPhone frais » | `chaleur` |
+| Suivi jamais revenu (15 s), caméra lente (15 s) | ÉCARTÉS par la durée | `suivi`, `images` |
+| Relance jamais partie : RoomPlan n'a pas dit « je pars » | `secondes: 0`, `par: personne`, profondeur 0 % | `depart` |
+| Relance jamais partie : configuration illisible | `eteint: inconnue` | `inconnue`, `sorte` donne son nom |
+| Renoncé d'avance : app fermée pendant un scan précédent | `eteint: plantage` | `plantage` |
+| Moins de 300 Mo libres | `eteint: memoire`, `memoireLibreMin` | `memoire` |
+| RoomPlan reprend sa configuration à chaque fois | `eteint: ecrase`, `relances: 3` | `ecrase`, `pertes: 3` |
+| ARKit n'applique pas la demande | le même `ecrase` : indiscernable | `refuse`, sans `temps.prise` |
+| Repris au dernier moment | `par: echoplan`, sans `eteint` : indiscernable | `repris` |
+| RoomPlan se dit allumé sans rien rendre | `par: roomplan`, `ancresMax: 0` | `muetRoomPlan` ; demandé quand même au bout de 3 s |
+| Trop court | `par: echoplan`, sans `eteint`, `ancresMax: 0` | `court` (moins de 5 s demandé et suivi bon : `laisse`) |
+| Demandé, gardé, suivi bon, et rien | le même : indiscernable du précédent | `muet` |
+| Ancres vues, disparues à la fin | `ancresMax` > 0 | `perdu`, ou `fin` si l'image manquait |
+
+SUPPOSÉ : reprise par RoomPlan, ou demande partie trop tôt. La nôtre partait à l'instant de `didStartWith`, avant toute image ; un développeur a vu RoomPlan remettre la position à zéro juste APRÈS cet appel. Elle attend désormais la première image.
+
+### Maillage ou profondeur : ce que disent les sources
+- Apple (WWDC23 10192) cite « la géométrie de la scène » comme usage d'une session fournie. Rien sur la profondeur, rien sur une relance.
+- Forum 728601 : la session de `RoomCaptureView`, la NÔTRE, porte `sceneDepth` sans rien demander ; une `RoomCaptureSession` seule, non. Un développeur, sans réponse d'Apple.
+- Forum 763400 : avec une session fournie, la profondeur disparaît ; elle revient en relançant la configuration après `didStart`. Rien sur le maillage.
+- Chez nous, relevé du 18/10/2026 : des couleurs, donc de la profondeur, SANS relance.
+- Un projet public écrit « vérifié sur l'appareil » : le maillage s'ajoute à la configuration de RoomPlan, qui continue. Il redemande toutes les demi-secondes, sans limite, et fournit sa propre session. Parole d'un inconnu, pas une preuve.
+
+| | Maillage | Profondeur de chaque image |
+|---|---|---|
+| Demande une relance | oui, trois au plus | non |
+| Preuve sur nos iPhone | aucune, un échec | des couleurs de mur ; à confirmer par `profondeurAvant` |
+| Aplati sur les plans | oui, dit Apple | non |
+| Bruit | déjà lissé | 1 cm par point environ (supposé) : accumuler, prendre la médiane |
+| Dérive | suivie par ARKit, qui déplace les ancres | nos points posés ne bougent plus |
+| Coût | mémoire et chaleur, à mesurer | déjà payé pour les couleurs |
+| Plafond et sol nommés | oui | non, à déduire |
+
+Avis : la PROFONDEUR devient la voie principale à prouver, le maillage un renfort. Au banc, le lecteur actuel lui trouve 22 coffres sur 40 et en invente 24 sur 100 : la matière ne suffit pas, il faut le lecteur neuf.
+Défaut corrigé au passage : après une pause, sans maillage, la profondeur était jetée aussi.
+
+### Sans l'un ni l'autre
+Murs, baies et meubles de RoomPlan ; les réglages à la main (coffre, retour, plinthes) ; une question sur la baie, photo à l'appui, sans cote annoncée. Pas de coffre deviné : « reliefs non lus », jamais « pas de coffre ».
+
+### CE QUE LE PROCHAIN ESSAI DOIT PROUVER, EN UN SEUL SCAN
+Trente secondes, une pièce avec une fenêtre à coffre, rideaux ouverts, viser le haut de la fenêtre dix secondes ; avancée et hauteur au mètre dans la note ; bouton rouge.
+1. `fil.raison` : un seul mot, et `fil.temps` qui le prouve.
+2. `fil.avant.profondeur` et `temps.profondeurAvant` : la profondeur vient-elle sans notre demande ? Si oui, elle tient même si le maillage échoue.
+3. `lecture.profondeur.points` et `lecture.baies` : l'avancée du mètre, à 3 cm près, au-dessus de la baie. C'est LA question.
+4. `ancresMax` et la même ligne côté maillage.
+Si 2 et 3 sont bons : lecteur neuf sur la profondeur. Si 2 est bon et 3 faux : viser plus près, puis revoir la promesse. Si 2 est faux : la demander, et recommencer. Un scan de dix secondes suffit pour 1 et 2, pas pour 3.
+
+## LE SCAN TRANCHE SEUL (31/12/2026)
+Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.
+
+**Quatre états par baie**, du natif au plan (`hautVu`) et au diagnostic (`reliefs.hauts`) :
+| État | Ce qu'on en fait |
+|---|---|
+| coffre | posé, sans rien demander |
+| rien | regardé, et il n'y a rien |
+| doute | quelque chose avance, sans preuve suffisante : ni dessin ni question, un compte |
+| pas regardé | ni dessin ni question, un compte et sa cause : jamais dans l'image, de trop loin (3,50 m), trop vite (90° par seconde), rien de sûr |
+
+La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de sa largeur (`coffrePropose`, `questions-scan.md`).
+
+**Trois défauts qui rendaient la profondeur muette, corrigés.**
+1. Aucun coffre ne se lisait dans la profondeur : `profilsAuDessus` ne reçoit que les sommets du maillage. Sans maillage, comme sur l'iPhone du patron, il n'y avait rien à attendre.
+2. Le nuage général prend un pixel sur trente-six et jette ce qu'il n'a vu qu'une fois. Autour des baies, `RoomScanAbords.swift` en prend un sur quatre (deux secondes devant une fenêtre, Swift déroulé sur Linux : 473 points sur la face du coffre au lieu de 60).
+3. Notre filtre d'arêtes (3 % entre voisins) jetait le DESSOUS des coffres, vu de biais. C'est la seule preuve qu'une boîte n'est pas un tissu. Près des baies, une pente régulière passe pour une surface.
+
+**Le lecteur** (`geometry/hautDeBaie.ts`) : face plane, dessous vu, au ras de la baie, de sa largeur (il mesure la largeur). Le maillage ne conclut jamais « rien » : aplati, il l'aurait dit 154 fois sur 160 devant un vrai coffre. Il ne fait que confirmer. Un meuble haut que RoomPlan a vu là l'emporte.
+
+**Avant et après.** 120 coffres (6 à 25 cm), 294 pièges (rideaux, cantonnières, tissus tendus, stores, climatiseurs, meubles hauts), 90 murs nus ; tirages 501 à 503, jamais vus pendant le réglage.
+| Conditions | Coffres posés | Doutes | Pas regardés | « Rien » à tort | FAUX coffres sur 294 |
+|---|---|---|---|---|---|
+| AVANT, sans maillage (l'iPhone du patron) | 0 | 0 | 120 | 0 | 0 |
+| AVANT, maillage fin | 94 | – | – | – | **86** |
+| AVANT, maillage aplati | 0 | – | – | 120 | 2 |
+| Bon scan, profondeur seule | 84 | 31 | 3 | 2 | 2 |
+| Bon scan, plus un maillage fin | 94 | 21 | 3 | 2 | 2 |
+| Scan court (un passage) | 78 | 33 | 7 | 2 | 0 |
+| Scan court, sans les corrections 2 et 3 | 1 | 84 | 26 | 9 | 0 |
+| Bon scan, sans la correction 3 | 38 | 78 | 2 | 2 | 0 |
+| Bruit doublé (2 cm) | 32 | 80 | 3 | 5 | 2 |
+| Profondeur lissée sur 2 cm | 18 | 97 | 0 | 5 | 4 |
+| Dessous illisible * | 0 | 116 | 1 | 3 | 0 |
+| Haut jamais visé * | 0 | 0 | 120 | 0 | 0 |
+
+\* Tirages 401 à 403 ; le lecteur a été durci ensuite. Sur les murs nus, aucun faux coffre ; dix doutes sur 90 à bruit doublé, aucun sinon. La ligne « maillage aplati » d'avant vient des tirages 401 à 403.
+
+- L'ÉPAISSEUR COMMANDE. Au bon scan, 65 coffres sur 77 se posent à partir de 12 cm d'avancée ; 19 sur 43 en dessous. Un dessous de 8 cm donne trop peu de points.
+- LA BOÎTE PROFONDE : 22 vraies sur 42 posent la question, aucun meuble qui déborde de la fenêtre sur 42 ; 5 pièges sur 294 la posent (des meubles hauts de la largeur de la baie).
+- L'HYPOTHÈSE QUI DÉCIDE DE TOUT : la profondeur de l'iPhone est-elle lissée sur les arêtes ? Si oui, il restera surtout des doutes silencieux. `pente`, `dessous` et `plis` de chaque baie partent au diagnostic pour le savoir.
+
+**La photo redressée ne tranche pas : écartée.** Mesuré en lui prêtant un œil PARFAIT (elle voit toujours un bord bas droit, de la largeur de la baie, avec son ombre). Tirages 401 et 402, bon scan : 13 coffres douteux deviennent certains, et 28 faux apparaissent sur 196 pièges, dont 27 tissus tendus. Un tissu tendu a le même bord et la même ombre. Elle pourrait au mieux ÉCARTER un rideau, que la profondeur écarte déjà.
+
+**Moins de « pas regardé », sans corvée : à trancher avant de coder.**
+1. Invisible : garder la profondeur du haut des murs AVANT que RoomPlan n'annonce la fenêtre. À faire si le diagnostic montre des baies « sans point » annoncées tard.
+2. Visible, sans un mot : sur le plan qui se dessine pendant le scan, le trait d'une fenêtre se remplit quand son dessus a été vu. Rien ne clignote, rien ne bloque.
+3. Écarté : « Visez le haut de la fenêtre ». C'est une corvée.
+
+**Ce que le prochain scan dira** (`reliefs.hauts.mesures`, une ligne par baie, sans place ni nom) : `regard` (dans l'image, de près, lentement), `faibles` (pixels dont l'iPhone doute), `vu`, `avance`, `dessous`, `pente`, `plis`. À surveiller : le temps du plan (`attentePlan`) ; lire une baie prend 11 ms sur Node, davantage sur l'iPhone.
+
+## Fait le 30/12/2026
+1. LE RELIEF DEMANDÉ (`RoomScanRelief.swift`, règle pure dans `RoomScanReliefRegle.swift`). Dès iOS 17, à chaque départ de RoomPlan (début, reprise, pièce de plus), sans réinitialiser le suivi. Trois relances au plus pour tout le relevé. Retour au scan d'avant : iPhone chaud, moins de 300 Mo de mémoire deux secondes de suite, suivi jamais revenu en 15 s, caméra sous 20 images/s trois mesures de suite, session tombée, app fermée pendant un scan. Le maillage déjà relevé est gardé.
+2. DEUX MATIÈRES COMPARÉES (`RoomScanLecture.swift`). La profondeur « très sûre » s'accumule deux fois par seconde, dans l'image que le releveur de couleurs tient déjà : pas un lecteur de plus. À la fin, sur les mêmes carreaux de 10 cm, on compte ceux que chaque matière voit de 6 à 35 cm devant leur mur, dont ceux au haut des baies. Et par baie, l'avancée médiane (mm) par tranche de 5 cm, de 30 cm sous son haut à 60 au-dessus : c'est elle qui se compare au mètre.
+3. DES COMPTES (`mesures`, `geometry/reliefs.ts`) : qui a allumé le maillage, première ancre, `planeDetection` en cours, finesse des triangles, images affichées et perdues, pire arrêt, cadence de la caméra, notre part du fil principal, chaleur, mémoire, coffres vus et raison des autres. Ils se lisent au Diagnostic du profil et partent avec le bouton rouge et le diagnostic du plan. Aucune géométrie. « Aucun coffre vu » n'est jamais « pas de coffre » ; sans maillage, le bilan dit « reliefs non lus ».
+4. UN COFFRE POSÉ EST UN COFFRE (`coffreLidar.ts`, épreuve `coffrepieges`). Le maillage allumé réveillait un lecteur jamais éprouvé. Il ne pose plus rien si l'avancée descend devant la baie, si plus de 2 cm de mur nu l'en séparent, au-delà de 30 cm d'avancée, ou sous 14 cm de haut. Sur 100, à 350 puis 900 points/m² (simulation du contre-expert) :
+
+| | Avant | Après |
+|---|---|---|
+| Vrais coffres (14 × 24, 22 × 24, 8 × 18 cm) | 78 à 91, puis 100 | 100, puis 100 |
+| Rideau tiré (trois largeurs) | 74 à 87, puis 98 à 100 | 0 à 1, puis 0 |
+| Cantonnière | 88, puis 100 | 0, puis 0 |
+| Store enrouleur | 29, puis 99 | 0, puis 0 |
+| Meuble haut | 94, puis 100 | 0, puis 0 |
+| Climatiseur | 98, puis 100 | 0, puis 0 |
+
+   Ce qui reste faux, mesuré : une cantonnière dont le bas tombe à moins de 2 cm du haut de la baie passe pour un coffre (100 sur 100). Et un vrai coffre se perd, compté comme doute, si RoomPlan cadre la fenêtre 4 cm trop haut, ou 4 cm trop bas avec une menuiserie au nu du mur. Le lecteur neuf devra lire les plis et les joues.
+5. CHAQUE PIÈCE AVEC SON MAILLAGE (`RoomScanReperes.swift`). Chaque « Scanner une autre pièce » a sa propre origine (Apple, WWDC23 10192). Le maillage, la profondeur, le plafond et le chemin ne se comparent plus qu'aux murs du même scan, puis suivent la pièce dans le plan. Pièce impossible à placer : rien n'est lu, le bilan dit « reliefs lus en partie ». Au passage, les coffres et plafonds des pièces déjà scannées ne se perdent plus au scan suivant.
+6. LE TEMPS : de « Terminer » au relevé, puis au plan ; la seconde qui suit chaque relance, à part. Le maillage se range avant d'être mesuré ; arrivé trop tard, il se dit.
+
+Épreuves : `tools/essais-swift` déroule le VRAI Swift sur Linux, à chaque changement ; l'ancien chemin y tourne à côté du neuf et DOIT se tromper (faux coffre à la première pièce, plafond de la seconde). `reliefeteint` monte l'écran, touche « Terminer » et lit ce que le bouton rouge envoie : il échoue sur l'ancien code.
+
+### Relecture en contradicteur
+| Question | Trouvé | Vérifié comment |
+|---|---|---|
+| Fil des compteurs | tout sur le fil principal ; le numéro du maillage s'écrivait hors du verrou, corrigé | lu |
+| Mémoire après « Terminer » | le maillage gardé à chaud, et celui d'un scan quitté pendant l'assemblage, restaient jusqu'au scan suivant ; rendus | lu, branchement tenu par `reliefmesure` |
+| Pause, reprise | le relief se rallume si RoomPlan l'a retiré, trois fois au plus | déroulé (règle) |
+| Appel | la même image d'une seconde à l'autre : aucun ordre, aucune conclusion. Avant, un appel vidéo de 15 s faisait renoncer pour « caméra lente » | règle déroulée ; la détection, lue |
+| App fermée par iOS pendant un appel | passait pour un plantage et privait le scan suivant de relief ; corrigé | lu |
+| Écran quitté pendant la relance | plus d'ordre dès que la vue n'est plus à l'écran ; la croix arrête le gardien avant ARKit | lu |
+| Pause longue | ARKit reste chaud, maillage compris ; le gardien veille maintenant toutes les cinq secondes et ne fait que retirer | déroulé (règle) ; l'arrêt réel, lu |
+
+### Le même jour, ensuite
+- PHOTO DE MUR : elle travaille sur une copie réduite. L'image d'ARKit se rend après la copie, plus après le redressement et le JPEG. Sur un Mac : 130 ms retenus deviennent 17, puis 93 deviennent 6. Un défaut ancien s'est montré : un mur coupé par le bord de l'image était étiré (jusqu'à 266 pixels d'écart) ; corrigé, l'épreuve Mac attend une machine.
+- CE QUE VAUT CHAQUE PHOTO DE MUR (`RoomScanVue.swift`), pour les questions de fin de scan : `vu` (le plus grand rectangle du mur entièrement dans l'image, y depuis le HAUT), `lumiere` (0 à 1, sur le mur seul), `file` (pixels de la photo de 1280 : la caméra relue un instant après, vitesse × pose). Ils suivent la photo jusqu'au plan et partent au diagnostic (`mesures.photos.vues`, quarante au plus, sans mur ni image). Seuils à régler sur de vrais scans.
+- LE HAUT DU MUR MANQUAIT SANS QU'ON LE SACHE. La note ne regardait que l'intérieur du mur : sans ses vingt centimètres du haut, une photo restait « parfaite » et rien ne la remplaçait. Les bords comptent, le haut double. Et une photo prise quand RoomPlan ne connaissait qu'un bout du mur s'étirait sur le mur fini : elle perd sa note tant que le mur grandit, et à la livraison elle reprend sa place, le reste en gris. Une vue filée se refait.
+- BOUSSOLE : elle rendait l'image d'ARKit à la fin du tour du fil principal ; aussitôt, désormais.
+- PLUSIEURS PIÈCES : couleurs, sol et nord se posent là où leur scan est posé, une couleur de sol par pièce.
+- TROIS SCANS : meubles déplacés, portes retirées et réglages tenaient au deuxième scan, pas au troisième. Corrigé (`retouchestroisscans`).
+- BANC DU FUTUR LECTEUR (`tools/epreuves/scenesDuScan.ts`), sans le lecteur. Dispersion de la face en profondeur : plis 13 mm, coffre 7, tissu tendu 7 : la face seule ne sépare pas un tissu tendu d'un coffre.
+- 300 Mo de mémoire minimale : un choix, à régler sur `memoireLibreMin` du relevé du patron.
+- RÈGLE (remplacée le 31/12, voir « Le scan tranche seul ») : un coffre reconnu devient UNE question. Rien n'est dessiné ni compté sans « Oui » ; « Non » ne se redemande jamais. La branche `tour/coffre-question` porte ces réponses (`coffrePropose`, `coffreRefuse`, `repondreAuCoffre`) ; sa bulle est remplacée par les pages de fin de scan (`questions-scan.md`).
 
 ## À vérifier sur iPhone
+Un scan court, sans filmer l'écran, RIDEAUX OUVERTS, d'une pièce avec un coffre qui dépasse ; avancée ET hauteur du coffre au mètre, dans la note. Puis bouton rouge, une note, envoyer. Les nombres disent :
+| Ce qu'on lit | Ce que ça veut dire |
+|---|---|
+| par = roomplan | l'hypothèse n° 1 était fausse : le maillage était déjà là, la faute est à notre lecture |
+| par = echoplan, ancres > 0 | elle était juste, et c'est réglé |
+| par = echoplan, aucune ancre ; ou éteint = ecrase | RoomPlan refuse le maillage : la profondeur devient la matière |
+| dans `lecture.baies`, la profondeur donne l'avancée du mètre, pas le maillage | le maillage est aplati : on bâtit sur la profondeur |
+| ni l'une ni l'autre, coffre présent | ni l'un ni l'autre ne le voit à cette distance : revoir la promesse |
+
+## PROPOSITION pour les étapes 4 à 6 (jugée le 30/12/2026, corrigée)
+
+**D'ABORD LE COFFRE DE VOLET SEUL, de bout en bout** : viser le haut de la fenêtre, lire « Coffre de volet · 14 cm », retrouver la même cote sur le plan. Le lecteur neuf REMPLACE `lireLeProfil`. Les autres reliefs attendent qu'il tienne ses seuils.
+
+### 4. Lire le relief le long de chaque mur
+**Matière.** Celle que le relevé du patron désigne ; à défaut de réponse, la profondeur, qui n'est pas aplatie. Le lecteur prend des points et ne sait pas d'où ils viennent. Il lit la SURFACE des triangles, plus les seuls sommets.
+**Où.** Le Swift pur trouve des candidats (déroulé sur Linux) ; le JavaScript décide et pose (déroulé au banc). Un candidat : mur, début, fin, bas, haut, avancée, régularité de la face, joues VUES, accroches, points, nombre d'endroits d'où on l'a vu.
+**Comment.** Par mur : carreaux de 10 cm (à 350 points/m², un carreau de 5 cm n'en reçoit que 0,9), écart médian, moins le décalage du mur entier (la dérive déplace tout le mur, elle ne fait jamais un relief). Un plateau d'au moins 15 cm de large, 6 cm d'avancée, face régulière à 1,5 cm près.
+**On trace seulement si** : face plane ET une joue d'équerre vue ET une accroche (sol et plafond, plafond, ou baie avec un dessous) ET vu de deux endroits à 50 cm l'un de l'autre. Aujourd'hui rien ne l'enregistre : à noter par carreau dans l'accumulation de profondeur, sinon la condition est fictive. Un placard toute hauteur (sol au plafond, 35 à 65 cm de profondeur) est TOUJOURS une question. S'il manque UNE condition, c'est une question ; deux, rien, mais compté avec sa raison. Entre 3 et 6 cm : jamais tracé. Zone peu vue : dite non vue.
+**Ce que ça devient, sans objet nouveau :**
+| Relief | Élément existant |
+|---|---|
+| Coffre au-dessus d'une baie | `coffre` et `coffreSaillie` de la baie |
+| Retombée, poutre coffrée | caisson sous plafond (`objetCaisson`) |
+| Gaine, colonne, poteau, sol au plafond | murs courts qui décrochent le contour : surface, cotes et PDF suivent |
+| Bout de cloison, retour | mur court |
+| Joue de fenêtre | `avecLesBordsDuLidar` ; sa profondeur, notée |
+| Niche du sol au plafond | décroché du contour ; joues et fond exigés |
+| Niche à mi-hauteur | aucun élément : comptée, ni dessinée ni demandée |
+**Ordre.** Coffres ; puis gaines et bouts de cloison ; puis retombées ; niches en dernier. Une famille ne sort qu'une fois ses seuils tenus. Un élément posé à la main n'est jamais remplacé.
+**Risque.** Un décroché change la topologie des pièces : la famille « gaines » passe derrière les épreuves de pièces fermées, et s'abstient si une pièce cesse de se fermer.
+
+### 5. La fluidité
+Ce qu'on a lu : aucun de nos lecteurs ne garde une `ARFrame`, mais deux gardent son IMAGE pendant leur travail (couleurs, 5 fois par seconde ; photo de mur, le temps du redressement et du JPEG). Un tampon retenu manque à ARKit comme une prise entière. Et cinq lecteurs relisent la session chacun à son rythme, dont la boussole sur le fil principal sans rendre sa prise aussitôt.
+Proposé, dans cet ordre : (a) un SEUL lecteur, cinq fois par seconde, qui distribue ; un client occupé saute son tour, jamais de file d'attente ; (b) la photo de mur travaille sur une copie réduite, l'image repart avant le redressement ; (c) couleurs à 2,5 fois par seconde dès que chaque case a ses 24 relevés ; (d) rien de neuf tant que les comptes du patron n'ont pas dit si la perte vient de nous (`nousParImage`), de la caméra (`camera`) ou du tracé d'Apple. (b), et la boussole qui rend sa prise aussitôt, sont confirmés, après l'essai. (a) attend les comptes. Le seuil devient : aucun arrêt causé par nous, et pas plus avec le relief que sans, même pièce.
+
+### 6. Sembler intelligente
+**Dire ce qu'elle comprend**, quand les quatre conditions sont réunies, une fois, deux secondes, léger retour au doigt : « Coffre de volet · 20 cm », « Gaine · 60 × 25 cm », « Retour de mur · 12 cm ». Jamais annoncé puis retiré : le candidat doit tenir trois secondes avant d'être dit, et si le calcul final le contredit, il devient une question : il ne reste pas sur le plan.
+(Écarté le 31/12.) **Demander UNE chose** quand une baie n'a pas été vue au-dessus : « Visez le haut de la fenêtre ». Elle part dès que c'est vu. Trois par pièce au plus.
+**Le doute, après, sur le plan** : « Avancée de 22 cm : mur ou meuble ? ». Sans réponse, pointillé, hors des surfaces. Trois au plus.
+**Quand rien n'a été lu** : « Reliefs non lus sur ce scan. Ajoutez-les sur le plan. »
+Une seule file de messages, celle qui existe (mur douteux, chaleur, mur manquant) : chaleur, puis mur manquant, puis demande, puis annonce. Rien pendant une phrase d'Apple, rien de 40 à 88 points sous la marge haute. Lecture en direct : hors du fil principal, une fois toutes les deux secondes, seulement les murs dont les points ont changé.
+
+L'étiquette d'abord ; le tracé sur l'image de la caméra, une fois la fluidité mesurée.
+
+## La barre du contre-expert (l'essentiel)
+**Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».
+**Ne jamais dessiner** : plinthe, corniche, plaque ajoutée de 13 mm.
+**Le coffre qui affleure le doublage est invisible.** « Aucun coffre vu » n'est jamais « pas de coffre ».
+
+| Piège | Ce qui le trahit |
+|---|---|
+| Rideau, cantonnière | ondule de plus de 2 cm, pas d'arête droite ; exiger une face plane ET un dessous |
+| Bibliothèque, placard | s'arrête sous le plafond, face creuse ; toute hauteur : on demande |
+| Radiateur, climatiseur, meuble haut | ne touche ni sol, ni plafond, ni dessus de baie |
+| Plinthe | 1 à 2 cm, au sol |
+| Porte ouverte | 4 cm, large comme la baie voisine, part de ses gonds, vide derrière |
+| Miroir, vitre | creux profond sans joues ; une niche exige joues et fond |
+| Cartons | partent du sol, s'arrêtent à mi-hauteur |
+| Dérive | tout le mur se dédouble, sans joue |
+
+| | Essai (bruit 1 cm, 350 points/m² au plus, arêtes arrondies de 2 cm, 20 % de trous, dérive 2 cm) | Seuil |
+|---|---|---|
+| 1 | Maillage reçu, iPhone, 3 scans | 3 sur 3, 80 % des murs visibles couverts |
+| 2 | 40 coffres de 6 à 25 cm | 36 trouvés |
+| 3 | 60 retours, gaines, poteaux, retombées, niches de 6 cm et plus | 51 ; 6 sur 10 entre 6 et 8 cm |
+| 4 | 100 pièces piégées sans relief | 1 inventé, 15 questions au plus |
+| 5 | 100 murs nus, coffres affleurants, reliefs de 2 à 4 cm | 0 inventé |
+| 6 | Cotes | avancée : médiane 1,5 cm, 9 sur 10 sous 3 cm ; place : 9 sur 10 sous 5 cm |
+| 7 | 30 scans bâclés | 0 inventé ; la zone non vue est dite |
+| 8 | Même pièce, 5 scans | même liste 4 fois sur 5, 3 cm d'écart au plus |
+| 9 | Sans relief, plan identique ; avec | surface à 1 % près, épreuves vertes |
+| 10 | 2D, élévation, 3D, PDF, 10 pièces | même cote partout, aucun texte ne se touche |
+| 11 | Fluidité, iPhone, 5 min | médiane 55 images/s, aucun arrêt causé par nous, pas plus avec le relief que sans, 3 perdues/s au plus, 2 ms par image à nous |
+| 12 | Vraie pièce au mètre, 10 reliefs | 8 trouvés, 0 inventé, dit en 2 s, « Terminer » + 1 s, + 100 Mo au plus |
+
+Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés sur iPhone, personne ne dit au patron « le LiDAR voit les coffres ».
 
 ## Les trois suivantes
+1. Lire la réponse du relevé du patron, et choisir la matière.
+2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
+3. Les coffres dans les questions de fin de scan.
+Ensuite : une seule origine pour toutes les pièces d'un logement. Apple la demande pour réunir des scans ; aujourd'hui chacune a la sienne, cause probable des réunions refusées.
