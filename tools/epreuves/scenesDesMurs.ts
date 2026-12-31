@@ -24,7 +24,8 @@ export type Retour = 'gaine' | 'saillie' | 'doublage' | 'refend' | 'niche';
 export type Piege =
   | 'armoire' | 'placardToit' | 'colonneToit' | 'rideau' | 'rideauPousse' | 'radiateur' | 'porteOuverte' | 'plinthe' | 'conduit' | 'grosConduit'
   | 'bibliotheque' | 'meublesHauts' | 'corniche' | 'ecran' | 'baie' | 'murNu' | 'murBossu'
-  | 'colonneEtroite' | 'meubleMince' | 'porteHaute' | 'coulissant' | 'voilage' | 'rideauLoin';
+  | 'colonneEtroite' | 'meubleMince' | 'porteHaute' | 'coulissant' | 'voilage' | 'rideauLoin'
+  | 'facade' | 'facadeMurAMur';
 export const RETOURS: Retour[] = ['gaine', 'saillie', 'doublage', 'refend', 'niche'];
 export const PIEGES_MUR: Piege[] = [
   'armoire', 'placardToit', 'colonneToit', 'rideau', 'rideauPousse', 'radiateur', 'porteOuverte', 'plinthe', 'conduit', 'grosConduit',
@@ -36,6 +37,14 @@ export const PIEGES_MUR: Piege[] = [
  * restent comparables. Les définitions sont les nôtres.
  */
 export const PIEGES_DU_JUGE: Piege[] = ['colonneEtroite', 'meubleMince', 'porteHaute', 'coulissant', 'voilage', 'rideauLoin'];
+
+/**
+ * LA FAÇADE COULISSANTE COMME ON EN POSE : deux ou trois panneaux sur deux rails,
+ * qui se croisent de 3 à 6 cm, de 3 à 5,5 cm d'un plan à l'autre ; le rail du
+ * haut, un bandeau, et celui du bas courent d'un bout à l'autre. Un miroir ne
+ * s'y simule pas : la profondeur y lit la pièce d'en face.
+ */
+export const FACADES: Piege[] = ['facade', 'facadeMurAMur'];
 
 export interface SceneDeMur {
   famille: Retour | Piege;
@@ -246,6 +255,26 @@ export function tirerMur(famille: Retour | Piege, h: Hasard, taille?: { L: numbe
       const d = h.entre(0.04, 0.09);
       const g = h.nu() < 0.5 ? 0 : a;
       boite(u + g, u + g + a, 0.01, H - 0.01, d - 0.03, d);
+      break;
+    }
+    case 'facade':
+    case 'facadeMurAMur': {
+      const [croise, sort, epais, recule] = [h.entre(0.03, 0.06), h.entre(0.03, 0.055), h.entre(0.016, 0.028), h.entre(0, 0.03)];
+      const mur = famille === 'facadeMurAMur';
+      const n = mur ? Math.max(2, Math.round(L / 0.95)) : L > 3.4 && h.nu() < 0.3 ? 3 : 2;
+      const total = mur ? L : Math.min(L - 0.4, n * h.entre(0.6, 1.1));
+      const u = mur ? 0 : [0, L - total, h.entre(0.1, L - total - 0.1)][Math.floor(h.nu() * 3)];
+      const a = (total + (n - 1) * croise) / n;
+      const devant = h.nu() < 0.5 ? 0 : 1;
+      const w1 = recule + epais + sort;
+      const [bandeau, seuil] = [h.entre(0.04, 0.09), h.entre(0.01, 0.03)];
+      for (let k = 0; k < n; k++) {
+        const w = k % 2 === devant ? w1 : recule + epais;
+        const u0 = u + k * (a - croise);
+        boite(u0, Math.min(u0 + a, u + total), seuil, H - bandeau + 0.01, w - epais, w);
+      }
+      boite(u, u + total, H - bandeau, H, 0, w1 + h.entre(0.003, 0.015));
+      boite(u, u + total, 0, seuil, 0, w1 + 0.003);
       break;
     }
     // Un tissu tendu, presque sans plis, du sol au plafond : RoomPlan n'a pas vu la fenêtre.
