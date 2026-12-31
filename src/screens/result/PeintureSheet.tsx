@@ -99,9 +99,15 @@ export function PeintureSheet({
   const active = vue.current.choisie ?? defaut;
   const solActif = sol ? sol.choisi ?? SOL_DEFAUT : null;
   return (
-    <SheetShell visible={visible} onClose={onClose}>
-      <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
-      <Text style={styles.catAide}>{aideVue}</Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      entete={
+        <>
+          <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
+          <Text style={styles.catAide}>{aideVue}</Text>
+        </>
+      }>
       {sol ? <Text style={styles.peintureTitre}>Les murs</Text> : null}
       <View style={styles.peintureGrille}>
         {nuancier.map((p) => {

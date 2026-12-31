@@ -2417,6 +2417,7 @@ export function ResultScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
+      useAstuce.getState().quitterLePlan();
       setScreen('export');
       setTransiting(false);
     });
@@ -3857,8 +3858,8 @@ export function ResultScreen() {
 
   const sortirDuPlan = () => {
     rangerLeTravail();
-    // Hors du plan, un « Annuler » ne vaut plus (revue « Paul »).
-    useAstuce.getState().oublierLesAnnulations();
+    // Hors du plan, ni « Annuler » (revue « Paul ») ni « Annulé : … » ne valent plus.
+    useAstuce.getState().quitterLePlan();
     setScreen(resultOrigin === 'library' ? 'library' : 'home');
   };
 
@@ -7912,7 +7913,8 @@ export function ResultScreen() {
                     },
                   ]
                 : []),
-              ...(selectedOpening.type !== 'door'
+              // Un passage libre n'a pas de volet ; un coffre qu'on y trouverait se retire encore.
+              ...(selectedOpening.type === 'window' || (selectedOpening.type === 'opening' && selectedOpening.coffre)
                 ? [
                     {
                       /*
@@ -8275,8 +8277,9 @@ export function ResultScreen() {
                 chambre partent du flanc d'un mur, pas de son bout. Deux
                 fantômes au milieu de CE mur, un de chaque côté ; la
                 position exacte se tape ensuite au centimètre.
+                Ni cloison ni peinture sur un garde-corps : il est à jour.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Cloison en T',
                 mot: 'Cloison',
                 icone: SOLAIRES.plus,
@@ -8318,15 +8321,16 @@ export function ResultScreen() {
                     });
                   }
                 },
-              },
+              }]),
               /*
                 LE CAISSON SOUS PLAFOND — diagnostic du patron : « le coffre
                 en haut du mur ne se détecte pas au scan ». Le scan le
                 cherche désormais ; ce qu'il n'a pas vu se pose ici, contre
                 le mur, de nu à nu, collé au plafond. On le retaille ensuite
                 dans sa barre : longueur, profondeur, retombée (« H »).
+                Un garde-corps ne monte pas au plafond : rien à y accrocher.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Caisson',
                 icone: SOLAIRES.coffre,
                 sansMot: true,
@@ -8361,7 +8365,7 @@ export function ResultScreen() {
                     });
                   }
                 },
-              },
+              }]),
               ...(modeElec
                 ? [
                     {

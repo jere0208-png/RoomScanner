@@ -13,7 +13,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
-import { SheetShell } from './Sheet';
+import { EnTeteTirable, SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';
@@ -718,7 +718,7 @@ export function DecorSheet({
 
   return (
     <SheetShell visible={visible} onClose={onClose} defile={false} styleFeuille={s.feuille}>
-      <View style={s.tete} onTouchStart={() => (repos.current = Date.now())}>
+      <EnTeteTirable style={s.tete} onTouchStart={() => (repos.current = Date.now())}>
         {/* Le nom du plan : ouverte depuis l'accueil, la feuille cache le sien,
             et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
         <View style={s.titres}>
@@ -770,7 +770,7 @@ export function DecorSheet({
             </Svg>
           </Presse>
         ) : null}
-      </View>
+      </EnTeteTirable>
 
       {nommees.length === 0 ? (
         <Text style={s.vide}>Aucune pièce sur ce plan : dessinez vos pièces sur le plan pour les décorer.</Text>

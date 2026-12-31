@@ -106,7 +106,17 @@ export function SupportSheet({
     descente, le voile qui referme, et le décalage du clavier.
   */
   return (
-    <SheetShell visible={visible} onClose={rendreEtFermer}>
+    <SheetShell
+      visible={visible}
+      onClose={rendreEtFermer}
+      entete={
+        <>
+          <View style={s.entete}>
+            <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
+          </View>
+          <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
+        </>
+      }>
       <>
       {/*
         UNE SEULE CROIX, ET C'EST CELLE DE LA COQUILLE.
@@ -124,11 +134,6 @@ export function SupportSheet({
         la coquille est posée en ABSOLU — elle ne pousse rien — et sans
         cette réserve un titre long passerait dessous.
       */}
-      <View style={s.entete}>
-        <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
-      </View>
-      <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
-
       <TextInput
         accessibilityLabel="Sujet"
         style={s.champ}
