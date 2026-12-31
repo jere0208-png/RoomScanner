@@ -9,16 +9,20 @@
  *              Envoie un code à six chiffres à l'adresse : c'est la preuve
  *              qu'on la possède.
  *   connecter  {identifiant, prenom?, email?, appareil, + SA PREUVE}
- *              → {ok, jeton, pro, plans} ou {ok:false, raison}
+ *              → {ok, jeton, pro, echeance, plans} ou {ok:false, raison}
  *              La preuve dépend de la méthode : `code` pour l'e-mail,
  *              `sig` pour Google (posée par auth-google.php), `jetonApple`
  *              pour Apple (le jeton d'identité signé par Apple).
- *   etat       {identifiant, jeton}          → {ok, pro, plans}
+ *   etat       {identifiant, jeton}          → {ok, pro, echeance, plans}
  *   plan       {identifiant, jeton}          → {ok, plans}   (n += 1)
  *   code       {identifiant, jeton, code}    → {ok, pro}
 
  *
  *   supprimer  {identifiant, jeton}          → {ok}  le compte ET ses plans
+ *   deposer    {identifiant, jeton, scan, nom, maj, contenu, preuve?} → {ok}
+ *              `preuve` : l'abonnement signé par Apple (preuve-apple.php).
+ *              Valable, il s'inscrit au compte ; sinon, le dépôt se fait
+ *              quand même. Nécessite migration-abonnement.sql pour s'inscrire.
  *   retirer    {identifiant, jeton, scan}    → {ok}  un plan déposé
  *   lire_plan  → {ok:false, raison}  retiré : une phrase, aucun appel payant
  *
@@ -338,6 +342,10 @@ function prepareTolerant(mysqli $db, string $sql) {
  * Le compte, s'il existe — avec l'échéance de son abonnement quand la base
  * la connaît (`pro_echeance`, voir migration-abonnement.sql ; sans elle,
  * `null` : on ne sait pas, on ne retire rien).
+ *
+ * UN ABONNEMENT ÉCHU RETOMBE, ICI : `connecter` lisait le compte sans passer
+ * par ce contrôle, et rendait le Pro d'un abonnement fini. Un renouvellement
+ * le rendra, au prochain dépôt qui en apporte la preuve.
  */
 function compteDe(mysqli $db, string $identifiant): ?array {
   $req = prepareTolerant($db, 'SELECT id, email, pro, plans, pro_echeance FROM comptes WHERE identifiant = ?');
@@ -348,37 +356,74 @@ function compteDe(mysqli $db, string $identifiant): ?array {
   mysqli_stmt_execute($req);
   $res = mysqli_stmt_get_result($req);
   $ligne = mysqli_fetch_assoc($res);
-  return $ligne ?: null;
+  if (!$ligne) {
+    return null;
+  }
+  if ($ligne['pro'] === 'abonnement' && $ligne['pro_echeance'] !== null
+    && (int) $ligne['pro_echeance'] <= (int) floor(microtime(true) * 1000)) {
+    $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ?");
+    mysqli_stmt_bind_param($req, 'i', $ligne['id']);
+    mysqli_stmt_execute($req);
+    $ligne['pro'] = '';
+  }
+  return $ligne;
+}
+
+/** La fin (ms) de l'abonnement que la base connaît, pour que l'app s'arrête à temps ; `null` sinon. */
+function echeanceDe(array $compte): ?int {
+  return $compte['pro'] === 'abonnement' && $compte['pro_echeance'] !== null ? (int) $compte['pro_echeance'] : null;
 }
 
 /**
- * INSCRIRE L'ABONNEMENT QU'APPLE A SIGNÉ — `comptes.pro = 'abonnement'`, et
- * son échéance si la base a la colonne. Rend `false` si la transaction est
- * déjà attachée à UN AUTRE compte : une preuve recopiée ne fait pas autant
- * d'abonnés qu'on veut (une transaction, un compte ; supprimer le compte la
- * libère). Un ancien code (`pro = 'code'`) n'est jamais écrasé.
+ * INSCRIRE L'ABONNEMENT QU'APPLE A SIGNÉ — `comptes.pro = 'abonnement'` et
+ * son échéance. Un ancien code (`pro = 'code'`) n'est jamais écrasé.
+ *
+ * UNE TRANSACTION, UN SEUL COMPTE : LE DERNIER. Un abonné qui passe de son
+ * compte e-mail à son compte Apple garde son abonnement, et l'ancien compte
+ * le perd dans le même geste. Une preuve recopiée ne fait donc jamais deux
+ * abonnés à la fois.
+ *
+ * Sans les colonnes de migration-abonnement.sql, on n'inscrit RIEN : sans
+ * échéance connue, ce Pro ne s'arrêterait jamais.
  */
 function inscrireAbonnement(mysqli $db, array $compte, array $preuve): bool {
-  if ($preuve['transaction'] !== '') {
-    $req = prepareTolerant($db, 'SELECT id FROM comptes WHERE apple_transaction = ? AND id <> ?');
-    if ($req) {
-      mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $compte['id']);
-      mysqli_stmt_execute($req);
-      if (mysqli_fetch_assoc(mysqli_stmt_get_result($req))) {
-        return false;
-      }
-    }
+  if ($preuve['transaction'] === '') {
+    return false;
   }
+  $req = prepareTolerant($db, "UPDATE comptes SET pro = CASE WHEN pro = 'abonnement' THEN '' ELSE pro END, pro_echeance = NULL, apple_transaction = NULL "
+    . 'WHERE apple_transaction = ? AND id <> ?');
+  if (!$req) {
+    return false;
+  }
+  mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $compte['id']);
+  mysqli_stmt_execute($req);
   $pro = $compte['pro'] === 'code' ? 'code' : 'abonnement';
-  $req = prepareTolerant($db, 'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? WHERE id = ?');
-  if ($req) {
-    mysqli_stmt_bind_param($req, 'sisi', $pro, $preuve['expiration'], $preuve['transaction'], $compte['id']);
-  } else {
-    $req = mysqli_prepare($db, 'UPDATE comptes SET pro = ? WHERE id = ?');
-    mysqli_stmt_bind_param($req, 'si', $pro, $compte['id']);
-  }
+  $req = mysqli_prepare($db, 'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? WHERE id = ?');
+  mysqli_stmt_bind_param($req, 'sisi', $pro, $preuve['expiration'], $preuve['transaction'], $compte['id']);
   mysqli_stmt_execute($req);
   return true;
+}
+
+/**
+ * LA PREUVE JOINTE À UN DÉPÔT — inscrite si elle tient, ignorée sinon. Elle ne
+ * REFUSE jamais rien : absente, fausse, configuration vide (`APPLE_BUNDLE_ID`)
+ * ou base pas migrée, le plan est déjà gardé et le reste.
+ *
+ * ET RIEN NE S'EN JOURNALISE, pas même l'erreur : la preuve est le reçu d'un
+ * client, et un message de MySQL peut citer la valeur qu'il refuse.
+ */
+function noterLAbonnement(mysqli $db, array $compte, $jws): void {
+  if (!is_string($jws) || $jws === '') {
+    return;
+  }
+  try {
+    $preuve = verifierPreuveApple($jws, (int) floor(microtime(true) * 1000));
+    if ($preuve !== null) {
+      inscrireAbonnement($db, $compte, $preuve);
+    }
+  } catch (Throwable $e) {
+    // Le plan est déposé : c'est ce qu'on nous demandait.
+  }
 }
 
 /** base64url → octets. */
@@ -599,6 +644,7 @@ if ($action === 'connecter') {
     'ok' => true,
     'jeton' => jeton($identifiant),
     'pro' => $compte['pro'],
+    'echeance' => echeanceDe($compte),
     'plans' => max((int) $compte['plans'], $duTelephone),
     'codes' => codesInternesOuverts(),
     // L'app garde ce drapeau pour montrer, au seul administrateur, le réglage
@@ -617,22 +663,8 @@ if (!$compte) {
   sortir(['ok' => false, 'raison' => 'Compte inconnu.']);
 }
 
-/*
-  UN ABONNEMENT ÉCHU RETOMBE. L'échéance inscrite avec la preuve d'Apple
-  passée, le Pro par abonnement s'en va : un renouvellement le rendra, à la
-  prochaine preuve que l'app enverra. Sans échéance connue (base pas
-  migrée), on ne retire rien.
-*/
-if ($compte['pro'] === 'abonnement' && $compte['pro_echeance'] !== null
-  && (int) $compte['pro_echeance'] <= (int) floor(microtime(true) * 1000)) {
-  $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ?");
-  mysqli_stmt_bind_param($req, 'i', $compte['id']);
-  mysqli_stmt_execute($req);
-  $compte['pro'] = '';
-}
-
 if ($action === 'etat') {
-  sortir(['ok' => true, 'pro' => $compte['pro'], 'plans' => (int) $compte['plans'], 'codes' => codesInternesOuverts(), 'admin' => estAdmin($compte, $identifiant)]);
+  sortir(['ok' => true, 'pro' => $compte['pro'], 'echeance' => echeanceDe($compte), 'plans' => (int) $compte['plans'], 'codes' => codesInternesOuverts(), 'admin' => estAdmin($compte, $identifiant)]);
 }
 
 if ($action === 'plan') {
@@ -735,6 +767,8 @@ if ($action === 'deposer') {
   );
   mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
   mysqli_stmt_execute($req);
+  // APRÈS le dépôt : quoi qu'il arrive à la preuve, le plan est gardé.
+  noterLAbonnement($db, $compte, $corps['preuve'] ?? null);
   sortir(['ok' => true]);
 }
 
