@@ -27,7 +27,7 @@ import { poserCameraDeVisite } from 'react-native-room-scan';
 import { Exploration } from '../src/components/Exploration';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { appartementExemple } from '../src/data/exemple';
-import { enRendantLaMain, type ParEtapes } from '../src/geometry/parEtapes';
+import { auRepos, type ParEtapes } from '../src/geometry/parEtapes';
 import { useCalculDavance, type Quand } from '../src/ui/calculDavance';
 import { useScanStore } from '../src/store/scanStore';
 
@@ -61,6 +61,11 @@ const passer = async (ms: number) => {
     });
   }
 };
+const mettreEnPage = (t: Arbre) =>
+  act(() => {
+    for (const n of t.root.findAll((x) => typeof x.type === 'string' && typeof x.props.onLayout === 'function'))
+      n.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 600 } } });
+  });
 const tous = (t: Arbre, type: string) => t.root.findAll((n) => (n.type as unknown) === type);
 const reserves = (t: Arbre) => tous(t, 'RoomScanVisite').filter((n) => n.props.enReserve);
 const maquettes = (t: Arbre) => tous(t, 'RoomScanVisite').filter((n) => n.props.orientes);
@@ -86,8 +91,9 @@ describe('la visite', () => {
 
   it('ouverte avant d’être prête, elle prend son propre chemin', () => {
     poserLExemple();
-    const t = monter(<Exploration visible={false} preparer onClose={rien} />);
-    act(() => t.update(<Exploration visible preparer onClose={rien} />));
+    // Un doigt n'a pas quitté le plan : rien n'a pu se préparer.
+    const t = monter(<Exploration visible={false} preparer occupe={() => true} onClose={rien} />);
+    act(() => t.update(<Exploration visible preparer occupe={() => true} onClose={rien} />));
     expect(tous(t, 'RoomScanVisitePorte')).toHaveLength(0);
     expect(tous(t, 'RoomScanVisite')).toHaveLength(1);
     expect(reserves(t)).toHaveLength(0);
@@ -105,7 +111,9 @@ describe('l’écran du plan', () => {
   it('prépare la maquette, puis la visite une fois la maquette dessinée', async () => {
     poserLExemple();
     const t = monter(<ResultScreen />);
-    await passer(6000);
+    await passer(2000);
+    mettreEnPage(t);
+    await passer(2000);
     expect(maquettes(t)).toHaveLength(1);
     expect(reserves(t)).toHaveLength(0);
     act(() => maquettes(t)[0].props.onPremiereImage());
@@ -121,7 +129,9 @@ describe('l’écran du plan', () => {
     }) as never);
     poserLExemple();
     const t = monter(<ResultScreen />);
-    await passer(6000);
+    await passer(2000);
+    mettreEnPage(t);
+    await passer(2000);
     act(() => maquettes(t)[0].props.onPremiereImage());
     await passer(6000);
     act(() => dits.memoryWarning());
@@ -144,7 +154,8 @@ describe('le calcul d’avance', () => {
   it('un doigt sur l’écran : pas une étape de plus tant qu’il y est', async () => {
     const pas = { n: 0 };
     let doigt = false;
-    const fin = enRendantLaMain(compter(20, pas), () => true, () => doigt);
+    let fin: number | null = null;
+    auRepos(compter(20, pas), () => doigt, (v) => (fin = v));
     await passer(100);
     doigt = true;
     await passer(200);
@@ -154,7 +165,7 @@ describe('le calcul d’avance', () => {
     expect(ici).toBeLessThan(20);
     doigt = false;
     await passer(3000);
-    expect((await fin)?.valeur).toBe(20);
+    expect(fin).toBe(20);
   });
 
   it('l’appui arrive en route : on finit ce qui est commencé, sans rien refaire', async () => {

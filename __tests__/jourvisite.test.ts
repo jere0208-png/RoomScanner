@@ -124,7 +124,7 @@ describe('l’iPhone s’en sert, la maquette n’en sait rien', () => {
   const c = lire('modules/react-native-room-scan/ios/RoomScanJour.m');
 
   it('la visite envoie ses baies, et elle seule', () => {
-    expect(lire('src/components/Exploration.tsx')).toContain('baies={maille.baies}');
+    expect(lire('src/components/Exploration.tsx')).toContain('baies: maille.baies');
     expect(lire('src/screens/ResultScreen.tsx')).not.toMatch(/baies=\{/);
     expect(lire('modules/react-native-room-scan/ios/RoomScan.m')).toContain('RCT_EXPORT_VIEW_PROPERTY(baies, NSArray)');
   });

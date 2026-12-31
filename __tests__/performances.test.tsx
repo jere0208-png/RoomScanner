@@ -318,7 +318,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
       expect(visite).toContain(`set { if Self.recevoir(newValue, dans: &${f}) { rebatir(.${g}) } }`);
     }
     // Le voile change une matière, il ne rebâtit rien.
-    expect(visite).toContain('didSet { if voile != oldValue { appliquerVoile() } }');
+    expect(visite).toMatch(/didSet \{ if voile != oldValue \{ quandLibre\("[^"]+"\) \{ \[weak self\] in self\?\.appliquerVoile\(\) \} \} \}/);
     // Une seule matière pour tous les liserés.
     expect(visite).toContain('private lazy var matiereContour: SCNMaterial');
     expect(visite).not.toContain('materiauxContour');

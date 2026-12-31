@@ -38,6 +38,8 @@ import {
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type StyleProp,
+  type TextStyle,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -444,6 +446,16 @@ const MiniCarte = React.memo(function MiniCarte({
     </View>
   );
 });
+
+/** Il ne paraît que si l'attente dure ; seul, pour ne pas redessiner tout l'écran avec lui. */
+function MotDAttente({ style }: { style: StyleProp<TextStyle> }) {
+  const [dit, setDit] = useState(false);
+  useEffect(() => {
+    const h = setTimeout(() => setDit(true), ATTENTE_QUI_SE_DIT);
+    return () => clearTimeout(h);
+  }, []);
+  return dit ? <Text style={style}>Préparation de la visite…</Text> : null;
+}
 
 /** En réserve, l'œil regarde la maison entière (voir le natif) : ces nombres n'y servent pas, et ne changent jamais. */
 const CAMERA_EN_RESERVE = [0, HAUTEUR_OEIL, 0, 0, 0, 60];
@@ -879,22 +891,16 @@ export function Exploration({
   const vueNativeMontee = visible && walls.length > 0 && !!RoomScanVisite && !!maille;
   const [premiereImage, setPremiereImage] = useState(false);
   const [voileLeve, setVoileLeve] = useState(false);
-  const [attenteDite, setAttenteDite] = useState(false);
   const voileEntree = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!vueNativeMontee) {
       setPremiereImage(false);
       setVoileLeve(false);
-      setAttenteDite(false);
       voileEntree.setValue(1);
       return;
     }
-    const mot = setTimeout(() => setAttenteDite(true), ATTENTE_QUI_SE_DIT);
     const h = setTimeout(() => setPremiereImage(true), SECOURS_PREMIERE_IMAGE);
-    return () => {
-      clearTimeout(mot);
-      clearTimeout(h);
-    };
+    return () => clearTimeout(h);
   }, [vueNativeMontee, voileEntree]);
   useEffect(() => {
     if (!premiereImage) return;
@@ -1288,7 +1294,7 @@ export function Exploration({
             testID="voile-entree"
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.voileEntree, { backgroundColor: fond, opacity: voileEntree }]}>
-            {attenteDite && !premiereImage && <Text style={styles.voileTexte}>Préparation de la visite…</Text>}
+            {!premiereImage && <MotDAttente style={styles.voileTexte} />}
           </Animated.View>
         )}
         {/* « Aller dans » : le voile du changement de pièce, transparent au repos. */}

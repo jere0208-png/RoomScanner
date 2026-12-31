@@ -566,7 +566,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
   });
 
   it('l’accrochage, sur le fil principal, jette ce qui est dépassé et annonce la première image', () => {
-    const a = corps('private func accrocher(');
+    const a = corps('private func accrocherIci(');
     expect(a).toContain('guard let o = ouvrage, numero.estToujours(n) else { return }');
     expect(a).toContain('enChantier = []');
     // La clarté du mode est posée à l'accrochage, et l'écorché revoilé.
@@ -576,7 +576,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(a).toContain('[diffuseurEteint]');
     const guet = a.indexOf('if !premiereAnnoncee && !gBati.childNodes.isEmpty {');
     expect(guet).toBeGreaterThan(a.indexOf('gBati.addChildNode'));
-    expect(a.indexOf('imagesAGuetter = 2')).toBeGreaterThan(guet);
+    expect(a.indexOf('guetter(2)')).toBeGreaterThan(guet);
     // Le compteur est protégé : la file le lit pendant que le fil principal l'avance.
     const n = corps('private final class Numero');
     expect((n.match(/verrou\.lock\(\)/g) ?? []).length).toBe(2);
