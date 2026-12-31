@@ -270,8 +270,10 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       const ms = (n: number) => String(n).replace('.', ',');
       out.push(
         [
-          a.retire
-            ? `Pièce qui s’allume : retirée à ${a.retireA ?? 0} s, ${a.retire === 'camera' ? 'caméra lente' : 'écran lent'}`
+          a.retire === 'panne'
+            ? 'Pièce qui s’allume : éteinte, le scan d’avant s’est arrêté net'
+            : a.retire
+            ? `Pièce qui s’allume : retirée à ${a.retireA ?? 0} s, ${{ ecran: 'écran lent', couche: 'elle ralentissait l’écran', camera: 'caméra lente', chaleur: 'iPhone chaud' }[a.retire]}`
             : a.allume
               ? 'Pièce qui s’allume : gardée jusqu’au bout'
               : 'Pièce qui s’allume : coupée',

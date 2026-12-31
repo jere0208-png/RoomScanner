@@ -27,7 +27,7 @@ struct OeilDuScan {
   static let PRES: Float = 0.10
 
   /// Une matrice abîmée donnerait des places qui n'en sont pas, et Core Animation arrête l'app sur une place qui n'est pas un nombre.
-  var juste: Bool { true /* ROUGE */ }
+  var juste: Bool { m.finie && (position * 0).sum() == 0 && largeur > 0 && hauteur > 0 }
 
   init(projection: simd_float4x4, vue: simd_float4x4, position: SIMD3<Float>, largeur: Float, hauteur: Float) {
     m = simd_float4x4(columns: (
@@ -137,6 +137,11 @@ struct OeilDuScan {
 
 // MARK: - Ce qui s'allume
 
+private extension simd_float4x4 {
+  /// Zéro fois un infini, ou fois ce qui n'est pas un nombre, n'est pas zéro.
+  var finie: Bool { ((columns.0 + columns.1 + columns.2 + columns.3) * 0).sum() == 0 }
+}
+
 /// Un élément que l'iPhone a reconnu : une surface à plat, ou une boîte.
 struct FormeDuScan {
   enum Genre: String { case mur, porte, fenetre, ouverture, placard, meuble, coffre }
@@ -148,7 +153,8 @@ struct FormeDuScan {
 
   let id: String
   let genre: Genre
-  var juste: Bool { true /* ROUGE */ }
+  /// Voir `OeilDuScan.juste`.
+  var juste: Bool { pose.finie && (taille * 0).sum() == 0 }
   /// Seulement ce qui vaut la peine d'être dit. Un mur, une porte : jamais, le compteur les dit déjà.
   var nom: String?
   var pose: simd_float4x4
@@ -550,10 +556,20 @@ struct RetraitDeLHabillage {
     // Une seconde lente sans rien à l'écran n'est pas de son fait, mais il n'y ajoutera rien.
     dernieres.append(n < Self.LENT)
     if dernieres.count > Self.SUR { dernieres.removeFirst() }
+    // Ses secondes à lui, contre ce que l'écran tient sans lui. Trois secondes nues au moins : avant, on ne sait pas.
+    if dessine {
+      let nues = sans.reduce(0, +)
+      allumees.append(nues >= 3 && Float(n) < Self.PART * Float(Self.mediane(sans) ?? 0))
+      if allumees.count > Self.SUR { allumees.removeFirst() }
+    }
     if cameraLente {
       pourquoi = "camera"
+    } else if chaleur >= Self.CHAUD {
+      pourquoi = "chaleur"
     } else if dernieres.filter({ $0 }).count >= Self.ASSEZ {
       pourquoi = "ecran"
+    } else if allumees.filter({ $0 }).count >= Self.ASSEZ {
+      pourquoi = "couche"
     } else {
       return false
     }
@@ -596,7 +612,13 @@ struct FiletDeLHabillage: Equatable {
 
   /// Au départ d'un relevé : peut-il s'allumer ?
   mutating func partir(version: String) -> Bool {
-    true // ROUGE
+    if version != self.version { (pannes, self.version, enCours) = (0, version, false) }
+    if enCours {
+      pannes += 1
+      enCours = false
+      return false
+    }
+    return pannes < 2
   }
 
   mutating func dessine() { enCours = true }

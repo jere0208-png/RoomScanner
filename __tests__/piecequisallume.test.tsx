@@ -103,8 +103,9 @@ describe('le relevé d’abord', () => {
     expect(maj.indexOf('name: "onScanUpdate"')).toBeGreaterThan(0);
     expect(maj.indexOf('habillage.lire(')).toBeGreaterThan(maj.indexOf('name: "onScanUpdate"'));
     const livrer = corps(m, 'private func livrer(');
-    // Au relevé rendu, une seule trace : ses mesures, au diagnostic.
-    expect(livrer.match(/habill\w*/g)).toEqual(['habille', 'habillage', 'habillage', 'habille']);
+    // Au relevé rendu, une seule trace : ses mesures, au diagnostic. `reussi` lui parle, et n'en rapporte rien.
+    expect(livrer).toMatch(/\n    habillage\.reussi\(\)\n/);
+    expect(livrer.replace('habillage.reussi()', '').match(/habill\w*/g)).toEqual(['habille', 'habillage', 'habillage', 'habille']);
     expect(livrer).toContain('comptes["habillage"] = habille');
     for (const s of [vue, regle]) {
       expect(s).not.toMatch(/import (RoomPlan|ARKit)/);
