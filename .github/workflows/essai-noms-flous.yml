@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app && xcodebuild -version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }

@@ -12,7 +12,7 @@ targets:
     platform: iOS
     sources: [Pincer]
     dependencies: [{ target: Couches }]
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.essai.flou.pincer, TEST_TARGET_NAME: Couches } }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.essai.flou.pincer, TEST_TARGET_NAME: Couches, SWIFT_OBJC_BRIDGING_HEADER: Pincer/Doigts.h } }
 schemes:
   Flou:
     build: { targets: { Couches: all, Pincer: [test] } }

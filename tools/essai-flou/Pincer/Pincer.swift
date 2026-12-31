@@ -23,16 +23,26 @@ final class Pincer: XCTestCase {
     if !toucher("Voir un exemple", 8) { photo("accueil-perdu") }
     toucher("Voir l’exemple", 2); _ = voir("Options du plan").waitForExistence(timeout: 20); toucher("Compris", 2); sleep(3)
   }
-  func parcourir(_ n: String) {
-    let v = ProcessInfo.processInfo.environment["VARIANTE"] ?? "avant"
-    photo("\(v)-\(n)-0-ouvert"); dire("flou.releve")
-    app.pinch(withScale: 4.5, velocity: 3); usleep(150_000); photo("\(v)-\(n)-1-lache"); sleep(3); photo("\(v)-\(n)-2-zoom"); dire("flou.releve"); sleep(1)
-    app.rotate(0.12, withVelocity: 0.4); sleep(3); photo("\(v)-\(n)-3-tourne"); dire("flou.releve"); sleep(1)
-    for i in 1...4 { dire("flou.essai.\(i)"); sleep(1); photo("\(v)-\(n)-4-essai\(i)") }
-    dire("flou.releve"); sleep(1)
-    app.pinch(withScale: 0.5, velocity: -2); sleep(3); photo("\(v)-\(n)-5-recule")
-    app.pinch(withScale: 1.8, velocity: 2); sleep(3); photo("\(v)-\(n)-6-revenu"); dire("flou.releve"); sleep(1)
+  let v = ProcessInfo.processInfo.environment["VARIANTE"] ?? "avant"
+  /// Un pincement tenu : une photo sous les doigts, une au lâcher, une au repos.
+  func pincer(_ nom: String, _ m: CGPoint, _ ecart: CGFloat, _ fois: CGFloat, tour: CGFloat = 0, angle: CGFloat = .pi / 2, tenir: Double = 2.5) {
+    let fini = expectation(description: nom)
+    deuxDoigts(m, ecart, angle, fois, tour, tenir) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
+    if tenir > 1 { usleep(1_500_000); photo("\(v)-\(nom)-1-tenu"); dire("flou.releve") }
+    wait(for: [fini], timeout: 20); if tenir > 1 { photo("\(v)-\(nom)-2-lache") }; usleep(1_600_000)
+    if tenir > 1 { photo("\(v)-\(nom)-3-repos"); dire("flou.releve") }
   }
-  func testPlan() { ouvrir(elec: false); parcourir("plan") }
-  func testPlanElec() { ouvrir(elec: true); parcourir("elec") }
+  /// Le nom « Chambre », au milieu des doigts : ×2, puis ×4,5, puis le maximum, puis on recule, puis on tourne.
+  func testNom() {
+    app.launchEnvironment["PARCOURS"] = "nom"; ouvrir(elec: false); let c = CGPoint(x: 295, y: 325); photo("\(v)-a-ouvert")
+    pincer("b-x2", c, 60, 2); pincer("c-x45", c, 60, 2.25); pincer("d-max", c, 60, 1.6)
+    if v == "avant" { for i in 1...3 { dire("flou.essai.\(i)"); sleep(1); photo("\(v)-d-max-4-essai\(i)") } }
+    pincer("e-recul", c, 200, 0.45); pincer("f-tourne", c, 80, 1.4, tour: 0.5)
+  }
+  /// Trente pièces : six allers et retours, sans photo, pour le coût du lâcher.
+  func testTrente() {
+    app.launchEnvironment["PARCOURS"] = "trente"; app.launchArguments += ["-trente", "1"]; ouvrir(elec: false); let c = CGPoint(x: 201, y: 437); photo("\(v)-t-ouvert")
+    for _ in 0..<6 { pincer("t", c, 80, 2.2, tenir: 0.2); pincer("t", c, 176, 1 / 2.2, tenir: 0.2) }
+    pincer("t-x22", c, 80, 2.2)
+  }
 }

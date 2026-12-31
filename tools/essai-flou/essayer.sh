@@ -16,7 +16,18 @@ variante() {
   cd "$2"; rm -f /tmp/main.js; npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest "$A" | tail -3
   "$RACINE/node_modules/hermes-compiler/hermesc/osx-bin/hermesc" -emit-binary -O -out "$A/main.jsbundle" /tmp/main.js; cd "$RACINE/tools/essai-flou"
   xcrun simctl uninstall "$UDID" "$APP_ID"; xcrun simctl install "$UDID" "$A"
-  essai "$1" /tmp/sonde.dylib -only-testing:Pincer/Pincer/testPlan -only-testing:Pincer/Pincer/testPlanElec
+  xcrun simctl io "$UDID" recordVideo --codec=h264 --force /tmp/film.mp4 & local F=$!; sleep 2
+  essai "$1" /tmp/sonde.dylib -only-testing:Pincer/Pincer/testNom; kill -INT $F; wait $F
+  # Le nom, image par image, pour y chercher un clignotement.
+  ffmpeg -v error -y -i /tmp/film.mp4 -vf "crop=480:330:645:810,scale=160:110,mpdecimate=hi=200:lo=100:frac=0.01,tile=16x24" -fps_mode vfr /tmp/flou/$1-film-%02d.png
+  essai "$1" /tmp/sonde.dylib -only-testing:Pincer/Pincer/testTrente
 }
-variante avant "$RACINE"
+# avant : la version du patron ; plat : la profondeur retirée des mots, rien d'autre ; net : la correction ; couche : et la couche du geste à plat.
+which ffmpeg || brew install ffmpeg | tail -1
+cd "$RACINE"; git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+for v in avant:761a154 plat:origin/essai/noms-plats net:origin/tour8/noms-nets couche:origin/essai/noms-couche; do
+  cd "$RACINE"; git checkout -q -f "${v#*:}" -- src App.tsx index.js __tests__/maj-plan2d.test.tsx || continue
+  git log --oneline -1 "${v#*:}"; python3 tools/essai-flou/trente.py; variante "${v%%:*}" "$RACINE"
+done
+cd "$RACINE/tools/essai-flou"; python3 lire.py | tee /tmp/flou/lachers.txt
 ls -la /tmp/flou; find ~/Library/Logs/DiagnosticReports -name "RoomScanner*" -mmin -60 -exec cp {} /tmp/flou/ \; ; true
