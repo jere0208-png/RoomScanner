@@ -242,7 +242,7 @@ describe('un logement', () => {
     expect(await deuxBoutons()).toEqual(['Continuer avec ce plan', 'Refaire le scan']);
     await toucher('Continuer avec ce plan');
     const nouveau = st().currentSaveId!;
-    expect(message()).toEqual(['Plan d’avant à la corbeille.', 'Annuler']);
+    expect(message()).toEqual(['Plan d’avant à la\u00a0corbeille.', 'Annuler']);
     annuler();
     await souffler();
     expect(st().currentSaveId).toBe(ancien);
@@ -444,7 +444,7 @@ describe('un étage ajouté', () => {
     await finir(complet(7));
     expect(await lire(<ResultScreen />)).toContain('Cet étage remplace celui d’avant.');
     await toucher('Continuer avec ce plan');
-    expect(message()).toEqual(['Plan d’avant à la corbeille.', 'Annuler']);
+    expect(message()).toEqual(['Plan d’avant à la\u00a0corbeille.', 'Annuler']);
     annuler();
     await souffler();
     expect(JSON.stringify([st().walls, st().rooms])).toBe(avant);
@@ -518,7 +518,7 @@ describe('une pièce ajoutée à un plan déjà enregistré', () => {
     expect(st().walls.map((w) => w.id)).toEqual(expect.arrayContaining(salon));
     expect(await lire(<ResultScreen />)).toContain('Cette pièce remplace celle d’avant.');
     await toucher('Continuer avec ce plan');
-    expect([message(), ...useAstuce.getState().file.map((x) => x.texte)]).toContainEqual(['Plan d’avant à la corbeille.', 'Annuler']);
+    expect([message(), ...useAstuce.getState().file.map((x) => x.texte)]).toContainEqual(['Plan d’avant à la\u00a0corbeille.', 'Annuler']);
     expect(st().currentSaveId).toBe(plan);
     expect(st().scanName).toBe('Chantier témoin');
     expect(horsCorbeille(st().saves)).toHaveLength(1);
@@ -608,7 +608,7 @@ describe('la flèche « Annuler » rend chaque relevé, du dernier au premier', 
     await toucher('Refaire cet étage');
     await finirSur(complet(7), ['trois']);
     await toucher('Continuer avec ce plan');
-    expect(message()).toEqual(['Plan d’avant à la corbeille.', 'Annuler']);
+    expect(message()).toEqual(['Plan d’avant à la\u00a0corbeille.', 'Annuler']);
     annuler();
     expect(vu()).toBe(deuxieme);
     expect(st().canRedo).toBe(true);
@@ -907,7 +907,7 @@ describe('après « Continuer », l’ancien relevé attend aussi à la corbeill
     await toucher('Refaire cette pièce');
     await finir(complet(5));
     await toucher('Continuer avec ce plan');
-    expect(message()).toEqual(['Plan d’avant à la corbeille.', 'Annuler']);
+    expect(message()).toEqual(['Plan d’avant à la\u00a0corbeille.', 'Annuler']);
     if (par === 'le message') annuler();
     else {
       const page = await monter(<ResultScreen />);

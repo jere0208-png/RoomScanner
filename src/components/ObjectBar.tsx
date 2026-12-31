@@ -484,7 +484,7 @@ export function ObjectBar({
               <Svg width={14} height={14} viewBox="0 0 24 24">
                 <Path d={SOLAIRES.ouvertures} fill={passage.ok ? palette.green : palette.amber} fillRule="evenodd" />
               </Svg>
-              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={1}>
+              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2}>
                 {texteDePassage(passage)}
               </Text>
             </TouchableOpacity>
@@ -600,7 +600,9 @@ const local = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
-    height: 28,
+    // En texte gros, « Ne passe pas par la porte » prend deux lignes.
+    paddingVertical: 4,
+    minHeight: 28,
     borderRadius: 14,
     maxWidth: '100%',
   },

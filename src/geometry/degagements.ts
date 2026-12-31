@@ -37,7 +37,7 @@ const POIGNEE = { long: 17, large: 4.5 };
 
 export const plaqueDuDegagement = (texte: string) => ({ w: texte.length * 6.6 + 10, h: 16 });
 
-export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true, /** Les noms des pièces voisines. */ noms: Boite[] = []): (ChiffrePose | null)[] {
+export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true, /** Les noms des pièces voisines. */ noms: Boite[] = [], /** L'écran : à moins de huit points du bord, un chiffre se cherche une autre place. */ ecran?: { w: number; h: number }): (ChiffrePose | null)[] {
   const traits = list.map(({ a, b, texte }) => {
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const p = plaqueDuDegagement(texte);
@@ -105,16 +105,19 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
       const sien = loinDe(p, s);
       return traits.every((v) => v === s || loinDe(p, v) > sien + 2);
     };
+    const auBord = (p: P) =>
+      !!ecran && (p.x - taille.w / 2 < 8 || p.x + taille.w / 2 > ecran.w - 8 || p.y - taille.h / 2 < 8 || p.y + taille.h / 2 > ecran.h - 8);
     const ecart = (p: P & { q: number; k: number }) =>
       Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60) + 15 * dehors(p) + (surUnAutre(p) ? 80 : 0);
     return [
-      ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })),
+      ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })).filter((p) => !auBord(p)),
       ...[
         ...aCote.map(placer).map((p) => ({ ...p, prix: ecart(p) })),
         // Dans l'axe, passer le mur ne trompe pas : ce n'est que plus loin.
         ...auBout.map(placer).map((p) => ({ ...p, prix: 40 + p.q - bout + Math.abs(p.k) + (surUnAutre(p) ? 80 : 0) })),
       ]
         .filter(deSonCote)
+        .map((p) => (auBord(p) ? { ...p, prix: p.prix + 60 } : p))
         .sort((p, q) => p.prix - q.prix),
     ];
   });
