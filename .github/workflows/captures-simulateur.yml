@@ -209,7 +209,7 @@ jobs:
             done
             # ESSAI : le même parcours en sombre, dans la même course.
             xcrun simctl ui "$SIM_UDID" appearance dark
-            for P in ${SEUL//,/ }; do parcourir sombre ".maestro/$P.yaml"; done
+            # (clair seul, cette fois) for P in ${SEUL//,/ }; do parcourir sombre ".maestro/$P.yaml"; done
             test "$ECHECS" -eq 0
             exit 0
           fi
