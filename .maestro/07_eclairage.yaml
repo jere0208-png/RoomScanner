@@ -183,6 +183,26 @@ name: Eclairage
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-86-sde-2
+- swipe:
+    start: "75%,56%"
+    end: "75%,62%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- swipe:
+    start: "60%,60%"
+    end: "77%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-86-sde-3
+- swipe:
+    start: "60%,60%"
+    end: "77%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-86-sde-4
 - tapOn:
     text: "Aller dans : Bureau"
 - waitForAnimationToEnd:
