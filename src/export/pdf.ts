@@ -8844,7 +8844,7 @@ export function buildMaterialPdf(
   // les trois quarts restaient blancs.
   const MOD_W = (w - 12) / MODULES_PAR_RANGEE;
   const MOD_H = 30;
-  const hauteurRangee = (r: BoardRow) => MOD_H + 26 + Math.max(1, r.modules.length) * 15;
+  const hauteurRangee = (r: BoardRow) => MOD_H + 30 + Math.max(1, r.modules.length) * 15;
   if (rangees.length > 0) {
     titre('Tableau électrique', hauteurRangee(rangees[0]));
     for (const r of rangees) {
@@ -8869,7 +8869,9 @@ export function buildMaterialPdf(
         d.rect(mx, y - MOD_H, MOD_W - 2, MOD_H, null, GREY_LIGHT, 0.6);
         mx += MOD_W;
       }
-      y -= MOD_H + 10;
+      // Le cadre descend quatre points sous les modules : la réserve s'écrit
+      // dessous, pas sur son trait.
+      y -= MOD_H + 14;
       if (r.libres > 0) {
         d.text(auPluriel(r.libres, 'module de réserve', 'modules de réserve'), x0 + w, y, 7.5, GREY, { align: 'right' });
       }
@@ -9111,14 +9113,30 @@ export function buildMaterialPdf(
   }
 
   // -------------------------------------------------------- conformité
+  const mention =
+    'Document établi d’après les exigences usuelles de ' +
+    'la NF C 15-100. Il ne vaut pas attestation de conformité : les ' +
+    'volumes de la salle d’eau ne sont vérifiés que là où la baignoire ou la ' +
+    'douche a été relevée, et la puissance réellement raccordée ne l’est pas.';
+  /*
+    UN CONSTAT NE SE COUPE PAS, ET LA MENTION NE PART PAS SEULE — revue des
+    exports : la règle d'un constat finissait sur la feuille suivante, et une
+    liste de cinq pages en ouvrait une sixième pour ces trois lignes. La
+    mention suit donc le dernier constat, et une section courte passe
+    entière sur la feuille d'après plutôt que d'y laisser un seul constat.
+  */
+  const hauteurMention = 10 + wrapText(mention, 8.5, w).length * 11;
+  const hauteurConstat = (i: MaterialList['issues'][number]) => 19 + wrapText(i.regle, 8.5, w - 14).length * 10;
   y -= 8;
-  titre('Conformité', 30);
+  const hauteurTotale = 15 + list.issues.reduce((h, i) => h + hauteurConstat(i), 0) + hauteurMention;
+  titre('Conformité', hauteurTotale <= 240 ? hauteurTotale : 30);
+  reprise = () => suiteDe('Conformité');
   const alertes = list.issues.filter((i) => i.severity === 'alerte');
   if (alertes.length === 0) {
     ligne('Aucun écart relevé sur ce qui est vérifiable.', '');
   }
-  for (const issue of list.issues) {
-    need(30);
+  list.issues.forEach((issue, rang) => {
+    need(hauteurConstat(issue) + (rang === list.issues.length - 1 ? hauteurMention : 0));
     d.circle(x0 + 3, y + 3, 2.6, issue.severity === 'alerte' ? '#C0392B' : '#98A1AE');
     d.text(fitText(issue.message, 10, w - 30), x0 + 14, y, 10, INK, {
       align: 'left',
@@ -9131,15 +9149,10 @@ export function buildMaterialPdf(
       y -= 10;
     }
     y -= 6;
-  }
+  });
 
   y -= 10;
-  note(
-    'Document établi d’après les exigences usuelles de ' +
-      'la NF C 15-100. Il ne vaut pas attestation de conformité : les ' +
-      'volumes de la salle d’eau ne sont vérifiés que là où la baignoire ou la ' +
-      'douche a été relevée, et la puissance réellement raccordée ne l’est pas.',
-  );
+  note(mention);
 
   const filename = materialFilename(name);
   pages.forEach((p, i) =>
