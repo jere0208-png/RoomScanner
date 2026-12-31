@@ -1,162 +1,50 @@
-# Compile une version iOS NON SIGNÉE sur les Mac gratuits de GitHub Actions.
-# L'IPA produit se signe ensuite sur le PC avec Sideloadly ou AltStore
-# (compte Apple gratuit, validité 7 jours, iPhone branché en USB).
+# BRANCHE TÉMOIN — ne se fusionne pas. Les épreuves neuves, posées sur le code
+# d'avant : elles doivent y échouer.
 name: iOS unsigned build
-
 on:
-  workflow_dispatch: # bouton "Run workflow" dans l'onglet Actions
-  push:
-    branches: [main]
-
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  # Contrôles JS d'abord, sur une machine Linux : rapides, et surtout ils
-  # font tourner le GARDE-FOU VISUEL. La planche de rendu est versionnée dans
-  # assets/rendu-reference/ ; toute modification qui change l'image fait
-  # échouer ce job et apparaît comme un diff d'image dans la pull request.
-  checks:
+  avant:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: 761a154
+            epreuves: "plansjamaismontes.test.tsx photostockageplein.test.ts filetquirate.test.tsx interrompuillisible.test.ts horlogequisaute.test.ts spotlightappfermee.test.tsx calculquirate.test.tsx etageabandonne.test.tsx sauvegardeicloud.test.tsx deuxversions.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts"
+          - base: 869a3db766b713db29a8c9136e21b09da5d67919
+            epreuves: "copieetbrouillon.test.ts suivrelecompte.test.ts"
+          - base: aedd4a5bc7105fcaa3461bfe4f1fcb2063094339
+            epreuves: "plansjamaismontes.test.tsx photostockageplein.test.ts filetquirate.test.tsx interrompuillisible.test.ts horlogequisaute.test.ts spotlightappfermee.test.tsx calculquirate.test.tsx etageabandonne.test.tsx sauvegardeicloud.test.tsx deuxversions.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx eslint src App.tsx __tests__
-      - run: npx jest
-      - name: Planche de rendu si elle a changé
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: rendu-reference
-          path: assets/rendu-reference/
-
-  # LA COMPILATION NE L'ATTEND PLUS : elle part en même temps que les
-  # contrôles, et l'IPA ne se publie (job `publier`) que si les deux ont
-  # réussi. Même résultat, quatre minutes de moins.
-  build:
-    runs-on: macos-15
-    env:
-      USE_CCACHE: '1'
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
-      CCACHE_COMPRESS: '1'
-      # Les chemins absolus du runner ne doivent pas empêcher la réutilisation.
-      CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_SLOPPINESS: clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros
-    steps:
-      - uses: actions/checkout@v4
-
-      # LE SDK D'iOS 26 : sans lui, le Liquid Glass (`UIGlassEffect`) n'existe
-      # pas à la compilation, et le verre de l'app retombe sur sa réplique.
-      # L'image macos-15 l'embarque ; Xcode 16.4 y reste celui par défaut.
-      - name: Choisir Xcode 26
-        run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
-          xcodebuild -version
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      # LES MODULES JS, GARDÉS TELS QUELS tant que package-lock.json ne
-      # change pas : `npm ci` reconstruirait exactement les mêmes.
-      - name: Retrouver node_modules
-        id: modules
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'modules/**/package.json') }}
-
-      - name: Installer les dépendances JS
-        if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci
-
-      - name: Retrouver les gems
-        uses: actions/cache@v4
-        with:
-          path: vendor/bundle
-          key: gems-${{ runner.os }}-${{ hashFiles('Gemfile', 'Gemfile.lock') }}
-
-      # LES PODS : mêmes versions tant que le Podfile, les modules JS et
-      # les podspecs ne bougent pas. `pod install` repasse quand même (il
-      # régénère le code natif de React Native), mais sans rien télécharger.
-      - name: Retrouver les pods
-        uses: actions/cache@v4
-        with:
-          path: |
-            ios/Pods
-            ios/Podfile.lock
-          key: pods-${{ runner.os }}-xcode26-${{ hashFiles('ios/Podfile', 'package-lock.json', 'modules/**/*.podspec') }}
-
-      - name: Installer CocoaPods et les pods
-        run: |
-          bundle config set path vendor/bundle
-          bundle install
-          command -v ccache >/dev/null || brew install ccache
-          cd ios && bundle exec pod install
-
-      # LE CACHE DE COMPILATION : un fichier inchangé ne se recompile pas.
-      - name: Retrouver le cache de compilation
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-${{ runner.os }}-xcode26-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ runner.os }}-xcode26-
-
-      - name: Compiler (Release, sans signature)
-        working-directory: ios
-        run: |
-          ccache -z || true
-          set -o pipefail
-          # LES ERREURS DU COMPILATEUR EN ANNOTATIONS : les journaux bruts ne
-          # sont pas lisibles depuis toutes les sessions de développement ; les
-          # annotations, si (API check-runs).
-          # LE NUMÉRO DE COMPILATION DANS L'APP : « 1.0 (412) » au lieu de
-          # « 1.0 (1) ». Le diagnostic l'envoie : on sait quelle IPA l'a émis.
-          if ! xcodebuild \
-            -workspace RoomScanner.xcworkspace \
-            -scheme RoomScanner \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            build 2>&1 | tee xcodebuild.log; then
-            grep -E "(error|fatal error): " xcodebuild.log | sed 's|^.*/modules/|modules/|; s|^.*/src/|src/|' | sort -u | head -40 | while IFS= read -r l; do echo "::error::${l}"; done
-            exit 65
-          fi
-          ccache -s || true
-
-      - name: Empaqueter l'IPA
-        working-directory: ios
-        run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/RoomScanner.app Payload/
-          zip -qry RoomScanner-unsigned.ipa Payload
-
-      - name: Garder l'IPA en attendant les contrôles
-        uses: actions/upload-artifact@v4
-        with:
-          name: ipa-en-attente
-          path: ios/RoomScanner-unsigned.ipa
-          retention-days: 1
-
-  # L'IPA NE SORT QUE SI LES CONTRÔLES ONT RÉUSSI — comme avant.
-  publier:
-    needs: [checks, build]
+      - run: cp -r __tests__ /tmp/neuves && git checkout -q -f ${{ matrix.base }} && npm ci
+      - run: |
+          for f in ${{ matrix.epreuves }}; do cp /tmp/neuves/$f __tests__/$f; done
+          for f in ${{ matrix.epreuves }}; do
+            timeout 240 npx jest --runTestsByPath __tests__/$f --verbose --forceExit > /tmp/r.txt 2>&1
+            echo "=== $f : code $?"
+            grep -E "^\s+(✓|✕)|^Tests:|Test suite failed|● .*›|Cannot find|is not a function|SyntaxError" /tmp/r.txt | sort -u | head -60
+          done
+        shell: bash {0}
+  swift:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ipa-en-attente
-      - name: Publier l'artefact
-        uses: actions/upload-artifact@v4
-        with:
-          name: RoomScanner-unsigned-ipa
-          path: RoomScanner-unsigned.ipa
-          retention-days: 14
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p essai && cd essai
+          S=../tools/essais-swift
+          swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
+          swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
+          IOS=../modules/react-native-room-scan/ios
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $IOS/RoomScanSecours.swift \
+            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
+            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
+          ./essais
