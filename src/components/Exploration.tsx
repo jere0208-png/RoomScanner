@@ -75,7 +75,7 @@ import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
-import { Presse } from './Presse';
+import { DELAI_EN_LISTE, Presse } from './Presse';
 
 /*
   LES BOUTONS DE PIÈCE, À LA TAILLE D'UN DOIGT — revue d'accessibilité.
@@ -1376,6 +1376,7 @@ export function Exploration({
                   accessibilityLabel={`Aller dans : ${p.nom}`}
                   accessibilityState={{ selected: ici }}
                   hitSlop={{ top: PIECE_DEBORD, bottom: PIECE_DEBORD, left: 8, right: 8 }}
+                  unstable_pressDelay={DELAI_EN_LISTE}
                   style={[styles.piece, ici && styles.pieceIci]}
                   onPress={() => allerDans(p.id, p.nom)}>
                   <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
