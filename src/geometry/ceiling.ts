@@ -202,6 +202,8 @@ export interface CeilingFixture {
    * qu'un plan d'implantation dit de plus qu'un inventaire.
    */
   commands?: string[];
+  /** Sur un double allumage, la touche qui l'allume : la seconde. Absente : la première. */
+  touche?: 2;
   /**
    * LA LIGNE à laquelle il appartient, quand il a été posé en série.
    *
