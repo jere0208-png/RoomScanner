@@ -3,6 +3,7 @@
  *
  *   — le schéma unifilaire s'arrêtait sur « 20 départs de plus », et taisait
  *     un différentiel sans départ ;
+ *   — un étage sans tableau n'avait pas son plan des gaines ;
  */
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
 import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
@@ -68,5 +69,42 @@ describe('le schéma unifilaire', () => {
     const s = sommaireDuDossier(scan as never, false, opts as never);
     expect(s.filter((f) => f.genre === 'unifilaire')).toHaveLength(pages.length);
     expect(resumeDuDossier(s)).toBe('Plan, schéma');
+  });
+});
+
+describe('les gaines d’une maison', () => {
+  const bas = grille(2, 2);
+  const haut = grille(1, 1);
+  const monte = haut.walls.map((w) => ({ ...w, id: `e-${w.id}`, yCenter: 3.95 }));
+  const etage = { walls: monte, rooms: [{ id: 'e', name: 'Mezzanine', wallIds: monte.map((w) => w.id) }], roomNames: { e: 'Mezzanine' } };
+  const pose = { kind: 'plafond' as const, niveau: 2.5, depuis: 1.3, jusqua: 0.25 };
+  const prise = (id: string, wallId: string, kind = 'prise') => ({ id, kind, wallId, along: 1, height: 0.25, side: 1 });
+  const rows = [1, 2].map((k) => ({ mark: `C${k}`, label: `Circuit ${k}`, breaker: 16, section: 2.5, wires: 3, points: '1 point', circuitId: `c${k}`, conduit: 20, under: 'ID1' }));
+  const route = (id: string) => ({ id, path: [{ x: 0.4, z: 0.4 }, { x: 2, z: 2 }], pose });
+  const niveau = (g: object, fixtures: object[], id: string) => ({ openings: [], objects: [], ...g, fixtures, routes: [route(id)] });
+  const scan = { name: 'Essai', openings: [], objects: [], modeElec: true, ...bas, fixtures: [prise('t', 'h0-0', 'tableau'), prise('p', 'h0-0')] };
+  const opts = {
+    metre: false,
+    schemas: {
+      rows, differentials: [{ id: 'd', label: 'Diff', type: 'AC', rating: 40, circuits: [] }], multi: [],
+      marks: new Map([['p', 'C1'], ['q', 'C2']]),
+      maison: { nom: 'Essai', fixtures: [], ceiling: [], roomNames: {}, deviceNames: new Map() },
+    },
+    niveaux: [
+      { nom: 'Rez-de-chaussée', courant: true, scan: niveau(bas, scan.fixtures, 'p') },
+      { nom: '1er étage', scan: niveau(etage, [prise('q', monte[0].id)], 'q') },
+    ],
+  };
+  it('chaque niveau a la sienne, avec ses seuls circuits ; le schéma reste unique', () => {
+    const s = sommaireDuDossier(scan as never, false, opts as never).map((f) => f.titre);
+    expect(s.filter((t) => t.startsWith('Plan des gaines'))).toEqual(['Plan des gaines — Rez-de-chaussée', 'Plan des gaines — 1er étage']);
+    expect(s.filter((t) => t.startsWith('Schéma'))).toHaveLength(1);
+    const p = feuilles(buildScanPdf(scan as never, false, opts as never)).map(dit).filter((t) => t.includes('Plan des gaines \x97'));
+    expect(p[1]).toContain('Gaine du circuit C2');
+    expect(p[1]).not.toContain('Gaine du circuit C1');
+    // D'où viennent les gaines, là où le tableau n'est pas ; et là seulement.
+    expect(p[1]).toContain('Arrivée du tableau');
+    expect(p[1].replace(/\|/g, ' ')).toContain('Rez-de-chaussée');
+    expect(p[0]).not.toContain('Arrivée du tableau');
   });
 });

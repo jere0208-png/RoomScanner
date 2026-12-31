@@ -130,7 +130,7 @@ export function listeDuLogement(
     chemins?.approx,
     fixtures,
   );
-  return { liste, pull, chutes: chemins?.chutes };
+  return { liste, pull, chutes: chemins?.chutes, traces: chemins?.traces };
 }
 
 /**

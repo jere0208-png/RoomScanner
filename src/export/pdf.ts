@@ -447,6 +447,10 @@ export interface PdfOptions {
    * calculés (et les repères des appareils pour le plan). Absent = pas de schéma.
    * Le dossier garde alors sa pagination d’avant.
    */
+  /** Le schéma de la maison est sur la feuille d'un autre niveau : `schemas` ne sert ici qu'aux gaines. */
+  schemaAilleurs?: boolean;
+  /** Un niveau sans tableau : le nom de celui qui le porte. */
+  tableauA?: string;
   schemas?: {
     rows: SchemaRow[];
     differentials: Differential[];
@@ -2532,6 +2536,8 @@ function planPage(
      * tireté, et le triangle de retombée dit ce qu'il veut dire.
      */
     gaines?: string[];
+    /** Le tableau n'est pas sur ce niveau : le point d'où ses gaines arrivent se marque. */
+    arrivee?: boolean;
     /**
      * LA HAUTEUR QUE LA SURCOUCHE PREND EN HAUT DU CADRE — revue « dessins » :
      * le tableau de tirage se posait dans le blanc au-dessus du plan, sans
@@ -5044,6 +5050,25 @@ function planPage(
         symboleDeRetombee(d, pied, repere ? markColor(repere) : '#2F6BFF');
       }
       /*
+        D'OÙ ELLES ARRIVENT, SUR UN NIVEAU SANS TABLEAU : sans repère, toutes
+        les gaines partaient d'un point vide du plan. Un carré, et son mot.
+      */
+      const depart = extra?.arrivee ? ctx.routes.find((r) => r.pose?.depuis !== undefined && r.pose.kind === 'plafond') : undefined;
+      if (depart) {
+        const q = px(depart.path[0]);
+        d.rect(q.x - 4.5, q.y - 4.5, 9, 9, '#FFFFFF', ENCRE_ELEC, 1.1);
+        d.poly([{ x: q.x - 2.4, y: q.y - 1.8 }, { x: q.x + 2.4, y: q.y - 1.8 }, { x: q.x, y: q.y + 2.6 }], ENCRE_ELEC, null);
+        const mot = 'Arrivée du tableau';
+        const l = largeurDuTexte(mot, 6.5, true) + 4;
+        const places = [
+          { x: q.x + 7, y: q.y - 4 }, { x: q.x - 7 - l, y: q.y - 4 }, { x: q.x - l / 2, y: q.y + 7 }, { x: q.x - l / 2, y: q.y - 15 },
+        ].map((c) => ({ ...c, w: l, h: 8 }));
+        const b = places.find((c) => libre(c) && dansLaFenetre(c)) ?? places[0];
+        reserver(b);
+        d.rect(b.x, b.y, b.w, b.h, '#FFFFFF', null);
+        d.text(mot, b.x + 2, b.y + 2, 6.5, ENCRE_ELEC, { bold: true, align: 'left' });
+      }
+      /*
         LE REPÈRE AU BOUT DE CHAQUE GAINE — revue « dessins » : aucun « Cn »
         n'était écrit sur le tracé ; il fallait remonter le tireté jusqu'au
         tableau pour savoir quel circuit descendait là. Chaque gaine porte son
@@ -6628,6 +6653,8 @@ function gainesPage(
   ctx: SheetContext,
   sheet: string,
   rows: SchemaRow[],
+  /** Le niveau du tableau, quand ce n'est pas celui-ci. */
+  tableauA?: string,
 ): string {
   const aPart = tirageAPart(rows.length);
   /*
@@ -6653,7 +6680,9 @@ function gainesPage(
       */
       'Passage en plafond, retombées le long des murs (triangle au pied du ' +
       'tracé). Diamètres calculés au tiers de remplissage, sur les fils que ' +
-      'porte la gaine (navettes et retours compris).',
+      'porte la gaine (navettes et retours compris).' +
+      (tableauA ? ` Tableau : ${tableauA}.` : ''),
+    arrivee: !!tableauA,
     // La légende d'appareillage se tait : la feuille parle de tirage, et
     // deux boîtes cherchant le coin le plus libre finissent l'une sur
     // l'autre.
@@ -9773,7 +9802,7 @@ function planifierUnNiveau(
   const existant = opts.existant?.departs.length ? opts.existant : null;
   // Les schémas ne s'impriment que s'il y a une installation à montrer.
   const schemas = opts.schemas ?? null;
-  const withSchema = !!schemas && schemas.rows.length > 0;
+  const withSchema = !!schemas && schemas.rows.length > 0 && !opts.schemaAilleurs;
 
   const murs = opts.elevations
     ? elevationWalls(
@@ -10060,9 +10089,9 @@ function planifierUnNiveau(
       titre: 'Plan des gaines',
       intitule: 'Plan des gaines',
       partie: ELEC,
-      fabriquer: (n) => gainesPage(ctx, n, rangs),
+      fabriquer: (n) => gainesPage(ctx, n, rangs, opts.tableauA),
       // `gainesPage` dessine sur `planPage`, cheminement compris.
-      depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs] },
+      depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs, opts.tableauA] },
     });
     if (tirageAPart(rangs.length)) {
       electricite.push({
@@ -10222,6 +10251,7 @@ function planifierLeDossier(
     feuilles = [];
     images = [];
     ctxNiveaux = [];
+    const auTableau = niveaux.find((nv) => (nv.scan.fixtures ?? []).some((f) => f.kind === 'tableau'));
     niveaux.forEach((nv, k) => {
       // Ce qui est au logement (son nom, à qui il est) ; ce qui est au niveau.
       const sien: ScanForPdf = {
@@ -10243,7 +10273,11 @@ function planifierLeDossier(
           ...opts,
           niveaux: undefined,
           existant: nv.courant ? opts.existant : undefined,
-          schemas: nv.courant ? opts.schemas : null,
+          // Les gaines d'un étage se repèrent aux circuits de la maison ; son
+          // schéma ne s'imprime qu'une fois, au niveau courant.
+          schemas: nv.courant || opts.schemas?.maison ? opts.schemas : null,
+          schemaAilleurs: !nv.courant,
+          tableauA: auTableau && auTableau !== nv ? auTableau.nom : undefined,
           ceiling: nv.courant ? opts.ceiling : nv.ceiling,
         },
         `N${k}`,
