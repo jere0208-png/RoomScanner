@@ -191,6 +191,8 @@ const PERIODE_CARTE = 100;
  * déjà là.
  */
 export const SECOURS_PREMIERE_IMAGE = 2500;
+/** Le binaire d'aujourd'hui annonce toujours la sienne : on ne découvre plus un ciel vide. */
+const SECOURS_DU_SECOURS = 8000;
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
 /** En deçà, l'attente ne se dit pas : un mot qui clignote inquiète plus qu'un voile bref. */
@@ -899,7 +901,7 @@ export function Exploration({
       voileEntree.setValue(1);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), SECOURS_PREMIERE_IMAGE);
+    const h = setTimeout(() => setPremiereImage(true), RoomScanVisitePorte ? SECOURS_DU_SECOURS : SECOURS_PREMIERE_IMAGE);
     return () => clearTimeout(h);
   }, [vueNativeMontee, voileEntree]);
   useEffect(() => {

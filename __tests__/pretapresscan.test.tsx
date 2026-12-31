@@ -24,6 +24,7 @@ import React from 'react';
 import { AppState } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { poserCameraDeVisite } from 'react-native-room-scan';
+import { Echauffement, REPOS_AVANT_ECHAUFFEMENT, refroidir } from '../src/components/Echauffement';
 import { Exploration } from '../src/components/Exploration';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { appartementExemple } from '../src/data/exemple';
@@ -141,11 +142,57 @@ describe('l’écran du plan', () => {
   });
 });
 
+describe('la carte graphique apprend nos matières', () => {
+  const temoins = (t: Arbre) => tous(t, 'RoomScanVisite').filter((n) => String(n.props.cle).startsWith('temoin'));
+  const aLAccueil = (etat: object) =>
+    act(() => {
+      useScanStore.getState().reset();
+      useScanStore.setState({ screen: 'home', processing: false, scanning: false, ...etat } as never);
+    });
+  beforeEach(refroidir);
+
+  it('à l’accueil, au repos : la maquette, puis la visite, puis plus rien, une fois par lancement', async () => {
+    aLAccueil({});
+    const t = monter(<Echauffement />);
+    await passer(REPOS_AVANT_ECHAUFFEMENT - 100);
+    expect(temoins(t)).toHaveLength(0);
+    await passer(4000);
+    expect(temoins(t)[0].props.orbite.every(Number.isFinite)).toBe(true);
+    act(() => temoins(t)[0].props.onPremiereImage());
+    expect(temoins(t)[0].props.baies.length).toBeGreaterThan(1);
+    act(() => temoins(t)[0].props.onPremiereImage());
+    expect(temoins(t)).toHaveLength(0);
+    act(() => t.unmount());
+    const t2 = monter(<Echauffement />);
+    await passer(8000);
+    expect(temoins(t2)).toHaveLength(0);
+  });
+
+  it('pendant l’assemblage, tout de suite ; pendant le scan et sur un plan, jamais', async () => {
+    aLAccueil({ screen: 'scan', scanning: true });
+    const t = monter(<Echauffement />);
+    await passer(5000);
+    expect(temoins(t)).toHaveLength(0);
+    act(() => useScanStore.setState({ processing: true }));
+    await passer(1000);
+    expect(temoins(t)).toHaveLength(1);
+    act(() => useScanStore.setState({ processing: false, scanning: false, screen: 'result' }));
+    expect(temoins(t)).toHaveLength(0);
+  });
+});
+
 describe('le calcul d’avance', () => {
+  /** Chaque étape dure dix millisecondes. */
+  let avance = 0;
+  beforeEach(() => {
+    const horloge = Date.now;
+    avance = 0;
+    jest.spyOn(Date, 'now').mockImplementation(() => horloge() + avance);
+  });
   function* compter(jusqua: number, pas: { n: number }): ParEtapes<number> {
     for (let i = 0; i < jusqua; i++) {
       pas.n++;
-      jest.setSystemTime(Date.now() + 10);
+      avance += 10;
       yield;
     }
     return jusqua;

@@ -3161,7 +3161,7 @@ export function Iso3DView({
             géométrie, elle — trois cents formes recalculées à chaque image
             —, passe au canevas natif : une seule vue, un seul dessin.
           */}
-          {natif && maquette && RoomScanVisite ? (
+          {vueNativeMontee && maquette && RoomScanVisite ? (
             <RoomScanVisite
               testID="maquette-native"
               style={{ width: layout.w, height: layout.h }}
@@ -3185,7 +3185,7 @@ export function Iso3DView({
               {...({ onPremiereImage: surPremiereImage } as object)}
             />
           ) : (
-            !!RoomScanCanvas && (
+            !natif && !!RoomScanCanvas && (
               <RoomScanCanvas
                 style={{ width: layout.w, height: layout.h }}
                 formes={rendered.canevas.formes}

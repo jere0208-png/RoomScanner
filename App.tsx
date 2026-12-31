@@ -24,6 +24,7 @@ import { chargerDocuments } from './src/ui/photos';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { useNotifications } from './src/store/notifications';
 import { PremierLancement } from './src/components/PremierLancement';
+import { Echauffement } from './src/components/Echauffement';
 import { Scene } from './src/components/Scene';
 import { usePremieresFois } from './src/store/premieresFois';
 import { useUsage } from './src/store/usage';
@@ -405,6 +406,7 @@ function Application() {
         l'accueil et le plan se FONDENT ; la caméra et le scan restent à
         l'image même — on ne fait pas attendre un capteur.
       */}
+      <Echauffement />
       {screen === 'home' && (
         <Scene entree="fondu">
           <HomeScreen />
