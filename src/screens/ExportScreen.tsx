@@ -1094,7 +1094,7 @@ const styles = getStyles(c);
           <Carte
             icone={EXPORT_ICONS.metre}
             titre="Métré"
-            dit="Toutes les mesures en tableau, pour demander un devis."
+            dit="Toutes les mesures en tableau, pour vos artisans."
             pages={pagesDe(includeMetre, combien(sommaire, 'metre', 'menuiseries'), combien(avecTout, 'metre', 'menuiseries'))}
             actif={includeMetre}
             label="Métré"
