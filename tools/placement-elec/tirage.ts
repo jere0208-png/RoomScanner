@@ -102,11 +102,14 @@ export function defauts(plan: PlanDuBanc, r: Installation): string[] {
     const demi = FIXTURES[f.kind].w / 2;
     if (f.along - demi < 0 || f.along + demi > L) out.push(`${dit(f)} : sort du mur`);
     if (constatsDePose([w], plan.openings, [], [f]).length > 0) out.push(`${dit(f)} : dans une baie`);
-    if (socketsOf(f.kind) > 0 && ['cuisson', 'evier'].includes(socleFaceAuPlan(f.along, f.height, plans.get(f.wallId)?.plans ?? []) ?? '')) out.push(`${dit(f)} : au-dessus des feux ou de l'évier`);
+    // Celle de la hotte est la seule que la norme admette au-dessus des feux, à 1,80 m au moins.
+    if (socketsOf(f.kind) > 0 && !(f.usage === 'H' && f.height >= 1.8) && ['cuisson', 'evier'].includes(socleFaceAuPlan(f.along, f.height, plans.get(f.wallId)?.plans ?? []) ?? '')) out.push(`${dit(f)} : au-dessus des feux ou de l'évier`);
     for (const g of r.fixtures) {
       if (g.id === f.id || g.wallId !== f.wallId || g.side !== f.side || (g.group && g.group === f.group)) continue;
       if (Math.abs(g.height - f.height) < 0.08 && Math.abs(g.along - f.along) < demi + FIXTURES[g.kind].w / 2 - 0.001) out.push(`${dit(f)} : sur ${dit(g)}`);
     }
+    // Une prise d'appareil ne va jamais en crédence : personne n'y branche son réfrigérateur.
+    if (f.usage && /^(FRI|CG|LV|FO|PL)$/.test(f.usage) && socleFaceAuPlan(f.along, f.height, plans.get(f.wallId)?.plans ?? []) === 'plan') out.push(`${dit(f)} : prise d'appareil en crédence`);
     // Derrière ce qui ne se déplace pas : une colonne, un réfrigérateur, une armoire.
     if (!f.usage && f.kind !== 'tableau') {
       const m = lireLeMur(w, interieur);

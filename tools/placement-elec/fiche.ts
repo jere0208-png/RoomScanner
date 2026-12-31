@@ -11,7 +11,7 @@ import type { PlanDuBanc } from './logements';
 import { COULEUR, coins, esc, estOuvert, f, repere } from './petits';
 
 const W = 1000;
-const SIGLES: Record<string, string> = { LV: 'Lave-vaisselle', LL: 'Lave-linge', SL: 'Sèche-linge', FO: 'Four', PL: 'Plaque', FRI: 'Frigo', SS: 'Sèche-serv.' };
+const SIGLES: Record<string, string> = { LV: 'Lave-vaisselle', LL: 'Lave-linge', SL: 'Sèche-linge', FO: 'Four', PL: 'Plaque', FRI: 'Frigo', CG: 'Congélateur', H: 'Hotte', MI: 'Micro-ondes', CU: 'Chauffe-eau', SS: 'Sèche-serv.' };
 const MOTS: Record<string, string> = { prise: 'Simple', prise2: 'Double', prise3: 'Triple', prise4: 'Quadruple', rj45: 'RJ45', rj2: '2 RJ45', rjPrise: 'RJ45+1', rjPrise2: 'RJ45+2', tv: 'TV', tvPrise: 'TV+1', inter: 'Inter', va: 'Va-et-vient', volet: 'Volet', prise20: '20 A', prise32: '32 A', tableau: 'Tableau' };
 /** Deux doubles sous une même plaque se lisent « Quadruple ». */
 const lire = (l: Fixture[]): Fixture[] =>
@@ -113,7 +113,7 @@ export function fiche(titre: string, plan: PlanDuBanc, r: Installation, roomId: 
     if (poses.length === 0) continue;
     const R = repere(w, side);
     const k = Math.min(230, (W - 60) / R.L);
-    const haut = 1.75;
+    const haut = 2.2;
     const sol = w.yCenter - w.height / 2;
     const g0 = (W - R.L * k) / 2;
     const xm = (t: number) => g0 + (side > 0 ? t : R.L - t) * k;
@@ -138,10 +138,10 @@ export function fiche(titre: string, plan: PlanDuBanc, r: Installation, roomId: 
     const dits: { x: number; y: number; l: number }[] = [];
     for (const g of poses) {
       const p = postsOf(g.kind);
-      const l = g.kind === 'tableau' ? FIXTURES.tableau.w : p.length * 0.11;
-      const hh = g.kind === 'tableau' ? 0.4 : 0.12;
+      const l = g.kind === 'tableau' ? FIXTURES.tableau.w : p.length * 0.071 + 0.012;
+      const hh = g.kind === 'tableau' ? 0.4 : 0.09;
       v.push(boite(g.along - l / 2, g.along + l / 2, g.height - hh / 2, g.height + hh / 2, `rx="3" fill="${r.neuves.has(g.id) ? '#fff' : '#FFE8CC'}" stroke="${coul(g)}" stroke-width="3"`));
-      if (socketsOf(g.kind) > 0 || g.kind === 'prise20' || g.kind === 'prise32') p.forEach((q, i) => v.push(`<circle cx="${f(xm(g.along) + (i - (p.length - 1) / 2) * 0.11 * k)}" cy="${f(ym(g.height))}" r="${f(0.034 * k)}" fill="${q === 'prise' ? 'none' : COULEUR[q] ?? 'none'}" stroke="${COULEUR[q] ?? '#333'}" stroke-width="2.5"/>`));
+      if (socketsOf(g.kind) > 0 || g.kind === 'prise20' || g.kind === 'prise32') p.forEach((q, i) => v.push(`<circle cx="${f(xm(g.along) + (i - (p.length - 1) / 2) * 0.071 * k)}" cy="${f(ym(g.height))}" r="${f(0.026 * k)}" fill="${q === 'prise' ? 'none' : COULEUR[q] ?? 'none'}" stroke="${COULEUR[q] ?? '#333'}" stroke-width="2.5"/>`));
       const t = mot(g);
       const place = { x: xm(g.along), y: ym(g.height) - (hh / 2) * k - 8, l: t.length * 10.5 };
       while (dits.some((q) => Math.abs(q.x - place.x) < (q.l + place.l) / 2 && Math.abs(q.y - place.y) < 20)) place.y -= 21;

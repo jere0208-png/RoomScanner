@@ -21,6 +21,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
+import { emporterLesPrises } from '../geometry/auto';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -5059,8 +5060,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     sait pas qu'on l'essaie — c'est tout l'intérêt.
   */
   const get = (): ScanState => essaiABlanc?.etat ?? getVrai();
+  /** Les prises des appareils que le doigt tient loin de tout mur (`emporterLesPrises`). */
+  const prisesEnRoute = new Map<string, Fixture>();
   const set = ((partiel: Parameters<typeof setVrai>[0], ecraser?: boolean) => {
     const essai = essaiABlanc;
+    /*
+      UN APPAREIL DÉPLACÉ EMMÈNE SA PRISE — ici, à la porte de tous les gestes
+      qui bougent un meuble (doigt, flèche, rotation, rangement), et dans la même
+      écriture : un seul « Annuler » ramène les deux.
+    */
+    if (typeof partiel !== 'function' && partiel.objects && !partiel.fixtures && !partiel.walls) {
+      const st = get();
+      if (partiel.objects !== st.objects && st.fixtures.length > 0) {
+        const fixtures = emporterLesPrises(st, st.objects, partiel.objects, prisesEnRoute);
+        if (fixtures) partiel = { ...partiel, fixtures };
+      }
+    }
     if (essai) {
       const p = typeof partiel === 'function' ? partiel(essai.etat) : partiel;
       essai.etat = { ...essai.etat, ...p };
