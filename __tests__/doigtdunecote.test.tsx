@@ -42,7 +42,7 @@ it('autour de chaque cote, douze points de plus choisissent encore son mur', () 
   for (const n of autour) {
     const id = cle(n).slice(12);
     const large = n.findByType(Rect).props;
-    const juste = cibles(`doigt-cote-${id}`)[0].findByType(Rect).props;
+    const juste = cibles('doigt-cote-').find((n) => cle(n) === `doigt-cote-${id}`)!.findByType(Rect).props;
     // À l'ouverture, l'encre vaut 1 : une unité de la feuille est un point d'écran.
     expect([large.width - juste.width, large.height - juste.height]).toEqual([expect.closeTo(24), expect.closeTo(24)]);
     act(() => n.props.onPress());
@@ -64,7 +64,7 @@ it('le mur choisi n’en a pas : toucher à côté de lui le lâche', () => {
   const id = useScanStore.getState().walls[0].id;
   monter({ selectedWallId: id });
   expect(cibles('autour-cote-').length).toBeGreaterThan(0);
-  expect(cibles(`autour-cote-${id}`)).toHaveLength(0);
+  expect(cibles('autour-cote-').filter((n) => cle(n) === `autour-cote-${id}`)).toHaveLength(0);
 });
 
 it('en lecture, une cote se lit et ne se touche pas', () => {
