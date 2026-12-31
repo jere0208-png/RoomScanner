@@ -98,7 +98,7 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
     { W: m.w, D: m.d, H: m.h },
     { modele: m.key, teinte: m.teinte, attributs: [], hasard: graineDe(m.key) },
   );
-  return rendreLeModele(modele, largeur, hauteur, marge, sur);
+  return rendreLeModele(modele, largeur, hauteur, marge, sur, { lacet: LACET, tangage: TANGAGE, sombre: m.sombre });
 }
 
 /** Tout modèle, sous l'angle voulu : un luminaire se regarde d'en dessous (voir `vignetteLuminaire`). */
@@ -108,7 +108,7 @@ export function rendreLeModele(
   hauteur: number,
   marge = 6,
   sur = 2,
-  vue: { lacet: number; tangage: number; /** D'où vient le jour. */ lumiere?: number[]; /** Ce qui brille garde ses nuances, sommet par sommet. */ nuances?: boolean } = { lacet: LACET, tangage: TANGAGE },
+  vue: { lacet: number; tangage: number; /** D'où vient le jour. */ lumiere?: number[]; /** Ce qui brille garde ses nuances, sommet par sommet. */ nuances?: boolean; /** Sur une case sombre. */ sombre?: boolean } = { lacet: LACET, tangage: TANGAGE },
 ): ImageRGBA {
   const cy = Math.cos(vue.lacet);
   const sy = Math.sin(vue.lacet);
@@ -127,7 +127,7 @@ export function rendreLeModele(
   let u1 = -Infinity;
   for (const g of modele.groupes) {
     if (g.i.length === 0) continue;
-    const [cr, cg, cb] = m.sombre ? surCaseSombre(rgb(g.couleur)) : rgb(g.couleur);
+    const [cr, cg, cb] = vue.sombre ? surCaseSombre(rgb(g.couleur)) : rgb(g.couleur);
     const propre = g.mat === 'lumiere';
     const verre = g.mat === 'verre' || g.mat === 'vitrage';
     const sommets: Sommet[] = [];

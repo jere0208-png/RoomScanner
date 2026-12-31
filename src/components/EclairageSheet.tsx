@@ -55,7 +55,7 @@ export function EclairageSheet({
 }) {
   const c = useTheme();
   const s = getStyles(c);
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   // La feuille se vide pendant qu'elle descend : on garde la dernière pièce.
   const derniere = useRef(roomId);
   if (roomId) derniere.current = roomId;
@@ -118,8 +118,10 @@ export function EclairageSheet({
 
   const room = plan.rooms.find((r) => r.id === id);
   const large = Math.min(width, 620) - 2 * BORD;
-  const carte = (large - ECART) / 2;
-  const hautDeLaVue = Math.round(Math.min(290, height * 0.31));
+  /** Grand texte : une carte par rang, et sa raison dedans ; le pied laisse sa place au choix. */
+  const gros = fontScale > 1.3;
+  const carte = gros ? large : (large - ECART) / 2;
+  const hautDeLaVue = Math.round(Math.min(290, height * (gros ? 0.24 : 0.31)));
   const choisir = (cle: string) => {
     if (cle === prise?.id) return;
     haptic('leger');
@@ -145,14 +147,9 @@ export function EclairageSheet({
           accessibilityState={{ selected: cette }}
           onPress={() => choisir(p.id)}>
           <PlanEclaire piece={piece!} points={surLaCarte(p)} largeur={carte - 4} hauteur={DESSIN} />
-          {i === 0 && !compte ? (
-            <View style={s.conseil} pointerEvents="none">
-              <Text style={s.conseilMot} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                Conseillé
-              </Text>
-            </View>
-          ) : null}
+          {i === 0 && !compte ? <Text style={s.conseil}>Conseillé</Text> : null}
           <Text style={[s.nom, cette && s.nomPris, compte && s.nomCompte]}>{nom}</Text>
+          {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{p.raison}</Text> : null}
         </Presse>
         {compte ? (
           <View style={s.compteur}>
@@ -250,7 +247,7 @@ export function EclairageSheet({
 
           <View style={s.filet} />
           <View style={s.pied}>
-            <Text style={s.raison}>{prise.raison}</Text>
+            {gros ? null : <Text style={s.raison}>{prise.raison}</Text>}
             <Bouton
               label={motDuBouton}
               onPress={poser}
@@ -278,7 +275,9 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surfaceVoile,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.lineStrong,
     },
     basculeMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
@@ -299,8 +298,7 @@ const getStyles = themedStyles((c: Palette) =>
     cocheSigne: { color: '#FFFFFF', fontSize: 15, lineHeight: 18, fontWeight: '800' },
     carte: { borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c), paddingBottom: 10, overflow: 'hidden' },
     cartePrise: { borderColor: c.blue },
-    conseil: { position: 'absolute', top: 6, left: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: c.blue },
-    conseilMot: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+    conseil: { color: c.blue, fontSize: 13, lineHeight: 17, fontWeight: '800', paddingHorizontal: 10 },
     nom: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '600', paddingHorizontal: 10, marginTop: 2 },
     nomPris: { fontWeight: '800' },
     nomCompte: { minHeight: 18 },
@@ -308,6 +306,7 @@ const getStyles = themedStyles((c: Palette) =>
     signe: { color: c.ink, fontSize: 20, lineHeight: 22, fontWeight: '600' },
     filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
     pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
+    raisonDeCarte: { paddingHorizontal: 10, marginTop: 4 },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );

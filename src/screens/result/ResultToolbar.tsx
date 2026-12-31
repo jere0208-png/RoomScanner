@@ -15,6 +15,7 @@ import { Animated, View } from 'react-native';
 import { BarreDuPlan, PanneauAfficher } from '../../components/BarreDuPlan';
 import { ToolPill, TuileCalque } from '../../components/ToolPill';
 import { CeilingIcon } from '../../components/CeilingIcon';
+import { SigneDesIdees } from '../../components/PlanEclaire';
 import { VignetteProduit } from '../../components/VignetteProduit';
 import { photoDe } from '../../ui/produits';
 
@@ -351,7 +352,7 @@ export function Toolbar2D({
           ? [
               {
                 label: 'Idées d’éclairage',
-                node: <CeilingIcon kind="spots" />,
+                node: <SigneDesIdees />,
                 onPress: onEclairer,
               },
             ]
