@@ -229,7 +229,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, poserSousLeRetour, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -5119,26 +5119,28 @@ export function ResultScreen() {
     }
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
-    useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
+    const poser = () => useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
     const total = lesFixtures.length + leCeiling.length;
-    if (total === 0) {
-      // Un étage qui vient d'être relevé n'a pas encore de point à relier.
-      if (o?.arrivee) return;
-      // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
-      alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
-      return;
-    }
     /*
       À la fin d'un scan, un mot suffit ; ce qui manque encore se lit sur la
       pastille du contrôle. « Annuler » est DANS le message : le plan s'ouvre
       en lecture, où les flèches de retour ne sont pas à l'écran.
     */
     if (o?.arrivee) {
-      astuce(`${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}. Tout se déplace.`, {
+      const mot = total > 0 ? `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.` : '';
+      // Un relevé refait garde son retour : son message dit aussi la pose.
+      if (poserSousLeRetour(poser, mot) || !mot) return;
+      astuce(`${mot} Tout se déplace.`, {
         icone: 'elec',
         famille: 'historique',
         action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
       });
+      return;
+    }
+    poser();
+    if (total === 0) {
+      // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
+      alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
       return;
     }
     // « Poser PC 110 » × 4 se dit une fois, avec son compte.

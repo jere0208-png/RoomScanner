@@ -62,6 +62,9 @@ let refaireLeScan: () => Promise<void> = lancerUnScan;
 let enRefait: { fin: FinDuScan; jeton: number; astuces: DonneesAstuce[]; photo?: PhotoDuPlan } | null = null;
 /** « Continuer » vient d'être touché : le logement d'avant peut encore revenir (voir `proposerDAnnuler`). */
 let annulable: ReleveDAvant | null = null;
+/** Le message qui le propose, et le temps où un geste le retire pour le remettre (voir `poserSousLeRetour`). */
+const FAMILLE_DU_REFAIT = 'refait';
+let retourTenu = false;
 // Celui qu'on refait, et celui qui attend qu'on choisisse. Les autres sont à l'historique du plan.
 tenirDesPassages(() => {
   const enAttente = [annulable, enRefait?.fin.avant, useFinDuScan.getState().fin?.avant];
@@ -347,7 +350,7 @@ function accepterCeReleve(): boolean {
  * revient de la corbeille, et l'iPhone tient ses passages le temps du message.
  */
 function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): void {
-  const famille = 'refait';
+  const famille = FAMILLE_DU_REFAIT;
   const plan = useScanStore.getState().currentSaveId;
   astuce(mots, {
     icone: 'undo',
@@ -359,6 +362,8 @@ function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): vo
         if (st.currentSaveId !== plan) return;
         if (fin.genre !== 'neuf') {
           st.undo();
+          // L'installation posée à l'arrivée est au-dessus du relevé : elle part la première.
+          if (cleDuDernierRetour() === 'normesAuto') st.undo();
           direLeRetour('annule', cleDuDernierRetour());
           // Le plan enregistré portait déjà le nouveau relevé.
           if (!useUsage.getState().modeElec) st.enregistrerAuto();
@@ -367,6 +372,8 @@ function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): vo
         reprendreDeCote(avant.jeton);
         if (avant.fin.plan) st.restaurerDeLaCorbeille(avant.fin.plan);
         st.remettreLePlan(avant.photo);
+        // Lui non plus n'avait pas reçu l'installation : « Annuler » ne pose rien.
+        st.oublierArrivage();
         // Le nouveau attend à son tour à la corbeille : rien ne se perd.
         if (plan) st.mettreALaCorbeille(plan);
       },
@@ -374,11 +381,32 @@ function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): vo
   });
   if (fin.genre !== 'neuf') return;
   const cesser = useAstuce.subscribe((e) => {
-    if ([e.courante, ...e.file].some((x) => x?.famille === famille)) return;
+    if (retourTenu || [e.courante, ...e.file].some((x) => x?.famille === famille)) return;
     cesser();
     annulable = null;
     trierDeCote();
   });
+}
+
+/**
+ * L'INSTALLATION SE POSE JUSTE APRÈS « CONTINUER », ET LE RETOUR RESTE — en mode
+ * Électricité, la pose est un geste, et un geste retire les « Annuler » d'avant
+ * lui : « Plan d'avant à la corbeille · Annuler » disparaissait avant d'être vu,
+ * et l'iPhone oubliait les passages du plan d'avant. Un seul message dit donc
+ * les deux, et son « Annuler » rend le plan d'avant, pose comprise ; pour ne
+ * retirer que la pose, il y a la flèche. Rend faux s'il n'y avait pas de retour.
+ */
+export function poserSousLeRetour(poser: () => void, mot: string): boolean {
+  const { courante, file } = useAstuce.getState();
+  const retour = [courante, ...file].find((x) => x?.famille === FAMILLE_DU_REFAIT);
+  retourTenu = !!retour;
+  try {
+    poser();
+    if (retour) useAstuce.getState().poser({ ...retour, texte: [retour.texte, mot].filter(Boolean).join(' ') });
+  } finally {
+    retourTenu = false;
+  }
+  return !!retour;
 }
 
 /** « GARDER LE PLAN D'AVANT » — il revient entier, passages de l'iPhone compris ; l'essai moins bon s'en va. */
