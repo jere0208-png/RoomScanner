@@ -1,0 +1,144 @@
+/**
+ * LES LAMPES SUR LE PLAN D'UN PARTICULIER — une petite lampe claire, à sa place
+ * et à sa taille. Ni symbole d'électricien, ni pointillé, ni numéro : ce qu'on
+ * voit au plafond en levant la tête (voir `geometry/lampes`).
+ *
+ * L'électricien, lui, garde ses symboles (`CeilingLayer`, `FixtureLayer`).
+ */
+import React, { useMemo, useRef } from 'react';
+import { PanResponder, View, type GestureResponderEvent } from 'react-native';
+import { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
+import type { Fixture } from '../geometry/electrical';
+import type { DessinDeLampe } from '../geometry/lampes';
+import type { WallSeg } from '../geometry/floorplan';
+import { useScanStore } from '../store/scanStore';
+import type { Palette } from '../theme';
+import type { CadrageEcran } from '../ui/feuilleDuPlan';
+import { creerSeuil, estUnTap } from '../ui/geste';
+import { haptic, releaseHaptic } from '../ui/haptic';
+import { RondAViser, TraceAViser } from './SurLaFeuille';
+
+/** La lampe : blanche, éblouie, cernée de chaud — la même que dans la page des idées. */
+export const LAMPE = '#FFF8E7';
+export const CERNE = '#F5A300';
+const LUEUR = '#FFC24B';
+/** En points d'écran : jamais plus petite que ça, même tout le logement à l'écran. */
+const RAYON_MINI = 2.6;
+const MARGE_DU_DOIGT = 8;
+const DOIGT_MINI = 14;
+
+/** Le rayon d'une lampe ronde à l'écran ; la cible du doigt et la poignée en partent. */
+export const rayonALEcran = (d: DessinDeLampe, echelle: number): number =>
+  d.forme === 'rond' ? Math.max(RAYON_MINI, d.r * echelle) : d.forme === 'barre' ? Math.max(RAYON_MINI + 2, (d.long * echelle) / 2) : RAYON_MINI;
+
+export const LampesLayer = React.memo(function LampesLayer({
+  dessins,
+  mapping,
+  choisies,
+  onChoisir,
+  c,
+}: {
+  dessins: readonly DessinDeLampe[];
+  mapping: Pick<CadrageEcran, 'scale' | 'toPx'>;
+  /** La lampe tenue en main, ou toute sa ligne. */
+  choisies?: ReadonlySet<string>;
+  onChoisir?: (id: string, e?: GestureResponderEvent) => void;
+  c: Palette;
+}) {
+  const trait = Math.min(1.6, Math.max(0.7, mapping.scale * 0.022));
+  return (
+    <>
+      {dessins.map((d) => {
+        const prise = choisies?.has(d.id);
+        const toucher = onChoisir ? (e: GestureResponderEvent) => onChoisir(d.id, e) : undefined;
+        if (d.forme === 'trait') {
+          const pts = (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx);
+          const points = pts.map((p) => `${p.x},${p.y}`).join(' ');
+          return (
+            <G key={d.id} testID={`lampe-${d.id}`}>
+              {prise && <Polyline points={points} fill="none" stroke={c.blue} strokeWidth={trait * 6} strokeOpacity={0.35} strokeLinejoin="round" />}
+              <Polyline points={points} fill="none" stroke={LUEUR} strokeOpacity={0.28} strokeWidth={trait * 5} strokeLinejoin="round" />
+              <Polyline points={points} fill="none" stroke={CERNE} strokeWidth={trait * 2.6} strokeLinejoin="round" />
+              <Polyline points={points} fill="none" stroke={LAMPE} strokeWidth={trait * 1.4} strokeLinejoin="round" />
+              {toucher && <TraceAViser d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')} large={18} onPress={toucher} />}
+            </G>
+          );
+        }
+        const q = mapping.toPx(d.at);
+        const r = rayonALEcran(d, mapping.scale);
+        if (d.forme === 'barre') {
+          const l = Math.max(3.2, d.large * mapping.scale);
+          // La barre se projette par ses deux bouts : le plan peut être tourné.
+          const u = mapping.toPx({ x: d.at.x + Math.cos(d.angle), z: d.at.z + Math.sin(d.angle) });
+          const tour = (Math.atan2(u.y - q.y, u.x - q.x) * 180) / Math.PI;
+          const barre = (e: number) => ({ x: -r - e, y: -l / 2 - e, width: 2 * (r + e), height: l + 2 * e, rx: l / 2 + e });
+          return (
+            <G key={d.id} testID={`lampe-${d.id}`} transform={`translate(${q.x} ${q.y}) rotate(${tour})`}>
+              <Rect {...barre(trait * 2.4)} fill={LUEUR} fillOpacity={0.28} />
+              {prise && <Rect {...barre(trait * 3)} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
+              <Rect {...barre(0)} fill={LAMPE} stroke={CERNE} strokeWidth={trait} />
+              {toucher && <RondAViser cx={0} cy={0} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} onPress={toucher} />}
+            </G>
+          );
+        }
+        return (
+          <G key={d.id} testID={`lampe-${d.id}`}>
+            <Circle cx={q.x} cy={q.y} r={r + trait * 2.4} fill={LUEUR} fillOpacity={0.28} />
+            {prise && <Circle cx={q.x} cy={q.y} r={r + trait * 3} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
+            <Circle cx={q.x} cy={q.y} r={r} fill={LAMPE} stroke={CERNE} strokeWidth={trait} />
+            {toucher && <RondAViser cx={q.x} cy={q.y} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} onPress={toucher} />}
+          </G>
+        );
+      })}
+    </>
+  );
+});
+
+/** La lampe à côté de son nom, dans la liste de ce qu'il y a sous le doigt. */
+export const SigneDeLampe = () => <Path d="M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z" fill={CERNE} />;
+
+/** UNE APPLIQUE GLISSE LE LONG DE SON MUR, à la hauteur où elle est. */
+export function PoigneeDApplique({ f, wall, center, rayon, mapping }: {
+  f: Fixture;
+  wall: WallSeg;
+  center: { x: number; y: number };
+  rayon: number;
+  mapping: Pick<CadrageEcran, 'deltaToMeters'>;
+}) {
+  const vif = useRef({ f, wall, mapping });
+  vif.current = { f, wall, mapping };
+  const depart = useRef(0);
+  const seuil = useRef(creerSeuil()).current;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
+        onPanResponderGrant: () => {
+          seuil.reprendre();
+          depart.current = vif.current.f.along;
+          haptic('accroche');
+        },
+        onPanResponderMove: (_e, g) => {
+          if (!seuil.franchi(g.dx, g.dy)) return;
+          const { f: a, wall: w, mapping: m } = vif.current;
+          const d = m.deltaToMeters(g.dx, g.dy);
+          const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
+          const pas = (d.x * (w.b.x - w.a.x) + d.z * (w.b.z - w.a.z)) / L;
+          useScanStore.getState().moveFixture(a.id, depart.current + pas, a.height);
+        },
+        onPanResponderRelease: () => releaseHaptic('accroche'),
+        onPanResponderTerminate: () => releaseHaptic('accroche'),
+      }),
+    [seuil],
+  );
+  return (
+    <View
+      testID="poignee-applique"
+      style={{ position: 'absolute', left: center.x - rayon - 10, top: center.y - rayon - 10, width: (rayon + 10) * 2, height: (rayon + 10) * 2 }}
+      {...pan.panHandlers}
+    />
+  );
+}

@@ -46,6 +46,7 @@ import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { estGardeCorps, filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
 import { buildScene, type ScenePalette } from '../geometry/scene3d';
 import { baiesDuJour } from '../geometry/jourvisite';
@@ -466,7 +467,7 @@ export function Exploration({
   const toutesLesPieces = useScanStore((s) => s.rooms);
   const tousLesMeubles = useScanStore((s) => s.objects);
   const niveauCourant = useScanStore((s) => s.niveauCourant);
-  // L'appareillage ne se voit qu'en mode Électricité — comme partout.
+  // L'appareillage ne se voit qu'en mode Électricité ; les lampes, toujours (voir `geometry/lampes`).
   const modeElec = useModeElec();
   const toutLAppareillage = useScanStore((s) => s.fixtures);
   /* Le tableau relevé, tel quel, au mur de la visite. */
@@ -491,10 +492,10 @@ export function Exploration({
           walls: tousLesMurs,
           openings: toutesLesOuvertures,
           rooms: toutesLesPieces,
-          fixtures: modeElec ? toutLAppareillage : [],
+          fixtures: modeElec ? toutLAppareillage : lesAppliques(toutLAppareillage),
           photos: [],
           objects: tousLesMeubles,
-          ceiling: modeElec ? toutLePlafond : [],
+          ceiling: modeElec ? toutLePlafond : lesLampes(toutLePlafond),
         },
         niveauCourant,
       ),

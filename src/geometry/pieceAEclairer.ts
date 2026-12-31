@@ -16,6 +16,7 @@ import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse }
 import { battantsDesPortes } from './passage';
 import { luminaireDe, modeleDe, type PointDeLumiere, type StyleDeLuminaire } from './luminaires';
 import { contexteDuPoint } from './lumieres';
+import { PREFIXE } from './origineDesLampes';
 import { proposerEclairage, type PieceAEclairer, type PointPropose, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
 
@@ -31,7 +32,7 @@ export interface PlanAEclairer {
 }
 
 /** Ce que cette page a posé porte ce préfixe : une autre proposition le remplace. */
-export const PREFIXE = 'ecl-';
+export { PREFIXE };
 
 /** En dessous, une jambette : le plafond en part, et il monte. */
 const JAMBETTE = 1.9;

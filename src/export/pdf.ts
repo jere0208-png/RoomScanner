@@ -129,6 +129,7 @@ import {
   linkCurve,
   type CeilingFixture,
 } from '../geometry/ceiling';
+import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, type DessinDeLampe } from '../geometry/lampes';
 import { nomAbrege, planFrameAngle } from '../geometry/floorplan';
 import { assignOpenings } from '../geometry/scene3d';
 import {
@@ -354,6 +355,60 @@ function ecrireNomDePiece(
   }
   ecrire(lignes[0], y + 4.5, corps);
   ecrire(lignes[1], y - 4, corps);
+}
+
+/** Ce qui éclaire, pour qui n'est pas électricien. */
+export interface LampesDuDossier {
+  plafond: CeilingFixture[];
+  appliques: Fixture[];
+}
+/** Le plus petit rayon d'une lampe imprimée (pt). */
+const LAMPE_MINI = 2.4;
+
+function dessinsDesLampes(
+  ctx: SheetContext,
+  murs: ReadonlyMap<string, WallSeg>,
+  quads: ReturnType<typeof wallQuads>,
+): DessinDeLampe[] {
+  if (!ctx.lampes) return [];
+  const rooms = (ctx.rooms ?? []).map((r) => ({ id: r.id, name: ctx.roomNames[r.id] }));
+  return [
+    ...ctx.lampes.plafond.map((cl) => dessinDuPlafond(cl, rooms, ctx.walls, ctx.objects)),
+    ...ctx.lampes.appliques.flatMap((f) => (murs.has(f.wallId) ? [dessinDeLApplique(f, murs.get(f.wallId)!, quads.get(f.wallId))] : [])),
+  ];
+}
+
+/** La lampe claire de l'écran (voir `LampesLayer`), en points de page. */
+function dessinerUneLampe(d: Draw, l: DessinDeLampe, px: (p: { x: number; z: number }) => Pt): void {
+  const [clair, cerne] = ['#FFF8E7', '#F5A300'];
+  if (l.forme === 'trait') {
+    const pts = (l.ferme ? [...l.pts, l.pts[0]] : l.pts).map(px);
+    d.path(pts, 2.2, cerne);
+    d.path(pts, 1.1, clair);
+    return;
+  }
+  const q = px(l.at);
+  const aLEchelle = (m: number) => {
+    const b = px({ x: l.at.x + m, z: l.at.z });
+    return Math.hypot(b.x - q.x, b.y - q.y);
+  };
+  if (l.forme === 'rond') {
+    const r = Math.max(LAMPE_MINI, aLEchelle(l.r));
+    d.circle(q.x, q.y, r, cerne);
+    d.circle(q.x, q.y, r - 0.8, clair);
+    return;
+  }
+  const u = px({ x: l.at.x + Math.cos(l.angle), z: l.at.z + Math.sin(l.angle) });
+  const L = Math.hypot(u.x - q.x, u.y - q.y) || 1;
+  const [ux, uy] = [(u.x - q.x) / L, (u.y - q.y) / L];
+  const [a, b] = [Math.max(LAMPE_MINI + 1.5, aLEchelle(l.long / 2)), Math.max(1.7, aLEchelle(l.large / 2))];
+  const cadre = (e: number) =>
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => ({
+      x: q.x + ux * s * (a - e) - uy * t * (b - e),
+      y: q.y + uy * s * (a - e) + ux * t * (b - e),
+    }));
+  d.contoursPleins([cadre(0)], cerne);
+  d.contoursPleins([cadre(0.7)], clair);
 }
 
 /** Paramètres de cadrage validés dans l'aperçu (fractions de demi-boîte). */
@@ -1852,6 +1907,7 @@ function draw3DView(
     roomNames?: Record<string, string>;
     rooms?: RoomShape[];
     fixtures?: Fixture[];
+    lampes?: LampesDuDossier;
   } = {},
 ) {
   const thetaDeg = view.theta;
@@ -1865,7 +1921,7 @@ function draw3DView(
     showTextures: opts.showTextures,
     floors: opts.floors,
     rooms: opts.rooms,
-    fixtures: opts.fixtures,
+    ...(opts.lampes ? { fixtures: opts.lampes.appliques, ceiling: opts.lampes.plafond } : { fixtures: opts.fixtures }),
     // Le dossier montre les mêmes sols que l'app : parquet et carrelage,
     // d'après le nom des pièces.
     matieres: matieresDesSols(opts.rooms ?? []),
@@ -2423,6 +2479,8 @@ interface SheetContext {
   roomNames: Record<string, string>;
   /** Pièces du scan, avec les murs qui bordent chacune. */
   rooms?: RoomShape[];
+  /** Voir `ScanForPdf`. */
+  lampes?: LampesDuDossier;
   /** Appareillage électrique posé sur les murs. */
   fixtures?: Fixture[];
   /**
@@ -3602,6 +3660,14 @@ function planPage(
         encre.trait(linkCurve({ x: depart.x, z: depart.z }, arrivee).map(px), 0.8);
       }
     }
+    /* LES LAMPES D'UN PARTICULIER retiennent leur place, elles aussi : ni nom, ni cote par-dessus. */
+    const lampes = dessinsDesLampes(ctx, murParIdent, murQuads);
+    const disquesDesLampes = lampes.flatMap(boiteDeLaLampe).map((b) => {
+      const q = px(b);
+      const bord = px({ x: b.x + Math.max(b.rx, b.rz), z: b.z });
+      return { x: q.x, y: q.y, r: Math.max(LAMPE_MINI, Math.hypot(bord.x - q.x, bord.y - q.y)) + 1.5 };
+    });
+    for (const q of disquesDesLampes) encre.disque(q, q.r);
     /*
       LES NUMÉROS DE MUR S'INSCRIVENT AVANT LES COTES — et APRÈS l'encre
       des symboles : revues du dossier, « les numéros 14, 15 et 16 sont
@@ -3950,6 +4016,7 @@ function planPage(
         place plus loin dans la pièce.
       */
       const disquesSymboles: { x: number; y: number; r: number }[] = [
+        ...disquesDesLampes,
         ...(ctx.ceiling ?? []).map((cl) => {
           const q = px(cl.at);
           return { x: q.x, y: q.y, r: rayonPlafond(cl) + 1.5 };
@@ -5110,6 +5177,8 @@ function planPage(
         d.dashedPath(morceau, LIEN_LARGEUR, ENCRE_ELEC, [3, 2.2], LIEN_ALPHA);
       }
     };
+
+    for (const l of lampes) dessinerUneLampe(d, l, px);
 
     // ------------------------------------------- appareillage électrique
     // Même convention qu'à l'écran : le symbole se pose DANS la pièce,
@@ -8334,6 +8403,7 @@ function threeDPage(
     rooms: ctx.rooms,
     // Les repères d'appareillage se retirent des perspectives à la demande.
     fixtures: ctx.reperes3D === false ? [] : ctx.fixtures,
+    lampes: ctx.lampes,
     showDims,
   };
   const titre = combien > 1 ? `Perspective ${rang}` : 'Perspective';
@@ -8427,6 +8497,12 @@ export interface ScanForPdf {
    * LE DOSSIER DE L'ÉLECTRICIEN (mode Électricité) : sa page de garde dit
    * « Dossier de chantier ». Hors de ce mode, c'est un logement.
    */
+  /**
+   * LES LAMPES, HORS DU MODE ÉLECTRICITÉ — petites et claires sur le plan, à
+   * leur place dans les perspectives. Ni symbole, ni lien, ni légende, ni
+   * feuille de plus : le reste du dossier ne change pas (voir `geometry/lampes`).
+   */
+  lampes?: LampesDuDossier;
   modeElec?: boolean;
   /**
    * L'entreprise de l'artisan (voir `store/entreprise`) : elle prend la
@@ -9546,6 +9622,7 @@ function gardePage(
         roomNames: ctx.roomNames,
         rooms: ctx.rooms,
         fixtures: [],
+        lampes: ctx.lampes,
       },
     );
   }
@@ -9802,6 +9879,7 @@ function planifierUnNiveau(
     roomNames: scan.roomNames ?? {},
     rooms: scan.rooms,
     fixtures: scan.fixtures ?? [],
+    lampes: scan.lampes,
     routes: scan.routes,
     circuitsDesAppareils: schemas?.marks,
     ceiling: opts.ceiling ?? [],
@@ -9913,6 +9991,7 @@ function planifierUnNiveau(
               routes: undefined,
               fixtures: [],
               ceiling: [],
+              lampes: undefined,
               reperesMenuiseries: phase === 'projet' ? ctx.reperesMenuiseries : false,
               reperesDuCarnet,
             },

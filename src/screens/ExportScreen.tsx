@@ -64,6 +64,7 @@ import { pointsAvantEnvoi } from '../export/avantEnvoi';
 import { useAccountStore, useDossierNet } from '../store/accountStore';
 import { deviceNames } from '../geometry/naming';
 import { PromptSheet, type PromptData } from '../components/Sheet';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
 import type { CeilingFixture } from '../geometry/ceiling';
 import { alerte } from '../ui/alerte';
 import { signaler } from '../ui/panne';
@@ -199,6 +200,15 @@ const styles = getStyles(c);
   // Revue « Karim » : l'électricien imprime son tirage — coché pour lui.
   const [gaines, setGaines] = useCaseRetenue(modeExport, 'gaines', modeElec);
   const plafondStocke = useScanStore((s) => s.ceiling);
+  /** Sans le mode, le dossier porte les lampes, et rien d'autre de l'électricité (voir `geometry/lampes`). */
+  const lampesDuNiveau = (nv: number) => {
+    if (modeElec) return undefined;
+    const x = filtrerAuNiveau(
+      { walls: tousLesMurs, openings: [], rooms: toutesLesPieces, fixtures: lesAppliques(appareillageStocke), photos: [], objects: [], ceiling: lesLampes(plafondStocke) },
+      nv,
+    );
+    return x.ceiling.length + x.fixtures.length > 0 ? { plafond: x.ceiling, appliques: x.fixtures } : undefined;
+  };
   const toutLePlafond = modeElec ? plafondStocke : AUCUN_PLAFOND;
   const toutesLesNotes = useScanStore((s) => s.notes);
   /**
@@ -646,6 +656,7 @@ const styles = getStyles(c);
         objects: showFurniture ? objects : [],
         rooms,
         fixtures,
+        lampes: lampesDuNiveau(niveauCourant),
         // LE TRACÉ SUIT SA SEULE CASE — relevé de l'électricien : « Plan des
         // gaines » décoché, la feuille sortait encore dès que les schémas
         // étaient cochés. Le PDF ne lit ces tracés que pour cette feuille-là
@@ -704,6 +715,7 @@ const styles = getStyles(c);
                   objects: showFurniture ? x.objects : [],
                   rooms: x.rooms,
                   fixtures: x.fixtures,
+                  lampes: lampesDuNiveau(x.nv),
                   routes: courant && gaines ? cheminements?.traces : undefined,
                   notes: x.notes,
                   mesures: toutesLesMesures.filter((m) => (m.niveau ?? 0) === x.nv),
@@ -762,6 +774,7 @@ const styles = getStyles(c);
     rooms.length,
     fixtures.length,
     ceiling.length,
+    modeElec ? 0 : lesLampes(plafondStocke).length + lesAppliques(appareillageStocke).length,
     photos.length,
     showFurniture,
     showSurfaces,
