@@ -10,6 +10,9 @@ class RoomScanModule: NSObject {
 
   @objc func cameraStatus(_ resolve: RCTPromiseResolveBlock,
                           reject: RCTPromiseRejectBlock) {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif { return resolve("granted") }
+    #endif
     switch AVCaptureDevice.authorizationStatus(for: .video) {
     case .authorized: resolve("granted")
     case .notDetermined: resolve("undetermined")
@@ -47,6 +50,9 @@ class RoomScanModule: NSObject {
 
   @objc func isSupported(_ resolve: RCTPromiseResolveBlock,
                          reject: RCTPromiseRejectBlock) {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif { return resolve(true) }
+    #endif
     if #available(iOS 16.0, *) {
       resolve(RoomCaptureSession.isSupported)   // false sans LiDAR
     } else {
@@ -56,6 +62,12 @@ class RoomScanModule: NSObject {
 
   @objc func startRoomScan(_ resolve: RCTPromiseResolveBlock,
                            reject: RCTPromiseRejectBlock) {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif {
+      EssaiDuScan.shared.demarrer(neuf: true)
+      return resolve(nil)
+    }
+    #endif
     guard #available(iOS 16.0, *), RoomCaptureSession.isSupported else {
       reject("UNSUPPORTED", "RoomPlan nécessite un appareil LiDAR sous iOS 16+", nil)
       return
@@ -88,6 +100,12 @@ class RoomScanModule: NSObject {
 
   @objc func stopRoomScan(_ resolve: @escaping RCTPromiseResolveBlock,
                           reject: @escaping RCTPromiseRejectBlock) {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif {
+      EssaiDuScan.shared.arreter("terminer")
+      return reject("ESSAI", "Scan d’essai terminé", nil)
+    }
+    #endif
     guard #available(iOS 16.0, *) else {
       reject("UNSUPPORTED", "iOS 16 requis", nil)
       return
@@ -96,11 +114,17 @@ class RoomScanModule: NSObject {
   }
 
   @objc func pauseRoomScan() {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif { return EssaiDuScan.shared.arreter("pause") }
+    #endif
     if #available(iOS 16.0, *) { RoomScanManager.shared.pause() }
   }
 
   /// La croix « Abandonner » : la session s'éteint pour de bon (voir `abandonner`).
   @objc func abandonRoomScan() {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif { return EssaiDuScan.shared.arreter("abandon") }
+    #endif
     if #available(iOS 16.0, *) { RoomScanManager.shared.abandonner() }
   }
 
@@ -144,6 +168,9 @@ class RoomScanModule: NSObject {
   }
 
   @objc func resumeRoomScan() {
+    #if targetEnvironment(simulator)
+    if EssaiDuScan.actif { return EssaiDuScan.shared.demarrer(neuf: false) }
+    #endif
     if #available(iOS 16.0, *) { RoomScanManager.shared.resume() }
   }
 }

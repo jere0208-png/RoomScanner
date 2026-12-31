@@ -1,0 +1,264 @@
+#if targetEnvironment(simulator)
+import Foundation
+import QuartzCore
+import UIKit
+import simd
+
+/**
+ LE SCAN QU'ON PEUT REGARDER SANS IPHONE — sur le simulateur seulement, et
+ seulement lancé avec `-essai-habillage YES`. Rien de ceci n'entre dans l'app.
+
+ RoomPlan n'y tourne pas : une pièce peinte à plat, une caméra qui fait le tour
+ d'une main qui tremble, et un RoomPlan inventé qui trouve ce qu'on regarde. Le
+ vrai écran de scan est par-dessus, avec ses boutons, et c'est le vrai
+ `HabillageDuScan` qui dessine. Chaque seconde, sa cadence va au journal.
+ */
+final class EssaiDuScan: NSObject {
+  static let shared = EssaiDuScan()
+  static var actif: Bool { UserDefaults.standard.bool(forKey: "essai-habillage") }
+
+  private struct Chose {
+    let forme: FormeDuScan
+    let couleur: UIColor
+  }
+
+  private let habillage = HabillageDuScan()
+  private var vue: UIView?
+  private var lien: CADisplayLink?
+  private var temps: Double = 0
+  private var avant: CFTimeInterval = 0
+  private var regards: [String: Double] = [:]
+  private var lecture: Double = 0
+  private var seconde: CFTimeInterval = 0
+  private var images = 0
+  private var peints: [CALayer] = []
+  private var blancs: [CALayer] = []
+  private let traits = TraitsLumineux()
+  private var dernier: OeilDuScan?
+
+  // MARK: - Ce que le module et la vue lui demandent
+
+  func faireLaVue() -> UIView {
+    let v = UIView(frame: .zero)
+    v.backgroundColor = UIColor(white: 0.55, alpha: 1)
+    v.clipsToBounds = true
+    vue = v
+    peints = []
+    blancs = []
+    habillage.oeil = { [weak self] _ in self?.dernier }
+    habillage.quandIlChange = {
+      RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0])
+    }
+    habillage.poser(dans: v)
+    return v
+  }
+
+  func demarrer(neuf: Bool) {
+    DispatchQueue.main.async {
+      if neuf {
+        self.temps = 0
+        self.regards = [:]
+        self.habillage.nouveauReleve()
+      }
+      self.noter(neuf ? "depart" : "reprise")
+      self.lien?.invalidate()
+      self.avant = 0
+      self.seconde = 0
+      let l = CADisplayLink(target: self, selector: #selector(self.battre(_:)))
+      l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+      l.add(to: .main, forMode: .common)
+      self.lien = l
+    }
+  }
+
+  func arreter(_ pourquoi: String) {
+    DispatchQueue.main.async {
+      self.noter(pourquoi)
+      self.lien?.invalidate()
+      self.lien = nil
+      self.habillage.eteindre()
+      self.noter("mesures \(self.habillage.mesures().sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))")
+    }
+  }
+
+  private func noter(_ mots: String) {
+    let ligne = String(format: "%.3f %@\n", Date().timeIntervalSince1970, mots)
+    let ou = FileManager.default.temporaryDirectory.appendingPathComponent("habillage.log")
+    if let f = try? FileHandle(forWritingTo: ou) {
+      f.seekToEndOfFile()
+      f.write(Data(ligne.utf8))
+      try? f.close()
+    } else {
+      try? Data(ligne.utf8).write(to: ou)
+    }
+  }
+
+  // MARK: - La pièce, et la main
+
+  private static func chose(_ id: String, _ g: FormeDuScan.Genre, _ c: SIMD3<Float>, _ t: SIMD3<Float>, _ tour: Float,
+                            _ blanc: CGFloat, nom: String? = nil, teinte: UIColor? = nil) -> Chose {
+    let pose = simd_float4x4(columns: (
+      SIMD4<Float>(cos(tour), 0, -sin(tour), 0), SIMD4<Float>(0, 1, 0, 0),
+      SIMD4<Float>(sin(tour), 0, cos(tour), 0), SIMD4<Float>(c.x, c.y, c.z, 1)))
+    return Chose(forme: FormeDuScan(id: id, genre: g, nom: nom, pose: pose, taille: t),
+                 couleur: teinte ?? UIColor(white: blanc, alpha: 1))
+  }
+
+  private let choses: [Chose] = {
+    let d = Float.pi / 2
+    let bois = UIColor(red: 0.43, green: 0.30, blue: 0.20, alpha: 1)
+    return [
+      EssaiDuScan.chose("nord", .mur, SIMD3(0, 1.25, -2.6), SIMD3(4.4, 2.5, 0), 0, 0.66),
+      EssaiDuScan.chose("est", .mur, SIMD3(2.2, 1.25, 0), SIMD3(5.2, 2.5, 0), -d, 0.60),
+      EssaiDuScan.chose("sud", .mur, SIMD3(0, 1.25, 2.6), SIMD3(4.4, 2.5, 0), 2 * d, 0.63),
+      EssaiDuScan.chose("ouest", .mur, SIMD3(-2.2, 1.25, 0), SIMD3(5.2, 2.5, 0), d, 0.58),
+      EssaiDuScan.chose("fenetre", .fenetre, SIMD3(-0.2, 1.45, -2.59), SIMD3(1.6, 1.25, 0), 0, 0.9, teinte: UIColor(red: 0.70, green: 0.80, blue: 0.88, alpha: 1)),
+      EssaiDuScan.chose("porte", .porte, SIMD3(2.19, 1.02, 1.3), SIMD3(0.83, 2.04, 0), -d, 0.78),
+      EssaiDuScan.chose("placard", .placard, SIMD3(-2.19, 1.2, 1.2), SIMD3(1.9, 2.4, 0), d, 0.82, nom: "Placard"),
+      EssaiDuScan.chose("bibliotheque", .meuble, SIMD3(1.95, 0.95, -0.9), SIMD3(1.2, 1.9, 0.4), -d, 0, teinte: bois),
+      EssaiDuScan.chose("canape", .meuble, SIMD3(-0.3, 0.4, 2.05), SIMD3(2.1, 0.8, 0.9), 2 * d, 0, nom: "Canapé",
+            teinte: UIColor(red: 0.36, green: 0.42, blue: 0.50, alpha: 1)),
+      EssaiDuScan.chose("table", .meuble, SIMD3(-1.2, 0.36, -1.0), SIMD3(1.2, 0.72, 0.8), 0.2, 0, teinte: bois),
+    ]
+  }()
+
+  /// Où l'on regarde : instant, place au sol, lacet (vers la gauche), tangage.
+  private static let chemin: [(t: Double, x: Float, z: Float, lacet: Float, tangage: Float)] = [
+    (0, 0.3, 1.0, 0, -0.35), (3, 0.3, 0.9, 0.05, 0), (6, 0.2, 0.8, 0.05, 0.12), (9, -0.4, 0.6, -0.9, -0.05),
+    (12, -0.7, 0.2, -1.57, -0.1), (15, -0.7, -0.2, -2.3, -0.1), (18, 0, -0.9, -3.2, -0.2), (21, 0.7, -0.6, -4.2, -0.05),
+    (24, 0.8, 0.3, -4.9, 0), (27, 0.4, 0.9, -5.9, -0.05), (30, 0.3, 1.0, -6.28, 0.1), (34, 0.3, 1.0, -6.28, 0.45),
+  ]
+
+  private func oeil(_ t: Double, _ taille: CGSize) -> OeilDuScan {
+    let c = Self.chemin
+    let k = max(0, (c.firstIndex { $0.t > t } ?? c.count) - 1)
+    let (a, b) = (c[k], c[min(k + 1, c.count - 1)])
+    let u = b.t > a.t ? AllumageDuScan.doux((t - a.t) / (b.t - a.t)) : 0
+    func entre(_ p: Float, _ q: Float) -> Float { p + (q - p) * u }
+    // Une main : quelques millimètres, quelques millièmes de radian.
+    let f = Float(t)
+    let lacet = entre(a.lacet, b.lacet) + 0.006 * sin(f * 7.3) + 0.004 * sin(f * 13.1)
+    let tangage = entre(a.tangage, b.tangage) + 0.005 * sin(f * 6.1) + 0.003 * sin(f * 17)
+    let o = SIMD3<Float>(entre(a.x, b.x) + 0.004 * sin(f * 5), 1.5 + 0.006 * sin(f * 8), entre(a.z, b.z))
+    let (cl, sl, ct, st) = (cos(lacet), sin(lacet), cos(tangage), sin(tangage))
+    // Droite, haut, arrière : la caméra d'ARKit ; et l'inverse d'une rotation est sa transposée.
+    let r = SIMD3<Float>(cl, 0, -sl)
+    let h = SIMD3<Float>(sl * st, ct, cl * st)
+    let z = SIMD3<Float>(sl * ct, -st, cl * ct)
+    let vue = simd_float4x4(columns: (
+      SIMD4<Float>(r.x, h.x, z.x, 0), SIMD4<Float>(r.y, h.y, z.y, 0), SIMD4<Float>(r.z, h.z, z.z, 0),
+      SIMD4<Float>(-simd_dot(r, o), -simd_dot(h, o), -simd_dot(z, o), 1)))
+    let (l, H) = (Float(taille.width), Float(taille.height))
+    let g: Float = 1 / tan(0.56)
+    let projection = simd_float4x4(columns: (
+      SIMD4<Float>(g * H / l, 0, 0, 0), SIMD4<Float>(0, g, 0, 0), SIMD4<Float>(0, 0, -1, -1), SIMD4<Float>(0, 0, -0.02, 0)))
+    return OeilDuScan(projection: projection, vue: vue, position: o, largeur: l, hauteur: H)
+  }
+
+  // MARK: - Image par image
+
+  @objc private func battre(_ l: CADisplayLink) {
+    guard let vue = vue, vue.bounds.width > 0 else { return }
+    let t = l.timestamp
+    if avant > 0 { temps += min(0.1, t - avant) }
+    avant = t
+    let o = oeil(temps, vue.bounds.size)
+    dernier = o
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    peindre(o, dans: vue)
+    CATransaction.commit()
+
+    images += 1
+    if seconde == 0 { seconde = t }
+    if t - seconde >= 1 {
+      noter(String(format: "seconde %.1f %d", temps, images))
+      habillage.seconde(images: images, cameraLente: false)
+      images = 0
+      seconde = t
+    }
+    if temps - lecture >= 0.5 || temps < lecture {
+      lecture = temps
+      lire(o)
+    }
+  }
+
+  /// RoomPlan, en plus simple : il connaît ce qu'on a regardé une demi-seconde, un mur d'abord à moitié.
+  private func lire(_ o: OeilDuScan) {
+    for c in choses where c.forme.part(o) > 0.25 { regards[c.forme.id, default: 0] += 0.5 }
+    let connus: [FormeDuScan] = choses.compactMap { c in
+      guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
+      var f = c.forme
+      if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
+      return f
+    }
+    func combien(_ g: FormeDuScan.Genre) -> Int { connus.filter { $0.genre == g }.count }
+    RoomScanEvents.shared?.emit(name: "onScanUpdate", body: [
+      "wallCount": combien(.mur), "objectCount": combien(.meuble), "doorCount": combien(.porte),
+      "windowCount": combien(.fenetre), "mursDouteux": 0, "trouContour": 0,
+    ])
+    let deja = habillage.mesures()["elements"] as? Int ?? 0
+    habillage.lire(connus, monde: 1, phrase: false)
+    let ici = habillage.mesures()["elements"] as? Int ?? 0
+    if ici > deja { noter(String(format: "allume %.1f %d", temps, ici - deja)) }
+  }
+
+  /// Des aplats, du plus loin au plus près ; et les traits blancs d'Apple sur ce qui est connu.
+  private func peindre(_ o: OeilDuScan, dans vue: UIView) {
+    var (n, m) = (0, 0)
+    func aplat(_ f: FormeDuScan.Face, _ couleur: UIColor) {
+      guard let p = o.plan(f) else { return }
+      if n == peints.count {
+        let c = CALayer()
+        c.anchorPoint = .zero
+        c.bounds = CGRect(x: 0, y: 0, width: 100, height: 100)
+        vue.layer.insertSublayer(c, at: UInt32(n))
+        peints.append(c)
+      }
+      peints[n].isHidden = false
+      peints[n].backgroundColor = couleur.cgColor
+      peints[n].transform = HabillageDuScan.deformation(p)
+      n += 1
+    }
+    /// En carreaux : la coupe d'un grand aplat derrière l'objectif laisserait un trou.
+    func carreaux(_ f: FormeDuScan.Face, _ i: Int, _ j: Int, _ couleur: UIColor) {
+      for a in 0..<i {
+        for b in 0..<j {
+          let (u, v) = (f.u / Float(i), f.v / Float(j))
+          aplat(FormeDuScan.Face(o: f.o + u * Float(a) + v * Float(b), u: u, v: v), couleur)
+        }
+      }
+    }
+    carreaux(FormeDuScan.Face(o: SIMD3(-2.2, 0, -2.6), u: SIMD3(4.4, 0, 0), v: SIMD3(0, 0, 5.2)), 5, 6, UIColor(red: 0.55, green: 0.42, blue: 0.30, alpha: 1))
+    carreaux(FormeDuScan.Face(o: SIMD3(-2.2, 2.5, -2.6), u: SIMD3(4.4, 0, 0), v: SIMD3(0, 0, 5.2)), 5, 6, UIColor(white: 0.76, alpha: 1))
+    let plates = choses.filter { !$0.forme.enVolume }
+    for c in plates {
+      for f in c.forme.dessin(vuDe: o.position).faces { carreaux(f, c.forme.genre == .mur ? 6 : 1, c.forme.genre == .mur ? 3 : 1, c.couleur) }
+    }
+    let boites = choses.filter { $0.forme.enVolume }.sorted { simd_distance($0.forme.centre, o.position) > simd_distance($1.forme.centre, o.position) }
+    for c in boites {
+      for (k, f) in c.forme.dessin(vuDe: o.position).faces.enumerated() {
+        var (r, g, b): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        c.couleur.getRed(&r, green: &g, blue: &b, alpha: nil)
+        let e: CGFloat = [1, 1.25, 0.8][k % 3]
+        aplat(f, UIColor(red: r * e, green: g * e, blue: b * e, alpha: 1))
+      }
+    }
+    for c in choses where (regards[c.forme.id] ?? 0) >= 0.5 {
+      for (a, b) in c.forme.dessin(vuDe: o.position).aretes {
+        guard let s = o.trait(a, b) else { continue }
+        if m == blancs.count {
+          let t = traits.calque(.blanc)
+          vue.layer.insertSublayer(t, below: habillage.vue.layer)
+          blancs.append(t)
+        }
+        blancs[m].opacity = 0.8
+        TraitsLumineux.tendre(blancs[m], s.a, s.b)
+        m += 1
+      }
+    }
+    for k in n..<max(n, peints.count) { peints[k].isHidden = true }
+    for k in m..<max(m, blancs.count) { blancs[k].opacity = 0 }
+  }
+}
+#endif
