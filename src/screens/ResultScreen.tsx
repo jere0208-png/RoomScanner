@@ -104,7 +104,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_COULISSE, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
+import { ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -2043,7 +2043,7 @@ export function ResultScreen() {
   /** Rien ne se pose sur un garde-corps : on le dit, au lieu de ne rien faire. */
   const refuseLeGardeCorps = (wallId: string): boolean => {
     if (!useScanStore.getState().walls.some((w) => w.id === wallId && estGardeCorps(w))) return false;
-    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez sa nature pour retrouver un mur.');
+    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez son type pour retrouver un mur.');
     return true;
   };
   /** Le mur choisi devient un garde-corps ; le reste du balcon se propose, d'un appui. */
@@ -4058,6 +4058,75 @@ export function ResultScreen() {
     });
     annoncer('Plan modifié. Annuler disponible.');
   }, [rangerLEdition, setEditMode]);
+  /*
+    AUCUNE FICHE NE SURVIT À CE QU'ELLE DÉCRIT — décision du patron, 31/12.
+    Chaque bouton « Retirer » lâchait ce qu'il retirait ; tous les autres
+    chemins l'oubliaient (Annuler, Recalculer, la porte partie avec son mur) :
+    l'identifiant restait, « Annuler » rouvrait la fiche, et sous une note ou un
+    spot les outils restaient cachés sans rien à leur place. Avant l'image, pour
+    que ce trou ne se voie jamais. Les fenêtres ouvertes sur l'objet partent
+    avec lui ; celle qui s'ouvre dans le même geste parle d'autre chose, et reste.
+  */
+  const fenetresDAvant = useRef({ menu, prompt, laser });
+  useLayoutEffect(() => {
+    let parti = false;
+    const suivre = (existe: boolean, lacher: () => void) => {
+      if (existe) return;
+      parti = true;
+      lacher();
+    };
+    const la = (id: string | null | undefined, liste: readonly { id: string }[]) =>
+      !id || liste.some((x) => x.id === id);
+    // Un plan sans pièce déclarée en a une implicite, qui n'est que dans `parts`.
+    const pieceLa = (id: string | null | undefined) => la(id, rooms) || parts.some((p) => p.roomId === id);
+    suivre(la(selectedWallId, walls), () => setSelectedWallId(null));
+    suivre(la(selectedOpeningId, openings), () => setSelectedOpeningId(null));
+    suivre(la(coteOuverture, openings), () => {
+      setCoteOuverture(null);
+      setApercuMur(null);
+    });
+    suivre(la(selectedObjectId, objects), () => setSelectedObjectId(null));
+    suivre(la(meubleATeinter, objects), () => setMeubleATeinter(null));
+    suivre(la(remplacant, objects), () => {
+      setRemplacant(null);
+      setCatalogue(false);
+    });
+    suivre(pieceLa(selectedRoomId), () => {
+      setSelectedRoomId(null);
+      // Sans pièce choisie, elles parleraient de la dernière qui reste.
+      setNaming(false);
+      setFicheOuverte(false);
+      setPeignant(false);
+    });
+    suivre(pieceLa(coupePiece?.roomId), () => {
+      setCoupePiece(null);
+      setApercuMur(null);
+    });
+    suivre(pieceLa(murAPeindre?.roomId) && la(murAPeindre?.wallId, walls), () => setMurAPeindre(null));
+    suivre(la(selCeiling, ceiling), () => setSelCeiling(null));
+    suivre(!selRow || ceiling.some((x) => x.row === selRow), () => setSelRow(null));
+    suivre((pendingLink ?? []).every((id) => la(id, ceiling)), () => setPendingLink(null));
+    suivre(la(selNote, notes), () => setSelNote(null));
+    suivre(la(noteADeplacer, notes), () => setNoteADeplacer(null));
+    suivre(la(selMesure, mesuresDuNiveau), () => setSelMesure(null));
+    suivre(la(photoVue, photos), () => setPhotoVue(null));
+    // L'établi suit son mur à tous les étages : un constat l'ouvre d'ailleurs.
+    suivre(la(elecSel, toutLAppareillage), () => setElecSel(null));
+    suivre(la(pendingLienMur, toutLAppareillage), () => setPendingLienMur(null));
+    suivre(!elecOpen || elecView !== 'mur' || la(elecWallId, tousLesMurs), () => setElecOpen(false));
+    if (parti) {
+      const avant = fenetresDAvant.current;
+      setMenu((m) => (m === avant.menu ? null : m));
+      setPrompt((p) => (p === avant.prompt ? null : p));
+      setLaser((l) => (l === avant.laser ? null : l));
+    }
+    fenetresDAvant.current = { menu, prompt, laser };
+  }, [
+    walls, openings, objects, rooms, parts, ceiling, notes, mesuresDuNiveau, photos, toutLAppareillage, tousLesMurs,
+    selectedWallId, selectedOpeningId, coteOuverture, selectedObjectId, meubleATeinter, remplacant, selectedRoomId,
+    coupePiece, murAPeindre, selCeiling, selRow, pendingLink, selNote, noteADeplacer, selMesure, photoVue, elecSel,
+    pendingLienMur, elecOpen, elecView, elecWallId, menu, prompt, laser,
+  ]);
   /*
     LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
     croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
@@ -7645,7 +7714,7 @@ export function ResultScreen() {
                   label: 'Déplacer',
                   icone: SOLAIRES.points,
                   sansMot: true,
-                  ghost: noteADeplacer === note.id,
+                  ghost: noteADeplacer !== note.id,
                   onPress: () => {
                     seulGeste('note');
                     // Les deux gestes de note s'excluent : écrire un mot
@@ -8407,7 +8476,7 @@ export function ResultScreen() {
               */
               ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Épaisseur',
-                icone: SOLAIRES.largeur,
+                icone: ICONE_EPAISSEUR,
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
@@ -8433,7 +8502,9 @@ export function ResultScreen() {
                 plan ». Chaque choix montre le rendu qu'il prendra.
               */
               {
-                label: 'Nature',
+                // « Nature » ne disait rien à trois lecteurs neufs ; l'un d'eux a dit « type de mur ».
+                label: 'Type de mur',
+                mot: 'Type',
                 icone: SOLAIRES.murs,
                 sansMot: true,
                 onPress: () => {
@@ -8441,14 +8512,14 @@ export function ResultScreen() {
                   const actuelle = natureDe(selectedWall);
                   const devinee = estDevinee(selectedWall);
                   setMenu({
-                    title: 'Nature du mur',
+                    title: 'Type de mur',
                     subtitle: devinee
-                      ? 'Devinée : touchez la bonne pour confirmer.'
+                      ? 'Deviné : touchez le bon pour confirmer.'
                       : 'Change le plan, la 3D et le PDF.',
                     actions: [
                       ...NATURES_MUR.map((n) => ({
                         label: n.libelle,
-                        hint: n.cle === actuelle ? (devinee ? 'Devinée — touchez pour confirmer' : 'Nature actuelle') : n.aide,
+                        hint: n.cle === actuelle ? (devinee ? 'Deviné — touchez pour confirmer' : 'Type actuel') : n.aide,
                         node: <PastilleNature nature={n.cle} />,
                         onPress: () => {
                           if (n.cle === 'gardecorps') return poserUnGardeCorps(id);
@@ -8458,7 +8529,7 @@ export function ResultScreen() {
                       })),
                       ...(actuelle
                         ? [{
-                            label: 'Non précisée',
+                            label: 'Non précisé',
                             icon: 'revenir' as const,
                             hint: 'Le mur redevient noir.',
                             onPress: () => {
@@ -8483,8 +8554,8 @@ export function ResultScreen() {
                           haptic(n > 0 ? 'succes' : 'leger');
                           astuce(
                             n > 0
-                              ? `Nature devinée sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
-                              : 'Rien à deviner : épaisseurs inconnues, ou natures déjà choisies.',
+                              ? `Type deviné sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
+                              : 'Rien à deviner : épaisseurs inconnues, ou types déjà choisis.',
                             n > 0 ? { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } } : undefined,
                           );
                         },
@@ -8505,7 +8576,9 @@ export function ResultScreen() {
                 le rattraper.
               */
               {
-                label: 'Décaler',
+                // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
+                // « Déplacer », plus large, passait derrière la flèche : on ne le voyait plus.
+                label: 'Bouger',
                 icone: SOLAIRES.flecheDroite,
                 sansMot: true,
                 onPress: () => {
@@ -8543,12 +8616,12 @@ export function ResultScreen() {
                   };
                   const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: `Décaler vers ${vers(signe)}`,
+                      title: `Bouger vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
                       numeric: true,
-                      verifier: verifierCentimetres('Décalage', 0.001, 20),
+                      verifier: verifierCentimetres('Déplacement', 0.001, 20),
                       onSubmit: (t) => {
                         const v = lireCentimetres(t);
                         if (v === null || !(v > 0)) return;
@@ -8558,7 +8631,7 @@ export function ResultScreen() {
                       },
                     });
                   setMenu({
-                    title: 'Décaler le mur',
+                    title: 'Bouger le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
                     actions: ([1, -1] as const).map((signe) => ({
                       label: `Vers ${vers(signe)}`,

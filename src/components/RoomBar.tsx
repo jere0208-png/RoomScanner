@@ -44,7 +44,6 @@ function Geste({
   nom,
   mot,
   d,
-  plein,
   danger,
   styles,
   onPress,
@@ -52,7 +51,6 @@ function Geste({
   nom: string;
   mot: string;
   d: string;
-  plein?: boolean;
   danger?: boolean;
   styles: Record<string, object>;
   onPress: () => void;
@@ -61,8 +59,6 @@ function Geste({
     (StyleSheet.flatten(
       (danger
         ? styles.bandeauIconeDanger
-        : plein
-        ? styles.bandeauIconePleine
         : styles.bandeauIcone) as never,
     ) as { color?: string })?.color ?? '#1F5BFF';
   return (
@@ -70,7 +66,7 @@ function Geste({
       <Presse
         hitSlop={DEBORD_DOIGT}
         style={[
-          plein ? styles.bandeauBtn : styles.bandeauBtnGhost,
+          styles.bandeauBtnGhost,
           styles.bandeauBtnIcone,
         ]}
         accessibilityLabel={nom}
@@ -208,7 +204,6 @@ export function RoomBar({
           nom="Renommer la pièce"
           mot="Renommer"
           d={SOLAIRES.crayon}
-          plein
           styles={styles}
           onPress={onName}
         />

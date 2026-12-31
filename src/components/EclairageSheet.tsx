@@ -196,17 +196,17 @@ export function EclairageSheet({
         </Text>
       ) : (
         <>
-          <View style={[s.vue, { height: hautDeLaVue }]} onTouchStart={() => (repos.current = Date.now())}>
+          <View style={[s.vue, enPlan && s.vueDEnHaut, { height: hautDeLaVue }]} onTouchStart={() => (repos.current = Date.now())}>
             {enPlan ? (
               <PlanEclaire piece={piece} points={surLaCarte(prise)} largeur={large} hauteur={hautDeLaVue} marge={16} />
             ) : roomId ? (
               <View style={s.piece}>
                 <PieceTournante pieceId={id} repos={repos} essai={essai} />
+                <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
               </View>
             ) : null}
-            <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
             {enPlan ? null : (
-              <View pointerEvents="none" style={[s.etiquette, { maxWidth: large - 104 }]} accessible={false}>
+              <View pointerEvents="none" style={[s.etiquette, { maxWidth: large - (gros ? 118 : 104) }]} accessible={false}>
                 <Text style={s.etiquetteMot} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
               </View>
             )}
@@ -214,7 +214,7 @@ export function EclairageSheet({
               accessibilityRole="button"
               accessibilityLabel={enPlan ? 'Voir en 3D' : 'Voir d’en haut'}
               hitSlop={8}
-              style={s.bascule}
+              style={[s.bascule, enPlan && s.basculeDedans]}
               onPress={() => {
                 haptic('leger');
                 setEnPlan((v) => !v);
@@ -290,7 +290,8 @@ const getStyles = themedStyles((c: Palette) =>
     feuille: { paddingBottom: 0 },
     tete: { flexShrink: 0 },
     vide: { color: c.inkSoft, fontSize: 15, lineHeight: 21, marginTop: 14, marginBottom: 34 },
-    vue: { flexShrink: 0, marginTop: 10, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surfaceSunken },
+    vue: { flexShrink: 0, marginTop: 10 },
+    vueDEnHaut: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surfaceSunken },
     bascule: {
       position: 'absolute',
       top: 0,
@@ -305,9 +306,10 @@ const getStyles = themedStyles((c: Palette) =>
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
+    basculeDedans: { top: 10, right: 10 },
     penombre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0E0B08' },
     // Sous le nom, pas derrière : une lampe au fond de la pièce se voit toujours.
-    piece: { flex: 1, marginTop: 30 },
+    piece: { flex: 1, marginTop: 34, borderRadius: radius.lg, overflow: 'hidden' },
     // Le liseré bleu de la carte choisie, repris sur la grande image : c'est elle qu'on regarde.
     etiquette: { position: 'absolute', left: 0, top: 0, minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
     etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
