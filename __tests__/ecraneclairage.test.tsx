@@ -9,12 +9,13 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { EclairageSheet, STYLES_DE_LUMIERE } from '../src/components/EclairageSheet';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { VignetteLuminaire } from '../src/components/VignetteLuminaire';
 import { LuminaireDuPlan } from '../src/components/LuminaireSheet';
+import { luminance } from '../src/geometry/appearance';
 import { planFrameAngle, roomParts } from '../src/geometry/floorplan';
 import { modeleDe } from '../src/geometry/luminaires';
 import { avecLaPose, lirePieceAEclairer, poseDeLaProposition, seRemplace, type PlanAEclairer, type PoseDEclairage } from '../src/geometry/pieceAEclairer';
@@ -168,6 +169,15 @@ describe('la page des idées', () => {
       if (x + l > vue) { expect((vue - x) / l).toBeGreaterThan(0.35); expect((vue - x) / l).toBeLessThan(0.65); break; }
       x += l + ecart;
     }
+  });
+
+  it('en thème sombre, la case d’une lampe reste claire : un modèle noir s’y voit', () => {
+    act(() => useScanStore.setState({ themePref: 'dark' }));
+    ouvrir();
+    const col = t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'lampes-de-la-carte')[0];
+    const fond = StyleSheet.flatten((col.children[0] as TestRenderer.ReactTestInstance).props.style).backgroundColor;
+    expect(luminance(String(fond))).toBeGreaterThan(0.5);
+    act(() => useScanStore.setState({ themePref: 'light' }));
   });
 
   it('une carte touchée change la pièce aussitôt, sans rien écrire au plan', () => {
