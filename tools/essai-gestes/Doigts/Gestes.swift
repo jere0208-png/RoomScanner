@@ -33,9 +33,9 @@ final class Gestes: XCTestCase {
       taper(x, y); photo("porte-\(nom)"); let la = voir(fermer).exists; dire(la, "toucher la porte \(nom) ouvre sa fiche")
       if la {
         if nom == "chambre" { taper(282, 805); let sens = voir("Sens d’ouverture"); dire(sens.exists && sens.isHittable, "« Sens » est à portée"); if sens.exists && sens.isHittable { sens.tap(); sleep(1) }; photo("porte-\(nom)-retouche") }
-        if voir(fermer).exists { voir(fermer).tap() }; photo("porte-\(nom)-fermee")
+        if voir(fermer).exists { voir(fermer).tap() }; usleep(900_000); photo("porte-\(nom)-fermee")
         // Le message ne reste que cinq secondes : lui d'abord.
-        if nom == "chambre" { let a = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Annuler")).firstMatch; dire(a.exists, "« Annuler » dans le message"); if a.exists { a.tap(); sleep(1); photo("porte-\(nom)-annulee") } }
+        if nom == "chambre" { let a = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Annuler")).firstMatch; dire(a.exists && !voir("Terminer").exists && voir("Plan modifié").exists, "« Plan modifié. Annuler », en lecture"); if a.exists { a.tap(); sleep(1); photo("porte-\(nom)-annulee") } }
         dire(!voir("Terminer").exists && voir("Édition").exists, "fiche fermée : la lecture")
       } else { print(app.debugDescription.prefix(6000)) }
       sleep(6)
