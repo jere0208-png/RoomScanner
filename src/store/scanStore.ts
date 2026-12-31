@@ -15034,7 +15034,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       if (!repriseARefaire) AsyncStorage.setItem(REPRISE_KEY, String(Date.now())).catch(() => {});
       if (repris > 0) {
-        astuce(`${repris} plan${repris > 1 ? 's' : ''} récupéré${repris > 1 ? 's' : ''} depuis votre compte.`, { icone: 'save' });
+        astuce(`${repris} plan${repris > 1 ? 's' : ''} récupéré${repris > 1 ? 's' : ''} depuis votre compte.`, { icone: 'save', partout: true });
       }
       return repris;
     },

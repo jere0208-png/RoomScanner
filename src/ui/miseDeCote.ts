@@ -118,11 +118,12 @@ export function rangerLeTravail(): void {
   // Court : l'icône, le bouton et la croix lui laissent deux lignes de vingt signes.
   astuce('Modifications non enregistrées', {
     icone: 'save',
+    partout: true,
     action: {
       label: 'Enregistrer',
       faire: () => {
         useScanStore.getState().enregistrerRetouche(id);
-        astuce('Plan enregistré', { icone: 'save' });
+        astuce('Plan enregistré', { icone: 'save', partout: true });
       },
     },
   });

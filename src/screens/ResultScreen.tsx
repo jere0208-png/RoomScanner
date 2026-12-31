@@ -2417,6 +2417,7 @@ export function ResultScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
+      useAstuce.getState().quitterLePlan();
       setScreen('export');
       setTransiting(false);
     });
@@ -3857,8 +3858,8 @@ export function ResultScreen() {
 
   const sortirDuPlan = () => {
     rangerLeTravail();
-    // Hors du plan, un « Annuler » ne vaut plus (revue « Paul »).
-    useAstuce.getState().oublierLesAnnulations();
+    // Hors du plan, ni « Annuler » (revue « Paul ») ni « Annulé : … » ne valent plus.
+    useAstuce.getState().quitterLePlan();
     setScreen(resultOrigin === 'library' ? 'library' : 'home');
   };
 
