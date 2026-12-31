@@ -221,8 +221,9 @@ export interface GroupeLocal {
 export interface ModeleLocal {
   groupes: GroupeLocal[];
   triangles: number;
-  /** Son ombre au sol (voir `ombreDe`) : calculée une fois, gardée avec le modèle. */
-  ombre?: GroupeLocal;
+  /** Son ombre au sol (voir `ombreDe`) : calculée une fois, gardée avec le modèle. Une par jonction : seul (0), un voisin à gauche (1), à droite (2), des deux côtés (3). */
+  ombres?: (GroupeLocal | undefined)[];
+  assise?: { force: number; appuis: number[][] };
 }
 
 type Cote = 'gauche' | 'droite' | 'bas' | 'haut' | 'avant' | 'arriere';
@@ -3977,6 +3978,7 @@ const SANS_OMBRE = /tapis|rug|miroir|mirror|porte3d|fenetre3d/i;
 
 /** Ce qui touche le sol, et la force de l'ombre d'après le vide sous le meuble. */
 function assiseDe(m: ModeleLocal, W: number, D: number): { force: number; appuis: number[][] } {
+  if (m.assise) return m.assise;
   const appuis: (number[] | null)[] = [null, null, null, null];
   // Le vide : la hauteur du dessous, relevée en quatre points de l'emprise.
   let vide = Infinity;
@@ -3992,10 +3994,10 @@ function assiseDe(m: ModeleLocal, W: number, D: number): { force: number; appuis
     for (let k = 0; k < g.i.length; k += 3) {
       const [a, b, c] = [g.i[k] * PAR_SOMMET, g.i[k + 1] * PAR_SOMMET, g.i[k + 2] * PAR_SOMMET];
       const [ax, az, bx, bz, cx, cz] = [g.v[a], g.v[a + 2], g.v[b], g.v[b + 2], g.v[c], g.v[c + 2]];
-      // Une façade, une ceinture, un flanc : large, et haut de trois centimètres au moins.
+      // Une façade, une ceinture, un flanc : large, et haut de quatre centimètres au moins (une branche de l'étoile d'un fauteuil en fait trois).
       const [ya, yb, yc] = [g.v[a + 1], g.v[b + 1], g.v[c + 1]];
       const bas = Math.min(ya, yb, yc);
-      if (Math.max(ya, yb, yc) - bas > 0.03 && (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) > W * 0.4 || Math.max(az, bz, cz) - Math.min(az, bz, cz) > D * 0.4)) vide = Math.min(vide, bas);
+      if (Math.max(ya, yb, yc) - bas > 0.04 && (Math.max(ax, bx, cx) - Math.min(ax, bx, cx) > W * 0.4 || Math.max(az, bz, cz) - Math.min(az, bz, cz) > D * 0.4)) vide = Math.min(vide, bas);
       const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
       if (Math.abs(det) < 1e-9) continue;
       for (const [x, z] of sondes) {
@@ -4005,10 +4007,36 @@ function assiseDe(m: ModeleLocal, W: number, D: number): { force: number; appuis
       }
     }
   }
-  return {
+  return (m.assise = {
     force: Number.isFinite(vide) ? borne(1.2 - vide * 1.9, 0.2, 1) : 0.22,
     appuis: appuis.filter((b): b is number[] => !!b),
-  };
+  });
+}
+
+/** Une ombre franche, d'un seul tenant : un buffet, un meuble bas. */
+const OMBRE_FRANCHE = 0.95;
+const poseUneOmbre = (p: PoseDeMeuble) => p.yb < 0.05 && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`);
+
+/**
+ * DES MEUBLES CÔTE À CÔTE, UNE SEULE OMBRE. Chaque module d'une cuisine posait
+ * la sienne, arrondie aux deux bouts : sous le plan de travail courait un
+ * feston de taches, plus noires là où deux ombres se couvraient. Un bout qui
+ * touche un voisin de même alignement se coupe droit, au ras du joint.
+ */
+function jonctions(p: PoseDeMeuble, poses: PoseDeMeuble[]): number {
+  if (assiseDe(modeleDe(p), p.width, p.depth).force <= OMBRE_FRANCHE) return 0;
+  const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+  let n = 0;
+  for (const q of poses) {
+    if (q === p || !(q.width > 0) || !(q.depth > 0) || !(q.height > 0) || Math.abs(q.yb - p.yb) > 0.02 || !poseUneOmbre(q)) continue;
+    const [dx, dz] = [q.cx - p.cx, q.cz - p.cz];
+    const x = dx * c + dz * s;
+    if (Math.abs(Math.abs(x) - (p.width + q.width) / 2) > 0.03) continue;
+    // Les façades et les dos, alignés à huit centimètres près.
+    if (Math.abs(dz * c - dx * s) + Math.abs(q.depth - p.depth) / 2 > 0.08 || Math.abs(Math.sin(q.yaw - p.yaw)) > 0.03) continue;
+    if (assiseDe(modeleDe(q), q.width, q.depth).force > OMBRE_FRANCHE) n |= x < 0 ? 1 : 2;
+  }
+  return n;
 }
 
 /**
@@ -4018,8 +4046,9 @@ function assiseDe(m: ModeleLocal, W: number, D: number): { force: number; appuis
  * sienne, petite et nette. L'image d'ombre du natif ne change pas : on choisit
  * seulement où on la lit (`u` : 0,5 au cœur, 1 au bord, éteint).
  */
-function ombreDe(m: ModeleLocal, W: number, D: number): GroupeLocal {
-  if (m.ombre) return m.ombre;
+function ombreDe(m: ModeleLocal, W: number, D: number, joints = 0): GroupeLocal {
+  const deja = m.ombres?.[joints];
+  if (deja) return deja;
   const { force, appuis } = assiseDe(m, W, D);
   const v: number[] = [];
   const i: number[] = [];
@@ -4030,7 +4059,14 @@ function ombreDe(m: ModeleLocal, W: number, D: number): GroupeLocal {
   const quad = (a: number, b: number, d: number, e: number) => i.push(a, d, b, a, e, d);
   const marge = Math.min(0.12, 0.06 + Math.min(W, D) * 0.06);
   const [ex, ez] = [W / 2 + marge, D / 2 + marge];
-  if (force > 0.95) quad(pose(-ex, -ez, 0, 0), pose(ex, -ez, 1, 0), pose(ex, ez, 1, 1), pose(-ex, ez, 0, 1));
+  if (force > OMBRE_FRANCHE) {
+    // Du bout gauche au bout droit ; contre un voisin, le bout reste au cœur de l'image (u = 0,5) et s'arrête au joint.
+    const bouts: [number, number][] = [joints & 1 ? [-W / 2, 0.5] : [-ex, 0], ...(joints === 1 || joints === 2 ? [[0, 0.5] as [number, number]] : []), joints & 2 ? [W / 2, 0.5] : [ex, 1]];
+    for (let k = 1; k < bouts.length; k++) {
+      const [[xa, ua], [xb, ub]] = [bouts[k - 1], bouts[k]];
+      quad(pose(xa, -ez, ua, 0), pose(xb, -ez, ub, 0), pose(xb, ez, ub, 1), pose(xa, ez, ua, 1));
+    }
+  }
   else {
     // Le dégradé du natif vaut ((1 − d) / 0,25)^1,6 : on le remonte pour lire la force voulue.
     const u = 1 - (0.25 * Math.pow(force, 1 / 1.6)) / 2;
@@ -4048,7 +4084,7 @@ function ombreDe(m: ModeleLocal, W: number, D: number): GroupeLocal {
       for (let q = 0; q < 4; q++) i.push(c, e[(q + 1) % 4], e[q]);
     }
   }
-  return (m.ombre = { mat: 'noir', couleur: '#000000', v, i });
+  return ((m.ombres ??= [])[joints] = { mat: 'noir', couleur: '#000000', v, i });
 }
 
 /**
@@ -4169,9 +4205,9 @@ export function maillageDesMeubles(
       g.nI += gl.i.length;
     }
     // L'ombre de contact.
-    if (p.yb < 0.05 && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`)) {
+    if (poseUneOmbre(p)) {
       const g = groupe('ombre', CODE_OMBRE, '#000000', 1, 0);
-      const gl = ombreDe(modele, p.width, p.depth);
+      const gl = ombreDe(modele, p.width, p.depth, jonctions(p, poses));
       g.parts.push({ gl, p, y: hauteurDeLOmbre(p, tapisPoses) });
       g.nV += gl.v.length;
       g.nI += gl.i.length;

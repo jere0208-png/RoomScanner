@@ -139,6 +139,27 @@ describe('ce qui sonnait faux', () => {
   it('l’ombre d’une table est un voile, celle d’un buffet est franche', () => {
     expect(forceDeLOmbre(pose('table', 'tableRepas', 1.6, 0.9, 0.75))).toBeLessThan(0.4);
     expect(forceDeLOmbre(pose('storage', 'armoire', 1.5, 0.6, 2.1))).toBeGreaterThan(0.95);
+    // Les branches d'une étoile ne sont pas un socle : un voile, et ses roulettes.
+    expect(forceDeLOmbre(pose('chair', 'fauteuilBureau', 0.62, 0.62, 1.1))).toBeLessThan(0.5);
+  });
+
+  it('des meubles côte à côte ne font qu’une ombre : aucune tache plus noire au joint', () => {
+    const bas = (id: string, cx: number, yaw = 0, cz = 0): PoseDeMeuble => ({ ...pose('storage', 'meubleBas', 0.6, 0.6, 0.9), id, cx, cz, yaw });
+    /** Les bouts de l'ombre, meuble par meuble, le long du mur (x), avec l'endroit de l'image où ils se lisent. */
+    const bouts = (poses: PoseDeMeuble[], axe = 0) => {
+      const flux = maillageDesMeubles(poses);
+      const s = Array.from({ length: flux[6] }, (_, k) => flux.slice(ENTETE_GROUPE + k * PAR_SOMMET, ENTETE_GROUPE + (k + 1) * PAR_SOMMET));
+      return [...new Set(s.map((v) => `${(Math.round(v[axe] * 100) / 100 + 0).toFixed(2)} ${v[6]}`))].sort();
+    };
+    const seul = bouts([bas('a', 0)]);
+    expect(seul).toHaveLength(2);
+    // Trois à la file : deux bouts arrondis, et le cœur de l'image d'un joint à l'autre.
+    expect(bouts([bas('a', -0.6), bas('b', 0), bas('c', 0.6)])).toEqual(['-0.30 0.5', '-0.60 0.5', '-1.00 0', '0.30 0.5', '0.60 0.5', '1.00 1']);
+    // Le long d'un autre mur, le même dessin.
+    expect(bouts([bas('a', 0, Math.PI / 2, -0.3), bas('b', 0, Math.PI / 2, 0.3)], 2)).toEqual(['-0.30 0.5', '-0.70 0', '0.00 0.5', '0.30 0.5', '0.70 1']);
+    // Trop loin, ou en retrait : chacun la sienne.
+    expect(bouts([bas('a', 0), bas('b', 0.8)])).toHaveLength(4);
+    expect(bouts([bas('a', 0), bas('b', 0.6, 0, 0.2)])).toHaveLength(4);
   });
 
   it('une porte ne pose pas d’ombre en travers de son seuil', () => {
