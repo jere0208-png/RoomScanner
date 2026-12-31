@@ -517,3 +517,4 @@ Les 12 pièces qui en avaient un avant et n'en ont plus, vues une à une, tirage
 
 Deux groupes de lampes, deux accès, 31/12 (`tour8/placement-elec-2`). Le double allumage des idées d'éclairage devenait un seul va-et-vient et mélangeait les groupes : il y en a un par groupe, deux mécanismes sous une plaque double à chaque accès (`secondesCommandes`). La lampe dit sa touche (`touche`). Contrôle : `doubleallumage`, commandes, fils et achats comptés dans les deux ordres.
 Reste tel quel, et « Normes auto » le dit : le double allumage d'un plan d'avant, dont rien ne dit quelle touche allume quoi. À savoir : dans la visite, un double allumage allume encore toutes ses lampes d'un appui.
+Hors du mode Électricité, une idée d'éclairage ne sépare rien : les commandes de l'électricien n'y gagnent aucun mécanisme (`electricite`, épreuve `lampessansmecanisme`).

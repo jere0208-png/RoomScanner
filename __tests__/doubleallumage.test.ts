@@ -19,7 +19,7 @@ type Pose = { fixtures: Fixture[]; ceiling: CeilingFixture[] };
 const depart = (p: PlanDuBanc): Pose => ({ fixtures: p.fixtures, ceiling: [] });
 const partsDe = (p: PlanDuBanc) => roomParts(p.walls, p.rooms as never);
 const normes = (p: PlanDuBanc, x: Pose) => installer({ ...p, fixtures: x.fixtures }, x.ceiling);
-const vu = (p: PlanDuBanc, x: Pose) => ({ ...p, ...x, parts: partsDe(p), trame: planFrameAngle(p.walls) }) as never as PlanAEclairer;
+const vu = (p: PlanDuBanc, x: Pose) => ({ ...p, ...x, parts: partsDe(p), trame: planFrameAngle(p.walls), electricite: true }) as never as PlanAEclairer;
 /** Dans chaque pièce, la première idée à `n` groupes de lampes ; à défaut, la première. Lues sur le plan nu : les mêmes dans les deux ordres. */
 const eclairer = (p: PlanDuBanc, x: Pose, n = 2): Pose => {
   let nom = 0;

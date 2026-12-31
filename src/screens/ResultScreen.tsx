@@ -3352,8 +3352,8 @@ export function ResultScreen() {
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
   /** Ce que les idées d'éclairage lisent : l'étage affiché. */
   const planAEclairer = useMemo(
-    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame }),
-    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame],
+    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
+    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame, modeElec],
   );
   const surface = totalArea(parts);
   /*

@@ -29,6 +29,8 @@ export interface PlanAEclairer {
   fixtures: Fixture[];
   ceiling: CeilingFixture[];
   trame: number;
+  /** Le mode Électricité est allumé. Sans lui on choisit des lampes, et les commandes de la pièce n'y gagnent aucun mécanisme. */
+  electricite?: boolean;
 }
 
 /** Ce que cette page a posé porte ce préfixe : une autre proposition le remplace. */
@@ -288,7 +290,7 @@ export function poseDeLaProposition(
       fixtures.push(...commandes.filter((f) => liens.includes(f.id)).map((f) => (seules(f) ? { ...f, group: undefined } : f)));
       duSecond = [];
     }
-  } else if (deuxCouches && !p.complete && fixtures.length === 0 && liens.length === commandes.length && commandes.every((f) => liens.includes(f.id))) {
+  } else if (plan.electricite && deuxCouches && !p.complete && fixtures.length === 0 && liens.length === commandes.length && commandes.every((f) => liens.includes(f.id))) {
     const deux = separerLesCommandes({ ...plan, rooms: outlines, placement: place }, roomId, part?.labelAt ?? { x: 0, z: 0 }, commandes, (k) => (k === SECONDE ? id('bis') : id(k)));
     if (deux) {
       retirer.push(...deux.changes.map((f) => f.id));
