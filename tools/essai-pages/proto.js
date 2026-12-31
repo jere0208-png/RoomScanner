@@ -14,10 +14,10 @@ const decor = (mot, place, gros, rond) => () => {
   const f = 'src/components/DecorSheet.tsx', s = fs.readFileSync(path.join(APP, f), 'utf8');
   const debut = s.indexOf('<Presse\n        accessibilityRole="switch"\n        accessibilityLabel="Tout le logement"'), fin = s.indexOf('</Presse>', debut) + 9;
   if (debut < 0) throw new Error('portée introuvable');
-  ecrire(f, [s.slice(debut, fin), CHOIX], ["{tuile('ambiances', 'Ambiance', ambianceActuelle?.nom ?? 'Libre', rondTuile(c.blueSoft, null, SOLAIRES.baguette))}", `{tuile('ambiances', '${mot}', ambianceActuelle?.nom ?? 'Libre', ${rond})}`], ['Ambiance: 70', `${mot}: ${place}`], ['Ambiance: 84', `${mot}: ${gros}`], ['>Ambiances</Text>', `>${mot.replace(/s?$/, 's')}</Text>`]);
+  ecrire(f, [s.slice(debut, fin), CHOIX], ["{tuile('ambiances', 'Ambiance', ambianceActuelle?.nom ?? 'Libre', rondTuile(c.blueSoft, null, SOLAIRES.baguette))}", `{tuile('ambiances', '${mot}', ambianceActuelle?.nom ?? 'Libre', ${rond})}`], ['Ambiance: 70', `${mot}: ${place}`], ['Ambiance: 84', `${mot}: ${gros}`], ['ligneTitre: {', 'ligneTitre: { flexWrap: \'wrap\', rowGap: 8,'], ['>Ambiances</Text>', `>${mot.replace(/s?$/, 's')}</Text>`]);
 };
 const nommer = (geste) => () => ecrire('src/screens/LibraryScreen.tsx',
-  ['  const attente = etatDAttente(item, maintenant);\n', `  const attente = etatDAttente(item, maintenant);
+  ['}: RowProps) {\n', `}: RowProps) {
   const [ecrit, setEcrit] = useState<string | null>(null);
   const deLApp = / · \\d\\d\\/\\d\\d$/.test(item.name);
   const nomLu = item.name.replace(/ · (\\d\\d)\\/(\\d\\d)$/, (_, j, m) => ' du ' + +j + ' ' + ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][m - 1]);\n`],

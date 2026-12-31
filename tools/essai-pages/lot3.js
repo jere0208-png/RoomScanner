@@ -24,7 +24,7 @@ const RECOIN = async (t) => {
 const NOIR = async (t) => {
   const c = await t.page.evaluate(() => [...document.querySelectorAll('svg path, svg polygon')].map((e) => ({ f: e.getAttribute('fill'), b: e.getBoundingClientRect() })).filter(({ f, b }) => f && f !== 'none' && b.width > 14 && b.height > 14 && b.width < 140 && b.height < 200 && b.y > 120 && b.y < 640).map(({ f, b }) => [b.x + b.width / 2, b.y + b.height / 2, f, Math.round(b.width), Math.round(b.height)]));
   console.log('formes', JSON.stringify(c.slice(0, 20)));
-  for (const [x, y] of c) { await t.taper(x, y, 500); if (/placard/.test(await t.lire())) return; }
+  for (const [x, y] of c) { await t.taper(x, y, 500); if (/Placard ajouté/.test(await t.lire())) return; }
   throw new Error('recoin introuvable');
 };
 const AIDE = `const feuilles = () => [...document.querySelectorAll('#app *, body > div *')].filter((e) => !e.closest('[data-apple]') && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
@@ -57,9 +57,9 @@ const LOTS = {
     ['393 se-gros', 'piece', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { const b = await t.page.getByText(/^Chambre$/).last().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 1200); }, ['barre']]],
   ],
   norme: [
-    ['393 se-gros sombre', 'juste', { exemple: true, elec: true }, ['2D', 1200, UNE(false), ['plan-0'], dessiner(BOUCLIER(0)), ['plan-1'], CONTROLE, ['feuille-0'], async (t) => { const [n, m] = (await t.lire()).match(/B À corriger · (\d+)/) || []; console.log('manques', n, m); await dessiner(`const N = '${m || '?'}'; const rouge = getComputedStyle([...document.querySelectorAll('[data-testid="jauge-controle"] *')].filter((e) => e.textContent.trim() === N).pop() || document.body).color; const D = ['rgb(229, 72, 77)', 'rgb(240, 87, 92)', rouge]; const B = '#1F5BFF';
+    ['393 se-gros sombre', 'juste', { exemple: true, elec: true }, ['2D', 1200, UNE(false), ['plan-0'], dessiner(BOUCLIER(0)), ['plan-1'], CONTROLE, ['feuille-0'], async (t) => { const [n, m] = (await t.lire()).match(/B À corriger · (\d+)/) || []; console.log('manques', n, m); await dessiner(`const N = '${m || '?'}'; const rouge = getComputedStyle([...document.querySelectorAll('[data-testid="jauge-controle"] *')].filter((e) => e.textContent.trim() === N).pop() || document.body).color; const ROUGES = ['rgb(229, 72, 77)', 'rgb(240, 87, 92)', rouge]; const B = '#1F5BFF';
       const ici = [...document.querySelectorAll('body *')].filter((e) => !e.closest('[data-testid="compte-alertes"]') && !/^Contrôle/.test(e.getAttribute('aria-label') || ''));
-      for (const e of ici) { const c = getComputedStyle(e); if (D.includes(c.color)) e.style.color = B; const f = c.backgroundColor; if (D.includes(f)) e.style.backgroundColor = B; else if (/^rgba\\((229, 72, 77|240, 87, 92)/.test(f)) e.style.backgroundColor = '#E8EEFF';
+      for (const e of ici) { const c = getComputedStyle(e); if (ROUGES.includes(c.color)) e.style.color = B; const f = c.backgroundColor; if (ROUGES.includes(f)) e.style.backgroundColor = B; else if (/^rgba\\((229, 72, 77|240, 87, 92)/.test(f)) e.style.backgroundColor = '#E8EEFF';
         for (const a of ['fill', 'stroke']) if (/^#(E5484D|F0575C)$/i.test(e.getAttribute(a) || '')) e.setAttribute(a, B);
         for (const k of e.childNodes) if (k.nodeType === 3) { k.textContent = k.textContent.replace(/^(\\d+) à corriger$/, '$1 à compléter').replace(/^À corriger$/, 'À compléter'); } }`)(t); }, ['feuille-1']]],
     ['393', 'faux', { exemple: true, elec: true }, ['2D', 1200, UNE(true), ['plan-0'], dessiner(BOUCLIER(1)), ['plan-1'], CONTROLE, ['feuille-0']]],

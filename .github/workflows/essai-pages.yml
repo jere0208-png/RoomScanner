@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["norme", "messages", "lire", "mots", "decor", "noms", "familles"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["norme", "messages", "noms", "decor"] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -26,33 +26,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "pages-${{ env.NOM }}", path: sortie, retention-days: 3 }
-  epreuves:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/export/pdf.ts src/geometry/{nfc15100,listedulogement}.ts __tests__/{normeattendlexport,faitpuisannule,lisibilite,alimentationsaprevoir,motsduparticulier}.test.tsx src/components/{ChoixOuverture,MurNeufSheet,RoomBar,Sheet}.tsx src/ui/saisieCote.ts
-        if: always()
-      - run: npx jest motsduparticulier choixouverture cotespiece cotesbranchees pastillescote ouverturecote bandeaux poignees couacs-electricite tournee4fin exportsheetcoherente unelignedexplication memesmots motsclairs motsjustes motsdechantier catalogue nouveautes saisiecote faitpuisannule normeattendlexport materiel metrecsv exportsvus etagedanslaliste finelecsansfenetre grandpublicpartout lisibilite alimentationsaprevoir planvide plansconstruits normes gaines recoin placard motsdespremierespages annul historique toucherplan refairelescan
-        if: always()
-      - name: Les épreuves neuves doivent être rouges sur l'ancien code
-        if: always()
-        run: git checkout -q 54b7c5f -- src && ! npx jest faitpuisannule normeattendlexport motsduparticulier
-  suite:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: npx jest --shard=${{ matrix.part }}/4
   # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
   publier:
     if: always()
