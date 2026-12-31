@@ -12288,8 +12288,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(walls.some((w) => !!w.color) ? { showTextures: true } : {}),
         screen: 'result',
         /*
-          À « Continuer », le mode Électricité pose l'implantation aux normes
-          — même sans meuble (voir `integrerLeScan`, dans `ResultScreen`).
+          Un scan vient d'arriver : `ResultScreen` l'oublie en paraissant, et
+          ne pose rien, même en mode Électricité.
         */
         arrivage: { meubles: objects.length },
         /*
