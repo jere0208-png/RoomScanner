@@ -35,6 +35,8 @@ jest.mock('react-native-room-scan', () => ({
     sharePDF: jest.fn(async () => true),
     // L'aperçu du dossier : sans natif, pas d'images — l'écran montre le sommaire.
     apercuPdf: jest.fn(async () => null),
+    apercuPdfZone: jest.fn(async () => null),
+    oublierApercu: jest.fn(),
     shareText: jest.fn(async () => true),
     shareFile: jest.fn(async () => true),
     viewModel: jest.fn(async () => false),

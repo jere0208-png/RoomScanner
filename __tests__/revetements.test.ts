@@ -58,6 +58,11 @@ it('n’en pose ni derrière un meuble bas tout seul, ni derrière un îlot', ()
   expect(panneaux([meuble('evier', 2, 1.5)])).toHaveLength(0);
 });
 
+it('ne pose pas de carreaux derrière une baignoire îlot : elle se tient à distance du mur', () => {
+  expect(carreaux([meuble('baignoire', 2, 0.38)]).length).toBeGreaterThan(0);
+  expect(carreaux([meuble('baignoireIlot', 2, 0.42)])).toHaveLength(0);
+});
+
 it('carrelle les murs de la douche sur sept rangs entiers, et eux seuls', () => {
   const p = carreaux([meuble('douche', 0.452, 0.452)]);
   expect(new Set(p.map((f) => f.wallId))).toEqual(new Set(['n', 'o']));

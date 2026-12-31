@@ -170,6 +170,18 @@ export interface Face3D {
   bordDe?: number;
   /** Numéro de ce pan, pour que ses arêtes le retrouvent. */
   panId?: number;
+  /**
+   * LES COUTURES D'UN PAN DE MUR — les hauteurs où un voisin s'arrête en
+   * chemin sur son bord p (`pts[0]`–`pts[3]`) ou q (`pts[1]`–`pts[2]`).
+   *
+   * Des points gris près des fenêtres : le trumeau montait d'un trait du sol
+   * au plafond, quand l'allège, le tableau et le linteau d'à côté se
+   * coupaient au bord de la baie. Une arête longue d'un côté, trois courtes
+   * de l'autre : la carte graphique arrondit les deux différemment, et des
+   * pixels n'étaient couverts par personne. Seule la carte graphique s'en
+   * sert (`contourCousu`) ; le canevas et le PDF gardent leur rectangle.
+   */
+  coutures?: { p: number[]; q: number[] };
   /** Trait pointillé : réservé aux passages, qui sont des vides. */
   dashed?: boolean;
   /**
@@ -2367,9 +2379,15 @@ export function buildScene(
        * trait de haut en bas au droit de chaque jambage.
        */
       montants?: { p?: [number, number][]; q?: [number, number][] };
+      /** Les vides que bordent les bouts p et q (voir `Face3D.coutures`). */
+      vides?: { p?: [number, number][]; q?: [number, number][] };
     } = {},
   ) => {
     const restreint = !!o.montants;
+    /** Les hauteurs où le bord d'une tuile rencontre le coin d'un vide, bords de la tuile exclus. */
+    const couturesDe = (tranches: [number, number][] | undefined, bot: number, top: number): number[] => [
+      ...new Set((tranches ?? []).flat().filter((y) => y > bot + 1e-3 && y < top - 1e-3)),
+    ];
     const cols = o.whole
       ? 1
       : Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / step));
@@ -2418,9 +2436,12 @@ export function buildScene(
           doigt. Tracé AVEC son pan, le contour ne peut plus être ni perdu ni
           déplacé — et le modèle s'allège des trois quarts de ses faces.
         */
+        const cp = i === 0 ? couturesDe(o.vides?.p, bot, top) : [];
+        const cq = i === cols - 1 ? couturesDe(o.vides?.q, bot, top) : [];
         faces.push({
           panId: panCourant,
           pts: vquad(s0, s1, bot, top),
+          ...(cp.length + cq.length ? { coutures: { p: cp, q: cq } } : {}),
           fill: paint,
           stroke: o.whole && !restreint ? o.outline ?? null : null,
           shade: o.shade,
@@ -2667,10 +2688,16 @@ export function buildScene(
       tex?: SurfaceTexture,
       uFrom = 0,
       uTo = 1,
-      extra: { cutaway?: boolean; fill?: string; montants?: { p?: [number, number][]; q?: [number, number][] } } = {},
+      extra: {
+        cutaway?: boolean;
+        fill?: string;
+        montants?: { p?: [number, number][]; q?: [number, number][] };
+        vides?: { p?: [number, number][]; q?: [number, number][] };
+      } = {},
     ) =>
       pushStrips(p, r, yb, yt, extra.fill ?? o.fill, {
         montants: extra.montants,
+        vides: extra.vides,
         shade: o.shade ?? true,
         captured: o.captured,
         tex,
@@ -2691,11 +2718,13 @@ export function buildScene(
     face(p1, r1, o.texOnPlus ? o.tex : undefined, t0, t1, {
       cutaway: dehors === undefined ? undefined : !o.texOnPlus,
       montants: montants && { p: montants.debut, q: montants.fin },
+      vides: { p: o.chants?.debut, q: o.chants?.fin },
     });
     face(r2, p2, o.texOnPlus ? undefined : o.tex, t1, t0, {
       cutaway: dehors === undefined ? undefined : !!o.texOnPlus,
       fill: o.fillMoins,
       montants: montants && { p: montants.fin, q: montants.debut },
+      vides: { p: o.chants?.fin, q: o.chants?.debut },
     });
     if (o.facesSeules) return;
     // Tableaux (chants) : trop étroits pour mériter un découpage. Seulement
@@ -4672,8 +4701,10 @@ export function buildScene(
  */
 const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i;
 const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|meubleangle|ilot|evier|colonne(four|cuisine))/i;
+/** Posée à distance du mur : ni faïence derrière elle — un panneau de carreaux y flottait, seul —, ni plinthe coupée. */
+const EN_ILOT = /^(sur-mesure:)?baignoireilot/i;
 const estEncastre = (m: PoseDeMeuble): boolean =>
-  m.yb < 0.05 && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+  m.yb < 0.05 && !EN_ILOT.test(m.modele ?? '') && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
 
 /** Ce qu'un élément appelle sur son mur : de la faïence, ou une crédence (voir `revetements`). */
 const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {

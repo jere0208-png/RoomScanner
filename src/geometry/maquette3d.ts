@@ -30,6 +30,7 @@ import {
   MATIERE,
   aretesDuBati,
   composantes,
+  contourCousu,
   normaleDuContour,
   orienterVers,
   sensDesLames,
@@ -56,20 +57,21 @@ export interface MaillageDeMaquette {
 }
 
 /** Les triangles d'une face, tournés vers sa normale quand elle en a une. */
-function triangles(face: Face3D): { tris: [number, number, number][]; oriente: boolean; voulue: P3 | null } {
+function triangles(face: Face3D): { pts: P3[]; tris: [number, number, number][]; oriente: boolean; voulue: P3 | null } {
   const voulue: P3 | null = face.isFloor
     ? { x: 0, y: 1, z: 0 }
     : face.isCeiling
     ? { x: 0, y: -1, z: 0 }
     : face.normal ?? null;
-  let tris = triangulerContour(face.pts);
+  const pts = contourCousu(face);
+  let tris = triangulerContour(pts);
   if (voulue) {
     const n = normaleDuContour(face.pts);
     if (n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0) {
       tris = tris.map(([a, b, c]) => [c, b, a]);
     }
   }
-  return { tris, oriente: !!voulue, voulue };
+  return { pts, tris, oriente: !!voulue, voulue };
 }
 
 /**
@@ -115,7 +117,7 @@ export function maillageDeLaMaquette(
       habilleur.ajouter(face.habillage, triangulerContour, orienterVers(voulue));
       continue;
     }
-    const { tris, oriente, voulue } = triangles(face);
+    const { pts, tris, oriente, voulue } = triangles(face);
     if (tris.length === 0) continue;
     if (!face.meuble && !face.appareil && !face.plinthe) {
       const n = normaleDuContour(face.pts);
@@ -137,7 +139,7 @@ export function maillageDeLaMaquette(
     }
     const cible = face.sansModele ? out.legers : face.cutaway && face.normal ? out.ecorche : oriente ? out.orientes : out.maillage;
     for (const t of tris) {
-      for (const i of t) cible.push(face.pts[i].x, face.pts[i].y, face.pts[i].z);
+      for (const i of t) cible.push(pts[i].x, pts[i].y, pts[i].z);
       cible.push(r, g, b);
     }
   }
