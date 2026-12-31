@@ -2525,6 +2525,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         : null,
     );
   }, [pier, pierRun]);
+  // Son mur parti, le retour s'oublie : gardé, « Annuler » rouvrait sa fiche.
+  useEffect(() => {
+    if (pier && !pierRun) setPier(null);
+  }, [pier, pierRun]);
   // La trame du logement : c'est SUR ELLE que les angles s'aimantent, et
   // jamais sur les axes de l'écran — un scan commencé de biais donnerait
   // sinon des meubles de biais avec des murs droits.
