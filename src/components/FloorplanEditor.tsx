@@ -3022,7 +3022,34 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       }
       return mieux;
     };
-    for (const part of parts) {
+    /*
+      UNE FAMILLE S'ÉCRIT D'UNE SEULE FAÇON. Trente chambres : quatre rangées
+      disaient « Ch. 12 », la dernière « Chambre 13 », au ras de ses murs. Dès
+      que le tiers s'abrège, les autres suivent ; une petite chambre seule
+      n'abrège pas ses sœurs. Le document imprimé garde sa règle à lui.
+    */
+    const famille = (part: (typeof parts)[number]) => (roomById.get(part.roomId)?.name ?? '').replace(/\s*\d+$/, '');
+    const enCourt = new Set<string>();
+    const brefs = new Set<string>();
+    const file = [...parts];
+    /** Tous rangés : les familles à demi abrégées, dont les noms entiers se rangent une seconde fois. */
+    const uneFamille = () => {
+      const lots = new Map<string, typeof parts>();
+      for (const part of parts) if (out.has(part.roomId)) lots.set(famille(part), [...(lots.get(famille(part)) ?? []), part]);
+      for (const [nom, lot] of lots) {
+        const longs = lot.filter((part) => {
+          const e = out.get(part.roomId)!;
+          return !e.rappel && (!brefs.has(part.roomId) || e.textes[0].role === 'ligne');
+        });
+        const courts = lot.filter((part) => brefs.has(part.roomId)).length;
+        if (nom === '' || longs.length === 0 || courts < 2 || courts * 3 < lot.length) continue;
+        enCourt.add(nom);
+        file.push(...longs);
+      }
+      return file.length > parts.length;
+    };
+    for (let i = 0; i < file.length || (i === parts.length && !pleinCadre && uneFamille()); i++) {
+      const part = file[i];
       // Fin de scan : une pièce ouverte n'a pas de surface à annoncer, ses tirets le disent.
       if (manquants && !part.surface?.exact) continue;
       const roomName = roomById.get(part.roomId)?.name ?? '';
@@ -3242,14 +3269,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         for (const essai of lot) for (const f of RESSERRES.filter((x) => x <= 0.8)) essais.push([essai, f]);
       }
       // Le nom entier au ras d'un meuble vaut mieux que son abrégé avec de l'air.
-      const enClair = essais.filter(([essai]) => !abrege(essai));
       const enBref = essais.filter(([essai]) => abrege(essai));
+      // Sur deux lignes comme ses sœurs ; sur une seule, un couloir garde sa place.
+      const possibles = enCourt.has(famille(part)) && enBref.length > 0 ? [...enBref].sort(([a], [b]) => Number(a[0].role === 'ligne') - Number(b[0].role === 'ligne')) : essais;
+      const enClair = possibles.filter(([essai]) => !abrege(essai));
+      const brefsDAbord = possibles.filter(([essai]) => abrege(essai));
       // Le nom d'une grande pièce ne descend sous les cotes que s'il ne tient pas autrement.
       const grande = !pleinCadre && (part.surface?.area ?? 0) >= GRANDE_PIECE;
       const auLarge = grande ? enClair.filter(([, f]) => f >= SERRE_DES_GRANDES) : [];
       premier: for (const [lot, gardes] of [
         [auLarge, aeres], [auLarge, serres], [auLarge, obstacles],
-        [enClair, aeres], [enClair, serres], [enClair, obstacles], [enBref, aeres], [enBref, obstacles],
+        [enClair, aeres], [enClair, serres], [enClair, obstacles], [brefsDAbord, aeres], [brefsDAbord, obstacles],
       ] as const) {
         for (const [essai, f] of lot) {
           const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
@@ -3302,7 +3332,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           « Bureau · 4,38 m² », sur une ligne, tient dessous avec de l'air.
         */
         let moindre = Infinity;
-        for (const [essai, f] of essais) {
+        for (const [essai, f] of possibles) {
           if (avecAire && !essai.some((l) => l.role === 'aire' || l.role === 'ligne')) continue;
           const trouve = chercher(
             essai,
@@ -3397,6 +3427,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       }
       const q = mMots.toPx(pos);
       placesHors.push({ x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h });
+      if (abrege(retenues)) brefs.add(part.roomId);
       const montee = monteeDuNom(retenues.length, k * echelle);
       out.set(part.roomId, {
         pos,
@@ -3410,6 +3441,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         ...(rappel ? { rappel } : {}),
         ...(ample ? { ample } : {}),
       });
+    }
+    // Au zoom aussi, une famille abrégée retrouve ses mots d'un seul coup.
+    const abreges = new Map<string, string[]>();
+    for (const part of parts) if (brefs.has(part.roomId)) abreges.set(famille(part), [...(abreges.get(famille(part)) ?? []), part.roomId]);
+    for (const [nom, ids] of abreges) {
+      if (ids.length < 2 || parts.some((part) => famille(part) === nom && out.has(part.roomId) && !brefs.has(part.roomId))) continue;
+      const des = Math.max(...ids.map((id) => out.get(id)!.ample?.des ?? 0));
+      for (const id of ids) {
+        const { ample, ...car } = out.get(id)!;
+        if (ample) out.set(id, { ...car, ample: { ...ample, des } });
+      }
     }
     /*
       UNE PETITE PIÈCE NE S'ÉCRIT PAS PLUS GROS QU'UNE GRANDE — contrôle du

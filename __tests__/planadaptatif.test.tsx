@@ -128,6 +128,7 @@ describe('le nom de la pièce se resserre avant de sortir', () => {
     const t = monter(W, 560);
     const { toPx } = viseurDuPlan!.cadrage()!;
     const fautes: string[] = [];
+    const ecritures = new Set<string>();
     for (const n of t.root.findAllByType(SvgText).filter((m) => m.props.testID !== 'halo-nom' && /^Ch/.test(texteDe(m)))) {
       const mot = texteDe(n);
       // Inter gras, mesuré : « Chambre 13 » fait 5,78 corps, « Chambre 3 » 5,30, « Ch. 13 » 2,98.
@@ -137,8 +138,11 @@ describe('le nom de la pièce se resserre avant de sortir', () => {
       const x = aLEcran(n, { x: Number(n.props.x), y: 0 }).x;
       const [x0, x1] = [c * 3.08 + 0.07, (c + 1) * 3.08 - 0.07].map((v) => toPx({ x: v, z: 0 }).x);
       if (x - large / 2 < x0 || x + large / 2 > x1) fautes.push(`${mot} ${(x - large / 2 - x0).toFixed(1)} ${(x1 - x - large / 2).toFixed(1)}`);
+      ecritures.add(/^Chambre/.test(mot) ? 'Chambre' : 'Ch.');
     }
     expect(fautes).toEqual([]);
+    // « Ch. 12 » au-dessus de « Chambre 13 » : une même famille s'écrit d'une seule façon.
+    expect([...ecritures]).toHaveLength(1);
   });
 
   it('l’exemple sur un téléphone : « Entrée » reste dans l’entrée, « Salle d’eau » en toutes lettres', () => {
