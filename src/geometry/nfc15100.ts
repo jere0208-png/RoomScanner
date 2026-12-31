@@ -1683,7 +1683,22 @@ export function checkElectrical(
     const piece = rooms.find((r) => r.id === roomOfFixture(t));
     if (!piece) continue;
     const usage = roomUse(piece.name, piece.kind);
-    if (usage !== 'sdb' && usage !== 'wc') continue;
+    /*
+      LES WC NE SONT PAS UNE SALLE D'EAU : aucune des sources lues n'y interdit
+      le tableau, une seule le déconseille. On le dit, sans alerte.
+    */
+    if (usage === 'wc') {
+      out.push({
+        code: 'tableau',
+        roomId: piece.id,
+        fixtureId: t.id,
+        severity: 'info',
+        message: 'Tableau dans les WC : à éviter',
+        regle: 'Un local sec convient mieux : l’entrée ou un dégagement. À 60 cm au moins d’un lave-mains.',
+      });
+      continue;
+    }
+    if (usage !== 'sdb') continue;
     out.push({
       code: 'tableau',
       roomId: piece.id,
@@ -1760,7 +1775,14 @@ export function checkElectrical(
     const appliques = fixtures.filter(
       (f) => f.kind === 'applique' && roomOfFixture(f) === room.id,
     );
-    if (points.length + appliques.length === 0) {
+    /*
+      LA PRISE COMMANDÉE VAUT UN POINT D'ÉCLAIRAGE au séjour et en chambre, où
+      l'on branche une lampe. Ailleurs, rien ne le confirme : l'alerte reste.
+    */
+    const priseCommandee =
+      (use === 'sejour' || use === 'chambre') &&
+      fixtures.some((f) => roomOfFixture(f) === room.id && estPriseCommandee(f, fixtures));
+    if (points.length + appliques.length === 0 && !priseCommandee) {
       // Dehors, rien ne l'exige : un balcon nu se disait « non réceptionnable ».
       if (use === 'exterieur') continue;
       out.push({
@@ -2227,6 +2249,17 @@ export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKi
   return rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length;
 }
 
+/** Une prise qu'un interrupteur allume : elle est sur l'éclairage, et compte comme un point. */
+function estPriseCommandee(f: Fixture, fixtures: Fixture[]): boolean {
+  return (
+    seCommande(f.kind) &&
+    socketsOf(f.kind) > 0 &&
+    (f.commands ?? []).some((cid) =>
+      fixtures.some((x) => x.id === cid && x.kind !== 'interGeneral' && COMMANDES_MURALES.includes(x.kind)),
+    )
+  );
+}
+
 /**
  * Répartit l'appareillage en circuits et propose la protection de chacun.
  *
@@ -2365,14 +2398,7 @@ export function planCircuits(
     des prises, elle mêlait deux disjoncteurs dans le même boîtier. L'interrupteur
     général n'en fait pas une : il coupe, il ne commande pas.
   */
-  const commandees = fixtures.filter(
-    (f) =>
-      seCommande(f.kind) &&
-      socketsOf(f.kind) > 0 &&
-      (f.commands ?? []).some((cid) =>
-        fixtures.some((x) => x.id === cid && x.kind !== 'interGeneral' && COMMANDES_MURALES.includes(x.kind)),
-      ),
-  );
+  const commandees = fixtures.filter((f) => estPriseCommandee(f, fixtures));
   const socles = fixtures.filter((f) => socketsOf(f.kind) > 0 && !commandees.includes(f));
   const cuisine = socles.filter(isKitchen);
   const ailleurs = socles.filter((f) => !isKitchen(f));

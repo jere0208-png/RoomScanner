@@ -5297,7 +5297,7 @@ export function ResultScreen() {
       alerte(
         'Aucune place libre',
         fix.type === 'poser' && fix.kind === 'tableau'
-          ? 'Le tableau ne va ni dans une salle d’eau ni dans les WC, et aucun ' +
+          ? 'L’app ne pose le tableau ni dans une salle d’eau ni dans les WC, et aucun ' +
               'autre mur n’est libre. Posez-le à la main dans une autre pièce.'
           : 'Les murs de la pièce sont pris — meubles, menuiseries, appareils ' +
               'déjà posés — ou trop près de la douche. Déplacez un meuble, ou ' +
