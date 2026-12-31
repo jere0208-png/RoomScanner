@@ -1623,8 +1623,7 @@ function drawSheetChrome(
     });
   } else {
     drawLogo(d, FRAME.x + 12, ty + 8, 50);
-    d.text('EchoPlan', FRAME.x + 70, ty + 38, 14, INK, { bold: true, align: 'left' });
-    d.text('Scan 3D & plans', FRAME.x + 70, ty + 23, 7.5, GREY, { align: 'left' });
+    d.text('EchoPlan', FRAME.x + 70, ty + 28, 14, INK, { bold: true, align: 'left' });
   }
 
   /*
@@ -9687,24 +9686,33 @@ function gardePage(
   const d = new Draw();
   const x0 = FRAME.x + 30;
   const w = FRAME.w - 60;
-  let y = TETE - 10;
+  let y = TETE - 4;
 
-  // Qui remet le dossier : l'entreprise de l'artisan, ou la marque.
+  /*
+    SOBRE — la marque est au cartouche, une fois : la garde s'ouvrait dessus,
+    en double, avec son slogan. Seule l'entreprise de l'artisan signe en tête :
+    c'est elle qui remet le dossier.
+  */
   const ent = ctx.entreprise?.nom ? ctx.entreprise : null;
   if (ent) {
     d.text(fitText(ent.nom, TITRE_H1, w, true), x0, y, TITRE_H1, INK, { bold: true, align: 'left' });
     const coord = [ent.telephone, ent.email, ent.adresse].filter((x): x is string => !!x && !!x.trim()).join(' · ');
-    if (coord) d.text(fitText(coord, 8.5, w), x0, y - 14, 8.5, GREY, { align: 'left' });
-    // Le SIRET se lit (revue « typographie » : gris clair, 2,6:1 de contraste).
-    if (ent.siret) d.text(fitText(`SIRET ${ent.siret}`, 8, w), x0, y - 26, 8, GREY, { align: 'left' });
-  } else {
-    drawLogo(d, x0, y - 30, 36);
-    d.text('EchoPlan', x0 + 44, y - 12, 13, INK, { bold: true, align: 'left' });
-    d.text('Scan 3D & plans', x0 + 44, y - 24, 7.5, GREY, { align: 'left' });
-  }
+    const sousLeNom = [coord, ent.siret ? `SIRET ${ent.siret}` : ''].filter(Boolean);
+    sousLeNom.forEach((l, i) => d.text(fitText(l, 8.5, w), x0, y - 14 - i * 12, 8.5, GREY, { align: 'left' }));
+    y -= 14 + sousLeNom.length * 12;
+    d.line(x0, y, x0 + w, y, 0.6, GREY_LIGHT);
+    y -= 30;
+  } else y -= 16;
 
-  // Le logement.
-  y -= 96;
+  /*
+    UN CHANTIER POUR L'ÉLECTRICIEN, UN LOGEMENT POUR LES AUTRES — revue
+    « immobilier » : l'agente qui imprime son agence remettait à l'acheteur
+    un « Dossier de chantier », adresse sous « Chantier ». Le client reste
+    un client ; le dossier, hors mode Électricité, est celui du logement.
+  */
+  const chantier = !ctx.particulier && !!ctx.modeElec;
+  d.text(chantier ? 'Dossier de chantier' : 'Dossier du logement', x0, y, 11, GREY, { align: 'left' });
+  y -= 32;
   /*
     UN NOM LONG PASSE À LA LIGNE, IL NE SE COUPE PLUS : la feuille a la place,
     et c'est ici qu'on lit de quel logement il s'agit. Au plus grand corps qui
@@ -9719,42 +9727,25 @@ function gardePage(
     y -= corpsTitre + 4;
     d.text(fitText(titreSuite.join(' '), corpsTitre, w, true), x0, y, corpsTitre, INK, { bold: true, align: 'left' });
   }
-  y -= 22;
-  /*
-    UN CHANTIER POUR L'ÉLECTRICIEN, UN LOGEMENT POUR LES AUTRES — revue
-    « immobilier » : l'agente qui imprime son agence remettait à l'acheteur
-    un « Dossier de chantier », adresse sous « Chantier ». Le client reste
-    un client ; le dossier, hors mode Électricité, est celui du logement.
-  */
-  const chantier = !ctx.particulier && !!ctx.modeElec;
-  d.text(chantier ? 'Dossier de chantier' : 'Dossier du logement', x0, y, 12, GREY, { align: 'left' });
-  if (niveaux && niveaux.length > 1) {
+  y -= 20;
+  // L'adresse d'abord : c'est par elle qu'on reconnaît un logement.
+  if (ctx.address) {
+    const corps = [12, 11, 10].find((t) => fitText(ctx.address!, t, w) === ctx.address) ?? 10;
+    d.text(fitText(ctx.address, corps, w), x0, y, corps, INK, { align: 'left' });
+    y -= 16;
+  }
+  if (ctx.client) {
+    d.text(fitText(`${ctx.particulier ? 'Propriétaire' : 'Client'} : ${ctx.client}`, 10, w), x0, y, 10, GREY, { align: 'left' });
     y -= 15;
+  }
+  if (niveaux && niveaux.length > 1) {
     d.text(fitText(`${niveaux.length} niveaux : ${niveaux.map((x) => x.nom).join(', ')}`, 10, w), x0, y, 10, GREY, {
       align: 'left',
     });
-  }
-  y -= 26;
-  const two = (v: number) => String(v).padStart(2, '0');
-  const leJour = (t: Date) => `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()}`;
-  const edite = leJour(new Date());
-  // Le jour du relevé, quand il n'est pas celui de l'export (revue « structure »).
-  const releve = ctx.releveLe ? leJour(new Date(ctx.releveLe)) : null;
-  const lignes: [string, string | undefined][] = [
-    [ctx.particulier ? 'Propriétaire' : 'Client', ctx.client],
-    [chantier ? 'Chantier' : 'Adresse', ctx.address],
-    ['Relevé le', releve && releve !== edite ? releve : undefined],
-    ['Édité le', edite],
-  ];
-  for (const [mot, valeur] of lignes) {
-    if (!valeur) continue;
-    // Les étiquettes se lisent imprimées : le gris des textes, pas celui des filets.
-    d.text(mot.toUpperCase(), x0, y, 7.5, GREY, { align: 'left' });
-    d.text(fitText(valeur, 10.5, w - 90), x0 + 90, y, 10.5, INK, { align: 'left' });
-    y -= 16;
+    y -= 15;
   }
 
-  // Ses chiffres : trois cases, sur tous les niveaux du logement.
+  // Ses chiffres, sur tous les niveaux du logement.
   let nPieces = 0;
   let sol = 0;
   let habitable = 0;
@@ -9780,8 +9771,12 @@ function gardePage(
     avecHabitable = avecHabitable || hab.pieces.length > 0;
     aVerifier += hab.aVerifier;
   }
+  const two = (v: number) => String(v).padStart(2, '0');
+  const leJour = (t: Date) => `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()}`;
+  const edite = leJour(new Date());
+  // Le jour du relevé, quand il n'est pas celui de l'export (revue « structure »).
+  const releve = ctx.releveLe ? leJour(new Date(ctx.releveLe)) : null;
   const cases: [string, string][] = [
-    ['Pièces', String(nPieces)],
     // Une pièce restée ouverte : la surface est approchée, et elle le dit
     // (revue « Malik » : « 129,4 m² » sous une mezzanine ouverte).
     ['Surface au sol', `${toutFerme ? '' : '≈ '}${frM2(sol)} m²`],
@@ -9791,36 +9786,33 @@ function gardePage(
     // case (revues « Léon » et « Malik »).
     ...(avecHabitable && (Math.abs(habitable - sol) >= 0.05 || aVerifier > 0)
       ? ([
-          [aVerifier > 0 ? 'Habitable estimée · à vérifier' : 'Habitable estimée', `≈ ${frM2(habitable)} m²`],
+          [aVerifier > 0 ? 'Habitable, à vérifier' : 'Habitable estimée', `≈ ${frM2(habitable)} m²`],
         ] as [string, string][])
       : []),
+    ['Pièces', String(nPieces)],
+    releve && releve !== edite ? ['Relevé le', releve] : ['Édité le', edite],
   ];
-  y -= 14;
-  const large = (w - 2 * 12) / 3;
-  cases.forEach(([mot, valeur], i) => {
-    const cx = x0 + i * (large + 12);
-    d.rect(cx, y - 46, large, 46, '#F4F6FA', null, 0);
-    d.text(mot.toUpperCase(), cx + 12, y - 16, 7, GREY, { align: 'left' });
-    d.text(valeur, cx + 12, y - 36, 16, INK, { bold: true, align: 'left' });
-  });
-  y -= 46;
+  /** La bande des chiffres, entre la vue et le contenu. */
+  const FAITS = 44;
 
   /*
     LE CONTENU DÉCIDE DE SA PLACE — avec les deux parties et une ligne par
-    pièce sous les murs de face, la liste ne tient plus toujours dans les
-    190 points d'avant : la vue d'ensemble lui cède ce qu'il faut, et
-    disparaît plutôt que de se réduire à une vignette illisible.
+    pièce sous les murs de face, la liste peut être longue : la vue d'ensemble
+    lui cède ce qu'il faut, et disparaît plutôt que de se réduire à une
+    vignette illisible. Courte, elle rend sa place à la vue.
 
     AVANT DE DISPARAÎTRE, LES PIÈCES SE SERRENT, à la suite sur quelques
     lignes : c'est la seule vue 3D du dossier, et onze pièces l'effaçaient.
   */
   const basDe = (lignes: LigneDuContenu[]) =>
-    FRAME.y + TITLE_H + Math.max(190, 52 + lignes.reduce((h, l) => h + PAS_DU_CONTENU[l.sorte], 0));
+    FRAME.y + TITLE_H + 52 + lignes.reduce((h, l) => h + PAS_DU_CONTENU[l.sorte], 0);
+  /** Ce qui reste à la vue, une fois les chiffres et la liste posés. */
+  const resteALaVue = (lignes: LigneDuContenu[]) => y - 12 - (basDe(lignes) + FAITS);
   const montrerLaVue = avecVue && ctx.walls.length > 0;
   let contenu = contenuDuDossier(suite);
-  if (montrerLaVue && y - 20 - basDe(contenu) <= 120) {
+  if (montrerLaVue && resteALaVue(contenu) <= 120) {
     const serre = serrerLesPieces(contenu, w - 34);
-    if (y - 20 - basDe(serre) > 120) contenu = serre;
+    if (resteALaVue(serre) > 120) contenu = serre;
   }
   /*
     LA LISTE NE MONTE PAS SUR LES CHIFFRES — relecture des documents : une
@@ -9828,19 +9820,29 @@ function gardePage(
     cases. Sans place pour la vue, les pièces se serrent aussi ; puis les
     lignes se rapprochent, juste de ce qu'il faut.
   */
-  const plafond = y - 14;
+  const plafond = y - 8 - FAITS;
   if (basDe(contenu) > plafond) contenu = serrerLesPieces(contenu, w - 34);
   const hauteurDesLignes = contenu.reduce((h, l) => h + PAS_DU_CONTENU[l.sorte], 0);
   const serrage = Math.max(0.8, Math.min(1, (plafond - FRAME.y - TITLE_H - 52) / Math.max(1, hauteurDesLignes)));
   const pasDe = (l: LigneDuContenu) => PAS_DU_CONTENU[l.sorte] * serrage;
-  const basVue = Math.min(basDe(contenu), plafond);
-  if (montrerLaVue && y - 20 - basVue > 120) {
+  const voit = montrerLaVue && resteALaVue(contenu) > 120;
+  // Sans vue, la liste suit les chiffres au lieu de pendre en bas de page.
+  const hautDuContenu = voit ? basDe(contenu) : plafond;
+  const basVue = hautDuContenu + FAITS;
+  cases.forEach(([mot, valeur], i) => {
+    const cx = x0 + (i * w) / cases.length;
+    const retrait = i === 0 ? 0 : 12;
+    if (i > 0) d.line(cx, basVue - 6, cx, basVue - 34, 0.6, GREY_LIGHT);
+    d.text(mot.toUpperCase(), cx + retrait, basVue - 12, 7, GREY, { align: 'left' });
+    d.text(valeur, cx + retrait, basVue - 30, 14, INK, { bold: true, align: 'left' });
+  });
+  if (voit) {
     draw3DView(
       d,
       ctx.walls,
       ctx.openings,
       ctx.objects,
-      { x: x0, y: basVue, w, h: y - 20 - basVue },
+      { x: x0, y: basVue, w, h: y - 12 - basVue },
       // Sans zoom : `draw3DView` cadre alors sur ce qu'il dessine vraiment, au
       // plus grand dans la case. Un agrandissement fixe rognait les studios.
       DEFAULT_PDF_VIEWS[0],
@@ -9860,7 +9862,7 @@ function gardePage(
     numéros : un dossier de trente murs de face ne déroule pas trente
     lignes, il dit « Élévations, 6 à 35 », puis où est chaque pièce.
   */
-  let yl = basVue - 22;
+  let yl = hautDuContenu - 22;
   d.text('Contenu du dossier', x0, yl, TITRE_H2, INK, { bold: true, align: 'left' });
   yl -= 6;
   d.line(x0, yl, x0 + w, yl, 0.6, INK);
