@@ -413,7 +413,8 @@ function commandesDeVolet(p: PieceAEquiper): PlaceDeCommande[] {
       const libres = p.places(H_INTER, new Set()).find((x) => x.wall.id === m.wall.id)?.libres ?? [];
       // D'aplomb avec ce qui est déjà là, à dix centimètres près.
       const aplomb = (t: number) => p.auxMurs.find((f) => f.wallId === m.wall.id && f.side === m.side && Math.abs(f.along - t) < 0.1 && Math.abs(f.height - H_INTER) > 0.2)?.along ?? t;
-      const along = [aplomb(t1 + RECUL_VOLET), aplomb(t0 - RECUL_VOLET)].find(
+      // L'aplomb d'abord ; pris, la place nue, puis dix centimètres plus loin : le volet restait sans commande.
+      const along = [1, -1].flatMap((s) => { const t = (s > 0 ? t1 : t0) + s * RECUL_VOLET; return [aplomb(t), t, t + s * 0.1]; }).find(
         (t) =>
           libres.some(([x, y]) => t >= x - 1e-6 && t <= y + 1e-6) &&
           p.permis('volet', m.wall, t, m.side, H_INTER) &&
@@ -601,10 +602,12 @@ function contreLaRj(
 ): { wall: WallSeg; along: number; side: 1 | -1; height: number } | null {
   for (const rj of fixtures.filter((f) => rjOf(f.kind) > 0)) {
     const pas = (FIXTURES[rj.kind].w + FIXTURES.rj45.w) / 2 + 0.005;
-    // Sans elle : c'est justement contre elle qu'on pose.
-    const places = placesLibres(murs, openings, objets, fixtures.filter((f) => f !== rj), interieur, rj.height, sol);
+    // Sans elle ni sa plaque : c'est justement contre elles qu'on pose, sans les recouvrir.
+    const plaque = fixtures.filter((f) => f === rj || (!!rj.group && f.group === rj.group));
+    const places = placesLibres(murs, openings, objets, fixtures.filter((f) => !plaque.includes(f)), interieur, rj.height, sol);
     const m = places.find((p) => p.wall.id === rj.wallId && p.side === rj.side);
-    const along = [rj.along + pas, rj.along - pas].find((t) => m?.libres.some(([x0, x1]) => t >= x0 && t <= x1));
+    const couvre = (t: number) => plaque.some((f) => f !== rj && Math.abs(f.along - t) < (FIXTURES[f.kind].w + FIXTURES.rj45.w) / 2);
+    const along = [rj.along + pas, rj.along - pas].find((t) => !couvre(t) && m?.libres.some(([x0, x1]) => t >= x0 && t <= x1));
     if (m && along !== undefined) return { wall: m.wall, along, side: m.side, height: rj.height };
   }
   return null;
@@ -1317,7 +1320,10 @@ function prisePourCetAppareil(kind: 'prise20' | 'prise32', usage: string, roomId
           if (surCeMur.some((f) => f.height < 0.8 && Math.abs(f.along - along) < (f.usage ? jeu(f) : 0.2))) continue;
           const p = devantLeMur(m, along);
           // Rien pour se repérer : au milieu du plus long morceau de plan.
-          const note = repere ? -Math.hypot(repere.p.x - p.x, repere.p.z - p.z) : (x1 - x0) / 2 - Math.abs(along - (x0 + x1) / 2);
+          const la = repere ? -Math.hypot(repere.p.x - p.x, repere.p.z - p.z) : (x1 - x0) / 2 - Math.abs(along - (x0 + x1) / 2);
+          // Les feux ne sont pas encore là : on leur garde leur place entre les prises du plan, jamais dessous.
+          const sousUnePrise = feux || (usage !== 'FO' && usage !== 'PL') ? 0 : Math.max(0, ...credence.map((f) => 0.4 + FIXTURES[f.kind].w / 2 - Math.abs(f.along - along)));
+          const note = la - 10 * sousUnePrise;
           if (mieux && note <= mieux.note + 1e-9) continue;
           const pose: Fixture = { id: '', kind, wallId: m.wall.id, along, height, side: m.side, usage };
           if (constatsDePose([m.wall], ctx.openings, [], [pose]).length > 0) continue;
@@ -1434,7 +1440,8 @@ export function completerAuxNormes(
       laisses.add(c.message);
       if (c.fix.type === 'poser' && c.fix.kind === 'tableau') {
         const { pan, ...r } = placeDuTableau({ ...ctx, fixtures });
-        if (!pan && 'pourquoi' in r) manques.push(`Tableau électrique : ${r.pourquoi}, à placer sur place`);
+        // Rien que des chambres au plan : l'entrée n'est pas relevée, le contrôle le rappelle déjà.
+        if (!pan && 'pourquoi' in r && r.pourquoi) manques.push(`Tableau électrique : ${r.pourquoi}, à placer sur place, près de l’entrée`);
       }
       dernier = null;
       continue;

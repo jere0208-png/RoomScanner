@@ -109,13 +109,14 @@ function entrees(l: Logement): WallSeg[] {
 /** Où l'on cherche le tableau, dans l'ordre. `null` : jamais là. */
 function rangDuTableau(r: Piece): number | null {
   const use = roomUse(r.name, r.kind);
-  if (use === 'exterieur' || use === 'sdb' || use === 'wc') return null;
+  // La chambre : on n'y réveille personne pour réarmer un disjoncteur. L'usage, pas la norme.
+  if (use === 'exterieur' || use === 'sdb' || use === 'wc' || use === 'chambre') return null;
   if (use === 'circulation') return 0;
   if (use === 'autre') return /dressing|placard/i.test(r.name) ? 4 : /buanderie|cellier|garage|local/i.test(r.name) ? 1 : 2;
-  return use === 'sejour' || use === 'cuisine' ? 2 : use === 'bureau' ? 3 : 5;
+  return use === 'sejour' || use === 'cuisine' ? 2 : 3;
 }
 
-/** La place du tableau, ou `pourquoi` il n'en a pas : on n'en invente pas. */
+/** La place du tableau, ou `pourquoi` il n'en a pas (vide : aucune pièce du plan ne le reçoit) : on n'en invente pas. */
 export function placeDuTableau(l: Logement, roomId?: string): { pan: Pan } | { pan: null; pourquoi: string } {
   const pieces = l.rooms
     .filter((r) => !roomId || r.id === roomId)
@@ -123,7 +124,7 @@ export function placeDuTableau(l: Logement, roomId?: string): { pan: Pan } | { p
       const rang = rangDuTableau(r);
       return rang === null ? [] : [{ r, rang }];
     });
-  if (pieces.length === 0) return { pan: null, pourquoi: 'aucune pièce sèche au plan' };
+  if (pieces.length === 0) return { pan: null, pourquoi: '' };
   const portes = entrees(l).map(milieu);
   let mieux: { note: number; pan: Pan } | null = null as { note: number; pan: Pan } | null;
   for (const { r, rang } of pieces) {

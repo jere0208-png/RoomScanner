@@ -159,7 +159,7 @@ export function defauts(plan: PlanDuBanc, r: Installation): string[] {
         if (Math.abs(a.d) < 0.2 && Math.min(a.t, b.t) < f.along + 0.29 && Math.max(a.t, b.t) > f.along - 0.29) out.push('tableau : au droit d’une baie');
       }
       for (const g of r.fixtures) if (g !== f && g.wallId === f.wallId && g.side === f.side && Math.abs(g.along - f.along) < 0.28 + FIXTURES[g.kind].w / 2) out.push(`tableau : ${g.kind} dans l’espace technique`);
-      if (/bains|WC|salle d.eau/i.test(chezElle?.name ?? '')) out.push(`tableau en ${chezElle?.name}`);
+      if (/bains|WC|salle d.eau|chambre/i.test(chezElle?.name ?? '')) out.push(`tableau en ${chezElle?.name}`);
     }
     // UNE COMMANDE CACHÉE : quel que soit le meuble, on ne le tire pas pour allumer.
     if (['inter', 'va', 'poussoir', 'voletCmd', 'thermostat'].includes(f.kind)) {
@@ -183,8 +183,8 @@ export function defauts(plan: PlanDuBanc, r: Installation): string[] {
     const mot = quoi && USAGES.find((u) => u.sigle === quoi.usage)?.label.toLowerCase();
     if (quoi && adosse && !r.fixtures.some((f) => f.usage === quoi.usage) && !r.rapport.some((l) => /à placer sur place/.test(l) && l.toLowerCase().includes(mot!))) out.push(`${o.modele} sans prise`);
   }
-  // PAS DE TABLEAU : le rapport doit le dire.
-  if (r.fixtures.length > 0 && !r.fixtures.some((f) => f.kind === 'tableau') && !r.rapport.some((l) => /^Tableau électrique : /.test(l))) out.push('pas de tableau, et rien ne le dit');
+  // PAS DE TABLEAU : le rapport doit le dire, ou le contrôle.
+  if (r.fixtures.length > 0 && !r.fixtures.some((f) => f.kind === 'tableau') && !r.rapport.some((l) => /^Tableau électrique : /.test(l)) && !r.constats.some((c) => /tableau/i.test(c.message))) out.push('pas de tableau, et rien ne le dit');
   /*
     LE CONTRÔLE N'ACCUSE AUCUNE POSE DE L'AUTO : une alerte ne peut dire que ce
     qui manque et n'a trouvé aucune place, jamais une faute de placement.
