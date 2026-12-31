@@ -46,7 +46,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Path as SvgPath } from 'react-native-svg';
-import { PLAFOND_BARRE, useTheme } from '../../theme';
+import { estSombre, PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
 import { CATALOGUE, articlesDeLaFamille, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
@@ -271,17 +271,20 @@ export function FurnitureThumb({
   const finesse = Math.min(2, PixelRatio.get() || 1);
   const lw = Math.round(W * finesse);
   const lh = Math.round(H * finesse);
-  const meuble = { key: item.key, category: item.category, w: item.w, d: item.d, h: item.h };
-  const [faite, setImage] = React.useState<string | null>(() => vignetteEnCache(meuble, lw, lh));
+  // En thème sombre, ses noirs se détachent de la case : une image par thème.
+  const sombre = estSombre(useTheme());
+  const meuble = { key: item.key, category: item.category, w: item.w, d: item.d, h: item.h, ...(sombre ? { sombre } : {}) };
+  const [montree, setImage] = React.useState<{ uri: string | null; sombre: boolean }>(() => ({ uri: vignetteEnCache(meuble, lw, lh), sombre }));
+  const faite = montree.sombre === sombre ? montree.uri : null;
   React.useEffect(() => {
     if (faite) return;
     const fabriquer = () => vignetteDuMeuble(meuble, lw, lh);
-    const montrer = () => setImage(fabriquer());
+    const montrer = () => setImage({ uri: fabriquer(), sombre });
     if (regard && place) return regard.attendre(place, fabriquer, montrer);
     const t = setTimeout(montrer, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.key, lw, lh, regard, place]);
+  }, [item.key, lw, lh, regard, place, sombre]);
   // Sa vignette prête, elle n'écoute plus : le défilement ne la redessine pas.
   const [proche, setProche] = React.useState(premiere || !regard);
   // Prête mais pas encore montrée, elle se montre dès qu'on s'en approche.
