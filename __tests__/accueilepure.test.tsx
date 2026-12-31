@@ -123,10 +123,6 @@ describe('la question d’usage parle au particulier', () => {
   it('la carte électricité ne cite plus « NF C 15-100 »', () => {
     useUsage.setState({ charge: true, choisi: false });
     const t = monter(<PremierLancement onFini={() => {}} />);
-    const passer = t.root.findAll(
-      (n) => typeof n.props?.onPress === 'function' && String(n.props?.accessibilityLabel ?? '').startsWith('Passer'),
-    )[0];
-    act(() => passer.props.onPress());
     const vu = mots(t);
     expect(vu).toContain('Prévoir l’électricité');
     expect(vu).not.toContain('NF C');
