@@ -476,7 +476,10 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
   const assez = Math.max(8, l.aire / 4);
   // Quatre idées à la fois, c'est un magasin : trois suffisent à une pièce.
   const valeur = (p: PropositionDEclairage) => p.note - 1.2 * Math.max(0, p.points.length - assez) - 4 * Math.max(0, new Set(p.familles).size - 3) + (p.familles.some((f) => f === 'table' || f === 'ilot') ? 3 : p.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1.5 : 0);
-  const tete = out.reduce((k, p, i) => (valeur(p) > valeur(out[k]) ? i : k), 0);
+  // … sans céder plus de dix points : sobre, pas pauvre.
+  const plancher = Math.max(0, ...out.map((p) => p.note)) - 10;
+  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + valeur(p);
+  const tete = out.reduce((k, p, i) => (rang(p) > rang(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));
 }
