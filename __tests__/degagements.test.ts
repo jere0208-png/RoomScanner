@@ -30,7 +30,10 @@ it.each([
   ['une chaise dans un coin', 30, 30, [20, 200, 20, 200]],
   ['un lit serré', 90, 110, [30, 30, 25, 60]],
   ['un meuble au large', 60, 40, [220, 150, 180, 240]],
-] as [string, number, number, [number, number, number, number]][])('%s : aucun chiffre sous une poignée, un bouton ou un autre chiffre', (_, w, h, vides) => {
+  // Refus du design, 31/12/2026 : « 63 cm » à gauche s'écrivait sur le trait du bas, et se lisait comme lui.
+  ['une chaise près du mur de gauche', 22, 26, [200, 24, 95, 60]],
+  ['un fauteuil près du mur de droite', 34, 34, [28, 130, 60, 110]],
+] as [string, number, number, [number, number, number, number]][])('%s : aucun chiffre sous une poignée, un bouton, un autre chiffre, ni sur le trait d’un autre', (_, w, h, vides) => {
   for (const encre of [1, 1.25]) {
     const { list, meuble, commandes } = cas(w, h, vides);
     const poses = placesDesDegagements(list, meuble, commandes, true, encre);
@@ -53,6 +56,11 @@ it.each([
       return debout ? { x: m.x - 15, y: m.y - 3.5, w: 30, h: 7 } : { x: m.x - 3.5, y: m.y - 15, w: 7, h: 30 };
     });
     boites.forEach((b, i) => {
+      list.forEach(({ a, b: fin }, j) => {
+        if (j === i) return;
+        const trait = { x: Math.min(a.x, fin.x) - 1, y: Math.min(a.y, fin.y) - 1, w: Math.abs(fin.x - a.x) + 2, h: Math.abs(fin.y - a.y) + 2 };
+        expect({ chiffre: list[i].texte, sur: croise(b, trait) }).toEqual({ chiffre: list[i].texte, sur: false });
+      });
       for (const o of [...poignees, commandes]) expect(croise(b, o)).toBe(false);
       for (const o of boites.slice(i + 1)) expect(croise(b, o)).toBe(false);
     });

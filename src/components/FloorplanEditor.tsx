@@ -6596,7 +6596,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     const B = mTraits!.toPx(to);
                     return (
                       <G key={i}>
-                        <Line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c.blue} strokeWidth={1} strokeDasharray="3 3" />
+                        <Line testID="trait-degagement" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c.blue} strokeWidth={1} strokeDasharray="3 3" />
                         <Circle cx={A.x} cy={A.y} r={2} fill={c.blue} />
                         <Circle cx={B.x} cy={B.y} r={2} fill={c.blue} />
                       </G>

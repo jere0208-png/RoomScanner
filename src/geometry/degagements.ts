@@ -69,7 +69,18 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
     // À côté : au plus près du trait, et tout entier dans la même pièce que lui.
     // À cheval sur la façade, « 1,07 m » ne disait plus de quoi (refus du design, 31/12/2026).
     const dehors = (p: P) => [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: p.x + (i * taille.w) / 2, y: p.y + (j * taille.h) / 2 }))).filter((q) => !dedans(q)).length;
-    const ecart = (p: P & { q: number; k: number }) => Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60) + 15 * dehors(p);
+    // Sur le trait d'un voisin, il se lirait comme le sien : « 63 cm » sous la chaise, qui était à sa gauche.
+    const surUnAutre = (p: P) =>
+      traits.some((v) => {
+        if (v === s) return false;
+        const [x, y] = [p.x - v.a.x, p.y - v.a.y];
+        const loin = Math.abs(x * v.u.y - y * v.u.x);
+        const auLong = x * v.u.x + y * v.u.y;
+        const demi = (Math.abs(v.u.x) * taille.w + Math.abs(v.u.y) * taille.h) / 2 + 3;
+        return loin < (Math.abs(v.u.y) * taille.w + Math.abs(v.u.x) * taille.h) / 2 + 3 && auLong > -demi && auLong < v.l + demi;
+      });
+    const ecart = (p: P & { q: number; k: number }) =>
+      Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60) + 15 * dehors(p) + (surUnAutre(p) ? 80 : 0);
     return [
       ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })),
       ...aCote.map(placer).map((p) => ({ ...p, prix: ecart(p) })).sort((p, q) => p.prix - q.prix),

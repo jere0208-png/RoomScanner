@@ -5,7 +5,7 @@
  *
  *   node tools/essai-web/controle-gestes.js --chiffres --sortie /dossier [--plan exemple,t2] [--taille 375x667,390x844] [--theme dark] [--gros 2]
  *
- * 1. Chaque meuble réglé, « Cotes du meuble » allumé : une distance ou une poignée sur une cote, un nom, une autre distance.
+ * 1. Chaque meuble réglé, « Cotes du meuble » allumé : une distance ou une poignée sur une cote, un nom, une autre distance ou son trait.
  * 2. De ×1 à ×4 : deux cotes d'une même façade à moins de neuf points de hauteur l'une de l'autre, et un nom qui glisse sur le plan.
  */
 /* global document, getComputedStyle, innerWidth, innerHeight */
@@ -15,7 +15,7 @@ function relever() {
   const voile = (e) => { let o = 1; for (let p = e; p && p !== document.body; p = p.parentElement) o *= +getComputedStyle(p).opacity; return o; };
   const boite = (e, t) => { const r = e.getBoundingClientRect(); return { t: t ?? e.textContent.trim(), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
   const ici = (b) => b.x1 > 0 && b.x0 < innerWidth && b.y1 > 0 && b.y0 < innerHeight && b.x1 > b.x0; const de = (q, dit) => [...document.querySelectorAll(q)].filter((e) => voile(e) > 0.1).map((e) => boite(e, dit?.(e))).filter(ici);
-  return { cotes: de('[data-testid="plaque-de-cote"]', (e) => e.nextElementSibling?.textContent.trim()), noms: de('[data-testid="halo-nom"]'), distances: de('[data-testid="degagement"]') };
+  return { cotes: de('[data-testid="plaque-de-cote"]', (e) => e.nextElementSibling?.textContent.trim()), noms: de('[data-testid="halo-nom"]'), distances: de('[data-testid="degagement"]'), traits: [...document.querySelectorAll('[data-testid="trait-degagement"]')].map((e) => boite(e, '')) };
 }
 /** Appelle l'éditeur du plan : on juge ce qui s'écrit, pas si le doigt tombe juste (voir `appuis.js`). */
 function commander([quoi, id]) {
@@ -54,6 +54,8 @@ async function essayer({ plan, taille, sortie, theme, gros }) {
     await t.pincer(W / 2, H * 0.48, 200, 50); await t.attendre(700); const objets = await t.page.evaluate(() => window.essai.scan.getState().objects.map((o) => [o.id, o.nom || o.category])); const chocs = []; let distances = 0;
     for (const [id, nom] of objets) { await dire('meuble', id); await dire('cotes'); await t.attendre(350); const r = await lire(); distances += r.distances.length;
       r.distances.forEach((d, i) => { for (const [l, dit] of [[r.cotes, 'la cote'], [r.noms, 'le nom'], [r.distances.slice(i + 1), 'la distance']]) for (const x of l) { const c = mord(d, x); if (c) chocs.push(`${nom} : « ${d.t} » sur ${dit} « ${x.t} », ${c}`); } });
+      // Un chiffre sur le trait d'un autre se lit comme le sien : les traits et les chiffres vont dans le même ordre.
+      r.distances.forEach((d, i) => r.traits.forEach((x, j) => { if (i !== j && r.traits.length === r.distances.length && mord(d, { x0: x.x0 - 1.5, y0: x.y0 - 1.5, x1: x.x1 + 1.5, y1: x.y1 + 1.5 })) chocs.push(`${nom} : « ${d.t} » sur le trait de « ${r.distances[j].t} »`); }));
       if (sortie && /lit|canape|fauteuil/i.test(`${id} ${nom}`)) await t.photo(`chiffres-${plan}-${W}-${id.replace(/\W/g, '')}`); }
     juger('meubles réglés', chocs, `${objets.length} meubles, ${distances} distances`);
   } finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer(); }
