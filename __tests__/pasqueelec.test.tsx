@@ -142,7 +142,7 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
         seulGeste={jest.fn()}
         setMenu={jest.fn()}
         setPendingCeiling={jest.fn()}
-        setPendingSpots={jest.fn()}
+        onEclairer={jest.fn()}
       />,
     );
 

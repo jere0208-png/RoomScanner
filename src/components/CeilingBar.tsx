@@ -34,6 +34,7 @@ export function CeilingBar({
   palette,
   onMove,
   onPrompt,
+  onModele,
   onLink,
   onPonter,
   onRetrait,
@@ -59,6 +60,8 @@ export function CeilingBar({
   palette: Palette;
   onMove: (at: Pt) => void;
   onPrompt: (p: PromptData) => void;
+  /** Choisir et régler son luminaire ; absent pour ce qui n'éclaire pas. */
+  onModele?: () => void;
   /** Absent quand l'appareil ne se commande pas — un détecteur de fumée. */
   onLink?: () => void;
   /**
@@ -261,6 +264,16 @@ export function CeilingBar({
               </View>
               </View>
               <View style={styles.bandeauActions}>
+                  {onModele && (
+                    <View style={styles.bandeauCellule}>
+                      <Presse hitSlop={DEBORD_DOIGT} style={styles.iconBtn} accessibilityLabel="Choisir le modèle" onPress={onModele}>
+                        <Svg width={17} height={17} viewBox="0 0 24 24">
+                          <Path d={SOLAIRES.lumiere} fill={palette.blue} fillRule="evenodd" />
+                        </Svg>
+                      </Presse>
+                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
+                    </View>
+                  )}
                   {/*
                     CENTRER — relevé du patron : « pour les points de plafond
                     ajoute un bouton Centrer qui se centrera dans la pièce où
