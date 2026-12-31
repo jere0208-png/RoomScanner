@@ -393,6 +393,20 @@ export function reprendreLePlanDAvant(): void {
   else if (fin.plan) st.deleteSave(fin.plan);
 }
 
+/**
+ * UN À-CÔTÉ QUI RATE NE COÛTE PAS LE SCAN — lecture « robustesse » : les murs
+ * étaient assemblés, et une erreur dans le compte des pièces ou la lecture
+ * d'un coffre répondait « Rien n'a été enregistré ». Il se note, on fait sans.
+ */
+function sansCasser<T, S>(calcul: () => T, sinon: S): T | S {
+  try {
+    return calcul();
+  } catch (e) {
+    enregistrerPanne(e, { ecran: 'scan · calcul', fatale: false });
+    return sinon;
+  }
+}
+
 type EtatDuScan = ReturnType<typeof useScanStore.getState>;
 
 /** Ce qu'un niveau contient, et rien des autres (même filtre que le plan). */
@@ -532,8 +546,9 @@ function ouvrirLaPageDeFin(scan: {
   const niveau = st.niveauCourant;
   // Le bout de mur laissé par la pièce du voisin écartée n'est pas une pièce ratée.
   const vuParLaPorte = !!scan.precision;
-  const b = bilanDuReleve({ ...jeuDuNiveau(st, niveau), vuParLaPorte });
-  const rate = scan.avant ? passageRate(scan.avant, totauxDuNiveau(st, niveau), vuParLaPorte) : null;
+  const b = sansCasser(() => bilanDuReleve({ ...jeuDuNiveau(st, niveau), vuParLaPorte }), null);
+  const { avant } = scan;
+  const rate = avant ? sansCasser(() => passageRate(avant, totauxDuNiveau(st, niveau), vuParLaPorte), null) : null;
   const incomplet = !b || b.manque || b.fermees < b.pieces || !!rate || !!scan.perdus;
   const dit = scan.perdus ? { titre: 'Il manque une partie du scan', phrase: scan.perdus, phraseDAbord: true } : rate;
   useFinDuScan.getState().montrer({
@@ -651,6 +666,8 @@ export function useRoomScan() {
       const etage = useScanStore.getState().etageEnCours;
       const tour = tourDuScan;
       const depart = Date.now();
+      /** Le plan d'où part ce scan, tant que le nouveau relevé n'y est pas entré. */
+      let retour: PhotoDuPlan | null = null;
       try {
         // Le post-traitement RoomPlan prend quelques secondes.
         const rendu = await RoomScan.stop();
@@ -660,9 +677,10 @@ export function useRoomScan() {
           sans compilateur). Les murs, eux, se lisent après l'affichage. Leurs
           points n'entrent ni au plan, ni au relevé gardé.
         */
-        const lu = rendu && avecLesHautsLus(rendu);
+        const lu = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
-        const brut = lu && (devants ? { ...lu, devants: undefined } : avecLesRetoursLus(lu));
+        const brut =
+          lu && (devants ? { ...lu, devants: undefined } : sansCasser(() => avecLesRetoursLus(lu), { ...lu, devants: undefined }));
         const mode: ModeDuReleve = etage !== null ? 'etage' : complement ? 'complement' : 'scan';
         const quand = Date.now();
         // Le relevé tel que RoomPlan l'a rendu, pour pouvoir l'envoyer
@@ -674,12 +692,13 @@ export function useRoomScan() {
           les trois issues — scan neuf, étage, passage de plus.
         */
         const { releve: result, ecartes } = brut
-          ? sansCeQuOnAVuParLaPorte(brut)
+          ? sansCasser(() => sansCeQuOnAVuParLaPorte(brut), { releve: brut, ecartes: null })
           : { releve: brut, ecartes: null };
         // Ce que ce scan a coûté : noté même si l'on abandonne ensuite, c'est
         // une mesure, pas un dossier.
         if (result?.energie) {
-          usePannes.getState().noterScan(result.energie, result.maillage, result.mesures, bilanDesReliefs(result));
+          const { energie, maillage, mesures } = result;
+          sansCasser(() => usePannes.getState().noterScan(energie, maillage, mesures, bilanDesReliefs(result)), null);
         }
         /*
           ET SI L'ON A ABANDONNÉ ENTRE-TEMPS, ON N'OUVRE RIEN.
@@ -713,6 +732,7 @@ export function useRoomScan() {
         const deCote = refait ? relevePourRevenir(refait) : undefined;
         const photo = refait ? useScanStore.getState().photoDuPlan() : null;
         if (refait && photo) refait.photo = photo;
+        retour = photo ?? (etage !== null || complement ? useScanStore.getState().photoDuPlan() : null);
         const ajout = refait?.fin.genre !== 'neuf' && useScanStore.getState().canUndo;
         if (refait && ajout) {
           useScanStore.getState().retirerLeReleve();
@@ -720,7 +740,7 @@ export function useRoomScan() {
         }
         // Le niveau qu'un passage de plus vient compléter, compté AVANT lui.
         const avant = complement
-          ? totauxDuNiveau(useScanStore.getState(), useScanStore.getState().niveauCourant)
+          ? sansCasser(() => totauxDuNiveau(useScanStore.getState(), useScanStore.getState().niveauCourant), null)
           : null;
         // Les murs d'avant : s'ils n'ont pas bougé, l'étage ou le passage n'a rien apporté.
         const mursAvant = useScanStore.getState().walls;
@@ -786,6 +806,7 @@ export function useRoomScan() {
         if (refait && ajout && photo) {
           useScanStore.getState().empilerLeReleve(photo, refait.jeton, ceQuOnRefait(refait.fin).cle);
         }
+        retour = null;
         // Arrivé au plan : le prochain scan dira lui-même d'où il part.
         partiDUnPlan = false;
         // La page dit « Votre plan est prêt » : l'écran du plan ne le refête pas.
@@ -822,6 +843,8 @@ export function useRoomScan() {
         // l'étage : sans ça, le scan SUIVANT — celui d'un autre logement —
         // atterrirait au premier étage d'un dossier qui n'a rien demandé.
         useScanStore.getState().scannerUnEtage(null);
+        // Le relevé qu'on refaisait était déjà retiré : quitter ouvrait un plan troué.
+        if (retour) useScanStore.getState().remettreLePlan(retour);
         // Le détail technique ne se montre plus après un vrai relevé : il va au journal.
         signaler('releve', e, 'scan');
         store.setError(e?.message ?? 'Échec du traitement du scan');
