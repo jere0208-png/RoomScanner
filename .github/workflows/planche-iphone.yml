@@ -142,7 +142,8 @@ jobs:
             mkdir -p sortie/$q; find brut/$q-* . -maxdepth 6 -name '*.png' -path "*$q*" -not -path './sortie/*' -exec cp {} sortie/$q/ \; || true
             find . -maxdepth 1 -name '*.png' -exec mv {} sortie/$q/ \;
           done
-          find sortie | head -60
+          rm -f sortie/*/*@*x.png sortie/*/amazon.png sortie/*/cadeau.png sortie/*/echoplan* sortie/*/pouce* sortie/*/step*
+          md5sum sortie/*/*.png
       - name: Publier
         if: always()
         run: |

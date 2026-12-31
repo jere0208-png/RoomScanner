@@ -8,5 +8,6 @@
   "fauteuil-bureau-2": { "titre": "Fauteuil de bureau, autre côté", "de": [1.75, 4.6], "vers": [0.95, 0.5, 5.15] },
   "fenetre": { "titre": "Bord d'une fenêtre", "de": [6.5, 1.25], "vers": [6.05, 1.5, 0] },
   "porte-fenetre": { "titre": "Bord de la porte-fenêtre", "de": [3.8, 1.6], "vers": [3.1, 1.1, 0] },
-  "lit": { "titre": "Lit et coussins", "de": [5.8, 2.75], "vers": [7.6, 0.55, 1.7] }
+  "lit": { "titre": "Lit et coussins", "de": [5.8, 2.75], "vers": [7.6, 0.55, 1.7] },
+  "lit-bord": { "titre": "Le plaid au bord du lit", "de": [5.6, 1.5], "vers": [7.5, 1.371, 1.54] }
 }
