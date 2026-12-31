@@ -110,6 +110,8 @@ export function lumiereDe(l: Lecture): Lumiere {
     const bouts = ps.flatMap((p) => (p.trace ? [...p.trace, ...p.trace.map((a, i) => { const b = p.trace![(i + 1) % p.trace!.length]; return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }; })] : [p.at]));
     let pire = 0;
     for (let i = 0; i < endroits; i++) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, lieux[i])), Infinity));
+    // La grille est large : les angles se mesurent aussi, à un demi-mètre près.
+    for (const c of l.contour) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, c)), Infinity) - 0.6);
     return pire;
   };
   return { de, somme, parties, endroits, cibles, total, loin };

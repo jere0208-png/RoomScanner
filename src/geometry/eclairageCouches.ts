@@ -245,11 +245,11 @@ function couvrir(l: Lecture, genre: 'spot' | 'plafonnier', rayon: number, diamet
   const essai = (q: Lecture) => grille(borne(Math.sqrt(l.aire / 160), 0.14, 0.5)).filter((p) => tient(q, p, genre, diametre) && !(genre === 'spot' && l.piece.usage === 'chambre' && dansLesYeux(l, p) === 'lit'));
   let ou = l;
   let places = essai(l);
-  if (!places.length) places = essai((ou = { ...l, serre: true }));
   const bon = (p: Pt) => tient(ou, p, genre, diametre) && !(genre === 'spot' && l.piece.usage === 'chambre' && dansLesYeux(l, p) === 'lit');
-  if (!places.length) return null;
   const lieux = grille(borne(Math.sqrt(l.aire / 90), 0.2, 0.7)).filter((q) => pointInPolygon(q, l.contour) && !l.hauts.some((m) => pointInPolygon(q, m.coins)) && (!l.enPente || l.hauteurEn(q) > 1.6));
-  if (!lieux.length) return null;
+  // Une branche étroite n'aurait aucune place aux distances habituelles : là aussi, on se serre.
+  if (!places.length || (l.aire < 60 && lieux.some((q) => !places.some((p) => dist(p, q) < 2)))) places = essai((ou = { ...l, serre: true }));
+  if (!lieux.length || !places.length) return null;
   const libre = places.map((p) => Math.min(auBord(p, l.contour), 1));
   let pris: Pt[] = [];
   let sombres = lieux;
@@ -855,7 +855,7 @@ export function lesAmbiances(l: Lecture): CoucheDeLumiere[] {
   if (u === 'exterieur') return dehors(l);
   if (['sejour', 'chambre', 'bureau'].includes(u)) out.push(corniche(l), lavage(l));
   if (u === 'circulation') out.push(lavage(l));
-  if (u !== 'cuisine') out.push(appliques(l));
+  if (u !== 'cuisine' || l.enPente) out.push(appliques(l));
   return out.filter((c): c is CoucheDeLumiere => !!c);
 }
 
