@@ -123,7 +123,9 @@ function poser(murs: readonly WallSeg[], m: RetourDuMur, r: RetourDuMur['retours
     }
   }
 
-  const mur = (a: Pt, b: Pt, k: string): WallSeg => ({ ...w, id: `${id}${k}`, a, b, texture: undefined, parentId: undefined, adosse: true });
+  // Les deux joues d'un bout de cloison, elles, sont bien ses deux faces.
+  const adosse = garder && r.type !== 'refend' ? { adosse: true } : {};
+  const mur = (a: Pt, b: Pt, k: string): WallSeg => ({ ...w, id: `${id}${k}`, a, b, texture: undefined, parentId: undefined, ...adosse });
   const morceaux: WallSeg[] = garder ? [w] : [];
   if (!garder && t0 > 0.02) morceaux.push({ ...w, b: P(t0, 0) });
   if (!garder && t1 < L - 0.02) morceaux.push({ ...w, a: P(t1, 0) });
