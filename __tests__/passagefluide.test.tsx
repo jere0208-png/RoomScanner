@@ -252,7 +252,7 @@ it('« prête » attend deux images commencées après l’accrochage, jamais ce
     expect(a).toBeGreaterThan(0);
     return swift.slice(a, swift.indexOf('\n  }\n', a));
   };
-  expect(corps('private func accrocher(')).toMatch(/imagesAGuetter = 2[\s\S]*imageCommencee = false/);
+  expect(corps('private func accrocherIci(')).toMatch(/imagesAGuetter = 2[\s\S]*imageCommencee = false/);
   expect(corps('updateAtTime time')).toContain('imageCommencee = true');
   expect(corps('didRenderScene scene')).toMatch(/imageCommencee && imagesAGuetter > 0[\s\S]*guard reste == 0/);
 });
