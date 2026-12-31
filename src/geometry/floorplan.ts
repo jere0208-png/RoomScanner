@@ -7525,6 +7525,8 @@ export function ecartsAuxMurs(
   voisins: VoisinDeMeuble[] = [],
   /** Les faces lues sur le plan entier : voir `castToWall`. */
   faces?: Map<string, DemiFaces>,
+  /** La part du bord qu'un voisin doit couvrir pour être « en face ». Zéro : un centimètre suffit. */
+  partEnFace = 0,
 ): EcartDuMeuble[] {
   const c = Math.cos(box.yaw);
   const sn = Math.sin(box.yaw);
@@ -7559,6 +7561,8 @@ export function ecartsAuxMurs(
       const tr = coins.map((p) => (p.x - centre.x) * perp.x + (p.z - centre.z) * perp.z);
       // En face : il déborde sur la largeur du bord, à un centimètre près…
       if (Math.max(...tr) <= -demiPerp + 0.01 || Math.min(...tr) >= demiPerp - 0.01) continue;
+      const enFace = Math.min(Math.max(...tr), demiPerp) - Math.max(Math.min(...tr), -demiPerp);
+      if (enFace < partEnFace * 2 * demiPerp && (Math.min(...tr) > 0 || Math.max(...tr) < 0)) continue;
       // …devant ce bord, sans être derrière le meuble ni l'englober.
       const min = Math.min(...le);
       if (Math.max(...le) <= demi + 1e-3 || min <= -demi + 1e-3) continue;
@@ -7586,7 +7590,10 @@ export function empriseAuPlan(o: ObjectData, part: RoomPart | undefined, faces: 
  * Elle s'arrête au premier obstacle : le mur, ou le meuble qui se dresse
  * devant. N'en est pas un ce qui se glisse dessous ou passe au-dessus : le
  * tapis, le meuble haut, et les chaises d'une table, qui se rangent sous elle.
+ * Ni ce qui ne fait que mordre sur un coin : une table de chevet et le bord de
+ * l'armoire laissaient le lit sans aucune distance (31/12/2026).
  */
+const EN_FACE = 0.25;
 export function ecartsDuMeuble(
   o: ObjectData,
   objects: readonly ObjectData[],
@@ -7603,7 +7610,7 @@ export function ecartsDuMeuble(
     .filter(({ e }) => e.height >= 0.05 && Math.min(bas(e) + e.height, bas(f) + f.height) - Math.max(bas(e), bas(f)) >= 0.05)
     .map(({ x, e }) => ({ centre: { x: e.cx, z: e.cz }, width: e.width, depth: e.depth, yaw: e.yaw, nom: nomDe?.(x) }));
   const centre = { x: f.cx, z: f.cz };
-  return ecartsAuxMurs(centre, f, part?.walls ?? walls, voisins, faces).map((e, i) => {
+  return ecartsAuxMurs(centre, f, part?.walls ?? walls, voisins, faces, EN_FACE).map((e, i) => {
     const demi = (i < 2 ? f.width : f.depth) / 2;
     return { ...e, bord: { x: centre.x + e.dir.x * demi, z: centre.z + e.dir.z * demi } };
   });

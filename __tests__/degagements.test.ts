@@ -32,13 +32,19 @@ it.each([
   ['un meuble au large', 60, 40, [220, 150, 180, 240]],
   // Refus du design, 31/12/2026 : « 63 cm » à gauche s'écrivait sur le trait du bas, et se lisait comme lui.
   ['une chaise près du mur de gauche', 22, 26, [200, 24, 95, 60]],
+  // Refus de la compréhension, 31/12/2026 : « 65 cm » à droite du lave-linge s'écrivait au-dessus de lui.
+  ['un lave-linge dans une salle d’eau', 22, 22, [23, 34, 0, 60]],
   ['un fauteuil près du mur de droite', 34, 34, [28, 130, 60, 110]],
 ] as [string, number, number, [number, number, number, number]][])('%s : aucun chiffre sous une poignée, un bouton, un autre chiffre, ni sur le trait d’un autre', (_, w, h, vides) => {
   for (const encre of [1, 1.25]) {
     const { list, meuble, commandes } = cas(w, h, vides);
     const poses = placesDesDegagements(list, meuble, commandes, true, encre);
     expect(poses).toHaveLength(list.length);
-    const boites = poses.map(({ t, dx, dy }, i) => {
+    // Un chiffre sans place ne s'écrit pas : ici, il y en a pour tous.
+    expect(poses.filter((p) => !p)).toHaveLength(0);
+    const boites = poses.map((pose, i) => {
+      if (!pose) return null;
+      const { t, dx, dy } = pose;
       const { a, b, texte } = list[i];
       const p = plaqueDuDegagement(texte);
       const x = a.x + (b.x - a.x) * t + dx;
@@ -47,6 +53,11 @@ it.each([
       expect(t).toBeGreaterThanOrEqual(0);
       expect(t).toBeLessThanOrEqual(1);
       expect(Math.hypot(dx, dy)).toBeLessThan(80);
+      // Vu du meuble, il est du côté qu'il mesure : plus loin dans ce sens qu'en travers.
+      const debout = a.x === b.x;
+      const [avance, travers] = debout ? [Math.abs(y) - h / 2, Math.abs(x) - w / 2] : [Math.abs(x) - w / 2, Math.abs(y) - h / 2];
+      expect(avance).toBeGreaterThan(travers);
+      expect(debout ? Math.sign(y) === Math.sign(b.y - a.y) : Math.sign(x) === Math.sign(b.x - a.x)).toBe(true);
       return { x: x - (p.w * encre) / 2, y: y - (p.h * encre) / 2, w: p.w * encre, h: p.h * encre };
     });
     const poignees = list.map(({ a, b }) => {
@@ -56,13 +67,14 @@ it.each([
       return debout ? { x: m.x - 15, y: m.y - 3.5, w: 30, h: 7 } : { x: m.x - 3.5, y: m.y - 15, w: 7, h: 30 };
     });
     boites.forEach((b, i) => {
+      if (!b) return;
       list.forEach(({ a, b: fin }, j) => {
         if (j === i) return;
         const trait = { x: Math.min(a.x, fin.x) - 1, y: Math.min(a.y, fin.y) - 1, w: Math.abs(fin.x - a.x) + 2, h: Math.abs(fin.y - a.y) + 2 };
         expect({ chiffre: list[i].texte, sur: croise(b, trait) }).toEqual({ chiffre: list[i].texte, sur: false });
       });
       for (const o of [...poignees, commandes]) expect(croise(b, o)).toBe(false);
-      for (const o of boites.slice(i + 1)) expect(croise(b, o)).toBe(false);
+      for (const o of boites.slice(i + 1)) if (o) expect(croise(b, o)).toBe(false);
     });
   }
 });

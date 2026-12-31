@@ -5962,11 +5962,19 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const k = encreDuNom(view.zoom, car.echelle);
         const q = milieuDuNom(car, mapping, k);
         const w = Math.max(...lignesDuNom(car, echelleImage, true).lignes.map((l) => l.large)) * k;
-        return { x: q.x - w / 2, y: q.y - (car.hpx * k) / 2 + 3, w, h: car.hpx * k - 6 };
+        return { x: q.x - w / 2, y: q.y - (car.hpx * k) / 2, w, h: car.hpx * k };
       });
+    // Et les cotes des pièces d'à côté : dans le prolongement d'un trait, un chiffre passe la cloison.
+    if (showMeasures)
+      for (const [id, q] of cotesArbitrees.poses) {
+        const taille = cotesArbitrees.tailles.get(id);
+        if (taille && !mursTus.has(id.startsWith('r:') ? id.slice(2, id.lastIndexOf('#')) : id.slice(2))) noms.push(autourDe(porterLaPlace(q, mMots, mapping), { w: taille.w + 2, h: taille.h + 4 }));
+      }
     const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour), noms);
     return lignes.map(({ from, to, texte }, i) => {
-      const { t, dx, dy } = poses[i];
+      const pose = poses[i];
+      if (!pose) return null;
+      const { t, dx, dy } = pose;
       const ancre = mMots.toPx({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t });
       const { w, h } = plaqueDuDegagement(texte);
       const m = { x: ancre.x + dx / encreDuChoisi, y: ancre.y + dy / encreDuChoisi };
