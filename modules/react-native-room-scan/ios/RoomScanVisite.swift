@@ -83,7 +83,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let l = String(format: "%.4f ", Date().timeIntervalSince1970) + t() + "\n"
     plume.async { cahier?.write(l.data(using: .utf8)!) }
   }
-  @objc func didSetProps(_ noms: [String]) { Self.trace("props " + noms.joined(separator: ",")) }
+  override func didSetProps(_ noms: [String]!) { super.didSetProps(noms); Self.trace("props " + (noms ?? []).joined(separator: ",")) }
   private let vue = SCNView(frame: .zero)
   private let scene = SCNScene()
   private let oeil = SCNNode()
