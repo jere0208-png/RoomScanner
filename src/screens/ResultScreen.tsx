@@ -239,7 +239,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import { haptic } from '../ui/haptic';
-import { annoncerAccesPhotos } from '../ui/photos';
+import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
 import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
@@ -4465,7 +4465,7 @@ export function ResultScreen() {
   const photographierLeMur = async (wallId: string) => {
     const w = walls.find((x) => x.id === wallId);
     if (!w) return;
-    const prise = await RoomScan.takePhoto();
+    const prise = await prendreUnePhoto(() => RoomScan.takePhoto());
     if (!prise) return;
     useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
     haptic('succes');

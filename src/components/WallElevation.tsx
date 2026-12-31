@@ -110,7 +110,7 @@ import { RoomScan } from 'react-native-room-scan';
 import { useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
 import { haptic } from '../ui/haptic';
-import { annoncerAccesPhotos, cheminVivant } from '../ui/photos';
+import { annoncerAccesPhotos, cheminVivant, prendreUnePhoto } from '../ui/photos';
 import { CalquePhotoFond, CalquePhotoPoignee } from './CalquePhoto';
 import { SOLAIRES } from '../ui/solaires';
 import { CroixFermer } from './CroixFermer';
@@ -1455,7 +1455,7 @@ export function WallElevation({
             (mesPhotos.length > 0 ? ` (${mesPhotos.length})` : '')
           }
           onPress={async () => {
-            const prise = await RoomScan.takePhoto();
+            const prise = await prendreUnePhoto(() => RoomScan.takePhoto());
             if (prise) {
               const cible = retourVise
                 ? (retourVise.x0 + retourVise.x1) / 2

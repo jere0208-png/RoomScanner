@@ -931,6 +931,10 @@ export const RoomScan = {
    * `null` si l'utilisateur annule ou si l'appareil n'a pas de caméra
    * (simulateur).
    *
+   * Rejette `PHOTO_ECRITURE` quand le stockage est plein ; le message vaut
+   * « dans-les-photos » si l'image a pu entrer dans la photothèque. Un écran
+   * passe par `prendreUnePhoto` (`src/ui/photos.ts`), qui le dit.
+   *
    * `acces` dit l'état de l'accès aux Photos après la prise — demandé, en
    * accès complet, à la toute première photo (voir `RoomScanPhoto.swift`) :
    * l'écran explique un refus ou un accès limité (`annoncerAccesPhotos`).
