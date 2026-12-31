@@ -2337,6 +2337,8 @@ export interface RoomPart {
   hauteur?: number;
   surface: RoomSurface | null;
   centroid: Pt;
+  /** Les murs des pièces enfermées dans celle-ci : ils la bordent aussi, sans être sur son contour (voir `lesEnclaves`). */
+  ilots?: WallSeg[];
   /** Où poser le cartouche : au large, jamais dans un mur ni contre lui. */
   labelAt: Pt;
 }
@@ -2847,13 +2849,87 @@ export function piecesSansNom(walls: WallSeg[], rooms?: RoomShape[]): PieceSansN
   if (!rooms || !rooms.some((r) => r.wallIds)) return groupByRoom(walls).map(({ roomId, items }) => pieceSansNom(roomId, items));
   const byId = new Map(walls.map((w) => [w.id, w]));
   const libres = mursLibres(walls, rooms);
-  return rooms.map((r) => {
+  const seules = rooms.map((r) => {
     const items = (r.wallIds ?? []).map((id) => byId.get(id)).filter((w): w is WallSeg => !!w);
     const h = plafondPropre(r);
-    const part = pieceGardee(r, items) ?? { ...pieceSansNom(r.id, items), ...(h ? { hauteur: h } : {}) };
-    const dedans = massifsDedans(part, libres);
-    return dedans.length ? { ...part, surface: surfaceSansMassifs(part.surface!, dedans) } : part;
+    return pieceGardee(r, items) ?? { ...pieceSansNom(r.id, items), ...(h ? { hauteur: h } : {}) };
   });
+  return seules.map((part, i) => {
+    const enclaves = lesEnclaves(seules, i);
+    const dedans = massifsDedans(part, libres).filter((w) => !dansUneEnclave(w, enclaves));
+    const sans = dedans.length ? { ...part, surface: surfaceSansMassifs(part.surface!, dedans) } : part;
+    return enclaves.length ? { ...sans, ilots: mursDesEnclaves(enclaves), surface: surfaceSansEnclaves(sans.surface!, enclaves) } : sans;
+  });
+}
+
+/**
+ * LES PIÈCES ENFERMÉES DANS UNE AUTRE — l'escalier fermé au milieu du séjour,
+ * la salle d'eau au centre d'un plateau. Aucun de leurs murs ne touche le
+ * contour de la grande : son sol les comptait, et leur porte n'était pas à
+ * elle. Celles qui sont elles-mêmes dans une enclave ne sont pas les siennes.
+ */
+function lesEnclaves<P extends PieceSansNom>(parts: readonly P[], i: number): P[] {
+  const s = parts[i].surface;
+  if (parts.length < 2 || !s?.exact) return [];
+  const niveau = niveauDe(parts[i].walls[0]);
+  const [xs, zs] = [s.pts.map((q) => q.x), s.pts.map((q) => q.z)];
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const siens = new Set(parts[i].walls);
+  const dedans = parts.filter(
+    (p, k) =>
+      k !== i &&
+      !!p.surface?.exact &&
+      p.surface.pts.every((q) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1) &&
+      niveauDe(p.walls[0]) === niveau &&
+      !p.walls.some((w) => siens.has(w)) &&
+      p.surface.pts.every((q) => dansLeContour(q, s.pts)),
+  );
+  return dedans.filter((p) => !dedans.some((q) => q !== p && p.surface!.pts.every((m) => dansLeContour(m, q.surface!.pts))));
+}
+
+/** Les murs que la grande pièce voit : pas ceux que deux enclaves se partagent. */
+function mursDesEnclaves(enclaves: readonly PieceSansNom[]): WallSeg[] {
+  const tous = enclaves.flatMap((p) => p.walls.filter((w) => w.type === 'wall'));
+  return tous.filter((w) => tous.indexOf(w) === tous.lastIndexOf(w));
+}
+
+const dansUneEnclave = (w: WallSeg, enclaves: readonly PieceSansNom[]) =>
+  enclaves.some((p) => dansLeContour({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 }, p.surface!.pts));
+
+/** Le sol de la pièce, moins ses enclaves et l'épaisseur de leurs murs au-delà du trait. */
+function surfaceSansEnclaves(s: RoomSurface, enclaves: readonly PieceSansNom[]): RoomSurface {
+  let pris = 0;
+  for (const p of enclaves) {
+    const pts = p.surface!.pts;
+    const dessinee = estDessine(p.walls);
+    pris += loopAreaM2(pts);
+    for (const w of p.walls) {
+      if (w.type !== 'wall') continue;
+      const dehors = dessinee || w.deuxFaces ? epaisseurDe(w) / 2 : estAUneFace(w) && cote(w, pts) === 'vu' ? epaisseurDe(w) : 0;
+      pris += segLength(w) * dehors;
+    }
+  }
+  return { ...s, area: Math.max(0, s.area - pris) };
+}
+
+const enclavesGardees = new WeakMap<RoomPart, { de: PieceSansNom[]; part: RoomPart }>();
+
+function sansLesEnclaves(part: RoomPart, seules: readonly RoomPart[], i: number, libres: WallSeg[]): RoomPart {
+  const enclaves = lesEnclaves(seules, i);
+  if (enclaves.length === 0) return sansLesMassifs(part, libres);
+  const sans = sansLesMassifs(part, libres.filter((w) => !dansUneEnclave(w, enclaves)));
+  const garde = enclavesGardees.get(sans);
+  if (garde && garde.de.length === enclaves.length && garde.de.every((p, k) => p === enclaves[k])) return garde.part;
+  const pts = sans.surface!.pts;
+  const labelAt = placeDuNom(pts, [
+    ...obstaclesDedans(part.walls, pts),
+    ...[...massifsDedans(part, libres), ...enclaves.flatMap((p) => p.walls)].map((w) => ({ a: w.a, b: w.b, demi: epaisseurDe(w) / 2 })),
+    // Le milieu d'une grande enclave est loin de ses murs : ses diagonales l'occupent.
+    ...enclaves.flatMap(({ surface }) => surface!.pts.map((q, k) => ({ a: q, b: surface!.pts[(k + 2) % surface!.pts.length], demi: 0.05 }))),
+  ]);
+  const out = { ...sans, labelAt, ilots: mursDesEnclaves(enclaves), surface: surfaceSansEnclaves(sans.surface!, enclaves) };
+  enclavesGardees.set(sans, { de: enclaves, part: out });
+  return out;
 }
 
 export function roomParts(walls: WallSeg[], rooms?: RoomShape[]): RoomPart[] {
@@ -2872,7 +2948,8 @@ export function roomParts(walls: WallSeg[], rooms?: RoomShape[]): RoomPart[] {
       partsGardees.set(r, { items, part });
       return part;
     };
-    return rooms.map((r) => sansLesMassifs(laPiece(r), libres));
+    const seules = rooms.map(laPiece);
+    return seules.map((p, i) => sansLesEnclaves(p, seules, i, libres));
   }
   return groupByRoom(walls).map(({ roomId, items }) => makePart(roomId, items));
 }
@@ -2982,6 +3059,7 @@ export function perimetreDesPieces(parts: RoomPart[]): number {
       const b = pts[(i + 1) % pts.length];
       total += Math.hypot(b.x - a.x, b.z - a.z);
     }
+    for (const w of p.ilots ?? []) total += segLength(w);
   }
   return total;
 }
@@ -7135,7 +7213,7 @@ export function detectRooms(
   declarees: Pt[] = [],
 ): DetectedRoom[] {
   const ouverts = mursOuverts(walls, openings);
-  return facesFermees(walls)
+  const faces = facesFermees(walls)
     .filter(
       (f) =>
         (f.area > 0.02 && declarees.some((p) => dansLeContour(p, f.outline))) ||
@@ -7143,6 +7221,18 @@ export function detectRooms(
           (f.area >= AIRE_SANS_PORTE || f.wallIds.some((id) => ouverts.has(id)))),
     )
     .sort((a, b) => b.area - a.area);
+  /*
+    LA PIÈCE ENFERMÉE DANS UNE AUTRE PASSE AVANT ELLE : partout, la pièce d'un
+    point est la première dont le contour le contient. Derrière la grande, le
+    meuble de l'escalier était au séjour.
+  */
+  const rangees: DetectedRoom[] = [];
+  for (const f of faces) {
+    const autour = rangees.findIndex((g) => !f.wallIds.some((id) => g.wallIds.includes(id)) && f.outline.every((q) => dansLeContour(q, g.outline)));
+    if (autour < 0) rangees.push(f);
+    else rangees.splice(autour, 0, f);
+  }
+  return rangees;
 }
 
 /**

@@ -33,11 +33,17 @@ export function perimetre(pts: Pt[]): number {
   return tour;
 }
 
+/** Le tour intérieur d'une pièce, et celui des pièces qu'elle entoure. */
+export function perimetreDeLaPiece(part: Pick<RoomPart, 'surface' | 'ilots'>): number {
+  return perimetre(part.surface?.nu ?? part.surface?.pts ?? []) + (part.ilots ?? []).reduce((t, w) => t + Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z), 0);
+}
+
 /** Les baies d'une pièce : celles posées sur l'un de SES murs. */
-export function baiesDeLaPiece(part: Pick<RoomPart, 'walls'>, baies: WallSeg[]): WallSeg[] {
+export function baiesDeLaPiece(part: Pick<RoomPart, 'walls' | 'ilots'>, baies: WallSeg[]): WallSeg[] {
+  const murs = part.ilots ? [...part.walls, ...part.ilots] : part.walls;
   return baies.filter((o) => {
     const milieu = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
-    return part.walls.some((w) => distanceAuSegment(milieu, w.a, w.b) < PRES_DU_MUR);
+    return murs.some((w) => distanceAuSegment(milieu, w.a, w.b) < PRES_DU_MUR);
   });
 }
 
@@ -63,14 +69,17 @@ export function mursNetsDe(
    * côté du contour prend la hauteur du mur qui le porte.
    */
   murs?: readonly WallSeg[],
+  /** Les murs des pièces qu'elle entoure (voir `RoomPart.ilots`) : leur face est à elle. */
+  ilots: readonly WallSeg[] = [],
 ): number {
   if (contour.length < 3 || !(hauteur > 0)) return 0;
   const trous = baies.reduce(
     (t, o) => t + Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) * Math.min(o.height || 0, hauteur),
     0,
   );
-  if (!murs || murs.length === 0) return Math.max(0, perimetre(contour) * hauteur - trous);
-  let aire = 0;
+  const autour = ilots.reduce((t, w) => t + Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) * (estGardeCorps(w) ? 0 : Math.min(w.height, hauteur)), 0);
+  if (!murs || murs.length === 0) return Math.max(0, perimetre(contour) * hauteur + autour - trous);
+  let aire = autour;
   for (let i = 0; i < contour.length; i++) {
     const a = contour[i];
     const b = contour[(i + 1) % contour.length];
@@ -103,6 +112,6 @@ export function mursNetsDe(
 export function mursNetsDeLaPiece(part: RoomPart, baies: WallSeg[]): number | null {
   if (!part.surface || !(part.surface.area > 0)) return null;
   const contour = part.surface.nu ?? part.surface.pts;
-  const nets = mursNetsDe(contour, hauteurDeLaPiece(part), baiesDeLaPiece(part, baies), part.walls);
+  const nets = mursNetsDe(contour, hauteurDeLaPiece(part), baiesDeLaPiece(part, baies), part.walls, part.ilots);
   return Math.round(nets * 100) / 100;
 }

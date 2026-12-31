@@ -450,6 +450,14 @@ LA LIMITE : un placard fermé à un battant, entre deux chambres, dans un relev�
 
 ## Défauts connus, à prendre ensuite (contre-expertise du 31/12/2026)
 Le conduit au croisement de quatre pièces ; les murs qui ne sont pas parallèles ; le poteau isolé près d'un mur ; les cheminées dos à dos sur un refend.
+## UNE PIÈCE DANS UNE AUTRE : L'ESCALIER FERMÉ AU MILIEU DU SÉJOUR (31/12/2026)
+Quand on fait le tour de l'escalier, aucun de ses murs ne touche le contour du séjour. Le sol du séjour comptait donc l'escalier (27,1 m² pour 24,3), et la porte n'était qu'à l'escalier.
+
+La pièce qui en entoure une autre lui retire maintenant son sol, murs compris, et reprend ses murs de ce côté-là (`RoomPart.ilots`) : la porte est aux deux pièces, le périmètre et les murs à peindre en tiennent compte, à l'écran, au PDF et au tableur. La pièce enfermée passe avant celle qui l'entoure dans la liste : « la première pièce qui contient ce point » est alors la bonne. Rien ne change dans les murs relevés.
+
+Banc du contre-expert (`jugelogis`), 18 480 logements de graines neuves : 16 523 sains, **0 abîmé, 226 guéris** sur les 240 escaliers fermés au milieu. Les 14 autres gardent une surface fausse, sur les relevés les plus durs ou auxquels un mur manque.
+
+LA LIMITE : un plan déjà enregistré garde l'ordre de ses pièces. Sa surface et ses portes sont justes à la lecture ; le nom de la porte ne l'est qu'après un nouveau relevé.
 
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
