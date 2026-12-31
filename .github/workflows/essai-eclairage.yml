@@ -1,7 +1,7 @@
 # ESSAI SEULEMENT, jamais fusionné : les idées d'éclairage, en images et en épreuves.
-name: Essai lampes
-on: { push: { branches: [essai/lampes] } }
-concurrency: { group: essai-lampes, cancel-in-progress: true }
+name: Essai éclairage 3
+on: { push: { branches: [essai/eclairage-3] } }
+concurrency: { group: essai-eclairage-3, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   epreuves:
@@ -47,4 +47,4 @@ jobs:
       - run: |
           cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -q -m "Idées d'éclairage ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/lampes-vues
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/eclairage-3-vues
