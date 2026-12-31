@@ -27,6 +27,8 @@ import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
 import { pasDeGeste } from './geste';
 import { catalogueDesPlans, deposerPlan, reprendrePlan, type Identite, retirerPlan } from '../net/coffrePlans';
 import { implanter, rattacher, sansLaRangee, type DepartExistant, type TableauExistant } from '../geometry/existant';
+import { rendreLesReperes, reperesLus, type Reperes } from '../geometry/reperes';
+import { reperesDuPlan } from '../geometry/tableauFini';
 import { plafondDeLaPiece, solReleveDe, type PlafondDeLaPiece } from '../geometry/fichePiece';
 import {
   CAISSON_PROFONDEUR,
@@ -50,7 +52,7 @@ import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
-import { effacerLaCopie, prendreLaCopie } from '../native/copieDeSecours';
+import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
 import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
 import {
@@ -535,6 +537,8 @@ export interface BrouillonScan {
    * passé à noter les départs d'un tableau en fait partie.
    */
   existant?: TableauExistant;
+  /** Les numéros des circuits et des différentiels (voir `reperes`). Absents d'avant. */
+  reperes?: Reperes;
   /**
    * Et le chiffrage d'hier, gardé avec le plan (voir `DevisEnregistre`) : sans
    * cette ligne, reprendre le brouillon l'effacerait du dossier.
@@ -723,6 +727,7 @@ export type ContenuDuPlan = Pick<
   | 'modelPath'
   | 'devis'
   | 'existant'
+  | 'reperes'
   | 'cleDuReleve'
 >;
 
@@ -794,6 +799,12 @@ export interface SavedScan {
    * la rénovation.
    */
   existant?: TableauExistant;
+  /**
+   * LES NUMÉROS DU TABLEAU : C1, C2…, ID1… Imprimés et collés, ils ne se
+   * recomptent plus. Absents d'un plan d'avant : ils se prennent dans l'ordre
+   * d'alors à la première ouverture (voir `openSave`).
+   */
+  reperes?: Reperes;
   /**
    * Le chiffrage fait sur ce plan, gardé sans être montré : voir `DevisEnregistre`.
    */
@@ -2104,6 +2115,19 @@ const relireLePlan = (plan: SavedScan): SavedScan =>
   migrateSave({ ...plan, schema: Math.max(Number.isFinite(plan.schema) ? (plan.schema as number) : 0, SCHEMA_PLAN) });
 
 /**
+ * LES NUMÉROS D'UN PLAN ENREGISTRÉ : ceux qu'il garde ou, s'il date d'avant,
+ * ceux que l'app lui a toujours montrés — ils sont peut-être collés sur un
+ * tableau. Un plan bancal s'ouvre sans : ils ne valent pas de le perdre.
+ */
+const numerosDe = (plan: SavedScan): Reperes | null => {
+  try {
+    return reperesLus(plan.reperes) ?? reperesDuPlan(relireLePlan(plan), null, true);
+  } catch {
+    return null;
+  }
+};
+
+/**
  * L'ancienne clé : TOUTE la bibliothèque dans une seule chaîne JSON.
  *
  * Elle n'est plus écrite, seulement lue une dernière fois pour reprendre les
@@ -2210,6 +2234,7 @@ function planDeLaNote(note: NoteDAjout | null, attend: BrouillonScan | null, sav
         notes: p.notes,
         mesures: p.mesures,
         existant: p.existant,
+        reperes: p.reperes,
         photos: p.photos ?? [],
         modelPath: p.modelPath,
         devis: p.devis,
@@ -2374,6 +2399,8 @@ export function resetPersistCache() {
   rejouEnCours = null;
   monteeEnCours = null;
   depotsEnVol.clear();
+  brouillonDeLaCopie = null;
+  scanCoupeAPart = null;
   filetEnPanne = false;
   brouillonEnVol = Promise.resolve(true);
   heureVue = null;
@@ -2842,6 +2869,8 @@ interface Monte {
   ici: number;
   /** Envoyés sans réponse : ils ont pu arriver. Les prendre pour ceux d'un autre ferait une copie de trop. */
   essais?: number[];
+  /** On ne sait pas si le plan d'ici a été retouché depuis : il ne se remplace pas. */
+  doute?: true;
 }
 type Montes = Record<string, Monte>;
 let notesEnVol: Promise<unknown> = Promise.resolve();
@@ -2870,9 +2899,18 @@ const noterMonte = (qui: Identite, id: string, m: Monte) => lesMontes(qui, (avan
  * UN PLAN D'AVANT CETTE LISTE : en ligne et pas plus récent, c'est le nôtre ;
  * plus récent, il vient d'ailleurs, et ce téléphone est parti du sien.
  */
-const departSuppose = (ici: number, enLigne: number): Monte => ({ maj: Math.min(ici, enLigne), ici: Math.min(ici, enLigne) });
+const departSuppose = (ici: number, enLigne: number): Monte => ({
+  maj: Math.min(ici, enLigne),
+  ici: Math.min(ici, enLigne),
+  ...(enLigne > ici ? { doute: true as const } : {}),
+});
 /** Un plan ne se dépose qu'une fois à la fois : deux dépôts feraient deux copies. */
-const depotsEnVol = new Map<string, Promise<void>>();
+const depotsEnVol = new Map<string, Promise<unknown>>();
+function aSonTour<T>(id: string, faire: () => Promise<T>): Promise<T> {
+  const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(faire);
+  depotsEnVol.set(id, tour.catch(() => {}));
+  return tour;
+}
 
 /** Une seule montée à la fois : deux enverraient tout en double. */
 let monteeEnCours: Promise<number> | null = null;
@@ -3235,6 +3273,18 @@ export function lacherLaCopie(): void {
   });
 }
 
+/**
+ * Le « Reprendre » né d'une copie que le disque n'a pas voulue en brouillon :
+ * la copie reste, et ne part que lorsqu'on a tranché pour ce relevé-là.
+ */
+let brouillonDeLaCopie: number | null = null;
+
+/**
+ * Un étage ou une pièce qui n'a pas pu s'ajouter à son plan, tant qu'il n'est pas
+ * écrit à part : le brouillon est seul à le porter, et ne se réécrit pas sans lui.
+ */
+let scanCoupeAPart: (() => Promise<boolean>) | null = null;
+
 /** Les plans de la dernière demande d'écriture, tant qu'elle attend. */
 let plansEnAttente: SavedScan[] | null = null;
 
@@ -3403,6 +3453,8 @@ interface Snapshot {
    * de bon. Absent d'un instantané : on n'y touche pas.
    */
   existant?: TableauExistant | null;
+  /** Les numéros du tableau : « Annuler » rend le circuit ET son numéro. */
+  reperes?: Reperes | null;
   /**
    * LE REPÈRE DES PASSAGES DE L'IPHONE SUIT L'ÉTAGE — testeur « robustesse » :
    * « Annuler » un recalage rendait les murs, pas le repère, et compléter
@@ -3436,7 +3488,7 @@ const history: Snapshot[] = [];
 
 /** Ce qui fait LE PLAN À L'ÉCRAN, et rien des réglages : voir `photoDuPlan`. */
 const CLES_DU_PLAN = [
-  'walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'existant', 'north',
+  'walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'existant', 'reperes', 'north',
   'devis', 'modelPath', 'scanName', 'client', 'address', 'currentSaveId', 'cleDuReleve', 'passagesNatifs',
   'piecesEcartees', 'niveauCourant', 'arrivage', 'resultOrigin', 'dirty',
 ] as const satisfies readonly (keyof ScanState)[];
@@ -3668,6 +3720,12 @@ export interface ScanState {
    * un chantier neuf ne porte pas de feuille « existant ».
    */
   existant: TableauExistant | null;
+  /** Les numéros gardés avec le plan, ou rien tant qu'il n'a été ni enregistré ni sorti (voir `reperes`). */
+  reperes: Reperes | null;
+  /** Garde les numéros qu'on vient de montrer. N'est ni un geste ni une modification. */
+  retenirLesReperes: () => void;
+  /** Un document part : ses numéros ne changent plus. */
+  ecrireLesReperes: () => void;
   /** Note un départ de plus sur le rail ; rend son identifiant. */
   ajouterDepart: (d: Omit<DepartExistant, 'id'>) => string;
   /** Corrige un départ déjà noté. */
@@ -5187,6 +5245,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       notes: st.notes,
       mesures: st.mesures,
       existant: st.existant,
+      reperes: st.reperes,
       north: st.north,
       passagesNatifs: st.passagesNatifs,
       cle: key,
@@ -5233,6 +5292,39 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // un nom rendu laissait « à enregistrer » un plan identique à l'enregistré.
   const salePourDeBon = (st: ScanState) =>
     history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
+
+  /** Le plan d'un scan coupé par une panne, à lui seul ; `null` s'il n'a pas un mur. */
+  const planDuScanCoupe = (at: number, releve: ScanResult) => {
+    const plan = get().planDuReleve(releve);
+    if (plan.walls.length === 0) return null;
+    return {
+      name: defaultName(new Date(at), plan.kept),
+      rooms: plan.kept,
+      ...blancsDAplomb(plan.walls, plan.objetsDuPlan),
+      openings: plan.openings,
+      fixtures: [],
+      ceiling: [],
+      photos: [],
+      modelPath: null,
+    };
+  };
+  /**
+   * Il entre dans les plans pour douze heures. Son identifiant dit sa date : il n'y
+   * entre qu'une fois. Rend vrai une fois sur le disque.
+   */
+  const garderLeScanCoupe = (at: number, contenu: NonNullable<ReturnType<typeof planDuScanCoupe>>): Promise<boolean> => {
+    const id = `secours-${at}`;
+    if (!get().saves.some((x) => x.id === id)) {
+      const saves: SavedScan[] = [
+        { ...contenu, id, createdAt: at, updatedAt: at, supprimeLe: Date.now() + GARDE_NON_ENREGISTRE_MS },
+        ...get().saves,
+      ];
+      set({ saves });
+    }
+    persistSoon(get().saves);
+    ecrirePlansMaintenant();
+    return apresEcriture();
+  };
 
   /** La copie d'un relevé remplacé entre à la corbeille, ou en sort. Restaurée, elle est un plan : on n'y touche plus. */
   const rangerLaCopie = (copie: SavedScan, dedans: boolean) => {
@@ -5667,11 +5759,69 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ]);
     } else {
       noterLEnvoi(id, depose === true);
-      if (depose === true) await noterMonte(qui, id, { maj, ici: save.updatedAt });
+      // Noté seulement si le plan est aussi sur le disque : sinon, au lancement
+      // suivant, l'ancien resté là passerait pour une retouche et l'écraserait.
+      if (depose === true && (await apresEcriture())) await noterMonte(qui, id, { maj, ici: save.updatedAt });
     }
     // Le serveur répond : c'est le moment de lui renvoyer les suppressions
     // faites sans réseau (voir `SuppressionEnAttente`).
     if (depose === true) rejouerPour(qui).catch(() => {});
+  };
+
+  /** Ni ouvert, ni à reprendre à l'accueil, ni touché depuis qu'on l'a lu : on peut le remplacer. */
+  const auRepos = (save: SavedScan): boolean => {
+    const st = get();
+    const aLEcran = st.currentSaveId === save.id && (st.dirty || !['home', 'library', 'profil'].includes(st.screen));
+    const aReprendre = st.brouillon?.saveId === save.id || st.choixGarde?.saveId === save.id;
+    return !aLEcran && !aReprendre && st.saves.find((x) => x.id === save.id) === save;
+  };
+
+  /**
+   * La version du compte, à la place de celle d'ici : le rangement en dossiers et
+   * les fichiers des photos sont à ce téléphone, ils ne changent pas.
+   */
+  const aLaPlaceDe = (ici: SavedScan, lu: SavedScan): SavedScan => {
+    const chemins = new Map((ici.photos ?? []).map((p) => [p.id, p.path]));
+    const plan = migrateSave(lu);
+    return {
+      ...plan,
+      folderId: ici.folderId,
+      photos: plan.photos?.map((p) => ({ ...p, path: chemins.get(p.id) ?? p.path })),
+    };
+  };
+
+  /**
+   * UN AUTRE TÉLÉPHONE A AVANCÉ CE PLAN, ET PERSONNE N'Y A TOUCHÉ ICI : on prend
+   * sa version, sans rien dire. Resté en arrière, le plan ferait une copie
+   * « Retouches de … » à la première retouche, à chaque passage d'un téléphone à
+   * l'autre. Dans le doute, il reste tel quel. Rend faux si le compte n'a pas répondu.
+   */
+  const suivreLeCompte = async (id: string, qui: Identite): Promise<boolean> => {
+    const save = get().saves.find((x) => x.id === id);
+    const note = (await lesMontes(qui))[id];
+    // Des modifications rangées, pas encore enregistrées, sont des retouches aussi.
+    if (!save || save.retouche || save.supprimeLe || save.corbeille || save.updatedAt !== note?.ici || !auRepos(save)) return true;
+    let plan: Awaited<ReturnType<typeof reprendrePlan>>;
+    try {
+      plan = await reprendrePlan(qui, id);
+    } catch {
+      return false;
+    }
+    let lu: SavedScan | null = null;
+    try {
+      lu = plan && (JSON.parse(plan.contenu) as SavedScan);
+    } catch {
+      // Illisible : le plan d'ici reste.
+    }
+    // Écrite par une version plus récente de l'app, on ne saurait pas tout en garder.
+    if (!plan || !lu || (lu.schema ?? 0) > SCHEMA_PLAN || !planValide(lu as unknown, id) || !auRepos(save)) return true;
+    const suivi = aLaPlaceDe(save, lu);
+    const saves = get().saves.map((x) => (x === save ? suivi : x));
+    set({ saves });
+    persistSoon(saves);
+    // Le plan d'abord, la note ensuite : l'inverse ferait passer l'ancien pour une retouche.
+    if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: suivi.updatedAt });
+    return true;
   };
 
   /**
@@ -5685,12 +5835,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    */
   const garderLesDeux = async (save: SavedScan, qui: Identite) => {
     const { id } = save;
-    const intact = () => {
-      const st = get();
-      const aLEcran = st.currentSaveId === id && !['home', 'library', 'profil'].includes(st.screen);
-      const aReprendre = st.brouillon?.saveId === id || st.choixGarde?.saveId === id;
-      return !aLEcran && !aReprendre && st.saves.find((x) => x.id === id) === save;
-    };
+    const intact = () => auRepos(save);
     // Tant que rien n'est tranché, rien ne monte : la version du compte reste.
     noterLEnvoi(id, false);
     if (!intact()) return;
@@ -5702,10 +5847,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Illisible : la version du compte reste où elle est.
     }
     if (!plan || !lu || !planValide(lu as unknown, id) || !intact()) return;
-    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined });
-    if (contenu(lu) === contenu(save)) {
+    const original = aLaPlaceDe(save, lu);
+    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined, folderId: undefined });
+    if (contenu(original) === contenu(save)) {
       // Le même plan, monté sans que la réponse nous revienne.
-      await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
+      if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
       noterLEnvoi(id, true);
       return;
     }
@@ -5726,14 +5872,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ecrire(get().saves.filter((x) => x.id !== copie.id));
       return;
     }
-    const original = migrateSave(lu);
     ecrire(get().saves.map((x) => (x.id === id ? original : x)));
     // Ce que l'éditeur a encore en main, c'est la retouche.
     if (get().currentSaveId === id) set({ currentSaveId: copie.id, scanName: copie.name });
-    await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
+    // Le plan d'abord, la note ensuite : l'inverse ferait monter l'ancien par-dessus.
+    if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
     noterLEnvoi(id, null);
     deposerPlusTard(copie.id);
-    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save' });
+    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save', partout: true });
   };
 
   /** Ce que le plan à l'écran contient — tel qu'une entrée le garderait. */
@@ -5764,6 +5910,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         d'heure devant le tableau — manquait à la réouverture.
       */
       existant: st.existant ?? undefined,
+      reperes: st.reperes ?? undefined,
       cleDuReleve: st.cleDuReleve ?? undefined,
     };
   };
@@ -6723,6 +6870,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     notes: [],
     mesures: [],
     existant: null,
+    reperes: null,
     planVierge: false,
     dirty: false,
     resultOrigin: 'scan',
@@ -9734,12 +9882,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       photos. C'est du texte, il monte sans rien coûter — et les images,
       elles, ne quittent jamais la photothèque de l'électricien.
     */
-    deposerAuCompte: (id, qui) => {
-      if (!qui) return Promise.resolve();
-      const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(() => deposerLePlan(id, qui));
-      depotsEnVol.set(id, tour.catch(() => {}));
-      return tour;
-    },
+    deposerAuCompte: (id, qui) => (qui ? aSonTour(id, () => deposerLePlan(id, qui)) : Promise.resolve()),
 
     envoiEnLigne: { enAttente: [], dernierEnvoi: null },
 
@@ -9766,8 +9909,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       Pro, un plan ne partait jamais, et rien ne le disait.
 
       N'y monte que ce qui manque au catalogue, ou qu'on a retouché ici depuis
-      (voir `Monte`) : une version plus récente, venue d'un autre téléphone,
-      reste. Les plans partent un par un, sans rien afficher.
+      (voir `Monte`). Une version venue d'un autre téléphone reste, et remplace
+      ici le plan qu'on n'a pas retouché (voir `suivreLeCompte`). Un par un, sans
+      rien afficher.
     */
     mettreEnLigneCeQuiManque: () => {
       if (monteeEnCours) return monteeEnCours;
@@ -9798,7 +9942,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Son minuteur court : il part dans deux secondes, avec le dernier geste.
           if (!plan || depots.has(id)) continue;
           const aJour = plan.updatedAt === montes[id]?.ici;
-          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) continue;
+          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) {
+            const maj = enLigne.get(id);
+            if (maj === undefined || maj === montes[id].maj || montes[id].doute) continue;
+            if (await aSonTour(id, () => suivreLeCompte(id, qui))) rates = 0;
+            else if (++rates >= RATES_DE_SUITE) break;
+            continue;
+          }
           await get().deposerAuCompte(id, qui).catch(() => {});
           if (!get().envoiEnLigne.enAttente.includes(id)) {
             passes += 1;
@@ -10753,6 +10903,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant,
+        reperes: st.reperes,
         north: st.north,
         passagesNatifs: st.passagesNatifs,
         renomme,
@@ -10761,7 +10912,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         copie,
       });
       if (copie) rangerLaCopie(copie, false);
-      const rendu = { ...prev, ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
+      const rendu = { ...prev, reperes: rendreLesReperes(prev.reperes, st.reperes), ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, prev.walls, st.niveauCourant, st.rooms, prev.rooms),
@@ -10796,6 +10947,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant,
+        reperes: st.reperes,
         north: st.north,
         passagesNatifs: st.passagesNatifs,
         renomme,
@@ -10804,7 +10956,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         copie,
       });
       if (copie) rangerLaCopie(copie, true);
-      const rendu = { ...suite, ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
+      const rendu = { ...suite, reperes: rendreLesReperes(suite.reperes, st.reperes), ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, suite.walls, st.niveauCourant, st.rooms, suite.rooms),
@@ -10827,12 +10979,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     empilerLeReleve: (p, jeton, cle) => {
       const st = get();
-      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs, scanName } =
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, reperes, north, passagesNatifs, scanName } =
         p.etat;
       const points: Snapshot[] = [
         ...p.history,
         {
-          walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs,
+          walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, reperes, north, passagesNatifs,
           ...(scanName !== st.scanName ? { renomme: { avant: scanName, apres: st.scanName } } : {}),
           cle,
           jeton,
@@ -11579,6 +11731,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: rangerLeTableau({ ...(ex ?? { departs: [] }), ...t }),
         dirty: true,
       });
+    },
+
+    retenirLesReperes: () => {
+      const reperes = reperesDuPlan(get(), get().reperes, false);
+      if (reperes !== get().reperes) set({ reperes });
+    },
+
+    ecrireLesReperes: () => {
+      const reperes = reperesDuPlan(get(), get().reperes, true);
+      if (reperes !== get().reperes) set({ reperes });
     },
 
     constituerLeTableau: (t) => {
@@ -12962,6 +13124,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         un plan. Un plan VIDE, lui, n'est rien : on ne débite pas l'essai de
         quelqu'un qui a seulement ouvert l'écran.
       */
+      get().ecrireLesReperes();
       const st = get();
       if (!st.currentSaveId) {
         if (st.walls.length === 0) return;
@@ -12986,6 +13149,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
           existant: st.existant ?? undefined,
+          reperes: st.reperes ?? undefined,
           north: st.north ?? undefined,
           client: st.client || undefined,
           address: st.address || undefined,
@@ -13028,8 +13192,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     mettreDeCote: () => {
+      if (!get().dirty) return 'rien';
+      get().ecrireLesReperes();
       const st = get();
-      if (!st.dirty) return 'rien';
       const now = Date.now();
       const jusqua = now + GARDE_NON_ENREGISTRE_MS;
       const entree = st.currentSaveId
@@ -14867,6 +15032,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: migrated.notes ?? [],
         mesures: migrated.mesures ?? [],
         existant: migrated.existant ?? null,
+        reperes: rendreLesReperes(migrated.reperes ?? null, st.reperes),
         cleDuReleve: migrated.cleDuReleve ?? null,
         modelPath: migrated.modelPath,
         north: migrated.north ?? null,
@@ -14881,10 +15047,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     /** Enregistre l'état courant comme NOUVELLE entrée de bibliothèque
      *  (l'original reste tel quel) et bascule dessus. */
     saveAsCopy: (name) => {
-      const st = get();
-      if (st.walls.length === 0) return;
+      if (get().walls.length === 0) return;
       // Une copie est un plan : voir `placePourUnPlanDePlus`.
       if (!placePourUnPlanDePlus()) return;
+      get().ecrireLesReperes();
+      const st = get();
       const now = Date.now();
       /*
         UNE COPIE PORTE UN NOM À ELLE — revue « Chloé » : le champ gardait le
@@ -14912,6 +15079,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant ?? undefined,
+        reperes: st.reperes ?? undefined,
         north: st.north ?? undefined,
         client: st.client || undefined,
         address: st.address || undefined,
@@ -15058,6 +15226,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           notes: ancien.notes ?? [],
           mesures: ancien.mesures ?? [],
           existant: ancien.existant ?? null,
+          reperes: numerosDe(entree),
           north: ancien.north ?? null,
           renomme: ancien.name === apres ? undefined : { avant: ancien.name, apres },
           cle: p.cle,
@@ -15088,7 +15257,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { niveau } = choix.fin as { niveau: number };
       set({ canUndo: true, passagesNatifs: null, niveauCourant: niveau });
       const { jeton, renomme } = points[choix.avant];
-      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north } =
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, reperes, north } =
         points[choix.avant];
       const photo = get().photoDuPlan();
       pageDeFin.rouvrir({
@@ -15102,6 +15271,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             ...photo.etat,
             walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, north,
             existant: existant ?? null,
+            reperes: reperes ?? null,
             passagesNatifs: null,
             scanName: renomme?.avant ?? b.name,
             ...(choix.avant === choix.enregistre
@@ -15113,6 +15283,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     ecrireBrouillon: () => {
+      const aPart = scanCoupeAPart;
+      if (aPart) {
+        brouillonEnVol = aPart().then((ok) => {
+          if (!ok) return false;
+          if (scanCoupeAPart === aPart) scanCoupeAPart = null;
+          get().ecrireBrouillon();
+          return brouillonEnVol;
+        });
+        return;
+      }
       const st = get();
       const enChoix = pageDeFin.lire();
       // Un seul coin ne fait pas un mur : rien à reprendre.
@@ -15149,6 +15329,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant ?? undefined,
+        reperes: st.reperes ?? undefined,
         photos: st.photos,
         modelPath: st.modelPath,
         devis: st.devis ?? undefined,
@@ -15281,6 +15462,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: b.notes ?? [],
         mesures: b.mesures ?? [],
         existant: b.existant ?? null,
+        reperes: reperesLus(b.reperes) ?? (dossier ? numerosDe(dossier) : null),
         photos: b.photos ?? [],
         modelPath: b.modelPath ?? null,
         // Le chiffrage d'hier aussi ; un brouillon qui n'en dit rien prend celui du dossier.
@@ -15320,15 +15502,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (aReplacer) alerte(aReplacer.titre, aReplacer.message);
       // Le filet qui vient de vous sauver se réarme derrière vous.
       armerBrouillon(() => get().ecrireBrouillon());
-      if (!b.ajout) return;
-      // L'étage ou la pièce coupés, par le chemin de « Terminer » : « Annuler » les retire.
-      try {
+      if (b.ajout) {
         const { genre, niveau, releve } = b.ajout;
-        if (genre === 'etage') get().finalizeEtage(releve, niveau);
-        else empilerUnReleve(releve, niveau, true);
+        const seul = get().photoDuPlan();
+        // L'étage ou la pièce coupés, par le chemin de « Terminer » : « Annuler » les retire.
+        try {
+          if (genre === 'etage') get().finalizeEtage(releve, niveau);
+          else empilerUnReleve(releve, niveau, true);
+          if (get().walls === seul.etat.walls) throw new Error('aucun mur ajouté');
+          get().ecrireBrouillon();
+        } catch {
+          /*
+            IL N'Y ENTRE PAS, IL NE SE PERD PAS : le brouillon qui le portait va se
+            réécrire sans lui. Il part dans les plans d'abord (voir
+            `scanCoupeAPart`) ; et le plan revient tel quel, sans une moitié d'étage.
+          */
+          const contenu = planDuScanCoupe(b.at, releve);
+          if (contenu) scanCoupeAPart = () => garderLeScanCoupe(b.at, contenu);
+          get().remettreLePlan(seul);
+          alerte(
+            'Scan interrompu',
+            'Votre plan est intact. Le scan coupé n’a pas pu s’y ajouter : il est à part dans vos plans, pour 12 heures.',
+          );
+        }
+      }
+      if (b.at === brouillonDeLaCopie) {
         get().ecrireBrouillon();
-      } catch {
-        alerte('Scan interrompu', 'Votre plan est intact, mais le scan coupé n’a pas pu s’y ajouter.');
+        lacherLaCopie();
       }
     },
 
@@ -15383,6 +15583,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ecrits.delete(id);
           AsyncStorage.removeItem(scanKey(id)).catch(() => {});
         }
+        // Le filet porte toujours ce relevé : remettre le plan d'avant, vide, l'effacerait.
+        draftEcrit = '';
         get().remettreLePlan(avant);
         // C'est l'appelant qui le dit : ce message-là parle d'un bouton du plan.
         set({ screen, brouillon: b, traceEnCours: null, panne });
@@ -15391,12 +15593,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Un plan de plus se compte ; les retouches d'un plan déjà payé, non.
       if (sorte === 'neuf') useAccountStore.getState().noterPlanCree();
       dejaCompte = sorte !== 'garde';
+      if (b.at === brouillonDeLaCopie) effacerLaCopie();
       get().oublierBrouillon();
       return sorte;
     },
 
     oublierBrouillon: () => {
       draftEcrit = '';
+      if (get().brouillon?.at === brouillonDeLaCopie) effacerLaCopie();
       set({ brouillon: null });
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
     },
@@ -15523,11 +15727,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 if (await garderTelQuel(id, JSON.stringify({ ...b, id, createdAt: b.at, updatedAt: b.at }))) {
                   set({ plansIllisibles: plansGardes() });
                   persistSoon(get().saves);
-                  AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+                  await AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
                 }
               }
             } else {
-              AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+              await AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
             }
           }
         } catch {
@@ -15536,46 +15740,58 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         /*
           L'APP S'EST FERMÉE EN PLEIN SCAN : la dernière pièce vue revient comme
-          un relevé interrompu, par le même chemin qu'à « Terminer ». Un
-          brouillon déjà là passe devant, et la copie attend le lancement
-          d'après : on ne pose pas deux questions, et l'on ne jette rien. Un
-          brouillon qu'on n'a pas pu lire compte aussi : on écrirait dessus.
+          un relevé interrompu, par le même chemin qu'à « Terminer ».
 
           L'ÉTAGE OU LA PIÈCE RETROUVE SON PLAN (voir `planDeLaNote`) : le
           brouillon porte alors les deux.
+
+          LA PLACE EST PEUT-ÊTRE PRISE, par le brouillon d'un autre plan ou par un
+          texte illisible que le disque plein n'a pas laissé mettre de côté. On
+          n'écrit pas dessus, et l'on ne pose pas deux questions : la copie entre
+          dans les plans, pour douze heures. Laissée où elle est, le scan suivant
+          l'effacerait.
+
+          LA COPIE NE S'EFFACE QU'UNE FOIS LE RELEVÉ ÉCRIT : disque plein, elle
+          reviendra au lancement suivant.
         */
+        const placePrise = !!(await lireLeFilet(DRAFT_KEY));
         try {
           const attend = get().brouillon;
           const note = await AsyncStorage.getItem(AJOUT_KEY)
             .then((x) => (x ? (JSON.parse(x) as NoteDAjout) : null))
             .catch(() => null);
-          const sien = planDeLaNote(note, attend, get().saves);
-          const copie = !filetLu || (attend && !sien) || get().scanning ? null : await prendreLaCopie();
-          const plan = copie && get().planDuReleve(copie.releve);
-          // Un plan écrit APRÈS la copie porte déjà ce scan : la panne est venue à la toute fin.
-          const suite = sien && note && copie && copie.at >= Math.max(note.at, sien.at) ? { ...sien, at: copie.at } : null;
-          if (copie && note && suite && plan && plan.walls.length > 0) {
-            const b: BrouillonScan = { ...suite, ajout: { genre: note.genre, niveau: note.niveau, releve: copie.releve } };
-            set({ brouillon: b });
-            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
-          } else if (copie && !attend && plan && plan.walls.length > 0) {
-            const b: BrouillonScan = {
-              at: copie.at,
-              name: defaultName(new Date(copie.at), plan.kept),
-              rooms: plan.kept,
-              ...blancsDAplomb(plan.walls, plan.objetsDuPlan),
-              openings: plan.openings,
-              fixtures: [],
-              ceiling: [],
-              photos: [],
-              modelPath: null,
-            };
-            set({ brouillon: b });
-            // Attendu : la copie s'est effacée en se lisant, il n'y a plus que lui.
-            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
+          let sien: BrouillonScan | null = null;
+          try {
+            sien = planDeLaNote(note, attend, get().saves);
+          } catch {
+            // Son plan ne se relit pas : le scan revient à part.
+          }
+          const copie = !filetLu || get().scanning ? null : await prendreLaCopie();
+          const contenu = copie && planDuScanCoupe(copie.at, copie.releve);
+          // Rien à en tirer, ou le brouillon la porte déjà : l'app s'était fermée avant de l'effacer.
+          if (copie && (!contenu || attend?.at === copie.at)) effacerLaCopie();
+          else if (copie && contenu) {
+            let b: BrouillonScan | null = placePrise ? null : { at: copie.at, ...contenu };
+            // Un plan écrit APRÈS la copie porte déjà ce scan : la panne est venue à la toute fin.
+            if (sien && note && (attend || !placePrise) && copie.at >= Math.max(note.at, sien.at)) {
+              b = { ...sien, at: copie.at, ajout: { genre: note.genre, niveau: note.niveau, releve: copie.releve } };
+            }
+            if (b) {
+              set({ brouillon: b });
+              if (await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b)).then(() => true, () => false)) effacerLaCopie();
+              else {
+                brouillonDeLaCopie = b.at;
+                garderLaCopie();
+              }
+            } else {
+              // Sans l'attendre : l'accueil s'ouvre pendant ce temps.
+              garderLeScanCoupe(copie.at, contenu).then((ok) => (ok ? effacerLaCopie() : garderLaCopie()));
+              astuce('Un scan interrompu est dans vos plans, pour 12 heures.', { icone: 'save', partout: true });
+            }
           }
         } catch {
-          // Une copie qui ne donne pas de plan ne coûte que le scan coupé.
+          // Une copie qui ne donne pas de plan ne coûte que le scan coupé : une autre version saura peut-être.
+          garderLaCopie();
         }
         const brutDuChoix = await lireLeFilet(CHOIX_KEY);
         try {
@@ -15700,6 +15916,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const enAttente = !!found.retouche || !!found.supprimeLe;
       const save = relireLePlan({ ...found, ...(found.retouche ? found.retouche.plan : null) });
+      /*
+        UN PLAN D'AVANT PREND SES NUMÉROS ICI (voir `numerosDe`), et ils
+        s'écrivent dans son entrée sans la dater ni la dire modifiée : rien n'y
+        change que ce qu'on lisait déjà.
+      */
+      const numeros = numerosDe(found);
+      if (numeros && !reperesLus(found.reperes)) {
+        const saves = get().saves.map((x) => (x.id === id ? { ...x, reperes: numeros } : x));
+        set({ saves });
+        persistSoon(saves);
+      }
+      const reperes = reperesLus(found.retouche?.plan.reperes) ?? numeros;
       set({
         modelPath: save.modelPath,
         scanName: save.name,
@@ -15730,6 +15958,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         planVierge: false,
         // Le tableau trouvé sur place revient avec son relevé.
         existant: save.existant ?? null,
+        reperes,
         pendingJoin: null,
         // L'arrivage appartient au scan qui vient de finir : ouvert sur un
         // autre dossier, le popup proposerait d'y intégrer les meubles
@@ -15989,6 +16218,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: [],
         mesures: [],
         existant: null,
+        reperes: null,
         north: null,
         // Le popup de fin de scan appartient au scan qui vient de finir.
         arrivage: null,

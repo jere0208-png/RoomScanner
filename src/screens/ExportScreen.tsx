@@ -35,7 +35,7 @@ import {
   type FeuilleDuDossier,
 } from '../export/pdf';
 import { batirDUneTraite, batirSansFiger, type BatisseSansFiger } from '../export/batirSansFiger';
-import { ApercuDuDossier, imagesAlignees } from '../components/ApercuDuDossier';
+import { ApercuDuDossier, imagesAlignees, type ZoneDuDossier } from '../components/ApercuDuDossier';
 import { haptic } from '../ui/haptic';
 import {
   filtrerAuNiveau,
@@ -52,7 +52,7 @@ import {
   roomInputsOf,
   wallToRooms,
 } from '../geometry/nfc15100';
-import { pointMarks, multiWire, schemaRows } from '../geometry/schema';
+import { circuitMarks, pointMarks, multiWire, schemaRows } from '../geometry/schema';
 import { useModeElec } from '../store/usage';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
 import { useCaseRetenue, useReglagesExport } from '../store/reglagesExport';
@@ -304,6 +304,7 @@ const styles = getStyles(c);
     ],
   );
   const existant = useScanStore((s) => s.existant);
+  const reperes = useScanStore((s) => s.reperes);
   const north = useScanStore((s) => s.north);
   // Un plan ancien ou un relevé neuf peuvent ne pas porter de client :
   // l'export plantait sur `client.trim()` (diagnostic du patron).
@@ -379,8 +380,8 @@ const styles = getStyles(c);
     [fixtures, walls, rooms, parts],
   );
   const cheminements = useMemo(
-    () => planRoutes(walls, marquerCuisines(rooms, parts, objects), parts, fixtures, placement, ceiling, openings),
-    [walls, rooms, parts, objects, fixtures, placement, ceiling, openings],
+    () => planRoutes(walls, marquerCuisines(rooms, parts, objects), parts, fixtures, placement, ceiling, openings, reperes),
+    [walls, rooms, parts, objects, fixtures, placement, ceiling, openings, reperes],
   );
   /**
    * Le nom de chaque appareil : « Séjour, mur nord — Prise plinthe 2 ».
@@ -437,11 +438,11 @@ const styles = getStyles(c);
     */
     if (niveaux.length > 1) {
       if (toutLAppareillage.length === 0) return null;
-      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles);
+      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, reperes);
       return {
         rows: schemaRows(liste.circuits, liste.differentials, toutLAppareillage, toutLePlafond),
         differentials: liste.differentials,
-        multi: liste.circuits.map((circ, i) => multiWire(circ, toutLAppareillage, `C${i + 1}`)),
+        multi: liste.circuits.map((circ) => multiWire(circ, toutLAppareillage, circuitMarks(liste.circuits).get(circ.id)!)),
         marks: pointMarks(liste.circuits),
         maison: {
           nom: scanName,
@@ -479,17 +480,18 @@ const styles = getStyles(c);
       placement,
       cheminements?.parCircuit,
       ceiling,
+      { reperes },
     );
     const rows = schemaRows(list.circuits, list.differentials, fixtures, ceiling);
     return {
       rows,
       differentials: list.differentials,
-      multi: list.circuits.map((circ, i) => multiWire(circ, fixtures, `C${i + 1}`)),
+      multi: list.circuits.map((circ) => multiWire(circ, fixtures, circuitMarks(list.circuits).get(circ.id)!)),
       // Le lien entre le plan et le tableau : chaque appareil sait de quel
       // départ il dépend, et c'est ce repère qui s'écrit sur le tracé.
       marks: pointMarks(list.circuits),
     };
-  }, [rooms, parts, objects, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north]);
+  }, [rooms, parts, objects, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north, reperes]);
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
   /** Abonné : les feuilles de l'aperçu sont nettes ; sinon floutées. */
   const net = useDossierNet();
@@ -550,6 +552,8 @@ const styles = getStyles(c);
     if (exportEnCours.current) return;
     exportEnCours.current = true;
     setPreparation(true);
+    // Ce qui part chez l'électricien ne se renumérote plus (voir `reperes`).
+    useScanStore.getState().ecrireLesReperes();
     try {
       // Une image pour que « Préparation… » paraisse avant le calcul, qui
       // est synchrone et tiendrait le fil jusqu'au partage.
@@ -821,6 +825,12 @@ const styles = getStyles(c);
   const [apercu, setApercu] = useState<{ feuilles: FeuilleDuDossier[]; pages: string[] } | null>(null);
   /** Chaque image sous SA feuille, même quand le sommaire a bougé depuis. */
   const images = useMemo(() => (apercu ? imagesAlignees(sommaire, apercu.feuilles, apercu.pages) : null), [sommaire, apercu]);
+  /** Une part d'une feuille, plus fine : le natif a gardé le dossier NET qu'il vient de rendre, jamais un flouté. */
+  const zone = useMemo<ZoneDuDossier | undefined>(
+    () => (apercu && images ? async (rang, part, l) => RoomScan.apercuPdfZone(apercu.pages.indexOf(images[rang]), part, l) : undefined),
+    [apercu, images],
+  );
+  useEffect(() => () => void RoomScan.oublierApercu(), []);
   const [enCours, setEnCours] = useState(true);
   const generation = useRef(0);
   useEffect(() => {
@@ -931,6 +941,7 @@ const styles = getStyles(c);
           <ApercuDuDossier
             sommaire={sommaire}
             images={images}
+            zone={zone}
             enCours={enCours}
             net={net}
             murs={walls}

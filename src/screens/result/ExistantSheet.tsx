@@ -873,8 +873,10 @@ export function ExistantSheet({
   }
 }
 
-/** Le rang d'un différentiel sur le tableau, en le lisant : D1, D2… */
+/** Le rang d'un différentiel sur le tableau, en le lisant : D1, D2… Tiré du plan, il garde son repère. */
 function numeroDuDiff(impl: ReturnType<typeof implanter>, id: string): string {
+  const duPlan = impl.modules.find((m) => m.depart.id === id)?.depart.repere;
+  if (duPlan) return duPlan;
   const ordre = [...impl.modules]
     .sort((a, b) => a.rangee - b.rangee || a.debut - b.debut)
     .filter((m) => m.depart.organe === 'differentiel')

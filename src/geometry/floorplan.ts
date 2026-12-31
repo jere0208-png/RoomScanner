@@ -2553,15 +2553,17 @@ export function wallRunsAuNu(
   w: WallSeg,
   openings: WallSeg[],
   parts?: ({ surface: RoomSurface | null; walls?: WallSeg[] })[],
+  /** Ses bouts aussi au nu : son chiffre s'écrit au milieu de ce qu'il mesure. */
+  boutsAuNu = false,
 ): WallRun[] {
   const runs = wallRuns(w, openings);
   if (runs.length === 0) return runs;
   const L = segLength(w);
   const { s0, s1 } = bornesAuNu(walls, w, parts);
-  return runs.map((r) => ({
-    ...r,
-    length: Math.max(0, Math.min(r.t1 * L, s1) - Math.max(r.t0 * L, s0)),
-  }));
+  return runs.map((r) => {
+    const [d, f] = [Math.max(r.t0 * L, s0), Math.min(r.t1 * L, s1)];
+    return { ...r, ...(boutsAuNu && f > d ? { t0: d / L, t1: f / L } : {}), length: Math.max(0, f - d) };
+  });
 }
 
 /**
@@ -5962,7 +5964,34 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4, decroches = true
     libres[i].w[libres[i].end] = { ...X };
     libres[j].w[libres[j].end] = { ...X };
   }
-  return out;
+  return croixReunies(out, decroches);
+}
+
+/**
+ * LA CROIX DE MURS ÉPAIS — quatre pièces autour de murs porteurs. Leurs quatre
+ * bouts s'arrêtent chacun à une demi-épaisseur du centre. À 10 cm de mur,
+ * `weldCorners` les prend tous ; dès 20, il ne les voit plus que deux à deux, et
+ * au-delà `joindreLesCoins` les joint DEUX À DEUX aussi. Restaient deux coins à
+ * quelques millimètres l'un de l'autre, et par ce fil deux pièces en diagonale
+ * n'en faisaient plus qu'une. Deux coins formés, à portée de soudure, sont le
+ * même : on les soude, avec les mêmes gardes (un décroché garde ses deux coins).
+ */
+function croixReunies(walls: WallSeg[], decroches: boolean): WallSeg[] {
+  const cle = (p: Pt) => `${Math.round(p.x * 1e4)} ${Math.round(p.z * 1e4)}`;
+  const coins = new Map<string, { p: Pt; n: number }>();
+  for (const w of walls) {
+    if (w.type !== 'wall') continue;
+    for (const p of [w.a, w.b]) {
+      const c = coins.get(cle(p));
+      if (c) c.n++;
+      else coins.set(cle(p), { p, n: 1 });
+    }
+  }
+  const formes = [...coins.values()].filter((c) => c.n > 1).map((c) => c.p);
+  const jumeau = (p: Pt) => (coins.get(cle(p))?.n ?? 0) > 1 && formes.some((q) => cle(q) !== cle(p) && Math.hypot(p.x - q.x, p.z - q.z) < 0.15);
+  if (!formes.some(jumeau)) return walls;
+  const soudes = weldCorners(walls, 0.15, decroches);
+  return walls.map((w, i) => (w.type !== 'wall' ? w : { ...w, a: jumeau(w.a) ? { ...soudes[i].a } : w.a, b: jumeau(w.b) ? { ...soudes[i].b } : w.b }));
 }
 
 /** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
@@ -6004,6 +6033,7 @@ export function prolongerLesBouts(walls: WallSeg[], decroches = true): WallSeg[]
       B.w[B.end] = { ...m };
     }
   }
+  if (decroches) traverserLesEpaisseurs(out);
   for (const A of boutsLibres(out)) {
     // Déjà contre un mur : la coupe en T s'en charge (`splitAtJunctions`, 8 cm).
     if (out.some((v) => v.type === 'wall' && v !== A.w && pointOnSeg(A.p, v.a, v.b).dist <= 0.08)) continue;
@@ -6026,6 +6056,53 @@ export function prolongerLesBouts(walls: WallSeg[], decroches = true): WallSeg[]
     if (mieux) A.w[A.end] = mieux.X;
   }
   return out;
+}
+
+/** Un vide plus court entre deux coins alignés est l'épaisseur d'un mur : aucun passage n'est aussi étroit. */
+const EPAISSEUR_TRAVERSEE = 0.5;
+
+/**
+ * LE MUR QUI PASSE AU BOUT D'UN AUTRE, PLUS ÉPAIS QUE LA MOYENNE — un refend de
+ * 30 cm s'arrête au ras d'un salon ouvert sur la cuisine : ses deux faces y
+ * font chacune leur coin, et le mur d'en travers, coupé en deux, laisse entre
+ * elles un vide de l'épaisseur. La cloison d'en face visait ce vide, n'y
+ * trouvait aucun mur, et ses deux pièces n'en faisaient qu'une. Le mur est
+ * plein à cet endroit : il se continue, et la cloison le trouve.
+ */
+function traverserLesEpaisseurs(out: WallSeg[]): void {
+  const murs = out.filter((w) => w.type === 'wall' && segLength(w) >= 0.3);
+  const vers = (w: WallSeg, end: 'a' | 'b') => {
+    const [o, p] = end === 'b' ? [w.a, w.b] : [w.b, w.a];
+    const L = segLength(w);
+    return { x: (p.x - o.x) / L, z: (p.z - o.z) / L };
+  };
+  for (const C of boutsLibres(out)) {
+    for (const A of murs) {
+      if (A === C.w || roomOf(A) !== roomOf(C.w)) continue;
+      for (const ea of ['a', 'b'] as const) {
+        const u = vers(A, ea);
+        if (Math.abs(u.x * C.u.x + u.z * C.u.z) > 0.5) continue;
+        const suite = murs.find((B) => {
+          if (B === A || B === C.w || roomOf(B) !== roomOf(A)) return false;
+          return (['a', 'b'] as const).some((eb) => {
+            const v = { x: B[eb].x - A[ea].x, z: B[eb].z - A[ea].z };
+            const s = v.x * u.x + v.z * u.z;
+            const n = vers(B, eb);
+            if (s < 0.08 || s > EPAISSEUR_TRAVERSEE || Math.abs(v.x * u.z - v.z * u.x) > 0.06 || u.x * n.x + u.z * n.z > -0.99) return false;
+            // La cloison vise le vide, entre les deux coins, et de près.
+            const den = C.u.x * v.z - C.u.z * v.x;
+            const k = ((A[ea].x - C.p.x) * v.z - (A[ea].z - C.p.z) * v.x) / den;
+            const t = ((A[ea].x - C.p.x) * C.u.z - (A[ea].z - C.p.z) * C.u.x) / den;
+            return k > -0.08 && k <= PORTEE_A_L_ANGLE && t > 0 && t < 1;
+          });
+        });
+        if (!suite) continue;
+        const but = Math.hypot(suite.a.x - A[ea].x, suite.a.z - A[ea].z) < Math.hypot(suite.b.x - A[ea].x, suite.b.z - A[ea].z) ? suite.a : suite.b;
+        A[ea] = { ...but };
+        return traverserLesEpaisseurs(out);
+      }
+    }
+  }
 }
 
 // ------------------------------------------------- redressement du plan

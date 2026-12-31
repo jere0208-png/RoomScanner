@@ -236,6 +236,19 @@ jobs:
             ls captures/ecrans | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # LE FILM DU PASSAGE PLAN / MAQUETTE — demande du patron (31/12/2026) : « on
+      # voit une coupure rapide ». Une capture ne peut pas la montrer : on filme,
+      # et l'on cherche l'image loin de ses deux voisines (voir tools/film-passage).
+      # En dernier : le film réinstalle l'app à chaque scène.
+      - name: Filmer le passage du plan à la maquette
+        id: passage
+        if: always() && env.SIM_UDID != '' && inputs.parcours == ''
+        continue-on-error: true
+        run: |
+          brew install ffmpeg
+          python3 -m pip install --break-system-packages numpy
+          tools/film-passage/filmer.sh captures/passage repos tournee contrordre
+
       # LES CAPTURES DANS LE DÉPÔT, sur une branche à part — l'environnement
       # de revue ne peut pas télécharger les artefacts (stockage externe) ;
       # git, si. Une branche orpheline, un seul commit remplacé à chaque
@@ -249,6 +262,7 @@ jobs:
           rm -rf "$DEST" && mkdir -p "$DEST/ecrans" "$DEST/journal"
           cp captures/ecrans/*.png "$DEST/ecrans/" 2>/dev/null || true
           cp captures/bilan.md "$DEST/" 2>/dev/null || true
+          mkdir -p "$DEST/passage" && cp captures/passage/* "$DEST/passage/" 2>/dev/null || true
           # Le journal de l'app elle-même (erreurs JS, SceneKit…), borné.
           xcrun simctl spawn "$SIM_UDID" log show --last 60m --style compact \
             --predicate 'process == "RoomScanner"' 2>/dev/null | tail -n 4000 > "$DEST/journal/app.log" || true
@@ -280,6 +294,7 @@ jobs:
           name: captures-simulateur
           path: |
             captures/ecrans/
+            captures/passage/
             captures/bilan.md
             captures/brut/
             captures/maestro-tests/
@@ -298,7 +313,8 @@ jobs:
       # Les captures sont publiées même quand un parcours échoue ; le job,
       # lui, le dit en rouge.
       - name: Verdict
-        if: steps.maestro.outcome == 'failure'
+        if: steps.maestro.outcome == 'failure' || steps.passage.outcome == 'failure'
         run: |
-          echo "Au moins un parcours Maestro a échoué : voir le résumé et l'artefact maestro-debug."
+          echo "Parcours Maestro : ${{ steps.maestro.outcome }} (voir le résumé et l'artefact maestro-debug)."
+          echo "Film du passage 2D / 3D : ${{ steps.passage.outcome }} (coupure au-dessus du seuil, ou scène non filmée : voir passage/)."
           exit 1
