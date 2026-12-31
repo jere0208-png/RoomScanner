@@ -223,6 +223,7 @@ import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
+import { mettreDeCote, reprendreDeCote, tenirDesPassages, trierDeCote } from '../native/passagesDeCote';
 import {
   deduceRoomKind, deduireLaPiece,
   roomKindLabel,
@@ -3122,6 +3123,11 @@ interface Snapshot {
    * `store/libelleDuGeste`). Elle ne part jamais dans l'état du magasin.
    */
   cle?: string;
+  /**
+   * CE POINT EST UN RELEVÉ QU'ON A REFAIT : « Annuler » le rend, avec les
+   * passages que l'iPhone garde sous ce numéro (voir `native/passagesDeCote`).
+   */
+  jeton?: number;
 }
 const HISTORY_MAX = 40;
 const history: Snapshot[] = [];
@@ -4252,6 +4258,13 @@ export interface ScanState {
   photoDuPlan: () => PhotoDuPlan;
   /** Le remet tel quel. La bibliothèque, elle, ne bouge pas. */
   remettreLePlan: (p: PhotoDuPlan) => void;
+  /** Défait l'étage ou la pièce qu'on refait, essais compris : le nouveau relevé part du plan d'avant. */
+  retirerLeReleve: () => void;
+  /**
+   * LE RELEVÉ REFAIT SE POSE PAR-DESSUS L'ANCIEN — « Annuler » rend `p`, puis
+   * ce qu'il y avait sous lui, et seulement après retire l'ajout.
+   */
+  empilerLeReleve: (p: PhotoDuPlan, jeton: number, cle: string) => void;
   /** Écrit dans le plan les modifications qui l'attendaient. */
   enregistrerRetouche: (id: string) => void;
   /** Laisse le plan tel qu'il a été enregistré. */
@@ -4817,6 +4830,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       if (history.length < savedDepth) savedDepth = -1;
       if (get().canRedo) set({ canRedo: false });
+      trierDeCote();
     }
     const st = get();
     // Un plan « propre » juste avant le geste EST l'état enregistré : sa
@@ -4883,6 +4897,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // un nom rendu laissait « à enregistrer » un plan identique à l'enregistré.
   const salePourDeBon = (st: ScanState) =>
     history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
+
+  /** On défait pour refaire : le relevé suivant dira ce que l'iPhone tient. */
+  let passagesEnPlace = false;
+  /**
+   * LE PLAN CHANGE DE RELEVÉ, L'IPHONE AUSSI : les passages du plan quitté
+   * attendent sous un nouveau numéro, ceux du plan rendu reviennent. S'il les a
+   * oubliés, `perdus` le note, et la pièce suivante viendra à côté.
+   */
+  const echangerLesPassages = (jeton: number | undefined): { jeton?: number; perdus?: { passagesNatifs: null } } => {
+    if (jeton === undefined || passagesEnPlace) return {};
+    const quitte = mettreDeCote();
+    return { jeton: quitte, ...(reprendreDeCote(jeton) ? {} : { perdus: { passagesNatifs: null } }) };
+  };
 
   /**
    * CE POINT DE REPRISE EST-IL L'ÉTAT D'AUJOURD'HUI ? Le contenu fait foi, pas
@@ -5097,6 +5124,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     éditeurs, et l'inverse produirait des états impossibles.
   */
   const avenir: Snapshot[] = [];
+  tenirDesPassages(() => [...history, ...avenir].map((p) => p.jeton));
 
   /**
    * LE NOM QUE L'APP A DONNÉ SUIT LES PIÈCES — quatre pièces font un « T4 » ;
@@ -5146,6 +5174,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     set({ canUndo: false, canRedo: false });
     // Plus d'« Annuler » possible : les photos retirées en chemin peuvent partir.
     purgerLesPhotosEnSursis();
+    trierDeCote();
   };
 
   /*
@@ -5766,13 +5795,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pièces sur deux niveaux restait « T3 · 14/10 ». Tant que le plan porte
       le nom que l'app lui avait donné, il se recompte ; un nom choisi reste.
     */
-    pushHistory(aCote ? 'completerReleve' : 'ajouterEtage');
+    pushHistory(aCote ? 'completerReleve' : n < 0 ? 'ajouterSousSol' : 'ajouterEtage');
     /*
       L'IPHONE N'A QU'UNE SESSION EN MÉMOIRE, celle de ce relevé. « Annuler »
       ne lui rend pas les passages d'avant : y croire réunirait la pièce
-      suivante aux murs de l'étage, à la place du rez-de-chaussée.
+      suivante aux murs de l'étage, à la place du rez-de-chaussée. Un relevé
+      refait, lui, a les siens de côté (voir `Snapshot.jeton`).
     */
-    for (const h of history) delete h.passagesNatifs;
+    for (const h of history) if (h.jeton === undefined) delete h.passagesNatifs;
     set({
       ...nomQuiSuit([...st.rooms, ...pieces]),
       walls: [...st.walls, ...walls],
@@ -10205,8 +10235,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // qu'on annule, il emportait le précédent au « Annuler » suivant.
       lastKey = '';
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
-      const { cle, renomme, ...prev } = instantane;
+      const { cle, renomme, jeton, ...prev } = instantane;
       const st = get();
+      const echange = echangerLesPassages(jeton);
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
       avenir.push({
         walls: st.walls,
@@ -10223,8 +10254,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         passagesNatifs: st.passagesNatifs,
         renomme,
         cle,
+        jeton: echange.jeton,
       });
-      const rendu = { ...prev, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
+      const rendu = { ...prev, ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, prev.walls, st.niveauCourant, st.rooms, prev.rooms),
@@ -10234,6 +10266,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // le bouton de sauvegarde n'a plus lieu d'être.
         dirty: salePourDeBon({ ...st, ...rendu }),
       });
+      if (jeton !== undefined) trierDeCote();
     },
 
     redo: () => {
@@ -10242,8 +10275,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!instantane) return;
       // Voir `undo`.
       lastKey = '';
-      const { cle, renomme, ...suite } = instantane;
+      const { cle, renomme, jeton, ...suite } = instantane;
       const st = get();
+      const echange = echangerLesPassages(jeton);
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
       // avançant redevient annulable.
       history.push({
@@ -10261,8 +10295,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         passagesNatifs: st.passagesNatifs,
         renomme,
         cle,
+        jeton: echange.jeton,
       });
-      const rendu = { ...suite, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
+      const rendu = { ...suite, ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, suite.walls, st.niveauCourant, st.rooms, suite.rooms),
@@ -10270,6 +10305,45 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         canRedo: avenir.length > 0,
         dirty: salePourDeBon({ ...st, ...rendu }),
       });
+      if (jeton !== undefined) trierDeCote();
+    },
+
+    retirerLeReleve: () => {
+      // Sous les relevés déjà refaits, le geste qui a ajouté l'étage ou la pièce.
+      passagesEnPlace = true;
+      for (let refait = true; refait && history.length > 0; ) {
+        refait = history[history.length - 1].jeton !== undefined;
+        get().undo();
+      }
+      passagesEnPlace = false;
+    },
+
+    empilerLeReleve: (p, jeton, cle) => {
+      const st = get();
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs, scanName } =
+        p.etat;
+      const points: Snapshot[] = [
+        ...p.history,
+        {
+          walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs,
+          ...(scanName !== st.scanName ? { renomme: { avant: scanName, apres: st.scanName } } : {}),
+          cle,
+          jeton,
+        },
+      ];
+      // Gardé à côté du plan enregistré, l'ancien reste « à enregistrer » (comme `remettreLePlan`).
+      savedDepth = st.saves.find((x) => x.id === st.currentSaveId)?.retouche ? -1 : p.savedDepth;
+      signatureEnregistree = p.signatureEnregistree;
+      if (points.length > HISTORY_MAX) {
+        // Le plus ancien s'en va, jamais le plan d'où l'on refait.
+        points.splice(points[1].jeton === undefined ? 0 : 1, 1);
+        savedDepth = savedDepth > 0 ? savedDepth - 1 : -1;
+      }
+      history.splice(0, history.length, ...points);
+      avenir.length = 0;
+      lastKey = '';
+      set({ dirty: true, canUndo: true, canRedo: false });
+      trierDeCote();
     },
 
     setRoomHeight: sansTraceSiRien<Parameters<ScanState['setRoomHeight']>>((roomId, height) => {
@@ -12535,6 +12609,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       signatureEnregistree = p.signatureEnregistree;
       if (entree) dejaCompte = !entree.supprimeLe;
       set({ ...p.etat, dirty: p.etat.dirty || enAttente, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+      trierDeCote();
       // Le filet portait l'autre relevé.
       get().ecrireBrouillon();
     },

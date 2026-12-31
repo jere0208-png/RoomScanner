@@ -380,11 +380,17 @@ describe('6. pendant le scan, on rappelle ce qu’on scanne', () => {
     expect(StyleSheet.flatten(n.props.style).maxWidth).toBe('92%');
   });
 
-  it('elle s’efface aussi à la première trouvaille', () => {
+  it('le premier mur trouvé ne la fait pas partir : elle tient trois secondes au moins', () => {
+    jest.useFakeTimers();
     enScan({ complementEnCours: true });
     const t = monter(<ScanScreen />);
-    expect(textes(t)).toContain('Pièce ajoutée · à placer ensuite sur le plan');
     act(() => useScanStore.setState({ wallCount: 1 } as never));
+    act(() => { jest.advanceTimersByTime(3000); });
+    expect(textes(t)).toContain('Pièce ajoutée · à placer ensuite sur le plan');
+    // Et la consigne d'un mur mal vu se lit en même temps, sous elle.
+    act(() => useScanStore.setState({ mursDouteux: 1 } as never));
+    expect(textes(t).some((x) => /repass|revene|mur/i.test(x) && !/Pièce ajoutée/.test(x))).toBe(true);
+    act(() => { jest.advanceTimersByTime(DUREE_CONTEXTE - 3000); });
     expect(textes(t)).not.toContain('Pièce ajoutée · à placer ensuite sur le plan');
   });
 });

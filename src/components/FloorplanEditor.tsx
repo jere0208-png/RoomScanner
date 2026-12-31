@@ -32,8 +32,9 @@ import { horsToutDuPlan } from '../geometry/horsTout';
 import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
   bounds,
-  castToWall,
-  clampFootprint,
+  ecartsDuMeuble,
+  ecartEnClair,
+  empriseAuPlan,
   ECHELLE_MAX_PLAN,
   makeMapping,
   quadPoints,
@@ -47,7 +48,6 @@ import {
   roomParts,
   segLength,
   filtrerAuNiveau,
-  toFootprint,
   trousDuRelevé,
   northScreenAngle,
   cadreDuTrace,
@@ -589,10 +589,7 @@ function footprintOf(
   */
   const deja = EMPRISES.get(o);
   if (deja && deja.partOf === partOf && deja.faces === faces) return deja.f;
-  const part = partOf.get(roomOf(o));
-  const f = part
-    ? clampFootprint(toFootprint(o), part.walls, part.labelAt, undefined, undefined, faces, part.surface?.pts)
-    : toFootprint(o);
+  const f = empriseAuPlan(o, partOf.get(roomOf(o)), faces);
   EMPRISES.set(o, { partOf, faces, f });
   return f;
 }
@@ -5907,18 +5904,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     côté, perpendiculairement. Compté dans le monde, donc il tourne avec lui.
   */
   const degagementsDuMeuble = (o: ObjectData) => {
-    const f = footprintOf(o, partOf, facesPlan);
-    const murs = partOf.get(roomOf(o))?.walls ?? walls;
-    const cos = Math.cos(f.yaw);
-    const sin = Math.sin(f.yaw);
-    return [
-      { d: { x: cos, z: sin }, demi: f.width / 2 },
-      { d: { x: -cos, z: -sin }, demi: f.width / 2 },
-      { d: { x: -sin, z: cos }, demi: f.depth / 2 },
-      { d: { x: sin, z: -cos }, demi: f.depth / 2 },
-    ].flatMap(({ d, demi }) => {
-      const from = { x: f.cx + d.x * demi, z: f.cz + d.z * demi };
-      const gap = castToWall(from, d, murs, facesPlan);
+    // La même mesure que « Placer le meuble » (voir `ecartsDuMeuble`).
+    return ecartsDuMeuble(o, objects ?? [], partOf.get(roomOf(o)), walls, facesPlan).flatMap(({ dir: d, ecart: gap, bord: from }) => {
       // Ni collé, ni à l'autre bout du logement : au-delà de 4 m, ce n'est plus un dégagement, c'est du vide.
       if (gap === null || gap < 0.02 || gap > 4 || !mMots || gap * echelleLue < 18) return [];
       return [{ from, to: { x: from.x + d.x * gap, z: from.z + d.z * gap }, gap }];
@@ -5967,7 +5954,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       a: mapping.toPx(from),
       b: mapping.toPx(to),
       // Revue « Marc » : « 100 » pour 0,99999 m, et aucune unité — 100 quoi ?
-      texte: Math.round(gap * 100) < 100 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(2).replace('.', ',')} m`,
+      texte: ecartEnClair(gap),
     }));
     const noms = [...cartouches]
       .filter(([id]) => id !== pieceReglee)

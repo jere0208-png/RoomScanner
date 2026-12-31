@@ -30,7 +30,8 @@ import { RoomScan, type SurfaceData } from 'react-native-room-scan';
 import { demarrerComplement, demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 import { niveauDe } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
-import { horsCorbeille } from '../src/store/scanStore';
+import { cleDuDernierRetour, horsCorbeille } from '../src/store/scanStore';
+import { libelleDuGeste } from '../src/store/libelleDuGeste';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { useAstuce } from '../src/ui/astuce';
 import { AstuceHote } from '../src/components/AstuceHote';
@@ -143,9 +144,9 @@ beforeEach(async () => {
   mockDisquePlein = false;
   iphone = { plan: [], cote: new Map() };
   Object.assign(RoomScan, {
-    mettreDeCote: (j: number) => { iphone.cote.set(j, [...iphone.plan]); iphone.plan.pop(); },
+    mettreDeCote: (j: number) => { iphone.cote.set(j, iphone.plan); iphone.plan = iphone.plan.slice(0, -1); },
     reprendreDeCote: (j: number) => { iphone.plan = iphone.cote.get(j) ?? iphone.plan; iphone.cote.delete(j); },
-    oublierDeCote: (sauf: number) => { for (const k of [...iphone.cote.keys()]) if (k !== sauf) iphone.cote.delete(k); },
+    garderDeCote: (jetons: number[]) => { for (const k of [...iphone.cote.keys()]) if (!jetons.includes(k)) iphone.cote.delete(k); },
   });
   useUsage.setState({ modeElec: false });
   useAstuce.setState({ courante: null, file: [] });
@@ -191,7 +192,7 @@ describe('un logement', () => {
     const ancien = st().currentSaveId!;
     const avant = JSON.stringify([st().walls, st().rooms, st().passagesNatifs]);
     await toucher('Refaire le scan');
-    expect((await lire(<ScanScreen />)).join(' | ')).toContain('Nouveau scan · votre plan reste jusqu’à la fin');
+    expect((await lire(<ScanScreen />)).join(' | ')).toContain('Votre plan reste jusqu’à la fin');
     iphone.plan = ['moins'];
     await finir(complet());
     const page = await lire(<ResultScreen />);
@@ -496,13 +497,188 @@ describe('une pièce ajoutée à un plan déjà enregistré', () => {
   });
 });
 
+/**
+ * CHAQUE RELEVÉ REFAIT RESTE SOUS LA FLÈCHE « ANNULER » — contrôle
+ * « compréhension », second passage (31/12/2026) : cinq pièces refaites en
+ * deux, puis en une, et « Annuler » ne rendait que les deux ; le message
+ * passé, la flèche retirait l'étage entier.
+ */
+describe('la flèche « Annuler » rend chaque relevé, du dernier au premier', () => {
+  const vu = () => JSON.stringify([st().walls, st().rooms, st().objects, st().openings, st().scanName]);
+  const arriere = () => act(() => st().undo());
+  const avant = () => act(() => st().redo());
+  const finirSur = async (surfaces: SurfaceData[], passages: string[], combien = 1) => {
+    await finir(surfaces, combien);
+    iphone.plan = [...passages];
+    return vu();
+  };
+  const cas: [string, string, () => Promise<void>, (l: number) => SurfaceData[], string][] = [
+    ['un étage', 'Refaire cet étage', () => demarrerEtage(1), (l) => complet(l), 'ajout de l’étage'],
+    ['un sous-sol', 'Refaire ce sous-sol', () => demarrerEtage(-1), (l) => complet(l), 'ajout du sous-sol'],
+    ['une pièce réunie au plan', 'Refaire cette pièce', () => demarrerComplement(), (l) => [...complet(), ...boite(4, 0, l, 3)], 'relevé complété'],
+  ];
+
+  it.each(cas)('%s refait deux fois : trois appuis, puis « Rétablir » refait le chemin', async (_, bouton, partir, releve, dernier) => {
+    await neuf(complet());
+    iphone.plan = ['bas'];
+    const base = vu();
+    const passages = bouton === 'Refaire cette pièce' ? 2 : 1;
+    await act(async () => { await partir(); });
+    const un = await finirSur(releve(5), ['un'], passages);
+    await toucher(bouton);
+    const deuxieme = await finirSur(releve(6), ['deux'], passages);
+    await toucher(bouton);
+    const trois = await finirSur(releve(7), ['trois'], passages);
+    await toucher('Continuer avec ce plan');
+    await act(async () => { await jest.advanceTimersByTimeAsync(60000); });
+    const lus: unknown[] = [];
+    for (let k = 0; k < 2; k++) {
+      arriere();
+      lus.push([vu(), iphone.plan, st().passagesDuPlanOuvert(), st().canUndo]);
+    }
+    expect(lus).toEqual([[deuxieme, ['deux'], true, true], [un, ['un'], true, true]]);
+    arriere();
+    expect([vu(), st().canUndo]).toEqual([base, false]);
+    expect(libelleDuGeste(cleDuDernierRetour())).toBe(dernier);
+    avant();
+    expect([vu(), iphone.plan]).toEqual([un, ['un']]);
+    avant();
+    expect([vu(), iphone.plan, st().passagesDuPlanOuvert()]).toEqual([deuxieme, ['deux'], true]);
+    avant();
+    expect([vu(), iphone.plan, st().canRedo]).toEqual([trois, ['trois'], false]);
+    arriere();
+    expect(vu()).toBe(deuxieme);
+  });
+
+  it('le bouton du message fait le même geste que la flèche, jusque dans le plan enregistré', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    const un = await finirSur(deux(), ['un']);
+    await toucher('Refaire cet étage');
+    const deuxieme = await finirSur(complet(6), ['deux']);
+    await toucher('Refaire cet étage');
+    await finirSur(complet(7), ['trois']);
+    await toucher('Continuer avec ce plan');
+    expect(message()).toEqual(['Étage d’avant remplacé.', 'Annuler']);
+    annuler();
+    expect(vu()).toBe(deuxieme);
+    expect(st().canRedo).toBe(true);
+    await souffler();
+    expect([st().dirty, st().saves[0].walls.length]).toEqual([false, st().walls.length]);
+    // Encore un : les deux pièces du premier relevé.
+    arriere();
+    expect(vu()).toBe(un);
+    expect(iphone.plan).toEqual(['un']);
+  });
+
+  it('refait en incomplet : la flèche rend aussi l’essai incomplet, puis le bon', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    const bon = await finirSur(complet(5), ['bon']);
+    await toucher('Refaire cet étage');
+    const essai = await finirSur(rate(5), ['essai']);
+    await toucher('Refaire cet étage');
+    await finirSur(complet(7), ['neuf']);
+    await toucher('Continuer avec ce plan');
+    arriere();
+    expect([vu(), iphone.plan]).toEqual([essai, ['essai']]);
+    arriere();
+    expect([vu(), iphone.plan]).toEqual([bon, ['bon']]);
+  });
+
+  it('la croix pendant le deuxième « Refaire » : le premier relevé reste sous la flèche', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    const un = await finirSur(deux(), ['un']);
+    await toucher('Refaire cet étage');
+    const deuxieme = await finirSur(complet(6), ['deux']);
+    await toucher('Refaire cet étage');
+    await act(async () => { cmd.cancel(); });
+    expect([vu(), iphone.plan]).toEqual([deuxieme, ['deux']]);
+    await toucher('Continuer avec ce plan');
+    arriere();
+    expect([vu(), iphone.plan]).toEqual([un, ['un']]);
+  });
+
+  it('un geste ordinaire après, un autre niveau ensuite : la flèche passe par chaque étape', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    const un = await finirSur(deux(), ['un']);
+    await toucher('Refaire cet étage');
+    const deuxieme = await finirSur(complet(6), ['deux']);
+    await toucher('Continuer avec ce plan');
+    act(() => st().setRoomName(st().rooms.find((r) => r.niveau === 1)!.id, 'Atelier'));
+    await act(async () => { await demarrerEtage(2); });
+    await finirSur(complet(5), ['haut']);
+    await toucher('Continuer avec ce plan');
+    arriere();
+    arriere();
+    expect(vu()).toBe(deuxieme);
+    arriere();
+    expect([vu(), iphone.plan, st().passagesDuPlanOuvert()]).toEqual([un, ['un'], true]);
+  });
+
+  it('la mémoire reste bornée : l’iPhone ne garde que quatre relevés, et rien une fois le plan fermé', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    const plans = [await finirSur(complet(4), ['4'])];
+    for (const l of [5, 6, 7, 8, 9]) {
+      await toucher('Refaire cet étage');
+      plans.push(await finirSur(complet(l), [String(l)]));
+    }
+    await toucher('Continuer avec ce plan');
+    expect(iphone.cote.size).toBe(4);
+    for (let k = 4; k >= 0; k--) {
+      arriere();
+      expect(vu()).toBe(plans[k]);
+      expect(iphone.cote.size).toBeLessThanOrEqual(4);
+      // Oubliés par l'iPhone, la pièce suivante viendra à côté : jamais sur les murs d'un autre relevé.
+      expect(st().passagesDuPlanOuvert()).toBe(k > 0);
+      if (k > 0) expect(iphone.plan).toEqual([String(k + 4)]);
+    }
+    act(() => st().reset());
+    expect(iphone.cote.size).toBe(0);
+  });
+
+  it('un geste neuf ferme « Rétablir » : l’iPhone oublie le relevé qu’on ne reverra plus', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finirSur(complet(5), ['un']);
+    await toucher('Refaire cet étage');
+    await finirSur(complet(6), ['deux']);
+    await toucher('Continuer avec ce plan');
+    arriere();
+    expect(iphone.cote.size).toBe(1);
+    act(() => st().setRoomName(st().rooms.find((r) => r.niveau === 1)!.id, 'Atelier'));
+    expect([st().canRedo, iphone.cote.size]).toEqual([false, 0]);
+  });
+
+  it('l’app fermée puis rouverte : le plan choisi est là, entier, et rien n’est « à enregistrer »', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finirSur(deux(), ['un']);
+    await toucher('Refaire cet étage');
+    await finirSur(complet(6), ['deux']);
+    await toucher('Continuer avec ce plan');
+    await souffler();
+    const id = st().currentSaveId!;
+    const murs = JSON.stringify(st().walls);
+    act(() => st().reset());
+    act(() => st().openSave(id));
+    expect([JSON.stringify(st().walls), st().canUndo, st().dirty]).toEqual([murs, false, false]);
+  });
+});
+
 it('le natif range les passages sous un numéro, les reprend et les oublie quand on le lui demande', () => {
   const ios = (f: string) => readFileSync(join(__dirname, '../modules/react-native-room-scan/ios', f), 'utf8');
   const swift = ios('RoomScanManager.swift');
   expect(swift).toMatch(/deCote\[jeton\] = ReleveDeCote\(\s*releves: Array\(releves\.prefix\(passagesLivres\)\)/);
   expect(swift).toMatch(/let avant = deCote\.removeValue\(forKey: jeton\)[^}]*\}\s*releves = avant\.releves\s*passagesLivres = avant\.releves\.count/);
-  for (const nom of ['mettreDeCoteLeScan', 'reprendreDeCote', 'oublierDeCote']) {
+  for (const nom of ['mettreDeCoteLeScan', 'reprendreDeCote']) {
     expect(ios('RoomScan.m')).toContain(`RCT_EXTERN_METHOD(${nom}:(nonnull NSNumber *)`);
     expect(ios('RoomScanModule.swift')).toMatch(new RegExp(`@objc func ${nom}\\(_ \\w+: NSNumber\\)`));
   }
+  expect(ios('RoomScan.m')).toContain('RCT_EXTERN_METHOD(garderDeCote:(nonnull NSArray *)');
+  expect(ios('RoomScanModule.swift')).toContain('@objc func garderDeCote(_ jetons: [NSNumber])');
+  expect(swift).toContain('deCote = deCote.filter { jetons.contains($0.key) }');
 });

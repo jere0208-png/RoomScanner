@@ -658,12 +658,13 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     verrouMaillage.unlock()
   }
 
-  func oublierDeCote(sauf jeton: Int) {
+  /// Les autres s'oublient : plus aucun « Annuler » ni « Rétablir » n'y mène.
+  func garderDeCote(_ jetons: [Int]) {
     guard Thread.isMainThread else {
-      DispatchQueue.main.async { self.oublierDeCote(sauf: jeton) }
+      DispatchQueue.main.async { self.garderDeCote(jetons) }
       return
     }
-    deCote = deCote.filter { $0.key == jeton }
+    deCote = deCote.filter { jetons.contains($0.key) }
   }
 
   /*

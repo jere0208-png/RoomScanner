@@ -506,6 +506,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   bandeauTexte: { gap: 1, flexShrink: 1 },
   bandeauTitre: { color: c.ink, fontSize: 14.5, fontWeight: '600' },
   bandeauSous: { color: c.inkSoft, fontSize: 12, lineHeight: 15 },
+  bandeauGene: { color: c.dangerTexte, fontWeight: '700' },
   /*
     La partie basse : une rangée qui PASSE À LA LIGNE. C'est elle qui
     remplace le `flexShrink` — cinq boutons sur un petit écran font deux

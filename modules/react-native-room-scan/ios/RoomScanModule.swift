@@ -114,9 +114,9 @@ class RoomScanModule: NSObject {
     if #available(iOS 16.0, *) { RoomScanManager.shared.reprendreDeCote(jeton.intValue) }
   }
 
-  /// On a choisi : le reste s'oublie.
-  @objc func oublierDeCote(_ sauf: NSNumber) {
-    if #available(iOS 16.0, *) { RoomScanManager.shared.oublierDeCote(sauf: sauf.intValue) }
+  /// Plus rien ne mène aux autres : ils s'oublient.
+  @objc func garderDeCote(_ jetons: [NSNumber]) {
+    if #available(iOS 16.0, *) { RoomScanManager.shared.garderDeCote(jetons.map { $0.intValue }) }
   }
 
   @objc func resumeRoomScan() {

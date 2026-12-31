@@ -576,7 +576,7 @@ export function ObjectBar({
               undefined,
               'Hauteur du DESSOUS au-dessus du sol. Zéro pour un meuble posé par terre.',
               true,
-              'Pose',
+              'Du sol',
             )}
           </>
         )}

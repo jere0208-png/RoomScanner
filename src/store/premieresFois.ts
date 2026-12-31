@@ -45,6 +45,8 @@ export const PREMIERES = [
   'planGarde',
   /** La maquette arrive vue du dessus : rien d'autre ne dit qu'elle s'incline. */
   'incliner',
+  /** Un balcon entouré de murs : dire où les changer en garde-corps. */
+  'gardeCorps',
 ] as const;
 
 export type PremiereFois = (typeof PREMIERES)[number];
