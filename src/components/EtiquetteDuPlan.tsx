@@ -242,10 +242,10 @@ const Etiquette = React.memo(function Etiquette({
           { translateX: q.x - rx },
           { translateY: q.y - ry },
           { rotate: `${incline}rad` },
-          { scale: contre ? vue.zoom / encre : 1 },
+          { scaleX: contre ? vue.zoom / encre : 1 }, { scaleY: contre ? vue.zoom / encre : 1 },
         ],
       }}>
-      <Animated.View key={gen} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }] }]}>
+      <Animated.View key={gen} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scaleX: contre }, { scaleY: contre }] }]}>
         <Animated.View
           key={cle}
           style={[{ position: 'absolute', left: rx + ecart.x * encre - w / 2, top: ry + ecart.y * encre - h / 2, width: w, height: h }, dedans]}>
