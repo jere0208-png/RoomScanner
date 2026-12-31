@@ -921,6 +921,89 @@ describe('après « Continuer », l’ancien relevé attend aussi à la corbeill
   });
 });
 
+/**
+ * EN MODE ÉLECTRICITÉ, L'INSTALLATION SE POSE JUSTE APRÈS « CONTINUER » — ce
+ * geste-là retirait le message d'avant lui, et le retour au plan d'avant avec.
+ * Un seul message pour les deux, et « Annuler » défait tout, dans l'ordre.
+ */
+describe('un relevé refait en mode Électricité garde son retour', () => {
+  beforeEach(() => useUsage.setState({ modeElec: true }));
+  const poses = () => st().fixtures.length + st().ceiling.length;
+  const vu = () => JSON.stringify([st().walls, st().rooms, st().fixtures, st().ceiling]);
+  const lesDeux = () => [`Plan d’avant à\u00a0la\u00a0corbeille. ${poses()} appareils posés.`, 'Annuler'];
+
+  it('un logement : « Annuler » rend le plan d’avant, ses passages, et ne lui pose rien', async () => {
+    await neuf(deux());
+    iphone.plan = ['bon'];
+    const ancien = st().currentSaveId!;
+    const avant = vu();
+    await toucher('Refaire le scan');
+    iphone.plan = ['moins'];
+    await finir(complet());
+    await toucher('Continuer avec ce plan');
+    const nouveau = st().currentSaveId!;
+    expect(poses()).toBeGreaterThan(0);
+    expect([message(), useAstuce.getState().file.filter((x) => x.action)]).toEqual([lesDeux(), []]);
+    const page = await monter(<ResultScreen />);
+    annuler();
+    await souffler();
+    act(() => page.unmount());
+    expect([st().currentSaveId, vu(), iphone]).toEqual([ancien, avant, { plan: ['bon'], cote: new Map() }]);
+    expect(st().saves.find((x) => x.id === nouveau)?.corbeille).toBeTruthy();
+    expect(horsCorbeille(st().saves).map((x) => x.id)).toEqual([ancien]);
+  });
+
+  it('un étage : la pose part, puis l’étage refait ; « Rétablir » refait le chemin', async () => {
+    await neuf(complet());
+    await toucher('Continuer avec ce plan');
+    await act(async () => { await demarrerEtage(1); });
+    iphone.plan = ['étage'];
+    await finir(complet(5));
+    const avant = vu();
+    const dejaPoses = poses();
+    await toucher('Refaire cet étage');
+    iphone.plan = ['essai'];
+    await finir(complet(7));
+    const refait = vu();
+    await toucher('Continuer avec ce plan');
+    const apres = vu();
+    expect(poses()).toBeGreaterThan(dejaPoses);
+    expect(message()).toEqual([`Plan d’avant à\u00a0la\u00a0corbeille. ${poses() - dejaPoses} appareils posés.`, 'Annuler']);
+    annuler();
+    expect([vu(), iphone.plan, message()]).toEqual([avant, ['étage'], ['Annulé : étage refait']]);
+    act(() => st().redo());
+    expect(vu()).toBe(refait);
+    act(() => st().redo());
+    expect(vu()).toBe(apres);
+  });
+
+  it('la flèche, elle, ne retire que la pose', async () => {
+    await neuf(deux());
+    await toucher('Refaire le scan');
+    await finir(complet());
+    const refait = vu();
+    await toucher('Continuer avec ce plan');
+    act(() => st().undo());
+    expect(vu()).toBe(refait);
+  });
+
+  it('le message passé, l’iPhone n’a plus rien à garder', async () => {
+    await neuf(deux());
+    await toucher('Refaire le scan');
+    await finir(complet());
+    await toucher('Continuer avec ce plan');
+    expect(iphone.cote.size).toBe(1);
+    act(() => useAstuce.getState().fermer());
+    expect(iphone.cote.size).toBe(0);
+  });
+
+  it('sans rien refaire, le message ne parle que de la pose', async () => {
+    await neuf(complet());
+    await toucher('Continuer avec ce plan');
+    expect(message()).toEqual([`${poses()} appareils posés. Tout se déplace.`, 'Annuler']);
+  });
+});
+
 it('le natif range les passages sous un numéro, les reprend et les oublie quand on le lui demande', () => {
   const ios = (f: string) => readFileSync(join(__dirname, '../modules/react-native-room-scan/ios', f), 'utf8');
   const swift = ios('RoomScanManager.swift');

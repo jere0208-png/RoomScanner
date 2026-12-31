@@ -67,7 +67,8 @@ jest.mock('../src/ui/miseDeCote', () => {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
-import { FlatList, Text, TextInput, TouchableOpacity } from 'react-native';
+import { FlatList, Text, TextInput } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { appartementExemple } from '../src/data/exemple';
 import {
@@ -215,7 +216,7 @@ describe('un plan illisible se dit, et part au support', () => {
       tree = TestRenderer.create(<LibraryScreen />);
     });
     const ligne = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => /1 plan n’a pas pu être lu/.test(String(n.props.accessibilityLabel)));
     expect(ligne).toBeDefined();
     const texte = ligne!.findAllByType(Text).map((t) => [t.props.children].flat().join('')).join('');
@@ -255,7 +256,7 @@ describe('un plan illisible se dit, et part au support', () => {
     // Le nom se lit encore : le menu le donne.
     act(() =>
       tree.root
-        .findAllByType(TouchableOpacity)
+        .findAllByType(Presse)
         .find((n) => /pas pu être lu/.test(String(n.props.accessibilityLabel)))!
         .props.onPress(),
     );

@@ -277,6 +277,8 @@ export interface MesuresDuScan {
     /** Secondes avant la première ancre ; absent si aucune n'est venue. */
     premiereAncre?: number;
     ancresMax: number;
+    /** L'app s'était fermée en plein scan juste avant : tant de fois de suite. */
+    plantages?: number;
     /** Part des images portant une carte de profondeur (%). */
     profondeur: number;
     profondeurDemandee: boolean;
@@ -914,6 +916,18 @@ export const RoomScan = {
   resume: (): void => RoomScanModule.resumeRoomScan(),
 
   /**
+   * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel
+   * que le natif l'a recopié toutes les dix secondes : un `ScanResult` en
+   * JSON, sans couleurs ni reliefs, et l'heure de la copie (`at`). Il s'efface
+   * en se lisant. `null` : rien à reprendre, un scan est en cours, ou un
+   * binaire d'avant.
+   */
+  prendreLeSecours: (): Promise<string | null> =>
+    RoomScanModule?.prendreLeSecours ? RoomScanModule.prendreLeSecours() : Promise.resolve(null),
+  /** Le plan est sur le disque : la copie de secours s'efface. */
+  effacerLeSecours: (): void => RoomScanModule?.effacerLeSecours?.(),
+
+  /**
    * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou
    * `startAdditional`. L'iPhone garde les passages du plan : sans ça, la pièce
    * refaite se réunissait à celle qu'on refait, ratée comprise. Ils attendent
@@ -941,6 +955,10 @@ export const RoomScan = {
    *
    * `null` si l'utilisateur annule ou si l'appareil n'a pas de caméra
    * (simulateur).
+   *
+   * Rejette `PHOTO_ECRITURE` quand le stockage est plein ; le message vaut
+   * « dans-les-photos » si l'image a pu entrer dans la photothèque. Un écran
+   * passe par `prendreUnePhoto` (`src/ui/photos.ts`), qui le dit.
    *
    * `acces` dit l'état de l'accès aux Photos après la prise — demandé, en
    * accès complet, à la toute première photo (voir `RoomScanPhoto.swift`) :

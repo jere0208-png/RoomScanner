@@ -40,8 +40,8 @@ describe('un seul coffret, partout le même', () => {
     expect(tailleDuCoffret([13]).rangees).toBe(2);
     // Les contacteurs prennent la place libre avant d'ouvrir une rangée.
     expect(remplirLeCoffret([12], 3)).toEqual([13, 2]);
-    // Un coffret du commerce a quatre rangées au plus.
-    expect(tailleDuCoffret([13, 13, 13, 13, 13]).rangees).toBe(4);
+    // Cinq rangées pleines ne tiennent pas dans quatre (tour 8) : la liste commande deux coffrets.
+    expect(tailleDuCoffret([13, 13, 13, 13, 13]).rangees).toBe(7);
   });
 
   it('le dessin de la liste, la feuille du tableau et la règle disent le même nombre de rangées', () => {

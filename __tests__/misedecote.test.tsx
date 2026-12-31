@@ -25,6 +25,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('../src/net/coffrePlans', () => ({
   ...jest.requireActual('../src/net/coffrePlans'),
   deposerPlan: jest.fn(async () => true),
+  // Lu avant chaque dépôt : muet, rien ne partirait.
+  catalogueDesPlans: jest.fn(async () => []),
 }));
 
 import React from 'react';

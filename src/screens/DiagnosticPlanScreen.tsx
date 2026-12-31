@@ -17,7 +17,7 @@
  * photos, pas les coordonnées de son client (`dossierDuDiagnostic`).
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { RetourGlisse } from '../components/RetourGlisse';
@@ -34,6 +34,7 @@ import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
 import { EnTetePage } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 type Etat = 'pret' | 'envoi' | 'sent' | 'cancelled' | 'partage' | 'unavailable';
 
@@ -210,12 +211,11 @@ export function DiagnosticPlanScreen() {
           {REMARQUES.map((x, i) => {
             const coche = remarques.includes(x.cle);
             return (
-              <TouchableOpacity
+              <Presse
                 key={x.cle}
                 accessibilityRole="checkbox"
                 accessibilityLabel={x.libelle}
                 accessibilityState={{ checked: coche }}
-                activeOpacity={0.7}
                 style={[s.ligneCoche, i > 0 && s.separe]}
                 onPress={() => basculer(x.cle)}>
                 <View style={[s.coche, coche && { backgroundColor: c.blue, borderColor: c.blue }]}>
@@ -226,7 +226,7 @@ export function DiagnosticPlanScreen() {
                   ) : null}
                 </View>
                 <Text style={s.cocheTexte}>{x.libelle}</Text>
-              </TouchableOpacity>
+              </Presse>
             );
           })}
           <TextInput
@@ -255,15 +255,14 @@ export function DiagnosticPlanScreen() {
           </View>
         ) : null}
 
-        <TouchableOpacity
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Envoyer le diagnostic"
-          activeOpacity={0.8}
           disabled={etat === 'envoi'}
           style={[s.bouton, { backgroundColor: c.blue }, etat === 'envoi' && s.boutonAttente]}
           onPress={envoyer}>
           <Text style={s.boutonTexte}>{etat === 'envoi' ? 'Préparation…' : 'Envoyer le diagnostic'}</Text>
-        </TouchableOpacity>
+        </Presse>
       </ScrollView>
     </RetourGlisse>
   );

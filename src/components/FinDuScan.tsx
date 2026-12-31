@@ -80,7 +80,8 @@ export function motsDeLaFin(
       ...(plan.plafond ? [plan.plafond] : []),
     ]
       .map((m) => m.replace(/ /g, INSECABLE))
-      .join(' · '),
+      // Le point part avec ce qu'il annonce : en texte grossi, il restait seul au bout de la ligne.
+      .join(` ·${INSECABLE}`),
     ...remplace,
     ...(fin.precision ? { precision: fin.precision } : {}),
   };
@@ -143,7 +144,6 @@ export function FinBoutons({
       {boutons.map((b, i) => (
         <Presse
           key={b.mot}
-          echelle={0.98}
           style={[s.bouton, i === 0 ? s.plein : s.blanc]}
           accessibilityRole="button"
           accessibilityLabel={b.mot}

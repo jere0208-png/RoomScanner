@@ -33,7 +33,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -43,6 +42,7 @@ import { light, PLAFOND_BARRE, radius, shadowCard, useTheme, type Palette } from
 import { haptic } from '../ui/haptic';
 import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
 import { CroixFermer } from './CroixFermer';
+import { Presse } from './Presse';
 
 /**
  * Les feuilles du dossier sont des A4 DEBOUT — relevé du testeur
@@ -180,7 +180,7 @@ export function ApercuDuDossier({
         {sommaire.map((f, i) => {
           const im = images?.[i];
           return (
-            <Pressable
+            <Presse
               key={`${i}-${f.titre}`}
               accessibilityRole="imagebutton"
               accessibilityLabel={`Feuille ${i + 1} : ${f.titre}${net ? '' : im ? ', aperçu flouté' : ', aperçu atténué'}`}
@@ -212,7 +212,7 @@ export function ApercuDuDossier({
               <Text style={s.legende} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {i + 1} · {f.titre}
               </Text>
-            </Pressable>
+            </Presse>
           );
         })}
       </ScrollView>
@@ -435,12 +435,12 @@ function Visionneuse({
             <Text style={s.voileArgument}>
               C’est bien votre plan. Sans flou ni filigrane, il est prêt à partir.
             </Text>
-            <TouchableOpacity accessibilityLabel="Débloquer le PDF" style={s.voileBouton} onPress={onDebloquer}>
+            <Presse accessibilityLabel="Débloquer le PDF" style={s.voileBouton} onPress={onDebloquer}>
               <Svg width={16} height={16} viewBox="0 0 24 24">
                 <Path d={CADENAS} fill="#FFFFFF" />
               </Svg>
               <Text style={s.voileBoutonTexte}>Débloquer le PDF</Text>
-            </TouchableOpacity>
+            </Presse>
           </View>
         )}
       </View>

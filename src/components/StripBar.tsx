@@ -29,7 +29,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
   type ViewStyle,
@@ -41,6 +40,7 @@ import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
+import { DELAI_EN_LISTE, Presse } from './Presse';
 
 export interface StripAction {
   label: string;
@@ -332,7 +332,7 @@ export function RangeeDActions({
           <Rect x={0} y={0} width={FONDU} height="100%" fill={`url(#fondu-${cote})`} />
         </Svg>
       </View>
-      <TouchableOpacity
+      <Presse
         accessibilityRole="button"
         accessibilityLabel={cote === 'droite' ? 'Voir les autres gestes' : 'Revenir aux premiers gestes'}
         hitSlop={DEBORD_DOIGT}
@@ -348,7 +348,7 @@ export function RangeeDActions({
             fill="none"
           />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
     </View>
   );
   return (
@@ -569,8 +569,10 @@ export function StripBar({
                 : styles.bandeauIconePleine,
             ) as { color?: string })?.color ?? teinte;
           const bouton = (
-            <TouchableOpacity
+            <Presse
               key={a.label}
+              // La rangée se fait glisser : le doigt qui part ne creuse pas la pastille au passage.
+              unstable_pressDelay={DELAI_EN_LISTE}
               style={[
                 pale ? styles.bandeauBtnGhost : styles.bandeauBtn,
                 // Une icône seule tient dans un carré : le mot n'est pas là
@@ -596,7 +598,7 @@ export function StripBar({
                   {a.label}
                 </Text>
               )}
-            </TouchableOpacity>
+            </Presse>
           );
           /*
             LE MOT SOUS LA PASTILLE — relevé du patron : « on doit comprendre

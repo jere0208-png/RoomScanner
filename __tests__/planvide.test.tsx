@@ -18,7 +18,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -31,7 +32,7 @@ const textes = (t: TestRenderer.ReactTestRenderer) =>
 
 const bouton = (t: TestRenderer.ReactTestRenderer, nom: string) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((n) => n.props.accessibilityLabel === nom);
 
 const monter = () => {

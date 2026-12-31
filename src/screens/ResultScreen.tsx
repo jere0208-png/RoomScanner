@@ -21,7 +21,6 @@ import {
   Easing,
   Platform,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -83,11 +82,11 @@ import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '.
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
-import { calerDansLaNiche, sAdosse } from '../geometry/niche';
+import { calerDansLaNiche } from '../geometry/niche';
+import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
-import { ChoixScan } from '../components/ChoixScan';
 import { RoomBar } from '../components/RoomBar';
 import { AnimationDeMesure } from '../components/AnimationDeMesure';
 import { StripBar } from '../components/StripBar';
@@ -175,6 +174,7 @@ import {
 } from '../geometry/floorplan';
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
+import { implanter } from '../geometry/existant';
 import { constatsDuLogement, listeDuLogement } from '../geometry/listedulogement';
 import { pointMarks } from '../geometry/schema';
 import {
@@ -190,7 +190,8 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
-import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
+import { portesAScanner } from '../geometry/diagnosticPlan';
+import { familleDeLaPiece, familleDuMeuble, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -203,6 +204,7 @@ import {
   constatsDePose,
   fixturePlacement,
   alimentationsAPrevoir,
+  nombreDePrincipales,
   surfaceDesPieces,
   avecEauRelevee,
   materialList,
@@ -230,7 +232,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, poserSousLeRetour, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -240,7 +242,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import { haptic } from '../ui/haptic';
-import { annoncerAccesPhotos } from '../ui/photos';
+import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
 import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
@@ -500,6 +502,20 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
   return `${v} ${l}`;
 }
 
+/**
+ * FAIT UNE CHOSE EN PARAISSANT, et ne montre rien. Un composant et non un effet
+ * de l'écran : le geste a besoin du plan calculé, et l'écran d'un plan vide
+ * rend la main avant (un effet placé après ces retours casserait l'ordre des hooks).
+ */
+function DesLArrivee({ faire }: { faire: () => void }) {
+  useEffect(() => {
+    faire();
+    // Une fois, à l'arrivée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 /** « 2 panneaux », « 4 portes » : le mot suit la façade. */
 const motDesPanneaux = (o: WallSeg) => `${panneauxDe(o)} ${o.battant ? 'porte' : 'panneau'}${panneauxDe(o) > 1 ? (o.battant ? 's' : 'x') : ''}`;
 const enMinuscule = (mot: string) => mot.charAt(0).toLowerCase() + mot.slice(1);
@@ -530,6 +546,7 @@ const REGARDER = {
   onSelectNote: undefined,
   onSelectMesure: undefined,
   onSelectionMultiple: undefined,
+  toucherOuvre: false,
 };
 
 export function ResultScreen() {
@@ -651,9 +668,12 @@ export function ResultScreen() {
   */
   const tousLesAppareils = toutLAppareillage;
   const toutesLesPiecesDuLogement = useScanStore((s) => s.rooms);
+  const reference = useTableauDeReference();
+  // Ses rangées disent où sont ses manettes : c'est elles que le contrôle mesure.
+  const rangeesDuTableau = reference.tableau ? implanter(reference.tableau).rangees : undefined;
   const logement = useMemo(
-    () => logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond),
-    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond],
+    () => ({ ...logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
+    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
   );
   /*
     L'ÉCRAN NE MONTRE QU'UN ÉTAGE.
@@ -767,19 +787,14 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * RETIRER UN MEUBLE VERROUILLÉ SE CONFIRME — le verrou dit « je tiens à
-   * celui-là » ; il n'empêche pas de le retirer, il le fait demander.
+   * RETIRER UN MEUBLE VERROUILLÉ SE DIT, SANS DEMANDER — le verrou garde des
+   * gestes par accident ; toucher la corbeille n'en est pas un, et le message
+   * porte « Annuler », comme pour un mur.
    */
   const retirerLeMeuble = (id: string, retirer: () => void) => {
-    const o = objects.find((x) => x.id === id);
-    if (!estVerrouille(o)) {
-      retirer();
-      return;
-    }
-    alerte('Retirer ce meuble verrouillé ?', 'Il était verrouillé pour ne pas bouger par accident.', [
-      { label: 'Garder' },
-      { label: 'Retirer', danger: true, onPress: retirer },
-    ]);
+    const verrouille = estVerrouille(objects.find((x) => x.id === id));
+    retirer();
+    if (verrouille) direRetire('Meuble verrouillé retiré.');
   };
 
   /**
@@ -943,7 +958,6 @@ export function ResultScreen() {
     feuille sur un tableau jamais constitué la remplit de celui qu'on voyait.
     Lu par un `ref` : certaines actions sont figées dans des `useMemo`.
   */
-  const reference = useTableauDeReference();
   const referenceRef = useRef(reference);
   referenceRef.current = reference;
   /*
@@ -1239,8 +1253,10 @@ export function ResultScreen() {
     else fondre(Math.min(duree, PASSAGE.retourDuPlan), Math.max(0, duree - PASSAGE.retourDuPlan), 90, unDeFini);
   };
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
-  const releverLePlan = () => {
-    imagePrete.current = true;
+  const releverLePlan = (dessinee = true) => {
+    // Film du 31/12/2026 : le secours disait « prête », et le plan s'effaçait sur une page blanche. Il attend l'image.
+    if (!dessinee && (passageRef.current === 'attente' || !attendReleve.current)) return;
+    imagePrete.current = dessinee;
     if (passageRef.current === 'attente') {
       if (maitre.current && cadragePlan.current && cadre3d.current) {
         lancerLePassage('monte', vueSurLePlan(cadragePlan.current, cadre3d.current), false);
@@ -1911,7 +1927,19 @@ export function ResultScreen() {
   const showNotes = useScanStore((s) => s.showNotes);
   // Un tracé repris d'un brouillon se continue : hors édition, il se poserait
   // aussitôt.
-  const [editMode, setEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
+  const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
+  /*
+    TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
+    L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
+    le plan comme avant. Cette référence dit que l'Édition ne tient qu'à lui, et
+    par quel élément. Toute autre entrée en Édition (`setEditMode`) l'efface :
+    celle-là reste jusqu'à « Terminer ».
+  */
+  const ouvertAuToucher = useRef<string | null>(null);
+  const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
+    ouvertAuToucher.current = null;
+    poserEditMode(v);
+  }, []);
   // Hors édition, ou en quittant le plan 2D, la sélection multiple se referme.
   useEffect(() => {
     if (!editMode || vue !== '2d') setMeublesChoisis(null);
@@ -2102,7 +2130,7 @@ export function ResultScreen() {
     filDuTrace.vider();
     setTrace({ coins: [], accroches: [], aimant: true, epaisseur: WALL_T });
     haptic('leger');
-  }, [filDuTrace, setTrace]);
+  }, [filDuTrace, setTrace, setEditMode]);
   /** Sortir du mode : rien n'est perdu, ce qui est tracé se pose. */
   const terminerLeTrace = useCallback(() => {
     poserLeTraceCourant(false);
@@ -2238,6 +2266,15 @@ export function ResultScreen() {
   // permanence pour un réglage qu'on ne fait qu'une fois.
   const [objDims, setObjDims] = useState(false);
   const [quete, setQuete] = useState('');
+  /*
+    LA PIÈCE QU'ON MEUBLE, quand « Décorer » l'a déjà dite : le catalogue s'ouvre
+    sur sa famille, et le meuble s'y pose sans redemander « Où poser ? ». Le
+    temps d'un catalogue : refermé, on n'en sait plus rien.
+  */
+  const [pieceAMeubler, setPieceAMeubler] = useState<string | null>(null);
+  useEffect(() => {
+    if (!catalogue) setPieceAMeubler(null);
+  }, [catalogue]);
 
   // Le diagnostic et la pose d'un appareil passent aussi en édition sans
   // toucher au bouton : l'animation est déclenchée par l'écart entre les
@@ -2428,7 +2465,15 @@ export function ResultScreen() {
     }
     // Le nouveau scan est moins bon que l'ancien : ce bouton-là y ramène.
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
-    else continuerAvecCePlan();
+    else {
+      continuerAvecCePlan();
+      /*
+        DANS LE MÊME GESTE — sinon l'écran se dessinait en entier sans
+        l'installation, l'effet de `DesLArrivee` la posait, et tout se redessinait
+        avant la première image : la pastille « Continuer » restait figée.
+      */
+      if (arrivage && modeElec) integrerLeScan();
+    }
     if (vue === '3d') direCommentIncliner();
   };
   const refaitEnRoute = useRef(false);
@@ -2480,6 +2525,7 @@ export function ResultScreen() {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
+      useAstuce.getState().quitterLePlan();
       setScreen('export');
       setTransiting(false);
     });
@@ -2875,6 +2921,36 @@ export function ResultScreen() {
     à autre chose, et la nouvelle décide.
   */
   const derniereFamille = useRef<{ nom: string; pieces: (string | null | undefined)[] } | null>(null);
+  /**
+   * LE DERNIER MEUBLE POSÉ, le temps de la même séance : on continue souvent de
+   * meubler sa pièce. Le meuble et non la pièce : glissé ailleurs, il y emmène
+   * la suite ; repris par « Annuler », il ne dit plus rien.
+   */
+  const dernierMeuble = useRef<string | null>(null);
+  /*
+    LE PLAN À L'ÉCRAN, mesuré quand le catalogue s'ouvre : la réponse arrive une
+    image plus tard, et un appui sur un meuble n'attend pas. Rien ne bouge
+    dessous tant qu'il est ouvert.
+  */
+  const cadreVu = useRef<CadreEcran | null>(null);
+  useEffect(() => {
+    if (!catalogue) return;
+    viseurPlan.current?.mesurer((c) => {
+      cadreVu.current = c;
+    });
+  }, [catalogue]);
+  /** Ce qu'on range en quittant l'édition. */
+  const rangerLEdition = useCallback(() => {
+    setSelectedWallId(null);
+    // Un meuble ne se tient qu'en édition : on le lâche en sortant.
+    setSelectedObjectId(null);
+    setObjDims(false);
+    // La séance de meublage finit ici : la suivante repart de la pièce.
+    derniereFamille.current = null;
+    dernierMeuble.current = null;
+    // Le plan qu'on relit est fini : plus un mur en tirets.
+    fermerPiecesNeuves();
+  }, [fermerPiecesNeuves]);
 
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
@@ -2888,6 +2964,7 @@ export function ResultScreen() {
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
+    dernierMeuble.current = id;
     if (famille) {
       const chezLui = useScanStore.getState().objects.find((o) => o.id === id)?.roomId;
       derniereFamille.current = { nom: famille, pieces: [chezLui, targetRoomId] };
@@ -3025,13 +3102,25 @@ export function ResultScreen() {
   };
 
   /**
-   * Choisit la pièce avant de poser.
-   *
-   * Deux garde-fous, parce qu'un meuble posé au petit bonheur est un meuble
-   * qu'il faut ensuite rattraper au doigt : on refuse ce qui ne RENTRE pas
-   * (un lit de 2 m dans un dégagement de 1,20 ne se place pas, il se
-   * coince), et quand le scan compte plusieurs pièces on demande laquelle
-   * plutôt que de parier sur la plus grande.
+   * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
+   * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
+   * croirait que le choix n'a pas été entendu.
+   */
+  const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${motDeLaPose(item)} : ${piece}`;
+    astuce(texte, {
+      icone: 'meubles',
+      // Avec les retours en arrière : « Annulé : … » le remplace.
+      famille: 'historique',
+      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
+    annoncer(`${texte}. Annuler disponible.`);
+  };
+
+  /**
+   * Pose le meuble dans la pièce qui lui va (voir `pieceDuMeuble`), sans
+   * demander laquelle. On refuse ce qui ne RENTRE nulle part : un lit de 2 m
+   * dans un dégagement de 1,20 ne se place pas, il se coince.
    */
   const placeObject = (item: CatalogItem) => {
     const salles = parts.filter((p) => p.surface);
@@ -3065,53 +3154,34 @@ export function ResultScreen() {
       return;
     }
 
-    if (possibles.length > 1) {
-      setCatalogue(false);
-      /*
-        Une pièce tapée « Sur mesure » n'a pas encore de nom : jamais un
-        bouton vide (revue « Théo »). Son rang se compte parmi TOUTES les
-        pièces, comme dans « Décorer » : compté parmi les possibles, la
-        troisième du plan devenait « Pièce 2 » ici seulement.
-      */
-      const nomDe = (p: RoomPart) => {
-        const i = rooms.findIndex((r) => r.id === p.roomId);
-        return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
-      };
-      /*
-        LES ABSENTES SE NOMMENT — la liste taisait les pièces trop petites :
-        on y cherchait le WC, et l'on croyait le relevé incomplet. Trois
-        noms, puis un compte : c'est un sous-titre, pas une seconde liste.
-      */
-      const exclues = salles.filter((p) => !possibles.includes(p)).map(nomDe);
-      const enPlus = exclues.length - 3;
-      const tropPetit =
-        exclues.length > 0
-          ? ` Trop petit\u00A0: ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
-          : '';
-      // La pièce du meuble d'abord : le réfrigérateur en cuisine, ouverte ou non.
-      const famille = familleDuMeuble({ modele: item.key, category: item.category });
-      const laSienne = (p: RoomPart) =>
-        famille !== null &&
-        (familleDeLaPiece(nomDe(p)) === famille || (famille === 'Cuisine' && /cuisine/i.test(nomDe(p))));
-      setMenu({
-        // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
-        // Les guillemets tiennent au nom : en gros texte, « « » finissait une ligne.
-        title: `Où poser «\u00a0${item.label}\u00a0»\u00a0?`,
-        // Sans « il » : « Commode » est au féminin, et le nom peut être le vôtre.
-        subtitle: `Se pose ${
-          sAdosse(item.key) || seFixeAuMur(item.key) ? 'contre un mur' : 'au centre de la pièce'
-        }.${tropPetit}`,
-        actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
-          label: nomDe(p),
-          hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
-          icon: 'piece' as const,
-          onPress: () => poserDans(item, p),
-        })),
-      });
+    /*
+      Une pièce tapée « Sur mesure » n'a pas encore de nom (revue « Théo »).
+      Son rang se compte parmi TOUTES les pièces, comme dans « Décorer ».
+    */
+    const nomDe = (p: RoomPart) => {
+      const i = rooms.findIndex((r) => r.id === p.roomId);
+      return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
+    };
+    const plan = viseurPlan.current?.cadrage() ?? null;
+    const cadre = cadreVu.current;
+    const choisie = pieceAMeubler ?? targetRoomId;
+    const cible = pieceDuMeuble(
+      possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
+      {
+        famille: familleDuMeuble({ modele: item.key, category: item.category }),
+        choisie,
+        derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
+        vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
+      },
+    );
+    if (cible) {
+      poserDans(item, cible.part);
+      // Une seule pièce : il ne pouvait aller nulle part ailleurs.
+      if (salles.length > 1) direPose(item, cible.nom, salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
       return;
     }
 
-    poserDans(item, possibles[0] ?? salles[0] ?? null);
+    poserDans(item, null);
   };
 
   /*
@@ -3602,6 +3672,7 @@ export function ResultScreen() {
       (f) => pieceDe(f)?.id,
       fige.ceiling,
       (id) => piecesDesCircuits.find((r) => r.id === id)?.name,
+      nombreDePrincipales(fige.roomInputs),
       surfaceDesPieces(fige.roomInputs),
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
@@ -3649,8 +3720,8 @@ export function ResultScreen() {
   const zonesHumides = useMemo(() => wetZones(objects, solDesMurs(walls)).length, [objects, walls]);
 
   const volumes = useMemo(
-    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects),
-    [fige.objects, fige.walls, fige.fixtures, fige.rooms, fige.placement],
+    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects, fige.ceiling),
+    [fige.objects, fige.walls, fige.fixtures, fige.ceiling, fige.rooms, fige.placement],
   );
 
   /**
@@ -3928,6 +3999,47 @@ export function ResultScreen() {
       pendingNote ||
       noteADeplacer
     );
+  /** Un appui sur le plan ouvre ce qu'il touche — sauf quand le plan attend autre chose du doigt. */
+  const toucherOuvre = !editMode && !capturing && !mesurant && !recalage && !poseArmee;
+  /** Hors édition, l'appui sur `id` y entre. Dans le même rendu que le choix : la fiche paraît d'un coup. */
+  const ouvrirAuToucher = (id: string) => {
+    if (!toucherOuvre) return;
+    // Une cote choisie avant garderait la place de la fiche une fois celle-ci fermée.
+    setSelMesure(null);
+    ouvertAuToucher.current = id;
+    poserEditMode(true);
+  };
+  /*
+    LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
+    croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
+    en Édition : prendre autre chose qu'une menuiserie ou un meuble (un mur, un
+    outil), c'est qu'on modifie le plan ; et ce qu'on vient de retirer doit
+    garder « Annuler » sous la main. Avant l'image, pas après : les outils de
+    l'Édition ne doivent pas passer un instant à l'écran.
+  */
+  useLayoutEffect(() => {
+    if (!ouvertAuToucher.current || !editMode) return;
+    if (selectedWallId || selectedRoomId || pier || selCeiling || selRow || selNote || selMesure || poseArmee) {
+      ouvertAuToucher.current = null;
+      return;
+    }
+    const choisi = selectedOpening?.id ?? selectedObject?.id;
+    if (choisi) {
+      ouvertAuToucher.current = choisi;
+      return;
+    }
+    if (catalogue || meublesChoisis?.length) return;
+    const st = useScanStore.getState();
+    if (![...st.openings, ...st.objects].some((o) => o.id === ouvertAuToucher.current)) {
+      ouvertAuToucher.current = null;
+      return;
+    }
+    rangerLEdition();
+    setEditMode(false);
+  }, [
+    editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
+    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rangerLEdition, setEditMode,
+  ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
   const ancrerLesAstuces = useCallback(() => {
@@ -3943,8 +4055,8 @@ export function ResultScreen() {
 
   const sortirDuPlan = () => {
     rangerLeTravail();
-    // Hors du plan, un « Annuler » ne vaut plus (revue « Paul »).
-    useAstuce.getState().oublierLesAnnulations();
+    // Hors du plan, ni « Annuler » (revue « Paul ») ni « Annulé : … » ne valent plus.
+    useAstuce.getState().quitterLePlan();
     setScreen(resultOrigin === 'library' ? 'library' : 'home');
   };
 
@@ -4551,13 +4663,31 @@ export function ResultScreen() {
   const photographierLeMur = async (wallId: string) => {
     const w = walls.find((x) => x.id === wallId);
     if (!w) return;
-    const prise = await RoomScan.takePhoto();
-    if (!prise) return;
-    useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
+    /*
+      LE MUR A DÉJÀ SA PHOTO : ON LA MONTRE. Le scan l'a prise et redressée,
+      et le bouton rouvrait l'appareil sans rien en dire. La même que derrière
+      « De face » : la dernière de cette face-là, sinon la dernière du mur.
+    */
+    const siennes = photos.filter((p) => p.wallId === wallId);
+    const cote = interiorSide(w, walls, rooms);
+    const deFace = siennes.filter((p) => p.side === undefined || p.side === cote);
+    const derniere = (deFace.length > 0 ? deFace : siennes).sort((p, q) => q.at - p.at)[0];
+    if (derniere) setPhotoVue(derniere.id);
+    else await ajouterUnePhoto(wallId);
+  };
+
+  /** Ouvre l'appareil photo pour ce mur ; rend la photo ajoutée, ou rien si l'on renonce. */
+  const ajouterUnePhoto = async (wallId: string) => {
+    const w = walls.find((x) => x.id === wallId);
+    if (!w) return undefined;
+    const prise = await prendreUnePhoto(() => RoomScan.takePhoto());
+    if (!prise) return undefined;
+    const id = useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
     haptic('succes');
     // Refus ou accès limité aux Photos : on le dit (une fois), au lieu de
     // laisser croire que la photo est dans l'album « EchoPlan ».
     annoncerAccesPhotos(prise);
+    return id;
   };
 
   /**
@@ -4698,16 +4828,7 @@ export function ResultScreen() {
     // Sortir d'un mode, c'est abandonner ce qu'on y avait commencé.
     seulGeste();
     setEditMode((e) => {
-      if (e) {
-        setSelectedWallId(null);
-        // Un meuble ne se tient qu'en édition : on le lâche en sortant.
-        setSelectedObjectId(null);
-        setObjDims(false);
-        // La séance de meublage finit ici : la suivante repart de la pièce.
-        derniereFamille.current = null;
-        // Le plan qu'on relit est fini : plus un mur en tirets.
-        fermerPiecesNeuves();
-      }
+      if (e) rangerLEdition();
       return !e;
     });
   };
@@ -4799,12 +4920,12 @@ export function ResultScreen() {
             <Text style={styles.emptyText}>
               Le reste du logement est intact. Posez une pièce à ce niveau, ou revenez au plan.
             </Text>
-            <TouchableOpacity
+            <Presse
               style={styles.emptyPrimary}
               accessibilityLabel="Revenir au plan"
               onPress={() => useScanStore.getState().allerAuNiveau(niveauDeDepart(tousLesMurs))}>
               <Text style={styles.primaryText}>Revenir au plan</Text>
-            </TouchableOpacity>
+            </Presse>
           </>
         ) : null}
         {/*
@@ -4852,16 +4973,16 @@ export function ResultScreen() {
           rempli l'écran et poussé le texte contre le bord haut, où il s'est
           fait couper. Un style de rangée ne se réutilise pas dans une pile.
         */}
-        <TouchableOpacity
+        <Presse
           style={niveauVideAilleurs ? styles.emptyGhost : styles.emptyPrimary}
           accessibilityLabel="Ajouter une pièce"
           onPress={() => setAjoutPiece(true)}>
           <Text style={niveauVideAilleurs ? styles.emptyGhostText : styles.primaryText}>Ajouter une pièce</Text>
-        </TouchableOpacity>
+        </Presse>
           </>
         )}
         {!planVierge && !niveauVideAilleurs && (
-          <TouchableOpacity
+          <Presse
             style={styles.emptyGhost}
             accessibilityLabel="Refaire un scan"
             onPress={() => {
@@ -4876,7 +4997,7 @@ export function ResultScreen() {
               lancerUnScan().catch(refusDuScan);
             }}>
             <Text style={styles.emptyGhostText}>Refaire un scan</Text>
-          </TouchableOpacity>
+          </Presse>
         )}
         {/* La feuille d'ajout vit aussi ici : sans elle, le bouton
             n'ouvrirait rien tant qu'il n'y a pas un seul mur. */}
@@ -5082,18 +5203,17 @@ export function ResultScreen() {
    * s'utilise pas deux fois.
    */
   /**
-   * LE CHOIX DE FIN DE SCAN — « on coche nos choix et on valide ».
-   *
-   * Les meubles sont déjà dans le plan (RoomPlan les a DÉTECTÉS) : les
-   * décocher les retire. L'électricité, elle, est PROPOSÉE : cocher pose
-   * l'implantation NF C 15-100, et un bandeau en dit le compte. Pas de
-   * troisième fenêtre entre « Terminer » et le plan ; ce qui manque se lit
-   * sur la pastille du contrôle, et le détail reste à « Normes auto ».
+   * LA FIN DU SCAN EN MODE ÉLECTRICITÉ, SANS RIEN DEMANDER — demande du
+   * patron : « les questions restent des éléments intempestifs et néfastes
+   * pour l'expérience utilisateur ». La fenêtre « Ce que le scan a trouvé »
+   * arrivait toute cochée : l'app fait ce que faisait « C'est bon ». Les
+   * meubles, DÉTECTÉS, sont déjà au plan ; l'implantation NF C 15-100 se
+   * pose, un message en dit le compte et la retire d'un appui. « Normes
+   * auto », dans le menu du plan, la repose.
    */
-  const validerArrivage = (choix: { meubles: boolean; elec: boolean }) => {
+  const integrerLeScan = () => {
     useScanStore.getState().oublierArrivage();
-    if (!choix.meubles) useScanStore.getState().retirerMeubles();
-    if (choix.elec) poserNormes({ arrivee: true });
+    poserNormes({ arrivee: true });
   };
 
   const poserNormes = (o?: { arrivee?: boolean }) => {
@@ -5148,14 +5268,19 @@ export function ResultScreen() {
           cl,
           { walls, openings },
           // Le logement, avec ce qu'on vient de poser à ce niveau.
-          logementEntier(
-            toutesLesPiecesDuLogement,
-            [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
-            [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
-          ),
+          {
+            ...logementEntier(
+              toutesLesPiecesDuLogement,
+              [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
+              [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
+            ),
+            rangees: rangeesDuTableau,
+          },
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
+      // Personne n'a rien demandé : pas de fenêtre pour dire qu'il n'y a rien à faire.
+      if (o?.arrivee) return;
       alerte(
         'Tout est aux normes',
         [
@@ -5168,17 +5293,28 @@ export function ResultScreen() {
     }
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
-    useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
+    const poser = () => useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
     const total = lesFixtures.length + leCeiling.length;
+    /*
+      À la fin d'un scan, un mot suffit ; ce qui manque encore se lit sur la
+      pastille du contrôle. « Annuler » est DANS le message : le plan s'ouvre
+      en lecture, où les flèches de retour ne sont pas à l'écran.
+    */
+    if (o?.arrivee) {
+      const mot = total > 0 ? `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.` : '';
+      // Un relevé refait garde son retour : son message dit aussi la pose.
+      if (poserSousLeRetour(poser, mot) || !mot) return;
+      astuce(`${mot} Tout se déplace.`, {
+        icone: 'elec',
+        famille: 'historique',
+        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+      });
+      return;
+    }
+    poser();
     if (total === 0) {
       // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
       alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
-      return;
-    }
-    // À la fin d'un scan, on vient de cocher la ligne : un mot suffit. Ce qui
-    // manque encore se lit sur la pastille du contrôle.
-    if (o?.arrivee) {
-      astuce(`${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}. Tout se déplace.`, { icone: 'elec' });
       return;
     }
     // « Poser PC 110 » × 4 se dit une fois, avec son compte.
@@ -5336,10 +5472,11 @@ export function ResultScreen() {
     sur le plan : depuis la maquette, on y revient d'abord, en édition, et le
     catalogue s'ouvre une fois le plan à l'écran.
   */
-  const ajouterUnMeuble = () => {
+  const ajouterUnMeuble = (piece: string | null = null) => {
     const ouvrir = () => {
       setEditMode(true);
       seulGeste();
+      setPieceAMeubler(piece);
       setShowFurniture(true);
       setCatalogue(true);
     };
@@ -5536,10 +5673,23 @@ export function ResultScreen() {
                         dessinerUnePiece();
                         return;
                       }
+                      const derriere = portesAScanner(openings, rooms, parts);
                       setMenu({
                         title: 'Ajouter une pièce',
                         subtitle: 'Elle rejoint ce plan, à côté des autres.',
                         actions: [
+                          // Une porte du plan mène à une pièce aperçue, jamais relevée :
+                          // c'est elle qu'on vient ajouter, le plus souvent.
+                          ...(derriere
+                            ? [
+                                {
+                                  label: `Derrière ${derriere} · à scanner`,
+                                  icon: 'scanner' as const,
+                                  hint: 'Aperçu au scan, pas encore relevé.',
+                                  onPress: scannerUnePiece,
+                                },
+                              ]
+                            : []),
                           {
                             // Revue « Léa » : « Scanner une pièce » à côté de
                             // « Ajouter une pièce », deux gestes, un même mot.
@@ -5857,7 +6007,7 @@ export function ResultScreen() {
           chiffres en toutes lettres et « enregistré il y a… » se lisent ; ce
           que fait l'appui passe en indice.
         */}
-        <TouchableOpacity
+        <Presse
           style={styles.titleCol}
           accessibilityRole="button"
           accessibilityLabel={[scanName, ...metrics.map((m) => libelleDeMesure(m.value, m.label)), ...(majTexte ? [majTexte] : [])].join(', ')}
@@ -5883,7 +6033,7 @@ export function ResultScreen() {
             </Text>
           ) : null}
           </View>
-        </TouchableOpacity>
+        </Presse>
         {/*
           LE CONTRÔLE NE PARLE QU'À L'ÉLECTRICIEN : un verdict NF C 15-100
           était l'une des premières choses qu'un particulier voyait sur
@@ -6034,6 +6184,7 @@ export function ResultScreen() {
             onSelectPhoto={setPhotoVue}
             showMeasures={showMeasures}
             editable={editMode}
+            toucherOuvre={toucherOuvre}
             selectedObjectId={selectedObjectId}
             meublesChoisis={meublesChoisis ?? undefined}
             onSelectionMultiple={(id) => {
@@ -6068,6 +6219,7 @@ export function ResultScreen() {
                 haptic('leger');
                 return;
               }
+              if (id) ouvrirAuToucher(id);
               seuleSelection('meuble');
               if (id) effacerRetour();
               setSelectedObjectId(id);
@@ -6122,6 +6274,7 @@ export function ResultScreen() {
             selectedOpeningId={selectedOpeningId}
             onSelectOpening={(id) => {
               if (id) {
+                ouvrirAuToucher(id);
                 seuleSelection('ouverture');
                 effacerRetour();
               }
@@ -6511,6 +6664,14 @@ export function ResultScreen() {
               });
             } : undefined}
             onSelectRoom={(id) => {
+              // Une fiche ouverte au toucher se ferme en touchant le sol : hors
+              // édition, la pièce n'y répond pas, et ce n'est pas elle qu'on visait.
+              if (id && ouvertAuToucher.current) {
+                fermerLaCarte();
+                rangerLEdition();
+                setEditMode(false);
+                return;
+              }
               seuleSelection('piece');
               if (id) effacerRetour();
               fermerPiecesNeuves(id);
@@ -6720,6 +6881,8 @@ export function ResultScreen() {
           */
           <View
             style={[styles.rangeeEnRetrait, carteOuverte && styles.rangeeCachee]}
+            // Un outil pris en main : l'Édition ne tient plus au seul meuble touché (voir `ouvertAuToucher`).
+            onTouchStart={() => (ouvertAuToucher.current = null)}
             pointerEvents={carteOuverte ? 'none' : 'box-none'}>
           <Toolbar2D
             anim={swap}
@@ -6769,7 +6932,7 @@ export function ResultScreen() {
               basculerVue();
               setDecorant(true);
             }}
-            onAjouterMeuble={ajouterUnMeuble}
+            onAjouterMeuble={() => ajouterUnMeuble()}
           />
           </View>
         ) : (
@@ -6796,7 +6959,7 @@ export function ResultScreen() {
             pieceIsolee={pieceIsolee}
             setPieceIsolee={setIsolee}
             onDecorer={() => setDecorant(true)}
-            onAjouterMeuble={ajouterUnMeuble}
+            onAjouterMeuble={() => ajouterUnMeuble()}
           />
         )}
 
@@ -6978,7 +7141,7 @@ export function ResultScreen() {
                     </View>
                   ) : null}
                   {verdict && !verdict.ok ? (
-                    <TouchableOpacity
+                    <Presse
                       accessibilityRole="button"
                       accessibilityLabel={verdict.court}
                       style={[styles.puceDuMeuble, { borderColor: teinte.amber }]}
@@ -6986,10 +7149,10 @@ export function ResultScreen() {
                       <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
                         {verdict.court}
                       </Text>
-                    </TouchableOpacity>
+                    </Presse>
                   ) : null}
                   {v.calage ? (
-                    <TouchableOpacity
+                    <Presse
                       accessibilityRole="button"
                       accessibilityLabel="Caler le meuble dans sa niche"
                       style={[styles.puceDuMeuble, { borderColor: teinte.blue }]}
@@ -6997,7 +7160,7 @@ export function ResultScreen() {
                       <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
                         Caler dans sa niche
                       </Text>
-                    </TouchableOpacity>
+                    </Presse>
                   ) : null}
                 </View>
               );
@@ -7258,19 +7421,12 @@ export function ResultScreen() {
             }}
             onRetirer={() => {
               const n = meublesChoisis.length;
-              const retirer = () => {
-                useScanStore.getState().retirerLesMeubles(meublesChoisis);
-                setMeublesChoisis(null);
-                haptic('succes');
-                direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}.`);
-              };
-              // Un meuble verrouillé ne part pas sans qu'on le dise.
+              // Un meuble verrouillé ne part pas sans qu'on le dise : le message porte « Annuler ».
               const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
-              if (v === 0) return retirer();
-              alerte(`Retirer ${pluriel(n, 'meuble')} ?`, `Dont ${pluriel(v, 'verrouillé')}.`, [
-                { label: 'Garder' },
-                { label: 'Retirer', danger: true, onPress: retirer },
-              ]);
+              useScanStore.getState().retirerLesMeubles(meublesChoisis);
+              setMeublesChoisis(null);
+              haptic('succes');
+              direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}${v > 0 ? `, dont ${pluriel(v, 'verrouillé')}` : ''}.`);
             }}
             onTerminer={() => setMeublesChoisis(null)}
           />
@@ -7976,7 +8132,8 @@ export function ResultScreen() {
                     },
                   ]
                 : []),
-              ...(selectedOpening.type !== 'door'
+              // Un passage libre n'a pas de volet ; un coffre qu'on y trouverait se retire encore.
+              ...(selectedOpening.type === 'window' || (selectedOpening.type === 'opening' && selectedOpening.coffre)
                 ? [
                     {
                       /*
@@ -8274,7 +8431,7 @@ export function ResultScreen() {
                           haptic(n > 0 ? 'succes' : 'leger');
                           astuce(
                             n > 0
-                              ? `${n} mur${n > 1 ? 's' : ''} ${n > 1 ? 'ont' : 'a'} reçu une nature devinée — touchez-en un pour corriger.`
+                              ? `Nature devinée sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
                               : 'Rien à deviner : épaisseurs inconnues, ou natures déjà choisies.',
                             n > 0 ? { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } } : undefined,
                           );
@@ -8301,10 +8458,40 @@ export function ResultScreen() {
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
-                  const sens = normaleSortante(selectedWall, walls);
-                  const demander = (signe: 1 | -1, titre: string) =>
+                  /*
+                    LE CÔTÉ PORTE LE NOM DE SA PIÈCE — entre deux pièces,
+                    « l'extérieur » n'existe pas : on dit « Vers Cuisine »,
+                    comme « Peindre » et « Caisson ». En façade, le dehors est
+                    le côté SANS pièce : dans une pièce en L, la normale
+                    sortante, comptée du centre des murs, peut regarder dedans.
+                  */
+                  const inverse = (d: Pt): Pt => ({ x: -d.x, z: -d.z });
+                  const pieceVers = (d: Pt) =>
+                    pieceDuCote(
+                      selectedWall,
+                      d.x * (selectedWall.a.z - selectedWall.b.z) + d.z * (selectedWall.b.x - selectedWall.a.x) >= 0 ? 1 : -1,
+                      walls,
+                      rooms,
+                    );
+                  const normale = normaleSortante(selectedWall, walls);
+                  const sens = pieceVers(normale) && !pieceVers(inverse(normale)) ? inverse(normale) : normale;
+                  const nomDe = (piece: string) => rooms.find((r) => r.id === piece)?.name?.trim() ?? '';
+                  const vers = (signe: 1 | -1) => {
+                    const d = signe === 1 ? sens : inverse(sens);
+                    const piece = pieceVers(d);
+                    const autre = pieceVers(inverse(d));
+                    if (!piece || !autre) return signe === 1 ? 'l’extérieur de la pièce' : 'l’intérieur de la pièce';
+                    // Le côté tel qu'on le voit, plan tourné compris : « de droite », « du haut ».
+                    const cote = coteDuBout({ a: d, b: { x: 0, z: 0 } }, 'a');
+                    // La même pièce des deux côtés (un retour, une cloison libre).
+                    if (piece === autre) return cote.replace(/^de /, 'la ').replace(/^du /, 'le ');
+                    const nom = nomDe(piece);
+                    if (!nom) return `la pièce ${cote}`;
+                    return nom === nomDe(autre) ? `${nom}, pièce ${cote}` : nom;
+                  };
+                  const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: titre,
+                      title: `Décaler vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
@@ -8321,16 +8508,10 @@ export function ResultScreen() {
                   setMenu({
                     title: 'Décaler le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
-                    actions: [
-                      {
-                        label: 'Vers l’extérieur de la pièce',
-                        onPress: () => demander(1, 'Décaler vers l’extérieur'),
-                      },
-                      {
-                        label: 'Vers l’intérieur de la pièce',
-                        onPress: () => demander(-1, 'Décaler vers l’intérieur'),
-                      },
-                    ],
+                    actions: ([1, -1] as const).map((signe) => ({
+                      label: `Vers ${vers(signe)}`,
+                      onPress: () => demander(signe),
+                    })),
                   });
                 },
               },
@@ -8339,8 +8520,9 @@ export function ResultScreen() {
                 chambre partent du flanc d'un mur, pas de son bout. Deux
                 fantômes au milieu de CE mur, un de chaque côté ; la
                 position exacte se tape ensuite au centimètre.
+                Ni cloison ni peinture sur un garde-corps : il est à jour.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Cloison en T',
                 mot: 'Cloison',
                 icone: SOLAIRES.plus,
@@ -8382,15 +8564,16 @@ export function ResultScreen() {
                     });
                   }
                 },
-              },
+              }]),
               /*
                 LE CAISSON SOUS PLAFOND — diagnostic du patron : « le coffre
                 en haut du mur ne se détecte pas au scan ». Le scan le
                 cherche désormais ; ce qu'il n'a pas vu se pose ici, contre
                 le mur, de nu à nu, collé au plafond. On le retaille ensuite
                 dans sa barre : longueur, profondeur, retombée (« H »).
+                Un garde-corps ne monte pas au plafond : rien à y accrocher.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Caisson',
                 icone: SOLAIRES.coffre,
                 sansMot: true,
@@ -8425,7 +8608,7 @@ export function ResultScreen() {
                     });
                   }
                 },
-              },
+              }]),
               ...(modeElec
                 ? [
                     {
@@ -8869,17 +9052,8 @@ export function ResultScreen() {
         }}
       />
 
-      {/* ---------- Le choix de fin de scan ---------- */}
-      <ChoixScan
-        // Le choix attend « Continuer avec ce plan ».
-        visible={!!arrivage && !nu && !rienACocher}
-        meubles={arrivage?.meubles ?? 0}
-        elec={modeElec}
-        onValider={validerArrivage}
-        // Fermer sans valider : les meubles restent (ils sont déjà là),
-        // rien ne se pose — et la question ne reviendra pas.
-        onClose={() => useScanStore.getState().oublierArrivage()}
-      />
+      {/* ---------- Ce que le scan a trouvé : attend « Continuer avec ce plan » ---------- */}
+      {!!arrivage && !nu && !rienACocher && <DesLArrivee faire={integrerLeScan} />}
 
       {/*
         LE BANDEAU DU RECALAGE.
@@ -9160,6 +9334,12 @@ export function ResultScreen() {
         photos={photos}
         walls={walls}
         onClose={() => setPhotoVue(null)}
+        // La photo reste ouverte dessous : iOS n'ouvre pas l'appareil photo
+        // pendant qu'une fenêtre se referme. La nouvelle prend sa place.
+        onAutre={async (wallId) => {
+          const id = await ajouterUnePhoto(wallId);
+          if (id) setPhotoVue(id);
+        }}
         onDelete={(id) => {
           removePhoto(id);
           setPhotoVue(null);
@@ -9213,6 +9393,15 @@ export function ResultScreen() {
         // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
         pieceInitiale={pieceIsolee ?? selectedRoomId ?? decoree}
         onDecoree={setDecoree}
+        onMeubler={(id) => {
+          setDecorant(false);
+          // « Décorer » liste tout le logement ; le catalogue pose au niveau affiché.
+          const piece = toutesLesPieces.find((r) => r.id === id);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          // Un meuble resté choisi donnerait sa famille au catalogue, à la place de la pièce.
+          seuleSelection();
+          ouvrirApres(() => ajouterUnMeuble(id));
+        }}
       />
 
       {/* ---------- Un mur d'accent, côté pièce ---------- */}
@@ -9281,8 +9470,9 @@ export function ResultScreen() {
           const sienne = o && familleDuMeuble(o);
           if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
           const derniere = derniereFamille.current;
-          const ailleurs = !!targetRoom && !derniere?.pieces.includes(targetRoom.id);
-          return (ailleurs ? familleDeLaPiece(targetRoom.name) : null) ?? derniere?.nom ?? familleDeLaPiece(targetRoom?.name);
+          const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
+          const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
+          return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
         })()}
         onClose={() => {
           setCatalogue(false);

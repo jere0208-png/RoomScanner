@@ -109,7 +109,8 @@ describe('la liste du matériel d’une maison à deux niveaux', () => {
       disjoncteurs: qte('Disjoncteur'),
       differentiels: qte('Interrupteur différentiel'),
       peignes: qte('Peigne'),
-    }).toEqual({ coffret: 1, disjoncteurs: 16, differentiels: 3, peignes: 3 });
+      // Seize, et celui de la VMC (tour 8).
+    }).toEqual({ coffret: 1, disjoncteurs: 17, differentiels: 3, peignes: 3 });
     // Conduits et conducteurs : article par article.
     const duTirage = buy.filter((r) => /^(icta|fil)-/.test(r.code ?? ''));
     expect(duTirage.map((r) => [r.code, r.quantity])).toEqual([
@@ -120,9 +121,10 @@ describe('la liste du matériel d’une maison à deux niveaux', () => {
       ['fil-1.5-neutre', 1],
       ['fil-1.5-terre', 1],
       ['fil-1.5-retour', 2],
-      ['fil-2.5-phase', 4],
-      ['fil-2.5-neutre', 4],
-      ['fil-2.5-terre', 4],
+      // Une couronne de moins : les prises doubles se pontent, elles ne repartent plus du tableau (tour 8).
+      ['fil-2.5-phase', 3],
+      ['fil-2.5-neutre', 3],
+      ['fil-2.5-terre', 3],
       ['fil-6-phase', 4],
       ['fil-6-neutre', 4],
       ['fil-6-terre', 4],

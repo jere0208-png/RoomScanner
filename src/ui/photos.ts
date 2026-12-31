@@ -311,6 +311,31 @@ export function annoncerAccesPhotos(
   ]);
 }
 
+/**
+ * PREND UNE PHOTO, ET DIT QUAND ELLE N'A PAS PU SE GARDER — lecture
+ * « robustesse » : stockage plein, la photo d'un mur disparaissait sans un
+ * mot, et l'on repartait du chantier en la croyant sur le plan. `null` :
+ * annulée, ou ratée et déjà dite. `prendre` est `RoomScan.takePhoto`, que ce
+ * fichier ne peut pas importer.
+ */
+export async function prendreUnePhoto<P>(prendre: () => Promise<P | null>): Promise<P | null> {
+  try {
+    return await prendre();
+  } catch (e) {
+    const { code, message } = (e ?? {}) as { code?: string; message?: string };
+    // Le stockage n'est accusé que quand c'est lui : sinon on viderait son iPhone pour rien.
+    const pourquoi =
+      code === 'PHOTO_ECRITURE'
+        ? 'Il n’y a plus assez de place sur l’iPhone. Libérez-en, puis reprenez-la.'
+        : 'Un problème est survenu. Reprenez-la.';
+    alerte(
+      'La photo n’est pas sur le plan',
+      message === 'dans-les-photos' ? `${pourquoi} Elle est quand même dans vos Photos.` : pourquoi,
+    );
+    return null;
+  }
+}
+
 /** Pour les bancs d'essai : oublie ce qui a déjà été dit. */
 export function oublierAnnoncesPhotos(): void {
   dejaDit.clear();

@@ -22,13 +22,14 @@
  * le menu dit l'état réel.
  */
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
 import { themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 export interface LigneDeCalque {
   cle: string;
@@ -111,7 +112,7 @@ export function CalquesSheet({
               {vue.options.map((o) => {
                 const pris = o.cle === vueActuelle;
                 return (
-                  <TouchableOpacity
+                  <Presse
                     key={o.cle}
                     accessibilityLabel={o.libelle}
                     accessibilityState={{ selected: pris }}
@@ -123,7 +124,7 @@ export function CalquesSheet({
                     <Text style={[s.puceTexte, pris && { color: '#FFFFFF' }]} numberOfLines={1}>
                       {o.libelle}
                     </Text>
-                  </TouchableOpacity>
+                  </Presse>
                 );
               })}
             </View>
@@ -148,14 +149,14 @@ export function CalquesSheet({
                     setBrouillon((b) => ({ ...b, [l.cle]: !voulue(l) }));
                   };
                   return (
-                    <Pressable
+                    <Presse
                       key={l.cle}
                       accessibilityRole="switch"
                       accessibilityLabel={l.libelle}
                       accessibilityHint={l.vide ?? l.aide}
                       accessibilityState={{ checked: allume, disabled: eteint }}
                       onPress={basculer}
-                      style={({ pressed }) => [s.ligne, i > 0 && s.filet, pressed && !eteint && s.appuye]}>
+                      style={[s.ligne, i > 0 && s.filet]}>
                       <View style={[s.tuile, allume && { backgroundColor: c.blue }, eteint && s.tuileEteinte]}>
                         <Svg width={19} height={19} viewBox="0 0 24 24">
                           <Path d={SOLAIRES[l.icone]} fill={allume ? '#FFFFFF' : eteint ? c.inkFaint : c.blue} fillRule="evenodd" />
@@ -175,14 +176,14 @@ export function CalquesSheet({
                         accessibilityElementsHidden
                         importantForAccessibility="no"
                       />
-                    </Pressable>
+                    </Presse>
                   );
                 })}
               </View>
             </View>
           ))}
       </ScrollView>
-      <TouchableOpacity
+      <Presse
         accessibilityRole="button"
         accessibilityLabel="Valider"
         accessibilityHint={
@@ -190,7 +191,6 @@ export function CalquesSheet({
             ? 'Aucun changement : referme le menu'
             : `Applique ${changements} changement${changements > 1 ? 's' : ''}`
         }
-        activeOpacity={0.85}
         style={s.valider}
         onPress={valider}>
         <Text style={s.validerTexte}>Valider</Text>
@@ -199,7 +199,7 @@ export function CalquesSheet({
             <Text style={s.compteTexte}>{changements}</Text>
           </View>
         ) : null}
-      </TouchableOpacity>
+      </Presse>
     </SheetShell>
   );
 }
@@ -241,7 +241,6 @@ const getStyles = themedStyles((c: Palette) =>
     carte: { backgroundColor: c.surface, borderRadius: 18, overflow: 'hidden' },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
     filet: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-    appuye: { backgroundColor: c.surfaceSunken },
     tuile: {
       width: 34,
       height: 34,

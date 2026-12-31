@@ -203,7 +203,7 @@ describe('la pastille de contrôle', () => {
     // Le contour ET l'onde sont rouges : deux bordures danger au moins.
     expect(bordures(tree).filter((b) => b === ROUGE).length).toBeGreaterThanOrEqual(2);
     const bouton = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Contrôle'))!;
     expect(bouton.props.accessibilityLabel).toContain('3');
     // Et le compte se lit SUR le bouton, en pastille : combien, pas seulement « rouge ».
@@ -231,7 +231,7 @@ describe('la pastille de contrôle', () => {
     const onPress = jest.fn();
     const tree = monter(2, onPress);
     const bouton = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Contrôle'))!;
     act(() => bouton.props.onPress());
     expect(onPress).toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe('la fenêtre guide et corrige', () => {
       );
     });
     const bouton = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Poser RJ45')!;
     expect(bouton).toBeDefined();
     act(() => bouton.props.onPress());
@@ -312,7 +312,7 @@ describe('la pastille sur l’écran des résultats', () => {
       }
     });
     const controle = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Contrôle'));
     expect(controle).toBeDefined();
     // Dans la ligne du haut, avec le nom du plan, l'export et le menu.

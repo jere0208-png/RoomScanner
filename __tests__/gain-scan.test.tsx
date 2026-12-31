@@ -25,7 +25,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
@@ -112,7 +113,7 @@ function enScan(extra: Record<string, unknown> = {}) {
 /** Appuie sur « Terminer » et attend la fin du scan. */
 async function terminer(t: TestRenderer.ReactTestRenderer) {
   const fin = t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((x) => x.findAllByType(Text).some((y) => y.props.children === 'Terminer'))!;
   await act(async () => {
     await fin.props.onPress();
@@ -161,7 +162,7 @@ describe('1. après un échec de scan, plus d’écran qui tourne sans fin', () 
     let fin!: Promise<void>;
     act(() => {
       fin = t.root
-        .findAllByType(TouchableOpacity)
+        .findAllByType(Presse)
         .find((x) => x.findAllByType(Text).some((y) => y.props.children === 'Terminer'))!
         .props.onPress();
     });

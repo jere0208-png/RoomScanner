@@ -21,6 +21,7 @@ import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ContourVif, TexteVif } from './ContourVif';
 import { offreDeBienvenue, useAccountStore } from '../store/accountStore';
 import { useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 export function SurprisePro() {
   const c = useTheme();
@@ -76,20 +77,20 @@ export function SurprisePro() {
               <TexteVif texte="Surprise !" taille={22} fond="#FFFFFF" />
               <TexteVif texte={bienvenue?.accroche ?? 'Pro'} taille={44} fond="#FFFFFF" />
               <Text style={s.corps}>{bienvenue?.phrase ?? ''}</Text>
-              <Pressable
+              <Presse
                 accessibilityRole="button"
                 accessibilityLabel="J’en profite"
-                style={({ pressed }) => [s.cta, pressed && s.enfonce]}
+                style={s.cta}
                 onPress={profiter}>
                 <Text style={s.ctaTexte}>J’en profite</Text>
-              </Pressable>
-              <Pressable
+              </Presse>
+              <Presse
                 accessibilityRole="button"
                 accessibilityLabel="Non merci"
-                style={({ pressed }) => [s.nonMerci, pressed && s.enfonce]}
+                style={s.nonMerci}
                 onPress={fermer}>
                 <Text style={s.nonMerciTexte}>Non merci</Text>
-              </Pressable>
+              </Presse>
             </View>
           </ContourVif>
         </View>
@@ -108,7 +109,6 @@ const themed = (c: Palette) =>
       padding: 28,
     },
     prise: { alignSelf: 'stretch' },
-    enfonce: { transform: [{ scale: 0.98 }] },
     carte: {
       padding: 24,
       alignItems: 'center',
