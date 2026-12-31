@@ -100,10 +100,36 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 - LE FILET JUGE LE PLAN FINI, une fois les murs redressés : sur 12 000 cloisons en baïonnette, redresser recroisait les murs 11 fois et les deux pièces s'ouvraient ; plus aucune. IL COÛTE, jusqu'au plan redressé, une seconde soudure sans décroché (88 murs : 7 ms au lieu de 4 sur Node, 31 au lieu de 16 sans compilateur), et les sols recomptés dès qu'il y en a un (108 murs : 12 au lieu de 6, 52 au lieu de 27 ; 28 et 203 avant de laisser de côté la place des noms).
 - UNE PORTE DANS UN DOUBLAGE faisait du vide derrière lui une « pièce » : le filet se passait alors du décroché (118 des 120 plans qu'il écarte), et la cloison entière glissait en travers de 10 à 22 cm, une fois sur sept. La porte, elle, garde sa place le long du mur (2,4 cm près au pire, 799 baies). CORRECTION ÉCRITE, PAS ENCORE DÉROULÉE (`geometry/doublages`, épreuve `doublages`) : personne n'ouvre une porte sur un vide de 15 cm, elle traverse les deux ; doublage, vide et cloison deviennent UN mur épais, la porte dedans, le reste de la cloison ne bouge plus. Seulement si le vide a 20 cm de fond au plus et 50 cm de plus que sa porte : au-delà, c'est peut-être un placard peu profond ; en deçà, une gaine technique. Dans ces cas-là, comme avant. Elle ne sert que si un décroché change le plan, et le filet juge toujours après elle. Ce qu'elle coûte : la photo de la cloison, côté voisine, sur la longueur du doublage.
 - LA FAÇADE DÉCALÉE D'UNE PIÈCE À L'AUTRE (un doublage d'un seul côté) garde ses deux coins, dès 10 cm ; ils se soudaient en un seul, de biais, et chaque pièce y gagnait ou y perdait la moitié du décalage. La dérive y ressemble, mais elle déplace la pièce ENTIÈRE : on compare les deux bouts de la cloison, et seulement si elle a ses deux faces. Séjour juste (300 logements) : à 12 cm, 99 % à 7 mm de bruit, 83 à 15 mm, 66 à ±2 cm de dérive ; presque aucun avant. À 10 cm, 40 %. À 15 cm, 98 % et plus, contre la moitié.
+- CE QUE CETTE LIGNE LAISSAIT CROIRE ET QUI ÉTAIT FAUX : elle ne valait que pour deux pièces aussi profondes l'une que l'autre. Autour d'un DRESSING ou d'un placard, moins profond que sa voisine, rien ne changeait (contre-expertise : aucun plan sur 4 000), et c'est le cas du patron. LA CAUSE : pour écarter une dérive, on compare l'autre bout de la cloison ; au fond d'un dressing, il n'y a personne en vis-à-vis. Corrigé : la cloison du fond le dit aussi, elle aurait épaissi ou maigri d'autant si la pièce avait glissé d'un bloc. Et un placard que son doublage rapetisse passait pour un recoin inventé, ce qui annulait tout. 200 logements par ligne, façade du dressing décalée de 12 cm :
+
+| Justes sur 200 | Avant | Après |
+|---|---|---|
+| Dressing de 1,4 à 2 m, bruit 7 mm, vers la pièce / vers la rue | 1 / 0 | 200 / 200 |
+| Placard de 60 cm, bruit 7 mm | 0 / 0 | 200 / 200 |
+| Placard de 60 cm, bruit 15 mm | 3 / 0 | 196 / 166 |
+| Cloisons d'épaisseurs différentes (6 à 10 et 12 à 20), dressing, 7 mm | 0 / 0 | 200 / 103 |
+
+  Banc du contre-expert, plan fini, 100 logements par ligne, dressing puis placard : décalés de 12 cm, à 7 mm de bruit, 400 justes sur 400 au lieu de 1 ; à 15 mm, 366 au lieu de 23. SON COÛT : sur 3 750 logements sans aucun décroché, 12 en gagnent un faux, et 5 y perdent leur surface juste (échelle fausse de 1 %, ou un mur mal placé de 5 cm). Aucune pièce perdue. RESTE : un dressing jamais ouvert pendant le scan n'a pas de murs relevés à l'intérieur ; sa façade ne peut pas se savoir.
 - SON COÛT EN FAUX DÉCROCHÉS (sur 900 logements sans aucun) : aucun de plus quand les pièces dérivent, même de ±4 cm (42 avant, 42 après). Un mur mal placé tout seul de 3 cm : aucun si les faces de la cloison ne le suivent pas. Si elles le suivent, coins refermés, 19 au lieu de 1 : rien dans le relevé ne distingue alors une façade fausse d'une façade décalée ; à 2 cm, un seul.
 - La taille d'une gaine se mesure sur son vide, sans la demi-épaisseur des murs : entre deux murs de 40 cm, une gaine de 56 × 20 restait blanche.
 - Un trou se ferme jusqu'à 40 cm, sur une même ligne ou vers un angle. Une cloison arrêtée à 31 cm et plus d'un mur, en plein milieu, s'arrête là.
 - Restent : doublage de 7 à 10 cm, un sur trois fondu dans la cloison (de 10 à 13 : 1 sur 100) ; vide de doublage de plus de 20 cm de fond, rempli comme avant quand deux pièces le bordent ; façade décalée au bout d'une cloison relevée d'un seul trait, ou qui longe deux pièces d'un côté : recollée en biais comme avant.
+
+**1 ter. Une porte devant un vide de 30 à 60 cm : on n'y passe pas de temps.** Dans les diagnostics réels reçus, quatre plans et neuf portes : aucune n'a de mur parallèle derrière elle à moins de 90 cm. C'est peu, mais rien ne presse. Au banc, 600 logements tirés avec ce vide : de 45 à 60 cm, 102 sur 110 rendent les cinq pièces justes et le placard à sa taille ; de 30 à 45, 57 sur 88, et dans 28 autres le séjour avale le placard (0,3 à 0,5 m² de trop). Ce vide EST un placard : le compter comme une faute était notre erreur. À reprendre si un vrai plan le montre.
+
+**1 quater. Quatre pièces autour d'une croix de murs épais** (contre-expertise). Dès 20 cm d'épaisseur, deux pièces en diagonale n'en faisaient plus qu'une. DÉJÀ DANS LA VERSION PUBLIÉE (6317dcd), mêmes chiffres. LA CAUSE : les quatre bouts de mur s'arrêtent à une demi-épaisseur du centre ; trop loin pour se souder ensemble, ils se joignaient deux à deux, et les deux coins formés restaient à quelques millimètres l'un de l'autre. Par ce fil, les deux pièces communiquaient. Deux coins formés à portée de soudure sont maintenant le même. Deuxième cause, même effet : un refend épais qui s'arrête au ras d'un séjour ouvert laissait dans le mur d'en travers un vide de son épaisseur, que la cloison d'en face visait sans rien trouver. Pièces perdues sur 100 logements tournés au hasard, bruit 7 mm (`releveSoude` seul) :
+
+| Épaisseur | Croix, avant → après | Croix de six pièces | Séjour ouvert, deux chambres | Cloisons en baïonnette |
+|---|---|---|---|---|
+| 7 à 20 cm | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 20 à 25 | 59 → 0 | 74 → 0 | 59 → 0 | 6 → 0 |
+| 25 à 30 | 98 → 0 | 100 → 0 | 96 → 0 | 20 → 0 |
+| 30 à 40 | 99 → 0 | 100 → 0 | 100 → 0 | 30 → 5 |
+| 40 à 50 | 29 → 1 | 37 → 0 | 33 → 0 | 5 → 2 |
+
+  En T, en L, couloir de 85 à 110 cm entre deux murs épais, de 7 à 50 cm : aucune pièce perdue ni coupée, avant comme après. À 15 et 30 mm de bruit, restent 1 à 8 croix sur 40 au-delà de 40 cm. Épreuve : `croixdemursepais` (7 échecs sur 11 avant).
+
+  Sur le banc du contre-expert, plan fini, graines neuves (35 570 logements, comparés un à un) : croix de 20 à 40 cm, 900 justes sur 900 au lieu de 110 ; ailleurs, 546 logements retrouvent une pièce perdue, dont 463 à cloisons MINCES dont les pièces avaient dérivé ou tourné. Aucune pièce perdue ni coupée en échange ; quatre petits traits de trop. Un plan déjà fait avec ce défaut se répare : « Recalculer les pièces » en rend 100 sur 100 (essai sur la version publiée).
 
 **2. Une seule mémoire de profondeur** (`RoomScanMemoire.swift`), dès la première image, un pixel sur quatre, sans attendre la fenêtre. Elle remplace le nuage général (plein à 250 000 grains) et les abords des baies. Mesuré sur Linux, avec le vrai Swift : 0,5 ms par image (99 sur 100 sous 0,75 ; pire 10, quand elle double), 18,2 Mo au plus, 1 Mo au départ. Relire, mémoire pleine : 5 ms par baie, 10 ms par mur. Elle note où regarde chaque surface, si l'iPhone en était sûr, et si on l'a vue de deux endroits à 50 cm.
 
@@ -123,14 +149,59 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 - Avancée juste à 1,4 cm près au pire. Presque tous les doutes : plus de 32 cm d'avancée ET de large, un placard jusqu'au plafond a la même forme.
 - Les trois faux : des rideaux poussés sur le côté, dont le flou efface les plis. Dans l'app, une fenêtre à moins de 30 cm en fait un doute ; le banc n'a pas de fenêtre, cette garde n'est tenue que par une épreuve à la main.
 - LES SIX FAMILLES ABSENTES sont au banc (`PIEGES_DU_JUGE`, définitions à nous), et un logement entier se filme mur par mur (`logementFilme` : vingt murs meublés au hasard, le vrai lecteur) pour compter les faux PAR LOGEMENT. `MESURER_LOGEMENTS=tableau.txt N=40 npx jest --runTestsByPath __tests__/logementfilme.test.ts`, dix secondes par logement. Il ne dit pas tout : chaque mur est filmé seul, et la fréquence des meubles est estimée.
-- LES FAUX PAR LOGEMENT (40 logements par ligne, image nette) : logement meublé, AUCUN. Un piège ajouté : colonne étroite 0,88 et meuble mince 0,88 s'ils ne sont pas déclarés par RoomPlan, 0 s'ils le sont ; placard coulissant 0,53 et voilage 0,47, déclarés ou non ; porte haute ouverte 0,15 ; rideau loin d'une fenêtre 0. Vrais retours trouvés, à 3 cm : gaine 27 sur 40, saillie 35, doublage 39, bout de cloison 38, niche 40. Un peu flou et dérive de 2 cm : logement meublé 0,03 (une bibliothèque), colonne et meuble 0,90, coulissant 0,35, voilage 0,33, porte 0,13, rideau 0,05 ; gaine trouvée 29 fois sur 40, les autres retours pas mesurés (coupé à une heure). Scan court : logement meublé 0, meuble 0,72, coulissant 0,60, colonne 0,57, voilage 0,45, porte 0,07, rideau 0,03 ; gaine 15, saillie 31, doublage 35, bout de cloison 20, niche 33. Un coulissant ou un voilage trompe donc encore un logement sur deux ou trois : l'interrupteur reste éteint.
+- LES FAUX PAR LOGEMENT (graine 91001, 40 logements par ligne, RoomPlan ne déclare rien ; avant, puis après la règle des plis et des rails). Un logement meublé, sans piège : AUCUN, dans tous les cas mesurés. Un piège ajouté :
+
+| | Net, avant | après | Scan court, avant | après |
+|---|---|---|---|---|
+| Panneau coulissant seul | 0,25 | 0 | 0,45 | 0,03 |
+| Façade de placard | 0,35 | 0,03 | 0,47 | 0,03 |
+| Façade d'un mur à l'autre | 0,15 | 0 | 0,07 | 0 |
+| Voilage | 0,45 | 0 | 0,55 | 0,03 |
+| Porte haute ouverte | 0,17 | 0,07 | 0,10 | 0,10 |
+| Rideau loin d'une fenêtre | 0 | 0 | 0,10 | 0,05 |
+| Colonne étroite | 0,82 | 0,82 | 0,45 | 0,47 |
+| Meuble mince | 0,95 | 0,95 | 0,72 | 0,72 |
+
+  Flou d'un pixel et dérive de ±2 cm, avant puis après : panneau 0,47 et 0,03 ; façade 0,40 et 0 ; d'un mur à l'autre 0,23 et 0 ; voilage 0,38 et 0 ; porte 0,07 et 0,07 ; rideau 0,05 et 0,03 ; colonne 0,85 et 0,88 ; meuble 0,88 et 0,88 ; vrais retours inchangés (gaine 27, saillie 33, doublage 38). Bout de cloison et niche, après : pas mesurés, coupés à 90 minutes.
+
+  Vrais retours trouvés sur 40, à 3 cm, avant et après. Net : gaine 27 et 27, saillie 35 et 35, doublage 36 et 35, bout de cloison 34 et 35, niche 40 et 40. Scan court : 20 et 20, 22 et 21, 37 et 36, 17 et 24, 38 et 38. Perdus : un doublage dans chaque cas, une saillie en scan court. Restent la colonne et le meuble jusqu'au plafond, seulement si RoomPlan ne les déclare pas : l'interrupteur reste éteint.
+- COULISSANT, VOILAGE, PORTE OUVERTE : CE QUI LES TRAHIT (31/12/2026). Ni leur épaisseur ni leur ondulation « en gros », mais quatre choses qu'aucune plaque ne fait :
+  1. LE RAIL. Au-delà du bord d'un panneau, au ras du plafond, quelque chose continue dans son plan. Au-delà d'un doublage, rien.
+  2. LARGE ET MINCE. Au milieu d'un mur, plus de 60 cm de large et moins de 10 d'avancée : un panneau, jamais une gaine. (Un vrai coffrage de cette forme se taira : le banc n'en tire pas, la perte n'est pas mesurée.)
+  3. LES PLIS TOMBENT. Un voilage garde le même creux à la même place en haut et en bas ; le bruit d'une plaque, non.
+  4. LE BORD LIBRE. Une plaque finit sur une arête et cache le mur ; un rideau finit sur un pli, une porte ouverte laisse voir le mur derrière elle.
+
+| Faux, sur 300 à 450 murs par famille, trois conditions mêlées | Avant | Après | Autres graines, après |
+|---|---|---|---|
+| Panneau coulissant seul | 202 sur 450 | 1 | 5 sur 450 |
+| Façade à deux ou trois panneaux | 198 sur 450 | 11 | 11 sur 450 |
+| Façade d'un mur à l'autre | 58 sur 450 | 0 | 0 sur 450 |
+| Voilage tendu | 195 sur 450 | 4 | 3 sur 450 |
+| Porte haute ouverte contre le mur | 58 sur 450 | 36 | 22 sur 300 |
+| Rideau loin d'une fenêtre | 9 sur 450 | 0 | 5 sur 300 |
+
+  Aucun vrai retour perdu sur les premiers films (les mêmes gaines, saillies, doublages, niches) ; sur les autres, deux passent en doute, une saillie et une gaine. La règle 4 a été choisie en voyant les deux tirages ; les trois premières, le premier seulement.
+- UNE FAÇADE COULISSANTE SE RECONNAÎT À SA MÉCANIQUE : des panneaux de même largeur, deux plans à 2,5 à 7 cm l'un de l'autre, et le rail de devant qui court au-dessus de celui de derrière. Les trois, ou rien. Reconnue 327 fois sur 450, et 391 sur 450 d'un mur à l'autre ; bords à 4 cm près huit fois sur dix, mais une façade à trois panneaux n'en montre parfois que deux. Un seul faux, un mur bossu, sur 13 260 autres murs : le seuil du rail a été relevé depuis, il n'y en a plus. UN MIROIR N'EST PAS SIMULÉ : la profondeur y lit la pièce d'en face, la règle se taira sans doute.
+- CE QU'ELLE DEVIENT (`RETOURS_LUS.coulissants`, éteint, à part des retours) : la porte de RoomPlan que le LiDAR a vue coulisser d'un bout à l'autre devient un placard à ses panneaux, ou une double porte coulissante si une pièce relevée est derrière. Aucun mur ne bouge. Aujourd'hui, un dressing fermé de 1,70 m sans rien de relevé derrière devient une baie vitrée. Une façade lue où RoomPlan n'a pas vu de porte, ou un bout de façade, se compte au diagnostic et ne se dessine pas.
 - Avant ce dernier réglage (graines 71 et 72, 238 pièges, les 17 familles) : 0, 0, 1, 0, 1, 1 faux, dans le même ordre ; scan court, 54 sur 70 et 0 faux ; haut des murs jamais visé, 17 sur 70 et 0 faux.
 - Quarante murs denses, d'un trait : 0,8 s sur Node, 2,3 s sans compilateur (1,2 à 2 s et 4,5 à 6 s au contre-essai). Le plan ne les attend plus. Par étapes, la main n'est jamais tenue plus de 33 ms sans compilateur, et le doigt garde la moitié du temps. Un autre scan part : la lecture s'arrête.
 - LES COFFRES RESTENT À L'ARRIVÉE : dix baies, 0,05 s sur Node, 0,2 s sans compilateur. Un coffre peut remonter sa fenêtre : arrivé après coup, il bougerait une cote.
 
 **4. Posés en vrais murs** (`geometry/retoursPoses`) : à blanc pour l'instant. Interrupteur allumé, avant tout le reste : surface, pièces et meubles suivent. Chacun s'essaie seul ; si une pièce ne se referme plus, ou si la surface ne bouge pas de ce qu'il prend, il n'est pas posé. 120 pièces par ligne, à 5 cm près : gaines et doublages, 119 à 120 ; saillies et niches de 31 cm et plus, 120 ; de moins de 30 cm, 113 jusqu'à 20 cm d'avancée, puis 36 à 71 (elles deviennent un mur épais, la surface reste à 0,2 m² près). Aucune pièce sans sol. DANS UN LOGEMENT, la gaine d'angle se posait 10 fois sur 32 : l'autre face de la cloison part du même coin, et on ne choisissait pas. Le mur d'angle est celui qui part vers la pièce, au plus près. Une cloison rendue d'un seul trait borde aussi la voisine : le mur reste alors derrière la gaine, qui s'y adosse. Cinq pièces, 200 logements, lecture supposée juste (posées, puis plan juste à 6 dm² près, sur le nombre de gaines) : cloisons de 7 à 10 cm, 921 et 920 sur 921 (196 avant) ; de 15 à 20 cm, 919 et 918 ; d'un seul trait, 924 et 923 sur 924 ; bruit de 15 mm, 921 et 855 ; dérive de 2 cm, 934 et 908 sur 935. En plein mur, toutes. Aucune pièce perdue.
 
-**4 bis. Un bout de cloison qui finit dans la pièce** est UN trait et son épaisseur : le comparer au contour exact donnait toujours zéro, c'était le juge qui se trompait. À l'axe, au bout et à l'épaisseur (200 par ligne, 5 à 20 cm d'épaisseur, 20 à 120 de long) : vu de ses trois faces, son bout retombait sur l'axe en une miette de 2 à 5 cm, 46 à 115 fois sur 200 à 4 et 8 mm de bruit ; justes maintenant, 193 à 200 (175 à 182 à 15 mm). À 8 mm : axe à 0,3 cm, bout à 0,6, épaisseur à 0,6 (95 sur 100 sous 0,8, 1,7 et 1,8). Restent perdus : d'un seul trait et de 20 à 24 cm de long, 27 à 30 sur 200 (couché sur le mur dont il part) ; sans son bout, de 10 à 20 cm d'épaisseur et de 20 à 40 de long, 16 sur 200. La surface de la pièce ne retire pas son emprise : 0,2 m² au plus.
+**4 bis. Un bout de cloison qui finit dans la pièce** est UN trait et son épaisseur : le comparer au contour exact donnait toujours zéro, c'était le juge qui se trompait. À l'axe, au bout et à l'épaisseur (200 par ligne, 5 à 20 cm d'épaisseur, 20 à 120 de long) : vu de ses trois faces, son bout retombait sur l'axe en une miette de 2 à 5 cm, 46 à 115 fois sur 200 à 4 et 8 mm de bruit ; justes maintenant, 193 à 200 (175 à 182 à 15 mm). À 8 mm : axe à 0,3 cm, bout à 0,6, épaisseur à 0,6 (95 sur 100 sous 0,8, 1,7 et 1,8). De 18 à 24 cm, le bout se couchait sur le mur dont il part. Vu de ses deux faces, il reste debout (piste du contre-expert) : de 20 à 24 cm, 263 à 292 sur 300 au lieu de 20 à 43 à 7 mm de bruit, 174 à 201 au lieu de 57 à 63 à 15 mm. D'un seul trait, rien ne change, exprès : RoomPlan en invente. Banc du contre-expert : 349 bouts debout sur 400 au lieu de 84 ; en échange, une saillie de 18 à 26 cm dont RoomPlan n'a rendu que les deux joues laisse un petit trait 71 fois sur 200. Restent perdus : sans son bout, de 10 à 20 cm d'épaisseur et de 20 à 40 de long, 16 sur 200. La surface de la pièce ne retire pas son emprise : 0,2 m² au plus.
+
+**4 ter. Le bout de cloison dans un passage rapide : ce n'était pas l'image, c'était notre garde.** Un retour doit être vu de deux endroits, à 50 cm l'un de l'autre ; on l'exigeait de CHAQUE joue. Or deux joues dos à dos ne se voient jamais du même endroit : qui a vu les deux est passé d'un côté, puis de l'autre. La garde ne vaut plus que pour un bout vu d'un seul côté. 100 bouts par ligne, à 3 cm près, aucun faux de plus sur les autres familles :
+
+| Regards sur le mur | 8 | 12 | 16 | 20 | 28 |
+|---|---|---|---|---|---|
+| Net, avant | 36 | 63 | 74 | 84 | 97 |
+| Net, après | 54 | 79 | 92 | 93 | 100 |
+| Flou de 1 pixel, après | 60 | 84 | 95 | 96 | 100 |
+
+- LA DISTANCE : le nez sur le mur (0,8 à 1,3 m), 50 sur 100 à 12 regards et 79 à 20 ; au large (1,9 à 2,6 m), 84 et 95. LE FLOU n'y fait rien. L'ANGLE : ce qui reste se tait parce qu'on n'a vu qu'un côté.
+- EN VRAI : l'iPhone regarde jusqu'à cinq fois par seconde, tant qu'il bouge. Douze regards, c'est un mur traversé en deux ou trois secondes. Il faut du recul et passer des deux côtés, pas de la patience.
+- UN GUIDAGE ? Pas nécessaire pour ça : la correction rend plus que la moitié de ce qui manquait. Ce qui aiderait le reste, sans mot ni question : sur le petit plan qui se dessine déjà, le trait d'un mur se remplit quand on l'a vu de deux endroits. Décision du patron ; rien n'est codé.
 
 **5. Coffres, sur la mémoire neuve** (graine 841, 20 par ligne) :
 
@@ -158,8 +229,8 @@ Rien n'est codé ni mesuré : ce sont des lectures. Aucune ne pose de question. 
 
 | | Ce que dit le code | Proposition | Risque |
 |---|---|---|---|
-| 1 | Une image tournée à plus d'un quart de tour par seconde se jette (`TROP_VITE`), et personne ne le compte. Elle prend quand même la place de « dernière pose lue » (`RoomColorSampler.tick`) : si l'on s'arrête net à moins de 2 cm et 1° de là, le regard POSÉ ne se lit pas | ne pas retenir la pose d'une image jetée ; compter les jetées dans `bilan()` | **FAIT** (`PoseLue`, `rapides` au diagnostic ; essai Swift : 60 arrêts sur 60 laissent leur image, 1 sur 60 avant). Jamais essayé sur un iPhone |
-| 2 | La vitesse se mesure entre deux coups d'œil à 0,2 s, avec l'heure du téléphone, pas celle de l'image. Un geste vif au milieu condamne les deux bouts | l'heure de l'image (`timestamp`) ; et, si le compte de 1 montre beaucoup de rejets, regarder la pose (sans l'image) quinze fois par seconde pour prendre l'instant calme | L'heure de l'image : nul. Le regard plus fréquent : un peu du fil principal ; à mesurer avec `nousParImage` |
+| 1 | Une image tournée à plus d'un quart de tour par seconde se jette (`TROP_VITE`), et personne ne le compte. Elle prend quand même la place de « dernière pose lue » (`RoomColorSampler.tick`) : si l'on s'arrête net à moins de 2 cm et 1° de là, le regard POSÉ ne se lit pas | ne pas retenir la pose d'une image jetée ; compter les jetées dans `bilan()` | **FAIT** (`PoseLue`, `rapides` au diagnostic ; essai Swift : 60 arrêts sur 60 laissent leur image, 1 sur 60 avant). Jamais essayé sur un iPhone. Le compte s'affiche dans Profil › Diagnostic |
+| 2 | La vitesse se mesure entre deux coups d'œil à 0,2 s, avec l'heure du téléphone, pas celle de l'image. Un geste vif au milieu condamne les deux bouts | **FAIT** (`Allure`) : deux coups d'œil à la pose, à 40 ms, à l'heure de l'image, juste avant de la prendre. Gestes vifs simulés : images gardées en pleine rotation, 74 sur 2 468 au lieu de 885 sur 3 372 ; chaque arrêt d'une demi-seconde garde la sienne, 1 581 sur 1 581 | Une seconde lecture de la pose, hors du fil principal ; l'image n'est plus prise quand le téléphone est immobile. Jamais essayé sur un iPhone |
 | 3 | Un point lu à 3,4 m vaut un point lu à 1 m, alors que l'erreur grandit avec le carré de la distance | le proche chasse le lointain, comme le « sûr » chasse déjà le « moyen ». Il reste deux bits libres dans `etats` | Moyen : une case vue de près sur un bord seulement perdrait ses points lointains. Au banc d'abord |
 | 4 | Cinq points par case de 5 cm. L'avancée en sort juste ; les bords des retours, c'est eux qui flottent | mesurer 8 points au banc avant de toucher au Swift | Mémoire : 18 Mo deviennent 24 environ. Refuser si les bords ne gagnent pas 3 mm |
 | 5 | « Terminer » relit toute la table pour chaque mur (10 ms) et chaque baie (6 ms) : 0,2 à 0,3 s pour vingt murs | une seule passe, qui range chaque case chez ses murs | Moyen : c'est le cœur de la lecture. `essais-swift` doit rendre les mêmes cases, une à une, avant et après |
@@ -266,6 +337,27 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 - BANC DU FUTUR LECTEUR (`tools/epreuves/scenesDuScan.ts`), sans le lecteur. Dispersion de la face en profondeur : plis 13 mm, coffre 7, tissu tendu 7 : la face seule ne sépare pas un tissu tendu d'un coffre.
 - 300 Mo de mémoire minimale : un choix, à régler sur `memoireLibreMin` du relevé du patron.
 - RÈGLE (remplacée le 31/12, voir « Le scan tranche seul ») : un coffre reconnu devient UNE question. Rien n'est dessiné ni compté sans « Oui » ; « Non » ne se redemande jamais. La branche `tour/coffre-question` porte ces réponses (`coffrePropose`, `coffreRefuse`, `repondreAuCoffre`) ; sa bulle est remplacée par les pages de fin de scan (`questions-scan.md`).
+
+## LE SEUL RELEVÉ À DEMANDER AU PATRON (31/12/2026)
+Une pièce : celle du dressing, avec une fenêtre à coffre et, si possible, une gaine ou un bout de cloison. Avec une version qui porte « ce que le LiDAR a vu part avec » (le relevé brut ne disait jusque-là que nos conclusions : on ne pouvait pas le rejouer).
+
+1. SCANNER. Portes du dressing fermées, rideaux ouverts. Un tour le long des murs, à un mètre et demi, deux au plus, le haut des murs et le dessus de la fenêtre compris. Une à deux minutes.
+2. MESURER AU MÈTRE, quatre choses : le coffre (ce qu'il avance, sa hauteur) ; la gaine ou le bout de cloison (sa largeur, ce qu'il avance) ; la façade du dressing (sa largeur, le nombre de panneaux, l'écart de l'un à l'autre) ; un mur entier, d'angle à angle.
+3. ENVOYER. Profil › Diagnostic › « Envoyer le relevé brut » du haut de la liste, les quatre mesures dans le message. Avant tout autre scan : les points ne se gardent que pour le dernier.
+
+Ce qu'il prouverait. On le relit au banc autant de fois qu'il faut (`tools/epreuves/relire`), sans rien lui redemander.
+
+| On lit | Si c'est bon | Sinon |
+|---|---|---|
+| des points devant les murs | la profondeur arrive sur un vrai iPhone : tout ce qui est simulé ici peut commencer à compter | rien de la lecture ne peut servir ; on cherche pourquoi, dans `fil` |
+| `sûrs`, `de deux endroits` | la garde « vu de deux endroits » est tenable à un pas normal | trop sévère : la moitié des bouts de cloison se tait, comme au scan court |
+| `en l'air aux bords`, `marche` | LE CHIFFRE QUI MANQUE : l'arête est franche, et les coffres se lisent (17 à 18 sur 20 au banc) | floue de deux pixels : 0 à 9 sur 20, il faut un autre lecteur pour les coffres |
+| `tremble` | un mur nu à 1 cm près, comme au banc | les seuils de 5,5 cm et de 3 cm remontent |
+| la gaine, à 3 cm de son mètre | un vrai retour est lu ; avec aucun faux ailleurs dans la pièce, on peut parler d'allumer | on sait lequel des critères l'a refusée |
+| le dressing | deux panneaux sur deux rails, à l'écart du mètre : façade de placard, sûre | un miroir, un rail plus mince, un écart de moins de 2,5 cm : la règle reste muette, elle ne se trompe pas |
+| un mur entier, au mètre | l'échelle du relevé | la dérive, en vrai |
+
+Un relevé ne prouve pas l'absence de faux dans les autres logements : il règle les seuils et dit si le banc ressemble à l'iPhone. Le fichier reste hors du dépôt, qui est public.
 
 ## À vérifier sur iPhone
 Un scan court, sans filmer l'écran, RIDEAUX OUVERTS, d'une pièce avec un coffre qui dépasse ; avancée ET hauteur du coffre au mètre, dans la note. Puis bouton rouge, une note, envoyer. Les nombres disent :

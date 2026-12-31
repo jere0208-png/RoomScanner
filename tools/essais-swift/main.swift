@@ -400,6 +400,7 @@ do {
 lesReperes()
 lesAbords()
 laPoseLue()
+lAllure()
 lesPhotosDeMur()
 laCopieDeSecours()
 
