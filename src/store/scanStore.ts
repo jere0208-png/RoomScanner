@@ -50,6 +50,7 @@ import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
+import { effacerLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
 import { identiteDuCompte, useAccountStore } from './accountStore';
 import {
@@ -2981,10 +2982,23 @@ function estUneCote(v: number): boolean {
  */
 let ecritureEnVol: Promise<boolean> = Promise.resolve(true);
 let enAttenteDEcriture: ((ok: boolean) => void)[] = [];
+/** La dernière écriture du brouillon : un étage, une pièce de plus n'ont que lui. */
+let brouillonEnVol: Promise<boolean> = Promise.resolve(true);
 let surEchecDEcriture: (id: string) => void = () => {};
 function apresEcriture(): Promise<boolean> {
   if (persistTimer) return new Promise((r) => enAttenteDEcriture.push(r));
   return ecritureEnVol;
+}
+
+/**
+ * LE RELEVÉ EST SUR LE DISQUE, SA COPIE DE SECOURS S'EFFACE — pas avant : un
+ * disque plein, ou l'app fermée pendant l'assemblage, et elle revient au
+ * lancement suivant (voir `native/copieDeSecours`).
+ */
+export function lacherLaCopie(): void {
+  Promise.all([apresEcriture(), brouillonEnVol]).then((ecrits) => {
+    if (ecrits.every(Boolean)) effacerLaCopie();
+  });
 }
 
 /** Les plans de la dernière demande d'écriture, tant qu'elle attend. */
@@ -4216,6 +4230,16 @@ export interface ScanState {
    * le nouveau sur le disque. Sans un seul mur neuf, rien ne change.
    */
   finalize: (r: ScanResult, refait?: { remplace: string | null; complet: boolean }) => void;
+  /** Le plan d'un relevé d'un seul tenant, sans rien poser à l'écran ni en bibliothèque. */
+  planDuReleve: (r: ScanResult) => {
+    walls: WallSeg[];
+    openings: WallSeg[];
+    /** Les meubles relevés, puis les mêmes avec les caissons sous plafond. */
+    objects: ObjectData[];
+    objetsDuPlan: ObjectData[];
+    kept: RoomEntry[];
+    photosAuto: ScanPhoto[];
+  };
   /**
    * UN PASSAGE DE PLUS, réuni au relevé courant.
    *
@@ -11414,7 +11438,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       get().ecrireBrouillon();
     },
 
-    finalize: (r, refait) => {
+    planDuReleve: (r) => {
       // Le scan est d'un seul tenant : une liste de surfaces, une liste de
       // meubles. Les pièces, on les trouve nous-mêmes.
       const surfaces = r.rooms?.length
@@ -11542,7 +11566,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ...(releve ? { releve } : {}),
         };
       });
+      return { walls, openings, objects, objetsDuPlan, kept, photosAuto };
+    },
 
+    finalize: (r, refait) => {
+      const { walls, openings, objects, objetsDuPlan, kept, photosAuto } = get().planDuReleve(r);
       if (refait && walls.length === 0) {
         // On refaisait un plan : il est toujours là, et il reste (voir `stop`, qui le dit).
         set({ processing: false, scanning: false, screen: 'result' });
@@ -14713,11 +14741,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const empreinte = JSON.stringify({ ...brouillon, at: 0 });
       if (empreinte === draftEcrit) return;
       draftEcrit = empreinte;
-      AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).catch(() => {
-        // Un brouillon perdu ne se signale pas : c'est un filet, et
-        // l'alerte du disque plein est déjà portée par l'enregistrement.
-        draftEcrit = '';
-      });
+      brouillonEnVol = AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).then(
+        () => true,
+        () => {
+          // Un brouillon perdu ne se signale pas : c'est un filet, et
+          // l'alerte du disque plein est déjà portée par l'enregistrement.
+          draftEcrit = '';
+          return false;
+        },
+      );
     },
 
     reprendreBrouillon: () => {
@@ -14953,6 +14985,34 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Un brouillon illisible ne protège rien — et sans l'effacement,
           // il referait trébucher CHAQUE démarrage.
           AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+        }
+        /*
+          L'APP S'EST FERMÉE EN PLEIN SCAN : la dernière pièce vue revient comme
+          un relevé interrompu, par le même chemin qu'à « Terminer ». Un
+          brouillon déjà là passe devant, et la copie attend le lancement
+          d'après : on ne pose pas deux questions, et l'on ne jette rien.
+        */
+        try {
+          const copie = get().brouillon || get().scanning ? null : await prendreLaCopie();
+          const plan = copie && get().planDuReleve(copie.releve);
+          if (copie && plan && plan.walls.length > 0) {
+            const b: BrouillonScan = {
+              at: copie.at,
+              name: defaultName(new Date(copie.at), plan.kept),
+              rooms: plan.kept,
+              ...blancsDAplomb(plan.walls, plan.objetsDuPlan),
+              openings: plan.openings,
+              fixtures: [],
+              ceiling: [],
+              photos: [],
+              modelPath: null,
+            };
+            set({ brouillon: b });
+            // Attendu : la copie s'est effacée en se lisant, il n'y a plus que lui.
+            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
+          }
+        } catch {
+          // Une copie qui ne donne pas de plan ne coûte que le scan coupé.
         }
         try {
           const brut = await AsyncStorage.getItem(CHOIX_KEY);
