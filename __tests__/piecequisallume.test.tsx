@@ -72,6 +72,15 @@ describe('le premier vrai scan le dira', () => {
   });
 });
 
+it('les boutons du scan se présentent comme des boutons : VoiceOver et le doigt d’essai les trouvent', () => {
+  const ecran = readFileSync(join(__dirname, '../src/screens/ScanScreen.tsx'), 'utf8');
+  // Une touche va de `<Presse` à son `onPress` : le rôle est écrit entre les deux.
+  const touches = ecran.split(/<Presse\s/).slice(1).map((s) => s.slice(0, s.indexOf('onPress')));
+  expect(touches.length).toBeGreaterThan(5);
+  const muettes = touches.filter((s) => !s.includes('accessibilityRole="button"'));
+  expect(muettes.map((s) => s.match(/accessibilityLabel="([^"]*)"/)?.[1])).toEqual([]);
+});
+
 describe('le relevé d’abord', () => {
   const vue = natif('RoomScanHabillage.swift');
   const regle = natif('RoomScanHabillageRegle.swift');

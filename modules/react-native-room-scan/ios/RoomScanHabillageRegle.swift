@@ -280,6 +280,11 @@ struct AllumageDuScan {
     let nom: String
     let ancre: SIMD3<Float>
     let force: Float
+    let forme: FormeDuScan
+
+    /// Une pastille qui nomme ce qu'on ne voit plus nomme autre chose : vu dans le
+    /// film du scan, « Placard » restait une seconde devant un mur nu.
+    func visible(_ oeil: OeilDuScan) -> Bool { true }
   }
 
   private struct Candidat {
@@ -454,7 +459,7 @@ struct AllumageDuScan {
     // Le milieu du haut : le fil descend dessus sans couvrir ce qu'il montre.
     let ancre = f.centre + SIMD3<Float>(0, f.enVolume ? f.taille.y / 2 : f.taille.y * 0.4, 0)
     return Etiquette(id: f.id, nom: nom, ancre: ancre,
-                     force: Self.doux(age / Self.MONTEE) * Self.doux(reste / 0.3))
+                     force: Self.doux(age / Self.MONTEE) * Self.doux(reste / 0.3), forme: f)
   }
 
   static func doux(_ x: Double) -> Float {

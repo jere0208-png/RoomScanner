@@ -77,7 +77,7 @@ final class CoinsDuScan {
       }
       let u = pan.u / Float(pan.nu)
       for i in 0..<pan.nu {
-        let but: Float = d.fini ? 1 : (l < d.lu.colonnes.count && i < d.lu.colonnes[l].count ? d.lu.colonnes[l][i] : 0)
+        let but: Float = d.fini ? 1 : d.lu.teinte(l, i)
         peint[l][i] += (but - peint[l][i]) * k
         guard peint[l][i] > 0.02, let p = oeil.plan(FormeDuScan.Face(o: pan.o + u * Float(i), u: u, v: pan.v)) else { continue }
         let c = HabillageDuScan.reprendre(&colonnes, nc, dans: fonds)

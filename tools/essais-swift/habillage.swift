@@ -221,6 +221,16 @@ private func lAllumage() {
            coin == SIMD2(106, 170) && bien == SIMD2(200, 338)
              && !place.fil(ancre: SIMD2(-300, 20), centre: coin, pastille: 180) && place.fil(ancre: SIMD2(200, 400), centre: bien, pastille: 180))
 
+  // Le canapé est derrière nous, et sa pastille l'a suivi hors de l'image.
+  var seul = AllumageDuScan()
+  let canape = [piece()[6]]
+  _ = seul.lire(canape, oeil: oeil(0, 0, lacet: .pi / 2, tangage: -0.15), phrase: false, t: 0)
+  _ = seul.lire(canape, oeil: oeil(0, 0, lacet: .pi / 2, tangage: -0.15), phrase: false, t: 0.5)
+  let nommee = seul.etiquette(1)
+  verifier("habillage : le nom s'efface dès que ce qu'il nomme n'est plus dans l'image",
+           nommee?.visible(oeil(0, 0, lacet: .pi / 2, tangage: -0.15)) == true
+             && nommee?.visible(oeil(0, 0, lacet: 0)) == false && nommee?.visible(oeil(0, 0, lacet: -.pi / 2)) == false, "\(nommee?.nom ?? "aucun nom")")
+
   // Un logement de soixante murs et cent meubles, lu deux fois par seconde pendant dix minutes.
   var g = AllumageDuScan()
   var grand: [FormeDuScan] = []
@@ -322,6 +332,10 @@ private struct Suivi {
 }
 
 private func lesEndroits() {
+  let demi = LuDeLEndroit(tout: 0.5, colonnes: [[0, 0.2, 0.4, 0.5, 0.7, 0.9, 1]])
+  let teintes = (0..<8).map { demi.teinte(0, $0) }
+  verifier("endroits : une colonne est lue ou ne l'est pas, jamais entre les deux, et jamais avant de l'être",
+           teintes == [0, 0, 0, 0, 1, 1, 1, 0] && demi.teinte(1, 0) == 0, "\(teintes)")
   let tout = piece().filter { !$0.enVolume }
   let trouves = EndroitsDeLaPiece.trouver(tout, oeil: P(0, 1.5, 0))
   let dessus = trouves.first { $0.rang == .dessus }

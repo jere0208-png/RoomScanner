@@ -390,6 +390,8 @@ final class EtiquetteDuScan {
   private var id: String?
   private var large: CGFloat = 0
   private var ici: SIMD2<Float>?
+  /// 1 tant que ce qu'elle nomme est dans l'image ; elle s'efface avec lui, sans clignoter.
+  private var la: Float = 1
   static let HAUT: CGFloat = 38
 
   init() {
@@ -425,6 +427,7 @@ final class EtiquetteDuScan {
       ecrire(e.nom)
       id = e.id
       ici = nil
+      la = 1
     }
     let ancre = oeil.point(e.ancre)
     // Passée derrière, elle reste où elle était le temps de finir.
@@ -436,7 +439,8 @@ final class EtiquetteDuScan {
     let k = Float(1 - exp(-max(0, ecoule) * 14))
     let c = ici.map { $0 + (vers - $0) * k } ?? vers
     ici = c
-    calque.opacity = e.force
+    la += ((e.visible(oeil) ? 1 : 0) - la) * k
+    calque.opacity = e.force * la
     let monte = calme ? 0 : CGFloat(1 - e.force) * 8
     let centre = CGPoint(x: CGFloat(c.x), y: CGFloat(c.y) + monte)
     pastille.position = centre

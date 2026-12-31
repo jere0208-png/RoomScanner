@@ -103,6 +103,11 @@ struct LuDeLEndroit: Equatable {
   var tout: Float
   /// Une suite par pan.
   var colonnes: [[Float]]
+
+  /// Bleue si elle est lue, pâle sinon : des teintes entre les deux dessinaient des bandes au plafond.
+  func teinte(_ pan: Int, _ colonne: Int) -> Float {
+    pan < colonnes.count && colonne < colonnes[pan].count ? colonnes[pan][colonne] : 0
+  }
 }
 
 extension MemoireDeProfondeur {
