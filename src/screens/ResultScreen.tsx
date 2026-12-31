@@ -82,7 +82,7 @@ import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '.
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
-import { calerDansLaNiche } from '../geometry/niche';
+import { calerDansLaNiche, sAdosse } from '../geometry/niche';
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
@@ -183,7 +183,7 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
-import { familleDeLaPiece, familleDuMeuble, type CatalogItem } from '../geometry/catalogue';
+import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -2698,6 +2698,15 @@ export function ResultScreen() {
     }
   };
 
+  /*
+    LE CATALOGUE ROUVRE OÙ L'ON EN ÉTAIT — tour 7 : un meuble bas posé,
+    « Meuble » revenait aux lits ; dix éléments de cuisine, dix fois la famille
+    à retoucher. Le temps d'une séance d'édition. `pieces` : celle du meuble, et
+    celle qui était choisie alors — en choisir une AUTRE ensuite, c'est passer
+    à autre chose, et la nouvelle décide.
+  */
+  const derniereFamille = useRef<{ nom: string; pieces: (string | null | undefined)[] } | null>(null);
+
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
    * qu'on vient de poser, on va le déplacer.
@@ -2709,6 +2718,11 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
+    const famille = familleDuMeuble({ modele: item.key, category: item.category });
+    if (famille) {
+      const chezLui = useScanStore.getState().objects.find((o) => o.id === id)?.roomId;
+      derniereFamille.current = { nom: famille, pieces: [chezLui, targetRoomId] };
+    }
     setQuete('');
     setCatalogue(false);
     setShowFurniture(true);
@@ -2913,7 +2927,9 @@ export function ResultScreen() {
       setMenu({
         // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
         title: `Où poser « ${item.label} » ?`,
-        subtitle: `Il se pose au centre de la pièce.${tropPetit}`,
+        subtitle: `Il se pose ${
+          sAdosse(item.key) || seFixeAuMur(item.key) ? 'contre un mur' : 'au centre de la pièce'
+        }.${tropPetit}`,
         actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
           label: nomDe(p),
           hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
@@ -4494,6 +4510,8 @@ export function ResultScreen() {
         // Un meuble ne se tient qu'en édition : on le lâche en sortant.
         setSelectedObjectId(null);
         setObjDims(false);
+        // La séance de meublage finit ici : la suivante repart de la pièce.
+        derniereFamille.current = null;
         // Le plan qu'on relit est fini : plus un mur en tirets.
         fermerPiecesNeuves();
       }
@@ -8983,8 +9001,12 @@ export function ResultScreen() {
           return o ? `Remplacer « ${nomDuMeuble(o)} » par` : undefined;
         })()}
         familleConseillee={(() => {
-          const o = remplacant ? objects.find((x) => x.id === remplacant) : undefined;
-          return (o && familleDuMeuble(o)) ?? familleDeLaPiece(targetRoom?.name);
+          const o = remplacant ? objects.find((x) => x.id === remplacant) : selectedObject;
+          const sienne = o && familleDuMeuble(o);
+          if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
+          const derniere = derniereFamille.current;
+          const ailleurs = !!targetRoom && !derniere?.pieces.includes(targetRoom.id);
+          return (ailleurs ? familleDeLaPiece(targetRoom.name) : null) ?? derniere?.nom ?? familleDeLaPiece(targetRoom?.name);
         })()}
         onClose={() => {
           setCatalogue(false);
