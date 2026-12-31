@@ -184,17 +184,16 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
   CELUI QUI NE LIT PAS LA PAGE : une seconde, « Continuer », et il touche aussitôt.
   Un seul premier geste par lancement : le deuxième ne serait plus le premier.
 */
-- (void)testScan3d {
-  NSUInteger i = [self finirUnScan:1];
-  attendre(0.5);
-  [self toucherLe:@"3D" apres:i];
-  attendre(14);
-}
+- (void)testScan3d { [self premier:@"3D" lecture:1]; }
+- (void)testScanvisite { [self premier:@"Visiter" lecture:1]; }
+/** Celui qui la lit : trois secondes. */
+- (void)testScan3dlu { [self premier:@"3D" lecture:3]; }
+- (void)testScanvisitelu { [self premier:@"Visiter" lecture:3]; }
 
-- (void)testScanvisite {
-  NSUInteger i = [self finirUnScan:1];
+- (void)premier:(NSString *)bouton lecture:(double)lecture {
+  NSUInteger i = [self finirUnScan:lecture];
   attendre(0.5);
-  [self toucherLe:@"Visiter" apres:i];
+  [self toucherLe:bouton apres:i];
   attendre(16);
 }
 
@@ -253,7 +252,10 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
   attendre(8);
 }
 
-- (void)testScanrouvre {
+- (void)testScanrouvre { [self rouvrirPuis:@"3D"]; }
+- (void)testScanrouvrevisite { [self rouvrirPuis:@"Visiter"]; }
+
+- (void)rouvrirPuis:(NSString *)bouton {
   [self finirUnScan:1];
   attendre(3);
   [_app terminate];
@@ -271,8 +273,8 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
   }
   NSUInteger i = [self attendreLigne:@"vu enFin=false" apres:0];
   attendre(1);
-  [self toucherLe:@"3D" apres:i];
-  attendre(12);
+  [self toucherLe:bouton apres:i];
+  attendre(14);
 }
 
 - (void)vers3D { dire(@"appui 3D"); toucher(_p3); }
