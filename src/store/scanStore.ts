@@ -62,6 +62,8 @@ import {
   type CeilingKind,
   type SpotAxis,
 } from '../geometry/ceiling';
+import type { Luminaire } from '../geometry/luminaires';
+import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import type {
   FloorData,
   JugementDePhoto,
@@ -4807,6 +4809,16 @@ export interface ScanState {
     /** Points déjà posés à relier à une commande : voir `LienAuto`. */
     liens?: { ceilingId: string; commandeId: string }[],
   ) => void;
+  /**
+   * POSE UNE PROPOSITION D'ÉCLAIRAGE : l'ancien éclairage de la pièce part, le
+   * neuf arrive, en un seul « Annuler » (voir `geometry/pieceAEclairer`).
+   */
+  poserEclairage: (pose: PoseDEclairage) => void;
+  /**
+   * RÈGLE LE LUMINAIRE de ces points — plafond ou applique —, d'un seul geste.
+   * `cle` : le réglage tenu au doigt, pour qu'un curseur ne fasse qu'un pas.
+   */
+  reglerLuminaires: (reglages: Record<string, Luminaire>, cle?: string) => void;
   /**
    * Pose le meuble à cet endroit.
    *
@@ -14244,6 +14256,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ceiling: [...st.ceiling, ...ceiling].map(relier),
         dirty: true,
       });
+    },
+
+    poserEclairage: (pose) => {
+      if (pose.retirer.length + pose.ceiling.length + pose.fixtures.length === 0) return;
+      pushHistory('eclairage');
+      const st = get();
+      set({ ...avecLaPose(st, pose), dirty: true });
+    },
+
+    reglerLuminaires: (reglages, cle) => {
+      const st = get();
+      const change = <T extends { id: string; luminaire?: Luminaire }>(x: T): T =>
+        reglages[x.id] ? { ...x, luminaire: reglages[x.id] } : x;
+      if (![...st.ceiling, ...st.fixtures].some((x) => reglages[x.id])) return;
+      pushHistory(cle ? `luminaire:${cle}:${Object.keys(reglages)[0]}` : 'luminaire');
+      set({ ceiling: st.ceiling.map(change), fixtures: st.fixtures.map(change), dirty: true });
     },
 
     panne: null,

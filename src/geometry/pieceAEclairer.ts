@@ -124,6 +124,16 @@ export interface PoseDEclairage {
   fixtures: Fixture[];
 }
 
+/** Le plafond et les murs, une fois la proposition posée : ce que montre l'aperçu, ce qu'écrit le magasin. */
+export function avecLaPose(plan: { ceiling: CeilingFixture[]; fixtures: Fixture[] }, pose: PoseDEclairage) {
+  const partis = new Set(pose.retirer);
+  const reste = <T extends { id: string }>(x: T) => !partis.has(x.id);
+  return {
+    ceiling: [...plan.ceiling.filter(reste), ...pose.ceiling],
+    fixtures: [...plan.fixtures.filter(reste), ...pose.fixtures],
+  };
+}
+
 /**
  * LA PROPOSITION, TRADUITE EN APPAREILS. Un seul geste pour le magasin, donc un
  * seul « Annuler ». Les commandes : celles qui allumaient déjà la pièce ;
