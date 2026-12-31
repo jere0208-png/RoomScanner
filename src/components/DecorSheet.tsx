@@ -31,6 +31,7 @@ import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { Bouton } from './Bouton';
 import { BoutonRond, ROND } from './BoutonRond';
 import { Presse } from './Presse';
 
@@ -226,11 +227,14 @@ export function DecorSheet({
   onClose,
   pieceInitiale,
   onDecoree,
+  onMeubler,
 }: {
   visible: boolean;
   onClose: () => void;
   /** La pièce qu'on vient de changer : la visite s'y ouvre (voir `ResultScreen`). */
   onDecoree?: (pieceId: string) => void;
+  /** Ouvrir le catalogue sur cette pièce, qui n'a pas encore de meuble. */
+  onMeubler?: (pieceId: string) => void;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
 }) {
@@ -1017,9 +1021,13 @@ export function DecorSheet({
             )}
             {piece && onglet === 'meubles' && (
               meubles.length === 0 || !meuble ? (
-                <Text style={[s.vide, s.videMeubles]}>
-                  {'Aucun meuble dans cette pièce. Fermez, puis touchez «\u00A0Meubler\u00A0».'}
-                </Text>
+                <View style={s.videMeubles}>
+                  <Text style={s.vide}>Aucun meuble dans cette pièce.</Text>
+                  {/* « Fermez, puis touchez « Meubler » » : le bouton lui-même, plutôt que le chemin. */}
+                  {onMeubler && (
+                    <Bouton label="Meubler" variante="secondaire" style={s.meubler} onPress={() => onMeubler(piece.id)} />
+                  )}
+                </View>
               ) : (
                 <>
                   {/*
@@ -1341,7 +1349,8 @@ const getStyles = themedStyles((c: Palette) =>
     meubleNom: { color: c.ink, fontSize: 13, fontWeight: '600' },
     meubleNomPris: { fontWeight: '800' },
     vide: { color: c.inkSoft, fontSize: 13.5, lineHeight: 19, marginTop: 10 },
-    videMeubles: { marginTop: 16 },
+    videMeubles: { marginTop: 6 },
+    meubler: { marginTop: 14 },
     aide: { color: c.inkSoft, fontSize: 13, lineHeight: 18, marginTop: 14 },
   }),
 );

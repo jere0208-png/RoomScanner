@@ -49,8 +49,8 @@ describe('le plan 2D s’ouvre avec ses pièces nommées ; la 3D, sur les meuble
 });
 
 describe('la fin du scan, une fenêtre à la fois', () => {
-  it('le choix « ce que le plan intègre » attend « Continuer avec ce plan »', () => {
-    expect(lire('src/screens/ResultScreen.tsx')).toContain('visible={!!arrivage && !nu && !rienACocher}');
+  it('ce que le scan a trouvé attend « Continuer avec ce plan »', () => {
+    expect(lire('src/screens/ResultScreen.tsx')).toContain('{!!arrivage && !nu && !rienACocher && <DesLArrivee');
     expect(lire('src/screens/ResultScreen.tsx')).toContain('const nu = capturing || enFin;');
   });
 });

@@ -495,12 +495,6 @@ const styles = getStyles(c);
   const net = useDossierNet();
 
   /*
-    LE CLIENT AVANT L'ENVOI — revue « Thomas » : sans client, le cartouche
-    de chaque feuille imprimait le nom du fichier, et le dossier partait
-    ainsi. On le rappelle une fois, au moment d'envoyer ; « Exporter quand
-    même » reste possible.
-  */
-  /*
     UN SEUL DOSSIER À LA FOIS — revue I5 : deux appuis rapprochés sur
     « Exporter le PDF » fabriquaient deux documents et ouvraient deux
     feuilles de partage, sans que rien n'ait bougé à l'écran entre les deux.
@@ -511,33 +505,22 @@ const styles = getStyles(c);
   */
   const exportEnCours = useRef(false);
   const [preparation, setPreparation] = useState(false);
+  /*
+    LE CLIENT NE SE DEMANDE PLUS AU MOMENT D'ENVOYER — demande du patron :
+    « les questions restent des éléments intempestifs ». L'alerte répétait la
+    case « Client » et la ligne « À regarder avant d'envoyer », juste au-dessus
+    du bouton : c'est là qu'on le renseigne (revue « Thomas »).
+  */
   const doExport = () => {
-    if (exportEnCours.current) return;
-    if (!particulier && !client.trim() && net) {
-      alerte('Le client n’est pas renseigné', 'Son nom et l’adresse du chantier s’impriment sur chaque feuille.', [
-        { label: 'Le renseigner', onPress: () => renseignerPuisExporter() },
-        { label: 'Exporter quand même', onPress: () => exporterLeDossier() },
-      ]);
-      return;
-    }
     exporterLeDossier();
   };
 
   /*
-    « LE RENSEIGNER » RENSEIGNE — revue de l'export : le bouton ne faisait
-    que fermer l'alerte. Il fallait remonter chercher la case « Client », la
-    toucher, puis réappuyer sur « Exporter ». Il ouvre maintenant la saisie
-    du nom, enchaîne sur l'adresse du chantier si elle manque, et l'export
-    repart de lui-même à l'enregistrement. Refermer une saisie sans
-    l'enregistrer n'envoie rien : c'est un renoncement.
-
-    LA RELANCE PASSE PAR UN ÉTAT, pas par un appel direct : appelé depuis la
-    saisie, `exporterLeDossier` serait celui du rendu où le client était
-    encore vide, et le dossier partirait sans lui. L'effet, lui, tourne au
-    rendu qui suit l'enregistrement — client compris.
+    « RENSEIGNER » ouvre la saisie du nom, et enchaîne sur l'adresse du
+    chantier si elle manque. Refermer une saisie sans l'enregistrer est un
+    renoncement : rien n'est écrit.
   */
-  const [relancerExport, setRelancerExport] = useState(false);
-  const renseignerPuisExporter = (puisExporter = true) =>
+  const renseignerLeClient = () =>
     setPrompt({
       title: 'Nom du client',
       subtitle: 'Il paraît dans le cartouche de chaque feuille.',
@@ -547,21 +530,15 @@ const styles = getStyles(c);
         if (!nom.trim()) return;
         const adresse = useScanStore.getState().address ?? '';
         setClientInfo(nom, adresse);
-        if (adresse.trim()) {
-          if (puisExporter) setRelancerExport(true);
-          return;
-        }
+        if (adresse.trim()) return;
         // La saisie suivante attend que celle-ci soit partie : `onSubmit`
         // ne vient qu'une fois la feuille descendue (voir `PromptSheet`).
         setPrompt({
           title: 'Adresse du chantier',
           subtitle: 'Elle paraît dans le cartouche de chaque feuille.',
           value: '',
-          okLabel: puisExporter ? 'Exporter' : 'Enregistrer',
-          onSubmit: (a: string) => {
-            setClientInfo(useScanStore.getState().client ?? '', a);
-            if (puisExporter) setRelancerExport(true);
-          },
+          okLabel: 'Enregistrer',
+          onSubmit: (a: string) => setClientInfo(useScanStore.getState().client ?? '', a),
         });
       },
     });
@@ -643,13 +620,6 @@ const styles = getStyles(c);
       setPreparation(false);
     }
   };
-  // Le client vient d'être renseigné : l'export repart, avec lui.
-  useEffect(() => {
-    if (!relancerExport) return;
-    setRelancerExport(false);
-    exporterLeDossier();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [relancerExport]);
 
   /**
    * CE QUI ENTRE DANS LE DOSSIER — une seule écriture, pour le document et
@@ -1196,7 +1166,7 @@ const styles = getStyles(c);
                     accessibilityLabel={pt.geste === 'client' ? `Compléter avant l’envoi : ${pt.titre}` : `Corriger sur le plan : ${pt.titre}`}
                     hitSlop={8}
                     style={styles.avantEnvoiGeste}
-                    onPress={() => (pt.geste === 'client' ? renseignerPuisExporter(false) : setScreen('result'))}>
+                    onPress={() => (pt.geste === 'client' ? renseignerLeClient() : setScreen('result'))}>
                     <Text style={styles.avantEnvoiGesteTexte}>{pt.geste === 'client' ? 'Renseigner' : 'Au plan'}</Text>
                   </Presse>
                 </View>
