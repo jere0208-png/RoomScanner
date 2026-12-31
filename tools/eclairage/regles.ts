@@ -137,8 +137,8 @@ export function lesPlateaux(piece: PieceAEclairer): { m: MeubleDePiece; quoi: 't
   const ilot = piece.usage === 'cuisine' || piece.cuisineOuverte ? ms.find((m) => /^ilot/i.test(m.modele ?? '')) : undefined;
   return [...tables.map((m) => ({ m, quoi: 'table' as const })), ...(ilot ? [{ m: ilot, quoi: 'îlot' as const }] : [])];
 }
-/** Une lampe pend-elle au-dessus de ce meuble ? */
-export const pendAuDessus = (m: MeubleDePiece, ps: PointPropose[]) => ps.some((q) => { const v = vuDe(m, q.at); return q.kind === 'dcl' && !q.mur && (q.luminaire.descente ?? 0) > 0 && v.u < m.width / 2 && v.v < m.depth / 2; });
+/** Ce meuble a-t-il SA lampe, à portée ? Celle du milieu de la pièce, à deux mètres du sol, n'est pas celle de la table. */
+export const pendAuDessus = (m: MeubleDePiece, ps: PointPropose[], hauteur: number) => ps.some((q) => { const v = vuDe(m, q.at); return q.kind === 'dcl' && !q.mur && (q.luminaire.descente ?? 0) > 0 && hauteur - q.luminaire.descente! < m.haut + 1.05 && v.u < m.width / 2 && v.v < m.depth / 2; });
 
 /**
  * LES FAUTES DU CHOIX ENTIER : ce que la conseillée oublie, ce que les mots
@@ -148,14 +148,14 @@ export const pendAuDessus = (m: MeubleDePiece, ps: PointPropose[]) => ps.some((q
 export function fautesDuChoix(piece: PieceAEclairer, ps: PropositionDEclairage[]): string[] {
   const out = new Set<string>();
   const plateaux = lesPlateaux(piece);
-  const servis = (p: PropositionDEclairage) => plateaux.filter((x) => pendAuDessus(x.m, p.points)).length;
+  const servis = (p: PropositionDEclairage) => plateaux.filter((x) => pendAuDessus(x.m, p.points, piece.hauteur)).length;
   const tete = ps[0];
   if (tete && !tete.complete) for (const q of ps) {
     if (servis(q) > servis(tete) && q.note >= Math.max(...ps.map((x) => x.note)) - 9 && q.points.length <= tete.points.length + 4) out.add(`la conseillée oublie un plateau (${tete.nom} ${tete.note} ; ${q.nom} ${q.note})`);
   }
   for (const p of ps) {
     if (p.complete) continue;
-    const allumes = (quoi: string) => plateaux.filter((x) => x.quoi === quoi && pendAuDessus(x.m, p.points)).length;
+    const allumes = (quoi: string) => plateaux.filter((x) => x.quoi === quoi && pendAuDessus(x.m, p.points, piece.hauteur)).length;
     if (/repas|\btable\b/i.test(p.nom) && !allumes('table')) out.add(`le nom promet une lampe sur la table : ${p.nom}`);
     if (/deux tables/i.test(p.nom) && allumes('table') < 2) out.add(`le nom promet deux tables : ${p.nom}`);
     if (/îlot/i.test(p.nom) && !allumes('îlot')) out.add(`le nom promet une lampe sur l’îlot : ${p.nom}`);
