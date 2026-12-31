@@ -177,9 +177,20 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
   });
   // Une grille de cases d'un demi-mètre : on ne compare que des voisins.
   const caseDe = (v: number) => Math.floor(v / CASE);
-  const cleCase = (i: number, j: number, k: number) => `${i},${j},${k}`;
-  const grille = new Map<string, number[]>();
-  const casesDe = (a: P3, b: P3, cb: (k: string) => void) => {
+  // Une case se nomme d'un petit nombre : ses trois rangs écrits en texte coûtaient le tiers du calcul.
+  const [ox, oy, oz] = [0, 0, 0].map(() => ({ de: Infinity, a: -Infinity }));
+  for (const c of cotes) {
+    for (const p of [c.a, c.b]) {
+      for (const [axe, v] of [[ox, p.x], [oy, p.y], [oz, p.z]] as const) {
+        axe.de = Math.min(axe.de, caseDe(v - TOL));
+        axe.a = Math.max(axe.a, caseDe(v + TOL));
+      }
+    }
+  }
+  const [ny, nz] = [oy.a - oy.de + 1, oz.a - oz.de + 1];
+  const cleCase = (i: number, j: number, k: number) => ((i - ox.de) * ny + j - oy.de) * nz + k - oz.de;
+  const grille = new Map<number, number[]>();
+  const casesDe = (a: P3, b: P3, cb: (k: number) => void) => {
     for (let i = caseDe(Math.min(a.x, b.x) - TOL); i <= caseDe(Math.max(a.x, b.x) + TOL); i++) {
       for (let j = caseDe(Math.min(a.y, b.y) - TOL); j <= caseDe(Math.max(a.y, b.y) + TOL); j++) {
         for (let k = caseDe(Math.min(a.z, b.z) - TOL); k <= caseDe(Math.max(a.z, b.z) + TOL); k++) cb(cleCase(i, j, k));
@@ -193,6 +204,16 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
       else grille.set(k, [idx]);
     });
   });
+  // Les coins, chacun une fois et dans sa seule case : six côtés s'y rejoignent, une mesure suffit.
+  const coins = new Map<number, P3[]>();
+  for (const c of cotes) {
+    for (const p of [c.a, c.b]) {
+      const k = cleCase(caseDe(p.x), caseDe(p.y), caseDe(p.z));
+      const l = coins.get(k);
+      if (!l) coins.set(k, [p]);
+      else if (!l.some((q) => q.x === p.x && q.y === p.y && q.z === p.z)) l.push(p);
+    }
+  }
   const distAuSegment = (p: P3, a: P3, b: P3): { d: number; t: number } => {
     const ux = b.x - a.x;
     const uy = b.y - a.y;
@@ -202,10 +223,18 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     const tc = Math.max(0, Math.min(1, t));
     return { d: Math.hypot(a.x + ux * tc - p.x, a.y + uy * tc - p.y, a.z + uz * tc - p.z), t };
   };
-  const voisins = (a: P3, b: P3): Set<number> => {
-    const out = new Set<number>();
-    casesDe(a, b, (k) => {
-      for (const idx of grille.get(k) ?? []) out.add(idx);
+  // Le numéro de la dernière recherche où chaque côté est sorti : une fois chacun, dans le même ordre.
+  const sorti = new Int32Array(cotes.length);
+  let recherche = 0;
+  const voisins = (m: P3): number[] => {
+    const out: number[] = [];
+    recherche++;
+    casesDe(m, m, (k) => {
+      for (const idx of grille.get(k) ?? []) {
+        if (sorti[idx] === recherche) continue;
+        sorti[idx] = recherche;
+        out.push(idx);
+      }
     });
     return out;
   };
@@ -331,7 +360,6 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     return reste;
   };
   for (const c of cotes) {
-    const proches = voisins(c.a, c.b);
     const coupes = [0, 1];
     const x0 = Math.min(c.a.x, c.b.x) - MARGE;
     const x1 = Math.max(c.a.x, c.b.x) + MARGE;
@@ -339,13 +367,13 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     const y1 = Math.max(c.a.y, c.b.y) + MARGE;
     const z0 = Math.min(c.a.z, c.b.z) - MARGE;
     const z1 = Math.max(c.a.z, c.b.z) + MARGE;
-    for (const idx of proches) {
-      for (const p of [cotes[idx].a, cotes[idx].b]) {
+    casesDe(c.a, c.b, (k) => {
+      for (const p of coins.get(k) ?? []) {
         if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1 || p.z < z0 || p.z > z1) continue;
         const { d, t } = distAuSegment(p, c.a, c.b);
         if (d < TOL && t > 0.001 && t < 0.999) coupes.push(t);
       }
-    }
+    });
     coupes.sort((x, y) => x - y);
     const dx = c.b.x - c.a.x;
     const dy = c.b.y - c.a.y;
@@ -366,8 +394,12 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
       const m = at((t0 + t1) / 2);
       // Les faces qui touchent ce tronçon en son milieu.
       const touchees: number[] = [];
-      for (const idx of voisins(m, m)) {
+      for (const idx of voisins(m)) {
         const o = cotes[idx];
+        // La même boîte que plus haut : le milieu en dehors, le côté ne le touche pas.
+        if (m.x < Math.min(o.a.x, o.b.x) - MARGE || m.x > Math.max(o.a.x, o.b.x) + MARGE) continue;
+        if (m.y < Math.min(o.a.y, o.b.y) - MARGE || m.y > Math.max(o.a.y, o.b.y) + MARGE) continue;
+        if (m.z < Math.min(o.a.z, o.b.z) - MARGE || m.z > Math.max(o.a.z, o.b.z) + MARGE) continue;
         if (touchees.includes(o.f)) continue;
         if (distAuSegment(m, o.a, o.b).d < TOL) touchees.push(o.f);
       }
