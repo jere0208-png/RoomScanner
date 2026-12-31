@@ -38,7 +38,7 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
-import { bat, estRond, glisse, modeleDe } from './modelesOuvertures';
+import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -4465,7 +4465,7 @@ export function buildScene(
       seul vantail et butait dans un canapé que le plan disait hors de portée.
       Chacun part de son tableau, sur un demi-passage, avec son propre angle.
     */
-    const deuxVantaux = p.seg.vantaux === 2;
+    const deuxVantaux = aDeuxVantaux(p.seg);
     const portee = deuxVantaux ? largeur / 2 : largeur;
     /** Le plus grand angle où le vantail de ce gond ne heurte rien ; 0, fermé. */
     const angleLibre = (gond: 1 | -1): number => {
@@ -4524,7 +4524,8 @@ export function buildScene(
     const rangeVersB = p.seg.pivot === 'b';
     const boutRange = rangeVersB ? p.seg.b : p.seg.a;
     const versT = (boutRange.x - centre.x) * u.x + (boutRange.z - centre.z) * u.z > 0 ? 1 : -1;
-    const ouvertureGlissee = (): number => {
+    /** `versT` : le bord vers lequel ce panneau se range. À deux, chacun a la moitié de la baie. */
+    const ouvertureGlissee = (versT: 1 | -1): number => {
       if (!deuxPieces) return 0;
       const [t0, t1] = [p.t0 * L, p.t1 * L];
       const voisines = (holes.get(p.w.id) ?? []).filter((h) => h.seg.id !== p.seg.id);
@@ -4532,10 +4533,10 @@ export function buildScene(
         versT > 0
           ? Math.min(L, ...voisines.map((h) => h.t0 * L).filter((t) => t >= t1 - 1e-3)) - t1
           : t0 - Math.max(0, ...voisines.map((h) => h.t1 * L).filter((t) => t <= t0 + 1e-3));
-      let part = Math.min(0.92, Math.max(0, libre) / largeur);
+      let part = Math.min(0.92, Math.max(0, libre) / portee);
       if (cle === 'coulissante') {
         for (let k = 1; k <= 8; k++) {
-          const d = largeur / 2 + (part * largeur * k) / 8;
+          const d = largeur / 2 + (part * portee * k) / 8;
           const e = sens * (ep / 2 + 0.05);
           if (heurte({ x: centre.x + u.x * versT * d + n.x * e, z: centre.z + u.z * versT * d + n.z * e })) {
             part = (part * (k - 1)) / 8;
@@ -4560,8 +4561,9 @@ export function buildScene(
         `PorteGond:${(glisse(p.seg) ? versT : gond) === 1 ? 'droite' : 'gauche'}`,
         `PorteSens:${sens}`,
         ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
-        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee()}`] : []),
-        ...(deuxVantaux ? ['PorteVantaux:2', `PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : []),
+        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee(versT)}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee(versT === 1 ? -1 : 1)}`] : [])] : []),
+        ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : [])] : []),
+        ...(deuxVantaux ? ['PorteVantaux:2', ...(bat(p.seg) ? [`PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : [])] : []),
       ],
       // La teinte choisie pour cette porte (voir `teintesPortes`).
       ...(p.seg.teintePorte ? { color: p.seg.teintePorte } : {}),

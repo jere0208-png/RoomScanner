@@ -106,6 +106,12 @@ export interface WallSeg {
    * garage (voir `facadesDePlacard`).
    */
   placard?: boolean;
+  /** Ses panneaux coulissants, comptés au relevé ou choisis. Absent : selon sa largeur (voir `panneauxDe`). */
+  panneaux?: number;
+  /** Un de ses panneaux est un miroir. Jamais deviné : on le demande. */
+  miroir?: boolean;
+  /** CHOISIE À LA MAIN : aucune déduction n'y retouche. */
+  choisie?: boolean;
   /**
    * PORTE À DEUX VANTAUX (revue « Hélène ») : chacun bat depuis son tableau
    * jusqu'au milieu. Absent = un seul vantail.
@@ -1950,7 +1956,7 @@ export function nearestOnRing(p: Pt, ring: Pt[]): Pt {
 }
 
 /** Point dans un polygone (lancer de rayon), sans dépendre d'`appearance`. */
-function insidePoly(p: Pt, ring: Pt[]): boolean {
+export function insidePoly(p: Pt, ring: Pt[]): boolean {
   let dans = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i];
@@ -4162,9 +4168,9 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
   return openings.map((o) => {
     const l = segLength(o);
     // Choisie au catalogue : personne ne la requalifie.
-    if (o.type !== 'door' || o.garage || o.placard || o.modele || l < LARGEUR_DE_BAIE) return o;
+    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < LARGEUR_DE_BAIE) return o;
     let facade: boolean;
-    if (l >= BAIE_SANS_DOUTE) {
+    if (l >= BAIE_SANS_DOUTE - 0.005) {
       /*
         DEUX MÈTRES ET PLUS, C'EST UNE BAIE, MÊME ENTRE DEUX PIÈCES — revues
         « Gérard » et « Bérénice » : la baie coulissante de 2,40 m entre le
@@ -4270,7 +4276,7 @@ export function porteDeGarage(
   const dehors = (p: Pt) => !contours.some((c) => c.length >= 3 && insidePoly(p, c));
   let porte: WallSeg | null = null;
   for (const o of openings) {
-    if (o.type === 'opening' || o.placard || o.modele || !surLeContour(o)) continue;
+    if (o.type === 'opening' || o.placard || o.modele || o.choisie || !surLeContour(o)) continue;
     const l = segLength(o);
     const bas = o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol;
     const n = { x: -(o.b.z - o.a.z) / l, z: (o.b.x - o.a.x) / l };
@@ -4311,13 +4317,26 @@ export function lesPortesDeGarage<O extends WallSeg>(openings: O[], ids: Set<str
   - ou elle ferme une niche (mur parallèle 30 à 90 cm derrière, aucun mur
     sous elle), toute hauteur ou plus large que 1,10 m ;
   - ou elle est toute hauteur (2,25 m et plus, à 12 cm du plafond au plus)
-    et, avec les vantaux qui la touchent, plus large que 1,10 m.
+    et, avec les vantaux qui la touchent, plus large que 1,10 m ;
+  - ou elle s'arrête sous son BANDEAU (2,20 m et plus, à 21 cm du plafond au
+    plus) dans une pièce qui a déjà son jour ailleurs ;
+  - ou le mur du voisin passe 45 à 90 cm derrière elle : un placard, pas dehors.
   Jamais entre deux pièces relevées distinctes : c'est alors un passage. La
   porte haussmannienne de 2,60 sous 3,30 reste une porte (pas au plafond).
 */
 export const HAUTEUR_PLACARD = 2.25;
 export const LARGEUR_PLACARD = 1.1;
 const NICHE = { min: 0.3, max: 0.9 };
+/*
+  LE BANDEAU QUI CACHE LE RAIL — photo du patron : une façade de 2,48 m, dont
+  neuf centimètres de bandeau contre le plafond. RoomPlan s'arrête parfois
+  dessous (2,30 sous 2,50) : la façade devenait une baie vitrée. À cette
+  hauteur, une vraie baie existe aussi ; c'est la pièce qui les départage. Une
+  chambre qui a déjà sa fenêtre sur un autre mur, ou une petite entrée sans
+  jour, a un placard ; un séjour a une baie.
+*/
+const SOUS_BANDEAU = { hauteur: 2.2, jeu: 0.21 };
+const ENTREE_MAX = 10;
 
 export function facadesDePlacard<S extends WallSeg>(
   segments: S[],
@@ -4325,7 +4344,7 @@ export function facadesDePlacard<S extends WallSeg>(
 ): { segments: S[]; meublesDuPlacard: Set<string> } {
   const walls = segments.filter((s) => s.type === 'wall');
   const meublesDuPlacard = new Set<string>();
-  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele);
+  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele && !s.choisie);
   if (portes.length === 0) return { segments, meublesDuPlacard };
   const repere = (o: WallSeg) => {
     const L = segLength(o);
@@ -4352,7 +4371,8 @@ export function facadesDePlacard<S extends WallSeg>(
     const bas = o.yCenter - o.height / 2 - sol;
     const haut = o.yCenter + o.height / 2 - sol;
     const toutHaut = o.height >= HAUTEUR_PLACARD && hauteur - haut <= 0.12;
-    return { bas, toutHaut, sol, hauteur };
+    const presque = toutHaut || (o.height >= SOUS_BANDEAU.hauteur && hauteur - haut <= SOUS_BANDEAU.jeu);
+    return { bas, toutHaut, presque, sol, hauteur };
   };
   let lesContours: Pt[][] | null = null;
   const contours = () =>
@@ -4366,12 +4386,12 @@ export function facadesDePlacard<S extends WallSeg>(
     if (prises.has(o.id) || segLength(o) < 0.3) continue;
     prises.add(o.id);
     const groupe = [o];
-    if (geometrie(o).toutHaut) {
+    if (geometrie(o).presque) {
       let grandi = true;
       while (grandi) {
         grandi = false;
         for (const q of portes) {
-          if (prises.has(q.id) || !geometrie(q).toutHaut) continue;
+          if (prises.has(q.id) || !geometrie(q).presque) continue;
           const touche = groupe.some((g) => {
             const r = repere(g);
             const c = recouvre(g, q);
@@ -4436,10 +4456,43 @@ export function facadesDePlacard<S extends WallSeg>(
       const p2 = piece({ x: m.x - nrm.x * d, z: m.z - nrm.z * d });
       return p1 >= 0 && p2 >= 0 && p1 !== p2;
     };
+    /** Le mur du voisin, 45 à 90 cm derrière la façade, hors de toute pièce : la gaine du placard. */
+    const doubleFond = () =>
+      sous &&
+      walls.some((w) => {
+        const c = recouvre(facade, w);
+        if (!c || Math.abs(c.lat) < 0.45 || Math.abs(c.lat) > NICHE.max || c.commun < 0.7 * L) return false;
+        return piece({ x: m.x + (nrm.x * c.lat) / 2, z: m.z + (nrm.z * c.lat) / 2 }) < 0;
+      });
+    /** Sous son bandeau : la pièce a-t-elle déjà son jour ailleurs ? */
+    const jourAilleurs = () => {
+      const i = [1, -1].map((s) => piece({ x: m.x + nrm.x * d * s, z: m.z + nrm.z * d * s })).find((k) => k >= 0);
+      if (i === undefined) return false;
+      const c = contours()[i];
+      const auBord = (s: WallSeg) => {
+        const p = { x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 };
+        return c.some((q, k) => pointOnSeg(p, q, c[(k + 1) % c.length]).dist < 0.3);
+      };
+      const dedans = objets.filter((x) => insidePoly({ x: x.transform[12], z: x.transform[14] }, c));
+      const jours = segments.filter((s) => s.type === 'window');
+      const siens = jours.filter(auBord);
+      if (dedans.some((x) => /bed/i.test(x.category))) {
+        // Une fenêtre sur la même ligne : c'est la façade de la maison, et une baie.
+        return siens.length > 0 && !siens.some((s) => Math.abs(rf.lat({ x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 })) < 0.3);
+      }
+      return (
+        siens.length === 0 &&
+        jours.length > 0 &&
+        Math.abs(signedArea(c)) <= ENTREE_MAX &&
+        !dedans.some((x) => ON_Y_VIT.test(x.category)) &&
+        portes.some((p) => !groupe.includes(p) && auBord(p))
+      );
+    };
+    const presque = groupe.every((g) => geometrie(g).presque);
     // Les pièces ne se cherchent (tout le graphe des murs) que si elles décident.
     const estPlacard =
       !!meuble ||
-      (((niche && (toutHaut || L > LARGEUR_PLACARD)) || (toutHaut && L > LARGEUR_PLACARD)) && !entreDeuxPieces());
+      ((niche && toutHaut) || (L > LARGEUR_PLACARD && (niche || toutHaut || doubleFond() || (presque && jourAilleurs()))) ? !entreDeuxPieces() : false);
     if (!estPlacard) continue;
     if (meuble) meublesDuPlacard.add(meuble.id);
     const haut = Math.max(...groupe.map((g) => g.yCenter + g.height / 2));
@@ -4449,6 +4502,8 @@ export function facadesDePlacard<S extends WallSeg>(
       height: haut - bas,
       yCenter: (haut + bas) / 2,
       placard: true,
+      // Chaque panneau vu à part se compte : trois de 80 cm ne font pas deux de 1,20.
+      panneaux: groupe.length > 2 ? groupe.length : undefined,
       open: undefined,
       pivot: undefined,
       versExterieur: undefined,
@@ -6166,7 +6221,7 @@ export interface DetectedRoom {
 }
 
 /** Aire signée : le sens de parcours distingue l'intérieur de l'extérieur. */
-function signedArea(pts: Pt[]): number {
+export function signedArea(pts: Pt[]): number {
   let sum = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];

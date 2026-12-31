@@ -6,7 +6,7 @@ Tenu par `intendant` à la fin de chaque tour. « Laissé passer » : un défaut
 |---|---|---|---|---|---|
 | superviseur-design | testeur-finitions | 30/12, cinquième passage, ACCEPTÉ (1e082a1) ; les quatre premiers REFUSÉS | au moins 15 bloquants | non noté | 2 : message du haut sans texte, phrase d'Apple sur le compteur |
 | superviseur-comprehension | testeur-novice, testeur-simplicite | 30/12, troisième passage, ACCEPTÉ (1e082a1) ; les deux premiers REFUSÉS | 3 bloquants | non noté | 0 (le message vide n'était pas visible au banc) |
-| superviseur-fonction | specialiste-lidar et son contre-expert juge-scan (en continu), specialiste-plan-2d, specialiste-logement (permanents), testeur-scan, -plan-2d, -3d, -documents, -electricien, -robustesse | JAMAIS ; testeurs scan, 3D, documents, électricien au tour 5 | — | — | 2 : saut des traits au lâcher du zoom, phrase d'Apple |
+| superviseur-fonction | specialiste-lidar et son contre-expert juge-scan (en continu), specialiste-plan-2d, specialiste-logement, specialiste-ouvertures, specialiste-meubles (permanents), testeur-scan, -plan-2d, -3d, -documents, -electricien, -robustesse | JAMAIS ; testeurs scan, 3D, documents, électricien au tour 5 | — | — | 2 : saut des traits au lâcher du zoom, phrase d'Apple |
 | superviseur-fluidite | gardien-fluidite, modeleur-realisme | JAMAIS ; spécialistes le 29 et le 30/12, sans verdict | — | — | 3 : ombre qui s'éteint, attente avant la 3D, visite plus pauvre que la 3D |
 | superviseur-modernite | veilleur-concurrence | JAMAIS | — | — | — |
 | intendant | — | 30/12, premier passage | 6 fautes sur 6 expliquées | — | — |

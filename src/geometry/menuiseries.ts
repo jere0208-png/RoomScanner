@@ -13,8 +13,8 @@
  * pièce dans l'ordre du métré. Une porte entre deux pièces n'a qu'une ligne,
  * qui nomme les deux.
  */
-import { estTraversante, murPorteurDe, roomParts, segLength, solDesMurs, type WallSeg } from './floorplan';
-import { ficheDe, modeleDe } from './modelesOuvertures';
+import { murPorteurDe, roomParts, segLength, solDesMurs, type WallSeg } from './floorplan';
+import { ficheDe, nomDuModele } from './modelesOuvertures';
 import { baiesDeLaPiece } from './mursnets';
 import { NOM_DU_VOLET, voletDe } from './volets';
 
@@ -42,16 +42,17 @@ export interface LigneMenuiserie {
  */
 export function typeDeMenuiserie(o: WallSeg, sol = 0): string {
   // Déclarée au catalogue, elle porte son nom ; scannée, on n'invente pas ses vantaux.
-  if (o.type !== 'window' || o.modele) return ficheDe(modeleDe(o, sol)).nomLong;
+  if (o.type !== 'window' || o.modele) return nomDuModele(o, sol);
   const allege = o.yCenter - o.height / 2 - sol;
   return allege < 0.15 ? 'Porte-fenêtre' : 'Fenêtre';
 }
 
 /** Le nom écrit sur la baie d'un mur vu de face, à l'écran et au PDF. `y0` : son bas, depuis le sol. */
 export function nomSurLeMur(o: WallSeg, y0: number): string {
-  if (estTraversante(o)) return 'Passage';
+  // Une porte restée ouverte est une porte.
+  if (o.type === 'opening') return 'Passage';
   if (o.placard) return 'Placard';
-  if (o.type === 'door') return ficheDe(modeleDe(o)).nomLong;
+  if (o.type === 'door') return nomDuModele(o);
   return o.modele ? ficheDe(o.modele).nomLong : y0 < 0.05 ? 'Porte-fenêtre' : 'Fenêtre';
 }
 
