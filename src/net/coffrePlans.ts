@@ -18,6 +18,7 @@
  * qu'à qui l'a demandé — jamais au milieu d'un relevé.
  */
 import { SERVEUR } from '../config/serveur';
+import { preuveConnue } from '../native/account';
 
 /** Ce qu'on sait d'un plan gardé au compte, sans l'avoir téléchargé. */
 export interface PlanDistant {
@@ -75,12 +76,17 @@ async function api(
  * `depart` : la version en ligne qu'on vient de lire (0 : aucune). `'croise'` :
  * un autre téléphone a écrit depuis, et le serveur a gardé la sienne. Un
  * serveur d'avant ne connaît pas `ecrit` : son « ok » vaut écriture, comme avant.
+ *
+ * L'abonnement signé par Apple part avec, quand ce téléphone en tient un :
+ * le serveur ne savait rien des abonnés, et ne pouvait pas leur rendre le Pro
+ * sur un téléphone d'un autre identifiant Apple.
  */
 export async function deposerPlan(
   qui: Identite,
   plan: { scan: string; nom: string; maj: number; contenu: string; depart?: number },
 ): Promise<boolean | 'croise'> {
-  const r = await api('deposer', { ...qui, ...plan }, DELAI_DEPOT);
+  const preuve = preuveConnue();
+  const r = await api('deposer', { ...qui, ...plan, ...(preuve ? { preuve } : {}) }, DELAI_DEPOT);
   if (r?.ecrit === false) return 'croise';
   return r?.ok === true;
 }
