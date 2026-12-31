@@ -556,25 +556,36 @@ export function buildDxf(plan: PlanPourDxf): string {
     const HN =
       [0.2, 0.16, 0.13].find((h) => contour.length < 3 || [1, -1].every((s) => dansLeContour(auBord(s * (demiDe(h) + 0.35)), contour))) ?? 0.13;
     const demiNom = demiDe(HN);
-    const surUnPoint = (d: number) =>
+    const surUnPoint = (haut: number, bas: number) =>
       (plan.ceiling ?? []).some((c) => {
         if (c.trace) return false;
         const g = tourner({ x: c.at.x - part.labelAt.x, z: c.at.z - part.labelAt.z });
-        return Math.abs(g.x) < demiNom + 0.12 && g.z > d - 0.2 - 0.12 && g.z < d + 0.3 + 0.12;
+        return Math.abs(g.x) < demiNom + 0.12 && g.z > haut - 0.12 && g.z < bas + 0.12;
       });
-    const ecart =
-      [0, -0.5, 0.5, -0.8, 0.8].find(
-        (d) =>
-          !surUnPoint(d) &&
-          (d === 0 || (dansLeContour(plusBas(d - 0.2), contour) && dansLeContour(plusBas(d + 0.3), contour))),
-      ) ?? 0;
-    if (nom) out += texteCentre(CALQUE.pieces, plusBas(ecart), Math.round(HN * MM), 0, nom);
+    /*
+      LOIN DES COTES D'ABORD — elles courent à trente centimètres du mur, leur
+      chiffre dessous. Sinon le nom et la surface encadrent le point lumineux,
+      en se serrant ; à défaut, ils restent où la pièce le permet.
+    */
+    const tient = (haut: number, bas: number) => dansLeContour(plusBas(haut), contour) && dansLeContour(plusBas(bas), contour);
+    const places: { nom: number; aire: number; marge: number }[] = [
+      ...[0, -0.5, 0.5, -0.8, 0.8].map((d) => ({ nom: d, aire: d + 0.3, marge: 0.5 })),
+      { nom: -0.14, aire: 0.3, marge: 0.4 },
+      ...[0, -0.5, 0.5, -0.8, 0.8].map((d) => ({ nom: d, aire: d + 0.3, marge: 0 })),
+    ];
+    const pose =
+      places.find((c) =>
+        c.nom === -0.14
+          ? !surUnPoint(c.nom - HN, c.nom - 0.02) && !surUnPoint(c.aire - 0.13, c.aire) && tient(c.nom - HN - c.marge, c.aire + c.marge)
+          : !surUnPoint(c.nom - 0.2, c.aire) && (c.nom === 0 && c.marge === 0 ? true : tient(c.nom - 0.2 - c.marge, c.aire + c.marge)),
+      ) ?? places[0];
+    if (nom) out += texteCentre(CALQUE.pieces, plusBas(pose.nom), Math.round(HN * MM), 0, nom);
     if (aire > 0) {
       out += texteCentre(
         CALQUE.pieces,
-        // Trente centimètres SOUS le nom sur la feuille : l'écart part dans le
-        // sens inverse de la trame, `tourner` le remet d'aplomb avec le reste.
-        plusBas(ecart + 0.3),
+        // SOUS le nom sur la feuille : l'écart part dans le sens inverse de la
+        // trame, `tourner` le remet d'aplomb avec le reste.
+        plusBas(pose.aire),
         Math.min(150, Math.round(HN * MM)),
         0,
         `${frM2(aire)} m2`,
@@ -692,14 +703,19 @@ export function buildDxf(plan: PlanPourDxf): string {
       const D = e + recul;
       const [p0, p1] = [pt(sur(s0, D)), pt(sur(s1, D))];
       const trait = { x0: Math.min(p0.x, p1.x), y0: Math.min(p0.y, p1.y), x1: Math.max(p0.x, p1.x), y1: Math.max(p0.y, p1.y) };
-      for (const part of [0.5, 0.33, 0.67]) {
+      for (const part of [0.5, 0.33, 0.67, 0.2, 0.8]) {
         const s = s0 + (s1 - s0) * part;
         const pied = pt(sur(s, D + 0.05 + (versLaPiece ? 0 : H)));
         const boite = empriseDuTexte(pied, r, -demiMot, demiMot, H * MM);
-        const gene =
-          2 * ecrits.filter((x) => seTouchent(x, boite)).length +
+        const chocs =
+          // De combien il mord : effleurer un mot vaut mieux que le barrer.
+          ecrits
+            .filter((x) => seTouchent(x, boite))
+            .reduce((t, x) => t + 0.2 + Math.min(boite.x1 - x.x0, x.x1 - boite.x0, boite.y1 - x.y0, x.y1 - boite.y0) / (H * MM), 0) +
           ecrits.filter((x) => seTouchent(x, trait)).length +
           traits.filter((x) => seTouchent(x, boite)).length;
+        // À gêne égale, au plus près du mur : le milieu se dégage.
+        const gene = chocs > 0 ? chocs + recul : 0;
         if (!mieux || gene < mieux.gene) mieux = { D, s, trait, gene };
       }
     }
