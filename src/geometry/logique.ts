@@ -540,9 +540,12 @@ export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg
   const fini = releveLogique(perce.walls, perce.openings);
   const sans = releveLogique(simple, baies);
   const [a, b] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
-  const recoins = (pieces: typeof a) => pieces.filter((p) => p.area < AIRE_SANS_PORTE).length;
+  // Une petite pièce INVENTÉE : un placard qui y était déjà, plus petit de son doublage, n'en est pas une.
+  const dejaLa = (p: (typeof a)[number]) =>
+    b.some((q) => Math.abs(q.area - p.area) < 0.5 && q.outline.length > 0 && p.outline.every((c) => q.outline.some((d) => Math.hypot(c.x - d.x, c.z - d.z) < 0.25)));
+  const invente = a.some((p) => p.area < AIRE_SANS_PORTE && !dejaLa(p));
   // Sans la place des noms, le gros du calcul : personne ne les lit ici.
   const sols = (r: typeof fini, pieces: typeof a) =>
     piecesSansNom(r.walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds }))).filter((p) => p.surface?.exact).length;
-  return recoins(a) > recoins(b) || sols(fini, a) < sols(sans, b) ? sans : fini;
+  return invente || sols(fini, a) < sols(sans, b) ? sans : fini;
 }

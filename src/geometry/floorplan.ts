@@ -108,6 +108,8 @@ export interface WallSeg {
   placard?: boolean;
   /** Ses panneaux coulissants, comptés au relevé ou choisis. Absent : selon sa largeur (voir `panneauxDe`). */
   panneaux?: number;
+  /** VUE COULISSER par le LiDAR : ses panneaux, comptés sur leurs deux rails (voir `geometry/retours`). */
+  glisse?: number;
   /** Un de ses panneaux est un miroir. Jamais deviné : on le demande. */
   miroir?: boolean;
   /** Ses portes BATTENT au lieu de coulisser. Jamais deviné non plus. */
@@ -4077,6 +4079,10 @@ const DEUX_FACES = 0.05;
 
 /** La façade d'une pièce n'est décalée de celle d'à côté qu'à partir de là (m) : en dessous, c'est du bruit, on aligne. */
 const DECALAGE_MIN = 0.1;
+/** L'épaisseur (m) de la cloison qui ferme un dressing : deux faces plus loin l'une de l'autre n'en font pas une. */
+const EPAISSEUR_DU_FOND = [0.04, 0.45];
+/** Le placard le moins profond (m) où la dérive se juge : en deçà, c'est une gaine. */
+const FOND_DE_PLACARD = 0.45;
 
 /** Un mur qui finit contre une cloison : lequel de ses bouts, et où le long d'elle. */
 interface ContreLaCloison {
@@ -4108,8 +4114,7 @@ function decalagesAuxBouts(
   bornes: [de: number, a: number],
 ): { bas: ContreLaCloison; haut: ContreLaCloison; bout: 1 | -1 }[] {
   /** Le mur de travers qui part de cette face, ou de `devant` elle, vers sa pièce : au plus près de `la`, entre `de` et `a`. */
-  const finit = (sens: 1 | -1, la: number, de: number, a: number, court: number, devant = 0.1): ContreLaCloison | null => {
-    const face = sens > 0 ? faces[1] : faces[0];
+  const finit = (sens: 1 | -1, la: number, de: number, a: number, court: number, devant = 0.1, face = sens > 0 ? faces[1] : faces[0]): ContreLaCloison | null => {
     let mieux: (ContreLaCloison & { d: number }) | null = null;
     for (const x of murs) {
       if (x.type !== 'wall') continue;
@@ -4149,10 +4154,34 @@ function decalagesAuxBouts(
     return ab === null || ah === null ? b.t - h.t : (b.t - h.t + ab - ah) / 2;
   };
   /** Le mur d'en face, dans la même pièce : un poteau entre les deux ne compte pas, une gaine ou un doublage au bout non plus. */
-  const auFond = (sens: 1 | -1, c: ContreLaCloison, bout: 1 | -1): ContreLaCloison | null =>
-    bout > 0 ? finit(sens, c.t, -Infinity, c.t - 0.6, 0.6, 0.65) : finit(sens, c.t, c.t + 0.6, Infinity, 0.6, 0.65);
-  // La joue d'une gaine n'est pas une cloison entre deux pièces.
-  if (bornes[1] - bornes[0] < 1) return [];
+  const auFond = (sens: 1 | -1, c: ContreLaCloison, bout: 1 | -1, fond = 0.6): ContreLaCloison | null =>
+    bout > 0 ? finit(sens, c.t, -Infinity, c.t - fond, 0.6, 0.65) : finit(sens, c.t, c.t + fond, Infinity, 0.6, 0.65);
+  /**
+   * LE DRESSING MOINS PROFOND QUE SA VOISINE — celle-ci tourne autour, ou longe
+   * aussi la pièce de derrière : au fond, personne en vis-à-vis. C'est alors la
+   * cloison du fond qui dit si le dressing a glissé d'un bloc : elle aurait
+   * épaissi ou maigri d'autant, à côté de celle-ci qui n'a pas changé.
+   */
+  const parLeFond = (bas: ContreLaCloison, haut: ContreLaCloison, bout: 1 | -1): number | null => {
+    const e = faces[1] - faces[0];
+    const [fb, fh] = [auFond(-1, bas, bout, FOND_DE_PLACARD), auFond(1, haut, bout, FOND_DE_PLACARD)];
+    for (const [sens, f, o] of [[-1, fb, fh], [1, fh, fb]] as const) {
+      if (!f || (o && (f.t - o.t) * bout < EPAISSEUR_DU_FOND[0])) continue;
+      const entre = EPAISSEUR_DU_FOND.map((k) => f.t - k * bout).sort((p, q) => p - q);
+      const la = f.t - e * bout;
+      // La voisine tourne autour du dressing : son mur part de l'autre face et passe derrière.
+      const autour = finit(sens, la, entre[0], entre[1], 0.6 + e, 0.1, sens > 0 ? faces[0] : faces[1]);
+      if (autour) return (f.t - e * bout - autour.t) * -sens;
+      // Ou une troisième pièce est derrière, et va, elle, jusqu'au même fond que la voisine.
+      const derriere = finit(sens, la, entre[0], entre[1], 0.6);
+      const suite = derriere && o && auFond(sens, derriere, bout);
+      if (suite && Math.abs(suite.t - o.t) <= 0.25) return (f.t - e * bout - derriere.t + suite.t - o.t) * -sens;
+    }
+    return null;
+  };
+  // La joue d'une gaine n'est pas une cloison entre deux pièces ; celle d'un placard, vue des deux côtés, si.
+  const long = bornes[1] - bornes[0];
+  if (long < FOND_DE_PLACARD) return [];
   return ([1, -1] as const).flatMap((bout) => {
     const la = bout > 0 ? bornes[1] : bornes[0];
     const [bas, haut] = [finit(-1, la, la - 0.25, la + 0.25, 0.3), finit(1, la, la - 0.25, la + 0.25, 0.3)];
@@ -4162,7 +4191,10 @@ function decalagesAuxBouts(
     if (Math.abs(ici) < DECALAGE_MIN) return [];
     const [fb, fh] = [auFond(-1, bas, bout), auFond(1, haut, bout)];
     // Deux profondeurs sans rapport : ce ne sont pas deux pièces côte à côte.
-    if (!fb || !fh || Math.abs(fb.t - fh.t) > 0.25) return [];
+    if (long < 1 || !fb || !fh || Math.abs(fb.t - fh.t) > 0.25) {
+      const glisse = parLeFond(bas, haut, bout);
+      return glisse !== null && Math.abs(glisse) <= Math.abs(ici) / 2 ? [{ bas, haut, bout }] : [];
+    }
     const derive = decalage(fb, fh);
     // Décalés du même côté aux deux bouts : c'est la pièce qui a glissé. De côtés opposés, jamais.
     const glisse = ici * derive > 0 && Math.abs(ici) <= 2 * Math.abs(derive);
@@ -5875,6 +5907,11 @@ export function weldCorners(walls: WallSeg[], tol = 0.15, decroches = true): Wal
       if (t * lv < BOUT_DE_T || (1 - t) * lv < BOUT_DE_T) continue;
       const q = { x: v.a.x + dx * t, z: v.a.z + dz * t };
       const d = Math.hypot(p.x - q.x, p.z - q.z);
+      // Il PART de ce mur, il n'y arrive pas : un bout de cloison de 20 à 24 cm s'y couchait tout entier.
+      const pied = wall[end === 'a' ? 'b' : 'a'];
+      const large = segLength(wall);
+      // À 25 cm d'épaisseur et plus, ce sont les deux joues d'une saillie : un doute ne dessine rien.
+      if (decroches && wall.deuxFaces && (wall.epaisseur ?? 0) < 0.25 && large > DECROCHE_MIN && d > 0.85 * large && pointOnSeg(pied, v.a, v.b).dist < 0.5 * large) continue;
       if (d < teeTol && (!best || d < best.d)) best = { d, q };
     }
     if (best) wall[end] = best.q;
