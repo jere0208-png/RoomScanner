@@ -83,7 +83,25 @@ struct EndroitDuScan {
    dépasse des deux côtés à la fois.
    */
   func manque(_ oeil: OeilDuScan, lu: LuDeLEndroit) -> SIMD3<Float>? {
-    nil
+    var (n, dehors) = (Float(0), Float(0))
+    var somme = SIMD3<Float>(0, 0, 0)
+    for (l, pan) in pans.enumerated() {
+      for i in 0..<pan.nu where lu.teinte(l, i) == 0 {
+        // Une vitre, un meuble devant : personne n'ira la lire, on n'y envoie pas.
+        if (0..<pan.nv).allSatisfy({ pan.perdus.contains($0 * pan.nu + i) }) { continue }
+        for b in [Float(0.1), 0.5, 0.9] {
+          let p = pan.o + pan.u * ((Float(i) + 0.5) / Float(pan.nu)) + pan.v * b
+          n += 1
+          if let q = oeil.point(p), oeil.dedans(q) { continue }
+          dehors += 1
+          somme += p
+        }
+      }
+    }
+    guard dehors > 0, dehors * 3 > n else { return nil }
+    let m = somme / dehors
+    if let q = oeil.point(m), oeil.dedans(q) { return nil }
+    return m
   }
 
   /// Le même endroit, même si RoomPlan a bougé ou renommé son mur.

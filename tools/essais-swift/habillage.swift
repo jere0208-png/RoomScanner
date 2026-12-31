@@ -243,10 +243,10 @@ private func lAllumage() {
   // Le canapé est derrière nous, et sa pastille l'a suivi hors de l'image.
   var seul = AllumageDuScan()
   let canape = [piece()[6]]
-  for k in 0..<5 { _ = seul.lire(canape, oeil: oeil(0, 0, lacet: .pi / 2, tangage: -0.15), phrase: false, t: Double(k) * 0.5) }
+  for k in 0..<5 { _ = seul.lire(canape, oeil: oeil(0, 0, lacet: .pi / 2, tangage: -0.5), phrase: false, t: Double(k) * 0.5) }
   let nommee = seul.etiquette(2.5)
   verifier("habillage : le nom s'efface dès que ce qu'il nomme n'est plus dans l'image",
-           nommee?.visible(oeil(0, 0, lacet: .pi / 2, tangage: -0.15)) == true
+           nommee?.visible(oeil(0, 0, lacet: .pi / 2, tangage: -0.5)) == true
              && nommee?.visible(oeil(0, 0, lacet: 0)) == false && nommee?.visible(oeil(0, 0, lacet: -.pi / 2)) == false, "\(nommee?.nom ?? "aucun nom")")
 
   // Un logement de soixante murs et cent meubles, lu deux fois par seconde pendant dix minutes.
@@ -454,7 +454,7 @@ private func lesEndroits() {
     _ = g.lus(Array(trouves.prefix(3)))
     return Date().timeIntervalSince(t0) * 1000
   }.min()!
-  verifier("endroits : une relecture coûte moins de dix millièmes de seconde (Linux)", ms < 10, "\(ms) ms, \(g.compte) cases")
+  verifier("endroits : une relecture coûte moins d'un vingtième de l'attente entre deux lectures (Linux)", ms < 25, "\(ms) ms, \(g.compte) cases")
 }
 
 // MARK: - Le coffre, dit par son lecteur

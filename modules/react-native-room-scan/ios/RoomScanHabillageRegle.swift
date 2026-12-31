@@ -285,7 +285,7 @@ struct AllumageDuScan {
     /// Une pastille qui nomme ce qu'on ne voit plus nomme autre chose : vu dans le
     /// film du scan, « Placard » restait une seconde devant un mur nu.
     func visible(_ oeil: OeilDuScan) -> Bool {
-      true // ROUGE
+      forme.part(oeil) > 0 || (oeil.point(ancre).map { oeil.dedans($0) } ?? false)
     }
   }
 
@@ -500,9 +500,10 @@ struct PlaceDeLEtiquette {
     return SIMD2<Float>(max(demi, min(largeur - demi, ancre.x)), max(haut, min(bas, ancre.y - Self.FIL)))
   }
 
-  /// Un fil plus court que la pastille n'est haute ne dit rien ; de côté, il mentirait.
+  /// Un fil plus court que la pastille n'est haute ne dit rien ; de côté, il mentirait ; sur la maquette d'Apple, il la barrerait.
   func fil(ancre: SIMD2<Float>, centre: SIMD2<Float>, pastille: Float) -> Bool {
-    ancre.y - centre.y > 28 && abs(ancre.x - centre.x) < pastille / 2 - 12
+    if ancre.y > bas + 30, abs(ancre.x - largeur / 2) < Self.MAQUETTE.x / 2 + 6 { return false }
+    return ancre.y - centre.y > 28 && abs(ancre.x - centre.x) < pastille / 2 - 12
   }
 }
 
