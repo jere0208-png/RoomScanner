@@ -440,7 +440,7 @@ function RetoursEnArriere({
         <Animated.View style={[{ opacity: vie }, seconde]}>
           <Verre style={debout ? styles.capsuleDebout : styles.capsule}>
             {peutAnnuler && touche('Annuler', 'M9 5 4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11', onAnnuler)}
-            {peutRefaire && touche('Refaire', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', onRefaire)}
+            {peutRefaire && touche('Rétablir', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', onRefaire)}
           </Verre>
         </Animated.View>
       )}
@@ -3277,7 +3277,7 @@ export function ResultScreen() {
   const gene = (porteId: string): string | null => {
     const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
     const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDuMeuble(o).toLowerCase());
-    return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.join(', ')}` : null;
+    return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.map((n) => n.replace(/(\d) /g, '$1\u00a0')).join(', ')}` : null;
   };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
   const calage = useMemo(() => (selectedObject ? calerDansLaNiche(selectedObject, walls) : null), [selectedObject, walls]);
@@ -4153,7 +4153,7 @@ export function ResultScreen() {
     const vues = usePremieresFois.getState();
     if (!vues.estNeuve('gardeCorps')) return;
     vues.marquer('gardeCorps');
-    astuce('Un garde-corps ? Touchez le mur, puis Nature.', { icone: 'murs' });
+    astuce('Un garde-corps ? Touchez le mur, puis\u00a0Nature.', { icone: 'murs' });
   };
 
   /** Applique un nom choisi dans la liste, en numérotant les homonymes. */
@@ -7040,7 +7040,7 @@ export function ResultScreen() {
                       title: 'Placer le meuble',
                       subtitle: 'Choisissez un côté, puis sa distance.',
                       actions: ecarts.map((e) => ({
-                        label: `${cote(e.dir)} · ${ecartEnClair(cm(e) / 100)} ${e.vers ? `(${e.vers})` : 'du mur'}`,
+                        label: `${cote(e.dir)} · ${ecartEnClair(cm(e) / 100)} ${e.vers ? `(${e.vers})` : 'du\u00a0mur'}`,
                         icon: 'regle' as const,
                         onPress: () =>
                           setPrompt({

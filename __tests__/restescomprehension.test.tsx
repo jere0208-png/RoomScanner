@@ -124,7 +124,7 @@ it('un message ne commence jamais une ligne par « : » ou « ? »', () => {
 });
 
 describe('un balcon entouré de murs', () => {
-  const phrase = 'Un garde-corps ? Touchez le mur, puis Nature.';
+  const phrase = 'Un garde-corps ? Touchez le mur, puis\u00a0Nature.';
   const nommer = (id: string, nom: string) => {
     act(() => plan().onEditRoomName(id));
     if (feuille()) appuyerDansLaFeuille('Renommer');

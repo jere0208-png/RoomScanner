@@ -127,7 +127,7 @@ const DEPARTS = {
   'message-long': { o: { exemple: true }, chemin: ['2D', { message: 'long' }], seul: true },
 };
 /** Ces boutons ne mènent à aucun écran, ou en sortent. */
-const SANS_SUITE = /^(Retour|Fermer|Annuler|Refaire|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)|, Modifié /; // (Ce dernier porte l'heure : la minute d'après, il a changé de nom.)
+const SANS_SUITE = /^(Retour|Fermer|Annuler|Rétablir|2D|3D|Terminer|Zoom|Recentrer|Continuer sans|Mètre|Enregistrer$)|, Modifié /; // (Ce dernier porte l'heure : la minute d'après, il a changé de nom.)
 
 async function explorer({ sortie, taille = { width: 390, height: 844 }, theme = 'light', gros, max = 90, depart, ouvriers = 3 }) {
   const { ouvrir } = require('./iphone'); const { commeIphone } = require('./comme-iphone'); const { batirSiBesoin } = require('./batir'); await batirSiBesoin();
