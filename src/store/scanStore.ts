@@ -2225,6 +2225,7 @@ export function resetPersistCache() {
   rejouEnCours = null;
   monteeEnCours = null;
   filetEnPanne = false;
+  brouillonEnVol = Promise.resolve(true);
 }
 
 /**
@@ -2745,6 +2746,11 @@ let draftTimer: ReturnType<typeof setInterval> | null = null;
 let draftEcrit = '';
 /** La même chose pour `CHOIX_KEY`. */
 let choixEcrit = '';
+/**
+ * Le brouillon qui tient le travail est-il sur le disque ? Vrai quand il n'y
+ * en a pas besoin. Ce qu'il remplace ne s'efface qu'après lui.
+ */
+let brouillonEnVol: Promise<boolean> = Promise.resolve(true);
 
 function arreterBrouillon() {
   if (draftTimer) clearInterval(draftTimer);
@@ -14635,9 +14641,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     oublierLeChoix: () => {
       choixEcrit = '';
       if (get().choixGarde) set({ choixGarde: null });
-      // Une fois le plan choisi sur le disque, et pas avant (voir `ecrireBrouillon`).
-      apresEcriture().then((ok) => {
-        if (ok && choixEcrit === '') AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+      // Une fois le plan choisi sur le disque, et pas avant (voir `ecrireBrouillon`) :
+      // dans la bibliothèque, ou dans le brouillon que l'électricien enregistrera.
+      Promise.all([apresEcriture(), brouillonEnVol]).then(([ok, tenu]) => {
+        if (ok && tenu && choixEcrit === '') AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
       });
     },
 
@@ -14756,6 +14763,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const planIntact = !!st.currentSaveId && !st.dirty;
       // Rien à sauver : pas de murs, ou un relevé déjà enregistré tel quel.
       if (!enChoix && !trace && (st.walls.length === 0 || planIntact)) {
+        brouillonEnVol = Promise.resolve(true);
         if (draftEcrit !== '') {
           draftEcrit = '';
           /*
@@ -14807,19 +14815,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (vu === choixEcrit) return;
         choixEcrit = vu;
         set({ choixGarde: brouillon });
+        /*
+          Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
+          repris, il s'enregistrerait par-dessus l'ancien. Il ne part pourtant
+          qu'une fois sa relève écrite — lecture « robustesse » : effacé avant,
+          un stockage plein ne laissait ni l'un ni l'autre.
+        */
+        draftEcrit = '';
+        brouillonEnVol = Promise.resolve(true);
         AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).then(
           () => {
             filetEnPanne = false;
+            if (draftEcrit === '') AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
           },
           () => {
             choixEcrit = '';
             direQueLeFiletRate();
           },
         );
-        // Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
-        // repris, il s'enregistrerait par-dessus l'ancien.
-        draftEcrit = '';
-        AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
         return;
       }
       // L'horodatage change à chaque tick : on compare SANS lui, sinon on
@@ -14827,13 +14840,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const empreinte = JSON.stringify({ ...brouillon, at: 0 });
       if (empreinte === draftEcrit) return;
       draftEcrit = empreinte;
-      AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).then(
+      brouillonEnVol = AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).then(
         () => {
           filetEnPanne = false;
+          return true;
         },
         () => {
           draftEcrit = '';
           direQueLeFiletRate();
+          return false;
         },
       );
     },
