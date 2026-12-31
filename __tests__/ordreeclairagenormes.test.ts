@@ -34,8 +34,9 @@ const murales = (x: Pose) => x.fixtures.filter((f) => COMMANDES_MURALES.includes
 /** Les commandes, sans leur nom : la nature et la place. */
 const lues = (p: PlanDuBanc, x: Pose) => {
   const ou = pieceDe(p, x);
-  // Deux couches de lumière demandent un double allumage : c'est un simple à une place de plus.
-  return murales(x).map((f) => `${ou.get(f.id)} ${f.kind === 'inter2' ? 'inter' : f.kind} ${f.wallId} ${f.along.toFixed(2)} ${f.height.toFixed(2)}`).sort();
+  // L'idée retenue peut changer avec le détecteur déjà au plafond, donc le nombre de groupes de lampes :
+  // on compare ici les accès. Les groupes, à idée égale, sont dans `doubleallumage`.
+  return murales(x).filter((f) => !f.id.startsWith('ecl-bis')).map((f) => `${ou.get(f.id)} ${f.kind === 'inter2' ? 'inter' : f.kind} ${f.wallId} ${f.along.toFixed(2)} ${f.height.toFixed(2)}`).sort();
 };
 const VIDE: Pose = { fixtures: [], ceiling: [] };
 const depart = (p: PlanDuBanc): Pose => ({ fixtures: p.fixtures, ceiling: [] });
@@ -45,15 +46,18 @@ it.each(LOGEMENTS.map((l) => [l.nom, l] as const))('%s : les mêmes commandes da
   const lampesDApres = normes(p, eclairer(p, depart(p)));
   const lampesDAvant = eclairer(p, normes(p, depart(p)));
   expect(lues(p, lampesDApres)).toEqual(lues(p, lampesDAvant));
-  // Chaque lampe s'allume de toutes les commandes de sa pièce.
+  // Chaque lampe s'allume de tous les accès de sa pièce.
   const ou = pieceDe(p, lampesDApres);
   for (const r of p.rooms) {
-    const cmd = murales(lampesDApres).filter((f) => ou.get(f.id) === r.id).map((f) => f.id).sort();
+    // Deux mécanismes sous une plaque : un par groupe de lampes (voir `doubleallumage`).
+    const cmd = murales(lampesDApres).filter((f) => ou.get(f.id) === r.id);
+    const plaque = (f: Fixture) => f.group ?? f.id;
+    const plaques = [...new Set(cmd.map(plaque))].sort();
     const lampes = [
       ...lampesDApres.ceiling.filter((c) => c.roomId === r.id && seRemplace(c)),
       ...lampesDApres.fixtures.filter((f) => f.kind === 'applique' && ou.get(f.id) === r.id),
     ];
-    for (const c of lampes) expect([...(c.commands ?? [])].sort()).toEqual(cmd);
+    for (const c of lampes) expect(cmd.filter((f) => c.commands?.includes(f.id)).map(plaque).sort()).toEqual(plaques);
   }
   const encore = normes(p, lampesDApres);
   expect(encore.neuves.size).toBe(0);
@@ -88,7 +92,7 @@ it('au magasin : l’interrupteur devient va-et-vient et les lampes suivent, en 
   const lampe = { id: 'ecl-l', kind: 'dcl', roomId: 'r', at: { x: 1, z: 1 }, commands: [inter.id] } as CeilingFixture;
   useScanStore.setState({ ...VIDE, fixtures: [inter, applique], ceiling: [lampe] } as never);
   const va = { ...inter, id: 'va-2', kind: 'va', along: 3 } as Fixture;
-  useScanStore.getState().poserDAuto([va], [], [{ ceilingId: 'ecl-a', commandeId: 'va-2' }, { ceilingId: 'ecl-l', commandeId: 'va-2' }], [inter.id]);
+  useScanStore.getState().poserDAuto([va], [], [{ ceilingId: 'ecl-a', commandeId: 'va-2' }, { ceilingId: 'ecl-l', commandeId: 'va-2' }], [{ ...inter, kind: 'va' }]);
   const st = useScanStore.getState();
   expect(st.fixtures.map((f) => f.kind)).toEqual(['va', 'applique', 'va']);
   expect(st.fixtures[1].commands).toEqual([inter.id, 'va-2']);

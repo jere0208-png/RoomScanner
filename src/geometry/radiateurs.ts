@@ -123,6 +123,7 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
   if (r.avance > R.avanceMax) return 'epais';
 
   /* ACCROCHÉ : sous lui, le mur ou le vide, et le bas du mur se voit à côté. */
+  const col = (u: number) => Math.floor(u / COL);
   const nu = (c: Vue) => Math.abs(c.w) < 0.035;
   const dessous = pese(milieu.filter((c) => c.j === 0 && c.w > -0.05 && c.w < r.avance - 0.035));
   const cote = (sens: 1 | -1, garde: (c: Vue) => boolean) => {
@@ -144,6 +145,8 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
   if (!bords.includes('mur')) return 'bordPasVu';
 
   /* AU-DESSUS : le mur nu, ou la fenêtre ; rien qui s'avance. */
+  const auRas = pese(cells.filter((c) => c.face === 0 && c.u > r.de + 0.04 && c.u < r.a - 0.04 && c.v > r.haut + 0.02 && c.v < r.haut + 0.2 && c.w > 0.04 && c.w < 0.32));
+  if (auRas > 0.2 * 2 * pleine) return 'monte';
   const surLui = milieu.filter((c) => c.j > dessus && c.v < 1.65);
   if (pese(surLui.filter((c) => c.w > 0.05 && c.w < 0.5)) > 0.08 * pleine * (16 - dessus)) return 'monte';
 
@@ -156,6 +159,23 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
     return sien.reduce((t, c) => t + c.n * (x(c) - mx) * (c.w - mw), 0) / sxx;
   };
   if (Math.abs(pente((c) => c.v)) > 0.05 || Math.abs(pente((c) => c.u)) > 0.05) return 'penche';
+
+  /*
+    PLANE COMME LE MUR : un tissu ondule. Le mur nu, vu par le même scan, dit ce que le
+    bruit seul fait d'un plan ; trois millimètres restent permis à la tôle et aux fentes.
+  */
+  const ondes = (cs: Vue[]) => {
+    const cols = new Map<number, { n: number; w: number }>();
+    for (const c of cs) {
+      const k = cols.get(col(c.u)) ?? { n: 0, w: 0 };
+      cols.set(col(c.u), { n: k.n + c.n, w: k.w + c.w * c.n });
+    }
+    const m = [...cols.values()].filter((k) => k.n >= 6).map((k) => k.w / k.n);
+    const milieuDe = m.reduce((t, w) => t + w, 0) / m.length;
+    return m.length < 4 ? NaN : Math.sqrt(m.reduce((t, w) => t + (w - milieuDe) ** 2, 0) / m.length);
+  };
+  const mur = ondes(cells.filter((c) => c.face === 0 && nu(c) && c.v > 0.1 && (c.u < r.de - 0.05 || c.u > r.a + 0.05)));
+  if (ondes(milieu.filter((c) => dedans(c) && c.w > 0.04 && c.w < 0.32)) > Math.max(0.003, 2 * (mur || 0))) return 'ondule';
 
   /* DEVANT LUI : un lit, un canapé, une commode le cachent, ou c'est leur dos qu'on voit. */
   const cachees = new Set(cells.filter((c) => c.u > r.de && c.u < r.a && dedans(c) && c.w > r.avance + 0.1).map((c) => Math.floor(c.u / COL)));
