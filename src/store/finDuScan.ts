@@ -12,7 +12,7 @@
  * l'annuler ramène à la page, avec le relevé d'avant.
  */
 import { create } from 'zustand';
-import { useScanStore } from './scanStore';
+import { useScanStore, type PhotoDuPlan } from './scanStore';
 
 export interface FinDuScan {
   /**
@@ -32,11 +32,38 @@ export interface FinDuScan {
   phraseDAbord?: boolean;
   /** Une précision qui n'enlève rien au plan : la pièce vue par la porte. */
   precision?: string;
-  /** Le plan enregistré par ce scan : c'est lui que « Refaire le scan » remplace. */
+  /** Le plan enregistré par ce scan. */
   plan: string | null;
   /** Son nom : un autre à l'écran, et la page n'est plus la sienne. */
   nom: string;
+  /** Le relevé qu'on a refait, gardé de côté jusqu'à ce qu'on choisisse. Un seul, jamais une pile. */
+  avant?: ReleveDAvant;
 }
+
+/**
+ * LE RELEVÉ D'AVANT, ENTIER — demande du 31/12/2026 : un scan complet, refait
+ * en dix secondes, donnait deux murs, et le bon plan était déjà supprimé. Il
+ * ne part plus qu'à « Continuer avec ce plan ».
+ */
+export interface ReleveDAvant {
+  fin: Omit<FinDuScan, 'avant'>;
+  /** Le numéro sous lequel l'iPhone garde ses passages (voir `mettreDeCote`). */
+  jeton: number;
+  photo: PhotoDuPlan;
+}
+
+/** Le nouveau scan est moins bon que l'ancien : la page propose de garder celui-ci. */
+export const moinsBonQuAvant = (fin: FinDuScan): boolean => fin.incomplet && !!fin.avant && !fin.avant.fin.incomplet;
+
+/**
+ * On refait un étage ou une pièce, et l'on n'a pas encore choisi. Le nouveau
+ * est à l'écran et dans le brouillon ; l'entrée de la bibliothèque porte
+ * l'ancien, et rien ne doit l'écraser d'ici là.
+ */
+export const choixEnAttente = (): boolean => {
+  const fin = useFinDuScan.getState().fin;
+  return !!fin?.avant && fin.genre !== 'neuf';
+};
 
 interface EtatDeLaFin {
   fin: FinDuScan | null;

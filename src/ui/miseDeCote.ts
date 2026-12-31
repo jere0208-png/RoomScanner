@@ -26,6 +26,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useScanStore, type SavedScan } from '../store/scanStore';
+import { choixEnAttente, moinsBonQuAvant, useFinDuScan } from '../store/finDuScan';
 import { useUsage } from '../store/usage';
 import { astuce } from './astuce';
 
@@ -107,18 +108,13 @@ export function rangerLeTravail(): void {
   // Des murs qu'on traçait encore se posent AVANT : posés au démontage de
   // l'écran, ils arrivaient après le rangement, et n'étaient nulle part.
   useScanStore.getState().poserLeTraceEnCours();
+  if (choixEnAttente()) {
+    quitterSansChoisir();
+    return;
+  }
   const st = useScanStore.getState();
-  /*
-    UN RELEVÉ NEUF S'ENREGISTRE, MÊME EN MODE ÉLECTRICITÉ — revues « Karim »
-    et « Sophie » : la visite du lundi, quittée sans « Enregistrer »,
-    s'effaçait le mardi soir, sans un mot. La mise de côté garde son sens
-    pour la RETOUCHE d'un plan client déjà enregistré : c'est là que
-    l'électricien décide lui-même du plan remis.
-  */
-  if ((!useUsage.getState().modeElec || planJamaisEnregistre()) && st.enregistrerAuto()) return;
   const id = st.currentSaveId;
-  const sorte = st.mettreDeCote();
-  if (sorte !== 'retouche' || !id) return;
+  if (rangerSansMot() !== 'retouche' || !id) return;
   // Court : l'icône, le bouton et la croix lui laissent deux lignes de vingt signes.
   astuce('Modifications non enregistrées', {
     icone: 'save',
@@ -130,6 +126,37 @@ export function rangerLeTravail(): void {
       },
     },
   });
+}
+
+/**
+ * Un autre plan s'ouvre pendant qu'on choisissait entre deux relevés d'un
+ * étage ou d'une pièce : l'ancien est dans le plan, le nouveau se garde à
+ * côté. En mode Électricité, l'ancien occupe déjà cette place : il y reste
+ * s'il est le seul complet.
+ */
+function quitterSansChoisir(): void {
+  const { fin, fermer } = useFinDuScan.getState();
+  const st = useScanStore.getState();
+  if (fin?.avant && useUsage.getState().modeElec && moinsBonQuAvant(fin)) {
+    const { photo } = fin.avant;
+    // Les passages de l'iPhone sont ceux du nouveau : la pièce suivante viendra à côté.
+    st.remettreLePlan({ ...photo, etat: { ...photo.etat, passagesNatifs: null } });
+  } else st.mettreDeCote();
+  fermer();
+}
+
+/** La même chose, sans rien dire. Rend ce que `mettreDeCote` a fait. */
+export function rangerSansMot(): 'rien' | 'nouveau' | 'retouche' {
+  const st = useScanStore.getState();
+  /*
+    UN RELEVÉ NEUF S'ENREGISTRE, MÊME EN MODE ÉLECTRICITÉ — revues « Karim »
+    et « Sophie » : la visite du lundi, quittée sans « Enregistrer »,
+    s'effaçait le mardi soir, sans un mot. La mise de côté garde son sens
+    pour la RETOUCHE d'un plan client déjà enregistré : c'est là que
+    l'électricien décide lui-même du plan remis.
+  */
+  if ((!useUsage.getState().modeElec || planJamaisEnregistre()) && st.enregistrerAuto()) return 'rien';
+  return st.mettreDeCote();
 }
 
 /**

@@ -2,9 +2,10 @@
  * « REFAIRE LE SCAN » NE PERD RIEN — demande du patron (30/12/2026) : « la
  * possibilité de refaire un scan ou alors de continuer avec celui-ci ».
  *
- * L'ancien relevé reste jusqu'à ce que le nouveau soit fini ET écrit sur le
- * disque ; quitter ramène à la page, avec lui. Un étage ou une pièce ajoutée
- * se refait seul : « Refaire le scan » y promettrait de tout jeter.
+ * L'ancien relevé reste jusqu'à « Continuer avec ce plan » : un scan complet,
+ * refait en dix secondes, donnait deux murs, et le bon plan était supprimé.
+ * Quitter ramène à la page, avec lui. Un étage ou une pièce ajoutée se refait
+ * seul : « Refaire le scan » y promettrait de tout jeter.
  *
  * Joué par les vrais boutons de l'écran, sur le vrai magasin.
  */
@@ -29,6 +30,9 @@ import { RoomScan, type SurfaceData } from 'react-native-room-scan';
 import { demarrerComplement, demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 import { niveauDe } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
+import { useFinDuScan } from '../src/store/finDuScan';
+import { rangerLeTravail } from '../src/ui/miseDeCote';
+import { useUsage } from '../src/store/usage';
 import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore } from '../src/store/scanStore';
 import { useAlerte } from '../src/ui/alerte';
@@ -68,8 +72,8 @@ const monter = async (el: React.ReactElement) => {
 };
 /** Le disque finit d'écrire, les différés passent. */
 const souffler = () => act(async () => { await jest.advanceTimersByTimeAsync(3000); });
-const finir = async (surfaces: SurfaceData[]) => {
-  (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces, objects: [], modelPath: '', passages: 1 });
+const finir = async (surfaces: SurfaceData[], passages = 1) => {
+  (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces, objects: [], modelPath: '', passages });
   await act(async () => {
     await cmd.stop();
   });
@@ -86,6 +90,27 @@ const toucher = async (mot: string) => {
   });
   act(() => page.unmount());
 };
+/** Les deux boutons de la page, de haut en bas. */
+const deuxBoutons = async () => {
+  const page = await monter(<ResultScreen />);
+  const lus = page.root
+    .findAll((x) => typeof x.type === 'string' && x.props.accessibilityRole === 'button' && /^(Continuer|Refaire|Garder) /.test(x.props.accessibilityLabel ?? ''))
+    .map((x) => x.props.accessibilityLabel);
+  act(() => page.unmount());
+  return lus;
+};
+const complet = (l = 4) => boite(0, 0, l, 3);
+/** Deux murs d'équerre : un scan de dix secondes. */
+const rate = (l = 4) => complet(l).slice(0, 2);
+/** L'app se ferme et se rouvre : ce que dit le disque. */
+const auRetour = async () => {
+  await souffler();
+  const brut = [...mockDisque.entries()];
+  const plans = brut.filter(([k, v]) => k.includes('/scan/') || /"walls"/.test(v)).map(([k, v]) => ({ k, v: JSON.parse(v) }));
+  return plans;
+};
+/** L'iPhone, en doublure : les passages du plan, et ceux qui attendent de côté. */
+let iphone: { plan: string[]; cote: Map<number, string[]> };
 const neuf = async (surfaces: SurfaceData[]) => {
   await act(async () => { await cmd.start(); });
   await finir(surfaces);
@@ -96,6 +121,14 @@ beforeEach(async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockDisque.clear();
   mockDisquePlein = false;
+  iphone = { plan: [], cote: new Map() };
+  Object.assign(RoomScan, {
+    mettreDeCote: (j: number) => { iphone.cote.set(j, [...iphone.plan]); iphone.plan.pop(); },
+    reprendreDeCote: (j: number) => { iphone.plan = iphone.cote.get(j) ?? iphone.plan; iphone.cote.delete(j); },
+    oublierDeCote: (sauf: number) => { for (const k of [...iphone.cote.keys()]) if (k !== sauf) iphone.cote.delete(k); },
+  });
+  useUsage.setState({ modeElec: false });
+  useFinDuScan.getState().fermer();
   (RoomScan.isSupported as jest.Mock).mockResolvedValue(true);
   useAlerte.setState({ courante: null, file: [] });
   useAccountStore.setState({ pro: false, plansUtilises: 0, bonusEssais: 0 } as never);
@@ -113,22 +146,68 @@ afterEach(() => {
 });
 
 describe('un logement', () => {
-  it('l’ancien plan reste ouvert et rangé pendant tout le nouveau scan, puis lui cède la place', async () => {
-    await neuf(boite(0, 0, 4, 3));
+  it('l’ancien plan ne part qu’à « Continuer avec ce plan »', async () => {
+    await neuf(complet());
     const ancien = st().currentSaveId!;
-    expect(ancien).toBeTruthy();
     await toucher('Refaire le scan');
-    expect(st().screen).toBe('scan');
     expect(largeur()).toBe(4);
-    expect(st().saves.map((x) => x.id)).toEqual([ancien]);
-
-    await finir(boite(0, 0, 6, 3));
+    await finir(complet(6));
     expect(largeur()).toBe(6);
-    expect(st().screen).toBe('result');
-    // Un seul plan en bibliothèque : le nouveau.
-    expect(st().saves).toHaveLength(1);
-    expect(st().saves[0].id).not.toBe(ancien);
-    expect(st().currentSaveId).toBe(st().saves[0].id);
+    // Le nouveau est écrit depuis longtemps : les deux sont là.
+    expect(st().saves.map((x) => x.id)).toEqual([st().currentSaveId, ancien]);
+    await toucher('Continuer avec ce plan');
+    await souffler();
+    expect(st().saves.map((x) => x.id)).toEqual([st().currentSaveId]);
+    expect(st().currentSaveId).not.toBe(ancien);
+  });
+
+  it('l’app se ferme entre les deux : les deux plans sont sur le disque, un seul est compté', async () => {
+    await neuf(complet());
+    await toucher('Refaire le scan');
+    await finir(complet(6));
+    const plans = (await auRetour()).filter((p) => p.v.id).map((p) => p.v.id);
+    expect(new Set(plans)).toEqual(new Set(st().saves.map((x) => x.id)));
+    expect(plans.length).toBeGreaterThanOrEqual(2);
+    expect(useAccountStore.getState().plansUtilises).toBe(1);
+  });
+
+  it('le nouveau est moins bon : « Garder le plan d’avant » prend la place de « Continuer », et y ramène', async () => {
+    await neuf(complet());
+    const ancien = st().currentSaveId;
+    await toucher('Refaire le scan');
+    await finir(rate());
+    expect(await deuxBoutons()).toEqual(['Refaire le scan', 'Garder le plan d’avant']);
+    await toucher('Garder le plan d’avant');
+    await souffler();
+    expect(st()).toMatchObject({ currentSaveId: ancien, screen: 'result', dirty: false });
+    expect(st().walls).toHaveLength(4);
+    expect(st().passagesDuPlanOuvert()).toBe(true);
+    expect(st().saves.map((x) => x.id)).toEqual([ancien]);
+    expect(useFinDuScan.getState().fin).toBeNull();
+  });
+
+  it('les deux sont incomplets : on peut continuer avec le nouveau', async () => {
+    await neuf(rate());
+    await toucher('Refaire le scan');
+    await finir(rate(6));
+    expect(await deuxBoutons()).toEqual(['Refaire le scan', 'Continuer avec ce plan']);
+  });
+
+  it('refait plusieurs fois : c’est le dernier plan complet qui attend, jamais une pile', async () => {
+    await neuf(complet(4));
+    await toucher('Refaire le scan');
+    await finir(complet(5));
+    const bon = st().currentSaveId;
+    for (const l of [6, 7]) {
+      await toucher('Refaire le scan');
+      await finir(rate(l));
+      expect(st().saves.map((x) => x.id)).toEqual([st().currentSaveId, bon]);
+      expect(iphone.cote.size).toBe(1);
+    }
+    await toucher('Garder le plan d’avant');
+    await souffler();
+    expect(largeur()).toBe(5);
+    expect(st().saves.map((x) => x.id)).toEqual([bon]);
   });
 
   it('il ne consomme pas un second essai gratuit', async () => {
@@ -170,6 +249,8 @@ describe('un logement', () => {
     await toucher('Refaire le scan');
     mockDisquePlein = true;
     await finir(boite(0, 0, 6, 3));
+    await toucher('Continuer avec ce plan');
+    await souffler();
     expect(st().saves.map((x) => x.id)).toContain(ancien);
   });
 });
@@ -202,6 +283,58 @@ describe('un étage ajouté', () => {
     expect(Math.max(...de(1).map((w) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z)))).toBeCloseTo(7, 1);
   });
 
+  it('refait en moins bien : l’étage d’avant revient entier, passages de l’iPhone compris', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    iphone.plan = ['étage'];
+    await finir(complet(5));
+    const avant = JSON.stringify([st().walls, st().rooms, st().passagesNatifs]);
+    await toucher('Refaire cet étage');
+    iphone.plan = ['essai'];
+    await finir(rate(5));
+    expect(await deuxBoutons()).toEqual(['Refaire cet étage', 'Garder le plan d’avant']);
+    // L'app se ferme là : l'ancien étage est dans le plan, le nouveau dans le filet.
+    const murs = (await auRetour()).map((p) => p.v.walls.filter((w: { id: string }) => niveauDe(w as never) === 1).length);
+    expect(murs).toEqual(expect.arrayContaining([4, 2]));
+    await toucher('Garder le plan d’avant');
+    await souffler();
+    expect(JSON.stringify([st().walls, st().rooms, st().passagesNatifs])).toBe(avant);
+    expect(iphone).toEqual({ plan: ['étage'], cote: new Map() });
+    expect(st().passagesDuPlanOuvert()).toBe(true);
+    // « Annuler » retire l'étage, comme avant.
+    act(() => st().undo());
+    expect(st().walls.some((w) => niveauDe(w) === 1)).toBe(false);
+  });
+
+  it('un autre plan s’ouvre avant qu’on ait choisi : l’ancien étage est au plan, le nouveau à côté', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    const plan = st().currentSaveId;
+    act(() => rangerLeTravail());
+    const entree = st().saves.find((x) => x.id === plan)!;
+    const long = (l: typeof entree.walls) => Math.round(Math.max(...l.filter((w) => niveauDe(w) === 1).map((w) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z))));
+    expect([long(entree.walls), long(entree.retouche!.plan.walls)]).toEqual([5, 7]);
+  });
+
+  it('en mode électricité, l’étage gardé reste « à enregistrer » : rien n’entre seul dans le plan remis', async () => {
+    act(() => useUsage.setState({ modeElec: true }));
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await toucher('Refaire cet étage');
+    await finir(rate(5));
+    await toucher('Garder le plan d’avant');
+    await souffler();
+    expect(st().walls.filter((w) => niveauDe(w) === 1)).toHaveLength(4);
+    expect(st().dirty).toBe(true);
+    const [entree] = st().saves;
+    expect(entree.walls.some((w) => niveauDe(w) === 1)).toBe(false);
+    expect(entree.retouche!.plan.walls.filter((w) => niveauDe(w) === 1)).toHaveLength(4);
+  });
+
   it('refait à vide, l’étage d’avant revient', async () => {
     await neuf(boite(0, 0, 4, 3));
     await act(async () => { await demarrerEtage(1); });
@@ -232,17 +365,37 @@ describe('une pièce ajoutée à un plan déjà enregistré', () => {
     expect(st().scanName).toBe('Chantier témoin');
     expect(st().saves).toHaveLength(1);
   });
+
+  it('refaite en moins bien : la pièce d’avant revient, et la suivante se raccordera encore', async () => {
+    await neuf(complet());
+    iphone.plan = ['salon'];
+    await act(async () => { await demarrerComplement(); });
+    expect(RoomScan.startAdditional).toHaveBeenCalled();
+    const deux = [...boite(0, 0, 4, 3), ...boite(4, 0, 3, 3)];
+    await finir(deux, 2);
+    iphone.plan = ['salon', 'chambre'];
+    expect(st().rooms).toHaveLength(2);
+    const avant = JSON.stringify([st().walls, st().rooms]);
+    await toucher('Refaire cette pièce');
+    // La pièce refaite se réunit au salon, pas à celle qu'on refait.
+    expect(iphone.plan).toEqual(['salon']);
+    await finir([...boite(0, 0, 4, 3), ...boite(4, 0, 3, 3).slice(0, 1)], 2);
+    iphone.plan = ['salon', 'essai'];
+    await toucher('Garder le plan d’avant');
+    await souffler();
+    expect(JSON.stringify([st().walls, st().rooms])).toBe(avant);
+    expect(iphone.plan).toEqual(['salon', 'chambre']);
+    expect(st().passagesDuPlanOuvert()).toBe(true);
+  });
 });
 
-it('le natif met de côté les passages qu’on refait, et les rend si l’on quitte ou si rien n’est vu', () => {
-  const swift = readFileSync(join(__dirname, '../modules/react-native-room-scan/ios/RoomScanManager.swift'), 'utf8');
-  const corps = (nom: string) => {
-    const i = swift.indexOf(`func ${nom}`);
-    expect(i).toBeGreaterThan(0);
-    return swift.slice(i, swift.indexOf('\n  func ', i + 10));
-  };
-  expect(corps('mettreDeCote')).toMatch(/deCote = /);
-  expect(corps('abandonner')).toMatch(/if let avant = deCote \{\s*releves = avant/);
-  // Sans quoi la pièce, gardée au plan, disparaîtrait au passage suivant.
-  expect(swift).toMatch(/if walls\.isEmpty, let avant = deCote \{[^}]*releves = avant/);
+it('le natif range les passages sous un numéro, les reprend et les oublie quand on le lui demande', () => {
+  const ios = (f: string) => readFileSync(join(__dirname, '../modules/react-native-room-scan/ios', f), 'utf8');
+  const swift = ios('RoomScanManager.swift');
+  expect(swift).toMatch(/deCote\[jeton\] = ReleveDeCote\(\s*releves: Array\(releves\.prefix\(passagesLivres\)\)/);
+  expect(swift).toMatch(/let avant = deCote\.removeValue\(forKey: jeton\)[^}]*\}\s*releves = avant\.releves\s*passagesLivres = avant\.releves\.count/);
+  for (const nom of ['mettreDeCoteLeScan', 'reprendreDeCote', 'oublierDeCote']) {
+    expect(ios('RoomScan.m')).toContain(`RCT_EXTERN_METHOD(${nom}:(nonnull NSNumber *)`);
+    expect(ios('RoomScanModule.swift')).toMatch(new RegExp(`@objc func ${nom}\\(_ \\w+: NSNumber\\)`));
+  }
 });
