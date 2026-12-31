@@ -77,7 +77,10 @@ const ECART = 0.3;
 /** Au-delà de cet écart de hauteur, deux appareils ne se gênent pas : la plinthe et la crédence. */
 const HAUTEUR_VOISINE = 0.5;
 
-/** Un point lumineux DÉJÀ posé, à relier à une commande posée (ou déjà là). */
+/** Le début du nom des appareils posés par les idées d'éclairage (voir `pieceAEclairer`). */
+export const PREFIXE = 'ecl-';
+
+/** Un point lumineux ou une applique DÉJÀ posé, à relier à une commande posée (ou déjà là). */
 export interface LienAuto {
   ceilingId: string;
   commandeId: string;
@@ -88,6 +91,8 @@ export interface PoseAuto {
   ceiling: CeilingFixture[];
   /** Les points lumineux déjà au plan qu'on relie à l'interrupteur posé. */
   liens: LienAuto[];
+  /** Les interrupteurs déjà au plan qui deviennent des va-et-vient : on vient de leur en poser un second. */
+  enVaEtVient: string[];
   /** Ce qu'on a posé, pièce par pièce, en clair. */
   rapport: string[];
   /** Rien à faire : tout était déjà conforme. */
@@ -731,6 +736,7 @@ export function poserAuxNormes(input: {
   const fixtures: Fixture[] = [];
   const ceiling: CeilingFixture[] = [];
   const liens: LienAuto[] = [];
+  const enVaEtVient: string[] = [];
   const rapport: string[] = [];
   const pour = new Map<string, string>();
   const sol = solDesMurs(input.walls);
@@ -823,9 +829,20 @@ export function poserAuxNormes(input: {
       et rien d'autre ne prend sa place à côté de la porte.
     */
     const battants = battantsDesPortes(input.openings, input.walls, input.rooms);
+    /*
+      LES LAMPES CHOISIES D'ABORD : les idées d'éclairage n'ont posé qu'un
+      interrupteur, à l'entrée. S'il y est toujours, on le complète comme s'il
+      venait d'ici ; déplacé, changé ou posé à la main, on n'y touche pas.
+    */
     const meubles = meublesDeLaPiece(objets, room, input.rooms);
     const placesALEntree = (deja: Fixture[]) => placesDeCommande(murs, input.openings, meubles, deja, room.interieur, sol);
-    const entrees = commandes === 0 && use !== 'exterieur' ? commandesDEntree(room, use, input, placesALEntree(input.fixtures), permis, meubles) : [];
+    const seule = commandes === 1 ? dedans.find((f) => /^inter2?$/.test(f.kind) && f.id.startsWith(PREFIXE)) : undefined;
+    const reprise = seule
+      ? commandesDEntree(room, use, input, placesALEntree(input.fixtures.filter((f) => f !== seule)), permis, meubles)
+      : [];
+    const enPlace = seule && reprise[0]?.wallId === seule.wallId && Math.abs(reprise[0].along - seule.along) < 0.01 && Math.abs(H_INTER - seule.height) < 0.01;
+    const aCompleter = enPlace ? seule : undefined;
+    const entrees = aCompleter ? reprise : commandes === 0 && use !== 'exterieur' ? commandesDEntree(room, use, input, placesALEntree(input.fixtures), permis, meubles) : [];
     const dejaLa = dedans.find((f) => COMMANDES_MURALES.includes(f.kind));
 
     /*
@@ -952,15 +969,17 @@ export function poserAuxNormes(input: {
     // Une commande d'éclairage par pièce : sans elle, le point lumineux ne
     // s'allume pas, et c'est le premier réflexe d'un contrôle.
     const avantInter = fixtures.length;
-    if (commandes === 0) {
+    if (commandes === 0 || aCompleter) {
       // Au lit aussi : on ne traverse pas la chambre dans le noir.
       const auLit = entrees.length === 1 && entrees.acces !== 0 ? interrupteurDuLit(piece) : null;
       const lesCommandes = auLit ? [...entrees, auLit] : entrees;
       const kind: FixtureKind = lesCommandes.length > 1 ? 'va' : 'inter';
-      for (const c of lesCommandes) {
+      for (const c of aCompleter ? lesCommandes.slice(1) : lesCommandes) {
         fixtures.push({ id: input.id(kind), kind, wallId: c.wallId, along: c.along, height: c.height, side: c.side });
       }
-      if (auLit) pose.push('va-et-vient à l’entrée et au lit');
+      if (aCompleter && lesCommandes.length === 1) {
+        // Elle suffit : rien à ajouter, rien à dire.
+      } else if (auLit) pose.push('va-et-vient à l’entrée et au lit');
       else if (entrees.length > 1) pose.push((entrees.acces ?? 2) > 2 ? 'va-et-vient à l’entrée et à l’accès le plus éloigné' : 'va-et-vient aux deux accès');
       else if (entrees.length === 1) pose.push(entrees.acces === 0 ? '1 interrupteur' : 'interrupteur à l’entrée');
       else pose.push('interrupteur à poser à l’extérieur de la pièce : aucune place permise dedans');
@@ -974,7 +993,13 @@ export function poserAuxNormes(input: {
         const attendent = input.ceiling.filter(
           (c) => c.roomId === room.id && CEILINGS[c.kind].commandable && (c.commands ?? []).length === 0,
         );
-        liens.push(...attendent.flatMap((c) => neuves.map((f) => ({ ceilingId: c.id, commandeId: f.id }))));
+        liens.push(...attendent.flatMap((c) => [...(aCompleter ? [aCompleter] : []), ...neuves].map((f) => ({ ceilingId: c.id, commandeId: f.id }))));
+        if (aCompleter) {
+          // Un va-et-vient et un simple ne marchent pas ensemble ; et les deux allument les mêmes lampes.
+          enVaEtVient.push(aCompleter.id);
+          const siennes = [...input.ceiling, ...input.fixtures].filter((x) => x.commands?.includes(aCompleter.id));
+          liens.push(...siennes.flatMap((x) => neuves.map((f) => ({ ceilingId: x.id, commandeId: f.id }))));
+        }
         const n = attendent.length;
         if (n > 0) pose.push(`${n} point${n > 1 ? 's' : ''} lumineux relié${n > 1 ? 's' : ''} à l’interrupteur`);
       }
@@ -1002,7 +1027,7 @@ export function poserAuxNormes(input: {
         // La bouche de VMC ou la caméra tient parfois déjà le centre.
         at: centre,
         // Les deux va-et-vient qu'on vient de poser l'allument tous les deux.
-        ...(commandesIci.length === 1 || commandes === 0 ? { commands: commandesIci.map((f) => f.id) } : {}),
+        ...(commandesIci.length === 1 || commandes === 0 || aCompleter ? { commands: commandesIci.map((f) => f.id) } : {}),
       });
       pose.push('1 point lumineux');
     }
@@ -1015,6 +1040,7 @@ export function poserAuxNormes(input: {
     fixtures,
     ceiling,
     liens,
+    enVaEtVient,
     rapport,
     pour,
     conforme: fixtures.length === 0 && ceiling.length === 0 && liens.length === 0,

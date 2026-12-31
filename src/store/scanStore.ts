@@ -4813,6 +4813,8 @@ export interface ScanState {
     ceiling: CeilingFixture[],
     /** Points déjà posés à relier à une commande : voir `LienAuto`. */
     liens?: { ceilingId: string; commandeId: string }[],
+    /** Interrupteurs déjà posés qui deviennent des va-et-vient. */
+    enVaEtVient?: string[],
   ) => void;
   /**
    * POSE UNE PROPOSITION D'ÉCLAIRAGE : l'ancien éclairage de la pièce part, le
@@ -14269,17 +14271,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * Un seul pas d'historique : c'est UN geste pour l'électricien, même s'il
      * ajoute quinze appareils. Devoir annuler quinze fois serait une punition.
      */
-    poserDAuto: (fixtures, ceiling, liens = []) => {
+    poserDAuto: (fixtures, ceiling, liens = [], enVaEtVient = []) => {
       if (fixtures.length === 0 && ceiling.length === 0 && liens.length === 0) return;
       pushHistory('normesAuto');
       const st = get();
       // Les points déjà posés qu'on relie, dans le même « Annuler » (peaufinage ÉLECTRICITÉ).
-      const relier = (c: CeilingFixture) => {
+      const relier = <T extends CeilingFixture | Fixture>(c: T): T => {
         const l = liens.filter((x) => x.ceilingId === c.id).map((x) => x.commandeId);
         return l.length > 0 ? { ...c, commands: [...new Set([...(c.commands ?? []), ...l])] } : c;
       };
       set({
-        fixtures: [...st.fixtures, ...fixtures],
+        fixtures: [...st.fixtures.map((f) => (enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...fixtures].map(relier),
         ceiling: [...st.ceiling, ...ceiling].map(relier),
         dirty: true,
       });
