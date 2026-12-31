@@ -1762,11 +1762,26 @@ function drawSheetChrome(
   } else {
     const sansQueue = info.sheetTitle.replace(/,[^,—·]*$/, '');
     const candidats = [info.sheetTitle, sansQueue];
+    /*
+      À SEPT POINTS, ENTRE LES DEUX ÉTIQUETTES — revue des exports : à 7,5, la
+      seconde ligne touchait « FEUILLE » sur chaque feuille d'une maison à
+      étage. Et on passe à la ligne là où le titre respire : « Chambre / 5 »
+      séparait la pièce de son numéro.
+    */
+    const T = 7;
+    const auSens = (t: string): string[] | null => {
+      for (const m of [...t.matchAll(/ [—/·] /g)].reverse()) {
+        const deux = [t.slice(0, m.index! + 2), t.slice(m.index! + 3)];
+        if (deux.every((l) => largeurDuTexte(l, T) <= titreLarge)) return deux;
+      }
+      return null;
+    };
     const lignes =
-      candidats.map((t) => wrapText(t, 7.5, titreLarge)).find((l) => l.length <= 2) ?? wrapText(sansQueue, 7.5, titreLarge);
-    d.text(fitText(lignes[0], 7.5, titreLarge), cols[2] + 12, ty + 41, 7.5, INK, { align: 'left' });
+      candidats.map((t) => auSens(t) ?? wrapText(t, T, titreLarge)).find((l) => l.length <= 2) ??
+      wrapText(sansQueue, T, titreLarge);
+    d.text(fitText(lignes[0], T, titreLarge), cols[2] + 12, ty + 42, T, INK, { align: 'left' });
     if (lignes.length > 1) {
-      d.text(fitText(lignes.slice(1).join(' '), 7.5, titreLarge), cols[2] + 12, ty + 32, 7.5, INK, { align: 'left' });
+      d.text(fitText(lignes.slice(1).join(' '), T, titreLarge), cols[2] + 12, ty + 34, T, INK, { align: 'left' });
     }
   }
   etiquette('FEUILLE', cols[2] + 12, ty + 24);
