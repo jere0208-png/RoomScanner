@@ -876,6 +876,12 @@ export function ResultScreen() {
     un réglage qu'on garde et qu'on oublie.
   */
   const [showFixtures, setShowFixtures] = useState(true);
+  /*
+    CE QUI VIENT D'ÊTRE POSÉ, ET POURQUOI, SE LIT SUR LE PLAN : un mot à côté de
+    chaque plaque, jusqu'à ce qu'on touche un appareil. « Annuler » retire les
+    appareils : leurs mots, rangés par appareil, s'en vont avec eux.
+  */
+  const [venuesDePoser, setVenuesDePoser] = useState<{ mots: Map<string, string>; rapport: string[] } | null>(null);
   /** Photo de repérage ouverte en grand. */
   const [photoVue, setPhotoVue] = useState<string | null>(null);
   /**
@@ -5239,13 +5245,6 @@ export function ResultScreen() {
    * et l'on rend compte. Un outil qui modifie un dossier sans dire quoi ne
    * s'utilise pas deux fois.
    */
-  /*
-    CE QUI VIENT D'ÊTRE POSÉ, ET POURQUOI, SE LIT SUR LE PLAN : un mot à côté de
-    chaque plaque, jusqu'à ce qu'on touche un appareil ou qu'on change la pose.
-  */
-  const [venuesDePoser, setVenuesDePoser] = useState<{ posees: Fixture[]; mots: Map<string, string>; rapport: string[] } | null>(null);
-  const motsDeLaPose = venuesDePoser && venuesDePoser.posees === toutLAppareillage ? venuesDePoser.mots : undefined;
-
   /**
    * LA FIN DU SCAN EN MODE ÉLECTRICITÉ, SANS RIEN DEMANDER — demande du
    * patron : « les questions restent des éléments intempestifs et néfastes
@@ -5332,7 +5331,7 @@ export function ResultScreen() {
             'd’éclairage et son point lumineux.' + (aPrevoir ? '' : ' Rien à ajouter.'),
           ...alimentationsAPrevoir(fixtures, ceiling).map((l) => `${l}.`),
           // Un second appui sur « Normes auto » : le détail de ce qu'il vient de poser.
-          ...(motsDeLaPose ? ['', ...venuesDePoser!.rapport] : []),
+          ...(venuesDePoser ? ['', ...venuesDePoser.rapport] : []),
         ].join(SAUT),
       );
       return;
@@ -5346,7 +5345,7 @@ export function ResultScreen() {
         const mot = motDeLUsage(f) ?? (f.kind === 'tableau' ? 'Tableau' : undefined);
         if (mot) mots.set(f.id, mot);
       }
-      setVenuesDePoser({ posees: useScanStore.getState().fixtures, mots, rapport: [...pose.rapport, ...direLaSuite(suite, rooms)] });
+      setVenuesDePoser({ mots, rapport: [...pose.rapport, ...direLaSuite(suite, rooms)] });
     };
     const total = lesFixtures.length + leCeiling.length;
     /*
@@ -6211,7 +6210,7 @@ export function ResultScreen() {
             cableRoutes={showRoutes ? cheminements?.traces : undefined}
             showFixtures={showFixtures}
             circuitMarks={showRoutes ? marks : undefined}
-            pourquoi={motsDeLaPose}
+            pourquoi={venuesDePoser?.mots}
             // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
             filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}

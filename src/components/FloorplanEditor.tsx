@@ -128,6 +128,7 @@ import { RECUL_DES_POIGNEES, placesDesDegagements, plaqueDuDegagement } from '..
 import { POIDS_ECART, TAILLE_ECART, etiquettesDesEcarts, type EtiquetteEcart } from '../ui/etiquettesPlafond';
 import type { Boite } from '../ui/ecarter';
 import { pointInPolygon as insidePoly } from '../geometry/appearance';
+import { CORPS_DU_MOT, rangerLesMots } from '../geometry/motsDeLaPose';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
 import { C_LED, CEILINGS, type CeilingFixture } from '../geometry/ceiling';
 import { CloseCross } from './CloseCross';
@@ -5755,7 +5756,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         <FixtureLayer
           fixtures={showFixtures ? fixtures : VIDE}
           circuitMarks={circuitMarks}
-          pourquoi={pourquoi}
           walls={walls}
           quads={quads}
           mapping={mTraits}
@@ -5775,7 +5775,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     showFixtures, openings, partOf, mTraits, c, cableRoutes, circuitMarks, ecartsGardes,
     ceiling, showCeiling, selectedCeilingId, selectedCeilingRow, showMeasures, onSelectCeiling,
     choisirAuPlafond, fixtures, walls, quads, frame, encre, rotTraits, elecLod, onSelectFixture,
-    choisirLAppareil, dehorsDesMurs, pourquoi,
+    choisirLAppareil, dehorsDesMurs,
   ]);
 
   /** Le trait de rappel d'un cartouche sorti de sa pièce trop petite : du bord de sa boîte à un point dans la pièce. */
@@ -5960,6 +5960,49 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     selectedCeilingId, parts, cartouches, roomById, echelleImage, selectedRoomId, editable, mMots,
     c, fillOf, pieceReglee, nomsDessines,
   ]);
+
+  /** À quoi sert chaque plaque que « Normes auto » vient de poser (voir `rangerLesMots`). */
+  const motsDeLaPose = useMemo(() => {
+    if (!pourquoi?.size || !showFixtures || !mMots || !mTraits) return [];
+    const feuille = (p: Pt) => mMots.toPx(p);
+    const unites = unitesDesAppareils(fixtures, walls, quads).map((u) => ({ u, p: feuille(mTraits.toMeters(poseDeLUnite(u, mTraits, walls, dehorsDesMurs, elecLod).p)) }));
+    const rayon = (rayonDAppareil(mTraits.scale) * encreTraits) / view.zoom;
+    const o = feuille({ x: 0, z: 0 });
+    const mots = unites.flatMap(({ u, p }) => {
+      const mot = u.membres.map((f) => pourquoi.get(f.id)).find((m) => m);
+      if (!mot) return [];
+      const v = feuille({ x: u.face.nx, z: u.face.nz });
+      const l = Math.hypot(v.x - o.x, v.y - o.y) || 1;
+      return [{ id: u.f.id, mot, p, n: { x: (v.x - o.x) / l, y: (v.y - o.y) / l } }];
+    });
+    const contours = parts.map((x) => (x.surface?.pts ?? []).map((q) => { const d = feuille(q); return { x: d.x, z: d.y }; }));
+    return rangerLesMots(mots, {
+      rayon,
+      k: encreTextes / view.zoom,
+      obstacles: [
+        ...unites.map(({ p }) => ({ x: p.x - rayon, y: p.y - rayon, w: 2 * rayon, h: 2 * rayon })),
+        ...[...cartouches.values()].map((car) => {
+          const k = encreDuNom(view.zoom, car.echelle) / view.zoom;
+          const q = milieuDuNom(car, mMots, k);
+          return { x: q.x - (car.wpx * k) / 2, y: q.y - (car.hpx * k) / 2, w: car.wpx * k, h: car.hpx * k };
+        }),
+      ],
+      dedans: (coins, m) => {
+        const contour = contours.find((q) => q.length > 2 && insidePoly({ x: m.p.x + m.n.x * rayon, z: m.p.y + m.n.y * rayon }, q));
+        return !!contour && coins.every((q) => insidePoly({ x: q.x, z: q.y }, contour));
+      },
+    });
+  }, [pourquoi, showFixtures, mMots, mTraits, fixtures, walls, quads, dehorsDesMurs, elecLod, parts, cartouches, encreTraits, encreTextes, view.zoom]);
+  const coucheDuPourquoi = motsDeLaPose.map(({ id, mot, p, ecart, w, h }) => (
+    <EtiquetteDuPlan key={`pourquoi-${id}`} ancre={p} droit mots={mot} boite={{ x: p.x + ecart.x - w / 2 - 2, y: p.y + ecart.y - h / 2 - 2, w: w + 4, h: h + 4 }}>
+      {/* Le liseré du papier, comme les noms de pièces : le mot se détache sans cacher le plan. */}
+      {[3, 0].map((lisere) => (
+        <SvgText key={lisere} testID={lisere ? undefined : 'pourquoi'} x={p.x + ecart.x} y={p.y + ecart.y + CORPS_DU_MOT * 0.35} fontSize={CORPS_DU_MOT} fontWeight="700" textAnchor="middle" fill={lisere ? c.surface : encre ?? c.blue} stroke={lisere ? c.surface : 'none'} strokeWidth={lisere} strokeLinejoin="round">
+          {mot}
+        </SvgText>
+      ))}
+    </EtiquetteDuPlan>
+  ));
 
   const coucheDesNotes = useMemo(() => {
     if (!mMots) return null;
@@ -7072,6 +7115,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 {coucheDesReperes}
                 {coucheDesPhotos}
                 {coucheDesCartouches}
+                {coucheDuPourquoi}
                 {coucheDesNotes}
               </TourLuContext.Provider>
               </CadreDesMotsContext.Provider>
