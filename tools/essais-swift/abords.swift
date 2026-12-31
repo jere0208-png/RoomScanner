@@ -315,6 +315,9 @@ func lAllure() {
   verifier("et chaque arrêt d'une demi-seconde laisse la sienne", vus == arrets, part(vus, arrets))
 }
 
+/// La hauteur que la carte donne à un endroit (cm) ; 0 : rien.
+private func hauteurLue(_ carte: [String: Any]?, _ q: SIMD3<Float>) -> Int { plafond(carte, q) }
+
 /**
  LE COFFRE D'UN ANGLE À L'AUTRE — un plafond à 2,60 m, un coffre de 30 cm sur 35
  sur tout le mur, et RoomPlan qui arrête ce mur dessous, à 2,25. Ce qui repart
@@ -381,4 +384,24 @@ func leDessusDUnMur() {
     direct.count == 1 && direct[0]["id"] as? String == "coffre" && direct[0]["points"] as? String == rendu?["points"] as? String
       && abs((direct[0]["sommet"] as? Double ?? 0) - Double(bas)) < 0.001 && place.count == 4 && nets.count == 5 && nets[2] > 0 && nets.allSatisfy { $0 <= 14 },
     "\(nets) regards, \((direct1 * 10).rounded() / 10) ms")
+
+  /*
+    LA CARTE DU PLAFOND, SANS MAILLAGE : le plafond au milieu, le dessous du coffre
+    contre le mur, et rien sous un meuble déclaré à cet endroit.
+  */
+  func mur(_ id: String, _ z: Float) -> Reperes.Surface {
+    Reperes.Surface(id: id, boite: B(transform: repere(0, SIMD3(0, haut / 2, z)), dimensions: SIMD3(4, haut, 0)))
+  }
+  let deux = [mur("fond", 0), mur("face", 2.6)]
+  let t1 = Date()
+  let carte = a.carteDuPlafond(murs: deux, meubles: [])
+  let msCarte = Date().timeIntervalSince(t1) * 1000
+  let armoire = B(transform: repere(0, SIMD3(0, 1.2, 0.2)), dimensions: SIMD3(4, 2.4, 0.5))
+  let sansArmoire = a.carteDuPlafond(murs: deux, meubles: [armoire])
+  let (milieu, contre, dessous2) = (hauteurLue(carte, SIMD3(0.1, 0, 1.1)), hauteurLue(carte, SIMD3(0.1, 0, 0.1)), hauteurLue(sansArmoire, SIMD3(0.1, 0, 0.1)))
+  let bord = Int((bas * 100 + (haut - bas) * 100 * max(0, 1 - avance / 0.25)).rounded())
+  verifier("la carte du plafond se fait avec la profondeur", pres(milieu, Int((haut * 100).rounded())) && pres(contre, bord, 6),
+    "\(milieu) cm au milieu, \(contre) contre le mur (attendu \(bord)), \((msCarte * 10).rounded() / 10) ms")
+  verifier("ce qui est sous un meuble déclaré n'est pas un plafond", dessous2 == 0 || dessous2 > 250, "\(dessous2) cm")
+  verifier("sans mur, sans mémoire : aucune carte", a.carteDuPlafond(murs: [], meubles: []) == nil && MemoireDeProfondeur().carteDuPlafond(murs: deux, meubles: []) == nil)
 }

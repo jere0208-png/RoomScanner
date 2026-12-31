@@ -1384,6 +1384,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         maillage.removeValue(forKey: "volume")
         if let v = livraison.volume { maillage["volume"] = v }
         sortie["maillage"] = maillage
+      } else if let v = livraison.volume {
+        // La carte tirée de la profondeur, quand ARKit n'a rendu aucun maillage.
+        sortie["volume"] = v
       }
       /*
         LE COFFRE DE VOLET ROULANT, que RoomPlan lisse dans le plan du mur :

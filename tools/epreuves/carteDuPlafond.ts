@@ -44,12 +44,16 @@ export function carteDuPlafondVu(
   for (const { p } of ici) { const k = rang(p); if (k >= 0 && p[1] > hauts[k] - 0.05) { sommes[k] += p[1]; comptes[k]++; } }
   const h = new Array<number>(cols * rows).fill(0);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    let [s, n] = [0, 0];
+    let ys: number[] = [];
     for (let j = 0; j < PAR_CARREAU; j++) for (let i = 0; i < PAR_CARREAU; i++) {
       const k = (r * PAR_CARREAU + j) * fin + c * PAR_CARREAU + i;
-      if (comptes[k] >= 2) { s += sommes[k] / comptes[k]; n++; }
+      if (comptes[k] >= 2) ys.push(sommes[k] / comptes[k] - sol);
     }
-    if (n >= 4) h[r * cols + c] = Math.round((s / n - sol) * 100);
+    // Une marche dans le carreau, et le bas trop bas pour un plafond : le bord d'un meuble haut. Il n'en reste que le dessus.
+    ys.sort((a, b) => a - b);
+    const marche = ys.findIndex((y, i) => i > 0 && y - ys[i - 1] > 0.15 && ys[i - 1] < 1.9);
+    if (marche > 0) ys = ys.slice(marche);
+    if (ys.length >= 4) h[r * cols + c] = Math.round((ys.reduce((s, y) => s + y, 0) / ys.length) * 100);
   }
   // Sous 1,90 m, ce n'est un plafond que si l'on y descend de proche en proche : un rampant, pas une étagère.
   const pris = h.map((v) => v >= 190);
@@ -65,5 +69,27 @@ export function carteDuPlafondVu(
     }
   }
   const plafond = h.map((v, k) => (pris[k] ? v : 0));
-  return plafond.some((v) => v > 0) ? { sol, pas: PAS, minX: mini[0] * PAS, minZ: mini[1] * PAS, cols, rows, plafond } : undefined;
+  // Ce qui pend au milieu, loin des murs et sous un mètre carré : un lustre, une hotte. Pas un plafond.
+  const autour = (k: number, n: number) => {
+    const [c, r] = [k % cols, Math.floor(k / cols)];
+    const out: number[] = [];
+    for (let y = Math.max(0, r - n); y <= Math.min(rows - 1, r + n); y++) for (let x = Math.max(0, c - n); x <= Math.min(cols - 1, c + n); x++) out.push(y * cols + x);
+    return out;
+  };
+  const contreUnMur = (k: number) => {
+    const [x, z] = [(mini[0] + (k % cols) + 0.5) * PAS, (mini[1] + Math.floor(k / cols) + 0.5) * PAS];
+    return murs.some((m) => {
+      const [dx, dz] = [x - m.c[0], z - m.c[1]];
+      return Math.abs(dx * m.u[0] + dz * m.u[1]) < m.large / 2 + 0.2 && Math.abs(dz * m.u[0] - dx * m.u[1]) < 0.35;
+    });
+  };
+  const basIci = plafond.map((v, k) => v > 0 && autour(k, 4).some((q) => plafond[q] > v + 15));
+  for (let k0 = 0; k0 < basIci.length; k0++) {
+    if (!basIci[k0]) continue;
+    const ile = [k0];
+    basIci[k0] = false;
+    for (let i = 0; i < ile.length; i++) for (const q of autour(ile[i], 1)) if (basIci[q]) { basIci[q] = false; ile.push(q); }
+    if (ile.length <= 16 && !ile.some(contreUnMur)) for (const k of ile) plafond[k] = 0;
+  }
+  return plafond.some((v) => v > 0) ? { sol, pas: PAS, minX: mini[0] * PAS, minZ: mini[1] * PAS, cols, rows, plafond, profondeur: true } : undefined;
 }

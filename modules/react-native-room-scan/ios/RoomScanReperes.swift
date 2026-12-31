@@ -56,7 +56,7 @@ enum Reperes {
     var devants: [String: [String: Any]] = [:]
     /// Le dessus des murs arrêtés trop bas, par identifiant de mur.
     var dessusDesMurs: [String: [String: Any]] = [:]
-    /// La carte du plafond, dans le repère de la session (voir `RoomScanMaillage.volume`).
+    /// La carte du plafond, dans le repère de la session (voir `RoomScanMaillage.volume`, et `carteDuPlafond` sans maillage).
     var volume: [String: Any]?
   }
 
@@ -330,7 +330,8 @@ enum Reperes {
       guard lecture.dessusDesMurs.count < MemoireDeProfondeur.MURS_RELUS else { break }
       if let d = memoire.auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) { lecture.dessusDesMurs[m.id] = d }
     }
-    lecture.volume = bons.isEmpty ? nil : volume
+    // Sans maillage, la carte se fait avec la profondeur de cette session.
+    lecture.volume = bons.isEmpty ? nil : volume ?? memoire.carteDuPlafond(murs: murs, meubles: meubles)
     return (lecture, bons, siens.count - bons.count, Int(((parts.min() ?? 0) * 100).rounded()))
   }
 
@@ -464,6 +465,7 @@ enum Reperes {
                           bas: e.bas, haut: e.haut))
     }
     guard let une = cartes.first else { return nil }
+    let parLaProfondeur = passages.contains { lectures[$0.repere]?.volume?["profondeur"] as? Bool == true }
     var bas = SIMD2<Float>(repeating: .greatestFiniteMagnitude)
     var haut = -bas
     for k in cartes {
@@ -502,7 +504,7 @@ enum Reperes {
     }
     return [
       "sol": une.sol + une.pose.t.y, "pas": pas, "minX": bas.x, "minZ": bas.y,
-      "cols": cols, "rows": rows, "plafond": h,
+      "cols": cols, "rows": rows, "plafond": h, "profondeur": parLaProfondeur,
     ]
   }
 

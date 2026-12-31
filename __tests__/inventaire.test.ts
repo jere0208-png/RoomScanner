@@ -72,8 +72,8 @@ if (process.env.INVENTAIRE) {
   }, 3_600_000);
 }
 
-/** Ce qu'un lecteur rend désormais. Vide au 31/12/2026. */
-const ACQUIS: FamilleDuLogement[] = [];
+/** Ce qu'un lecteur rend désormais. Le coffre du haut des murs, et la carte du plafond. */
+const ACQUIS: FamilleDuLogement[] = ['retombee', 'rampant'];
 describe('ce qu’un logement contient, au plan', () => {
   for (const f of FAMILLES) it(`${f} : ${ACQUIS.includes(f) ? 'rendu' : 'manqué'}`, () => {
     expect(mesurer(f, 'survol', 1, 5000).tenus).toBe(ACQUIS.includes(f) ? 1 : 0);

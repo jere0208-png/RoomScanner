@@ -292,6 +292,122 @@ extension MemoireDeProfondeur {
     return out
   }
 
+  /**
+   LA CARTE DU PLAFOND, SANS MAILLAGE. ARKit n'en a rendu aucun dans les relevés
+   reçus ; la mémoire, elle, garde tout ce qui regarde vers le bas. Une colonne de
+   cinq centimètres garde ce qu'elle a de plus haut (le plafond, pas la table
+   dessous), un carreau est la moyenne des siennes. Sous 1,90 m, ce n'est un plafond
+   que si l'on y descend de proche en proche : un rampant, pas une étagère. Ce qui
+   est sous un meuble déclaré ne compte pas. Même forme que `RoomScanMaillage.volume`.
+   */
+  func carteDuPlafond(murs: [Reperes.Surface], meubles: [LectureDuRelief.Boite]) -> [String: Any]? {
+    guard !murs.isEmpty else { return nil }
+    let pas = RoomScanMaillage.pasDuPlafond
+    let par = 5
+    let bas = murs.map { $0.centre.y - $0.hauteur / 2 }.sorted()
+    let sol = bas[bas.count / 2]
+    var mini = SIMD2<Float>(repeating: .greatestFiniteMagnitude)
+    var maxi = -mini
+    for m in murs {
+      guard let a = m.axe else { continue }
+      for s in [m.largeur / 2, -m.largeur / 2] {
+        let b = SIMD2<Float>(m.centre.x + a.x * s, m.centre.z + a.y * s)
+        mini = SIMD2<Float>(min(mini.x, b.x), min(mini.y, b.y))
+        maxi = SIMD2<Float>(max(maxi.x, b.x), max(maxi.y, b.y))
+      }
+    }
+    guard sol.isFinite, maxi.x - mini.x >= 0, maxi.x - mini.x < 200, maxi.y - mini.y >= 0, maxi.y - mini.y < 200 else { return nil }
+    let (x0, z0) = (((mini.x - 0.1) / pas).rounded(.down), ((mini.y - 0.1) / pas).rounded(.down))
+    let cols = Int(((maxi.x + 0.1) / pas).rounded(.down) - x0) + 1
+    let rows = Int(((maxi.y + 0.1) / pas).rounded(.down) - z0) + 1
+    guard cols > 0, rows > 0, cols * rows <= 60_000 else { return nil }
+    let fin = cols * par
+    let col = pas / Float(par)
+    func rang(_ p: SIMD3<Float>) -> Int? {
+      let i = Int((p.x / col).rounded(.down) - x0 * Float(par))
+      let j = Int((p.z / col).rounded(.down) - z0 * Float(par))
+      return i >= 0 && j >= 0 && i < fin && j < rows * par ? j * fin + i : nil
+    }
+    let declares = meubles.compactMap { b in Cadre(b).map { (cadre: $0, fond: b.dimensions.z / 2) } }
+    var ici: [(rang: Int32, y: Float)] = []
+    parcourir({ $0.y > sol + 0.5 && $0.y < sol + 6 && $0.x > mini.x - 0.3 && $0.x < maxi.x + 0.3 && $0.z > mini.y - 0.3 && $0.z < maxi.y + 0.3 }) { x in
+      guard x.azimut == nil, x.p.y >= sol + 0.6, let k = rang(x.p) else { return }
+      for m in declares {
+        let q = m.cadre.place(x.p)
+        if q.y < 0.05, abs(q.x) < m.cadre.demi + 0.05, abs(q.z) < m.fond + 0.05 { return }
+      }
+      ici.append((Int32(k), x.p.y))
+    }
+    var hauts = [Float](repeating: -.greatestFiniteMagnitude, count: fin * rows * par)
+    var sommes = [SIMD2<Float>](repeating: SIMD2<Float>(0, 0), count: hauts.count)
+    for x in ici { hauts[Int(x.rang)] = max(hauts[Int(x.rang)], x.y) }
+    for x in ici where x.y > hauts[Int(x.rang)] - 0.05 { sommes[Int(x.rang)] += SIMD2<Float>(x.y - sol, 1) }
+    var h = [Int](repeating: 0, count: cols * rows)
+    for r in 0..<rows {
+      for c in 0..<cols {
+        var ys: [Float] = []
+        for j in 0..<par {
+          for i in 0..<par {
+            let s = sommes[(r * par + j) * fin + c * par + i]
+            if s.y >= 2 { ys.append(s.x / s.y) }
+          }
+        }
+        // Une marche dans le carreau, et le bas trop bas pour un plafond : le bord d'un meuble haut. Il n'en reste que le dessus.
+        ys.sort()
+        if let k = ys.indices.dropFirst().first(where: { ys[$0] - ys[$0 - 1] > 0.15 && ys[$0 - 1] < 1.9 }) { ys.removeFirst(k) }
+        if ys.count >= 4 { h[r * cols + c] = Int((ys.reduce(0, +) / Float(ys.count) * 100).rounded()) }
+      }
+    }
+    var pris = h.map { $0 >= 190 }
+    var file = pris.indices.filter { pris[$0] }
+    while let k = file.popLast() {
+      let (c, r) = (k % cols, k / cols)
+      for (x, y) in [(c - 1, r), (c + 1, r), (c, r - 1), (c, r + 1)] where x >= 0 && y >= 0 && x < cols && y < rows {
+        let q = y * cols + x
+        guard !pris[q], h[q] >= 60, abs(h[q] - h[k]) <= 30 else { continue }
+        pris[q] = true
+        file.append(q)
+      }
+    }
+    guard pris.contains(true) else { return nil }
+    for k in h.indices where !pris[k] { h[k] = 0 }
+    // Ce qui pend au milieu, loin des murs et sous un mètre carré : un lustre, une hotte. Pas un plafond.
+    func autour(_ k: Int, _ n: Int) -> [Int] {
+      let (c, r) = (k % cols, k / cols)
+      var out: [Int] = []
+      for y in max(0, r - n)...min(rows - 1, r + n) {
+        for x in max(0, c - n)...min(cols - 1, c + n) { out.append(y * cols + x) }
+      }
+      return out
+    }
+    func contreUnMur(_ k: Int) -> Bool {
+      let (x, z) = ((x0 + Float(k % cols) + 0.5) * pas, (z0 + Float(k / cols) + 0.5) * pas)
+      return murs.contains { m in
+        guard let u = m.axe else { return false }
+        let (dx, dz) = (x - m.centre.x, z - m.centre.z)
+        return abs(dx * u.x + dz * u.y) < m.largeur / 2 + 0.2 && abs(dz * u.x - dx * u.y) < 0.35
+      }
+    }
+    var basIci = h.indices.map { k in h[k] > 0 && autour(k, 4).contains { h[$0] > h[k] + 15 } }
+    for k0 in h.indices where basIci[k0] {
+      var ile = [k0]
+      basIci[k0] = false
+      var i = 0
+      while i < ile.count {
+        for q in autour(ile[i], 1) where basIci[q] {
+          basIci[q] = false
+          ile.append(q)
+        }
+        i += 1
+      }
+      if ile.count <= 16, !ile.contains(where: contreUnMur) { for k in ile { h[k] = 0 } }
+    }
+    return [
+      "sol": sol, "pas": pas, "minX": x0 * pas, "minZ": z0 * pas, "cols": cols, "rows": rows,
+      "plafond": h, "profondeur": true,
+    ]
+  }
+
   /// Un point sur tant, quand il y en a trop : les proportions restent.
   private static func enMillimetres(_ p: [SIMD3<Float>], au plus: Int) -> [Int] {
     var out: [Int] = []

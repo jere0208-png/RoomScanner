@@ -266,14 +266,16 @@ export function autourDuMur(
  * meuble n'est pas un coffre. À défaut : aucune baie dessous, et les cotes d'un
  * meuble ou une cuisine sous lui.
  */
-export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre' | 'plafond'>, autour: AutourDuMur): boolean {
+export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre' | 'plafond'>, autour: AutourDuMur, longueur?: number): boolean {
   if (!c || plafond === undefined) return false;
   const commun = ([g, d]: [number, number]) => Math.max(0, Math.min(d, c.a) - Math.max(g, c.de));
   const dedans = autour.objets.filter((o) => o.v[1] > (c.bas + plafond) / 2);
   if (dedans.reduce((s, o) => s + commun(o.u), 0) > (c.a - c.de) * 0.35) return true;
   if (autour.baies.some((b) => commun(b) > Math.min(0.4, (b[1] - b[0]) * 0.6))) return false;
   const cuisine = autour.objets.some((o) => o.cuisine && commun(o.u) > 0.3);
-  return commeUnMeuble(c.avance, plafond - c.bas) || (cuisine && c.avance > 0.24);
+  // Un meuble haut de cuisine fait 33 à 42 cm de fond. Plus profond, d'un angle à l'autre et sans cuisine dessous : du placo.
+  const profond = c.avance > 0.45 && c.de === 0 && c.a === longueur;
+  return (commeUnMeuble(c.avance, plafond - c.bas) && !profond) || (cuisine && c.avance > 0.24);
 }
 
 const sansFace = ({ face: _, ...l }: Lu) => l;
@@ -285,7 +287,7 @@ export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
     const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur));
     const mur = lu.coffre && r.surfaces?.find((s) => s.id === d.id);
-    if (mur?.transform && estUnMeubleHaut(lu, autourDuMur(d, mur.transform[13] + mur.height / 2, r))) {
+    if (mur?.transform && estUnMeubleHaut(lu, autourDuMur(d, mur.transform[13] + mur.height / 2, r), d.longueur)) {
       lu.etat = 'plafond';
       lu.raison = 'meuble';
       delete lu.coffre;
@@ -321,6 +323,16 @@ function placeSur(w: WallSeg, h: HautDeMur, brut: (p: Pt) => Pt, loin: number): 
   // La normale vers la pièce, dite du côté de CE mur.
   const cote = (uz * e.z + ux * e.x) * h.cote;
   return { t0: tm - h.longueur / 2, t1: tm + h.longueur / 2, d, meme: cos > 0, sens: cote > 0 ? 1 : -1 };
+}
+
+/** Les murs au haut desquels quelque chose pend, lu de près, et qui n'est pas un coffre sûr : la carte n'y pose rien non plus. */
+export function mursRefuses(hauts: readonly HautDeMur[] | undefined, murs: readonly WallSeg[], brut: (p: Pt) => Pt): Set<string> {
+  const out = new Set<string>();
+  for (const h of hauts ?? []) {
+    if (h.coffre || !h.raison) continue;
+    for (const w of murs) if (w.id === h.mur || placeSur(w, h, brut, 0.25)) out.add(w.id);
+  }
+  return out;
 }
 
 /** Le plafond vu devant ce mur, dans la carte du maillage : sa hauteur s'il est plat, `pente` sinon, `null` si l'on n'en sait rien. */

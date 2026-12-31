@@ -22,6 +22,8 @@ export interface VolumeReleve {
   rows: number;
   /** Centimètres au-dessus du sol ; 0 : pas vu. */
   plafond: number[];
+  /** Tirée de la profondeur : aucune classe d'ARKit ne dit « plafond », un meuble haut peut y passer pour lui. */
+  profondeur?: boolean;
 }
 
 export interface SurfaceTexture {
