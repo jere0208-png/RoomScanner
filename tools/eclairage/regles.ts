@@ -128,6 +128,63 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
   return [...out];
 }
 
+/** LES PLATEAUX d'une pièce : les deux plus grandes tables où l'on mange, et l'îlot. */
+export function lesPlateaux(piece: PieceAEclairer): { m: MeubleDePiece; quoi: 'table' | 'îlot' }[] {
+  if (/^(chambre|sdb|wc|exterieur)$/.test(piece.usage)) return [];
+  const ms = [...(piece.meubles ?? [])].sort((a, b) => b.width * b.depth - a.width * a.depth);
+  const haut = (m: MeubleDePiece) => m.haut >= 0.65 && m.haut <= 1.15 && Math.min(m.width, m.depth) >= 0.6 && Math.max(m.width, m.depth) >= 0.8;
+  const tables = ms.filter((m) => m.category === 'table' && haut(m) && !/basse|bout|console|bureau|coiffeuse/i.test(m.modele ?? '')).slice(0, 2);
+  const ilot = piece.usage === 'cuisine' || piece.cuisineOuverte ? ms.find((m) => /^ilot/i.test(m.modele ?? '')) : undefined;
+  return [...tables.map((m) => ({ m, quoi: 'table' as const })), ...(ilot ? [{ m: ilot, quoi: 'îlot' as const }] : [])];
+}
+/** Une lampe pend-elle au-dessus de ce meuble ? */
+export const pendAuDessus = (m: MeubleDePiece, ps: PointPropose[]) => ps.some((q) => { const v = vuDe(m, q.at); return q.kind === 'dcl' && !q.mur && (q.luminaire.descente ?? 0) > 0 && v.u < m.width / 2 && v.v < m.depth / 2; });
+
+/**
+ * LES FAUTES DU CHOIX ENTIER : ce que la conseillée oublie, ce que les mots
+ * promettent sans le poser. Venues d'un contre-expert : l'auteur du moteur
+ * n'avait pas pensé à les regarder.
+ */
+export function fautesDuChoix(piece: PieceAEclairer, ps: PropositionDEclairage[]): string[] {
+  const out = new Set<string>();
+  const plateaux = lesPlateaux(piece);
+  const servis = (p: PropositionDEclairage) => plateaux.filter((x) => pendAuDessus(x.m, p.points)).length;
+  const tete = ps[0];
+  if (tete && !tete.complete) for (const q of ps) {
+    if (servis(q) > servis(tete) && q.note >= Math.max(...ps.map((x) => x.note)) - 9 && q.points.length <= tete.points.length + 4) out.add(`la conseillée oublie un plateau (${tete.nom} ${tete.note} ; ${q.nom} ${q.note})`);
+  }
+  for (const p of ps) {
+    if (p.complete) continue;
+    const allumes = (quoi: string) => plateaux.filter((x) => x.quoi === quoi && pendAuDessus(x.m, p.points)).length;
+    if (/repas|\btable\b/i.test(p.nom) && !allumes('table')) out.add(`le nom promet une lampe sur la table : ${p.nom}`);
+    if (/deux tables/i.test(p.nom) && allumes('table') < 2) out.add(`le nom promet deux tables : ${p.nom}`);
+    if (/îlot/i.test(p.nom) && !allumes('îlot')) out.add(`le nom promet une lampe sur l’îlot : ${p.nom}`);
+    if (/l’autre table/.test(p.raison) && !/la table/.test(p.raison)) out.add(`« l’autre table » sans la première : ${p.raison}`);
+    // « Un spot tous les 1,64 m » : cela se mesure.
+    const dit = /un spot tous les (\d+(?:,\d+)?) (m|cm)/i.exec(p.raison);
+    if (dit) {
+      const pas = parseFloat(dit[1].replace(',', '.')) / (dit[2] === 'cm' ? 100 : 1);
+      const rangs = new Map<number, Pt[]>();
+      for (const q of p.points) if (q.rang !== undefined) rangs.set(q.rang, [...(rangs.get(q.rang) ?? []), q.at]);
+      if ([...rangs.values()].some((r) => r.slice(1).some((q, i) => Math.abs(d(q, r[i]) - pas) > 0.12))) out.add(`l’écart annoncé est faux : ${p.nom}, ${p.raison}`);
+    }
+    // Des plafonniers de deux tailles dans la même pièce ont l'air d'une erreur.
+    const t = p.points.filter((q) => q.kind === 'dcl' && !q.luminaire.descente && !modeleDe(q.luminaire.modele)?.long).map((q) => q.luminaire.taille ?? 0);
+    if (t.length > 1 && Math.max(...t) > Math.min(...t) * 1.15) out.add(`des plafonniers dépareillés : ${p.nom}`);
+  }
+  return [...out];
+}
+
+/** DEUX POINTS PRESQUE ALIGNÉS, de 3 à 17 cm : l'œil les voit de travers. Se compte, ne se refuse pas encore. */
+export function presqueAlignes(piece: PieceAEclairer, p: PropositionDEclairage): boolean {
+  const [c, s] = [Math.cos(piece.trame), Math.sin(piece.trame)];
+  const pts = p.points.filter((q) => !q.mur && !q.trace).map((q) => ({ x: q.at.x * c + q.at.z * s, z: -q.at.x * s + q.at.z * c, rang: q.rang }));
+  return pts.some((a, i) => pts.some((b, k) => k > i && (a.rang === undefined || a.rang !== b.rang) && ([['x', 'z'], ['z', 'x']] as const).some(([u, w]) => {
+    const [e, o] = [Math.abs(a[u] - b[u]), Math.abs(a[w] - b[w])];
+    return e > 0.03 && e < 0.17 && o > 0.4 && o < 3.2;
+  })));
+}
+
 /** Deux idées qu'on ne distingue pas : autant de lampes, de même sorte, aux mêmes endroits. */
 export function jumelles(a: PropositionDEclairage, b: PropositionDEclairage): boolean {
   const sorte = (q: PointPropose) => `${q.kind}${modeleDe(q.luminaire.modele)?.long ? 'l' : ''}${(q.luminaire.descente ?? 0) > 0 ? 's' : ''}`;
