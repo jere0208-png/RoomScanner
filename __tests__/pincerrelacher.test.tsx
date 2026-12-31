@@ -43,6 +43,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran, encreDe } from '../tools/epreuves/feuille';
+import { compterLaTorsion } from '../tools/epreuves/torsion';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -326,12 +327,17 @@ afterEach(() => {
   arbre = null;
 });
 
-/** La similitude qui mène deux doigts de (a0, b0) à (a1, b1), appliquée à p. */
-function similitude(a0: Pt, b0: Pt, a1: Pt, b1: Pt, p: Pt): Pt {
+const angleDe = (a: Pt, b: Pt) => Math.atan2(b.y - a.y, b.x - a.x);
+
+/**
+ * La similitude qui mène le milieu et l'écart de deux doigts de (a0, b0) à
+ * (a1, b1), appliquée à p. Le plan tourne de `r`, pas de l'angle des doigts : la
+ * rotation attend son seuil (voir `compterLaTorsion`).
+ */
+function similitude(a0: Pt, b0: Pt, a1: Pt, b1: Pt, r: number, p: Pt): Pt {
   const m0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
   const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
   const k = Math.hypot(b1.x - a1.x, b1.y - a1.y) / Math.hypot(b0.x - a0.x, b0.y - a0.y);
-  const r = Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x);
   const dx = (p.x - m0.x) * k;
   const dy = (p.y - m0.y) * k;
   return {
@@ -428,6 +434,7 @@ function monter() {
   let attendu = voir(t).ecran;
   /** Les doigts du dernier mouvement que le plan a traité. */
   let dernier: Map<number, Pt> | null = null;
+  const torsion = compterLaTorsion();
   const journal: string[] = [];
 
   /** Envoie un évènement — dans un `act` à lui, sauf si on groupe. */
@@ -480,7 +487,10 @@ function monter() {
       }, groupe);
       // Un doigt qui se pose pendant le geste : le plan reprend son repère
       // ici même, et le mouvement suivant compte en entier.
-      if (tient) dernier = m.vivants();
+      if (tient) {
+        dernier = m.vivants();
+        torsion.doigts(dernier.size);
+      }
       if (!groupe) verifier(`après poser ${id}`);
     },
     bouger(pas: Record<number, Pt>, groupe = false) {
@@ -495,6 +505,7 @@ function monter() {
             hote().onResponderGrant?.(e);
             // La prise ne bouge rien : le geste part d'ici.
             dernier = m.vivants();
+            torsion.prise(dernier.size);
             return;
           }
         }
@@ -509,9 +520,9 @@ function monter() {
           attendu = attendu.map((p) => ({ x: p.x + d.x, y: p.y + d.y }));
         } else {
           const [i, j] = [...maintenant.keys()];
-          attendu = attendu.map((p) =>
-            similitude(dernier!.get(i)!, dernier!.get(j)!, maintenant.get(i)!, maintenant.get(j)!, p),
-          );
+          const [a0, b0, a1, b1] = [dernier.get(i)!, dernier.get(j)!, maintenant.get(i)!, maintenant.get(j)!];
+          const r = torsion.tourner(angleDe(a0, b0), angleDe(a1, b1));
+          attendu = attendu.map((p) => similitude(a0, b0, a1, b1, r, p));
         }
       }
       if (tient) dernier = maintenant;
@@ -529,7 +540,10 @@ function monter() {
         }
       }, groupe);
       // Un doigt qui se lève, les autres restant : même chose.
-      if (tient) dernier = m.vivants();
+      if (tient) {
+        dernier = m.vivants();
+        torsion.doigts(dernier.size);
+      }
       if (!groupe) verifier(`après lever ${id}`);
     },
     interrompre(groupe = false) {
@@ -651,7 +665,7 @@ describe('le plan suit les doigts, et se pose d’une traite', () => {
     lacher(b, 1);
   });
 
-  it('pincement qui vrille : la rotation suit les doigts aussi', () => {
+  it('pincement qui vrille : la rotation suit les doigts, son seuil franchi', () => {
     const b = monter();
     b.poser(0, 200, 200);
     b.poser(1, 200, 360);

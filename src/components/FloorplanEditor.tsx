@@ -513,7 +513,7 @@ import {
   type Place,
 } from '../geometry/cotes';
 import { haptic, releaseHaptic } from '../ui/haptic';
-import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
+import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
@@ -1719,6 +1719,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     mx0: 0,
     my0: 0,
     a0: 0,
+    /** La rotation a franchi son seuil (voir `torsionDuPincement`). */
+    libre: false,
   });
   /*
     LE RECALAGE, VU DU GESTE.
@@ -1760,6 +1762,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const snapshot = (e: GestureResponderEvent, g: { dx: number; dy: number }) => {
     const t = doigtsDe(e);
+    // Un troisième doigt posé ou levé ne remet pas en prise un plan qui tourne ;
+    // un pincement qui (re)commence, si.
+    const libre = navBase.current.mode === 'pinch' && t.length >= 2 && navBase.current.libre;
     navBase.current = {
       v: vueVive.current,
       mode: t.length >= 2 ? 'pinch' : 'pan',
@@ -1772,6 +1777,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       mx0: t.length >= 2 ? (t[0].pageX + t[1].pageX) / 2 : 0,
       my0: t.length >= 2 ? (t[0].pageY + t[1].pageY) / 2 : 0,
       a0: t.length >= 2 ? touchAngle(t) : 0,
+      libre,
     };
     /*
       Le recalage aussi repart d'ici : sa course se compte en petits pas
@@ -2006,7 +2012,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         vueVive.current = viewRef.current;
         // Le recalage repart de zero a chaque prise (dans `snapshot`) : le
         // decalage se compte en petits pas, et un geste qui commence
-        // n'herite pas du precedent.
+        // n'herite pas du precedent. La rotation non plus : elle repasse son seuil.
+        navBase.current.libre = false;
         snapshot(e, g);
       },
       /*
@@ -2043,9 +2050,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           );
           const mx = (t[0].pageX + t[1].pageX) / 2;
           const my = (t[0].pageY + t[1].pageY) / 2;
-          let twist = touchAngle(t) - base.a0;
-          if (twist > Math.PI) twist -= 2 * Math.PI;
-          if (twist < -Math.PI) twist += 2 * Math.PI;
+          // Zoomer ne fait pas tourner : la rotation attend un angle franc.
+          const twist = torsionDuPincement(base, touchAngle(t));
           /*
             LE PINCEMENT EST UNE ÉCHELLE, PAS UN RECALCUL.
 
@@ -2167,11 +2173,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /*
     RECADRER — UN APPUI, ET LE PLAN REVIENT DROIT ET ENTIER.
 
-    Le pincement fait aussi tourner librement le plan, et un quart de degré
-    s'introduit vite en zoomant : cotes et cartouches s'écrivent alors de
-    travers. Rien ne ramenait le plan droit et entier à l'écran, il fallait
-    le redresser à deux doigts sans repère. L'écran porte donc une pastille
-    « Recadrer » tant que le cadrage n'est pas celui d'ouverture.
+    Deux doigts qui vrillent franchement tournent aussi le plan (voir
+    `torsionDuPincement`) : cotes et cartouches s'écrivent alors de travers.
+    Rien ne ramenait le plan droit et entier à l'écran, il fallait le redresser à
+    deux doigts sans repère. L'écran porte donc une pastille « Recadrer » tant
+    que le cadrage n'est pas celui d'ouverture.
 
     LE RECADRAGE PREND LE CHEMIN DU LÂCHER (`poserLeGeste`) : la vue visée
     devient `vueVive`, et le lâcher pose couche neuve et cadrage dans le

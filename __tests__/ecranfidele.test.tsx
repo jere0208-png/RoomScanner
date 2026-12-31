@@ -77,6 +77,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran } from '../tools/epreuves/feuille';
+import { compterLaTorsion } from '../tools/epreuves/torsion';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 type Pt = { x: number; y: number };
@@ -490,12 +491,17 @@ function main() {
   };
 }
 
-/** La similitude qui mène deux doigts de (a0, b0) à (a1, b1), appliquée à p. */
-function similitude(a0: Pt, b0: Pt, a1: Pt, b1: Pt, p: Pt): Pt {
+const angleDe = (a: Pt, b: Pt) => Math.atan2(b.y - a.y, b.x - a.x);
+
+/**
+ * La similitude qui mène le milieu et l'écart de deux doigts de (a0, b0) à
+ * (a1, b1), appliquée à p. Le plan tourne de `r`, pas de l'angle des doigts : la
+ * rotation attend son seuil (voir `compterLaTorsion`).
+ */
+function similitude(a0: Pt, b0: Pt, a1: Pt, b1: Pt, r: number, p: Pt): Pt {
   const m0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
   const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
   const k = Math.hypot(b1.x - a1.x, b1.y - a1.y) / Math.hypot(b0.x - a0.x, b0.y - a0.y);
-  const r = Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x);
   const dx = (p.x - m0.x) * k;
   const dy = (p.y - m0.y) * k;
   return {
@@ -562,6 +568,7 @@ function monter() {
   let tient = false;
   let attendu: Pt[] = ecran.voir();
   let dernier: Map<number, Pt> | null = null;
+  const torsion = compterLaTorsion();
   /** Le zoom que les doigts ont donné depuis le montage (pour rester loin des butées). */
   let zoom = 1;
   /** Le prochain mouvement est le premier depuis un lâcher. */
@@ -678,7 +685,10 @@ function monter() {
         () => {
           // Un doigt de plus en plein geste : le repère se reprend ici, et
           // le mouvement suivant compte EN ENTIER.
-          if (tient && dernier) dernier = m.vivants();
+          if (tient && dernier) {
+            dernier = m.vivants();
+            torsion.doigts(dernier.size);
+          }
         },
       );
     },
@@ -704,6 +714,7 @@ function monter() {
           if (prise) {
             // La prise ne bouge rien : le geste part d'ici.
             dernier = maintenant;
+            torsion.prise(maintenant.size);
             auRepos = false;
             return;
           }
@@ -719,7 +730,8 @@ function monter() {
               const a1 = maintenant.get(i)!;
               const b1 = maintenant.get(j)!;
               zoom *= Math.hypot(b1.x - a1.x, b1.y - a1.y) / Math.hypot(b0.x - a0.x, b0.y - a0.y);
-              attendu = attendu.map((p) => similitude(a0, b0, a1, b1, p));
+              const r = torsion.tourner(angleDe(a0, b0), angleDe(a1, b1));
+              attendu = attendu.map((p) => similitude(a0, b0, a1, b1, r, p));
             }
           }
           if (tient) dernier = maintenant;
@@ -749,6 +761,7 @@ function monter() {
           } else if (tient && dernier) {
             // Un doigt de moins : même chose, le mouvement suivant compte.
             dernier = m.vivants();
+            torsion.doigts(dernier.size);
           }
         },
       );
