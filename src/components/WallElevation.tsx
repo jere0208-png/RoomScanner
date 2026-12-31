@@ -994,11 +994,11 @@ export function WallElevation({
     const std = SPECS[selected.kind].std;
     const cible = Math.min(r.max ?? std, Math.max(r.min ?? std, std));
     if (r.min !== undefined && selected.height < r.min - 1e-6) {
-      return { sens: 'trop bas', regle: r.regle, cible };
+      return { sens: 'trop bas', regle: r.regle, cible, limite: `au moins ${cm(r.min)} cm` };
     }
     // Une prise d'appareil (hotte, micro-ondes) se pose où est l'appareil.
     if (r.max !== undefined && selected.height > r.max + 1e-6 && !selected.usage) {
-      return { sens: 'trop haut', regle: r.regle, cible };
+      return { sens: 'trop haut', regle: r.regle, cible, limite: `au plus ${cm(r.max)} cm` };
     }
     return null;
   })();
@@ -2516,9 +2516,11 @@ export function WallElevation({
                   {spec.label}
                 </Text>
                 {/* À la bonne hauteur, « Type · 25 » allumé le dit déjà, juste dessous. */}
+                {/* LA LIMITE, pas la hauteur courante : « la règle dit 135 cm » était faux,
+                    et contredisait « remettre à 98 cm » au-dessus d'un plan de travail. */}
                 {hauteurKO ? (
                   <Text style={[styles.ficheSous, styles.ficheSousKO]} numberOfLines={1}>
-                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · la règle dit ${cm(spec.std)} cm`}
+                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · ${hauteurKO.limite}`}
                   </Text>
                 ) : null}
               </View>
