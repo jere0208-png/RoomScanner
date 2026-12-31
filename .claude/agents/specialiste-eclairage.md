@@ -58,6 +58,12 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - Une lampe par endroit où l'on vit, pas « la table OU l'îlot » : chaque plateau, chaque lit. Et un nom ne promet que ce qui est posé.
 - Rien ne se pose sur la grande image : le nom et le bouton sont au-dessus, la pièce entière dessous. Une lampe cachée est une lampe qu'on ne choisit pas.
 
+## Les mots de la page des idées
+
+Le bouton dit « Mettre dans mon plan », toujours : « Remplacer les lampes » faisait croire à un achat. Ce qui s'en va se
+compte au-dessus. Un nom dit une lampe, puis où elle est ; un lieu seul (« plan de travail », « centre ») n'est pas une
+lampe. `node tools/eclairage/lancer.mjs noms.ts` écrit tous les noms possibles : les relire après chaque ajout.
+
 ## Les lampes se voient pour tout le monde
 
 Hors du mode Électricité, seulement les lampes, partout : `geometry/lampes.ts` fait le tri, aucun écran ne le refait.

@@ -290,26 +290,27 @@ function varier(js: Jugee[], max: number, premiere?: Jugee): Jugee[] {
 const ORDRE: Record<string, number> = { table: 0, ilot: 1, miroir: 2, chevets: 3, plan: 4, atelier: 5, bureau: 6, rangement: 7, lecture: 8, salon: 9, centre: 10, rail: 10, trait: 10, lavage: 11 };
 const rangDe = (c: CoucheDeLumiere) => ORDRE[c.famille] ?? (c.genre === 'S' ? 12 : 13);
 
-/** Son nom court, quand elle n'est pas seule. */
-function court(c: CoucheDeLumiere, n: number, avec: CoucheDeLumiere[]): string {
+/**
+ * Son nom court, quand elle n'est pas seule : TOUJOURS UNE LAMPE, et l'endroit si la lampe seule ne le dit pas. Un lieu
+ * (« plan de travail », « centre ») ne dit rien à qui choisit une lampe : relevé de deux lecteurs neufs sur deux.
+ */
+function court(c: CoucheDeLumiere, n: number): string {
   if (c.genre === 'S') {
-    if (c.famille === 'angles') return n === 4 ? 'quatre angles' : 'un spot par angle';
+    if (c.famille === 'angles') return 'un spot par angle';
     if (c.famille === 'paires') return n / 2 === 1 ? 'une paire de spots' : `${enMots(n / 2)} paires de spots`;
     if (c.famille === 'pourtour') return 'spots tout autour';
     return n === 1 ? 'un spot' : `${enMots(n)} spots`;
   }
-  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : avec.some((x) => /angles|pourtour/.test(x.famille)) ? 'centre' : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
-  if (c.famille === 'salon') return avec.some((x) => x.genre === 'T') ? 'salon' : 'suspension au salon';
+  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
+  if (c.famille === 'salon') return 'suspension au salon';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
   if (c.famille === 'corniche') return 'bande LED';
-  if (c.famille === 'chevets') return c.nom;
-  if (c.famille === 'rangement') return c.nom.startsWith('bib') ? 'bibliothèque' : 'rangements';
-  if (c.famille === 'bureau' && c.points.every((p) => p.kind === 'spot')) return 'bureau';
-  if (c.famille === 'atelier') return c.cle.includes('linge') ? 'coin linge' : 'établi';
-  if (c.cle.startsWith('T:douche')) return 'douche';
-  if (c.famille === 'table' || c.famille === 'ilot' || c.famille === 'bureau') return c.nom.replace(/ lumineuse/, '').replace(/ sur l.*/, '');
-  return c.nom;
+  if (c.famille === 'appliques') return c.nom.replace(/ au mur$/, '');
+  if (c.cle.startsWith('T:douche')) return 'spot de douche';
+  if (c.famille === 'table' || c.famille === 'ilot' || (c.famille === 'bureau' && c.points.some((p) => p.kind !== 'spot'))) return c.nom.replace(/ sur l.*/, '');
+  // Une couche allégée en route dit ce qu'il en reste.
+  return n === 1 ? c.nom.replace(/^spots/, 'spot') : c.nom;
 }
 
 /** Ce que l'œil voit d'abord : c'est cela que dit le nom. */
@@ -321,7 +322,7 @@ function couchesDites(i: Idee): { c: CoucheDeLumiere; mot: string; n: number }[]
   const cs = i.couches.filter((c) => c.genre !== 'X').sort((a, b) => rangDe(a) - rangDe(b));
   return cs.map((c) => {
     const n = c.points.filter((p) => i.points.includes(p)).length;
-    return { c, n, mot: court(c, n, cs) };
+    return { c, n, mot: court(c, n) };
   });
 }
 
@@ -333,27 +334,30 @@ function nommer(i: Idee, pris: Set<string>): string | null {
   const surTable = cs[0].c.famille === 'table' || cs[0].c.famille === 'ilot';
   if (cs.length === 1) essais.push(entier(cs[0]));
   else {
-    if (surTable && cs.some((x) => x.c.famille === 'salon')) essais.push(cs[0].c.famille === 'ilot' ? 'suspensions îlot et salon' : cs[1].c.famille === 'ilot' ? 'suspensions table, îlot et salon' : 'suspensions repas et salon');
-    if (surTable && cs[1].c.famille === 'table') {
-      const reste = cs.slice(2).sort((x, y) => vu(y.c) - vu(x.c))[0];
-      essais.push(...(reste ? [`deux tables et ${reste.mot}`] : []), 'suspensions sur deux tables');
-    }
-    if (surTable && cs[1].c.famille === 'ilot') {
-      const reste = cs.slice(2).sort((x, y) => vu(y.c) - vu(x.c))[0];
-      essais.push(...(reste ? [`table, îlot et ${reste.mot}`] : []), 'suspensions table et îlot');
+    // Deux endroits, un seul mot : « suspensions », ou « lampes » s'il s'y trouve une barre.
+    const pendues = cs.filter((x) => ['table', 'ilot', 'salon'].includes(x.c.famille));
+    const mot = pendues.some((x) => x.c.cle.endsWith('barre')) ? 'lampes' : 'suspensions';
+    const reste = cs.filter((x) => !pendues.includes(x)).sort((x, y) => vu(y.c) - vu(x.c))[0];
+    if (surTable && pendues.length > 1) {
+      const [ilot, table, salon] = ['ilot', 'table', 'salon'].map((q) => pendues.filter((x) => x.c.famille === q).length);
+      if (salon) essais.push(`${mot} ${ilot ? 'à l’îlot' : 'à table'} et au salon`);
+      if (table > 1) essais.push(...(reste ? [`${mot} de table et ${reste.mot}`] : []), `${mot} sur deux tables`);
+      if (ilot && table) essais.push(...(reste ? [`${mot} et ${reste.mot}`] : []), `${mot} sur la table et l’îlot`);
     }
     // Les deux couches qu'on voit le plus ; puis d'autres paires, si ce nom est pris.
     const paires = cs.flatMap((a, k) => cs.slice(k + 1).map((b) => ({ a, b, v: vu(a.c) + vu(b.c) }))).sort((x, y) => y.v - x.v);
-    for (const { a, b } of paires.slice(0, 1)) essais.push(`${a.mot} et ${b.mot}`, ...(surTable ? [`${entier(a)} et ${b.mot}`] : []));
+    for (const { a, b } of paires.slice(0, 1)) essais.push(...(surTable ? [`${entier(a)} et ${b.mot}`] : []), `${a.mot} et ${b.mot}`);
     if (cs.length > 2) essais.push(`${cs[0].mot}, ${cs[1].mot} et ${cs[2].mot}`);
     if (surTable && cs.length === 2) essais.push(entier(cs[0]));
     for (const { a, b } of paires.slice(1)) essais.push(`${a.mot} et ${b.mot}`);
   }
   for (const e of essais) {
     if (/^(.+) et \1$/.test(e)) continue;
-    const nom = Maj(e);
+    // « Spots de cuisine et quatre spots » se lit deux fois la même chose : « et quatre autres ».
+    if (/^suspension et suspension/.test(e)) continue;
+    const nom = Maj(e.replace(/(suspensions?\b.*) et suspension au salon$/, '$1 et une au salon').replace(/^(spots? [^,]*) et (\S+) spot(s?)$/, '$1 et $2 autre$3'));
     const mots = nom.split(' ').length;
-    if (nom.length <= 38 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
+    if (nom.length <= 42 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
   }
   return null;
 }
@@ -367,7 +371,7 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
     case 'bureau': return `${c.points.every((p) => p.kind === 'spot') ? spots : c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus du bureau`;
     case 'salon': return 'une suspension au salon';
     case 'plan': return `${spots} sur le plan de travail`;
-    case 'rangement': return `${spots} devant ${c.nom.startsWith('bib') ? 'la bibliothèque' : 'les placards'}`;
+    case 'rangement': return `${spots} devant ${c.nom.endsWith('bibliothèque') ? 'la bibliothèque' : 'les placards'}`;
     case 'atelier': return `${spots} au-dessus ${c.cle.includes('linge') ? 'des machines' : 'de l’établi'}`;
     case 'chevets': return (c.sert?.size ?? 0) > 1 ? (n > 1 ? 'une lampe près de chaque lit' : 'une lampe entre les deux lits') : n > 1 ? 'une lampe de chaque côté du lit' : 'une lampe près du lit';
     case 'miroir': return c.cle === 'T:douche' ? 'un spot dans la douche' : c.cle.endsWith('cotes') ? 'une applique de chaque côté du miroir' : c.cle.endsWith('dessus') ? 'une réglette au-dessus du miroir' : `${spots} devant le miroir`;
