@@ -2037,7 +2037,7 @@ export function ResultScreen() {
   /** Rien ne se pose sur un garde-corps : on le dit, au lieu de ne rien faire. */
   const refuseLeGardeCorps = (wallId: string): boolean => {
     if (!useScanStore.getState().walls.some((w) => w.id === wallId && estGardeCorps(w))) return false;
-    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez sa nature pour retrouver un mur.');
+    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez son type pour retrouver un mur.');
     return true;
   };
   /** Le mur choisi devient un garde-corps ; le reste du balcon se propose, d'un appui. */
@@ -8418,7 +8418,9 @@ export function ResultScreen() {
                 plan ». Chaque choix montre le rendu qu'il prendra.
               */
               {
-                label: 'Nature',
+                // « Nature » ne disait rien à trois lecteurs neufs ; l'un d'eux a dit « type de mur ».
+                label: 'Type de mur',
+                mot: 'Type',
                 icone: SOLAIRES.murs,
                 sansMot: true,
                 onPress: () => {
@@ -8426,14 +8428,14 @@ export function ResultScreen() {
                   const actuelle = natureDe(selectedWall);
                   const devinee = estDevinee(selectedWall);
                   setMenu({
-                    title: 'Nature du mur',
+                    title: 'Type de mur',
                     subtitle: devinee
-                      ? 'Devinée : touchez la bonne pour confirmer.'
+                      ? 'Deviné : touchez le bon pour confirmer.'
                       : 'Change le plan, la 3D et le PDF.',
                     actions: [
                       ...NATURES_MUR.map((n) => ({
                         label: n.libelle,
-                        hint: n.cle === actuelle ? (devinee ? 'Devinée — touchez pour confirmer' : 'Nature actuelle') : n.aide,
+                        hint: n.cle === actuelle ? (devinee ? 'Deviné — touchez pour confirmer' : 'Type actuel') : n.aide,
                         node: <PastilleNature nature={n.cle} />,
                         onPress: () => {
                           if (n.cle === 'gardecorps') return poserUnGardeCorps(id);
@@ -8443,7 +8445,7 @@ export function ResultScreen() {
                       })),
                       ...(actuelle
                         ? [{
-                            label: 'Non précisée',
+                            label: 'Non précisé',
                             icon: 'revenir' as const,
                             hint: 'Le mur redevient noir.',
                             onPress: () => {
@@ -8468,8 +8470,8 @@ export function ResultScreen() {
                           haptic(n > 0 ? 'succes' : 'leger');
                           astuce(
                             n > 0
-                              ? `Nature devinée sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
-                              : 'Rien à deviner : épaisseurs inconnues, ou natures déjà choisies.',
+                              ? `Type deviné sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
+                              : 'Rien à deviner : épaisseurs inconnues, ou types déjà choisis.',
                             n > 0 ? { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } } : undefined,
                           );
                         },
@@ -8490,7 +8492,8 @@ export function ResultScreen() {
                 le rattraper.
               */
               {
-                label: 'Décaler',
+                // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
+                label: 'Déplacer',
                 icone: SOLAIRES.flecheDroite,
                 sansMot: true,
                 onPress: () => {
@@ -8528,12 +8531,12 @@ export function ResultScreen() {
                   };
                   const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: `Décaler vers ${vers(signe)}`,
+                      title: `Déplacer vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
                       numeric: true,
-                      verifier: verifierCentimetres('Décalage', 0.001, 20),
+                      verifier: verifierCentimetres('Déplacement', 0.001, 20),
                       onSubmit: (t) => {
                         const v = lireCentimetres(t);
                         if (v === null || !(v > 0)) return;
@@ -8543,7 +8546,7 @@ export function ResultScreen() {
                       },
                     });
                   setMenu({
-                    title: 'Décaler le mur',
+                    title: 'Déplacer le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
                     actions: ([1, -1] as const).map((signe) => ({
                       label: `Vers ${vers(signe)}`,
