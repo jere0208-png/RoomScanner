@@ -2363,9 +2363,13 @@ export function WallElevation({
                 </Presse>
               );
             })()}
-          {/* Un mur vide dit par où commencer — sans prendre le doigt. */}
+          {/*
+            Un mur vide dit par où commencer — sans prendre le doigt, et sans
+            cacher la longueur du mur : le mot se pose DANS le mur, sous la
+            rangée des mesures de retours.
+          */}
           {modeElec && mine.length === 0 && !calqueVisible && (
-            <View style={styles.vide} pointerEvents="none">
+            <View style={[styles.vide, { top: py(H) + 30 }]} pointerEvents="none">
               <Text style={styles.videMot}>
                 Touchez un appareil, en bas, pour le poser ici
               </Text>
@@ -3173,7 +3177,6 @@ const getStyles = themedStyles((c: Palette) =>
       position: 'absolute',
       left: 0,
       right: 0,
-      top: 14,
       alignItems: 'center',
     },
     videMot: {

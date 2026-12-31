@@ -1,10 +1,11 @@
 /**
- * UN MUR VIDE NE RÉCLAME RIEN.
+ * UN MUR VIDE NE RÉCLAME RIEN, ET NE CACHE RIEN.
  *
  *   — la norme se tait tant qu'aucun appareil n'est posé : le logement n'a pas
  *     d'électricité à contrôler, et « Chambre · 0/3 socles » en rouge tombait
  *     sur quelqu'un qui regardait son mur. Même règle que « Mes plans » et
- *     que le plan (`estEquipe`) : au premier appareil, elle parle.
+ *     que le plan (`estEquipe`) : au premier appareil, elle parle ;
+ *   — « Touchez un appareil… » s'écrivait SUR la longueur du mur.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -22,7 +23,8 @@ jest.mock('react-native-room-scan', () => ({
 }));
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { WallElevation } from '../src/components/WallElevation';
 import { PREFIXE } from '../src/geometry/origineDesLampes';
@@ -112,5 +114,17 @@ describe('la norme attend le premier appareil', () => {
 
   it('un point au plafond posé à la main compte aussi', () => {
     expect(mots(montrer({ ceiling: [{ id: 'c1', kind: 'dcl', x: 2, z: 2 }] }))).toMatch(/Chambre · 0\/3 socles/);
+  });
+});
+
+describe('le mot du mur vide', () => {
+  it('se lit sous la longueur du mur, jamais dessus', () => {
+    const t = montrer();
+    const longueur = t.root.findAllByType(SvgText).find((n) => [n.props.children].flat().join('') === '5,00 m')!;
+    const mot = t.root.findAllByType(Text).find((n) => /Touchez un appareil/.test(String(n.props.children)))!;
+    let cadre = mot.parent!;
+    while (StyleSheet.flatten(cadre.props.style)?.position !== 'absolute') cadre = cadre.parent!;
+    // La cote s'écrit sur sa ligne de base : quelques points passent dessous.
+    expect(StyleSheet.flatten(cadre.props.style).top).toBeGreaterThan(longueur.props.y + 6);
   });
 });
