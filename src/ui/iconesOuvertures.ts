@@ -14,3 +14,9 @@ export const ICONE_COULISSE =
 /** Un mur pris entre deux flèches : montrée seule, elle s'est lue « changer l'épaisseur du mur » (31/12). */
 export const ICONE_EPAISSEUR =
   'M10.8 2.5H13.2A1.6 1.6 0 0 1 14.8 4.1V19.9A1.6 1.6 0 0 1 13.2 21.5H10.8A1.6 1.6 0 0 1 9.2 19.9V4.1A1.6 1.6 0 0 1 10.8 2.5ZM8.2 12 4 8V11H.8V13H4V16ZM15.8 12 20 8V11H23.2V13H20V16Z';
+/** Un objet et la flèche qui le tourne : ronde et seule, elle se lisait « Annuler » (31/12). */
+export const ICONE_TOURNER =
+  'M11.6 2.1A9.6 9.6 0 0 1 21.2 11.5H22.6A.8.8 0 0 1 23.2 12.8L20.7 15.8A.8.8 0 0 1 19.5 15.8L17 12.8A.8.8 0 0 1 17.6 11.5H19A7.4 7.4 0 0 0 11.6 4.3A1.1 1.1 0 0 1 11.6 2.1ZM5 7.6L12.3 9.6A1.5 1.5 0 0 1 13.4 11.4L11.4 18.8A1.5 1.5 0 0 1 9.6 19.9L2.2 17.9A1.5 1.5 0 0 1 1.1 16.1L3.1 8.7A1.5 1.5 0 0 1 5 7.6Z';
+/** La lampe de poche de l'iPhone : l'éclair disait « électricité », ou rien (31/12). */
+export const ICONE_TORCHE =
+  'M7.6 2H16.4A.9.9 0 0 1 17.3 2.9V5.3A2 2 0 0 1 16.9 6.5L15 9.1V20.1A1.9 1.9 0 0 1 13.1 22H10.9A1.9 1.9 0 0 1 9 20.1V9.1L7.1 6.5A2 2 0 0 1 6.7 5.3V2.9A.9.9 0 0 1 7.6 2ZM12 11.3A1 1 0 0 0 11 12.3V14.7A1 1 0 0 0 13 14.7V12.3A1 1 0 0 0 12 11.3Z';

@@ -312,9 +312,9 @@ export function Toolbar2D({
   /*
     « REDRESSER » DIT CE QU'IL A FAIT — revue « Léa » : il remettait tout le
     plan d'équerre sans un mot ; elle croyait qu'il redressait un meuble, ou
-    qu'il ne faisait rien. Et il s'appelle « Aligner » (revue des
-    « découvreurs » : « Redresser » ne disait pas QUOI) — il aligne les murs
-    presque droits, les remet d'équerre.
+    qu'il ne faisait rien. Et il s'appelle « Murs droits » : ni « Redresser »
+    ni « Aligner » ne disait QUOI, quatre lecteurs neufs sur quatre s'y sont
+    arrêtés (patron, 31/12).
   */
   const redresser = () => {
     const avant = new Map(useScanStore.getState().walls.map((w) => [w.id, w]));
@@ -326,9 +326,9 @@ export function Toolbar2D({
         return !v || Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z) > 1e-3 || Math.hypot(w.b.x - v.b.x, w.b.z - v.b.z) > 1e-3;
       });
     if (bouge) {
-      astuce('Murs alignés et remis d’équerre.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+      astuce('Murs remis droits.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
     } else {
-      astuce('Le plan était déjà d’équerre.');
+      astuce('Les murs étaient déjà droits.');
     }
   };
 
@@ -481,8 +481,9 @@ export function Toolbar2D({
         */
         <ToolPill
           key="square"
+          auMot={modeElec}
           icon="square"
-          label="Aligner"
+          label="Murs droits"
           active={false}
           onPress={redresser}
         />,
@@ -510,6 +511,7 @@ export function Toolbar2D({
         // hors édition.
         <ToolPill
           key="furniture"
+          auMot={modeElec}
           icon="furniture"
           /*
             « MEUBLE », AU SINGULIER — relevé du patron.
@@ -528,6 +530,7 @@ export function Toolbar2D({
         />,
         <ToolPill
           key="plus"
+          auMot={modeElec}
           icon="appareil"
           label="Appareil"
           active={!!pendingKind}
@@ -538,6 +541,7 @@ export function Toolbar2D({
         // on touche la pièce qui le reçoit.
         <ToolPill
           key="plafond"
+          auMot={modeElec}
           icon="plafond"
           label="Plafond"
           active={!!pendingCeiling}
@@ -558,6 +562,7 @@ export function Toolbar2D({
         */
         <ToolPill
           key="note"
+          auMot={modeElec}
           icon="note"
           label="Note"
           active={pendingNote}

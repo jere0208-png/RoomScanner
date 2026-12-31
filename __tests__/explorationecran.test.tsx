@@ -317,12 +317,12 @@ describe('les deux pouces', () => {
 });
 
 describe('on en sort', () => {
-  it('« Terminer » referme, et le plan est là où on l’a laissé', () => {
+  it('« Retour au plan » referme, et le plan est là où on l’a laissé', () => {
     const t = monter();
     const murs = useScanStore.getState().walls;
     presser(t, 'Visiter');
     const fin = t.root
-      .findAll((n) => n.props?.accessibilityLabel === 'Terminer la visite' && typeof n.props?.onPress === 'function')[0];
+      .findAll((n) => n.props?.accessibilityLabel === 'Retour au plan' && typeof n.props?.onPress === 'function')[0];
     act(() => fin.props.onPress());
     act(() => jest.advanceTimersByTime(50));
     expect(camera(t)).toBeUndefined();

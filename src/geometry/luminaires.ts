@@ -111,7 +111,8 @@ const suspension = (
   ...m,
   pose: 'suspendu',
   points: ['dcl'],
-  descente: { min: 0.25, max: 2.5, defaut: 0.75, ...m.descente },
+  // Un câble se commande long : sous cinq mètres de plafond, la table a quand même sa lampe.
+  descente: { min: 0.25, max: 4.5, defaut: 0.75, ...m.descente },
 });
 
 // ------------------------------------------------------------- le catalogue

@@ -499,7 +499,7 @@ describe('6. une marche plus régulière', () => {
     });
     // L'écran a pris acte du premier pas (la consigne s'efface) ; désormais il ne bouge plus.
     const terminer = () =>
-      t.root.findAll((n) => n.props?.accessibilityLabel === 'Terminer la visite' && typeof n.props?.onPress === 'function')[0];
+      t.root.findAll((n) => n.props?.accessibilityLabel === 'Retour au plan' && typeof n.props?.onPress === 'function')[0];
     const avantMarche = terminer().props.onPress;
     const point = () => t.root.findAll((n) => n.props?.testID === 'carte-ici' && n.type === Circle)[0].props;
     const p0 = { x: point().cx, y: point().cy };

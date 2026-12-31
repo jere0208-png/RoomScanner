@@ -10,9 +10,9 @@ Passage du 31/12/2026, au banc, sur la réunion 7420dae, relevé simulé `t2`.
 | Meubler puis visiter | se voir chez soi | 5 appuis et un glissé, puis 2 pour visiter | 3 et un glissé, puis 1 |
 
 ## 1. Premier scan, jusqu'au plan partagé
-Connexion → « Découvrir sans compte » → « À quoi va vous servir EchoPlan ? » → accueil → « Scanner » → scan → « Terminer » → fin de scan → plan. Puis partage → « Image du plan ».
+Connexion → « Essayer sans compte » → « À quoi va vous servir EchoPlan ? » → accueil → « Scanner » → scan → « Terminer » → fin de scan → plan. Puis partage → « Image du plan ».
 
-1. **Trois écrans avant la caméra.** L'app dit « Scannez un logement » ; on trouve une page de connexion où la seule porte sans compte est la plus petite ligne, en bas, puis une question de métier. La question peut ne pas exister : « Mesurer et aménager » d'office, l'électricité se choisit dans le profil (elle y est déjà). Un écran et un appui de moins. **Au patron** (écran connu). La connexion d'abord, ou l'accueil d'abord : **au patron**.
+1. **Trois écrans avant la caméra.** L'app dit « Scannez un logement » ; on trouve une page de connexion où la porte sans compte est en bas (un vrai bouton depuis le 31/12), puis une question de métier. La question peut ne pas exister : « Mesurer et meubler » d'office, l'électricité se choisit dans le profil (elle y est déjà). Un écran et un appui de moins. **Au patron** (écran connu). La connexion d'abord, ou l'accueil d'abord : **au patron**.
 2. **« WC, 7,19 m² ».** Une salle d'eau où seuls les toilettes sont reconnus s'appelle WC (`votesFor`, `furniture.ts:131`). Au-delà de 3 m², dire « Salle d'eau ». Rien à demander. À voir avec les règles électriques, qui lisent ce nom.
 3. **« Pièce 5 » est l'entrée** : la porte du logement y donne, et elle dessert les autres. L'app sait déjà reconnaître une porte d'entrée (`menuiseries.ts`) : qu'elle nomme la pièce.
 4. Fin de scan : un écran, un appui. Celui que le patron a accepté ; rien à y ajouter (voir `questions-scan.md`).

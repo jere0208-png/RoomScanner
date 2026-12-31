@@ -237,13 +237,12 @@ describe('le plan 2D', () => {
     expect(affiche).not.toBe('elec');
   });
 
-  // « Redresser » s'appelle « Aligner » (revue des « découvreurs »).
-  it('en édition, chaque bouton qui ajoute porte son petit « + » — « Aligner » non', () => {
+  it('en édition, chaque bouton qui ajoute porte son petit « + » — « Murs droits » non', () => {
     const t = rangee2D(true);
     const pastilles = t.root.findAllByType(ToolPill);
     const ajout = (label: string) => pastilles.find((p) => p.props.label === label)?.props.ajout === true;
     for (const label of ['Meuble', 'Appareil', 'Plafond', 'Note']) expect([label, ajout(label)]).toEqual([label, true]);
-    expect(ajout('Aligner')).toBe(false);
+    expect(ajout('Murs droits')).toBe(false);
   });
 
   it('la grille se dessine sous le plan ; notes et photos se cachent hors édition', () => {

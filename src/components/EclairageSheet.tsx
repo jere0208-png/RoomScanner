@@ -114,7 +114,7 @@ export function EclairageSheet({
     if (!pose || !id || !prise) return;
     onPoser(partout && autres ? poseDuLogement(plan, id, prise, style) : pose, id);
   };
-  const motDuBouton = partout && autres ? 'Éclairer toutes les pièces' : prise?.deplace ? 'Recentrer' : prise?.complete ? 'Ajouter ces lampes' : piece?.deja?.length ? 'Remplacer les lampes' : 'Poser ces lampes';
+  const motDuBouton = partout && autres ? 'Éclairer toutes les pièces' : prise?.deplace ? 'Recentrer' : prise?.complete ? 'Ajouter ces lampes' : pose?.retirer.length ? 'Remplacer les lampes' : 'Poser ces lampes';
 
   /*
     LA PIÈCE S'ALLUME — à l'ouverture, et à chaque carte touchée. Trois lecteurs

@@ -22,8 +22,8 @@ name: Visite
 - runFlow: commun/ouvrir-exemple.yaml
 - tapOn: "Visiter"
 - extendedWaitUntil:
-    # Le bouton s'annonce « Terminer la visite » à VoiceOver.
-    visible: "Terminer.*"
+    # Entré depuis le plan : la visite se quitte par « Retour au plan ».
+    visible: "Retour au plan"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 8000
@@ -64,7 +64,7 @@ name: Visite
 - takeScreenshot: ${THEME}-62-visite-chambre-tournee
 
 # Retour au grand public pour les parcours suivants.
-- tapOn: "Terminer.*"
+- tapOn: "Retour au plan"
 - launchApp
 - runFlow: commun/vers-accueil.yaml
 - tapOn: "Mon compte"
