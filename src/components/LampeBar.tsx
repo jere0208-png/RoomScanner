@@ -7,7 +7,7 @@
 import React from 'react';
 import { roomParts } from '../geometry/floorplan';
 import { pieceDuCote } from '../geometry/electrical';
-import { nomDeLApplique, nomDeLaLampe, sansCesLampes } from '../geometry/lampes';
+import { nomDeLApplique, nomDeLaLampe } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
 import { haptic } from '../ui/haptic';
 import { SOLAIRES } from '../ui/solaires';

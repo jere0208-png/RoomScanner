@@ -14,7 +14,7 @@ import type { WallSeg } from '../geometry/floorplan';
 import { useScanStore } from '../store/scanStore';
 import type { Palette } from '../theme';
 import type { CadrageEcran } from '../ui/feuilleDuPlan';
-import { creerSeuil, estUnTap } from '../ui/geste';
+import { creerSeuil } from '../ui/geste';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { RondAViser, TraceAViser } from './SurLaFeuille';
 

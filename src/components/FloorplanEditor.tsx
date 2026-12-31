@@ -131,7 +131,7 @@ import { POIDS_ECART, TAILLE_ECART, etiquettesDesEcarts, type EtiquetteEcart } f
 import type { Boite } from '../ui/ecarter';
 import { pointInPolygon as insidePoly } from '../geometry/appearance';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
-import { C_LED, CEILINGS, type CeilingFixture } from '../geometry/ceiling';
+import { C_LED, type CeilingFixture } from '../geometry/ceiling';
 import { CardinalRing, NorthBadge } from './CardinalRing';
 
 /**
@@ -5812,7 +5812,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     showFixtures, openings, partOf, mTraits, c, cableRoutes, circuitMarks, ecartsGardes,
     ceiling, showCeiling, selectedCeilingId, selectedCeilingRow, showMeasures, onSelectCeiling,
     choisirAuPlafond, fixtures, walls, quads, frame, encre, rotTraits, elecLod, onSelectFixture,
-    choisirLAppareil, dehorsDesMurs,
+    choisirLAppareil, dehorsDesMurs, modeElec,
   ]);
 
   /** La lampe en main, ou sa ligne entière. */
