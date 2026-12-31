@@ -1444,7 +1444,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, choix: c.choix)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix)
     }
     return o
   }
@@ -1741,8 +1741,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   // ------------------------------------------------------------- meubles
 
   /** Les meubles : un nœud par matière, toutes les pièces de la scène dedans. */
-  private static func noeudsDesMeubles(_ v: [Float], choix: Rendu) -> [SCNNode] {
+  private static func noeudsDesMeubles(_ v: [Float], ambres: [Float], choix: Rendu) -> [SCNNode] {
     var k = 0
+    var rang = 0  // le rang du premier sommet du groupe, dans `ambres`
     var out: [SCNNode] = []
     // Les liserés de tous les groupes, bout à bout (voir `noeudDeContour`).
     var coque = Coque()
@@ -1774,6 +1775,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         ? Self.uvDuBois(v, debut: debut, nS: nS)
         : Self.source(donnees, .texcoord, nS, composantes: 2, decalage: 24)
       k = fin
+      let premier = rang
+      rang += nS
       var indices: [UInt32] = []
       indices.reserveCapacity(nI)
       let dernier = Float(nS - 1)
@@ -1783,7 +1786,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       k += nI
       let element = SCNGeometryElement(indices: indices, primitiveType: .triangles)
       var sources = [positions, normales, uvs]
-      if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS) { sources.append(jour) }
+      if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS, ambres: ambres, premier: premier) { sources.append(jour) }
       let g = SCNGeometry(sources: sources, elements: [element])
       g.materials = [materiauDuMeuble(code, teinte, rugosite, metal, choix: choix)]
       let n = SCNNode(geometry: g)
@@ -1811,7 +1814,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * multiplie de lui-même à la teinte : ni ombre à calculer, ni image, ni
    * nuanceur de plus. Un groupe entièrement au jour n'en envoie pas.
    */
-  private static func jourDesSommets(_ v: [Float], debut: Int, nS: Int) -> SCNGeometrySource? {
+  private static func jourDesSommets(
+    _ v: [Float], debut: Int, nS: Int, ambres: [Float], premier: Int
+  ) -> SCNGeometrySource? {
     var couleurs: [Float] = []
     couleurs.reserveCapacity(nS * 3)
     var utile = false
@@ -1819,9 +1824,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       let brut = v[debut + i * 8 + 6]
       let jour = brut.isFinite ? max(0, min(3, brut)) : 1
       if abs(jour - 1) > 0.01 { utile = true }
+      // Sous une lampe, le plateau se dore comme le sol (mêmes parts que l'image du jour).
+      let ambre: Float = premier + i < ambres.count ? ambres[premier + i] : 0
       couleurs.append(jour)
-      couleurs.append(jour)
-      couleurs.append(jour)
+      couleurs.append(jour * (1 - 0.09 * ambre))
+      couleurs.append(jour * (1 - 0.28 * ambre))
     }
     guard utile else { return nil }
     let donnees: Data = couleurs.withUnsafeBufferPointer { Data(buffer: $0) }

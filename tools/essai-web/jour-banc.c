@@ -7,7 +7,7 @@ void *jour_ouvrir(const float *, int32_t, const float *, int32_t, const float *,
 void jour_part(void *, int32_t, int32_t, int32_t);
 void jour_relier(void *);
 int32_t jour_largeur(void *), jour_hauteur(void *), jour_points(void *);
-void jour_finir(void *, uint8_t *, float *, const float *, float *, const float *, float *, int32_t);
+void jour_finir(void *, uint8_t *, float *, const float *, float *, const float *, float *, int32_t, float *);
 void jour_liberer(void *);
 static double ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 int main(void) {
@@ -27,11 +27,12 @@ int main(void) {
   int32_t t[3] = {jour_largeur(j), jour_hauteur(j), jour_points(j)};
   uint8_t *p = malloc((size_t)t[0] * t[1] * 4);
   float *uM = calloc(n[0] / 12 * 6 + 1, 4), *uS = calloc(n[1] + 1, 4);
-  jour_finir(j, p, uM, v[0], uS, v[1], v[2], n[2]);
+  float *am = calloc(n[2] / 8 + 1, 4);
+  jour_finir(j, p, uM, v[0], uS, v[1], v[2], n[2], am);
   double t4 = ms();
   fprintf(stderr, "%d points, image %dx%d ; ranger %.0f ms, baies et lampes %.0f, piece %.0f, finir %.0f\n", t[2], t[0], t[1], t1 - t0, t2 - t1, t3 - t2, t4 - t3);
   fwrite(t, 4, 3, stdout); fwrite(p, 4, (size_t)t[0] * t[1], stdout);
-  fwrite(uM, 4, n[0] / 12 * 6, stdout); fwrite(uS, 4, n[1], stdout); fwrite(v[2], 4, n[2], stdout);
+  fwrite(uM, 4, n[0] / 12 * 6, stdout); fwrite(uS, 4, n[1], stdout); fwrite(v[2], 4, n[2], stdout); fwrite(am, 4, n[2] / 8, stdout);
   jour_liberer(j);
   return 0;
 }
