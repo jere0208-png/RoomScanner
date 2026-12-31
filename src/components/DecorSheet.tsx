@@ -94,12 +94,12 @@ export const ZOOM_PHOTO = 1.13;
 export const VUE_PHOTO: View3DParams = { ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_PHOTO };
 
 /** « Réduire les animations », lu au système et suivi s'il change. */
-function useMoinsDeMouvement(): boolean {
+export function useMoinsDeMouvement(): boolean {
   const [moins, setMoins] = useState(false);
   useEffect(() => {
     let vivant = true;
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((v) => vivant && setMoins(!!v))
+      .then((v) => vivant && v && setMoins(true))
       .catch(() => {});
     const abo = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => setMoins(!!v));
     return () => {
@@ -110,11 +110,12 @@ function useMoinsDeMouvement(): boolean {
   return moins;
 }
 
-function PieceTournante({
+export function PieceTournante({
   pieceId,
   niveau,
   repos,
   photo = false,
+  essai,
 }: {
   pieceId: string | null;
   niveau?: number;
@@ -122,6 +123,8 @@ function PieceTournante({
   repos: React.MutableRefObject<number>;
   /** Une photo se prend : l'angle de `VUE_PHOTO`, et le rendu que la capture sait lire. */
   photo?: boolean;
+  /** Une idée d'éclairage à l'essai (voir `EclairageSheet`). */
+  essai?: React.ComponentProps<typeof Iso3DView>['essai'];
 }) {
   const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_DECOR });
   const moinsDeMouvement = useMoinsDeMouvement();
@@ -169,6 +172,7 @@ function PieceTournante({
       showNorth={false}
       decor
       cutaway
+      essai={essai}
     />
   );
 }

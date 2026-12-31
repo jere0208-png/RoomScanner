@@ -142,7 +142,7 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
         seulGeste={jest.fn()}
         setMenu={jest.fn()}
         setPendingCeiling={jest.fn()}
-        setPendingSpots={jest.fn()}
+        onEclairer={jest.fn()}
       />,
     );
 
@@ -171,10 +171,10 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
     const ordre = rang(rangeeEnEdition());
     expect(ordre.indexOf('Appareil')).toBeLessThan(ordre.indexOf('Plafond'));
     expect(ordre.indexOf('Appareil')).toBeLessThan(ordre.indexOf('Note'));
-    // « Aligner » (ex-« Redresser », revue des « découvreurs ») ouvre
+    // « Murs droits » ouvre
     // toujours la rangée : il ne pose rien, il remet le fond d'équerre
     // avant qu'on place quoi que ce soit.
-    expect(ordre.indexOf('Aligner')).toBe(0);
+    expect(ordre.indexOf('Murs droits')).toBe(0);
   });
 });
 

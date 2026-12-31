@@ -44,6 +44,7 @@ export const H_CONSIGNE = 56;
 export function EnAttente({
   kind,
   plafond,
+  eclairage = false,
   note,
   mur,
   cible,
@@ -76,6 +77,8 @@ export function EnAttente({
    * vide, ce que personne ne devine.
    */
   mur?: boolean;
+  /** Les idées d'éclairage attendent leur pièce. */
+  eclairage?: boolean;
   /** Précision quand une cible est déjà désignée (un retour de mur). */
   cible: string | null;
   onCancel: () => void;
@@ -87,6 +90,8 @@ export function EnAttente({
     ? { color: c.blue, label: 'Mur à poser' }
     : note
     ? { color: c.ink, label: 'Note sur le plan' }
+    : eclairage
+    ? { color: c.blue, label: 'Idées d’éclairage' }
     : plafond
       ? CEILINGS[plafond]
       : FIXTURES[kind!];
@@ -99,6 +104,8 @@ export function EnAttente({
         { d: 'M0 -7 L0 7', fill: false },
         { d: 'M0 -7 L6 -4 L0 -1 Z', fill: true },
       ]
+    : eclairage
+    ? CEILING_SYMBOL.spot
     : plafond
       ? CEILING_SYMBOL[plafond]
       : assemblySymbol(kind!);
@@ -169,7 +176,7 @@ export function EnAttente({
           ))}
           {(() => {
             // Un rond seul se confond : il porte son mot (« VP », « 20A »).
-            const mot = !mur && !note && !plafond && kind ? motDansLeRond(kind) : null;
+            const mot = !mur && !note && !eclairage && !plafond && kind ? motDansLeRond(kind) : null;
             return mot ? (
               <SvgText
                 x={mot.x}

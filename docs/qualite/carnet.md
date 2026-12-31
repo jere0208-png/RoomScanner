@@ -8,15 +8,25 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
 - Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
 - Alléger l'app et la rendre plus ludique (29/12/2026) : supprimer le DEVIS (écran, magasin, gammes, prix, pastille, PDF) et la pose d'appareils électriques PENDANT le scan. La liste du matériel, la liste d'achats et le mode électricité restent.
-- Finir en douceur (29/12/2026) : ne jamais se laisser couper par la limite d'utilisation. Aucun outil ne donne le pourcentage : donc sauvegarder sur `tour/en-cours` après chaque étape, petits lots, deux agents à la fois au plus, et ne rien lancer de long en fin de crédit.
+- Ne jamais se mettre en pause (31/12/2026, remplace « finir en douceur ») : pousser sa branche à chaque étape pour que rien ne se perde si la session est coupée.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 - Équipe intransigeante (30/12/2026) : un superviseur par domaine, un agent qui veille à l'équipe, chaque page et chaque fenêtre épurée, une trame de design commune (`trame-design.md`).
 - Les bugs se signalent tout seuls (30/12/2026) : on les lit et on les corrige sans que le patron ait à les envoyer. Dernier diagnostic lu : 2026-10-18_20-42-05
+- Prise du réfrigérateur DERRIÈRE lui, jamais en crédence (31/12/2026) : « personne ne branche sa prise de frigo en crédence ». Une prise se place comme on s'en sert vraiment. Ne plus reposer la question.
 - « Visiter » est le seul mot pour la visite 3D, à l'accueil comme sur le plan (30/12/2026). Ne plus reposer la question.
 - Le veinage discret du bois sur les meubles RESTE (30/12/2026) : il remplace la consigne « enlève les textures sur les meubles » pour le bois seulement ; les tissus restent sans trame. Ne plus reposer la question.
 
 ## Tour en cours
+
+### Où reprendre (31/12/2026, 19 h 30 UTC)
+- **Dernière version envoyée au patron** : 398a31b, exécution 53018763198 (scan accepté, 35 luminaires, corbeille du mur). `tour8/ensemble` a en plus les idées d'éclairage. Publiée sur main : 6317dcd.
+- **Avant main** : suite verte et les cinq superviseurs d'accord ; aucun ne s'est encore prononcé sur cette réunion.
+- **À finir puis réunir** : `tour8/placement-elec` (interrupteur derrière le lit à corriger), `tour8/eclairage-2` (défauts 1, 2, 4 à 7 et 9 du contre-expert), puis `tour8/lampes-pour-tous`, `tour8/pages-2`, `tour8/eclairage-modeles-2`, `tour8/pret-apres-scan` (d208489 ou après, jamais 9941966 : la préparation ralentissait la 3D).
+- **Accords du patron, 31/12** : « Essayer sans compte » en bouton ; « Passer » retiré du premier lancement ; « Aligner » devient « Murs droits » ; la visite dit « Retour au plan » ; tuile « Lampes » dans « Décorer », lampes visibles hors mode Électricité.
+- **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
+- **En attente de relance** : exports (`tour8/exports-3`), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
+- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
 
 Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 
@@ -128,7 +138,8 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 
 ## Tranché par le patron (30/12/2026)
 
-- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble : une corbeille (la croix du mur reste). Fenêtres de saisie : la croix seule, sans « Annuler ».
+- Annuler et refaire : cachés tant qu'il n'y a rien à défaire. Retirer un meuble ou un mur : une corbeille (pour le mur, tranché le 31/12 : la croix rouge se lisait « fermer »). Une fiche part avec ce qu'elle décrit (31/12). Fenêtres de saisie : la croix seule, sans « Annuler ».
+- Premiers mots, planches acceptées le 31/12 : « Essayer sans compte » en vrai bouton ; plus de « Passer » au premier lancement, « Mesurer et meubler » ; « Aligner » devient « Murs droits » ; la visite se quitte par « Retour au plan » (« Retour » si l'on vient de la 3D). « Terminer » reste le mot du scan.
 - « Exporter ou imprimer » RESTE dans le menu « ⋯ ». Ne pas le reproposer.
 - Bilan du scan, à redessiner plus tard : « elle fait trop gaming et pas professionnelle. Manque de visuel sur le scan etc. » Des maquettes au patron avant de coder ; d'ici là, n'y rien retoucher.
 
@@ -467,6 +478,9 @@ Vus en grand et gardés : baignoire, chaise, fauteuil de bureau. Les poignées �
 
 Ce qui se voit au premier coup d'œil, 31/12 (`tour8/realisme-2`, vu sur l'iPhone simulé, de jour). Les meubles blancs sortaient gris béton : la laque et la céramique claires prennent la règle des menuiseries (jamais plus clair que leur teinte) et gardent l'ombre du bas ; foncés et maquette inchangés. Réfrigérateur en acier brossé : bande claire peinte dans le jour des sommets, joint noir, arêtes rondes. Armoire : deux vantaux à cadre et leurs poignées. Lave-linge : bandeau, porte et socle séparés.
 Compte : armoire 1,50 m 222 → 210 triangles, réfrigérateur 154 → 180, lave-linge 612 → 522 ; logement d'exemple en visite 15 948 → 15 850 et 36 → 34 appels de dessin.
+
+Bibliothèque, 31/12 (`tour8/bibliotheque`). Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des étagères ». Ils partaient du FOND du meuble ; ils s'alignent à 2 ou 3 cm du bord, quelle que soit la profondeur relevée. Six compositions tournent d'une tablette à l'autre (pile, boîte, cadre et plante, serre-livres, rangée pleine) ; un montant au plus tous les mètres ; le fond passe devant la plinthe du mur, qui le traversait d'un trait blanc.
+Moyenne de vingt tirages : bibliothèque 1 099 → 1 085 triangles, étagère murale 338 → 204, flottante 405 → 239, casiers 4×4 699 → 903 (une case vide sur cinq au lieu d'une sur trois) ; catalogue plus léger. Entre deux livres d'une série, les côtés ne se fabriquent pas : c'est ce qui paie le reste.
 Vu sur image seulement : l'étoile allégée du fauteuil de bureau passait pour un socle plein, un carré noir au sol (`assiseDe`, seuil de 3 à 4 cm). Et chaque caisson d'une cuisine posait son ombre arrondie, un feston de taches sous le plan : contre un voisin, l'ombre se coupe au milieu du joint, deux triangles de plus aux bouts, aucun entre deux voisins.
 Points en ligne sur les coussins et tirets d'un mur : le lissage du navigateur d'essai, pas l'app. Sans lissage, il n'en reste aucun à ces endroits. Ne plus les signaler sur une image du banc. Vérifié sur l'iPhone simulé (plaid, coussins, mur du séjour) : rien, ni avant ni après. Les points gris près des fenêtres n'y sont pas non plus, même avant : la couture ne se juge qu'au banc.
 

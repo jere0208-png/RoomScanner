@@ -327,6 +327,35 @@ function aCoteDeLaPorte(
   return null;
 }
 
+/**
+ * L'INTERRUPTEUR QUI MANQUE À UNE PIÈCE qu'on éclaire : à côté de sa porte, aux
+ * mêmes règles que « Normes auto » ; à défaut, sur le mur le plus dégagé. `null`
+ * quand rien ne va : on ne le pose pas dans un angle ni contre la douche.
+ */
+export function interrupteurDeLaPiece(
+  plan: {
+    walls: WallSeg[];
+    openings: WallSeg[];
+    rooms: { id: string; wallIds: string[]; outline?: Pt[] }[];
+    objects: (Parameters<typeof placesLibres>[2][number] & { roomId?: string })[];
+    fixtures: Fixture[];
+  },
+  roomId: string,
+  interieur: Pt,
+): Pick<Fixture, 'wallId' | 'along' | 'height' | 'side'> | null {
+  const room = plan.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const sol = solDesMurs(plan.walls);
+  const murs = plan.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w) && w.height >= H_INTER + 0.1);
+  const objets = meublesDeLaPiece(plan.objects, room, plan.rooms);
+  const zones = wetZones(objets, sol);
+  const places = placesLibres(murs, plan.openings, objets, plan.fixtures, interieur, H_INTER, sol);
+  const permis = (p: { wall: WallSeg; along: number; side: 1 | -1 } | null) => !!p && !interditParLEau('inter', p, H_INTER, zones);
+  let place = aCoteDeLaPorte({ id: room.id, wallIds: room.wallIds, interieur }, plan.openings, plan.walls, plan.rooms, places);
+  for (let i = 0; !permis(place) && i < 8; i++) place = prendre(places);
+  return place && permis(place) ? { wallId: place.wall.id, along: place.along, height: H_INTER, side: place.side } : null;
+}
+
 /** Les plans de travail que longe ce mur, côté pièce, en abscisse depuis `a`. */
 function plansDuMur(
   wall: WallSeg,
