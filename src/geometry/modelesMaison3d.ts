@@ -210,7 +210,7 @@ const litEscamotable: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W / 2 + e, W / 2 - e, 0.05, H - e, D / 2 - 0.02, D / 2, mat, corps, { sans: ['arriere'] });
   const yE = Math.min(1.35, H * 0.63);
   a.boite(-W / 2 + e, W / 2 - e, yE, yE + 0.025, zC + 0.14, D / 2 - 0.02, mat, corps, { r: 0.003 });
-  livres(a, -W / 2 + e, W * 0.12, yE + 0.025, 0.32, D / 2 - 0.025, 0.2, c.hasard);
+  livres(a, { x0: -W / 2 + e, x1: W * 0.25, y: yE + 0.025, h: 0.32, zBord: zC + 0.14, zFond: D / 2 - 0.022 }, c.hasard, 0, corps);
   // Le sommier rabattu : sa face est la façade du coffre, dessous ; ses deux pieds, devant.
   a.boite(-W / 2 + e + 0.01, W / 2 - e - 0.01, 0.24, 0.3, -D / 2, zC + 0.1, mat, corps, { r: 0.006 });
   for (const s of [-1, 1]) a.boite(s * (W / 2 - 0.12) - 0.02, s * (W / 2 - 0.12) + 0.02, 0, 0.24, -D / 2 + 0.06, -D / 2 + 0.09, 'noir', TEINTES.anthracite);
@@ -276,7 +276,7 @@ const litMezzanine: Fabrique = (a, { W, D, H }, c) => {
   const yB = Math.min(0.72, y * 0.55);
   a.boite(-W / 2 + e, W / 2 - e, yB - 0.025, yB, D / 2 - 0.55, D / 2 - 0.012, 'laque', TEINTES.laque, { r: 0.004 });
   a.boite(-W / 2 + e, W / 2 - e, yB + 0.3, yB + 0.32, D / 2 - 0.22, D / 2 - 0.012, 'laque', TEINTES.laque);
-  livres(a, -W / 2 + e, 0.1, yB + 0.32, 0.27, D / 2 - 0.02, 0.18, c.hasard);
+  livres(a, { x0: -W / 2 + e, x1: 0.15, y: yB + 0.32, h: 0.27, zBord: D / 2 - 0.22, zFond: D / 2 - 0.014 }, c.hasard, 3, corps);
 };
 
 /** LA TABLE À LANGER : une commode, son plateau à rebord, son matelas. */
@@ -313,7 +313,7 @@ const bureauEnfant: Fabrique = (a, { W, D, H }, c) => {
   const z = D / 2 - 0.16;
   for (const x of [-W / 2 + 0.005, -0.007, W / 2 - 0.019]) a.boite(x, x + 0.014, yP, H - 0.014, z, D / 2 - 0.004, mat, corps);
   a.boite(-W / 2 + 0.003, W / 2 - 0.003, H - 0.014, H, z - 0.004, D / 2 - 0.002, mat, corps, { r: 0.004 });
-  livres(a, 0.02, W / 2 - 0.03, yP, H - yP - 0.02, D / 2 - 0.006, 0.13, c.hasard);
+  livres(a, { x0: 0.008, x1: W / 2 - 0.02, y: yP, h: H - yP - 0.02, zBord: z, zFond: D / 2 - 0.006 }, c.hasard, 3, corps);
   const [px, pz] = [-W * 0.3, z - 0.09];
   pot(a, px, yP, pz, 0.032, 0.085, 'laque', TEINTES.sauge);
   for (const [k, t] of [TEINTES.terreCuite, JAUNE, TEINTES.ardoiseBleue].entries()) a.tube([px, yP + 0.05, pz], [px + (k - 1) * 0.026, yP + 0.15, pz + (k % 2 ? 0.014 : -0.01)], 0.005, 0.005, 'laque', t, { seg: 5, bouts: 'haut' });

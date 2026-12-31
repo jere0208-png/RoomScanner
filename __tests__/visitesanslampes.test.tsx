@@ -58,6 +58,30 @@ describe('dans la visite : plus aucun bouton de lumière', () => {
   beforeAll(() => jest.useFakeTimers());
   afterAll(() => jest.useRealTimers());
 
+  it('hors du mode Électricité, les lampes éclairent la visite comme dans le mode ; la prise reste cachée', () => {
+    const visite = (modeElec: boolean, plus: object) => {
+      act(() => {
+        useUsage.setState({ modeElec, choisi: true, charge: true } as never);
+        useScanStore.setState({ walls: MURS, openings: [], objects: [], rooms: ROOMS as never, niveauCourant: 0, fixtures: [], ceiling: [], ...plus } as never);
+      });
+      let t!: TestRenderer.ReactTestRenderer;
+      act(() => { t = TestRenderer.create(<Exploration visible onClose={() => {}} />); });
+      act(() => { jest.advanceTimersByTime(50); });
+      const vue = t.root.findAll((n) => Array.isArray(n.props.foyers))[0].props;
+      const vu = JSON.stringify([vue.foyers, vue.meubles]);
+      act(() => t.unmount());
+      return { foyers: vue.foyers.length as number, vu };
+    };
+    const ceiling: CeilingFixture[] = [{ id: 'd', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 } }];
+    const applique: Fixture = { id: 'ap', kind: 'applique', wallId: 'n', along: 1, height: 1.9, side: 1 };
+    const prise: Fixture = { id: 'p', kind: 'prise', wallId: 'n', along: 3, height: 0.3, side: 1 };
+    const lampes = visite(false, { ceiling, fixtures: [applique] });
+    expect(visite(false, {}).foyers).toBe(0);
+    expect(lampes.foyers).toBeGreaterThan(0);
+    expect(lampes.foyers).toBe(visite(true, { ceiling, fixtures: [applique] }).foyers);
+    expect(visite(false, { ceiling, fixtures: [applique, prise] }).vu).toBe(lampes.vu);
+  });
+
   it('ni pastille, ni « Tout allumer », ni question — même en mode Électricité, avec des lampes', () => {
     const fixtures: Fixture[] = [
       { id: 'i', kind: 'inter', wallId: 'n', along: 3, height: 1.1, side: 1 },
