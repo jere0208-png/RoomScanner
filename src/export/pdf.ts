@@ -2828,19 +2828,26 @@ function planPage(
     if (seconde.length > 0) colonnesLegende.push(seconde);
   }
   if (extra?.gaines && extra.gaines.length > 0) {
+    // Tant de circuits que le tableau a sa feuille : le repère seul, sur sept
+    // colonnes, son nom est au tableau. Les natures de murs cèdent leur place
+    // (elles sont au plan d'ensemble) : leurs libellés feraient sortir le cadre.
+    const nombreux = tirageAPart(extra.gaines.length);
+    if (nombreux) colonnesLegende.length = 0;
     const lignes: LegendLine[] = [
       ...extra.gaines.map((mark) => ({
-        texte: `Gaine du circuit ${mark}`,
+        texte: nombreux ? mark : `Gaine du circuit ${mark}`,
         couleur: markColor(mark),
         motif: motifDuRepere(mark),
       })),
-      { texte: 'Retombée le long du mur', retombee: INK },
+      { texte: nombreux ? 'Retombée' : 'Retombée le long du mur', retombee: INK },
     ];
     // Sur deux colonnes au-delà de cinq lignes : la légende ne doit pas
     // prendre au plan la hauteur qu'elle lui explique.
-    const moitie = lignes.length > 6 ? Math.ceil(lignes.length / 2) : lignes.length;
-    const cols: LegendSection[][] = [[{ titre: 'GAINES', teinte: INK, lignes: lignes.slice(0, moitie) }]];
-    if (moitie < lignes.length) cols.push([{ titre: ' ', lignes: lignes.slice(moitie) }]);
+    const parCol = nombreux ? Math.ceil(lignes.length / 7) : lignes.length > 6 ? Math.ceil(lignes.length / 2) : lignes.length;
+    const cols: LegendSection[][] = [];
+    for (let i = 0; i < lignes.length; i += parCol) {
+      cols.push([i === 0 ? { titre: 'GAINES', teinte: INK, lignes: lignes.slice(0, parCol) } : { titre: ' ', lignes: lignes.slice(i, i + parCol) }]);
+    }
     colonnesLegende.unshift(...cols);
   }
   /*
@@ -2852,7 +2859,8 @@ function planPage(
     Math.min(
       190,
       Math.max(
-        96,
+        // Des repères seuls (« C12 ») n'ont pas besoin de la largeur d'un libellé.
+        extra?.gaines && tirageAPart(extra.gaines.length) ? 50 : 96,
         ...sections.flatMap((sec) => [
           largeurDuTexte(sec.titre ?? '', 6, true) + CADRE_PUCE,
           ...sec.lignes.map(
@@ -6463,6 +6471,13 @@ function markerAt(d: Draw, at: Pt, texte: string, couleur: string, r = 7.5) {
   petit dans le tableau (`markerAt`, rayon 5,5), et le pas laisse de l'air.
 */
 const GABARIT_TIRAGE = { PAS: 15, LIGNES_MAX: 12 };
+/**
+ * AU-DELÀ DE DEUX COLONNES PLEINES, LE TIRAGE A SA FEUILLE — revue des
+ * exports : à trente et un circuits, le tableau (coupé à vingt-trois) et la
+ * légende ne laissaient au plan qu'une bande au 1:400. Le plan reprend la
+ * page, et le tableau, sur la suivante, dit tous les circuits.
+ */
+const tirageAPart = (n: number) => n > 2 * GABARIT_TIRAGE.LIGNES_MAX;
 /*
   UNE SEULE COLONNE TANT QU'ELLE TIENT — relecture finale : sur deux
   colonnes de 210 points, « 2,5 mm² » se coupait en « 2,5 m… » et chaque nom
@@ -6487,11 +6502,132 @@ function hauteurDuTirage(n: number): number {
   return 30 + lignes * PAS + 24;
 }
 
+/** Le tableau de tirage, posé en haut de `box`. */
+function dessinerLeTirage(
+  d: Draw,
+  rows: SchemaRow[],
+  box: { x: number; y: number; w: number; h: number },
+  { nCol, parColonne }: { nCol: number; parColonne: number },
+): void {
+  const { PAS } = GABARIT_TIRAGE;
+  /*
+    LE TABLEAU SE POSE SOUS LE TITRE, pas sous le plan.
+
+    Premier jet : en dessous du dessin. Il se faisait couper par le
+    cartouche des qu'il passait deux lignes — vu a l'oeil sur la feuille
+    rendue en image. La place libre d'une feuille de plan est EN HAUT :
+    le dessin est centre dans sa boite, et le blanc qui reste au-dessus ne
+    sert a rien.
+  */
+  /*
+    LE TABLEAU NE SE TRONQUE PLUS EN SILENCE — revue « Karim » : sur un
+    T3 de dix circuits, C1 à C6 seulement, le reste coupé sans un mot. Il
+    se pose sur deux colonnes quand une ne suffit pas, et ce qui ne tient
+    toujours pas renvoie au schéma, en toutes lettres.
+  */
+  const capacite = parColonne * nCol;
+  const affiches = rows.length > capacite ? rows.slice(0, capacite - 1) : rows;
+  const reste = rows.length - affiches.length;
+  const yTitre = box.y + box.h - 6;
+  d.text('Tirage par circuit', box.x, yTitre, 9, INK, { bold: true, align: 'left' });
+  const largeur = box.w / nCol;
+  for (let c = 0; c < nCol; c++) {
+    const x0 = box.x + c * largeur;
+    const w = largeur - (nCol > 1 ? 10 : 0);
+    let y = yTitre - 14;
+    /*
+      LE NOM DU CIRCUIT D'ABORD — revues « dessins » et « typographie » :
+      « Four — Séjour… », « Lave-vaissell… » coupés, quand Section, Fils
+      et Conduit avaient de la place à revendre. Ces trois-là tiennent en
+      quelques caractères ; le libellé prend le reste.
+    */
+    // Les trois colonnes courtes, mesurées sur ce qu'elles écrivent ; le nom prend le reste.
+    const larConduit = largeurDuTexte('ICTA Ø25', 8, true) + 6;
+    const larFils = largeurDuTexte('Fils', 7) + 10;
+    const larSection = largeurDuTexte('2,5 mm²', 8) + 10;
+    const cols = [x0, x0 + 24, x0 + w - larConduit - larFils - larSection, x0 + w - larConduit - larFils, x0 + w - larConduit];
+    d.text('Rep.', cols[0], y, 7, GREY, { align: 'left' });
+    d.text('Circuit', cols[1], y, 7, GREY, { align: 'left' });
+    d.text('Section', cols[2], y, 7, GREY, { align: 'left' });
+    d.text('Fils', cols[3], y, 7, GREY, { align: 'left' });
+    d.text('Conduit', cols[4], y, 7, GREY, { align: 'left' });
+    y -= 4;
+    d.line(x0, y, x0 + w, y, 0.6, '#D8DEE7');
+    y -= 12;
+    const tranche = affiches.slice(c * parColonne, (c + 1) * parColonne);
+    tranche.forEach((r) => {
+      // La teinte du REPÈRE, celle du tracé sur le plan et de l'unifilaire :
+      // C4 est orange partout, pas selon son rang dans un tableau.
+      const teinte = markColor(r.mark);
+      markerAt(d, { x: x0 + 7, y: y + 2.5 }, r.mark, teinte, 5.5);
+      d.text(fitText(r.label, 8, cols[2] - cols[1] - 8), cols[1], y, 8, INK, {
+        align: 'left',
+      });
+      // « Courants faibles » débordait sur la colonne des fils (revue
+      // « Nadia ») : le sigle du métier tient dans la case.
+      d.text(
+        fitText(r.section === null ? 'VDI' : `${frSection(r.section)} mm²`, 8, cols[3] - cols[2] - 4),
+        cols[2],
+        y,
+        8,
+        GREY,
+        { align: 'left' },
+      );
+      d.text(r.section === null ? '—' : `${r.wires}`, cols[3], y, 8, GREY, { align: 'left' });
+      // Le diamètre se CALCULE ici, sur le compte de fils de cette ligne :
+      // c'est la règle du tiers, et elle se vérifie du regard.
+      d.text(
+        `ICTA Ø${conduitPour(r.section, r.wires)}`,
+        cols[4],
+        y,
+        8,
+        INK,
+        { bold: true, align: 'left' },
+      );
+      y -= PAS;
+    });
+    if (c === nCol - 1 && reste > 0) {
+      d.text(
+        `+ ${reste} circuit${reste > 1 ? 's' : ''} : voir le schéma unifilaire.`,
+        x0,
+        y,
+        8,
+        GREY,
+        { align: 'left' },
+      );
+    }
+  }
+}
+
+/** Le tableau de tirage sur sa propre feuille (voir `tirageAPart`). */
+function tiragePage(ctx: SheetContext, sheet: string, rows: SchemaRow[]): string {
+  const d = new Draw();
+  const titre = avecNiveau('Tirage des gaines', ctx);
+  d.text(titre, TITRE_X, TITRE_Y, TITRE_H1, INK, { bold: true, align: 'left' });
+  const box = { x: FRAME.x + 24, y: FRAME.y + TITLE_H + 16, w: FRAME.w - 48, h: TETE - 14 - (FRAME.y + TITLE_H + 16) };
+  const parColonne = Math.floor((box.h - 38) / GABARIT_TIRAGE.PAS);
+  dessinerLeTirage(d, rows, box, { nCol: rows.length > parColonne ? 2 : 1, parColonne });
+  drawSheetChrome(d, {
+    project: ctx.name,
+    filename: ctx.filename,
+    client: ctx.client,
+    particulier: ctx.particulier,
+    entreprise: ctx.entreprise,
+    address: ctx.address,
+    sheetTitle: titre,
+    sheet,
+    scaleLabel: null,
+    releveLe: ctx.releveLe,
+  });
+  return d.stream();
+}
+
 function gainesPage(
   ctx: SheetContext,
   sheet: string,
   rows: SchemaRow[],
 ): string {
+  const aPart = tirageAPart(rows.length);
   /*
     LE TABLEAU SOUS LE PLAN, pas à côté.
 
@@ -6500,96 +6636,8 @@ function gainesPage(
     chaque ligne.
   */
   const tirage: PlanOverlay = (d, _px, _scale, box) => {
-    if (rows.length === 0) return;
-    const { PAS } = GABARIT_TIRAGE;
-    /*
-      LE TABLEAU SE POSE SOUS LE TITRE, pas sous le plan.
-
-      Premier jet : en dessous du dessin. Il se faisait couper par le
-      cartouche des qu'il passait deux lignes — vu a l'oeil sur la feuille
-      rendue en image. La place libre d'une feuille de plan est EN HAUT :
-      le dessin est centre dans sa boite, et le blanc qui reste au-dessus ne
-      sert a rien.
-    */
-    /*
-      LE TABLEAU NE SE TRONQUE PLUS EN SILENCE — revue « Karim » : sur un
-      T3 de dix circuits, C1 à C6 seulement, le reste coupé sans un mot. Il
-      se pose sur deux colonnes quand une ne suffit pas, et ce qui ne tient
-      toujours pas renvoie au schéma, en toutes lettres.
-    */
-    const { nCol, parColonne } = dispositionDuTirage(rows.length);
-    const capacite = parColonne * nCol;
-    const affiches = rows.length > capacite ? rows.slice(0, capacite - 1) : rows;
-    const reste = rows.length - affiches.length;
-    const yTitre = box.y + box.h - 6;
-    d.text('Tirage par circuit', box.x, yTitre, 9, INK, { bold: true, align: 'left' });
-    const largeur = box.w / nCol;
-    for (let c = 0; c < nCol; c++) {
-      const x0 = box.x + c * largeur;
-      const w = largeur - (nCol > 1 ? 10 : 0);
-      let y = yTitre - 14;
-      /*
-        LE NOM DU CIRCUIT D'ABORD — revues « dessins » et « typographie » :
-        « Four — Séjour… », « Lave-vaissell… » coupés, quand Section, Fils
-        et Conduit avaient de la place à revendre. Ces trois-là tiennent en
-        quelques caractères ; le libellé prend le reste.
-      */
-      // Les trois colonnes courtes, mesurées sur ce qu'elles écrivent ; le nom prend le reste.
-      const larConduit = largeurDuTexte('ICTA Ø25', 8, true) + 6;
-      const larFils = largeurDuTexte('Fils', 7) + 10;
-      const larSection = largeurDuTexte('2,5 mm²', 8) + 10;
-      const cols = [x0, x0 + 24, x0 + w - larConduit - larFils - larSection, x0 + w - larConduit - larFils, x0 + w - larConduit];
-      d.text('Rep.', cols[0], y, 7, GREY, { align: 'left' });
-      d.text('Circuit', cols[1], y, 7, GREY, { align: 'left' });
-      d.text('Section', cols[2], y, 7, GREY, { align: 'left' });
-      d.text('Fils', cols[3], y, 7, GREY, { align: 'left' });
-      d.text('Conduit', cols[4], y, 7, GREY, { align: 'left' });
-      y -= 4;
-      d.line(x0, y, x0 + w, y, 0.6, '#D8DEE7');
-      y -= 12;
-      const tranche = affiches.slice(c * parColonne, (c + 1) * parColonne);
-      tranche.forEach((r) => {
-        // La teinte du REPÈRE, celle du tracé sur le plan et de l'unifilaire :
-        // C4 est orange partout, pas selon son rang dans un tableau.
-        const teinte = markColor(r.mark);
-        markerAt(d, { x: x0 + 7, y: y + 2.5 }, r.mark, teinte, 5.5);
-        d.text(fitText(r.label, 8, cols[2] - cols[1] - 8), cols[1], y, 8, INK, {
-          align: 'left',
-        });
-        // « Courants faibles » débordait sur la colonne des fils (revue
-        // « Nadia ») : le sigle du métier tient dans la case.
-        d.text(
-          fitText(r.section === null ? 'VDI' : `${frSection(r.section)} mm²`, 8, cols[3] - cols[2] - 4),
-          cols[2],
-          y,
-          8,
-          GREY,
-          { align: 'left' },
-        );
-        d.text(r.section === null ? '—' : `${r.wires}`, cols[3], y, 8, GREY, { align: 'left' });
-        // Le diamètre se CALCULE ici, sur le compte de fils de cette ligne :
-        // c'est la règle du tiers, et elle se vérifie du regard.
-        d.text(
-          `ICTA Ø${conduitPour(r.section, r.wires)}`,
-          cols[4],
-          y,
-          8,
-          INK,
-          { bold: true, align: 'left' },
-        );
-        y -= PAS;
-      });
-      if (c === nCol - 1 && reste > 0) {
-        d.text(
-          `+ ${reste} circuit${reste > 1 ? 's' : ''} : voir le schéma unifilaire.`,
-          x0,
-          y,
-          8,
-          GREY,
-          { align: 'left' },
-        );
-      }
-    }
+    if (rows.length === 0 || aPart) return;
+    dessinerLeTirage(d, rows, box, dispositionDuTirage(rows.length));
   };
 
   const page = planPage(ctx, sheet, undefined, false, {
@@ -6615,7 +6663,7 @@ function gainesPage(
     gaines: rows.filter((r) => r.section !== null || r.breaker !== null).map((r) => r.mark),
     // Le tableau de tirage a sa place en haut ; le plan se pose dessous, ses
     // chaînes de cotes comprises.
-    reserveHaut: hauteurDuTirage(rows.length),
+    reserveHaut: aPart ? 0 : hauteurDuTirage(rows.length),
   });
   return page;
 }
@@ -9909,6 +9957,16 @@ function planifierUnNiveau(
       // `gainesPage` dessine sur `planPage`, cheminement compris.
       depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs] },
     });
+    if (tirageAPart(rangs.length)) {
+      electricite.push({
+        genre: 'gaines',
+        titre: 'Tirage des gaines',
+        intitule: 'Tirage des gaines',
+        partie: ELEC,
+        fabriquer: (n) => tiragePage(ctx, n, rangs),
+        depend: { ctx, lit: RIEN_DE_SELECTIF, args: [rangs] },
+      });
+    }
   }
   // Les photos d'un mur vont à sa PREMIÈRE feuille : celle de la face de
   // la pièce qui l'a relevé, d'où on l'a photographié (la première de
