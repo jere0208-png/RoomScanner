@@ -1,0 +1,13 @@
+== scan3d-exemple
+   page                                 169
+   maquette commandee                   889
+   maquette accrochee                   1986
+   maquette prete                       6191
+   visite prete                         11227
+   3D : ordre                           4113
+   3D : fini                            5959
+   total : 3D                           8039
+   calculs                              {'buildScene': ['19', '18'], 'maquetteParEtapes': ['86 pire 6'], 'meublesParEtapes': ['105 pire 12', '37 pire 7'], 'visiteParEtapes': ['82 pire 6']}
+   memoire                              229
+   plus longs arrets js                 [162, 156, 108]
+   plus longs arrets ecran              [397, 265, 102, 66, 55]
