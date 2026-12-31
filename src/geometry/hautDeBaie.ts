@@ -46,7 +46,7 @@ const meuble = (avance: number, haut: number) => avance > 0.235 && haut > 0.28;
 /** Ce que la face remue de plus que le mur d'à côté : 0 à 5 mm un coffre, 12 des plis de 2 cm. */
 const PLIS = 0.0065;
 /** Au-delà, la profondeur est lissée : tout bord a l'air d'avoir un dessous, donc aucun ne le prouve. */
-const LISSE = 0.03;
+const LISSE = 0.015;
 
 export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): HautLu {
   const demi = largeur / 2;
@@ -208,7 +208,8 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
 
   // Une boîte ? Puis, laquelle.
   if (dedans.length < 25) return dire('doute', 'irregulier');
-  if (dessous < 0.4 || pente > LISSE) return dire('doute', 'sansDessous');
+  // Un relevé qui tremble sème des points partout : il en faut plus pour y croire.
+  if (dessous < (tremble > 0.015 ? 0.7 : 0.4) || pente > LISSE) return dire('doute', 'sansDessous');
   const coffre = { avance, bas: v0, haut: v1, gauche: u0, droite: u1 };
   const deborde = Math.max(-demi - u0, u1 - demi);
   if (avance > COFFRE.avanceMax) {
