@@ -43,7 +43,7 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
 
   const cotes: (Ecrit & { corps: number })[] = cotesEcrites(r).map((x) => {
     const q = x.findByProps({ testID: 'plaque-de-cote' }).props;
-    const t = /rotate\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/.exec(String(q.transform ?? ''))!.slice(1).map(Number);
+    const t = (/rotate\(([-\d.e]+), ([-\d.e]+), ([-\d.e]+)\)/.exec(String(q.transform ?? '')) ?? ['', 0, 0, 0]).slice(1).map(Number);
     const an = (t[0] * Math.PI) / 180;
     const coins = [[q.x, q.y], [q.x + q.width, q.y], [q.x, q.y + q.height], [q.x + q.width, q.y + q.height]].map(([u, v]) =>
       aLEcran(x.findByType(Rect), { x: t[1] + (u - t[1]) * Math.cos(an) - (v - t[2]) * Math.sin(an), y: t[2] + (u - t[1]) * Math.sin(an) + (v - t[2]) * Math.cos(an) }),
