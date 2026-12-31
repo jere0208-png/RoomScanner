@@ -1,8 +1,11 @@
-// ESSAI SEULEMENT : une baignoire à la place de la douche de l'exemple, pour la voir dans une vraie pièce.
-const fs = require('fs'); const path = require('path');
-const f = path.join(process.argv[2], 'src/data/exemple.ts'); let s = fs.readFileSync(f, 'utf8');
-const change = (de, a) => { if (!s.includes(de)) throw new Error('introuvable : ' + de); s = s.replace(de, a); };
-change("meuble('douche', 8 - 0.46, 3.6 + NU + 0.46, 3)", "meuble('baignoire', 8 - 0.377, 3.6 + NU + 0.852, 3)");
-change("meuble('wc', 7.45, 6 - 0.35)", "meuble('wc', 7.02, 6 - 0.35)");
-change("meuble('ll', 6.3, 6 - 0.3)", "meuble('ll', 6.45, 6 - 0.3)");
-fs.writeFileSync(f, s);
+const fs=require('fs');const f=process.argv[2]+'/src/data/exemple.ts';let s=fs.readFileSync(f,'utf8');
+const i=s.indexOf("  meuble('frigo',"), j=s.indexOf("  // Chambre — le lit");
+if(i<0||j<0) throw 1;
+s=s.slice(0,i)+`  meuble('biblio', 0.45, 4.2 - NU - 0.142),
+  { ...meuble('biblio', 1.3, 4.2 - NU - 0.142), teinte: '#4B3527' },
+  { ...meuble('biblio', 2.5, 4.2 - NU - 0.222), id: 'large', width: 1.5, depth: 0.44 },
+  meuble('casiers4', 0.197, 1.9, 1),
+  meuble('etagereBureau', 0.127, 3.15, 1),
+  meuble('etagereFlottante', 0.112, 0.6, 1),
+`+s.slice(j);
+fs.writeFileSync(f,s);

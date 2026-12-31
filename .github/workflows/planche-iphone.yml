@@ -2,12 +2,12 @@
 name: Planche du réalisme (iPhone simulé)
 on:
   push:
-    branches: ["essai/realisme-planche", "essai/realisme-lampes"]
+    branches: ["essai/bibliotheque"]
     paths: ["tools/planche/iphone/**", ".github/workflows/planche-iphone.yml"]
 concurrency: { group: 'planche-iphone-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
 env:
-  AVANT: 02b45c3db9c4a00c10d15f936e237a0011fb7deb
+  AVANT: 54b7c5f644d35d5089f47a670ad45bf58b3bfc4c
   MAESTRO_VERSION: 2.10.0
   MAESTRO_CLI_NO_ANALYTICS: 1
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
