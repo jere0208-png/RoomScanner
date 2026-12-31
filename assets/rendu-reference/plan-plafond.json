@@ -163,7 +163,10 @@
        "rotate": "0deg"
       },
       {
-       "scale": 1
+       "scaleX": 1
+      },
+      {
+       "scaleY": 1
       },
       {
        "translateX": 0
@@ -4114,12 +4117,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -4318,12 +4315,6 @@
              "width": 39.742,
              "height": 36.607,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },
@@ -4532,12 +4523,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -4736,12 +4721,6 @@
              "width": 39.742,
              "height": 36.607,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },
@@ -4950,12 +4929,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -5154,12 +5127,6 @@
              "width": 36.607,
              "height": 39.742,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },
@@ -5368,12 +5335,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -5572,12 +5533,6 @@
              "width": 30,
              "height": 19,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },
@@ -5786,12 +5741,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -5995,12 +5944,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -6199,12 +6142,6 @@
              "width": 19,
              "height": 30,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },

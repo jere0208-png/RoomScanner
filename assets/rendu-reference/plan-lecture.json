@@ -163,7 +163,10 @@
        "rotate": "0deg"
       },
       {
-       "scale": 1
+       "scaleX": 1
+      },
+      {
+       "scaleY": 1
       },
       {
        "translateX": 0
@@ -3455,12 +3458,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -3659,12 +3656,6 @@
              "width": 35,
              "height": 31,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },
@@ -3873,12 +3864,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -4077,12 +4062,6 @@
              "width": 35,
              "height": 31,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },
@@ -4291,12 +4270,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -4500,12 +4473,6 @@
               },
               {
                "scaleY": 1
-              },
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
               }
              ]
             },
@@ -4704,12 +4671,6 @@
              "width": 87,
              "height": 75,
              "transform": [
-              {
-               "scaleX": 1
-              },
-              {
-               "scaleY": 1
-              },
               {
                "scaleX": 1
               },

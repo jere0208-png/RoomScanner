@@ -7,8 +7,8 @@ import XCTest
 
 final class Pincer: XCTestCase {
   let env = ProcessInfo.processInfo.environment
-  /// Net : 118 niveaux entre deux points voisins de l'écran. Flou, comme chez le patron : 17.
-  let nettete = 60
+  /// L'écart le plus fort entre deux points voisins de l'écran. Net : 125 à 208. Flou, comme chez le patron : 25 à 63.
+  let nettete = 90
 
   func testLeNomResteNet() {
     continueAfterFailure = true
