@@ -24,6 +24,21 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - Chaque choix se voit d'un coup d'œil sur le plan de la pièce, avec trois à cinq mots. Pas de jargon, pas de question, pas de prix.
 - Tout reste retouchable après la pose, et « Annuler » enlève tout d'un geste.
 
+## Où c'est, et comment on y travaille
+- Le cerveau : `src/geometry/propositionsLumiere.ts` (pur) ; ses nombres sourcés : `reperesLumiere.ts` ; le goût par style : `choixDuLuminaire.ts` ; la pièce lue et la pose : `pieceAEclairer.ts` ; la page : `EclairageSheet`, le réglage : `LuminaireSheet`.
+- Le banc : `node tools/eclairage/lancer.mjs <dossier neuf> [filtre] [style]`, puis `tools/eclairage/images.sh <dossier>` ; `JOURNAL=1` dit pourquoi une idée est écartée. Une pièce qui manque s'ajoute dans `tools/eclairage/logements.ts` : les épreuves la prennent aussitôt.
+- Changer un seuil, c'est rouvrir TOUTES les images : corriger une pièce en a plusieurs fois abîmé une autre.
+
+## Ce que les images ont appris
+- Compter les spots par l'écart sous plafond, puis vérifier la quantité de lumière. L'inverse remplit la pièce de spots.
+- Un spot de trop se voit plus qu'un spot en moins : près de l'îlot ou de la table déjà éclairés, il s'enlève.
+- Le point central seul éclaire peu et reste ce qu'ont la plupart des logements : on le propose toujours, en disant « lumière douce », au lieu de l'éliminer au calcul.
+- Dans un salon, la suspension va à la table basse, pas au milieu des murs ; dans une pièce à vivre, chaque coin a la sienne.
+- Un appareil au plafond ne fait pas tout bouger : on ajoute ou on retire un spot en gardant la symétrie, sinon l'idée ne se montre pas.
+- La proposition posée reprend l'identité des points qu'elle remplace : les liens et le numéro du circuit suivent.
+- Rien ne s'écrit au plan pendant l'essai : l'enregistrement automatique figerait des numéros de circuits.
+- Une vignette de luminaire se regarde d'en dessous, avec le jour qui vient de l'œil ; éclairé d'en haut, tout est gris.
+
 ## Interdits
 Marque, forme signée reconnaissable, modèle ou texture téléchargés, article qui ne se vend plus, bibliothèque nouvelle, prix.
 
