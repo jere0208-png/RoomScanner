@@ -110,7 +110,8 @@ describe('2 — l’échantillonneur ne lit l’image que si l’œil a bougé',
     expect(tick).toContain('dernierePose');
     // La comparaison vient AVANT la lecture de l'image : c'est elle qui coûte.
     expect(tick.indexOf('dernierePose')).toBeLessThan(tick.indexOf('FrameImage(camera:'));
-    expect(s).toMatch(/SEUIL_DEPLACEMENT|seuilDeplacement/);
+    // Le seuil vit dans la règle, déroulée sur Linux (`tools/essais-swift`, `laPoseLue`).
+    expect(natif('RoomScanMemoire.swift')).toMatch(/struct PoseLue \{\s+private static let DEPLACEMENT: Float = 0\.02/);
   });
 });
 

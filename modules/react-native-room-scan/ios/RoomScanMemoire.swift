@@ -69,6 +69,8 @@ struct MemoireDeProfondeur {
   /// Pixels lisibles par confiance : haute, moyenne, basse. Le premier vrai relevé dira où l'on en est.
   private(set) var confiances = SIMD3<Int>(0, 0, 0)
   private(set) var prises = 0
+  /// Images jetées, prises en tournant trop vite.
+  private(set) var rapides = 0
   /// Points refusés faute de place.
   private(set) var refus = 0
   private(set) var compte = 0
@@ -107,7 +109,10 @@ struct MemoireDeProfondeur {
     oeil: Oeil, pose: simd_float4x4
   ) {
     noter(oeil)
-    guard oeil.vitesse <= Self.TROP_VITE else { return }
+    guard oeil.vitesse <= Self.TROP_VITE else {
+      rapides += 1
+      return
+    }
     prises += 1
     let (large, haut) = (Int(oeil.largeur), Int(oeil.hauteur))
     guard large > 8, haut > 8 else { return }
@@ -281,8 +286,30 @@ struct MemoireDeProfondeur {
   func bilan() -> [String: Any] {
     let n = max(1, confiances.x + confiances.y + confiances.z)
     return [
-      "cases": compte, "refus": refus, "prises": prises, "octets": octetsPris,
+      "cases": compte, "refus": refus, "prises": prises, "rapides": rapides, "octets": octetsPris,
       "confiance": [confiances.x, confiances.y, confiances.z].map { Int((Double($0) * 100 / Double(n)).rounded()) },
     ]
+  }
+}
+
+/**
+ L'ŒIL A-T-IL BOUGÉ DEPUIS LA DERNIÈRE IMAGE GARDÉE ? Deux centimètres ou un degré.
+
+ Une image prise en tournant trop vite est jetée : elle ne compte pas comme lue.
+ Sans quoi, on se tournait d'un coup vers un mur, on s'arrêtait dessus, et l'image
+ nette d'après était sautée, « déjà lue » : ce mur restait sans profondeur.
+ */
+struct PoseLue {
+  private static let DEPLACEMENT: Float = 0.02
+  private static let ROTATION_COS: Float = 0.99985  // cos(1°)
+  private var derniere: (position: SIMD3<Float>, visee: SIMD3<Float>)?
+
+  func neuve(_ position: SIMD3<Float>, _ visee: SIMD3<Float>) -> Bool {
+    guard let p = derniere else { return true }
+    return simd_distance(p.position, position) >= Self.DEPLACEMENT || simd_dot(p.visee, visee) <= Self.ROTATION_COS
+  }
+
+  mutating func lue(_ position: SIMD3<Float>, _ visee: SIMD3<Float>, vitesse: Float) {
+    if vitesse <= MemoireDeProfondeur.TROP_VITE { derniere = (position, visee) }
   }
 }

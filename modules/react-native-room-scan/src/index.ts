@@ -357,7 +357,7 @@ export interface MesuresDuScan {
     /** Durée de cette comparaison (ms). */
     calcul: number;
     /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
-    memoire?: { cases: number; refus: number; prises: number; octets: number; confiance: number[] };
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[] };
   };
 }
 
