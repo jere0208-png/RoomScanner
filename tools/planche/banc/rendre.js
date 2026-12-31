@@ -23,13 +23,22 @@ const essayer = async (nom, f) => { try { await f(); } catch (e) { console.log('
     const voir = async (c) => { await p.evaluate((x) => window.essai.vue3d.camera(x), c); await t.attendre(350); return p.evaluate(() => window.points()); };
     const tel = () => {}; await regler(tel); const l = [];
     const vite = (c) => p.evaluate((x) => new Promise((ok) => { window.essai.vue3d.camera(x); requestAnimationFrame(() => requestAnimationFrame(() => ok(window.points()))); }), c);
-    for (const x of [5.6, 5.9, 6.2, 6.5]) for (const z of [1.5, 1.8, 2.1, 2.4, 2.7]) for (const lac of [1.4, 1.55, 1.7, 1.85, 2]) for (const tan of [-0.12, -0.2, -0.3]) { const c = [x, 1.6, z, lac, tan, FOV]; const q = await vite(c); l.push([q.length, c, q]); }
+    for (const x of [6.2, 6.5]) for (const z of [1.5, 2.1, 2.7]) for (const lac of [1.4, 1.55, 1.7, 1.85, 2]) for (const tan of [-0.12, -0.2, -0.3]) { const c = [x, 1.6, z, lac, tan, FOV]; const q = await vite(c); l.push([q.length, c, q]); }
     l.sort((a, b) => b[0] - a[0]); console.log('points par vue', l.map((q) => q[0]).join(' '));
     for (const [k, [n, c, q]] of l.slice(0, 5).entries()) { if (!n) break; await regler(tel); const r = await voir(c); await image('points-vue' + k); console.log('vue', k, JSON.stringify(c), n, r.length, JSON.stringify(q.slice(0, 30)));
       // Quel maillage, une fois retiré, emporte ces points ?
       const noms = await p.evaluate(() => { const l = []; window.essai.vue3d.scene.traverse((m) => { if (m.isMesh || m.isLineSegments) { m.__n = l.length; const c = m.material.color; l.push(`${m.type} ${m.renderOrder} ${c ? c.getHexString() : m.material.type} ${m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3}`); } }); return l; });
       for (let m = 0; m < noms.length; m++) { await p.evaluate((m) => window.essai.vue3d.scene.traverse((o) => { if (o.__n === m) o.visible = false; }), m); const s = await voir(c); await p.evaluate((m) => window.essai.vue3d.scene.traverse((o) => { if (o.__n === m) o.visible = true; }), m); const reste = r.filter(([a, b]) => s.some(([e, f]) => e === a && f === b)).length; if (reste < r.length) console.log('   sans', noms[m], ': il en reste', reste, 'sur', r.length, 'total', s.length); } }
     await regler(tel);
+  });
+  if (process.argv[4] === 'points') await essayer('tirets du mur', async () => {
+    await p.evaluate(() => { const v = window.essai.vue3d, o = v.camera; v.camera = function (c) { window.derniere = c; return o.call(this, c); }; });
+    await t.toucher('Aller dans : Séjour-cuisine', 3000); const cam = await p.evaluate(() => window.derniere); console.log('séjour', JSON.stringify(cam));
+    console.log('traits', await p.evaluate(() => { const a = window.essai.vue3d.donnees().aretes; const l = []; for (let k = 0; k < a.length; k += 6) { const s = Array.from(a.slice(k, k + 6)).map((x) => +x.toFixed(3)); if (Math.abs(s[0] - s[3]) < 0.02 && Math.abs(s[2] - s[5]) < 0.02 && s[2] > 3.9 && s[2] < 4.5) l.push(s.join(',')); } return l.join(' | '); }));
+    console.log('faces', await p.evaluate(() => { const m = window.essai.vue3d.donnees().maillage; const l = []; for (let k = 0; k < m.length; k += 12) { const s = Array.from(m.slice(k, k + 9)).map((x) => +x.toFixed(3)); if ([2, 5, 8].every((i) => s[i] > 4.05 && s[i] < 4.16) && [0, 3, 6].every((i) => s[i] < 3.6)) l.push(s.join(',')); } return l.join(' | '); }));
+    const carre = () => p.evaluate(() => { const c = window.essai.vue3d.r.domElement; const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 640, c.width, 500).data; let n = 0; const o = []; for (let b = 0; b < 500; b++) for (let a = 540; a < 640; a++) { const k = (b * c.width + a) * 4; const g = (d[k - 8] + d[k + 8]) / 2; if (Math.abs(d[k] - g) > 8) { n++; if (o.length < 12) o.push([a, b + 640, d[k], d[k + 1], d[k + 2], Math.round(g)]); } } return n + ' ' + JSON.stringify(o); });
+    const cache = (q) => p.evaluate((q) => window.essai.vue3d.scene.traverse((m) => { if (m.__w === undefined) m.__w = m.visible; m.visible = m.__w; if (q === 'traits' && m.isLineSegments) m.visible = false; if (q === 'bâti' && m.isMesh && m.material.isShaderMaterial && m.material.uniforms.poli.value === 0 && !m.renderOrder) m.visible = false; }), q);
+    for (const q of ['rien', 'traits', 'bâti']) { await cache(q); await p.evaluate((c) => window.essai.vue3d.camera(c), cam); await t.attendre(800); console.log('tirets, sans', q, await carre()); if (q === 'rien') await image('tirets'); }
   });
   await essayer('fin de visite', () => t.toucher('Terminer la visite', 2500));
   await t.fermer();
