@@ -161,10 +161,11 @@ export const tracerLesRetours = (segments: WallSeg[], lus: readonly RetourDuMur[
 /**
  * La surface a-t-elle bougé de ce qu'il prend ? Un peu plus, dans l'axe d'une
  * cloison épaisse ; jamais moins de la moitié : c'est la voisine qui l'aurait pris.
+ * Un bout de cloison, lui, devient UN trait et son épaisseur : il ne prend rien.
  */
-const bouge = (ecart: number, prise: number) => {
+const bouge = (ecart: number, prise: number, refend: boolean) => {
   const [p, de] = [Math.abs(prise), ecart * Math.sign(prise)];
-  return de < 0.06 + 0.25 * p && de > -Math.min(0.06 + 0.25 * p, 0.5 * p);
+  return de < 0.06 + 0.25 * p && de > -(refend ? p + 0.06 : Math.min(0.06 + 0.25 * p, 0.5 * p));
 };
 
 export function* poserParEtapes(segments: readonly WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): ParEtapes<RetoursPoses> {
@@ -186,7 +187,7 @@ export function* poserParEtapes(segments: readonly WallSeg[], lus: readonly Reto
       }
       const apres = pieces(essai.murs);
       const ecart = somme(avant) - somme(apres) - essai.prise;
-      if (avant.length > 0 && apres.length === avant.length && bouge(ecart, essai.prise)) {
+      if (avant.length > 0 && apres.length === avant.length && bouge(ecart, essai.prise, r.type === 'refend')) {
         murs = essai.murs;
         avant = apres;
         out.poses++;

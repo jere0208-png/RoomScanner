@@ -4447,10 +4447,10 @@ export function fusionnerMursDoubles(
     vient sur l'axe.
   */
   const JEU = 0.08;
-  const recaler = (p: Pt, w: WallSeg): Pt => {
+  const recaler = (p: Pt, w: WallSeg, sur = recales): Pt => {
     const lw = segLength(w) || 1;
     const uw = { x: (w.b.x - w.a.x) / lw, z: (w.b.z - w.a.z) / lw };
-    for (const r of recales) {
+    for (const r of sur) {
       if (Math.abs(uw.x * r.u.x + uw.z * r.u.z) > 0.7) continue;
       const t = (p.x - r.origine.x) * r.u.x + (p.z - r.origine.z) * r.u.z;
       if (t < r.de - 0.1 || t > r.a + 0.1) continue;
@@ -4463,7 +4463,24 @@ export function fusionnerMursDoubles(
   };
   const fusionnes = new Set(recales.map((r) => r.id));
   const poser = (w: WallSeg, end: 'a' | 'b'): Pt => auNoeud.get(`${w.id}:${end}`) ?? (fusionnes.has(w.id) ? w[end] : recaler(w[end], w));
-  return out.map((w) => (w.type !== 'wall' || decoupes.has(w.id) ? w : { ...w, a: poser(w, 'a'), b: poser(w, 'b') }));
+  /*
+    LE BOUT D'UNE CLOISON EST DANS SON ÉPAISSEUR — une cloison qui finit dans la
+    pièce a trois faces. Les deux longues font un trait, et la petite, qui les
+    relie, tombait tout entière sur leur axe : un mur de 1 à 4 cm au bout du
+    trait, un quart des fois sur un relevé propre, sept sur dix sur un relevé
+    tremblé. Le trait va déjà jusque-là. Si un autre mur passe ou finit là, ce
+    n'est pas un bout : une cloison en baïonnette y tourne.
+  */
+  const leBout = (w: WallSeg) =>
+    recales.some((r) => {
+      if (fusionnes.has(w.id) || segLength(w) > r.faces[1] - r.faces[0] + 2 * JEU) return false;
+      const [a, b] = [recaler(w.a, w, [r]), recaler(w.b, w, [r])];
+      if (a === w.a || b === w.b || Math.hypot(a.x - b.x, a.z - b.z) >= DEUX_FACES) return false;
+      return !out.some((x) => x !== w && x.id !== r.id && x.type === 'wall' && [w.a, w.b].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12));
+    });
+  return out
+    .filter((w) => w.type !== 'wall' || decoupes.has(w.id) || !leBout(w))
+    .map((w) => (w.type !== 'wall' || decoupes.has(w.id) ? w : { ...w, a: poser(w, 'a'), b: poser(w, 'b') }));
 }
 
 /**
