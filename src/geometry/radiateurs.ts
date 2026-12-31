@@ -147,7 +147,12 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
   });
   if (!bords.includes('mur') || bords.includes('vide')) return 'bordPasVu';
 
-  /* AU-DESSUS : le mur nu, ou la fenêtre ; rien qui s'avance. */
+  /*
+    AU-DESSUS : le mur nu, vu juste au-dessus de lui (sous une fenêtre, l'allège dépasse) ;
+    sous un plateau de bureau on n'en voit rien, et sa hauteur serait inventée.
+  */
+  const vues = new Set(milieu.filter((c) => c.face === 0 && c.v > r.haut && c.v < r.haut + 0.15 && Math.abs(c.w) < 0.05).map((c) => col(c.u)));
+  if (vues.size < 0.5 * Math.floor((large - 0.08) / COL)) return 'hautPasVu';
   const auRas = pese(cells.filter((c) => c.face === 0 && c.u > r.de + 0.04 && c.u < r.a - 0.04 && c.v > r.haut + 0.02 && c.v < r.haut + 0.2 && c.w > 0.04 && c.w < 0.32));
   if (auRas > 0.2 * 2 * pleine) return 'monte';
   const surLui = milieu.filter((c) => c.j > dessus && c.v < 1.65);

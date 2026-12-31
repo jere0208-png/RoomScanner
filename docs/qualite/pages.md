@@ -62,6 +62,10 @@ Deux lecteurs : un indice, pas une statistique.
 ### Le meuble choisi
 - La flèche ronde se lisait « revenir en arrière ». Changé : l'objet et la flèche qui le tourne, le même dessin pour le meuble, le mur et l'étage (`flechequitourne`).
 - Les ronds suivent le meuble et peuvent couvrir ce qui est autour : c'est voulu, pour ne pas supprimer le mauvais.
+- Lecteurs (31/12, deux ; buts : une deuxième table, puis bouger la table et ses chaises) : **échec deux sur deux**. La retraitée touche « + Meuble » et craint d'effacer la table ; l'étudiant ne trouve rien pour prendre l'ensemble. Personne ne lit des ronds sans mots.
+- Proposé, planche faite (`essai/pages`, proposition `ficheC`) : la même fiche que la porte, « Tourner, Dupliquer, Plusieurs, Mesures, Retirer ». Relue : **comprise deux sur deux**, « Dupliquer » et « Plusieurs » du premier doigt.
+- Si le patron dit oui, à régler avant de coder : « Plusieurs » reste flou (essayer « Choisir plusieurs ») ; « Mesures » garde la règle, son cadre se lit « recadrer une photo » ; l'icône de la fiche est celle du meuble touché, pas un fauteuil ; la rotation libre, aujourd'hui sur le rond, doit rester quelque part (dans l'essai : sous « Mesures »).
+- La table glisse seule, ses chaises restent (mesuré sur l'exemple). Choisies ensemble, elles la suivent au milieu de la pièce, mais près d'un mur chacune se range pour soi : table et chaises se dispersent (jusqu'à 60 cm). Un vrai « la table emmène ses chaises » doit s'arrêter en bloc.
 
 ### La visite
 - **Garder** : le bonhomme pour avancer, les noms des pièces. Deux sur deux.
@@ -91,6 +95,20 @@ Deux lecteurs : un indice, pas une statistique.
 - « Ambiance » n'est compris par aucun des deux (« une ambiance lumineuse ou un style ? »), et « Lampes » juste à côté renforce le doute. « Cette pièce » non plus : on ne voit pas que c'est un choix.
 - Proposé, planche faite : « Style », et les deux choix côte à côte, « Cette pièce » et « Toutes ».
 
+### Le sens d'une porte
+- **Garder** : « Charnière », deux sur deux. « Modèle » et « Position » font hésiter, sans tromper.
+
+### La page du PDF
+- **Garder** : « Débloquer le PDF », le cadenas, le filigrane. Compris.
+- « Métré » inconnu d'un artisan peintre. Changé : la carte dit « Toutes les mesures en tableau, pour vos artisans ».
+- L'interrupteur vert sur bleu était celui du navigateur, pas de l'iPhone : corrigé au banc.
+
+### Le profil
+- But : savoir si l'on paye. Compris. « Restaurer l'achat » faisait peur (« est-ce que ça va me faire payer ? »). Changé : « Déjà abonné : rien à repayer » dessous (`dejaabonne`).
+
+### Le rond bleu à coche, dans l'édition
+- Trouvé quand on veut finir (voir la fiche du mur et l'édition), mais pas compris de qui vient de toucher un meuble ou une porte : trois lecteurs sur quatre (« valider, fermer ou enregistrer ? », « je n'y touche pas »). Le patron a tranché : il ne bouge pas. Noté seulement.
+
 ## Pas lues, dans l'ordre où un nouveau les rencontre
-Images et buts prêts : le sens d'ouverture d'une porte, une fenêtre, un meuble choisi, autres formats, page du PDF, offre Pro, accueil avec un plan, menu d'un plan, « Mes plans » vide, profil, poser une question.
+Images et buts prêts : une fenêtre, autres formats, offre Pro, accueil avec un plan, menu d'un plan, « Mes plans » vide, poser une question.
 À préparer : fin du scan quand un mur manque ou qu'il n'y en a aucun ; 3D ; menu du plan ; dessiner ; tracer les murs ; mesurer ; afficher ; menu de la pièce ; hauteur, fiche, couper, fusionner ; notifications.

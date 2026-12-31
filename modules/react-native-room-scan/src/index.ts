@@ -433,7 +433,7 @@ export interface RadiateurLu {
     /** Il continue vers le haut ; il touche le sol ; il est accroché trop haut ; il s'avance trop. */
     | 'monte' | 'auSol' | 'haut' | 'epais'
     /** Son bas, ses côtés n'ont pas été vus ; quelque chose est devant lui. */
-    | 'basPasVu' | 'bordPasVu' | 'cache'
+    | 'basPasVu' | 'bordPasVu' | 'hautPasVu' | 'cache'
     /** Une planche appuyée ; un meuble que RoomPlan a vu là. */
     | 'penche' | 'ondule' | 'meuble';
 }
