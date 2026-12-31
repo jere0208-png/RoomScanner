@@ -81,6 +81,7 @@ beforeEach(() => {
   mockRefus = null;
   mockAttente = null;
   resetPersistCache();
+  (RoomScan.isSupported as jest.Mock).mockResolvedValue(true);
   act(() => {
     useUsage.setState({ charge: true, modeElec: false, choisi: true });
     useAccountStore.setState({ plansUtilises: 0, pro: true, bonusEssais: 0 });
@@ -279,9 +280,11 @@ describe('ce que le plan en cours devient', () => {
   });
 
   it('son dossier est à la corbeille : il devient un plan à lui seul', async () => {
-    await ranger(enCours({ saveId: 'p' }), [plan('p', { corbeille: 5_000 })]);
+    // Jeté tout à l'heure : au bout de trente jours, l'accueil l'aurait effacé.
+    const jete = Date.now();
+    await ranger(enCours({ saveId: 'p' }), [plan('p', { corbeille: jete })]);
     expect(st().saves).toHaveLength(2);
-    expect(st().saves.find((s) => s.id === 'p')).toMatchObject({ corbeille: 5_000, walls: [{ id: 'a1' }] });
+    expect(st().saves.find((s) => s.id === 'p')).toMatchObject({ corbeille: jete, walls: [{ id: 'a1' }] });
     expect(comptes()).toBe(1);
   });
 

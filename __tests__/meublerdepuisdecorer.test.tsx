@@ -31,8 +31,9 @@ afterEach(() => act(() => t.unmount()));
 const st = () => useScanStore.getState();
 const decor = () => t.root.findByType(DecorSheet);
 const catalogue = () => t.root.findByType(FurnitureSheet).props;
+/** Avec un étage, une pièce se dit « Bureau · 1er étage ». */
 const dansDecorer = (nom: string) =>
-  act(() => decor().findAll((n) => (n.props.accessibilityLabel ?? n.props.label) === nom && typeof n.props.onPress === 'function')[0].props.onPress());
+  act(() => decor().findAll((n) => String(n.props.accessibilityLabel ?? n.props.label).split(' · ')[0] === nom && typeof n.props.onPress === 'function')[0].props.onPress());
 
 /** « Décorer » de l'accueil, puis l'onglet Meubles du Bureau, vidé de ses meubles. */
 const surLeBureau = (plus: (ex: ReturnType<typeof appartementExemple>) => object = () => ({})) => {
