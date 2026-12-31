@@ -14,7 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { G, Rect } from 'react-native-svg';
 import { act, type ReactTestInstance } from 'react-test-renderer';
-import { roomParts, type Pt } from '../src/geometry/floorplan';
+import { longueurCotee, roomParts, type Pt } from '../src/geometry/floorplan';
 import { pointInPolygon } from '../src/geometry/appearance';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran } from '../tools/epreuves/feuille';
@@ -130,14 +130,20 @@ function refendsLus(r: ReactTestInstance) {
   return out;
 }
 
-it('un refend dit la même longueur, du même côté, sur tous les téléphones', () => {
+it('un refend dit la même longueur sur tous les téléphones, et du même côté si ses faces diffèrent', () => {
   const lus = new Map<string, Set<string>>();
   for (const L of [320, 375, 390, 402, 430, 768]) {
     const { r } = monter({ editable: true }, L);
     for (const [mur, dit] of refendsLus(r)) lus.set(mur, (lus.get(mur) ?? new Set()).add(dit));
   }
   expect(lus.size).toBeGreaterThan(3);
-  expect([...lus].filter(([, dits]) => dits.size > 1).map(([mur, dits]) => `${mur} : ${[...dits].join(' ou ')}`)).toEqual([]);
+  const longueurs = (dits: Set<string>) => new Set([...dits].map((d) => d.split(' dans ')[0])).size;
+  expect([...lus].filter(([, dits]) => longueurs(dits) > 1).map(([mur, dits]) => `${mur} : ${[...dits].join(' ou ')}`)).toEqual([]);
+  const parts = roomParts(st().walls, st().rooms);
+  for (const w of st().walls) {
+    const siennes = parts.filter((p) => p.walls.some((x) => x.id === w.id));
+    if (new Set(siennes.map((p) => longueurCotee(st().walls, w, [p]).toFixed(2))).size > 1) expect((lus.get(w.id) ?? new Set()).size).toBeLessThan(2);
+  }
   // Coupée au milieu de la face du séjour (4,13 m), la cloison y dirait un morceau : 3,60 m.
   expect([...(lus.get('refend') ?? [])]).toEqual(['3,53 m dans Chambre']);
 });

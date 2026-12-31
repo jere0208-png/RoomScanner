@@ -18,6 +18,7 @@ import { Rect, Text as SvgText } from 'react-native-svg';
 import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { act } from 'react-test-renderer';
 import * as abreviations from '../src/geometry/floorplan';
+import { largeurDuMot } from '../src/ui/feuilleDuPlan';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran } from '../tools/epreuves/feuille';
 import { cotes, monterLePlan, noms } from '../tools/epreuves/motsDuPlan';
@@ -99,7 +100,7 @@ it('le fond d’un nom ne teinte pas la pièce d’à côté', () => {
   for (const f of fonds) {
     const siens = textes.filter((t) => Math.abs(t.x - (f.x + f.width / 2)) < 1 && t.y > f.y && t.y < f.y + f.height + 2);
     expect(siens.length).toBeGreaterThan(0);
-    expect(f.width).toBeLessThanOrEqual(Math.max(...siens.map((t) => t.t.length * t.fontSize * (t.t.length < 10 ? 0.6 : 0.52))) + 6.1);
+    expect(f.width).toBeLessThanOrEqual(Math.max(...siens.map((t) => largeurDuMot(t.t) * t.fontSize)) + 6.1);
   }
 });
 

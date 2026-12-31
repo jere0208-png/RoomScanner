@@ -430,9 +430,9 @@
              "fill"
             ],
             "testID": "fond-du-nom",
-            "x": 493.437,
+            "x": 492.842,
             "y": 288.167,
-            "width": 63.46,
+            "width": 64.65,
             "height": 45.5
            },
            "children": null
@@ -1186,7 +1186,7 @@
              0,
              1,
              525.167,
-             310.917
+             298.417
             ],
             "testID": "doigt-nom-room-1"
            },
@@ -1201,26 +1201,9 @@
               "propList": [
                "fill"
               ],
-              "x": -23.05,
-              "y": -18.75,
-              "width": 46.1,
-              "height": 12.5
-             },
-             "children": null
-            },
-            {
-             "type": "RNSVGRect",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 0
-              },
-              "propList": [
-               "fill"
-              ],
-              "x": -25.7,
+              "x": -20.057,
               "y": -6.25,
-              "width": 51.4,
+              "width": 40.115,
               "height": 12.5
              },
              "children": null
@@ -1235,9 +1218,26 @@
               "propList": [
                "fill"
               ],
-              "x": -29.73,
+              "x": -26.175,
               "y": 6.25,
-              "width": 59.46,
+              "width": 52.35,
+              "height": 12.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "x": -30.325,
+              "y": 18.75,
+              "width": 60.65,
               "height": 12.5
              },
              "children": null
@@ -5713,13 +5713,13 @@
            "left": 0,
            "top": 0,
            "width": 87,
-           "height": 50,
+           "height": 75,
            "transform": [
             {
              "translateX": 481.667
             },
             {
-             "translateY": 285.917
+             "translateY": 260.917
             },
             {
              "rotate": "0rad"
@@ -5739,7 +5739,7 @@
              "left": 0,
              "top": 0,
              "width": 87,
-             "height": 50,
+             "height": 75,
              "transform": [
               {
                "scale": 1
@@ -5755,7 +5755,7 @@
               "style": {
                "position": "absolute",
                "left": 0,
-               "top": 0,
+               "top": 25,
                "width": 87,
                "height": 50
               },

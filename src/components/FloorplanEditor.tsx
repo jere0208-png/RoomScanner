@@ -523,6 +523,7 @@ import {
   BORNES_DES_MOTS,
   cadrerLePlan,
   encreDuNom,
+  largeurDuMot,
   encreDuPlan,
   RESSERRES_DES_NOMS,
   CORPS_DES_COTES,
@@ -1060,6 +1061,15 @@ interface NomPose {
   pose: PoseDuNom;
   /** Abrégé ou sorti à l'ouverture : comment il s'écrit une fois que le zoom lui a fait de la place, et à partir d'où. */
   ample?: { des: number; nom: NomPose };
+}
+/** Où deux traits se croisent. */
+function croisee(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }) {
+  const [ux, uy, vx, vy] = [b.x - a.x, b.y - a.y, d.x - c.x, d.y - c.y];
+  const det = ux * vy - uy * vx;
+  if (Math.abs(det) < 1e-9) return null;
+  const t = ((c.x - a.x) * vy - (c.y - a.y) * vx) / det;
+  const s = ((c.x - a.x) * uy - (c.y - a.y) * ux) / det;
+  return t >= 0 && t <= 1 && s >= 0 && s <= 1 ? { x: a.x + ux * t, y: a.y + uy * t } : null;
 }
 /** Le milieu de sa boîte sur la feuille `m`, écrit `k` fois plus grand qu'à l'ouverture. */
 const milieuDuNom = (car: NomPose, m: Pick<EffMapping, 'toPx'>, k: number) => {
@@ -2868,7 +2878,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     });
     /** Ses seules lettres, sans la marge : ce que l'œil voit toucher un meuble. */
     const lettres = (ls: { t: string; role: string }[], f = 1) => ({
-      w: Math.max(...ls.map((l) => l.t.length * TAILLES[l.role] * f * (l.t.length < 10 ? 0.6 : 0.52))) + 2,
+      w: Math.max(...ls.map((l) => largeurDuMot(l.t) * TAILLES[l.role] * f)) + 2,
       h: ((ls.length - 1) * LH + 0.75 * TAILLES[ls[0].role]) * f + 2,
     });
     /*
@@ -2956,7 +2966,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           departs.push(mMots.toMeters({ x: centre.x + dx, y: centre.y + dy }));
         }
       }
-      let mieux: { pos: Pt; rappel: Pt; traverse: boolean } | null = null;
+      let mieux: { pos: Pt; rappel: Pt; traverse: boolean; defaut: number } | null = null;
       let fauteDuMieux = Infinity;
       for (const depart of departs) {
         for (const r of [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6]) {
@@ -3002,10 +3012,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               traverse = autres.some((cp) => insidePoly(e, cp));
             }
             const defaut = (traverse ? 2 : 0) + (barre ? 1 : 0);
-            if (defaut === 0) return { ...place, traverse };
+            if (defaut === 0) return { ...place, traverse, defaut };
             if (defaut < fauteDuMieux) {
               fauteDuMieux = defaut;
-              mieux = { ...place, traverse };
+              mieux = { ...place, traverse, defaut };
             }
           }
         }
@@ -3321,9 +3331,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         blanc du dehors, et un trait fin le relie à sa pièce.
       */
       if (!place && avecAire) {
-        const compact = dernier;
-        const box = emprise(compact);
-        const dehors = horsDesPieces(part, box.w, box.h, placesHors);
+        // Dehors, la place ne manque pas : son nom entier, s'il n'y barre rien de plus que l'abrégé.
+        const sorties = [textes.slice(0, 2), dernier]
+          .filter((v, i) => i > 0 || (v !== dernier && roomName !== ''))
+          .map((compact) => {
+            const box = emprise(compact);
+            return { compact, box, dehors: horsDesPieces(part, box.w, box.h, placesHors) };
+          });
+        const { compact, box, dehors } = sorties.reduce((m, s) => ((s.dehors?.defaut ?? 9) < (m.dehors?.defaut ?? 9) ? s : m));
         // Un trait à travers le bureau, jusque sur son nom ? Mieux vaut, chez
         // soi, passer sur le battant de sa porte.
         const chezElle = dehors?.traverse
@@ -5508,16 +5523,23 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const [w, h] = [car.wpx * k, car.hpx * k];
       const bx = Math.max(p.x - w / 2, Math.min(p.x + w / 2, r.x));
       const by = Math.max(p.y - h / 2, Math.min(p.y + h / 2, r.y));
+      const l = Math.hypot(r.x - bx, r.y - by) || 1;
+      const [ux, uy] = [(r.x - bx) / l, (r.y - by) / l];
       return (
         <CacheEnVol key={`rappel-${id}`} piece={id}>
           <G testID={`rappel-${id}`} pointerEvents="none">
+            {/* Une cote totale croisée s'ouvre autour de lui : on ne prend pas l'un pour l'autre. */}
+            {cotesTotales.map((s) => {
+              const x = mMots && croisee({ x: bx, y: by }, r, mTraits.toPx(mMots.toMeters(s.a)), mTraits.toPx(mMots.toMeters(s.b)));
+              return x ? <Line testID="passage-du-rappel" key={s.cle} x1={x.x - 3 * ux} y1={x.y - 3 * uy} x2={x.x + 3 * ux} y2={x.y + 3 * uy} stroke={c.surface} strokeWidth={8} /> : null;
+            })}
             <Line x1={bx} y1={by} x2={r.x} y2={r.y} stroke={c.inkSoft} strokeWidth={0.8} />
             <Circle cx={r.x} cy={r.y} r={1.8} fill={c.inkSoft} />
           </G>
         </CacheEnVol>
       );
     });
-  }, [mTraits, view.zoom, encreTraits, pleinCadre, selectedCeilingId, cartouches, c]);
+  }, [mTraits, mMots, cotesTotales, view.zoom, encreTraits, pleinCadre, selectedCeilingId, cartouches, c]);
 
   const coucheDesCartouches = useMemo(() => {
     if (!mMots) return null;
@@ -5620,8 +5642,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     testID="halo-nom"
                     x={p.x}
                     y={p.y + l.y + l.size * 0.35}
-                    fill={fillOf(part.roomId)}
-                    stroke={fillOf(part.roomId)}
+                    // Sorti de sa pièce, il est sur la page : le sol de sa pièce l'entourait d'une tache.
+                    fill={car.rappel ? c.surface : fillOf(part.roomId)}
+                    stroke={car.rappel ? c.surface : fillOf(part.roomId)}
                     strokeWidth={3 * k}
                     strokeLinejoin="round"
                     fontSize={l.size}
@@ -7669,7 +7692,7 @@ function lignesDuNom(car: Pick<NomPose, 'textes' | 'hpx' | 'echelle'>, echelleIm
     k,
     lignes: car.textes.map(({ t, role }, li) => {
       const corps = CORPS[role] * k;
-      return { corps, haut, y: -car.hpx / 2 + 4 * k + (li + 0.5) * haut, large: t.length * corps * (t.length < 10 ? 0.6 : 0.52) + 2 };
+      return { corps, haut, y: -car.hpx / 2 + 4 * k + (li + 0.5) * haut, large: largeurDuMot(t) * corps + 2 };
     }),
   };
 }

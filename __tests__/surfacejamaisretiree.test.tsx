@@ -19,7 +19,9 @@ import { View } from 'react-native';
 import { G, Line, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
+import { light } from '../src/theme';
 import { useScanStore } from '../src/store/scanStore';
+import { useUsage } from '../src/store/usage';
 import {
   detectRooms,
   mergeColinear,
@@ -112,6 +114,38 @@ describe('le cartouche d’un réduit', () => {
     const t = plan(320, 520);
     const sejour = parts.find((p) => !pointInPolygon({ x: 7.5, z: 0.4 }, p.surface!.pts))!;
     expect(t.root.findAllByType(G).find((g) => g.props.testID === `rappel-${sejour.roomId}`)).toBeUndefined();
+  });
+});
+
+describe('un nom sorti de sa pièce — refus du design, 31/12/2026', () => {
+  beforeEach(() => useUsage.setState({ modeElec: false, charge: true, choisi: true }));
+  /** Un réduit au coin du bas, à droite : la cote totale court dessous. */
+  const auCoin = (nom: string, w: number, h: number) => {
+    const murs = splitAtJunctions(
+      weldCorners([mur('n', 0, 0, 8, 0), mur('e', 8, 0, 8, 6), mur('s', 8, 6, 0, 6), mur('o', 0, 6, 0, 0), mur('r-o', 7, 6, 7, 4.8), mur('r-n', 7, 4.8, 8, 4.8)]),
+    );
+    const pieces = detectRooms(murs);
+    const ps = roomParts(murs, pieces.map((r, i) => ({ id: `p${i}`, wallIds: r.wallIds })));
+    const petite = ps.find((p) => pointInPolygon({ x: 7.5, z: 5.5 }, p.surface!.pts))!;
+    const t = plan(w, h);
+    act(() => useScanStore.setState({ walls: murs, rooms: ps.map((p, i) => ({ id: p.roomId, wallIds: pieces[i].wallIds, name: p === petite ? nom : 'Séjour' })) as never }));
+    const trait = t.root.findAllByType(G).find((g) => g.props.testID === `rappel-${petite.roomId}`)!.findAllByType(Line).pop()!.props;
+    return { t, trait };
+  };
+  it('la cote totale qu’il croise s’ouvre pour laisser passer son trait', () => {
+    const { t, trait } = auCoin('WC', 320, 520);
+    const passages = t.root.findAll((n) => n.type === Line && n.props.testID === 'passage-du-rappel').map((n) => n.props);
+    expect(passages).toHaveLength(1);
+    expect(passages[0].strokeWidth).toBeGreaterThan(3);
+    // Sur le trait, court : il n'efface que la croisée.
+    expect(Math.hypot(passages[0].x2 - passages[0].x1, passages[0].y2 - passages[0].y1)).toBeLessThan(10);
+    expect(Math.abs((trait.x2 - trait.x1) * (passages[0].y1 - trait.y1) - (trait.y2 - trait.y1) * (passages[0].x1 - trait.x1))).toBeLessThan(0.5);
+  });
+  it('dehors, il a la place : il s’écrit en entier, sur la page et non sur sa pièce', () => {
+    const { t } = auCoin('Salle de bains', 320, 520);
+    const lettres = t.root.findAllByType(SvgText).filter((n) => /Salle de bains|SdB/.test(texteDe(n)));
+    expect(new Set(lettres.map(texteDe))).toEqual(new Set(['Salle de bains']));
+    expect(lettres.find((n) => n.props.testID === 'halo-nom')!.props.fill).toBe(light.surface);
   });
 });
 
