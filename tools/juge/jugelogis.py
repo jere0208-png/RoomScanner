@@ -69,14 +69,14 @@ def un(x):
     RF=[(w[:2],w[2:4],w[4]/2) for w in x['w'] if w[0] is not None]
     faux=0
     for a,b,_ in RF:
-        L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/.05))
+        L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/.12))
         for j in range(n):
             q=[a[0]+(b[0]-a[0])*(j+.5)/n,a[1]+(b[1]-a[1])*(j+.5)/n]
             if any(dans(q,v['c']) for v in V) and min(ds(q,*f) for f in VF)>.2: faux+=L/n
     if faux>.25: o['murFaux']=1;det.append(f"mur faux {faux:.2f} m")
     man=0
     for a,b in VF:
-        L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/.05))
+        L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/.12))
         for j in range(n):
             q=[a[0]+(b[0]-a[0])*(j+.5)/n,a[1]+(b[1]-a[1])*(j+.5)/n]
             if min((ds(q,c,d)-e for c,d,e in RF),default=9)>.12+(.3 if any(z[4]>.2 for z in x['w']) and not x['l'] else 0): man+=L/n

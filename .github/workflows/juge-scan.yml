@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]')
+    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -147,7 +147,7 @@ jobs:
           git add resultats && git commit -m 'Essai : logements ordinaires' && git push origin HEAD:essai/juge-scan
   # Deux versions ou plus, les mêmes logements : `tools/juge/duel` donne `nom sha` par ligne, la première est la référence.
   liste:
-    if: contains(github.event.head_commit.message, '[duel]')
+    if: contains(github.event.head_commit.message, '[duel]') || contains(github.event.head_commit.message, '[banc]')
     runs-on: ubuntu-latest
     outputs: { v: '${{ steps.l.outputs.v }}' }
     steps:
@@ -156,6 +156,7 @@ jobs:
         run: echo "v=$(python3 -c "import json;print(json.dumps([l.strip() for l in open('tools/juge/duel') if l.strip()]))")" >> "$GITHUB_OUTPUT"
   duel:
     needs: liste
+    if: contains(github.event.head_commit.message, '[duel]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -183,9 +184,82 @@ jobs:
           esac; wait; ls -la "$D"
       - uses: actions/upload-artifact@v4
         with: { name: 'd-${{ env.V }}-${{ matrix.part }}', path: '${{ runner.temp }}/s' }
+  banc:
+    needs: liste
+    if: contains(github.event.head_commit.message, '[banc]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.liste.outputs.v) }}
+        part: [logis, scan, casse]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          set -- ${{ matrix.v }}; echo "V=$1" >> "$GITHUB_ENV"; git worktree add ../v $2; ln -s "$PWD/node_modules" ../v/node_modules; cp tools/juge/*.test.ts ../v/__tests__/
+          D="$RUNNER_TEMP/s"; mkdir -p "$D"; cd ../v; NEUFS='croix 20-60|baionnette|niche|conduit 20|cloison fine 7-14|poteau 8-14|gaine 8-15|passage etroit'
+          une() { n=$1; f=$2; shift 2; env "$@" SORTIE="$D/$n.json" npx jest --runInBand --forceExit --runTestsByPath __tests__/$f.test.ts > "$D/$n.log" 2>&1 || { echo "RATÉ $n"; tail -30 "$D/$n.log"; }; }
+          case ${{ matrix.part }} in
+          logis) for g in 1 2 3 4; do une l$g jugelogis G=${g}90001 N=15 & done ;;
+          scan) i=0; for f in '^F1' '^(N0|G2)' '^(V3|D3)' '^(F2|P5|X4)'; do i=$((i+1)); une s$i jugescan G=9300001 N=100 F="$f" & done ;;
+          casse) une c1 jugecasse N=60 G=41000000 BRUIT=0.007 & une c2 jugecasse N=60 G=42000000 BRUIT=0.015 & une c3 jugecasse2 N=40 G=44000000 BRUIT=0.007 & une c4 jugecasse3 N=60 G=43000000 BRUIT=0.007 & ;;
+          esac; wait; ls -la "$D"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'd-${{ env.V }}-${{ matrix.part }}', path: '${{ runner.temp }}/s' }
+  profondeur:
+    if: contains(github.event.head_commit.message, '[banc]') || contains(github.event.head_commit.message, '[profondeur]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { v: ['ens e98a12e', 'suite 2853273'], part: [1, 2] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          set -- ${{ matrix.v }}; echo "V=$1" >> "$GITHUB_ENV"; git worktree add ../v $2; ln -s "$PWD/node_modules" ../v/node_modules; mkdir -p ../v/tools/juge "$RUNNER_TEMP/s"; cp tools/juge/{sim,scenes}.ts ../v/tools/juge/; cp tools/juge/jugecoulissant.test.ts ../v/__tests__/
+          for k in 1 2 3 4; do g=${{ matrix.part }}$k; (N=9 G=$g SORTIE="$RUNNER_TEMP/s/g$g.json" node tools/juge/nu.cjs "$PWD/../v" ../v/__tests__/jugecoulissant.test.ts || true) & done; wait
+      - uses: actions/upload-artifact@v4
+        with: { name: 'p-${{ env.V }}-${{ matrix.part }}', path: '${{ runner.temp }}/s' }
+  tests:
+    if: contains(github.event.head_commit.message, '[banc]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: |
+          git checkout -q 2853273; npm ci --no-audit --no-fund; mkdir -p "$RUNNER_TEMP/r"
+          npx jest --forceExit --shard=${{ matrix.part }}/3 > /tmp/j.txt 2>&1 || true
+          (echo "== scan-suite ${{ matrix.part }}"; grep -E "^(FAIL|Tests:|Test Suites:)|^  ● " /tmp/j.txt | sort -u; grep -A25 "^  ● " /tmp/j.txt | head -80) > "$RUNNER_TEMP/r/suite-${{ matrix.part }}.txt"
+      - uses: actions/upload-artifact@v4
+        with: { name: 't-${{ matrix.part }}', path: '${{ runner.temp }}/r' }
+  rendreProfondeur:
+    needs: [profondeur, tests]
+    if: always() && (contains(github.event.head_commit.message, '[banc]') || contains(github.event.head_commit.message, '[profondeur]'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: a }
+      - run: |
+          mkdir -p resultats p_ens p_suite; cp a/p-ens-*/*.json p_ens/ || true; cp a/p-suite-*/*.json p_suite/ || true
+          python3 tools/juge/coulissant.py ens=p_ens suite=p_suite > resultats/profondeur.txt 2>&1 || true
+          cat a/t-*/*.txt > resultats/suites-scan-suite.txt || true
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : profondeur' && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
   rendreDuel:
-    needs: [liste, duel]
-    if: always() && contains(github.event.head_commit.message, '[duel]')
+    needs: [liste, duel, banc]
+    if: always() && (contains(github.event.head_commit.message, '[duel]') || contains(github.event.head_commit.message, '[banc]'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
