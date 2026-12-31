@@ -214,9 +214,9 @@ export interface GroupeLocal {
   mat: Matiere;
   couleur: string;
   /**
-   * Le rang de la LAMPE dont c'est le diffuseur (voir `lumieres`). Il
-   * voyage dans le code du groupe — `code + 100 × (rang + 1)` — pour que la
-   * vue native le retrouve, et lui donne sa matière éteinte.
+   * Cette matière appartient à un LUMINAIRE (voir `lumieres`) : 100 s'ajoute
+   * au code du groupe, et le calcul de la lumière ne lui fait pas faire
+   * d'ombre à sa propre lampe.
    */
   lampe?: number;
   /** x, y, z, nx, ny, nz, u, v — huit nombres par sommet. */
@@ -4200,7 +4200,8 @@ export function maillageDesMeubles(
     let g = groupes.get(cle);
     if (!g) {
       const rgb = composantesDe(couleur);
-      g = { code, rgb: code === CODE_MENUISERIE ? rgb : adoucirLeBlanc(rgb), rug, met, nV: 0, nI: 0, parts: [] };
+      // Ce qui éclaire garde sa clarté : c'est la lampe qui la règle (voir `luminaires3d`).
+      g = { code, rgb: code === CODE_MENUISERIE || code % 100 === RENDU.lumiere.code ? rgb : adoucirLeBlanc(rgb), rug, met, nV: 0, nI: 0, parts: [] };
       groupes.set(cle, g);
     }
     return g;
@@ -4235,7 +4236,7 @@ export function maillageDesMeubles(
     const code = r.code === 0 ? CODE_APPAREIL : r.code;
     const g = groupe(
       lampe === null ? `app|${gl.mat}|${gl.couleur}` : `${gl.mat}|${gl.couleur}|L${lampe}`,
-      lampe === null ? code : r.code + 100 * (lampe + 1),
+      lampe === null ? code : code + 100 * (lampe + 1),
       gl.couleur,
       r.rugosite,
       r.metal,
