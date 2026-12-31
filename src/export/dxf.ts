@@ -708,7 +708,10 @@ export function buildDxf(plan: PlanPourDxf): string {
         const pied = pt(sur(s, D + 0.05 + (versLaPiece ? 0 : H)));
         const boite = empriseDuTexte(pied, r, -demiMot, demiMot, H * MM);
         const chocs =
-          2 * ecrits.filter((x) => seTouchent(x, boite)).length +
+          // De combien il mord : effleurer un mot vaut mieux que le barrer.
+          ecrits
+            .filter((x) => seTouchent(x, boite))
+            .reduce((t, x) => t + 0.2 + Math.min(boite.x1 - x.x0, x.x1 - boite.x0, boite.y1 - x.y0, x.y1 - boite.y0) / (H * MM), 0) +
           ecrits.filter((x) => seTouchent(x, trait)).length +
           traits.filter((x) => seTouchent(x, boite)).length;
         // À gêne égale, au plus près du mur : le milieu se dégage.
