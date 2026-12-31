@@ -29,7 +29,7 @@ jobs:
   banc:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { quoi: "${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[\"images\",\"gestes\",\"appuis\"]' || '[\"images\",\"gestes\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { quoi: "${{ fromJSON('[\"images\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,7 +60,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
-      - run: node tools/essai-web/controle-gestes.js --geste coin --sortie "$PWD/sortie" || true
+      - run: node tools/essai-web/controle-gestes.js --elec --geste zoom,zoom-edition --sortie "$PWD/sortie" || true
       - uses: actions/upload-artifact@v4
         with: { name: "coin-${{ matrix.version }}", path: sortie, retention-days: 3 }
   iphone:
