@@ -367,7 +367,8 @@ export interface MesuresDuScan {
 export interface AbordsDeBaie {
   profondeur: number[];
   maillage: number[];
-  regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
+  /** `trop` : plus de baies que le scan n'en suit ; celle-ci n'a pas été regardée pour elle-même. */
+  regard: { champ: number; pres: number; lent: number; lus: number; faibles: number; trop?: number };
 }
 
 /** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
@@ -376,14 +377,24 @@ export interface HautDeBaie {
   raison?:
     /** Autre chose qu'un coffre, reconnu : on ne pose rien, on ne doute pas. */
     | 'plis' | 'mince' | 'detache' | 'retombee' | 'profond' | 'etroit' | 'haut'
+    /** Le plafond est au ras de la baie : pas la place d'un coffre. */
+    | 'plafond'
     /** Une boîte sans dessous vu ; une boîte qui peut être un climatiseur ou un meuble ; vue par le maillage seul. */
     | 'sansDessous' | 'boite' | 'irregulier' | 'maillageSeul'
-    /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu. */
-    | 'horsChamp' | 'loin' | 'vite' | 'sansPoint' | 'cote';
+    /** Elle déborde la baie de plus de vingt-cinq centimètres : une poutre, une retombée. */
+    | 'deborde'
+    /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu, trop de baies pour les suivre toutes. */
+    | 'horsChamp' | 'loin' | 'vite' | 'sansPoint' | 'cote' | 'trop';
   /** Dans le repère de la baie (m) : ce qu'il avance, son bas et son haut, ses bouts. */
   coffre?: { avance: number; bas: number; haut: number; gauche: number; droite: number };
   /** Ce qui a emporté la décision. */
-  preuves?: { face: number; plis: number; dessous: number; pente: number; colle: number };
+  preuves?: {
+    face: number; plis: number; dessous: number; pente: number; colle: number;
+    /** Ce qu'elle avance, sa hauteur, ce qu'elle déborde de la baie, ce que tremble le mur (m). */
+    avance: number; hauteur: number; deborde: number; tremble: number;
+    /** La largeur sur laquelle la profondeur passe du mur à la face (m) : le vrai flou des arêtes. */
+    marche?: number;
+  };
   /** Part de la largeur de la baie vue au-dessus d'elle (0 à 1). */
   vu: number;
   /** Les deux matières s'accordent-elles ? Absent : une seule parlait. */

@@ -148,6 +148,22 @@ func lesAbords() {
   verifier("annoncée après coup : ce que le nuage en a ; vue de l'autre pièce, rien n'avance", dici.face > 0 && dela.face == 0, "\(dici.face), \(dela.face)")
   verifier("ni regard ni chemin : on ne devine pas le côté", tard.rendre(fenetre(), id: "f", nuage: grains, sommets: [], trajet: []) == nil)
 
+  // Trente-trois baies : la dernière n'est pas suivie, et on le dit.
+  var plein = AbordsDesBaies()
+  plein.suivre((0..<33).map { (id: "b\($0)", boite: fenetre(Float($0) * 3)) })
+  verifier("la trente-troisième baie : « trop de baies », pas « jamais dans l'image »",
+           regard(plein.rendre(fenetre(96), id: "b32", nuage: [], sommets: [], trajet: (0..<8).flatMap { [96 + Float($0) * 0.1, 2.0] }))["trop"] == 1
+             && regard(plein.rendre(fenetre(93), id: "b31", nuage: [], sommets: [], trajet: (0..<8).flatMap { [93 + Float($0) * 0.1, 2.0] }))["trop"] == 0)
+
+  // On longe la fenêtre d'en face, elle passe derrière l'épaule : on ne relit pas l'image entière.
+  var longe = neuf()
+  let (contre, _) = oeil(SIMD3(0.9, 1.45, 0.5), vers: SIMD3(2.5, 1.6, 0.6))
+  let part = longe.cadrer(0, contre).map { ($0.x1 - $0.x0) * ($0.y1 - $0.y0) } ?? 0
+  verifier("un coin derrière l'objectif : la zone seule est relue", part < 0.75, "\(Int(part * 100)) % de l'image")
+  let (presque, _) = oeil(SIMD3(0.2, 1.45, 0.4), vers: SIMD3(0.2, 1.9, 0))
+  let toute = longe.cadrer(0, presque).map { ($0.x1 - $0.x0) * ($0.y1 - $0.y0) } ?? 0
+  verifier("tout contre et de face : rien n'est coupé", toute > 0.95, "\(Int(toute * 100)) %")
+
   // Une minute sur place : la mémoire et ce qu'on envoie restent bornés, les proportions aussi.
   let t = Date()
   for k in 0..<300 { regarder(&court, SIMD3(Float(k % 20) * 0.05 - 0.5, 1.45, 2.0), vers: SIMD3(0, 1.8, 0)) }

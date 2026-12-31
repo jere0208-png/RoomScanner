@@ -203,13 +203,20 @@ struct AbordsDesBaies {
       }
     }
     guard !vite else { return nil }
+    /*
+      SA PLACE DANS L'IMAGE, par une grille de points et pas ses seuls coins.
+      Un coin derrière l'objectif faisait relire l'image entière, pour chaque
+      baie qu'on longe : ici les points devant suffisent, avec leur voisin.
+    */
     var c = Cadre(x0: 1, y0: 1, x1: 0, y1: 0)
-    var coins = 0
-    for u in [-z.demi - Self.COTE, 0, z.demi + Self.COTE] {
-      for v in [-Self.SOUS, Self.SUR] {
+    var devant = 0
+    for a in 0...6 {
+      let u = (z.demi + Self.COTE) * (Float(a) / 3 - 1)
+      for b in 0...3 {
+        let v = -Self.SOUS + (Self.SOUS + Self.SUR) * Float(b) / 3
         for w in [Float(0), 0.3, -0.3] {
           guard let q = Self.projeter(z.point(u, v) + z.nz * w, o) else { continue }
-          coins += 1
+          devant += 1
           c.x0 = min(c.x0, q.x)
           c.y0 = min(c.y0, q.y)
           c.x1 = max(c.x1, q.x)
@@ -217,13 +224,16 @@ struct AbordsDesBaies {
         }
       }
     }
-    // Un coin derrière l'objectif : on est tout contre, l'image entière compte.
-    if coins < 18 { c = Cadre(x0: 0, y0: 0, x1: 1, y1: 1) }
+    // Un point manque : la zone sort derrière nous, et son bord vrai est plus loin que le dernier vu.
+    if devant > 0, devant < 84 {
+      let (dx, dy) = ((c.x1 - c.x0) * 0.2 + 0.05, (c.y1 - c.y0) * 0.2 + 0.05)
+      c = Cadre(x0: c.x0 - dx, y0: c.y0 - dy, x1: c.x1 + dx, y1: c.y1 + dy)
+    }
     c.x0 = max(0, c.x0)
     c.y0 = max(0, c.y0)
     c.x1 = min(1, c.x1)
     c.y1 = min(1, c.y1)
-    return coins > 0 && c.x1 > c.x0 && c.y1 > c.y0 ? c : nil
+    return devant > 0 && c.x1 > c.x0 && c.y1 > c.y0 ? c : nil
   }
 
   mutating func ajouter(_ p: SIMD3<Float>, a i: Int) {
@@ -280,11 +290,14 @@ struct AbordsDesBaies {
       regard.faibles += s.regard.faibles
     }
     if points.count < 600 { points += nuage.compactMap(pris) }
+    // Au-delà de trente-deux, une baie n'a pas été suivie : ce n'est pas « jamais dans l'image ».
+    let suivie = zones.contains { $0.id == id }
+    let trop = !suivie && regard.champ == 0 && zones.count >= Self.BAIES_MAX
     return [
       "profondeur": Self.enMillimetres(points, au: Self.POINTS_RENDUS),
       "maillage": Self.enMillimetres(sommets.compactMap(pris), au: Self.SOMMETS_RENDUS),
       "regard": ["champ": regard.champ, "pres": regard.pres, "lent": regard.lent,
-                 "lus": regard.lus, "faibles": regard.faibles],
+                 "lus": regard.lus, "faibles": regard.faibles, "trop": trop ? 1 : 0],
     ]
   }
 

@@ -26,7 +26,7 @@ export interface BilanDesReliefs {
  * COFFRE, RIEN, DOUTE, PAS REGARDÉ : quatre comptes, et pourquoi. « Regardé,
  * rien » et « pas regardé » ne se confondent jamais. `mesures` : ce qui a
  * emporté chaque décision, pour régler le lecteur sur un vrai iPhone — ni
- * place, ni largeur, ni nom.
+ * place, ni largeur de la baie, ni nom.
  */
 export interface BilanDesHauts {
   coffre: number;
@@ -44,12 +44,18 @@ export interface BilanDesHauts {
     dessous?: number;
     pente?: number;
     face?: number;
+    /** Le tremblement du mur, la hauteur de l'avancée, ce qu'elle déborde, la largeur de sa marche (mm). */
+    tremble?: number;
+    hauteur?: number;
+    deborde?: number;
+    marche?: number;
     accord?: boolean;
     regard?: HautDeBaie['regard'];
   }[];
 }
 
-const HAUTS_MAX = 24;
+const HAUTS_MAX = 40;
+const mm = (x: number) => Math.round(x * 1000);
 
 export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts {
   const out: BilanDesHauts = { coffre: 0, rien: 0, doute: 0, pasRegarde: 0, raisons: {}, mesures: [] };
@@ -62,8 +68,12 @@ export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts 
       etat: h.etat,
       ...(h.raison ? { raison: h.raison } : {}),
       vu: Math.round(h.vu * 100),
-      ...(h.coffre ? { avance: Math.round(h.coffre.avance * 1000) } : {}),
-      ...(p ? { plis: Math.round(p.plis * 1000), dessous: Math.round(p.dessous * 100), pente: Math.round(p.pente * 1000), face: p.face } : {}),
+      ...(p
+        ? {
+            avance: mm(p.avance), plis: mm(p.plis), dessous: Math.round(p.dessous * 100), pente: mm(p.pente), face: p.face,
+            tremble: mm(p.tremble), hauteur: mm(p.hauteur), deborde: mm(p.deborde), ...(p.marche === undefined ? {} : { marche: mm(p.marche) }),
+          }
+        : {}),
       ...(h.accord !== undefined ? { accord: h.accord } : {}),
       ...(h.regard ? { regard: h.regard } : {}),
     });
@@ -125,6 +135,9 @@ const HAUT: Record<string, string> = {
   irregulier: 'trop peu de points',
   profond: 'plus de 30 cm',
   maillageSeul: 'vu par le maillage seul',
+  deborde: 'plus large que la baie',
+  plis: 'le relevé a bougé',
+  trop: 'trop de baies pour les suivre toutes',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;

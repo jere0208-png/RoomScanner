@@ -1,0 +1,119 @@
+/**
+ * LA CAMÉRA DE PROFONDEUR D'UN IPHONE TENU DEBOUT, simulée image par image.
+ *
+ * 192 × 256 points, projection vraie, et ce qui trompe un lecteur : le FLOU
+ * des arêtes (la profondeur d'Apple est devinée entre deux points de laser),
+ * le bruit lent d'une image, la dérive du suivi d'un passage à l'autre, les
+ * points dont l'iPhone doute. Puis le tri du natif : portée, arêtes, normale.
+ * Idée du contre-expert (`juge-scan`, 31/12/2026).
+ *
+ * Rien ici ne remplace un relevé réel : aucun de ces réglages n'est mesuré.
+ */
+import type { hasard } from './scenesDuScan';
+
+type Hasard = ReturnType<typeof hasard>;
+export type V3 = [number, number, number];
+/** Une image : d'où, vers quoi, dans quel passage. */
+export interface Prise { oeil: V3; vise: V3; passage: number }
+export interface Reglages {
+  /** Flou des arêtes (écart type, en pixels de profondeur). */
+  flou: number;
+  /** Bruit d'une image, doux ; grain d'un pixel ; bosses fixes (m). */
+  bruitLent: number;
+  grain: number;
+  /** Ce que le suivi glisse d'un passage à l'autre (± m). */
+  derive: number;
+  /** Part des points que l'iPhone dit « moyens » : plus bruités, plus flous. */
+  moyens: number;
+}
+export const NET: Reglages = { flou: 0, bruitLent: 0.005, grain: 0.002, derive: 0.01, moyens: 0 };
+
+/** Un point gardé : sa place, où regarde la surface, d'où on l'a vu, et si l'iPhone en est sûr. */
+export interface PointVu { p: V3; n: V3; oeil: V3; sur: boolean }
+
+const [L, H, F] = [192, 256, 193];
+const croix = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norme = (a: V3): V3 => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+
+/** Une moyenne douce, sur 1/z comme le ferait un réseau ; les trous restent des trous. */
+function flouter(z: Float64Array, sigma: number): Float64Array {
+  if (sigma <= 0) return z;
+  const R = Math.ceil(2.5 * sigma);
+  const w = Array.from({ length: 2 * R + 1 }, (_, a) => Math.exp(-((a - R) ** 2) / (2 * sigma * sigma)));
+  const passe = (de: Float64Array, dx: number, dy: number) => {
+    const out = new Float64Array(L * H).fill(NaN);
+    for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) {
+      if (!(de[j * L + i] > 0)) continue;
+      let [a, b] = [0, 0];
+      for (let e = -R; e <= R; e++) {
+        const [ii, jj] = [i + e * dx, j + e * dy];
+        const y = ii >= 0 && jj >= 0 && ii < L && jj < H ? de[jj * L + ii] : NaN;
+        if (y > 0) { a += w[e + R] / y; b += w[e + R]; }
+      }
+      out[j * L + i] = b / a;
+    }
+    return out;
+  };
+  return passe(passe(z, 1, 0), 0, 1);
+}
+
+/** `rayon` : la distance le long de `d` (l'axe de l'image compte pour 1), ou `null` (une vitre). */
+export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], h: Hasard, reglages: Partial<Reglages> = {}): PointVu[] {
+  const r = { ...NET, ...reglages };
+  const out: PointVu[] = [];
+  const glisse = new Map<number, V3>();
+  prises.forEach(({ oeil, vise, passage }, k) => {
+    if (!glisse.has(passage)) glisse.set(passage, passage === 0 ? [0, 0, 0] : [0, 1, 2].map(() => h.entre(-r.derive, r.derive)) as V3);
+    const gl = glisse.get(passage)!;
+    const f = norme([vise[0] - oeil[0], vise[1] - oeil[1], vise[2] - oeil[2]]);
+    const d = norme([-f[2], 0, f[0]]);
+    const t = croix(d, f);
+    const dir = (i: number, j: number): V3 => {
+      const [x, y] = [(i + 0.5 - L / 2) / F, -(j + 0.5 - H / 2) / F];
+      return [f[0] + d[0] * x + t[0] * y, f[1] + d[1] * x + t[1] * y, f[2] + d[2] * x + t[2] * y];
+    };
+    // Sans flou, seuls comptent les pixels que le tri lira : un sur quatre.
+    const pas = r.flou > 0 || r.moyens > 0 ? 1 : 2;
+    const [i0, j0] = pas === 1 ? [0, 0] : [1 - (k % 2), 1 - ((k >> 1) % 2)];
+    const vrai = new Float64Array(L * H).fill(NaN);
+    for (let j = j0; j < H; j += pas) for (let i = i0; i < L; i += pas) vrai[j * L + i] = rayon(oeil, dir(i, j)) ?? NaN;
+    const z = flouter(vrai, r.flou);
+    const plusFlou = r.moyens > 0 ? flouter(vrai, r.flou + 1) : z;
+    // Le bruit lent : une valeur tous les neuf pixels, reliées.
+    const [a, b] = [Math.ceil(L / 9) + 2, Math.ceil(H / 9) + 2];
+    const g = Float64Array.from({ length: a * b }, () => h.bruit(r.bruitLent));
+    const doux = (i: number, j: number) => {
+      const [x, y] = [i / 9, j / 9];
+      const [x0, y0] = [Math.floor(x), Math.floor(y)];
+      const [fx, fy] = [x - x0, y - y0];
+      return (g[y0 * a + x0] * (1 - fx) + g[y0 * a + x0 + 1] * fx) * (1 - fy) + (g[(y0 + 1) * a + x0] * (1 - fx) + g[(y0 + 1) * a + x0 + 1] * fx) * fy;
+    };
+    // Les points moyens viennent par plaques.
+    const [vx, vy] = [h.nu() * 40, h.nu() * 40];
+    const moyen = (i: number, j: number) => r.moyens > 0 && 0.5 + 0.5 * Math.sin(i * 0.07 + vx) * Math.sin(j * 0.06 + vy) > 1 - quantile(r.moyens);
+    const val = new Float64Array(L * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) {
+      const m = j * L + i;
+      val[m] = moyen(i, j) ? plusFlou[m] + 2 * doux(i, j) + h.bruit(2 * r.grain) : z[m] + doux(i, j) + h.bruit(r.grain);
+    }
+    const en = (i: number, j: number): V3 => {
+      const [q, e] = [val[j * L + i], dir(i, j)];
+      return [oeil[0] + e[0] * q, oeil[1] + e[1] * q, oeil[2] + e[2] * q];
+    };
+    for (let j = 3 + ((k >> 1) % 2); j < H - 3; j += 2) for (let i = 3 + (k % 2); i < L - 3; i += 2) {
+      const m = j * L + i;
+      const y = val[m];
+      if (!(y > 0.3 && y < 3.5)) continue;
+      const [e0, e1, e2, e3] = [val[m + 2], val[m - 2], val[m + 2 * L], val[m - 2 * L]];
+      if (!(Math.abs(e0 + e1 - 2 * y) < 0.015 * y && Math.abs(e2 + e3 - 2 * y) < 0.015 * y && Math.abs(e0 - y) < 0.08 * y && Math.abs(e2 - y) < 0.08 * y)) continue;
+      const [q0, q1, q2, q3] = [en(i + 2, j), en(i - 2, j), en(i, j - 2), en(i, j + 2)];
+      const n = norme(croix([q0[0] - q1[0], q0[1] - q1[1], q0[2] - q1[2]], [q2[0] - q3[0], q2[1] - q3[1], q2[2] - q3[2]]));
+      const p = en(i, j);
+      out.push({ p: [p[0] + gl[0], p[1] + gl[1], p[2] + gl[2]], n, oeil, sur: !moyen(i, j) });
+    }
+  });
+  return out;
+}
+
+/** Le seuil qui laisse à peu près cette part des points de côté (le produit de deux sinus se tasse au milieu). */
+const quantile = (part: number) => 0.5 + 0.5 * (part >= 0.5 ? (part - 0.5) * 2 : -((0.5 - part) * 2)) * 0.8;
