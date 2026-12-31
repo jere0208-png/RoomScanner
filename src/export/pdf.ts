@@ -1905,6 +1905,7 @@ function draw3DView(
         monde: { x: room.labelAt.x, y: 0, z: room.labelAt.z },
         nom: opts.roomNames?.[room.roomId] ?? '',
         aire: `${room.surface!.exact ? '' : '≈ '}${frM2(room.surface!.area)} m²`,
+        m2: room.surface!.area,
         gauche: x * ct - z * st < 0,
       };
     });
@@ -2217,10 +2218,23 @@ function draw3DView(
     }
   }
   for (const gauche of enBandes ? [] : [true, false]) {
-    const siennes = etiquettes
-      .filter((e) => e.gauche === gauche)
-      .map((e) => ({ ...e, ancre: project(e.monde) }));
+    /*
+      TROP DE PIÈCES POUR DEUX LIGNES CHACUNE — revue des exports : à trente
+      pièces, chaque surface s'écrivait sur le nom d'en dessous. Sous vingt et
+      un points d'écart, le nom et sa surface tiennent sur une ligne, plus
+      petite ; et quand même elle ne tient plus, les plus grandes pièces
+      gardent leur étiquette — le métré les donne toutes.
+    */
+    const PAS_MINI = 8;
+    const hauteurUtile = box.h - 30;
+    const toutes = etiquettes.filter((e) => e.gauche === gauche);
+    const tiennent = new Set(
+      [...toutes].sort((a, b) => b.m2 - a.m2).slice(0, Math.max(1, Math.floor(hauteurUtile / PAS_MINI) + 1)),
+    );
+    const siennes = toutes.filter((e) => tiennent.has(e)).map((e) => ({ ...e, ancre: project(e.monde) }));
     if (siennes.length === 0) continue;
+    const pasReel = siennes.length > 1 ? hauteurUtile / (siennes.length - 1) : Infinity;
+    const uneLigne = pasReel < 21;
     /*
       LE BORD SUIT LE DESSIN RÉEL — revue « typographie » : calé sur le
       cadrage, il laissait les étiquettes de la page de garde (zoomée) sur
@@ -2241,8 +2255,21 @@ function draw3DView(
     // La place jusqu'à la maquette elle-même, son coude de trait compris.
     const xs = dessines.map((q) => q.x);
     const place = Math.max(60, (gauche ? Math.min(cadre.x + cadre.w, ...xs) - box.x : box.x + box.w - Math.max(cadre.x, ...xs)) - 20);
+    // Les noms entiers d'abord, quitte à perdre un point : « Ch. 18 » et
+    // « Chambre 7 » dans la même colonne se lisaient comme deux sortes de pièces.
+    const crans = [8, 7.5, 7, 6.5, 6].filter((t) => t <= Math.max(6, pasReel - 2));
+    const corps = !uneLigne
+      ? 9
+      : crans.find((t) =>
+          siennes.every((e) => largeurDuTexte(e.nom, t, true) + 5 + largeurDuTexte(e.aire, t - 0.5) <= place),
+        ) ?? crans[0];
+    const corpsAire = uneLigne ? corps - 0.5 : 7.5;
     const deuxLignes = (siennes.length - 1) * 36 <= box.h - 40;
-    const enLignes = (nom: string): string[] => {
+    const enLignes = (nom: string, aire: string): string[] => {
+      if (uneLigne) {
+        const reste = place - largeurDuTexte(aire, corpsAire) - 5;
+        return [largeurDuTexte(nom, corps, true) <= reste ? nom : fitText(nomAbrege(nom), corps, reste, true)];
+      }
       if (largeurDuTexte(nom, 9, true) <= place) return [nom];
       const court = nomAbrege(nom);
       if (!deuxLignes) return [fitText(court, 9, place, true)];
@@ -2250,7 +2277,7 @@ function draw3DView(
       const lignes = entier ?? wrapText(court, 9, place - 1, true);
       return [lignes[0], ...(lignes.length > 1 ? [lignes.slice(1).join(' ')] : [])].map((l) => fitText(l, 9, place, true));
     };
-    const colonne = siennes.map((e) => ({ ...e, lignes: e.nom ? enLignes(e.nom) : [] }));
+    const colonne = siennes.map((e) => ({ ...e, lignes: e.nom ? enLignes(e.nom, e.aire) : [] }));
     const double = colonne.some((e) => e.lignes.length > 1);
     const ys = rangerEnColonne(
       colonne.map((e) => e.ancre.y),
@@ -2259,7 +2286,9 @@ function draw3DView(
       double ? 36 : 26,
     );
     const largeurLignes = (e: (typeof colonne)[0]) =>
-      Math.max(...e.lignes.map((l) => largeurDuTexte(l, 9, true)), largeurDuTexte(e.aire, 7.5));
+      uneLigne && e.nom
+        ? largeurDuTexte(e.lignes[0], corps, true) + 5 + largeurDuTexte(e.aire, corpsAire)
+        : Math.max(...e.lignes.map((l) => largeurDuTexte(l, 9, true)), largeurDuTexte(e.aire, 7.5));
     const largeurMax = Math.max(...colonne.map(largeurLignes));
     const bord = gauche
       ? Math.max(box.x + 6 + largeurMax, bordDessin)
@@ -2282,6 +2311,14 @@ function draw3DView(
     colonne.forEach((e, i) => {
       const y = ys[i];
       const lw = largeurLignes(e) + 4;
+      if (uneLigne && e.nom) {
+        if (surLeDessin) d.rect(gauche ? bord - lw + 2 : bord - 2, y - 1.5, lw, corps + 1, '#FFFFFF', null);
+        const lNom = largeurDuTexte(e.lignes[0], corps, true) + 5;
+        const lAire = largeurDuTexte(e.aire, corpsAire) + 5;
+        d.text(e.lignes[0], gauche ? bord - lAire : bord, y, corps, INK, { bold: true, align });
+        d.text(e.aire, gauche ? bord : bord + lNom, y, corpsAire, GREY, { align });
+        return;
+      }
       const haut = e.nom ? 11 + 10 * e.lignes.length : 12;
       if (surLeDessin) d.rect(gauche ? bord - lw + 2 : bord - 2, (e.nom ? y - 13 : y - 3), lw, haut, '#FFFFFF', null);
       e.lignes.forEach((l, k) => d.text(l, bord, y + 10 * (e.lignes.length - 1 - k), 9, INK, { bold: true, align }));
