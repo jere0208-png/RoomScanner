@@ -1,4 +1,4 @@
-import CoreImage
+import Accelerate
 import Foundation
 import ImageIO
 import React
@@ -2882,23 +2882,32 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     return nil
   }
 
-  /// Le peintre des flous : cher à créer, il sert à toutes les ombres.
-  private static let peintre = CIContext(options: nil)
   /// La dernière ombre peinte et son contour : changer la teinte d'un sol ne la refait pas (file du chantier seulement).
   private static var dernierePose: (contour: [CGPoint], image: UIImage)?
 
-  /** L'image de l'ombre peinte : l'empreinte des sols, floutée deux fois. `x0`, `z0` : le coin de l'image. */
+  /**
+   L'image de l'ombre peinte : l'empreinte des sols, floutée deux fois. `x0`, `z0` :
+   le coin de l'image. Tout se calcule sur le processeur : le flou de CoreImage
+   faisait d'abord compiler ses propres programmes à la carte graphique, et la
+   maquette entière attendait derrière (plus de sept secondes, une fois sur l'iPhone
+   simulé, 31/12/2026).
+   */
   private static func imageDeLaPose(
     _ tris: [[CGPoint]], taille: CGSize, k: CGFloat, x0: CGFloat, z0: CGFloat
   ) -> UIImage? {
-    let format = UIGraphicsImageRendererFormat.default()
-    format.scale = 1
-    format.opaque = false
-    let empreinte = UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
-      let c = ctx.cgContext
-      let brun = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1).cgColor
-      c.setFillColor(brun)
-      c.setStrokeColor(brun)
+    let l = Int(taille.width), h = Int(taille.height)
+    guard l > 0, h > 0, l <= 4096, h <= 4096 else { return nil }
+    var nette = [UInt8](repeating: 0, count: l * h)
+    let peinte = nette.withUnsafeMutableBytes { m -> Bool in
+      guard let c = CGContext(
+        data: m.baseAddress, width: l, height: h, bitsPerComponent: 8, bytesPerRow: l,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+      else { return false }
+      // Première ligne en haut, comme à l'écran.
+      c.translateBy(x: 0, y: CGFloat(h))
+      c.scaleBy(x: 1, y: -1)
+      c.setFillColor(gray: 1, alpha: 1)
+      c.setStrokeColor(gray: 1, alpha: 1)
       // Le trait déborde des sols jusqu'au nu extérieur des murs.
       c.setLineWidth(0.36 * k)
       c.setLineJoin(.round)
@@ -2911,18 +2920,45 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         c.closePath()
         c.drawPath(using: .fillStroke)
       }
+      return true
     }
-    guard let nette = CIImage(image: empreinte) else { return nil }
-    let cadre = CGRect(origin: .zero, size: taille)
-    func floue(_ metres: CGFloat) -> UIImage? {
-      let f = nette.applyingGaussianBlur(sigma: Double(metres * k))
-      return peintre.createCGImage(f, from: cadre).map { UIImage(cgImage: $0) }
+    guard peinte, let serree = floutee(nette, l, h, 0.14 * k), let large = floutee(nette, l, h, 0.7 * k) else { return nil }
+    // Un brun presque noir, plus ou moins couvrant : la serrée par-dessus la large.
+    var pixels = [UInt8](repeating: 0, count: l * h * 4)
+    for i in 0..<(l * h) {
+      let s = Float(serree[i]) / 255 * 0.34
+      let a = s + Float(large[i]) / 255 * 0.30 * (1 - s)
+      pixels[i * 4] = UInt8(a * 0.12 * 255 + 0.5)
+      pixels[i * 4 + 1] = UInt8(a * 0.10 * 255 + 0.5)
+      pixels[i * 4 + 2] = UInt8(a * 0.08 * 255 + 0.5)
+      pixels[i * 4 + 3] = UInt8(a * 255 + 0.5)
     }
-    guard let serree = floue(0.14), let large = floue(0.7) else { return nil }
-    return UIGraphicsImageRenderer(size: taille, format: format).image { _ in
-      large.draw(in: cadre, blendMode: .normal, alpha: 0.30)
-      serree.draw(in: cadre, blendMode: .normal, alpha: 0.34)
+    guard let source = CGDataProvider(data: Data(pixels) as CFData), let espace = CGColorSpace(name: CGColorSpace.sRGB),
+      let image = CGImage(
+        width: l, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: l * 4, space: espace,
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+        provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    else { return nil }
+    return UIImage(cgImage: image)
+  }
+
+  /// Un flou doux : trois moyennes glissantes valent une gaussienne, à l'œil près.
+  private static func floutee(_ v: [UInt8], _ l: Int, _ h: Int, _ sigma: CGFloat) -> [UInt8]? {
+    let cote = UInt32(max(1, Int((sigma * 1.88 + 0.5).rounded()))) | 1
+    var de = v
+    var vers = [UInt8](repeating: 0, count: v.count)
+    for _ in 0..<3 {
+      let faute = de.withUnsafeMutableBytes { a in
+        vers.withUnsafeMutableBytes { b -> vImage_Error in
+          var source = vImage_Buffer(data: a.baseAddress, height: vImagePixelCount(h), width: vImagePixelCount(l), rowBytes: l)
+          var sortie = vImage_Buffer(data: b.baseAddress, height: vImagePixelCount(h), width: vImagePixelCount(l), rowBytes: l)
+          return vImageBoxConvolve_Planar8(&source, &sortie, nil, 0, 0, cote, cote, 0, vImage_Flags(kvImageEdgeExtend))
+        }
+      }
+      guard faute == kvImageNoError else { return nil }
+      swap(&de, &vers)
     }
+    return de
   }
 
   /**

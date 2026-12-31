@@ -7,7 +7,7 @@
 # Une scène : `repos`, `froid`, `zoom`, `tournee`, `contrordre`, suivie au besoin
 # de `:sombre` ou de `:calme` (« Réduire les animations »).
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
-# `scanglisse`, `scanrouvre`, `scanaccueil`, `scanquitte`,
+# `scanglisse`, `scanrouvre`, `scanquitte`,
 # `scan3dlu`, `scanvisitelu`, `scanrouvrevisite`, suivie de `:studio`, `:exemple` ou `:grand` (voir
 # `atelier.js` ; l'app doit avoir été construite après `atelier.py`).
 set -uo pipefail
@@ -57,8 +57,9 @@ for SCENE in "${SCENES[@]}"; do
       rm -f "$DONNEES/tmp/passage.log"
       LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION"))"
       # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER=1`.
-      if [ "${REGARDER:-0}" = 1 ] && [ "$NOM" = scan3d ]; then
-        (for _ in $(seq 900); do grep -q "en fenetre" "$DONNEES/tmp/passage.log" 2>/dev/null && break; sleep 0.2; done
+      REPERE=""; [ "$NOM" = scan3d ] && REPERE="en fenetre"; [ "$NOM" = scanquitte ] && REPERE="accrochee maquette"
+      if [ "${REGARDER:-0}" = 1 ] && [ -n "$REPERE" ]; then
+        (for _ in $(seq 900); do grep -q "$REPERE" "$DONNEES/tmp/passage.log" 2>/dev/null && break; sleep 0.2; done
          sample "${LANCEE##* }" 7 2 -file "$SORTIE/$FICHE-pile.txt" > /dev/null 2>&1) &
       fi
     fi
