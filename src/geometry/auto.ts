@@ -663,6 +663,14 @@ export function poserAuxNormes(input: {
         pose.push(`${faitRj} prise${faitRj > 1 ? 's' : ''} RJ45`);
       }
     }
+    /*
+      RIEN AU PLAFOND D'UN BALCON : « Normes auto » y posait un DCL et un
+      interrupteur, qui ne vont pas à la pluie et que rien n'exige dehors.
+    */
+    if (use === 'exterieur') {
+      if (pose.length > 0) rapport.push(`${room.name || USE_LABEL[use]} : ${pose.join(', ')}`);
+      continue;
+    }
     // Une commande d'éclairage par pièce : sans elle, le point lumineux ne
     // s'allume pas, et c'est le premier réflexe d'un contrôle.
     const avantInter = fixtures.length;

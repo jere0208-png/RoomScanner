@@ -1735,6 +1735,8 @@ export function checkElectrical(
       (f) => f.kind === 'applique' && roomOfFixture(f) === room.id,
     );
     if (points.length + appliques.length === 0) {
+      // Dehors, rien ne l'exige : un balcon nu se disait « non réceptionnable ».
+      if (use === 'exterieur') continue;
       out.push({
         code: 'eclairage',
         roomId: room.id,
@@ -1765,8 +1767,9 @@ export function checkElectrical(
         regle:
           'Un point d’éclairage se commande depuis l’accès de la pièce. ' +
           'L’interrupteur se pose à l’entrée, côté poignée, et se relie au point.',
-        // D'un appui : posé à l'entrée et relié (peaufinage ÉLECTRICITÉ).
-        fix: { type: 'poser', kind: 'inter', label: 'Poser l’interrupteur' },
+        // D'un appui : posé à l'entrée et relié (peaufinage ÉLECTRICITÉ). Dehors,
+        // non : l'interrupteur d'un balcon se pose dedans, ou en IP44.
+        ...(use === 'exterieur' ? {} : { fix: { type: 'poser' as const, kind: 'inter' as const, label: 'Poser l’interrupteur' } }),
       });
     }
     /*

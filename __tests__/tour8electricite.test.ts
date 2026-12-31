@@ -400,3 +400,27 @@ describe('11. un studio demande deux circuits spécialisés, pas trois', () => {
     expect(pose(3)).not.toBeNull();
   });
 });
+
+describe('12. dehors, aucun point lumineux exigé ni posé', () => {
+  // Le séjour a sa lampe : le plafond a commencé, le contrôle parle.
+  const lampe = haut('dcl', 'r1', 2, 1.5);
+  const sansLumiere = (nom: string) =>
+    constats({ rooms: deuxPieces('Séjour', nom), fixtures: [], ceiling: [lampe] }).filter((i) => /aucun point lumineux/.test(i.message)).map((i) => i.message);
+  const poses = (nom: string) => {
+    const pose = poserAuxNormes({
+      rooms: pieces(deuxPieces('Séjour', nom)), walls: MURS, openings: [], objects: [], fixtures: [], ceiling: [lampe], placement: new Map(), id,
+    });
+    const siens = ['n2', 'e', 's2'];
+    return [...pose.ceiling.filter((c) => c.roomId === 'r2').map((c) => c.kind), ...pose.fixtures.filter((f) => siens.includes(f.wallId) && f.kind === 'inter').map((f) => f.kind)];
+  };
+
+  it('un balcon nu ne se dit pas fautif, et « Normes auto » n’y met ni DCL ni interrupteur', () => {
+    expect(sansLumiere('Balcon')).toEqual([]);
+    expect(poses('Balcon')).toEqual([]);
+  });
+
+  it('une chambre sans lumière, si ; et « Normes auto » l’éclaire', () => {
+    expect(sansLumiere('Chambre')).toEqual(['Chambre : aucun point lumineux']);
+    expect(poses('Chambre')).toContain('dcl');
+  });
+});
