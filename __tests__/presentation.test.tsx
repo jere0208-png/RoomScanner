@@ -193,7 +193,7 @@ describe('le nord dans le dossier', () => {
     // et pour quoi faire.
     const lu = textes(monter('export'));
     // « Métré » est un mot du métier : un peintre ne savait pas ce que c'était.
-    expect(lu).toMatch(/Toutes les mesures en tableau, pièce par pièce : de quoi demander un devis/);
+    expect(lu).toMatch(/Toutes les mesures en tableau, pour demander un devis/);
     expect(lu).toMatch(/en perspective, pour s’y projeter/);
     expect(lu).toMatch(/là où l’on perce/);
   });
