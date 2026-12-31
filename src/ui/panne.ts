@@ -80,14 +80,20 @@ const DIT: Record<Sujet, { titre: string; faire: string }> = {
     faire:
       'Éclairez la pièce, tenez le téléphone à hauteur de poitrine et balayez les murs lentement, du sol au plafond.',
   },
+  /*
+    ON N'AFFIRME PAS « RIEN N'A ÉTÉ DÉBITÉ » quand on n'en sait rien : un
+    achat « non vérifié », une connexion coupée en route ont pu être payés.
+    Voir `ACHAT_SANS_DEBIT` pour le cas où on le sait.
+  */
   achat: {
-    titre: 'L’achat n’est pas passé',
-    faire: 'Rien n’a été débité. Vérifiez votre connexion et réessayez.',
-  },
-  restauration: {
-    titre: 'Achat non retrouvé',
+    titre: 'L’achat n’est pas confirmé',
     faire:
-      'Vérifiez que vous êtes connecté au même compte Apple qu’au moment de l’achat.',
+      'Vérifiez votre connexion. Si Apple vous a débité, touchez « Restaurer l’achat » ; sinon, réessayez.',
+  },
+  // L'App Store n'a pas RÉPONDU. « Rien trouvé » est une réponse, que les écrans disent.
+  restauration: {
+    titre: 'Pas de réponse de l’App Store',
+    faire: 'Vérifiez votre accès à internet, puis réessayez.',
   },
   connexion: {
     titre: 'La connexion n’a pas abouti',
@@ -104,6 +110,15 @@ const DIT: Record<Sujet, { titre: string; faire: string }> = {
  */
 export const ASSEMBLAGE_RATE =
   'L’iPhone n’a pas pu assembler ce scan. Rien n’a été enregistré.';
+
+/**
+ * L'achat arrêté AVANT le paiement (`AVANT_PAIEMENT`, rendu par le natif) :
+ * la feuille d'Apple ne s'est pas ouverte, et là on peut rassurer.
+ */
+const ACHAT_SANS_DEBIT = {
+  titre: 'L’achat n’est pas passé',
+  faire: 'Rien n’a été débité. Vérifiez votre connexion et réessayez.',
+};
 
 /** L'export qui manque vraiment de place : là, et là seulement, on le dit. */
 const PLACE_EXPORT =
@@ -160,9 +175,13 @@ export function panne(
   sujet: Sujet,
   cause?: unknown,
 ): { titre: string; message: string } {
-  const { titre } = DIT[sujet];
+  const dit =
+    sujet === 'achat' && (cause as { code?: unknown } | null | undefined)?.code === 'AVANT_PAIEMENT'
+      ? ACHAT_SANS_DEBIT
+      : DIT[sujet];
+  const { titre } = dit;
   const faire =
-    sujet === 'export' && manqueDePlace(cause) ? PLACE_EXPORT : DIT[sujet].faire;
+    sujet === 'export' && manqueDePlace(cause) ? PLACE_EXPORT : dit.faire;
   const detail = texteDe(cause);
   const utile =
     detail.length > 0 && detail.length <= DETAIL_MAX && !faire.includes(detail);

@@ -39,7 +39,7 @@ const natif = () => NativeModules.RoomScanAccount as
       setAccountMarker?: (json: string) => Promise<boolean>;
       appleSignIn?: () => Promise<AppleIdentity>;
       purchasePro?: (productId: string) => Promise<boolean | 'attente'>;
-      restorePro?: (productId: string) => Promise<boolean>;
+      restorePro?: (productIds: string[]) => Promise<boolean | 'annule'>;
       proExpiry?: (
         productIds: string[],
       ) => Promise<{
@@ -110,13 +110,17 @@ export async function acheterAbonnement(productId: string): Promise<boolean | 'a
  * « Restaurer l'achat » : demande à l'App Store si CET identifiant Apple
  * détient déjà l'abonnement (nouvel appareil, réinstallation). Exigé par
  * les règles de l'App Store dès qu'on vend un abonnement.
+ *
+ * `false` : l'App Store a répondu, il n'y a rien. `'annule'` : on a refermé
+ * la demande d'identifiant. REJETTE quand il n'a pas répondu (hors ligne) :
+ * un silence n'est pas un « non ».
  */
-export async function restaurerAbonnement(productId: string): Promise<boolean> {
+export async function restaurerAbonnement(productIds: string[]): Promise<boolean | 'annule'> {
   const fn = natif()?.restorePro;
   if (!fn) {
     throw new Error('Restauration indisponible sur cet appareil.');
   }
-  return fn(productId);
+  return fn(productIds);
 }
 
 /** Ce que l'App Store sait de l'abonnement en cours. */

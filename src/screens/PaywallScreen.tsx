@@ -416,12 +416,13 @@ export function PaywallScreen() {
                     UNE RÉPONSE PAR CAS — revue App Store : l'invité lisait
                     « Créez un compte » puis « Aucun achat trouvé ». La
                     restauration se fait désormais sans compte, et ne dit
-                    « aucun » que quand l'App Store l'a dit.
+                    « aucun » que quand l'App Store l'a dit. Refermer sa
+                    demande d'identifiant est un choix : on se tait.
                   */
                   const issue = await restaurerPro();
                   if (issue === 'restaure') {
                     alerte('Abonnement restauré', 'Votre Pro est de retour.');
-                  } else {
+                  } else if (issue === 'aucun') {
                     alerte(
                       'Aucun abonnement trouvé',
                       'L’App Store ne connaît pas d’abonnement EchoPlan Pro pour ' +

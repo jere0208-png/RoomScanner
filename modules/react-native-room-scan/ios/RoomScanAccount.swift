@@ -282,15 +282,26 @@ class RoomScanAccount: NSObject, ASAuthorizationControllerDelegate,
     reject: @escaping RCTPromiseRejectBlock
   ) {
     Task {
+      /*
+        TANT QU'ON CHERCHE LE PRODUIT, RIEN NE PEUT ÊTRE DÉBITÉ — la feuille
+        d'Apple n'est pas ouverte. Un code à part (`AVANT_PAIEMENT`) permet à
+        l'app de le dire ; une fois l'achat lancé, elle ne l'affirme plus.
+      */
+      let produit: Product
       do {
-        let produits = try await Product.products(for: [productId])
-        guard let produit = produits.first else {
+        guard let trouve = try await Product.products(for: [productId]).first else {
           reject(
-            "achat",
+            "AVANT_PAIEMENT",
             "Produit introuvable — configurez \(productId) dans App Store Connect.",
             nil)
           return
         }
+        produit = trouve
+      } catch {
+        reject("AVANT_PAIEMENT", "Achat impossible : \(error.localizedDescription)", error)
+        return
+      }
+      do {
         let resultat = try await produit.purchase()
         switch resultat {
         case .success(let verification):
@@ -363,14 +374,11 @@ class RoomScanAccount: NSObject, ASAuthorizationControllerDelegate,
     }
   }
 
-  /** Le dernier `AppStore.sync()` : le JS restaure produit par produit, et
-   *  l'App Store ne doit pas redemander l'identifiant Apple pour chacun. */
-  private var dernierSync: Date?
-
   /** « Restaurer l'achat » : l'App Store dit si ce compte Apple détient
-   *  déjà l'abonnement — nouvel appareil ou réinstallation. */
+   *  déjà l'un de ces abonnements — nouvel appareil ou réinstallation.
+   *  Tous les produits en un appel : l'identifiant Apple se demande une fois. */
   @objc func restorePro(
-    _ productId: String,
+    _ productIds: [String],
     resolve: @escaping RCTPromiseResolveBlock,
     reject: @escaping RCTPromiseRejectBlock
   ) {
@@ -382,23 +390,35 @@ class RoomScanAccount: NSObject, ASAuthorizationControllerDelegate,
         Une synchro refusée (annulée, hors ligne) n'empêche pas de lire ce
         qui est déjà là.
       */
-      if self.dernierSync.map({ Date().timeIntervalSince($0) > 60 }) ?? true {
-        do {
-          try await AppStore.sync()
-          self.dernierSync = Date()
-        } catch {
-          // On lit quand même les droits connus de l'appareil.
-        }
+      var echec: Error?
+      do {
+        try await AppStore.sync()
+      } catch {
+        // On lit quand même les droits connus de l'appareil.
+        echec = error
       }
       for await resultat in Transaction.currentEntitlements {
         if case .verified(let transaction) = resultat,
-          transaction.productID == productId
+          productIds.contains(transaction.productID)
         {
           resolve(true)
           return
         }
       }
-      resolve(false)
+      /*
+        RIEN SUR L'APPAREIL ET PAS DE SYNCHRO : on ne sait pas. Répondre
+        `false` faisait dire « Aucun abonnement trouvé » à quelqu'un qui a
+        payé et qui n'a pas de réseau.
+      */
+      guard let raison = echec else {
+        resolve(false)
+        return
+      }
+      if case StoreKitError.userCancelled = raison {
+        resolve("annule")
+        return
+      }
+      reject("SANS_REPONSE", raison.localizedDescription, raison)
     }
   }
 

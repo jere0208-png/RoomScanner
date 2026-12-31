@@ -109,8 +109,8 @@ export const MOIS_OFFERTS = Math.round(
 export type Offre = 'mensuel' | 'annuel';
 /** Ce qu'a donné un appui sur « S'abonner ». */
 export type IssueAchat = 'achete' | 'annule' | 'attente' | 'en-cours';
-/** Ce qu'a donné « Restaurer l'achat ». */
-export type IssueRestauration = 'restaure' | 'aucun';
+/** Ce qu'a donné « Restaurer l'achat ». Sans réponse de l'App Store, l'appel rejette. */
+export type IssueRestauration = 'restaure' | 'aucun' | 'annule' | 'en-cours';
 /**
  * LE TEMPS QUE L'APP STORE SE METTE À JOUR après un achat réussi : dans ces
  * dix minutes, son « aucun abonnement » est un retard, pas une fin. Court
@@ -307,6 +307,8 @@ interface AccountState {
   achatEnCours: boolean;
   /** `restaure` : l'App Store a rendu l'abonnement ; `aucun` : rien à rendre. */
   restaurerPro: () => Promise<IssueRestauration>;
+  /** Une restauration attend l'App Store : un second appui ne la relance pas. */
+  restaurationEnCours: boolean;
   peutCreerPlan: () => boolean;
   /**
    * LA BARRIÈRE DE L'INVITÉ EST L'EXPORT — relevé du patron : « on doit
@@ -385,6 +387,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   plansUtilises: 0,
   paywallVisible: false,
   achatEnCours: false,
+  restaurationEnCours: false,
   achatRecent: null,
   proDuServeur: null,
   codesInternes: false,
@@ -808,6 +811,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   restaurerPro: async () => {
+    // Le même verrou que l'achat : deux appuis ouvraient deux demandes
+    // d'identifiant Apple, l'une sur l'autre.
+    if (get().restaurationEnCours) return 'en-cours';
     /*
       L'INVITÉ RESTAURE AUSSI — revue App Store (3.1.1) : « Restaurer
       l'achat » en invité répondait « Créez un compte », puis « Aucun achat
@@ -817,12 +823,17 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       LES DEUX PRODUITS, PAS UN. Qui a pris l'annuel et change de téléphone
       ne détient PAS le mensuel : ne demander que celui-là lui répondrait
       « aucun achat trouvé » alors qu'il a payé l'année. On interroge donc
-      les deux, et le premier qui répond oui suffit.
+      les deux, EN UNE FOIS : la question à l'App Store est la même.
     */
-    const ok =
-      (await restaurerAbonnement(PRODUIT_PRO)) ||
-      (await restaurerAbonnement(PRODUIT_PRO_AN));
-    if (!ok) return 'aucun';
+    set({ restaurationEnCours: true });
+    let r: boolean | 'annule';
+    try {
+      r = await restaurerAbonnement([PRODUIT_PRO, PRODUIT_PRO_AN]);
+    } finally {
+      set({ restaurationEnCours: false });
+    }
+    if (r === 'annule') return 'annule';
+    if (r !== true) return 'aucun';
     set({ pro: true, proVia: 'abonnement', paywallVisible: false });
     persister(get());
     get().rafraichirEcheance().catch(() => {});
