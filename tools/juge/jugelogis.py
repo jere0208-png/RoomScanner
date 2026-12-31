@@ -62,10 +62,29 @@ def un(x):
         n1,n2=p['s'];va=lambda h,n:any(q==n for q in h[7:])
         if not((va(H[0],n1) and va(H[1],n2)) or (va(H[0],n2) and va(H[1],n1))): o['porteMal']=1;det.append(f"{p['t']} {p['s']} -> {[sorted(set(map(str,h[7:]))) for h in H]}")
         elif {q for h in H for q in h if q}-{n1,n2}: o['bande']=1
+    # murs dessinés où il n'y en a pas, murs vrais non dessinés
+    def ds(p,a,b):
+        dx,dz=b[0]-a[0],b[1]-a[1];l=dx*dx+dz*dz or 1e-12;s=max(0,min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l));return math.hypot(p[0]-a[0]-s*dx,p[1]-a[1]-s*dz)
+    VF=[(c[i],c[(i+1)%len(c)]) for v in V for c in([v['c']]+([v['t']] if v.get('t') else []))for i in range(len(c))]+[(c[i],c[(i+1)%len(c)]) for c in x['l'] for i in range(len(c))]
+    RF=[(w[:2],w[2:4],w[4]/2) for w in x['w'] if w[0] is not None]
+    faux=0
+    for a,b,_ in RF:
+        L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/.05))
+        for j in range(n):
+            q=[a[0]+(b[0]-a[0])*(j+.5)/n,a[1]+(b[1]-a[1])*(j+.5)/n]
+            if any(dans(q,v['c']) for v in V) and min(ds(q,*f) for f in VF)>.2: faux+=L/n
+    if faux>.25: o['murFaux']=1;det.append(f"mur faux {faux:.2f} m")
+    man=0
+    for a,b in VF:
+        L=math.hypot(b[0]-a[0],b[1]-a[1]);n=max(1,int(L/.05))
+        for j in range(n):
+            q=[a[0]+(b[0]-a[0])*(j+.5)/n,a[1]+(b[1]-a[1])*(j+.5)/n]
+            if min((ds(q,c,d)-e for c,d,e in RF),default=9)>.12+(.3 if any(z[4]>.2 for z in x['w']) and not x['l'] else 0): man+=L/n
+    if man>.4: o['murManque']=1;det.append(f"mur manque {man:.2f} m")
     if x.get('bouge'): o['basBouge']=1
     if 'haut' in x and (x['haut']['n']!=x['seul']['n'] or x['haut']['o']!=x['seul']['o'] or any(abs(a-b)>.05 for a,b in zip(sorted(x['haut']['a']),sorted(x['seul']['a'])))): o['etageDiffere']=1;det.append(str((x['haut'],x['seul'])))
     o['d']='; '.join(det);return o
-CL=['erreur','perdue','fondue','coupee','enTrop','sansSol','fausse','porteAbsente','porteMal','porteLoin','porteDouble','nomFaux','nomCourt','metreOubli','metreTrop','bande','basBouge','etageDiffere']
+CL=['erreur','perdue','fondue','coupee','enTrop','sansSol','fausse','murFaux','murManque','porteAbsente','porteMal','porteLoin','porteDouble','nomFaux','nomCourt','metreOubli','metreTrop','bande','basBouge','etageDiffere']
 if __name__=='__main__':
     ex=int(sys.argv[1]);J={}
     for f in sys.argv[2:]:

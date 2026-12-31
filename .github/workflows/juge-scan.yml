@@ -7,8 +7,8 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: juge-scan-${{ contains(github.event.head_commit.message, '[plans]') }}
-  cancel-in-progress: true
+  group: juge-scan-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   plans:
     if: contains(github.event.head_commit.message, '[plans]')
@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]')
+    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -145,3 +145,53 @@ jobs:
           cp r/*/*.txt resultats/
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : logements ordinaires' && git push origin HEAD:essai/juge-scan
+  # Deux versions ou plus, les mêmes logements : `tools/juge/duel` donne `nom sha` par ligne, la première est la référence.
+  liste:
+    if: contains(github.event.head_commit.message, '[duel]')
+    runs-on: ubuntu-latest
+    outputs: { v: '${{ steps.l.outputs.v }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: echo "v=$(python3 -c "import json;print(json.dumps([l.strip() for l in open('tools/juge/duel') if l.strip()]))")" >> "$GITHUB_OUTPUT"
+  duel:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.liste.outputs.v) }}
+        part: [neufs1, neufs2, logis1, logis2, scan, casse]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          set -- ${{ matrix.v }}; echo "V=$1" >> "$GITHUB_ENV"; git worktree add ../v $2; ln -s "$PWD/node_modules" ../v/node_modules; cp tools/juge/*.test.ts ../v/__tests__/
+          D="$RUNNER_TEMP/s"; mkdir -p "$D"; cd ../v; NEUFS='croix 20-60|baionnette|niche|conduit 20|cloison fine 7-14|poteau 8-14|gaine 8-15|passage etroit'
+          une() { n=$1; f=$2; shift 2; env "$@" SORTIE="$D/$n.json" npx jest --runInBand --forceExit --runTestsByPath __tests__/$f.test.ts > "$D/$n.log" 2>&1 || { echo "RATÉ $n"; tail -30 "$D/$n.log"; }; }
+          case ${{ matrix.part }} in
+          neufs1) for g in 1 2 3 4; do une n$g jugelogis G=${g}50001 N=70 M=net,terrain F="$NEUFS" & done ;;
+          neufs2) for g in 5 6 7 8; do une n$g jugelogis G=${g}50001 N=70 M=trait,court F="$NEUFS" & done ;;
+          logis1) for g in 1 2 3 4; do une l$g jugelogis G=${g}70001 N=40 M=net,terrain F="^(?!$NEUFS)" & done ;;
+          logis2) for g in 5 6 7 8; do une l$g jugelogis G=${g}70001 N=25 M=trait,court,dur F="^(?!$NEUFS)" & done ;;
+          scan) i=0; for f in '^F1' '^(N0|G2)' '^(V3|D3)' '^(F2|P5|X4)'; do i=$((i+1)); une s$i jugescan G=9100001 N=100 F="$f" & done ;;
+          casse) une c1 jugecasse N=60 G=31000000 BRUIT=0.007 & une c2 jugecasse N=60 G=32000000 BRUIT=0.015 & une c3 jugecasse2 N=40 G=34000000 BRUIT=0.007 & une c4 jugecasse3 N=60 G=33000000 BRUIT=0.007 & ;;
+          esac; wait; ls -la "$D"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'd-${{ env.V }}-${{ matrix.part }}', path: '${{ runner.temp }}/s' }
+  rendreDuel:
+    needs: [liste, duel]
+    if: always() && contains(github.event.head_commit.message, '[duel]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: a }
+      - run: |
+          mkdir -p resultats; python3 tools/juge/rendreduel.py
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m "Essai : duel $(cut -d' ' -f1 tools/juge/duel | tr '\n' ' ')" && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
