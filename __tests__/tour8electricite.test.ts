@@ -8,7 +8,7 @@ import type { Fixture, FixtureKind } from '../src/geometry/electrical';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
-import { fixturePlacement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
+import { fixturePlacement, planCircuits, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -174,5 +174,36 @@ describe('3. en volume 1, la très basse tension seule éclaire', () => {
     const ici = pose.ceiling.filter((c) => c.roomId === 'r1');
     expect(ici).toHaveLength(1);
     expect(eau({ ceiling: ici }, 2.2).filter(([s]) => s === 'alerte')).toEqual([]);
+  });
+});
+
+/** Les circuits d'une liste d'appareils, tous dans un séjour. */
+const circuits = (fixtures: Fixture[], ceiling: CeilingFixture[] = [], surface?: number) =>
+  planCircuits(fixtures, () => 'Séjour', () => false, () => 'r1', ceiling, () => 'Séjour', surface);
+
+describe('4. le chauffage se partage à 4 500 W', () => {
+  const sorties = (k: number, usage?: string) => Array.from({ length: k }, (_, i) => app('sortieCable', 'n1', 0.3 + i * 0.4, 0.3, usage ? { usage } : {}));
+
+  it('sept radiateurs font trois circuits de 20 A, pas un seul', () => {
+    const c = circuits(sorties(7, 'CH'));
+    expect(c.map((x) => [x.label, x.points, x.breaker, x.section])).toEqual([
+      ['Chauffage 1', 3, 20, 2.5],
+      ['Chauffage 2', 3, 20, 2.5],
+      ['Chauffage 3', 1, 20, 2.5],
+    ]);
+    // La puissance comptée n'est pas relevée : la note le dit.
+    expect(c[0].note).toMatch(/1 500 W comptés par radiateur/);
+  });
+
+  it('trois radiateurs, ou deux et un sèche-serviettes : un seul suffit', () => {
+    expect(circuits(sorties(3, 'CH'))).toHaveLength(1);
+    expect(circuits([...sorties(2, 'CH'), ...sorties(1, 'SS')])).toHaveLength(1);
+  });
+
+  it('une sortie sans nom reste une information', () => {
+    const dit = (f: Fixture[]) => constats({ rooms: deuxPieces('Séjour', 'Chambre'), fixtures: f }).filter((i) => /sans nom/.test(i.message));
+    expect(dit(sorties(4))).toMatchObject([{ severity: 'info', message: '4 sorties de câble sans nom : puissance à vérifier' }]);
+    expect(dit(sorties(4, 'CH'))).toEqual([]);
+    expect(circuits(sorties(4)).map((x) => x.label)).toEqual(['Sorties de câble 1']);
   });
 });

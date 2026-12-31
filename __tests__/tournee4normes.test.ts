@@ -54,8 +54,8 @@ describe('le sigle décide du circuit', () => {
     expect(de('cu')).toMatchObject({ breaker: 20, section: 2.5 });
     expect(de('cu').label).toMatch(/^Chauffe-eau/);
     expect(de('ve')).toMatchObject({ breaker: 40, section: 10 });
-    // Le sèche-serviettes garde le circuit commun des sorties.
-    expect(de('ss').label).toMatch(/^Sorties de câble/);
+    // Le sèche-serviettes chauffe : il est au chauffage, compté en watts (tour 8).
+    expect(de('ss').label).toMatch(/^Chauffage/);
     expect(de('ss').fixtureIds).toEqual(['ss']);
   });
 

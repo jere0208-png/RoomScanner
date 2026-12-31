@@ -138,7 +138,7 @@ function usageDuCircuit(c: Circuit): string | undefined {
     case 'specialise':
       return 'Circuit spécialisé';
     case 'sortie':
-      return /volets/i.test(c.label) ? 'Volets roulants' : 'Sortie de câble';
+      return /volets/i.test(c.label) ? 'Volets roulants' : /^chauffage/i.test(c.label) ? 'Chauffage' : 'Sortie de câble';
     default:
       return undefined;
   }

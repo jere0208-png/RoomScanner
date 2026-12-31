@@ -1583,6 +1583,21 @@ export function checkElectrical(
         'ils dépendent de l’équipement choisi. À ajouter avant de commander.',
     });
   }
+  /*
+    UNE SORTIE SANS NOM EST PEUT-ÊTRE UN RADIATEUR : on ne sait pas, donc pas
+    d'alerte — mais huit d'entre elles partagent un 20 A, et ça se dit.
+  */
+  const sansNom = fixtures.filter((f) => f.kind === 'sortieCable' && !f.usage).length;
+  if (sansNom > 0) {
+    out.push({
+      code: 'circuits',
+      severity: 'info',
+      message: `${auPluriel(sansNom, 'sortie de câble', 'sorties de câble')} sans nom : puissance à vérifier`,
+      regle:
+        'Dites ce qu’elle alimente, et l’appareil aura le bon circuit. Un 20 A en 2,5 mm² ' +
+        'porte 4 500 W de chauffage au plus.',
+    });
+  }
   // Deux tableaux dans un logement, c'est une erreur de saisie neuf fois
   // sur dix — et une installation à revoir la dixième.
   if (tableaux.length > 1) {
@@ -1981,8 +1996,15 @@ export function roomsInAlert(issues: ElecIssue[]): Set<string> {
 export const MAX_SOCLES = 12;
 /** Socles maximum sur le circuit des prises de la CUISINE : six. */
 export const MAX_SOCLES_CUISINE = 6;
-/** Sorties de câble regroupées sur un même circuit commun. */
+/** Sorties de câble SANS NOM regroupées sur un même circuit commun. */
 const MAX_SORTIES = 8;
+/**
+ * LE CHAUFFAGE SE COMPTE EN WATTS, PAS EN SORTIES : huit radiateurs partaient
+ * sur un seul 20 A, qui en porte 4 500 W au plus. Le plan ne connaît pas leur
+ * puissance : on compte une valeur courante, et la note du circuit la dit.
+ */
+export const MAX_CHAUFFAGE_W = 4500;
+const WATTS_DU_CHAUFFAGE: Record<string, number> = { CH: 1500, SS: 1000 };
 /** Points maximum sur un circuit d'éclairage (1,5 mm², 16 A). */
 export const MAX_LUMIERE = 8;
 /** Au-delà de cette surface (m²), il faut deux circuits d'éclairage au moins. */
@@ -2106,8 +2128,9 @@ export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null;
  * - les socles 16 A par paquets de huit : 2,5 mm², 20 A, **la cuisine à
  *   part** — ses circuits ne se mélangent pas à ceux des autres pièces ;
  * - l'éclairage par paquets de huit : 1,5 mm², 16 A ;
- * - les sorties de câble par paquets de huit : 2,5 mm², 20 A, à revoir selon
- *   la puissance réellement raccordée ;
+ * - le chauffage par 4 500 W au plus : 2,5 mm², 20 A ;
+ * - les sorties de câble sans nom par paquets de huit : 2,5 mm², 20 A, à
+ *   revoir selon la puissance réellement raccordée ;
  * - les courants faibles ne sont pas protégés par un disjoncteur : ils
  *   rejoignent le coffret de communication.
  */
@@ -2479,8 +2502,8 @@ export function planCircuits(
     LE SIGLE DÉCIDE DU CIRCUIT — revue « Mehdi » : la plaque (PL), le
     chauffe-eau (CU) et la borne de recharge (VE) partaient tous sur un seul
     « Sorties de câble » en 20 A / 2,5 mm², plaque comprise. Chacun a son
-    circuit dédié, à sa section ; le reste (sèche-serviettes,
-    climatisation, sortie sans sigle) garde le circuit commun.
+    circuit dédié, à sa section ; le reste (climatisation, sortie sans
+    sigle) garde le circuit commun, et le chauffage a les siens.
   */
   const DEDIEES: Record<string, Omit<Circuit, 'id' | 'rooms' | 'fixtureIds' | 'points' | 'label'> & { nom: string }> = {
     PL: { nom: 'Cuisson', nature: 'cuisson', section: 6, breaker: 32, note: 'Circuit dédié à la plaque de cuisson.' },
@@ -2507,7 +2530,20 @@ export function planCircuits(
     const { nom, ...reste } = DEDIEES[f.usage!];
     add({ ...reste, label: `${nom} — ${nomDe(f)}`, points: 1, rooms: [nomDe(f)], fixtureIds: [f.id] });
   }
-  const sorties = fixtures.filter((f) => f.kind === 'sortieCable' && !(f.usage && DEDIEES[f.usage]));
+  const chauffage = fixtures.filter((f) => f.kind === 'sortieCable' && !!f.usage && !!WATTS_DU_CHAUFFAGE[f.usage]);
+  chunkByLoad(chauffage, MAX_CHAUFFAGE_W, (f) => WATTS_DU_CHAUFFAGE[f.usage!]).forEach((lot, i) =>
+    add({
+      label: `Chauffage ${i + 1}`,
+      nature: 'sortie',
+      points: lot.length,
+      section: 2.5,
+      breaker: 20,
+      rooms: roomsOf(lot),
+      fixtureIds: lot.map((f) => f.id),
+      note: '4 500 W au plus : 1 500 W comptés par radiateur, 1 000 W par sèche-serviettes. À vérifier sur l’appareil.',
+    }),
+  );
+  const sorties = fixtures.filter((f) => f.kind === 'sortieCable' && !chauffage.includes(f) && !(f.usage && DEDIEES[f.usage]));
   chunk(sorties, MAX_SORTIES).forEach((lot, i) =>
     add({
       label: `Sorties de câble ${i + 1}`,
@@ -2517,7 +2553,7 @@ export function planCircuits(
       breaker: 20,
       rooms: roomsOf(lot),
       fixtureIds: lot.map((f) => f.id),
-      note: 'À revoir selon la puissance raccordée (chauffage, sèche-serviettes).',
+      note: 'À revoir selon la puissance raccordée.',
     }),
   );
 
