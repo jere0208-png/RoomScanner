@@ -46,7 +46,35 @@ const nommer = (geste) => () => ecrire('src/screens/LibraryScreen.tsx',
               <Text style={styles.triText} maxFontSizeMultiplier={PLAFOND_BARRE}>{LIBELLE_DU_TRI[tri].court}</Text>
             </View>`]);
 const FAMILLES = ['Séjour', 'Cuisine', 'Chambre', 'Salle d’eau', 'Enfant', 'Bureau', 'Entrée', 'Buanderie et garage', 'Balcon et jardin', 'Décoration', 'Confort', 'Sport et animaux', 'Accessibilité'];
+/** Le meuble choisi ouvre la même fiche que la porte ; les ronds quittent le plan. Sous « Mesures », les poignées et la rotation libre reviennent. */
+const ficheMeuble = () => {
+  ecrire('src/components/FloorplanEditor.tsx', [`                    return (
+                      <>
+                        {!fige && (
+                        <ObjectDragHandle`, `                    if (!showObjectDims) return fige ? null : (
+                      <ObjectDragHandle objectId={o.id} center={p} half={{ x: hw, y: hh }} mapping={mapping} raw={o} onRefus={signalerRefus} onTap={onSelectObject ? () => onSelectObject(null) : undefined} />
+                    );
+                    return (
+                      <>
+                        {!fige && (
+                        <ObjectDragHandle`]);
+  ecrire('src/screens/ResultScreen.tsx', ['(!!selectedObject && showFurniture && objDims) ||', '(!!selectedObject && showFurniture) ||'],
+    ["{vue === '2d' && selectedObject && showFurniture && objDims && !capturing && (", `{vue === '2d' && selectedObject && showFurniture && !objDims && !capturing && (
+          <StripBar key={'fiche-' + selectedObject.id} styles={stylesBarres} icone={SOLAIRES.meubles}
+            strong={nomDuMeuble(selectedObject)} note={\`\${fr(selectedObject.width, 2)} × \${fr(selectedObject.depth, 2)} m\`} onFermer={fermerLaCarte}
+            actions={[
+              { label: 'Tourner le meuble', mot: 'Tourner', icone: SOLAIRES.pivoter, sansMot: true, ghost: true, onPress: () => useScanStore.getState().rotateObject(selectedObject.id) },
+              { label: 'Dupliquer le meuble', mot: 'Dupliquer', icone: SOLAIRES.dupliquer, sansMot: true, ghost: true, onPress: () => { const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id); if (copie) setSelectedObjectId(copie); } },
+              { label: 'Sélectionner plusieurs meubles', mot: 'Plusieurs', icone: SOLAIRES.selection, sansMot: true, ghost: true, onPress: () => { setMeublesChoisis([selectedObject.id]); setSelectedObjectId(null); } },
+              { label: 'Mesures du meuble', mot: 'Mesures', icone: SOLAIRES.cotes, sansMot: true, ghost: true, onPress: () => setObjDims(true) },
+              { label: 'Retirer le meuble', mot: 'Retirer', icone: SOLAIRES.supprimer, danger: true, sansMot: true, ghost: true, onPress: () => retirerLeMeuble(selectedObject.id, () => { removeObject(selectedObject.id); setSelectedObjectId(null); }) },
+            ]}
+          />
+        )}
+        {vue === '2d' && selectedObject && showFurniture && objDims && !capturing && (`]);
+};
 const PROTO = {
+  ficheC: ficheMeuble,
   decorA: decor('Style', 60, 58, `<View style={s.tuileRond}><View style={{ flex: 1, alignSelf: 'stretch', backgroundColor: peinture?.hex ?? '#FFFFFF' }} /><View style={{ flex: 1, alignSelf: 'stretch', backgroundColor: sol?.hex ?? '#D9CBB4' }} /></View>`),
   decorB: decor('Palettes', 68, 80, `rondTuile(c.blueSoft, null, '${PALETTE}')`),
   nomA: nommer('mot'), nomB: nommer('crayon'),

@@ -49,6 +49,17 @@ const LOTS = {
     ['375 se-gros sombre', 'galandage', { exemple: true }, ['2D', 1200, 'Édition', 1200, MUR, 'Porte', 1500, async (t) => { const l = t.page.getByLabel(/galandage/i).first(); await l.scrollIntoViewIfNeeded(); await t.attendre(700); }, ['vu'], async (t) => { const b = await t.page.getByLabel(/galandage/i).first().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 900); }, ['pris']]],
     ['393 375 se-gros sombre', 'piece', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { await pres(t, 0, 0.35, /Peindre|Fusionner|Dupliquer/); await t.attendre(900); }, ['barre'], async (t) => { const l = t.page.getByLabel('Mesures de la pièce').first(); await l.scrollIntoViewIfNeeded(); await t.attendre(600); }, ['mesures'], 'Mesures de la pièce', 1500, ['ouvert']]],
   ],
+  verifs: [
+    ['393 375 se se-gros sombre', 'murvide', { exemple: true, elec: true }, ['2D', 1200, async (t) => { await t.page.evaluate(() => window.essai.scan.setState({ fixtures: [], ceiling: [] })); await t.attendre(1200); }, 'Édition', 1200, MUR, 'Élec', 1800, ['0']]],
+    ['393 375 se-gros sombre', 'piece', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { const b = await t.page.getByText(/^Séjour-cuisine$/).last().boundingBox(); await t.taper(b.x + b.width / 2 + 28, b.y + b.height / 2 - 30, 1500); }, ['barre'], async (t) => { const l = t.page.getByLabel('Mesures de la pièce').first(); await l.scrollIntoViewIfNeeded({ timeout: 5000 }); await t.attendre(600); }, ['mesures'], 'Mesures de la pièce', 1500, ['ouvert']]],
+    ['393 se-gros sombre', 'profil', { sansPro: true }, ['Mon compte', 1500, async (t) => { await t.page.getByLabel('Restaurer l’achat').first().scrollIntoViewIfNeeded(); await t.attendre(900); }, ['restaurer']]],
+    ['393 se-gros sombre', 'pdf', { exemple: true, sansPro: true }, ['2D', 1200, 'Exporter ou imprimer le plan', 1500, 'Plan PDF', 3000, async (t) => { await t.page.getByText('Toutes les mesures en tableau').first().scrollIntoViewIfNeeded(); await t.attendre(900); }, ['metre']]],
+  ],
+  fiche: [
+    ['393', 'ronds', { exemple: true }, ['2D', 1200, 'Édition', 1200, TABLE, ['0'], dessiner(`path('Dupliquer le meuble', D.dupA); path('Sélectionner plusieurs meubles', D.selA);`), ['A']]],
+    ['393 375 se-gros sombre', 'ficheC', { exemple: true, proto: 'ficheC' }, ['2D', 1200, 'Édition', 1200, TABLE, 900, ['C'], 'Dupliquer le meuble', 1500, ['duplique'], 'Mesures du meuble', 1200, ['mesures']]],
+    ['393', 'ficheCsuite', { exemple: true, proto: 'ficheC' }, ['2D', 1200, 'Édition', 1200, TABLE, 900, 'Sélectionner plusieurs meubles', 1200, ['plusieurs']]],
+  ],
   decor: ['', 'decorA', 'decorB'].flatMap((proto) => [
     [proto ? '393 375 se-gros sombre' : '393 se-gros', 'decor' + (proto.slice(5) || '0'), { exemple: true, proto }, ['2D', 1500, 'Décorer', 3500, 'Murs', 900, ['murs']]],
     ['393', 'style' + (proto.slice(5) || '0'), { exemple: true, proto }, ['2D', 1500, 'Décorer', 3500, { '': 'Ambiance', decorA: 'Style', decorB: 'Palettes' }[proto], 1200, ['ouvert']]],
