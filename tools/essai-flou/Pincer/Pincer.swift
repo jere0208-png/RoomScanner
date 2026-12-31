@@ -29,7 +29,7 @@ final class Pincer: XCTestCase {
     let fini = expectation(description: nom)
     deuxDoigts(m, ecart, angle, fois, tour, tenir) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
     if tenir > 1 { usleep(1_500_000); photo("\(v)-\(nom)-1-tenu"); dire("flou.releve") }
-    wait(for: [fini], timeout: 20); if tenir > 1 { photo("\(v)-\(nom)-2-lache") }; usleep(1_600_000)
+    wait(for: [fini], timeout: 20); if tenir > 1 { photo("\(v)-\(nom)-2-lache") }; usleep(2_600_000)
     if tenir > 1 { photo("\(v)-\(nom)-3-repos"); dire("flou.releve") }
   }
   /// Le nom « Chambre », au milieu des doigts : ×2, puis ×4,5, puis le maximum, puis on recule, puis on tourne.
