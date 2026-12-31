@@ -27,6 +27,7 @@
   XCUIApplication *_app;
   CGPoint _p2, _p3;
   CGSize _ecran;
+  BOOL _flaner;
 }
 
 static void dire(NSString *quoi) {
@@ -74,14 +75,18 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
 }
 
 /** Connexion, film, question : tout ce qui sépare un premier lancement de l'exemple. */
-- (void)ouvrirLExemple {
+- (void)ouvrirLExemple { [self toucherJusqua:nil]; }
+
+/** Jusqu'au plan ouvert, ou jusqu'à ce que l'app écrive `mot` à son journal. */
+- (void)toucherJusqua:(NSString *)mot {
   self.continueAfterFailure = NO;
   _app = [[XCUIApplication alloc] initWithBundleIdentifier:NSProcessInfo.processInfo.environment[@"APP_ID"]];
   NSArray *etapes = @[ @"Découvrir sans compte", @"Passer le film", @"Mesurer et aménager", @"Allow", @"Compris",
                        @"Voir un exemple.*", @"Voir l’exemple" ];
   NSDate *butee = [NSDate dateWithTimeIntervalSinceNow:240];
   while (butee.timeIntervalSinceNow > 0) {
-    XCUIElement *b = _app.buttons[@"3D"].firstMatch;
+    if (mot && [self journal:mot apres:0] != NSNotFound) return;
+    XCUIElement *b = mot ? nil : _app.buttons[@"3D"].firstMatch;
     if (b.exists) {
       CGRect r = b.frame, d = _app.buttons[@"2D"].firstMatch.frame;
       _p3 = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
@@ -95,6 +100,13 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
       if (!e.exists) continue;
       CGRect r = e.frame;
       if (CGRectIsEmpty(r)) continue;
+      if (_flaner && [m hasPrefix:@"Voir un exemple"]) {
+        // Celui qui reste un moment à l'accueil : la carte graphique y apprend nos matières.
+        _flaner = NO;
+        // La maquette, puis la visite.
+        [self attendreLigne:@"prete temoin" apres:[self attendreLigne:@"prete temoin" apres:0] + 1];
+        attendre(1);
+      }
       dire([@"étape : " stringByAppendingString:m]);
       toucher(CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r)));
       attendre(0.8);
@@ -103,6 +115,166 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
     attendre(0.2);
   }
   XCTFail(@"Le plan d'exemple ne s'est pas ouvert : %@", _app.debugDescription);
+}
+
+/*
+  LE JOURNAL DE L'APP (voir `atelier.js`), lu sur le disque du Mac : interroger
+  l'app par XCTest la figerait, et l'on mesurerait la question, pas la réponse.
+*/
+- (NSArray<NSString *> *)lignes {
+  NSString *t = [NSString stringWithContentsOfFile:NSProcessInfo.processInfo.environment[@"JOURNAL"]
+                                          encoding:NSUTF8StringEncoding error:nil];
+  return [t componentsSeparatedByString:@"\n"] ?: @[];
+}
+
+- (NSUInteger)journal:(NSString *)mot apres:(NSUInteger)debut {
+  NSArray<NSString *> *l = [self lignes];
+  for (NSUInteger i = debut; i < l.count; i++)
+    if ([l[i] containsString:mot]) return i;
+  return NSNotFound;
+}
+
+- (NSUInteger)attendreLigne:(NSString *)mot apres:(NSUInteger)debut {
+  NSDate *butee = [NSDate dateWithTimeIntervalSinceNow:60];
+  while (butee.timeIntervalSinceNow > 0) {
+    NSUInteger i = [self journal:mot apres:debut];
+    if (i != NSNotFound) return i;
+    attendre(0.03);
+  }
+  XCTFail(@"Le journal ne dit jamais « %@ »", mot);
+  return 0;
+}
+
+/** Touche un bouton, là où l'app le dit au plus tard. */
+- (void)toucherLe:(NSString *)bouton apres:(NSUInteger)debut {
+  NSDate *butee = [NSDate dateWithTimeIntervalSinceNow:20];
+  while (butee.timeIntervalSinceNow > 0) {
+    NSArray<NSString *> *l = [self lignes];
+    for (NSInteger i = (NSInteger)l.count - 1; i >= (NSInteger)debut; i--) {
+      NSArray<NSString *> *m = [l[i] componentsSeparatedByString:@" "];
+      if (m.count < 5 || ![m[1] isEqual:@"cible"]) continue;
+      if (![[[m subarrayWithRange:NSMakeRange(4, m.count - 4)] componentsJoinedByString:@" "] hasPrefix:bouton]) continue;
+      dire([@"appui " stringByAppendingString:bouton]);
+      toucher(CGPointMake(m[2].doubleValue, m[3].doubleValue));
+      return;
+    }
+    attendre(0.05);
+  }
+  XCTFail(@"Pas de bouton « %@ »", bouton);
+}
+
+/** Un scan simulé finit ; sa page est lue `lecture` secondes, puis « Continuer ». */
+- (NSUInteger)finirUnScan:(double)lecture {
+  [self toucherJusqua:@" assemblage"];
+  _ecran = _app.windows.firstMatch.frame.size;
+  NSUInteger page = [self attendreLigne:@"vu enFin=true" apres:0];
+  attendre(lecture);
+  [self toucherLe:@"Continuer avec ce plan" apres:page];
+  return [self attendreLigne:@"vu enFin=false" apres:page];
+}
+
+- (void)pincer {
+  CGPoint c = CGPointMake(_ecran.width / 2, _ecran.height * 0.42);
+  dire(@"appui zoom");
+  jouer(@[ ligne(CGPointMake(c.x - 40, c.y - 30), CGPointMake(c.x - 110, c.y - 95), 40),
+           ligne(CGPointMake(c.x + 40, c.y + 30), CGPointMake(c.x + 110, c.y + 95), 40) ], 0.8);
+}
+
+/*
+  CELUI QUI NE LIT PAS LA PAGE : une seconde, « Continuer », et il touche aussitôt.
+  Un seul premier geste par lancement : le deuxième ne serait plus le premier.
+*/
+- (void)testScan3d { [self premier:@"3D" lecture:1]; }
+- (void)testScanvisite { [self premier:@"Visiter" lecture:1]; }
+/** Celui qui la lit : trois secondes. */
+- (void)testScan3dlu { [self premier:@"3D" lecture:3]; }
+- (void)testScanvisitelu { [self premier:@"Visiter" lecture:3]; }
+
+- (void)premier:(NSString *)bouton lecture:(double)lecture {
+  NSUInteger i = [self finirUnScan:lecture];
+  attendre(0.5);
+  [self toucherLe:bouton apres:i];
+  attendre(16);
+}
+
+- (void)testScanzoom {
+  [self finirUnScan:1];
+  attendre(0.5);
+  [self pincer];
+  attendre(5);
+}
+
+- (void)testScanfiche {
+  NSUInteger i = [self finirUnScan:1];
+  attendre(0.5);
+  // En lecture, le sol ne répond pas (voir `onSelectRoom`) : la première fiche est celle d'un meuble.
+  [self toucherLe:@"Meuble" apres:i];
+  attendre(4);
+}
+
+/** Celui qui regarde son plan : trois secondes sur la page, deux sur le plan. */
+- (void)testScanpose {
+  NSUInteger i = [self finirUnScan:3];
+  attendre(2);
+  [self pincer];
+  attendre(3);
+  [self toucherLe:@"3D" apres:i];
+  attendre(4);
+  [self toucherLe:@"Visiter" apres:[self attendreLigne:@"vu vue=3d" apres:i]];
+  attendre(8);
+}
+
+/** Le plan promené sans arrêt pendant que tout se prépare. */
+- (void)testScanglisse {
+  [self finirUnScan:0.6];
+  CGPoint a = CGPointMake(_ecran.width * 0.35, _ecran.height * 0.4);
+  for (int k = 0; k < 12; k++) {
+    CGPoint b = CGPointMake(a.x + (k % 2 ? -90 : 90), a.y + (k % 2 ? -60 : 60));
+    dire(@"appui glisse");
+    jouer(@[ ligne(a, b, 40) ], 0.7);
+    attendre(0.75);
+  }
+}
+
+/** L'app relancée, le plan rouvert depuis « Mes plans », et « 3D » aussitôt. */
+/** Le même, mais après un moment à l'accueil (voir `Echauffement`). */
+- (void)testScanaccueil {
+  _flaner = YES;
+  [self testScan3d];
+}
+
+/** Il referme le plan aussitôt, la maquette se préparant dessous : l'écran ne doit pas se figer. */
+- (void)testScanquitte {
+  NSUInteger i = [self finirUnScan:1];
+  [self attendreLigne:@"accrochee maquette" apres:0];
+  attendre(0.3);
+  [self toucherLe:@"Retour" apres:i];
+  attendre(8);
+}
+
+- (void)testScanrouvre { [self rouvrirPuis:@"3D"]; }
+- (void)testScanrouvrevisite { [self rouvrirPuis:@"Visiter"]; }
+
+- (void)rouvrirPuis:(NSString *)bouton {
+  [self finirUnScan:1];
+  attendre(3);
+  [_app terminate];
+  _app.launchArguments = @[ @"-journal-passage", @"YES" ];
+  [_app launch];
+  NSArray *etapes = @[ @"Mes plans.*", @".*(pièces?|m²).*" ];
+  for (NSString *m in etapes) {
+    XCUIElement *e = [[_app descendantsMatchingType:XCUIElementTypeButton]
+                         matchingPredicate:[NSPredicate predicateWithFormat:@"label MATCHES %@", m]].firstMatch;
+    XCTAssertTrue([e waitForExistenceWithTimeout:30], @"%@", _app.debugDescription);
+    attendre(1);
+    CGRect r = e.frame;
+    dire([@"appui " stringByAppendingString:m]);
+    toucher(CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r)));
+  }
+  NSUInteger i = [self attendreLigne:@"vu enFin=false" apres:0];
+  attendre(1);
+  [self toucherLe:bouton apres:i];
+  attendre(14);
 }
 
 - (void)vers3D { dire(@"appui 3D"); toucher(_p3); }

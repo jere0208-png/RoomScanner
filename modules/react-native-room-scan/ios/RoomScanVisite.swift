@@ -857,7 +857,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     imageCommencee = false
     let reste = imagesAGuetter
     verrouDeCourse.unlock()
-    journal.noter(String(format: "image %.4f", bati.presentation.scale.y))
+    journal.noter(String(format: "image %.4f ", bati.presentation.scale.y) + cle)
     if let n = arrivee { DispatchQueue.main.async { [weak self] in self?.finirLaCourse(n) } }
     guard compte else { return }
     DispatchQueue.main.async { [weak self] in
@@ -867,6 +867,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         return
       }
       self.premiereAnnoncee = true
+      self.journal.noter("prete \(self.cle)")
       self.onPremiereImage?([:])
     }
   }
@@ -1357,6 +1358,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
+    journal.noter("commandee \(cle)")
     RoomScanVisite.chantier.async {
       // Déjà remplacée avant d'avoir commencé : rien à bâtir.
       guard compteur.estToujours(commande.numero) else { return }
@@ -1453,6 +1455,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private func accrocher(_ ouvrage: Ouvrage?, numero n: Int) {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
+    journal.noter("accrochee \(cle)")
     enChantier = []
     if let d = o.dehors {
       leDehors = d
@@ -2874,9 +2877,9 @@ final class JournalDuPassage {
     cahier = try? FileHandle(forWritingTo: url)
   }
 
-  func noter(_ quoi: @autoclosure () -> String) {
+  func noter(_ quoi: @autoclosure () -> String, a t: Double = Date().timeIntervalSince1970) {
     guard let cahier = cahier else { return }
-    let ligne = String(format: "%.4f ", Date().timeIntervalSince1970) + quoi() + "\n"
+    let ligne = String(format: "%.4f ", t) + quoi() + "\n"
     plume.async { cahier.write(Data(ligne.utf8)) }
   }
 }
