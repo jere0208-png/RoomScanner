@@ -36,9 +36,10 @@ async function temps() {
     try {
       await t.scanner(); await t.attendre(1500);
       const cdp = await t.page.context().newCDPSession(t.page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      await t.page.evaluate(() => { window.__i = []; window.__pose = window.__pose || []; let a = performance.now(); const f = (n) => { window.__i.push([a, performance.now()]); a = performance.now(); window.__fin || requestAnimationFrame(f); }; requestAnimationFrame(f); window.__t0 = performance.now(); });
+      await t.page.evaluate(() => { window.__i = []; window.__pose = window.__pose || []; let a = performance.now(); const f = (n) => { window.__i.push([a, performance.now()]); a = performance.now(); window.__fin || requestAnimationFrame(f); }; requestAnimationFrame(f); window.__t0 = performance.now(); window.__journal = []; for (const [n, m] of Object.entries(window.essai)) m && m.subscribe && m.subscribe((a, b) => window.__journal.push([performance.now(), 'MAGASIN ' + n + ' ' + Object.keys(a).filter((k) => a[k] !== b[k]).join(',')])); });
       await t.toucher('Continuer avec ce plan', 4500);
       const r = await t.page.evaluate(() => { window.__fin = 1; const trous = window.__i.map(([a, b]) => [Math.round(a - window.__t0), Math.round(b - a)]).filter(([, d]) => d > 60); return { trous, pose: window.__pose, message: window.essai.astuce.getState().courante?.texte }; });
+      if (k === 0 && scan !== 't2') console.log((await t.page.evaluate(() => window.__journal.map(([q, m]) => `   ${Math.round(q - window.__t0)} ${m}`))).join('\n'));
       dire(`temps ${scan} ${elec ? 'elec' : 'public'} ${k}`, r);
     } catch (e) { dire(`temps ${scan} RATÉ`, String(e).split('\n')[0]); process.exitCode = 1; } finally { await t.fermer(); }
   }
