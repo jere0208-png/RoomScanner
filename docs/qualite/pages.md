@@ -30,33 +30,34 @@ Une page est **finie** quand deux lecteurs neufs sur trois touchent au bon endro
 - Garder : « Édition » seul en bleu, le plan au milieu. Reste : « 31/12 » dans le titre n'est pas compris (deux sur trois). « Visiter » non plus (trois sur trois) : le bouton reste, c'est un choix du patron.
 
 ## Le premier parcours, lu le 31/12 (deux lecteurs par page)
-Deux lecteurs : un indice, pas une statistique. « Proposé » veut dire dessiné sur une planche, pas codé : ça attend le patron.
+Deux lecteurs : un indice, pas une statistique.
 
 ### Ouverture
 - But : essayer, sans plus. Un touche « Découvrir sans compte » ; l'autre « Continuer avec Apple », et s'arrête là.
 - « coté », « Pro » et l'icône ne sont pas compris.
-- Proposé : « Essayer sans compte » en vrai bouton, à la même place ; « ses mesures » au lieu de « coté ».
+- Changé, accepté par le patron (31/12) : « Essayer sans compte » en vrai bouton, à la même place ; « ses mesures » au lieu de « coté » ; « L'abonnement Pro » (`motsdespremierespages`).
 
 ### « À quoi va vous servir EchoPlan ? »
 - **Garder** : les deux cartes. Deux sur deux touchent la bonne.
 - « Passer » n'est compris par aucun, « aménager » pas par une. « Passer » répond déjà comme la carte bleue.
-- Proposé : retirer « Passer », écrire « Mesurer et meubler ».
+- Changé, accepté par le patron (31/12) : plus de « Passer », « Mesurer et meubler ».
 
 ### Pendant le scan
 - **Garder** : « Terminer ». Deux sur deux.
 - Le compteur n'est compris par aucun, l'éclair pas par un. Hésitations : la pause, la croix (« est-ce qu'elle efface tout ? »).
-- Proposé au spécialiste du scan : « Déjà vus » devant le compteur, une lampe de poche au lieu de l'éclair.
+- Changé : une lampe de poche au lieu de l'éclair, celle de l'iPhone. Écarté : « Déjà vus » devant le compteur, il ne tient pas à 375 points.
 
 ### Fin du scan
 - **Garder** : « Continuer avec ce plan ». Deux sur deux.
 - Aucun ne sait ce qui vient après, ni à quoi sert 2D/3D. « Pièce 4 » en bloque un.
-- Proposé : « À nommer », « Plan / 3D ». Aucune question en plus, aucun nom deviné sans meuble pour le dire.
+- Écarté : « À nommer » (une tâche oubliée, et il partirait sur le PDF) et « Plan / 3D » (plus le bouton de la page du plan). On garde « Pièce 4 » et « 2D / 3D ».
 
 ### L'édition
 - **Garder** : la coche. Deux sur deux finissent par elle.
 - But : changer la longueur d'un mur. Deux sur deux touchent son chiffre, aucun le mur.
 - Changé : la cible du chiffre faisait dix points de haut. Elle en accepte douze de plus tout autour, sous tout le reste (`doigtdunecote`).
-- « Aligner » n'est compris par personne, ici comme sur le meuble (quatre sur quatre). Il remet d'équerre les murs presque droits du plan. Proposé : « Murs droits ».
+- « Aligner » n'est compris par personne, ici comme sur le meuble (quatre sur quatre). Il remet d'équerre les murs presque droits du plan. Changé, accepté par le patron (31/12) : « Murs droits ».
+- Toucher une cote choisit le mur, puis « Mesures » ouvre la longueur. On garde les deux étapes.
 
 ### Le meuble choisi
 - La flèche ronde se lisait « revenir en arrière ». Changé : l'objet et la flèche qui le tourne, le même dessin pour le meuble, le mur et l'étage (`flechequitourne`).
@@ -64,7 +65,7 @@ Deux lecteurs : un indice, pas une statistique. « Proposé » veut dire dessin�
 
 ### La visite
 - **Garder** : le bonhomme pour avancer, les noms des pièces. Deux sur deux.
-- « Terminer » inquiète les deux (« est-ce que ça ferme tout ? »). Proposé : « Retour au plan ».
+- « Terminer » inquiète les deux (« est-ce que ça ferme tout ? »). Changé, accepté par le patron (31/12) : « Retour au plan ». Entré depuis la 3D, on y revient : là, c'est « Retour » (`retourdevisite`).
 
 ## Pas lues, dans l'ordre où un nouveau les rencontre
 Fin du scan quand un mur manque ou qu'il n'y en a aucun ; 3D ; partage ; menu du plan ; ajouter un meuble ; décorer ; dessiner ; tracer les murs ; accueil avec un plan ; mes plans (vide, rempli) ; profil ; mesurer ; afficher ; menu de la pièce ; hauteur, fiche, couper, fusionner ; plan PDF ; notifications ; poser une question.
