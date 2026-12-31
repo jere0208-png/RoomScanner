@@ -8865,12 +8865,21 @@ export function ResultScreen() {
           vérifier le prorata. Le temps de la capture, la carte porte la
           liste : chaque pièce, sa surface, et le total.
         */}
-        {capturing && vue === '2d' && (legendeSurfaces.lignes.length > 1 || niveaux.length > 1) && (
+        {/*
+          EN 3D AUSSI : vue de dessus, l'image n'avait ni titre ni unité, et
+          « 13,20 » sous un nom de pièce ne disait pas des mètres carrés.
+        */}
+        {capturing && (vue === '3d' || (legendeSurfaces.lignes.length > 1 || niveaux.length > 1)) && (
           <View style={styles.legendeImage} pointerEvents="none">
             {/* De quel étage il s'agit — revue « Nadia ». */}
             {niveaux.length > 1 && (
               <Text style={[styles.legendeImageLigne, styles.legendeImageTitre]} numberOfLines={1}>
                 {nomDuNiveau(niveauCourant)}
+              </Text>
+            )}
+            {vue === '3d' && niveaux.length <= 1 && (
+              <Text style={[styles.legendeImageLigne, styles.legendeImageTitre]} numberOfLines={1}>
+                {scanName}
               </Text>
             )}
             {legendeSurfaces.lignes.map((l) => (
