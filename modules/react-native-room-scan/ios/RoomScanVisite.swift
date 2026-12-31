@@ -2257,10 +2257,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // Le tissu reste sans trame : c'est la lumière, et ses plis, qui font la matière.
       break
     case 3:
-      m.transparency = 0.3
-      m.transparencyMode = .dualLayer
+      /*
+        ON VOIT À TRAVERS — vu sur l'iPhone simulé : une paroi de douche était un
+        panneau bleu, une suspension en verre fumé une poire brune. La transparence
+        de SceneKit ne passait pas ; celle du vitrage, écrite à la main, passe.
+      */
+      m.lightingModel = .constant
+      m.blendMode = .alpha
       m.isDoubleSided = true
       m.writesToDepthBuffer = false
+      m.shaderModifiers = [.fragment: Self.nuanceurVerreTeinte]
     case 4:
       m.isDoubleSided = true
     case 7:
@@ -2470,6 +2476,23 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     float3 reflet = float3(0.95, 0.96, 0.97);
     float a = 0.10 + 0.50 * f;
     _output.color = float4(mix(verre, reflet, float3(f)) * a, a);
+    """
+
+  /// Le verre d'un meuble, dans sa teinte : un verre clair se devine, un verre fumé
+  /// assombrit ; son bord, vu de biais, renvoie le jour, et une lueur lui donne sa rondeur.
+  static let nuanceurVerreTeinte = """
+    #pragma transparent
+    #pragma body
+    float3 n = normalize(_surface.normal);
+    float3 v = normalize(-_surface.position);
+    n = dot(n, v) < 0.0 ? -n : n;
+    float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+    float3 teinte = _surface.diffuse.rgb;
+    float clair = smoothstep(0.02, 0.6, dot(teinte, float3(0.30, 0.60, 0.10)));
+    float lueur = pow(clamp(dot(n, normalize(float3(-0.35, 0.62, 0.70))), 0.0, 1.0), 90.0) * 0.45;
+    float a = clamp(mix(0.32, 0.08, clair) + 0.45 * f + lueur, 0.0, 1.0);
+    float3 c = mix(teinte, float3(0.93, 0.94, 0.95), clamp(0.6 * f + 1.6 * lueur, 0.0, 1.0));
+    _output.color = float4(c * a, a);
     """
 
   /**
