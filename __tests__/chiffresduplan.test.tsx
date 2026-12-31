@@ -96,7 +96,9 @@ it.each([375, 390, 402])('à %i, une distance écrite à côté de son trait n�
     }
   }
   // Ils étaient vingt-huit. Restent ceux qu'une petite pièce encombrée ne sait pas loger.
-  expect(fautes.length).toBeLessThan(15);
+  // Trois de plus depuis qu'un chiffre ne s'écrit plus sur le trait d'un autre (jugement du design, 31/12/2026) :
+  // à cheval sur un mur il se lit encore, sur le mauvais trait il donne une distance fausse.
+  expect(fautes.length).toBeLessThan(18);
   expect(fautes.filter((f) => /lit140.* m$|canape|armoire/.test(f))).toEqual([]);
 });
 
