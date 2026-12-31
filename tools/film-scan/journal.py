@@ -35,6 +35,8 @@ if '-sans' in nom and allumes:
     fautes.append('coupé, et pourtant quelque chose s’est allumé')
 if nom.startswith('tour') and '-sans' not in nom and sum(int(n) for _, n in allumes) < 8:
     fautes.append('moins de huit éléments allumés sur dix')
+if any(q == 'maquette couverte' for _, q in lignes):
+    fautes.append('une étiquette passe sur la maquette d’Apple')
 for f in fautes:
     print('  <<<', f)
 sys.exit(1 if fautes else 0)

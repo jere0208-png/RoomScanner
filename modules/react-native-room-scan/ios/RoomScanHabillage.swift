@@ -65,6 +65,7 @@ final class HabillageDuScan: NSObject {
   private let lignes = CALayer()
   private lazy var coins = CoinsDuScan(traits: traits)
   private let etiquette = EtiquetteDuScan()
+  var cadreDeLEtiquette: CGRect? { etiquette.cadre }
 
   override init() {
     super.init()
@@ -250,8 +251,7 @@ final class HabillageDuScan: NSObject {
     let marge = vue.window?.safeAreaInsets ?? .zero
     coins.poser(guide.dessin(t, calme: calme), oeil: o, haut: Float(marge.top) + 150, bas: o.hauteur - Float(marge.bottom) - 240,
                 t: t, ecoule: ecoule, calme: calme)
-    // Sous la phrase d'Apple et nos boutons ; au-dessus de sa maquette, de la pause et de « Terminer ».
-    let place = PlaceDeLEtiquette(largeur: o.largeur, haut: Float(marge.top) + 130, bas: o.hauteur - Float(marge.bottom) - 215)
+    let place = PlaceDeLEtiquette(largeur: o.largeur, hauteur: o.hauteur, margeHaut: Float(marge.top), margeBas: Float(marge.bottom))
     etiquette.poser(regle.etiquette(t), oeil: o, place: place, ecoule: ecoule, calme: calme)
   }
 
@@ -415,6 +415,14 @@ final class EtiquetteDuScan {
   func oublier() {
     id = nil
     ici = nil
+  }
+
+  /// Ce qu'elle couvre à l'écran, son fil compris ; pour l'essai, qui guette la maquette d'Apple.
+  var cadre: CGRect? {
+    guard calque.opacity > 0.05 else { return nil }
+    let r = CGRect(x: pastille.position.x - pastille.bounds.width / 2, y: pastille.position.y - pastille.bounds.height / 2,
+                   width: pastille.bounds.width, height: pastille.bounds.height)
+    return point.opacity > 0 ? r.union(CGRect(x: point.position.x - 4.5, y: point.position.y - 4.5, width: 9, height: 9)) : r
   }
 
   func poser(_ e: AllumageDuScan.Etiquette?, oeil: OeilDuScan, place: PlaceDeLEtiquette, ecoule: Double, calme: Bool) {

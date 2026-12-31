@@ -221,6 +221,25 @@ private func lAllumage() {
            coin == SIMD2(106, 170) && bien == SIMD2(200, 338)
              && !place.fil(ancre: SIMD2(-300, 20), centre: coin, pastille: 180) && place.fil(ancre: SIMD2(200, 400), centre: bien, pastille: 180))
 
+  // La maquette d'Apple, à sa taille maximale : ni la pastille, ni son fil, où que soit ce qu'elle nomme.
+  var dessous: [String] = []
+  for (l, h, mh, mb) in [(Float(375), Float(812), Float(50), Float(34)), (390, 844, 47, 34), (393, 852, 59, 34), (402, 874, 62, 34), (430, 932, 59, 34)] {
+    let ou = PlaceDeLEtiquette(largeur: l, hauteur: h, margeHaut: mh, margeBas: mb)
+    let m = PlaceDeLEtiquette.MAQUETTE
+    let (gauche, droite, sommet) = (l / 2 - m.x / 2, l / 2 + m.x / 2, h - mb - m.y)
+    for x in stride(from: Float(-200), through: l + 200, by: 23) {
+      for y in stride(from: Float(-200), through: h + 200, by: 19) {
+        for p in [Float(110), 220] {
+          let a = SIMD2<Float>(x, y)
+          let c = ou.centre(ancre: a, pastille: p)
+          if c.y + 19 > sommet { dessous.append("pastille \(l) \(a)") }
+          if ou.fil(ancre: a, centre: c, pastille: p), x + 4.5 > gauche, x - 4.5 < droite, y + 4.5 > sommet { dessous.append("fil \(l) \(a)") }
+        }
+      }
+    }
+  }
+  verifier("habillage : ni l'étiquette ni son fil ne passent sur la maquette d'Apple", dessous.isEmpty, "\(dessous.count) fois, \(dessous.prefix(2))")
+
   // Le canapé est derrière nous, et sa pastille l'a suivi hors de l'image.
   var seul = AllumageDuScan()
   let canape = [piece()[6]]
@@ -412,6 +431,20 @@ private func lesEndroits() {
   verifier("endroits : la lueur vient du bon côté",
            l1.bord.y < 1 && abs(l1.bord.x - 196) < 30 && abs(l1.chevron.y - 210) < 1 && l1.angle < -1.3 && l2.bord.x > 392 && abs(l2.angle) < 0.1
              && l3.bord.x < 1, "\(l1) \(l2) \(l3)")
+
+  // Coupé par le bord : du côté de ce qui reste à lire, et seulement s'il en reste.
+  let e = dessus!
+  let nu = e.pans[0].nu
+  let (rien, tous) = ([Float](repeating: 0, count: nu), [Float](repeating: 1, count: nu))
+  let adroite = oeil(-0.9, -0.6, tangage: 0.5)
+  let adroiteP = oeil(0.9, -0.6, tangage: 0.5)
+  func cote(_ o: OeilDuScan, _ l: [Float]) -> Float? {
+    e.manque(o, lu: LuDeLEndroit(tout: 0, colonnes: [l])).map { LueurDuBord(vers: $0, oeil: o, haut: 210, bas: 580).bord.x }
+  }
+  let coupes = [cote(adroite, rien), cote(adroiteP, rien), cote(oeil(0, 2, tangage: 0.15), rien), cote(adroite, tous),
+                cote(adroite, (0..<nu).map { $0 < nu / 3 ? 0 : 1 }), cote(oeil(0, -1.6, tangage: 0.6), rien)]
+  verifier("endroits : coupé par le bord, une lueur du côté qui manque ; rien si tout est là, déjà lu, ou coupé des deux côtés",
+           e.part(adroite) >= 0.25 && (coupes[0] ?? 0) > 392 && (coupes[1] ?? 9) < 1 && coupes[2...].allSatisfy { $0 == nil }, "\(e.part(adroite)) \(coupes)")
 
   // Ce que coûte une relecture, mémoire pleine d'un logement.
   var g = MemoireDeProfondeur()

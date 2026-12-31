@@ -36,6 +36,28 @@ final class EssaiDuScan: NSObject {
   private var blancs: [CALayer] = []
   private let traits = TraitsLumineux()
   private var dernier: OeilDuScan?
+  private var maquette = CALayer()
+  private var couverte = 0
+
+  /// La maquette d'Apple, à sa plus grande taille : trois plans gris, à sa place.
+  private static func dessinerLaMaquette() -> CALayer {
+    let tout = CALayer()
+    let (l, h) = (CGFloat(PlaceDeLEtiquette.MAQUETTE.x), CGFloat(PlaceDeLEtiquette.MAQUETTE.y))
+    tout.bounds = CGRect(x: 0, y: 0, width: l, height: h)
+    func plan(_ pts: [(CGFloat, CGFloat)], _ gris: CGFloat) {
+      let c = CAShapeLayer()
+      let p = CGMutablePath()
+      p.addLines(between: pts.map { CGPoint(x: $0.0 * l, y: $0.1 * h) })
+      p.closeSubpath()
+      c.path = p
+      c.fillColor = UIColor(white: gris, alpha: 1).cgColor
+      tout.addSublayer(c)
+    }
+    plan([(0, 0.63), (0.45, 0.35), (1, 0.62), (0.55, 1)], 0.96)
+    plan([(0, 0.63), (0, 0.28), (0.45, 0), (0.45, 0.35)], 0.66)
+    plan([(0.45, 0.35), (0.45, 0), (1, 0.27), (1, 0.62)], 0.78)
+    return tout
+  }
 
   // MARK: - Ce que le module et la vue lui demandent
 
@@ -51,6 +73,8 @@ final class EssaiDuScan: NSObject {
     habillage.quandIlChange = {
       RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0])
     }
+    maquette = Self.dessinerLaMaquette()
+    v.layer.addSublayer(maquette)
     habillage.poser(dans: v)
     return v
   }
@@ -172,7 +196,12 @@ final class EssaiDuScan: NSObject {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     peindre(o, dans: vue)
+    maquette.position = CGPoint(x: vue.bounds.midX, y: vue.bounds.height - (vue.window?.safeAreaInsets.bottom ?? 0) - maquette.bounds.height / 2)
     CATransaction.commit()
+    if habillage.cadreDeLEtiquette?.intersects(maquette.frame) == true {
+      couverte += 1
+      if couverte == 1 { noter("maquette couverte") }
+    }
 
     images += 1
     if seconde == 0 { seconde = t }

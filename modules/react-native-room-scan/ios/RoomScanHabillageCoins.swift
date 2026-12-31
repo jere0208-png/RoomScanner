@@ -25,7 +25,17 @@ final class CoinsDuScan {
   /// Ce qui est déjà peint : il rejoint ce qui est lu en douceur, sans jamais le devancer.
   private var peint: [[Float]] = []
   private var dehors: Float = 0
-  private static let RAYON: CGFloat = 230
+  /// Une lueur légère, sans chevrons, quand le bord de l'écran coupe ce qui reste à lire.
+  private var coupe: Float = 0
+  private var bord: SIMD2<Float>?
+  /*
+    ELLE INVITE, ELLE N'AVEUGLE PAS. Pleine, elle noyait l'heure et le compteur :
+    un tiers de moins, et son cœur hors de l'écran, il n'en reste que le bord.
+  */
+  private static let RAYON: CGFloat = 200
+  private static let FORCE: Float = 0.66
+  private static let LEGERE: Float = 0.4
+  private static let AU_LARGE: Float = 36
 
   init(traits: TraitsLumineux) {
     for c in [lueur, fonds, bords, coeurs, chevrons] { calque.addSublayer(c) }
@@ -48,6 +58,8 @@ final class CoinsDuScan {
     cle = nil
     peint = []
     dehors = 0
+    coupe = 0
+    bord = nil
   }
 
   func poser(_ d: GuideDesEndroits.Dessin?, oeil: OeilDuScan, haut: Float, bas: Float, t: Double, ecoule: Double, calme: Bool) {
@@ -61,6 +73,8 @@ final class CoinsDuScan {
       cle = e.cle
       peint = e.pans.map { [Float](repeating: 0, count: $0.nu) }
       dehors = vu < 0.25 ? 1 : 0
+      coupe = 0
+      bord = nil
     }
     let k = Float(1 - exp(-max(0, ecoule) * 7))
     dehors += ((vu < 0.25 ? 1 : 0) - dehors) * k
@@ -101,11 +115,23 @@ final class CoinsDuScan {
       paire.coeur.opacity = ici
     }
 
-    lueur.opacity = dehors
+    let reste = vu < 0.25 || d.fini ? nil : e.manque(oeil, lu: d.lu)
+    coupe += ((reste == nil ? 0 : 1) - coupe) * k
+    lueur.opacity = max(dehors * Self.FORCE, coupe * Self.LEGERE)
     chevrons.opacity = dehors
+    guard max(dehors, coupe) > 0.01 else {
+      bord = nil
+      return
+    }
+    // Rien de nouveau à montrer : elle s'efface où elle est, sans courir le long du bord.
+    if vu < 0.25 || reste != nil || bord == nil {
+      let vers = LueurDuBord(vers: vu < 0.25 ? e.centre : reste ?? e.centre, oeil: oeil, haut: haut, bas: bas)
+      let ou = vers.bord + SIMD2<Float>(cos(vers.angle), sin(vers.angle)) * Self.AU_LARGE
+      bord = bord.map { $0 + (ou - $0) * k } ?? ou
+    }
+    if let p = bord { lueur.position = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y)) }
     guard dehors > 0.01 else { return }
     let b = LueurDuBord(vers: e.centre, oeil: oeil, haut: haut, bas: bas)
-    lueur.position = CGPoint(x: CGFloat(b.bord.x), y: CGFloat(b.bord.y))
     // Un va-et-vient de cinq points dans le sens où tourner ; immobile si l'on a réduit les animations.
     let pas = calme ? 0 : Float(2.5 + 2.5 * sin(t * 4))
     chevrons.position = CGPoint(x: CGFloat(b.chevron.x + cos(b.angle) * pas), y: CGFloat(b.chevron.y + sin(b.angle) * pas))

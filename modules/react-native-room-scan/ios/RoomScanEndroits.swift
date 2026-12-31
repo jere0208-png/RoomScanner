@@ -76,6 +76,16 @@ struct EndroitDuScan {
     return Float(vus) / Float(n)
   }
 
+  /**
+   CE QUI RESTE À LIRE EST-IL COUPÉ PAR LE BORD ? Rend le milieu de ce qui dépasse,
+   pour qu'une lueur légère dise de quel côté glisser : deux coins sur quatre ne le
+   disaient pas. Rien si tout est là, si ce qui dépasse est déjà lu, ou s'il
+   dépasse des deux côtés à la fois.
+   */
+  func manque(_ oeil: OeilDuScan, lu: LuDeLEndroit) -> SIMD3<Float>? {
+    nil
+  }
+
   /// Le même endroit, même si RoomPlan a bougé ou renommé son mur.
   func meme(_ autre: EndroitDuScan) -> Bool {
     rang == autre.rang && simd_distance(centre, autre.centre) < (rang == .plafond ? 2 : 0.6)
@@ -106,7 +116,7 @@ struct LuDeLEndroit: Equatable {
 
   /// Bleue si elle est lue, pâle sinon : des teintes entre les deux dessinaient des bandes au plafond.
   func teinte(_ pan: Int, _ colonne: Int) -> Float {
-    pan < colonnes.count && colonne < colonnes[pan].count ? colonnes[pan][colonne] : 0
+    pan < colonnes.count && colonne < colonnes[pan].count && colonnes[pan][colonne] >= GuideDesEndroits.PRESQUE ? 1 : 0
   }
 }
 

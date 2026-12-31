@@ -526,6 +526,7 @@ export function ScanScreen() {
         <View style={[styles.bottomHud, { bottom: bas }]} pointerEvents="box-none">
           <Presse
             style={styles.pauseButton}
+            accessibilityRole="button"
             accessibilityLabel="Mettre en pause"
             onPress={pause}>
             {/* Icône dessinée : même hauteur (18) que l'éclair et la croix. */}
@@ -537,6 +538,7 @@ export function ScanScreen() {
           {/* Pendant l'assemblage, « Terminer » s'efface et ne répond plus. */}
           <Presse
             style={[styles.stopButton, processing && styles.cacheEnAssemblage]}
+            accessibilityRole="button"
             accessibilityLabel="Terminer"
             accessibilityState={{ disabled: processing }}
             disabled={processing}
@@ -628,6 +630,7 @@ export function ScanScreen() {
           ) : (
             <Presse
               style={styles.panneBouton}
+              accessibilityRole="button"
               accessibilityLabel="Quitter le scan"
               onPress={cancel}>
               <Text style={styles.panneBoutonTexte}>Quitter le scan</Text>

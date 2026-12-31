@@ -284,7 +284,9 @@ struct AllumageDuScan {
 
     /// Une pastille qui nomme ce qu'on ne voit plus nomme autre chose : vu dans le
     /// film du scan, « Placard » restait une seconde devant un mur nu.
-    func visible(_ oeil: OeilDuScan) -> Bool { true }
+    func visible(_ oeil: OeilDuScan) -> Bool {
+      forme.part(oeil) > 0 || (oeil.point(ancre).map(oeil.dedans) ?? false)
+    }
   }
 
   private struct Candidat {
@@ -478,6 +480,20 @@ struct PlaceDeLEtiquette {
   let bas: Float
   static let FIL: Float = 62
   static let BORD: Float = 16
+
+  init(largeur: Float, haut: Float, bas: Float) { (self.largeur, self.haut, self.bas) = (largeur, haut, bas) }
+
+  /// Sous la phrase d'Apple et nos boutons ; au-dessus de sa maquette, de la pause et de « Terminer ».
+  init(largeur: Float, hauteur: Float, margeHaut: Float, margeBas: Float) {
+    self.init(largeur: largeur, haut: margeHaut + 130, bas: hauteur - margeBas - Self.MAQUETTE.y - 37)
+  }
+
+  /**
+   LA MAQUETTE D'APPLE, en bas au milieu. Il n'en donne pas la place : mesurée sur
+   un vrai relevé (148 points de large, 156 au-dessus de la marge du bas), puis
+   agrandie de ce qu'elle prend quand elle tourne. Largeur, et hauteur depuis la marge.
+   */
+  static let MAQUETTE = SIMD2<Float>(190, 178)
 
   func centre(ancre: SIMD2<Float>, pastille: Float) -> SIMD2<Float> {
     let demi = pastille / 2 + Self.BORD
