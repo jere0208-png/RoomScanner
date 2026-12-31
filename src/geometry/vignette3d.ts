@@ -28,19 +28,30 @@ export interface MeubleAVoir {
   d: number;
   h: number;
   teinte?: string;
+  /** Posée sur une case sombre : ses noirs s'y détachent (voir `surCaseSombre`). */
+  sombre?: boolean;
 }
 
 /** Les deux angles du trois-quarts : un peu de face, un peu de dessus. */
 const LACET = (-32 * Math.PI) / 180;
 const TANGAGE = (24 * Math.PI) / 180;
-/** La lumière, dans le repère de la vue : de haut, de gauche, de face. */
+/**
+ * La lumière, dans le repère de la vue : de face, d'un peu haut, d'un peu à droite.
+ *
+ * ELLE TOURNAIT LE DOS AUX FAÇADES. Venue de gauche et de presque tout en
+ * haut, elle ne touchait pas la face avant d'un meuble tourné de 32 degrés :
+ * une armoire ou une commode blanche sortait gris moyen, à 58 % de sa
+ * teinte, à côté d'un lit à 95 %. La façade, c'est ce qu'on choisit : elle
+ * est maintenant à 86 % de sa teinte, le dessus à 94, le flanc à 66 — trois
+ * valeurs qui se suivent, l'arête se lit toujours.
+ */
 const LUMIERE = (() => {
-  const l = [-0.45, 0.8, -0.4];
+  const l = [0.35, 0.55, -0.76];
   const n = Math.hypot(l[0], l[1], l[2]);
   return l.map((v) => v / n);
 })();
 /** L'ombre la plus profonde : une face dans le dos de la lumière. */
-const AMBIANTE = 0.58;
+const AMBIANTE = 0.66;
 /** Le verre se laisse traverser. */
 const OPACITE_VERRE = 0.45;
 
@@ -50,6 +61,23 @@ const rgb = (hex: string): [number, number, number] => {
   const v = parseInt(m[1], 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 };
+
+/**
+ * UN NOIR SE DÉTACHE D'UNE CASE NOIRE — thème sombre : téléviseur, lampe,
+ * poêle et pieds de bureau (`#15171B` à `#4A4D52`) se fondaient dans la case
+ * (`#151A21`). Sur une case sombre seulement, les teintes sous une clarté de
+ * 110 remontent, d'autant plus qu'elles sont basses, jusqu'à 84 au moins.
+ * L'ordre reste (l'écran plus noir que son cadre), rien ne saute au seuil ;
+ * en thème clair et dans la maquette, le noir reste noir.
+ */
+const CLARTE_VISEE = 84;
+const CLARTE_SEUIL = 110;
+function surCaseSombre([r, g, b]: [number, number, number]): [number, number, number] {
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (l >= CLARTE_SEUIL) return [r, g, b];
+  const plus = CLARTE_VISEE * (1 - l / CLARTE_SEUIL);
+  return [Math.min(255, r + plus), Math.min(255, g + plus), Math.min(255, b + plus)];
+}
 
 // ------------------------------------------------------------ l'image
 
@@ -86,7 +114,7 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
   let u1 = -Infinity;
   for (const g of modele.groupes) {
     if (g.i.length === 0) continue;
-    const [cr, cg, cb] = rgb(g.couleur);
+    const [cr, cg, cb] = m.sombre ? surCaseSombre(rgb(g.couleur)) : rgb(g.couleur);
     const propre = g.mat === 'lumiere';
     const verre = g.mat === 'verre' || g.mat === 'vitrage';
     const sommets: Sommet[] = [];
@@ -294,7 +322,7 @@ function base64(octets: Uint8Array): string {
 
 const CACHE = new Map<string, string>();
 const cleDe = (m: MeubleAVoir, largeur: number, hauteur: number) =>
-  `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${largeur}|${hauteur}`;
+  `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${m.sombre ? 'sombre' : ''}|${largeur}|${hauteur}`;
 
 /** La vignette si elle est déjà calculée — sans rien calculer. */
 export function vignetteEnCache(m: MeubleAVoir, largeur: number, hauteur: number): string | null {
