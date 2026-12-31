@@ -20,7 +20,7 @@ jobs:
         if: matrix.part == 1
       - run: npx jest tour8reperes 2>&1 | tail -150
         if: always() && matrix.part == 1
-      - run: npx jest --shard=${{ matrix.part }}/4 --testPathIgnorePatterns tour8reperes node_modules > s.txt 2>&1; C=$?; grep -nE "●|^FAIL|^Tests:|^Test Suites:" s.txt | sort -u | head -60; grep -n "●" -A32 s.txt | head -900; exit $C
+      - run: npx jest --shard=${{ matrix.part }}/4 --testPathIgnorePatterns tour8reperes node_modules > s.txt 2>&1 && C=0 || C=$?; (grep -nE "●|^FAIL|^Tests:|^Test Suites:" s.txt | sort -u | head -60; grep -n "●" -A32 s.txt | head -900) || true; exit $C
         if: always()
   temoin:
     if: contains(github.event.head_commit.message, '[temoin]')
@@ -36,7 +36,37 @@ jobs:
       - run: (cd vieux && npm ci) && (cd neuf && npm ci)
       - run: |
           export PLANS="$PWD/plans.json" RAPPORT="$PWD/rapport.txt"
-          cp neuf/tools/essai-electricite/monter.test.ts vieux/__tests__/
-          cp neuf/tools/essai-electricite/comparer.test.ts neuf/__tests__/
-          (cd vieux && npx jest monter.test 2>&1 | grep -v "^ *at " | tail -40)
-          C=0; (cd neuf && npx jest comparer.test > ../c.txt 2>&1) || C=1; tail -60 c.txt; echo; cat rapport.txt; exit $C
+          cp neuf/tools/essai-electricite/monter.txt vieux/__tests__/monter.test.ts
+          cp neuf/tools/essai-electricite/comparer.txt neuf/__tests__/comparer.test.ts
+          (cd vieux && npx jest __tests__/monter.test 2>&1 | grep -v "^ *at " | tail -40)
+          C=0; (cd neuf && npx jest __tests__/comparer.test > ../c.txt 2>&1) || C=1; tail -60 c.txt; echo; cat rapport.txt; exit $C
+  images:
+    if: contains(github.event.head_commit.message, '[images]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { reglage: ["light 393x852", "dark 393x852", "light 375x667", "dark 375x667"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils && fc-match Inter
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: mkdir -p sortie && node tools/essai-electricite/images.js sortie ${{ matrix.reglage }} 2>&1 | tee sortie/lu.txt
+      - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ' ' '-')" >> "$GITHUB_ENV"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "elec-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  # L'appartement d'exemple seulement, comme « captures » : aucune donnée réelle.
+  publier:
+    if: always() && contains(github.event.head_commit.message, '[images]')
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "elec-*", path: vues }
+      - run: |
+          cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Images du mode électricité ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/electricite-2-vues
