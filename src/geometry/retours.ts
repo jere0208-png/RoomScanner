@@ -48,7 +48,7 @@ export type RaisonDuRetour =
   | 'baie'
   /** RoomPlan y a vu un meuble. */
   | 'meuble'
-  /** Étroit, à côté d'une fenêtre : un rideau tiré se range là. */
+  /** Étroit, à côté d'une fenêtre : un rideau tiré se range là. Large, au milieu du mur : un rideau fermé. */
   | 'rideau'
   /** Vu d'un seul endroit. */
   | 'unSeulEndroit'
@@ -65,8 +65,8 @@ export interface MurLu {
   tremble?: number;
 }
 
-/** Ce qu'on promet (m) : en dessous, une plaque, une plinthe, du bruit. */
-export const RETOUR = { avanceMin: 0.055, avanceMax: 0.6, largeurMin: 0.14, refendMin: 0.15 };
+/** Ce qu'on promet (m) : en dessous, une plaque, une plinthe, du bruit ; pour un bout de cloison, un pli de rideau. */
+export const RETOUR = { avanceMin: 0.055, avanceMax: 0.6, largeurMin: 0.14, refendMin: 0.19 };
 /** Un placard, une colonne de cuisine font au moins ça. Le même chiffre des deux côtés : dans un angle, chaque mur voit la largeur de l'autre. */
 const PLACARD = { avance: 0.32, largeur: 0.32 };
 const BANDE = 0.1;
@@ -335,14 +335,16 @@ export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number)
       if (!plane || bombe || pese(plis) > 0.08 * pese(sien) || pese(debord) > 0.08 * pese(sien)) { douter(r, 'irregulier'); continue; }
       if (avance > PLACARD.avance && large > PLACARD.largeur) { douter(r, 'placard'); continue; }
       /*
-        SES JOUES. Une marche de moins de dix centimètres ne se montre pas.
+        SES JOUES. Une marche de moins de huit centimètres ne se montre pas.
         Contre un angle, on ne passe parfois jamais du côté où se verrait la
         seconde : le mur nu, vu juste à côté d'elle, en tient lieu.
       */
-      const petite = Math.abs(avance) < 0.1;
+      const petite = Math.abs(avance) < 0.08;
       const vue = (j: typeof jg) => j.bandes >= 0.3 * bandes;
       const [g, d] = [auCoin0 || petite || vue(jg), auCoin1 || petite || vue(jd)];
       if (!(g || (d && nuACote(de, -1))) || !(d || (g && nuACote(a, 1)))) { douter(r, 'sansJoue'); continue; }
+      // Un doublage part d'un angle ; ce qui pend au milieu du mur, large et mince, est un tissu.
+      if (avance > 0 && avance < 0.22 && large > 1 && !auCoin0 && !auCoin1) { douter(r, 'rideau'); continue; }
       if (!deuxEndroits(sien)) { douter(r, 'unSeulEndroit'); continue; }
       trouves.push(r);
     }
@@ -356,7 +358,7 @@ export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number)
  *
  * LES POINTS MOYENS COMPTENT ICI. Un mur est grand et plan : là où l'iPhone
  * n'est sûr qu'à moitié, ils comblent des trous sans rien inventer (quand neuf
- * points sur dix sont moyens : 31 retours sur 40 au lieu de 27, aucun faux).
+ * points sur dix sont moyens : 35 retours sur 40 au lieu de 27, aucun faux).
  * Au-dessus d'une baie, non : voir `avecLesHautsLus`.
  */
 export function trancherLeMur(d: DevantDeMur): MurLu {
@@ -368,7 +370,7 @@ export function trancherLeMur(d: DevantDeMur): MurLu {
   for (const r of lu.retours) {
     if (sur(r, d.baies)) doutes.push({ ...r, raison: 'baie' });
     else if (sur(r, d.meubles)) doutes.push({ ...r, raison: 'meuble' });
-    else if (r.type === 'saillie' && r.avance > 0 && r.avance < 0.22 && r.a - r.de < 0.6 && auBord(r)) doutes.push({ ...r, raison: 'rideau' });
+    else if (r.avance > 0 && r.avance < (r.type === 'refend' ? 0.25 : 0.22) && r.a - r.de < 0.6 && auBord(r)) doutes.push({ ...r, raison: 'rideau' });
     else garde.push(r);
   }
   return { ...lu, retours: garde, doutes, etat: garde.length ? 'retour' : lu.etat === 'retour' ? 'rien' : lu.etat };

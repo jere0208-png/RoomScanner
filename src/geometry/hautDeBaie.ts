@@ -338,7 +338,7 @@ function unMeubleLa(s: SurfaceData, objets: readonly ObjectData[]): boolean {
 
 /**
  * LES POINTS SÛRS D'ABORD. Mêlés aux moyens, ils perdent l'arête du coffre :
- * six coffres sur huit n'étaient plus que des doutes. Les moyens ne servent
+ * de six coffres sur huit, il en restait un ou aucun. Les moyens ne servent
  * que là où l'iPhone n'a rien eu de sûr, et ne posent jamais un coffre seuls :
  * il faut que le maillage le voie aussi (voir `trancher`).
  */

@@ -69,6 +69,61 @@ Trente secondes, une pièce avec une fenêtre à coffre, rideaux ouverts, viser 
 4. `ancresMax` et la même ligne côté maillage.
 Si 2 et 3 sont bons : lecteur neuf sur la profondeur. Si 2 est bon et 3 faux : viser plus près, puis revoir la promesse. Si 2 est faux : la demander, et recommencer. Un scan de dix secondes suffit pour 1 et 2, pas pour 3.
 
+## LES RETOURS DE PLACO, ET UNE SEULE MÉMOIRE (tour 8, 31/12/2026)
+Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout de cloison. Rien n'a encore tourné sur un iPhone : tout est simulé, sauf mention.
+
+**1. Ceux que RoomPlan rend, l'app les effaçait.** Les deux joues d'une saillie passaient pour les deux faces d'un mur ; la joue trop courte que RoomPlan saute laissait la pièce ouverte. 120 pièces par ligne, graines 11 à 13 :
+
+| | Avant | Après |
+|---|---|---|
+| Saillie ou niche de 31 à 60 cm, 20 à 40 d'avancée | 53 justes | 120 |
+| Saillie, sans ses joues (12 à 20 d'avancée) | 0 juste, 83 pièces sans sol | 120, 0 |
+| Doublage, sans sa joue | 0 juste, 68 sans sol | 120, 0 |
+| Gaine, sans sa joue | 0 juste, 67 sans sol | 120, 0 |
+| Saillie de 10 à 30 cm de large | 0 à 13 | 25 à 71 |
+| La face elle-même manque | 0 | 0 (RoomPlan ne l'a pas rendue) |
+
+**2. Une seule mémoire de profondeur** (`RoomScanMemoire.swift`), dès la première image, un pixel sur quatre, sans attendre la fenêtre. Elle remplace le nuage général (plein à 250 000 grains) et les abords des baies. Mesuré sur Linux, avec le vrai Swift : 0,5 ms par image (99 sur 100 sous 0,75 ; pire 10, quand elle double), 18,2 Mo au plus, 1 Mo au départ. Relire, mémoire pleine : 5 ms par baie, 10 ms par mur. Elle note où regarde chaque surface, si l'iPhone en était sûr, et si on l'a vue de deux endroits à 50 cm.
+
+**3. Ceux que RoomPlan lisse se lisent dans la profondeur** (`geometry/retours`), mur par mur, à l'arrivée. Du sol au plafond, 6 cm au moins, face plane, pas de mur nu derrière, joues droites, vu de deux endroits. Dernier réglage figé, puis graines 95 et 96, jamais vues ; 70 retours et 98 pièges difficiles par ligne :
+
+| | Justes à 5 cm | Doute ou rien | Faux |
+|---|---|---|---|
+| Net | 65 | 5 | 0 |
+| Flou de 1 pixel | 62 | 8 | 0 |
+| Flou de 2 pixels | 63 | 7 | 0 |
+| Dérive ±2 cm | 60 | 10 | 0 |
+| Flou 1, dérive ±2 | 65 | 5 | 1 |
+| Flou 2, dérive ±2 | 60, et 1 à moins de 10 cm | 9 | 2 |
+
+- Avancée juste à 1,4 cm près au pire. Presque tous les doutes : plus de 32 cm d'avancée ET de large, un placard jusqu'au plafond a la même forme.
+- Les trois faux : des rideaux poussés sur le côté, dont le flou efface les plis. Dans l'app, une fenêtre à moins de 30 cm en fait un doute ; le banc n'a pas de fenêtre, cette garde n'est tenue que par une épreuve à la main.
+- Avant ce dernier réglage (graines 71 et 72, 238 pièges, les 17 familles) : 0, 0, 1, 0, 1, 1 faux, dans le même ordre ; scan court, 54 sur 70 et 0 faux ; haut des murs jamais visé, 17 sur 70 et 0 faux.
+- Lire un mur dense : 50 ms sur Node.
+
+**4. Posés en vrais murs** (`geometry/retoursPoses`), avant tout le reste : surface, pièces et meubles suivent. Chacun s'essaie seul ; si une pièce ne se referme plus, ou si la surface ne bouge pas de ce qu'il prend, il n'est pas posé. 120 pièces par ligne, à 5 cm près : gaines et doublages, 119 à 120 ; saillies et niches de 31 cm et plus, 120 ; de moins de 30 cm, 113 jusqu'à 20 cm d'avancée, puis 36 à 71 (elles deviennent un mur épais, la surface reste à 0,2 m² près). Aucune pièce sans sol.
+
+**5. Coffres, sur la mémoire neuve** (graine 841, 20 par ligne) :
+
+| | Net | Flou 1 | Flou 2 | Dérive ±2 | Flou 1, dérive ±2 |
+|---|---|---|---|---|---|
+| Coffre | 17 | 7 | 1 | 9 | 4 |
+| Coffre jusqu'au plafond | 16 | 5 | 0 | 14 | 2 |
+| Coffre, rideaux ouverts | 18 | 15 | 9 | 9 | 14 |
+| FAUX : poutre | 0 | 0 | 0 | 0 | 0 |
+| FAUX : linteau épais | 13 | 1 | 0 | 11 | 0 |
+| FAUX : store bateau remonté | 8 | 0 | 0 | 5 | 0 |
+| FAUX : cantonnière rigide | 0 | 4 | 0 | 0 | 2 |
+| FAUX : climatiseur, petite baie | 3 | 4 | 0 | 1 | 0 |
+
+Mur nu, rideau fermé, faux plafond, retombée, fenêtre au plafond : aucun faux. Linteau et store attendent la règle « avancée de moins de 12 cm », que seul un vrai relevé peut régler. LE FLOU DES ARÊTES DÉCIDE ENCORE DES COFFRES, plus des retours.
+
+**6. Les points « moyens ».** Sur les murs, ils comptent : à neuf points moyens sur dix, 35 retours sur 40 au lieu de 27 ; à un sur deux, 35 et 35. Aucun faux sur 40 pièges, dans les deux cas. Au-dessus d'une baie, non : mêlés aux sûrs, on passe de 5 ou 6 coffres sur 8 à 0 ou 1. Ils n'y servent que si l'iPhone n'a rien eu de sûr, et ne posent un coffre que si le maillage le voit aussi.
+
+**Ce que seul un iPhone dira** : le vrai flou des arêtes (`marche` par baie), la part de points sûrs, le tremblement d'un mur nu, et si un vrai doublage donne bien ces formes. Premier relevé : une pièce avec une gaine ou un poteau, sa largeur et son avancée au mètre.
+
+**Au diagnostic** : `reliefs.retours` (lus, raisons, largeur et avancée, tremblement du mur, jamais leur place), `lecture.memoire` (cases, octets, part sûre, moyenne et douteuse).
+
 ## LE SCAN TRANCHE SEUL (31/12/2026)
 Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.
 
@@ -114,7 +169,7 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 **La photo redressée ne tranche pas : écartée.** Mesuré en lui prêtant un œil PARFAIT (elle voit toujours un bord bas droit, de la largeur de la baie, avec son ombre). Tirages 401 et 402, bon scan : 13 coffres douteux deviennent certains, et 28 faux apparaissent sur 196 pièges, dont 27 tissus tendus. Un tissu tendu a le même bord et la même ombre. Elle pourrait au mieux ÉCARTER un rideau, que la profondeur écarte déjà.
 
 **Moins de « pas regardé », sans corvée : à trancher avant de coder.**
-1. Invisible : garder la profondeur du haut des murs AVANT que RoomPlan n'annonce la fenêtre. À faire si le diagnostic montre des baies « sans point » annoncées tard.
+1. Invisible, FAIT au tour 8 : la profondeur du haut des murs est gardée AVANT que RoomPlan n'annonce la fenêtre.
 2. Visible, sans un mot : sur le plan qui se dessine pendant le scan, le trait d'une fenêtre se remplit quand son dessus a été vu. Rien ne clignote, rien ne bloque.
 3. Écarté : « Visez le haut de la fenêtre ». C'est une corvée.
 
