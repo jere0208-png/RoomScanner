@@ -1,0 +1,17 @@
+== lot2, tour 1
+x 1.40 z 1.50 | preparer 0.311 | carte 0.051 | image mediane 2.642 premier quart 2.410 p90 3.457 images 135
+x 1.40 z 1.50 | preparer 0.615 | carte 0.065 | image mediane 3.347 premier quart 2.976 p90 5.590 images 135
+== lot1, tour 1
+rien
+== avant, tour 1
+rien
+== sans, tour 1
+rien
+== sans, tour 2
+rien
+== avant, tour 2
+x 1.40 z 1.50 | preparer 0.324 | carte 0.048 | image mediane 2.325 premier quart 2.071 p90 2.986 images 135
+== lot1, tour 2
+rien
+== lot2, tour 2
+rien
