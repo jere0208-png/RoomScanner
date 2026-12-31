@@ -51,8 +51,10 @@ jobs:
           IOS=../modules/react-native-room-scan/ios
           swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/habillage.swift $S/peinture.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
             $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
-            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais
-          ./essais
+            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais 2> compile.txt || { cat compile.txt; grep -m5 'error:' compile.txt | sed 's/^/::error::/'; exit 1; }
+          # Les échecs ressortent aussi en annotations : elles se lisent sans le journal.
+          set -o pipefail
+          ./essais | tee sortie.txt || { grep 'RATÉ ' sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }
 
       - name: Ce que le direct envoie n'a pas changé, à l'octet près
         if: always()
