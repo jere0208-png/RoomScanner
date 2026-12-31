@@ -99,7 +99,7 @@ name: Eclairage
     timeout: 5000
 - swipe:
     start: "75%,62%"
-    end: "75%,54%"
+    end: "75%,48%"
     duration: 900
 - waitForAnimationToEnd:
     timeout: 5000
@@ -150,6 +150,13 @@ name: Eclairage
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-84-chambre-3
+- swipe:
+    start: "85%,60%"
+    end: "63%,60%"
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${THEME}-84-chambre-4
 - tapOn:
     text: "Aller dans : Salle d.eau"
 - waitForAnimationToEnd:
@@ -214,6 +221,10 @@ name: Eclairage
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-88-bureau-4
+- swipe:
+    start: "88%,31%"
+    end: "88%,17%"
+    duration: 700
 - tapOn:
     text: "Aller dans : Entr.e"
 - waitForAnimationToEnd:
