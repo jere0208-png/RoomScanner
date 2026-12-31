@@ -134,15 +134,18 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
   const pied = Math.max(...([1, -1] as const).map((s) => parBande(pese(cote(s, (c) => c.j === 0 && c.face === 0 && c.w < 0.045)), 0.17)));
   if (parBande(dessous, large - 0.08) < 0.05 && pied < 0.4) return 'basPasVu';
 
-  /* À CÔTÉ : le mur nu, l'angle, ou quelque chose devant. Le mur nu d'un côté au moins. */
+  /*
+    À CÔTÉ : le mur nu, l'angle, ou quelque chose devant. Le mur nu d'un côté au moins, et
+    jamais rien : là où l'on n'a rien vu, il continue peut-être, et sa largeur serait inventée.
+  */
   const dedans = (c: Vue) => c.v > r.bas + 0.05 && c.v < r.haut - 0.05;
   const bandesDedans = Math.max(1, (r.haut - r.bas - 0.1) / BANDE);
   const bords = ([-1, 1] as const).map((s) => {
     if (s < 0 ? r.de < 0.12 : r.a > L - 0.12) return 'angle';
     if (parBande(pese(cote(s, (c) => dedans(c) && c.face === 0 && nu(c))), 0.17) / bandesDedans > 0.35) return 'mur';
-    return 'cache';
+    return parBande(pese(cote(s, (c) => dedans(c) && c.face === 0)), 0.17) / bandesDedans > 0.15 ? 'cache' : 'vide';
   });
-  if (!bords.includes('mur')) return 'bordPasVu';
+  if (!bords.includes('mur') || bords.includes('vide')) return 'bordPasVu';
 
   /* AU-DESSUS : le mur nu, ou la fenêtre ; rien qui s'avance. */
   const auRas = pese(cells.filter((c) => c.face === 0 && c.u > r.de + 0.04 && c.u < r.a - 0.04 && c.v > r.haut + 0.02 && c.v < r.haut + 0.2 && c.w > 0.04 && c.w < 0.32));
@@ -161,7 +164,7 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
   if (Math.abs(pente((c) => c.v)) > 0.05 || Math.abs(pente((c) => c.u)) > 0.05) return 'penche';
 
   /*
-    PLANE COMME LE MUR : un tissu ondule. Le mur nu, vu par le même scan, dit ce que le
+    PLANE COMME LE MUR : un tissu ondule. Le mur nu, vu par le même scan à la même hauteur, dit ce que le
     bruit seul fait d'un plan ; trois millimètres restent permis à la tôle et aux fentes.
   */
   const ondes = (cs: Vue[]) => {
@@ -174,7 +177,7 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
     const milieuDe = m.reduce((t, w) => t + w, 0) / m.length;
     return m.length < 4 ? NaN : Math.sqrt(m.reduce((t, w) => t + (w - milieuDe) ** 2, 0) / m.length);
   };
-  const mur = ondes(cells.filter((c) => c.face === 0 && nu(c) && c.v > 0.1 && (c.u < r.de - 0.05 || c.u > r.a + 0.05)));
+  const mur = ondes(cells.filter((c) => c.face === 0 && nu(c) && dedans(c) && (c.u < r.de - 0.05 || c.u > r.a + 0.05)));
   if (ondes(milieu.filter((c) => dedans(c) && c.w > 0.04 && c.w < 0.32)) > Math.max(0.003, 2 * (mur || 0))) return 'ondule';
 
   /* DEVANT LUI : un lit, un canapé, une commode le cachent, ou c'est leur dos qu'on voit. */
