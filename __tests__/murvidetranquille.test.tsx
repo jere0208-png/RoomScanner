@@ -1,0 +1,116 @@
+/**
+ * UN MUR VIDE NE RÉCLAME RIEN.
+ *
+ *   — la norme se tait tant qu'aucun appareil n'est posé : le logement n'a pas
+ *     d'électricité à contrôler, et « Chambre · 0/3 socles » en rouge tombait
+ *     sur quelqu'un qui regardait son mur. Même règle que « Mes plans » et
+ *     que le plan (`estEquipe`) : au premier appareil, elle parle.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+jest.mock('react-native-room-scan', () => ({
+  RoomScan: {
+    isSupported: jest.fn(async () => true),
+    viewModel: jest.fn(async () => false),
+    takePhoto: jest.fn(async () => null),
+  },
+  scanEvents: { addListener: jest.fn(() => ({ remove: jest.fn() })), removeAllListeners: jest.fn() },
+  RoomScanView: 'RoomScanView',
+}));
+
+import React from 'react';
+import { Text, View } from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+import { WallElevation } from '../src/components/WallElevation';
+import { PREFIXE } from '../src/geometry/origineDesLampes';
+import { useScanStore } from '../src/store/scanStore';
+
+import type { Fixture } from '../src/geometry/electrical';
+import type { WallSeg } from '../src/geometry/floorplan';
+
+beforeAll(() => jest.useFakeTimers());
+afterAll(() => jest.useRealTimers());
+
+const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
+  id,
+  type: 'wall',
+  a: { x: ax, z: az },
+  b: { x: bx, z: bz },
+  height: 2.5,
+  yCenter: 1.25,
+  roomId: 'r1',
+});
+const W = [mur('n', 0, 0, 5, 0), mur('e', 5, 0, 5, 4), mur('s', 5, 4, 0, 4), mur('o', 0, 4, 0, 0)];
+const appareil = (id: string, kind: string, height: number): Fixture =>
+  ({ id, kind, wallId: 's', along: 2, height, side: 1 }) as unknown as Fixture;
+
+let arbre: TestRenderer.ReactTestRenderer | null = null;
+afterEach(() => {
+  act(() => arbre?.unmount());
+  arbre = null;
+});
+
+/** Le mur nord, toujours vide : ce qui est posé l'est sur le mur d'en face. */
+function montrer(plan: { nom?: string; fixtures?: Fixture[]; ceiling?: unknown[] } = {}) {
+  act(() => {
+    useScanStore.getState().reset();
+    useScanStore.setState({
+      walls: W,
+      openings: [],
+      objects: [],
+      rooms: [{ id: 'r1', name: plan.nom ?? 'Chambre', floor: null }] as never,
+      fixtures: plan.fixtures ?? [],
+      ceiling: (plan.ceiling ?? []) as never,
+      photos: [],
+    });
+    arbre = TestRenderer.create(
+      <WallElevation wallId="n" selectedId={null} onSelect={() => {}} onClose={() => {}} />,
+    );
+  });
+  act(() => {
+    arbre!.root
+      .findAllByType(View)
+      .find((n) => typeof n.props.onLayout === 'function')!
+      .props.onLayout({ nativeEvent: { layout: { width: 390, height: 380 } } });
+  });
+  return arbre!;
+}
+
+const mots = (t: TestRenderer.ReactTestRenderer) =>
+  t.root
+    .findAllByType(Text)
+    .map((n) => [n.props.children].flat(9).join(''))
+    .join('|');
+
+describe('la norme attend le premier appareil', () => {
+  it('rien de posé : ni compte de socles, ni règle à ouvrir', () => {
+    const t = montrer();
+    expect(mots(t)).not.toMatch(/socle/);
+    expect(t.root.findAllByProps({ accessibilityLabel: 'Voir la règle' })).toHaveLength(0);
+  });
+
+  it('ni « Pièce à nommer » pour une pièce sans nom', () => {
+    expect(mots(montrer({ nom: 'Pièce 1' }))).not.toMatch(/Pièce à nommer/);
+  });
+
+  it('ni quand une idée d’éclairage a seulement mis de belles lampes', () => {
+    const vu = mots(
+      montrer({
+        fixtures: [appareil(`${PREFIXE}i1`, 'interrupteur', 1.1)],
+        ceiling: [{ id: `${PREFIXE}l1`, kind: 'dcl', x: 2, z: 2 }],
+      }),
+    );
+    expect(vu).not.toMatch(/socle|à revoir/);
+  });
+
+  it('un seul appareil, même sur un autre mur : elle compte', () => {
+    expect(mots(montrer({ fixtures: [appareil('f1', 'prise', 0.25)] }))).toMatch(/Chambre · 1\/3 socles/);
+  });
+
+  it('un point au plafond posé à la main compte aussi', () => {
+    expect(mots(montrer({ ceiling: [{ id: 'c1', kind: 'dcl', x: 2, z: 2 }] }))).toMatch(/Chambre · 0\/3 socles/);
+  });
+});
