@@ -112,6 +112,7 @@ const margeDuPlan = (b: { minX: number; maxX: number }): number => MARGE_DU_PLAN
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
 import { markColor } from '../geometry/schema';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
+import { marchesDuPlan, solsEcrits, traitsDeMarche } from '../geometry/marches';
 import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
@@ -3140,6 +3141,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       que le tiers s'abrège, les autres suivent ; une petite chambre seule
       n'abrège pas ses sœurs. Le document imprimé garde sa règle à lui.
     */
+    const solsDits = solsEcrits([...roomById.values()], parts);
     const famille = (part: (typeof parts)[number]) => (roomById.get(part.roomId)?.name ?? '').replace(/\s*\d+$/, '');
     const enCourt = new Set<string>();
     const brefs = new Set<string>();
@@ -3178,6 +3180,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         [];
       if (roomName !== '') textes.push({ t: roomName, role: 'nom' });
       if (areaText) textes.push({ t: areaText, role: 'aire' });
+      const solText = solsDits.get(part.roomId);
+      if (solText) textes.push({ t: solText, role: 'hors' });
       if (extText) textes.push({ t: extText, role: 'hors' });
       if (textes.length === 0 && roomName === '' && !areaText) {
         textes.push({ t: 'Nommer', role: 'invite' });
@@ -3219,6 +3223,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         Le nom seul ne reste que pour une pièce sans surface connue.
       */
       const variantes = [textes];
+      // La marche passe avant les dimensions : personne ne la devine.
+      if (solText && extText && roomName !== '' && areaText) variantes.push(textes.slice(0, 3));
       if (textes.length > 2) variantes.push(textes.slice(0, 2));
       const nomCourt = nomAbrege(roomName);
       const avecAire = textes.some((l) => l.role === 'aire');
@@ -5492,6 +5498,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     ));
   }, [battants, prenable, editable, onSelectOpening, selectedOpeningId]);
 
+  /** Les portes qu'une marche coupe, lue dans les sols du scan. */
+  const marches = useMemo(() => new Map(marchesDuPlan(openings, [...roomById.values()], parts).map((m) => [m.baie.id, m])), [openings, roomById, parts]);
+
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -5601,6 +5610,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ) : null,
                   )}
+                {/* La marche entre ses deux pièces, et par où l'on monte (voir `marches`). */}
+                {baie && marches.has(o.id) && traitsDeMarche(marches.get(o.id)!, baie, parts).map((t, i) => (
+                  <Path
+                    key={`marche${i}`}
+                    testID={i ? undefined : `marche-${o.id}`}
+                    d={t.map((p, k) => `${k ? 'L' : 'M'} ${mTraits.toPx(p).x} ${mTraits.toPx(p).y}`).join(' ')}
+                    fill="none"
+                    stroke={c.ink}
+                    strokeWidth={i ? 1 : 1.6}
+                  />
+                ))}
                 {/* La porte de garage : son tablier fermé, dans la trouée. */}
                 {o.type === 'door' && o.garage && (
                   <Line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={choisie ? c.blue : color} strokeWidth={1.4} />
@@ -5681,7 +5701,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants,
+    openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants, marches, parts,
     portesBloquees, bloqueesEnVol, editable, prenable, onSelectOpening,
   ]);
 

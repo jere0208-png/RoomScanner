@@ -355,8 +355,9 @@ export function planRendu(m: MagasinLu, parties: { surface?: { area: number; pts
     },
     sol: (x, z) => {
       const ici = { x: x * Math.cos(cap) - z * Math.sin(cap), z: x * Math.sin(cap) + z * Math.cos(cap) };
-      const plats = scene.faces.filter((f) => f.pts.length > 2 && f.pts.every((q) => Math.abs(q.y - f.pts[0].y) < 0.005 && q.y < scene.floorY + 0.8) && pointInPolygon(ici, f.pts));
-      return Math.max(...plats.map((f) => f.pts[0].y)) - scene.floorY;
+      // La scène compte depuis le sol : `floorY` n'est que la hauteur de ce sol chez l'iPhone.
+      const plats = scene.faces.filter((f) => f.pts.length > 2 && f.pts.every((q) => Math.abs(q.y - f.pts[0].y) < 0.005 && q.y < 0.8) && pointInPolygon(ici, f.pts));
+      return Math.max(...plats.map((f) => f.pts[0].y));
     },
   };
 }

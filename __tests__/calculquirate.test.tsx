@@ -29,6 +29,7 @@ function mockCasser(chemin: string, noms: string[]) {
   return faux;
 }
 jest.mock('../src/geometry/hautDeBaie', () => mockCasser('../src/geometry/hautDeBaie', ['avecLesHautsLus']));
+jest.mock('../src/geometry/radiateurs', () => mockCasser('../src/geometry/radiateurs', ['avecLesRadiateursLus']));
 jest.mock('../src/geometry/retours', () => mockCasser('../src/geometry/retours', ['avecLesRetoursLus']));
 jest.mock('../src/geometry/traversee', () => mockCasser('../src/geometry/traversee', ['sansCeQuOnAVuParLaPorte']));
 jest.mock('../src/geometry/reliefs', () => mockCasser('../src/geometry/reliefs', ['bilanDesReliefs']));
@@ -103,7 +104,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it.each(['avecLesHautsLus', 'avecLesRetoursLus', 'sansCeQuOnAVuParLaPorte', 'bilanDesReliefs', 'bilanDuReleve'])(
+it.each(['avecLesHautsLus', 'avecLesRadiateursLus', 'avecLesRetoursLus', 'sansCeQuOnAVuParLaPorte', 'bilanDesReliefs', 'bilanDuReleve'])(
   '%s lève : le plan s’ouvre quand même, et le journal le sait',
   async (calcul) => {
     mockCasse = calcul;

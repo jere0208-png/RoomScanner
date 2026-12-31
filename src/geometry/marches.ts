@@ -136,8 +136,37 @@ export function marchesDuPlan(baies: readonly WallSeg[], rooms: readonly { id: s
   });
 }
 
-/** La cote d'une marche, comme on l'écrit sur un plan. */
-export const coteDeMarche = (h: number) => `+${Math.round(h * 100)} cm`;
+/**
+ * CE QUI S'ÉCRIT SOUS LE NOM D'UNE PIÈCE QUI N'EST PAS AU NIVEAU DU LOGEMENT, celui où
+ * il y a le plus de surface : « sol +17 cm », « sol −32 cm ». Scan par scan.
+ */
+export function solsEcrits(rooms: readonly { id: string }[], parts: readonly { roomId: string; surface: { area: number } | null }[]): Map<string, string> {
+  const lus = rooms.flatMap((r) => { const n = niveauDuSol(r); return n ? [{ id: r.id, ...n, aire: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0 }] : []; });
+  const out = new Map<string, string>();
+  for (const l of lus) {
+    const siens = lus.filter((x) => x.scan === l.scan);
+    const surface = (h: number) => siens.reduce((s, x) => s + (x.h === h ? x.aire : 0), 0);
+    const ref = siens.reduce((m, x) => (surface(x.h) > surface(m) + 1e-6 ? x.h : m), siens[0].h);
+    const cm = Math.round((l.h - ref) * 100);
+    if (cm !== 0) out.set(l.id, `sol ${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm`);
+  }
+  return out;
+}
+
+/** Une baie dans l'épaisseur de son mur (voir `pocheDesMurs`). */
+interface BaieDansLeMur { a: Pt; b: Pt; n: Pt; plus: number; moins: number }
+
+/** LE DESSIN D'UNE MARCHE : son nez en travers de la baie, côté bas, et la flèche qui monte. */
+export function traitsDeMarche(m: Marche, baie: BaieDansLeMur, parts: readonly PieceVue[]): Pt[][] {
+  const mid = { x: (baie.a.x + baie.b.x) / 2, z: (baie.a.z + baie.b.z) / 2 };
+  const au = (p: Pt, k: number): Pt => ({ x: p.x + baie.n.x * k, z: p.z + baie.n.z * k });
+  const haut = parts.find((p) => p.roomId === m.haut)?.surface?.pts ?? [];
+  const s = pointInPolygon(au(mid, 0.3), haut) ? 1 : -1;
+  const [bas, sommet] = s > 0 ? [-baie.moins, baie.plus + 0.18] : [baie.plus, -baie.moins - 0.18];
+  const L = Math.hypot(baie.b.x - baie.a.x, baie.b.z - baie.a.z) || 1;
+  const aile = (k: number): Pt => { const p = au(mid, sommet - s * 0.08); return { x: p.x + ((baie.b.x - baie.a.x) / L) * k, z: p.z + ((baie.b.z - baie.a.z) / L) * k }; };
+  return [[au(baie.a, bas), au(baie.b, bas)], [au(mid, bas - s * 0.12), au(mid, sommet)], [aile(0.06), au(mid, sommet), aile(-0.06)]];
+}
 
 /**
  * LES PIÈCES MONTÉES À LEUR HAUTEUR, pour la 3D qui compte tout depuis un seul sol :

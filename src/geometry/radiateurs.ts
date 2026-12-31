@@ -37,11 +37,11 @@ const mediane = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.le
 type Raison = NonNullable<RadiateurLu['raison']>;
 /** Ce qu'on lit d'un mur, dans son repère : le long, depuis son pied, vers la pièce. */
 interface Lu { de: number; a: number; bas: number; haut: number; avance: number; raison?: Raison }
-/** Une fenêtre ou un meuble que RoomPlan met contre ce mur. */
+/** Un meuble que RoomPlan met contre ce mur. */
 interface Zone { de: number; a: number; bas: number; haut: number }
 
-/** `fenetres`, `meubles` : ce que RoomPlan met contre ce mur. */
-export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, fenetres: readonly Zone[] = [], meubles: readonly Zone[] = []): Lu[] {
+/** `meubles` : ce que RoomPlan met contre ce mur. */
+export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, meubles: readonly Zone[] = []): Lu[] {
   const nu = nuDuMur(brutes);
   if (!nu) return [];
   const cells = brutes.filter((c) => c.v < BANDES * BANDE).map((c) => ({ ...c, w: c.w - nu.a - nu.b * c.u, j: Math.floor(c.v / BANDE) }));
@@ -96,18 +96,20 @@ export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, fe
     while (j1 + 1 < BANDES && part[j1 + 1] > 0.6) j1++;
     const bas = j0 * BANDE - (j0 > 0 && part[j0 - 1] > 0.12 ? part[j0 - 1] * BANDE : 0);
     const haut = (j1 + 1) * BANDE + (j1 + 1 < BANDES && part[j1 + 1] > 0.12 ? part[j1 + 1] * BANDE : 0);
-    const lu: Lu = { de, a, bas, haut, avance: sien.reduce((t, c) => t + c.w * c.n, 0) / total };
-    const raison = juger(lu, { cells, devant, milieu, part, pleine, L, fenetres, meubles });
+    // Au millimètre : le reste est du bruit de calcul.
+    const [d, f, b, h, w] = [de, a, bas, haut, sien.reduce((t, c) => t + c.w * c.n, 0) / total].map((x) => Math.round(x * 1000) / 1000);
+    const lu: Lu = { de: d, a: f, bas: b, haut: h, avance: w };
+    const raison = juger(lu, { cells, milieu, part, pleine, L, meubles });
     if (raison !== 'rien') out.push(raison ? { ...lu, raison } : lu);
   }
   return out;
 }
 
 type Vue = CelluleDeMur & { j: number };
-interface Autour { cells: Vue[]; devant: Vue[]; milieu: Vue[]; part: number[]; pleine: number; L: number; fenetres: readonly Zone[]; meubles: readonly Zone[] }
+interface Autour { cells: Vue[]; milieu: Vue[]; part: number[]; pleine: number; L: number; meubles: readonly Zone[] }
 
 /** Pourquoi ce n'en est pas un ; `rien` : trop loin d'un radiateur pour en garder trace. */
-function juger(r: Lu, { cells, devant, milieu, part, pleine, L, fenetres, meubles }: Autour): Raison | 'rien' | undefined {
+function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Raison | 'rien' | undefined {
   const [large, hauteur] = [r.a - r.de, r.haut - r.bas];
   const R = RADIATEUR;
   if (r.avance < R.avanceMin || r.avance > 0.3 || large < R.largeurMin || hauteur < R.hautMin) return 'rien';
@@ -160,17 +162,15 @@ function juger(r: Lu, { cells, devant, milieu, part, pleine, L, fenetres, meuble
   if (cachees.size > 0.35 * Math.ceil(large / COL)) return 'cache';
   const commun = (z: Zone) => Math.min(z.a, r.a) - Math.max(z.de, r.de);
   if (meubles.some((z) => commun(z) > 0.2 * large && z.bas < r.haut - 0.1 && z.haut > r.bas + 0.1)) return 'meuble';
-  void fenetres;
-  void devant;
   return undefined;
 }
 
-/** Une surface ou un meuble, le long d'un mur : `null` s'il n'est pas contre lui. */
-function contre(d: DevantDeMur, sol: number, t: readonly number[], w: number, h: number, p: number, jeu: number): Zone | null {
+/** Un meuble, le long d'un mur : `null` s'il n'est pas contre lui. */
+function contre(d: DevantDeMur, sol: number, { transform: t, width: w, height: h, depth: p }: ObjectData): Zone | null {
   const [cx, cz, ux, uz] = d.place!;
   const [dx, dz] = [t[12] - cx, t[14] - cz];
   const demi = (ex: number, ez: number) => (Math.abs(t[0] * ex + t[2] * ez) * w + Math.abs(t[8] * ex + t[10] * ez) * p) / 2;
-  if (Math.abs(dz * ux - dx * uz) - demi(-uz, ux) > jeu) return null;
+  if (Math.abs(dz * ux - dx * uz) - demi(-uz, ux) > 0.15) return null;
   const [u, e] = [dx * ux + dz * uz + d.longueur / 2, demi(ux, uz)];
   return u + e < 0 || u - e > d.longueur ? null : { de: u - e, a: u + e, bas: t[13] - h / 2 - sol, haut: t[13] + h / 2 - sol };
 }
@@ -190,10 +190,8 @@ export function avecLesRadiateursLus<R extends ScanResult>(r: R): R {
     const mur = surfaces.find((s) => s.id === d.id);
     if (!d.place || !mur?.transform) continue;
     const sol = mur.transform[13] - mur.height / 2;
-    const la = (xs: (Zone | null)[]) => xs.filter((z): z is Zone => z !== null);
-    const fenetres = la(surfaces.filter((s) => s.type === 'window' && s.transform).map((s) => contre(d, sol, s.transform!, s.length, s.height, 0, 0.2)));
-    const meubles = la(objets.filter((o) => !DEVANT.test(o.category)).map((o) => contre(d, sol, o.transform, o.width, o.height, o.depth, 0.15)));
-    lireLesRadiateurs(deplier(d.cases), d.longueur, fenetres, meubles).forEach((lu, k) => {
+    const meubles = objets.flatMap((o) => (DEVANT.test(o.category) ? [] : contre(d, sol, o) ?? []));
+    lireLesRadiateurs(deplier(d.cases), d.longueur, meubles).forEach((lu, k) => {
       radiateurs.push({ mur: d.id, ...lu });
       if (!lu.raison) poses.push(objet(d, sol, lu, k));
     });
