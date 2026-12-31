@@ -906,13 +906,17 @@ export const RoomScan = {
    * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou
    * `startAdditional`. L'iPhone garde les passages du plan : sans ça, la pièce
    * refaite se réunissait à celle qu'on refait, ratée comprise. Ils attendent
-   * sous ce numéro. Sans effet sur un binaire d'avant.
+   * sous ce numéro. `false` : un binaire d'avant, qui n'a rien gardé.
    */
-  mettreDeCote: (jeton: number): void => RoomScanModule?.mettreDeCoteLeScan?.(jeton),
+  mettreDeCote: (jeton: number): boolean => {
+    if (!RoomScanModule?.mettreDeCoteLeScan) return false;
+    RoomScanModule.mettreDeCoteLeScan(jeton);
+    return true;
+  },
   /** Le plan reprend les passages gardés sous ce numéro, et la pièce suivante se raccordera encore. */
   reprendreDeCote: (jeton: number): void => RoomScanModule?.reprendreDeCote?.(jeton),
-  /** On a choisi : oublie tout ce qui attendait, sauf ce numéro (0 : tout). */
-  oublierDeCote: (sauf: number): void => RoomScanModule?.oublierDeCote?.(sauf),
+  /** Oublie tout ce qui attendait, sauf ces numéros. */
+  garderDeCote: (jetons: number[]): void => RoomScanModule?.garderDeCote?.(jetons),
 
   /**
    * Photo de repérage : l'appareil photo du système, puis DEUX choses — le

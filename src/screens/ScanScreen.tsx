@@ -178,7 +178,9 @@ export function ScanScreen() {
   /*
     CE QU'ON SCANNE, RAPPELÉ EN ENTRANT — voir `contexteDuScan`. Lu une fois,
     à l'ouverture : l'étage et la pièce ajoutée sont décidés avant l'écran.
-    La pastille s'efface après quatre secondes, ou à la première trouvaille.
+    La pastille tient quatre secondes : elle partait au premier mur trouvé,
+    six dixièmes de seconde après l'entrée, et personne ne la lisait. Ce que
+    l'iPhone demande s'écrit au-dessus d'elle, nos conseils dessous.
   */
   const [contexte] = useState(() => contexteDuScan(useScanStore.getState(), onRefait()));
   const [contexteVisible, setContexteVisible] = useState(true);
@@ -187,10 +189,6 @@ export function ScanScreen() {
     const t = setTimeout(() => setContexteVisible(false), DUREE_CONTEXTE);
     return () => clearTimeout(t);
   }, [contexte]);
-  const trouvaille = wallCount + doorCount + windowCount + objectCount > 0;
-  useEffect(() => {
-    if (trouvaille) setContexteVisible(false);
-  }, [trouvaille]);
   /*
     UN APPEL EN PLEIN SCAN — revue « Agathe ». Rien ne réagissait au passage
     en arrière-plan : au retour, la session était tombée, et le relevé avec.

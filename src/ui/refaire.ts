@@ -17,16 +17,19 @@ export interface MotsDuRefait {
   ligne: string;
   /** Sur le plan, après « Continuer », à côté d'« Annuler ». */
   remplace: string;
+  /** Le nom du geste, pour la flèche « Annuler » (voir `store/libelleDuGeste`). */
+  cle: string;
 }
 
 export function ceQuOnRefait({ genre, niveau, incomplet }: Pick<FinDuScan, 'genre' | 'niveau'> & { incomplet?: boolean }): MotsDuRefait {
   if (genre === 'neuf') {
     return {
       bouton: 'Refaire le scan',
-      pastille: 'Nouveau scan · votre plan reste jusqu’à la fin',
+      pastille: 'Votre plan reste jusqu’à la fin',
       // Sous « Il manque un mur », « il » ne serait plus le plan.
       ligne: incomplet ? 'Ce plan remplace celui d’avant.' : 'Il remplace le plan d’avant.',
       remplace: 'Plan d’avant à la corbeille.',
+      cle: 'scanRefait',
     };
   }
   if (genre === 'complement') {
@@ -35,6 +38,7 @@ export function ceQuOnRefait({ genre, niveau, incomplet }: Pick<FinDuScan, 'genr
       pastille: 'Pièce refaite · l’ancienne reste jusqu’à la fin',
       ligne: 'Cette pièce remplace celle d’avant.',
       remplace: 'Pièce d’avant remplacée.',
+      cle: 'pieceRefaite',
     };
   }
   const [ce, mot] = niveau < 0 ? ['ce', 'sous-sol'] : niveau > 0 ? ['cet', 'étage'] : ['ce', 'niveau'];
@@ -44,5 +48,6 @@ export function ceQuOnRefait({ genre, niveau, incomplet }: Pick<FinDuScan, 'genr
     pastille: `${grand(mot)} refait · l’ancien reste jusqu’à la fin`,
     ligne: `${grand(ce)} ${mot} remplace celui d’avant.`,
     remplace: `${grand(mot)} d’avant remplacé.`,
+    cle: niveau < 0 ? 'sousSolRefait' : niveau > 0 ? 'etageRefait' : 'niveauRefait',
   };
 }
