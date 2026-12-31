@@ -568,8 +568,9 @@ export function* lireLesMurs(devants: readonly DevantDeMur[]): ParEtapes<RetourD
  * placard est au nu du mur, à trois centimètres près ; son voisin, sur l'autre
  * rail, un peu derrière.
  *
- * `pleine` : sûr ; sinon le plan ne change pas. Un miroir ne renvoie que la
- * pièce : un panneau plein à côté de lui suffit, deux miroirs restent un doute.
+ * `pleine` : sûr ; sinon le plan ne change pas. Un miroir ne rend rien d'ici : un
+ * panneau plein à côté de lui suffit ; deux miroirs se lisent à leur reflet
+ * (`estUnMiroir`).
  * `null` : le mur à côté n'est pas assez vu pour en juger.
  */
 type GrandeBaie = NonNullable<ScanResult['grandes']>[string];
@@ -608,6 +609,9 @@ export function facadePleine(cells: readonly CelluleDeMur[], de: number, a: numb
 /** Un panneau de placard est au nu du mur, à ça près (m). */
 const NU = 0.035;
 
+/** Derrière elle, le laser retrouve la pièce : trois points sur quatre, et assez pour que ce ne soit pas un hasard. */
+const estUnMiroir = (reflet?: number[]) => !!reflet && reflet[0] >= 150 && reflet[1] >= 0.75 * reflet[0];
+
 /** En dessous, une « porte » reste une porte : personne ne la prend pour une baie (voir `baiesVitrees`). */
 const GRANDE = 1.6;
 
@@ -617,7 +621,7 @@ const GRANDE = 1.6;
  * changent pas, mais une vraie vitre dit ce que le laser y voit.
  */
 export function avecLesGrandesBaies<R extends ScanResult>(r: R): R {
-  const { devants } = r;
+  const { devants, abords } = r;
   if (!devants?.length) return r;
   const surfaces = [r, ...(r.rooms ?? [])].flatMap((x) => x.surfaces ?? []);
   const grandes: NonNullable<ScanResult['grandes']> = {};
@@ -634,7 +638,8 @@ export function avecLesGrandesBaies<R extends ScanResult>(r: R): R {
       if (u - o.length / 2 < -0.1 || u + o.length / 2 > d.longueur + 0.1) continue;
       const haut = t[13] + o.height / 2 - (mur.transform[13] - mur.height / 2);
       const lue = facadePleine(deplier(d.cases), u - o.length / 2, u + o.length / 2, haut);
-      if (lue) grandes[o.id] = lue;
+      const reflet = abords?.[o.id]?.reflet;
+      if (lue) grandes[o.id] = { ...lue, pleine: lue.pleine || estUnMiroir(reflet), ...(reflet ? { reflet } : {}) };
     }
   }
   return Object.keys(grandes).length ? { ...r, grandes } : r;

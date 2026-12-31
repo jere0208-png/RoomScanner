@@ -116,12 +116,34 @@ extension MemoireDeProfondeur {
       guard let q = pris(x.p) else { return }
       if x.moyen { moyens.append(q) } else { surs.append(q) }
     }
-    return [
+    var out: [String: Any] = [
       "profondeur": Self.enMillimetres(surs, au: Self.POINTS_RENDUS),
       "moyens": Self.enMillimetres(moyens, au: Self.POINTS_RENDUS),
       "maillage": Self.enMillimetres(sommets.compactMap { pris($0) }, au: Self.SOMMETS_RENDUS),
       "regard": ["champ": r.champ, "pres": r.pres, "lent": r.lent, "lus": surs.count, "faibles": moyens.count],
     ]
+    if b.dimensions.x >= 1.5, b.dimensions.y >= 1.8 { out["reflet"] = reflet(z, cote) }
+    return out
+  }
+
+  /**
+   UN MIROIR MONTRE LA PIÈCE ; une vitre, ce qu'il y a derrière. Le laser les
+   traverse tous les deux. De quarante centimètres à trois mètres derrière la
+   baie, sur sa largeur : combien de points tournés vers elle, et pour combien la
+   pièce tient quelque chose à la même distance, devant. Un mur de côté ne compte
+   pas : celui d'une loggia prolonge souvent celui de la pièce.
+   */
+  private func reflet(_ z: Cadre, _ cote: Float) -> [Int] {
+    var (derriere, rendus) = (0, 0)
+    parcourir({ p in
+      let q = z.place(p)
+      return abs(q.x) < z.demi && q.z * cote < -0.4 && q.z * cote > -3 && p.y > z.bas + 0.1 && p.y < z.haut
+    }) { x in
+      guard let a = x.azimut, abs(cos(a) * z.nz.x + sin(a) * z.nz.z) > 0.8 else { return }
+      derriere += 1
+      if occupe(x.p - z.nz * (2 * z.place(x.p).z)) { rendus += 1 }
+    }
+    return [derriere, rendus]
   }
 
   /**

@@ -266,6 +266,21 @@ struct MemoireDeProfondeur {
     }
   }
 
+  /// Quelque chose se tient-il là, à une case près ?
+  func occupe(_ p: SIMD3<Float>) -> Bool {
+    guard !cles.isEmpty, p.x.isFinite, p.y.isFinite, p.z.isFinite, abs(p.x) < 1000, abs(p.y) < 1000, abs(p.z) < 1000 else { return false }
+    let c = (p / Self.CASE).rounded(.down)
+    let masque = cles.count - 1
+    for dx in -1...1 { for dy in -1...1 { for dz in -1...1 {
+      let (x, y, z) = (Int64(c.x) + Int64(dx), Int64(c.y) + Int64(dy), Int64(c.z) + Int64(dz))
+      let cle = (UInt64(x + 1_000_000) << 42) | (UInt64(y + 1_000_000) << 21) | UInt64(z + 1_000_000)
+      var i = Int(truncatingIfNeeded: Self.melanger(cle)) & masque
+      while cles[i] != 0, cles[i] != cle { i = (i + 1) & masque }
+      if cles[i] == cle { return true }
+    } } }
+    return false
+  }
+
   /// Le nuage général : deux points sûrs par case. Une case vue une seule fois est un accident.
   func points() -> [SIMD3<Float>] {
     var out: [SIMD3<Float>] = []

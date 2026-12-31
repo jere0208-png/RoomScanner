@@ -738,9 +738,9 @@ export function useRoomScan() {
           sans compilateur). Les murs, eux, se lisent après l'affichage. Leurs
           points n'entrent ni au plan, ni au relevé gardé.
         */
-        const hauts = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
-        // Et si une grande porte est pleine : placard ou baie, le plan le dit d'emblée.
-        const lu = hauts && sansCasser(() => avecLesGrandesBaies(hauts), hauts);
+        // Une grande porte est-elle pleine : placard ou baie, le plan le dit d'emblée. Ses reflets partent avec `abords`.
+        const grandes = rendu && sansCasser(() => avecLesGrandesBaies(rendu), rendu);
+        const lu = grandes && sansCasser(() => avecLesHautsLus(grandes), { ...grandes, abords: undefined });
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
         const sansAbords = lu && { ...lu, devants: undefined };
         const brut =
