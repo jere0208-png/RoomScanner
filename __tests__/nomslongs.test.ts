@@ -124,7 +124,8 @@ describe('au métré', () => {
 
 it('au carnet des menuiseries, la porte dit ses deux pièces', () => {
   const p = page(dossier({ metre: true }), /^Menuiseries$/);
-  const x = p.find((m) => /^Pi.ce$/.test(m.mot))!.x;
+  // Petit logement : le métré est au-dessus, sur la même feuille. La colonne du carnet est la dernière.
+  const x = p.filter((m) => /^Pi.ce$/.test(m.mot)).pop()!.x;
   const r = rangees(p, x).find((q) => q.nom.includes('jardin 1'));
   expect(r?.nom).toBe(`${UN} / ${DEUX}`);
   expect(ecartADroite(p, r!, x)).toBeGreaterThan(4);
