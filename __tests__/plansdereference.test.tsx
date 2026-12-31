@@ -8,6 +8,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async () => undefined),
   removeItem: jest.fn(async () => undefined),
 }));
+// Sans pilote natif, un mot qui glisse n'arriverait jamais : on lit les places, pas les courses.
+jest.mock('../src/ui/useReduceMotion', () => ({ ...jest.requireActual('../src/ui/useReduceMotion'), reduireLesAnimations: () => true }));
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { act } from 'react-test-renderer';
