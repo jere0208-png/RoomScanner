@@ -1,0 +1,274 @@
+﻿Métré;Résidence de trente pièces
+
+MÉTRÉ PAR PIÈCE
+Pièce;Surface (m²);Surface habitable (m²);Périmètre (m);Hauteur (m);Murs;Surface murale nette (m²)
+Chambre;9,01;9,01;12,01;2,5;4;26,88
+Chambre 2;9,01;9,01;12,01;2,5;4;26,61
+Chambre 3;9,01;9,01;12,01;2,5;4;26,61
+Chambre 4;9,01;9,01;12;2,5;4;26,87
+Chambre 5;9;9;12;2,5;4;26,6
+Chambre 6;9;9;12;2,5;4;26,6
+Chambre 7;9;9;12;2,5;4;28,31
+Chambre 8;9;9;12;2,5;4;26,6
+Chambre 9;9;9;12;2,5;4;26,86
+Chambre 10;9;9;12;2,5;4;26,86
+Chambre 11;9;9;12;2,5;4;26,6
+Chambre 12;9;9;12;2,5;4;26,6
+Chambre 13;9;9;12;2,5;4;26,86
+Chambre 14;9;9;12;2,5;4;26,6
+Chambre 15;9;9;12;2,5;4;26,6
+Chambre 16;9;9;12;2,5;4;26,6
+Chambre 17;9;9;12;2,5;4;26,59
+Chambre 18;9;9;12;2,5;4;28,3
+Chambre 19;9;9;12;2,5;4;26,59
+Chambre 20;9;9;12;2,5;4;26,85
+Chambre 21;9;9;12;2,5;4;26,59
+Chambre 22;9;9;12;2,5;4;26,59
+Chambre 23;9;9;12;2,5;4;28,29
+Chambre 24;9;9;12;2,5;4;26,59
+Chambre 25;9;9;12;2,5;4;28,29
+Chambre 26;8,99;8,99;12;2,5;4;26,59
+Chambre 27;8,99;8,99;12;2,5;4;26,59
+Chambre 28;8,99;8,99;12;2,5;4;28,29
+Chambre 29;8,99;8,99;11,99;2,5;4;26,58
+Chambre 30;8,99;8,99;11,99;2,5;4;28,28
+TOTAL;269,99;269,99;;;;809,67
+
+APPAREILLAGE PAR PIÈCE
+Pièce;Usage;Désignation;Quantité
+Chambre;Chambre;Prise 16 A;7
+Chambre;Chambre;Prise RJ45;1
+Chambre;Chambre;Interrupteur;1
+Chambre;Chambre;Tableau électrique;1
+Chambre;Chambre;Prise double;4
+Chambre;Chambre;Point lumineux DCL;1
+Chambre;Chambre;Détecteur de fumée;1
+Chambre 2;Chambre;Prise 16 A;6
+Chambre 2;Chambre;Prise RJ45;1
+Chambre 2;Chambre;Interrupteur;1
+Chambre 2;Chambre;Prise double;3
+Chambre 2;Chambre;Point lumineux DCL;1
+Chambre 3;Chambre;Prise 16 A;6
+Chambre 3;Chambre;Prise RJ45;1
+Chambre 3;Chambre;Interrupteur;1
+Chambre 3;Chambre;Tableau électrique;1
+Chambre 3;Chambre;Prise double;3
+Chambre 3;Chambre;Point lumineux DCL;1
+Chambre 4;Chambre;Prise 16 A;6
+Chambre 4;Chambre;Prise RJ45;1
+Chambre 4;Chambre;Interrupteur;1
+Chambre 4;Chambre;Prise double;3
+Chambre 4;Chambre;Point lumineux DCL;1
+Chambre 5;Chambre;Prise 16 A;5
+Chambre 5;Chambre;Prise RJ45;1
+Chambre 5;Chambre;Interrupteur;1
+Chambre 5;Chambre;Prise double;2
+Chambre 5;Chambre;Point lumineux DCL;1
+Chambre 6;Chambre;Prise 16 A;6
+Chambre 6;Chambre;Prise RJ45;1
+Chambre 6;Chambre;Interrupteur;1
+Chambre 6;Chambre;Prise double;3
+Chambre 6;Chambre;Point lumineux DCL;1
+Chambre 7;Chambre;Prise 16 A;6
+Chambre 7;Chambre;Prise RJ45;1
+Chambre 7;Chambre;Interrupteur;1
+Chambre 7;Chambre;Prise double;3
+Chambre 7;Chambre;Point lumineux DCL;1
+Chambre 8;Chambre;Prise 16 A;5
+Chambre 8;Chambre;Prise RJ45;1
+Chambre 8;Chambre;Interrupteur;1
+Chambre 8;Chambre;Prise double;2
+Chambre 8;Chambre;Point lumineux DCL;1
+Chambre 9;Chambre;Prise 16 A;6
+Chambre 9;Chambre;Prise RJ45;1
+Chambre 9;Chambre;Interrupteur;1
+Chambre 9;Chambre;Prise double;3
+Chambre 9;Chambre;Point lumineux DCL;1
+Chambre 10;Chambre;Prise 16 A;6
+Chambre 10;Chambre;Prise RJ45;1
+Chambre 10;Chambre;Interrupteur;1
+Chambre 10;Chambre;Prise double;3
+Chambre 10;Chambre;Point lumineux DCL;1
+Chambre 11;Chambre;Prise 16 A;5
+Chambre 11;Chambre;Prise RJ45;1
+Chambre 11;Chambre;Interrupteur;1
+Chambre 11;Chambre;Prise double;2
+Chambre 11;Chambre;Point lumineux DCL;1
+Chambre 12;Chambre;Prise 16 A;5
+Chambre 12;Chambre;Prise RJ45;1
+Chambre 12;Chambre;Interrupteur;1
+Chambre 12;Chambre;Prise double;2
+Chambre 12;Chambre;Point lumineux DCL;1
+Chambre 13;Chambre;Prise 16 A;6
+Chambre 13;Chambre;Prise RJ45;1
+Chambre 13;Chambre;Interrupteur;1
+Chambre 13;Chambre;Prise double;3
+Chambre 13;Chambre;Point lumineux DCL;1
+Chambre 14;Chambre;Prise 16 A;5
+Chambre 14;Chambre;Prise RJ45;1
+Chambre 14;Chambre;Interrupteur;1
+Chambre 14;Chambre;Prise double;2
+Chambre 14;Chambre;Point lumineux DCL;1
+Chambre 15;Chambre;Prise 16 A;5
+Chambre 15;Chambre;Prise RJ45;1
+Chambre 15;Chambre;Interrupteur;1
+Chambre 15;Chambre;Prise double;2
+Chambre 15;Chambre;Point lumineux DCL;1
+Chambre 16;Chambre;Prise 16 A;5
+Chambre 16;Chambre;Prise RJ45;1
+Chambre 16;Chambre;Interrupteur;1
+Chambre 16;Chambre;Prise double;2
+Chambre 16;Chambre;Point lumineux DCL;1
+Chambre 17;Chambre;Prise 16 A;5
+Chambre 17;Chambre;Prise RJ45;1
+Chambre 17;Chambre;Interrupteur;1
+Chambre 17;Chambre;Prise double;2
+Chambre 17;Chambre;Point lumineux DCL;1
+Chambre 18;Chambre;Prise 16 A;5
+Chambre 18;Chambre;Prise RJ45;1
+Chambre 18;Chambre;Interrupteur;1
+Chambre 18;Chambre;Prise double;2
+Chambre 18;Chambre;Point lumineux DCL;1
+Chambre 19;Chambre;Prise 16 A;5
+Chambre 19;Chambre;Prise RJ45;1
+Chambre 19;Chambre;Interrupteur;1
+Chambre 19;Chambre;Prise double;2
+Chambre 19;Chambre;Point lumineux DCL;1
+Chambre 20;Chambre;Prise 16 A;6
+Chambre 20;Chambre;Prise RJ45;1
+Chambre 20;Chambre;Interrupteur;1
+Chambre 20;Chambre;Prise double;3
+Chambre 20;Chambre;Point lumineux DCL;1
+Chambre 21;Chambre;Prise 16 A;5
+Chambre 21;Chambre;Prise RJ45;1
+Chambre 21;Chambre;Interrupteur;1
+Chambre 21;Chambre;Prise double;2
+Chambre 21;Chambre;Point lumineux DCL;1
+Chambre 22;Chambre;Prise 16 A;5
+Chambre 22;Chambre;Prise RJ45;1
+Chambre 22;Chambre;Interrupteur;1
+Chambre 22;Chambre;Prise double;2
+Chambre 22;Chambre;Point lumineux DCL;1
+Chambre 23;Chambre;Prise 16 A;5
+Chambre 23;Chambre;Prise RJ45;1
+Chambre 23;Chambre;Interrupteur;1
+Chambre 23;Chambre;Prise double;2
+Chambre 23;Chambre;Point lumineux DCL;1
+Chambre 24;Chambre;Prise 16 A;5
+Chambre 24;Chambre;Prise RJ45;1
+Chambre 24;Chambre;Interrupteur;1
+Chambre 24;Chambre;Prise double;2
+Chambre 24;Chambre;Point lumineux DCL;1
+Chambre 25;Chambre;Prise 16 A;5
+Chambre 25;Chambre;Prise RJ45;1
+Chambre 25;Chambre;Interrupteur;1
+Chambre 25;Chambre;Prise double;2
+Chambre 25;Chambre;Point lumineux DCL;1
+Chambre 26;Chambre;Prise 16 A;5
+Chambre 26;Chambre;Prise RJ45;1
+Chambre 26;Chambre;Interrupteur;1
+Chambre 26;Chambre;Prise double;2
+Chambre 26;Chambre;Point lumineux DCL;1
+Chambre 27;Chambre;Prise 16 A;5
+Chambre 27;Chambre;Prise RJ45;1
+Chambre 27;Chambre;Interrupteur;1
+Chambre 27;Chambre;Prise double;2
+Chambre 27;Chambre;Point lumineux DCL;1
+Chambre 28;Chambre;Prise 16 A;5
+Chambre 28;Chambre;Prise RJ45;1
+Chambre 28;Chambre;Interrupteur;1
+Chambre 28;Chambre;Prise double;2
+Chambre 28;Chambre;Point lumineux DCL;1
+Chambre 29;Chambre;Prise 16 A;5
+Chambre 29;Chambre;Prise RJ45;1
+Chambre 29;Chambre;Interrupteur;1
+Chambre 29;Chambre;Prise double;2
+Chambre 29;Chambre;Point lumineux DCL;1
+Chambre 30;Chambre;Prise 16 A;5
+Chambre 30;Chambre;Prise RJ45;1
+Chambre 30;Chambre;Interrupteur;1
+Chambre 30;Chambre;Prise double;2
+Chambre 30;Chambre;Point lumineux DCL;1
+
+CIRCUITS
+Circuit;Nature;Points;Section (mm²);Disjoncteur (A);Câble (m);Pièces
+C1 · Prises 1;Prises 16 A;12;2,5;20;86;Chambre, Chambre 2, Chambre 3, Chambre 4
+C2 · Prises 2;Prises 16 A;12;2,5;20;132;Chambre 5, Chambre 6, Chambre 7, Chambre 8
+C3 · Prises 3;Prises 16 A;12;2,5;20;126;Chambre 9, Chambre 10, Chambre 11, Chambre 12
+C4 · Prises 4;Prises 16 A;12;2,5;20;160;Chambre 13, Chambre 14, Chambre 15, Chambre 16
+C5 · Prises 5;Prises 16 A;12;2,5;20;153;Chambre 17, Chambre 18, Chambre 19, Chambre 20
+C6 · Prises 6;Prises 16 A;12;2,5;20;160;Chambre 21, Chambre 22, Chambre 23, Chambre 24
+C7 · Prises 7;Prises 16 A;12;2,5;20;194;Chambre 25, Chambre 26, Chambre 27, Chambre 28
+C8 · Prises 8;Prises 16 A;12;2,5;20;112;Chambre 29, Chambre 30, Chambre 3, Chambre 9
+C9 · Prises 9;Prises 16 A;12;2,5;20;69;Chambre 9, Chambre 25, Chambre 4, Chambre 18
+C10 · Prises 10;Prises 16 A;12;2,5;20;67;Chambre, Chambre 20, Chambre 29, Chambre 17
+C11 · Prises 11;Prises 16 A;12;2,5;20;61;Chambre 11, Chambre 2, Chambre 15, Chambre 10
+C12 · Prises 12;Prises 16 A;12;2,5;20;65;Chambre 10, Chambre 7, Chambre 21, Chambre 27
+C13 · Prises 13;Prises 16 A;12;2,5;20;80;Chambre 28, Chambre 8, Chambre 14
+C14 · Prises 14;Prises 16 A;12;2,5;20;62;Chambre 2, Chambre 23, Chambre 13, Chambre 5
+C15 · Prises 15;Prises 16 A;12;2,5;20;86;Chambre 16, Chambre 19, Chambre 13, Chambre 7
+C16 · Prises 16;Prises 16 A;12;2,5;20;68;Chambre 26, Chambre 3, Chambre 4
+C17 · Prises 17;Prises 16 A;12;2,5;20;65;Chambre 20, Chambre 30, Chambre 22, Chambre 8
+C18 · Prises 18;Prises 16 A;12;2,5;20;90;Chambre 9, Chambre 14, Chambre 22, Chambre 30
+C19 · Prises 19;Prises 16 A;12;2,5;20;60;Chambre 15, Chambre 6, Chambre 4, Chambre
+C20 · Prises 20;Prises 16 A;12;2,5;20;104;Chambre 16, Chambre 20, Chambre 12, Chambre 27
+C21 · Prises 21;Prises 16 A;12;2,5;20;64;Chambre 6, Chambre 11, Chambre 2, Chambre
+C22 · Prises 22;Prises 16 A;12;2,5;20;70;Chambre 25, Chambre 7, Chambre 18, Chambre 26
+C23 · Prises 23;Prises 16 A;12;2,5;20;107;Chambre, Chambre 24, Chambre 19, Chambre 13
+C24 · Prises 24;Prises 16 A;12;2,5;20;94;Chambre 6, Chambre 24, Chambre 21, Chambre 29
+C25 · Prises 25;Prises 16 A;12;2,5;20;72;Chambre 10, Chambre 12, Chambre 17, Chambre 23
+C26 · Prises 26;Prises 16 A;3;2,5;20;10;Chambre 5
+C27 · Éclairage 1;Éclairage;8;1,5;16;119;Chambre, Chambre 2, Chambre 3, Chambre 4, Chambre 5, Chambre 6, Chambre 7, Chambre 8
+C28 · Éclairage 2;Éclairage;8;1,5;16;167;Chambre 9, Chambre 10, Chambre 11, Chambre 12, Chambre 13, Chambre 14, Chambre 15, Chambre 16
+C29 · Éclairage 3;Éclairage;8;1,5;16;185;Chambre 17, Chambre 18, Chambre 19, Chambre 20, Chambre 21, Chambre 22, Chambre 23, Chambre 24
+C30 · Éclairage 4;Éclairage;6;1,5;16;166;Chambre 25, Chambre 26, Chambre 27, Chambre 28, Chambre 29, Chambre 30
+C31 · Courants faibles;Courants faibles;30;;;368;Chambre, Chambre 2, Chambre 3, Chambre 4, Chambre 5, Chambre 6, Chambre 7, Chambre 8, Chambre 9, Chambre 10, Chambre 11, Chambre 12, Chambre 13, Chambre 14, Chambre 15, Chambre 16, Chambre 17, Chambre 18, Chambre 19, Chambre 20, Chambre 21, Chambre 22, Chambre 23, Chambre 24, Chambre 25, Chambre 26, Chambre 27, Chambre 28, Chambre 29, Chambre 30
+TOTAL;;;;;3422;
+
+INTERRUPTEURS DIFFÉRENTIELS
+Appareil;Type;Calibre (A);Circuits protégés
+ID1 · Différentiel type A 1;A;40;à répartir
+ID2 · Différentiel type AC 1;AC;63;C1 Prises 1, C5 Prises 5, C9 Prises 9, C13 Prises 13, C17 Prises 17, C21 Prises 21, C25 Prises 25, C29 Éclairage 3
+ID3 · Différentiel type AC 2;AC;63;C2 Prises 2, C6 Prises 6, C10 Prises 10, C14 Prises 14, C18 Prises 18, C22 Prises 22, C26 Prises 26, C30 Éclairage 4
+ID4 · Différentiel type AC 3;AC;63;C3 Prises 3, C7 Prises 7, C11 Prises 11, C15 Prises 15, C19 Prises 19, C23 Prises 23, C27 Éclairage 1
+ID5 · Différentiel type AC 4;AC;63;C4 Prises 4, C8 Prises 8, C12 Prises 12, C16 Prises 16, C20 Prises 20, C24 Prises 24, C28 Éclairage 2
+
+TABLEAU
+Désignation;Quantité
+Disjoncteur 16 A;4
+Disjoncteur 20 A;26
+Interrupteur différentiel 40 A 30 mA type A;1
+Interrupteur différentiel 63 A 30 mA type AC;4
+Coffret de répartition 4 rangées (52 modules);1
+Coffret de répartition 1 rangée (13 modules);1
+Peigne d’alimentation (un par rangée);5
+Coffret de communication;1
+Câble — 3422 m au total, mesurés sur le plan (hors chutes);
+
+BORDEREAU
+Rayon;Article;Précision;Quantité;Unité;D’où sort la quantité
+Conduits et conducteurs;Conduit ICTA Ø16 mm;Gaine annelée souple avec tire-fil, NF EN 61386;7;cour. 100 m;601 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 101 m de chute
+Conduits et conducteurs;Conduit ICTA Ø20 mm;Gaine annelée souple avec tire-fil, NF EN 61386;23;cour. 100 m;2278 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 36 m de chute
+Conduits et conducteurs;Conduit ICTA Ø25 mm;Gaine annelée souple avec tire-fil, NF EN 61386;4;cour. 100 m;350 m relevés sur le plan · jusqu'à 1 conducteur par gaine · 51 m de chute
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Phase — rouge;Rigide cuivre 450/750 V;4;cour. 100 m;339 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;3;cour. 100 m;301 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;3;cour. 100 m;301 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Retour de lampe — violet;Rigide cuivre 450/750 V;7;cour. 100 m;637 m de parcours — départs des commandes et des points lumineux
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Phase — rouge;Rigide cuivre 450/750 V;25;cour. 100 m;2417 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;25;cour. 100 m;2417 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;25;cour. 100 m;2417 m de parcours
+Conduits et conducteurs;Câble F/UTP catégorie 6;4 paires, pour les prises RJ45;4;cour. 100 m;368 m au prorata des prises
+Encastrement et finition;Boîte d’encastrement Ø 67 mm;Profondeur 40 mm, à sceller ou pour cloison sèche;363;u;une boîte par poste
+Encastrement et finition;Plaque de finition 1 poste;;195;u;
+Encastrement et finition;Plaque de finition 2 postes;Entraxe 71 mm, horizontale ou verticale;45;u;
+Encastrement et finition;Plaque de finition 3 postes;Entraxe 71 mm, horizontale ou verticale;26;u;
+Appareillage;Prise 16 A;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;303;u;
+Appareillage;Prise RJ45;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;30;u;
+Appareillage;Interrupteur;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;30;u;
+Plafond;Détecteur de fumée;Obligatoire, au moins un par logement, dans la circulation qui dessert les chambres. Jamais en cuisine ni en salle d’eau.;1;u;
+Plafond;Boîte de centre DCL;Avec fiche et douille, crochet pour luminaire suspendu;30;u;une par point de centre
+
+CONFORMITÉ NF C 15-100
+Gravité;Constat;Règle
+À CORRIGER;2 tableaux placés;Un logement n’a qu’un tableau de répartition. Un second coffret est un tableau divisionnaire : il se raccorde en aval, pas en tête.
+À vérifier;Chambre : 15 socles, soit 2 circuits;Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur 20 A porte 12 socles au maximum. Au-delà, il en faut un second — la liste du matériel le prévoit.

@@ -1,0 +1,129 @@
+Dossier du logement
+
+Appartement exemple
+12 rue des Lilas, 69003 Lyon
+Propriétaire : Mme Durand
+
+
+
+
+                                                                     Chambre
+                                                                      10,34 m²
+
+
+
+
+                 Séjour-cuisine                Bureau            Entrée               Salle d’eau
+                       20,36 m²                 4,38 m²          3,91 m²                6,83 m²
+
+
+
+
+SURFACE AU SOL                                PIÈCES                             ÉDITÉ LE
+
+45,82 m²                                      5                                  31/12/2026
+
+Contenu du dossier
+Plan d’ensemble coté                                                                                                2
+
+
+
+                                  PROJET                                   ÉDITÉ LE                 DOCUMENT
+                                  Appartement exemple                      31/12/2026               Page de garde
+         EchoPlan                 PROPRIÉTAIRE                             ÉCHELLE                  FEUILLE
+                                  Mme Durand                               Sans échelle             1/2
+                                  12 rue des Lilas, 69003 Lyon
+Plan d’ensemble coté
+Murs, ouvertures et surfaces relevés au scan — cotes en mètres. · Surface relevée : 45,82 m²                                          Nord non relevé
+
+
+
+
+                                                      4,93 m                                         2,93 m
+                                0,80      1,40            0,90           1,40              0,93        1,20     0,80
+
+
+
+
+                                                                                                  Chambre
+                                                                                                  10,34 m²
+
+
+
+
+                                                                                                                                    3,53 m
+                4,13 m
+       6,48 m
+
+
+
+
+                                                                                    0,83
+
+
+
+
+                                            Séjour-cuisine
+                                                   20,36 m²
+                                                 4,93 × 4,13 m            1,40
+
+
+
+
+                                                                                                                             0,83
+                                                                        Entrée
+
+
+
+
+                                                                                                                                    2,33 m
+                                                                                                      SdE
+
+
+                                                                                                                             0,60
+                                                                        3,91 m²
+                                                                                    0,73
+                1,73 m
+
+
+
+
+                                                                                                     6,83 m²
+                         1,00
+
+
+
+
+                                                                 0,83
+
+
+
+
+                                           Bureau                                                                            0,90
+                                            4,38 m²
+
+
+
+
+                                                                 0,63    0,93     0,70
+
+                                       2,53 m                           2,26 m                       2,93 m
+
+                                                                         8,48 m
+
+
+
+
+  MURS
+      Mur porteur, maçonnerie
+      Cloison en plaque de plâtre
+
+
+
+
+                                         PROJET                                               ÉDITÉ LE                 DOCUMENT
+                                         Appartement exemple                                  31/12/2026               Plan d’ensemble coté
+                EchoPlan                 PROPRIÉTAIRE                                         ÉCHELLE                  FEUILLE
+                                         Mme Durand                                           1:75                     2/2
+                                         12 rue des Lilas, 69003 Lyon                                      1m
+

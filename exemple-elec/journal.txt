@@ -1,0 +1,12 @@
+== exemple-elec Plan DXF 0 2453 ms
+== exemple-elec Métré CSV 0 2289 ms
+== exemple-elec Modèle 3D 0 2283 ms
+== exemple-elec Liste du matériel 0 2280 ms
+== exemple-elec Image du plan 0 3578 ms
+== exemple-elec Image de la 3D 8697 ms
+== exemple-elec PDF 13628 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-elec/Appartement exemple - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-elec/Appartement exemple - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-elec/Appartement exemple - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-elec/Appartement exemple - Liste du matériel.pdf
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-elec/Appartement exemple - Plan.pdf

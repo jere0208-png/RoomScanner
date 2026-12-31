@@ -1,0 +1,1141 @@
+Dossier de chantier
+
+Appartement exemple
+12 rue des Lilas, 69003 Lyon
+Client : Mme Durand
+
+
+
+
+                                                                            Chambre
+                                                                            10,34 m²
+
+
+   Séjour-cuisine                                                           Salle d’eau
+           20,36 m²                                                         6,83 m²
+
+                                                                            Entrée
+                                                                            3,91 m²
+          Bureau
+            4,38 m²
+
+
+
+
+SURFACE AU SOL                     PIÈCES                   ÉDITÉ LE
+
+45,82 m²                           5                        31/12/2026
+
+Contenu du dossier
+
+LE LOGEMENT
+Plan d’ensemble coté                                                                       2
+Métré et menuiseries                                                                       3
+L’ÉLECTRICITÉ
+Schéma unifilaire                                                                           4
+Plan des gaines                                                                             5
+Élévations                                                                             6 à 16
+   Séjour-cuisine                                                                      6à9
+   Chambre                                                                         7, 10, 11
+   Bureau                                                                          8, 14, 15
+   Salle d’eau                                                                      11 à 13
+   Entrée                                                                         13, 15, 16
+
+
+
+                       PROJET                         ÉDITÉ LE         DOCUMENT
+                       Appartement exemple            31/12/2026       Page de garde
+         EchoPlan      CLIENT                         ÉCHELLE          FEUILLE
+                       Mme Durand                     Sans échelle     1 / 16
+                       12 rue des Lilas, 69003 Lyon
+Plan d’ensemble coté
+Murs, ouvertures et surfaces, avec l’appareillage et le plafond — cotes en mètres, cotes d’appareil en centimètres.                                                                       Nord non relevé
+Surface relevée : 45,82 m² · N° de mur : sa feuille d’élévation.
+
+
+
+
+                                                                     4,93 m                                                                    2,93 m
+                                       0,80               1,40              0,90              1,40                         0,93                     1,20          0,80
+
+                                                                             1                                                2
+                                                                PL
+                                               F1                                              F2     RJ45×2                                         F3
+                                                           LV                 FO
+                                                                             ×3 ×3
+
+                                                                                                                 ×2                       Chambre                 ×2
+                                                     210                                                                                   10,34 m²
+
+
+
+
+                                                                                                                                                                                        3,53 m
+                                                                           375                                        10
+                   4,13 m
+
+
+
+
+                                                                                                                           143                                              3
+                                   9    ×2    130
+
+
+                                                                                                                                                173
+          6,48 m
+
+
+
+
+                                                                                                                                                                  ×2
+
+
+
+
+                                                                                                                       0,83
+                                                                                              263                P1
+
+                                                                                                                                     RJ45
+                                                          Séj.-cuis.                                 1,40
+                                                          20,36 m²                    ×2
+                                                                                                                                                        15
+                                                                                                B1
+
+
+
+
+                                                                                                                                                                                 0,83
+                                                     12
+                                                                                 13          83        53                                       113
+                                                                                                                               SdE
+
+
+
+
+                                                                                                                                                                                        2,33 m
+                                       F5                                                     133                             6,83 m²
+
+
+
+
+                                                                                                                                                                                 0,60
+                                                                                 14
+                                                                                                                                                                       F4
+                   1,73 m
+
+
+
+
+                                                                  Bur.                                           P2
+                            1,00
+
+
+
+
+                                                                                                                                  0,73
+                                                                                      0,83
+
+
+
+
+                                                                                 P3                                                      143
+                                                                 4,38 m²                                63
+                                                                                                                 11        ×2
+
+
+
+
+                                                                                                                                                                                 0,90
+                                                     90                                       Entr.                                                                         4
+                                                            123
+                                                                                             3,91 m²                                           LL            60
+                                   8          RJ45                                                                                                                     55
+                                                      7                                                      6                                      5
+                                                                                               P4
+
+                                                                                 0,63         0,93          0,70
+
+                                                 2,53 m                                      2,26 m                                            2,93 m
+
+                                                                                              8,48 m
+
+
+
+
+  APPAREILLAGE                                        MURS
+         Prise 16 A                                              Mur porteur, maçonnerie
+      ×3 Prise triple                                            Cloison en plaque de plâtre
+      ×2 Prise double                                 PLAFOND
+      ×2 RJ45 double                                             Point lumineux DCL
+      ×2 Double interrupteur                                     Bouche de VMC
+         Interrupteur                                            Détecteur de fumée
+         RJ45, seule ou avec prises                              Lien de commande
+         Applique murale                              REPÈRES
+         Tableau électrique                          110         Cote d’appareil, en centimètres
+         Alim. plaque de cuisson (PL)                F1          Repère de menuiserie (carnet)
+ FO      Alim. four (FO)
+ LV      Alim. lave-vaisselle (LV)
+ LL      Alim. lave-linge (LL)
+
+
+
+
+                                                     PROJET                                                                       ÉDITÉ LE                                  DOCUMENT
+                                                     Appartement exemple                                                          31/12/2026                                Plan d’ensemble coté
+                   EchoPlan                          CLIENT                                                                       ÉCHELLE                                   FEUILLE
+                                                     Mme Durand                                                                   1:75                                      2 / 16
+                                                     12 rue des Lilas, 69003 Lyon                                                                         1m
+Métré par pièce
+Pièce                                  Cotes (m)           Sol (m²)   Périm. (m)       H. (m)        Murs (m²)   Points au plafond
+
+
+Séjour-cuisine                      4,93 × 4,13              20,36        18,12          2,50           35,98           2 points
+
+Chambre                             3,53 × 2,93              10,34        12,92          2,50           29,17             1 point
+
+Salle d’eau                         2,93 × 2,33               6,83        10,52          2,50           24,45             1 point
+
+Bureau                              2,53 × 1,73               4,38          8,52         2,50           18,41             1 point
+
+Entrée                              2,26 × 1,73               3,91          7,98         2,50           11,93             1 point
+
+Total                                                       45,82                                      119,94          6 points
+
+Surface habitable estimée : 45,82 m²
+Estimation tirée du relevé, pas un mesurage certifié.
+
+
+  Surfaces indicatives : ce métré ne tient pas lieu de mesurage Loi Carrez.
+
+
+Surface murale nette : tour intérieur × hauteur, portes et fenêtres déduites.
+
+
+
+Menuiseries
+Repère        Pièce                                         Type                                    L × H (m)          Allège (m)
+
+
+B1            Séjour-cuisine / Entrée                       Passage libre                         1,40 × 2,10                  —
+
+P1            Séjour-cuisine / Chambre                      Porte                                 0,83 × 2,04                  —
+
+F1            Séjour-cuisine                                Fenêtre                               1,40 × 1,20               0,95
+
+F2            Séjour-cuisine                                Porte-fenêtre                         1,40 × 2,15                  —
+
+F3            Chambre                                       Fenêtre                               1,20 × 1,20               0,95
+
+P2            Salle d’eau / Entrée                          Porte                                 0,73 × 2,04                  —
+
+F4            Salle d’eau                                   Fenêtre                               0,60 × 0,60               1,55
+
+P3            Bureau / Entrée                               Porte                                 0,83 × 2,04                  —
+
+F5            Bureau                                        Fenêtre                               1,00 × 1,20               0,95
+
+P4            Entrée                                        Porte d’entrée                        0,93 × 2,04                  —
+
+4 portes · 5 fenêtres · 1 passage libre. Cotes de tableau à confirmer sur place avant commande.
+
+
+
+
+                                       PROJET                                        ÉDITÉ LE              DOCUMENT
+                                       Appartement exemple                           31/12/2026            Métré et menuiseries
+             EchoPlan                  CLIENT                                        ÉCHELLE               FEUILLE
+                                       Mme Durand                                    Sans échelle          3 / 16
+                                       12 rue des Lilas, 69003 Lyon
+Schéma unifilaire                                                                             POUR LE CONSUEL — À COMPLÉTER
+Origine, protections, départs. Sections et calibres selon NF C 15-100.                        Régime du neutre : TT
+                                                                                              AGCP : ........ A, 500 mA sélectif
+                                                                                              Prise de terre : ........ ohms (100 au plus)
+                                                                                              Liaison équipotentielle principale : oui / non
+     AGCP              Disjoncteur de branchement — origine de l’installation
+     500 mA S
+
+
+
+
+       ID1             63 A · 30 mA · type A
+
+                                  3
+                      20 A            C1    Four — Séjour-cuisine                                                                      2,5 mm² · ICTA Ø20
+                                            Séjour-cuisine — Prise 20 A 2
+                                  3
+                      20 A            C2    Lave-vaisselle — Séjour-cuisine                                                            2,5 mm² · ICTA Ø20
+                                            Séjour-cuisine — Prise 20 A 1
+                                  3
+                      20 A            C3    Lave-linge — Salle d’eau                                                                   2,5 mm² · ICTA Ø20
+                                            Salle d’eau — Prise 20 A 1
+                                  3
+                      32 A            C9    Cuisson — Séjour-cuisine                                                                     6 mm² · ICTA Ø25
+                                            Séjour-cuisine — Sortie de câble 1
+
+
+
+       ID2             40 A · 30 mA · type AC
+
+                                  3
+                      20 A            C4    Prises cuisine 1                                                                           2,5 mm² · ICTA Ø20
+                                            Séjour-cuisine — Triple prise plan de travail 1, Triple prise plan de travail 2
+                                  3
+                      20 A            C6    Prises 2                                                                       2,5 mm² · ICTA Ø20
+                                            Chambre — RJ45 + prise 1 · Salle d’eau — Prise haute 1 · Bureau — RJ45 + prise double 1, Prise
+                                            plinthe 2, Prise plinthe 1 · Entrée — Prise plinthe 1
+                                  3
+                      16 A            C8    Éclairage 2                                                                       1,5 mm² · ICTA Ø16
+                                            Salle d’eau — Applique murale 1, Double interrupteur 1 · Bureau — Interrupteur 1 · Entrée —
+                                            Interrupteur 1 · Salle d’eau, plafond — Point lumineux DCL · Bureau, plafond — Point lumineux DCL ·
+                                            Entrée, plafond — Point lumineux DCL
+
+
+
+       ID3             40 A · 30 mA · type AC
+
+                                  3
+                      20 A            C5    Prises 1                                                                              2,5 mm² · ICTA Ø20
+                                            Séjour-cuisine — Prise plinthe 1, Double prise plinthe 1, Double prise plinthe 2, Prise plinthe 2, Prise
+                                            plinthe 3, Prise plinthe 4 · Chambre — Double prise 1, Double prise 2
+                                  3
+                      16 A            C7    Éclairage 1                                                                       1,5 mm² · ICTA Ø16
+                                            Séjour-cuisine — Double interrupteur 1 · Chambre — Interrupteur 1 · Séjour-cuisine, plafond — 2 ×
+                                            Point lumineux DCL · Chambre, plafond — Point lumineux DCL
+                                  3
+                       2A             C11   VMC                                                                                        1,5 mm² · ICTA Ø16
+                                            —
+
+
+
+     Coffret           de communication — courants faibles, hors protection
+
+
+                      com.            C10   Courants faibles                                                                                    ICTA Ø25
+                                            Séjour-cuisine — Double RJ45 1
+
+
+
+
+ La barre oblique et son chiffre donnent le nombre de conducteurs qui sortent du disjoncteur (phase, neutre, terre).
+
+
+
+
+                                            PROJET                                                ÉDITÉ LE                       DOCUMENT
+                                            Appartement exemple                                   31/12/2026                     Schéma unifilaire
+               EchoPlan                     CLIENT                                                ÉCHELLE                        FEUILLE
+                                            Mme Durand                                            Sans échelle                   4 / 16
+                                            12 rue des Lilas, 69003 Lyon
+Plan des gaines
+Passage en plafond, retombées le long des murs (triangle au pied du tracé). Diamètres calculés au tiers de                                                        Nord non relevé
+remplissage, sur les fils que porte la gaine (navettes et retours compris).
+
+
+
+
+       Tirage par circuit
+       Rep.   Circuit                                                                                                                       Section   Fils   Conduit
+
+        C1    Four — Séjour-cuisine                                                                                                         2,5 mm²   3      ICTA Ø20
+        C2    Lave-vaisselle — Séjour-cuisine                                                                                               2,5 mm²   3      ICTA Ø20
+        C3    Lave-linge — Salle d’eau                                                                                                      2,5 mm²   3      ICTA Ø20
+        C4    Prises cuisine 1                                                                                                              2,5 mm²   3      ICTA Ø20
+        C5    Prises 1                                                                                                                      2,5 mm²   3      ICTA Ø20
+        C6    Prises 2                                                                                                                      2,5 mm²   3      ICTA Ø20
+        C7    Éclairage 1                                                                                                                   1,5 mm²   4      ICTA Ø16
+        C8    Éclairage 2                                                                                                                   1,5 mm²   4      ICTA Ø16
+        C9    Cuisson — Séjour-cuisine                                                                                                      6 mm²     3      ICTA Ø25
+       C10    Courants faibles                                                                                                              VDI       —      ICTA Ø25
+       C11    VMC                                                                                                                           1,5 mm²   3      ICTA Ø16
+
+
+
+
+                                C5               C2        C9      C4 1        C1                                 2
+                                                            PL                                        C10
+                                                           LV           FO
+                                                                       ×3 ×3              RJ45×2            C5
+                                                                                               ×2                        Chambre
+                                                                                                                          10,34 m²                    C5
+                                                                                                                                                ×2
+
+
+
+                                                                                                            10
+                                                                                                                                                      3
+                            9        ×2
+                                                                                                             C7
+                            C5
+
+                                                                                                                                                      C5
+                                                                                                                                                ×2
+
+                                      Séjour-cuisine                                                                   RJ45
+                                           20,36 m²                                                                        C6
+                                                                                ×2                                    C8
+                                                                                                                                      15
+                                 C5            12                      C5       C7
+                                          C6
+                                                                               13                           C6
+
+                                                                          14                                                                SdE
+                                      Bur.                                                                                                 6,83 m²
+                                     4,38 m²
+                                                                                      Entr.           11      ×2
+                                                                                                             C8
+                                                                  C8
+                                                                                                                                                      4
+                                                                                     3,91 m²                                 LL
+                            8 C6          RJ45               C6                                                                   C3
+                                                     7                                            6                               5
+
+
+
+
+  GAINES                                                                                       MURS
+      Gaine du circuit C1                                Gaine du circuit C7                      Mur porteur, maçonnerie
+      Gaine du circuit C2                                Gaine du circuit C8                      Cloison en plaque de plâtre
+      Gaine du circuit C3                                Gaine du circuit C9
+      Gaine du circuit C4                                Gaine du circuit C11
+      Gaine du circuit C5                                Retombée le long du mur
+      Gaine du circuit C6
+
+
+
+
+                                                    PROJET                                                            ÉDITÉ LE                        DOCUMENT
+                                                    Appartement exemple                                               31/12/2026                      Plan des gaines
+              EchoPlan                              CLIENT                                                            ÉCHELLE                         FEUILLE
+                                                    Mme Durand                                                        1:75                            5 / 16
+                                                    12 rue des Lilas, 69003 Lyon                                                       1m
+Élévation — Mur 1 · côté Séjour-cuisine
+Mur de 4,93 m sous 2,50 m · 7 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                     4,93 m
+
+
+                              80              Fenêtre                        90                        Porte-fenêtre                43
+
+
+
+
+                         Réfrigér…
+                         h 185 cm
+
+
+
+
+                                                                                                                                                H 2,50 m
+           110                                                                                ×6
+
+                                              140 × 120
+                                                               Plaque de      Four
+                                                                cuisson     encastré                                              h 80 cm
+                                           Meuble bas 120
+                                              h 90 cm           h 90 cm     h 90 cm
+                                     95
+
+            25                                        20 A                 20 A
+                                                                                                           140 × 215
+
+
+
+                         44          106                  55          63              11                      181
+                                                                                 12                                                       21
+
+
+
+
+Élévation — Mur 9 · côté Séjour-cuisine
+Mur de 4,13 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+                                                                     4,13 m
+
+
+
+
+                                                                                                                    Réfrigérat…
+                                                                                                                     h 185 cm
+                                                                                                                                     H 2,50 m
+
+
+
+
+                                                     Chaise                                Chaise                      Meuble
+                                                     h 90 cm     Table à manger            h 90 cm                     bas 120
+                                                                    h 75 cm                                            h 90 cm
+
+                    25
+
+
+
+
+                                               203                                                   210
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                     ×3         Appareils sous une même plaque, et leurs postes
+             Prise 20 A                                                                Prise double
+             Sortie de câble
+
+
+
+
+                                      PROJET                                                         ÉDITÉ LE                      DOCUMENT
+                                      Appartement exemple                                            31/12/2026                    Murs 1 et 9 · Séjour-cuisine
+            EchoPlan                  CLIENT                                                         ÉCHELLE                       FEUILLE
+                                      Mme Durand                                                     1:40                          6 / 16
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 10 · côté Séjour-cuisine
+Au dos : Chambre. Mur de 3,60 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+
+
+                                                                        3,60 m
+
+
+                                                              250                                                27
+                                                                                                     Porte
+
+
+
+
+                                                                                                                          H 2,50 m
+                                                         Canapé 2 places · h 80 cm
+
+
+
+                           25                    ×2 RJ
+                                                                                                    83 × 204
+
+
+
+                                         16                                    314
+                                    30
+
+
+
+
+Élévation — Mur 10 · côté Chambre
+Au dos : Séjour-cuisine. Mur de 3,53 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 2
+appareils de l’autre face.
+                                                                        3,53 m
+
+
+                                    20                                               250
+                                               Porte
+
+                                                                                           Armoire 2 portes
+                                                                                              h 201 cm
+                                                                                                                        H 2,50 m
+
+
+
+
+                           110
+
+
+
+
+                                              83 × 204
+
+
+
+                                                123                                     230
+
+
+
+
+         SUR CES DEUX FACES
+              Prise RJ45                                                             Appareil de l’autre face (ne pas percer dos à dos)
+        ×3    Appareils sous une même plaque, et leurs postes                        Interrupteur
+
+
+
+
+                                         PROJET                                                 ÉDITÉ LE                             DOCUMENT
+                                                                                                                                     Mur 10 · Séjour-cuisine /
+                                         Appartement exemple                                    31/12/2026                           Chambre
+             EchoPlan                    CLIENT                                                 ÉCHELLE                              FEUILLE
+                                         Mme Durand                                             1:40                                 7 / 16
+                                         12 rue des Lilas, 69003 Lyon
+Élévation — Mur 12 · côté Séjour-cuisine
+Au dos : Bureau. Mur de 2,60 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+
+
+                                                                        2,60 m
+
+
+
+
+                                                                                                           H 2,50 m
+                                    25
+
+
+
+
+                                                                   210                        50
+
+
+
+
+Élévation — Mur 12 · côté Bureau
+Au dos : Séjour-cuisine. Mur de 2,53 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1
+appareil de l’autre face.
+
+                                                                        2,53 m
+
+
+
+
+                                                                             Bibliothèque
+                                                                                haute
+                                                                              h 202 cm
+                                                                                                         H 2,50 m
+
+
+
+
+                                                              Fauteuil de
+                                                                bureau
+                                                               h 110 cm
+                                                  Bureau
+                                                  h 75 cm
+
+                                    25
+
+
+
+
+                                                       100                       153
+
+
+
+
+         SUR CES DEUX FACES
+              Prise 16 A                                                         Appareil de l’autre face (ne pas percer dos à dos)
+
+
+
+
+                                         PROJET                                             ÉDITÉ LE                     DOCUMENT
+                                                                                                                         Mur 12 · Séjour-cuisine /
+                                         Appartement exemple                                31/12/2026                   Bureau
+             EchoPlan                    CLIENT                                             ÉCHELLE                      FEUILLE
+                                         Mme Durand                                         1:40                         8 / 16
+                                         12 rue des Lilas, 69003 Lyon
+Élévation — Mur 13 · côté Séjour-cuisine
+Au dos : Entrée. Mur de 2,33 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                     2,33 m
+
+
+                            33                                                                        60
+
+
+
+
+                                                             Passage
+
+
+
+
+                                                                                                                      H 2,50 m
+              110
+
+
+
+
+              25
+
+
+                                                            140 × 210
+
+
+
+                                                             198                                           35
+
+
+
+
+         SUR CETTE FACE
+             Prise 16 A
+             Double interrupteur
+
+
+
+
+                                      PROJET                                          ÉDITÉ LE                  DOCUMENT
+                                      Appartement exemple                             31/12/2026                Mur 13 · Séjour-cuisine
+            EchoPlan                  CLIENT                                          ÉCHELLE                   FEUILLE
+                                      Mme Durand                                      1:20                      9 / 16
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 2 · côté Chambre
+Mur de 2,93 m sous 2,50 m · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                     2,93 m
+
+
+                                                93                    Fenêtre             80
+
+
+
+                                        Armoire 2
+                                         portes
+                                        h 201 cm
+
+
+
+
+                                                                                                      H 2,50 m
+                                                                      120 × 120
+
+
+                                                            95
+
+
+
+
+                                                                       293
+
+                                                         Aucun appareil sur ce mur.
+
+
+
+Élévation — Mur 3 · côté Chambre
+Mur de 3,53 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                     3,53 m
+                                                                                                                 H 2,50 m
+
+
+
+
+                                                            Lit double 140 · h 95 cm
+                            70
+
+                                               Table…                                  Table…
+                                               h 55 cm                                 h 55 cm
+
+
+
+
+                                        82                              196                      75
+
+
+
+
+         SUR CES DEUX FACES
+             Prise double
+
+
+
+
+                                      PROJET                                           ÉDITÉ LE                             DOCUMENT
+                                      Appartement exemple                              31/12/2026                           Murs 2 et 3 · Chambre
+            EchoPlan                  CLIENT                                           ÉCHELLE                              FEUILLE
+                                      Mme Durand                                       1:40                                 10 / 16
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 15 · côté Chambre
+Au dos : Salle d’eau. Mur de 2,93 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 2 appareils
+de l’autre face.
+
+
+                                                                         2,93 m
+
+
+
+
+                                                                                                            H 2,50 m
+                                   25                                                    RJ
+
+
+
+
+                                                                   200                          93
+
+
+
+
+Élévation — Mur 15 · côté Salle d’eau
+Au dos : Chambre. Mur de 2,93 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+                                                                         2,93 m
+
+
+
+
+                                  190                                                      Douche
+                                                                                          h 200 cm
+                                                                                                            H 2,50 m
+
+
+
+
+                                  110
+
+
+                                                            Meuble vasque
+                                                              h 85 cm
+
+
+
+
+                                              38           70                      185
+
+
+
+
+         SUR CES DEUX FACES
+              RJ45 + prise                                                        Prise 16 A
+              Appareil de l’autre face (ne pas percer dos à dos)                  Applique murale
+
+
+
+
+                                          PROJET                                               ÉDITÉ LE                DOCUMENT
+                                          Appartement exemple                                  31/12/2026              Mur 15 · Chambre / Salle d’eau
+             EchoPlan                     CLIENT                                               ÉCHELLE                 FEUILLE
+                                          Mme Durand                                           1:40                    11 / 16
+                                          12 rue des Lilas, 69003 Lyon
+Élévation — Mur 4 · côté Salle d’eau
+Mur de 2,33 m sous 2,50 m · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                     2,33 m
+
+
+                                                     83              Fenêtre            90
+
+
+
+                                                    Douche
+                                                   h 200 cm
+
+
+
+
+                                                                                                     H 2,50 m
+                                                                     60 × 60
+
+
+
+
+                                                                 155
+                                                                                      WC · h 80 cm
+
+
+
+
+                                                                       233
+
+                                                          Aucun appareil sur ce mur.
+
+
+
+Élévation — Mur 5 · côté Salle d’eau
+Mur de 2,93 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                     2,93 m
+                                                                                                                H 2,50 m
+
+
+
+
+                               110                                              20 A
+
+
+
+                                                                         Lave-linge
+                                                                          h 85 cm
+
+
+
+
+                                                        170                                123
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 20 A
+
+
+
+
+                                      PROJET                                                 ÉDITÉ LE                      DOCUMENT
+                                      Appartement exemple                                    31/12/2026                    Murs 4 et 5 · Salle d’eau
+            EchoPlan                  CLIENT                                                 ÉCHELLE                       FEUILLE
+                                      Mme Durand                                             1:40                          12 / 16
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 11 · côté Salle d’eau
+Au dos : Entrée. Mur de 1,80 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+
+
+                                                                          1,80 m
+
+
+                                                                   67                          40
+                                                                                 Porte
+
+
+
+
+                                                                                                          H 2,50 m
+                                               110
+
+
+
+
+                                                                              73 × 204
+
+
+
+                                                              45                   135
+
+
+
+
+Élévation — Mur 11 · côté Entrée
+Au dos : Salle d’eau. Mur de 1,73 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil
+de l’autre face.
+
+                                                                          1,73 m
+
+
+                                                           33                             67
+                                                                         Porte
+                                                                                                        H 2,50 m
+
+
+
+
+                                                 25
+                                                                        73 × 204
+
+
+
+                                                                                 158
+                                                         15
+
+
+
+
+         SUR CES DEUX FACES
+              Double interrupteur                                                        Prise 16 A
+              Appareil de l’autre face (ne pas percer dos à dos)
+
+
+
+
+                                          PROJET                                                      ÉDITÉ LE       DOCUMENT
+                                          Appartement exemple                                         31/12/2026     Mur 11 · Salle d’eau / Entrée
+             EchoPlan                     CLIENT                                                      ÉCHELLE        FEUILLE
+                                          Mme Durand                                                  1:40           13 / 16
+                                          12 rue des Lilas, 69003 Lyon
+Élévation — Mur 7 · côté Bureau
+Mur de 2,53 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                        2,53 m
+
+
+
+
+                                                                                                                  H 2,50 m
+                                   100                                                                 RJ
+
+
+
+                                                                                                  Bureau
+                                                                                                  h 75 cm
+                                                                               Fauteuil de
+                                    25                                           bureau
+                                                                                h 110 cm
+
+
+                                                                         175                          45
+                                                33
+
+
+
+
+Élévation — Mur 8 · côté Bureau
+Mur de 1,73 m sous 2,50 m · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                        1,73 m
+
+
+                                                          40             Fenêtre             33
+                                                                                                       H 2,50 m
+
+
+
+
+                                                                        100 × 120
+
+                                                                         Bureau
+                                                                 95      h 75 cm
+                                                                        Fauteuil de
+                                                                          bureau
+                                                                         h 110 cm
+
+
+                                                                          173
+
+                                                           Aucun appareil sur ce mur.
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                               RJ45 + prise double
+
+
+
+
+                                         PROJET                                                     ÉDITÉ LE                 DOCUMENT
+                                         Appartement exemple                                        31/12/2026               Murs 7 et 8 · Bureau
+            EchoPlan                     CLIENT                                                     ÉCHELLE                  FEUILLE
+                                         Mme Durand                                                 1:40                     14 / 16
+                                         12 rue des Lilas, 69003 Lyon
+Élévation — Mur 14 · côté Bureau
+Au dos : Entrée. Mur de 1,73 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+
+
+                                                                     1,73 m
+
+
+                                                       43                            47
+                                                                      Porte
+
+
+
+
+                                                                                                 H 2,50 m
+                                            110
+
+
+
+
+                                                                     83 × 204
+
+
+
+                                                                     148
+                                                                                          25
+
+
+
+
+Élévation — Mur 14 · côté Entrée
+Au dos : Bureau. Mur de 1,73 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+
+                                                                     1,73 m
+
+
+                                                          47                         43
+                                                                       Porte
+                                                                                                 H 2,50 m
+
+
+
+
+                                            110
+
+
+
+
+                                                                     83 × 204
+
+
+
+                                                                           148
+                                                     25
+
+
+
+
+         SUR CES DEUX FACES
+              Interrupteur                                                       Appareil de l’autre face (ne pas percer dos à dos)
+
+
+
+
+                                      PROJET                                                   ÉDITÉ LE                  DOCUMENT
+                                      Appartement exemple                                      31/12/2026                Mur 14 · Bureau / Entrée
+             EchoPlan                 CLIENT                                                   ÉCHELLE                   FEUILLE
+                                      Mme Durand                                               1:40                      15 / 16
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 6 · côté Entrée
+Mur de 2,26 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                         2,26 m
+
+
+                                        70                                                         63
+
+
+
+
+                                                                           Porte
+
+
+
+
+               135
+
+
+
+
+                                                                                                                  H 2,50 m
+
+
+
+
+                                  Plante verte
+                                                                          93 × 204
+                                   h 140 cm
+
+
+                                                                  195                                   31
+
+
+
+
+         SUR CETTE FACE
+             Tableau électrique
+
+
+
+
+                                          PROJET                                      ÉDITÉ LE               DOCUMENT
+                                          Appartement exemple                         31/12/2026             Mur 6 · Entrée
+            EchoPlan                      CLIENT                                      ÉCHELLE                FEUILLE
+                                          Mme Durand                                  1:20                   16 / 16
+                                          12 rue des Lilas, 69003 Lyon
+

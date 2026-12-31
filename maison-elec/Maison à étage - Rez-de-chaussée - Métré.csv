@@ -1,0 +1,100 @@
+﻿Métré;Maison à étage
+
+MÉTRÉ PAR PIÈCE
+Pièce;Surface (m²);Surface habitable (m²);Périmètre (m);Hauteur (m);Murs;Surface murale nette (m²)
+Salon;21,01;21,01;18,4;2,5;6;42,74
+Chambre;10,8;10,8;13,2;2,5;4;29,86
+Salle d’eau;7,19;7,19;10,79;2,5;5;25,28
+Pièce 4;4,68;4,68;8,8;2,5;4;19,1
+Entrée;4,32;4,32;8,4;2,5;4;15,76
+TOTAL;48;48;;;;132,74
+
+APPAREILLAGE PAR PIÈCE
+Pièce;Usage;Désignation;Quantité
+Salon;Séjour;Prise 16 A;11
+Salon;Séjour;RJ45 double;1
+Salon;Séjour;Interrupteur;1
+Salon;Séjour;Tableau électrique;1
+Salon;Séjour;Prise double;5
+Salon;Séjour;Point lumineux DCL;1
+Chambre;Chambre;Prise 16 A;6
+Chambre;Chambre;Prise RJ45;1
+Chambre;Chambre;Interrupteur;1
+Chambre;Chambre;Prise double;3
+Chambre;Chambre;Point lumineux DCL;1
+Salle d’eau;Salle d’eau;Prise 16 A;3
+Salle d’eau;Salle d’eau;Interrupteur;1
+Salle d’eau;Salle d’eau;Prise double;2
+Salle d’eau;Salle d’eau;Point lumineux DCL;1
+Pièce 4;Autre pièce;Prise 16 A;4
+Pièce 4;Autre pièce;Interrupteur;1
+Pièce 4;Autre pièce;Prise double;1
+Pièce 4;Autre pièce;Point lumineux DCL;1
+Entrée;Circulation;Prise 16 A;3
+Entrée;Circulation;Interrupteur;1
+Entrée;Circulation;Tableau électrique;1
+Entrée;Circulation;Prise double;1
+Entrée;Circulation;Point lumineux DCL;1
+Entrée;Circulation;Détecteur de fumée;1
+
+CIRCUITS — TOUTE LA MAISON
+Circuit;Nature;Points;Section (mm²);Disjoncteur (A);Câble (m);Pièces
+C1 · Prises 1;Prises 16 A;12;2,5;20;83;Salon, Chambre, Salle d’eau, Pièce 4, Entrée
+C2 · Prises 2;Prises 16 A;12;2,5;20;52;Salon, Chambre, Salle d’eau, Entrée
+C3 · Prises 3;Prises 16 A;11;2,5;20;48;Pièce 4, Salon, Entrée, Chambre, Salle d’eau
+C4 · Prises 4;Prises 16 A;12;2,5;20;40;Salle d’eau, Pièce 4, Salon
+C5 · Prises 5;Prises 16 A;12;2,5;20;56;Chambre, Pièce 4, Chambre 2, Salle d’eau 2
+C6 · Prises 6;Prises 16 A;8;2,5;20;37;Chambre 2, Salle d’eau 2
+C7 · Éclairage 1;Éclairage;2;1,5;16;21;Salon, Chambre
+C8 · Éclairage 2;Éclairage;3;1,5;16;28;Salle d’eau, Pièce 4, Entrée
+C9 · Courants faibles;Courants faibles;3;;;14;Salon, Chambre
+TOTAL;;;;;379;
+
+INTERRUPTEURS DIFFÉRENTIELS — TOUTE LA MAISON
+Appareil;Type;Calibre (A);Circuits protégés
+ID1 · Différentiel type A 1;A;40;à répartir
+ID2 · Différentiel type AC 1;AC;40;C1 Prises 1, C3 Prises 3, C5 Prises 5, C7 Éclairage 1
+ID3 · Différentiel type AC 2;AC;40;C2 Prises 2, C4 Prises 4, C6 Prises 6, C8 Éclairage 2
+
+TABLEAU — TOUTE LA MAISON
+Désignation;Quantité
+Disjoncteur 16 A;2
+Disjoncteur 20 A;6
+Interrupteur différentiel 40 A 30 mA type A;1
+Interrupteur différentiel 40 A 30 mA type AC;2
+Coffret de répartition 3 rangées (39 modules);1
+Peigne d’alimentation (un par rangée);3
+Coffret de communication;1
+Câble — 379 m au total, mesurés sur le plan (hors chutes);
+
+BORDEREAU — TOUTE LA MAISON
+Rayon;Article;Précision;Quantité;Unité;D’où sort la quantité
+Conduits et conducteurs;Conduit ICTA Ø16 mm;Gaine annelée souple avec tire-fil, NF EN 61386;1;cour. 100 m;43 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 59 m de chute
+Conduits et conducteurs;Conduit ICTA Ø20 mm;Gaine annelée souple avec tire-fil, NF EN 61386;3;cour. 100 m;287 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 18 m de chute
+Conduits et conducteurs;Conduit ICTA Ø25 mm;Gaine annelée souple avec tire-fil, NF EN 61386;1;cour. 100 m;12 m relevés sur le plan · jusqu'à 1 conducteur par gaine · 88 m de chute
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Phase — rouge;Rigide cuivre 450/750 V;1;cour. 100 m;27 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;1;cour. 100 m;22 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;1;cour. 100 m;22 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Retour de lampe — violet;Rigide cuivre 450/750 V;1;cour. 100 m;49 m de parcours — départs des commandes et des points lumineux
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Phase — rouge;Rigide cuivre 450/750 V;4;cour. 100 m;316 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;4;cour. 100 m;316 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;4;cour. 100 m;316 m de parcours
+Conduits et conducteurs;Câble F/UTP catégorie 6;4 paires, pour les prises RJ45;1;cour. 100 m;14 m au prorata des prises
+Encastrement et finition;Boîte d’encastrement Ø 67 mm;Profondeur 40 mm, à sceller ou pour cloison sèche;75;u;une boîte par poste
+Encastrement et finition;Plaque de finition 1 poste;;39;u;
+Encastrement et finition;Plaque de finition 2 postes;Entraxe 71 mm, horizontale ou verticale;13;u;
+Encastrement et finition;Plaque de finition 3 postes;Entraxe 71 mm, horizontale ou verticale;2;u;
+Encastrement et finition;Plaque de finition 4 postes;Entraxe 71 mm, horizontale ou verticale;1;u;
+Appareillage;Prise 16 A;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;67;u;
+Appareillage;Prise RJ45;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;3;u;
+Appareillage;Interrupteur;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;5;u;
+Plafond;Détecteur de fumée;Obligatoire, au moins un par logement, dans la circulation qui dessert les chambres. Jamais en cuisine ni en salle d’eau.;1;u;
+Plafond;Boîte de centre DCL;Avec fiche et douille, crochet pour luminaire suspendu;5;u;une par point de centre
+
+CONFORMITÉ NF C 15-100
+Gravité;Constat;Règle
+À CORRIGER;Logement : 3 prises RJ45 sur 4;Deux RJ45 dans un T1, trois dans un T2, quatre à partir du T3 : deux au séjour, une dans chaque autre pièce principale. Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.
+À CORRIGER;2 tableaux placés;Un logement n’a qu’un tableau de répartition. Un second coffret est un tableau divisionnaire : il se raccorde en aval, pas en tête.
+À vérifier;Salon : 21 socles, soit 2 circuits;Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur 20 A porte 12 socles au maximum. Au-delà, il en faut un second — la liste du matériel le prévoit.
+À vérifier;Salle d’eau : vérifier les volumes;Aucun socle dans les volumes 0, 1 et 2 (baignoire, douche). Ces volumes se mesurent depuis l’appareil sanitaire, que l’app ne connaît pas : la vérification reste manuelle.
+À vérifier;Salle d’eau : liaison équipotentielle;Liaison équipotentielle supplémentaire reliant les canalisations métalliques et les masses, et protection 30 mA sur tous les circuits de la pièce.

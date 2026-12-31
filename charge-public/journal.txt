@@ -1,0 +1,12 @@
+Séjour-cuisine : Deux suspensions et dix spots 12 | Chambre : Lampes de chevet et quatre angles 6 | Salle d’eau : Miroir encadré, douche et plafonnier 5 | Bureau : Deux paires de spots et une applique 5 | Entrée : Une paire de spots et une applique 3
+== charge-public chargement 1660 ms
+== charge-public Plan DXF 0 3100 ms
+== charge-public Tableau des surfaces 0 2297 ms
+== charge-public Modèle 3D 0 2281 ms
+== charge-public Image du plan 0 3417 ms
+== charge-public Image de la 3D 8674 ms
+== charge-public PDF 13630 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-public/Appartement charge - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-public/Appartement chargé - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-public/Appartement chargé - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-public/Appartement chargé - Plan.pdf

@@ -1,0 +1,10 @@
+== exemple-public Plan DXF 0 3074 ms
+== exemple-public Tableau des surfaces 0 2318 ms
+== exemple-public Modèle 3D 0 2306 ms
+== exemple-public Image du plan 0 3558 ms
+== exemple-public Image de la 3D 8667 ms
+== exemple-public PDF 13657 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-public/Appartement exemple - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-public/Appartement exemple - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-public/Appartement exemple - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/exemple-public/Appartement exemple - Plan.pdf

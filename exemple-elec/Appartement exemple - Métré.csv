@@ -1,0 +1,110 @@
+﻿Métré;Appartement exemple
+
+MÉTRÉ PAR PIÈCE
+Pièce;Surface (m²);Surface habitable (m²);Périmètre (m);Hauteur (m);Murs;Surface murale nette (m²)
+Séjour-cuisine;20,36;20,36;18,12;2,5;6;35,98
+Chambre;10,34;10,34;12,92;2,5;4;29,17
+Salle d’eau;6,83;6,83;10,52;2,5;5;24,45
+Bureau;4,38;4,38;8,52;2,5;4;18,41
+Entrée;3,91;3,91;7,98;2,5;4;11,93
+TOTAL;45,82;45,82;;;;119,94
+
+APPAREILLAGE PAR PIÈCE
+Pièce;Usage;Désignation;Quantité
+Séjour-cuisine;Séjour;Prise 16 A;4
+Séjour-cuisine;Séjour;Sortie de câble;1
+Séjour-cuisine;Séjour;Prise 20 A;2
+Séjour-cuisine;Séjour;Prise triple;2
+Séjour-cuisine;Séjour;Prise double;2
+Séjour-cuisine;Séjour;RJ45 double;1
+Séjour-cuisine;Séjour;Double interrupteur;1
+Séjour-cuisine;Séjour;Point lumineux DCL;2
+Chambre;Chambre;Prise double;2
+Chambre;Chambre;Interrupteur;1
+Chambre;Chambre;RJ45 + prise;1
+Chambre;Chambre;Point lumineux DCL;1
+Salle d’eau;Salle d’eau;Prise 20 A;1
+Salle d’eau;Salle d’eau;Prise 16 A;1
+Salle d’eau;Salle d’eau;Applique murale;1
+Salle d’eau;Salle d’eau;Double interrupteur;1
+Salle d’eau;Salle d’eau;Point lumineux DCL;1
+Salle d’eau;Salle d’eau;Bouche de VMC;1
+Bureau;Bureau;RJ45 + prise double;1
+Bureau;Bureau;Prise 16 A;2
+Bureau;Bureau;Interrupteur;1
+Bureau;Bureau;Point lumineux DCL;1
+Entrée;Circulation;Tableau électrique;1
+Entrée;Circulation;Interrupteur;1
+Entrée;Circulation;Prise 16 A;1
+Entrée;Circulation;Point lumineux DCL;1
+Entrée;Circulation;Détecteur de fumée;1
+
+CIRCUITS
+Circuit;Nature;Points;Section (mm²);Disjoncteur (A);Câble (m);Pièces
+C1 · Four — Séjour-cuisine;Spécialisé;1;2,5;20;10;Séjour-cuisine
+C2 · Lave-vaisselle — Séjour-cuisine;Spécialisé;1;2,5;20;11;Séjour-cuisine
+C3 · Lave-linge — Salle d’eau;Spécialisé;1;2,5;20;7;Salle d’eau
+C4 · Prises cuisine 1;Prises 16 A;6;2,5;20;10;Séjour-cuisine
+C5 · Prises 1;Prises 16 A;12;2,5;20;65;Séjour-cuisine, Chambre
+C6 · Prises 2;Prises 16 A;7;2,5;20;39;Chambre, Salle d’eau, Bureau, Entrée
+C7 · Éclairage 1;Éclairage;3;1,5;16;32;Séjour-cuisine, Chambre
+C8 · Éclairage 2;Éclairage;4;1,5;16;31;Salle d’eau, Bureau, Entrée
+C9 · Cuisson — Séjour-cuisine;Cuisson;1;6;32;11;Séjour-cuisine
+C10 · Courants faibles;Courants faibles;4;;;24;Séjour-cuisine, Chambre, Bureau
+C11 · VMC;Sortie de câble;1;1,5;2;;Salle d’eau
+TOTAL;;;;;240;
+
+INTERRUPTEURS DIFFÉRENTIELS
+Appareil;Type;Calibre (A);Circuits protégés
+ID1 · Différentiel type A 1;A;63;C1 Four — Séjour-cuisine, C2 Lave-vaisselle — Séjour-cuisine, C3 Lave-linge — Salle d’eau, C9 Cuisson — Séjour-cuisine
+ID2 · Différentiel type AC 1;AC;40;C4 Prises cuisine 1, C6 Prises 2, C8 Éclairage 2
+ID3 · Différentiel type AC 2;AC;40;C5 Prises 1, C7 Éclairage 1, C11 VMC
+
+TABLEAU
+Désignation;Quantité
+Disjoncteur 2 A;1
+Disjoncteur 16 A;2
+Disjoncteur 20 A;6
+Disjoncteur 32 A;1
+Interrupteur différentiel 63 A 30 mA type A;1
+Interrupteur différentiel 40 A 30 mA type AC;2
+Coffret de répartition 3 rangées (39 modules);1
+Peigne d’alimentation (un par rangée);3
+Coffret de communication;1
+Câble — 240 m au total, mesurés sur le plan (hors chutes);
+
+BORDEREAU
+Rayon;Article;Précision;Quantité;Unité;D’où sort la quantité
+Conduits et conducteurs;Conduit ICTA Ø16 mm;Gaine annelée souple avec tire-fil, NF EN 61386;1;cour. 100 m;56 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 45 m de chute
+Conduits et conducteurs;Conduit ICTA Ø20 mm;Gaine annelée souple avec tire-fil, NF EN 61386;2;cour. 100 m;130 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 72 m de chute
+Conduits et conducteurs;Conduit ICTA Ø25 mm;Gaine annelée souple avec tire-fil, NF EN 61386;1;cour. 100 m;32 m relevés sur le plan · jusqu'à 3 conducteurs par gaine · 69 m de chute
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Phase — rouge;Rigide cuivre 450/750 V;1;cour. 100 m;26 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;1;cour. 100 m;39 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;1;cour. 100 m;39 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 1,5 mm² — Retour de lampe — violet;Rigide cuivre 450/750 V;1;cour. 100 m;73 m de parcours — départs des commandes et des points lumineux
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Phase — rouge;Rigide cuivre 450/750 V;2;cour. 100 m;142 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;2;cour. 100 m;142 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 2,5 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;2;cour. 100 m;142 m de parcours
+Conduits et conducteurs;Conducteur H07V-U 6 mm² — Phase — rouge;Rigide cuivre 450/750 V;2;cour. 10 m;11 m de parcours · départ de 10,1 m, plus long que la couronne de 10 m : compté en couronnes entières, à rabouter en boîte ou à prendre à la coupe
+Conduits et conducteurs;Conducteur H07V-U 6 mm² — Neutre — bleu clair;Rigide cuivre 450/750 V;2;cour. 10 m;11 m de parcours · départ de 10,1 m, plus long que la couronne de 10 m : compté en couronnes entières, à rabouter en boîte ou à prendre à la coupe
+Conduits et conducteurs;Conducteur H07V-U 6 mm² — Terre — vert/jaune;Rigide cuivre 450/750 V;2;cour. 10 m;11 m de parcours · départ de 10,1 m, plus long que la couronne de 10 m : compté en couronnes entières, à rabouter en boîte ou à prendre à la coupe
+Conduits et conducteurs;Câble F/UTP catégorie 6;4 paires, pour les prises RJ45;1;cour. 100 m;24 m au prorata des prises
+Encastrement et finition;Boîte d’encastrement Ø 67 mm;Profondeur 40 mm, à sceller ou pour cloison sèche;40;u;une boîte par poste
+Encastrement et finition;Plaque de finition 1 poste;;15;u;
+Encastrement et finition;Plaque de finition 2 postes;Entraxe 71 mm, horizontale ou verticale;8;u;
+Encastrement et finition;Plaque de finition 3 postes;Entraxe 71 mm, horizontale ou verticale;3;u;
+Appareillage;Prise 16 A;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;25;u;
+Appareillage;Sortie de câble;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;1;u;
+Appareillage;Prise 20 A;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;3;u;
+Appareillage;Prise RJ45;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;4;u;
+Appareillage;Interrupteur;Mécanisme à encastrer, entraxe 60 mm, griffes ou vis;7;u;
+Plafond;Bouche de VMC;Extraction en pièce humide, amenée d’air en pièce sèche.;1;u;
+Plafond;Détecteur de fumée;Obligatoire, au moins un par logement, dans la circulation qui dessert les chambres. Jamais en cuisine ni en salle d’eau.;1;u;
+Plafond;Boîte de centre DCL;Avec fiche et douille, crochet pour luminaire suspendu;6;u;une par point de centre
+Plafond;Boîte DCL pour applique;Avec socle DCL, fiche et couvercle;1;u;une par applique
+
+CONFORMITÉ NF C 15-100
+Gravité;Constat;Règle
+À vérifier;Séjour-cuisine : 14 socles, soit 2 circuits;Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur 20 A porte 12 socles au maximum. Au-delà, il en faut un second — la liste du matériel le prévoit.
+À vérifier;Parafoudre : non évalué, à vérifier;Obligatoire notamment en zone d’exposition à la foudre (AQ2) ou sur une alimentation aérienne : à vérifier selon la commune et le branchement. Il se pose en tête de tableau, au plus près de l’AGCP.
+À vérifier;Salle d’eau : liaison équipotentielle;Liaison équipotentielle supplémentaire reliant les canalisations métalliques et les masses, et protection 30 mA sur tous les circuits de la pièce.

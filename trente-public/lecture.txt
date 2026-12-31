@@ -1,0 +1,19 @@
+== Residence de trente pieces - Plan.dxf 89207
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [18.48, 15.48]
+    ECHOPLAN-COTES LINE 355
+    ECHOPLAN-COTES TEXT 71
+    ECHOPLAN-FENETRES LINE 6
+    ECHOPLAN-MEUBLES POLYLINE 30
+    ECHOPLAN-MURS POLYLINE 1
+    ECHOPLAN-PIECES TEXT 60
+    ECHOPLAN-PORTES LINE 48
+    ECHOPLAN-PORTES POLYLINE 24
+    ouvertes sur MURS : 0
+== Résidence de trente pièces - Modèle 3D.obj 11194 sommets 2803 faces ; de [-0.24, 0.0, -0.24] à [18.25, 2.5, 15.25]
+    {'Sols — Chambre': 3, 'Sols — Chambre 2': 4, 'Sols — Chambre 3': 4, 'Sols — Chambre 4': 3, 'Sols — Chambre 6': 3, 'Sols — Chambre 7': 3, 'Sols — Chambre 8': 3, 'Sols — Chambre 9': 3, 'Sols — Chambre 10': 3, 'Sols — Chambre 11': 3, 'Sols — Chambre 12': 3, 'Sols — Chambre 13': 3, 'Sols — Chambre 15': 4, 'Sols — Chambre 16': 3, 'Sols — Chambre 17': 3, 'Sols — Chambre 18': 4, 'Sols — Chambre 20': 4, 'Sols — Chambre 22': 3, 'Sols — Chambre 23': 3, 'Sols — Chambre 24': 4, 'Sols — Chambre 25': 4, 'Sols — Chambre 26': 3, 'Sols — Chambre 27': 3, 'Murs': 1660, 'Menuiseries': 33, 'Sols — Chambre 28': 2, 'Meubles': 1020, 'Sols — Chambre 30': 2, 'Sols — Chambre 29': 2, 'Sols — Chambre 19': 2, 'Sols — Chambre 14': 2, 'Sols — Chambre 21': 2, 'Sols — Chambre 5': 2}
+# Résidence de trente pièces — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 11.998 0 12.001 0.851 0.733 0.596
+

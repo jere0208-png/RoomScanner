@@ -1,0 +1,32 @@
+== Maison a etage - 1er etage - Plan.dxf 9662
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [4.58, 5.68]
+    ECHOPLAN-COTES LINE 40
+    ECHOPLAN-COTES TEXT 8
+    ECHOPLAN-FENETRES LINE 1
+    ECHOPLAN-MEUBLES POLYLINE 2
+    ECHOPLAN-MURS POLYLINE 2
+    ECHOPLAN-PIECES TEXT 4
+    ECHOPLAN-PORTES LINE 4
+    ECHOPLAN-PORTES POLYLINE 2
+    ouvertes sur MURS : 0
+== Maison a etage - Rez-de-chaussee - Plan.dxf 18174
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [6.48, 8.48]
+    ECHOPLAN-COTES LINE 80
+    ECHOPLAN-COTES TEXT 16
+    ECHOPLAN-FENETRES LINE 3
+    ECHOPLAN-MEUBLES POLYLINE 4
+    ECHOPLAN-MURS POLYLINE 3
+    ECHOPLAN-PIECES TEXT 10
+    ECHOPLAN-PORTES LINE 8
+    ECHOPLAN-PORTES POLYLINE 4
+    ouvertes sur MURS : 0
+== Maison à étage - Modèle 3D.obj 2967 sommets 743 faces ; de [-0.24, 0.0, -0.24] à [8.24, 5.2, 6.25]
+    {'RDC Sols — Salon': 5, 'RDC Sols — Chambre': 3, 'RDC Sols — Salle d’eau': 3, 'RDC Sols — Pièce 4': 1, 'RDC Sols — Entrée': 1, 'RDC Murs': 323, 'RDC Menuiseries': 14, 'RDC Meubles': 141, 'R+1 Sols — Chambre 2': 3, 'R+1 Sols — Salle d’eau 2': 3, 'R+1 Murs': 187, 'R+1 Menuiseries': 8, 'R+1 Meubles': 51}
+# Maison à étage — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 0 0 0.003 0.851 0.733 0.596
+

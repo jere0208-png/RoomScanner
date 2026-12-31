@@ -1,0 +1,19 @@
+== maison-elec relevé 3849 ms
+== maison-elec appareils 1568 ms
+== maison-elec Plan DXF 0 2546 ms
+== maison-elec Métré CSV 0 2542 ms
+== maison-elec Modèle 3D 0 2353 ms
+== maison-elec Liste du matériel 0 2384 ms
+== maison-elec Image du plan 0 2456 ms
+== maison-elec Plan DXF 1 3632 ms
+== maison-elec Métré CSV 1 2351 ms
+== maison-elec Image du plan 1 3717 ms
+== maison-elec Image de la 3D 9262 ms
+== maison-elec PDF 13978 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison a etage - Rez-de-chaussee - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison à étage - Rez-de-chaussée - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison à étage - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison à étage - Liste du matériel.pdf
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison a etage - 1er etage - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison à étage - 1er étage - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/Maison à étage - Plan.pdf

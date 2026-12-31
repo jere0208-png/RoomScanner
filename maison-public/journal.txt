@@ -1,0 +1,16 @@
+== maison-public relevé 5138 ms
+== maison-public Plan DXF 0 3200 ms
+== maison-public Tableau des surfaces 0 2350 ms
+== maison-public Modèle 3D 0 2352 ms
+== maison-public Image du plan 0 3589 ms
+== maison-public Plan DXF 1 3550 ms
+== maison-public Tableau des surfaces 1 2331 ms
+== maison-public Image du plan 1 3445 ms
+== maison-public Image de la 3D 8916 ms
+== maison-public PDF 13704 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-public/Maison a etage - Rez-de-chaussee - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-public/Maison à étage - Rez-de-chaussée - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-public/Maison à étage - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-public/Maison a etage - 1er etage - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-public/Maison à étage - 1er étage - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/maison-public/Maison à étage - Plan.pdf

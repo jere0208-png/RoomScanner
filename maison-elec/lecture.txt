@@ -1,0 +1,67 @@
+/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py:887: RuntimeWarning: overflow encountered in scalar subtract
+  new_range = [lower_t - delta, upper_t + delta]
+== Maison a etage - 1er etage - Plan.dxf 11599
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [6.2, 7.3]
+    ECHOPLAN-COTES LINE 40
+    ECHOPLAN-COTES TEXT 8
+    ECHOPLAN-ELEC CIRCLE 12
+    ECHOPLAN-ELEC TEXT 12
+    ECHOPLAN-FENETRES LINE 1
+    ECHOPLAN-MEUBLES POLYLINE 2
+    ECHOPLAN-MURS POLYLINE 2
+    ECHOPLAN-PIECES TEXT 4
+    ECHOPLAN-PORTES LINE 4
+    ECHOPLAN-PORTES POLYLINE 2
+    ouvertes sur MURS : 0
+== Maison a etage - Rez-de-chaussee - Plan.dxf 27093
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [8.49, 10.1]
+    ECHOPLAN-COTES LINE 80
+    ECHOPLAN-COTES TEXT 16
+    ECHOPLAN-ECLAIRAGE CIRCLE 6
+    ECHOPLAN-ECLAIRAGE TEXT 6
+    ECHOPLAN-ELEC CIRCLE 48
+    ECHOPLAN-ELEC TEXT 48
+    ECHOPLAN-FENETRES LINE 3
+    ECHOPLAN-MEUBLES POLYLINE 4
+    ECHOPLAN-MURS POLYLINE 3
+    ECHOPLAN-PIECES TEXT 10
+    ECHOPLAN-PORTES LINE 8
+    ECHOPLAN-PORTES POLYLINE 4
+    ouvertes sur MURS : 0
+== Maison à étage - Modèle 3D.obj 6167 sommets 1525 faces ; de [-0.24, 0.0, -0.24] à [8.24, 5.2, 6.25]
+    {'RDC Sols — Salon': 5, 'RDC Sols — Chambre': 3, 'RDC Sols — Salle d’eau': 3, 'RDC Sols — Pièce 4': 1, 'RDC Sols — Entrée': 1, 'RDC Murs': 373, 'RDC Menuiseries': 14, 'RDC Appareillage': 520, 'RDC Meubles': 213, 'R+1 Sols — Chambre 2': 3, 'R+1 Sols — Salle d’eau 2': 3, 'R+1 Murs': 187, 'R+1 Menuiseries': 8, 'R+1 Appareillage': 140, 'R+1 Meubles': 51}
+# Maison à étage — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 0 0 0.003 0.851 0.733 0.596
+
+Traceback (most recent call last):
+  File "/home/runner/work/RoomScanner/RoomScanner/sortie/maison-elec/../../tools/essai-exports/voir.py", line 33, in <module>
+    ax.add_collection3d(Poly3DCollection([[(v[i][0], -v[i][2], v[i][1]) for i in q] for q in faces], facecolors=[col[q[0]] for q in faces], edgecolors='#00000030', linewidths=.2))
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 3156, in add_collection3d
+    self.auto_scale_xyz(col._faces[..., 0],
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 674, in auto_scale_xyz
+    self.autoscale_view()
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 748, in autoscale_view
+    self._autoscale_axis(
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 710, in _autoscale_axis
+    set_bound(v0, v1, self._view_margin)
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 848, in set_zbound
+    self._set_bound3d(self.get_zbound, self.set_zlim, self.zaxis_inverted,
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 774, in _set_bound3d
+    set_lim(sorted((lower, upper), reverse=bool(axis_inverted())),
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 1115, in set_zlim
+    return self._set_lim3d(self.zaxis, bottom, top, emit=emit, auto=auto,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 898, in _set_lim3d
+    return axis._set_lim(lower, upper, emit=emit, auto=auto)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.12/site-packages/matplotlib/axis.py", line 1263, in _set_lim
+    v0 = self.axes._validate_converted_limits(v0, self.convert_units)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.12/site-packages/matplotlib/axes/_base.py", line 3913, in _validate_converted_limits
+    raise ValueError("Axis limits cannot be NaN or Inf")
+ValueError: Axis limits cannot be NaN or Inf

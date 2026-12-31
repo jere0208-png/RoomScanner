@@ -1,0 +1,285 @@
+Liste du matériel
+66 appareils · 9 circuits · 7 pièces
+
+Appareillage par pièce
+Désignation                                                                                                       Qté
+
+Salon                                               Rez-de-chaussée · Séjour · 21,01 m²
+   Prise 16 A                                                                                                     11
+   RJ45 double                                                                                                     1
+   Interrupteur                                                                                                    1
+   Tableau électrique                                                                                              1
+   Prise double                                                                                                    5
+   Point lumineux DCL                                                                                              1
+
+Chambre                                             Rez-de-chaussée · 10,80 m²
+   Prise 16 A                                                                                                      6
+   Prise RJ45                                                                                                      1
+   Interrupteur                                                                                                    1
+   Prise double                                                                                                    3
+   Point lumineux DCL                                                                                              1
+
+Salle d’eau                                         Rez-de-chaussée · 7,19 m²
+   Prise 16 A                                                                                                      3
+   Interrupteur                                                                                                    1
+   Prise double                                                                                                    2
+   Point lumineux DCL                                                                                              1
+
+Pièce 4                                             Rez-de-chaussée · 4,68 m²
+   Prise 16 A                                                                                                      4
+   Interrupteur                                                                                                    1
+   Prise double                                                                                                    1
+   Point lumineux DCL                                                                                              1
+
+Entrée                                              Rez-de-chaussée · Circulation · 4,32 m²
+   Prise 16 A                                                                                                      3
+   Interrupteur                                                                                                    1
+   Tableau électrique                                                                                              1
+   Prise double                                                                                                    1
+   Point lumineux DCL                                                                                              1
+   Détecteur de fumée                                                                                              1
+
+Chambre 2                                           1er étage · Chambre · 18,29 m²
+   Prise 16 A                                                                                                      6
+   Prise double                                                                                                    4
+
+
+
+
+                                 PROJET                                       ÉDITÉ LE        DOCUMENT
+                                 Maison à étage                               31/12/2026      Liste du matériel
+              EchoPlan           CLIENT                                       ÉCHELLE         FEUILLE
+                                 Mme Durand                                   Sans échelle    1/5
+                                 12 rue des Lilas, 69003 Lyon
+Appareillage par pièce (suite)
+Désignation                                                                                                                        Qté
+
+Salle d’eau 2                                              1er étage · Salle d’eau · 3,03 m²
+   Prise 16 A                                                                                                                        2
+
+Tableau électrique
+
+          ID
+          1
+
+                                                                                                                  11 modules de réserve
+  1 — ID1 · 40 A 30 mA type A
+
+
+          ID            20         20            20        16
+          2              3          4            5           6
+
+                                                                                                                   7 modules de réserve
+  2 — ID2 · 40 A 30 mA type AC
+  3 — C1 · Prises 1 · 20 A · 2,5 mm² (Salon, Chambre, Salle d’eau, Pièce 4, Entrée)
+  4 — C3 · Prises 3 · 20 A · 2,5 mm² (Pièce 4, Salon, Entrée, Chambre, Salle d’eau)
+  5 — C5 · Prises 5 · 20 A · 2,5 mm² (Chambre, Pièce 4, Chambre 2, Salle d’eau 2)
+  6 — C7 · Éclairage 1 · 16 A · 1,5 mm² (Salon, Chambre)
+
+
+          ID            20         20            20        16
+          7              8          9            10         11
+
+                                                                                                                   7 modules de réserve
+  7 — ID3 · 40 A 30 mA type AC
+  8 — C2 · Prises 2 · 20 A · 2,5 mm² (Salon, Chambre, Salle d’eau, Entrée)
+  9 — C4 · Prises 4 · 20 A · 2,5 mm² (Salle d’eau, Pièce 4, Salon)
+  10 — C6 · Prises 6 · 20 A · 2,5 mm² (Chambre 2, Salle d’eau 2)
+  11 — C8 · Éclairage 2 · 16 A · 1,5 mm² (Salle d’eau, Pièce 4, Entrée)
+
+Les courants faibles (1 circuit) ne sont pas protégés par un disjoncteur : ils rejoignent le coffret de communication.
+
+Protections, circuit par circuit
+Circuit                                                 Points · pièces                               Câble                 Protection
+
+C1 · Prises 1                                           12 points · Salon, Chambre, Salle             83 m           20 A · 2,5 mm²
+                                                        d’eau, Pièce 4, Entrée
+
+C2 · Prises 2                                           12 points · Salon, Chambre, Salle             52 m           20 A · 2,5 mm²
+                                                        d’eau, Entrée
+
+C3 · Prises 3                                           11 points · Pièce 4, Salon, Entrée,           48 m           20 A · 2,5 mm²
+                                                        Chambre, Salle d’eau
+
+C4 · Prises 4                                           12 points · Salle d’eau, Pièce 4, Salon       40 m           20 A · 2,5 mm²
+
+
+
+
+                                        PROJET                                        ÉDITÉ LE                DOCUMENT
+                                        Maison à étage                                31/12/2026              Liste du matériel
+              EchoPlan                  CLIENT                                        ÉCHELLE                 FEUILLE
+                                        Mme Durand                                    Sans échelle            2/5
+                                        12 rue des Lilas, 69003 Lyon
+Protections, circuit par circuit (suite)
+Circuit                                              Points · pièces                                      Câble                 Protection
+
+C5 · Prises 5                                        12 points · Chambre, Pièce 4,                        56 m           20 A · 2,5 mm²
+                                                     Chambre 2, Salle d’eau 2
+
+C6 · Prises 6                                        8 points · Chambre 2, Salle d’eau 2                  37 m           20 A · 2,5 mm²
+C7 · Éclairage 1                                     2 points · Salon, Chambre                            21 m           16 A · 1,5 mm²
+C8 · Éclairage 2                                     3 points · Salle d’eau, Pièce 4, Entrée              28 m           16 A · 1,5 mm²
+C9 · Courants faibles                                3 points · Salon, Chambre                            14 m               coffret com.
+   Raccordés au coffret de communication, sans disjoncteur.
+
+
+
+Tirage — gaines et conducteurs
+Circuit                                                             Départs          Conducteur                          Gaine · longueur
+
+C1 · Prises 1                                                 12 départs                    83 m                        ICTA Ø20 · 76 m
+C2 · Prises 2                                                  8 départs                    52 m                        ICTA Ø20 · 47 m
+C3 · Prises 3                                                  8 départs                    48 m                        ICTA Ø20 · 44 m
+C4 · Prises 4                                                  8 départs                    40 m                        ICTA Ø20 · 36 m
+C5 · Prises 5                                                  9 départs                    56 m                        ICTA Ø20 · 50 m
+C6 · Prises 6                                                  6 départs                    37 m                        ICTA Ø20 · 34 m
+C7 · Éclairage 1                                               4 départs                    21 m                        ICTA Ø16 · 19 m
+C8 · Éclairage 2                                               6 départs                    28 m                        ICTA Ø16 · 24 m
+C9 · Courants faibles                                          2 départs                    14 m                        ICTA Ø25 · 12 m
+Remplissage NF C 15-100 : la section des conducteurs ne dépasse pas le tiers de celle du conduit.
+
+À commander
+Désignation                                                                                                           Qté             Unité
+
+ CONDUITS ET CONDUCTEURS
+
+Conduit ICTA Ø16 mm                                                                                                     1    cour. 100 m
+Gaine annelée souple avec tire-fil, NF EN 61386 · 43 m relevés sur le plan · jusqu'à 3 conducteurs par
+gaine · 59 m de chute
+Conduit ICTA Ø20 mm                                                                                                     3    cour. 100 m
+Gaine annelée souple avec tire-fil, NF EN 61386 · 287 m relevés sur le plan · jusqu'à 3 conducteurs par
+gaine · 18 m de chute
+Conduit ICTA Ø25 mm                                                                                                     1    cour. 100 m
+Gaine annelée souple avec tire-fil, NF EN 61386 · 12 m relevés sur le plan · jusqu'à 1 conducteur par
+gaine · 88 m de chute
+Conducteur H07V-U 1,5 mm² — Phase — rouge                                                                               1    cour. 100 m
+Rigide cuivre 450/750 V · 27 m de parcours
+Conducteur H07V-U 1,5 mm² — Neutre — bleu clair                                                                         1    cour. 100 m
+Rigide cuivre 450/750 V · 22 m de parcours
+Conducteur H07V-U 1,5 mm² — Terre — vert/jaune                                                                          1    cour. 100 m
+Rigide cuivre 450/750 V · 22 m de parcours
+Conducteur H07V-U 1,5 mm² — Retour de lampe — violet                                                                    1    cour. 100 m
+Rigide cuivre 450/750 V · 49 m de parcours — départs des commandes et des points lumineux
+
+
+
+
+                                     PROJET                                          ÉDITÉ LE                     DOCUMENT
+                                     Maison à étage                                  31/12/2026                   Liste du matériel
+              EchoPlan               CLIENT                                          ÉCHELLE                      FEUILLE
+                                     Mme Durand                                      Sans échelle                 3/5
+                                     12 rue des Lilas, 69003 Lyon
+À commander (suite)
+Désignation                                                                                                     Qté             Unité
+
+ CONDUITS ET CONDUCTEURS (SUITE)
+
+Conducteur H07V-U 2,5 mm² — Phase — rouge                                                                         4    cour. 100 m
+Rigide cuivre 450/750 V · 316 m de parcours
+Conducteur H07V-U 2,5 mm² — Neutre — bleu clair                                                                   4    cour. 100 m
+Rigide cuivre 450/750 V · 316 m de parcours
+Conducteur H07V-U 2,5 mm² — Terre — vert/jaune                                                                    4    cour. 100 m
+Rigide cuivre 450/750 V · 316 m de parcours
+Câble F/UTP catégorie 6                                                                                           1    cour. 100 m
+4 paires, pour les prises RJ45 · 14 m au prorata des prises
+
+ ENCASTREMENT ET FINITION
+
+Boîte d’encastrement Ø 67 mm                                                                                    75                 u
+Profondeur 40 mm, à sceller ou pour cloison sèche · une boîte par poste
+Plaque de finition 1 poste                                                                                      39                 u
+Plaque de finition 2 postes                                                                                     13                 u
+Entraxe 71 mm, horizontale ou verticale
+Plaque de finition 3 postes                                                                                       2                u
+Entraxe 71 mm, horizontale ou verticale
+Plaque de finition 4 postes                                                                                       1                u
+Entraxe 71 mm, horizontale ou verticale
+
+ APPAREILLAGE
+
+Prise 16 A                                                                                                      67                 u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+Prise RJ45                                                                                                        3                u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+Interrupteur                                                                                                      5                u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+
+ PLAFOND
+
+Détecteur de fumée                                                                                                1                u
+Obligatoire, au moins un par logement, dans la circulation qui dessert les chambres. Jamais en cuisine ni
+en salle d’eau.
+Boîte de centre DCL                                                                                               5                u
+Avec fiche et douille, crochet pour luminaire suspendu · une par point de centre
+
+Quantités établies sur le relevé, chutes non comprises. Les longueurs de conduit et de conducteur sont mesurées sur le plan,
+pas estimées au mètre carré : montée du tableau au plafond, passage en plafond, retombée le long du mur jusqu’à chaque
+appareil.
+
+Protection différentielle 30 mA
+   ID1 · 40 A 30 mA type A
+   ID2 · 40 A 30 mA type AC : C1 Prises 1, C3 Prises 3, C5 Prises 5, C7 Éclairage 1
+   ID3 · 40 A 30 mA type AC : C2 Prises 2, C4 Prises 4, C6 Prises 6, C8 Éclairage 2
+Un différentiel de type A au minimum : les courants de défaut de la cuisson et du lave-linge peuvent comporter une composante
+continue qu’un type AC ne détecte pas.
+
+
+
+
+                                     PROJET                                          ÉDITÉ LE               DOCUMENT
+                                     Maison à étage                                  31/12/2026             Liste du matériel
+              EchoPlan               CLIENT                                          ÉCHELLE                FEUILLE
+                                     Mme Durand                                      Sans échelle           4/5
+                                     12 rue des Lilas, 69003 Lyon
+Fournitures de tableau
+Disjoncteur 16 A                                                                                                                     2
+Disjoncteur 20 A                                                                                                                     6
+Interrupteur différentiel 40 A 30 mA type A                                                                                          1
+Interrupteur différentiel 40 A 30 mA type AC                                                                                         2
+Coffret de répartition 3 rangées (39 modules)                                                                                        1
+Peigne d’alimentation (un par rangée)                                                                                                3
+Coffret de communication                                                                                                             1
+Câble — 379 m au total, mesurés sur le plan (hors chutes) — toutes sections confondues.
+
+Conformité
+   Logement : 3 prises RJ45 sur 4
+   Deux RJ45 dans un T1, trois dans un T2, quatre à partir du T3 : deux au séjour, une dans chaque autre pièce principale.
+   Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.
+   2 tableaux placés
+   Un logement n’a qu’un tableau de répartition. Un second coffret est un tableau divisionnaire : il se raccorde en aval, pas en
+   tête.
+   Chambre 2 : aucune prise RJ45
+   Chambre : trois socles 16 A au minimum, et une prise de communication RJ45.
+   Salon : 21 socles, soit 2 circuits
+   Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur 20 A porte 12 socles au maximum. Au-delà, il en faut un
+   second — la liste du matériel le prévoit.
+   Salle d’eau : vérifier les volumes
+   Aucun socle dans les volumes 0, 1 et 2 (baignoire, douche). Ces volumes se mesurent depuis l’appareil sanitaire, que l’app
+   ne connaît pas : la vérification reste manuelle.
+   Salle d’eau : liaison équipotentielle
+   Liaison équipotentielle supplémentaire reliant les canalisations métalliques et les masses, et protection 30 mA sur tous les
+   circuits de la pièce.
+   Chambre 2 : 14 socles, soit 2 circuits
+   Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur 20 A porte 12 socles au maximum. Au-delà, il en faut un
+   second — la liste du matériel le prévoit.
+   Salle d’eau 2 : vérifier les volumes
+   Aucun socle dans les volumes 0, 1 et 2 (baignoire, douche). Ces volumes se mesurent depuis l’appareil sanitaire, que l’app
+   ne connaît pas : la vérification reste manuelle.
+   Salle d’eau 2 : liaison équipotentielle
+   Liaison équipotentielle supplémentaire reliant les canalisations métalliques et les masses, et protection 30 mA sur tous les
+   circuits de la pièce.
+
+
+Document établi d’après les exigences usuelles de la NF C 15-100. Il ne vaut pas attestation de conformité : les volumes de la
+salle d’eau ne sont vérifiés que là où la baignoire ou la douche a été relevée, et la puissance réellement raccordée ne l’est pas.
+
+
+
+
+                                     PROJET                                        ÉDITÉ LE                DOCUMENT
+                                     Maison à étage                                31/12/2026              Liste du matériel
+            EchoPlan                 CLIENT                                        ÉCHELLE                 FEUILLE
+                                     Mme Durand                                    Sans échelle            5/5
+                                     12 rue des Lilas, 69003 Lyon
+

@@ -1,0 +1,21 @@
+== Appartement exemple - Plan.dxf 32351
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [8.48, 6.48]
+    ECHOPLAN-CLOISONS POLYLINE 4
+    ECHOPLAN-COTES LINE 80
+    ECHOPLAN-COTES TEXT 16
+    ECHOPLAN-FENETRES LINE 5
+    ECHOPLAN-MEUBLES POLYLINE 39
+    ECHOPLAN-MURS POLYLINE 6
+    ECHOPLAN-OUVERTURES LINE 1
+    ECHOPLAN-PIECES TEXT 10
+    ECHOPLAN-PORTES LINE 8
+    ECHOPLAN-PORTES POLYLINE 4
+    ouvertes sur MURS : 0
+== Appartement exemple - Modèle 3D.obj 5031 sommets 1259 faces ; de [-0.24, 0.0, -0.24] à [8.24, 2.5, 6.24]
+    {'Sols — Séjour-cuisine': 29, 'Sols — Chambre': 9, 'Sols — Salle d’eau': 9, 'Sols — Bureau': 7, 'Sols — Entrée': 3, 'Murs': 417, 'Menuiseries': 24, 'Meubles': 761}
+# Appartement exemple — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 0 0 0 0.851 0.733 0.596
+

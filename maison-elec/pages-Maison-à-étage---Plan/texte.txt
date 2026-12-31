@@ -1,0 +1,1486 @@
+Dossier de chantier
+
+Maison à étage
+12 rue des Lilas, 69003 Lyon
+Client : Mme Durand
+2 niveaux : Rez-de-chaussée, 1er étage
+
+
+
+
+                                                                                Chambre
+                                                                                10,80 m²
+
+
+     Salon                                                                      Salle d’eau
+   21,01 m²                                                                     7,19 m²
+
+                                                                                Entrée
+                                                                                4,32 m²
+   Pièce 4
+    4,68 m²
+
+
+
+SURFACE AU SOL                         PIÈCES                   ÉDITÉ LE
+
+69,32 m²                               7                        31/12/2026
+
+Contenu du dossier
+
+LE LOGEMENT
+Plan d’ensemble coté — Rez-de-chaussée                                                          2
+Métré et menuiseries — Rez-de-chaussée                                                          3
+Plan d’ensemble coté — 1er étage                                                                4
+Métré et menuiseries — 1er étage                                                                5
+L’ÉLECTRICITÉ
+Schéma unifilaire                                                                                6
+Plan des gaines — Rez-de-chaussée                                                                7
+Plan des gaines — 1er étage                                                                      8
+Élévations — Rez-de-chaussée                                                                9 à 18
+   Salon                                                                                    9 à 11
+   Entrée                                                                                   11, 18
+   Chambre                                                                                  12, 13
+   Salle d’eau                                                                              14, 15
+   Pièce 4                                                                                  16, 17
+Élévations — 1er étage                                                                     19 à 22
+   Chambre 2                                                                               19 à 21
+   Salle d’eau 2                                                                                22
+
+
+
+                           PROJET                         ÉDITÉ LE         DOCUMENT
+                           Maison à étage                 31/12/2026       Page de garde
+         EchoPlan          CLIENT                         ÉCHELLE          FEUILLE
+                           Mme Durand                     Sans échelle     1 / 22
+                           12 rue des Lilas, 69003 Lyon
+Plan d’ensemble coté — Rez-de-chaussée
+Murs, ouvertures et surfaces, avec l’appareillage et le plafond — cotes en mètres, cotes d’appareil en centimètres.                                                             Nord non relevé
+Surface relevée : 48,00 m² · N° de mur : sa feuille d’élévation.
+
+
+
+
+                                                                         3,60 m                                     2,40 m
+
+
+
+                                                                            8                                             9
+                                                                                      ×2                                            ×2
+                                        1,01
+
+
+
+
+                                               2    ×3
+                                                                                                                   SdE
+                                                                                                                  7,19 m²
+                               3,00 m
+
+
+
+
+                                                                                                                                                                     3,00 m
+                                        1,20
+
+
+
+
+                                                              180                                                                    120             3
+                                                   F2
+                                                                                                        14
+                                                                          143                                           143
+                                                                Ch.
+                                                              10,80 m²                       RJ45                                          ×2
+                                        0,79
+
+
+
+
+                                                                                       P1                                     0,83
+                                                               6
+                                                                                      0,83
+
+
+
+
+                                                                                                                                                              0,55
+                                                                                            ×2                               P2       7
+
+                                                                                                                     63
+                      8,48 m
+
+
+
+
+                                                                                                                                                              0,89
+
+                                                                                                                                                                     2,40 m
+                                                    ×2                                                                  83                               P4
+
+                                                                                243                                                       90
+                                        3,06
+
+
+
+
+                                               1                                                             13
+                                                                                                                              Entr.
+                                                                                                                             4,32 m²
+
+
+
+
+                                                                                                                                                              0,95
+                                                                                                        ×2                                 ×2        4
+                                                                                           Salon                         P3
+                               5,00 m
+
+
+
+
+                                                                                                                                     15
+                                                                                        21,01 m²                        0,83
+                                                                  210
+                                                                                                                         123
+
+
+
+
+                                                                                                                                                                     2,60 m
+                                                                                                             12
+                                        1,31
+
+
+
+
+                                                   F1                                                              83                                5
+
+                                                                                                                          Pièce 4
+                                                                                                                          4,68 m²
+                                                                                                    RJ45×2                                 ×2
+                                        0,64
+
+
+
+
+                                                             ×2                                                               F3
+
+                                                                                11                                                             10
+
+
+                                                                                                                             1,01          0,50
+
+                                                                            4,20 m                                        1,80 m
+
+                                                                                       6,48 m
+
+
+
+
+  APPAREILLAGE                                           MURS
+       Prise 16 A                                                  Mur porteur (supposé, à confirmer)
+    ×2 RJ45 double                                       PLAFOND
+       Interrupteur                                                Point lumineux DCL
+       Prise RJ45                                                  Détecteur de fumée
+       Tableau électrique                                          Lien de commande
+    ×2 Prise double                                      REPÈRES
+                                                        110        Cote d’appareil, en centimètres
+                                                        F1         Repère de menuiserie (carnet)
+
+
+
+
+                                                   PROJET                                                               ÉDITÉ LE                                     DOCUMENT
+                                                                                                                                                                     Plan d’ensemble coté —
+                                                   Maison à étage — Rez-de-chaussée                                     31/12/2026                                   Rez-de-chaussée
+             EchoPlan                              CLIENT                                                               ÉCHELLE                                      FEUILLE
+                                                   Mme Durand                                                           1:75                                         2 / 22
+                                                   12 rue des Lilas, 69003 Lyon                                                                 1m
+Métré par pièce — Rez-de-chaussée
+Pièce                                  Cotes (m)           Sol (m²)   Périm. (m)    H. (m)        Murs (m²)    Points au plafond
+
+
+Salon                               5,00 × 4,20              21,01        18,40       2,50            42,74              1 point
+
+Chambre                             3,60 × 3,00              10,80        13,20       2,50            29,86              1 point
+
+Salle d’eau                         3,00 × 2,40               7,19        10,79       2,50            25,28              1 point
+
+Pièce 4                             2,60 × 1,80               4,68          8,80      2,50            19,10              1 point
+
+Entrée                              2,40 × 1,80               4,32          8,40      2,50            15,76              1 point
+
+Total                                                       48,00                                   132,74            5 points
+
+Surface habitable estimée : 48,00 m²
+Estimation tirée du relevé, pas un mesurage certifié.
+
+
+  Surfaces indicatives : ce métré ne tient pas lieu de mesurage Loi Carrez.
+
+
+Surface murale nette : tour intérieur × hauteur, portes et fenêtres déduites.
+
+
+
+Menuiseries
+Repère        Pièce                                         Type                                  L × H (m)           Allège (m)
+
+
+F1            Salon                                         Fenêtre                           1,31 × 1,20                   0,95
+
+P1            Salon / Chambre                               Porte                             0,83 × 2,05                     —
+
+F2            Chambre                                       Fenêtre                           1,20 × 1,20                   0,95
+
+P2            Salle d’eau / Entrée                          Porte                             0,83 × 2,05                     —
+
+P3            Pièce 4 / Entrée                              Porte                             0,83 × 2,05                     —
+
+F3            Pièce 4                                       Fenêtre                           1,01 × 1,20                   0,95
+
+P4            Entrée                                        Porte d’entrée                    0,89 × 2,05                     —
+
+4 portes · 3 fenêtres. Cotes de tableau à confirmer sur place avant commande.
+
+
+
+
+                                       PROJET                                      ÉDITÉ LE              DOCUMENT
+                                                                                                         Métré et menuiseries —
+                                       Maison à étage — Rez-de-chaussée            31/12/2026            Rez-de-chaussée
+             EchoPlan                  CLIENT                                      ÉCHELLE               FEUILLE
+                                       Mme Durand                                  Sans échelle          3 / 22
+                                       12 rue des Lilas, 69003 Lyon
+         Plan d’ensemble coté — 1er étage
+         Murs, ouvertures et surfaces relevés au scan — cotes en mètres. · Surface relevée : 21,32 m²                                     Nord non relevé
+         N° de mur : sa feuille d’élévation.
+
+                                                 2,20 m                                                       1,90 m
+
+
+                                                    4                                                            5
+
+
+                                                                        ×2
+
+
+
+
+                                                                                                                                                              1,60 m
+                                                                                                        Salle d’eau 2
+                                                                                     8                                                      2
+           1,70
+
+
+
+
+                        1                                                                                     3,03 m²
+                                                                                                            1,90 × 1,60 m
+                                 ×2
+
+
+
+
+                                                                                                      0,73
+
+                                                                                                                              7
+                                                                                                       P2
+
+
+
+
+                                                                                                                                                       1,55
+                                                                                                                                            3
+5,20 m
+           1,81
+
+
+
+
+                                 F1
+
+
+
+
+                                                                   Chambre 2
+
+
+
+
+                                                                                                                                                              3,60 m
+                                                                     18,29 m²
+
+
+
+
+                                                                                                                                                       0,90
+                                                                                                                                                P1
+           1,69
+
+
+
+
+                                                                                                                                     ×2
+                                                                                                                                                       1,15
+
+
+
+
+                                           ×2
+
+
+
+                                                                                 6
+
+
+
+
+                                                                               4,10 m
+
+
+           APPAREILLAGE                              MURS                                       REPÈRES
+                    Prise 16 A                            Mur porteur (supposé, à confirmer)   F1    Repère de menuiserie (carnet)
+                  ×2 Prise double
+
+
+
+
+                                                PROJET                                              ÉDITÉ LE                  DOCUMENT
+                                                                                                                              Plan d’ensemble coté —
+                                                Maison à étage — 1er étage                          31/12/2026                1er étage
+                            EchoPlan            CLIENT                                              ÉCHELLE                   FEUILLE
+                                                Mme Durand                                          1:30                      4 / 22
+                                                12 rue des Lilas, 69003 Lyon                                      40 cm
+Métré par pièce — 1er étage
+Pièce                                               Cotes (m)             Sol (m²)     Périm. (m)         H. (m)          Murs (m²)
+
+
+Chambre 2                                         forme libre               18,29          18,60           2,50               39,35
+
+Salle d’eau 2                                    1,90 × 1,60                    3,03        6,99           2,50               15,98
+
+Total                                                                      21,32                                              55,33
+
+Surface habitable estimée : 21,32 m²
+Estimation tirée du relevé, pas un mesurage certifié.
+
+
+  Surfaces indicatives : ce métré ne tient pas lieu de mesurage Loi Carrez.
+
+
+Surface murale nette : tour intérieur × hauteur, portes et fenêtres déduites.
+
+
+
+Menuiseries
+Repère        Pièce                                         Type                                      L × H (m)           Allège (m)
+
+
+F1            Chambre 2                                     Porte-fenêtre                           1,81 × 2,10                   —
+
+P1            Chambre 2                                     Porte d’entrée                          0,90 × 2,05                   —
+
+P2            Chambre 2 / Salle d’eau 2                     Porte                                   0,73 × 2,05                   —
+
+2 portes · 1 fenêtre. Cotes de tableau à confirmer sur place avant commande.
+
+
+
+
+                                       PROJET                                          ÉDITÉ LE              DOCUMENT
+                                                                                                             Métré et menuiseries —
+                                       Maison à étage — 1er étage                      31/12/2026            1er étage
+             EchoPlan                  CLIENT                                          ÉCHELLE               FEUILLE
+                                       Mme Durand                                      Sans échelle          5 / 22
+                                       12 rue des Lilas, 69003 Lyon
+Schéma unifilaire                                                                             POUR LE CONSUEL — À COMPLÉTER
+Origine, protections, départs. Sections et calibres selon NF C 15-100.                        Régime du neutre : TT
+                                                                                              AGCP : ........ A, 500 mA sélectif
+                                                                                              Prise de terre : ........ ohms (100 au plus)
+                                                                                              Liaison équipotentielle principale : oui / non
+     AGCP              Disjoncteur de branchement — origine de l’installation
+     500 mA S
+
+
+
+
+       ID1             40 A · 30 mA · type A · aucun départ
+
+
+
+
+       ID2             40 A · 30 mA · type AC
+
+                                  3
+                      20 A            C1    Prises 1                                                                                2,5 mm² · ICTA Ø20
+                                            Salon — Prise plinthe 5, Prise plinthe 8, Prise plinthe 2, Prise plinthe 10, Prise plinthe 6, Prise plinthe 3
+                                            · Chambre — Prise plinthe 5, Prise plinthe 2, Prise plinthe 3 · Salle d’eau — Prise plinthe 3 · Pièce 4 —
+                                            Prise plinthe 2 · Entrée — Prise plinthe 3
+                                  3
+                      20 A            C3    Prises 3                                                                            2,5 mm² · ICTA Ø20
+                                            Pièce 4 — Prise plinthe 1, Double prise plinthe 1 · Salon — Prise plinthe 7, Double prise plinthe 3 ·
+                                            Entrée — Prise plinthe 2 · Chambre — Prise plinthe 4, Double prise plinthe 2 · Salle d’eau — Prise
+                                            plinthe 1
+                                  3
+                      20 A            C5    Prises 5                                                                                2,5 mm² · ICTA Ø20
+                                            Chambre — Prise plinthe 6, Double prise plinthe 3 · Pièce 4 — Prise plinthe 4 · Chambre 2 — Prise
+                                            plinthe 1, Double prise plinthe 1, Prise plinthe 3, Double prise plinthe 3, Prise plinthe 2 · Salle d’eau 2
+                                            — Prise plinthe 2
+                                  3
+                      16 A            C7    Éclairage 1                                                                      1,5 mm² · ICTA Ø16
+                                            Salon — Interrupteur 1 · Chambre — Interrupteur 1 · Salon, plafond — Point lumineux DCL · Chambre,
+                                            plafond — Point lumineux DCL
+
+
+
+       ID3             40 A · 30 mA · type AC
+
+                                  3
+                      20 A            C2    Prises 2                                                                            2,5 mm² · ICTA Ø20
+                                            Salon — Prise plinthe 1, Double prise plinthe 1 · Chambre — Prise plinthe 1, Double prise plinthe 1 ·
+                                            Salle d’eau — Prise plinthe 2, Double prise plinthe 2 · Entrée — Prise plinthe 1, Double prise plinthe 1
+                                  3
+                      20 A            C4    Prises 4                                                                                2,5 mm² · ICTA Ø20
+                                            Salle d’eau — Double prise plinthe 1 · Pièce 4 — Prise plinthe 3 · Salon — Prise plinthe 4, Double
+                                            prise plinthe 2, Prise plinthe 9, Double prise plinthe 4, Prise plinthe 11, Double prise plinthe 5
+                                  3
+                      20 A            C6    Prises 6                                                                            2,5 mm² · ICTA Ø20
+                                            Chambre 2 — Double prise plinthe 2, Prise plinthe 4, Double prise plinthe 4, Prise plinthe 5, Prise
+                                            plinthe 6 · Salle d’eau 2 — Prise plinthe 1
+                                  3
+                      16 A            C8    Éclairage 2                                                                          1,5 mm² · ICTA Ø16
+                                            Salle d’eau — Interrupteur 1 · Pièce 4 — Interrupteur 1 · Entrée — Interrupteur 1 · Salle d’eau, plafond
+                                            — Point lumineux DCL · Pièce 4, plafond — Point lumineux DCL · Entrée, plafond — Point lumineux
+                                            DCL
+
+
+
+     Coffret           de communication — courants faibles, hors protection
+
+
+                      com.            C9    Courants faibles                                                                                   ICTA Ø25
+                                            Salon — Double RJ45 1 · Chambre — Prise RJ45 1
+
+
+
+
+ La barre oblique et son chiffre donnent le nombre de conducteurs qui sortent du disjoncteur (phase, neutre, terre).
+
+
+
+
+                                           PROJET                                                 ÉDITÉ LE                       DOCUMENT
+                                           Maison à étage                                         31/12/2026                     Schéma unifilaire
+               EchoPlan                    CLIENT                                                 ÉCHELLE                        FEUILLE
+                                           Mme Durand                                             Sans échelle                   6 / 22
+                                           12 rue des Lilas, 69003 Lyon
+Plan des gaines — Rez-de-chaussée
+Passage en plafond, retombées le long des murs (triangle au pied du tracé). Diamètres calculés au tiers de                                                         Nord non relevé
+remplissage, sur les fils que porte la gaine (navettes et retours compris).
+
+
+
+
+       Tirage par circuit
+       Rep.   Circuit                                                                                                                        Section   Fils   Conduit
+
+        C1    Prises 1                                                                                                                       2,5 mm²   3      ICTA Ø20
+        C2    Prises 2                                                                                                                       2,5 mm²   3      ICTA Ø20
+        C3    Prises 3                                                                                                                       2,5 mm²   3      ICTA Ø20
+        C4    Prises 4                                                                                                                       2,5 mm²   3      ICTA Ø20
+        C5    Prises 5                                                                                                                       2,5 mm²   3      ICTA Ø20
+        C7    Éclairage 1                                                                                                                    1,5 mm²   4      ICTA Ø16
+        C8    Éclairage 2                                                                                                                    1,5 mm²   4      ICTA Ø16
+        C9    Courants faibles                                                                                                               VDI       —      ICTA Ø25
+
+
+
+
+                                               C1    C3              8         C3                        C3         9                   C4
+                                                                               ×2                                            ×2
+                                      C2
+                                      2        ×3
+                                                       Chambre                                          Salle d’eau
+                                      C1                                                 C5                                        C2
+                                                          10,80 m²                                            7,19 m²
+                                                                                                   14
+                                                                                            C1
+                                                                                                                                              3
+
+
+                                 C2                                                           C9
+                                                                                                   C5                                         C2
+                                                                                     RJ45                                          ×2
+
+                                                     6 C1                                                                              C8
+                                          C1                  C3                    C3           C7                C3
+                                                                                    ×2                                             7
+                                                                                                        13                                    C2
+                                                                                                              C4
+                                 C2
+                                                                                                   C1
+                                          ×2
+                                      1                                                                              Entr.
+                                                                                                                    4,32 m²             ×2
+                                 C1                                                                C4                                         4
+                                                                                                        ×2                   15          C2
+                                                       Salon                                                            C5
+                                                      21,01 m²
+                                                                                                                              C8
+                                               C2
+                                                                                                   C4                                         C3
+
+                                                                                                   C1                              C1
+                                                                                                              12                              5
+
+                                                                                                                    Pièce 4
+                                                                                                   C9               4,68 m²
+                                                                                                              C4                              C3
+                                                                                                                                   ×2
+                                                     ×2
+                                                                                              RJ45×2
+                                                C4                   C1        C4 C1                                                C4
+                                                                          11                                                        10
+
+
+
+
+  GAINES                                                                                                       MURS
+      Gaine du circuit C1                                   Gaine du circuit C5                                         Mur porteur (supposé, à confirmer)
+      Gaine du circuit C2                                   Gaine du circuit C7
+      Gaine du circuit C3                                   Gaine du circuit C8
+      Gaine du circuit C4                                   Retombée le long du mur
+
+
+
+
+                                           PROJET                                                                  ÉDITÉ LE                            DOCUMENT
+                                                                                                                                                       Plan des gaines —
+                                           Maison à étage — Rez-de-chaussée                                        31/12/2026                          Rez-de-chaussée
+              EchoPlan                     CLIENT                                                                  ÉCHELLE                             FEUILLE
+                                           Mme Durand                                                              1:75                                7 / 22
+                                           12 rue des Lilas, 69003 Lyon                                                                 1m
+Plan des gaines — 1er étage
+Passage en plafond, retombées le long des murs (triangle au pied du tracé). Diamètres calculés au tiers de                                 Nord non relevé
+remplissage, sur les fils que porte la gaine (navettes et retours compris). Tableau : Rez-de-chaussée.
+
+
+
+
+       Tirage par circuit
+       Rep.   Circuit                                                                                             Section      Fils   Conduit
+
+        C5    Prises 5                                                                                            2,5 mm²      3      ICTA Ø20
+        C6    Prises 6                                                                                            2,5 mm²      3      ICTA Ø20
+
+
+
+
+                                                      4                                             5
+                                     C5                         C6                          C6
+
+                                                                     ×2
+
+                                                                          C6                                                 C5
+
+
+                                                                                                    SdE 2
+                                                                                   8                                          2
+                            1                                                                       3,03 m²
+                         C5
+                                ×2
+
+
+
+
+                                                                                       C6                         7
+
+
+
+
+                                                                                                                              3
+
+
+                                                                                                                             C5
+
+
+
+
+                                                               Chambre 2
+                                                                 18,29 m²
+                                                                                                              Arrivée du tableau
+                         C5
+
+
+
+
+                                                                                                                             C5
+                                                                                                                        ×2
+
+
+
+
+                                               ×2
+                                          C6                                                C6
+
+                                                                               6
+
+
+
+
+  GAINES                                       MURS
+      Gaine du circuit C5                           Mur porteur (supposé, à confirmer)
+      Gaine du circuit C6
+      Retombée le long du mur
+
+
+
+
+                                      PROJET                                                     ÉDITÉ LE                     DOCUMENT
+                                      Maison à étage — 1er étage                                 31/12/2026                   Plan des gaines — 1er étage
+              EchoPlan                CLIENT                                                     ÉCHELLE                      FEUILLE
+                                      Mme Durand                                                 1:40                         8 / 22
+                                      12 rue des Lilas, 69003 Lyon                                              60 cm
+Élévation — Mur 1 · côté Salon
+Mur de 4,93 m sous 2,50 m · 4 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                       4,93 m
+
+
+                          64               Fenêtre                                           299
+
+
+
+
+                                                                                                                                           H 2,50 m
+           135
+
+
+
+
+                                           131 × 120
+                                                                                                              Canapé · h 80 cm
+
+                                  95
+
+            25
+
+
+
+
+                                           162                           99                      103                  93
+                     36
+
+
+
+
+Élévation — Mur 6 · côté Salon
+Au dos : Chambre. Mur de 3,60 m sous 2,50 m · 4 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 2 appareils
+de l’autre face.
+                                                                       3,60 m
+
+
+                                                         228                                               49
+                                                                                          Porte
+                                                                                                                      H 2,50 m
+
+
+
+
+                            110
+
+
+
+                                                            Canapé · h 80 cm
+
+
+
+                            25
+                                                                                         83 × 205
+
+
+
+                                   37            71                             210                             24
+                                                                                                         18
+
+
+
+
+         SUR CES DEUX FACES
+             Tableau électrique                                                   Interrupteur
+             Prise 16 A                                                           Appareil de l’autre face (ne pas percer dos à dos)
+             Prise double
+
+
+
+
+                                        PROJET                                               ÉDITÉ LE                            DOCUMENT
+                                        Maison à étage — Rez-de-chaussée                     31/12/2026                          Murs 1 et 6 · Salon
+             EchoPlan                   CLIENT                                               ÉCHELLE                             FEUILLE
+                                        Mme Durand                                           1:40                                9 / 22
+                                        12 rue des Lilas, 69003 Lyon
+Élévation — Mur 11 · côté Salon
+Mur de 4,13 m sous 2,50 m · 4 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                       4,13 m
+
+
+
+
+                                                                                                                            H 2,50 m
+                    25
+
+
+
+
+                                   93                          77                    133                              77
+                                                  33
+
+
+
+
+Élévation — Mur 12 · côté Salon
+Au dos : Pièce 4. Mur de 2,60 m sous 2,50 m · 4 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                       2,60 m
+                                                                                                           H 2,50 m
+
+
+
+
+                                   25                                                             ×2 RJ
+
+
+
+
+                                                    78              52          70                45
+                                                                                           15
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                          Prise RJ45
+             Prise double                                                  ×3    Appareils sous une même plaque, et leurs postes
+
+
+
+
+                                        PROJET                                                  ÉDITÉ LE                   DOCUMENT
+                                        Maison à étage — Rez-de-chaussée                        31/12/2026                 Murs 11 et 12 · Salon
+            EchoPlan                    CLIENT                                                  ÉCHELLE                    FEUILLE
+                                        Mme Durand                                              1:40                       10 / 22
+                                        12 rue des Lilas, 69003 Lyon
+Élévation — Mur 13 · côté Salon
+Au dos : Entrée. Mur de 2,33 m sous 2,50 m · 3 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 2 appareils de
+l’autre face.
+
+
+                                                                     2,33 m
+
+
+
+
+                                                                                                      H 2,50 m
+                                      25
+
+
+
+
+                                                    72          41            79          41
+
+
+
+
+Élévation — Mur 13 · côté Entrée
+Au dos : Salon. Mur de 2,26 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 3 appareils de
+l’autre face.
+                                                                     2,26 m
+                                                                                                    H 2,50 m
+
+
+
+
+                                      135
+
+
+
+
+                                       25
+
+
+
+
+                                                  48           65                  113
+
+
+
+
+         SUR CES DEUX FACES
+              Prise 16 A                                                       Appareil de l’autre face (ne pas percer dos à dos)
+              Prise double                                                     Tableau électrique
+
+
+
+
+                                      PROJET                                              ÉDITÉ LE                     DOCUMENT
+                                      Maison à étage — Rez-de-chaussée                    31/12/2026                   Mur 13 · Salon / Entrée
+             EchoPlan                 CLIENT                                              ÉCHELLE                      FEUILLE
+                                      Mme Durand                                          1:40                         11 / 22
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 2 · côté Chambre
+Mur de 2,93 m sous 2,50 m · 3 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                       2,93 m
+
+
+                                               72                  Fenêtre                 101
+
+
+
+
+                                                                                                            H 2,50 m
+                                                                   120 × 120
+
+
+                                                            95
+
+                                25                                                                ×3
+
+
+
+
+                                               68                         169                     46
+                                                                                           10
+
+
+
+
+Élévation — Mur 6 · côté Chambre
+Au dos : Salon. Mur de 3,53 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 4 appareils de
+l’autre face.
+                                                                       3,53 m
+
+
+                                       42                                          228
+                                                    Porte
+                                                                                                                       H 2,50 m
+
+
+
+
+                          110
+
+
+
+
+                          25
+                                                 83 × 205
+
+
+
+                                                             217                                 119
+                                  17
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                         Interrupteur
+       ×3    Appareils sous une même plaque, et leurs postes                    Appareil de l’autre face (ne pas percer dos à dos)
+
+
+
+
+                                        PROJET                                             ÉDITÉ LE                               DOCUMENT
+                                        Maison à étage — Rez-de-chaussée                   31/12/2026                             Murs 2 et 6 · Chambre
+             EchoPlan                   CLIENT                                             ÉCHELLE                                FEUILLE
+                                        Mme Durand                                         1:40                                   12 / 22
+                                        12 rue des Lilas, 69003 Lyon
+Élévation — Mur 8 · côté Chambre
+Mur de 3,53 m sous 2,50 m · 3 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                      3,53 m
+
+
+
+
+                                                                                                                             H 2,50 m
+                                                                              Lit · h 50 cm
+                             25
+
+
+
+
+                                       68            40                      180                             65
+
+
+
+
+Élévation — Mur 14 · côté Chambre
+Au dos : Salle d’eau. Mur de 2,93 m sous 2,50 m · 3 appareils · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil
+de l’autre face.
+                                                                      2,93 m                                      H 2,50 m
+
+
+
+
+                                                                      Lit · h 50 cm
+                                  25                                                                    ×2 RJ
+
+
+
+
+                                                90                          145                         46
+                                                                                                 12
+
+
+
+
+         SUR CES DEUX FACES
+              Prise 16 A                                                     ×3       Appareils sous une même plaque, et leurs postes
+              Prise double                                                            Appareil de l’autre face (ne pas percer dos à dos)
+              Prise RJ45
+
+
+
+
+                                       PROJET                                                    ÉDITÉ LE                               DOCUMENT
+                                       Maison à étage — Rez-de-chaussée                          31/12/2026                             Murs 8 et 14 · Chambre
+             EchoPlan                  CLIENT                                                    ÉCHELLE                                FEUILLE
+                                       Mme Durand                                                1:40                                   13 / 22
+                                       12 rue des Lilas, 69003 Lyon
+Élévation — Mur 3 · côté Salle d’eau
+Mur de 2,93 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                     2,93 m
+
+
+
+
+                                                                                                               H 2,50 m
+                                25
+
+
+
+
+                                                 90                      150                           53
+
+
+
+
+Élévation — Mur 7 · côté Salle d’eau
+Au dos : Entrée. Mur de 1,80 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil de
+l’autre face.
+                                                                     1,80 m
+
+
+                                                            69                            28
+                                                                         Porte
+                                                                                                  H 2,50 m
+
+
+
+
+                                           110
+
+
+
+
+                                                                        83 × 205
+
+
+
+                                                       44                 136
+
+
+
+
+         SUR CES DEUX FACES
+              Prise 16 A                                                           Interrupteur
+              Prise double                                                         Appareil de l’autre face (ne pas percer dos à dos)
+
+
+
+
+                                      PROJET                                                   ÉDITÉ LE                    DOCUMENT
+                                      Maison à étage — Rez-de-chaussée                         31/12/2026                  Murs 3 et 7 · Salle d’eau
+             EchoPlan                 CLIENT                                                   ÉCHELLE                     FEUILLE
+                                      Mme Durand                                               1:40                        14 / 22
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 9 · côté Salle d’eau
+Mur de 2,33 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                     2,33 m
+
+
+
+
+                                                                                                   H 2,50 m
+                                                                              h 75 cm
+
+
+                                      25
+
+
+
+
+                                                    72                  120              41
+
+
+
+
+Élévation — Mur 14 · côté Salle d’eau
+Au dos : Chambre. Mur de 2,93 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 3 appareils de
+l’autre face.
+                                                                     2,93 m                                   H 2,50 m
+
+
+
+
+                                25
+
+
+
+
+                                                     143                           150
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                       Appareil de l’autre face (ne pas percer dos à dos)
+             Prise double
+
+
+
+
+                                      PROJET                                             ÉDITÉ LE                        DOCUMENT
+                                      Maison à étage — Rez-de-chaussée                   31/12/2026                      Murs 9 et 14 · Salle d’eau
+             EchoPlan                 CLIENT                                             ÉCHELLE                         FEUILLE
+                                      Mme Durand                                         1:40                            15 / 22
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 5 · côté Pièce 4
+Mur de 2,53 m sous 2,50 m · 3 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                        2,53 m
+
+
+
+
+                                                                                                                H 2,50 m
+                                    25
+
+
+
+
+                                                     78            45               85               45
+
+
+
+
+Élévation — Mur 10 · côté Pièce 4
+Mur de 1,73 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                        1,73 m
+
+
+                                                           50             Fenêtre           22
+                                                                                                     H 2,50 m
+
+
+
+
+                                                                          101 × 120
+
+
+                                                                   95
+
+                                               25
+
+
+
+
+                                                           46                 127
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                               Prise double
+
+
+
+
+                                         PROJET                                                  ÉDITÉ LE                  DOCUMENT
+                                         Maison à étage — Rez-de-chaussée                        31/12/2026                Murs 5 et 10 · Pièce 4
+            EchoPlan                     CLIENT                                                  ÉCHELLE                   FEUILLE
+                                         Mme Durand                                              1:40                      16 / 22
+                                         12 rue des Lilas, 69003 Lyon
+Élévation — Mur 15 · côté Pièce 4
+Au dos : Entrée. Mur de 1,73 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                       1,73 m
+
+
+                                   12                                                 78
+
+
+
+
+                                                       Porte
+
+
+
+
+                                                                                                          H 2,50 m
+                            110
+
+
+
+
+                            25
+
+
+                                                      83 × 205
+
+
+
+                                                       99                       21         53
+
+
+
+
+         SUR CETTE FACE
+             Prise 16 A
+             Interrupteur
+
+
+
+
+                                        PROJET                                        ÉDITÉ LE                       DOCUMENT
+                                        Maison à étage — Rez-de-chaussée              31/12/2026                     Mur 15 · Pièce 4
+            EchoPlan                    CLIENT                                        ÉCHELLE                        FEUILLE
+                                        Mme Durand                                    1:20                           17 / 22
+                                        12 rue des Lilas, 69003 Lyon
+Élévation — Mur 4 · côté Entrée
+Mur de 2,26 m sous 2,50 m · 3 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+                                                                      2,26 m
+
+
+                                                       48                               88
+                                                                   Porte
+
+
+
+
+                                                                                                             H 2,50 m
+                                       110
+
+
+
+
+                                       25
+                                                                 89 × 205
+
+
+
+                                                        21                  148
+                                                  23                                         34
+
+
+
+
+Élévation — Mur 7 · côté Entrée
+Au dos : Salle d’eau. Mur de 1,73 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol. En clair : 1 appareil
+de l’autre face.
+                                                                      1,73 m
+
+
+                                                            21                     69
+                                                                  Porte
+                                                                                                  H 2,50 m
+
+
+
+
+                                             25
+                                                                 83 × 205
+
+
+
+                                                                            156
+                                                        17
+
+
+
+
+         SUR CES DEUX FACES
+              Interrupteur                                                        Prise double
+              Prise 16 A                                                          Appareil de l’autre face (ne pas percer dos à dos)
+
+
+
+
+                                       PROJET                                                ÉDITÉ LE                     DOCUMENT
+                                       Maison à étage — Rez-de-chaussée                      31/12/2026                   Murs 4 et 7 · Entrée
+             EchoPlan                  CLIENT                                                ÉCHELLE                      FEUILLE
+                                       Mme Durand                                            1:40                         18 / 22
+                                       12 rue des Lilas, 69003 Lyon
+Élévation — Mur 1 · côté Chambre 2
+Mur de 5,20 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                       5,20 m
+
+
+                                 169                                                                            170
+                                                                  Porte-fenêtre
+
+
+
+
+                                                                                                                                            H 2,50 m
+                                Lit · h 50 cm
+         25
+                                                                       181 × 210
+
+
+
+                                156                                            260                                        104
+
+
+
+
+Élévation — Mur 3 · côté Chambre 2
+Mur de 3,53 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                       3,53 m
+
+
+                                                      148                                            115
+                                                                            Porte
+                                                                                                                      H 2,50 m
+
+
+
+
+                           25
+                                                                           90 × 205
+
+
+
+                                                108                           180                          65
+
+
+
+
+         SUR CES DEUX FACES
+              Prise 16 A                                                              Prise double
+
+
+
+
+                                        PROJET                                                  ÉDITÉ LE                         DOCUMENT
+                                        Maison à étage — 1er étage                              31/12/2026                       Murs 1 et 3 · Chambre 2
+              EchoPlan                  CLIENT                                                  ÉCHELLE                          FEUILLE
+                                        Mme Durand                                              1:40                             19 / 22
+                                        12 rue des Lilas, 69003 Lyon
+Élévation — Mur 4 · côté Chambre 2
+Mur de 2,13 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                     2,13 m
+
+
+
+
+                                                                                                 H 2,50 m
+                                       25
+
+
+
+
+                                                      66                110              37
+
+
+
+
+Élévation — Mur 6 · côté Chambre 2
+Mur de 4,10 m sous 2,50 m · 2 appareils · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                     4,10 m
+
+                                                                                                                  H 2,50 m
+
+
+
+
+                                                                        Lit · h 50 cm
+                    25
+
+
+
+
+                                      123                                205                                82
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A                                                         Prise double
+
+
+
+
+                                      PROJET                                              ÉDITÉ LE               DOCUMENT
+                                      Maison à étage — 1er étage                          31/12/2026             Murs 4 et 6 · Chambre 2
+            EchoPlan                  CLIENT                                              ÉCHELLE                FEUILLE
+                                      Mme Durand                                          1:40                   20 / 22
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 7 · côté Chambre 2
+Au dos : Salle d’eau 2. Mur de 1,97 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                     1,97 m
+
+
+                                                     32                          84
+                                                                Porte
+
+
+
+
+                                                                                                    H 2,50 m
+                                         25
+                                                               73 × 205
+
+
+
+                                                                          162
+                                                    35
+
+
+
+
+Élévation — Mur 8 · côté Chambre 2
+Au dos : Salle d’eau 2. Mur de 1,67 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                     1,67 m
+                                                                                         H 2,50 m
+
+
+
+
+                                              25
+
+
+
+
+                                                          48               119
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A
+
+
+
+
+                                      PROJET                                          ÉDITÉ LE                  DOCUMENT
+                                      Maison à étage — 1er étage                      31/12/2026                Murs 7 et 8 · Chambre 2
+             EchoPlan                 CLIENT                                          ÉCHELLE                   FEUILLE
+                                      Mme Durand                                      1:40                      21 / 22
+                                      12 rue des Lilas, 69003 Lyon
+Élévation — Mur 2 · côté Salle d’eau 2
+Mur de 1,53 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+
+
+                                                                     1,53 m
+
+
+
+
+                                                                                        H 2,50 m
+                                                25
+
+
+
+
+                                                          48              105
+
+
+
+
+Élévation — Mur 5 · côté Salle d’eau 2
+Mur de 1,83 m sous 2,50 m · 1 appareil · cotes en cm depuis le nu du mur et depuis le sol.
+
+
+                                                                     1,83 m
+                                                                                                   H 2,50 m
+
+
+
+
+                                                                              h 75 cm
+
+
+                                           25
+
+
+
+
+                                                        57                126
+
+
+
+
+         SUR CES DEUX FACES
+             Prise 16 A
+
+
+
+
+                                      PROJET                                            ÉDITÉ LE              DOCUMENT
+                                      Maison à étage — 1er étage                        31/12/2026            Murs 2 et 5 · Salle d’eau 2
+            EchoPlan                  CLIENT                                            ÉCHELLE               FEUILLE
+                                      Mme Durand                                        1:40                  22 / 22
+                                      12 rue des Lilas, 69003 Lyon
+

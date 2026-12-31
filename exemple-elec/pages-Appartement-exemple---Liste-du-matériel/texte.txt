@@ -1,0 +1,305 @@
+Liste du matériel
+36 appareils · 11 circuits · 5 pièces
+
+Appareillage par pièce
+Désignation                                                                                                   Qté
+
+Séjour-cuisine                                     Séjour · 20,36 m²
+   Prise 16 A                                                                                                  4
+   Sortie de câble                                                                                             1
+   Prise 20 A                                                                                                  2
+   Prise triple                                                                                                2
+   Prise double                                                                                                2
+   RJ45 double                                                                                                 1
+   Double interrupteur                                                                                         1
+   Point lumineux DCL                                                                                          2
+
+Chambre                                            10,34 m²
+   Prise double                                                                                                2
+   Interrupteur                                                                                                1
+   RJ45 + prise                                                                                                1
+   Point lumineux DCL                                                                                          1
+
+Salle d’eau                                        6,83 m²
+   Prise 20 A                                                                                                  1
+   Prise 16 A                                                                                                  1
+   Applique murale                                                                                             1
+   Double interrupteur                                                                                         1
+   Point lumineux DCL                                                                                          1
+   Bouche de VMC                                                                                               1
+
+Bureau                                             4,38 m²
+   RJ45 + prise double                                                                                         1
+   Prise 16 A                                                                                                  2
+   Interrupteur                                                                                                1
+   Point lumineux DCL                                                                                          1
+
+Entrée                                             Circulation · 3,91 m²
+   Tableau électrique                                                                                          1
+   Interrupteur                                                                                                1
+   Prise 16 A                                                                                                  1
+   Point lumineux DCL                                                                                          1
+   Détecteur de fumée                                                                                          1
+
+
+
+
+                                PROJET                                     ÉDITÉ LE       DOCUMENT
+                                Appartement exemple                        31/12/2026     Liste du matériel
+              EchoPlan          CLIENT                                     ÉCHELLE        FEUILLE
+                                Mme Durand                                 Sans échelle   1/6
+                                12 rue des Lilas, 69003 Lyon
+Tableau électrique
+
+          ID              20         20            20        32
+          1                2          3            4           5
+
+                                                                                                                   7 modules de réserve
+  1 — ID1 · 63 A 30 mA type A
+  2 — C1 · Four — Séjour-cuisine · 20 A · 2,5 mm² (Séjour-cuisine)
+  3 — C2 · Lave-vaisselle — Séjour-cuisine · 20 A · 2,5 mm² (Séjour-cuisine)
+  4 — C3 · Lave-linge — Salle d’eau · 20 A · 2,5 mm² (Salle d’eau)
+  5 — C9 · Cuisson — Séjour-cuisine · 32 A · 6 mm² (Séjour-cuisine)
+
+
+          ID              20         20            16
+          6                7          8            9
+
+                                                                                                                   8 modules de réserve
+  6 — ID2 · 40 A 30 mA type AC
+  7 — C4 · Prises cuisine 1 · 20 A · 2,5 mm² (Séjour-cuisine)
+  8 — C6 · Prises 2 · 20 A · 2,5 mm² (Chambre, Salle d’eau, Bureau, Entrée)
+  9 — C8 · Éclairage 2 · 16 A · 1,5 mm² (Salle d’eau, Bureau, Entrée)
+
+
+          ID              20         16            2
+          10              11         12            13
+
+                                                                                                                   8 modules de réserve
+  10 — ID3 · 40 A 30 mA type AC
+  11 — C5 · Prises 1 · 20 A · 2,5 mm² (Séjour-cuisine, Chambre)
+  12 — C7 · Éclairage 1 · 16 A · 1,5 mm² (Séjour-cuisine, Chambre)
+  13 — C11 · VMC · 2 A · 1,5 mm² (Salle d’eau)
+
+Les courants faibles (1 circuit) ne sont pas protégés par un disjoncteur : ils rejoignent le coffret de communication.
+
+Protections, circuit par circuit
+Circuit                                                   Points · pièces                             Câble                 Protection
+
+C1 · Four — Séjour-cuisine                                1 point · Séjour-cuisine                    10 m           20 A · 2,5 mm²
+   Circuit dédié : four, lave-linge, lave-vaisselle ou sèche-linge.
+
+C2 · Lave-vaisselle — Séjour-cuisine                      1 point · Séjour-cuisine                    11 m           20 A · 2,5 mm²
+   Circuit dédié : four, lave-linge, lave-vaisselle ou sèche-linge.
+
+C3 · Lave-linge — Salle d’eau                             1 point · Salle d’eau                        7m            20 A · 2,5 mm²
+   Circuit dédié : four, lave-linge, lave-vaisselle ou sèche-linge.
+
+C4 · Prises cuisine 1                                     6 points · Séjour-cuisine                   10 m           20 A · 2,5 mm²
+   Les prises de cuisine ne partagent pas leur circuit : six socles au plus.
+
+C5 · Prises 1                                             12 points · Séjour-cuisine, Chambre         65 m           20 A · 2,5 mm²
+C6 · Prises 2                                             7 points · Chambre, Salle d’eau,            39 m           20 A · 2,5 mm²
+                                                          Bureau, Entrée
+
+
+
+
+                                          PROJET                                      ÉDITÉ LE                DOCUMENT
+                                          Appartement exemple                         31/12/2026              Liste du matériel
+               EchoPlan                   CLIENT                                      ÉCHELLE                 FEUILLE
+                                          Mme Durand                                  Sans échelle            2/6
+                                          12 rue des Lilas, 69003 Lyon
+Protections, circuit par circuit (suite)
+Circuit                                               Points · pièces                                      Câble                 Protection
+
+C7 · Éclairage 1                                      3 points · Séjour-cuisine, Chambre                   32 m           16 A · 1,5 mm²
+C8 · Éclairage 2                                      4 points · Salle d’eau, Bureau, Entrée               31 m           16 A · 1,5 mm²
+C9 · Cuisson — Séjour-cuisine                         1 point · Séjour-cuisine                             11 m              32 A · 6 mm²
+   Circuit dédié à la plaque de cuisson.
+
+C10 · Courants faibles                                4 points · Séjour-cuisine, Chambre,                  24 m               coffret com.
+                                                      Bureau
+   Raccordés au coffret de communication, sans disjoncteur.
+
+C11 · VMC                                             1 point · Salle d’eau                                  —               2 A · 1,5 mm²
+   Circuit dédié au caisson, à placer : son câble n’est pas compté. Sans objet si la VMC est collective.
+
+
+
+Tirage — gaines et conducteurs
+Circuit                                                               Départs          Conducteur                         Gaine · longueur
+
+C1 · Four — Séjour-cuisine                                           1 départ                 10 m                       ICTA Ø20 · 10 m
+C2 · Lave-vaisselle — Séjour-cuisine                                 1 départ                 11 m                       ICTA Ø20 · 10 m
+C3 · Lave-linge — Salle d’eau                                        1 départ                  7m                         ICTA Ø20 · 6 m
+C4 · Prises cuisine 1                                           2 départs                     10 m                        ICTA Ø20 · 9 m
+C5 · Prises 1                                                   8 départs                     65 m                       ICTA Ø20 · 60 m
+C6 · Prises 2                                                   6 départs                     39 m                       ICTA Ø20 · 35 m
+C7 · Éclairage 1                                                5 départs                     32 m                       ICTA Ø16 · 29 m
+C8 · Éclairage 2                                                7 départs                     31 m                       ICTA Ø16 · 27 m
+C9 · Cuisson — Séjour-cuisine                                        1 départ                 11 m                       ICTA Ø25 · 10 m
+C10 · Courants faibles                                          3 départs                     24 m                       ICTA Ø25 · 22 m
+C11 · VMC                                                            1 départ                     —                             ICTA Ø16
+Remplissage NF C 15-100 : la section des conducteurs ne dépasse pas le tiers de celle du conduit.
+
+À commander
+Désignation                                                                                                            Qté             Unité
+
+ CONDUITS ET CONDUCTEURS
+
+Conduit ICTA Ø16 mm                                                                                                      1    cour. 100 m
+Gaine annelée souple avec tire-fil, NF EN 61386 · 56 m relevés sur le plan · jusqu'à 3 conducteurs par
+gaine · 45 m de chute
+Conduit ICTA Ø20 mm                                                                                                      2    cour. 100 m
+Gaine annelée souple avec tire-fil, NF EN 61386 · 130 m relevés sur le plan · jusqu'à 3 conducteurs par
+gaine · 72 m de chute
+Conduit ICTA Ø25 mm                                                                                                      1    cour. 100 m
+Gaine annelée souple avec tire-fil, NF EN 61386 · 32 m relevés sur le plan · jusqu'à 3 conducteurs par
+gaine · 69 m de chute
+Conducteur H07V-U 1,5 mm² — Phase — rouge                                                                                1    cour. 100 m
+Rigide cuivre 450/750 V · 26 m de parcours
+Conducteur H07V-U 1,5 mm² — Neutre — bleu clair                                                                          1    cour. 100 m
+Rigide cuivre 450/750 V · 39 m de parcours
+
+
+
+
+                                      PROJET                                           ÉDITÉ LE                    DOCUMENT
+                                      Appartement exemple                              31/12/2026                  Liste du matériel
+              EchoPlan                CLIENT                                           ÉCHELLE                     FEUILLE
+                                      Mme Durand                                       Sans échelle                3/6
+                                      12 rue des Lilas, 69003 Lyon
+À commander (suite)
+Désignation                                                                                              Qté             Unité
+
+ CONDUITS ET CONDUCTEURS (SUITE)
+
+Conducteur H07V-U 1,5 mm² — Terre — vert/jaune                                                             1    cour. 100 m
+Rigide cuivre 450/750 V · 39 m de parcours
+Conducteur H07V-U 1,5 mm² — Retour de lampe — violet                                                       1    cour. 100 m
+Rigide cuivre 450/750 V · 73 m de parcours — départs des commandes et des points lumineux
+Conducteur H07V-U 2,5 mm² — Phase — rouge                                                                  2    cour. 100 m
+Rigide cuivre 450/750 V · 142 m de parcours
+Conducteur H07V-U 2,5 mm² — Neutre — bleu clair                                                            2    cour. 100 m
+Rigide cuivre 450/750 V · 142 m de parcours
+Conducteur H07V-U 2,5 mm² — Terre — vert/jaune                                                             2    cour. 100 m
+Rigide cuivre 450/750 V · 142 m de parcours
+Conducteur H07V-U 6 mm² — Phase — rouge                                                                    2     cour. 10 m
+Rigide cuivre 450/750 V · 11 m de parcours · départ de 10,1 m, plus long que la couronne de 10 m :
+compté en couronnes entières, à rabouter en boîte ou à prendre à la coupe
+Conducteur H07V-U 6 mm² — Neutre — bleu clair                                                              2     cour. 10 m
+Rigide cuivre 450/750 V · 11 m de parcours · départ de 10,1 m, plus long que la couronne de 10 m :
+compté en couronnes entières, à rabouter en boîte ou à prendre à la coupe
+Conducteur H07V-U 6 mm² — Terre — vert/jaune                                                               2     cour. 10 m
+Rigide cuivre 450/750 V · 11 m de parcours · départ de 10,1 m, plus long que la couronne de 10 m :
+compté en couronnes entières, à rabouter en boîte ou à prendre à la coupe
+Câble F/UTP catégorie 6                                                                                    1    cour. 100 m
+4 paires, pour les prises RJ45 · 24 m au prorata des prises
+
+ ENCASTREMENT ET FINITION
+
+Boîte d’encastrement Ø 67 mm                                                                             40                 u
+Profondeur 40 mm, à sceller ou pour cloison sèche · une boîte par poste
+Plaque de finition 1 poste                                                                               15                 u
+Plaque de finition 2 postes                                                                               8                 u
+Entraxe 71 mm, horizontale ou verticale
+Plaque de finition 3 postes                                                                                3                u
+Entraxe 71 mm, horizontale ou verticale
+
+ APPAREILLAGE
+
+Prise 16 A                                                                                               25                 u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+Sortie de câble                                                                                            1                u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+Prise 20 A                                                                                                 3                u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+Prise RJ45                                                                                                 4                u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+Interrupteur                                                                                               7                u
+Mécanisme à encastrer, entraxe 60 mm, griffes ou vis
+
+ PLAFOND
+
+Bouche de VMC                                                                                              1                u
+Extraction en pièce humide, amenée d’air en pièce sèche.
+
+
+
+
+                                     PROJET                                         ÉDITÉ LE         DOCUMENT
+                                     Appartement exemple                            31/12/2026       Liste du matériel
+              EchoPlan               CLIENT                                         ÉCHELLE          FEUILLE
+                                     Mme Durand                                     Sans échelle     4/6
+                                     12 rue des Lilas, 69003 Lyon
+À commander (suite)
+Désignation                                                                                                     Qté             Unité
+
+ PLAFOND (SUITE)
+
+Détecteur de fumée                                                                                                1                u
+Obligatoire, au moins un par logement, dans la circulation qui dessert les chambres. Jamais en cuisine ni
+en salle d’eau.
+Boîte de centre DCL                                                                                               6                u
+Avec fiche et douille, crochet pour luminaire suspendu · une par point de centre
+Boîte DCL pour applique                                                                                           1                u
+Avec socle DCL, fiche et couvercle · une par applique
+
+Quantités établies sur le relevé, chutes non comprises. Les longueurs de conduit et de conducteur sont mesurées sur le plan,
+pas estimées au mètre carré : montée du tableau au plafond, passage en plafond, retombée le long du mur jusqu’à chaque
+appareil.
+
+Protection différentielle 30 mA
+   ID1 · 63 A 30 mA type A : C1 Four — Séjour-cuisine, C2 Lave-vaisselle — Séjour-cuisine, C3 Lave-linge
+   — Salle d’eau, C9 Cuisson — Séjour-cuisine
+   ID2 · 40 A 30 mA type AC : C4 Prises cuisine 1, C6 Prises 2, C8 Éclairage 2
+   ID3 · 40 A 30 mA type AC : C5 Prises 1, C7 Éclairage 1, C11 VMC
+Un différentiel de type A au minimum : les courants de défaut de la cuisson et du lave-linge peuvent comporter une composante
+continue qu’un type AC ne détecte pas.
+
+Fournitures de tableau
+Disjoncteur 2 A                                                                                                                    1
+Disjoncteur 16 A                                                                                                                   2
+Disjoncteur 20 A                                                                                                                   6
+Disjoncteur 32 A                                                                                                                   1
+Interrupteur différentiel 63 A 30 mA type A                                                                                        1
+Interrupteur différentiel 40 A 30 mA type AC                                                                                       2
+Coffret de répartition 3 rangées (39 modules)                                                                                      1
+Peigne d’alimentation (un par rangée)                                                                                              3
+Coffret de communication                                                                                                           1
+Câble — 240 m au total, mesurés sur le plan (hors chutes) — toutes sections confondues.
+
+
+
+
+                                     PROJET                                          ÉDITÉ LE               DOCUMENT
+                                     Appartement exemple                             31/12/2026             Liste du matériel
+              EchoPlan               CLIENT                                          ÉCHELLE                FEUILLE
+                                     Mme Durand                                      Sans échelle           5/6
+                                     12 rue des Lilas, 69003 Lyon
+Conformité
+Aucun écart relevé sur ce qui est vérifiable.
+  Séjour-cuisine : 14 socles, soit 2 circuits
+   Un circuit de prises 16 A en 2,5 mm² protégé par un disjoncteur 20 A porte 12 socles au maximum. Au-delà, il en faut un
+   second — la liste du matériel le prévoit.
+   Parafoudre : non évalué, à vérifier
+   Obligatoire notamment en zone d’exposition à la foudre (AQ2) ou sur une alimentation aérienne : à vérifier selon la commune
+   et le branchement. Il se pose en tête de tableau, au plus près de l’AGCP.
+   Salle d’eau : liaison équipotentielle
+   Liaison équipotentielle supplémentaire reliant les canalisations métalliques et les masses, et protection 30 mA sur tous les
+   circuits de la pièce.
+
+
+Document établi d’après les exigences usuelles de la NF C 15-100. Il ne vaut pas attestation de conformité : les volumes de la
+salle d’eau ne sont vérifiés que là où la baignoire ou la douche a été relevée, et la puissance réellement raccordée ne l’est pas.
+
+
+
+
+                                     PROJET                                        ÉDITÉ LE                DOCUMENT
+                                     Appartement exemple                           31/12/2026              Liste du matériel
+            EchoPlan                 CLIENT                                        ÉCHELLE                 FEUILLE
+                                     Mme Durand                                    Sans échelle            6/6
+                                     12 rue des Lilas, 69003 Lyon
+

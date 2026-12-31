@@ -1,0 +1,14 @@
+Séjour-cuisine : Deux suspensions et dix spots 12 | Chambre : Lampes de chevet et quatre angles 6 | Salle d’eau : Miroir encadré, douche et plafonnier 5 | Bureau : Deux paires de spots et une applique 5 | Entrée : Une paire de spots et une applique 3
+== charge-elec chargement 1778 ms
+== charge-elec Plan DXF 0 2475 ms
+== charge-elec Métré CSV 0 2314 ms
+== charge-elec Modèle 3D 0 2322 ms
+== charge-elec Liste du matériel 0 2309 ms
+== charge-elec Image du plan 0 2383 ms
+== charge-elec Image de la 3D 10260 ms
+== charge-elec PDF 13795 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-elec/Appartement charge - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-elec/Appartement chargé - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-elec/Appartement chargé - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-elec/Appartement chargé - Liste du matériel.pdf
+/home/runner/work/RoomScanner/RoomScanner/sortie/charge-elec/Appartement chargé - Plan.pdf

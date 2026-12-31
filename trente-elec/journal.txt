@@ -1,0 +1,14 @@
+== trente-elec relevé 2903 ms
+== trente-elec appareils 2780 ms
+== trente-elec Plan DXF 0 2531 ms
+== trente-elec Métré CSV 0 3742 ms
+== trente-elec Modèle 3D 0 2438 ms
+== trente-elec Liste du matériel 0 2383 ms
+== trente-elec Image du plan 0 3078 ms
+== trente-elec Image de la 3D 12796 ms
+== trente-elec PDF 17847 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-elec/Residence de trente pieces - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-elec/Résidence de trente pièces - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-elec/Résidence de trente pièces - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-elec/Résidence de trente pièces - Liste du matériel.pdf
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-elec/Résidence de trente pièces - Plan.pdf

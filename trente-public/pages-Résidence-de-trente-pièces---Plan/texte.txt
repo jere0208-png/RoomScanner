@@ -1,0 +1,418 @@
+Dossier du logement
+
+Résidence de trente pièces
+12 rue des Lilas, 69003 Lyon
+Propriétaire : Mme Durand
+
+
+
+
+   Chambre 18                                                                   Chambre 23
+         9,00 m²                                                                9,00 m²
+
+   Chambre 30                                                                   Chambre 7
+         8,99 m²                                                                9,00 m²
+
+   Chambre 17                                                                   Chambre 22
+         9,00 m²                                                                9,00 m²
+
+   Chambre 25                                                                   Chambre 6
+         9,00 m²                                                                9,00 m²
+
+   Chambre 29                                                                   Chambre 14
+         8,99 m²                                                                9,00 m²
+
+   Chambre 28                                                                   Chambre 3
+         8,99 m²                                                                9,01 m²
+
+   Chambre 24                                                                   Chambre 11
+         9,00 m²                                                                9,00 m²
+
+   Chambre 26                                                                   Chambre 8
+         8,99 m²                                                                9,00 m²
+
+   Chambre 27                                                                   Chambre 2
+         8,99 m²                                                                9,01 m²
+
+   Chambre 15                                                                   Chambre 9
+         9,00 m²                                                                9,00 m²
+
+   Chambre 19                                                                   Chambre 5
+         9,00 m²                                                                9,00 m²
+
+   Chambre 12                                                                   Chambre
+         9,00 m²                                                                9,01 m²
+
+   Chambre 16                                                                   Chambre 21
+         9,00 m²                                                                9,00 m²
+
+   Chambre 10                                                                   Chambre 4
+         9,00 m²                                                                9,01 m²
+
+   Chambre 13                                                                   Chambre 20
+         9,00 m²                                                                9,00 m²
+
+SURFACE AU SOL                          PIÈCES                   ÉDITÉ LE
+
+269,99 m²                               30                       31/12/2026
+
+Contenu du dossier
+Plan coté, ensemble et zones                                                                2à6
+
+
+
+                            PROJET                         ÉDITÉ LE         DOCUMENT
+                            Résidence de trente pièces     31/12/2026       Page de garde
+         EchoPlan           PROPRIÉTAIRE                   ÉCHELLE          FEUILLE
+                            Mme Durand                     Sans échelle     1/6
+                            12 rue des Lilas, 69003 Lyon
+ Plan d’ensemble coté
+ Cotes de façade. Le détail de chaque pièce est aux feuilles A à D. · Surface relevée : 269,99 m²                                                  Nord non relevé
+
+
+
+
+                        3,00 m                3,00 m                3,00 m                  3,00 m                3,00 m                3,00 m
+
+
+
+
+                   A                                                                  C
+3,00 m
+
+
+
+
+                                                                                                                                                                3,00 m
+                   Chambre 28            Chambre 25             Chambre 30             Chambre 18            Chambre 7             Chambre 23
+                        8,99 m²               9,00 m²               8,99 m²                 9,00 m²               9,00 m²               9,00 m²
+3,00 m
+
+
+
+
+                                                                                                                                                                3,00 m
+                   Chambre 27            Chambre 24             Chambre 29             Chambre 17            Chambre 6             Chambre 22
+                        8,99 m²               9,00 m²               8,99 m²                 9,00 m²               9,00 m²               9,00 m²
+3,00 m
+
+
+
+
+                                                                                                                                                                3,00 m
+                   Chambre 19            Chambre 15             Chambre 26             Chambre 8             Chambre 3             Chambre 14
+                        9,00 m²               9,00 m²               8,99 m²                 9,00 m²               9,01 m²               9,00 m²
+
+
+
+
+                   B                                                                  D
+3,00 m
+
+
+
+
+                                                                                                                                                                3,00 m
+                   Chambre 16            Chambre 12             Chambre 21             Chambre 5             Chambre 2             Chambre 11
+                        9,00 m²               9,00 m²               9,00 m²                 9,00 m²               9,01 m²               9,00 m²
+3,00 m
+
+
+
+
+                                                                                                                                                                3,00 m
+                   Chambre 13            Chambre 10             Chambre 20             Chambre 4              Chambre              Chambre 9
+                        9,00 m²               9,00 m²               9,00 m²                 9,01 m²               9,01 m²               9,00 m²
+
+
+
+
+                 0,90    1,20     0,90 0,89      1,20   0,91 0,89    1,20       0,90 0,90    1,20     0,90 0,90    1,20     0,90 0,89    1,20     0,91
+
+                        3,00 m                3,00 m                3,00 m                  3,00 m                3,00 m                3,00 m
+
+                                                                                18,48 m
+
+
+
+
+         MURS
+            Mur porteur (supposé, à confirmer)
+
+
+
+
+                                                 PROJET                                                  ÉDITÉ LE                   DOCUMENT
+                                                 Résidence de trente pièces                              31/12/2026                 Plan d’ensemble coté
+                  EchoPlan                       PROPRIÉTAIRE                                            ÉCHELLE                    FEUILLE
+                                                 Mme Durand                                              1:125                      2/6
+                                                 12 rue des Lilas, 69003 Lyon                                             2m
+Plan coté, zone A
+Murs, ouvertures et surfaces relevés au scan — cotes en mètres.                                                                        Nord non relevé
+
+
+
+
+                                  3,00 m                                  3,00 m                         3,00 m                              3,00 m
+       3,00 m
+
+
+
+
+                               Chambre 28                           Chambre 25                       Chambre 30                          Chambre 18
+                                   8,99 m²                                9,00 m²                        8,99 m²                             9,00 m²
+
+                                    0,83                                   0,83                           0,83                                   0,83
+       3,00 m
+
+
+
+
+                                                                                                                                             C
+
+
+                               Chambre 27                           Chambre 24                       Chambre 29                          Chambre 17
+                                   8,99 m²                                9,00 m²                        8,99 m²                             9,00 m²
+
+                                    0,83                                   0,83                           0,83                                   0,83
+       3,00 m
+
+
+
+
+                               Chambre 19                           Chambre 15                       Chambre 26                           Chambre 8
+                                   9,00 m²                                9,00 m²                        8,99 m²                             9,00 m²
+
+                                    0,83                                   0,83                           0,83                                   0,83
+       3,00 m
+
+
+
+
+                                                                            B                                                                D
+
+                               Chambre 16                           Chambre 12                       Chambre 21                           Chambre 5
+                                   9,00 m²                                9,00 m²                        9,00 m²                             9,00 m²
+
+                                    0,83                                   0,83                           0,83                                   0,83
+
+
+  MURS
+      Mur porteur (supposé, à confirmer)                                                                                                  Chambre 4
+                                               Chambre
+                                                                                    Ch. 10                         Ch. 20                    9,01 m²
+                                                  13
+                                                                                    9,00 m²                        9,00 m²
+                                                9,00 m²
+
+                                           PROJET                                             ÉDITÉ LE                       DOCUMENT
+                                           Résidence de trente pièces                         31/12/2026                     Plan coté, zone A
+                EchoPlan                   PROPRIÉTAIRE                                       ÉCHELLE                        FEUILLE
+                                           Mme Durand                                         1:75                           3/6
+                                           12 rue des Lilas, 69003 Lyon                                  1m
+                                   8,99 m²                                9,00 m²                        8,99 m²                          9,00 m²
+
+
+
+
+Plan coté, zone B
+Murs, ouvertures et surfaces relevés au scan — cotes en mètres.                                                                     Nord non relevé
+                                               0,83                                 0,83                           0,83                               0,83
+       3,00 m
+
+
+
+
+                               Chambre 27                           Chambre 24                        Chambre 29                        Chambre 17
+                                   8,99 m²                                9,00 m²                        8,99 m²                          9,00 m²
+
+                                    0,83                                   0,83                           0,83                                0,83
+
+                                                                            A                                                             C
+       3,00 m
+
+
+
+
+                               Chambre 19                           Chambre 15                        Chambre 26                        Chambre 8
+                                   9,00 m²                                9,00 m²                        8,99 m²                          9,00 m²
+
+                                    0,83                                   0,83                           0,83                                0,83
+       3,00 m
+
+
+
+
+                               Chambre 16                           Chambre 12                        Chambre 21                        Chambre 5
+                                   9,00 m²                                9,00 m²                        9,00 m²                          9,00 m²
+
+                                    0,83                                   0,83                           0,83                            D0,83
+       3,00 m
+
+
+
+
+                               Chambre 13                           Chambre 10                        Chambre 20                        Chambre 4
+                                   9,00 m²                                9,00 m²                        9,00 m²                          9,01 m²
+
+
+
+
+                        0,90        1,20           0,90      0,89          1,20        0,91    0,89       1,20        0,90       0,90         1,20
+
+                                  3,00 m                                  3,00 m                         3,00 m                           3,00 m
+
+
+
+
+  MURS
+      Mur porteur (supposé, à confirmer)
+
+
+
+
+                                           PROJET                                             ÉDITÉ LE                    DOCUMENT
+                                           Résidence de trente pièces                         31/12/2026                  Plan coté, zone B
+                EchoPlan                   PROPRIÉTAIRE                                       ÉCHELLE                     FEUILLE
+                                           Mme Durand                                         1:75                        4/6
+                                           12 rue des Lilas, 69003 Lyon                                  1m
+                    Plan coté, zone C
+                    Murs, ouvertures et surfaces relevés au scan — cotes en mètres.                                                                           Nord non relevé
+
+
+
+
+                     3,00 m                              3,00 m                                  3,00 m                         3,00 m
+
+
+
+
+                                                                                                                                                                  3,00 m
+                   Chambre 30                         Chambre 18                            Chambre 7                       Chambre 23
+                     8,99 m²                              9,00 m²                                9,00 m²                        9,00 m²
+
+                      0,83                                 0,83                                   0,83                           0,83
+
+
+
+
+                                                                                                                                                                  3,00 m
+                          A
+
+
+                   Chambre 29                         Chambre 17                            Chambre 6                       Chambre 22
+                     8,99 m²                              9,00 m²                                9,00 m²                        9,00 m²
+
+                      0,83                                 0,83                                   0,83                           0,83
+
+
+
+
+                                                                                                                                                                  3,00 m
+
+                   Chambre 26                          Chambre 8                            Chambre 3                       Chambre 14
+                     8,99 m²                              9,00 m²                                9,01 m²                        9,00 m²
+
+                      0,83                                 0,83                                   0,83                           0,83
+                                                                                                                                                                  3,00 m
+
+
+
+
+                          B                                                                        D
+
+                   Chambre 21                          Chambre 5                            Chambre 2                       Chambre 11
+                     9,00 m²                              9,00 m²                                9,01 m²                        9,00 m²
+
+                      0,83                                 0,83                                   0,83                           0,83
+                                                                                                                                                                  3,00 m
+
+
+
+
+                      MURS
+                             Mur porteur (supposé, à confirmer)
+                                                                      Chambre
+         9,00 m²
+Ch. 20
+
+
+
+
+                                                                                                             Ch.                           Ch. 9
+                                                                          4
+                                                                                                           9,01 m²                        9,00 m²
+                                                                       9,01 m²
+
+                                                                  PROJET                                             ÉDITÉ LE                       DOCUMENT
+                                                                  Résidence de trente pièces                         31/12/2026                     Plan coté, zone C
+                                   EchoPlan                       PROPRIÉTAIRE                                       ÉCHELLE                        FEUILLE
+                                                                  Mme Durand                                         1:75                           5/6
+                                                                  12 rue des Lilas, 69003 Lyon                                  1m
+  8,99 m²                                  9,00 m²                                9,00 m²                        9,00 m²
+
+
+
+
+ Plan coté, zone D
+ Murs, ouvertures et surfaces relevés au scan — cotes en mètres.                                                                            Nord non relevé
+                 0,83                                  0,83                                 0,83                           0,83
+
+
+
+
+                                                                                                                                                3,00 m
+Chambre 29                             Chambre 17                            Chambre 6                        Chambre 22
+  8,99 m²                                  9,00 m²                                9,00 m²                        9,00 m²
+
+       0,83                                 0,83                                   0,83                           0,83
+
+          A                                                                         C
+
+
+
+
+                                                                                                                                                3,00 m
+Chambre 26                              Chambre 8                            Chambre 3                        Chambre 14
+  8,99 m²                                  9,00 m²                                9,01 m²                        9,00 m²
+
+       0,83                                 0,83                                   0,83                           0,83
+
+
+
+
+                                                                                                                                                3,00 m
+Chambre 21                              Chambre 5                            Chambre 2                        Chambre 11
+  9,00 m²                                  9,00 m²                                9,01 m²                        9,00 m²
+
+       0,83B                                0,83                                   0,83                           0,83
+
+
+
+
+                                                                                                                                                3,00 m
+Chambre 20                              Chambre 4                             Chambre                         Chambre 9
+  9,00 m²                                  9,01 m²                                9,01 m²                        9,00 m²
+
+
+
+       1,20
+0,89                 0,90       0,90        1,20           0,90       0,90         1,20        0,90    0,89       1,20        0,91
+
+  3,00 m                                  3,00 m                                  3,00 m                         3,00 m
+
+
+
+
+       MURS
+              Mur porteur (supposé, à confirmer)
+
+
+
+
+                                                   PROJET                                             ÉDITÉ LE                    DOCUMENT
+                                                   Résidence de trente pièces                         31/12/2026                  Plan coté, zone D
+                    EchoPlan                       PROPRIÉTAIRE                                       ÉCHELLE                     FEUILLE
+                                                   Mme Durand                                         1:75                        6/6
+                                                   12 rue des Lilas, 69003 Lyon                                  1m
+

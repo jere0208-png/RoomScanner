@@ -1,0 +1,28 @@
+/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py:707: RuntimeWarning: overflow encountered in scalar subtract
+  v0, v1 = inverse_trans.transform([v0t - delta, v1t + delta])
+== Appartement charge - Plan.dxf 43109
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [10.36, 8.56]
+    ECHOPLAN-CLOISONS POLYLINE 4
+    ECHOPLAN-COTES LINE 80
+    ECHOPLAN-COTES TEXT 16
+    ECHOPLAN-ECLAIRAGE CIRCLE 26
+    ECHOPLAN-ECLAIRAGE TEXT 26
+    ECHOPLAN-ELEC CIRCLE 34
+    ECHOPLAN-ELEC TEXT 34
+    ECHOPLAN-FENETRES LINE 5
+    ECHOPLAN-MEUBLES POLYLINE 39
+    ECHOPLAN-MURS POLYLINE 6
+    ECHOPLAN-OUVERTURES LINE 1
+    ECHOPLAN-PIECES TEXT 10
+    ECHOPLAN-PORTES LINE 8
+    ECHOPLAN-PORTES POLYLINE 4
+    ECHOPLAN-VOLETS POLYLINE 5
+    ouvertes sur MURS : 0
+== Appartement chargé - Modèle 3D.obj 8331 sommets 2006 faces ; de [-0.24, 0.0, -0.24] à [8.24, 2.5, 6.24]
+    {'Sols — Séjour-cuisine': 29, 'Sols — Chambre': 9, 'Sols — Salle d’eau': 9, 'Sols — Bureau': 7, 'Sols — Entrée': 3, 'Menuiseries': 54, 'Murs': 417, 'Appareillage': 405, 'Meubles': 1073}
+# Appartement chargé — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 0 0 0 0.851 0.733 0.596
+

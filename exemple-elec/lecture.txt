@@ -1,0 +1,29 @@
+/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py:704: RuntimeWarning: overflow encountered in scalar subtract
+  delta = (v1t - v0t) * margin
+/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py:885: RuntimeWarning: overflow encountered in scalar subtract
+  delta = (upper_t - lower_t) * view_margin
+== Appartement exemple - Plan.dxf 38195
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [10.1, 8.56]
+    ECHOPLAN-CLOISONS POLYLINE 4
+    ECHOPLAN-COTES LINE 80
+    ECHOPLAN-COTES TEXT 16
+    ECHOPLAN-ECLAIRAGE CIRCLE 8
+    ECHOPLAN-ECLAIRAGE TEXT 8
+    ECHOPLAN-ELEC CIRCLE 28
+    ECHOPLAN-ELEC TEXT 28
+    ECHOPLAN-FENETRES LINE 5
+    ECHOPLAN-MEUBLES POLYLINE 39
+    ECHOPLAN-MURS POLYLINE 6
+    ECHOPLAN-OUVERTURES LINE 1
+    ECHOPLAN-PIECES TEXT 10
+    ECHOPLAN-PORTES LINE 8
+    ECHOPLAN-PORTES POLYLINE 4
+    ouvertes sur MURS : 0
+== Appartement exemple - Modèle 3D.obj 6891 sommets 1700 faces ; de [-0.24, 0.0, -0.24] à [8.24, 2.5, 6.24]
+    {'Sols — Séjour-cuisine': 29, 'Sols — Chambre': 9, 'Sols — Salle d’eau': 9, 'Sols — Bureau': 7, 'Sols — Entrée': 3, 'Murs': 417, 'Menuiseries': 24, 'Appareillage': 345, 'Meubles': 857}
+# Appartement exemple — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 0 0 0 0.851 0.733 0.596
+

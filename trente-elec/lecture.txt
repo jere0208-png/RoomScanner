@@ -1,0 +1,54 @@
+/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py:707: RuntimeWarning: overflow encountered in scalar subtract
+  v0, v1 = inverse_trans.transform([v0t - delta, v1t + delta])
+/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py:887: RuntimeWarning: overflow encountered in scalar subtract
+  new_range = [lower_t - delta, upper_t + delta]
+== Residence de trente pieces - Plan.dxf 143553
+   lecture stricte : oui
+   version AC1009 unités 4 fautes [] corrigées []
+   étendue (m) [20.1, 17.1]
+    ECHOPLAN-COTES LINE 355
+    ECHOPLAN-COTES TEXT 71
+    ECHOPLAN-ECLAIRAGE CIRCLE 31
+    ECHOPLAN-ECLAIRAGE TEXT 31
+    ECHOPLAN-ELEC CIRCLE 294
+    ECHOPLAN-ELEC TEXT 294
+    ECHOPLAN-FENETRES LINE 6
+    ECHOPLAN-MEUBLES POLYLINE 30
+    ECHOPLAN-MURS POLYLINE 1
+    ECHOPLAN-PIECES TEXT 60
+    ECHOPLAN-PORTES LINE 48
+    ECHOPLAN-PORTES POLYLINE 24
+    ouvertes sur MURS : 0
+== Résidence de trente pièces - Modèle 3D.obj 25930 sommets 6394 faces ; de [-0.24, 0.0, -0.24] à [18.25, 2.5, 15.25]
+    {'Sols — Chambre': 3, 'Sols — Chambre 2': 4, 'Sols — Chambre 3': 4, 'Sols — Chambre 4': 3, 'Sols — Chambre 6': 3, 'Sols — Chambre 7': 3, 'Sols — Chambre 8': 3, 'Sols — Chambre 9': 3, 'Sols — Chambre 10': 3, 'Sols — Chambre 11': 3, 'Sols — Chambre 12': 3, 'Sols — Chambre 13': 3, 'Sols — Chambre 15': 4, 'Sols — Chambre 16': 3, 'Sols — Chambre 17': 3, 'Sols — Chambre 18': 4, 'Sols — Chambre 20': 4, 'Sols — Chambre 22': 3, 'Sols — Chambre 23': 3, 'Sols — Chambre 24': 4, 'Sols — Chambre 25': 4, 'Sols — Chambre 26': 3, 'Sols — Chambre 27': 3, 'Murs': 1724, 'Menuiseries': 33, 'Appareillage': 3155, 'Meubles': 1392, 'Sols — Chambre 28': 2, 'Sols — Chambre 30': 2, 'Sols — Chambre 29': 2, 'Sols — Chambre 19': 2, 'Sols — Chambre 14': 2, 'Sols — Chambre 21': 2, 'Sols — Chambre 5': 2}
+# Résidence de trente pièces — exporté par EchoPlan
+# Unités : mètres. Y vers le haut. Couleur par sommet : v x y z r g b.
+v 11.998 0 12.001 0.851 0.733 0.596
+
+Traceback (most recent call last):
+  File "/home/runner/work/RoomScanner/RoomScanner/sortie/trente-elec/../../tools/essai-exports/voir.py", line 33, in <module>
+    ax.add_collection3d(Poly3DCollection([[(v[i][0], -v[i][2], v[i][1]) for i in q] for q in faces], facecolors=[col[q[0]] for q in faces], edgecolors='#00000030', linewidths=.2))
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 3156, in add_collection3d
+    self.auto_scale_xyz(col._faces[..., 0],
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 674, in auto_scale_xyz
+    self.autoscale_view()
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 748, in autoscale_view
+    self._autoscale_axis(
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 710, in _autoscale_axis
+    set_bound(v0, v1, self._view_margin)
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 848, in set_zbound
+    self._set_bound3d(self.get_zbound, self.set_zlim, self.zaxis_inverted,
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 774, in _set_bound3d
+    set_lim(sorted((lower, upper), reverse=bool(axis_inverted())),
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 1115, in set_zlim
+    return self._set_lim3d(self.zaxis, bottom, top, emit=emit, auto=auto,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.12/site-packages/mpl_toolkits/mplot3d/axes3d.py", line 898, in _set_lim3d
+    return axis._set_lim(lower, upper, emit=emit, auto=auto)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.12/site-packages/matplotlib/axis.py", line 1263, in _set_lim
+    v0 = self.axes._validate_converted_limits(v0, self.convert_units)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/.local/lib/python3.12/site-packages/matplotlib/axes/_base.py", line 3913, in _validate_converted_limits
+    raise ValueError("Axis limits cannot be NaN or Inf")
+ValueError: Axis limits cannot be NaN or Inf

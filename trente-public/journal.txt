@@ -1,0 +1,11 @@
+== trente-public relevé 2878 ms
+== trente-public Plan DXF 0 3245 ms
+== trente-public Tableau des surfaces 0 2369 ms
+== trente-public Modèle 3D 0 2401 ms
+== trente-public Image du plan 0 4825 ms
+== trente-public Image de la 3D 9961 ms
+== trente-public PDF 15047 ms
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-public/Residence de trente pieces - Plan.dxf
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-public/Résidence de trente pièces - Métré.csv
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-public/Résidence de trente pièces - Modèle 3D.obj
+/home/runner/work/RoomScanner/RoomScanner/sortie/trente-public/Résidence de trente pièces - Plan.pdf
