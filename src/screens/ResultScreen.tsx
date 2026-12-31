@@ -973,6 +973,7 @@ export function ResultScreen() {
     setExistantOuvert(true);
   }, []);
   const existant = useScanStore((s) => s.existant);
+  const reperes = useScanStore((s) => s.reperes);
   const [checking, setChecking] = useState(false);
   // Choix du format d'export : plan PDF, modèle 3D, ou image de la vue.
   const [exporting, setExporting] = useState(false);
@@ -2700,10 +2701,10 @@ export function ResultScreen() {
                 walls: st.walls,
                 openings: st.openings,
                 rooms: st.rooms,
-                fixtures: st.fixtures,
+                fixtures: modeElec ? st.fixtures : [],
                 photos: [],
                 objects: st.objects,
-                ceiling: st.ceiling,
+                ceiling: modeElec ? st.ceiling : [],
               },
               n,
             );
@@ -2716,7 +2717,8 @@ export function ResultScreen() {
         return;
       }
       const obj = buildObj(
-        { walls, openings, objects, rooms, fixtures, ceiling },
+        // Comme à l'écran : la maquette ne porte l'électricité que dans son mode.
+        { walls, openings, objects, rooms, fixtures: modeElec ? fixtures : [], ceiling: modeElec ? ceiling : [] },
         scanName,
       );
       await RoomScan.shareText(obj, objFilename(scanName));
@@ -2732,7 +2734,7 @@ export function ResultScreen() {
    */
   const listeDeLaMaison = () => {
     const t = useScanStore.getState();
-    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings, t.objects);
+    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings, t.objects, t.reperes);
     const niveauDeLaPiece = new Map(t.rooms.map((r) => [r.id, niveauDe(r)]));
     const rang = (id?: string) => niveauDeLaPiece.get(id ?? '') ?? 0;
     return {
@@ -2759,7 +2761,7 @@ export function ResultScreen() {
       placement,
       cheminements?.parCircuit,
       ceiling,
-      { worktops: wallWorktops, logement },
+      { worktops: wallWorktops, logement, reperes },
     );
     // Les constats de pose rejoignent la conformité du document.
     liste.issues.push(...constatsDePose(walls, openings, roomInputs, fixtures));
@@ -2792,6 +2794,8 @@ export function ResultScreen() {
        `exportOuvert`. */
     if (!exportOuvert('la liste du matériel')) return;
     try {
+      // Ce qui part ne se renumérote plus (voir `reperes`).
+      useScanStore.getState().ecrireLesReperes();
       const { liste: list, pull, buy, chutes } = niveaux.length > 1 ? listeDeLaMaison() : listeDuNiveau();
       // Et la chute de tension de chaque circuit trop long.
       list.issues.push(...constatsDeChute(chutes));
@@ -2824,6 +2828,7 @@ export function ResultScreen() {
        `exportOuvert`. */
     if (!exportOuvert('le tableur')) return;
     try {
+      useScanStore.getState().ecrireLesReperes();
       // Le CSV chiffre AUSSI les constats : mêmes yeux que le PDF.
       const { liste: list, buy, chutes } = listeDuNiveau();
       /*
@@ -2902,8 +2907,9 @@ export function ResultScreen() {
     if (!exportOuvert('le DXF')) return;
     try {
       await RoomScan.shareText(
-        // Le plafond (rubans LED compris) en mode Électricité, là où il existe.
-        buildDxf({ walls, openings, rooms, fixtures, objects, ceiling: modeElec ? ceiling : [] }),
+        // L'appareillage et le plafond (rubans LED compris) en mode Électricité,
+        // là où ils existent : l'écran et le PDF les taisent ailleurs.
+        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects, ceiling: modeElec ? ceiling : [] }),
         // Le niveau s'écrit comme au PDF et au tableur (voir `nomDeFichier`).
         dxfFilename(scanName, niveaux.length > 1 ? nomDuNiveau(niveauCourant) : undefined),
       );
@@ -3603,8 +3609,8 @@ export function ResultScreen() {
     [fige.rooms, fige.parts, fige.objects],
   );
   const cheminements = useMemo(
-    () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings),
-    [fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings],
+    () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings, reperes),
+    [fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings, reperes],
   );
 
   /**
@@ -3661,7 +3667,7 @@ export function ResultScreen() {
     */
     if (niveaux.length > 1) {
       const tout = useScanStore.getState();
-      return circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling, tout.objects);
+      return circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling, tout.objects, reperes);
     }
     const pieceDe = (f: Fixture) =>
       piecesDesCircuits.find((r) => r.id === fige.placement.get(f.id));
@@ -3674,11 +3680,14 @@ export function ResultScreen() {
       (id) => piecesDesCircuits.find((r) => r.id === id)?.name,
       nombreDePrincipales(fige.roomInputs),
       surfaceDesPieces(fige.roomInputs),
+      reperes,
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fige.fixtures, piecesDesCircuits, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length]);
+  }, [fige.fixtures, piecesDesCircuits, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length, reperes]);
   const marks = useMemo(() => pointMarks(circuitsDuPlan), [circuitsDuPlan]);
+  // Un numéro montré se garde : la prise ajoutée ensuite prend le suivant (voir `reperes`).
+  useEffect(() => useScanStore.getState().retenirLesReperes(), [circuitsDuPlan]);
   /*
     D'UNE FENÊTRE À L'AUTRE — iOS refuse d'en présenter une pendant qu'une
     autre se retire : on laisse la première partir.
@@ -5381,7 +5390,7 @@ export function ResultScreen() {
       alerte(
         'Aucune place libre',
         fix.type === 'poser' && fix.kind === 'tableau'
-          ? 'Le tableau ne va ni dans une salle d’eau ni dans les WC, et aucun ' +
+          ? 'L’app ne pose le tableau ni dans une salle d’eau ni dans les WC, et aucun ' +
               'autre mur n’est libre. Posez-le à la main dans une autre pièce.'
           : 'Les murs de la pièce sont pris — meubles, menuiseries, appareils ' +
               'déjà posés — ou trop près de la douche. Déplacez un meuble, ou ' +
@@ -6154,7 +6163,8 @@ export function ResultScreen() {
             cableRoutes={showRoutes ? cheminements?.traces : undefined}
             showFixtures={showFixtures}
             circuitMarks={showRoutes ? marks : undefined}
-            filigrane={filigrane}
+            // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
+            filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}

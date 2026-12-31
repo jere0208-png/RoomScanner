@@ -131,9 +131,9 @@ describe('le métré en tableur', () => {
     expect(lignes()).toContain('Séjour;Séjour;Prise 16 A;6');
     expect(lignes()).toContain('Cuisine;Cuisine;Prise 20 A;3');
     // Le circuit porte sa nature en clair, pas son code interne.
-    expect(lignes()).toContain('Prises 1;Prises 16 A;8;2,5;20;42,5;Séjour');
+    expect(lignes()).toContain('C1 · Prises 1;Prises 16 A;8;2,5;20;42,5;Séjour');
     // Un différentiel sans circuit le dit : c'est une ligne à trancher.
-    expect(lignes()).toContain('Différentiel type AC 1;AC;40;à répartir');
+    expect(lignes()).toContain('ID2 · Différentiel type AC 1;AC;40;à répartir');
     // Et ce qui manque se chiffre aussi.
     expect(csv()).toContain('À CORRIGER');
   });
