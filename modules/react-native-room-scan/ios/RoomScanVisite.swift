@@ -820,7 +820,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     r.scene = scene
     r.pointOfView = oeil
     var cpu: [Double] = [], gpu: [Double] = [], tout: [Double] = []
+    let depart = CACurrentMediaTime()
     for k in 0..<150 {
+      // Un simulateur lent ne doit pas figer l'app : cinq secondes au plus.
+      if CACurrentMediaTime() - depart > 5 { break }
       let p = MTLRenderPassDescriptor()
       p.colorAttachments[0].texture = couleur4
       p.colorAttachments[0].resolveTexture = sortie
@@ -836,16 +839,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       ordre.commit()
       ordre.waitUntilCompleted()
       let t2 = CACurrentMediaTime()
-      guard k >= 30 else { continue }
+      guard k >= 15 else { continue }
       cpu.append((t1 - t0) * 1000)
       gpu.append((ordre.gpuEndTime - ordre.gpuStartTime) * 1000)
       tout.append((t2 - t0) * 1000)
     }
+    guard tout.count >= 10 else { return }
     func q(_ v: [Double], _ part: Double) -> Double { v.sorted()[Int(Double(v.count - 1) * part)] }
     let o = oeil.position
     let ligne = String(
-      format: "x %.2f z %.2f | preparer %.3f | carte %.3f | image mediane %.3f premier quart %.3f p90 %.3f\n",
-      o.x, o.z, q(cpu, 0.5), q(gpu, 0.5), q(tout, 0.5), q(tout, 0.25), q(tout, 0.9))
+      format: "x %.2f z %.2f | preparer %.3f | carte %.3f | image mediane %.3f premier quart %.3f p90 %.3f images %d\n",
+      o.x, o.z, q(cpu, 0.5), q(gpu, 0.5), q(tout, 0.5), q(tout, 0.25), q(tout, 0.9), tout.count)
     let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("temps.txt")
     let avant = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
     try? (avant + ligne).write(to: f, atomically: true, encoding: .utf8)

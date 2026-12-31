@@ -1,4 +1,4 @@
-// Écrit le parcours Maestro des vues : node parcours.js <fichier>
+// Écrit le parcours Maestro des vues : node parcours.js <fichier> 
 const VUES = require(process.env.PLANCHE ? '../banc/vues-planche.json' : '../banc/vues.json'); const fs = require('fs');
 const w = (ms) => `- waitForAnimationToEnd:\n    timeout: ${ms}\n`; let s = 'appId: ${APP_ID}\nname: Planche\n---\n- launchApp\n- runFlow: commun/vers-accueil.yaml\n- runFlow: commun/ouvrir-exemple.yaml\n';
 s += '- tapOn: "Visiter"\n- extendedWaitUntil:\n    visible: "Retour au plan"\n    timeout: 60000\n' + w(6000);
