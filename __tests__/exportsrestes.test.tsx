@@ -5,6 +5,7 @@
  *     un différentiel sans départ ;
  *   — un étage sans tableau n'avait pas son plan des gaines ;
  *   — un petit logement avait deux feuilles presque vides, métré et menuiseries ;
+ *   — deux murs de face sur une feuille n'avaient pas de légende ;
  */
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
 import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
@@ -136,5 +137,28 @@ describe('le métré et les menuiseries', () => {
   it('et gardent la leur quand il est grand', () => {
     const s = sommaireDuDossier(dossier(16, 4) as never, false, { metre: true });
     expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré', 'Menuiseries']);
+  });
+});
+
+describe('deux murs de face sur une feuille', () => {
+  it('ont une légende commune, sans doublon, au-dessus du cartouche', () => {
+    const g = grille(1, 1);
+    const f = (id: string, wallId: string, kind: string) => ({ id, kind, wallId, along: 1.5, height: 0.3, side: 1 });
+    const scan = {
+      name: 'Essai', openings: [], objects: [], modeElec: true, ...g,
+      fixtures: ['h0-0', 'v1-0', 'h0-1', 'v0-0'].flatMap((w, i) => [f(`p${i}`, w, 'prise'), f(`q${i}`, w, 'rj45')].map((x, k) => ({ ...x, along: 1 + k }))),
+    };
+    const deux = feuilles(buildScanPdf(scan as never, false, { metre: false, elevations: true } as never)).filter(
+      (p) => p.filter((m) => m.corps === 13 && m.mot.startsWith('\xc9l\xe9vation')).length === 2 || dit(p).includes('SUR CES DEUX FACES'),
+    );
+    expect(deux.length).toBeGreaterThan(0);
+    for (const p of deux) {
+      const titre = p.filter((m) => m.mot === 'SUR CES DEUX FACES');
+      expect(titre).toHaveLength(1);
+      const lignes = p.filter((m) => m.y < titre[0].y && m.y > 96 && m.x > 60);
+      const noms = lignes.map((m) => m.mot);
+      expect(noms.length).toBeGreaterThan(1);
+      expect(new Set(noms).size).toBe(noms.length);
+    }
   });
 });

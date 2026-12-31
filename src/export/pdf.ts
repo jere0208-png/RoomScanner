@@ -7179,6 +7179,23 @@ function zoneDeLaFace(cadre: { haut: number; bas: number }, avecPhotos: boolean)
   };
 }
 
+/** Juste au-dessus du cartouche : le bas de la légende commune à deux faces. */
+const BAS_DE_LA_LEGENDE = FRAME.y + TITLE_H + 8;
+
+/**
+ * LE PARTAGE DE LA FEUILLE ENTRE DEUX FACES, leur légende réservée en pied. Sa
+ * hauteur se compte au plus large, avant le dessin : une ligne par sorte
+ * d'appareil, une pour les plaques, une pour l'autre face.
+ */
+function cadreDeDeuxFaces(ctx: SheetContext, a: FaceAElever, b: FaceAElever) {
+  const surElles = (ctx.fixtures ?? []).filter((f) => f.wallId === a.wall.id || f.wallId === b.wall.id);
+  const lignes = surElles.length > 0 ? new Set(surElles.map((f) => f.kind)).size + 2 : 0;
+  const place = lignes > 0 ? (Math.ceil(lignes / 2) + 1) * CADRE_LIGNE + CADRE_MARGE * 2 : 0;
+  const { haut } = CADRE_FEUILLE;
+  const bas = Math.max(CADRE_FEUILLE.bas, place > 0 ? BAS_DE_LA_LEGENDE + place + 8 : 0);
+  return { haut, bas, milieu: (haut + bas) / 2, place };
+}
+
 /**
  * DEUX FACES SUR UNE FEUILLE — relevé des revues du dossier : une feuille
  * par mur, à moitié vide, et des échelles qui changent d'une feuille à
@@ -7197,12 +7214,22 @@ function elevationsDeDeuxFaces(
   titreCourt?: string,
 ): string {
   const d = new Draw();
-  const { haut, bas } = CADRE_FEUILLE;
-  const milieu = (haut + bas) / 2;
+  const { haut, bas, milieu, place } = cadreDeDeuxFaces(ctx, a, b);
   const ra = dessinerUneFace(d, ctx, a.wall, [], a.cote, { haut, bas: milieu + 4 }, echelle);
   // Un filet sépare les deux faces : deux dessins, pas un.
   d.line(FRAME.x + 30, milieu - 2, FRAME.x + FRAME.w - 30, milieu - 2, 0.5, '#D6DBE3');
   const rb = dessinerUneFace(d, ctx, b.wall, [], b.cote, { haut: milieu - 20, bas }, echelle);
+  /*
+    UNE LÉGENDE POUR LES DEUX FACES : sous chaque demi-dessin il n'y avait
+    jamais la place, et la feuille se photocopie seule. Ce qui est sur l'une et
+    sur l'autre ne se dit qu'une fois.
+  */
+  const legende = [...ra.legende, ...rb.legende].filter((l, i, t) => t.findIndex((o) => o.texte === l.texte) === i);
+  if (place > 0 && legende.length > 0) {
+    const rangs = Math.ceil(legende.length / 2);
+    const cote = (de: number) => ({ titre: de === 0 ? 'SUR CES DEUX FACES' : ' ', teinte: ENCRE_ELEC, lignes: legende.slice(de, de + rangs) });
+    drawLegendBox(d, FRAME.x + 40, BAS_DE_LA_LEGENDE, FRAME.w - 80, legende.length > 1 ? [[cote(0)], [cote(rangs)]] : [[cote(0)]]);
+  }
   drawSheetChrome(d, {
     project: ctx.name,
     filename: ctx.filename,
@@ -7283,7 +7310,7 @@ function dessinerUneFace(
   cote: 1 | -1 | undefined,
   cadre: { haut: number; bas: number },
   echelleImposee?: EchelleChoisie,
-): { titre: string; echelle: EchelleChoisie } {
+): { titre: string; echelle: EchelleChoisie; legende: LegendLine[] } {
   const walls = ctx.walls;
   const rooms = ctx.rooms ?? [];
   const side = cote ?? interiorSide(wall, walls, rooms);
@@ -8033,6 +8060,7 @@ function dessinerUneFace(
     pose sous le dessin, à gauche, quand la place y est (pas de photos, et
     pas de chaîne de cotes à couvrir).
   */
+  const legende: LegendLine[] = [];
   if (cliches.length === 0 && (poses.length > 0 || dos.length > 0)) {
     const kindsMontres = [
       ...new Set(grappes.map((g) => (g.membres.length > 1 ? postsOf(g.membres[0].f.kind)[0] ?? g.membres[0].f.kind : g.membres[0].f.kind))),
@@ -8050,6 +8078,7 @@ function dessinerUneFace(
         symbole: { paths: assemblySymbol(dos[0].kind), color: ENCRE_DOS },
       });
     }
+    legende.push(...lignes);
     const parColonne = 5;
     const colonnes: LegendSection[][] = [];
     for (let i = 0; i < lignes.length; i += parColonne) {
@@ -8059,12 +8088,13 @@ function dessinerUneFace(
     const hautLegende = rangs * CADRE_LIGNE + CADRE_MARGE * 2;
     const basDuDessin = y0 - 50;
     const yLegende = cadre.bas + 4;
-    if (yLegende + hautLegende < basDuDessin) {
+    // À deux sur la feuille, la légende est commune (voir `elevationsDeDeuxFaces`).
+    if (!echelleImposee && yLegende + hautLegende < basDuDessin) {
       drawLegendBox(d, FRAME.x + 40, yLegende, Math.min(FRAME.w - 80, 230 * colonnes.length), colonnes);
     }
   }
 
-  return { titre: numero ? `Mur ${numero} — ${quoi}` : `Élévation — ${quoi}`, echelle };
+  return { titre: numero ? `Mur ${numero} — ${quoi}` : `Élévation — ${quoi}`, echelle, legende };
 }
 
 /**
@@ -10146,8 +10176,9 @@ function planifierUnNiveau(
     commune reste lisible : au 1:50 au moins. Voir `elevationsDeDeuxFaces`.
   */
   const pieceDe = (f: FaceAElever) => pieceDuCote(f.wall, f.cote, ctx.walls, ctx.rooms ?? []);
-  const zoneMoitie = zoneDeLaFace({ haut: CADRE_FEUILLE.haut, bas: (CADRE_FEUILLE.haut + CADRE_FEUILLE.bas) / 2 + 4 }, false);
   const echelleCommune = (a: FaceAElever, b: FaceAElever): EchelleChoisie | null => {
+    const cadre = cadreDeDeuxFaces(ctx, a, b);
+    const zoneMoitie = zoneDeLaFace({ haut: cadre.haut, bas: cadre.milieu + 4 }, false);
     const e = [a, b].map((f) => {
       const len = wallFace(f.wall, wallQuads(ctx.walls).get(f.wall.id), f.cote).len;
       return echelleElevation(zoneMoitie.w, zoneMoitie.h, len, f.wall.height);
