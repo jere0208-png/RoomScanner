@@ -42,8 +42,13 @@ export interface RetoursPoses {
   ecartes: Partial<Record<Ecarte, number>>;
 }
 
-/** Un seul retour, posé ; ou pourquoi il ne peut pas l'être. `prise` : la surface qu'il retire (m²). */
-function poser(murs: readonly WallSeg[], m: RetourDuMur, r: RetourDuMur['retours'][number], id: string): { murs: WallSeg[]; prise: number } | Ecarte {
+/**
+ * Un seul retour, posé ; ou pourquoi il ne peut pas l'être. `prise` : la surface qu'il retire (m²).
+ *
+ * `garder` : le mur derrière lui reste, et le mur d'angle aussi. Une cloison rendue
+ * d'un seul trait borde aussi la pièce d'à côté : l'interrompre ouvrirait la voisine.
+ */
+function poser(murs: readonly WallSeg[], m: RetourDuMur, r: RetourDuMur['retours'][number], id: string, garder: boolean): { murs: WallSeg[]; prise: number } | Ecarte {
   if (!m.place) return 'place';
   const [cx, cz, ux, uz] = m.place;
   const au = (u: number): Pt => ({ x: cx + ux * (u - m.longueur / 2), z: cz + uz * (u - m.longueur / 2) });
@@ -76,40 +81,58 @@ function poser(murs: readonly WallSeg[], m: RetourDuMur, r: RetourDuMur['retours
   const n = { x: -e.z * s, z: e.x * s };
   const av = Math.abs(r.avance);
   // Contre l'angle, il va jusqu'à l'angle.
-  const [t0, t1] = [hote.t0 < 0.1 ? 0 : hote.t0, hote.t1 > L - 0.1 ? L : hote.t1];
+  let [t0, t1] = [hote.t0 < 0.1 ? 0 : hote.t0, hote.t1 > L - 0.1 ? L : hote.t1];
   if (t1 - t0 > L - 0.1) return 'place';
   const P = (t: number, d: number): Pt => ({ x: w.a.x + e.x * t + n.x * d, z: w.a.z + e.z * t + n.z * d });
-  const coin = (t: number) => {
+  /**
+   * Le mur d'angle : il part de là vers la pièce, ou il passe (`bout` nul). Dans
+   * un logement, l'autre face de la cloison part du même coin, à 8 cm : le plus
+   * proche est le sien.
+   */
+  const coin = (t: number, tol: number) => {
     const c = P(t, 0);
-    return murs.flatMap((x) => {
-      if (x === w || x.type !== 'wall') return [];
+    let mieux: { x: WallSeg; bout: 'a' | 'b' | null; d: number } | null = null;
+    for (const x of murs) {
       const lx = long(x);
-      const bout = (['a', 'b'] as const).find((k) => Math.hypot(x[k].x - c.x, x[k].z - c.z) < 0.2);
-      return bout && lx > av + 0.15 && Math.abs(((x.b.x - x.a.x) * e.x + (x.b.z - x.a.z) * e.z) / lx) < 0.1 ? [{ x, bout }] : [];
-    });
+      if (x === w || x.type !== 'wall' || lx < av + 0.15) continue;
+      if (Math.abs(((x.b.x - x.a.x) * e.x + (x.b.z - x.a.z) * e.z) / lx) > 0.1) continue;
+      const [da, db] = [x.a, x.b].map((p) => ((p.x - w.a.x) * n.x + (p.z - w.a.z) * n.z) * Math.sign(r.avance));
+      if (Math.max(da, db) < (r.avance > 0 ? av : 0) + 0.1) continue;
+      const bout = da < db ? 'a' : 'b';
+      const auBout = Math.hypot(x[bout].x - c.x, x[bout].z - c.z);
+      const d = Math.min(auBout, pointOnSeg(c, x.a, x.b).dist);
+      if (d < tol && (!mieux || d < mieux.d)) mieux = { x, bout: auBout < 0.2 ? bout : null, d };
+    }
+    return mieux;
   };
-  const angles = [t0 === 0 ? coin(0) : null, t1 === L ? coin(L) : null];
-  // Une niche contre l'angle allongerait le mur d'à côté : même geste, dans l'autre sens.
-  if (angles.some((a) => a && a.length !== 1)) return 'angle';
-  const touches = new Set(angles.flatMap((a) => (a ? [a[0].x] : [])));
+  const angles = [t0 === 0 ? coin(0, 0.2) : coin(t0, 0.1), t1 === L ? coin(L, 0.2) : coin(t1, 0.1)];
+  if ((t0 === 0 && !angles[0]) || (t1 === L && !angles[1])) return 'angle';
+  // Un refend vient buter là, sur un mur d'un seul trait : la gaine s'y colle.
+  const place = (x: WallSeg) => ((x.a.x + x.b.x) / 2 - w.a.x) * e.x + ((x.a.z + x.b.z) / 2 - w.a.z) * e.z;
+  if (t0 > 0 && angles[0]) t0 = place(angles[0].x);
+  if (t1 < L && angles[1]) t1 = place(angles[1].x);
+  // Une niche contre l'angle allonge le mur d'à côté : même geste, dans l'autre sens. S'il passe, elle le percerait.
+  if (r.avance < 0 && (garder || angles.some((a) => a && !a.bout))) return 'angle';
   for (const x of murs) {
-    if (x === w || x.type !== 'wall' || touches.has(x)) continue;
+    if (x === w || x.type !== 'wall') continue;
     for (let k = 0; k <= 10; k++) {
       const p = { x: x.a.x + ((x.b.x - x.a.x) * k) / 10 - w.a.x, z: x.a.z + ((x.b.z - x.a.z) * k) / 10 - w.a.z };
       const [t, d] = [p.x * e.x + p.z * e.z, p.x * n.x + p.z * n.z];
-      if (t > t0 - 0.06 && t < t1 + 0.06 && d > 0.04 && d < av + 0.08) return 'dejaLa';
+      // Contre l'angle, le mur d'angle est chez lui.
+      if (t > t0 + (angles[0] ? 0.06 : -0.06) && t < t1 - (angles[1] ? 0.06 : -0.06) && d > 0.04 && d < av + 0.08) return 'dejaLa';
     }
   }
 
-  const mur = (a: Pt, b: Pt, k: string): WallSeg => ({ ...w, id: `${id}${k}`, a, b, texture: undefined, parentId: undefined });
-  const morceaux: WallSeg[] = [];
-  if (t0 > 0.02) morceaux.push({ ...w, b: P(t0, 0) });
-  if (t1 < L - 0.02) morceaux.push({ ...w, a: P(t1, 0) });
+  const mur = (a: Pt, b: Pt, k: string): WallSeg => ({ ...w, id: `${id}${k}`, a, b, texture: undefined, parentId: undefined, adosse: true });
+  const morceaux: WallSeg[] = garder ? [w] : [];
+  if (!garder && t0 > 0.02) morceaux.push({ ...w, b: P(t0, 0) });
+  if (!garder && t1 < L - 0.02) morceaux.push({ ...w, a: P(t1, 0) });
   // Le plus long garde son nom : ses baies et ses photos le suivent.
   morceaux.sort((p, q) => long(q) - long(p)).forEach((x, i) => { if (i > 0) x.id = `${id}s`; });
   const autour = murs.filter((x) => x !== w).map((x) => {
-    const a = angles.findIndex((c) => c?.[0].x === x);
-    return a < 0 ? x : { ...x, [angles[a]![0].bout]: P(a === 0 ? t0 : t1, av) };
+    const a = garder ? -1 : angles.findIndex((c) => c?.x === x);
+    const bout = angles[a]?.bout;
+    return bout ? { ...x, [bout]: P(a === 0 ? t0 : t1, av) } : x;
   });
   return {
     murs: [
@@ -133,6 +156,15 @@ export const poserLesRetours = (segments: readonly WallSeg[], lus: readonly Reto
 export const tracerLesRetours = (segments: WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): WallSeg[] =>
   RETOURS_LUS.tracer ? poserLesRetours(segments, lus, pieces).murs : segments;
 
+/**
+ * La surface a-t-elle bougé de ce qu'il prend ? Un peu plus, dans l'axe d'une
+ * cloison épaisse ; jamais moins de la moitié : c'est la voisine qui l'aurait pris.
+ */
+const bouge = (ecart: number, prise: number) => {
+  const [p, de] = [Math.abs(prise), ecart * Math.sign(prise)];
+  return de < 0.06 + 0.25 * p && de > -Math.min(0.06 + 0.25 * p, 0.5 * p);
+};
+
 export function* poserParEtapes(segments: readonly WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): ParEtapes<RetoursPoses> {
   let murs = segments.filter((s) => s.type === 'wall');
   const out: RetoursPoses = { murs: [...segments], poses: 0, ecartes: {} };
@@ -143,17 +175,24 @@ export function* poserParEtapes(segments: readonly WallSeg[], lus: readonly Reto
   yield;
   // Le plus avancé d'abord : la gaine d'angle, lue sur ses deux murs, se pose une fois.
   for (const { m, r, id } of tous.sort((p, q) => Math.abs(q.r.avance) - Math.abs(p.r.avance))) {
-    const essai = poser(murs, m, r, id);
     let raison: Ecarte | null = null;
-    if (typeof essai === 'string') raison = essai;
-    else {
+    for (const garder of [false, true]) {
+      const essai = poser(murs, m, r, id, garder);
+      if (typeof essai === 'string') {
+        raison ??= essai;
+        break;
+      }
       const apres = pieces(essai.murs);
       const ecart = somme(avant) - somme(apres) - essai.prise;
-      if (avant.length > 0 && apres.length === avant.length && Math.abs(ecart) < 0.06 + 0.25 * Math.abs(essai.prise)) {
+      if (avant.length > 0 && apres.length === avant.length && bouge(ecart, essai.prise)) {
         murs = essai.murs;
         avant = apres;
         out.poses++;
-      } else raison = 'contour';
+        raison = null;
+        break;
+      }
+      raison = 'contour';
+      yield;
     }
     if (raison) out.ecartes[raison] = (out.ecartes[raison] ?? 0) + 1;
     yield;
