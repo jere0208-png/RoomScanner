@@ -104,7 +104,7 @@ const proposees = (t: TestRenderer.ReactTestRenderer) =>
       (n) =>
         typeof n.props?.accessibilityLabel === 'string' &&
         n.props.accessibilityRole === 'button' &&
-        /^Cote /.test(n.props.accessibilityLabel),
+        /^Mesure /.test(n.props.accessibilityLabel),
     )
     .map((n) => n.props.accessibilityLabel as string)
     .filter((l, i, tous) => tous.indexOf(l) === i);

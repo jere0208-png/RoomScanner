@@ -75,7 +75,7 @@ const pastillesDe = (t: TestRenderer.ReactTestRenderer) =>
       (n) =>
         typeof n.props?.accessibilityLabel === 'string' &&
         n.props.accessibilityRole === 'button' &&
-        /^Cote /.test(n.props.accessibilityLabel),
+        /^Mesure /.test(n.props.accessibilityLabel),
     )
     .map((n) => n.props as { accessibilityLabel: string; onPress: () => void })
     .filter(

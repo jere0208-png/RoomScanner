@@ -326,7 +326,7 @@ export function checkPlan(
       severity: 'info',
       roomId: part.roomId,
       wallId: caches[0].id,
-      message: `${nameOf(rooms, part.roomId)} : cote à vérifier, cloison vue d’un seul côté`,
+      message: `${nameOf(rooms, part.roomId)} : mesure à vérifier, cloison vue d’un seul côté`,
       hint: `Le scan a vu cette cloison depuis la pièce voisine : son épaisseur (${e} cm) est supposée. Mesurez-la, ou scannez aussi ce côté.`,
     });
   }
