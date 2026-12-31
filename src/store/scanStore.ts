@@ -34,6 +34,7 @@ import { plafondDeLaPiece, solReleveDe, type PlafondDeLaPiece } from '../geometr
 import {
   CAISSON_PROFONDEUR,
   CAISSON_RETOMBEE,
+  carteDuPlafondDe,
   caissonsDuVolume,
   coteDeLaPiece,
   empriseDuCaisson,
@@ -400,7 +401,7 @@ function releveDeLaPiece(
   /** Les caissons trouvés dans la pièce, dans le repère du scan : pas son plafond. */
   caissons: readonly Pt[][] = [],
 ): RoomEntry['releve'] | undefined {
-  const plafond = plafondDeLaPiece(r.maillage?.volume, contour, aire, murs, caissons);
+  const plafond = plafondDeLaPiece(carteDuPlafondDe(r), contour, aire, murs, caissons);
   const surfaceSol = solReleveDe(r.sols, contour, murs);
   return plafond || surfaceSol ? { plafond, surfaceSol } : undefined;
 }
@@ -443,7 +444,7 @@ function caissonsDuScan(
     const piece = pieces.find((p) => p.outline.length >= 3 && pointInPolygon(ici, p.outline)) ?? pieces.find((p) => p.murs.some((w) => w.id === v.mur.id));
     poser(piece ? { ...o, roomId: piece.roomId } : o, piece?.roomId);
   });
-  const volume = r.maillage?.volume;
+  const volume = carteDuPlafondDe(r);
   if (!volume) return { objets, emprises };
   for (const piece of pieces) {
     const trouves = caissonsDuVolume(volume, piece.outline, piece.murs, versLeBrut);

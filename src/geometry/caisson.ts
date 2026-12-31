@@ -17,7 +17,7 @@
  * profil-là — plat, puis une marche — qu'on cherche ; un rampant, lui,
  * monte peu à peu (voir `caissonsDuVolume`).
  */
-import type { ObjectData, VolumeReleve } from 'react-native-room-scan';
+import type { ObjectData, ScanResult, VolumeReleve } from 'react-native-room-scan';
 import { epaisseurDe, segLength, type Pt, type WallSeg } from './floorplan';
 import { pointInPolygon } from './appearance';
 
@@ -31,6 +31,9 @@ export const MODELE_CAISSON = 'caisson-plafond';
 /** Un caisson posé à la main : 40 cm de profondeur, 30 cm de retombée. */
 export const CAISSON_PROFONDEUR = 0.4;
 export const CAISSON_RETOMBEE = 0.3;
+
+/** La carte des hauteurs de plafond : celle du maillage d'ARKit, sinon celle que le natif tire de la profondeur. */
+export const carteDuPlafondDe = (r: Pick<ScanResult, 'maillage' | 'volume'>): VolumeReleve | undefined => r.maillage?.volume ?? r.volume;
 
 export const estUnCaisson = (o: { category?: string }): boolean => o.category === CATEGORIE_CAISSON;
 

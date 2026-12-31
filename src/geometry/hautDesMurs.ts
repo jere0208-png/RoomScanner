@@ -18,6 +18,7 @@
  * un climatiseur ne touche pas le plafond ; un rampant monte peu à peu.
  */
 import type { DessusDeMur, HautDeMur, ScanResult, VolumeReleve } from 'react-native-room-scan';
+import { carteDuPlafondDe } from './caisson';
 import type { Pt, WallSeg } from './floorplan';
 
 /** `quoi` : où regarde la surface — 0 la pièce, 1 l'autre côté, 2 le long du mur, 3 couchée. */
@@ -381,7 +382,7 @@ export function mursAuPlafond(
     if (h.plafond !== undefined && h.plafond > 0.03) haut.set(w, sommet(w) + h.plafond);
   }
   const leHautDesMurs = Math.max(...murs.map(sommet));
-  const volume = r.maillage?.volume;
+  const volume = carteDuPlafondDe(r);
   if (volume) {
     for (const w of murs) {
       if (vus.has(w) || w.height < 1.6 || long(w) < 0.6 || sommet(w) > leHautDesMurs - 0.03) continue;

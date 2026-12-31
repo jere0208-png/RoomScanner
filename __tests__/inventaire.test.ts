@@ -16,6 +16,7 @@ import type { ScanResult } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { roomParts } from '../src/geometry/floorplan';
 import { avecLesHautsLus } from '../src/geometry/hautDeBaie';
+import { avecLesHautsDesMurs } from '../src/geometry/hautDesMurs';
 import { avecLesRetoursLus } from '../src/geometry/retours';
 import { RETOURS_LUS } from '../src/geometry/retoursPoses';
 import { buildScene } from '../src/geometry/scene3d';
@@ -29,7 +30,7 @@ const st = () => useScanStore.getState();
 function planDe(brut: ScanResult, cap: number) {
   st().reset();
   useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
-  st().finalize(avecLesRetoursLus(avecLesHautsLus(brut)));
+  st().finalize(avecLesRetoursLus(avecLesHautsDesMurs(avecLesHautsLus(brut))));
   const { walls, openings, objects, rooms } = st();
   const scene = buildScene(walls, openings, objects, { palette: MAQUETTE, showSurfaces: true, rooms });
   return planRendu(st() as never, roomParts(walls, rooms as never) as never, scene, cap);

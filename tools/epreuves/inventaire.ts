@@ -18,8 +18,10 @@
 import type { DevantDeMur, ObjectData, ScanResult, SurfaceData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from '../../src/geometry/appearance';
 import type { CelluleDeMur } from '../../src/geometry/retours';
+import { carteDuPlafondVu, type EmpriseAuSol } from './carteDuPlafond';
 import { filmer, retenir, type Prise, type Reglages, type V3 } from './camera';
 import { plier } from './scenesDesMurs';
+import { plierHaut } from './scenesDesRetombees';
 import type { hasard } from './scenesDuScan';
 
 type Hasard = ReturnType<typeof hasard>;
@@ -201,6 +203,23 @@ function cellulesDuMur(p: Piece, i: number, vus: Vu[]): CelluleDeMur[] {
   return [...compte.values()];
 }
 
+/** Ce que `auDessus` garde du haut d'un mur, s'il est arrêté trop bas ou si quelque chose pend devant lui. */
+function dessusDuMur(p: Piece, i: number, haut: number, tropBas: boolean, vus: Vu[]): string | null {
+  const colonnes = new Set<number>();
+  const lus = vus.flatMap((x) => {
+    const [u, y, w] = chezLeMur(p, i, x.p);
+    const v = y - haut;
+    if (u < 0 || u > longueurs(p)[i] || v < -0.75 || v > 0.9 || w < -0.2 || w > 1.2) return [];
+    const n = versLeMur(i, x.n);
+    const quoi = Math.abs(n[1]) > Math.SQRT1_2 ? 3 : Math.abs(n[2]) >= Math.abs(n[0]) ? (n[2] > 0 ? 0 : 1) : 2;
+    if (quoi === 3 && v < -0.08 && v > -0.65 && w > 0.04 && w < 0.6) colonnes.add(Math.floor(u * 10));
+    return [{ u, v, w, quoi, moyen: !x.sur }];
+  });
+  if (!tropBas && colonnes.size < 6) return null;
+  const garde = Math.min(lus.length, 5000);
+  return plierHaut(Array.from({ length: garde }, (_, k) => lus[Math.floor((k * lus.length) / garde)]));
+}
+
 /** Ce que `auHaut` garde d'une baie : 75 cm de chaque côté, de 60 sous son haut à 76 au-dessus, 60 devant, 20 derrière. */
 function hautDeLaBaie(p: Piece, i: number, m: number, large: number, haut: number, vus: Vu[]) {
   const [surs, moyens]: V3[][] = [[], []];
@@ -267,6 +286,12 @@ export function relever(s: SceneDuLogement, h: Hasard, condition: string = 'surv
       place: [t[12], t[14], t[0], t[2]],
     };
   });
+  const hauts = s.apple.slice(0, 4).map((x) => x.haut);
+  const dessusDesMurs = vus.length === 0 ? [] : [0, 1, 2, 3].flatMap((i) => {
+    const t = surfaces[i].transform!;
+    const d = dessusDuMur(p, i, hauts[i], hauts.some((y) => y > hauts[i] + 0.06 && y < hauts[i] + 0.9), vus);
+    return d ? [{ id: surfaces[i].id, longueur: L[i], hauteur: hauts[i], cote: 1 as const, points: d, place: [t[12], t[14], t[0], t[2]] }] : [];
+  });
   const abords: ScanResult['abords'] = {};
   p.creux.filter((c) => c.verre).forEach((c) => {
     const k = s.apple.findIndex((x) => x.type === 'window' && x.porteur === c.mur);
@@ -279,10 +304,17 @@ export function relever(s: SceneDuLogement, h: Hasard, condition: string = 'surv
       transform: [Math.cos(cap), 0, Math.sin(cap), 0, 0, 1, 0, 0, -Math.sin(cap), 0, Math.cos(cap), 0, x, (b.y[0] + b.y[1]) / 2 - RECUL_DU_SOL, z, 1],
     } as ObjectData;
   });
+  /* La carte que le natif tire de cette profondeur, dans le repère du relevé. */
+  const auSol = (t: number[], large: number, profond: number, haut: number): EmpriseAuSol => ({ c: [t[12], t[14]], u: [t[0], t[2]], large, profond, bas: t[13] - haut / 2, haut: t[13] + haut / 2 });
+  const carte = carteDuPlafondVu(
+    vus.map((x) => { const [a, b] = tourner([x.p[0], x.p[2]]); return { p: [a, x.p[1] - RECUL_DU_SOL, b] as V3, n: x.n }; }),
+    surfaces.filter((x) => x.type === 'wall').map((x) => auSol(x.transform!, x.length, 0, x.height)),
+    objects.map((o) => auSol(o.transform, o.width, o.depth, o.height)));
   return {
     cap, vus,
     brut: {
-      modelPath: '', passages: 1, surfaces, objects, devants, abords,
+      ...(carte ? { volume: carte } : {}),
+      modelPath: '', passages: 1, surfaces, objects, devants, abords, dessusDesMurs,
       ...(s.sols ? { sols: s.sols.map((x, k) => ({ id: idDe(800 + k), coins: x.coins.flatMap(tourner), y: x.y - RECUL_DU_SOL })) } : {}),
       ...(maillage ? { maillage: { ancres: 9, faces: 9, sommets: 9, classe: true, volume: carteDuPlafond(p, tourner) } } : {}),
     } as unknown as ScanResult,

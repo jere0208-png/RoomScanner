@@ -499,6 +499,8 @@ export interface ScanResult {
   energie?: EnergieDuScan;
   /** Relief, images, chaleur, lecture : voir `MesuresDuScan`. */
   mesures?: MesuresDuScan;
+  /** La carte du plafond faite avec la profondeur, quand ARKit n'a pas rendu son maillage (voir `carteDuPlafondDe`). */
+  volume?: VolumeReleve;
   /**
    * LE MAILLAGE LIDAR relevé à l'arrêt : combien d'ancres, de faces, s'il
    * est classé, et le fichier où il est écrit (voir `geometry/maillage`).
