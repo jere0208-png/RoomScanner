@@ -6718,79 +6718,61 @@ function symboleDeRetombee(d: Draw, c: Pt, teinte: string) {
   );
 }
 
-function unifilairePage(
-  ctx: SheetContext,
-  sheet: string,
-  rows: SchemaRow[],
-  diffs: Differential[],
-  /**
-   * CE QUE CHAQUE DÉPART DESSERT, NOMMÉ.
-   *
-   * « Prises 1 · C3 » ne se lit qu'avec le plan à côté et un doigt
-   * dessus. Un vrai schéma nomme : « Séjour, mur nord — Prise plinthe 1,
-   * Prise plinthe 2 ». Trois informations, et on trouve l'appareil sans
-   * rien ouvrir d'autre. Vide (pas de boussole, pas de pièces nommées) :
-   * on retombe sur le résumé d'avant.
-   */
-  detail?: Map<string, string>,
-): string {
-  const d = new Draw();
-  const x0 = FRAME.x + 30;
-  const w = FRAME.w - 60;
-  let y = TETE - 22;
+/** Un différentiel (ou le coffret) et ses départs, sur le schéma. */
+interface BlocUnifilaire {
+  titre: string;
+  sous: string;
+  rows: SchemaRow[];
+  aLaBarre: boolean;
+}
+const UNIFILAIRE = {
+  /** La hauteur d'un départ, et celle de chaque ligne de plus sous son nom. */
+  PAS: 27,
+  T_DESSERT: 7.5,
+  PAS_DESSERT: 9.5,
+  /** La colonne des noms, et le bas de ce qui se dessine. */
+  NOM: FRAME.x + 30 + 132,
+  CABLE: FRAME.x + 30 + FRAME.w - 60,
+  BAS: FRAME.y + TITLE_H + 30,
+  /** Le premier différentiel : sous l'origine, ou en tête d'une suite. */
+  HAUT: TETE - 58,
+  HAUT_SUITE: TETE - 24,
+};
 
-  d.text('Schéma unifilaire', TITRE_X, TITRE_Y, TITRE_H1, INK, { bold: true, align: 'left' });
-  d.text(
-    'Origine, protections, départs. Sections et calibres selon NF C 15-100.',
-    TITRE_X,
-    TITRE_Y - 14,
-    8,
-    GREY,
-    { align: 'left' },
-  );
-  /*
-    POUR LE CONSUEL, CE QUE LE SCHÉMA DOIT PORTER — revue « Nadia » : le
-    régime du neutre, le calibre de l'AGCP, la prise de terre et la liaison
-    équipotentielle principale. L'app ne les mesure pas : un cadre à
-    compléter sur place, plutôt qu'un oubli au moment du contrôle.
-  */
-  {
-    const lw = 196;
-    const lx = x0 + w - lw;
-    const ly = y + 28;
-    d.rect(lx, ly - 50, lw, 50, '#FFFFFF', GREY_LIGHT, 0.6);
-    d.text('POUR LE CONSUEL — À COMPLÉTER', lx + 8, ly - 10, 6.5, GREY, { bold: true, align: 'left' });
-    const lignes = [
-      'Régime du neutre : TT',
-      'AGCP : ........ A, 500 mA sélectif',
-      'Prise de terre : ........ ohms (100 au plus)',
-      'Liaison équipotentielle principale : oui / non',
-    ];
-    lignes.forEach((l, i) => d.text(l, lx + 8, ly - 20 - i * 8.5, 7, INK, { align: 'left' }));
-  }
-  y -= 10;
+/*
+  LES POINTS DESSERVIS EN ENTIER, SUR DEUX LIGNES AU BESOIN — relevé des
+  revues du dossier : « Prise plint… », « Bureau, mur no… » : on ne
+  pouvait pas vérifier ce que dessert chaque départ, et la feuille avait
+  la place.
+*/
+/*
+  LISIBLE, ET JAMAIS UN MOT COUPÉ — revues « dessins » et « typographie » :
+  6,5 pt gris clair, trois lignes, puis « Point lumine… ». Le détail passe
+  à 7,5 pt en gris de texte, jusqu'à quatre lignes ; au-delà, on compte ce
+  qui reste plutôt que de trancher un mot.
+*/
+function pointsDesservis(r: SchemaRow, detail?: Map<string, string>): string[] {
+  const dessert = detail?.get(r.mark) || r.points;
+  if (!dessert) return [];
+  const lignes = wrapText(dessert, UNIFILAIRE.T_DESSERT, UNIFILAIRE.CABLE - UNIFILAIRE.NOM);
+  if (lignes.length <= 4) return lignes;
+  // Les points desservis sont séparés par des virgules : on compte ceux
+  // qui ne tiennent pas dans les trois premières lignes.
+  const gardes = lignes.slice(0, 3);
+  const vus = gardes.join(' ').split(',').length;
+  const total = dessert.split(',').length;
+  const reste = Math.max(1, total - vus + 1);
+  return [...gardes, `+ ${reste} point${reste > 1 ? 's' : ''} : voir la liste du matériel`];
+}
+const hauteurDuDepart = (r: SchemaRow, detail?: Map<string, string>) =>
+  UNIFILAIRE.PAS + (Math.max(1, pointsDesservis(r, detail).length) - 1) * UNIFILAIRE.PAS_DESSERT;
 
-  // Les colonnes du schéma, fixées une fois : tout s'y aligne.
-  const BUS = x0 + 26; // la barre verticale
-  const DISJ = x0 + 74; // le disjoncteur
-  const NOM = x0 + 132; // repère et libellé
-  const CABLE = x0 + w; // section et gaine, calés à droite
-  const PAS = 27; // hauteur d'une ligne de départ
-
-  // ---------------------------------------------------------- l'origine
-  d.rect(BUS - 30, y - 26, 60, 24, '#FFFFFF', INK, 1.2);
-  d.text('AGCP', BUS, y - 12, 8.5, INK, { bold: true });
-  d.text('500 mA S', BUS, y - 21, 6.5, GREY);
-  d.text(
-    'Disjoncteur de branchement — origine de l’installation',
-    BUS + 42,
-    y - 12,
-    7.5,
-    GREY,
-    { align: 'left' },
-  );
-  y -= 26;
-
+/**
+ * LE SCHÉMA, FEUILLE PAR FEUILLE — revue des exports : à trente pièces, la
+ * feuille s'arrêtait sur « 20 départs de plus ». Le reste passe sur la feuille
+ * suivante ; un différentiel coupé en deux y reprend son nom.
+ */
+function feuillesUnifilaires(rows: SchemaRow[], diffs: Differential[], detail?: Map<string, string>): BlocUnifilaire[][] {
   // Les départs, rangés sous leur différentiel.
   const parDiff = new Map<string, SchemaRow[]>();
   const libres: SchemaRow[] = [];
@@ -6798,17 +6780,18 @@ function unifilairePage(
     if (!r.under) libres.push(r);
     else parDiff.set(r.under, [...(parDiff.get(r.under) ?? []), r]);
   }
-  const blocs: { titre: string; sous: string; rows: SchemaRow[]; aLaBarre: boolean }[] = [];
+  const blocs: BlocUnifilaire[] = [];
   // Sous chaque différentiel, les départs dans l'ordre de leurs repères :
   // C6 avant C7 (revue « Nadia »).
   const rang = (r: SchemaRow) => Number(/\d+/.exec(r.mark)?.[0] ?? 0);
   const reperesDesDiffs = differentielMarks(diffs);
   diffs.forEach((diff, i2) => {
     const list = [...(parDiff.get(reperesDesDiffs[i2]) ?? [])].sort((a, b) => rang(a) - rang(b));
-    if (list.length === 0) return;
     blocs.push({
       titre: reperesDesDiffs[i2],
-      sous: `${diff.rating} A · 30 mA · type ${diff.type}`,
+      // Sans départ, il est au tableau quand même : le schéma le tait, et on
+      // en compte un de moins qu'à la liste du matériel.
+      sous: `${diff.rating} A · 30 mA · type ${diff.type}${list.length === 0 ? ' · aucun départ' : ''}`,
       rows: list,
       aLaBarre: true,
     });
@@ -6828,34 +6811,113 @@ function unifilairePage(
       aLaBarre: false,
     });
   }
-  /*
-    LES POINTS DESSERVIS EN ENTIER, SUR DEUX LIGNES AU BESOIN — relevé des
-    revues du dossier : « Prise plint… », « Bureau, mur no… » : on ne
-    pouvait pas vérifier ce que dessert chaque départ, et la feuille avait
-    la place.
-  */
-  /*
-    LISIBLE, ET JAMAIS UN MOT COUPÉ — revues « dessins » et « typographie » :
-    6,5 pt gris clair, trois lignes, puis « Point lumine… ». Le détail passe
-    à 7,5 pt en gris de texte, jusqu'à quatre lignes ; au-delà, on compte ce
-    qui reste plutôt que de trancher un mot.
-  */
-  const T_DESSERT = 7.5;
-  const PAS_DESSERT = 9.5;
-  const dessertDe = (r: SchemaRow): string[] => {
-    const dessert = detail?.get(r.mark) || r.points;
-    if (!dessert) return [];
-    const lignes = wrapText(dessert, T_DESSERT, CABLE - NOM);
-    if (lignes.length <= 4) return lignes;
-    // Les points desservis sont séparés par des virgules : on compte ceux
-    // qui ne tiennent pas dans les trois premières lignes.
-    const gardes = lignes.slice(0, 3);
-    const vus = gardes.join(' ').split(',').length;
-    const total = dessert.split(',').length;
-    const reste = Math.max(1, total - vus + 1);
-    return [...gardes, `+ ${reste} point${reste > 1 ? 's' : ''} : voir la liste du matériel`];
+  const pages: BlocUnifilaire[][] = [[]];
+  let y = UNIFILAIRE.HAUT;
+  const tourner = () => {
+    pages.push([]);
+    y = UNIFILAIRE.HAUT_SUITE;
   };
-  const pasDe = (r: SchemaRow) => PAS + (Math.max(1, dessertDe(r).length) - 1) * PAS_DESSERT;
+  for (const bloc of blocs) {
+    // Un bloc s'annonce, et ses départs suivent. On ne commence pas un
+    // différentiel qu'on ne pourrait pas honorer d'au moins une ligne.
+    const premier = bloc.rows.length > 0 ? hauteurDuDepart(bloc.rows[0], detail) : 0;
+    if (y - 36 - premier < UNIFILAIRE.BAS) tourner();
+    y -= 36;
+    let ici: BlocUnifilaire = { ...bloc, rows: [] };
+    pages[pages.length - 1].push(ici);
+    for (const r of bloc.rows) {
+      const pas = hauteurDuDepart(r, detail);
+      if (y - pas < UNIFILAIRE.BAS) {
+        tourner();
+        y -= 36;
+        ici = { ...bloc, sous: `${bloc.sous} · suite`, rows: [] };
+        pages[pages.length - 1].push(ici);
+      }
+      y -= pas;
+      ici.rows.push(r);
+    }
+    y -= 8;
+  }
+  return pages;
+}
+
+function unifilairePage(
+  ctx: SheetContext,
+  sheet: string,
+  rows: SchemaRow[],
+  diffs: Differential[],
+  /**
+   * CE QUE CHAQUE DÉPART DESSERT, NOMMÉ.
+   *
+   * « Prises 1 · C3 » ne se lit qu'avec le plan à côté et un doigt
+   * dessus. Un vrai schéma nomme : « Séjour, mur nord — Prise plinthe 1,
+   * Prise plinthe 2 ». Trois informations, et on trouve l'appareil sans
+   * rien ouvrir d'autre. Vide (pas de boussole, pas de pièces nommées) :
+   * on retombe sur le résumé d'avant.
+   */
+  detail?: Map<string, string>,
+  /** La feuille du schéma, à partir de 1. */
+  page = 1,
+): string {
+  const d = new Draw();
+  const x0 = FRAME.x + 30;
+  const w = FRAME.w - 60;
+  let y = TETE - 22;
+  const pages = feuillesUnifilaires(rows, diffs, detail);
+  const titre = page > 1 ? 'Schéma unifilaire, suite' : 'Schéma unifilaire';
+
+  d.text(titre, TITRE_X, TITRE_Y, TITRE_H1, INK, { bold: true, align: 'left' });
+  d.text(
+    'Origine, protections, départs. Sections et calibres selon NF C 15-100.',
+    TITRE_X,
+    TITRE_Y - 14,
+    8,
+    GREY,
+    { align: 'left' },
+  );
+  /*
+    POUR LE CONSUEL, CE QUE LE SCHÉMA DOIT PORTER — revue « Nadia » : le
+    régime du neutre, le calibre de l'AGCP, la prise de terre et la liaison
+    équipotentielle principale. L'app ne les mesure pas : un cadre à
+    compléter sur place, plutôt qu'un oubli au moment du contrôle.
+  */
+  // En première feuille seulement, comme l'origine.
+  if (page === 1) {
+    const lw = 196;
+    const lx = x0 + w - lw;
+    const ly = y + 28;
+    d.rect(lx, ly - 50, lw, 50, '#FFFFFF', GREY_LIGHT, 0.6);
+    d.text('POUR LE CONSUEL — À COMPLÉTER', lx + 8, ly - 10, 6.5, GREY, { bold: true, align: 'left' });
+    const lignes = [
+      'Régime du neutre : TT',
+      'AGCP : ........ A, 500 mA sélectif',
+      'Prise de terre : ........ ohms (100 au plus)',
+      'Liaison équipotentielle principale : oui / non',
+    ];
+    lignes.forEach((l, i) => d.text(l, lx + 8, ly - 20 - i * 8.5, 7, INK, { align: 'left' }));
+  }
+  y -= 10;
+
+  // Les colonnes du schéma, fixées une fois : tout s'y aligne.
+  const BUS = x0 + 26; // la barre verticale
+  const DISJ = x0 + 74; // le disjoncteur
+  const { NOM, CABLE, PAS, T_DESSERT, PAS_DESSERT, BAS } = UNIFILAIRE;
+
+  // ---------------------------------------------------------- l'origine
+  if (page === 1) {
+    d.rect(BUS - 30, y - 26, 60, 24, '#FFFFFF', INK, 1.2);
+    d.text('AGCP', BUS, y - 12, 8.5, INK, { bold: true });
+    d.text('500 mA S', BUS, y - 21, 6.5, GREY);
+    d.text(
+      'Disjoncteur de branchement — origine de l’installation',
+      BUS + 42,
+      y - 12,
+      7.5,
+      GREY,
+      { align: 'left' },
+    );
+    y -= 26;
+  } else y = UNIFILAIRE.HAUT_SUITE;
 
   /** Une ligne de départ, avec tout ce qui se lit dessus. */
   const ligneDepart = (r: SchemaRow, cy: number, teinte: string) => {
@@ -6902,7 +6964,7 @@ function unifilairePage(
       align: 'left',
     });
     // Toute la largeur : la colonne de droite est vide à cette hauteur.
-    dessertDe(r).forEach((l, k) => {
+    pointsDesservis(r, detail).forEach((l, k) => {
       d.text(l, NOM, cy - 13 - k * PAS_DESSERT, T_DESSERT, GREY, { align: 'left' });
     });
     const droite =
@@ -6912,8 +6974,6 @@ function unifilairePage(
     d.text(droite, CABLE, cy - 3, 7.5, INK, { align: 'right' });
   };
 
-  const BAS = FRAME.y + TITLE_H + 30;
-  let restants = 0;
   /*
     LES DIFFÉRENTIELS EN PARALLÈLE, SUR UNE NOURRICE — relevé des revues du
     dossier : la barre s'interrompait sous ID1 et repartait vers ID2, et on
@@ -6923,16 +6983,12 @@ function unifilairePage(
   const NOURRICE = BUS - 40;
   const hautNourrice = y - 6;
   let basNourrice: number | null = null;
-  d.line(BUS, y, BUS, hautNourrice, 1.2, INK);
-  d.line(BUS, hautNourrice, NOURRICE, hautNourrice, 1.2, INK);
+  if (page === 1) {
+    d.line(BUS, y, BUS, hautNourrice, 1.2, INK);
+    d.line(BUS, hautNourrice, NOURRICE, hautNourrice, 1.2, INK);
+  }
 
-  for (const bloc of blocs) {
-    // Un bloc s'annonce, et ses départs suivent. On ne commence pas un
-    // différentiel qu'on ne pourrait pas honorer d'au moins une ligne.
-    if (y - 34 - PAS < BAS) {
-      restants += bloc.rows.length;
-      continue;
-    }
+  for (const bloc of pages[page - 1] ?? []) {
     y -= 16;
     if (bloc.aLaBarre) {
       d.line(NOURRICE, y - 10, BUS - 30, y - 10, 1.2, INK);
@@ -6946,11 +7002,7 @@ function unifilairePage(
 
     const debut = y;
     for (const r of bloc.rows) {
-      const pas = pasDe(r);
-      if (y - pas < BAS) {
-        restants += 1;
-        continue;
-      }
+      const pas = hauteurDuDepart(r, detail);
       y -= pas;
       // Ancré en HAUT de sa place : la seconde ligne des points desservis
       // descend dans le surplus, le départ reste où on l'attend.
@@ -6958,27 +7010,19 @@ function unifilairePage(
       ligneDepart(r, y + pas - PAS / 2 - 2, markColor(r.mark));
     }
     // La barre qui porte les dérivations de ce différentiel.
-    d.line(BUS, debut, BUS, y + 4, 1.2, INK);
+    if (bloc.rows.length > 0) d.line(BUS, debut, BUS, y + 4, 1.2, INK);
     y -= 8;
   }
+  // La nourrice descend jusqu'au pied quand un différentiel l'attend plus loin.
+  const resteALaBarre = pages.slice(page).some((f) => f.some((bloc) => bloc.aLaBarre));
+  if (resteALaBarre) basNourrice = BAS - 6;
   if (basNourrice !== null) d.line(NOURRICE, hautNourrice, NOURRICE, basNourrice, 1.2, INK);
-
-  if (restants > 0) {
-    y -= 6;
-    d.text(
-      `${restants} départ${restants > 1 ? 's' : ''} de plus — voir la liste du ` +
-        'matériel, où le tableau est donné en entier.',
-      x0,
-      y,
-      7.5,
-      GREY,
-      { align: 'left' },
-    );
-    y -= 12;
+  if (page < pages.length) {
+    d.text('Suite du schéma sur la feuille suivante.', x0, FRAME.y + TITLE_H + 12, 7.5, GREY, { align: 'left' });
   }
 
   // Le rappel de lecture, en pied : un schéma se lit avec sa convention.
-  if (y > BAS + 24) {
+  if (page === pages.length && y > BAS + 24) {
     d.line(x0, BAS + 16, x0 + w, BAS + 16, 0.6, GREY_LIGHT);
     d.text(
       'La barre oblique et son chiffre donnent le nombre de conducteurs qui ' +
@@ -6998,7 +7042,7 @@ function unifilairePage(
     particulier: ctx.particulier,
     entreprise: ctx.entreprise,
     address: ctx.address,
-    sheetTitle: 'Schéma unifilaire',
+    sheetTitle: titre,
     sheet,
     scaleLabel: null,
     releveLe: ctx.releveLe,
@@ -9990,14 +10034,18 @@ function planifierUnNiveau(
     const quoi = sch.maison ? { ...scan, ...sch.maison } : scan;
     const auPlafond = sch.maison?.ceiling ?? opts.ceiling ?? [];
     const ctxSchema = sch.maison ? { ...ctx, name: sch.maison.nom } : ctx;
-    electricite.push({
-      genre: 'unifilaire',
-      titre: 'Schéma unifilaire',
-      intitule: 'Schéma unifilaire',
-      partie: ELEC,
-      fabriquer: (n) => unifilairePage(ctxSchema, n, sch.rows, sch.differentials, detailDesDeparts(quoi, sch.marks, sch.rows, auPlafond)),
-      depend: { ctx, lit: RIEN_DE_SELECTIF, args: [sch.rows, sch.differentials, sch.marks, scan, opts.ceiling ?? []] },
-    });
+    const detail = detailDesDeparts(quoi, sch.marks, sch.rows, auPlafond);
+    const pages = feuillesUnifilaires(sch.rows, sch.differentials, detail).length;
+    for (let page = 1; page <= pages; page++) {
+      electricite.push({
+        genre: 'unifilaire',
+        titre: page > 1 ? 'Schéma unifilaire (suite)' : 'Schéma unifilaire',
+        intitule: page > 1 ? 'Schéma unifilaire, suite' : 'Schéma unifilaire',
+        partie: ELEC,
+        fabriquer: (n) => unifilairePage(ctxSchema, n, sch.rows, sch.differentials, detail, page),
+        depend: { ctx, lit: RIEN_DE_SELECTIF, args: [sch.rows, sch.differentials, sch.marks, scan, opts.ceiling ?? [], page] },
+      });
+    }
   }
   /*
     LE CHEMINEMENT : le tableau de tirage se lit sous le tracé, sur la même
