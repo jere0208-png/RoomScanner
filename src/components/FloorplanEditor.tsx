@@ -4032,6 +4032,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     for (const coins of battantsDuPlan(openings, partOf)) {
       encombrants.push(boiteDePoints(coins.map((p) => m.toPx(p))));
     }
+    // Les lampes d'un particulier : une cote se range à côté, jamais dessus.
+    for (const b of dessinsDesLampes.flatMap(boiteDeLaLampe)) {
+      encombrants.push(boiteDePoints([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => m.toPx({ x: b.x + b.rx * i, z: b.z + b.rz * j }))));
+    }
     for (const pts of voletsACoter.equerre) encombrants.push(boiteDePoints(pts.map((p) => m.toPx(p))));
     // Notes et mesures, à la taille des noms, autour de leur milieu.
     const kNotes = pleinCadre ? 1 : encreDuNom(zoom, 1) / encre;
@@ -4061,7 +4065,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     candidatsDesCotes, nomsRanges, objects, openings, baieDuPoche, voletsACoter, facesPlan, ceiling, showCeiling, partOf, walls, frame, mMots,
-    rotMots, layout.w, showMeasures, pastillesPosees, cotesTotales, pleinCadre, corpsDesCotes,
+    rotMots, layout.w, showMeasures, pastillesPosees, cotesTotales, pleinCadre, corpsDesCotes, dessinsDesLampes,
   ]);
   /** Les étapes, chacune rangée à sa première visite, sur la précédente. */
   const etapesDesCotes = useMemo(() => {

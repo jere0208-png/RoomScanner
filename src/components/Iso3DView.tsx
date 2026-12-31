@@ -2980,7 +2980,12 @@ export function Iso3DView({
               return { ...flaqueALEcran(project, { x: cl.at.x, y: bas, z: cl.at.z }, r), roomId: cl.roomId };
             })()
           : undefined,
-        faisceau: eclat?.demi ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
+        /*
+          TOUT LE LOGEMENT À L'ÉCRAN, PAS DE FAISCEAU : dessiné par-dessus la
+          maquette, il traversait les murs et débordait dehors. La flaque au
+          sol, elle, s'arrête aux murs, et suffit.
+        */
+        faisceau: eclat?.demi && !(lampesSeules && !focusRoomId) ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
       });
     }
     /*
@@ -3106,6 +3111,8 @@ export function Iso3DView({
     natif,
     tableauTouchable,
     lumiereAuSol,
+    lampesSeules,
+    focusRoomId,
     decor,
   ]);
 
