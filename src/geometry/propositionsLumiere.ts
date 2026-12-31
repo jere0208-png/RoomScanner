@@ -27,7 +27,8 @@
  * AJOUTER UNE CIRCONSTANCE : un besoin de plus dans `lesBesoins`, sa solution
  * dans `lesTaches`. Jamais un cas particulier ici.
  */
-import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, type CoucheDeLumiere, type Famille } from './eclairageCouches';
+import { aligner, deTravers } from './eclairageAligne';
+import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, surTable, type CoucheDeLumiere, type Famille } from './eclairageCouches';
 import { eclaireLaPiece, juger, lumiereDe, premierTri, tropPres, type Critere, type Idee, type Jugement, type Lumiere } from './eclairageNote';
 import { borne, dist, enMots, lire, Maj, pointInZone, tient, type Besoin, type Lecture, type P, type PieceAEclairer, type PointPropose } from './eclairagePiece';
 import type { Pt } from './floorplan';
@@ -403,7 +404,7 @@ function habiller(l: Lecture, i: Idee, style: StyleDeLuminaire, k: number): Idee
   for (const p of i.points) {
     if (i.couches.some((c) => c.genre === 'X' && c.points.includes(p))) { neufs.set(p, p); continue; }
     const f = luminaire(l, p.role, p.voulu, style, p.kind === 'spot' ? 0 : k);
-    if (!f || (p.kind === 'dcl' && !tient(l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
+    if (!f || (p.kind === 'dcl' && !tient(i.couches.some((c) => c.besoin?.plateau && c.points.includes(p)) ? surTable(l) : l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
     // Un autre modèle est parfois plus large.
     if (i.couches.some((c) => c.famille === 'salon' && c.points.includes(p)) && aMoitieSurLeRepas(l, p.at, f.d / 2)) return null;
     neufs.set(p, { ...p, luminaire: { ...f.lum }, modele: f.m });
@@ -463,11 +464,17 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     if (!j.grave) bonnes = jugees.filter((x) => x.j.note > j.note + 1);
   }
 
+  // Au banc : une table sans lampe, à quelle étape l'a-t-elle perdue ?
+  if (journal) for (const b of l.besoins.filter(estUnPlateau)) {
+    const n = (is: Idee[]) => is.filter((i) => plateauxServis({ ...l, besoins: [b] }, i.couches)).length;
+    journal(`plateau ${b.meuble!.cx.toFixed(2)};${b.meuble!.cz.toFixed(2)} : ${n(triees.map((x) => x.idee))} composées, ${n(saines.map((x) => x.idee))} claires, ${n(finales.map((x) => x.idee))} finales, ${n(bonnes.map((x) => x.idee))} bonnes`);
+  }
   const pris = new Set<string>();
   const usages = new Map<string, number>();
   const posees: P[][] = [];
   const out: PropositionDEclairage[] = [];
   const servis = new Map<PropositionDEclairage, number>();
+  const travers = new Set<PropositionDEclairage>();
   const voulu = options.max ?? MAX_PROPOSITIONS;
   const bas = (bonnes[0]?.j.note ?? 0) - 9;
   const conseil = ({ idee, j }: Jugee) => (j.note < bas ? -1e3 : 0) + commeConseil(l, j.note, idee.points.length, idee.couches.filter((c) => c.genre !== 'X').map((c) => c.famille), plateauxServis(l, idee.couches));
@@ -485,14 +492,21 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     for (const style of l.style ? [l.style] : TOUS.map((_, d) => TOUS[(tour + d) % TOUS.length])) {
       const roles = [...new Set(idee.points.filter((p) => p.kind !== 'spot').map((p) => `${style}${p.role}`))];
       const k = roles.reduce((t, c) => Math.max(t, usages.get(c) ?? 0), 0);
-      const essai = habiller(l, idee, style, k) ?? habiller(l, idee, style, 0);
-      if (!essai) continue;
-      const neuve = { ...essai, E: lum.somme(essai.points) };
-      const essaye = premierTri(l, lum, neuve);
-      const t = essaye.faible && j.douce ? { ...essaye, grave: null, douce: true } : essaye;
-      const jj = t.grave ? null : juger(l, lum, neuve, t);
-      if (!jj || jj.grave || neuve.points.some((p, a) => neuve.points.some((q, b) => b > a && coucheDe(neuve, p) !== coucheDe(neuve, q) && tropPres(p, q)))) continue;
-      [vetue, jv] = [neuve, jj];
+      const juste = (essai: Idee | null): Jugee | null => {
+        if (!essai) return null;
+        const neuve = { ...essai, E: lum.somme(essai.points) };
+        const essaye = premierTri(l, lum, neuve);
+        const t = essaye.faible && j.douce ? { ...essaye, grave: null, douce: true } : essaye;
+        const jj = t.grave ? null : juger(l, lum, neuve, t);
+        if (!jj || jj.grave || neuve.points.some((p, a) => neuve.points.some((q, b) => b > a && coucheDe(neuve, p) !== coucheDe(neuve, q) && tropPres(p, q)))) return null;
+        return { idee: neuve, j: jj };
+      };
+      const bonne = juste(habiller(l, idee, style, k) ?? habiller(l, idee, style, 0));
+      if (!bonne) continue;
+      // Un rang presque en face d'une lampe se met en face, si l'idée n'y perd rien.
+      const droite = juste(aligner(l, bonne.idee));
+      const garder = droite && droite.j.note >= bonne.j.note - 4 ? droite : bonne;
+      [vetue, jv] = [garder.idee, garder.j];
       for (const c of roles) usages.set(c, k + 1);
       break;
     }
@@ -509,10 +523,12 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
       ...(garde ? { complete: true } : {}),
     });
     servis.set(out[out.length - 1], plateauxServis(l, vetue.couches));
+    // Une pièce ronde ou hachée n’a pas de ligne : rien n’y est « de travers ».
+    if (l.contour.length <= 8 && deTravers(vetue.points)) travers.add(out[out.length - 1]);
   }
   // L'ordre du choix : la meilleure, puis la meilleure des autres. Trois sœurs ne se suivent pas en tête.
   const plancher = Math.max(0, ...out.map((p) => p.note)) - 10;
-  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles, servis.get(p)!);
+  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles, servis.get(p)!) - (travers.has(p) ? 4 : 0);
   const tete = out.reduce((k, p, i) => (rang(p) > rang(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));
