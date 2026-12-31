@@ -4222,8 +4222,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /**
    * UN PASSAGE LIBRE CÈDE AU NOM : il n'est qu'un vide entre deux murs, et sa
    * tolérance couvrait « Entrée ». Une vraie porte passe toujours avant.
+   *
+   * UNE COTE PLUS PROCHE DU DOIGT PASSE AVANT ELLE : à trois points du chiffre,
+   * la porte dessinée à dix points de là s'ouvrait à la place (31/12). Dans le
+   * vide de la baie, l'écart est nul : elle garde son appui.
    */
   const appuiSurLaBaie = (id: string) => {
+    const [cote, o] = [coteAuDoigt(), openings.find((x) => x.id === id)];
+    const p = dernierToucher.current;
+    if (cote && o && p && mapping && walls.length > 0) {
+      const milieu = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+      const loin = (w: WallSeg) => pointOnSeg(milieu, w.a, w.b).dist;
+      const mur = walls.reduce((m, w) => (loin(w) < loin(m) ? w : m), walls[0]);
+      const d = pointOnSeg(mapping.toMeters(p), o.a, o.b).dist - epaisseurDe(mur) / 2;
+      if (cote.ecart < d * mapping.scale) return onSelectWall(cote.id);
+    }
     const nom = openings.find((o) => o.id === id)?.type === 'opening' ? nomSousLeDoigt() : null;
     if (nom) choisirParSonNom(nom);
     // Hors édition, on ouvre toujours : la baie choisie avant « Terminer » s'y retient encore.
@@ -4581,7 +4594,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const doigtSurLaFeuille = () => (dernierToucher.current ? fMots.versFeuille(dernierToucher.current) : null);
   const actes = useRef({
-    doigtSurLaFeuille,
+    coteAuDoigt: (): { id: string; ecart: number } | null => null,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -4596,7 +4609,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     selectedRoomId,
   });
   actes.current = {
-    doigtSurLaFeuille,
+    coteAuDoigt: actes.current.coteAuDoigt,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -6026,17 +6039,38 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [mMots, selectedCeilingId, editable, parts, cartouches, echelleImage, roomById, reduitDuNom, droitNoms, onEditRoomName, pieceReglee]);
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
-  const doigtsDesCotes = useMemo(() => {
+  const cotesAToucher = useMemo(() => {
     if (!mMots || !editable || !showMeasures) return null;
-    const poses = walls.flatMap((w) => {
+    return walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
       const ancre = pose.attache ?? pose.pied ?? pose;
       const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
       return [{ id: w.id, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
     });
+  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
+  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
+  const coteAuDoigt = () => {
+    const doigt = doigtSurLaFeuille();
+    if (!doigt || !cotesAToucher) return null;
+    let sienne: { id: string; ecart: number } | null = null;
+    for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
+      const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
+      const ecart =
+        Math.hypot(
+          Math.max(0, Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) - (p.w / 2) * reduitCotes),
+          Math.max(0, Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) - (p.h / 2) * reduitCotes),
+        ) *
+        (view.zoom / zoomMots);
+      if (ecart <= AUTOUR_D_UNE_COTE && ecart < (sienne?.ecart ?? Infinity)) sienne = { id, ecart };
+    }
+    return sienne;
+  };
+  actes.current.coteAuDoigt = coteAuDoigt;
+  const doigtsDesCotes = useMemo(() => {
+    if (!cotesAToucher) return null;
     const cibles = (cle: string, autour: number, choisir: (id: string) => () => void) =>
-      poses.map(({ id, ancre, p, x, y, angle }) => (
+      cotesAToucher.map(({ id, ancre, p, x, y, angle }) => (
         <SousLeMot key={`${cle}-cote-${id}`} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
           <Rect
             x={x - p.w / 2 - autour}
@@ -6049,21 +6083,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </SousLeMot>
       ));
     // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
-    const laPlusProche = (id: string) => () => {
-      const doigt = actes.current.doigtSurLaFeuille();
-      if (!doigt) return appuiDuMur(id)();
-      const ecart = ({ ancre, p, x, y, angle }: (typeof poses)[number]) => {
-        const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
-        return Math.hypot(
-          Math.max(0, Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) - (p.w / 2) * reduitCotes),
-          Math.max(0, Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) - (p.h / 2) * reduitCotes),
-        );
-      };
-      appuiDuMur(poses.reduce((m, q) => (ecart(q) < ecart(m) ? q : m)).id)();
-    };
+    const laPlusProche = (id: string) => () => appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
     // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
     return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes, encreCotes]);
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {

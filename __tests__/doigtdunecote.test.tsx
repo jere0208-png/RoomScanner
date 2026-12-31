@@ -14,7 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
-import { Rect } from 'react-native-svg';
+import { G, Line, Rect } from 'react-native-svg';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
@@ -91,4 +91,33 @@ it('deux tolérances qui se recouvrent : la cote la plus proche du doigt gagne, 
       expect(choisis.pop()).toBe(cle(visee).slice(12));
     }
   }
+});
+
+/*
+  LE COMPTE DES 18 APPUIS (31/12) : à trois points de « 2,26 m », la porte
+  dessinée à dix points de là s'ouvrait à la place du mur.
+*/
+it('entre une cote et une baie, la plus proche du doigt gagne ; le vide de la baie reste à la baie', () => {
+  const choisis: string[] = [];
+  monter({ onSelectWall: (id: string | null) => choisis.push(`mur:${id}`), onSelectOpening: (id: string | null) => choisis.push(`baie:${id}`) });
+  const hote = t.root.findAll((n) => typeof n.props.onTouchStart === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
+  const poser = (p: { x: number; y: number }) =>
+    act(() => hote.props.onTouchStart({ nativeEvent: { pageX: p.x, pageY: p.y, locationX: p.x, locationY: p.y, touches: [1] } }));
+  const porte = useScanStore.getState().openings.filter((o) => o.type === 'door').sort((a, b) => Math.max(b.a.z, b.b.z) - Math.max(a.a.z, a.b.z))[0];
+  const baie = t.root.findAllByType(G).find((n) => n.props.testID === `baie-${porte.id}`)!;
+  const l = baie.findAllByType(Line)[0].props;
+  const vide = { x: (l.x1 + l.x2) / 2, y: (l.y1 + l.y2) / 2 };
+  const cotes = cibles('doigt-cote-').map((n) => {
+    const r = n.findByType(Rect).props;
+    const { ancre, reduit } = n.props;
+    return { id: cle(n).slice(11), haut: r.height, x: ancre.x + (r.x + r.width / 2) * reduit, y: ancre.y + (r.y + r.height / 2) * reduit };
+  });
+  // La cote sous la porte d'entrée, son chiffre couché.
+  const cote = cotes.filter((q) => q.y > vide.y).sort((a, b) => Math.hypot(a.x - vide.x, a.y - vide.y) - Math.hypot(b.x - vide.x, b.y - vide.y))[0];
+  poser({ x: cote.x, y: cote.y - cote.haut / 2 - 1 });
+  act(() => baie.props.onPress());
+  expect(choisis).toEqual([`mur:${cote.id}`]);
+  poser(vide);
+  act(() => baie.props.onPress());
+  expect(choisis.slice(1)).toEqual([`baie:${porte.id}`]);
 });
