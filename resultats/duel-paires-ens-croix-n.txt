@@ -1,0 +1,98 @@
+croix 20-60, deux epaisseurs | net | n280 change 94 | perdue 8->0 (-8 +0)  fondue 84->0 (-84 +0)  sansSol 1->0 (-1 +0)  porteDouble 79->79 (-0 +0)  nomCourt 185->192 (-0 +7)  metreOubli 185->192 (-0 +7)
+croix 20-60, deux epaisseurs | terrain | n280 change 105 | perdue 22->3 (-19 +0)  fondue 86->0 (-86 +0)  sansSol 2->0 (-2 +0)  porteDouble 78->78 (-0 +0)  nomCourt 170->187 (-0 +17)  metreOubli 170->187 (-0 +17)
+croix 20-60, non paralleles | net | n280 change 94 | perdue 5->2 (-3 +0)  fondue 90->0 (-90 +0)  sansSol 3->0 (-3 +0)  fausse 0->1 (-0 +1)  porteDouble 69->69 (-0 +0)  nomCourt 183->186 (-0 +3)  metreOubli 183->186 (-0 +3)
+      ABIME n1#60 ['fausse'] H0 9.944 au lieu de 9.56
+croix 20-60, non paralleles | terrain | n280 change 82 | perdue 26->16 (-10 +0)  fondue 73->2 (-71 +0)  sansSol 1->0 (-1 +0)  fausse 1->2 (-1 +2)  murFaux 1->0 (-1 +0)  porteDouble 68->68 (-0 +0)  nomCourt 174->182 (-0 +8)  metreOubli 174->182 (-0 +8)
+      ABIME n1#39 ['fausse'] H1 9.917 au lieu de 9.48
+      ABIME n1#69 ['fausse'] H0 15.541 au lieu de 14.47
+croix 20-60, une grande ouverture 150-250 | net | n280 change 113 | perdue 6->0 (-6 +0)  fondue 104->0 (-104 +0)  sansSol 2->0 (-2 +0)  porteDouble 79->79 (-0 +0)  nomCourt 164->170 (-0 +6)  metreOubli 164->170 (-0 +6)
+croix 20-60, une grande ouverture 150-250 | terrain | n280 change 116 | perdue 18->3 (-15 +0)  fondue 100->0 (-100 +0)  sansSol 5->0 (-5 +0)  porteDouble 77->77 (-0 +0)  nomCourt 151->163 (-0 +12)  metreOubli 151->163 (-0 +12)
+croix 20-60, ouverture jusqu au ras de la croix | net | n280 change 163 | perdue 6->3 (-3 +0)  fondue 158->0 (-158 +0)  sansSol 4->0 (-4 +0)  porteDouble 47->47 (-0 +0)  nomCourt 94->96 (-0 +2)  metreOubli 94->96 (-0 +2)
+croix 20-60, ouverture jusqu au ras de la croix | terrain | n280 change 146 | perdue 23->11 (-12 +0)  fondue 134->0 (-134 +0)  sansSol 2->0 (-2 +0)  porteDouble 47->47 (-0 +0)  nomCourt 90->99 (-0 +9)  metreOubli 90->99 (-0 +9)
+croix 20-60, bras absent, rien ne depasse | net | n280 change 0 | porteDouble 44->44 (-0 +0)  nomCourt 96->96 (-0 +0)  metreOubli 96->96 (-0 +0)  metreTrop 4->4 (-0 +0)
+croix 20-60, bras absent, rien ne depasse | terrain | n280 change 0 | perdue 1->1 (-0 +0)  porteDouble 42->42 (-0 +0)  nomCourt 90->90 (-0 +0)  metreOubli 90->90 (-0 +0)  metreTrop 5->5 (-0 +0)
+croix 20-60, bras qui depasse de 10-30 | net | n280 change 101 | perdue 3->3 (-0 +0)  fondue 84->0 (-84 +0)  porteDouble 42->42 (-0 +0)  nomCourt 104->104 (-0 +0)  metreOubli 104->104 (-0 +0)
+croix 20-60, bras qui depasse de 10-30 | terrain | n280 change 85 | perdue 8->8 (-0 +0)  fondue 69->1 (-68 +0)  sansSol 4->6 (-0 +2)  fausse 2->1 (-1 +0)  porteDouble 42->42 (-0 +0)  nomCourt 106->106 (-0 +0)  metreOubli 106->106 (-0 +0)
+      ABIME n1#16 ['sansSol'] 
+      ABIME n2#21 ['sansSol'] 
+croix 20-60, bras qui depasse de 30-120 | net | n280 change 108 | perdue 2->2 (-0 +0)  fondue 104->0 (-104 +0)  fausse 1->0 (-1 +0)  porteDouble 47->47 (-0 +0)  nomCourt 110->110 (-0 +0)  metreOubli 110->110 (-0 +0)
+croix 20-60, bras qui depasse de 30-120 | terrain | n280 change 107 | perdue 16->10 (-6 +0)  fondue 84->0 (-84 +0)  sansSol 0->1 (-0 +1)  fausse 8->1 (-7 +0)  porteDouble 49->49 (-0 +0)  nomCourt 105->110 (-0 +5)  metreOubli 105->110 (-0 +5)
+      ABIME n2#6 ['sansSol'] 
+croix 20-60, bras de 30-120 a cote de l axe | net | n280 change 5 | perdue 4->4 (-0 +0)  fausse 2->2 (-0 +0)  porteLoin 3->3 (-0 +0)  porteDouble 52->52 (-0 +0)  nomCourt 120->120 (-0 +0)  metreOubli 120->120 (-0 +0)
+croix 20-60, bras de 30-120 a cote de l axe | terrain | n280 change 7 | perdue 12->12 (-0 +0)  fausse 1->1 (-0 +0)  porteLoin 6->6 (-0 +0)  porteDouble 52->52 (-0 +0)  nomCourt 117->117 (-0 +0)  metreOubli 117->117 (-0 +0)
+cloison fine 7-14, bras qui depasse de 30-120 | net | n280 change 0 | 
+cloison fine 7-14, bras qui depasse de 30-120 | terrain | n280 change 0 | murManque 1->1 (-0 +0)
+cloison fine 7-14, bras qui depasse de 10-30 | net | n280 change 0 | sansSol 2->2 (-0 +0)
+cloison fine 7-14, bras qui depasse de 10-30 | terrain | n280 change 2 | sansSol 6->6 (-0 +0)
+baionnette 5-15, refend 20-60 | net | n280 change 40 | perdue 8->6 (-2 +0)  fondue 36->3 (-33 +0)  fausse 4->5 (-2 +3)  porteDouble 86->86 (-0 +0)  nomCourt 141->143 (-0 +2)  metreOubli 141->143 (-0 +2)
+      ABIME n1#63 ['fausse'] B1 14.549 au lieu de 13.98
+      ABIME n3#23 ['fausse'] B1 11.05 au lieu de 10.60
+      ABIME n4#25 ['fausse'] B1 13.293 au lieu de 12.76
+baionnette 5-15, refend 20-60 | terrain | n280 change 43 | perdue 32->24 (-8 +0)  fondue 35->10 (-25 +0)  enTrop 0->1 (-0 +1)  fausse 6->3 (-4 +1)  porteDouble 87->87 (-0 +0)  nomFaux 0->1 (-0 +1)  nomCourt 123->130 (-0 +7)  metreOubli 123->131 (-0 +8)  metreTrop 0->1 (-0 +1)
+      ABIME n4#25 ['fausse'] B1 13.293 au lieu de 12.76
+      ABIME n4#40 ['enTrop', 'nomFaux', 'metreOubli', 'metreTrop'] enTrop 1.527; door ['H1', 'B1'] nommee ['B1', 'rien']; door ['H1', 'B1'] au metre de ['B1', 'rien']; door ['H1', 'B1'] au metre de ['B1', 'rien']
+baionnette 15-30, refend 20-60 | net | n280 change 5 | perdue 5->5 (-0 +0)  fondue 7->4 (-3 +0)  fausse 8->8 (-0 +0)  porteDouble 79->79 (-0 +0)  nomFaux 2->2 (-0 +0)  nomCourt 127->127 (-0 +0)  metreOubli 129->129 (-0 +0)  metreTrop 3->3 (-0 +0)
+baionnette 15-30, refend 20-60 | terrain | n280 change 4 | perdue 21->20 (-1 +0)  fondue 10->9 (-1 +0)  fausse 3->3 (-0 +0)  porteDouble 80->80 (-0 +0)  nomCourt 120->121 (-0 +1)  metreOubli 120->121 (-0 +1)  metreTrop 8->8 (-0 +0)
+baionnette 30-70, refend 20-60 | net | n280 change 3 | perdue 3->3 (-0 +0)  fondue 1->1 (-0 +0)  fausse 5->6 (-0 +1)  porteDouble 78->78 (-0 +0)  nomCourt 140->140 (-0 +0)  metreOubli 140->140 (-0 +0)
+      ABIME n3#19 ['fausse'] H1 9.486 au lieu de 9.04; door ['H1', 'H0'] au metre de ['H0']
+baionnette 30-70, refend 20-60 | terrain | n280 change 1 | perdue 15->15 (-0 +0)  fondue 3->3 (-0 +0)  fausse 1->1 (-0 +0)  porteDouble 77->77 (-0 +0)  nomCourt 127->127 (-0 +0)  metreOubli 127->127 (-0 +0)  metreTrop 3->3 (-0 +0)
+niche 20-50 au dos d une cloison | net | n280 change 1 | perdue 8->8 (-0 +0)  fondue 2->2 (-0 +0)  coupee 1->1 (-0 +0)  enTrop 1->1 (-0 +0)  sansSol 1->1 (-0 +0)  fausse 11->11 (-0 +0)  porteDouble 56->56 (-0 +0)  nomCourt 142->142 (-0 +0)  metreOubli 142->142 (-0 +0)  metreTrop 1->1 (-0 +0)
+niche 20-50 au dos d une cloison | terrain | n280 change 2 | perdue 14->14 (-0 +0)  fondue 6->6 (-0 +0)  coupee 1->1 (-0 +0)  enTrop 1->1 (-0 +0)  sansSol 4->4 (-0 +0)  fausse 11->11 (-0 +0)  porteDouble 55->55 (-0 +0)  nomCourt 133->133 (-0 +0)  metreOubli 133->133 (-0 +0)  metreTrop 1->1 (-0 +0)
+conduit 20-45 au croisement, murs 20-50 | net | n280 change 5 | perdue 10->10 (-0 +0)  fondue 53->52 (-1 +0)  sansSol 3->3 (-0 +0)  fausse 3->3 (-0 +0)  porteDouble 23->23 (-0 +0)  nomCourt 62->62 (-0 +0)  metreOubli 62->62 (-0 +0)
+conduit 20-45 au croisement, murs 20-50 | terrain | n280 change 9 | perdue 27->24 (-3 +0)  fondue 50->51 (-1 +2)  sansSol 3->3 (-0 +0)  fausse 5->5 (-0 +0)  porteDouble 22->22 (-0 +0)  nomCourt 64->64 (-0 +0)  metreOubli 64->64 (-0 +0)
+      ABIME n1#20 ['fondue'] B0+B1
+      ABIME n2#53 ['fondue'] H0+H1
+poteau 8-14 seul | net | n280 change 0 | 
+poteau 8-14 seul | terrain | n280 change 1 | fausse 1->1 (-0 +0)
+gaine 8-15 en saillie dans un angle ou un mur | net | n280 change 1 | sansSol 6->6 (-0 +0)
+gaine 8-15 en saillie dans un angle ou un mur | terrain | n280 change 5 | sansSol 6->6 (-0 +0)  fausse 1->1 (-0 +0)
+passage etroit 45-60 entre deux bouts, cloison en face | net | n280 change 0 | 
+passage etroit 45-60 entre deux bouts, cloison en face | terrain | n280 change 0 | 
+croix 20-60, deux epaisseurs | trait | n280 change 0 | 
+croix 20-60, deux epaisseurs | court | n280 change 105 | perdue 9->0 (-9 +0)  fondue 93->0 (-93 +0)  sansSol 5->0 (-5 +0)  porteDouble 70->70 (-0 +0)  nomCourt 176->184 (-0 +8)  metreOubli 176->184 (-0 +8)
+croix 20-60, non paralleles | trait | n280 change 0 | murManque 12->12 (-0 +0)
+croix 20-60, non paralleles | court | n280 change 106 | perdue 20->6 (-14 +0)  fondue 88->2 (-86 +0)  sansSol 4->0 (-4 +0)  fausse 0->1 (-0 +1)  porteDouble 63->63 (-0 +0)  nomCourt 169->181 (-0 +12)  metreOubli 169->181 (-0 +12)
+      ABIME n8#19 ['fausse'] H0 9.63 au lieu de 10.15
+croix 20-60, une grande ouverture 150-250 | trait | n280 change 0 | 
+croix 20-60, une grande ouverture 150-250 | court | n280 change 120 | perdue 19->1 (-18 +0)  fondue 100->0 (-100 +0)  sansSol 3->0 (-3 +0)  porteDouble 73->73 (-0 +0)  nomCourt 159->172 (-0 +13)  metreOubli 159->172 (-0 +13)
+croix 20-60, ouverture jusqu au ras de la croix | trait | n280 change 0 | 
+croix 20-60, ouverture jusqu au ras de la croix | court | n280 change 139 | perdue 7->3 (-4 +0)  fondue 132->0 (-132 +0)  sansSol 5->0 (-5 +0)  porteDouble 69->69 (-0 +0)  nomCourt 126->129 (-0 +3)  metreOubli 126->129 (-0 +3)
+croix 20-60, bras absent, rien ne depasse | trait | n280 change 0 | 
+croix 20-60, bras absent, rien ne depasse | court | n280 change 0 | perdue 2->2 (-0 +0)  sansSol 1->1 (-0 +0)  fausse 1->1 (-0 +0)  porteDouble 41->41 (-0 +0)  nomCourt 105->105 (-0 +0)  metreOubli 105->105 (-0 +0)  metreTrop 5->5 (-0 +0)
+croix 20-60, bras qui depasse de 10-30 | trait | n280 change 0 | sansSol 13->13 (-0 +0)  fausse 47->47 (-0 +0)  murFaux 16->16 (-0 +0)  murManque 3->3 (-0 +0)
+croix 20-60, bras qui depasse de 10-30 | court | n280 change 106 | perdue 6->6 (-0 +0)  fondue 79->1 (-78 +0)  sansSol 1->1 (-0 +0)  fausse 1->0 (-1 +0)  porteDouble 53->53 (-0 +0)  nomCourt 109->109 (-0 +0)  metreOubli 109->109 (-0 +0)
+croix 20-60, bras qui depasse de 30-120 | trait | n280 change 0 | sansSol 11->11 (-0 +0)  fausse 2->2 (-0 +0)  murFaux 2->2 (-0 +0)
+croix 20-60, bras qui depasse de 30-120 | court | n280 change 107 | perdue 3->1 (-2 +0)  fondue 90->0 (-90 +0)  fausse 2->0 (-2 +0)  porteDouble 43->43 (-0 +0)  nomCourt 109->109 (-0 +0)  metreOubli 109->109 (-0 +0)
+croix 20-60, bras de 30-120 a cote de l axe | trait | n280 change 0 | porteLoin 8->8 (-0 +0)
+croix 20-60, bras de 30-120 a cote de l axe | court | n280 change 4 | perdue 4->4 (-0 +0)  fausse 2->2 (-0 +0)  porteLoin 7->7 (-0 +0)  porteDouble 35->35 (-0 +0)  nomCourt 101->101 (-0 +0)  metreOubli 101->101 (-0 +0)
+cloison fine 7-14, bras qui depasse de 30-120 | trait | n280 change 0 | 
+cloison fine 7-14, bras qui depasse de 30-120 | court | n280 change 1 | 
+cloison fine 7-14, bras qui depasse de 10-30 | trait | n280 change 0 | 
+cloison fine 7-14, bras qui depasse de 10-30 | court | n280 change 0 | sansSol 9->9 (-0 +0)
+baionnette 5-15, refend 20-60 | trait | n280 change 0 | fausse 18->18 (-0 +0)
+baionnette 5-15, refend 20-60 | court | n280 change 59 | perdue 25->23 (-3 +1)  fondue 54->5 (-49 +0)  enTrop 0->1 (-0 +1)  fausse 6->9 (-0 +3)  porteDouble 78->78 (-0 +0)  nomFaux 0->1 (-0 +1)  nomCourt 112->115 (-0 +3)  metreOubli 112->116 (-0 +4)  metreTrop 0->1 (-0 +1)
+      ABIME n6#26 ['fausse'] H1 12.012 au lieu de 11.55
+      ABIME n6#61 ['perdue', 'fausse'] H0 perdue (8.5); B1 9.92 au lieu de 9.50
+      ABIME n7#58 ['enTrop', 'nomFaux', 'metreOubli', 'metreTrop'] enTrop 1.802; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+baionnette 15-30, refend 20-60 | trait | n280 change 0 | 
+baionnette 15-30, refend 20-60 | court | n280 change 11 | perdue 16->16 (-0 +0)  fondue 12->14 (-2 +4)  fausse 8->10 (-0 +2)  porteDouble 81->81 (-0 +0)  nomCourt 133->133 (-0 +0)  metreOubli 133->133 (-0 +0)
+      ABIME n7#5 ['fondue'] H1+B0
+      ABIME n7#25 ['fondue'] B1+B2
+      ABIME n7#66 ['fausse'] B1 12.39 au lieu de 11.90
+baionnette 30-70, refend 20-60 | trait | n280 change 0 | 
+baionnette 30-70, refend 20-60 | court | n280 change 2 | perdue 11->11 (-0 +0)  fondue 2->2 (-0 +0)  sansSol 1->1 (-0 +0)  fausse 6->6 (-0 +0)  porteDouble 71->71 (-0 +0)  nomCourt 117->117 (-0 +0)  metreOubli 117->117 (-0 +0)  metreTrop 3->3 (-0 +0)
+niche 20-50 au dos d une cloison | trait | n280 change 0 | coupee 1->1 (-0 +0)  fausse 5->5 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 72->72 (-0 +0)
+niche 20-50 au dos d une cloison | court | n280 change 7 | perdue 10->10 (-0 +0)  fondue 6->6 (-1 +1)  enTrop 3->3 (-0 +0)  sansSol 2->2 (-0 +0)  fausse 11->11 (-0 +0)  porteDouble 66->66 (-0 +0)  nomFaux 2->2 (-0 +0)  nomCourt 129->129 (-0 +0)  metreOubli 131->131 (-0 +0)  metreTrop 4->4 (-0 +0)
+      ABIME n5#16 ['fondue'] B0+B1
+conduit 20-45 au croisement, murs 20-50 | trait | n280 change 0 | fausse 1->1 (-0 +0)
+conduit 20-45 au croisement, murs 20-50 | court | n280 change 15 | perdue 31->27 (-6 +2)  fondue 68->65 (-6 +3)  sansSol 1->0 (-1 +0)  fausse 1->1 (-0 +0)  porteDouble 33->33 (-0 +0)  nomCourt 71->71 (-2 +2)  metreOubli 71->71 (-2 +2)
+      ABIME n5#45 ['fondue'] H0+B0
+      ABIME n6#29 ['fondue'] B0+B1
+      ABIME n7#0 ['perdue'] B1 perdue (10.0)
+poteau 8-14 seul | trait | n280 change 0 | 
+poteau 8-14 seul | court | n280 change 1 | 
+gaine 8-15 en saillie dans un angle ou un mur | trait | n280 change 0 | sansSol 5->5 (-0 +0)
+gaine 8-15 en saillie dans un angle ou un mur | court | n280 change 5 | sansSol 5->6 (-0 +1)
+      ABIME n8#64 ['sansSol'] 
+passage etroit 45-60 entre deux bouts, cloison en face | trait | n280 change 0 | 
+passage etroit 45-60 entre deux bouts, cloison en face | court | n280 change 0 | 

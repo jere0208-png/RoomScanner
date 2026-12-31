@@ -1,0 +1,1432 @@
+temoin couloir, cloisons fines | net | n160 | GRAVE 0 | 
+temoin couloir, cloisons fines | terrain | n160 | GRAVE 0 | fausse:1
+      l1#32 fausse : K 11.688 au lieu de 12.43
+temoin deux rangees, cloisons fines | net | n160 | GRAVE 0 | 
+temoin deux rangees, cloisons fines | terrain | n160 | GRAVE 0 | 
+TEMOIN CONNU : croix toute en 25-40 | net | n160 | GRAVE 158 | fondue:158 sansSol:5
+      l1#0 fondue : H1+B0
+      l1#1 fondue : H0+B1
+      l1#2 fondue : H1+B0
+      l1#33 sansSol : H0+B1
+      l2#28 sansSol : H0+B1
+      l2#29 sansSol : H1+B0
+TEMOIN CONNU : croix toute en 25-40 | terrain | n160 | GRAVE 154 | perdue:1 fondue:153 sansSol:1
+      l2#16 perdue : H0 perdue (15.7); H1 perdue (15.2)
+      l1#0 fondue : H1+B0
+      l1#1 fondue : H1+B0
+      l1#2 fondue : H1+B0
+      l3#22 sansSol : H0+B1
+ancien : refend 40-60, cloisons fines | net | n160 | GRAVE 3 | perdue:2 fondue:1 fausse:1 porteDouble:50 nomFaux:1 nomCourt:111 metreOubli:112 metreTrop:6 bande:6
+      l2#17 perdue : B0 perdue (19.4)
+      l3#20 perdue : B0 perdue (12.5); B1 perdue (18.2); H0 11.542 au lieu de 12.13; H1 8.688 au lieu de 9.20
+      l4#29 fondue : H0+B2
+      l1#1 porteDouble : door ['H0', 'B0'] au metre de ['H0']
+      l1#3 porteDouble : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#8 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H0', 'B1'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l3#18 nomFaux : door ['H0', 'B0'] nommee ['B1', 'H0']; door ['H0', 'B0'] au metre de ['B1', 'H0', 'H1']; door ['H0', 'B0'] au metre de ['B1', 'H0', 'H1']
+      l1#2 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#4 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#6 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#9 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#10 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#13 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#0 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0']
+      l1#7 metreTrop : door ['H1', 'B1'] au metre de ['B1', 'H0', 'H1']
+      l3#30 metreTrop : door ['H2', 'B2'] au metre de ['B1', 'B2', 'H2']
+      l4#32 bande : door ['H2', 'B2'] au metre de ['B1', 'B2', 'H2']
+      l4#35 bande : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']; door ['H2', 'B2'] au metre de ['B2', 'H1', 'H2']
+ancien : refend 40-60, cloisons fines | terrain | n160 | GRAVE 12 | perdue:11 fondue:1 fausse:1 porteDouble:52 nomCourt:96 metreOubli:96 metreTrop:12 bande:12
+      l1#7 perdue : B1 perdue (15.6)
+      l1#23 perdue : H1 perdue (10.9); B1 perdue (10.3)
+      l2#17 perdue : H0 perdue (11.2); B0 perdue (19.4)
+      l4#19 fondue : H0+H2
+      l3#39 fausse : B1 7.441 au lieu de 7.10; door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0']; door ['H1', 'B2'] au metre de ['B1', 'B2', 'H0', 'H1']
+      l1#0 porteDouble : door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0']
+      l1#1 porteDouble : door ['H0', 'B0'] au metre de ['H0']
+      l1#3 porteDouble : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#2 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#4 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#6 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#8 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H0', 'B1'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l1#9 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#10 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l1#19 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0']; door ['H2', 'B2'] au metre de ['B2', 'H1', 'H2']
+      l1#27 metreTrop : door ['H2', 'B2'] au metre de ['B2', 'H1', 'H2']
+      l1#32 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l1#35 bande : door ['H1', 'B1'] au metre de ['B0', 'B1', 'H1']
+      l2#11 bande : door ['H1', 'B1'] au metre de ['B1', 'H0', 'H1']
+      l2#19 bande : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+ancien : refend 25-40, cloisons fines | net | n160 | GRAVE 0 | 
+ancien : refend 25-40, cloisons fines | terrain | n160 | GRAVE 0 | metreTrop:1 bande:1
+      l3#28 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+ancien : tout en 40-60, cloisons jamais en face | net | n160 | GRAVE 7 | perdue:6 fondue:3 porteDouble:81 nomCourt:118 metreOubli:118 metreTrop:1 bande:1
+      l1#31 perdue : H1 perdue (11.1); H2 perdue (10.7); B1+B2
+      l1#35 perdue : H1 perdue (16.4)
+      l2#3 perdue : H0 perdue (10.9)
+      l4#12 fondue : B0 perdue (6.6); H0+H1
+      l4#32 fondue : B0+B2
+      l1#1 porteDouble : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['H0']; door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['H1']
+      l1#4 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#6 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['B2']
+      l1#2 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#3 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H1', 'B2'] au metre de ['B2']
+      l1#5 nomCourt : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B1']; door ['H1', 'B2'] au metre de ['H1']
+      l1#7 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['H1']
+      l1#11 metreOubli : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#13 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B1']
+      l1#12 metreTrop : door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+ancien : tout en 40-60, cloisons jamais en face | terrain | n160 | GRAVE 9 | perdue:7 fondue:2 porteDouble:84 nomCourt:126 metreOubli:126 metreTrop:3 bande:3
+      l1#21 perdue : H1 perdue (16.9); B1 perdue (8.3)
+      l1#27 perdue : H0 perdue (8.6); B0 perdue (7.4)
+      l1#31 perdue : H1 perdue (11.1); B1 perdue (15.5)
+      l1#18 fondue : B0+B2
+      l4#32 fondue : B0+B2
+      l1#1 porteDouble : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['H0']; door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['H1']
+      l1#4 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#6 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['H1']
+      l1#2 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#3 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']; door ['H1', 'B2'] au metre de ['B2']
+      l1#5 nomCourt : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B1']; door ['H1', 'B2'] au metre de ['H1']
+      l1#7 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['H1']
+      l1#10 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['B1', 'B0'] au metre de ['B1']
+      l1#11 metreOubli : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#12 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']; door ['H0', 'B1'] au metre de ['B1', 'H0', 'H1']
+      l2#10 metreTrop : door ['H1', 'H0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+      l2#19 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+ancien : tout en 20-40, cloisons jamais en face | net | n160 | GRAVE 0 | 
+ancien : tout en 20-40, cloisons jamais en face | terrain | n160 | GRAVE 0 | 
+ancien : refend 40-60 et cloisons fines en face (croix) | net | n160 | GRAVE 2 | perdue:2 porteDouble:57 nomCourt:121 metreOubli:121
+      l3#25 perdue : H1 perdue (12.9); B1 perdue (11.1)
+      l4#10 perdue : H0 perdue (12.8); B0 perdue (14.4)
+      l1#0 porteDouble : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#2 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#3 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#1 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#4 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#6 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#7 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#8 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#12 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+ancien : refend 40-60 et cloisons fines en face (croix) | terrain | n160 | GRAVE 21 | perdue:21 porteDouble:57 nomCourt:110 metreOubli:110
+      l1#2 perdue : H1 perdue (14.8); B1 perdue (13.4)
+      l1#25 perdue : H0 perdue (17.0); B0 perdue (15.2)
+      l1#39 perdue : H1 perdue (11.8); B1 perdue (15.4)
+      l1#0 porteDouble : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#3 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#7 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#1 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l1#4 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#6 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#8 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#12 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l1#13 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+ancien : refend 25-40 et cloisons fines en face (croix) | net | n160 | GRAVE 0 | 
+ancien : refend 25-40 et cloisons fines en face (croix) | terrain | n160 | GRAVE 0 | 
+ancien : couloir, murs du couloir 40-50 | net | n160 | GRAVE 5 | fondue:5 porteDouble:72 nomCourt:83 metreOubli:83 metreTrop:17 bande:17
+      l1#9 fondue : U+W
+      l1#27 fondue : U+W
+      l1#33 fondue : U+W
+      l1#0 porteDouble : door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l1#1 porteDouble : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l1#2 porteDouble : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      l1#4 nomCourt : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l1#6 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l1#7 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l1#8 metreOubli : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l1#11 metreOubli : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l1#14 metreOubli : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l1#5 metreTrop : door ['U', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l1#26 metreTrop : door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'U', 'W']
+      l2#12 metreTrop : door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'U', 'W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      l2#13 bande : door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l2#26 bande : door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']
+      l3#1 bande : door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'U', 'W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+ancien : couloir, murs du couloir 40-50 | terrain | n160 | GRAVE 7 | perdue:1 fondue:6 enTrop:2 fausse:4 porteDouble:73 nomCourt:104 metreOubli:104 metreTrop:53 bande:59
+      l3#22 perdue : Y perdue (17.5)
+      l1#3 fondue : U+W
+      l1#23 fondue : U+W
+      l2#18 fondue : U+W
+      l1#4 enTrop : enTrop 0.059; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['V', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      l3#23 enTrop : enTrop 0.061; door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'W', 'rien']
+      l1#25 fausse : Z 11.106 au lieu de 10.64; door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l2#27 fausse : W 13.352 au lieu de 12.81; door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l3#15 fausse : W 10.353 au lieu de 9.95; door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']
+      l1#0 porteDouble : door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l1#1 porteDouble : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l1#2 porteDouble : door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      l1#5 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']
+      l1#6 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l1#7 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l1#8 metreOubli : door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l1#10 metreOubli : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']
+      l1#11 metreOubli : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l1#9 metreTrop : door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']
+      l1#17 metreTrop : door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l1#37 metreTrop : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l1#33 bande : door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l2#0 bande : door ['U', 'K'] au metre de ['K', 'U', 'V']
+      l2#1 bande : door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+croix fine, cloisons decalees de 3-10 | net | n160 | GRAVE 0 | 
+croix fine, cloisons decalees de 3-10 | terrain | n160 | GRAVE 0 | fausse:1
+      l4#23 fausse : B1 10.35 au lieu de 10.81
+croix fine, cloisons decalees de 10-20 | net | n160 | GRAVE 0 | fausse:35
+      l1#1 fausse : H1 10.896 au lieu de 10.38; B1 9.33 au lieu de 9.81
+      l1#6 fausse : H1 13.049 au lieu de 13.71; B1 12.993 au lieu de 12.29
+      l1#15 fausse : H1 12.677 au lieu de 13.28; B1 12.251 au lieu de 11.64
+croix fine, cloisons decalees de 10-20 | terrain | n160 | GRAVE 0 | fausse:21 murManque:4
+      l1#1 fausse : H1 10.909 au lieu de 10.38; B1 9.3 au lieu de 9.81; mur manque 0.76 m
+      l1#6 fausse : H1 13.101 au lieu de 13.71; B1 13.041 au lieu de 12.29
+      l1#12 fausse : H1 11.71 au lieu de 11.25
+      l2#4 murManque : mur manque 2.41 m
+      l2#17 murManque : B1 10.916 au lieu de 10.49; mur manque 3.47 m
+      l2#27 murManque : mur manque 2.89 m
+croix fine, cloisons decalees de 20-40 | net | n160 | GRAVE 0 | 
+croix fine, cloisons decalees de 20-40 | terrain | n160 | GRAVE 0 | fausse:1
+      l4#33 fausse : H1 12.509 au lieu de 11.87; B1 13.049 au lieu de 13.75
+refend 15-20, cloisons decalees de 3-20 | net | n160 | GRAVE 0 | fausse:7
+      l1#23 fausse : H1 12.511 au lieu de 13.04
+      l1#26 fausse : H1 15.085 au lieu de 14.49; B1 15.491 au lieu de 16.15
+      l1#31 fausse : H1 10.487 au lieu de 9.87; B1 9.102 au lieu de 9.58
+refend 15-20, cloisons decalees de 3-20 | terrain | n160 | GRAVE 0 | fausse:9
+      l1#7 fausse : H1 10.453 au lieu de 10.05
+      l1#26 fausse : H1 15.094 au lieu de 14.49
+      l1#38 fausse : B0 13 au lieu de 12.46
+refend 15-20, cloisons en face | net | n160 | GRAVE 0 | 
+refend 15-20, cloisons en face | terrain | n160 | GRAVE 0 | 
+enfilade, murs 7-15 | net | n160 | GRAVE 0 | 
+enfilade, murs 7-15 | terrain | n160 | GRAVE 0 | 
+enfilade, murs 20-40 | net | n160 | GRAVE 0 | 
+enfilade, murs 20-40 | terrain | n160 | GRAVE 0 | nomCourt:1 metreOubli:1
+      l3#6 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+enfilade, murs 40-60 | net | n160 | GRAVE 0 | porteDouble:71 nomCourt:124 metreOubli:124
+      l1#2 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#6 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']; door ['E3', 'E2'] au metre de ['E3']
+      l1#10 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#0 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#3 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#4 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']; door ['E3', 'E2'] au metre de ['E3']
+      l1#9 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#11 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#13 metreOubli : door ['E2', 'E1'] au metre de ['E1']; door ['E3', 'E2'] au metre de ['E3']
+enfilade, murs 40-60 | terrain | n160 | GRAVE 0 | porteDouble:71 nomCourt:132 metreOubli:132
+      l1#2 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#6 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']; door ['E3', 'E2'] au metre de ['E3']
+      l1#10 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#0 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#3 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#4 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']; door ['E3', 'E2'] au metre de ['E3']
+      l1#9 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#11 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#13 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+enfilade, grandes ouvertures 150-250 | net | n160 | GRAVE 0 | 
+enfilade, grandes ouvertures 150-250 | terrain | n160 | GRAVE 0 | 
+non paralleles 2-5 %, deux rangees | net | n160 | GRAVE 1 | perdue:1 fausse:6 murManque:6
+      l4#26 perdue : B1 perdue (25.9); H2 12.764 au lieu de 13.40
+      l2#2 fausse : B1 16.199 au lieu de 16.88; mur manque 0.75 m
+      l2#18 fausse : H2 8.494 au lieu de 8.11; mur manque 3.11 m
+      l3#32 fausse : H0 8.749 au lieu de 9.22; H2 11.55 au lieu de 10.91; mur manque 1.15 m
+      l1#34 murManque : mur manque 1.00 m
+      l4#4 murManque : mur manque 2.00 m
+      l4#33 murManque : H0 11.143 au lieu de 11.67; B1 15.244 au lieu de 16.11; mur manque 0.70 m
+non paralleles 2-5 %, deux rangees | terrain | n160 | GRAVE 1 | perdue:1 fausse:14 murFaux:1 murManque:18
+      l4#22 perdue : B1 perdue (28.8)
+      l1#4 fausse : H0 11.679 au lieu de 12.25; H2 13.052 au lieu de 12.48; mur manque 1.96 m
+      l1#18 fausse : H0 10.538 au lieu de 9.99; mur manque 5.31 m
+      l1#36 fausse : H2 8.104 au lieu de 8.50
+      l3#4 murFaux : H0 11.734 au lieu de 12.61; H1 13.737 au lieu de 14.36; mur faux 0.61 m
+      l1#3 murManque : mur manque 3.79 m
+      l1#12 murManque : mur manque 0.45 m
+      l1#15 murManque : mur manque 0.81 m
+non paralleles 5-10 %, couloir | net | n160 | GRAVE 0 | fausse:16 murManque:15 bande:22
+      l2#1 fausse : Z 10.89 au lieu de 11.46
+      l2#3 fausse : Z 13.05 au lieu de 13.70; mur manque 0.75 m
+      l2#8 fausse : Z 12.964 au lieu de 13.77; mur manque 0.90 m
+      l1#17 murManque : mur manque 1.26 m
+      l2#20 murManque : Z 13.365 au lieu de 13.93; mur manque 0.60 m
+      l2#24 murManque : Z 8.07 au lieu de 8.69; mur manque 0.55 m
+      l1#18 bande : 
+      l1#26 bande : 
+      l1#30 bande : 
+non paralleles 5-10 %, couloir | terrain | n160 | GRAVE 0 | fausse:11 murManque:18 bande:22
+      l2#1 fausse : Z 10.837 au lieu de 11.46; mur manque 1.70 m
+      l2#8 fausse : Z 13.082 au lieu de 13.77; mur manque 1.40 m
+      l2#24 fausse : Z 7.999 au lieu de 8.69; mur manque 0.90 m
+      l1#0 murManque : mur manque 3.42 m
+      l1#20 murManque : mur manque 2.46 m
+      l1#33 murManque : mur manque 0.55 m
+      l1#18 bande : 
+      l1#26 bande : 
+      l1#30 bande : 
+non paralleles, enfilade ancienne 40-60 | net | n160 | GRAVE 0 | murManque:1 porteDouble:49 nomCourt:122 metreOubli:122
+      l2#37 murManque : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']; mur manque 0.50 m
+      l1#0 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l1#1 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#4 porteDouble : 
+      l1#2 nomCourt : door ['E2', 'E1'] au metre de ['E1']
+      l1#3 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#5 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#6 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#7 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#8 metreOubli : door ['E2', 'E1'] au metre de ['E1']
+non paralleles, enfilade ancienne 40-60 | terrain | n160 | GRAVE 0 | fausse:1 porteDouble:50 nomCourt:138 metreOubli:138
+      l4#17 fausse : E0 11.876 au lieu de 11.41; door ['E2', 'E1'] au metre de ['E1']
+      l1#0 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l1#1 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#4 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l1#2 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l1#3 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#5 nomCourt : door ['E2', 'E1'] au metre de ['E1']
+      l1#6 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#7 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l1#9 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+pignon de biais 10-25 deg | net | n160 | GRAVE 0 | 
+pignon de biais 10-25 deg | terrain | n160 | GRAVE 0 | fausse:2
+      l3#34 fausse : K 10.936 au lieu de 10.48
+      l4#33 fausse : K 13.45 au lieu de 12.86
+bow-window a trois pans | net | n160 | GRAVE 0 | 
+bow-window a trois pans | terrain | n160 | GRAVE 0 | fausse:1
+      l3#13 fausse : K 11.996 au lieu de 12.54
+bow-window arrondi en cinq pans | net | n160 | GRAVE 0 | 
+bow-window arrondi en cinq pans | terrain | n160 | GRAVE 0 | fausse:1 murManque:1
+      l1#29 fausse : K 10.351 au lieu de 9.95
+      l1#5 murManque : mur manque 0.55 m
+renfoncement de fenetre 60-120 x 15-40 | net | n160 | GRAVE 0 | 
+renfoncement de fenetre 60-120 x 15-40 | terrain | n160 | GRAVE 0 | fausse:1
+      l3#34 fausse : K 9.822 au lieu de 10.40
+sous-pente : pieds droits 60-120 | net | n160 | GRAVE 0 | 
+sous-pente : pieds droits 60-120 | terrain | n160 | GRAVE 0 | 
+sous-pente : lucarne 100-140 x 60-150 | net | n160 | GRAVE 0 | 
+sous-pente : lucarne 100-140 x 60-150 | terrain | n160 | GRAVE 0 | 
+cuisine ouverte, un retour 30-120 | net | n160 | GRAVE 0 | 
+cuisine ouverte, un retour 30-120 | terrain | n160 | GRAVE 0 | murManque:1
+      l3#11 murManque : mur manque 1.45 m
+cuisine ouverte, deux retours, passage 90-200 | net | n160 | GRAVE 0 | 
+cuisine ouverte, deux retours, passage 90-200 | terrain | n160 | GRAVE 0 | 
+cuisine ouverte, passage 90-200 vu comme une ouverture | net | n160 | GRAVE 1 | porteMal:1 porteLoin:48 nomFaux:1 metreOubli:112 metreTrop:1
+      l2#17 porteMal : opening ['S', 'S'] glisse 0.51; opening ['S', 'S'] nommee ['K', 'S']; opening ['S', 'S'] -> [['S'], ['K']]
+      l1#0 porteLoin : opening ['S', 'S'] glisse 0.93
+      l1#2 porteLoin : opening ['S', 'S'] glisse 1.03
+      l1#11 porteLoin : opening ['S', 'S'] glisse 1.08
+      l1#1 metreOubli : opening ['S', 'S'] au metre de []
+      l1#3 metreOubli : opening ['S', 'S'] au metre de []
+      l1#4 metreOubli : opening ['S', 'S'] au metre de []
+      l3#24 metreTrop : opening ['S', 'S'] glisse 0.63; opening ['S', 'S'] au metre de ['K', 'S']
+cuisine ouverte, passage 90-200 vu comme une ouverture | terrain | n160 | GRAVE 0 | fausse:2 porteLoin:52 metreOubli:108 metreTrop:2
+      l1#8 fausse : K 12.964 au lieu de 12.44; opening ['S', 'S'] au metre de []
+      l2#8 fausse : K 9.701 au lieu de 9.22; opening ['S', 'S'] au metre de []
+      l1#0 porteLoin : opening ['S', 'S'] glisse 0.90
+      l1#2 porteLoin : opening ['S', 'S'] glisse 1.07
+      l1#7 porteLoin : opening ['S', 'S'] glisse 1.19
+      l1#1 metreOubli : opening ['S', 'S'] au metre de []
+      l1#3 metreOubli : opening ['S', 'S'] au metre de []
+      l1#4 metreOubli : opening ['S', 'S'] au metre de []
+      l2#21 metreTrop : opening ['S', 'S'] glisse 0.67; opening ['S', 'S'] au metre de ['K', 'S']
+      l3#24 metreTrop : opening ['S', 'S'] glisse 0.60; opening ['S', 'S'] au metre de ['K', 'S']
+cuisine ouverte, muret de bar 110 accroche au mur | net | n160 | GRAVE 0 | 
+cuisine ouverte, muret de bar 110 accroche au mur | terrain | n160 | GRAVE 0 | 
+cuisine ouverte, muret ou ilot isole | net | n160 | GRAVE 0 | enTrop:30 murFaux:2
+      l1#1 enTrop : enTrop 1.488
+      l1#5 enTrop : enTrop 1.298
+      l1#12 enTrop : enTrop 1.393
+      l3#3 murFaux : mur faux 0.86 m
+      l4#8 murFaux : mur faux 1.48 m
+cuisine ouverte, muret ou ilot isole | terrain | n160 | GRAVE 0 | enTrop:30 fausse:1 murFaux:1
+      l1#1 enTrop : enTrop 1.483
+      l1#5 enTrop : enTrop 1.292
+      l1#12 enTrop : enTrop 1.402
+      l1#24 fausse : enTrop 1.246; K 10.402 au lieu de 9.99
+      l3#3 murFaux : mur faux 0.86 m
+WC dans la salle de bains | net | n160 | GRAVE 0 | bande:3
+      l1#5 bande : 
+      l1#26 bande : 
+      l2#22 bande : 
+WC dans la salle de bains | terrain | n160 | GRAVE 0 | fausse:1 bande:5
+      l4#16 fausse : K 8.938 au lieu de 9.39
+      l1#5 bande : 
+      l1#26 bande : 
+      l1#28 bande : 
+douche a l italienne, paroi maconnee 80-120 | net | n160 | GRAVE 0 | 
+douche a l italienne, paroi maconnee 80-120 | terrain | n160 | GRAVE 0 | fausse:2
+      l2#31 fausse : K 10.463 au lieu de 10.01
+      l4#13 fausse : K 9.664 au lieu de 9.15
+salle d eau prise sur la chambre | net | n160 | GRAVE 0 | 
+salle d eau prise sur la chambre | terrain | n160 | GRAVE 0 | 
+cloison en biais entre deux pieces | net | n160 | GRAVE 0 | 
+cloison en biais entre deux pieces | terrain | n160 | GRAVE 0 | fausse:2
+      l1#31 fausse : K 8.876 au lieu de 8.45
+      l4#21 fausse : K 8.346 au lieu de 7.99
+pan coupe avec sa porte | net | n160 | GRAVE 0 | bande:69
+      l1#9 bande : 
+      l1#10 bande : 
+      l1#11 bande : 
+pan coupe avec sa porte | terrain | n160 | GRAVE 0 | bande:65
+      l1#5 bande : 
+      l1#9 bande : 
+      l1#11 bande : 
+grand pan coupe dans le sejour | net | n160 | GRAVE 0 | 
+grand pan coupe dans le sejour | terrain | n160 | GRAVE 0 | 
+poteau isole 20-50 | net | n160 | GRAVE 0 | 
+poteau isole 20-50 | terrain | n160 | GRAVE 0 | murManque:1
+      l2#8 murManque : mur manque 2.91 m
+poteau isole a 10-40 du mur | net | n160 | GRAVE 0 | sansSol:1 fausse:10
+      l4#10 sansSol : 
+      l1#21 fausse : S 30.676 au lieu de 32.16
+      l1#32 fausse : S 23.738 au lieu de 25.35
+      l1#37 fausse : S 26.017 au lieu de 27.49
+poteau isole a 10-40 du mur | terrain | n160 | GRAVE 0 | sansSol:1 fausse:11 murManque:1
+      l4#10 sansSol : 
+      l1#21 fausse : S 30.626 au lieu de 32.16
+      l1#32 fausse : S 23.713 au lieu de 25.35
+      l1#37 fausse : S 25.965 au lieu de 27.49
+      l3#37 murManque : mur manque 0.40 m
+deux poteaux dans l axe du salon-cuisine | net | n160 | GRAVE 0 | 
+deux poteaux dans l axe du salon-cuisine | terrain | n160 | GRAVE 0 | 
+cheminee 100-180 x 30-60 en facade | net | n160 | GRAVE 0 | fausse:1
+      l3#19 fausse : S 23.968 au lieu de 25.35
+cheminee 100-180 x 30-60 en facade | terrain | n160 | GRAVE 0 | fausse:2
+      l3#19 fausse : S 23.502 au lieu de 25.35
+      l4#26 fausse : K 9.773 au lieu de 9.38
+cheminee et son foyer ouvert | net | n160 | GRAVE 0 | fausse:3 murFaux:2
+      l3#2 fausse : S 23.565 au lieu de 25.28
+      l3#29 fausse : S 24.721 au lieu de 26.77; mur faux 4.40 m
+      l4#13 fausse : S 19.257 au lieu de 20.72; mur faux 3.38 m
+cheminee et son foyer ouvert | terrain | n160 | GRAVE 0 | fausse:3 murFaux:2 murManque:2
+      l3#2 fausse : S 22.723 au lieu de 25.28; mur faux 2.37 m
+      l3#29 fausse : S 24.679 au lieu de 26.77; mur faux 4.42 m
+      l4#13 fausse : S 19.048 au lieu de 20.72
+      l3#20 murManque : mur manque 0.68 m
+      l4#36 murManque : mur manque 0.73 m
+cheminees dos a dos sur un refend 20-50 | net | n160 | GRAVE 5 | perdue:2 fondue:3 enTrop:3 sansSol:1 fausse:11 porteDouble:6 nomCourt:25 metreOubli:25
+      l2#0 perdue : E1 perdue (14.7)
+      l4#25 perdue : E0 perdue (10.7)
+      l2#11 fondue : E0+E1
+      l2#19 fondue : E0+E1
+      l4#14 fondue : E0+E1
+      l1#5 enTrop : enTrop 1.288
+      l3#25 enTrop : enTrop 1.204
+      l3#39 enTrop : enTrop 1.258
+      l1#34 fausse : E0 16.014 au lieu de 15.34
+      l2#13 fausse : E1 11.671 au lieu de 10.97
+      l2#16 fausse : E1 10.835 au lieu de 10.00
+      l1#1 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l3#9 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l3#30 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l1#17 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l1#21 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l1#29 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l1#35 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l1#37 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l2#4 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+cheminees dos a dos sur un refend 20-50 | terrain | n160 | GRAVE 7 | perdue:1 fondue:6 enTrop:2 sansSol:2 fausse:14 porteDouble:6 nomCourt:31 metreOubli:31
+      l4#20 perdue : E0 perdue (11.5)
+      l1#9 fondue : E0+E1
+      l1#31 fondue : E0+E1
+      l2#15 fondue : E0+E1
+      l3#25 enTrop : enTrop 1.215
+      l3#39 enTrop : enTrop 1.28
+      l2#19 sansSol : E0+E1
+      l1#30 fausse : E1 14.883 au lieu de 14.15
+      l1#34 fausse : E0 16 au lieu de 15.34
+      l2#0 fausse : E1 15.338 au lieu de 14.67
+      l1#1 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l3#9 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l3#30 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l1#5 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l1#8 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l1#17 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l1#21 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+      l1#29 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l1#33 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+conduit au croisement de quatre pieces | net | n160 | GRAVE 1 | fondue:1
+      l1#33 fondue : H1+B1
+conduit au croisement de quatre pieces | terrain | n160 | GRAVE 2 | fondue:2
+      l1#33 fondue : H1+B1
+      l4#20 fondue : H0+H1
+escalier ferme au milieu, on tourne autour | net | n160 | GRAVE 0 | fausse:160 nomCourt:160 metreOubli:160
+      l1#0 fausse : S 35.785 au lieu de 32.48; door ['Esc', 'S'] au metre de ['Esc']
+      l1#1 fausse : S 34.915 au lieu de 32.03; door ['Esc', 'S'] au metre de ['Esc']
+      l1#2 fausse : S 30.704 au lieu de 27.69; door ['Esc', 'S'] au metre de ['Esc']
+      l1#3 nomCourt : S 31.638 au lieu de 29.19; door ['Esc', 'S'] au metre de ['Esc']
+      l1#4 nomCourt : S 33.064 au lieu de 29.69; door ['Esc', 'S'] au metre de ['Esc']
+      l1#5 nomCourt : S 33.657 au lieu de 31.27; door ['Esc', 'S'] au metre de ['Esc']
+      l1#6 metreOubli : S 33.397 au lieu de 29.86; door ['Esc', 'S'] au metre de ['Esc']
+      l1#7 metreOubli : S 30.777 au lieu de 28.26; door ['Esc', 'S'] au metre de ['Esc']
+      l1#8 metreOubli : S 26.794 au lieu de 24.66; door ['Esc', 'S'] au metre de ['Esc']
+escalier ferme au milieu, on tourne autour | terrain | n160 | GRAVE 0 | fausse:160 murManque:1 nomCourt:160 metreOubli:160
+      l1#0 fausse : S 35.8 au lieu de 32.48; door ['Esc', 'S'] au metre de ['Esc']
+      l1#1 fausse : S 34.926 au lieu de 32.03; door ['Esc', 'S'] au metre de ['Esc']
+      l1#2 fausse : S 30.702 au lieu de 27.69; door ['Esc', 'S'] au metre de ['Esc']
+      l1#20 murManque : S 32.792 au lieu de 30.24; door ['Esc', 'S'] au metre de ['Esc']; mur manque 0.60 m
+      l1#3 nomCourt : S 31.652 au lieu de 29.19; door ['Esc', 'S'] au metre de ['Esc']
+      l1#4 nomCourt : S 33.01 au lieu de 29.69; door ['Esc', 'S'] au metre de ['Esc']
+      l1#5 nomCourt : S 33.623 au lieu de 31.27; door ['Esc', 'S'] au metre de ['Esc']
+      l1#6 metreOubli : S 33.393 au lieu de 29.86; door ['Esc', 'S'] au metre de ['Esc']
+      l1#7 metreOubli : S 30.681 au lieu de 28.26; door ['Esc', 'S'] au metre de ['Esc']
+      l1#8 metreOubli : S 26.833 au lieu de 24.66; door ['Esc', 'S'] au metre de ['Esc']
+escalier au milieu, colle au mur du fond | net | n160 | GRAVE 0 | 
+escalier au milieu, colle au mur du fond | terrain | n160 | GRAVE 0 | 
+escalier ouvert, un seul mur isole | net | n160 | GRAVE 0 | 
+escalier ouvert, un seul mur isole | terrain | n160 | GRAVE 0 | 
+escalier entre deux pieces, large 80-100 | net | n160 | GRAVE 0 | bande:44
+      l1#0 bande : 
+      l1#3 bande : 
+      l1#4 bande : 
+escalier entre deux pieces, large 80-100 | terrain | n160 | GRAVE 0 | bande:38
+      l1#0 bande : 
+      l1#3 bande : 
+      l1#13 bande : 
+couloir etroit 80-95 long 5-8 | net | n160 | GRAVE 0 | bande:48
+      l1#4 bande : 
+      l1#5 bande : 
+      l1#12 bande : 
+couloir etroit 80-95 long 5-8 | terrain | n160 | GRAVE 0 | fausse:6 bande:48
+      l1#21 fausse : K 7.539 au lieu de 7.21
+      l2#0 fausse : K 6.647 au lieu de 7.01
+      l2#22 fausse : K 7.603 au lieu de 7.29
+      l1#4 bande : 
+      l1#5 bande : 
+      l1#12 bande : 
+couloir en L | net | n160 | GRAVE 0 | 
+couloir en L | terrain | n160 | GRAVE 0 | 
+placards dos a dos entre deux chambres | net | n160 | GRAVE 0 | bande:160
+      l1#0 bande : 
+      l1#1 bande : 
+      l1#2 bande : 
+placards dos a dos entre deux chambres | terrain | n160 | GRAVE 0 | bande:160
+      l1#0 bande : 
+      l1#1 bande : 
+      l1#2 bande : 
+porte dans l angle, a 5-12 du mur | net | n160 | GRAVE 0 | 
+porte dans l angle, a 5-12 du mur | terrain | n160 | GRAVE 0 | fausse:1
+      l4#0 fausse : K 9.479 au lieu de 9.05
+cloison dans le prolongement d un mur 20, au meme nu | net | n160 | GRAVE 0 | 
+cloison dans le prolongement d un mur 20, au meme nu | terrain | n160 | GRAVE 0 | 
+petit logement : studio, entree, salle d eau | net | n160 | GRAVE 0 | 
+petit logement : studio, entree, salle d eau | terrain | n160 | GRAVE 0 | 
+deux etages, meme emprise | net | n160 | GRAVE 0 | 
+deux etages, meme emprise | terrain | n160 | GRAVE 0 | fausse:1
+      l4#4 fausse : K 8.788 au lieu de 8.43
+deux etages, etage plus petit | net | n160 | GRAVE 0 | 
+deux etages, etage plus petit | terrain | n160 | GRAVE 0 | 
+deux etages, refend 40-60 en bas | net | n160 | GRAVE 0 | porteDouble:56 nomCourt:123 metreOubli:123
+      l1#2 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l1#4 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#6 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#1 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#3 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#5 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#8 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#10 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l1#12 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+deux etages, refend 40-60 en bas | terrain | n160 | GRAVE 0 | porteDouble:55 nomCourt:133 metreOubli:133
+      l1#2 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l1#4 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#6 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l1#1 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#3 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l1#5 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l1#8 metreOubli : door ['E2', 'E1'] au metre de ['E2']
+      l1#9 metreOubli : door ['E2', 'E1'] au metre de ['E1']
+      l1#10 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+temoin couloir, cloisons fines | trait | n100 | GRAVE 0 | 
+temoin couloir, cloisons fines | dur | n100 | GRAVE 0 | fausse:15 murManque:1
+      l5#13 fausse : K 7.976 au lieu de 8.50
+      l5#14 fausse : K 8.764 au lieu de 8.42
+      l5#22 fausse : K 8.266 au lieu de 7.89
+      l7#0 murManque : mur manque 0.40 m
+temoin couloir, cloisons fines | court | n100 | GRAVE 0 | fausse:1
+      l6#17 fausse : K 8.222 au lieu de 7.90
+temoin deux rangees, cloisons fines | trait | n100 | GRAVE 0 | 
+temoin deux rangees, cloisons fines | dur | n100 | GRAVE 0 | fausse:4 murManque:1
+      l5#8 fausse : H2 15.4 au lieu de 16.24
+      l6#12 fausse : H1 11.164 au lieu de 11.66
+      l7#6 fausse : B1 16.789 au lieu de 17.84
+      l8#3 murManque : H2 10.288 au lieu de 10.72; mur manque 1.06 m
+temoin deux rangees, cloisons fines | court | n100 | GRAVE 0 | 
+TEMOIN CONNU : croix toute en 25-40 | trait | n100 | GRAVE 0 | 
+TEMOIN CONNU : croix toute en 25-40 | dur | n100 | GRAVE 85 | perdue:10 fondue:75 sansSol:2 fausse:1 nomCourt:1 metreOubli:1
+      l5#21 perdue : B1 perdue (15.6)
+      l5#23 perdue : H1 perdue (11.8); B1 perdue (12.5)
+      l6#6 perdue : B0 perdue (9.2)
+      l5#0 fondue : H1+B0
+      l5#1 fondue : H0+B1
+      l5#2 fondue : H1+B0
+      l5#5 fausse : H0+B1; H1 14.594 au lieu de 15.28
+      l5#9 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+TEMOIN CONNU : croix toute en 25-40 | court | n100 | GRAVE 98 | fondue:98 sansSol:5
+      l5#0 fondue : H1+B0
+      l5#1 fondue : H0+B1
+      l5#2 fondue : H1+B0
+      l5#15 sansSol : H1+B0
+      l6#5 sansSol : H1+B0
+      l7#21 sansSol : H1+B0
+ancien : refend 40-60, cloisons fines | trait | n100 | GRAVE 0 | 
+ancien : refend 40-60, cloisons fines | dur | n100 | GRAVE 26 | perdue:22 fondue:4 fausse:2 porteDouble:35 nomCourt:49 metreOubli:49 metreTrop:8 bande:8
+      l5#18 perdue : H1 perdue (10.4); B1 perdue (14.8)
+      l5#20 perdue : H2 perdue (16.0); B1 perdue (21.6)
+      l5#23 perdue : B1 perdue (12.9)
+      l5#1 fondue : H0+H2
+      l5#11 fondue : B0+B2
+      l8#7 fondue : B0+B2
+      l5#12 fausse : H1 14.09 au lieu de 13.38; door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l6#19 fausse : H1 12.014 au lieu de 11.47; door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l5#3 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l5#6 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['B2']
+      l5#9 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l5#4 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#5 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['B2']
+      l5#8 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#10 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['B2']
+      l5#13 metreOubli : door ['H0', 'B0'] au metre de ['H0']
+      l5#16 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l5#0 metreTrop : door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+      l5#7 metreTrop : door ['H1', 'B1'] au metre de ['B0', 'B1', 'H1']
+      l5#14 metreTrop : door ['H1', 'B1'] au metre de ['B1', 'H0', 'H1']; door ['H1', 'B2'] au metre de ['B2', 'H0', 'H1']
+      l6#18 bande : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l7#7 bande : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l7#19 bande : door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0', 'H1']
+ancien : refend 40-60, cloisons fines | court | n100 | GRAVE 8 | perdue:6 fondue:2 porteDouble:36 nomCourt:64 metreOubli:64 metreTrop:3 bande:3
+      l5#1 perdue : H0 perdue (11.9); B0 perdue (6.4)
+      l5#17 perdue : B0 perdue (15.2)
+      l5#20 perdue : H2 perdue (16.0); B1 perdue (21.6)
+      l7#13 fondue : H0+H1
+      l8#19 fondue : H0+H2
+      l5#3 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['B2']
+      l5#4 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#6 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['B2']
+      l5#5 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l5#7 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#8 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#9 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['B2']
+      l5#10 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l5#12 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l7#14 metreTrop : door ['H2', 'B2'] au metre de ['B1', 'B2', 'H2']
+      l8#2 metreTrop : door ['H1', 'B1'] au metre de ['B0', 'B1', 'H1']
+      l8#11 metreTrop : door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+ancien : refend 25-40, cloisons fines | trait | n100 | GRAVE 0 | 
+ancien : refend 25-40, cloisons fines | dur | n100 | GRAVE 4 | perdue:4 fausse:2 metreTrop:3 bande:3
+      l5#24 perdue : B1 perdue (11.0)
+      l6#15 perdue : H1 perdue (14.9)
+      l6#17 perdue : H1 perdue (16.3)
+      l6#5 fausse : H1 9.405 au lieu de 8.99; door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l6#18 fausse : B2 8.266 au lieu de 8.83
+      l8#7 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0']
+      l8#14 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+ancien : refend 25-40, cloisons fines | court | n100 | GRAVE 0 | 
+ancien : tout en 40-60, cloisons jamais en face | trait | n100 | GRAVE 0 | 
+ancien : tout en 40-60, cloisons jamais en face | dur | n100 | GRAVE 5 | perdue:5 fausse:1 murManque:2 porteDouble:49 nomCourt:85 metreOubli:85 metreTrop:7 bande:7
+      l5#24 perdue : H1 perdue (11.6); B2 perdue (5.6)
+      l6#5 perdue : B0 perdue (9.2)
+      l6#9 perdue : H1 perdue (13.2)
+      l6#0 fausse : B1 9.75 au lieu de 9.36; door ['H1', 'H0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+      l5#14 murManque : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B1']; door ['H1', 'B2'] au metre de ['H1']; mur manque 1.64 m
+      l8#4 murManque : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B1']; mur manque 4.66 m
+      l5#3 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['B1', 'B0'] au metre de ['B0']; door ['B2', 'B1'] au metre de ['B1']
+      l5#4 porteDouble : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['H0']; door ['H0', 'B1'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l5#5 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['B2']
+      l5#0 nomCourt : door ['H1', 'H0'] au metre de ['H0']; door ['B1', 'B0'] au metre de ['B0']
+      l5#1 nomCourt : door ['B1', 'B0'] au metre de ['B0']; door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+      l5#2 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']
+      l5#6 metreOubli : door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#7 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H0', 'B1'] au metre de ['H0']
+      l5#8 metreOubli : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B0']; door ['H2', 'B2'] au metre de ['H2']
+      l5#13 metreTrop : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H2']; door ['H1', 'B1'] au metre de ['B0', 'B1', 'H1']
+      l6#20 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']; door ['B1', 'B0'] au metre de ['B1']; door ['H1', 'B2'] au metre de ['H1']
+      l7#1 metreTrop : door ['H1', 'B1'] au metre de ['B1', 'H0', 'H1']
+      l8#3 bande : door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l8#18 bande : door ['H1', 'B2'] au metre de ['B1', 'B2', 'H1']
+ancien : tout en 40-60, cloisons jamais en face | court | n100 | GRAVE 5 | perdue:5 enTrop:1 porteDouble:52 nomCourt:81 metreOubli:81 metreTrop:1 bande:1
+      l5#13 perdue : H0 perdue (9.8); B0 perdue (14.9)
+      l5#22 perdue : H1 perdue (10.0)
+      l7#10 perdue : H1 perdue (10.6)
+      l7#20 enTrop : enTrop 0.002; door ['H2', 'B2'] au metre de ['B2', 'H2', 'rien']
+      l5#2 porteDouble : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#3 porteDouble : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0']; door ['B1', 'B0'] au metre de ['B1']; door ['B2', 'B1'] au metre de ['B2']
+      l5#4 porteDouble : door ['H1', 'H0'] au metre de ['H0']; door ['H0', 'B0'] au metre de ['H0']; door ['H0', 'B1'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l5#0 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['B1', 'B0'] au metre de ['B1']
+      l5#5 nomCourt : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+      l5#6 nomCourt : door ['H2', 'H1'] au metre de ['H2']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#7 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H0', 'B1'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1']
+      l5#8 metreOubli : door ['H1', 'H0'] au metre de ['H0']; door ['H2', 'H1'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['B1', 'B0'] au metre de ['B1']; door ['H2', 'B2'] au metre de ['H2']
+      l5#9 metreOubli : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']; door ['H2', 'B2'] au metre de ['H2']
+ancien : tout en 20-40, cloisons jamais en face | trait | n100 | GRAVE 0 | 
+ancien : tout en 20-40, cloisons jamais en face | dur | n100 | GRAVE 0 | fausse:1 nomCourt:7 metreOubli:7 metreTrop:3 bande:3
+      l8#23 fausse : B2 8.9 au lieu de 7.32
+      l5#1 nomCourt : door ['H1', 'H0'] au metre de ['H0']
+      l5#17 nomCourt : door ['H1', 'H0'] au metre de ['H0']
+      l6#1 nomCourt : door ['H1', 'H0'] au metre de ['H1']; door ['H0', 'B0'] au metre de ['B0', 'B1', 'H0']
+      l6#17 metreOubli : door ['H2', 'H1'] au metre de ['H2']
+      l6#19 metreOubli : door ['H1', 'H0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l6#23 metreOubli : door ['H2', 'H1'] au metre de ['H2']
+      l5#8 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+      l5#20 metreTrop : door ['H0', 'B0'] au metre de ['B0', 'H0', 'H1']
+ancien : tout en 20-40, cloisons jamais en face | court | n100 | GRAVE 0 | 
+ancien : refend 40-60 et cloisons fines en face (croix) | trait | n100 | GRAVE 0 | 
+ancien : refend 40-60 et cloisons fines en face (croix) | dur | n100 | GRAVE 21 | perdue:21 fausse:1 porteDouble:29 nomCourt:66 metreOubli:66
+      l5#0 perdue : H1 perdue (9.6); B1 perdue (9.7)
+      l5#1 perdue : H1 perdue (9.3); B1 perdue (9.2)
+      l5#10 perdue : B1 perdue (14.5)
+      l6#17 fausse : H0 11.146 au lieu de 10.47; door ['H1', 'B1'] au metre de ['B1']
+      l5#6 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#9 porteDouble : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#11 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#2 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#4 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#5 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#8 metreOubli : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#12 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#13 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+ancien : refend 40-60 et cloisons fines en face (croix) | court | n100 | GRAVE 7 | perdue:7 porteDouble:35 nomCourt:75 metreOubli:75
+      l5#0 perdue : H1 perdue (9.6); B1 perdue (9.7)
+      l5#7 perdue : H1 perdue (13.3); B1 perdue (13.4)
+      l5#11 perdue : H1 perdue (15.6); B1 perdue (16.5)
+      l5#6 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#8 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#9 porteDouble : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#2 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['B1']
+      l5#4 nomCourt : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#5 nomCourt : door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#10 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#12 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+      l5#13 metreOubli : door ['H0', 'B0'] au metre de ['B0']; door ['H1', 'B1'] au metre de ['H1']
+ancien : refend 25-40 et cloisons fines en face (croix) | trait | n100 | GRAVE 0 | 
+ancien : refend 25-40 et cloisons fines en face (croix) | dur | n100 | GRAVE 8 | perdue:6 fondue:2
+      l6#2 perdue : B0 perdue (9.8)
+      l6#4 perdue : H0 perdue (9.7); B0 perdue (10.5)
+      l6#11 perdue : H0 perdue (15.2); B0 perdue (14.4)
+      l5#4 fondue : H1+B0
+      l8#6 fondue : H0+B1
+ancien : refend 25-40 et cloisons fines en face (croix) | court | n100 | GRAVE 6 | fondue:6
+      l5#4 fondue : H1+B0
+      l6#22 fondue : H0+B1
+      l7#1 fondue : H1+B0
+ancien : couloir, murs du couloir 40-50 | trait | n100 | GRAVE 0 | 
+ancien : couloir, murs du couloir 40-50 | dur | n100 | GRAVE 21 | perdue:17 fondue:4 enTrop:1 fausse:17 porteDouble:44 nomCourt:52 metreOubli:54 metreTrop:38 bande:42
+      l5#2 perdue : U perdue (8.4)
+      l5#6 perdue : W perdue (9.8); K 8.113 au lieu de 8.53; Y 12.46 au lieu de 11.82
+      l5#8 perdue : U perdue (7.8); Z 8.996 au lieu de 7.82
+      l5#5 fondue : U+W
+      l5#10 fondue : U+W
+      l7#1 fondue : U+W
+      l6#9 enTrop : V perdue (7.3); enTrop 0.257
+      l5#3 fausse : U 12.11 au lieu de 11.18; door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'U', 'W']
+      l5#4 fausse : Y 12.345 au lieu de 11.79; door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l5#9 fausse : Y 11.367 au lieu de 10.61; door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l5#0 porteDouble : door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l5#7 porteDouble : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']
+      l5#13 porteDouble : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']
+      l5#1 nomCourt : door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      l5#11 nomCourt : door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l5#12 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']
+      l5#14 metreOubli : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l5#16 metreOubli : door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l5#18 metreOubli : K 7.666 au lieu de 7.35; door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['K', 'Z'] au metre de ['K']
+      l5#17 metreTrop : door ['W', 'K'] au metre de ['K', 'V', 'W']
+      l5#19 metreTrop : door ['U', 'K'] au metre de ['K', 'U', 'V']
+      l5#20 metreTrop : W 7.611 au lieu de 7.31; K 6.981 au lieu de 6.53; door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l5#23 bande : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l5#24 bande : V 7.042 au lieu de 6.68; door ['U', 'K'] au metre de ['K', 'V']; door ['U', 'K'] au metre de ['K', 'V']; door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l6#0 bande : door ['U', 'K'] au metre de ['K', 'U', 'V']
+ancien : couloir, murs du couloir 40-50 | court | n100 | GRAVE 8 | perdue:5 fondue:4 fausse:1 porteDouble:46 nomCourt:51 metreOubli:51 metreTrop:26 bande:26
+      l5#19 perdue : V perdue (4.8)
+      l6#15 perdue : Z perdue (16.1); U+W
+      l8#2 perdue : U perdue (9.4)
+      l6#1 fondue : Y+Z
+      l7#20 fondue : U+W
+      l8#17 fondue : V+W
+      l8#24 fausse : V 7.882 au lieu de 7.54; door ['U', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l5#0 porteDouble : door ['U', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l5#4 porteDouble : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l5#7 porteDouble : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l5#8 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l5#9 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l5#10 nomCourt : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      l5#14 metreOubli : door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      l5#16 metreOubli : door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'U', 'W']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      l5#18 metreOubli : door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['K']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l5#2 metreTrop : door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l5#13 metreTrop : door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+      l5#21 metreTrop : door ['K', 'Z'] au metre de ['K', 'Y', 'Z']
+      l6#2 bande : door ['V', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'U', 'W']
+      l6#3 bande : door ['U', 'K'] au metre de ['K', 'U', 'W']; door ['V', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['Z']
+      l6#5 bande : door ['U', 'K'] au metre de ['K', 'U', 'V']; door ['W', 'K'] au metre de ['K', 'V', 'W']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+croix fine, cloisons decalees de 3-10 | trait | n100 | GRAVE 0 | 
+croix fine, cloisons decalees de 3-10 | dur | n100 | GRAVE 0 | fausse:6 murManque:1
+      l5#0 fausse : H1 14.012 au lieu de 14.68
+      l6#15 fausse : H2 9.74 au lieu de 9.33
+      l7#0 fausse : B2 9.795 au lieu de 10.23; mur manque 0.51 m
+croix fine, cloisons decalees de 3-10 | court | n100 | GRAVE 0 | fausse:1
+      l8#17 fausse : B1 11.859 au lieu de 11.37
+croix fine, cloisons decalees de 10-20 | trait | n100 | GRAVE 0 | fausse:6
+      l5#24 fausse : B1 10.474 au lieu de 10.06
+      l6#23 fausse : H1 14.688 au lieu de 14.06
+      l7#1 fausse : H1 8.341 au lieu de 8.72; B1 8.974 au lieu de 8.55
+croix fine, cloisons decalees de 10-20 | dur | n100 | GRAVE 1 | perdue:1 fondue:1 sansSol:1 fausse:12 murManque:6
+      l8#12 perdue : H1 perdue (14.9); B2 perdue (13.5); H2+B1
+      l5#2 fausse : B0 11.289 au lieu de 10.85
+      l6#0 fausse : B1 14.428 au lieu de 13.86
+      l6#2 fausse : B1 15.425 au lieu de 14.75
+      l5#17 murManque : mur manque 3.46 m
+      l6#22 murManque : B0 12.476 au lieu de 11.88; mur manque 2.46 m
+      l7#4 murManque : mur manque 2.65 m
+croix fine, cloisons decalees de 10-20 | court | n100 | GRAVE 0 | fausse:8
+      l5#5 fausse : H1 15.37 au lieu de 16.13; B1 12.196 au lieu de 11.63
+      l5#24 fausse : B1 10.16 au lieu de 9.72
+      l6#1 fausse : H1 13.26 au lieu de 13.95; B1 13.439 au lieu de 12.71
+croix fine, cloisons decalees de 20-40 | trait | n100 | GRAVE 0 | 
+croix fine, cloisons decalees de 20-40 | dur | n100 | GRAVE 2 | perdue:2 fondue:2 sansSol:2 fausse:4 murManque:7
+      l7#2 perdue : H0 perdue (15.0); H1+B0+B1
+      l8#10 perdue : H1 perdue (14.4); H2+B1+B2
+      l5#23 fausse : B1 12.124 au lieu de 12.88; B2 9.705 au lieu de 9.20; mur manque 3.21 m
+      l6#18 fausse : H2 13.715 au lieu de 14.31; mur manque 3.41 m
+      l7#4 fausse : H2 9.01 au lieu de 9.41; B2 8.785 au lieu de 8.44; mur manque 3.02 m
+      l5#19 murManque : mur manque 3.66 m
+      l8#14 murManque : mur manque 5.36 m
+      l8#16 murManque : mur manque 0.81 m
+croix fine, cloisons decalees de 20-40 | court | n100 | GRAVE 0 | fausse:3 murManque:3
+      l5#23 fausse : B2 9.58 au lieu de 9.20
+      l6#8 fausse : B0 10.136 au lieu de 9.69
+      l6#9 fausse : H2 10.383 au lieu de 10.88
+      l5#2 murManque : mur manque 3.01 m
+      l6#4 murManque : mur manque 2.12 m
+      l6#17 murManque : mur manque 2.11 m
+refend 15-20, cloisons decalees de 3-20 | trait | n100 | GRAVE 0 | fausse:4
+      l6#3 fausse : B1 11.143 au lieu de 10.64
+      l6#15 fausse : B1 11.267 au lieu de 11.74
+      l7#20 fausse : H1 13.219 au lieu de 13.80; B1 11.82 au lieu de 11.31
+refend 15-20, cloisons decalees de 3-20 | dur | n100 | GRAVE 0 | fausse:7 murManque:3
+      l6#3 fausse : H0 10.197 au lieu de 9.73
+      l6#16 fausse : B1 15.168 au lieu de 16.14
+      l6#21 fausse : B1 11.061 au lieu de 10.57
+      l5#12 murManque : mur manque 4.01 m
+      l5#23 murManque : mur manque 0.71 m
+      l6#12 murManque : mur manque 2.68 m
+refend 15-20, cloisons decalees de 3-20 | court | n100 | GRAVE 0 | fausse:6
+      l5#8 fausse : H1 10.304 au lieu de 10.73; B1 9.892 au lieu de 9.46
+      l6#3 fausse : H1 11.12 au lieu de 11.61
+      l6#15 fausse : H1 9.659 au lieu de 9.23
+refend 15-20, cloisons en face | trait | n100 | GRAVE 0 | 
+refend 15-20, cloisons en face | dur | n100 | GRAVE 1 | perdue:1 fausse:1
+      l7#3 perdue : H2 perdue (12.7)
+      l8#5 fausse : H2 16.952 au lieu de 17.71
+refend 15-20, cloisons en face | court | n100 | GRAVE 0 | 
+enfilade, murs 7-15 | trait | n100 | GRAVE 0 | 
+enfilade, murs 7-15 | dur | n100 | GRAVE 0 | murManque:1
+      l7#18 murManque : mur manque 0.66 m
+enfilade, murs 7-15 | court | n100 | GRAVE 0 | 
+enfilade, murs 20-40 | trait | n100 | GRAVE 0 | 
+enfilade, murs 20-40 | dur | n100 | GRAVE 0 | murManque:1 nomCourt:8 metreOubli:8
+      l6#7 murManque : door ['E2', 'E1'] au metre de ['E2']; mur manque 3.37 m
+      l5#8 nomCourt : door ['E2', 'E1'] au metre de ['E1']
+      l5#21 nomCourt : door ['E2', 'E1'] au metre de ['E2']
+      l6#14 nomCourt : door ['E2', 'E1'] au metre de ['E1']
+      l6#15 metreOubli : door ['E2', 'E1'] au metre de ['E2']
+      l7#18 metreOubli : door ['E2', 'E1'] au metre de ['E1']
+      l8#13 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+enfilade, murs 20-40 | court | n100 | GRAVE 0 | 
+enfilade, murs 40-60 | trait | n100 | GRAVE 0 | 
+enfilade, murs 40-60 | dur | n100 | GRAVE 0 | porteDouble:30 nomCourt:94 metreOubli:94
+      l5#0 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E3', 'E2'] au metre de ['E2']
+      l5#2 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#11 porteDouble : door ['E2', 'E1'] au metre de ['E1']
+      l5#1 nomCourt : door ['E2', 'E1'] au metre de ['E1']
+      l5#3 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l5#4 nomCourt : door ['E2', 'E1'] au metre de ['E2']
+      l5#5 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']; door ['E3', 'E2'] au metre de ['E3']
+      l5#7 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+      l5#8 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+enfilade, murs 40-60 | court | n100 | GRAVE 0 | porteDouble:41 nomCourt:85 metreOubli:85
+      l5#0 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E3', 'E2'] au metre de ['E3']
+      l5#5 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']; door ['E3', 'E2'] au metre de ['E3']
+      l5#11 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']; door ['E3', 'E2'] au metre de ['E2']
+      l5#1 nomCourt : door ['E2', 'E1'] au metre de ['E1']; door ['E3', 'E2'] au metre de ['E3']
+      l5#2 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#3 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#8 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l5#10 metreOubli : door ['E2', 'E1'] au metre de ['E1']
+      l5#12 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+enfilade, grandes ouvertures 150-250 | trait | n100 | GRAVE 0 | 
+enfilade, grandes ouvertures 150-250 | dur | n100 | GRAVE 1 | perdue:1 murManque:2
+      l7#17 perdue : E1 perdue (15.3)
+      l7#8 murManque : mur manque 0.80 m
+      l8#16 murManque : mur manque 1.51 m
+enfilade, grandes ouvertures 150-250 | court | n100 | GRAVE 0 | 
+non paralleles 2-5 %, deux rangees | trait | n100 | GRAVE 0 | fausse:4 murFaux:3 murManque:6
+      l5#1 fausse : H0 14.042 au lieu de 14.66; B1 16.156 au lieu de 17.04; mur faux 0.40 m; mur manque 2.32 m
+      l6#12 fausse : B0 24.667 au lieu de 25.76
+      l6#24 fausse : H0 10.554 au lieu de 11.68; H2 11.175 au lieu de 10.48; B1 16.011 au lieu de 16.93; mur faux 2.16 m; mur manque 7.25 m
+      l7#10 murFaux : H0 14.962 au lieu de 15.74; H2 10.836 au lieu de 10.26; B1 15.86 au lieu de 17.05; mur faux 1.66 m; mur manque 4.26 m
+      l5#8 murManque : mur manque 1.06 m
+      l6#5 murManque : mur manque 3.66 m
+      l8#5 murManque : mur manque 0.65 m
+non paralleles 2-5 %, deux rangees | dur | n100 | GRAVE 5 | perdue:5 fausse:26 murFaux:7 murManque:29 metreTrop:1 bande:1
+      l5#0 perdue : B0 perdue (24.7); mur manque 2.17 m
+      l5#8 perdue : B1 perdue (24.8); H2 13.084 au lieu de 14.04; mur faux 0.40 m
+      l6#3 perdue : B0 perdue (27.5); mur manque 5.88 m
+      l5#1 fausse : H2 9.928 au lieu de 10.57
+      l5#7 fausse : H2 7.523 au lieu de 7.92
+      l5#9 fausse : H0 11.037 au lieu de 11.60; B1 20.838 au lieu de 21.74
+      l5#10 murFaux : H2 14.641 au lieu de 13.73; B1 17.612 au lieu de 18.61; mur faux 0.65 m; mur manque 4.01 m
+      l6#2 murFaux : H2 12.499 au lieu de 13.43; mur faux 0.71 m
+      l6#9 murFaux : H2 16.694 au lieu de 17.84; B0 16.639 au lieu de 17.49; mur faux 1.00 m
+      l5#4 murManque : mur manque 0.50 m
+      l5#16 murManque : H0 15.474 au lieu de 16.32; mur manque 4.02 m
+      l5#23 murManque : H0 17.681 au lieu de 18.66; mur manque 3.20 m
+      l7#22 metreTrop : H1 12.771 au lieu de 13.48; door ['H1', 'B1'] au metre de ['B0', 'B1', 'H1']; mur manque 1.91 m
+non paralleles 2-5 %, deux rangees | court | n100 | GRAVE 0 | fausse:7 murFaux:2 murManque:9
+      l5#9 fausse : B0 18.65 au lieu de 19.50
+      l6#12 fausse : H2 13.193 au lieu de 13.93; mur manque 1.56 m
+      l7#4 fausse : H0 9.832 au lieu de 10.67; H2 11.274 au lieu de 10.67; B1 13.081 au lieu de 14.10; mur faux 0.35 m; mur manque 1.82 m
+      l7#16 murFaux : H0 16.635 au lieu de 17.41; B1 15.135 au lieu de 16.42; mur faux 0.61 m
+      l6#9 murManque : mur manque 2.75 m
+      l7#19 murManque : mur manque 0.85 m
+      l7#22 murManque : mur manque 1.65 m
+non paralleles 5-10 %, couloir | trait | n100 | GRAVE 0 | fausse:1 murFaux:1 murManque:12 bande:12
+      l6#14 fausse : W 7.304 au lieu de 7.00; mur manque 2.13 m
+      l7#11 murFaux : mur faux 0.95 m; mur manque 7.94 m
+      l5#12 murManque : mur manque 1.81 m
+      l5#14 murManque : mur manque 1.71 m
+      l5#19 murManque : mur manque 2.96 m
+      l5#0 bande : 
+      l5#11 bande : 
+      l5#15 bande : 
+non paralleles 5-10 %, couloir | dur | n100 | GRAVE 1 | perdue:1 fausse:35 murFaux:4 murManque:32 bande:9
+      l5#22 perdue : U perdue (10.5)
+      l5#0 fausse : Z 9.807 au lieu de 10.91; mur faux 1.15 m
+      l5#1 fausse : Y 13.799 au lieu de 14.64
+      l5#2 fausse : U 9.399 au lieu de 10.08; Z 15.062 au lieu de 16.13; mur manque 1.40 m
+      l7#1 murFaux : U 10.162 au lieu de 9.58; W 10.726 au lieu de 11.38; Y 9.373 au lieu de 9.97; mur faux 1.68 m
+      l7#14 murFaux : Z 12.526 au lieu de 14.03; mur faux 0.70 m
+      l8#4 murFaux : Z 15.142 au lieu de 16.48; mur faux 2.45 m
+      l5#3 murManque : mur manque 1.45 m
+      l5#6 murManque : mur manque 0.91 m
+      l5#11 murManque : U 9.075 au lieu de 9.56; K 7.304 au lieu de 6.93; mur manque 0.90 m
+      l5#15 bande : K 6.276 au lieu de 7.20; Z 13.124 au lieu de 13.74; mur manque 2.92 m
+      l6#8 bande : 
+      l6#12 bande : 
+non paralleles 5-10 %, couloir | court | n100 | GRAVE 0 | fausse:10 murManque:18 bande:10
+      l5#19 fausse : Z 13.589 au lieu de 14.17; mur manque 0.40 m
+      l6#10 fausse : Z 10.618 au lieu de 11.54; mur manque 1.40 m
+      l7#0 fausse : Z 10.384 au lieu de 11.11; mur manque 1.35 m
+      l5#3 murManque : mur manque 2.21 m
+      l5#15 murManque : mur manque 1.95 m
+      l5#23 murManque : mur manque 0.45 m
+      l5#0 bande : 
+      l5#11 bande : 
+      l6#8 bande : 
+non paralleles, enfilade ancienne 40-60 | trait | n100 | GRAVE 0 | murManque:10
+      l5#12 murManque : mur manque 1.00 m
+      l5#18 murManque : mur manque 3.16 m
+      l6#1 murManque : mur manque 0.95 m
+non paralleles, enfilade ancienne 40-60 | dur | n100 | GRAVE 1 | perdue:1 murManque:9 porteDouble:27 nomCourt:89 metreOubli:90
+      l5#6 perdue : E1 perdue (16.5)
+      l6#14 murManque : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']; mur manque 0.75 m
+      l6#15 murManque : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']; mur manque 0.41 m
+      l6#16 murManque : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']; mur manque 1.16 m
+      l5#3 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#4 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l5#11 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l5#0 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l5#1 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l5#2 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l5#5 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l5#7 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+      l5#8 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+non paralleles, enfilade ancienne 40-60 | court | n100 | GRAVE 0 | porteDouble:29 nomCourt:75 metreOubli:75
+      l5#0 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#11 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#12 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#1 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#2 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l5#3 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l5#4 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l5#7 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l5#8 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+pignon de biais 10-25 deg | trait | n100 | GRAVE 0 | 
+pignon de biais 10-25 deg | dur | n100 | GRAVE 2 | perdue:2 fausse:9 murFaux:3 murManque:16
+      l5#16 perdue : K perdue (9.4)
+      l8#7 perdue : S perdue (26.6); mur faux 0.55 m
+      l5#23 fausse : K 10.098 au lieu de 11.37; mur manque 1.75 m
+      l5#24 fausse : S 29.811 au lieu de 31.66
+      l6#0 fausse : K 11.087 au lieu de 10.48; mur manque 7.47 m
+      l6#1 murFaux : D 14.355 au lieu de 15.44; K 8.7 au lieu de 11.17; mur faux 3.35 m
+      l8#2 murFaux : K 9.546 au lieu de 11.35; mur faux 3.46 m; mur manque 9.51 m
+      l6#6 murManque : K 8.935 au lieu de 9.84; mur manque 4.51 m
+      l6#7 murManque : K 12.556 au lieu de 14.02; mur manque 4.31 m
+      l6#20 murManque : mur manque 0.60 m
+pignon de biais 10-25 deg | court | n100 | GRAVE 0 | 
+bow-window a trois pans | trait | n100 | GRAVE 0 | 
+bow-window a trois pans | dur | n100 | GRAVE 1 | perdue:1 fausse:6 murManque:7 porteLoin:3
+      l5#0 perdue : K perdue (10.8); mur manque 6.27 m
+      l5#2 fausse : S 25.259 au lieu de 26.45
+      l5#7 fausse : K 9.992 au lieu de 10.70
+      l5#14 fausse : K 7.676 au lieu de 8.65; mur manque 1.46 m
+      l6#18 murManque : mur manque 1.01 m
+      l7#5 murManque : mur manque 5.62 m
+      l7#8 murManque : mur manque 2.85 m
+      l6#13 porteLoin : window [None, 'S'] glisse 0.16
+      l8#22 porteLoin : window [None, 'S'] glisse 0.17
+      l8#23 porteLoin : window [None, 'S'] glisse 0.17
+bow-window a trois pans | court | n100 | GRAVE 0 | 
+bow-window arrondi en cinq pans | trait | n100 | GRAVE 0 | 
+bow-window arrondi en cinq pans | dur | n100 | GRAVE 0 | fausse:15 murFaux:1 murManque:15
+      l5#9 fausse : K 11.796 au lieu de 12.66; mur manque 4.12 m
+      l5#15 fausse : K 10.475 au lieu de 11.06; mur manque 1.30 m
+      l5#19 fausse : D 15.606 au lieu de 16.44; mur manque 1.46 m
+      l7#0 murFaux : D 11.492 au lieu de 12.19; K 10.348 au lieu de 11.61; mur faux 1.75 m; mur manque 9.14 m
+      l6#2 murManque : K 9.744 au lieu de 10.30; mur manque 2.56 m
+      l6#6 murManque : mur manque 3.22 m
+      l7#2 murManque : mur manque 1.15 m
+bow-window arrondi en cinq pans | court | n100 | GRAVE 0 | 
+renfoncement de fenetre 60-120 x 15-40 | trait | n100 | GRAVE 0 | 
+renfoncement de fenetre 60-120 x 15-40 | dur | n100 | GRAVE 0 | fausse:11 murManque:12
+      l6#1 fausse : K 9.686 au lieu de 10.27
+      l6#3 fausse : D 11.273 au lieu de 11.96; mur manque 2.06 m
+      l6#20 fausse : K 11.887 au lieu de 11.17; mur manque 8.45 m
+      l5#11 murManque : mur manque 7.62 m
+      l5#23 murManque : mur manque 8.70 m
+      l6#12 murManque : mur manque 3.41 m
+renfoncement de fenetre 60-120 x 15-40 | court | n100 | GRAVE 0 | 
+sous-pente : pieds droits 60-120 | trait | n100 | GRAVE 0 | 
+sous-pente : pieds droits 60-120 | dur | n100 | GRAVE 0 | fausse:15 murManque:3
+      l5#0 fausse : U 13.144 au lieu de 13.70
+      l5#6 fausse : K 7.65 au lieu de 8.02
+      l5#8 fausse : Z 14.44 au lieu de 15.12
+      l6#20 murManque : mur manque 2.35 m
+      l7#10 murManque : mur manque 0.80 m
+      l8#12 murManque : mur manque 1.31 m
+sous-pente : pieds droits 60-120 | court | n100 | GRAVE 0 | 
+sous-pente : lucarne 100-140 x 60-150 | trait | n100 | GRAVE 0 | 
+sous-pente : lucarne 100-140 x 60-150 | dur | n100 | GRAVE 1 | perdue:1 fausse:14 murFaux:1 murManque:9
+      l5#21 perdue : D perdue (14.6)
+      l5#9 fausse : K 8.183 au lieu de 8.84; mur manque 1.85 m
+      l5#20 fausse : K 11.16 au lieu de 10.72
+      l6#1 fausse : K 8.237 au lieu de 8.93; mur manque 3.36 m
+      l6#17 murFaux : D 15.249 au lieu de 16.38; K 8.259 au lieu de 11.26; mur faux 4.85 m
+      l5#1 murManque : mur manque 1.25 m
+      l5#7 murManque : mur manque 1.77 m
+      l5#14 murManque : mur manque 1.15 m
+sous-pente : lucarne 100-140 x 60-150 | court | n100 | GRAVE 0 | 
+cuisine ouverte, un retour 30-120 | trait | n100 | GRAVE 0 | 
+cuisine ouverte, un retour 30-120 | dur | n100 | GRAVE 0 | sansSol:1 fausse:14 murFaux:3 murManque:11
+      l7#13 sansSol : 
+      l5#20 fausse : K 8.851 au lieu de 9.23
+      l6#2 fausse : D 15.502 au lieu de 16.18; K 9.658 au lieu de 11.12; mur faux 0.55 m; mur manque 6.40 m
+      l6#3 fausse : K 9.894 au lieu de 10.54; mur manque 0.65 m
+      l7#10 murFaux : D 12.008 au lieu de 12.75; K 9.574 au lieu de 10.97; mur faux 3.60 m; mur manque 8.49 m
+      l8#16 murFaux : mur faux 1.00 m
+      l5#3 murManque : mur manque 0.50 m
+      l5#18 murManque : mur manque 2.61 m
+      l5#24 murManque : mur manque 7.25 m
+cuisine ouverte, un retour 30-120 | court | n100 | GRAVE 0 | 
+cuisine ouverte, deux retours, passage 90-200 | trait | n100 | GRAVE 0 | 
+cuisine ouverte, deux retours, passage 90-200 | dur | n100 | GRAVE 0 | fausse:8 murFaux:1 murManque:13
+      l5#11 fausse : K 9.491 au lieu de 11.05; mur manque 6.51 m
+      l5#21 fausse : K 9.308 au lieu de 9.81
+      l5#22 fausse : D 12.606 au lieu de 13.23
+      l8#11 murFaux : K 10.581 au lieu de 12.02; mur faux 2.01 m; mur manque 7.16 m
+      l5#5 murManque : mur manque 2.41 m
+      l6#5 murManque : K 13.469 au lieu de 14.36; mur manque 0.55 m
+      l6#7 murManque : mur manque 2.25 m
+cuisine ouverte, deux retours, passage 90-200 | court | n100 | GRAVE 0 | 
+cuisine ouverte, passage 90-200 vu comme une ouverture | trait | n100 | GRAVE 0 | porteLoin:36 metreOubli:64 metreTrop:2
+      l5#4 porteLoin : opening ['S', 'S'] glisse 0.78
+      l5#5 porteLoin : opening ['S', 'S'] glisse 1.14
+      l5#10 porteLoin : opening ['S', 'S'] glisse 1.03
+      l5#0 metreOubli : opening ['S', 'S'] au metre de []
+      l5#1 metreOubli : opening ['S', 'S'] au metre de []
+      l5#2 metreOubli : opening ['S', 'S'] au metre de []
+      l8#17 metreTrop : opening ['S', 'S'] glisse 0.60; opening ['S', 'S'] au metre de ['K', 'S']
+      l8#24 metreTrop : opening ['S', 'S'] glisse 0.74; opening ['S', 'S'] au metre de ['K', 'S']
+cuisine ouverte, passage 90-200 vu comme une ouverture | dur | n100 | GRAVE 0 | fausse:6 murManque:8 porteLoin:39 metreOubli:61 metreTrop:1
+      l5#6 fausse : K 9.954 au lieu de 9.52; opening ['S', 'S'] au metre de []
+      l6#16 fausse : D 13.938 au lieu de 14.67; opening ['S', 'S'] au metre de []
+      l7#2 fausse : K 9.466 au lieu de 10.47; opening ['S', 'S'] au metre de []
+      l5#24 murManque : opening ['S', 'S'] au metre de []; mur manque 2.91 m
+      l6#23 murManque : opening ['S', 'S'] glisse 0.93; mur manque 3.23 m
+      l6#24 murManque : opening ['S', 'S'] au metre de []; mur manque 1.96 m
+      l5#4 porteLoin : opening ['S', 'S'] glisse 0.90
+      l5#5 porteLoin : opening ['S', 'S'] glisse 1.15
+      l5#10 porteLoin : opening ['S', 'S'] glisse 1.01
+      l5#0 metreOubli : opening ['S', 'S'] au metre de []
+      l5#1 metreOubli : opening ['S', 'S'] au metre de []
+      l5#2 metreOubli : opening ['S', 'S'] au metre de []
+      l8#24 metreTrop : opening ['S', 'S'] glisse 0.73; opening ['S', 'S'] au metre de ['K', 'S']
+cuisine ouverte, passage 90-200 vu comme une ouverture | court | n100 | GRAVE 0 | porteLoin:34 metreOubli:66 metreTrop:2
+      l5#4 porteLoin : opening ['S', 'S'] glisse 0.95
+      l5#5 porteLoin : opening ['S', 'S'] glisse 1.14
+      l5#10 porteLoin : opening ['S', 'S'] glisse 1.04
+      l5#0 metreOubli : opening ['S', 'S'] au metre de []
+      l5#1 metreOubli : opening ['S', 'S'] au metre de []
+      l5#2 metreOubli : opening ['S', 'S'] au metre de []
+      l8#17 metreTrop : opening ['S', 'S'] glisse 0.61; opening ['S', 'S'] au metre de ['K', 'S']
+      l8#24 metreTrop : opening ['S', 'S'] glisse 0.77; opening ['S', 'S'] au metre de ['K', 'S']
+cuisine ouverte, muret de bar 110 accroche au mur | trait | n100 | GRAVE 0 | 
+cuisine ouverte, muret de bar 110 accroche au mur | dur | n100 | GRAVE 0 | fausse:7 murManque:9
+      l5#1 fausse : K 8.768 au lieu de 9.24; mur manque 10.35 m
+      l5#10 fausse : K 9.216 au lieu de 10.13; mur manque 0.70 m
+      l6#20 fausse : K 11.775 au lieu de 12.50; mur manque 7.65 m
+      l5#23 murManque : mur manque 1.60 m
+      l6#13 murManque : mur manque 1.81 m
+      l7#11 murManque : K 10.243 au lieu de 11.59; mur manque 3.42 m
+cuisine ouverte, muret de bar 110 accroche au mur | court | n100 | GRAVE 0 | 
+cuisine ouverte, muret ou ilot isole | trait | n100 | GRAVE 0 | enTrop:24 murFaux:5
+      l5#1 enTrop : enTrop 1.347
+      l5#6 enTrop : enTrop 1.574
+      l5#10 enTrop : enTrop 1.294
+      l5#3 murFaux : mur faux 1.70 m
+      l5#5 murFaux : mur faux 1.67 m
+      l5#23 murFaux : mur faux 1.28 m
+cuisine ouverte, muret ou ilot isole | dur | n100 | GRAVE 0 | enTrop:23 fausse:14 murFaux:2 murManque:17
+      l5#1 enTrop : enTrop 1.348; K 12.662 au lieu de 12.07
+      l5#6 enTrop : enTrop 1.62; D 12.959 au lieu de 13.75; mur manque 7.06 m
+      l5#10 enTrop : enTrop 1.269
+      l5#2 fausse : K 9.234 au lieu de 9.74
+      l5#5 fausse : K 8.977 au lieu de 9.51; mur faux 1.26 m; mur manque 4.02 m
+      l5#16 fausse : enTrop 1.459; K 14.304 au lieu de 13.60; mur manque 2.56 m
+      l8#5 murFaux : mur faux 1.11 m
+      l5#20 murManque : mur manque 5.41 m
+      l5#21 murManque : mur manque 9.74 m
+      l5#23 murManque : K 10.848 au lieu de 11.54; mur manque 6.52 m
+cuisine ouverte, muret ou ilot isole | court | n100 | GRAVE 0 | enTrop:24 murFaux:2
+      l5#1 enTrop : enTrop 1.331
+      l5#6 enTrop : enTrop 1.574
+      l5#10 enTrop : enTrop 1.294
+      l5#5 murFaux : mur faux 1.67 m
+      l8#24 murFaux : mur faux 1.28 m
+WC dans la salle de bains | trait | n100 | GRAVE 0 | 
+WC dans la salle de bains | dur | n100 | GRAVE 0 | fausse:11 murManque:3 bande:5
+      l5#5 fausse : K 9.143 au lieu de 8.55
+      l5#10 fausse : K 9.298 au lieu de 10.03
+      l5#12 fausse : K 7.71 au lieu de 8.11
+      l5#22 murManque : mur manque 0.95 m
+      l7#21 murManque : mur manque 1.66 m
+      l7#22 murManque : U 11.036 au lieu de 11.52; mur manque 1.20 m
+      l5#13 bande : 
+      l6#0 bande : 
+      l6#4 bande : 
+WC dans la salle de bains | court | n100 | GRAVE 0 | bande:1
+      l5#13 bande : 
+douche a l italienne, paroi maconnee 80-120 | trait | n100 | GRAVE 0 | 
+douche a l italienne, paroi maconnee 80-120 | dur | n100 | GRAVE 0 | fausse:8 murManque:1
+      l5#7 fausse : V 7.412 au lieu de 7.08
+      l5#9 fausse : K 10.892 au lieu de 10.41
+      l5#16 fausse : K 8.614 au lieu de 9.39
+      l5#23 murManque : mur manque 1.35 m
+douche a l italienne, paroi maconnee 80-120 | court | n100 | GRAVE 0 | 
+salle d eau prise sur la chambre | trait | n100 | GRAVE 0 | 
+salle d eau prise sur la chambre | dur | n100 | GRAVE 0 | fausse:3 murManque:1
+      l6#3 fausse : B1 13.286 au lieu de 13.84; mur manque 1.71 m
+      l6#13 fausse : Eau 3.618 au lieu de 3.99
+      l7#19 fausse : H0 13.03 au lieu de 13.63; Eau 2.563 au lieu de 2.87
+salle d eau prise sur la chambre | court | n100 | GRAVE 0 | 
+cloison en biais entre deux pieces | trait | n100 | GRAVE 0 | 
+cloison en biais entre deux pieces | dur | n100 | GRAVE 1 | perdue:1 fausse:9 murFaux:1 murManque:15
+      l6#21 perdue : B perdue (16.0); mur manque 2.16 m
+      l5#0 fausse : K 9.017 au lieu de 9.39
+      l5#3 fausse : B 13.697 au lieu de 14.52; K 8.224 au lieu de 8.66; mur manque 4.88 m
+      l5#13 fausse : K 7.131 au lieu de 7.84; mur faux 0.85 m; mur manque 4.17 m
+      l5#9 murManque : mur manque 2.72 m
+      l5#19 murManque : mur manque 1.05 m
+      l5#21 murManque : K 8.285 au lieu de 8.80; mur manque 0.50 m
+cloison en biais entre deux pieces | court | n100 | GRAVE 0 | 
+pan coupe avec sa porte | trait | n100 | GRAVE 0 | bande:43
+      l5#2 bande : 
+      l5#4 bande : 
+      l5#8 bande : 
+pan coupe avec sa porte | dur | n100 | GRAVE 1 | perdue:1 fausse:10 murManque:3 bande:53
+      l8#11 perdue : K perdue (12.0)
+      l5#0 fausse : K 10.945 au lieu de 11.60
+      l5#2 fausse : V 8.838 au lieu de 9.22
+      l6#4 fausse : K 12.521 au lieu de 13.11
+      l5#23 murManque : mur manque 2.41 m
+      l7#2 murManque : mur manque 2.00 m
+      l8#2 murManque : mur manque 5.54 m
+      l5#4 bande : 
+      l5#6 bande : 
+      l5#8 bande : 
+pan coupe avec sa porte | court | n100 | GRAVE 0 | bande:47
+      l5#0 bande : 
+      l5#2 bande : 
+      l5#4 bande : 
+grand pan coupe dans le sejour | trait | n100 | GRAVE 0 | 
+grand pan coupe dans le sejour | dur | n100 | GRAVE 0 | fausse:12 murFaux:1 murManque:9
+      l5#7 fausse : K 10.585 au lieu de 12.14; mur faux 6.61 m; mur manque 9.93 m
+      l5#8 fausse : K 12.91 au lieu de 12.34
+      l5#9 fausse : K 9.795 au lieu de 10.60
+      l5#15 murManque : K 9.112 au lieu de 10.92; mur manque 10.39 m
+      l5#17 murManque : K 10.059 au lieu de 10.67; mur manque 6.11 m
+      l6#17 murManque : mur manque 1.10 m
+grand pan coupe dans le sejour | court | n100 | GRAVE 0 | 
+poteau isole 20-50 | trait | n100 | GRAVE 0 | 
+poteau isole 20-50 | dur | n100 | GRAVE 0 | fausse:12 murManque:10
+      l5#1 fausse : K 11.927 au lieu de 13.31
+      l5#4 fausse : K 11.163 au lieu de 11.67
+      l5#16 fausse : K 10.4 au lieu de 11.73; mur manque 13.86 m
+      l5#5 murManque : mur manque 0.56 m
+      l5#12 murManque : mur manque 4.11 m
+      l6#2 murManque : mur manque 0.50 m
+poteau isole 20-50 | court | n100 | GRAVE 0 | 
+poteau isole a 10-40 du mur | trait | n100 | GRAVE 5 | perdue:5 sansSol:1 fausse:9
+      l5#4 perdue : D perdue (14.6); S 22.114 au lieu de 23.97
+      l5#19 perdue : D perdue (12.0); S 22.192 au lieu de 23.94
+      l6#1 perdue : D perdue (13.1); S 24.833 au lieu de 26.96
+      l6#21 sansSol : 
+      l5#24 fausse : S 19.914 au lieu de 21.23
+      l6#0 fausse : S 29.863 au lieu de 31.36
+      l6#8 fausse : D perdue (14.5); S 19.711 au lieu de 21.51
+poteau isole a 10-40 du mur | dur | n100 | GRAVE 0 | sansSol:3 fausse:12 murManque:15
+      l5#1 sansSol : 
+      l5#20 sansSol : 
+      l6#21 sansSol : 
+      l5#2 fausse : D 14.288 au lieu de 15.51; K 9.068 au lieu de 9.60; mur manque 7.67 m
+      l5#14 fausse : K 8.117 au lieu de 8.57
+      l5#19 fausse : S 22.368 au lieu de 23.49; mur manque 2.01 m
+      l5#21 murManque : K 10.869 au lieu de 10.33; mur manque 1.70 m
+      l5#22 murManque : mur manque 3.41 m
+      l6#12 murManque : mur manque 4.22 m
+poteau isole a 10-40 du mur | court | n100 | GRAVE 0 | fausse:6
+      l5#19 fausse : S 21.793 au lieu de 23.49
+      l6#0 fausse : S 29.493 au lieu de 30.96
+      l6#1 fausse : S 24.603 au lieu de 26.61
+deux poteaux dans l axe du salon-cuisine | trait | n100 | GRAVE 0 | 
+deux poteaux dans l axe du salon-cuisine | dur | n100 | GRAVE 0 | fausse:10 murFaux:1 murManque:13
+      l5#2 fausse : K 9.268 au lieu de 10.24
+      l5#11 fausse : K 10.393 au lieu de 9.86
+      l5#15 fausse : S 30.955 au lieu de 32.94; mur faux 0.40 m; mur manque 8.69 m
+      l5#9 murManque : mur manque 3.05 m
+      l5#13 murManque : mur manque 0.60 m
+      l5#17 murManque : K 9.619 au lieu de 10.50; mur manque 2.25 m
+deux poteaux dans l axe du salon-cuisine | court | n100 | GRAVE 0 | 
+cheminee 100-180 x 30-60 en facade | trait | n100 | GRAVE 0 | 
+cheminee 100-180 x 30-60 en facade | dur | n100 | GRAVE 0 | fausse:15 murFaux:1 murManque:13
+      l5#7 fausse : K 11.476 au lieu de 12.68; mur faux 1.55 m; mur manque 7.22 m
+      l5#13 fausse : K 10.739 au lieu de 11.72; mur manque 3.10 m
+      l5#20 fausse : K 12.411 au lieu de 12.97
+      l5#18 murManque : mur manque 3.86 m
+      l5#19 murManque : mur manque 5.16 m
+      l6#0 murManque : D 14.455 au lieu de 15.16; K 9.955 au lieu de 10.45; mur manque 8.69 m
+cheminee 100-180 x 30-60 en facade | court | n100 | GRAVE 0 | 
+cheminee et son foyer ouvert | trait | n100 | GRAVE 0 | fausse:1 murFaux:1
+      l8#16 fausse : S 20.66 au lieu de 22.33; mur faux 3.41 m
+cheminee et son foyer ouvert | dur | n100 | GRAVE 0 | fausse:10 murManque:10
+      l5#5 fausse : S 31.448 au lieu de 32.80; mur manque 2.72 m
+      l5#16 fausse : D 14.343 au lieu de 14.99; K 9.099 au lieu de 9.94; mur manque 3.81 m
+      l5#24 fausse : D 12.056 au lieu de 12.57
+      l5#8 murManque : mur manque 0.95 m
+      l5#14 murManque : mur manque 1.38 m
+      l6#7 murManque : mur manque 0.79 m
+cheminee et son foyer ouvert | court | n100 | GRAVE 3 | perdue:3 fausse:1 murFaux:1
+      l5#1 perdue : S perdue (28.4)
+      l5#14 perdue : S perdue (30.8)
+      l6#0 perdue : S perdue (29.2)
+      l5#4 fausse : S 21.599 au lieu de 23.60; mur faux 1.98 m
+cheminees dos a dos sur un refend 20-50 | trait | n100 | GRAVE 0 | enTrop:2
+      l5#8 enTrop : enTrop 1.282
+      l7#17 enTrop : enTrop 1.275
+cheminees dos a dos sur un refend 20-50 | dur | n100 | GRAVE 1 | fondue:1 enTrop:1 fausse:14 porteDouble:3 nomCourt:20 metreOubli:20
+      l7#5 fondue : E0+E1
+      l7#17 enTrop : enTrop 1.277
+      l5#1 fausse : E1 13.966 au lieu de 13.06
+      l5#3 fausse : E0 9.171 au lieu de 8.51
+      l5#4 fausse : E0 14.979 au lieu de 14.13
+      l5#17 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l6#18 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l8#0 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l5#0 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l5#8 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l5#9 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l5#19 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l6#13 metreOubli : door ['E1', 'E0'] au metre de ['E1']
+      l6#17 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+cheminees dos a dos sur un refend 20-50 | court | n100 | GRAVE 3 | perdue:2 fondue:1 enTrop:1 fausse:8 porteDouble:3 nomCourt:16 metreOubli:16
+      l6#3 perdue : E0 perdue (7.2)
+      l7#5 perdue : E0 perdue (11.3)
+      l7#7 fondue : E0+E1
+      l7#17 enTrop : enTrop 1.271
+      l5#2 fausse : E0 20.083 au lieu de 19.27
+      l5#6 fausse : E1 9.221 au lieu de 8.30
+      l5#7 fausse : E1 13.517 au lieu de 12.93
+      l6#22 porteDouble : 
+      l7#24 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l8#20 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l5#0 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l5#8 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l5#9 nomCourt : door ['E1', 'E0'] au metre de ['E0']
+      l5#17 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+      l5#19 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+      l6#17 metreOubli : door ['E1', 'E0'] au metre de ['E0']
+conduit au croisement de quatre pieces | trait | n100 | GRAVE 0 | 
+conduit au croisement de quatre pieces | dur | n100 | GRAVE 6 | fondue:6 fausse:1
+      l5#5 fondue : H0+H1+B0
+      l6#18 fondue : H0+H1
+      l7#8 fondue : H0+H1
+      l8#8 fausse : H0 10.688 au lieu de 11.62
+conduit au croisement de quatre pieces | court | n100 | GRAVE 0 | 
+escalier ferme au milieu, on tourne autour | trait | n100 | GRAVE 0 | fausse:100 nomCourt:100 metreOubli:100
+      l5#0 fausse : S 34.55 au lieu de 31.83; door ['Esc', 'S'] au metre de ['Esc']
+      l5#1 fausse : S 27.094 au lieu de 24.32; door ['Esc', 'S'] au metre de ['Esc']
+      l5#2 fausse : S 28.939 au lieu de 26.11; door ['Esc', 'S'] au metre de ['Esc']
+      l5#3 nomCourt : S 38.194 au lieu de 35.33; door ['Esc', 'S'] au metre de ['Esc']
+      l5#4 nomCourt : S 28.371 au lieu de 25.22; door ['Esc', 'S'] au metre de ['Esc']
+      l5#5 nomCourt : S 35.042 au lieu de 31.89; door ['Esc', 'S'] au metre de ['Esc']
+      l5#6 metreOubli : S 37.572 au lieu de 35.22; door ['Esc', 'S'] au metre de ['Esc']
+      l5#7 metreOubli : S 39.357 au lieu de 36.49; door ['Esc', 'S'] au metre de ['Esc']
+      l5#8 metreOubli : S 40.501 au lieu de 37.52; door ['Esc', 'S'] au metre de ['Esc']
+escalier ferme au milieu, on tourne autour | dur | n100 | GRAVE 0 | fausse:100 murManque:12 nomCourt:100 metreOubli:100
+      l5#0 fausse : S 34.409 au lieu de 30.98; door ['Esc', 'S'] au metre de ['Esc']
+      l5#1 fausse : S 26.436 au lieu de 23.60; door ['Esc', 'S'] au metre de ['Esc']
+      l5#2 fausse : S 28.552 au lieu de 25.61; K 11.129 au lieu de 11.99; door ['Esc', 'S'] au metre de ['Esc']
+      l5#3 murManque : S 37.738 au lieu de 34.37; door ['Esc', 'S'] au metre de ['Esc']; mur manque 0.45 m
+      l5#7 murManque : S 38.241 au lieu de 35.50; door ['Esc', 'S'] au metre de ['Esc']; mur manque 0.80 m
+      l5#8 murManque : S 38.782 au lieu de 36.88; door ['Esc', 'S'] au metre de ['Esc']; mur manque 1.61 m
+      l5#4 nomCourt : S 27.693 au lieu de 24.50; door ['Esc', 'S'] au metre de ['Esc']
+      l5#5 nomCourt : S 34.511 au lieu de 30.92; door ['Esc', 'S'] au metre de ['Esc']
+      l5#6 nomCourt : S 37.206 au lieu de 34.59; door ['Esc', 'S'] au metre de ['Esc']
+      l5#9 metreOubli : S 31.386 au lieu de 28.17; door ['Esc', 'S'] au metre de ['Esc']
+      l5#10 metreOubli : S 38.291 au lieu de 35.32; door ['Esc', 'S'] au metre de ['Esc']
+      l5#11 metreOubli : S 31.805 au lieu de 29.94; K 11.598 au lieu de 12.37; door ['Esc', 'S'] au metre de ['Esc']
+escalier ferme au milieu, on tourne autour | court | n100 | GRAVE 0 | fausse:100 nomCourt:100 metreOubli:100
+      l5#0 fausse : S 34.168 au lieu de 30.98; door ['Esc', 'S'] au metre de ['Esc']
+      l5#1 fausse : S 26.474 au lieu de 23.60; door ['Esc', 'S'] au metre de ['Esc']
+      l5#2 fausse : S 28.539 au lieu de 25.61; door ['Esc', 'S'] au metre de ['Esc']
+      l5#3 nomCourt : S 37.593 au lieu de 34.37; door ['Esc', 'S'] au metre de ['Esc']
+      l5#4 nomCourt : S 27.73 au lieu de 24.50; door ['Esc', 'S'] au metre de ['Esc']
+      l5#5 nomCourt : S 34.462 au lieu de 30.92; door ['Esc', 'S'] au metre de ['Esc']
+      l5#6 metreOubli : S 37.107 au lieu de 34.59; door ['Esc', 'S'] au metre de ['Esc']
+      l5#7 metreOubli : S 38.733 au lieu de 35.50; door ['Esc', 'S'] au metre de ['Esc']
+      l5#8 metreOubli : S 39.891 au lieu de 36.88; door ['Esc', 'S'] au metre de ['Esc']
+escalier au milieu, colle au mur du fond | trait | n100 | GRAVE 0 | 
+escalier au milieu, colle au mur du fond | dur | n100 | GRAVE 0 | fausse:16 murManque:17
+      l5#3 fausse : K 10.856 au lieu de 12.04; mur manque 10.01 m
+      l5#6 fausse : K 12.494 au lieu de 13.27; mur manque 1.01 m
+      l5#11 fausse : K 11.829 au lieu de 12.57; mur manque 9.38 m
+      l5#7 murManque : mur manque 4.36 m
+      l5#12 murManque : D 14.817 au lieu de 15.75; K 11.581 au lieu de 12.98; mur manque 8.01 m
+      l5#13 murManque : mur manque 2.71 m
+escalier au milieu, colle au mur du fond | court | n100 | GRAVE 0 | 
+escalier ouvert, un seul mur isole | trait | n100 | GRAVE 0 | 
+escalier ouvert, un seul mur isole | dur | n100 | GRAVE 1 | perdue:1 fausse:6 murFaux:1 murManque:18
+      l7#7 perdue : D perdue (11.6)
+      l6#14 fausse : S 27.487 au lieu de 29.25; mur manque 2.77 m
+      l6#15 fausse : D 12.969 au lieu de 13.57; mur manque 0.95 m
+      l7#13 fausse : S 24.493 au lieu de 26.63; mur manque 7.39 m
+      l7#19 murFaux : mur faux 1.51 m; mur manque 9.83 m
+      l6#5 murManque : mur manque 3.31 m
+      l6#9 murManque : mur manque 3.36 m
+      l6#16 murManque : mur manque 3.26 m
+escalier ouvert, un seul mur isole | court | n100 | GRAVE 0 | 
+escalier entre deux pieces, large 80-100 | trait | n100 | GRAVE 0 | bande:21
+      l5#4 bande : 
+      l5#12 bande : 
+      l5#14 bande : 
+escalier entre deux pieces, large 80-100 | dur | n100 | GRAVE 0 | murManque:2 bande:21
+      l5#0 murManque : mur manque 1.57 m
+      l6#1 murManque : mur manque 1.46 m
+      l5#4 bande : 
+      l5#11 bande : 
+      l5#12 bande : 
+escalier entre deux pieces, large 80-100 | court | n100 | GRAVE 0 | bande:24
+      l5#4 bande : 
+      l5#11 bande : 
+      l5#12 bande : 
+couloir etroit 80-95 long 5-8 | trait | n100 | GRAVE 0 | bande:41
+      l5#0 bande : 
+      l5#1 bande : 
+      l5#2 bande : 
+couloir etroit 80-95 long 5-8 | dur | n100 | GRAVE 0 | fausse:26 murManque:3 bande:34
+      l5#2 fausse : K 8.108 au lieu de 7.73
+      l5#4 fausse : K 5.745 au lieu de 6.46
+      l5#5 fausse : K 7.234 au lieu de 6.89
+      l6#7 murManque : Z 12.566 au lieu de 13.19; mur manque 1.21 m
+      l6#10 murManque : mur manque 4.00 m
+      l8#5 murManque : mur manque 0.45 m
+      l5#0 bande : 
+      l5#1 bande : 
+      l5#7 bande : 
+couloir etroit 80-95 long 5-8 | court | n100 | GRAVE 0 | fausse:1 bande:39
+      l5#4 fausse : K 6.794 au lieu de 6.46
+      l5#0 bande : 
+      l5#1 bande : 
+      l5#2 bande : 
+couloir en L | trait | n100 | GRAVE 0 | 
+couloir en L | dur | n100 | GRAVE 0 | fausse:3 murManque:2
+      l5#1 fausse : K 6.778 au lieu de 7.40
+      l5#20 fausse : K 7.323 au lieu de 7.65
+      l6#24 fausse : K 8.711 au lieu de 9.10
+      l5#21 murManque : mur manque 0.84 m
+      l8#4 murManque : mur manque 1.75 m
+couloir en L | court | n100 | GRAVE 0 | 
+placards dos a dos entre deux chambres | trait | n100 | GRAVE 0 | bande:100
+      l5#0 bande : 
+      l5#1 bande : 
+      l5#2 bande : 
+placards dos a dos entre deux chambres | dur | n100 | GRAVE 0 | murManque:2 bande:100
+      l7#20 murManque : mur manque 1.61 m
+      l8#5 murManque : mur manque 1.40 m
+      l5#0 bande : 
+      l5#1 bande : 
+      l5#2 bande : 
+placards dos a dos entre deux chambres | court | n100 | GRAVE 0 | bande:100
+      l5#0 bande : 
+      l5#1 bande : 
+      l5#2 bande : 
+porte dans l angle, a 5-12 du mur | trait | n100 | GRAVE 0 | 
+porte dans l angle, a 5-12 du mur | dur | n100 | GRAVE 2 | perdue:2 fausse:17 murManque:5
+      l7#7 perdue : Y perdue (15.1); mur manque 0.50 m
+      l8#8 perdue : K perdue (9.4)
+      l5#6 fausse : K 9.955 au lieu de 10.90
+      l5#23 fausse : Y 10.765 au lieu de 11.26; mur manque 1.51 m
+      l6#11 fausse : K 8.981 au lieu de 9.50
+      l5#4 murManque : mur manque 1.21 m
+      l6#19 murManque : mur manque 0.60 m
+      l8#17 murManque : K 7.793 au lieu de 9.44; Z 13.023 au lieu de 13.77; mur manque 1.66 m
+porte dans l angle, a 5-12 du mur | court | n100 | GRAVE 0 | 
+cloison dans le prolongement d un mur 20, au meme nu | trait | n100 | GRAVE 0 | 
+cloison dans le prolongement d un mur 20, au meme nu | dur | n100 | GRAVE 0 | fausse:1 murManque:1
+      l8#1 fausse : H1 11.174 au lieu de 11.69
+      l8#18 murManque : mur manque 2.39 m
+cloison dans le prolongement d un mur 20, au meme nu | court | n100 | GRAVE 0 | murManque:3
+      l7#8 murManque : mur manque 1.00 m
+      l8#14 murManque : mur manque 0.76 m
+      l8#18 murManque : mur manque 1.83 m
+petit logement : studio, entree, salle d eau | trait | n100 | GRAVE 0 | 
+petit logement : studio, entree, salle d eau | dur | n100 | GRAVE 0 | murManque:8
+      l5#1 murManque : mur manque 0.45 m
+      l5#22 murManque : mur manque 0.70 m
+      l5#24 murManque : mur manque 0.45 m
+petit logement : studio, entree, salle d eau | court | n100 | GRAVE 0 | 
+deux etages, meme emprise | trait | n100 | GRAVE 0 | 
+deux etages, meme emprise | dur | n100 | GRAVE 0 | fausse:9 murManque:2
+      l5#16 fausse : K 10.644 au lieu de 10.00; Z 9.487 au lieu de 10.07; mur manque 1.76 m
+      l5#23 fausse : K 8.782 au lieu de 8.38
+      l5#24 fausse : K 10.428 au lieu de 9.94
+      l8#11 murManque : K 9.022 au lieu de 10.07; Y 18.867 au lieu de 19.74; mur manque 3.71 m
+deux etages, meme emprise | court | n100 | GRAVE 0 | 
+deux etages, etage plus petit | trait | n100 | GRAVE 0 | 
+deux etages, etage plus petit | dur | n100 | GRAVE 0 | 
+deux etages, etage plus petit | court | n100 | GRAVE 0 | 
+deux etages, refend 40-60 en bas | trait | n100 | GRAVE 0 | 
+deux etages, refend 40-60 en bas | dur | n100 | GRAVE 0 | murManque:3 porteDouble:30 nomCourt:85 metreOubli:85
+      l5#20 murManque : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']; mur manque 3.08 m
+      l7#17 murManque : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']; mur manque 1.50 m
+      l8#20 murManque : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']; mur manque 1.00 m
+      l5#0 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#5 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#7 porteDouble : door ['E1', 'E0'] au metre de ['E1']
+      l5#1 nomCourt : door ['E1', 'E0'] au metre de ['E1']
+      l5#2 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#3 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#4 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']
+      l5#9 metreOubli : door ['E2', 'E1'] au metre de ['E1']
+      l5#10 metreOubli : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+deux etages, refend 40-60 en bas | court | n100 | GRAVE 0 | porteDouble:27 nomCourt:79 metreOubli:79
+      l5#0 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#3 porteDouble : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#7 porteDouble : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#1 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E2']
+      l5#2 nomCourt : door ['E1', 'E0'] au metre de ['E1']; door ['E2', 'E1'] au metre de ['E1']
+      l5#4 nomCourt : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#5 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#8 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E2']
+      l5#9 metreOubli : door ['E1', 'E0'] au metre de ['E0']; door ['E2', 'E1'] au metre de ['E1']

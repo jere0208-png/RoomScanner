@@ -1,0 +1,295 @@
+temoin couloir, cloisons fines | net | n160 change 0 | 
+temoin couloir, cloisons fines | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+temoin deux rangees, cloisons fines | net | n160 change 0 | 
+temoin deux rangees, cloisons fines | terrain | n160 change 0 | 
+TEMOIN CONNU : croix toute en 25-40 | net | n160 change 160 | fondue 158->0 (-158 +0)  sansSol 5->0 (-5 +0)
+TEMOIN CONNU : croix toute en 25-40 | terrain | n160 change 154 | perdue 1->0 (-1 +0)  fondue 153->0 (-153 +0)  sansSol 1->0 (-1 +0)
+ancien : refend 40-60, cloisons fines | net | n160 change 0 | perdue 2->2 (-0 +0)  fondue 1->1 (-0 +0)  fausse 1->1 (-0 +0)  porteDouble 50->50 (-0 +0)  nomFaux 1->1 (-0 +0)  nomCourt 111->111 (-0 +0)  metreOubli 112->112 (-0 +0)  metreTrop 6->6 (-0 +0)
+ancien : refend 40-60, cloisons fines | terrain | n160 change 0 | perdue 11->11 (-0 +0)  fondue 1->1 (-0 +0)  fausse 1->1 (-0 +0)  porteDouble 52->52 (-0 +0)  nomCourt 96->96 (-0 +0)  metreOubli 96->96 (-0 +0)  metreTrop 12->12 (-0 +0)
+ancien : refend 25-40, cloisons fines | net | n160 change 0 | 
+ancien : refend 25-40, cloisons fines | terrain | n160 change 0 | metreTrop 1->1 (-0 +0)
+ancien : tout en 40-60, cloisons jamais en face | net | n160 change 0 | perdue 6->6 (-0 +0)  fondue 3->3 (-0 +0)  porteDouble 81->81 (-0 +0)  nomCourt 118->118 (-0 +0)  metreOubli 118->118 (-0 +0)  metreTrop 1->1 (-0 +0)
+ancien : tout en 40-60, cloisons jamais en face | terrain | n160 change 0 | perdue 7->7 (-0 +0)  fondue 2->2 (-0 +0)  porteDouble 84->84 (-0 +0)  nomCourt 126->126 (-0 +0)  metreOubli 126->126 (-0 +0)  metreTrop 3->3 (-0 +0)
+ancien : tout en 20-40, cloisons jamais en face | net | n160 change 0 | 
+ancien : tout en 20-40, cloisons jamais en face | terrain | n160 change 0 | 
+ancien : refend 40-60 et cloisons fines en face (croix) | net | n160 change 2 | perdue 2->0 (-2 +0)  porteDouble 57->57 (-0 +0)  nomCourt 121->123 (-0 +2)  metreOubli 121->123 (-0 +2)
+ancien : refend 40-60 et cloisons fines en face (croix) | terrain | n160 change 18 | perdue 21->3 (-18 +0)  porteDouble 57->57 (-0 +0)  nomCourt 110->128 (-0 +18)  metreOubli 110->128 (-0 +18)
+ancien : refend 25-40 et cloisons fines en face (croix) | net | n160 change 0 | 
+ancien : refend 25-40 et cloisons fines en face (croix) | terrain | n160 change 0 | 
+ancien : couloir, murs du couloir 40-50 | net | n160 change 0 | fondue 5->5 (-0 +0)  porteDouble 72->72 (-0 +0)  nomCourt 83->83 (-0 +0)  metreOubli 83->83 (-0 +0)  metreTrop 17->17 (-0 +0)
+ancien : couloir, murs du couloir 40-50 | terrain | n160 change 0 | perdue 1->1 (-0 +0)  fondue 6->6 (-0 +0)  enTrop 2->2 (-0 +0)  fausse 4->4 (-0 +0)  porteDouble 73->73 (-0 +0)  nomCourt 104->104 (-0 +0)  metreOubli 104->104 (-0 +0)  metreTrop 53->53 (-0 +0)
+croix fine, cloisons decalees de 3-10 | net | n160 change 0 | 
+croix fine, cloisons decalees de 3-10 | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+croix fine, cloisons decalees de 10-20 | net | n160 change 0 | fausse 35->35 (-0 +0)
+croix fine, cloisons decalees de 10-20 | terrain | n160 change 0 | fausse 21->21 (-0 +0)  murManque 4->4 (-0 +0)
+croix fine, cloisons decalees de 20-40 | net | n160 change 0 | 
+croix fine, cloisons decalees de 20-40 | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+refend 15-20, cloisons decalees de 3-20 | net | n160 change 0 | fausse 7->7 (-0 +0)
+refend 15-20, cloisons decalees de 3-20 | terrain | n160 change 1 | fausse 9->9 (-0 +0)
+refend 15-20, cloisons en face | net | n160 change 0 | 
+refend 15-20, cloisons en face | terrain | n160 change 0 | 
+enfilade, murs 7-15 | net | n160 change 0 | 
+enfilade, murs 7-15 | terrain | n160 change 0 | 
+enfilade, murs 20-40 | net | n160 change 0 | 
+enfilade, murs 20-40 | terrain | n160 change 0 | nomCourt 1->1 (-0 +0)  metreOubli 1->1 (-0 +0)
+enfilade, murs 40-60 | net | n160 change 0 | porteDouble 71->71 (-0 +0)  nomCourt 124->124 (-0 +0)  metreOubli 124->124 (-0 +0)
+enfilade, murs 40-60 | terrain | n160 change 0 | porteDouble 71->71 (-0 +0)  nomCourt 132->132 (-0 +0)  metreOubli 132->132 (-0 +0)
+enfilade, grandes ouvertures 150-250 | net | n160 change 0 | 
+enfilade, grandes ouvertures 150-250 | terrain | n160 change 0 | 
+non paralleles 2-5 %, deux rangees | net | n160 change 0 | perdue 1->1 (-0 +0)  fausse 6->6 (-0 +0)  murManque 6->6 (-0 +0)
+non paralleles 2-5 %, deux rangees | terrain | n160 change 0 | perdue 1->1 (-0 +0)  fausse 14->14 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 18->18 (-0 +0)
+non paralleles 5-10 %, couloir | net | n160 change 0 | fausse 16->16 (-0 +0)  murManque 15->15 (-0 +0)
+non paralleles 5-10 %, couloir | terrain | n160 change 0 | fausse 11->11 (-0 +0)  murManque 18->18 (-0 +0)
+non paralleles, enfilade ancienne 40-60 | net | n160 change 0 | murManque 1->1 (-0 +0)  porteDouble 49->49 (-0 +0)  nomCourt 122->122 (-0 +0)  metreOubli 122->122 (-0 +0)
+non paralleles, enfilade ancienne 40-60 | terrain | n160 change 0 | fausse 1->1 (-0 +0)  porteDouble 50->50 (-0 +0)  nomCourt 138->138 (-0 +0)  metreOubli 138->138 (-0 +0)
+pignon de biais 10-25 deg | net | n160 change 0 | 
+pignon de biais 10-25 deg | terrain | n160 change 0 | fausse 2->2 (-0 +0)
+bow-window a trois pans | net | n160 change 0 | 
+bow-window a trois pans | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+bow-window arrondi en cinq pans | net | n160 change 0 | 
+bow-window arrondi en cinq pans | terrain | n160 change 0 | fausse 1->1 (-0 +0)  murManque 1->1 (-0 +0)
+renfoncement de fenetre 60-120 x 15-40 | net | n160 change 0 | 
+renfoncement de fenetre 60-120 x 15-40 | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+sous-pente : pieds droits 60-120 | net | n160 change 0 | 
+sous-pente : pieds droits 60-120 | terrain | n160 change 0 | 
+sous-pente : lucarne 100-140 x 60-150 | net | n160 change 0 | 
+sous-pente : lucarne 100-140 x 60-150 | terrain | n160 change 0 | 
+cuisine ouverte, un retour 30-120 | net | n160 change 0 | 
+cuisine ouverte, un retour 30-120 | terrain | n160 change 0 | murManque 1->1 (-0 +0)
+cuisine ouverte, deux retours, passage 90-200 | net | n160 change 0 | 
+cuisine ouverte, deux retours, passage 90-200 | terrain | n160 change 0 | 
+cuisine ouverte, passage 90-200 vu comme une ouverture | net | n160 change 0 | porteMal 1->1 (-0 +0)  porteLoin 48->48 (-0 +0)  nomFaux 1->1 (-0 +0)  metreOubli 112->112 (-0 +0)  metreTrop 1->1 (-0 +0)
+cuisine ouverte, passage 90-200 vu comme une ouverture | terrain | n160 change 0 | fausse 2->2 (-0 +0)  porteLoin 52->52 (-0 +0)  metreOubli 108->108 (-0 +0)  metreTrop 2->2 (-0 +0)
+cuisine ouverte, muret de bar 110 accroche au mur | net | n160 change 0 | 
+cuisine ouverte, muret de bar 110 accroche au mur | terrain | n160 change 0 | 
+cuisine ouverte, muret ou ilot isole | net | n160 change 0 | enTrop 30->30 (-0 +0)  murFaux 2->2 (-0 +0)
+cuisine ouverte, muret ou ilot isole | terrain | n160 change 0 | enTrop 30->30 (-0 +0)  fausse 1->1 (-0 +0)  murFaux 1->1 (-0 +0)
+WC dans la salle de bains | net | n160 change 0 | 
+WC dans la salle de bains | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+douche a l italienne, paroi maconnee 80-120 | net | n160 change 0 | 
+douche a l italienne, paroi maconnee 80-120 | terrain | n160 change 0 | fausse 2->2 (-0 +0)
+salle d eau prise sur la chambre | net | n160 change 0 | 
+salle d eau prise sur la chambre | terrain | n160 change 0 | 
+cloison en biais entre deux pieces | net | n160 change 0 | 
+cloison en biais entre deux pieces | terrain | n160 change 0 | fausse 2->2 (-0 +0)
+pan coupe avec sa porte | net | n160 change 0 | 
+pan coupe avec sa porte | terrain | n160 change 0 | 
+grand pan coupe dans le sejour | net | n160 change 0 | 
+grand pan coupe dans le sejour | terrain | n160 change 0 | 
+poteau isole 20-50 | net | n160 change 0 | 
+poteau isole 20-50 | terrain | n160 change 0 | murManque 1->1 (-0 +0)
+poteau isole a 10-40 du mur | net | n160 change 0 | sansSol 1->1 (-0 +0)  fausse 10->10 (-0 +0)
+poteau isole a 10-40 du mur | terrain | n160 change 0 | sansSol 1->1 (-0 +0)  fausse 11->11 (-0 +0)  murManque 1->1 (-0 +0)
+deux poteaux dans l axe du salon-cuisine | net | n160 change 0 | 
+deux poteaux dans l axe du salon-cuisine | terrain | n160 change 0 | 
+cheminee 100-180 x 30-60 en facade | net | n160 change 0 | fausse 1->1 (-0 +0)
+cheminee 100-180 x 30-60 en facade | terrain | n160 change 0 | fausse 2->2 (-0 +0)
+cheminee et son foyer ouvert | net | n160 change 0 | fausse 3->3 (-0 +0)  murFaux 2->2 (-0 +0)
+cheminee et son foyer ouvert | terrain | n160 change 0 | fausse 3->3 (-0 +0)  murFaux 2->2 (-0 +0)  murManque 2->2 (-0 +0)
+cheminees dos a dos sur un refend 20-50 | net | n160 change 0 | perdue 2->2 (-0 +0)  fondue 3->3 (-0 +0)  enTrop 3->3 (-0 +0)  sansSol 1->1 (-0 +0)  fausse 11->11 (-0 +0)  porteDouble 6->6 (-0 +0)  nomCourt 25->25 (-0 +0)  metreOubli 25->25 (-0 +0)
+cheminees dos a dos sur un refend 20-50 | terrain | n160 change 0 | perdue 1->1 (-0 +0)  fondue 6->6 (-0 +0)  enTrop 2->2 (-0 +0)  sansSol 2->2 (-0 +0)  fausse 14->14 (-0 +0)  porteDouble 6->6 (-0 +0)  nomCourt 31->31 (-0 +0)  metreOubli 31->31 (-0 +0)
+conduit au croisement de quatre pieces | net | n160 change 1 | fondue 1->0 (-1 +0)
+conduit au croisement de quatre pieces | terrain | n160 change 3 | fondue 2->0 (-2 +0)
+escalier ferme au milieu, on tourne autour | net | n160 change 0 | fausse 160->160 (-0 +0)  nomCourt 160->160 (-0 +0)  metreOubli 160->160 (-0 +0)
+escalier ferme au milieu, on tourne autour | terrain | n160 change 0 | fausse 160->160 (-0 +0)  murManque 1->1 (-0 +0)  nomCourt 160->160 (-0 +0)  metreOubli 160->160 (-0 +0)
+escalier au milieu, colle au mur du fond | net | n160 change 0 | 
+escalier au milieu, colle au mur du fond | terrain | n160 change 0 | 
+escalier ouvert, un seul mur isole | net | n160 change 0 | 
+escalier ouvert, un seul mur isole | terrain | n160 change 0 | 
+escalier entre deux pieces, large 80-100 | net | n160 change 0 | 
+escalier entre deux pieces, large 80-100 | terrain | n160 change 0 | 
+couloir etroit 80-95 long 5-8 | net | n160 change 0 | 
+couloir etroit 80-95 long 5-8 | terrain | n160 change 0 | fausse 6->6 (-0 +0)
+couloir en L | net | n160 change 0 | 
+couloir en L | terrain | n160 change 0 | 
+placards dos a dos entre deux chambres | net | n160 change 0 | 
+placards dos a dos entre deux chambres | terrain | n160 change 0 | 
+porte dans l angle, a 5-12 du mur | net | n160 change 0 | 
+porte dans l angle, a 5-12 du mur | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+cloison dans le prolongement d un mur 20, au meme nu | net | n160 change 0 | 
+cloison dans le prolongement d un mur 20, au meme nu | terrain | n160 change 0 | 
+petit logement : studio, entree, salle d eau | net | n160 change 0 | 
+petit logement : studio, entree, salle d eau | terrain | n160 change 0 | 
+deux etages, meme emprise | net | n160 change 0 | 
+deux etages, meme emprise | terrain | n160 change 0 | fausse 1->1 (-0 +0)
+deux etages, etage plus petit | net | n160 change 0 | 
+deux etages, etage plus petit | terrain | n160 change 0 | 
+deux etages, refend 40-60 en bas | net | n160 change 0 | porteDouble 56->56 (-0 +0)  nomCourt 123->123 (-0 +0)  metreOubli 123->123 (-0 +0)
+deux etages, refend 40-60 en bas | terrain | n160 change 0 | porteDouble 55->55 (-0 +0)  nomCourt 133->133 (-0 +0)  metreOubli 133->133 (-0 +0)
+temoin couloir, cloisons fines | trait | n100 change 0 | 
+temoin couloir, cloisons fines | dur | n100 change 0 | fausse 15->15 (-0 +0)  murManque 1->1 (-0 +0)
+temoin couloir, cloisons fines | court | n100 change 0 | fausse 1->1 (-0 +0)
+temoin deux rangees, cloisons fines | trait | n100 change 0 | 
+temoin deux rangees, cloisons fines | dur | n100 change 0 | fausse 4->4 (-0 +0)  murManque 1->1 (-0 +0)
+temoin deux rangees, cloisons fines | court | n100 change 0 | 
+TEMOIN CONNU : croix toute en 25-40 | trait | n100 change 0 | 
+TEMOIN CONNU : croix toute en 25-40 | dur | n100 change 80 | perdue 10->6 (-4 +0)  fondue 75->0 (-75 +0)  sansSol 2->0 (-2 +0)  fausse 1->0 (-1 +0)  nomCourt 1->5 (-0 +4)  metreOubli 1->5 (-0 +4)
+TEMOIN CONNU : croix toute en 25-40 | court | n100 change 99 | fondue 98->0 (-98 +0)  sansSol 5->0 (-5 +0)
+ancien : refend 40-60, cloisons fines | trait | n100 change 0 | 
+ancien : refend 40-60, cloisons fines | dur | n100 change 0 | perdue 22->22 (-0 +0)  fondue 4->4 (-0 +0)  fausse 2->2 (-0 +0)  porteDouble 35->35 (-0 +0)  nomCourt 49->49 (-0 +0)  metreOubli 49->49 (-0 +0)  metreTrop 8->8 (-0 +0)
+ancien : refend 40-60, cloisons fines | court | n100 change 0 | perdue 6->6 (-0 +0)  fondue 2->2 (-0 +0)  porteDouble 36->36 (-0 +0)  nomCourt 64->64 (-0 +0)  metreOubli 64->64 (-0 +0)  metreTrop 3->3 (-0 +0)
+ancien : refend 25-40, cloisons fines | trait | n100 change 0 | 
+ancien : refend 25-40, cloisons fines | dur | n100 change 0 | perdue 4->4 (-0 +0)  fausse 2->2 (-0 +0)  metreTrop 3->3 (-0 +0)
+ancien : refend 25-40, cloisons fines | court | n100 change 0 | 
+ancien : tout en 40-60, cloisons jamais en face | trait | n100 change 0 | 
+ancien : tout en 40-60, cloisons jamais en face | dur | n100 change 0 | perdue 5->5 (-0 +0)  fausse 1->1 (-0 +0)  murManque 2->2 (-0 +0)  porteDouble 49->49 (-0 +0)  nomCourt 85->85 (-0 +0)  metreOubli 85->85 (-0 +0)  metreTrop 7->7 (-0 +0)
+ancien : tout en 40-60, cloisons jamais en face | court | n100 change 0 | perdue 5->5 (-0 +0)  enTrop 1->1 (-0 +0)  porteDouble 52->52 (-0 +0)  nomCourt 81->81 (-0 +0)  metreOubli 81->81 (-0 +0)  metreTrop 1->1 (-0 +0)
+ancien : tout en 20-40, cloisons jamais en face | trait | n100 change 0 | 
+ancien : tout en 20-40, cloisons jamais en face | dur | n100 change 0 | fausse 1->1 (-0 +0)  nomCourt 7->7 (-0 +0)  metreOubli 7->7 (-0 +0)  metreTrop 3->3 (-0 +0)
+ancien : tout en 20-40, cloisons jamais en face | court | n100 change 0 | 
+ancien : refend 40-60 et cloisons fines en face (croix) | trait | n100 change 0 | 
+ancien : refend 40-60 et cloisons fines en face (croix) | dur | n100 change 8 | perdue 21->13 (-8 +0)  fausse 1->1 (-0 +0)  porteDouble 29->29 (-0 +0)  nomCourt 66->74 (-0 +8)  metreOubli 66->74 (-0 +8)
+ancien : refend 40-60 et cloisons fines en face (croix) | court | n100 change 8 | perdue 7->0 (-7 +0)  porteDouble 35->35 (-0 +0)  nomCourt 75->82 (-0 +7)  metreOubli 75->82 (-0 +7)
+ancien : refend 25-40 et cloisons fines en face (croix) | trait | n100 change 0 | 
+ancien : refend 25-40 et cloisons fines en face (croix) | dur | n100 change 6 | perdue 6->2 (-4 +0)  fondue 2->0 (-2 +0)  nomCourt 0->4 (-0 +4)  metreOubli 0->4 (-0 +4)
+ancien : refend 25-40 et cloisons fines en face (croix) | court | n100 change 9 | fondue 6->0 (-6 +0)
+ancien : couloir, murs du couloir 40-50 | trait | n100 change 0 | 
+ancien : couloir, murs du couloir 40-50 | dur | n100 change 0 | perdue 17->17 (-0 +0)  fondue 4->4 (-0 +0)  enTrop 1->1 (-0 +0)  fausse 17->17 (-0 +0)  porteDouble 44->44 (-0 +0)  nomCourt 52->52 (-0 +0)  metreOubli 54->54 (-0 +0)  metreTrop 38->38 (-0 +0)
+ancien : couloir, murs du couloir 40-50 | court | n100 change 0 | perdue 5->5 (-0 +0)  fondue 4->4 (-0 +0)  fausse 1->1 (-0 +0)  porteDouble 46->46 (-0 +0)  nomCourt 51->51 (-0 +0)  metreOubli 51->51 (-0 +0)  metreTrop 26->26 (-0 +0)
+croix fine, cloisons decalees de 3-10 | trait | n100 change 0 | 
+croix fine, cloisons decalees de 3-10 | dur | n100 change 0 | fausse 6->6 (-0 +0)  murManque 1->1 (-0 +0)
+croix fine, cloisons decalees de 3-10 | court | n100 change 0 | fausse 1->1 (-0 +0)
+croix fine, cloisons decalees de 10-20 | trait | n100 change 0 | fausse 6->6 (-0 +0)
+croix fine, cloisons decalees de 10-20 | dur | n100 change 0 | perdue 1->1 (-0 +0)  fondue 1->1 (-0 +0)  sansSol 1->1 (-0 +0)  fausse 12->12 (-0 +0)  murManque 6->6 (-0 +0)
+croix fine, cloisons decalees de 10-20 | court | n100 change 2 | fausse 8->8 (-0 +0)
+croix fine, cloisons decalees de 20-40 | trait | n100 change 0 | 
+croix fine, cloisons decalees de 20-40 | dur | n100 change 0 | perdue 2->2 (-0 +0)  fondue 2->2 (-0 +0)  sansSol 2->2 (-0 +0)  fausse 4->4 (-0 +0)  murManque 7->7 (-0 +0)
+croix fine, cloisons decalees de 20-40 | court | n100 change 0 | fausse 3->3 (-0 +0)  murManque 3->3 (-0 +0)
+refend 15-20, cloisons decalees de 3-20 | trait | n100 change 0 | fausse 4->4 (-0 +0)
+refend 15-20, cloisons decalees de 3-20 | dur | n100 change 2 | fausse 7->7 (-0 +0)  murManque 3->3 (-0 +0)
+refend 15-20, cloisons decalees de 3-20 | court | n100 change 0 | fausse 6->6 (-0 +0)
+refend 15-20, cloisons en face | trait | n100 change 0 | 
+refend 15-20, cloisons en face | dur | n100 change 1 | perdue 1->1 (-0 +0)  fausse 1->1 (-0 +0)
+refend 15-20, cloisons en face | court | n100 change 0 | 
+enfilade, murs 7-15 | trait | n100 change 0 | 
+enfilade, murs 7-15 | dur | n100 change 0 | murManque 1->1 (-0 +0)
+enfilade, murs 7-15 | court | n100 change 0 | 
+enfilade, murs 20-40 | trait | n100 change 0 | 
+enfilade, murs 20-40 | dur | n100 change 0 | murManque 1->1 (-0 +0)  nomCourt 8->8 (-0 +0)  metreOubli 8->8 (-0 +0)
+enfilade, murs 20-40 | court | n100 change 0 | 
+enfilade, murs 40-60 | trait | n100 change 0 | 
+enfilade, murs 40-60 | dur | n100 change 0 | porteDouble 30->30 (-0 +0)  nomCourt 94->94 (-0 +0)  metreOubli 94->94 (-0 +0)
+enfilade, murs 40-60 | court | n100 change 0 | porteDouble 41->41 (-0 +0)  nomCourt 85->85 (-0 +0)  metreOubli 85->85 (-0 +0)
+enfilade, grandes ouvertures 150-250 | trait | n100 change 0 | 
+enfilade, grandes ouvertures 150-250 | dur | n100 change 0 | perdue 1->1 (-0 +0)  murManque 2->2 (-0 +0)
+enfilade, grandes ouvertures 150-250 | court | n100 change 0 | 
+non paralleles 2-5 %, deux rangees | trait | n100 change 0 | fausse 4->4 (-0 +0)  murFaux 3->3 (-0 +0)  murManque 6->6 (-0 +0)
+non paralleles 2-5 %, deux rangees | dur | n100 change 0 | perdue 5->5 (-0 +0)  fausse 26->26 (-0 +0)  murFaux 7->7 (-0 +0)  murManque 29->29 (-0 +0)  metreTrop 1->1 (-0 +0)
+non paralleles 2-5 %, deux rangees | court | n100 change 0 | fausse 7->7 (-0 +0)  murFaux 2->2 (-0 +0)  murManque 9->9 (-0 +0)
+non paralleles 5-10 %, couloir | trait | n100 change 0 | fausse 1->1 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 12->12 (-0 +0)
+non paralleles 5-10 %, couloir | dur | n100 change 0 | perdue 1->1 (-0 +0)  fausse 35->35 (-0 +0)  murFaux 4->4 (-0 +0)  murManque 32->32 (-0 +0)
+non paralleles 5-10 %, couloir | court | n100 change 0 | fausse 10->10 (-0 +0)  murManque 18->18 (-0 +0)
+non paralleles, enfilade ancienne 40-60 | trait | n100 change 0 | murManque 10->10 (-0 +0)
+non paralleles, enfilade ancienne 40-60 | dur | n100 change 0 | perdue 1->1 (-0 +0)  murManque 9->9 (-0 +0)  porteDouble 27->27 (-0 +0)  nomCourt 89->89 (-0 +0)  metreOubli 90->90 (-0 +0)
+non paralleles, enfilade ancienne 40-60 | court | n100 change 0 | porteDouble 29->29 (-0 +0)  nomCourt 75->75 (-0 +0)  metreOubli 75->75 (-0 +0)
+pignon de biais 10-25 deg | trait | n100 change 0 | 
+pignon de biais 10-25 deg | dur | n100 change 0 | perdue 2->2 (-0 +0)  fausse 9->9 (-0 +0)  murFaux 3->3 (-0 +0)  murManque 16->16 (-0 +0)
+pignon de biais 10-25 deg | court | n100 change 0 | 
+bow-window a trois pans | trait | n100 change 0 | 
+bow-window a trois pans | dur | n100 change 0 | perdue 1->1 (-0 +0)  fausse 6->6 (-0 +0)  murManque 7->7 (-0 +0)  porteLoin 3->3 (-0 +0)
+bow-window a trois pans | court | n100 change 0 | 
+bow-window arrondi en cinq pans | trait | n100 change 0 | 
+bow-window arrondi en cinq pans | dur | n100 change 0 | fausse 15->15 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 15->15 (-0 +0)
+bow-window arrondi en cinq pans | court | n100 change 0 | 
+renfoncement de fenetre 60-120 x 15-40 | trait | n100 change 0 | 
+renfoncement de fenetre 60-120 x 15-40 | dur | n100 change 0 | fausse 11->11 (-0 +0)  murManque 12->12 (-0 +0)
+renfoncement de fenetre 60-120 x 15-40 | court | n100 change 0 | 
+sous-pente : pieds droits 60-120 | trait | n100 change 0 | 
+sous-pente : pieds droits 60-120 | dur | n100 change 0 | fausse 15->15 (-0 +0)  murManque 3->3 (-0 +0)
+sous-pente : pieds droits 60-120 | court | n100 change 0 | 
+sous-pente : lucarne 100-140 x 60-150 | trait | n100 change 0 | 
+sous-pente : lucarne 100-140 x 60-150 | dur | n100 change 0 | perdue 1->1 (-0 +0)  fausse 14->14 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 9->9 (-0 +0)
+sous-pente : lucarne 100-140 x 60-150 | court | n100 change 0 | 
+cuisine ouverte, un retour 30-120 | trait | n100 change 0 | 
+cuisine ouverte, un retour 30-120 | dur | n100 change 0 | sansSol 1->1 (-0 +0)  fausse 14->14 (-0 +0)  murFaux 3->3 (-0 +0)  murManque 11->11 (-0 +0)
+cuisine ouverte, un retour 30-120 | court | n100 change 0 | 
+cuisine ouverte, deux retours, passage 90-200 | trait | n100 change 0 | 
+cuisine ouverte, deux retours, passage 90-200 | dur | n100 change 0 | fausse 8->8 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 13->13 (-0 +0)
+cuisine ouverte, deux retours, passage 90-200 | court | n100 change 0 | 
+cuisine ouverte, passage 90-200 vu comme une ouverture | trait | n100 change 0 | porteLoin 36->36 (-0 +0)  metreOubli 64->64 (-0 +0)  metreTrop 2->2 (-0 +0)
+cuisine ouverte, passage 90-200 vu comme une ouverture | dur | n100 change 0 | fausse 6->6 (-0 +0)  murManque 8->8 (-0 +0)  porteLoin 39->39 (-0 +0)  metreOubli 61->61 (-0 +0)  metreTrop 1->1 (-0 +0)
+cuisine ouverte, passage 90-200 vu comme une ouverture | court | n100 change 0 | porteLoin 34->34 (-0 +0)  metreOubli 66->66 (-0 +0)  metreTrop 2->2 (-0 +0)
+cuisine ouverte, muret de bar 110 accroche au mur | trait | n100 change 0 | 
+cuisine ouverte, muret de bar 110 accroche au mur | dur | n100 change 0 | fausse 7->7 (-0 +0)  murManque 9->9 (-0 +0)
+cuisine ouverte, muret de bar 110 accroche au mur | court | n100 change 0 | 
+cuisine ouverte, muret ou ilot isole | trait | n100 change 0 | enTrop 24->24 (-0 +0)  murFaux 5->5 (-0 +0)
+cuisine ouverte, muret ou ilot isole | dur | n100 change 0 | enTrop 23->23 (-0 +0)  fausse 14->14 (-0 +0)  murFaux 2->2 (-0 +0)  murManque 17->17 (-0 +0)
+cuisine ouverte, muret ou ilot isole | court | n100 change 0 | enTrop 24->24 (-0 +0)  murFaux 2->2 (-0 +0)
+WC dans la salle de bains | trait | n100 change 0 | 
+WC dans la salle de bains | dur | n100 change 0 | fausse 11->11 (-0 +0)  murManque 3->3 (-0 +0)
+WC dans la salle de bains | court | n100 change 0 | 
+douche a l italienne, paroi maconnee 80-120 | trait | n100 change 0 | 
+douche a l italienne, paroi maconnee 80-120 | dur | n100 change 0 | fausse 8->8 (-0 +0)  murManque 1->1 (-0 +0)
+douche a l italienne, paroi maconnee 80-120 | court | n100 change 0 | 
+salle d eau prise sur la chambre | trait | n100 change 0 | 
+salle d eau prise sur la chambre | dur | n100 change 0 | fausse 3->3 (-0 +0)  murManque 1->1 (-0 +0)
+salle d eau prise sur la chambre | court | n100 change 0 | 
+cloison en biais entre deux pieces | trait | n100 change 0 | 
+cloison en biais entre deux pieces | dur | n100 change 0 | perdue 1->1 (-0 +0)  fausse 9->9 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 15->15 (-0 +0)
+cloison en biais entre deux pieces | court | n100 change 0 | 
+pan coupe avec sa porte | trait | n100 change 0 | 
+pan coupe avec sa porte | dur | n100 change 0 | perdue 1->1 (-0 +0)  fausse 10->10 (-0 +0)  murManque 3->3 (-0 +0)
+pan coupe avec sa porte | court | n100 change 0 | 
+grand pan coupe dans le sejour | trait | n100 change 0 | 
+grand pan coupe dans le sejour | dur | n100 change 0 | fausse 12->12 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 9->9 (-0 +0)
+grand pan coupe dans le sejour | court | n100 change 0 | 
+poteau isole 20-50 | trait | n100 change 0 | 
+poteau isole 20-50 | dur | n100 change 0 | fausse 12->12 (-0 +0)  murManque 10->10 (-0 +0)
+poteau isole 20-50 | court | n100 change 0 | 
+poteau isole a 10-40 du mur | trait | n100 change 0 | perdue 5->5 (-0 +0)  sansSol 1->1 (-0 +0)  fausse 9->9 (-0 +0)
+poteau isole a 10-40 du mur | dur | n100 change 0 | sansSol 3->3 (-0 +0)  fausse 12->12 (-0 +0)  murManque 15->15 (-0 +0)
+poteau isole a 10-40 du mur | court | n100 change 0 | fausse 6->6 (-0 +0)
+deux poteaux dans l axe du salon-cuisine | trait | n100 change 0 | 
+deux poteaux dans l axe du salon-cuisine | dur | n100 change 0 | fausse 10->10 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 13->13 (-0 +0)
+deux poteaux dans l axe du salon-cuisine | court | n100 change 0 | 
+cheminee 100-180 x 30-60 en facade | trait | n100 change 0 | 
+cheminee 100-180 x 30-60 en facade | dur | n100 change 0 | fausse 15->15 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 13->13 (-0 +0)
+cheminee 100-180 x 30-60 en facade | court | n100 change 0 | 
+cheminee et son foyer ouvert | trait | n100 change 0 | fausse 1->1 (-0 +0)  murFaux 1->1 (-0 +0)
+cheminee et son foyer ouvert | dur | n100 change 0 | fausse 10->10 (-0 +0)  murManque 10->10 (-0 +0)
+cheminee et son foyer ouvert | court | n100 change 0 | perdue 3->3 (-0 +0)  fausse 1->1 (-0 +0)  murFaux 1->1 (-0 +0)
+cheminees dos a dos sur un refend 20-50 | trait | n100 change 0 | enTrop 2->2 (-0 +0)
+cheminees dos a dos sur un refend 20-50 | dur | n100 change 0 | fondue 1->1 (-0 +0)  enTrop 1->1 (-0 +0)  fausse 14->14 (-0 +0)  porteDouble 3->3 (-0 +0)  nomCourt 20->20 (-0 +0)  metreOubli 20->20 (-0 +0)
+cheminees dos a dos sur un refend 20-50 | court | n100 change 0 | perdue 2->2 (-0 +0)  fondue 1->1 (-0 +0)  enTrop 1->1 (-0 +0)  fausse 8->8 (-0 +0)  porteDouble 3->3 (-0 +0)  nomCourt 16->16 (-0 +0)  metreOubli 16->16 (-0 +0)
+conduit au croisement de quatre pieces | trait | n100 change 0 | 
+conduit au croisement de quatre pieces | dur | n100 change 1 | fondue 6->6 (-0 +0)  fausse 1->1 (-0 +0)
+conduit au croisement de quatre pieces | court | n100 change 1 | 
+escalier ferme au milieu, on tourne autour | trait | n100 change 0 | fausse 100->100 (-0 +0)  nomCourt 100->100 (-0 +0)  metreOubli 100->100 (-0 +0)
+escalier ferme au milieu, on tourne autour | dur | n100 change 0 | fausse 100->100 (-0 +0)  murManque 12->12 (-0 +0)  nomCourt 100->100 (-0 +0)  metreOubli 100->100 (-0 +0)
+escalier ferme au milieu, on tourne autour | court | n100 change 0 | fausse 100->100 (-0 +0)  nomCourt 100->100 (-0 +0)  metreOubli 100->100 (-0 +0)
+escalier au milieu, colle au mur du fond | trait | n100 change 0 | 
+escalier au milieu, colle au mur du fond | dur | n100 change 0 | fausse 16->16 (-0 +0)  murManque 17->17 (-0 +0)
+escalier au milieu, colle au mur du fond | court | n100 change 0 | 
+escalier ouvert, un seul mur isole | trait | n100 change 0 | 
+escalier ouvert, un seul mur isole | dur | n100 change 0 | perdue 1->1 (-0 +0)  fausse 6->6 (-0 +0)  murFaux 1->1 (-0 +0)  murManque 18->18 (-0 +0)
+escalier ouvert, un seul mur isole | court | n100 change 0 | 
+escalier entre deux pieces, large 80-100 | trait | n100 change 0 | 
+escalier entre deux pieces, large 80-100 | dur | n100 change 0 | murManque 2->2 (-0 +0)
+escalier entre deux pieces, large 80-100 | court | n100 change 0 | 
+couloir etroit 80-95 long 5-8 | trait | n100 change 0 | 
+couloir etroit 80-95 long 5-8 | dur | n100 change 0 | fausse 26->26 (-0 +0)  murManque 3->3 (-0 +0)
+couloir etroit 80-95 long 5-8 | court | n100 change 0 | fausse 1->1 (-0 +0)
+couloir en L | trait | n100 change 0 | 
+couloir en L | dur | n100 change 0 | fausse 3->3 (-0 +0)  murManque 2->2 (-0 +0)
+couloir en L | court | n100 change 0 | 
+placards dos a dos entre deux chambres | trait | n100 change 0 | 
+placards dos a dos entre deux chambres | dur | n100 change 0 | murManque 2->2 (-0 +0)
+placards dos a dos entre deux chambres | court | n100 change 0 | 
+porte dans l angle, a 5-12 du mur | trait | n100 change 0 | 
+porte dans l angle, a 5-12 du mur | dur | n100 change 0 | perdue 2->2 (-0 +0)  fausse 17->17 (-0 +0)  murManque 5->5 (-0 +0)
+porte dans l angle, a 5-12 du mur | court | n100 change 0 | 
+cloison dans le prolongement d un mur 20, au meme nu | trait | n100 change 0 | 
+cloison dans le prolongement d un mur 20, au meme nu | dur | n100 change 0 | fausse 1->1 (-0 +0)  murManque 1->1 (-0 +0)
+cloison dans le prolongement d un mur 20, au meme nu | court | n100 change 0 | murManque 3->3 (-0 +0)
+petit logement : studio, entree, salle d eau | trait | n100 change 0 | 
+petit logement : studio, entree, salle d eau | dur | n100 change 0 | murManque 8->8 (-0 +0)
+petit logement : studio, entree, salle d eau | court | n100 change 0 | 
+deux etages, meme emprise | trait | n100 change 0 | 
+deux etages, meme emprise | dur | n100 change 0 | fausse 9->9 (-0 +0)  murManque 2->2 (-0 +0)
+deux etages, meme emprise | court | n100 change 0 | 
+deux etages, etage plus petit | trait | n100 change 0 | 
+deux etages, etage plus petit | dur | n100 change 0 | 
+deux etages, etage plus petit | court | n100 change 0 | 
+deux etages, refend 40-60 en bas | trait | n100 change 0 | 
+deux etages, refend 40-60 en bas | dur | n100 change 0 | murManque 3->3 (-0 +0)  porteDouble 30->30 (-0 +0)  nomCourt 85->85 (-0 +0)  metreOubli 85->85 (-0 +0)
+deux etages, refend 40-60 en bas | court | n100 change 0 | porteDouble 27->27 (-0 +0)  nomCourt 79->79 (-0 +0)  metreOubli 79->79 (-0 +0)
