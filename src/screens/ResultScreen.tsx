@@ -5416,14 +5416,10 @@ export function ResultScreen() {
     /*
       ON LE FAIT, ON LE DIT, ÇA S'ANNULE : la fenêtre qui détaillait la pose
       pièce par pièce arrêtait tout pour montrer ce que le plan montre déjà.
+      Un point ne se relie jamais seul : c'est à l'interrupteur qu'on vient de
+      poser (`poserAuxNormes`, `corrigerConstat`), donc il y a toujours un compte.
     */
-    const relies = new Set([...pose.liens, ...suite.liens].map((l) => l.ceilingId)).size;
-    direRetire(
-      total > 0
-        ? `${pluriel(total, 'appareil posé', 'appareils posés')}. Tout se déplace.`
-        : `${pluriel(relies, 'point lumineux relié', 'points lumineux reliés')} à une commande.`,
-      'elec',
-    );
+    direRetire(`${pluriel(total, 'appareil posé', 'appareils posés')}. Tout se déplace.`, 'elec');
   };
 
   /**

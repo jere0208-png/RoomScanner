@@ -95,7 +95,7 @@ Restes connus du tour 1 :
 
 Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
 
-Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés, ou combien de lampes il a reliées.
+Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés. La fenêtre « Points lumineux reliés » ne pouvait pas paraître : une lampe ne se relie qu'à un interrupteur posé au même instant, donc déjà compté.
 « Commencer un nouveau scan ? » ne protégeait rien : le bouton ne paraît que sur un plan sans aucun mur, et ce qu'on quitte se range comme avec la flèche de retour. Seul le fil des « Annuler » s'arrête là, comme à chaque sortie d'un plan.
 « Tout est aux normes » reste : il n'y a rien à annuler, et il porte la liste de ce qui reste à prévoir.
 
