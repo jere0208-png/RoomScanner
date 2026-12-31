@@ -36,6 +36,8 @@ import { useFinDuScan } from '../src/store/finDuScan';
 import { useAstuce } from '../src/ui/astuce';
 import { AstuceHote } from '../src/components/AstuceHote';
 import { ScanScreen } from '../src/screens/ScanScreen';
+import { HomeScreen } from '../src/screens/HomeScreen';
+import { ouvrirUnPlan } from '../src/ui/ouvrirUnPlan';
 import { Text } from 'react-native';
 import { rangerLeTravail } from '../src/ui/miseDeCote';
 import { useUsage } from '../src/store/usage';
@@ -130,6 +132,46 @@ const auRetour = async () => {
   const plans = brut.filter(([k, v]) => k.includes('/scan/') || /"walls"/.test(v)).map(([k, v]) => ({ k, v: JSON.parse(v) }));
   return plans;
 };
+/** Le mur le plus long d'un niveau, au mètre. */
+const auNiveau = (l: { a: { x: number; z: number }; b: { x: number; z: number }; niveau?: number }[], n: number) =>
+  Math.round(Math.max(0, ...l.filter((w) => niveauDe(w as never) === n).map((w) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z))));
+/** Le plan reste à l'écran le temps que l'enregistrement tout seul passe. */
+const regarder = async () => {
+  const page = await monter(<ResultScreen />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(20000); });
+  act(() => page.unmount());
+};
+/** Touche un bouton de l'accueil. */
+const surLAccueil = async (mot: string) => {
+  const page = await monter(<HomeScreen />);
+  const [b] = page.root.findAll((x) => x.props.accessibilityLabel === mot && typeof x.props.onPress === 'function');
+  if (!b) throw new Error(`pas de bouton « ${mot} » à l'accueil`);
+  await act(async () => {
+    b.props.onPress();
+    await jest.advanceTimersByTimeAsync(0);
+  });
+  act(() => page.unmount());
+};
+/** L'app est fermée d'un coup, puis rouverte : il ne reste que le disque. */
+const fermerPuisRouvrir = async () => {
+  await souffler();
+  const disque = [...mockDisque];
+  act(() => {
+    useFinDuScan.setState({ fin: null });
+    st().reset();
+    useScanStore.setState({ saves: [], brouillon: null, choixGarde: null, passagesNatifs: null } as never);
+    useAstuce.setState({ courante: null, file: [] });
+  });
+  await souffler();
+  mockDisque.clear();
+  for (const [k, v] of disque) mockDisque.set(k, v);
+  iphone.plan = [];
+  iphone.cote.clear();
+  await act(async () => {
+    await st().loadSaves();
+    await jest.advanceTimersByTimeAsync(1000);
+  });
+};
 /** L'iPhone, en doublure : les passages du plan, et ceux qui attendent de côté. */
 let iphone: { plan: string[]; cote: Map<number, string[]> };
 const neuf = async (surfaces: SurfaceData[]) => {
@@ -156,7 +198,7 @@ beforeEach(async () => {
   useAccountStore.setState({ pro: false, plansUtilises: 0, bonusEssais: 0 } as never);
   act(() => {
     st().reset();
-    useScanStore.setState({ saves: [], supported: true } as never);
+    useScanStore.setState({ saves: [], choixGarde: null, supported: true } as never);
   });
   await monter(<Porteur />);
 });
@@ -421,8 +463,15 @@ describe('un étage ajouté', () => {
     const plan = st().currentSaveId;
     act(() => rangerLeTravail());
     const entree = st().saves.find((x) => x.id === plan)!;
-    const long = (l: typeof entree.walls) => Math.round(Math.max(...l.filter((w) => niveauDe(w) === 1).map((w) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z))));
-    expect([long(entree.walls), long(entree.retouche!.plan.walls)]).toEqual([5, 7]);
+    // Gardé comme une retouche du plan, il s'ouvrait à la place de l'ancien, puis l'écrasait.
+    expect([auNiveau(entree.walls, 1), entree.retouche]).toEqual([5, undefined]);
+    act(() => ouvrirUnPlan(plan!));
+    await regarder();
+    expect([auNiveau(st().walls, 1), auNiveau(st().saves[0].walls, 1)]).toEqual([5, 5]);
+    act(() => { rangerLeTravail(); st().setScreen('home'); });
+    await surLAccueil('Reprendre le plan en cours');
+    expect([auNiveau(st().walls, 1), auNiveau(st().saves[0].walls, 1)]).toEqual([7, 5]);
+    expect(await deuxBoutons()).toEqual(['Continuer avec ce plan', 'Refaire cet étage']);
   });
 
   it('en mode électricité, l’étage gardé reste « à enregistrer » : rien n’entre seul dans le plan remis', async () => {
@@ -472,7 +521,7 @@ describe('une pièce ajoutée à un plan déjà enregistré', () => {
     expect([message(), ...useAstuce.getState().file.map((x) => x.texte)]).toContainEqual(['Pièce d’avant remplacée.', 'Annuler']);
     expect(st().currentSaveId).toBe(plan);
     expect(st().scanName).toBe('Chantier témoin');
-    expect(st().saves).toHaveLength(1);
+    expect(horsCorbeille(st().saves)).toHaveLength(1);
   });
 
   it('refaite en moins bien : la pièce d’avant revient, et la suivante se raccordera encore', async () => {
@@ -515,7 +564,7 @@ describe('la flèche « Annuler » rend chaque relevé, du dernier au premier', 
   const cas: [string, string, () => Promise<void>, (l: number) => SurfaceData[], string][] = [
     ['un étage', 'Refaire cet étage', () => demarrerEtage(1), (l) => complet(l), 'ajout de l’étage'],
     ['un sous-sol', 'Refaire ce sous-sol', () => demarrerEtage(-1), (l) => complet(l), 'ajout du sous-sol'],
-    ['une pièce réunie au plan', 'Refaire cette pièce', () => demarrerComplement(), (l) => [...complet(), ...boite(4, 0, l, 3)], 'relevé complété'],
+    ['une pièce réunie au plan', 'Refaire cette pièce', () => demarrerComplement(), (l) => [...complet(), ...boite(4, 0, l, 3)], 'ajout de la pièce'],
   ];
 
   it.each(cas)('%s refait deux fois : trois appuis, puis « Rétablir » refait le chemin', async (_, bouton, partir, releve, dernier) => {
@@ -666,6 +715,209 @@ describe('la flèche « Annuler » rend chaque relevé, du dernier au premier', 
     act(() => st().reset());
     act(() => st().openSave(id));
     expect([JSON.stringify(st().walls), st().canUndo, st().dirty]).toEqual([murs, false, false]);
+  });
+});
+
+describe('l’app se ferme sur la page de fin, sans « Continuer »', () => {
+  const murs = (l: { id: string }[]) => l.map((w) => w.id).sort().join();
+  const partis: [string, string, () => Promise<void>, (l: number) => SurfaceData[]][] = [
+    ['un étage', 'Refaire cet étage', () => demarrerEtage(1), (l) => complet(l)],
+    ['un sous-sol', 'Refaire ce sous-sol', () => demarrerEtage(-1), (l) => complet(l)],
+    ['une pièce réunie au plan', 'Refaire cette pièce', () => demarrerComplement(), (l) => [...complet(), ...boite(4, 0, l, 3)]],
+  ];
+
+  it.each(partis)('%s refait : « Mes plans » ouvre l’ancien, « Reprendre » rend la page, et rien ne s’écrase', async (_, bouton, partir, releve) => {
+    await neuf(complet());
+    await act(async () => { await partir(); });
+    await finir(releve(5), 2);
+    await regarder();
+    const [ancien, id] = [murs(st().walls), st().currentSaveId!];
+    await toucher(bouton);
+    await finir(releve(7), 2);
+    const nouveau = murs(st().walls);
+    await fermerPuisRouvrir();
+    act(() => ouvrirUnPlan(id));
+    expect(useAlerte.getState().courante).toBeNull();
+    await regarder();
+    expect([murs(st().walls), murs(st().saves[0].walls)]).toEqual([ancien, ancien]);
+    act(() => { rangerLeTravail(); st().setScreen('home'); });
+    // Une deuxième fermeture n'y change rien.
+    await fermerPuisRouvrir();
+    await surLAccueil('Reprendre le plan en cours');
+    await regarder();
+    expect([murs(st().walls), murs(st().saves[0].walls), st().saves.length]).toEqual([nouveau, ancien, 1]);
+    expect(await deuxBoutons()).toEqual(['Continuer avec ce plan', bouton]);
+    const vue = st().niveauCourant;
+    await toucher('Continuer avec ce plan');
+    await souffler();
+    expect(murs(st().saves.find((x) => x.id === id)!.walls)).toBe(nouveau);
+    act(() => st().undo());
+    expect([murs(st().walls), st().canUndo]).toEqual([ancien, true]);
+    // On regarde ce qui change : l'étage, pas le rez-de-chaussée.
+    expect(st().niveauCourant).toBe(vue);
+    act(() => st().undo());
+    expect([st().walls.length, st().canUndo]).toEqual([4, false]);
+    act(() => { st().redo(); st().redo(); });
+    await regarder();
+    await fermerPuisRouvrir();
+    expect([st().brouillon, st().choixGarde]).toEqual([null, null]);
+  });
+
+  it('refait deux fois : le plan enregistré reste le premier, et la flèche rend encore les deux', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await regarder();
+    await toucher('Refaire cet étage');
+    await finir(complet(6));
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    await souffler();
+    expect(auNiveau(st().saves[0].walls, 1)).toBe(5);
+    await fermerPuisRouvrir();
+    await surLAccueil('Reprendre le plan en cours');
+    await toucher('Continuer avec ce plan');
+    const lus = [auNiveau(st().walls, 1)];
+    for (let k = 0; k < 3; k++) {
+      act(() => st().undo());
+      lus.push(auNiveau(st().walls, 1));
+    }
+    expect(lus).toEqual([7, 6, 5, 0]);
+  });
+
+  it('moins bon : la page rouverte propose toujours de garder l’ancien', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await regarder();
+    const ancien = murs(st().walls);
+    await toucher('Refaire cet étage');
+    await finir(rate(5));
+    await fermerPuisRouvrir();
+    await surLAccueil('Reprendre le plan en cours');
+    await toucher('Garder le plan d’avant');
+    await regarder();
+    expect([murs(st().walls), murs(st().saves[0].walls), st().saves.length, st().dirty]).toEqual([ancien, ancien, 1, false]);
+    await fermerPuisRouvrir();
+    expect([st().brouillon, st().choixGarde]).toEqual([null, null]);
+  });
+
+  it('la page rouverte sait encore refaire l’étage, une seule fois', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await regarder();
+    await toucher('Refaire cet étage');
+    await finir(complet(6));
+    await fermerPuisRouvrir();
+    await surLAccueil('Reprendre le plan en cours');
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    expect([st().walls.length, auNiveau(st().walls, 1), auNiveau(st().saves[0].walls, 1)]).toEqual([8, 7, 5]);
+  });
+
+  it('en mode électricité, l’étage « à enregistrer » reste l’ancien', async () => {
+    act(() => useUsage.setState({ modeElec: true }));
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    const id = st().currentSaveId!;
+    await fermerPuisRouvrir();
+    act(() => ouvrirUnPlan(id));
+    expect(auNiveau(st().walls, 1)).toBe(5);
+    act(() => { rangerLeTravail(); st().setScreen('home'); });
+    await surLAccueil('Reprendre le plan en cours');
+    await toucher('Continuer avec ce plan');
+    // Pas encore remis : le filet le tient jusqu'à ce qu'il l'enregistre.
+    await fermerPuisRouvrir();
+    expect(auNiveau(st().brouillon!.walls, 1)).toBe(7);
+    expect(horsCorbeille(st().saves)).toHaveLength(1);
+  });
+
+  it('« Jeter le plan en cours ? » dit que le plan enregistré reste, et c’est vrai', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await regarder();
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    await fermerPuisRouvrir();
+    await surLAccueil('Jeter le plan en cours');
+    const a = useAlerte.getState().courante!;
+    expect(a.message).toBe('Le nouveau scan sera perdu. Votre plan enregistré, lui, reste.');
+    act(() => a.actions!.find((b) => b.label === 'Jeter')!.onPress!());
+    await fermerPuisRouvrir();
+    expect([st().brouillon, st().choixGarde, auNiveau(st().saves[0].walls, 1)]).toEqual([null, null, 5]);
+    // Des retouches d'un plan enregistré : lui aussi reste.
+    useAlerte.setState({ courante: null, file: [] });
+    act(() => useScanStore.setState({ brouillon: { ...st().saves[0], at: Date.now(), saveId: st().saves[0].id } as never }));
+    await surLAccueil('Jeter le plan en cours');
+    expect(useAlerte.getState().courante!.message).toBe('Les dernières modifications seront perdues. Votre plan enregistré, lui, reste.');
+  });
+
+  it('un autre étage refait ensuite : le relevé qui attendait va à la corbeille', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await regarder();
+    const id = st().currentSaveId!;
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    await fermerPuisRouvrir();
+    act(() => ouvrirUnPlan(id));
+    await act(async () => { await demarrerEtage(2); });
+    await finir(complet(3));
+    await toucher('Refaire cet étage');
+    await finir(complet(6));
+    expect(st().saves.filter((x) => x.corbeille).map((x) => auNiveau(x.walls, 1))).toEqual([7]);
+    expect(auNiveau(st().choixGarde!.walls, 2)).toBe(6);
+  });
+});
+
+describe('après « Continuer », l’ancien relevé attend aussi à la corbeille', () => {
+  it('l’app fermée puis rouverte, il s’y retrouve ; « Annuler » l’en retire, « Rétablir » l’y remet', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    await finir(complet(5));
+    await regarder();
+    await toucher('Refaire cet étage');
+    await finir(complet(7));
+    await toucher('Continuer avec ce plan');
+    const jetes = () => st().saves.filter((x) => x.corbeille).map((x) => auNiveau(x.walls, 1));
+    expect(jetes()).toEqual([5]);
+    act(() => st().undo());
+    expect(jetes()).toEqual([]);
+    act(() => st().redo());
+    await regarder();
+    await fermerPuisRouvrir();
+    expect([jetes(), horsCorbeille(st().saves).map((x) => auNiveau(x.walls, 1))]).toEqual([[5], [7]]);
+    expect(useAccountStore.getState().plansUtilises).toBe(1);
+    act(() => st().restaurerDeLaCorbeille(st().saves.find((x) => x.corbeille)!.id));
+    expect(horsCorbeille(st().saves)).toHaveLength(2);
+  });
+
+  it.each(['le message', 'la flèche'])('une pièce posée à côté, refaite puis annulée par %s : « Annulé : pièce refaite »', async (par) => {
+    await neuf(complet());
+    // L'iPhone n'a plus les passages du plan : la pièce se pose à côté.
+    act(() => useScanStore.setState({ passagesNatifs: null }));
+    await act(async () => { await demarrerComplement(); });
+    await finir(complet(3));
+    await toucher('Refaire cette pièce');
+    await finir(complet(5));
+    await toucher('Continuer avec ce plan');
+    expect(message()).toEqual(['Pièce d’avant remplacée.', 'Annuler']);
+    if (par === 'le message') annuler();
+    else {
+      const page = await monter(<ResultScreen />);
+      const appuyer = (mot: string) =>
+        act(async () => { page.root.findAll((x) => x.props.accessibilityLabel === mot && typeof x.props.onPress === 'function')[0].props.onPress(); });
+      await appuyer('Édition');
+      await appuyer('Annuler');
+      act(() => page.unmount());
+    }
+    expect([message(), useAstuce.getState().file]).toEqual([['Annulé : pièce refaite'], []]);
   });
 });
 

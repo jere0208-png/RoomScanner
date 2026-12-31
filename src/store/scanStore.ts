@@ -590,7 +590,31 @@ export interface BrouillonScan {
     /** Le plan dessous était enregistré : le reprendre ne le salit pas. */
     planIntact?: boolean;
   };
+  /** Un étage ou une pièce refait, et « Continuer » pas encore touché : voir `choixGarde`. */
+  choix?: ChoixEnAttente;
 }
+
+/**
+ * DE QUOI ROUVRIR LA PAGE DE FIN DE SCAN — contrôle « compréhension »
+ * (31/12/2026) : l'app fermée sur la page d'un étage refait, le nouveau relevé
+ * s'ouvrait à la place de l'ancien, puis s'enregistrait par-dessus.
+ */
+export interface ChoixEnAttente {
+  /** Ce que disait la page, et ce qu'elle disait du relevé d'avant (voir `FinDuScan`). */
+  fin: unknown;
+  finDAvant: unknown;
+  /** Le point d'avant l'ajout, puis chaque relevé refait : ce que rend la flèche « Annuler ». */
+  points: Snapshot[];
+  /** Le relevé que porte la bibliothèque, dans `points` ; et celui où l'on revient. */
+  enregistre: number;
+  avant: number;
+}
+/** La page de fin vit dans un autre magasin (voir `finDuScan`), qui se branche ici. */
+export const pageDeFin: {
+  /** Ce qui attend un choix, ou rien. */
+  lire: () => { fin: unknown; finDAvant: unknown; jeton: number } | null;
+  rouvrir: (c: { fin: unknown; finDAvant: unknown; jeton: number; photo: PhotoDuPlan }) => void;
+} = { lire: () => null, rouvrir: () => {} };
 
 /** Le tracé que porte un brouillon, s'il a de quoi faire au moins un mur. */
 function traceDuBrouillon(b: BrouillonScan): BrouillonScan['trace'] | null {
@@ -2116,6 +2140,8 @@ const scanKey = (id: string) => `roomscanner.scan.v2.${id}`;
  * relevé est enregistré pour de bon.
  */
 const DRAFT_KEY = 'roomscanner.brouillon.v1';
+/** Le relevé refait qui attend « Continuer » : à part, pour que le filet du plan ouvert ne l'écrase pas. */
+const CHOIX_KEY = 'roomscanner.choix.v1';
 const FOLDERS_KEY = 'roomscanner.folders.v1';
 /** La plus grande cote qu'un mur puisse recevoir. Voir `setWallLength`. */
 const MUR_MAX_M = 60;
@@ -2685,6 +2711,8 @@ const DRAFT_PERIODE = 30000;
 let draftTimer: ReturnType<typeof setInterval> | null = null;
 /** Ce qui est déjà écrit : on ne réécrit pas un relevé qui n'a pas bougé. */
 let draftEcrit = '';
+/** La même chose pour `CHOIX_KEY`. */
+let choixEcrit = '';
 
 function arreterBrouillon() {
   if (draftTimer) clearInterval(draftTimer);
@@ -3164,6 +3192,8 @@ interface Snapshot {
    * passages que l'iPhone garde sous ce numéro (voir `native/passagesDeCote`).
    */
   jeton?: number;
+  /** Sa copie à la corbeille, tant qu'il est remplacé : le rendre l'en retire. */
+  copie?: SavedScan;
 }
 const HISTORY_MAX = 40;
 const history: Snapshot[] = [];
@@ -4301,6 +4331,19 @@ export interface ScanState {
    * ce qu'il y avait sous lui, et seulement après retire l'ajout.
    */
   empilerLeReleve: (p: PhotoDuPlan, jeton: number, cle: string) => void;
+  /**
+   * UN RELEVÉ REFAIT ATTEND QU'ON CHOISISSE — l'entrée de la bibliothèque porte
+   * toujours l'ancien, et « Mes plans » l'ouvre. L'accueil propose de reprendre
+   * celui-ci : la page de fin revient, avec ses deux choix.
+   */
+  choixGarde: BrouillonScan | null;
+  reprendreLeChoix: () => void;
+  /** Choisi, ou jeté exprès. */
+  oublierLeChoix: () => void;
+  /** Un autre plan se refait : celui qui attendait encore va à la corbeille. */
+  choixALaCorbeille: () => void;
+  /** « Continuer » va écrire par-dessus l'ancien relevé : il attend trente jours à la corbeille. */
+  ancienALaCorbeille: () => void;
   /** Écrit dans le plan les modifications qui l'attendaient. */
   enregistrerRetouche: (id: string) => void;
   /** Laisse le plan tel qu'il a été enregistré. */
@@ -4934,6 +4977,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const salePourDeBon = (st: ScanState) =>
     history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
 
+  /** La copie d'un relevé remplacé entre à la corbeille, ou en sort. Restaurée, elle est un plan : on n'y touche plus. */
+  const rangerLaCopie = (copie: SavedScan, dedans: boolean) => {
+    const { saves } = get();
+    const la = saves.find((x) => x.id === copie.id);
+    if (dedans ? la : !la?.corbeille) return;
+    const suite = dedans ? [...saves, copie] : saves.filter((x) => x !== la);
+    set({ saves: suite });
+    persistSoon(suite);
+  };
+  const photosDuChoix = (b: BrouillonScan | null): ScanPhoto[] =>
+    b ? [b.photos, ...(b.choix?.points ?? []).map((p) => p.photos)].flatMap((p) => (Array.isArray(p) ? p : [])) : [];
+  /** Sous le nouveau, les relevés refaits d'affilée : où commence le premier. */
+  const premierReleve = (): number => {
+    let i = history.length;
+    while (i > 0 && history[i - 1].jeton !== undefined) i--;
+    return i;
+  };
+
   /** On défait pour refaire : le relevé suivant dira ce que l'iPhone tient. */
   let passagesEnPlace = false;
   /**
@@ -5234,6 +5295,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ...de(st.photos),
       ...st.saves.flatMap((x) => [...de(x.photos), ...de(x.retouche?.plan?.photos)]),
       ...de(st.brouillon?.photos),
+      ...photosDuChoix(st.choixGarde).map((p) => p?.path),
     ]);
     const partis = photosEnSursis.filter((p) => !gardees.has(p));
     photosEnSursis = [];
@@ -5857,7 +5919,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (aCote) {
       // Deux lignes de pastille, pas plus : la phrase d'avant commençait par la
       // cause et se coupait à « Glissez-la… », la seule chose à faire.
-      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms' });
+      // « Annulé : pièce refaite » la remplace : la pièce n'est plus là.
+      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms', famille: 'historique' });
     } else {
       noterLeRendu(r);
     }
@@ -6234,6 +6297,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     supported: null,
     scanning: false,
     brouillon: null,
+    choixGarde: null,
     paused: false,
     processing: false,
     error: null,
@@ -10251,7 +10315,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // qu'on annule, il emportait le précédent au « Annuler » suivant.
       lastKey = '';
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
-      const { cle, renomme, jeton, ...prev } = instantane;
+      const { cle, renomme, jeton, copie, ...prev } = instantane;
       const st = get();
       const echange = echangerLesPassages(jeton);
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
@@ -10271,7 +10335,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         renomme,
         cle,
         jeton: echange.jeton,
+        copie,
       });
+      if (copie) rangerLaCopie(copie, false);
       const rendu = { ...prev, ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
       set({
         ...rendu,
@@ -10291,7 +10357,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!instantane) return;
       // Voir `undo`.
       lastKey = '';
-      const { cle, renomme, jeton, ...suite } = instantane;
+      const { cle, renomme, jeton, copie, ...suite } = instantane;
       const st = get();
       const echange = echangerLesPassages(jeton);
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
@@ -10312,7 +10378,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         renomme,
         cle,
         jeton: echange.jeton,
+        copie,
       });
+      if (copie) rangerLaCopie(copie, true);
       const rendu = { ...suite, ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
       set({
         ...rendu,
@@ -14430,13 +14498,150 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       deposerPlusTard(scanId);
     },
 
+    ancienALaCorbeille: () => {
+      const st = get();
+      const i = premierReleve();
+      const entree = st.saves.find((x) => x.id === st.currentSaveId);
+      if (!entree || i === history.length || history[i].copie) return;
+      const now = Date.now();
+      const copie: SavedScan = {
+        ...entree,
+        ...(entree.retouche ? entree.retouche.plan : null),
+        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        retouche: undefined,
+        supprimeLe: undefined,
+        // Le numéro du devis envoyé reste au plan (voir `duplicateSave`).
+        devis: sansNumero(entree.retouche ? entree.retouche.plan.devis : entree.devis),
+        corbeille: now,
+      };
+      history[i] = { ...history[i], copie };
+      rangerLaCopie(copie, true);
+    },
+
+    oublierLeChoix: () => {
+      choixEcrit = '';
+      if (get().choixGarde) set({ choixGarde: null });
+      // Une fois le plan choisi sur le disque, et pas avant (voir `ecrireBrouillon`).
+      apresEcriture().then((ok) => {
+        if (ok && choixEcrit === '') AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+      });
+    },
+
+    choixALaCorbeille: () => {
+      const b = get().choixGarde;
+      if (!b) return;
+      const now = Date.now();
+      const copie: SavedScan & Partial<BrouillonScan> = {
+        ...b,
+        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        createdAt: b.at,
+        updatedAt: b.at,
+        devis: sansNumero(b.devis),
+        corbeille: now,
+      };
+      delete copie.choix;
+      delete copie.saveId;
+      delete copie.at;
+      rangerLaCopie(copie, true);
+      get().oublierLeChoix();
+    },
+
+    reprendreLeChoix: () => {
+      const b = get().choixGarde;
+      if (!b) return;
+      const { choix, ...plan } = b;
+      const entree = get().saves.find((x) => x.id === b.saveId && !x.corbeille);
+      set({ brouillon: plan });
+      get().reprendreBrouillon();
+      // Son plan est parti : il n'y a plus à choisir, il devient un plan à lui seul.
+      if (!entree || !choix || !choix.points[choix.enregistre] || !choix.points[choix.avant]) {
+        get().ecrireBrouillon();
+        get().oublierLeChoix();
+        return;
+      }
+      /*
+        L'ANCIEN EST CELUI DE LA BIBLIOTHÈQUE, tel qu'il est aujourd'hui : on a pu
+        l'ouvrir et le retoucher entre-temps. Les numéros négatifs ne sont à
+        personne : l'iPhone n'a plus ces passages, la pièce suivante viendra à côté.
+      */
+      const ancien = relireLePlan({ ...entree, ...(entree.retouche ? entree.retouche.plan : null) });
+      const points = choix.points.map((p, i): Snapshot => {
+        const jeton = p.jeton === undefined ? undefined : -1 - i;
+        if (i !== choix.enregistre) return { ...p, jeton };
+        const apres = p.renomme?.apres ?? b.name;
+        return {
+          walls: ancien.walls,
+          openings: ancien.openings,
+          objects: ancien.objects,
+          rooms: ancien.rooms,
+          fixtures: ancien.fixtures ?? [],
+          photos: ancien.photos ?? [],
+          ceiling: ancien.ceiling ?? [],
+          notes: ancien.notes ?? [],
+          mesures: ancien.mesures ?? [],
+          existant: ancien.existant ?? null,
+          north: ancien.north ?? null,
+          renomme: ancien.name === apres ? undefined : { avant: ancien.name, apres },
+          cle: p.cle,
+          jeton,
+        };
+      });
+      /*
+        RELUS DU DISQUE, LES MÊMES MURS SONT DES COPIES : « Annuler » y voyait un
+        rez-de-chaussée changé, et quittait l'étage (voir `niveauApresRetour`).
+      */
+      const vus = new Map<string, unknown>();
+      const partager = <T,>(liste: T[]): T[] =>
+        liste.map((x) => {
+          const cle = JSON.stringify(x);
+          if (!vus.has(cle)) vus.set(cle, x);
+          return vus.get(cle) as T;
+        });
+      for (const p of points) Object.assign(p, { walls: partager(p.walls), rooms: partager(p.rooms) });
+      set({ walls: partager(get().walls), rooms: partager(get().rooms) });
+      history.splice(0, history.length, ...points);
+      savedDepth = entree.retouche ? -1 : choix.enregistre;
+      signatureEnregistree = signatureHorsHistoire({
+        ...get(),
+        scanName: ancien.name,
+        north: ancien.north ?? null,
+        existant: ancien.existant ?? null,
+      });
+      const { niveau } = choix.fin as { niveau: number };
+      set({ canUndo: true, passagesNatifs: null, niveauCourant: niveau });
+      const { jeton, renomme } = points[choix.avant];
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north } =
+        points[choix.avant];
+      const photo = get().photoDuPlan();
+      pageDeFin.rouvrir({
+        fin: choix.fin,
+        finDAvant: choix.finDAvant,
+        jeton: jeton!,
+        photo: {
+          ...photo,
+          history: points.slice(0, choix.avant),
+          etat: {
+            ...photo.etat,
+            walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, north,
+            existant: existant ?? null,
+            passagesNatifs: null,
+            scanName: renomme?.avant ?? b.name,
+            ...(choix.avant === choix.enregistre
+              ? { modelPath: ancien.modelPath, devis: ancien.devis ?? null, dirty: !!entree.retouche }
+              : {}),
+          },
+        },
+      });
+    },
+
     ecrireBrouillon: () => {
       const st = get();
+      const enChoix = pageDeFin.lire();
       // Un seul coin ne fait pas un mur : rien à reprendre.
       const trace = st.traceEnCours && st.traceEnCours.coins.length > 1 ? st.traceEnCours : null;
       const planIntact = !!st.currentSaveId && !st.dirty;
       // Rien à sauver : pas de murs, ou un relevé déjà enregistré tel quel.
-      if (!trace && (st.walls.length === 0 || planIntact)) {
+      if (!enChoix && !trace && (st.walls.length === 0 || planIntact)) {
         if (draftEcrit !== '') {
           draftEcrit = '';
           /*
@@ -14474,6 +14679,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         cleDuReleve: st.cleDuReleve ?? undefined,
         ...(trace ? { trace: { ...trace, niveau: st.niveauCourant, ...(planIntact ? { planIntact } : {}) } } : {}),
       };
+      /*
+        PAS ENCORE CHOISI ENTRE DEUX RELEVÉS : le nouveau s'écrit à sa place à
+        lui, avec ce que rend la flèche. Le plan enregistré n'en sait rien.
+      */
+      if (enChoix) {
+        const premier = premierReleve();
+        const debut = Math.max(0, premier - 1);
+        const points = history.slice(debut).map((p) => ({ ...p, copie: undefined }));
+        const avant = points.findIndex((p) => p.jeton === enChoix.jeton);
+        brouillon.choix = { fin: enChoix.fin, finDAvant: enChoix.finDAvant, points, enregistre: premier - debut, avant };
+        const vu = JSON.stringify({ ...brouillon, at: 0 });
+        if (vu === choixEcrit) return;
+        choixEcrit = vu;
+        set({ choixGarde: brouillon });
+        AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).catch(() => {
+          choixEcrit = '';
+        });
+        // Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
+        // repris, il s'enregistrerait par-dessus l'ancien.
+        draftEcrit = '';
+        AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+        return;
+      }
       // L'horodatage change à chaque tick : on compare SANS lui, sinon on
       // réécrirait un relevé identique toutes les trente secondes.
       const empreinte = JSON.stringify({ ...brouillon, at: 0 });
@@ -14720,6 +14948,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // il referait trébucher CHAQUE démarrage.
           AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
         }
+        try {
+          const brut = await AsyncStorage.getItem(CHOIX_KEY);
+          const b = brut ? (JSON.parse(brut) as BrouillonScan) : null;
+          // Écrit par une version plus récente, il attend sur le disque qu'elle revienne.
+          if (b && Array.isArray(b.walls) && b.walls.length > 0 && Array.isArray(b.choix?.points) && contenuCompris(b)) {
+            set({ choixGarde: b });
+          }
+        } catch {
+          AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+        }
         /*
           LE GRAND BALAYAGE DES MODÈLES, une fois par ouverture.
 
@@ -14742,6 +14980,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             [
               ...apres.saves.map((s) => s.modelPath),
               apres.brouillon?.modelPath ?? null,
+              apres.choixGarde?.modelPath ?? null,
               apres.modelPath,
             ].filter((m): m is string => !!m),
           ).then((octets) => {
@@ -14957,6 +15196,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...saves.flatMap((s) => cheminsDe(s.retouche?.plan as SavedScan | undefined)),
         ...(st.currentSaveId !== id ? cheminsDe({ photos: st.photos } as SavedScan) : []),
         ...cheminsDe(st.brouillon as unknown as SavedScan | undefined),
+        ...cheminsDe({ photos: photosDuChoix(st.choixGarde) } as SavedScan),
       ]);
       const aEffacer = cheminsDe(parti).filter((p) => !gardees.has(p));
       // Ni ce qu'un plan gardé réclame peut-être (voir `gardes`).
@@ -14978,7 +15218,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (parti?.modelPath && gardes.size === 0) {
         const modeles = saves
           .map((s) => s.modelPath)
-          .concat(st.modelPath)
+          .concat(st.modelPath, st.choixGarde?.modelPath ?? null)
           .filter((m): m is string => !!m);
         cleanModelFiles(modeles);
       }
