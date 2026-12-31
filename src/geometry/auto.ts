@@ -443,7 +443,7 @@ function priseDuFrigo(
     permis: (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) => boolean;
     /** Ce que « Normes auto » vient de poser : seule une plaque à lui s'agrandit. */
     neuves: Fixture[];
-    posees: Fixture[];
+    posees: Pick<Fixture, 'wallId' | 'along' | 'height'>[];
     interieur: Pt;
   },
 ): (Pick<Fixture, 'wallId' | 'along' | 'height' | 'side'> & { mot: string }) | null {
@@ -1355,10 +1355,10 @@ export const motDeLUsage = (f: Fixture): string | undefined => USAGES.find((u) =
  */
 export function direLaSuite(
   suite: { fixtures: Fixture[]; ceiling: CeilingFixture[] },
-  rooms: { id: string; name: string; wallIds: string[] }[],
+  rooms: { id: string; name: string; wallIds?: string[] }[],
 ): string[] {
   const liste = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : l[0] ?? '');
-  const ou = (f: Fixture) => rooms.find((r) => r.wallIds.includes(f.wallId))?.name;
+  const ou = (f: Fixture) => rooms.find((r) => r.wallIds?.includes(f.wallId))?.name;
   const lignes: string[] = [];
   const nom = (f: Fixture) => motDeLUsage(f)?.toLowerCase();
   const gros = suite.fixtures.filter((f) => (f.kind === 'prise20' || f.kind === 'prise32') && nom(f));
