@@ -69,13 +69,9 @@ name: Plan d'exemple
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-15c-vue-3d-couchee
-- tapOn:
-    text: "2D"
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 5000
 
-# La feuille « Décorer » (en dernier : rien ne dépend de sa fermeture).
+# La feuille « Décorer » (en dernier : rien ne dépend de sa fermeture). Depuis la
+# 3D : le 2D revient en édition, où ce bouton n'est pas.
 - tapOn:
     text: "Décorer"
     optional: true

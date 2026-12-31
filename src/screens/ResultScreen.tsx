@@ -973,6 +973,7 @@ export function ResultScreen() {
     setExistantOuvert(true);
   }, []);
   const existant = useScanStore((s) => s.existant);
+  const reperes = useScanStore((s) => s.reperes);
   const [checking, setChecking] = useState(false);
   // Choix du format d'export : plan PDF, modèle 3D, ou image de la vue.
   const [exporting, setExporting] = useState(false);
@@ -1936,6 +1937,8 @@ export function ResultScreen() {
     celle-là reste jusqu'à « Terminer ».
   */
   const ouvertAuToucher = useRef<string | null>(null);
+  /** Où en était l'historique à cet appui : ce qui vient après est ce qu'on a retouché dans la fiche. */
+  const avantLeToucher = useRef<readonly object[]>([]);
   const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
     ouvertAuToucher.current = null;
     poserEditMode(v);
@@ -2700,10 +2703,10 @@ export function ResultScreen() {
                 walls: st.walls,
                 openings: st.openings,
                 rooms: st.rooms,
-                fixtures: st.fixtures,
+                fixtures: modeElec ? st.fixtures : [],
                 photos: [],
                 objects: st.objects,
-                ceiling: st.ceiling,
+                ceiling: modeElec ? st.ceiling : [],
               },
               n,
             );
@@ -2716,7 +2719,8 @@ export function ResultScreen() {
         return;
       }
       const obj = buildObj(
-        { walls, openings, objects, rooms, fixtures, ceiling },
+        // Comme à l'écran : la maquette ne porte l'électricité que dans son mode.
+        { walls, openings, objects, rooms, fixtures: modeElec ? fixtures : [], ceiling: modeElec ? ceiling : [] },
         scanName,
       );
       await RoomScan.shareText(obj, objFilename(scanName));
@@ -2732,7 +2736,7 @@ export function ResultScreen() {
    */
   const listeDeLaMaison = () => {
     const t = useScanStore.getState();
-    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings, t.objects);
+    const { liste, pull, chutes } = listeDuLogement(t.walls, t.rooms, t.fixtures, t.ceiling, t.openings, t.objects, t.reperes);
     const niveauDeLaPiece = new Map(t.rooms.map((r) => [r.id, niveauDe(r)]));
     const rang = (id?: string) => niveauDeLaPiece.get(id ?? '') ?? 0;
     return {
@@ -2759,7 +2763,7 @@ export function ResultScreen() {
       placement,
       cheminements?.parCircuit,
       ceiling,
-      { worktops: wallWorktops, logement },
+      { worktops: wallWorktops, logement, reperes },
     );
     // Les constats de pose rejoignent la conformité du document.
     liste.issues.push(...constatsDePose(walls, openings, roomInputs, fixtures));
@@ -2792,6 +2796,8 @@ export function ResultScreen() {
        `exportOuvert`. */
     if (!exportOuvert('la liste du matériel')) return;
     try {
+      // Ce qui part ne se renumérote plus (voir `reperes`).
+      useScanStore.getState().ecrireLesReperes();
       const { liste: list, pull, buy, chutes } = niveaux.length > 1 ? listeDeLaMaison() : listeDuNiveau();
       // Et la chute de tension de chaque circuit trop long.
       list.issues.push(...constatsDeChute(chutes));
@@ -2824,6 +2830,7 @@ export function ResultScreen() {
        `exportOuvert`. */
     if (!exportOuvert('le tableur')) return;
     try {
+      useScanStore.getState().ecrireLesReperes();
       // Le CSV chiffre AUSSI les constats : mêmes yeux que le PDF.
       const { liste: list, buy, chutes } = listeDuNiveau();
       /*
@@ -2902,8 +2909,9 @@ export function ResultScreen() {
     if (!exportOuvert('le DXF')) return;
     try {
       await RoomScan.shareText(
-        // Le plafond (rubans LED compris) en mode Électricité, là où il existe.
-        buildDxf({ walls, openings, rooms, fixtures, objects, ceiling: modeElec ? ceiling : [] }),
+        // L'appareillage et le plafond (rubans LED compris) en mode Électricité,
+        // là où ils existent : l'écran et le PDF les taisent ailleurs.
+        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects, ceiling: modeElec ? ceiling : [] }),
         // Le niveau s'écrit comme au PDF et au tableur (voir `nomDeFichier`).
         dxfFilename(scanName, niveaux.length > 1 ? nomDuNiveau(niveauCourant) : undefined),
       );
@@ -2963,6 +2971,9 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
+    // Meubler, c'est modifier le plan : l'Édition ne tient plus au meuble touché, et la
+    // séance continue. La rangée d'outils le dit au doigt ; VoiceOver ne la touche pas.
+    ouvertAuToucher.current = null;
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
     dernierMeuble.current = id;
     if (famille) {
@@ -3603,8 +3614,8 @@ export function ResultScreen() {
     [fige.rooms, fige.parts, fige.objects],
   );
   const cheminements = useMemo(
-    () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings),
-    [fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings],
+    () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings, reperes),
+    [fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings, reperes],
   );
 
   /**
@@ -3661,7 +3672,7 @@ export function ResultScreen() {
     */
     if (niveaux.length > 1) {
       const tout = useScanStore.getState();
-      return circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling, tout.objects);
+      return circuitsDuLogement(tout.walls, tout.rooms, tout.fixtures, tout.ceiling, tout.objects, reperes);
     }
     const pieceDe = (f: Fixture) =>
       piecesDesCircuits.find((r) => r.id === fige.placement.get(f.id));
@@ -3674,11 +3685,14 @@ export function ResultScreen() {
       (id) => piecesDesCircuits.find((r) => r.id === id)?.name,
       nombreDePrincipales(fige.roomInputs),
       surfaceDesPieces(fige.roomInputs),
+      reperes,
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fige.fixtures, piecesDesCircuits, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length]);
+  }, [fige.fixtures, piecesDesCircuits, fige.placement, fige.ceiling, fige.roomInputs, niveaux.length, reperes]);
   const marks = useMemo(() => pointMarks(circuitsDuPlan), [circuitsDuPlan]);
+  // Un numéro montré se garde : la prise ajoutée ensuite prend le suivant (voir `reperes`).
+  useEffect(() => useScanStore.getState().retenirLesReperes(), [circuitsDuPlan]);
   /*
     D'UNE FENÊTRE À L'AUTRE — iOS refuse d'en présenter une pendant qu'une
     autre se retire : on laisse la première partir.
@@ -4007,8 +4021,32 @@ export function ResultScreen() {
     // Une cote choisie avant garderait la place de la fiche une fois celle-ci fermée.
     setSelMesure(null);
     ouvertAuToucher.current = id;
+    avantLeToucher.current = useScanStore.getState().pointsDeReprise();
     poserEditMode(true);
   };
+  /**
+   * La fiche ouverte au toucher se ferme : on relit. Le bouton « Annuler » part
+   * avec l'Édition ; après une retouche, le message le porte, sans quoi il
+   * faudrait la rouvrir. Il rend le plan d'avant l'appui, d'un seul geste.
+   */
+  const rendreLaLecture = useCallback(() => {
+    rangerLEdition();
+    setEditMode(false);
+    const avant = avantLeToucher.current;
+    if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
+    astuce('Plan modifié.', {
+      icone: 'undo',
+      // Avec les retours en arrière : le dernier remplace le précédent.
+      famille: 'historique',
+      action: {
+        label: 'Annuler',
+        faire: () => {
+          while (useScanStore.getState().retouchesDepuis(avant) > 0) useScanStore.getState().undo();
+        },
+      },
+    });
+    annoncer('Plan modifié. Annuler disponible.');
+  }, [rangerLEdition, setEditMode]);
   /*
     LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
     croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
@@ -4034,11 +4072,10 @@ export function ResultScreen() {
       ouvertAuToucher.current = null;
       return;
     }
-    rangerLEdition();
-    setEditMode(false);
+    rendreLaLecture();
   }, [
     editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
-    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rangerLEdition, setEditMode,
+    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture,
   ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
@@ -5381,7 +5418,7 @@ export function ResultScreen() {
       alerte(
         'Aucune place libre',
         fix.type === 'poser' && fix.kind === 'tableau'
-          ? 'Le tableau ne va ni dans une salle d’eau ni dans les WC, et aucun ' +
+          ? 'L’app ne pose le tableau ni dans une salle d’eau ni dans les WC, et aucun ' +
               'autre mur n’est libre. Posez-le à la main dans une autre pièce.'
           : 'Les murs de la pièce sont pris — meubles, menuiseries, appareils ' +
               'déjà posés — ou trop près de la douche. Déplacez un meuble, ou ' +
@@ -6154,7 +6191,8 @@ export function ResultScreen() {
             cableRoutes={showRoutes ? cheminements?.traces : undefined}
             showFixtures={showFixtures}
             circuitMarks={showRoutes ? marks : undefined}
-            filigrane={filigrane}
+            // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
+            filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
@@ -6668,8 +6706,7 @@ export function ResultScreen() {
               // édition, la pièce n'y répond pas, et ce n'est pas elle qu'on visait.
               if (id && ouvertAuToucher.current) {
                 fermerLaCarte();
-                rangerLEdition();
-                setEditMode(false);
+                rendreLaLecture();
                 return;
               }
               seuleSelection('piece');

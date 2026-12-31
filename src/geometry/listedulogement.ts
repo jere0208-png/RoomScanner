@@ -31,6 +31,7 @@ import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
 import type { ObjectData } from 'react-native-room-scan';
 import type { RoomShape } from './floorplan';
+import type { Reperes } from './reperes';
 
 /** Une pièce, telle que le store la garde. */
 type Piece = RoomShape & { name?: string; niveau?: number };
@@ -99,6 +100,7 @@ export function listeDuLogement(
   ceiling: CeilingFixture[],
   openings: WallSeg[] = [],
   objects: ObjectData[] = [],
+  reperes?: Reperes | null,
 ) {
   const { parts, entrees, placement } = placerAuxNiveaux(walls, rooms, fixtures, objects);
   // Sans tableau posé, `planRoutes` s'abstient — et le bordereau estime
@@ -111,6 +113,7 @@ export function listeDuLogement(
     placement,
     ceiling,
     openings,
+    reperes,
   );
   const liste = materialList(
     entrees,
@@ -119,6 +122,7 @@ export function listeDuLogement(
     placement,
     chemins?.parCircuit,
     ceiling,
+    { reperes },
   );
   const pull = pullSchedule(
     liste.circuits,
@@ -142,14 +146,16 @@ export function rangeesDuTableau(plan: {
   ceiling: CeilingFixture[];
   objects: ObjectData[];
   existant?: TableauExistant | null;
+  reperes?: Reperes | null;
 }): number | undefined {
   const { min, max } = regleDuTableau(RANGEES_MAX);
   if (plan.fixtures.every((f) => f.kind !== 'tableau' || (f.height >= min && f.height <= max))) return undefined;
   const tableau = tableauDeReference(
     plan.existant,
-    circuitsDuLogement(plan.walls, plan.rooms, plan.fixtures, plan.ceiling, plan.objects),
+    circuitsDuLogement(plan.walls, plan.rooms, plan.fixtures, plan.ceiling, plan.objects, plan.reperes),
     surfaceDuLogement(plan.walls, plan.rooms) || undefined,
     organesDuTableau(plan.fixtures, plan.ceiling),
+    plan.reperes,
   );
   return tableau ? implanter(tableau).rangees : undefined;
 }
@@ -169,6 +175,7 @@ export function constatsDuLogement(tout: {
   ceiling: CeilingFixture[];
   /** Le tableau relevé, s'il y en a un : ses rangées disent où sont ses manettes. */
   existant?: TableauExistant | null;
+  reperes?: Reperes | null;
 }): ElecIssue[] {
   const { walls, openings, rooms, fixtures, objects, ceiling } = tout;
   const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: rangeesDuTableau(tout) };
