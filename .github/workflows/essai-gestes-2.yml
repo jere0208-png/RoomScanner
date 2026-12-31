@@ -17,10 +17,11 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - if: matrix.code == 'avant'
-        run: git checkout 60598c0 -- src
+        run: git checkout origin/tour8/ensemble -- src
       - if: matrix.code == 'apres'
         run: npx tsc --noEmit && npx eslint --quiet src/screens/ResultScreen.tsx src/components/FloorplanEditor.tsx src/store/scanStore.ts __tests__/portevuedeloin.test.tsx __tests__/annulerlafiche.test.tsx __tests__/meublerdepuislafiche.test.tsx
-      - run: npx jest --verbose portevuedeloin annulerlafiche meublerdepuislafiche toucherouvre meublerdepuisdecorer piecedumeuble annulation 2>&1 | grep -vE "^\s+at " | tee epreuves-${{ matrix.code }}.txt; exit ${PIPESTATUS[0]}
+      # Sur l'ancien code, les épreuves neuves DOIVENT échouer : c'est leur succès qui serait une panne.
+      - run: npx jest --verbose portevuedeloin annulerlafiche meublerdepuislafiche toucherouvre meublerdepuisdecorer piecedumeuble annulation 2>&1 | grep -vE "^\s+at " | tee epreuves-${{ matrix.code }}.txt; R=${PIPESTATUS[0]}; if [ '${{ matrix.code }}' = avant ]; then test "$R" -ne 0; else exit "$R"; fi
         if: always()
         shell: bash
       - uses: actions/upload-artifact@v4
