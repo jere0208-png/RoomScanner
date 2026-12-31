@@ -150,8 +150,8 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
             const k = (s > 0 ? demi.plus : demi.moins) * echelle + (ext === s ? 0.08 * echelle : 0) + e;
             const q = { x: A.x + (B.x - A.x) * f - lu[1] * s * k, y: A.y + (B.y - A.y) * f + lu[0] * s * k };
             const boite = { x: q.x - bw / 2, y: q.y - bh / 2, w: bw, h: bh };
-            // Six points d'air : l'app range par étapes d'un cinquième, une place tout juste née attend la suivante.
-            if (!prises.some((x) => croise(x, boite, 6))) {
+            // Huit points d’air : l’app range à l’étape d’en dessous, où tout est plus serré ; une place tout juste née attend la suivante.
+            if (!prises.some((x) => croise(x, boite, 8))) {
               place = `${s === ext ? 'dehors' : 'dedans'} à ${Math.round((100 * (f - t0)) / (t1 - t0))} %, ${e} pt`;
               break;
             }

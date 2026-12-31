@@ -3442,7 +3442,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             undefined,
             0,
           );
-          if (respire && respire.prix <= trouve.prix + COLLE_AU_MUR) pos = respire.cand;
+          // Mais jamais en se serrant contre le meuble : « Bureau » quittait son mur pour le dossier de la chaise.
+          const serre = (cand: Pt) => {
+            const l = lettres(essai, f);
+            return mordu(cand, l.w / mMots.scale, l.h / mMots.scale, 4 / mMots.scale);
+          };
+          if (respire && respire.prix <= trouve.prix + COLLE_AU_MUR && serre(respire.cand) <= serre(trouve.cand)) pos = respire.cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;
@@ -4708,8 +4713,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const ecart = WALL_T * m.scale + 10;
     // Au milieu des deux côtés d'abord, puis en glissant le long de ce qu'elle
     // mesure : les ronds du mur choisi tiennent le bas de son côté.
-    const places = [ecart, ecart + 13, ecart + 26].flatMap((k) =>
-      [0, 0.3, -0.3].flatMap((g) =>
+    const enGlissant = (glisses: number[]) => [ecart, ecart + 13, ecart + 26].flatMap((k) =>
+      glisses.flatMap((g) =>
         (seul ? [k] : [k, -k]).map((e) => ({
           x: mil.x + n.x * e + dx * (t1 - t0) * g,
           y: mil.y + n.y * e + dy * (t1 - t0) * g,
@@ -4720,9 +4725,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         })),
       ),
     );
+    // Les pas d'entre-deux ensuite : une petite cote voisine peut tenir les premiers.
+    const places = [...enGlissant([0, 0.3, -0.3]), ...enGlissant([0.15, -0.15, 0.4, -0.4])];
     const taille = encombrement(texte, 10, lectureDuTrait(A, B, m.tour).angle);
-    const trouvee = placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], [...boitesDesCotes(), ...prises]);
-    return porterLaPlace(trouvee.get('choisi') ?? places[0], m, mMots);
+    const trouver = (occupees: Boite[]) => placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], occupees).get('choisi');
+    // Plutôt sur un meuble que sur un autre chiffre.
+    return porterLaPlace(trouver([...boitesDesCotes(), ...prises]) ?? trouver(boitesDesCotes()) ?? places[0], m, mMots);
   };
 
   /*
@@ -6194,7 +6202,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               repasse en bleu, même valeur, même place. Sinon le sien se range
               à côté des autres (voir `placeDuChoisi`).
             */
-            const ri = (runsAuNu.get(w.id) ?? []).findIndex((x) => x.kind === 'mur' && x.t0 === pierRun.t0);
+            const ri = (runsAuNu.get(w.id) ?? []).findIndex((x) => x.kind === 'mur' && x.t0 < pierRun.t1 && x.t1 > pierRun.t0);
             const enMetres = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
             const pose = cotesArbitrees.poses.get(`r:${cleDuTroncon(w.id, ri)}`) ?? placeDuChoisi(w, pierRun.t0, pierRun.t1, enMetres(pierRun.length), cleDuTroncon(w.id, ri));
             if (!pose) return null;
