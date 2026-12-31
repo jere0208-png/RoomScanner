@@ -41,11 +41,19 @@ export async function enRendantLaMain<T>(calcul: ParEtapes<T>, encore: () => boo
 }
 
 /**
+ * Combien de tranches avant d'attendre une image. Entre les autres, on laisse
+ * seulement passer ce qui est arrivé (un appui) : à une tranche par image, une
+ * seconde de calcul en prenait cinq, et « 3D » arrivait avant la maquette.
+ */
+const SUITE = 5;
+
+/**
  * Le même partage, pour ce que personne n'attend encore : `occupe` vrai (un doigt
  * sur l'écran), on patiente sans rien calculer. Rend de quoi l'arrêter.
  */
 export function auRepos<T>(calcul: ParEtapes<T>, occupe: () => boolean, fini: (valeur: T) => void): () => void {
   let h: ReturnType<typeof setTimeout> | undefined;
+  let suite = 0;
   const tranche = () => {
     if (occupe()) {
       h = setTimeout(tranche, 120);
@@ -55,7 +63,7 @@ export function auRepos<T>(calcul: ParEtapes<T>, occupe: () => boolean, fini: (v
     let e = calcul.next();
     while (!e.done && Date.now() - debut < TRANCHE) e = calcul.next();
     if (e.done) fini(e.value);
-    else h = setTimeout(tranche, Math.max(16, Date.now() - debut));
+    else h = setTimeout(tranche, ++suite % SUITE ? 0 : 16);
   };
   tranche();
   return () => clearTimeout(h);

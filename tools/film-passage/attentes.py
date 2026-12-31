@@ -59,6 +59,8 @@ for t, quoi in A:
         p = premier('passer 1', pose)
         bilan['3D : ordre'] = ms(leve, p)
         bilan['3D : fini'] = ms(leve, premier('fini 1', p)) if p else None
+        # Depuis le relevé : l'écran figé retarde aussi l'appui, et le cacherait.
+        bilan['total : 3D'] = ms(t0 or L[0][0], premier('fini 1', p)) if p else None
     elif quoi == 'Visiter':
         # Déjà prête avant l'appui : la première image visible suffit.
         ouvert = premier('vu explorant=true', pose)
@@ -66,6 +68,7 @@ for t, quoi in A:
         pret = premier('prete porte', pose) or premier('prete visite', pose)
         bilan['visite : ouverte'] = ms(leve, ouvert)
         bilan['visite : image'] = ms(leve, max(pret, ouvert)) if pret and ouvert else None
+        bilan['total : visite'] = ms(t0 or L[0][0], max(pret, ouvert)) if pret and ouvert else None
         # Zéro : la vue préparée a servi telle quelle, ni maillage ni lumière à refaire.
         bilan['visite : envois a l appui'] = sum(1 for t, q in L if pose <= t < pose + 12 and q.startswith('commandee visite'))
         voile = premier('vu voile=leve', pose)
