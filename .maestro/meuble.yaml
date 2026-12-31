@@ -20,10 +20,10 @@ name: Table et chaises
 - tapOn: { text: "Annuler", optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: ${THEME}-m4-annule
-- tapOn: { point: "25.5%,51.3%" }
+- tapOn: { point: "26%,51%" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: ${THEME}-m5-chaise
-- swipe: { start: "25.5%,51.3%", end: "14%,50%", duration: 1200 }
+- swipe: { start: "26%,51%", end: "14%,50%", duration: 1200 }
 - waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { point: "27%,48%" }
 - waitForAnimationToEnd: { timeout: 3000 }
