@@ -5962,7 +5962,34 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4, decroches = true
     libres[i].w[libres[i].end] = { ...X };
     libres[j].w[libres[j].end] = { ...X };
   }
-  return out;
+  return croixReunies(out, decroches);
+}
+
+/**
+ * LA CROIX DE MURS ÉPAIS — quatre pièces autour de murs porteurs. Leurs quatre
+ * bouts s'arrêtent chacun à une demi-épaisseur du centre. À 10 cm de mur,
+ * `weldCorners` les prend tous ; dès 20, il ne les voit plus que deux à deux, et
+ * au-delà `joindreLesCoins` les joint DEUX À DEUX aussi. Restaient deux coins à
+ * quelques millimètres l'un de l'autre, et par ce fil deux pièces en diagonale
+ * n'en faisaient plus qu'une. Deux coins formés, à portée de soudure, sont le
+ * même : on les soude, avec les mêmes gardes (un décroché garde ses deux coins).
+ */
+function croixReunies(walls: WallSeg[], decroches: boolean): WallSeg[] {
+  const cle = (p: Pt) => `${Math.round(p.x * 1e4)} ${Math.round(p.z * 1e4)}`;
+  const coins = new Map<string, { p: Pt; n: number }>();
+  for (const w of walls) {
+    if (w.type !== 'wall') continue;
+    for (const p of [w.a, w.b]) {
+      const c = coins.get(cle(p));
+      if (c) c.n++;
+      else coins.set(cle(p), { p, n: 1 });
+    }
+  }
+  const formes = [...coins.values()].filter((c) => c.n > 1).map((c) => c.p);
+  const jumeau = (p: Pt) => (coins.get(cle(p))?.n ?? 0) > 1 && formes.some((q) => cle(q) !== cle(p) && Math.hypot(p.x - q.x, p.z - q.z) < 0.15);
+  if (!formes.some(jumeau)) return walls;
+  const soudes = weldCorners(walls, 0.15, decroches);
+  return walls.map((w, i) => (w.type !== 'wall' ? w : { ...w, a: jumeau(w.a) ? { ...soudes[i].a } : w.a, b: jumeau(w.b) ? { ...soudes[i].b } : w.b }));
 }
 
 /** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
