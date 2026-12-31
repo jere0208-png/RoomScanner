@@ -2227,6 +2227,55 @@ const ecrits = new Map<string, Ecrit>();
 let bibliothequeChargee = false;
 const gardes = new Set<string>();
 /**
+ * LA DERNIÈRE HEURE VUE — lecture « robustesse » : la corbeille croyait
+ * l'horloge sur parole. Une date avancée d'un an dans les Réglages, et les
+ * trente jours étaient passés : tout partait à l'ouverture. `null` : pas
+ * encore relue (voir `loadSaves`), l'horloge ne se juge pas.
+ */
+const HEURE_KEY = 'roomscanner.heure.v1';
+let heureVue: number | null = null;
+/** Celle que porte le disque : une écriture par heure suffit. */
+let heureEcrite = 0;
+const JOUR_MS = 24 * 3600 * 1000;
+/** Au-delà, ce n'est plus une nuit ni un week-end : app fermée longtemps, ou horloge changée. */
+const SAUT_MS = 3 * JOUR_MS;
+
+/**
+ * LES ÉCHÉANCES APRÈS UN SAUT DE L'HORLOGE, ou `null` si elle n'a pas sauté.
+ *
+ * On ne sait pas distinguer deux mois d'absence d'une date changée : l'absence
+ * compte pour UN jour de corbeille. Rien ne part à la réouverture, et la
+ * corbeille finit quand même par se vider. En arrière, une échéance ne peut pas
+ * être plus loin que si l'on jetait maintenant.
+ */
+function echeancesRecalees(saves: SavedScan[], maintenant: number): SavedScan[] | null {
+  if (heureVue === null) return null;
+  const ecart = maintenant - heureVue;
+  if (ecart >= 0 && ecart <= SAUT_MS) return null;
+  const pousse = Math.max(0, ecart);
+  return saves.map((x) => {
+    if (!x.corbeille && !x.supprimeLe) return x;
+    const corbeille = x.corbeille && Math.min(maintenant, x.corbeille + Math.max(0, pousse - JOUR_MS));
+    const supprimeLe = x.supprimeLe && Math.min(maintenant + GARDE_NON_ENREGISTRE_MS, x.supprimeLe + pousse);
+    return corbeille === x.corbeille && supprimeLe === x.supprimeLe ? x : { ...x, corbeille, supprimeLe };
+  });
+}
+
+/** Retient l'heure, une fois les échéances recalées sur le disque : l'inverse les perdrait. */
+function retenirLHeure(maintenant: number) {
+  if (heureVue === null) return;
+  heureVue = maintenant;
+  if (Math.abs(maintenant - heureEcrite) < 3600 * 1000) return;
+  const avant = heureEcrite;
+  heureEcrite = maintenant;
+  apresEcriture()
+    .then((ok) => (ok ? AsyncStorage.setItem(HEURE_KEY, String(maintenant)) : Promise.reject(new Error('plans non écrits'))))
+    .catch(() => {
+      heureEcrite = avant;
+    });
+}
+
+/**
  * Remis à zéro par les tests qui repartent à neuf : une bibliothèque neuve
  * est vide ET entièrement connue.
  */
@@ -2240,6 +2289,7 @@ export function resetPersistCache() {
   monteeEnCours = null;
   filetEnPanne = false;
   brouillonEnVol = Promise.resolve(true);
+  heureVue = null;
 }
 
 /**
@@ -12844,8 +12894,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       deposerPlusTard(id);
     },
 
-    purgerLesEchus: (maintenant = Date.now()) => {
+    purgerLesEchus: (heure) => {
       const st = get();
+      const maintenant = heure ?? Date.now();
+      // Une heure dictée n'est pas l'horloge du téléphone : elle ne se juge pas.
+      if (heure === undefined) {
+        const saves = echeancesRecalees(st.saves, maintenant);
+        if (saves) {
+          if (saves.some((x, i) => x !== st.saves[i])) {
+            set({ saves });
+            persistSoon(saves);
+          }
+          retenirLHeure(maintenant);
+          return 0;
+        }
+        retenirLHeure(maintenant);
+      }
       // Le plan qu'on a sous les yeux ne s'efface pas sous le doigt.
       const ouvert = st.screen === 'result' ? st.currentSaveId : null;
       const partis = st.saves.filter(
@@ -15009,7 +15073,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           abonnés, avant même la lecture des plans. Chaque valeur se valide
           comme avant ; seules les valables entrent dans l'unique `set`.
         */
-        const [pref, accent, icone, colors, furn, surf, tex, hautNoir] = await lireLesCles([
+        const [pref, accent, icone, colors, furn, surf, tex, hautNoir, heure] = await lireLesCles([
           THEME_KEY,
           ACCENT_KEY,
           ICONE_KEY,
@@ -15018,7 +15082,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           SURFACES_KEY,
           TEXTURES_KEY,
           HAUT_DES_MURS_KEY,
+          HEURE_KEY,
         ]);
+        // Avant les plans : le ménage passe dès qu'ils arrivent (voir `useMaintenant`).
+        heureEcrite = Number(heure) || 0;
+        heureVue = heureEcrite || Date.now();
         const reglages: Partial<ScanState> = {};
         if (pref === 'light' || pref === 'dark' || pref === 'system') {
           reglages.themePref = pref;
