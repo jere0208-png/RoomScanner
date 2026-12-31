@@ -70,8 +70,11 @@ const AUTRE = JSON.stringify({
 
 /** L'app se ferme et se rouvre : il ne reste que le disque et la copie. */
 const relancer = async () => {
+  const disque = [...mockDisque];
   resetPersistCache();
   st().reset();
+  // `reset` efface le brouillon ; l'app qui se ferme, non.
+  disque.forEach(([k, v]) => mockDisque.set(k, v));
   useScanStore.setState({ saves: [], brouillon: null, choixGarde: null, scanning: false });
   await st().loadSaves();
   await jest.advanceTimersByTimeAsync(2000);
