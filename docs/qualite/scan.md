@@ -437,6 +437,11 @@ L'étiquette d'abord ; le tracé sur l'image de la caméra, une fois la fluidit�
 
 Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés sur iPhone, personne ne dit au patron « le LiDAR voit les coffres ».
 
+## UN REFEND ÉPAIS EN BAÏONNETTE GARDE SON AXE (31/12/2026)
+Deux moitiés d'un refend, décalées de part et d'autre d'un mur qu'elles croisent : la soudure menait l'axe de l'une sur sa face, le mur penchait, et deux pièces pouvaient n'en faire qu'une. Le refend garde son axe, et se continue dans l'épaisseur de celui qu'il croise.
+
+Banc du contre-expert (`jugelogis`), 18 480 logements par tirage : 0 abîmé et 20 guéris ; puis, d'autres graines, **4 abîmés et 23 guéris**, dont trois pièces perdues, toutes sur le relevé le plus dur. Avec le refend en un seul mur, l'escalier et les cloisons décalées, ces trois pièces reviennent : 2 abîmés, 19 guéris. À réunir APRÈS eux.
+
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
