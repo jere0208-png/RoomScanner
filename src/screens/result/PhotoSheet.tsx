@@ -7,7 +7,7 @@
  * supprimé entre-temps est dit plutôt que laissé vide.
  */
 import React from 'react';
-import { Image, Modal, Pressable, Text, View } from 'react-native';
+import { Image, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AlerteHote } from '../../components/AlerteHote';
 import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { segLength, type WallSeg } from '../../geometry/floorplan';
@@ -41,6 +41,9 @@ export function PhotoSheet({
   onDelete: (id: string) => void;
 }) {
   const styles = getStyles(useTheme());
+  /* Texte grossi : à 375 de large, les deux gestes ne laissaient que 24 points
+     à « Mur de 3,20 m ». La légende prend alors sa ligne, au-dessus d'eux. */
+  const agrandi = useWindowDimensions().fontScale > 1.1;
   /** La dernière photo qu'on est allé rechercher : une tentative, pas deux. */
   const repose = React.useRef<string | null>(null);
   /**
@@ -130,8 +133,8 @@ export function PhotoSheet({
                 ) : null}
               </View>
             ) : null}
-            <View style={styles.photoBarre}>
-              <Text style={styles.photoLegende} numberOfLines={1}>
+            <View style={[styles.photoBarre, agrandi && styles.photoBarreHaute]}>
+              <Text style={[styles.photoLegende, agrandi && styles.photoLegendeSeule]} numberOfLines={1}>
                 {mur ? `Mur de ${fr(segLength(mur), 2)} m` : 'Mur supprimé'}
               </Text>
               {mur && onAutre ? (
@@ -142,7 +145,7 @@ export function PhotoSheet({
                 </Presse>
               ) : null}
               <Presse onPress={() => onDelete(ph.id)}>
-                <Text style={styles.photoSuppr}>Supprimer</Text>
+                <Text style={styles.photoSuppr} maxFontSizeMultiplier={PLAFOND_BARRE}>Supprimer</Text>
               </Presse>
             </View>
           </>
