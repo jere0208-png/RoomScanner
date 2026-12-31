@@ -34,8 +34,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: |
-          cp -r neuf/tools/placement-elec vieux/tools/; cp neuf/src/geometry/faitsDePiece.ts vieux/src/geometry/; cp neuf/__tests__/placementelec.test.ts neuf/__tests__/chaqueappareil.test.ts neuf/__tests__/tableaudegage.test.ts neuf/__tests__/placementtirage.test.ts neuf/__tests__/motsdelapose.test.tsx vieux/__tests__/
-          cd vieux && npm ci && npx jest tableaudegage chaqueappareil placementelec placementtirage motsdelapose > ../v.txt 2>&1 && C=0 || C=$?; grep -E "✓|✕|^Tests:|Cannot" ../v.txt | head -90; test $C -ne 0
+          cp -r neuf/tools/placement-elec vieux/tools/; cp neuf/src/geometry/faitsDePiece.ts vieux/src/geometry/; cp neuf/__tests__/placementelec.test.ts neuf/__tests__/chaqueappareil.test.ts neuf/__tests__/tableaudegage.test.ts neuf/__tests__/piecesjugees.test.ts neuf/__tests__/placementtirage.test.ts neuf/__tests__/motsdelapose.test.tsx vieux/__tests__/
+          cd vieux && npm ci && npx jest piecesjugees tableaudegage chaqueappareil placementelec placementtirage motsdelapose > ../v.txt 2>&1 && C=0 || C=$?; grep -E "✓|✕|^Tests:|Cannot" ../v.txt | head -90; test $C -ne 0
   images:
     if: contains(github.event.head_commit.message, '[images]')
     runs-on: ubuntu-24.04
