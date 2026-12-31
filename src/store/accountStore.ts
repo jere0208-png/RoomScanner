@@ -154,7 +154,7 @@ export function offreDeBienvenue(
 const CLE = 'roomscanner.compte.v1';
 /** La surprise ne se joue qu'une fois par appareil : le drapeau du déjà-vu. */
 const CLE_SURPRISE = 'roomscanner.surprise.v1';
-/** Les plans que CE compte a déjà reçus (voir `noterMontes` dans `scanStore`). */
+/** Les plans que CE compte a déjà reçus (voir `lesMontes` dans `scanStore`). */
 export const CLE_MONTES = 'roomscanner.montes.v1';
 /** « J'ai déjà repris mes plans ici » (voir `REPRISE_KEY` dans `scanStore`). */
 export const CLE_REPRISE = 'roomscanner.reprise.v1';
