@@ -193,7 +193,7 @@ describe('il manque des murs', () => {
 
   it('aucun mur du tout : on le dit, et l’on peut refaire ou dessiner', async () => {
     const t = await apresLeScan([]);
-    expect(lus(t)).toEqual(expect.arrayContaining(['Aucun mur n’a été vu', 'Balayez lentement, du sol au plafond.']));
+    expect(lus(t)).toEqual(expect.arrayContaining(['Aucun mur vu', 'Balayez lentement, du sol au plafond.']));
     expect(deuxBoutons(t)).toEqual(['Refaire le scan', 'Dessiner le plan']);
   });
 });

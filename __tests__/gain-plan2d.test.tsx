@@ -232,6 +232,9 @@ describe('2. le nom de la pièce laisse voir le battant de la porte', () => {
     // Une fenêtre, une porte de garage ou de placard n'ont pas de battant à garder.
     expect(battantsDuPlan([{ ...PORTE, type: 'window' }], partOf)).toHaveLength(0);
     expect(battantsDuPlan([{ ...PORTE, placard: true } as WallSeg], partOf)).toHaveLength(0);
+    // À portes battantes, si : le nom de la pièce s'écrivait sur ses vantaux entrouverts.
+    const [place] = battantsDuPlan([{ ...PORTE, placard: true, battant: true } as WallSeg], partOf);
+    expect(Math.max(...place.map((c) => c.z))).toBeCloseTo(0.45 / 2 + 0.1, 6);
   });
 
   it('dans un WC, le cartouche ne se pose pas sur le battant', () => {

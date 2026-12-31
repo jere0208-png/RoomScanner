@@ -81,7 +81,7 @@ import type { TraceGaine } from '../geometry/routing';
 import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
-import { aDeuxVantaux, bat, nomDuModele, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, nomDuModele, panneauxDe, placardBattant, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
 import {
   faceX,
@@ -205,7 +205,8 @@ export function cartoucheHeurte(
 export function battantsDuPlan(openings: WallSeg[], partOf: Map<string, RoomPart>): Pt[][] {
   const out: Pt[][] = [];
   for (const o of openings) {
-    if (!bat(o)) continue;
+    const placard = placardBattant(o);
+    if (!bat(o) && !placard) continue;
     const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
     if (l < 0.05) continue;
     // Vers la pièce de la porte : voir `normaleVersLaPiece`.
@@ -217,7 +218,8 @@ export function battantsDuPlan(openings: WallSeg[], partOf: Map<string, RoomPart
       nx = -nx;
       nz = -nz;
     }
-    const r = aDeuxVantaux(o) ? l / 2 : l;
+    // Un placard, entrouvert d'un tiers depuis la face du mur (voir `traitsCoulissants`).
+    const r = placard ? l / Math.max(1, panneauxDe(o)) / 2 + 0.1 : aDeuxVantaux(o) ? l / 2 : l;
     out.push([o.a, o.b, { x: o.a.x + nx * r, z: o.a.z + nz * r }, { x: o.b.x + nx * r, z: o.b.z + nz * r }]);
   }
   return out;
@@ -237,6 +239,11 @@ function lamesDesBattants(openings: WallSeg[], partOf: Map<string, RoomPart>, pi
   for (const o of openings) {
     const [coins] = battantsDuPlan([o], partOf);
     if (!coins) continue;
+    // Les portes d'un placard longent la baie : toute la bande est prise.
+    if (placardBattant(o)) {
+      out.push(coins);
+      continue;
+    }
     const [a, b, a2] = coins;
     const l = Math.hypot(b.x - a.x, b.z - a.z);
     const r = Math.hypot(a2.x - a.x, a2.z - a.z);

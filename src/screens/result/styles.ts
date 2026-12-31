@@ -619,7 +619,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
       débordait. Le mot est court par règle (voir `mot`, dans `StripBar`) ;
       cette borne est la ceinture, pour le jour où l'on oubliera.
     */
-    maxWidth: 62,
+    // 72 : « 2 panneaux » entier avec le texte agrandi de l'iPhone.
+    maxWidth: 72,
     textAlign: 'center',
   },
   /*

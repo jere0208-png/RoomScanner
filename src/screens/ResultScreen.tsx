@@ -7596,7 +7596,8 @@ export function ResultScreen() {
             regarder quand on a touché quelque chose. */}
         {vue === '2d' && editMode && selectedOpening && !capturing && (
           <StripBar
-            key={selectedOpening.id}
+            // Changée en placard, elle a d'autres gestes : la barre revient à ses premiers.
+            key={`${selectedOpening.id}-${selectedOpening.type}-${!!selectedOpening.placard}`}
             styles={stylesBarres}
             onFermer={fermerLaCarte}
             icone={SOLAIRES.ouvertures}

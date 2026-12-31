@@ -94,8 +94,15 @@ export function FinEnTete({ titre, phrase, precision }: { titre: string; phrase:
       <Text style={s.titre} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>
         {titre}
       </Text>
-      <Text style={s.phrase}>{phrase}</Text>
-      {precision ? <Text style={s.phrase}>{precision}</Text> : null}
+      {/* Sans plafond, la phrase et les boutons prenaient la place du plan : 126 points de large sur un petit iPhone. */}
+      <Text style={s.phrase} maxFontSizeMultiplier={PLAFOND_TITRE}>
+        {phrase}
+      </Text>
+      {precision ? (
+        <Text style={s.phrase} maxFontSizeMultiplier={PLAFOND_TITRE}>
+          {precision}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -135,7 +142,9 @@ export function FinBoutons({
           accessibilityLabel={b.mot}
           accessibilityHint={b.indice}
           onPress={b.faire}>
-          <Text style={[s.mot, i === 0 && s.motPlein]}>{b.mot}</Text>
+          <Text style={[s.mot, i === 0 && s.motPlein]} maxFontSizeMultiplier={PLAFOND_TITRE}>
+            {b.mot}
+          </Text>
         </Presse>
       ))}
     </View>
@@ -148,7 +157,7 @@ export function FinSansMur({ fin, onRefaire, onDessiner }: { fin: FinDuScan; onR
   const s = getStyles(c);
   return (
     <View style={s.page}>
-      <FinEnTete titre="Aucun mur n’a été vu" phrase="Balayez lentement, du sol au plafond." />
+      <FinEnTete titre="Aucun mur vu" phrase="Balayez lentement, du sol au plafond." />
       <View style={[s.carte, s.vide]} accessible={false}>
         <Svg width="62%" height="50%" viewBox="0 0 200 160">
           <Rect x={4} y={4} width={192} height={152} rx={3} fill="none" stroke={c.amber} strokeWidth={4} strokeDasharray="10 9" strokeLinecap="round" />
