@@ -29,20 +29,17 @@ import {
   FlatList,
   Image,
   Modal,
-  PixelRatio,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
-  type ImageStyle,
 } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeuilleDuDossier } from '../export/pdf';
 import { light, PLAFOND_BARRE, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
-import { placeDeLaFenetre, useFenetreAuRepos, type Fenetre } from '../ui/fenetreAuRepos';
 import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
 import { CroixFermer } from './CroixFermer';
 import { Presse } from './Presse';
@@ -115,13 +112,9 @@ export function imagesAlignees(
   });
 }
 
-/** `ZoneDeFeuille`, pour la feuille de ce rang dans le sommaire. */
-export type ZoneDuDossier = (rang: number, ...reste: Parameters<ZoneDeFeuille>) => ReturnType<ZoneDeFeuille>;
-
 export function ApercuDuDossier({
   sommaire,
   images,
-  zone,
   enCours,
   net,
   murs = [],
@@ -130,8 +123,6 @@ export function ApercuDuDossier({
   sommaire: FeuilleDuDossier[];
   /** Les feuilles rendues, dans l'ordre ; `null` tant qu'elles ne le sont pas. */
   images: string[] | null;
-  /** Abonné : une part d'une feuille, en plus fin, quand on la pince. */
-  zone?: ZoneDuDossier;
   /** Le dossier se rebâtit : les cartes respirent en attendant. */
   enCours: boolean;
   /** Abonné : les feuilles sont nettes, sans filigrane. */
@@ -237,7 +228,6 @@ export function ApercuDuDossier({
       <Visionneuse
         sommaire={sommaire}
         images={images}
-        zone={zone}
         depart={ouverte}
         net={net}
         murs={murs}
@@ -286,19 +276,15 @@ function PageZoomable({
   haut,
   hauteurPage,
   largeurPage,
-  nette,
   children,
 }: {
   larg: number;
   haut: number;
   hauteurPage: number;
   largeurPage: number;
-  /** De quoi redemander au natif ce qu'on regarde, en plus fin. */
-  nette?: ZoneDeFeuille;
   children: React.ReactNode;
 }) {
   const zoom = useRef<ScrollView | null>(null);
-  const { fenetre, suivi } = useFenetreAuRepos(larg, haut);
   const echelle = useRef(1);
   const dernierAppui = useRef(0);
   const doubleTap = (x: number, y: number) => {
@@ -330,10 +316,9 @@ function PageZoomable({
       centerContent
       bouncesZoom
       alwaysBounceVertical={false}
-      {...suivi}
+      scrollEventThrottle={64}
       onScroll={(e) => {
         echelle.current = e.nativeEvent.zoomScale ?? 1;
-        suivi.onScroll(e);
       }}>
       <Pressable
         accessible={false}
@@ -348,40 +333,8 @@ function PageZoomable({
           dernierAppui.current = t;
         }}>
         {children}
-        {nette && fenetre ? <ZoneNette fenetre={fenetre} larg={larg} haut={haut} demander={nette} /> : null}
       </Pressable>
     </ScrollView>
-  );
-}
-
-/** Une part de feuille (fractions, depuis le coin haut gauche), rendue à `largeur` points d'écran. */
-export type ZoneDeFeuille = (part: { x: number; y: number; w: number; h: number }, largeur: number) => Promise<string | null>;
-
-/** Ce qu'on regarde de la feuille, rendu par le natif à la finesse de l'écran. L'image d'avant reste à sa place en attendant. */
-function ZoneNette({ fenetre, larg, haut, demander }: { fenetre: Fenetre; larg: number; haut: number; demander: ZoneDeFeuille }) {
-  const [rendue, setRendue] = useState<{ fenetre: Fenetre; jpeg: string } | null>(null);
-  const dernier = useRef(demander);
-  dernier.current = demander;
-  useEffect(() => {
-    let vivant = true;
-    const { x, y, w, h } = fenetre;
-    dernier
-      .current({ x: x / larg, y: y / haut, w: w / larg, h: h / haut }, PixelRatio.getPixelSizeForLayoutSize(fenetre.larg))
-      .then((jpeg) => vivant && jpeg && setRendue({ fenetre, jpeg }))
-      // L'image de base reste dessous : rien ne manque.
-      .catch(() => {});
-    return () => {
-      vivant = false;
-    };
-  }, [fenetre, larg, haut]);
-  if (!rendue) return null;
-  return (
-    <Image
-      testID="fenetre-nette"
-      accessible={false}
-      source={{ uri: `data:image/jpeg;base64,${rendue.jpeg}` }}
-      style={placeDeLaFenetre(rendue.fenetre) as ImageStyle}
-    />
   );
 }
 
@@ -397,7 +350,6 @@ function ZoneNette({ fenetre, larg, haut, demander }: { fenetre: Fenetre; larg: 
 function Visionneuse({
   sommaire,
   images,
-  zone,
   depart,
   net,
   murs,
@@ -406,7 +358,6 @@ function Visionneuse({
 }: {
   sommaire: FeuilleDuDossier[];
   images: string[] | null;
-  zone?: ZoneDuDossier;
   depart: number | null;
   net: boolean;
   murs: MurDuFond[];
@@ -461,12 +412,7 @@ function Visionneuse({
             onMomentumScrollEnd={(e) => setIci(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)))}
             renderItem={({ item: f, index: i }) => (
               <View style={[s.page, { width }]}>
-                <PageZoomable
-                  larg={larg}
-                  haut={haut}
-                  largeurPage={width}
-                  hauteurPage={haut}
-                  nette={net && zone && images?.[i] ? (part, l) => zone(i, part, l) : undefined}>
+                <PageZoomable larg={larg} haut={haut} largeurPage={width} hauteurPage={haut}>
                   {images?.[i] ? (
                     <Image
                       source={{ uri: `data:image/jpeg;base64,${images[i]}` }}
