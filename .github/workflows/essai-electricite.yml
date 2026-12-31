@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit && npx eslint --quiet src __tests__
         if: matrix.part == 1
-      - run: npx jest tour8reperes 2>&1 | tail -150
+      - run: npx jest tour8reperes > r.txt 2>&1 && C=0 || C=$?; tail -150 r.txt; exit $C
         if: always() && matrix.part == 1
       - run: npx jest --shard=${{ matrix.part }}/4 --testPathIgnorePatterns tour8reperes node_modules > s.txt 2>&1 && C=0 || C=$?; (grep -nE "●|^FAIL|^Tests:|^Test Suites:" s.txt | sort -u | head -60; grep -n "●" -A32 s.txt | head -900) || true; exit $C
         if: always()
