@@ -18,7 +18,7 @@
  * PNG. Une image par meuble, calculée une fois.
  */
 import { zlibSync } from 'fflate';
-import { fabriquer, graineDe, PAR_SOMMET } from './modeles3d';
+import { fabriquer, graineDe, PAR_SOMMET, type ModeleLocal } from './modeles3d';
 
 /** Le meuble à dessiner : ce que le catalogue en sait. */
 export interface MeubleAVoir {
@@ -98,10 +98,23 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
     { W: m.w, D: m.d, H: m.h },
     { modele: m.key, teinte: m.teinte, attributs: [], hasard: graineDe(m.key) },
   );
-  const cy = Math.cos(LACET);
-  const sy = Math.sin(LACET);
-  const cp = Math.cos(TANGAGE);
-  const sp = Math.sin(TANGAGE);
+  return rendreLeModele(modele, largeur, hauteur, marge, sur, { lacet: LACET, tangage: TANGAGE, sombre: m.sombre });
+}
+
+/** Tout modèle, sous l'angle voulu : un luminaire se regarde d'en dessous (voir `vignetteLuminaire`). */
+export function rendreLeModele(
+  modele: ModeleLocal,
+  largeur: number,
+  hauteur: number,
+  marge = 6,
+  sur = 2,
+  vue: { lacet: number; tangage: number; /** D'où vient le jour. */ lumiere?: number[]; /** Ce qui brille garde ses nuances, sommet par sommet. */ nuances?: boolean; /** Sur une case sombre. */ sombre?: boolean } = { lacet: LACET, tangage: TANGAGE },
+): ImageRGBA {
+  const cy = Math.cos(vue.lacet);
+  const sy = Math.sin(vue.lacet);
+  const cp = Math.cos(vue.tangage);
+  const sp = Math.sin(vue.tangage);
+  const jour = vue.lumiere ?? LUMIERE;
 
   // Les sommets dans le repère de la vue, et leur teinte éclairée.
   type Sommet = { x: number; u: number; p: number; r: number; g: number; b: number };
@@ -114,7 +127,7 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
   let u1 = -Infinity;
   for (const g of modele.groupes) {
     if (g.i.length === 0) continue;
-    const [cr, cg, cb] = m.sombre ? surCaseSombre(rgb(g.couleur)) : rgb(g.couleur);
+    const [cr, cg, cb] = vue.sombre ? surCaseSombre(rgb(g.couleur)) : rgb(g.couleur);
     const propre = g.mat === 'lumiere';
     const verre = g.mat === 'verre' || g.mat === 'vitrage';
     const sommets: Sommet[] = [];
@@ -132,9 +145,9 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
       const nxv = nx * cy + nz * sy;
       const nzv = -nx * sy + nz * cy;
       const n = [nxv, ny * cp + nzv * sp, nzv * cp - ny * sp];
-      const lambert = Math.max(0, n[0] * LUMIERE[0] + n[1] * LUMIERE[1] + n[2] * LUMIERE[2]);
+      const lambert = Math.max(0, n[0] * jour[0] + n[1] * jour[1] + n[2] * jour[2]);
       // Le creux entre deux coussins reçoit moins de jour (voir `Atelier.creux`).
-      const f = propre ? 1 : (AMBIANTE + (1 - AMBIANTE) * lambert) * g.v[k + 6];
+      const f = propre ? (vue.nuances ? g.v[k + 6] : 1) : (AMBIANTE + (1 - AMBIANTE) * lambert) * g.v[k + 6];
       const s: Sommet = { x: xv, u: y * cp + zv * sp, p: zv * cp - y * sp, r: cr * f, g: cg * f, b: cb * f };
       sommets.push(s);
       if (s.x < x0) x0 = s.x;
@@ -307,7 +320,7 @@ export function encoderPng(img: ImageRGBA): Uint8Array {
 }
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-function base64(octets: Uint8Array): string {
+export function base64(octets: Uint8Array): string {
   let out = '';
   for (let i = 0; i < octets.length; i += 3) {
     const a = octets[i];

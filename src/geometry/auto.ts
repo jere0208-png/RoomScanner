@@ -328,11 +328,24 @@ function estPerceDans(o: WallSeg, wall: WallSeg): boolean {
 
 type PlaceDeCommande = Pick<Fixture, 'kind' | 'wallId' | 'along' | 'height' | 'side'>;
 
+type MeubleAuSol = { width: number; depth: number; transform: number[]; category?: string };
+/** Ce point du sol est sous un meuble. */
+const sousUnMeuble = (objets: MeubleAuSol[], p: Pt): boolean =>
+  objets.some(({ width, depth, transform: t }) => {
+    const [dx, dz] = [p.x - t[12], p.z - t[14]];
+    const yaw = Math.atan2(t[2], t[0]);
+    return Math.abs(dx * Math.cos(yaw) + dz * Math.sin(yaw)) < width / 2 + 0.02 && Math.abs(-dx * Math.sin(yaw) + dz * Math.cos(yaw)) < depth / 2 + 0.02;
+  });
+
 /**
  * LES COMMANDES D'UNE PIÈCE QUI N'EN A PAS : à l'entrée, côté poignée ; et à
  * l'autre accès quand il est loin. Un séjour ou un couloir se traverse : avec
  * une seule commande, on revenait éteindre dans le noir. Le contrôle le dit au
  * même seuil (« deux accès éloignés »).
+ *
+ * UNE SEULE RÈGLE pour « Normes auto », les idées d'éclairage et « Poser
+ * l'interrupteur » : chacun avait la sienne, et la porte près d'un angle
+ * envoyait l'interrupteur derrière la tête de lit, à quatre mètres.
  */
 function commandesDEntree(
   room: RoomInput & { interieur: Pt },
@@ -340,29 +353,54 @@ function commandesDEntree(
   input: { openings: WallSeg[]; walls: WallSeg[]; rooms: (RoomInput & { kind?: RoomKind | null })[] },
   places: MurLibre[],
   permis: (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) => boolean,
+  objets: MeubleAuSol[],
 ): PlaceDeCommande[] & { acces?: number } {
-  const bon = (p: { wall: WallSeg; along: number; side: 1 | -1 } | null): PlaceDeCommande | null =>
-    p && p.wall.height >= H_INTER + 0.1 && permis('inter', p.wall, p.along, p.side, H_INTER)
-      ? { kind: 'inter', wallId: p.wall.id, along: p.along, height: H_INTER, side: p.side }
-      : null;
+  const battants = battantsDesPortes(input.openings, input.walls, input.rooms);
+  // À 1,10 m un lit, un canapé, une table ne cachent rien ; mais on ne passe pas le bras par-dessus pour allumer.
+  const genants = objets.filter((o) => /bed|sofa|table/.test(o.category ?? ''));
+  const bon = (p: { wall: WallSeg; along: number; side: 1 | -1 } | null): PlaceDeCommande | null => {
+    if (!p || p.wall.height < H_INTER + 0.1 || !permis('inter', p.wall, p.along, p.side, H_INTER)) return null;
+    const mur = lireLeMur(p.wall, room.interieur);
+    // Entre la porte ouverte et le mur d'équerre, il faut de quoi passer le bras : un demi-mètre.
+    if ([0.1, 0.25].some((k) => derriereUnePorte(battants, devantLeMur(mur, p.along, k))) || [0.1, 0.4].some((k) => sousUnMeuble(genants, devantLeMur(mur, p.along, k)))) return null;
+    return { kind: 'inter', wallId: p.wall.id, along: p.along, height: H_INTER, side: p.side };
+  };
   const milieu = (o: WallSeg): Pt => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
   const siennes = input.openings.filter(
     (o) =>
       ((o.type === 'door' && !o.garage && !o.placard) || o.type === 'opening') &&
       input.walls.some((w) => room.wallIds.includes(w.id) && estPerceDans(o, w)),
   );
-  const battants = battantsDesPortes(input.openings, input.walls, input.rooms);
-  /** À défaut de la place juste à côté : la plus proche de la porte, pas derrière elle. */
+  if (siennes.length === 0) {
+    // Aucune porte au relevé : on ne sait pas par où l'on entre. Le mur le plus dégagé.
+    for (let i = 0; i < 8; i++) {
+      const p = bon(prendre(places));
+      if (p) return Object.assign([p], { acces: 0 });
+    }
+    return [];
+  }
+  /** À défaut de la place juste à côté : la plus proche de la poignée, donc souvent le mur d'équerre. */
   const auPlusPres = (o: WallSeg) => {
     const c = milieu(o);
+    const vantail = battants.find((b) => b.id === o.id);
+    const main = vantail?.ferme ?? c;
+    // Ouverte en grand, la porte se rabat contre son mur : ce qu'elle y couvre ne sert qu'à défaut.
+    const sousLeVantail = (p: Pt) => {
+      if (!vantail) return false;
+      const vers = (u: Pt, v: Pt) => (u.x - vantail.pivot.x) * (v.x - vantail.pivot.x) + (u.z - vantail.pivot.z) * (v.z - vantail.pivot.z);
+      const long = vers(p, vantail.ferme) / vantail.r;
+      return vers(vantail.ouvert, room.interieur) > 0 && long < 0 && long > -vantail.r - 0.05 && Math.abs(vers(p, vantail.ouvert) / vantail.r) < 0.2;
+    };
+    // Un meuble entre la porte et la main : derrière la vasque, la place est proche et pourtant mal commode.
+    const contourne = (de: Pt, p: Pt) => [0.3, 0.45, 0.6, 0.75, 0.9].some((k) => sousUnMeuble(objets, { x: de.x + (p.x - de.x) * k, z: de.z + (p.z - de.z) * k }));
     let mieux: { wall: WallSeg; along: number; side: 1 | -1; d: number } | null = null as { wall: WallSeg; along: number; side: 1 | -1; d: number } | null;
     for (const m of places) {
       const mur = lireLeMur(m.wall, room.interieur);
       for (const [x0, x1] of m.libres) {
         for (let t = x0; t <= x1 + 1e-6; t += 0.05) {
           const p = devantLeMur(mur, t, 0.1);
-          const d = Math.hypot(p.x - c.x, p.z - c.z);
-          if (d > 2 || (mieux && d >= mieux.d) || derriereUnePorte(battants, p)) continue;
+          const d = Math.hypot(p.x - main.x, p.z - main.z) + (sousLeVantail(p) ? 10 : 0) + (contourne(c, p) ? 1 : 0);
+          if (Math.hypot(p.x - c.x, p.z - c.z) > 2 || (mieux && d >= mieux.d)) continue;
           if (bon({ wall: m.wall, along: t, side: m.side })) mieux = { wall: m.wall, along: t, side: m.side, d };
         }
       }
@@ -532,6 +570,39 @@ const EN_CLAIR: Record<string, string> = {
   CU: 'l’alimentation du chauffe-eau',
   SS: 'l’alimentation du sèche-serviettes',
 };
+
+/**
+ * L'INTERRUPTEUR QUI MANQUE À UNE PIÈCE qu'on éclaire, aux mêmes règles que
+ * « Normes auto » (voir `commandesDEntree`). `null` quand rien ne va : on ne le
+ * pose ni contre la douche, ni au fond de la pièce.
+ */
+export function interrupteurDeLaPiece(
+  plan: {
+    walls: WallSeg[];
+    openings: WallSeg[];
+    rooms: { id: string; name?: string; kind?: RoomKind | null; wallIds: string[]; outline?: Pt[] }[];
+    objects: (Parameters<typeof placesLibres>[2][number] & { roomId?: string })[];
+    fixtures: Fixture[];
+  },
+  roomId: string,
+  interieur: Pt,
+): Pick<Fixture, 'wallId' | 'along' | 'height' | 'side'> | null {
+  const room = plan.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const sol = solDesMurs(plan.walls);
+  const murs = plan.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w) && w.height >= H_INTER + 0.1);
+  const objets = meublesDeLaPiece(plan.objects, room, plan.rooms);
+  const zones = wetZones(objets, sol);
+  const [place] = commandesDEntree(
+    { ...room, name: room.name ?? '', area: 0, interieur },
+    roomUse(room.name ?? '', room.kind),
+    { ...plan, rooms: plan.rooms.map((r) => ({ ...r, name: r.name ?? '', area: 0 })) },
+    placesLibres(murs, plan.openings, objets, plan.fixtures, interieur, H_INTER, sol),
+    (kind, wall, along, side, height) => !interditParLEau(kind, { wall, along, side }, height, zones),
+    objets,
+  );
+  return place ? { wallId: place.wallId, along: place.along, height: place.height, side: place.side } : null;
+}
 
 /** Les plans de travail que longe ce mur, côté pièce, en abscisse depuis `a`. */
 function plansDuMur(
@@ -734,7 +805,7 @@ export function poserAuxNormes(input: {
       et rien d'autre ne prend sa place à côté de la porte.
     */
     const battants = battantsDesPortes(input.openings, input.walls, input.rooms);
-    const entrees = commandes === 0 && use !== 'exterieur' ? commandesDEntree(room, use, input, placesPour(H_INTER), permis) : [];
+    const entrees = commandes === 0 && use !== 'exterieur' ? commandesDEntree(room, use, input, placesPour(H_INTER), permis, meublesDeLaPiece(objets, room, input.rooms)) : [];
     const dejaLa = dedans.find((f) => COMMANDES_MURALES.includes(f.kind));
 
     /*
@@ -863,7 +934,7 @@ export function poserAuxNormes(input: {
     const avantInter = fixtures.length;
     if (commandes === 0) {
       // Au lit aussi : on ne traverse pas la chambre dans le noir.
-      const auLit = entrees.length === 1 ? interrupteurDuLit(piece) : null;
+      const auLit = entrees.length === 1 && entrees.acces !== 0 ? interrupteurDuLit(piece) : null;
       const lesCommandes = auLit ? [...entrees, auLit] : entrees;
       const kind: FixtureKind = lesCommandes.length > 1 ? 'va' : 'inter';
       for (const c of lesCommandes) {
@@ -871,8 +942,7 @@ export function poserAuxNormes(input: {
       }
       if (auLit) pose.push('va-et-vient à l’entrée et au lit');
       else if (entrees.length > 1) pose.push((entrees.acces ?? 2) > 2 ? 'va-et-vient à l’entrée et à l’accès le plus éloigné' : 'va-et-vient aux deux accès');
-      else if (entrees.length === 1) pose.push('interrupteur à l’entrée');
-      else if (poser('inter', 1, H_INTER) > 0) pose.push('1 interrupteur');
+      else if (entrees.length === 1) pose.push(entrees.acces === 0 ? '1 interrupteur' : 'interrupteur à l’entrée');
       else pose.push('interrupteur à poser à l’extérieur de la pièce : aucune place permise dedans');
       /*
         LES POINTS DÉJÀ LÀ S'ALLUMENT AUSSI — peaufinage ÉLECTRICITÉ : un
@@ -1174,10 +1244,11 @@ export function corrigerConstat(
     const zones = wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), solDesMurs(ctx.walls));
     let place: ReturnType<typeof prendre> = null;
     const commande = COMMANDES_MURALES.includes(fix.kind);
-    // Une commande se pose à l'entrée, côté poignée (voir `aCoteDeLaPorte`).
+    // Une commande se pose à l'entrée, ou pas du tout (voir `interrupteurDeLaPiece`).
     if (commande) {
-      const pres = aCoteDeLaPorte(room, ctx.openings, ctx.walls, ctx.rooms, places);
-      if (pres && pres.wall.height >= hauteur + 0.1 && !interditParLEau(fix.kind, pres, hauteur, zones)) place = pres;
+      const pres = interrupteurDeLaPiece(ctx, room.id, room.interieur);
+      if (!pres) continue;
+      place = { wall: murs.find((w) => w.id === pres.wallId)!, along: pres.along, side: pres.side };
     }
     for (let essai = 0; essai < 24 && !place; essai++) {
       const p = prendre(places);

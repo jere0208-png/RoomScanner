@@ -278,6 +278,10 @@ describe('le ruban LED commandé s’allume sur toute sa longueur', () => {
     const xs = duRuban.map((n) => n.props.cx);
     // Ils s'étalent sur la maquette : le ruban fait le tour de la pièce.
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(50);
+    // Une ligne de lumière, pas une rangée de spots : aucun cœur blanc à ses jalons.
+    const coeurs = t.root.findAll((n) => n.props?.fill === '#FFFDF4' && typeof n.type === 'string' && xs.includes(n.props.cx));
+    expect(coeurs).toHaveLength(0);
+    expect(t.root.findAll((n) => n.props?.testID === 'ruban-r1' && typeof n.type === 'string')).toHaveLength(1);
   });
 });
 
