@@ -84,3 +84,7 @@ vendor/bundle/
 
 # Le projet du pincement, écrit par XcodeGen à chaque essai.
 tools/pincer-simulateur/*.xcodeproj
+
+# Restes de `patch` : jamais au dépôt.
+*.orig
+*.rej
