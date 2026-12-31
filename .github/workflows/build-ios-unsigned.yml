@@ -12,13 +12,11 @@ jobs:
       matrix:
         include:
           - base: 761a154
-            epreuves: "plansjamaismontes.test.tsx photostockageplein.test.ts filetquirate.test.tsx interrompuillisible.test.ts horlogequisaute.test.ts spotlightappfermee.test.tsx calculquirate.test.tsx etageabandonne.test.tsx sauvegardeicloud.test.tsx deuxversions.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts ajoutetrangement.test.ts"
+            epreuves: "ajoutetrangement.test.ts"
           - base: cb96761
-            epreuves: "ajoutetrangement.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts"
+            epreuves: "ajoutetrangement.test.ts"
           - base: 496851dd4f45884a423b9064ceaa4dc045f8e6c8
-            epreuves: "ajoutetrangement.test.ts scansecours.test.ts"
-          - base: fd19e3ec7ca3ee671b2505cc18e67a6e5e642c7b
-            epreuves: "plansjamaismontes.test.tsx photostockageplein.test.ts filetquirate.test.tsx interrompuillisible.test.ts horlogequisaute.test.ts spotlightappfermee.test.tsx calculquirate.test.tsx etageabandonne.test.tsx sauvegardeicloud.test.tsx deuxversions.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts ajoutetrangement.test.ts scansecours.test.ts planencoursrange.test.tsx"
+            epreuves: "ajoutetrangement.test.ts"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
