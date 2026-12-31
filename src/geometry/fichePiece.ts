@@ -500,6 +500,8 @@ export function ficheDeLaPiece(p: {
   /** Le centre de la pièce : d'où l'on regarde vers chaque fenêtre. */
   centre: Pt;
   murs: WallSeg[];
+  /** Les murs des pièces qu'elle entoure (voir `RoomPart.ilots`). */
+  ilots?: WallSeg[];
   tousLesMurs: WallSeg[];
   ouvertures: WallSeg[];
   objets: ObjectData[];
@@ -516,7 +518,7 @@ export function ficheDeLaPiece(p: {
   const plafond = p.releve?.plafond ?? null;
   const hMurs = p.hauteurPiece ?? (p.murs.length > 0 ? hauteurDeLaPiece({ walls: p.murs }) : 2.5);
   const hauteur = plafond?.hMoy ?? hMurs;
-  const idsMurs = new Set(p.murs.map((w) => w.id));
+  const idsMurs = new Set([...p.murs, ...(p.ilots ?? [])].map((w) => w.id));
   const siennes = p.ouvertures.filter((o) => {
     const m = murDeLOuverture(o, p.tousLesMurs);
     return !!m && idsMurs.has(m.id);
@@ -533,14 +535,14 @@ export function ficheDeLaPiece(p: {
   const mursBruts = p.murs.reduce((s, w) => s + segLength(w) * w.height, 0);
   const mursNets =
     p.contour.length >= 3
-      ? mursNetsDe(p.contour, hauteurLue(plafond) ?? hMurs, baiesDeLaPiece({ walls: p.murs }, p.ouvertures), p.murs)
+      ? mursNetsDe(p.contour, hauteurLue(plafond) ?? hMurs, baiesDeLaPiece({ walls: p.murs, ilots: p.ilots }, p.ouvertures), p.murs, p.ilots)
       : Math.max(0, mursBruts - siennes.reduce((s, o) => s + aireOuv(o), 0));
   const perimetre =
     p.contour.length >= 3
       ? p.contour.reduce((s, q, i) => {
           const r = p.contour[(i + 1) % p.contour.length];
           return s + Math.hypot(r.x - q.x, r.z - q.z);
-        }, 0)
+        }, (p.ilots ?? []).reduce((s, w) => s + segLength(w), 0))
       : p.murs.reduce((s, w) => s + segLength(w), 0);
 
   /*

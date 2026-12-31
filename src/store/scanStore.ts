@@ -5998,8 +5998,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ajoute pas : un appui sur « Annuler » défait le tout.
     */
     if (historique) pushHistory('redetect');
-    const liens = shapes.map((s) =>
-      olds.find((p) => pointInPolygon(p.labelAt, s.outline)),
+    // La première qui contient son nom : la pièce enfermée passe avant celle qui l'entoure.
+    const liens = shapes.map((_, i) =>
+      olds.find((p) => shapes.findIndex((s) => pointInPolygon(p.labelAt, s.outline)) === i),
     );
     /*
       UNE PIÈCE GARDE SON IDENTIFIANT. Renumérotées par leur rang, les pièces
@@ -11565,7 +11566,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const numeros = new Map<string, string>();
       const kept: RoomEntry[] = shapes.map((sh, i) => {
         const avant = anciennes.find((pa) =>
-          pointInPolygon(pa.labelAt, sh.outline),
+          shapes.findIndex((s) => pointInPolygon(pa.labelAt, s.outline)) === i,
         );
         const garde = avant
           ? jeu.rooms.find((x) => x.id === avant.roomId)

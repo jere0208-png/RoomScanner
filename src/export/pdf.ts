@@ -66,7 +66,7 @@ import { mixHex } from '../geometry/appearance';
 import {
   baiesDeLaPiece,
   mursNetsDe,
-  perimetre as perimetreDe,
+  perimetreDeLaPiece,
 } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import type { PlafondDeLaPiece } from '../geometry/fichePiece';
@@ -6037,10 +6037,10 @@ function metrePage(
     // feuille annonçait le « tour intérieur » et mesurait l'axe (30,2 m pour 28,4).
     const tourInterieur = part.surface ? part.surface.nu ?? part.surface.pts : null;
     const perim = tourInterieur
-      ? perimetreDe(tourInterieur)
+      ? perimetreDeLaPiece(part)
       : part.walls.reduce((s, x) => s + segLength(x), 0);
     const nets = tourInterieur
-      ? mursNetsDe(tourInterieur, h, baiesDeLaPiece(part, ctx.openings), part.walls)
+      ? mursNetsDe(tourInterieur, h, baiesDeLaPiece(part, ctx.openings), part.walls, part.ilots)
       : wallAreaM2(part.walls, ctx.openings);
     // Le total additionne ce que la ligne ÉCRIT (revue « Nadia »).
     totalArea2 = sommeEcrite([totalArea2, part.surface?.area ?? 0]);

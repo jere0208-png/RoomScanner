@@ -37,7 +37,7 @@ import { ExistantSheet } from './result/ExistantSheet';
 import { FichePieceSheet } from './result/FichePieceSheet';
 import { ficheDeLaPiece, type CircuitConseille } from '../geometry/fichePiece';
 import { ancrerElec } from '../geometry/viseur';
-import { mursNetsDeLaPiece } from '../geometry/mursnets';
+import { mursNetsDeLaPiece, perimetreDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
@@ -2852,18 +2852,11 @@ export function ResultScreen() {
         // un refend borde deux pièces, il ne compte qu'une fois de chaque
         // côté, et un mur qui dépasse ne rallonge pas la pièce.
         // Au nu des murs quand la pièce l'a (revues « Fatou » et « Claire »).
-        const pts = p.surface?.nu ?? p.surface?.pts ?? [];
-        let tour = 0;
-        for (let i = 0; i < pts.length; i++) {
-          const a = pts[i];
-          const b = pts[(i + 1) % pts.length];
-          tour += Math.hypot(b.x - a.x, b.z - a.z);
-        }
         return {
           name: nom || `Pièce ${parts.indexOf(p) + 1}`,
           area: p.surface?.area ?? null,
           habitable: habitable.pieces.find((x) => x.roomId === p.roomId)?.habitable ?? null,
-          perimeter: pts.length > 0 ? tour : null,
+          perimeter: p.surface?.pts.length ? perimetreDeLaPiece(p) : null,
           height: hauteurDeLaPiece(p),
           walls: p.walls.length,
           // La même surface murale qu'au PDF et à l'écran.
@@ -3538,6 +3531,7 @@ export function ResultScreen() {
       surfaceExacte: !!part.surface?.exact,
       centre: part.labelAt,
       murs: part.walls,
+      ilots: part.ilots,
       tousLesMurs: walls,
       ouvertures: openings,
       objets: objects.filter((o) => o.roomId === targetRoom.id),
