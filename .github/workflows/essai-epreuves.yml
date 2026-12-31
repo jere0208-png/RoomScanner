@@ -1,0 +1,28 @@
+# ESSAI, sur cette seule branche : les épreuves, loin de la machine partagée.
+name: Essai épreuves
+on: { push: { branches: [essai/plan-net-epreuves] } }
+concurrency: { group: essai-epreuves, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  epreuves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { lot: [cible, 1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Épreuves
+        run: |
+          mkdir -p /tmp/ep
+          if [ "${{ matrix.lot }}" != cible ]; then npx jest --shard=${{ matrix.lot }}/4 > /tmp/ep/tout-${{ matrix.lot }}.txt 2>&1; exit 0; fi
+          npx tsc --noEmit > /tmp/ep/tsc.txt 2>&1; npx eslint --quiet src App.tsx __tests__ > /tmp/ep/eslint.txt 2>&1
+          npx jest fenetreaurepos gain-export apercudossier tableaufini partageimage tableauenfeuille > /tmp/ep/cible.txt 2>&1; true
+      - name: Publier
+        if: always()
+        run: |
+          cd /tmp/ep; git init -q -b c; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -A; git commit -q --allow-empty -m "Épreuves ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "c:captures-epreuves-net-${{ matrix.lot }}"
