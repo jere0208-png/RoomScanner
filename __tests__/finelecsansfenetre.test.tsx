@@ -14,7 +14,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan, type SurfaceData } from 'react-native-room-scan';
-import { ChoixScan } from '../src/components/ChoixScan';
 import { ActionSheet } from '../src/components/Sheet';
 import { useRoomScan } from '../src/native/useRoomScan';
 import { ResultScreen } from '../src/screens/ResultScreen';
@@ -94,7 +93,7 @@ it('« Continuer » pose l’installation et le dit : ni fenêtre, ni alerte', a
   // Tant qu'on n'a pas continué, rien ne se pose : on peut encore refaire le scan.
   expect(poses()).toBe(0);
   await continuer(t);
-  expect(t.root.findAllByType(ChoixScan)).toHaveLength(0);
+  expect(t.root.findAll((x) => x.props.accessibilityRole === 'checkbox')).toHaveLength(0);
   expect(useAlerte.getState().courante).toBeNull();
   expect(poses()).toBeGreaterThan(0);
   expect(messages().map((m) => m!.texte)).toEqual([`${poses()} appareils posés. Tout se déplace.`]);
