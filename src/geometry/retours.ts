@@ -152,6 +152,36 @@ function galbe(pts: { x: number; y: number; n: number }[]): { pente: number; fle
   return { pente: (c - a) / (xc - xa), fleche: Math.abs(b - (a + c) / 2) };
 }
 
+/**
+ * UN VOILAGE TENDU, DROIT DU SOL AU PLAFOND, a la forme d'un doublage à trois
+ * millimètres près. Ce qui le trahit : ses plis TOMBENT. Le même creux se
+ * retrouve à la même place en haut et en bas, une bande sur deux ; le bruit
+ * d'une plaque, lui, n'a aucune raison d'y revenir.
+ */
+function plisQuiTombent(cs: readonly CelluleDeMur[], de: number, a: number): boolean {
+  const n = Math.ceil((a - de) / COL);
+  const profil = (garde: (c: CelluleDeMur) => boolean) => {
+    const par = Array.from({ length: n }, () => [] as { x: number; n: number }[]);
+    for (const c of cs) if (garde(c)) par[Math.floor((c.u - de) / COL)]?.push({ x: c.w, n: c.n });
+    const m = par.map((xs) => (pese(xs) >= 4 ? moyenne(xs) : NaN));
+    // La pente, une bosse longue ne sont pas des plis : chaque colonne contre ses trois voisines de chaque côté.
+    return m.map((x, i) => {
+      const v = m.slice(Math.max(0, i - 3), i + 4).filter((y) => !Number.isNaN(y));
+      return Number.isNaN(x) || v.length < 4 ? NaN : x - v.reduce((t, y) => t + y, 0) / v.length;
+    });
+  };
+  const pareils = (p: number[], q: number[]) => {
+    const deux = p.flatMap((x, i) => (Number.isNaN(x) || Number.isNaN(q[i]) ? [] : [[x, q[i]]]));
+    if (deux.length < 6) return false;
+    const [pq, pp, qq] = deux.reduce((t, [x, y]) => [t[0] + x * y, t[1] + x * x, t[2] + y * y], [0, 0, 0]);
+    return pq > 0.55 * Math.sqrt(pp * qq) && pq / deux.length > 0.00055 ** 2;
+  };
+  const vs = cs.map((c) => c.v).sort((p, q) => p - q);
+  const mi = vs[Math.floor(vs.length / 2)];
+  const paire = (c: CelluleDeMur) => Math.floor(c.v / BANDE) % 2 === 0;
+  return pareils(profil((c) => c.v < mi), profil((c) => c.v >= mi)) && pareils(profil(paire), profil((c) => !paire(c)));
+}
+
 /** Le nu du mur : RoomPlan le pose à deux centimètres et à un quart de degré près. */
 function nuDuMur(cells: readonly CelluleDeMur[]): { a: number; b: number; tremble: number } | null {
   const pres = cells.filter((c) => c.face === 0 && Math.abs(c.w) < 0.05);
@@ -229,15 +259,14 @@ function lireLesFacades(devant: readonly CelluleDeMur[], L: number, H: number): 
     const milieu = (devantW + derriereW) / 2;
     // LE RAIL : au-dessus du panneau de derrière, quelque chose se tient encore dans le plan de devant.
     const derriere = suite.filter((p) => p.w < milieu);
-    const rail = derriere.every((p) => {
+    const rail = Math.min(...derriere.map((p) => {
       const part = (cs: CelluleDeMur[]) => pese(cs.filter((c) => c.w > milieu && c.w < devantW + 0.03)) / Math.max(1, pese(cs));
       const la = haut.slice(p.i + 2, p.f - 1);
       const vues = la.filter((cs) => pese(cs) > 0);
-      if (vues.length < 0.5 * la.length) return false;
-      return part(la.flat()) >= 0.16 + part(par.slice(p.i + 2, p.f - 1).flat())
-        && vues.filter((cs) => cs.some((c) => c.w > milieu)).length >= 0.5 * vues.length;
-    });
-    if (!rail) continue;
+      if (vues.length < 0.5 * la.length || vues.filter((cs) => cs.some((c) => c.w > milieu)).length < 0.5 * vues.length) return 0;
+      return part(la.flat()) - part(par.slice(p.i + 2, p.f - 1).flat());
+    }));
+    if (rail < 0.16) continue;
     const [p, q] = [suite[0], suite[suite.length - 1]];
     out.push({ de: p.i * COL < 0.09 ? 0 : p.i * COL, a: (q.f + 1) * COL > L - 0.09 ? L : (q.f + 1) * COL, avance: devantW, decalage: devantW - derriereW, panneaux: suite.length });
   }
@@ -443,7 +472,10 @@ function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): 
       const [g, d] = [auCoin0 || petite || vue(jg), auCoin1 || petite || vue(jd)];
       if (!(g || (d && nuACote(de, -1))) || !(d || (g && nuACote(a, 1)))) { douter(r, 'sansJoue'); continue; }
       // Un doublage part d'un angle ; ce qui pend au milieu du mur, large et mince, est un tissu.
-      if (avance > 0 && avance < 0.22 && large > 1 && !auCoin0 && !auCoin1) { douter(r, 'rideau'); continue; }
+      if (avance > 0 && avance < 0.22 && large > 0.5) {
+        const pend = large > 1 && !auCoin0 && !auCoin1;
+        if (pend || plisQuiTombent(sien.filter((c) => c.u > de + 0.04 && c.u < a - 0.04), de, a)) { douter(r, 'rideau'); continue; }
+      }
       /*
         UN PANNEAU N'EST PAS UNE GAINE. Rien de ce qui se coffre au milieu d'un mur
         ne fait à la fois plus de 60 cm de large et moins de 10 de profond ; et
