@@ -729,6 +729,9 @@ export class Atelier {
     const sx = o.sx ?? 1;
     const sz = o.sz ?? 1;
     const g = this.groupe(mat, couleur);
+    // Un disque se débite à plat, un fuseau debout. Le tour gardait le fil de la pièce d'avant : sur un socle, le veinage changeait de sens à mi-pente, comme un autocollant posé au milieu.
+    const [large, haut] = [2 * Math.max(...profil.map((p) => p[0])), Math.max(...profil.map((p) => p[1])) - Math.min(...profil.map((p) => p[1]))];
+    this.debit = haut > large ? [0, 1, 0] : [1, 0, 0.9];
     const N2: [number, number][] = [];
     for (let k = 0; k + 1 < profil.length; k++) {
       const dr = profil[k + 1][0] - profil[k][0];

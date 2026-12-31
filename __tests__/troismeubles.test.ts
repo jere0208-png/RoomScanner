@@ -58,6 +58,17 @@ describe('Une table et sa chaise', () => {
     expect(large(bas)).toBeLessThan(large(haut) * 0.7);
   });
 
+  it('la table ronde : le veinage du socle et du plateau court dans un seul sens, sans disque au milieu', () => {
+    const m = sommets(faire('table', 'tableRonde', 1.1, 1.1, 0.75), bois);
+    const dessus = m.filter((s) => s.ny > 0.8);
+    expect(dessus.length).toBeGreaterThan(60);
+    expect(new Set(dessus.map((s) => s.fil))).toEqual(new Set([0]));
+    const socle = m.filter((s) => s.y > 0.001 && s.y < 0.041 && Math.hypot(s.x, s.z) > 0.06);
+    expect(socle.filter((s) => s.fil === 1)).toEqual([]);
+    // Le pied, lui, reste veiné debout.
+    expect(m.filter((s) => s.y > 0.7 && Math.hypot(s.x, s.z) < 0.06 && Math.abs(s.ny) < 0.3).every((s) => s.fil === 1)).toBe(true);
+  });
+
   it.each([[0.45, 0.5, 0.85], [0.42, 0.45, 0.95], [0.5, 0.55, 0.8]])('une chaise de %s × %s × %s tient dans son emprise, son dossier penche', (W, D, H) => {
     const s = sommets(faire('chair', 'chaise', W, D, H), () => true);
     expect(Math.max(...s.map((p) => Math.abs(p.x)))).toBeLessThanOrEqual(W / 2 + 1e-9);
