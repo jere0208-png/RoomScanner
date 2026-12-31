@@ -31,10 +31,14 @@ export const avanceDeLOeil = (t: number): number => sortie(t);
 
 /**
  * Les murs. Ils se lèvent tout de suite ; au retour ils se replient quand
- * l'œil est presque à plomb, sinon la maison s'écraserait sous nos yeux.
+ * l'œil est presque à plomb, sinon la maison s'écraserait sous nos yeux. Déjà à
+ * plomb, il n'y a rien à attendre : l'appui se voit aussitôt.
  */
-export const avanceDesMurs = (t: number, sens: SensDuPassage): number =>
-  sens === 'monte' ? sortie(t) : douce((t - 0.2) / 0.7);
+export const avanceDesMurs = (t: number, sens: SensDuPassage, penche = 90): number => {
+  if (sens === 'monte') return sortie(t);
+  const attente = 0.2 * borne(penche / 20);
+  return douce((t - attente) / (0.9 - attente));
+};
 
 /** Ce que dure le retour, selon ce qu'il reste à redresser et à tourner. */
 export function dureeDuRetour(de: View3DParams, vers: View3DParams): number {
@@ -60,7 +64,7 @@ export function posesDuPassage(c: CheminDuPassage, cadre: CadreDeLaMaquette, hau
   for (let i = 0; i <= POSES; i++) {
     const t = i / POSES;
     const vue = t >= 1 ? c.vers : vueEntre(c.de, c.vers, avanceDeLOeil(t));
-    out.push(avanceDesMurs(t, c.sens), ...cameraOrbite(vue, cadre.centre, cadre.rayon, cadre.layout, hautDesMurs));
+    out.push(avanceDesMurs(t, c.sens, Math.abs(c.de.tilt - c.vers.tilt)), ...cameraOrbite(vue, cadre.centre, cadre.rayon, cadre.layout, hautDesMurs));
   }
   return out;
 }

@@ -35,7 +35,7 @@ for SCENE in "${SCENES[@]}"; do
   xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
   xcrun simctl install "$SIM_UDID" "$APP_PATH"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
-  xcrun simctl launch "$SIM_UDID" "$APP_ID"
+  xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES
 
   # Deux chances : le pilote d'un simulateur à froid rate parfois son départ.
   for ESSAI in 1 2; do
@@ -43,7 +43,6 @@ for SCENE in "${SCENES[@]}"; do
     xcrun simctl io "$SIM_UDID" recordVideo --codec h264 --force "$FILM" 2> "$T/film.log" &
     PELLICULE=$!
     for _ in $(seq 100); do grep -q "Recording started" "$T/film.log" && break; sleep 0.1; done
-    DEBUT=$(python3 -c 'import time; print(time.time())')
     TEST_RUNNER_APP_ID="$APP_ID" xcodebuild test-without-building \
       -project "$T/Doigt.xcodeproj" -scheme Doigt -destination "id=$SIM_UDID" -derivedDataPath "$T/dd" \
       -only-testing:"Doigt/Passage/test$(echo "${NOM:0:1}" | tr a-z A-Z)${NOM:1}" > "$T/doigt.log" 2>&1
@@ -59,7 +58,8 @@ for SCENE in "${SCENES[@]}"; do
   fi
   DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
   cp "$DONNEES/tmp/passage.log" "$SORTIE/$FICHE-natif.txt" 2>/dev/null || true
-  python3 "$ICI/coupure.py" "$FILM" "$SORTIE/$FICHE-appuis.txt" "$DEBUT" "$SORTIE/$FICHE" || ECHECS=$((ECHECS + 1))
+  python3 "$ICI/journal.py" "$SORTIE/$FICHE-natif.txt" "$SORTIE/$FICHE-appuis.txt" || ECHECS=$((ECHECS + 1))
+  python3 "$ICI/coupure.py" "$FILM" "$SORTIE/$FICHE" || ECHECS=$((ECHECS + 1))
   ffmpeg -v error -y -i "$FILM" -vf scale=402:-2 -fps_mode passthrough -c:v libx264 -crf 26 -pix_fmt yuv420p "$SORTIE/$FICHE.mp4"
   echo "::endgroup::"
 done

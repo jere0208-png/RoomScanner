@@ -792,6 +792,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
+    journal.noter(window == nil ? "hors fenetre" : "en fenetre")
     if window != nil { reveiller() }
   }
 
@@ -843,19 +844,37 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     (un trou blanc), ni après (une attente pour rien).
   */
   @objc var onPremiereImage: RCTDirectEventBlock?
-  /// Écrit sur le fil principal, lu sur celui du rendu : un simple drapeau.
-  private var guetteLaPremiere = false
+  /*
+    PAS L'IMAGE EN COURS — film du 31/12/2026, plan ouvert puis « 3D » aussitôt :
+    une image déjà commencée, encore sans la maison, passait pour la première. Le
+    plan s'effaçait, la carte graphique découvrait les matières (cinq secondes sur
+    le simulateur), et la maison revenait d'un coup. Il faut donc deux images
+    COMMENCÉES après l'accrochage : la première a tout préparé, la seconde prouve
+    que la suite est prête à bouger.
+
+    Zéro : rien à guetter. Touché sous `verrouDeCourse`, par les deux fils.
+  */
+  private var imagesAGuetter = 0
+  private var imageCommencee = false
   private var premiereAnnoncee = false
 
   func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
     verrouDeCourse.lock()
     let arrivee = course.flatMap { $0.arrivee ? $0.numero : nil }
+    let compte = imageCommencee && imagesAGuetter > 0
+    if compte { imagesAGuetter -= 1 }
+    imageCommencee = false
+    let reste = imagesAGuetter
     verrouDeCourse.unlock()
+    journal.noter(String(format: "image %.4f", bati.presentation.scale.y))
     if let n = arrivee { DispatchQueue.main.async { [weak self] in self?.finirLaCourse(n) } }
-    guard guetteLaPremiere else { return }
-    guetteLaPremiere = false
+    guard compte else { return }
     DispatchQueue.main.async { [weak self] in
       guard let self = self, !self.premiereAnnoncee else { return }
+      guard reste == 0 else {
+        self.reveiller(0.2)
+        return
+      }
       self.premiereAnnoncee = true
       self.onPremiereImage?([:])
     }
@@ -1061,6 +1080,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
   }
 
+  private let journal = JournalDuPassage.partage
+
   /// La course est lue et avancée par le fil du rendu, posée par le principal.
   /// JAMAIS SceneKit sous ce verrou : le rendu tient déjà le sien.
   private let verrouDeCourse = NSLock()
@@ -1080,6 +1101,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       fini(false)
       return
     }
+    journal.noter("passer \(kVers)")
     // Avant de lire où l'on est : la course d'avant ne bouge plus.
     arreterLaCourse()
     verrouDeCourse.lock()
@@ -1104,6 +1126,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
     verrouDeCourse.lock()
+    imageCommencee = true
     guard var c = course, !c.arrivee else {
       verrouDeCourse.unlock()
       return
@@ -1151,6 +1174,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       placerOeil()
       reposerBientot()
     }
+    journal.noter("fini \(c.kVers) \(c.arrivee ? "dessinee" : "secours")")
     c.fini(true)
   }
 
@@ -1477,7 +1501,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
     }
     placerLesJours()
-    if !premiereAnnoncee && !gBati.childNodes.isEmpty { guetteLaPremiere = true }
+    if !premiereAnnoncee && !gBati.childNodes.isEmpty {
+      verrouDeCourse.lock()
+      imagesAGuetter = 2
+      // Celle qui est en route a commencé sans la maison.
+      imageCommencee = false
+      verrouDeCourse.unlock()
+    }
     reveiller()
   }
 
@@ -2818,4 +2848,31 @@ final class RoomScanVisiteRegie: NSObject {
 final class RoomScanVisiteManager: RCTViewManager {
   override static func requiresMainQueueSetup() -> Bool { true }
   override func view() -> UIView! { RoomScanVisite() }
+}
+
+/**
+ * CE QUE LA CARTE GRAPHIQUE A VRAIMENT DESSINÉ pendant un passage — le film de
+ * l'iPhone simulé manque des images ; elle, non. Muet, sauf lancé par nos essais
+ * avec `-journal-passage YES` (voir `tools/film-passage`).
+ */
+final class JournalDuPassage {
+  static let partage = JournalDuPassage()
+  private let plume = DispatchQueue(label: "journal.passage")
+  private let cahier: FileHandle?
+
+  private init() {
+    guard UserDefaults.standard.bool(forKey: "journal-passage") else {
+      cahier = nil
+      return
+    }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("passage.log")
+    FileManager.default.createFile(atPath: url.path, contents: nil)
+    cahier = try? FileHandle(forWritingTo: url)
+  }
+
+  func noter(_ quoi: @autoclosure () -> String) {
+    guard let cahier = cahier else { return }
+    let ligne = String(format: "%.4f ", Date().timeIntervalSince1970) + quoi() + "\n"
+    plume.async { cahier.write(Data(ligne.utf8)) }
+  }
 }

@@ -209,3 +209,31 @@ it('la hauteur et son pivot se posent ensemble : le logement ne retombe pas à p
   expect(corps).toContain('noterLaLevee(k, y)');
   expect(corps).not.toMatch(/^\s*(solY|levee) = /m);
 });
+
+it('« prête » attend deux images commencées après l’accrochage, jamais celle qui était en route', () => {
+  const { readFileSync } = require('fs');
+  const { join } = require('path');
+  const swift: string = readFileSync(join(__dirname, '../modules/react-native-room-scan/ios/RoomScanVisite.swift'), 'utf8');
+  const corps = (nom: string) => {
+    const a = swift.indexOf(nom);
+    expect(a).toBeGreaterThan(0);
+    return swift.slice(a, swift.indexOf('\n  }\n', a));
+  };
+  expect(corps('private func accrocher(')).toMatch(/imagesAGuetter = 2[\s\S]*imageCommencee = false/);
+  expect(corps('updateAtTime time')).toContain('imageCommencee = true');
+  expect(corps('didRenderScene scene')).toMatch(/imageCommencee && imagesAGuetter > 0[\s\S]*guard reste == 0/);
+});
+
+it('au retour, une maquette déjà à plomb se replie sans attendre ; penchée, elle se redresse d’abord', () => {
+  const { avanceDesMurs } = require('../src/ui/passageMaquette');
+  expect(avanceDesMurs(0.1, 'descend', 0)).toBeGreaterThan(0.02);
+  expect(avanceDesMurs(0.15, 'descend', 60)).toBe(0);
+  for (const penche of [0, 10, 60]) {
+    let k = 0;
+    for (let t = 0; t <= 1.001; t += 0.05) {
+      expect(avanceDesMurs(t, 'descend', penche)).toBeGreaterThanOrEqual(k);
+      k = avanceDesMurs(t, 'descend', penche);
+    }
+    expect(k).toBe(1);
+  }
+});
