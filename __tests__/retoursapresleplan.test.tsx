@@ -12,6 +12,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan } from 'react-native-room-scan';
 import { dunTrait, enRendantLaMain, type ParEtapes } from '../src/geometry/parEtapes';
+import { lireLesMurs } from '../src/geometry/retours';
 import { useRoomScan } from '../src/native/useRoomScan';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { useScanStore } from '../src/store/scanStore';
@@ -43,7 +44,8 @@ const scanner = async (r: object) => {
 };
 const attendre = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 const retours = () => usePannes.getState().dernierScan?.reliefs?.retours;
-const releveGarde = async () => JSON.parse((await fichierDuReleveBrut((await lesRelevesBruts())[0]))!.contenu).releve;
+const fichier = async () => JSON.parse((await fichierDuReleveBrut((await lesRelevesBruts())[0]))!.contenu);
+const releveGarde = async () => (await fichier()).releve;
 
 beforeEach(async () => {
   jest.useFakeTimers();
@@ -76,6 +78,8 @@ it('le plan d’abord ; la lecture ensuite, sans toucher au plan ni à « Annule
   const brut = await releveGarde();
   expect(brut.retours).toHaveLength(2);
   expect(brut).not.toHaveProperty('devants');
+  // Ses points sont à côté : un vrai relevé se relit au banc, avec le lecteur du jour.
+  expect(dunTrait(lireLesMurs((await fichier()).points.devants))).toEqual(brut.retours);
   expect(await lesRelevesBruts()).toHaveLength(1);
 });
 
