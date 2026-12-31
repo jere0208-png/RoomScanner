@@ -132,8 +132,10 @@ export function numeroter(circuits: Circuit[], reperes: Reperes | null | undefin
     d'abord : une plaque RJ45 + prise est sur deux circuits, et les prises ne
     prennent pas le numéro des courants faibles. Un numéro retiré ne revient
     qu'à un circuit de sa nature : la plaque remise à la place d'un radiateur
-    n'hérite pas du sien.
+    n'hérite pas du sien. Et un numéro ÉCRIT passe avant un numéro seulement
+    vu : quand un ajout le rejoint, c'est l'étiquette collée qui reste.
   */
+  const vu = (r: RepereDeCircuit) => (r.n > reperes.fixe.c ? 1 : 0);
   const paires = circuits
     .flatMap((c, i) =>
       reperes.circuits.map((r) => ({
@@ -144,7 +146,7 @@ export function numeroter(circuits: Circuit[], reperes: Reperes | null | undefin
       })),
     )
     .filter(({ i, r, communs, rang }) => communs > 0 && (rang < 2 || (!r.hors && r.nature !== 'vdi' && circuits[i].nature !== 'vdi')))
-    .sort((a, b) => a.rang - b.rang || b.communs - a.communs || a.r.n - b.r.n || a.i - b.i);
+    .sort((a, b) => a.rang - b.rang || vu(a.r) - vu(b.r) || b.communs - a.communs || a.r.n - b.r.n || a.i - b.i);
   const trouve = new Map<number, RepereDeCircuit>();
   const pris = new Set<RepereDeCircuit>();
   for (const { i, r } of paires) {
