@@ -13,8 +13,8 @@
  *   1. le SCAN — un viseur au centre et trois boutons « Prise · Inter ·
  *      Lumière », sur l'écran de la première impression (la pose a depuis
  *      quitté le scan pour tout le monde : voir `scansanspose`) ;
- *   2. la FIN DU SCAN — « Électricité proposée aux normes », à cocher : elle
- *      aurait posé des socles que le plan, ensuite, cache ;
+ *   2. la FIN DU SCAN — « Électricité proposée aux normes » aurait posé des
+ *      socles que le plan, ensuite, cache ;
  *   3. MES SCANS — la vignette peignait en rouge les pièces non conformes à
  *      la NF C 15-100. Sans une prise posée, TOUTES le sont : le salon de
  *      quelqu'un qui n'a rien demandé sortait en défaut ;
@@ -37,11 +37,11 @@ jest.mock('../src/native/account', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { Line } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScanScreen } from '../src/screens/ScanScreen';
-import { ChoixScan } from '../src/components/ChoixScan';
 import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { SignInScreen } from '../src/screens/SignInScreen';
 import { PaywallScreen } from '../src/screens/PaywallScreen';
@@ -94,7 +94,7 @@ const textesDe = (t: TestRenderer.ReactTestRenderer) =>
 
 const libelles = (t: TestRenderer.ReactTestRenderer) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .map((n) => String(n.props.accessibilityLabel ?? ''));
 
 const PIECES = SNAPSHOT_ROOMS.map((r, i) => ({
@@ -129,29 +129,8 @@ describe('1 — le scan : un scanner, pas un outil de pose', () => {
 
 });
 
-describe('2 — la fin du scan ne propose que ce qui se verra', () => {
-  const cases = (t: TestRenderer.ReactTestRenderer) =>
-    t.root
-      .findAllByType(TouchableOpacity)
-      .filter((n) => n.props.accessibilityRole === 'checkbox')
-      .map((n) => pourChercher(String(n.props.accessibilityLabel)));
-
-  it('grand public : les meubles détectés, pas l’électricité', () => {
-    const t = monter(
-      <ChoixScan visible meubles={3} elec={false} onValider={jest.fn()} onClose={jest.fn()} />,
-    );
-    const vu = cases(t);
-    expect(vu).toHaveLength(1);
-    expect(vu[0]).toContain('meuble');
-    expect(pourChercher(textesDe(t))).not.toContain('nf c 15-100');
-  });
-
-  it('électricien : la ligne de la norme est toujours là', () => {
-    const t = monter(<ChoixScan visible meubles={3} onValider={jest.fn()} onClose={jest.fn()} />);
-    expect(cases(t)).toHaveLength(2);
-  });
-
-  it('et sans meuble détecté, le grand public n’a rien à cocher : la feuille ne s’ouvre pas', () => {
+describe('2 — la fin du scan ne pose que ce qui se verra', () => {
+  it('grand public : rien ne se pose, et l’arrivage est consommé', () => {
     enMode(false);
     act(() => {
       useScanStore.getState().reset();
@@ -168,11 +147,11 @@ describe('2 — la fin du scan ne propose que ce qui se verra', () => {
         arrivage: { meubles: 0 },
       });
     });
-    const t = monter(<ResultScreen />);
+    monter(<ResultScreen />);
     act(() => jest.advanceTimersByTime(400));
-    const choix = t.root.findAllByType(ChoixScan)[0];
-    expect(choix?.props.visible ?? false).toBe(false);
-    // La question est consommée : elle ne reviendra pas plus tard.
+    expect(useScanStore.getState().fixtures).toEqual([]);
+    expect(useScanStore.getState().ceiling).toEqual([]);
+    // Consommé : allumer le mode plus tard ne posera rien tout seul.
     expect(useScanStore.getState().arrivage).toBeNull();
   });
 });

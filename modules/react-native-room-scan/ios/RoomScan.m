@@ -13,6 +13,9 @@ RCT_EXTERN_METHOD(mettreDeCoteLeScan:(nonnull NSNumber *)jeton)
 RCT_EXTERN_METHOD(reprendreDeCote:(nonnull NSNumber *)jeton)
 RCT_EXTERN_METHOD(garderDeCote:(nonnull NSArray *)jetons)
 RCT_EXTERN_METHOD(resumeRoomScan)
+RCT_EXTERN_METHOD(prendreLeSecours:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(effacerLeSecours)
+RCT_EXTERN_METHOD(garderLeSecours)
 RCT_EXTERN_METHOD(cameraStatus:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(requestCamera:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(setTorch:(BOOL)on resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
@@ -49,7 +52,7 @@ RCT_EXTERN_METHOD(appleSignIn:(RCTPromiseResolveBlock)resolve reject:(RCTPromise
 RCT_EXTERN_METHOD(purchasePro:(NSString *)productId
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(restorePro:(NSString *)productId
+RCT_EXTERN_METHOD(restorePro:(NSArray *)productIds
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(proExpiry:(NSArray *)productIds
@@ -136,7 +139,13 @@ RCT_EXPORT_VIEW_PROPERTY(styles, NSArray)
 RCT_EXTERN_METHOD(camera:(NSString *)cle valeurs:(NSArray *)valeurs)
 RCT_EXTERN_METHOD(orbite:(NSString *)cle valeurs:(NSArray *)valeurs)
 RCT_EXTERN_METHOD(levee:(NSString *)cle k:(nonnull NSNumber *)k solY:(nonnull NSNumber *)solY)
-RCT_EXTERN_METHOD(construire:(NSString *)cle monte:(BOOL)monte pivot:(nonnull NSNumber *)pivot duree:(nonnull NSNumber *)duree)
+RCT_EXTERN_METHOD(passer:(NSString *)cle
+                  poses:(NSArray *)poses
+                  kVers:(nonnull NSNumber *)kVers
+                  pivot:(nonnull NSNumber *)pivot
+                  duree:(nonnull NSNumber *)duree
+                  repart:(BOOL)repart
+                  fini:(RCTResponseSenderBlock)fini)
 RCT_EXTERN_METHOD(realiteAugmentee:(NSString *)cle
                   secours:(NSString *)secours
                   resolve:(RCTPromiseResolveBlock)resolve

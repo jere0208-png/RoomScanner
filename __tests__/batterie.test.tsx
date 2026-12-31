@@ -33,7 +33,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { readFileSync } from 'node:fs';
@@ -109,7 +110,8 @@ describe('2 — l’échantillonneur ne lit l’image que si l’œil a bougé',
     expect(tick).toContain('dernierePose');
     // La comparaison vient AVANT la lecture de l'image : c'est elle qui coûte.
     expect(tick.indexOf('dernierePose')).toBeLessThan(tick.indexOf('FrameImage(camera:'));
-    expect(s).toMatch(/SEUIL_DEPLACEMENT|seuilDeplacement/);
+    // Le seuil vit dans la règle, déroulée sur Linux (`tools/essais-swift`, `laPoseLue`).
+    expect(natif('RoomScanMemoire.swift')).toMatch(/struct PoseLue \{\s+private static let DEPLACEMENT: Float = 0\.02/);
   });
 });
 
@@ -161,7 +163,7 @@ describe('et l’on mesure', () => {
     });
     arbre = t;
     const fin = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.findAllByType(Text).some((x) => x.props.children === 'Terminer'))!;
     await act(async () => {
       await fin.props.onPress();

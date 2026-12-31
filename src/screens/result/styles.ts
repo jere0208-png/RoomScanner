@@ -213,10 +213,9 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
   },
   canvas: { flex: 1 },
-  /** Le plan posé sur la maquette, le temps du passage de l'un à l'autre. */
+  /** Le plan posé sur la maquette, toujours : l'un des deux seul se voit. */
   planPose: { ...StyleSheet.absoluteFill, zIndex: 1 },
-  /** La maquette prête d'avance, sous le plan : là, mais ni vue ni touchée. */
-  maquetteEndormie: { ...StyleSheet.absoluteFill, zIndex: -1 },
+  maquetteDessous: { ...StyleSheet.absoluteFill, zIndex: 0 },
   /** L'avertissement des gaines : en haut du plan, lisible sur tout fond. */
   avisGaines: {
     position: 'absolute',
@@ -310,6 +309,9 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     gap: 12,
   },
   photoLegende: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', flex: 1 },
+  photoBarreHaute: { flexWrap: 'wrap', justifyContent: 'space-between' },
+  photoLegendeSeule: { flexBasis: '100%' },
+  photoAutre: { color: '#7FB2FF', fontSize: 13, fontWeight: '700' },
   photoSuppr: { color: '#FF6B6B', fontSize: 13, fontWeight: '600' },
   /* Pourquoi la photo manque, posé sur le fond noir de la fiche. */
   photoManque: {
@@ -1340,7 +1342,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* Une carte de pouce, pas une pilule : trois par rangée, le symbole en
      grand, le nom dessous. */
   elecChip: {
-    width: '31.5%',
+    // Trois par rangée jusque sur un écran de 375 : à 31,5 %, la troisième passait à la ligne.
+    width: '31%',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,

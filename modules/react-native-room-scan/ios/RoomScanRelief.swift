@@ -70,9 +70,13 @@ final class GardienDuRelief {
   /// Retiré pendant la pause, et le suivi n'a pas lâché depuis : la même
   /// origine, donc le maillage d'avant vaut encore à la reprise.
   private var maillageTient = false
+  /// L'app était tombée au scan d'avant, tant de fois de suite.
+  private var plantages = 0
 
   /// Levé tant que notre maillage tourne ; encore là au scan suivant, l'app est tombée.
   private static let CLE_EN_COURS = "echoplan.relief.enCours"
+  /// Combien de fois de suite l'app est tombée ainsi (voir `renonceApresPlantage`).
+  private static let CLE_PLANTAGES = "echoplan.relief.plantages"
 
   // MARK: - Cycle de vie
 
@@ -118,6 +122,7 @@ final class GardienDuRelief {
     secondesEnPause = 0
     chaleurEnPause = 0
     maillageTient = false
+    plantages = 0
   }
 
   private static func refus() -> String? {
@@ -148,7 +153,13 @@ final class GardienDuRelief {
     departA = CACurrentMediaTime()
     if UserDefaults.standard.bool(forKey: Self.CLE_EN_COURS) {
       UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
-      regle.renoncer("plantage")
+      let deSuite = UserDefaults.standard.integer(forKey: Self.CLE_PLANTAGES) + 1
+      UserDefaults.standard.set(deSuite, forKey: Self.CLE_PLANTAGES)
+      plantages = deSuite
+      let v = ProcessInfo.processInfo.operatingSystemVersion
+      if RegleDuRelief.renonceApresPlantage(deSuite: deSuite, ios: v.majorVersion, v.minorVersion) {
+        regle.renoncer("plantage")
+      }
     }
     compteur.demarrer(session: session)
     let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.battre() }
@@ -256,6 +267,8 @@ final class GardienDuRelief {
     minuterie = nil
     guet?.invalidate()
     guet = nil
+    // Notre maillage a tourné, et l'app est toujours là : le compte repart.
+    if regle.parNous, !enPause { UserDefaults.standard.removeObject(forKey: Self.CLE_PLANTAGES) }
     enPause = false
     compteur.arreter()
     UserDefaults.standard.set(false, forKey: Self.CLE_EN_COURS)
@@ -411,6 +424,7 @@ final class GardienDuRelief {
     relief["fil"] = fil.enNombres(pourquoi: regle.pourquoi, parNous: regle.parNous)
     if let p = plans { relief["plans"] = p }
     if let a = premiereAncre { relief["premiereAncre"] = a }
+    if plantages > 0 { relief["plantages"] = plantages }
     var out: [String: Any] = [
       "secondes": secondes,
       "relief": relief,

@@ -513,12 +513,13 @@ import {
   type Place,
 } from '../geometry/cotes';
 import { haptic, releaseHaptic } from '../ui/haptic';
-import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
+import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
 import { useModeElec } from '../store/usage';
 import { frM2 } from '../ui/mots';
+import { Presse } from './Presse';
 import {
   BORNES_DES_MOTS,
   cadrerLePlan,
@@ -687,6 +688,13 @@ interface Props {
   onRecadreur?: (recadrer: (() => void) | null) => void;
   /** Mode édition : sélection des murs + poignées de coin. */
   editable: boolean;
+  /**
+   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE OU UN MEUBLE RÉPOND QUAND MÊME à un
+   * appui franc : l'écran passe alors en édition avec l'élément choisi (voir
+   * `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne change : un mur, une
+   * pièce, un glissé gardent l'effet qu'ils ont hors édition.
+   */
+  toucherOuvre?: boolean;
   selectedWallId: string | null;
   onSelectWall: (id: string | null) => void;
   /**
@@ -1068,6 +1076,17 @@ function croisee(a: { x: number; y: number }, b: { x: number; y: number }, c: { 
   const s = ((c.x - a.x) * uy - (c.y - a.y) * ux) / det;
   return t >= 0 && t <= 1 && s >= 0 && s <= 1 ? { x: a.x + ux * t, y: a.y + uy * t } : null;
 }
+/** La place d'un nom chez lui, gardée d'un plan à l'autre tant que sa pièce et ce qui la touche n'ont pas bougé. */
+interface PlaceSue extends Pick<NomPose, 'pos' | 'textes' | 'echelle'> {
+  boite: { w: number; h: number };
+  gene: boolean;
+  posee: PoseDuNom;
+  place: boolean;
+  /** Son autre écriture, selon la façon dont il s'est posé. */
+  amples: Map<PoseDuNom, NomPose['ample']>;
+  /** Chez lui malgré une porte, quand son trait traverserait la voisine. */
+  malgreTout?: { textes: NomPose['textes']; f: number; trouve: { cand: Pt; box: { w: number; h: number } } | null };
+}
 /** Le milieu de sa boîte sur la feuille `m`, écrit `k` fois plus grand qu'à l'ouverture. */
 const milieuDuNom = (car: NomPose, m: Pick<EffMapping, 'toPx'>, k: number) => {
   const q = m.toPx(car.accroche);
@@ -1203,10 +1222,9 @@ function ChoixSousLeDoigt({
       <View style={[styles.choixCarte, { left, top: Math.max(plafond, top), width: LARGEUR }]} accessibilityRole="menu">
         <Text style={styles.choixTitre} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${choix.cibles.length} éléments ici`}</Text>
         {choix.cibles.map((cb) => (
-          <TouchableOpacity
+          <Presse
             key={cb.cle}
             style={styles.choixLigne}
-            activeOpacity={0.6}
             accessibilityRole="menuitem"
             accessibilityLabel={`Choisir ${cb.libelle}`}
             onPress={() => {
@@ -1222,7 +1240,7 @@ function ChoixSousLeDoigt({
                 {cb.genre}
               </Text>
             </View>
-          </TouchableOpacity>
+          </Presse>
         ))}
       </View>
     </>
@@ -1300,6 +1318,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onViseur,
   onRecadreur,
   editable,
+  toucherOuvre = false,
   selectedWallId,
   onSelectWall,
   cableRoutes: cableRoutesDemandees,
@@ -1376,6 +1395,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     Une décision prise à la source ne s'oublie pas en route.
   */
   const modeElec = useModeElec();
+  /** Les menuiseries et les meubles répondent-ils au doigt ? Voir `toucherOuvre`. */
+  const prenable = editable || toucherOuvre;
   const showFixtures = modeElec && showFixturesDemande;
   const showCeiling = modeElec ? showCeilingDemande : false;
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
@@ -1719,6 +1740,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     mx0: 0,
     my0: 0,
     a0: 0,
+    /** La rotation a franchi son seuil, et de combien elle a tourné (voir `torsionDuPincement`). */
+    libre: false,
+    tourne: 0,
   });
   /*
     LE RECALAGE, VU DU GESTE.
@@ -1760,6 +1784,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const snapshot = (e: GestureResponderEvent, g: { dx: number; dy: number }) => {
     const t = doigtsDe(e);
+    // Un troisième doigt posé ou levé ne remet pas en prise un plan qui tourne ;
+    // un pincement qui (re)commence, si.
+    const libre = navBase.current.mode === 'pinch' && t.length >= 2 && navBase.current.libre;
     navBase.current = {
       v: vueVive.current,
       mode: t.length >= 2 ? 'pinch' : 'pan',
@@ -1772,6 +1799,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       mx0: t.length >= 2 ? (t[0].pageX + t[1].pageX) / 2 : 0,
       my0: t.length >= 2 ? (t[0].pageY + t[1].pageY) / 2 : 0,
       a0: t.length >= 2 ? touchAngle(t) : 0,
+      libre,
+      tourne: 0,
     };
     /*
       Le recalage aussi repart d'ici : sa course se compte en petits pas
@@ -2006,7 +2035,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         vueVive.current = viewRef.current;
         // Le recalage repart de zero a chaque prise (dans `snapshot`) : le
         // decalage se compte en petits pas, et un geste qui commence
-        // n'herite pas du precedent.
+        // n'herite pas du precedent. La rotation non plus : elle repasse son seuil.
+        navBase.current.libre = false;
         snapshot(e, g);
       },
       /*
@@ -2043,9 +2073,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           );
           const mx = (t[0].pageX + t[1].pageX) / 2;
           const my = (t[0].pageY + t[1].pageY) / 2;
-          let twist = touchAngle(t) - base.a0;
-          if (twist > Math.PI) twist -= 2 * Math.PI;
-          if (twist < -Math.PI) twist += 2 * Math.PI;
+          // Zoomer ne fait pas tourner : la rotation attend un angle franc.
+          const twist = torsionDuPincement(base, touchAngle(t), d);
           /*
             LE PINCEMENT EST UNE ÉCHELLE, PAS UN RECALCUL.
 
@@ -2167,11 +2196,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /*
     RECADRER — UN APPUI, ET LE PLAN REVIENT DROIT ET ENTIER.
 
-    Le pincement fait aussi tourner librement le plan, et un quart de degré
-    s'introduit vite en zoomant : cotes et cartouches s'écrivent alors de
-    travers. Rien ne ramenait le plan droit et entier à l'écran, il fallait
-    le redresser à deux doigts sans repère. L'écran porte donc une pastille
-    « Recadrer » tant que le cadrage n'est pas celui d'ouverture.
+    Deux doigts qui vrillent franchement tournent aussi le plan (voir
+    `torsionDuPincement`) : cotes et cartouches s'écrivent alors de travers.
+    Rien ne ramenait le plan droit et entier à l'écran, il fallait le redresser à
+    deux doigts sans repère. L'écran porte donc une pastille « Recadrer » tant
+    que le cadrage n'est pas celui d'ouverture.
 
     LE RECADRAGE PREND LE CHEMIN DU LÂCHER (`poserLeGeste`) : la vue visée
     devient `vueVive`, et le lâcher pose couche neuve et cadrage dans le
@@ -2775,8 +2804,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     glissement n'entrent ici. Seul un plan qui change (un mur, un meuble, une
     porte, un nom, le mode) la relance.
   */
+  const placesSues = useRef(new Map<string, PlaceSue>());
   const nomsRanges = useMemo(() => {
     const out = new Map<string, NomPose>();
+    const connues = placesSues.current;
+    placesSues.current = new Map();
     if (!mMots || !showSurfaces || !cadreDesNoms) return out;
     const foots = objects.map((o) => footprintOf(o, partOf, facesPlan));
     const obstacles = [
@@ -2952,6 +2984,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
      * lirait comme le sien —, à distance de la façade et de la bande où
      * s'écrivent ses cotes, dans le cadre, et sans toucher un autre cartouche.
      */
+    const etendues = contoursPx.map((cp) => boiteDePoints(cp.map((e) => ({ x: e.x, y: e.z }))));
     const horsDesPieces = (part: RoomPart, w: number, h: number, deja: Boite[]) => {
       const contour = part.surface?.pts;
       if (!contour || contour.length < 3) return null;
@@ -2993,13 +3026,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             const y0 = b.y - marge;
             const lx = b.w + 2 * marge;
             const ly = b.h + 2 * marge;
+            if (deja.some((o) => !(b.x > o.x + o.w + 3 || o.x > b.x + b.w + 3 || b.y > o.y + o.h + 3 || o.y > b.y + b.h + 3))) continue;
+            // Vingt-cinq points contre chaque pièce, c'était le plus long du lâcher : seules celles que la boîte touche comptent.
+            const touchees = contoursPx.filter((_, i) => {
+              const e = etendues[i];
+              return e.x <= x0 + lx && e.x + e.w >= x0 && e.y <= y0 + ly && e.y + e.h >= y0;
+            });
             const echantillons: Pt[] = [];
             for (let i = 0; i <= 4; i++) {
               for (let j = 0; j <= 4; j++) echantillons.push({ x: x0 + (lx * i) / 4, z: y0 + (ly * j) / 4 });
             }
-            if (echantillons.some((e) => contoursPx.some((cp) => insidePoly(e, cp)))) continue;
-            if (contoursPx.some((cp) => cp.some((e) => e.x > x0 && e.x < x0 + lx && e.z > y0 && e.z < y0 + ly))) continue;
-            if (deja.some((o) => !(b.x > o.x + o.w + 3 || o.x > b.x + b.w + 3 || b.y > o.y + o.h + 3 || o.y > b.y + b.h + 3))) continue;
+            if (echantillons.some((e) => touchees.some((cp) => insidePoly(e, cp)))) continue;
+            if (touchees.some((cp) => cp.some((e) => e.x > x0 && e.x < x0 + lx && e.z > y0 && e.z < y0 + ly))) continue;
             // Le rappel mène juste en deçà du mur, du côté du cartouche.
             let dedans = depart;
             for (let t = 0; t <= 1; t += 0.02) {
@@ -3164,26 +3202,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // Juste après le cartouche à deux lignes en toutes lettres.
         variantes.splice(textes.length > 2 ? 2 : 1, 0, ...enLigne);
       }
-      let retenues = dernier;
-      let boite = emprise(dernier);
-      let echelle = 1;
-      let pos = part.labelAt;
-      let gene = true;
-      let rappel: Pt | undefined;
-      let posee: PoseDuNom = 'force';
       const contour = part.surface?.pts;
       /*
         L'EMPRISE DE LA PIÈCE, une fois : un cartouche plus large ou plus haut
         qu'elle n'y tiendra nulle part, inutile d'essayer ses cent vingt-neuf
         places (c'était la moitié du temps d'un lâcher sur trente pièces).
       */
-      const bornes =
-        contour && contour.length >= 3
-          ? {
-              w: Math.max(...contour.map((q) => q.x)) - Math.min(...contour.map((q) => q.x)),
-              h: Math.max(...contour.map((q) => q.z)) - Math.min(...contour.map((q) => q.z)),
-            }
-          : null;
+      const bornes = contour && contour.length >= 3 ? boiteDePoints(contour.map((q) => ({ x: q.x, y: q.z }))) : null;
       /*
         UNE PIÈCE ENCLAVÉE DANS UNE AUTRE — la salle d'eau au milieu d'un
         plateau. Le nom de la grande se posait à cheval sur ses murs, et
@@ -3203,6 +3228,33 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           }
           return coins.some((k) => pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2);
         });
+      /*
+        UN MEUBLE POSÉ NE FAIT CHERCHER QUE SA PIÈCE. Chaque lâcher cherchait
+        la place des trente noms, une demi-seconde. Une pièce ne regarde que ce
+        qui la touche, et sa signature dit TOUT ce qu'elle regarde : la même
+        signature, la même place. Dehors, les noms dépendent les uns des autres :
+        ceux-là se cherchent à chaque fois.
+      */
+      // Il tient dans sa pièce : au-delà, rien ne le touche. Sur un plan tourné, `mordu` le compte à plat et déborde un peu.
+      const autour = 2 * airDuNom + (bornes && rotMots ? Math.hypot(bornes.w, bornes.h) / 2 : 0);
+      const [obstaclesIci, aeresIci, serresIci, horsMeublesIci, portesIci, meublesIci] = [obstacles, aeres, serres, horsMeubles, portes, meublesPoses].map((lot) =>
+        !bornes
+          ? lot
+          : lot.filter(
+              (o) =>
+                o.x + o.rx + autour > bornes.x && o.x - o.rx - autour < bornes.x + bornes.w &&
+                o.z + o.rz + autour > bornes.y && o.z - o.rz - autour < bornes.y + bornes.h,
+            ),
+      );
+      const mursVus = (p: RoomPart) => p.walls.map((w) => [w.type, w.a.x, w.a.z, w.b.x, w.b.z, epaisseurDe(w)]);
+      const signature = JSON.stringify([
+        mMots.scale, rotMots, k, pleinCadre, roomName, textes, enCourt.has(famille(part)), part.surface?.area,
+        part.labelAt, contour, mursVus(part), enclaves.map((p) => [p.surface!.pts, mursVus(p)]),
+        obstaclesIci, horsMeublesIci, portesIci, meublesIci.length,
+      ]);
+      const sue = connues.get(signature);
+      let { textes: retenues, boite, echelle, pos, gene, posee } = sue ?? { textes: dernier, boite: emprise(dernier), echelle: 1, pos: part.labelAt, gene: true, posee: 'force' as PoseDuNom };
+      let rappel: Pt | undefined;
       const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste = false) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
@@ -3220,6 +3272,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
             return null;
           }
+          // Les meubles d'abord : ils coûtent dix fois moins à juger que les murs.
+          if (!garde(cand, lw, lh)) return null;
           /*
             LE CARTOUCHE TIENT DANS SA PIÈCE, À L'ÉCART DES MURS — sans quoi,
             dans une petite pièce, il débordait sur le mur et lui volait le
@@ -3244,7 +3298,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             );
             if (deborde || surUneEnclave(coins, cand)) return null;
           }
-          if (!garde(cand, lw, lh)) return null;
           return cout ? cout(cand, lw, lh) : 0;
         };
         const centre = autour ?? part.labelAt;
@@ -3292,9 +3345,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Le nom d'une grande pièce ne descend sous les cotes que s'il ne tient pas autrement.
       const grande = !pleinCadre && (part.surface?.area ?? 0) >= GRANDE_PIECE;
       const auLarge = grande ? enClair.filter(([, f]) => f >= SERRE_DES_GRANDES) : [];
-      premier: for (const [lot, gardes] of [
-        [auLarge, aeres], [auLarge, serres], [auLarge, obstacles],
-        [enClair, aeres], [enClair, serres], [enClair, obstacles], [brefsDAbord, aeres], [brefsDAbord, obstacles],
+      premier: for (const [lot, gardes] of sue ? [] : [
+        [auLarge, aeresIci], [auLarge, serresIci], [auLarge, obstaclesIci],
+        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
       ] as const) {
         for (const [essai, f] of lot) {
           const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
@@ -3302,10 +3355,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
           const aLAise =
-            gardes === aeres
+            gardes === aeresIci
               ? null
-              : chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, aeres, rotMots), f, undefined, trouve.cand) ??
-                chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, serres, rotMots), f, undefined, trouve.cand);
+              : chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, aeresIci, rotMots), f, undefined, trouve.cand) ??
+                chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, serresIci, rotMots), f, undefined, trouve.cand);
           pos = (aLAise ?? trouve).cand;
           retenues = essai;
           boite = trouve.box;
@@ -3322,11 +3375,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         n'est libre, le cartouche à surface se pose PAR-DESSUS un meuble
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
-      let place = !gene;
+      let place = sue ? sue.place : !gene;
       const air = airDuNom;
       /** La part du cartouche posée sur des meubles, ou contre eux. */
       const mordu = (cand: Pt, lw: number, lh: number, air: number) =>
-        meublesPoses.reduce((s, o) => {
+        meublesIci.reduce((s, o) => {
           const lx = Math.min(cand.x + lw / 2, o.x + o.rx + air) - Math.max(cand.x - lw / 2, o.x - o.rx - air);
           const lz = Math.min(cand.z + lh / 2, o.z + o.rz + air) - Math.max(cand.z - lh / 2, o.z - o.rz - air);
           return s + (lx > 0 && lz > 0 ? (lx * lz) / (lw * lh) : 0);
@@ -3334,7 +3387,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Mordre sur le trait coûte plus que manquer d'air.
       const couvert = (cand: Pt, lw: number, lh: number) => mordu(cand, lw, lh, air) + 2 * mordu(cand, lw, lh, 0);
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
-      for (const interdits of [horsMeubles, portes]) {
+      for (const interdits of sue ? [] : [horsMeublesIci, portesIci]) {
         if (place) break;
         /*
           LE MOINS POSSIBLE SUR LE MEUBLE — contrôle du 30/12 : « Bureau »
@@ -3365,10 +3418,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           boite = trouve.box;
           echelle = f;
           place = true;
-          posee = interdits === portes ? 'portes' : 'meubles';
+          posee = interdits === portesIci ? 'portes' : 'meubles';
           if (trouve.prix <= 0.02) break;
         }
       }
+      const gardee: PlaceSue = sue ?? { textes: retenues, boite, echelle, pos, gene, posee, place, amples: new Map() };
+      placesSues.current.set(signature, gardee);
       /*
         ET SI LA PIÈCE EST TROP PETITE POUR LUI, IL SORT — avec un trait de
         rappel. Un WC d'un mètre, dessiné à quarante pixels le mètre, n'a pas
@@ -3387,15 +3442,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // Un trait à travers le bureau, jusque sur son nom ? Mieux vaut, chez
         // soi, passer sur le battant de sa porte.
         const chezElle = dehors?.traverse
-          ? essais
+          ? (gardee.malgreTout ??= essais
               .filter(([essai]) => essai.some((l) => l.role === 'aire' || l.role === 'ligne'))
-              .map(([essai, f]) => ({ essai, f, trouve: chercher(essai, () => true, f) }))
-              .find((x) => x.trouve)
+              .map(([essai, f]) => ({ textes: essai, f, trouve: chercher(essai, () => true, f) }))
+              .find((x) => x.trouve) ?? { textes: dernier, f: 1, trouve: null })
           : undefined;
         if (chezElle?.trouve) {
           pos = chezElle.trouve.cand;
           boite = chezElle.trouve.box;
-          retenues = chezElle.essai;
+          retenues = chezElle.textes;
           echelle = chezElle.f;
           place = true;
           posee = 'tout';
@@ -3422,8 +3477,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         d'eau » quand le plan est assez grand, au MÊME point ; un nom sorti
         rentre chez lui. Le lâcher ne cherche rien : il choisit.
       */
-      let ample: NomPose['ample'];
-      if (!pleinCadre && avecAire && roomName !== '' && (abrege(retenues) || posee === 'hors' || posee === 'force')) {
+      let ample = gardee.amples.get(posee);
+      if (!gardee.amples.has(posee) && !pleinCadre && avecAire && roomName !== '' && (abrege(retenues) || posee === 'hors' || posee === 'force')) {
         const entier = textes.slice(0, 2);
         const monte = monteeDuNom(entier.length, k);
         /** Accrochée par sa première ligne : le nom reste où il est, sa boîte descend sous lui. */
@@ -3432,7 +3487,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const f = encreDuNom(des, 1) / des;
           const chezElle = surLaLigne && auDessus(surLaLigne, -monte * f);
           const ici = (cand: Pt) => !chezElle || Math.hypot(cand.x - chezElle.x, cand.z - chezElle.z) < 1e-6;
-          const trouve = chercher(entier, (cand, lw, lh) => ici(cand) && !cartoucheHeurte(cand, lw / 2, lh / 2, obstacles, rotMots), f, undefined, chezElle);
+          const trouve = chercher(entier, (cand, lw, lh) => ici(cand) && !cartoucheHeurte(cand, lw / 2, lh / 2, obstaclesIci, rotMots), f, undefined, chezElle);
           if (!trouve) continue;
           const grand = emprise(entier);
           // Un cran plus loin que juste : les cotes de ses murs gardent leur place.
@@ -3440,6 +3495,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           ample = { des: des * PAS_DES_COTES, nom: { pos: auDessus(accroche, -monte), accroche, montee: monte, textes: entier, wpx: grand.w, hpx: grand.h, echelle: 1, pose: 'libre' } };
         }
       }
+      gardee.amples.set(posee, ample);
       const q = mMots.toPx(pos);
       const occupe = { x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h };
       placesHors.push(occupe);
@@ -4101,7 +4157,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const appuiSurLaBaie = (id: string) => {
     const nom = openings.find((o) => o.id === id)?.type === 'opening' ? nomSousLeDoigt() : null;
     if (nom) choisirParSonNom(nom);
-    else onSelectOpening?.(id === selectedOpeningId ? null : id);
+    // Hors édition, on ouvre toujours : la baie choisie avant « Terminer » s'y retient encore.
+    else onSelectOpening?.(editable && id === selectedOpeningId ? null : id);
   };
   const appuiSurLeMur = (id: string) => {
     const baie = baieSousLeDoigt();
@@ -4143,7 +4200,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (Math.hypot(q.x - p.x, q.y - p.y) <= portee) out.push(cibleDeLAppareil(u.f.id));
       }
     }
-    if (onSelectObject && editable) {
+    if (onSelectObject && prenable) {
       const m = mapping.toMeters(p);
       for (const o of objects) {
         const f = footprintOf(o, partOf, facesPlan);
@@ -4154,7 +4211,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (Math.abs(u) <= f.width / 2 && Math.abs(v) <= f.depth / 2) out.push(cibleDuMeuble(o.id));
       }
     }
-    if (editable && onSelectOpening) {
+    if (prenable && onSelectOpening) {
       for (const o of openings) {
         if (auSegment(mapping.toPx(o.a), mapping.toPx(o.b)) <= 13) out.push(cibleDeLaBaie(o.id));
       }
@@ -4212,10 +4269,24 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       choisir: () => onSelectOpening?.(id),
     };
   };
+  /**
+   * DEUX DOIGTS POSÉS PUIS LEVÉS SANS BOUGER ne choisissent rien hors édition.
+   * Le plan ne prend la main qu'au mouvement : un pincement raté laissait son
+   * appui à ce qu'il y avait dessous, et le plan serait passé en édition.
+   */
+  const pincementRate = () => toucherOuvre && plusieursDoigts.current;
   /** Le geste d'un élément touché : seul sous le doigt, il agit ; sinon, on demande. */
   const toucher = (defaut: CibleDuPlan, agir: () => void) => {
+    if (pincementRate()) return;
     const p = dernierToucher.current;
-    const ici = p ? ciblesAuPoint(p) : [];
+    let ici = p ? ciblesAuPoint(p) : [];
+    /*
+      EN LECTURE, L'APPAREIL PASSE AVANT LA PORTE ET LE MEUBLE : sa fiche
+      s'ouvre d'un appui, et l'interrupteur touche presque toujours une porte.
+      La carte « lequel ? » se serait mise en travers à chaque fois.
+    */
+    const estAppareil = (x: CibleDuPlan) => x.cle.startsWith('appareil:');
+    if (toucherOuvre && ici.some(estAppareil)) ici = ici.filter(estAppareil);
     /*
       LE DESSIN NE DÉCIDE PAS SEUL DE CE QU'ON A TOUCHÉ — relevé du patron :
       « la LED est sélectionnée en cliquant au milieu ». Le moteur du dessin
@@ -4406,11 +4477,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           height={d}
           marge={PRISE_MARGE}
           onPress={
-            onSelectObject && editable
-              ? () =>
+            onSelectObject && prenable
+              ? () => {
+                  if (actes.current.pincementRate()) return;
                   onSelectObject(
                     o.id === selectedObjectId ? null : o.id,
-                  )
+                  );
+                }
               : undefined
           }
         />
@@ -4418,7 +4491,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
-    onSelectObject, editable, meublesChoisis,
+    onSelectObject, prenable, meublesChoisis,
   ]);
 
   /*
@@ -4430,6 +4503,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
+    pincementRate,
     toucher,
     cibleDuMeuble,
     cibleDeLaBaie,
@@ -4443,6 +4517,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
+    pincementRate,
     toucher,
     cibleDuMeuble,
     cibleDeLaBaie,
@@ -4792,7 +4867,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return (
       <>
         {onSelectObject &&
-          editable &&
+          prenable &&
           objects
             .map((o) => ({ o, f: footprintOf(o, partOf, facesPlan) }))
             .sort((a, b) => b.f.width * b.f.depth - a.f.width * a.f.depth)
@@ -4822,7 +4897,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, editable, objects, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, objects, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;
@@ -5249,18 +5324,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     déplace sous le doigt comme ailleurs.
   */
   const doigtsDesArcs = useMemo(() => {
-    if (!editable || !onSelectOpening) return null;
+    if (!prenable || !onSelectOpening) return null;
     return [...battants].map(([id, vantaux]) => (
       <CacheEnVol key={`doigt-arc-${id}`} baie={id}>
         <Path
           testID={`doigt-arc-${id}`}
           d={vantaux.map(arcDuVantail).map((x) => `${x} Z`).join(' ')}
           fill="transparent"
-          onPress={() => onSelectOpening(id === selectedOpeningId ? null : id)}
+          onPress={() => {
+            if (actes.current.pincementRate()) return;
+            onSelectOpening(editable && id === selectedOpeningId ? null : id);
+          }}
         />
       </CacheEnVol>
     ));
-  }, [battants, editable, onSelectOpening, selectedOpeningId]);
+  }, [battants, prenable, editable, onSelectOpening, selectedOpeningId]);
 
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
@@ -5305,7 +5383,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               <G
                 testID={`baie-${o.id}`}
                 onPress={
-                  editable && onSelectOpening
+                  prenable && onSelectOpening
                     ? () => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => actes.current.appuiSurLaBaie(o.id))
                     : undefined
                 }>
@@ -5452,7 +5530,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants,
-    portesBloquees, bloqueesEnVol, editable, onSelectOpening,
+    portesBloquees, bloqueesEnVol, editable, prenable, onSelectOpening,
   ]);
 
   /** Les écarts gardés : le calque du plafond en trace la ligne, leur chiffre s'écrit avec les cotes. */
@@ -6398,12 +6476,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               tour de priorité est déjà réglé.
             */}
             {/*
-              UN MEUBLE NE SE PREND QU'EN ÉDITION — relevé du patron : « le
-              clic sur les meubles ne doit pas être possible sans mode
-              édition ». Hors édition, on LIT le plan : un appui sur un lit
-              ouvrait sa barre et ses poignées, et le moindre effleurement
-              en passant d'une pièce à l'autre sortait un menu. Les cibles
-              ne se posent donc plus du tout : l'appui passe au plan.
+              UN MEUBLE NE SE PREND QU'EN ÉDITION, OU D'UN APPUI QUI Y MÈNE.
+              Le patron avait demandé que rien ne se prenne en lisant le plan :
+              un effleurement sortait un menu. Il a depuis accepté qu'un appui
+              franc ouvre le meuble (voir `toucherOuvre`), et le glissé reste
+              au plan : hors édition, aucun meuble ne porte de poignée.
             */}
             {coucheDesPrises}
             </SurLaFeuille>
@@ -6630,7 +6707,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             <BaiesEnVol mapping={mTraits!} />
             </SurLaFeuille>
 
-            {/* Hors édition, rien ne se touche que le nom, et l'appareillage au-dessus de lui. Un meuble dessiné, même sans geste, arrêterait l'appui sur l'iPhone. */}
+            {/* Hors édition, le nom passe avant tout, sauf l'appareillage au-dessus de lui. Un meuble dessiné, même sans geste, arrêterait l'appui sur l'iPhone. */}
             {editable ? null : <SurLaFeuille f={fMots}>{doigtsDesNoms}</SurLaFeuille>}
             <SurLaFeuille f={fTraits}>
             {coucheElectrique}
@@ -7142,7 +7219,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           frame={frame}
                         />
                         )}
-                        <TouchableOpacity
+                        <Presse
                           style={[
                             styles.objDelete,
                             { left: bx + ECART * (2 + enPlus) - 17, top: by - 17 },
@@ -7154,9 +7231,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           <Svg width={17} height={17} viewBox="0 0 24 24">
                             <Path d={SOLAIRES.supprimer} fill="#FFFFFF" fillRule="evenodd" />
                           </Svg>
-                        </TouchableOpacity>
+                        </Presse>
                         {onSelectionMultiple && (
-                          <TouchableOpacity
+                          <Presse
                             style={[styles.objMeasure, { left: bx + ECART * 2 - 17, top: by - 17 }]}
                             accessibilityLabel="Sélectionner plusieurs meubles"
                             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -7164,13 +7241,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             <Svg width={17} height={17} viewBox="0 0 24 24">
                               <Path d={SOLAIRES.selection} fill={c.ink} fillRule="evenodd" />
                             </Svg>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                         {/* On copie une chaise plus souvent qu'on ne la fige : « Dupliquer »
                             tient la place du cadenas ouvert (accord du patron). Le verrou
                             reste dans la carte, et revient ici dès qu'il est mis. */}
                         {onDupliquerObject && !fige && (
-                          <TouchableOpacity
+                          <Presse
                             style={[
                               styles.objMeasure,
                               { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
@@ -7181,10 +7258,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             <Svg width={17} height={17} viewBox="0 0 24 24">
                               <Path d={SOLAIRES.dupliquer} fill={c.ink} fillRule="evenodd" />
                             </Svg>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                         {onVerrouObject && fige && (
-                          <TouchableOpacity
+                          <Presse
                             style={[
                               styles.objMeasure,
                               { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
@@ -7195,13 +7272,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             <Svg width={17} height={17} viewBox="0 0 24 24">
                               <Path d={SOLAIRES.cadenas} fill={c.amber} fillRule="evenodd" />
                             </Svg>
-                          </TouchableOpacity>
+                          </Presse>
                         )}
                         {/* Les cotes à la demande : le bandeau du bas et les
                             dégagements ne s'affichent que si on les réclame. Ils
                             couvraient le plan en permanence pour un réglage qu'on
                             ne fait qu'une fois. */}
-                        <TouchableOpacity
+                        <Presse
                           style={[
                             styles.objMeasure,
                             showObjectDims && styles.objMeasureOn,
@@ -7228,7 +7305,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                               />
                             ))}
                           </Svg>
-                        </TouchableOpacity>
+                        </Presse>
                       </>
                     );
                   }}
@@ -7290,7 +7367,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const mx = pc ? pc.x : (p0.x + p1.x) / 2;
               const my = pc ? pc.y : (p0.y + p1.y) / 2;
               return (
-                <TouchableOpacity
+                <Presse
                   key={`combler-${i}`}
                   style={[
                     styles.trouPastille,
@@ -7335,7 +7412,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ))}
                   </Svg>
-                </TouchableOpacity>
+                </Presse>
               );
             })}
 
@@ -9445,13 +9522,13 @@ function CroixDuMur({
   const enVol = usePlanEnVol((st) => st.plan?.murs.get(wall.id) ?? null);
   const at = croixDuMurAt(enVol ?? wall, mapping, sens, borne);
   return (
-    <TouchableOpacity
+    <Presse
       style={[styles.wallDelete, { left: at.x - 15, top: at.y - 15 }]}
       accessibilityLabel="Retirer le mur"
       hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
       onPress={onPress}>
       <CloseCross size={14} color="#FFFFFF" weight={3.2} />
-    </TouchableOpacity>
+    </Presse>
   );
 }
 

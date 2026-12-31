@@ -33,7 +33,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -69,6 +68,7 @@ import {
 import { SheetShell } from '../../components/Sheet';
 import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 import { pluriel } from '../../ui/mots';
+import { Presse } from '../../components/Presse';
 
 /**
  * Les calibres qu'on rencontre vraiment sur un rail, dans cet ordre — 25 A
@@ -379,7 +379,7 @@ export function ExistantSheet({
       }>
       {/* Le rendu réaliste du tableau, tel qu'il sera fini. */}
       {onVoirFini && departs.length > 0 ? (
-        <TouchableOpacity
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Voir le tableau fini"
           style={[styles.lienBouton, styles.voirFini]}
@@ -388,7 +388,7 @@ export function ExistantSheet({
             quitterPuis(onVoirFini);
           }}>
           <Text style={styles.lienBoutonTexte}>Voir le tableau fini</Text>
-        </TouchableOpacity>
+        </Presse>
       ) : null}
       {/*
         DÉDUIT DU PLAN, PAS RELEVÉ — revue « Marc » : on pouvait remettre
@@ -403,7 +403,7 @@ export function ExistantSheet({
           </Text>
           <View style={styles.projeteBoutons}>
             {onVider ? (
-              <TouchableOpacity
+              <Presse
                 accessibilityRole="button"
                 accessibilityLabel="Partir d’un coffret vide"
                 onPress={() => {
@@ -411,10 +411,10 @@ export function ExistantSheet({
                   onVider();
                 }}>
                 <Text style={styles.projeteLien}>Partir d’un coffret vide</Text>
-              </TouchableOpacity>
+              </Presse>
             ) : null}
             {onConfirmerReleve ? (
-              <TouchableOpacity
+              <Presse
                 accessibilityRole="button"
                 accessibilityLabel="C’est bien le tableau en place"
                 onPress={() => {
@@ -422,7 +422,7 @@ export function ExistantSheet({
                   onConfirmerReleve();
                 }}>
                 <Text style={styles.projeteLien}>C’est bien le tableau en place</Text>
-              </TouchableOpacity>
+              </Presse>
             ) : null}
           </View>
         </View>
@@ -435,7 +435,7 @@ export function ExistantSheet({
       */}
       {onVider && departs.length > 0 ? (
         <View style={styles.viderLigne}>
-          <TouchableOpacity
+          <Presse
             accessibilityRole="button"
             accessibilityLabel={aVider ? 'Confirmer : retirer tous les organes' : 'Vider le tableau'}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -452,11 +452,11 @@ export function ExistantSheet({
             <Text style={[styles.viderTexte, aVider && { color: c.dangerTexte }]}>
               {aVider ? departs.length > 1 ? `Retirer les ${departs.length} organes ?` : 'Retirer l’organe ?' : 'Vider le tableau'}
             </Text>
-          </TouchableOpacity>
+          </Presse>
           {aVider ? (
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Garder le tableau" onPress={() => setAVider(false)}>
+            <Presse accessibilityRole="button" accessibilityLabel="Garder le tableau" onPress={() => setAVider(false)}>
               <Text style={styles.viderTexte}>Garder</Text>
-            </TouchableOpacity>
+            </Presse>
           ) : null}
         </View>
       ) : null}
@@ -505,30 +505,30 @@ export function ExistantSheet({
         <View style={styles.coffretReglages}>
           <View style={styles.pas}>
             <Text style={styles.pasMot}>Rangées</Text>
-            <TouchableOpacity
+            <Presse
               accessibilityLabel="Une rangée de moins"
               style={styles.pasBouton}
               onPress={() => changerRangees(impl.rangees - 1)}>
               <Text style={styles.pasSigne}>−</Text>
-            </TouchableOpacity>
+            </Presse>
             <Text style={[styles.pasValeur, impl.rangees < RANGEES_MIN && { color: c.dangerTexte }]}>{impl.rangees}</Text>
-            <TouchableOpacity
+            <Presse
               accessibilityLabel="Une rangée de plus"
               style={styles.pasBouton}
               onPress={() => changerRangees(impl.rangees + 1)}>
               <Text style={styles.pasSigne}>+</Text>
-            </TouchableOpacity>
+            </Presse>
           </View>
           <View style={styles.segment}>
             {[13, 18].map((m) => (
-              <TouchableOpacity
+              <Presse
                 key={m}
                 accessibilityLabel={`${m} modules par rangée`}
                 accessibilityState={{ selected: impl.parRangee === m }}
                 style={[styles.segmentCase, impl.parRangee === m && { backgroundColor: c.blue }]}
                 onPress={() => changerLargeur(m)}>
                 <Text style={[styles.segmentTexte, impl.parRangee === m && { color: '#FFFFFF' }]}>{m}</Text>
-              </TouchableOpacity>
+              </Presse>
             ))}
           </View>
         </View>
@@ -575,20 +575,20 @@ export function ExistantSheet({
             <Text style={styles.aide}>Disjoncteur — le calibre lu sur la manette :</Text>
             <View style={styles.rangeeBoutons}>
               {CALIBRES.map((a) => (
-                <TouchableOpacity
+                <Presse
                   key={a}
                   style={styles.calibre}
                   accessibilityLabel={`Disjoncteur ${a} ampères`}
                   onPress={() => poser({ organe: 'disjoncteur', calibre: a })}>
                   <Text style={styles.calibreTexte}>{a} A</Text>
-                </TouchableOpacity>
+                </Presse>
               ))}
             </View>
             <View style={[styles.rangeeBoutons, { marginTop: 10 }]}>
               {ORGANES.map((o) => {
                 const manque = (impl.libres[visee] ?? 0) < largeurDe(o.modele);
                 return (
-                  <TouchableOpacity
+                  <Presse
                     key={o.cle}
                     accessibilityLabel={`Clipser : ${o.nom}${o.modele.typeDiff ? ` type ${o.modele.typeDiff}` : ''}`}
                     accessibilityState={{ disabled: manque }}
@@ -606,7 +606,7 @@ export function ExistantSheet({
                     <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: 'rgba(255,255,255,0.85)' }]}>
                       {manque ? 'plus de place ici' : o.note}
                     </Text>
-                  </TouchableOpacity>
+                  </Presse>
                 );
               })}
             </View>
@@ -661,7 +661,7 @@ export function ExistantSheet({
                     const max = calibreMaxDe(u.nom);
                     const tropFort = !!(max && choix.calibre && choix.calibre > max && choix.organe === 'disjoncteur');
                     return (
-                      <TouchableOpacity
+                      <Presse
                         key={u.nom}
                         accessibilityLabel={u.nom}
                         accessibilityState={{ selected: pris }}
@@ -672,7 +672,7 @@ export function ExistantSheet({
                         }}>
                         <View style={[styles.pastilleUsage, { backgroundColor: pris ? '#FFFFFF' : u.teinte }]} />
                         <Text style={[styles.choixTexte, pris && { color: '#FFFFFF' }]}>{u.nom}</Text>
-                      </TouchableOpacity>
+                      </Presse>
                     );
                   })}
                 </View>
@@ -727,7 +727,7 @@ export function ExistantSheet({
                       {pieces.map((p) => {
                         const prise = choix.piece === p;
                         return (
-                          <TouchableOpacity
+                          <Presse
                             key={p}
                             accessibilityLabel={`Pièce : ${p}`}
                             accessibilityState={{ selected: prise }}
@@ -737,7 +737,7 @@ export function ExistantSheet({
                               onModifier(choix.id, { piece: prise ? undefined : p });
                             }}>
                             <Text style={[styles.choixTexte, prise && { color: '#FFFFFF' }]}>{p}</Text>
-                          </TouchableOpacity>
+                          </Presse>
                         );
                       })}
                     </View>
@@ -769,7 +769,7 @@ export function ExistantSheet({
                 />
               </View>
             )}
-            <TouchableOpacity
+            <Presse
               style={styles.retirer}
               onPress={() => {
                 onRetirer(choix.id);
@@ -777,7 +777,7 @@ export function ExistantSheet({
                 haptic('leger');
               }}>
               <Text style={styles.retirerTexte}>Retirer cet organe</Text>
-            </TouchableOpacity>
+            </Presse>
           </View>
         )}
 
@@ -847,13 +847,13 @@ export function ExistantSheet({
                 : 'Posez-le au mur : il s’y dessinera tel qu’ici, organe pour organe.'}
             </Text>
             {surLePlan && onVoir ? (
-              <TouchableOpacity style={styles.lienBouton} onPress={() => quitterPuis(onVoir)}>
+              <Presse style={styles.lienBouton} onPress={() => quitterPuis(onVoir)}>
                 <Text style={styles.lienBoutonTexte}>Voir sur le mur</Text>
-              </TouchableOpacity>
+              </Presse>
             ) : !surLePlan && onPlacer ? (
-              <TouchableOpacity style={styles.lienBouton} onPress={() => quitterPuis(onPlacer)}>
+              <Presse style={styles.lienBouton} onPress={() => quitterPuis(onPlacer)}>
                 <Text style={styles.lienBoutonTexte}>Le poser sur le plan</Text>
-              </TouchableOpacity>
+              </Presse>
             ) : null}
           </View>
         )}
@@ -873,8 +873,10 @@ export function ExistantSheet({
   }
 }
 
-/** Le rang d'un différentiel sur le tableau, en le lisant : D1, D2… */
+/** Le rang d'un différentiel sur le tableau, en le lisant : D1, D2… Tiré du plan, il garde son repère. */
 function numeroDuDiff(impl: ReturnType<typeof implanter>, id: string): string {
+  const duPlan = impl.modules.find((m) => m.depart.id === id)?.depart.repere;
+  if (duPlan) return duPlan;
   const ordre = [...impl.modules]
     .sort((a, b) => a.rangee - b.rangee || a.debut - b.debut)
     .filter((m) => m.depart.organe === 'differentiel')
@@ -904,7 +906,7 @@ function Puces<T extends string | number>({
         const pris = actuelle === v;
         const faux = alerte?.(v) ?? false;
         return (
-          <TouchableOpacity
+          <Presse
             key={String(v)}
             accessibilityLabel={mot(v)}
             accessibilityState={{ selected: pris }}
@@ -914,7 +916,7 @@ function Puces<T extends string | number>({
               haptic(faux ? 'alerte' : 'leger');
             }}>
             <Text style={[styles.choixTexte, pris && { color: '#FFFFFF' }, !pris && faux && { color: c.ambreTexte }]}>{mot(v)}</Text>
-          </TouchableOpacity>
+          </Presse>
         );
       })}
     </View>
@@ -924,9 +926,9 @@ function Puces<T extends string | number>({
 function Fleche({ mot, label, onPress }: { mot: string; label: string; onPress: () => void }) {
   const styles = getStyles(useTheme());
   return (
-    <TouchableOpacity accessibilityLabel={label} style={styles.fleche} onPress={onPress}>
+    <Presse accessibilityLabel={label} style={styles.fleche} onPress={onPress}>
       <Text style={styles.flecheTexte}>{mot}</Text>
-    </TouchableOpacity>
+    </Presse>
   );
 }
 

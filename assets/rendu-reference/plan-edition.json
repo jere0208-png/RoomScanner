@@ -27,12 +27,23 @@
   {
    "type": "View",
    "props": {
-    "accessible": true,
+    "accessibilityRole": "button",
     "accessibilityLabel": "Orienter le nord",
     "accessibilityHint": "Donne au plan son nord, d'après la boussole du téléphone",
-    "accessibilityRole": "button",
+    "collapsable": false,
+    "accessible": true,
     "accessibilityState": {},
+    "focusable": true,
     "accessibilityValue": {},
+    "onBlur": "[fn]",
+    "onFocus": "[fn]",
+    "onStartShouldSetResponder": "[fn]",
+    "onResponderGrant": "[fn]",
+    "onResponderMove": "[fn]",
+    "onResponderRelease": "[fn]",
+    "onResponderTerminate": "[fn]",
+    "onResponderTerminationRequest": "[fn]",
+    "onClick": "[fn]",
     "style": {
      "position": "absolute",
      "flexDirection": "row",
@@ -53,17 +64,16 @@
      "top": 54,
      "backgroundColor": "#FFFFFF",
      "borderColor": "#E7EAF0",
-     "opacity": 1
-    },
-    "focusable": true,
-    "onStartShouldSetResponder": "[fn]",
-    "onResponderGrant": "[fn]",
-    "onResponderMove": "[fn]",
-    "onResponderRelease": "[fn]",
-    "onResponderTerminate": "[fn]",
-    "onResponderTerminationRequest": "[fn]",
-    "onClick": "[fn]",
-    "collapsable": false
+     "opacity": 1,
+     "transform": [
+      {
+       "scaleX": 1
+      },
+      {
+       "scaleY": 1
+      }
+     ]
+    }
    },
    "children": [
     {
@@ -4346,7 +4356,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4363,7 +4376,10 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4543,7 +4559,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4560,7 +4579,10 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4740,7 +4762,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4757,7 +4782,10 @@
              "height": 35,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4937,7 +4965,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4954,7 +4985,10 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -5134,7 +5168,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -5151,7 +5188,10 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -5331,7 +5371,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -5348,7 +5391,10 @@
              "height": 35,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -5528,7 +5574,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -5545,7 +5594,10 @@
              "height": 35,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -5725,7 +5777,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -5742,7 +5797,10 @@
              "height": 75,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },

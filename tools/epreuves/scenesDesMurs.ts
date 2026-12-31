@@ -23,12 +23,19 @@ interface Tuyau { u: number; w: number; r: number; v: [number, number] }
 export type Retour = 'gaine' | 'saillie' | 'doublage' | 'refend' | 'niche';
 export type Piege =
   | 'armoire' | 'placardToit' | 'colonneToit' | 'rideau' | 'rideauPousse' | 'radiateur' | 'porteOuverte' | 'plinthe' | 'conduit' | 'grosConduit'
-  | 'bibliotheque' | 'meublesHauts' | 'corniche' | 'ecran' | 'baie' | 'murNu' | 'murBossu';
+  | 'bibliotheque' | 'meublesHauts' | 'corniche' | 'ecran' | 'baie' | 'murNu' | 'murBossu'
+  | 'colonneEtroite' | 'meubleMince' | 'porteHaute' | 'coulissant' | 'voilage' | 'rideauLoin';
 export const RETOURS: Retour[] = ['gaine', 'saillie', 'doublage', 'refend', 'niche'];
 export const PIEGES_MUR: Piege[] = [
   'armoire', 'placardToit', 'colonneToit', 'rideau', 'rideauPousse', 'radiateur', 'porteOuverte', 'plinthe', 'conduit', 'grosConduit',
   'bibliotheque', 'meublesHauts', 'corniche', 'ecran', 'baie', 'murNu', 'murBossu',
 ];
+/**
+ * LES SIX QUI NOUS MANQUAIENT — la contre-expertise y trouvait 14 à 37 faux sur
+ * 336. À part : les chiffres publiés sur les dix-sept premières familles
+ * restent comparables. Les définitions sont les nôtres.
+ */
+export const PIEGES_DU_JUGE: Piege[] = ['colonneEtroite', 'meubleMince', 'porteHaute', 'coulissant', 'voilage', 'rideauLoin'];
 
 export interface SceneDeMur {
   famille: Retour | Piege;
@@ -41,13 +48,19 @@ export interface SceneDeMur {
   creux?: Boite;
   /** Une baie vitrée toute hauteur : rien n'en revient. */
   vitre?: [number, number];
+  /** Son bas et son haut depuis le sol ; absent : du sol à 2,30 m. */
+  vitreEntre?: [number, number];
   /** Le vrai retour : ses bords et son avancée (négative : un creux). */
   vrai?: { de: number; a: number; avance: number; type: 'saillie' | 'refend' };
   /** Le mur tel que RoomPlan le pose : décalé (m), tourné (radians), à ses deux bouts (m). */
   cadre: { dw: number; angle: number; d0: number; d1: number };
 }
 
-export type ReglagesDuMur = Partial<Reglages> & { images?: number; viseHaut?: number; viseBas?: number };
+export type ReglagesDuMur = Partial<Reglages> & {
+  images?: number; viseHaut?: number; viseBas?: number;
+  /** À combien du mur on marche (m). */
+  recul?: [number, number];
+};
 /** Le flou des arêtes et la dérive décident de tout : chacun sa ligne. */
 export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
   'net': {},
@@ -60,9 +73,10 @@ export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
   'haut jamais visé': { viseHaut: 0.9 },
 };
 
-export function tirerMur(famille: Retour | Piege, h: Hasard): SceneDeMur {
-  const L = h.entre(2.6, 4.6);
-  const H = h.entre(2.4, 2.75);
+/** `taille` : un mur donné, celui d'un logement ; sinon il se tire aussi. */
+export function tirerMur(famille: Retour | Piege, h: Hasard, taille?: { L: number; H: number }): SceneDeMur {
+  const L = taille?.L ?? h.entre(2.6, 4.6);
+  const H = taille?.H ?? h.entre(2.4, 2.75);
   const s: SceneDeMur = {
     famille, L, H, boites: [], tissus: [], tuyaux: [],
     cadre: { dw: h.bruit(0.01), angle: h.bruit(0.004), d0: h.bruit(0.01), d1: h.bruit(0.01) },
@@ -207,6 +221,51 @@ export function tirerMur(famille: Retour | Piege, h: Hasard): SceneDeMur {
       boite(u, u + h.entre(0.5, 1), 0, H, 0, h.entre(0.02, 0.035));
       break;
     }
+    // Un four, un balai, un ballon d'eau chaude habillé : large comme une gaine.
+    case 'colonneEtroite': {
+      const [u0, u1] = angle(h.entre(0.2, 0.31));
+      boite(u0, u1, h.nu() < 0.5 ? 0 : 0.1, H, 0, h.entre(0.3, 0.6));
+      break;
+    }
+    // Des rangements peu profonds, fermés, posés jusqu'au plafond.
+    case 'meubleMince': {
+      const [u0, u1] = angle(h.entre(0.4, 2));
+      boite(u0, u1, h.nu() < 0.5 ? 0 : 0.08, H, 0, h.entre(0.28, 0.32));
+      break;
+    }
+    case 'porteHaute': {
+      const [u0, u1] = angle(h.entre(0.73, 0.93));
+      const w = h.entre(0.03, 0.12);
+      boite(u0, u1, 0.01, Math.min(2.4, H - 0.01), w, w + 0.04);
+      break;
+    }
+    // Deux portes qui se croisent : celle de derrière au nu du mur, l'autre devant.
+    case 'coulissant': {
+      const a = h.entre(0.6, 1.2);
+      const u = h.entre(0.05, L - 2 * a - 0.05);
+      const d = h.entre(0.04, 0.09);
+      const g = h.nu() < 0.5 ? 0 : a;
+      boite(u + g, u + g + a, 0.01, H - 0.01, d - 0.03, d);
+      break;
+    }
+    // Un tissu tendu, presque sans plis, du sol au plafond : RoomPlan n'a pas vu la fenêtre.
+    case 'voilage': {
+      const a = h.entre(0.8, 2.4);
+      const [u0, u1] = angle(Math.min(a, L - 0.7));
+      s.tissus.push({ u: [u0, u1], v: [0.02, H - h.entre(0.01, 0.06)], w: h.entre(0.06, 0.16), pli: h.entre(0.001, 0.006), onde: h.entre(15, 40) });
+      break;
+    }
+    // Poussé au bout de sa tringle, hors de portée de la garde « à moins de 30 cm d'une baie ».
+    case 'rideauLoin': {
+      const a = h.entre(0.2, 0.45);
+      const g = h.nu() < 0.5;
+      s.tissus.push({ u: g ? [0.02, 0.02 + a] : [L - 0.02 - a, L - 0.02], v: [0.03, H - h.entre(0.02, 0.15)], w: h.entre(0.09, 0.16), pli: h.entre(0.03, 0.05), onde: h.entre(60, 110) });
+      if (taille) break;
+      const [ecart, large] = [h.entre(0.35, 0.8), h.entre(0.8, 1)];
+      s.vitre = g ? [0.02 + a + ecart, 0.02 + a + ecart + large] : [L - 0.02 - a - ecart - large, L - 0.02 - a - ecart];
+      s.vitreEntre = [0.9, 2.15];
+      break;
+    }
     case 'murNu': break;
   }
   return s;
@@ -247,7 +306,7 @@ function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
   if (d[2] < 0) {
     const k = -o[2] / d[2];
     const [u, v] = [o[0] + d[0] * k, o[1] + d[1] * k];
-    if (k <= t && s.vitre && u > s.vitre[0] && u < s.vitre[1] && v < 2.3) return null;
+    if (k <= t && s.vitre && u > s.vitre[0] && u < s.vitre[1] && v > (s.vitreEntre?.[0] ?? -1) && v < (s.vitreEntre?.[1] ?? 2.3)) return null;
     const c = s.creux;
     if (k <= t && c && u > c.u[0] && u < c.u[1]) {
       const fond = (c.w[0] - o[2]) / d[2];
@@ -261,13 +320,13 @@ function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
 
 /** Ce que l'iPhone rendrait de ce mur : on le longe à l'aller, puis au retour, en balayant de haut en bas. */
 export function filmerLeMur(s: SceneDeMur, h: Hasard, reglages: ReglagesDuMur = {}): CelluleDeMur[] {
-  const { images = 28, viseHaut = 2.2, viseBas = 0.4 } = reglages;
+  const { images = 28, viseHaut = 2.2, viseBas = 0.4, recul = [1.4, 2.4] } = reglages;
   const prises: Prise[] = [];
   const sens = h.nu() < 0.5 ? 1 : -1;
   for (let n = 0; n < images; n++) {
     const passage = n < images / 2 ? 0 : 1;
     const k = ((n % (images / 2)) + h.nu()) / (images / 2);
-    const oeil: V3 = [s.L / 2 + (passage ? -sens : sens) * (k - 0.5) * (s.L - 0.8), h.entre(1.35, 1.55), h.entre(1.4, 2.4)];
+    const oeil: V3 = [s.L / 2 + (passage ? -sens : sens) * (k - 0.5) * (s.L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
     prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
   }
   const points = retenir(filmer((o, d) => toucher(s, o, d), prises, h, reglages), h);

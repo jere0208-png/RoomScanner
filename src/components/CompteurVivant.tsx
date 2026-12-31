@@ -5,9 +5,10 @@
  * Relevé du patron : « repense la chose en modernité et ludique ». Les
  * chiffres du haut de l'écran changeaient en silence ; on balaie une pièce
  * les yeux sur le mur, pas sur un compteur. Chaque NOUVELLE trouvaille fait
- * maintenant sauter son chiffre, monter un « +1 » qui s'efface, et vibrer
- * le téléphone d'une touche : légère pour un mur, plus franche pour une
- * ouverture. On sent la pièce se construire sans la regarder se construire.
+ * maintenant sauter son chiffre, et vibrer le téléphone d'une touche :
+ * légère pour un mur, plus franche pour une ouverture. On sent la pièce se
+ * construire sans la regarder se construire. Le « +1 » qui montait au-dessus
+ * est parti : la pastille est basse, il en mordait le bord.
  *
  * SEULEMENT CE QUI EST NEUF. RoomPlan recompte deux fois par seconde, et un
  * compte peut redescendre (deux murs réunis) puis remonter : on ne fête que
@@ -18,7 +19,6 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
-  StyleSheet,
   Text,
   View,
   type StyleProp,
@@ -31,6 +31,8 @@ import { useReduceMotion } from '../ui/useReduceMotion';
 /** La dernière vibration, toutes catégories confondues. */
 const derniere = { t: 0 };
 const ECART_MIN = 350;
+/** Jusqu'où le chiffre grossit : à 1,4, deux chiffres couvraient les deux points qui les séparent de leur mot. */
+const SAUT = 1.2;
 
 /** Faut-il fêter cette valeur ? Rend aussi le nouveau record. */
 export function trouvaille(
@@ -49,7 +51,6 @@ export function CompteurVivant({
   style,
   styleValeur,
   styleLibelle,
-  teinte,
 }: {
   valeur: number;
   libelle: string;
@@ -60,40 +61,27 @@ export function CompteurVivant({
   style?: StyleProp<ViewStyle>;
   styleValeur?: StyleProp<TextStyle>;
   styleLibelle?: StyleProp<TextStyle>;
-  teinte: string;
 }) {
   const record = useRef(valeur);
   const saut = useRef(new Animated.Value(1)).current;
-  const bulle = useRef(new Animated.Value(0)).current;
-  const gain = useRef(0);
   const calme = useReduceMotion();
   useEffect(() => {
     const r = trouvaille(valeur, record.current);
     record.current = r.record;
     if (!actif || r.fete === 0) return;
-    gain.current = r.fete;
     saut.setValue(1);
-    bulle.setValue(0);
     // « Réduire les animations » : le chiffre change, la main le sent, rien ne saute.
-    const fete = Animated.parallel([
-      Animated.sequence([
-        Animated.timing(saut, {
-          toValue: 1.4,
-          duration: 90,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.spring(saut, {
-          toValue: 1,
-          friction: 4,
-          tension: 160,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.timing(bulle, {
+    const fete = Animated.sequence([
+      Animated.timing(saut, {
+        toValue: SAUT,
+        duration: 90,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.spring(saut, {
         toValue: 1,
-        duration: 750,
-        easing: Easing.out(Easing.cubic),
+        friction: 4,
+        tension: 160,
         useNativeDriver: true,
       }),
     ]);
@@ -103,7 +91,7 @@ export function CompteurVivant({
       derniere.t = maintenant;
       haptic(ouverture ? 'accroche' : 'leger');
     }
-  }, [valeur, actif, ouverture, saut, bulle, calme]);
+  }, [valeur, actif, ouverture, saut, calme]);
   return (
     <View style={style} accessibilityLabel={`${valeur} ${libelle}`}>
       {/* Le bandeau tient entre la croix et la torche : agrandi, il les couvrait. */}
@@ -111,41 +99,6 @@ export function CompteurVivant({
         {valeur}
       </Animated.Text>
       <Text maxFontSizeMultiplier={1} style={styleLibelle}>{libelle}</Text>
-      <Animated.Text
-        pointerEvents="none"
-        style={[
-          styles.bulle,
-          {
-            color: teinte,
-            opacity: bulle.interpolate({
-              inputRange: [0, 0.1, 0.7, 1],
-              outputRange: [0, 1, 1, 0],
-            }),
-            transform: [
-              {
-                translateY: bulle.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, -8],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        {`+${gain.current || 1}`}
-      </Animated.Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  // Le « +1 » qui monte au-dessus du chiffre, puis s'efface.
-  bulle: {
-    position: 'absolute',
-    // Court : plus haut, il passait sous l'heure et derrière l'encoche.
-    top: -10,
-    alignSelf: 'center',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-});

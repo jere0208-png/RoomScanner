@@ -25,7 +25,7 @@
  * naîtrait demain n'aurait qu'à l'appeler.
  */
 import { useEffect, useState } from 'react';
-import { useScanStore, type SavedScan } from '../store/scanStore';
+import { couperLeNom, useScanStore, type SavedScan, type SuiteDuRangement } from '../store/scanStore';
 import { choixEnAttente, laisserLeChoix } from '../store/finDuScan';
 import { useUsage } from '../store/usage';
 import { astuce } from './astuce';
@@ -118,11 +118,12 @@ export function rangerLeTravail(): void {
   // Court : l'icône, le bouton et la croix lui laissent deux lignes de vingt signes.
   astuce('Modifications non enregistrées', {
     icone: 'save',
+    partout: true,
     action: {
       label: 'Enregistrer',
       faire: () => {
         useScanStore.getState().enregistrerRetouche(id);
-        astuce('Plan enregistré', { icone: 'save' });
+        astuce('Plan enregistré', { icone: 'save', partout: true });
       },
     },
   });
@@ -140,6 +141,39 @@ export function rangerSansMot(): 'rien' | 'nouveau' | 'retouche' {
   */
   if ((!useUsage.getState().modeElec || planJamaisEnregistre()) && st.enregistrerAuto()) return 'rien';
   return st.mettreDeCote();
+}
+
+/**
+ * OÙ EST PARTI LE PLAN EN COURS. Des retouches nomment leur plan : dites sur
+ * celui qu'on vient d'ouvrir, « gardées à côté du plan » parlait du mauvais.
+ */
+export function motDuRangement(sorte: Exclude<SuiteDuRangement, 'rien' | 'echec'>, nom: string): string {
+  const plan = nom.trim() ? `« ${couperLeNom(nom.trim(), 24)} »` : 'votre plan';
+  if (sorte === 'retouche') return `Modifications gardées à côté de ${plan}`;
+  if (sorte === 'enregistre') return `Modifications enregistrées dans ${plan}`;
+  return sorte === 'garde' ? 'Plan en cours gardé 12 h dans « Mes plans »' : 'Plan en cours rangé dans « Mes plans »';
+}
+
+/**
+ * LE PLAN EN COURS, RETROUVÉ AU DÉMARRAGE, SE RANGE COMME EN LE QUITTANT : ses
+ * derniers murs posés, puis la même règle que la flèche de retour — un plan
+ * neuf s'enregistre, la retouche d'un plan client reste à côté de lui en mode
+ * Électricité. Rend la main une fois le tout écrit.
+ */
+export async function rangerLePlanEnCours(): Promise<SuiteDuRangement> {
+  /*
+    LE MODE SE LIT AVANT DE RANGER : pris pour un particulier parce que le
+    disque n'avait pas répondu, l'électricien voyait ses retouches écrites dans
+    le plan remis à son client.
+  */
+  if (!useUsage.getState().charge) {
+    await useUsage.getState().charger();
+    useUsage.getState().deduireDuPasse(useScanStore.getState().saves);
+  }
+  return useScanStore.getState().rangerLeBrouillon(() => {
+    useScanStore.getState().poserLeTraceEnCours();
+    rangerSansMot();
+  });
 }
 
 /**

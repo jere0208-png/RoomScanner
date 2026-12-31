@@ -33,8 +33,13 @@ const EMAIL_EXPEDITEUR = 'no-reply@VOTRE-DOMAINE';
 // ---- L'identifiant de l'app (« bundle ID ») pour lequel Apple émet ses
 // jetons de connexion et signe ses abonnements. Vide : la connexion Apple
 // ne vérifie pas l'application destinataire, et AUCUN abonnement App Store
-// n'est reconnu (la lecture de plans des abonnés retombe sur l'essai).
+// n'est inscrit au compte (les plans, eux, se déposent quand même).
 const APPLE_BUNDLE_ID = 'fr.echoplan.app';
+
+// Facultatif — les ACHATS DE TEST (TestFlight, Xcode) : gratuits, ils ne
+// s'inscrivent pas au compte. Retirez les deux barres le temps d'un essai,
+// et remettez-les avant la publication.
+// const ABONNEMENTS_DE_TEST = true;
 
 // ---- LA LECTURE DE PLANS PAPIER (Claude, d'Anthropic) — console.anthropic.com
 // → API Keys. La clé ne quitte jamais le serveur. Vide : la lecture se dit

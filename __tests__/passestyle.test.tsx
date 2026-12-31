@@ -138,7 +138,7 @@ describe('2 — du blanc net sur les pages claires', () => {
     // La tuile porte sa couleur elle-même.
     expect(lire('src/screens/HomeScreen.tsx')).toContain(
       // Hauteur minimale désormais : le texte peut la faire grandir.
-      '{ backgroundColor: fond, minHeight: hauteur, transform: [{ scale: appui }] },',
+      '{ backgroundColor: fond, minHeight: hauteur },',
     );
   });
 
@@ -157,7 +157,7 @@ describe('2 — du blanc net sur les pages claires', () => {
     expect(corps).toMatch(/height: 4\d/);
     expect(corps).toContain('paddingHorizontal');
     expect(visite).toMatch(
-      /style=\{\(\{ pressed \}\) => \[styles\.terminer, pressed && styles\.enfonce\]\}/,
+      /style=\{styles\.terminer\}/,
     );
   });
 });

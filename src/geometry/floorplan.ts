@@ -242,6 +242,8 @@ export interface WallSeg {
    * en 3D, dans le PDF et le DXF.
    */
   epaisseur?: number;
+  /** La face ou la joue d'un retour lu dans la profondeur (`retoursPoses`) : jamais l'autre face d'un mur. */
+  adosse?: boolean;
   /**
    * SES DEUX FACES ONT ÉTÉ RELEVÉES (`fusionnerMursDoubles`) : le trait est
    * leur axe, et `epaisseur` leur écart mesuré. Sur un plan scanné, les
@@ -4068,6 +4070,101 @@ function devantQuelsMurs(x: WallSeg, walls: WallSeg[], flanc = false): WallSeg[]
 /** Au-delà de cet écart (m), deux relevés parallèles sont les deux faces d'un mur, pas la même vue deux fois. */
 const DEUX_FACES = 0.05;
 
+/** La façade d'une pièce n'est décalée de celle d'à côté qu'à partir de là (m) : en dessous, c'est du bruit, on aligne. */
+const DECALAGE_MIN = 0.1;
+
+/** Un mur qui finit contre une cloison : lequel de ses bouts, et où le long d'elle. */
+interface ContreLaCloison {
+  x: WallSeg;
+  end: 'a' | 'b';
+  t: number;
+}
+
+/**
+ * LA FAÇADE QUI SE DÉCALE D'UNE PIÈCE À L'AUTRE, au bout de leur cloison : 12 cm
+ * de doublage d'un côté, et les deux coins, à moins de 15 cm, se soudaient en
+ * un seul ; chaque pièce y gagnait ou y perdait la moitié du décalage.
+ *
+ * LA DÉRIVE DU RELEVÉ RESSEMBLE À UN DÉCALAGE, à ceci près qu'elle déplace la
+ * pièce ENTIÈRE : l'autre bout de la cloison se décale d'autant. On compare
+ * donc les deux bouts : c'est la PROFONDEUR des deux pièces qui doit différer.
+ * Quand la cloison longe deux pièces d'un côté et une de l'autre, on ne peut
+ * pas le dire : rien ne change. Ni quand la cloison n'a été relevée que d'un
+ * trait : à 4 cm de dérive, elle inventait un décroché deux fois plus souvent.
+ *
+ * `faces` : la place des deux faces, en travers. `bout` : +1 ou −1 le long.
+ */
+function decalagesAuxBouts(
+  murs: WallSeg[],
+  t: (p: Pt) => number,
+  cote: (p: Pt) => number,
+  u: Pt,
+  faces: [bas: number, haut: number],
+  bornes: [de: number, a: number],
+): { bas: ContreLaCloison; haut: ContreLaCloison; bout: 1 | -1 }[] {
+  /** Le mur de travers qui part de cette face, ou de `devant` elle, vers sa pièce : au plus près de `la`, entre `de` et `a`. */
+  const finit = (sens: 1 | -1, la: number, de: number, a: number, court: number, devant = 0.1): ContreLaCloison | null => {
+    const face = sens > 0 ? faces[1] : faces[0];
+    let mieux: (ContreLaCloison & { d: number }) | null = null;
+    for (const x of murs) {
+      if (x.type !== 'wall') continue;
+      for (const end of ['a', 'b'] as const) {
+        const [p, q] = end === 'a' ? [x.a, x.b] : [x.b, x.a];
+        const ecart = (cote(p) - face) * sens;
+        if (ecart < -0.1 || ecart > devant || (cote(q) - cote(p)) * sens < court * 0.9) continue;
+        const ou = t(p);
+        // D'équerre avec la cloison, à 6° près.
+        if (ou < de || ou > a || segLength(x) < court || Math.abs(t(q) - ou) > 0.1 * segLength(x)) continue;
+        const d = Math.abs(ecart) + Math.abs(ou - la);
+        // Sa place, à ses deux bouts : le bruit d'un seul coin suffisait à manquer 12 cm.
+        const place = Math.abs(t(q) - ou) < 0.05 ? (ou + t(q)) / 2 : ou;
+        if (!mieux || d < mieux.d) mieux = { x, end, t: place, d };
+      }
+    }
+    return mieux;
+  };
+  /** Où la face de la cloison s'arrête, contre ce mur-là ; null si RoomPlan ne l'a pas rendue. */
+  const arret = (sens: 1 | -1, c: ContreLaCloison): number | null => {
+    const coin = c.x[c.end];
+    let mieux: { t: number; d: number } | null = null;
+    for (const x of murs) {
+      if (x.type !== 'wall' || x === c.x) continue;
+      const v = unit(x);
+      if (Math.abs(v.x * u.x + v.z * u.z) < 0.95) continue;
+      for (const p of [x.a, x.b]) {
+        const d = Math.hypot(p.x - coin.x, p.z - coin.z);
+        if (d < 0.25 && Math.abs(cote(p) - faces[sens > 0 ? 1 : 0]) < 0.05 && (!mieux || d < mieux.d)) mieux = { t: t(p), d };
+      }
+    }
+    return mieux?.t ?? null;
+  };
+  /** De combien l'un des deux murs dépasse l'autre. Les deux faces de la cloison le disent aussi : un mur mal placé tout seul, elles s'arrêtent ensemble. */
+  const decalage = (b: ContreLaCloison, h: ContreLaCloison): number => {
+    const [ab, ah] = [arret(-1, b), arret(1, h)];
+    return ab === null || ah === null ? b.t - h.t : (b.t - h.t + ab - ah) / 2;
+  };
+  /** Le mur d'en face, dans la même pièce : un poteau entre les deux ne compte pas, une gaine ou un doublage au bout non plus. */
+  const auFond = (sens: 1 | -1, c: ContreLaCloison, bout: 1 | -1): ContreLaCloison | null =>
+    bout > 0 ? finit(sens, c.t, -Infinity, c.t - 0.6, 0.6, 0.65) : finit(sens, c.t, c.t + 0.6, Infinity, 0.6, 0.65);
+  // La joue d'une gaine n'est pas une cloison entre deux pièces.
+  if (bornes[1] - bornes[0] < 1) return [];
+  return ([1, -1] as const).flatMap((bout) => {
+    const la = bout > 0 ? bornes[1] : bornes[0];
+    const [bas, haut] = [finit(-1, la, la - 0.25, la + 0.25, 0.3), finit(1, la, la - 0.25, la + 0.25, 0.3)];
+    if (!bas || !haut) return [];
+    if (Math.abs(bas.t - haut.t) < DECALAGE_MIN / 2) return [];
+    const ici = decalage(bas, haut);
+    if (Math.abs(ici) < DECALAGE_MIN) return [];
+    const [fb, fh] = [auFond(-1, bas, bout), auFond(1, haut, bout)];
+    // Deux profondeurs sans rapport : ce ne sont pas deux pièces côte à côte.
+    if (!fb || !fh || Math.abs(fb.t - fh.t) > 0.25) return [];
+    const derive = decalage(fb, fh);
+    // Décalés du même côté aux deux bouts : c'est la pièce qui a glissé. De côtés opposés, jamais.
+    const glisse = ici * derive > 0 && Math.abs(ici) <= 2 * Math.abs(derive);
+    return !glisse && Math.abs(ici - derive) >= DECALAGE_MIN ? [{ bas, haut, bout }] : [];
+  });
+}
+
 /** En deçà (m), un décalage sans joue peut n'être que du bruit : on ne dessine rien. */
 const DECROCHE_MIN = 0.08;
 
@@ -4158,6 +4255,16 @@ export function fusionnerMursDoubles(
     a: number;
     id: string;
   }[] = [];
+  const pris = new Set(walls.map((w) => w.id));
+  const nomLibre = (base: string) => {
+    let k = 1;
+    while (pris.has(`${base}#${k}`)) k++;
+    pris.add(`${base}#${k}`);
+    return `${base}#${k}`;
+  };
+  /** Les murs qui finissent contre un bout décalé : leur nœud exact. */
+  const auNoeud = new Map<string, Pt>();
+  const decoupes = new Set<string>();
   // Le plus long d'abord : c'est lui qui garde son identité.
   const tries = [...walls].sort((a, b) => segLength(b) - segLength(a));
   /** L'un des deux avance-t-il devant le mur dont l'autre est une face ? */
@@ -4229,7 +4336,7 @@ export function fusionnerMursDoubles(
         if (commun <= 0.05) continue;
         const decale = Math.abs((cote(o.a) + cote(o.b)) / 2) >= DEUX_FACES;
         if (decale && commun <= Math.min(0.15, 0.5 * Math.min(lo2, hi - lo))) continue;
-        if (decale && (joues(w, o, walls) || (decroches && avance(w, o, cote)))) continue;
+        if (decale && (w.adosse || o.adosse || joues(w, o, walls) || (decroches && avance(w, o, cote)))) continue;
         // Absorbé : le mur retenu prend l'enveloppe des deux.
         absorbes.add(o.id);
         ajout = true;
@@ -4304,7 +4411,20 @@ export function fusionnerMursDoubles(
       A = { x: A.x + n.x * axe, z: A.z + n.z * axe };
       B = { x: B.x + n.x * axe, z: B.z + n.z * axe };
       recales.push({ origine, u, n, faces: [faceBas, faceHaut], axe, de: lo, a: hi, id: w.id });
-      out.push({ ...w, a: A, b: B, epaisseur, deuxFaces: true });
+      // Là où la façade se décale, le bout de la cloison devient un mur à lui : le décroché.
+      const P = (k: number): Pt => ({ x: A.x + u.x * (k - lo), z: A.z + u.z * (k - lo) });
+      const mur = { ...w, epaisseur, deuxFaces: true };
+      const restes: WallSeg[] = [];
+      let [de, jusqua] = [lo, hi];
+      for (const { bas: b, haut: h, bout } of decroches ? decalagesAuxBouts(walls, t, cote, u, [faceBas, faceHaut], [lo, hi]) : []) {
+        const [dedans, dehors] = (b.t - h.t) * bout < 0 ? [b.t, h.t] : [h.t, b.t];
+        restes.push({ ...mur, id: nomLibre(w.id), texture: undefined, a: P(Math.min(dedans, dehors)), b: P(Math.max(dedans, dehors)) });
+        for (const f of [b, h]) auNoeud.set(`${f.x.id}:${f.end}`, P(f.t));
+        if (bout > 0) jusqua = dedans;
+        else de = dedans;
+      }
+      out.push(restes.length ? { ...mur, a: P(de), b: P(jusqua) } : { ...mur, a: A, b: B }, ...restes);
+      for (const x of restes) decoupes.add(x.id);
     } else {
       /*
         UNE MÊME FACE VUE DEUX FOIS : LA MOYENNE DE SES RELEVÉS — revue d'un
@@ -4327,10 +4447,10 @@ export function fusionnerMursDoubles(
     vient sur l'axe.
   */
   const JEU = 0.08;
-  const recaler = (p: Pt, w: WallSeg): Pt => {
+  const recaler = (p: Pt, w: WallSeg, sur = recales): Pt => {
     const lw = segLength(w) || 1;
     const uw = { x: (w.b.x - w.a.x) / lw, z: (w.b.z - w.a.z) / lw };
-    for (const r of recales) {
+    for (const r of sur) {
       if (Math.abs(uw.x * r.u.x + uw.z * r.u.z) > 0.7) continue;
       const t = (p.x - r.origine.x) * r.u.x + (p.z - r.origine.z) * r.u.z;
       if (t < r.de - 0.1 || t > r.a + 0.1) continue;
@@ -4342,9 +4462,25 @@ export function fusionnerMursDoubles(
     return p;
   };
   const fusionnes = new Set(recales.map((r) => r.id));
-  return out.map((w) =>
-    fusionnes.has(w.id) || w.type !== 'wall' ? w : { ...w, a: recaler(w.a, w), b: recaler(w.b, w) },
-  );
+  const poser = (w: WallSeg, end: 'a' | 'b'): Pt => auNoeud.get(`${w.id}:${end}`) ?? (fusionnes.has(w.id) ? w[end] : recaler(w[end], w));
+  /*
+    LE BOUT D'UNE CLOISON EST DANS SON ÉPAISSEUR — une cloison qui finit dans la
+    pièce a trois faces. Les deux longues font un trait, et la petite, qui les
+    relie, tombait tout entière sur leur axe : un mur de 1 à 4 cm au bout du
+    trait, un quart des fois sur un relevé propre, sept sur dix sur un relevé
+    tremblé. Le trait va déjà jusque-là. Si un autre mur passe ou finit là, ce
+    n'est pas un bout : une cloison en baïonnette y tourne.
+  */
+  const leBout = (w: WallSeg) =>
+    recales.some((r) => {
+      if (fusionnes.has(w.id) || segLength(w) > r.faces[1] - r.faces[0] + 2 * JEU) return false;
+      const [a, b] = [recaler(w.a, w, [r]), recaler(w.b, w, [r])];
+      if (a === w.a || b === w.b || Math.hypot(a.x - b.x, a.z - b.z) >= DEUX_FACES) return false;
+      return !out.some((x) => x !== w && x.id !== r.id && x.type === 'wall' && [w.a, w.b].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12));
+    });
+  return out
+    .filter((w) => w.type !== 'wall' || decoupes.has(w.id) || !leBout(w))
+    .map((w) => (w.type !== 'wall' || decoupes.has(w.id) ? w : { ...w, a: poser(w, 'a'), b: poser(w, 'b') }));
 }
 
 /**
@@ -5826,7 +5962,34 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4, decroches = true
     libres[i].w[libres[i].end] = { ...X };
     libres[j].w[libres[j].end] = { ...X };
   }
-  return out;
+  return croixReunies(out, decroches);
+}
+
+/**
+ * LA CROIX DE MURS ÉPAIS — quatre pièces autour de murs porteurs. Leurs quatre
+ * bouts s'arrêtent chacun à une demi-épaisseur du centre. À 10 cm de mur,
+ * `weldCorners` les prend tous ; dès 20, il ne les voit plus que deux à deux, et
+ * au-delà `joindreLesCoins` les joint DEUX À DEUX aussi. Restaient deux coins à
+ * quelques millimètres l'un de l'autre, et par ce fil deux pièces en diagonale
+ * n'en faisaient plus qu'une. Deux coins formés, à portée de soudure, sont le
+ * même : on les soude, avec les mêmes gardes (un décroché garde ses deux coins).
+ */
+function croixReunies(walls: WallSeg[], decroches: boolean): WallSeg[] {
+  const cle = (p: Pt) => `${Math.round(p.x * 1e4)} ${Math.round(p.z * 1e4)}`;
+  const coins = new Map<string, { p: Pt; n: number }>();
+  for (const w of walls) {
+    if (w.type !== 'wall') continue;
+    for (const p of [w.a, w.b]) {
+      const c = coins.get(cle(p));
+      if (c) c.n++;
+      else coins.set(cle(p), { p, n: 1 });
+    }
+  }
+  const formes = [...coins.values()].filter((c) => c.n > 1).map((c) => c.p);
+  const jumeau = (p: Pt) => (coins.get(cle(p))?.n ?? 0) > 1 && formes.some((q) => cle(q) !== cle(p) && Math.hypot(p.x - q.x, p.z - q.z) < 0.15);
+  if (!formes.some(jumeau)) return walls;
+  const soudes = weldCorners(walls, 0.15, decroches);
+  return walls.map((w, i) => (w.type !== 'wall' ? w : { ...w, a: jumeau(w.a) ? { ...soudes[i].a } : w.a, b: jumeau(w.b) ? { ...soudes[i].b } : w.b }));
 }
 
 /** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
@@ -5868,6 +6031,7 @@ export function prolongerLesBouts(walls: WallSeg[], decroches = true): WallSeg[]
       B.w[B.end] = { ...m };
     }
   }
+  if (decroches) traverserLesEpaisseurs(out);
   for (const A of boutsLibres(out)) {
     // Déjà contre un mur : la coupe en T s'en charge (`splitAtJunctions`, 8 cm).
     if (out.some((v) => v.type === 'wall' && v !== A.w && pointOnSeg(A.p, v.a, v.b).dist <= 0.08)) continue;
@@ -5890,6 +6054,53 @@ export function prolongerLesBouts(walls: WallSeg[], decroches = true): WallSeg[]
     if (mieux) A.w[A.end] = mieux.X;
   }
   return out;
+}
+
+/** Un vide plus court entre deux coins alignés est l'épaisseur d'un mur : aucun passage n'est aussi étroit. */
+const EPAISSEUR_TRAVERSEE = 0.5;
+
+/**
+ * LE MUR QUI PASSE AU BOUT D'UN AUTRE, PLUS ÉPAIS QUE LA MOYENNE — un refend de
+ * 30 cm s'arrête au ras d'un salon ouvert sur la cuisine : ses deux faces y
+ * font chacune leur coin, et le mur d'en travers, coupé en deux, laisse entre
+ * elles un vide de l'épaisseur. La cloison d'en face visait ce vide, n'y
+ * trouvait aucun mur, et ses deux pièces n'en faisaient qu'une. Le mur est
+ * plein à cet endroit : il se continue, et la cloison le trouve.
+ */
+function traverserLesEpaisseurs(out: WallSeg[]): void {
+  const murs = out.filter((w) => w.type === 'wall' && segLength(w) >= 0.3);
+  const vers = (w: WallSeg, end: 'a' | 'b') => {
+    const [o, p] = end === 'b' ? [w.a, w.b] : [w.b, w.a];
+    const L = segLength(w);
+    return { x: (p.x - o.x) / L, z: (p.z - o.z) / L };
+  };
+  for (const C of boutsLibres(out)) {
+    for (const A of murs) {
+      if (A === C.w || roomOf(A) !== roomOf(C.w)) continue;
+      for (const ea of ['a', 'b'] as const) {
+        const u = vers(A, ea);
+        if (Math.abs(u.x * C.u.x + u.z * C.u.z) > 0.5) continue;
+        const suite = murs.find((B) => {
+          if (B === A || B === C.w || roomOf(B) !== roomOf(A)) return false;
+          return (['a', 'b'] as const).some((eb) => {
+            const v = { x: B[eb].x - A[ea].x, z: B[eb].z - A[ea].z };
+            const s = v.x * u.x + v.z * u.z;
+            const n = vers(B, eb);
+            if (s < 0.08 || s > EPAISSEUR_TRAVERSEE || Math.abs(v.x * u.z - v.z * u.x) > 0.06 || u.x * n.x + u.z * n.z > -0.99) return false;
+            // La cloison vise le vide, entre les deux coins, et de près.
+            const den = C.u.x * v.z - C.u.z * v.x;
+            const k = ((A[ea].x - C.p.x) * v.z - (A[ea].z - C.p.z) * v.x) / den;
+            const t = ((A[ea].x - C.p.x) * C.u.z - (A[ea].z - C.p.z) * C.u.x) / den;
+            return k > -0.08 && k <= PORTEE_A_L_ANGLE && t > 0 && t < 1;
+          });
+        });
+        if (!suite) continue;
+        const but = Math.hypot(suite.a.x - A[ea].x, suite.a.z - A[ea].z) < Math.hypot(suite.b.x - A[ea].x, suite.b.z - A[ea].z) ? suite.a : suite.b;
+        A[ea] = { ...but };
+        return traverserLesEpaisseurs(out);
+      }
+    }
+  }
 }
 
 // ------------------------------------------------- redressement du plan
@@ -6725,11 +6936,23 @@ function mursOuverts(walls: WallSeg[], openings: WallSeg[]): Set<string> {
   return out;
 }
 
-/** Trop petit pour un placard : une gaine, un poteau (80 cm, un quart de m²), le vide d'un doublage (20 cm de fond). */
-function tailleDeGaine(contour: Pt[]): boolean {
+/**
+ * Trop petit pour un placard : une gaine, un poteau (80 cm, un quart de m²), le vide d'un doublage (20 cm de fond).
+ *
+ * Le contour passe dans l'axe des cloisons : on mesure le vide lui-même, sans
+ * leur demi-épaisseur. Entre deux murs de 40 cm, une gaine de 56 × 20 en
+ * paraissait 77 × 42, et restait blanche.
+ */
+function tailleDeGaine(contour: Pt[], murs: WallSeg[]): boolean {
   const theta = planFrameAngle(contour.map((a, i) => ({ type: 'wall', a, b: contour[(i + 1) % contour.length] }) as WallSeg));
   const [c, s] = [Math.cos(theta), Math.sin(theta)];
-  const etendue = (d: (p: Pt) => number) => Math.max(...contour.map(d)) - Math.min(...contour.map(d));
+  const etendue = (d: (p: Pt) => number) => {
+    const [bas, haut] = [Math.min(...contour.map(d)), Math.max(...contour.map(d))];
+    /** La demi-épaisseur du mur couché sur ce bord. */
+    const demi = (bord: number) =>
+      Math.max(0, ...murs.map((w) => (Math.max(Math.abs(d(w.a) - bord), Math.abs(d(w.b) - bord)) < 0.05 ? (w.epaisseur ?? 0) / 2 : 0)));
+    return haut - bas - demi(bas) - demi(haut);
+  };
   const [l, m] = [etendue((p) => p.x * c + p.z * s), etendue((p) => p.z * c - p.x * s)];
   return Math.min(l, m) <= 0.2 || (Math.max(l, m) <= 0.8 && l * m <= 0.25);
 }
@@ -6794,11 +7017,13 @@ export function massifsTechniques(
     raté la porte a la même forme, en plus grand : celui-là reste clair.
   */
   const faces = facesFermees(propres);
+  const bords = new Map(propres.map((w) => [w.id, w]));
+  const petit = (f: DetectedRoom) => tailleDeGaine(f.outline, f.wallIds.flatMap((id) => bords.get(id) ?? []));
   const pieces = new Set(
     listes.flatMap((liste) => {
       const siennes = faces.filter((f) => f.wallIds.every((id) => liste.has(id) || liste.has(id.split('#')[0])));
       const piece = siennes.reduce((m, f) => (f.area > m.area ? f : m), siennes[0]);
-      return siennes.filter((f) => f === piece || !tailleDeGaine(f.outline));
+      return siennes.filter((f) => f === piece || !petit(f));
     }),
   );
   return faces

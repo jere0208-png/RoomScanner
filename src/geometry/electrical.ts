@@ -136,6 +136,7 @@ export const USAGES: { sigle: string; label: string }[] = [
   { sigle: 'CG', label: 'Congélateur' },
   { sigle: 'H', label: 'Hotte' },
   { sigle: 'SS', label: 'Sèche-serviettes' },
+  { sigle: 'CH', label: 'Chauffage' },
   { sigle: 'CU', label: 'Chauffe-eau' },
   { sigle: 'CL', label: 'Climatisation' },
   { sigle: 'VE', label: 'Borne de recharge' },
@@ -150,7 +151,7 @@ export function usagesPour(kind: FixtureKind): { sigle: string; label: string }[
   const pris = (sigles: string[]) => USAGES.filter((u) => sigles.includes(u.sigle));
   if (kind === 'prise20') return pris(['LV', 'LL', 'SL', 'FO', 'CG']);
   if (kind === 'prise32') return pris(['PL', 'FO']);
-  if (kind === 'sortieCable') return pris(['PL', 'FO', 'LV', 'LL', 'SL', 'CU', 'CL', 'SS', 'VE']);
+  if (kind === 'sortieCable') return pris(['PL', 'FO', 'LV', 'LL', 'SL', 'CU', 'CL', 'SS', 'CH', 'VE']);
   if (kind === 'prise') return pris(['FRI', 'MI', 'H', 'SS']);
   return [];
 }
@@ -504,7 +505,7 @@ export const FIXTURES: Record<FixtureKind, FixtureSpec> = {
     depth: 0.022,
     color: C_FAIBLE,
     std: 0.25,
-    note: 'Deux au minimum par pièce principale.',
+    note: 'Deux côte à côte au séjour, une dans chaque autre pièce principale.',
   },
   tv: {
     label: 'Prise TV',
@@ -1689,6 +1690,14 @@ export function plateSlot(
 export function socketsOf(kind: FixtureKind): number {
   return postsOf(kind).filter((k) => k === 'prise').length;
 }
+
+/**
+ * CE QUI SE PONTE DE PRISE À PRISE : les socles 16 A, simples, doubles ou
+ * triples. Les ensembles étaient oubliés : chaque prise double repartait du
+ * tableau. Pas la plaque RJ45 + prise : son RJ45 a sa gaine à lui. L'écran et
+ * le métré lisent la même règle.
+ */
+export const sePonte = (f: { kind: FixtureKind }) => f.kind === 'prise' || f.kind === 'prise2' || f.kind === 'prise3';
 
 /** Nombre de prises de communication portées par l'appareil. */
 export function rjOf(kind: FixtureKind): number {

@@ -15,7 +15,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ExportSheet } from '../src/screens/result/ExportSheet';
 import { fondDeCarte, PetiteFeuille } from '../src/components/PetiteFeuille';
@@ -44,7 +45,7 @@ const monter = (modeElec: boolean) => {
   return t;
 };
 const tuiles = (t: TestRenderer.ReactTestRenderer) =>
-  t.root.findAllByType(TouchableOpacity).filter((n) => typeof n.props.onPress === 'function');
+  t.root.findAllByType(Presse).filter((n) => typeof n.props.onPress === 'function');
 const textes = (t: TestRenderer.ReactTestRenderer) =>
   t.root.findAllByType(Text).map((n) => String(n.props.children));
 

@@ -32,15 +32,17 @@ import {
   type CeilingKind,
 } from './ceiling';
 import { pointInPolygon } from './appearance';
-import { auPluriel, MODULES_PAR_RANGEE, organesDuTableau, tailleDuCoffret, type TailleDuCoffret } from './coffret';
-import { volumeAt, volumeVerdict, wetZones, type VolumeVerdict } from './volumes';
+import { dejaCables, numeroter, repartirSousLesGardes, sansDeplacer, type Reperes } from './reperes';
+import { RANGEES_MIN } from './existant';
+import { auPluriel, MODULES_IG, MODULES_PAR_RANGEE, organesDuTableau, RANGEES_MAX, tailleDuCoffret, type TailleDuCoffret } from './coffret';
+import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type VolumeVerdict, type WetZone } from './volumes';
 import {
   COMMANDES_MURALES,
   faceX,
   facePoint,
   wallFace,
 } from './electrical';
-import { roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } from './floorplan';
+import { hauteurDeLaPiece, pointOnSeg, roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } from './floorplan';
 import {
   FIXTURES,
   postsOf,
@@ -260,11 +262,11 @@ export function requirementFor(use: RoomUse, area: number): RoomRequirement {
     case 'sejour':
       return {
         socles: Math.min(7, Math.max(5, Math.ceil(area / 4))),
-        rj45: 1,
+        rj45: 2,
         surPlan: 0,
         regle:
           'Séjour : un socle 16 A par tranche de 4 m², cinq au minimum, ' +
-          'sept au-delà de 28 m², et au moins une prise de communication RJ45.',
+          'sept au-delà de 28 m², et deux prises RJ45 côte à côte.',
       };
     case 'chambre':
       return {
@@ -335,6 +337,26 @@ export function requirementFor(use: RoomUse, area: number): RoomRequirement {
         regle: 'Autre pièce d’au moins 4 m² : un socle 16 A au minimum.',
       };
   }
+}
+
+/**
+ * COMBIEN DE RJ45 DANS LE LOGEMENT : 2 dans un T1, 3 dans un T2, 4 au-delà.
+ * Trois règles se contredisaient — une au séjour, « deux par pièce » sur la
+ * fiche de la prise, et une par pièce principale au total : un T3 à trois RJ45
+ * passait pour conforme.
+ */
+export function rj45DuLogement(principales: number): number {
+  return Math.min(4, Math.max(1, principales) + 1);
+}
+
+/** Deux RJ45 sous une même plaque, ou sur deux plaques voisines. */
+function rjCoteACote(fixtures: Fixture[]): boolean {
+  const rj = fixtures.filter((f) => rjOf(f.kind) > 0);
+  return rj.some(
+    (a, i) =>
+      rjOf(a.kind) > 1 ||
+      rj.slice(i + 1).some((b) => a.wallId === b.wallId && a.side === b.side && Math.abs(a.along - b.along) <= 0.3),
+  );
 }
 
 /** Ce que la cuisine ouverte prend au séjour, quand on compte ses socles (m²). */
@@ -776,6 +798,26 @@ export const HEIGHT_RULES: Partial<
   },
 };
 
+/**
+ * LE TABLEAU SE JUGE À SES MANETTES, PAS À SON AXE — la règle vaut pour la
+ * plus basse comme pour la plus haute : l'axe à 1,75 m passait, la rangée du
+ * haut à 1,81 m. Une rangée tous les 12,5 cm (`dimensionsDuCoffret`), autour de
+ * l'axe. Au-delà de quatre rangées, c'est un second coffret, posé à côté.
+ */
+export function regleDuTableau(rangees = RANGEES_MIN) {
+  const regle = HEIGHT_RULES.tableau!;
+  const n = Math.min(RANGEES_MAX, Math.max(1, rangees));
+  const demi = ((n - 1) * 0.125) / 2;
+  const min = regle.min! + demi;
+  const max = regle.max! - demi;
+  const cm = (m: number) => Math.round(m * 100);
+  return {
+    min,
+    max,
+    regle: `${regle.regle} Avec ${auPluriel(n, 'rangée')}, son axe va de ${cm(min)} à ${cm(max)} cm.`,
+  };
+}
+
 /** Un socle est réputé « au-dessus du plan de travail » à partir de 90 cm. */
 const PLAN_TRAVAIL = 0.9;
 
@@ -793,6 +835,12 @@ const GROS_APPAREILS = ['FO', 'LV', 'LL', 'SL'];
 export const estSpecialise = (f: { kind: FixtureKind; usage?: string }) =>
   f.kind === 'prise20' || (f.kind === 'sortieCable' && GROS_APPAREILS.includes(f.usage ?? ''));
 
+/**
+ * Combien de spécialisés, cuisson à part. Sans pièce principale nommée (une
+ * cuisine seule), on ne sait pas que c'est un studio : trois.
+ */
+const specialisesExiges = (principales: number) => (principales === 1 ? 2 : 3);
+
 /** Un appareil porte-t-il au moins un socle 16 A ? */
 const porteSocle = (k: FixtureKind) => socketsOf(k) > 0;
 
@@ -807,7 +855,8 @@ const porteSocle = (k: FixtureKind) => socketsOf(k) > 0;
  * à sa hauteur celui qui est mal posé.
  */
 export type ElecFix =
-  | { type: 'poser'; kind: FixtureKind; height?: number; label: string }
+  /** `exiges` : combien le logement en veut (les spécialisés d'un studio, deux). */
+  | { type: 'poser'; kind: FixtureKind; height?: number; label: string; exiges?: number }
   | { type: 'hauteur'; fixtureId: string; height: number; label: string }
   | { type: 'plafond'; kind: CeilingKind; label: string }
   /**
@@ -856,6 +905,8 @@ export interface RoomInput {
   wallIds: string[];
   /** Contour au sol : c'est lui qui dit dans quelle pièce tombe un appareil. */
   outline?: Pt[];
+  /** Son plafond, quand il est plus bas que ses murs (faux plafond). */
+  hauteur?: number;
   /** Une plaque, un évier ou un plan de travail y est posé (`equipeeEnCuisine`). */
   equipeeCuisine?: boolean;
   /** Une baignoire ou une douche y est relevée : ses volumes se vérifient (`avecEauRelevee`). */
@@ -986,6 +1037,8 @@ export interface LogementEntier {
   daaf: boolean;
   rj45?: number;
   principales?: number;
+  /** Les rangées du tableau, relevé ou déduit du plan ; inconnues : deux, le minimum. */
+  rangees?: number;
   /** Circuits spécialisés possibles : socles 20 A, sorties de câble sans usage. */
   dedies?: number;
   cuisson?: boolean;
@@ -1000,7 +1053,7 @@ export function logementEntier(
     tableau: fixtures.some((f) => f.kind === 'tableau'),
     daaf: ceiling.some((c) => c.kind === 'daaf'),
     rj45: fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0),
-    principales: rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length,
+    principales: nombreDePrincipales(rooms),
     dedies: fixtures.filter((f) => estSpecialise(f)).length,
     cuisson: fixtures.some((f) => f.kind === 'prise32' || (f.kind === 'sortieCable' && f.usage === 'PL')),
   };
@@ -1027,31 +1080,62 @@ export function alimentationsAPrevoir(
     .map(([, nom]) => `${nom} : alimentation non comptée, à prévoir`);
 }
 
+/** Sans receveur, le volume part d'une pomme que le plan ne relève pas : on le dit. */
+const jugement = (kind: string, volume: 0 | 1 | 2, zones: WetZone[]): VolumeVerdict => {
+  const v = volumeVerdict(kind, volume);
+  return zones.some((z) => z.rayon > 0)
+    ? { ...v, regle: `${v.regle} Sans receveur : 1,20 m depuis la pomme dessinée, à vérifier sur place.` }
+    : v;
+};
+
 /**
  * Le volume de salle d'eau de chaque appareil d'UN niveau ; un appareil hors
  * volume n'y est pas. L'écran et la liste de la maison lisent le même calcul.
+ *
+ * C'EST LA DOUCHE QUI FAIT LE VOLUME, PAS LE NOM DE LA PIÈCE : une prise
+ * contre la douche d'une chambre, ou d'une pièce nommée « WC », passait sans
+ * un mot. Seule compte l'eau de la pièce où l'appareil donne.
  */
 export function volumesDesAppareils(
   walls: WallSeg[],
   rooms: { id: string; name?: string; kind?: RoomKind | null }[],
   fixtures: Fixture[],
   placement: Map<string, string>,
-  objects: Parameters<typeof wetZones>[0],
+  objects: readonly (Parameters<typeof wetZones>[0][number] & { roomId?: string })[],
+  /** Le plafond : sous 2,25 m, un spot au-dessus de la douche est en volume 1. */
+  ceiling: readonly CeilingFixture[] = [],
 ): Map<string, VolumeVerdict> {
-  const zones = wetZones(objects, solDesMurs(walls));
+  const sol = solDesMurs(walls);
   const out = new Map<string, VolumeVerdict>();
-  if (zones.length === 0) return out;
+  if (wetZones(objects, sol).length === 0) return out;
+  const parts = roomParts(walls, rooms);
+  const pieces = rooms.map((r) => ({ id: r.id, outline: parts.find((p) => p.roomId === r.id)?.surface?.pts }));
+  const zonesDe = new Map<string, WetZone[]>(
+    pieces.map((r) => [r.id, wetZones(meublesDeLaPiece(objects, r, pieces), sol)]),
+  );
   const quads = wallQuadsOf(walls);
   const murs = new Map(walls.map((w) => [w.id, w]));
   for (const f of fixtures) {
     const w = murs.get(f.wallId);
     if (!w) continue;
-    const piece = rooms.find((r) => r.id === placement.get(f.id));
-    if (roomUse(piece?.name ?? '', piece?.kind) !== 'sdb') continue;
+    const zones = zonesDe.get(placement.get(f.id) ?? '') ?? [];
+    if (zones.length === 0) continue;
     const face = wallFace(w, quads.get(w.id), f.side);
     const p = facePoint(face, faceX(face, f.along), 0.05);
     const v = volumeAt({ x: p.x, z: p.z }, f.height, zones);
-    if (v !== null) out.set(f.id, volumeVerdict(f.kind, v));
+    if (v !== null) out.set(f.id, jugement(f.kind, v, zones));
+  }
+  for (const c of ceiling) {
+    const zones = zonesDe.get(c.roomId) ?? [];
+    const part = parts.find((p) => p.roomId === c.roomId);
+    // La bouche de VMC n'est pas électrique : le moteur est ailleurs.
+    if (zones.length === 0 || !part || c.kind === 'vmc') continue;
+    const h = c.kind === 'spotSol' ? 0 : hauteurDeLaPiece(part);
+    // Un ruban se juge à son point le plus exposé.
+    const v = (c.trace?.length ? c.trace : [c.at])
+      .map((p) => volumeAt(p, h, zones))
+      .reduce((a, b) => (a === null || (b !== null && b < a) ? b : a), null);
+    if (v !== null) out.set(c.id, jugement(c.kind, v, zones));
   }
   return out;
 }
@@ -1128,9 +1212,11 @@ export function checkElectrical(
   // masculin (tableau, interrupteur) : « à 160 cm du sol » se lit pour tous.
   for (const f of fixtures) {
     const surLeMur = plansDevant(worktops?.get(f.wallId), f.side);
-    const rule = surLeMur
-      ? heightRuleAt(f.kind, surLeMur.x(f), surLeMur.plans)
-      : HEIGHT_RULES[f.kind];
+    const rule = f.kind === 'tableau'
+      ? regleDuTableau(logement?.rangees)
+      : surLeMur
+        ? heightRuleAt(f.kind, surLeMur.x(f), surLeMur.plans)
+        : HEIGHT_RULES[f.kind];
     if (!rule) continue;
     const spec = FIXTURES[f.kind];
     const cm = Math.round(f.height * 100);
@@ -1211,12 +1297,21 @@ export function checkElectrical(
         roomId: room.id,
         severity: 'alerte',
         code: 'rj45',
-        message: `${label} : aucune prise RJ45`,
+        message: rj45 === 0 ? `${label} : aucune prise RJ45` : `${label} : ${rj45} prise RJ45 sur ${req.rj45}`,
         regle: req.regle,
         // Le mot tient dans un bouton de téléphone : « Poser une prise
         // RJ45 » sortait tronqué en « Poser une prise R… », ce qui ne dit
         // plus rien du tout. Sur un chantier, on dit « une RJ ».
         fix: { type: 'poser', kind: 'rj45', label: 'Poser RJ45' },
+      });
+    } else if (use === 'sejour' && !rjCoteACote(mine)) {
+      // Le compte y est : l'emplacement se dit, il ne s'accuse pas.
+      out.push({
+        roomId: room.id,
+        severity: 'info',
+        code: 'rj45',
+        message: `${label} : les deux RJ45 ne sont pas côte à côte`,
+        regle: 'Au séjour, deux RJ45 vont ensemble, près de la prise TV : la box et le téléviseur s’y branchent.',
       });
     }
     if (req.surPlan > 0) {
@@ -1340,10 +1435,11 @@ export function checkElectrical(
   }
 
   /**
-   * LES TROIS CIRCUITS SPÉCIALISÉS — le point qui fait recaler au Consuel.
+   * LES CIRCUITS SPÉCIALISÉS — le point qui fait recaler au Consuel.
    *
    * La norme demande, en plus de la cuisson, TROIS circuits dédiés en
-   * 2,5 mm² sous 20 A : lave-linge, lave-vaisselle, four. Chacun part du
+   * 2,5 mm² sous 20 A : lave-linge, lave-vaisselle, four — DEUX dans un
+   * studio, une seule pièce principale. Chacun part du
    * tableau et ne dessert qu'un appareil. C'est un oubli classé : on
    * compte ses prises, on n'oublie pas la plaque, et on livre un logement
    * où le four et le lave-vaisselle partagent le circuit des prises.
@@ -1364,23 +1460,27 @@ export function checkElectrical(
     const dedies =
       logement?.dedies ??
       fixtures.filter((f) => estSpecialise(f)).length;
-    if (dedies < 3) {
+    const exiges = specialisesExiges(logement?.principales ?? nombreDePrincipales(rooms));
+    if (dedies < exiges) {
       out.push({
         code: 'specialises',
         roomId: cuisines[0].id,
         severity: 'alerte',
         message: `Logement : ${dedies} circuit${
           dedies > 1 ? 's' : ''
-        } spécialisé${dedies > 1 ? 's' : ''} sur 3`,
+        } spécialisé${dedies > 1 ? 's' : ''} sur ${exiges}`,
         regle:
-          'Trois circuits spécialisés au minimum, en 2,5 mm² sous 20 A : ' +
-          'lave-linge, lave-vaisselle, four. Chacun ne dessert que son ' +
+          (exiges === 2
+            ? 'Dans un studio, deux circuits spécialisés au minimum, en 2,5 mm² sous 20 A : lave-linge, four ou lave-vaisselle. '
+            : 'Trois circuits spécialisés au minimum, en 2,5 mm² sous 20 A : lave-linge, lave-vaisselle, four. ') +
+          'Chacun ne dessert que son ' +
           'appareil, et s’ajoute au circuit de cuisson en 6 mm². Posez un ' +
           'socle 20 A, ou une sortie de câble, et dites ce qu’elle alimente.',
         fix: {
           type: 'poser',
           kind: 'prise20',
           label: 'Poser une 20 A',
+          exiges,
         },
       });
     }
@@ -1470,10 +1570,10 @@ export function checkElectrical(
   }
 
   // ------------------------------------------------------ vue d'ensemble
-  const principalesIci = rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
+  const principalesIci = nombreDePrincipales(rooms);
   const principales = logement?.principales ?? principalesIci;
   const rj45Total = logement?.rj45 ?? fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0);
-  const rj45Min = Math.max(2, principales);
+  const rj45Min = rj45DuLogement(principales);
   if (principales > 0 && rj45Total < rj45Min) {
     /*
       CE QUI MANQUE À L'ÉTAGE SE POSE À L'ÉTAGE — « Normes auto » au rez-de-
@@ -1490,8 +1590,8 @@ export function checkElectrical(
         rj45Total > 1 ? 's' : ''
       } RJ45 sur ${rj45Min}`,
       regle:
-        'Une prise de communication au minimum par pièce principale, et ' +
-        'jamais moins de deux dans le logement.' +
+        'Deux RJ45 dans un T1, trois dans un T2, quatre à partir du T3 : ' +
+        'deux au séjour, une dans chaque autre pièce principale.' +
         (ailleurs ? ' Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.' : ''),
       // Sans pièce : le constat vaut pour le logement, et c'est ce qui le dit
       // une seule fois dans une maison à étages (`constatsDuLogement`). La
@@ -1550,6 +1650,21 @@ export function checkElectrical(
         'ils dépendent de l’équipement choisi. À ajouter avant de commander.',
     });
   }
+  /*
+    UNE SORTIE SANS NOM EST PEUT-ÊTRE UN RADIATEUR : on ne sait pas, donc pas
+    d'alerte — mais huit d'entre elles partagent un 20 A, et ça se dit.
+  */
+  const sansNom = fixtures.filter((f) => f.kind === 'sortieCable' && !f.usage).length;
+  if (sansNom > 0) {
+    out.push({
+      code: 'circuits',
+      severity: 'info',
+      message: `${auPluriel(sansNom, 'sortie de câble', 'sorties de câble')} sans nom : puissance à vérifier`,
+      regle:
+        'Dites ce qu’elle alimente, et l’appareil aura le bon circuit. Un 20 A en 2,5 mm² ' +
+        'porte 4 500 W de chauffage au plus.',
+    });
+  }
   // Deux tableaux dans un logement, c'est une erreur de saisie neuf fois
   // sur dix — et une installation à revoir la dixième.
   if (tableaux.length > 1) {
@@ -1568,7 +1683,22 @@ export function checkElectrical(
     const piece = rooms.find((r) => r.id === roomOfFixture(t));
     if (!piece) continue;
     const usage = roomUse(piece.name, piece.kind);
-    if (usage !== 'sdb' && usage !== 'wc') continue;
+    /*
+      LES WC NE SONT PAS UNE SALLE D'EAU : aucune des sources lues n'y interdit
+      le tableau, une seule le déconseille. On le dit, sans alerte.
+    */
+    if (usage === 'wc') {
+      out.push({
+        code: 'tableau',
+        roomId: piece.id,
+        fixtureId: t.id,
+        severity: 'info',
+        message: 'Tableau dans les WC : à éviter',
+        regle: 'L’entrée ou un couloir convient mieux : au sec, et devant, la place de travailler.',
+      });
+      continue;
+    }
+    if (usage !== 'sdb') continue;
     out.push({
       code: 'tableau',
       roomId: piece.id,
@@ -1583,18 +1713,23 @@ export function checkElectrical(
 
   // ----------------------------------------------- volumes de salle d'eau
   if (volumes && volumes.size > 0) {
-    for (const f of fixtures) {
+    const auPlafond = new Set<string>();
+    for (const f of [
+      ...fixtures.map((x) => ({ id: x.id, roomId: roomOfFixture(x), label: FIXTURES[x.kind].label, mural: true })),
+      ...ceiling.map((x) => ({ id: x.id, roomId: x.roomId as string | undefined, label: CEILINGS[x.kind].label, mural: false })),
+    ]) {
       const v = volumes.get(f.id);
       if (!v) continue;
-      const spec = FIXTURES[f.kind];
+      const message = `${f.label} en volume ${v.volume} : ${v.allowed ? v.materiel ?? 'matériel imposé' : 'interdit'}`;
+      // Six spots au-dessus de la douche, c'est une seule remarque.
+      if (!f.mural && auPlafond.has(`${f.roomId}|${message}`)) continue;
+      if (!f.mural) auPlafond.add(`${f.roomId}|${message}`);
       out.push({
         code: 'volumes',
-        roomId: roomOfFixture(f),
-        fixtureId: f.id,
+        roomId: f.roomId,
+        ...(f.mural ? { fixtureId: f.id } : {}),
         severity: v.allowed ? 'info' : 'alerte',
-        message: v.allowed
-          ? `${spec.label} en volume ${v.volume} : matériel imposé`
-          : `${spec.label} en volume ${v.volume} : interdit`,
+        message,
         regle: v.regle,
       });
     }
@@ -1602,8 +1737,8 @@ export function checkElectrical(
   // Une salle d'eau appelle deux obligations que le plan ne montre pas, et
   // qu'on ne peut donc que rappeler.
   for (const r of rooms) {
-    const usage = roomUse(r.name, r.kind);
-    if (usage !== 'sdb') continue;
+    // La douche d'une chambre l'appelle autant que celle d'une salle d'eau.
+    if (roomUse(r.name, r.kind) !== 'sdb' && !r.eauRelevee) continue;
     out.push({
       code: 'volumes',
       roomId: r.id,
@@ -1640,7 +1775,16 @@ export function checkElectrical(
     const appliques = fixtures.filter(
       (f) => f.kind === 'applique' && roomOfFixture(f) === room.id,
     );
-    if (points.length + appliques.length === 0) {
+    /*
+      LA PRISE COMMANDÉE VAUT UN POINT D'ÉCLAIRAGE au séjour et en chambre, où
+      l'on branche une lampe. Ailleurs, rien ne le confirme : l'alerte reste.
+    */
+    const priseCommandee =
+      (use === 'sejour' || use === 'chambre') &&
+      fixtures.some((f) => roomOfFixture(f) === room.id && estPriseCommandee(f, fixtures));
+    if (points.length + appliques.length === 0 && !priseCommandee) {
+      // Dehors, rien ne l'exige : un balcon nu se disait « non réceptionnable ».
+      if (use === 'exterieur') continue;
       out.push({
         code: 'eclairage',
         roomId: room.id,
@@ -1671,9 +1815,36 @@ export function checkElectrical(
         regle:
           'Un point d’éclairage se commande depuis l’accès de la pièce. ' +
           'L’interrupteur se pose à l’entrée, côté poignée, et se relie au point.',
-        // D'un appui : posé à l'entrée et relié (peaufinage ÉLECTRICITÉ).
-        fix: { type: 'poser', kind: 'inter', label: 'Poser l’interrupteur' },
+        // D'un appui : posé à l'entrée et relié (peaufinage ÉLECTRICITÉ). Dehors,
+        // non : l'interrupteur d'un balcon se pose dedans, ou en IP44.
+        ...(use === 'exterieur' ? {} : { fix: { type: 'poser' as const, kind: 'inter' as const, label: 'Poser l’interrupteur' } }),
       });
+    }
+    /*
+      UN COULOIR ENTRE DEUX PORTES ÉLOIGNÉES — une circulation s'allume depuis
+      chacun de ses accès. À plus de 4 m l'une de l'autre, aucun interrupteur
+      seul n'est à moins de 2 m des deux : on traverse dans le noir. Dit, sans
+      alerter : une commande peut aussi être hors du plan.
+    */
+    if (use === 'circulation' && commandes.length === 1 && !detecteur) {
+      const contour = room.outline ?? [];
+      const acces = (geometrie?.openings ?? [])
+        .filter((o) => (o.type === 'door' && !o.garage && !o.placard) || o.type === 'opening')
+        .map((o) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }))
+        .filter((p) => contour.some((q, i) => pointOnSeg(p, q, contour[(i + 1) % contour.length]).dist < 0.25));
+      // Une commande posée de l'autre côté du mur, reliée à ce point, compte aussi.
+      const reliees = new Set(points.flatMap((p) => p.commands ?? []).concat(commandes[0].id));
+      if (reliees.size === 1 && acces.some((p) => acces.some((q) => Math.hypot(p.x - q.x, p.z - q.z) > 4))) {
+        out.push({
+          code: 'eclairage',
+          roomId: room.id,
+          severity: 'info',
+          message: `${label} : deux accès éloignés, une seule commande`,
+          regle:
+            'Une circulation s’allume depuis chaque accès. Posez un second interrupteur, en ' +
+            'va-et-vient, ou un détecteur de présence au plafond.',
+        });
+      }
     }
   }
 
@@ -1768,6 +1939,7 @@ export function roomInputsOf(
     roomId: string;
     surface: { area: number; pts: Pt[] } | null;
     walls: { id: string }[];
+    hauteur?: number;
   }[],
   /** Les meubles, quand on les a : ils disent quelle pièce est équipée en cuisine. */
   objects?: readonly { category?: string; transform: number[] }[],
@@ -1782,6 +1954,7 @@ export function roomInputsOf(
       area: part?.surface?.area ?? 0,
       wallIds: r.wallIds ?? part?.walls.map((w) => w.id) ?? [],
       outline,
+      ...(part?.hauteur ? { hauteur: part.hauteur } : {}),
       ...(objects && equipeeEnCuisine(outline, objects) ? { equipeeCuisine: true } : {}),
     };
   });
@@ -1941,11 +2114,18 @@ export function roomsInAlert(issues: ElecIssue[]): Set<string> {
 export const MAX_SOCLES = 12;
 /** Socles maximum sur le circuit des prises de la CUISINE : six. */
 export const MAX_SOCLES_CUISINE = 6;
-/** Sorties de câble regroupées sur un même circuit commun. */
+/** Sorties de câble SANS NOM regroupées sur un même circuit commun. */
 const MAX_SORTIES = 8;
+/**
+ * LE CHAUFFAGE SE COMPTE EN WATTS, PAS EN SORTIES : huit radiateurs partaient
+ * sur un seul 20 A, qui en porte 4 500 W au plus. Le plan ne connaît pas leur
+ * puissance : on compte une valeur courante, et la note du circuit la dit.
+ */
+export const MAX_CHAUFFAGE_W = 4500;
+const WATTS_DU_CHAUFFAGE: Record<string, number> = { CH: 1500, SS: 1000 };
 /** Points maximum sur un circuit d'éclairage (1,5 mm², 16 A). */
 export const MAX_LUMIERE = 8;
-/** Au-delà de cette surface (m²), il faut deux circuits d'éclairage au moins. */
+/** Au-delà de cette surface (m²), deux circuits d'éclairage quel que soit le nombre de pièces. */
 const SURFACE_DEUX_ECLAIRAGES = 35;
 /** Spots et rubans : un point par tranche de 300 VA, pièce par pièce. */
 const VA_PAR_POINT_DE_SPOTS = 300;
@@ -1963,6 +2143,8 @@ export type CircuitNature =
 
 export interface Circuit {
   id: string;
+  /** « C4 » : 4. Absent d'un plan qui n'a pas encore de repères gardés : c'est alors le rang (voir `reperes`). */
+  numero?: number;
   label: string;
   nature: CircuitNature;
   /** Nombre de points portés par le circuit. */
@@ -1990,6 +2172,8 @@ export interface Circuit {
    * avec la plaque ou le chauffe-eau. Voir `planDifferentials`.
    */
   differentielPropre?: boolean;
+  /** Compté à pleine charge pour le calibre du différentiel (voir `calibreDuDifferentiel`). */
+  pleineCharge?: boolean;
   /**
    * UN VA-ET-VIENT, D'APRÈS LES LIENS TRACÉS — un point lumineux commandé par
    * deux interrupteurs au moins (l'interrupteur général ne compte pas : il
@@ -2048,12 +2232,32 @@ function chunkByLoad(
 
 /**
  * LA SURFACE DU LOGEMENT (m²) — sans le balcon ni la terrasse, qui n'en sont
- * pas. Elle fixe le nombre de différentiels et de circuits d'éclairage : le
- * plan, la liste et les gaines doivent lire la même, sinon les repères C1,
- * C2… ne se correspondent plus.
+ * pas. Elle fixe le nombre de différentiels, et garde leur place aux circuits
+ * d'éclairage (voir `planCircuits`).
  */
 export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null; area: number }[]): number | undefined {
   return rooms.reduce((t, r) => t + (r.area > 0 && roomUse(r.name ?? '', r.kind) !== 'exterieur' ? r.area : 0), 0) || undefined;
+}
+
+/**
+ * LES PIÈCES PRINCIPALES DU LOGEMENT (séjour, chambres, bureau) : elles fixent
+ * le minimum de RJ45 et de circuits d'éclairage. Le plan, la liste, le tableau
+ * et les gaines passent TOUS ce compte et la surface à `planCircuits` : à deux
+ * critères, les repères C1, C2… ne se correspondraient plus.
+ */
+export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKind | null }[]): number {
+  return rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length;
+}
+
+/** Une prise qu'un interrupteur allume : elle est sur l'éclairage, et compte comme un point. */
+function estPriseCommandee(f: Fixture, fixtures: Fixture[]): boolean {
+  return (
+    seCommande(f.kind) &&
+    socketsOf(f.kind) > 0 &&
+    (f.commands ?? []).some((cid) =>
+      fixtures.some((x) => x.id === cid && x.kind !== 'interGeneral' && COMMANDES_MURALES.includes(x.kind)),
+    )
+  );
 }
 
 /**
@@ -2066,10 +2270,12 @@ export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null;
  * - les socles 16 A par paquets de huit : 2,5 mm², 20 A, **la cuisine à
  *   part** — ses circuits ne se mélangent pas à ceux des autres pièces ;
  * - l'éclairage par paquets de huit : 1,5 mm², 16 A ;
- * - les sorties de câble par paquets de huit : 2,5 mm², 20 A, à revoir selon
- *   la puissance réellement raccordée ;
+ * - le chauffage par 4 500 W au plus : 2,5 mm², 20 A ;
+ * - les sorties de câble sans nom par paquets de huit : 2,5 mm², 20 A, à
+ *   revoir selon la puissance réellement raccordée ;
  * - les courants faibles ne sont pas protégés par un disjoncteur : ils
- *   rejoignent le coffret de communication.
+ *   rejoignent le coffret de communication ;
+ * - la VMC, dès une bouche : 1,5 mm², 2 A, un circuit pour le logement.
  */
 export function planCircuits(
   fixtures: Fixture[],
@@ -2089,14 +2295,29 @@ export function planCircuits(
   ceiling: CeilingFixture[] = [],
   /** Le nom d'une pièce : un WC dont l'interrupteur est dehors n'a que sa lampe pour se nommer. */
   nomDeLaPiece?: (roomId: string) => string | undefined,
-  /** La surface du logement (m²), voir `surfaceDesPieces` : elle fixe le nombre de circuits d'éclairage. */
-  surface?: number,
+  /** Les pièces principales du logement, voir `nombreDePrincipales` : deux, et il faut deux circuits d'éclairage. */
+  principales = 0,
+  /** La surface du logement (m²), voir `surfaceDesPieces`. */
+  surface = 0,
+  /** Les numéros gardés avec le plan : chacun reste sur son circuit, et chaque circuit à son numéro. */
+  reperes?: Reperes | null,
 ): Circuit[] {
   const out: Circuit[] = [];
   let n = 0;
   const add = (c: Omit<Circuit, 'id'>) => {
     n += 1;
     out.push({ ...c, id: `c${n}` });
+  };
+  /*
+    UN REPÈRE ÉCRIT SUR LE CHANTIER NE CHANGE PAS — C1, C2… sont des rangs, et
+    l'électricien les a imprimés ou notés sur ses gaines. Un plan d'avant le
+    tour 8 garde donc ses circuits à leur place ; ceux que la norme lui ajoute
+    (second éclairage, chauffage, climatisation, VMC) prennent les numéros
+    d'après, au lieu de décaler tout ce qui suit.
+  */
+  const suite: Omit<Circuit, 'id'>[] = [];
+  const aLaSuite = (c: Omit<Circuit, 'id'>) => {
+    suite.push(c);
   };
   // Deux pièces homonymes reçoivent un numéro, dans l'ordre où elles
   // apparaissent : « Chambre », « Chambre 2 ».
@@ -2138,6 +2359,12 @@ export function planCircuits(
     return out2;
   };
 
+  /** Les lots d'une nature : ce qui est déjà câblé ne change pas de circuit, le reste se remplit comme avant. */
+  const enLots = (nature: CircuitNature, liste: Fixture[], max: number, poids: (f: Fixture) => number = () => 1) => {
+    const { lots, reste } = sansDeplacer(liste, max, poids, dejaCables(reperes, nature), (f) => roomIdOf?.(f) ?? roomNameOf(f));
+    return [...lots, ...chunkByLoad(reste, max, poids)];
+  };
+
   for (const f of fixtures.filter((x) => x.kind === 'prise32')) {
     add({
       label: `Cuisson — ${nomDe(f)}`,
@@ -2171,18 +2398,11 @@ export function planCircuits(
     des prises, elle mêlait deux disjoncteurs dans le même boîtier. L'interrupteur
     général n'en fait pas une : il coupe, il ne commande pas.
   */
-  const commandees = fixtures.filter(
-    (f) =>
-      seCommande(f.kind) &&
-      socketsOf(f.kind) > 0 &&
-      (f.commands ?? []).some((cid) =>
-        fixtures.some((x) => x.id === cid && x.kind !== 'interGeneral' && COMMANDES_MURALES.includes(x.kind)),
-      ),
-  );
+  const commandees = fixtures.filter((f) => estPriseCommandee(f, fixtures));
   const socles = fixtures.filter((f) => socketsOf(f.kind) > 0 && !commandees.includes(f));
   const cuisine = socles.filter(isKitchen);
   const ailleurs = socles.filter((f) => !isKitchen(f));
-  chunkByLoad(cuisine, MAX_SOCLES_CUISINE, (f) => socketsOf(f.kind)).forEach((lot, i) =>
+  enLots('prises', cuisine, MAX_SOCLES_CUISINE, (f) => socketsOf(f.kind)).forEach((lot, i) =>
     add({
       label: `Prises cuisine ${i + 1}`,
       nature: 'prises',
@@ -2194,7 +2414,7 @@ export function planCircuits(
       note: 'Les prises de cuisine ne partagent pas leur circuit : six socles au plus.',
     }),
   );
-  chunkByLoad(ailleurs, MAX_SOCLES, (f) => socketsOf(f.kind)).forEach((lot, i) =>
+  enLots('prises', ailleurs, MAX_SOCLES, (f) => socketsOf(f.kind)).forEach((lot, i) =>
     add({
       label: `Prises ${i + 1}`,
       nature: 'prises',
@@ -2276,14 +2496,17 @@ export function planCircuits(
   for (const d of detecteurs) {
     for (const p of plafonniers) if (p.roomId === d.roomId) unir(p.id, d.id);
   }
-  // Ce qui n'est relié à rien reste avec sa pièce.
+  // Où chacun est déjà câblé, si le plan garde ses repères (voir `reperes`).
+  const cablees = dejaCables(reperes, 'eclairage');
+  // Ce qui n'est relié à rien reste avec sa pièce — et sur le circuit où il est déjà.
   const seulParPiece = new Map<string, string>();
   for (const e of elements) {
     const lie = elements.some((x) => x !== e && racine(x.id) === racine(e.id));
     if (lie) continue;
-    const ancre = seulParPiece.get(e.piece);
+    const cle = `${cablees.get(e.id) ?? ''}|${e.piece}`;
+    const ancre = seulParPiece.get(cle);
     if (ancre) unir(ancre, e.id);
-    else seulParPiece.set(e.piece, e.id);
+    else seulParPiece.set(cle, e.id);
   }
   const groupes: Element[][] = [];
   const indexDu = new Map<string, number>();
@@ -2315,7 +2538,35 @@ export function planCircuits(
     for (const w of va.values()) points += Math.max(1, Math.ceil(w / VA_PAR_POINT_DE_SPOTS));
     return points;
   };
-  for (const g of groupes) {
+  /*
+    CE QUI EST DÉJÀ CÂBLÉ RESTE OÙ IL EST : le groupe garde son circuit tant
+    qu'il y tient, et un groupe nouveau prend la place libre, d'abord auprès de
+    sa pièce. Un groupe trop gros pour un circuit était déjà coupé : il le
+    reste aux mêmes endroits. Le reste se répartit comme avant.
+  */
+  const parties = groupes.flatMap((g) => {
+    if (cablees.size === 0 || pointsDe(g) <= MAX_LUMIERE) return [g];
+    const parNumero = new Map<number | undefined, Element[]>();
+    for (const e of g) parNumero.set(cablees.get(e.id), [...(parNumero.get(cablees.get(e.id)) ?? []), e]);
+    return [...parNumero.values()];
+  });
+  const gardes = new Map<number, Element[]>();
+  const nouveaux: Element[][] = [];
+  for (const g of parties) {
+    const ancien = g.find((e) => e.point && cablees.has(e.id)) ?? g.find((e) => cablees.has(e.id));
+    const n = ancien && cablees.get(ancien.id)!;
+    const lot = n === undefined ? [] : (gardes.get(n) ?? []);
+    if (n === undefined || pointsDe([...lot, ...g]) > MAX_LUMIERE) nouveaux.push(g);
+    else gardes.set(n, [...lot, ...g]);
+  }
+  lotsEclairage.push(...[...gardes].sort((a, b) => a[0] - b[0]).map(([, l]) => l));
+  const aRepartir = nouveaux.filter((g) => {
+    const libres = lotsEclairage.filter((l) => pointsDe([...l, ...g]) <= MAX_LUMIERE);
+    const lot = libres.find((l) => l.some((e) => e.piece === g[0].piece)) ?? libres[libres.length - 1];
+    lot?.push(...g);
+    return !lot;
+  });
+  for (const g of aRepartir) {
     if (pointsDe(g) > MAX_LUMIERE) {
       if (courant.length > 0) lotsEclairage.push(courant);
       courant = [];
@@ -2340,22 +2591,39 @@ export function planCircuits(
   }
   if (courant.length > 0) lotsEclairage.push(courant);
   /*
-    PLUS DE 35 m² : DEUX CIRCUITS D'ÉCLAIRAGE AU MOINS — un défaut ne plonge
-    pas tout le logement dans le noir. On coupe au plus près du milieu, sans
-    séparer une commande de ce qu'elle allume.
+    DÈS DEUX PIÈCES PRINCIPALES, DEUX CIRCUITS D'ÉCLAIRAGE AU MOINS — un
+    défaut ne plonge pas tout le logement dans le noir. C'était « au-delà de
+    35 m² » : un T2 de 32 m² n'en avait qu'un. Au-delà de cette surface, on
+    garde les deux à tout logement : un de plus que le minimum d'un grand
+    studio, mais aucun circuit d'un plan enregistré ne disparaît.
+    On coupe au plus près du milieu, sans séparer une commande de ce qu'elle
+    allume.
   */
-  if (lotsEclairage.length === 1 && (surface ?? 0) > SURFACE_DEUX_ECLAIRAGES) {
+  const deuxDAvance = surface > SURFACE_DEUX_ECLAIRAGES;
+  let eclairageAjoute = false;
+  if (lotsEclairage.length === 1 && (deuxDAvance || principales >= 2)) {
     const total = pointsDe(lotsEclairage[0]);
     let mieux = 0;
     let ecart = Infinity;
-    for (let k = 1; k < groupes.length; k++) {
+    /*
+      CE QUI EST CÂBLÉ NE SE COUPE PAS : un second circuit vidé, on coupait en
+      deux celui qui reste, et des points étiquetés C7 passaient sur C14. Seuls
+      les points nouveaux forment le second.
+    */
+    const cable = (g: Element[]) => g.some((e) => cablees.has(e.id));
+    const tenus = groupes.filter(cable).length;
+    if (tenus > 0) groupes.sort((a, b) => Number(cable(b)) - Number(cable(a)));
+    for (let k = Math.max(1, tenus); k < (tenus > 0 ? tenus + 1 : groupes.length); k++) {
       const avant = pointsDe(groupes.slice(0, k).flat());
       const apres = pointsDe(groupes.slice(k).flat());
       if (avant === 0 || apres === 0) continue;
       const e = Math.abs(avant - total / 2);
       if (e < ecart) [mieux, ecart] = [k, e];
     }
-    if (mieux > 0) lotsEclairage.splice(0, 1, groupes.slice(0, mieux).flat(), groupes.slice(mieux).flat());
+    if (mieux > 0) {
+      lotsEclairage.splice(0, 1, groupes.slice(0, mieux).flat(), groupes.slice(mieux).flat());
+      eclairageAjoute = !deuxDAvance;
+    }
   }
   if (lotsEclairage.length === 0 && general.length > 0) lotsEclairage.push([]);
   if (lotsEclairage.length > 0) {
@@ -2414,7 +2682,7 @@ export function planCircuits(
           .filter((f) => f.kind === 'va' && rangsVaEtVient[f.id] === undefined)
           .forEach((f, k) => (rangsVaEtVient[f.id] = k % 2));
       }
-      add({
+      (eclairageAjoute && i > 0 ? aLaSuite : add)({
         label: `Éclairage ${i + 1}`,
         nature: 'eclairage',
         ...(vaEtVient !== undefined ? { vaEtVient } : {}),
@@ -2439,8 +2707,8 @@ export function planCircuits(
     LE SIGLE DÉCIDE DU CIRCUIT — revue « Mehdi » : la plaque (PL), le
     chauffe-eau (CU) et la borne de recharge (VE) partaient tous sur un seul
     « Sorties de câble » en 20 A / 2,5 mm², plaque comprise. Chacun a son
-    circuit dédié, à sa section ; le reste (sèche-serviettes,
-    climatisation, sortie sans sigle) garde le circuit commun.
+    circuit dédié, à sa section ; la sortie sans sigle garde le circuit
+    commun, et le chauffage a les siens.
   */
   const DEDIEES: Record<string, Omit<Circuit, 'id' | 'rooms' | 'fixtureIds' | 'points' | 'label'> & { nom: string }> = {
     PL: { nom: 'Cuisson', nature: 'cuisson', section: 6, breaker: 32, note: 'Circuit dédié à la plaque de cuisson.' },
@@ -2449,6 +2717,7 @@ export function planCircuits(
       nature: 'specialise',
       section: 2.5,
       breaker: 20,
+      pleineCharge: true,
       note: 'Circuit dédié, commandé par un contacteur heures creuses.',
     },
     VE: {
@@ -2456,20 +2725,47 @@ export function planCircuits(
       nature: 'specialise',
       section: 10,
       breaker: 40,
-      note: 'Circuit dédié (7,4 kW), différentiel 30 mA type A ou F ; section à vérifier selon la longueur.',
+      // Le type A ou F seul ne voit pas une fuite en courant continu : la note le taisait.
+      note: 'Circuit dédié (7,4 kW). Différentiel 30 mA à elle seule : type B, ou type A ou F si la borne détecte 6 mA continu. Section selon la longueur.',
       differentielPropre: true,
+      pleineCharge: true,
+    },
+    // Elle partageait le circuit commun des sorties sans nom.
+    CL: {
+      nom: 'Climatisation',
+      nature: 'specialise',
+      section: 2.5,
+      breaker: 20,
+      note: 'Circuit dédié. Calibre et section selon la notice de l’appareil.',
     },
   };
   for (const u of USAGES.filter((x) => GROS_APPAREILS.includes(x.sigle))) {
     DEDIEES[u.sigle] = { nom: u.label, nature: 'specialise', section: 2.5, breaker: 20, note: 'Circuit dédié à cet appareil.' };
   }
-  for (const f of fixtures.filter((x) => x.kind === 'sortieCable' && !!x.usage && !!DEDIEES[x.usage])) {
+  const dedie = (f: Fixture): Omit<Circuit, 'id'> => {
     const { nom, ...reste } = DEDIEES[f.usage!];
-    add({ ...reste, label: `${nom} — ${nomDe(f)}`, points: 1, rooms: [nomDe(f)], fixtureIds: [f.id] });
-  }
-  const sorties = fixtures.filter((f) => f.kind === 'sortieCable' && !(f.usage && DEDIEES[f.usage]));
-  chunk(sorties, MAX_SORTIES).forEach((lot, i) =>
-    add({
+    return { ...reste, label: `${nom} — ${nomDe(f)}`, points: 1, rooms: [nomDe(f)], fixtureIds: [f.id] };
+  };
+  const dediees = fixtures.filter((x) => x.kind === 'sortieCable' && !!x.usage && !!DEDIEES[x.usage]);
+  for (const f of dediees.filter((x) => x.usage !== 'CL')) add(dedie(f));
+  const clims = dediees.filter((x) => x.usage === 'CL');
+  const chauffage = fixtures.filter((f) => f.kind === 'sortieCable' && !!f.usage && !!WATTS_DU_CHAUFFAGE[f.usage]);
+  const lotsChauffage = enLots('sortie', chauffage, MAX_CHAUFFAGE_W, (f) => WATTS_DU_CHAUFFAGE[f.usage!]).map(
+    (lot, i): Omit<Circuit, 'id'> => ({
+      label: `Chauffage ${i + 1}`,
+      nature: 'sortie',
+      points: lot.length,
+      section: 2.5,
+      breaker: 20,
+      rooms: roomsOf(lot),
+      fixtureIds: lot.map((f) => f.id),
+      pleineCharge: true,
+      note: '4 500 W au plus : 1 500 W comptés par radiateur, 1 000 W par sèche-serviettes. À vérifier sur l’appareil.',
+    }),
+  );
+  const sorties = fixtures.filter((f) => f.kind === 'sortieCable' && !chauffage.includes(f) && !(f.usage && DEDIEES[f.usage]));
+  const lotsSorties = enLots('sortie', sorties, MAX_SORTIES).map(
+    (lot, i): Omit<Circuit, 'id'> => ({
       label: `Sorties de câble ${i + 1}`,
       nature: 'sortie',
       points: lot.length,
@@ -2477,15 +2773,24 @@ export function planCircuits(
       breaker: 20,
       rooms: roomsOf(lot),
       fixtureIds: lot.map((f) => f.id),
-      note: 'À revoir selon la puissance raccordée (chauffage, sèche-serviettes).',
+      // Peut-être un radiateur : on compte comme si c'en était un.
+      pleineCharge: true,
+      note: 'À revoir selon la puissance raccordée.',
     }),
   );
+  /*
+    TOUT CELA TENAIT DANS « SORTIES DE CÂBLE », huit par circuit : les premiers
+    circuits prennent ces places-là, les autres vont à la suite. Nommer une
+    sortie (« Chauffage ») ne décale donc rien non plus.
+  */
+  const places = Math.ceil((sorties.length + chauffage.length + clims.length) / MAX_SORTIES);
+  [...lotsSorties, ...lotsChauffage, ...clims.map(dedie)].forEach((c, i) => (i < places ? add : aLaSuite)(c));
 
   /*
     LES VOLETS ROULANTS ont leur circuit, en 1,5 mm² sous 16 A : posés, ils
     n'étaient ni au tableau ni au câble.
   */
-  chunk(fixtures.filter((f) => f.kind === 'volet'), MAX_SORTIES).forEach((lot, i) =>
+  enLots('sortie', fixtures.filter((f) => f.kind === 'volet'), MAX_SORTIES).forEach((lot, i) =>
     add({
       label: `Volets roulants ${i + 1}`,
       nature: 'sortie',
@@ -2516,11 +2821,37 @@ export function planCircuits(
       note: 'Raccordés au coffret de communication, sans disjoncteur.',
     });
   }
-  return out;
+
+  suite.forEach(add);
+  /*
+    LA VMC A SON CIRCUIT, UN SEUL POUR LE LOGEMENT, quel que soit le nombre de
+    bouches : posées, elles ne donnaient aucun départ au tableau. Le caisson
+    n'est pas relevé (combles, faux plafond) : pas de gaine tracée jusqu'à une
+    bouche, qui n'est pas électrique. Ajoutée EN DERNIER, elle ne décale aucun
+    repère d'un plan déjà imprimé.
+  */
+  const bouches = ceiling.filter((c) => c.kind === 'vmc');
+  if (bouches.length > 0) {
+    add({
+      label: 'VMC',
+      nature: 'sortie',
+      points: 1,
+      section: 1.5,
+      breaker: 2,
+      rooms: [...new Set(bouches.map((c) => suffixe.get(c.roomId) ?? nomDeLaPiece?.(c.roomId) ?? '').filter(Boolean))],
+      fixtureIds: [],
+      note: 'Circuit dédié au caisson, à placer : son câble n’est pas compté. Sans objet si la VMC est collective.',
+    });
+  }
+  return numeroter(out, reperes);
 }
 
 /** Un interrupteur différentiel et les circuits qu'il protège. */
 export interface Differential {
+  /** « ID2 » : 2. Absent sans repères gardés : c'est alors le rang. */
+  numero?: number;
+  /** À un seul circuit (voir `Circuit.differentielPropre`). */
+  propre?: boolean;
   label: string;
   type: 'A' | 'AC';
   rating: number;
@@ -2537,8 +2868,9 @@ export interface Differential {
 /** Les circuits d'un différentiel, chacun une seule fois (voir `circuitIds`). */
 /**
  * LES GROUPES DU TABLEAU — chaque différentiel (deux modules) suivi de ses
- * disjoncteurs, puis les disjoncteurs qu'aucun ne reprend. C'est ce que
- * `tailleDuCoffret` range, rangée par rangée.
+ * disjoncteurs, puis les disjoncteurs qu'aucun ne reprend ; l'interrupteur
+ * général ouvre le premier. C'est ce que `tailleDuCoffret` range, rangée par
+ * rangée.
  */
 export function groupesDuTableau(circuits: Circuit[], differentials: Differential[]): number[] {
   const repris = new Set<string>();
@@ -2548,7 +2880,8 @@ export function groupesDuTableau(circuits: Circuit[], differentials: Differentia
     return 2 + siens.length;
   });
   const restes = circuits.filter((c) => c.breaker !== null && !repris.has(c.id)).length;
-  return restes > 0 ? [...groupes, restes] : groupes;
+  const tous = restes > 0 ? [...groupes, restes] : groupes;
+  return tous.map((g, i) => (i === 0 ? g + MODULES_IG : g));
 }
 
 /** Le coffret du plan : la règle unique (`tailleDuCoffret`), lue sur les circuits. */
@@ -2594,6 +2927,7 @@ export function circuitsDuDifferentiel(d: Differential, circuits: Circuit[]): Ci
  *   - jusqu'à 35 m² : un 25 A type AC et un 40 A type A ;
  *   - de 35 à 100 m² : deux 40 A type AC et un 40 A type A ;
  *   - au-delà de 100 m² : trois 40 A type AC et un 40 A type A.
+ * Ces calibres sont des minima : voir `calibreDuDifferentiel`.
  * Sans surface connue, on s'en tient au nombre de circuits (huit au plus
  * derrière chacun). Les circuits se RÉPARTISSENT entre les AC, au lieu de
  * remplir le premier.
@@ -2610,9 +2944,33 @@ export function minimumAC(surface: number | undefined): { nombre: number; calibr
   return { nombre: 3, calibre: 40 };
 }
 
-export function planDifferentials(circuits: Circuit[], surface?: number): Differential[] {
+/**
+ * LE CALIBRE SUIT CE QU'IL PORTE — un différentiel de 40 A derrière une plaque
+ * et trois machines, ou un 25 A derrière trois circuits, peut chauffer sans que
+ * rien ne coupe. On additionne ses départs : le chauffage, le chauffe-eau et la
+ * borne en entier, le reste pour moitié. Au-delà de 40 A, c'est un 63 A, qui
+ * couvre aussi tout branchement jusqu'à 60 A : pas besoin de plus.
+ */
+export function calibreDuDifferentiel(circuits: Circuit[], minimum: number): number {
+  const charge = circuits.reduce((t, c) => t + (c.breaker ?? 0) * (c.pleineCharge ? 1 : 0.5), 0);
+  return Math.max(minimum, [25, 40].find((a) => charge <= a) ?? 63);
+}
+
+export function planDifferentials(circuits: Circuit[], surface?: number, reperes?: Reperes | null): Differential[] {
   const proteges = circuits.filter((c) => c.nature !== 'vdi');
   if (proteges.length === 0) return [];
+  if (reperes && reperes.differentiels.length > 0) {
+    const mini = minimumAC(surface);
+    return repartirSousLesGardes(circuits, reperes, mini.nombre).map((l) => ({
+      numero: l.n,
+      ...(l.propre ? { propre: true } : {}),
+      label: l.propre ? `Différentiel type A — ${l.circuits[0].label}` : `Différentiel type ${l.type} ${l.rang}`,
+      type: l.type,
+      rating: calibreDuDifferentiel(l.circuits, l.type === 'A' ? 40 : mini.calibre),
+      circuits: l.circuits.map((c) => c.label),
+      circuitIds: l.circuits.map((c) => c.id),
+    }));
+  }
   const propres = proteges.filter((c) => c.differentielPropre);
   const typeA = proteges.filter(
     (c) => !c.differentielPropre && (c.nature === 'cuisson' || c.nature === 'specialise'),
@@ -2623,7 +2981,7 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
     out.push({
       label: `Différentiel type A ${i + 1}`,
       type: 'A',
-      rating: 40,
+      rating: calibreDuDifferentiel(lot, 40),
       circuits: lot.map((c) => c.label),
       circuitIds: lot.map((c) => c.id),
     }),
@@ -2640,7 +2998,7 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
         out.push({
           label: `Différentiel type AC ${i + 1}`,
           type: 'AC',
-          rating: mini.calibre,
+          rating: calibreDuDifferentiel(lot, mini.calibre),
           circuits: lot.map((c) => c.label),
           circuitIds: lot.map((c) => c.id),
         }),
@@ -2660,9 +3018,10 @@ export function planDifferentials(circuits: Circuit[], surface?: number): Differ
   // La borne de recharge, chacune derrière le sien — au moins de son calibre.
   for (const c of propres) {
     out.push({
+      propre: true,
       label: `Différentiel type A — ${c.label}`,
       type: 'A',
-      rating: Math.max(40, c.breaker ?? 40),
+      rating: calibreDuDifferentiel([c], 40),
       circuits: [c.label],
       circuitIds: [c.id],
     });
@@ -2727,6 +3086,8 @@ export function materialList(
   contexte?: {
     worktops?: Map<string, PlansDuMur>;
     logement?: LogementEntier;
+    /** Les numéros gardés avec le plan (voir `reperes`). */
+    reperes?: Reperes | null;
   },
 ): MaterialList {
   const roomById = new Map(rooms.map((r) => [r.id, r]));
@@ -2786,9 +3147,11 @@ export function materialList(
     (f) => pieceDuCircuit(f)?.id,
     ceiling,
     (id) => roomById.get(id)?.name,
+    nombreDePrincipales(rooms),
     surface,
+    contexte?.reperes,
   );
-  const differentials = planDifferentials(circuits, surface);
+  const differentials = planDifferentials(circuits, surface, contexte?.reperes);
 
   const breakers = new Map<number, number>();
   for (const c of circuits) {
@@ -2820,7 +3183,13 @@ export function materialList(
   */
   const coffret = coffretDuPlan(circuits, differentials, organesDuTableau(fixtures, ceiling ?? []));
   if (coffret.rangees > 0) {
-    board.push({ label: `Coffret de répartition ${auPluriel(coffret.rangees, 'rangée')} (${coffret.rangees * MODULES_PAR_RANGEE} modules)`, quantity: 1 });
+    // Quatre rangées au plus par coffret : au-delà, il s'en pose un second.
+    const pleins = Math.floor(coffret.rangees / RANGEES_MAX);
+    for (const [rangees, quantity] of [[RANGEES_MAX, pleins], [coffret.rangees % RANGEES_MAX, 1]]) {
+      if (rangees > 0 && quantity > 0) {
+        board.push({ label: `Coffret de répartition ${auPluriel(rangees, 'rangée')} (${rangees * MODULES_PAR_RANGEE} modules)`, quantity });
+      }
+    }
     board.push({ label: 'Peigne d’alimentation (un par rangée)', quantity: coffret.rangees });
   }
   if (circuits.some((c) => c.nature === 'vdi')) {

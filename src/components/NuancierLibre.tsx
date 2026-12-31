@@ -24,7 +24,6 @@
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -49,6 +48,7 @@ import {
 } from '../ui/couleurLibre';
 import { useCouleursRecentes } from '../store/couleursRecentes';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 export {
   estHex,
@@ -281,14 +281,14 @@ export function NuancierLibre({
         <Text style={s.titre} numberOfLines={1} accessibilityRole="header">
           {titre}
         </Text>
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Fermer le sélecteur de couleur"
           hitSlop={4}
-          style={({ pressed }) => [s.fermer, pressed && { opacity: 0.6 }]}
+          style={s.fermer}
           onPress={onFermer}>
           <Text style={s.fermerTexte}>Fermer</Text>
-        </Pressable>
+        </Presse>
       </View>
       {enTete}
 
@@ -480,17 +480,12 @@ export function NuancierLibre({
           <Text style={s.section}>Couleurs récentes</Text>
           <View style={s.recentes} testID="nuancier-recentes">
             {recentes.map((r) => (
-              <Pressable
+              <Presse
                 key={r}
                 accessibilityRole="button"
                 accessibilityLabel={`Couleur récente ${r}`}
                 accessibilityState={{ selected: r === hex }}
-                style={({ pressed }) => [
-                  s.recente,
-                  { backgroundColor: r },
-                  r === hex && { borderColor: c.blue, borderWidth: 3 },
-                  pressed && { transform: [{ scale: 0.92 }] },
-                ]}
+                style={[s.recente, { backgroundColor: r }, r === hex && { borderColor: c.blue, borderWidth: 3 }]}
                 onPress={() => {
                   haptic('leger');
                   poser(hexVersHsv(r), true);
@@ -502,10 +497,10 @@ export function NuancierLibre({
         </>
       ) : null}
 
-      <Pressable
+      <Presse
         accessibilityRole="button"
         accessibilityLabel={`Appliquer la couleur ${hex}`}
-        style={({ pressed }) => [s.appliquer, pressed && { opacity: 0.8 }]}
+        style={s.appliquer}
         onPress={() => {
           haptic('succes');
           const h = hsvVersHex(courant.current);
@@ -514,7 +509,7 @@ export function NuancierLibre({
         }}>
         <View style={[s.appliquerPastille, { backgroundColor: hex }]} />
         <Text style={s.appliquerTexte}>Appliquer</Text>
-      </Pressable>
+      </Presse>
     </View>
   );
 }

@@ -25,7 +25,7 @@
  */
 import { FIXTURES, postsOf, seCommande, socketsOf, type Fixture, type FixtureKind } from './electrical';
 import { CEILINGS, type CeilingFixture } from './ceiling';
-import type { Circuit, Differential } from './nfc15100';
+import { circuitsDuDifferentiel, type Circuit, type Differential } from './nfc15100';
 import { conduitFor } from './conduits';
 
 /** Rôle d'un conducteur, au sens de la norme. */
@@ -239,9 +239,14 @@ export interface SchemaRow {
   under?: string;
 }
 
-/** Un repère par circuit, dans l'ordre du tableau : C1, C2, C3… */
+/** Un repère par circuit : C1, C2, C3… Son numéro gardé, ou son rang tant que le plan n'en garde pas. */
 export function circuitMarks(circuits: Circuit[]): Map<string, string> {
-  return new Map(circuits.map((c, i) => [c.id, `C${i + 1}`]));
+  return new Map(circuits.map((c, i) => [c.id, `C${c.numero ?? i + 1}`]));
+}
+
+/** Le repère de chaque différentiel, dans l'ordre de la liste : ID1, ID2… (voir `circuitMarks`). */
+export function differentielMarks(differentials: Differential[]): string[] {
+  return differentials.map((d, i) => `ID${d.numero ?? i + 1}`);
 }
 
 /**
@@ -340,8 +345,10 @@ export function schemaRows(
 ): SchemaRow[] {
   const marks = circuitMarks(circuits);
   const protecteur = new Map<string, string>();
+  const ids = differentielMarks(differentials);
+  // Par identifiant : trois « Spécialisé 20 A — Cuisine » peuvent être sous deux différentiels.
   differentials.forEach((d, i) => {
-    for (const nom of d.circuits) protecteur.set(nom, `ID${i + 1}`);
+    for (const c of circuitsDuDifferentiel(d, circuits)) protecteur.set(c.id, ids[i]);
   });
   return circuits.map((c) => ({
     mark: marks.get(c.id) ?? '',
@@ -352,7 +359,7 @@ export function schemaRows(
     conduit: conduitFor(c.section),
     wires: wiresOf(c, fixtures).length,
     points: pointsOf(c, fixtures, ceiling),
-    under: protecteur.get(c.label),
+    under: protecteur.get(c.id),
   }));
 }
 

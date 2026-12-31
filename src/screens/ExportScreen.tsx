@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -53,7 +52,7 @@ import {
   roomInputsOf,
   wallToRooms,
 } from '../geometry/nfc15100';
-import { pointMarks, multiWire, schemaRows } from '../geometry/schema';
+import { circuitMarks, pointMarks, multiWire, schemaRows } from '../geometry/schema';
 import { useModeElec } from '../store/usage';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
 import { useCaseRetenue, useReglagesExport } from '../store/reglagesExport';
@@ -71,6 +70,7 @@ import { signaler } from '../ui/panne';
 import { cheminVivant, phrasePhotosIntrouvables } from '../ui/photos';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EnTetePage } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 /**
  * LA VUE 3D DU DOSSIER : celle du dossier lui-même, pas celle de l'écran. La
@@ -304,6 +304,7 @@ const styles = getStyles(c);
     ],
   );
   const existant = useScanStore((s) => s.existant);
+  const reperes = useScanStore((s) => s.reperes);
   const north = useScanStore((s) => s.north);
   // Un plan ancien ou un relevé neuf peuvent ne pas porter de client :
   // l'export plantait sur `client.trim()` (diagnostic du patron).
@@ -379,8 +380,8 @@ const styles = getStyles(c);
     [fixtures, walls, rooms, parts],
   );
   const cheminements = useMemo(
-    () => planRoutes(walls, marquerCuisines(rooms, parts, objects), parts, fixtures, placement, ceiling, openings),
-    [walls, rooms, parts, objects, fixtures, placement, ceiling, openings],
+    () => planRoutes(walls, marquerCuisines(rooms, parts, objects), parts, fixtures, placement, ceiling, openings, reperes),
+    [walls, rooms, parts, objects, fixtures, placement, ceiling, openings, reperes],
   );
   /**
    * Le nom de chaque appareil : « Séjour, mur nord — Prise plinthe 2 ».
@@ -437,11 +438,11 @@ const styles = getStyles(c);
     */
     if (niveaux.length > 1) {
       if (toutLAppareillage.length === 0) return null;
-      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles);
+      const { liste } = listeDuLogement(tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, reperes);
       return {
         rows: schemaRows(liste.circuits, liste.differentials, toutLAppareillage, toutLePlafond),
         differentials: liste.differentials,
-        multi: liste.circuits.map((circ, i) => multiWire(circ, toutLAppareillage, `C${i + 1}`)),
+        multi: liste.circuits.map((circ) => multiWire(circ, toutLAppareillage, circuitMarks(liste.circuits).get(circ.id)!)),
         marks: pointMarks(liste.circuits),
         maison: {
           nom: scanName,
@@ -479,27 +480,22 @@ const styles = getStyles(c);
       placement,
       cheminements?.parCircuit,
       ceiling,
+      { reperes },
     );
     const rows = schemaRows(list.circuits, list.differentials, fixtures, ceiling);
     return {
       rows,
       differentials: list.differentials,
-      multi: list.circuits.map((circ, i) => multiWire(circ, fixtures, `C${i + 1}`)),
+      multi: list.circuits.map((circ) => multiWire(circ, fixtures, circuitMarks(list.circuits).get(circ.id)!)),
       // Le lien entre le plan et le tableau : chaque appareil sait de quel
       // départ il dépend, et c'est ce repère qui s'écrit sur le tracé.
       marks: pointMarks(list.circuits),
     };
-  }, [rooms, parts, objects, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north]);
+  }, [rooms, parts, objects, fixtures, placement, cheminements, ceiling, niveaux, tousLesMurs, toutesLesPieces, toutLAppareillage, toutLePlafond, toutesLesOuvertures, tousLesMeubles, scanName, north, reperes]);
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
   /** Abonné : les feuilles de l'aperçu sont nettes ; sinon floutées. */
   const net = useDossierNet();
 
-  /*
-    LE CLIENT AVANT L'ENVOI — revue « Thomas » : sans client, le cartouche
-    de chaque feuille imprimait le nom du fichier, et le dossier partait
-    ainsi. On le rappelle une fois, au moment d'envoyer ; « Exporter quand
-    même » reste possible.
-  */
   /*
     UN SEUL DOSSIER À LA FOIS — revue I5 : deux appuis rapprochés sur
     « Exporter le PDF » fabriquaient deux documents et ouvraient deux
@@ -511,33 +507,22 @@ const styles = getStyles(c);
   */
   const exportEnCours = useRef(false);
   const [preparation, setPreparation] = useState(false);
+  /*
+    LE CLIENT NE SE DEMANDE PLUS AU MOMENT D'ENVOYER — demande du patron :
+    « les questions restent des éléments intempestifs ». L'alerte répétait la
+    case « Client » et la ligne « À regarder avant d'envoyer », juste au-dessus
+    du bouton : c'est là qu'on le renseigne (revue « Thomas »).
+  */
   const doExport = () => {
-    if (exportEnCours.current) return;
-    if (!particulier && !client.trim() && net) {
-      alerte('Le client n’est pas renseigné', 'Son nom et l’adresse du chantier s’impriment sur chaque feuille.', [
-        { label: 'Le renseigner', onPress: () => renseignerPuisExporter() },
-        { label: 'Exporter quand même', onPress: () => exporterLeDossier() },
-      ]);
-      return;
-    }
     exporterLeDossier();
   };
 
   /*
-    « LE RENSEIGNER » RENSEIGNE — revue de l'export : le bouton ne faisait
-    que fermer l'alerte. Il fallait remonter chercher la case « Client », la
-    toucher, puis réappuyer sur « Exporter ». Il ouvre maintenant la saisie
-    du nom, enchaîne sur l'adresse du chantier si elle manque, et l'export
-    repart de lui-même à l'enregistrement. Refermer une saisie sans
-    l'enregistrer n'envoie rien : c'est un renoncement.
-
-    LA RELANCE PASSE PAR UN ÉTAT, pas par un appel direct : appelé depuis la
-    saisie, `exporterLeDossier` serait celui du rendu où le client était
-    encore vide, et le dossier partirait sans lui. L'effet, lui, tourne au
-    rendu qui suit l'enregistrement — client compris.
+    « RENSEIGNER » ouvre la saisie du nom, et enchaîne sur l'adresse du
+    chantier si elle manque. Refermer une saisie sans l'enregistrer est un
+    renoncement : rien n'est écrit.
   */
-  const [relancerExport, setRelancerExport] = useState(false);
-  const renseignerPuisExporter = (puisExporter = true) =>
+  const renseignerLeClient = () =>
     setPrompt({
       title: 'Nom du client',
       subtitle: 'Il paraît dans le cartouche de chaque feuille.',
@@ -547,21 +532,15 @@ const styles = getStyles(c);
         if (!nom.trim()) return;
         const adresse = useScanStore.getState().address ?? '';
         setClientInfo(nom, adresse);
-        if (adresse.trim()) {
-          if (puisExporter) setRelancerExport(true);
-          return;
-        }
+        if (adresse.trim()) return;
         // La saisie suivante attend que celle-ci soit partie : `onSubmit`
         // ne vient qu'une fois la feuille descendue (voir `PromptSheet`).
         setPrompt({
           title: 'Adresse du chantier',
           subtitle: 'Elle paraît dans le cartouche de chaque feuille.',
           value: '',
-          okLabel: puisExporter ? 'Exporter' : 'Enregistrer',
-          onSubmit: (a: string) => {
-            setClientInfo(useScanStore.getState().client ?? '', a);
-            if (puisExporter) setRelancerExport(true);
-          },
+          okLabel: 'Enregistrer',
+          onSubmit: (a: string) => setClientInfo(useScanStore.getState().client ?? '', a),
         });
       },
     });
@@ -573,6 +552,8 @@ const styles = getStyles(c);
     if (exportEnCours.current) return;
     exportEnCours.current = true;
     setPreparation(true);
+    // Ce qui part chez l'électricien ne se renumérote plus (voir `reperes`).
+    useScanStore.getState().ecrireLesReperes();
     try {
       // Une image pour que « Préparation… » paraisse avant le calcul, qui
       // est synchrone et tiendrait le fil jusqu'au partage.
@@ -626,8 +607,15 @@ const styles = getStyles(c);
         ]);
         return;
       }
+      /*
+        L'APERÇU NE PART QUE S'IL N'A PAS DE PHOTO À BLANC : il en pose une
+        pour chaque photo du plan. Quand aucune ne se relisait, `vignettes`
+        était vide, et le dossier partait avec ses carrés gris. Sans feuille
+        de mur, aucune photo ne s'imprime : l'aperçu reste bon.
+      */
+      const apercuSansPhoto = photosVides.length === 0 || !(elevations || cotesElec);
       const bytes =
-        pret.current && pret.current.cle === empreinte && vignettes.length === 0
+        pret.current && pret.current.cle === empreinte && apercuSansPhoto
           ? pret.current.bytes
           : batir(vignettes);
       await RoomScan.sharePDF(
@@ -643,13 +631,6 @@ const styles = getStyles(c);
       setPreparation(false);
     }
   };
-  // Le client vient d'être renseigné : l'export repart, avec lui.
-  useEffect(() => {
-    if (!relancerExport) return;
-    setRelancerExport(false);
-    exporterLeDossier();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [relancerExport]);
 
   /**
    * CE QUI ENTRE DANS LE DOSSIER — une seule écriture, pour le document et
@@ -970,7 +951,7 @@ const styles = getStyles(c);
             très gros sur la page de garde et dans chaque cartouche, et le
             renommage caché au fond d'un menu. Il se change ici, où on le lit.
           */}
-          <TouchableOpacity
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Renseigner : Titre du dossier"
             style={[styles.dossierCase, styles.dossierPleine, styles.dossierTitreCase]}
@@ -995,7 +976,7 @@ const styles = getStyles(c);
             <Text style={styles.dossierValeur} numberOfLines={1}>
               {scanName}
             </Text>
-          </TouchableOpacity>
+          </Presse>
           <View style={[styles.dossier, grosTexte && styles.dossierEnPile]}>
             {(
               [
@@ -1014,7 +995,7 @@ const styles = getStyles(c);
                     ]),
               ] as [string, string, string, (t: string) => void][]
             ).map(([titre, valeur, invite, poser]) => (
-              <TouchableOpacity
+              <Presse
                 key={titre}
                 accessibilityRole="button"
                 accessibilityLabel={`Renseigner : ${invite}`}
@@ -1037,7 +1018,7 @@ const styles = getStyles(c);
                 <Text style={[styles.dossierValeur, !valeur && styles.dossierVide]} numberOfLines={1}>
                   {valeur || 'Non renseigné'}
                 </Text>
-              </TouchableOpacity>
+              </Presse>
             ))}
           </View>
 
@@ -1150,14 +1131,14 @@ const styles = getStyles(c);
                     ['equipes', 'Murs équipés'],
                   ] as const
                 ).map(([m, mot]) => (
-                  <TouchableOpacity
+                  <Presse
                     key={m}
                     accessibilityLabel={mot}
                     accessibilityState={{ selected: murs === m }}
                     style={[styles.segmentCase, murs === m && styles.segmentCaseOn]}
                     onPress={() => choisirMurs(m)}>
                     <Text style={[styles.segmentMot, murs === m && styles.segmentMotOn]}>{mot}</Text>
-                  </TouchableOpacity>
+                  </Presse>
                 ))}
               </View>
             )}
@@ -1191,14 +1172,14 @@ const styles = getStyles(c);
                     <Text style={styles.avantEnvoiPoint}>{pt.titre}</Text>
                     <Text style={styles.avantEnvoiDetail}>{pt.detail}</Text>
                   </View>
-                  <TouchableOpacity
+                  <Presse
                     accessibilityRole="button"
                     accessibilityLabel={pt.geste === 'client' ? `Compléter avant l’envoi : ${pt.titre}` : `Corriger sur le plan : ${pt.titre}`}
                     hitSlop={8}
                     style={styles.avantEnvoiGeste}
-                    onPress={() => (pt.geste === 'client' ? renseignerPuisExporter(false) : setScreen('result'))}>
+                    onPress={() => (pt.geste === 'client' ? renseignerLeClient() : setScreen('result'))}>
                     <Text style={styles.avantEnvoiGesteTexte}>{pt.geste === 'client' ? 'Renseigner' : 'Au plan'}</Text>
-                  </TouchableOpacity>
+                  </Presse>
                 </View>
               ))}
             </View>
@@ -1210,7 +1191,7 @@ const styles = getStyles(c);
           il débloque le PDF — c'est l'offre, au moment où le dossier est
           sous les yeux. (« Déflouter » n'existe pas : revue « clair-22 ».)
         */}
-        <TouchableOpacity
+        <Presse
           style={[styles.exportButton, preparation && styles.exportButtonOccupe]}
           accessibilityRole="button"
           accessibilityLabel={
@@ -1232,7 +1213,7 @@ const styles = getStyles(c);
               ? `Exporter le PDF · ${sommaire.length} feuille${sommaire.length > 1 ? 's' : ''}`
               : 'Débloquer le PDF'}
           </Text>
-        </TouchableOpacity>
+        </Presse>
         <PromptSheet data={prompt} onClose={() => setPrompt(null)} />
       </Animated.View>
     </RetourGlisse>

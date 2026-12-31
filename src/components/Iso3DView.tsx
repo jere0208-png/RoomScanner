@@ -18,7 +18,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 import {
   RoomScanCanvas,
   RoomScanVisite,
-  construireLaMaquette,
+  passerLaMaquette,
   poserLeveeDeMaquette,
   poserOrbiteDeMaquette,
 } from 'react-native-room-scan';
@@ -46,6 +46,7 @@ import {
   filtrerAuNiveau,
   pointOnSeg,
   roomOf,
+  roomParts,
   segLength,
   wallQuads,
   type Pt,
@@ -80,11 +81,9 @@ import {
 } from '../geometry/scene3d';
 import { hiddenByBox } from '../geometry/furniture';
 import {
-  VOLUME2_DEBORD,
-  volumeAt,
-  volumeVerdict,
+  contourDuVolume,
+  meublesDeLaPiece,
   wetZones,
-  type WetZone,
 } from '../geometry/volumes';
 import { DUREE_LEVEE, hauteurLevee } from '../ui/levee';
 import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
@@ -116,11 +115,19 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import type { Circuit } from '../geometry/nfc15100';
+import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
 import type { CeilingFixture } from '../geometry/ceiling';
-import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import {
+  PASSAGE,
+  dureeDuRetour,
+  posesDuPassage,
+  vueEnRoute,
+  type CheminDuPassage,
+  type SensDuPassage,
+} from '../ui/passageMaquette';
 import { annoncerLaMaquette, cleDeLaMaquette } from '../ui/realiteAugmentee';
-import { circuitColor } from '../geometry/schema';
+import { circuitMarks, markColor } from '../geometry/schema';
 
 /** Paramètres de caméra de la vue 3D (contrôlables de l'extérieur). */
 export interface View3DParams {
@@ -278,15 +285,6 @@ const HALO_MURAL = 0.7;
 const BAGUE_DEPART = 0.16;
 const BAGUE_MIN = 4;
 
-/** Le centre d'un contour — il sert à faire déborder une zone humide. */
-function centreDe(pts: { x: number; z: number }[]) {
-  const n = Math.max(1, pts.length);
-  return {
-    x: pts.reduce((t, p) => t + p.x, 0) / n,
-    z: pts.reduce((t, p) => t + p.z, 0) / n,
-  };
-}
-
 /*
   ET C'EST UN RAYON, PLUS UN POLYGONE.
 
@@ -304,8 +302,15 @@ export function tailleDuSigle(scale: number): number {
 
 /** Où en est le passage du plan à la maquette (voir `Props.passage`). */
 export type PassageDeLaMaquette = 'attente' | 'monte' | 'descend';
-/** Ce que dure le passage, en millisecondes : bref, le geste se répète. */
-export const DUREE_DU_PASSAGE = { monte: 560, descend: 340 } as const;
+/** Ce que l'écran demande à la maquette, sans attendre un rendu (voir `Props.commandes`). */
+export interface CommandesDeLaMaquette {
+  /**
+   * Lève la maquette, ou la replie, en allant à `vers`. `repart` : depuis ce qui
+   * est à l'écran, en pleine course. Rend la durée retenue ; `fini` vient une fois
+   * la dernière image dessinée, jamais si une autre course a pris la suite.
+   */
+  partir: (o: { sens: SensDuPassage; vers: View3DParams; repart: boolean; duree?: number; fini: () => void }) => number;
+}
 
 interface Props {
   /**
@@ -427,19 +432,19 @@ interface Props {
    */
   cutaway?: boolean;
   /** La maquette est à l'écran, première image comprise. */
-  onPrete?: () => void;
+  /** `dessinee` faux : le secours de huit secondes a parlé, la maison n'est pas encore à l'écran. */
+  onPrete?: (dessinee?: boolean) => void;
   /**
    * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
-   * le logement est à plat au niveau du haut des murs, caché sous le plan ; « monte » :
-   * il se déplie dessous ; « descend » : il s'y replie. Absent : d'aplomb.
+   * le logement est à plat au niveau du haut des murs, caché sous le plan ; « monte »
+   * et « descend » : une course est en route, et rien ne se repose par-dessus.
+   * Absent : d'aplomb.
    */
   passage?: PassageDeLaMaquette | null;
-  /**
-   * ALLER À UNE VUE SANS RÉVEILLER L'ÉCRAN : la maquette s'y rend toute seule, et
-   * ne rend la main qu'arrivée. Passée par `value`, chaque image redessinait
-   * l'écran du plan entier.
-   */
-  voyage?: { vers: View3DParams; duree: number; fini: () => void } | null;
+  /** Reçoit de quoi lancer le passage À L'APPUI : attendre un rendu coûtait un dixième de seconde. */
+  commandes?: React.RefObject<CommandesDeLaMaquette | null>;
+  /** L'opacité des cotes et des noms posés sur la maquette. Absente : pleine. */
+  voileDesNoms?: Animated.Value;
   /** Le cadrage de la maquette, dès qu'il est connu et à chaque fois qu'il change. */
   onCadre?: (cadre: CadreDeLaMaquette) => void;
   /**
@@ -564,7 +569,8 @@ export function Iso3DView({
   cutaway,
   onPrete,
   passage = null,
-  voyage = null,
+  commandes,
+  voileDesNoms,
   onCadre,
   elecCotes = null,
   light = false,
@@ -737,6 +743,24 @@ export function Iso3DView({
       return piece === null || piece === focusRoomId;
     });
   }, [allFixtures, keptWalls, focusRoomId, walls, allRooms]);
+  /*
+    LE MÊME JUGEMENT QUE LE CONTRÔLE (`volumesDesAppareils`) — la maquette
+    rougissait aussi la prise de la chambre, de l'autre côté de la cloison de
+    la douche.
+  */
+  const enVolume = useMemo(
+    () =>
+      showVolumes
+        ? volumesDesAppareils(
+            walls,
+            allRooms,
+            allFixtures,
+            fixturePlacement(allFixtures, walls, roomInputsOf(allRooms, roomParts(walls, allRooms))),
+            objects,
+          )
+        : null,
+    [showVolumes, walls, allRooms, allFixtures, objects],
+  );
   const floors = useMemo(() => floorsOf(allRooms), [allRooms]);
   const roomNames = useMemo(
     () => new Map(rooms.map((r) => [r.id, r.name])),
@@ -819,29 +843,6 @@ export function Iso3DView({
       setInner(v);
     }
   };
-
-  useEffect(() => {
-    if (!voyage) return;
-    const de = viewRef.current;
-    let depart: number | null = null;
-    let jeton = requestAnimationFrame(function image(maintenant: number) {
-      if (depart === null) depart = maintenant;
-      const t = Math.min(1, (maintenant - depart) / Math.max(1, voyage.duree));
-      const v = t >= 1 ? voyage.vers : vueEntre(de, voyage.vers, 1 - Math.pow(1 - t, 3));
-      viewRef.current = v;
-      if (t < 1) {
-        setGeste(v);
-        jeton = requestAnimationFrame(image);
-        return;
-      }
-      if (changeRef.current) {
-        changeRef.current(v);
-        setGeste(null);
-      } else setInner(v);
-      voyage.fini();
-    });
-    return () => cancelAnimationFrame(jeton);
-  }, [voyage]);
 
   const baseRef = useRef({
     v: DEFAULT_VIEW3D,
@@ -1629,7 +1630,8 @@ export function Iso3DView({
   }, [center, rayonCadre, layout]);
   /*
     LA LEVÉE POSÉE AU NATIF. En attente, à plat au haut des murs ; pendant le
-    passage, la carte graphique l'anime elle-même et rien ne se repose par-dessus.
+    passage, la carte graphique mène la course (`passerLaMaquette`) et rien ne se
+    repose par-dessus. Course finie, ce qu'on repose est ce qui est à l'écran.
   */
   const aPlat = passage === 'attente';
   const kPose = aPlat ? 0 : leve;
@@ -1707,24 +1709,24 @@ export function Iso3DView({
     seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
     clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
   */
-  const [premiereImage, setPremiereImage] = useState(false);
+  const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
   useEffect(() => {
     if (!vueNativeAffichee) {
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), 8000);
+    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
     return () => clearTimeout(h);
   }, [vueNativeAffichee]);
-  const surPremiereImage = useCallback(() => setPremiereImage(true), []);
+  const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
   const attenteNative = vueNativeAffichee && !premiereImage;
   const prete = useRef(onPrete);
   prete.current = onPrete;
   // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
-  const estPrete = natif && !!RoomScanVisite ? vueNativeAffichee && premiereImage : true;
+  const estPrete = natif && !!RoomScanVisite ? vueNativeAffichee && !!premiereImage : true;
   useEffect(() => {
-    if (estPrete) prete.current?.();
-  }, [estPrete]);
+    if (estPrete) prete.current?.(premiereImage !== 'secours');
+  }, [estPrete, premiereImage]);
   useLayoutEffect(() => {
     if (!vueNativeMontee || passage === 'monte' || passage === 'descend') return;
     const pose =
@@ -1732,13 +1734,49 @@ export function Iso3DView({
       poserLeveeDeMaquette(cleMaquette, kPose, pivotPose);
     if (!pose) setSecoursLevee({ k: kPose, solY: pivotPose });
   }, [vueNativeMontee, kPose, pivotPose, cleMaquette, passage]);
-  useEffect(() => {
-    if (!vueNativeMontee || (passage !== 'monte' && passage !== 'descend')) return;
-    if (typeof construireLaMaquette === 'function')
-      construireLaMaquette(cleMaquette, passage === 'monte', hautDesMurs, DUREE_DU_PASSAGE[passage]);
-    // Une fois par passage : le logement ne change pas pendant qu'il se déplie.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vueNativeMontee, passage, cleMaquette]);
+  /*
+    LE PASSAGE PART À L'APPUI — demande du patron (31/12/2026) : « améliorer la
+    rapidité du passage du 2D en 3D et inversement ». L'écran lance la course
+    d'ici, avant de se redessiner. Tout se lit par une référence : la commande,
+    elle, ne change jamais.
+  */
+  const cadreVif = useRef({ centre: center, rayon: rayonCadre, layout, haut: hautDesMurs });
+  cadreVif.current = { centre: center, rayon: rayonCadre, layout, haut: hautDesMurs };
+  const course = useRef<(CheminDuPassage & { depart: number }) | null>(null);
+  const partir = useRef<CommandesDeLaMaquette['partir']>(({ sens, vers, repart, duree, fini }) => {
+    const { haut, ...cadre } = cadreVif.current;
+    const avant = course.current;
+    const ecoule = avant ? Date.now() - avant.depart : 0;
+    // Au milieu d'une course, la vue de React est restée celle du départ.
+    const de = !repart ? vers : avant ? vueEnRoute(avant, ecoule) : viewRef.current;
+    let dure = duree ?? (sens === 'monte' && !repart ? PASSAGE.monte : dureeDuRetour(de, vers));
+    // Un aller à moitié fait se défait en deux fois moins de temps.
+    if (avant && avant.duree > 0) dure = Math.round(dure * Math.max(0.5, Math.min(1, ecoule / avant.duree)));
+    const chemin = { sens, de, vers, duree: dure, depart: Date.now() };
+    course.current = chemin;
+    const finir = () => {
+      if (course.current !== chemin) return;
+      course.current = null;
+      fini();
+    };
+    const mene =
+      typeof passerLaMaquette === 'function' &&
+      passerLaMaquette(
+        cleMaquette, posesDuPassage(chemin, cadre, haut), sens === 'monte' ? 1 : 0, haut, dure, repart,
+        // Reprise par une pose directe : personne d'autre ne dira la fin.
+        finir,
+      );
+    // Un binaire d'avant, ou le banc : l'arrivée se pose d'un coup, à l'heure dite.
+    if (!mene) setTimeout(finir, dure);
+    return dure;
+  }).current;
+  useLayoutEffect(() => {
+    if (!commandes) return;
+    (commandes as React.MutableRefObject<CommandesDeLaMaquette | null>).current = vueNativeAffichee ? { partir } : null;
+    return () => {
+      (commandes as React.MutableRefObject<CommandesDeLaMaquette | null>).current = null;
+    };
+  }, [commandes, partir, vueNativeAffichee]);
   const orbiteDeLaVue = secoursOrbite ?? entreeOrbite.current ?? orbite;
   const silhouette = useMemo(() => {
     if (!attenteNative) return null;
@@ -2851,20 +2889,16 @@ export function Iso3DView({
     const volumes: { id: string; niveau: 1 | 2; pts: { sx: number; sy: number }[] }[] = [];
     const interdits: { id: string; cx: number; cy: number }[] = [];
     if (showVolumes) {
-      const zones: WetZone[] = wetZones(keptObjects as never, solDesMurs(keptWalls));
-      for (const [i, z] of zones.entries()) {
-        // Le contour de la zone, et son débord : deux anneaux concentriques.
-        for (const [niveau, marge] of [
-          [2, VOLUME2_DEBORD],
-          [1, 0],
-        ] as [1 | 2, number][]) {
-          const c = centreDe(z.pts);
-          const pts = z.pts.map((q: { x: number; z: number }) => {
-            const dx = q.x - c.x;
-            const dz = q.z - c.z;
-            const d = Math.hypot(dx, dz) || 1;
-            const p3 = { x: q.x + (dx / d) * marge, y: 0.01, z: q.z + (dz / d) * marge };
-            const pr = project(p3);
+      const contours = scene.rooms.map((r) => ({ id: r.roomId, outline: r.surface?.pts }));
+      const zones = keptObjects.flatMap((o) => {
+        const piece = contours.find((r) => r.outline && meublesDeLaPiece([o], r, contours).length > 0)?.outline;
+        return wetZones([o], solDesMurs(keptWalls)).map((z) => ({ z, piece }));
+      });
+      for (const [i, { z, piece }] of zones.entries()) {
+        // Le volume 1, et son débord — celui-là même que juge le contrôle.
+        for (const niveau of [2, 1] as const) {
+          const pts = contourDuVolume(z, niveau, piece).map((q) => {
+            const pr = project({ x: q.x, y: 0.01, z: q.z });
             return { sx: pr.sx, sy: pr.sy };
           });
           volumes.push({ id: `${i}`, niveau, pts });
@@ -2884,12 +2918,10 @@ export function Iso3DView({
           const face = wallFace(w, quadsV.get(w.id), f.side);
           if (face.nx * st * sp + face.nz * ct * sp <= 0) continue;
           const pf = facePoint(face, faceX(face, f.along), 0.02);
-          const v = volumeAt({ x: pf.x, z: pf.z }, f.height, zones);
-          if (v === null) continue;
           // La norme ne dit pas la même chose de tout : un socle est interdit
-          // en volume 2, une commande y est admise. C'est `volumeVerdict` qui
+          // en volume 2, un luminaire y est admis. C'est `volumeVerdict` qui
           // tranche — une seule source pour la règle, ici comme au contrôle.
-          if (volumeVerdict(f.kind, v).allowed) continue;
+          if (enVolume?.get(f.id)?.allowed !== false) continue;
           const q = project({ x: pf.x, y: f.height, z: pf.z });
           interdits.push({ id: f.id, cx: q.sx, cy: q.sy });
         }
@@ -2937,6 +2969,7 @@ export function Iso3DView({
     rayonCadre,
     showMeasures,
     showElecTags,
+    enVolume,
     keptObjects,
     showSurfaces,
     solidWalls,
@@ -3040,7 +3073,7 @@ export function Iso3DView({
   /**
    * LE DÉPART MONTRÉ, MIS EN FORME — repère, teinte, libellé.
    *
-   * Le repère et la teinte se déduisent du RANG dans le tableau, exactement
+   * Le repère et la teinte se déduisent de son NUMÉRO au tableau, exactement
    * comme le plan, le PDF et le schéma unifilaire les déduisent : `C3` est le
    * troisième départ, et sa couleur est la troisième de la roue. Une teinte
    * choisie ici dirait « C2 » en vert sur le dossier et en bleu sur le modèle.
@@ -3056,6 +3089,7 @@ export function Iso3DView({
     const rang = (circuits ?? []).findIndex((x) => x.id === departMontre.circuit);
     if (rang < 0) return null;
     const circuit = (circuits ?? [])[rang];
+    const repere = circuitMarks(circuits ?? []).get(circuit.id)!;
     // La virgule décimale du métier : « 2,5 mm² », jamais « 2.5 ».
     const section =
       circuit.section === null ? null : String(circuit.section).replace('.', ',');
@@ -3067,7 +3101,7 @@ export function Iso3DView({
       id: circuit.id,
       /** Les points de PLAFOND du départ : eux aussi portent la bague. */
       plafond: new Set(circuit.ceilingIds ?? []),
-      teinte: circuitColor(rang),
+      teinte: markColor(repere),
       /*
         DEUX LIGNES, ET C'EST UNE MESURE, PAS UN GOÛT.
 
@@ -3084,7 +3118,7 @@ export function Iso3DView({
         largeur, même hauteur, même partage. Deux cartouches sur une maquette
         ne s'inventent pas chacun leur mise en page.
       */
-      titre: `C${rang + 1} · ${circuit.label}`,
+      titre: `${repere} · ${circuit.label}`,
       protection,
     };
   })();
@@ -3143,11 +3177,13 @@ export function Iso3DView({
               />
             )
           )}
-          <Svg
-            width={layout.w}
-            height={layout.h}
-            // Pendant le passage, cotes et noms se taisent : ils ne suivent pas ce qui se déplie.
-            style={[RoomScanCanvas || natif ? StyleSheet.absoluteFill : undefined, passage ? styles.tu : undefined]}>
+          {/* Pendant le passage, cotes et noms s'effacent : ils ne suivent pas ce qui se déplie. */}
+          <Animated.View
+            style={[
+              RoomScanCanvas || natif ? StyleSheet.absoluteFill : undefined,
+              voileDesNoms ? { opacity: voileDesNoms } : undefined,
+            ]}>
+          <Svg width={layout.w} height={layout.h}>
             {/*
               LES FACES VOISINES DE MÊME PEAU EN UN SEUL TRACÉ.
 
@@ -3744,6 +3780,7 @@ export function Iso3DView({
               />
             )}
           </Svg>
+          </Animated.View>
           {attenteNative && (
             <View
               testID="maquette-attente"
@@ -3778,5 +3815,4 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   // Le fond de la carte, pour couvrir l'image par défaut de SceneKit.
   attente: { backgroundColor: c.surface },
-  tu: { opacity: 0 },
 }));

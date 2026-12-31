@@ -17,7 +17,7 @@
  * quand il s'agit d'en parler à quelqu'un au téléphone.
  */
 import React, { useRef } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from '../../components/Sheet';
 import { PLAFOND_BARRE, useTheme } from '../../theme';
@@ -33,6 +33,7 @@ const sombre = (hex: string) => {
 };
 import { SOLAIRES } from '../../ui/solaires';
 import { getStyles } from './styles';
+import { Presse } from '../../components/Presse';
 
 /** « D'origine » en tête, comme dans « Décorer » : retirer la peinture n'est pas la peindre en blanc. */
 const NUANCIER_PIECE = [MUR_RELEVE, ...PEINTURES];
@@ -98,15 +99,21 @@ export function PeintureSheet({
   const active = vue.current.choisie ?? defaut;
   const solActif = sol ? sol.choisi ?? SOL_DEFAUT : null;
   return (
-    <SheetShell visible={visible} onClose={onClose}>
-      <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
-      <Text style={styles.catAide}>{aideVue}</Text>
+    <SheetShell
+      visible={visible}
+      onClose={onClose}
+      entete={
+        <>
+          <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
+          <Text style={styles.catAide}>{aideVue}</Text>
+        </>
+      }>
       {sol ? <Text style={styles.peintureTitre}>Les murs</Text> : null}
       <View style={styles.peintureGrille}>
         {nuancier.map((p) => {
           const prise = p.cle === active;
           return (
-            <Pressable
+            <Presse
               key={p.cle}
               accessibilityRole="button"
               accessibilityState={{ selected: prise }}
@@ -141,7 +148,7 @@ export function PeintureSheet({
               <Text style={styles.peintureNom} numberOfLines={lignes(p.nom)} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.75}>
                 {p.nom}
               </Text>
-            </Pressable>
+            </Presse>
           );
         })}
       </View>
@@ -152,7 +159,7 @@ export function PeintureSheet({
             {SOLS.map((s) => {
               const prise = s.cle === solActif;
               return (
-                <Pressable
+                <Presse
                   key={s.cle}
                   accessibilityRole="button"
                   accessibilityState={{ selected: prise }}
@@ -194,7 +201,7 @@ export function PeintureSheet({
                   <Text style={styles.peintureNom} numberOfLines={lignes(s.nom)} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.75}>
                     {s.nom}
                   </Text>
-                </Pressable>
+                </Presse>
               );
             })}
           </View>

@@ -15,7 +15,6 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -53,6 +52,7 @@ import { haptic } from '../ui/haptic';
 import { signaler } from '../ui/panne';
 import { EnTetePage, PLAFOND_TITRE, RondBarre } from '../components/EnTetePage';
 import { IconeAccueil, type CleIcone } from '../components/IconeAccueil';
+import { Presse } from '../components/Presse';
 
 /**
  * LES TROIS APPARENCES, DANS L'ORDRE DU DESIGN.
@@ -162,7 +162,10 @@ export function ProfilScreen() {
   const restaurer = async () => {
     // L'invité restaure aussi : l'abonnement est à l'identifiant Apple.
     try {
-      const ok = (await restaurerPro()) === 'restaure';
+      const issue = await restaurerPro();
+      // Annulé, ou déjà en route : rien à dire.
+      if (issue !== 'restaure' && issue !== 'aucun') return;
+      const ok = issue === 'restaure';
       alerte(
         ok ? 'Abonnement restauré' : 'Aucun achat trouvé',
         ok
@@ -245,13 +248,13 @@ export function ProfilScreen() {
           l'écran de connexion.
         */}
         {!compte && (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Créer un compte ou se connecter"
-            style={({ pressed }) => [s.seConnecter, pressed && { opacity: 0.7 }]}
+            style={s.seConnecter}
             onPress={quitterInvite}>
             <Text style={s.seConnecterTexte}>Créer un compte ou se connecter</Text>
-          </Pressable>
+          </Presse>
         )}
 
         <Text style={s.section}>Abonnement</Text>
@@ -311,7 +314,7 @@ export function ProfilScreen() {
               combien de plans attendent, avec de quoi les renvoyer.
             */}
             {pro && envoiEnLigne.enAttente.length > 0 && (
-              <Pressable
+              <Presse
                 accessibilityRole="button"
                 accessibilityLabel={`${pluriel(envoiEnLigne.enAttente.length, 'plan')} pas encore en ligne. Réessayer`}
                 hitSlop={8}
@@ -328,7 +331,7 @@ export function ProfilScreen() {
                     ? 'Envoi en cours…'
                     : `${pluriel(envoiEnLigne.enAttente.length, 'plan')} pas encore en ligne · Réessayer`}
                 </Text>
-              </Pressable>
+              </Presse>
             )}
             {pro && envoiEnLigne.enAttente.length === 0 && envoiEnLigne.dernierEnvoi !== null && (
               <Text style={s.aboSous}>{`Sauvegardé en ligne ${quand(envoiEnLigne.dernierEnvoi)}`}</Text>
@@ -349,14 +352,14 @@ export function ProfilScreen() {
             passe en bouton cerclé. Avec un compte, elle redevient pleine.
           */}
           {!pro && (
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Voir l’offre Pro"
               testID="bouton-offre"
-              style={({ pressed }) => [compte ? s.boutonAbo : s.boutonAboSecondaire, grosTexte && s.boutonDessous, pressed && s.enfonce]}
+              style={[compte ? s.boutonAbo : s.boutonAboSecondaire, grosTexte && s.boutonDessous]}
               onPress={ouvrirPaywall}>
               <Text style={compte ? s.boutonAboTexte : s.boutonAboSecondaireTexte}>Voir l’offre</Text>
-            </Pressable>
+            </Presse>
           )}
           {/*
             GÉRER, RÉSILIER — revues « Thomas » et « Nadia » : la carte disait
@@ -365,15 +368,15 @@ export function ProfilScreen() {
             les abonnements du compte Apple, là où l'on résilie.
           */}
           {pro && proVia !== 'code' && (
-            <Pressable
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Gérer l’abonnement"
-              style={({ pressed }) => [s.boutonAbo, grosTexte && s.boutonDessous, pressed && s.enfonce]}
+              style={[s.boutonAbo, grosTexte && s.boutonDessous]}
               onPress={() => {
                 Linking.openURL('https://apps.apple.com/account/subscriptions').catch(() => {});
               }}>
               <Text style={s.boutonAboTexte}>Gérer</Text>
-            </Pressable>
+            </Presse>
           )}
         </View>
 
@@ -504,13 +507,13 @@ export function ProfilScreen() {
           </>
         )}
 
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Apparence"
           accessibilityHint={apparenceOuverte ? 'Replier les réglages d’apparence' : 'Afficher les réglages d’apparence'}
           accessibilityState={{ expanded: apparenceOuverte }}
           testID="section-apparence"
-          style={({ pressed }) => [s.rangee, s.rangeeApparence, pressed && s.rangeeEnfoncee]}
+          style={[s.rangee, s.rangeeApparence]}
           onPress={() => {
             haptic('leger');
             setApparenceOuverte((v) => !v);
@@ -522,7 +525,7 @@ export function ProfilScreen() {
           <View style={apparenceOuverte ? s.chevronOuvert : s.chevronFerme}>
             <BackChevron color={c.inkFaint} size={20} weight={2.2} />
           </View>
-        </Pressable>
+        </Presse>
         {apparenceOuverte && (
           <View testID="reglages-apparence" style={s.reglagesApparence}>
             {/*
@@ -536,7 +539,7 @@ export function ProfilScreen() {
               {APPARENCES.map((a) => {
                 const actif = themePref === a.cle;
                 return (
-                  <Pressable
+                  <Presse
                     key={a.cle}
                     accessibilityRole="button"
                     accessibilityLabel={a.label}
@@ -563,7 +566,7 @@ export function ProfilScreen() {
                     <Text style={[s.apparenceMot, actif && s.apparenceMotActif]} maxFontSizeMultiplier={1.6}>
                       {a.mot}
                     </Text>
-                  </Pressable>
+                  </Presse>
                 );
               })}
             </View>
@@ -585,7 +588,7 @@ export function ProfilScreen() {
                 const actif = accentPref === a.cle;
                 const teinte = estSombre(c) ? a.sombre.blue : a.clair.blue;
                 return (
-                  <Pressable
+                  <Presse
                     key={a.cle}
                     accessibilityRole="button"
                     accessibilityLabel={`Teinte ${a.nom}`}
@@ -605,7 +608,7 @@ export function ProfilScreen() {
                     <Text style={[s.teinteMot, actif && s.apparenceMotActif]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                       {a.nom}
                     </Text>
-                  </Pressable>
+                  </Presse>
                 );
               })}
             </View>
@@ -627,7 +630,7 @@ export function ProfilScreen() {
                   ? habit?.clair.blueDark ?? c.ink
                   : c.surface;
                 return (
-                  <Pressable
+                  <Presse
                     key={i.cle}
                     accessibilityRole="button"
                     accessibilityLabel={`Icône ${i.nom}`}
@@ -654,7 +657,7 @@ export function ProfilScreen() {
                     <Text style={[s.teinteMot, actif && s.apparenceMotActif]} maxFontSizeMultiplier={PLAFOND_TITRE}>
                       {i.nom}
                     </Text>
-                  </Pressable>
+                  </Presse>
                 );
               })}
             </View>
@@ -752,10 +755,10 @@ function Rangee({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [s.rangee, pressed && s.rangeeEnfoncee]}
+      style={s.rangee}
       onPress={onPress}>
       {accueil ? <IconeAccueil quoi={accueil} couleur={c.inkSoft} taille={20} /> : null}
       {icone ? (
@@ -768,7 +771,7 @@ function Rangee({
       <View style={s.chevronDroit}>
         <BackChevron color={c.inkFaint} size={20} weight={2.2} />
       </View>
-    </Pressable>
+    </Presse>
   );
 }
 
@@ -963,7 +966,6 @@ const themed = (c: Palette) =>
       ...shadowCard,
       shadowOpacity: 0.05,
     },
-    rangeeEnfoncee: { backgroundColor: c.surfaceSunken },
     rangeeMots: { flex: 1 },
     rangeeMot: { color: c.ink, fontSize: 14.5, fontWeight: '600' },
     rangeeNote: { color: c.inkFaint, fontSize: 13, fontWeight: '700' },
@@ -971,5 +973,4 @@ const themed = (c: Palette) =>
     rangeeValeurDessous: { maxWidth: '100%', marginTop: 2 },
     sectionDit: { color: c.inkSoft, fontSize: 13, marginTop: -4, marginBottom: 8 },
     chevronDroit: { transform: [{ rotate: '180deg' }] },
-    enfonce: { transform: [{ scale: 0.97 }] },
   });

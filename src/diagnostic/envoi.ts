@@ -37,6 +37,7 @@ import { infosDeLApp } from '../native/support';
 import { astuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
+import { cotesRetapees } from './cotesRetapees';
 import { evenementsDeLaSession, noter, viderJournal, type EvenementJournal } from './journal';
 
 /** Le plan courant, réduit à ce qui sert à reproduire un défaut. */
@@ -88,6 +89,8 @@ export async function instantané() {
     },
     // Relief allumé ou non, images perdues, chaleur : des nombres seulement.
     dernierScan: dernierScanAEnvoyer(),
+    // Des pour cent et la version d'iOS : ni longueur, ni mur, ni plan.
+    cotesRetapees: await cotesRetapees(),
   };
 }
 
@@ -193,7 +196,7 @@ export async function envoyerDiagnostic(envoi: EnvoiDiagnostic): Promise<IssueEn
   const journal = await journalDe(envoi);
   const n = envoi.videos.length;
   try {
-    if (n > 1) astuce(`Envoi du diagnostic : 1 sur ${n}…`, { icone: 'sirene' });
+    if (n > 1) astuce(`Envoi du diagnostic : 1 sur ${n}…`, { icone: 'sirene', partout: true });
     const r = await poster(construireFormData(qui, envoi.message, journal, envoi.videos[0] ?? null, n));
     if (r?.ok !== true) {
       return proposerLePartage(envoi, String(r?.raison ?? 'Le serveur a refusé le diagnostic.'));
@@ -212,7 +215,7 @@ export async function envoyerDiagnostic(envoi: EnvoiDiagnostic): Promise<IssueEn
         return 'partiel';
       }
       for (let k = 1; k < n; k++) {
-        astuce(`Envoi du diagnostic : ${k + 1} sur ${n}…`, { icone: 'sirene' });
+        astuce(`Envoi du diagnostic : ${k + 1} sur ${n}…`, { icone: 'sirene', partout: true });
         const rk = await poster(construirePartie(qui, r.dossier, k + 1, envoi.videos[k]));
         if (rk?.ok !== true) {
           alerte(
@@ -223,7 +226,7 @@ export async function envoyerDiagnostic(envoi: EnvoiDiagnostic): Promise<IssueEn
         }
       }
     }
-    astuce('Envoyé au développeur', { icone: 'sirene', fete: true });
+    astuce('Envoyé au développeur', { icone: 'sirene', fete: true, partout: true });
     planAuDebut = null;
     return 'envoye';
   } catch {
@@ -246,7 +249,7 @@ async function proposerLePartage(envoi: EnvoiDiagnostic, pourquoi: string): Prom
       }
       await RoomScan.shareText(await journalDe(envoi), 'diagnostic.json');
     } catch {
-      astuce('Partage impossible', { icone: 'sirene' });
+      astuce('Partage impossible', { icone: 'sirene', partout: true });
     }
   };
   alerte('Envoi impossible', `${pourquoi} Vous pouvez partager le fichier à la main.`, [

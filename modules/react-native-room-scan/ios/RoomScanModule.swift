@@ -119,6 +119,30 @@ class RoomScanModule: NSObject {
     if #available(iOS 16.0, *) { RoomScanManager.shared.garderDeCote(jetons.map { $0.intValue }) }
   }
 
+  /// Le relevé d'un scan coupé net ; `null` s'il n'y en a pas (voir `CopieDeSecours`).
+  @objc func prendreLeSecours(_ resolve: @escaping RCTPromiseResolveBlock,
+                              reject: @escaping RCTPromiseRejectBlock) {
+    guard #available(iOS 16.0, *) else {
+      resolve(nil)
+      return
+    }
+    DispatchQueue.main.async { RoomScanManager.shared.secours.prendre { resolve($0) } }
+  }
+
+  /// Le plan est sur le disque : sa copie ne sert plus.
+  @objc func effacerLeSecours() {
+    if #available(iOS 16.0, *) {
+      DispatchQueue.main.async { RoomScanManager.shared.secours.oublier() }
+    }
+  }
+
+  /// Le disque n'a pas voulu du plan : la copie se relira comme la première fois.
+  @objc func garderLeSecours() {
+    if #available(iOS 16.0, *) {
+      DispatchQueue.main.async { RoomScanManager.shared.secours.garder() }
+    }
+  }
+
   @objc func resumeRoomScan() {
     if #available(iOS 16.0, *) { RoomScanManager.shared.resume() }
   }

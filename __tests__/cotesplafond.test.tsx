@@ -14,7 +14,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
@@ -284,7 +285,7 @@ describe('la cote saisie dans le bandeau du plafond', () => {
       );
     });
     const b = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === champ)!;
     act(() => b.props.onPress());
     act(() => (feuille as unknown as PromptData).onSubmit?.(valeurCm));
@@ -368,7 +369,7 @@ describe('la cote saisie dans le bandeau du plafond', () => {
       );
     });
     const b = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Centrer dans la pièce');
     expect(b).toBeDefined();
     act(() => b!.props.onPress());
@@ -397,7 +398,7 @@ describe('la cote saisie dans le bandeau du plafond', () => {
     });
     expect(
       t.root
-        .findAllByType(TouchableOpacity)
+        .findAllByType(Presse)
         .find((n) => n.props.accessibilityLabel === 'Centrer dans la pièce'),
     ).toBeUndefined();
     act(() => t.unmount());

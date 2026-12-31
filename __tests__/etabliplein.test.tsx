@@ -39,7 +39,8 @@ jest.mock('react-native-room-scan', () => ({
 }));
 
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { WallElevation } from '../src/components/WallElevation';
 import { ElecSheet } from '../src/screens/result/ElecSheet';
@@ -136,7 +137,7 @@ const monter = (
 };
 
 const bouton = (t: TestRenderer.ReactTestRenderer, label: string) =>
-  t.root.findAllByType(TouchableOpacity).find((n) => n.props.accessibilityLabel === label);
+  t.root.findAllByType(Presse).find((n) => n.props.accessibilityLabel === label);
 const appuyer = (t: TestRenderer.ReactTestRenderer, label: string) => {
   const b = bouton(t, label);
   if (!b) throw new Error(`pas de bouton « ${label} »`);
@@ -243,7 +244,7 @@ describe('le dock, famille par famille', () => {
       const s = n.props.hitSlop ?? {};
       return base === 0 ? 44 : base + (s.top ?? 0) + (s.bottom ?? 0);
     };
-    for (const b of t.root.findAllByType(TouchableOpacity)) expect(cible(b)).toBeGreaterThanOrEqual(44);
+    for (const b of t.root.findAllByType(Presse)) expect(cible(b)).toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -258,7 +259,7 @@ describe('la fiche de l’appareil tenu', () => {
 
   it('dit franchement une hauteur hors règle', () => {
     const t = monter({ fixtures: [prise('a', 1, 0.02)], depart: 'a' });
-    expect(textes(t)).toMatch(/Trop bas · la règle dit/);
+    expect(textes(t)).toContain('Trop bas · au moins 5 cm');
   });
 
   it('se replie d’un geste, et le dock revient', () => {
@@ -311,7 +312,7 @@ describe('la pastille de la pièce', () => {
     appuyer(t, 'Voir la règle');
     expect(bouton(t, 'Masquer la règle')).toBeDefined();
     const fix = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.findAllByType(Text).some((x) => /Poser|Ajouter/.test(String(x.props.children))) && !n.props.accessibilityLabel);
     expect(fix).toBeDefined();
     act(() => fix!.props.onPress());

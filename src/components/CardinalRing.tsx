@@ -19,10 +19,11 @@
  * d'une direction du monde, et tout le reste est commun.
  */
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme';
 import { SOLAIRES } from '../ui/solaires';
+import { Presse } from './Presse';
 
 export function CardinalRing({
   w,
@@ -116,11 +117,10 @@ export function NorthBadge({
 }) {
   const c = useTheme();
   return (
-    <TouchableOpacity
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={invite ? 'Face au haut du plan, touchez ici' : 'Orienter le nord'}
       accessibilityHint="Donne au plan son nord, d'après la boussole du téléphone"
-      activeOpacity={0.8}
       onPress={onPress}
       style={[
         styles.badge,
@@ -137,7 +137,7 @@ export function NorthBadge({
       <Text style={[styles.mot, { color: invite ? '#FFFFFF' : c.ink }]} numberOfLines={1}>
         {invite ? 'Face au haut du plan, touchez ici' : 'Orienter le nord'}
       </Text>
-    </TouchableOpacity>
+    </Presse>
   );
 }
 

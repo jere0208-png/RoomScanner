@@ -54,11 +54,9 @@ final class RoomColorSampler {
    Téléphone immobile — on lit la consigne, on regarde le compteur —, cinq
    lectures par seconde donnaient cinq fois la même image, pour la même
    médiane. Deux centimètres ou un degré : en deçà, rien de neuf à relever,
-   et l'on n'a même pas verrouillé le tampon de la caméra.
+   et l'on n'a même pas verrouillé le tampon de la caméra (`PoseLue`).
    */
-  private static let SEUIL_DEPLACEMENT: Float = 0.02
-  private static let SEUIL_ROTATION_COS: Float = 0.99985  // cos(1°)
-  private var dernierePose: (position: SIMD3<Float>, visee: SIMD3<Float>)?
+  private var dernierePose = PoseLue()
   /// L'instant et la visée de la lecture d'avant : à quelle vitesse on tourne.
   private var lectureDAvant: (quand: CFTimeInterval, visee: SIMD3<Float>)?
 
@@ -265,7 +263,7 @@ final class RoomColorSampler {
     objects = r.objects
     floorTiles = r.sol
     room = nil
-    dernierePose = nil
+    dernierePose = PoseLue()
     lectureDAvant = nil
   }
 
@@ -303,13 +301,9 @@ final class RoomColorSampler {
       vitesse = acos(max(-1, min(1, simd_dot(a.visee, visee)))) / Float(ici - a.quand)
     }
     lectureDAvant = (ici, visee)
-    if let p = dernierePose,
-       simd_distance(p.position, position) < Self.SEUIL_DEPLACEMENT,
-       simd_dot(p.visee, visee) > Self.SEUIL_ROTATION_COS {
-      return
-    }
-    dernierePose = (position, visee)
+    guard dernierePose.neuve(position, visee) else { return }
     guard let img = FrameImage(camera: prise.camera, image: prise.image, donnees: profondeur) else { return }
+    dernierePose.lue(position, visee, vitesse: vitesse)
     defer { img.release() }
 
     // La profondeur n'attend pas RoomPlan : le haut du mur balayé avant qu'il n'annonce la fenêtre compte.

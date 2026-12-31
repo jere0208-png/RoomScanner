@@ -21,7 +21,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,6 +73,7 @@ import {
   COMMANDES_MURALES,
   FIXTURE_FAMILIES,
   seCommande,
+  sePonte,
   usagesPour,
   type FixtureKind,
 } from '../geometry/electrical';
@@ -83,6 +83,7 @@ import {
   exigencesDeLaPiece,
   fixturePlacement,
   heightRuleAt,
+  regleDuTableau,
   wallFurniture,
   worktopsOnWall,
   piecesEquipees,
@@ -110,7 +111,7 @@ import { RoomScan } from 'react-native-room-scan';
 import { useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
 import { haptic } from '../ui/haptic';
-import { annoncerAccesPhotos, cheminVivant } from '../ui/photos';
+import { annoncerAccesPhotos, cheminVivant, prendreUnePhoto } from '../ui/photos';
 import { CalquePhotoFond, CalquePhotoPoignee } from './CalquePhoto';
 import { SOLAIRES } from '../ui/solaires';
 import { CroixFermer } from './CroixFermer';
@@ -190,6 +191,7 @@ const cm = (m: number) => Math.round(m * 100);
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
+import { Presse } from './Presse';
 
 interface Props {
   wallId: string;
@@ -419,7 +421,7 @@ export function WallElevation({
    * que l'écran ne propose jamais ce que le calcul refusera.
    */
   const voisinePontable = useMemo(() => {
-    if (!selected || selected.kind !== 'prise' || !wall) return null;
+    if (!selected || !sePonte(selected) || !wall) return null;
     const L = segLength(wall) || 1;
     const pans = wallRuns(wall, openings);
     const panDe = (along: number) =>
@@ -434,7 +436,7 @@ export function WallElevation({
       fixtures.find(
         f =>
           f.id !== selected.id &&
-          f.kind === 'prise' &&
+          sePonte(f) &&
           f.wallId === selected.wallId &&
           f.side === selected.side &&
           panDe(f.along) === mien,
@@ -831,9 +833,9 @@ export function WallElevation({
     return (
       <View style={[styles.page, styles.disparu]}>
         <Text style={styles.titre}>Ce mur n’existe plus</Text>
-        <TouchableOpacity style={styles.garder} onPress={onClose}>
+        <Presse style={styles.garder} onPress={onClose}>
           <Text style={styles.garderMot}>Fermer</Text>
-        </TouchableOpacity>
+        </Presse>
       </View>
     );
   }
@@ -978,11 +980,10 @@ export function WallElevation({
   // part ailleurs, qu'elle sert.
   const hauteurKO = (() => {
     if (!selected || !face) return null;
-    const r = heightRuleAt(
-      selected.kind,
-      faceX(face, selected.along),
-      plansDeTravail,
-    );
+    // Le tableau se juge à ses manettes, d'après les rangées qu'on lui voit.
+    const r = selected.kind === 'tableau'
+      ? regleDuTableau(rail.rangees)
+      : heightRuleAt(selected.kind, faceX(face, selected.along), plansDeTravail);
     if (!r) return null;
     /*
       LA COTE PROPOSÉE EST CELLE DE LA RÈGLE D'ICI — revue « Bernard » :
@@ -993,11 +994,11 @@ export function WallElevation({
     const std = SPECS[selected.kind].std;
     const cible = Math.min(r.max ?? std, Math.max(r.min ?? std, std));
     if (r.min !== undefined && selected.height < r.min - 1e-6) {
-      return { sens: 'trop bas', regle: r.regle, cible };
+      return { sens: 'trop bas', regle: r.regle, cible, limite: `au moins ${cm(r.min)} cm` };
     }
     // Une prise d'appareil (hotte, micro-ondes) se pose où est l'appareil.
     if (r.max !== undefined && selected.height > r.max + 1e-6 && !selected.usage) {
-      return { sens: 'trop haut', regle: r.regle, cible };
+      return { sens: 'trop haut', regle: r.regle, cible, limite: `au plus ${cm(r.max)} cm` };
     }
     return null;
   })();
@@ -1371,14 +1372,14 @@ export function WallElevation({
             {roomName ? `Côté ${roomName}` : mesures}
           </Text>
         </View>
-        <TouchableOpacity
+        <Presse
           style={styles.garder}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Enregistrer et fermer"
           onPress={garderEtFermer}
         >
           <Text style={styles.garderMot} maxFontSizeMultiplier={PLAFOND_BARRE}>Enregistrer</Text>
-        </TouchableOpacity>
+        </Presse>
       </View>
 
       {/*
@@ -1393,7 +1394,7 @@ export function WallElevation({
         contentContainerStyle={styles.puces}
       >
         {(objectif || constats.length > 0) && (
-          <TouchableOpacity
+          <Presse
             hitSlop={PUCE_SLOP}
             style={[styles.puce, conforme ? styles.puceOk : styles.puceAVoir]}
             accessibilityLabel={
@@ -1426,10 +1427,10 @@ export function WallElevation({
                     objectif.exiges
                   } socle${objectif.exiges > 1 ? 's' : ''}`}
             </Text>
-          </TouchableOpacity>
+          </Presse>
         )}
         {meublesDuMur.length > 0 && (
-          <TouchableOpacity
+          <Presse
             hitSlop={PUCE_SLOP}
             style={[styles.puce, voirMeubles && styles.puceOn]}
             accessibilityLabel="Meubles devant ce mur"
@@ -1445,9 +1446,9 @@ export function WallElevation({
                 meublesDuMur.length > 1 ? 's' : ''
               }`}
             </Text>
-          </TouchableOpacity>
+          </Presse>
         )}
-        <TouchableOpacity
+        <Presse
           hitSlop={PUCE_SLOP}
           style={styles.puce}
           accessibilityLabel={
@@ -1455,7 +1456,7 @@ export function WallElevation({
             (mesPhotos.length > 0 ? ` (${mesPhotos.length})` : '')
           }
           onPress={async () => {
-            const prise = await RoomScan.takePhoto();
+            const prise = await prendreUnePhoto(() => RoomScan.takePhoto());
             if (prise) {
               const cible = retourVise
                 ? (retourVise.x0 + retourVise.x1) / 2
@@ -1477,9 +1478,9 @@ export function WallElevation({
             {(retourVise ? 'Photo du retour' : 'Photo') +
               (mesPhotos.length > 0 ? ` · ${mesPhotos.length}` : '')}
           </Text>
-        </TouchableOpacity>
+        </Presse>
         {mesPhotos.length > 0 && (
-          <TouchableOpacity
+          <Presse
             hitSlop={PUCE_SLOP}
             style={[styles.puce, calque && styles.puceOn]}
             accessibilityLabel={calque ? 'Masquer la photo' : 'Photo au fond'}
@@ -1495,10 +1496,10 @@ export function WallElevation({
             <Text style={[styles.puceMot, calque && styles.puceMotOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
               Photo au fond
             </Text>
-          </TouchableOpacity>
+          </Presse>
         )}
         {calqueVisible && (
-          <TouchableOpacity
+          <Presse
             hitSlop={PUCE_SLOP}
             style={[styles.puce, calant && styles.puceOn]}
             accessibilityLabel={
@@ -1512,7 +1513,7 @@ export function WallElevation({
             <Text style={[styles.puceMot, calant && styles.puceMotOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
               {calant ? 'Terminer le calage' : 'Caler la photo'}
             </Text>
-          </TouchableOpacity>
+          </Presse>
         )}
       </ScrollView>
 
@@ -1538,24 +1539,24 @@ export function WallElevation({
               | undefined;
             if (fix) {
               return (
-                <TouchableOpacity
+                <Presse
                   style={styles.regleFix}
                   onPress={() => poser(fix.kind, fix.height)}
                 >
                   <Text style={styles.regleFixMot}>{fix.label}</Text>
-                </TouchableOpacity>
+                </Presse>
               );
             }
             if (objectif && objectif.poses < objectif.exiges) {
               return (
-                <TouchableOpacity
+                <Presse
                   style={styles.regleFix}
                   onPress={() =>
                     poser('prise', objectif.surPlan ? 1.1 : undefined)
                   }
                 >
                   <Text style={styles.regleFixMot}>Poser une prise</Text>
-                </TouchableOpacity>
+                </Presse>
               );
             }
             return null;
@@ -1990,6 +1991,14 @@ export function WallElevation({
                 // deux traits : on écrit alors la cote au-dessus, et on
                 // garde les traits pour dire où elle s'applique.
                 const large = larg * scale > 40;
+                /*
+                  « TROP HAUT » PASSE AVANT ELLES — vu au banc, un tableau à
+                  1,75 m : l'alerte s'écrivait sur ces cotes, illisibles toutes
+                  les deux. Elles reviennent dès que la hauteur est bonne.
+                */
+                const teteTenue = selected ? py(selected.height + SPECS[selected.kind].h / 2) : 0;
+                const sousLAlerte = !!hauteurKO && teteTenue > 34 && teteTenue - 30 < yc + 7 && teteTenue - 12 > yc - 20;
+                if (sousLAlerte) return null;
                 return (
                   <G key={`ret${i}`}>
                     {larg >= 0.06 && (
@@ -2307,7 +2316,7 @@ export function WallElevation({
               const yTete = py(selected.height + SPECS[selected.kind].h / 2);
               const dessus = yTete > 34;
               return (
-                <TouchableOpacity
+                <Presse
                   style={[
                     styles.alerte,
                     {
@@ -2317,7 +2326,6 @@ export function WallElevation({
                         : py(selected.height - SPECS[selected.kind].h / 2) + 8,
                     },
                   ]}
-                  activeOpacity={0.7}
                   onPress={() =>
                     moveFixture(
                       selected.id,
@@ -2332,7 +2340,7 @@ export function WallElevation({
                       {`  ·  remettre à ${cm(hauteurKO.cible)} cm`}
                     </Text>
                   </Text>
-                </TouchableOpacity>
+                </Presse>
               );
             })()}
           {/* Un mur vide dit par où commencer — sans prendre le doigt. */}
@@ -2393,12 +2401,12 @@ export function WallElevation({
                       )} mm`}
                     </Text>
                   </View>
-                  <TouchableOpacity
+                  <Presse
                     style={styles.ensOk}
                     onPress={() => setFusion(null)}
                   >
                     <Text style={styles.ensOkText}>OK</Text>
-                  </TouchableOpacity>
+                  </Presse>
                 </View>
 
                 {/*
@@ -2421,7 +2429,7 @@ export function WallElevation({
                   {PLATE_SIDES.filter(sd => dispo.includes(sd.key)).map(sd => {
                     const actif = fusion.cote === sd.key;
                     return (
-                      <TouchableOpacity
+                      <Presse
                         key={sd.key}
                         style={[
                           styles.ensSegItem,
@@ -2448,7 +2456,7 @@ export function WallElevation({
                         >
                           {sd.label}
                         </Text>
-                      </TouchableOpacity>
+                      </Presse>
                     );
                   })}
                 </View>
@@ -2469,7 +2477,7 @@ export function WallElevation({
                   ].map(opt => {
                     const actif = fusion.centre === opt.on;
                     return (
-                      <TouchableOpacity
+                      <Presse
                         key={opt.label}
                         style={[
                           styles.ensSegLarge,
@@ -2494,14 +2502,14 @@ export function WallElevation({
                         >
                           {opt.hint}
                         </Text>
-                      </TouchableOpacity>
+                      </Presse>
                     );
                   })}
                 </View>
 
-                <TouchableOpacity style={styles.ensSplit} onPress={separer}>
+                <Presse style={styles.ensSplit} onPress={separer}>
                   <Text style={styles.ensSplitText}>Séparer les appareils</Text>
-                </TouchableOpacity>
+                </Presse>
               </View>
             );
           })()
@@ -2516,13 +2524,15 @@ export function WallElevation({
                   {spec.label}
                 </Text>
                 {/* À la bonne hauteur, « Type · 25 » allumé le dit déjà, juste dessous. */}
+                {/* LA LIMITE, pas la hauteur courante : « la règle dit 135 cm » était faux,
+                    et contredisait « remettre à 98 cm » au-dessus d'un plan de travail. */}
                 {hauteurKO ? (
                   <Text style={[styles.ficheSous, styles.ficheSousKO]} numberOfLines={1}>
-                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · la règle dit ${cm(spec.std)} cm`}
+                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · ${hauteurKO.limite}`}
                   </Text>
                 ) : null}
               </View>
-              <TouchableOpacity
+              <Presse
                 style={styles.rondPetit}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityLabel="Reposer l’appareil"
@@ -2538,7 +2548,7 @@ export function WallElevation({
                     fill="none"
                   />
                 </Svg>
-              </TouchableOpacity>
+              </Presse>
             </View>
 
             <View style={styles.fields}>
@@ -2563,7 +2573,7 @@ export function WallElevation({
                   {hauteursRapides.map((v, i) => {
                     const actif = Math.abs(selected.height - v) < 0.005;
                     return (
-                      <TouchableOpacity
+                      <Presse
                         key={v}
                         hitSlop={{ top: 6, bottom: 6 }}
                         style={[styles.hauteur, actif && styles.hauteurOn]}
@@ -2582,20 +2592,20 @@ export function WallElevation({
                         >
                           {i === 0 ? `Type · ${cm(v)}` : `${cm(v)}`}
                         </Text>
-                      </TouchableOpacity>
+                      </Presse>
                     );
                   })}
                 </ScrollView>
 
                 <View style={styles.pave}>
-                  <TouchableOpacity
+                  <Presse
                     style={styles.pavePas}
                     onPress={() => setPas(pas === 0.01 ? 0.05 : 0.01)}
                   >
                     <Text style={styles.pavePasText} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${Math.round(
                       pas * 100,
                     )} cm`}</Text>
-                  </TouchableOpacity>
+                  </Presse>
                   {/*
             LES QUATRE FLÈCHES VIENNENT DU JEU COMMUN — relevé du patron,
             liens à l'appui : `square-alt-arrow-left/down/right/up`.
@@ -2615,7 +2625,7 @@ export function WallElevation({
                       ['bas', 0, -1, SOLAIRES.flecheBas],
                     ] as const
                   ).map(([cle, dx, dy, fleche]) => (
-                    <TouchableOpacity
+                    <Presse
                       key={cle}
                       style={styles.paveBtn}
                       accessibilityLabel={cle}
@@ -2628,7 +2638,7 @@ export function WallElevation({
                       <Svg width={22} height={22} viewBox="0 0 24 24">
                         <Path d={fleche} fill={c.blue} fillRule="evenodd" />
                       </Svg>
-                    </TouchableOpacity>
+                    </Presse>
                   ))}
                 </View>
                 {selected && postsOf(selected.kind).length > 1 && face && (
@@ -2792,7 +2802,7 @@ export function WallElevation({
                   ]
                     .filter(g => g.on)
                     .map(g => (
-                      <TouchableOpacity
+                      <Presse
                         key={g.key}
                         style={styles.geste}
                         accessibilityLabel={g.label}
@@ -2829,7 +2839,7 @@ export function WallElevation({
                         <Text style={styles.gesteMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {g.label}
                         </Text>
-                      </TouchableOpacity>
+                      </Presse>
                     ))}
                 </View>
               </>
@@ -2850,7 +2860,7 @@ export function WallElevation({
               {FIXTURE_FAMILIES.map((f, i) => {
                 const actif = i === famille;
                 return (
-                  <TouchableOpacity
+                  <Presse
                     key={f.name}
                     hitSlop={{ top: 5, bottom: 5 }}
                     style={[styles.familleBtn, actif && styles.familleOn]}
@@ -2866,7 +2876,7 @@ export function WallElevation({
                     >
                       {f.name}
                     </Text>
-                  </TouchableOpacity>
+                  </Presse>
                 );
               })}
             </ScrollView>
@@ -2876,7 +2886,7 @@ export function WallElevation({
               contentContainerStyle={styles.cartes}
             >
               {familleVue.kinds.map(kind => (
-                <TouchableOpacity
+                <Presse
                   key={kind}
                   style={styles.carte}
                   accessibilityLabel={`Poser ${FIXTURES[kind].label}`}
@@ -2891,7 +2901,7 @@ export function WallElevation({
                   <Text style={styles.carteCote}>{`${cm(
                     FIXTURES[kind].std,
                   )} cm`}</Text>
-                </TouchableOpacity>
+                </Presse>
               ))}
             </ScrollView>
           </View>
@@ -3427,6 +3437,12 @@ const getStyles = themedStyles((c: Palette) =>
       fontSize: 12.5,
       fontWeight: '700',
       textAlign: 'center',
+      // Le trait du plafond barrait « Trop haut » : comme les cotes, ces mots
+      // ont leur fond. Au-dessus ou au-dessous, ils ne couvrent pas l'appareil.
+      backgroundColor: c.surface,
+      borderRadius: 6,
+      overflow: 'hidden',
+      paddingHorizontal: 4,
       textShadowColor: c.surface,
       textShadowOffset: { width: 0, height: 0 },
       textShadowRadius: 4,

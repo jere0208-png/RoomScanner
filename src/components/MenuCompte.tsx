@@ -30,6 +30,7 @@ import { useAccountStore } from '../store/accountStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { AlerteHote } from './AlerteHote';
+import { Presse } from './Presse';
 
 export function MenuCompte({
   visible,
@@ -117,24 +118,24 @@ export function MenuCompte({
         */}
         {/* Le « Z » à deux doigts de VoiceOver referme, comme le voile. */}
         <View style={s.carte} accessibilityViewIsModal onAccessibilityEscape={fermer}>
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Se déconnecter"
-            style={({ pressed }) => [s.entree, pressed && s.enfoncee]}
+            style={s.entree}
             onPress={() => {
               fermer();
               deconnecter();
             }}>
             <Text style={s.entreeTexte}>Se déconnecter</Text>
-          </Pressable>
+          </Presse>
           <View style={s.filet} />
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Supprimer mon compte"
-            style={({ pressed }) => [s.entree, pressed && s.enfoncee]}
+            style={s.entree}
             onPress={confirmerSuppression}>
             <Text style={[s.entreeTexte, s.danger]}>Supprimer mon compte</Text>
-          </Pressable>
+          </Presse>
         </View>
       </View>
       <AlerteHote imbrique actif={visible} />
@@ -160,7 +161,6 @@ const themed = (c: Palette) =>
       ...shadowCard,
     },
     entree: { paddingVertical: 14, paddingHorizontal: 18 },
-    enfoncee: { backgroundColor: c.surfaceSunken },
     entreeTexte: { color: c.ink, fontSize: 15, fontWeight: '600' },
     danger: { color: c.dangerTexte },
     filet: {
