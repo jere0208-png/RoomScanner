@@ -9,17 +9,22 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { EclairageSheet, STYLES_DE_LUMIERE } from '../src/components/EclairageSheet';
 import { Iso3DView } from '../src/components/Iso3DView';
+import { VignetteLuminaire } from '../src/components/VignetteLuminaire';
 import { LuminaireDuPlan } from '../src/components/LuminaireSheet';
+import { luminance } from '../src/geometry/appearance';
 import { planFrameAngle, roomParts } from '../src/geometry/floorplan';
 import { modeleDe } from '../src/geometry/luminaires';
 import { avecLaPose, lirePieceAEclairer, poseDeLaProposition, seRemplace, type PlanAEclairer, type PoseDEclairage } from '../src/geometry/pieceAEclairer';
 import { fixturePlacement } from '../src/geometry/nfc15100';
 import { proposerEclairage } from '../src/geometry/propositionsLumiere';
 import { useScanStore } from '../src/store/scanStore';
+import { useUsage } from '../src/store/usage';
+import { installer } from '../tools/placement-elec/installer';
+import { bandeFranche } from '../src/ui/bandeFranche';
 import { MAQUETTE, soiree } from '../src/ui/maquette';
 
 const st = () => useScanStore.getState();
@@ -141,6 +146,65 @@ describe('la page des idées', () => {
     }
   });
 
+  it('chaque carte montre les vraies lampes de son idée : une ou deux, celle qui pend d’abord', () => {
+    ouvrir();
+    const colonnes = t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'lampes-de-la-carte');
+    expect(colonnes.length).toBeGreaterThan(8);
+    const piece = lirePieceAEclairer(plan(), sejour().id)!;
+    const idees = proposerEclairage(piece);
+    colonnes.slice(0, idees.length).forEach((col, i) => {
+      const vus = col.parent!.findAllByType(VignetteLuminaire).map((v) => v.props.luminaire.modele);
+      expect(vus.length).toBeGreaterThan(0);
+      expect(vus.length).toBeLessThan(3);
+      const poses = idees[i].points.map((q) => q.luminaire.modele);
+      for (const m of vus) expect(poses).toContain(m);
+      if (idees[i].points.some((q) => q.kind === 'dcl')) expect(modeleDe(vus[0])!.pose).not.toBe('encastre');
+    });
+  });
+
+  it.each([[393, 1], [375, 1], [430, 1], [320, 1], [393, 1.3]])('la rangée des styles, à %d points, lettre × %s : coupée au milieu d’un bouton, ou entière', (vue, f) => {
+    const mots = [98, 63, 78, 68, 52, 29].map((x) => x * f);
+    const { ecart, marge } = bandeFranche(mots, vue, 18);
+    let x = 18;
+    for (const m of mots) {
+      const l = m + 2 * marge;
+      if (x + l > vue) { expect((vue - x) / l).toBeGreaterThan(0.35); expect((vue - x) / l).toBeLessThan(0.65); break; }
+      x += l + ecart;
+    }
+  });
+
+  it('la barre lumineuse se montre allumée, au-dessus d’une table', () => {
+    ouvrir();
+    const barre = t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'barre-sur-la-table');
+    expect(barre.length).toBeGreaterThan(0);
+    for (const b of barre) expect(b.findAllByType(VignetteLuminaire).map((v) => [v.props.luminaire.modele, v.props.deFace])).toEqual([['barre', true]]);
+  });
+
+  it('« ruban lumineux » pour tout le monde ; « bande LED » pour qui a allumé l’Électricité', () => {
+    const lus = (modeElec: boolean) => {
+      act(() => useUsage.setState({ charge: true, choisi: true, modeElec }));
+      ouvrir();
+      const x = [...textes(t), ...boutons(t).map((b) => String(b.props.accessibilityHint))].join(' ');
+      act(() => t.unmount());
+      return x;
+    };
+    const [simple, elec] = [lus(false), lus(true)];
+    expect(simple).toMatch(/ruban lumineux/);
+    expect(simple).not.toMatch(/LED/);
+    expect(elec).toMatch(/une bande LED/);
+    expect(elec).not.toMatch(/ruban lumineux/);
+    act(() => useUsage.setState({ modeElec: false }));
+  });
+
+  it('en thème sombre, la case d’une lampe reste claire : un modèle noir s’y voit', () => {
+    act(() => useScanStore.setState({ themePref: 'dark' }));
+    ouvrir();
+    const col = t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'lampes-de-la-carte')[0];
+    const fond = StyleSheet.flatten((col.children[0] as TestRenderer.ReactTestInstance).props.style).backgroundColor;
+    expect(luminance(String(fond))).toBeGreaterThan(0.5);
+    act(() => useScanStore.setState({ themePref: 'light' }));
+  });
+
   it('une carte touchée change la pièce aussitôt, sans rien écrire au plan', () => {
     ouvrir();
     const avant = t.root.findByType(Iso3DView).props.essai;
@@ -174,22 +238,46 @@ describe('la page des idées', () => {
     « REMPLACER LES LAMPES » FAISAIT CROIRE À UN ACHAT (deux lecteurs neufs sur deux, arrêtés au dernier geste). Le bouton dit
     toujours la même chose, et où : dans le plan. Ce qui s'en va est compté juste au-dessus.
   */
-  it('un seul bouton, un seul mot : « Mettre dans mon plan » ; les lampes qui s’en vont sont comptées', () => {
+  it('un seul bouton, un seul mot : « Mettre ces lampes » ; les lampes qui s’en vont sont comptées', () => {
     const poses: PoseDEclairage[] = [];
     ouvrir((p) => poses.push(p));
     // Celles de l'exemple n'ont pas de modèle choisi : elles partent quand même, et cela se dit.
-    appuyer(t, 'Mettre dans mon plan');
+    appuyer(t, 'Mettre ces lampes');
     expect(poses).toHaveLength(1);
     expect(poses[0].retirer.length).toBeGreaterThan(1);
-    expect(textes(t).join(' ')).toContain(`Remplace les ${poses[0].retirer.length} lampes du plan.`);
+    expect(textes(t).join(' ')).toContain(`Elles prennent la place de vos ${poses[0].retirer.length} lampes. Vous pourrez annuler.`);
     act(() => t.unmount());
     act(() => useScanStore.setState({ ceiling: [], fixtures: st().fixtures.filter((f) => f.kind !== 'applique') }));
     ouvrir((p) => poses.push(p));
-    appuyer(t, 'Mettre dans mon plan');
+    appuyer(t, 'Mettre ces lampes');
     expect(poses[1].retirer).toEqual([]);
-    expect(textes(t).join(' ')).not.toContain('Remplace');
+    expect(textes(t).join(' ')).not.toMatch(/la place de/);
     expect(boutons(t).filter((b) => /haut|3D/.test(b.props.accessibilityLabel))).toEqual([]);
     expect(poses[0].ceiling.length + poses[0].fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('en mode Électricité, une commande refaite ne se compte pas comme une lampe', () => {
+    act(() => useUsage.setState({ charge: true, choisi: true, modeElec: true }));
+    const poses: PoseDEclairage[] = [];
+    // Équipé par « Normes auto » : ses commandes se refont ; celles posées à la main, jamais.
+    act(() => {
+      const { fixtures, ceiling } = installer({ ...st(), fixtures: [], ceiling: [] } as never);
+      useScanStore.setState({ fixtures, ceiling });
+    });
+    monter(<EclairageSheet roomId={sejour().id} plan={{ ...plan(), electricite: true }} onPoser={(p) => poses.push(p)} onClose={jest.fn()} />);
+    const noms = [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => String(b.props.accessibilityLabel)))];
+    const lampes = new Set([...st().ceiling, ...st().fixtures.filter((f) => f.kind === 'applique')].map((x) => x.id));
+    let refaites = 0;
+    for (const nom of noms) {
+      appuyer(t, nom);
+      appuyer(t, 'Mettre ces lampes');
+      const p = poses[poses.length - 1];
+      const parties = p.retirer.filter((x) => lampes.has(x)).length;
+      refaites += p.retirer.length - parties;
+      expect(textes(t).join(' ')).toContain(parties > 1 ? `la place de vos ${parties} lampes.` : 'la place de votre lampe.');
+    }
+    expect(refaites).toBeGreaterThan(0);
+    act(() => useUsage.setState({ modeElec: false }));
   });
 
   it('des lampes déjà choisies : on propose d’abord de les garder', () => {
@@ -201,7 +289,7 @@ describe('la page des idées', () => {
     expect(textes(t)).toEqual(expect.arrayContaining(['Garder mes lampes', 'Tout changer']));
     const cartes = () => [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => b.props.accessibilityLabel))];
     expect(cartes().length).toBeGreaterThan(6);
-    appuyer(t, 'Mettre dans mon plan');
+    appuyer(t, 'Mettre ces lampes');
     expect(poses[0].retirer).toEqual([]);
     expect(poses[0].ceiling.length + poses[0].fixtures.filter((f) => f.kind === 'applique').length).toBeGreaterThan(0);
     act(() => st().poserEclairage(poses[0]));
@@ -213,8 +301,8 @@ describe('la page des idées', () => {
     ouvrir((p) => poses.push(p));
     const b = t.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && /autres pièces/.test(n.props.accessibilityLabel))[0];
     act(() => b.props.onPress());
-    appuyer(t, 'Mettre dans mon plan');
-    expect(textes(t).join(' ')).toContain(`Remplace les ${poses[0].retirer.length} lampes du plan.`);
+    appuyer(t, 'Mettre ces lampes');
+    expect(textes(t).join(' ')).toContain(`Elles prennent la place de vos ${poses[0].retirer.length} lampes. Vous pourrez annuler.`);
     const avant = st().ceiling;
     act(() => st().poserEclairage(poses[0]));
     const eclairees = new Set(st().ceiling.filter((c) => c.luminaire).map((c) => c.roomId));
