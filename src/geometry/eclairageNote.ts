@@ -179,7 +179,7 @@ export interface Idee {
 }
 
 /** Au-delà, une lampe n'éclaire plus personne (m). */
-const PORTEE = 4.2;
+const PORTEE = 4;
 const DOUCES = ['sejour', 'chambre'];
 
 /** D'ABORD LE GROS : la lumière, les tâches, le nombre de points. Rend `null` si c'est éliminé. */

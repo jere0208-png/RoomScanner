@@ -94,7 +94,11 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
   // Dans un rang, les écarts sont égaux, ou un multiple quand une place reste libre.
   const rangs = new Map<number, Pt[]>();
   for (const q of plafond) if (q.rang !== undefined) rangs.set(q.rang, [...(rangs.get(q.rang) ?? []), q.at]);
-  if (piece.contour.length === 4) for (const r of rangs.values()) {
+  const equerre = piece.contour.length === 4 && piece.contour.every((k, i) => {
+    const [a, b] = [piece.contour[(i + 3) % 4], piece.contour[(i + 1) % 4]];
+    return Math.abs((a.x - k.x) * (b.x - k.x) + (a.z - k.z) * (b.z - k.z)) < 0.02 * d(a, k) * d(b, k);
+  });
+  if (equerre) for (const r of rangs.values()) {
     if (r.length < 3) continue;
     const e = r.slice(1).map((q, i) => d(q, r[i])).filter((x) => Math.abs(x - 0.2) > 0.02);
     const min = Math.min(...e);
