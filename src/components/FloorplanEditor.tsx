@@ -5896,7 +5896,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Revue « Marc » : « 100 » pour 0,99999 m, et aucune unité — 100 quoi ?
       texte: Math.round(gap * 100) < 100 ? `${Math.round(gap * 100)} cm` : `${gap.toFixed(2).replace('.', ',')} m`,
     }));
-    const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour));
+    const noms = [...cartouches]
+      .filter(([id]) => id !== pieceReglee)
+      .map(([, car]) => {
+        const k = encreDuNom(view.zoom, car.echelle);
+        const q = milieuDuNom(car, mapping, k);
+        const w = Math.max(...lignesDuNom(car, echelleImage, true).lignes.map((l) => l.large)) * k;
+        return { x: q.x - w / 2, y: q.y - (car.hpx * k) / 2 + 3, w, h: car.hpx * k - 6 };
+      });
+    const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour), noms);
     return lignes.map(({ from, to, texte }, i) => {
       const { t, dx, dy } = poses[i];
       const ancre = mMots.toPx({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t });

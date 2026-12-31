@@ -18,6 +18,7 @@ import { longueurCotee, roomParts, type Pt } from '../src/geometry/floorplan';
 import { pointInPolygon } from '../src/geometry/appearance';
 import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { useScanStore } from '../src/store/scanStore';
+import { largeurDuMot } from '../src/ui/feuilleDuPlan';
 import { aLEcran } from '../tools/epreuves/feuille';
 import { cadreDuMot, cotesEcrites, monterLePlan } from '../tools/epreuves/motsDuPlan';
 
@@ -52,7 +53,7 @@ type B = ReturnType<typeof boite>;
 const seCroisent = (a: B, b: B) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5;
 
 describe.each([375, 390, 402])('sur un téléphone de %i', (L) => {
-  it('régler un meuble : aucune distance ne recouvre une cote de mur', () => {
+  it('régler un meuble : aucune distance ne recouvre une cote de mur ni un nom', () => {
     const { r, changer } = monter({ editable: true, showObjectDims: true, selectedObjectId: null, onSelectObject: () => {} }, L);
     const fautes: string[] = [];
     let lues = 0;
@@ -63,6 +64,13 @@ describe.each([375, 390, 402])('sur un téléphone de %i', (L) => {
       for (const n of cotesEcrites(r)) {
         const b = boite(n.findByProps({ testID: 'plaque-de-cote' }));
         if (distances.some((d) => seCroisent(b, d))) fautes.push(`${o.id} : ${n.props.texte}`);
+      }
+      // Ni le nom de la pièce d'à côté.
+      for (const n of r.findAll((x) => x.type === SvgText && x.props.testID === 'halo-nom')) {
+        const [corps, mot] = [Number(n.props.fontSize), String(n.props.children)];
+        const l = (largeurDuMot(mot) * corps) / 2;
+        const [a, b] = [[-l, -0.73 * corps], [l, 0]].map(([x, y]) => aLEcran(n, { x: Number(n.props.x) + x, y: Number(n.props.y) + y }));
+        if (distances.some((d) => seCroisent({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }, d))) fautes.push(`${o.id} : ${mot}`);
       }
     }
     expect(lues).toBeGreaterThan(20);

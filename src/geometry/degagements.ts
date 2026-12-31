@@ -32,7 +32,7 @@ const POIGNEE = { long: 17, large: 4.5 };
 
 export const plaqueDuDegagement = (texte: string) => ({ w: texte.length * 6.6 + 10, h: 16 });
 
-export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true): ChiffrePose[] {
+export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true, /** Les noms des pièces voisines. */ noms: Boite[] = []): ChiffrePose[] {
   const traits = list.map(({ a, b, texte }) => {
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const p = plaqueDuDegagement(texte);
@@ -88,10 +88,10 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
     return { la, prix };
   };
   const parLongueur = traits.map((_, i) => i).sort((p, q) => traits[p].l - traits[q].l);
-  let mieux = ranger(parLongueur, [...prises, meuble]);
+  let mieux = ranger(parLongueur, [...prises, meuble, ...noms]);
   for (const i of parLongueur) {
     if (mieux.prix === 0) break;
-    const essai = ranger([...parLongueur.filter((x) => x !== i), i], [...prises, meuble]);
+    const essai = ranger([...parLongueur.filter((x) => x !== i), i], [...prises, meuble, ...noms]);
     if (essai.prix < mieux.prix - 0.5) mieux = essai;
   }
   const libres = mieux.la;
