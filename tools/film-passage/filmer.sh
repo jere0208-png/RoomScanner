@@ -46,8 +46,18 @@ for SCENE in "${SCENES[@]}"; do
     # Un second essai repart d'une fin de scan neuve, comme le premier.
     if [ "$ESSAI" = 1 ] || [[ "$NOM" == scan* ]]; then
       xcrun simctl terminate "$SIM_UDID" "$APP_ID" 2>/dev/null
+      if [ "$ESSAI" = 2 ]; then
+        xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
+        xcrun simctl install "$SIM_UDID" "$APP_PATH"
+        DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
+      fi
       rm -f "$DONNEES/tmp/passage.log"
-      xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION")
+      LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION"))"
+      # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER=1`.
+      if [ "${REGARDER:-0}" = 1 ] && [ "$NOM" = scan3d ]; then
+        (for _ in $(seq 900); do grep -q "en fenetre" "$DONNEES/tmp/passage.log" 2>/dev/null && break; sleep 0.2; done
+         sample "${LANCEE##* }" 7 2 -file "$SORTIE/$FICHE-pile.txt" > /dev/null 2>&1) &
+      fi
     fi
     FILM="$T/$FICHE.mov"
     if [ $FILMEE = 1 ]; then

@@ -32,6 +32,12 @@ function tour() {
 }
 if (natif && Settings.get('journal-passage')) tour();
 
+let releveDesCibles = null;
+function chercherLesCibles(ms) {
+  clearTimeout(releveDesCibles);
+  releveDesCibles = setTimeout(() => natif?.cibles(), ms);
+}
+
 /** L'heure où un état change, puis celle où il est à l'écran, et où toucher ensuite. */
 export function useAtelier(etats) {
   const vu = useRef({});
@@ -44,10 +50,10 @@ export function useAtelier(etats) {
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           noter(`vu ${quoi}`);
-          natif?.cibles();
+          chercherLesCibles(0);
+          setTimeout(() => chercherLesCibles(0), 450);
         }),
       );
-      setTimeout(() => natif?.cibles(), 450);
     }
   });
 }
