@@ -23,6 +23,7 @@ import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
 import { pasDeGeste } from './geste';
 import { catalogueDesPlans, deposerPlan, reprendrePlan, type Identite, retirerPlan } from '../net/coffrePlans';
 import { implanter, rattacher, sansLaRangee, type DepartExistant, type TableauExistant } from '../geometry/existant';
@@ -12260,6 +12261,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const u = { x: (mobile.x - fixe.x) / cur, z: (mobile.z - fixe.z) / cur };
       const delta = length - cur;
       if (Math.abs(delta) < 1e-6) return;
+      // Comparé à ce que le scan a rendu, quand on l'a encore : le mur d'en face,
+      // corrigé avant lui, a pu l'emmener déjà à la bonne cote.
+      if (st.cleDuReleve && duReleve(id)) {
+        const brut = st.passagesNatifs?.rendu?.walls.find((w) => w.id === id) ?? wall;
+        noterCoteRetapee(st.cleDuReleve, id, segLength(brut), length);
+      }
       /*
         LA COTE TAPÉE N'EST PAS AIMANTÉE, ET LA PIÈCE RESTE D'ÉQUERRE —
         revue « Hugo » : 6,05, 6,10, 5,92 redevenaient 6,00 (l'aimant du
