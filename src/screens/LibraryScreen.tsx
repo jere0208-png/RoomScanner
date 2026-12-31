@@ -192,7 +192,14 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
 
 /** Ce qu'un plan raconte en une ligne : `src/ui/mots.ts` sait l'accorder. */
 function ligneDetails(item: SavedScan, parts: ReturnType<typeof roomParts>): string {
-  return resumeDuScan({ pieces: parts.length, murs: item.walls.length, surface: totalArea(parts) });
+  // Niveau par niveau, comme l'en-tête du plan : empilés, un étage et le rez-de-chaussée se partageaient un mur, et un centième.
+  const niveaux = new Set(item.rooms.map(niveauDe));
+  const surfaces = niveaux.size < 2
+    ? [totalArea(parts)]
+    : [...niveaux].map((n) => totalArea(roomParts(item.walls.filter((w) => niveauDe(w) === n), item.rooms.filter((r) => niveauDe(r) === n))));
+  const connues = surfaces.filter((s) => s !== null);
+  const surface = connues.length ? { area: connues.reduce((a, s) => a + s.area, 0), exact: connues.every((s) => s.exact) } : null;
+  return resumeDuScan({ pieces: parts.length, murs: item.walls.length, surface });
 }
 
 /**

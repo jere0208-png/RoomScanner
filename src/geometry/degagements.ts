@@ -7,6 +7,11 @@ import { placerEtiquettes, type Boite } from './cotes';
  * toucher ni les poignées, ni les boutons, ni le meuble, ni un autre chiffre.
  * Il s'écrit droit : sur un trait court, c'est ce qui prend le moins de place.
  *
+ * Et il reste DU CÔTÉ qu'il mesure. Dans une salle d'eau, « 65 cm » à droite du
+ * lave-linge s'écrivait au-dessus de lui, et se lisait comme la distance du haut
+ * (refus de la compréhension, 31/12/2026). Sans place de ce côté, il ne s'écrit
+ * pas : « Placer le meuble » le donne, et un chiffre mal rangé trompe.
+ *
  * Tout est en points d'écran.
  */
 interface P {
@@ -32,7 +37,7 @@ const POIGNEE = { long: 17, large: 4.5 };
 
 export const plaqueDuDegagement = (texte: string) => ({ w: texte.length * 6.6 + 10, h: 16 });
 
-export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true, /** Les noms des pièces voisines. */ noms: Boite[] = []): ChiffrePose[] {
+export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true, /** Les noms des pièces voisines. */ noms: Boite[] = [], /** L'écran : à moins de huit points du bord, un chiffre se cherche une autre place. */ ecran?: { w: number; h: number }): (ChiffrePose | null)[] {
   const traits = list.map(({ a, b, texte }) => {
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const p = plaqueDuDegagement(texte);
@@ -63,8 +68,11 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
     }
     const n = { x: -u.y, y: u.x };
     const aCote = [4, 8, 2, 6, 0, 3, 5, 1, 7].flatMap((h) =>
-      [6, 13, 20, 27, 35, 43].flatMap((e) => [{ q: (l * h) / 8, k: travers + e }, { q: (l * h) / 8, k: -travers - e }]),
+      [6, 13, 20].flatMap((e) => [{ q: (l * h) / 8, k: travers + e }, { q: (l * h) / 8, k: -travers - e }]),
     );
+    // Dans le prolongement du trait, passé le mur ou l'obstacle : on lit encore dans l'axe.
+    const bout = Math.max(l, poignees ? RECUL_DES_POIGNEES + POIGNEE.large : 0) + long + 3;
+    const auBout = [0, 6, 12, 18].flatMap((e) => [0, 6, -6, 12, -12].map((k) => ({ q: bout + e, k })));
     const placer = ({ q, k }: { q: number; k: number }) => ({ q, k, x: a.x + u.x * q + n.x * k, y: a.y + u.y * q + n.y * k });
     // À côté : au plus près du trait, et tout entier dans la même pièce que lui.
     // À cheval sur la façade, « 1,07 m » ne disait plus de quoi (refus du design, 31/12/2026).
@@ -79,11 +87,38 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
         const demi = (Math.abs(v.u.x) * taille.w + Math.abs(v.u.y) * taille.h) / 2 + 3;
         return loin < (Math.abs(v.u.y) * taille.w + Math.abs(v.u.x) * taille.h) / 2 + 3 && auLong > -demi && auLong < v.l + demi;
       });
+    // Plus loin du meuble dans son sens qu'en travers : vu du meuble, il est de ce côté et d'aucun autre.
+    // Sa demi-largeur se lit sur les traits d'équerre : la boîte, elle, est élargie pour le doigt.
+    const demiTravers = Math.min(
+      (Math.abs(n.x) * meuble.w + Math.abs(n.y) * meuble.h) / 2,
+      ...traits.filter((v) => Math.abs(v.u.x * n.x + v.u.y * n.y) > 0.9).map((v) => Math.abs((v.a.x - a.x) * n.x + (v.a.y - a.y) * n.y)),
+    );
+    // Et aucun autre trait n'est plus près de lui que le sien : c'est au plus proche qu'on le rapporte.
+    const loinDe = (p: P, v: (typeof traits)[number]) => {
+      const m = Math.max(0, Math.min(v.l, (p.x - v.a.x) * v.u.x + (p.y - v.a.y) * v.u.y));
+      const [x, y] = [Math.abs(p.x - v.a.x - v.u.x * m) - taille.w / 2, Math.abs(p.y - v.a.y - v.u.y * m) - taille.h / 2];
+      return Math.hypot(Math.max(0, x), Math.max(0, y));
+    };
+    const deSonCote = (p: P) => {
+      const [x, y] = [p.x - a.x, p.y - a.y];
+      if (x * u.x + y * u.y <= Math.abs(x * n.x + y * n.y) - demiTravers) return false;
+      const sien = loinDe(p, s);
+      return traits.every((v) => v === s || loinDe(p, v) > sien + 2);
+    };
+    const auBord = (p: P) =>
+      !!ecran && (p.x - taille.w / 2 < 8 || p.x + taille.w / 2 > ecran.w - 8 || p.y - taille.h / 2 < 8 || p.y + taille.h / 2 > ecran.h - 8);
     const ecart = (p: P & { q: number; k: number }) =>
       Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60) + 15 * dehors(p) + (surUnAutre(p) ? 80 : 0);
     return [
-      ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })),
-      ...aCote.map(placer).map((p) => ({ ...p, prix: ecart(p) })).sort((p, q) => p.prix - q.prix),
+      ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })).filter((p) => !auBord(p)),
+      ...[
+        ...aCote.map(placer).map((p) => ({ ...p, prix: ecart(p) })),
+        // Dans l'axe, passer le mur ne trompe pas : ce n'est que plus loin.
+        ...auBout.map(placer).map((p) => ({ ...p, prix: 40 + p.q - bout + Math.abs(p.k) + (surUnAutre(p) ? 80 : 0) })),
+      ]
+        .filter(deSonCote)
+        .map((p) => (auBord(p) ? { ...p, prix: p.prix + 60 } : p))
+        .sort((p, q) => p.prix - q.prix),
     ];
   });
   /*
@@ -109,10 +144,12 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
   const reste = parLongueur.filter((i) => !libres.has(String(i)));
   // Coincé partout, il passe sur le meuble plutôt que sous un bouton.
   const forces = reste.length
-    ? ranger(reste, [...prises, ...[...libres].map(([id, p]) => ({ x: p.x - traits[+id].taille.w / 2, y: p.y - traits[+id].taille.h / 2, ...traits[+id].taille }))]).la
+    ? ranger(reste, [...prises, ...noms, ...[...libres].map(([id, p]) => ({ x: p.x - traits[+id].taille.w / 2, y: p.y - traits[+id].taille.h / 2, ...traits[+id].taille }))]).la
     : libres;
   return traits.map((s, i) => {
-    const p = (libres.get(String(i)) ?? forces.get(String(i)) ?? poses[i][0]) as P & { q: number };
-    return { t: p.q / s.l, dx: p.x - s.a.x - s.u.x * p.q, dy: p.y - s.a.y - s.u.y * p.q };
+    const p = (libres.get(String(i)) ?? forces.get(String(i))) as (P & { q: number }) | undefined;
+    if (!p) return null;
+    const q = Math.min(p.q, s.l);
+    return { t: q / s.l, dx: p.x - s.a.x - s.u.x * q, dy: p.y - s.a.y - s.u.y * q };
   });
 }

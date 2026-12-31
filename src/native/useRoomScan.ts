@@ -12,6 +12,8 @@ import { rangerSansMot } from '../ui/miseDeCote';
 import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
 import { ceQuOnRefait } from '../ui/refaire';
+import { cleDuDernierRetour } from '../store/scanStore';
+import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
 import { avecLesRetoursLus } from '../geometry/retours';
@@ -294,8 +296,12 @@ function relevePourRevenir(refait: { fin: FinDuScan; jeton: number }): ReleveDAv
   const st = useScanStore.getState();
   // Rien n'avait été vu : il n'y a rien où revenir.
   if (st.walls.length === 0) return undefined;
-  // Sur le disque avant que le nouveau prenne l'écran : l'app peut se fermer.
-  rangerSansMot();
+  /*
+    Sur le disque avant que le nouveau prenne l'écran : l'app peut se fermer.
+    Sauf un étage ou une pièce déjà refait sans « Continuer » : la bibliothèque
+    porte le premier, et personne n'a encore accepté de le remplacer.
+  */
+  if (fin.genre === 'neuf' || !avant) rangerSansMot();
   return { fin, jeton: refait.jeton, photo: useScanStore.getState().photoDuPlan() };
 }
 
@@ -303,7 +309,9 @@ function relevePourRevenir(refait: { fin: FinDuScan; jeton: number }): ReleveDAv
  * « CONTINUER AVEC CE PLAN » — l'ancien relevé cède la place maintenant, et pas
  * avant. Contrôle « compréhension » (31/12/2026) : deux pièces refaites en une
  * seule, un appui, et le bon plan disparaissait. Un logement va donc à la
- * corbeille, où il attend trente jours ; et l'on peut annuler aussitôt.
+ * corbeille, où il attend trente jours ; et l'on peut annuler aussitôt. Pour
+ * un étage ou une pièce, c'est une copie du plan d'avant qui y va : la flèche
+ * « Annuler » ne survit pas à l'app fermée.
  */
 export function continuerAvecCePlan(): void {
   const { fin, fermer } = useFinDuScan.getState();
@@ -311,10 +319,26 @@ export function continuerAvecCePlan(): void {
   fermer();
   if (!fin?.avant) return;
   const st = useScanStore.getState();
+  let range = false;
   if (fin.genre === 'neuf') {
     if (fin.avant.fin.plan) st.mettreALaCorbeille(fin.avant.fin.plan);
-  } else if (!useUsage.getState().modeElec) st.enregistrerAuto();
-  proposerDAnnuler(fin, fin.avant);
+  } else range = accepterCeReleve();
+  // On dit où il est parti, comme pour un logement : « remplacé » le laissait croire perdu.
+  proposerDAnnuler(fin, fin.avant, range ? ceQuOnRefait({ genre: 'neuf', niveau: 0 }).remplace : ceQuOnRefait(fin).remplace);
+}
+
+/** Choisi : ce relevé devient le plan, et celui que portait la bibliothèque attend à la corbeille. */
+function accepterCeReleve(): boolean {
+  const st = useScanStore.getState();
+  const corbeille = () => useScanStore.getState().saves.filter((x) => x.corbeille).length;
+  const avant = corbeille();
+  st.ancienALaCorbeille();
+  const range = corbeille() > avant;
+  // L'électricien enregistre lui-même : le filet le tient jusque-là.
+  if (useUsage.getState().modeElec) st.ecrireBrouillon();
+  else st.enregistrerAuto();
+  st.oublierLeChoix();
+  return range;
 }
 
 /**
@@ -322,10 +346,10 @@ export function continuerAvecCePlan(): void {
  * chaque relevé bien après le message. Un logement est un autre plan : il
  * revient de la corbeille, et l'iPhone tient ses passages le temps du message.
  */
-function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant): void {
+function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): void {
   const famille = 'refait';
   const plan = useScanStore.getState().currentSaveId;
-  astuce(ceQuOnRefait(fin).remplace, {
+  astuce(mots, {
     icone: 'undo',
     famille,
     action: {
@@ -335,6 +359,7 @@ function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant): void {
         if (st.currentSaveId !== plan) return;
         if (fin.genre !== 'neuf') {
           st.undo();
+          direLeRetour('annule', cleDuDernierRetour());
           // Le plan enregistré portait déjà le nouveau relevé.
           if (!useUsage.getState().modeElec) st.enregistrerAuto();
           return;
@@ -364,7 +389,8 @@ export function reprendreLePlanDAvant(): void {
   fermer();
   const st = useScanStore.getState();
   st.remettreLePlan(fin.avant.photo);
-  if (fin.genre === 'neuf' && fin.plan) st.deleteSave(fin.plan);
+  if (fin.genre !== 'neuf') accepterCeReleve();
+  else if (fin.plan) st.deleteSave(fin.plan);
 }
 
 type EtatDuScan = ReturnType<typeof useScanStore.getState>;
@@ -775,8 +801,12 @@ export function useRoomScan() {
           perdus,
           deCote,
         });
-        // Un étage ou une pièce : l'ancien est dans le plan, le nouveau dans le filet.
-        if (refait) useScanStore.getState().ecrireBrouillon();
+        // Un étage ou une pièce : l'ancien est dans le plan, le nouveau à part sur le disque.
+        if (refait) {
+          // Un autre relevé attendait encore, repris nulle part : il garde une place.
+          if (!refait.fin.avant) useScanStore.getState().choixALaCorbeille();
+          useScanStore.getState().ecrireBrouillon();
+        }
         enRefait = null;
         if (refait) trierDeCote();
         if (devants && brut) {

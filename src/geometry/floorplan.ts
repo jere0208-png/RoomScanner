@@ -7683,6 +7683,8 @@ export function ecartsAuxMurs(
   voisins: VoisinDeMeuble[] = [],
   /** Les faces lues sur le plan entier : voir `castToWall`. */
   faces?: Map<string, DemiFaces>,
+  /** La part du bord qu'un voisin doit couvrir pour être « en face ». Zéro : un centimètre suffit. */
+  partEnFace = 0,
 ): EcartDuMeuble[] {
   const c = Math.cos(box.yaw);
   const sn = Math.sin(box.yaw);
@@ -7717,6 +7719,8 @@ export function ecartsAuxMurs(
       const tr = coins.map((p) => (p.x - centre.x) * perp.x + (p.z - centre.z) * perp.z);
       // En face : il déborde sur la largeur du bord, à un centimètre près…
       if (Math.max(...tr) <= -demiPerp + 0.01 || Math.min(...tr) >= demiPerp - 0.01) continue;
+      const enFace = Math.min(Math.max(...tr), demiPerp) - Math.max(Math.min(...tr), -demiPerp);
+      if (enFace < partEnFace * 2 * demiPerp && (Math.min(...tr) > 0 || Math.max(...tr) < 0)) continue;
       // …devant ce bord, sans être derrière le meuble ni l'englober.
       const min = Math.min(...le);
       if (Math.max(...le) <= demi + 1e-3 || min <= -demi + 1e-3) continue;
@@ -7744,7 +7748,10 @@ export function empriseAuPlan(o: ObjectData, part: RoomPart | undefined, faces: 
  * Elle s'arrête au premier obstacle : le mur, ou le meuble qui se dresse
  * devant. N'en est pas un ce qui se glisse dessous ou passe au-dessus : le
  * tapis, le meuble haut, et les chaises d'une table, qui se rangent sous elle.
+ * Ni ce qui ne fait que mordre sur un coin : une table de chevet et le bord de
+ * l'armoire laissaient le lit sans aucune distance (31/12/2026).
  */
+const EN_FACE = 0.25;
 export function ecartsDuMeuble(
   o: ObjectData,
   objects: readonly ObjectData[],
@@ -7754,17 +7761,81 @@ export function ecartsDuMeuble(
   nomDe?: (x: ObjectData) => string,
 ): (EcartDuMeuble & { bord: Pt })[] {
   const f = empriseAuPlan(o, part, faces);
-  const bas = (e: ObjectFootprint) => e.yCenter - e.height / 2;
-  const voisins = objects
-    .filter((x) => x.id !== o.id && !(o.category === 'table' && x.category === 'chair'))
-    .map((x) => ({ x, e: toFootprint(x) }))
-    .filter(({ e }) => e.height >= 0.05 && Math.min(bas(e) + e.height, bas(f) + f.height) - Math.max(bas(e), bas(f)) >= 0.05)
-    .map(({ x, e }) => ({ centre: { x: e.cx, z: e.cz }, width: e.width, depth: e.depth, yaw: e.yaw, nom: nomDe?.(x) }));
   const centre = { x: f.cx, z: f.cz };
-  return ecartsAuxMurs(centre, f, part?.walls ?? walls, voisins, faces).map((e, i) => {
+  return ecartsAuxMurs(centre, f, part?.walls ?? walls, voisinsDuMeuble(o, f, objects, nomDe), faces, EN_FACE).map((e, i) => {
     const demi = (i < 2 ? f.width : f.depth) / 2;
     return { ...e, bord: { x: centre.x + e.dir.x * demi, z: centre.z + e.dir.z * demi } };
   });
+}
+
+/** Une chaise se range sous une table ; pas un fauteuil, et pas sous une table basse. */
+const glisseDessous = (chaise: ObjectData, table: ObjectData) =>
+  table.category === 'table' && table.height >= 0.6 && Math.max(chaise.width, chaise.depth) < 0.75;
+
+/** Les meubles qui peuvent l'arrêter : à sa hauteur, et pas les chaises d'une table. */
+function voisinsDuMeuble(o: ObjectData, f: ObjectFootprint, objects: readonly ObjectData[], nomDe?: (x: ObjectData) => string): VoisinDeMeuble[] {
+  const bas = (e: ObjectFootprint) => e.yCenter - e.height / 2;
+  return objects
+    .filter((x) => x.id !== o.id && !(x.category === 'chair' && glisseDessous(x, o)))
+    .map((x) => ({ x, e: toFootprint(x) }))
+    .filter(({ e }) => e.height >= 0.05 && Math.min(bas(e) + e.height, bas(f) + f.height) - Math.max(bas(e), bas(f)) >= 0.05)
+    .map(({ x, e }) => ({ centre: { x: e.cx, z: e.cz }, width: e.width, depth: e.depth, yaw: e.yaw, nom: nomDe?.(x) }));
+}
+
+/**
+ * PLACER À TANT DU MUR, OU AU PLUS PRÈS — refus « fonction » (31/12/2026) :
+ * « 60 cm » demandés à un canapé qui n'en a que 21 l'envoyaient dans le mur
+ * sans un mot, et « 9 m » sortaient le lit de la maison.
+ *
+ * Le meuble glisse vers la distance demandée et s'arrête à ce qu'il touche,
+ * mur ou meuble, même par un coin. `ecart` est la distance obtenue : à l'écran
+ * de dire que ce n'est pas celle qu'on voulait.
+ */
+export function placerAuPlusPres(
+  o: ObjectData,
+  /** Le rang du côté dans `ecartsDuMeuble`. */
+  cote: number,
+  voulu: number,
+  objects: readonly ObjectData[],
+  part: RoomPart | undefined,
+  walls: WallSeg[],
+  faces: Map<string, DemiFaces>,
+): { centre: Pt; ecart: number } | null {
+  if (!(voulu >= 0) || !Number.isFinite(voulu)) return null;
+  const e = ecartsDuMeuble(o, objects, part, walls, faces)[cote];
+  if (!e || e.ecart === null) return null;
+  const f = empriseAuPlan(o, part, faces);
+  const depart = { x: f.cx, z: f.cz };
+  // Ce qu'il peut parcourir de chaque côté : là, un coin suffit à l'arrêter.
+  const libres = ecartsAuxMurs(depart, f, part?.walls ?? walls, voisinsDuMeuble(o, f, objects), faces);
+  const murs = part?.walls ?? walls;
+  const [c, si] = [Math.cos(f.yaw), Math.sin(f.yaw)];
+  const coins = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ({
+    // Un centimètre en dedans : un coin posé au nu du mur d'à côté ne le touche pas.
+    x: depart.x + i * (f.width / 2 - 0.01) * c - j * (f.depth / 2 - 0.01) * si,
+    z: depart.z + i * (f.width / 2 - 0.01) * si + j * (f.depth / 2 - 0.01) * c,
+  }));
+  const place = (i: number) => {
+    const { dir, ecart } = libres[i];
+    // Déjà mordu, il doit pouvoir se dégager.
+    const l = ecart === null || ecart < -0.005 ? Infinity : ecart;
+    // De biais, un coin touche le mur avant le milieu du bord.
+    const devant = coins
+      .filter((p) => (p.x - depart.x) * dir.x + (p.z - depart.z) * dir.z > 0)
+      .map((p) => (castToWall(p, dir, murs, faces) ?? Infinity) - 0.01);
+    return Math.max(0, Math.min(l, ...devant));
+  };
+  const pas = Math.max(-place(cote ^ 1), Math.min(place(cote), e.ecart - voulu));
+  const vers = { x: depart.x + e.dir.x * pas, z: depart.z + e.dir.z * pas };
+  const t = [...o.transform];
+  t[12] = vers.x;
+  t[14] = vers.z;
+  // On garde la place où le plan le dessine : le contrôle des chevauchements lit celle-là.
+  const g = empriseAuPlan({ ...o, transform: t }, part, faces);
+  return {
+    centre: { x: g.cx, z: g.cz },
+    ecart: e.ecart - ((g.cx - depart.x) * e.dir.x + (g.cz - depart.z) * e.dir.z),
+  };
 }
 
 /** « 60 cm », « 1,65 m » : comme le plan l'écrit. */

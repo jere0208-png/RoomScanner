@@ -51,13 +51,18 @@ async function essayer({ plan, taille, sortie, theme, gros }) {
       hauteurs.push(...facades(r.cotes, m0.map(mene)).map((x) => `×${vise} ${x}`));
       for (const n of r.noms.filter((x) => /^\D/.test(x.t))) { const a = depart.noms.find((x) => x.t === n.t); if (!a || n.x0 < 2 || n.x1 > W - 2) continue; const v = mene({ x: (a.x0 + a.x1) / 2, y: (a.y0 + a.y1) / 2 }), d = Math.hypot((n.x0 + n.x1) / 2 - v.x, (n.y0 + n.y1) / 2 - v.y); if (d > 1.5) glisses.push(`×${vise} « ${n.t} » glisse de ${d.toFixed(1)} pt`); } }
     juger('façades de ×1 à ×4', hauteurs, `${lues} cotes`); juger('noms fixes de ×1 à ×4', glisses, `${new Set(depart.noms.map((n) => n.t)).size} mots`);
-    await t.pincer(W / 2, H * 0.48, 200, 50); await t.attendre(700); const objets = await t.page.evaluate(() => window.essai.scan.getState().objects.map((o) => [o.id, o.nom || o.category])); const chocs = []; let distances = 0;
+    await t.pincer(W / 2, H * 0.48, 200, 50); await t.attendre(700); const objets = await t.page.evaluate(() => window.essai.scan.getState().objects.map((o) => [o.id, o.nom || o.category])); const chocs = [], lus = []; let distances = 0, tus = 0;
     for (const [id, nom] of objets) { await dire('meuble', id); await dire('cotes'); await t.attendre(350); const r = await lire(); distances += r.distances.length;
       r.distances.forEach((d, i) => { for (const [l, dit] of [[r.cotes, 'la cote'], [r.noms, 'le nom'], [r.distances.slice(i + 1), 'la distance']]) for (const x of l) { const c = mord(d, x); if (c) chocs.push(`${nom} : « ${d.t} » sur ${dit} « ${x.t} », ${c}`); } });
       // Un chiffre sur le trait d'un autre se lit comme le sien : les traits et les chiffres vont dans le même ordre.
       r.distances.forEach((d, i) => r.traits.forEach((x, j) => { if (i !== j && r.traits.length === r.distances.length && mord(d, { x0: x.x0 - 1.5, y0: x.y0 - 1.5, x1: x.x1 + 1.5, y1: x.y1 + 1.5 })) chocs.push(`${nom} : « ${d.t} » sur le trait de « ${r.distances[j].t} »`); }));
-      if (sortie && /lit|canape|fauteuil/i.test(`${id} ${nom}`)) await t.photo(`chiffres-${plan}-${W}-${id.replace(/\W/g, '')}`); }
-    juger('meubles réglés', chocs, `${objets.length} meubles, ${distances} distances`);
+      // On lit un chiffre pour la distance du trait le plus proche : à l'échelle du plan, ce trait doit bien faire cette longueur.
+      const long = (x) => Math.max(x.x1 - x.x0, x.y1 - x.y0), cm = (d) => parseFloat(d.t.replace(',', '.')) * (/cm/.test(d.t) ? 1 : 100), ecartA = (d, x) => Math.hypot(Math.max(x.x0 - d.x1, d.x0 - x.x1, 0), Math.max(x.y0 - d.y1, d.y0 - x.y1, 0));
+      tus += r.traits.length - r.distances.length;
+      for (const d of r.distances) { const x = [...r.traits].sort((u, v) => ecartA(d, u) - ecartA(d, v))[0]; if (x) lus.push({ nom, t: d.t, k: long(x) / cm(d) }); }
+      if (sortie && (process.env.TOUT || /lit|canape|fauteuil/i.test(`${id} ${nom}`))) await t.photo(`chiffres-${plan}-${W}-${id.replace(/\W/g, '')}`); }
+    const k = lus.map((x) => x.k).sort((a, b) => a - b)[lus.length >> 1]; for (const x of lus) if (Math.abs(x.k / k - 1) > 0.12) chocs.push(`${x.nom} : « ${x.t} » se lit sur un trait de ${Math.round((parseFloat(x.t.replace(',', '.')) * (/cm/.test(x.t) ? 1 : 100) * x.k) / k)} cm`);
+    juger('meubles réglés', chocs, `${objets.length} meubles, ${distances} distances, ${tus} sans place`);
   } finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer(); }
   return { lignes, fautes };
 }

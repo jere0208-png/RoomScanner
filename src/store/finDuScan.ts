@@ -12,7 +12,7 @@
  * l'annuler ramène à la page, avec le relevé d'avant.
  */
 import { create } from 'zustand';
-import { useScanStore, type PhotoDuPlan } from './scanStore';
+import { pageDeFin, useScanStore, type PhotoDuPlan } from './scanStore';
 
 export interface FinDuScan {
   /**
@@ -57,8 +57,8 @@ export const moinsBonQuAvant = (fin: FinDuScan): boolean => fin.incomplet && !!f
 
 /**
  * On refait un étage ou une pièce, et l'on n'a pas encore choisi. Le nouveau
- * est à l'écran et dans le brouillon ; l'entrée de la bibliothèque porte
- * l'ancien, et rien ne doit l'écraser d'ici là.
+ * est à l'écran et sur le disque, à part (`choixGarde`) ; l'entrée de la
+ * bibliothèque porte l'ancien, et rien ne doit l'écraser d'ici là.
  */
 export const choixEnAttente = (): boolean => {
   const fin = useFinDuScan.getState().fin;
@@ -77,17 +77,54 @@ export const useFinDuScan = create<EtatDeLaFin>((set) => ({
   fermer: () => set({ fin: null }),
 }));
 
+// Le magasin du plan écrit la page sur le disque, et la rouvre.
+pageDeFin.lire = () => {
+  const { fin } = useFinDuScan.getState();
+  if (!fin?.avant || !choixEnAttente()) return null;
+  const { avant, ...page } = fin;
+  return { fin: page, finDAvant: avant.fin, jeton: avant.jeton };
+};
+pageDeFin.rouvrir = ({ fin, finDAvant, jeton, photo }) => {
+  const { currentSaveId: plan, scanName: nom } = useScanStore.getState();
+  useFinDuScan.getState().montrer({
+    ...(fin as Omit<FinDuScan, 'avant'>),
+    plan,
+    nom,
+    avant: { fin: finDAvant as ReleveDAvant['fin'], jeton, photo },
+  });
+};
+
+/**
+ * ON S'EN VA SANS AVOIR CHOISI : le nouveau relevé attend à l'accueil, et le
+ * plan enregistré reste l'ancien. À l'écran, plus rien n'est à enregistrer ; et
+ * l'iPhone tient les passages du nouveau, que l'ancien ne doit pas prendre
+ * pour les siens.
+ */
+export function laisserLeChoix(): void {
+  if (choixEnAttente()) {
+    useScanStore.getState().ecrireBrouillon();
+    useScanStore.setState({ dirty: false, passagesNatifs: null });
+  }
+  useFinDuScan.getState().fermer();
+}
+
 /*
   UN AUTRE PLAN S'OUVRE, OU L'ON REVIENT À L'ACCUEIL (Siri, Spotlight, un lien
   peuvent le faire pendant qu'on lit la page) : la page s'en va avec le sien.
   Un scan neuf la laisse : c'est lui qu'on refait peut-être, et `stop` la
   remplacera.
 */
+let enPartant = false;
 useScanStore.subscribe((st, avant) => {
   const { fin, fermer } = useFinDuScan.getState();
-  if (!fin) return;
+  if (!fin || enPartant) return;
   const quitte = st.screen !== avant.screen && !['result', 'scan', 'camera'].includes(st.screen);
   // Un plan pas encore rangé prend son identifiant en s'enregistrant : ce n'est pas un autre.
   const autre = st.screen === 'result' && ((fin.plan !== null && st.currentSaveId !== fin.plan) || st.scanName !== fin.nom);
-  if (quitte || autre) fermer();
+  if (autre) fermer();
+  else if (quitte) {
+    enPartant = true;
+    laisserLeChoix();
+    enPartant = false;
+  }
 });

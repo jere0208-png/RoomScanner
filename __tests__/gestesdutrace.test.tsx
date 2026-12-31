@@ -298,8 +298,8 @@ describe('« Annuler » et « Refaire » suivent les gestes du tracé', () => {
     attendre([80, 300], [280, 300]);
     presser('Annuler');
     expect(coins()).toHaveLength(0);
-    presser('Refaire');
-    presser('Refaire');
+    presser('Rétablir');
+    presser('Rétablir');
     attendre([80, 300], [280, 300], [280, 480]);
   });
 
@@ -309,7 +309,7 @@ describe('« Annuler » et « Refaire » suivent les gestes du tracé', () => {
     presser('Annuler');
     expect(st().walls).toHaveLength(0);
     attendre([80, 300], [280, 300], [280, 480], [80, 480]);
-    presser('Refaire');
+    presser('Rétablir');
     expect(st().rooms).toHaveLength(1);
     expect(coins()).toHaveLength(0);
   });

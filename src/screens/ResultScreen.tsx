@@ -134,10 +134,9 @@ import {
   coupeDePiece,
   ecartsDuMeuble,
   ecartEnClair,
-  empriseAuPlan,
   facesDesMurs,
   roomOf,
-  centrePourEcart,
+  placerAuPlusPres,
   type SaisieCoupe,
   ouvertureCotee,
   type SaisieOuverture,
@@ -440,7 +439,7 @@ function RetoursEnArriere({
         <Animated.View style={[{ opacity: vie }, seconde]}>
           <Verre style={debout ? styles.capsuleDebout : styles.capsule}>
             {peutAnnuler && touche('Annuler', 'M9 5 4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11', onAnnuler)}
-            {peutRefaire && touche('Refaire', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', onRefaire)}
+            {peutRefaire && touche('Rétablir', 'M15 5l5 5-5 5M20 10H9.5a5.5 5.5 0 0 0 0 11H13', onRefaire)}
           </Verre>
         </Animated.View>
       )}
@@ -3277,7 +3276,7 @@ export function ResultScreen() {
   const gene = (porteId: string): string | null => {
     const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
     const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDuMeuble(o).toLowerCase());
-    return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.join(', ')}` : null;
+    return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.map((n) => n.replace(/(\d) /g, '$1\u00a0')).join(', ')}` : null;
   };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
   const calage = useMemo(() => (selectedObject ? calerDansLaNiche(selectedObject, walls) : null), [selectedObject, walls]);
@@ -4153,7 +4152,7 @@ export function ResultScreen() {
     const vues = usePremieresFois.getState();
     if (!vues.estNeuve('gardeCorps')) return;
     vues.marquer('gardeCorps');
-    astuce('Un garde-corps ? Touchez le mur, puis Nature.', { icone: 'murs' });
+    astuce('Un garde-corps ? Touchez le mur, puis\u00a0Nature.', { icone: 'murs' });
   };
 
   /** Applique un nom choisi dans la liste, en numérotant les homonymes. */
@@ -7025,11 +7024,9 @@ export function ResultScreen() {
                     // La mesure du plan, au même obstacle (voir `ecartsDuMeuble`).
                     const part = parts.find((p2) => p2.roomId === roomOf(obj));
                     const faces = facesDesMurs(walls);
-                    const f = empriseAuPlan(obj, part, faces);
-                    const centre = { x: f.cx, z: f.cz };
-                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase()).filter(
-                      (e) => e.ecart !== null,
-                    );
+                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase())
+                      .map((e, rang) => ({ ...e, rang }))
+                      .filter((e) => e.ecart !== null);
                     if (ecarts.length === 0) {
                       alerte('Aucun mur en face', 'Ce meuble ne regarde aucun mur : il se place au doigt ou aux flèches.');
                       return;
@@ -7040,7 +7037,7 @@ export function ResultScreen() {
                       title: 'Placer le meuble',
                       subtitle: 'Choisissez un côté, puis sa distance.',
                       actions: ecarts.map((e) => ({
-                        label: `${cote(e.dir)} · ${ecartEnClair(cm(e) / 100)} ${e.vers ? `(${e.vers})` : 'du mur'}`,
+                        label: `${cote(e.dir)} · ${ecartEnClair(cm(e) / 100)} ${e.vers ? `(${e.vers})` : 'du\u00a0mur'}`,
                         icon: 'regle' as const,
                         onPress: () =>
                           setPrompt({
@@ -7055,10 +7052,15 @@ export function ResultScreen() {
                             onSubmit: (t) => {
                               const v = lireCote(t);
                               if (v === null) return;
-                              const p2 = centrePourEcart(centre, e, v);
-                              if (!p2) return;
-                              useScanStore.getState().setObjectCenter(obj.id, p2.x, p2.z, true);
-                              haptic('succes');
+                              const pose = placerAuPlusPres(obj, e.rang, v, objects, part, walls, faces);
+                              if (!pose) return;
+                              // Pas la place : il va au plus près, et on le dit.
+                              const court = Math.abs(pose.ecart - v) > 0.012;
+                              if (Math.abs(pose.ecart - (e.ecart ?? 0)) > 0.001)
+                                useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true);
+                              if (court)
+                                astuce(`Pas la place\u00a0: ${ecartEnClair(Math.max(0, pose.ecart))} au ${v > pose.ecart ? 'plus' : 'moins'}.`, { icone: 'longueur' });
+                              haptic(court ? 'butee' : 'succes');
                             },
                           }),
                       })),
@@ -7664,7 +7666,7 @@ export function ResultScreen() {
                       onPress: () => {
                         useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { miroir: selectedOpening.miroir ? undefined : true });
                         haptic('leger');
-                        astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures' });
+                        astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures', famille: 'historique' });
                       },
                     },
                     {

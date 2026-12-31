@@ -2919,6 +2919,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     };
     /** Les cartouches déjà posés, à l'écran : un cartouche sorti ne s'y pose pas. */
     const placesHors: Boite[] = [];
+    /** Les noms sortis et leur trait : le trait de l'un ne barre pas le nom de l'autre. */
+    const nomsHors: { boite: Boite; de: { x: number; y: number }; a: { x: number; y: number } }[] = [];
+    /** Où le trait touche la boîte du nom : son point le plus proche, comme il est dessiné. */
+    const auBordDe = (o: Boite, r: { x: number; y: number }) => ({
+      x: Math.max(o.x, Math.min(o.x + o.w, r.x)),
+      y: Math.max(o.y, Math.min(o.y + o.h, r.y)),
+    });
+    const passeSur = (de: { x: number; y: number }, a: { x: number; y: number }, o: Boite) => {
+      for (let t = 0; t <= 1; t += 0.02) {
+        const x = de.x + (a.x - de.x) * t;
+        const y = de.y + (a.y - de.y) * t;
+        if (x > o.x - 3 && x < o.x + o.w + 3 && y > o.y - 3 && y < o.y + o.h + 3) return true;
+      }
+      return false;
+    };
     // Les cotes totales sont tracées au large : un nom sorti ne s'écrit ni sur leur trait, ni sur leur chiffre.
     for (const { a, b, longueur } of cotesTotales) {
       const m = encombrement(`${longueur.toFixed(2)} m`, corpsDesCotes.totale, lectureDuTrait(a, b, mMots.tour).angle);
@@ -2966,9 +2981,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       let mieux: { pos: Pt; rappel: Pt; traverse: boolean; defaut: number } | null = null;
       let fauteDuMieux = Infinity;
       for (const depart of departs) {
-        for (const r of [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6]) {
-          for (let k = 0; k < 16; k++) {
-            const a = (k * Math.PI) / 8;
+        for (const r of [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7]) {
+          for (let k = 0; k < 32; k++) {
+            // Les seize grandes directions d'abord, puis celles d'entre elles.
+            const a = ((k % 16) * Math.PI) / 8 + (k < 16 ? 0 : Math.PI / 16);
             const cand = { x: depart.x + Math.cos(a) * r, z: depart.z + Math.sin(a) * r };
             const q = mMots.toPx(cand);
             const b = { x: q.x - w / 2, y: q.y - h / 2, w, h };
@@ -3008,7 +3024,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const e = { x: r0.x + dx * t, z: r0.y + dy * t };
               traverse = autres.some((cp) => insidePoly(e, cp));
             }
-            const defaut = (traverse ? 2 : 0) + (barre ? 1 : 0);
+            const bout = auBordDe(b, r0);
+            const croise = nomsHors.some((n) => passeSur(r0, bout, n.boite) || passeSur(n.de, n.a, b));
+            const defaut = (traverse || croise ? 2 : 0) + (barre ? 1 : 0);
             if (defaut === 0) return { ...place, traverse, defaut };
             if (defaut < fauteDuMieux) {
               fauteDuMieux = defaut;
@@ -3423,7 +3441,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         }
       }
       const q = mMots.toPx(pos);
-      placesHors.push({ x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h });
+      const occupe = { x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h };
+      placesHors.push(occupe);
+      if (rappel) {
+        const de = mMots.toPx(rappel);
+        nomsHors.push({ boite: occupe, de, a: auBordDe(occupe, de) });
+      }
       if (abrege(retenues)) brefs.add(part.roomId);
       const montee = monteeDuNom(retenues.length, k * echelle);
       out.set(part.roomId, {
@@ -5962,11 +5985,19 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const k = encreDuNom(view.zoom, car.echelle);
         const q = milieuDuNom(car, mapping, k);
         const w = Math.max(...lignesDuNom(car, echelleImage, true).lignes.map((l) => l.large)) * k;
-        return { x: q.x - w / 2, y: q.y - (car.hpx * k) / 2 + 3, w, h: car.hpx * k - 6 };
+        return { x: q.x - w / 2, y: q.y - (car.hpx * k) / 2, w, h: car.hpx * k };
       });
-    const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour), noms);
+    // Et les cotes des pièces d'à côté : dans le prolongement d'un trait, un chiffre passe la cloison.
+    if (showMeasures)
+      for (const [id, q] of cotesArbitrees.poses) {
+        const taille = cotesArbitrees.tailles.get(id);
+        if (taille && !mursTus.has(id.startsWith('r:') ? id.slice(2, id.lastIndexOf('#')) : id.slice(2))) noms.push(autourDe(porterLaPlace(q, mMots, mapping), { w: taille.w + 2, h: taille.h + 4 }));
+      }
+    const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour), noms, layout);
     return lignes.map(({ from, to, texte }, i) => {
-      const { t, dx, dy } = poses[i];
+      const pose = poses[i];
+      if (!pose) return null;
+      const { t, dx, dy } = pose;
       const ancre = mMots.toPx({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t });
       const { w, h } = plaqueDuDegagement(texte);
       const m = { x: ancre.x + dx / encreDuChoisi, y: ancre.y + dy / encreDuChoisi };
