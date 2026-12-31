@@ -32,7 +32,7 @@ const PIECES = { sejour: 's[ée]jour|salon', cuisine: 'cuisine', chambre: 'chamb
       await t.toucher('Voir d’en haut', 900); await p('en-plan'); await t.toucher('Voir en 3D', 1500);
       await t.toucher('Style naturel', 1800); await p('style-naturel');
       await t.toucher('Style industriel', 1800); await p('style-industriel');
-      await t.toucher('Poser ces lampes', 1500); await p('posee');
+      await t.toucher((await t.lire()).includes('Remplacer les lampes') ? 'Remplacer les lampes' : 'Poser ces lampes', 1500); await p('posee');
       const id = await t.page.evaluate((m) => { const s = window.essai.scan.getState(); const r = s.rooms.find((x) => new RegExp(m, 'i').test(x.name)); const l = s.ceiling.filter((c) => c.roomId === r.id && ['dcl', 'spot', 'led', 'applique'].includes(c.kind)); return (l.find((c) => c.kind === 'dcl') || l[0]).id; }, motif);
       await appeler(t, 'onSelectCeiling', id); await t.attendre(900); await p('luminaire-touche');
       await t.toucher((await t.lire()).includes('Choisir le modèle') ? 'Choisir le modèle' : 'Modèle', 2600); await p('reglages'); await derouler(t); await p('reglages-suite');
