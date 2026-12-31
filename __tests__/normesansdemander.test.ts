@@ -16,9 +16,9 @@ const mural = (kind: FixtureKind, piece = 'r1', plus: Partial<Fixture> = {}): Fi
 const haut = (kind: CeilingKind, roomId = 'r1', commands: string[] = []): CeilingFixture => ({
   id: `h${++n}`, kind, roomId, at: { x: 0, z: 0 }, commands,
 });
-const circuits = (murs: Fixture[], plafond: CeilingFixture[], surface?: number) => {
+const circuits = (murs: Fixture[], plafond: CeilingFixture[], principales?: number) => {
   const p = (f: Fixture) => (f as { piece?: string }).piece ?? 'r1';
-  return planCircuits(murs, p, () => false, p, plafond, (id) => id, surface);
+  return planCircuits(murs, p, () => false, p, plafond, (id) => id, principales);
 };
 const lumieres = (c: ReturnType<typeof circuits>) => c.filter((x) => x.nature === 'eclairage');
 
@@ -41,19 +41,19 @@ it('en volume 2, aucun appareillage 230 V, commande comprise', () => {
   expect(volumeVerdict('sortieCable', 2).allowed).toBe(true);
 });
 
-it('au-delà de 35 m², deux circuits d’éclairage, chaque lampe avec son interrupteur', () => {
+it('dès deux pièces principales, deux circuits d’éclairage, chaque lampe avec son interrupteur', () => {
   const pieces = ['a', 'b', 'c', 'd'];
   const inters = pieces.map((p) => mural('inter', p));
   const lampes = pieces.map((p, i) => haut('dcl', p, [inters[i].id]));
-  expect(lumieres(circuits(inters, lampes, 35)).map((c) => c.points)).toEqual([4]);
-  const deux = lumieres(circuits(inters, lampes, 36));
+  expect(lumieres(circuits(inters, lampes, 1)).map((c) => c.points)).toEqual([4]);
+  const deux = lumieres(circuits(inters, lampes, 2));
   expect(deux.map((c) => c.points)).toEqual([2, 2]);
   inters.forEach((f, i) => {
     const c = deux.find((x) => x.fixtureIds.includes(f.id))!;
     expect(c.ceilingIds).toContain(lampes[i].id);
   });
   // Une seule lampe : rien à partager.
-  expect(lumieres(circuits([inters[0]], [lampes[0]], 80))).toHaveLength(1);
+  expect(lumieres(circuits([inters[0]], [lampes[0]], 4))).toHaveLength(1);
 });
 
 it('les spots se comptent par tranche de 300 VA et par pièce', () => {

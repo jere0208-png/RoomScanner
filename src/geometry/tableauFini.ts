@@ -21,6 +21,7 @@ import type { ObjectData } from 'react-native-room-scan';
 import {
   fixturePlacement,
   marquerCuisines,
+  nombreDePrincipales,
   planCircuits,
   planDifferentials,
   roomInputsOf,
@@ -257,7 +258,7 @@ export function circuitsDuLogement(
     (f) => pieceDe(f)?.id,
     ceiling,
     (id) => rooms.find((r) => r.id === id)?.name,
-    surfaceDuLogement(walls, rooms),
+    nombreDePrincipales(rooms),
   );
 }
 

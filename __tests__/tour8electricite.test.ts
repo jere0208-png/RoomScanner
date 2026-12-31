@@ -6,8 +6,10 @@
 import type { CeilingFixture, CeilingKind } from '../src/geometry/ceiling';
 import { rjOf, type Fixture, type FixtureKind } from '../src/geometry/electrical';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
-import { constatsDuLogement } from '../src/geometry/listedulogement';
+import { constatsDuLogement, listeDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
+import { planRoutes } from '../src/geometry/elecplan';
+import { circuitsDuLogement } from '../src/geometry/tableauFini';
 import { fixturePlacement, planCircuits, planDifferentials, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
@@ -178,8 +180,8 @@ describe('3. en volume 1, la très basse tension seule éclaire', () => {
 });
 
 /** Les circuits d'une liste d'appareils, tous dans un séjour. */
-const circuits = (fixtures: Fixture[], ceiling: CeilingFixture[] = [], surface?: number) =>
-  planCircuits(fixtures, () => 'Séjour', () => false, () => 'r1', ceiling, () => 'Séjour', surface);
+const circuits = (fixtures: Fixture[], ceiling: CeilingFixture[] = [], principales?: number) =>
+  planCircuits(fixtures, () => 'Séjour', () => false, () => 'r1', ceiling, () => 'Séjour', principales);
 
 describe('4. le chauffage se partage à 4 500 W', () => {
   const sorties = (k: number, usage?: string) => Array.from({ length: k }, (_, i) => app('sortieCable', 'n1', 0.3 + i * 0.4, 0.3, usage ? { usage } : {}));
@@ -210,7 +212,7 @@ describe('4. le chauffage se partage à 4 500 W', () => {
 
 describe('5. le calibre du différentiel suit ce qu’il porte', () => {
   const prises = (k: number) => Array.from({ length: k }, () => app('prise', 'n1', 1, 0.25));
-  const calibres = (f: Fixture[], surface: number) => planDifferentials(circuits(f, [], surface), surface).map((d) => `${d.type}${d.rating}`);
+  const calibres = (f: Fixture[], surface: number) => planDifferentials(circuits(f), surface).map((d) => `${d.type}${d.rating}`);
 
   it('une plaque et trois machines derrière un type A : 63 A', () => {
     // 32/2 + 3 × 20/2 = 46 A.
@@ -271,5 +273,33 @@ describe('6. les RJ45 : deux au séjour, et un minimum par taille de logement', 
       expect(rj(tout)).toEqual([]);
       expect(tout.reduce((k, f) => k + rjOf(f.kind), 0)).toBe(3);
     }
+  });
+});
+
+describe('7. deux circuits d’éclairage dès deux pièces principales', () => {
+  const plan = (a: string, b: string) => {
+    const i1 = app('inter', 'n1', 1, 1.1);
+    const i2 = app('inter', 'n2', 1, 1.1);
+    const fixtures = [i1, i2, app('tableau', 's1', 1, 1.35)];
+    const ceiling = [haut('dcl', 'r1', 2, 1.5, { commands: [i1.id] }), haut('dcl', 'r2', 6, 1.5, { commands: [i2.id] })];
+    return { rooms: deuxPieces(a, b) as never, fixtures, ceiling };
+  };
+  const eclairage = (p: ReturnType<typeof plan>) =>
+    listeDuLogement(MURS, p.rooms, p.fixtures, p.ceiling).liste.circuits.filter((c) => c.nature === 'eclairage').length;
+
+  it('un T2 de 24 m² en a deux, un studio et sa salle d’eau un seul', () => {
+    expect(eclairage(plan('Séjour', 'Chambre'))).toBe(2);
+    expect(eclairage(plan('Séjour', 'Salle d’eau'))).toBe(1);
+  });
+
+  it('la liste, les gaines et le tableau dessiné numérotent pareil', () => {
+    const p = plan('Séjour', 'Chambre');
+    const reperes = (c: { id: string; fixtureIds: string[] }[]) => c.map((x) => [x.id, x.fixtureIds]);
+    const { liste } = listeDuLogement(MURS, p.rooms, p.fixtures, p.ceiling);
+    const parts = roomParts(MURS, p.rooms);
+    const entrees = roomInputsOf(p.rooms, parts);
+    const gaines = planRoutes(MURS, entrees, parts, p.fixtures, fixturePlacement(p.fixtures, MURS, entrees), p.ceiling)!;
+    expect(reperes(circuitsDuLogement(MURS, p.rooms, p.fixtures, p.ceiling))).toEqual(reperes(liste.circuits));
+    expect([...gaines.metre.keys()].sort()).toEqual(liste.circuits.map((c) => c.id).sort());
   });
 });

@@ -1022,7 +1022,7 @@ export function logementEntier(
     tableau: fixtures.some((f) => f.kind === 'tableau'),
     daaf: ceiling.some((c) => c.kind === 'daaf'),
     rj45: fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0),
-    principales: rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length,
+    principales: nombreDePrincipales(rooms),
     dedies: fixtures.filter((f) => estSpecialise(f)).length,
     cuisson: fixtures.some((f) => f.kind === 'prise32' || (f.kind === 'sortieCable' && f.usage === 'PL')),
   };
@@ -1532,7 +1532,7 @@ export function checkElectrical(
   }
 
   // ------------------------------------------------------ vue d'ensemble
-  const principalesIci = rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
+  const principalesIci = nombreDePrincipales(rooms);
   const principales = logement?.principales ?? principalesIci;
   const rj45Total = logement?.rj45 ?? fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0);
   const rj45Min = rj45DuLogement(principales);
@@ -2036,8 +2036,6 @@ export const MAX_CHAUFFAGE_W = 4500;
 const WATTS_DU_CHAUFFAGE: Record<string, number> = { CH: 1500, SS: 1000 };
 /** Points maximum sur un circuit d'éclairage (1,5 mm², 16 A). */
 export const MAX_LUMIERE = 8;
-/** Au-delà de cette surface (m²), il faut deux circuits d'éclairage au moins. */
-const SURFACE_DEUX_ECLAIRAGES = 35;
 /** Spots et rubans : un point par tranche de 300 VA, pièce par pièce. */
 const VA_PAR_POINT_DE_SPOTS = 300;
 const SE_COMPTE_EN_VA: CeilingKind[] = ['spot', 'led', 'spotSol'];
@@ -2141,12 +2139,20 @@ function chunkByLoad(
 
 /**
  * LA SURFACE DU LOGEMENT (m²) — sans le balcon ni la terrasse, qui n'en sont
- * pas. Elle fixe le nombre de différentiels et de circuits d'éclairage : le
- * plan, la liste et les gaines doivent lire la même, sinon les repères C1,
- * C2… ne se correspondent plus.
+ * pas. Elle fixe le nombre de différentiels.
  */
 export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null; area: number }[]): number | undefined {
   return rooms.reduce((t, r) => t + (r.area > 0 && roomUse(r.name ?? '', r.kind) !== 'exterieur' ? r.area : 0), 0) || undefined;
+}
+
+/**
+ * LES PIÈCES PRINCIPALES DU LOGEMENT (séjour, chambres, bureau) : elles fixent
+ * le minimum de RJ45 et de circuits d'éclairage. Le plan, la liste, le tableau
+ * et les gaines passent TOUS ce compte à `planCircuits` : à deux critères, les
+ * repères C1, C2… ne se correspondraient plus.
+ */
+export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKind | null }[]): number {
+  return rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length;
 }
 
 /**
@@ -2183,8 +2189,8 @@ export function planCircuits(
   ceiling: CeilingFixture[] = [],
   /** Le nom d'une pièce : un WC dont l'interrupteur est dehors n'a que sa lampe pour se nommer. */
   nomDeLaPiece?: (roomId: string) => string | undefined,
-  /** La surface du logement (m²), voir `surfaceDesPieces` : elle fixe le nombre de circuits d'éclairage. */
-  surface?: number,
+  /** Les pièces principales du logement, voir `nombreDePrincipales` : deux, et il faut deux circuits d'éclairage. */
+  principales = 0,
 ): Circuit[] {
   const out: Circuit[] = [];
   let n = 0;
@@ -2434,11 +2440,13 @@ export function planCircuits(
   }
   if (courant.length > 0) lotsEclairage.push(courant);
   /*
-    PLUS DE 35 m² : DEUX CIRCUITS D'ÉCLAIRAGE AU MOINS — un défaut ne plonge
-    pas tout le logement dans le noir. On coupe au plus près du milieu, sans
-    séparer une commande de ce qu'elle allume.
+    DÈS DEUX PIÈCES PRINCIPALES, DEUX CIRCUITS D'ÉCLAIRAGE AU MOINS — un
+    défaut ne plonge pas tout le logement dans le noir. C'était « au-delà de
+    35 m² » : un T2 de 32 m² n'en avait qu'un, un grand studio en avait deux.
+    On coupe au plus près du milieu, sans séparer une commande de ce qu'elle
+    allume.
   */
-  if (lotsEclairage.length === 1 && (surface ?? 0) > SURFACE_DEUX_ECLAIRAGES) {
+  if (lotsEclairage.length === 1 && principales >= 2) {
     const total = pointsDe(lotsEclairage[0]);
     let mieux = 0;
     let ecart = Infinity;
@@ -2911,7 +2919,7 @@ export function materialList(
     (f) => pieceDuCircuit(f)?.id,
     ceiling,
     (id) => roomById.get(id)?.name,
-    surface,
+    nombreDePrincipales(rooms),
   );
   const differentials = planDifferentials(circuits, surface);
 
