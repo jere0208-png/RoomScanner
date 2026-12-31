@@ -50,7 +50,7 @@ import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
-import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
+import { effacerLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
 import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
 import {
@@ -2374,8 +2374,6 @@ export function resetPersistCache() {
   rejouEnCours = null;
   monteeEnCours = null;
   depotsEnVol.clear();
-  brouillonDeLaCopie = null;
-  scanCoupeAPart = null;
   filetEnPanne = false;
   brouillonEnVol = Promise.resolve(true);
   heureVue = null;
@@ -2844,8 +2842,6 @@ interface Monte {
   ici: number;
   /** Envoyés sans réponse : ils ont pu arriver. Les prendre pour ceux d'un autre ferait une copie de trop. */
   essais?: number[];
-  /** On ne sait pas si le plan d'ici a été retouché depuis : il ne se remplace pas. */
-  doute?: true;
 }
 type Montes = Record<string, Monte>;
 let notesEnVol: Promise<unknown> = Promise.resolve();
@@ -2874,18 +2870,9 @@ const noterMonte = (qui: Identite, id: string, m: Monte) => lesMontes(qui, (avan
  * UN PLAN D'AVANT CETTE LISTE : en ligne et pas plus récent, c'est le nôtre ;
  * plus récent, il vient d'ailleurs, et ce téléphone est parti du sien.
  */
-const departSuppose = (ici: number, enLigne: number): Monte => ({
-  maj: Math.min(ici, enLigne),
-  ici: Math.min(ici, enLigne),
-  ...(enLigne > ici ? { doute: true as const } : {}),
-});
+const departSuppose = (ici: number, enLigne: number): Monte => ({ maj: Math.min(ici, enLigne), ici: Math.min(ici, enLigne) });
 /** Un plan ne se dépose qu'une fois à la fois : deux dépôts feraient deux copies. */
-const depotsEnVol = new Map<string, Promise<unknown>>();
-function aSonTour<T>(id: string, faire: () => Promise<T>): Promise<T> {
-  const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(faire);
-  depotsEnVol.set(id, tour.catch(() => {}));
-  return tour;
-}
+const depotsEnVol = new Map<string, Promise<void>>();
 
 /** Une seule montée à la fois : deux enverraient tout en double. */
 let monteeEnCours: Promise<number> | null = null;
@@ -3247,18 +3234,6 @@ export function lacherLaCopie(): void {
     if (ecrits.every(Boolean)) effacerLaCopie();
   });
 }
-
-/**
- * Le « Reprendre » né d'une copie que le disque n'a pas voulue en brouillon :
- * la copie reste, et ne part que lorsqu'on a tranché pour ce relevé-là.
- */
-let brouillonDeLaCopie: number | null = null;
-
-/**
- * Un étage ou une pièce qui n'a pas pu s'ajouter à son plan, tant qu'il n'est pas
- * écrit à part : le brouillon est seul à le porter, et ne se réécrit pas sans lui.
- */
-let scanCoupeAPart: (() => Promise<boolean>) | null = null;
 
 /** Les plans de la dernière demande d'écriture, tant qu'elle attend. */
 let plansEnAttente: SavedScan[] | null = null;
@@ -5259,39 +5234,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const salePourDeBon = (st: ScanState) =>
     history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
 
-  /** Le plan d'un scan coupé par une panne, à lui seul ; `null` s'il n'a pas un mur. */
-  const planDuScanCoupe = (at: number, releve: ScanResult) => {
-    const plan = get().planDuReleve(releve);
-    if (plan.walls.length === 0) return null;
-    return {
-      name: defaultName(new Date(at), plan.kept),
-      rooms: plan.kept,
-      ...blancsDAplomb(plan.walls, plan.objetsDuPlan),
-      openings: plan.openings,
-      fixtures: [],
-      ceiling: [],
-      photos: [],
-      modelPath: null,
-    };
-  };
-  /**
-   * Il entre dans les plans pour douze heures. Son identifiant dit sa date : il n'y
-   * entre qu'une fois. Rend vrai une fois sur le disque.
-   */
-  const garderLeScanCoupe = (at: number, contenu: NonNullable<ReturnType<typeof planDuScanCoupe>>): Promise<boolean> => {
-    const id = `secours-${at}`;
-    if (!get().saves.some((x) => x.id === id)) {
-      const saves: SavedScan[] = [
-        { ...contenu, id, createdAt: at, updatedAt: at, supprimeLe: Date.now() + GARDE_NON_ENREGISTRE_MS },
-        ...get().saves,
-      ];
-      set({ saves });
-    }
-    persistSoon(get().saves);
-    ecrirePlansMaintenant();
-    return apresEcriture();
-  };
-
   /** La copie d'un relevé remplacé entre à la corbeille, ou en sort. Restaurée, elle est un plan : on n'y touche plus. */
   const rangerLaCopie = (copie: SavedScan, dedans: boolean) => {
     const { saves } = get();
@@ -5725,69 +5667,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ]);
     } else {
       noterLEnvoi(id, depose === true);
-      // Noté seulement si le plan est aussi sur le disque : sinon, au lancement
-      // suivant, l'ancien resté là passerait pour une retouche et l'écraserait.
-      if (depose === true && (await apresEcriture())) await noterMonte(qui, id, { maj, ici: save.updatedAt });
+      if (depose === true) await noterMonte(qui, id, { maj, ici: save.updatedAt });
     }
     // Le serveur répond : c'est le moment de lui renvoyer les suppressions
     // faites sans réseau (voir `SuppressionEnAttente`).
     if (depose === true) rejouerPour(qui).catch(() => {});
-  };
-
-  /** Ni ouvert, ni à reprendre à l'accueil, ni touché depuis qu'on l'a lu : on peut le remplacer. */
-  const auRepos = (save: SavedScan): boolean => {
-    const st = get();
-    const aLEcran = st.currentSaveId === save.id && (st.dirty || !['home', 'library', 'profil'].includes(st.screen));
-    const aReprendre = st.brouillon?.saveId === save.id || st.choixGarde?.saveId === save.id;
-    return !aLEcran && !aReprendre && st.saves.find((x) => x.id === save.id) === save;
-  };
-
-  /**
-   * La version du compte, à la place de celle d'ici : le rangement en dossiers et
-   * les fichiers des photos sont à ce téléphone, ils ne changent pas.
-   */
-  const aLaPlaceDe = (ici: SavedScan, lu: SavedScan): SavedScan => {
-    const chemins = new Map((ici.photos ?? []).map((p) => [p.id, p.path]));
-    const plan = migrateSave(lu);
-    return {
-      ...plan,
-      folderId: ici.folderId,
-      photos: plan.photos?.map((p) => ({ ...p, path: chemins.get(p.id) ?? p.path })),
-    };
-  };
-
-  /**
-   * UN AUTRE TÉLÉPHONE A AVANCÉ CE PLAN, ET PERSONNE N'Y A TOUCHÉ ICI : on prend
-   * sa version, sans rien dire. Resté en arrière, le plan ferait une copie
-   * « Retouches de … » à la première retouche, à chaque passage d'un téléphone à
-   * l'autre. Dans le doute, il reste tel quel. Rend faux si le compte n'a pas répondu.
-   */
-  const suivreLeCompte = async (id: string, qui: Identite): Promise<boolean> => {
-    const save = get().saves.find((x) => x.id === id);
-    const note = (await lesMontes(qui))[id];
-    // Des modifications rangées, pas encore enregistrées, sont des retouches aussi.
-    if (!save || save.retouche || save.supprimeLe || save.corbeille || save.updatedAt !== note?.ici || !auRepos(save)) return true;
-    let plan: Awaited<ReturnType<typeof reprendrePlan>>;
-    try {
-      plan = await reprendrePlan(qui, id);
-    } catch {
-      return false;
-    }
-    let lu: SavedScan | null = null;
-    try {
-      lu = plan && (JSON.parse(plan.contenu) as SavedScan);
-    } catch {
-      // Illisible : le plan d'ici reste.
-    }
-    // Écrite par une version plus récente de l'app, on ne saurait pas tout en garder.
-    if (!plan || !lu || (lu.schema ?? 0) > SCHEMA_PLAN || !planValide(lu as unknown, id) || !auRepos(save)) return true;
-    const suivi = aLaPlaceDe(save, lu);
-    const saves = get().saves.map((x) => (x === save ? suivi : x));
-    set({ saves });
-    persistSoon(saves);
-    // Le plan d'abord, la note ensuite : l'inverse ferait passer l'ancien pour une retouche.
-    if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: suivi.updatedAt });
-    return true;
   };
 
   /**
@@ -5801,7 +5685,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    */
   const garderLesDeux = async (save: SavedScan, qui: Identite) => {
     const { id } = save;
-    const intact = () => auRepos(save);
+    const intact = () => {
+      const st = get();
+      const aLEcran = st.currentSaveId === id && !['home', 'library', 'profil'].includes(st.screen);
+      const aReprendre = st.brouillon?.saveId === id || st.choixGarde?.saveId === id;
+      return !aLEcran && !aReprendre && st.saves.find((x) => x.id === id) === save;
+    };
     // Tant que rien n'est tranché, rien ne monte : la version du compte reste.
     noterLEnvoi(id, false);
     if (!intact()) return;
@@ -5813,11 +5702,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Illisible : la version du compte reste où elle est.
     }
     if (!plan || !lu || !planValide(lu as unknown, id) || !intact()) return;
-    const original = aLaPlaceDe(save, lu);
-    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined, folderId: undefined });
-    if (contenu(original) === contenu(save)) {
+    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined });
+    if (contenu(lu) === contenu(save)) {
       // Le même plan, monté sans que la réponse nous revienne.
-      if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
+      await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
       noterLEnvoi(id, true);
       return;
     }
@@ -5838,14 +5726,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ecrire(get().saves.filter((x) => x.id !== copie.id));
       return;
     }
+    const original = migrateSave(lu);
     ecrire(get().saves.map((x) => (x.id === id ? original : x)));
     // Ce que l'éditeur a encore en main, c'est la retouche.
     if (get().currentSaveId === id) set({ currentSaveId: copie.id, scanName: copie.name });
-    // Le plan d'abord, la note ensuite : l'inverse ferait monter l'ancien par-dessus.
-    if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
+    await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
     noterLEnvoi(id, null);
     deposerPlusTard(copie.id);
-    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save', partout: true });
+    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save' });
   };
 
   /** Ce que le plan à l'écran contient — tel qu'une entrée le garderait. */
@@ -9846,7 +9734,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       photos. C'est du texte, il monte sans rien coûter — et les images,
       elles, ne quittent jamais la photothèque de l'électricien.
     */
-    deposerAuCompte: (id, qui) => (qui ? aSonTour(id, () => deposerLePlan(id, qui)) : Promise.resolve()),
+    deposerAuCompte: (id, qui) => {
+      if (!qui) return Promise.resolve();
+      const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(() => deposerLePlan(id, qui));
+      depotsEnVol.set(id, tour.catch(() => {}));
+      return tour;
+    },
 
     envoiEnLigne: { enAttente: [], dernierEnvoi: null },
 
@@ -9873,9 +9766,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       Pro, un plan ne partait jamais, et rien ne le disait.
 
       N'y monte que ce qui manque au catalogue, ou qu'on a retouché ici depuis
-      (voir `Monte`). Une version venue d'un autre téléphone reste, et remplace
-      ici le plan qu'on n'a pas retouché (voir `suivreLeCompte`). Un par un, sans
-      rien afficher.
+      (voir `Monte`) : une version plus récente, venue d'un autre téléphone,
+      reste. Les plans partent un par un, sans rien afficher.
     */
     mettreEnLigneCeQuiManque: () => {
       if (monteeEnCours) return monteeEnCours;
@@ -9906,13 +9798,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Son minuteur court : il part dans deux secondes, avec le dernier geste.
           if (!plan || depots.has(id)) continue;
           const aJour = plan.updatedAt === montes[id]?.ici;
-          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) {
-            const maj = enLigne.get(id);
-            if (maj === undefined || maj === montes[id].maj || montes[id].doute) continue;
-            if (await aSonTour(id, () => suivreLeCompte(id, qui))) rates = 0;
-            else if (++rates >= RATES_DE_SUITE) break;
-            continue;
-          }
+          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) continue;
           await get().deposerAuCompte(id, qui).catch(() => {});
           if (!get().envoiEnLigne.enAttente.includes(id)) {
             passes += 1;
@@ -15227,16 +15113,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     ecrireBrouillon: () => {
-      const aPart = scanCoupeAPart;
-      if (aPart) {
-        brouillonEnVol = aPart().then((ok) => {
-          if (!ok) return false;
-          if (scanCoupeAPart === aPart) scanCoupeAPart = null;
-          get().ecrireBrouillon();
-          return brouillonEnVol;
-        });
-        return;
-      }
       const st = get();
       const enChoix = pageDeFin.lire();
       // Un seul coin ne fait pas un mur : rien à reprendre.
@@ -15444,33 +15320,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (aReplacer) alerte(aReplacer.titre, aReplacer.message);
       // Le filet qui vient de vous sauver se réarme derrière vous.
       armerBrouillon(() => get().ecrireBrouillon());
-      if (b.ajout) {
+      if (!b.ajout) return;
+      // L'étage ou la pièce coupés, par le chemin de « Terminer » : « Annuler » les retire.
+      try {
         const { genre, niveau, releve } = b.ajout;
-        const seul = get().photoDuPlan();
-        // L'étage ou la pièce coupés, par le chemin de « Terminer » : « Annuler » les retire.
-        try {
-          if (genre === 'etage') get().finalizeEtage(releve, niveau);
-          else empilerUnReleve(releve, niveau, true);
-          if (get().walls === seul.etat.walls) throw new Error('aucun mur ajouté');
-          get().ecrireBrouillon();
-        } catch {
-          /*
-            IL N'Y ENTRE PAS, IL NE SE PERD PAS : le brouillon qui le portait va se
-            réécrire sans lui. Il part dans les plans d'abord (voir
-            `scanCoupeAPart`) ; et le plan revient tel quel, sans une moitié d'étage.
-          */
-          const contenu = planDuScanCoupe(b.at, releve);
-          if (contenu) scanCoupeAPart = () => garderLeScanCoupe(b.at, contenu);
-          get().remettreLePlan(seul);
-          alerte(
-            'Scan interrompu',
-            'Votre plan est intact. Le scan coupé n’a pas pu s’y ajouter : il est à part dans vos plans, pour 12 heures.',
-          );
-        }
-      }
-      if (b.at === brouillonDeLaCopie) {
+        if (genre === 'etage') get().finalizeEtage(releve, niveau);
+        else empilerUnReleve(releve, niveau, true);
         get().ecrireBrouillon();
-        lacherLaCopie();
+      } catch {
+        alerte('Scan interrompu', 'Votre plan est intact, mais le scan coupé n’a pas pu s’y ajouter.');
       }
     },
 
@@ -15525,8 +15383,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ecrits.delete(id);
           AsyncStorage.removeItem(scanKey(id)).catch(() => {});
         }
-        // Le filet porte toujours ce relevé : remettre le plan d'avant, vide, l'effacerait.
-        draftEcrit = '';
         get().remettreLePlan(avant);
         // C'est l'appelant qui le dit : ce message-là parle d'un bouton du plan.
         set({ screen, brouillon: b, traceEnCours: null, panne });
@@ -15535,14 +15391,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Un plan de plus se compte ; les retouches d'un plan déjà payé, non.
       if (sorte === 'neuf') useAccountStore.getState().noterPlanCree();
       dejaCompte = sorte !== 'garde';
-      if (b.at === brouillonDeLaCopie) effacerLaCopie();
       get().oublierBrouillon();
       return sorte;
     },
 
     oublierBrouillon: () => {
       draftEcrit = '';
-      if (get().brouillon?.at === brouillonDeLaCopie) effacerLaCopie();
       set({ brouillon: null });
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
     },
@@ -15669,11 +15523,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 if (await garderTelQuel(id, JSON.stringify({ ...b, id, createdAt: b.at, updatedAt: b.at }))) {
                   set({ plansIllisibles: plansGardes() });
                   persistSoon(get().saves);
-                  await AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+                  AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
                 }
               }
             } else {
-              await AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+              AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
             }
           }
         } catch {
@@ -15682,58 +15536,46 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         /*
           L'APP S'EST FERMÉE EN PLEIN SCAN : la dernière pièce vue revient comme
-          un relevé interrompu, par le même chemin qu'à « Terminer ».
+          un relevé interrompu, par le même chemin qu'à « Terminer ». Un
+          brouillon déjà là passe devant, et la copie attend le lancement
+          d'après : on ne pose pas deux questions, et l'on ne jette rien. Un
+          brouillon qu'on n'a pas pu lire compte aussi : on écrirait dessus.
 
           L'ÉTAGE OU LA PIÈCE RETROUVE SON PLAN (voir `planDeLaNote`) : le
           brouillon porte alors les deux.
-
-          LA PLACE EST PEUT-ÊTRE PRISE, par le brouillon d'un autre plan ou par un
-          texte illisible que le disque plein n'a pas laissé mettre de côté. On
-          n'écrit pas dessus, et l'on ne pose pas deux questions : la copie entre
-          dans les plans, pour douze heures. Laissée où elle est, le scan suivant
-          l'effacerait.
-
-          LA COPIE NE S'EFFACE QU'UNE FOIS LE RELEVÉ ÉCRIT : disque plein, elle
-          reviendra au lancement suivant.
         */
-        const placePrise = !!(await lireLeFilet(DRAFT_KEY));
         try {
           const attend = get().brouillon;
           const note = await AsyncStorage.getItem(AJOUT_KEY)
             .then((x) => (x ? (JSON.parse(x) as NoteDAjout) : null))
             .catch(() => null);
-          let sien: BrouillonScan | null = null;
-          try {
-            sien = planDeLaNote(note, attend, get().saves);
-          } catch {
-            // Son plan ne se relit pas : le scan revient à part.
-          }
-          const copie = !filetLu || get().scanning ? null : await prendreLaCopie();
-          const contenu = copie && planDuScanCoupe(copie.at, copie.releve);
-          // Rien à en tirer, ou le brouillon la porte déjà : l'app s'était fermée avant de l'effacer.
-          if (copie && (!contenu || attend?.at === copie.at)) effacerLaCopie();
-          else if (copie && contenu) {
-            let b: BrouillonScan | null = placePrise ? null : { at: copie.at, ...contenu };
-            // Un plan écrit APRÈS la copie porte déjà ce scan : la panne est venue à la toute fin.
-            if (sien && note && (attend || !placePrise) && copie.at >= Math.max(note.at, sien.at)) {
-              b = { ...sien, at: copie.at, ajout: { genre: note.genre, niveau: note.niveau, releve: copie.releve } };
-            }
-            if (b) {
-              set({ brouillon: b });
-              if (await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b)).then(() => true, () => false)) effacerLaCopie();
-              else {
-                brouillonDeLaCopie = b.at;
-                garderLaCopie();
-              }
-            } else {
-              // Sans l'attendre : l'accueil s'ouvre pendant ce temps.
-              garderLeScanCoupe(copie.at, contenu).then((ok) => (ok ? effacerLaCopie() : garderLaCopie()));
-              astuce('Un scan interrompu est dans vos plans, pour 12 heures.', { icone: 'save', partout: true });
-            }
+          const sien = planDeLaNote(note, attend, get().saves);
+          const copie = !filetLu || (attend && !sien) || get().scanning ? null : await prendreLaCopie();
+          const plan = copie && get().planDuReleve(copie.releve);
+          // Un plan écrit APRÈS la copie porte déjà ce scan : la panne est venue à la toute fin.
+          const suite = sien && note && copie && copie.at >= Math.max(note.at, sien.at) ? { ...sien, at: copie.at } : null;
+          if (copie && note && suite && plan && plan.walls.length > 0) {
+            const b: BrouillonScan = { ...suite, ajout: { genre: note.genre, niveau: note.niveau, releve: copie.releve } };
+            set({ brouillon: b });
+            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
+          } else if (copie && !attend && plan && plan.walls.length > 0) {
+            const b: BrouillonScan = {
+              at: copie.at,
+              name: defaultName(new Date(copie.at), plan.kept),
+              rooms: plan.kept,
+              ...blancsDAplomb(plan.walls, plan.objetsDuPlan),
+              openings: plan.openings,
+              fixtures: [],
+              ceiling: [],
+              photos: [],
+              modelPath: null,
+            };
+            set({ brouillon: b });
+            // Attendu : la copie s'est effacée en se lisant, il n'y a plus que lui.
+            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
           }
         } catch {
-          // Une copie qui ne donne pas de plan ne coûte que le scan coupé : une autre version saura peut-être.
-          garderLaCopie();
+          // Une copie qui ne donne pas de plan ne coûte que le scan coupé.
         }
         const brutDuChoix = await lireLeFilet(CHOIX_KEY);
         try {

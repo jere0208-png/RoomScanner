@@ -1076,17 +1076,6 @@ function croisee(a: { x: number; y: number }, b: { x: number; y: number }, c: { 
   const s = ((c.x - a.x) * uy - (c.y - a.y) * ux) / det;
   return t >= 0 && t <= 1 && s >= 0 && s <= 1 ? { x: a.x + ux * t, y: a.y + uy * t } : null;
 }
-/** La place d'un nom chez lui, gardée d'un plan à l'autre tant que sa pièce et ce qui la touche n'ont pas bougé. */
-interface PlaceSue extends Pick<NomPose, 'pos' | 'textes' | 'echelle'> {
-  boite: { w: number; h: number };
-  gene: boolean;
-  posee: PoseDuNom;
-  place: boolean;
-  /** Son autre écriture, selon la façon dont il s'est posé. */
-  amples: Map<PoseDuNom, NomPose['ample']>;
-  /** Chez lui malgré une porte, quand son trait traverserait la voisine. */
-  malgreTout?: { textes: NomPose['textes']; f: number; trouve: { cand: Pt; box: { w: number; h: number } } | null };
-}
 /** Le milieu de sa boîte sur la feuille `m`, écrit `k` fois plus grand qu'à l'ouverture. */
 const milieuDuNom = (car: NomPose, m: Pick<EffMapping, 'toPx'>, k: number) => {
   const q = m.toPx(car.accroche);
@@ -2804,11 +2793,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     glissement n'entrent ici. Seul un plan qui change (un mur, un meuble, une
     porte, un nom, le mode) la relance.
   */
-  const placesSues = useRef(new Map<string, PlaceSue>());
   const nomsRanges = useMemo(() => {
     const out = new Map<string, NomPose>();
-    const connues = placesSues.current;
-    placesSues.current = new Map();
     if (!mMots || !showSurfaces || !cadreDesNoms) return out;
     const foots = objects.map((o) => footprintOf(o, partOf, facesPlan));
     const obstacles = [
@@ -2984,7 +2970,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
      * lirait comme le sien —, à distance de la façade et de la bande où
      * s'écrivent ses cotes, dans le cadre, et sans toucher un autre cartouche.
      */
-    const etendues = contoursPx.map((cp) => boiteDePoints(cp.map((e) => ({ x: e.x, y: e.z }))));
     const horsDesPieces = (part: RoomPart, w: number, h: number, deja: Boite[]) => {
       const contour = part.surface?.pts;
       if (!contour || contour.length < 3) return null;
@@ -3026,18 +3011,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             const y0 = b.y - marge;
             const lx = b.w + 2 * marge;
             const ly = b.h + 2 * marge;
-            if (deja.some((o) => !(b.x > o.x + o.w + 3 || o.x > b.x + b.w + 3 || b.y > o.y + o.h + 3 || o.y > b.y + b.h + 3))) continue;
-            // Vingt-cinq points contre chaque pièce, c'était le plus long du lâcher : seules celles que la boîte touche comptent.
-            const touchees = contoursPx.filter((_, i) => {
-              const e = etendues[i];
-              return e.x <= x0 + lx && e.x + e.w >= x0 && e.y <= y0 + ly && e.y + e.h >= y0;
-            });
             const echantillons: Pt[] = [];
             for (let i = 0; i <= 4; i++) {
               for (let j = 0; j <= 4; j++) echantillons.push({ x: x0 + (lx * i) / 4, z: y0 + (ly * j) / 4 });
             }
-            if (echantillons.some((e) => touchees.some((cp) => insidePoly(e, cp)))) continue;
-            if (touchees.some((cp) => cp.some((e) => e.x > x0 && e.x < x0 + lx && e.z > y0 && e.z < y0 + ly))) continue;
+            if (echantillons.some((e) => contoursPx.some((cp) => insidePoly(e, cp)))) continue;
+            if (contoursPx.some((cp) => cp.some((e) => e.x > x0 && e.x < x0 + lx && e.z > y0 && e.z < y0 + ly))) continue;
+            if (deja.some((o) => !(b.x > o.x + o.w + 3 || o.x > b.x + b.w + 3 || b.y > o.y + o.h + 3 || o.y > b.y + b.h + 3))) continue;
             // Le rappel mène juste en deçà du mur, du côté du cartouche.
             let dedans = depart;
             for (let t = 0; t <= 1; t += 0.02) {
@@ -3202,13 +3182,26 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // Juste après le cartouche à deux lignes en toutes lettres.
         variantes.splice(textes.length > 2 ? 2 : 1, 0, ...enLigne);
       }
+      let retenues = dernier;
+      let boite = emprise(dernier);
+      let echelle = 1;
+      let pos = part.labelAt;
+      let gene = true;
+      let rappel: Pt | undefined;
+      let posee: PoseDuNom = 'force';
       const contour = part.surface?.pts;
       /*
         L'EMPRISE DE LA PIÈCE, une fois : un cartouche plus large ou plus haut
         qu'elle n'y tiendra nulle part, inutile d'essayer ses cent vingt-neuf
         places (c'était la moitié du temps d'un lâcher sur trente pièces).
       */
-      const bornes = contour && contour.length >= 3 ? boiteDePoints(contour.map((q) => ({ x: q.x, y: q.z }))) : null;
+      const bornes =
+        contour && contour.length >= 3
+          ? {
+              w: Math.max(...contour.map((q) => q.x)) - Math.min(...contour.map((q) => q.x)),
+              h: Math.max(...contour.map((q) => q.z)) - Math.min(...contour.map((q) => q.z)),
+            }
+          : null;
       /*
         UNE PIÈCE ENCLAVÉE DANS UNE AUTRE — la salle d'eau au milieu d'un
         plateau. Le nom de la grande se posait à cheval sur ses murs, et
@@ -3228,34 +3221,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           }
           return coins.some((k) => pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2);
         });
-      /*
-        UN MEUBLE POSÉ NE FAIT CHERCHER QUE SA PIÈCE. Chaque lâcher cherchait
-        la place des trente noms, une demi-seconde. Une pièce ne regarde que ce
-        qui la touche, et sa signature dit TOUT ce qu'elle regarde : la même
-        signature, la même place. Dehors, les noms dépendent les uns des autres :
-        ceux-là se cherchent à chaque fois.
-      */
-      // Il tient dans sa pièce : au-delà, rien ne le touche. Sur un plan tourné, `mordu` le compte à plat et déborde un peu.
-      const autour = 2 * airDuNom + (bornes && rotMots ? Math.hypot(bornes.w, bornes.h) / 2 : 0);
-      const [obstaclesIci, aeresIci, serresIci, horsMeublesIci, portesIci, meublesIci] = [obstacles, aeres, serres, horsMeubles, portes, meublesPoses].map((lot) =>
-        !bornes
-          ? lot
-          : lot.filter(
-              (o) =>
-                o.x + o.rx + autour > bornes.x && o.x - o.rx - autour < bornes.x + bornes.w &&
-                o.z + o.rz + autour > bornes.y && o.z - o.rz - autour < bornes.y + bornes.h,
-            ),
-      );
-      const mursVus = (p: RoomPart) => p.walls.map((w) => [w.type, w.a.x, w.a.z, w.b.x, w.b.z, epaisseurDe(w)]);
-      const signature = JSON.stringify([
-        mMots.scale, rotMots, k, pleinCadre, roomName, textes, enCourt.has(famille(part)), part.surface?.area,
-        part.labelAt, contour, mursVus(part), enclaves.map((p) => [p.surface!.pts, mursVus(p)]),
-        obstaclesIci, horsMeublesIci, portesIci, meublesIci.length,
-      ]);
-      const sue = connues.get(signature);
-      let { textes: retenues, boite, echelle, pos, gene, posee } = sue ?? { textes: dernier, boite: emprise(dernier), echelle: 1, pos: part.labelAt, gene: true, posee: 'force' as PoseDuNom };
-      let rappel: Pt | undefined;
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste = false) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
         const place = auPlusJuste ? lettres(essai, f) : box;
@@ -3272,8 +3238,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
             return null;
           }
-          // Les meubles d'abord : ils coûtent dix fois moins à juger que les murs.
-          if (!garde(cand, lw, lh)) return null;
           /*
             LE CARTOUCHE TIENT DANS SA PIÈCE, À L'ÉCART DES MURS — sans quoi,
             dans une petite pièce, il débordait sur le mur et lui volait le
@@ -3298,6 +3262,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             );
             if (deborde || surUneEnclave(coins, cand)) return null;
           }
+          if (!garde(cand, lw, lh)) return null;
           return cout ? cout(cand, lw, lh) : 0;
         };
         const centre = autour ?? part.labelAt;
@@ -3345,9 +3310,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Le nom d'une grande pièce ne descend sous les cotes que s'il ne tient pas autrement.
       const grande = !pleinCadre && (part.surface?.area ?? 0) >= GRANDE_PIECE;
       const auLarge = grande ? enClair.filter(([, f]) => f >= SERRE_DES_GRANDES) : [];
-      premier: for (const [lot, gardes] of sue ? [] : [
-        [auLarge, aeresIci], [auLarge, serresIci], [auLarge, obstaclesIci],
-        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
+      premier: for (const [lot, gardes] of [
+        [auLarge, aeres], [auLarge, serres], [auLarge, obstacles],
+        [enClair, aeres], [enClair, serres], [enClair, obstacles], [brefsDAbord, aeres], [brefsDAbord, obstacles],
       ] as const) {
         for (const [essai, f] of lot) {
           const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
@@ -3355,10 +3320,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
           const aLAise =
-            gardes === aeresIci
+            gardes === aeres
               ? null
-              : chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, aeresIci, rotMots), f, undefined, trouve.cand) ??
-                chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, serresIci, rotMots), f, undefined, trouve.cand);
+              : chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, aeres, rotMots), f, undefined, trouve.cand) ??
+                chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, serres, rotMots), f, undefined, trouve.cand);
           pos = (aLAise ?? trouve).cand;
           retenues = essai;
           boite = trouve.box;
@@ -3375,11 +3340,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         n'est libre, le cartouche à surface se pose PAR-DESSUS un meuble
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
-      let place = sue ? sue.place : !gene;
+      let place = !gene;
       const air = airDuNom;
       /** La part du cartouche posée sur des meubles, ou contre eux. */
       const mordu = (cand: Pt, lw: number, lh: number, air: number) =>
-        meublesIci.reduce((s, o) => {
+        meublesPoses.reduce((s, o) => {
           const lx = Math.min(cand.x + lw / 2, o.x + o.rx + air) - Math.max(cand.x - lw / 2, o.x - o.rx - air);
           const lz = Math.min(cand.z + lh / 2, o.z + o.rz + air) - Math.max(cand.z - lh / 2, o.z - o.rz - air);
           return s + (lx > 0 && lz > 0 ? (lx * lz) / (lw * lh) : 0);
@@ -3387,7 +3352,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Mordre sur le trait coûte plus que manquer d'air.
       const couvert = (cand: Pt, lw: number, lh: number) => mordu(cand, lw, lh, air) + 2 * mordu(cand, lw, lh, 0);
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
-      for (const interdits of sue ? [] : [horsMeublesIci, portesIci]) {
+      for (const interdits of [horsMeubles, portes]) {
         if (place) break;
         /*
           LE MOINS POSSIBLE SUR LE MEUBLE — contrôle du 30/12 : « Bureau »
@@ -3418,12 +3383,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           boite = trouve.box;
           echelle = f;
           place = true;
-          posee = interdits === portesIci ? 'portes' : 'meubles';
+          posee = interdits === portes ? 'portes' : 'meubles';
           if (trouve.prix <= 0.02) break;
         }
       }
-      const gardee: PlaceSue = sue ?? { textes: retenues, boite, echelle, pos, gene, posee, place, amples: new Map() };
-      placesSues.current.set(signature, gardee);
       /*
         ET SI LA PIÈCE EST TROP PETITE POUR LUI, IL SORT — avec un trait de
         rappel. Un WC d'un mètre, dessiné à quarante pixels le mètre, n'a pas
@@ -3442,15 +3405,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // Un trait à travers le bureau, jusque sur son nom ? Mieux vaut, chez
         // soi, passer sur le battant de sa porte.
         const chezElle = dehors?.traverse
-          ? (gardee.malgreTout ??= essais
+          ? essais
               .filter(([essai]) => essai.some((l) => l.role === 'aire' || l.role === 'ligne'))
-              .map(([essai, f]) => ({ textes: essai, f, trouve: chercher(essai, () => true, f) }))
-              .find((x) => x.trouve) ?? { textes: dernier, f: 1, trouve: null })
+              .map(([essai, f]) => ({ essai, f, trouve: chercher(essai, () => true, f) }))
+              .find((x) => x.trouve)
           : undefined;
         if (chezElle?.trouve) {
           pos = chezElle.trouve.cand;
           boite = chezElle.trouve.box;
-          retenues = chezElle.textes;
+          retenues = chezElle.essai;
           echelle = chezElle.f;
           place = true;
           posee = 'tout';
@@ -3477,32 +3440,24 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         d'eau » quand le plan est assez grand, au MÊME point ; un nom sorti
         rentre chez lui. Le lâcher ne cherche rien : il choisit.
       */
-      let ample = gardee.amples.get(posee);
-      if (!gardee.amples.has(posee) && !pleinCadre && avecAire && roomName !== '' && (abrege(retenues) || posee === 'hors' || posee === 'force')) {
-        // En toutes lettres sur une ligne, ou sur deux : « Salle / de bains » revient bien avant « Salle de bains ».
-        const enDeux = variantes.find((v) => v.length > 2 && v[1].role === 'nom');
-        const surUneLigne = retenues[0].role === 'ligne' ? [[{ t: `${roomName} · ${areaText}`, role: 'ligne' as const }]] : [];
-        const ecritures = [textes.slice(0, 2), ...surUneLigne, ...(enDeux ? [enDeux] : [])];
+      let ample: NomPose['ample'];
+      if (!pleinCadre && avecAire && roomName !== '' && (abrege(retenues) || posee === 'hors' || posee === 'force')) {
+        const entier = textes.slice(0, 2);
+        const monte = monteeDuNom(entier.length, k);
         /** Accrochée par sa première ligne : le nom reste où il est, sa boîte descend sous lui. */
         const surLaLigne = posee === 'hors' || posee === 'force' ? undefined : auDessus(pos, monteeDuNom(retenues.length, k * echelle));
         for (let des = PAS_DES_COTES; des < 7 && !ample; des *= PAS_DES_COTES) {
           const f = encreDuNom(des, 1) / des;
-          for (const entier of ecritures) {
-            const monte = monteeDuNom(entier.length, k);
-            const chezElle = surLaLigne && auDessus(surLaLigne, -monte * f);
-            const ici = (cand: Pt) => !chezElle || Math.hypot(cand.x - chezElle.x, cand.z - chezElle.z) < 1e-6;
-            // Ses lettres et trois points d'air : à tant par signe, « Cellier » se croyait deux fois plus large que lui.
-            const trouve = chercher(entier, (cand, lw, lh) => ici(cand) && !cartoucheHeurte(cand, lw / 2, lh / 2, obstaclesIci, rotMots), f, undefined, chezElle, 3 * f);
-            if (!trouve) continue;
-            const grand = emprise(entier);
-            // Un cran plus loin que juste : les cotes de ses murs gardent leur place.
-            const accroche = surLaLigne ?? auDessus(trouve.cand, monte * f);
-            ample = { des: des * PAS_DES_COTES, nom: { pos: auDessus(accroche, -monte), accroche, montee: monte, textes: entier, wpx: grand.w, hpx: grand.h, echelle: 1, pose: 'libre' } };
-            break;
-          }
+          const chezElle = surLaLigne && auDessus(surLaLigne, -monte * f);
+          const ici = (cand: Pt) => !chezElle || Math.hypot(cand.x - chezElle.x, cand.z - chezElle.z) < 1e-6;
+          const trouve = chercher(entier, (cand, lw, lh) => ici(cand) && !cartoucheHeurte(cand, lw / 2, lh / 2, obstacles, rotMots), f, undefined, chezElle);
+          if (!trouve) continue;
+          const grand = emprise(entier);
+          // Un cran plus loin que juste : les cotes de ses murs gardent leur place.
+          const accroche = surLaLigne ?? auDessus(trouve.cand, monte * f);
+          ample = { des: des * PAS_DES_COTES, nom: { pos: auDessus(accroche, -monte), accroche, montee: monte, textes: entier, wpx: grand.w, hpx: grand.h, echelle: 1, pose: 'libre' } };
         }
       }
-      gardee.amples.set(posee, ample);
       const q = mMots.toPx(pos);
       const occupe = { x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h };
       placesHors.push(occupe);
