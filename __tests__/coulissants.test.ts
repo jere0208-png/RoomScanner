@@ -98,7 +98,7 @@ describe('au plan, l’interrupteur allumé', () => {
     const sans = porte(1.7, false, []).o;
     const eteint = porte(1.7, false, [nord(1.7)]).o;
     expect(eteint.glisse).toBeUndefined();
-    expect(RETOURS_LUS).toEqual({ tracer: false, coulissants: false });
+    expect(RETOURS_LUS).toEqual({ tracer: false, coulissants: false, dressing: false });
     // Sans lui, rien derrière et 1,70 m de large : le plan en fait une baie vitrée.
     expect([sans.type, eteint.type, eteint.placard]).toEqual(['window', 'window', undefined]);
     const d = { id: 'p', type: 'door', a: { x: 3, z: 4 }, b: { x: 2, z: 4 }, height: 2, yCenter: 1 } as WallSeg;
