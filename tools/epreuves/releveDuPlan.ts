@@ -3,7 +3,7 @@ import type { ReactTestInstance } from 'react-test-renderer';
 import { battantsDuPlan, type ViseurPlan } from '../../src/components/FloorplanEditor';
 import { pointInPolygon } from '../../src/geometry/appearance';
 import { cotesExterieurs } from '../../src/geometry/cibleMur';
-import { boiteDePoints, plaqueDeCote, type Boite, type Px } from '../../src/geometry/cotes';
+import { boiteDePoints, PETITE_COTE, plaqueDeCote, type Boite, type Px } from '../../src/geometry/cotes';
 import { coteDuRefend, facesDesMurs, longueurCotee, roomParts, segLength, toFootprint, wallRunsAuNu, type Pt } from '../../src/geometry/floorplan';
 import { useScanStore } from '../../src/store/scanStore';
 import { largeurDuMot } from '../../src/ui/feuilleDuPlan';
@@ -141,7 +141,9 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
       // Un refend dont les deux faces diffèrent ne se lit que d'un côté ; et loin de son milieu, un chiffre ne dit plus de quel morceau il parle.
       const seul = coteDuRefend(walls, w, parts, t0, t1);
       for (const s of seul ? [seul] : ext === -1 ? [-1, 1] : [1, -1]) {
-        for (let t = 5; t <= 15 && !place; t++) {
+        // Une petite cote ne glisse pas : loin de son bout de mur, on ne saurait plus ce qu'elle mesure.
+        const petite = (t1 - t0) * long < PETITE_COTE;
+        for (let t = petite ? 10 : 5; t <= (petite ? 10 : 15) && !place; t++) {
           for (const e of [8, 12, 16]) {
             const f = t0 + (t1 - t0) * (t / 20);
             if (Math.min(f - t0, t1 - f) * long * echelle < pl.w / 2) continue;
