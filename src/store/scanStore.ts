@@ -2279,6 +2279,20 @@ async function garderTelQuel(id: string, contenu: string): Promise<boolean> {
   }
 }
 
+/**
+ * ILLISIBLE N'EST PAS VIDE — lecture « robustesse » : un relevé interrompu
+ * qu'on ne savait pas relire s'effaçait. Laissé en place, le prochain relevé
+ * l'écraserait : son texte passe à côté. Refusé par le disque, il reste.
+ */
+async function mettreLIllisibleDeCote(cle: string, texte: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(`${cle}.illisible`, texte);
+    await AsyncStorage.removeItem(cle);
+  } catch {
+    // Pas de place : il attend là où il est.
+  }
+}
+
 /** L'empreinte d'un texte : sa longueur et un hachage FNV-1a sur 32 bits. */
 export function empreinteDe(texte: string): string {
   let h = 0x811c9dc5;
@@ -15061,9 +15075,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           On ne le reprend PAS d'office : l'utilisateur a pu quitter
           volontairement un essai raté, et se voir imposer son retour serait
           pire que de l'avoir perdu. L'écran d'accueil pose la question.
+
+          UNE LECTURE RATÉE N'EFFACE RIEN — lecture « robustesse » : le
+          stockage qui ne répondait pas une fois au lancement coûtait le
+          relevé, pourtant intact. Il se relira au lancement suivant.
         */
+        let filetLu = true;
+        const lireLeFilet = (cle: string) =>
+          AsyncStorage.getItem(cle).catch(() => {
+            filetLu = false;
+            return null;
+          });
+        const brutDuFilet = await lireLeFilet(DRAFT_KEY);
         try {
-          const brut = await AsyncStorage.getItem(DRAFT_KEY);
+          const brut = brutDuFilet;
           if (brut) {
             const b = JSON.parse(brut) as BrouillonScan;
             // Un brouillon vide n'a rien à proposer.
@@ -15083,19 +15108,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             }
           }
         } catch {
-          // Un brouillon illisible ne protège rien — et sans l'effacement,
-          // il referait trébucher CHAQUE démarrage.
-          AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+          // Laissé là, il referait trébucher CHAQUE démarrage.
+          if (brutDuFilet) await mettreLIllisibleDeCote(DRAFT_KEY, brutDuFilet);
         }
+        const brutDuChoix = await lireLeFilet(CHOIX_KEY);
         try {
-          const brut = await AsyncStorage.getItem(CHOIX_KEY);
+          const brut = brutDuChoix;
           const b = brut ? (JSON.parse(brut) as BrouillonScan) : null;
           // Écrit par une version plus récente, il attend sur le disque qu'elle revienne.
           if (b && Array.isArray(b.walls) && b.walls.length > 0 && Array.isArray(b.choix?.points) && contenuCompris(b)) {
             set({ choixGarde: b });
           }
         } catch {
-          AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+          if (brutDuChoix) await mettreLIllisibleDeCote(CHOIX_KEY, brutDuChoix);
         }
         /*
           LE GRAND BALAYAGE DES MODÈLES, une fois par ouverture.
@@ -15113,8 +15138,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         */
         const apres = get();
         // Un plan gardé (voir `gardes`) ne dit pas son modèle : tant qu'il y
-        // en a un, rien ne s'efface.
-        if (gardes.size === 0) {
+        // en a un, rien ne s'efface. Ni un relevé interrompu qu'on n'a pas pu lire.
+        if (gardes.size === 0 && filetLu) {
           cleanModelFiles(
             [
               ...apres.saves.map((s) => s.modelPath),
