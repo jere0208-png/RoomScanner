@@ -36,7 +36,7 @@ final class Pincer: XCTestCase {
   func testTableau() {
     app.launchEnvironment["PARCOURS"] = "tableau"; app.launchArguments += ["-tableau", "1"]; ouvrir(elec: false); photo("\(v)-ta-ouvert")
     let c = CGPoint(x: 150, y: 300)
-    pincer("tb-x2", c, 60, 2); pincer("tc-x4", c, 60, 2.2); glisser(CGPoint(x: 300, y: 300), CGPoint(x: 100, y: 300)); photo("\(v)-td-glisse"); pincer("te-revenu", c, 260, 0.2)
+    pincer("tb-x2", c, 60, 3); pincer("tc-x4", c, 50, 5.6); glisser(CGPoint(x: 300, y: 300), CGPoint(x: 100, y: 300)); photo("\(v)-td-glisse"); pincer("te-revenu", c, 300, 0.12)
   }
   func glisser(_ a: CGPoint, _ b: CGPoint) {
     let o = app.coordinate(withNormalizedOffset: .zero); o.withOffset(CGVector(dx: a.x, dy: a.y)).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: b.x, dy: b.y))); sleep(3)
@@ -48,6 +48,6 @@ final class Pincer: XCTestCase {
     _ = voir("Page de garde").waitForExistence(timeout: 45); sleep(15); photo("\(v)-da-ecran")
     if !toucher("Feuille 2", 10) { photo("\(v)-da-perdu") }; sleep(2); photo("\(v)-db-feuille")
     let c = CGPoint(x: 150, y: 400)
-    pincer("dc-x2", c, 60, 2); pincer("dd-x3", c, 60, 1.8); glisser(CGPoint(x: 300, y: 400), CGPoint(x: 100, y: 400)); photo("\(v)-de-glisse")
+    pincer("dc-x2", c, 60, 3); pincer("dd-x3", c, 50, 5.6); glisser(CGPoint(x: 300, y: 400), CGPoint(x: 100, y: 400)); photo("\(v)-de-glisse")
   }
 }
