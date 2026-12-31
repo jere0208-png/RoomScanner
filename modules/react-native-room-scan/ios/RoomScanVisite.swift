@@ -72,7 +72,7 @@ import simd
  */
 @objc(RoomScanVisite)
 final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
-  private let vue = VueTenue(frame: .zero)
+  private let vue = SCNView(frame: .zero)
   private let scene = SCNScene()
   private let oeil = SCNNode()
   /// Le bâti : remplacé d'un bloc quand la scène change, jamais retouché.
@@ -789,32 +789,24 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
     if window == nil, let porte = porte { emmenager(porte) }
-    if window != nil {
-      rentrer()
-      reveiller()
-    }
+    if window != nil { reveiller() }
   }
 
   /*
-    ON S'EN VA PENDANT LA PRÉPARATION. Retirer de l'écran une vue que la carte
-    graphique prépare fige tout jusqu'à ce qu'elle ait fini : 4,7 s mesurées sur
-    l'iPhone simulé (31/12/2026). La vue 3D finit donc à l'abri, invisible, dans la
-    même fenêtre, puis s'efface : le plan se ferme tout de suite.
+    LA PREMIÈRE IMAGE SE PRÉPARE À L'ABRI. Bouger ou retirer de l'écran une vue
+    que la carte graphique prépare fige tout jusqu'à ce qu'elle ait fini : 6 à 8 s
+    mesurées en quittant le plan, sur l'iPhone simulé (31/12/2026). Tant que ça
+    dure, la vue 3D vit donc derrière l'écran, invisible, à sa taille : on peut s'en
+    aller, elle ne bouge pas. Prête, elle prend sa place, ou s'efface.
   */
-  private final class Abri: UIView {}
-  private var abri: Abri?
-  /// Celles qui finissent à l'abri : plus personne d'autre ne les tient.
+  private var abri: UIView?
+  /// Celles qui se préparent : l'écran parti, plus personne d'autre ne les tient.
   private static var alAbri: [RoomScanVisite] = []
 
-  override func willMove(toWindow neuve: UIWindow?) {
-    super.willMove(toWindow: neuve)
-    guard neuve == nil, let ici = window, phase == .prepare, vue.superview === self else { return }
-    // La visite l'attend : elle finit là-bas.
-    if let porte = porte, porte.window != nil {
-      emmenager(porte)
-      return
-    }
-    let a = Abri(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+  private func mettreALAbri() {
+    // Sans taille, elle ne dessinerait jamais.
+    guard abri == nil, vue.bounds.width > 0, vue.bounds.height > 0, let ici = vue.window else { return }
+    let a = UIView(frame: vue.bounds)
     a.alpha = 0.01
     a.clipsToBounds = true
     a.isUserInteractionEnabled = false
@@ -823,14 +815,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     a.addSubview(vue)
     abri = a
     Self.alAbri.append(self)
-    journal.noter("a l'abri \(cle)")
   }
 
-  /// Revenue à l'écran, ou préparation finie : l'abri se défait.
-  private func rentrer() {
+  private func sortirDeLAbri() {
     guard let a = abri else { return }
     abri = nil
-    if vue.superview === a {
+    if let porte = porte, porte.window != nil {
+      emmenager(porte)
+    } else {
+      if window == nil { vue.isPlaying = false }
       addSubview(vue)
       vue.frame = bounds
     }
@@ -968,11 +961,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   private func liberer() {
     phase = .libre
-    vue.occupee = false
     let suite = enAttente
     enAttente = []
     for e in suite { e.faire() }
-    rentrer()
+    sortirDeLAbri()
     guard enReserve else { return }
     // Fini de regarder la maison de loin : l'œil prend sa place.
     placerOeilIci()
@@ -996,14 +988,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     porte = a
     // On l'attend désormais : ce qui se cuisait doucement passe devant.
     if phase == .vide { Self.chantier.async(qos: .userInitiated, flags: .enforceQoS) {} }
-    // La carte graphique y travaille : on la laisse finir, sans l'attendre pour toujours.
-    guard phase == .prepare, window != nil else {
-      emmenager(a)
-      return
-    }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak a] in
-      if let a = a { self?.emmenager(a) }
-    }
+    emmenager(a)
   }
 
   func reprendre(_ de: RoomScanVisitePorte) {
@@ -1015,7 +1000,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   }
 
   private func emmenager(_ a: RoomScanVisitePorte) {
-    guard porte === a, vue.superview !== a else { return }
+    // À l'abri, elle viendra d'elle-même, prête (voir `sortirDeLAbri`).
+    guard porte === a, abri == nil, vue.superview !== a else { return }
     a.insertSubview(vue, at: 0)
     vue.frame = a.bounds
     // Une préparation remise à plus tard, l'iPhone étant trop chaud : cette fois on l'attend.
@@ -1715,6 +1701,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if let b = o.boite { boite = b }
     if phase == .vide {
       if enReserve { placerOeilIci() }
+      let vide = gBati.childNodes.isEmpty
+      if !vide { mettreALAbri() }
       /*
         TOUT EST ÉCRIT AVANT QUE LE DESSIN NE COMMENCE. SceneKit garde pour la fin
         du tour ce que le fil de l'interface change ; la première image était déjà
@@ -1724,8 +1712,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       vue.scene = scene
       vue.pointOfView = oeil
       SCNTransaction.flush()
-      phase = gBati.childNodes.isEmpty ? .libre : .prepare
-      vue.occupee = phase == .prepare
+      phase = vide ? .libre : .prepare
     }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
       // Celle qui est en route a commencé sans la maison.
@@ -3134,34 +3121,6 @@ final class RoomScanVisiteRegie: NSObject {
 final class RoomScanVisiteManager: RCTViewManager {
   override static func requiresMainQueueSetup() -> Bool { true }
   override func view() -> UIView! { RoomScanVisite() }
-}
-
-/**
- * LA VUE DE SCENEKIT, SANS ATTENDRE LA CARTE GRAPHIQUE. Changer sa taille ou ses
- * bords pendant la première image attend que celle-ci soit finie, l'écran figé :
- * 1 à 8 s mesurées sur l'iPhone simulé. On le lui dit donc ensuite.
- */
-private final class VueTenue: SCNView {
-  private var bordsChanges = false
-  private var tailleChangee = false
-  /// La première image se prépare.
-  var occupee = false {
-    didSet {
-      guard oldValue, !occupee else { return }
-      if bordsChanges { super.safeAreaInsetsDidChange() }
-      if tailleChangee { setNeedsLayout() }
-      bordsChanges = false
-      tailleChangee = false
-    }
-  }
-
-  override func safeAreaInsetsDidChange() {
-    if occupee { bordsChanges = true } else { super.safeAreaInsetsDidChange() }
-  }
-
-  override func layoutSubviews() {
-    if occupee { tailleChangee = true } else { super.layoutSubviews() }
-  }
 }
 
 /**

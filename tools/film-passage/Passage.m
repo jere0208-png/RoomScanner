@@ -26,6 +26,7 @@
 @implementation Passage {
   XCUIApplication *_app;
   CGPoint _p2, _p3;
+  double _regard;
   CGSize _ecran;
 }
 
@@ -181,10 +182,15 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
 /** Celui qui la lit : trois secondes. */
 - (void)testScan3dlu { [self premier:@"3D" lecture:3]; }
 - (void)testScanvisitelu { [self premier:@"Visiter" lecture:3]; }
+/** Celui qui regarde d'abord son plan, sans y toucher : la visite a eu le temps de se préparer. */
+- (void)testScanvisitepose {
+  _regard = 20;
+  [self testScanvisitelu];
+}
 
 - (void)premier:(NSString *)bouton lecture:(double)lecture {
   NSUInteger i = [self finirUnScan:lecture];
-  attendre(0.5);
+  attendre(MAX(0.5, _regard));
   [self toucherLe:bouton apres:i];
   attendre(16);
 }

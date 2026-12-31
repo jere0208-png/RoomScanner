@@ -8,7 +8,7 @@
 # de `:sombre` ou de `:calme` (« Réduire les animations »).
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
 # `scanglisse`, `scanrouvre`, `scanquitte`,
-# `scan3dlu`, `scanvisitelu`, `scanrouvrevisite`, suivie de `:studio`, `:exemple` ou `:grand` (voir
+# `scan3dlu`, `scanvisitelu`, `scanvisitepose`, `scanrouvrevisite`, suivie de `:studio`, `:exemple` ou `:grand` (voir
 # `atelier.js` ; `LAMPES=1` : le plafond déjà équipé ; l'app doit avoir été construite après `atelier.py`).
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
