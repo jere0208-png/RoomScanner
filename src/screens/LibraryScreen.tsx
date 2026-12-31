@@ -21,9 +21,11 @@ import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { ombreBouton, ombreAction, PLAFOND_BARRE, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { bounds, niveauDe, roomParts, totalArea, WALL_T } from '../geometry/floorplan';
 import { surfacesHabitables } from '../geometry/habitable';
+import { rangeesDuTableau } from '../geometry/listedulogement';
 import {
   checkElectrical,
   fixturePlacement,
+  logementEntier,
   plansDeTravailParMur,
   roomInputsOf,
   roomsInAlert,
@@ -182,6 +184,10 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
         // Comme sur le plan : sans eux, un salon à cuisine ouverte sortait en
         // défaut (« 32 A hors cuisine »).
         plansDeTravailParMur(scan.walls, scan.rooms, scan.objects ?? []),
+        undefined,
+        undefined,
+        // Comme sur le plan : un tableau se juge à ses rangées.
+        { ...logementEntier(scan.rooms, fx, scan.ceiling ?? []), rangees: rangeesDuTableau({ ...scan, fixtures: fx, ceiling: scan.ceiling ?? [] }) },
       ),
     );
   } catch {

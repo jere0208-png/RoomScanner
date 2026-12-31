@@ -6,7 +6,7 @@
  * fonctions ne font que ranger chaque appareil dans la pièce de SON niveau
  * avant de les enchaîner.
  */
-import { organesDuTableau } from './coffret';
+import { organesDuTableau, RANGEES_MAX } from './coffret';
 import { pullSchedule } from './conduits';
 import { planRoutes } from './elecplan';
 import { implanter, type TableauExistant } from './existant';
@@ -19,6 +19,7 @@ import {
   marquerCuisines,
   materialList,
   plansDeTravailParMur,
+  regleDuTableau,
   roomInputsOf,
   volumesDesAppareils,
   wallToRooms,
@@ -129,6 +130,31 @@ export function listeDuLogement(
 }
 
 /**
+ * COMBIEN DE RANGÉES A LE TABLEAU, pour juger la hauteur de ses manettes : le
+ * même tableau que l'écran montre (`useTableauDeReference`). Rien quand la
+ * hauteur convient à toutes les tailles : la liste des plans le demande pour
+ * chaque vignette, et n'a pas à refaire les circuits de la maison pour ça.
+ */
+export function rangeesDuTableau(plan: {
+  walls: WallSeg[];
+  rooms: Piece[];
+  fixtures: Fixture[];
+  ceiling: CeilingFixture[];
+  objects: ObjectData[];
+  existant?: TableauExistant | null;
+}): number | undefined {
+  const { min, max } = regleDuTableau(RANGEES_MAX);
+  if (plan.fixtures.every((f) => f.kind !== 'tableau' || (f.height >= min && f.height <= max))) return undefined;
+  const tableau = tableauDeReference(
+    plan.existant,
+    circuitsDuLogement(plan.walls, plan.rooms, plan.fixtures, plan.ceiling, plan.objects),
+    surfaceDuLogement(plan.walls, plan.rooms) || undefined,
+    organesDuTableau(plan.fixtures, plan.ceiling),
+  );
+  return tableau ? implanter(tableau).rangees : undefined;
+}
+
+/**
  * LES CONSTATS DE TOUS LES NIVEAUX, chacun contrôlé chez lui : superposés,
  * les contours de l'étage rangeraient ses appareils dans les pièces du bas.
  * Un constat qui vaut pour le logement ne se dit qu'une fois, et les alertes
@@ -145,16 +171,7 @@ export function constatsDuLogement(tout: {
   existant?: TableauExistant | null;
 }): ElecIssue[] {
   const { walls, openings, rooms, fixtures, objects, ceiling } = tout;
-  // Le tableau que l'écran montre (`useTableauDeReference`), pour la hauteur de ses manettes.
-  const tableau = fixtures.some((f) => f.kind === 'tableau')
-    ? tableauDeReference(
-        tout.existant,
-        circuitsDuLogement(walls, rooms, fixtures, ceiling, objects),
-        surfaceDuLogement(walls, rooms) || undefined,
-        organesDuTableau(fixtures, ceiling),
-      )
-    : null;
-  const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: tableau ? implanter(tableau).rangees : undefined };
+  const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: rangeesDuTableau(tout) };
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)
     .sort((a, b) => a - b)

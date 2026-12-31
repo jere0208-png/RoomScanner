@@ -3,6 +3,12 @@
  * 2024). Un constat par sujet, toujours dans les deux sens : la faute se dit,
  * et le cas juste se tait. La sécurité d'abord : l'eau, puis le chauffage.
  */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
 import type { CeilingFixture, CeilingKind } from '../src/geometry/ceiling';
 import { rjOf, type Fixture, type FixtureKind } from '../src/geometry/electrical';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
@@ -12,6 +18,7 @@ import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { organesDuTableau } from '../src/geometry/coffret';
 import { planRoutes } from '../src/geometry/elecplan';
 import { pointMarks } from '../src/geometry/schema';
+import { alertesDe } from '../src/screens/LibraryScreen';
 import { implanter } from '../src/geometry/existant';
 import { circuitsDuLogement, tableauDepuisLePlan } from '../src/geometry/tableauFini';
 import { coffretDuPlan, fixturePlacement, planCircuits, planDifferentials, regleDuTableau, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
@@ -549,5 +556,24 @@ describe('un plan enregistré garde ses repères C1, C2…', () => {
     const sans = [plaque, prise, autre, volet, rj];
     const nomme = sans.map((f) => (f === autre ? { ...f, usage: 'CH' } : f));
     expect(reperes(1, 24, nomme)(...sans)).toBe(reperes(1, 24, sans)(...sans));
+  });
+});
+
+describe('la vignette de la bibliothèque dit la même chose que le plan', () => {
+  // L'entrée a ses socles : seul le tableau peut la mettre en défaut.
+  const enAlerte = (h: number, rangees: number) => {
+    const rooms = deuxPieces('Entrée', 'Bureau');
+    const scan = {
+      id: `s${h}-${rangees}`, name: '', createdAt: 0, updatedAt: 0, modelPath: null, walls: MURS, openings: [], objects: [], rooms,
+      fixtures: [app('prise3', 'n1', 3, 0.25), app('tableau', 'n1', 1, h)], ceiling: [], existant: { departs: [], rangees, parRangee: 13 },
+    } as never;
+    const plan = constatsDuLogement(scan).some((i) => i.code === 'hauteur' && i.severity === 'alerte');
+    return [plan, alertesDe(scan, roomParts(MURS, rooms as never)).has('r1')];
+  };
+
+  it('quatre rangées à 1,70 m : en défaut aux deux endroits ; deux rangées, à aucun', () => {
+    expect(enAlerte(1.7, 4)).toEqual([true, true]);
+    expect(enAlerte(1.7, 2)).toEqual([false, false]);
+    expect(enAlerte(1.35, 4)).toEqual([false, false]);
   });
 });
