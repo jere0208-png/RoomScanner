@@ -1239,8 +1239,10 @@ export function ResultScreen() {
     else fondre(Math.min(duree, PASSAGE.retourDuPlan), Math.max(0, duree - PASSAGE.retourDuPlan), 90, unDeFini);
   };
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
-  const releverLePlan = () => {
-    imagePrete.current = true;
+  const releverLePlan = (dessinee = true) => {
+    // Film du 31/12/2026 : le secours disait « prête », et le plan s'effaçait sur une page blanche. Il attend l'image.
+    if (!dessinee && (passageRef.current === 'attente' || !attendReleve.current)) return;
+    imagePrete.current = dessinee;
     if (passageRef.current === 'attente') {
       if (maitre.current && cadragePlan.current && cadre3d.current) {
         lancerLePassage('monte', vueSurLePlan(cadragePlan.current, cadre3d.current), false);

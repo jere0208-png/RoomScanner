@@ -209,6 +209,28 @@ it('aucune vue au-dessus du plan ne l’agrandit en profondeur : ses mots rester
   act(() => t.unmount());
 });
 
+it.each(['avant', 'après'] as const)('la carte graphique n’a rien dessiné, appui %s le secours : le plan ne s’efface pas sur du vide', (quand) => {
+  mockJournal.length = 0;
+  let t!: T;
+  act(() => {
+    useScanStore.getState().reset();
+    useScanStore.setState({ screen: 'result', scanName: 'T2', walls: MURS, openings: [], objects: [], rooms: [] });
+  });
+  act(() => { t = TestRenderer.create(<ResultScreen />); });
+  mettreEnPage(t);
+  passer(1500);
+  mettreEnPage(t);
+  if (quand === 'après') passer(9000);
+  touche(t, '3D');
+  if (quand === 'avant') passer(9000);
+  passer(500);
+  expect(appels('passer')).toHaveLength(0);
+  expect(plans(t)).toHaveLength(1);
+  act(() => natif(t).props.onPremiereImage());
+  expect(appels('passer')).toHaveLength(1);
+  act(() => t.unmount());
+});
+
 it('la hauteur et son pivot se posent ensemble : le logement ne retombe pas à plat entre les deux', () => {
   const { readFileSync } = require('fs');
   const { join } = require('path');

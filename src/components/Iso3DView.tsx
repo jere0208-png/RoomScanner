@@ -442,7 +442,8 @@ interface Props {
    */
   cutaway?: boolean;
   /** La maquette est à l'écran, première image comprise. */
-  onPrete?: () => void;
+  /** `dessinee` faux : le secours de huit secondes a parlé, la maison n'est pas encore à l'écran. */
+  onPrete?: (dessinee?: boolean) => void;
   /**
    * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
    * le logement est à plat au niveau du haut des murs, caché sous le plan ; « monte »
@@ -1700,24 +1701,24 @@ export function Iso3DView({
     seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
     clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
   */
-  const [premiereImage, setPremiereImage] = useState(false);
+  const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
   useEffect(() => {
     if (!vueNativeAffichee) {
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), 8000);
+    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
     return () => clearTimeout(h);
   }, [vueNativeAffichee]);
-  const surPremiereImage = useCallback(() => setPremiereImage(true), []);
+  const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
   const attenteNative = vueNativeAffichee && !premiereImage;
   const prete = useRef(onPrete);
   prete.current = onPrete;
   // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
-  const estPrete = natif && !!RoomScanVisite ? vueNativeAffichee && premiereImage : true;
+  const estPrete = natif && !!RoomScanVisite ? vueNativeAffichee && !!premiereImage : true;
   useEffect(() => {
-    if (estPrete) prete.current?.();
-  }, [estPrete]);
+    if (estPrete) prete.current?.(premiereImage !== 'secours');
+  }, [estPrete, premiereImage]);
   useLayoutEffect(() => {
     if (!vueNativeMontee || passage === 'monte' || passage === 'descend') return;
     const pose =
