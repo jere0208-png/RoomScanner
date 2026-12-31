@@ -108,7 +108,9 @@ export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly
         .filter(({ f }) => Math.min(Math.abs(f.t0 - e.t1), Math.abs(f.t1 - e.t0)) < 0.12)
         .sort((a, b) => {
           const eau = (y: typeof a) => (/sink/i.test(y.x.category ?? '') === (quoi.usage !== 'FO') ? 0 : 1);
-          return eau(a) - eau(b);
+          // Un meuble d'angle s'atteint mal : l'autre voisin d'abord.
+          const angle = (y: typeof a) => (empriseAuMur(y.x, m).prof > 0.75 ? 0.5 : 0);
+          return eau(a) + angle(a) - eau(b) - angle(b);
         })
         .flatMap(({ f }) => {
           const [bord, sens, fin] = Math.abs(f.t0 - e.t1) < Math.abs(f.t1 - e.t0) ? [e.t1, 1, f.t1] : [e.t0, -1, f.t0];
@@ -152,6 +154,37 @@ export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly
     }
   })();
   return { ...quoi, places };
+}
+
+/**
+ * L'appareil d'eau QUI N'EST PAS ENCORE LÀ : sa prise attend sous l'évier, contre
+ * un de ses côtés. Dans le meuble voisin, elle finirait au dos de la machine qui
+ * prendra sa place. Le côté qui a un meuble d'abord : c'est là qu'elle viendra.
+ */
+export function sousLEvier(usage: string, murs: readonly WallSeg[], objets: readonly Appareil[], sol: number): Branchement | null {
+  const evier = objets.find((o) => /sink/i.test(o.category ?? '') && o.width >= 0.5 && dessusDe(o, sol) < SOUS_PLAN && dessusDe(o, sol) - o.height < 0.2);
+  if (!evier) return null;
+  const c = centreDe(evier);
+  const face = { x: evier.transform[8] ?? 0, z: evier.transform[10] ?? 1 };
+  const m = murs
+    .filter((w) => w.type === 'wall')
+    .map((w) => lireLeMur(w, c))
+    .filter((x) => empriseAuMur(evier, x).jour <= 0.4 && x.n.x * face.x + x.n.z * face.z > 0.7)
+    .sort((a, b) => empriseAuMur(evier, a).jour - empriseAuMur(evier, b).jour)[0];
+  if (!m) return null;
+  const e = empriseAuMur(evier, m);
+  const meuble = (t: number) =>
+    objets.some((x) => {
+      const f = empriseAuMur(x, m);
+      return x !== evier && f.jour < 0.3 && /storage|cabinet/i.test(x.category ?? '') && dessusDe(x, sol) < SOUS_PLAN && t > f.t0 && t < f.t1;
+    });
+  const bords = [
+    { t: e.t0 + 0.12, voisin: meuble(e.t0 - 0.15) },
+    { t: e.t1 - 0.12, voisin: meuble(e.t1 + 0.15) },
+  ]
+    .filter(({ t }) => t > 0.08 && t < m.len - 0.08)
+    .sort((a, b) => Number(b.voisin) - Number(a.voisin));
+  return { kind: 'prise20', usage, places: bords.map(({ t }) => ({ wall: m.wall, along: t, side: m.side, height: BAS, ou: 'voisin' as const })) };
 }
 
 /** Cette prise est-elle celle de cet appareil ? Même sigle, et à portée de son cordon. */

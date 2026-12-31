@@ -183,3 +183,22 @@ describe('l’appareil qu’on déplace emmène la prise posée par l’automati
     expect(sienne().along).toBe(f.along + 0.35);
   });
 });
+
+describe('l’appareil qui n’est pas encore là : sa prise restera accessible', () => {
+  const plaque = auNord('stove', 3.8, 0.9);
+  const l = poser('Cuisine', 'kitchen', [auNord('storage', 1.3, 0.9), EVIER, CAISSON, plaque]);
+
+  it('lave-vaisselle et lave-linge : sous l’évier, pas au dos du meuble qu’ils remplaceront', () => {
+    for (const u of ['LV', 'LL']) {
+      const f = uneSeule(l, u);
+      expect(f.wallId).toBe('p-m0');
+      expect(Math.abs(f.along - 2)).toBeLessThan(0.4);
+    }
+  });
+
+  it('four sous les feux : dans le meuble d’à côté, pas derrière lui', () => {
+    const f = uneSeule(l, 'FO');
+    expect(f.along).toBeGreaterThan(2.9);
+    expect(f.along).toBeLessThan(3.5);
+  });
+});

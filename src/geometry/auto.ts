@@ -62,7 +62,7 @@ import {
   type Worktop,
 } from './nfc15100';
 import type { RoomKind } from './furniture';
-import { alimentationDe, brancher, dessert, type Appareil, type Branchement, type PlaceDePrise } from './branchements';
+import { alimentationDe, brancher, dessert, sousLEvier, type Appareil, type Branchement, type PlaceDePrise } from './branchements';
 
 /** Hauteurs d'axe, en mètres — celles qu'on relève sur un chantier. */
 const H_PRISE = 0.25;
@@ -1222,6 +1222,9 @@ function derriereUnAppareil(
  * d'autre de l'évier — l'arrivée d'eau y est. Sans meuble relevé, à l'aplomb de
  * la crédence : c'est là que sera le plan de travail. La prise porte le sigle de
  * l'appareil attendu : « 20A » seul ne disait pas à quoi elle sert.
+ *
+ * Les meubles relevés, elle va là où l'on y accédera une fois l'appareil venu :
+ * sous l'évier, ou dans le meuble voisin des feux (`branchements`).
  */
 function prisePourPlusTard(kind: 'prise20' | 'prise32', roomId: string | undefined, ctx: ContexteCorrection): Fixture | null {
   const sol = solDesMurs(ctx.walls);
@@ -1234,6 +1237,13 @@ function prisePourPlusTard(kind: 'prise20' | 'prise32', roomId: string | undefin
     if (!estCuisine(room.name, room.kind, !!room.equipeeCuisine || equipeeEnCuisine(room.outline, objets))) continue;
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     const lus = murs.map((wall) => ({ m: lireLeMur(wall, room.interieur), plans: plansDuMur(wall, room.interieur, objets, true, sol) }));
+    const plaque = objets.find((o) => /stove|cooktop/i.test(o.category ?? ''));
+    const attendue =
+      usage === 'FO' ? plaque && brancher({ ...plaque, category: 'oven', modele: undefined }, murs, objets.filter((o) => o !== plaque), sol)
+      : usage === 'PL' ? null
+      : sousLEvier(usage, murs, objets, sol);
+    const libre = attendue && placeLibre(attendue, { openings: ctx.openings, fixtures: ctx.fixtures, zones: wetZones(objets, sol) }).pose;
+    if (libre) return { ...libre, id: ctx.id(kind) };
     const place = fixturePlacement(ctx.fixtures, ctx.walls, ctx.rooms);
     const siennes = ctx.fixtures.filter((f) => place.get(f.id) === room.id);
     const natures = lus.flatMap(({ m, plans }) =>
