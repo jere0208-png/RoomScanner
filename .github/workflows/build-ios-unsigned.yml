@@ -1,18 +1,52 @@
-# BRANCHE TÉMOIN — ne se fusionne pas. La réunion avec tour8/ensemble, essayée.
+# BRANCHE TÉMOIN — ne se fusionne pas. Les épreuves neuves, posées sur le code
+# d'avant : elles doivent y échouer.
 name: iOS unsigned build
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  reunion:
+  avant:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: 761a154
+            epreuves: "plansjamaismontes.test.tsx photostockageplein.test.ts filetquirate.test.tsx interrompuillisible.test.ts horlogequisaute.test.ts spotlightappfermee.test.tsx calculquirate.test.tsx etageabandonne.test.tsx sauvegardeicloud.test.tsx deuxversions.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts ajoutetrangement.test.ts"
+          - base: cb96761
+            epreuves: "ajoutetrangement.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts"
+          - base: 496851dd4f45884a423b9064ceaa4dc045f8e6c8
+            epreuves: "ajoutetrangement.test.ts scansecours.test.ts"
+          - base: fd19e3ec7ca3ee671b2505cc18e67a6e5e642c7b
+            epreuves: "plansjamaismontes.test.tsx photostockageplein.test.ts filetquirate.test.tsx interrompuillisible.test.ts horlogequisaute.test.ts spotlightappfermee.test.tsx calculquirate.test.tsx etageabandonne.test.tsx sauvegardeicloud.test.tsx deuxversions.test.ts copieetbrouillon.test.ts suivrelecompte.test.ts ajoutetrangement.test.ts scansecours.test.ts planencoursrange.test.tsx"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx eslint --quiet src App.tsx __tests__
-      - run: npx jest
+      - run: cp -r __tests__ /tmp/neuves && git checkout -q -f ${{ matrix.base }} && npm ci
+      - run: |
+          for f in ${{ matrix.epreuves }}; do cp /tmp/neuves/$f __tests__/$f; done
+          for f in ${{ matrix.epreuves }}; do
+            timeout 240 npx jest --runTestsByPath __tests__/$f --verbose --forceExit > /tmp/r.txt 2>&1
+            echo "=== $f : code $?"
+            grep -E "^\s+(✓|✕)|^Tests:|Test suite failed|● .*›|Cannot find|is not a function|SyntaxError" /tmp/r.txt | sort -u | head -60
+          done
+        shell: bash {0}
+  swift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p essai && cd essai
+          S=../tools/essais-swift
+          swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
+          swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
+          IOS=../modules/react-native-room-scan/ios
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $IOS/RoomScanSecours.swift \
+            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
+            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
+          ./essais
