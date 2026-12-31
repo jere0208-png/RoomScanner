@@ -21,8 +21,10 @@
  * conventions du dessin de bâtiment, et les deux erreurs qui ne se voient
  * qu'une fois le mobilier commandé.
  */
+import { symboleDuModele } from '../geometry/symboles2d';
 import { dansLeBati, pocheDesMurs } from '../geometry/poche';
-import { contourDuQuad, seDistingue, type NatureMur } from '../geometry/natureMurs';
+import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
+import { contourDuQuad, seDistingue, tracesDesGardeCorps, type NatureMur } from '../geometry/natureMurs';
 import {
   arcDuBattant,
   demiFacesDe,
@@ -39,7 +41,7 @@ import {
   normaleVersLaPiece,
   coteDuPanneau,
 } from '../geometry/floorplan';
-import { bat, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
 import { longueurDuRuban } from '../geometry/ruban';
@@ -81,6 +83,7 @@ export const DXF_CALQUES: CalqueDxf[] = [
   */
   { nom: 'ECHOPLAN-PORTES', couleur: 5 },
   { nom: 'ECHOPLAN-FENETRES', couleur: 4 },
+  { nom: 'ECHOPLAN-VOLETS', couleur: 9 },
   /*
     UN CALQUE PAR NATURE DE MUR (voir `natureMurs`) : le contour de chaque
     cloison, doublage, mur à démolir ou à créer, par-dessus la maçonnerie —
@@ -94,6 +97,7 @@ export const DXF_CALQUES: CalqueDxf[] = [
   */
   { nom: 'ECHOPLAN-A-DEMOLIR', couleur: 2, tirete: true },
   { nom: 'ECHOPLAN-A-CREER', couleur: 1 },
+  { nom: 'ECHOPLAN-GARDE-CORPS', couleur: 8 },
   { nom: 'ECHOPLAN-MEUBLES', couleur: 8 },
   { nom: 'ECHOPLAN-ELEC', couleur: 1 },
   // Le plafond : points lumineux et rubans LED (revue « Claire »).
@@ -126,7 +130,7 @@ export interface PlanPourDxf {
     passe un  entier reste accepte.
   */
   fixtures: Pick<Fixture, 'id' | 'kind' | 'wallId' | 'along'>[];
-  objects?: { id: string; transform: number[]; width: number; depth: number }[];
+  objects?: { id: string; modele?: string; transform: number[]; width: number; depth: number }[];
   /**
    * LE PLAFOND — revue « Claire » : le ruban LED n'existait jamais en DXF.
    * Ce qui y est posé, sur son calque ; un ruban, à son tracé.
@@ -352,6 +356,8 @@ export function buildDxf(plan: PlanPourDxf): string {
   const poche = pocheDesMurs(plan.walls, plan.openings, plan.rooms);
   for (const contour of poche.contours) out += polyligne(CALQUE.murs, contour);
   const quads = wallQuadsOf(plan.walls);
+  // Un garde-corps n'est pas dans le contour des murs : ses deux traits, sur son calque.
+  for (const contour of tracesDesGardeCorps(plan.walls).contours) out += polyligne('ECHOPLAN-GARDE-CORPS', contour);
   for (const w of plan.walls) {
     if (!quads.get(w.id)) out += ligne(CALQUE.murs, w.a, w.b);
   }
@@ -386,6 +392,9 @@ export function buildDxf(plan: PlanPourDxf): string {
   // le parcours des faces du logement à chaque menuiserie.
   const decoupage = roomParts(plan.walls, plan.rooms);
   const baies = new Map(poche.baies.map((x) => [x.id, x]));
+  for (const p of posesDesVolets(plan.walls, plan.openings, plan.rooms)) {
+    for (const t of traitsDuVolet(p)) out += polyligne('ECHOPLAN-VOLETS', t.pts, false);
+  }
   for (const o of plan.openings) {
     const baie = baies.get(o.id);
     const coulissants = baie ? traitsCoulissants(o, baie, coteDuPanneau(o, decoupage)) : null;
@@ -425,7 +434,7 @@ export function buildDxf(plan: PlanPourDxf): string {
     const gond = pivots.get(o.id) === 'b' ? o.b : o.a;
     const opp = gond === o.a ? o.b : o.a;
     // Deux vantaux : chacun de son tableau jusqu'au milieu.
-    const feuilles: [Pt, Pt][] = o.vantaux === 2 ? [[o.a, mid], [o.b, mid]] : [[gond, opp]];
+    const feuilles: [Pt, Pt][] = aDeuxVantaux(o) ? [[o.a, mid], [o.b, mid]] : [[gond, opp]];
     for (const [g, q] of feuilles) {
       const r = Math.hypot(q.x - g.x, q.z - g.z);
       // Le vantail, ouvert à angle droit.
@@ -524,6 +533,11 @@ export function buildDxf(plan: PlanPourDxf): string {
       z: cz + ux.z * w * sx + uz.z * d * sz,
     });
     out += polyligne(CALQUE.meubles, [coin(-1, -1), coin(1, -1), coin(1, 1), coin(-1, 1)]);
+    // Et son symbole : le vélo, la voiture ou l'évier se lisent dans le logiciel aussi.
+    const symbole = symboleDuModele(o.modele, o.width, o.depth);
+    for (const t of symbole?.traits ?? []) {
+      out += polyligne(CALQUE.meubles, t.map((q) => ({ x: cx + ux.x * q.x + uz.x * q.y, z: cz + ux.z * q.x + uz.z * q.y })), false);
+    }
   }
 
   /*

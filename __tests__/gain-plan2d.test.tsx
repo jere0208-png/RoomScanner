@@ -38,6 +38,7 @@ import { direLeRetour, libelleDuGeste } from '../src/store/libelleDuGeste';
 import { useAstuce } from '../src/ui/astuce';
 import { SOLAIRES } from '../src/ui/solaires';
 import { roomParts, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { cotesExterieurs } from '../src/geometry/cibleMur';
 import {
   SNAPSHOT_FIXTURES,
   SNAPSHOT_OBJECTS,
@@ -231,6 +232,9 @@ describe('2. le nom de la pièce laisse voir le battant de la porte', () => {
     // Une fenêtre, une porte de garage ou de placard n'ont pas de battant à garder.
     expect(battantsDuPlan([{ ...PORTE, type: 'window' }], partOf)).toHaveLength(0);
     expect(battantsDuPlan([{ ...PORTE, placard: true } as WallSeg], partOf)).toHaveLength(0);
+    // À portes battantes, si : le nom de la pièce s'écrivait sur ses vantaux entrouverts.
+    const [place] = battantsDuPlan([{ ...PORTE, placard: true, battant: true } as WallSeg], partOf);
+    expect(Math.max(...place.map((c) => c.z))).toBeCloseTo(0.45 / 2 + 0.1, 6);
   });
 
   it('dans un WC, le cartouche ne se pose pas sur le battant', () => {
@@ -257,11 +261,18 @@ describe('2. le nom de la pièce laisse voir le battant de la porte', () => {
     const t = monterPlan(<FloorplanEditor {...base} />);
     // Le nom est bien écrit…
     const mots = t.root.findAllByType(SvgText).map((n) => [].concat(n.props.children).join(''));
-    expect(mots.some((m) => m === 'WC')).toBe(true);
-    // … et sa boîte ne mord pas sur celle du battant.
-    const cartouche = t.root.findAllByType(Rect).find((n) => n.props.rx === 5 && n.props.width >= 40)!;
-    expect(cartouche).toBeDefined();
-    const bx = { x0: cartouche.props.x, y0: cartouche.props.y, x1: cartouche.props.x + cartouche.props.width, y1: cartouche.props.y + cartouche.props.height };
+    expect(mots.some((m) => m.split(' · ')[0] === 'WC')).toBe(true);
+    // … et ses lettres ne mordent pas sur la boîte du battant (sa marge, elle, est du vide).
+    const lettres = t.root
+      .findAllByType(SvgText)
+      .filter((n) => n.props.testID !== 'halo-nom' && /WC|m²/.test([].concat(n.props.children).join('')))
+      .map((n) => ({ x: n.props.x as number, y: n.props.y as number, f: Number(n.props.fontSize), n: [].concat(n.props.children).join('').length }));
+    const bx = {
+      x0: Math.min(...lettres.map((l) => l.x - l.n * l.f * 0.27)),
+      x1: Math.max(...lettres.map((l) => l.x + l.n * l.f * 0.27)),
+      y0: Math.min(...lettres.map((l) => l.y - 0.75 * l.f)),
+      y1: Math.max(...lettres.map((l) => l.y)),
+    };
     const coins = [
       { x: 0.35, z: 0 },
       { x: 1.25, z: 0 },
@@ -295,14 +306,17 @@ describe('3. des cotes toujours nettes', () => {
     expect(familleDesCotes(SEUIL_GLOBALES, 1)).toBe(0);
   });
 
-  it('à tout zoom, un seul jeu de cotes s’affiche, à pleine opacité', () => {
+  it('à tout zoom, un seul jeu de cotes s’affiche, à pleine opacité ; de près, seules les façades gardent leur longueur entière', () => {
     poserLeStore(SNAPSHOT_WALLS, SNAPSHOT_OPENINGS);
     for (const zoom of [1, 1.5, 2, 2.5, 3, 4, 6]) {
       const t = monterPlan(<FloorplanEditor {...base} editable={false} vueInitiale={{ zoom, ox: 0, oy: 0, rot: 0 }} />);
       const mots = t.root.findAllByType(SvgText).map((n) => [].concat(n.props.children).join(''));
       const globales = mots.filter((m) => /^\d+,\d\d m$/.test(m));
       const troncons = mots.filter((m) => /^\d+,\d\d$/.test(m));
-      expect(globales.length > 0 && troncons.length > 0).toBe(false);
+      // « Garde la totale à côté du détail » (31/12/2026) : une par façade, jamais celle d'un refend.
+      const { walls, rooms } = useScanStore.getState();
+      const dehors = cotesExterieurs(walls, roomParts(walls, rooms));
+      if (troncons.length) expect(globales.length).toBeLessThanOrEqual(walls.filter((w) => dehors.get(w.id)).length);
       // Aucun groupe à demi effacé : les opacités valent 0 ou 1.
       const fantomes = t.root
         .findAll((n) => typeof n.props.opacity === 'number' && n.findAllByType(SvgText).some((x) => /^\d+,\d\d( m)?$/.test([].concat(x.props.children).join(''))))

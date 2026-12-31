@@ -118,7 +118,7 @@ describe('3 — la boussole s’arrête d’elle-même', () => {
   it('un plafond de relevés, puis plus de capteur', () => {
     const s = natif('RoomScanCompass.swift');
     expect(s).toContain('maxSamples');
-    const sample = s.slice(s.indexOf('private func sample()'), s.indexOf('var northOffset'));
+    const sample = s.slice(s.indexOf('private func sample()'));
     expect(sample).toContain('stopDeviceMotionUpdates');
   });
 });
@@ -171,11 +171,10 @@ describe('et l’on mesure', () => {
     expect(d).not.toBeNull();
     expect(d!.secondes).toBe(200);
     expect(d!.batterie).toBe(3);
-    // Et le bandeau le dit tout de suite, à l'écran où l'on est — relevé
-    // du patron : « je ne vois pas le diagnostic sur l'app ».
+    expect(d!.maillage).toMatchObject({ ancres: 12 });
+    // Elle ne s'affiche plus à la fin du scan (demande du patron, 30/12/2026) : le Diagnostic la garde.
     const a = useAstuce.getState();
-    const bandeaux = [a.courante, ...a.file].filter(Boolean).map((x) => x!.texte);
-    expect(bandeaux.some((x) => x.includes('3 min 20 s') && x.includes('−3 %') && x.includes('12 ancres'))).toBe(true);
+    expect([a.courante, ...a.file].filter(Boolean)).toEqual([]);
     act(() => arbre?.unmount());
     arbre = null;
 

@@ -59,7 +59,7 @@ function menuPour(pieces: [nom: string, largeur: number][]) {
   const data = t.root.findAllByType(ActionSheet).map((n) => n.props.data).find((d) => !!d);
   act(() => t.unmount());
   // L'espace insécable garde les deux-points sur la ligne du mot.
-  if (data) data.subtitle = data.subtitle?.replace(/\u00A0/g, ' ');
+  if (data) for (const k of ['title', 'subtitle']) data[k] = data[k]?.replace(/\u00A0/g, ' ');
   return data as { title: string; subtitle: string; actions: { label: string }[] };
 }
 

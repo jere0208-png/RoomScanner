@@ -16,10 +16,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NativeModules, ScrollView } from 'react-native';
-import renderer, { act, type ReactTestInstance } from 'react-test-renderer';
-import { bilanDuReleve, type BilanDuReleve } from '../src/geometry/bilan';
-import { BilanDuReleveCarte } from '../src/components/BilanDuReleve';
+import { NativeModules } from 'react-native';
+import renderer, { act } from 'react-test-renderer';
 import { trouvaille } from '../src/components/CompteurVivant';
 import { fichesSpotlight, indexerLesPlans } from '../src/ui/spotlight';
 import { PREFIXE_OUVRIR, suiteDuRaccourci } from '../src/ui/raccourci';
@@ -30,221 +28,9 @@ import {
 } from '../src/ui/realiteAugmentee';
 import { ActionSheet } from '../src/components/Sheet';
 import { SOLAIRES } from '../src/ui/solaires';
-import type { WallSeg } from '../src/geometry/floorplan';
 
 const lire = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
 const natifs = NativeModules as Record<string, unknown>;
-
-const mur = (
-  id: string,
-  ax: number,
-  az: number,
-  bx: number,
-  bz: number,
-  extra: Partial<WallSeg> = {},
-): WallSeg => ({
-  id,
-  type: 'wall',
-  a: { x: ax, z: az },
-  b: { x: bx, z: bz },
-  height: 2.5,
-  yCenter: 1.25,
-  roomId: 'r1',
-  ...extra,
-});
-const PIECE = (extra: Partial<WallSeg> = {}) => [
-  mur('n', 0, 0, 4, 0, extra),
-  mur('e', 4, 0, 4, 3, extra),
-  mur('s', 4, 3, 0, 3, extra),
-  mur('o', 0, 3, 0, 0, extra),
-];
-const porte: WallSeg = {
-  ...mur('p', 0, 1, 0, 1.9),
-  type: 'door',
-  height: 2.05,
-  yCenter: 1.025,
-};
-
-describe('le bilan du relevé', () => {
-  it('un relevé parfait : cent sur cent, trois étoiles, rien à conseiller', () => {
-    const b = bilanDuReleve({
-      rooms: [
-        {
-          id: 'r1',
-          // La couleur du sol relevée (plus d'image : voir `couleurmajoritaire`).
-          floor: { texture: { texels: ['#C8B89A'] } },
-          releve: { plafond: { hauteur: 2.5 } },
-        },
-      ],
-      walls: PIECE({ confidence: 'high', color: '#D2BE9A' }),
-      openings: [porte],
-      objects: [],
-    })!;
-    expect(b.pieces).toBe(1);
-    expect(b.surface).toBe(12);
-    expect(b.murs).toBe(4);
-    expect(b.portes).toBe(1);
-    expect(b.score).toBe(100);
-    expect(b.etoiles).toBe(3);
-    expect(b.mention).toBe('Excellent');
-    expect(b.conseil).toBeNull();
-  });
-
-  it('des murs mal vus et sans couleur : la note baisse, et le conseil vise ce qui manque le plus', () => {
-    const b = bilanDuReleve({
-      rooms: [{ id: 'r1' }],
-      walls: PIECE({ confidence: 'low' }),
-      openings: [],
-      objects: [],
-    })!;
-    // La pièce est refermée (55) ; les murs mal vus coûtent 35 points.
-    expect(b.score).toBe(55);
-    expect(b.etoiles).toBe(1);
-    expect(b.mention).toBe('Bon');
-    // Trente-cinq points perdus sur la précision : le plus gros manque.
-    expect(b.conseil).toMatch(/passage lent/);
-  });
-
-  it('chaque critère se lit, sur son barème', () => {
-    const b = bilanDuReleve({
-      rooms: [{ id: 'r1' }],
-      walls: PIECE(),
-      openings: [],
-      objects: [],
-    })!;
-    expect(b.criteres.map(c => c.cle)).toEqual([
-      'structure',
-      'precision',
-      'murs',
-      'sol',
-      'plafond',
-    ]);
-    expect(b.criteres.reduce((s, c) => s + c.sur, 0)).toBe(100);
-  });
-
-  it('sans un seul mur, pas de bilan — une fête sur un plan vide serait une moquerie', () => {
-    expect(
-      bilanDuReleve({ rooms: [], walls: [], openings: [], objects: [] }),
-    ).toBeNull();
-  });
-
-  it('la fin du scan montre le bilan au lieu du simple bandeau', () => {
-    const hook = lire('src/native/useRoomScan.ts');
-    // Le bilan reçoit aussi ce que la fin du scan avait à dire (voir gain-scan).
-    expect(hook).toContain('montrerLeBilan({ etage, complement, avant, premier, depense, porte, perdus })');
-    expect(hook).toContain('useBilanStore.getState().montrer(bilan)');
-    const ecran = lire('src/screens/ResultScreen.tsx');
-    expect(ecran).toContain('<BilanDuReleveCarte');
-  });
-});
-
-describe('la carte du bilan', () => {
-  const BILAN: BilanDuReleve = {
-    pieces: 3,
-    surface: 48,
-    murs: 14,
-    portes: 4,
-    fenetres: 5,
-    meubles: 12,
-    score: 88,
-    etoiles: 3,
-    mention: 'Excellent',
-    criteres: [
-      { cle: 'structure', libelle: 'Pièces refermées', points: 35, sur: 35 },
-      { cle: 'precision', libelle: 'Murs bien vus', points: 22, sur: 25 },
-      { cle: 'murs', libelle: 'Murs en vraie image', points: 16, sur: 20 },
-      { cle: 'sol', libelle: 'Sol en vraie image', points: 10, sur: 12 },
-      { cle: 'plafond', libelle: 'Plafond mesuré', points: 5, sur: 8 },
-    ],
-    conseil:
-      'Levez le téléphone vers le plafond un instant : sa hauteur sera mesurée.',
-  };
-  const bouton = (t: renderer.ReactTestRenderer, label: string) =>
-    t.root.findAll(
-      (n: ReactTestInstance) =>
-        n.props.accessibilityLabel === label &&
-        typeof n.props.onPress === 'function',
-      {
-        deep: false,
-      },
-    )[0];
-
-  it('la note, la mention, les chiffres, le conseil — et les deux portes', () => {
-    jest.useFakeTimers();
-    const onVoir3D = jest.fn();
-    const onRA = jest.fn();
-    const onFermer = jest.fn();
-    let t!: renderer.ReactTestRenderer;
-    act(() => {
-      t = renderer.create(
-        <BilanDuReleveCarte
-          bilan={BILAN}
-          onFermer={onFermer}
-          onVoir3D={onVoir3D}
-          onRealiteAugmentee={onRA}
-        />,
-      );
-    });
-    const textes = t.root
-      .findAllByType('Text' as never)
-      .map(n => [].concat(n.props.children).join(''));
-    expect(textes).toContain('Excellent');
-    expect(textes).toContain('Relevé terminé');
-    expect(textes.some(x => /plafond un instant/.test(x))).toBe(true);
-    expect(
-      t.root.findAll(
-        n => n.props.accessibilityLabel === 'Qualité du relevé : 88 sur 100',
-      ).length,
-    ).toBeGreaterThan(0);
-    expect(
-      t.root.findAll(n => n.props.accessibilityLabel === '48 m²').length,
-    ).toBeGreaterThan(0);
-    act(() => bouton(t, 'Voir en 3D').props.onPress());
-    act(() => bouton(t, 'Voir en réalité augmentée').props.onPress());
-    act(() => bouton(t, 'Continuer sur le plan').props.onPress());
-    expect(onVoir3D).toHaveBeenCalledTimes(1);
-    expect(onRA).toHaveBeenCalledTimes(1);
-    expect(onFermer).toHaveBeenCalledTimes(1);
-    act(() => t.unmount());
-    jest.useRealTimers();
-  });
-
-  it('tient sur un écran, sans défiler : cinq jauges, le conseil qui désigne la plus faible, une croix', () => {
-    // Relevé du patron : « une refonte de la page de la note du scan (…) pas
-    // de scroll à faire, tout sur la même page d'écran, de manière responsive. »
-    jest.useFakeTimers();
-    const onFermer = jest.fn();
-    let t!: renderer.ReactTestRenderer;
-    act(() => {
-      t = renderer.create(
-        <BilanDuReleveCarte bilan={BILAN} onFermer={onFermer} onVoir3D={() => {}} onRealiteAugmentee={() => {}} />,
-      );
-    });
-    expect(t.root.findAllByType(ScrollView)).toHaveLength(0);
-    for (const k of BILAN.criteres) {
-      expect(t.root.findAll((n) => n.props.accessibilityLabel === `${k.libelle} : ${k.points} sur ${k.sur}`).length).toBeGreaterThan(0);
-    }
-    act(() => bouton(t, 'Fermer le bilan').props.onPress());
-    expect(onFermer).toHaveBeenCalledTimes(1);
-    act(() => t.unmount());
-    jest.useRealTimers();
-  });
-
-  it('sans bilan, rien à l’écran', () => {
-    let t!: renderer.ReactTestRenderer;
-    act(() => {
-      t = renderer.create(
-        <BilanDuReleveCarte
-          bilan={null}
-          onFermer={() => {}}
-          onVoir3D={() => {}}
-          onRealiteAugmentee={() => {}}
-        />,
-      );
-    });
-    expect(t.toJSON()).toBeNull();
-  });
-});
 
 describe('le scan vivant', () => {
   it('on ne fête que ce qui dépasse le plus haut déjà vu', () => {
@@ -473,13 +259,5 @@ describe('le menu « … » parle la langue de l’app', () => {
     expect(feuille).not.toContain(
       'strokeLinecap="round"\n                      strokeLinejoin',
     );
-  });
-});
-
-describe('la note dit si les cotes sont fiables', () => {
-  it('un relevé fermé et bien vu, sans aucune couleur relevée : « Excellent »', () => {
-    const b = bilanDuReleve({ rooms: [{ id: 'r1' }], walls: PIECE({ confidence: 'high' }), openings: [], objects: [] })!;
-    expect(b.score).toBeGreaterThanOrEqual(90);
-    expect(b.mention).toBe('Excellent');
   });
 });

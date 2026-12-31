@@ -50,8 +50,8 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const t = lampe ? [0.92, 0.91, 0.88] : [0, 1, 2, 4].includes(c) && me < 0.5 ? teinteReelle([R, V, B], 0.84) : [R, V, B];
     const mat = new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois(t) } : { color: new THREE.Color().setRGB(...t, S) }), vertexColors: true, roughness: lampe ? 0.55 : Math.max(0.2, ru), metalness: me * 0.6, side: c === 4 || c === 3 ? THREE.DoubleSide : THREE.FrontSide, ...(c === 3 ? { transparent: true, opacity: 0.3, depthWrite: false } : {}) });
     // L'environnement à 0,2, puis le plafond de couleur (voir `nuanceurPlafondDesMeubles`).
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${me < 0.5 ? 'min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15)' : 'outgoingLight + diffuseColor.rgb * 0.5'}${c === 7 ? ' + diffuseColor.rgb * 0.22' : ''};\n#include <opaque_fragment>`); };
-    mat.customProgramCacheKey = () => `${me < 0.5}${c === 7}`; pose(geom, mat, c === 3 ? 6 : 0); }
+    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${c === 8 ? 'min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb)' : me < 0.5 ? 'min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15)' : 'outgoingLight + diffuseColor.rgb * 0.5'}${c === 7 ? ' + diffuseColor.rgb * 0.22' : ''};\n#include <opaque_fragment>`); };
+    mat.customProgramCacheKey = () => `${me < 0.5}${c === 7}${c === 8}`; pose(geom, mat, c === 3 ? 6 : 0); }
   if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.2 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }
 }
 /** Les trois plus grandes baies dont le jour tombe sur ce sol (voir `baiesDuSol`, Swift). */
@@ -73,13 +73,13 @@ const ombre = () => toile('ombre', 128, 128, (x) => { const d = x.createImageDat
 function ciel(fond) { const f = [1, 3, 5].map((i) => parseInt((fond || '#DCE8F4').slice(i, i + 2), 16) / 255);
   return toile('ciel' + fond, 1024, 512, (x) => { const v = (t, ...c) => css(mel(f, c, t)); const d = x.createLinearGradient(0, 0, 0, 512); [[0, v(0.55, 0.4, 0.6, 0.84)], [0.32, v(0.15, 0.62, 0.76, 0.9)], [0.497, v(0.55, 0.93, 0.94, 0.94)], [0.503, css([0.8, 0.81, 0.77])], [0.58, css([0.62, 0.65, 0.56])], [1, css([0.46, 0.5, 0.4])]].forEach(([p, c]) => d.addColorStop(p, c)); x.fillStyle = d; x.fillRect(0, 0, 1024, 512); }); }
 /** Le jardin d'une photo de pièce : surexposé, hors du point. L'horizon est à 256 ; une ligne vaut un tiers de degré. */
-function dehors() { return toile('dehors', 1024, 512, (x) => { const h = tirage(0x2545f4914f6cdd1dn); const d = x.createLinearGradient(0, 0, 0, 512);
-  [[0, [0.70, 0.81, 0.92]], [0.3, [0.84, 0.90, 0.95]], [0.47, [0.955, 0.965, 0.965]], [0.505, [0.90, 0.915, 0.89]], [0.53, [0.80, 0.83, 0.74]], [0.58, [0.82, 0.85, 0.76]], [0.612, [0.80, 0.83, 0.73]], [0.622, [0.87, 0.86, 0.83]], [0.75, [0.86, 0.84, 0.81]], [1, [0.78, 0.76, 0.73]]].forEach(([p, c]) => d.addColorStop(p, css(c))); x.fillStyle = d; x.fillRect(0, 0, 1024, 512);
+function dehors(jardin) { return toile(jardin ? 'jardin' : 'dehors', 1024, 512, (x) => { const h = tirage(0x2545f4914f6cdd1dn); const d = x.createLinearGradient(0, 0, 0, 512);
+  [[0, [0.70, 0.81, 0.92]], [0.3, [0.84, 0.90, 0.95]], [0.47, [0.955, 0.965, 0.965]], [0.505, [0.90, 0.915, 0.89]], [0.53, [0.80, 0.83, 0.74]], [0.58, [0.82, 0.85, 0.76]], [0.612, [0.80, 0.83, 0.73]], ...(jardin ? [[0.622, [0.80, 0.83, 0.73]], [0.75, [0.77, 0.80, 0.69]], [1, [0.72, 0.76, 0.64]]] : [[0.622, [0.87, 0.86, 0.83]], [0.75, [0.86, 0.84, 0.81]], [1, [0.78, 0.76, 0.73]]])].forEach(([p, c]) => d.addColorStop(p, css(c))); x.fillStyle = d; x.fillRect(0, 0, 1024, 512);
   const tache = (cx, cy, r, k, c, a) => { for (const dx of [-1024, 0, 1024]) { x.save(); x.translate(cx + dx, cy); x.scale(1, k); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, css(c, a)); g.addColorStop(0.55, css(c, a * 0.8)); g.addColorStop(1, css(c, 0)); x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r); x.restore(); } };
   for (let i = 0; i < 22; i++) tache(h() * 1024, 70 + h() * 130, 50 + h() * 90, 0.28, [1, 1, 1], 0.10 + h() * 0.14);
   for (let i = 0; i < 46; i++) tache(h() * 1024, 252 - h() * 6, 14 + h() * 18, 0.7, mel([0.76, 0.81, 0.78], [0.85, 0.88, 0.85], h()), 0.5);
   for (let i = 0; i < 110; i++) tache(h() * 1024, 263 - h() * 8, 7 + h() * 11, 0.85, mel([0.60, 0.67, 0.55], [0.74, 0.79, 0.67], h()), 0.55); }); }
-export function lumieresDeLaVisite(scene, fond, jour = false) {
+export function lumieresDeLaVisite(scene, fond, jour = false, jardin = false) {
   scene.add(new THREE.AmbientLight('#fff', JOUR.ambiance * pi)); for (const [d, i] of [[D1, JOUR.jour], [D2, JOUR.contre]]) { const l = new THREE.DirectionalLight('#fff', i * pi); l.position.copy(d); scene.add(l); }
-  const t = jour ? dehors() : ciel(fond); t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t;
+  const t = jour ? dehors(jardin) : ciel(fond); t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t;
 }

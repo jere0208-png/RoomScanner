@@ -91,12 +91,14 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
     const verre = g.mat === 'verre' || g.mat === 'vitrage';
     const sommets: Sommet[] = [];
     for (let k = 0; k < g.v.length; k += PAR_SOMMET) {
-      const x = g.v[k];
+      // Vu de sa façade, le +x du meuble est à GAUCHE : sans ce signe, un
+      // meuble d'angle se montrait en miroir de ce qui se pose.
+      const x = -g.v[k];
       const y = g.v[k + 1];
       const z = g.v[k + 2];
       const xv = x * cy + z * sy;
       const zv = -x * sy + z * cy;
-      const nx = g.v[k + 3];
+      const nx = -g.v[k + 3];
       const ny = g.v[k + 4];
       const nz = g.v[k + 5];
       const nxv = nx * cy + nz * sy;
@@ -308,7 +310,8 @@ export function vignetteDuMeuble(m: MeubleAVoir, largeur: number, hauteur: numbe
   const deja = CACHE.get(cle);
   if (deja) return deja;
   const uri = `data:image/png;base64,${base64(encoderPng(rendreLeMeuble(m, largeur, hauteur)))}`;
-  if (CACHE.size > 300) CACHE.clear();
+  // Le catalogue entier (près de deux cents) et les cartes de « Décorer » y tiennent.
+  if (CACHE.size > 500) CACHE.clear();
   CACHE.set(cle, uri);
   return uri;
 }

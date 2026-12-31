@@ -12,7 +12,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { act } from 'react-test-renderer';
 import type { ObjectData, SurfaceData } from 'react-native-room-scan';
 import { roomParts, segLength, type WallSeg } from '../src/geometry/floorplan';
-import { bilanDuReleve } from '../src/geometry/bilan';
 import { useScanStore } from '../src/store/scanStore';
 
 const SOL = -1.3;
@@ -99,12 +98,6 @@ describe('la façade de placard toute hauteur', () => {
   it('collée au plafond (2,50 sous 2,50) : placard', () => {
     scan([...chambre(), surf('door', [2.3, 3.5, 0.3, 3.5], 2.5)], [lit()]);
     expect(placards()).toHaveLength(1);
-  });
-
-  it('le bilan de fin de scan ne la compte pas comme porte', () => {
-    scan([...chambre(), surf('door', [2.3, 3.5, 0.3, 3.5], 2.45)], [lit()]);
-    const s = st();
-    expect(bilanDuReleve({ rooms: s.rooms, walls: s.walls, openings: s.openings, objects: s.objects } as never)?.portes).toBe(1);
   });
 });
 

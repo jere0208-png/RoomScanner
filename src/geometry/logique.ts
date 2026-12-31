@@ -36,8 +36,8 @@
  *    un pan coupé, une imposte — et il reste.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { coffreDuProfil, type ProfilDessus } from './coffreLidar';
-import { reprojectOpenings, segLength, straightenWalls, type Pt, type WallSeg } from './floorplan';
+import { DOUTES, lireLeProfil, type ProfilDessus } from './coffreLidar';
+import { AIRE_SANS_PORTE, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type Pt, type WallSeg } from './floorplan';
 
 /** Les écarts que le scan fait, et en deçà desquels on aligne (m, °). */
 export const TOLERANCES_DU_RELEVE = {
@@ -123,7 +123,9 @@ export function avecLesBordsDuLidar(
     let o = s;
     // Le haut : sous le linteau.
     const pd = dessus?.[s.id];
-    if (pd && !coffreDuProfil(pd)) {
+    const lu = pd ? lireLeProfil(pd) : null;
+    // Un rideau ou un meuble qui avance n'est pas le bord de la baie.
+    if (pd && lu && !lu.coffre && !(lu.raison && DOUTES.has(lu.raison))) {
       const d = areteDuProfil(pd.ecarts, pd.nombres, pd.pas, pd.depuis, pd.oriente !== false);
       if (d !== null && Math.abs(d) >= 0.01) {
         o = { ...o, height: o.height + d, yCenter: o.yCenter + d / 2 };
@@ -346,7 +348,7 @@ export function sansBaiesEnDouble(openings: WallSeg[]): WallSeg[] {
  * près, de même hauteur et de même pied, d'un mètre au plus chacune, sont
  * les deux vantaux d'une seule.
  *
- * Et une porte de 1,20 m et plus, vue d'un seul tenant (la porte double
+ * Et une porte de plus de 1,05 m, vue d'un seul tenant (la porte double
  * entre grand salon et salle à manger, 1,38), n'a pas un vantail de 1,38 :
  * aucune porte battante ne se fabrique ainsi. Elle en a deux.
  *
@@ -357,9 +359,17 @@ export function sansBaiesEnDouble(openings: WallSeg[]): WallSeg[] {
  * jeu ne dépasse pas trois centimètres, et aucun mur n'arrive entre eux.
  */
 const JEU_ENTRE_VANTAUX = 0.03;
-const PORTE_A_DEUX_VANTAUX = 1.2;
-const estUnVantail = (o: WallSeg, L: number) =>
-  o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && !o.modele && L >= 0.3 && L <= 1;
+/*
+  OUVERTE OU FERMÉE, C'EST LA MÊME PORTE — grille des largeurs, 30/12/2026 :
+  « ouverte pendant le scan » retirait ses deux vantaux à une porte de 1,46,
+  qui battait d'un seul. L'ouverture est un état, jamais une nature.
+
+  ET UN VANTAIL NE DÉPASSE PAS UN MÈTRE : à 1,10 m, une porte en a deux. Le
+  scan compte l'huisserie : jusqu'à 1,05 m, c'est encore une porte de 93.
+*/
+const PORTE_A_DEUX_VANTAUX = 1.05;
+const deLaPorteDuReleve = (o: WallSeg) => o.type === 'door' && !o.garage && !o.placard && !o.vantaux && !o.modele && !o.choisie;
+const estUnVantail = (o: WallSeg, L: number) => deLaPorteDuReleve(o) && L >= 0.3 && L <= 1;
 
 export function portesDoubles(
   openings: WallSeg[],
@@ -372,7 +382,7 @@ export function portesDoubles(
     const o = openings[i];
     if (prises.has(o.id)) continue;
     const L = segLength(o);
-    if (o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && !o.modele && L >= PORTE_A_DEUX_VANTAUX) {
+    if (deLaPorteDuReleve(o) && L > PORTE_A_DEUX_VANTAUX) {
       out.push({ ...o, vantaux: 2, pivot: undefined });
       prises.add(o.id);
       continue;
@@ -425,6 +435,7 @@ export function portesDoubles(
         yCenter: (haut + bas) / 2,
         vantaux: 2,
         pivot: undefined,
+        ...(o.open || q.open ? { open: true } : {}),
       };
     }
     out.push(double ?? o);
@@ -508,4 +519,27 @@ export function releveLogique(walls: WallSeg[], openings: WallSeg[]): { walls: W
   const pieds = murs.filter((w) => w.type === 'wall').map((w) => w.yCenter - w.height / 2);
   const sol = pieds.length > 0 ? Math.min(...pieds) : 0;
   return { walls: murs, openings: baiesLogiques(suivies, sol) };
+}
+
+/**
+ * UN DÉCROCHÉ NE COÛTE JAMAIS UNE PIÈCE — les murs bruts d'un scan neuf, d'un
+ * étage, d'un passage de plus, soudés puis ramenés à la logique. Ils se soudent
+ * aussi sans les règles des décrochés : si elles perdent une pièce ou un sol, ou
+ * inventent un recoin, on s'en passe. On juge le plan FINI : redresser peut
+ * encore croiser deux murs. La porte fait d'un recoin une pièce.
+ */
+export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg[]; openings: WallSeg[] } {
+  const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
+  const fini = releveLogique(neuf, baies);
+  const pareil = (w: WallSeg, v?: WallSeg) =>
+    !!v && w.id === v.id && Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z, w.b.x - v.b.x, w.b.z - v.b.z) < 1e-4;
+  // Aucun décroché : rien à départager.
+  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return fini;
+  const sans = releveLogique(simple, baies);
+  const [a, b] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
+  const recoins = (pieces: typeof a) => pieces.filter((p) => p.area < AIRE_SANS_PORTE).length;
+  // Sans la place des noms, le gros du calcul : personne ne les lit ici.
+  const sols = (r: typeof fini, pieces: typeof a) =>
+    piecesSansNom(r.walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds }))).filter((p) => p.surface?.exact).length;
+  return recoins(a) > recoins(b) || sols(fini, a) < sols(sans, b) ? sans : fini;
 }

@@ -33,7 +33,7 @@ import {
   normaleVersLaPiece,
 } from './floorplan';
 import { nomDuMeuble } from './furniture';
-import { bat } from './modelesOuvertures';
+import { aDeuxVantaux, bat } from './modelesOuvertures';
 
 /** Le battant d'une porte, en mètres dans le repère du plan. */
 export interface Battant {
@@ -68,7 +68,7 @@ export function battantsDesPortes(
     // … ou vers l'autre, quand le vantail s'ouvre de ce côté-là.
     if (o.versExterieur) n = { x: -n.x, z: -n.z };
     // La porte à deux vantaux : chacun bat de son tableau jusqu'au milieu.
-    if (o.vantaux === 2) {
+    if (aDeuxVantaux(o)) {
       for (const pivot of [o.a, o.b]) {
         out.push({ id: o.id, pivot, ferme: m, ouvert: { x: pivot.x + (n.x * r) / 2, z: pivot.z + (n.z * r) / 2 }, r: r / 2 });
       }
@@ -155,6 +155,22 @@ const AU_RAS_DU_SOL = 0.05;
 /** Au-dessus, il est plus haut qu'un vantail : la porte passe dessous. */
 const AU_DESSUS_DE_LA_PORTE = 2.05;
 
+/** Ce que chaque porte demande de libre au sol : sa course, et le pas de l'autre côté. */
+export const zonesDesBattants = (battants: Battant[]): Pt[][] =>
+  battants.flatMap((b) => [quartDeCercle(b), derriereLaPorte(b)]).filter((z): z is Pt[] => !!z);
+
+/** Devant une baie sans battant (passage, coulissante, placard) : soixante centimètres de chaque côté. */
+export function seuilDeLaBaie(o: WallSeg): Pt[] {
+  const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
+  const n = { x: (-(o.b.z - o.a.z) / L) * 0.6, z: ((o.b.x - o.a.x) / L) * 0.6 };
+  return [
+    { x: o.a.x + n.x, z: o.a.z + n.z },
+    { x: o.b.x + n.x, z: o.b.z + n.z },
+    { x: o.b.x - n.x, z: o.b.z - n.z },
+    { x: o.a.x - n.x, z: o.a.z - n.z },
+  ];
+}
+
 /**
  * Les meubles qui heurtent le battant de chaque porte, OU QUI SE DRESSENT
  * DERRIÈRE : identifiant de la porte → identifiants des meubles, dans l'ordre
@@ -201,6 +217,12 @@ const DEHORS = '__dehors__';
 const REPRISE_PORTE = 0.06;
 /** Ce qui se livre en kit : monté, il ne passe pas — on le monte sur place. */
 const EN_KIT = /bed|storage|table/i;
+/**
+ * Ce qui se bâtit sur place, se livre en pièces ou plié, ou n'entre jamais
+ * dans le logement : une voiture « ne passe pas par la porte » n'apprend rien.
+ */
+const SE_MONTE_OU_RESTE_DEHORS =
+  /^(voiture|piscine|spa|abri|pompeAChaleur|parasol|potager|cheminee|billard|babyfoot|convertibleOuvert|fauteuilRelax|etendoir|velo|coffreJouets)$/;
 
 const MASCULINS = /^(s[ée]jour|salon|bureau|dressing|cellier|garage|couloir|d[ée]gagement|wc|grenier|sous-sol|palier|hall|cabinet)/i;
 /** « de la chambre », « du séjour », « de l'entrée ». */
@@ -278,6 +300,7 @@ export function passageDuMeuble(
   // La douche non plus : receveur et parois se livrent à plat. RoomPlan la
   // range avec les baignoires, et l'app disait « La baignoire ne passe pas ».
   if (objet.category === 'shower' || /^douche/i.test(objet.modele ?? '')) return null;
+  if (SE_MONTE_OU_RESTE_DEHORS.test(objet.modele ?? '')) return null;
   const parts = roomParts(plan.walls, plan.rooms).filter((p) => p.surface && p.surface.pts.length >= 3);
   const ici = { x: objet.transform[12], z: objet.transform[14] };
   const cible =

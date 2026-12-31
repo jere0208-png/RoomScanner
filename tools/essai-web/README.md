@@ -18,7 +18,7 @@ const { ouvrir } = require('<dépôt>/tools/essai-web/iphone');
 })();
 ```
 
-**Options** : `exemple` (ouvre l'appartement exemple), `vierge` (toute première ouverture), `elec` (mode électricité), `pro` (abonné), `theme: 'dark'`, `taille: { width: 375, height: 667 }` (l'iPhone SE, avec ses vraies marges), `gros: 2` (textes à 200 %, plafonds respectés), `nettete: 2`, `scan: 't2' | 'studio' | 'l' | 'absent' | 'refus' | 'echec'`.
+**Options** : `exemple` (ouvre l'appartement exemple), `vierge` (toute première ouverture), `elec` (mode électricité), `pro` (abonné), `theme: 'dark'`, `taille: { width: 375, height: 667 }` (l'iPhone SE, avec ses vraies marges), `gros: 2` (textes à 200 %, plafonds respectés), `nettete: 2`, `scan: 't2' | 'studio' | 'l' | 'exemple' | 'trente' | 'ouvert' | 'bout' | 'vide' | 'absent' | 'refus' | 'echec'`.
 
 **Gestes** : `toucher(nom)`, `taper(x,y)`, `appuiLong(x,y)`, `glisser(x1,y1,x2,y2)`, `pincer(x,y,de,a,ms,pouceFixe)`, `ecrire(champ,texte)`, `scanner()` (relevé simulé complet). **Regarder** : `photo(nom)`, `lire()`, `etat('scan' | 'compte' | 'usage', s => …)`, `fichiers(dossier)` (ce qui est parti au partage), `page` (la page Playwright).
 
@@ -60,7 +60,7 @@ Trois mesures y sont jointes : la place refaite par le moteur de l'iPhone (`comm
 - Une rangée ancrée à droite et trop large déborde à droite au banc, à gauche sur l'iPhone, et `onLayout` n'y voit pas sa vraie largeur.
 - Un meuble tiré du catalogue juste après son ouverture reste figé en l'air : `Keyboard.dismiss()` retire la main au doigt. Toucher d'abord une famille, ou neutraliser `blur`.
 - Abonnement : le prix s'affiche « EchoP », car deux dessins SVG de la page portent le même identifiant (sur l'iPhone, chaque dessin garde les siens).
-- La barre du bas peut manquer en 3D juste après « Meubler ».
+- Pose armée (« Note », « Plafond ») : toucher un nom de pièce ouvre ici le menu de la pièce. `pointerEvents="none"` posé sur un groupe coupe aussi ses enfants sur l'iPhone, pas dans le navigateur.
 - Caméra du scan : fond uni. Réalité augmentée, vibrations, laser, boussole, photos : absents.
 - Clavier : un simple rectangle gris de la bonne hauteur.
 - Achats, connexion Apple ou Google, lecture d'un plan papier, compte en ligne : non branchés.

@@ -124,8 +124,8 @@ final class ApercuEnRA: NSObject, QLPreviewControllerDataSource {
   }
 
   /**
-   Présente l'aperçu, mais pas avant que l'écran soit libre : la carte du
-   bilan peut être en train de se refermer, et présenter par-dessus une
+   Présente l'aperçu, mais pas avant que l'écran soit libre : le menu du
+   plan peut être en train de se refermer, et présenter par-dessus une
    fenêtre qui part ne fait rien du tout (voir `RoomScanExport`).
    */
   static func montrer(_ url: URL, essais: Int = 0) {

@@ -323,7 +323,7 @@ export function furnitureParts(category: string, modele?: string): FurnPart[] {
     return [
       P(0, 1, 0, 0.62, 0, 1, 'body', 'blanc'),
       P(0.18, 0.82, 0.1, 0.58, -0.03, -0.01, 'dark', 'sombre'),
-      P(-0.04, 1.04, 0.62, 0.72, -0.06, 1, 'soft', 'bois'),
+      P(-0.04, 1.04, 0.62, 0.72, -0.05, 1, 'soft', 'bois'),
       P(0.24, 0.76, 0.72, 1.35, 0.12, 0.88, 'body', 'blanc'),
     ];
   }

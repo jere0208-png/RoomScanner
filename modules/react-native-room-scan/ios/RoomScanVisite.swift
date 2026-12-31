@@ -154,6 +154,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     set { if Self.recevoir(newValue, dans: &fBaies) { rebatir(.bati) } }
   }
 
+  /// Le plan a un garde-corps : dehors, la pelouse remplace la terrasse (voir `imageDuJardin`).
+  @objc var jardin: Bool = false {
+    didSet { if jardin != oldValue { rebatir(.bati) } }
+  }
+
   @objc var sols: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fSols) { rebatir(.sols) } }
@@ -539,6 +544,18 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     float3 normaleTissu = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
     _output.color.rgb *= 0.90 + 0.10 * normaleTissu.y;
     _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15 + _surface.emission.rgb);
+    """
+
+  /*
+    UNE PORTE BLANCHE EST BLANCHE COMME LA PLINTHE. Son jour est déjà dans sa
+    teinte (`jourDesSommets`), comme celui des murs ; les lampes fixes, faibles
+    sur une face debout, la grisaient une seconde fois. Elles n'y gardent qu'un
+    tiers de leur poids : assez pour le relief d'un cadre, sans jamais
+    dépasser la teinte.
+  */
+  private static let nuanceurMenuiserie = """
+    #pragma body
+    _output.color.rgb = min(mix(_surface.diffuse.rgb, _output.color.rgb, 0.35), _surface.diffuse.rgb);
     """
 
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
@@ -1087,6 +1104,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let meubles: [Float]
     let texturees: [Float]
     let baies: [Float]
+    let jardin: Bool
     let textures: [String]
     let choix: Rendu
   }
@@ -1125,7 +1143,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, jardin: jardin,
       textures: textures.map { $0 as String },
       choix: choix)
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
@@ -1160,7 +1178,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies,
         encore: { numero.estToujours(c.numero) })
       guard numero.estToujours(c.numero) else { return nil }
-      if cuit != nil { o.dehors = imageDuDehors }
+      if cuit != nil { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
     }
     if c.sale.contains(.bati) {
       var noeuds: [SCNNode] = []
@@ -1809,7 +1827,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     // Le plafond de couleur : les matières pleines, ni verre, ni lumière,
     // ni ombre, ni métal (un chrome vit de ses reflets).
-    if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
+    if code == 8 {
+      m.shaderModifiers = [.fragment: Self.nuanceurMenuiserie]
+    } else if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
       m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
     }
     return m

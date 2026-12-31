@@ -427,12 +427,23 @@ extension RoomScanVisite {
    * une pelouse, et une terrasse claire devant le seuil. Rien qui prétende être le
    * vrai jardin. Équirectangulaire : l'horizon est à mi-hauteur.
    */
-  static let imageDuDehors: UIImage = toile(CGSize(width: 1024, height: 512)) { c in
+  static let imageDuDehors: UIImage = peindreLeDehors(jardin: false)
+  /// Depuis un balcon, on voit loin : la pelouse va jusqu'au bas de l'image, sans la
+  /// terrasse. À travers les barreaux, son aplat beige se lisait comme un mur.
+  static let imageDuJardin: UIImage = peindreLeDehors(jardin: true)
+
+  private static func peindreLeDehors(jardin: Bool) -> UIImage {
+    toile(CGSize(width: 1024, height: 512)) { c in peindre(c, jardin: jardin) }
+  }
+
+  private static func peindre(_ c: CGContext, jardin: Bool) {
+    let seuil: [CGFloat] = jardin ? [0.80, 0.83, 0.73] : [0.87, 0.86, 0.83]
+    let devant: [CGFloat] = jardin ? [0.77, 0.80, 0.69] : [0.86, 0.84, 0.81]
+    let bas: [CGFloat] = jardin ? [0.72, 0.76, 0.64] : [0.78, 0.76, 0.73]
     let couches: [(CGFloat, [CGFloat])] = [
       (0, [0.70, 0.81, 0.92]), (0.3, [0.84, 0.90, 0.95]), (0.47, [0.955, 0.965, 0.965]),
       (0.505, [0.90, 0.915, 0.89]), (0.53, [0.80, 0.83, 0.74]), (0.58, [0.82, 0.85, 0.76]),
-      (0.612, [0.80, 0.83, 0.73]), (0.622, [0.87, 0.86, 0.83]), (0.75, [0.86, 0.84, 0.81]),
-      (1, [0.78, 0.76, 0.73]),
+      (0.612, [0.80, 0.83, 0.73]), (0.622, seuil), (0.75, devant), (1, bas),
     ]
     let teintes: [CGColor] = couches.map { encre($0.1, 1) }
     let hauteurs: [CGFloat] = couches.map { $0.0 }

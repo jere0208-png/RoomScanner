@@ -440,9 +440,9 @@
              "fill"
             ],
             "testID": "fond-du-nom",
-            "x": 345.549,
+            "x": 354.479,
             "y": 289.797,
-            "width": 82.51,
+            "width": 64.65,
             "height": 45.5
            },
            "children": null
@@ -746,6 +746,394 @@
            ]
           }
          ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             389.2,
+             199.239
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               -1.789,
+               -0.581
+              ],
+              "x": -14.154,
+              "y": -13.863,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             632.367,
+             250.925
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               -1.789,
+               -0.581
+              ],
+              "x": -14.154,
+              "y": -13.863,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             639.541,
+             407.642
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               5.143,
+               10.093
+              ],
+              "x": -7.222,
+              "y": -3.189,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             537.699,
+             426.479
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               1.789,
+               0.581
+              ],
+              "x": -17.896,
+              "y": 3.743,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             349.406,
+             386.456
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               1.789,
+               0.581
+              ],
+              "x": -17.896,
+              "y": 3.743,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             242.62,
+             296.284
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               -5.143,
+               -10.093
+              ],
+              "x": -24.828,
+              "y": -6.931,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             461.469,
+             369.791
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               -5.143,
+               -10.093
+              ],
+              "x": -24.828,
+              "y": -6.931,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": null
         },
         {
          "type": "RNSVGGroup",
@@ -1106,826 +1494,7 @@
              "children": null
             }
            ]
-          }
-         ]
-        },
-        {
-         "type": "RNSVGGroup",
-         "props": {
-          "fill": {
-           "type": 0,
-           "payload": 4278190080
-          }
-         },
-         "children": [
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 48.14,
-                 -77.147
-                ],
-                "opacity": 0.92,
-                "x": 372.571,
-                "y": 184.835,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 48.14,
-                 -77.147
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 391.071
-                ],
-                "y": [
-                 193.935
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "4,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
           },
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 56.951,
-                 -104.267
-                ],
-                "opacity": 0.92,
-                "x": 505.991,
-                "y": 213.194,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 56.951,
-                 -104.267
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 524.491
-                ],
-                "y": [
-                 222.294
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "3,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 238.81,
-                 894.434
-                ],
-                "opacity": 0.92,
-                "x": 653.172,
-                "y": 294.165,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 238.81,
-                 894.434
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 671.672
-                ],
-                "y": [
-                 303.265
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "3,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 102.209,
-                 -101.893
-                ],
-                "opacity": 0.92,
-                "x": 517.328,
-                "y": 429.682,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 102.209,
-                 -101.893
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 535.828
-                ],
-                "y": [
-                 438.782
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "3,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 89.773,
-                 -63.619
-                ],
-                "opacity": 0.92,
-                "x": 329.034,
-                "y": 389.659,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 89.773,
-                 -63.619
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 347.534
-                ],
-                "y": [
-                 398.759
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "4,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 -6.554,
-                 412.881
-                ],
-                "opacity": 0.92,
-                "x": 233.156,
-                "y": 204.887,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 -6.554,
-                 412.881
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 251.656
-                ],
-                "y": [
-                 213.987
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "3,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "RNSVGGroup",
-           "props": {
-            "onResponderMove": "[fn]",
-            "onResponderGrant": "[fn]",
-            "onResponderRelease": "[fn]",
-            "onResponderTerminate": "[fn]",
-            "onStartShouldSetResponder": "[fn]",
-            "onResponderTerminationRequest": "[fn]",
-            "responsible": true,
-            "fill": {
-             "type": 0,
-             "payload": 4278190080
-            }
-           },
-           "children": [
-            {
-             "type": "RNSVGGroup",
-             "props": {
-              "fill": {
-               "type": 0,
-               "payload": 4278190080
-              },
-              "opacity": 1
-             },
-             "children": [
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 -1.329,
-                 734.199
-                ],
-                "opacity": 0.92,
-                "x": 434.166,
-                "y": 362.32,
-                "width": 37,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4284114034
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 -1.329,
-                 734.199
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "600",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 452.666
-                ],
-                "y": [
-                 371.42
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "3,00 m",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "RNSVGGroup",
-         "props": {
-          "fill": {
-           "type": 0,
-           "payload": 4278190080
-          }
-         },
-         "children": null
-        },
-        {
-         "type": "RNSVGGroup",
-         "props": {
-          "fill": {
-           "type": 0,
-           "payload": 4278190080
-          }
-         },
-         "children": null
-        },
-        {
-         "type": "RNSVGGroup",
-         "props": {
-          "fill": {
-           "type": 0,
-           "payload": 4278190080
-          }
-         },
-         "children": [
           {
            "type": "RNSVGPath",
            "props": {
@@ -2160,26 +1729,6 @@
            "payload": 4278190080
           }
          },
-         "children": null
-        },
-        {
-         "type": "RNSVGGroup",
-         "props": {
-          "fill": {
-           "type": 0,
-           "payload": 4278190080
-          }
-         },
-         "children": null
-        },
-        {
-         "type": "RNSVGGroup",
-         "props": {
-          "fill": {
-           "type": 0,
-           "payload": 4278190080
-          }
-         },
          "children": [
           {
            "type": "RNSVGGroup",
@@ -2217,6 +1766,7 @@
             {
              "type": "RNSVGPath",
              "props": {
+              "pointerEvents": "none",
               "fill": null,
               "stroke": {
                "type": 0,
@@ -2273,6 +1823,7 @@
             {
              "type": "RNSVGPath",
              "props": {
+              "pointerEvents": "none",
               "fill": null,
               "stroke": {
                "type": 0,
@@ -2510,7 +2061,18 @@
              "children": null
             }
            ]
-          },
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
           {
            "type": "RNSVGGroup",
            "props": {
@@ -2831,544 +2393,213 @@
            },
            "children": [
             {
-             "type": "RNSVGGroup",
+             "type": "RNSVGLine",
              "props": {
               "fill": {
                "type": 0,
                "payload": 4278190080
-              }
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [
+               "3",
+               "3"
+              ],
+              "propList": [
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x1": 366.859,
+              "y1": 266.28,
+              "x2": 478.431,
+              "y2": 289.995
              },
-             "children": [
-              {
-               "type": "RNSVGLine",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4278190080
-                },
-                "stroke": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "strokeWidth": 1,
-                "strokeDasharray": [
-                 "3",
-                 "3"
-                ],
-                "propList": [
-                 "stroke",
-                 "strokeWidth",
-                 "strokeDasharray"
-                ],
-                "x1": 366.859,
-                "y1": 266.28,
-                "x2": 478.431,
-                "y2": 289.995
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGCircle",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "cx": 478.431,
-                "cy": 289.995,
-                "r": 2
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 67.064,
-                 -81.795
-                ],
-                "x": 409.645,
-                "y": 272.537,
-                "width": 26,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 67.064,
-                 -81.795
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "800",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 422.645
-                ],
-                "y": [
-                 282.137
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "2,07",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
+             "children": null
             },
             {
-             "type": "RNSVGGroup",
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 478.431,
+              "cy": 289.995,
+              "r": 2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGLine",
              "props": {
               "fill": {
                "type": 0,
                "payload": 4278190080
-              }
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [
+               "3",
+               "3"
+              ],
+              "propList": [
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x1": 366.859,
+              "y1": 266.28,
+              "x2": 267.004,
+              "y2": 245.055
              },
-             "children": [
-              {
-               "type": "RNSVGLine",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4278190080
-                },
-                "stroke": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "strokeWidth": 1,
-                "strokeDasharray": [
-                 "3",
-                 "3"
-                ],
-                "propList": [
-                 "stroke",
-                 "strokeWidth",
-                 "strokeDasharray"
-                ],
-                "x1": 366.859,
-                "y1": 266.28,
-                "x2": 267.004,
-                "y2": 245.055
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGCircle",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "cx": 267.004,
-                "cy": 245.055,
-                "r": 2
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 60.082,
-                 -60.307
-                ],
-                "x": 303.932,
-                "y": 250.067,
-                "width": 26,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.978,
-                 0.208,
-                 -0.208,
-                 0.978,
-                 60.082,
-                 -60.307
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "800",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 316.932
-                ],
-                "y": [
-                 259.667
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "1,86",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
+             "children": null
             },
             {
-             "type": "RNSVGGroup",
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 267.004,
+              "cy": 245.055,
+              "r": 2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGLine",
              "props": {
               "fill": {
                "type": 0,
                "payload": 4278190080
-              }
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [
+               "3",
+               "3"
+              ],
+              "propList": [
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x1": 366.859,
+              "y1": 266.28,
+              "x2": 344.409,
+              "y2": 371.899
              },
-             "children": [
-              {
-               "type": "RNSVGLine",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4278190080
-                },
-                "stroke": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "strokeWidth": 1,
-                "strokeDasharray": [
-                 "3",
-                 "3"
-                ],
-                "propList": [
-                 "stroke",
-                 "strokeWidth",
-                 "strokeDasharray"
-                ],
-                "x1": 366.859,
-                "y1": 266.28,
-                "x2": 344.409,
-                "y2": 371.899
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGCircle",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "cx": 344.409,
-                "cy": 371.899,
-                "r": 2
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 -30.423,
-                 600.61
-                ],
-                "x": 342.634,
-                "y": 313.489,
-                "width": 26,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 -30.423,
-                 600.61
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "800",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 355.634
-                ],
-                "y": [
-                 323.089
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "1,96",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
+             "children": null
             },
             {
-             "type": "RNSVGGroup",
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 344.409,
+              "cy": 371.899,
+              "r": 2
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGLine",
              "props": {
               "fill": {
                "type": 0,
                "payload": 4278190080
-              }
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4280245247
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [
+               "3",
+               "3"
+              ],
+              "propList": [
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x1": 366.859,
+              "y1": 266.28,
+              "x2": 378.715,
+              "y2": 210.505
              },
-             "children": [
-              {
-               "type": "RNSVGLine",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4278190080
-                },
-                "stroke": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "strokeWidth": 1,
-                "strokeDasharray": [
-                 "3",
-                 "3"
-                ],
-                "propList": [
-                 "stroke",
-                 "strokeWidth",
-                 "strokeDasharray"
-                ],
-                "x1": 366.859,
-                "y1": 266.28,
-                "x2": 378.715,
-                "y2": 210.505
-               },
-               "children": null
+             "children": null
+            },
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4280245247
               },
-              {
-               "type": "RNSVGCircle",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "cx": 378.715,
-                "cy": 210.505,
-                "r": 2
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGRect",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4294967295
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 62.097,
-                 553.468
-                ],
-                "x": 359.787,
-                "y": 232.792,
-                "width": 26,
-                "height": 11.2,
-                "rx": 3
-               },
-               "children": null
-              },
-              {
-               "type": "RNSVGText",
-               "props": {
-                "fill": {
-                 "type": 0,
-                 "payload": 4280245247
-                },
-                "propList": [
-                 "fill"
-                ],
-                "matrix": [
-                 0.208,
-                 -0.978,
-                 0.978,
-                 0.208,
-                 62.097,
-                 553.468
-                ],
-                "content": null,
-                "font": {
-                 "fontWeight": "800",
-                 "fontSize": 10,
-                 "textAnchor": "middle"
-                },
-                "x": [
-                 372.787
-                ],
-                "y": [
-                 242.392
-                ],
-                "dx": [],
-                "dy": [],
-                "rotate": []
-               },
-               "children": [
-                {
-                 "type": "RNSVGTSpan",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "content": "1,04",
-                  "font": {},
-                  "x": [],
-                  "y": [],
-                  "dx": [],
-                  "dy": [],
-                  "rotate": []
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
+              "propList": [
+               "fill"
+              ],
+              "cx": 378.715,
+              "cy": 210.505,
+              "r": 2
+             },
+             "children": null
             }
            ]
           },
@@ -4819,9 +4050,2205 @@
        "top": 0,
        "bottom": 0
       },
-      "pointerEvents": "box-none"
+      "pointerEvents": "none"
      },
-     "children": null
+     "children": [
+      {
+       "type": "View",
+       "props": {
+        "testID": "mots-du-plan",
+        "collapsable": false,
+        "style": [
+         {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         {
+          "transform": [
+           {
+            "translateX": 0
+           },
+           {
+            "translateY": 0
+           }
+          ]
+         }
+        ]
+       },
+       "children": [
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 39.742,
+           "height": 36.607,
+           "transform": [
+            {
+             "translateX": 369.329
+            },
+            {
+             "translateY": 180.935
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 39.742,
+             "height": 36.607,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 3.742,
+               "top": 0,
+               "width": 36,
+               "height": 19
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 36,
+                "height": 19,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 36,
+                  "height": 19,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 36,
+                "bbHeight": 19,
+                "minX": 373.071,
+                "minY": 180.935,
+                "vbWidth": 36,
+                "vbHeight": 19,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       48.14,
+                       -77.147
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 375.046,
+                      "y": 185.375,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       48.14,
+                       -77.147
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       391.071
+                      ],
+                      "y": [
+                       193.453
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "4,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 39.742,
+           "height": 36.607,
+           "transform": [
+            {
+             "translateX": 612.496
+            },
+            {
+             "translateY": 232.622
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 39.742,
+             "height": 36.607,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 3.742,
+               "top": 0,
+               "width": 36,
+               "height": 19
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 36,
+                "height": 19,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 36,
+                  "height": 19,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 36,
+                "bbHeight": 19,
+                "minX": 616.239,
+                "minY": 232.622,
+                "vbWidth": 36,
+                "vbHeight": 19,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       64.2,
+                       -126.575
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 618.214,
+                      "y": 237.062,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       64.2,
+                       -126.575
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       634.239
+                      ],
+                      "y": [
+                       245.14
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 36.607,
+           "height": 39.742,
+           "transform": [
+            {
+             "translateX": 621.238
+            },
+            {
+             "translateY": 387.77
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 36.607,
+             "height": 39.742,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 17.607,
+               "top": 3.742,
+               "width": 19,
+               "height": 36
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 19,
+                "height": 36,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 19,
+                  "height": 36,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 19,
+                "bbHeight": 36,
+                "minX": 638.844,
+                "minY": 391.513,
+                "vbWidth": 19,
+                "vbHeight": 36,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       112.982,
+                       958.547
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 632.319,
+                      "y": 404.453,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       112.982,
+                       958.547
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       648.344
+                      ],
+                      "y": [
+                       412.53
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 39.742,
+           "height": 36.607,
+           "transform": [
+            {
+             "translateX": 517.828
+            },
+            {
+             "translateY": 408.176
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 39.742,
+             "height": 36.607,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 17.607,
+               "width": 36,
+               "height": 19
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 36,
+                "height": 19,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 36,
+                  "height": 19,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 36,
+                "bbHeight": 19,
+                "minX": 517.828,
+                "minY": 425.782,
+                "vbWidth": 36,
+                "vbHeight": 19,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       102.209,
+                       -101.893
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 519.803,
+                      "y": 430.222,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       102.209,
+                       -101.893
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       535.828
+                      ],
+                      "y": [
+                       438.3
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 39.742,
+           "height": 36.607,
+           "transform": [
+            {
+             "translateX": 329.534
+            },
+            {
+             "translateY": 368.153
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 39.742,
+             "height": 36.607,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 17.607,
+               "width": 36,
+               "height": 19
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 36,
+                "height": 19,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 36,
+                  "height": 19,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 36,
+                "bbHeight": 19,
+                "minX": 329.534,
+                "minY": 385.759,
+                "vbWidth": 36,
+                "vbHeight": 19,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       89.773,
+                       -63.619
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 331.509,
+                      "y": 390.199,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       89.773,
+                       -63.619
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       347.534
+                      ],
+                      "y": [
+                       398.277
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "4,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 36.607,
+           "height": 39.742,
+           "transform": [
+            {
+             "translateX": 224.317
+            },
+            {
+             "translateY": 276.412
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 36.607,
+             "height": 39.742,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 19,
+               "height": 36
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 19,
+                "height": 36,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 19,
+                  "height": 36,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 19,
+                "bbHeight": 36,
+                "minX": 224.317,
+                "minY": 276.412,
+                "vbWidth": 19,
+                "vbHeight": 36,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       -102.775,
+                       461.908
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 217.792,
+                      "y": 289.352,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       -102.775,
+                       461.908
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       233.817
+                      ],
+                      "y": [
+                       297.43
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 36.607,
+           "height": 39.742,
+           "transform": [
+            {
+             "translateX": 443.166
+            },
+            {
+             "translateY": 349.92
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 36.607,
+             "height": 39.742,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 19,
+               "height": 36
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 19,
+                "height": 36,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 19,
+                  "height": 36,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 19,
+                "bbHeight": 36,
+                "minX": 443.166,
+                "minY": 349.92,
+                "vbWidth": 19,
+                "vbHeight": 36,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       -1.329,
+                       734.199
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 436.641,
+                      "y": 362.86,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       -1.329,
+                       734.199
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       452.666
+                      ],
+                      "y": [
+                       370.937
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 30,
+           "height": 19,
+           "transform": [
+            {
+             "translateX": 407.645
+            },
+            {
+             "translateY": 268.637
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 30,
+             "height": 19,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 30,
+               "height": 19
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 30,
+                "height": 19,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 30,
+                  "height": 19,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 30,
+                "bbHeight": 19,
+                "minX": 407.645,
+                "minY": 268.637,
+                "vbWidth": 30,
+                "vbHeight": 19,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       67.064,
+                       -81.795
+                      ],
+                      "opacity": 1,
+                      "testID": "plaque-de-cote",
+                      "x": 409.645,
+                      "y": 272.537,
+                      "width": 26,
+                      "height": 11.2,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4280245247
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       67.064,
+                       -81.795
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "800",
+                       "fontSize": 10,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       422.645
+                      ],
+                      "y": [
+                       281.687
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "2,07",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 30,
+           "height": 19,
+           "transform": [
+            {
+             "translateX": 301.932
+            },
+            {
+             "translateY": 246.167
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 30,
+             "height": 19,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 30,
+               "height": 19
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 30,
+                "height": 19,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 30,
+                  "height": 19,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 30,
+                "bbHeight": 19,
+                "minX": 301.932,
+                "minY": 246.167,
+                "vbWidth": 30,
+                "vbHeight": 19,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       60.082,
+                       -60.307
+                      ],
+                      "opacity": 1,
+                      "testID": "plaque-de-cote",
+                      "x": 303.932,
+                      "y": 250.067,
+                      "width": 26,
+                      "height": 11.2,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4280245247
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.978,
+                       0.208,
+                       -0.208,
+                       0.978,
+                       60.082,
+                       -60.307
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "800",
+                       "fontSize": 10,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       316.932
+                      ],
+                      "y": [
+                       259.217
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "1,86",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 19,
+           "height": 30,
+           "transform": [
+            {
+             "translateX": 346.134
+            },
+            {
+             "translateY": 304.089
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 19,
+             "height": 30,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 19,
+               "height": 30
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 19,
+                "height": 30,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 19,
+                  "height": 30,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 19,
+                "bbHeight": 30,
+                "minX": 346.134,
+                "minY": 304.089,
+                "vbWidth": 19,
+                "vbHeight": 30,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       -30.423,
+                       600.61
+                      ],
+                      "opacity": 1,
+                      "testID": "plaque-de-cote",
+                      "x": 342.634,
+                      "y": 313.489,
+                      "width": 26,
+                      "height": 11.2,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4280245247
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       -30.423,
+                       600.61
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "800",
+                       "fontSize": 10,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       355.634
+                      ],
+                      "y": [
+                       322.639
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "1,96",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 19,
+           "height": 30,
+           "transform": [
+            {
+             "translateX": 363.287
+            },
+            {
+             "translateY": 223.392
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scale": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 19,
+             "height": 30,
+             "transform": [
+              {
+               "scale": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 19,
+               "height": 30
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 19,
+                "height": 30,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 19,
+                  "height": 30,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 19,
+                "bbHeight": 30,
+                "minX": 363.287,
+                "minY": 223.392,
+                "vbWidth": 19,
+                "vbHeight": 30,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       62.097,
+                       553.468
+                      ],
+                      "opacity": 1,
+                      "testID": "plaque-de-cote",
+                      "x": 359.787,
+                      "y": 232.792,
+                      "width": 26,
+                      "height": 11.2,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4280245247
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0.208,
+                       -0.978,
+                       0.978,
+                       0.208,
+                       62.097,
+                       553.468
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "800",
+                       "fontSize": 10,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       372.787
+                      ],
+                      "y": [
+                       241.942
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "1,04",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
     },
     {
      "type": "View",

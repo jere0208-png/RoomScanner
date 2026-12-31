@@ -96,6 +96,7 @@ import { ECLAT_LAMPE,
   MAQUETTE,
   crepuscule,
   matieresDesSols,
+  plinthesDesPieces,
 } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
 import { accentsDesPieces, solsDesPieces } from '../ui/habillage';
@@ -736,7 +737,7 @@ export function Iso3DView({
       return piece === null || piece === focusRoomId;
     });
   }, [allFixtures, keptWalls, focusRoomId, walls, allRooms]);
-  const floors = useMemo(() => floorsOf(rooms), [rooms]);
+  const floors = useMemo(() => floorsOf(allRooms), [allRooms]);
   const roomNames = useMemo(
     () => new Map(rooms.map((r) => [r.id, r.name])),
     [rooms],
@@ -1416,6 +1417,8 @@ export function Iso3DView({
     une fois, avec tout ce qui a changé entre-temps.
   */
   const sceneGelee = useRef<Scene | null>(null);
+  /** La carte graphique dessine la maquette (voir plus bas) : elle seule reçoit les plinthes. */
+  const natif = gpu && !!RoomScanVisite && !pov && !light;
   // Scène partagée avec le PDF : mêmes onglets, mêmes bandes, mêmes couleurs.
   const scene = useMemo(
     () =>
@@ -1443,11 +1446,14 @@ export function Iso3DView({
             ceiling: showCeiling ? ceiling : [],
             // Parquet et carrelage, d'après le nom des pièces : le réalisme
             // du sol coûte quelques arêtes, pas un calque de plus.
-            matieres: matieresDesSols(rooms),
+            matieres: matieresDesSols(allRooms),
             // La peinture choisie, face par face : voir `ui/peintures`.
             peintures,
             sols,
             accents,
+            ...(natif ? { plinthes: plinthesDesPieces(rooms) } : null),
+            // Une pièce seule : le sol de la voisine se voit sous leur porte.
+            ...(natif && focusRoomId ? { autour: { walls, rooms: allRooms } } : null),
             routes: cableRoutes,
             routeHeights,
             /*
@@ -1492,6 +1498,8 @@ export function Iso3DView({
       showTextures,
       floors,
       rooms,
+      walls,
+      allRooms,
       peintures,
       sols,
       accents,
@@ -1501,6 +1509,7 @@ export function Iso3DView({
       batir,
       focusRoomId,
       enPause,
+      natif,
     ],
   );
   sceneGelee.current = scene;
@@ -1538,7 +1547,6 @@ export function Iso3DView({
     La première personne garde son chemin (l'exploration a le sien), et le
     rendu allégé des vignettes aussi : ni l'un ni l'autre ne tourne au doigt.
   */
-  const natif = gpu && !!RoomScanVisite && !pov && !light;
   const maquette = useMemo(
     () =>
       natif
@@ -1569,12 +1577,15 @@ export function Iso3DView({
         ? maillageDesMeubles(
             // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
             (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
-            groupesDesAppareils(
-              habillerLesTableaux(
-                (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
-                rail,
+            [
+              ...groupesDesAppareils(
+                habillerLesTableaux(
+                  (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
+                  rail,
+                ),
               ),
-            ),
+              ...(focusWallId ? [] : scene.ouvrages ?? []),
+            ],
           )
         : null,
     [natif, scene, focusWallId, rail],

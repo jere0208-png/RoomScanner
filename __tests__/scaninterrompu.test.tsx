@@ -22,7 +22,7 @@ import { RoomScan, scanEvents } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useRoomScan } from '../src/native/useRoomScan';
 import { ScanScreen } from '../src/screens/ScanScreen';
-import { useBilanStore } from '../src/store/bilanStore';
+import { useFinDuScan } from '../src/store/finDuScan';
 import { useScanStore } from '../src/store/scanStore';
 import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../src/ui/interruption';
 
@@ -108,21 +108,21 @@ describe('les passages qui manquent se disent', () => {
 
   const finir = async (perdus?: number) => {
     monter(<Sonde />);
-    useBilanStore.getState().fermer();
+    useFinDuScan.getState().fermer();
     (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces: carre, objects: [], modelPath: '', passages: 1, ...(perdus === undefined ? {} : { passagesPerdus: perdus }) });
     await act(async () => {
       await commandes.stop();
     });
-    return useBilanStore.getState().bilan;
+    return useFinDuScan.getState().fin;
   };
 
-  it('le bilan le dit en premier', async () => {
-    expect((await finir(1))?.conseilPrioritaire).toBe(phrasePassagesPerdus(1));
+  it('la page de fin le dit en premier, et propose de refaire', async () => {
+    expect(await finir(1)).toMatchObject({ incomplet: true, titre: 'Il manque une partie du scan', phrase: phrasePassagesPerdus(1), phraseDAbord: true });
   });
 
   it('rien à dire quand tout est réuni, ni avec un binaire d’avant', async () => {
-    expect((await finir(0))?.conseilPrioritaire).toBeUndefined();
-    expect((await finir())?.conseilPrioritaire).toBeUndefined();
+    expect((await finir(0))?.incomplet).toBe(false);
+    expect((await finir())?.incomplet).toBe(false);
   });
 });
 

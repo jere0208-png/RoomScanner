@@ -117,7 +117,7 @@ export function maillageDeLaMaquette(
     }
     const { tris, oriente, voulue } = triangles(face);
     if (tris.length === 0) continue;
-    if (!face.meuble && !face.appareil) {
+    if (!face.meuble && !face.appareil && !face.plinthe) {
       const n = normaleDuContour(face.pts);
       const tournee = voulue && n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0 ? { x: -n.x, y: -n.y, z: -n.z } : n;
       polys.push({ pts: face.pts, n: tournee });

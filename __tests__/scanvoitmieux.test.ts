@@ -119,7 +119,10 @@ describe('chaque mur, photographié et redressé', () => {
   it('va au mur qui le porte, sur la face d’où on le voyait, et le couvre', () => {
     // Le mur nord (z = 0), photographié depuis la pièce (les z positifs) :
     // c'est le côté de son axe z, +1.
-    const [p] = photosDesMurs([{ wallId: 'an', path: '/tmp/mur.jpg', cote: 1, at: 5 }], surfaces, walls);
+    const juge = { vu: { x0: 0, x1: 1, y0: 0.13, y1: 1 }, lumiere: 0.42, file: 1.7 };
+    const [p] = photosDesMurs([{ wallId: 'an', path: '/tmp/mur.jpg', cote: 1, at: 5, ...juge }], surfaces, walls);
+    // Ce que vaut la photo suit jusqu'au plan : la page des questions s'en sert pour la montrer ou non.
+    expect(p).toMatchObject(juge);
     expect(p).toBeDefined();
     const w = walls.find((x) => x.id === p.wallId)!;
     expect(Math.max(Math.abs(w.a.z), Math.abs(w.b.z))).toBeLessThan(0.05);
@@ -129,6 +132,9 @@ describe('chaque mur, photographié et redressé', () => {
     expect(p.calage.k).toBeCloseTo(1, 3);
     // Vue de l'autre côté du même mur, l'autre face.
     const [q] = photosDesMurs([{ wallId: 'an', path: '/tmp/mur2.jpg', cote: -1, at: 6 }], surfaces, walls);
+    // Une photo d'avant ces mesures ne prétend rien.
+    expect(q).not.toHaveProperty('vu');
+    expect(q).not.toHaveProperty('lumiere');
     expect(q.side).toBe(-p.side as 1 | -1);
   });
 

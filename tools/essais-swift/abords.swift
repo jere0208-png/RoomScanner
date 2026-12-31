@@ -1,0 +1,226 @@
+/*
+  LA MÉMOIRE DE PROFONDEUR, ET CE QU'ON Y RELIT — géométrie inventée : une
+  fenêtre de 1,20 m, un coffre de 14 cm sur 24 au-dessus, une gaine de 30 cm
+  sur 20 plus loin, une caméra de 256 par 192 points. Ce qu'on vérifie : un scan
+  court laisse assez de points, le DESSOUS du coffre en fait partie, la fenêtre
+  peut n'être annoncée qu'à la fin, et ne pas avoir regardé se dit. Et combien
+  coûtent une image et tout un logement, en temps et en mémoire.
+*/
+import Foundation
+import simd
+
+private typealias B = LectureDuRelief.Boite
+private let L = 256, H = 192
+
+private func fenetre(_ dx: Float = 0, _ dy: Float = 0) -> B {
+  B(transform: repere(0, SIMD3(dx, 1.5 + dy, 0)), dimensions: SIMD3(1.2, 1.0, 0))
+}
+private func mur(_ angle: Float = 0) -> B { B(transform: repere(angle, SIMD3(0.5, 1.25, 0)), dimensions: SIMD3(5, 2.5, 0)) }
+
+/// La caméra en `o`, tournée vers `vers`, la tête droite.
+private func oeil(_ o: SIMD3<Float>, vers: SIMD3<Float>, vitesse: Float = 0.3) -> (MemoireDeProfondeur.Oeil, simd_float4x4) {
+  let z = simd_normalize(o - vers)
+  let x = simd_normalize(SIMD3<Float>(z.z, 0, -z.x))
+  let y = SIMD3<Float>(z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x)
+  let m = simd_float4x4(columns: (SIMD4(x.x, x.y, x.z, 0), SIMD4(y.x, y.y, y.z, 0), SIMD4(z.x, z.y, z.z, 0), SIMD4(o.x, o.y, o.z, 1)))
+  return (MemoireDeProfondeur.Oeil(position: o, inverse: m.inverse, fx: 210, fy: 210, cx: 128, cy: 96,
+                                   largeur: Float(L), hauteur: Float(H), vitesse: vitesse), m)
+}
+
+/// Le mur (z = 0), le coffre et la gaine devant lui, le vide de la vitre, le sol : la distance le long de l'axe, ou rien.
+private func profondeur(_ o: SIMD3<Float>, _ d: SIMD3<Float>) -> Float? {
+  var t = Float.infinity
+  let boites: [[(Float, Float)]] = [[(-0.65, 0.65), (2.0, 2.24), (0, 0.14)], [(1.8, 2.1), (0, 2.5), (0, 0.2)]]
+  for b in boites {
+    var (de, a) = (Float(0), Float.infinity)
+    for k in 0..<3 {
+      let (p, q) = ((b[k].0 - o[k]) / d[k], (b[k].1 - o[k]) / d[k])
+      de = max(de, min(p, q))
+      a = min(a, max(p, q))
+    }
+    if de <= a, de > 0 { t = min(t, de) }
+  }
+  if d.y < 0 { t = min(t, -o.y / d.y) }
+  let mur = -o.z / d.z
+  let p = o + d * mur
+  let vitre = abs(p.x) < 0.6 && p.y > 1.0 && p.y < 2.0
+  if mur > 0, mur < t { return vitre ? nil : mur }
+  return t.isFinite ? t : nil
+}
+
+/// Une image : la carte de profondeur et sa confiance, comme ARKit les tend.
+private func image(_ o: SIMD3<Float>, _ m: simd_float4x4) -> [Float32] {
+  var z = [Float32](repeating: 0, count: L * H)
+  for j in 0..<H { for i in 0..<L {
+    let d = m * SIMD4<Float>((Float(i) + 0.5 - 128) / 210, -(Float(j) + 0.5 - 96) / 210, -1, 0)
+    if let t = profondeur(o, SIMD3(d.x, d.y, d.z)) { z[j * L + i] = t + bruit(0.004) }
+  } }
+  return z
+}
+
+/// Le temps passé dans la mémoire, seule (ms).
+@discardableResult
+private func regarder(
+  _ a: inout MemoireDeProfondeur, _ o: SIMD3<Float>, vers: SIMD3<Float>, vitesse: Float = 0.3, confiance: UInt8 = 2,
+  toute: [Float32]? = nil, decale: SIMD3<Float> = SIMD3(0, 0, 0)
+) -> Double {
+  let (_, m) = oeil(o, vers: vers, vitesse: vitesse)
+  let z = toute ?? image(o, m)
+  let (vue, pose) = oeil(o + decale, vers: vers + decale, vitesse: vitesse)
+  let sure = [UInt8](repeating: confiance, count: L * H)
+  let t = Date()
+  z.withUnsafeBytes { zb in
+    sure.withUnsafeBytes { sb in
+      a.verser(profondeur: zb.baseAddress!, ligne: L * 4, confiance: sb.baseAddress!, ligneConfiance: L, oeil: vue, pose: pose)
+    }
+  }
+  return Date().timeIntervalSince(t) * 1000
+}
+
+private struct Compte {
+  var face = 0, dessous = 0, mur = 0, total = 0
+  init(_ r: [String: Any]?) {
+    let v = r?["profondeur"] as? [Int] ?? []
+    total = v.count / 3
+    for i in stride(from: 0, to: v.count, by: 3) {
+      let (u, h, w) = (v[i], v[i + 1], v[i + 2])
+      if abs(u) < 600, h > 20, h < 220, abs(w - 140) < 20 { face += 1 }
+      if abs(u) < 600, abs(h) < 20, w > 30, w < 115 { dessous += 1 }
+      if abs(u) > 700, abs(w) < 20 { mur += 1 }
+    }
+  }
+}
+
+/// Une case du devant d'un mur, dépliée : le long, la profondeur, où elle regarde, un seul endroit.
+private func deplier(_ r: [String: Any]?) -> [(u: Float, w: Float, quoi: Int, seul: Bool)] {
+  guard let t = r?["cases"] as? String, let d = Data(base64Encoded: t) else { return [] }
+  let o = [UInt8](d)
+  return stride(from: 0, to: o.count, by: 4).map { i -> (u: Float, w: Float, quoi: Int, seul: Bool) in
+    let k: Int = Int(o[i]) + Int(o[i + 1]) * 256 + Int(o[i + 2]) * 65_536 + Int(o[i + 3]) * 16_777_216
+    let u: Float = (Float(k & 0x3FF) + 0.5) * 0.02
+    let w: Float = (Float((k >> 15) & 0x7F) + 0.5) * 0.01 - 0.4
+    return (u: u, w: w, quoi: (k >> 22) & 3, seul: k & (1 << 27) != 0)
+  }
+}
+
+/// Une gaine de 30 cm, de `de` à `de` + 0,30 le long du mur : ce qu'on en a.
+private struct Gaine {
+  var face = 0, joues = [0, 0], nu = 0, derriere = 0, deux = 0, total = 0
+  init(_ r: [String: Any]?, de: Float) {
+    for c in deplier(r) {
+      total += 1
+      if !c.seul { deux += 1 }
+      let u: Float = c.u - de
+      let dedans = u > 0.05 && u < 0.25
+      if dedans, c.w < 0.1 { derriere += 1 }
+      if c.quoi == 0, dedans, abs(c.w - 0.2) < 0.03 { face += 1 }
+      if c.quoi == 0, abs(c.w) < 0.03 { nu += 1 }
+      guard c.w > 0.04, c.w < 0.16 else { continue }
+      if abs(u) < 0.04, c.quoi == 3 { joues[0] += 1 }
+      if abs(u - 0.3) < 0.04, c.quoi == 2 { joues[1] += 1 }
+    }
+  }
+}
+
+func lesAbords() {
+  let debout: [Float] = (0..<8).flatMap { (k: Int) -> [Float] in [Float(k) * 0.1 - 0.4, 2.0] }
+  func rendu(_ a: MemoireDeProfondeur, _ b: LectureDuRelief.Boite? = nil, _ trajet: [Float]? = nil) -> [String: Any]? {
+    a.auHaut(b ?? fenetre(), sommets: [], trajet: trajet ?? debout)
+  }
+  func regard(_ r: [String: Any]?) -> [String: Int] { r?["regard"] as? [String: Int] ?? [:] }
+  func nombre(_ r: [String: Any]?, _ quoi: String) -> Int { (r?[quoi] as? [Int])?.count ?? 0 }
+
+  // Deux secondes devant le mur, SANS QU'AUCUNE FENÊTRE NE SOIT ANNONCÉE : dix images.
+  var court = MemoireDeProfondeur()
+  for k in 0..<10 { regarder(&court, SIMD3(Float(k) * 0.05 - 0.25, 1.45, 2.0), vers: SIMD3(0, 1.8, 0)) }
+  let r = rendu(court)
+  let c = Compte(r)
+  verifier("la fenêtre annoncée à la fin : la face, le mur et le DESSOUS du coffre y sont",
+           c.face > 200 && c.dessous > 25 && c.mur > 100, "\(c)")
+  verifier("et l'on sait qu'on l'a regardée", regard(r)["lent"] == 10, "\(regard(r))")
+
+  // Jamais levé les yeux : la baie est au bord haut de l'image, son dessus dehors.
+  var bas = MemoireDeProfondeur()
+  for _ in 0..<10 { regarder(&bas, SIMD3(0, 1.45, 1.2), vers: SIMD3(0, 0.9, 0)) }
+  verifier("le haut jamais dans le champ : « hors champ »", regard(rendu(bas))["champ"] == 0, "\(regard(rendu(bas)))")
+  var loin = MemoireDeProfondeur()
+  for _ in 0..<10 { regarder(&loin, SIMD3(0, 1.45, 4.5), vers: SIMD3(0, 1.8, 0)) }
+  let l = regard(rendu(loin))
+  verifier("de trop loin : vu, jamais de près, aucun point", l["champ"] == 10 && l["pres"] == 0 && l["lus"] == 0, "\(l)")
+  var vite = MemoireDeProfondeur()
+  for _ in 0..<10 { regarder(&vite, SIMD3(0, 1.45, 2), vers: SIMD3(0, 1.8, 0), vitesse: 3) }
+  let v = regard(rendu(vite))
+  verifier("trop vite : de près, jamais posé, aucun point", v["pres"] == 10 && v["lent"] == 0 && v["lus"] == 0, "\(v)")
+
+  // La confiance : basse, rien ; moyenne, à part ; et un point sûr chasse les moyens.
+  var basse = MemoireDeProfondeur()
+  for _ in 0..<5 { regarder(&basse, SIMD3(0, 1.45, 2), vers: SIMD3(0, 1.8, 0), confiance: 0) }
+  let part = (basse.bilan()["confiance"] as? [Int]) ?? []
+  verifier("confiance basse : comptée, jamais gardée", basse.compte == 0 && part == [0, 0, 100], "\(part)")
+  var moyen = MemoireDeProfondeur()
+  for _ in 0..<5 { regarder(&moyen, SIMD3(0, 1.45, 2), vers: SIMD3(0, 1.8, 0), confiance: 1) }
+  let rm = rendu(moyen)
+  verifier("confiance moyenne : rendue à part", nombre(rm, "profondeur") == 0 && nombre(rm, "moyens") > 1500 && moyen.points().isEmpty)
+  for _ in 0..<5 { regarder(&moyen, SIMD3(0, 1.45, 2), vers: SIMD3(0, 1.8, 0)) }
+  let rs = rendu(moyen)
+  verifier("un point sûr chasse les moyens", nombre(rs, "profondeur") > 10 * nombre(rs, "moyens"), "\(nombre(rs, "profondeur") / 3) sûrs, \(nombre(rs, "moyens") / 3) moyens")
+
+  // RoomPlan renomme, retourne, pose après coup : la mémoire n'en sait rien, et n'a pas à le savoir.
+  verifier("la fenêtre voisine n'hérite pas du regard", regard(rendu(court, fenetre(3.4)))["champ"] == 0)
+  let surPlace = rendu(court, nil, [])
+  verifier("un scan fait sur place sait de quel côté est la pièce", Compte(surPlace).face == c.face)
+  let tournee = B(transform: repere(.pi, SIMD3(0, 1.5, 0)), dimensions: SIMD3(1.2, 1.0, 0))
+  verifier("et RoomPlan peut retourner la fenêtre", abs(Compte(rendu(court, tournee, [])).face - c.face) < 5)
+  verifier("jamais regardée, pas de chemin : on ne devine pas le côté", rendu(MemoireDeProfondeur(), nil, []) == nil)
+
+  // LE DEVANT DU MUR : la gaine, ses deux joues, le nu à côté ; et le mur peut être retourné.
+  var large = MemoireDeProfondeur()
+  for k in 0..<30 {
+    let x = Float(k) * 0.1 - 0.5
+    let hauteurs: [Float] = [0.5, 1.3, 2.1]
+    regarder(&large, SIMD3<Float>(x, 1.45, 1.9), vers: SIMD3<Float>(1.0 + x * 0.4, hauteurs[k % 3], 0))
+  }
+  let chemin: [Float] = (0..<30).flatMap { (k: Int) -> [Float] in [Float(k) * 0.1 - 0.5, 1.9] }
+  // Le mur commence à −2 m : la gaine est à 3,80 m de son bout.
+  let g = Gaine(large.devant(mur(), baies: [fenetre()], meubles: [], trajet: chemin), de: 3.8)
+  verifier("la gaine : sa face, ses deux joues, le mur nu, rien derrière",
+           g.face > 150 && g.joues[0] > 10 && g.joues[1] > 10 && g.nu > 300 && g.derriere < g.face / 20, "\(g)")
+  verifier("vue de deux endroits, et on le sait", g.deux > g.total / 3)
+  let d = large.devant(mur(), baies: [fenetre(), fenetre(9)], meubles: [], trajet: chemin)
+  verifier("les baies du mur, à leur place", d?["baies"] as? [[Int]] == [[1400, 2600]], "\(String(describing: d?["baies"]))")
+  let inverse = Gaine(large.devant(mur(.pi), baies: [], meubles: [], trajet: chemin), de: 0.9)
+  verifier("le mur retourné : la même gaine, à l'autre bout, ses joues du bon côté",
+           abs(inverse.face - g.face) < g.face / 4 && inverse.joues[0] > 10 && inverse.joues[1] > 10, "\(inverse)")
+
+  // LE TEMPS ET LA MÉMOIRE. Une minute sur place, puis un logement sans fin : la même image, posée ailleurs.
+  var temps: [Double] = []
+  let o = SIMD3<Float>(0, 1.45, 2.0)
+  let vers = SIMD3<Float>(0, 1.5, 0)
+  let une = image(o, oeil(o, vers: vers).1)
+  for k in 0..<300 { temps.append(regarder(&court, o, vers: vers, toute: une, decale: SIMD3(Float(k % 20) * 0.02, 0, 0))) }
+  func ms(_ x: Double) -> String { String(format: "%.2f", x) }
+  let tries = temps.sorted()
+  let apres = Compte(rendu(court))
+  verifier("une minute devant : borné, et le dessous y est encore",
+           apres.total <= MemoireDeProfondeur.POINTS_RENDUS && apres.dessous > 20, "\(apres), \(ms(tries[150])) ms par image, pire \(ms(tries[299])) (Linux)")
+  var logement = MemoireDeProfondeur()
+  temps = []
+  var points: [(Int, Int)] = []
+  for k in 0..<3000 {
+    temps.append(regarder(&logement, o, vers: vers, toute: une, decale: SIMD3(Float(k % 60) * 0.5, 0, Float(k / 60) * 0.7)))
+    if k % 500 == 499 { points.append((logement.compte, logement.octetsPris)) }
+  }
+  let long = temps.sorted()
+  let mo = points.map { "\($0.0) cases \(String(format: "%.1f", Double($0.1) / 1e6)) Mo" }.joined(separator: ", ")
+  verifier("un logement sans fin : la mémoire s'arrête à son plafond, et le dit",
+           logement.octetsPris < 19_000_000 && logement.places == MemoireDeProfondeur.PLACES_MAX && logement.refus > 0, mo)
+  verifier("et une image ne coûte pas plus cher à la fin", long[1500] < 25,
+           "médiane \(ms(long[1500])) ms, 99 sur 100 sous \(ms(long[2970])), pire \(ms(long[2999])) (Linux)")
+  verifier("ce qui était déjà vu reste lisible", logement.points().count > 100_000)
+  let t = Date()
+  _ = logement.auHaut(fenetre(), sommets: [], trajet: debout)
+  let tb = Date().timeIntervalSince(t) * 1000
+  let t2 = Date()
+  _ = logement.devant(mur(), baies: [], meubles: [], trajet: chemin)
+  print("     relire, mémoire pleine : une baie \(ms(tb)) ms, un mur \(ms(Date().timeIntervalSince(t2) * 1000)) ms (Linux)")
+}

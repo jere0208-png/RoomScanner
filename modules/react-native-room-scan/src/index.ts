@@ -116,6 +116,12 @@ export interface ObjectData {
   baseWidth?: number;
   baseDepth?: number;
   /**
+   * L'APP A CHOISI SON CAP, et peut encore le tourner dos au mur qu'on lui
+   * fait toucher. Posé avec un meuble du catalogue, retiré dès qu'on le tourne
+   * à la main : absent (relevé au scan, vieux dossier), son cap ne se touche pas.
+   */
+  capAuto?: boolean;
+  /**
    * CE QUE ROOMPLAN PRÉCISE DU MEUBLE (iOS 17) : « SofaType:lShaped »,
    * « ChairType:stool », « TableShapeType:circularElliptic »,
    * « StorageType:shelf »… Le modèle 3D s'en sert pour choisir sa forme.
@@ -197,6 +203,244 @@ export interface EnergieDuScan {
   thermique?: string;
 }
 
+/** Ce qu'une matière du LiDAR (maillage, profondeur) a vu des murs, en carreaux de 10 cm. */
+export interface MatiereLue {
+  points: number;
+  /** Carreaux assez vus pour être lus. */
+  vus: number;
+  /** Carreaux de 6 à 20 cm devant leur mur, dont ceux juste au-dessus d'une baie. */
+  relief: number;
+  dessusDesBaies: number;
+  /** Écart d'un mur plat à lui-même, et au mur de RoomPlan (mm). */
+  bruit: number;
+  decalage: number;
+}
+
+/** Une part d'un mur, de 0 à 1, depuis le coin HAUT GAUCHE de sa photo (y descend). */
+export interface PartDuMur {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** De quoi savoir si une photo de mur est montrable. Un champ absent : non mesuré. */
+export interface JugementDePhoto {
+  /** Le plus grand rectangle du mur entièrement dans l'image ; hors de lui, un gris neutre peut-être. */
+  vu?: PartDuMur;
+  /** Clarté moyenne du mur, de 0 (noir) à 1. */
+  lumiere?: number;
+  /** Filé, en pixels de la photo (1280 de large). */
+  file?: number;
+}
+
+/** Le relief, de son départ à « Terminer ». Tous les temps en dixièmes de seconde. */
+export interface FilDuRelief {
+  /** Le mot exact : `lu`, ou pourquoi il ne l'est pas. */
+  raison: string;
+  /** Combien de fois RoomPlan a dit « je pars ». */
+  departs: number;
+  /** Combien de fois il a remis sa configuration par-dessus la nôtre. */
+  pertes: number;
+  duree: number;
+  /** Première fois : image, suivi, configuration, demande, prise, repris, ancre, plan, profondeurAvant, profondeurApres. */
+  temps: Record<string, number>;
+  /** Le temps laissé au maillage, demandé et suivi bon. */
+  laisse?: number;
+  ancresFin: number;
+  imageFin: boolean;
+  /** Le nom de la configuration de RoomPlan, et ce qu'elle demandait AVANT notre geste. */
+  sorte?: string;
+  avant?: { relief: number; profondeur: boolean; carte: boolean };
+}
+
+/**
+ * CE QUE LE SCAN DIT DE LUI-MÊME — des nombres et des mots, jamais de
+ * géométrie. Ils répondent, sur un vrai iPhone, à ce qu'on ne peut que
+ * supposer ici : le relief est-il allumé, par qui, que coûte-t-il, et quelle
+ * matière voit les coffres (voir `RoomScanRelief.swift`).
+ */
+export interface MesuresDuScan {
+  secondes: number;
+  relief: {
+    /** Qui a allumé le maillage. */
+    par: 'roomplan' | 'echoplan' | 'personne';
+    /**
+     * Pourquoi il est éteint à la fin : ios, appareil, inconnue, chaleur,
+     * suivi, images, memoire, ecrase, relances, panne, plantage. Absent s'il tourne.
+     */
+    eteint?: string;
+    classe: boolean;
+    /** `planeDetection` réellement en cours : 0 aucun plan, 1 horizontaux, 2 verticaux, 3 les deux. */
+    plans?: number;
+    relances: number;
+    /** Secondes avant la première ancre ; absent si aucune n'est venue. */
+    premiereAncre?: number;
+    ancresMax: number;
+    /** Part des images portant une carte de profondeur (%). */
+    profondeur: number;
+    profondeurDemandee: boolean;
+    /** Ce qui s'est passé, dans l'ordre : même un scan de dix secondes répond (voir `ChronologieDuRelief`). */
+    fil?: FilDuRelief;
+  };
+  images: {
+    affichees: number;
+    /** Images par seconde à l'écran, seconde médiane. */
+    mediane: number;
+    perdues: number;
+    /** Arrêts de plus d'un dixième de seconde, et le pire (ms). */
+    arrets: number;
+    pireArret: number;
+    /** Images par seconde de la caméra : médiane, pire mesure, promises par le format. */
+    camera: number;
+    cameraPire: number;
+    cameraAttendue: number;
+    /** La seconde qui suit chacune de nos relances, comptée à part. */
+    relance?: { affichees: number; perdues: number; pireArret: number };
+    /** Notre travail sur le fil principal : microsecondes par image, pire coup (ms). */
+    nousParImage: number;
+    nousPire: number;
+  };
+  /** Secondes de suivi limité. */
+  suiviLimite: number;
+  /** 0 frais, 1 tiède, 2 chaud, 3 brûlant. */
+  chaleurPire: number;
+  secondesChaud: number;
+  /** Mémoire encore disponible au plus bas (Mo). */
+  memoireLibreMin?: number;
+  /** L'écran était filmé (mode diagnostic) : les images comptées en pâtissent. */
+  ecranFilme: boolean;
+  economie: boolean;
+  /** Pas de maillage : aucune session à lire, ou il est arrivé trop tard. */
+  maillageAbsent?: 'session' | 'retard';
+  /** En pause, où ARKit reste chaud : combien de temps, et la pire chaleur (0 à 3). */
+  pause?: { secondes: number; chaleurPire: number };
+  /** Photos de mur : combien, et au pire (ms) l'image d'ARKit retenue, puis le travail sur sa copie. */
+  photos?: {
+    prises: number;
+    tenuePire: number;
+    travailPire: number;
+    /** Écartées avant tout travail : la main bougeait trop. */
+    filees?: number;
+    /** Ce que vaut chaque photo gardée, pour régler les seuils (quarante au plus). */
+    vues?: JugementDePhoto[];
+  };
+  /** De « Terminer » au relevé rendu (ms). */
+  attente?: number;
+  lecture?: {
+    murs: number;
+    mursNonOrientes: number;
+    carreaux: number;
+    /** Carreaux que les deux matières voient en relief. */
+    accord: number;
+    maillage: MatiereLue;
+    profondeur: MatiereLue;
+    /**
+     * Au haut de chaque baie, tranche de 5 cm par tranche, de 30 cm sous son
+     * haut à 60 au-dessus : l'avancée médiane (mm) devant le mur, `null` si
+     * rien n'y a été vu. À comparer à la cote prise au mètre.
+     */
+    baies?: { maillage: (number | null)[]; profondeur: (number | null)[] }[];
+    /** Passages réunis ; ceux que le maillage ne recouvre pas ; ceux qu'on ne sait pas placer. */
+    passages?: number;
+    decales?: number;
+    sansPlace?: number;
+    /** Part des murs où passe le maillage (%), au pire des passages. */
+    recouvre?: number;
+    /** Images dont la profondeur a été gardée. */
+    prises: number;
+    /** Plus grand côté des triangles du maillage (mm) : médiane, neuvième décile. */
+    areteMediane?: number;
+    areteGrande?: number;
+    /** Durée de cette comparaison (ms). */
+    calcul: number;
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
+    memoire?: { cases: number; refus: number; prises: number; octets: number; confiance: number[] };
+  };
+}
+
+/**
+ * CE QU'ON A VU AU HAUT D'UNE BAIE (natif : `RoomScanAbords.swift`). Des points en
+ * millimètres, à la suite : le long du mur depuis son axe, depuis son haut,
+ * vers la pièce. Et ce qu'on a regardé, en images : son dessus dans le champ,
+ * d'assez près, assez lentement ; puis les points gardés, sûrs et moyens. Lus à l'arrivée, puis jetés (`geometry/hautDeBaie`).
+ */
+export interface AbordsDeBaie {
+  profondeur: number[];
+  /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
+  moyens?: number[];
+  maillage: number[];
+  regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
+}
+
+/**
+ * CE QUI SE TIENT DEVANT UN MUR, tel que le natif le rend (`RoomScanAbords.swift`,
+ * `devant`) : lu à l'arrivée par `geometry/retours`, puis jeté.
+ */
+export interface DevantDeMur {
+  id: string;
+  longueur: number;
+  hauteur: number;
+  /** De quel côté de son axe est la pièce : `(−uz, ux)` si 1, l'opposé si −1. */
+  cote: number;
+  /** Des cases de quatre octets, en base 64 : place, orientation, nombre, valeur. */
+  cases: string;
+  /** Ce que RoomPlan met devant lui, le long du mur (mm). */
+  baies: number[][];
+  meubles: number[][];
+  /** Son milieu et son axe au plan : `[x, z, ux, uz]` ; absent si l'on ne sait pas où il est. */
+  place?: number[];
+}
+
+/** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */
+export interface RetourDuMur {
+  mur: string;
+  etat: 'retour' | 'rien' | 'pasRegarde';
+  /** La part de la longueur vraiment vue. */
+  vu: number;
+  longueur: number;
+  cote: number;
+  place?: number[];
+  /** De `de` à `a` le long du mur, et ce qu'il avance (négatif : le mur recule), en mètres. */
+  retours: { type: 'saillie' | 'refend'; de: number; a: number; avance: number }[];
+  doutes: { raison: string; largeur: number; avance: number }[];
+  /** Le tremblement du mur nu (m) ; absent quand on n'en a pas vu assez. */
+  tremble?: number;
+}
+
+/** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
+export interface HautDeBaie {
+  etat: 'rien' | 'coffre' | 'pasRegarde' | 'doute';
+  raison?:
+    /** Autre chose qu'un coffre, reconnu : on ne pose rien, on ne doute pas. */
+    | 'plis' | 'mince' | 'detache' | 'retombee' | 'profond' | 'etroit' | 'haut'
+    /** Le plafond est au ras de la baie : pas la place d'un coffre. */
+    | 'plafond'
+    /** Une boîte sans dessous vu ; une boîte qui peut être un climatiseur ou un meuble ; vue par le maillage seul,
+     * ou par des points dont l'iPhone n'était sûr qu'à moitié. */
+    | 'sansDessous' | 'boite' | 'irregulier' | 'maillageSeul' | 'moyens'
+    /** Elle déborde la baie de plus de vingt-cinq centimètres : une poutre, une retombée. */
+    | 'deborde'
+    /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu. */
+    | 'horsChamp' | 'loin' | 'vite' | 'sansPoint' | 'cote';
+  /** Dans le repère de la baie (m) : ce qu'il avance, son bas et son haut, ses bouts. */
+  coffre?: { avance: number; bas: number; haut: number; gauche: number; droite: number };
+  /** Ce qui a emporté la décision. */
+  preuves?: {
+    face: number; plis: number; dessous: number; pente: number; colle: number;
+    /** Ce qu'elle avance, sa hauteur, ce qu'elle déborde de la baie, ce que tremble le mur (m). */
+    avance: number; hauteur: number; deborde: number; tremble: number;
+    /** La largeur sur laquelle la profondeur passe du mur à la face (m) : le vrai flou des arêtes. */
+    marche?: number;
+  };
+  /** Part de la largeur de la baie vue au-dessus d'elle (0 à 1). */
+  vu: number;
+  /** Les deux matières s'accordent-elles ? Absent : une seule parlait. */
+  accord?: boolean;
+  /** Ce qu'on a regardé (voir `AbordsDeBaie`). */
+  regard?: AbordsDeBaie['regard'];
+}
+
 /**
  * Résultat d'un scan : le logement d'un seul tenant.
  *
@@ -213,6 +457,8 @@ export interface ScanResult {
   trajet?: number[];
   /** Durée, batterie consommée, chaleur : voir `EnergieDuScan`. */
   energie?: EnergieDuScan;
+  /** Relief, images, chaleur, lecture : voir `MesuresDuScan`. */
+  mesures?: MesuresDuScan;
   /**
    * LE MAILLAGE LIDAR relevé à l'arrêt : combien d'ancres, de faces, s'il
    * est classé, et le fichier où il est écrit (voir `geometry/maillage`).
@@ -250,6 +496,14 @@ export interface ScanResult {
       oriente?: boolean;
     }
   >;
+  /** Le haut de chaque baie, brut ; ôté dès l'arrivée, remplacé par `hauts`. */
+  abords?: Record<string, AbordsDeBaie>;
+  /** Le devant de chaque mur, brut ; ôté dès l'arrivée. */
+  devants?: DevantDeMur[];
+  /** Le même, lu ; absent d'un relevé d'avant. */
+  retours?: RetourDuMur[];
+  /** Le même, tranché ; absent d'un relevé d'avant. */
+  hauts?: Record<string, HautDeBaie>;
   /**
    * L'ENCADREMENT RÉEL DE CHAQUE BAIE, par identifiant de surface : à
    * travers chaque tableau (gauche vers le bout A, droite vers le bout B) et
@@ -333,6 +587,9 @@ export interface ScanResult {
     dx?: number;
     dz?: number;
     longueur?: number;
+    vu?: PartDuMur;
+    lumiere?: number;
+    file?: number;
   }[];
   /** Chemin local du modèle 3D (.usdz sur iOS, .obj sur Android). */
   modelPath: string;
@@ -438,6 +695,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           lumière égale d'avant.
         */
         baies?: number[];
+        /** Le plan a un garde-corps : dehors, une pelouse au lieu de la terrasse. */
+        jardin?: boolean;
         /*
           LES VRAIES IMAGES DU RELEVÉ — leurs chemins, et les faces qu'elles
           habillent : seize nombres par triangle (voir `geometry/habillage`).
@@ -642,6 +901,22 @@ export const RoomScan = {
   abandon: (): void =>
     RoomScanModule?.abandonRoomScan ? RoomScanModule.abandonRoomScan() : RoomScanModule.pauseRoomScan(),
   resume: (): void => RoomScanModule.resumeRoomScan(),
+
+  /**
+   * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou
+   * `startAdditional`. L'iPhone garde les passages du plan : sans ça, la pièce
+   * refaite se réunissait à celle qu'on refait, ratée comprise. Ils attendent
+   * sous ce numéro. `false` : un binaire d'avant, qui n'a rien gardé.
+   */
+  mettreDeCote: (jeton: number): boolean => {
+    if (!RoomScanModule?.mettreDeCoteLeScan) return false;
+    RoomScanModule.mettreDeCoteLeScan(jeton);
+    return true;
+  },
+  /** Le plan reprend les passages gardés sous ce numéro, et la pièce suivante se raccordera encore. */
+  reprendreDeCote: (jeton: number): void => RoomScanModule?.reprendreDeCote?.(jeton),
+  /** Oublie tout ce qui attendait, sauf ces numéros. */
+  garderDeCote: (jetons: number[]): void => RoomScanModule?.garderDeCote?.(jetons),
 
   /**
    * Photo de repérage : l'appareil photo du système, puis DEUX choses — le

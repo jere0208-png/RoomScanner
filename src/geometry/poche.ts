@@ -39,15 +39,19 @@
  * Les corps de murs, eux, restent : ils donnent les FACES (`wallFace`), donc
  * les cotes de l'établi. Ils ne sont simplement plus dessinés.
  */
+import { glisse, placeDuPanneau } from './modelesOuvertures';
 import {
   demiFacesDe,
   epaisseurDe,
+  estGardeCorps,
   jonctionsDeMurs,
+  jonctionsDetaillees,
   pointOnSeg,
   roomParts,
   wallQuadsOf,
   type Pt,
   type RoomShape,
+  type WallQuad,
   type WallSeg,
 } from './floorplan';
 
@@ -122,11 +126,16 @@ export function region(A: Poly[], B: Poly[] = []): Poly[] {
 
   // Les points se recollent au micron : deux calculs du même croisement
   // doivent tomber sur le même sommet, sinon les contours ne se ferment pas.
+  // (Un sommet recollé est UN objet : son rang suffit ensuite à le nommer.)
   const grille = new Map<string, Pt>();
+  const rangs = new Map<Pt, number>();
   const Q = 1e-6;
   const canon = (p: Pt): Pt => {
     const ix = Math.round(p.x / Q);
     const iz = Math.round(p.z / Q);
+    // Le plus souvent il est déjà là, au même micron : les huit voisins attendent.
+    const ici = grille.get(`${ix}:${iz}`);
+    if (ici) return ici;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         const deja = grille.get(`${ix + dx}:${iz + dz}`);
@@ -134,9 +143,10 @@ export function region(A: Poly[], B: Poly[] = []): Poly[] {
       }
     }
     grille.set(`${ix}:${iz}`, p);
+    rangs.set(p, rangs.size);
     return p;
   };
-  const cle = (p: Pt) => `${Math.round(p.x / Q)}:${Math.round(p.z / Q)}`;
+  const cle = (p: Pt): number => rangs.get(p)!;
 
   /*
     LES CROISEMENTS, PAR BALAYAGE — les bords triés par leur abscisse
@@ -214,16 +224,16 @@ export function region(A: Poly[], B: Poly[] = []): Poly[] {
   }
 
   // Un même bord vu par deux murs n'en fait qu'un.
-  const vus = new Set<string>();
+  const vus = new Set<number>();
   const uniques = morceaux.filter((m) => {
-    const k = `${cle(m.a)}>${cle(m.b)}`;
+    const k = cle(m.a) * rangs.size + cle(m.b);
     if (vus.has(k) || cle(m.a) === cle(m.b)) return false;
     vus.add(k);
     return true;
   });
 
   // Les morceaux se chaînent en contours.
-  const partants = new Map<string, number[]>();
+  const partants = new Map<number, number[]>();
   uniques.forEach((m, i) => {
     const k = cle(m.a);
     const l = partants.get(k) ?? [];
@@ -342,6 +352,8 @@ export interface BaieDuPoche {
    * relevé d'un côté. Le vitrage s'y dessine.
    */
   coeur: number;
+  /** Le mur libre de part et d'autre, pour ce qui coulisse (voir `placeDuPanneau`). */
+  libre?: { a: number; b: number };
 }
 
 export interface Poche {
@@ -357,9 +369,12 @@ export function porteurDe(o: WallSeg, walls: WallSeg[]): WallSeg | null {
   let ecart = Infinity;
   for (const w of walls) {
     if (w.type !== 'wall' && w.type !== undefined) continue;
+    const tol = Math.max(epaisseurDe(w), 0.1);
+    // Trop loin pour y toucher : inutile de mesurer.
+    if (Math.min(w.a.x, w.b.x) - tol > o.a.x || Math.max(w.a.x, w.b.x) + tol < o.a.x) continue;
+    if (Math.min(w.a.z, w.b.z) - tol > o.a.z || Math.max(w.a.z, w.b.z) + tol < o.a.z) continue;
     const da = pointOnSeg(o.a, w.a, w.b);
     const db = pointOnSeg(o.b, w.a, w.b);
-    const tol = Math.max(epaisseurDe(w), 0.1);
     if (da.dist > tol || db.dist > tol) continue;
     if (da.t < -0.02 || da.t > 1.02 || db.t < -0.02 || db.t > 1.02) continue;
     const e = da.dist + db.dist;
@@ -373,8 +388,44 @@ export function porteurDe(o: WallSeg, walls: WallSeg[]): WallSeg | null {
 
 let memo: { walls: WallSeg[]; openings: WallSeg[]; rooms: RoomShape[] | undefined; facade: number; poche: Poche } | null = null;
 
+/**
+ * LES MURS SANS LES GARDE-CORPS : ce qui est plein. Leurs onglets restent ceux du
+ * plan entier — les cotes ne bougent pas — sauf au bout qui ne touchait qu'un
+ * garde-corps : il se coupe droit, au lieu de garder la pointe de l'onglet.
+ */
+export function maconnerieSeule(
+  walls: WallSeg[],
+  quads: Map<string, WallQuad> = wallQuadsOf(walls),
+): { murs: WallSeg[]; quads: Map<string, WallQuad>; jonctions: Poly[] } {
+  const gardes = walls.filter(estGardeCorps);
+  if (gardes.length === 0) return { murs: walls, quads, jonctions: jonctionsDeMurs(walls, undefined, quads) };
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.01;
+  const murs = walls.filter((w) => !estGardeCorps(w));
+  const touche = (w: WallSeg, p: Pt) => pres(w.a, p) || pres(w.b, p);
+  const bras = (p: Pt) => murs.filter((w) => touche(w, p)).length;
+  const finit = (p: Pt) => bras(p) === 1 && gardes.some((w) => touche(w, p));
+  const droits = new Map(quads);
+  for (const w of murs) {
+    const q = quads.get(w.id);
+    const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+    if (!q || L < 1e-6) continue;
+    const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+    const pied = (face: Pt, p: Pt) => {
+      const t = (p.x - face.x) * u.x + (p.z - face.z) * u.z;
+      return { x: face.x + u.x * t, z: face.z + u.z * t };
+    };
+    const neuf = { ...q };
+    if (finit(w.a)) Object.assign(neuf, { a1: pied(q.a1, w.a), a2: pied(q.a2, w.a) });
+    if (finit(w.b)) Object.assign(neuf, { b1: pied(q.b1, w.b), b2: pied(q.b2, w.b) });
+    droits.set(w.id, neuf);
+  }
+  const jonctions = jonctionsDetaillees(walls, undefined, quads).filter((j) => bras(j.p) >= 2).map((j) => j.poly);
+  return { murs, quads: droits, jonctions };
+}
+
 /** La maçonnerie à l'épaisseur des murs, avec le cœur de leurs nœuds. */
-function corpsDesMurs(walls: WallSeg[], quads = wallQuadsOf(walls)): Poly[] {
+function corpsDesMurs(tous: WallSeg[], onglets = wallQuadsOf(tous), pleins = maconnerieSeule(tous, onglets)): Poly[] {
+  const { murs: walls, quads, jonctions } = pleins;
   const corps: Poly[] = [];
   for (const w of walls) {
     if (Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) < 1e-6) continue;
@@ -384,7 +435,7 @@ function corpsDesMurs(walls: WallSeg[], quads = wallQuadsOf(walls)): Poly[] {
   }
   // Le cœur des nœuds de trois murs : la maçonnerie commune, sans laquelle
   // les murs ne se toucheraient qu'en un point.
-  corps.push(...jonctionsDeMurs(walls, undefined, quads));
+  corps.push(...jonctions);
   return corps;
 }
 
@@ -403,9 +454,10 @@ let memoBati: { walls: WallSeg[]; contours: Poly[] } | null = null;
  */
 export function dansLeBati(walls: WallSeg[], p: Pt): boolean {
   if (!memoBati || memoBati.walls !== walls) {
+    // Un garde-corps compte ici : le balcon reste du bâti, ses cotes ne changent pas de côté.
     // Les contours extérieurs seuls : les trous sont les pièces et les vides
     // murés, que le contour extérieur entoure déjà.
-    memoBati = { walls, contours: region(corpsDesMurs(walls)).filter((c) => aireSignee(c) > 0) };
+    memoBati = { walls, contours: region(corpsDesMurs(walls, undefined, { murs: walls, quads: wallQuadsOf(walls), jonctions: jonctionsDeMurs(walls) })).filter((c) => aireSignee(c) > 0) };
   }
   return memoBati.contours.some((c) => dansPoly(p, c));
 }
@@ -447,14 +499,34 @@ export function pocheDUnePartie(
 ): Poly[] {
   if (partie.length === 0) return [];
   const ids = new Set(partie.map((w) => w.id));
-  const baies = plan.baies.filter((o) => ids.has(porteurDe(o, plan.tous)?.id ?? ''));
+  // Seul ce qui est tout près compte : le reste de l'étage n'a rien à dire ici.
+  const autour = boiteDe(partie.flatMap((w) => [w.a, w.b]));
+  const pres = (b: Boite) => b.x0 < autour.x1 + 1 && b.x1 > autour.x0 - 1 && b.z0 < autour.z1 + 1 && b.z1 > autour.z0 - 1;
+  const voisins = plan.tous.filter((w) => pres(boiteDe([w.a, w.b])));
+  const baies = plan.baies.filter((o) => pres(boiteDe([o.a, o.b])) && ids.has(porteurDe(o, voisins)?.id ?? ''));
+  const pieces = contoursDesPieces(plan.parts).filter((p) => pres(boiteDe(p)));
   // Là où la partie se coupe du reste, son bout n'est pas une façade : le mur voisin le continue.
-  const coupes = plan.tous.filter((w) => !ids.has(w.id)).flatMap((w) => [w.a, w.b]);
+  const coupes = voisins.filter((w) => !ids.has(w.id)).flatMap((w) => [w.a, w.b]);
   const coupe = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.z - a.z) < 0.4 && coupes.some((p) => pointOnSeg(p, a, b).dist < 0.12);
-  return batirLePoche(corpsDesMurs(partie, plan.quads), plan.tous, baies, contoursDesPieces(plan.parts), SUREPAISSEUR_FACADE, coupe).contours;
+  return batirLePoche(corpsDesMurs(partie, plan.quads), plan.tous, baies, pieces, SUREPAISSEUR_FACADE, { voisins, coupe }).contours;
 }
 
-function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], pieces: Pt[][], facade: number, coupe?: (a: Pt, b: Pt) => boolean): Poche {
+/** Le contour, avec un sommet de plus en face de chaque point qui le touche presque. */
+function recouper(c: Poly, points: Pt[]): Poly {
+  return c.flatMap((a, i) => {
+    const b = c[(i + 1) % c.length];
+    const ts = points
+      .map((p) => pointOnSeg(p, a, b))
+      .filter(({ dist, t }) => dist < 0.35 && t > 1e-3 && t < 1 - 1e-3)
+      .map(({ t }) => t)
+      .sort((x, y) => x - y);
+    return [a, ...ts.filter((t, k) => k === 0 || t - ts[k - 1] > 1e-6).map((t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }))];
+  });
+}
+
+function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], pieces: Pt[][], facade: number, partie?: { voisins: WallSeg[]; coupe: (a: Pt, b: Pt) => boolean }): Poche {
+  // Pour une partie du plan, un bord ou une baie ne se cherche que chez ses voisins.
+  const pres = partie?.voisins ?? walls;
   const dansUnePiece = (p: Pt) => pieces.some((poly) => dansPoly(p, poly));
   /*
     L'ÉPAISSEUR CHOISIE EST L'ÉPAISSEUR DESSINÉE — revue « Sophie » : une
@@ -465,7 +537,7 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
   */
   const epaisseurDite = (a: Pt, b: Pt) => {
     const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-    return walls.some((w) => {
+    return pres.some((w) => {
       if (w.epaisseur === undefined) return false;
       const { dist, t } = pointOnSeg(m, w.a, w.b);
       if (t < -1e-6 || t > 1 + 1e-6) return false;
@@ -480,8 +552,12 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
   // 2. La bande de façade, le long des bords extérieurs qui donnent dehors.
   const bandes: Poly[] = [];
   if (facade > 0) {
-    for (const c of brute) {
-      if (aireSignee(c) <= 0) continue; // un trou : une pièce, pas le dehors
+    // Sans le mur du balcon, la façade est d'un seul trait : elle se recoupe au
+    // pied du garde-corps, dehors d'un côté, sur le balcon de l'autre.
+    const pieds = walls.filter(estGardeCorps).flatMap((w) => [w.a, w.b]);
+    for (const entier of brute) {
+      if (aireSignee(entier) <= 0) continue; // un trou : une pièce, pas le dehors
+      const c = pieds.length > 0 ? recouper(entier, pieds) : entier;
       const n = c.length;
       const dehors: boolean[] = [];
       const normales: Pt[] = [];
@@ -493,7 +569,7 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
         const nr = { x: (b.z - a.z) / L, z: -(b.x - a.x) / L };
         normales.push(nr);
         const m = { x: (a.x + b.x) / 2 + nr.x * 0.3, z: (a.z + b.z) / 2 + nr.z * 0.3 };
-        const d = !dansUnePiece(m) && !epaisseurDite(a, b) && !coupe?.(a, b);
+        const d = !dansUnePiece(m) && !epaisseurDite(a, b) && !partie?.coupe(a, b);
         dehors.push(d);
         if (d) {
           bandes.push([a, b, { x: b.x + nr.x * facade, z: b.z + nr.z * facade }, { x: a.x + nr.x * facade, z: a.z + nr.z * facade }]);
@@ -522,7 +598,7 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
   const vides: Poly[] = [];
   const baies: BaieDuPoche[] = [];
   for (const o of openings) {
-    const w = porteurDe(o, walls);
+    const w = porteurDe(o, pres);
     const dx = o.b.x - o.a.x;
     const dz = o.b.z - o.a.z;
     const L = Math.hypot(dx, dz);
@@ -549,7 +625,7 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
     // Une façade n'a de dehors que d'un côté ; deux dehors, c'est un mur isolé.
     const plus = f.plus + (plusDehors && !moinsDehors ? facade : 0);
     const moins = f.moins + (moinsDehors && !plusDehors ? facade : 0);
-    baies.push({ id: o.id, type: o.type, a, b, n, plus, moins, coeur: (f.plus - f.moins) / 2 });
+    baies.push({ id: o.id, type: o.type, a, b, n, plus, moins, coeur: (f.plus - f.moins) / 2, ...(glisse(o) ? { libre: placeDuPanneau(o, walls, openings) } : {}) });
     const e = 0.02;
     vides.push([
       { x: a.x + n.x * (plus + e), z: a.z + n.z * (plus + e) },
@@ -559,7 +635,8 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
     ]);
   }
 
-  const contours = region([...corps, ...bandes], vides);
+  // Ni façade ni baie : la même union que plus haut, inutile de la refaire.
+  const contours = bandes.length || vides.length ? region([...corps, ...bandes], vides) : brute;
   return { contours, baies };
 }
 

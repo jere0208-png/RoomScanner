@@ -32,7 +32,7 @@ import { COURRIEL_SUPPORT, envoyerUnDiagnostic, infosDeLApp } from '../native/su
 import { useScanStore } from '../store/scanStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
-import { usePannes } from '../ui/journalPannes';
+import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
 import { EnTetePage } from '../components/EnTetePage';
 import { Presse } from '../components/Presse';
 
@@ -109,7 +109,7 @@ export function DiagnosticPlanScreen() {
       remarques,
       commentaire,
       contexte,
-      journal: { incidents: pannes.incidents, dernierScan: pannes.dernierScan },
+      journal: { incidents: pannes.incidents, dernierScan: dernierScanAEnvoyer() },
     });
     const corps = rapportDuDiagnostic({ nom: plan.name, diag, remarques, commentaire, contexte, fichier });
     const sortie = await envoyerUnDiagnostic(`Diagnostic EchoPlan — ${plan.name}`, corps, fichier, contenu);

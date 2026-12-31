@@ -23,16 +23,16 @@
  * Les teintes se calculent depuis l'encre et le fond du thème : en sombre,
  * le gris de la cloison reste un ton entre les deux, comme en clair.
  */
-import { epaisseurDe, type Pt, type WallQuad, type WallSeg } from './floorplan';
+import { epaisseurDe, estGardeCorps, pointOnSeg, type Pt, type WallQuad, type WallSeg } from './floorplan';
 import { mixHex } from './appearance';
-import { dansLeBati, SUREPAISSEUR_FACADE } from './poche';
+import { dansLeBati, region, SUREPAISSEUR_FACADE } from './poche';
 
 /**
- * Les cinq natures du menu, et deux états que seules les feuilles « État
+ * Les six natures du menu, et deux états que seules les feuilles « État
  * existant » et « Projet » du PDF posent (voir `mursDeLaPhase`) : `absent`,
  * le mur qui n'existe pas encore ; `fantome`, celui qui a été démoli.
  */
-export type NatureMur = 'porteur' | 'cloison' | 'doublage' | 'demolir' | 'creer' | 'absent' | 'fantome';
+export type NatureMur = 'porteur' | 'cloison' | 'doublage' | 'demolir' | 'creer' | 'gardecorps' | 'absent' | 'fantome';
 
 export interface DefNature {
   cle: NatureMur;
@@ -49,6 +49,7 @@ export const NATURES_MUR: DefNature[] = [
   { cle: 'doublage', libelle: 'Doublage isolant', aide: 'Isolant contre un mur' },
   { cle: 'demolir', libelle: 'À démolir', aide: 'Il part avec les travaux' },
   { cle: 'creer', libelle: 'À créer', aide: 'Il se monte pendant les travaux' },
+  { cle: 'gardecorps', libelle: 'Garde-corps', aide: 'Balcon, terrasse : on voit au travers' },
 ];
 
 /** Le mur démoli, tel que la feuille « Projet » le légende. */
@@ -116,6 +117,9 @@ export function renduNature(n: NatureMur, encre: string, fondPapier: string): Re
       return { fond: mixHex(JAUNE_A_DEMOLIR, fondPapier, 0.2), contour: encre, tirets: true, boucles: false };
     case 'creer':
       return { fond: mixHex(ROUGE_A_CREER, fondPapier, 0.72), contour: ROUGE_A_CREER, tirets: false, boucles: false };
+    // Deux traits fins, le papier entre les deux : ce n'est pas de la maçonnerie.
+    case 'gardecorps':
+      return { fond: fondPapier, contour: encre, tirets: false, boucles: false };
     // Pas encore construit : la place du papier, sans trait.
     case 'absent':
       return { fond: fondPapier, contour: fondPapier, tirets: false, boucles: false };
@@ -177,6 +181,58 @@ export interface DessinDesNatures {
   coeurs: { poly: Pt[]; nature: NatureMur }[];
   /** La maçonnerie à repeindre PAR-DESSUS : elle reprend la main aux butées. */
   maconnerie: Pt[][];
+  /** Les garde-corps, d'un seul tenant : à peindre AVANT le poché, qui les arrête à ses faces. */
+  gardeCorps: { ids: string[]; contours: Pt[][] };
+}
+
+/** Un garde-corps se dessine à cinq centimètres, l'épaisseur de sa main courante. */
+export const GARDE_CORPS_EP = 0.05;
+
+/**
+ * D'OÙ À OÙ VA UN GARDE-CORPS : de la face d'un mur à l'autre. Son trait, lui,
+ * court jusqu'à l'axe du mur, et jusqu'au deuxième quand le balcon a le sien
+ * contre la façade : il ressortait dans la pièce, d'un bout de main courante.
+ */
+export function boutsDuGardeCorps(w: WallSeg, walls: readonly WallSeg[]): { a: Pt; b: Pt } {
+  const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+  if (L < 0.3) return { a: w.a, b: w.b };
+  const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+  const enTravers = walls.filter((v) => {
+    if (v.type !== 'wall' || estGardeCorps(v)) return false;
+    const l = Math.hypot(v.b.x - v.a.x, v.b.z - v.a.z);
+    return l > 1e-6 && Math.abs(((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) / l) < 0.9;
+  });
+  const sort = (p: Pt, s: 1 | -1): Pt => {
+    const a = (d: number) => ({ x: p.x + u.x * s * d, z: p.z + u.z * s * d });
+    let d = 0;
+    while (d < Math.min(0.6, L / 3) && enTravers.some((v) => pointOnSeg(a(d + 0.01), v.a, v.b).dist < epaisseurDe(v) / 2)) d += 0.01;
+    return a(d);
+  };
+  return { a: sort(w.a, 1), b: sort(w.b, -1) };
+}
+
+/** Le tracé d'un garde-corps, un peu plus long que lui là où un autre le continue : l'angle est plein. */
+function traceDuGardeCorps(w: WallSeg, autres: readonly WallSeg[], walls: readonly WallSeg[]): Pt[] {
+  const bouts = boutsDuGardeCorps(w, walls);
+  const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
+  const e = GARDE_CORPS_EP / 2;
+  const u = { x: ((w.b.x - w.a.x) / L) * e, z: ((w.b.z - w.a.z) / L) * e };
+  const suit = (p: Pt) => (autres.some((o) => o !== w && [o.a, o.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.01)) ? 1 : 0);
+  const [ka, kb] = [suit(w.a), suit(w.b)];
+  const a = { x: bouts.a.x - u.x * ka, z: bouts.a.z - u.z * ka };
+  const b = { x: bouts.b.x + u.x * kb, z: bouts.b.z + u.z * kb };
+  return [
+    { x: a.x - u.z, z: a.z + u.x },
+    { x: b.x - u.z, z: b.z + u.x },
+    { x: b.x + u.z, z: b.z - u.x },
+    { x: a.x + u.z, z: a.z - u.x },
+  ];
+}
+
+/** Les garde-corps d'une liste de murs, réunis : un angle n'a pas de trait en travers. */
+export function tracesDesGardeCorps(walls: readonly WallSeg[]): DessinDesNatures['gardeCorps'] {
+  const garde = walls.filter((w) => w.type === 'wall' && estGardeCorps(w));
+  return { ids: garde.map((w) => w.id), contours: garde.length > 0 ? region(garde.map((w) => traceDuGardeCorps(w, garde, walls))) : [] };
 }
 
 /**
@@ -195,9 +251,11 @@ export function dessinDesNatures(
   quads: Map<string, WallQuad>,
   jonctions: { poly: Pt[]; nature: NatureMur | null; p: Pt }[],
 ): DessinDesNatures | null {
-  const murs = walls.filter((w) => w.type === 'wall');
+  // Un garde-corps n'est pas de la maçonnerie : il ne bute rien, et ne prend la nature d'aucun nœud.
+  const gardeCorps = tracesDesGardeCorps(walls);
+  const murs = walls.filter((w) => w.type === 'wall' && !estGardeCorps(w));
   const marques = murs.filter(seDistingue);
-  if (marques.length === 0) return null;
+  if (marques.length === 0) return gardeCorps.ids.length > 0 ? { corps: [], coeurs: [], maconnerie: [], gardeCorps } : null;
   // Les natures qui se rencontrent à chaque nœud, et combien de bras y arrivent.
   const auNoeud = new Map<string, Set<NatureMur | null>>();
   const bras = new Map<string, number>();
@@ -310,7 +368,7 @@ export function dessinDesNatures(
   }
   const coeurs: DessinDesNatures['coeurs'] = [];
   for (const j of jonctions) {
-    if (j.nature && j.nature !== 'porteur') {
+    if (j.nature && j.nature !== 'porteur' && j.nature !== 'gardecorps') {
       coeurs.push({ poly: j.poly, nature: j.nature });
       continue;
     }
@@ -320,7 +378,7 @@ export function dessinDesNatures(
     */
     if (maconneAu(cleNoeud(j.p))) maconnerie.push(j.poly);
   }
-  return { corps, coeurs, maconnerie };
+  return { corps, coeurs, maconnerie, gardeCorps };
 }
 
 /* ------------------------------------------------------------------------ */
@@ -370,6 +428,8 @@ export function devinerLesNatures(walls: WallSeg[], ids?: Set<string>): WallSeg[
     if (w.type !== 'wall') return w;
     if (ids && !ids.has(w.id)) return w;
     if (w.nature && !w.natureDevinee) return w;
+    // Un garde-corps vient du nom de la pièce, pas de l'épaisseur (voir `bordDuBalcon`).
+    if (estGardeCorps(w)) return w;
     const g = devinerNature(w, walls);
     if ((w.nature ?? null) === g) return w;
     change = true;

@@ -226,15 +226,15 @@ describe('le bouton bleu et les retours', () => {
     const t = monter();
     presser(t, 'Édition');
     const place = () => StyleSheet.flatten(t.root.findAll((n) => n.props.testID === 'retours')[0].props.style);
-    const vus = () => ['Annuler', 'Refaire'].filter((l) => !!touche(t, l));
+    const vus = () => ['Annuler', 'Rétablir'].filter((l) => !!touche(t, l));
     const vide = place();
     expect(vus()).toEqual([]);
     act(() => useScanStore.setState({ canUndo: true }));
     expect(vus()).toEqual(['Annuler']);
     act(() => useScanStore.setState({ canRedo: true }));
-    expect(vus()).toEqual(['Annuler', 'Refaire']);
+    expect(vus()).toEqual(['Annuler', 'Rétablir']);
     act(() => useScanStore.setState({ canUndo: false }));
-    expect(vus()).toEqual(['Refaire']);
+    expect(vus()).toEqual(['Rétablir']);
     // La place est gardée : ni « Mesurer » ni l'autre flèche ne passent sous le doigt.
     expect(place()).toEqual(vide);
     expect([vide.width, vide.height]).toEqual([88, 44]);
@@ -252,12 +252,12 @@ describe('ce qui ne bouge pas, et ce qui ne se cache pas', () => {
       t.root
         .findAll(estUneTouche)
         .map((n) => String(n.props.accessibilityLabel))
-        .filter((l) => ['2D', '3D', 'Visiter', 'Mesurer', 'Annuler', 'Refaire'].includes(l));
+        .filter((l) => ['2D', '3D', 'Visiter', 'Mesurer', 'Annuler', 'Rétablir'].includes(l));
     expect(ordre().slice(-3)).toEqual(['2D', '3D', 'Visiter']);
     presser(t, 'Édition');
     act(() => useScanStore.setState({ canUndo: true, canRedo: true }));
     // « Mesurer » tient le bord droit : sans retours, la ligne n'a pas de trou.
-    expect(ordre()).toEqual(['2D', '3D', 'Annuler', 'Refaire', 'Mesurer']);
+    expect(ordre()).toEqual(['2D', '3D', 'Annuler', 'Rétablir', 'Mesurer']);
     act(() => useScanStore.setState({ canUndo: false, canRedo: false }));
   });
 

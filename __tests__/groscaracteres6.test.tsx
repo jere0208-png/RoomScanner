@@ -21,7 +21,6 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { BilanDuReleveCarte } from '../src/components/BilanDuReleve';
 import { Bouton } from '../src/components/Bouton';
 import { CeilingBar } from '../src/components/CeilingBar';
 import { ChoixOuverture } from '../src/components/ChoixOuverture';
@@ -38,7 +37,6 @@ import { ElecSheet } from '../src/screens/result/ElecSheet';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { PeintureSheet } from '../src/screens/result/PeintureSheet';
 import { getStyles } from '../src/screens/result/styles';
-import type { BilanAffiche } from '../src/store/bilanStore';
 import { useScanStore } from '../src/store/scanStore';
 import { PLAFOND_BARRE, light } from '../src/theme';
 
@@ -88,18 +86,6 @@ describe('« Dessiner », « Meubler », « Décorer »', () => {
     const onglet = t.root.findAll((n) => n.props.accessibilityLabel === 'Ambiance' && typeof n.props.onPress === 'function')[0];
     act(() => onglet.props.onPress());
     for (const mot of ['Scandinave', 'Bord de mer']) expect([mot, texte(t, mot).adjustsFontSizeToFit]).toEqual([mot, true]);
-  });
-});
-
-describe('le bilan du relevé', () => {
-  it('« Réalité augmentée » passe à la ligne quand il est agrandi', () => {
-    const bilan = {
-      score: 63, etoiles: 1, mention: 'À compléter', titre: 'Pièce non ajoutée', conseil: 'Rescannez-la.', cleDuConseil: 'structure',
-      pieces: 1, surface: 20, murs: 4, portes: 1, fenetres: 0, meubles: 0, criteres: [],
-    } as unknown as BilanAffiche;
-    const lignes = (g: number) =>
-      texte(monter(<BilanDuReleveCarte bilan={bilan} onFermer={rien} onVoir3D={rien} onRealiteAugmentee={rien} />, g), 'Réalité augmentée').numberOfLines;
-    expect([lignes(1), lignes(2)]).toEqual([1, 2]);
   });
 });
 
@@ -164,7 +150,7 @@ describe('les feuilles et les boutons', () => {
     expect(MODELES_OUVERTURE.length).toBeGreaterThan(14);
     for (const { nom } of MODELES_OUVERTURE) {
       const p = texte(t, nom);
-      expect([nom, p.maxFontSizeMultiplier, p.numberOfLines, p.adjustsFontSizeToFit]).toEqual([nom, PLAFOND_TITRE, 1, true]);
+      expect([nom, p.maxFontSizeMultiplier, p.numberOfLines, p.adjustsFontSizeToFit]).toEqual([nom, PLAFOND_TITRE, 2, true]);
     }
   });
   it('le choix d’un appareil : deux tuiles larges par rangée quand c’est agrandi', () => {
@@ -181,4 +167,16 @@ describe('le profil', () => {
     const valeur = (g: number) => plat(texte(monter(<ProfilScreen />, g), /^Système/).style).maxWidth;
     expect([valeur(1), valeur(2)]).toEqual(['55%', '100%']);
   });
+});
+
+it('le catalogue des portes : trois par ligne, deux en gros texte, et le nom sur deux lignes', () => {
+  const rendu = (g: number) => {
+    const t = monter(<ChoixOuverture visible onClose={rien} onChoisir={rien} />, g);
+    const cases = t.root.findAll((n) => n.props?.accessibilityLabel?.startsWith?.('Porte double,') && plat(n.props.style).width);
+    return [Math.round(Number(plat(cases[0].props.style).width)), texte(t, 'Porte double').numberOfLines];
+  };
+  const [trois, lignes] = rendu(1);
+  const [deux] = rendu(1.35);
+  expect(lignes).toBe(2);
+  expect(deux).toBeGreaterThan(trois * 1.45);
 });

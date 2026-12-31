@@ -38,7 +38,7 @@ import {
 import { SOLAIRES } from '../ui/solaires';
 import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
-import { useBilanStore } from '../store/bilanStore';
+import { useFinDuScan } from '../store/finDuScan';
 import { useScanStore } from '../store/scanStore';
 import { CroixFermer } from './CroixFermer';
 import { Presse } from './Presse';
@@ -95,6 +95,9 @@ export function boutonDessous(
   return reste < mot || (texte.length * 7 * e) / reste > 2;
 }
 
+/** « : » et « ? » restent avec leur mot : un message coupé là commençait une ligne par eux. */
+const tenirLesSignes = (texte: string) => texte.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0');
+
 export function AstuceHote() {
   const courante = useAstuce(s => s.courante);
   const fermer = useAstuce(s => s.fermer);
@@ -106,18 +109,22 @@ export function AstuceHote() {
   const { width: largeurEcran, fontScale } = useWindowDimensions();
   const largeurMax = Math.min(460, largeurEcran - 2 * MARGE);
   /*
-    LA FILE ATTEND QUE LE BILAN SE REFERME. Le bilan du relevé est une
-    fenêtre native, au-dessus de tout — et de cette pastille, montée à la
-    racine. Ce qui passait pendant qu'on lisait la note défilait dessous, et
-    personne ne le lisait. L'astuce courante garde sa place et ne commence
-    son temps qu'une fois la carte fermée. La carte ne vit que sur l'écran
-    du plan : ailleurs, un bilan resté en mémoire ne retient rien.
+    LA FILE ATTEND LA FIN DE LA PAGE DE FIN DE SCAN : elle ne montre que le
+    plan et deux boutons. L'astuce courante garde sa place et ne commence son
+    temps qu'après « Continuer ». La page ne vit que sur l'écran du plan :
+    ailleurs, elle ne retient rien.
   */
-  const bilanEnMemoire = useBilanStore(s => s.bilan !== null);
+  const finDuScan = useFinDuScan(s => s.fin !== null);
   const surLePlan = useScanStore(s => s.screen === 'result');
+  /*
+    RIEN SUR L'ÉCRAN DU SCAN, D'OÙ QUE ÇA VIENNE : « Glissez vers le haut pour
+    l'incliner » y cachait « Éloignez-vous », la consigne de l'iPhone. Ce qui
+    naît pendant un scan se dit après.
+  */
+  const auScan = useScanStore(s => s.screen === 'scan');
   // Même attente sous un doigt qui trace : la pastille se posait sur sa loupe.
   const retenue = useAstuce(e => e.retenue);
-  const enAttente = (bilanEnMemoire && surLePlan) || retenue;
+  const enAttente = (finDuScan && surLePlan) || auScan || retenue;
   const vie = useRef(new Animated.Value(0)).current;
   const echo = useRef(new Animated.Value(1)).current;
 
@@ -306,7 +313,7 @@ export function AstuceHote() {
                 maxFontSizeMultiplier={PLAFOND_ASTUCE}
                 numberOfLines={4}
               >
-                {courante.texte}
+                {tenirLesSignes(courante.texte)}
               </Text>
             </View>
             {dessous ? null : bouton}

@@ -1,6 +1,6 @@
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
-import { champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
-import { battantsDesPortes, meublesQuiBloquent } from '../geometry/passage';
+import { aDeuxVantaux, bat, champsDuModele, estRond, ficheDe, glisse as coulisse, modeleDe, placeDuPanneau, type CleModele } from '../geometry/modelesOuvertures';
+import { battantsDesPortes, meublesQuiBloquent, seuilDeLaBaie, zonesDesBattants } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
 import {
@@ -10,6 +10,9 @@ import {
   meublesRetouches,
   mursDeplaces,
   mursRetouches,
+  sansBruts,
+  sousLesRetouches,
+  type Bruts,
   pieceRescannee,
   versLeBrut as versLeBrutDe,
   versLePlan,
@@ -57,9 +60,12 @@ import {
 } from '../geometry/ceiling';
 import type {
   FloorData,
+  JugementDePhoto,
   ObjectData,
+  RetourDuMur,
   ScanResult,
   ScanUpdate,
+  SurfaceData,
 } from 'react-native-room-scan';
 import {
   ECLAT,
@@ -80,6 +86,7 @@ import {
   murDeLOuverture,
   pushOutOfObjects,
   separerMeubles,
+  glisseDessous,
   castToWall,
   pushOutOfWalls,
   nearestOnRing,
@@ -105,12 +112,8 @@ import {
   wallQuadsOf,
   wallRuns,
   weldCorners,
-  joindreLesCoins,
-  prolongerLesBouts,
-  preEquerrage,
-  epaisseursAccordees,
   facadesDePlacard,
-  fusionnerMursDoubles,
+  souderLesMurs,
   estDessine,
   longueurCotee,
   bornesAuNu,
@@ -118,6 +121,7 @@ import {
   coteDeLaFace,
   demiFacesDe,
   epaisseurDe,
+  estGardeCorps,
   faceDuCote,
   facesDesMurs,
   tenirLesFaces,
@@ -144,11 +148,15 @@ import {
   type Pt,
   type WallSeg,
 } from '../geometry/floorplan';
-import { avecCoffresDuLidar } from '../geometry/coffreLidar';
-import { avecLesBordsDuLidar, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
+import { coulissantesDoubles } from '../geometry/grandesPortes';
+import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
+import type { ParEtapes } from '../geometry/parEtapes';
+import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
+import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
 import {
+  accrocherAuMur,
   adosserAuMurProche,
   alignerLesMeubles,
   axeDeLaPiece,
@@ -156,9 +164,15 @@ import {
   calerLesMeubles,
   capSurLesMurs,
   contreLeMurLePlusProche,
+  estDeLaCuisine,
+  placeDosAuMur,
   placeLibreAuMur,
+  sAdosse,
   seGenent,
+  type AccrocheAuMur,
 } from '../geometry/niche';
+import { carnetDesMenuiseries } from '../geometry/menuiseries';
+import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
 import {
   SUR_LE_MUR,
@@ -202,12 +216,15 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import { equilibrerLaScene, pointInPolygon } from '../geometry/appearance';
+import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
+import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
+import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
+import { mettreDeCote, reprendreDeCote, tenirDesPassages, trierDeCote } from '../native/passagesDeCote';
 import {
   deduceRoomKind, deduireLaPiece,
   roomKindLabel,
@@ -318,6 +335,38 @@ export interface RoomEntry {
  * LE RELEVÉ D'UNE PIÈCE, TIRÉ DU SCAN — le plafond dans son contour, le sol
  * que RoomPlan y a mesuré. `undefined` quand le scan n'en dit rien.
  */
+/** Les meubles du relevé, au même endroit que ses murs une fois posés : ils disent ce qu'est une pièce. */
+const meublesEn = (objets: readonly ObjectData[], placer: (p: Pt) => Pt): ObjectData[] =>
+  objets.map((o) => {
+    const p = placer({ x: o.transform[12], z: o.transform[14] });
+    const transform = [...o.transform];
+    transform[12] = p.x;
+    transform[14] = p.z;
+    return { ...o, transform };
+  });
+
+/**
+ * La surface des pièces que ces murs referment : de quoi refuser un retour qui en
+ * casserait une. Une fois par retour essayé : une seule soudure, sans filet.
+ */
+const piecesDesMurs = (murs: WallSeg[]): number[] => detectRooms(souderLesMurs(murs)).map((p) => p.area);
+
+/** Les surfaces du relevé, en traits du plan : les coffres et les bords du LiDAR, les façades de placard. */
+const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objets: readonly ObjectData[]) =>
+  facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux), objets);
+
+/**
+ * LES RETOURS LUS, POSÉS À BLANC : combien tiendraient au plan, et pourquoi les
+ * autres non. Rien ne s'écrit au magasin.
+ */
+export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParEtapes<Pick<RetoursPoses, 'poses' | 'ecartes'>> {
+  const pieces = r.rooms?.length ? r.rooms : [r];
+  const { segments } = segmentsDuReleve(r, pieces.flatMap((x) => x.surfaces ?? []), pieces.flatMap((x) => x.objects ?? []));
+  yield;
+  const { poses, ecartes } = yield* poserParEtapes(segments, lus, piecesDesMurs);
+  return { poses, ecartes };
+}
+
 /** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
   const ids = new Set(r.portesVersNonReleve ?? []);
@@ -391,7 +440,7 @@ export interface ScanFolder {
  * réinstallation, comme le `.usdz` du scan, et l'app doit donc supporter
  * qu'il ait disparu.
  */
-export interface ScanPhoto {
+export interface ScanPhoto extends JugementDePhoto {
   id: string;
   wallId: string;
   /** Cote sur le mur (m depuis A), pour la punaise du plan. */
@@ -528,7 +577,31 @@ export interface BrouillonScan {
     /** Le plan dessous était enregistré : le reprendre ne le salit pas. */
     planIntact?: boolean;
   };
+  /** Un étage ou une pièce refait, et « Continuer » pas encore touché : voir `choixGarde`. */
+  choix?: ChoixEnAttente;
 }
+
+/**
+ * DE QUOI ROUVRIR LA PAGE DE FIN DE SCAN — contrôle « compréhension »
+ * (31/12/2026) : l'app fermée sur la page d'un étage refait, le nouveau relevé
+ * s'ouvrait à la place de l'ancien, puis s'enregistrait par-dessus.
+ */
+export interface ChoixEnAttente {
+  /** Ce que disait la page, et ce qu'elle disait du relevé d'avant (voir `FinDuScan`). */
+  fin: unknown;
+  finDAvant: unknown;
+  /** Le point d'avant l'ajout, puis chaque relevé refait : ce que rend la flèche « Annuler ». */
+  points: Snapshot[];
+  /** Le relevé que porte la bibliothèque, dans `points` ; et celui où l'on revient. */
+  enregistre: number;
+  avant: number;
+}
+/** La page de fin vit dans un autre magasin (voir `finDuScan`), qui se branche ici. */
+export const pageDeFin: {
+  /** Ce qui attend un choix, ou rien. */
+  lire: () => { fin: unknown; finDAvant: unknown; jeton: number } | null;
+  rouvrir: (c: { fin: unknown; finDAvant: unknown; jeton: number; photo: PhotoDuPlan }) => void;
+} = { lire: () => null, rouvrir: () => {} };
 
 /** Le tracé que porte un brouillon, s'il a de quoi faire au moins un mur. */
 function traceDuBrouillon(b: BrouillonScan): BrouillonScan['trace'] | null {
@@ -816,12 +889,124 @@ function nommerLesPlacards(
   });
 }
 
+/** Sans rangement vu dedans, un dressing ne dépasse pas cela ; en dessous de deux mètres carrés, on n'y entre pas (m²). */
+const DRESSING_VIDE_AU_PLUS = 8;
+const DRESSING_RANGE_AU_PLUS = 12;
+const DRESSING_AU_MOINS = 2;
+
+/**
+ * LE DRESSING, AU LIEU DE « PIÈCE 2 » — une pièce qui ne s'ouvre que par une
+ * façade de placard ou une porte à deux vantaux, vers une autre pièce relevée,
+ * sans fenêtre, avec rien d'autre que du rangement. Vide, elle doit être petite.
+ * Même prudence que `nommerLEntree` : au moindre indice contraire, le numéro reste.
+ */
+function nommerLeDressing(
+  names: string[],
+  kinds: (RoomKind | null)[],
+  shapes: { outline: Pt[]; wallIds: string[]; area: number }[],
+  categoriesDe: (i: number) => string[],
+  walls: WallSeg[],
+  openings: WallSeg[],
+): string[] {
+  if (shapes.length < 2) return names;
+  const auBord = (o: WallSeg, c: Pt[]) => {
+    const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+    return c.some((q, k) => pointOnSeg(m, q, c[(k + 1) % c.length]).dist < WALL_T / 2 + 0.15);
+  };
+  const pris = [...names];
+  names.forEach((nom, i) => {
+    const sh = shapes[i];
+    if (kinds[i] || !sh || nom !== `Pièce ${i + 1}` || sh.outline.length < 3) return;
+    if (sh.area < DRESSING_AU_MOINS || shapes.every((s) => s.area <= sh.area)) return;
+    const dedans = categoriesDe(i);
+    if (!dedans.every((c) => /storage|cabinet|wardrobe|shelf/i.test(c))) return;
+    if (sh.area > (dedans.length > 0 ? DRESSING_RANGE_AU_PLUS : DRESSING_VIDE_AU_PLUS)) return;
+    const siennes = openings.filter((o) => auBord(o, sh.outline));
+    if (siennes.length !== 1) return;
+    const [porte] = siennes;
+    if (porte.type !== 'door' || porte.garage || !(porte.placard || aDeuxVantaux(porte))) return;
+    if (!shapes.some((s, k) => k !== i && s.outline.length >= 3 && auBord(porte, s.outline))) return;
+    let n = 1;
+    while (pris.includes(n === 1 ? 'Dressing' : `Dressing ${n}`)) n++;
+    pris[i] = n === 1 ? 'Dressing' : `Dressing ${n}`;
+  });
+  return pris;
+}
+
+/** Une entrée plus grande que cela est une pièce de vie dont on n'a pas vu les meubles (m²). */
+const ENTREE_AU_PLUS = 12;
+
+/**
+ * LA PIÈCE OÙ DONNE LA PORTE DU LOGEMENT EST L'ENTRÉE — tour 7 : elle
+ * s'appelait « Pièce 5 ». Le carnet des menuiseries sait déjà quelle porte ne
+ * donne que d'un côté ; on lit la même réponse, pour qu'un document ne
+ * contredise jamais le plan.
+ *
+ * UN NOM FAUX EST PIRE QU'UN NUMÉRO, d'où les réserves : rien d'autre ne la
+ * nomme, on n'y cuisine, n'y dort ni ne s'y assoit, elle mène à une autre
+ * pièce, et elle n'est ni la plus grande ni une grande pièce (un séjour encore
+ * vide). Et si des portes donnent dehors depuis deux pièces, rien ne dit
+ * laquelle est la bonne : on se tait.
+ */
+function nommerLEntree(
+  names: string[],
+  kinds: (RoomKind | null)[],
+  shapes: { outline: Pt[]; wallIds: string[]; area: number }[],
+  categoriesDe: (i: number) => string[],
+  walls: WallSeg[],
+  openings: WallSeg[],
+): string[] {
+  if (shapes.length < 2) return names;
+  const rang = (i: number) => String(i);
+  const carnet = carnetDesMenuiseries(
+    walls,
+    // Une porte vers une pièce qu'on n'a pas relevée n'est pas celle du palier.
+    openings.filter((o) => !o.versNonReleve),
+    shapes.map((s, i) => ({ id: rang(i), wallIds: s.wallIds })),
+    Object.fromEntries(shapes.map((_, i) => [rang(i), rang(i)])),
+  );
+  /** Derrière elle, encore l'intérieur du bâti : une pièce qui manque au relevé, pas le palier. */
+  const versLInterieur = (id: string) => {
+    const o = openings.find((x) => x.id === id)!;
+    const L = segLength(o) || 1;
+    return [0.45, -0.45].every((d) =>
+      dansLeBati(walls, {
+        x: (o.a.x + o.b.x) / 2 - ((o.b.z - o.a.z) / L) * d,
+        z: (o.a.z + o.b.z) / 2 + ((o.b.x - o.a.x) / L) * d,
+      }),
+    );
+  };
+  const dehors = new Set(
+    carnet.filter((l) => l.type === 'Porte d’entrée' && !versLInterieur(l.id)).map((l) => l.pieces),
+  );
+  if (dehors.size !== 1) return names;
+  const i = shapes.findIndex((_, k) => dehors.has(rang(k)));
+  if (i < 0 || kinds[i] || names[i] !== `Pièce ${i + 1}`) return names;
+  if (categoriesDe(i).some((c) => /refrigerator|stove|oven|dishwasher|sink|bed|sofa|couch/i.test(c))) return names;
+  const aire = shapes[i].area;
+  if (aire > ENTREE_AU_PLUS || shapes.every((s) => s.area <= aire)) return names;
+  if (!carnet.some((l) => l.pieces.split(' / ').length > 1 && l.pieces.split(' / ').includes(rang(i)))) return names;
+  return names.map((n, k) => (k === i ? 'Entrée' : n));
+}
+
+/** Au-delà, une pièce où seule la cuvette est reconnue n'est plus un cabinet de toilette (m²). */
+const WC_AU_PLUS = 3;
+
+/*
+  « WC, 7,19 m² » — tour 7, essai au doigt : dans une salle d'eau, le scan ne
+  reconnaît souvent que la cuvette, et la pièce s'appelait « WC ». Un cabinet
+  de toilette fait un à deux mètres carrés ; plus grand, c'est une salle d'eau
+  dont la douche ou le lavabo a échappé au relevé. Le type est réécrit avec le
+  nom : les règles électriques lisent les deux, et ne doivent pas se contredire.
+*/
 function nameRooms(kinds: (RoomKind | null)[], contours?: Pt[][]): string[] {
   const taken: string[] = [];
   return kinds.map((kind, i) => {
     const couloir = !kind && !!contours?.[i] && estUnCouloir(contours[i]);
     if (!kind && !couloir) return `Pièce ${i + 1}`;
-    const base = kind ? roomKindLabel(kind) : 'Couloir';
+    const grandWc = kind === 'wc' && Math.abs(aireSignee(contours?.[i] ?? [])) > WC_AU_PLUS;
+    if (grandWc) kinds[i] = 'bathroom';
+    const base = grandWc ? 'Salle d’eau' : kind ? roomKindLabel(kind) : 'Couloir';
     const same = taken.filter(
       (n) => n === base || n.startsWith(`${base} `),
     ).length;
@@ -1454,6 +1639,12 @@ function occupeesSurLeMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [nu
   return out.sort((x, y) => x[0] - y[0]);
 }
 
+/** Le bout de l'ouverture au-delà duquel le mur laisse le plus de place. */
+const coteLibre = (o: WallSeg, murs: WallSeg[], openings: WallSeg[]): 'a' | 'b' => {
+  const place = placeDuPanneau(o, murs, openings.filter((x) => niveauDe(x) === niveauDe(o)));
+  return place.b > place.a ? 'b' : 'a';
+};
+
 /** Les champs vides ne s'écrivent pas sur une ouverture neuve. */
 const sansVides = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
@@ -1759,6 +1950,15 @@ function migrateSave(entree: SavedScan): SavedScan {
       }
     }
   }
+  /*
+    LA PORTE DOUBLE RESTÉE OUVERTE PENDANT LE SCAN n'avait qu'un battant
+    (voir `portesDoubles`). `open` ne vient que du scan : un choix à la main
+    l'efface, et n'est donc jamais repris ici.
+  */
+  if (s.openings.some((o) => o.open === true && o.type === 'door')) {
+    const openings = s.openings.map((o) => (o.open === true ? portesDoubles([o])[0] : o));
+    if (openings.some((o, i) => o !== s.openings[i])) s = { ...s, openings };
+  }
   if (!aJour && s.objects.length >= 2) {
     // Les meubles d'un vieux relevé se désenchevêtrent une fois, ici.
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
@@ -1927,6 +2127,8 @@ const scanKey = (id: string) => `roomscanner.scan.v2.${id}`;
  * relevé est enregistré pour de bon.
  */
 const DRAFT_KEY = 'roomscanner.brouillon.v1';
+/** Le relevé refait qui attend « Continuer » : à part, pour que le filet du plan ouvert ne l'écrase pas. */
+const CHOIX_KEY = 'roomscanner.choix.v1';
 const FOLDERS_KEY = 'roomscanner.folders.v1';
 /** La plus grande cote qu'un mur puisse recevoir. Voir `setWallLength`. */
 const MUR_MAX_M = 60;
@@ -2496,6 +2698,8 @@ const DRAFT_PERIODE = 30000;
 let draftTimer: ReturnType<typeof setInterval> | null = null;
 /** Ce qui est déjà écrit : on ne réécrit pas un relevé qui n'a pas bougé. */
 let draftEcrit = '';
+/** La même chose pour `CHOIX_KEY`. */
+let choixEcrit = '';
 
 function arreterBrouillon() {
   if (draftTimer) clearInterval(draftTimer);
@@ -2585,13 +2789,16 @@ function sontFinis(...v: (number | undefined)[]): boolean {
 */
 /** `setObjectCenter(…, auDoigt)` sans l'écriture. `null` : rien à poser. */
 export function meubleAuDoigt(
-  obj: ObjectData,
+  meuble: ObjectData,
   x: number,
   z: number,
   walls: WallSeg[],
   faces?: ReturnType<typeof facesDesMurs>,
+  /** Le cap que lui donne le mur touché (voir `accrocherAuMur`). */
+  cap?: number,
 ): ObjectData | null {
-  if (!sontFinis(x, z)) return null;
+  if (!sontFinis(x, z, cap)) return null;
+  const obj = cap === undefined ? meuble : meubleTourne(meuble, cap) ?? meuble;
   const pose = poserLibre(
     { x, z },
     {
@@ -2612,6 +2819,28 @@ export function meubleAuDoigt(
     width: obj.baseWidth ?? obj.width,
     depth: obj.baseDepth ?? obj.depth,
   };
+}
+
+/**
+ * LES MURS QUI PEUVENT TOURNER CE MEUBLE, lus une fois au début du glissé.
+ * Null pour ce qui garde son cap : une table, un meuble relevé, et tout ce
+ * qu'on a tourné à la main (voir `capAuto`).
+ */
+export function mursDAccroche(
+  st: Pick<ScanState, 'walls' | 'openings' | 'rooms' | 'fixtures' | 'photos' | 'objects' | 'ceiling' | 'niveauCourant'>,
+  id: string,
+): ((x: number, z: number, tenu: AccrocheAuMur | null) => AccrocheAuMur | null) | null {
+  const o = st.objects.find((m) => m.id === id);
+  if (!o?.capAuto || !(sAdosse(o.modele) || seFixeAuMur(o.modele))) return null;
+  const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
+  const faces = facesDesMurs(jeu.walls);
+  const contours = roomParts(jeu.walls, jeu.rooms).map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3);
+  const box = {
+    width: o.baseWidth ?? o.width,
+    depth: o.baseDepth ?? o.depth,
+    yaw: Math.atan2(o.transform[2], o.transform[0]),
+  };
+  return (x, z, tenu) => accrocherAuMur({ x, z }, box, jeu.walls, faces, contours, tenu);
 }
 
 /** `setObjectYaw` sans l'écriture. */
@@ -2945,9 +3174,30 @@ interface Snapshot {
    * `store/libelleDuGeste`). Elle ne part jamais dans l'état du magasin.
    */
   cle?: string;
+  /**
+   * CE POINT EST UN RELEVÉ QU'ON A REFAIT : « Annuler » le rend, avec les
+   * passages que l'iPhone garde sous ce numéro (voir `native/passagesDeCote`).
+   */
+  jeton?: number;
+  /** Sa copie à la corbeille, tant qu'il est remplacé : le rendre l'en retire. */
+  copie?: SavedScan;
 }
 const HISTORY_MAX = 40;
 const history: Snapshot[] = [];
+
+/** Ce qui fait LE PLAN À L'ÉCRAN, et rien des réglages : voir `photoDuPlan`. */
+const CLES_DU_PLAN = [
+  'walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'existant', 'north',
+  'devis', 'modelPath', 'scanName', 'client', 'address', 'currentSaveId', 'cleDuReleve', 'passagesNatifs',
+  'piecesEcartees', 'niveauCourant', 'arrivage', 'resultOrigin', 'dirty',
+] as const satisfies readonly (keyof ScanState)[];
+export interface PhotoDuPlan {
+  etat: Pick<ScanState, (typeof CLES_DU_PLAN)[number]>;
+  history: Snapshot[];
+  avenir: Snapshot[];
+  savedDepth: number;
+  signatureEnregistree: string;
+}
 /**
  * LA MENUISERIE QU'ON VIENT DE POSER, et le point de reprise de sa pose —
  * revue « Sophie » : poser une fenêtre puis taper ses cotes demandait deux
@@ -3458,6 +3708,8 @@ export interface ScanState {
    * démolir, à créer ; `null` la retire. Voir `natureMurs`.
    */
   setNatureMur: (id: string, nature: NatureMur | null) => void;
+  /** Tout le bord d'un balcon d'un seul geste : en garde-corps, ou en murs. */
+  setBordsDuBalcon: (ids: string[], gardeCorps: boolean) => void;
   /**
    * DEVINE LA NATURE DE TOUS LES MURS qui n'en ont pas de choisie (épaisseur,
    * façade — voir `devinerNature`). Rend le nombre de murs qui en ont reçu
@@ -3956,7 +4208,13 @@ export interface ScanState {
   setProcessing: (v: boolean) => void;
   setError: (m: string | null) => void;
   applyLiveUpdate: (u: ScanUpdate) => void;
-  finalize: (r: ScanResult) => void;
+  /**
+   * `refait` : on REFAIT un relevé (voir `refaireLeReleve`). Il reste en
+   * bibliothèque jusqu'à « Continuer avec ce plan ». `remplace` est un essai
+   * plus ancien dont on n'a plus besoin (jamais une pile) : il part une fois
+   * le nouveau sur le disque. Sans un seul mur neuf, rien ne change.
+   */
+  finalize: (r: ScanResult, refait?: { remplace: string | null; complet: boolean }) => void;
   /**
    * UN PASSAGE DE PLUS, réuni au relevé courant.
    *
@@ -4046,6 +4304,33 @@ export interface ScanState {
    * fait. Ni un plan vide, ni l'appartement d'exemple qu'on visite.
    */
   enregistrerAuto: () => boolean;
+  /**
+   * LE PLAN À L'ÉCRAN, ENTIER, avec ses « Annuler » — pour y revenir si le
+   * scan qu'on refait ne plaît pas (voir `refaireLeReleve`).
+   */
+  photoDuPlan: () => PhotoDuPlan;
+  /** Le remet tel quel. La bibliothèque, elle, ne bouge pas. */
+  remettreLePlan: (p: PhotoDuPlan) => void;
+  /** Défait l'étage ou la pièce qu'on refait, essais compris : le nouveau relevé part du plan d'avant. */
+  retirerLeReleve: () => void;
+  /**
+   * LE RELEVÉ REFAIT SE POSE PAR-DESSUS L'ANCIEN — « Annuler » rend `p`, puis
+   * ce qu'il y avait sous lui, et seulement après retire l'ajout.
+   */
+  empilerLeReleve: (p: PhotoDuPlan, jeton: number, cle: string) => void;
+  /**
+   * UN RELEVÉ REFAIT ATTEND QU'ON CHOISISSE — l'entrée de la bibliothèque porte
+   * toujours l'ancien, et « Mes plans » l'ouvre. L'accueil propose de reprendre
+   * celui-ci : la page de fin revient, avec ses deux choix.
+   */
+  choixGarde: BrouillonScan | null;
+  reprendreLeChoix: () => void;
+  /** Choisi, ou jeté exprès. */
+  oublierLeChoix: () => void;
+  /** Un autre plan se refait : celui qui attendait encore va à la corbeille. */
+  choixALaCorbeille: () => void;
+  /** « Continuer » va écrire par-dessus l'ancien relevé : il attend trente jours à la corbeille. */
+  ancienALaCorbeille: () => void;
   /** Écrit dans le plan les modifications qui l'attendaient. */
   enregistrerRetouche: (id: string) => void;
   /** Laisse le plan tel qu'il a été enregistré. */
@@ -4109,10 +4394,16 @@ export interface ScanState {
    * en décide autrement.
    */
   toggleCoffre: (id: string, hauteur?: number) => void;
+  /** Les volets de ces fenêtres (voir `volets`) ; `null` les retire. Un seul geste annulable. */
+  setVolet: (ids: string[], genre: GenreDeVolet | null) => void;
+  /** La réponse à « Est-ce un coffre de volet ? » : « Oui » le pose, « Non » se retient (voir `coffrePropose`). */
+  repondreCoffre: (id: string, oui: boolean) => void;
   /** Pose ou retire le détecteur d'ouverture d'une menuiserie (alarme). */
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
   setTeintePorte: (id: string, hex: string | null) => void;
+  /** Les panneaux d'une façade de placard : leur nombre (`undefined`, celui de sa largeur), un miroir ou non, et s'ils battent. */
+  setFacadeDePlacard: (id: string, facade: { panneaux?: number; miroir?: boolean; battant?: boolean }) => void;
   removeOpening: (id: string) => void;
   /**
    * La même menuiserie, une place plus loin sur son mur : à côté d'elle,
@@ -4221,6 +4512,8 @@ export interface ScanState {
      * `false` (ou omis) = la flèche, qui range aussitôt.
      */
     libre?: boolean,
+    /** Le cap que lui donne le mur touché, sous le même « Annuler » (voir `accrocherAuMur`). */
+    cap?: number,
   ) => void;
   /**
    * RANGE LE MEUBLE LÀ OÙ LE DOIGT L'A LÂCHÉ — par collision, sans aimant.
@@ -4603,6 +4896,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       if (history.length < savedDepth) savedDepth = -1;
       if (get().canRedo) set({ canRedo: false });
+      trierDeCote();
     }
     const st = get();
     // Un plan « propre » juste avant le geste EST l'état enregistré : sa
@@ -4669,6 +4963,37 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // un nom rendu laissait « à enregistrer » un plan identique à l'enregistré.
   const salePourDeBon = (st: ScanState) =>
     history.length !== savedDepth || signatureHorsHistoire(st) !== signatureEnregistree;
+
+  /** La copie d'un relevé remplacé entre à la corbeille, ou en sort. Restaurée, elle est un plan : on n'y touche plus. */
+  const rangerLaCopie = (copie: SavedScan, dedans: boolean) => {
+    const { saves } = get();
+    const la = saves.find((x) => x.id === copie.id);
+    if (dedans ? la : !la?.corbeille) return;
+    const suite = dedans ? [...saves, copie] : saves.filter((x) => x !== la);
+    set({ saves: suite });
+    persistSoon(suite);
+  };
+  const photosDuChoix = (b: BrouillonScan | null): ScanPhoto[] =>
+    b ? [b.photos, ...(b.choix?.points ?? []).map((p) => p.photos)].flatMap((p) => (Array.isArray(p) ? p : [])) : [];
+  /** Sous le nouveau, les relevés refaits d'affilée : où commence le premier. */
+  const premierReleve = (): number => {
+    let i = history.length;
+    while (i > 0 && history[i - 1].jeton !== undefined) i--;
+    return i;
+  };
+
+  /** On défait pour refaire : le relevé suivant dira ce que l'iPhone tient. */
+  let passagesEnPlace = false;
+  /**
+   * LE PLAN CHANGE DE RELEVÉ, L'IPHONE AUSSI : les passages du plan quitté
+   * attendent sous un nouveau numéro, ceux du plan rendu reviennent. S'il les a
+   * oubliés, `perdus` le note, et la pièce suivante viendra à côté.
+   */
+  const echangerLesPassages = (jeton: number | undefined): { jeton?: number; perdus?: { passagesNatifs: null } } => {
+    if (jeton === undefined || passagesEnPlace) return {};
+    const quitte = mettreDeCote();
+    return { jeton: quitte, ...(reprendreDeCote(jeton) ? {} : { perdus: { passagesNatifs: null } }) };
+  };
 
   /**
    * CE POINT DE REPRISE EST-IL L'ÉTAT D'AUJOURD'HUI ? Le contenu fait foi, pas
@@ -4883,6 +5208,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     éditeurs, et l'inverse produirait des états impossibles.
   */
   const avenir: Snapshot[] = [];
+  tenirDesPassages(() => [...history, ...avenir].map((p) => p.jeton));
 
   /**
    * LE NOM QUE L'APP A DONNÉ SUIT LES PIÈCES — quatre pièces font un « T4 » ;
@@ -4932,6 +5258,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     set({ canUndo: false, canRedo: false });
     // Plus d'« Annuler » possible : les photos retirées en chemin peuvent partir.
     purgerLesPhotosEnSursis();
+    trierDeCote();
   };
 
   /*
@@ -4955,6 +5282,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ...de(st.photos),
       ...st.saves.flatMap((x) => [...de(x.photos), ...de(x.retouche?.plan?.photos)]),
       ...de(st.brouillon?.photos),
+      ...photosDuChoix(st.choixGarde).map((p) => p?.path),
     ]);
     const partis = photosEnSursis.filter((p) => !gardees.has(p));
     photosEnSursis = [];
@@ -5176,7 +5504,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      */
     const fixtures = reprojectFixtures(jeu.walls, walls, jeu.fixtures);
     const photos = reprojectAnchors(jeu.walls, walls, jeu.photos);
-    const floor = jeu.rooms[0]?.floor ?? st.rooms[0]?.floor ?? null;
     const contours = shapes.map((s) => s.outline);
     const objects = jeu.objects.map((o) => ({
       ...o,
@@ -5222,7 +5549,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // Le type relevé par RoomPlan au scan survit au recalcul : les
         // meubles seuls en savent moins que lui.
         kind: kept?.kind ?? kinds[i] ?? undefined,
-        floor,
+        // Son sol, pas celui de la première pièce de la liste.
+        floor: kept?.floor ?? null,
         ...(n === NIVEAU_RDC ? {} : { niveau: n }),
         ...(declaree ? { declaree: true } : {}),
         ...(kept?.peinture ? { peinture: kept.peinture } : {}),
@@ -5288,7 +5616,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   };
 
   /** Retient ce que ce passage vient de rendre : tout écart, ensuite, est une retouche (voir `geometry/retouches`). */
-  const noterLeRendu = (r: ScanResult) => {
+  const noterLeRendu = (r: ScanResult, bruts: Bruts = sansBruts()) => {
     const { passagesNatifs: pn, walls, openings, objects } = get();
     if (!pn) return;
     set({
@@ -5299,10 +5627,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           dx: pn.dx,
           dz: pn.dz,
           angle: pn.angle,
-          walls: walls.filter((w) => niveauDe(w) === pn.niveau),
+          walls: walls.filter((w) => niveauDe(w) === pn.niveau).map((w) => ({ ...w, ...bruts.walls.get(w.id) })),
           // Ce qu'on a posé à la main n'est pas au relevé : il reste, quoi qu'il arrive.
-          openings: openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)),
-          objects: objects.filter((o) => duReleve(o.id)),
+          openings: sousLesRetouches(openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)), bruts.openings),
+          objects: sousLesRetouches(objects.filter((o) => duReleve(o.id)), bruts.objects),
         },
       },
     });
@@ -5341,32 +5669,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR ;
     // et l'encadrement réel de chaque baie (voir `geometry/logique`).
     // Les façades de placard, que RoomPlan range parmi les portes.
-    const placardsEtage = facadesDePlacard(
-      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus), r.dessus, r.tableaux),
-      entrants,
-    );
-    const segments = placardsEtage.segments;
-    const nettoyes = sansEclats(
-      mergeColinear(
-        splitAtJunctions(
-          /*
-            LE COIN RESTÉ OUVERT SE FERME ICI AUSSI, comme dans `finalize` :
-            deux murs arrêtés à 20 cm de leur angle, et la pièce n'avait plus
-            de sol — la même chambre, juste au rez-de-chaussée, disparaissait
-            à l'étage.
-          */
-          prolongerLesBouts(
-            joindreLesCoins(
-              epaisseursAccordees(
-                weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))),
-              ),
-            ),
-          ),
-        ),
-      ),
-      [],
-    ).walls;
-    if (nettoyes.length === 0) {
+    const placardsEtage = segmentsDuReleve(r, surfaces, entrants);
+    const segments = tracerLesRetours(placardsEtage.segments, r.retours, piecesDesMurs);
+    // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` : sinon la
+    // même chambre, juste au rez-de-chaussée, disparaissait à l'étage.
+    // Puis la logique de construction : d'équerre, sur des niveaux communs.
+    const logique = releveSoude(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
+    if (logique.walls.length === 0) {
       // Rien d'exploitable : on rend le plan tel qu'il était (voir `stop`, qui le dit).
       set({
         processing: false,
@@ -5376,8 +5685,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       return;
     }
-    // La logique de construction : d'équerre, sur des niveaux communs.
-    const logique = releveLogique(nettoyes, segments.filter((s) => s.type !== 'wall'));
     const bruts = logique.walls;
     const ouverturesBrutes = logique.openings;
 
@@ -5438,7 +5745,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Les portes vers une pièce non relevée se marquent AVANT `pose`, qui
     // change les identifiants : le relevé ne connaît que les siens.
     let openings = baiesHorsDesAngles(
-      baiesVitrees(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls),
+      baiesVitrees(coulissantesDoubles(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls, meublesEn(entrants, placer)), walls),
       walls,
     );
 
@@ -5504,7 +5811,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     */
     const prisAilleurs = get().rooms.map((r) => r.name ?? '').filter(Boolean);
     // La niche fermée par une façade de placard, comme au premier scan.
-    const devines = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+    const niches = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+    const devines = nommerLeDressing(niches, kinds, shapes, categoriesDe, walls, openings);
     const noms = devines.reduce<string[]>((acc, nom) => {
       acc.push(nom ? nomDePieceLibre(nom, [...prisAilleurs, ...acc]) || nom : nom);
       return acc;
@@ -5539,7 +5847,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         name: noms[i],
         wallIds: s.wallIds,
         kind: kinds[i] ?? undefined,
-        floor: r.floor ?? r.rooms?.[0]?.floor ?? null,
+        floor: solDeLaPiece(r.floor ?? r.rooms?.[0]?.floor, s.outline.map(versLeBrutEtage)),
         niveau: n,
         ...(releve ? { releve } : {}),
       };
@@ -5551,13 +5859,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pièces sur deux niveaux restait « T3 · 14/10 ». Tant que le plan porte
       le nom que l'app lui avait donné, il se recompte ; un nom choisi reste.
     */
-    pushHistory(aCote ? 'completerReleve' : 'ajouterEtage');
+    pushHistory(aCote ? 'completerReleve' : n < 0 ? 'ajouterSousSol' : 'ajouterEtage');
     /*
       L'IPHONE N'A QU'UNE SESSION EN MÉMOIRE, celle de ce relevé. « Annuler »
       ne lui rend pas les passages d'avant : y croire réunirait la pièce
-      suivante aux murs de l'étage, à la place du rez-de-chaussée.
+      suivante aux murs de l'étage, à la place du rez-de-chaussée. Un relevé
+      refait, lui, a les siens de côté (voir `Snapshot.jeton`).
     */
-    for (const h of history) delete h.passagesNatifs;
+    for (const h of history) if (h.jeton === undefined) delete h.passagesNatifs;
     set({
       ...nomQuiSuit([...st.rooms, ...pieces]),
       walls: [...st.walls, ...walls],
@@ -5596,7 +5905,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (aCote) {
       // Deux lignes de pastille, pas plus : la phrase d'avant commençait par la
       // cause et se coupait à « Glissez-la… », la seule chose à faire.
-      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms' });
+      // « Annulé : pièce refaite » la remplace : la pièce n'est plus là.
+      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms', famille: 'historique' });
     } else {
       noterLeRendu(r);
     }
@@ -5973,6 +6283,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     supported: null,
     scanning: false,
     brouillon: null,
+    choixGarde: null,
     paused: false,
     processing: false,
     error: null,
@@ -6128,8 +6439,32 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ? { ...r, name: couperLeNom(name.trim(), NOM_PIECE_MAX) }
           : r,
       );
+      /*
+        NOMMÉE BALCON, SON BORD CÔTÉ DEHORS DEVIENT UN GARDE-CORPS — les murs
+        tracés à la main seulement (voir `gardecorps`) : un mur que le scan a
+        vu existe. Un autre nom reprend ceux que celui-ci avait posés.
+      */
+      const st = get();
+      const elle = rooms.find((r) => r.id === roomId);
+      const avant = estUnBalcon(st.rooms.find((r) => r.id === roomId)?.name);
+      const apres = estUnBalcon(elle?.name);
+      let walls = st.walls;
+      if (apres && !avant) {
+        const bords = new Set(bordsDuBalcon({ ...st, rooms }, roomId).filter((w) => !duReleve(w.id) && (!w.nature || w.natureDevinee)).map((w) => w.id));
+        if (bords.size > 0) walls = walls.map((w) => (bords.has(w.id) ? { ...w, nature: 'gardecorps', natureDevinee: true } : w));
+      } else if (avant && !apres) {
+        const siens = new Set(elle?.wallIds);
+        walls = walls.map((w) => {
+          if (!siens.has(w.id) || !w.natureDevinee || !estGardeCorps(w)) return w;
+          const mur: WallSeg = { ...w };
+          delete mur.nature;
+          delete mur.natureDevinee;
+          return mur;
+        });
+      }
       set({
         rooms,
+        walls,
         ...nomQuiSuit(rooms),
         dirty: true,
       });
@@ -7858,6 +8193,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const w = st.walls.find((x) => x.id === id);
       if (!w || w.type !== 'wall') return;
       if ((w.nature ?? null) === nature && !w.natureDevinee) return;
+      // Rien ne tient sur un garde-corps : ce que ce mur porte se retire d'abord.
+      if (nature === 'gardecorps' && estOccupe(w, st.openings, st.fixtures)) return;
       // Un geste discret : chaque choix s'annule pour lui-même.
       pushHistory('natureMur');
       set({
@@ -7868,6 +8205,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Choisie : elle n'est plus devinée, et ne se reprendra plus seule.
           delete reste.natureDevinee;
           return nature ? { ...reste, nature } : reste;
+        }),
+        dirty: true,
+      });
+    },
+
+    setBordsDuBalcon: (ids, gardeCorps) => {
+      const vises = new Set(ids);
+      pushHistory('natureMur');
+      set({
+        walls: get().walls.map((x) => {
+          if (!vises.has(x.id)) return x;
+          const reste: WallSeg = { ...x };
+          delete reste.nature;
+          delete reste.natureDevinee;
+          return gardeCorps ? { ...reste, nature: 'gardecorps' } : reste;
         }),
         dirty: true,
       });
@@ -8512,7 +8864,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     addFixture: (kind, wallId, at, cote) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
-      if (!wall) return null;
+      if (!wall || estGardeCorps(wall)) return null;
       pushHistory('addFixture');
       const id = `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       /*
@@ -9547,7 +9899,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const f = st.fixtures.find((x) => x.id === id);
       const ancien = f ? st.walls.find((w) => w.id === f.wallId) : undefined;
       const mur = st.walls.find((w) => w.id === wallId && w.type === 'wall');
-      if (!f || !ancien || !mur || wallId === f.wallId) return false;
+      if (!f || !ancien || !mur || estGardeCorps(mur) || wallId === f.wallId) return false;
       const quads = wallQuadsOf(st.walls);
       const face0 = wallFace(ancien, quads.get(ancien.id), f.side);
       const lot = f.group
@@ -9793,7 +10145,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const quads = wallQuadsOf(st.walls);
       // Les faces de la pièce cible qui donnent dans la pièce.
       const facesCible = mursDeLaPiece(cibleId)
-        .filter((w) => w.type === 'wall' && segLength(w) > 0.3)
+        .filter((w) => w.type === 'wall' && segLength(w) > 0.3 && !estGardeCorps(w))
         .flatMap((w) =>
           ([1, -1] as const)
             .filter((sd) => pieceDuCote(w, sd, st.walls, st.rooms) === cibleId)
@@ -9949,8 +10301,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // qu'on annule, il emportait le précédent au « Annuler » suivant.
       lastKey = '';
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
-      const { cle, renomme, ...prev } = instantane;
+      const { cle, renomme, jeton, copie, ...prev } = instantane;
       const st = get();
+      const echange = echangerLesPassages(jeton);
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
       avenir.push({
         walls: st.walls,
@@ -9967,8 +10320,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         passagesNatifs: st.passagesNatifs,
         renomme,
         cle,
+        jeton: echange.jeton,
+        copie,
       });
-      const rendu = { ...prev, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
+      if (copie) rangerLaCopie(copie, false);
+      const rendu = { ...prev, ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, prev.walls, st.niveauCourant, st.rooms, prev.rooms),
@@ -9978,6 +10334,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // le bouton de sauvegarde n'a plus lieu d'être.
         dirty: salePourDeBon({ ...st, ...rendu }),
       });
+      if (jeton !== undefined) trierDeCote();
     },
 
     redo: () => {
@@ -9986,8 +10343,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!instantane) return;
       // Voir `undo`.
       lastKey = '';
-      const { cle, renomme, ...suite } = instantane;
+      const { cle, renomme, jeton, copie, ...suite } = instantane;
       const st = get();
+      const echange = echangerLesPassages(jeton);
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
       // avançant redevient annulable.
       history.push({
@@ -10005,8 +10363,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         passagesNatifs: st.passagesNatifs,
         renomme,
         cle,
+        jeton: echange.jeton,
+        copie,
       });
-      const rendu = { ...suite, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
+      if (copie) rangerLaCopie(copie, true);
+      const rendu = { ...suite, ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, suite.walls, st.niveauCourant, st.rooms, suite.rooms),
@@ -10014,6 +10375,45 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         canRedo: avenir.length > 0,
         dirty: salePourDeBon({ ...st, ...rendu }),
       });
+      if (jeton !== undefined) trierDeCote();
+    },
+
+    retirerLeReleve: () => {
+      // Sous les relevés déjà refaits, le geste qui a ajouté l'étage ou la pièce.
+      passagesEnPlace = true;
+      for (let refait = true; refait && history.length > 0; ) {
+        refait = history[history.length - 1].jeton !== undefined;
+        get().undo();
+      }
+      passagesEnPlace = false;
+    },
+
+    empilerLeReleve: (p, jeton, cle) => {
+      const st = get();
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs, scanName } =
+        p.etat;
+      const points: Snapshot[] = [
+        ...p.history,
+        {
+          walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs,
+          ...(scanName !== st.scanName ? { renomme: { avant: scanName, apres: st.scanName } } : {}),
+          cle,
+          jeton,
+        },
+      ];
+      // Gardé à côté du plan enregistré, l'ancien reste « à enregistrer » (comme `remettreLePlan`).
+      savedDepth = st.saves.find((x) => x.id === st.currentSaveId)?.retouche ? -1 : p.savedDepth;
+      signatureEnregistree = p.signatureEnregistree;
+      if (points.length > HISTORY_MAX) {
+        // Le plus ancien s'en va, jamais le plan d'où l'on refait.
+        points.splice(points[1].jeton === undefined ? 0 : 1, 1);
+        savedDepth = savedDepth > 0 ? savedDepth - 1 : -1;
+      }
+      history.splice(0, history.length, ...points);
+      avenir.length = 0;
+      lastKey = '';
+      set({ dirty: true, canUndo: true, canRedo: false });
+      trierDeCote();
     },
 
     setRoomHeight: sansTraceSiRien<Parameters<ScanState['setRoomHeight']>>((roomId, height) => {
@@ -10212,7 +10612,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pour un mur d'une autre pièce. Tout ce que le direct affiche repart de
       zéro.
     */
-    beginScan: () =>
+    beginScan: () => {
+      useAstuce.getState().toutOublier();
       set({
         wallCount: 0,
         objectCount: 0,
@@ -10222,7 +10623,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murDouteux: null,
         trouContour: 0,
         interruption: null,
-      }),
+      });
+    },
 
     setScreen: (screen) => set({ screen }),
     ouvrirDiagnostic: (id) => set({ diagnosticId: id, screen: 'diagnostic' }),
@@ -10328,11 +10730,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dx === 0 && dz === 0 && angle === 0 ? w : { ...w, a: placer(w.a), b: placer(w.b) };
       // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR.
       // Les façades de placard, reconnues dans le repère du passage.
-      const placardsPassage = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus), r.dessus, r.tableaux),
-        entrants,
-      );
-      const relivres = placardsPassage.segments.map(decaler);
+      const placardsPassage = segmentsDuReleve(r, surfaces, entrants);
+      const relivres = tracerLesRetours(placardsPassage.segments, r.retours, piecesDesMurs).map(decaler);
       /*
         CE QUI A ÉTÉ RETIRÉ NE REVIENT PAS — revue « Thomas » : la pièce du
         voisin, retirée, revenait à chaque passage. Ce que le passage relivre
@@ -10371,24 +10770,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         pièce. Sans les réunir, chaque arête doublée fausse le parcours des
         faces, et le logement ressort en une seule pièce, ou en aucune.
       */
-      // Les éclats de 0 cm que la soudure des coins laisse s'en vont (voir `ECLAT`).
-      const nettoyes = sansEclats(
-        mergeColinear(
-          splitAtJunctions(
-            // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` :
-            // sinon compléter le relevé perdait une pièce qu'il venait de voir.
-            prolongerLesBouts(
-              joindreLesCoins(
-                epaisseursAccordees(
-                  weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((x) => x.type === 'wall')))),
-                ),
-              ),
-            ),
-          ),
-        ),
-        [],
-      ).walls;
-      if (nettoyes.length === 0) {
+      // Puis la logique de construction : d'équerre, sur des niveaux communs.
+      const logique = releveSoude(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
+      if (logique.walls.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
         set({
           processing: false,
@@ -10397,8 +10781,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
         return;
       }
-      // La logique de construction : d'équerre, sur des niveaux communs.
-      const logique = releveLogique(nettoyes, segments.filter((x) => x.type !== 'wall'));
       const venus = logique.walls;
       const jeu = jeuDuNiveau(st, n);
       /*
@@ -10438,6 +10820,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         décoration des pièces plus bas.
       */
       const rendu = cale?.rendu;
+      const bruts = sansBruts();
       const walls = devinerLesNatures(
         mursRetouches(
           rendu,
@@ -10447,6 +10830,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             : venus
           ).map(auNiveau),
           repere,
+          bruts,
         ),
       );
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
@@ -10455,10 +10839,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { baies: baiesVenues, retouchees: baiesReglees } = baiesRetouchees(
         rendu,
         jeu.openings,
-        marquerLesPortes(baiesHorsDesAngles(baiesVitrees(portesVuesOuvertes(logique.openings, walls), walls), walls), r),
+        baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, meublesEn(entrants, placer)), walls), walls),
         walls,
         repere,
         refait,
+        bruts,
       );
       const milieu = (o: WallSeg) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
       const baiesALaMain = jeu.openings.filter(
@@ -10492,7 +10877,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const fixtures = reprojectFixtures(jeu.walls, walls, jeu.fixtures);
       const photos = reprojectAnchors(jeu.walls, walls, jeu.photos);
 
-      const floor = r.floor ?? r.rooms?.[0]?.floor ?? jeu.rooms[0]?.floor ?? st.rooms[0]?.floor ?? null;
+      const floor = r.floor ?? r.rooms?.[0]?.floor ?? null;
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
@@ -10522,7 +10907,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         walls,
       ), walls), walls);
       // Le meuble retiré ne revient pas ; le déplacé, le teinté reste où il est.
-      const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait);
+      const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait, bruts);
       const meublesALaMain = [...tries.gardes, ...jeu.objects.filter((o) => !duReleve(o.id))].map((o) => ({
         ...o,
         roomId: idPiece(roomIndexAt({ x: o.transform[12], z: o.transform[14] }, contours)),
@@ -10541,7 +10926,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       openings = lesPortesDeGarage(openings, nommerLesGarages(kinds, contours, categoriesDe, openings, walls));
       // La niche fermée par une façade de placard, comme au premier scan.
-      const auto = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const niches = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const devines = nommerLeDressing(niches, kinds, shapes, categoriesDe, walls, openings);
+      const auto = n === NIVEAU_RDC ? nommerLEntree(devines, kinds, shapes, categoriesDe, walls, openings) : devines;
       // Les noms donnés à la main survivent au second passage : on rattache
       // chaque pièce neuve à l'ancienne dont le cartouche tombe dedans.
       const anciennes = roomParts(jeu.walls, jeu.rooms);
@@ -10579,7 +10966,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           name: garde?.name || auto[i],
           wallIds: sh.wallIds,
           kind: kinds[i] ?? undefined,
-          floor,
+          floor: solDeLaPiece(floor, brut) ?? garde?.floor ?? null,
           ...(n === NIVEAU_RDC ? {} : { niveau: n }),
           ...(releve ? { releve } : {}),
           ...(garde?.declaree ? { declaree: true } : {}),
@@ -10641,7 +11028,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         dirty: true,
       });
-      noterLeRendu(r);
+      noterLeRendu(r, bruts);
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });
@@ -11026,7 +11413,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       get().ecrireBrouillon();
     },
 
-    finalize: (r) => {
+    finalize: (r, refait) => {
       // Le scan est d'un seul tenant : une liste de surfaces, une liste de
       // meubles. Les pièces, on les trouve nous-mêmes.
       const surfaces = r.rooms?.length
@@ -11041,11 +11428,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // et l'encadrement réel de chaque baie (voir `geometry/logique`).
       // Les façades de placard, que RoomPlan range parmi les portes : voir
       // `facadesDePlacard`.
-      const placards = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus), r.dessus, r.tableaux),
-        incomingObjects,
-      );
-      const segments = placards.segments;
+      const placards = segmentsDuReleve(r, surfaces, incomingObjects);
+      // Les retours lus dans la profondeur, avant tout le reste ; aucun tant que `RETOURS_LUS` est éteint.
+      const segments = tracerLesRetours(placards.segments, r.retours, piecesDesMurs);
       // Souder les coins, COUPER les murs là où une cloison vient buter
       // (sans ça aucun cycle ne passe par elle et tout l'appartement ressort
       // en une seule pièce), recoller les morceaux alignés, PUIS chercher les
@@ -11057,19 +11442,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'étage les réunissaient ; ici, les deux pièces ressortaient en une
         seule, ouverte, « deux murs se superposent ».
       */
-      const nettoyes = sansEclats(
-        mergeColinear(
-          splitAtJunctions(prolongerLesBouts(joindreLesCoins(epaisseursAccordees(weldCorners(fusionnerMursDoubles(preEquerrage(segments.filter((s) => s.type === 'wall')))))))),
-        ),
-        [],
-      ).walls;
       /*
         LA LOGIQUE DE CONSTRUCTION — relevé du patron : « même si le scan
         repère quelques centimètres de différence, il doit les réaligner ».
         Les murs d'équerre et à la même hauteur, les baies sur leurs niveaux
         communs (voir `geometry/logique`).
       */
-      const logique = releveLogique(nettoyes, segments.filter((s) => s.type !== 'wall'));
+      const logique = releveSoude(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
       // Le refend relevé d'un seul côté : le chemin de la caméra dit lequel
       // (voir `marquerLesFacesVues`, D7).
       // Et la nature de chaque mur, devinée — épaisseur mesurée, façade —, à
@@ -11078,7 +11457,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
-      let openings = marquerLesPortes(baiesHorsDesAngles(baiesVitrees(portesVuesOuvertes(logique.openings, walls), walls), walls), r);
+      let openings = baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, incomingObjects), walls), walls);
 
       // Détection automatique : les pièces sont les faces du graphe des murs.
       // Si rien ne se referme (scan trop partiel), tout tient en une pièce.
@@ -11127,7 +11506,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       /* Chaque mur, photographié et redressé pendant le scan. */
       const photosAuto = photosDesMurs(r.photosMurs ?? [], surfaces, walls);
-      const names = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const niches = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const names = nommerLEntree(
+        nommerLeDressing(niches, kinds, shapes, categoriesDe, walls, openings),
+        kinds,
+        shapes,
+        categoriesDe,
+        walls,
+        openings,
+      );
       // Les caissons sous plafond, que RoomPlan ne relève pas (voir `caissonsDuScan`).
       const caissons = caissonsDuScan(
         r,
@@ -11150,10 +11537,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           name: names[i],
           wallIds: s.wallIds,
           kind: kinds[i] ?? undefined,
-          floor,
+          floor: solDeLaPiece(floor, s.outline),
           ...(releve ? { releve } : {}),
         };
       });
+
+      if (refait && walls.length === 0) {
+        // On refaisait un plan : il est toujours là, et il reste (voir `stop`, qui le dit).
+        set({ processing: false, scanning: false, screen: 'result' });
+        return;
+      }
+      // Le plan qu'on refait s'oublie ici, comme au départ d'un scan neuf.
+      if (refait) get().repartirANeuf();
 
       if (walls.length === 0) {
         // Rien d'exploitable : on montre l'état vide, sans polluer la bibliothèque.
@@ -11185,7 +11580,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // C'est ICI que le palier gratuit se consomme — « générer un plan »,
       // c'est en garder un. Un essai jeté avant la fin ne compte pas, et
       // supprimer un relevé ne rend pas le quota.
-      useAccountStore.getState().noterPlanCree();
+      // Et refaire un plan n'en crée pas un second.
+      if (!refait) useAccountStore.getState().noterPlanCree();
       dejaCompte = true;
       const cle = nouvelleCle();
       const now = new Date();
@@ -11268,6 +11664,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       draftEcrit = '';
       apresEcriture().then((ok) => {
         if (ok && draftEcrit === '') AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+        // Le nouveau est en sûreté : l'essai dont on n'a plus besoin peut partir.
+        if (!ok || !refait?.remplace) return;
+        // Un plan complet ne s'efface pas : il attend à la corbeille.
+        if (refait.complet) get().mettreALaCorbeille(refait.remplace);
+        else get().deleteSave(refait.remplace);
       });
       // Un scan terminé est un dossier : il monte comme les autres, sans
       // attendre que le patron pense à toucher « Enregistrer ».
@@ -12233,6 +12634,28 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return !get().dirty;
     },
 
+    photoDuPlan: () => {
+      const st = get();
+      const etat = Object.fromEntries(CLES_DU_PLAN.map((k) => [k, st[k]])) as PhotoDuPlan['etat'];
+      return { etat, history: [...history], avenir: [...avenir], savedDepth, signatureEnregistree };
+    },
+
+    remettreLePlan: (p) => {
+      history.splice(0, history.length, ...p.history);
+      avenir.splice(0, avenir.length, ...p.avenir);
+      lastKey = '';
+      // Gardé à côté du plan enregistré, il reste « à enregistrer » (comme `openSave`).
+      const entree = get().saves.find((x) => x.id === p.etat.currentSaveId);
+      const enAttente = !!entree?.retouche || !!entree?.supprimeLe;
+      savedDepth = enAttente ? -1 : p.savedDepth;
+      signatureEnregistree = p.signatureEnregistree;
+      if (entree) dejaCompte = !entree.supprimeLe;
+      set({ ...p.etat, dirty: p.etat.dirty || enAttente, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+      trierDeCote();
+      // Le filet portait l'autre relevé.
+      get().ecrireBrouillon();
+    },
+
     enregistrerRetouche: (id) => {
       const st = get();
       const entree = st.saves.find((x) => x.id === id);
@@ -12312,7 +12735,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const wall = st.walls.find((w) => w.id === wallId);
       // Rien à poser : pas d'entrée d'historique non plus, sinon l'annulation
       // suivante ne défait rien et se lit comme un geste raté.
-      if (!wall) return;
+      if (!wall || estGardeCorps(wall)) return;
       const wallLen = segLength(wall);
       if (wallLen < 0.4) return;
       // Une nature seule garde les cotes d'avant ; un modèle apporte les siennes.
@@ -12418,6 +12841,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
+    setFacadeDePlacard: (id, facade) => {
+      const st = get();
+      if (!st.openings.some((o) => o.id === id && o.placard)) return;
+      pushHistory('facade');
+      set({ openings: st.openings.map((o) => (o.id === id ? sansVides({ ...o, ...facade, choisie: true }) : o)), dirty: true });
+    },
+
     toggleDetecteurOuverture: (id) => {
       const st = get();
       if (!st.openings.some((o) => o.id === id)) return;
@@ -12434,6 +12864,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
+    setVolet: (ids, genre) => {
+      const vises = new Set(ids);
+      pushHistory('volet');
+      set({
+        openings: get().openings.map((o) => {
+          if (!vises.has(o.id)) return o;
+          const neuf = { ...o };
+          delete neuf.volet;
+          return genre ? { ...neuf, volet: genre } : neuf;
+        }),
+        dirty: true,
+      });
+    },
+
     toggleCoffre: (id, hauteur) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
@@ -12441,11 +12885,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('coffre');
       const neuf = hauteur ?? (o.coffre ? undefined : COFFRE_H);
       set({
-        openings: st.openings.map((x) =>
-          x.id === id ? { ...x, coffre: neuf } : x,
-        ),
+        openings: st.openings.map((x) => {
+          if (x.id !== id) return x;
+          // Posé ou retiré à la main : le scan n'a plus rien à demander sur cette baie.
+          const baie = { ...x, coffre: neuf };
+          delete baie.coffrePropose;
+          if (neuf) delete baie.coffreRefuse;
+          else baie.coffreRefuse = true;
+          return baie;
+        }),
         dirty: true,
       });
+    },
+
+    repondreCoffre: (id, oui) => {
+      const st = get();
+      if (!st.openings.some((x) => x.id === id && x.coffrePropose)) return;
+      pushHistory('coffre');
+      set({ openings: st.openings.map((x) => (x.id === id ? repondreAuCoffre(x, oui) : x)), dirty: true });
     },
 
     resizeOpening: sansTraceSiRien<Parameters<ScanState['resizeOpening']>>((id, width, height) => {
@@ -12728,8 +13185,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 // une façade de placard.
                 garage: undefined,
                 placard: undefined,
+                panneaux: undefined,
+                miroir: undefined,
+                battant: undefined,
+                // Un vantail ne dépasse pas un mètre (voir `portesDoubles`).
+                vantaux: type === 'door' && segLength(x) > 1.05 ? (2 as const) : undefined,
+                choisie: true,
                 // Un modèle de porte ne survit pas à une fenêtre.
                 modele: undefined,
+                // Une porte n'a pas de volets.
+                ...(type !== 'window' ? { volet: undefined } : {}),
               }
             : x,
         ),
@@ -12738,9 +13203,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     /*
-      CHANGER DE MODÈLE NE CHANGE PAS LES COTES. L'ouverture est là, mesurée :
-      une porte de 78 qui devient vitrée reste à 78. Seules exceptions, celles
-      qu'un modèle impose : une porte part du sol, un hublot est rond.
+      CHANGER DE MODÈLE NE CHANGE PAS SA LARGEUR. L'ouverture est là, mesurée :
+      une porte de 78 qui devient vitrée reste à 78, et à sa hauteur. Entre une
+      fenêtre et une porte, c'est le HAUT qui reste : la fenêtre de la chambre
+      devenue porte faisait 1,20 m de haut, et la porte devenue fenêtre montait
+      au plafond. Un hublot est rond.
     */
     setModeleOuverture: (id, cle) => {
       const st = get();
@@ -12752,20 +13219,39 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory(`nature:${id}`);
       const f = ficheDe(cle);
       const avant = o.yCenter - o.height / 2;
-      const height = cle === 'hublot' ? Math.min(segLength(o), plafond) : o.height;
+      const haut = Math.min(avant + o.height - sol, plafond);
+      const auSol = avant - sol < 0.05;
+      let height = o.height;
       let base = avant;
-      if (f.allege === 0) base = sol;
-      // Une fenêtre qui touchait le sol prend l'allège de son modèle, si le mur la contient.
-      else if (avant - sol < 0.05) base = sol + Math.max(0, Math.min(f.allege, plafond - height));
+      if (cle === 'hublot') {
+        height = Math.min(segLength(o), plafond);
+        base = sol + Math.max(0, Math.min(auSol ? Math.min(f.allege, haut - height) : avant - sol, plafond - height));
+      } else if (f.allege === 0) {
+        base = sol;
+        // Le haut reste ; sous 1,90 m on n'y passe pas, et le modèle donne sa hauteur.
+        if (!auSol || o.type === 'window') height = haut >= 1.9 ? haut : Math.min(f.hauteur, plafond);
+      } else if (auSol) {
+        // Elle prend l'allège de son modèle, sous le même linteau.
+        const allege = Math.max(0, Math.min(f.allege, haut - 0.4));
+        height = haut - allege;
+        base = sol + allege;
+      }
       const neuf: WallSeg = {
         ...o,
         ...champsDuModele(cle),
+        choisie: true,
+        // Deux vantaux qui battaient deviennent deux vantaux qui glissent.
+        ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
+        // Elle se range du côté où le mur a de la place, pas dans le refend.
+        ...((cle === 'coulissante' || cle === 'galandage') && !coulisse(o) && !aDeuxVantaux(o) ? { pivot: coteLibre(o, murs, st.openings) } : {}),
         // Une porte garde la teinte qu'on lui avait donnée.
         teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
         open: undefined,
         height,
         yCenter: base + height / 2,
       };
+      // Un hublot, une porte n'ont pas de volets : ils s'en vont, au lieu d'attendre cachés.
+      if (neuf.volet && !voletsPossibles(neuf, sol).includes(neuf.volet)) delete neuf.volet;
       set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });
     },
 
@@ -12859,6 +13345,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             matiere: item.matiere,
             // Un meuble sur mesure garde le nom qu'on lui a donné.
             ...(item.key === SUR_MESURE ? { nom: item.label } : {}),
+            ...(sAdosse(item.key) || seFixeAuMur(item.key) ? { capAuto: true } : {}),
             // Sur LE sol du scan, pas sur l'altitude zéro : ARKit place le
             // plancher où il l'a trouvé, souvent un demi-mètre plus bas, et
             // le meuble se retrouvait sinon suspendu en l'air.
@@ -12890,7 +13377,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Posés sur un îlot, la plaque ou l'évier sont pour lui : même s'il touche
       // un mur par un bout, ils n'iront pas s'y adosser.
       const surUnIlot = st.objects.some((o) => {
-        if (o.modele !== 'ilot') return false;
+        if (o.modele !== 'ilot' && o.modele !== 'ilotRepas') return false;
         const [dx, dz] = [x - o.transform[12], z - o.transform[14]];
         return (
           Math.abs(dx * o.transform[0] + dz * o.transform[2]) < o.width / 2 &&
@@ -12912,17 +13399,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               ici.openings,
             );
       const meublee = !!accueil && st.objects.some((o) => o.roomId === accueil.roomId);
-      /*
-        UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
-        `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
-        qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
-        ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
-      */
-      if (mural && auMur && meublee && accueil?.surface) {
+      const boite = () => {
         const moi = get().objects.find((o) => o.id === id)!;
-        const boite = { width: item.w, depth: item.d, y0: moi.transform[13] - item.h / 2, y1: moi.transform[13] + item.h / 2 };
-        const voisins = st.objects
-          .filter((o) => roomOf(o) === accueil.roomId)
+        return { width: item.w, depth: item.d, y0: moi.transform[13] - item.h / 2, y1: moi.transform[13] + item.h / 2 };
+      };
+      const voisins = () => {
+        const salle = st.rooms.find((r) => r.id === accueil?.roomId);
+        const enCuisine = estCuisine(salle?.name ?? '', salle?.kind);
+        return st.objects
+          .filter((o) => roomOf(o) === accueil?.roomId)
           .map((o) => ({
             cx: o.transform[12],
             cz: o.transform[14],
@@ -12931,10 +13416,41 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             yaw: Math.atan2(o.transform[2], o.transform[0]),
             y0: o.transform[13] - o.height / 2,
             y1: o.transform[13] + o.height / 2,
+            cuisine: estDeLaCuisine(o, enCuisine),
           }));
+      };
+      /*
+        CHOISI D'UN APPUI, IL VA DOS AU MUR, À UNE PLACE LIBRE — tour 7 (voir
+        `placeDosAuMur`). Lâché au doigt, il reste où on l'a mis.
+      */
+      const adosse =
+        degage && !mural && accueil?.surface
+          ? placeDosAuMur(
+              item.key,
+              { x, z },
+              boite(),
+              { walls: accueil.walls, contour: accueil.surface.pts },
+              ici.walls,
+              voisins(),
+              ici.openings,
+              [
+                ...zonesDesBattants(battantsDesPortes(ici.openings, ici.walls, ici.rooms)),
+                ...ici.openings.filter((o) => o.type !== 'window' && !bat(o)).map((o) => seuilDeLaBaie(o)),
+              ],
+            )
+          : null;
+      if (adosse) auMur = adosse;
+      /*
+        UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
+        `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
+        qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
+        ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
+      */
+      if (mural && auMur && meublee && accueil?.surface) {
+        const [emprise, autour] = [boite(), voisins()];
         const vise = auMur.centre;
         const libre = (baies: WallSeg[]) =>
-          placeLibreAuMur(vise, boite, accueil.walls, ici.walls, accueil.surface!.pts, voisins, baies);
+          placeLibreAuMur(vise, emprise, accueil.walls, ici.walls, accueil.surface!.pts, autour, baies);
         const surPlace = libre([]);
         const tient = surPlace && Math.hypot(surPlace.centre.x - vise.x, surPlace.centre.z - vise.z) < 0.15;
         auMur = (tient ? surPlace : libre(item.key === 'rideaux' ? [] : ici.openings)) ?? auMur;
@@ -12960,7 +13476,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       const pose = auMur ? auMur.centre : { x, z };
-      if (meublee && !(mural && auMur)) {
+      if (meublee && !adosse && !(mural && auMur)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
       }
       /*
@@ -13040,7 +13556,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           t[2] = sin;
           t[8] = -sin;
           t[10] = cos;
-          return { ...o, transform: t };
+          // Tourné à la main : plus aucun mur ne le retournera.
+          return { ...o, transform: t, capAuto: undefined };
         }),
         dirty: true,
       });
@@ -13058,7 +13575,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!sontFinis(yaw) || estVerrouille(get().objects.find((o) => o.id === id))) return;
       pushHistory(`yaw:${id}`);
       set({
-        objects: get().objects.map((o) => (o.id === id ? meubleTourne(o, yaw) ?? o : o)),
+        // Tourné à la main : plus aucun mur ne le retournera.
+        objects: get().objects.map((o) => (o.id === id ? { ...(meubleTourne(o, yaw) ?? o), capAuto: undefined } : o)),
         dirty: true,
       });
     }),
@@ -13281,7 +13799,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * simple collision fait mieux et sans surprise : on pousse jusqu'au mur,
      * ça s'arrête pile contre le nu.
      */
-    setObjectCenter: sansTraceSiRien<Parameters<ScanState['setObjectCenter']>>((id, x, z, auDoigt = false) => {
+    setObjectCenter: sansTraceSiRien<Parameters<ScanState['setObjectCenter']>>((id, x, z, auDoigt = false, cap) => {
       /*
         IL N'Y AVAIT AUCUNE GARDE ICI, et c'est le chemin du GLISSEMENT —
         celui qu'on emprunte en traînant un meuble du doigt.
@@ -13330,7 +13848,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (auDoigt) {
         // Le calcul est celui que la poignée montre pendant le geste : voir
         // `meubleAuDoigt`.
-        const pose = meubleAuDoigt(obj, x, z, st.walls);
+        const pose = meubleAuDoigt(obj, x, z, st.walls, undefined, cap);
         set({
           objects: st.objects.map((o) => (o.id === id && pose ? pose : o)),
           dirty: true,
@@ -13511,6 +14029,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const piece = part?.roomId ?? roomOf(obj);
       const voisins = st.objects
         .filter((o) => o.id !== id && roomOf(o) === piece)
+        // Tourner la table à manger la faisait sauter de 1,20 m, chassée par ses propres chaises.
+        .filter((o) => !(o.category === 'chair' && glisseDessous(o, obj)))
         .map((o) => ({
           cx: o.transform[12],
           cz: o.transform[14],
@@ -13657,6 +14177,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             break;
           }
         }
+      }
+      /*
+        TOURNER N'EST PAS DÉPLACER — refus « fonction » (31/12/2026) : un
+        canapé tourné de 21° entre deux meubles partait à 2,27 m. Il s'écarte
+        d'un pas s'il le faut ; plus loin, il reste où on le voyait, hors des
+        murs, et le plan dit en rouge ce qu'il touche.
+      */
+      if (
+        /^(yaw|rotate):/.test(cle ?? '') &&
+        Math.hypot(pose.x - x, pose.z - z) > Math.max(0.6, Math.hypot(box.width, box.depth) / 2) &&
+        poserLibre(arrete, box, murs, facesDesMurs(jeu.walls)).valide
+      ) {
+        pose = arrete;
       }
       /*
         ET IL S'AJUSTE À LA NICHE OÙ IL ATTERRIT — s'il est RELEVÉ. RoomPlan
@@ -13964,13 +14497,150 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       deposerPlusTard(scanId);
     },
 
+    ancienALaCorbeille: () => {
+      const st = get();
+      const i = premierReleve();
+      const entree = st.saves.find((x) => x.id === st.currentSaveId);
+      if (!entree || i === history.length || history[i].copie) return;
+      const now = Date.now();
+      const copie: SavedScan = {
+        ...entree,
+        ...(entree.retouche ? entree.retouche.plan : null),
+        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        retouche: undefined,
+        supprimeLe: undefined,
+        // Le numéro du devis envoyé reste au plan (voir `duplicateSave`).
+        devis: sansNumero(entree.retouche ? entree.retouche.plan.devis : entree.devis),
+        corbeille: now,
+      };
+      history[i] = { ...history[i], copie };
+      rangerLaCopie(copie, true);
+    },
+
+    oublierLeChoix: () => {
+      choixEcrit = '';
+      if (get().choixGarde) set({ choixGarde: null });
+      // Une fois le plan choisi sur le disque, et pas avant (voir `ecrireBrouillon`).
+      apresEcriture().then((ok) => {
+        if (ok && choixEcrit === '') AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+      });
+    },
+
+    choixALaCorbeille: () => {
+      const b = get().choixGarde;
+      if (!b) return;
+      const now = Date.now();
+      const copie: SavedScan & Partial<BrouillonScan> = {
+        ...b,
+        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        createdAt: b.at,
+        updatedAt: b.at,
+        devis: sansNumero(b.devis),
+        corbeille: now,
+      };
+      delete copie.choix;
+      delete copie.saveId;
+      delete copie.at;
+      rangerLaCopie(copie, true);
+      get().oublierLeChoix();
+    },
+
+    reprendreLeChoix: () => {
+      const b = get().choixGarde;
+      if (!b) return;
+      const { choix, ...plan } = b;
+      const entree = get().saves.find((x) => x.id === b.saveId && !x.corbeille);
+      set({ brouillon: plan });
+      get().reprendreBrouillon();
+      // Son plan est parti : il n'y a plus à choisir, il devient un plan à lui seul.
+      if (!entree || !choix || !choix.points[choix.enregistre] || !choix.points[choix.avant]) {
+        get().ecrireBrouillon();
+        get().oublierLeChoix();
+        return;
+      }
+      /*
+        L'ANCIEN EST CELUI DE LA BIBLIOTHÈQUE, tel qu'il est aujourd'hui : on a pu
+        l'ouvrir et le retoucher entre-temps. Les numéros négatifs ne sont à
+        personne : l'iPhone n'a plus ces passages, la pièce suivante viendra à côté.
+      */
+      const ancien = relireLePlan({ ...entree, ...(entree.retouche ? entree.retouche.plan : null) });
+      const points = choix.points.map((p, i): Snapshot => {
+        const jeton = p.jeton === undefined ? undefined : -1 - i;
+        if (i !== choix.enregistre) return { ...p, jeton };
+        const apres = p.renomme?.apres ?? b.name;
+        return {
+          walls: ancien.walls,
+          openings: ancien.openings,
+          objects: ancien.objects,
+          rooms: ancien.rooms,
+          fixtures: ancien.fixtures ?? [],
+          photos: ancien.photos ?? [],
+          ceiling: ancien.ceiling ?? [],
+          notes: ancien.notes ?? [],
+          mesures: ancien.mesures ?? [],
+          existant: ancien.existant ?? null,
+          north: ancien.north ?? null,
+          renomme: ancien.name === apres ? undefined : { avant: ancien.name, apres },
+          cle: p.cle,
+          jeton,
+        };
+      });
+      /*
+        RELUS DU DISQUE, LES MÊMES MURS SONT DES COPIES : « Annuler » y voyait un
+        rez-de-chaussée changé, et quittait l'étage (voir `niveauApresRetour`).
+      */
+      const vus = new Map<string, unknown>();
+      const partager = <T,>(liste: T[]): T[] =>
+        liste.map((x) => {
+          const cle = JSON.stringify(x);
+          if (!vus.has(cle)) vus.set(cle, x);
+          return vus.get(cle) as T;
+        });
+      for (const p of points) Object.assign(p, { walls: partager(p.walls), rooms: partager(p.rooms) });
+      set({ walls: partager(get().walls), rooms: partager(get().rooms) });
+      history.splice(0, history.length, ...points);
+      savedDepth = entree.retouche ? -1 : choix.enregistre;
+      signatureEnregistree = signatureHorsHistoire({
+        ...get(),
+        scanName: ancien.name,
+        north: ancien.north ?? null,
+        existant: ancien.existant ?? null,
+      });
+      const { niveau } = choix.fin as { niveau: number };
+      set({ canUndo: true, passagesNatifs: null, niveauCourant: niveau });
+      const { jeton, renomme } = points[choix.avant];
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north } =
+        points[choix.avant];
+      const photo = get().photoDuPlan();
+      pageDeFin.rouvrir({
+        fin: choix.fin,
+        finDAvant: choix.finDAvant,
+        jeton: jeton!,
+        photo: {
+          ...photo,
+          history: points.slice(0, choix.avant),
+          etat: {
+            ...photo.etat,
+            walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, north,
+            existant: existant ?? null,
+            passagesNatifs: null,
+            scanName: renomme?.avant ?? b.name,
+            ...(choix.avant === choix.enregistre
+              ? { modelPath: ancien.modelPath, devis: ancien.devis ?? null, dirty: !!entree.retouche }
+              : {}),
+          },
+        },
+      });
+    },
+
     ecrireBrouillon: () => {
       const st = get();
+      const enChoix = pageDeFin.lire();
       // Un seul coin ne fait pas un mur : rien à reprendre.
       const trace = st.traceEnCours && st.traceEnCours.coins.length > 1 ? st.traceEnCours : null;
       const planIntact = !!st.currentSaveId && !st.dirty;
       // Rien à sauver : pas de murs, ou un relevé déjà enregistré tel quel.
-      if (!trace && (st.walls.length === 0 || planIntact)) {
+      if (!enChoix && !trace && (st.walls.length === 0 || planIntact)) {
         if (draftEcrit !== '') {
           draftEcrit = '';
           /*
@@ -14008,6 +14678,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         cleDuReleve: st.cleDuReleve ?? undefined,
         ...(trace ? { trace: { ...trace, niveau: st.niveauCourant, ...(planIntact ? { planIntact } : {}) } } : {}),
       };
+      /*
+        PAS ENCORE CHOISI ENTRE DEUX RELEVÉS : le nouveau s'écrit à sa place à
+        lui, avec ce que rend la flèche. Le plan enregistré n'en sait rien.
+      */
+      if (enChoix) {
+        const premier = premierReleve();
+        const debut = Math.max(0, premier - 1);
+        const points = history.slice(debut).map((p) => ({ ...p, copie: undefined }));
+        const avant = points.findIndex((p) => p.jeton === enChoix.jeton);
+        brouillon.choix = { fin: enChoix.fin, finDAvant: enChoix.finDAvant, points, enregistre: premier - debut, avant };
+        const vu = JSON.stringify({ ...brouillon, at: 0 });
+        if (vu === choixEcrit) return;
+        choixEcrit = vu;
+        set({ choixGarde: brouillon });
+        AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).catch(() => {
+          choixEcrit = '';
+        });
+        // Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
+        // repris, il s'enregistrerait par-dessus l'ancien.
+        draftEcrit = '';
+        AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+        return;
+      }
       // L'horodatage change à chaque tick : on compare SANS lui, sinon on
       // réécrirait un relevé identique toutes les trente secondes.
       const empreinte = JSON.stringify({ ...brouillon, at: 0 });
@@ -14254,6 +14947,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // il referait trébucher CHAQUE démarrage.
           AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
         }
+        try {
+          const brut = await AsyncStorage.getItem(CHOIX_KEY);
+          const b = brut ? (JSON.parse(brut) as BrouillonScan) : null;
+          // Écrit par une version plus récente, il attend sur le disque qu'elle revienne.
+          if (b && Array.isArray(b.walls) && b.walls.length > 0 && Array.isArray(b.choix?.points) && contenuCompris(b)) {
+            set({ choixGarde: b });
+          }
+        } catch {
+          AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+        }
         /*
           LE GRAND BALAYAGE DES MODÈLES, une fois par ouverture.
 
@@ -14276,6 +14979,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             [
               ...apres.saves.map((s) => s.modelPath),
               apres.brouillon?.modelPath ?? null,
+              apres.choixGarde?.modelPath ?? null,
               apres.modelPath,
             ].filter((m): m is string => !!m),
           ).then((octets) => {
@@ -14491,6 +15195,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...saves.flatMap((s) => cheminsDe(s.retouche?.plan as SavedScan | undefined)),
         ...(st.currentSaveId !== id ? cheminsDe({ photos: st.photos } as SavedScan) : []),
         ...cheminsDe(st.brouillon as unknown as SavedScan | undefined),
+        ...cheminsDe({ photos: photosDuChoix(st.choixGarde) } as SavedScan),
       ]);
       const aEffacer = cheminsDe(parti).filter((p) => !gardees.has(p));
       // Ni ce qu'un plan gardé réclame peut-être (voir `gardes`).
@@ -14512,7 +15217,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (parti?.modelPath && gardes.size === 0) {
         const modeles = saves
           .map((s) => s.modelPath)
-          .concat(st.modelPath)
+          .concat(st.modelPath, st.choixGarde?.modelPath ?? null)
           .filter((m): m is string => !!m);
         cleanModelFiles(modeles);
       }

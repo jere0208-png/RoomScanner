@@ -19,12 +19,14 @@ import {
   natureDe,
   naturesPresentes,
   renduNature,
+  tracesDesGardeCorps,
   type NatureMur,
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
-import { bat, estRond, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
+import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
 import { dansLeBati, pocheDesMurs, porteurDe, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cotesExterieurs } from '../geometry/cibleMur';
@@ -130,6 +132,7 @@ import { assignOpenings } from '../geometry/scene3d';
 import {
   demiFacesDe,
   epaisseurDe,
+  estGardeCorps,
   facesDesMurs,
   estDessine,
   etendueDeLaPiece,
@@ -159,6 +162,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
 import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
+import { angleDeLecture } from '../ui/feuilleDuPlan';
 import { nomDeFichier } from './nomDeFichier';
 
 const PAGE_W = 595;
@@ -1388,9 +1392,10 @@ function drawLegendBox(
           // Un tronçon de mur, tel que le plan le dessine.
           const r = renduNature(ligne.nature, INK, '#FFFFFF');
           const x0 = tx;
-          const y0 = base - 0.5;
+          const mince = ligne.nature === 'gardecorps';
+          const y0 = base - 0.5 + (mince ? 1.9 : 0);
           const w0 = CADRE_PUCE - 5;
-          const h0 = 6;
+          const h0 = mince ? 2.2 : 6;
           const cadre = [
             { x: x0, y: y0 },
             { x: x0 + w0, y: y0 },
@@ -2718,13 +2723,14 @@ function planPage(
         */
         lignes: [
           ...naturesDuPlan.map((n) => ({
-            texte: walls.some((w) => w.type === 'wall' && w.nature === n && estDevinee(w))
+            // Un garde-corps tient au nom de la pièce, qu'on a choisi : rien à confirmer.
+            texte: n !== 'gardecorps' && walls.some((w) => w.type === 'wall' && w.nature === n && estDevinee(w))
               ? `${libelleNature(n).split(',')[0]} (${n === 'cloison' ? 'supposée' : 'supposé'}, à confirmer)`
               : libelleNature(n),
             nature: n,
           })),
           // Un plan dessiné : ses façades noires restaient sans légende.
-          ...(!naturesDuPlan.includes('porteur') && walls.some((w) => w.type === 'wall' && !natureDe(w))
+          ...(!naturesDuPlan.includes('porteur') && naturesDuPlan.some((n) => n !== 'gardecorps') && walls.some((w) => w.type === 'wall' && !natureDe(w))
             ? [{ texte: 'Mur, nature non précisée', nature: 'porteur' as const }]
             : []),
         ],
@@ -3127,6 +3133,9 @@ function planPage(
     };
     const poche = pocheDesMurs(walls, openings, ctx.rooms);
     encre.aplat(poche.contours.map((c) => c.map(px)));
+    // Un garde-corps est un trait du plan : une cote ne s'écrit pas dessus.
+    const gardeCorps = tracesDesGardeCorps(walls).contours.map((c) => c.map(px));
+    if (gardeCorps.length > 0) encre.aplat(gardeCorps);
     const baieDuPoche = new Map(poche.baies.map((b) => [b.id, b]));
     const massifs = massifsTechniques(walls, openings, ctx.rooms);
     encre.aplat(massifs.map((c) => c.map(px)));
@@ -3167,7 +3176,7 @@ function planPage(
         [hw, hd],
         [-hw, hd],
       ].map(([lx, lz]) => loc(lx, lz));
-      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob));
+      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob), ob.modele);
       const traits = symbole.traits.map((line) => line.map((q) => loc(q.x, q.y)));
       return { o, loc, contour, traits, corps: symbole.corps, pleins: symbole.traits.map(traceFerme) };
     });
@@ -3245,7 +3254,7 @@ function planPage(
         const gond = pivotsPorte.get(o.id) === 'b' ? o.b : o.a;
         const opp = gond === o.a ? o.b : o.a;
         // Deux vantaux : chacun de son tableau jusqu'au milieu.
-        const feuilles: [{ x: number; z: number }, { x: number; z: number }][] = o.vantaux === 2 ? [[o.a, mid], [o.b, mid]] : [[gond, opp]];
+        const feuilles: [{ x: number; z: number }, { x: number; z: number }][] = aDeuxVantaux(o) ? [[o.a, mid], [o.b, mid]] : [[gond, opp]];
         for (const [g, q] of feuilles) {
           const r = Math.hypot(q.x - g.x, q.z - g.z);
           traitsMenuiserie.push({
@@ -3297,6 +3306,10 @@ function planPage(
           });
         }
       }
+    }
+    // Les volets : battants ouverts contre la façade, ou le tablier roulé en tireté.
+    for (const p of posesDesVolets(walls, openings, ctx.rooms)) {
+      for (const t of traitsDuVolet(p)) traitsMenuiserie.push({ pts: t.pts.map(px), w: 0.5, c: BLEU_FENETRE, tirete: t.tirete });
     }
     for (const t of traitsMenuiserie) encre.trait(t.pts, Math.max(0.8, t.w));
     // Les gaines, en faisceau : elles passent sous les mots comme le reste.
@@ -4193,6 +4206,9 @@ function planPage(
       `pocheDesMurs`) : les murs se fondent à leurs jonctions, les façades
       prennent leur épaisseur vers le dehors, les baies sont des vides.
     */
+    // Les garde-corps d'abord, en deux traits fins : le poché les arrête à la face du mur.
+    if (gardeCorps.length > 0) d.contoursPleins(gardeCorps, '#FFFFFF');
+    for (const contour of gardeCorps) d.path([...contour, contour[0]], 0.5, INK);
     d.contoursPleins(poche.contours.map((c) => c.map(px)), INK);
     /*
       LA NATURE DES MURS, PAR-DESSUS LE POCHÉ — comme à l'écran : cloison en
@@ -4274,16 +4290,8 @@ function planPage(
         const l = Math.hypot(v.x, v.y) || 1;
         return { x: v.x / l, y: v.y / l };
       };
-      /** L'angle de lecture d'un trait : jamais la tête en bas. */
-      const angleDe = (a: Pt, b: Pt) => {
-        let ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-        if (ang > 90) ang -= 180;
-        // Une cote verticale se lit depuis la droite de la feuille, toujours
-        // (−90° la retournait : à gauche du bas vers le haut, à droite du
-        // haut vers le bas — revues du dossier).
-        if (ang <= -89.5) ang += 180;
-        return ang;
-      };
+      /** L'angle de lecture d'un trait : la règle de l'écran (ici l'axe y monte). */
+      const angleDe = (a: Pt, b: Pt) => -angleDeLecture((-Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
       /** La normale d'un mur, sur la page, du côté `cote` (+1 ou −1). */
       const normalePage = (w: WallSeg, cote: number): Pt => {
         const dx = w.b.x - w.a.x;
@@ -5793,7 +5801,11 @@ function menuiseriesPage(
   const lignes = carnetDesMenuiseries(ctx.walls, ctx.openings, ctx.rooms, ctx.roomNames);
   const x0 = FRAME.x + 24;
   const w = FRAME.w - 48;
-  const cols = [0, 0.1, 0.42, 0.66, 0.84].map((f) => x0 + f * w);
+  // Une fenêtre dit aussi ses volets : le type prend la place qui reste devant les cotes, et se serre au besoin.
+  const avecVolets = lignes.some((l) => l.volet);
+  const cols = [0, 0.1, avecVolets ? 0.38 : 0.42, 0.66, 0.84].map((f) => x0 + f * w);
+  const placeDuType = avecVolets ? cols[4] - 8 - largeurDuTexte('0,00 × 0,00', 9.5, false) - 10 - cols[2] : cols[3] - cols[2] - 6;
+  const corpsDuType = (t: string) => (avecVolets ? Math.max(7.5, Math.min(9.5, (9.5 * (placeDuType - 2)) / largeurDuTexte(t, 9.5, false))) : 9.5);
   const heads = ['Repère', 'Pièce', 'Type', 'L × H (m)', 'Allège (m)'];
   let y = TETE - 22;
   const titre = avecNiveau(tranche.page > 1 ? 'Menuiseries, suite' : 'Menuiseries', ctx);
@@ -5815,7 +5827,7 @@ function menuiseriesPage(
     const cells = [
       l.repere,
       l.pieces,
-      fitText(l.type, 9.5, cols[3] - cols[2] - 6),
+      fitText(l.type, corpsDuType(l.type), placeDuType),
       `${frLen(l.largeur)} × ${frLen(l.hauteur)}`,
       l.allege === null ? '—' : frLen(l.allege),
     ];
@@ -5824,7 +5836,7 @@ function menuiseriesPage(
         ecrireNomDePiece(d, cells[i], xDe(i), y, cols[2] - cols[1] - 6, { corps: 9.5, gras: false, encre: '#2A3340' });
         continue;
       }
-      d.text(cells[i], xDe(i), y, i === 0 ? 10 : 9.5, i === 0 ? INK : '#2A3340', {
+      d.text(cells[i], xDe(i), y, i === 0 ? 10 : i === 2 ? corpsDuType(l.type) : 9.5, i === 0 ? INK : '#2A3340', {
         align: aDroite(i) ? 'right' : 'left',
         bold: i === 0,
       });
@@ -7287,6 +7299,10 @@ function dessinerUneFace(
       );
     } else {
       d.rect(px(gx), py(t.y0), larg * scale, (t.y1 - t.y0) * scale, '#EAF2FA', SKY, 1);
+      // Ses panneaux, ses vantaux : autant que sur le plan.
+      // Le trait s'arrête au-dessus des cotes écrites dans la baie.
+      const pied = py(t.y0) + (larg * scale > 40 && t.y0 < 0.15 ? 18 : 0);
+      for (const k of jointsDeFace(t.seg)) d.line(px(gx + larg * k), pied, px(gx + larg * k), py(t.y1), 0.7, SKY);
     }
     /*
       LE COFFRE DE VOLET, au-dessus de sa baie — la zone où l'on ne perce
@@ -7808,12 +7824,13 @@ function dessinerUneFace(
  * feuilles d'élévation.
  *
  * Les murs de moins de 30 cm en sont écartés — un tableau de fenêtre, un
- * bout de refend : rien qu'on désigne, et rien où poser une pastille.
+ * bout de refend : rien qu'on désigne, et rien où poser une pastille. Un
+ * garde-corps non plus : rien ne s'y pose.
  */
 function wallsInOrder(ctx: SheetContext): WallSeg[] {
   const ordre = new Map((ctx.rooms ?? []).map((r, i) => [r.id, i]));
   return ctx.walls
-    .filter((w) => w.type === 'wall' && segLength(w) > 0.3)
+    .filter((w) => w.type === 'wall' && segLength(w) > 0.3 && !estGardeCorps(w))
     .map((w, i) => ({ w, i, r: ordre.get(roomOf(w) ?? '') ?? 999 }))
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map((e) => e.w);

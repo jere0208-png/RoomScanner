@@ -25,7 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import Svg from 'react-native-svg';
-import { NotesLayer } from '../src/components/NotesLayer';
+import { DoigtsDesNotes, NotesLayer } from '../src/components/NotesLayer';
 import { light } from '../src/theme';
 
 const mapping = {
@@ -84,7 +84,14 @@ describe('la couche des notes', () => {
 
   it('se touche pour la reprendre', () => {
     const vus: string[] = [];
-    const t = monter({ onSelect: (id: string) => vus.push(id) });
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(
+        <Svg>
+          <DoigtsDesNotes notes={notes} mapping={mapping} niveau={0} reduit={1} tour={0} onSelect={(id) => vus.push(id)} />
+        </Svg>,
+      );
+    });
     const cible = t.root.findAll(
       (n) => n.props?.accessibilityLabel === 'Note : Colonne montante',
     )[0];

@@ -19,7 +19,7 @@ import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
 import { useUsage } from '../src/store/usage';
 import { usePremieresFois } from '../src/store/premieresFois';
-import { useBilanStore } from '../src/store/bilanStore';
+import { useFinDuScan } from '../src/store/finDuScan';
 
 const SOL = -1.3;
 let n = 0;
@@ -54,7 +54,7 @@ async function terminerUnScan() {
     maillage: { ancres: 12, faces: 4000, sommets: 2100, classe: true },
   });
   act(() => useAstuce.setState({ courante: null, file: [] }));
-  act(() => useBilanStore.getState().fermer());
+  act(() => useFinDuScan.getState().fermer());
   act(() => {
     useScanStore.getState().reset();
     useScanStore.setState({ saves: [], screen: 'scan', scanning: true, paused: false, processing: false } as never);
@@ -68,32 +68,18 @@ async function terminerUnScan() {
   await act(async () => {
     await fin.props.onPress();
   });
-  /*
-    CE QUE LA FIN DU SCAN DIT, LÀ OÙ ON LE LIT : dans la carte du bilan
-    quand elle s'ouvre (la note énergie, la fête du premier plan), en
-    bandeaux sinon — voir gain-scan.
-  */
   const a = useAstuce.getState();
-  const b = useBilanStore.getState().bilan;
-  return [
-    ...[a.courante, ...a.file].filter(Boolean).map((x) => x!.texte),
-    ...(b?.noteEnergie ? [b.noteEnergie] : []),
-    ...(b?.premier ? ['Votre premier logement est dans la poche.'] : []),
-  ];
+  return [a.courante, ...a.file].filter(Boolean).map((x) => x!.texte);
 }
 
 describe('après le premier scan', () => {
-  it('le particulier ne lit pas « maillage LiDAR », mais garde la durée et la batterie', async () => {
+  it('ni durée, ni batterie, ni « maillage LiDAR », ni fête : rien ne passe devant le plan', async () => {
     act(() => useUsage.setState({ modeElec: false }));
-    const bandeaux = await terminerUnScan();
-    expect(bandeaux.some((x) => x.includes('ancre'))).toBe(false);
-    expect(bandeaux.some((x) => x.includes('2 min 14 s'))).toBe(true);
-  });
-
-  it('le premier plan est fêté, une seule fois', async () => {
     act(() => usePremieresFois.setState({ charge: true, vues: [] } as never));
-    expect(await terminerUnScan()).toContain('Votre premier logement est dans la poche.');
-    expect(await terminerUnScan()).not.toContain('Votre premier logement est dans la poche.');
+    expect(await terminerUnScan()).toEqual([]);
+    expect(useFinDuScan.getState().fin).toMatchObject({ genre: 'neuf', incomplet: false });
+    // Et l'écran du plan ne fêtera pas ce premier plan plus tard, à contretemps.
+    expect(usePremieresFois.getState().estNeuve('planGarde')).toBe(false);
   });
 });
 

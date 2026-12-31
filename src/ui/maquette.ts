@@ -36,6 +36,7 @@
  */
 import type { ScenePalette } from '../geometry/scene3d';
 import { roomUse } from '../geometry/nfc15100';
+import { horsLogement } from '../geometry/habitable';
 
 /** L'encre du haut des murs, celle du poché du plan 2D (voir `ScenePalette.arase`). */
 export const ENCRE_DES_MURS = '#1B1F27';
@@ -58,6 +59,8 @@ export const MAQUETTE: ScenePalette = {
      lumière, elle est donc la plus claire des trois. */
   wallTop: '#F7F1E6',
   wallTopStroke: '#DCD2C0',
+  /* Les plinthes : la laque des portes et des fenêtres (`TEINTES.laque`). */
+  plinthe: '#F1F0EC',
   opening: '#CDC3B2',
   /* Les menuiseries gardent leurs teintes : elles ne décorent pas, elles
      DÉSIGNENT — une porte, une fenêtre, un passage libre. */
@@ -110,6 +113,7 @@ export function crepuscule(pal: ScenePalette): ScenePalette {
     wallStroke: eteindre(pal.wallStroke, 0.2),
     wallTop: eteindre(pal.wallTop, 0.28),
     wallTopStroke: eteindre(pal.wallTopStroke, 0.2),
+    ...(pal.plinthe ? { plinthe: eteindre(pal.plinthe) } : {}),
     opening: eteindre(pal.opening),
     object: eteindre(pal.object),
     objectTop: eteindre(pal.objectTop, 0.28),
@@ -153,6 +157,9 @@ export const AMBRE_MEUBLE = '#EFC978';
  */
 export const MEUBLE_MOELLEUX = /bed|sofa|couch|armchair|chair|stool/i;
 
+const SOL_BRUT = /garage|cave|sous-sol|local|chaufferie|parking|stationnement|\bbox\b|atelier|remise|\babri\b|jardin/i;
+const SOL_CARRELE = /buanderie|lingerie|laverie|cellier|arri[èe]re.?cuisine|balcon|terrasse|loggia|v[ée]randa|patio|\bcour\b/i;
+
 /**
  * LA MATIÈRE DU SOL, D'APRÈS L'USAGE DE LA PIÈCE — relevé du patron :
  * « revoir aussi le sol et murs pour un réalisme profond ». Carrelage dans
@@ -160,17 +167,35 @@ export const MEUBLE_MOELLEUX = /bed|sofa|couch|armchair|chair|stool/i;
  * logements français, et celle qu'on lit d'un coup d'œil sur la maquette.
  * L'usage vient du NOM de la pièce — la même lecture que le contrôle
  * NF C 15-100, pour que la maquette et la norme parlent du même logement.
+ *
+ * NI PARQUET AU GARAGE, NI PARQUET AU BALCON : une dalle nue dans le garage,
+ * la cave et les annexes ; du carrelage à la buanderie, au cellier et dehors.
  */
 export function matieresDesSols(
   pieces: { id: string; name?: string | null; kind?: string | null }[],
-): Record<string, 'parquet' | 'carrelage'> {
-  const out: Record<string, 'parquet' | 'carrelage'> = {};
+): Record<string, 'parquet' | 'carrelage' | undefined> {
+  const out: Record<string, 'parquet' | 'carrelage' | undefined> = {};
   for (const p of pieces) {
-    const usage = roomUse(p.name ?? '', p.kind as never);
+    const nom = p.name ?? '';
+    const usage = roomUse(nom, p.kind as never);
+    // « Bureau (ancien garage) » est un bureau : l'usage reconnu passe devant.
+    const annexe = usage === 'autre' || usage === 'exterieur';
     out[p.id] =
-      usage === 'cuisine' || usage === 'sdb' || usage === 'wc'
+      usage === 'cuisine' || usage === 'sdb' || usage === 'wc' || (annexe && SOL_CARRELE.test(nom))
         ? 'carrelage'
+        : annexe && SOL_BRUT.test(nom)
+        ? undefined
         : 'parquet';
   }
   return out;
+}
+
+/**
+ * LES PIÈCES QUI ONT DES PLINTHES — toutes celles où l'on vit, l'escalier et
+ * la véranda compris. Un garage, une cave, un balcon, un grenier n'en ont pas.
+ */
+export function plinthesDesPieces(pieces: { id: string; name?: string | null }[]): Record<string, boolean> {
+  return Object.fromEntries(
+    pieces.map((p) => [p.id, !horsLogement(p.name ?? '') || /escalier|v[ée]randa/i.test(p.name ?? '')]),
+  );
 }

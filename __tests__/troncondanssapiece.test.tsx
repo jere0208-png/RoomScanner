@@ -20,6 +20,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
+import { aLEcran } from '../tools/epreuves/feuille';
 import { FloorplanEditor, type VuePlan } from '../src/components/FloorplanEditor';
 import { roomParts, wallRuns, type Pt } from '../src/geometry/floorplan';
 import { pointInPolygon as insidePoly } from '../src/geometry/appearance';
@@ -62,7 +63,7 @@ function monter(vue: VuePlan) {
     .filter(({ texte }) => /^\d+,\d\d$/.test(texte))
     .map(({ texte, n }) => ({
       v: Number(texte.replace(',', '.')),
-      p: mapping.toMeters({ x: Number(n.props.x), y: Number(n.props.y) - 3.4 }),
+      p: mapping.toMeters(aLEcran(n, { x: Number(n.props.x), y: Number(n.props.y) - 3.4 })),
     }));
   return chiffres;
 }
@@ -80,7 +81,7 @@ function auMetre(w: { a: Pt; b: Pt }, t0: number, t1: number, nu: Pt[]): number 
 it('chaque chiffre d’un refend est la mesure de la pièce où on le lit', () => {
   act(() => st().ouvrirExemple());
   const parts = roomParts(st().walls, st().rooms);
-  const chiffres = monter({ zoom: 1.5, ox: 0, oy: 0, rot: 0 });
+  const chiffres = monter({ zoom: 3, ox: 0, oy: 0, rot: 0 });
   let lus = 0;
   let differents = 0;
   const fautes: string[] = [];

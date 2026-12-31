@@ -215,6 +215,8 @@ export function HomeScreen() {
   const brouillon = useScanStore((s) => s.brouillon);
   const reprendreBrouillon = useScanStore((s) => s.reprendreBrouillon);
   const oublierBrouillon = useScanStore((s) => s.oublierBrouillon);
+  /** Un étage ou une pièce refait, pas encore choisi : la page de fin l'attend. */
+  const choix = useScanStore((s) => s.choixGarde);
   const commencerAuClavier = useScanStore((s) => s.commencerAuClavier);
   const setScreen = useScanStore((s) => s.setScreen);
   const { start } = useRoomScan();
@@ -317,10 +319,15 @@ export function HomeScreen() {
   const jeterLeBrouillon = () =>
     alerte(
       'Jeter le plan en cours ?',
-      'Ce qui a déjà été relevé ou dessiné sera perdu.',
+      // Le plan enregistré n'y perd rien : le taire faisait croire que tout partait.
+      !brouillon && choix
+        ? 'Le nouveau scan sera perdu. Votre plan enregistré, lui, reste.'
+        : saves.some((x) => x.id === brouillon?.saveId && !x.corbeille)
+          ? 'Les dernières modifications seront perdues. Votre plan enregistré, lui, reste.'
+          : 'Ce qui a déjà été relevé ou dessiné sera perdu.',
       [
         { label: 'Garder' },
-        { label: 'Jeter', danger: true, onPress: oublierBrouillon },
+        { label: 'Jeter', danger: true, onPress: brouillon ? oublierBrouillon : () => useScanStore.getState().oublierLeChoix() },
       ],
     );
   const dessiner = () => {
@@ -340,7 +347,10 @@ export function HomeScreen() {
   const salut = `${salutation()}${prenom ? ` ${prenom}` : ''},`;
   const corps = corpsDuTitre(m.titre, largeur, salut.length);
   const dernier = dernierPlan(mesPlans);
-  const phrase = questionDuJour({ brouillon: !!brouillon, plans: dernier ? 1 : 0 });
+  /** Ce qui reste à finir, et comment on y retourne. */
+  const enAttente = brouillon ?? choix;
+  const reprendre = brouillon ? reprendreBrouillon : () => useScanStore.getState().reprendreLeChoix();
+  const phrase = questionDuJour({ brouillon: !!enAttente, plans: dernier ? 1 : 0 });
   const attente = aEnregistrer(mesPlans);
   /** LE PLAN DONT ON PARLE : celui qui attend d'être fini, sinon le dernier. */
   const courant: { nom: string; ouvrir: (geste: GesteDOuverture) => void } | null = brouillon
@@ -434,8 +444,8 @@ export function HomeScreen() {
     but. Celles qui agissent sur un plan prennent celui dont on parle, et disent lequel.
   */
   const fonctions: Fonction[] = [
-    ...(brouillon
-      ? [{ cle: 'reprendre', titre: 'Reprendre le plan en cours', mots: `brouillon continuer ${brouillon.name}`, icone: 'dessiner' as const, detail: brouillon.name || undefined, faire: reprendreBrouillon }]
+    ...(enAttente
+      ? [{ cle: 'reprendre', titre: 'Reprendre le plan en cours', mots: `brouillon continuer ${enAttente.name}`, icone: 'dessiner' as const, detail: enAttente.name || undefined, faire: reprendre }]
       : []),
     ...(courant
       ? [
@@ -464,10 +474,10 @@ export function HomeScreen() {
 
   /* LA SUITE LA PLUS PROBABLE — voir l'en-tête du fichier. */
   const suite: { icone: CleIcone; titre: string; sous: string; label: string; aide?: string; faire: () => void; rond: CleIcone; rondLabel: string; rondFaire: () => void } =
-    brouillon
+    enAttente
       ? {
-          icone: 'dessiner', titre: brouillon.name || 'Plan en cours', sous: `Reprendre · ${quand(brouillon.at)}`,
-          label: 'Reprendre le plan en cours', aide: metaDuBrouillon(brouillon), faire: reprendreBrouillon,
+          icone: 'dessiner', titre: enAttente.name || 'Plan en cours', sous: brouillon ? `Reprendre · ${quand(enAttente.at)}` : 'Scan à valider',
+          label: 'Reprendre le plan en cours', aide: metaDuBrouillon(enAttente), faire: reprendre,
           rond: 'jeter', rondLabel: 'Jeter le plan en cours', rondFaire: jeterLeBrouillon,
         }
       : dernier

@@ -89,8 +89,8 @@ describe('sur un mur scanné', () => {
 describe('le champ dit sur quoi il se lit', () => {
   const ecran = readFileSync(join(__dirname, '..', 'src', 'screens', 'ResultScreen.tsx'), 'utf8');
   it('« intérieure » ou « à l’axe » dans le sous-titre', () => {
-    expect(ecran).toContain('`Cote intérieure : le bout ${reste} reste.`');
-    expect(ecran).toContain('`Cote à l’axe : le bout ${reste} reste.`');
+    expect(ecran).toContain('`À l’intérieur. Le bout ${reste} ne bouge pas.`');
+    expect(ecran).toContain('`À l’axe du mur. Le bout ${reste} ne bouge pas.`');
     expect(ecran).toMatch(/subtitle: interieure\s*\?/);
   });
   it('et la saisie se lit sur la valeur proposée', () => {

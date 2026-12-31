@@ -36,6 +36,9 @@
  * et du plan.
  */
 
+import { MODELES_MAISON } from './modelesMaison3d';
+import { aLeMiroir } from './modelesOuvertures';
+
 /** Les matières réelles. */
 export type Matiere =
   | 'tissu'
@@ -104,6 +107,15 @@ export const CODE_OMBRE = 9;
  * émission. Ils ne se mêlent donc plus aux meubles de même matière.
  */
 export const CODE_APPAREIL = 7;
+/**
+ * LE CODE DES MENUISERIES BLANCHES, dans la visite — « sa façade est blanche, la
+ * nôtre paraît grise ». Portes, fenêtres et placards sont du bâti : ils se
+ * peignent comme la plinthe, qui a la même laque. En meubles, leur blanc était
+ * tassé (`adoucirLeBlanc`), puis éclairé deux fois, par le jour de la pièce et
+ * par les lampes fixes, faibles sur une face debout : 196 à côté d'un mur à 241.
+ */
+export const CODE_MENUISERIE = 8;
+const EST_MENUISERIE = /^(porte|fenetre|placard)3d$/;
 /** Nombres d'en-tête d'un groupe, puis huit par sommet, un par indice. */
 export const ENTETE_GROUPE = 8;
 export const PAR_SOMMET = 8;
@@ -161,7 +173,7 @@ type V3 = [number, number, number];
 export type Affine = number[];
 const IDENTITE: Affine = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
-function composer(a: Affine, b: Affine): Affine {
+export function composer(a: Affine, b: Affine): Affine {
   const o: number[] = new Array(12);
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
@@ -850,7 +862,7 @@ export class Atelier {
 
 // ---------------------------------------------------------------- outils
 
-const borne = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+export const borne = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 /* eslint-disable no-bitwise -- un hachage et un générateur pseudo-aléatoire : du calcul sur 32 bits */
 /** Un hasard REPRODUCTIBLE : le même meuble garde les mêmes livres. */
@@ -926,7 +938,8 @@ const attribut = (c: Commande, type: string): string | undefined => {
  * LE MODÈLE (`PorteModele`, voir `modelesOuvertures`) : `vitree` et `entree`
  * changent le vantail ; `galandage` et `coulissante` le font glisser de
  * `PorteGlisse` pour cent de sa largeur vers `PorteGond` ; `garage` et
- * `placard` ont leur propre façade.
+ * `placard` ont leur propre façade. À deux vantaux, ce qui glisse s'écarte :
+ * chacun sa moitié, `PorteGlisse` et `PorteGlisse2`, une poignée cuvette chacun.
  */
 function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const angleDe = (cle: string) => ((Number(attribut(c, cle) ?? 0) || 0) * Math.PI) / 180;
@@ -968,26 +981,36 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const hV = Math.max(0.3, H - cadre - 0.01);
   if (coulisse) {
     // Le panneau, rangé d'autant qu'il est ouvert ; sa poignée cuvette des deux côtés.
-    const part = borne((Number(attribut(c, 'PorteGlisse') ?? 0) || 0) / 100, 0, 1);
     const surMur = modele === 'coulissante';
-    const l = surMur ? W + 0.06 : passage + 0.02;
-    const x = premier * part * (surMur ? W : passage);
     const zP = surMur ? sens * (D / 2 + 0.045) : 0;
-    a.boite(x - l / 2, x + l / 2, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
-    const xp = x - premier * (l / 2 - 0.07);
-    for (const cote of [-1, 1]) {
-      const zf = zP + cote * (e / 2);
-      a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
-    }
-    if (surMur) {
-      // Le rail apparent, du bord de la baie au bout de la course, et ses deux galets.
-      const [r0, r1] = [premier * -(W / 2 + 0.05), premier * (W * 1.5 + 0.05)];
-      const yR = H + 0.085;
-      a.boite(r0, r1, yR - 0.018, yR + 0.018, zP - 0.006, zP + 0.006, 'noir', TEINTES.noir, { r: 0.003 });
+    const yR = H + 0.085;
+    const jour = surMur ? W : passage;
+    /** Un panneau : le bord `versT` qu'il gagne en s'ouvrant, son centre fermé, sa largeur, sa course. */
+    const panneau = (versT: 1 | -1, x0: number, l: number, course: number, cle: string) => {
+      const part = borne((Number(attribut(c, cle) ?? 0) || 0) / 100, 0, 1);
+      const x = x0 + versT * part * course;
+      a.boite(x - l / 2, x + l / 2, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
+      const xp = x - versT * (l / 2 - 0.07);
+      for (const cote of [-1, 1]) {
+        const zf = zP + cote * (e / 2);
+        a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
+      }
+      if (!surMur) return;
+      // Ses deux galets sur le rail.
       for (const k of [-0.32, 0.32]) {
         a.boite(x + k * l - 0.014, x + k * l + 0.014, H - 0.06, yR + 0.02, zP + sens * 0.02, zP + sens * 0.028, 'noir', TEINTES.noir, { r: 0.003 });
         a.tube([x + k * l, yR + 0.03, zP + sens * 0.006], [x + k * l, yR + 0.03, zP + sens * 0.03], 0.034, 0.034, 'noir', TEINTES.noir, { seg: 16 });
       }
+    };
+    if (double) {
+      // Chacun ferme sa moitié ; fermés, un filet d'ombre les sépare.
+      const l = surMur ? W / 2 + 0.028 : passage / 2 + 0.008;
+      for (const v of [premier, -premier as 1 | -1]) panneau(v, v * (l / 2 + 0.002), l, jour / 2, v === premier ? 'PorteGlisse' : 'PorteGlisse2');
+    } else panneau(premier, 0, surMur ? W + 0.06 : passage + 0.02, jour, 'PorteGlisse');
+    // Le rail apparent, du bord de la baie au bout de la course ; un seul pour deux panneaux.
+    if (surMur) {
+      const [r0, r1] = double ? [-(W + 0.05), W + 0.05] : [premier * -(W / 2 + 0.05), premier * (W * 1.5 + 0.05)];
+      a.boite(r0, r1, yR - 0.018, yR + 0.018, zP - 0.006, zP + 0.006, 'noir', TEINTES.noir, { r: 0.003 });
     }
     return;
   }
@@ -1074,23 +1097,66 @@ function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   for (const cote of [-1, 1]) a.boite(-0.07, 0.07, hP * 0.5 - 0.012, hP * 0.5 + 0.012, cote * 0.02, cote * 0.045, 'noir', TEINTES.noir, { r: 0.004 });
 }
 
-/** La façade de placard : deux ou trois panneaux sur deux rails, un miroir au milieu des trois. */
+/**
+ * LA FAÇADE DE PLACARD, comme sur la photo du patron : des panneaux pleins sur
+ * deux rails, un fin profilé d'aluminium à chaque bord pour les tirer, un
+ * bandeau contre le plafond qui cache le rail, et de chaque côté le jour
+ * sombre d'un panneau qui ne ferme jamais tout à fait. Aucune poignée.
+ * `PortePanneaux` : leur nombre ; `PorteMiroir` : l'un d'eux est un miroir.
+ * `PorteBattant` : des portes qui battent, fermées, une barre fine chacune.
+ */
 function placard3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const teinte = c.teinte ?? TEINTES.laque;
-  const n = W >= 1.5 ? 3 : 2;
+  const miroir = attribut(c, 'PorteMiroir') === '1';
+  const devant = attribut(c, 'PorteSens') === '-1' ? -1 : 1;
   const prof = Math.min(D, 0.09);
-  const cadre = 0.025;
-  for (const [y0, y1] of [[0, 0.012], [H - 0.035, H]]) a.boite(-W / 2, W / 2, y0, y1, -prof / 2, prof / 2, 'inox', TEINTES.inoxBrosse);
+  /*
+    TROIS HAUTEURS PAR PANNEAU. La visite pose le jour sommet par sommet : avec
+    deux rangs seulement, l'ombre de l'angle du sol montait jusqu'au plafond.
+  */
+  const plein = (x0: number, x1: number, y0: number, y1: number, z: number, e: number, k: number, n: number, bords: ('gauche' | 'droite')[]) => {
+    const glace = miroir && aLeMiroir(k, n);
+    const rangs = y1 - y0 > 1 ? [y0, y0 + 0.3, y1 - 0.3, y1] : [y0, y1];
+    for (let r = 0; r + 1 < rangs.length; r++) {
+      const sans: ('bas' | 'haut' | 'gauche' | 'droite')[] = ['bas', ...bords, ...(r + 2 < rangs.length ? (['haut'] as const) : [])];
+      a.boite(x0, x1, rangs[r], rangs[r + 1], z - e, z + e, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte, { sans });
+    }
+  };
+  if (attribut(c, 'PorteBattant') === '1') {
+    const n = Math.max(1, Number(attribut(c, 'PortePanneaux')) || 2);
+    const bord = Math.min(0.03, W * 0.04);
+    const z = devant * (prof / 2 - 0.011);
+    for (const x of [-1, 1]) a.boite(x * (W / 2 - bord), x * (W / 2), 0, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.003, sans: ['bas'] });
+    a.boite(-W / 2 + bord, W / 2 - bord, H - bord, H, -prof / 2, prof / 2, 'laque', teinte, { sans: ['gauche', 'droite'] });
+    // Le noir des joints, trois millimètres sous la face : de biais, ils se lisent tous pareil.
+    a.boite(-W / 2 + bord, W / 2 - bord, 0.002, H - bord, z + devant * 0.007 - 0.0005, z + devant * 0.007 + 0.0005, 'noir', JOINT, { sans: ['bas', 'haut', 'gauche', 'droite'] });
+    const l = (W - 2 * bord) / n;
+    for (let k = 0; k < n; k++) {
+      const x0 = -W / 2 + bord + k * l;
+      plein(x0 + 0.002, x0 + l - 0.002, 0.012, H - bord - 0.003, z, 0.01, k, n, []);
+      // Elles s'ouvrent dos à dos : les barres se font face.
+      const x = k % 2 === 0 ? x0 + l - 0.045 : x0 + 0.045;
+      const f = z + devant * 0.01;
+      a.boite(x - 0.006, x + 0.006, 0.95, 1.15, f + devant * 0.018 - 0.005, f + devant * 0.018 + 0.005, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
+      for (const y of [0.98, 1.12]) a.boite(x - 0.004, x + 0.004, y - 0.004, y + 0.004, Math.min(f, f + devant * 0.015), Math.max(f, f + devant * 0.015), 'inox', TEINTES.inoxBrosse, { sans: ['avant', 'arriere'] });
+    }
+    return;
+  }
+  const n = Math.max(2, Number(attribut(c, 'PortePanneaux')) || 2);
+  const cadre = 0.022;
+  const jeu = Math.min(0.014, W * 0.02);
+  const bandeau = 0.085;
+  a.boite(-W / 2, W / 2, 0, 0.01, -prof / 2, prof / 2, 'inox', TEINTES.inoxBrosse, { sans: ['bas', 'gauche', 'droite'] });
+  a.boite(-W / 2, W / 2, H - bandeau, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.003 });
+  for (const x of [-1, 1]) a.boite(x * (W / 2 - 0.05), x * (W / 2), 0.01, H - bandeau, -0.002, 0.002, 'noir', JOINT, { sans: ['bas', 'haut', 'gauche', 'droite'] });
   const pas = W / n;
   for (let k = 0; k < n; k++) {
-    const [x0, x1] = [Math.max(-W / 2, -W / 2 + k * pas - 0.02), Math.min(W / 2, -W / 2 + (k + 1) * pas + 0.02)];
-    const z = (k % 2 === 0 ? 1 : -1) * prof * 0.24;
-    const [y0, y1] = [0.014, H - 0.036];
-    // Le profil aluminium tout autour, le panneau en retrait dedans.
-    a.boite(x0, x0 + cadre, y0, y1, z - 0.014, z + 0.014, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
-    a.boite(x1 - cadre, x1, y0, y1, z - 0.014, z + 0.014, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
-    const glace = n === 3 && k === 1;
-    a.boite(x0 + cadre, x1 - cadre, y0, y1, z - 0.009, z + 0.009, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte);
+    const [x0, x1] = [k === 0 ? -W / 2 + jeu : -W / 2 + k * pas - 0.02, k === n - 1 ? W / 2 - jeu : -W / 2 + (k + 1) * pas + 0.02];
+    // Le panneau de devant est du côté de la pièce.
+    const z = (k % 2 === 0 ? devant : -devant) * prof * 0.24;
+    const [y0, y1] = [0.014, H - bandeau - 0.004];
+    for (const x of [x0, x1 - cadre]) a.boite(x, x + cadre, y0, y1, z - 0.013, z + 0.013, 'inox', TEINTES.inoxBrosse, { r: 0.004, sans: ['bas', 'haut'] });
+    plein(x0 + cadre, x1 - cadre, y0, y1, z, 0.009, k, n, ['gauche', 'droite']);
   }
 }
 
@@ -1221,7 +1287,7 @@ function fenetre3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 }
 
 /** Quatre pieds ronds, fuselés vers le sol. */
-function pieds(
+export function pieds(
   a: Atelier,
   xs: [number, number],
   zs: [number, number],
@@ -1240,11 +1306,11 @@ function pieds(
  * bouton. La façade recule d'autant dans l'emprise : la profondeur relevée
  * d'un meuble se mesure poignées comprises.
  */
-const SAILLIE_POIGNEE = 0.036;
-const SAILLIE_BOUTON = 0.024;
+export const SAILLIE_POIGNEE = 0.036;
+export const SAILLIE_BOUTON = 0.024;
 
 /** Une poignée barre : deux plots et la barre, en avant d'une façade. */
-function poignee(a: Atelier, x: number, y: number, zFace: number, long: number, verticale: boolean) {
+export function poignee(a: Atelier, x: number, y: number, zFace: number, long: number, verticale: boolean) {
   const saillie = 0.028;
   const r = 0.006;
   const d = long / 2;
@@ -1258,7 +1324,7 @@ function poignee(a: Atelier, x: number, y: number, zFace: number, long: number, 
 }
 
 /** Un bouton de meuble, rond. */
-function bouton(a: Atelier, x: number, y: number, zFace: number, couleur = TEINTES.noyer, mat: Matiere = 'bois') {
+export function bouton(a: Atelier, x: number, y: number, zFace: number, couleur = TEINTES.noyer, mat: Matiere = 'bois') {
   a.tube([x, y, zFace], [x, y, zFace - 0.022], 0.012, 0.016, mat, couleur, { seg: 10, bouts: 'haut' });
 }
 
@@ -1288,10 +1354,17 @@ function lit(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const hCadre = borne(dessusMatelas - 0.22, 0.1, 0.36);
   const hPied = Math.min(0.1, hCadre * 0.45);
   const tissuTete = c.teinte ?? TEINTES.sauge;
-  // Les pieds et le cadre.
-  pieds(a, [-W / 2 + 0.07, W / 2 - 0.07], [-D / 2 + 0.07, zT - 0.07], 0, hPied, 0.024, 0.018, 'bois', TEINTES.chene);
-  // En retrait de trois centimètres et demi : les plis de la couette tombent devant lui, jamais au travers.
-  a.boite(-W / 2 + 0.035, W / 2 - 0.035, hPied, hCadre, -D / 2 + 0.035, zT, 'bois', TEINTES.chene, { r: 0.012 });
+  // Le lit coffre : un caisson garni jusqu'au sol, la sangle qui lève le sommier ; pas de pieds.
+  const coffre = c.modele === 'litcoffre';
+  if (coffre) {
+    a.boite(-W / 2 + 0.035, W / 2 - 0.035, 0.012, hCadre, -D / 2 + 0.035, zT, 'tissu', tissuTete, { r: 0.018, seg: 2, sans: ['bas'] });
+    a.boite(-0.05, 0.05, hCadre - 0.13, hCadre - 0.03, -D / 2 + 0.028, -D / 2 + 0.036, 'noir', TEINTES.noyer, { r: 0.003 });
+  } else {
+    // Les pieds et le cadre.
+    pieds(a, [-W / 2 + 0.07, W / 2 - 0.07], [-D / 2 + 0.07, zT - 0.07], 0, hPied, 0.024, 0.018, 'bois', TEINTES.chene);
+    // En retrait de trois centimètres et demi : les plis de la couette tombent devant lui, jamais au travers.
+    a.boite(-W / 2 + 0.035, W / 2 - 0.035, hPied, hCadre, -D / 2 + 0.035, zT, 'bois', TEINTES.chene, { r: 0.012 });
+  }
   // Le matelas : on n'en voit que la tête, sous les oreillers.
   a.boite(-W / 2 + 0.04, W / 2 - 0.04, hCadre, dessusMatelas, -D / 2 + 0.04, zT - 0.005, 'linge', TEINTES.linge, { r: 0.04, seg: 2, sans: ['bas'] });
   /*
@@ -1300,7 +1373,7 @@ function lit(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     faisait jouet, c'étaient des bandes plates et droites.
   */
   const zCouv = zT - Math.min(0.62, D * 0.3);
-  const bas = Math.max(hPied + 0.04, hCadre - 0.1);
+  const bas = coffre ? hCadre - 0.02 : Math.max(hPied + 0.04, hCadre - 0.1);
   couette(a, W - 0.012, bas, dessusCouette, -D / 2, zCouv, 'tissu', TEINTES.ecru);
   // Le revers du drap, plié sur la couette.
   a.boite(-W / 2 + 0.008, W / 2 - 0.008, dessusCouette - 0.07, dessusCouette + 0.014, zCouv - 0.24, zCouv + 0.014, 'linge', TEINTES.linge, { r: 0.034, seg: 2, sans: ['bas'] });
@@ -1436,7 +1509,7 @@ function berceau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   les accoudoirs ont l'épaisseur d'un accoudoir, le dossier s'incline.
   En angle quand RoomPlan le dit — ou quand l'emprise ne laisse pas de doute.
 */
-function canape(a: Atelier, { W, D, H }: Gabarit, c: Commande, fauteuil = false) {
+export function canape(a: Atelier, { W, D, H }: Gabarit, c: Commande, fauteuil = false) {
   /*
     LA MÉRIDIENNE À GAUCHE — un canapé d'angle réuni au scan dit de quel
     côté elle avance (`SofaAngle`, voir `canapeAngle`). Le dessin la pose à
@@ -1479,7 +1552,7 @@ function canape(a: Atelier, { W, D, H }: Gabarit, c: Commande, fauteuil = false)
   const zAs = zAv + 0.012;
   a.boite(xg, xd, hPied, hBase, zAs, zDos, 'tissu', tissu, { r: 0.02, sans: ['bas'] });
   // Les coussins d'assise.
-  const n = unePlace ? 1 : placesDuCanape(xd - xg);
+  const n = unePlace ? 1 : c.modele === 'canape4' ? 4 : placesDuCanape(xd - xg);
   const jeu = 0.008;
   const lc = (xd - xg - jeu * (n + 1)) / n;
   for (let k = 0; k < n; k++) {
@@ -1674,7 +1747,7 @@ function fauteuilDeBureau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 /*
   LA TABLE — à manger, ronde, basse, bout de canapé, bureau.
 */
-function table(a: Atelier, g: Gabarit, c: Commande) {
+export function table(a: Atelier, g: Gabarit, c: Commande) {
   const { W, D, H } = g;
   const m = c.modele;
   const forme = attribut(c, 'TableShapeType');
@@ -1861,13 +1934,13 @@ function rangement(a: Atelier, g: Gabarit, c: Commande) {
 
 /** L'OMBRE DES JOINTS : un voile foncé derrière les façades, vu par leurs jeux de quatre millimètres. */
 const JOINT = '#6E6B67';
-function joint(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number) {
+export function joint(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number) {
   const z = zFace + 0.0045;
   a.polygone([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, -1], 'noir', JOINT);
 }
 
 /** Les façades d'une rangée de portes, avec leurs poignées appariées. */
-function portes(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, n: number, couleur: string, mat: Matiere = 'laque', hPoignee?: number) {
+export function portes(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, n: number, couleur: string, mat: Matiere = 'laque', hPoignee?: number) {
   const jeu = 0.004;
   joint(a, x0 + 0.001, x1 - 0.001, y0 + 0.001, y1 - 0.001, zFace);
   const lp = (x1 - x0 - jeu * (n + 1)) / n;
@@ -1883,7 +1956,7 @@ function portes(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFac
 }
 
 /** Une colonne de tiroirs. */
-function tiroirs(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, hauteurs: number[], couleur: string, mat: Matiere = 'laque', boutons = false) {
+export function tiroirs(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, hauteurs: number[], couleur: string, mat: Matiere = 'laque', boutons = false) {
   const jeu = 0.004;
   joint(a, x0 + 0.001, x1 - 0.001, y0 + 0.001, y1 - 0.001, zFace);
   const total = hauteurs.reduce((s, h) => s + h, 0);
@@ -1902,7 +1975,7 @@ function tiroirs(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFa
   }
 }
 
-function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: number) {
+export function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: number) {
   // Une caisse de chêne clair, des portes de laque blanche ; la couleur choisie habille le tout.
   const corps = c.teinte ?? TEINTES.laque;
   const caisse = c.teinte ?? TEINTES.chene;
@@ -1923,7 +1996,7 @@ function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: number)
  * seuls (le casserolier, sous une plaque), un four encastré, ou une façade
  * d'un seul tenant (le lave-vaisselle intégré).
  */
-function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPlan = false, facade: 'mixte' | 'tiroirs' | 'four' | 'pleine' = 'mixte') {
+export function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPlan = false, facade: 'mixte' | 'tiroirs' | 'four' | 'pleine' = 'mixte') {
   // Des façades de chêne clair sous un plan de quartz ; la couleur choisie, elle, est une laque.
   const corps = c.teinte ?? TEINTES.chene;
   const matF: Matiere = c.teinte ? 'laque' : 'bois';
@@ -1956,7 +2029,7 @@ function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPlan = fa
   }
 }
 
-function meubleHaut(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+export function meubleHaut(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // Il se repeint, comme les autres meubles (voir « Décorer »).
   const corps = c.teinte ?? TEINTES.chene;
   const matF: Matiere = c.teinte ? 'laque' : 'bois';
@@ -2120,7 +2193,7 @@ function buffet(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 }
 
 /** Des livres sur une tablette : des dos de toutes les tailles, quelques-uns penchés. */
-function livres(a: Atelier, x0: number, x1: number, y: number, hMax: number, zFond: number, profMax: number, hasard: () => number) {
+export function livres(a: Atelier, x0: number, x1: number, y: number, hMax: number, zFond: number, profMax: number, hasard: () => number) {
   let x = x0 + 0.01;
   const fin = x1 - 0.01;
   const remplissage = 0.45 + hasard() * 0.45;
@@ -2297,7 +2370,7 @@ function refrigerateur(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 /*
   LA CUISSON — plaque à induction, four encastré, micro-ondes.
 */
-function plaqueInduction(a: Atelier, x0: number, x1: number, y: number, z0: number, z1: number) {
+export function plaqueInduction(a: Atelier, x0: number, x1: number, y: number, z0: number, z1: number) {
   a.boite(x0, x1, y, y + 0.005, z0, z1, 'ecran', TEINTES.ecran, { sans: ['bas'] });
   /*
     SANS FOYER ROND NI MANETTE — relevé du patron : « le modèle de la plaque
@@ -2391,7 +2464,7 @@ function cuisson(a: Atelier, g: Gabarit, c: Commande) {
   LE LAVE-LINGE ET SES FRÈRES — hublot chromé, bandeau, bac à produits ;
   le lave-vaisselle, lui, s'intègre sous le plan de travail.
 */
-function electromenager(a: Atelier, g: Gabarit, c: Commande) {
+export function electromenager(a: Atelier, g: Gabarit, c: Commande) {
   const { W, D, H } = g;
   if (c.categorie.includes('dishwasher') || c.modele === 'lv') return cuisineBas(a, g, c, false, 'pleine');
   const corps = c.teinte ?? TEINTES.laque;
@@ -2438,7 +2511,7 @@ function electromenager(a: Atelier, g: Gabarit, c: Commande) {
 /*
   L'ÉVIER ET LA VASQUE — une cuve creusée, un plan, un robinet.
 */
-function robinet(a: Atelier, x: number, y: number, z: number, haut: number, portee: number, versAvant = true) {
+export function robinet(a: Atelier, x: number, y: number, z: number, haut: number, portee: number, versAvant = true) {
   const sens = versAvant ? -1 : 1;
   a.tube([x, y, z], [x, y + 0.04, z], 0.024, 0.022, 'chrome', TEINTES.chrome, { seg: 14 });
   a.tube([x, y + 0.04, z], [x, y + haut, z], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 12, bouts: 'aucun' });
@@ -2621,7 +2694,7 @@ function wc(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
  * siens arrondis : entre les deux restait un petit triangle vide, par où l'on
  * voyait le sol. Le rebord suit maintenant l'arrondi.
  */
-function coinsDeCuve(a: Atelier, x0: number, x1: number, z0: number, z1: number, r: number, seg: number, y: number, mat: Matiere, couleur: string) {
+export function coinsDeCuve(a: Atelier, x0: number, x1: number, z0: number, z1: number, r: number, seg: number, y: number, mat: Matiere, couleur: string) {
   for (const [x, sx] of [[x0, -1], [x1, 1]]) {
     for (const [z, sz] of [[z0, -1], [z1, 1]]) {
       const pts: V3[] = [[x, y, z]];
@@ -2638,7 +2711,7 @@ function coinsDeCuve(a: Atelier, x0: number, x1: number, z0: number, z1: number,
   LA BAIGNOIRE — coque, rebord, cuve galbée, robinetterie ; la douche :
   receveur, parois de verre, colonne.
 */
-function baignoire(a: Atelier, g: Gabarit, c: Commande) {
+export function baignoire(a: Atelier, g: Gabarit, c: Commande) {
   const { W, D, H } = g;
   if (c.modele.startsWith('douche') || H > 1.2) return douche(a, g, c);
   const m = 0.07;
@@ -3044,7 +3117,7 @@ function colonneFour(a: Atelier, g: Gabarit, c: Commande) {
 }
 
 /** Le radiateur à façade lisse, ou le sèche-serviettes à barreaux. */
-function radiateur(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+export function radiateur(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const blanc = c.teinte ?? TEINTES.laque;
   const z1 = D / 2;
   if (c.modele.startsWith('secheserviettes')) {
@@ -3158,7 +3231,7 @@ function objet(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 */
 
 /** Des feuilles semées dans une zone, toutes gardées dans l'emprise. */
-function semerDesFeuilles(
+export function semerDesFeuilles(
   a: Atelier,
   c: Commande,
   { W, D, H }: Gabarit,
@@ -3625,7 +3698,10 @@ export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'cate
   const m = (c.modele || '').toLowerCase().replace(/^sur-mesure:?/, '');
   const cmd: Commande = { ...c, categorie: cat, modele: m };
   const gab: Gabarit = { W: Math.max(0.02, g.W), D: Math.max(0.02, g.D), H: Math.max(0.005, g.H) };
-  if (cat === 'porte3d') porte3d(a, gab, cmd);
+  // L'équipement du logement se reconnaît à sa clé exacte (voir `modelesMaison3d`) : un meuble relevé n'en a pas.
+  const maison = MODELES_MAISON[m];
+  if (maison) maison(a, gab, cmd);
+  else if (cat === 'porte3d') porte3d(a, gab, cmd);
   else if (cat === 'fenetre3d') fenetre3d(a, gab, cmd);
   else if (m.startsWith('tapis') || cat.includes('tapis') || cat.includes('rug')) tapis(a, gab, cmd);
   else if (m.startsWith('portemanteau') || cat.includes('portemanteau')) portemanteau(a, gab, cmd);
@@ -3953,6 +4029,8 @@ export function maillageDesMeubles(
    * prise blanche et une table laquée partent dans le même appel de dessin.
    */
   dejaPoses: GroupeLocal[] = [],
+  /** La visite donne aux menuiseries blanches la lumière des murs (voir `CODE_MENUISERIE`). */
+  visite = false,
 ): number[] {
   /*
     ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
@@ -3974,7 +4052,8 @@ export function maillageDesMeubles(
   const groupe = (cle: string, code: number, couleur: string, rug: number, met: number) => {
     let g = groupes.get(cle);
     if (!g) {
-      g = { code, rgb: adoucirLeBlanc(composantesDe(couleur)), rug, met, nV: 0, nI: 0, parts: [] };
+      const rgb = composantesDe(couleur);
+      g = { code, rgb: code === CODE_MENUISERIE ? rgb : adoucirLeBlanc(rgb), rug, met, nV: 0, nI: 0, parts: [] };
       groupes.set(cle, g);
     }
     return g;
@@ -3985,7 +4064,8 @@ export function maillageDesMeubles(
     const modele = modeleDe(p);
     for (const gl of modele.groupes) {
       const r = RENDU[gl.mat];
-      const g = groupe(`${gl.mat}|${gl.couleur}`, r.code, gl.couleur, r.rugosite, r.metal);
+      const blanche = visite && gl.mat === 'laque' && EST_MENUISERIE.test(p.category) && Math.max(...composantesDe(gl.couleur)) > SEUIL_DU_BLANC;
+      const g = groupe(`${blanche ? 'menuiserie|' : ''}${gl.mat}|${gl.couleur}`, blanche ? CODE_MENUISERIE : r.code, gl.couleur, r.rugosite, r.metal);
       g.parts.push({ gl, p, y: p.yb });
       g.nV += gl.v.length;
       g.nI += gl.i.length;

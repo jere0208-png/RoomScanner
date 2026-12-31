@@ -2,7 +2,7 @@ import type { OrthoDeFace } from './habillage';
 import type { ModeleOuverture } from './modelesOuvertures';
 import type { NatureMur } from './natureMurs';
 import type { ObjectData, SurfaceData, SurfaceTexture } from 'react-native-room-scan';
-import { estRond, glisse } from './modelesOuvertures';
+import { estRond, glisse, placardBattant } from './modelesOuvertures';
 
 /** Épaisseur d'un mur dont personne n'a dit l'épaisseur (m). */
 export const WALL_T = 0.14;
@@ -106,6 +106,14 @@ export interface WallSeg {
    * garage (voir `facadesDePlacard`).
    */
   placard?: boolean;
+  /** Ses panneaux coulissants, comptés au relevé ou choisis. Absent : selon sa largeur (voir `panneauxDe`). */
+  panneaux?: number;
+  /** Un de ses panneaux est un miroir. Jamais deviné : on le demande. */
+  miroir?: boolean;
+  /** Ses portes BATTENT au lieu de coulisser. Jamais deviné non plus. */
+  battant?: boolean;
+  /** CHOISIE À LA MAIN : aucune déduction n'y retouche. */
+  choisie?: boolean;
   /**
    * PORTE À DEUX VANTAUX (revue « Hélène ») : chacun bat depuis son tableau
    * jusqu'au milieu. Absent = un seul vantail.
@@ -139,6 +147,8 @@ export interface WallSeg {
    * se désynchroniser.
    */
   coffre?: number;
+  /** SES VOLETS, quand on les a choisis (voir `volets`). Absent : elle n'en a pas. */
+  volet?: 'roulant' | 'battant';
   /**
    * UN DÉTECTEUR D'OUVERTURE SUR CETTE MENUISERIE — le contact d'alarme que
    * le plan d'architecte écrit en bleu dans la baie (« détecteur
@@ -159,6 +169,22 @@ export interface WallSeg {
    * le dessine en volume au-dessus de la baie.
    */
   coffreSaillie?: number;
+  /**
+   * CE QUE LE SCAN SAIT DU HAUT DE CETTE BAIE. `rien` : regardé, et il n'y a
+   * rien ; `coffre` : regardé, mesuré ; `doute` : quelque chose avance, sans
+   * preuve suffisante ; `pasRegarde` : on n'en sait rien. Rien ne se dessine
+   * d'un doute ni d'un oubli, et rien ne se demande.
+   */
+  hautVu?: 'rien' | 'coffre' | 'doute' | 'pasRegarde';
+  /**
+   * LE SEUL DOUTE QUI MÉRITE UNE QUESTION (m) : une boîte de 30 à 50 cm, au
+   * ras de la baie et de sa largeur. Rien ne la dessine sans « Oui », qui la
+   * pose et remonte la baie de `remonte` si un tablier l'avait fait cadrer trop
+   * bas (voir `repondreAuCoffre`, `docs/qualite/questions-scan.md`).
+   */
+  coffrePropose?: { hauteur: number; saillie: number; remonte: number };
+  /** « Non, ce n'est pas un coffre » : ne se redemande jamais. */
+  coffreRefuse?: boolean;
   /**
    * DE QUEL BORD LA PORTE PIVOTE — quand quelqu'un l'a dit.
    *
@@ -248,6 +274,13 @@ export interface WallSeg {
    */
   natureDevinee?: boolean;
 }
+
+/**
+ * UN GARDE-CORPS N'EST PAS UN MUR : on voit au travers, et rien ne s'y pose. Il
+ * reste un trait du plan comme les autres, il ferme donc sa pièce : surfaces,
+ * périmètres et cotes ne bougent pas quand un mur en devient un.
+ */
+export const estGardeCorps = (w: { nature?: NatureMur }): boolean => w.nature === 'gardecorps';
 
 /** Pièce d'un élément, valeur par défaut comprise. */
 export const roomOf = (item: { roomId?: string }): string =>
@@ -728,8 +761,10 @@ export function tenirLesFaces(avant: WallSeg[], apres: WallSeg[]): WallSeg[] {
 function piecesFermees(walls: WallSeg[]): Map<string, Pt[]> {
   const out = new Map<string, Pt[]>();
   for (const { roomId, items } of groupByRoom(walls.filter((v) => v.type === 'wall'))) {
-    const s = roomSurface(items);
-    if (s?.exact && s.pts.length >= 3) out.set(roomId, s.pts);
+    // La boucle seule (voir `roomSurface`) : le contour approché d'une chaîne
+    // ouverte coûte cher, et l'on ne s'en servirait pas.
+    const boucle = closedLoop(items);
+    if (boucle && boucle.length >= 3 && !seRecoupe(boucle)) out.set(roomId, boucle);
   }
   return out;
 }
@@ -1939,7 +1974,7 @@ export function nearestOnRing(p: Pt, ring: Pt[]): Pt {
 }
 
 /** Point dans un polygone (lancer de rayon), sans dépendre d'`appearance`. */
-function insidePoly(p: Pt, ring: Pt[]): boolean {
+export function insidePoly(p: Pt, ring: Pt[]): boolean {
   let dans = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i];
@@ -2299,6 +2334,9 @@ export interface RoomPart {
   labelAt: Pt;
 }
 
+/** Une pièce sans la place de son nom : voir `piecesSansNom`. */
+export type PieceSansNom = Omit<RoomPart, 'labelAt'>;
+
 /**
  * Une pièce ACCOLÉE : tracée aux cotes intérieures, sauf le mur relevé
  * d'une voisine contre lequel on l'a posée (voir `addRoomBox`).
@@ -2429,11 +2467,13 @@ export function bornesAuNu(
     // faces, ou d'un mur dessiné, est à une demi-épaisseur.
     const h = w.auNu || w.deuxFaces ? epaisseurDe(w) / 2 : 0;
     let face = 0;
+    let entiere = false;
     let bornes = { s0: 0, s1: L };
-    for (const part of parts) {
-      const nu = part.surface?.nu;
-      if (!nu || nu.length < 3) continue;
-      if (part.walls && !part.walls.some((x) => x.id === w.id)) continue;
+    const siennes = parts.filter((p) => (p.surface?.nu?.length ?? 0) >= 3 && (!p.walls || p.walls.some((x) => x.id === w.id)));
+    for (const part of siennes) {
+      const nu = part.surface!.nu!;
+      let ici = 0;
+      let bornesIci = bornes;
       for (let i = 0; i < nu.length; i++) {
         const a = nu[i];
         const b = nu[(i + 1) % nu.length];
@@ -2446,19 +2486,59 @@ export function bornesAuNu(
         if (Math.abs(d - h) > 0.02) continue;
         const t = ((m.x - w.a.x) * u.x + (m.z - w.a.z) * u.z) / L;
         if (t < -0.01 || t > 1.01) continue;
-        if (le > face) {
-          face = le;
+        if (le > ici) {
+          ici = le;
           const ta = (a.x - w.a.x) * u.x + (a.z - w.a.z) * u.z;
           const tb = (b.x - w.a.x) * u.x + (b.z - w.a.z) * u.z;
-          bornes = { s0: Math.min(ta, tb), s1: Math.max(ta, tb) };
+          bornesIci = { s0: Math.min(ta, tb), s1: Math.max(ta, tb) };
         }
       }
+      /*
+        LA FACE ENTIÈRE AVANT LE MORCEAU — refus du design (31/12/2026) : la
+        cloison du séjour et de la chambre se cotait 3,60 m, un morceau de la
+        face du séjour (4,13 m), quand la chambre en lit 3,53 d'un coin à
+        l'autre. Personne ne peut poser un mètre sur 3,60.
+      */
+      const toute = ici > 0 && siennes.length > 1 && (faceEntiere(w, part) ?? 0) <= ici + 0.02;
+      if (ici > 0 && (toute === entiere ? ici > face : toute)) [face, entiere, bornes] = [ici, toute, bornesIci];
     }
     if (face > 0) return bornes;
   }
   if (!w.auNu) return { s0: 0, s1: L };
   const s0 = retraitDuBout(walls, w, w.a);
   return { s0, s1: Math.max(s0, L - retraitDuBout(walls, w, w.b)) };
+}
+
+/**
+ * DE QUEL CÔTÉ SE LIT UN REFEND : +1 du côté de sa normale (−dz, dx), −1 de
+ * l'autre, 0 quand les deux disent la même longueur. Une mesure ne dépend pas
+ * de l'écran : à 375 points la cote trouvait sa place dans la chambre
+ * (3,53 m), à 390 dans le séjour (3,60 m). Ce côté-là est celui que cote
+ * `longueurCotee`. `t0`, `t1` : pour un tronçon seulement.
+ */
+export function coteDuRefend(
+  walls: WallSeg[],
+  w: WallSeg,
+  parts: { surface: RoomSurface | null; walls: WallSeg[] }[],
+  t0 = 0,
+  t1 = 1,
+): -1 | 0 | 1 {
+  const L = segLength(w);
+  const siennes = parts.filter((p) => p.surface?.nu && p.walls.some((x) => x.id === w.id));
+  if (siennes.length < 2 || L < 1e-6) return 0;
+  const long = (ps?: typeof parts) => {
+    const { s0, s1 } = bornesAuNu(walls, w, ps);
+    return (t0 > 0 || t1 < 1 ? Math.min(t1 * L, s1) - Math.max(t0 * L, s0) : s1 - s0).toFixed(2);
+  };
+  const t = (t0 + t1) / 2;
+  const m = { x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t };
+  const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+  const dit = long(siennes);
+  const juste = ([1, -1] as const).filter((s) => {
+    const ici = siennes.find((p) => insidePoly({ x: m.x + n.x * s * 0.3, z: m.z + n.z * s * 0.3 }, p.surface!.nu!));
+    return ici && long([ici]) === dit;
+  });
+  return juste.length === 1 ? juste[0] : 0;
 }
 
 /**
@@ -2597,6 +2677,12 @@ export function marquerLesFacesVues(walls: WallSeg[], chemin: Pt[]): WallSeg[] {
 
 /** Complète une pièce : contour, centre, et point de pose du cartouche. */
 function makePart(roomId: string, items: WallSeg[]): RoomPart {
+  const part = pieceSansNom(roomId, items);
+  const { surface, centroid } = part;
+  return { ...part, labelAt: surface ? placeDuNom(surface.pts, obstaclesDedans(items, surface.pts)) : centroid };
+}
+
+function pieceSansNom(roomId: string, items: WallSeg[]): PieceSansNom {
   let surface = roomSurface(items);
   // Une pièce dessinée se compte au nu : voir `contourAuNu`.
   if (surface?.exact && (estDessine(items) || estAccolee(items))) {
@@ -2657,13 +2743,7 @@ function makePart(roomId: string, items: WallSeg[]): RoomPart {
     surface = { ...surface, nu, area: Math.max(loopAreaM2(nu), 0) };
   }
   const centroid = wallsCentroid(items);
-  return {
-    roomId,
-    walls: items,
-    surface,
-    centroid,
-    labelAt: surface ? placeDuNom(surface.pts, obstaclesDedans(items, surface.pts)) : centroid,
-  };
+  return { roomId, walls: items, surface, centroid };
 }
 
 /*
@@ -2688,6 +2768,8 @@ function obstaclesDedans(items: WallSeg[], contour: Pt[]): { a: Pt; b: Pt; demi:
 /** Ce qu'il faut savoir d'une pièce pour la dessiner : ses murs. */
 export interface RoomShape {
   id: string;
+  /** Son nom, quand l'appelant le connaît : un balcon n'a pas de plafond (voir `gardecorps`). */
+  name?: string;
   /** Murs qui la bordent. Absent = anciens scans, on retombe sur `roomId`. */
   wallIds?: string[];
   /**
@@ -2726,29 +2808,57 @@ const partsGardees = new WeakMap<
   { items: WallSeg[]; part: RoomPart }
 >();
 
+/** Ses murs, tant qu'ils sont ceux de la dernière fois : la pièce gardée. */
+const pieceGardee = (r: RoomShape, items: WallSeg[]): RoomPart | null => {
+  const garde = partsGardees.get(r);
+  // Les deux sens : un mur disparu change le compte, un mur remplacé change
+  // la référence.
+  return garde && garde.items.length === items.length && garde.items.every((w, i) => w === items[i]) ? garde.part : null;
+};
+
+/** Son faux plafond d'abord, puis la hauteur que le LiDAR a lue. */
+const plafondPropre = (r: RoomShape) =>
+  r.hauteur ?? hauteurLue((r as { releve?: { plafond?: Parameters<typeof hauteurLue>[0] } | null }).releve?.plafond);
+
+/** Les murs qui ne bordent aucune pièce : un poteau, une cloison libre. */
+const mursLibres = (walls: WallSeg[], rooms: RoomShape[]) => {
+  const reclames = new Set(rooms.flatMap((r) => r.wallIds ?? []));
+  return walls.filter((w) => w.type === 'wall' && !reclames.has(w.id));
+};
+
+/**
+ * LES PIÈCES D'UN PLAN EN VOL — les mêmes surfaces, sans la place du nom.
+ *
+ * Chercher où écrire le nom est le gros du calcul (dix à seize millisecondes
+ * par image sur trente pièces), et personne ne le lit pendant le geste : le
+ * nom reste où il était. Celles que le geste ne touche pas sont les gardées ;
+ * celles qu'il touche ne se gardent PAS — elles chasseraient celles du plan.
+ */
+export function piecesSansNom(walls: WallSeg[], rooms?: RoomShape[]): PieceSansNom[] {
+  if (!rooms || !rooms.some((r) => r.wallIds)) return groupByRoom(walls).map(({ roomId, items }) => pieceSansNom(roomId, items));
+  const byId = new Map(walls.map((w) => [w.id, w]));
+  const libres = mursLibres(walls, rooms);
+  return rooms.map((r) => {
+    const items = (r.wallIds ?? []).map((id) => byId.get(id)).filter((w): w is WallSeg => !!w);
+    const h = plafondPropre(r);
+    const part = pieceGardee(r, items) ?? { ...pieceSansNom(r.id, items), ...(h ? { hauteur: h } : {}) };
+    const dedans = massifsDedans(part, libres);
+    return dedans.length ? { ...part, surface: surfaceSansMassifs(part.surface!, dedans) } : part;
+  });
+}
+
 export function roomParts(walls: WallSeg[], rooms?: RoomShape[]): RoomPart[] {
   if (rooms && rooms.some((r) => r.wallIds)) {
     const byId = new Map(walls.map((w) => [w.id, w]));
-    // Les murs qui ne bordent aucune pièce : un poteau, une cloison libre.
-    const reclames = new Set(rooms.flatMap((r) => r.wallIds ?? []));
-    const libres = walls.filter((w) => w.type === 'wall' && !reclames.has(w.id));
+    const libres = mursLibres(walls, rooms);
     const laPiece = (r: RoomShape): RoomPart => {
       const items = (r.wallIds ?? [])
         .map((id) => byId.get(id))
         .filter((w): w is WallSeg => !!w);
-      const garde = partsGardees.get(r);
-      if (
-        garde &&
-        // Les deux sens : un mur disparu change le compte, un mur remplacé
-        // change la référence.
-        garde.items.length === items.length &&
-        garde.items.every((w, i) => w === items[i])
-      ) {
-        return garde.part;
-      }
+      const garde = pieceGardee(r, items);
+      if (garde) return garde;
       const brute = makePart(r.id, items);
-      // Son faux plafond d'abord, puis la hauteur que le LiDAR a lue.
-      const h = r.hauteur ?? hauteurLue((r as { releve?: { plafond?: Parameters<typeof hauteurLue>[0] } | null }).releve?.plafond);
+      const h = plafondPropre(r);
       const part = h ? { ...brute, hauteur: h } : brute;
       partsGardees.set(r, { items, part });
       return part;
@@ -2788,19 +2898,17 @@ function groupesRelies(walls: WallSeg[]): WallSeg[][] {
   return out;
 }
 
-function sansLesMassifs(part: RoomPart, libres: WallSeg[]): RoomPart {
+/** Les murs libres qui tiennent tout entiers dans une pièce. */
+function massifsDedans(part: PieceSansNom, libres: WallSeg[]): WallSeg[] {
   const s = part.surface;
-  if (libres.length === 0 || !s || s.pts.length < 3) return part;
+  if (libres.length === 0 || !s || s.pts.length < 3) return [];
   const contour = s.nu ?? s.pts;
   const niveau = part.walls[0] ? niveauDe(part.walls[0]) : NIVEAU_RDC;
-  const dedans = libres.filter(
-    (w) => niveauDe(w) === niveau && dansLeContour(w.a, contour) && dansLeContour(w.b, contour),
-  );
-  if (dedans.length === 0) return part;
-  const garde = massifsGardes.get(part);
-  if (garde && garde.dedans.length === dedans.length && garde.dedans.every((w, i) => w === dedans[i])) {
-    return garde.part;
-  }
+  return libres.filter((w) => niveauDe(w) === niveau && dansLeContour(w.a, contour) && dansLeContour(w.b, contour));
+}
+
+/** La surface de la pièce, moins le sol que ses massifs couvrent. */
+function surfaceSansMassifs(s: RoomSurface, dedans: WallSeg[]): RoomSurface {
   /*
     UN POTEAU RENDU EN QUATRE MURS FERMÉS se compte par l'aire qu'ils
     entourent : leurs traits sont ses faces (un mur relevé d'un côté). Compter
@@ -2815,12 +2923,23 @@ function sansLesMassifs(part: RoomPart, libres: WallSeg[]): RoomPart {
     for (const w of groupe) enBoucle.add(w);
   }
   couvert += dedans.filter((w) => !enBoucle.has(w)).reduce((t, w) => t + segLength(w) * epaisseurDe(w), 0);
+  return { ...s, area: Math.max(0, s.area - couvert) };
+}
+
+function sansLesMassifs(part: RoomPart, libres: WallSeg[]): RoomPart {
+  const dedans = massifsDedans(part, libres);
+  if (dedans.length === 0) return part;
+  const garde = massifsGardes.get(part);
+  if (garde && garde.dedans.length === dedans.length && garde.dedans.every((w, i) => w === dedans[i])) {
+    return garde.part;
+  }
+  const s = part.surface!;
   // Et le nom de la pièce ne se pose pas dessus.
   const labelAt = placeDuNom(s.pts, [
     ...obstaclesDedans(part.walls, s.pts),
     ...dedans.map((w) => ({ a: w.a, b: w.b, demi: epaisseurDe(w) / 2 })),
   ]);
-  const out = { ...part, labelAt, surface: { ...s, area: Math.max(0, s.area - couvert) } };
+  const out = { ...part, labelAt, surface: surfaceSansMassifs(s, dedans) };
   massifsGardes.set(part, { dedans, part: out });
   return out;
 }
@@ -3881,6 +4000,127 @@ export function sansEclatsLeLong(walls: WallSeg[]): WallSeg[] {
   return jetes.size > 0 ? walls.filter((w) => !jetes.has(w.id)) : walls;
 }
 
+/** Un retour ne va pas plus loin (m) : au-delà, c'est un mur comme les autres. */
+const RETOUR_MAX = 1;
+
+/**
+ * LES JOUES D'UN DÉCROCHÉ NE SONT PAS LES DEUX FACES D'UN MUR — un poteau de
+ * 40 cm pris dans une cloison, une niche : ses deux côtés sont parallèles, à
+ * moins de 45 cm, et la fusion n'en faisait qu'un trait au milieu. Le poteau
+ * disparaissait du plan une fois sur deux (banc `retoursDeRoomPlan`). Un mur
+ * d'équerre les relie d'un bout à l'autre ; un bout de cloison aussi, mais il
+ * est mince et plus long que large — lui reste un mur, avec son épaisseur.
+ */
+function joues(w: WallSeg, o: WallSeg, walls: WallSeg[]): boolean {
+  const [lw, lo] = [segLength(w), segLength(o)];
+  if (Math.max(lw, lo) > RETOUR_MAX) return false;
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.08;
+  return walls.some((f) => {
+    if (f.type !== 'wall' || f.id === w.id || f.id === o.id) return false;
+    const L = segLength(f);
+    if (L < 0.15 || (L <= 0.25 && Math.max(lw, lo) > 1.5 * L)) return false;
+    if (Math.abs((f.b.x - f.a.x) * (w.b.x - w.a.x) + (f.b.z - f.a.z) * (w.b.z - w.a.z)) > 0.4 * L * lw) return false;
+    const tient = (p: Pt, x: WallSeg) => pres(p, x.a) || pres(p, x.b);
+    return (tient(f.a, w) && tient(f.b, o)) || (tient(f.a, o) && tient(f.b, w));
+  });
+}
+
+/**
+ * CE QUI AVANCE DEVANT UN MUR N'EST PAS SON AUTRE FACE — une gaine, un poteau,
+ * un doublage adossés à la cloison d'à côté : leur face est à 30 cm du mur de
+ * la pièce voisine, et la fusion l'y couchait. La gaine disparaissait ; dans
+ * un angle de façade, sa joue emportait le coin, et UNE PIÈCE ENTIÈRE avec
+ * (banc `logements`, 6 sur 40). `x` avance si une joue d'équerre la relie, à
+ * son bout, au mur `p` qu'elle prolonge en décalé.
+ */
+function devantQuelsMurs(x: WallSeg, walls: WallSeg[], flanc = false): WallSeg[] {
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.08;
+  const [lx, u] = [segLength(x), unit(x)];
+  const out: WallSeg[] = [];
+  for (const j of walls) {
+    const lj = segLength(j);
+    if (j.type !== 'wall' || j === x || lj < DEUX_FACES || lj > RETOUR_MAX) continue;
+    const uj = unit(j);
+    if (Math.abs(uj.x * u.x + uj.z * u.z) > 0.2) continue;
+    for (const [ici, la] of [[j.a, j.b], [j.b, j.a]]) {
+      const bout = pres(ici, x.a) ? x.a : pres(ici, x.b) ? x.b : null;
+      if (!bout) continue;
+      const loin = bout === x.a ? x.b : x.a;
+      const v = { x: (loin.x - bout.x) / lx, z: (loin.z - bout.z) / lx };
+      for (const p of walls) {
+        if (p.type !== 'wall' || p === x || p === j) continue;
+        const auBout = pres(la, p.a) || pres(la, p.b);
+        if (!auBout && !(flanc && pointOnSeg(la, p.a, p.b).dist < 0.08)) continue;
+        const up = unit(p);
+        if (Math.abs(up.x * u.x + up.z * u.z) < 0.95) continue;
+        /*
+          DU MÊME CÔTÉ DE LA JOUE, les deux se font face : le flanc d'un poteau
+          à 40 cm de l'angle, et la cloison. Un mur, lui, est plus long qu'épais.
+        */
+        const m = { x: (p.a.x + p.b.x) / 2 - bout.x, z: (p.a.z + p.b.z) / 2 - bout.z };
+        if (!auBout || m.x * v.x + m.z * v.z < 0 || (lj >= 0.15 && Math.min(lx, segLength(p)) < 1.2 * lj)) out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/** Au-delà de cet écart (m), deux relevés parallèles sont les deux faces d'un mur, pas la même vue deux fois. */
+const DEUX_FACES = 0.05;
+
+/** En deçà (m), un décalage sans joue peut n'être que du bruit : on ne dessine rien. */
+const DECROCHE_MIN = 0.08;
+
+/**
+ * LA JOUE QUE ROOMPLAN A SAUTÉE — il ne fait pas un mur d'un retour de 20 cm.
+ * Restent deux murs parallèles, bout à bout mais décalés : un doublage qui
+ * s'arrête, une gaine. La soudure les réunissait en biais sous 15 cm ; au-delà
+ * la pièce restait ouverte et n'avait PLUS DE SOL (deux fois sur trois, banc
+ * `retoursDeRoomPlan`). Deux bouts en vis-à-vis que rien d'autre ne touche : la
+ * joue est là, d'équerre entre eux.
+ */
+export function avecLesJouesManquantes(walls: WallSeg[], decroches = true): WallSeg[] {
+  const murs = walls.filter((w) => w.type === 'wall' && segLength(w) >= 0.1);
+  // Une joue relevée à 9 cm est là : la poser une seconde fois ouvrait la pièce.
+  const tous = decroches ? walls.filter((w) => w.type === 'wall') : murs;
+  const ajouts: WallSeg[] = [];
+  for (let i = 0; i < murs.length; i++) {
+    for (let j = i + 1; j < murs.length; j++) {
+      const [w, o] = segLength(murs[i]) >= segLength(murs[j]) ? [murs[i], murs[j]] : [murs[j], murs[i]];
+      if (roomOf(w) !== roomOf(o)) continue;
+      const L = segLength(w);
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      const lo = segLength(o);
+      if (Math.abs(u.x * (o.b.x - o.a.x) + u.z * (o.b.z - o.a.z)) < 0.99 * lo) continue;
+      const t = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
+      const cote = (p: Pt) => (p.z - w.a.z) * u.x - (p.x - w.a.x) * u.z;
+      const [pres, loin] = Math.abs(t(o.a) - L / 2) < Math.abs(t(o.b) - L / 2) ? [o.a, o.b] : [o.b, o.a];
+      const auBout = t(pres) > L / 2;
+      const fin = auBout ? w.b : w.a;
+      const d = Math.abs(cote(pres));
+      if (d < DECROCHE_MIN || d > 0.45 || (auBout ? t(loin) < L : t(loin) > 0)) continue;
+      if (Math.abs(t(pres) - t(fin)) > (d < 0.12 ? 0.05 : 0.1)) continue;
+      // Un troisième mur vient là : c'est lui qui les sépare, ou une cloison. L'autre face du mur, derrière, non.
+      const seg = { a: fin, b: pres };
+      const derriere = (x: WallSeg) => {
+        const c = (cote(x.a) + cote(x.b)) / 2;
+        return Math.abs(unit(x).x * u.x + unit(x).z * u.z) > 0.95 && (c * cote(pres) <= 0 || Math.abs(c) >= d + 0.04);
+      };
+      const pris = tous.some(
+        (x) =>
+          x !== w &&
+          x !== o &&
+          !(decroches && derriere(x)) &&
+          ([x.a, x.b].some((p) => pointOnSeg(p, seg.a, seg.b).dist < 0.12) ||
+            [fin, pres].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12)),
+      );
+      if (pris) continue;
+      ajouts.push({ ...o, texture: undefined, id: `${o.id}-r${auBout ? 1 : 0}${pres === o.a ? 'a' : 'b'}`, a: { ...fin }, b: { ...pres } });
+    }
+  }
+  return ajouts.length ? [...walls, ...ajouts] : walls;
+}
+
 export function fusionnerMursDoubles(
   murs: WallSeg[],
   /*
@@ -3890,10 +4130,13 @@ export function fusionnerMursDoubles(
     jusqu'à 45 cm.
   */
   ecartMax = 0.45,
+  /** Reconnaître ce qui avance devant un mur (voir `releveSoude`). */
+  decroches = true,
 ): WallSeg[] {
-  const walls = sansEclatsLeLong(murs);
+  const walls = avecLesJouesManquantes(sansEclatsLeLong(murs), decroches);
   const out: WallSeg[] = [];
   const absorbes = new Set<string>();
+  const retenus = new Set<string>();
   /*
     UN MUR ÉPAIS VU DE SES DEUX CÔTÉS — revue « Sébastien ». Entre une
     chambre et un garage, les deux faces d'un mur de 20 cm étaient réunies
@@ -3904,7 +4147,6 @@ export function fusionnerMursDoubles(
     leur écart, et les murs qui s'arrêtaient sur l'une ou l'autre face
     viennent le rejoindre.
   */
-  const DEUX_FACES = 0.05;
   const recales: {
     origine: Pt;
     u: Pt;
@@ -3918,11 +4160,32 @@ export function fusionnerMursDoubles(
   }[] = [];
   // Le plus long d'abord : c'est lui qui garde son identité.
   const tries = [...walls].sort((a, b) => segLength(b) - segLength(a));
+  /** L'un des deux avance-t-il devant le mur dont l'autre est une face ? */
+  const devant = new Map(decroches ? walls.filter((x) => x.type === 'wall').map((x) => [x.id, devantQuelsMurs(x, walls)]) : []);
+  const avance = (w: WallSeg, o: WallSeg, cote: (p: Pt) => number) => {
+    const d = (x: WallSeg) => (cote(x.a) + cote(x.b)) / 2;
+    /** Les deux passent-ils au même endroit, ne serait-ce que sur 15 cm ? */
+    const longe = (p: WallSeg, y: WallSeg) => {
+      const uy = unit(y);
+      const le = (q: Pt) => (q.x - y.a.x) * uy.x + (q.z - y.a.z) * uy.z;
+      return Math.min(Math.max(le(p.a), le(p.b)), segLength(y)) - Math.max(Math.min(le(p.a), le(p.b)), 0) > 0.15;
+    };
+    // Entre les deux, plus près de l'un : le mur, le vrai. Sauf s'il n'est que le fond d'une niche.
+    const cache = (x: WallSeg, y: WallSeg) =>
+      devant.get(x.id)!.some((p) => {
+        const [large, reste] = [Math.abs(d(x) - d(y)), Math.abs(d(p) - d(y))];
+        // Sur la même ligne, l'un après l'autre : une cloison en baïonnette, dont `x` et `y` sont les deux faces.
+        if (p !== y && reste < DEUX_FACES && !longe(p, y)) return false;
+        return large - reste >= DEUX_FACES && Math.abs(large - reste - Math.abs(d(x) - d(p))) < 0.03 && segLength(x) < 3 * segLength(p);
+      });
+    return cache(o, w) || cache(w, o);
+  };
   for (const w of tries) {
     if (absorbes.has(w.id) || w.type !== 'wall') {
       if (w.type !== 'wall') out.push(w);
       continue;
     }
+    retenus.add(w.id);
     const l = segLength(w) || 1;
     const origine = { ...w.a };
     const u = { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
@@ -3944,7 +4207,8 @@ export function fusionnerMursDoubles(
     for (let ajout = true; ajout; ) {
       ajout = false;
       for (const o of tries) {
-        if (o.id === w.id || absorbes.has(o.id) || o.type !== 'wall') continue;
+        // Un mur déjà retenu garde sa place : seul un plus long l'aurait absorbé.
+        if (o.id === w.id || absorbes.has(o.id) || (decroches && retenus.has(o.id)) || o.type !== 'wall') continue;
         const lo2 = segLength(o) || 1;
         const uo = { x: (o.b.x - o.a.x) / lo2, z: (o.b.z - o.a.z) / lo2 };
         if (Math.abs(u.x * uo.x + u.z * uo.z) < 0.95) continue;
@@ -3965,6 +4229,7 @@ export function fusionnerMursDoubles(
         if (commun <= 0.05) continue;
         const decale = Math.abs((cote(o.a) + cote(o.b)) / 2) >= DEUX_FACES;
         if (decale && commun <= Math.min(0.15, 0.5 * Math.min(lo2, hi - lo))) continue;
+        if (decale && (joues(w, o, walls) || (decroches && avance(w, o, cote)))) continue;
         // Absorbé : le mur retenu prend l'enveloppe des deux.
         absorbes.add(o.id);
         ajout = true;
@@ -4109,9 +4374,9 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
   return openings.map((o) => {
     const l = segLength(o);
     // Choisie au catalogue : personne ne la requalifie.
-    if (o.type !== 'door' || o.garage || o.placard || o.modele || l < LARGEUR_DE_BAIE) return o;
+    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < LARGEUR_DE_BAIE) return o;
     let facade: boolean;
-    if (l >= BAIE_SANS_DOUTE) {
+    if (l >= BAIE_SANS_DOUTE - 0.005) {
       /*
         DEUX MÈTRES ET PLUS, C'EST UNE BAIE, MÊME ENTRE DEUX PIÈCES — revues
         « Gérard » et « Bérénice » : la baie coulissante de 2,40 m entre le
@@ -4217,7 +4482,7 @@ export function porteDeGarage(
   const dehors = (p: Pt) => !contours.some((c) => c.length >= 3 && insidePoly(p, c));
   let porte: WallSeg | null = null;
   for (const o of openings) {
-    if (o.type === 'opening' || o.placard || o.modele || !surLeContour(o)) continue;
+    if (o.type === 'opening' || o.placard || o.modele || o.choisie || !surLeContour(o)) continue;
     const l = segLength(o);
     const bas = o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol;
     const n = { x: -(o.b.z - o.a.z) / l, z: (o.b.x - o.a.x) / l };
@@ -4258,13 +4523,26 @@ export function lesPortesDeGarage<O extends WallSeg>(openings: O[], ids: Set<str
   - ou elle ferme une niche (mur parallèle 30 à 90 cm derrière, aucun mur
     sous elle), toute hauteur ou plus large que 1,10 m ;
   - ou elle est toute hauteur (2,25 m et plus, à 12 cm du plafond au plus)
-    et, avec les vantaux qui la touchent, plus large que 1,10 m.
+    et, avec les vantaux qui la touchent, plus large que 1,10 m ;
+  - ou elle s'arrête sous son BANDEAU (2,20 m et plus, à 21 cm du plafond au
+    plus) dans une pièce qui a déjà son jour ailleurs ;
+  - ou le mur du voisin passe 45 à 90 cm derrière elle : un placard, pas dehors.
   Jamais entre deux pièces relevées distinctes : c'est alors un passage. La
   porte haussmannienne de 2,60 sous 3,30 reste une porte (pas au plafond).
 */
 export const HAUTEUR_PLACARD = 2.25;
 export const LARGEUR_PLACARD = 1.1;
 const NICHE = { min: 0.3, max: 0.9 };
+/*
+  LE BANDEAU QUI CACHE LE RAIL — photo du patron : une façade de 2,48 m, dont
+  neuf centimètres de bandeau contre le plafond. RoomPlan s'arrête parfois
+  dessous (2,30 sous 2,50) : la façade devenait une baie vitrée. À cette
+  hauteur, une vraie baie existe aussi ; c'est la pièce qui les départage. Une
+  chambre qui a déjà sa fenêtre sur un autre mur, ou une petite entrée sans
+  jour, a un placard ; un séjour a une baie.
+*/
+const SOUS_BANDEAU = { hauteur: 2.2, jeu: 0.21 };
+const ENTREE_MAX = 10;
 
 export function facadesDePlacard<S extends WallSeg>(
   segments: S[],
@@ -4272,7 +4550,7 @@ export function facadesDePlacard<S extends WallSeg>(
 ): { segments: S[]; meublesDuPlacard: Set<string> } {
   const walls = segments.filter((s) => s.type === 'wall');
   const meublesDuPlacard = new Set<string>();
-  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele);
+  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele && !s.choisie);
   if (portes.length === 0) return { segments, meublesDuPlacard };
   const repere = (o: WallSeg) => {
     const L = segLength(o);
@@ -4299,7 +4577,8 @@ export function facadesDePlacard<S extends WallSeg>(
     const bas = o.yCenter - o.height / 2 - sol;
     const haut = o.yCenter + o.height / 2 - sol;
     const toutHaut = o.height >= HAUTEUR_PLACARD && hauteur - haut <= 0.12;
-    return { bas, toutHaut, sol, hauteur };
+    const presque = toutHaut || (o.height >= SOUS_BANDEAU.hauteur && hauteur - haut <= SOUS_BANDEAU.jeu);
+    return { bas, toutHaut, presque, sol, hauteur };
   };
   let lesContours: Pt[][] | null = null;
   const contours = () =>
@@ -4313,12 +4592,12 @@ export function facadesDePlacard<S extends WallSeg>(
     if (prises.has(o.id) || segLength(o) < 0.3) continue;
     prises.add(o.id);
     const groupe = [o];
-    if (geometrie(o).toutHaut) {
+    if (geometrie(o).presque) {
       let grandi = true;
       while (grandi) {
         grandi = false;
         for (const q of portes) {
-          if (prises.has(q.id) || !geometrie(q).toutHaut) continue;
+          if (prises.has(q.id) || !geometrie(q).presque) continue;
           const touche = groupe.some((g) => {
             const r = repere(g);
             const c = recouvre(g, q);
@@ -4383,10 +4662,43 @@ export function facadesDePlacard<S extends WallSeg>(
       const p2 = piece({ x: m.x - nrm.x * d, z: m.z - nrm.z * d });
       return p1 >= 0 && p2 >= 0 && p1 !== p2;
     };
+    /** Le mur du voisin, 45 à 90 cm derrière la façade, hors de toute pièce : la gaine du placard. */
+    const doubleFond = () =>
+      sous &&
+      walls.some((w) => {
+        const c = recouvre(facade, w);
+        if (!c || Math.abs(c.lat) < 0.45 || Math.abs(c.lat) > NICHE.max || c.commun < 0.7 * L) return false;
+        return piece({ x: m.x + (nrm.x * c.lat) / 2, z: m.z + (nrm.z * c.lat) / 2 }) < 0;
+      });
+    /** Sous son bandeau : la pièce a-t-elle déjà son jour ailleurs ? */
+    const jourAilleurs = () => {
+      const i = [1, -1].map((s) => piece({ x: m.x + nrm.x * d * s, z: m.z + nrm.z * d * s })).find((k) => k >= 0);
+      if (i === undefined) return false;
+      const c = contours()[i];
+      const auBord = (s: WallSeg) => {
+        const p = { x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 };
+        return c.some((q, k) => pointOnSeg(p, q, c[(k + 1) % c.length]).dist < 0.3);
+      };
+      const dedans = objets.filter((x) => insidePoly({ x: x.transform[12], z: x.transform[14] }, c));
+      const jours = segments.filter((s) => s.type === 'window');
+      const siens = jours.filter(auBord);
+      if (dedans.some((x) => /bed/i.test(x.category))) {
+        // Une fenêtre sur la même ligne : c'est la façade de la maison, et une baie.
+        return siens.length > 0 && !siens.some((s) => Math.abs(rf.lat({ x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 })) < 0.3);
+      }
+      return (
+        siens.length === 0 &&
+        jours.length > 0 &&
+        Math.abs(signedArea(c)) <= ENTREE_MAX &&
+        !dedans.some((x) => ON_Y_VIT.test(x.category)) &&
+        portes.some((p) => !groupe.includes(p) && auBord(p))
+      );
+    };
+    const presque = groupe.every((g) => geometrie(g).presque);
     // Les pièces ne se cherchent (tout le graphe des murs) que si elles décident.
     const estPlacard =
       !!meuble ||
-      (((niche && (toutHaut || L > LARGEUR_PLACARD)) || (toutHaut && L > LARGEUR_PLACARD)) && !entreDeuxPieces());
+      ((niche && toutHaut) || (L > LARGEUR_PLACARD && (niche || toutHaut || doubleFond() || (presque && jourAilleurs()))) ? !entreDeuxPieces() : false);
     if (!estPlacard) continue;
     if (meuble) meublesDuPlacard.add(meuble.id);
     const haut = Math.max(...groupe.map((g) => g.yCenter + g.height / 2));
@@ -4396,6 +4708,8 @@ export function facadesDePlacard<S extends WallSeg>(
       height: haut - bas,
       yCenter: (haut + bas) / 2,
       placard: true,
+      // Chaque panneau vu à part se compte : trois de 80 cm ne font pas deux de 1,20.
+      panneaux: groupe.length > 2 ? groupe.length : undefined,
       open: undefined,
       pivot: undefined,
       versExterieur: undefined,
@@ -5221,7 +5535,7 @@ export function anglesRemarquables(walls: WallSeg[], sauf?: string): number[] {
 /** Deux bouts plus proches que ça (m) sont le même coin, retour de cloison ou pas. */
 const COIN_SERRE = 0.03;
 
-export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
+export function weldCorners(walls: WallSeg[], tol = 0.15, decroches = true): WallSeg[] {
   /*
     D'ABORD LES BOUTS QUI SE TOUCHENT PRESQUE, ENSUITE LES AUTRES. Un
     décroché de 6 à 16 cm — une gaine, un doublage arrêté — n'est respecté
@@ -5268,6 +5582,30 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
       return cluster.some((k) => memePoint(points[k].wall[points[k].end], autre));
     });
   };
+  /*
+    LA GAINE NE SE SOUDE PAS À L'ANGLE QU'ELLE CACHE : 13 cm devant la façade,
+    contre la cloison, sa face finissait dans le coin et partait en biais. Un
+    bout plus près du mur en retrait que de la face qui avance est à ce mur.
+  */
+  const devant = new Map<WallSeg, WallSeg[]>();
+  const enRetrait = (face: number, coin: number) => {
+    const { wall: x, end } = points[face];
+    const q = points[coin].wall[points[coin].end];
+    if (serre || !decroches || Math.hypot(q.x - x[end].x, q.z - x[end].z) < COIN_SERRE) return false;
+    if (!devant.has(x)) devant.set(x, devantQuelsMurs(x, out, true));
+    const lat = (p: Pt, w: WallSeg) => {
+      const u = unit(w);
+      return Math.abs((p.x - w.a.x) * u.z - (p.z - w.a.z) * u.x);
+    };
+    if (!devant.get(x)!.some((p) => lat(q, p) < lat(q, x))) return false;
+    // Encore faut-il qu'il touche déjà sa joue, ou un mur en plein flanc : sinon il resterait en l'air, et la pièce ouverte.
+    return out.some((v) => {
+      const L = segLength(v);
+      if (v.type !== 'wall' || v === x || L < DECROCHE_MIN) return false;
+      const { dist, t } = pointOnSeg(x[end], v.a, v.b);
+      return dist < COIN_SERRE && (L < 1 || Math.min(t, 1 - t) * L > BOUT_DE_T);
+    });
+  };
   const assigned = new Set<number>();
   const welded = new Set<number>();
   for (let i = 0; i < points.length; i++) {
@@ -5294,7 +5632,7 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
           const pk = points[k].wall[points[k].end];
           return Math.hypot(pk.x - pj.x, pk.z - pj.z) < tol;
         });
-        if (proche && !relies(cluster, j)) {
+        if (proche && !relies(cluster, j) && !cluster.some((k) => enRetrait(j, k) || enRetrait(k, j))) {
           cluster.push(j);
           ajout = true;
         }
@@ -5445,7 +5783,7 @@ function boutsLibres(walls: WallSeg[]): BoutLibre[] {
  * droites se coupent à moins de `portee` de chacun (en prolongeant ou en
  * rognant), se rejoignent là — sauf si le prolongement traverse un autre mur.
  */
-export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
+export function joindreLesCoins(walls: WallSeg[], portee = 0.4, decroches = true): WallSeg[] {
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
   const libres = boutsLibres(out);
   const croise = (p: Pt, q: Pt, r: Pt, s: Pt) => {
@@ -5455,6 +5793,8 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
     const v = ((r.x - p.x) * (q.z - p.z) - (r.z - p.z) * (q.x - p.x)) / d;
     return t > 1e-6 && t < 1 - 1e-6 && v > 1e-6 && v < 1 - 1e-6;
   };
+  const arrive = (A: BoutLibre, sauf: WallSeg) =>
+    out.some((v) => v.type === 'wall' && v !== A.w && v !== sauf && segLength(v) >= 0.3 && pointOnSeg(A.p, v.a, v.b).dist < 0.03);
   const paires: { i: number; j: number; X: Pt; cout: number }[] = [];
   for (let i = 0; i < libres.length; i++) {
     for (let j = i + 1; j < libres.length; j++) {
@@ -5468,6 +5808,8 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
       if (Math.abs(s) > portee || Math.abs(t) > portee) continue;
       // On ne rogne jamais plus du tiers d'un mur.
       if (s < -A.L / 3 || t < -B.L / 3) continue;
+      // Ni un mur qui va jusqu'à un autre, au-delà : ce n'est pas un bout qui dépasse.
+      if (decroches && ((s < -0.03 && arrive(A, B.w)) || (t < -0.03 && arrive(B, A.w)))) continue;
       const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
       const bloque = out.some(
         (v) => v.type === 'wall' && v !== A.w && v !== B.w && (croise(A.p, X, v.a, v.b) || croise(B.p, X, v.a, v.b)),
@@ -5489,6 +5831,10 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4): WallSeg[] {
 
 /** Ce qu'un bout de mur avance pour toucher celui qu'il vise : aucun passage n'est plus étroit. */
 const PORTEE_DU_BOUT = 0.3;
+/** Jusqu'à un angle : la gaine que RoomPlan a sautée. En plein mur, une cloison arrêtée là s'arrête là. */
+const PORTEE_A_L_ANGLE = 0.4;
+/** Sur une même ligne, un trou plus court n'est pas un passage : c'est un poteau. */
+const TROU_DE_POTEAU = 0.4;
 /** Un bout qui arrive aussi près d'un angle est cet angle. */
 const AU_RAS_DU_COIN = 0.12;
 
@@ -5502,8 +5848,26 @@ const AU_RAS_DU_COIN = 0.12;
  * d'une seule face : 50 fois sur 50). Pareil pour une cloison arrêtée à 25 cm
  * du mur où elle bute. Le bout avance donc tout droit jusqu'au premier mur.
  */
-export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
+export function prolongerLesBouts(walls: WallSeg[], decroches = true): WallSeg[] {
   const out = walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
+  /*
+    LE TROU D'UN POTEAU QUE ROOMPLAN N'A PAS RENDU — la façade s'arrête, reprend
+    30 cm plus loin sur la même ligne, et la pièce n'avait plus de sol. Mieux
+    vaut un mur droit sans son poteau qu'un séjour en moins.
+  */
+  const libres = decroches ? boutsLibres(out) : [];
+  for (const A of libres) {
+    for (const B of libres) {
+      if (A.w === B.w || roomOf(A.w) !== roomOf(B.w) || A.u.x * B.u.x + A.u.z * B.u.z > -0.99) continue;
+      const v = { x: B.p.x - A.p.x, z: B.p.z - A.p.z };
+      const s = v.x * A.u.x + v.z * A.u.z;
+      if (s <= 0 || s > TROU_DE_POTEAU || Math.abs(v.x * A.u.z - v.z * A.u.x) > 0.06) continue;
+      if (out.some((x) => x !== A.w && x !== B.w && x.type === 'wall' && [0, 0.25, 0.5, 0.75, 1].some((k) => pointOnSeg({ x: A.p.x + v.x * k, z: A.p.z + v.z * k }, x.a, x.b).dist < 0.12))) continue;
+      const m = { x: (A.p.x + B.p.x) / 2, z: (A.p.z + B.p.z) / 2 };
+      A.w[A.end] = { ...m };
+      B.w[B.end] = { ...m };
+    }
+  }
   for (const A of boutsLibres(out)) {
     // Déjà contre un mur : la coupe en T s'en charge (`splitAtJunctions`, 8 cm).
     if (out.some((v) => v.type === 'wall' && v !== A.w && pointOnSeg(A.p, v.a, v.b).dist <= 0.08)) continue;
@@ -5516,10 +5880,11 @@ export function prolongerLesBouts(walls: WallSeg[]): WallSeg[] {
       if (Math.abs(den) < 0.5) continue; // moins de 30° : il le longe
       const s = ((v.a.x - A.p.x) * d.z - (v.a.z - A.p.z) * d.x) / den;
       const t = ((v.a.x - A.p.x) * A.u.z - (v.a.z - A.p.z) * A.u.x) / den;
-      if (s <= 0 || s > PORTEE_DU_BOUT || t < -AU_RAS_DU_COIN || t > L + AU_RAS_DU_COIN) continue;
+      if (s <= 0 || s > PORTEE_A_L_ANGLE || t < -AU_RAS_DU_COIN || t > L + AU_RAS_DU_COIN) continue;
       if (mieux && s >= mieux.s) continue;
       const X = { x: A.p.x + A.u.x * s, z: A.p.z + A.u.z * s };
       const coin = [v.a, v.b].find((q) => Math.hypot(q.x - X.x, q.z - X.z) < AU_RAS_DU_COIN);
+      if (!(coin && decroches) && s > PORTEE_DU_BOUT) continue;
       mieux = { s, X: coin ? { ...coin } : X };
     }
     if (mieux) A.w[A.end] = mieux.X;
@@ -6113,7 +6478,7 @@ export interface DetectedRoom {
 }
 
 /** Aire signée : le sens de parcours distingue l'intérieur de l'extérieur. */
-function signedArea(pts: Pt[]): number {
+export function signedArea(pts: Pt[]): number {
   let sum = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
@@ -6335,7 +6700,7 @@ export function facesFermees(walls: WallSeg[]): DetectedRoom[] {
  */
 // Un WC de 0,90 × 1,50 fait 1,35 m² : en dessous, une gaine ou un placard
 // (revue « Léa » : le WC de 1,58 m² n'apparaissait qu'avec sa porte).
-const AIRE_SANS_PORTE = 1.2;
+export const AIRE_SANS_PORTE = 1.2;
 
 /** Les murs sur lesquels une menuiserie est posée : porte, fenêtre, baie. */
 function mursOuverts(walls: WallSeg[], openings: WallSeg[]): Set<string> {
@@ -6358,6 +6723,15 @@ function mursOuverts(walls: WallSeg[], openings: WallSeg[]): Set<string> {
     if (best) out.add(best.id);
   }
   return out;
+}
+
+/** Trop petit pour un placard : une gaine, un poteau (80 cm, un quart de m²), le vide d'un doublage (20 cm de fond). */
+function tailleDeGaine(contour: Pt[]): boolean {
+  const theta = planFrameAngle(contour.map((a, i) => ({ type: 'wall', a, b: contour[(i + 1) % contour.length] }) as WallSeg));
+  const [c, s] = [Math.cos(theta), Math.sin(theta)];
+  const etendue = (d: (p: Pt) => number) => Math.max(...contour.map(d)) - Math.min(...contour.map(d));
+  const [l, m] = [etendue((p) => p.x * c + p.z * s), etendue((p) => p.z * c - p.x * s)];
+  return Math.min(l, m) <= 0.2 || (Math.max(l, m) <= 0.8 && l * m <= 0.25);
 }
 
 /**
@@ -6413,15 +6787,27 @@ export function massifsTechniques(
     .map((r) => new Set(r.wallIds ?? []))
     .filter((l) => l.size > 0);
   // Le morceau d'un mur déjà recoupé (`X#1`) se compare aussi tel quel.
-  const reclamee = (ids: string[]) =>
-    listes.some((liste) => ids.every((id) => liste.has(id) || liste.has(id.split('#')[0])));
-  return facesFermees(propres)
+  /*
+    LA PIÈCE EST LA PLUS GRANDE FACE DE SES MURS — le vide derrière un poteau
+    adossé à une cloison n'est bordé, lui aussi, que des murs de la pièce : il
+    restait blanc, comme un placard fantôme. Un vrai placard dont le scan a
+    raté la porte a la même forme, en plus grand : celui-là reste clair.
+  */
+  const faces = facesFermees(propres);
+  const pieces = new Set(
+    listes.flatMap((liste) => {
+      const siennes = faces.filter((f) => f.wallIds.every((id) => liste.has(id) || liste.has(id.split('#')[0])));
+      const piece = siennes.reduce((m, f) => (f.area > m.area ? f : m), siennes[0]);
+      return siennes.filter((f) => f === piece || !tailleDeGaine(f.outline));
+    }),
+  );
+  return faces
     .filter(
       (f) =>
         f.area > 0.02 &&
         f.area < AIRE_SANS_PORTE &&
         !f.wallIds.some((id) => ouverts.has(id)) &&
-        !reclamee(f.wallIds),
+        !pieces.has(f),
     )
     .map((f) => f.outline);
 }
@@ -6475,6 +6861,18 @@ export function detectRooms(
           (f.area >= AIRE_SANS_PORTE || f.wallIds.some((id) => ouverts.has(id)))),
     )
     .sort((a, b) => b.area - a.area);
+}
+
+/**
+ * LES MURS DU RELEVÉ, SOUDÉS ET RECOUPÉS. Les coins restés ouverts se ferment
+ * (sinon la pièce perd son sol) ; les éclats de 0 cm que la soudure laisse s'en
+ * vont. `decroches` : reconnaître ce qui avance devant un mur, une gaine, un
+ * poteau, un doublage.
+ */
+export function souderLesMurs(murs: WallSeg[], decroches = true): WallSeg[] {
+  const reunis = fusionnerMursDoubles(preEquerrage(murs), undefined, decroches);
+  const joints = joindreLesCoins(epaisseursAccordees(weldCorners(reunis, undefined, decroches)), undefined, decroches);
+  return sansEclats(mergeColinear(splitAtJunctions(prolongerLesBouts(joints, decroches))), []).walls;
 }
 
 /** La longueur du segment [a, b] qui passe dans le contour. */
@@ -6553,7 +6951,7 @@ export function normaleVersLaPiece(
 
 /** Le côté du mur où court une porte coulissante : sa pièce, ou l'autre si elle est retournée. */
 export function coteDuPanneau(o: WallSeg, parts: readonly RoomPart[]): Pt | null {
-  if (!glisse(o)) return null;
+  if (!glisse(o) && !placardBattant(o)) return null;
   const n = normaleVersLaPiece(o, parts);
   return n && o.versExterieur ? { x: -n.x, z: -n.z } : n;
 }
@@ -7264,6 +7662,12 @@ export function coupeParDefaut(
  * mur d'en face devient la cote (`vers` le nomme). L'écart peut être
  * négatif : le meuble mord déjà dans ce qu'il regarde.
  */
+export interface EcartDuMeuble {
+  dir: Pt;
+  ecart: number | null;
+  /** Le meuble qui se dresse avant le mur. */
+  vers?: string;
+}
 export interface VoisinDeMeuble {
   centre: Pt;
   width: number;
@@ -7277,7 +7681,11 @@ export function ecartsAuxMurs(
   box: { width: number; depth: number; yaw: number },
   walls: WallSeg[],
   voisins: VoisinDeMeuble[] = [],
-): { dir: Pt; ecart: number | null; vers?: string }[] {
+  /** Les faces lues sur le plan entier : voir `castToWall`. */
+  faces?: Map<string, DemiFaces>,
+  /** La part du bord qu'un voisin doit couvrir pour être « en face ». Zéro : un centimètre suffit. */
+  partEnFace = 0,
+): EcartDuMeuble[] {
   const c = Math.cos(box.yaw);
   const sn = Math.sin(box.yaw);
   const ax = { x: c, z: sn };
@@ -7303,7 +7711,7 @@ export function ecartsAuxMurs(
     { dir: az, demi: box.depth / 2, perp: ax, demiPerp: box.width / 2 },
     { dir: { x: -az.x, z: -az.z }, demi: box.depth / 2, perp: ax, demiPerp: box.width / 2 },
   ].map(({ dir, demi, perp, demiPerp }) => {
-    const d = castToWall(centre, dir, pleins);
+    const d = castToWall(centre, dir, pleins, faces);
     let ecart = d === null ? null : d - demi;
     let vers: string | undefined;
     for (const { v, coins } of lesCoins) {
@@ -7311,6 +7719,8 @@ export function ecartsAuxMurs(
       const tr = coins.map((p) => (p.x - centre.x) * perp.x + (p.z - centre.z) * perp.z);
       // En face : il déborde sur la largeur du bord, à un centimètre près…
       if (Math.max(...tr) <= -demiPerp + 0.01 || Math.min(...tr) >= demiPerp - 0.01) continue;
+      const enFace = Math.min(Math.max(...tr), demiPerp) - Math.max(Math.min(...tr), -demiPerp);
+      if (enFace < partEnFace * 2 * demiPerp && (Math.min(...tr) > 0 || Math.max(...tr) < 0)) continue;
       // …devant ce bord, sans être derrière le meuble ni l'englober.
       const min = Math.min(...le);
       if (Math.max(...le) <= demi + 1e-3 || min <= -demi + 1e-3) continue;
@@ -7323,6 +7733,121 @@ export function ecartsAuxMurs(
     return vers ? { dir, ecart, vers } : { dir, ecart };
   });
 }
+
+/** Le meuble tel que le plan le dessine : recadré contre les murs de sa pièce. */
+export function empriseAuPlan(o: ObjectData, part: RoomPart | undefined, faces: Map<string, DemiFaces>): ObjectFootprint {
+  const f = toFootprint(o);
+  return part ? clampFootprint(f, part.walls, part.labelAt, undefined, undefined, faces, part.surface?.pts) : f;
+}
+
+/**
+ * LES ÉCARTS QU'ON LIT, AU PLAN ET DANS « PLACER » — contrôle
+ * « compréhension » (31/12/2026) : du même côté de la table, le plan écrivait
+ * « 1,65 m » et la liste « 3 cm (chaise) ». Une seule mesure pour les deux.
+ *
+ * Elle s'arrête au premier obstacle : le mur, ou le meuble qui se dresse
+ * devant. N'en est pas un ce qui se glisse dessous ou passe au-dessus : le
+ * tapis, le meuble haut, et les chaises d'une table, qui se rangent sous elle.
+ * Ni ce qui ne fait que mordre sur un coin : une table de chevet et le bord de
+ * l'armoire laissaient le lit sans aucune distance (31/12/2026).
+ */
+const EN_FACE = 0.25;
+export function ecartsDuMeuble(
+  o: ObjectData,
+  objects: readonly ObjectData[],
+  part: RoomPart | undefined,
+  walls: WallSeg[],
+  faces: Map<string, DemiFaces>,
+  nomDe?: (x: ObjectData) => string,
+): (EcartDuMeuble & { bord: Pt })[] {
+  const f = empriseAuPlan(o, part, faces);
+  const centre = { x: f.cx, z: f.cz };
+  return ecartsAuxMurs(centre, f, part?.walls ?? walls, voisinsDuMeuble(o, f, objects, nomDe), faces, EN_FACE).map((e, i) => {
+    const demi = (i < 2 ? f.width : f.depth) / 2;
+    return { ...e, bord: { x: centre.x + e.dir.x * demi, z: centre.z + e.dir.z * demi } };
+  });
+}
+
+/** Une chaise se range sous une table ; pas un fauteuil, et pas sous une table basse. */
+export const glisseDessous = (chaise: ObjectData, table: ObjectData) =>
+  table.category === 'table' && table.height >= 0.6 && Math.max(chaise.width, chaise.depth) < 0.75;
+
+/** Les meubles qui peuvent l'arrêter : à sa hauteur, et pas les chaises d'une table. */
+function voisinsDuMeuble(o: ObjectData, f: ObjectFootprint, objects: readonly ObjectData[], nomDe?: (x: ObjectData) => string): VoisinDeMeuble[] {
+  const bas = (e: ObjectFootprint) => e.yCenter - e.height / 2;
+  return objects
+    .filter((x) => x.id !== o.id && !(x.category === 'chair' && glisseDessous(x, o)))
+    .map((x) => ({ x, e: toFootprint(x) }))
+    .filter(({ e }) => e.height >= 0.05 && Math.min(bas(e) + e.height, bas(f) + f.height) - Math.max(bas(e), bas(f)) >= 0.05)
+    .map(({ x, e }) => ({ centre: { x: e.cx, z: e.cz }, width: e.width, depth: e.depth, yaw: e.yaw, nom: nomDe?.(x) }));
+}
+
+/**
+ * PLACER À TANT DU MUR, OU AU PLUS PRÈS — refus « fonction » (31/12/2026) :
+ * « 60 cm » demandés à un canapé qui n'en a que 21 l'envoyaient dans le mur
+ * sans un mot, et « 9 m » sortaient le lit de la maison.
+ *
+ * Le meuble glisse vers la distance demandée et s'arrête à ce qu'il touche,
+ * mur ou meuble, même par un coin. `ecart` est la distance obtenue : à l'écran
+ * de dire que ce n'est pas celle qu'on voulait.
+ */
+export function placerAuPlusPres(
+  o: ObjectData,
+  /** Le rang du côté dans `ecartsDuMeuble`. */
+  cote: number,
+  voulu: number,
+  objects: readonly ObjectData[],
+  part: RoomPart | undefined,
+  walls: WallSeg[],
+  faces: Map<string, DemiFaces>,
+): { centre: Pt; ecart: number; lu: number } | null {
+  if (!(voulu >= 0) || !Number.isFinite(voulu)) return null;
+  const e = ecartsDuMeuble(o, objects, part, walls, faces)[cote];
+  if (!e || e.ecart === null) return null;
+  const f = empriseAuPlan(o, part, faces);
+  const depart = { x: f.cx, z: f.cz };
+  // Ce qu'il peut parcourir de chaque côté : là, un coin suffit à l'arrêter.
+  const libres = ecartsAuxMurs(depart, f, part?.walls ?? walls, voisinsDuMeuble(o, f, objects), faces);
+  const murs = part?.walls ?? walls;
+  const [c, si] = [Math.cos(f.yaw), Math.sin(f.yaw)];
+  const coins = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ({
+    // Un centimètre en dedans : un coin posé au nu du mur d'à côté ne le touche pas.
+    x: depart.x + i * (f.width / 2 - 0.01) * c - j * (f.depth / 2 - 0.01) * si,
+    z: depart.z + i * (f.width / 2 - 0.01) * si + j * (f.depth / 2 - 0.01) * c,
+  }));
+  const place = (i: number) => {
+    const { dir, ecart } = libres[i];
+    // Déjà mordu, il doit pouvoir se dégager.
+    const l = ecart === null || ecart < -0.005 ? Infinity : ecart;
+    // De biais, un coin touche le mur avant le milieu du bord.
+    const devant = coins
+      .filter((p) => (p.x - depart.x) * dir.x + (p.z - depart.z) * dir.z > 0)
+      .map((p) => (castToWall(p, dir, murs, faces) ?? Infinity) - 0.01);
+    return Math.max(0, Math.min(l, ...devant));
+  };
+  const pas = Math.max(-place(cote ^ 1), Math.min(place(cote), e.ecart - voulu));
+  const vers = { x: depart.x + e.dir.x * pas, z: depart.z + e.dir.z * pas };
+  const t = [...o.transform];
+  t[12] = vers.x;
+  t[14] = vers.z;
+  // On garde la place où le plan le dessine : le contrôle des chevauchements lit celle-là.
+  const g = empriseAuPlan({ ...o, transform: t }, part, faces);
+  t[12] = g.cx;
+  t[14] = g.cz;
+  const ecart = e.ecart - ((g.cx - depart.x) * e.dir.x + (g.cz - depart.z) * e.dir.z);
+  return {
+    centre: { x: g.cx, z: g.cz },
+    ecart,
+    // De biais, ou devant un autre meuble une fois déplacé : le chiffre que le plan écrira.
+    lu: ecartsDuMeuble({ ...o, transform: t }, objects, part, walls, faces)[cote]?.ecart ?? ecart,
+  };
+}
+
+/** « 60 cm », « 1,65 m » : comme le plan l'écrit. */
+export const ecartEnClair = (v: number): string => {
+  const cm = Math.round(v * 100);
+  return cm < 100 ? `${cm} cm` : `${(cm / 100).toFixed(2).replace('.', ',')} m`;
+};
 
 /**
  * Le centre qui met CE bord du meuble à `voulu` du mur d'en face. Le

@@ -112,7 +112,7 @@ const DEHORS = /cuisine d.[ée]t[ée]|pool.?house|d[ée]pendance/i;
 */
 const HABITEE =
   /chambre|s[ée]jour|salon|bureau|cuisine|salle|sdb|wc|toilette|entr[ée]e|couloir|d[ée]gagement|dressing|mezzanine|palier|am[ée]nag[ée]/i;
-const horsLogement = (nom: string) => DEHORS.test(nom) || (HORS_LOGEMENT.test(nom) && !HABITEE.test(nom));
+export const horsLogement = (nom: string) => DEHORS.test(nom) || (HORS_LOGEMENT.test(nom) && !HABITEE.test(nom));
 
 export interface PieceHabitable {
   roomId: string;

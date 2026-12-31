@@ -1,6 +1,7 @@
 import Foundation
 import ARKit
 import CoreVideo
+import QuartzCore
 import RoomPlan
 import simd
 
@@ -58,6 +59,8 @@ final class RoomColorSampler {
   private static let SEUIL_DEPLACEMENT: Float = 0.02
   private static let SEUIL_ROTATION_COS: Float = 0.99985  // cos(1°)
   private var dernierePose: (position: SIMD3<Float>, visee: SIMD3<Float>)?
+  /// L'instant et la visée de la lecture d'avant : à quelle vitesse on tourne.
+  private var lectureDAvant: (quand: CFTimeInterval, visee: SIMD3<Float>)?
 
   // MARK: - Accumulateurs
 
@@ -162,6 +165,14 @@ final class RoomColorSampler {
    couleurs moins nourries qu'un scan que le système bride ou interrompt.
    */
   private var battement = 0
+  /**
+   LA PROFONDEUR DES MURS, ACCUMULÉE — la matière de rechange du relief (voir
+   `MemoireDeProfondeur`). Prise ici, dans l'image que ce releveur tient déjà :
+   un lecteur de plus sur la session coûterait une image de plus à ARKit.
+   */
+  private var memoire = MemoireDeProfondeur()
+  /// La session qui l'a rempli : une autre a une autre origine, il repart de zéro.
+  private weak var sessionDuNuage: ARSession?
   private weak var session: ARSession?
   private var room: CapturedRoom?
   private var walls: [UUID: Accum] = [:]
@@ -177,12 +188,40 @@ final class RoomColorSampler {
    */
   private var floorTiles: [Int64: [SIMD3<Float>]] = [:]
 
+  /**
+   LES COULEURS DES PIÈCES DÉJÀ LIVRÉES, chacune dans le repère de son scan.
+   « Scanner une autre pièce » les effaçait, et la couleur d'un mur se
+   retrouvait par sa place dans un AUTRE monde : la première chambre prenait
+   les teintes de la seconde (voir `Reperes`).
+   */
+  private struct Releve {
+    var walls: [UUID: Accum] = [:]
+    var objects: [UUID: Accum] = [:]
+    var sol: [Int64: [SIMD3<Float>]] = [:]
+  }
+  private var anciens: [Int: Releve] = [:]
+  private var repere = 0
+
+  private var tous: [Int: Releve] {
+    guard !(walls.isEmpty && objects.isEmpty && floorTiles.isEmpty) else { return anciens }
+    return anciens.merging([repere: Releve(walls: walls, objects: objects, sol: floorTiles)]) { _, b in b }
+  }
+
   // MARK: - Cycle de vie
 
   /// Démarre la lecture périodique sur la session ARKit de RoomPlan.
-  func attach(to session: ARSession) {
+  func attach(to session: ARSession, repere: Int) {
     queue.async {
       self.session = session
+      if self.repere != repere {
+        self.anciens = self.tous
+        self.repartir(self.anciens.removeValue(forKey: repere) ?? Releve())
+        self.repere = repere
+      }
+      if self.sessionDuNuage !== session {
+        self.memoire.vider()
+        self.sessionDuNuage = session
+      }
       guard self.timer == nil else { return }
       let t = DispatchSource.makeTimerSource(queue: self.queue)
       // Une marge de 12 % de la période : le système peut caler nos réveils
@@ -204,15 +243,30 @@ final class RoomColorSampler {
     }
   }
 
-  /// Repart de zéro : appelé au démarrage d'un nouveau scan.
-  func reset() {
+  /// Le relevé est jeté : sa profondeur aussi.
+  func oublierLaProfondeur() {
     queue.async {
-      self.walls.removeAll()
-      self.objects.removeAll()
-      self.floorTiles.removeAll()
-      self.room = nil
-      self.dernierePose = nil
+      self.memoire.vider()
     }
+  }
+
+  /// Un nouveau scan repart de zéro ; une pièce de plus garde les pièces livrées.
+  func reset(garder: Set<Int>) {
+    queue.async {
+      self.anciens = self.tous.filter { garder.contains($0.key) }
+      self.repartir(Releve())
+      self.repere = -1
+      self.memoire.vider()
+    }
+  }
+
+  private func repartir(_ r: Releve) {
+    walls = r.walls
+    objects = r.objects
+    floorTiles = r.sol
+    room = nil
+    dernierePose = nil
+    lectureDAvant = nil
   }
 
   /// Dernier état connu de la pièce (émis par RoomPlan en temps réel).
@@ -232,8 +286,7 @@ final class RoomColorSampler {
     default:
       break
     }
-    guard let session = session, let room = room,
-          let prise = Self.lire(session) else { return }
+    guard let session = session, let prise = Self.lire(session) else { return }
     guard case .normal = prise.camera.trackingState else { return }
     /*
       SANS PROFONDEUR, RIEN À RELEVER — et rien à verrouiller. Chaque
@@ -244,6 +297,12 @@ final class RoomColorSampler {
     let m = prise.camera.transform
     let position = SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z)
     let visee = SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z)
+    let ici = CACurrentMediaTime()
+    var vitesse: Float = 0
+    if let a = lectureDAvant, ici > a.quand, ici - a.quand < 1 {
+      vitesse = acos(max(-1, min(1, simd_dot(a.visee, visee)))) / Float(ici - a.quand)
+    }
+    lectureDAvant = (ici, visee)
     if let p = dernierePose,
        simd_distance(p.position, position) < Self.SEUIL_DEPLACEMENT,
        simd_dot(p.visee, visee) > Self.SEUIL_ROTATION_COS {
@@ -253,6 +312,9 @@ final class RoomColorSampler {
     guard let img = FrameImage(camera: prise.camera, image: prise.image, donnees: profondeur) else { return }
     defer { img.release() }
 
+    // La profondeur n'attend pas RoomPlan : le haut du mur balayé avant qu'il n'annonce la fenêtre compte.
+    img.verser(dans: &memoire, vitesse: vitesse)
+    guard let room = room else { return }
     for wall in room.walls {
       sampleSurface(wall, img: img)
     }
@@ -425,10 +487,19 @@ final class RoomColorSampler {
 
   // MARK: - Résultat
 
+  /// La profondeur accumulée, rendue une fois : sa mémoire repart avec elle.
+  func rendreLaProfondeur() -> (points: [SIMD3<Float>], memoire: MemoireDeProfondeur) {
+    queue.sync { () -> (points: [SIMD3<Float>], memoire: MemoireDeProfondeur) in
+      let rendu = (points: memoire.points(), memoire: memoire)
+      memoire.vider()
+      return rendu
+    }
+  }
+
   /// Couleur et texture d'une surface finale, prêtes pour le pont JS.
-  func payload(for s: CapturedRoom.Surface) -> [String: Any] {
+  func payload(for s: CapturedRoom.Surface, places: [Reperes.Place]) -> [String: Any] {
     queue.sync { () -> [String: Any] in
-      guard let acc = match(s) else { return [:] }
+      guard let acc = match(s, places) else { return [:] }
       guard let mean = acc.overall else { return [:] }
       var out: [String: Any] = ["color": Self.hex(mean)]
       let cols = Self.wallCols
@@ -445,7 +516,8 @@ final class RoomColorSampler {
   /// Le dessus et les côtés d'un meuble, chacun sa couleur, quand on les a assez vus.
   func couleurs(for o: CapturedRoom.Object) -> [String: String] {
     queue.sync { () -> [String: String] in
-      guard let acc = objects[o.identifier], acc.samples.count >= 2 else { return [:] }
+      guard let acc = tous.values.lazy.compactMap({ $0.objects[o.identifier] }).first,
+            acc.samples.count >= 2 else { return [:] }
       var out: [String: String] = [:]
       if let dessus = acc.cell(0) { out["dessus"] = Self.hex(dessus) }
       if let cotes = acc.cell(1) { out["cotes"] = Self.hex(cotes) }
@@ -453,19 +525,21 @@ final class RoomColorSampler {
     }
   }
 
-  func color(for o: CapturedRoom.Object) -> String? {
+  func color(for o: CapturedRoom.Object, places: [Reperes.Place]) -> String? {
     queue.sync { () -> String? in
-      if let mean = objects[o.identifier]?.overall { return Self.hex(mean) }
+      let tous = self.tous
+      if let mean = tous.values.lazy.compactMap({ $0.objects[o.identifier]?.overall }).first { return Self.hex(mean) }
       // Même renumérotation qu'au post-traitement des murs : on rattache le
       // relevé au meuble le plus proche, à défaut d'identifiant commun.
       let m = o.transform
       let center = SIMD3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
       var best: (SIMD3<Float>, Float)?
-      for acc in objects.values {
-        guard let mean = acc.overall else { continue }
-        let d = distance(acc.center, center)
-        guard d < 0.4 else { continue }
-        if best == nil || d < best!.1 { best = (mean, d) }
+      for p in places {
+        for acc in (tous[p.repere]?.objects ?? [:]).values {
+          let d = distance(p.pose.placer(acc.center), center)
+          guard d < 0.4, d < best?.1 ?? .infinity, let mean = acc.overall else { continue }
+          best = (mean, d)
+        }
       }
       return best.map { Self.hex($0.0) }
     }
@@ -477,10 +551,11 @@ final class RoomColorSampler {
    La carte couvre tout le scan : le rendu ne peint que les cases tombant
    dans le contour d'une pièce, la découpe se fait donc côté JS.
    */
-  func floorPayload() -> [String: Any]? {
+  func floorPayload(places: [Reperes.Place]) -> [String: Any]? {
     queue.sync { () -> [String: Any]? in
-      guard !floorTiles.isEmpty else { return nil }
       let cell = Self.floorCell
+      let floorTiles = Reperes.sol(tous.mapValues { $0.sol }, places: places, cote: cell)
+      guard !floorTiles.isEmpty else { return nil }
       var i0 = Int.max, i1 = Int.min, j0 = Int.max, j1 = Int.min
       var total = SIMD3<Float>(repeating: 0)
       var n = 0
@@ -505,14 +580,15 @@ final class RoomColorSampler {
       texels.reserveCapacity(cols * rows)
       for j in j0...j1 {
         for i in i0...i1 {
-          let key = (Int64(i) << 32) | Int64(UInt32(bitPattern: Int32(j)))
-          // Sous quatre relevés, la case reprend la teinte dominante du
-          // sol : un parquet uni sort uni, au lieu d'un damier de hasards.
+          let key = Reperes.cle(i, j)
+          // Sous quatre relevés, la case reste vide : chaque pièce prend la
+          // couleur de SES cases (voir `solDeLaPiece`), et la moyenne du
+          // logement y aurait voté à la place du carrelage de la cuisine.
           if let lot = floorTiles[key], lot.count >= Self.minSamples,
              let med = Accum.median(lot) {
             texels.append(Self.hex(med))
           } else {
-            texels.append(Self.hex(mean))
+            texels.append("")
           }
         }
       }
@@ -536,8 +612,10 @@ final class RoomColorSampler {
     queue.sync { () -> SIMD3<Float>? in
       var s = SIMD3<Float>(repeating: 0)
       var n = 0
-      for acc in walls.values {
-        if let m = acc.overall { s += m; n += 1 }
+      for r in tous.values {
+        for acc in r.walls.values {
+          if let m = acc.overall { s += m; n += 1 }
+        }
       }
       return n > 0 ? s / Float(n) : nil
     }
@@ -547,24 +625,29 @@ final class RoomColorSampler {
     queue.sync { () -> SIMD3<Float>? in
       var s = SIMD3<Float>(repeating: 0)
       var n = 0
-      for lot in floorTiles.values { for c in lot { s += c; n += 1 } }
+      for r in tous.values { for lot in r.sol.values { for c in lot { s += c; n += 1 } } }
       return n > 0 ? s / Float(n) : nil
     }
   }
 
   /// Rattache une surface finale à son relevé : par identifiant, sinon par
   /// position et orientation (RoomPlan fusionne des murs au post-traitement).
-  private func match(_ s: CapturedRoom.Surface) -> Accum? {
-    if let direct = walls[s.identifier] { return direct }
+  private func match(_ s: CapturedRoom.Surface, _ places: [Reperes.Place]) -> Accum? {
+    let tous = self.tous
+    if let direct = tous.values.lazy.compactMap({ $0.walls[s.identifier] }).first { return direct }
     let m = s.transform
     let center = SIMD3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
     let axis = normalize(SIMD3(m.columns.0.x, m.columns.0.y, m.columns.0.z))
     var best: (Accum, Float)?
-    for acc in walls.values {
-      guard acc.overall != nil else { continue }
-      let d = distance(acc.center, center)
-      guard d < 0.7, abs(dot(acc.axis, axis)) > 0.94 else { continue }
-      if best == nil || d < best!.1 { best = (acc, d) }
+    // Chaque relevé, amené au plan depuis le repère de SON scan.
+    for p in places {
+      for acc in (tous[p.repere]?.walls ?? [:]).values {
+        let d = distance(p.pose.placer(acc.center), center)
+        let a = p.pose.tourner(SIMD2(acc.axis.x, acc.axis.z))
+        guard d < 0.7, d < best?.1 ?? .infinity, abs(a.x * axis.x + a.y * axis.z) > 0.94,
+              acc.overall != nil else { continue }
+        best = (acc, d)
+      }
     }
     return best?.0
   }
@@ -609,6 +692,7 @@ private struct FrameImage {
   let height: Int
   let camPos: SIMD3<Float>
   let camInv: simd_float4x4
+  let pose: simd_float4x4
   let fx: Float, fy: Float, cx: Float, cy: Float
   let fullRange: Bool
   /*
@@ -693,6 +777,7 @@ private struct FrameImage {
     let t = camera.transform
     camPos = SIMD3(t.columns.3.x, t.columns.3.y, t.columns.3.z)
     camInv = t.inverse
+    pose = t
     let k = camera.intrinsics
     fx = k.columns.0.x
     fy = k.columns.1.y
@@ -704,6 +789,19 @@ private struct FrameImage {
     CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
     CVPixelBufferUnlockBaseAddress(depth, .readOnly)
     if let q = confidence { CVPixelBufferUnlockBaseAddress(q, .readOnly) }
+  }
+
+  /// La profondeur de cette image, versée dans la mémoire du scan. Sans carte de confiance, rien n'est sûr : rien.
+  func verser(dans memoire: inout MemoireDeProfondeur, vitesse: Float) {
+    guard let qb = confBase else { return }
+    let ex = Float(dWidth) / Float(width)
+    let ey = Float(dHeight) / Float(height)
+    memoire.verser(
+      profondeur: UnsafeRawPointer(dBase), ligne: dLigne, confiance: UnsafeRawPointer(qb), ligneConfiance: confLigne,
+      oeil: MemoireDeProfondeur.Oeil(
+        position: camPos, inverse: camInv, fx: fx * ex, fy: fy * ey, cx: cx * ex, cy: cy * ey,
+        largeur: Float(dWidth), hauteur: Float(dHeight), vitesse: vitesse),
+      pose: pose)
   }
 
   /// Couleur (0…255 par canal) du point monde, ou nil s'il n'est pas

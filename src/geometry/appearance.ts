@@ -512,6 +512,47 @@ export function floorColorAt(floor: FloorData | null | undefined, p: Pt): string
   return valid(floor.color) ? floor.color : undefined;
 }
 
+/**
+ * LE SOL D'UNE PIÈCE, DANS LA CARTE DU LOGEMENT. Une seule carte servait à
+ * toutes les pièces, et la 3D en prenait la couleur majoritaire : le carrelage
+ * de la cuisine sortait couleur parquet. Chaque pièce garde les cases qui
+ * tombent dans son contour, et leur couleur. Aucune case vue : `null`, la
+ * matière que son nom suggère vaut mieux que le sol du voisin.
+ *
+ * `contour` : dans le repère du relevé, comme la carte.
+ */
+export function solDeLaPiece(floor: FloorData | null | undefined, contour: readonly Pt[]): FloorData | null {
+  const t = floor?.texture;
+  if (!floor || !t || !(t.maxX > t.minX) || !(t.maxZ > t.minZ)) return floor ?? null;
+  if (contour.length < 3) return null;
+  const poly = [...contour];
+  const px = (t.maxX - t.minX) / t.cols;
+  const pz = (t.maxZ - t.minZ) / t.rows;
+  let [c0, c1, r0, r1] = [Infinity, -1, Infinity, -1];
+  const texels = t.texels.map((x, k) => {
+    const c = k % t.cols;
+    const r = Math.floor(k / t.cols);
+    if (!valid(x) || !pointInPolygon({ x: t.minX + (c + 0.5) * px, z: t.minZ + (r + 0.5) * pz }, poly)) return '';
+    [c0, c1, r0, r1] = [Math.min(c0, c), Math.max(c1, c), Math.min(r0, r), Math.max(r1, r)];
+    return x;
+  });
+  if (c1 < 0) return null;
+  const texture = {
+    cols: c1 - c0 + 1,
+    rows: r1 - r0 + 1,
+    texels: texels.filter((_, k) => {
+      const c = k % t.cols;
+      const r = Math.floor(k / t.cols);
+      return c >= c0 && c <= c1 && r >= r0 && r <= r1;
+    }),
+    minX: t.minX + c0 * px,
+    maxX: t.minX + (c1 + 1) * px,
+    minZ: t.minZ + r0 * pz,
+    maxZ: t.minZ + (r1 + 1) * pz,
+  };
+  return { color: couleurMajoritaire(texture) ?? floor.color, texture };
+}
+
 /** Vrai si le scan porte au moins une couleur exploitable (toutes pièces). */
 export function hasCapturedColors(
   walls: WallSeg[],

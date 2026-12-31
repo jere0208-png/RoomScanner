@@ -4,6 +4,7 @@ import {
   AppState,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -13,7 +14,8 @@ import { themedStyles, useTheme, type Palette } from '../theme';
 import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { consigneDuMur } from '../geometry/murDouteux';
 import { useScanStore } from '../store/scanStore';
-import { useRoomScan } from '../native/useRoomScan';
+import { onRefait, useRoomScan } from '../native/useRoomScan';
+import { ceQuOnRefait } from '../ui/refaire';
 import { BoutonRond } from '../components/BoutonRond';
 import { CroixFermer } from '../components/CroixFermer';
 import { haptic } from '../ui/haptic';
@@ -34,6 +36,16 @@ import { Presse } from '../components/Presse';
  * l'application pour en sortir.
  */
 export const ASSEMBLAGE_TROP_LONG = 90000;
+/**
+ * MURS, PORTES, FENÊTRES ET MEUBLES, OU LES TROIS PREMIERS — la pastille tient
+ * entre la croix et l'éclair, 136 points de moins que l'écran. À quatre nombres de
+ * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large et les
+ * touchait à 402. Les meubles
+ * cèdent leur place, selon l'écran et non selon les nombres : un compteur qui
+ * disparaîtrait en plein relevé ferait croire à une perte. Le plan les montre.
+ */
+export const quatreCompteurs = (largeur: number) => largeur >= 420;
+
 /** Le rappel de ce qu'on scanne s'efface seul : il se lit en entrant. */
 export const DUREE_CONTEXTE = 4000;
 
@@ -43,14 +55,19 @@ export const DUREE_CONTEXTE = 4000;
  * différentes : raccordée toute seule si l'iPhone a encore les passages du
  * plan (voir `passagesDuPlanOuvert`), sinon posée à côté, à recaler à la
  * main. On le dit avant, pour qu'il n'y ait pas de surprise sur le plan.
- * Rien pour un relevé neuf : il n'y a rien à rappeler.
+ * Rien pour un relevé neuf : il n'y a rien à rappeler. Quand on refait un
+ * scan, ce qui compte est de savoir que l'ancien n'est pas perdu.
  */
 export function contexteDuScan(st: {
   etageEnCours: number | null;
   complementEnCours: boolean;
   scanName?: string;
   passagesDuPlanOuvert: () => boolean;
-}): string | null {
+}, enRefait = false): string | null {
+  if (enRefait) {
+    const genre = st.etageEnCours !== null ? 'etage' : st.complementEnCours ? 'complement' : 'neuf';
+    return ceQuOnRefait({ genre, niveau: st.etageEnCours ?? 0 }).pastille;
+  }
   if (st.etageEnCours !== null) {
     const nom = st.scanName?.trim();
     return nom ? `${nomDuNiveau(st.etageEnCours)} · ${nom}` : nomDuNiveau(st.etageEnCours);
@@ -133,6 +150,7 @@ export function ScanScreen() {
     avec les marges d'un iPhone à encoche ordinaire, tout reste en place.
   */
   const marges = useSafeAreaInsets();
+  const largeur = useWindowDimensions().width;
   /*
     LA PLACE DE LA PHRASE D'APPLE — relevé du patron (30/12/2026) : « des textes
     touchent la barre du haut du compteur ». RoomPlan écrit ses consignes
@@ -160,19 +178,17 @@ export function ScanScreen() {
   /*
     CE QU'ON SCANNE, RAPPELÉ EN ENTRANT — voir `contexteDuScan`. Lu une fois,
     à l'ouverture : l'étage et la pièce ajoutée sont décidés avant l'écran.
-    La pastille s'efface après quatre secondes, ou à la première trouvaille.
+    La pastille tient quatre secondes : elle partait au premier mur trouvé,
+    six dixièmes de seconde après l'entrée, et personne ne la lisait. Ce que
+    l'iPhone demande s'écrit au-dessus d'elle, nos conseils dessous.
   */
-  const [contexte] = useState(() => contexteDuScan(useScanStore.getState()));
+  const [contexte] = useState(() => contexteDuScan(useScanStore.getState(), onRefait()));
   const [contexteVisible, setContexteVisible] = useState(true);
   useEffect(() => {
     if (!contexte) return;
     const t = setTimeout(() => setContexteVisible(false), DUREE_CONTEXTE);
     return () => clearTimeout(t);
   }, [contexte]);
-  const trouvaille = wallCount + doorCount + windowCount + objectCount > 0;
-  useEffect(() => {
-    if (trouvaille) setContexteVisible(false);
-  }, [trouvaille]);
   /*
     UN APPEL EN PLEIN SCAN — revue « Agathe ». Rien ne réagissait au passage
     en arrière-plan : au retour, la session était tombée, et le relevé avec.
@@ -289,9 +305,11 @@ export function ScanScreen() {
     }
     alerte(
       'Abandonner ce relevé ?',
-      `${wallCount} mur${wallCount > 1 ? 's' : ''} déjà relevé${
-        wallCount > 1 ? 's' : ''
-      } — rien ne sera enregistré.`,
+      onRefait()
+        ? 'Vous retrouverez le plan d’avant, tel quel.'
+        : `${wallCount} mur${wallCount > 1 ? 's' : ''} déjà relevé${
+            wallCount > 1 ? 's' : ''
+          } — rien ne sera enregistré.`,
       [
         { label: 'Continuer le scan' },
         { label: 'Abandonner', danger: true, onPress: cancel },
@@ -349,12 +367,12 @@ export function ScanScreen() {
   };
 
   // Le dernier booléen : une ouverture, dont la trouvaille vibre plus franc.
-  // « Meubles », comme le bilan et la fin de scan : un même mot d'un écran à l'autre.
+  // « Meubles », comme sur le plan : un même mot d'un écran à l'autre.
   const stats: [string, number, boolean][] = [
     ['Murs', wallCount, false],
     ['Portes', doorCount, true],
     ['Fenêtres', windowCount, true],
-    ['Meubles', objectCount, false],
+    ...(quatreCompteurs(largeur) ? ([['Meubles', objectCount, false]] as [string, number, boolean][]) : []),
   ];
   /** Ce qu'on vient de relever, pour l'attente : « 6 murs, 2 portes, 1 fenêtre ». */
   const vus = ([[wallCount, 'mur'], [doorCount, 'porte'], [windowCount, 'fenêtre']] as [number, string][])
@@ -413,8 +431,8 @@ export function ScanScreen() {
             <CompteurVivant
               key={i}
               valeur={n}
-              // « 1 porte », pas « 1 portes ».
-              libelle={(n === 1 ? label.slice(0, -1) : label).toLowerCase()}
+              // « 1 porte », « 0 porte » : le pluriel commence à deux.
+              libelle={(n < 2 ? label.slice(0, -1) : label).toLowerCase()}
               ouverture={ouverture}
               actif={!paused && !processing}
               style={[styles.stat, i > 0 && styles.statBorder]}
@@ -435,7 +453,8 @@ export function ScanScreen() {
         {/* La pause a sa carte, au centre : voir plus bas. */}
         {!paused && !enPanne && !!contexte && contexteVisible && (
           <View style={[styles.instructionPill, styles.contextePill]} accessibilityLiveRegion="polite">
-            <Text style={styles.instructionText} numberOfLines={1}>
+            {/* Texte grossi : deux lignes, jamais au-delà des bords. */}
+            <Text style={[styles.instructionText, styles.contexteText]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
               {contexte}
             </Text>
           </View>
@@ -533,7 +552,7 @@ export function ScanScreen() {
           <Text style={styles.panneTexte}>
             {interruption
               ? phraseInterruption(interruption)
-              : 'Revenez où vous étiez et visez un mur déjà relevé : l’iPhone s’y recale.'}
+              : 'Revenez au même endroit et visez un mur déjà scanné.'}
           </Text>
           <Presse
             style={styles.repriseBouton}
@@ -726,10 +745,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.scanPill,
     borderRadius: 14,
     paddingVertical: 5,
-    paddingHorizontal: 5,
+    paddingHorizontal: 4,
   },
   // Une seule ligne, « 6 murs » : sur deux, il descendait sur la consigne d'Apple.
-  stat: { flexDirection: 'row', alignItems: 'baseline', gap: 3, paddingHorizontal: 6 },
+  stat: { flexDirection: 'row', alignItems: 'baseline', gap: 2, paddingHorizontal: 5 },
   statBorder: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.14)' },
   statValue: { color: c.scanInk, fontSize: 15, lineHeight: 18, fontWeight: '700' },
   /* Revue « Paul » : 9 pt à 62 % sur la caméra, illisible pour un presbyte. */
@@ -749,7 +768,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 10,
   },
   /* Le rappel de ce qu'on scanne : discret, ce n'est ni une alerte ni une fête. */
-  contextePill: { backgroundColor: c.scanPill },
+  contextePill: { backgroundColor: c.scanPill, maxWidth: '92%' },
+  contexteText: { flexShrink: 1, textAlign: 'center' },
   /* Ambre comme la pause : c'est un avertissement, pas une faute. */
   douteuxPill: { backgroundColor: 'rgba(232,161,59,0.9)' },
   torchePill: { backgroundColor: 'rgba(31,91,255,0.9)' },

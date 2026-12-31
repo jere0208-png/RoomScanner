@@ -31,7 +31,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan, scanEvents, type SurfaceData } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
-import { useBilanStore } from '../src/store/bilanStore';
+import { useFinDuScan } from '../src/store/finDuScan';
 import { useUsage } from '../src/store/usage';
 import { useAlerte } from '../src/ui/alerte';
 import { alerteEnergie } from '../src/ui/energie';
@@ -71,7 +71,7 @@ beforeEach(() => {
   mockMagasin.clear();
   useAccountStore.setState({ plansUtilises: 0, pro: true, bonusEssais: 0 });
   useAlerte.setState({ courante: null, file: [] });
-  useBilanStore.getState().fermer();
+  useFinDuScan.getState().fermer();
   act(() => {
     st().reset();
   });
@@ -149,9 +149,9 @@ describe('un passage qui n’a rien vu le dit', () => {
     expect(alerteCourante()?.titre).toMatch(/rien de relevé/);
   });
 
-  it('un passage vide : ni « Relevé complété » ni bilan, mais « Aucune pièce ajoutée »', async () => {
+  it('un passage vide : pas de page de fin, mais « Aucune pièce ajoutée »', async () => {
     await premierReleve();
-    act(() => useBilanStore.getState().fermer());
+    act(() => useFinDuScan.getState().fermer());
     rendra([]);
     await act(async () => {
       await demarrerComplement();
@@ -161,13 +161,13 @@ describe('un passage qui n’a rien vu le dit', () => {
     });
     expect(st().screen).toBe('result');
     expect(st().complementEnCours).toBe(false);
-    expect(useBilanStore.getState().bilan).toBeNull();
+    expect(useFinDuScan.getState().fin).toBeNull();
     expect(alerteCourante()?.titre).toBe('Aucune pièce ajoutée');
   });
 
-  it('un passage qui ajoute une pièce garde son bilan', async () => {
+  it('un passage qui ajoute une pièce ouvre la page de fin', async () => {
     await premierReleve();
-    act(() => useBilanStore.getState().fermer());
+    act(() => useFinDuScan.getState().fermer());
     rendra(boite('b', 6, 0, 3, 3));
     await act(async () => {
       await demarrerComplement();
@@ -176,7 +176,7 @@ describe('un passage qui n’a rien vu le dit', () => {
       await cmd.stop();
     });
     expect(st().rooms.length).toBe(2);
-    expect(useBilanStore.getState().bilan?.titre).toBe('Pièce ajoutée');
+    expect(useFinDuScan.getState().fin).toMatchObject({ genre: 'complement', incomplet: false });
     expect(alerteCourante()).toBeNull();
   });
 });

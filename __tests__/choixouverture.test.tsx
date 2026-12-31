@@ -185,3 +185,21 @@ describe('les cotes posees', () => {
     act(() => t.unmount());
   });
 });
+
+/*
+  « SES COTES NE CHANGENT PAS », au-dessus de « 90 × 215 » : spécialiste UX,
+  31/12/2026. Les tailles du catalogue servent à AJOUTER.
+*/
+it('changer de modèle ne montre aucune taille ; ajouter les montre toutes', () => {
+  const tailles = (actuel: CleModele | null) => {
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(<ChoixOuverture visible actuel={actuel} onClose={() => {}} onChoisir={() => {}} />);
+    });
+    const n = JSON.stringify(t.toJSON()).match(/\d+ × \d+|Ø \d+/g)?.length ?? 0;
+    act(() => t.unmount());
+    return n;
+  };
+  expect(tailles('porte')).toBe(0);
+  expect(tailles(null)).toBeGreaterThanOrEqual(CATALOGUE.length);
+});

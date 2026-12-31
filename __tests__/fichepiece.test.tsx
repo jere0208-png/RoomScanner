@@ -93,7 +93,7 @@ describe('le natif mesure ce que RoomPlan ne dit pas', () => {
 
   it('chaque photo de mur emporte la place de son mur', () => {
     const m = lire('modules/react-native-room-scan/ios/RoomScanPhotoMur.swift');
-    expect(m).toContain('"cx": m.milieu.x');
+    expect(m).toContain('p.pose.placer(m.milieu)');
     expect(m).toContain('"longueur": m.longueur');
   });
 });

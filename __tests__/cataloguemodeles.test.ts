@@ -115,3 +115,47 @@ it('changer de modèle garde la largeur mesurée, et le hublot reste rond', () =
   expect(estRond(pose())).toBe(true);
   expect(largeur(pose())).toBeCloseTo(pose().height, 3);
 });
+
+/*
+  « UNE FENÊTRE CHANGÉE EN PORTE DEVENAIT UNE PORTE DE 1,20 M » — superviseur
+  design, 30/12/2026. Entre une fenêtre et une porte, le HAUT reste.
+*/
+describe('d’une fenêtre à une porte, et retour', () => {
+  const bas = () => pose().yCenter - pose().height / 2;
+  const sol = () => st().walls[0].yCenter - st().walls[0].height / 2;
+  const haut = () => bas() + pose().height - sol();
+  it.each(CATALOGUE.filter((f) => f.allege === 0).map((f) => f.cle))('la fenêtre devenue « %s » garde son linteau et va au sol', (cle) => {
+    vider();
+    st().addOpening('n', 'deux');
+    const [l, h] = [largeur(pose()), haut()];
+    expect(h).toBeCloseTo(2.1, 2);
+    st().setModeleOuverture(pose().id, cle);
+    expect([bas() - sol(), haut(), largeur(pose())].map((v) => Math.round(v * 100))).toEqual([0, Math.round(h * 100), Math.round(l * 100)]);
+    st().undo();
+    expect([Math.round((bas() - sol()) * 100), Math.round(haut() * 100)]).toEqual([95, 210]);
+  });
+  it('un hublot bas devenu porte prend la hauteur d’une porte', () => {
+    vider();
+    st().addOpening('n', 'hublot');
+    st().coterOuverture(pose().id, { largeur: 0.4 } as never);
+    st().setModeleOuverture(pose().id, 'porte');
+    expect(pose().height).toBeCloseTo(haut(), 3);
+    expect(haut()).toBeGreaterThanOrEqual(1.9);
+  });
+  it.each(['deux', 'un', 'hublot'] as const)('la porte devenue « %s » reste sous son linteau', (cle) => {
+    vider();
+    st().addOpening('n', 'porte');
+    st().setModeleOuverture(pose().id, cle);
+    expect(haut()).toBeLessThanOrEqual(2.05);
+    expect(bas() - sol()).toBeGreaterThan(0.9);
+    expect(pose().height).toBeGreaterThan(0.6);
+    st().setModeleOuverture(pose().id, 'porte');
+    expect(haut()).toBeCloseTo(2.04, 1);
+  });
+  it('d’une porte à une porte, rien ne bouge', () => {
+    vider();
+    st().addOpening('n', 'entree');
+    st().setModeleOuverture(pose().id, 'galandage');
+    expect(pose().height).toBeCloseTo(2.15, 3);
+  });
+});

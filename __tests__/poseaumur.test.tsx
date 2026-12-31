@@ -151,6 +151,24 @@ it('une porte restée choisie ne garde pas ses poignées devant le mur', () => {
   expect(editeur().props.selectedOpeningId).toBeNull();
 });
 
+it('hors de l’édition, une porte choisie n’est plus en bleu sur le plan', () => {
+  const porte = ex.openings.find((o) => o.type === 'door')!;
+  const traits = () => editeur().findAll((n) => typeof n.type === 'string' && typeof n.props.stroke !== 'undefined').map((n) => JSON.stringify(n.props.stroke));
+  const editer = () =>
+    act(() => t.root.findAll((n) => typeof n.props.onPress === 'function' && /^(Édition|Terminer|Modifier le plan)$/.test(String(n.props.label ?? n.props.mot ?? '')))[0].props.onPress());
+  const bleus = (avant: string[], apres: string[]) => apres.filter((x, k) => x !== avant[k]).length + Math.abs(apres.length - avant.length);
+  const repos = traits();
+  act(() => editeur().props.onSelectOpening(porte.id));
+  expect(editeur().props.editable).toBe(false);
+  expect(bleus(repos, traits())).toBe(0);
+  editer();
+  act(() => jest.advanceTimersByTime(600));
+  expect(editeur().props.editable).toBe(true);
+  const choisie = traits();
+  act(() => editeur().props.onSelectOpening(null));
+  expect(bleus(traits(), choisie)).toBeGreaterThan(0);
+});
+
 it('le calque ne vient que pour la pose murale', () => {
   expect(calque()).toBeUndefined();
   // Relier un interrupteur vise les appareils : ils restent touchables.

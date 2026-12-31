@@ -5,10 +5,16 @@
  * de murs, mêmes bandes, mêmes couleurs relevées. Tout est donc calculé ici,
  * chaque rendu ne s'occupant plus que de projeter et de peindre.
  */
-import { facadesEpaisses } from './poche';
+import { facadesEpaisses, maconnerieSeule } from './poche';
+import { boutsDuGardeCorps } from './natureMurs';
+import { groupesDesVolets, piecesDuVolet, posesDesVolets, TEINTE_DU_VOLET } from './volets';
+import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE, piecesDuGardeCorps, TEINTE_GARDE_CORPS } from './gardecorps';
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
-import type { PoseDeMeuble } from './modeles3d';
+import { facesDesPlinthes } from './plinthes';
+import { facesDesRevetements, surLeRevetement, type MeubleRevetu } from './revetements';
+import { pasDePorte, type SolDePiece } from './seuils';
+import type { GroupeLocal, PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
 import type { FloorData, ObjectData, SurfaceTexture } from 'react-native-room-scan';
 import {
@@ -21,7 +27,6 @@ import {
   roomParts,
   toFootprint,
   wallQuads,
-  jonctionsDeMurs,
   demiFacesDe,
   epaisseurDe,
   wallsCentroid,
@@ -33,7 +38,7 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
-import { bat, estRond, glisse, modeleDe } from './modelesOuvertures';
+import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -104,6 +109,8 @@ export interface Face3D {
    * vrai modèle pour la remplacer.
    */
   sansModele?: boolean;
+  /** Une plinthe, une barre de seuil, une faïence : posée sur le bâti, sans arêtes à elle, comme un meuble. */
+  plinthe?: boolean;
   /** Biais de tri (m), pour départager deux faces à la même profondeur. */
   bias?: number;
   isFloor?: boolean;
@@ -1398,6 +1405,8 @@ export interface ScenePalette {
    * dessous d'un linteau gardent la couleur du mur. Absente, l'arase aussi.
    */
   arase?: string;
+  /** Les plinthes : la laque des portes et des fenêtres. Absente, la teinte des murs. */
+  plinthe?: string;
   opening: string;
   door: string;
   window: string;
@@ -1460,6 +1469,17 @@ export interface SceneOptions {
    * cette pièce prend cette teinte plutôt que celle de la pièce.
    */
   accents?: Record<string, Record<string, string> | undefined>;
+  /**
+   * LES PIÈCES QUI ONT DES PLINTHES (voir `plinthes` et `plinthesDesPieces`).
+   * Absent : aucune. Seule la carte graphique les demande (3D et visite) ; le
+   * canevas et les documents n'en portent pas.
+   */
+  plinthes?: Record<string, boolean>;
+  /**
+   * LE LOGEMENT ENTIER, quand la scène ne montre qu'une pièce (« Décorer ») :
+   * de quoi savoir ce qu'il y a derrière sa porte (voir `seuils`).
+   */
+  autour?: { walls: WallSeg[]; rooms: SceneOptions['rooms'] };
   /**
    * LES PLAFONDS DES PIÈCES — pour l'exploration à la première personne.
    *
@@ -1648,15 +1668,21 @@ export function assignOpenings(
       deux murs posés l'un sur l'autre (deux pièces glissées l'une contre
       l'autre, un plan d'avant la soudure) ; un seul se perçait, et la porte
       restait murée en 3D pendant que la visite la traversait.
+
+      « CONFONDUS » : LEURS ÉPAISSEURS SE MORDENT — un balcon tracé contre la
+      façade a son propre mur, à sept centimètres de l'autre ; vue du séjour,
+      la porte-fenêtre était murée. Deux murs qui se touchent seulement (un
+      doublage, le fond d'un placard) restent deux murs.
     */
     const b0 = best.wall;
     const lb = Math.hypot(b0.b.x - b0.a.x, b0.b.z - b0.a.z) || 1;
     const ub = { x: (b0.b.x - b0.a.x) / lb, z: (b0.b.z - b0.a.z) / lb };
-    const surSaLigne = (q: Pt) => Math.abs((q.x - b0.a.x) * ub.z - (q.z - b0.a.z) * ub.x) < 0.03;
+    const surSaLigne = (x: WallSeg, q: Pt) =>
+      Math.abs((q.x - b0.a.x) * ub.z - (q.z - b0.a.z) * ub.x) < Math.max(0.03, (epaisseurDe(b0) + epaisseurDe(x)) / 2 - 0.03);
     const cibles = walls.filter(
       (x) =>
         x === b0 ||
-        (x.type === 'wall' && surSaLigne(x.a) && surSaLigne(x.b) && pointOnSeg(mid, x.a, x.b).dist < 0.6),
+        (x.type === 'wall' && surSaLigne(x, x.a) && surSaLigne(x, x.b) && pointOnSeg(mid, x.a, x.b).dist < 0.6),
     );
     let pose = false;
     for (const w of cibles) {
@@ -1853,6 +1879,8 @@ export interface Scene {
    * meubles (voir `appareils3d`).
    */
   appareils?: PoseDAppareil[];
+  /** Les garde-corps et les volets, fabriqués et posés, prêts pour la carte graphique. */
+  ouvrages?: GroupeLocal[];
 }
 
 /**
@@ -2084,11 +2112,20 @@ export function buildScene(
   const parts = roomParts(walls, opts.rooms);
   // Les nœuds de `wallQuads` sont déjà cloisonnés par pièce : un seul appel
   // suffit, deux pièces mitoyennes n'y forment pas d'onglet commun.
-  const quads = facadesEpaisses(
+  const {
+    murs: pleins,
+    quads,
+    jonctions,
+  } = maconnerieSeule(
     walls,
-    wallQuads(walls),
-    parts.map((p) => p.surface?.pts ?? []),
+    facadesEpaisses(
+      walls,
+      wallQuads(walls),
+      parts.map((p) => p.surface?.pts ?? []),
+    ),
   );
+  /** Un balcon n'a pas de plafond ; une loggia garde le sien. */
+  const sansPlafond = new Set(balconsOuverts(walls, opts.rooms).filter((b) => !b.couvert).map((b) => b.id));
   const interiorOf = new Map(parts.map((p) => [p.roomId, p.labelAt]));
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
@@ -2099,8 +2136,12 @@ export function buildScene(
   // --------------------------------------------------------------- sols
   // Un sol par pièce : sa couleur moyenne, puis le détail des cases
   // entièrement contenues dans SON contour.
-  const rooms: SceneRoom[] = parts.map((part) => {
-    const floor = opts.floors?.[part.roomId] ?? null;
+  /** Les pièces carrelées : leur plinthe est du même carrelage. */
+  const carreles = new Set<string>();
+  /** Ce que chaque sol prolonge sous une porte (voir `seuils`). */
+  const solsDesPieces: SolDePiece[] = [];
+  const solDe = (roomId: string) => {
+    const floor = opts.floors?.[roomId] ?? null;
     /*
       LE SOL GARDE UNE COULEUR, LA MAJORITAIRE — relevé du patron : « enlève
       la récupération exacte des couleurs et des décors, c'est jamais
@@ -2113,11 +2154,11 @@ export function buildScene(
       réflexion « grand public ». Comme la peinture : le relevé dit ce qui
       EST, le choix dit ce qu'on PROJETTE, et c'est lui qu'on veut voir.
     */
-    const choisi = opts.sols?.[part.roomId];
+    const choisi = opts.sols?.[roomId];
     // Un motif absent (une teinte libre sur un sol « selon la pièce ») garde
     // la matière devinée ; un motif `null` (béton, moquette) n'en a pas.
     const matiere: 'parquet' | 'carrelage' | undefined =
-      choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : opts.matieres?.[part.roomId];
+      choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : opts.matieres?.[roomId];
     const fondMatiere =
       matiere === 'parquet'
         ? mixHex(pal.floor, '#C89A66', 0.55)
@@ -2131,8 +2172,27 @@ export function buildScene(
           : undefined) ??
         fondMatiere ??
         pal.floor;
+    return { floor, matiere, floorFill };
+  };
+  const retenirLeSol = (part: (typeof parts)[number], absente = false) => {
+    const contour = part.surface?.pts;
+    if (!contour || contour.length < 3) return;
+    const { matiere, floorFill: teinte } = solDe(part.roomId);
+    const etendue = (k: 'x' | 'z') => Math.max(...contour.map((p) => p[k])) - Math.min(...contour.map((p) => p[k]));
+    solsDesPieces.push({ roomId: part.roomId, contour, teinte, matiere, sens: etendue('x') >= etendue('z') ? 'x' : 'z', absente });
+  };
+  if (opts.plinthes) {
+    for (const part of parts) retenirLeSol(part);
+    if (opts.autour) {
+      const ici = new Set(parts.map((p) => p.roomId));
+      for (const part of roomParts(opts.autour.walls, opts.autour.rooms)) if (!ici.has(part.roomId)) retenirLeSol(part, true);
+    }
+  }
+  const rooms: SceneRoom[] = parts.map((part) => {
+    const { matiere, floorFill } = solDe(part.roomId);
+    if (matiere === 'carrelage') carreles.add(part.roomId);
     const surface = part.surface;
-    if (surface && opts.plafonds) {
+    if (surface && opts.plafonds && !sansPlafond.has(part.roomId)) {
       /*
         Le plafond suit le contour de la pièce, à SA hauteur — une
         mezzanine et un séjour n'ont pas la même. On inverse l'ordre des
@@ -2735,7 +2795,64 @@ export function buildScene(
     return (opts.fixtures ?? []).some((f) => f.wallId === w.id);
   };
 
+  /*
+    LES GARDE-CORPS : leur nez de dalle, à la place du pied de mur, et leurs
+    barreaux. La carte graphique a les siens en volume (`ouvrages`) ; ces
+    faces-ci servent au canevas, au PDF et aux fichiers 3D.
+  */
   for (const w of walls) {
+    const q = w.type === 'wall' && w.nature === 'gardecorps' ? quads.get(w.id) : null;
+    if (!q) continue;
+    const dalle = mixHex(pal.floor, '#8C8F92', 0.35);
+    const tour = [q.a1, q.b1, q.b2, q.a2];
+    faces.push({ pts: tour.map((p) => ({ x: p.x, y: NEZ_DE_DALLE, z: p.z })), fill: dalle, stroke: null, normal: { x: 0, y: 1, z: 0 }, wallId: w.id });
+    const c = { x: (q.a1.x + q.b2.x) / 2, z: (q.a1.z + q.b2.z) / 2 };
+    tour.forEach((p, i) => {
+      const r = tour[(i + 1) % 4];
+      const L = Math.hypot(r.x - p.x, r.z - p.z);
+      if (L < 1e-6) return;
+      const n = { x: (r.z - p.z) / L, y: 0, z: -(r.x - p.x) / L };
+      const s = (p.x - c.x) * n.x + (p.z - c.z) * n.z >= 0 ? 1 : -1;
+      const bout = [
+        { x: p.x, y: 0, z: p.z },
+        { x: r.x, y: 0, z: r.z },
+        { x: r.x, y: NEZ_DE_DALLE, z: r.z },
+        { x: p.x, y: NEZ_DE_DALLE, z: p.z },
+      ];
+      faces.push({ pts: bout, fill: mixHex(dalle, '#000000', 0.12), stroke: null, normal: { x: n.x * s, y: 0, z: n.z * s }, wallId: w.id });
+    });
+    const { a: de, b: vers } = boutsDuGardeCorps(w, walls);
+    const L = Math.hypot(vers.x - de.x, vers.z - de.z) || 1;
+    const u = { x: (vers.x - de.x) / L, z: (vers.z - de.z) / L };
+    for (const [x0, x1, y0, y1] of piecesDuGardeCorps(L, hauteurDuGardeCorps(w))) {
+      const coin = (x: number, y: number) => ({ x: de.x + u.x * x, y, z: de.z + u.z * x });
+      faces.push({
+        pts: [coin(x0, y0), coin(x1, y0), coin(x1, y1), coin(x0, y1)],
+        fill: TEINTE_GARDE_CORPS,
+        stroke: null,
+        wallId: w.id,
+        enVolume: true,
+      });
+    }
+  }
+
+  // LES VOLETS, de même : leur face pour le canevas, leur volume pour la carte graphique.
+  const volets = posesDesVolets(walls, openings, opts.rooms, quads);
+  for (const p of volets) {
+    for (const { origine: o, u, n, boite: [x0, x1, y0, y1, , z1] } of piecesDuVolet(p)) {
+      const coin = (x: number, y: number) => ({ x: o.x + u.x * x + n.x * z1, y, z: o.z + u.z * x + n.z * z1 });
+      faces.push({
+        pts: [coin(x0, y0), coin(x1, y0), coin(x1, y1), coin(x0, y1)],
+        fill: TEINTE_DU_VOLET,
+        stroke: null,
+        wallId: p.murId,
+        menuiserie: true,
+        enVolume: true,
+      });
+    }
+  }
+
+  for (const w of pleins) {
     const q = quads.get(w.id);
     if (!q) continue;
     // Seule la face tournée vers la pièce a été vue par la caméra — et c'est
@@ -2819,7 +2936,7 @@ export function buildScene(
     const teinteMur = peintPlus ?? peintMoins ?? avg;
     /** Une extrémité est jointe si un autre mur y aboutit, ou la porte. */
     const jointe = (p: Pt) =>
-      walls.some(
+      pleins.some(
         (v) =>
           v.id !== w.id &&
           ([v.a, v.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1e-3) ||
@@ -2867,7 +2984,7 @@ export function buildScene(
       dans la maçonnerie d'un autre mur ne se dessine plus.
     */
     const bas = w.yCenter - w.height / 2;
-    const voisins = walls.filter((v) => {
+    const voisins = pleins.filter((v) => {
       if (v.id === w.id || v.type !== 'wall') return false;
       const vb = v.yCenter - v.height / 2;
       return vb < bas + w.height - 0.05 && vb + v.height > bas + 0.05;
@@ -3026,6 +3143,22 @@ export function buildScene(
         distingue d'une baie : son SEUIL.
       */
       if (porte || estTraversante(hole.seg)) {
+        // Entre deux pièces, la carte graphique prolonge leurs sols jusqu'à la barre (voir `seuils`).
+        const bornes = perce.get(hole) ?? hole;
+        const pas =
+          opts.plinthes && (opts.showSol ?? opts.showSurfaces) && hole.y0 < 0.02 && bornes.t1 - bornes.t0 > 1e-3
+            ? pasDePorte(
+                {
+                  a1: auNu(w, q.a1, q.b1, bornes.t0),
+                  b1: auNu(w, q.a1, q.b1, bornes.t1),
+                  b2: auNu(w, q.a2, q.b2, bornes.t1),
+                  a2: auNu(w, q.a2, q.b2, bornes.t0),
+                },
+                solsDesPieces,
+                mixHex(pal.plinthe ?? pal.wall, '#8F9396', 0.55),
+              )
+            : null;
+        if (pas) faces.push(...pas);
         /*
           LE SEUIL — ce qui distingue une porte d'un trou dans un mur.
 
@@ -3050,7 +3183,7 @@ export function buildScene(
           // Le vantail en volume se pose après les meubles : voir `portesAPoser`.
           portesAPoser.push({ seg: hole.seg, w, ...(perce.get(hole) ?? hole), y0: hole.y0, y1: hole.y1 });
           const teinte = opts.colorOpenings ? pal.door : pal.opening;
-          pushWallBlock(q, hole.t0, hole.t1, hole.y0, hole.y0 + 0.02, {
+          if (!pas) pushWallBlock(q, hole.t0, hole.t1, hole.y0, hole.y0 + 0.02, {
             axe: w,
             fill: teinte,
             top: mixHex(teinte, '#FFFFFF', 0.25),
@@ -3857,10 +3990,10 @@ export function buildScene(
     haut, un puits dans l'arase. On lui pose son dessus, à la hauteur des
     murs qui s'y rejoignent et de la couleur de leur arase.
   */
-  for (const j of jonctionsDeMurs(walls, undefined, quads)) {
+  for (const j of jonctions) {
     const cx = j.reduce((a, p) => a + p.x, 0) / j.length;
     const cz = j.reduce((a, p) => a + p.z, 0) / j.length;
-    const autour = walls.filter((w) =>
+    const autour = pleins.filter((w) =>
       [w.a, w.b].some((p) => Math.hypot(p.x - cx, p.z - cz) < 0.3),
     );
     if (autour.length === 0) continue;
@@ -4332,7 +4465,7 @@ export function buildScene(
       seul vantail et butait dans un canapé que le plan disait hors de portée.
       Chacun part de son tableau, sur un demi-passage, avec son propre angle.
     */
-    const deuxVantaux = p.seg.vantaux === 2;
+    const deuxVantaux = aDeuxVantaux(p.seg);
     const portee = deuxVantaux ? largeur / 2 : largeur;
     /** Le plus grand angle où le vantail de ce gond ne heurte rien ; 0, fermé. */
     const angleLibre = (gond: 1 | -1): number => {
@@ -4391,7 +4524,8 @@ export function buildScene(
     const rangeVersB = p.seg.pivot === 'b';
     const boutRange = rangeVersB ? p.seg.b : p.seg.a;
     const versT = (boutRange.x - centre.x) * u.x + (boutRange.z - centre.z) * u.z > 0 ? 1 : -1;
-    const ouvertureGlissee = (): number => {
+    /** `versT` : le bord vers lequel ce panneau se range. À deux, chacun a la moitié de la baie. */
+    const ouvertureGlissee = (versT: 1 | -1): number => {
       if (!deuxPieces) return 0;
       const [t0, t1] = [p.t0 * L, p.t1 * L];
       const voisines = (holes.get(p.w.id) ?? []).filter((h) => h.seg.id !== p.seg.id);
@@ -4399,10 +4533,10 @@ export function buildScene(
         versT > 0
           ? Math.min(L, ...voisines.map((h) => h.t0 * L).filter((t) => t >= t1 - 1e-3)) - t1
           : t0 - Math.max(0, ...voisines.map((h) => h.t1 * L).filter((t) => t <= t0 + 1e-3));
-      let part = Math.min(0.92, Math.max(0, libre) / largeur);
+      let part = Math.min(0.92, Math.max(0, libre) / portee);
       if (cle === 'coulissante') {
         for (let k = 1; k <= 8; k++) {
-          const d = largeur / 2 + (part * largeur * k) / 8;
+          const d = largeur / 2 + (part * portee * k) / 8;
           const e = sens * (ep / 2 + 0.05);
           if (heurte({ x: centre.x + u.x * versT * d + n.x * e, z: centre.z + u.z * versT * d + n.z * e })) {
             part = (part * (k - 1)) / 8;
@@ -4427,8 +4561,9 @@ export function buildScene(
         `PorteGond:${(glisse(p.seg) ? versT : gond) === 1 ? 'droite' : 'gauche'}`,
         `PorteSens:${sens}`,
         ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
-        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee()}`] : []),
-        ...(deuxVantaux ? ['PorteVantaux:2', `PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : []),
+        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee(versT)}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee(versT === 1 ? -1 : 1)}`] : [])] : []),
+        ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : []), ...(p.seg.battant ? ['PorteBattant:1'] : [])] : []),
+        ...(deuxVantaux ? ['PorteVantaux:2', ...(bat(p.seg) ? [`PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : [])] : []),
       ],
       // La teinte choisie pour cette porte (voir `teintesPortes`).
       ...(p.seg.teintePorte ? { color: p.seg.teintePorte } : {}),
@@ -4492,8 +4627,71 @@ export function buildScene(
     });
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils };
+  /*
+    LES PLINTHES, en dernier : elles s'arrêtent contre les menuiseries et les
+    meubles tels qu'ils viennent d'être posés (voir `plinthes`).
+  */
+  if (opts.plinthes) {
+    const bati = { walls: pleins, quads, holes, jonctions, auNu };
+    // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
+    const revetus = poses.flatMap((m) => {
+      const genre = estEncastre(m) ? genreRevetu(m) : null;
+      if (!genre) return [];
+      // Assortie au sol quand il est carrelé, celui qu'on choisit dans « Décorer » compris, en plus clair.
+      const emprise = empriseAuSol(m);
+      const centre = { x: (emprise[0].x + emprise[2].x) / 2, z: (emprise[0].z + emprise[2].z) / 2 };
+      const sol = solsDesPieces.find((s) => s.matiere === 'carrelage' && pointInPolygon(centre, s.contour));
+      const teinte = mixHex(sol?.teinte ?? mixHex(pal.floor, '#E3E6E4', 0.6), '#E3E6E4', 0.5);
+      return [{ emprise, genre, haut: m.yb + m.height, teinte }];
+    });
+    const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
+    if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
+    faces.push(
+      ...panneaux,
+      ...facesDesPlinthes({
+        ...bati,
+        pieces: rooms.flatMap(({ roomId, surface, floorFill }) =>
+          opts.plinthes?.[roomId] && surface && surface.pts.length >= 3
+            ? [{ roomId, contour: surface.pts, teinte: carreles.has(roomId) ? floorFill : pal.plinthe ?? pal.wallInside ?? pal.wall }]
+            : [],
+        ),
+        encastres: poses.filter(estEncastre).map(empriseAuSol),
+        traversante: (s) => s.type !== 'door' && estTraversante(s),
+        chambranle: (s) => s.type === 'door' && !s.garage && !s.placard,
+      }),
+    );
+  }
+
+  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
 }
+
+/**
+ * CE QUI PREND LA PLACE DE LA PLINTHE : la baignoire, la douche, les éléments
+ * de cuisine, un escalier. Derrière un lit, un buffet, un réfrigérateur, elle
+ * continue, comme chez soi.
+ */
+const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i;
+const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|meubleangle|ilot|evier|colonne(four|cuisine))/i;
+const estEncastre = (m: PoseDeMeuble): boolean =>
+  m.yb < 0.05 && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+
+/** Ce qu'un élément appelle sur son mur : de la faïence, ou une crédence (voir `revetements`). */
+const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
+  const modele = m.modele ?? '';
+  if (/bathtub|shower/i.test(m.category)) return 'eau';
+  if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
+  if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
+  return /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+};
+
+/** Les quatre coins d'un meuble posé, vus de dessus. */
+const empriseAuSol = (m: PoseDeMeuble): Pt[] => {
+  const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => {
+    const [x, z] = [(i * m.width) / 2, (k * m.depth) / 2];
+    return { x: m.cx + x * c - z * s, z: m.cz + x * s + z * c };
+  });
+};
 
 /**
  * UNE FACE D'AIRE NULLE N'EST PAS INVISIBLE : ELLE DESSINE UN TRAIT.

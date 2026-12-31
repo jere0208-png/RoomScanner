@@ -44,7 +44,13 @@ const LIBELLES: Record<string, string> = {
   recalerNiveau: 'calage du niveau',
   retirerNiveau: 'suppression du niveau',
   ajouterEtage: 'ajout de l’étage',
-  completerReleve: 'relevé complété',
+  ajouterSousSol: 'ajout du sous-sol',
+  completerReleve: 'ajout de la pièce',
+  // Les mots de la pastille du scan (voir `ui/refaire`).
+  etageRefait: 'étage refait',
+  sousSolRefait: 'sous-sol refait',
+  niveauRefait: 'niveau refait',
+  pieceRefaite: 'pièce refaite',
   comblerTrou: 'trou comblé',
   declarerRecoin: 'recoin déclaré',
   north: 'orientation du nord',
@@ -58,6 +64,7 @@ const LIBELLES: Record<string, string> = {
   battant: 'sens d’ouverture',
   allege: 'hauteur d’allège',
   coffre: 'coffre du volet',
+  volet: 'volets',
   teintePorte: 'teinte des portes',
   // Meubles.
   addObject: 'ajout du meuble',
