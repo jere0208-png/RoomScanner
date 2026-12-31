@@ -4,7 +4,8 @@
  * Il fallait d'abord appuyer sur « Édition ». L'appui y entre désormais avec
  * l'élément choisi, et sa fiche fermée rend la vue d'avant. Un plan qu'on lit
  * ne doit pas changer pour autant : un glissé, un pincement, un mur, un sol et
- * les autres outils gardent l'effet qu'ils avaient.
+ * les autres outils gardent l'effet qu'ils avaient. Les deux usages l'ont : le
+ * patron est électricien, son plan s'ouvre en mode Électricité.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -16,13 +17,16 @@ import React from 'react';
 import { View } from 'react-native';
 import { G, Rect } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
+import { FixtureLayer } from '../src/components/FixtureLayer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ActionSheet } from '../src/components/Sheet';
 import { ResultScreen } from '../src/screens/ResultScreen';
+import { ElecSheet } from '../src/screens/result/ElecSheet';
 import { Toolbar2D } from '../src/screens/result/ResultToolbar';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
+import { rangerSansMot } from '../src/ui/miseDeCote';
 import { aLEcran } from '../tools/epreuves/feuille';
 
 type Px = { x: number; y: number };
@@ -133,7 +137,12 @@ const milieuDuLit = (): Px => {
   return aLEcran(n, { x, y });
 };
 
-describe('hors édition, un appui ouvre', () => {
+describe.each([
+  ['au grand public', false],
+  ['en mode Électricité', true],
+])('hors édition, un appui ouvre, %s', (_mode, modeElec) => {
+  beforeEach(() => act(() => useUsage.setState({ modeElec })));
+
   it.each([
     ['une porte', () => baie(PORTE), { edition: true, baie: PORTE, meuble: null }],
     ['une fenêtre', () => baie(FENETRE), { edition: true, baie: FENETRE, meuble: null }],
@@ -164,7 +173,12 @@ describe('hors édition, un appui ouvre', () => {
   });
 });
 
-describe('la fiche fermée rend la vue d’avant', () => {
+describe.each([
+  ['au grand public', false],
+  ['en mode Électricité', true],
+])('la fiche fermée rend la vue d’avant, %s', (_mode, modeElec) => {
+  beforeEach(() => act(() => useUsage.setState({ modeElec })));
+
   const FERMER: [string, () => void][] = [
     ['la croix', () => appuyer('Fermer la sélection')],
     ['un appui dans le vide', () => toucher(vide())],
@@ -299,12 +313,6 @@ describe('le reste garde ses gestes', () => {
     expect(t().findAllByType(ActionSheet).some((n) => !!n.props.data)).toBe(true);
   });
 
-  it('en mode Électricité, rien de neuf ne répond', () => {
-    act(() => useUsage.setState({ modeElec: true }));
-    monter();
-    rienNOuvre();
-  });
-
   it('la règle sortie garde tous les appuis', () => {
     monter();
     act(() => barre().props.onMesurer());
@@ -324,5 +332,64 @@ describe('le reste garde ses gestes', () => {
     monter();
     rienNOuvre();
     expect(plan().onSelectOpening).toBeUndefined();
+  });
+});
+
+describe('en mode Électricité', () => {
+  beforeEach(() => act(() => useUsage.setState({ modeElec: true })));
+  const st = () => useScanStore.getState();
+
+  it('un appareil sous le doigt passe avant la porte et le meuble : sa fiche, sans quitter la lecture', () => {
+    monter();
+    const places = t()
+      .findByType(FixtureLayer)
+      .findAll((n) => n.props.mini === 18 && typeof n.props.corps === 'number')
+      .map((n) => aLEcran(n, { x: n.props.cx, y: n.props.cy }));
+    // Un appareil loin des autres : deux voisins feraient demander lequel.
+    const seul = places.find((p) => places.every((q) => q === p || Math.hypot(p.x - q.x, p.y - q.y) > 45));
+    expect(seul).toBeDefined();
+    poser(seul!);
+    for (const dessous of [baie(PORTE), meuble()]) {
+      toucher(dessous);
+      expect(ouverts()).toEqual(LECTURE);
+      expect(t().findAllByType(ActionSheet).some((n) => !!n.props.data)).toBe(true);
+    }
+  });
+
+  it('un lien en cours garde tous les appuis', () => {
+    monter();
+    act(() => t().findByType(ElecSheet).props.onLinkRequest(st().fixtures[0].id));
+    expect([plan().toucherOuvre, baie(PORTE), meuble()]).toEqual([false, undefined, undefined]);
+  });
+
+  it('la retouche d’un plan enregistré ne se perd pas : elle attend la décision, le bouton est là', () => {
+    act(() => {
+      useScanStore.setState({ saves: [], scanName: 'Chantier' });
+      st().commitCurrent();
+    });
+    const id = st().currentSaveId!;
+    const enregistree = () => st().saves.find((x) => x.id === id)!.openings.find((o) => o.id === PORTE)!.teintePorte;
+    monter();
+    // Ouvrir et refermer n'est pas une retouche.
+    toucher(baie(PORTE));
+    appuyer('Fermer la sélection');
+    expect(st().dirty).toBe(false);
+    toucher(baie(PORTE));
+    act(() => st().setTeintePorte(PORTE, '#71503A'));
+    appuyer('Fermer la sélection');
+    expect(plan().editable).toBe(false);
+    expect(st().dirty).toBe(true);
+    expect(enregistree()).toBeUndefined();
+    appuyer('Enregistrer');
+    expect([st().dirty, enregistree()]).toEqual([false, '#71503A']);
+    // Quittée sans enregistrer, elle est mise de côté, entière.
+    toucher(baie(PORTE));
+    act(() => st().setTeintePorte(PORTE, '#111111'));
+    appuyer('Fermer la sélection');
+    act(() => {
+      expect(rangerSansMot()).toBe('retouche');
+      st().enregistrerRetouche(id);
+    });
+    expect(enregistree()).toBe('#111111');
   });
 });

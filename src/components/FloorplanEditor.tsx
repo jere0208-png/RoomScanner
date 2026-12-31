@@ -4241,7 +4241,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const toucher = (defaut: CibleDuPlan, agir: () => void) => {
     if (pincementRate()) return;
     const p = dernierToucher.current;
-    const ici = p ? ciblesAuPoint(p) : [];
+    let ici = p ? ciblesAuPoint(p) : [];
+    /*
+      EN LECTURE, L'APPAREIL PASSE AVANT LA PORTE ET LE MEUBLE : sa fiche
+      s'ouvre d'un appui, et l'interrupteur touche presque toujours une porte.
+      La carte « lequel ? » se serait mise en travers à chaque fois.
+    */
+    const estAppareil = (x: CibleDuPlan) => x.cle.startsWith('appareil:');
+    if (toucherOuvre && ici.some(estAppareil)) ici = ici.filter(estAppareil);
     /*
       LE DESSIN NE DÉCIDE PAS SEUL DE CE QU'ON A TOUCHÉ — relevé du patron :
       « la LED est sélectionnée en cliquant au milieu ». Le moteur du dessin

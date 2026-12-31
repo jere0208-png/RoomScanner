@@ -571,11 +571,12 @@ describe('l’écran des résultats', () => {
     const tree = monter();
     /**
      * Le corps d'un mur : il porte une zone de toucher élargie — un trait
-     * transparent de trente points — que rien d'autre ne dessine.
+     * transparent de trente points — que seules les menuiseries dessinent
+     * aussi, et elles s'ouvrent dès la lecture (voir `toucherouvre.test.tsx`).
      */
     const murTouchable = () =>
       tree.root
-        .findAll((n) => typeof n.props?.onPress === 'function')
+        .findAll((n) => typeof n.props?.onPress === 'function' && !/^baie-/.test(String(n.props.testID ?? '')))
         .find(
           (n) => n.findAll((x) => estCibleDeMur(x)).length > 0,
         );
@@ -928,8 +929,8 @@ describe('l’écran des résultats', () => {
   /*
     UN MEUBLE NE SE PREND QU'EN ÉDITION — relevé du patron : « le clic sur
     les meubles ne doit pas être possible sans mode édition ». Il a depuis
-    accepté qu'un appui franc ouvre le meuble (voir `toucherouvre.test.tsx`) ;
-    en mode Électricité, celui de ces épreuves, la première règle tient.
+    accepté qu'un appui franc l'ouvre, en passant en Édition : voir
+    `toucherouvre.test.tsx`.
   */
   const enEdition = (tree: TestRenderer.ReactTestRenderer) => {
     act(() => bouton(tree, 'Édition')!.props.onPress());
@@ -943,13 +944,14 @@ describe('l’écran des résultats', () => {
       (n) => /^Meuble /.test(String(n.props?.accessibilityLabel ?? '')) && typeof n.props?.onPress === 'function',
     );
 
-  it('mode Électricité : hors édition, aucun meuble ne se prend ; en édition, si', () => {
+  it('un meuble se prend dès la lecture, en passant en Édition ; « Terminer » le lâche', () => {
     const tree = monter();
-    expect(ciblesDeMeuble(tree)).toHaveLength(0);
-    enEdition(tree);
-    expect(ciblesDeMeuble(tree).length).toBeGreaterThan(0);
-    // Et en sortant de l'édition, le meuble tenu est lâché.
+    expect(bouton(tree, 'Terminer')).toBeUndefined();
     act(() => ciblesDeMeuble(tree)[0].props.onPress());
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    // Et en sortant de l'édition, le meuble tenu est lâché.
     expect(bouton(tree, 'Cotes du meuble')).toBeDefined();
     act(() => bouton(tree, 'Terminer')!.props.onPress());
     act(() => {

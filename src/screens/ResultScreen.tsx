@@ -3867,7 +3867,7 @@ export function ResultScreen() {
       noteADeplacer
     );
   /** Un appui sur le plan ouvre ce qu'il touche — sauf quand le plan attend autre chose du doigt. */
-  const toucherOuvre = !editMode && !modeElec && !capturing && !mesurant && !recalage && !poseArmee;
+  const toucherOuvre = !editMode && !capturing && !mesurant && !recalage && !poseArmee;
   /** Hors édition, l'appui sur `id` y entre. Dans le même rendu que le choix : la fiche paraît d'un coup. */
   const ouvrirAuToucher = (id: string) => {
     if (!toucherOuvre) return;
