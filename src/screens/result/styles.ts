@@ -213,9 +213,10 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
   },
   canvas: { flex: 1 },
-  /** Le plan posé sur la maquette, toujours : l'un des deux seul se voit. */
+  /** Le plan posé sur la maquette, le temps du passage de l'un à l'autre. */
   planPose: { ...StyleSheet.absoluteFill, zIndex: 1 },
-  maquetteDessous: { ...StyleSheet.absoluteFill, zIndex: 0 },
+  /** La maquette prête d'avance, sous le plan : là, mais ni vue ni touchée. */
+  maquetteEndormie: { ...StyleSheet.absoluteFill, zIndex: -1 },
   /** L'avertissement des gaines : en haut du plan, lisible sur tout fond. */
   avisGaines: {
     position: 'absolute',

@@ -108,8 +108,8 @@ import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geomet
 import { PastilleNature } from '../components/PastilleNature';
 import {
   DEFAULT_VIEW3D,
+  DUREE_DU_PASSAGE,
   Iso3DView,
-  type CommandesDeLaMaquette,
   type PassageDeLaMaquette,
   type View3DParams,
 } from '../components/Iso3DView';
@@ -122,7 +122,6 @@ import {
   type CadrageDuPlan,
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
-import { PASSAGE } from '../ui/passageMaquette';
 import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -1010,17 +1009,7 @@ export function ResultScreen() {
   const [passage, setPassage] = useState<PassageDeLaMaquette | 'retour' | null>(null);
   const passageRef = useRef(passage);
   passageRef.current = passage;
-  /** Tenue ici aussi : deux appuis d'affilée n'attendent pas un rendu entre les deux. */
-  const passerA = (p: typeof passage) => {
-    passageRef.current = p;
-    setPassage(p);
-  };
   const voilePlan = useRef(new Animated.Value(1)).current;
-  /** Les cotes et les noms posés sur la maquette. */
-  const voileNoms = useRef(new Animated.Value(0)).current;
-  const maitre = useRef<CommandesDeLaMaquette | null>(null);
-  /** Le rang du passage en cours : la fin d'un passage repris ne compte plus. */
-  const rangDuPassage = useRef(0);
   const cadragePlan = useRef<CadrageDuPlan | null>(null);
   const cadre3d = useRef<CadreDeLaMaquette | null>(null);
   /*
@@ -1045,12 +1034,7 @@ export function ResultScreen() {
   const doigtSurLePlan = useRef({ pose: false, vers: 0 });
   /** Le dernier dessin de la maquette endormie : rien ne la redessine sous le plan. */
   const endormie = useRef<React.ReactElement | null>(null);
-  /**
-   * LE PLAN RESTE MONTÉ SOUS LA 3D, invisible et immobile — demande du patron
-   * (31/12/2026) : le défaire et le refaire à chaque passage prenait le temps du
-   * mouvement. Le retour le trouve prêt, comme l'aller trouve la maquette.
-   */
-  const [planGarde, setPlanGarde] = useState(false);
+  const [voyage, setVoyage] = useState<{ vers: View3DParams; duree: number; fini: () => void } | null>(null);
   const minuteurs = useRef<ReturnType<typeof setTimeout>[]>([]);
   const plusTard = (f: () => void, ms: number) => {
     minuteurs.current.push(setTimeout(f, ms));
@@ -1180,87 +1164,40 @@ export function ResultScreen() {
     if (releve.current) clearInterval(releve.current);
     releve.current = null;
     attendReleve.current = false;
-    rangDuPassage.current++;
-    passerA(null);
+    setVoyage(null);
+    setPassage(null);
     poserSurLePlan();
   };
   /*
     SUR LE PLAN, LE PLAN SE VOIT — superviseur fonctionnalité, 30/12/2026 : la
     montée en 3D l'efface, et seul le retour par la pastille le rallumait. « 3D »,
-    « Meubler », un meuble choisi : page blanche. Une règle, à un seul endroit ;
-    et son pendant : en 3D, le plan gardé dessous ne se voit pas.
+    « Meubler », un meuble choisi : page blanche. Une règle, à un seul endroit.
   */
   useLayoutEffect(() => {
-    if (passage !== null) return;
-    voilePlan.setValue(vue === '2d' ? 1 : 0);
-    voileNoms.setValue(vue === '2d' ? 0 : 1);
-  }, [vue, passage, voilePlan, voileNoms]);
-  /*
-    LE PASSAGE, DANS LES DEUX SENS — demande du patron (31/12/2026) : « à la fin
-    d'une transition 2D vers 3D, on voit une coupure rapide […] l'utilisateur doit
-    voir tout de manière fluide ».
-
-    Tout part à l'appui, avant que l'écran ne se redessine : la maquette (la carte
-    graphique la mène), le plan qui s'efface ou reparaît, les cotes et les noms.
-    La fin vient quand les deux ont fini, dite par eux et non par une horloge.
-    Alors seulement l'état change, et il ne change rien à l'image : ce qui s'en va
-    est déjà invisible, ce qui reste est déjà en place.
-
-    `repart` : on part de ce qui est à l'écran (la 3D, ou un passage en cours).
-  */
-  const lancerLePassage = (sens: 'monte' | 'descend', vers: View3DParams, repart: boolean) => {
-    const rang = ++rangDuPassage.current;
-    const enCours = () => rangDuPassage.current === rang;
-    const calme = reduireLesAnimations();
-    passerA(sens);
-    // Dès le départ à l'aller : un doigt peut la tourner en route, l'arrivée n'y revient pas.
-    if (sens === 'monte') setView3d(vers);
-    const arriver = () => {
-      if (!enCours()) return;
-      rangDuPassage.current++;
-      passerA(null);
-      if (sens === 'monte') {
+    if (vue === '2d' && passage === null) voilePlan.setValue(1);
+  }, [vue, passage, voilePlan]);
+  /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
+  const releverLePlan = () => {
+    imagePrete.current = true;
+    if (passageRef.current === 'attente') {
+      if (reduireLesAnimations()) {
+        setPassage(null);
         direCommentIncliner();
         return;
       }
-      setView3d(vers);
-      poserSurLePlan();
-    };
-    const fondre = (duree: number, attente: number, noms: number, fini: () => void) => {
-      const doux = { easing: Easing.inOut(Easing.quad), useNativeDriver: true } as const;
-      const versPlan = sens === 'descend' ? 1 : 0;
-      Animated.parallel([
-        Animated.timing(voilePlan, { ...doux, toValue: versPlan, duration: duree, delay: attente }),
-        // Au retour les noms partent d'abord : la maquette va bouger dessous. À l'aller, ils prennent la suite du plan.
-        Animated.timing(voileNoms, { ...doux, toValue: 1 - versPlan, duration: noms, delay: sens === 'monte' ? attente + duree / 2 : 0 }),
-      ]).start(({ finished }) => { if (finished) fini(); });
-    };
-    const partir = (duree: number | undefined, fini: () => void) =>
-      maitre.current!.partir({ sens, vers, repart, duree, fini: () => { if (enCours()) fini(); } });
-    /*
-      « RÉDUIRE LES ANIMATIONS » : rien ne se déplie ni ne tourne. La maquette se
-      met en place SOUS le plan, et l'un remplace l'autre en fondu.
-    */
-    if (calme) {
-      if (sens === 'monte') partir(0, () => fondre(PASSAGE.calme, 0, PASSAGE.calme, arriver));
-      else fondre(PASSAGE.calme, 0, PASSAGE.calme, arriver);
-      return;
-    }
-    let reste = 2;
-    const unDeFini = () => { if (--reste === 0) arriver(); };
-    const duree = partir(undefined, unDeFini);
-    if (sens === 'monte') fondre(Math.min(duree, PASSAGE.fonduDuPlan), 0, PASSAGE.noms, unDeFini);
-    else fondre(Math.min(duree, PASSAGE.retourDuPlan), Math.max(0, duree - PASSAGE.retourDuPlan), 90, unDeFini);
-  };
-  /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
-  const releverLePlan = (dessinee = true) => {
-    // Film du 31/12/2026 : le secours disait « prête », et le plan s'effaçait sur une page blanche. Il attend l'image.
-    if (!dessinee && (passageRef.current === 'attente' || !attendReleve.current)) return;
-    imagePrete.current = dessinee;
-    if (passageRef.current === 'attente') {
-      if (maitre.current && cadragePlan.current && cadre3d.current) {
-        lancerLePassage('monte', vueSurLePlan(cadragePlan.current, cadre3d.current), false);
-      } else passerA(null);
+      setPassage('monte');
+      Animated.timing(voilePlan, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+      plusTard(() => {
+        // Repartie sur le plan entre-temps : plus rien à incliner.
+        if (passageRef.current !== 'monte') return;
+        setPassage(null);
+        direCommentIncliner();
+      }, DUREE_DU_PASSAGE.monte + 80);
       return;
     }
     if (!attendReleve.current) return;
@@ -1395,50 +1332,57 @@ export function ResultScreen() {
     const plan = viseurPlan.current?.cadrage() ?? null;
     if (!RoomScanVisite || !plan) return false;
     cadragePlan.current = plan;
-    if (imagePrete.current && maitre.current && cadre3d.current) {
-      lancerLePassage('monte', vueSurLePlan(plan, cadre3d.current), false);
-    } else {
-      // Pas encore prête : le plan reste entier et net, elle partira d'elle-même (`onPrete`).
-      setView3d({ ...vueAPlat(), tilt: 0 });
-      passerA('attente');
-    }
-    setPlanGarde(true);
+    voilePlan.setValue(1);
+    setView3d(cadre3d.current && imagePrete.current ? vueSurLePlan(plan, cadre3d.current) : { ...vueAPlat(), tilt: 0 });
+    setPassage('attente');
     // Les deux d'un coup : ni fondu ni recul, le plan reste à l'écran.
     setTab('3d');
     setVue('3d');
     return true;
   };
-  /** Le retour : l'œil revient à plomb, la maquette se replie, et le plan reparaît. */
+  /** Le retour : à plomb au-dessus du plan, on replie, et le plan reparaît. */
   const replierLePlan = (): boolean => {
-    if (!RoomScanVisite || !cadre3d.current || !maitre.current) return false;
-    const partir = (plan: CadrageDuPlan) => {
-      cadragePlan.current = plan;
-      lancerLePassage('descend', vueSurLePlan(plan, cadre3d.current!), true);
-      // La barre et la pastille passent au plan tout de suite : l'appui se voit.
-      setPreparee(plan3dRef.current);
-      setTab('2d');
-      setVue('2d');
-    };
-    const plan = viseurPlan.current?.cadrage() ?? null;
-    if (plan) {
-      partir(plan);
-      return true;
-    }
-    // Arrivé droit en 3D : le plan se monte, invisible, et l'on part dès qu'il sait où il est.
+    if (!RoomScanVisite || !cadre3d.current || reduireLesAnimations()) return false;
     voilePlan.setValue(0);
-    passerA('retour');
-    const attendre = (essais: number) => {
-      if (passageRef.current !== 'retour') return;
-      const p = viseurPlan.current?.cadrage() ?? null;
-      if (p && maitre.current && cadre3d.current) partir(p);
-      else if (essais > 0) plusTard(() => attendre(essais - 1), 30);
-      else {
-        passerA(null);
+    // Le plan se monte tout de suite, invisible : son cadrage dit où se poser.
+    setPassage('retour');
+    const partir = (essais: number) => {
+      const plan = viseurPlan.current?.cadrage() ?? null;
+      if (!plan && essais > 0) {
+        plusTard(() => partir(essais - 1), 30);
+        return;
+      }
+      const finir = () => {
         poserSurLePlan();
         setVue('2d');
+        setPassage(null);
+        voilePlan.setValue(1);
+      };
+      if (!plan || !cadre3d.current) {
+        finir();
+        return;
       }
+      cadragePlan.current = plan;
+      const de = view3dRef.current;
+      const tour = Math.abs(((((plan.rot * 180) / Math.PI - de.theta + 180) % 360) + 360) % 360 - 180);
+      const duree = de.tilt < 1 && tour < 1 ? 160 : Math.min(420, 220 + de.tilt * 2 + tour);
+      setVoyage({
+        vers: vueSurLePlan(plan, cadre3d.current),
+        duree,
+        fini: () => {
+          setVoyage(null);
+          setPassage('descend');
+          Animated.timing(voilePlan, {
+            toValue: 1,
+            delay: DUREE_DU_PASSAGE.descend - 120,
+            duration: 160,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }).start(finir);
+        },
+      });
     };
-    plusTard(() => attendre(20), 0);
+    plusTard(() => partir(10), 0);
     return true;
   };
   /** `releve` : la maquette arrive de trois quarts (« Décorer », la réalité augmentée). */
@@ -1447,17 +1391,9 @@ export function ResultScreen() {
     if (passageRef.current) {
       // Changer d'avis pendant que la maquette se prépare : le plan est encore là.
       if (passageRef.current === 'attente') {
-        passerA(null);
+        setPassage(null);
         setTab('2d');
         setVue('2d');
-      } else if (passageRef.current === 'retour') passerA(null);
-      // En plein mouvement : on repart dans l'autre sens, de là où l'on est.
-      else if (passageRef.current === 'monte') replierLePlan();
-      else if (maitre.current) {
-        // Là d'où l'on revenait : l'écran l'a gardée jusqu'à l'arrivée.
-        lancerLePassage('monte', view3dRef.current, true);
-        setTab('3d');
-        setVue('3d');
       }
       return;
     }
@@ -1502,17 +1438,16 @@ export function ResultScreen() {
     }, 16);
   };
   /*
-    DÉJÀ PRÊTE, elle ne l'annoncera pas une seconde fois : la montée de trois
-    quarts (« Décorer », la réalité augmentée) part d'elle-même, deux images
-    plus tard. Du plan à la maquette, tout est parti à l'appui.
+    DÉJÀ PRÊTE, elle ne l'annoncera pas une seconde fois : on part de soi-même,
+    deux images plus tard — le temps que l'œil se pose au-dessus du plan.
   */
   const releverRef = useRef(releverLePlan);
   releverRef.current = releverLePlan;
   useEffect(() => {
     if (vue !== '3d' || !imagePrete.current) return;
-    if (!attendReleve.current) return;
+    if (passageRef.current !== 'attente' && !attendReleve.current) return;
     const h = setTimeout(() => {
-      if (attendReleve.current) releverRef.current();
+      if (passageRef.current === 'attente' || attendReleve.current) releverRef.current();
     }, 34);
     return () => clearTimeout(h);
   }, [vue]);
@@ -2559,7 +2494,7 @@ export function ResultScreen() {
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
   const nu = capturing || enFin;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
-  const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
+  const maquetteMontee = vue === '3d' || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
   const leveeDuMontage = useRef(false);
   const etaitMontee = useRef(false);
@@ -2589,29 +2524,6 @@ export function ResultScreen() {
     h = setTimeout(essayer, 700);
     return () => clearTimeout(h);
   }, [aPreparer, plan3d]);
-  /*
-    ET LE PLAN SOUS LA 3D, ouverte par un autre chemin (fin de scan, « Décorer ») :
-    il se monte au repos, comme la maquette. Pendant « Décorer » ou la visite il
-    n'y est pas : il se redessinerait, invisible, à chaque teinte essayée.
-  */
-  const planAuRepos = !!RoomScanVisite && vue === '3d' && passage === null;
-  const planMonte = vue === '2d' || passage !== null || (planGarde && !decorant && !explorant);
-  useEffect(() => {
-    if (!planAuRepos) return;
-    if (decorant || explorant) {
-      setPlanGarde(false);
-      return;
-    }
-    if (planGarde) return;
-    let h: ReturnType<typeof setTimeout>;
-    const essayer = () => {
-      const { pose, vers } = doigtSurLePlan.current;
-      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
-      else setPlanGarde(true);
-    };
-    h = setTimeout(essayer, 900);
-    return () => clearTimeout(h);
-  }, [planAuRepos, planGarde, decorant, explorant]);
   const exportOuvert = useAccountStore((st) => st.exportOuvert);
 
   /*
@@ -6110,10 +6022,13 @@ export function ResultScreen() {
           enFin && carteDeFin(teinte),
           {
             opacity: bascule,
-            // En largeur et en hauteur, jamais `scale` : deux `scale` au-dessus d'un mot le rendent flou (voir EtiquetteDuPlan).
             transform: [
-              { scaleX: bascule.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1] }) },
-              { scaleY: bascule.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1] }) },
+              {
+                scale: bascule.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.965, 1],
+                }),
+              },
             ],
           },
         ]}
@@ -6125,23 +6040,17 @@ export function ResultScreen() {
         <Animated.View
           onLayout={() => setAttendLeCadre(false)}
           style={[styles.canvas, enFin && dansLaCarteDeFin(teinte), { transform: [{ translateY: pousse }] }]}>
-        {/*
-          LA MAQUETTE DESSOUS, LE PLAN DESSUS, ET CELA NE CHANGE JAMAIS — ni ordre,
-          ni cadre, ni conteneur : seul leur voile varie. L'un des deux changeait
-          de style à chaque passage, et iOS le sortait de l'écran pour l'y remettre.
-        */}
-        <View style={styles.canvas} collapsable={false}>
-        {planMonte && (
+        {(vue === '2d' || passage !== null) && (
           <Animated.View
             key="plan"
-            pointerEvents={vue === '2d' && passage === null ? 'auto' : 'none'}
+            pointerEvents={vue === '2d' ? 'auto' : 'none'}
             onTouchStart={() => (doigtSurLePlan.current = { pose: true, vers: Date.now() })}
             onTouchEnd={() => (doigtSurLePlan.current = { pose: false, vers: Date.now() })}
             onTouchCancel={() => (doigtSurLePlan.current = { pose: false, vers: Date.now() })}
             accessibilityElementsHidden={vue !== '2d'}
             importantForAccessibility={vue === '2d' ? 'auto' : 'no-hide-descendants'}
-            style={[styles.planPose, { opacity: voilePlan }]}>
-          <PlanTenu tenu={attendLeCadre || vue === '3d'}>
+            style={[styles.canvas, passage !== null && styles.planPose, { opacity: voilePlan }]}>
+          <PlanTenu tenu={attendLeCadre}>
           <FloorplanEditor
             vueInitiale={vuePlanRef.current}
             marges={enFin ? (fin.incomplet ? MARGES_SEUL : MARGES_DE_FIN) : capturing ? undefined : margesDuPlan}
@@ -6768,14 +6677,10 @@ export function ResultScreen() {
         {maquetteMontee && (
           <View
             key="maquette"
-            collapsable={false}
-            onTouchStart={() => (doigtSurLePlan.current = { pose: true, vers: Date.now() })}
-            onTouchEnd={() => (doigtSurLePlan.current = { pose: false, vers: Date.now() })}
-            onTouchCancel={() => (doigtSurLePlan.current = { pose: false, vers: Date.now() })}
             pointerEvents={vue === '3d' ? 'auto' : 'none'}
             accessibilityElementsHidden={vue !== '3d'}
             importantForAccessibility={vue === '3d' ? 'auto' : 'no-hide-descendants'}
-            style={styles.maquetteDessous}>
+            style={vue === '3d' ? styles.canvas : styles.maquetteEndormie}>
             {vue === '2d' && passage === null && endormie.current
               ? endormie.current
               : garderEndormie(
@@ -6783,8 +6688,7 @@ export function ResultScreen() {
                     onPrete={releverLePlan}
                     onCadre={recevoirCadre}
                     passage={vue === '2d' && !passage ? 'attente' : passage === 'retour' ? null : passage}
-                    commandes={maitre}
-                    voileDesNoms={voileNoms}
+                    voyage={voyage}
                     showMeasures={show3DMeasures}
                     showElecTags={showElecTags}
                     // Toucher le tableau sur la maquette ouvre son rendu réaliste.
@@ -6829,7 +6733,6 @@ export function ResultScreen() {
                 )}
           </View>
         )}
-        </View>
         </Animated.View>
 
         {/*

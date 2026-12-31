@@ -27,7 +27,6 @@ import {
 } from '../geometry/existant';
 import { etiquettesDuTableau, type EtiquetteDuModule } from '../geometry/tableauFini';
 import { SOLAIRES } from '../ui/solaires';
-import { cadrageDeLaFenetre, type Fenetre } from '../ui/fenetreAuRepos';
 import { useTheme } from '../theme';
 import { usageDuTableau } from './TableauVivant';
 import { AppareilResi9, DefsResi9 } from './AppareilsResi9';
@@ -96,23 +95,13 @@ function Etiquette({ e, d, x, y, w }: { e: EtiquetteDuModule; d: DepartExistant;
   );
 }
 
-/** La taille du dessin, cotes comprises, en millimètres. */
-export function tailleDuDessin(tableau: TableauExistant): { l: number; h: number } {
-  const impl = implanter(tableau);
-  const dims = dimensionsDuCoffret({ rangees: impl.rangees, parRangee: impl.parRangee });
-  return { l: Math.round(dims.largeur * 1000) + MARGE_G + MARGE_D, h: Math.round(dims.hauteur * 1000) + MARGE_H + MARGE_B };
-}
-
 export function TableauRealiste({
   tableau,
   echelle = 1.6,
-  fenetre,
 }: {
   tableau: TableauExistant;
   /** Points par millimètre. */
   echelle?: number;
-  /** Seulement ce qu'on en voit, à la finesse de l'écran (voir `fenetreAuRepos`). */
-  fenetre?: Fenetre;
 }) {
   // Les cotes s'écrivent sur la page, hors du coffret : en sombre, l'encre du dessin s'y perdait.
   const encreDesCotes = useTheme().ink;
@@ -142,10 +131,7 @@ export function TableauRealiste({
     );
   };
   return (
-    <Svg
-      width={fenetre?.larg ?? Wt * echelle}
-      height={fenetre?.haut ?? Ht * echelle}
-      viewBox={fenetre ? cadrageDeLaFenetre(fenetre, echelle) : `0 0 ${Wt} ${Ht}`}>
+    <Svg width={Wt * echelle} height={Ht * echelle} viewBox={`0 0 ${Wt} ${Ht}`}>
       <DefsResi9 />
       {/* Les cotes du coffret. */}
       {fleche(ox, oy - 12, ox + W, oy - 12)}
