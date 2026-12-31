@@ -1,0 +1,22 @@
+# ESSAI SEULEMENT : types, règles et épreuves, hors de la machine partagée.
+name: Épreuve du passage sur l’ancien code
+on:
+  push:
+    branches: ["essai/epreuve-passage*"]
+permissions:
+  contents: read
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+        if: always()
+      - run: npx eslint src/screens/ResultScreen.tsx src/components/Iso3DView.tsx src/ui/passageMaquette.ts modules/react-native-room-scan/src
+        if: always()
+      - run: npx jest passagefluide quitterla3d maquetteprete 2>&1 | tail -n 400
+        if: always()
