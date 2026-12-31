@@ -10,7 +10,7 @@
  *   libellé suit la durée de l'offre d'Apple ;
  * - un achat « en attente » (Demander l'achat) le dit ;
  * - se déconnecter efface le jeton, et referme les codes internes ;
- * - le serveur ne croit plus l'app sur parole pour la lecture de plans.
+ * - le serveur ne croit plus l'app sur parole.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -252,14 +252,13 @@ describe('se déconnecter, c’est tout rendre', () => {
     expect(native.ouvrirCodeOffre).toHaveBeenCalled();
     expect(JSON.stringify(t.toJSON())).not.toContain('Code interne');
     // Et aucun code en clair dans la page.
-    expect(lire('src', 'screens', 'PaywallScreen.tsx')).not.toMatch(/CARIDI12|FIRST20/);
+    expect(lire('src', 'screens', 'PaywallScreen.tsx')).not.toMatch(/VOTRE-CODE|FIRST20/);
   });
 });
 
 describe('le serveur ne croit plus l’app sur parole', () => {
-  it('la lecture de plans ne s’ouvre qu’au Pro que la base connaît', () => {
-    const api = lire('server', 'api.php');
-    expect(api).not.toMatch(/\$corps\['abonne'\]/);
-    expect(api).toMatch(/\$estPro = \$compte\['pro'\] === 'code' \|\| \$compte\['pro'\] === 'abonnement';/);
+  // La lecture de plans, qui l'écoutait, est retirée : voir `lectureplanretiree`.
+  it('le drapeau `abonne` de l’app n’ouvre rien', () => {
+    expect(lire('server', 'api.php')).not.toMatch(/\$corps\['abonne'\]/);
   });
 });

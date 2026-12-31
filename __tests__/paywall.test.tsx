@@ -156,7 +156,7 @@ describe('la page Pro', () => {
   });
 
   /*
-    PLUS DE CODE MAISON. « CARIDI12 » donnait le Pro sans passer par l'App
+    PLUS DE CODE MAISON. Un code interne donnait le Pro sans passer par l'App
     Store : la règle 3.1.1 l'interdit, et c'était un refus à la revue. « J'ai
     un code » ouvre maintenant la feuille d'Apple, celle des codes d'offre
     créés dans App Store Connect ; l'abonnement accordé arrive par l'App
@@ -595,7 +595,7 @@ describe('la surprise Pro', () => {
     expect(textesDe(p)).toContain('4,90 €');
     expect(textesDe(p)).toContain('Offre de bienvenue');
     // Plus aucun code maison nulle part.
-    expect(textesDe(p)).not.toMatch(/FIRST20|CARIDI12/);
+    expect(textesDe(p)).not.toMatch(/FIRST20|VOTRE-CODE/);
   });
 
   it('sans offre éligible, ni prix barré ni « offre de bienvenue »', async () => {

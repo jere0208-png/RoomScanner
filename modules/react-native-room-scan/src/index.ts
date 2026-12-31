@@ -357,7 +357,7 @@ export interface MesuresDuScan {
     /** Durée de cette comparaison (ms). */
     calcul: number;
     /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
-    memoire?: { cases: number; refus: number; prises: number; octets: number; confiance: number[] };
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[] };
   };
 }
 
@@ -747,13 +747,24 @@ export function poserOrbiteDeMaquette(cle: string, orbite: number[]): boolean {
 }
 
 /**
- * La maquette se déplie sous le haut de ses murs (`pivotY`), ou s'y replie, en
- * `dureeMs` : animé par la carte graphique (voir `RoomScanVisite.construire`).
+ * LE PASSAGE DU PLAN À LA MAQUETTE, ou l'inverse : la carte graphique suit `poses`
+ * (voir `ui/passageMaquette`) en `dureeMs`, le haut des murs (`pivotY`) restant en
+ * place. `kVers` : 1 debout, 0 à plat. `repart` : depuis ce qui est à l'écran.
+ * `fini(true)` une fois la dernière image dessinée ; `fini(false)`, course reprise
+ * par une autre pose. Rend `false` sans régie : `fini` ne sera jamais appelé.
  */
-export function construireLaMaquette(cle: string, monte: boolean, pivotY: number, dureeMs: number): boolean {
+export function passerLaMaquette(
+  cle: string,
+  poses: number[],
+  kVers: number,
+  pivotY: number,
+  dureeMs: number,
+  repart: boolean,
+  fini: (arrivee: boolean) => void,
+): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
-  if (!regie?.construire) return false;
-  regie.construire(cle, monte, pivotY, dureeMs);
+  if (!regie?.passer) return false;
+  regie.passer(cle, poses, kVers, pivotY, dureeMs, repart, fini);
   return true;
 }
 
@@ -907,14 +918,16 @@ export const RoomScan = {
   /**
    * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel
    * que le natif l'a recopié toutes les dix secondes : un `ScanResult` en
-   * JSON, sans couleurs ni reliefs, et l'heure de la copie (`at`). Il s'efface
-   * en se lisant. `null` : rien à reprendre, un scan est en cours, ou un
+   * JSON, sans couleurs ni reliefs, et l'heure de la copie (`at`). Rendu deux
+   * fois au plus, sauf `garderLeSecours`. `null` : rien à reprendre, un scan est en cours, ou un
    * binaire d'avant.
    */
   prendreLeSecours: (): Promise<string | null> =>
     RoomScanModule?.prendreLeSecours ? RoomScanModule.prendreLeSecours() : Promise.resolve(null),
   /** Le plan est sur le disque : la copie de secours s'efface. */
   effacerLeSecours: (): void => RoomScanModule?.effacerLeSecours?.(),
+  /** Le disque n'a pas voulu du plan : la copie se relira au prochain lancement, comme neuve. */
+  garderLeSecours: (): void => RoomScanModule?.garderLeSecours?.(),
 
   /**
    * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou

@@ -83,22 +83,36 @@ function preuvePem(string $b64): ?string {
 }
 
 /**
- * VÉRIFIE LA TRANSACTION SIGNÉE PAR APPLE — rend ce qu'elle établit
- * (`produit`, `expiration` en ms, `transaction` d'origine, `environnement`),
- * ou `null` dès que quelque chose ne tient pas.
+ * LA PREUVE QUI DONNE LE PRO : lue, et pas remboursée. Sinon `null`.
+ */
+function verifierPreuveApple(
+  string $jws,
+  int $maintenantMs,
+  ?string $empreinteRacine = null,
+  ?string $bundleId = null
+): ?array {
+  $lue = lirePreuveApple($jws, $maintenantMs, $empreinteRacine, $bundleId);
+  return $lue !== null && !$lue['remboursee'] ? $lue : null;
+}
+
+/**
+ * LIT LA TRANSACTION SIGNÉE PAR APPLE — rend ce qu'elle établit
+ * (`produit`, `expiration` en ms, `transaction` d'origine, `environnement`,
+ * `remboursee`), ou `null` dès que quelque chose ne tient pas.
  *
  *   1. la chaîne `x5c` : trois certificats, le dernier EST la racine attendue
  *      (son empreinte), chacun signé par le suivant, tous en cours de validité,
  *      la feuille et l'intermédiaire portant les marques d'Apple ;
  *   2. la signature ES256 du JWS, par la clé de la feuille ;
  *   3. la charge : cette application (`bundleId`), un produit Pro, une
- *      échéance À VENIR, aucune révocation (remboursement).
+ *      échéance À VENIR. Un remboursement est rendu, et dit : lui aussi est
+ *      signé, et il doit pouvoir arrêter l'abonnement.
  *
  * `$empreinteRacine` et `$bundleId` ne servent qu'aux tests : par défaut, la
  * racine Apple G3 et la constante de configuration APPLE_BUNDLE_ID. Sans
  * bundle ID configuré, rien n'est accepté.
  */
-function verifierPreuveApple(
+function lirePreuveApple(
   string $jws,
   int $maintenantMs,
   ?string $empreinteRacine = null,
@@ -187,13 +201,11 @@ function verifierPreuveApple(
   if ($expiration <= $maintenantMs) {
     return null;
   }
-  if (!empty($charge['revocationDate'])) {
-    return null;
-  }
   return [
     'produit' => $produit,
     'expiration' => $expiration,
     'transaction' => (string) ($charge['originalTransactionId'] ?? $charge['transactionId'] ?? ''),
     'environnement' => (string) ($charge['environment'] ?? ''),
+    'remboursee' => !empty($charge['revocationDate']),
   ];
 }
