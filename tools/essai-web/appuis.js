@@ -20,6 +20,7 @@ function regarder() {
   const nommer = (f) => remonter(f, (p) => { const m = p.memoizedProps || {}; let k;
     if ((k = cle(p, 'doigt-nom-') || cle(p, 'label-'))) return `nom:${k}`;
     if ((k = cle(p, 'doigt-cote-'))) return `cote:${k}`;
+    if ((k = cle(p, 'doigt-arc-'))) return `baie:${k}`;
     if ((k = cle(p, 'prise-'))) return `meuble:${k}`;
     if ((k = cle(p, 'pier-hit-'))) return `mur:${k.replace(/-\d+$/, '')}`;
     if (/^baie-/.test(m.testID || '')) return `baie:${m.testID.slice(5)}`;
@@ -67,11 +68,15 @@ function regarder() {
     pleins.forEach(([a, b], n) => [0.25, 0.5, 0.75].forEach((q) => vises.push({ quoi: `mur:${w.id}`, ou: `tronçon ${n + 1}, ${q * 100} %`, ...ecran(entre(...w.vu, a + (b - a) * q)) }))); }
   for (const o of baies) [0.25, 0.5, 0.75].forEach((q) => vises.push({ quoi: `baie:${o.id}`, ou: `${q * 100} %`, ...ecran(entre(o.a, o.b, q)) }));
   for (const [k, e] of meubles) { const b = e.getBBox(), m = e.getScreenCTM(); for (const [u, v] of [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.75]]) { const s = new DOMPoint(b.x + b.width * u, b.y + b.height * v).matrixTransform(m); vises.push({ quoi: `meuble:${k}`, ou: `${u * 100} × ${v * 100} %`, x: s.x, y: s.y }); } }
+  // L'arc d'une porte : partout où l'on voit le vantail balayer. Un mur, un meuble, un nom posé là passent devant ; le sol, jamais.
+  for (const e of document.querySelectorAll('[data-testid^="doigt-arc-"]')) { const b = e.getBBox(), m = e.getScreenCTM(), id = e.getAttribute('data-testid').slice(10);
+    for (const u of [0.15, 0.4, 0.65, 0.9]) for (const v of [0.15, 0.4, 0.65, 0.9]) { const p = new DOMPoint(b.x + b.width * u, b.y + b.height * v); if (!e.isPointInFill(p)) continue; const s = p.matrixTransform(m); vises.push({ quoi: `baie:${id}`, arc: true, ou: `arc ${u}/${v}`, x: s.x, y: s.y }); } }
   const noms = [...document.querySelectorAll('[data-testid="halo-nom"]')].map((e) => { const r = e.getBoundingClientRect(); return { quoi: nommer(fibre(e)), ou: `« ${e.textContent} »`, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; });
   const juger = (v) => { const r = repond(v.x, v.y); if (!r) return []; const sous = dessous(v); const bon = [v.quoi, ...(etat?.editable ? sous : [])];
     // Tout près d'un mot : c'est là qu'on enverra un vrai doigt.
     const presDUnMot = [...(mots?.querySelectorAll('svg') ?? [])].some((s) => dansLePapier(s, v.x, v.y));
-    return [{ ...v, ...r, presDUnMot, ok: bon.includes(r.web) && bon.includes(r.iphone) }]; };
+    const devant = (x) => bon.includes(x) || (v.arc && /^(nom|cote|mur|meuble|baie):/.test(x));
+    return [{ ...v, ...r, presDUnMot, ok: devant(r.web) && devant(r.iphone) }]; };
   return { points: [...(etat?.editable ? vises : []), ...noms].flatMap(juger), vus: { murs: murs.size, baies: baies.length, meubles: meubles.size, noms: new Set(noms.map((n) => n.quoi)).size } };
 }
 
