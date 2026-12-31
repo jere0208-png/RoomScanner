@@ -141,6 +141,9 @@ const PAD_X = 30;
 export const PAD_TOP = 42;
 /** Fuite du relief : l'épaisseur du mur, en pixels d'écran. */
 const FUITE = 9;
+/** Le mot du mur vide, tel qu'il s'affiche : ses 13 points et sa marge. */
+const H_MOT_VIDE = 28;
+const L_MOT_VIDE = 310;
 /** Hauteur de la ligne de cote au-dessus du plafond. */
 export const COTE_H = 26;
 
@@ -2365,12 +2368,17 @@ export function WallElevation({
             })()}
           {/*
             Un mur vide dit par où commencer — sans prendre le doigt, et sans
-            cacher la longueur du mur : le mot se pose DANS le mur, sous la
-            rangée des mesures de retours.
+            cacher ce qui se lit : ni la longueur du mur au-dessus, ni les
+            hauteurs à droite. Le mot se pose dans le mur, entre 135 et 210.
+            Trop petit pour lui (petit iPhone, gros caractères), le mur reste
+            nu : la feuille du bas dit déjà la même chose.
           */}
-          {modeElec && mine.length === 0 && !calqueVisible && (
-            <View style={[styles.vide, { top: py(H) + 30 }]} pointerEvents="none">
-              <Text style={styles.videMot}>
+          {modeElec && mine.length === 0 && !calqueVisible && face &&
+            (0.75 * scale >= H_MOT_VIDE + 6 || face.len * scale >= L_MOT_VIDE) && (
+            <View
+              style={[styles.vide, { top: py(Math.min(1.725, H * 0.7)) - H_MOT_VIDE / 2 }]}
+              pointerEvents="none">
+              <Text style={styles.videMot} maxFontSizeMultiplier={1}>
                 Touchez un appareil, en bas, pour le poser ici
               </Text>
             </View>

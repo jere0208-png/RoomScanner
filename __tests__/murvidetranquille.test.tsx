@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 /** Le mur nord, toujours vide : ce qui est posé l'est sur le mur d'en face. */
-function montrer(plan: { nom?: string; fixtures?: Fixture[]; ceiling?: unknown[] } = {}) {
+function montrer(plan: { nom?: string; fixtures?: Fixture[]; ceiling?: unknown[] } = {}, zone = { width: 390, height: 380 }) {
   act(() => {
     useScanStore.getState().reset();
     useScanStore.setState({
@@ -76,7 +76,7 @@ function montrer(plan: { nom?: string; fixtures?: Fixture[]; ceiling?: unknown[]
     arbre!.root
       .findAllByType(View)
       .find((n) => typeof n.props.onLayout === 'function')!
-      .props.onLayout({ nativeEvent: { layout: { width: 390, height: 380 } } });
+      .props.onLayout({ nativeEvent: { layout: zone } });
   });
   return arbre!;
 }
@@ -118,13 +118,28 @@ describe('la norme attend le premier appareil', () => {
 });
 
 describe('le mot du mur vide', () => {
-  it('se lit sous la longueur du mur, jamais dessus', () => {
-    const t = montrer();
-    const longueur = t.root.findAllByType(SvgText).find((n) => [n.props.children].flat().join('') === '5,00 m')!;
-    const mot = t.root.findAllByType(Text).find((n) => /Touchez un appareil/.test(String(n.props.children)))!;
+  const lire = (t: TestRenderer.ReactTestRenderer) => {
+    const dessin = (quoi: RegExp) =>
+      t.root.findAllByType(SvgText).find((n) => quoi.test([n.props.children].flat(9).join('')))!.props.y as number;
+    const mot = t.root.findAllByType(Text).find((n) => /Touchez un appareil/.test(String(n.props.children)));
+    if (!mot) return { dessin, haut: null };
     let cadre = mot.parent!;
     while (StyleSheet.flatten(cadre.props.style)?.position !== 'absolute') cadre = cadre.parent!;
-    // La cote s'écrit sur sa ligne de base : quelques points passent dessous.
-    expect(StyleSheet.flatten(cadre.props.style).top).toBeGreaterThan(longueur.props.y + 6);
+    return { dessin, haut: StyleSheet.flatten(cadre.props.style).top as number };
+  };
+
+  it.each([
+    ['un iPhone', { width: 390, height: 380 }],
+    ['un petit iPhone', { width: 350, height: 325 }],
+  ])('sur %s : sous la longueur du mur, entre les hauteurs 135 et 210', (_, zone) => {
+    const { dessin, haut } = lire(montrer({}, zone));
+    // Les textes du dessin se posent sur leur ligne de base.
+    expect(haut!).toBeGreaterThan(dessin(/^5,00 m$/) + 6);
+    expect(haut!).toBeGreaterThan(dessin(/210$/) + 2);
+    expect(haut! + 28).toBeLessThan(dessin(/135$/) - 8);
+  });
+
+  it('un dessin trop petit reste nu : le mot le cacherait en entier', () => {
+    expect(lire(montrer({}, { width: 350, height: 128 })).haut).toBeNull();
   });
 });
