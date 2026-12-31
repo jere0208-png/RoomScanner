@@ -4048,6 +4048,75 @@ export function ResultScreen() {
     annoncer('Plan modifié. Annuler disponible.');
   }, [rangerLEdition, setEditMode]);
   /*
+    AUCUNE FICHE NE SURVIT À CE QU'ELLE DÉCRIT — décision du patron, 31/12.
+    Chaque bouton « Retirer » lâchait ce qu'il retirait ; tous les autres
+    chemins l'oubliaient (Annuler, Recalculer, la porte partie avec son mur) :
+    l'identifiant restait, « Annuler » rouvrait la fiche, et sous une note ou un
+    spot les outils restaient cachés sans rien à leur place. Avant l'image, pour
+    que ce trou ne se voie jamais. Les fenêtres ouvertes sur l'objet partent
+    avec lui ; celle qui s'ouvre dans le même geste parle d'autre chose, et reste.
+  */
+  const fenetresDAvant = useRef({ menu, prompt, laser });
+  useLayoutEffect(() => {
+    let parti = false;
+    const suivre = (existe: boolean, lacher: () => void) => {
+      if (existe) return;
+      parti = true;
+      lacher();
+    };
+    const la = (id: string | null | undefined, liste: readonly { id: string }[]) =>
+      !id || liste.some((x) => x.id === id);
+    // Un plan sans pièce déclarée en a une implicite, qui n'est que dans `parts`.
+    const pieceLa = (id: string | null | undefined) => la(id, rooms) || parts.some((p) => p.roomId === id);
+    suivre(la(selectedWallId, walls), () => setSelectedWallId(null));
+    suivre(la(selectedOpeningId, openings), () => setSelectedOpeningId(null));
+    suivre(la(coteOuverture, openings), () => {
+      setCoteOuverture(null);
+      setApercuMur(null);
+    });
+    suivre(la(selectedObjectId, objects), () => setSelectedObjectId(null));
+    suivre(la(meubleATeinter, objects), () => setMeubleATeinter(null));
+    suivre(la(remplacant, objects), () => {
+      setRemplacant(null);
+      setCatalogue(false);
+    });
+    suivre(pieceLa(selectedRoomId), () => {
+      setSelectedRoomId(null);
+      // Sans pièce choisie, elles parleraient de la dernière qui reste.
+      setNaming(false);
+      setFicheOuverte(false);
+      setPeignant(false);
+    });
+    suivre(pieceLa(coupePiece?.roomId), () => {
+      setCoupePiece(null);
+      setApercuMur(null);
+    });
+    suivre(pieceLa(murAPeindre?.roomId) && la(murAPeindre?.wallId, walls), () => setMurAPeindre(null));
+    suivre(la(selCeiling, ceiling), () => setSelCeiling(null));
+    suivre(!selRow || ceiling.some((x) => x.row === selRow), () => setSelRow(null));
+    suivre((pendingLink ?? []).every((id) => la(id, ceiling)), () => setPendingLink(null));
+    suivre(la(selNote, notes), () => setSelNote(null));
+    suivre(la(noteADeplacer, notes), () => setNoteADeplacer(null));
+    suivre(la(selMesure, mesuresDuNiveau), () => setSelMesure(null));
+    suivre(la(photoVue, photos), () => setPhotoVue(null));
+    // L'établi suit son mur à tous les étages : un constat l'ouvre d'ailleurs.
+    suivre(la(elecSel, toutLAppareillage), () => setElecSel(null));
+    suivre(la(pendingLienMur, toutLAppareillage), () => setPendingLienMur(null));
+    suivre(!elecOpen || elecView !== 'mur' || la(elecWallId, tousLesMurs), () => setElecOpen(false));
+    if (parti) {
+      const avant = fenetresDAvant.current;
+      setMenu((m) => (m === avant.menu ? null : m));
+      setPrompt((p) => (p === avant.prompt ? null : p));
+      setLaser((l) => (l === avant.laser ? null : l));
+    }
+    fenetresDAvant.current = { menu, prompt, laser };
+  }, [
+    walls, openings, objects, rooms, parts, ceiling, notes, mesuresDuNiveau, photos, toutLAppareillage, tousLesMurs,
+    selectedWallId, selectedOpeningId, coteOuverture, selectedObjectId, meubleATeinter, remplacant, selectedRoomId,
+    coupePiece, murAPeindre, selCeiling, selRow, pendingLink, selNote, noteADeplacer, selMesure, photoVue, elecSel,
+    pendingLienMur, elecOpen, elecView, elecWallId, menu, prompt, laser,
+  ]);
+  /*
     LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
     croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
     en Édition : prendre autre chose qu'une menuiserie ou un meuble (un mur, un

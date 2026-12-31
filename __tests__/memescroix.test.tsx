@@ -56,11 +56,10 @@ describe('la croix qui ferme', () => {
   /*
     Relevé du patron : « la croix devrait avoir un encadrement circulaire pour
     mieux la voir ». Un écran qui dessine la sienne en sort : on l'interdit.
-    Restent nues celles qui RETIRENT quelque chose (un meuble, un mur, une
-    photo) et celles d'une ligne de texte, qui ne ferment aucune fenêtre.
+    Restent nues celles qui RETIRENT quelque chose (une photo) et celles d'une ligne de texte, qui ne ferment aucune fenêtre.
   */
   it('vit dans son rond : personne ne dessine la sienne', () => {
-    const permis = ['CroixFermer.tsx', 'CloseCross.tsx', 'SupportSheet.tsx', 'FloorplanEditor.tsx', 'LibraryScreen.tsx'];
+    const permis = ['CroixFermer.tsx', 'CloseCross.tsx', 'SupportSheet.tsx', 'LibraryScreen.tsx'];
     const fautifs = fichiers(SRC).filter((f) => /<CloseCross/.test(fs.readFileSync(f, 'utf8')) && !permis.includes(path.basename(f)));
     expect(fautifs.map((f) => path.basename(f))).toEqual([]);
   });
