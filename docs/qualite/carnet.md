@@ -8,7 +8,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
 - Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
 - Alléger l'app et la rendre plus ludique (29/12/2026) : supprimer le DEVIS (écran, magasin, gammes, prix, pastille, PDF) et la pose d'appareils électriques PENDANT le scan. La liste du matériel, la liste d'achats et le mode électricité restent.
-- Finir en douceur (29/12/2026) : ne jamais se laisser couper par la limite d'utilisation. Aucun outil ne donne le pourcentage : donc sauvegarder sur `tour/en-cours` après chaque étape, petits lots, deux agents à la fois au plus, et ne rien lancer de long en fin de crédit.
+- Ne jamais se mettre en pause (31/12/2026, remplace « finir en douceur ») : pousser sa branche à chaque étape pour que rien ne se perde si la session est coupée.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 - Équipe intransigeante (30/12/2026) : un superviseur par domaine, un agent qui veille à l'équipe, chaque page et chaque fenêtre épurée, une trame de design commune (`trame-design.md`).
@@ -17,6 +17,13 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Le veinage discret du bois sur les meubles RESTE (30/12/2026) : il remplace la consigne « enlève les textures sur les meubles » pour le bois seulement ; les tissus restent sans trame. Ne plus reposer la question.
 
 ## Tour en cours
+
+### Où reprendre (31/12/2026, 15 h 15 UTC, limite d'utilisation proche)
+- **Réunion : `tour8/ensemble`**, vérification 52986746640 (f400a1b). Verte : donner le lien au patron. Dernière version envoyée : 52979294350 (d9ffe94). Publiée sur main : 6317dcd.
+- **Avant main** : suite verte et les cinq superviseurs d'accord sur la réunion. La fluidité mesure la pose d'un meuble sur trente chambres (+10 % à confirmer).
+- **À finir puis réunir** : `tour8/eclairage-modeles` (luminaires, visite allumée d'office), `tour8/eclairage` (propositions par pièce : comprendre, engendrer, juger, varier ; contre-expert ensuite), `tour8/placement-elec` (doubles et triples, toutes les pièces ; prise du réfrigérateur : question posée au patron), `tour8/pret-apres-scan` (préchargement), `tour8/pages` (chaque page devant des yeux neufs), `tour8/realisme-2`, `tour8/exports-3`, `tour8/acces`, `tour/scan-suite` (attend le juge ; vérifier que `floorplan.ts.orig` est parti), `tour/refend-epais`, `tour/scan-suite-2`.
+- **`tour8/plan-net` est réunie** ; deux passages sur l'iPhone simulé restent à lire (`essai/plan-net-captures`).
+- Ne jamais réunir : `essai/*`, `captures-*`, `*-temoin*`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
 
 Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 

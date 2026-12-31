@@ -115,6 +115,13 @@ RCT_EXTERN_METHOD(apercuPdf:(NSString *)base64
                   maxPages:(nonnull NSNumber *)maxPages
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
+// Une part d'une feuille du dernier dossier net, plus fine, quand on la pince.
+RCT_EXTERN_METHOD(apercuPdfZone:(nonnull NSNumber *)rang
+                  part:(NSArray<NSNumber *> *)part
+                  largeur:(nonnull NSNumber *)largeur
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(oublierApercu)
 @end
 
 @interface RCT_EXTERN_MODULE(RoomScanViewManager, RCTViewManager)
