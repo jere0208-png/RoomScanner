@@ -35,6 +35,12 @@ if '-sans' in nom and allumes:
     fautes.append('coupé, et pourtant quelque chose s’est allumé')
 if nom.startswith('tour') and '-sans' not in nom and sum(int(n) for _, n in allumes) < 8:
     fautes.append('moins de huit éléments allumés sur dix')
+if nom.startswith('tour') and '-sans' not in nom:
+    noms = [q[4:] for _, q in lignes if q.startswith('nom ')]
+    print('  noms dits :', ', '.join(noms) or 'aucun')
+    for n in ('Coffre de volet', 'Canapé', 'Placard'):
+        if n not in noms:
+            fautes.append(f'« {n} » n’a jamais été dit')
 if any(q == 'maquette couverte' for _, q in lignes):
     fautes.append('une étiquette passe sur la maquette d’Apple')
 for f in fautes:

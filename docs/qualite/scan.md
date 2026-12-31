@@ -419,6 +419,10 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 - **Les coins** se remplissent de la mémoire de profondeur, colonne par colonne. Dessus des fenêtres, angles, plafond en dernier et seulement contour fermé. Cinq secondes sans progrès, ils partent, et ne reviennent pas au même endroit ; deux refus de suite, trente secondes de silence. Un miroir ne se reconnaît pas d'avance : rien n'y progresse, c'est tout ce qu'on sait.
 - **Le coffre** ne dit pas sa cote : celle du plan vient de la lecture de fin de scan. Un retour ne s'annonce pas.
 - **Il se retire seul** : trois secondes sous 24 images parmi quatre, ou la caméra lente. Le diagnostic dit la cadence avec et sans lui (`mesures.habillage`) : c'est la première chose à lire au prochain relevé du patron.
+- **La lueur** garde le bord, un tiers plus douce que sur la planche : elle couvrait l'heure et le compteur. Quand le bord coupe l'endroit, une lueur légère et sans chevron dit le côté qui reste à lire ; rien s'il est lu.
+- **La maquette d'Apple** : 148 points de large et 156 au-dessus de la marge du bas, mesurés sur une vraie capture ; on réserve 190 sur 178. Ni étiquette ni fil dessus. Le voile bleu d'un mur la teinte un instant : nos calques sont au-dessus de la vue d'Apple.
+- **Vu dans le film, pas dans les règles** : un nom qui restait sans ce qu'il nomme, un plafond en bandes, « Terminer » et « Mettre en pause » sans rôle de bouton (VoiceOver ne les disait pas). Le doigt d'essai les cherche par ce rôle : il l'aurait dit plus tôt.
+- **Film du 31/12** (essai 53050523542, iPhone simulé) : 60 images par seconde avec et sans l'habillage ; pause, reprise et « Terminer » entendus à travers la couche.
 - **Le relevé ne change pas** : `tools/essais-swift/direct` compare trois cents pièces, à l'octet près, à ce qu'envoyait le code d'avant. Si l'on change exprès ce que le direct envoie, le témoin se réécrit avec.
 
 À vérifier sur un vrai iPhone, et nulle part ailleurs : que nos formes tombent sur les traits d'Apple (on suppose qu'il remplit l'écran comme nous), le tremblement quand on tourne vite, la chaleur.

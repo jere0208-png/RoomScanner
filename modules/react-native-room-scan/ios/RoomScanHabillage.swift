@@ -66,6 +66,8 @@ final class HabillageDuScan: NSObject {
   private lazy var coins = CoinsDuScan(traits: traits)
   private let etiquette = EtiquetteDuScan()
   var cadreDeLEtiquette: CGRect? { etiquette.cadre }
+  /// Le nom à l'écran en ce moment ; pour l'essai aussi.
+  var nomDit: String? { regle.etiquette(CACurrentMediaTime())?.nom }
 
   override init() {
     super.init()

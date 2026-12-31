@@ -38,6 +38,7 @@ final class EssaiDuScan: NSObject {
   private var dernier: OeilDuScan?
   private var maquette = CALayer()
   private var couverte = 0
+  private var nomNote = ""
 
   /// La maquette d'Apple, à sa plus grande taille : trois plans gris, à sa place.
   private static func dessinerLaMaquette() -> CALayer {
@@ -236,7 +237,8 @@ final class EssaiDuScan: NSObject {
       Inventée ici ; elle s'affine de deux centimètres, comme elle le fera.
     */
     let dessus = carreaux.filter { $0.hasPrefix("dessus") }.count
-    if dessus > 40 {
+    // Une vingtaine de carreaux : la moitié de ce dessus de fenêtre. À quarante, il n'en a pas tant, et le coffre ne venait jamais.
+    if dessus > 20 {
       let avance: Float = temps > 14 ? 0.24 : 0.22
       habillage.recevoir([["cle": "coffre-nord", "quoi": "coffre", "etat": "sur", "volume": [
         "centre": [-0.2, 2.31, -2.6 + avance / 2], "axe": [1, 0], "largeur": 1.8, "hauteur": 0.38, "avance": avance,
@@ -246,6 +248,10 @@ final class EssaiDuScan: NSObject {
     habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4, ailleurs: false)
     let ici = habillage.mesures()["elements"] as? Int ?? 0
     if ici > deja { noter(String(format: "allume %.1f %d", temps, ici - deja)) }
+    if let n = habillage.nomDit, n != nomNote {
+      nomNote = n
+      noter("nom \(n)")
+    }
   }
 
   /// Une mémoire de profondeur inventée : seul le milieu de l'image est lu, pour qu'on voie les coins se remplir.
