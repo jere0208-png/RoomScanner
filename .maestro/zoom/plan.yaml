@@ -1,0 +1,8 @@
+# Ouvre le plan d'exemple et l'y laisse : le pincement, que Maestro ne sait
+# pas faire, vient ensuite (tools/pincer-simulateur).
+appId: ${APP_ID}
+name: Plan à zoomer
+---
+- launchApp
+- runFlow: ../commun/vers-accueil.yaml
+- runFlow: ../commun/ouvrir-exemple.yaml

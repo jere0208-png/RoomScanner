@@ -26,12 +26,17 @@ const finir = (l: Logement) => {
   useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
   st().finalize({ modelPath: '', passages: 1, objects: [], surfaces: l.surfaces } as never);
   const sols = roomParts(st().walls, st().rooms as never).map((p) => p.surface).filter((s) => s?.exact);
-  const vrai = l.pieces[0];
-  const juste = aire(vrai.map(([x, z]) => ({ x, z })));
+  /** Une pièce à son contour. Le plan passe par l'axe des cloisons : une demi-épaisseur de chaque côté. */
+  const lue = (vrai: Logement['pieces'][number]) => {
+    const juste = aire(vrai.map(([x, z]) => ({ x, z })));
+    return sols.some((s) => Math.abs(s!.area - juste) < 0.15 && contourTenu(vrai, angles(s!.pts), 0.1));
+  };
   return {
     pieces: sols.length,
-    // Le plan passe par l'axe des cloisons : une demi-épaisseur de chaque côté.
-    sejour: sols.some((s) => Math.abs(s!.area - juste) < 0.15 && contourTenu(vrai, angles(s!.pts), 0.1)),
+    sejour: lue(l.pieces[0]),
+    cuisine: lue(l.pieces[1]),
+    /** Les bouts de mur de moins de 30 cm : un décroché, vrai ou inventé. */
+    decroches: st().walls.filter((w) => w.type === 'wall' && Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) < 0.3).length,
     baies: l.baies.filter(([x, z]) => st().openings.some((o) => Math.hypot((o.a.x + o.b.x) / 2 - x, (o.a.z + o.b.z) / 2 - z) < 0.12)).length,
   };
 };
@@ -136,6 +141,17 @@ it('le filet : si les décrochés coûtent une pièce, les murs se soudent sans 
     }
   }
 });
+it('une porte dans un doublage de 13 à 30 cm : cinq pièces, la porte garde sa place le long du mur (voir doublages.test)', () => {
+  for (let i = 0; i < 12; i++) {
+    const l = logement(hasard(905 + i), 'doublageCloison');
+    const [, , , [x], [, z1]] = l.pieces[0];
+    const milieu = (1 + z1) / 2;
+    const porte = { ...l.surfaces.find((s) => s.type === 'door')!, id: '00000009-0000-4000-8000-000000000099', transform: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, x, -0.23, milieu, 1] };
+    expect(finir({ ...l, surfaces: [...l.surfaces, porte] } as Logement).pieces).toBe(5);
+    const posee = st().openings.find((o) => o.id === porte.id)!;
+    expect(Math.abs((posee.a.z + posee.b.z) / 2 - milieu)).toBeLessThan(0.05);
+  }
+});
 it('un placard dont le scan a raté la porte reste clair ; un poteau se remplit', () => {
   const vide = (large: number, fond: number) => {
     const murs = [
@@ -149,4 +165,68 @@ it('un placard dont le scan a raté la porte reste clair ; un poteau se remplit'
   expect(vide(0.6, 0.3)).toBe(1);
   expect(vide(0.4, 0.4)).toBe(1);
   expect(vide(2.4, 0.13)).toBe(1);
+});
+it('une gaine entre deux murs de 43 cm se remplit : on mesure le vide, pas l’axe des murs', () => {
+  const gros = (w: WallSeg) => ({ ...w, epaisseur: 0.43, deuxFaces: true });
+  const murs = (e: (w: WallSeg) => WallSeg) => [
+    trait('n', 0, 0, 5, 0), e(trait('e', 5, 0, 5, 4)), e(trait('s', 5, 4, 0, 4)), trait('o', 0, 4, 0, 0),
+    trait('j', 5, 3.585, 4.225, 3.585), trait('k', 4.225, 3.585, 4.225, 4),
+  ];
+  const vides = (w: WallSeg[]) => massifsTechniques(w, [], [{ id: 'r', name: 'Séjour', wallIds: w.map((x) => x.id) }] as never).length;
+  expect(vides(murs(gros))).toBe(1);
+  expect(vides(murs((w) => w))).toBe(0);
+});
+
+describe('la façade décalée d’une pièce à l’autre, au bout de leur cloison', () => {
+  const lire = (plages: Partial<typeof PLAGES>, quoi: Decroche = 'rien', n = 12) =>
+    Array.from({ length: n }, (_, i) => finir(logement(hasard(905 + i), quoi, plages)));
+  it.each(Object.keys(DECROCHES) as Decroche[])('12 cm, %s : cinq pièces, le séjour et la cuisine à leur contour, aucune baie déplacée', (quoi) => {
+    const r = lire({ decale: [0.12, 0.12] }, quoi);
+    expect(r.map((x) => x.pieces)).toEqual(r.map(() => 5));
+    expect(r.filter((x) => x.sejour).length).toBe(12);
+    // Une gaine de moins de 15 cm décale déjà l'autre bout, parfois du même côté : on ne distingue pas de la dérive, son vide va à la cuisine.
+    expect(r.filter((x) => x.cuisine).length).toBeGreaterThanOrEqual(quoi === 'gaineCloisons' ? 9 : 12);
+    expect(r.filter((x) => x.baies === 7).length).toBe(12);
+  });
+  it('la cloison rendue d’un seul trait : rien ne dit la dérive, on ne tranche pas', () => {
+    const r = lire({ decale: [0.12, 0.12], unTrait: true });
+    expect(r.filter((x) => x.decroches > 0)).toEqual([]);
+    expect(r.filter((x) => x.pieces !== 5)).toEqual([]);
+  });
+  it('5 cm, c’est du bruit : on aligne', () => {
+    expect(lire({ decale: [0.05, 0.05] }).filter((x) => x.decroches > 0)).toEqual([]);
+  });
+  it('la dérive décale la pièce entière : ce n’est pas un décroché', () => {
+    for (const unTrait of [false, true]) {
+      const r = lire({ derive: 0.02, unTrait }, 'rien', 40);
+      expect(r.filter((x) => x.decroches > 0)).toEqual([]);
+      expect(r.filter((x) => x.pieces !== 5)).toEqual([]);
+    }
+    // Une pièce glissée de 12 cm, d'un bloc : les deux façades restent dans le même alignement.
+    const l = logement(hasard(905), 'rien');
+    const glisse = l.surfaces.map((x) => (x.id!.startsWith('00000001') ? { ...x, transform: x.transform!.map((v, i) => (i === 14 ? v + 0.12 : v)) } : x));
+    expect(finir({ ...l, surfaces: glisse }).decroches).toBe(0);
+  });
+  it('un mur mal placé tout seul, de 3 cm : les deux faces de la cloison s’arrêtent ensemble, ce n’est pas un décroché', () => {
+    for (let i = 0; i < 60; i++) {
+      const h = hasard(720000 + i);
+      const l = logement(h, 'rien');
+      const surfaces = l.surfaces.map((x) => {
+        if (x.type !== 'wall') return x;
+        const [t, d] = [[...x.transform!], h.bruit(0.03)];
+        t[12] -= t[2] * d;
+        t[14] += t[0] * d;
+        return { ...x, transform: t };
+      });
+      expect(finir({ ...l, surfaces }).decroches).toBe(0);
+    }
+  });
+  it('un poteau de façade, quand les pièces dérivent : aucune ne perd son sol', () => {
+    for (const g of [110024, 110081, 110094]) {
+      expect(finir(logement(hasard(g), 'saillieFacade', { derive: 0.04 })).pieces).toBe(5);
+    }
+  });
+  it('la joue d’une gaine ne se coupe pas', () => {
+    expect(finir(logement(hasard(30136), 'gaineCloisons', { derive: 0.03 })).pieces).toBe(5);
+  });
 });
