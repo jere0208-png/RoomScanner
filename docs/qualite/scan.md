@@ -271,6 +271,17 @@ Les deux lignes fausses ont le même remède : viser le haut d'un seul de ces mu
 
 PENDANT LE SCAN : la même lecture (`geometry/hautEnDirect.ts`) répond « sûr », « à voir, ici » ou « rien ». Sûr après deux lectures qui s'accordent, et plus jamais repris. Un endroit regardé sans rien rendre ne se réclame plus.
 
+## LA CARTE DU PLAFOND, SANS MAILLAGE (31/12/2026)
+
+La carte (carreaux de 25 cm) ne venait que du maillage d'ARKit, et aucun relevé reçu n'en portait : ni rampant, ni surface à 1,80 m, ni caisson. `carteDuPlafond` (`RoomScanAbords.swift`) la tire de la mémoire de profondeur ; `volume.profondeur` dit d'où elle vient. Celle du maillage passe devant quand elle existe.
+
+- Le plus haut de chaque colonne de 5 cm : une table ne cache pas le plafond.
+- Sous 1,90 m, un carreau ne compte que si l'on y descend de proche en proche : un rampant, pas une étagère.
+- Ce qui est sous un meuble déclaré ne compte pas. Une île de moins d'un mètre carré, loin des murs, non plus : un lustre.
+- Un mur dont le haut a été lu de près et refusé (cantonnière, meuble, trop flou) ne reçoit aucun caisson de la carte.
+
+CE QU'ELLE NE DONNE PAS ENCORE : le faux plafond partiel et la poutre en travers y sont visibles, aucun lecteur ne les dessine. Rien n'est mesuré sur iPhone.
+
 ## LE SCAN TRANCHE SEUL (31/12/2026)
 Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.
 

@@ -298,7 +298,7 @@ extension MemoireDeProfondeur {
    cinq centimètres garde ce qu'elle a de plus haut (le plafond, pas la table
    dessous), un carreau est la moyenne des siennes. Sous 1,90 m, ce n'est un plafond
    que si l'on y descend de proche en proche : un rampant, pas une étagère. Ce qui
-   est sous un meuble déclaré ne compte pas. Même forme que `RoomScanMaillage.volume`.
+   est sous un meuble déclaré ne compte pas, ni ce qui pend seul loin des murs. Même forme que `RoomScanMaillage.volume`.
    */
   func carteDuPlafond(murs: [Reperes.Surface], meubles: [LectureDuRelief.Boite]) -> [String: Any]? {
     guard !murs.isEmpty else { return nil }
