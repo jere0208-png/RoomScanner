@@ -529,7 +529,6 @@ const REGARDER = {
   onSelectNote: undefined,
   onSelectMesure: undefined,
   onSelectionMultiple: undefined,
-  toucherOuvre: false,
 };
 
 export function ResultScreen() {
@@ -1849,19 +1848,7 @@ export function ResultScreen() {
   const showNotes = useScanStore((s) => s.showNotes);
   // Un tracé repris d'un brouillon se continue : hors édition, il se poserait
   // aussitôt.
-  const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
-  /*
-    TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
-    L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
-    le plan comme avant. Cette référence dit que l'Édition ne tient qu'à lui, et
-    par quel élément. Toute autre entrée en Édition (`setEditMode`) l'efface :
-    celle-là reste jusqu'à « Terminer ».
-  */
-  const ouvertAuToucher = useRef<string | null>(null);
-  const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
-    ouvertAuToucher.current = null;
-    poserEditMode(v);
-  }, []);
+  const [editMode, setEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   // Hors édition, ou en quittant le plan 2D, la sélection multiple se referme.
   useEffect(() => {
     if (!editMode || vue !== '2d') setMeublesChoisis(null);
@@ -2052,7 +2039,7 @@ export function ResultScreen() {
     filDuTrace.vider();
     setTrace({ coins: [], accroches: [], aimant: true, epaisseur: WALL_T });
     haptic('leger');
-  }, [filDuTrace, setTrace, setEditMode]);
+  }, [filDuTrace, setTrace]);
   /** Sortir du mode : rien n'est perdu, ce qui est tracé se pose. */
   const terminerLeTrace = useCallback(() => {
     poserLeTraceCourant(false);
@@ -2802,17 +2789,6 @@ export function ResultScreen() {
     à autre chose, et la nouvelle décide.
   */
   const derniereFamille = useRef<{ nom: string; pieces: (string | null | undefined)[] } | null>(null);
-  /** Ce qu'on range en quittant l'édition. */
-  const rangerLEdition = useCallback(() => {
-    setSelectedWallId(null);
-    // Un meuble ne se tient qu'en édition : on le lâche en sortant.
-    setSelectedObjectId(null);
-    setObjDims(false);
-    // La séance de meublage finit ici : la suivante repart de la pièce.
-    derniereFamille.current = null;
-    // Le plan qu'on relit est fini : plus un mur en tirets.
-    fermerPiecesNeuves();
-  }, [fermerPiecesNeuves]);
 
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
@@ -3866,47 +3842,6 @@ export function ResultScreen() {
       pendingNote ||
       noteADeplacer
     );
-  /** Un appui sur le plan ouvre ce qu'il touche — sauf quand le plan attend autre chose du doigt. */
-  const toucherOuvre = !editMode && !capturing && !mesurant && !recalage && !poseArmee;
-  /** Hors édition, l'appui sur `id` y entre. Dans le même rendu que le choix : la fiche paraît d'un coup. */
-  const ouvrirAuToucher = (id: string) => {
-    if (!toucherOuvre) return;
-    // Une cote choisie avant garderait la place de la fiche une fois celle-ci fermée.
-    setSelMesure(null);
-    ouvertAuToucher.current = id;
-    poserEditMode(true);
-  };
-  /*
-    LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
-    croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
-    en Édition : prendre autre chose qu'une menuiserie ou un meuble (un mur, un
-    outil), c'est qu'on modifie le plan ; et ce qu'on vient de retirer doit
-    garder « Annuler » sous la main. Avant l'image, pas après : les outils de
-    l'Édition ne doivent pas passer un instant à l'écran.
-  */
-  useLayoutEffect(() => {
-    if (!ouvertAuToucher.current || !editMode) return;
-    if (selectedWallId || selectedRoomId || pier || selCeiling || selRow || selNote || selMesure || poseArmee) {
-      ouvertAuToucher.current = null;
-      return;
-    }
-    const choisi = selectedOpening?.id ?? selectedObject?.id;
-    if (choisi) {
-      ouvertAuToucher.current = choisi;
-      return;
-    }
-    if (catalogue || meublesChoisis?.length) return;
-    const st = useScanStore.getState();
-    if (![...st.openings, ...st.objects].some((o) => o.id === ouvertAuToucher.current)) {
-      ouvertAuToucher.current = null;
-      return;
-    }
-    rangerLEdition();
-    setEditMode(false);
-  }, [
-    editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
-    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rangerLEdition, setEditMode,
-  ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
   const ancrerLesAstuces = useCallback(() => {
@@ -4677,7 +4612,16 @@ export function ResultScreen() {
     // Sortir d'un mode, c'est abandonner ce qu'on y avait commencé.
     seulGeste();
     setEditMode((e) => {
-      if (e) rangerLEdition();
+      if (e) {
+        setSelectedWallId(null);
+        // Un meuble ne se tient qu'en édition : on le lâche en sortant.
+        setSelectedObjectId(null);
+        setObjDims(false);
+        // La séance de meublage finit ici : la suivante repart de la pièce.
+        derniereFamille.current = null;
+        // Le plan qu'on relit est fini : plus un mur en tirets.
+        fermerPiecesNeuves();
+      }
       return !e;
     });
   };
@@ -6001,7 +5945,6 @@ export function ResultScreen() {
             onSelectPhoto={setPhotoVue}
             showMeasures={showMeasures}
             editable={editMode}
-            toucherOuvre={toucherOuvre}
             selectedObjectId={selectedObjectId}
             meublesChoisis={meublesChoisis ?? undefined}
             onSelectionMultiple={(id) => {
@@ -6036,7 +5979,6 @@ export function ResultScreen() {
                 haptic('leger');
                 return;
               }
-              if (id) ouvrirAuToucher(id);
               seuleSelection('meuble');
               if (id) effacerRetour();
               setSelectedObjectId(id);
@@ -6091,7 +6033,6 @@ export function ResultScreen() {
             selectedOpeningId={selectedOpeningId}
             onSelectOpening={(id) => {
               if (id) {
-                ouvrirAuToucher(id);
                 seuleSelection('ouverture');
                 effacerRetour();
               }
@@ -6481,14 +6422,6 @@ export function ResultScreen() {
               });
             } : undefined}
             onSelectRoom={(id) => {
-              // Une fiche ouverte au toucher se ferme en touchant le sol : hors
-              // édition, la pièce n'y répond pas, et ce n'est pas elle qu'on visait.
-              if (id && ouvertAuToucher.current) {
-                fermerLaCarte();
-                rangerLEdition();
-                setEditMode(false);
-                return;
-              }
               seuleSelection('piece');
               if (id) effacerRetour();
               fermerPiecesNeuves(id);
@@ -6692,8 +6625,6 @@ export function ResultScreen() {
           */
           <View
             style={[styles.rangeeEnRetrait, carteOuverte && styles.rangeeCachee]}
-            // Un outil pris en main : l'Édition ne tient plus au seul meuble touché (voir `ouvertAuToucher`).
-            onTouchStart={() => (ouvertAuToucher.current = null)}
             pointerEvents={carteOuverte ? 'none' : 'box-none'}>
           <Toolbar2D
             anim={swap}

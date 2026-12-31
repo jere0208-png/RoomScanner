@@ -1,0 +1,18 @@
+# Branche d'essai, jamais fusionnée : les épreuves neuves sur l'ANCIEN code. Elles doivent échouer.
+name: Essai gestes avant
+on:
+  push:
+    branches: [essai/gestes-avant]
+permissions:
+  contents: read
+jobs:
+  avant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx jest --verbose __tests__/torsiondupincement __tests__/toucherouvre __tests__/pincerrelacher __tests__/ecranfidele __tests__/plantourne __tests__/bandeaux

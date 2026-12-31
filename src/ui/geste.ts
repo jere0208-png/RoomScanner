@@ -81,61 +81,6 @@ export function creerSeuil(seuil = GLISSEMENT_MIN) {
   };
 }
 
-/**
- * CE QUE DEUX DOIGTS DOIVENT VRILLER AVANT QUE LE PLAN TOURNE (radians).
- *
- * Accepté par le patron : pincer pour zoomer ne fait plus tourner le plan. Une
- * main qui écarte deux doigts les vrille toujours de quelques degrés, et le
- * plan sortait de travers de chaque zoom. Douze degrés : plus que cette dérive,
- * assez peu pour qu'une rotation voulue réponde tout de suite.
- */
-export const TORSION_MIN = (12 * Math.PI) / 180;
-
-/**
- * L'ÉCART SOUS LEQUEL LA ROTATION NE SE LIT PLUS (points) : un centimètre.
- * Plus près, deux doigts qui tremblent de deux millimètres vrillent leur ligne
- * de plus de douze degrés, et le plan tournait sans qu'on l'ait voulu.
- */
-export const ECART_DE_TORSION = 60;
-
-/** Un pincement en cours : l'angle d'où se compte sa rotation, si elle a commencé, et où elle en est. */
-export interface Torsion {
-  a0: number;
-  libre: boolean;
-  tourne: number;
-}
-
-/**
- * De combien le plan tourne quand la ligne des doigts est à `angle`.
- *
- * Au franchissement, `a0` avance du seuil : la rotation PART DE ZÉRO, et le
- * plan ne rattrape pas les douze degrés d'un coup. Il prend au contraire tout
- * ce qui dépasse, même quand une seule image franchit le seuil de loin : sans
- * quoi l'angle rendu dépendrait de la cadence des images. Une fois libre, elle
- * le reste : revenir sur ses pas ne remet pas le plan en prise.
- *
- * Doigts trop proches, le plan garde l'angle qu'il a, et le compte repart de
- * là quand ils s'écartent.
- */
-export function torsionDuPincement(t: Torsion, angle: number, ecart: number): number {
-  if (ecart < ECART_DE_TORSION) {
-    t.a0 = angle - t.tourne;
-    return t.tourne;
-  }
-  let twist = angle - t.a0;
-  if (twist > Math.PI) twist -= 2 * Math.PI;
-  if (twist < -Math.PI) twist += 2 * Math.PI;
-  if (!t.libre && Math.abs(twist) <= TORSION_MIN) return 0;
-  if (!t.libre) {
-    const seuil = Math.sign(twist) * TORSION_MIN;
-    t.libre = true;
-    t.a0 += seuil;
-    twist -= seuil;
-  }
-  t.tourne = twist;
-  return twist;
-}
-
 /** Où était le doigt, sur l'écran : ce qu'on a le droit de garder d'un évènement. */
 export interface PlaceDuDoigt {
   nativeEvent: { pageX: number; pageY: number };
@@ -152,3 +97,13 @@ export interface PlaceDuDoigt {
 export const placeDuDoigt = (e: PlaceDuDoigt): PlaceDuDoigt => ({
   nativeEvent: { pageX: e.nativeEvent.pageX, pageY: e.nativeEvent.pageY },
 });
+
+// ESSAI, JAMAIS FUSIONNÉ : l'ancienne règle sous le nouveau nom, pour voir les épreuves neuves échouer sur l'ancien code.
+export const TORSION_MIN = (12 * Math.PI) / 180;
+export const ECART_DE_TORSION = 60;
+export function torsionDuPincement(t: { a0: number }, angle: number, _ecart: number): number {
+  let twist = angle - t.a0;
+  if (twist > Math.PI) twist -= 2 * Math.PI;
+  if (twist < -Math.PI) twist += 2 * Math.PI;
+  return twist;
+}
