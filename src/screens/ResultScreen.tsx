@@ -1795,7 +1795,7 @@ export function ResultScreen() {
           : []),
         {
           label: 'Modifier',
-          hint: 'Ouvre son mur : liens, cotes, hauteur.',
+          hint: 'Ouvre son mur : liens, mesures, hauteur.',
           icon: 'regle' as const,
           onPress: () => {
             setEditMode(true);

@@ -36,7 +36,7 @@ const fichiers = (d: string): string[] =>
 const seLit = (t: string) => /(^|[\s'’«])(Cotes?|cotes?|coter|cotent)(?=$|[\s.,:;»])/.test(t) && /[A-ZÀ-Ý ]/.test(t.trim());
 
 function phrases(fichier: string): string[] {
-  const code = ts.createSourceFile(fichier, fs.readFileSync(path.join(SRC, fichier), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const code = ts.createSourceFile(fichier, fs.readFileSync(path.join(SRC, fichier), 'utf8'), ts.ScriptTarget.Latest, true);
   const out: string[] = [];
   const voir = (n: ts.Node) => {
     if (ts.isStringLiteralLike(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) out.push(n.text);

@@ -67,5 +67,30 @@ Deux lecteurs : un indice, pas une statistique.
 - **Garder** : le bonhomme pour avancer, les noms des pièces. Deux sur deux.
 - « Terminer » inquiète les deux (« est-ce que ça ferme tout ? »). Changé, accepté par le patron (31/12) : « Retour au plan ». Entré depuis la 3D, on y revient : là, c'est « Retour » (`retourdevisite`).
 
+## Portes, meubles, export et « Mes plans », lus le 31/12 (deux lecteurs par page)
+
+### Ajouter une porte sur un mur
+- But : une porte qui coulisse. **Garder** : « Coulissante », deux sur deux.
+- « À galandage » n'est compris par personne, et le dessin à la flèche à moitié. Changé : le terme du métier reste, « Rentre dans le mur » s'écrit dessous (`motsduparticulier`).
+
+### Ajouter un meuble
+- But : un canapé dans le salon. Ils y arrivent, par « Rechercher » ou « Séjour », mais les deux hésitent : « Séjour » est coupé au bord, et l'on ne voit que des lits.
+- « À vos cotes » : personne ne sait ce qu'est une cote. Changé partout à l'écran : « mesures », ou « à vos dimensions » (`motsduparticulier`). Sur le papier (PDF, DXF), « cotes » reste : il se remet à un artisan.
+- Proposé, planche faite : les familles rangées par usage, Séjour en premier.
+
+### Exporter
+- But : envoyer le plan sans payer. **Garder** : « Image du plan, GRATUIT », deux sur deux.
+- « DXF » n'est pas compris, mais il est sous « Autres formats » : on n'y touche pas. Changé : « avec le logo EchoPlan ».
+
+### « Mes plans »
+- But : donner un nom au plan. **Échec pour un sur deux** : la retraitée a peur des trois points (« que ça supprime le plan ») et taperait le nom dans la recherche.
+- Les deux s'étonnent du « 31/12 » dans le nom et ne savent pas ce que fait « Récents ».
+- Proposé, planche faite : « Donner un nom » sur la ligne d'un plan que l'app a nommé seule ; on écrit sur place, sans fenêtre.
+
+### « Décorer »
+- « Ambiance » n'est compris par aucun des deux (« une ambiance lumineuse ou un style ? »), et « Lampes » juste à côté renforce le doute. « Cette pièce » non plus : on ne voit pas que c'est un choix.
+- Proposé, planche faite : « Style », et les deux choix côte à côte, « Cette pièce » et « Toutes ».
+
 ## Pas lues, dans l'ordre où un nouveau les rencontre
-Fin du scan quand un mur manque ou qu'il n'y en a aucun ; 3D ; partage ; menu du plan ; ajouter un meuble ; décorer ; dessiner ; tracer les murs ; accueil avec un plan ; mes plans (vide, rempli) ; profil ; mesurer ; afficher ; menu de la pièce ; hauteur, fiche, couper, fusionner ; plan PDF ; notifications ; poser une question.
+Images et buts prêts : le sens d'ouverture d'une porte, une fenêtre, un meuble choisi, autres formats, page du PDF, offre Pro, accueil avec un plan, menu d'un plan, « Mes plans » vide, profil, poser une question.
+À préparer : fin du scan quand un mur manque ou qu'il n'y en a aucun ; 3D ; menu du plan ; dessiner ; tracer les murs ; mesurer ; afficher ; menu de la pièce ; hauteur, fiche, couper, fusionner ; notifications.
