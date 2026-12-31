@@ -7881,7 +7881,8 @@ export function ResultScreen() {
                     },
                   ]
                 : []),
-              ...(selectedOpening.type !== 'door'
+              // Un passage libre n'a pas de volet ; un coffre qu'on y trouverait se retire encore.
+              ...(selectedOpening.type === 'window' || (selectedOpening.type === 'opening' && selectedOpening.coffre)
                 ? [
                     {
                       /*
@@ -8244,8 +8245,9 @@ export function ResultScreen() {
                 chambre partent du flanc d'un mur, pas de son bout. Deux
                 fantômes au milieu de CE mur, un de chaque côté ; la
                 position exacte se tape ensuite au centimètre.
+                Ni cloison ni peinture sur un garde-corps : il est à jour.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Cloison en T',
                 mot: 'Cloison',
                 icone: SOLAIRES.plus,
@@ -8287,7 +8289,7 @@ export function ResultScreen() {
                     });
                   }
                 },
-              },
+              }]),
               /*
                 LE CAISSON SOUS PLAFOND — diagnostic du patron : « le coffre
                 en haut du mur ne se détecte pas au scan ». Le scan le
