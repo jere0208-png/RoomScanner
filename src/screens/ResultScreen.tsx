@@ -2396,7 +2396,15 @@ export function ResultScreen() {
     }
     // Le nouveau scan est moins bon que l'ancien : ce bouton-là y ramène.
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
-    else continuerAvecCePlan();
+    else {
+      continuerAvecCePlan();
+      /*
+        DANS LE MÊME GESTE — sinon l'écran se dessinait en entier sans
+        l'installation, l'effet de `DesLArrivee` la posait, et tout se redessinait
+        avant la première image : la pastille « Continuer » restait figée.
+      */
+      if (arrivage && modeElec) integrerLeScan();
+    }
     if (vue === '3d') direCommentIncliner();
   };
   const refaitEnRoute = useRef(false);
