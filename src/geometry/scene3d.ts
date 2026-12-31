@@ -44,6 +44,8 @@ import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
+import { contexteDuPoint } from './lumieres';
+import { luminaireDe } from './luminaires';
 import type { TraceGaine } from './routing';
 import {
   FIXTURES,
@@ -52,6 +54,7 @@ import {
   facePoint,
   wallFace,
   type Fixture,
+  pieceDuCote as pieceDeLaFace,
 } from './electrical';
 
 export interface P3 {
@@ -3590,6 +3593,9 @@ export function buildScene(
           return { x: q.x, y: fy, z: q.z };
         },
         { nx: face.nx, nz: face.nz },
+        lot.some((f) => f.kind === 'applique')
+          ? contexteDuPoint(pieceDeLaFace(w, lot[0].side, walls, opts.rooms), w.height, opts.rooms)
+          : undefined,
       ),
     );
 
@@ -3868,7 +3874,7 @@ export function buildScene(
           nz: 0,
           trace: tr.map((q) => ({ x: q.x - tr[0].x, z: q.z - tr[0].z })),
           ferme: cl.ferme,
-          ...(dedans ? { profile: true } : null),
+          luminaire: luminaireDe(cl.luminaire, 'led', contexteDuPoint(cl.roomId, haut, opts.rooms)),
         });
       }
       const teinteDuRuban = dedans ? '#F3F1EA' : spec.color;
@@ -3962,6 +3968,9 @@ export function buildScene(
       id: `cl-${cl.id}`,
       genre: 'plafond',
       plafond: cl.kind,
+      ...(cl.kind === 'dcl' || cl.kind === 'spot' || cl.kind === 'applique'
+        ? { luminaire: luminaireDe(cl.luminaire, cl.kind, contexteDuPoint(cl.roomId, haut, opts.rooms, cl.at, objects)) }
+        : null),
       x: cl.at.x,
       y: haut,
       z: cl.at.z,

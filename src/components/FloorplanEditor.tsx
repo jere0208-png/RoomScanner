@@ -4579,7 +4579,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     bas. Une couche gardée d'un rendu à l'autre ne peut pas capturer les
     fonctions de CE rendu — elle lirait une sélection périmée.
   */
+  const doigtSurLaFeuille = () => (dernierToucher.current ? fMots.versFeuille(dernierToucher.current) : null);
   const actes = useRef({
+    doigtSurLaFeuille,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -4594,6 +4596,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     selectedRoomId,
   });
   actes.current = {
+    doigtSurLaFeuille,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -6025,27 +6028,41 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
   const doigtsDesCotes = useMemo(() => {
     if (!mMots || !editable || !showMeasures) return null;
-    // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
-    const cibles = (cle: string, autour: number) => walls.map((w) => {
+    const poses = walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
-      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return null;
+      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
       const ancre = pose.attache ?? pose.pied ?? pose;
       const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
-      const [x, y] = [pose.x - ancre.x, pose.y - ancre.y];
-      return (
-        <SousLeMot key={`${cle}-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
+      return [{ id: w.id, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
+    });
+    const cibles = (cle: string, autour: number, choisir: (id: string) => () => void) =>
+      poses.map(({ id, ancre, p, x, y, angle }) => (
+        <SousLeMot key={`${cle}-cote-${id}`} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
           <Rect
             x={x - p.w / 2 - autour}
             y={y - p.h / 2 - autour}
             width={p.w + 2 * autour}
             height={p.h + 2 * autour}
             fill="transparent"
-            transform={`rotate(${lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle}, ${x}, ${y})`}
+            transform={`rotate(${angle}, ${x}, ${y})`}
           />
         </SousLeMot>
-      );
-    });
-    return { dessus: cibles('doigt', 0), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes) };
+      ));
+    // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
+    const laPlusProche = (id: string) => () => {
+      const doigt = actes.current.doigtSurLaFeuille();
+      if (!doigt) return appuiDuMur(id)();
+      const ecart = ({ ancre, p, x, y, angle }: (typeof poses)[number]) => {
+        const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
+        return Math.hypot(
+          Math.max(0, Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) - (p.w / 2) * reduitCotes),
+          Math.max(0, Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) - (p.h / 2) * reduitCotes),
+        );
+      };
+      appuiDuMur(poses.reduce((m, q) => (ecart(q) < ecart(m) ? q : m)).id)();
+    };
+    // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
+    return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
   }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes, encreCotes]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
@@ -6517,7 +6534,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             </SurLaFeuille>
             <SurLaFeuille f={fMots}>{coucheDesFonds}</SurLaFeuille>
             {/* Tout au fond : la tolérance d'une cote ne prend que l'appui dont personne ne veut. */}
-            <SurLaFeuille f={fMots}>{doigtsDesCotes?.autour}</SurLaFeuille>
+            {doigtsDesCotes ? <SurLaFeuille f={fMots}>{doigtsDesCotes.autour}</SurLaFeuille> : null}
             <SurLaFeuille f={fTraits}>
             {/* La pièce qu'on glisse : son sol suit le doigt (voir `SolEnVol`). */}
             <SolEnVol mapping={mTraits!} parts={parts} />

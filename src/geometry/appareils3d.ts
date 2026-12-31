@@ -27,8 +27,9 @@
  *     ses rangées de modules derrière une porte fumée), l'APPLIQUE (un
  *     cylindre qui éclaire en haut et en bas), le THERMOSTAT et son écran,
  *     la BOÎTE DE DÉRIVATION et ses quatre vis ;
- *   — au plafond : le SPOT et sa collerette, la DCL — rosace, câble,
- *     douille, ampoule —, le PLAFONNIER, le VENTILATEUR et ses pales de
+ *   — les LUMINAIRES, au plafond et au mur : ceux du catalogue (`luminaires`),
+ *     fabriqués dans `luminaires3d` ;
+ *   — au plafond : le VENTILATEUR et ses pales de
  *     bois, le DÉTECTEUR DE FUMÉE, la CAMÉRA en dôme, la BOUCHE DE VMC et
  *     ses gorges, le DÉTECTEUR DE PRÉSENCE.
  *
@@ -59,6 +60,8 @@ import {
 } from './modeles3d';
 import { FIXTURES, PLAQUE, boxOffsets, postsOf, type Fixture, type FixtureKind } from './electrical';
 import type { CeilingKind } from './ceiling';
+import { luminaireDe, luminaireParDefaut, type Contexte, type Luminaire, type LuminaireComplet, type PointDeLumiere } from './luminaires';
+import { fabriquerLuminaire } from './luminaires3d';
 import { dimensionsDuCoffret, type GenreDeModule, type RailDuTableau } from './existant';
 
 type V3 = [number, number, number];
@@ -136,8 +139,8 @@ export interface PoseDAppareil {
   trace?: { x: number; z: number }[];
   /** Le ruban fait le tour : il revient à son départ. */
   ferme?: boolean;
-  /** Vu de la pièce (la visite) : le ruban dans son profilé, au nu du plafond (voir `profileDuRuban`). */
-  profile?: boolean;
+  /** Ce qui y est posé, réglages remplis (voir `luminaires`) — un point lumineux, une applique, un ruban. */
+  luminaire?: LuminaireComplet;
   /**
    * LE RAIL D'UN TABLEAU RELEVÉ — ses rangées et ses organes, à leur place.
    * Absent : le tableau générique, quatre rangées garnies.
@@ -159,6 +162,17 @@ export function seMetSousPlaque(kind: FixtureKind): boolean {
   return !HORS_PLAQUE.has(kind);
 }
 const HORS_PLAQUE = new Set<FixtureKind>(['applique', 'tableau', 'thermostat', 'boite']);
+
+/** Le point lumineux que porte cette pose, s'il se garnit d'un luminaire du catalogue. */
+export function pointDe(p: PoseDAppareil): PointDeLumiere | null {
+  if (p.genre === 'applique') return 'mural';
+  if (p.genre !== 'plafond') return null;
+  return p.plafond === 'dcl' || p.plafond === 'spot' || p.plafond === 'applique' || p.plafond === 'led' ? p.plafond : null;
+}
+
+/** Son luminaire ; sans pièce connue (une vignette, une épreuve), le défaut sobre du point. */
+export const luminaireDeLaPose = (p: PoseDAppareil, point: PointDeLumiere): LuminaireComplet =>
+  p.luminaire ?? luminaireParDefaut(point);
 
 // ---------------------------------------------------------- les contours
 
@@ -581,61 +595,6 @@ function mecanisme(a: Atelier, kind: FixtureKind, cx: number, cy: number) {
 // ---------------------------------------------------- hors gabarit, au mur
 
 /**
- * L'APPLIQUE : un coin de lumière, comme celle du catalogue — étroit contre
- * le mur, large devant, et ouvert en haut et en bas : ses deux faisceaux
- * lavent le mur au-dessus et au-dessous. Blanche, sur sa platine.
- */
-function applique(a: Atelier) {
-  const L = 6;
-  const zM = 0.6;
-  const zA = 8.4;
-  const hM = 1.9;
-  const hA = 3.6;
-  a.boite(-2.2, 2.2, -2.2, 2.2, 0, zM, 'laque', T.plaque, { r: [0.5, 0.5, 0.2], seg: 1, sans: ['avant'] });
-  // L'avant, et les deux flancs en trapèze.
-  a.polygone(
-    [
-      [-L, -hA, zA],
-      [L, -hA, zA],
-      [L, hA, zA],
-      [-L, hA, zA],
-    ],
-    AVANT,
-    'laque',
-    T.plaque,
-  );
-  for (const sx of [-1, 1]) {
-    a.polygone(
-      [
-        [sx * L, -hM, zM],
-        [sx * L, -hA, zA],
-        [sx * L, hA, zA],
-        [sx * L, hM, zM],
-      ],
-      [sx, 0, 0],
-      'laque',
-      T.plaque,
-    );
-  }
-  // Les deux ouvertures, allumées : le dessus regarde le plafond, le dessous le sol.
-  const pente = Math.hypot(zA - zM, hA - hM);
-  for (const sy of [1, -1]) {
-    const n: V3 = [0, (sy * (zA - zM)) / pente, -(hA - hM) / pente];
-    a.polygone(
-      [
-        [-L, sy * hM, zM],
-        [L, sy * hM, zM],
-        [L, sy * hA, zA],
-        [-L, sy * hA, zA],
-      ],
-      n,
-      'lumiere',
-      T.lumiere,
-    );
-  }
-}
-
-/**
  * LE TABLEAU : un coffret blanc, une porte de verre fumé, et derrière elle
  * quatre rangées — un interrupteur différentiel en tête, ses disjoncteurs, et
  * des obturateurs pour les places libres, comme sur un tableau qu'on vient de
@@ -786,177 +745,6 @@ function boite(a: Atelier, W: number, H: number) {
 
 // -------------------------------------------------------------- au plafond
 
-function spot(a: Atelier) {
-  a.tour(
-    [
-      [3.1, -0.05, true],
-      [3.1, -0.38, true],
-      [4.5, -0.38, true],
-      [4.6, 0],
-    ],
-    0,
-    0,
-    'laque',
-    T.plaque,
-    { seg: 32 },
-  );
-  a.tour([[0, -0.2], [3.1, -0.2]], 0, 0, 'lumiere', T.lumiere, { seg: 32 });
-}
-
-/**
- * D'OÙ PART LA LUMIÈRE, SOUS LE PLAFOND (m) — relevé du patron : « le point
- * lumineux des DCL est mal placé, il doit émettre à partir de l'ampoule et
- * pas de son support ». L'ampoule de la DCL pend au bout de son câble : son
- * centre est à 59 cm sous la rosace (voir `dcl`, en centimètres) ; un spot
- * et un plafonnier rayonnent au ras du plafond ; un ventilateur sous son
- * moteur. Le halo de la maquette et la lumière du natif partent de là.
- */
-export const DESCENTE_DE_LA_LUMIERE: Partial<Record<CeilingKind, number>> = {
-  dcl: 0.59,
-  spot: 0.03,
-  applique: 0.08,
-  ventilateur: 0.37,
-  led: 0.05,
-};
-
-function dcl(a: Atelier) {
-  // La rosace, le câble textile, la douille, l'ampoule.
-  a.tour(
-    [
-      [0, -2.3],
-      [4.4, -2.3, true],
-      [5.0, 0],
-    ],
-    0,
-    0,
-    'laque',
-    T.plaque,
-    { seg: 28 },
-  );
-  a.tube([0, -2.3, 0], [0, -46, 0], 0.26, 0.26, 'noir', T.anthracite, { seg: 8, bouts: 'aucun' });
-  a.tour(
-    [
-      [0, -53],
-      [1.75, -52.8, true],
-      [1.75, -46.5],
-      [0.9, -45.6],
-      [0.26, -45.5],
-    ],
-    0,
-    0,
-    'laque',
-    T.plaque,
-    { seg: 20 },
-  );
-  a.tour(
-    [
-      [0, -64.5],
-      [2.2, -63.8],
-      [3.3, -61.8],
-      [3.0, -58.6],
-      [1.6, -55.6],
-      [1.35, -53],
-    ],
-    0,
-    0,
-    'lumiere',
-    T.lumiere,
-    { seg: 24 },
-  );
-}
-
-/**
- * LE RUBAN LED — son diffuseur, le long de son tracé, juste sous le plafond.
- *
- * Relevé du patron : « la LED s'allume bien si liée à un interrupteur ? »
- * Non : sans modèle, le ruban n'était pas une lampe — l'interrupteur de la
- * visite n'avait rien à allumer. Il a désormais son diffuseur, un tube
- * opalin de 2,4 cm qui court sur tout le tracé (en centimètres, relatif à
- * son premier point) : éteint, il est d'un blanc laiteux ; allumé, il
- * rayonne comme celui de n'importe quel luminaire (`lumiere`).
- */
-function ruban(a: Atelier, p: PoseDAppareil) {
-  const tr = p.trace ?? [];
-  const chemin = p.ferme && tr.length > 2 ? [...tr, tr[0]] : tr;
-  if (p.profile) {
-    profileDuRuban(a, chemin, !!p.ferme && tr.length > 2);
-    return;
-  }
-  for (let i = 0; i + 1 < chemin.length; i++) {
-    const q0 = chemin[i];
-    const q1 = chemin[i + 1];
-    a.tube([q0.x * 100, -4.5, q0.z * 100], [q1.x * 100, -4.5, q1.z * 100], 1.2, 1.2, 'lumiere', T.lumiere, {
-      seg: 8,
-      bouts: 'deux',
-    });
-  }
-}
-
-/**
- * LE RUBAN TEL QU'IL SE POSE — capture du patron, visite de sa cuisine
- * (30/12/2026) : la LED y courait en trait bleu, le symbole du plan. En vrai,
- * c'est un profilé d'aluminium laqué blanc, plaqué au plafond, large de 2,4 cm
- * et haut de 1,3, et son diffuseur opalin, éteint, en retrait entre deux
- * joues. Trois petites poutres par tronçon : trente-six triangles.
- */
-function profileDuRuban(a: Atelier, chemin: { x: number; z: number }[], ferme: boolean) {
-  const LARGE = 2.4;
-  const JOUE = 0.35;
-  for (let i = 0; i + 1 < chemin.length; i++) {
-    const p = chemin[i];
-    const q = chemin[i + 1];
-    const L = Math.hypot(q.x - p.x, q.z - p.z);
-    if (L < 1e-6) continue;
-    const u = { x: (q.x - p.x) / L, z: (q.z - p.z) / L };
-    const w = { x: -u.z, z: u.x };
-    // Aux angles, chaque tronçon va jusqu'au nu extérieur de l'autre.
-    const g = ferme || i > 0 ? LARGE / 2 : 0;
-    const d = ferme || i + 2 < chemin.length ? LARGE / 2 : 0;
-    const poutre = (w0: number, w1: number, y0: number, mat: 'laque' | 'lumiere', teinte: string) => {
-      const coin = (bout: 0 | 1, t: number, y: number): [number, number, number] => {
-        const o = bout ? q : p;
-        const s = bout ? d : -g;
-        return [o.x * 100 + u.x * s + w.x * t, y, o.z * 100 + u.z * s + w.z * t];
-      };
-      a.bloc(
-        [y0, -0.05].flatMap((y) => [coin(0, w0, y), coin(1, w0, y), coin(1, w1, y), coin(0, w1, y)]),
-        mat,
-        teinte,
-      );
-    };
-    poutre(-LARGE / 2, -LARGE / 2 + JOUE, -1.3, 'laque', T.plaque);
-    poutre(LARGE / 2 - JOUE, LARGE / 2, -1.3, 'laque', T.plaque);
-    poutre(-LARGE / 2 + JOUE, LARGE / 2 - JOUE, -1.05, 'lumiere', T.lumiere);
-  }
-}
-
-function plafonnier(a: Atelier) {
-  a.tour(
-    [
-      [12.2, -6.0, true],
-      [14.0, -5.6, true],
-      [14.0, 0],
-    ],
-    0,
-    0,
-    'laque',
-    T.plaque,
-    { seg: 40 },
-  );
-  a.tour(
-    [
-      [0, -6.6],
-      [8.0, -6.4],
-      [12.2, -6.0],
-    ],
-    0,
-    0,
-    'lumiere',
-    T.lumiere,
-    { seg: 40 },
-  );
-}
-
 /**
  * LE VENTILATEUR : sa tige, son moteur, son plafonnier, et trois pales de
  * bois de 1,10 m d'envergure — un ventilateur se voit à son envergure, que
@@ -1106,6 +894,8 @@ function detecteur(a: Atelier) {
 
 /** Le modèle d'un appareil, dans son repère local, en centimètres. */
 export function fabriquerAppareil(p: PoseDAppareil): ModeleLocal {
+  const point = pointDe(p);
+  if (point) return fabriquerLuminaire(luminaireDeLaPose(p, point), p.trace ? { points: p.trace, ferme: !!p.ferme } : undefined);
   const a = new Atelier();
   const cm = (m: number) => m * 100;
   switch (p.genre) {
@@ -1116,9 +906,6 @@ export function fabriquerAppareil(p: PoseDAppareil): ModeleLocal {
       postes.forEach((q, k) => mecanisme(a, q.kind, fenetres[k][0], fenetres[k][1]));
       break;
     }
-    case 'applique':
-      applique(a);
-      break;
     case 'tableau':
       tableau(a, cm(p.largeur ?? 0.55), cm(p.hauteur ?? 0.65), 9, p.rail);
       break;
@@ -1130,20 +917,8 @@ export function fabriquerAppareil(p: PoseDAppareil): ModeleLocal {
       break;
     case 'plafond':
       switch (p.plafond) {
-        case 'spot':
-          spot(a);
-          break;
-        case 'dcl':
-          dcl(a);
-          break;
-        case 'applique':
-          plafonnier(a);
-          break;
         case 'ventilateur':
           ventilateur(a);
-          break;
-        case 'led':
-          ruban(a, p);
           break;
         case 'daaf':
           daaf(a);
@@ -1173,6 +948,8 @@ export interface PosteSurLaFace {
   /** Le gabarit de cet appareil (m) — pour ce qui n'est pas une plaque. */
   w: number;
   h: number;
+  /** Une applique : le luminaire choisi, tel qu'enregistré. */
+  luminaire?: Luminaire;
 }
 
 /**
@@ -1187,7 +964,7 @@ export function postesDuLot(lot: Fixture[], xDe: (f: Fixture) => number): PosteS
     const gauche = xDe(f) - sp.w / 2;
     const offs = boxOffsets(f.kind);
     postsOf(f.kind).forEach((k, i) =>
-      out.push({ kind: k, x: gauche + offs[i], y: f.height, source: f.id, w: sp.w, h: sp.h }),
+      out.push({ kind: k, x: gauche + offs[i], y: f.height, source: f.id, w: sp.w, h: sp.h, ...(f.luminaire ? { luminaire: f.luminaire } : null) }),
     );
   }
   return out;
@@ -1209,6 +986,8 @@ export function posesDUnLot(
   /** Un point de la face : abscisse le long du mur, altitude (m) → la scène. */
   surLeMur: (x: number, y: number) => { x: number; y: number; z: number },
   n: { nx: number; nz: number },
+  /** La pièce que regarde cette face : elle décide du luminaire d'une applique qui n'en a pas. */
+  piece?: Contexte,
 ): PoseDAppareil[] {
   const out: PoseDAppareil[] = [];
   const enPlaque = postes.filter((q) => seMetSousPlaque(q.kind));
@@ -1220,6 +999,7 @@ export function posesDUnLot(
       genre: q.kind as GenreDAppareil,
       largeur: q.w,
       hauteur: q.h,
+      ...(q.kind === 'applique' ? { luminaire: luminaireDe(q.luminaire, 'mural', piece) } : null),
       wallId,
       ...c,
       ...n,
@@ -1260,7 +1040,8 @@ function cleDe(p: PoseDAppareil): string {
     p.genre,
     p.plafond ?? '',
     // Deux rubans de tracés différents n'ont pas le même modèle.
-    (p.trace ?? []).map((q) => `${q.x.toFixed(3)},${q.z.toFixed(3)}`).join(';') + (p.ferme ? '@' : '') + (p.profile ? 'P' : ''),
+    (p.trace ?? []).map((q) => `${q.x.toFixed(3)},${q.z.toFixed(3)}`).join(';') + (p.ferme ? '@' : ''),
+    p.luminaire ? JSON.stringify(p.luminaire) : '',
     (p.largeur ?? 0).toFixed(4),
     (p.hauteur ?? 0).toFixed(4),
     (p.postes ?? []).map((q) => `${q.kind}@${q.dx.toFixed(4)},${q.dy.toFixed(4)}`).join(';'),
@@ -1308,26 +1089,26 @@ export function modeleDAppareil(p: PoseDAppareil): ModeleLocal {
 export function groupesDesAppareils(
   poses: PoseDAppareil[],
   /**
-   * Le rang de chaque LAMPE, par identifiant de pose (voir `lumieres`) : le
-   * diffuseur d'une lampe forme alors son propre groupe, que la visite garde
-   * éteint. Sans rangs, tous les diffuseurs restent allumés — la maquette.
+   * La visite calcule d'avance la lumière de ses luminaires (voir `lumieres`) :
+   * leurs matières partent à part, marquées, pour que ce calcul sache qu'elles
+   * ne font pas d'ombre à leur propre lampe. Un seul rang pour tous : quarante
+   * spots se dessinent en un appel par matière, pas en quarante.
    */
-  lampes?: ReadonlyMap<string, number>,
+  marquerLesLuminaires = false,
 ): GroupeLocal[] {
   const groupes = new Map<string, GroupeLocal>();
   for (const p of poses) {
-    const rang = lampes?.get(p.id);
+    const marque = marquerLesLuminaires && (pointDe(p) !== null || p.plafond === 'ventilateur');
     const modele = modeleDAppareil(p);
     const auPlafond = p.genre === 'plafond';
     const X: V3 = auPlafond ? [1, 0, 0] : [p.nz, 0, -p.nx];
     const Y: V3 = [0, 1, 0];
     const Z: V3 = auPlafond ? [0, 0, 1] : [p.nx, 0, p.nz];
     for (const gl of modele.groupes) {
-      const diffuseur = gl.mat === 'lumiere' && rang !== undefined;
-      const cle = diffuseur ? `${gl.mat}|${gl.couleur}|L${rang}` : `${gl.mat}|${gl.couleur}`;
+      const cle = `${marque ? 'L|' : ''}${gl.mat}|${gl.couleur}`;
       let g = groupes.get(cle);
       if (!g) {
-        g = { mat: gl.mat, couleur: gl.couleur, v: [], i: [], ...(diffuseur ? { lampe: rang } : null) };
+        g = { mat: gl.mat, couleur: gl.couleur, v: [], i: [], ...(marque ? { lampe: 0 } : null) };
         groupes.set(cle, g);
       }
       const base = g.v.length / PAR_SOMMET;

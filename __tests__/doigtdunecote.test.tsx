@@ -20,11 +20,11 @@ import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
 
 let t: TestRenderer.ReactTestRenderer;
+beforeEach(() => act(() => useScanStore.getState().ouvrirExemple()));
 afterEach(() => act(() => t.unmount()));
 
 const cle = (n: ReactTestInstance) => String((n as unknown as { _fiber: { key: unknown } })._fiber.key);
 const monter = (props: Record<string, unknown> = {}) => {
-  act(() => useScanStore.getState().ouvrirExemple());
   act(() => {
     t = TestRenderer.create(<FloorplanEditor showMeasures showFixtures={false} editable selectedWallId={null} onSelectWall={() => {}} onSelectObject={() => {}} onSelectOpening={() => {}} onEditRoomName={() => {}} {...props} />);
   });
@@ -61,7 +61,6 @@ it('elle est sous tout ce qui se touche : arcs, murs, meubles, noms et cotes', (
 });
 
 it('le mur choisi n’en a pas : toucher à côté de lui le lâche', () => {
-  act(() => useScanStore.getState().ouvrirExemple());
   const id = useScanStore.getState().walls[0].id;
   monter({ selectedWallId: id });
   expect(cibles('autour-cote-').length).toBeGreaterThan(0);
@@ -71,4 +70,25 @@ it('le mur choisi n’en a pas : toucher à côté de lui le lâche', () => {
 it('en lecture, une cote se lit et ne se touche pas', () => {
   monter({ editable: false });
   expect(cibles('autour-cote-')).toHaveLength(0);
+});
+
+it('deux tolérances qui se recouvrent : la cote la plus proche du doigt gagne, pas la dernière peinte', () => {
+  const choisis: (string | null)[] = [];
+  // Sans baie : une fenêtre à treize points du doigt passe avant le mur, et c'est voulu.
+  act(() => useScanStore.setState({ openings: [] }));
+  monter({ onSelectWall: (id: string | null) => choisis.push(id) });
+  const hote = t.root.findAll((n) => typeof n.props.onTouchStart === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
+  const autour = cibles('autour-cote-');
+  for (const visee of autour) {
+    const r = visee.findByType(Rect).props;
+    const { ancre, reduit } = visee.props;
+    // Le milieu du chiffre, à trois points près : ni tout à fait dessus, ni plus près d'une autre.
+    const p = { x: ancre.x + (r.x + r.width / 2) * reduit + 3, y: ancre.y + (r.y + r.height / 2) * reduit + 3 };
+    act(() => hote.props.onTouchStart({ nativeEvent: { pageX: p.x, pageY: p.y, locationX: p.x, locationY: p.y, touches: [1] } }));
+    // Quelle que soit la cible qui a reçu l'appui.
+    for (const recue of autour) {
+      act(() => recue.props.onPress());
+      expect(choisis.pop()).toBe(cle(visee).slice(12));
+    }
+  }
 });
