@@ -14,9 +14,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
-import { Rect } from 'react-native-svg';
+import { Rect, Text as SvgText } from 'react-native-svg';
+import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { act } from 'react-test-renderer';
 import * as abreviations from '../src/geometry/floorplan';
+import { useScanStore } from '../src/store/scanStore';
+import { aLEcran } from '../tools/epreuves/feuille';
 import { cotes, monterLePlan, noms } from '../tools/epreuves/motsDuPlan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -111,4 +114,31 @@ it('de près, la longueur entière d’une façade reste, au-delà du détail', 
   // Le détail de la même façade est là aussi : « 0,90 », « 1,40 ».
   expect(vues.some((x) => x.startsWith('0,90 @'))).toBe(true);
   expect(vues.filter((x) => x.startsWith('1,40 @')).length).toBeGreaterThan(1);
+});
+
+it('un nom à trois lignes ne glisse pas sous lui-même quand ses lettres s’arrêtent de grandir', () => {
+  // Sans meubles, chaque nom porte aussi ses dimensions, comme sur un T2 fraîchement scanné.
+  const { r, doigts } = monter({ editable: false }, 375);
+  act(() => useScanStore.setState({ objects: [] }));
+  /** Du point du plan où le nom est accroché à sa première ligne, en points du plan de l'ouverture. */
+  const lignes = (zoom: number) =>
+    new Map(
+      r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²/.test(n.props.mots)).map((n) => {
+        const t = n.findAllByType(SvgText)[0];
+        const a = aLEcran(t, n.props.ancre);
+        const b = aLEcran(t, { x: Number(t.props.x), y: Number(t.props.y) - t.props.fontSize * 0.35 });
+        return [String(n.props.mots).split('\n')[0], [(b.x - a.x) / zoom, (b.y - a.y) / zoom]] as const;
+      }),
+    );
+  const depart = lignes(1);
+  expect(r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && n.props.mots.split('\n').length === 3).length).toBeGreaterThan(1);
+  let zoom = 1;
+  for (const k of [1.6, 1.6, 1.5]) {
+    doigts.pincer(k)();
+    zoom *= k;
+    for (const [nom, [x, y]] of lignes(zoom)) {
+      const la = depart.get(nom);
+      if (la) expect([nom, Math.hypot(x - la[0], y - la[1]) < 0.3]).toEqual([nom, true]);
+    }
+  }
 });
