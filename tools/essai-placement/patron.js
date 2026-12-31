@@ -4,7 +4,7 @@ const fs = require('fs');
 const [, , sortie, theme, t0, plans] = process.argv;
 const [width, height] = t0.split('x').map(Number);
 // Le point fixe du pincement est calculé pour amener la pièce au milieu de l'écran.
-const VUES = [['04', 'studio'], ['05', 'chambre', 137, 494, 60, 156], ['05', 'salle-d-eau', 286, 459, 50, 160]];
+const VUES = [['04', 'studio'], ['05', 'chambre', 137, 494, 60, 156], ['05', 'salle-d-eau', 299, 462, 60, 150], ['05', 'sigles-de-pres', 286, 459, 50, 160]];
 (async () => {
   const tous = JSON.parse(fs.readFileSync(plans, 'utf8'));
   for (const [no, nom, x, y, de, a] of VUES) {
