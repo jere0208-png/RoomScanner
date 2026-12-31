@@ -67,6 +67,11 @@ const FINALISTES = 80;
 
 // ------------------------------------------------------------- 2. combiner
 
+/** Là où l'on mange, là où l'on prépare debout : chacun veut SA lampe, l'une ne remplace pas l'autre. */
+const estUnPlateau = (b: Besoin) => b.quoi === 'manger' || b.quoi === 'ilot';
+/** Combien de plateaux ces couches éclairent. */
+const plateauxServis = (l: Lecture, cs: CoucheDeLumiere[]) => l.besoins.filter((b) => estUnPlateau(b) && cs.some((c) => c.besoin === b || c.sert?.has(b))).length;
+
 /** Les réponses aux activités de la pièce : une solution pour chacune, ou seulement les principales. */
 function lots(taches: Map<Besoin, CoucheDeLumiere[]>): CoucheDeLumiere[][] {
   const bs = [...taches.keys()].sort((a, b) => b.poids - a.poids);
@@ -84,11 +89,17 @@ function lots(taches: Map<Besoin, CoucheDeLumiere[]>): CoucheDeLumiere[][] {
   const out: CoucheDeLumiere[][] = [];
   // Chaque façon de servir l'activité principale ; puis la seconde ; puis chacune seule.
   for (const b of forts.slice(0, 2)) for (const c of taches.get(b)!) out.push(avec([c], forts));
+  // Une table ET un îlot : une lampe sur chacun, et rien d'autre à servir. C'est la version sobre.
+  const plateaux = bs.filter(estUnPlateau);
+  if (plateaux.length > 1) for (const c of taches.get(plateaux[0])!) out.push(avec([c], plateaux));
   if (bs.length > forts.length) out.push(avec([], bs));
   for (const b of bs.slice(0, 5)) out.push([taches.get(b)![0]]);
   out.push([]);
   const vus = new Set<string>();
+  // La petite table éclairée, la grande dans l'ombre : personne ne ferait cela.
+  const grande = bs.find((b) => b.quoi === 'manger' && b.poids >= 1);
   return out.filter((x) => {
+    if (grande && x.some((c) => c.besoin?.quoi === 'manger') && !x.some((c) => c.besoin === grande)) return false;
     const k = x.map((c) => c.cle).sort().join('|');
     return !vus.has(k) && !!vus.add(k);
   });
@@ -232,17 +243,18 @@ function jumelles(a: P[], b: P[]): boolean {
 /**
  * CE QU'ON POSERAIT CHEZ SOI — la conseillée n'est pas toujours la mieux notée.
  * Presque aussi bonne, elle a moins de trous au plafond, trois sortes de lampes
- * au plus, pas de spots ET de bande LED, et une lampe au-dessus de la table.
+ * au plus, pas de spots ET de bande LED, et une lampe au-dessus de CHAQUE
+ * plateau : la table et l'îlot, pas l'un ou l'autre.
  * Elle ne cède jamais plus de dix points : sobre, pas pauvre.
  */
-function commeConseil(l: Lecture, note: number, points: number, familles: string[]): number {
+function commeConseil(l: Lecture, note: number, points: number, familles: string[], servis: number): number {
   const f = new Set(familles);
   const semes = [...f].some((x) => /^(trame|lignes?|angles|paires|pourtour)$/.test(x));
   return note
     - 1.2 * Math.max(0, points - Math.max(5, l.aire / 4))
     - 6 * Math.max(0, f.size - 3)
     - (f.has('corniche') && semes ? 8 : 0)
-    + (f.has('table') || f.has('ilot') ? 10 : f.has('plan') || f.has('chevets') || f.has('miroir') ? 1.5 : 0);
+    + (servis ? 20 * servis : f.has('plan') || f.has('chevets') || f.has('miroir') ? 1.5 : 0);
 }
 
 /** La conseillée ; puis, à chaque tour, la meilleure de celles qui ne ressemblent à aucune autre. */
@@ -278,26 +290,27 @@ function varier(js: Jugee[], max: number, premiere?: Jugee): Jugee[] {
 const ORDRE: Record<string, number> = { table: 0, ilot: 1, miroir: 2, chevets: 3, plan: 4, atelier: 5, bureau: 6, rangement: 7, lecture: 8, salon: 9, centre: 10, rail: 10, trait: 10, lavage: 11 };
 const rangDe = (c: CoucheDeLumiere) => ORDRE[c.famille] ?? (c.genre === 'S' ? 12 : 13);
 
-/** Son nom court, quand elle n'est pas seule. */
-function court(c: CoucheDeLumiere, n: number, avec: CoucheDeLumiere[]): string {
+/**
+ * Son nom court, quand elle n'est pas seule : TOUJOURS UNE LAMPE, et l'endroit si la lampe seule ne le dit pas. Un lieu
+ * (« plan de travail », « centre ») ne dit rien à qui choisit une lampe : relevé de deux lecteurs neufs sur deux.
+ */
+function court(c: CoucheDeLumiere, n: number): string {
   if (c.genre === 'S') {
-    if (c.famille === 'angles') return n === 4 ? 'quatre angles' : 'un spot par angle';
+    if (c.famille === 'angles') return 'un spot par angle';
     if (c.famille === 'paires') return n / 2 === 1 ? 'une paire de spots' : `${enMots(n / 2)} paires de spots`;
     if (c.famille === 'pourtour') return 'spots tout autour';
     return n === 1 ? 'un spot' : `${enMots(n)} spots`;
   }
-  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : avec.some((x) => /angles|pourtour/.test(x.famille)) ? 'centre' : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
-  if (c.famille === 'salon') return avec.some((x) => x.genre === 'T') ? 'salon' : 'suspension au salon';
+  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
+  if (c.famille === 'salon') return 'suspension au salon';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
   if (c.famille === 'corniche') return 'bande LED';
-  if (c.famille === 'chevets') return c.nom;
-  if (c.famille === 'rangement') return c.nom.startsWith('bib') ? 'bibliothèque' : 'rangements';
-  if (c.famille === 'bureau' && c.points.every((p) => p.kind === 'spot')) return 'bureau';
-  if (c.famille === 'atelier') return c.cle.includes('linge') ? 'coin linge' : 'établi';
-  if (c.cle.startsWith('T:douche')) return 'douche';
-  if (c.famille === 'table' || c.famille === 'ilot' || c.famille === 'bureau') return c.nom.replace(/ lumineuse/, '').replace(/ sur l.*/, '');
-  return c.nom;
+  if (c.famille === 'appliques') return c.nom.replace(/ au mur$/, '');
+  if (c.cle.startsWith('T:douche')) return 'spot de douche';
+  if (c.famille === 'table' || c.famille === 'ilot' || (c.famille === 'bureau' && c.points.some((p) => p.kind !== 'spot'))) return c.nom.replace(/ sur l.*/, '');
+  // Une couche allégée en route dit ce qu'il en reste.
+  return n === 1 ? c.nom.replace(/^spots/, 'spot') : c.nom;
 }
 
 /** Ce que l'œil voit d'abord : c'est cela que dit le nom. */
@@ -309,7 +322,7 @@ function couchesDites(i: Idee): { c: CoucheDeLumiere; mot: string; n: number }[]
   const cs = i.couches.filter((c) => c.genre !== 'X').sort((a, b) => rangDe(a) - rangDe(b));
   return cs.map((c) => {
     const n = c.points.filter((p) => i.points.includes(p)).length;
-    return { c, n, mot: court(c, n, cs) };
+    return { c, n, mot: court(c, n) };
   });
 }
 
@@ -321,40 +334,46 @@ function nommer(i: Idee, pris: Set<string>): string | null {
   const surTable = cs[0].c.famille === 'table' || cs[0].c.famille === 'ilot';
   if (cs.length === 1) essais.push(entier(cs[0]));
   else {
-    if (surTable && cs.some((x) => x.c.famille === 'salon')) essais.push('suspensions repas et salon');
-    if (surTable && cs[1].c.famille === 'table') {
-      const reste = cs.slice(2).sort((x, y) => vu(y.c) - vu(x.c))[0];
-      essais.push(...(reste ? [`deux tables et ${reste.mot}`] : []), 'suspensions sur deux tables');
+    // Deux endroits, un seul mot : « suspensions », ou « lampes » s'il s'y trouve une barre.
+    const pendues = cs.filter((x) => ['table', 'ilot', 'salon'].includes(x.c.famille));
+    const mot = pendues.some((x) => x.c.cle.endsWith('barre')) ? 'lampes' : 'suspensions';
+    const reste = cs.filter((x) => !pendues.includes(x)).sort((x, y) => vu(y.c) - vu(x.c))[0];
+    if (surTable && pendues.length > 1) {
+      const [ilot, table, salon] = ['ilot', 'table', 'salon'].map((q) => pendues.filter((x) => x.c.famille === q).length);
+      if (salon) essais.push(`${mot} ${ilot ? 'à l’îlot' : 'à table'} et au salon`);
+      if (table > 1) essais.push(...(reste ? [`${mot} de table et ${reste.mot}`] : []), `${mot} sur deux tables`);
+      if (ilot && table) essais.push(...(reste ? [`${mot} et ${reste.mot}`] : []), `${mot} sur la table et l’îlot`);
     }
-    if (surTable && cs[1].c.famille === 'ilot') essais.push('suspensions table et îlot');
     // Les deux couches qu'on voit le plus ; puis d'autres paires, si ce nom est pris.
     const paires = cs.flatMap((a, k) => cs.slice(k + 1).map((b) => ({ a, b, v: vu(a.c) + vu(b.c) }))).sort((x, y) => y.v - x.v);
-    for (const { a, b } of paires.slice(0, 1)) essais.push(`${a.mot} et ${b.mot}`, ...(surTable ? [`${entier(a)} et ${b.mot}`] : []));
+    for (const { a, b } of paires.slice(0, 1)) essais.push(...(surTable ? [`${entier(a)} et ${b.mot}`] : []), `${a.mot} et ${b.mot}`);
     if (cs.length > 2) essais.push(`${cs[0].mot}, ${cs[1].mot} et ${cs[2].mot}`);
     if (surTable && cs.length === 2) essais.push(entier(cs[0]));
     for (const { a, b } of paires.slice(1)) essais.push(`${a.mot} et ${b.mot}`);
   }
   for (const e of essais) {
     if (/^(.+) et \1$/.test(e)) continue;
-    const nom = Maj(e);
+    // « Spots de cuisine et quatre spots » se lit deux fois la même chose : « et quatre autres ».
+    if (/^suspension et suspension/.test(e)) continue;
+    const nom = Maj(e.replace(/(suspensions?\b.*) et suspension au salon$/, '$1 et une au salon').replace(/^(spots? [^,]*) et (\S+) spot(s?)$/, '$1 et $2 autre$3'));
     const mots = nom.split(' ').length;
-    if (nom.length <= 38 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
+    if (nom.length <= 42 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
   }
   return null;
 }
 
 /** Ce qu'une couche ajoute, dit à qui n'a jamais choisi une lampe : combien, et où. */
-function enClair({ c, n }: { c: CoucheDeLumiere; n: number }): string {
+function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLumiere[]): string {
   const spots = n === 1 ? 'un spot' : `${enMots(n)} spots`;
   const lampes = n === 1 ? 'une suspension' : `${enMots(n)} suspensions`;
   switch (c.famille) {
-    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : /^T:[a-z]+2:/.test(c.cle) ? 'de l’autre table' : 'de la table'}`;
+    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : !/^T:[a-z]+2:/.test(c.cle) ? 'de la table' : toutes.some((x) => x !== c && [x.besoin, ...(x.sert ?? [])].some((b) => b?.quoi === 'manger')) ? 'de l’autre table' : 'd’une des deux tables'}`;
     case 'bureau': return `${c.points.every((p) => p.kind === 'spot') ? spots : c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus du bureau`;
     case 'salon': return 'une suspension au salon';
     case 'plan': return `${spots} sur le plan de travail`;
-    case 'rangement': return `${spots} devant ${c.nom.startsWith('bib') ? 'la bibliothèque' : 'les placards'}`;
+    case 'rangement': return `${spots} devant ${c.nom.endsWith('bibliothèque') ? 'la bibliothèque' : 'les placards'}`;
     case 'atelier': return `${spots} au-dessus ${c.cle.includes('linge') ? 'des machines' : 'de l’établi'}`;
-    case 'chevets': return n > 1 ? 'une lampe de chaque côté du lit' : 'une lampe près du lit';
+    case 'chevets': return (c.sert?.size ?? 0) > 1 ? (n > 1 ? 'une lampe près de chaque lit' : 'une lampe entre les deux lits') : n > 1 ? 'une lampe de chaque côté du lit' : 'une lampe près du lit';
     case 'miroir': return c.cle === 'T:douche' ? 'un spot dans la douche' : c.cle.endsWith('cotes') ? 'une applique de chaque côté du miroir' : c.cle.endsWith('dessus') ? 'une réglette au-dessus du miroir' : `${spots} devant le miroir`;
     case 'lecture': return 'une applique près du fauteuil';
     case 'lavage': return `${spots} vers le mur`;
@@ -373,7 +392,7 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }): string {
 /** Seule, une couche dit pourquoi elle est là ; à plusieurs, chacune dit ce qu'elle pose et où. Rien n'est caché. */
 function expliquer(i: Idee, j: Jugement): string {
   const cs = couchesDites(i);
-  const mots = cs.map(enClair);
+  const mots = cs.map((x) => enClair(x, i.couches));
   const dit = cs.length === 1 ? cs[0].c.phrase : `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}`;
   return `${Maj(dit)}.${j.douce && !i.couches.some((c) => c.genre === 'X') ? ' Lumière douce.' : ''}`;
 }
@@ -448,9 +467,10 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
   const usages = new Map<string, number>();
   const posees: P[][] = [];
   const out: PropositionDEclairage[] = [];
+  const servis = new Map<PropositionDEclairage, number>();
   const voulu = options.max ?? MAX_PROPOSITIONS;
   const bas = (bonnes[0]?.j.note ?? 0) - 9;
-  const conseil = ({ idee, j }: Jugee) => (j.note < bas ? -1e3 : 0) + commeConseil(l, j.note, idee.points.length, idee.couches.filter((c) => c.genre !== 'X').map((c) => c.famille));
+  const conseil = ({ idee, j }: Jugee) => (j.note < bas ? -1e3 : 0) + commeConseil(l, j.note, idee.points.length, idee.couches.filter((c) => c.genre !== 'X').map((c) => c.famille), plateauxServis(l, idee.couches));
   const premiere = bonnes.reduce<Jugee | undefined>((k, x) => (!k || conseil(x) > conseil(k) ? x : k), undefined);
   for (const { idee, j } of varier(bonnes, voulu + 14, premiere)) {
     if (out.length >= voulu) break;
@@ -488,10 +508,11 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
       points: vetue.points.filter((p) => !garde?.points.includes(p)).map((p) => auPlan(l, p, garde ? 1 : jv.fort)),
       ...(garde ? { complete: true } : {}),
     });
+    servis.set(out[out.length - 1], plateauxServis(l, vetue.couches));
   }
   // L'ordre du choix : la meilleure, puis la meilleure des autres. Trois sœurs ne se suivent pas en tête.
   const plancher = Math.max(0, ...out.map((p) => p.note)) - 10;
-  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles);
+  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles, servis.get(p)!);
   const tete = out.reduce((k, p, i) => (rang(p) > rang(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));

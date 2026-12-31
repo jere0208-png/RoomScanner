@@ -115,7 +115,7 @@ it('« Mur retiré · Annuler » s’en va au geste suivant, qu’il déferait',
   expect(useAstuce.getState().courante?.action).toBeUndefined();
 });
 
-it('« Aligner » ne retourne aucune porte : chacune s’ouvre toujours dans sa pièce', () => {
+it('« Murs droits » ne retourne aucune porte : chacune s’ouvre toujours dans sa pièce', () => {
   st().ouvrirExemple();
   const dans = () => st().openings.filter((o) => o.roomId).map((o) => [o.id, st().rooms.find((r) => r.id === o.roomId)?.name]);
   const avant = dans();

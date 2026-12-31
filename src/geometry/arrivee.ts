@@ -8,7 +8,7 @@
  * ou une armoire à moins d'un mètre cinquante ne se regardent jamais de face
  * s'il existe une autre direction.
  *
- * La place ne change pas si elle est bonne : `pointDeDepart` la choisit toujours.
+ * La place ne change pas si elle est bonne : `pointDeDepart` la choisit d'abord.
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { degagementDevant, estLibre, HAUTEUR_OEIL, RAYON_VISITEUR, type Obstacle } from './exploration';
@@ -18,6 +18,8 @@ import { roomParts, type Pt, type RoomShape, type WallSeg } from './floorplan';
 export const TANGAGE_D_ARRIVEE = -0.05;
 /** En deçà, ce qu'on a devant soi bouche la vue (m). */
 export const TROP_PRES = 1.5;
+/** Une bonne place montre au moins cette part de la diagonale de sa pièce. */
+const PART_DE_LA_PIECE = 0.45;
 /** La moitié de ce que l'écran montre en largeur : 68° (voir `OUVERTURE_LARGEUR`). */
 const DEMI_CHAMP = (34 * Math.PI) / 180;
 const DIRECTIONS = 72;
@@ -131,15 +133,17 @@ export function regardDArrivee(depart: { at: Pt; yaw: number } | null, v: PieceV
   };
 
   let vue = choisir(regarder(depart.at));
+  const xs = contour.map((p) => p.x);
+  const zs = contour.map((p) => p.z);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   /*
-    LA PLACE N'EST PAS BONNE quand on se tient dans l'embrasure d'une porte, ou
-    que rien n'y a deux mètres de recul (une salle d'eau, une entrée). Alors, et
-    alors seulement, on essaie les autres places libres de la pièce.
+    LA PLACE N'EST PAS BONNE quand on se tient dans l'embrasure d'une porte, que
+    rien n'y a deux mètres de recul (une salle d'eau, une entrée), ou qu'au milieu
+    d'un grand séjour on ne voit pas la moitié de sa profondeur : la table basse
+    remplissait l'image. Alors, et alors seulement, on essaie les autres places
+    libres de la pièce.
   */
-  if (distanceAuBord(depart.at) < 0.35 || vue.face < 2) {
-    const xs = contour.map((p) => p.x);
-    const zs = contour.map((p) => p.z);
-    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  if (distanceAuBord(depart.at) < 0.35 || vue.face < 2 || vue.face < PART_DE_LA_PIECE * Math.hypot(x1 - x0, z1 - z0)) {
     // Une quarantaine de places, quelle que soit la pièce.
     const maille = Math.max(0.25, Math.sqrt(((x1 - x0) * (z1 - z0)) / 40));
     const places: Pt[] = [];

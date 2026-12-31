@@ -41,7 +41,7 @@ const rien = () => {};
 
 describe('la barre du bas', () => {
   it('montre toutes ses cases, à parts égales, sans défiler', () => {
-    const mots = ['Aligner', 'Meuble', 'Appareil', 'Plafond', 'Note'];
+    const mots = ['Murs droits', 'Meuble', 'Appareil', 'Plafond', 'Note'];
     const t = monter(
       <BarreDuPlan
         bas={28}
@@ -58,6 +58,12 @@ describe('la barre du bas', () => {
       const boite = p.findAll((n) => typeof n.type === 'string')[0];
       expect(StyleSheet.flatten(boite.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
     }
+  });
+
+  it('à cinq, chaque case prend la largeur de son mot : « Murs droits » ne se coupe plus', () => {
+    const t = monter(<ToolPill icon="square" label="Murs droits" active={false} auMot onPress={rien} />);
+    const boite = t.root.findAll((n) => typeof n.type === 'string')[0];
+    expect(StyleSheet.flatten(boite.props.style)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 });
   });
 
   it('le nombre de calques allumés se dit à VoiceOver, sans pastille à l’écran', () => {

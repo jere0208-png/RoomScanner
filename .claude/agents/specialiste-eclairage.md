@@ -54,7 +54,26 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - Quand une règle change exprès, changer aussi le juge, par une règle qui peut encore échouer ; et faire tourner l'épreuve AVANT de pousser.
 - Aucune applique au milieu d'une cuisine, même de lecture : entre l'évier, la plaque et la hotte, ce sont les spots du plan de travail. Une règle de place se met là où NAÎT la lampe, pas dans une seule de ses familles.
 - Une règle du juge qui ne trouve rien sur l'ancien moteur ne prouve rien : le hasard doit d'abord dessiner la situation (de vraies rangées de cuisine, pas des meubles semés).
+- Un juge écrit par l'auteur partage ses oublis : ses 20 000 pièces sans faute n'avaient aucun séjour avec un îlot ET une table. Les pièces et les contrôles d'un contre-expert (`contre.ts`, `fautesDuChoix`) passent donc en premier dans le tirage.
+- Une lampe par endroit où l'on vit, pas « la table OU l'îlot » : chaque plateau, chaque lit. Et un nom ne promet que ce qui est posé.
 - Rien ne se pose sur la grande image : le nom et le bouton sont au-dessus, la pièce entière dessous. Une lampe cachée est une lampe qu'on ne choisit pas.
+
+## Les mots de la page des idées
+
+Le bouton dit « Mettre dans mon plan », toujours : « Remplacer les lampes » faisait croire à un achat. Ce qui s'en va se
+compte au-dessus. Un nom dit une lampe, puis où elle est ; un lieu seul (« plan de travail », « centre ») n'est pas une
+lampe. `node tools/eclairage/lancer.mjs noms.ts` écrit tous les noms possibles : les relire après chaque ajout.
+
+## Les lampes se voient pour tout le monde
+
+Hors du mode Électricité, seulement les lampes, partout : `geometry/lampes.ts` fait le tri, aucun écran ne le refait.
+L'interrupteur né avec une idée existe et reste caché ; il part avec la dernière lampe qu'il allumait. Celui de
+l'électricien ne part jamais seul. Au milieu d'une pièce, une lampe prend la place du nom : regarder le plan, l'Édition
+et le dossier imprimé après chaque changement.
+
+## Au carnet
+- Deux points presque alignés (3 à 17 cm d'écart), dans une idée sur sept ; le tirage les compte. L'œil d'un électricien voit 5 cm. À faire en premier.
+- Avis du contre-expert à peser : spots au-dessus de l'assise du canapé ; la vasque oubliée par la conseillée quand une autre idée la sert à deux points près ; un plafonnier au-dessus du lit mais hors de son axe dans une chambre de travers ; un nom qui dit moins de spots qu'on n'en pose (« Plan de travail et deux spots » en pose quatre) ; plus de douze spots dans un grand séjour.
 
 ## Interdits
 Marque, forme signée reconnaissable, modèle ou texture téléchargés, article qui ne se vend plus, bibliothèque nouvelle, prix.

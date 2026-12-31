@@ -124,7 +124,8 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
-import { estLuminaire, type CeilingFixture } from '../geometry/ceiling';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
+import { type CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import {
   PASSAGE,
@@ -663,10 +664,18 @@ export function Iso3DView({
     n'y ont rien à faire (relevé du patron).
   */
   const modeElec = useModeElec() && !sansElectricite && !decor;
+  /*
+    LES LAMPES SE VOIENT POUR TOUT LE MONDE, ALLUMÉES — décision du patron : ce
+    qui éclaire, et rien d'autre (voir `geometry/lampes`). « Décorer » fait de
+    même, dans les deux modes : on y choisit ses lampes comme ses murs.
+  */
+  const lampesSeules = !essai && !modeElec && !sansElectricite;
   const showElecTags = modeElec && showElecTagsDemande;
-  const showCeiling = !!essai || (modeElec && showCeilingDemande);
+  const showCeiling = !!essai || lampesSeules || (modeElec && showCeilingDemande);
   const showVolumes = modeElec && showVolumesDemande;
   const essaiEnCours = !!essai;
+  /** La lumière se pose au sol : à l'essai, et là où les lampes sont allumées d'office. */
+  const lumiereAuSol = essaiEnCours || lampesSeules;
   const nuit = essaiEnCours || (modeElec && nuitDemandee);
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
@@ -691,8 +700,8 @@ export function Iso3DView({
   const rail = useMemo(() => railDuReleve(reference.tableau) ?? RAIL_VIDE, [reference.tableau]);
   // Masqués, pas effacés : la scène reçoit des listes vides, le relevé
   // garde les siennes.
-  const toutLePlafond = essai ? essai.ceiling : modeElec ? toutLePlafondStocke : AUCUN_PLAFOND;
-  const toutLAppareillage = essai ? essai.fixtures : modeElec ? toutLAppareillageStocke : AUCUN_APPAREIL;
+  const toutLePlafond = essai ? essai.ceiling : modeElec ? toutLePlafondStocke : lampesSeules ? lesLampes(toutLePlafondStocke) : AUCUN_PLAFOND;
+  const toutLAppareillage = essai ? essai.fixtures : modeElec ? toutLAppareillageStocke : lampesSeules ? lesAppliques(toutLAppareillageStocke) : AUCUN_APPAREIL;
   /*
     UN SEUL ÉTAGE À LA FOIS — et en volume, l'enjeu est plus grave qu'en
     plan.
@@ -963,8 +972,11 @@ export function Iso3DView({
   );
   const allumees = useMemo<ReadonlySet<string>>(
     // Une bouche de VMC, un détecteur, un ventilateur ne s'allument pas.
-    () => (essai ? new Set([...essai.ceiling.filter((x) => estLuminaire(x.kind) && x.kind !== 'ventilateur'), ...essai.fixtures].map((x) => x.id)) : allumeesAuDoigt),
-    [essai, allumeesAuDoigt],
+    () => {
+      if (essai) return new Set([...lesLampes(essai.ceiling), ...essai.fixtures].map((x) => x.id));
+      return lampesSeules ? new Set([...toutLePlafond, ...toutLAppareillage].map((x) => x.id)) : allumeesAuDoigt;
+    },
+    [essai, lampesSeules, toutLePlafond, toutLAppareillage, allumeesAuDoigt],
   );
   /**
    * LA LEVÉE DU MODÈLE — de 0 (à plat) à 1 (d'aplomb).
@@ -2593,7 +2605,7 @@ export function Iso3DView({
         // Face qui tourne le dos à la caméra : l'appareil est derrière le mur.
         // À l'essai, ce mur-là est ouvert : sa lampe se voit, sa lumière aussi.
         const deDos = face.nx * st * sp + face.nz * ct * sp <= 0;
-        if (deDos && !essaiEnCours) continue;
+        if (deDos && !essaiEnCours && !decor) continue;
         const cx =
           lot.reduce((t, f) => t + faceX(face, f.along), 0) / lot.length;
         const hauteur = lot.reduce((t, f) => t + f.height, 0) / lot.length;
@@ -2977,14 +2989,19 @@ export function Iso3DView({
           CE QU'ELLE ÉCLAIRE, à l'essai : une flaque dorée au sol, ou sur la table
           juste dessous. Sans elle, on voyait des ampoules et pas de lumière.
         */
-        flaque: essaiEnCours && eclat
+        flaque: lumiereAuSol && eclat
           ? (() => {
               const bas = contexteDuPoint(cl.roomId, haut, rooms, cl.at, objects).surMeuble ? 0.76 : 0.02;
               const r = Math.max(0.55, Math.min(1.5, (source - bas) * Math.tan(eclat.demi ?? 0.62)));
               return { ...flaqueALEcran(project, { x: cl.at.x, y: bas, z: cl.at.z }, r), roomId: cl.roomId };
             })()
           : undefined,
-        faisceau: eclat?.demi ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
+        /*
+          TOUT LE LOGEMENT À L'ÉCRAN, PAS DE FAISCEAU : dessiné par-dessus la
+          maquette, il traversait les murs et débordait dehors. La flaque au
+          sol, elle, s'arrête aux murs, et suffit.
+        */
+        faisceau: eclat?.demi && !(lampesSeules && !focusRoomId) ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
       });
     }
     /*
@@ -3061,7 +3078,7 @@ export function Iso3DView({
       posAppareils,
       posLampes,
       // Le sol des pièces à l'écran : une flaque n'en sort pas.
-      sols: essaiEnCours
+      sols: lumiereAuSol
         ? scene.rooms.filter((r) => r.surface).map((r) => ({
             roomId: r.roomId,
             d: `${r.surface!.pts.map((p, k) => { const q = project({ x: p.x, y: 0, z: p.z }); return `${k ? 'L' : 'M'}${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`; }).join(' ')} Z`,
@@ -3109,6 +3126,10 @@ export function Iso3DView({
     departDe,
     natif,
     tableauTouchable,
+    lumiereAuSol,
+    lampesSeules,
+    focusRoomId,
+    decor,
   ]);
 
   /**
@@ -3442,7 +3463,7 @@ export function Iso3DView({
                 />
               ))}
             {/* LES FLAQUES, SOUS LES HALOS : un dégradé qui meurt au bord, tenu dans le sol de la pièce. */}
-            {essaiEnCours && rendered.sols.map((p) => (
+            {rendered.sols.map((p) => (
               <G key={`sol-${p.roomId}`}>
                 <Defs>
                   <ClipPath id={`sol-${p.roomId}`}><Path d={p.d} /></ClipPath>

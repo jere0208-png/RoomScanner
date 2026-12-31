@@ -94,6 +94,10 @@ const LIBELLES: Record<string, string> = {
   constituerLeTableau: 'tableau électrique',
   viderLeTableau: 'tableau vidé',
   detecteurOuverture: 'détecteur',
+  // Lampes.
+  eclairage: 'pose des lampes',
+  retirerLampes: 'suppression de la lampe',
+  luminaire: 'modèle de la lampe',
   // Plafond.
   addCeiling: 'pose au plafond',
   removeCeiling: 'suppression au plafond',

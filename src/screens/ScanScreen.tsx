@@ -19,6 +19,7 @@ import { ceQuOnRefait } from '../ui/refaire';
 import { BoutonRond } from '../components/BoutonRond';
 import { CroixFermer } from '../components/CroixFermer';
 import { haptic } from '../ui/haptic';
+import { ICONE_TORCHE } from '../ui/iconesOuvertures';
 import { annoncer } from '../ui/annoncer';
 import { CompteurVivant } from '../components/CompteurVivant';
 import { ASSEMBLAGE_RATE, panne as expliquer } from '../ui/panne';
@@ -412,14 +413,8 @@ export function ScanScreen() {
         accessibilityLabel={torch ? 'Éteindre la torche' : 'Allumer la torche'}
         onPress={toggleTorch}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
-          <Path
-            d="M13 2 L5 13.5 h5 L8 22 l8.5 -11.5 h-5 z"
-            // Plein, allumé ou non : le rond jaune dit déjà qu'elle brûle.
-            stroke={torch ? '#0B0D12' : '#F4F6FA'}
-            strokeWidth={2}
-            strokeLinejoin="round"
-            fill={torch ? '#0B0D12' : '#F4F6FA'}
-          />
+          {/* Le rond jaune dit déjà qu'elle brûle. */}
+          <Path d={ICONE_TORCHE} fill={torch ? '#0B0D12' : '#F4F6FA'} fillRule="evenodd" />
         </Svg>
       </BoutonRond>
 
@@ -533,7 +528,11 @@ export function ScanScreen() {
             accessibilityState={{ disabled: processing }}
             disabled={processing}
             onPress={terminer}>
-            <Text style={styles.stopText}>Terminer</Text>
+            <Svg width={24} height={24} viewBox="0 0 24 24">
+              <Path d="M5 12.5 L10 17.5 L19 7" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </Svg>
+            {/* Comme le compteur : agrandi, il rejoindrait la maquette d'Apple. */}
+            <Text style={styles.stopText} maxFontSizeMultiplier={1}>Terminer</Text>
           </Presse>
         </View>
       )}
@@ -804,7 +803,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     right: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-end',
   },
   pauseButton: {
     width: 54,
@@ -820,18 +819,25 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   pauseIcon: { color: c.scanInk, fontSize: 16, fontWeight: '700' },
   stopButton: {
     backgroundColor: c.blue,
-    borderRadius: 27,
-    // Resserré : la miniature qu'Apple dessine en bas au centre (130 points de
-    // large) passait dessous. Le bouton garde ses 50 points de haut.
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    borderRadius: 20,
+    /*
+      ÉTROIT, LE MOT SOUS LA COCHE — la maquette qu'Apple dessine en bas touchait
+      encore ce bouton (relevé du patron, 31/12/2026). Mesurée sur son écran de
+      393 points, elle va de 137 à 285 et tourne avec le téléphone : jusqu'à 294.
+      Rien ne permet de la déplacer ; ce bouton commence à 305.
+    */
+    width: 72,
+    height: 62,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
     shadowColor: c.blue,
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 5,
   },
-  stopText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  stopText: { color: '#FFFFFF', fontSize: 14, lineHeight: 17, fontWeight: '700' },
   processing: {
     position: 'absolute',
     top: 0,

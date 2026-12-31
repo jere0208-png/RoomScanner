@@ -16,6 +16,7 @@ import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse }
 import { battantsDesPortes } from './passage';
 import { luminaireDe, modeleDe, type PointDeLumiere, type StyleDeLuminaire } from './luminaires';
 import { contexteDuPoint } from './lumieres';
+import { PREFIXE } from './origineDesLampes';
 import { proposerEclairage, type PieceAEclairer, type PointPropose, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
 
@@ -31,7 +32,7 @@ export interface PlanAEclairer {
 }
 
 /** Ce que cette page a posé porte ce préfixe : une autre proposition le remplace. */
-export const PREFIXE = 'ecl-';
+export { PREFIXE };
 
 /** En dessous, une jambette : le plafond en part, et il monte. */
 const JAMBETTE = 1.9;
@@ -227,7 +228,7 @@ export function poseDeLaProposition(
 ): PoseDEclairage {
   const part = plan.parts.find((x) => x.roomId === roomId);
   const murs = part?.walls ?? [];
-  const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: plan.parts.find((x) => x.roomId === r.id)?.surface?.pts }));
+  const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, kind: r.kind, area: 0, wallIds: r.wallIds ?? [], outline: plan.parts.find((x) => x.roomId === r.id)?.surface?.pts }));
   const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
   const dedans = plan.fixtures.filter((f) => place.get(f.id) === roomId);
   const anciens = plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c));

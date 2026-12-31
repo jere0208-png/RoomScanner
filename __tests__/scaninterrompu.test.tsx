@@ -175,19 +175,36 @@ describe('le natif ne perd plus de passage', () => {
   });
 });
 
-describe('« Terminer » ne couvre plus la miniature d’Apple', () => {
-  it('sur les iPhone à LiDAR les plus étroits (390 et 393 points)', () => {
+/**
+ * SECOND RELEVÉ DU PATRON (31/12/2026) : la maquette touchait encore
+ * « Terminer ». L'épreuve d'avant supposait 130 points de large, centrés ;
+ * mesurée sur son écran (393 points), elle va de 137 à 285, et son sol tourne
+ * avec le téléphone : sa diagonale en fait 160, soit 294 au plus loin.
+ */
+describe('« Terminer » ne touche plus la maquette d’Apple', () => {
+  const bouton = () => {
     monter(<ScanScreen />);
-    const bouton = arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Terminer' && n.props.style)[0];
-    const style = StyleSheet.flatten(bouton.props.style);
-    // « Terminer » en 16 points gras : 68 à 70 points de large.
-    const largeur = 70 + 2 * style.paddingHorizontal;
+    return arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Terminer' && n.props.style)[0];
+  };
+  it('la maquette tourne sans l’atteindre, sur les iPhone à LiDAR les plus étroits', () => {
+    const style = StyleSheet.flatten(bouton().props.style);
+    // Sans largeur écrite, c'est le mot qui la fait : 69 points en 16 gras.
+    const largeur = style.width ?? 69 + 2 * style.paddingHorizontal;
     const bord = StyleSheet.flatten(
       arbre!.root.findAll((n) => n.props.pointerEvents === 'box-none' && StyleSheet.flatten(n.props.style)?.bottom !== undefined)[0].props.style,
     );
     for (const ecran of [390, 393]) {
-      expect(ecran - (bord.right ?? bord.paddingHorizontal ?? 0) - largeur).toBeGreaterThan(ecran / 2 + 65);
+      const auPlusLoin = (294 / 393) * ecran;
+      expect(ecran - bord.right - largeur).toBeGreaterThanOrEqual(auPlusLoin + 8);
     }
+  });
+  it('il garde sa largeur en gros caractères, et une cible confortable', () => {
+    const b = bouton();
+    const mot = b.findAllByType(Text).find((n) => n.props.children === 'Terminer')!;
+    expect(mot.props.maxFontSizeMultiplier).toBe(1);
+    const style = StyleSheet.flatten(b.props.style);
+    expect(style.width).toBeGreaterThanOrEqual(60);
+    expect(style.height).toBeGreaterThanOrEqual(60);
   });
 });
 

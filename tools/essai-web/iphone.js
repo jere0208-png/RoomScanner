@@ -92,7 +92,7 @@ async function ouvrir(o = {}) {
     async fichiers(dossier) { fs.mkdirSync(dossier, { recursive: true }); return (await t.sorties()).filter((s) => s.args.length > 1).map(({ genre, args }) => { const f = path.join(dossier, path.basename(String(args[1]))); fs.writeFileSync(f, genre === 'shareText' ? args[0] : Buffer.from(args[0], 'base64')); return f; }); },
     async fermer() { await nav.close(); const u = [...new Set(erreurs)]; if (u.length) console.log(`--- ${u.length} erreur(s) de console\n` + u.join('\n')); if (reseau.length) console.log('--- réseau coupé : ' + [...new Set(reseau)].join(', ')); },
   };
-  if (!o.vierge) await t.toucher('Découvrir sans compte', 1000);
+  if (!o.vierge) await t.toucher('Essayer sans compte', 1000);
   if (o.exemple) await t.toucher('Voir un exemple', 2200);
   if (o.pro) await p.evaluate(() => window.essai.compte.setState({ pro: true, proVia: 'code' }));
   return t;

@@ -116,6 +116,8 @@ import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAIS
 import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
 import { CeilingIcon } from './CeilingIcon';
+import { LampesLayer, PoigneeDApplique, rayonALEcran, SigneDeLampe } from './LampesLayer';
+import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
 import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
 import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, SousLeMot, TourLuContext, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
@@ -128,8 +130,9 @@ import { RECUL_DES_POIGNEES, placesDesDegagements, plaqueDuDegagement } from '..
 import { POIDS_ECART, TAILLE_ECART, etiquettesDesEcarts, type EtiquetteEcart } from '../ui/etiquettesPlafond';
 import type { Boite } from '../ui/ecarter';
 import { pointInPolygon as insidePoly } from '../geometry/appearance';
+import { CORPS_DU_MOT, rangerLesMots } from '../geometry/motsDeLaPose';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
-import { C_LED, CEILINGS, type CeilingFixture } from '../geometry/ceiling';
+import { C_LED, type CeilingFixture } from '../geometry/ceiling';
 import { CardinalRing, NorthBadge } from './CardinalRing';
 
 /**
@@ -148,6 +151,9 @@ import { CardinalRing, NorthBadge } from './CardinalRing';
  * alléger en la cachant.
  */
 const VIDE: Fixture[] = [];
+const AUCUN_DESSIN: DessinDeLampe[] = [];
+const AUCUNE_LAMPE: CeilingFixture[] = [];
+const AUCUNE_LAMPE_AU_MUR: Fixture[] = [];
 /** Le même tableau vide à chaque rendu : voir `objects`. */
 const VIDE_MEUBLES: ObjectData[] = [];
 
@@ -458,6 +464,8 @@ export /**
  * une dizaine à quelques centimètres les uns des autres.
  */
 const PRISE_MARGE = 8;
+/** Ce que le doigt a le droit de manquer autour d'une cote, en points d'écran. */
+const AUTOUR_D_UNE_COTE = 12;
 /** À quelle distance du nu d'un mur le doigt le vise encore (px) : la moitié des 44 points d'une cible. */
 const PORTEE_DE_POSE = 22;
 
@@ -516,6 +524,7 @@ import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { frM2 } from '../ui/mots';
 import { Presse } from './Presse';
@@ -707,6 +716,8 @@ interface Props {
    * tire les gaines. Absent = pas de repérage, le plan reste nu.
    */
   circuitMarks?: Map<string, string>;
+  /** Le mot de chaque appareil que « Normes auto » vient de poser ; absent, rien ne s'écrit. */
+  pourquoi?: Map<string, string>;
   /**
    * LE PLAN DU NIVEAU DU DESSOUS, en filigrane.
    *
@@ -1344,6 +1355,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onSelectWall,
   cableRoutes: cableRoutesDemandees,
   circuitMarks: circuitMarksDemandes,
+  pourquoi,
   filigrane,
   pleinCadre,
   manquants,
@@ -1418,6 +1430,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const modeElec = useModeElec();
   /** Les menuiseries et les meubles répondent-ils au doigt ? Voir `toucherOuvre`. */
   const prenable = editable || toucherOuvre;
+  /*
+    SANS LE MODE, RESTENT LES LAMPES — décision du patron : elles se voient pour
+    tout le monde, en petites lampes claires (voir `LampesLayer`). Le reste de
+    l'électricité ne se montre pas.
+  */
+  const lampes = modeElec ? AUCUNE_LAMPE : lesLampes(ceiling);
+  /** L'appareil de plafond qu'on règle en électricien : autour de lui, le plan s'efface. Pas autour d'une lampe. */
+  const plafondEnMain = modeElec ? selectedCeilingId : null;
+  const ligneEnMain = modeElec ? selectedCeilingRow : null;
   const showFixtures = modeElec && showFixturesDemande;
   const showCeiling = modeElec ? showCeilingDemande : false;
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
@@ -1471,6 +1492,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       niveauCourant,
     ],
   );
+  const appliques = modeElec ? AUCUNE_LAMPE_AU_MUR : lesAppliques(fixtures);
   // Un appareil de plafond en réglage : le sol s'efface pour qu'on voie
   // où il tombe par rapport aux murs.
   /*
@@ -1481,10 +1503,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const objects = useMemo(
     () =>
-      showFurniture && !selectedCeilingId && !selectedCeilingRow
+      showFurniture && !plafondEnMain && !ligneEnMain
         ? meublesDuNiveau
         : VIDE_MEUBLES,
-    [showFurniture, selectedCeilingId, selectedCeilingRow, meublesDuNiveau],
+    [showFurniture, plafondEnMain, ligneEnMain, meublesDuNiveau],
   );
   const north = useScanStore((s) => s.north);
   const colorOpenings = useScanStore((s) => s.showOpeningColors);
@@ -2696,6 +2718,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     () => new Map(parts.map((p) => [p.roomId, p])),
     [parts],
   );
+  const dessinsDesLampes = useMemo<DessinDeLampe[]>(() => {
+    if (lampes.length + appliques.length === 0) return AUCUN_DESSIN;
+    const murs = new Map(walls.map((w) => [w.id, w]));
+    return [
+      ...lampes.map((cl) => dessinDuPlafond(cl, rooms, partOf.get(cl.roomId)?.walls ?? walls, meublesDuNiveau)),
+      ...appliques.flatMap((f) => (murs.has(f.wallId) ? [dessinDeLApplique(f, murs.get(f.wallId)!, quads.get(f.wallId))] : [])),
+    ];
+  }, [lampes, appliques, walls, rooms, partOf, meublesDuNiveau, quads]);
   const facesPlan = useMemo(() => facesDesMurs(walls), [walls]);
   /*
     LA PEINTURE DES MURS, EN BANDE LE LONG DE LEUR NU — correctif de
@@ -2806,7 +2836,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const donneesDesNoms = useMemo(
     () => ({}),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [parts, partOf, facesPlan, roomById, objects, openings, pivots, ceiling, showCeiling, showFixtures, fixtures, walls, quads, dehorsDesMurs, showSurfaces, showMeasures, editable, baseMapping, notes, mesures, niveauCourant, pleinCadre],
+    [parts, partOf, facesPlan, roomById, objects, openings, pivots, ceiling, showCeiling, showFixtures, fixtures, walls, quads, dehorsDesMurs, showSurfaces, showMeasures, editable, baseMapping, notes, mesures, niveauCourant, pleinCadre, dessinsDesLampes],
   );
   /*
     LES DEUX COTES TOTALES — images de référence du patron : la largeur et la
@@ -2872,6 +2902,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             return { x: q.x, z: q.z, rx: r, rz: r };
           })
         : []),
+      // Les lampes d'un particulier, à leur taille et un peu d'air : le nom se met à côté.
+      ...dessinsDesLampes.flatMap(boiteDeLaLampe).map((b) => ({ ...b, rx: b.rx + 0.06, rz: b.rz + 0.06 })),
       // Les notes et les cotes à la règle : un disque qui couvre leur pastille.
       ...pastillesPosees.map((b) => {
         const q = mMots.toMeters({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
@@ -3593,7 +3625,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [
     echelleImage, cadreDesNoms, rotMots, parts, partOf, facesPlan, roomById, objects, openings, pivots, ceiling, showCeiling,
     showFixtures, fixtures, walls, quads, dehorsDesMurs, lodDesNoms, showSurfaces, showMeasures, editable, mMots,
-    cotesTotales, pastillesPosees, pleinCadre, corpsDesCotes, manquants,
+    cotesTotales, pastillesPosees, pleinCadre, corpsDesCotes, manquants, dessinsDesLampes,
   ]);
   const amples = pleinCadre ? '' : [...nomsRanges].filter(([, car]) => nomEcrit(car, view.zoom) !== car).map(([id]) => id).join(' ');
   /** Les noms tels qu'on les lit. */
@@ -4004,6 +4036,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     for (const coins of battantsDuPlan(openings, partOf)) {
       encombrants.push(boiteDePoints(coins.map((p) => m.toPx(p))));
     }
+    // Les lampes d'un particulier : une cote se range à côté, jamais dessus.
+    for (const b of dessinsDesLampes.flatMap(boiteDeLaLampe)) {
+      encombrants.push(boiteDePoints([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => m.toPx({ x: b.x + b.rx * i, z: b.z + b.rz * j }))));
+    }
     for (const pts of voletsACoter.equerre) encombrants.push(boiteDePoints(pts.map((p) => m.toPx(p))));
     // Notes et mesures, à la taille des noms, autour de leur milieu.
     const kNotes = pleinCadre ? 1 : encreDuNom(zoom, 1) / encre;
@@ -4033,7 +4069,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     candidatsDesCotes, nomsRanges, objects, openings, baieDuPoche, voletsACoter, facesPlan, ceiling, showCeiling, partOf, walls, frame, mMots,
-    rotMots, layout.w, showMeasures, pastillesPosees, cotesTotales, pleinCadre, corpsDesCotes,
+    rotMots, layout.w, showMeasures, pastillesPosees, cotesTotales, pleinCadre, corpsDesCotes, dessinsDesLampes,
   ]);
   /** Les étapes, chacune rangée à sa première visite, sur la précédente. */
   const etapesDesCotes = useMemo(() => {
@@ -4219,8 +4255,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /**
    * UN PASSAGE LIBRE CÈDE AU NOM : il n'est qu'un vide entre deux murs, et sa
    * tolérance couvrait « Entrée ». Une vraie porte passe toujours avant.
+   *
+   * UNE COTE PLUS PROCHE DU DOIGT PASSE AVANT ELLE : à trois points du chiffre,
+   * la porte dessinée à dix points de là s'ouvrait à la place (31/12). Dans le
+   * vide de la baie, l'écart est nul : elle garde son appui.
    */
   const appuiSurLaBaie = (id: string) => {
+    const [cote, o] = [coteAuDoigt(), openings.find((x) => x.id === id)];
+    const p = dernierToucher.current;
+    if (cote && o && p && mapping && walls.length > 0) {
+      const milieu = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+      const loin = (w: WallSeg) => pointOnSeg(milieu, w.a, w.b).dist;
+      const mur = walls.reduce((m, w) => (loin(w) < loin(m) ? w : m), walls[0]);
+      const d = pointOnSeg(mapping.toMeters(p), o.a, o.b).dist - epaisseurDe(mur) / 2;
+      if (cote.ecart < d * mapping.scale) return onSelectWall(cote.id);
+    }
     const nom = openings.find((o) => o.id === id)?.type === 'opening' ? nomSousLeDoigt() : null;
     if (nom) choisirParSonNom(nom);
     // Hors édition, on ouvre toujours : la baie choisie avant « Terminer » s'y retient encore.
@@ -4259,6 +4308,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (dessous) out.push(cibleDuPlafond(cl.id));
       }
     }
+    if (onSelectCeiling) {
+      for (const d of dessinsDesLampes) {
+        const dessous =
+          d.forme === 'trait'
+            ? (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx).some((g, i, t) => i > 0 && auSegment(t[i - 1], g) <= LARGEUR_CIBLE_RUBAN / 2)
+            : (() => {
+                const q = mapping.toPx(d.at);
+                return Math.hypot(q.x - p.x, q.y - p.y) <= Math.max(rayonALEcran(d, mapping.scale) + 8, 14);
+              })();
+        if (dessous) out.push(cibleDuPlafond(d.id));
+      }
+    }
     if (showFixtures && onSelectFixture) {
       const portee = mTraits ? Math.max(18, rayonDAppareil(mTraits.scale) * encreTraits + 8) : 18;
       for (const u of mTraits ? unitesDesAppareils(fixtures ?? [], walls, quads) : []) {
@@ -4291,12 +4352,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   };
   const cibleDuPlafond = (id: string): CibleDuPlan => {
     const cl = (ceiling ?? []).find((x) => x.id === id);
-    const spec = cl ? CEILINGS[cl.kind] : null;
+    const applique = cl ? undefined : appliques.find((x) => x.id === id);
     return {
       cle: `plafond:${id}`,
-      libelle: spec?.label ?? 'Appareil de plafond',
-      genre: 'Au plafond',
-      icone: cl ? <CeilingIcon kind={cl.kind} size={22} /> : null,
+      // Le nom du modèle, celui que l'on a choisi : « Carré plat », pas « Point lumineux DCL ».
+      libelle: cl ? nomDeLaLampe(cl, rooms, partOf.get(cl.roomId)?.walls, meublesDuNiveau) : applique ? nomDeLApplique(applique) : 'Appareil de plafond',
+      genre: modeElec ? 'Au plafond' : 'Lampe',
+      icone: modeElec && cl ? <CeilingIcon kind={cl.kind} size={22} /> : modeElec ? null : <Svg width={20} height={20} viewBox="0 0 24 24"><SigneDeLampe /></Svg>,
       choisir: () => onSelectCeiling?.(id),
     };
   };
@@ -4576,7 +4638,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     bas. Une couche gardée d'un rendu à l'autre ne peut pas capturer les
     fonctions de CE rendu — elle lirait une sélection périmée.
   */
+  const doigtSurLaFeuille = () => (dernierToucher.current ? fMots.versFeuille(dernierToucher.current) : null);
   const actes = useRef({
+    coteAuDoigt: (): { id: string; ecart: number } | null => null,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -4591,6 +4655,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     selectedRoomId,
   });
   actes.current = {
+    coteAuDoigt: actes.current.coteAuDoigt,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -5732,7 +5797,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         })}
         <CeilingLayer
           ecartsGardes={ecartsGardes}
-          ceiling={ceiling}
+          ceiling={modeElec ? ceiling : undefined}
           showCeiling={showCeiling}
           selectedCeilingId={selectedCeilingId}
           selectedCeilingRow={selectedCeilingRow}
@@ -5774,12 +5839,25 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     showFixtures, openings, partOf, mTraits, c, cableRoutes, circuitMarks, ecartsGardes,
     ceiling, showCeiling, selectedCeilingId, selectedCeilingRow, showMeasures, onSelectCeiling,
     choisirAuPlafond, fixtures, walls, quads, frame, encre, rotTraits, elecLod, onSelectFixture,
-    choisirLAppareil, dehorsDesMurs,
+    choisirLAppareil, dehorsDesMurs, modeElec,
   ]);
+
+  /** La lampe en main, ou sa ligne entière. */
+  const lampesEnMain = useMemo(
+    () => new Set([...(selectedCeilingId ? [selectedCeilingId] : []), ...(selectedCeilingRow ? lampes.filter((x) => x.row === selectedCeilingRow).map((x) => x.id) : [])]),
+    [selectedCeilingId, selectedCeilingRow, lampes],
+  );
+  const coucheDesLampes = useMemo(
+    () =>
+      mTraits && dessinsDesLampes.length > 0 ? (
+        <LampesLayer dessins={dessinsDesLampes} mapping={mTraits} choisies={lampesEnMain} onChoisir={onSelectCeiling ? choisirAuPlafond : undefined} c={c} />
+      ) : null,
+    [mTraits, dessinsDesLampes, lampesEnMain, onSelectCeiling, choisirAuPlafond, c],
+  );
 
   /** Le trait de rappel d'un cartouche sorti de sa pièce trop petite : du bord de sa boîte à un point dans la pièce. */
   const coucheDesRappels = useMemo(() => {
-    if (!mTraits || selectedCeilingId) return null;
+    if (!mTraits || plafondEnMain) return null;
     return [...cartouches].map(([id, car]) => {
       if (!car.rappel) return null;
       const r = mTraits.toPx(car.rappel);
@@ -5804,7 +5882,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </CacheEnVol>
       );
     });
-  }, [mTraits, mMots, cotesTotales, view.zoom, encreTraits, pleinCadre, selectedCeilingId, cartouches, c]);
+  }, [mTraits, mMots, cotesTotales, view.zoom, encreTraits, pleinCadre, plafondEnMain, cartouches, c]);
 
   /** Un nom qui bouge ne redessine pas les vingt-neuf autres. */
   const nomsDessines = useMemo(
@@ -5821,7 +5899,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             Il s'efface pendant qu'on règle un appareil de plafond : le
             cartouche tombe au CENTRE de la pièce, c'est-à-dire là où se
             pose un point lumineux. */}
-        {(selectedCeilingId ? [] : parts).map((part) => {
+        {(plafondEnMain ? [] : parts).map((part) => {
           /*
             LE CARTOUCHE NE SE CALCULE PLUS ICI — il se DESSINE.
 
@@ -5956,9 +6034,56 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    selectedCeilingId, parts, cartouches, roomById, echelleImage, selectedRoomId, editable, mMots,
+    plafondEnMain, parts, cartouches, roomById, echelleImage, selectedRoomId, editable, mMots,
     c, fillOf, pieceReglee, nomsDessines,
   ]);
+
+  /** À quoi sert chaque plaque que « Normes auto » vient de poser (voir `rangerLesMots`). */
+  const motsDeLaPose = useMemo(() => {
+    if (!pourquoi?.size || !showFixtures || !mMots || !mTraits) return [];
+    const feuille = (p: Pt) => mMots.toPx(p);
+    const unites = unitesDesAppareils(fixtures, walls, quads).map((u) => ({ u, p: feuille(mTraits.toMeters(poseDeLUnite(u, mTraits, walls, dehorsDesMurs, elecLod).p)) }));
+    const rayon = (rayonDAppareil(mTraits.scale) * encreTraits) / view.zoom;
+    const lampe = (rayonDuPointLumineux(mTraits.scale) * encreTraits) / view.zoom;
+    const o = feuille({ x: 0, z: 0 });
+    const mots = unites.flatMap(({ u, p }) => {
+      const mot = u.membres.map((f) => pourquoi.get(f.id)).find((m) => m);
+      // De près, le symbole du tableau porte déjà son nom (`FixtureLayer`).
+      if (!mot || (mot === 'Tableau' && elecLod >= 0.6)) return [];
+      const v = feuille({ x: u.face.nx, z: u.face.nz });
+      const l = Math.hypot(v.x - o.x, v.y - o.y) || 1;
+      return [{ id: u.f.id, mot, p, n: { x: (v.x - o.x) / l, y: (v.y - o.y) / l } }];
+    });
+    const contours = parts.map((x) => (x.surface?.pts ?? []).map((q) => { const d = feuille(q); return { x: d.x, z: d.y }; }));
+    return rangerLesMots(mots, {
+      rayon,
+      k: encreTextes / view.zoom,
+      obstacles: [
+        ...unites.map(({ p }) => ({ x: p.x - rayon, y: p.y - rayon, w: 2 * rayon, h: 2 * rayon })),
+        // La lampe et le détecteur : un mot écrit dessus les efface.
+        ...(showCeiling ? ceiling ?? [] : []).map((l) => { const q = feuille(l.at); return { x: q.x - lampe, y: q.y - lampe, w: 2 * lampe, h: 2 * lampe }; }),
+        ...[...cartouches.values()].map((car) => {
+          const k = encreDuNom(view.zoom, car.echelle) / view.zoom;
+          const q = milieuDuNom(car, mMots, k);
+          return { x: q.x - (car.wpx * k) / 2, y: q.y - (car.hpx * k) / 2, w: car.wpx * k, h: car.hpx * k };
+        }),
+      ],
+      dedans: (coins, m) => {
+        const contour = contours.find((q) => q.length > 2 && insidePoly({ x: m.p.x + m.n.x * rayon, z: m.p.y + m.n.y * rayon }, q));
+        return !!contour && coins.every((q) => insidePoly({ x: q.x, z: q.y }, contour));
+      },
+    });
+  }, [pourquoi, showFixtures, showCeiling, ceiling, mMots, mTraits, fixtures, walls, quads, dehorsDesMurs, elecLod, parts, cartouches, encreTraits, encreTextes, view.zoom]);
+  const coucheDuPourquoi = motsDeLaPose.map(({ id, mot, p, ecart, w, h }) => (
+    <EtiquetteDuPlan key={`pourquoi-${id}`} ancre={p} droit mots={mot} boite={{ x: p.x + ecart.x - w / 2 - 2, y: p.y + ecart.y - h / 2 - 2, w: w + 4, h: h + 4 }}>
+      {/* Le liseré du papier, comme les noms de pièces : le mot se détache sans cacher le plan. */}
+      {[3, 0].map((lisere) => (
+        <SvgText key={lisere} testID={lisere ? undefined : 'pourquoi'} x={p.x + ecart.x} y={p.y + ecart.y + CORPS_DU_MOT * 0.35} fontSize={CORPS_DU_MOT} fontWeight="700" textAnchor="middle" fill={lisere ? c.surface : encre ?? c.blue} stroke={lisere ? c.surface : 'none'} strokeWidth={lisere} strokeLinejoin="round">
+          {mot}
+        </SvgText>
+      ))}
+    </EtiquetteDuPlan>
+  ));
 
   const coucheDesNotes = useMemo(() => {
     if (!mMots) return null;
@@ -5994,7 +6119,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const reduitDuNom = useCallback((serre: number) => (pleinCadre ? 1 : encreDuNom(view.zoom, serre) / view.zoom), [pleinCadre, view.zoom]);
   const droitNoms = rotMots - view.rot;
   const doigtsDesNoms = useMemo(() => {
-    if (!mMots || selectedCeilingId || !(editable || onEditRoomName)) return null;
+    if (!mMots || plafondEnMain || !(editable || onEditRoomName)) return null;
     return parts.map(({ roomId }) => {
       const car = cartouches.get(roomId);
       if (!car || roomId === pieceReglee) return null;
@@ -6017,31 +6142,57 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </CacheEnVol>
       );
     });
-  }, [mMots, selectedCeilingId, editable, parts, cartouches, echelleImage, roomById, reduitDuNom, droitNoms, onEditRoomName, pieceReglee]);
+  }, [mMots, plafondEnMain, editable, parts, cartouches, echelleImage, roomById, reduitDuNom, droitNoms, onEditRoomName, pieceReglee]);
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
-  const doigtsDesCotes = useMemo(() => {
+  const cotesAToucher = useMemo(() => {
     if (!mMots || !editable || !showMeasures) return null;
-    return walls.map((w) => {
+    return walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
-      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return null;
+      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
       const ancre = pose.attache ?? pose.pied ?? pose;
       const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
-      const [x, y] = [pose.x - ancre.x, pose.y - ancre.y];
-      return (
-        <SousLeMot key={`doigt-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
+      return [{ id: w.id, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
+    });
+  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
+  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
+  const coteAuDoigt = () => {
+    const doigt = doigtSurLaFeuille();
+    if (!doigt || !cotesAToucher) return null;
+    let sienne: { id: string; ecart: number } | null = null;
+    for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
+      const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
+      const ecart =
+        Math.hypot(
+          Math.max(0, Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) - (p.w / 2) * reduitCotes),
+          Math.max(0, Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) - (p.h / 2) * reduitCotes),
+        ) *
+        (view.zoom / zoomMots);
+      if (ecart <= AUTOUR_D_UNE_COTE && ecart < (sienne?.ecart ?? Infinity)) sienne = { id, ecart };
+    }
+    return sienne;
+  };
+  actes.current.coteAuDoigt = coteAuDoigt;
+  const doigtsDesCotes = useMemo(() => {
+    if (!cotesAToucher) return null;
+    const cibles = (cle: string, autour: number, choisir: (id: string) => () => void) =>
+      cotesAToucher.map(({ id, ancre, p, x, y, angle }) => (
+        <SousLeMot key={`${cle}-cote-${id}`} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
           <Rect
-            x={x - p.w / 2}
-            y={y - p.h / 2}
-            width={p.w}
-            height={p.h}
+            x={x - p.w / 2 - autour}
+            y={y - p.h / 2 - autour}
+            width={p.w + 2 * autour}
+            height={p.h + 2 * autour}
             fill="transparent"
-            transform={`rotate(${lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle}, ${x}, ${y})`}
+            transform={`rotate(${angle}, ${x}, ${y})`}
           />
         </SousLeMot>
-      );
-    });
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes]);
+      ));
+    // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
+    const laPlusProche = (id: string) => () => appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
+    // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
+    return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -6511,6 +6662,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {coucheDesSols}
             </SurLaFeuille>
             <SurLaFeuille f={fMots}>{coucheDesFonds}</SurLaFeuille>
+            {/* Tout au fond : la tolérance d'une cote ne prend que l'appui dont personne ne veut. */}
+            {doigtsDesCotes ? <SurLaFeuille f={fMots}>{doigtsDesCotes.autour}</SurLaFeuille> : null}
             <SurLaFeuille f={fTraits}>
             {/* La pièce qu'on glisse : son sol suit le doigt (voir `SolEnVol`). */}
             <SolEnVol mapping={mTraits!} parts={parts} />
@@ -6538,7 +6691,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
             {/* Un mur, une menuiserie, un meuble passent toujours avant un mot : sa cible est dessous. */}
             {editable ? <SurLaFeuille f={fMots}>{doigtsDesNoms}</SurLaFeuille> : null}
-            <SurLaFeuille f={fMots}>{doigtsDesCotes}</SurLaFeuille>
+            <SurLaFeuille f={fMots}>{doigtsDesCotes?.dessus}</SurLaFeuille>
             <SurLaFeuille f={fTraits}>
 
             {/*
@@ -6808,6 +6961,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {editable ? null : <SurLaFeuille f={fMots}>{doigtsDesNoms}</SurLaFeuille>}
             <SurLaFeuille f={fTraits}>
             {coucheElectrique}
+            {coucheDesLampes}
 
             {/* Les ondées des poses : pièces, meubles, menuiseries. */}
             {parts
@@ -7071,6 +7225,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 {coucheDesReperes}
                 {coucheDesPhotos}
                 {coucheDesCartouches}
+                {coucheDuPourquoi}
                 {coucheDesNotes}
               </TourLuContext.Provider>
               </CadreDesMotsContext.Provider>
@@ -7083,6 +7238,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             selectedCeilingId &&
             (() => {
               const cl = (ceiling ?? []).find((x) => x.id === selectedCeilingId);
+              const applique = cl ? undefined : appliques.find((x) => x.id === selectedCeilingId);
+              const d = applique && dessinsDesLampes.find((x) => x.id === applique.id);
+              const mur = applique && walls.find((x) => x.id === applique.wallId);
+              if (applique && mur && d && d.forme === 'barre') {
+                return <PoigneeDApplique key={applique.id} f={applique} wall={mur} center={mapping.toPx(d.at)} rayon={12} mapping={mapping} />;
+              }
               if (!cl) return null;
               const q = mapping.toPx(cl.at);
               return (
@@ -9099,21 +9260,7 @@ export function RotateHandle({
         hitSlop={DEBORD_DOIGT}
         style={[styles.rotHandle, { left: at.x - 17, top: at.y - 17 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path
-            d="M4.5 12 a7.5 7.5 0 1 1 3 6"
-            stroke={c.blue}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M3.2 8.2 l1.6 4.2 4.2 -1.6"
-            stroke={c.blue}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -9518,22 +9665,8 @@ function WallRotateHandle({
         accessibilityLabel="Tourner le mur"
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
-        <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path
-            d="M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3"
-            stroke={c.blue}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M19.8 3.8 v4.4 h-4.4"
-            stroke={c.blue}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+        <Svg width={19} height={19} viewBox="0 0 24 24">
+          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (

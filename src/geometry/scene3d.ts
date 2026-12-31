@@ -40,6 +40,7 @@ import {
 } from './floorplan';
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
+import { couleursDesMurs } from './couleursMurs';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
@@ -2768,6 +2769,21 @@ export function buildScene(
   // dessous. Plus rien ne se superpose, donc plus une seule couleur qui en
   // recouvre une autre selon l'angle.
   const holes = assignOpenings(walls, openings, floorY);
+  /** La couleur relevée de chaque mur ; un mur absent garde celle du bâti. */
+  const releveDesMurs = opts.showTextures
+    ? couleursDesMurs(
+        pleins.map((w) => ({
+          id: w.id,
+          piece: roomOf(w),
+          longueur: Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1,
+          hauteur: w.height,
+          color: w.color,
+          texture: w.texture,
+          baies: (holes.get(w.id) ?? []).map((h) => ({ t0: h.t0, t1: h.t1, y0: h.y0, y1: h.y1, vitree: h.seg.type === 'window' })),
+        })),
+        [...Object.values(opts.floors ?? {}).map((f) => couleurMajoritaire(f?.texture, f?.color)), ...objects.map((o) => o.color)],
+      )
+    : new Map<string, string>();
   /** Les portes de la scène, que la carte graphique dessinera en volume. */
   const portesAPoser: { seg: WallSeg; w: WallSeg; t0: number; t1: number; y0: number; y1: number }[] = [];
   /** Les fenêtres et les baies vitrées, de même. */
@@ -2941,7 +2957,8 @@ export function buildScene(
     */
     // Le pic du relevé, pas sa moyenne : même règle que le sol — la teinte
     // du mur là où la lumière le montre.
-    const avg = opts.showTextures ? couleurMajoritaire(w.texture, w.color) : undefined;
+    // Sans la baie ni son rideau, et la pénombre compensée (voir `couleursMurs`).
+    const avg = releveDesMurs.get(w.id);
     /*
       LA PEINTURE CHOISIE PASSE DEVANT LE RELEVÉ.
 

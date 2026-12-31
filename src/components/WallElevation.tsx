@@ -995,7 +995,7 @@ export function WallElevation({
     // Le tableau se juge à ses manettes, d'après les rangées qu'on lui voit.
     const r = selected.kind === 'tableau'
       ? regleDuTableau(rail.rangees)
-      : heightRuleAt(selected.kind, faceX(face, selected.along), plansDeTravail);
+      : heightRuleAt(selected.kind, faceX(face, selected.along), priseDAppareil(selected) ? [] : plansDeTravail);
     if (!r) return null;
     /*
       LA COTE PROPOSÉE EST CELLE DE LA RÈGLE D'ICI — revue « Bernard » :

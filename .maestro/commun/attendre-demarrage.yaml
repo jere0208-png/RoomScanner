@@ -4,6 +4,6 @@
 appId: ${APP_ID}
 ---
 - extendedWaitUntil:
-    visible: "Découvrir sans compte|Passer le film|Passer la question|Dessiner un plan sans scanner|Profil|Abonnement"
+    visible: "Essayer sans compte|Passer le film|Mesurer et meubler|Dessiner un plan sans scanner|Profil|Abonnement"
     timeout: 60000
 - runFlow: fenetres-systeme.yaml

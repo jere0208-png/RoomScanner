@@ -77,8 +77,9 @@ describe('le regard d’arrivée', () => {
   it('prend le luminaire dans le cadre, entre deux vues égales', () => {
     const v = boite(6, 6);
     const at = { x: 3, z: 3 };
-    for (const [l, t] of [[{ x: 4.8, z: 3 }, 0], [{ x: 1.2, z: 3 }, Math.PI], [{ x: 3, z: 4.8 }, Math.PI / 2]] as const) {
-      expect(vers(regardDArrivee({ at, yaw: 0.3 }, { ...v, lampes: [{ ...l, y: 2.1 }] })!.yaw, t)).toBeLessThan(0.5);
+    for (const l of [{ x: 4.8, z: 3 }, { x: 1.2, z: 3 }, { x: 3, z: 4.8 }]) {
+      const a = regardDArrivee({ at, yaw: 0.3 }, { ...v, lampes: [{ ...l, y: 2.1 }] })!;
+      expect(vers(a.yaw, Math.atan2(l.z - a.at.z, l.x - a.at.x))).toBeLessThan(0.3);
     }
   });
 
@@ -92,21 +93,29 @@ describe('le regard d’arrivée', () => {
 describe('dans la visite de l’exemple', () => {
   beforeAll(() => jest.useFakeTimers());
   afterAll(() => jest.useRealTimers());
-  it('la chambre s’ouvre sur le lit, pas sur le battant de sa porte', () => {
+  /** L'arrivée dans une pièce : la distance d'un meuble, et s'il est devant soi (1 : en plein milieu). */
+  const entrer = (nom: string, category: string) => {
     const ex = appartementExemple();
     act(() => useScanStore.setState({ ...ex, niveauCourant: 0 } as never));
     let t!: TestRenderer.ReactTestRenderer;
     act(() => { t = TestRenderer.create(<Exploration visible onClose={() => {}} />); });
     act(() => { jest.advanceTimersByTime(50); });
-    const aller = t.root.findAll((n) => n.props?.accessibilityLabel === 'Aller dans : Chambre' && typeof n.props?.onPress === 'function')[0];
+    const aller = t.root.findAll((n) => n.props?.accessibilityLabel === `Aller dans : ${nom}` && typeof n.props?.onPress === 'function')[0];
     act(() => aller.props.onPress());
     act(() => { jest.advanceTimersByTime(1000); });
-    const c = t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.camera as number[];
-    const lit = ex.objects.find((o) => o.category === 'bed')!;
     // La caméra : l'œil, puis le lacet (0 = vers les z croissants) et le tangage.
-    const regard = [Math.sin(c[3]), Math.cos(c[3])];
-    const [dx, dz] = [lit.transform[12] - c[0], lit.transform[14] - c[2]];
-    expect((regard[0] * dx + regard[1] * dz) / Math.hypot(dx, dz)).toBeGreaterThan(0.85);
+    const c = t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.camera as number[];
+    const o = ex.objects.find((x) => x.category === category)!;
+    const [dx, dz] = [o.transform[12] - c[0], o.transform[14] - c[2]];
     act(() => t.unmount());
+    return { loin: Math.hypot(dx, dz), devant: (Math.sin(c[3]) * dx + Math.cos(c[3]) * dz) / Math.hypot(dx, dz) };
+  };
+  it('la chambre s’ouvre sur le lit, pas sur le battant de sa porte', () => {
+    expect(entrer('Chambre', 'bed').devant).toBeGreaterThan(0.85);
+  });
+  it('le séjour montre le canapé et sa profondeur, pas la table basse sous le nez', () => {
+    const canape = entrer('Séjour-cuisine', 'sofa');
+    expect(canape.devant).toBeGreaterThan(0.85);
+    expect(canape.loin).toBeGreaterThan(3.5);
   });
 });

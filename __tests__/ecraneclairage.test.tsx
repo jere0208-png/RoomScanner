@@ -170,11 +170,25 @@ describe('la page des idées', () => {
     expect(spots()).toBe(2);
   });
 
-  it('un seul bouton pose tout', () => {
+  /*
+    « REMPLACER LES LAMPES » FAISAIT CROIRE À UN ACHAT (deux lecteurs neufs sur deux, arrêtés au dernier geste). Le bouton dit
+    toujours la même chose, et où : dans le plan. Ce qui s'en va est compté juste au-dessus.
+  */
+  it('un seul bouton, un seul mot : « Mettre dans mon plan » ; les lampes qui s’en vont sont comptées', () => {
     const poses: PoseDEclairage[] = [];
     ouvrir((p) => poses.push(p));
-    appuyer(t, 'Poser ces lampes');
+    // Celles de l'exemple n'ont pas de modèle choisi : elles partent quand même, et cela se dit.
+    appuyer(t, 'Mettre dans mon plan');
     expect(poses).toHaveLength(1);
+    expect(poses[0].retirer.length).toBeGreaterThan(1);
+    expect(textes(t).join(' ')).toContain(`Remplace les ${poses[0].retirer.length} lampes du plan.`);
+    act(() => t.unmount());
+    act(() => useScanStore.setState({ ceiling: [], fixtures: st().fixtures.filter((f) => f.kind !== 'applique') }));
+    ouvrir((p) => poses.push(p));
+    appuyer(t, 'Mettre dans mon plan');
+    expect(poses[1].retirer).toEqual([]);
+    expect(textes(t).join(' ')).not.toContain('Remplace');
+    expect(boutons(t).filter((b) => /haut|3D/.test(b.props.accessibilityLabel))).toEqual([]);
     expect(poses[0].ceiling.length + poses[0].fixtures.length).toBeGreaterThan(0);
   });
 
@@ -187,7 +201,7 @@ describe('la page des idées', () => {
     expect(textes(t)).toEqual(expect.arrayContaining(['Garder mes lampes', 'Tout changer']));
     const cartes = () => [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => b.props.accessibilityLabel))];
     expect(cartes().length).toBeGreaterThan(6);
-    appuyer(t, 'Ajouter ces lampes');
+    appuyer(t, 'Mettre dans mon plan');
     expect(poses[0].retirer).toEqual([]);
     expect(poses[0].ceiling.length + poses[0].fixtures.filter((f) => f.kind === 'applique').length).toBeGreaterThan(0);
     act(() => st().poserEclairage(poses[0]));
@@ -199,7 +213,8 @@ describe('la page des idées', () => {
     ouvrir((p) => poses.push(p));
     const b = t.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && /autres pièces/.test(n.props.accessibilityLabel))[0];
     act(() => b.props.onPress());
-    appuyer(t, 'Éclairer toutes les pièces');
+    appuyer(t, 'Mettre dans mon plan');
+    expect(textes(t).join(' ')).toContain(`Remplace les ${poses[0].retirer.length} lampes du plan.`);
     const avant = st().ceiling;
     act(() => st().poserEclairage(poses[0]));
     const eclairees = new Set(st().ceiling.filter((c) => c.luminaire).map((c) => c.roomId));

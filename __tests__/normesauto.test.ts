@@ -10,7 +10,7 @@
  */
 import { poserAuxNormes, placesLibres } from '../src/geometry/auto';
 import type { WallSeg } from '../src/geometry/floorplan';
-import type { Fixture } from '../src/geometry/electrical';
+import { rjOf, socketsOf, type Fixture } from '../src/geometry/electrical';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz },
@@ -40,8 +40,9 @@ describe('normes auto', () => {
     });
     expect(pose.conforme).toBe(false);
     const kinds = pose.fixtures.map((f) => f.kind);
-    expect(kinds.filter((k) => k === 'prise').length).toBeGreaterThanOrEqual(3);
-    expect(kinds).toContain('rj45');
+    // Des socles et des RJ45, seuls ou réunis sous une plaque.
+    expect(kinds.reduce((n, k) => n + socketsOf(k), 0)).toBeGreaterThanOrEqual(3);
+    expect(kinds.reduce((n, k) => n + rjOf(k), 0)).toBeGreaterThanOrEqual(1);
     expect(kinds).toContain('inter');
     expect(pose.ceiling).toHaveLength(1);
     // Le rapport nomme la pièce : un outil muet ne se réutilise pas.
