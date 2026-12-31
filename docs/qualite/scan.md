@@ -162,6 +162,8 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 | Colonne étroite | 0,82 | 0,82 | 0,45 | 0,47 |
 | Meuble mince | 0,95 | 0,95 | 0,72 | 0,72 |
 
+  Flou d'un pixel et dérive de ±2 cm, avant puis après : panneau 0,47 et 0,03 ; façade 0,40 et 0 ; d'un mur à l'autre 0,23 et 0 ; voilage 0,38 et 0 ; porte 0,07 et 0,07 ; rideau 0,05 et 0,03 ; colonne 0,85 et 0,88 ; meuble 0,88 et 0,88 ; vrais retours inchangés (gaine 27, saillie 33, doublage 38). Bout de cloison et niche, après : pas mesurés, coupés à 90 minutes.
+
   Vrais retours trouvés sur 40, à 3 cm, avant et après. Net : gaine 27 et 27, saillie 35 et 35, doublage 36 et 35, bout de cloison 34 et 35, niche 40 et 40. Scan court : 20 et 20, 22 et 21, 37 et 36, 17 et 24, 38 et 38. Perdus : un doublage dans chaque cas, une saillie en scan court. Restent la colonne et le meuble jusqu'au plafond, seulement si RoomPlan ne les déclare pas : l'interrupteur reste éteint.
 - COULISSANT, VOILAGE, PORTE OUVERTE : CE QUI LES TRAHIT (31/12/2026). Ni leur épaisseur ni leur ondulation « en gros », mais quatre choses qu'aucune plaque ne fait :
   1. LE RAIL. Au-delà du bord d'un panneau, au ras du plafond, quelque chose continue dans son plan. Au-delà d'un doublage, rien.
