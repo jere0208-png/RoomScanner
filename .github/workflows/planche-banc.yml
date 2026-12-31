@@ -26,6 +26,9 @@ jobs:
       - run: for d in avant apres; do node apres/tools/planche/banc/preparer.js $d; done
       - run: node apres/tools/planche/banc/rendre.js avant sortie/avant 2>&1 | tee sortie/avant.txt
       - run: node apres/tools/planche/banc/rendre.js apres sortie/apres points 2>&1 | tee sortie/apres.txt
+      - run: |
+          sed -i 's/antialias: true/antialias: false/' apres/tools/essai-web/doublures/visite.js; grep -c 'antialias: false' apres/tools/essai-web/doublures/visite.js
+          node apres/tools/planche/banc/rendre.js apres sortie/sans-lissage points 2>&1 | tee sortie/sans-lissage.txt
       - run: node apres/tools/planche/banc/planche.js sortie/avant sortie/apres sortie/planche apres/tools/essai-web/node_modules/playwright "Rendu d'essai (WebGL), pas encore l'iPhone. Taille d'écran 390 x 844."
       - if: always()
         run: |
