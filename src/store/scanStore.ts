@@ -2762,6 +2762,8 @@ interface Monte {
   ici: number;
   /** Envoyés sans réponse : ils ont pu arriver. Les prendre pour ceux d'un autre ferait une copie de trop. */
   essais?: number[];
+  /** On ne sait pas si le plan d'ici a été retouché depuis : il ne se remplace pas. */
+  doute?: true;
 }
 type Montes = Record<string, Monte>;
 let notesEnVol: Promise<unknown> = Promise.resolve();
@@ -2790,9 +2792,18 @@ const noterMonte = (qui: Identite, id: string, m: Monte) => lesMontes(qui, (avan
  * UN PLAN D'AVANT CETTE LISTE : en ligne et pas plus récent, c'est le nôtre ;
  * plus récent, il vient d'ailleurs, et ce téléphone est parti du sien.
  */
-const departSuppose = (ici: number, enLigne: number): Monte => ({ maj: Math.min(ici, enLigne), ici: Math.min(ici, enLigne) });
+const departSuppose = (ici: number, enLigne: number): Monte => ({
+  maj: Math.min(ici, enLigne),
+  ici: Math.min(ici, enLigne),
+  ...(enLigne > ici ? { doute: true as const } : {}),
+});
 /** Un plan ne se dépose qu'une fois à la fois : deux dépôts feraient deux copies. */
-const depotsEnVol = new Map<string, Promise<void>>();
+const depotsEnVol = new Map<string, Promise<unknown>>();
+function aSonTour<T>(id: string, faire: () => Promise<T>): Promise<T> {
+  const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(faire);
+  depotsEnVol.set(id, tour.catch(() => {}));
+  return tour;
+}
 
 /** Une seule montée à la fois : deux enverraient tout en double. */
 let monteeEnCours: Promise<number> | null = null;
@@ -5581,11 +5592,69 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ]);
     } else {
       noterLEnvoi(id, depose === true);
-      if (depose === true) await noterMonte(qui, id, { maj, ici: save.updatedAt });
+      // Noté seulement si le plan est aussi sur le disque : sinon, au lancement
+      // suivant, l'ancien resté là passerait pour une retouche et l'écraserait.
+      if (depose === true && (await apresEcriture())) await noterMonte(qui, id, { maj, ici: save.updatedAt });
     }
     // Le serveur répond : c'est le moment de lui renvoyer les suppressions
     // faites sans réseau (voir `SuppressionEnAttente`).
     if (depose === true) rejouerPour(qui).catch(() => {});
+  };
+
+  /** Ni ouvert, ni à reprendre à l'accueil, ni touché depuis qu'on l'a lu : on peut le remplacer. */
+  const auRepos = (save: SavedScan): boolean => {
+    const st = get();
+    const aLEcran = st.currentSaveId === save.id && (st.dirty || !['home', 'library', 'profil'].includes(st.screen));
+    const aReprendre = st.brouillon?.saveId === save.id || st.choixGarde?.saveId === save.id;
+    return !aLEcran && !aReprendre && st.saves.find((x) => x.id === save.id) === save;
+  };
+
+  /**
+   * La version du compte, à la place de celle d'ici : le rangement en dossiers et
+   * les fichiers des photos sont à ce téléphone, ils ne changent pas.
+   */
+  const aLaPlaceDe = (ici: SavedScan, lu: SavedScan): SavedScan => {
+    const chemins = new Map((ici.photos ?? []).map((p) => [p.id, p.path]));
+    const plan = migrateSave(lu);
+    return {
+      ...plan,
+      folderId: ici.folderId,
+      photos: plan.photos?.map((p) => ({ ...p, path: chemins.get(p.id) ?? p.path })),
+    };
+  };
+
+  /**
+   * UN AUTRE TÉLÉPHONE A AVANCÉ CE PLAN, ET PERSONNE N'Y A TOUCHÉ ICI : on prend
+   * sa version, sans rien dire. Resté en arrière, le plan ferait une copie
+   * « Retouches de … » à la première retouche, à chaque passage d'un téléphone à
+   * l'autre. Dans le doute, il reste tel quel. Rend faux si le compte n'a pas répondu.
+   */
+  const suivreLeCompte = async (id: string, qui: Identite): Promise<boolean> => {
+    const save = get().saves.find((x) => x.id === id);
+    const note = (await lesMontes(qui))[id];
+    // Des modifications rangées, pas encore enregistrées, sont des retouches aussi.
+    if (!save || save.retouche || save.supprimeLe || save.corbeille || save.updatedAt !== note?.ici || !auRepos(save)) return true;
+    let plan: Awaited<ReturnType<typeof reprendrePlan>>;
+    try {
+      plan = await reprendrePlan(qui, id);
+    } catch {
+      return false;
+    }
+    let lu: SavedScan | null = null;
+    try {
+      lu = plan && (JSON.parse(plan.contenu) as SavedScan);
+    } catch {
+      // Illisible : le plan d'ici reste.
+    }
+    // Écrite par une version plus récente de l'app, on ne saurait pas tout en garder.
+    if (!plan || !lu || (lu.schema ?? 0) > SCHEMA_PLAN || !planValide(lu as unknown, id) || !auRepos(save)) return true;
+    const suivi = aLaPlaceDe(save, lu);
+    const saves = get().saves.map((x) => (x === save ? suivi : x));
+    set({ saves });
+    persistSoon(saves);
+    // Le plan d'abord, la note ensuite : l'inverse ferait passer l'ancien pour une retouche.
+    if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: suivi.updatedAt });
+    return true;
   };
 
   /**
@@ -5599,12 +5668,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    */
   const garderLesDeux = async (save: SavedScan, qui: Identite) => {
     const { id } = save;
-    const intact = () => {
-      const st = get();
-      const aLEcran = st.currentSaveId === id && !['home', 'library', 'profil'].includes(st.screen);
-      const aReprendre = st.brouillon?.saveId === id || st.choixGarde?.saveId === id;
-      return !aLEcran && !aReprendre && st.saves.find((x) => x.id === id) === save;
-    };
+    const intact = () => auRepos(save);
     // Tant que rien n'est tranché, rien ne monte : la version du compte reste.
     noterLEnvoi(id, false);
     if (!intact()) return;
@@ -5616,10 +5680,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Illisible : la version du compte reste où elle est.
     }
     if (!plan || !lu || !planValide(lu as unknown, id) || !intact()) return;
-    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined });
-    if (contenu(lu) === contenu(save)) {
+    const original = aLaPlaceDe(save, lu);
+    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined, folderId: undefined });
+    if (contenu(original) === contenu(save)) {
       // Le même plan, monté sans que la réponse nous revienne.
-      await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
+      if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
       noterLEnvoi(id, true);
       return;
     }
@@ -5640,14 +5705,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       ecrire(get().saves.filter((x) => x.id !== copie.id));
       return;
     }
-    const original = migrateSave(lu);
     ecrire(get().saves.map((x) => (x.id === id ? original : x)));
     // Ce que l'éditeur a encore en main, c'est la retouche.
     if (get().currentSaveId === id) set({ currentSaveId: copie.id, scanName: copie.name });
-    await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
+    // Le plan d'abord, la note ensuite : l'inverse ferait monter l'ancien par-dessus.
+    if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
     noterLEnvoi(id, null);
     deposerPlusTard(copie.id);
-    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save' });
+    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save', partout: true });
   };
 
   /** Ce que le plan à l'écran contient — tel qu'une entrée le garderait. */
@@ -9649,12 +9714,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       photos. C'est du texte, il monte sans rien coûter — et les images,
       elles, ne quittent jamais la photothèque de l'électricien.
     */
-    deposerAuCompte: (id, qui) => {
-      if (!qui) return Promise.resolve();
-      const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(() => deposerLePlan(id, qui));
-      depotsEnVol.set(id, tour.catch(() => {}));
-      return tour;
-    },
+    deposerAuCompte: (id, qui) => (qui ? aSonTour(id, () => deposerLePlan(id, qui)) : Promise.resolve()),
 
     envoiEnLigne: { enAttente: [], dernierEnvoi: null },
 
@@ -9681,8 +9741,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       Pro, un plan ne partait jamais, et rien ne le disait.
 
       N'y monte que ce qui manque au catalogue, ou qu'on a retouché ici depuis
-      (voir `Monte`) : une version plus récente, venue d'un autre téléphone,
-      reste. Les plans partent un par un, sans rien afficher.
+      (voir `Monte`). Une version venue d'un autre téléphone reste, et remplace
+      ici le plan qu'on n'a pas retouché (voir `suivreLeCompte`). Un par un, sans
+      rien afficher.
     */
     mettreEnLigneCeQuiManque: () => {
       if (monteeEnCours) return monteeEnCours;
@@ -9713,7 +9774,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Son minuteur court : il part dans deux secondes, avec le dernier geste.
           if (!plan || depots.has(id)) continue;
           const aJour = plan.updatedAt === montes[id]?.ici;
-          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) continue;
+          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) {
+            const maj = enLigne.get(id);
+            if (maj === undefined || maj === montes[id].maj || montes[id].doute) continue;
+            if (await aSonTour(id, () => suivreLeCompte(id, qui))) rates = 0;
+            else if (++rates >= RATES_DE_SUITE) break;
+            continue;
+          }
           await get().deposerAuCompte(id, qui).catch(() => {});
           if (!get().envoiEnLigne.enAttente.includes(id)) {
             passes += 1;
