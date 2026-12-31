@@ -19,7 +19,11 @@
 
  *
  *   supprimer  {identifiant, jeton}          → {ok}  le compte ET ses plans
- *   deposer    {identifiant, jeton, scan, nom, maj, contenu, preuve?} → {ok}
+ *   deposer    {identifiant, jeton, scan, nom, maj, contenu, depart?, preuve?}
+ *              → {ok, ecrit, maj}  `ecrit` : le contenu envoyé est bien celui
+ *              gardé ; `maj` : la version en ligne.
+ *              `depart` : la version en ligne dont on part (0 : aucune). Si
+ *              ce n'est plus elle : {ok:false, ecrit:false, maj, raison}.
  *              `preuve` : l'abonnement signé par Apple (preuve-apple.php).
  *              Valable, il s'inscrit au compte ; sinon, le dépôt se fait
  *              quand même. Nécessite migration-abonnement.sql pour s'inscrire.
@@ -750,26 +754,69 @@ if ($action === 'deposer') {
     sortir(['ok' => false, 'raison' => 'Trop de plans gardés sur ce compte.']);
   }
   /*
-    UNE VERSION PLUS ANCIENNE N'ÉCRASE PAS LA PLUS RÉCENTE — revue
-    « données » : un téléphone resté sur une vieille copie, ou une requête
-    abandonnée qui arrive en retard, remplaçait le plan du serveur. Le
-    contenu et le nom ne changent que si `maj` n'est pas plus vieux ; `maj`
-    se met à jour EN DERNIER (MySQL évalue les affectations dans l'ordre :
-    les IF lisent encore l'ancien).
+    DEUX TÉLÉPHONES QUI SE CROISENT. L'app compare la version en ligne avant
+    d'envoyer, mais l'autre téléphone peut déposer entre sa lecture et son
+    envoi. `depart` est la version qu'elle vient de lire (0 : aucune). Si ce
+    n'est plus celle d'ici, on n'écrit pas : l'app gardera les deux.
+
+    La comparaison est DANS l'écriture (`maj = ?`, `INSERT IGNORE`) : relire
+    puis écrire laisserait le même trou, en plus petit. Sans `depart`, une
+    ancienne app est servie comme avant.
   */
-  $req = mysqli_prepare(
-    $db,
-    'INSERT INTO plans (identifiant, scan, nom, contenu, maj)
-     VALUES (?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE nom = IF(VALUES(maj) >= maj, VALUES(nom), nom),
-       contenu = IF(VALUES(maj) >= maj, VALUES(contenu), contenu),
-       maj = GREATEST(maj, VALUES(maj))',
-  );
-  mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
-  mysqli_stmt_execute($req);
-  // APRÈS le dépôt : quoi qu'il arrive à la preuve, le plan est gardé.
+  $depart = is_int($corps['depart'] ?? null) ? $corps['depart'] : null;
+  if ($depart !== null) {
+    $req = mysqli_prepare(
+      $db,
+      'UPDATE plans SET nom = ?, contenu = ?, maj = ? WHERE identifiant = ? AND scan = ? AND maj = ? AND maj <= ?',
+    );
+    mysqli_stmt_bind_param($req, 'ssissii', $nom, $contenu, $maj, $identifiant, $scan, $depart, $maj);
+    mysqli_stmt_execute($req);
+    if ($depart === 0 && mysqli_stmt_affected_rows($req) < 1) {
+      $req = mysqli_prepare($db, 'INSERT IGNORE INTO plans (identifiant, scan, nom, contenu, maj) VALUES (?, ?, ?, ?, ?)');
+      mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
+      mysqli_stmt_execute($req);
+    }
+  } else {
+    /*
+      UNE VERSION PLUS ANCIENNE N'ÉCRASE PAS LA PLUS RÉCENTE — revue
+      « données » : un téléphone resté sur une vieille copie, ou une requête
+      abandonnée qui arrive en retard, remplaçait le plan du serveur. Le
+      contenu et le nom ne changent que si `maj` n'est pas plus vieux ; `maj`
+      se met à jour EN DERNIER (MySQL évalue les affectations dans l'ordre :
+      les IF lisent encore l'ancien).
+    */
+    $req = mysqli_prepare(
+      $db,
+      'INSERT INTO plans (identifiant, scan, nom, contenu, maj)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE nom = IF(VALUES(maj) >= maj, VALUES(nom), nom),
+         contenu = IF(VALUES(maj) >= maj, VALUES(contenu), contenu),
+         maj = GREATEST(maj, VALUES(maj))',
+    );
+    mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
+    mysqli_stmt_execute($req);
+  }
+  /*
+    A-T-ON VRAIMENT ÉCRIT ? On répondait « ok » même quand une version plus
+    récente était restée. Zéro ligne changée, c'est elle, ou bien le même plan
+    renvoyé à l'identique : on relit pour le savoir.
+  */
+  $ecrit = mysqli_stmt_affected_rows($req) > 0;
+  $enLigne = $maj;
+  if (!$ecrit) {
+    $req = mysqli_prepare($db, 'SELECT contenu, maj FROM plans WHERE identifiant = ? AND scan = ?');
+    mysqli_stmt_bind_param($req, 'ss', $identifiant, $scan);
+    mysqli_stmt_execute($req);
+    $la = mysqli_fetch_assoc(mysqli_stmt_get_result($req));
+    $enLigne = $la ? (int) $la['maj'] : 0;
+    $ecrit = $la && $enLigne === $maj && $la['contenu'] === $contenu;
+  }
+  // APRÈS le dépôt : quoi qu'il arrive à la preuve, il est déjà joué.
   noterLAbonnement($db, $compte, $corps['preuve'] ?? null);
-  sortir(['ok' => true]);
+  if (!$ecrit && $depart !== null) {
+    sortir(['ok' => false, 'ecrit' => false, 'maj' => $enLigne, 'raison' => 'Ce plan a changé en ligne entre-temps.']);
+  }
+  sortir(['ok' => true, 'ecrit' => $ecrit, 'maj' => $enLigne]);
 }
 
 if ($action === 'catalogue') {

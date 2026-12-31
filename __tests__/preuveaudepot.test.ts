@@ -156,7 +156,7 @@ describe('le serveur', () => {
   }
   const siPhp = php ? it : it.skip;
 
-  siPhp('dépose toujours, inscrit une preuve valable, et la passe au dernier compte', () => {
+  siPhp('dépose toujours, inscrit une preuve valable, et refuse deux téléphones qui se croisent', () => {
     expect(banc('abonnement-au-depot-test.php')).toContain('Tout passe.');
   });
 

@@ -1,6 +1,7 @@
 <?php
 /**
- * BANC DE L'ABONNEMENT JOINT AU DÉPÔT — `php server/tests/abonnement-au-depot-test.php`.
+ * BANC DU DÉPÔT D'UN PLAN — l'abonnement qu'on y joint, et deux téléphones qui
+ * se croisent — `php server/tests/abonnement-au-depot-test.php`.
  *
  * Il déroule le VRAI code d'api.php (le bloc `deposer` et ses fonctions, lus
  * dans le fichier) sur une base SQLite en mémoire. Deux choses sont jouées :
@@ -22,16 +23,38 @@ class mysqli {
 }
 class Requete {
   public $st;
+  public $base;
   public string $types = '';
   public array $v = [];
   public array $lignes = [];
+  public int $touchees = 0;
 }
 function mysqli_prepare(mysqli $db, string $sql): Requete {
-  // Le seul tour de MySQL que SQLite n'a pas : reposer une ligne existante.
-  $sql = preg_replace('/^INSERT (.*?)\s+ON DUPLICATE KEY.*$/s', 'INSERT OR REPLACE $1', $sql);
+  // Les tours de MySQL, dits à la façon de SQLite.
+  $sql = str_replace(
+    ['INSERT IGNORE', 'ON DUPLICATE KEY UPDATE', ' IF(', 'GREATEST('],
+    ['INSERT OR IGNORE', 'ON CONFLICT(identifiant, scan) DO UPDATE SET', ' iif(', 'max('],
+    $sql,
+  );
+  $sql = preg_replace('/VALUES\((\w+)\)/', 'excluded.$1', $sql);
   $r = new Requete();
   $r->st = $db->b->prepare($sql);
+  $r->base = $db->b;
   return $r;
+}
+/** Tout ce que la base garde : MySQL ne compte que les lignes vraiment CHANGÉES. */
+function photo(\SQLite3 $b): string {
+  $tout = [];
+  foreach (['plans', 'comptes'] as $table) {
+    $res = $b->query("SELECT * FROM $table");
+    while ($l = $res->fetchArray(SQLITE3_ASSOC)) {
+      $tout[] = $l;
+    }
+  }
+  return serialize($tout);
+}
+function mysqli_stmt_affected_rows(Requete $r): int {
+  return $r->touchees;
 }
 function mysqli_stmt_bind_param(Requete $r, string $types, &...$v): void {
   $r->types = $types;
@@ -44,7 +67,9 @@ function mysqli_stmt_execute(Requete $r): bool {
   foreach ($r->v as $k => $x) {
     $r->st->bindValue($k + 1, $x, $x === null ? SQLITE3_NULL : ($r->types[$k] === 'i' ? SQLITE3_INTEGER : SQLITE3_TEXT));
   }
+  $avant = photo($r->base);
   $res = $r->st->execute();
+  $r->touchees = photo($r->base) === $avant ? 0 : 1;
   $r->lignes = [];
   while ($res->numColumns() > 0 && ($l = $res->fetchArray(SQLITE3_ASSOC))) {
     $r->lignes[] = $l;
@@ -109,7 +134,7 @@ function base(bool $migree = true): mysqli {
 function deposer(mysqli $db, string $identifiant, array $enPlus): array {
   global $blocDeposer;
   $action = 'deposer';
-  $corps = ['scan' => 's1', 'nom' => 'Plan', 'maj' => 5, 'contenu' => '{}'] + $enPlus;
+  $corps = $enPlus + ['scan' => 's1', 'nom' => 'Plan', 'maj' => 5, 'contenu' => '{}'];
   $compte = compteDe($db, $identifiant);
   try {
     eval($blocDeposer);
@@ -140,7 +165,7 @@ ini_set('error_log', $journal);
 $ms = (int) floor(microtime(true) * 1000);
 $plusTard = $ms + 20 * 86_400_000;
 $bonne = "bonne:T1:$plusTard";
-$oui = ['ok' => true];
+$oui = ['ok' => true, 'ecrit' => true, 'maj' => 5];
 
 $db = base();
 attendre('une preuve valable : le plan est gardé', deposer($db, 'a', ['preuve' => $bonne]) === $oui && gardes($db, 'a') === 1);
@@ -188,6 +213,35 @@ $db->b->exec("UPDATE comptes SET pro = 'abonnement' WHERE identifiant = 'b'");
 attendre('un abonnement échu retombe dès qu’on lit le compte', compteDe($db, 'a')['pro'] === '' && ligne($db, 'a')['pro'] === '');
 attendre('sans échéance connue, on ne retire rien', compteDe($db, 'b')['pro'] === 'abonnement');
 attendre('un compte inconnu reste inconnu', compteDe($db, 'c') === null);
+
+// ---- Deux téléphones, un même plan.
+$enLigne = fn(mysqli $db) => $db->b->querySingle("SELECT contenu, maj FROM plans WHERE identifiant = 'a'", true);
+$db = base();
+attendre('un premier dépôt, parti de rien, s’écrit',
+  deposer($db, 'a', ['contenu' => 'un', 'maj' => 10, 'depart' => 0]) === ['ok' => true, 'ecrit' => true, 'maj' => 10]);
+attendre('parti de la version en ligne : il s’écrit',
+  deposer($db, 'a', ['contenu' => 'deux', 'maj' => 11, 'depart' => 10]) === ['ok' => true, 'ecrit' => true, 'maj' => 11]);
+$refus = deposer($db, 'a', ['contenu' => 'l’autre', 'maj' => 99, 'depart' => 10]);
+attendre('l’autre téléphone a écrit entre-temps : refusé, et dit',
+  $refus['ok'] === false && $refus['ecrit'] === false && $refus['maj'] === 11 && $enLigne($db) === ['contenu' => 'deux', 'maj' => 11]);
+$refus = deposer($db, 'a', ['contenu' => 'l’autre', 'maj' => 11, 'depart' => 10]);
+attendre('… même quand les deux ont tiré la même date', $refus['ok'] === false && $refus['ecrit'] === false && $enLigne($db)['contenu'] === 'deux');
+$refus = deposer($db, 'a', ['contenu' => 'l’autre', 'maj' => 99, 'depart' => 0]);
+attendre('… ou quand on croyait le plan absent', $refus['ok'] === false && $refus['ecrit'] === false && $enLigne($db)['contenu'] === 'deux');
+$refus = deposer($db, 'a', ['scan' => 's2', 'maj' => 99, 'depart' => 10]);
+attendre('… ou présent, alors qu’il vient d’être jeté', $refus['ok'] === false && $refus['maj'] === 0 && gardes($db, 'a') === 1);
+attendre('le même envoi reçu deux fois est bien écrit', deposer($db, 'a', ['contenu' => 'deux', 'maj' => 11, 'depart' => 11])['ecrit'] === true);
+$refus = deposer($db, 'a', ['contenu' => 'l’autre', 'maj' => 99, 'depart' => 10, 'preuve' => $bonne]);
+attendre('un dépôt refusé inscrit quand même l’abonnement', $refus['ok'] === false && ligne($db, 'a')['pro'] === 'abonnement');
+
+// ---- Une ancienne app : pas de `depart`.
+$db = base();
+deposer($db, 'a', ['contenu' => 'un', 'maj' => 10]);
+attendre('sans `depart`, plus récent : il s’écrit, comme avant',
+  deposer($db, 'a', ['contenu' => 'deux', 'maj' => 20]) === ['ok' => true, 'ecrit' => true, 'maj' => 20] && $enLigne($db) === ['contenu' => 'deux', 'maj' => 20]);
+attendre('sans `depart`, plus ancien : « ok » comme avant, et `ecrit` dit que non',
+  deposer($db, 'a', ['contenu' => 'vieux', 'maj' => 15]) === ['ok' => true, 'ecrit' => false, 'maj' => 20] && $enLigne($db) === ['contenu' => 'deux', 'maj' => 20]);
+attendre('sans `depart`, renvoyé à l’identique : `ecrit`', deposer($db, 'a', ['contenu' => 'deux', 'maj' => 20])['ecrit'] === true);
 
 attendre('rien au journal du serveur', (string) file_get_contents($journal) === '');
 unlink($journal);
