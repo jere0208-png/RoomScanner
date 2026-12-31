@@ -108,7 +108,7 @@ export function Echauffement() {
   const cle = useMemo(() => `temoin-${Date.now().toString(36)}`, []);
   if (!actif || !logement || !RoomScanVisite) return null;
   const dessus = vue === 'dessus';
-  const Vue = RoomScanVisite as React.ComponentType<Record<string, unknown>>;
+  const Vue = RoomScanVisite as unknown as React.ComponentType<Record<string, unknown>>;
   return (
     <View
       testID="echauffement"
