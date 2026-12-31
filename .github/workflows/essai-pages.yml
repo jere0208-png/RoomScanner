@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["actuel", "A", "B"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["actuel", "E1", "E2", "E3"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,13 +34,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/store/libelleDuGeste.ts __tests__/motsdumur.test.tsx __tests__/decalerversquoi.test.tsx
+      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/store/libelleDuGeste.ts __tests__/pleinveutdireallume.test.tsx src/components/StripBar.tsx src/components/RoomBar.tsx __tests__/decalerversquoi.test.tsx
         if: always()
-      - run: npx jest motsdumur murtouche decalerversquoi bandeau choixsansobjet messagesendeuxlignes gardecorps gain-plan2d naturedevinee unelignedexplication motsouspastille motsclairs memesmots croixdubandeau
+      - run: npx jest pleinveutdireallume continuite controle3012 groscaracteres5 mesureanimee pieceneuve bulleecho bandeaudelaregle motsdumur murtouche decalerversquoi bandeau choixsansobjet messagesendeuxlignes gardecorps gain-plan2d naturedevinee unelignedexplication motsouspastille motsclairs memesmots croixdubandeau
         if: always()
       - name: L'épreuve neuve doit être rouge sur l'ancien code
         if: always()
-        run: git checkout -q d2301a5 -- src && ! npx jest motsdumur
+        run: git checkout -q 53d9782 -- src && ! npx jest pleinveutdireallume
   # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
   publier:
     if: always()
