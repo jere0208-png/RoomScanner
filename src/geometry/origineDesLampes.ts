@@ -13,3 +13,9 @@ export const PREFIXE = 'ecl-';
  */
 export const estEquipe = (p: { fixtures?: readonly unknown[]; ceiling?: readonly unknown[] }): boolean =>
   [...(p.fixtures ?? []), ...(p.ceiling ?? [])].some((x) => !(x as { id?: string } | null)?.id?.startsWith?.(PREFIXE));
+
+/**
+ * LE NUMÉRO D'UNE COPIE dit la même origine que l'original : dupliquer sa
+ * chambre et ses belles lampes ne fait de personne un électricien.
+ */
+export const numeroDeCopie = (original: string, neuf: string): string => (original.startsWith(PREFIXE) ? `${PREFIXE}${neuf}` : neuf);
