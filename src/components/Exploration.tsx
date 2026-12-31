@@ -55,7 +55,9 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { affinerSousLesLampes } from '../geometry/flaques';
-import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { contexteDuPoint, foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { luminaireDe } from '../geometry/luminaires';
+import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
@@ -132,14 +134,6 @@ const ouvertureVerticale = (w: number, h: number) => {
   const demi = ((OUVERTURE_LARGEUR / 2) * Math.PI) / 180;
   return (2 * Math.atan(Math.tan(demi) * (h / w)) * 180) / Math.PI;
 };
-/**
- * LE REGARD PART UN PEU VERS LE SOL — 7°.
- *
- * C'est l'angle de quelqu'un qui entre dans une pièce : on regarde où l'on
- * met les pieds, et l'on voit le parquet, les meubles, la profondeur. Droit
- * devant, à hauteur d'œil, on ne voit que des murs.
- */
-const TANGAGE_DEPART = -0.12;
 /** Ce que le regard peut lever ou baisser : ni le plafond, ni les pieds. */
 const TANGAGE_MAX = 0.6;
 /**
@@ -812,6 +806,16 @@ export function Exploration({
     regardBouge.current = false;
   };
 
+  /** Où l'on se tient, et la plus belle vue de la pièce depuis là (voir `arrivee`). */
+  const arriverDans = (roomId?: string) => regardDArrivee(pointDeDepart(walls, rooms, obstacles, undefined, roomId), {
+    walls, openings, rooms, objects, obstacles, roomId,
+    lampes: (ceiling ?? []).flatMap((c) => {
+      if (c.kind !== 'dcl' && c.kind !== 'applique') return [];
+      const h = Math.max(...walls.map((w) => w.height), 0) || 2.5;
+      const l = luminaireDe(c.luminaire, c.kind, contexteDuPoint(c.roomId, h, rooms, c.at, objects));
+      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15) }];
+    }),
+  });
   /*
     À chaque entrée : au cœur de la pièce isolée, sinon de la plus grande,
     face à sa profondeur. On venait de réduire la maquette au bureau, et la
@@ -824,13 +828,12 @@ export function Exploration({
       return;
     }
     const d =
-      (pieceInitiale ? pointDeDepart(walls, rooms, obstacles, undefined, pieceInitiale) : null) ??
-      pointDeDepart(walls, rooms, obstacles);
+      (pieceInitiale ? arriverDans(pieceInitiale) : null) ?? arriverDans();
     if (!d) return;
     arreterTout();
     // `yaw` est un angle du plan (0 = x croissants) ; la 3D compte depuis
     // les z croissants. La conversion se fait ici, une fois.
-    pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: TANGAGE_DEPART };
+    pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };
     setVue({ ...pose.current });
     poserCarte({ ...pose.current });
     setEntree({ ...pose.current });
@@ -918,7 +921,7 @@ export function Exploration({
     l'entrée : au cœur de la pièce, face à sa profondeur.
   */
   const allerDans = (roomId: string, nom: string) => {
-    const d = pointDeDepart(walls, rooms, obstacles, undefined, roomId);
+    const d = arriverDans(roomId);
     if (!d) return;
     haptic('leger');
     arreterTout();
@@ -927,7 +930,7 @@ export function Exploration({
     const arriver = () => {
       // Un pouce posé pendant le voile est oublié : la pose repart d'ici.
       arreterTout();
-      pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: TANGAGE_DEPART };
+      pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };
       setVue({ ...pose.current });
       poserCarte({ ...pose.current });
       setEntree({ ...pose.current });
