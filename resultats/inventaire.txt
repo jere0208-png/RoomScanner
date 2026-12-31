@@ -1,0 +1,67 @@
+chose | condition | au plan /24 | points vus (natif) | dont passés au JavaScript
+arrondi | bon scan | 0 | 0 | 0
+arrondi | avec un maillage parfait | 0 |  | 
+embrasure | bon scan | 0 | 1666 | 1554
+embrasure | rideaux | 0 | 1838 | 1671
+embrasure | peu de lumière | 0 | 1456 | 1403
+embrasure | meubles devant | 0 | 1380 | 1358
+embrasure | passage rapide | 0 | 1334 | 1224
+embrasure | haut jamais visé | 0 | 1692 | 1540
+embrasure | avec un maillage parfait | 0 |  | 
+fauxPlafond | bon scan | 0 | 11117 | 595
+fauxPlafond | rideaux | 0 | 11400 | 552
+fauxPlafond | peu de lumière | 0 | 12154 | 674
+fauxPlafond | meubles devant | 0 | 11115 | 595
+fauxPlafond | passage rapide | 0 | 9598 | 368
+fauxPlafond | haut jamais visé | 0 | 5228 | 215
+fauxPlafond | avec un maillage parfait | 6 |  | 
+gaine | bon scan | 0 | 4661 | 4618
+gaine | rideaux | 0 | 5342 | 5282
+gaine | peu de lumière | 0 | 5249 | 5218
+gaine | meubles devant | 0 | 4363 | 4315
+gaine | passage rapide | 0 | 4596 | 4559
+gaine | haut jamais visé | 0 | 4690 | 4651
+gaine | avec un maillage parfait | 0 |  | 
+gaine | bon scan, interrupteur allumé | 12 |  | 
+gaine | rideaux, interrupteur allumé | 6 |  | 
+gaine | peu de lumière, interrupteur allumé | 8 |  | 
+gaine | meubles devant, interrupteur allumé | 7 |  | 
+gaine | passage rapide, interrupteur allumé | 8 |  | 
+gaine | haut jamais visé, interrupteur allumé | 9 |  | 
+marche | bon scan | 0 | 0 | 0
+marche | avec un maillage parfait | 0 |  | 
+niche | bon scan | 0 | 2610 | 2599
+niche | rideaux | 0 | 2518 | 2518
+niche | peu de lumière | 0 | 3358 | 3110
+niche | meubles devant | 0 | 1987 | 1914
+niche | passage rapide | 0 | 2372 | 2330
+niche | haut jamais visé | 0 | 2651 | 2602
+niche | avec un maillage parfait | 0 |  | 
+poutre | bon scan | 0 | 3277 | 1705
+poutre | rideaux | 0 | 2944 | 1290
+poutre | peu de lumière | 0 | 3046 | 1396
+poutre | meubles devant | 0 | 3275 | 1698
+poutre | passage rapide | 0 | 1908 | 988
+poutre | haut jamais visé | 0 | 1452 | 848
+poutre | avec un maillage parfait | 0 |  | 
+radiateur | bon scan | 0 | 1276 | 1276
+radiateur | rideaux | 0 | 1125 | 1125
+radiateur | peu de lumière | 0 | 1433 | 1433
+radiateur | meubles devant | 0 | 962 | 962
+radiateur | passage rapide | 0 | 995 | 995
+radiateur | haut jamais visé | 0 | 1351 | 1351
+radiateur | avec un maillage parfait | 0 |  | 
+rampant | bon scan | 0 | 21848 | 7547
+rampant | rideaux | 0 | 21848 | 7547
+rampant | peu de lumière | 0 | 21086 | 7559
+rampant | meubles devant | 0 | 19522 | 6843
+rampant | passage rapide | 0 | 19088 | 7064
+rampant | haut jamais visé | 0 | 18923 | 7582
+rampant | avec un maillage parfait | 24 |  | 
+retombee | bon scan | 0 | 5995 | 3094
+retombee | rideaux | 0 | 5759 | 2480
+retombee | peu de lumière | 0 | 6294 | 3119
+retombee | meubles devant | 0 | 5769 | 3053
+retombee | passage rapide | 0 | 5548 | 2606
+retombee | haut jamais visé | 0 | 5246 | 2985
+retombee | avec un maillage parfait | 23 |  | 
