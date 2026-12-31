@@ -3137,8 +3137,6 @@ function estUneCote(v: number): boolean {
  */
 let ecritureEnVol: Promise<boolean> = Promise.resolve(true);
 let enAttenteDEcriture: ((ok: boolean) => void)[] = [];
-/** La dernière écriture du brouillon : un étage, une pièce de plus n'ont que lui. */
-let brouillonEnVol: Promise<boolean> = Promise.resolve(true);
 let surEchecDEcriture: (id: string) => void = () => {};
 function apresEcriture(): Promise<boolean> {
   if (persistTimer) return new Promise((r) => enAttenteDEcriture.push(r));
