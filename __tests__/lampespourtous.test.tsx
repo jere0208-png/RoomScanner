@@ -76,7 +76,7 @@ const poserDansLeBureau = () => {
   attendre();
   expect(decor().props.visible).toBe(false);
   expect(idees().props.roomId).toBe(bureau());
-  toucher(idees(), /^(Poser ces|Remplacer les) lampes$/);
+  toucher(idees(), /^Mettre dans mon plan$/);
   attendre();
 };
 const electricite = () => ({ fixtures: st().fixtures, ceiling: st().ceiling });
