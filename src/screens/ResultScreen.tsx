@@ -189,6 +189,7 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
+import { portesAScanner } from '../geometry/diagnosticPlan';
 import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
@@ -5468,10 +5469,23 @@ export function ResultScreen() {
                         dessinerUnePiece();
                         return;
                       }
+                      const derriere = portesAScanner(openings, rooms, parts);
                       setMenu({
                         title: 'Ajouter une pièce',
                         subtitle: 'Elle rejoint ce plan, à côté des autres.',
                         actions: [
+                          // Une porte du plan mène à une pièce aperçue, jamais relevée :
+                          // c'est elle qu'on vient ajouter, le plus souvent.
+                          ...(derriere
+                            ? [
+                                {
+                                  label: `Derrière ${derriere} · à scanner`,
+                                  icon: 'scanner' as const,
+                                  hint: 'Aperçu au scan, pas encore relevé.',
+                                  onPress: scannerUnePiece,
+                                },
+                              ]
+                            : []),
                           {
                             // Revue « Léa » : « Scanner une pièce » à côté de
                             // « Ajouter une pièce », deux gestes, un même mot.
