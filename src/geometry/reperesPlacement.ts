@@ -52,14 +52,6 @@ export const CREDENCE = {
   court: 0.3,
 };
 
-/**
- * LA PRISE DU RÉFRIGÉRATEUR — les deux façons, à trancher par le patron :
- *   'plaque'  : contre la plaque voisine de la crédence, qu'on débranche sans rien tirer ;
- *   'derriere': derrière l'appareil, en plinthe : ni second circuit à la
- *               crédence, ni cordon sur le plan de travail.
- */
-export const PRISE_DU_FRIGO: 'plaque' | 'derriere' = 'plaque';
-
 /** Deux plaques de besoins différents, sur le même mur, se regroupent en dessous. */
 export const TROP_PRES = 0.5;
 /** En plinthe, une prise sert plus large : on y laisse traîner un cordon qu'on ne veut pas sur un plan de travail. */

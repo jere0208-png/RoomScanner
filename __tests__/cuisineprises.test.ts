@@ -119,13 +119,14 @@ describe('normes auto en cuisine équipée', () => {
     expect(hautes.filter((f) => f.wallId === 's' || f.wallId === 'e')).toEqual([]);
   });
 
-  it('le réfrigérateur a sa prise dédiée, à côté de lui', () => {
+  // « Personne ne branche sa prise de frigo en crédence » (le patron, 31/12/2026).
+  it('le réfrigérateur a sa prise dédiée, derrière lui', () => {
     const fri = pose.fixtures.filter((f) => f.usage === 'FRI');
     expect(fri).toHaveLength(1);
     expect(fri[0].wallId).toBe('e');
-    // Le frigo couvre 1,175 → 1,825 sur le mur est : la prise est à côté.
-    expect(Math.abs(fri[0].along - 1.5)).toBeGreaterThan(0.4);
-    expect(Math.abs(fri[0].along - 1.5)).toBeLessThan(0.6);
+    // Le frigo couvre 1,2 → 1,8 sur le mur est : la prise est dans sa largeur, en bas.
+    expect(Math.abs(fri[0].along - 1.5)).toBeLessThan(0.3);
+    expect(fri[0].height).toBe(0.25);
     expect(pose.rapport.join(' ')).toContain('la prise du réfrigérateur');
   });
 

@@ -25,7 +25,8 @@ import type { ObjectData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { FIXTURES, type Fixture } from './electrical';
 import { estMicroOndes, frCategory } from './furniture';
-import { DECALAGES, hauteurDerriere, interditParLEau, sigleDe } from './auto';
+import { placeLibre, sigleDe } from './auto';
+import { brancher } from './branchements';
 import { wetZones } from './volumes';
 import { bearingName } from './naming';
 import { baiesDeLaPiece, mursNetsDe } from './mursnets';
@@ -374,33 +375,14 @@ export function circuitsDesAppareils(
     const d = DEMANDES.find((x) => x.motif.test(o.category ?? ''));
     if (!d || estMicroOndes(o)) continue;
     const centre = { x: o.transform[12], z: o.transform[14] };
-    // Le mur derrière l'appareil : le plus proche de son centre, au droit.
-    let best: { w: WallSeg; dist: number; along: number } | null = null;
-    for (const w of murs) {
-      if (w.type !== 'wall') continue;
-      const l = segLength(w);
-      if (l < 0.3) continue;
-      const q = pointOnSeg(centre, w.a, w.b);
-      const t = ((centre.x - w.a.x) * (w.b.x - w.a.x) + (centre.z - w.a.z) * (w.b.z - w.a.z)) / (l * l);
-      if (t < 0 || t > 1) continue;
-      if (!best || q.dist < best.dist) best = { w, dist: q.dist, along: t * l };
-    }
     /*
-      PAS DANS LES VOLUMES DE LA DOUCHE — le lave-linge posé contre elle
-      recevait sa 20 A au droit de son milieu, « interdite » au contrôle.
-      Même recherche que « Normes auto » : on se décale, sinon on ne pose pas.
+      LÀ OÙ « NORMES AUTO » LA POSERAIT (`brancher`), hors des volumes de la
+      douche : le lave-linge posé contre elle recevait sa 20 A au droit de son
+      milieu, « interdite » au contrôle.
     */
-    let pose: CircuitConseille['pose'] = null;
-    let tropPresDeLEau = false;
-    if (best && best.dist <= Math.max(o.depth ?? 0.6, 0.6) + 0.4) {
-      const { w, along: milieu } = best;
-      const height = d.kind === 'prise20' ? hauteurDerriere('prise20', o, sol) : 0.25;
-      const along = DECALAGES.map((x) => Math.max(0.1, Math.min(segLength(w) - 0.1, milieu + x))).find(
-        (x) => ![1, -1].some((side) => interditParLEau(d.kind, { wall: w, along: x, side: side as 1 | -1 }, height, zones)),
-      );
-      if (along !== undefined) pose = { wallId: w.id, along, height };
-      else tropPresDeLEau = true;
-    }
+    const b = brancher(o, murs, objets, sol);
+    const { pose: place, mouille: tropPresDeLEau } = b ? placeLibre(b, { openings: [], fixtures: [], zones }) : { pose: null, mouille: false };
+    const pose: CircuitConseille['pose'] = place ? { wallId: place.wallId, along: place.along, height: place.height } : null;
     /*
       LA PRISE DU VOISIN N'EST PAS LA SIENNE — la 20 A du lave-vaisselle, à un
       mètre, faisait passer le four pour servi. Le sigle tranche ; sans sigle,
@@ -421,7 +403,7 @@ export function circuitsDesAppareils(
       kind: d.kind,
       quoi: d.quoi,
       pose,
-      ...(tropPresDeLEau ? { tropPresDeLEau } : {}),
+      ...(!pose && tropPresDeLEau ? { tropPresDeLEau } : {}),
       ...(usage ? { usage } : {}),
       deja,
     });

@@ -11,7 +11,7 @@ import type { PlanDuBanc } from './logements';
 import { COULEUR, coins, esc, estOuvert, f, repere } from './petits';
 
 const W = 1000;
-const SIGLES: Record<string, string> = { LV: 'Lave-vaisselle', LL: 'Lave-linge', SL: 'Sèche-linge', FO: 'Four', PL: 'Plaque', FRI: 'Frigo', SS: 'Sèche-serv.' };
+const SIGLES: Record<string, string> = { LV: 'Lave-vaisselle', LL: 'Lave-linge', SL: 'Sèche-linge', FO: 'Four', PL: 'Plaque', FRI: 'Frigo', CG: 'Congélateur', H: 'Hotte', MI: 'Micro-ondes', CU: 'Chauffe-eau', SS: 'Sèche-serv.' };
 const MOTS: Record<string, string> = { prise: 'Simple', prise2: 'Double', prise3: 'Triple', prise4: 'Quadruple', rj45: 'RJ45', rj2: '2 RJ45', rjPrise: 'RJ45+1', rjPrise2: 'RJ45+2', tv: 'TV', tvPrise: 'TV+1', inter: 'Inter', va: 'Va-et-vient', volet: 'Volet', prise20: '20 A', prise32: '32 A', tableau: 'Tableau' };
 /** Deux doubles sous une même plaque se lisent « Quadruple ». */
 const lire = (l: Fixture[]): Fixture[] =>
