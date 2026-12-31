@@ -498,6 +498,7 @@ export function Toolbar2D({
         */
         <ToolPill
           key="square"
+          auMot={modeElec}
           icon="square"
           label="Murs droits"
           active={false}
@@ -527,6 +528,7 @@ export function Toolbar2D({
         // hors édition.
         <ToolPill
           key="furniture"
+          auMot={modeElec}
           icon="furniture"
           /*
             « MEUBLE », AU SINGULIER — relevé du patron.
@@ -545,6 +547,7 @@ export function Toolbar2D({
         />,
         <ToolPill
           key="plus"
+          auMot={modeElec}
           icon="appareil"
           label="Appareil"
           active={!!pendingKind}
@@ -555,6 +558,7 @@ export function Toolbar2D({
         // on touche la pièce qui le reçoit.
         <ToolPill
           key="plafond"
+          auMot={modeElec}
           icon="plafond"
           label="Plafond"
           active={!!pendingCeiling}
@@ -575,6 +579,7 @@ export function Toolbar2D({
         */
         <ToolPill
           key="note"
+          auMot={modeElec}
           icon="note"
           label="Note"
           active={pendingNote}
