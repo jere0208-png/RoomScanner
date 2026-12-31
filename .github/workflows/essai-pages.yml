@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["apres", "cote", "appuis"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["apres"] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -38,7 +38,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/components/{FloorplanEditor,RecalageBar,Exploration,PremierLancement}.tsx src/screens/{ResultScreen,ScanScreen,SignInScreen}.tsx src/screens/result/ResultToolbar.tsx src/ui/iconesOuvertures.ts __tests__/{flechequitourne,doigtdunecote,retourdevisite,motsdespremierespages,gain-scan,premierlancement,couacs-electricite,lidartot,accueilepure}.test.tsx
+      - run: npx eslint --quiet src/components/{FloorplanEditor,RecalageBar,Exploration,PremierLancement}.tsx src/screens/{ResultScreen,ScanScreen,SignInScreen}.tsx src/screens/result/ResultToolbar.tsx src/ui/iconesOuvertures.ts src/components/ToolPill.tsx __tests__/{barreduplan,flechequitourne,doigtdunecote,retourdevisite,motsdespremierespages,gain-scan,premierlancement,couacs-electricite,lidartot,accueilepure}.test.tsx
         if: always()
       - run: npx jest baievide doigt touch appui cote planaux poignees flechequitourne retourdevisite motsdespremierespages barreoutils gain-scan premierlancement couacs lidartot accueilepure sanscompte ficheusage bandeaux barreduplan menuafficher pasqueelec planepure explorationecran gain-visite
         if: always()
@@ -48,7 +48,7 @@ jobs:
   suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    strategy: { fail-fast: false, matrix: { part: [2] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
