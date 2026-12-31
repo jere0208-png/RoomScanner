@@ -22,3 +22,8 @@ it.each([0.19, 0.22, 0.24, 0.3])('vu de ses deux faces, un bout de %s m reste de
 it('un seul trait de 20 cm : rien ne dit qu’il est vrai, il ne se dresse pas', () => {
   expect(bout([...piece, L('f', 2, 0.004, 2, 0.2)], 0.2)).toHaveLength(0);
 });
+/** Deux joues écartées de 30 à 45 cm : une saillie (gaine, coffre) dont la face manque. La dresser en trait plein inventerait un mur massif. */
+it.each([0.3, 0.38, 0.45])('deux joues écartées de %s m : ce n’est pas un bout de cloison, aucun trait épais', (e) => {
+  const murs = releveSoude([...piece, L('f', 2 - e / 2, 0.004, 2 - e / 2, 0.22), L('g', 2 + e / 2, 0.22, 2 + e / 2, -0.003)], []).walls;
+  expect(murs.filter((w) => (w.epaisseur ?? 0) >= 0.25 && Math.hypot(w.a.x - w.b.x, w.a.z - w.b.z) < 0.4)).toHaveLength(0);
+});
