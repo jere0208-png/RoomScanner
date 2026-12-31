@@ -1,0 +1,2 @@
+maquette orientes 12576, ecorche 2784, sols 147, meubles 200250, aretes 3432, fond 7, orbite 11
+visite bati 1293 triangles, dessin 15948 triangles en 36 appels, jour 39398 points, image 512x213 ; ranger 47 ms, baies 188, piece 292, finir 14
