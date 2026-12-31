@@ -160,6 +160,30 @@ export function placeDuLaveLinge(l: Logement, height: number, permis: (room: Pie
   return mieux?.pan ?? null;
 }
 
+/** Un réfrigérateur de 60 cm et son jeu, et la place d'ouvrir sa porte. */
+const FRIGO = { large: 0.64, devant: 0.9 };
+
+/**
+ * LE RÉFRIGÉRATEUR QUI N'EST PAS ENCORE LÀ : au bout du plan de travail, pas au
+ * milieu, il couperait le plan. `plan` : ce qui dit où est le plan (les prises de
+ * la crédence, les meubles bas) ; `nue` : aucun meuble, on le cale dans l'angle
+ * plutôt que de perdre quarante centimètres derrière lui. Null : la cuisine n'a pas la place.
+ */
+export function placeDuFrigo(room: Piece, l: Logement, plan: Pt[], nue: boolean): Pan | null {
+  const battants = battantsDesPortes(l.openings, l.walls, l.rooms);
+  let mieux: { note: number; pan: Pan } | null = null as { note: number; pan: Pan } | null;
+  for (const pan of pansDegages(room, l, FRIGO)) {
+    if (pan.derrierePorte || dansUnVantail(battants, pan, room)) continue;
+    const m = lireLeMur(pan.wall, room.interieur);
+    const alignes = plan.map((p) => surLeMur(m, p)).filter((q) => Math.abs(q.d) < 0.7).map((q) => q.t);
+    const auMilieu = alignes.some((t) => t < pan.along) && alignes.some((t) => t > pan.along);
+    const perdu = nue ? 1.5 * (Math.min(pan.along, m.len - pan.along) - FRIGO.large / 2) : 0;
+    const note = -perdu - (plan.length > 0 ? Math.min(...plan.map((p) => dist(p, pan.au))) : 0) - (auMilieu ? 3 : 0) - (alignes.length === 0 ? 0.5 : 0);
+    if (!mieux || note > mieux.note + 1e-9) mieux = { note, pan };
+  }
+  return mieux?.pan ?? null;
+}
+
 /** La machine sous le vantail : la porte ne s'ouvrirait plus. */
 function dansUnVantail(battants: Battant[], pan: Pan, room: Piece): boolean {
   const m = lireLeMur(pan.wall, room.interieur);

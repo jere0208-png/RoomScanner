@@ -51,6 +51,8 @@ export interface PieceAEquiper {
   use: RoomUse;
   cuisine: boolean;
   exiges: RoomRequirement;
+  /** Un garage, un atelier : on y travaille debout. */
+  garage?: boolean;
   murs: MurLu[];
   ouvertures: WallSeg[];
   battants: Battant[];
@@ -361,7 +363,7 @@ function besoinLitProbable(a: Atelier): Besoin[] {
  */
 function plaquesTele(p: PieceAEquiper, rj: number): FixtureKind[][] {
   if (rj === 0) return [['prise3']];
-  if (p.use !== 'sejour') return [['rjPrise2']];
+  if (p.use !== 'sejour') return rj > 1 ? [['prise3'], ['rj2']] : [['rjPrise2']];
   const antenne = p.deja.some((f) => f.kind === 'tv' || f.kind === 'tvPrise');
   return [['prise3'], [rj > 1 ? 'rj2' : 'rj45', ...(antenne ? [] : (['tv'] as FixtureKind[]))]];
 }
@@ -441,8 +443,10 @@ function besoinTele(a: Atelier, rj: number): Besoin[] {
   if (a.de('tv').length + a.de('meubleTv').length > 0) {
     // L'électricien y a déjà mis des socles : il n'y manque que les RJ45.
     const seules: FixtureKind[][] = [[rj > 1 ? 'rj2' : 'rj45']];
+    // Trop étroit pour tout y mettre : la triple d'abord, les RJ45 ailleurs. Un second appui la trouvait.
+    const sansRj = rj > 0 ? teleVue(a, [['prise3']]).map((o) => ({ ...o, q: o.q * 0.5 })) : [];
     const servie = teleVue(a, [['prise']]).some((o) => o.blocs.some((b) => a.servi(b, 1.2)));
-    return unBesoin('Télévision', poids, servie ? (rj > 0 ? teleVue(a, seules) : []) : teleVue(a, plaques));
+    return unBesoin('Télévision', poids, servie ? (rj > 0 ? teleVue(a, seules) : []) : [...teleVue(a, plaques), ...sansRj]);
   }
   return unBesoin('Télévision', poids, [...teleEnFace(a, plaques), ...teleProbable(a, plaques)]);
 }
@@ -486,8 +490,8 @@ function besoinTable(a: Atelier): Besoin[] {
 
 function besoinBureau(a: Atelier, rj: number): Besoin[] {
   const { p } = a;
-  const plaques: FixtureKind[][] = rj > 0 ? [['prise3', 'rj45']] : [['prise3']];
-  const mot = rj > 0 ? 'une triple et la RJ45 au bureau' : 'une triple au bureau';
+  const plaques: FixtureKind[][] = rj > 0 ? [['prise3', rj > 1 ? 'rj2' : 'rj45']] : [['prise3']];
+  const mot = rj > 1 ? 'une triple et deux RJ45 au bureau' : rj > 0 ? 'une triple et la RJ45 au bureau' : 'une triple au bureau';
   const o = a.de('bureau')[0];
   if (o) {
     const sauf = a.legers(o);
@@ -573,6 +577,25 @@ function besoinMenage(a: Atelier): Besoin[] {
       const d = b ? dist(a.au(b), porte) : 9;
       return b && d < 2 ? [{ blocs: [b], q: 0.8 - d * 0.2 - (a.cache(b) ? 0.4 : 0), mot }] : [];
     }),
+  );
+}
+
+/**
+ * LE GARAGE : une double à hauteur d'établi, au milieu du plus long mur plein. La
+ * norme n'y demande qu'un socle (IZI by EDF, extrait du 31/12/2026) et l'admet
+ * jusqu'à 1,30 m ; la double et la hauteur sont l'USAGE, sans source : on y pose
+ * un outil et un chargeur, et l'on ne se baisse pas derrière la voiture.
+ */
+function besoinEtabli(a: Atelier): Besoin[] {
+  return unBesoin(
+    'Établi',
+    8,
+    a.p.murs.flatMap((m) =>
+      a.axes(m, R.H_ETABLI, FIXTURES.prise2.w).flatMap(([x0, x1]): Option[] => {
+        const b = a.autour(bloc(m, (x0 + x1) / 2, R.H_ETABLI, [['prise2']]), (x1 - x0) / 2);
+        return b ? [{ blocs: [b], q: 0.5 + Math.min(0.4, (x1 - x0) * 0.08) - (a.perce(m, false) ? 0.15 : 0) - (a.cache(b) ? 0.3 : 0), mot: 'une double à hauteur d’établi' }] : [];
+      }),
+    ),
   );
 }
 
@@ -906,7 +929,7 @@ function besoinsDeLaPiece(a: Atelier, rj: number): Besoin[] {
     case 'sdb':
       return besoinVasque(a);
     default:
-      return p.exiges.socles > 0 ? besoinMenage(a) : [];
+      return p.exiges.socles === 0 ? [] : p.garage ? besoinEtabli(a) : besoinMenage(a);
   }
 }
 

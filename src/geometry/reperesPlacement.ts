@@ -27,6 +27,8 @@ export const AU_DESSUS = 0.15;
 export const H_ECRAN = { min: 0.9, max: 1.25 };
 /** À côté de la vasque : le cordon du sèche-cheveux, face au miroir. USAGE, pas de source. */
 export const H_VASQUE = 1.1;
+/** Au garage, au-dessus d'un établi de 90 cm. USAGE, pas de source ; sous la limite de 1,30 m. */
+export const H_ETABLI = 1.1;
 /** Du bord du canapé à l'axe : la lampe et le téléphone, sans se pencher derrière. USAGE, pas de source. */
 export const RECUL_CANAPE = 0.2;
 

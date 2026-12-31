@@ -61,8 +61,8 @@ describe('le tableau', () => {
       if (installer({ ...plan, fixtures: r.fixtures }, r.ceiling).neuves.size > 0) seconds += 1;
     }
     expect(fautes).toEqual([]);
-    // Un second appui n'ajoute rien, sauf dans des pièces de 2,70 m encombrées au hasard.
-    expect(seconds).toBeLessThanOrEqual(2);
+    // Un second appui n'ajoute rien.
+    expect(seconds).toBe(0);
   });
 });
 

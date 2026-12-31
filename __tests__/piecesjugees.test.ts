@@ -37,3 +37,82 @@ it('rien que des chambres au plan : pas de tableau, et le contrôle le rappelle'
   expect(r.fixtures.some((f) => f.kind === 'tableau')).toBe(false);
   expect(r.constats.map((c) => c.message).join('\n')).toMatch(/tableau/i);
 });
+
+const porte = (...seg: [number, number, number, number]) => ({ type: 'door' as const, seg });
+const seule = (nom: string, forme: [number, number], baies: LogementDuBanc['baies'], meubles?: LogementDuBanc['pieces'][number]['meubles']) =>
+  poser({ nom, pieces: [{ id: 'p', nom, au: [0, 0], forme, meubles }], baies });
+
+it('porte contre l’angle : la commande sur l’autre mur, sous la main et loin de la baignoire', () => {
+  // La poignée tombe à 12 cm du coin : rien ne tient à côté d'elle.
+  const { r, plan } = seule('Salle d’eau', [2.4, 2.4], [porte(1.55, 0, 2.28, 0)], [['baignoire', 1.0, 2.0]]);
+  const f = r.fixtures.find((x) => x.kind === 'inter')!;
+  const w = plan.walls.find((x) => x.id === f.wallId)!;
+  expect(w.a.x).toBeCloseTo(2.4, 5);
+  const duCoin = w.a.z < w.b.z ? f.along : 2.4 - f.along;
+  expect(duCoin).toBeGreaterThanOrEqual(0.15);
+  expect(duCoin).toBeLessThanOrEqual(0.3);
+});
+
+describe('le réfrigérateur qui n’est pas encore là', () => {
+  it.each([[3, 4], [2.4, 3.2], [4, 4]])('cuisine nue de %s sur %s : une place de 60 cm au bout du plan, sa prise en bas', (w, d) => {
+    const { r, plan } = seule('Cuisine', [w, d], [porte(0, 0.3, 0, 1.13)]);
+    const frigo = r.fixtures.filter((f) => f.usage === 'FRI');
+    expect(frigo).toHaveLength(1);
+    const [f] = frigo;
+    expect(f.kind).toBe('prise');
+    expect(f.height).toBeLessThan(0.4);
+    const mur = r.fixtures.filter((g) => g !== f && g.wallId === f.wallId && g.side === f.side);
+    // Ni la crédence, ni la plaque, ni le lave-vaisselle ne tombent dans sa largeur.
+    for (const g of mur) expect(Math.abs(g.along - f.along)).toBeGreaterThan(g.kind === 'prise32' ? 0.55 : 0.3);
+    const plan110 = r.fixtures.filter((g) => r.pour.get(g.id) === 'Plan de travail');
+    const len = (() => { const m = plan.walls.find((x) => x.id === f.wallId)!; return Math.hypot(m.b.x - m.a.x, m.b.z - m.a.z); })();
+    if (plan110.some((g) => g.wallId === f.wallId)) expect(Math.min(f.along, len - f.along)).toBeLessThan(0.6);
+    expect(r.rapport.join('\n')).toMatch(/réfrigérateur/);
+    expect(installer({ ...plan, fixtures: r.fixtures }, r.ceiling).neuves.size).toBe(0);
+  });
+
+  it('aucune place pour lui : le rapport le dit', () => {
+    const { r } = seule('Cuisine', [1.5, 1.6], [porte(0, 0.3, 0, 1.13)], [['evier', 0.6, 1.3, 180], ['meubleBas40', 1.25, 1.3, 180], ['plaque', 1.2, 0.5, 90]]);
+    expect(r.fixtures.some((f) => f.usage === 'FRI')).toBe(false);
+    expect(r.rapport.join('\n')).toMatch(/pas de place pour un réfrigérateur/);
+  });
+});
+
+it('la RJ45 : une par chambre, rien de plus quand le séjour n’est pas au plan', () => {
+  const { r } = banc('10');
+  expect(r.fixtures.filter((f) => rjOf(f.kind) > 0)).toHaveLength(3);
+  expect(r.constats.some((c) => /RJ45 sur 4/.test(c.message))).toBe(true);
+});
+
+it('une seule pièce à vivre, nommée « Chambre » : ses deux RJ45 sous une plaque', () => {
+  const { r } = banc('13');
+  const rj = r.fixtures.filter((f) => rjOf(f.kind) > 0);
+  expect(rj.map((f) => f.kind)).toEqual(['rj2']);
+  expect(r.rapport.join('\n')).toMatch(/Chambre : .*deux RJ45/);
+});
+
+it('séjour à quatre accès : deux commandes, celle de l’entrée et la plus éloignée, et la phrase le dit', () => {
+  const { r, plan } = banc('08');
+  const mur = (id: string) => plan.walls.find((w) => w.id === id)!;
+  const va = r.fixtures.filter((f) => f.kind === 'va' && f.wallId.startsWith('sej'));
+  expect(va).toHaveLength(2);
+  // L'une au mur de l'entrée (x = 1,70), l'autre au mur de la cuisine (x = 7,10).
+  expect(va.map((f) => +mur(f.wallId).a.x.toFixed(2)).sort()).toEqual([1.7, 7.1]);
+  const phrase = r.rapport.find((l) => l.startsWith('Séjour'))!;
+  expect(phrase).toMatch(/va-et-vient à l’entrée et à l’accès le plus éloigné/);
+  expect(phrase).not.toMatch(/aux deux accès/);
+});
+
+it('l’ordre des portes ne change rien : la première commande est du côté de l’entrée', () => {
+  const l = LOGEMENTS.find((x) => x.nom.startsWith('08'))!;
+  const { r, plan } = poser({ ...l, baies: [...l.baies].reverse() });
+  const va = r.fixtures.filter((f) => f.kind === 'va' && f.wallId.startsWith('sej'));
+  expect(va.map((f) => +plan.walls.find((w) => w.id === f.wallId)!.a.x.toFixed(2)).sort()).toEqual([1.7, 7.1]);
+});
+
+it('garage : une double à hauteur d’établi', () => {
+  const { r } = banc('12');
+  const g = r.fixtures.filter((f) => f.wallId.startsWith('gar') && socketsOf(f.kind) > 0 && !f.usage);
+  expect(g.map((f) => [f.kind, f.height])).toEqual([['prise2', 1.1]]);
+  expect(r.rapport.join('\n')).toMatch(/Garage : une double à hauteur d’établi/);
+});
