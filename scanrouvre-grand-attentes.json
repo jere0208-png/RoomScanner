@@ -1,0 +1,1 @@
+{"scene": "scanrouvre-grand", "3D : ordre": 10155, "3D : fini": 12005, "calculs": {"buildScene": ["240", "271"], "maquetteParEtapes": ["672 pire 45"], "meublesParEtapes": ["916 pire 14", "200 pire 8"], "visiteParEtapes": ["808 pire 43"]}, "memoire": 506, "plus longs arrets js": [1435, 1083, 292, 273, 260, 115], "plus longs arrets ecran": [1376, 494, 342, 172, 69, 55]}
