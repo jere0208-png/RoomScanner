@@ -7,7 +7,7 @@ on:
 concurrency: { group: 'trois-meubles-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
 env:
-  AVANT: 4925901
+  AVANT: 8d3685d
   MAESTRO_VERSION: 2.10.0
   MAESTRO_CLI_NO_ANALYTICS: 1
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
@@ -139,7 +139,7 @@ jobs:
             for essai in 1 2; do
               maestro --device "$SIM_UDID" test .maestro/planche.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$q-$essai" --debug-output "debug/$q-$essai" && break; sleep 10
             done
-            for v in entree evier colonne table chaise lit; do find brut/$q-* . -maxdepth 6 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$q/ \; || true; find . -maxdepth 1 -name "$v.png" -delete; done
+            for v in entree evier colonne table chaise lit ronde; do find brut/$q-* . -maxdepth 6 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$q/ \; || true; find . -maxdepth 1 -name "$v.png" -delete; done
           done
           ls -R sortie; test -s sortie/apres/table.png
       - name: Publier
