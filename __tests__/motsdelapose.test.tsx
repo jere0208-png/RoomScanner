@@ -178,3 +178,9 @@ it('un mot ne couvre pas la lampe ni le détecteur : « Lave-linge » s’écriv
   await act(async () => { useScanStore.setState({ ceiling: [] }); });
   expect(avec - obstacles()).toBe(auPlafond);
 });
+
+it('entre le mur et le nom de la pièce, le mot glisse juste ce qu’il faut plutôt que de se taire', () => {
+  const place = (nom: { x: number; y: number; w: number; h: number }) =>
+    rangerLesMots([{ id: 'f', mot: 'Réfrigérateur', p: { x: 170, y: 100 }, n: { x: 0, y: -1 } }], { k: 1, rayon: 5, obstacles: [nom], dedans: (coins) => coins.every((c) => c.x > 0 && c.x < 200 && c.y > 0 && c.y < 105) });
+  expect(place({ x: 80, y: 60, w: 45, h: 32 })).toHaveLength(1);
+});

@@ -61,7 +61,7 @@ export function rangerLesMots(
     if (out.some((q) => q.mot === m.mot && Math.hypot(q.p.x - m.p.x, q.p.y - m.p.y) < (w + h) * o.k)) continue;
     // Un pas de côté dans la longueur du mur, le plus petit d'abord : décalé d'un meuble, le mot nomme le voisin.
     const pas = Math.abs(t.x) * (w / 2) + Math.abs(t.y) * h;
-    const essais = [0, 1].flatMap((r) => [0, 0.4, -0.4, 0.7, -0.7, 1, -1].map((c) => ({ x: m.n.x * (recul + r * h) + t.x * c * pas, y: m.n.y * (recul + r * h) + t.y * c * pas })));
+    const essais = [0, 1].flatMap((r) => [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1, -1].map((c) => ({ x: m.n.x * (recul + r * h) + t.x * c * pas, y: m.n.y * (recul + r * h) + t.y * c * pas })));
     for (const ecart of essais) {
       const b = { x: m.p.x + (ecart.x - w / 2) * o.k, y: m.p.y + (ecart.y - h / 2) * o.k, w: w * o.k, h: h * o.k };
       const coins = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
