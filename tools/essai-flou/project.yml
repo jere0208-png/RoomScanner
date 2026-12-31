@@ -1,0 +1,19 @@
+name: Flou
+options: { bundleIdPrefix: fr.essai.flou, deploymentTarget: { iOS: "17.0" } }
+settings: { base: { CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: "5.0", GENERATE_INFOPLIST_FILE: YES } }
+targets:
+  Couches:
+    type: application
+    platform: iOS
+    sources: [Couches]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.essai.flou.couches, INFOPLIST_KEY_UILaunchScreen_Generation: YES } }
+  Pincer:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pincer]
+    dependencies: [{ target: Couches }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.essai.flou.pincer, TEST_TARGET_NAME: Couches } }
+schemes:
+  Flou:
+    build: { targets: { Couches: all, Pincer: [test] } }
+    test: { targets: [Pincer] }
