@@ -2,7 +2,7 @@
 const { ouvrir } = require('../essai-web/iphone');
 const [sortie, quoi] = process.argv.slice(2);
 const G = { '393': { taille: { width: 393, height: 852 } }, '375': { taille: { width: 375, height: 812 } }, se: { taille: { width: 375, height: 667 } }, 'se-gros': { taille: { width: 375, height: 667 }, gros: 2 }, sombre: { taille: { width: 393, height: 852 }, theme: 'dark' } };
-const D = require('./dessins.json');
+const D = require('./dessins.json'), { poser } = require('./proto');
 const pres = async (t, dx, dy, voir) => {
   const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   const [ox, oy] = await mot(/^(Chambre|Ch\.)( ·|$)/), un = (await mot(/^(Salle d’eau|SdE)( ·|$)/))[1] - oy;
@@ -44,6 +44,18 @@ const BOUCLIER = (faux) => `const b = [...document.querySelectorAll('[aria-label
   if (${faux}) n.querySelectorAll('*').forEach((e) => { if (/^\\d+$/.test(e.textContent.trim()) && !e.children.length) e.textContent = '${faux}'; }), (n.children.length ? 0 : (n.textContent = '${faux}'));
   else { n.style.visibility = 'hidden'; const sombre = matchMedia('(prefers-color-scheme: dark)').matches, g = sombre ? '#949EAB' : '#5F6873'; b.style.borderColor = g; b.querySelector('path').setAttribute('fill', g); for (const o of b.parentElement.children) if (o !== b && o !== n) o.style.visibility = 'hidden'; }`;
 const LOTS = {
+  decor: ['', 'decorA', 'decorB'].flatMap((proto) => [
+    [proto ? '393 375 se-gros sombre' : '393 se-gros', 'decor' + (proto.slice(5) || '0'), { exemple: true, proto }, ['2D', 1500, 'Décorer', 3500, 'Murs', 900, ['murs']]],
+    ['393', 'style' + (proto.slice(5) || '0'), { exemple: true, proto }, ['2D', 1500, 'Décorer', 3500, { '': 'Ambiance', decorA: 'Style', decorB: 'Palettes' }[proto], 1200, ['ouvert']]],
+  ]),
+  noms: ['', 'nomA', 'nomB'].map((proto) => [proto ? '393 375 se-gros sombre' : '393', 'nom' + (proto.slice(3) || '0'), { scan: 't2', proto }, [...SCAN, 'Retour', 2500, async (t) => { await t.page.evaluate(() => { const s = window.essai.scan, l = s.getState().saves; s.setState({ saves: [...l, { ...l[0], id: 'autre', name: 'Appartement de Léa', updatedAt: l[0].updatedAt - 9e8, createdAt: l[0].createdAt - 9e8 }] }); }); }, 'Mes plans', 1500, ['liste'], ...(proto ? ['Donner un nom', 900, ['champ'], async (t) => { await t.page.keyboard.type('Maman'); await t.attendre(400); }, ['ecrit']] : [])]]),
+  familles: ['', 'familles'].map((proto) => [proto ? '393 375 se-gros sombre' : '393', 'familles' + (proto ? '1' : '0'), { exemple: true, proto }, ['2D', 1200, 'Édition', 1200, 'Meuble', 1500, ['choix']]]),
+  mots: [
+    ['375 se-gros sombre', 'portes', { exemple: true }, ['2D', 1200, 'Édition', 1200, MUR, 'Porte', 1500, ['choix'], async (t) => { const b = await t.page.getByLabel(/galandage/i).first().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 900); }, ['pris']]],
+    ['375 se-gros', 'meuble', { exemple: true }, ['2D', 1200, 'Édition', 1200, 'Meuble', 1500, ['choix']]],
+    ['375 se-gros', 'export', { exemple: true, sansPro: true }, ['2D', 1200, 'Exporter ou imprimer le plan', 1500, ['choix']]],
+    ['393 se-gros', 'piece', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { const b = await t.page.getByText(/^Chambre$/).last().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 1200); }, ['barre']]],
+  ],
   norme: [
     ['393 se-gros sombre', 'juste', { exemple: true, elec: true }, ['2D', 1200, UNE(false), ['plan-0'], dessiner(BOUCLIER(0)), ['plan-1'], CONTROLE, ['feuille-0'], async (t) => { const [n, m] = (await t.lire()).match(/B À corriger · (\d+)/) || []; console.log('manques', n, m); await dessiner(`const N = '${m || '?'}'; const rouge = getComputedStyle([...document.querySelectorAll('[data-testid="jauge-controle"] *')].filter((e) => e.textContent.trim() === N).pop() || document.body).color; const D = ['rgb(229, 72, 77)', 'rgb(240, 87, 92)', rouge]; const B = '#1F5BFF';
       const ici = [...document.querySelectorAll('body *')].filter((e) => !e.closest('[data-testid="compte-alertes"]') && !/^Contrôle/.test(e.getAttribute('aria-label') || ''));
@@ -80,7 +92,9 @@ const LOTS = {
     ['393', 'p59', { sansPro: true }, ['Mon compte', 1500, 'Poser une question', 1500, ['p59']]],
   ],
 };
-(async () => { for (const [reglages, nom, { sansPro, ...o }, pas] of LOTS[quoi]) for (const r of reglages.split(' ')) {
+let enPlace = '';
+(async () => { for (const [reglages, nom, { sansPro, proto = '', ...o }, pas] of LOTS[quoi]) for (const r of reglages.split(' ')) {
+  if (proto !== enPlace) { poser(proto); enPlace = proto; }
   const t = await ouvrir({ sortie, nettete: 2, pro: !sansPro, ...G[r], ...o }); let ou = '';
   const photo = async (n) => { const f = quoi === 'lire' ? n : `${nom}-${r}-${n}`; await t.page.screenshot({ path: `${sortie}/${f}.png` }); console.log(`\n== ${f}\n${await t.lire()}`); };
   try { for (const p of pas) { ou = String(p).slice(0, 60); await (Array.isArray(p) ? photo(p[0]) : typeof p === 'number' ? t.attendre(p) : typeof p === 'function' ? p(t) : t.toucher(p, 500)); } }
