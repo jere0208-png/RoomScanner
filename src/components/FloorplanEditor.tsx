@@ -3357,11 +3357,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       /*
         NI CONTRE LE MUR — trente bureaux (31/12/2026) : « Bureau 2 » s'écrivait
         au ras de la façade, son liseré la mordait. À une place qui se vaut,
-        celle qui respire.
+        celle qui respire. Le même texte, au même corps : lui ne change pas.
       */
-      const colleAuMur = (chez: RoomPart, cand: Pt, lw: number, lh: number) => {
+      const colleAuMur = (cand: Pt, lw: number, lh: number) => {
         const a = 1.5 / mMots.scale;
-        return chez.walls.some((w) => {
+        return part.walls.some((w) => {
           if (w.type !== 'wall') return false;
           const loin = epaisseurDe(w) / 2 + a;
           return [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([i, j]) => {
@@ -3391,18 +3391,23 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             essai,
             (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2 + air, lh / 2 + air, interdits, rotMots),
             f,
-            pleinCadre ? couvert : (cand, lw, lh) => couvert(cand, lw, lh) + (colleAuMur(part, cand, lw, lh) ? COLLE_AU_MUR : 0),
+            couvert,
             undefined,
             0,
           );
-          if (trouve && !pleinCadre) {
-            const l = lettres(essai, f);
-            trouve.prix = couvert(trouve.cand, l.w / mMots.scale, l.h / mMots.scale);
-          }
           // Le même texte, un cran plus petit : dès qu'il dégage un peu le meuble.
           if (!trouve || trouve.prix > moindre - (abrege(essai) ? 0.15 : 0.02)) continue;
           moindre = trouve.prix;
           pos = trouve.cand;
+          const respire = pleinCadre ? null : chercher(
+            essai,
+            (cand, lw, lh) => !colleAuMur(cand, lw, lh) && !cartoucheHeurte(cand, lw / 2 + air, lh / 2 + air, interdits, rotMots),
+            f,
+            couvert,
+            undefined,
+            0,
+          );
+          if (respire && respire.prix <= trouve.prix + COLLE_AU_MUR) pos = respire.cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;
@@ -3468,7 +3473,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (!pleinCadre && avecAire && roomName !== '' && (abrege(retenues) || posee === 'hors' || posee === 'force')) {
         // En toutes lettres sur une ligne, ou sur deux : « Salle / de bains » revient bien avant « Salle de bains ».
         const enDeux = variantes.find((v) => v.length > 2 && v[1].role === 'nom');
-        const ecritures = [textes.slice(0, 2), ...(enDeux ? [enDeux] : [])];
+        const surUneLigne = retenues[0].role === 'ligne' ? [[{ t: `${roomName} · ${areaText}`, role: 'ligne' as const }]] : [];
+        const ecritures = [textes.slice(0, 2), ...surUneLigne, ...(enDeux ? [enDeux] : [])];
         /** Accrochée par sa première ligne : le nom reste où il est, sa boîte descend sous lui. */
         const surLaLigne = posee === 'hors' || posee === 'force' ? undefined : auDessus(pos, monteeDuNom(retenues.length, k * echelle));
         for (let des = PAS_DES_COTES; des < 7 && !ample; des *= PAS_DES_COTES) {
@@ -3776,7 +3782,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       }
       if (detail === 1 && !(ext && tenants < 2)) {
         (runsAuNu.get(w.id) ?? []).forEach((run, ri) => {
-          if ((run.t1 - run.t0) * norm < (pleinCadre ? 26 : 22)) return;
+          // Vingt-deux points d'axe à axe : dix-neuf de nu à nu, la largeur du chiffre.
+          if ((run.t1 - run.t0) * norm < (pleinCadre ? 26 : 19)) return;
           // Le tronçon a ses propres bouts : c'est SA portion visible qui
           // compte, pas celle du mur entier.
           const cle = `${w.id}#${ri}`;

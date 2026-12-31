@@ -116,11 +116,12 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
     const [A, B, long] = [px(w.a), px(w.b), segLength(w)];
     const lu = [(B.x - A.x) / (long * echelle), (B.y - A.y) / (long * echelle)];
     const ext = dehors.get(w.id);
-    const runs = wallRunsAuNu(walls, w, openings, parts);
+    // L'entière, au second rang de près, attend que la cote totale s'écarte : on ne la réclame pas ici.
+    const runs = wallRunsAuNu(walls, w, openings, parts, true);
     const voulues = detail && !(ext && runs.length < 2)
-      ? [...runs.map((x) => ({ t0: x.t0, t1: x.t1, mot: x.length.toFixed(2).replace('.', ',') })), ...(ext ? [{ t0: 0, t1: 1, mot: `${longueurCotee(walls, w, parts).toFixed(2)} m`.replace('.', ',') }] : [])]
-      : ext || st.rooms.length < 2 ? [{ t0: 0, t1: 1, mot: `${longueurCotee(walls, w, parts).toFixed(2)} m`.replace('.', ',') }] : [];
-    for (const { t0, t1, mot } of voulues) {
+      ? [...runs.map((x, ri) => ({ t0: x.t0, t1: x.t1, mot: x.length.toFixed(2).replace('.', ','), autres: parts.map((p) => wallRunsAuNu(walls, w, openings, [p])[ri]?.length.toFixed(2).replace('.', ',')) }))]
+      : ext || st.rooms.length < 2 ? [{ t0: 0, t1: 1, mot: `${longueurCotee(walls, w, parts).toFixed(2)} m`.replace('.', ','), autres: [] }] : [];
+    for (const { t0, t1, mot, autres } of voulues) {
       const lpx = (t1 - t0) * long * echelle;
       const milieu = { x: A.x + (B.x - A.x) * ((t0 + t1) / 2), y: A.y + (B.y - A.y) * ((t0 + t1) / 2) };
       if (!vu(milieu, 12)) continue;
@@ -128,7 +129,7 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
       // Trop court pour son chiffre : elle attend qu'on approche.
       if (pl.w > lpx) continue;
       attendues++;
-      const i = reste.findIndex((x) => x.mot === mot && Math.hypot(x.b.x + x.b.w / 2 - milieu.x, x.b.y + x.b.h / 2 - milieu.y) < lpx / 2 + 45);
+      const i = reste.findIndex((x) => (x.mot === mot || autres.includes(x.mot)) && Math.hypot(x.b.x + x.b.w / 2 - milieu.x, x.b.y + x.b.h / 2 - milieu.y) < lpx / 2 + 45);
       if (i >= 0) {
         reste.splice(i, 1);
         continue;
@@ -139,7 +140,7 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
       let place = '';
       // Un refend dont les deux faces diffèrent ne se lit que d'un côté ; et loin de son milieu, un chiffre ne dit plus de quel morceau il parle.
       const seul = coteDuRefend(walls, w, parts, t0, t1);
-      for (const s of seul ? [seul] : [1, -1]) {
+      for (const s of seul ? [seul] : ext === -1 ? [-1, 1] : [1, -1]) {
         for (let t = 5; t <= 15 && !place; t++) {
           for (const e of [8, 12, 16]) {
             const f = t0 + (t1 - t0) * (t / 20);
