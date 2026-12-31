@@ -28,13 +28,13 @@ const INDEX = 'releves-bruts';
 const GARDES = 10;
 /**
  * CE QUE LE LIDAR A VU, POUR LE DERNIER SCAN SEULEMENT : les points devant
- * chaque mur et autour de chaque baie, des centaines de kilo-octets. Sans eux, un
+ * chaque mur, au-dessus, et autour de chaque baie, des centaines de kilo-octets. Sans eux, un
  * relevé réel ne dit que ce que l'app en a conclu ; avec eux, il se relit autant
  * de fois qu'il faut. Ils restent sur le téléphone, et ne partent qu'avec le
  * relevé brut que l'on envoie soi-même.
  */
 const POINTS = 'releve-points';
-export type PointsDuScan = Pick<ScanResult, 'devants' | 'abords'>;
+export type PointsDuScan = Pick<ScanResult, 'devants' | 'abords' | 'dessusDesMurs'>;
 
 export async function garderLesPoints(points: PointsDuScan, quand: number): Promise<void> {
   try {

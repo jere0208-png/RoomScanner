@@ -6,7 +6,9 @@
  */
 import type { DevantDeMur, ScanResult } from 'react-native-room-scan';
 import { avecLesHautsLus } from '../../src/geometry/hautDeBaie';
+import { avecLesHautsDesMurs } from '../../src/geometry/hautDesMurs';
 import { deplier, trancherLeMur, type MurLu } from '../../src/geometry/retours';
+import type { PointsDuScan } from '../../src/ui/relevesBruts';
 import { CONDITIONS_MUR, filmerLeMur, plier, tirerMur } from './scenesDesMurs';
 import { hasard } from './scenesDuScan';
 
@@ -50,7 +52,7 @@ export function reperes(n = 6): string {
 }
 
 export function relire(contenu: string): string[] {
-  const { releve, points } = JSON.parse(contenu) as { releve: ScanResult; points?: Pick<ScanResult, 'devants' | 'abords'> };
+  const { releve, points } = JSON.parse(contenu) as { releve: ScanResult; points?: PointsDuScan };
   if (!points?.devants) return ['Pas de points dans ce relevé : une version d’avant, ou pas le dernier scan. Seules ses conclusions se lisent.'];
   const lignes = [`${points.devants.length} murs`];
   for (const d of points.devants) {
@@ -70,6 +72,13 @@ export function relire(contenu: string): string[] {
   for (const h of Object.values(hauts)) {
     const p = h.preuves;
     lignes.push(`baie · ${h.etat}${h.raison ? ` (${h.raison})` : ''} · vu ${pour100(h.vu)}${p ? ` · avance ${cm(p.avance)}, haut ${cm(p.hauteur)}${p.marche === undefined ? '' : `, marche ${cm(p.marche)}`}` : ''}`);
+  }
+  for (const h of avecLesHautsDesMurs({ ...releve, dessusDesMurs: points.dessusDesMurs }).hautsDesMurs ?? []) {
+    const p = h.preuves;
+    lignes.push(
+      `haut du mur de ${h.longueur.toFixed(2)} m · ${h.etat}${h.raison ? ` (${h.raison})` : ''}${h.plafond === undefined ? '' : ` · plafond ${cm(h.plafond)} plus haut`}`
+      + (p ? ` · avance ${cm(p.avance)}, haut ${cm(p.hauteur)}, dessous vu ${pour100(p.vus)}, plein ${p.plein.toFixed(1)}, pente ${p.niveau.toFixed(2)}, plis ${cm(p.plis)}` : ''),
+    );
   }
   return lignes;
 }
