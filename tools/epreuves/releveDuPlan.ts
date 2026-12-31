@@ -144,7 +144,8 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
         // Une petite cote ne glisse pas : loin de son bout de mur, on ne saurait plus ce qu'elle mesure.
         const petite = (t1 - t0) * long < PETITE_COTE;
         for (let t = petite ? 10 : 5; t <= (petite ? 10 : 15) && !place; t++) {
-          for (const e of [8, 12, 16]) {
+          // De la face du mur au milieu du chiffre, comme l'app : ni collé au trait, ni flottant.
+          for (const e of [0.9 * corps, 0.9 * corps + 4]) {
             const f = t0 + (t1 - t0) * (t / 20);
             if (Math.min(f - t0, t1 - f) * long * echelle < pl.w / 2) continue;
             const k = (s > 0 ? demi.plus : demi.moins) * echelle + (ext === s ? 0.08 * echelle : 0) + e;
@@ -152,7 +153,7 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
             const boite = { x: q.x - bw / 2, y: q.y - bh / 2, w: bw, h: bh };
             // Huit points d’air : l’app range à l’étape d’en dessous, où tout est plus serré ; une place tout juste née attend la suivante.
             if (!prises.some((x) => croise(x, boite, 8))) {
-              place = `${s === ext ? 'dehors' : 'dedans'} à ${Math.round((100 * (f - t0)) / (t1 - t0))} %, ${e} pt`;
+              place = `${s === ext ? 'dehors' : 'dedans'} à ${Math.round((100 * (f - t0)) / (t1 - t0))} %, ${Math.round(e)} pt`;
               break;
             }
           }
