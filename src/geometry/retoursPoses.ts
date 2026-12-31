@@ -156,7 +156,29 @@ export const poserLesRetours = (segments: readonly WallSeg[], lus: readonly Reto
 
 /** Ce que le plan en trace : rien, tant que l'interrupteur est éteint. */
 export const tracerLesRetours = (segments: WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): WallSeg[] =>
-  RETOURS_LUS.tracer ? poserLesRetours(segments, lus, pieces).murs : segments;
+  RETOURS_LUS.tracer ? poserLesRetours(marquerLesCoulissants(segments, lus), lus, pieces).murs : segments;
+
+/**
+ * LA PORTE QU'ON A VUE COULISSER : RoomPlan dit « porte » et une largeur, le
+ * LiDAR a vu ses panneaux sur deux rails. Elle garde sa place ; ce qu'elle
+ * devient se décide une fois les pièces connues (`coulissantesDoubles`). Une
+ * façade où RoomPlan n'a pas vu de porte, ou un bout seulement, se compte et ne
+ * se dessine pas : le mur serait à percer sans lui.
+ */
+export function marquerLesCoulissants(segments: WallSeg[], lus: readonly RetourDuMur[] | undefined): WallSeg[] {
+  const facades = (lus ?? []).flatMap((m) => (m.place ? (m.facades ?? []).map((f) => ({ f, m, place: m.place! })) : []));
+  if (facades.length === 0) return segments;
+  return segments.map((o) => {
+    if (o.type !== 'door' || o.choisie || o.garage || o.modele) return o;
+    const sienne = facades.find(({ f, m, place: [cx, cz, ux, uz] }) => {
+      const t = (p: Pt) => (p.x - cx) * ux + (p.z - cz) * uz + m.longueur / 2;
+      const loin = (p: Pt) => Math.abs((p.z - cz) * ux - (p.x - cx) * uz);
+      const [p, q] = [t(o.a), t(o.b)].sort((x, y) => x - y);
+      return Math.max(loin(o.a), loin(o.b)) < 0.2 && Math.abs(p - f.de) < 0.2 && Math.abs(q - f.a) < 0.2;
+    });
+    return sienne ? { ...o, glisse: sienne.f.panneaux } : o;
+  });
+}
 
 /**
  * La surface a-t-elle bougé de ce qu'il prend ? Un peu plus, dans l'axe d'une

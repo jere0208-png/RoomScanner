@@ -108,6 +108,8 @@ export interface WallSeg {
   placard?: boolean;
   /** Ses panneaux coulissants, comptés au relevé ou choisis. Absent : selon sa largeur (voir `panneauxDe`). */
   panneaux?: number;
+  /** VUE COULISSER par le LiDAR : ses panneaux, comptés sur leurs deux rails (voir `geometry/retours`). */
+  glisse?: number;
   /** Un de ses panneaux est un miroir. Jamais deviné : on le demande. */
   miroir?: boolean;
   /** Ses portes BATTENT au lieu de coulisser. Jamais deviné non plus. */

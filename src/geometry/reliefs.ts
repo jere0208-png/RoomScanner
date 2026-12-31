@@ -31,6 +31,8 @@ export interface BilanDesRetours {
   pasRegardes: number;
   saillies: number;
   refends: number;
+  /** Les façades coulissantes reconnues (mm). */
+  facades?: { largeur: number; panneaux: number; decalage: number }[];
   raisons: Record<string, number>;
   /** Tremblement médian du mur nu (mm). */
   tremble?: number;
@@ -106,6 +108,7 @@ export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts 
 export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
   const lus = murs.flatMap((m) => m.retours);
   const doutes = murs.flatMap((m) => m.doutes);
+  const facades = murs.flatMap((m) => m.facades ?? []);
   const raisons: Record<string, number> = {};
   for (const d of doutes) raisons[d.raison] = (raisons[d.raison] ?? 0) + 1;
   const t = murs.flatMap((m) => (m.tremble === undefined ? [] : [m.tremble])).sort((a, b) => a - b);
@@ -114,6 +117,7 @@ export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
     pasRegardes: murs.filter((m) => m.etat === 'pasRegarde').length,
     saillies: lus.filter((x) => x.type === 'saillie').length,
     refends: lus.filter((x) => x.type === 'refend').length,
+    ...(facades.length ? { facades: facades.map((f) => ({ largeur: mm(f.a - f.de), panneaux: f.panneaux, decalage: mm(f.decalage) })) } : {}),
     raisons,
     ...(t.length > 0 ? { tremble: mm(t[Math.floor(t.length / 2)]) } : {}),
     mesures: [
@@ -313,6 +317,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       [
         `Retours sur ${pluriel(p.murs, 'mur')} : ${pluriel(p.saillies + p.refends, 'lu')}`,
         ...(doutes > 0 ? [`${doutes} non posé${doutes > 1 ? 's' : ''} (${causes.join(', ')})`] : []),
+        ...(p.facades ? [`${pluriel(p.facades.length, 'placard')} à portes coulissantes`] : []),
         ...(p.pasRegardes > 0 ? [`${pluriel(p.pasRegardes, 'mur')} trop peu vu${p.pasRegardes > 1 ? 's' : ''}`] : []),
         ...(p.poses === undefined || p.saillies + p.refends === 0 ? [] : [direLesPoses(p.poses, p.ecartes ?? {})]),
         ...(p.tremble === undefined ? [] : [`mur nu à ${p.tremble} mm`]),

@@ -535,6 +535,7 @@ export function* lireLesMurs(devants: readonly DevantDeMur[]): ParEtapes<RetourD
       mur: d.id, etat: lu.etat, vu: lu.vu, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}),
       retours: lu.retours.map(({ type, de, a, avance }) => ({ type, de, a, avance })),
       doutes: lu.doutes.map((x) => ({ raison: x.raison, largeur: x.a - x.de, avance: x.avance })),
+      ...(lu.facades.length ? { facades: lu.facades } : {}),
       ...(lu.tremble === undefined ? {} : { tremble: lu.tremble }),
     });
     yield;
