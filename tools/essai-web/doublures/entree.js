@@ -8,9 +8,12 @@ import { useUsage } from '../../../src/store/usage';
 import { useEnVol, useGeste } from '../../../src/store/geste';
 import { usePlanEnVol } from '../../../src/store/planEnVol';
 import { useAstuce } from '../../../src/ui/astuce';
+import * as aEclairer from '../../../src/geometry/pieceAEclairer';
+import { proposerEclairage } from '../../../src/geometry/propositionsLumiere';
+import { roomParts, planFrameAngle } from '../../../src/geometry/floorplan';
 // JAMAIS LE VRAI SERVEUR : comptes fantômes et notifications chez le client.
 SERVEUR.url = '';
-Object.assign(window.essai, { scan: useScanStore, compte: useAccountStore, usage: useUsage, vol: useEnVol, planEnVol: usePlanEnVol, geste: useGeste, astuce: useAstuce });
+Object.assign(window.essai, { scan: useScanStore, compte: useAccountStore, usage: useUsage, vol: useEnVol, planEnVol: usePlanEnVol, geste: useGeste, astuce: useAstuce, aEclairer, proposerEclairage, roomParts, planFrameAngle });
 /*
   LE DOIGT SURVIT À LA VUE D'OÙ IL PART, comme sur l'iPhone. Une pièce qu'on
   glisse se redessine dans un autre calque : la forme touchée disparaît, et un
