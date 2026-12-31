@@ -50,6 +50,7 @@ jobs:
       - run: |
           mkdir -p sortie && tools/essai-web/node_modules/.bin/esbuild tools/essai-placement/plans.ts --bundle --platform=node --outfile=plans.cjs --log-level=error && node plans.cjs > plans.json
           node tools/essai-placement/images.js sortie ${{ matrix.reglage }} plans.json 2>&1 | tee sortie/lu.txt
+          node tools/essai-placement/patron.js sortie ${{ matrix.reglage }} plans.json
       - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ' ' '-')" >> "$GITHUB_ENV"
         if: always()
       - uses: actions/upload-artifact@v4
