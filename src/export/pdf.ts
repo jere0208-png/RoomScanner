@@ -110,6 +110,8 @@ import {
 } from '../geometry/nfc15100';
 import { auPluriel, type OrganeDuTableau } from '../geometry/coffret';
 import {
+  circuitMarks,
+  differentielMarks,
   markColor,
   type MultiWireSchema,
   type SchemaRow,
@@ -6179,7 +6181,7 @@ function existantPage(
 
   /* Les différentiels sont numérotés ID1, ID2… comme sur l'unifilaire. */
   const diffs = tableau.departs.filter((x) => x.organe === 'differentiel');
-  const rang = new Map(diffs.map((x, i) => [x.id, `ID${i + 1}`]));
+  const rang = new Map(diffs.map((x, i) => [x.id, x.repere ?? `ID${i + 1}`]));
   const NOM_ORGANE: Record<string, string> = {
     disjoncteur: 'Disjoncteur',
     fusible: 'Porte-fusible',
@@ -6684,11 +6686,12 @@ function unifilairePage(
   // Sous chaque différentiel, les départs dans l'ordre de leurs repères :
   // C6 avant C7 (revue « Nadia »).
   const rang = (r: SchemaRow) => Number(/\d+/.exec(r.mark)?.[0] ?? 0);
+  const reperesDesDiffs = differentielMarks(diffs);
   diffs.forEach((diff, i2) => {
-    const list = [...(parDiff.get(`ID${i2 + 1}`) ?? [])].sort((a, b) => rang(a) - rang(b));
+    const list = [...(parDiff.get(reperesDesDiffs[i2]) ?? [])].sort((a, b) => rang(a) - rang(b));
     if (list.length === 0) return;
     blocs.push({
-      titre: `ID${i2 + 1}`,
+      titre: reperesDesDiffs[i2],
       sous: `${diff.rating} A · 30 mA · type ${diff.type}`,
       rows: list,
       aLaBarre: true,
@@ -8421,6 +8424,8 @@ export function boardRows(
 ): BoardRow[] {
   const rows: BoardRow[] = [];
   let numero = 0;
+  const marques = circuitMarks(list.circuits);
+  const reperesDesDiffs = differentielMarks(list.differentials);
   for (const [rangDiff, diff] of list.differentials.entries()) {
     // Par identifiant : deux circuits du même libellé restent deux (revue « Nicolas »).
     const proteges = circuitsDuDifferentiel(diff, list.circuits);
@@ -8439,7 +8444,7 @@ export function boardRows(
           marque: 'ID',
           largeur: 2,
           // Nommé comme sur l'unifilaire : « ID1 · 40 A 30 mA type A ».
-          legende: `ID${rangDiff + 1} · ${diff.rating} A 30 mA type ${diff.type}`,
+          legende: `${reperesDesDiffs[rangDiff]} · ${diff.rating} A 30 mA type ${diff.type}`,
           differentiel: true,
         });
       }
@@ -8450,7 +8455,7 @@ export function boardRows(
           marque: c.breaker === null ? '—' : `${c.breaker}`,
           largeur: 1,
           legende:
-            `${c.label} · ${c.breaker} A · ` +
+            `${marques.get(c.id)} · ${c.label} · ${c.breaker} A · ` +
             `${String(c.section).replace('.', ',')} mm²` +
             (c.rooms.length > 0 ? ` (${c.rooms.join(', ')})` : ''),
           differentiel: false,
@@ -8458,7 +8463,7 @@ export function boardRows(
       }
       const pris = modules.reduce((n, m) => n + m.largeur, 0);
       rows.push({
-        label: `ID${rangDiff + 1} · ${diff.rating} A 30 mA type ${diff.type}`,
+        label: `${reperesDesDiffs[rangDiff]} · ${diff.rating} A 30 mA type ${diff.type}`,
         modules,
         libres: Math.max(0, MODULES_PAR_RANGEE - pris),
       });
@@ -8757,6 +8762,7 @@ export function buildMaterialPdf(
     suiteDe('Protections, circuit par circuit');
     enTeteProtections();
   };
+  const marques = circuitMarks(list.circuits);
   for (const c of list.circuits) {
     const protection =
       c.breaker === null ? 'coffret com.' : `${c.breaker} A · ${String(c.section).replace('.', ',')} mm²`;
@@ -8768,7 +8774,7 @@ export function buildMaterialPdf(
     const notes = c.note ? wrapText(c.note, 8, w - 14) : [];
     const h = pieces.length * 12 + 4 + (notes.length > 0 ? notes.length * 10 + 7 : 0);
     need(h);
-    d.text(fitText(c.label, 9.5, P_PIECES - x0 - 8), x0, y, 9.5, INK, { align: 'left' });
+    d.text(fitText(`${marques.get(c.id)} · ${c.label}`, 9.5, P_PIECES - x0 - 8), x0, y, 9.5, INK, { align: 'left' });
     pieces.forEach((l, i) => d.text(l, P_PIECES, y - i * 12, 9, GREY, { align: 'left' }));
     // Le métré, à même la ligne du circuit : c'est là qu'on le cherche au moment de chiffrer.
     d.text(c.cable ? `${c.cable} m` : '—', P_CABLE, y, 9.5, INK, { align: 'right' });
@@ -8808,7 +8814,7 @@ export function buildMaterialPdf(
       // « ≈ » comme sur les surfaces : la même réserve, écrite pareil.
       const approche = r.approx && r.conduitLength > 0 ? '≈ ' : '';
       const gaine = r.conduitLength > 0 ? `ICTA Ø${r.conduit} · ${approche}${r.conduitLength} m` : `ICTA Ø${r.conduit}`;
-      d.text(fitText(r.label, 9.5, T_DEPARTS - 60 - x0), x0, y, 9.5, INK, { align: 'left' });
+      d.text(fitText(`${marques.get(r.circuitId)} · ${r.label}`, 9.5, T_DEPARTS - 60 - x0), x0, y, 9.5, INK, { align: 'left' });
       d.text(auPluriel(r.runs, 'départ'), T_DEPARTS, y, 9.5, INK, { align: 'right' });
       d.text(r.cableLength > 0 ? `${approche}${r.cableLength} m` : '—', T_COND, y, 9.5, INK, { align: 'right' });
       d.text(gaine, x0 + w, y, 9.5, INK, { align: 'right' });
@@ -8914,6 +8920,7 @@ export function buildMaterialPdf(
   if (list.differentials.length > 0) {
     y -= 8;
     titre('Protection différentielle 30 mA', 40);
+    const reperesDesDiffs = differentielMarks(list.differentials);
     list.differentials.forEach((diff, rangDiff) => {
       // Le label porte déjà son type (« Différentiel type A 1 ») : le
       // répéter écrivait « type A … type A » sur chaque ligne. Et la liste
@@ -8922,8 +8929,8 @@ export function buildMaterialPdf(
       // se devine pas.
       // Nommé comme sur l'unifilaire et la feuille du tableau : « ID1 · 40 A 30 mA type A ».
       const texteDiff =
-        `ID${rangDiff + 1} · ${diff.rating} A 30 mA type ${diff.type}` +
-        (diff.circuits.length ? ` : ${diff.circuits.join(', ')}` : '');
+        `${reperesDesDiffs[rangDiff]} · ${diff.rating} A 30 mA type ${diff.type}` +
+        (diff.circuits.length ? ` : ${circuitsDuDifferentiel(diff, list.circuits).map((c) => `${marques.get(c.id)} ${c.label}`).join(', ')}` : '');
       for (const l of wrapText(texteDiff, 10, w - 14)) {
         need(16);
         d.text(l, x0 + 14, y, 10, INK, { align: 'left' });

@@ -18,6 +18,7 @@ export function useTableauDeReference(): { tableau: TableauExistant | null; proj
   const rooms = useScanStore((s) => s.rooms);
   const fixtures = useScanStore((s) => s.fixtures);
   const ceiling = useScanStore((s) => s.ceiling);
+  const reperes = useScanStore((s) => s.reperes);
   // Ils disent où est la cuisine ouverte. Figés pendant un geste : glisser un
   // meuble ne doit pas refaire les circuits de la maison à chaque image.
   const objects = useFigePendantLeGeste(useScanStore((s) => s.objects));
@@ -25,10 +26,11 @@ export function useTableauDeReference(): { tableau: TableauExistant | null; proj
     if (existant) return { tableau: existant, projete: false };
     const tableau = tableauDeReference(
       null,
-      circuitsDuLogement(walls, rooms, fixtures, ceiling, objects),
+      circuitsDuLogement(walls, rooms, fixtures, ceiling, objects, reperes),
       surfaceDuLogement(walls, rooms) || undefined,
       organesDuTableau(fixtures, ceiling),
+      reperes,
     );
     return { tableau, projete: tableau !== null };
-  }, [existant, walls, rooms, fixtures, ceiling, objects]);
+  }, [existant, walls, rooms, fixtures, ceiling, objects, reperes]);
 }
