@@ -6,8 +6,10 @@
  *   — un étage sans tableau n'avait pas son plan des gaines ;
  *   — un petit logement avait deux feuilles presque vides, métré et menuiseries ;
  *   — deux murs de face sur une feuille n'avaient pas de légende ;
+ *   — au DXF, une pièce étroite croisait ses cotes et son nom ;
  */
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
+import { buildDxf } from '../src/export/dxf';
 import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
 import type { WallSeg } from '../src/geometry/floorplan';
 
@@ -160,5 +162,44 @@ describe('deux murs de face sur une feuille', () => {
       expect(noms.length).toBeGreaterThan(1);
       expect(new Set(noms).size).toBe(noms.length);
     }
+  });
+});
+
+describe('le DXF d’une pièce étroite', () => {
+  it.each([
+    ['Salle de bains', 1.7, 3],
+    ['Couloir', 1.2, 4],
+    ['WC', 1.1, 1.6],
+  ])('%s : ni le nom ni les chiffres ne passent sur une cote', (name, l, h) => {
+    const o = { epaisseur: 0.1, auNu: true };
+    const walls = [mur('n', 0, 0, l, 0, o), mur('e', l, 0, l, h, o), mur('s', l, h, 0, h, o), mur('o', 0, h, 0, 0, o)];
+    const lu = buildDxf({ walls, openings: [], rooms: [{ id: 'r', name, wallIds: ['n', 'e', 's', 'o'] }], fixtures: [] } as never).split('\n');
+    const ent: Record<string, string>[] = [];
+    for (let i = 0; i + 1 < lu.length; i += 2) {
+      if (lu[i].trim() === '0') ent.push({ type: lu[i + 1].trim() });
+      else if (ent.length > 0) ent[ent.length - 1][lu[i].trim()] ??= lu[i + 1].trim();
+    }
+    // Un texte tel qu'un logiciel l'écrit : six dixièmes de sa hauteur par lettre.
+    const textes = ent.filter((e) => e.type === 'TEXT').map((e) => {
+      const [x, y, ht, r] = [+e['11'], +e['21'], +e['40'], (+e['50'] * Math.PI) / 180];
+      const demi = (e['1'].length * ht * 0.6) / 2;
+      const xs = [-demi, demi].flatMap((s) => [0, ht].map((k) => x + Math.cos(r) * s - Math.sin(r) * k));
+      const ys = [-demi, demi].flatMap((s) => [0, ht].map((k) => y + Math.sin(r) * s + Math.cos(r) * k));
+      return { mot: e['1'], x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    });
+    // Les traits de cote, pas leurs tirets ni leurs attaches.
+    const traits = ent
+      .filter((e) => e.type === 'LINE' && e['8'] === 'ECHOPLAN-COTES')
+      .map((e) => ({
+        mot: 'trait',
+        x0: Math.min(+e['10'], +e['11']), x1: Math.max(+e['10'], +e['11']), y0: Math.min(+e['20'], +e['21']), y1: Math.max(+e['20'], +e['21']),
+      }))
+      .filter((t) => Math.hypot(t.x1 - t.x0, t.y1 - t.y0) > 700);
+    expect(textes).toHaveLength(6);
+    expect(traits).toHaveLength(4);
+    const chocs = textes.flatMap((a, i) =>
+      [...textes.slice(i + 1), ...traits].filter((b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0).map((b) => `${a.mot} / ${b.mot}`),
+    );
+    expect(chocs).toEqual([]);
   });
 });
