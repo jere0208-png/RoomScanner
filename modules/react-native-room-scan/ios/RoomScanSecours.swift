@@ -23,6 +23,8 @@ final class CopieDeSecours {
   private let file = DispatchQueue(label: "fr.echoplan.scan.secours", qos: .utility)
   private let dossier: URL
   private var fichier: URL { dossier.appendingPathComponent("releve.json") }
+  /// La même, déjà rendue une fois.
+  private var lue: URL { dossier.appendingPathComponent("releve-lu.json") }
   /// Un scan est en cours : on écrit, et personne ne reprend son propre relevé.
   private var ouverte = false
   private var derniere = Date.distantPast
@@ -71,23 +73,35 @@ final class CopieDeSecours {
   }
 
   func effacer() {
-    let fichier = self.fichier
-    file.async { try? FileManager.default.removeItem(at: fichier) }
+    let fichiers = [fichier, lue]
+    file.async { for f in fichiers { try? FileManager.default.removeItem(at: f) } }
+  }
+
+  /// Le disque n'a pas voulu du plan qu'on en a tiré : elle se relira comme la
+  /// première fois. `moveItem` n'écrase pas une copie plus neuve.
+  func garder() {
+    let fichier = self.fichier, lue = self.lue
+    file.async { try? FileManager.default.moveItem(at: lue, to: fichier) }
   }
 
   /**
-   REND LA COPIE ET L'EFFACE. Elle ne se lit qu'une fois : si la relire faisait
-   tomber l'app, le lancement suivant repartirait sans elle.
+   REND LA COPIE, DEUX FOIS AU PLUS. L'app peut se fermer avant que le relevé
+   soit écrit : la copie reste donc, sous un autre nom. Si c'est de la relire
+   qui fait tomber l'app, la deuxième lecture l'efface avant de la rendre.
    */
   func prendre(_ rendre: @escaping (String?) -> Void) {
     guard !ouverte else {
       rendre(nil)
       return
     }
-    let fichier = self.fichier
+    let fichier = self.fichier, lue = self.lue
     file.async {
-      let donnees = try? Data(contentsOf: fichier)
-      if donnees != nil { try? FileManager.default.removeItem(at: fichier) }
+      let neuve = FileManager.default.fileExists(atPath: fichier.path)
+      let donnees = try? Data(contentsOf: neuve ? fichier : lue)
+      if donnees != nil {
+        try? FileManager.default.removeItem(at: lue)
+        if neuve { try? FileManager.default.moveItem(at: fichier, to: lue) }
+      }
       rendre(donnees.flatMap { String(data: $0, encoding: .utf8) })
     }
   }

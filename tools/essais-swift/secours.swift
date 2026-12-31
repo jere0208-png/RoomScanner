@@ -1,6 +1,6 @@
 /*
   LA COPIE DE SECOURS DU SCAN, sur un vrai disque : elle s'écrit toutes les dix
-  secondes, d'un coup, se lit une seule fois, et rien de ce qu'on y met ne peut
+  secondes, d'un coup, se lit deux fois au plus, et rien de ce qu'on y met ne peut
   faire tomber l'app.
 */
 import Foundation
@@ -46,7 +46,26 @@ func laCopieDeSecours() {
   let lu = relire(relance)
   verifier("à la relance, la dernière vue revient, un nombre fou écarté",
            (lu?["surfaces"] as? [Any])?.count == 5 && (lu?["at"] as? Double) == 1_800_000_010_000)
-  verifier("elle ne se lit qu'une fois", relire(relance) == nil && !present())
+  verifier("l'app fermée avant de l'avoir écrite : elle revient, une fois",
+           relire(CopieDeSecours(dossier: dossier)) != nil && relire(relance) == nil && !present())
+
+  // Disque plein : le plan n'a pas pu s'écrire, autant de lancements qu'il faut.
+  scan.ouvrir(neuf: true)
+  scan.ecrire { murs(4) }
+  scan.fermer()
+  scan.vider()
+  var rendues = 0
+  for _ in 0..<5 {
+    let c = CopieDeSecours(dossier: dossier)
+    if relire(c) != nil { rendues += 1 }
+    c.garder()
+    c.vider()
+  }
+  verifier("disque plein, elle revient à chaque lancement", rendues == 5)
+  _ = relire(relance)
+  relance.oublier()
+  verifier("le plan enfin écrit, il n'en reste rien",
+           relire(relance) == nil && (try? FileManager.default.contentsOfDirectory(atPath: dossier.path).isEmpty) == true)
 
   // La fin normale : le plan est sur le disque, puis la copie s'efface.
   scan.ouvrir(neuf: true)
@@ -71,7 +90,9 @@ func laCopieDeSecours() {
 
   // Une copie abîmée se rend telle quelle : c'est le JavaScript qui l'écarte.
   try? Data([0xFF, 0xFE, 0x00]).write(to: fichier)
-  verifier("illisible, elle s'en va sans bruit", relire(CopieDeSecours(dossier: dossier)) == nil && !present())
+  verifier("illisible, elle s'en va sans bruit",
+           (0..<3).allSatisfy { _ in relire(CopieDeSecours(dossier: dossier)) == nil }
+             && (try? FileManager.default.contentsOfDirectory(atPath: dossier.path).isEmpty) == true)
 
   // Ce qu'elle coûte : un logement de quatre-vingts surfaces et quarante meubles.
   let gros = murs(120)
