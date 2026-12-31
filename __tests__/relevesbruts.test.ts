@@ -7,7 +7,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async (k: string, v: string) => void mockMemoire.set(k, v)),
   removeItem: jest.fn(async (k: string) => void mockMemoire.delete(k)),
 }));
-import { fichierDuReleveBrut, garderLeReleveBrut, lesRelevesBruts, phraseDuReleveBrut } from '../src/ui/relevesBruts';
+import { fichierDuReleveBrut, garderLeReleveBrut, garderLesPoints, lesRelevesBruts, phraseDuReleveBrut } from '../src/ui/relevesBruts';
 
 const releve = (murs: number) =>
   ({
@@ -32,6 +32,20 @@ describe('relevés bruts', () => {
     expect(j.format).toBe('echoplan-releve-brut');
     expect(j.releve.trajet).toEqual([0, 0, 1, 1]);
     expect(phraseDuReleveBrut(r!)).toBe('14/10 · 18 h 05 · 4 murs, 1 ouverture, 1 meuble');
+  });
+
+  it('les points du LiDAR, pour le dernier scan seulement, et jamais avec un autre', async () => {
+    const vieux = await garderLeReleveBrut(releve(4), 'scan', 1000);
+    await garderLesPoints({ devants: [{ id: 'w0', cases: 'AAAA' }] } as never, 1000);
+    const neuf = await garderLeReleveBrut(releve(5), 'scan', 2000);
+    const lire = async (r: typeof neuf) => JSON.parse((await fichierDuReleveBrut(r!))!.contenu);
+    expect((await lire(vieux)).points).toEqual({ devants: [{ id: 'w0', cases: 'AAAA' }] });
+    expect(await lire(neuf)).not.toHaveProperty('points');
+    await garderLesPoints({ devants: [], abords: {} }, 2000);
+    expect((await lire(neuf)).points).toEqual({ devants: [], abords: {} });
+    // L'ancien relevé reste entier, sans ses points : un seul scan les garde.
+    expect(await lire(vieux)).toMatchObject({ quand: 1000, releve: { trajet: [0, 0, 1, 1] } });
+    expect(await lire(vieux)).not.toHaveProperty('points');
   });
 
   it('dix au plus, le plus récent d’abord', async () => {
