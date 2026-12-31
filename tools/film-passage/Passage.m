@@ -200,13 +200,9 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
 - (void)testScanfiche {
   NSUInteger i = [self finirUnScan:1];
   attendre(0.5);
-  dire(@"appui pièce");
-  toucher(CGPointMake(_ecran.width * 0.36, _ecran.height * 0.45));
+  // En lecture, le sol ne répond pas (voir `onSelectRoom`) : la première fiche est celle d'un meuble.
+  [self toucherLe:@"Meuble" apres:i];
   attendre(4);
-  if ([self journal:@"vu choix=piece" apres:i] != NSNotFound) {
-    [self toucherLe:@"Fiche de la pièce" apres:i];
-    attendre(3);
-  }
 }
 
 /** Celui qui regarde son plan : trois secondes sur la page, deux sur le plan. */
