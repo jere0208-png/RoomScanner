@@ -240,7 +240,7 @@ export function Toolbar2D({
   seulGeste,
   setMenu,
   setPendingCeiling,
-  setPendingSpots,
+  onEclairer,
   onDecorer,
   onAjouterMeuble,
   onMesurer,
@@ -284,7 +284,8 @@ export function Toolbar2D({
   seulGeste: (garde?: 'mur' | 'plafond' | 'lien' | 'reglage') => void;
   setMenu: (m: ActionData | null) => void;
   setPendingCeiling: (k: CeilingKind | null) => void;
-  setPendingSpots: (n: number | null) => void;
+  /** Les idées d'éclairage : la pièce choisie, sinon celle qu'on touchera. */
+  onEclairer: () => void;
 }) {
   const rooms = useScanStore((s) => s.rooms);
   const showFurniture = useScanStore((s) => s.showFurniture);
@@ -334,10 +335,9 @@ export function Toolbar2D({
    * LE MENU DU PLAFOND.
    *
    * On choisit l'appareil, puis on touche la pièce qui le reçoit — comme
-   * pour les murs. La LIGNE DE SPOTS y tient la première place : quatre
-   * spots dans un séjour, c'était quatre poses suivies de quatre réglages,
-   * un quart d'heure pour ce que personne ne fait à la main sur un
-   * chantier.
+   * pour les murs. LES IDÉES D'ÉCLAIRAGE tiennent la première place : l'app
+   * regarde la pièce et propose. La ligne de spots au nombre voulu y est la
+   * dernière carte (« Combien de spots ? » demandait avant de montrer).
    */
   const menuDuPlafond = () => {
     seulGeste('plafond');
@@ -350,27 +350,9 @@ export function Toolbar2D({
         ...(rooms.length > 0
           ? [
               {
-                label: 'Ligne de spots',
+                label: 'Idées d’éclairage',
                 node: <CeilingIcon kind="spots" />,
-                onPress: () =>
-                  setMenu({
-                    title: 'Combien de spots ?',
-                    subtitle:
-                      'Ils se répartissent tout seuls.',
-                    actions: [2, 3, 4, 5, 6, 8].map((n) => ({
-                      label: `${n} spots`,
-                      hint:
-                        n <= 3
-                          ? 'Petite pièce, ou une simple ligne d’appoint.'
-                          : n >= 6
-                          ? 'Grande pièce, ou éclairage sans plafonnier.'
-                          : undefined,
-                      onPress: () => {
-                        seulGeste('plafond');
-                        setPendingSpots(n);
-                      },
-                    })),
-                  }),
+                onPress: onEclairer,
               },
             ]
           : []),
@@ -391,14 +373,14 @@ export function Toolbar2D({
           produit ; le plafond restait en pictogrammes, faute de photos
           pour le spot, la DCL, le plafonnier et le ventilateur. Elles
           existent maintenant : on choisit ce qu'on posera, tel qu'on
-          l'achètera. La LIGNE de spots garde son pictogramme — c'est un
+          l'achètera. Les IDÉES gardent un pictogramme — c'est un
           geste, pas un produit.
         */
         /*
           SANS PHOTO, SON DESSIN — pas son nom écrit dans une pastille.
           Le ruban LED et le spot au sol n'ont pas de photo : leur vignette
           écrivait « Ruban LED » en petit au milieu des produits. Ils
-          prennent leur pictogramme, comme la ligne de spots.
+          prennent leur pictogramme.
         */
         ...CEILING_KINDS.map((k) => ({
           label: CEILINGS[k].label,

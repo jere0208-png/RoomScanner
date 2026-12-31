@@ -1,0 +1,152 @@
+/**
+ * LA PAGE DES IDÉES D'ÉCLAIRAGE, et le réglage d'un luminaire — ce qu'on voit,
+ * ce qu'on touche, ce que le plan reçoit.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+import React from 'react';
+import { Text } from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+import { EclairageSheet, STYLES_DE_LUMIERE } from '../src/components/EclairageSheet';
+import { Iso3DView } from '../src/components/Iso3DView';
+import { LuminaireDuPlan } from '../src/components/LuminaireSheet';
+import { planFrameAngle, roomParts } from '../src/geometry/floorplan';
+import { modeleDe } from '../src/geometry/luminaires';
+import type { PlanAEclairer, PoseDEclairage } from '../src/geometry/pieceAEclairer';
+import { useScanStore } from '../src/store/scanStore';
+
+const st = () => useScanStore.getState();
+const plan = (): PlanAEclairer => {
+  const s = st();
+  return { walls: s.walls, openings: s.openings, rooms: s.rooms, parts: roomParts(s.walls, s.rooms), objects: s.objects, fixtures: s.fixtures, ceiling: s.ceiling, trame: planFrameAngle(s.walls) };
+};
+const textes = (t: TestRenderer.ReactTestRenderer) => t.root.findAllByType(Text).map((x) => [x.props.children].flat().join(''));
+const boutons = (t: TestRenderer.ReactTestRenderer) =>
+  t.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && !!n.props.accessibilityLabel);
+const bouton = (t: TestRenderer.ReactTestRenderer, nom: string | RegExp) => {
+  const b = boutons(t).find((x) => (typeof nom === 'string' ? x.props.accessibilityLabel === nom : nom.test(x.props.accessibilityLabel)));
+  if (!b) throw new Error(`Pas de bouton ${nom} parmi ${[...new Set(boutons(t).map((x) => x.props.accessibilityLabel))].join(' | ')}`);
+  return b;
+};
+const appuyer = (t: TestRenderer.ReactTestRenderer, nom: string | RegExp) => act(() => { bouton(t, nom).props.onPress(); });
+let t: TestRenderer.ReactTestRenderer;
+const monter = (e: React.ReactElement) => act(() => { t = TestRenderer.create(e); });
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  act(() => {
+    st().reset();
+    st().ouvrirExemple();
+    useScanStore.setState({ dirty: true, scanName: 'Chantier' });
+    st().commitCurrent();
+  });
+});
+afterEach(() => {
+  act(() => t.unmount());
+  jest.useRealTimers();
+});
+
+describe('la page des idées', () => {
+  const sejour = () => st().rooms.find((r) => /s[ée]jour|salon/i.test(r.name))!;
+  const ouvrir = (onPoser: (p: PoseDEclairage) => void = jest.fn()) => monter(<EclairageSheet roomId={sejour().id} plan={plan()} onPoser={onPoser} onClose={jest.fn()} />);
+
+  it('la conseillée d’abord, déjà allumée dans la pièce, et beaucoup d’autres', () => {
+    ouvrir();
+    expect(boutons(t).filter((b) => /, conseillé$/.test(b.props.accessibilityLabel)).length).toBeGreaterThan(0);
+    const cartes = new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => b.props.accessibilityLabel));
+    expect(cartes.size).toBeGreaterThan(6);
+    const vue = t.root.findByType(Iso3DView).props;
+    expect(vue.focusRoomId).toBe(sejour().id);
+    expect(vue.essai.ceiling.length + vue.essai.fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('une carte touchée change la pièce aussitôt, sans rien écrire au plan', () => {
+    ouvrir();
+    const avant = t.root.findByType(Iso3DView).props.essai;
+    const plafond = st().ceiling;
+    appuyer(t, boutons(t).filter((b) => b.props.accessibilityHint && !b.props.accessibilityState.selected)[0].props.accessibilityLabel);
+    expect(t.root.findByType(Iso3DView).props.essai).not.toEqual(avant);
+    expect(st().ceiling).toBe(plafond);
+    expect(st().dirty).toBe(false);
+  });
+
+  it('un style change les luminaires, pas le nombre d’idées à néant', () => {
+    ouvrir();
+    for (const x of STYLES_DE_LUMIERE) {
+      appuyer(t, `Style ${x.nom.toLowerCase()}`);
+      const modeles = t.root.findByType(Iso3DView).props.essai.ceiling.map((c: { luminaire?: { modele: string } }) => modeleDe(c.luminaire?.modele)).filter(Boolean);
+      expect(modeles.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('la ligne au nombre voulu : on compte, elle se voit', () => {
+    ouvrir();
+    appuyer(t, 'Un spot de plus');
+    expect(textes(t)).toContain('5 spots en ligne');
+    const spots = () => t.root.findByType(Iso3DView).props.essai.ceiling.filter((c: { kind: string }) => c.kind === 'spot').length;
+    expect(spots()).toBe(5);
+    for (let i = 0; i < 12; i++) appuyer(t, 'Un spot de moins');
+    expect(spots()).toBe(2);
+  });
+
+  it('un seul bouton pose tout', () => {
+    const poses: PoseDEclairage[] = [];
+    ouvrir((p) => poses.push(p));
+    appuyer(t, /^(Poser cet|Remplacer l’)éclairage$|^Poser cet éclairage$/);
+    expect(poses).toHaveLength(1);
+    expect(poses[0].ceiling.length + poses[0].fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('ni prix ni jargon à l’écran', () => {
+    ouvrir();
+    expect(textes(t).filter((x) => /€|lux\b|lumen|kelvin|DCL|volume [012]|norme/i.test(x))).toEqual([]);
+  });
+});
+
+describe('régler un luminaire', () => {
+  const lampe = () => st().ceiling.find((c) => c.kind === 'dcl')!;
+  it('modèle, finition, blanc, intensité : chaque appui s’applique, chacun s’annule', () => {
+    const id = lampe().id;
+    monter(<LuminaireDuPlan id={id} onClose={jest.fn()} />);
+    const lu = () => st().ceiling.find((c) => c.id === id)!.luminaire!;
+    appuyer(t, 'Dôme en métal');
+    expect(lu().modele).toBe('dome');
+    appuyer(t, modeleDe('dome')!.finitions[1].nom);
+    expect(lu().finition).toBe(modeleDe('dome')!.finitions[1].id);
+    appuyer(t, 'Blanc neutre');
+    expect(lu().blanc).toBe(4000);
+    appuyer(t, 'Intensité 50 %');
+    expect(lu().intensite).toBe(0.5);
+    const [taille, descente] = [lu().taille!, lu().descente!];
+    appuyer(t, 'Plus grand');
+    expect(lu().taille).toBeGreaterThan(taille);
+    appuyer(t, 'Plus haut');
+    expect(lu().descente).toBeLessThan(descente);
+    act(() => { for (let i = 0; i < 6; i++) st().undo(); });
+    expect(st().ceiling.find((c) => c.id === id)!.luminaire).toBeUndefined();
+  });
+
+  it('un spot encastré n’a pas de hauteur à régler', () => {
+    act(() => { st().addCeiling('spot', st().rooms[0].id, { x: 1, z: 1 }); });
+    monter(<LuminaireDuPlan id={st().ceiling[st().ceiling.length - 1].id} onClose={jest.fn()} />);
+    expect(boutons(t).some((b) => b.props.accessibilityLabel === 'Plus haut')).toBe(false);
+  });
+
+  it('« Toute la ligne » donne les mêmes réglages à tous, en un seul geste', () => {
+    const r = st().rooms[0].id;
+    act(() => { for (const x of [1, 2, 3]) st().addCeiling('spot', r, { x, z: 1 }, { row: 'ln-1', axe: 'longueur' }); });
+    const ligne = () => st().ceiling.filter((c) => c.row === 'ln-1');
+    monter(<LuminaireDuPlan id={ligne()[0].id} onClose={jest.fn()} />);
+    appuyer(t, 'Spot carré');
+    expect(ligne().map((c) => c.luminaire?.modele)).toEqual(['spot-carre', undefined, undefined]);
+    const b = t.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function').find((n) => n.findAllByType(Text).some((x) => x.props.children === 'Toute la ligne'))!;
+    act(() => b.props.onPress());
+    expect(ligne().map((c) => c.luminaire?.modele)).toEqual(['spot-carre', 'spot-carre', 'spot-carre']);
+    act(() => st().undo());
+    expect(ligne().map((c) => c.luminaire?.modele)).toEqual(['spot-carre', undefined, undefined]);
+  });
+});

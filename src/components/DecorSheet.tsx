@@ -110,11 +110,12 @@ function useMoinsDeMouvement(): boolean {
   return moins;
 }
 
-function PieceTournante({
+export function PieceTournante({
   pieceId,
   niveau,
   repos,
   photo = false,
+  essai,
 }: {
   pieceId: string | null;
   niveau?: number;
@@ -122,6 +123,8 @@ function PieceTournante({
   repos: React.MutableRefObject<number>;
   /** Une photo se prend : l'angle de `VUE_PHOTO`, et le rendu que la capture sait lire. */
   photo?: boolean;
+  /** Une idée d'éclairage à l'essai (voir `EclairageSheet`). */
+  essai?: React.ComponentProps<typeof Iso3DView>['essai'];
 }) {
   const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_DECOR });
   const moinsDeMouvement = useMoinsDeMouvement();
@@ -169,6 +172,7 @@ function PieceTournante({
       showNorth={false}
       decor
       cutaway
+      essai={essai}
     />
   );
 }

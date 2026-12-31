@@ -426,6 +426,12 @@ interface Props {
   /** « Décorer » : sans électricité, et toujours avec les meubles et le sol. */
   decor?: boolean;
   /**
+   * UNE IDÉE D'ÉCLAIRAGE À L'ESSAI (voir `EclairageSheet`) : ces lampes à la
+   * place de celles du plan, toutes allumées, le soir. Rien d'autre ne
+   * s'ajoute à la pièce, et le plan n'en sait rien.
+   */
+  essai?: { ceiling: CeilingFixture[]; fixtures: Fixture[] } | null;
+  /**
    * N'AFFICHER QU'UN MUR — celui qu'on est en train de présenter.
    *
    * La visite guidée se place face à un mur et annonce ce qui s'y trouve.
@@ -611,6 +617,7 @@ export function Iso3DView({
   sansElectricite = false,
   decor = false,
   enPause = false,
+  essai = null,
 }: Props) {
   /*
     LE MODE ÉLECTRICITÉ, LU À LA SOURCE — comme pour le plan (voir
@@ -629,9 +636,9 @@ export function Iso3DView({
   */
   const modeElec = useModeElec() && !sansElectricite && !decor;
   const showElecTags = modeElec && showElecTagsDemande;
-  const showCeiling = modeElec && showCeilingDemande;
+  const showCeiling = !!essai || (modeElec && showCeilingDemande);
   const showVolumes = modeElec && showVolumesDemande;
-  const nuit = modeElec && nuitDemandee;
+  const nuit = !!essai || (modeElec && nuitDemandee);
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
@@ -655,8 +662,8 @@ export function Iso3DView({
   const rail = useMemo(() => railDuReleve(reference.tableau) ?? RAIL_VIDE, [reference.tableau]);
   // Masqués, pas effacés : la scène reçoit des listes vides, le relevé
   // garde les siennes.
-  const toutLePlafond = modeElec ? toutLePlafondStocke : AUCUN_PLAFOND;
-  const toutLAppareillage = modeElec ? toutLAppareillageStocke : AUCUN_APPAREIL;
+  const toutLePlafond = essai ? essai.ceiling : modeElec ? toutLePlafondStocke : AUCUN_PLAFOND;
+  const toutLAppareillage = essai ? essai.fixtures : modeElec ? toutLAppareillageStocke : AUCUN_APPAREIL;
   /*
     UN SEUL ÉTAGE À LA FOIS — et en volume, l'enjeu est plus grave qu'en
     plan.
@@ -922,8 +929,12 @@ export function Iso3DView({
    * Fermer la maquette éteint tout, et c'est très bien : un plan ne se souvient
    * pas de quelle lampe on a essayée.
    */
-  const [allumees, setAllumees] = useState<ReadonlySet<string>>(
+  const [allumeesAuDoigt, setAllumees] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
+  );
+  const allumees = useMemo<ReadonlySet<string>>(
+    () => (essai ? new Set([...essai.ceiling, ...essai.fixtures].map((x) => x.id)) : allumeesAuDoigt),
+    [essai, allumeesAuDoigt],
   );
   /**
    * LA LEVÉE DU MODÈLE — de 0 (à plat) à 1 (d'aplomb).
