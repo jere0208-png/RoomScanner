@@ -4490,7 +4490,9 @@ export function fusionnerMursDoubles(
       const reste = axe !== p && out.find(
         (o) =>
           o.type === 'wall' && o.id !== w.id && !fusionnes.has(o.id) && !decoupes.has(o.id) && segLength(o) > 0.5 &&
-          [o.a, o.b].every((q) => Math.abs(cote(q) - face) < JEU) && [o.a, o.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.15),
+          [o.a, o.b].every((q) => Math.abs(cote(q) - face) < JEU) && [o.a, o.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.15) &&
+          // Elle dépasse le bout du refend ; courte et dans sa longueur, c'est le côté d'un placard.
+          (segLength(o) > 1.2 || [o.a, o.b].some((q) => t(q) < r.de - 0.2 || t(q) > r.a + 0.2)),
       );
       if (!reste) continue;
       const k = (cote(reste.a) + cote(reste.b)) / 2 - cote(axe);
