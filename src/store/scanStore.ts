@@ -2247,8 +2247,8 @@ const SAUT_MS = 3 * JOUR_MS;
  * LES ÉCHÉANCES APRÈS UN SAUT DE L'HORLOGE, ou `null` si elle n'a pas sauté.
  *
  * On ne sait pas distinguer deux mois d'absence d'une date changée : l'absence
- * compte pour UN jour de corbeille. Rien ne part à la réouverture, et la
- * corbeille finit quand même par se vider. En arrière, une échéance ne peut pas
+ * compte pour UN jour de corbeille. Rien ne part d'un coup à la réouverture, et
+ * la corbeille finit quand même par se vider. En arrière, une échéance ne peut pas
  * être plus loin que si l'on jetait maintenant.
  */
 function echeancesRecalees(saves: SavedScan[], maintenant: number): SavedScan[] | null {
@@ -13018,18 +13018,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     purgerLesEchus: (heure) => {
-      const st = get();
+      let st = get();
       const maintenant = heure ?? Date.now();
       // Une heure dictée n'est pas l'horloge du téléphone : elle ne se juge pas.
       if (heure === undefined) {
         const saves = echeancesRecalees(st.saves, maintenant);
-        if (saves) {
-          if (saves.some((x, i) => x !== st.saves[i])) {
-            set({ saves });
-            persistSoon(saves);
-          }
-          retenirLHeure(maintenant);
-          return 0;
+        if (saves?.some((x, i) => x !== st.saves[i])) {
+          set({ saves });
+          persistSoon(saves);
+          // Et l'on fait le ménage quand même : ouverte une fois par semaine,
+          // l'app verrait un saut à chaque fois et ne jetterait jamais rien.
+          st = get();
         }
         retenirLHeure(maintenant);
       }
