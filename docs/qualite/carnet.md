@@ -19,12 +19,14 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 ## Tour en cours
 
-### Où reprendre (31/12/2026, 15 h 15 UTC, limite d'utilisation proche)
-- **Réunion : `tour8/ensemble`**, vérification 52986746640 (f400a1b). Verte : donner le lien au patron. Dernière version envoyée : 52979294350 (d9ffe94). Publiée sur main : 6317dcd.
-- **Avant main** : suite verte et les cinq superviseurs d'accord sur la réunion. La fluidité mesure la pose d'un meuble sur trente chambres (+10 % à confirmer).
-- **À finir puis réunir** : `tour8/eclairage-modeles` (luminaires, visite allumée d'office), `tour8/eclairage` (propositions par pièce : comprendre, engendrer, juger, varier ; contre-expert ensuite), `tour8/placement-elec` (doubles et triples, toutes les pièces), `tour8/pret-apres-scan` (préchargement), `tour8/pages` (chaque page devant des yeux neufs), `tour8/realisme-2`, `tour8/exports-3`, `tour8/acces`, `tour/scan-suite` (attend le juge ; vérifier que `floorplan.ts.orig` est parti), `tour/refend-epais`, `tour/scan-suite-2`.
-- **`tour8/plan-net` est réunie** ; deux passages sur l'iPhone simulé restent à lire (`essai/plan-net-captures`).
-- Ne jamais réunir : `essai/*`, `captures-*`, `*-temoin*`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
+### Où reprendre (31/12/2026, 19 h 30 UTC)
+- **Dernière version envoyée au patron** : 398a31b, exécution 53018763198 (scan accepté, 35 luminaires, corbeille du mur). `tour8/ensemble` a en plus les idées d'éclairage. Publiée sur main : 6317dcd.
+- **Avant main** : suite verte et les cinq superviseurs d'accord ; aucun ne s'est encore prononcé sur cette réunion.
+- **À finir puis réunir** : `tour8/placement-elec` (interrupteur derrière le lit à corriger), `tour8/eclairage-2` (défauts 1, 2, 4 à 7 et 9 du contre-expert), puis `tour8/lampes-pour-tous`, `tour8/pages-2`, `tour8/eclairage-modeles-2`, `tour8/pret-apres-scan` (d208489 ou après, jamais 9941966 : la préparation ralentissait la 3D).
+- **Accords du patron, 31/12** : « Essayer sans compte » en bouton ; « Passer » retiré du premier lancement ; « Aligner » devient « Murs droits » ; la visite dit « Retour au plan » ; tuile « Lampes » dans « Décorer », lampes visibles hors mode Électricité.
+- **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
+- **En attente de relance** : exports (`tour8/exports-3`), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
+- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
 
 Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 

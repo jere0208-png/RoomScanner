@@ -1538,13 +1538,12 @@ describe('la rangée d’outils', () => {
   });
 
   /**
-   * LE MENU DU PLAFOND, et la ligne de spots en tête.
+   * LE MENU DU PLAFOND, et les idées d'éclairage en tête.
    *
-   * Quatre spots dans un séjour, c'était quatre poses suivies de quatre
-   * réglages. La ligne se demande donc d'un geste, et le nombre se choisit
-   * dans la foulée.
+   * L'app regarde la pièce et propose ; la ligne de spots au nombre voulu, qui
+   * tenait cette place, est la dernière carte des idées (voir `EclairageSheet`).
    */
-  it('ouvre le menu du plafond, ligne de spots en tête', () => {
+  it('ouvre le menu du plafond, idées d’éclairage en tête', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
@@ -1553,7 +1552,7 @@ describe('la rangée d’outils', () => {
     act(() => bouton(tree, 'Plafond')!.props.onPress());
     const vu = textes(tree);
     expect(vu).toContain('Équiper le plafond');
-    expect(vu).toContain('Ligne de spots');
+    expect(vu).toContain('Idées d’éclairage');
     // Et le catalogue entier derrière elle, pas seulement le premier.
     for (const k of CEILING_KINDS) {
       expect(vu).toContain(CEILINGS[k].label);

@@ -105,7 +105,7 @@ const rangee2D = (edition: boolean) =>
       seulGeste={jest.fn()}
       setMenu={jest.fn()}
       setPendingCeiling={jest.fn()}
-      setPendingSpots={jest.fn()}
+      onEclairer={jest.fn()}
     />} />,
   );
 
