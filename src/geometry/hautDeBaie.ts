@@ -301,7 +301,7 @@ const enPoints = (mm: readonly number[]): PointDeBaie[] => {
 
 /** Pourquoi l'on n'a rien vu : la première marche qui a manqué. */
 const pourquoiPasRegarde = (r: AbordsDeBaie['regard']): RaisonDuHaut =>
-  r.trop ? 'trop' : r.champ === 0 ? 'horsChamp' : r.pres === 0 ? 'loin' : r.lent === 0 ? 'vite' : 'sansPoint';
+  r.champ === 0 ? 'horsChamp' : r.pres === 0 ? 'loin' : r.lent === 0 ? 'vite' : 'sansPoint';
 
 /**
  * LES DEUX MATIÈRES, CROISÉES. La profondeur conclut ; le maillage, qu'Apple

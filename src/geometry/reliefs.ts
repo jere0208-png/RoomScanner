@@ -137,7 +137,6 @@ const HAUT: Record<string, string> = {
   maillageSeul: 'vu par le maillage seul',
   deborde: 'plus large que la baie',
   plis: 'le relevé a bougé',
-  trop: 'trop de baies pour les suivre toutes',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;

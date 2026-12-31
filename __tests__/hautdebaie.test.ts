@@ -216,7 +216,6 @@ describe('du relevé au plan', () => {
     [{ champ: 0, pres: 0, lent: 0 }, 'horsChamp'],
     [{ pres: 0, lent: 0 }, 'loin'],
     [{ lent: 0 }, 'vite'],
-    [{ champ: 0, trop: 1 }, 'trop'],
     [{}, 'sansPoint'],
   ])('pas regardé, et pourquoi : %j → %s', (regard, raison) => {
     const h = avecLesHautsLus(releve({ f1: abord([], regard) })).hauts!;

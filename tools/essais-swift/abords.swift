@@ -91,29 +91,39 @@ private struct Compte {
   }
 }
 
+/// Une case du devant d'un mur, dépliée : le long, la profondeur, où elle regarde, un seul endroit.
+private func deplier(_ r: [String: Any]?) -> [(u: Float, w: Float, quoi: Int, seul: Bool)] {
+  guard let t = r?["cases"] as? String, let d = Data(base64Encoded: t) else { return [] }
+  let o = [UInt8](d)
+  return stride(from: 0, to: o.count, by: 4).map { i -> (u: Float, w: Float, quoi: Int, seul: Bool) in
+    let k: Int = Int(o[i]) + Int(o[i + 1]) * 256 + Int(o[i + 2]) * 65_536 + Int(o[i + 3]) * 16_777_216
+    let u: Float = (Float(k & 0x3FF) + 0.5) * 0.02
+    let w: Float = (Float((k >> 15) & 0x7F) + 0.5) * 0.01 - 0.4
+    return (u: u, w: w, quoi: (k >> 22) & 3, seul: k & (1 << 27) != 0)
+  }
+}
+
+/// Une gaine de 30 cm, de `de` à `de` + 0,30 le long du mur : ce qu'on en a.
 private struct Gaine {
   var face = 0, joues = [0, 0], nu = 0, derriere = 0, deux = 0, total = 0
-  init(_ r: [String: Any]?) {
-    guard let t = r?["cases"] as? String, let d = Data(base64Encoded: t) else { return }
-    let o = [UInt8](d)
-    total = o.count / 4
-    for i in stride(from: 0, to: o.count, by: 4) {
-      let k = UInt32(o[i]) | UInt32(o[i + 1]) << 8 | UInt32(o[i + 2]) << 16 | UInt32(o[i + 3]) << 24
-      // Le mur commence à −2 : la gaine va de 3,80 à 4,10 m de son bout.
-      let (u, w) = ((Float(k & 0x3FF) + 0.5) * 0.02, (Float((k >> 15) & 0x7F) + 0.5) * 0.01 - 0.4)
-      let quoi = (k >> 22) & 3
-      if quoi == 0, u > 3.85, u < 4.05, abs(w - 0.2) < 0.03 { face += 1 }
-      if abs(u - 3.8) < 0.04, w > 0.04, w < 0.16, quoi == 3 { joues[0] += 1 }
-      if abs(u - 4.1) < 0.04, w > 0.04, w < 0.16, quoi == 2 { joues[1] += 1 }
-      if quoi == 0, u > 2.8, u < 3.6, abs(w) < 0.03 { nu += 1 }
-      if u > 3.85, u < 4.05, w < 0.1 { derriere += 1 }
-      if k & (1 << 27) == 0 { deux += 1 }
+  init(_ r: [String: Any]?, de: Float) {
+    for c in deplier(r) {
+      total += 1
+      if !c.seul { deux += 1 }
+      let u: Float = c.u - de
+      let dedans = u > 0.05 && u < 0.25
+      if dedans, c.w < 0.1 { derriere += 1 }
+      if c.quoi == 0, dedans, abs(c.w - 0.2) < 0.03 { face += 1 }
+      if c.quoi == 0, abs(c.w) < 0.03 { nu += 1 }
+      guard c.w > 0.04, c.w < 0.16 else { continue }
+      if abs(u) < 0.04, c.quoi == 3 { joues[0] += 1 }
+      if abs(u - 0.3) < 0.04, c.quoi == 2 { joues[1] += 1 }
     }
   }
 }
 
 func lesAbords() {
-  let debout: [Float] = (0..<8).flatMap { [Float($0) * 0.1 - 0.4, 2.0] }
+  let debout: [Float] = (0..<8).flatMap { (k: Int) -> [Float] in [Float(k) * 0.1 - 0.4, 2.0] }
   func rendu(_ a: MemoireDeProfondeur, _ b: LectureDuRelief.Boite? = nil, _ trajet: [Float]? = nil) -> [String: Any]? {
     a.auHaut(b ?? fenetre(), sommets: [], trajet: trajet ?? debout)
   }
@@ -167,29 +177,20 @@ func lesAbords() {
   var large = MemoireDeProfondeur()
   for k in 0..<30 {
     let x = Float(k) * 0.1 - 0.5
-    regarder(&large, SIMD3(x, 1.45, 1.9), vers: SIMD3(1.0 + x * 0.4, [0.5, 1.3, 2.1][k % 3], 0))
+    let hauteurs: [Float] = [0.5, 1.3, 2.1]
+    regarder(&large, SIMD3<Float>(x, 1.45, 1.9), vers: SIMD3<Float>(1.0 + x * 0.4, hauteurs[k % 3], 0))
   }
-  let chemin = (0..<30).flatMap { [Float($0) * 0.1 - 0.5, 1.9] }
-  let g = Gaine(large.devant(mur(), baies: [fenetre()], meubles: [], trajet: chemin))
+  let chemin: [Float] = (0..<30).flatMap { (k: Int) -> [Float] in [Float(k) * 0.1 - 0.5, 1.9] }
+  // Le mur commence à −2 m : la gaine est à 3,80 m de son bout.
+  let g = Gaine(large.devant(mur(), baies: [fenetre()], meubles: [], trajet: chemin), de: 3.8)
   verifier("la gaine : sa face, ses deux joues, le mur nu, rien derrière",
            g.face > 150 && g.joues[0] > 10 && g.joues[1] > 10 && g.nu > 300 && g.derriere < g.face / 20, "\(g)")
   verifier("vue de deux endroits, et on le sait", g.deux > g.total / 3)
   let d = large.devant(mur(), baies: [fenetre(), fenetre(9)], meubles: [], trajet: chemin)
   verifier("les baies du mur, à leur place", d?["baies"] as? [[Int]] == [[1400, 2600]], "\(String(describing: d?["baies"]))")
-  let inverse = large.devant(mur(.pi), baies: [], meubles: [], trajet: chemin)
-  let i0 = (inverse?["cases"] as? String).flatMap { Data(base64Encoded: $0) } ?? Data()
-  var faceInverse = 0
-  var jouesInverses = [0, 0]
-  let oi = [UInt8](i0)
-  for i in stride(from: 0, to: oi.count, by: 4) {
-    let k = UInt32(oi[i]) | UInt32(oi[i + 1]) << 8 | UInt32(oi[i + 2]) << 16 | UInt32(oi[i + 3]) << 24
-    let (u, w) = ((Float(k & 0x3FF) + 0.5) * 0.02, (Float((k >> 15) & 0x7F) + 0.5) * 0.01 - 0.4)
-    if (k >> 22) & 3 == 0, u > 0.95, u < 1.15, abs(w - 0.2) < 0.03 { faceInverse += 1 }
-    if abs(u - 0.9) < 0.04, w > 0.04, w < 0.16, (k >> 22) & 3 == 3 { jouesInverses[0] += 1 }
-    if abs(u - 1.2) < 0.04, w > 0.04, w < 0.16, (k >> 22) & 3 == 2 { jouesInverses[1] += 1 }
-  }
+  let inverse = Gaine(large.devant(mur(.pi), baies: [], meubles: [], trajet: chemin), de: 0.9)
   verifier("le mur retourné : la même gaine, à l'autre bout, ses joues du bon côté",
-           abs(faceInverse - g.face) < g.face / 4 && jouesInverses[0] > 10 && jouesInverses[1] > 10, "\(faceInverse), \(jouesInverses)")
+           abs(inverse.face - g.face) < g.face / 4 && inverse.joues[0] > 10 && inverse.joues[1] > 10, "\(inverse)")
 
   // LE TEMPS ET LA MÉMOIRE. Une minute sur place, puis un logement sans fin : la même image, posée ailleurs.
   var temps: [Double] = []

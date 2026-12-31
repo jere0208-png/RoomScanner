@@ -358,19 +358,17 @@ export interface MesuresDuScan {
 }
 
 /**
- * CE QU'ON A VU AU HAUT D'UNE BAIE (natif : `AbordsDesBaies`). Des points en
+ * CE QU'ON A VU AU HAUT D'UNE BAIE (natif : `RoomScanAbords.swift`). Des points en
  * millimètres, à la suite : le long du mur depuis son axe, depuis son haut,
  * vers la pièce. Et ce qu'on a regardé, en images : son dessus dans le champ,
- * d'assez près, assez lentement ; puis les pixels pris, et ceux dont l'iPhone
- * doutait. Lus à l'arrivée, puis jetés (`geometry/hautDeBaie`).
+ * d'assez près, assez lentement ; puis les points gardés, sûrs et moyens. Lus à l'arrivée, puis jetés (`geometry/hautDeBaie`).
  */
 export interface AbordsDeBaie {
   profondeur: number[];
   /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
   moyens?: number[];
   maillage: number[];
-  /** `trop` : plus de baies que le scan n'en suit ; celle-ci n'a pas été regardée pour elle-même. */
-  regard: { champ: number; pres: number; lent: number; lus: number; faibles: number; trop?: number };
+  regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
 }
 
 /**
@@ -402,8 +400,8 @@ export interface HautDeBaie {
     | 'sansDessous' | 'boite' | 'irregulier' | 'maillageSeul'
     /** Elle déborde la baie de plus de vingt-cinq centimètres : une poutre, une retombée. */
     | 'deborde'
-    /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu, trop de baies pour les suivre toutes. */
-    | 'horsChamp' | 'loin' | 'vite' | 'sansPoint' | 'cote' | 'trop';
+    /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu. */
+    | 'horsChamp' | 'loin' | 'vite' | 'sansPoint' | 'cote';
   /** Dans le repère de la baie (m) : ce qu'il avance, son bas et son haut, ses bouts. */
   coffre?: { avance: number; bas: number; haut: number; gauche: number; droite: number };
   /** Ce qui a emporté la décision. */
