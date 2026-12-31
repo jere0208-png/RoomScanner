@@ -11,6 +11,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import type { ScanResult, SurfaceData } from 'react-native-room-scan';
 import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
+import type { WallSeg } from '../src/geometry/floorplan';
+import { coulissantesDoubles } from '../src/geometry/grandesPortes';
 import { avecLesGrandesBaies } from '../src/geometry/retours';
 import { useScanStore } from '../src/store/scanStore';
 import { filmerLaBaie, PLEINES, tirerLaBaie, VITREES, type BaieFermee, type SceneDeBaie } from '../tools/epreuves/baiesFermees';
@@ -96,6 +98,21 @@ describe('pleine, mais pas forcément sur une cloison', () => {
     ];
     expect(lu(autour(2.2), {}, 2.2)).toMatchObject({ placard: true });
     expect(lu(autour(4), {}, 4).type).toBe('window');
+  });
+
+  it('un logement vide, sans meuble ni jour : une pièce juste derrière le vide, c’est un placard ; à 4 m, ce peut être une cour', () => {
+    const R = (x0: number, z0: number, x1: number, z1: number) => [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }];
+    const chambreVide = R(0, 0, 4, 4);
+    const facade = (derriere: { x: number; z: number }[], plus: Partial<WallSeg> = {}) =>
+      coulissantesDoubles([{ id: 'p', type: 'door', a: { x: 0.8, z: 4 }, b: { x: 3.2, z: 4 }, height: 2.1, yCenter: -0.2, pleine: true, ...plus } as WallSeg], [], [], [chambreVide, derriere])[0];
+    // Un couloir passe derrière le dressing, à 60 cm puis à 2 m.
+    for (const vide of [0.6, 2]) expect(facade(R(-3, 4 + vide, 6, 5.2 + vide))).toMatchObject({ placard: true });
+    expect(facade(R(-3, 8, 6, 9.2)).placard).toBeFalsy();
+    // Derrière un bout seulement : le reste peut donner dehors.
+    expect(facade(R(-3, 4.6, 1.5, 5.8)).placard).toBeFalsy();
+    // Une vitre au même endroit, ou une porte qui s'ouvre sur autre chose : rien de neuf.
+    expect(facade(R(-3, 4.6, 6, 5.8), { pleine: undefined }).placard).toBeFalsy();
+    expect(facade(R(-3, 4.6, 6, 5.8), { versNonReleve: true }).placard).toBeFalsy();
   });
 
   it('ouverte sur une pièce entrevue : une double porte coulissante, comme avant', () => {

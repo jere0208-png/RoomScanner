@@ -21,6 +21,8 @@ import { LARGEUR_QUI_COULISSE, PANNEAU_MAX } from './modelesOuvertures';
 /** Au-delà, un vantail serait plus large qu'aucune porte battante (voir `portesDoubles`). */
 const UN_SEUL_VANTAIL = 1.05;
 const SURFACE_DE_DRESSING = 12;
+/** Le plus grand vide qu'on tienne pour un dressing quand une autre pièce est derrière (m). */
+const FOND_DE_DRESSING = 2.5;
 const RANGE = /storage|cabinet|wardrobe|shelf/i;
 const SE_FERME = /bed|toilet|bathtub|shower/i;
 
@@ -65,7 +67,24 @@ function lecteurDesCotes(openings: readonly WallSeg[], walls: WallSeg[], objets:
       veranda: aire <= 25 && jour >= 0.3 * tour && !dedans.some((c) => SE_FERME.test(c)),
     });
   };
-  return (o: WallSeg): [Cote | null, Cote | null] => {
+  /** Une autre pièce relevée, tout près derrière ce vide, sur toute la largeur : il est dans le logement, pas dehors. */
+  const enferme = (o: WallSeg, sienne: Pt[]): boolean => {
+    const l = segLength(o) || 1;
+    const n = { x: -(o.b.z - o.a.z) / l, z: (o.b.x - o.a.x) / l };
+    const m = milieu(o);
+    const pres = WALL_T / 2 + 0.25;
+    const s = insidePoly({ x: m.x + n.x * pres, z: m.z + n.z * pres }, sienne) ? -1 : 1;
+    const autres = tous().filter((c) => c !== sienne);
+    return [0.2, 0.5, 0.8].every((k) => {
+      const q = { x: o.a.x + (o.b.x - o.a.x) * k, z: o.a.z + (o.b.z - o.a.z) * k };
+      for (let d = pres; d <= FOND_DE_DRESSING + 2 * WALL_T; d += 0.1) {
+        const r = { x: q.x + n.x * d * s, z: q.z + n.z * d * s };
+        if (autres.some((c) => insidePoly(r, c))) return true;
+      }
+      return false;
+    });
+  };
+  const lireLes = (o: WallSeg): [Cote | null, Cote | null] => {
     const l = segLength(o) || 1;
     const n = { x: -(o.b.z - o.a.z) / l, z: (o.b.x - o.a.x) / l };
     const m = milieu(o);
@@ -78,6 +97,7 @@ function lecteurDesCotes(openings: readonly WallSeg[], walls: WallSeg[], objets:
     };
     return [cote(1), cote(-1)];
   };
+  return { lire: lireLes, enferme };
 }
 
 /**
@@ -113,7 +133,7 @@ export function coulissantesDoubles<O extends WallSeg>(openings: O[], walls: Wal
   const candidate = (o: WallSeg) =>
     o.type === 'door' && deLaPorteDuReleve(o) && (!!o.glisse || segLength(o) > UN_SEUL_VANTAIL);
   if (!openings.some(candidate)) return openings;
-  const cotes = lecteurDesCotes(openings, walls, objets, contours);
+  const { lire: cotes, enferme } = lecteurDesCotes(openings, walls, objets, contours);
   let change = false;
   const out = openings.map((o) => {
     if (!candidate(o)) return o;
@@ -132,10 +152,11 @@ export function coulissantesDoubles<O extends WallSeg>(openings: O[], walls: Wal
       /*
         LE DRESSING FERMÉ DU PATRON : jamais ouvert, rien de relevé derrière. Le
         laser s'arrête dessus, au nu du mur, et le mur n'est pas une façade de la
-        maison : un placard. Une porte ouverte sur autre chose se traverse, et
+        maison (une autre pièce est derrière ce vide, ou la sienne a son jour
+        ailleurs) : un placard. Une porte ouverte sur autre chose se traverse, et
         `versNonReleve` le dit.
       */
-      if (seul && o.pleine && !o.versNonReleve && segLength(o) >= LARGEUR_DE_BAIE && surUneCloison(o, seul, openings)) {
+      if (seul && o.pleine && !o.versNonReleve && segLength(o) >= LARGEUR_DE_BAIE && (enferme(o, seul.contour) || surUneCloison(o, seul, openings))) {
         change = true;
         return { ...o, placard: true, pleine: undefined, open: undefined, pivot: undefined, vantaux: undefined };
       }
@@ -186,7 +207,7 @@ export function fenetresDouteuses(
     return o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol >= 0.15;
   });
   if (fenetres.length === 0) return [];
-  const cotes = lecteurDesCotes(openings, walls, objets, contours);
+  const { lire: cotes } = lecteurDesCotes(openings, walls, objets, contours);
   return fenetres
     .filter((o) => {
       const [x, y] = cotes(o);
