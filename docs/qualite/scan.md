@@ -266,6 +266,27 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 - 300 Mo de mémoire minimale : un choix, à régler sur `memoireLibreMin` du relevé du patron.
 - RÈGLE (remplacée le 31/12, voir « Le scan tranche seul ») : un coffre reconnu devient UNE question. Rien n'est dessiné ni compté sans « Oui » ; « Non » ne se redemande jamais. La branche `tour/coffre-question` porte ces réponses (`coffrePropose`, `coffreRefuse`, `repondreAuCoffre`) ; sa bulle est remplacée par les pages de fin de scan (`questions-scan.md`).
 
+## LE SEUL RELEVÉ À DEMANDER AU PATRON (31/12/2026)
+Une pièce : celle du dressing, avec une fenêtre à coffre et, si possible, une gaine ou un bout de cloison. Avec une version qui porte « ce que le LiDAR a vu part avec » (le relevé brut ne disait jusque-là que nos conclusions : on ne pouvait pas le rejouer).
+
+1. SCANNER. Portes du dressing fermées, rideaux ouverts. Un tour le long des murs, à un mètre et demi, deux au plus, le haut des murs et le dessus de la fenêtre compris. Une à deux minutes.
+2. MESURER AU MÈTRE, quatre choses : le coffre (ce qu'il avance, sa hauteur) ; la gaine ou le bout de cloison (sa largeur, ce qu'il avance) ; la façade du dressing (sa largeur, le nombre de panneaux, l'écart de l'un à l'autre) ; un mur entier, d'angle à angle.
+3. ENVOYER. Profil › Diagnostic › « Envoyer le relevé brut » du haut de la liste, les quatre mesures dans le message. Avant tout autre scan : les points ne se gardent que pour le dernier.
+
+Ce qu'il prouverait. On le relit au banc autant de fois qu'il faut (`tools/epreuves/relire`), sans rien lui redemander.
+
+| On lit | Si c'est bon | Sinon |
+|---|---|---|
+| des points devant les murs | la profondeur arrive sur un vrai iPhone : tout ce qui est simulé ici peut commencer à compter | rien de la lecture ne peut servir ; on cherche pourquoi, dans `fil` |
+| `sûrs`, `de deux endroits` | la garde « vu de deux endroits » est tenable à un pas normal | trop sévère : la moitié des bouts de cloison se tait, comme au scan court |
+| `en l'air aux bords`, `marche` | LE CHIFFRE QUI MANQUE : l'arête est franche, et les coffres se lisent (17 à 18 sur 20 au banc) | floue de deux pixels : 0 à 9 sur 20, il faut un autre lecteur pour les coffres |
+| `tremble` | un mur nu à 1 cm près, comme au banc | les seuils de 5,5 cm et de 3 cm remontent |
+| la gaine, à 3 cm de son mètre | un vrai retour est lu ; avec aucun faux ailleurs dans la pièce, on peut parler d'allumer | on sait lequel des critères l'a refusée |
+| le dressing | deux panneaux sur deux rails, à l'écart du mètre : façade de placard, sûre | un miroir, un rail plus mince, un écart de moins de 2,5 cm : la règle reste muette, elle ne se trompe pas |
+| un mur entier, au mètre | l'échelle du relevé | la dérive, en vrai |
+
+Un relevé ne prouve pas l'absence de faux dans les autres logements : il règle les seuils et dit si le banc ressemble à l'iPhone. Le fichier reste hors du dépôt, qui est public.
+
 ## À vérifier sur iPhone
 Un scan court, sans filmer l'écran, RIDEAUX OUVERTS, d'une pièce avec un coffre qui dépasse ; avancée ET hauteur du coffre au mètre, dans la note. Puis bouton rouge, une note, envoyer. Les nombres disent :
 | Ce qu'on lit | Ce que ça veut dire |
