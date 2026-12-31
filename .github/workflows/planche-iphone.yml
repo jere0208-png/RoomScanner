@@ -47,10 +47,11 @@ jobs:
       - name: Préparer les vues
         run: |
           git fetch -q --depth=1 origin $AVANT; git fetch -q --depth=1 origin tour8/bibliotheque && L1=$(git rev-parse FETCH_HEAD)
-          for d in avant lot1 sans; do mkdir $d; done
-          git archive $AVANT src | tar -x -C avant; git archive $L1 src | tar -x -C lot1; git archive HEAD src | tar -x -C sans
+          for d in avant lot1 sans vues; do mkdir $d; done
+          git archive $AVANT src | tar -x -C avant; git archive $L1 src | tar -x -C lot1; git archive HEAD src | tar -x -C sans; git archive HEAD src | tar -x -C vues
           for d in . avant lot1; do node tools/planche/banc/preparer.js $d; done; node tools/planche/banc/preparer.js sans 1
           for d in . avant lot1 sans; do node tools/planche/iphone/preparer.js $d; done
+          node tools/planche/banc/preparer-planche.js vues; PLANCHE=1 node tools/planche/iphone/preparer.js vues
 
       - name: Compiler pour le simulateur (Release, sans signature)
         working-directory: ios
@@ -76,7 +77,7 @@ jobs:
         run: |
           H=$(find ios/Pods node_modules -type f -name hermesc -path '*osx*' | head -1); [ -n "$H" ] || H=$(find ios/Pods node_modules -type f -name hermesc | head -1)
           mv src src-apres
-          for q in avant lot1 sans; do
+          for q in avant lot1 sans vues; do
             cp -R "$APP_PATH" "$RUNNER_TEMP/$q.app"; cp -R $q/src src
             npx react-native bundle --platform ios --dev false --minify true --reset-cache --entry-file index.js --bundle-output "$RUNNER_TEMP/$q.js" --assets-dest "$RUNNER_TEMP/$q.app"
             "$H" -emit-binary -O -out "$RUNNER_TEMP/$q.app/main.jsbundle" "$RUNNER_TEMP/$q.js"; rm -rf src
@@ -134,7 +135,12 @@ jobs:
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
         run: |
-          node tools/planche/iphone/parcours.js .maestro/planche.yaml
+          node tools/planche/iphone/parcours.js .maestro/planche.yaml; PLANCHE=1 node tools/planche/iphone/parcours.js .maestro/vues.yaml
+          mkdir -p sortie/vues
+          xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
+          xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/vues.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+          for essai in 1 2; do maestro --device "$SIM_UDID" test .maestro/vues.yaml -e APP_ID="$APP_ID" --test-output-dir "brut-vues/$essai" --debug-output "debug/vues-$essai" && break; sleep 10; done
+          for v in face trois4 sombre large casiers murale; do find brut-vues . -maxdepth 5 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/vues/ \; || true; find . -maxdepth 1 -name "$v.png" -delete; done
           mkdir -p sortie
           for tour in 1 2 3; do for q in sans avant lot1 lot2; do
             xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
@@ -147,6 +153,7 @@ jobs:
             find brut/$q-$tour-* . -maxdepth 6 -name 'trois*.png' -not -path './sortie/*' -exec cp {} sortie/$q.png \; || true
             find . -maxdepth 1 -name 'trois*.png' -delete
           done; done
+          ls -R sortie; test -s sortie/vues/face.png && grep -q mediane sortie/temps.txt
       - name: Publier
         if: always()
         run: |
