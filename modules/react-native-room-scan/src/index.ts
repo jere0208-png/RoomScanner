@@ -366,9 +366,28 @@ export interface MesuresDuScan {
  */
 export interface AbordsDeBaie {
   profondeur: number[];
+  /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
+  moyens?: number[];
   maillage: number[];
   /** `trop` : plus de baies que le scan n'en suit ; celle-ci n'a pas été regardée pour elle-même. */
   regard: { champ: number; pres: number; lent: number; lus: number; faibles: number; trop?: number };
+}
+
+/**
+ * CE QUI SE TIENT DEVANT UN MUR, tel que le natif le rend (`RoomScanAbords.swift`,
+ * `devant`) : lu à l'arrivée par `geometry/retours`, puis jeté.
+ */
+export interface DevantDeMur {
+  id: string;
+  longueur: number;
+  hauteur: number;
+  /** Des cases de quatre octets, en base 64 : place, orientation, nombre, valeur. */
+  cases: string;
+  /** Ce que RoomPlan met devant lui, le long du mur (mm). */
+  baies: number[][];
+  meubles: number[][];
+  /** Son milieu et son axe au plan : `[x, z, ux, uz]` ; absent si l'on ne sait pas où il est. */
+  place?: number[];
 }
 
 /** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
@@ -460,6 +479,8 @@ export interface ScanResult {
   >;
   /** Le haut de chaque baie, brut ; ôté dès l'arrivée, remplacé par `hauts`. */
   abords?: Record<string, AbordsDeBaie>;
+  /** Le devant de chaque mur, brut ; ôté dès l'arrivée. */
+  devants?: DevantDeMur[];
   /** Le même, tranché ; absent d'un relevé d'avant. */
   hauts?: Record<string, HautDeBaie>;
   /**

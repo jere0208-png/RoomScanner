@@ -1,6 +1,6 @@
 /*
   LES RÈGLES DU RELIEF, DÉROULÉES SANS IPHONE — le vrai Swift de l'app
-  (`RoomScanReliefRegle.swift`, `RoomScanLecture.swift`, `RoomScanAbords.swift`,
+  (`RoomScanReliefRegle.swift`, `RoomScanLecture.swift`, `RoomScanAbords.swift`, `RoomScanMemoire.swift`,
   `RoomScanReperes.swift`,
   `RoomScanMaillage.swift`), pas une copie.
   Lancé par le travail « SDK Apple (scan) », sur Linux.
@@ -380,16 +380,6 @@ do {
 do {
   let d = compter(balayer(0.01, coffre), balayer(0.01, coffre), trajet: [])
   verifier("sans chemin, on ne devine pas le côté", n(d, "murs") == 0 && n(d, "mursNonOrientes") == 1)
-}
-do {
-  var nuage = NuageDeProfondeur()
-  for _ in 0..<5 { nuage.ajouter(SIMD3(1.234, 0.5, -2.001)) }
-  nuage.ajouter(SIMD3(3, 1, 1))
-  nuage.ajouter(SIMD3(.nan, 1, 1))
-  let p = nuage.points()
-  verifier("un grain vu une fois ne sort pas", p.count == 1 && simd_distance(p[0], SIMD3(1.234, 0.5, -2.001)) < 0.001)
-  for i in 0..<300_000 { nuage.ajouter(SIMD3(Float(i % 1000) * 0.03, Float(i / 1000) * 0.03, 0)) }
-  verifier("la mémoire est bornée", nuage.compte <= NuageDeProfondeur.PLAFOND, "\(nuage.compte)")
 }
 do {
   var pts: [SIMD3<Float>] = []

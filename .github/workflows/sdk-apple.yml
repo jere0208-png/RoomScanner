@@ -16,6 +16,7 @@ on:
       - 'tools/essais-swift/**'
       - 'modules/react-native-room-scan/ios/RoomScanLecture.swift'
       - 'modules/react-native-room-scan/ios/RoomScanAbords.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanMemoire.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReperes.swift'
       - 'modules/react-native-room-scan/ios/RoomScanMaillage.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
@@ -41,7 +42,7 @@ jobs:
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
           swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift \
-            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanVue.swift \
+            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
             $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
           ./essais
 

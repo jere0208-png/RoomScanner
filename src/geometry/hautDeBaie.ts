@@ -130,7 +130,7 @@ export function lireLeHaut(points: readonly PointDeBaie[], largeur: number): Hau
     disait « l'iPhone n'y a rien lu de sûr », ce qui était faux.
   */
   const auPlafond = plafondAuRas(p, demi);
-  if (auPlafond !== null && auPlafond < 0.12) return { etat: 'rien', raison: 'plafond', vu };
+  if (auPlafond !== null && auPlafond < 0.09) return { etat: 'rien', raison: 'plafond', vu };
   /*
     UN COFFRE EST AUSSI LARGE QUE SA BAIE : la moitié de la largeur suffit à le
     voir, ou à être sûr qu'il n'y est pas. Un trou dans le relevé n'en cache pas un.

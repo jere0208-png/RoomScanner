@@ -1305,7 +1305,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       let profondeur = RoomColorSampler.shared.rendreLaProfondeur()
       let lu = Reperes.lire(
         repere: repere, passages: vus, sommets: sommets, surface: surface.points,
-        profondeur: profondeur.points, pres: profondeur.abords, volume: maillage?["volume"] as? [String: Any],
+        profondeur: profondeur.points, memoire: profondeur.memoire, volume: maillage?["volume"] as? [String: Any],
         trajet: Reperes.chemin(chemin, coupes, repere: repere))
       lues[repere] = lu.lecture
       self.verrouMaillage.lock()
@@ -1329,6 +1329,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       }
       // De quoi trancher « regardé, rien » : lu par le JavaScript, puis jeté.
       if !livraison.abords.isEmpty { sortie["abords"] = livraison.abords }
+      if !livraison.devants.isEmpty { sortie["devants"] = livraison.devants }
       /*
         L'ENCADREMENT RÉEL DES BAIES : où le mur plein reprend, de chaque côté
         et sous l'appui (voir `profilsDesTableaux`).
@@ -1341,7 +1342,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // Arrivé trop tard, ou pas de session : à dire, jamais à taire.
       if maillage == nil { comptes["maillageAbsent"] = aTemps ? "session" : "retard" }
       comptes = Self.mesuresCompletes(
-        comptes, surface: surface, profondeur: (points: profondeur.points, prises: profondeur.prises),
+        comptes, surface: surface, profondeur: (points: profondeur.points, bilan: profondeur.memoire.bilan()),
         passages: lu.bons, trajet: Reperes.chemin(chemin, coupes, repere: repere),
         places: ["passages": vus.count, "decales": lu.decales, "sansPlace": livraison.sansPlace,
                  "recouvre": lu.recouvre])
@@ -1362,7 +1363,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   private static func mesuresCompletes(
     _ mesures: [String: Any], surface: (points: [SIMD3<Float>], aretes: [Int]),
-    profondeur: (points: [SIMD3<Float>], prises: Int),
+    profondeur: (points: [SIMD3<Float>], bilan: [String: Any]),
     passages: [Reperes.Passage], trajet: [Float], places: [String: Any]
   ) -> [String: Any] {
     let debut = Date()
@@ -1372,7 +1373,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       baies: Reperes.sansDoublons(passages.flatMap { $0.baies }),
       meubles: passages.flatMap { $0.meubles }, trajet: trajet)
     lecture.merge(places) { a, _ in a }
-    lecture["prises"] = profondeur.prises
+    lecture["prises"] = profondeur.bilan["prises"]
+    lecture["memoire"] = profondeur.bilan
     if surface.aretes.count == 2 {
       lecture["areteMediane"] = surface.aretes[0]
       lecture["areteGrande"] = surface.aretes[1]

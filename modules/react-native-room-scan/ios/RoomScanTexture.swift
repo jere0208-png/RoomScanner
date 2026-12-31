@@ -167,12 +167,10 @@ final class RoomColorSampler {
   private var battement = 0
   /**
    LA PROFONDEUR DES MURS, ACCUMULÉE — la matière de rechange du relief (voir
-   `NuageDeProfondeur`). Prise ici, dans l'image que ce releveur tient déjà :
+   `MemoireDeProfondeur`). Prise ici, dans l'image que ce releveur tient déjà :
    un lecteur de plus sur la session coûterait une image de plus à ARKit.
    */
-  private var nuage = NuageDeProfondeur()
-  /// Et de bien plus près autour des baies, avec ce qu'on y a regardé.
-  private var abords = AbordsDesBaies()
+  private var memoire = MemoireDeProfondeur()
   /// La session qui l'a rempli : une autre a une autre origine, il repart de zéro.
   private weak var sessionDuNuage: ARSession?
   private weak var session: ARSession?
@@ -221,8 +219,7 @@ final class RoomColorSampler {
         self.repere = repere
       }
       if self.sessionDuNuage !== session {
-        self.nuage.vider()
-        self.abords.vider()
+        self.memoire.vider()
         self.sessionDuNuage = session
       }
       guard self.timer == nil else { return }
@@ -249,8 +246,7 @@ final class RoomColorSampler {
   /// Le relevé est jeté : sa profondeur aussi.
   func oublierLaProfondeur() {
     queue.async {
-      self.nuage.vider()
-      self.abords.vider()
+      self.memoire.vider()
     }
   }
 
@@ -260,8 +256,7 @@ final class RoomColorSampler {
       self.anciens = self.tous.filter { garder.contains($0.key) }
       self.repartir(Releve())
       self.repere = -1
-      self.nuage.vider()
-      self.abords.vider()
+      self.memoire.vider()
     }
   }
 
@@ -291,8 +286,7 @@ final class RoomColorSampler {
     default:
       break
     }
-    guard let session = session, let room = room,
-          let prise = Self.lire(session) else { return }
+    guard let session = session, let prise = Self.lire(session) else { return }
     guard case .normal = prise.camera.trackingState else { return }
     /*
       SANS PROFONDEUR, RIEN À RELEVER — et rien à verrouiller. Chaque
@@ -318,16 +312,9 @@ final class RoomColorSampler {
     guard let img = FrameImage(camera: prise.camera, image: prise.image, donnees: profondeur) else { return }
     defer { img.release() }
 
-    // Une image sur deux, deux à trois fois par seconde : le mouvement remplit.
-    if battement % 2 == 0 {
-      nuage.compterUnePrise()
-      img.verser(dans: &nuage)
-    }
-    abords.suivre((room.windows + room.doors + room.openings).map {
-      (id: $0.identifier.uuidString,
-       boite: LectureDuRelief.Boite(transform: $0.transform, dimensions: $0.dimensions))
-    })
-    img.verser(dans: &abords, vitesse: vitesse)
+    // La profondeur n'attend pas RoomPlan : le haut du mur balayé avant qu'il n'annonce la fenêtre compte.
+    img.verser(dans: &memoire, vitesse: vitesse)
+    guard let room = room else { return }
     for wall in room.walls {
       sampleSurface(wall, img: img)
     }
@@ -501,11 +488,10 @@ final class RoomColorSampler {
   // MARK: - Résultat
 
   /// La profondeur accumulée, rendue une fois : sa mémoire repart avec elle.
-  func rendreLaProfondeur() -> (points: [SIMD3<Float>], prises: Int, abords: AbordsDesBaies) {
-    queue.sync { () -> (points: [SIMD3<Float>], prises: Int, abords: AbordsDesBaies) in
-      let rendu = (points: nuage.points(), prises: nuage.prises, abords: abords)
-      nuage.vider()
-      abords.vider()
+  func rendreLaProfondeur() -> (points: [SIMD3<Float>], memoire: MemoireDeProfondeur) {
+    queue.sync { () -> (points: [SIMD3<Float>], memoire: MemoireDeProfondeur) in
+      let rendu = (points: memoire.points(), memoire: memoire)
+      memoire.vider()
       return rendu
     }
   }
@@ -805,79 +791,17 @@ private struct FrameImage {
     if let q = confidence { CVPixelBufferUnlockBaseAddress(q, .readOnly) }
   }
 
-  /**
-   LES MESURES SÛRES DE CETTE IMAGE, posées dans le monde. Un point sur six
-   dans chaque sens, soit un millier. Seulement ce qu'ARKit dit « très sûr »,
-   de trente centimètres à trois mètres et demi, et jamais sur une arête : la
-   profondeur y flotte entre les deux faces et dessinerait un faux relief.
-   */
-  func verser(dans nuage: inout NuageDeProfondeur) {
+  /// La profondeur de cette image, versée dans la mémoire du scan. Sans carte de confiance, rien n'est sûr : rien.
+  func verser(dans memoire: inout MemoireDeProfondeur, vitesse: Float) {
     guard let qb = confBase else { return }
-    let pas = 6
-    let ex = Float(width) / Float(dWidth)
-    let ey = Float(height) / Float(dHeight)
-    for j in stride(from: 3, to: dHeight - 3, by: pas) {
-      let ligne = dBase.advanced(by: j * dLigne).assumingMemoryBound(to: Float32.self)
-      let dessous = dBase.advanced(by: (j + 2) * dLigne).assumingMemoryBound(to: Float32.self)
-      let sure = qb.advanced(by: j * confLigne).assumingMemoryBound(to: UInt8.self)
-      for i in stride(from: 3, to: dWidth - 3, by: pas) {
-        let z = ligne[i]
-        guard z > 0.3, z < 3.5, Int(sure[i]) >= ARConfidenceLevel.high.rawValue,
-              abs(ligne[i + 2] - z) < 0.03 * z, abs(dessous[i] - z) < 0.03 * z else { continue }
-        let u = (Float(i) + 0.5) * ex
-        let v = (Float(j) + 0.5) * ey
-        // Repère ARKit : +X à droite, +Y en haut, −Z devant l'objectif.
-        let w = pose * SIMD4<Float>((u - cx) / fx * z, -(v - cy) / fy * z, -z, 1)
-        nuage.ajouter(SIMD3<Float>(w.x, w.y, w.z))
-      }
-    }
-  }
-
-  /**
-   AUTOUR DES BAIES, UN PIXEL SUR QUATRE — un sur trente-six ne laissait
-   presque rien d'un scan court. Et une autre règle pour les arêtes : le
-   DESSOUS d'un coffre, vu de deux mètres, fuit de trois centimètres par
-   pixel. La règle générale (3 % entre voisins) le prenait pour une arête et
-   le jetait, alors qu'il est la seule preuve qu'un coffre est une boîte. Une
-   pente régulière est une surface ; une marche, non.
-   */
-  func verser(dans abords: inout AbordsDesBaies, vitesse: Float) {
-    guard abords.compte > 0, let qb = confBase else { return }
-    let oeil = AbordsDesBaies.Oeil(
-      position: camPos, inverse: camInv, fx: fx, fy: fy, cx: cx, cy: cy,
-      largeur: Float(width), hauteur: Float(height), vitesse: vitesse)
-    let ex = Float(width) / Float(dWidth)
-    let ey = Float(height) / Float(dHeight)
-    for b in 0..<abords.compte {
-      guard let c = abords.cadrer(b, oeil) else { continue }
-      let i0 = max(3, Int(c.x0 * Float(dWidth)))
-      let i1 = min(dWidth - 3, Int(c.x1 * Float(dWidth)))
-      let j0 = max(3, Int(c.y0 * Float(dHeight)))
-      let j1 = min(dHeight - 3, Int(c.y1 * Float(dHeight)))
-      guard i0 < i1, j0 < j1 else { continue }
-      for j in stride(from: j0, to: j1, by: 2) {
-        let ligne = dBase.advanced(by: j * dLigne).assumingMemoryBound(to: Float32.self)
-        let avant = dBase.advanced(by: (j - 2) * dLigne).assumingMemoryBound(to: Float32.self)
-        let apres = dBase.advanced(by: (j + 2) * dLigne).assumingMemoryBound(to: Float32.self)
-        let sure = qb.advanced(by: j * confLigne).assumingMemoryBound(to: UInt8.self)
-        for i in stride(from: i0, to: i1, by: 2) {
-          let z = ligne[i]
-          guard z > 0.3, z < AbordsDesBaies.PORTEE,
-                abs(ligne[i + 2] + ligne[i - 2] - 2 * z) < 0.015 * z,
-                abs(apres[i] + avant[i] - 2 * z) < 0.015 * z,
-                abs(ligne[i + 2] - z) < 0.08 * z, abs(apres[i] - z) < 0.08 * z else { continue }
-          let u = (Float(i) + 0.5) * ex
-          let v = (Float(j) + 0.5) * ey
-          let w = pose * SIMD4<Float>((u - cx) / fx * z, -(v - cy) / fy * z, -z, 1)
-          let p = SIMD3<Float>(w.x, w.y, w.z)
-          if Int(sure[i]) >= ARConfidenceLevel.high.rawValue {
-            abords.ajouter(p, a: b)
-          } else {
-            abords.douter(p, a: b)
-          }
-        }
-      }
-    }
+    let ex = Float(dWidth) / Float(width)
+    let ey = Float(dHeight) / Float(height)
+    memoire.verser(
+      profondeur: UnsafeRawPointer(dBase), ligne: dLigne, confiance: UnsafeRawPointer(qb), ligneConfiance: confLigne,
+      oeil: MemoireDeProfondeur.Oeil(
+        position: camPos, inverse: camInv, fx: fx * ex, fy: fy * ey, cx: cx * ex, cy: cy * ey,
+        largeur: Float(dWidth), hauteur: Float(dHeight), vitesse: vitesse),
+      pose: pose)
   }
 
   /// Couleur (0…255 par canal) du point monde, ou nil s'il n'est pas
