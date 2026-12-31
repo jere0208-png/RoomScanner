@@ -346,7 +346,7 @@ export function sansBaiesEnDouble(openings: WallSeg[]): WallSeg[] {
  * près, de même hauteur et de même pied, d'un mètre au plus chacune, sont
  * les deux vantaux d'une seule.
  *
- * Et une porte de 1,20 m et plus, vue d'un seul tenant (la porte double
+ * Et une porte de plus de 1,05 m, vue d'un seul tenant (la porte double
  * entre grand salon et salle à manger, 1,38), n'a pas un vantail de 1,38 :
  * aucune porte battante ne se fabrique ainsi. Elle en a deux.
  *
@@ -357,9 +357,17 @@ export function sansBaiesEnDouble(openings: WallSeg[]): WallSeg[] {
  * jeu ne dépasse pas trois centimètres, et aucun mur n'arrive entre eux.
  */
 const JEU_ENTRE_VANTAUX = 0.03;
-const PORTE_A_DEUX_VANTAUX = 1.2;
-const estUnVantail = (o: WallSeg, L: number) =>
-  o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && !o.modele && L >= 0.3 && L <= 1;
+/*
+  OUVERTE OU FERMÉE, C'EST LA MÊME PORTE — grille des largeurs, 30/12/2026 :
+  « ouverte pendant le scan » retirait ses deux vantaux à une porte de 1,46,
+  qui battait d'un seul. L'ouverture est un état, jamais une nature.
+
+  ET UN VANTAIL NE DÉPASSE PAS UN MÈTRE : à 1,10 m, une porte en a deux. Le
+  scan compte l'huisserie : jusqu'à 1,05 m, c'est encore une porte de 93.
+*/
+const PORTE_A_DEUX_VANTAUX = 1.05;
+const deLaPorteDuReleve = (o: WallSeg) => o.type === 'door' && !o.garage && !o.placard && !o.vantaux && !o.modele && !o.choisie;
+const estUnVantail = (o: WallSeg, L: number) => deLaPorteDuReleve(o) && L >= 0.3 && L <= 1;
 
 export function portesDoubles(
   openings: WallSeg[],
@@ -372,7 +380,7 @@ export function portesDoubles(
     const o = openings[i];
     if (prises.has(o.id)) continue;
     const L = segLength(o);
-    if (o.type === 'door' && !o.open && !o.garage && !o.placard && !o.vantaux && !o.modele && L >= PORTE_A_DEUX_VANTAUX) {
+    if (deLaPorteDuReleve(o) && L > PORTE_A_DEUX_VANTAUX) {
       out.push({ ...o, vantaux: 2, pivot: undefined });
       prises.add(o.id);
       continue;
@@ -425,6 +433,7 @@ export function portesDoubles(
         yCenter: (haut + bas) / 2,
         vantaux: 2,
         pivot: undefined,
+        ...(o.open || q.open ? { open: true } : {}),
       };
     }
     out.push(double ?? o);

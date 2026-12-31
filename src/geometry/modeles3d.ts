@@ -929,7 +929,8 @@ const attribut = (c: Commande, type: string): string | undefined => {
  * LE MODÈLE (`PorteModele`, voir `modelesOuvertures`) : `vitree` et `entree`
  * changent le vantail ; `galandage` et `coulissante` le font glisser de
  * `PorteGlisse` pour cent de sa largeur vers `PorteGond` ; `garage` et
- * `placard` ont leur propre façade.
+ * `placard` ont leur propre façade. À deux vantaux, ce qui glisse s'écarte :
+ * chacun sa moitié, `PorteGlisse` et `PorteGlisse2`, une poignée cuvette chacun.
  */
 function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const angleDe = (cle: string) => ((Number(attribut(c, cle) ?? 0) || 0) * Math.PI) / 180;
@@ -971,26 +972,36 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const hV = Math.max(0.3, H - cadre - 0.01);
   if (coulisse) {
     // Le panneau, rangé d'autant qu'il est ouvert ; sa poignée cuvette des deux côtés.
-    const part = borne((Number(attribut(c, 'PorteGlisse') ?? 0) || 0) / 100, 0, 1);
     const surMur = modele === 'coulissante';
-    const l = surMur ? W + 0.06 : passage + 0.02;
-    const x = premier * part * (surMur ? W : passage);
     const zP = surMur ? sens * (D / 2 + 0.045) : 0;
-    a.boite(x - l / 2, x + l / 2, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
-    const xp = x - premier * (l / 2 - 0.07);
-    for (const cote of [-1, 1]) {
-      const zf = zP + cote * (e / 2);
-      a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
-    }
-    if (surMur) {
-      // Le rail apparent, du bord de la baie au bout de la course, et ses deux galets.
-      const [r0, r1] = [premier * -(W / 2 + 0.05), premier * (W * 1.5 + 0.05)];
-      const yR = H + 0.085;
-      a.boite(r0, r1, yR - 0.018, yR + 0.018, zP - 0.006, zP + 0.006, 'noir', TEINTES.noir, { r: 0.003 });
+    const yR = H + 0.085;
+    const jour = surMur ? W : passage;
+    /** Un panneau : le bord `versT` qu'il gagne en s'ouvrant, son centre fermé, sa largeur, sa course. */
+    const panneau = (versT: 1 | -1, x0: number, l: number, course: number, cle: string) => {
+      const part = borne((Number(attribut(c, cle) ?? 0) || 0) / 100, 0, 1);
+      const x = x0 + versT * part * course;
+      a.boite(x - l / 2, x + l / 2, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
+      const xp = x - versT * (l / 2 - 0.07);
+      for (const cote of [-1, 1]) {
+        const zf = zP + cote * (e / 2);
+        a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
+      }
+      if (!surMur) return;
+      // Ses deux galets sur le rail.
       for (const k of [-0.32, 0.32]) {
         a.boite(x + k * l - 0.014, x + k * l + 0.014, H - 0.06, yR + 0.02, zP + sens * 0.02, zP + sens * 0.028, 'noir', TEINTES.noir, { r: 0.003 });
         a.tube([x + k * l, yR + 0.03, zP + sens * 0.006], [x + k * l, yR + 0.03, zP + sens * 0.03], 0.034, 0.034, 'noir', TEINTES.noir, { seg: 16 });
       }
+    };
+    if (double) {
+      // Chacun ferme sa moitié ; fermés, un filet d'ombre les sépare.
+      const l = surMur ? W / 2 + 0.028 : passage / 2 + 0.008;
+      for (const v of [premier, -premier as 1 | -1]) panneau(v, v * (l / 2 + 0.002), l, jour / 2, v === premier ? 'PorteGlisse' : 'PorteGlisse2');
+    } else panneau(premier, 0, surMur ? W + 0.06 : passage + 0.02, jour, 'PorteGlisse');
+    // Le rail apparent, du bord de la baie au bout de la course ; un seul pour deux panneaux.
+    if (surMur) {
+      const [r0, r1] = double ? [-(W + 0.05), W + 0.05] : [premier * -(W / 2 + 0.05), premier * (W * 1.5 + 0.05)];
+      a.boite(r0, r1, yR - 0.018, yR + 0.018, zP - 0.006, zP + 0.006, 'noir', TEINTES.noir, { r: 0.003 });
     }
     return;
   }

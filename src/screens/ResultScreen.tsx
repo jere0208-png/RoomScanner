@@ -70,7 +70,7 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
-import { bat, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
 import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
@@ -100,7 +100,8 @@ import {
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
+import { typeDeMenuiserie } from '../geometry/menuiseries';
+import { ICONE_COULISSE, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, hauteurVisible } from '../geometry/gardecorps';
@@ -493,6 +494,8 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
     .replace(/élec\./g, 'points électriques');
   return `${v} ${l}`;
 }
+
+const enMinuscule = (mot: string) => mot.charAt(0).toLowerCase() + mot.slice(1);
 
 export function ResultScreen() {
   /**
@@ -7489,15 +7492,10 @@ export function ResultScreen() {
               2,
             )} m`}
             note={
-              selectedOpening.type === 'window'
-                ? selectedOpening.volet
-                  ? `fenêtre · ${NOM_DU_VOLET[selectedOpening.volet]}`
-                  : 'fenêtre'
-                : selectedOpening.placard
-                ? 'placard'
-                : selectedOpening.type === 'door'
-                ? 'porte'
-                : 'baie'
+              // Le modèle en toutes lettres : « porte d'entrée » ne se voyait nulle part.
+              `${enMinuscule(typeDeMenuiserie(selectedOpening, murPorteurDe(selectedOpening, walls).sol))}${
+                selectedOpening.type === 'window' && selectedOpening.volet ? ` · ${NOM_DU_VOLET[selectedOpening.volet]}` : ''
+              }`
             }
             actions={[
               /*
@@ -7528,6 +7526,26 @@ export function ResultScreen() {
                         useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { miroir: selectedOpening.miroir ? undefined : true });
                         haptic('leger');
                         astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures' });
+                      },
+                    },
+                  ]
+                : []),
+              /*
+                À DEUX VANTAUX, LA QUESTION EST « GLISSENT-ILS, OU
+                BATTENT-ILS ? » — RoomPlan ne le dit pas. Un appui, en tête,
+                et la porte répond.
+              */
+              ...(aDeuxVantaux(selectedOpening)
+                ? [
+                    {
+                      label: glisse(selectedOpening) ? 'Deux battants' : 'Deux panneaux qui coulissent',
+                      mot: 'Coulisse',
+                      icone: ICONE_COULISSE,
+                      sansMot: true,
+                      ghost: !glisse(selectedOpening),
+                      onPress: () => {
+                        setModeleOuverture(selectedOpening.id, glisse(selectedOpening) ? 'double' : 'coulissante');
+                        haptic('leger');
                       },
                     },
                   ]
@@ -7637,7 +7655,8 @@ export function ResultScreen() {
               */
               ...(selectedOpening.type === 'door' && (bat(selectedOpening) || glisse(selectedOpening))
                 ? [
-                    {
+                    // À deux vantaux, chacun a son côté : rien à choisir.
+                    ...(aDeuxVantaux(selectedOpening) ? [] : [{
                       // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
                       label: glisse(selectedOpening) ? 'Côté où elle se range' : 'Charnière',
                       mot: glisse(selectedOpening) ? 'Côté' : 'Charnière',
@@ -7650,7 +7669,7 @@ export function ResultScreen() {
                           .flipBattant(selectedOpening.id, 'pivot');
                         haptic('succes');
                       },
-                    },
+                    }]),
                     // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
                     ...(selectedOpening.modele === 'galandage' ? [] : [{
                       label: glisse(selectedOpening) ? 'Changer de côté du mur' : 'Sens d’ouverture',

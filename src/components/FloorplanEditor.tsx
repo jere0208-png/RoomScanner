@@ -81,7 +81,7 @@ import type { TraceGaine } from '../geometry/routing';
 import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
-import { bat, ficheDe, modeleDe, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { bat, nomDuModele, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
 import {
   faceX,
@@ -4100,7 +4100,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = openings.find((x) => x.id === id);
     return {
       cle: `baie:${id}`,
-      libelle: !o ? 'Menuiserie' : ficheDe(modeleDe(o, murPorteurDe(o, walls).sol)).nomLong,
+      libelle: !o ? 'Menuiserie' : nomDuModele(o, murPorteurDe(o, walls).sol),
       genre: 'Menuiserie',
       icone: (
         <Svg width={20} height={20} viewBox="0 0 24 24">

@@ -39,7 +39,8 @@ const SECTIONS: { famille: FamilleOuverture; titre: string; puce?: string }[] = 
   { famille: 'autres', titre: 'Autres' },
 ];
 
-const COLONNES = 3;
+/** Trois par ligne ; deux dès que le texte est grossi : « Porte double » ne tenait plus (30/12). */
+const colonnesPour = (fontScale: number) => (fontScale > 1.1 ? 2 : 3);
 const ECART = 10;
 /** Les marges de la feuille, de part et d'autre (voir `Sheet`). */
 const MARGES = 36;
@@ -54,12 +55,15 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
   largeur,
   jeu,
   choisie,
+  sansCotes,
   onToucher,
 }: {
   fiche: FicheOuverture;
   largeur: number;
   jeu?: Animated.Value;
   choisie: boolean;
+  /** On change de modèle : l'ouverture garde ses cotes, celles du catalogue mentiraient. */
+  sansCotes: boolean;
   onToucher: (cle: CleModele) => void;
 }) {
   const s = getStyles(useTheme());
@@ -67,19 +71,21 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
   return (
     <Presse
       accessibilityRole="button"
-      accessibilityLabel={`${fiche.nomLong}, ${cotes}`}
+      accessibilityLabel={sansCotes ? fiche.nomLong : `${fiche.nomLong}, ${cotes}`}
       accessibilityState={{ selected: choisie }}
       style={[s.case, { width: largeur }, choisie && s.caseChoisie]}
       onPress={() => onToucher(fiche.cle)}>
       <View style={s.image}>
         <VignetteOuverture modele={fiche.cle} largeur={largeur - 2 * BORD} jeu={jeu} />
       </View>
-      <Text style={[s.nom, choisie && s.nomChoisi]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={PLAFOND_TITRE}>
+      <Text style={[s.nom, choisie && s.nomChoisi]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={PLAFOND_TITRE}>
         {fiche.nom}
       </Text>
-      <Text style={s.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
-        {cotes}
-      </Text>
+      {!sansCotes && (
+        <Text style={s.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
+          {cotes}
+        </Text>
+      )}
     </Presse>
   );
 });
@@ -101,7 +107,8 @@ export function ChoixOuverture({
 }) {
   const c = useTheme();
   const s = getStyles(c);
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  const colonnes = colonnesPour(fontScale);
   const [famille, setFamille] = useState<FamilleOuverture | null>(null);
   const [choisi, setChoisi] = useState<CleModele | null>(null);
   const jeu = useRef(new Animated.Value(0)).current;
@@ -135,7 +142,7 @@ export function ChoixOuverture({
 
   // Sur tablette, la feuille est une carte de 560 points (voir `SheetShell`).
   const dispo = (width > 620 ? 560 : width) - MARGES;
-  const largeur = Math.floor((dispo - ECART * (COLONNES - 1)) / COLONNES);
+  const largeur = Math.floor((dispo - ECART * (colonnes - 1)) / colonnes);
   const changer = actuel !== null;
   const fiche = choisi ? ficheDe(choisi) : null;
   const inchange = changer && choisi === actuel;
@@ -149,7 +156,7 @@ export function ChoixOuverture({
       entete={
         <EnTeteFenetre
           titre={changer ? 'Changer de modèle' : 'Ajouter sur ce mur'}
-          sousTitre={changer ? 'Ses cotes ne changent pas.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
+          sousTitre={changer ? 'Sa largeur ne change pas.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
           style={s.entete}
         />
       }
@@ -188,6 +195,7 @@ export function ChoixOuverture({
                   fiche={f}
                   largeur={largeur}
                   choisie={choisi === f.cle}
+                  sansCotes={changer}
                   jeu={choisi === f.cle ? jeu : undefined}
                   onToucher={toucher}
                 />
@@ -238,7 +246,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     caseChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     image: { height: undefined, aspectRatio: CASE.l / CASE.h, alignSelf: 'stretch' },
-    nom: { color: c.ink, fontSize: 13, fontWeight: '700', marginTop: 8, paddingHorizontal: 4 },
+    nom: { color: c.ink, textAlign: 'center', fontSize: 13, fontWeight: '700', marginTop: 8, paddingHorizontal: 4 },
     nomChoisi: { color: c.blue },
     cotes: { color: c.inkSoft, fontSize: 11.5, fontWeight: '500', marginTop: 1 },
     pied: { paddingTop: 12 },

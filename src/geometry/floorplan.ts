@@ -110,6 +110,8 @@ export interface WallSeg {
   panneaux?: number;
   /** Un de ses panneaux est un miroir. Jamais deviné : on le demande. */
   miroir?: boolean;
+  /** CHOISIE À LA MAIN : aucune déduction n'y retouche. */
+  choisie?: boolean;
   /**
    * PORTE À DEUX VANTAUX (revue « Hélène ») : chacun bat depuis son tableau
    * jusqu'au milieu. Absent = un seul vantail.
@@ -1954,7 +1956,7 @@ export function nearestOnRing(p: Pt, ring: Pt[]): Pt {
 }
 
 /** Point dans un polygone (lancer de rayon), sans dépendre d'`appearance`. */
-function insidePoly(p: Pt, ring: Pt[]): boolean {
+export function insidePoly(p: Pt, ring: Pt[]): boolean {
   let dans = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i];
@@ -4166,9 +4168,9 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
   return openings.map((o) => {
     const l = segLength(o);
     // Choisie au catalogue : personne ne la requalifie.
-    if (o.type !== 'door' || o.garage || o.placard || o.modele || l < LARGEUR_DE_BAIE) return o;
+    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < LARGEUR_DE_BAIE) return o;
     let facade: boolean;
-    if (l >= BAIE_SANS_DOUTE) {
+    if (l >= BAIE_SANS_DOUTE - 0.005) {
       /*
         DEUX MÈTRES ET PLUS, C'EST UNE BAIE, MÊME ENTRE DEUX PIÈCES — revues
         « Gérard » et « Bérénice » : la baie coulissante de 2,40 m entre le
@@ -4274,7 +4276,7 @@ export function porteDeGarage(
   const dehors = (p: Pt) => !contours.some((c) => c.length >= 3 && insidePoly(p, c));
   let porte: WallSeg | null = null;
   for (const o of openings) {
-    if (o.type === 'opening' || o.placard || o.modele || !surLeContour(o)) continue;
+    if (o.type === 'opening' || o.placard || o.modele || o.choisie || !surLeContour(o)) continue;
     const l = segLength(o);
     const bas = o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol;
     const n = { x: -(o.b.z - o.a.z) / l, z: (o.b.x - o.a.x) / l };
@@ -4342,7 +4344,7 @@ export function facadesDePlacard<S extends WallSeg>(
 ): { segments: S[]; meublesDuPlacard: Set<string> } {
   const walls = segments.filter((s) => s.type === 'wall');
   const meublesDuPlacard = new Set<string>();
-  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele);
+  const portes = segments.filter((s) => s.type === 'door' && !s.garage && !s.coffre && !s.placard && !s.modele && !s.choisie);
   if (portes.length === 0) return { segments, meublesDuPlacard };
   const repere = (o: WallSeg) => {
     const L = segLength(o);
@@ -6219,7 +6221,7 @@ export interface DetectedRoom {
 }
 
 /** Aire signée : le sens de parcours distingue l'intérieur de l'extérieur. */
-function signedArea(pts: Pt[]): number {
+export function signedArea(pts: Pt[]): number {
   let sum = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];

@@ -1,5 +1,5 @@
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
-import { champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
 import { battantsDesPortes, meublesQuiBloquent } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
@@ -145,8 +145,9 @@ import {
   type Pt,
   type WallSeg,
 } from '../geometry/floorplan';
+import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { avecCoffresDuLidar } from '../geometry/coffreLidar';
-import { avecLesBordsDuLidar, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
+import { avecLesBordsDuLidar, portesDoubles, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
 import {
@@ -321,6 +322,16 @@ export interface RoomEntry {
  * LE RELEVÉ D'UNE PIÈCE, TIRÉ DU SCAN — le plafond dans son contour, le sol
  * que RoomPlan y a mesuré. `undefined` quand le scan n'en dit rien.
  */
+/** Les meubles du relevé, au même endroit que ses murs une fois posés : ils disent ce qu'est une pièce. */
+const meublesEn = (objets: readonly ObjectData[], placer: (p: Pt) => Pt): ObjectData[] =>
+  objets.map((o) => {
+    const p = placer({ x: o.transform[12], z: o.transform[14] });
+    const transform = [...o.transform];
+    transform[12] = p.x;
+    transform[14] = p.z;
+    return { ...o, transform };
+  });
+
 /** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
   const ids = new Set(r.portesVersNonReleve ?? []);
@@ -1761,6 +1772,15 @@ function migrateSave(entree: SavedScan): SavedScan {
         s = { ...s, retouche: { ...s.retouche, plan: { ...s.retouche.plan, walls: r.walls, rooms: r.rooms } } };
       }
     }
+  }
+  /*
+    LA PORTE DOUBLE RESTÉE OUVERTE PENDANT LE SCAN n'avait qu'un battant
+    (voir `portesDoubles`). `open` ne vient que du scan : un choix à la main
+    l'efface, et n'est donc jamais repris ici.
+  */
+  if (s.openings.some((o) => o.open === true && o.type === 'door')) {
+    const openings = s.openings.map((o) => (o.open === true ? portesDoubles([o])[0] : o));
+    if (openings.some((o, i) => o !== s.openings[i])) s = { ...s, openings };
   }
   if (!aJour && s.objects.length >= 2) {
     // Les meubles d'un vieux relevé se désenchevêtrent une fois, ici.
@@ -5447,7 +5467,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Les portes vers une pièce non relevée se marquent AVANT `pose`, qui
     // change les identifiants : le relevé ne connaît que les siens.
     let openings = baiesHorsDesAngles(
-      baiesVitrees(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls),
+      baiesVitrees(coulissantesDoubles(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls, meublesEn(entrants, placer)), walls),
       walls,
     );
 
@@ -10505,7 +10525,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { baies: baiesVenues, retouchees: baiesReglees } = baiesRetouchees(
         rendu,
         jeu.openings,
-        marquerLesPortes(baiesHorsDesAngles(baiesVitrees(portesVuesOuvertes(logique.openings, walls), walls), walls), r),
+        baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, meublesEn(entrants, placer)), walls), walls),
         walls,
         repere,
         refait,
@@ -11128,7 +11148,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
-      let openings = marquerLesPortes(baiesHorsDesAngles(baiesVitrees(portesVuesOuvertes(logique.openings, walls), walls), walls), r);
+      let openings = baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, incomingObjects), walls), walls);
 
       // Détection automatique : les pièces sont les faces du graphe des murs.
       // Si rien ne se referme (scan trop partiel), tout tient en une pièce.
@@ -12472,7 +12492,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       if (!st.openings.some((o) => o.id === id && o.placard)) return;
       pushHistory('facade');
-      set({ openings: st.openings.map((o) => (o.id === id ? sansVides({ ...o, ...facade }) : o)), dirty: true });
+      set({ openings: st.openings.map((o) => (o.id === id ? sansVides({ ...o, ...facade, choisie: true }) : o)), dirty: true });
     },
 
     toggleDetecteurOuverture: (id) => {
@@ -12801,6 +12821,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 placard: undefined,
                 panneaux: undefined,
                 miroir: undefined,
+                // Un vantail ne dépasse pas un mètre (voir `portesDoubles`).
+                vantaux: type === 'door' && segLength(x) > 1.05 ? (2 as const) : undefined,
+                choisie: true,
                 // Un modèle de porte ne survit pas à une fenêtre.
                 modele: undefined,
                 // Une porte n'a pas de volets.
@@ -12813,9 +12836,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     /*
-      CHANGER DE MODÈLE NE CHANGE PAS LES COTES. L'ouverture est là, mesurée :
-      une porte de 78 qui devient vitrée reste à 78. Seules exceptions, celles
-      qu'un modèle impose : une porte part du sol, un hublot est rond.
+      CHANGER DE MODÈLE NE CHANGE PAS SA LARGEUR. L'ouverture est là, mesurée :
+      une porte de 78 qui devient vitrée reste à 78, et à sa hauteur. Entre une
+      fenêtre et une porte, c'est le HAUT qui reste : la fenêtre de la chambre
+      devenue porte faisait 1,20 m de haut, et la porte devenue fenêtre montait
+      au plafond. Un hublot est rond.
     */
     setModeleOuverture: (id, cle) => {
       const st = get();
@@ -12827,14 +12852,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory(`nature:${id}`);
       const f = ficheDe(cle);
       const avant = o.yCenter - o.height / 2;
-      const height = cle === 'hublot' ? Math.min(segLength(o), plafond) : o.height;
+      const haut = Math.min(avant + o.height - sol, plafond);
+      const auSol = avant - sol < 0.05;
+      let height = o.height;
       let base = avant;
-      if (f.allege === 0) base = sol;
-      // Une fenêtre qui touchait le sol prend l'allège de son modèle, si le mur la contient.
-      else if (avant - sol < 0.05) base = sol + Math.max(0, Math.min(f.allege, plafond - height));
+      if (cle === 'hublot') {
+        height = Math.min(segLength(o), plafond);
+        base = sol + Math.max(0, Math.min(auSol ? Math.min(f.allege, haut - height) : avant - sol, plafond - height));
+      } else if (f.allege === 0) {
+        base = sol;
+        // Le haut reste ; sous 1,90 m on n'y passe pas, et le modèle donne sa hauteur.
+        if (!auSol || o.type === 'window') height = haut >= 1.9 ? haut : Math.min(f.hauteur, plafond);
+      } else if (auSol) {
+        // Elle prend l'allège de son modèle, sous le même linteau.
+        const allege = Math.max(0, Math.min(f.allege, haut - 0.4));
+        height = haut - allege;
+        base = sol + allege;
+      }
       const neuf: WallSeg = {
         ...o,
         ...champsDuModele(cle),
+        choisie: true,
+        // Deux vantaux qui battaient deviennent deux vantaux qui glissent.
+        ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
         // Une porte garde la teinte qu'on lui avait donnée.
         teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
         open: undefined,

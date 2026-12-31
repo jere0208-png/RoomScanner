@@ -38,7 +38,7 @@ import {
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
 import { estGardeCorps, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
-import { glisse } from './modelesOuvertures';
+import { aDeuxVantaux, glisse } from './modelesOuvertures';
 import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
 import { CEILINGS, estLuminaire } from './ceiling';
@@ -315,7 +315,9 @@ function aCoteDeLaPorte(
       (b.ouvert.x - b.pivot.x) * (room.interieur.x - b.pivot.x) +
         (b.ouvert.z - b.pivot.z) * (room.interieur.z - b.pivot.z) >
         0;
-    const essais = !coulisse && (o.vantaux === 2 || !ouvreIci) ? [cotePoignee, coteGond] : [cotePoignee];
+    // Deux panneaux s'écartent, un de chaque côté : l'interrupteur va au bout de leur course.
+    const course = coulisse && aDeuxVantaux(o) ? (t1 - t0) / 2 : 0;
+    const essais = course ? [t1 + course + RECUL, t0 - course - RECUL] : !coulisse && (o.vantaux === 2 || !ouvreIci) ? [cotePoignee, coteGond] : [cotePoignee];
     for (const along of essais) {
       if (!m.libres.some(([x0, x1]) => along >= x0 && along <= x1)) continue;
       m.libres = retirer(m.libres, along - ECART, along + ECART);

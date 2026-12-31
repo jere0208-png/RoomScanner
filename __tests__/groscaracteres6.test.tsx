@@ -164,7 +164,7 @@ describe('les feuilles et les boutons', () => {
     expect(MODELES_OUVERTURE.length).toBeGreaterThan(14);
     for (const { nom } of MODELES_OUVERTURE) {
       const p = texte(t, nom);
-      expect([nom, p.maxFontSizeMultiplier, p.numberOfLines, p.adjustsFontSizeToFit]).toEqual([nom, PLAFOND_TITRE, 1, true]);
+      expect([nom, p.maxFontSizeMultiplier, p.numberOfLines, p.adjustsFontSizeToFit]).toEqual([nom, PLAFOND_TITRE, 2, true]);
     }
   });
   it('le choix d’un appareil : deux tuiles larges par rangée quand c’est agrandi', () => {
@@ -181,4 +181,16 @@ describe('le profil', () => {
     const valeur = (g: number) => plat(texte(monter(<ProfilScreen />, g), /^Système/).style).maxWidth;
     expect([valeur(1), valeur(2)]).toEqual(['55%', '100%']);
   });
+});
+
+it('le catalogue des portes : trois par ligne, deux en gros texte, et le nom sur deux lignes', () => {
+  const rendu = (g: number) => {
+    const t = monter(<ChoixOuverture visible onClose={rien} onChoisir={rien} />, g);
+    const cases = t.root.findAll((n) => n.props?.accessibilityLabel?.startsWith?.('Porte double,') && plat(n.props.style).width);
+    return [Math.round(Number(plat(cases[0].props.style).width)), texte(t, 'Porte double').numberOfLines];
+  };
+  const [trois, lignes] = rendu(1);
+  const [deux] = rendu(1.35);
+  expect(lignes).toBe(2);
+  expect(deux).toBeGreaterThan(trois * 1.45);
 });

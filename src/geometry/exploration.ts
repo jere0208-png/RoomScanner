@@ -208,7 +208,11 @@ export function obstaclesDeLaVisite(
       const pose = poseDe.get(`porte-${o.id}`);
       return !!pose && (['PorteAngle', 'PorteAngle2'].some((cle) => Number(attribut(pose, cle) ?? 0) > 0) ||
         // Coulissante ou à galandage, assez rangée pour qu'on y passe.
-        (glisse(o) && Number(attribut(pose, 'PorteGlisse') ?? 0) >= 70));
+        // À deux panneaux, c'est ce qu'ils libèrent ensemble qui compte.
+        (glisse(o) &&
+          (attribut(pose, 'PorteVantaux') === '2'
+            ? ((Number(attribut(pose, 'PorteGlisse') ?? 0) + Number(attribut(pose, 'PorteGlisse2') ?? 0)) / 200) * pose.width >= 0.6
+            : Number(attribut(pose, 'PorteGlisse') ?? 0) >= 70)));
     }
     if (o.garage || o.placard) return false;
     const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
