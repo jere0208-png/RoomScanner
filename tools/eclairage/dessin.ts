@@ -5,6 +5,7 @@ import type { Pt } from '../../src/geometry/floorplan';
 import type { PieceAEclairer, PropositionDEclairage } from '../../src/geometry/propositionsLumiere';
 
 const COULEUR = { general: '#E0A100', tache: '#D9480F', ambiance: '#7048E8' };
+let cle = 0;
 const f = (n: number) => n.toFixed(1);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -40,6 +41,7 @@ export function vignette(piece: PieceAEclairer, p: PropositionDEclairage | null,
     o.push(`<path d="M${f(k.x)} ${f(k.z)}L${f(c.x)} ${f(c.z)}Q${f(a.x + c.x - k.x)} ${f(a.z + c.z - k.z)} ${f(a.x)} ${f(a.z)}" fill="none" stroke="#A9AEB6" stroke-dasharray="3 3"/>`);
   }
   for (const z of piece.zonesHumides ?? []) o.push(`<polygon points="${poly(z.pts)}" fill="#7FC4EE" fill-opacity=".18"/>`);
+  o.push(`<clipPath id="k${++cle}"><polygon points="${poly(piece.contour)}"/></clipPath><g clip-path="url(#k${cle})">`);
   for (const q of p?.points ?? []) {
     const c = COULEUR[q.couche];
     const h = faisceauAuSol(q, piece.hauteur);
@@ -47,6 +49,7 @@ export function vignette(piece: PieceAEclairer, p: PropositionDEclairage | null,
     if (h.trace) o.push(`<polyline points="${poly(h.trace)}" fill="none" stroke="#FFC94D" stroke-opacity=".4" stroke-width="${f(h.rayon * 2 * e)}" stroke-linejoin="round"/><polyline points="${poly(h.trace)}" fill="none" stroke="${c}" stroke-width="2.5"/>`);
     else o.push(`<circle cx="${f(k.x)}" cy="${f(k.z)}" r="${f(h.rayon * e)}" fill="#FFC94D" fill-opacity=".22"/>`);
   }
+  o.push('</g>');
   for (const q of piece.plafond ?? []) { const k = t(q.at); o.push(`<circle cx="${f(k.x)}" cy="${f(k.z)}" r="8" fill="#fff" stroke="#2F9E44" stroke-width="2"/><text x="${f(k.x)}" y="${f(k.z + 3)}" font-size="8" text-anchor="middle" fill="#2F9E44">${q.kind.slice(0, 3)}</text>`); }
   for (const q of p?.points ?? []) {
     if (q.trace) continue;

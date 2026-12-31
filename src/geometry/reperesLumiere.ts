@@ -43,6 +43,8 @@ export const PLAN_UTILE = 0.75;
  * donne la même fourchette, 1 à 2 m.
  */
 export const ecartMax = (hauteur: number): number => Math.min(2, Math.max(1.3, hauteur - PLAN_UTILE));
+/** Une tolérance : à 60°, deux faisceaux se touchent encore à 1,15 fois cette hauteur. */
+export const JEU_ECART = 1.15;
 /** Plus serrés que cela, ils font un trait, pas un éclairage (123elec : 1 m au moins ; Castorama : 0,60 à 0,80). */
 export const ECART_MIN = 0.8;
 /**

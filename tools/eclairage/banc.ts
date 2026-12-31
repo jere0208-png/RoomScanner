@@ -18,12 +18,12 @@ for (const l of LOGEMENTS) {
     const piece = lirePieceAEclairer(plan, 'piece');
     if (!piece) { console.log(`${nom} : ILLISIBLE`); continue; }
     const t = performance.now();
-    const ps = proposerEclairage(piece, { style: style as never });
+    const ps = proposerEclairage(piece, { style: (style || undefined) as never, ...(process.env.JOURNAL ? { journal: (m: string) => console.log(`      − ${m}`) } : {}) });
     const ms = performance.now() - t;
     const poses = ps.map((q) => poseDeLaProposition(plan, 'piece', q));
     const liees = poses.every((q) => [...q.ceiling, ...q.fixtures.filter((x) => x.kind === 'applique')].every((x) => x.commands?.length));
     const perdus = poses.some((q, i) => q.ceiling.length + q.fixtures.filter((x) => x.kind === 'applique').length !== ps[i].points.length);
     console.log(`${nom.padEnd(38)} ${piece.usage.padEnd(12)} ${String(ps.length).padStart(2)} ${ms.toFixed(0).padStart(4)} ms ${liees ? '' : 'SANS COMMANDE '}${perdus ? 'POINT PERDU' : ''} ${ps.map((q) => `${q.nom}(${q.note})`).join(' | ')}`);
-    writeFileSync(`${dossier}/${nom.normalize('NFD').replace(/[^\w]+/g, '-')}.svg`, feuille(`${nom} · ${piece.usage} · ${piece.hauteur.toFixed(2)} m`, piece, ps));
+    writeFileSync(`${dossier}/${nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-')}.svg`, feuille(`${nom} · ${piece.usage} · ${piece.hauteur.toFixed(2)} m`, piece, ps));
   }
 }

@@ -12,7 +12,7 @@ import { estLuminaire, type CeilingFixture } from './ceiling';
 import { COMMANDES_MURALES, facePoint, faceX, wallFace, type Fixture } from './electrical';
 import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprint, type Pt, type RoomPart, type WallSeg } from './floorplan';
 import type { RoomKind } from './furniture';
-import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse } from './nfc15100';
+import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse } from './nfc15100';
 import { battantsDesPortes } from './passage';
 import type { PieceAEclairer, PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
@@ -45,6 +45,21 @@ function pente(murs: WallSeg[], hauteur: number): ((p: Pt) => number) | undefine
   return (p) => Math.min(hauteur, ...bas.map((w) => w.height + pointOnSeg(p, w.a, w.b).dist));
 }
 
+/**
+ * UNE PIÈCE SANS NOM QUI DISE SON USAGE (« Pièce 5 », « Suite », « Loft ») : ses
+ * meubles le disent. Un lit, un canapé, une baignoire ne trompent pas.
+ */
+function usageDeLaPiece(use: RoomUse, nom: string, meubles: ObjectData[]): RoomUse {
+  if (use !== 'autre' || /dressing|placard|garage|cellier|buanderie|local/i.test(nom)) return use;
+  const a = (...c: string[]) => meubles.some((m) => c.includes(m.category));
+  if (a('bed')) return 'chambre';
+  if (a('sofa', 'television')) return 'sejour';
+  if (a('bathtub', 'shower')) return 'sdb';
+  if (a('stove') || (a('refrigerator') && a('sink'))) return 'cuisine';
+  if (a('table')) return 'sejour';
+  return use;
+}
+
 export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAEclairer | null {
   const part = plan.parts.find((p) => p.roomId === roomId);
   const room = plan.rooms.find((r) => r.id === roomId);
@@ -60,7 +75,7 @@ export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAE
   if (releve?.rampant && !plafond) return null;
   const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
   const meubles = meublesDeLaPiece(plan.objects, { id: roomId, outline: part.surface!.pts }, pieces);
-  const usage = roomUse(room.name, room.kind);
+  const usage = usageDeLaPiece(roomUse(room.name, room.kind), room.name, meubles);
   const auBord = (p: Pt) => contour.some((a, i) => pointOnSeg(p, a, contour[(i + 1) % contour.length]).dist < 0.35);
   const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: pieces.find((p) => p.id === r.id)?.outline }));
   const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
