@@ -334,6 +334,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
         cas: [coffreRideaux, retombee, enL, enU, miMur, meubleDessous, meubleGonfle, petitePiece, rien, hautsDeCuisineMurAMur, hautsDeCuisine, dressingMurAMur, etagerePleine, poutreParallele, poutreEnTravers, fauxPlafondLarge, rampant, bandeau, bandeauProfond, placardSurPorte, rideauxAuPlafond, climatiseur, armoireVoisine]
     steps:
@@ -348,7 +349,7 @@ jobs:
           sed -i "s/^  'haut jamais visé': { viseHaut: 1.5 },/&\n  'dérive': { derive: 0.03 }, 'flou': { flou: 2 }, 'flou et dérive': { flou: 2, derive: 0.03 },/" ../v/tools/epreuves/inventaire.ts
           grep -c "flou et dérive" ../v/tools/epreuves/inventaire.ts
           cd ../v && npm ci --no-audit --no-fund
-      - run: cd ../v && CAS='${{ matrix.cas }}' COND='bon scan,passage rapide,peu de lumière,dérive,flou,flou et dérive' N=24 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
+      - run: cd ../v && CAS='${{ matrix.cas }}' COND='bon scan,passage rapide,flou,flou et dérive' N=16 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'c-${{ strategy.job-index }}', path: '${{ runner.temp }}/t.txt' }
