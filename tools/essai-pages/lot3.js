@@ -43,7 +43,38 @@ const CONTROLE = async (t) => { const b = await t.page.getByLabel(/^Contrôle/).
 const BOUCLIER = (faux) => `const b = [...document.querySelectorAll('[aria-label]')].find((e) => /^Contrôle/.test(e.getAttribute('aria-label'))); const n = document.querySelector('[data-testid="compte-alertes"]');
   if (${faux}) n.querySelectorAll('*').forEach((e) => { if (/^\\d+$/.test(e.textContent.trim()) && !e.children.length) e.textContent = '${faux}'; }), (n.children.length ? 0 : (n.textContent = '${faux}'));
   else { n.style.visibility = 'hidden'; const sombre = matchMedia('(prefers-color-scheme: dark)').matches, g = sombre ? '#949EAB' : '#5F6873'; b.style.borderColor = g; b.querySelector('path').setAttribute('fill', g); for (const o of b.parentElement.children) if (o !== b && o !== n) o.style.visibility = 'hidden'; }`;
+/** Où est ce meuble à l'écran : son dessin même, pas une supposition. */
+const lieu = (t, modele, n = 0) => t.page.evaluate(([m, n]) => { const o = window.essai.scan.getState().objects.filter((x) => x.modele === m)[n]; const e = document.querySelector(`[data-testid="meuble-${o.id}"]`); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [modele, n]);
+const PRENDRE = (modele, n) => async (t) => { const [x, y] = await lieu(t, modele, n); await t.taper(x, y, 1100); console.log('pris', modele, x | 0, y | 0); };
+/** Le plan poussé du doigt, avant l'Édition. */
+const POUSSER = (dx, dy) => async (t) => { await t.glisser(300, 300, 300 + dx, 300 + dy); await t.attendre(700); };
+/** Un vrai glissé, photographié en route : le doigt reste posé entre les images. */
+const TIRER = (modele, n, pas, nom, fin = true) => async (t) => {
+  const c = await t.page.context().newCDPSession(t.page), doigt = (type, q) => c.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [{ x: q[0], y: q[1], id: 0 }] : [] });
+  let [x, y] = await lieu(t, modele, n); await doigt('touchStart', [x, y]); await t.attendre(120); let i = 0;
+  for (const [dx, dy] of pas) { for (let k = 1; k <= 12; k++) { await doigt('touchMove', [x + (dx * k) / 12, y + (dy * k) / 12]); await t.attendre(16); } x += dx; y += dy; await t.attendre(250); await t.photographier(`${nom}-${++i}-en-vol`); }
+  if (fin) { await doigt('touchEnd'); await t.attendre(1100); await t.photographier(`${nom}-lache`); }
+  console.log(nom, JSON.stringify(await t.page.evaluate(() => window.essai.scan.getState().objects.filter((o) => /^(tableRepas|chaise|bureau|fauteuilBureau)$/.test(o.modele)).map((o) => [o.modele, +o.transform[12].toFixed(2), +o.transform[14].toFixed(2)]))));
+};
+/** La pièce choisie comme l'éditeur la choisit (le banc touche trop facilement un meuble). */
+const PIECE = (nom) => async (t) => { await t.page.evaluate((nom) => {
+  const plan = [...document.querySelectorAll('svg')].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0]; let f = plan[Object.keys(plan).find((k) => k.startsWith('__reactFiber$'))]; while (f.return) f = f.return;
+  const chercher = (n) => { for (let p = n; p; p = p.sibling) { const m = p.memoizedProps || {}; if (m.onSelectWall && m.onSelectOpening && 'selectedWallId' in m) return m; const r = p.child && chercher(p.child); if (r) return r; } return null; };
+  chercher(f.stateNode.current).onSelectRoom(window.essai.scan.getState().rooms.find((r) => r.name === nom).id); }, nom); await t.attendre(1100); };
 const LOTS = {
+  meuble: [
+    ['393 375 se se-gros sombre', 'table', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), ['fiche'], 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, ['revenu'], 'Choisir plusieurs meubles', 1200, PRENDRE('canape2'), ['plusieurs']]],
+    ['393 se se-gros sombre', 'bas', { exemple: true }, ['2D', 1200, POUSSER(0, 190), 'Édition', 1200, ['avant'], PRENDRE('ll'), ['fiche'], 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, 'Fermer la sélection', 900, ['ferme']]],
+    ['393 sombre', 'sortes', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('chaise'), ['chaise'], PRENDRE('lit140'), ['lit'], PRENDRE('wc'), ['wc'], PRENDRE('frigo'), ['frigo'], PRENDRE('biblio'), ['biblio']]],
+    ['393 se-gros sombre', 'fige', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { await t.page.evaluate(() => { const g = window.essai.scan.getState(); g.verrouillerMeuble(g.objects.find((o) => o.modele === 'tableRepas').id, true); }); await t.attendre(500); }, PRENDRE('tableRepas'), ['verrouille']]],
+  ],
+  geste: [
+    ['393', 'glisse', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[25, 20], [30, 5]], 'libre'), 'Annuler', 900, ['annule'], PRENDRE('chaise', 1), TIRER('chaise', 1, [[60, 70]], 'chaise-seule'), PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[-20, 15]], 'sans-elle')]],
+    ['393 se-gros', 'mur', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[-30, 0], [-20, 0], [0, 45], [0, 40]], 'mur')]],
+    ['393 sombre', 'alertes', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[95, 0], [30, 0], [-50, 0]], 'alerte')]],
+    ['393', 'tourne', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Tourner le meuble', 1100, ['quart'], 'Annuler', 900, ['annule'], PRENDRE('bureau'), TIRER('bureau', 0, [[40, 0]], 'bureau')]],
+    ['393 375 se-gros sombre', 'piece', { exemple: true }, ['2D', 1200, 'Édition', 1200, PIECE('Chambre'), ['barre'], async (t) => { const l = t.page.getByLabel('Mesures de la pièce').first(); await l.scrollIntoViewIfNeeded({ timeout: 5000 }); await t.attendre(600); }, ['mesures'], 'Mesures de la pièce', 1500, ['ouvert']]],
+  ],
   pages4: [
     ['393 375 se-gros sombre', 'murvide', { exemple: true, elec: true }, ['2D', 1200, async (t) => { await t.page.evaluate(() => window.essai.scan.setState({ fixtures: [], ceiling: [] })); await t.attendre(1200); }, 'Édition', 1200, MUR, 'Élec', 1800, ['0-rien'], async (t) => { await t.page.evaluate(() => { const s = window.essai.scan; const w = s.getState().walls; const ici = s.getState().rooms.map((r) => r.id); s.setState({ fixtures: w.filter((x) => x.type === 'wall').slice(0, 1).map((x) => ({ id: 'loin', kind: 'prise', wallId: x.id, along: 0.6, height: 0.3, side: 1 })) }); }); await t.attendre(900); }, ['1-loin']]],
     ['375 se-gros sombre', 'galandage', { exemple: true }, ['2D', 1200, 'Édition', 1200, MUR, 'Porte', 1500, async (t) => { const l = t.page.getByLabel(/galandage/i).first(); await l.scrollIntoViewIfNeeded(); await t.attendre(700); }, ['vu'], async (t) => { const b = await t.page.getByLabel(/galandage/i).first().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 900); }, ['pris']]],
@@ -113,6 +144,7 @@ let enPlace = '';
   if (proto !== enPlace) { poser(proto); enPlace = proto; }
   const t = await ouvrir({ sortie, nettete: 2, pro: !sansPro, ...G[r], ...o }); let ou = '';
   const photo = async (n) => { const f = quoi === 'lire' ? n : `${nom}-${r}-${n}`; await t.page.screenshot({ path: `${sortie}/${f}.png` }); console.log(`\n== ${f}\n${await t.lire()}`); };
+  t.photographier = photo;
   try { for (const p of pas) { ou = String(p).slice(0, 60); await (Array.isArray(p) ? photo(p[0]) : typeof p === 'number' ? t.attendre(p) : typeof p === 'function' ? p(t) : t.toucher(p, 500)); } }
   catch (e) { console.log(`\n== RATÉ ${nom} ${r} à « ${ou} » : ${String(e).split('\n')[0]}`); await photo('rate-' + nom).catch(() => {}); }
   await t.fermer().catch(() => {});
