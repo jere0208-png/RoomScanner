@@ -86,8 +86,8 @@ export const RECUL_PLAN = 0.6;
 /** … un spot tous les 0,90 à 1,20 m (Angi, « 3 to 4 feet »). */
 export const ECART_PLAN = 1.2;
 
-/** Appliques de chevet : 1,40 à 1,65 m du sol, 15 à 30 cm hors du matelas (Lighting New York). */
-export const CHEVET = { hauteur: 1.45, ecart: 0.25, bas: 1.0 };
+/** Appliques de chevet : 1,40 à 1,65 m du sol, 15 à 30 cm hors du matelas (Lighting New York). Suspendues : le bas à 1,20 m, 60 cm au-dessus du matelas (même guide : 50 à 70). */
+export const CHEVET = { hauteur: 1.45, ecart: 0.25, bas: 1.2 };
 /** Appliques du miroir : 1,65 m du sol, 0,90 à 1 m l'une de l'autre ; au-dessus du miroir : 1,90 à 2,05 m (American Lighting Association, Hunker). */
 export const MIROIR = { hauteur: 1.65, ecart: 0.95, dessus: 1.95 };
 /** Appliques de couloir : 1,80 à 2 m du sol, une tous les 2 à 2,50 m (Bricomarché). */

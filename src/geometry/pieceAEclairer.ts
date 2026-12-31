@@ -1,0 +1,201 @@
+/**
+ * ENTRE LE PLAN ET L'ÉCLAIRAGISTE — lire la pièce, puis poser ce qu'il propose.
+ *
+ * `propositionsLumiere` ne connaît ni murs numérotés, ni circuits : il rend des
+ * points. Ici on lui donne la pièce telle que le plan la porte, et l'on traduit
+ * sa proposition en appareils du plan, reliés à leur commande comme le fait
+ * « Normes auto » : l'interrupteur de la pièce, ou celui qu'on pose à l'entrée.
+ */
+import type { ObjectData } from 'react-native-room-scan';
+import { interrupteurDeLaPiece } from './auto';
+import { estLuminaire, type CeilingFixture } from './ceiling';
+import { COMMANDES_MURALES, facePoint, faceX, wallFace, type Fixture } from './electrical';
+import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprint, type Pt, type RoomPart, type WallSeg } from './floorplan';
+import type { RoomKind } from './furniture';
+import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse } from './nfc15100';
+import { battantsDesPortes } from './passage';
+import type { PieceAEclairer, PropositionDEclairage } from './propositionsLumiere';
+import { meublesDeLaPiece, wetZones } from './volumes';
+
+export interface PlanAEclairer {
+  walls: WallSeg[];
+  openings: WallSeg[];
+  rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[]; hauteur?: number }[];
+  parts: RoomPart[];
+  objects: ObjectData[];
+  fixtures: Fixture[];
+  ceiling: CeilingFixture[];
+  trame: number;
+}
+
+/** Ce que cette page a posé porte ce préfixe : une autre proposition le remplace. */
+export const PREFIXE = 'ecl-';
+
+/** En dessous, une jambette : le plafond en part, et il monte. */
+const JAMBETTE = 1.9;
+
+/**
+ * LE PLAFOND SOUS UNE PENTE. Le plan sait la hauteur de chaque mur : d'un mur
+ * bas, le plafond monte vers le haut. On le suppose à 45°, la pente la plus
+ * courante des combles : c'est prudent, le plat retenu est plutôt trop petit.
+ */
+function pente(murs: WallSeg[], hauteur: number): ((p: Pt) => number) | undefined {
+  const bas = murs.filter((w) => w.height < JAMBETTE && w.height > 0.2 && segLength(w) > 1);
+  if (bas.length === 0) return undefined;
+  return (p) => Math.min(hauteur, ...bas.map((w) => w.height + pointOnSeg(p, w.a, w.b).dist));
+}
+
+export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAEclairer | null {
+  const part = plan.parts.find((p) => p.roomId === roomId);
+  const room = plan.rooms.find((r) => r.id === roomId);
+  const contour = part?.surface ? part.surface.nu ?? part.surface.pts : null;
+  if (!part || !room || !contour || contour.length < 3) return null;
+  const sol = solDesMurs(part.walls);
+  const releve = (room as { releve?: { plafond?: { rampant?: boolean; hMax?: number } | null } | null }).releve?.plafond;
+  const murs = part.walls.filter((w) => w.type === 'wall');
+  // Sous une pente, la hauteur de la pièce est celle de ses murs hauts.
+  const plafond = pente(murs, Math.max(...murs.map((w) => w.height)));
+  const hauteur = plafond ? Math.max(...murs.map((w) => w.height)) : hauteurDeLaPiece(part);
+  // Le LiDAR dit « en pente » sans que les murs disent où : on ne devine pas.
+  if (releve?.rampant && !plafond) return null;
+  const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
+  const meubles = meublesDeLaPiece(plan.objects, { id: roomId, outline: part.surface!.pts }, pieces);
+  const usage = roomUse(room.name, room.kind);
+  const auBord = (p: Pt) => contour.some((a, i) => pointOnSeg(p, a, contour[(i + 1) % contour.length]).dist < 0.35);
+  const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: pieces.find((p) => p.id === r.id)?.outline }));
+  const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
+  const mur = new Map(plan.walls.map((w) => [w.id, w]));
+  return {
+    contour,
+    trame: plan.trame,
+    hauteur,
+    usage,
+    nom: room.name,
+    cuisineOuverte: usage === 'sejour' && estCuisine(room.name, room.kind, equipeeEnCuisine(part.surface!.pts, meubles)),
+    ouvertures: plan.openings
+      .filter((o) => auBord({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }))
+      .map((o) => ({ a: o.a, b: o.b, type: o.type })),
+    battants: battantsDesPortes(plan.openings, plan.walls, plan.rooms),
+    meubles: meubles.map((o) => {
+      const f = toFootprint(o);
+      const bas = f.yCenter - f.height / 2 - sol;
+      return { id: f.id, category: f.category, modele: f.modele, cx: f.cx, cz: f.cz, width: f.width, depth: f.depth, yaw: f.yaw, bas, haut: bas + f.height };
+    }),
+    plafond: plan.ceiling.filter((c) => c.roomId === roomId && !seRemplace(c)).map((c) => ({ kind: c.kind, at: c.at })),
+    auMur: plan.fixtures.flatMap((f) => {
+      const w = mur.get(f.wallId);
+      if (!w || place.get(f.id) !== roomId || f.id.startsWith(PREFIXE)) return [];
+      const face = wallFace(w, undefined, f.side);
+      return [{ at: facePoint(face, faceX(face, f.along), 0.05), hauteur: f.height }];
+    }),
+    zonesHumides: wetZones(meubles, sol),
+    ...(plafond ? { plafondEn: plafond } : {}),
+  };
+}
+
+/**
+ * CE QU'UNE PROPOSITION REMPLACE : les lampes du plafond. Un ventilateur, un
+ * spot de sol, une bouche, un détecteur restent où ils sont.
+ */
+export const seRemplace = (c: { kind: CeilingFixture['kind'] }): boolean =>
+  estLuminaire(c.kind) && c.kind !== 'ventilateur' && c.kind !== 'spotSol';
+
+export interface PoseDEclairage {
+  /** Ce qu'on retire : l'ancien éclairage du plafond, et les appliques d'une proposition d'avant. */
+  retirer: string[];
+  ceiling: CeilingFixture[];
+  fixtures: Fixture[];
+}
+
+/**
+ * LA PROPOSITION, TRADUITE EN APPAREILS. Un seul geste pour le magasin, donc un
+ * seul « Annuler ». Les commandes : celles qui allumaient déjà la pièce ;
+ * sinon ses interrupteurs ; sinon un interrupteur posé à l'entrée, double
+ * quand il y a deux couches à allumer.
+ */
+export function poseDeLaProposition(
+  plan: PlanAEclairer,
+  roomId: string,
+  p: PropositionDEclairage,
+  id: (prefixe: string) => string = (() => {
+    let n = 0;
+    const lot = Date.now().toString(36);
+    return (prefixe: string) => `${PREFIXE}${prefixe}-${lot}-${n++}`;
+  })(),
+): PoseDEclairage {
+  const part = plan.parts.find((x) => x.roomId === roomId);
+  const murs = part?.walls ?? [];
+  const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: plan.parts.find((x) => x.roomId === r.id)?.surface?.pts }));
+  const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
+  const dedans = plan.fixtures.filter((f) => place.get(f.id) === roomId);
+  const anciens = plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c));
+  const appliques = dedans.filter((f) => f.kind === 'applique' && f.id.startsWith(PREFIXE));
+  const retirer = [...anciens, ...appliques].map((x) => x.id);
+
+  const commandes = dedans.filter((f) => COMMANDES_MURALES.includes(f.kind));
+  const allumaient = [...new Set([...anciens, ...appliques].flatMap((c) => c.commands ?? []))].filter((c) => plan.fixtures.some((f) => f.id === c));
+  const deuxCouches = new Set(p.points.map((q) => q.couche)).size > 1;
+  const fixtures: Fixture[] = [];
+  let liens = allumaient.length ? allumaient : commandes.length === 1 ? [commandes[0].id] : [];
+  if (liens.length === 0 && commandes.length === 0) {
+    const pose = interrupteurDeLaPiece(
+      { walls: plan.walls, openings: plan.openings, rooms: outlines, objects: plan.objects, fixtures: plan.fixtures },
+      roomId,
+      part?.labelAt ?? part?.centroid ?? { x: 0, z: 0 },
+    );
+    if (pose) {
+      const f: Fixture = { id: id('inter'), kind: deuxCouches ? 'inter2' : 'inter', ...pose };
+      fixtures.push(f);
+      liens = [f.id];
+    }
+  }
+  const commands = liens.length ? { commands: liens } : {};
+  const rangs = new Map<number, string>();
+  const row = (r: number | undefined) => {
+    if (r === undefined) return {};
+    if (!rangs.has(r)) rangs.set(r, id('ln'));
+    return { row: rangs.get(r)! };
+  };
+  const ceiling: CeilingFixture[] = [];
+  for (const q of p.points) {
+    if (q.kind === 'mural') {
+      const w = q.mur && murLePlusProche(murs, q.at);
+      if (!w || !q.mur) continue;
+      const u = { x: (w.wall.b.x - w.wall.a.x) / w.L, z: (w.wall.b.z - w.wall.a.z) / w.L };
+      const n = perpOf(u);
+      fixtures.push({
+        id: id('applique'),
+        kind: 'applique',
+        wallId: w.wall.id,
+        along: w.t * w.L,
+        height: q.mur.hauteur,
+        side: q.mur.nx * n.x + q.mur.nz * n.z >= 0 ? 1 : -1,
+        luminaire: q.luminaire,
+        ...commands,
+      });
+      continue;
+    }
+    ceiling.push({
+      id: id('pl'),
+      kind: q.kind,
+      roomId,
+      at: q.at,
+      luminaire: q.luminaire,
+      ...row(q.rang),
+      ...(q.axe ? { axe: q.axe } : {}),
+      ...(q.trace ? { trace: q.trace, ferme: q.ferme, retrait: q.retrait } : {}),
+      ...commands,
+    });
+  }
+  return { retirer, ceiling, fixtures };
+}
+
+function murLePlusProche(murs: WallSeg[], p: Pt): { wall: WallSeg; t: number; L: number } | null {
+  let out: { wall: WallSeg; t: number; L: number; d: number } | null = null;
+  for (const wall of murs) {
+    if (wall.type !== 'wall') continue;
+    const { dist, t } = pointOnSeg(p, wall.a, wall.b);
+    if (dist < 0.35 && (!out || dist < out.d)) out = { wall, t, L: segLength(wall), d: dist };
+  }
+  return out;
+}

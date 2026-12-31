@@ -26,8 +26,8 @@
 import { pointInPolygon } from './appearance';
 import { roomZones, type CeilingKind, type SpotAxis, type Zone } from './ceiling';
 import type { Pt } from './floorplan';
-import type { Luminaire, ModeleDeLuminaire, StyleDeLuminaire } from './luminaires';
-import { choisirModele, type RoleDeLuminaire } from './choixDuLuminaire';
+import { bornes, empriseDe, fluxDe, type Luminaire, type ModeleDeLuminaire, type StyleDeLuminaire } from './luminaires';
+import { modelesDuRole, type RoleDeLuminaire } from './choixDuLuminaire';
 import type { RoomUse } from './nfc15100';
 import * as R from './reperesLumiere';
 import { rubanPeripherique } from './ruban';
@@ -227,12 +227,11 @@ interface Lecture {
   enPente: boolean;
   hauteurEn: (p: Pt) => number;
   style: StyleDeLuminaire | undefined;
-  catalogue: readonly ModeleDeLuminaire[] | undefined;
 }
 
 const DECOR = /^(cadre|miroir|rideau|horloge|plante|lampe|tapis|vase|television|radiateur|bathtub|shower|caisson)$/;
 
-function lire(piece: PieceAEclairer, style?: StyleDeLuminaire, catalogue?: readonly ModeleDeLuminaire[]): (Lecture & { monde: (p: Pt) => Pt; angle: number }) | null {
+function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): (Lecture & { monde: (p: Pt) => Pt; angle: number }) | null {
   if (piece.contour.length < 3 || !(piece.hauteur > 1.9)) return null;
   const angle = axeDeLaPiece(piece.contour, piece.trame);
   const cos = Math.cos(angle);
@@ -365,7 +364,6 @@ function lire(piece: PieceAEclairer, style?: StyleDeLuminaire, catalogue?: reado
     enPente: !!versMonde,
     hauteurEn,
     style,
-    catalogue,
     monde,
     angle,
   };
@@ -435,22 +433,37 @@ interface Pose {
 
 const humide = (l: Lecture) => l.piece.usage === 'sdb' || l.piece.usage === 'exterieur' || l.humides.length > 0;
 
-function luminaire(l: Lecture, role: RoleDeLuminaire, styles: StyleDeLuminaire[], voulu: { taille?: number; descente?: number; angle?: number } = {}) {
-  const c = choisirModele(role, l.style ?? styles[0], humide(l), l.catalogue);
-  if (!c) return null;
-  const lum: Luminaire = { modele: c.modele.id, blanc: l.piece.usage === 'cuisine' || l.piece.usage === 'sdb' || l.piece.usage === 'autre' ? 3000 : 2700 };
-  if (c.finition) lum.finition = c.finition;
-  if (voulu.taille !== undefined) lum.taille = Math.round(borne(voulu.taille, c.modele.taille.min, c.modele.taille.max) * 100) / 100;
-  if (voulu.descente !== undefined && c.modele.descente) lum.descente = Math.round(borne(voulu.descente, c.modele.descente.min, c.modele.descente.max) * 100) / 100;
-  if (voulu.angle !== undefined) lum.angle = voulu.angle;
-  return { lum, m: c.modele };
+/**
+ * LE LUMINAIRE D'UN RÔLE, à la taille et à la hauteur voulues. Un abat-jour trop
+ * haut pour la place qu'on lui laisse rétrécit ; s'il n'y tient toujours pas, le
+ * modèle suivant ; aucun : `null`.
+ */
+function luminaire(l: Lecture, role: RoleDeLuminaire, styles: StyleDeLuminaire[], voulu: { taille?: number; descente?: number; angle?: number } = {}): { lum: Luminaire; m: ModeleDeLuminaire; d: number } | null {
+  const blanc = l.piece.usage === 'cuisine' || l.piece.usage === 'sdb' || l.piece.usage === 'autre' ? 3000 : 2700;
+  for (const { modele: m, finition } of modelesDuRole(role, l.style ?? styles[0], humide(l))) {
+    let taille = Math.round(borne(voulu.taille ?? m.taille.defaut, m.taille.min, m.taille.max) * 100) / 100;
+    const lum: Luminaire = { modele: m.id, blanc, ...(finition ? { finition } : {}) };
+    if (voulu.descente !== undefined) {
+      if (m.descente) {
+        // Le corps tient-il dans la descente voulue ? Sinon, plus petit.
+        while (bornes(m, l.H, taille).descente!.min > voulu.descente + 0.005 && taille > m.taille.min + 0.001) taille = Math.max(m.taille.min, Math.round((taille - 0.05) * 100) / 100);
+        const b = bornes(m, l.H, taille).descente!;
+        if (voulu.descente < b.min - 0.005 || voulu.descente > b.max + 0.005) continue;
+        lum.descente = Math.round(voulu.descente * 100) / 100;
+      }
+    }
+    if (voulu.taille !== undefined) lum.taille = taille;
+    if (voulu.angle !== undefined) lum.angle = voulu.angle;
+    return { lum, m, d: empriseDe({ modele: m.id, taille }).long };
+  }
+  return null;
 }
 
 let rang = 0;
 
 /** Des spots, par lignes : chaque ligne est un rang. */
-function spots(l: Lecture, lignes: Pt[][], couche: Couche, styles: StyleDeLuminaire[]): P[] | null {
-  const c = luminaire(l, 'spot', styles);
+function spots(l: Lecture, lignes: Pt[][], couche: Couche, styles: StyleDeLuminaire[], role: 'spot' | 'spotMur' = 'spot'): P[] | null {
+  const c = luminaire(l, role, styles);
   if (!c) return null;
   return lignes.flatMap((ligne) => {
     rang += 1;
@@ -618,11 +631,12 @@ const peutPendre = (l: Lecture) => l.H - R.PASSAGE >= 0.35;
 function centre(l: Lecture, styles: StyleDeLuminaire[], z = l.Z, genre?: 'plafonnier', couche: Couche = 'general'): (Pose & { pend: boolean }) | null {
   const c = milieu(z);
   const pend = !genre && peutPendre(l) && !humide(l) && !['wc', 'circulation', 'autre', 'cuisine'].includes(l.piece.usage);
-  const taille = (larg(z) + prof(z)) * R.DIAMETRE_CENTRE * (pend ? 1 : 0.85);
-  const f = luminaire(l, pend ? 'centre' : 'plafonnier', styles, { taille, ...(pend ? { descente: l.H - R.PASSAGE - 0.02 } : {}) });
+  const taille = (larg(z) + prof(z)) * R.DIAMETRE_CENTRE;
+  const haut = pend ? luminaire(l, 'centre', styles, { taille, descente: Math.min(0.75, l.H - R.PASSAGE) }) : null;
+  const f = haut ?? luminaire(l, 'plafonnier', styles, { taille: taille * 0.85 });
   if (!f) return null;
-  if (!tient(l, c, pend ? 'suspension' : 'plafonnier', f.lum.taille ?? f.m.taille.defaut)) return null;
-  return { points: [{ kind: 'dcl', at: c, luminaire: f.lum, modele: f.m, couche }], nb: 1, pend };
+  if (!tient(l, c, haut ? 'suspension' : 'plafonnier', f.d)) return null;
+  return { points: [{ kind: 'dcl', at: c, luminaire: f.lum, modele: f.m, couche }], nb: 1, pend: !!haut };
 }
 
 /** Un point central par pavé : le retour d'un L n'est pas laissé dans l'ombre. */
@@ -713,7 +727,7 @@ function surLePlateau(l: Lecture, p: Plateau, quoi: 1 | 2 | 3 | 'barre', ilot: b
   if (quoi === 'barre') {
     if (p.rond || p.L < 1.3) return null;
     const f = luminaire(l, 'barre', styles, { taille: p.L * R.BARRE_TABLE, descente, angle });
-    if (!f || (f.lum.taille ?? f.m.taille.defaut) > p.L - 0.3 || !juste(f.lum.descente, descente)) return null;
+    if (!f || f.d > p.L - 0.3) return null;
     if (!tient(l, p.c, 'suspension', 0.2)) return null;
     return { points: [{ kind: 'dcl', at: p.c, luminaire: f.lum, modele: f.m, couche: 'tache' }], nb: 1, cote: cote(dessus) };
   }
@@ -721,8 +735,8 @@ function surLePlateau(l: Lecture, p: Plateau, quoi: 1 | 2 | 3 | 'barre', ilot: b
   if (quoi === 1 && !p.rond && p.L > 2) return null;
   if (quoi > 1 && (p.rond || p.L < (quoi === 2 ? 1.35 : 1.85))) return null;
   const f = luminaire(l, quoi === 1 ? 'table' : 'petite', styles, { taille: p.W * (quoi === 1 ? R.DIAMETRE_TABLE + 0.06 : quoi === 2 ? 0.36 : 0.26), descente });
-  if (!f || !juste(f.lum.descente, descente)) return null;
-  const d = f.lum.taille ?? f.m.taille.defaut;
+  if (!f) return null;
+  const d = f.d;
   if (d > p.W * 0.75) return null;
   const pas = quoi === 1 ? 0 : borne((p.L - 2 * R.BOUT_DE_TABLE - d * 0.5) / (quoi - 1), R.ENTRE_SUSPENSIONS.min, R.ENTRE_SUSPENSIONS.max);
   if (quoi > 1 && (pas < d + 0.12 || ((quoi - 1) * pas + d) / 2 > p.L / 2 - 0.08)) return null;
@@ -735,9 +749,6 @@ function surLePlateau(l: Lecture, p: Plateau, quoi: 1 | 2 | 3 | 'barre', ilot: b
   if (!points.every((q) => tient(l, q.at, 'plafonnier', d))) return null;
   return { points, nb: quoi, cote: cote(dessus) };
 }
-
-/** Le modèle descend-il assez bas ? À 8 cm près, sinon il pendrait n'importe où. */
-const juste = (obtenu: number | undefined, voulu: number) => obtenu !== undefined && Math.abs(obtenu - voulu) <= 0.08;
 
 /** Ce qui reste du pavé une fois le repas éclairé : le plus grand morceau à côté. */
 function aCote(z: Zone, b: Zone, jeu = 0.35): Zone | null {
@@ -857,7 +868,7 @@ function devant(l: Lecture): (Pose & { livres: boolean }) | null {
   const n = Math.max(2, Math.round((r.a - r.de) / 0.9));
   const ligne = repartis(r.de, r.a, n).map((t) => surLeMur(r, t, r.face + R.RECUL_FACE));
   if (!ligne.every((p) => tient(l, p, 'spot')) || genants(l, ligne) > 0) return null;
-  const points = spots(l, [ligne], 'ambiance', styleSpot);
+  const points = spots(l, [ligne], 'ambiance', styleSpot, 'spotMur');
   const livres = meubles.some((m) => /biblio|vitrine|casiers/i.test(m.modele ?? ''));
   return points && { points, nb: n, cote: cote(R.RECUL_FACE), livres };
 }
@@ -887,7 +898,7 @@ function lavage(l: Lecture): (Pose & { quoi: string }) | null {
     const n = Math.max(2, Math.ceil(mur.L / (recul * R.ECART_LAVAGE) - 0.06));
     const ligne = repartis(0, mur.L, n).map((t) => surLeMur({ mur }, t, recul));
     if (!ligne.every((p) => tient(l, p, 'spot')) || genants(l, ligne) > 0) continue;
-    const points = spots(l, [ligne], 'ambiance', styleSpot);
+    const points = spots(l, [ligne], 'ambiance', styleSpot, 'spotMur');
     return points && { points, nb: n, cote: cote(recul), quoi };
   }
   return null;
@@ -923,7 +934,7 @@ function auMur(l: Lecture, mur: MurLu, t: number, hauteur: number, large: number
 
 function applique(l: Lecture, role: RoleDeLuminaire, mur: MurLu, t: number, hauteur: number, styles: StyleDeLuminaire[], couche: Couche, taille?: number): P | null {
   const f = luminaire(l, role, styles, taille ? { taille } : {});
-  if (!f || !auMur(l, mur, t, hauteur, f.lum.taille ?? f.m.taille.defaut)) return null;
+  if (!f || !auMur(l, mur, t, hauteur, f.d)) return null;
   return { kind: 'mural', at: surLeMur({ mur }, t, 0), luminaire: f.lum, modele: f.m, couche, mur: { hauteur, nx: mur.n.x, nz: mur.n.z } };
 }
 
@@ -944,7 +955,7 @@ function chevets(l: Lecture, quoi: 'applique' | 'suspension', styles: StyleDeLum
   }
   if (t0 < 0.15 || t1 > mur.L - 0.15 || l.enPente) return null;
   const f = luminaire(l, 'petite', styles, { taille: 0.18, descente: l.H - R.CHEVET.bas });
-  if (!f || !juste(f.lum.descente, l.H - R.CHEVET.bas) || (f.lum.taille ?? 1) > 0.3) return null;
+  if (!f || f.d > 0.3) return null;
   const points = [t0, t1].map((t): P => ({ kind: 'dcl', at: surLeMur({ mur }, t, 0.25), luminaire: { ...f.lum }, modele: f.m, couche: 'tache' }));
   // Au-dessus d'une table de nuit, pas dans une armoire ni sous une porte.
   const libre = points.every(
@@ -1019,7 +1030,7 @@ function eclairement(l: Lecture, points: P[], fort: (p: P) => number): { lux: nu
   const sources: S[] = [];
   let renvoi = 0;
   for (const p of points) {
-    const flux = fluxDe(p) * fort(p);
+    const flux = fluxDuPoint(p) * fort(p);
     const h = (p.mur ? p.mur.hauteur : l.H - (p.luminaire.descente ?? 0)) - R.PLAN_UTILE;
     const f = p.modele.faisceau;
     renvoi += flux * (p.kind === 'led' ? 0.55 : f >= 180 ? 0.4 : 0.2);
@@ -1051,15 +1062,10 @@ function eclairement(l: Lecture, points: P[], fort: (p: P) => number): { lux: nu
   return { lux, creux: lux > 0 ? (E[Math.floor(E.length * 0.1)] + diffus) / lux : 0 };
 }
 
-/** Les lumens d'un point : un ruban se compte au mètre, une barre à sa longueur. */
-function fluxDe(p: { kind: string; trace?: Pt[]; ferme?: boolean; luminaire: Luminaire; modele: ModeleDeLuminaire }): number {
-  const { taille } = p.modele;
-  if (p.trace) {
-    const t = p.ferme ? [...p.trace, p.trace[0]] : p.trace;
-    return p.modele.lumens * t.slice(1).reduce((s, q, i) => s + dist(q, t[i]), 0);
-  }
-  const k = (p.luminaire.taille ?? taille.defaut) / (taille.defaut || 1);
-  return p.modele.lumens * borne(k, 0.5, 1.8);
+/** Les lumens d'un point : un ruban se compte sur tout son tracé. */
+function fluxDuPoint(p: P): number {
+  const t = p.trace ? (p.ferme ? [...p.trace, p.trace[0]] : p.trace) : [];
+  return fluxDe(p.luminaire, t.slice(1).reduce((s, q, i) => s + dist(q, t[i]), 0) || 1);
 }
 
 // ------------------------------------------------------------ la composition
@@ -1080,7 +1086,7 @@ function seGenent(poses: Pose[]): boolean {
       for (const a of poses[i].points) {
         for (const b of poses[j].points) {
           if (a.trace || b.trace || a.mur || b.mur) continue;
-          const min = (a.kind === 'dcl' ? (a.luminaire.taille ?? 0.4) / 2 + 0.45 : 0.3) + (b.kind === 'dcl' ? (b.luminaire.taille ?? 0.4) / 2 + 0.45 : 0.3);
+          const min = (a.kind === 'dcl' ? empriseDe(a.luminaire).long / 2 + 0.45 : 0.3) + (b.kind === 'dcl' ? empriseDe(b.luminaire).long / 2 + 0.45 : 0.3);
           if (dist(a.at, b.at) < min) return true;
         }
       }
@@ -1136,7 +1142,7 @@ function brouillons(l: Lecture): Brouillon[] {
       const pts = repartis(larg(Z) >= prof(Z) ? Z.x0 : Z.z0, larg(Z) >= prof(Z) ? Z.x1 : Z.z1, n).map((v) => (larg(Z) >= prof(Z) ? { x: v, z: m.z } : { x: m.x, z: v }));
       const autres = l.zones.slice(1).filter((z) => aireDe(z) >= 1.5).map(milieu);
       const tous = [...pts, ...autres];
-      if (tous.every((q) => tient(l, q, 'plafonnier', f.lum.taille ?? 0.3))) {
+      if (tous.every((q) => tient(l, q, 'plafonnier', f.d))) {
         ajoute('centre', 70, DOUX, tous.length > 1 ? `${Maj(enMots(tous.length))} plafonniers alignés` : 'Un plafonnier central', 'Collés au plafond : rien où l’on passe la tête.', {
           points: tous.map((at): P => ({ kind: 'dcl', at, luminaire: { ...f.lum }, modele: f.m, couche: 'general' })),
           nb: tous.length,
@@ -1301,9 +1307,9 @@ const MAX_PROPOSITIONS = 14;
 
 export function proposerEclairage(
   piece: PieceAEclairer,
-  options: { style?: StyleDeLuminaire; catalogue?: readonly ModeleDeLuminaire[] } = {},
+  options: { style?: StyleDeLuminaire } = {},
 ): PropositionDEclairage[] {
-  const l = lire(piece, options.style, options.catalogue);
+  const l = lire(piece, options.style);
   if (!l) return [];
   const cos = Math.cos(l.angle);
   const sin = Math.sin(l.angle);
