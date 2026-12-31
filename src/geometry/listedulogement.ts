@@ -6,8 +6,10 @@
  * fonctions ne font que ranger chaque appareil dans la pièce de SON niveau
  * avant de les enchaîner.
  */
+import { organesDuTableau, RANGEES_MAX } from './coffret';
 import { pullSchedule } from './conduits';
 import { planRoutes } from './elecplan';
+import { implanter, type TableauExistant } from './existant';
 import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomPart, type WallSeg } from './floorplan';
 import {
   avecEauRelevee,
@@ -17,12 +19,14 @@ import {
   marquerCuisines,
   materialList,
   plansDeTravailParMur,
+  regleDuTableau,
   roomInputsOf,
   volumesDesAppareils,
   wallToRooms,
   type ElecIssue,
   type RoomInput,
 } from './nfc15100';
+import { circuitsDuLogement, surfaceDuLogement, tableauDeReference } from './tableauFini';
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
 import type { ObjectData } from 'react-native-room-scan';
@@ -126,6 +130,31 @@ export function listeDuLogement(
 }
 
 /**
+ * COMBIEN DE RANGÉES A LE TABLEAU, pour juger la hauteur de ses manettes : le
+ * même tableau que l'écran montre (`useTableauDeReference`). Rien quand la
+ * hauteur convient à toutes les tailles : la liste des plans le demande pour
+ * chaque vignette, et n'a pas à refaire les circuits de la maison pour ça.
+ */
+export function rangeesDuTableau(plan: {
+  walls: WallSeg[];
+  rooms: Piece[];
+  fixtures: Fixture[];
+  ceiling: CeilingFixture[];
+  objects: ObjectData[];
+  existant?: TableauExistant | null;
+}): number | undefined {
+  const { min, max } = regleDuTableau(RANGEES_MAX);
+  if (plan.fixtures.every((f) => f.kind !== 'tableau' || (f.height >= min && f.height <= max))) return undefined;
+  const tableau = tableauDeReference(
+    plan.existant,
+    circuitsDuLogement(plan.walls, plan.rooms, plan.fixtures, plan.ceiling, plan.objects),
+    surfaceDuLogement(plan.walls, plan.rooms) || undefined,
+    organesDuTableau(plan.fixtures, plan.ceiling),
+  );
+  return tableau ? implanter(tableau).rangees : undefined;
+}
+
+/**
  * LES CONSTATS DE TOUS LES NIVEAUX, chacun contrôlé chez lui : superposés,
  * les contours de l'étage rangeraient ses appareils dans les pièces du bas.
  * Un constat qui vaut pour le logement ne se dit qu'une fois, et les alertes
@@ -138,9 +167,11 @@ export function constatsDuLogement(tout: {
   fixtures: Fixture[];
   objects: ObjectData[];
   ceiling: CeilingFixture[];
+  /** Le tableau relevé, s'il y en a un : ses rangées disent où sont ses manettes. */
+  existant?: TableauExistant | null;
 }): ElecIssue[] {
   const { walls, openings, rooms, fixtures, objects, ceiling } = tout;
-  const logement = logementEntier(rooms, fixtures, ceiling);
+  const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: rangeesDuTableau(tout) };
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)
     .sort((a, b) => a - b)
@@ -154,7 +185,7 @@ export function constatsDuLogement(tout: {
         x.fixtures,
         wallToRooms(entrees),
         placement,
-        volumesDesAppareils(x.walls, nommees, x.fixtures, placement, x.objects),
+        volumesDesAppareils(x.walls, nommees, x.fixtures, placement, x.objects, x.ceiling),
         plansDeTravailParMur(x.walls, nommees, x.objects),
         x.ceiling,
         { walls: x.walls, openings: x.openings },

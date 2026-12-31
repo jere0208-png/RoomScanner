@@ -173,6 +173,7 @@ import {
 } from '../geometry/floorplan';
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
+import { implanter } from '../geometry/existant';
 import { constatsDuLogement, listeDuLogement } from '../geometry/listedulogement';
 import { pointMarks } from '../geometry/schema';
 import {
@@ -202,6 +203,7 @@ import {
   constatsDePose,
   fixturePlacement,
   alimentationsAPrevoir,
+  nombreDePrincipales,
   surfaceDesPieces,
   avecEauRelevee,
   materialList,
@@ -665,9 +667,12 @@ export function ResultScreen() {
   */
   const tousLesAppareils = toutLAppareillage;
   const toutesLesPiecesDuLogement = useScanStore((s) => s.rooms);
+  const reference = useTableauDeReference();
+  // Ses rangées disent où sont ses manettes : c'est elles que le contrôle mesure.
+  const rangeesDuTableau = reference.tableau ? implanter(reference.tableau).rangees : undefined;
   const logement = useMemo(
-    () => logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond),
-    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond],
+    () => ({ ...logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
+    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
   );
   /*
     L'ÉCRAN NE MONTRE QU'UN ÉTAGE.
@@ -957,7 +962,6 @@ export function ResultScreen() {
     feuille sur un tableau jamais constitué la remplit de celui qu'on voyait.
     Lu par un `ref` : certaines actions sont figées dans des `useMemo`.
   */
-  const reference = useTableauDeReference();
   const referenceRef = useRef(reference);
   referenceRef.current = reference;
   /*
@@ -3577,6 +3581,7 @@ export function ResultScreen() {
       (f) => pieceDe(f)?.id,
       fige.ceiling,
       (id) => piecesDesCircuits.find((r) => r.id === id)?.name,
+      nombreDePrincipales(fige.roomInputs),
       surfaceDesPieces(fige.roomInputs),
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
@@ -3624,8 +3629,8 @@ export function ResultScreen() {
   const zonesHumides = useMemo(() => wetZones(objects, solDesMurs(walls)).length, [objects, walls]);
 
   const volumes = useMemo(
-    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects),
-    [fige.objects, fige.walls, fige.fixtures, fige.rooms, fige.placement],
+    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects, fige.ceiling),
+    [fige.objects, fige.walls, fige.fixtures, fige.ceiling, fige.rooms, fige.placement],
   );
 
   /**
@@ -5172,11 +5177,14 @@ export function ResultScreen() {
           cl,
           { walls, openings },
           // Le logement, avec ce qu'on vient de poser à ce niveau.
-          logementEntier(
-            toutesLesPiecesDuLogement,
-            [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
-            [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
-          ),
+          {
+            ...logementEntier(
+              toutesLesPiecesDuLogement,
+              [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
+              [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
+            ),
+            rangees: rangeesDuTableau,
+          },
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
