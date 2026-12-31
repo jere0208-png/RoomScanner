@@ -303,6 +303,29 @@ export interface MesuresDuScan {
     nousParImage: number;
     nousPire: number;
   };
+  /**
+   * LA PIÈCE QUI S'ALLUME par-dessus le scan : ce qu'elle a coûté, et si elle
+   * s'est retirée d'elle-même (« ecran » : trois secondes lentes ; « camera »).
+   * Les deux cadences se comparent : seconde médiane avec dessin, et sans.
+   */
+  habillage?: {
+    allume: boolean;
+    retire?: 'ecran' | 'camera';
+    /** À la combientième seconde. */
+    retireA?: number;
+    secondesAvec: number;
+    secondesSans: number;
+    imagesAvec?: number;
+    imagesSans?: number;
+    elements: number;
+    vagues: number;
+    vibrations: number;
+    etiquettes: number;
+    /** Images dessinées, et ce que chacune prend au fil principal (ms) : moyenne, pire. */
+    images: number;
+    temps?: number;
+    pireTemps?: number;
+  };
   /** Secondes de suivi limité. */
   suiviLimite: number;
   /** 0 frais, 1 tiède, 2 chaud, 3 brûlant. */

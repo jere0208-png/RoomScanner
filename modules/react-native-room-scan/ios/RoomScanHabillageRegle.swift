@@ -238,6 +238,8 @@ struct AllumageDuScan {
     let ids: [String]
     let vibre: Bool
     let nom: String?
+    /// Pour VoiceOver : ce qui s'est allumé, chaque mot une fois. Les murs se taisent.
+    let mots: String?
   }
 
   /// Un élément en train de briller, à cet instant.
@@ -367,7 +369,22 @@ struct AllumageDuScan {
       derniereVibration = t
       vibrations += 1
     }
-    return Vague(ids: vague.map { $0.forme.id }, vibre: vibre, nom: vague.first?.nom)
+    return Vague(ids: vague.map { $0.forme.id }, vibre: vibre, nom: vague.first?.nom, mots: Self.mots(vague.map { ($0.forme.genre, $0.nom) }))
+  }
+
+  static func mots(_ v: [(FormeDuScan.Genre, String?)]) -> String? {
+    var out: [String] = []
+    for (genre, nom) in v {
+      let mot: String?
+      switch genre {
+      case .porte: mot = "Porte"
+      case .fenetre: mot = "Fenêtre"
+      case .ouverture: mot = "Ouverture"
+      default: mot = nom
+      }
+      if let m = mot, !out.contains(m) { out.append(m) }
+    }
+    return out.isEmpty ? nil : out.joined(separator: ", ")
   }
 
   private mutating func retenir(_ f: FormeDuScan) {

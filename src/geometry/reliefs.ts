@@ -261,6 +261,26 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         ...(m.ecranFilme ? ['écran filmé'] : []),
       ].join(' · '),
     );
+    const a = m.habillage;
+    if (a) {
+      const cadence = [
+        ...(a.imagesAvec !== undefined ? [`${a.imagesAvec} images/s allumée`] : []),
+        ...(a.imagesSans !== undefined ? [`${a.imagesSans} éteinte`] : []),
+      ];
+      const ms = (n: number) => String(n).replace('.', ',');
+      out.push(
+        [
+          a.retire
+            ? `Pièce qui s’allume : retirée à ${a.retireA ?? 0} s, ${a.retire === 'camera' ? 'caméra lente' : 'écran lent'}`
+            : a.allume
+              ? 'Pièce qui s’allume : gardée jusqu’au bout'
+              : 'Pièce qui s’allume : coupée',
+          `${pluriel(a.elements, 'élément')} en ${a.vagues} fois`,
+          ...cadence,
+          ...(a.temps !== undefined ? [`${ms(a.temps)} ms par image, pire ${ms(a.pireTemps ?? a.temps)}`] : []),
+        ].join(' · '),
+      );
+    }
     const secondes = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',');
     const temps = [
       ...(i.relance?.affichees ? [`Départ du relief : pire arrêt ${i.relance.pireArret} ms`] : []),

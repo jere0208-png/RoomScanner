@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  Platform,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -276,6 +277,17 @@ export function ScanScreen() {
     secondes) ; la phrase reste tant que l'état dure, et VoiceOver l'entend
     une fois.
   */
+  /*
+    LA PIÈCE S'ALLUME, ET C'EST ELLE QUI VIBRE — sur iPhone, ce qui est reconnu
+    brille à sa place, avec une touche légère. Le compteur vibrait déjà à chaque
+    trouvaille : les deux ensemble bourdonneraient. Il reprend la main si
+    l'habillage se retire (cadence trop basse), et ne l'a jamais perdue ailleurs.
+  */
+  const [pieceSAllume, setPieceSAllume] = useState(Platform.OS === 'ios');
+  useEffect(() => {
+    const abo = scanEvents.addListener('onHabillage', (e: { actif?: boolean }) => setPieceSAllume(!!e.actif));
+    return () => abo.remove();
+  }, []);
   const [energie, setEnergie] = useState<EtatEnergie | null>(null);
   const phraseEnergie = alerteEnergie(energie);
   useEffect(() => {
@@ -430,6 +442,7 @@ export function ScanScreen() {
               libelle={(n < 2 ? label.slice(0, -1) : label).toLowerCase()}
               ouverture={ouverture}
               actif={!paused && !processing}
+              vibre={!pieceSAllume}
               style={[styles.stat, i > 0 && styles.statBorder]}
               styleValeur={styles.statValue}
               styleLibelle={styles.statLabel}
