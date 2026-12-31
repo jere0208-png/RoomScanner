@@ -3986,6 +3986,17 @@ function planPage(
         }
       }
       ecarts.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+      /*
+        À CÔTÉ D'UNE LAMPE, ON CHERCHE PLUS FIN. Au milieu de la pièce, elle
+        prend la place du nom ; tous les neuf points, il manquait d'un point le
+        blanc d'à côté et s'écrivait sur la machine à laver. Sans lampe, rien
+        ne change.
+      */
+      const ecartsFins: [number, number][] = [];
+      if (disquesDesLampes.length > 0) {
+        for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) ecartsFins.push([i * 3, j * 3]);
+        ecartsFins.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+      }
       /**
        * IL NE SORT PAS DE SA PIÈCE.
        *
@@ -4126,10 +4137,10 @@ function planPage(
             { x: b.x + b.w + marge, y: b.y + b.h + marge },
             { x: b.x - marge, y: b.y + b.h + marge },
           ].every((q) => dansLaPiece(contour, q));
-        const candidat = (avecAire: boolean, propre: boolean, marge = 0, eviterSymboles = true) => {
+        const candidat = (avecAire: boolean, propre: boolean, marge = 0, eviterSymboles = true, places = ecarts, air = 3) => {
           let mieux: ReturnType<typeof emprise> | null = null;
           let cout = Infinity;
-          for (const [dx, dy] of ecarts) {
+          for (const [dx, dy] of places) {
             const q = { x: cp.x + dx, y: cp.y + dy };
             if (contour.length >= 3 && !dansLaPiece(contour, q)) continue;
             const b = emprise(avecAire, q.x, q.y);
@@ -4137,7 +4148,7 @@ function planPage(
             if (eviterSymboles && surUnSymbole(b)) continue;
             // Trois points d'air autour : un nom collé à une prise la cache
             // autant qu'un nom posé dessus.
-            const tache = encre.sous({ x: b.x - 3, y: b.y - 3, w: b.w + 6, h: b.h + 6 });
+            const tache = encre.sous({ x: b.x - air, y: b.y - air, w: b.w + 2 * air, h: b.h + 2 * air });
             if (propre) {
               if (tache === 0) return b;
               continue;
@@ -4189,6 +4200,8 @@ function planPage(
           candidat(variantes[0], true) ??
           candidat(variantes[1], true, BANDE) ??
           candidat(variantes[1], true) ??
+          candidat(variantes[0], true, 0, true, ecartsFins, 1) ??
+          candidat(variantes[1], true, 0, true, ecartsFins, 1) ??
           candidat(variantes[0], false) ??
           candidat(variantes[1], false) ??
           moinsCouvrant(variantes[1]) ??

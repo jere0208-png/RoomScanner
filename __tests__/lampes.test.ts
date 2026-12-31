@@ -103,6 +103,10 @@ describe('le dossier', () => {
     expect(mots(eclaire)).toMatch(/Séjour|S.jour/);
     expect(mots(eclaire)).not.toMatch(/DCL|VMC|Interrupteur|[Cc]ircuit|NF C/);
   });
+  it('à côté de sa lampe, le nom de la salle d’eau tient sur le blanc, plus sur la machine à laver', () => {
+    // En entier, il ne tenait que sur la machine : son fond blanc l'effaçait.
+    expect(mots(eclaire)).toMatch(/\(SdE\)/);
+  });
   it('un plan sans lampe : le même dossier qu’avant', () => {
     expect(pdf({ lampes: undefined })).toBe(nu);
   });
