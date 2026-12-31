@@ -112,11 +112,11 @@ export function regardDArrivee(depart: { at: Pt; yaw: number } | null, v: PieceV
         const q = vers(m);
         return n + (q.d > 0.9 ? m.poids * doux(q.e, 16, 34) : 0);
       }, 0) / 2);
-      // Dans le cadre sans lever la tête, et assez loin pour ne pas l'emplir.
+      // Dans le cadre sans lever la tête, entre les boutons des deux bords, et assez loin pour ne pas l'emplir.
       const lampe = Math.max(0, ...lampes.map((l) => {
         const q = vers(l);
         const haut = Math.tan(Math.atan2(l.y - HAUTEUR_OEIL, q.d) - TANGAGE_D_ARRIVEE);
-        return q.d > 0.9 && haut < 0.8 ? doux(q.e, 14, 28) : 0;
+        return q.d > 0.9 && haut < 0.8 ? doux(q.e, 5, 20) : 0;
       }));
       const battants = portes.map(vers);
       const porte = Math.max(0, ...battants.map((q) => doux(q.e, 8, 22) * (q.d > 2 ? 0.5 : 1)));
