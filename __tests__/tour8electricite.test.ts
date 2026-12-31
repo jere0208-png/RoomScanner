@@ -11,6 +11,7 @@ import { boardRows } from '../src/export/pdf';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { organesDuTableau } from '../src/geometry/coffret';
 import { planRoutes } from '../src/geometry/elecplan';
+import { pointMarks } from '../src/geometry/schema';
 import { implanter } from '../src/geometry/existant';
 import { circuitsDuLogement, tableauDepuisLePlan } from '../src/geometry/tableauFini';
 import { coffretDuPlan, fixturePlacement, planCircuits, planDifferentials, regleDuTableau, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
@@ -183,8 +184,8 @@ describe('3. en volume 1, la très basse tension seule éclaire', () => {
 });
 
 /** Les circuits d'une liste d'appareils, tous dans un séjour. */
-const circuits = (fixtures: Fixture[], ceiling: CeilingFixture[] = [], principales?: number) =>
-  planCircuits(fixtures, () => 'Séjour', () => false, () => 'r1', ceiling, () => 'Séjour', principales);
+const circuits = (fixtures: Fixture[], ceiling: CeilingFixture[] = [], principales?: number, surface?: number) =>
+  planCircuits(fixtures, () => 'Séjour', () => false, () => 'r1', ceiling, () => 'Séjour', principales, surface);
 
 describe('4. le chauffage se partage à 4 500 W', () => {
   const sorties = (k: number, usage?: string) => Array.from({ length: k }, (_, i) => app('sortieCable', 'n1', 0.3 + i * 0.4, 0.3, usage ? { usage } : {}));
@@ -331,10 +332,10 @@ describe('9. la climatisation à part, la borne et son différentiel', () => {
     const autre = app('sortieCable', 'n1', 2, 0.3);
     const c = circuits([clim, autre]);
     expect(c.map((x) => [x.label, x.fixtureIds])).toEqual([
-      ['Climatisation — Séjour', [clim.id]],
       ['Sorties de câble 1', [autre.id]],
+      ['Climatisation — Séjour', [clim.id]],
     ]);
-    expect(c[0].note).toMatch(/notice/);
+    expect(c[1].note).toMatch(/notice/);
   });
 
   it('la note de la borne dit type B, ou la détection 6 mA ; les autres circuits n’en parlent pas', () => {
@@ -508,5 +509,45 @@ describe('14. le tableau se juge à ses manettes, pas à son axe', () => {
     expect(regleDuTableau().min).toBeCloseTo(0.9625, 6);
     expect(regleDuTableau().max).toBeCloseTo(1.7375, 6);
     expect(hauteur(1.7)).toEqual([]);
+  });
+});
+
+describe('un plan enregistré garde ses repères C1, C2…', () => {
+  const i1 = app('inter', 'n1', 0.5, 1.1);
+  const i2 = app('inter', 'n2', 0.5, 1.1);
+  const l1 = haut('dcl', 'r1', 2, 1.5, { commands: [i1.id] });
+  const l2 = haut('dcl', 'r2', 6, 1.5, { commands: [i2.id] });
+  const plaque = app('prise32', 'n1', 1, 0.25);
+  const prise = app('prise', 'n1', 2, 0.25);
+  const serviettes = app('sortieCable', 'n1', 3, 0.3, { usage: 'SS' });
+  const clim = app('sortieCable', 'n1', 3, 2.2, { usage: 'CL' });
+  const autre = app('sortieCable', 'n2', 3, 0.3);
+  const volet = app('volet', 'n2', 2, 1.1);
+  const rj = app('rj45', 'n1', 2.5, 0.25);
+  const plan = [i1, i2, plaque, prise, serviettes, clim, autre, volet, rj];
+  const reperes = (principales: number, surface: number, fixtures = plan) => {
+    const m = pointMarks(circuits(fixtures, [l1, l2, haut('vmc', 'r1', 1, 1)], principales, surface));
+    return (...f: { id: string }[]) => f.map((x) => m.get(x.id)).join(' ');
+  };
+
+  it('petit T2 : les anciens circuits à leur place, les nouveaux à la suite', () => {
+    const r = reperes(2, 24);
+    // Avant : C1 plaque, C2 prises, C3 éclairage, C4 sorties de câble, C5 volets, C6 courants faibles.
+    expect(r(plaque, prise, i1, l1, autre, volet, rj)).toBe('C1 C2 C3 C3 C4 C5 C6');
+    // En plus : le second éclairage, le chauffage, la climatisation ; la VMC ferme la marche (C10).
+    expect(r(i2, l2, serviettes, clim)).toBe('C7 C7 C8 C9');
+    expect(circuits(plan, [l1, l2, haut('vmc', 'r1', 1, 1)], 2, 24).at(-1)).toMatchObject({ id: 'c10', label: 'VMC' });
+  });
+
+  it('au-delà de 35 m², le second éclairage existait déjà : il reste C4, même dans un grand studio', () => {
+    for (const principales of [1, 3]) {
+      expect(reperes(principales, 60)(i1, i2, autre, volet, rj)).toBe('C3 C4 C5 C6 C7');
+    }
+  });
+
+  it('nommer une sortie de câble ne décale rien', () => {
+    const sans = [plaque, prise, autre, volet, rj];
+    const nomme = sans.map((f) => (f === autre ? { ...f, usage: 'CH' } : f));
+    expect(reperes(1, 24, nomme)(...sans)).toBe(reperes(1, 24, sans)(...sans));
   });
 });

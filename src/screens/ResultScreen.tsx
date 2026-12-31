@@ -204,6 +204,7 @@ import {
   fixturePlacement,
   alimentationsAPrevoir,
   nombreDePrincipales,
+  surfaceDesPieces,
   avecEauRelevee,
   materialList,
   volumesDesAppareils,
@@ -3520,6 +3521,7 @@ export function ResultScreen() {
       fige.ceiling,
       (id) => piecesDesCircuits.find((r) => r.id === id)?.name,
       nombreDePrincipales(fige.roomInputs),
+      surfaceDesPieces(fige.roomInputs),
     );
     // Le niveau figé sert de signal ; une maison à étages relit tout le magasin.
     // eslint-disable-next-line react-hooks/exhaustive-deps

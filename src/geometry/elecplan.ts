@@ -22,7 +22,7 @@ import {
   type RoomPart,
   type WallSeg,
 } from './floorplan';
-import { nombreDePrincipales, planCircuits, priseDeCuisine, type Circuit } from './nfc15100';
+import { nombreDePrincipales, planCircuits, priseDeCuisine, surfaceDesPieces, type Circuit } from './nfc15100';
 import { COMMANDES, LUMIERES } from './schema';
 import type { RoomKind } from './furniture';
 import {
@@ -151,6 +151,7 @@ export function planRoutes(
     ceiling,
     (id) => rooms.find((r) => r.id === id)?.name,
     nombreDePrincipales(rooms),
+    surfaceDesPieces(rooms.map((r) => ({ ...r, area: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0 }))),
   );
   const plafondParId = new Map(ceiling.map((c) => [c.id, c]));
   /**

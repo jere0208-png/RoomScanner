@@ -16,9 +16,9 @@ const mural = (kind: FixtureKind, piece = 'r1', plus: Partial<Fixture> = {}): Fi
 const haut = (kind: CeilingKind, roomId = 'r1', commands: string[] = []): CeilingFixture => ({
   id: `h${++n}`, kind, roomId, at: { x: 0, z: 0 }, commands,
 });
-const circuits = (murs: Fixture[], plafond: CeilingFixture[], principales?: number) => {
+const circuits = (murs: Fixture[], plafond: CeilingFixture[], principales?: number, surface?: number) => {
   const p = (f: Fixture) => (f as { piece?: string }).piece ?? 'r1';
-  return planCircuits(murs, p, () => false, p, plafond, (id) => id, principales);
+  return planCircuits(murs, p, () => false, p, plafond, (id) => id, principales, surface);
 };
 const lumieres = (c: ReturnType<typeof circuits>) => c.filter((x) => x.nature === 'eclairage');
 
@@ -52,6 +52,8 @@ it('dès deux pièces principales, deux circuits d’éclairage, chaque lampe av
     const c = deux.find((x) => x.fixtureIds.includes(f.id))!;
     expect(c.ceilingIds).toContain(lampes[i].id);
   });
+  // Au-delà de 35 m², deux aussi, même sans pièce nommée : un plan enregistré les avait.
+  expect(lumieres(circuits(inters, lampes, 0, 36)).map((c) => c.points)).toEqual([2, 2]);
   // Une seule lampe : rien à partager.
   expect(lumieres(circuits([inters[0]], [lampes[0]], 4))).toHaveLength(1);
 });

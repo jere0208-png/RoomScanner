@@ -283,6 +283,7 @@ export function circuitsDuLogement(
     ceiling,
     (id) => rooms.find((r) => r.id === id)?.name,
     nombreDePrincipales(rooms),
+    surfaceDuLogement(walls, rooms),
   );
 }
 

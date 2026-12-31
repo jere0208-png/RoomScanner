@@ -2102,6 +2102,8 @@ export const MAX_CHAUFFAGE_W = 4500;
 const WATTS_DU_CHAUFFAGE: Record<string, number> = { CH: 1500, SS: 1000 };
 /** Points maximum sur un circuit d'éclairage (1,5 mm², 16 A). */
 export const MAX_LUMIERE = 8;
+/** Au-delà de cette surface (m²), deux circuits d'éclairage quel que soit le nombre de pièces. */
+const SURFACE_DEUX_ECLAIRAGES = 35;
 /** Spots et rubans : un point par tranche de 300 VA, pièce par pièce. */
 const VA_PAR_POINT_DE_SPOTS = 300;
 const SE_COMPTE_EN_VA: CeilingKind[] = ['spot', 'led', 'spotSol'];
@@ -2205,7 +2207,8 @@ function chunkByLoad(
 
 /**
  * LA SURFACE DU LOGEMENT (m²) — sans le balcon ni la terrasse, qui n'en sont
- * pas. Elle fixe le nombre de différentiels.
+ * pas. Elle fixe le nombre de différentiels, et garde leur place aux circuits
+ * d'éclairage (voir `planCircuits`).
  */
 export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null; area: number }[]): number | undefined {
   return rooms.reduce((t, r) => t + (r.area > 0 && roomUse(r.name ?? '', r.kind) !== 'exterieur' ? r.area : 0), 0) || undefined;
@@ -2214,8 +2217,8 @@ export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null;
 /**
  * LES PIÈCES PRINCIPALES DU LOGEMENT (séjour, chambres, bureau) : elles fixent
  * le minimum de RJ45 et de circuits d'éclairage. Le plan, la liste, le tableau
- * et les gaines passent TOUS ce compte à `planCircuits` : à deux critères, les
- * repères C1, C2… ne se correspondraient plus.
+ * et les gaines passent TOUS ce compte et la surface à `planCircuits` : à deux
+ * critères, les repères C1, C2… ne se correspondraient plus.
  */
 export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKind | null }[]): number {
   return rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length;
@@ -2258,12 +2261,25 @@ export function planCircuits(
   nomDeLaPiece?: (roomId: string) => string | undefined,
   /** Les pièces principales du logement, voir `nombreDePrincipales` : deux, et il faut deux circuits d'éclairage. */
   principales = 0,
+  /** La surface du logement (m²), voir `surfaceDesPieces`. */
+  surface = 0,
 ): Circuit[] {
   const out: Circuit[] = [];
   let n = 0;
   const add = (c: Omit<Circuit, 'id'>) => {
     n += 1;
     out.push({ ...c, id: `c${n}` });
+  };
+  /*
+    UN REPÈRE ÉCRIT SUR LE CHANTIER NE CHANGE PAS — C1, C2… sont des rangs, et
+    l'électricien les a imprimés ou notés sur ses gaines. Un plan d'avant le
+    tour 8 garde donc ses circuits à leur place ; ceux que la norme lui ajoute
+    (second éclairage, chauffage, climatisation, VMC) prennent les numéros
+    d'après, au lieu de décaler tout ce qui suit.
+  */
+  const suite: Omit<Circuit, 'id'>[] = [];
+  const aLaSuite = (c: Omit<Circuit, 'id'>) => {
+    suite.push(c);
   };
   // Deux pièces homonymes reçoivent un numéro, dans l'ordre où elles
   // apparaissent : « Chambre », « Chambre 2 ».
@@ -2509,11 +2525,15 @@ export function planCircuits(
   /*
     DÈS DEUX PIÈCES PRINCIPALES, DEUX CIRCUITS D'ÉCLAIRAGE AU MOINS — un
     défaut ne plonge pas tout le logement dans le noir. C'était « au-delà de
-    35 m² » : un T2 de 32 m² n'en avait qu'un, un grand studio en avait deux.
+    35 m² » : un T2 de 32 m² n'en avait qu'un. Au-delà de cette surface, on
+    garde les deux à tout logement : un de plus que le minimum d'un grand
+    studio, mais aucun circuit d'un plan enregistré ne disparaît.
     On coupe au plus près du milieu, sans séparer une commande de ce qu'elle
     allume.
   */
-  if (lotsEclairage.length === 1 && principales >= 2) {
+  const deuxDAvance = surface > SURFACE_DEUX_ECLAIRAGES;
+  let eclairageAjoute = false;
+  if (lotsEclairage.length === 1 && (deuxDAvance || principales >= 2)) {
     const total = pointsDe(lotsEclairage[0]);
     let mieux = 0;
     let ecart = Infinity;
@@ -2524,7 +2544,10 @@ export function planCircuits(
       const e = Math.abs(avant - total / 2);
       if (e < ecart) [mieux, ecart] = [k, e];
     }
-    if (mieux > 0) lotsEclairage.splice(0, 1, groupes.slice(0, mieux).flat(), groupes.slice(mieux).flat());
+    if (mieux > 0) {
+      lotsEclairage.splice(0, 1, groupes.slice(0, mieux).flat(), groupes.slice(mieux).flat());
+      eclairageAjoute = !deuxDAvance;
+    }
   }
   if (lotsEclairage.length === 0 && general.length > 0) lotsEclairage.push([]);
   if (lotsEclairage.length > 0) {
@@ -2583,7 +2606,7 @@ export function planCircuits(
           .filter((f) => f.kind === 'va' && rangsVaEtVient[f.id] === undefined)
           .forEach((f, k) => (rangsVaEtVient[f.id] = k % 2));
       }
-      add({
+      (eclairageAjoute && i > 0 ? aLaSuite : add)({
         label: `Éclairage ${i + 1}`,
         nature: 'eclairage',
         ...(vaEtVient !== undefined ? { vaEtVient } : {}),
@@ -2643,13 +2666,16 @@ export function planCircuits(
   for (const u of USAGES.filter((x) => GROS_APPAREILS.includes(x.sigle))) {
     DEDIEES[u.sigle] = { nom: u.label, nature: 'specialise', section: 2.5, breaker: 20, note: 'Circuit dédié à cet appareil.' };
   }
-  for (const f of fixtures.filter((x) => x.kind === 'sortieCable' && !!x.usage && !!DEDIEES[x.usage])) {
+  const dedie = (f: Fixture): Omit<Circuit, 'id'> => {
     const { nom, ...reste } = DEDIEES[f.usage!];
-    add({ ...reste, label: `${nom} — ${nomDe(f)}`, points: 1, rooms: [nomDe(f)], fixtureIds: [f.id] });
-  }
+    return { ...reste, label: `${nom} — ${nomDe(f)}`, points: 1, rooms: [nomDe(f)], fixtureIds: [f.id] };
+  };
+  const dediees = fixtures.filter((x) => x.kind === 'sortieCable' && !!x.usage && !!DEDIEES[x.usage]);
+  for (const f of dediees.filter((x) => x.usage !== 'CL')) add(dedie(f));
+  const clims = dediees.filter((x) => x.usage === 'CL');
   const chauffage = fixtures.filter((f) => f.kind === 'sortieCable' && !!f.usage && !!WATTS_DU_CHAUFFAGE[f.usage]);
-  chunkByLoad(chauffage, MAX_CHAUFFAGE_W, (f) => WATTS_DU_CHAUFFAGE[f.usage!]).forEach((lot, i) =>
-    add({
+  const lotsChauffage = chunkByLoad(chauffage, MAX_CHAUFFAGE_W, (f) => WATTS_DU_CHAUFFAGE[f.usage!]).map(
+    (lot, i): Omit<Circuit, 'id'> => ({
       label: `Chauffage ${i + 1}`,
       nature: 'sortie',
       points: lot.length,
@@ -2662,8 +2688,8 @@ export function planCircuits(
     }),
   );
   const sorties = fixtures.filter((f) => f.kind === 'sortieCable' && !chauffage.includes(f) && !(f.usage && DEDIEES[f.usage]));
-  chunk(sorties, MAX_SORTIES).forEach((lot, i) =>
-    add({
+  const lotsSorties = chunk(sorties, MAX_SORTIES).map(
+    (lot, i): Omit<Circuit, 'id'> => ({
       label: `Sorties de câble ${i + 1}`,
       nature: 'sortie',
       points: lot.length,
@@ -2676,6 +2702,13 @@ export function planCircuits(
       note: 'À revoir selon la puissance raccordée.',
     }),
   );
+  /*
+    TOUT CELA TENAIT DANS « SORTIES DE CÂBLE », huit par circuit : les premiers
+    circuits prennent ces places-là, les autres vont à la suite. Nommer une
+    sortie (« Chauffage ») ne décale donc rien non plus.
+  */
+  const places = Math.ceil((sorties.length + chauffage.length + clims.length) / MAX_SORTIES);
+  [...lotsSorties, ...lotsChauffage, ...clims.map(dedie)].forEach((c, i) => (i < places ? add : aLaSuite)(c));
 
   /*
     LES VOLETS ROULANTS ont leur circuit, en 1,5 mm² sous 16 A : posés, ils
@@ -2713,6 +2746,7 @@ export function planCircuits(
     });
   }
 
+  suite.forEach(add);
   /*
     LA VMC A SON CIRCUIT, UN SEUL POUR LE LOGEMENT, quel que soit le nombre de
     bouches : posées, elles ne donnaient aucun départ au tableau. Le caisson
@@ -3019,6 +3053,7 @@ export function materialList(
     ceiling,
     (id) => roomById.get(id)?.name,
     nombreDePrincipales(rooms),
+    surface,
   );
   const differentials = planDifferentials(circuits, surface);
 
