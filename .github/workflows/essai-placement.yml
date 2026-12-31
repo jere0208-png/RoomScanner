@@ -1,0 +1,70 @@
+# ESSAI SEULEMENT, jamais fusionné : épreuves rapides, témoin sur l'ancien code, images de la vraie app.
+name: Essai placement
+on:
+  push:
+    branches: [essai/placement-elec]
+concurrency: { group: essai-placement, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  epreuves:
+    if: contains(github.event.head_commit.message, '[epreuves]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+        if: matrix.part == 1
+      - run: npx eslint --quiet src __tests__ tools/placement-elec
+        if: always() && matrix.part == 1
+      - run: npx jest --shard=${{ matrix.part }}/4 > s.txt 2>&1 && C=0 || C=$?; (grep -nE "●|^FAIL|^Tests:|^Test Suites:" s.txt | sort -u | head -60; grep -n "●" -A32 s.txt | head -900) || true; exit $C
+        if: always()
+  temoin:
+    if: contains(github.event.head_commit.message, '[temoin]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: neuf }
+      - uses: actions/checkout@v4
+        with: { path: vieux, ref: 56f9b2c }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          cp -r neuf/tools/placement-elec vieux/tools/; cp neuf/src/geometry/faitsDePiece.ts vieux/src/geometry/; cp neuf/__tests__/placementelec.test.ts neuf/__tests__/placementtirage.test.ts neuf/__tests__/motsdelapose.test.tsx vieux/__tests__/
+          cd vieux && npm ci && npx jest placementelec placementtirage motsdelapose > ../v.txt 2>&1 && C=0 || C=$?; grep -E "✓|✕|^Tests:|Cannot" ../v.txt | head -90; test $C -ne 0
+  images:
+    if: contains(github.event.head_commit.message, '[images]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { reglage: ["light 393x852", "dark 375x667"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter && fc-match Inter
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p sortie && tools/essai-web/node_modules/.bin/esbuild tools/essai-placement/plans.ts --bundle --platform=node --outfile=plans.cjs --log-level=error && node plans.cjs > plans.json
+          node tools/essai-placement/images.js sortie ${{ matrix.reglage }} plans.json 2>&1 | tee sortie/lu.txt
+      - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ' ' '-')" >> "$GITHUB_ENV"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pose-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  # Des logements inventés seulement : aucune donnée réelle.
+  publier:
+    if: always() && contains(github.event.head_commit.message, '[images]')
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "pose-*", path: vues }
+      - run: |
+          cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Images du placement ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/placement-elec-vues
