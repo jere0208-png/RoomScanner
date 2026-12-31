@@ -28,7 +28,7 @@ const STUDIO: Niveau = {
     ['window', 1.2, 0, 3, 0],
     ['window', 6.2, 0.7, 6.2, 1.7],
     ['door', 2.6, 4.4, 3.5, 4.4, 'Pièce de vie'],
-    ['door', 4.1, 3.4, 4.1, 4.2, 'Salle d’eau'],
+    ['door', 4.1, 3.4, 4.1, 4.2, 'Pièce de vie'],
     ['door', 1.1, 3.55, 1.1, 4.25, 'Pièce de vie'],
   ],
   meubles: [
@@ -47,7 +47,7 @@ const T3: Niveau = {
   ],
   baies: [
     ['window', 0.8, 0, 2.2, 0], ['window', 3, 0, 4.4, 0], ['window', 6.4, 0, 7.8, 0], ['window', 9.6, 5.2, 9.6, 6.4], ['window', 3.6, 7.2, 4.2, 7.2],
-    ['door', 0.5, 7.2, 1.4, 7.2, 'Entrée'], ['door', 0.6, 4.2, 1.43, 4.2, 'Séjour-cuisine'], ['door', 2, 6.1, 2, 6.83, 'WC'], ['door', 2, 4.6, 2, 5.33, 'Cellier'],
+    ['door', 0.5, 7.2, 1.4, 7.2, 'Entrée'], ['door', 0.6, 4.2, 1.43, 4.2, 'Séjour-cuisine'], ['door', 2, 6.1, 2, 6.83, 'Entrée'], ['door', 2, 4.6, 2, 5.33, 'Entrée'],
     ['door', 5, 3.55, 5, 4.1, 'Dégagement'], ['door', 5.3, 3.4, 6.13, 3.4, 'Chambre parentale'], ['door', 5.3, 4.5, 6.13, 4.5, 'Chambre 2'], ['door', 3.6, 4.2, 4.33, 4.2, 'Salle de bains'],
   ],
   meubles: [
@@ -62,8 +62,8 @@ const REZ: Niveau = {
   pieces: [['Salon', 3, 2.3], ['Cuisine', 8, 1.7], ['Entrée', 4.7, 6.3], ['Bureau', 1.7, 6.3], ['WC', 6.6, 4.2], ['Buanderie', 8.6, 4.2], ['Garage', 8, 6.5]],
   baies: [
     ['window', 1, 0, 2.4, 0], ['window', 3.4, 0, 5, 0], ['window', 7.2, 0, 8.6, 0], ['window', 0, 5.6, 0, 6.8], ['window', 10, 3.8, 10, 4.4],
-    ['door', 4.2, 8, 5.1, 8, 'Entrée'], ['door', 4.4, 4.6, 5.23, 4.6, 'Salon'], ['door', 6, 1.4, 6, 2.23, 'Cuisine'], ['door', 3.4, 6.6, 3.4, 7.43, 'Bureau'], ['door', 6, 3.9, 6, 4.63, 'WC'],
-    ['door', 8.4, 3.4, 9.13, 3.4, 'Buanderie'], ['door', 6, 6.2, 6, 7.03, 'Garage'],
+    ['door', 4.2, 8, 5.1, 8, 'Entrée'], ['door', 4.4, 4.6, 5.23, 4.6, 'Salon'], ['door', 6, 1.4, 6, 2.23, 'Cuisine'], ['door', 3.4, 6.6, 3.4, 7.43, 'Bureau'], ['door', 6.3, 5, 7.03, 5, 'Garage'],
+    ['door', 8.4, 3.4, 9.13, 3.4, 'Buanderie'], ['door', 6, 6.2, 6, 7.03, 'Entrée'],
   ],
   meubles: [
     ['canape4', 0.55, 2.2, 1], ['fauteuil', 2.2, 3.6], ['tableBasse', 1.9, 2.2, 1], ['tableExtensible', 4.4, 2, 1], ['frigoUs', 9.5, 0.4, 2], ['meubleBas120', 8.4, 0.32, 2], ['meubleBas120', 7.1, 0.32, 2], ['tableHaute', 8.2, 2],
@@ -76,7 +76,7 @@ const ETAGE: Niveau = {
   pieces: [['Chambre parentale', 2, 2], ['Chambre d’Élise', 2, 6], ['Salle de bains', 5.1, 1.5], ['Palier', 5.1, 5], ['WC', 5.1, 7.4], ['Chambre d’amis', 8, 2], ['Dressing', 8, 4.8], ['Chambre 4', 8, 6.8]],
   baies: [
     ['window', 1.2, 0, 2.6, 0], ['window', 4.8, 0, 5.4, 0], ['window', 7.4, 0, 8.8, 0], ['window', 1.2, 8, 2.6, 8], ['window', 7.4, 8, 8.8, 8],
-    ['door', 4, 3.1, 4, 3.93, 'Chambre parentale'], ['door', 4, 4.3, 4, 5.13, 'Chambre d’Élise'], ['door', 4.7, 3, 5.43, 3, 'Salle de bains'], ['door', 4.7, 6.8, 5.43, 6.8, 'WC'],
+    ['door', 4, 3.1, 4, 3.93, 'Chambre parentale'], ['door', 4, 4.3, 4, 5.13, 'Chambre d’Élise'], ['door', 4.7, 3, 5.43, 3, 'Salle de bains'], ['door', 4.7, 6.8, 5.43, 6.8, 'Palier'],
     ['door', 6.2, 3.1, 6.2, 3.93, 'Chambre d’amis'], ['door', 6.2, 4.4, 6.2, 5.13, 'Dressing'], ['door', 6.2, 5.7, 6.2, 6.53, 'Chambre 4'],
   ],
   meubles: [
@@ -88,8 +88,9 @@ const ETAGE: Niveau = {
 const TRENTE: Niveau = (() => {
   const [L, P] = [4, 3.2];
   const n: Niveau = { murs: [[0, 0, 24, 0], [24, 0, 24, 16], [24, 16, 0, 16], [0, 16, 0, 0]], cloisons: [], pieces: [], baies: [], meubles: [] };
-  for (let r = 1; r < 5; r++) n.cloisons.push([0, r * P, 24, r * P]);
-  for (let c = 1; c < 6; c++) n.cloisons.push([c * L, 0, c * L, 16]);
+  // Mur par mur, comme un relevé : deux longs traits qui se croisent ne se coupent pas l'un l'autre.
+  for (let r = 1; r < 5; r++) for (let c = 0; c < 6; c++) n.cloisons.push([c * L, r * P, (c + 1) * L, r * P]);
+  for (let c = 1; c < 6; c++) for (let r = 0; r < 5; r++) n.cloisons.push([c * L, r * P, c * L, (r + 1) * P]);
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 6; c++) {
       const [x, z, nom] = [c * L, r * P, `Bureau ${r * 6 + c + 1}`];
@@ -109,8 +110,11 @@ function batir(n: Niveau, niveau: number, cle: string) {
     id: `${cle}-${cloison ? 'c' : 'm'}${i}`, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: sol + 1.25,
     ...(cloison ? { deuxFaces: true, nature: 'cloison' as const } : { nature: 'porteur' as const }), ...etage,
   });
-  const walls = mergeColinear(splitAtJunctions(weldCorners([...n.murs.map((t, i) => mur(t, i, false)), ...n.cloisons.map((t, i) => mur(t, i, true))])));
-  const trouvees = detectRooms(walls).map((r, i) => ({ id: `${cle}-p${i}`, wallIds: r.wallIds }));
+  const bruts = splitAtJunctions(weldCorners([...n.murs.map((t, i) => mur(t, i, false)), ...n.cloisons.map((t, i) => mur(t, i, true))]));
+  // Recoller les alignés les ferait se croiser de nouveau, sur la trame.
+  const walls = cle.startsWith('trente') ? bruts : mergeColinear(bruts);
+  // Le placard, sans porte de pièce, est de ceux qu'on déclare.
+  const trouvees = detectRooms(walls, 0.5, [], n.pieces.map(([, x, z]) => ({ x, z }))).map((r, i) => ({ id: `${cle}-p${i}`, wallIds: r.wallIds }));
   const parts = roomParts(walls, trouvees);
   const chez = (x: number, z: number) => parts.find((p) => pointInPolygon({ x, z }, p.surface?.pts ?? []))?.roomId;
   const noms = new Map(n.pieces.map(([nom, x, z]) => [chez(x, z), nom]));

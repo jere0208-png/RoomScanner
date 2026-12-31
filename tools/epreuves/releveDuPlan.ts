@@ -24,6 +24,8 @@ interface Ecrit {
 const croise = (a: Boite, b: Boite, jeu = -0.5) =>
   Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > -jeu && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > -jeu;
 
+const ou = (b: Boite) => `[${[b.x, b.y, b.w, b.h].map((v) => Math.round(v)).join(' ')}]`;
+
 export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: number, H: number) {
   const st = useScanStore.getState();
   const n = st.niveauCourant;
@@ -67,9 +69,10 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
   // 1. L'un sur l'autre.
   const tout: Ecrit[] = [...noms, ...cotes];
   tout.forEach((u, i) => {
-    for (const v of tout.slice(i + 1)) if (croise(u.b, v.b) && !(u.piece && u.piece === v.piece)) fautes.push(`recouvre : « ${u.mot} » et « ${v.mot} »`);
+    for (const v of tout.slice(i + 1)) if (croise(u.b, v.b) && !(u.piece && u.piece === v.piece)) fautes.push(`recouvre : « ${u.mot} » ${ou(u.b)} et « ${v.mot} » ${ou(v.b)}`);
   });
-  // 2. Hors de sa pièce, ou absent.
+  // 2. Hors de sa pièce, contre son mur, ou absent.
+  const nu = facesDesMurs(walls);
   const vu = (p: Px, m = 0) => p.x > m && p.x < L - m && p.y > m && p.y < H - m;
   for (const p of parts) {
     const poly = (p.surface?.pts ?? []).map(px).map((q) => ({ x: q.x, z: q.y }));
@@ -79,6 +82,16 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
     else
       for (const { mot, b: q } of siens) {
         if (![[q.x, q.y], [q.x + q.w, q.y], [q.x, q.y + q.h], [q.x + q.w, q.y + q.h]].every(([x, z]) => pointInPolygon({ x, z }, poly))) fautes.push(`sort de sa pièce : « ${mot} » (${nomDe(p.roomId)})`);
+        // Du bord des lettres à la face du mur.
+        const air = Math.min(...p.walls.filter((w) => w.type === 'wall').map((w) => {
+          const [A, B] = [px(w.a), px(w.b)];
+          const f = nu.get(w.id) ?? { plus: 0.07, moins: 0.07 };
+          const [mx, my] = [q.x + q.w / 2, q.y + q.h / 2];
+          const horizontal = Math.abs(A.y - B.y) < 1;
+          if (horizontal ? mx < Math.min(A.x, B.x) || mx > Math.max(A.x, B.x) : my < Math.min(A.y, B.y) || my > Math.max(A.y, B.y)) return Infinity;
+          return (horizontal ? Math.abs(my - A.y) - q.h / 2 : Math.abs(mx - A.x) - q.w / 2) - Math.min(f.plus, f.moins) * echelle;
+        }));
+        if (air < 1.5) fautes.push(`contre son mur : « ${mot} » (${nomDe(p.roomId)}), ${air.toFixed(1)} pt`);
       }
     const ecrits = siens.map((x) => x.mot).join(' ');
     if (siens.length && !ecrits.includes(nomDe(p.roomId))) fautes.push(`abrégé : « ${ecrits} » pour ${nomDe(p.roomId)}`);
