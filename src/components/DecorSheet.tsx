@@ -232,6 +232,7 @@ export function DecorSheet({
   pieceInitiale,
   onDecoree,
   onMeubler,
+  onEclairer,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -239,6 +240,7 @@ export function DecorSheet({
   onDecoree?: (pieceId: string) => void;
   /** Ouvrir le catalogue sur cette pièce, qui n'a pas encore de meuble. */
   onMeubler?: (pieceId: string) => void;
+  onEclairer?: (pieceId: string) => void;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
 }) {
@@ -899,6 +901,13 @@ export function DecorSheet({
               {tuile('ambiances', 'Ambiance', ambianceActuelle?.nom ?? 'Libre', rondTuile(c.blueSoft, null, SOLAIRES.baguette))}
               {tuile('murs', 'Murs', peinture?.nom ?? '', rondTuile(peinture?.hex ?? '#FFFFFF'))}
               {tuile('sol', 'Sol', sol?.nom ?? '', rondTuile(sol?.hex ?? '#D9CBB4', sol?.motif))}
+              {onEclairer ? (
+                <Presse key="lampes" accessibilityRole="button" accessibilityLabel="Lampes" style={s.tuile} onPress={() => { haptic('leger'); onEclairer(piece.id); }}>
+                  {rondTuile('#FFE2A6', null, 'M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z')}
+                  <Text style={s.tuileNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>Lampes</Text>
+                  <Text style={s.tuileValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>Des idées</Text>
+                </Presse>
+              ) : null}
               {tuile(
                 'meubles',
                 'Meubles',

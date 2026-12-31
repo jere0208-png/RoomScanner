@@ -23,12 +23,13 @@ const PIECES = { sejour: 's[ée]jour|salon', cuisine: 'cuisine', chambre: 'chamb
     let t; const p = async (n) => { await t.photo(n); console.log(`\n== ${theme} ${t0} ${nom} ${n}`); for (const x of new Set([...(await t.page.evaluate(mesurer)), ...(await commeIphone(t.page))])) console.log('   ' + x); console.log((await t.lire()).split('\n').map((l) => '      ' + l).join('\n')); };
     try {
       t = await ouvrir({ sortie: `${sortie}/${nom}`, taille: { width, height }, theme, nettete: 2, exemple: true, elec: true, pro: true, ...(gros ? { gros: Number(gros) } : {}) });
+      if (nom === 'cuisine') { await t.page.evaluate((x) => window.essai.scan.setState(x), JSON.parse(fs.readFileSync(__dirname + '/cuisine.json', 'utf8'))); await t.attendre(1500); }
       await ouvrirPiece(t, p, motif, nom === 'sejour');
       await p('idees');
       await derouler(t); await p('idees-suite');
       const autres = await t.page.evaluate(() => [...document.querySelectorAll('[role=button]')].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 120 && r.top > innerHeight * 0.45 && r.bottom < innerHeight * 0.9; }).map((e) => e.getAttribute('aria-label')));
       if (autres[1]) { await t.toucher(autres[1], 1800); await p('autre-idee'); }
-      await t.toucher('Voir le plan', 900); await p('en-plan'); await t.toucher('Voir en 3D', 1500);
+      await t.toucher('Voir d’en haut', 900); await p('en-plan'); await t.toucher('Voir en 3D', 1500);
       await t.toucher('Style naturel', 1800); await p('style-naturel');
       await t.toucher('Style industriel', 1800); await p('style-industriel');
       await t.toucher('Poser ces lampes', 1500); await p('posee');
@@ -37,5 +38,10 @@ const PIECES = { sejour: 's[ée]jour|salon', cuisine: 'cuisine', chambre: 'chamb
       await t.toucher((await t.lire()).includes('Choisir le modèle') ? 'Choisir le modèle' : 'Modèle', 2600); await p('reglages'); await derouler(t); await p('reglages-suite');
     } catch (x) { rates++; console.log(`\n== ${nom} RATÉ : ${String(x).split('\n')[0]}`); if (t) { await t.photo('rate-' + nom).catch(() => {}); console.log(await t.lire().catch(() => '')); } } finally { if (t) await t.fermer().catch(() => {}); }
   }
+  // MAQUETTE D'UNE PROPOSITION : le chemin sans le mode Électricité.
+  let d; try {
+    d = await ouvrir({ sortie: `${sortie}/decorer`, taille: { width, height }, theme, nettete: 2, exemple: true, pro: true, ...(gros ? { gros: Number(gros) } : {}) });
+    await d.toucher('3D', 2500); await d.photo('maquette'); await d.toucher('Décorer', 2500); await d.photo('decorer'); await d.toucher('Lampes', 3500); await d.photo('idees');
+  } catch (x) { rates++; console.log('décorer RATÉ : ' + String(x).split('\n')[0]); if (d) { await d.photo('rate').catch(() => {}); console.log(await d.lire().catch(() => '')); } } finally { if (d) await d.fermer().catch(() => {}); }
   console.log(`\n${rates} raté(s)`);
 })();

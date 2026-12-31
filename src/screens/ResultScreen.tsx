@@ -9445,6 +9445,7 @@ export function ResultScreen() {
         // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
         pieceInitiale={pieceIsolee ?? selectedRoomId ?? decoree}
         onDecoree={setDecoree}
+        onEclairer={(id) => { setDecorant(false); ouvrirApres(() => setEclairee(id)); }}
         onMeubler={(id) => {
           setDecorant(false);
           // « Décorer » liste tout le logement ; le catalogue pose au niveau affiché.
