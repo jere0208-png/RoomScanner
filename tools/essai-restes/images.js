@@ -15,7 +15,7 @@ const present = async (t, nom) => (await t.page.getByLabel(nom, { exact: true })
 const tirer = async (t, nom) => { const b = await t.page.locator('[data-testid="entete-feuille"]').last().boundingBox(); await t.glisser(b.x + 60, b.y + b.height / 2, b.x + 60, Math.min(660, b.y + 380), 300); await t.attendre(700);
   console.log(`   en-tête tiré « ${nom} » : ${(await t.page.locator('[data-testid="entete-feuille"]').count()) ? 'RESTE' : 'fermée'}`); };
 const ECRANS = {
-  meuble: { o: { exemple: true }, f: async (t, p) => { await edition(t); await viser(t, [-1.2, 0.37], /Retirer le meuble/); await p('meuble'); await t.toucher('Cotes du meuble', 1200); await p('meuble-carte'); } },
+  meuble: { o: { exemple: true }, f: async (t, p) => { await edition(t); await viser(t, [-1.2, 0.37], /Retirer le meuble/); await p('meuble'); await t.toucher('Mesures du meuble', 1200); await p('meuble-carte'); } },
   accueil: { o: { scan: 'exemple' }, f: async (t, p) => { await t.scanner(); await p('fin'); await t.page.evaluate(() => window.essai.scan.getState().setScreen('home')); await t.attendre(1500); await p('accueil');
     await t.page.evaluate(() => { for (const e of document.querySelectorAll('#app *')) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = 9999; }); await t.attendre(300); await p('accueil-bas'); } },
   piece: { o: { exemple: true }, f: async (t, p) => { await piece(t); await p('piece'); await t.toucher('Couper la pièce', 1200); await p('couper');
