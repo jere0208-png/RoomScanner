@@ -18,7 +18,7 @@ import { coffresADemander } from '../src/geometry/coffreLidar';
 import { avecLesHautsLus, lireLeHaut, trancher, type HautLu } from '../src/geometry/hautDeBaie';
 import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import { useScanStore } from '../src/store/scanStore';
-import { balayer, CONDITIONS, hasard, PIEGES, tirer, type Famille } from '../tools/epreuves/scenesDuScan';
+import { balayer, CONDITIONS, hasard, NUS, PIEGES, tirer, type Famille } from '../tools/epreuves/scenesDuScan';
 
 const st = () => useScanStore.getState();
 const idDe = (court: string) =>
@@ -176,9 +176,46 @@ describe('du relevé au plan', () => {
     expect(h[idDe('f0')] as HautDeBaie).toMatchObject({ etat: 'pasRegarde', raison: 'cote' });
   });
 
+  it('un meuble haut que RoomPlan a vu là : ce n’est pas un coffre, et rien ne se demande', () => {
+    const meuble = (x: number) => ({ id: 'o', category: 'storage', width: 1.3, height: 0.4, depth: 0.35, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 1, 0.18, 1] });
+    const hauts = (x: number) => Object.values(avecLesHautsLus({ ...releve(), objects: [meuble(x)] } as unknown as ScanResult).hauts!).map((h) => h.etat);
+    expect(hauts(1.1)).toEqual(['rien', 'rien', 'pasRegarde', 'doute']);
+    expect(hauts(6.8)).toEqual(['coffre', 'rien', 'pasRegarde', 'rien']);
+    expect(hauts(4)).toEqual(['coffre', 'rien', 'pasRegarde', 'doute']);
+  });
+
   it('un relevé d’avant passe comme avant', () => {
     const r = { ...releve() };
     delete r.abords;
     expect(avecLesHautsLus(r)).toBe(r);
   });
 });
+
+/*
+  LE TABLEAU DE `docs/qualite/scan.md`, à refaire sur d'autres tirages :
+  MESURER=1 GRAINES=601,602 npx jest --runTestsByPath __tests__/hautdebaie.test.ts -t tableau
+  (deux à trois minutes par condition).
+*/
+if (process.env.MESURER) {
+  it.each(Object.keys(CONDITIONS))('tableau — %s', (condition) => {
+    const n: Record<string, number> = {};
+    const noter = (c: string) => { n[c] = (n[c] ?? 0) + 1; };
+    for (const g of (process.env.GRAINES ?? '601').split(',').map(Number)) {
+      const lots: [Famille, number][] = [['coffre', 40], ['coffreProfond', 14], ['meubleProfond', 14], ...PIEGES.map((f) => [f, 14] as [Famille, number]), ...NUS.map((f) => [f, 10] as [Famille, number])];
+      for (const [f, combien] of lots) {
+        const h = hasard(g * 100 + f.length);
+        for (let i = 0; i < combien; i++) {
+          const s = tirer(f, h, i % 3 === 2);
+          const de = (m: 'profondeur' | 'fin') => { const r = balayer(s, m, h, CONDITIONS[condition]); return lireLeHaut(r.points, r.largeur); };
+          const p = de('profondeur');
+          const groupe = f === 'coffre' ? (s.boites[0].w[1] < 0.12 ? 'coffre de moins de 12 cm' : 'coffre de 12 cm et plus')
+            : PIEGES.includes(f) ? 'piège' : NUS.includes(f) ? 'mur nu' : f;
+          const mot = (l: HautLu) => (l.etat === 'doute' && l.raison === 'profond' ? 'QUESTION' : l.etat);
+          noter(`profondeur · ${groupe} · ${mot(p)}`);
+          noter(`avec un maillage fin · ${groupe} · ${mot(trancher(p, de('fin')))}`);
+        }
+      }
+    }
+    console.log(`${condition}\n${Object.entries(n).sort().map((e) => e.join(' : ')).join('\n')}`);
+  }, 900000);
+}

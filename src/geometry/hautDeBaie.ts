@@ -17,7 +17,7 @@
  * un climatiseur, un meuble laissent du mur nu sous eux.
  */
 
-import type { AbordsDeBaie, HautDeBaie, ScanResult } from 'react-native-room-scan';
+import type { AbordsDeBaie, HautDeBaie, ObjectData, ScanResult, SurfaceData } from 'react-native-room-scan';
 
 /** Les points près d'une baie, en mètres. */
 export type PointDeBaie = readonly [u: number, v: number, w: number];
@@ -247,6 +247,22 @@ export function trancher(profondeur: HautLu, maillage: HautLu | null): HautLu {
   return { ...profondeur, accord: false };
 }
 
+/** RoomPlan a-t-il vu un meuble haut là où l'on lit une boîte ? C'est lui, la boîte. */
+function unMeubleLa(s: SurfaceData, objets: readonly ObjectData[]): boolean {
+  const t = s.transform;
+  if (!t) return false;
+  const haut = t[13] + s.height / 2;
+  return objets.some((o) => {
+    if (o.category !== 'storage' && o.category !== 'refrigerator') return false;
+    const [dx, dz] = [o.transform[12] - t[12], o.transform[14] - t[14]];
+    const u = Math.abs(dx * t[0] + dz * t[2]);
+    const w = Math.abs(dx * -t[2] + dz * t[0]);
+    const [bas, dessus] = [o.transform[13] - o.height / 2, o.transform[13] + o.height / 2];
+    // Au-dessus de la baie sur au moins dix centimètres, contre son mur.
+    return u < (s.length + o.width) / 2 - 0.1 && w < o.depth / 2 + 0.25 && bas < haut + 0.2 && dessus > haut + 0.1;
+  });
+}
+
 /**
  * LE RELEVÉ, SES BAIES TRANCHÉES. Une fois, à l'arrivée : les points bruts
  * s'arrêtent ici, ni le plan, ni le relevé gardé, ni le diagnostic ne les
@@ -263,7 +279,8 @@ export function avecLesHautsLus<R extends ScanResult>(r: R): R {
       hauts[s.id] = { etat: 'pasRegarde', raison: 'cote', vu: 0 };
       continue;
     }
-    const lu = trancher(lireLeHaut(enPoints(a.profondeur), s.length), a.maillage.length ? lireLeHaut(enPoints(a.maillage), s.length) : null);
+    const dit = trancher(lireLeHaut(enPoints(a.profondeur), s.length), a.maillage.length ? lireLeHaut(enPoints(a.maillage), s.length) : null);
+    const lu: HautLu = dit.coffre && unMeubleLa(s, r.objects ?? []) ? { etat: 'rien', raison: 'boite', preuves: dit.preuves, vu: dit.vu } : dit;
     hauts[s.id] = { ...lu, regard: a.regard, ...(lu.etat === 'pasRegarde' ? { raison: pourquoiPasRegarde(a.regard) } : {}) };
   }
   return { ...(reste as R), hauts };

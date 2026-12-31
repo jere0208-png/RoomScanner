@@ -69,6 +69,57 @@ Trente secondes, une pièce avec une fenêtre à coffre, rideaux ouverts, viser 
 4. `ancresMax` et la même ligne côté maillage.
 Si 2 et 3 sont bons : lecteur neuf sur la profondeur. Si 2 est bon et 3 faux : viser plus près, puis revoir la promesse. Si 2 est faux : la demander, et recommencer. Un scan de dix secondes suffit pour 1 et 2, pas pour 3.
 
+## LE SCAN TRANCHE SEUL (31/12/2026)
+Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.
+
+**Quatre états par baie**, du natif au plan (`hautVu`) et au diagnostic (`reliefs.hauts`) :
+| État | Ce qu'on en fait |
+|---|---|
+| coffre | posé, sans rien demander |
+| rien | regardé, et il n'y a rien |
+| doute | quelque chose avance, sans preuve suffisante : ni dessin ni question, un compte |
+| pas regardé | ni dessin ni question, un compte et sa cause : jamais dans l'image, de trop loin (3,50 m), trop vite (90° par seconde), rien de sûr |
+
+La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de sa largeur (`coffrePropose`, `questions-scan.md`).
+
+**Trois défauts qui rendaient la profondeur muette, corrigés.**
+1. Aucun coffre ne se lisait dans la profondeur : `profilsAuDessus` ne reçoit que les sommets du maillage. Sans maillage, comme sur l'iPhone du patron, il n'y avait rien à attendre.
+2. Le nuage général prend un pixel sur trente-six et jette ce qu'il n'a vu qu'une fois. Autour des baies, `RoomScanAbords.swift` en prend un sur quatre (deux secondes devant une fenêtre, Swift déroulé sur Linux : 473 points sur la face du coffre au lieu de 60).
+3. Notre filtre d'arêtes (3 % entre voisins) jetait le DESSOUS des coffres, vu de biais. C'est la seule preuve qu'une boîte n'est pas un tissu. Près des baies, une pente régulière passe pour une surface.
+
+**Le lecteur** (`geometry/hautDeBaie.ts`) : face plane, dessous vu, au ras de la baie, de sa largeur (il mesure la largeur). Le maillage ne conclut jamais « rien » : aplati, il l'aurait dit 154 fois sur 160 devant un vrai coffre. Il ne fait que confirmer. Un meuble haut que RoomPlan a vu là l'emporte.
+
+**Avant et après.** 120 coffres (6 à 25 cm), 294 pièges (rideaux, cantonnières, tissus tendus, stores, climatiseurs, meubles hauts), 90 murs nus ; tirages 501 à 503, jamais vus pendant le réglage.
+| Conditions | Coffres posés | Doutes | Pas regardés | « Rien » à tort | FAUX coffres sur 294 |
+|---|---|---|---|---|---|
+| AVANT, sans maillage (l'iPhone du patron) | 0 | 0 | 120 | 0 | 0 |
+| AVANT, maillage fin | 94 | – | – | – | **86** |
+| AVANT, maillage aplati | 0 | – | – | 120 | 2 |
+| Bon scan, profondeur seule | 84 | 31 | 3 | 2 | 2 |
+| Bon scan, plus un maillage fin | 94 | 21 | 3 | 2 | 2 |
+| Scan court (un passage) | 78 | 33 | 7 | 2 | 0 |
+| Scan court, sans les corrections 2 et 3 | 1 | 84 | 26 | 9 | 0 |
+| Bon scan, sans la correction 3 | 38 | 78 | 2 | 2 | 0 |
+| Bruit doublé (2 cm) | 32 | 80 | 3 | 5 | 2 |
+| Profondeur lissée sur 2 cm | 18 | 97 | 0 | 5 | 4 |
+| Dessous illisible * | 0 | 116 | 1 | 3 | 0 |
+| Haut jamais visé * | 0 | 0 | 120 | 0 | 0 |
+
+\* Tirages 401 à 403 ; le lecteur a été durci ensuite. Sur les murs nus, aucun faux coffre ; dix doutes sur 90 à bruit doublé, aucun sinon. La ligne « maillage aplati » d'avant vient des tirages 401 à 403.
+
+- L'ÉPAISSEUR COMMANDE. Au bon scan, 65 coffres sur 77 se posent à partir de 12 cm d'avancée ; 19 sur 43 en dessous. Un dessous de 8 cm donne trop peu de points.
+- LA BOÎTE PROFONDE : 22 vraies sur 42 posent la question, aucun meuble qui déborde de la fenêtre sur 42 ; 5 pièges sur 294 la posent (des meubles hauts de la largeur de la baie).
+- L'HYPOTHÈSE QUI DÉCIDE DE TOUT : la profondeur de l'iPhone est-elle lissée sur les arêtes ? Si oui, il restera surtout des doutes silencieux. `pente`, `dessous` et `plis` de chaque baie partent au diagnostic pour le savoir.
+
+**La photo redressée ne tranche pas : écartée.** Mesuré en lui prêtant un œil PARFAIT (elle voit toujours un bord bas droit, de la largeur de la baie, avec son ombre). Tirages 401 et 402, bon scan : 13 coffres douteux deviennent certains, et 28 faux apparaissent sur 196 pièges, dont 27 tissus tendus. Un tissu tendu a le même bord et la même ombre. Elle pourrait au mieux ÉCARTER un rideau, que la profondeur écarte déjà.
+
+**Moins de « pas regardé », sans corvée : à trancher avant de coder.**
+1. Invisible : garder la profondeur du haut des murs AVANT que RoomPlan n'annonce la fenêtre. À faire si le diagnostic montre des baies « sans point » annoncées tard.
+2. Visible, sans un mot : sur le plan qui se dessine pendant le scan, le trait d'une fenêtre se remplit quand son dessus a été vu. Rien ne clignote, rien ne bloque.
+3. Écarté : « Visez le haut de la fenêtre ». C'est une corvée.
+
+**Ce que le prochain scan dira** (`reliefs.hauts.mesures`, une ligne par baie, sans place ni nom) : `regard` (dans l'image, de près, lentement), `faibles` (pixels dont l'iPhone doute), `vu`, `avance`, `dessous`, `pente`, `plis`. À surveiller : le temps du plan (`attentePlan`) ; lire une baie prend 11 ms sur Node, davantage sur l'iPhone.
+
 ## Fait le 30/12/2026
 1. LE RELIEF DEMANDÉ (`RoomScanRelief.swift`, règle pure dans `RoomScanReliefRegle.swift`). Dès iOS 17, à chaque départ de RoomPlan (début, reprise, pièce de plus), sans réinitialiser le suivi. Trois relances au plus pour tout le relevé. Retour au scan d'avant : iPhone chaud, moins de 300 Mo de mémoire deux secondes de suite, suivi jamais revenu en 15 s, caméra sous 20 images/s trois mesures de suite, session tombée, app fermée pendant un scan. Le maillage déjà relevé est gardé.
 2. DEUX MATIÈRES COMPARÉES (`RoomScanLecture.swift`). La profondeur « très sûre » s'accumule deux fois par seconde, dans l'image que le releveur de couleurs tient déjà : pas un lecteur de plus. À la fin, sur les mêmes carreaux de 10 cm, on compte ceux que chaque matière voit de 6 à 35 cm devant leur mur, dont ceux au haut des baies. Et par baie, l'avancée médiane (mm) par tranche de 5 cm, de 30 cm sous son haut à 60 au-dessus : c'est elle qui se compare au mètre.
@@ -110,7 +161,7 @@ Si 2 et 3 sont bons : lecteur neuf sur la profondeur. Si 2 est bon et 3 faux : v
 - TROIS SCANS : meubles déplacés, portes retirées et réglages tenaient au deuxième scan, pas au troisième. Corrigé (`retouchestroisscans`).
 - BANC DU FUTUR LECTEUR (`tools/epreuves/scenesDuScan.ts`), sans le lecteur. Dispersion de la face en profondeur : plis 13 mm, coffre 7, tissu tendu 7 : la face seule ne sépare pas un tissu tendu d'un coffre.
 - 300 Mo de mémoire minimale : un choix, à régler sur `memoireLibreMin` du relevé du patron.
-- RÈGLE : un coffre reconnu devient UNE question. Rien n'est dessiné ni compté sans « Oui » ; « Non » ne se redemande jamais. La branche `tour/coffre-question` porte ces réponses (`coffrePropose`, `coffreRefuse`, `repondreAuCoffre`) ; sa bulle est remplacée par les pages de fin de scan (`questions-scan.md`).
+- RÈGLE (remplacée le 31/12, voir « Le scan tranche seul ») : un coffre reconnu devient UNE question. Rien n'est dessiné ni compté sans « Oui » ; « Non » ne se redemande jamais. La branche `tour/coffre-question` porte ces réponses (`coffrePropose`, `coffreRefuse`, `repondreAuCoffre`) ; sa bulle est remplacée par les pages de fin de scan (`questions-scan.md`).
 
 ## À vérifier sur iPhone
 Un scan court, sans filmer l'écran, RIDEAUX OUVERTS, d'une pièce avec un coffre qui dépasse ; avancée ET hauteur du coffre au mètre, dans la note. Puis bouton rouge, une note, envoyer. Les nombres disent :
@@ -150,7 +201,7 @@ Proposé, dans cet ordre : (a) un SEUL lecteur, cinq fois par seconde, qui distr
 
 ### 6. Sembler intelligente
 **Dire ce qu'elle comprend**, quand les quatre conditions sont réunies, une fois, deux secondes, léger retour au doigt : « Coffre de volet · 20 cm », « Gaine · 60 × 25 cm », « Retour de mur · 12 cm ». Jamais annoncé puis retiré : le candidat doit tenir trois secondes avant d'être dit, et si le calcul final le contredit, il devient une question : il ne reste pas sur le plan.
-**Demander UNE chose** quand une baie n'a pas été vue au-dessus : « Visez le haut de la fenêtre ». Elle part dès que c'est vu. Trois par pièce au plus.
+(Écarté le 31/12.) **Demander UNE chose** quand une baie n'a pas été vue au-dessus : « Visez le haut de la fenêtre ». Elle part dès que c'est vu. Trois par pièce au plus.
 **Le doute, après, sur le plan** : « Avancée de 22 cm : mur ou meuble ? ». Sans réponse, pointillé, hors des surfaces. Trois au plus.
 **Quand rien n'a été lu** : « Reliefs non lus sur ce scan. Ajoutez-les sur le plan. »
 Une seule file de messages, celle qui existe (mur douteux, chaleur, mur manquant) : chaleur, puis mur manquant, puis demande, puis annonce. Rien pendant une phrase d'Apple, rien de 40 à 88 points sous la marge haute. Lecture en direct : hors du fil principal, une fois toutes les deux secondes, seulement les murs dont les points ont changé.

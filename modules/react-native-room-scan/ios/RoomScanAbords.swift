@@ -35,8 +35,8 @@ struct AbordsDesBaies {
   static let PORTEE: Float = 3.5
   /// Un quart de tour à la seconde : l'image et sa pose ne vont plus ensemble.
   static let TROP_VITE: Float = 1.57
-  static let POINTS_RENDUS = 7000
-  static let SOMMETS_RENDUS = 3000
+  static let POINTS_RENDUS = 5000
+  static let SOMMETS_RENDUS = 2000
 
   /// La caméra d'une image, réduite à ce qui place un point dedans.
   struct Oeil {
