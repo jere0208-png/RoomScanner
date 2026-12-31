@@ -18,6 +18,7 @@ import { StripBar, type StripAction } from '../src/components/StripBar';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { libelleDuGeste } from '../src/store/libelleDuGeste';
+import { ICONE_EPAISSEUR } from '../src/ui/iconesOuvertures';
 import { FONDU, pagesDeGestes } from '../src/ui/pagesDeGestes';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
@@ -86,4 +87,11 @@ it('la fenêtre qui s’ouvre reprend le mot touché', () => {
 
 it('« Annuler » nomme le geste du même mot', () => {
   expect(libelleDuGeste('natureMur:n')).toBe('type de mur');
+});
+
+it('« Épaisseur » montre un mur entre deux flèches : l’ancien dessin ne disait rien à personne', () => {
+  const actions = choisirUnMur();
+  expect(actions.find((a) => a.label === 'Épaisseur')!.icone).toBe(ICONE_EPAISSEUR);
+  // Le même dessin ailleurs voudrait dire autre chose.
+  expect(actions.filter((a) => a.icone === ICONE_EPAISSEUR)).toHaveLength(1);
 });

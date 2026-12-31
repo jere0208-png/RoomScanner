@@ -11,3 +11,9 @@ export const ICONE_MIROIR =
 /** Deux panneaux sous un même rail, qui s'écartent. */
 export const ICONE_COULISSE =
   'M3 2.5h18a1 1 0 0 1 1 1v.8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-.8a1 1 0 0 1 1-1ZM3.5 7H8a1 1 0 0 1 1 1v12.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM6.4 11.4 4 14.2 6.4 17ZM16 7h4.5a1 1 0 0 1 1 1v12.5a1 1 0 0 1-1 1H16a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM17.6 11.4 20 14.2 17.6 17Z';
+/** Un mur pris entre deux flèches : montrée seule, elle s'est lue « changer l'épaisseur du mur » (31/12). */
+export const ICONE_EPAISSEUR =
+  'M10.8 2.5H13.2A1.6 1.6 0 0 1 14.8 4.1V19.9A1.6 1.6 0 0 1 13.2 21.5H10.8A1.6 1.6 0 0 1 9.2 19.9V4.1A1.6 1.6 0 0 1 10.8 2.5ZM8.2 12 4 8V11H.8V13H4V16ZM15.8 12 20 8V11H23.2V13H20V16Z';
+/** Un objet et la flèche qui le tourne : ronde et seule, elle se lisait « Annuler » (31/12). */
+export const ICONE_TOURNER =
+  'M11.6 2.1A9.6 9.6 0 0 1 21.2 11.5H22.6A.8.8 0 0 1 23.2 12.8L20.7 15.8A.8.8 0 0 1 19.5 15.8L17 12.8A.8.8 0 0 1 17.6 11.5H19A7.4 7.4 0 0 0 11.6 4.3A1.1 1.1 0 0 1 11.6 2.1ZM5 7.6L12.3 9.6A1.5 1.5 0 0 1 13.4 11.4L11.4 18.8A1.5 1.5 0 0 1 9.6 19.9L2.2 17.9A1.5 1.5 0 0 1 1.1 16.1L3.1 8.7A1.5 1.5 0 0 1 5 7.6Z';
