@@ -2524,10 +2524,10 @@ interface PlanCoupe {
  * LE PLAN COUPÉ EN FEUILLES REPÉRÉES — revue des exports : trente pièces
  * tenaient sur une A4 au 1:125, les cotes et les symboles les uns sur les
  * autres. Au-delà du 1:100, le plan d'ensemble situe, et chaque zone a sa
- * feuille au 1:50 (au 1:75 s'il en fallait plus de six), comme un architecte
+ * feuille au 1:50, ou au 1:75 s'il en fallait plus de six — comme un architecte
  * coupe un grand niveau. On coupe entre les pièces, jamais dedans.
  */
-function decouperLePlan(ctx: Pick<SheetContext, 'walls' | 'rooms'>): PlanCoupe | null {
+function decouperLePlan(ctx: Pick<SheetContext, 'walls' | 'rooms' | 'fixtures' | 'ceiling'>): PlanCoupe | null {
   const murs = ctx.walls.filter((w) => w.type === 'wall');
   if (murs.length === 0) return null;
   const trame = planFrameAngle(ctx.walls);
@@ -2545,11 +2545,13 @@ function decouperLePlan(ctx: Pick<SheetContext, 'walls' | 'rooms'>): PlanCoupe |
     z1: Math.max(...bs.map((b) => b.z1)),
     pieces: bs.flatMap((b) => b.pieces ?? []),
   });
-  // La place du dessin dans `planPage`, marges de cotes et légende courante comprises.
+  // La place du dessin dans `planPage`, marges de cotes et légende comprises :
+  // celle de l'appareillage prend cinq centimètres.
+  const legende = (ctx.fixtures?.length ?? 0) + (ctx.ceiling?.length ?? 0) > 0 ? 130 : 20;
   const besoin = (b: Boite4) =>
     Math.max(
       echelleNormalisee(FRAME.w - 100, b.x1 - b.x0).ratio,
-      echelleNormalisee(FRAME.h - TITLE_H - 100 - BANDEAU - 60, b.z1 - b.z0).ratio,
+      echelleNormalisee(FRAME.h - TITLE_H - 100 - BANDEAU - legende, b.z1 - b.z0).ratio,
     );
   if (besoin(boite(murs.flatMap((w) => [w.a, w.b]))) <= 100) return null;
   const pieces: Boite4[] = roomParts(ctx.walls, ctx.rooms)
@@ -3082,7 +3084,8 @@ function planPage(
     // l'aperçu s'applique tel quel, et un plan agrandi allait jusqu'à
     // traverser le cartouche.
     d.save();
-    d.clip(FENETRE_PLAN.x, FENETRE_PLAN.y, FENETRE_PLAN.w, FENETRE_PLAN.h);
+    // Une zone montre ses voisines : elles s'arrêtent sous le sous-titre.
+    d.clip(FENETRE_PLAN.x, FENETRE_PLAN.y, FENETRE_PLAN.w, FENETRE_PLAN.h - (zone ? 14 : 0));
     /*
       UNE ÉCHELLE VRAIE, PAS UNE MISE À LA FEUILLE.
 
@@ -5822,19 +5825,24 @@ function planPage(
         d.clipContours([feuille, cadre(dansF(p), dansF(q))]);
         d.poly(feuille, '#FFFFFF', null, 0, false, 0.7);
         d.restore();
-        if (colonnesLegende.length > 0) drawLegendBox(d, FRAME.x + 16, legendeY, legendeW, colonnesLegende);
+        // Sous une zone du haut, le plan continue jusque derrière la légende.
+        if (colonnesLegende.length > 0) {
+          if (p.y > F.y) d.rect(F.x, F.y, F.w, legendeY + legendeH + 4 - F.y, '#FFFFFF', null);
+          drawLegendBox(d, FRAME.x + 16, legendeY, legendeW, colonnesLegende);
+        }
       }
+      const basLibre = zone && colonnesLegende.length > 0 ? legendeY + legendeH + 8 : F.y;
       for (const z of coupe.zones) {
         const [p, q] = [surLaPage(z.x0, z.z1), surLaPage(z.x1, z.z0)];
         if (z === zone) continue;
         const [x0, x1] = [Math.max(p.x, F.x), Math.min(q.x, F.x + F.w)];
-        const [y0, y1] = [Math.max(p.y, F.y), Math.min(q.y, F.y + F.h)];
+        const [y0, y1] = [Math.max(p.y, basLibre), Math.min(q.y, F.y + F.h - 14)];
         if (x1 - x0 < 1 || y1 - y0 < 1) continue;
         if (zone) {
           if (x1 - x0 > 16 && y1 - y0 > 16) lettre({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, z.lettre, 8);
           continue;
         }
-        d.poly([p, { x: q.x, y: p.y }, q, { x: p.x, y: q.y }], null, BLEU_REPERE, 0.9, true);
+        d.poly([p, { x: q.x, y: p.y }, q, { x: p.x, y: q.y }], null, BLEU_REPERE, 1.8);
         // La lettre au plus près du coin haut gauche, là où rien n'est écrit.
         const R0 = 9;
         let place = { x: p.x + R0 + 3, y: q.y - R0 - 3 };
@@ -6722,6 +6730,16 @@ function hauteurDuTirage(n: number): number {
 }
 
 /** Le tableau de tirage, posé en haut de `box`. */
+/** « (Chambre 1, Chambre 2 + 6) » : une liste de pièces trop longue compte celles qui restent, au lieu de couper un nom. */
+function sansCouperDePiece(texte: string, corps: number, place: number): string {
+  const bouts = texte.split(', ');
+  for (let k = bouts.length; k > 0; k--) {
+    const t = k === bouts.length ? texte : `${bouts.slice(0, k).join(', ')} + ${bouts.length - k})`;
+    if (largeurDuTexte(t, corps) <= place) return t;
+  }
+  return texte;
+}
+
 function dessinerLeTirage(
   d: Draw,
   rows: SchemaRow[],
@@ -6841,6 +6859,16 @@ function tiragePage(ctx: SheetContext, sheet: string, rows: SchemaRow[]): string
   return d.stream();
 }
 
+/** Cette gaine finit-elle dans la zone ? Au nu du mur près. */
+function arriveDansLaZone(walls: WallSeg[], path: { x: number; z: number }[], zone: ZoneDuPlan): boolean {
+  const fin = path[path.length - 1];
+  if (!fin) return false;
+  const a = -planFrameAngle(walls);
+  const x = fin.x * Math.cos(a) - fin.z * Math.sin(a);
+  const z = fin.x * Math.sin(a) + fin.z * Math.cos(a);
+  return x > zone.x0 - 0.3 && x < zone.x1 + 0.3 && z > zone.z0 - 0.3 && z < zone.z1 + 0.3;
+}
+
 /** « A à D » : les zones d'un plan coupé. */
 const lettresDes = (c: PlanCoupe) => `${c.zones[0].lettre} ${c.zones.length > 2 ? 'à' : 'et'} ${c.zones[c.zones.length - 1].lettre}`;
 
@@ -6850,10 +6878,10 @@ function gainesPage(
   rows: SchemaRow[],
   /** Le niveau du tableau, quand ce n'est pas celui-ci. */
   tableauA?: string,
-  coupe?: PlanCoupe & { ici?: ZoneDuPlan },
+  coupe?: PlanCoupe & { ici: ZoneDuPlan },
 ): string {
   const zone = coupe?.ici;
-  // Sur une zone, le plan seul : le tirage est à la feuille d'ensemble, ou sur la sienne.
+  // Coupé, le plan prend toute la place : le tirage a sa feuille.
   const aPart = !!zone || tirageAPart(rows.length);
   /*
     LE TABLEAU SOUS LE PLAN, pas à côté.
@@ -6880,8 +6908,7 @@ function gainesPage(
       'Passage en plafond, retombées le long des murs (triangle au pied du ' +
       'tracé). Diamètres calculés au tiers de remplissage, sur les fils que ' +
       'porte la gaine (navettes et retours compris).' +
-      (tableauA ? ` Tableau : ${tableauA}.` : '') +
-      (coupe && !zone ? ` Le détail est aux feuilles ${lettresDes(coupe)}.` : ''),
+      (tableauA ? ` Tableau : ${tableauA}.` : ''),
     arrivee: !!tableauA,
     // La légende d'appareillage se tait : la feuille parle de tirage, et
     // deux boîtes cherchant le coin le plus libre finissent l'une sur
@@ -9186,7 +9213,7 @@ export function buildMaterialPdf(
       y -= 10;
       if (r.modules.length === 0) ligne('Rangée de réserve', '', { indent: 10, grey: true });
       for (const m of r.modules) {
-        ligne(`${m.numero} — ${m.legende}`, '', { indent: 10, grey: true });
+        ligne(sansCouperDePiece(`${m.numero} — ${m.legende}`, 10, w - 11), '', { indent: 10, grey: true });
       }
       y -= 8;
     }
@@ -10187,7 +10214,7 @@ function planifierUnNiveau(
       coupe
         ? planPage(
             // L'ensemble situe : la maçonnerie, les noms, les cotes de façade.
-            { ...ctx, routes: undefined, fixtures: [], ceiling: [], objects: [], notes: [], mesures: [], reperesMenuiseries: false },
+            { ...ctx, routes: undefined, fixtures: [], ceiling: [], objects: [], notes: [], mesures: [], reperesMenuiseries: false, mursNumerotes: [] },
             n,
             opts.plan,
             opts.measures2D ?? true,
@@ -10345,26 +10372,28 @@ function planifierUnNiveau(
     // Les seuls départs tracés sur ce niveau : le tableau, lui, est celui de la maison.
     const ici = new Set((scan.routes ?? []).map((r) => schemas?.marks.get(r.id)));
     const rangs = (schemas?.rows ?? []).filter((r) => !schemas?.maison || ici.has(r.mark));
-    electricite.push({
-      genre: 'gaines',
-      titre: 'Plan des gaines',
-      intitule: 'Plan des gaines',
-      partie: ELEC,
-      fabriquer: (n) => gainesPage(ctx, n, rangs, opts.tableauA, coupe ?? undefined),
-      // `gainesPage` dessine sur `planPage`, cheminement compris.
-      depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs, opts.tableauA] },
-    });
-    for (const zone of coupe?.zones ?? []) {
+    /*
+      COUPÉ, PAS DE FEUILLE D'ENSEMBLE : au 1:125, trente circuits partant du
+      tableau n'étaient qu'un écheveau. Chaque zone ne porte que les gaines qui
+      y arrivent, et le tirage a sa feuille.
+    */
+    for (const zone of coupe?.zones ?? [undefined]) {
+      const quoi = zone ? `Plan des gaines, zone ${zone.lettre}` : 'Plan des gaines';
+      const routes = zone ? (ctx.routes ?? []).filter((x) => arriveDansLaZone(ctx.walls, x.path, zone)) : ctx.routes;
+      const arrivent = new Set((routes ?? []).map((x) => schemas?.marks.get(x.id)));
+      const lignes = zone ? rangs.filter((x) => arrivent.has(x.mark)) : rangs;
       electricite.push({
         genre: 'gaines',
-        titre: `Plan des gaines, zone ${zone.lettre}`,
-        intitule: `Plan des gaines, zone ${zone.lettre}`,
+        titre: quoi,
+        intitule: quoi,
         partie: ELEC,
-        fabriquer: (n) => gainesPage(ctx, n, rangs, opts.tableauA, { ...coupe!, ici: zone }),
-        depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs, opts.tableauA, zone.lettre] },
+        fabriquer: (n) =>
+          gainesPage(zone ? { ...ctx, routes } : ctx, n, lignes, opts.tableauA, zone ? { ...coupe!, ici: zone } : undefined),
+        // `gainesPage` dessine sur `planPage`, cheminement compris.
+        depend: { ctx, lit: LU_PAR_LE_PLAN, args: [rangs, opts.tableauA, zone?.lettre] },
       });
     }
-    if (tirageAPart(rangs.length)) {
+    if (coupe || tirageAPart(rangs.length)) {
       electricite.push({
         genre: 'gaines',
         titre: 'Tirage des gaines',

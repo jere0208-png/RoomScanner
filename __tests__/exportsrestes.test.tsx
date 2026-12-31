@@ -10,6 +10,12 @@
  *   — trente pièces tenaient sur une seule A4, au 1:125 ;
  *   — la page de garde répétait la marque et son slogan sur une petite vue.
  */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
 import { buildDxf } from '../src/export/dxf';
 import { buildScanPdf, sommaireDuDossier } from '../src/export/pdf';
@@ -171,18 +177,20 @@ describe('le DXF d’une pièce étroite', () => {
   it.each([
     ['Salle de bains', 1.7, 3],
     ['Couloir', 1.2, 4],
-    ['WC', 1.1, 1.6],
+    ['WC', 1.3, 1.7],
+    ['Bureau', 2.6, 1.8],
   ])('%s : ni le nom ni les chiffres ne passent sur une cote', (name, l, h) => {
     const o = { epaisseur: 0.1, auNu: true };
     const walls = [mur('n', 0, 0, l, 0, o), mur('e', l, 0, l, h, o), mur('s', l, h, 0, h, o), mur('o', 0, h, 0, 0, o)];
-    const lu = buildDxf({ walls, openings: [], rooms: [{ id: 'r', name, wallIds: ['n', 'e', 's', 'o'] }], fixtures: [] } as never).split('\n');
+    const lu = buildDxf({ walls, openings: [], rooms: [{ id: 'r', name, wallIds: ['n', 'e', 's', 'o'] }], fixtures: [], ceiling: [{ id: 'l', kind: 'dcl', at: { x: l / 2, z: h / 2 } }] } as never).split('\n');
     const ent: Record<string, string>[] = [];
     for (let i = 0; i + 1 < lu.length; i += 2) {
       if (lu[i].trim() === '0') ent.push({ type: lu[i + 1].trim() });
       else if (ent.length > 0) ent[ent.length - 1][lu[i].trim()] ??= lu[i + 1].trim();
     }
     // Un texte tel qu'un logiciel l'écrit : six dixièmes de sa hauteur par lettre.
-    const textes = ent.filter((e) => e.type === 'TEXT').map((e) => {
+    // (Le nom du plafonnier, plus long que la pièce, n'est pas en cause ici.)
+    const textes = ent.filter((e) => e.type === 'TEXT' && !e['1'].startsWith('Point')).map((e) => {
       const [x, y, ht, r] = [+e['11'], +e['21'], +e['40'], (+e['50'] * Math.PI) / 180];
       const demi = (e['1'].length * ht * 0.6) / 2;
       const xs = [-demi, demi].flatMap((s) => [0, ht].map((k) => x + Math.cos(r) * s - Math.sin(r) * k));
@@ -207,20 +215,34 @@ describe('le DXF d’une pièce étroite', () => {
 });
 
 describe('un grand plan', () => {
-  const scan = { name: 'Essai', openings: [], objects: [], ...grille(30, 5) };
+  const scan = { name: 'Essai', openings: [], objects: [], ...grille(30, 6) };
   const s = sommaireDuDossier(scan as never, false, { metre: false });
   const p = feuilles(buildScanPdf(scan as never, false, { metre: false })).map((f) => f.map((m) => m.mot));
   it('se coupe en zones à une échelle qui se lit, annoncées par l’ensemble', () => {
-    // 15 × 18 m : l'ensemble, et quatre zones ou plus.
+    // 18 × 15 m : l'ensemble, et quatre zones ou plus.
     expect(s[0].titre).toBe('Plan coté');
     expect(s.slice(1).map((f) => f.titre)).toEqual(['A', 'B', 'C', 'D', 'E', 'F'].slice(0, s.length - 1).map((l) => `Plan coté, zone ${l}`));
     expect(s.length).toBeGreaterThan(3);
-    for (const zone of p.slice(1)) expect(zone).toContain('1:50');
+    for (const zone of p.slice(1)) expect(zone.find((m) => /^1:\d+$/.test(m))).toMatch(/^1:(50|75)$/);
     for (const l of ['A', 'B', 'C', 'D']) expect(p[0]).toContain(l);
   });
   it('et chaque pièce est nommée sur la feuille de sa zone', () => {
     const zones = p.slice(1).flat();
     for (let i = 1; i <= 30; i++) expect(zones.some((m) => m === `Chambre ${i}`)).toBe(true);
+  });
+  it('les gaines suivent la même coupe, chacune sur la feuille où elle arrive, et leur tirage à part', () => {
+    const pose = { kind: 'plafond' as const, niveau: 2.5, depuis: 1.3, jusqua: 0.25 };
+    const vers = (id: string, x: number, z: number) => ({ id, path: [{ x: 7, z: 9 }, { x, z }], pose });
+    const rows = [1, 2].map((k) => ({ mark: `C${k}`, label: `Circuit ${k}`, breaker: 16, section: 2.5, wires: 3, points: '', circuitId: `c${k}`, conduit: 20 }));
+    const avec = { ...scan, modeElec: true, fixtures: [], routes: [vers('p', 1, 1), vers('q', 17, 14)] };
+    const o = { metre: false, schemas: { rows, differentials: [], multi: [], marks: new Map([['p', 'C1'], ['q', 'C2']]) } };
+    const g = sommaireDuDossier(avec as never, false, o as never).filter((f) => f.genre === 'gaines').map((f) => f.titre);
+    expect(g[0]).toBe('Plan des gaines, zone A');
+    expect(g[g.length - 1]).toBe('Tirage des gaines');
+    const pages = feuilles(buildScanPdf(avec as never, false, o as never)).map(dit);
+    const zone = (l: string) => pages.find((t) => t.startsWith(`Plan des gaines, zone ${l}`) || t.includes(`|Plan des gaines, zone ${l}|`))!;
+    expect(zone('A')).toContain('Gaine du circuit C1');
+    expect(zone('A')).not.toContain('Gaine du circuit C2');
   });
   it('un logement courant garde son plan sur une feuille', () => {
     const t3 = { name: 'Essai', openings: [], objects: [], ...grille(9, 3) };

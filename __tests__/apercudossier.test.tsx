@@ -241,7 +241,7 @@ describe('abonné : le dossier net, et il part', () => {
 });
 
 describe('chaque réglage change le dossier sous les yeux', () => {
-  // Le métré emmène le carnet des menuiseries qui le suit : deux feuilles.
+  // Le métré emmène le carnet des menuiseries qui le suit : sur la même feuille, le logement est petit.
   it('retirer le métré retire ses feuilles', async () => {
     const t = monter(true);
     await bâtir();
@@ -249,7 +249,7 @@ describe('chaque réglage change le dossier sous les yeux', () => {
     const avant = compte();
     const metre = t.root.findAllByType(Switch).find((s) => s.props.accessibilityLabel === 'Métré')!;
     act(() => metre.props.onValueChange(false));
-    expect(compte()).toBe(avant - 2);
+    expect(compte()).toBe(avant - 1);
   });
 });
 
