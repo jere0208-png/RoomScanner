@@ -1,0 +1,38 @@
+# ESSAI SEULEMENT, jamais fusionné : une image de chaque page, dans l'ordre où un nouveau les rencontre.
+name: Essai pages
+on: { push: { branches: [essai/pages] } }
+concurrency: { group: essai-pages, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { lot: ["chemin", "accueil,plan", "maquette,edition", "profil,mesplans,dessiner", "piece,mur,meuble", "premier,scan,fin,fin-incomplet,fin-vide"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p sortie
+          if [ "${{ matrix.lot }}" = chemin ]; then node tools/essai-pages/chemin.js sortie 2>&1 | tee sortie/lu.txt
+          else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
+      - run: echo "NOM=$(echo '${{ matrix.lot }}' | tr ',' '-')" >> "$GITHUB_ENV"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pages-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
+  publier:
+    if: always()
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "pages-*", path: vues }
+      - run: |
+          cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Pages ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/pages-vues
