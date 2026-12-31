@@ -36,7 +36,24 @@ const dessiner = (geste) => async (t) => { await t.page.evaluate(`(() => { ${AID
 const SCAN = ['Commencer le scan', 7500, 'Terminer', 2500, 'Continuer avec ce plan', 8000];
 const T = { width: 393 };
 /** Un mot = on le touche ; un nombre = on attend ; [nom] = on photographie ; une fonction = on la fait. */
+/** Une seule prise sur le plan d'exemple : `faux` la met à 2 cm du sol. */
+const UNE = (faux) => async (t) => { await t.page.evaluate((faux) => { const s = window.essai.scan, f = s.getState().fixtures.find((x) => x.kind === 'prise'); s.setState({ fixtures: [{ ...f, height: faux ? 0.02 : 0.3 }], ceiling: [] }); }, faux); await t.attendre(1200); };
+const CONTROLE = async (t) => { const b = await t.page.getByLabel(/^Contrôle/).first().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 1500); };
+/** Le bouclier proposé : gris sans compte s'il ne fait que manquer des choses, rouge et compté s'il y en a une de fausse. */
+const BOUCLIER = (faux) => `const b = [...document.querySelectorAll('[aria-label]')].find((e) => /^Contrôle/.test(e.getAttribute('aria-label'))); const n = document.querySelector('[data-testid="compte-alertes"]');
+  if (${faux}) n.querySelectorAll('*').forEach((e) => { if (/^\\d+$/.test(e.textContent.trim()) && !e.children.length) e.textContent = '${faux}'; }), (n.children.length ? 0 : (n.textContent = '${faux}'));
+  else { n.style.visibility = 'hidden'; const sombre = matchMedia('(prefers-color-scheme: dark)').matches, g = sombre ? '#7D8898' : '#8A94A3'; b.style.borderColor = g; b.querySelector('path').setAttribute('fill', g); for (const o of b.parentElement.children) if (o !== b && o !== n) o.style.visibility = 'hidden'; }`;
 const LOTS = {
+  norme: [
+    ['393 se-gros sombre', 'juste', { exemple: true, elec: true }, ['2D', 1200, UNE(false), ['plan-0'], dessiner(BOUCLIER(0)), ['plan-1'], CONTROLE, ['feuille-0'], async (t) => { const [n, m] = (await t.lire()).match(/B À corriger · (\d+)/) || []; console.log('manques', n, m); await dessiner(`const N = '${'$'}{m || '?'}'; const rouge = getComputedStyle([...document.querySelectorAll('[data-testid="jauge-controle"] *')].filter((e) => e.textContent.trim() === N).pop() || document.body).color; const D = ['rgb(229, 72, 77)', rouge]; const B = '#1F5BFF';
+      const ici = [...document.querySelectorAll('body *')].filter((e) => !e.closest('[data-testid="compte-alertes"]') && !/^Contrôle/.test(e.getAttribute('aria-label') || ''));
+      for (const e of ici) { const c = getComputedStyle(e); if (D.includes(c.color)) e.style.color = B; const f = c.backgroundColor; if (D.includes(f)) e.style.backgroundColor = B; else if (/^rgba\\(229, 72, 77/.test(f)) e.style.backgroundColor = '#E8EEFF';
+        for (const a of ['fill', 'stroke']) if (/^#E5484D$/i.test(e.getAttribute(a) || '')) e.setAttribute(a, B);
+        for (const k of e.childNodes) if (k.nodeType === 3) { k.textContent = k.textContent.replace(/^(\\d+) à corriger$/, '$1 à compléter').replace(/^À corriger$/, 'À compléter'); } }`)(t); }, ['feuille-1']]],
+    ['393', 'faux', { exemple: true, elec: true }, ['2D', 1200, UNE(true), ['plan-0'], dessiner(BOUCLIER(1)), ['plan-1'], CONTROLE, ['feuille-0']]],
+    ['393', 'mur', { exemple: true, elec: true }, ['2D', 1200, UNE(false), 'Édition', 1200, MUR, 'Élec', 1800, ['1-prise'], async (t) => { await t.page.evaluate(() => window.essai.scan.setState({ fixtures: [] })); await t.attendre(900); }, ['0-prise']]],
+    ['393', 'plans', { scan: 't2', elec: true }, [...SCAN, async (t) => { await t.page.evaluate(() => { const s = window.essai.scan, w = s.getState().walls.find((x) => x.type === 'wall'); s.setState({ fixtures: [{ id: 'p1', kind: 'prise', wallId: w.id, along: 1, height: 0.3, side: 1 }], dirty: true }); }); await t.attendre(800); }, ['plan'], 'Retour', 2500, 'Mes plans', 1500, ['0'], async (t) => { await t.page.evaluate(() => document.querySelectorAll('svg line').forEach((l) => { if (/8E1B1B/i.test(l.getAttribute('stroke') || '')) l.setAttribute('stroke', '#0B0D12'); })); }, ['1']]],
+  ],
   messages: [
     ['393 375 se se-gros sombre', 'normes', { exemple: true, elec: true }, ['2D', 1200, async (t) => t.page.evaluate(() => window.essai.scan.setState({ fixtures: [], ceiling: [] })), 600, 'Options du plan', 900, 'Normes auto', 900, ['fait'], 'Annuler', 900, ['annule']]],
     ['393 se se-gros sombre', 'recoin', {}, [RECOIN, ['avant'], NOIR, ['fait'], 'Annuler', 900, ['annule']]],

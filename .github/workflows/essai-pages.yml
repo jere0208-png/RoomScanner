@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["messages", "planches", "lire"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["norme", "messages", "lire"] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -33,13 +33,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/screens/ResultScreen.tsx __tests__/{faitpuisannule,lisibilite,alimentationsaprevoir}.test.tsx
+      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/export/pdf.ts src/geometry/{nfc15100,listedulogement}.ts __tests__/{normeattendlexport,faitpuisannule,lisibilite,alimentationsaprevoir}.test.tsx
         if: always()
-      - run: npx jest faitpuisannule lisibilite alimentationsaprevoir planvide plansconstruits normes gaines recoin placard motsdespremierespages annul historique toucherplan refairelescan
+      - run: npx jest faitpuisannule normeattendlexport materiel metrecsv exportsvus etagedanslaliste finelecsansfenetre grandpublicpartout lisibilite alimentationsaprevoir planvide plansconstruits normes gaines recoin placard motsdespremierespages annul historique toucherplan refairelescan
         if: always()
       - name: Les épreuves neuves doivent être rouges sur l'ancien code
         if: always()
-        run: git checkout -q 54b7c5f -- src && ! npx jest faitpuisannule
+        run: git checkout -q 54b7c5f -- src && ! npx jest faitpuisannule normeattendlexport
   suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
