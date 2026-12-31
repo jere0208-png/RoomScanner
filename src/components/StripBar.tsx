@@ -40,7 +40,7 @@ import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
-import { Presse } from './Presse';
+import { DELAI_EN_LISTE, Presse } from './Presse';
 
 export interface StripAction {
   label: string;
@@ -571,6 +571,8 @@ export function StripBar({
           const bouton = (
             <Presse
               key={a.label}
+              // La rangée se fait glisser : le doigt qui part ne creuse pas la pastille au passage.
+              unstable_pressDelay={DELAI_EN_LISTE}
               style={[
                 pale ? styles.bandeauBtnGhost : styles.bandeauBtn,
                 // Une icône seule tient dans un carré : le mot n'est pas là

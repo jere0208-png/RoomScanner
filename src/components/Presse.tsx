@@ -163,10 +163,11 @@ export function Presse({ style, children, fixe = false, opacite = PRESSE_OPACITE
         onPressOut?.(e);
       }}
       onPress={
-        onPress
+        // Une flèche agit au contact (`onPressIn`) et n'a pas d'`onPress` : son appui compte aussi.
+        onPress || onPressIn
           ? (e: GestureResponderEvent) => {
               gelee.valider();
-              onPress(e);
+              onPress?.(e);
             }
           : undefined
       }
