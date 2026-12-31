@@ -22,4 +22,4 @@
 9. **Ce qui manque ne se voit pas.** On a cru : « tout ce qui est à l'écran est juste, donc la pièce est juste » ; il n'y avait de plinthe nulle part, et vingt agents ont regardé ces murs. Penser : fermer l'app, énumérer le vrai du sol au plafond, puis rouvrir et cocher. Vaut aussi pour un écran, un document, un geste : qu'attendrait-on ici qui n'y est pas ?
    Contrôle : l'inventaire `docs/qualite/logement.md`, tenu par `specialiste-logement`.
 10. **Le banc décrit le logement, pas notre lecteur.** On a cru : « les coffres se lisent, 84 sur 120 » ; tous avaient la largeur de leur fenêtre, comme notre lecteur les cherche. Celui du patron allait d'un angle à l'autre : zéro. Penser : avant de compter, énumérer les formes d'une chose dans de vrais logements (où elle commence, où elle finit, ce qui pend devant, ce qu'elle cache), et les tirer sans regarder le lecteur.
-   Contrôle : `scenesDesRetombees.ts` ; `inventaire.ts`, écrit par un autre agent que celui du lecteur.
+   Contrôle : `tools/epreuves/scenesDesRetombees.ts`, et un inventaire du logement écrit par un autre agent que celui du lecteur.
