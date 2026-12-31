@@ -40,7 +40,7 @@ async function essayer({ plan, taille, sortie, theme, gros }) {
   const lire = () => t.page.evaluate(`(${relever})()`), dire = (...a) => t.page.evaluate(`(${commander})(${JSON.stringify(a)})`), lignes = []; let fautes = 0; const ici = `${plan} ${W}×${H}${theme === 'dark' ? ' sombre' : ''}${gros > 1 ? ` ×${gros * 100} %` : ''}`;
   const juger = (nom, l, vus) => { fautes += l.length; lignes.push(`${l.length ? 'FAUTE ' : '      '}${ici} ${nom} | ${vus}${l.length ? `, ${l.length} fautes` : ''}`, ...l.slice(0, 12).map((x) => `        ${x}`)); };
   try {
-    if (plan === 'exemple') await t.toucher('2D', 1200); else { await t.scanner(); await t.toucher('Continuer sur le plan', 1500); }
+    if (plan === 'exemple') await t.toucher('2D', 1200); else { await t.scanner(); await t.toucher('Continuer avec ce plan', 1500); }
     await t.toucher('Édition', 1000); const depart = await lire();
     const murs = async () => (await t.page.evaluate(`(${regarder})()`)).points.filter((p) => p.quoi.startsWith('mur:')); const m0 = await murs(); const reperes = new Map(m0.map((p) => [`${p.quoi} ${p.ou}`, p]));
     let z = 1; const glisses = [], hauteurs = facades(depart.cotes, m0); let lues = depart.cotes.length;
@@ -51,7 +51,7 @@ async function essayer({ plan, taille, sortie, theme, gros }) {
       hauteurs.push(...facades(r.cotes, m0.map(mene)).map((x) => `×${vise} ${x}`));
       for (const n of r.noms.filter((x) => /^\D/.test(x.t))) { const a = depart.noms.find((x) => x.t === n.t); if (!a || n.x0 < 2 || n.x1 > W - 2) continue; const v = mene({ x: (a.x0 + a.x1) / 2, y: (a.y0 + a.y1) / 2 }), d = Math.hypot((n.x0 + n.x1) / 2 - v.x, (n.y0 + n.y1) / 2 - v.y); if (d > 1.5) glisses.push(`×${vise} « ${n.t} » glisse de ${d.toFixed(1)} pt`); } }
     juger('façades de ×1 à ×4', hauteurs, `${lues} cotes`); juger('noms fixes de ×1 à ×4', glisses, `${new Set(depart.noms.map((n) => n.t)).size} mots`);
-    await t.pincer(W / 2, H * 0.48, 220, 40); await t.attendre(700); const objets = await t.page.evaluate(() => window.essai.scan.getState().objects.map((o) => [o.id, o.nom || o.category])); const chocs = []; let distances = 0;
+    await t.pincer(W / 2, H * 0.48, 200, 50); await t.attendre(700); const objets = await t.page.evaluate(() => window.essai.scan.getState().objects.map((o) => [o.id, o.nom || o.category])); const chocs = []; let distances = 0;
     for (const [id, nom] of objets) { await dire('meuble', id); await dire('cotes'); await t.attendre(350); const r = await lire(); distances += r.distances.length;
       r.distances.forEach((d, i) => { for (const [l, dit] of [[r.cotes, 'la cote'], [r.noms, 'le nom'], [r.distances.slice(i + 1), 'la distance']]) for (const x of l) { const c = mord(d, x); if (c) chocs.push(`${nom} : « ${d.t} » sur ${dit} « ${x.t} », ${c}`); } });
       if (sortie && /lit|canape|fauteuil/i.test(`${id} ${nom}`)) await t.photo(`chiffres-${plan}-${W}-${id.replace(/\W/g, '')}`); }
