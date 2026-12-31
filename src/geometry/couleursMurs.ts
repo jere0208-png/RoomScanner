@@ -57,20 +57,23 @@ function sousPlusDeJour(hex: string, k: number): string {
 }
 
 /** Ce qu'un mur dit de lui-même, et s'il faut le croire. */
-function lireLeMur(w: MurReleve): { hex?: string; sur: boolean } {
+function lireLeMur(w: MurReleve): { hex?: string; sur: boolean; rien?: boolean } {
   const fenetre = w.baies.some((b) => b.vitree);
   const t = w.texture;
   if (!t || !t.texels?.length || !(t.cols > 0) || !(t.rows > 0)) return { hex: w.color, sur: !!w.color && !fenetre };
   const fois = new Map<string, number>();
   for (const x of t.texels) fois.set(x, (fois.get(x) ?? 0) + 1);
   /** Une case jamais vue porte la teinte du mur entier ; deux morceaux réunis portent chacun la leur. */
-  const jamaisVue = (x: string) => fois.size > 1 && (x === w.color || (fois.get(x) ?? 0) >= 4);
+  const deviner = (x: string) => fois.size > 1 && (x === w.color || (fois.get(x) ?? 0) >= 4);
+  // Le scan le dit, désormais (voir `RoomScanPeinture.swift`) ; pour les relevés d'avant, on devine.
+  const dit = t.cases?.length === t.texels.length ? t.cases : null;
   const surLeMur: string[] = [];
   const mesurees: string[] = [];
   const franches: string[] = [];
   let zone = 0;
   t.texels.forEach((x, k) => {
-    if (!HEX.test(x)) return;
+    // Une baie, ou un rideau que la profondeur a vu devant le mur : rien à lire, rien à compter.
+    if (!HEX.test(x) || (dit && dit[k] >= 2)) return;
     const u = ((k % t.cols) + 0.5) / t.cols;
     const y = w.hauteur * (1 - (Math.floor(k / t.cols) + 0.5) / t.rows);
     const dans = (b: Baie, cote: number, haut: number, bas: number) =>
@@ -79,10 +82,12 @@ function lireLeMur(w: MurReleve): { hex?: string; sur: boolean } {
     surLeMur.push(x);
     const libre = !w.baies.some((b) => b.vitree && dans(b, DEBORD_DU_RIDEAU, AU_DESSUS, Infinity));
     if (libre) zone++;
-    if (jamaisVue(x)) return;
+    if (dit ? dit[k] === 0 : deviner(x)) return;
     mesurees.push(x);
     if (libre) franches.push(x);
   });
+  // Le scan est formel : aucune case ne montre la peinture. Rien de ce qu'il a vu ne vaut.
+  if (dit && mesurees.length === 0) return { hex: w.color, sur: false, rien: true };
   const lot = franches.length >= CASES_SURES ? franches : mesurees.length > 0 ? mesurees : surLeMur;
   if (lot.length === 0) return { hex: w.color, sur: false };
   const hex = couleurMajoritaire({ cols: lot.length, rows: 1, texels: lot }, w.color);
@@ -103,8 +108,8 @@ function lireLeMur(w: MurReleve): { hex?: string; sur: boolean } {
  */
 export function couleursDesMurs(murs: MurReleve[], autres: (string | undefined)[] = []): Map<string, string> {
   const lus = murs.flatMap((w) => {
-    const { hex, sur } = lireLeMur(w);
-    return hex && HEX.test(hex) ? [{ w, hex, sur, lab: labDe(hex) }] : [];
+    const { hex, sur, rien } = lireLeMur(w);
+    return hex && HEX.test(hex) ? [{ w, hex, sur, rien, lab: labDe(hex) }] : [];
   });
   const plusClair = <T extends { lab: [number, number, number] }>(l: T[]) => l.reduce<T | null>((m, x) => (!m || x.lab[0] > m.lab[0] ? x : m), null);
   const mur = plusClair(lus.filter((x) => x.sur));
@@ -132,7 +137,7 @@ export function couleursDesMurs(murs: MurReleve[], autres: (string | undefined)[
     const hex = jour(x.hex);
     const lab = labDe(hex);
     // Pas sûr, mais clair ou d'une couleur franche : rien ne choque, on garde.
-    if (lab[0] >= PENOMBRE || force(lab) >= 25) {
+    if (!x.rien && (lab[0] >= PENOMBRE || force(lab) >= 25)) {
       rendu.set(x.w.id, hex);
       continue;
     }

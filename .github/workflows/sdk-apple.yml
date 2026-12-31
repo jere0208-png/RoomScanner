@@ -10,7 +10,7 @@ name: SDK Apple (scan)
 on:
   workflow_dispatch:
   push:
-    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, 'tour8/scan-b']
+    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour8/scan-b, tour8/couleur-au-scan]
     paths:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'
@@ -29,6 +29,7 @@ on:
       - 'modules/react-native-room-scan/ios/RoomScanLectureEnDirect.swift'
       - 'modules/react-native-room-scan/ios/RoomScanTraversee.swift'
       - 'modules/react-native-room-scan/ios/RoomScanManager.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanPeinture.swift'
 
 permissions:
   contents: read
@@ -48,9 +49,9 @@ jobs:
           swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
-          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/habillage.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/habillage.swift $S/peinture.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
             $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
-            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
+            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais
           ./essais
 
       - name: Ce que le direct envoie n'a pas changé, à l'octet près

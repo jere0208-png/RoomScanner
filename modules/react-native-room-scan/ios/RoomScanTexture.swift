@@ -72,7 +72,7 @@ final class RoomColorSampler {
    milieu de la pièce. Une fois le lot plein, une vue nouvelle sur quatre
    remplace un relevé au hasard — en place, sans recopier le lot.
    */
-  private static func garder(_ c: SIMD3<Float>, dans lot: inout [SIMD3<Float>]) {
+  private static func garder<C>(_ c: C, dans lot: inout [C]) {
     if lot.count < maxSamples {
       lot.append(c)
     } else if Int.random(in: 0..<4) == 0 {
@@ -95,7 +95,9 @@ final class RoomColorSampler {
    il y en a toujours quelques-unes qui ne montrent pas le mur.
    */
   private struct Accum {
-    var samples: [[SIMD3<Float>]]
+    /// La couleur, et en quatrième (`w`) de combien le point est devant le plan
+    /// (voir `PeintureDuMur`) : la place était perdue, elle ne coûte rien.
+    var samples: [[SIMD4<Float>]]
     /// Repères géométriques : servent à rattacher un relevé à la surface
     /// finale quand RoomPlan a renuméroté ses identifiants au post-traitement.
     var center = SIMD3<Float>(repeating: 0)
@@ -105,7 +107,7 @@ final class RoomColorSampler {
       samples = Array(repeating: [], count: cells)
     }
 
-    mutating func add(_ i: Int, _ c: SIMD3<Float>) {
+    mutating func add(_ i: Int, _ c: SIMD4<Float>) {
       /*
         VINGT-QUATRE RELEVÉS PAR CASE, RENOUVELÉS. On gardait les vingt-quatre
         PREMIERS : la couleur d'un meuble était celle des deux premières vues,
@@ -124,6 +126,17 @@ final class RoomColorSampler {
       let b = lot.map { $0.z }.sorted()
       let k = lot.count / 2
       return SIMD3(r[k], g[k], b[k])
+    }
+
+    static func median(_ lot: [SIMD4<Float>]) -> SIMD3<Float>? {
+      let couleurs: [SIMD3<Float>] = lot.map { SIMD3<Float>($0.x, $0.y, $0.z) }
+      return median(couleurs)
+    }
+
+    /// De combien une case est devant le plan, en médiane ; `nil` : pas assez vue.
+    func ecart(_ i: Int) -> Float? {
+      guard samples[i].count >= RoomColorSampler.minSamples else { return nil }
+      return samples[i].map { $0.w }.sorted()[samples[i].count / 2]
     }
 
     /// La couleur DOMINANTE de la surface : la médiane de tout ce qu'on a vu.
@@ -443,7 +456,7 @@ final class RoomColorSampler {
           if let c = img.color(at: world, normal: up) {
             let key = (Int64(i) << 32) | Int64(UInt32(bitPattern: Int32(j)))
             // En place, un seul accès : le lot suit le scan sans être recopié.
-            Self.garder(c, dans: &floorTiles[key, default: []])
+            Self.garder(SIMD3<Float>(c.x, c.y, c.z), dans: &floorTiles[key, default: []])
           }
           j += 1
         }
@@ -510,7 +523,8 @@ final class RoomColorSampler {
   }
 
   /// Couleur et texture d'une surface finale, prêtes pour le pont JS.
-  func payload(for s: CapturedRoom.Surface, places: [Reperes.Place]) -> [String: Any] {
+  /// `baies` : les portes et fenêtres du plan livré, dont l'emprise ne dit rien du mur.
+  func payload(for s: CapturedRoom.Surface, places: [Reperes.Place], baies: [CapturedRoom.Surface]) -> [String: Any] {
     queue.sync { () -> [String: Any] in
       guard let acc = match(s, places) else { return [:] }
       guard let mean = acc.overall else { return [:] }
@@ -520,7 +534,13 @@ final class RoomColorSampler {
       if acc.samples.count == cols * rows {
         // Les cases jamais vues reprennent la moyenne : pas de trou noir.
         let texels = (0..<(cols * rows)).map { Self.hex(acc.cell($0) ?? mean) }
-        out["texture"] = ["cols": cols, "rows": rows, "texels": texels]
+        // Et chacune dit ce qu'elle vaut : jamais vue, le mur, une baie, ou devant le mur.
+        func boite(_ x: CapturedRoom.Surface) -> LectureDuRelief.Boite {
+          LectureDuRelief.Boite(transform: x.transform, dimensions: x.dimensions)
+        }
+        let cases = PeintureDuMur.cases(
+          ecarts: (0..<(cols * rows)).map { acc.ecart($0) }, colonnes: cols, lignes: rows, sur: boite(s), baies: baies.map(boite))
+        out["texture"] = ["cols": cols, "rows": rows, "texels": texels, "cases": cases]
       }
       return out
     }
@@ -818,8 +838,9 @@ private struct FrameImage {
   }
 
   /// Couleur (0…255 par canal) du point monde, ou nil s'il n'est pas
-  /// visible : hors champ, vu de trop biais, ou caché par un obstacle.
-  func color(at world: SIMD3<Float>, normal: SIMD3<Float>) -> SIMD3<Float>? {
+  /// visible : hors champ, vu de trop biais, ou caché par un obstacle. En
+  /// quatrième, de combien le point mesuré est devant la surface, en mètres.
+  func color(at world: SIMD3<Float>, normal: SIMD3<Float>) -> SIMD4<Float>? {
     let toCam = camPos - world
     let dist = length(toCam)
     // Au-delà de cinq mètres, un pixel couvre plusieurs centimètres de mur
@@ -827,7 +848,8 @@ private struct FrameImage {
     guard dist > 0.2, dist < 5 else { return nil }
     // Le signe de la normale dépend de la convention RoomPlan : on ne
     // regarde que l'incidence. L'occultation est traitée par la profondeur.
-    guard abs(dot(normal, toCam / dist)) > kMinIncidence else { return nil }
+    let incidence = abs(dot(normal, toCam / dist))
+    guard incidence > kMinIncidence else { return nil }
 
     let p = camInv * SIMD4<Float>(world.x, world.y, world.z, 1)
     // Repère ARKit : +X à droite, +Y en haut, −Z devant l'objectif.
@@ -868,6 +890,8 @@ private struct FrameImage {
       let niveau = qb.advanced(by: dy * confLigne).assumingMemoryBound(to: UInt8.self)[dx]
       guard Int(niveau) >= ARConfidenceLevel.medium.rawValue else { return nil }
     }
+
+    let ecart = PeintureDuMur.ecart(mesure: measured, attendue: z, distance: incidence * dist)
 
     /**
      UNE TACHE DE NEUF PIXELS, ET SA MÉDIANE.
@@ -910,7 +934,7 @@ private struct FrameImage {
           lum[j + 1] = l
           lus[j + 1] = c
         }
-        return lineaire(lus[n / 2])
+        return SIMD4<Float>(lineaire(lus[n / 2]), ecart)
       }
     }
   }

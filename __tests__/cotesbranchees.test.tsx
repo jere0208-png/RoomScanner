@@ -104,7 +104,7 @@ const proposees = (t: TestRenderer.ReactTestRenderer) =>
       (n) =>
         typeof n.props?.accessibilityLabel === 'string' &&
         n.props.accessibilityRole === 'button' &&
-        /^Cote /.test(n.props.accessibilityLabel),
+        /^Mesure /.test(n.props.accessibilityLabel),
     )
     .map((n) => n.props.accessibilityLabel as string)
     .filter((l, i, tous) => tous.indexOf(l) === i);
@@ -115,7 +115,7 @@ describe('les cotes courantes, depuis l’ecran', () => {
     const t = monter();
     choisir(t, 'o1');
     toucher(t, 'Largeur');
-    expect(proposees(t)).toEqual(['Cote 63', 'Cote 73', 'Cote 83', 'Cote 93']);
+    expect(proposees(t)).toEqual(['Mesure 63', 'Mesure 73', 'Mesure 83', 'Mesure 93']);
     act(() => t.unmount());
   });
 
@@ -130,8 +130,8 @@ describe('les cotes courantes, depuis l’ecran', () => {
     choisir(t, 'o1');
     toucher(t, 'Largeur');
     const vues = proposees(t);
-    expect(vues).not.toContain('Cote 63');
-    expect(vues).toContain('Cote 120');
+    expect(vues).not.toContain('Mesure 63');
+    expect(vues).toContain('Mesure 120');
     act(() => t.unmount());
   });
 
@@ -140,7 +140,7 @@ describe('les cotes courantes, depuis l’ecran', () => {
     const t = monter();
     choisir(t, 'o1');
     toucher(t, 'Bas de fenêtre (allège)');
-    expect(proposees(t)).toEqual(['Cote 0', 'Cote 45', 'Cote 95', 'Cote 110']);
+    expect(proposees(t)).toEqual(['Mesure 0', 'Mesure 45', 'Mesure 95', 'Mesure 110']);
     act(() => t.unmount());
   });
 
@@ -160,17 +160,17 @@ describe('les cotes courantes, depuis l’ecran', () => {
     act(() => plan.props.onSelectRoom?.('r1'));
     toucher(t, 'Hauteur sous plafond');
     expect(proposees(t)).toEqual([
-      'Cote 2,40',
-      'Cote 2,50',
-      'Cote 2,60',
-      'Cote 2,70',
+      'Mesure 2,40',
+      'Mesure 2,50',
+      'Mesure 2,60',
+      'Mesure 2,70',
     ]);
     // Un appui pose la cote, et l'application demande alors si le reste du
     // logement suit — la seule question qui evite huit fois le meme geste.
     const p = t.root
       .findAll(
         (n) =>
-          n.props?.accessibilityLabel === 'Cote 2,50' &&
+          n.props?.accessibilityLabel === 'Mesure 2,50' &&
           typeof n.props?.onPress === 'function',
       )
       .pop()!;

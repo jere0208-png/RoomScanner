@@ -67,6 +67,11 @@ export function echelleNormalisee(
   let ratio =
     ECHELLES_BATIMENT.find((v) => v >= mini) ?? Math.ceil(mini / 50) * 50;
   if (ratio < ECHELLES_BATIMENT[0]) ratio = ECHELLES_BATIMENT[0];
+  return echelleAuRatio(ratio);
+}
+
+/** L'échelle d'un rapport déjà choisi : les feuilles d'un plan coupé ont toutes la même. */
+export function echelleAuRatio(ratio: number): EchelleChoisie {
   return {
     ratio,
     ptParMetre: (1000 / ratio) * PT_PAR_MM,

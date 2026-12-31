@@ -157,7 +157,7 @@ export function RoomChoice({
           Sur mesure
         </Text>
         <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
-          À vos cotes
+          À vos dimensions
         </Text>
       </Presse>
     </View>
