@@ -28,11 +28,15 @@ function ecart(a: P, b: P, [u, w]: [Cle, Cle]): number {
   return Math.abs(e) > PILE && Math.abs(e) < VOULU && o > 0.4 && o < 3.2 ? e : 0;
 }
 
+/** L'œil compare deux voisines : une autre lampe entre elles, il ne voit plus l'écart. */
+const voisines = (ps: P[], a: P, b: P, [u, w]: [Cle, Cle]) =>
+  !ps.some((m) => m !== a && m !== b && Math.abs(m.at[u] - (a.at[u] + b.at[u]) / 2) < 0.25 && (m.at[w] - a.at[w]) * (m.at[w] - b.at[w]) < 0);
+
 /** Combien de paires de travers. */
 export function deTravers(points: P[]): number {
   const ps = auPlafond(points);
   let n = 0;
-  for (let i = 0; i < ps.length; i++) for (let k = i + 1; k < ps.length; k++) for (const x of AXES) if (ecart(ps[i], ps[k], x)) n += 1;
+  for (let i = 0; i < ps.length; i++) for (let k = i + 1; k < ps.length; k++) if (AXES.some((x) => ecart(ps[i], ps[k], x) && voisines(ps, ps[i], ps[k], x))) n += 1;
   return n;
 }
 
@@ -60,7 +64,8 @@ export function aligner(l: Lecture, i: Idee): Idee | null {
   for (let tour = 0; tour < 3 && n; tour++) {
     let gagne: Idee | null = null;
     for (const c of mieux.couches) {
-      if (c.genre !== 'S' && c.famille !== 'centre') continue;
+      // Ce qui est déjà posé (`X`) ne bouge jamais.
+      if (c.genre !== 'S' && !(c.genre === 'V' && c.famille === 'centre')) continue;
       const tous = auPlafond(mieux.points.filter((p) => c.points.includes(p)));
       const rangs = [...new Set(tous.map((p) => p.rang))].map((r) => tous.filter((p) => p.rang === r));
       // Le bloc d'abord ; sinon une rangée seule. Celle qui casserait une colonne compterait plus de travers : refusée.

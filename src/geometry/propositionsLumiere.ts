@@ -523,7 +523,8 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
       ...(garde ? { complete: true } : {}),
     });
     servis.set(out[out.length - 1], plateauxServis(l, vetue.couches));
-    if (deTravers(vetue.points)) travers.add(out[out.length - 1]);
+    // Une pièce ronde ou hachée n’a pas de ligne : rien n’y est « de travers ».
+    if (l.contour.length <= 8 && deTravers(vetue.points)) travers.add(out[out.length - 1]);
   }
   // L'ordre du choix : la meilleure, puis la meilleure des autres. Trois sœurs ne se suivent pas en tête.
   const plancher = Math.max(0, ...out.map((p) => p.note)) - 10;
