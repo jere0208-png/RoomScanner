@@ -458,6 +458,8 @@ export /**
  * une dizaine à quelques centimètres les uns des autres.
  */
 const PRISE_MARGE = 8;
+/** Ce que le doigt a le droit de manquer autour d'une cote, en points d'écran. */
+const AUTOUR_D_UNE_COTE = 12;
 /** À quelle distance du nu d'un mur le doigt le vise encore (px) : la moitié des 44 points d'une cible. */
 const PORTEE_DE_POSE = 22;
 
@@ -516,6 +518,7 @@ import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { frM2 } from '../ui/mots';
 import { Presse } from './Presse';
@@ -4219,8 +4222,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /**
    * UN PASSAGE LIBRE CÈDE AU NOM : il n'est qu'un vide entre deux murs, et sa
    * tolérance couvrait « Entrée ». Une vraie porte passe toujours avant.
+   *
+   * UNE COTE PLUS PROCHE DU DOIGT PASSE AVANT ELLE : à trois points du chiffre,
+   * la porte dessinée à dix points de là s'ouvrait à la place (31/12). Dans le
+   * vide de la baie, l'écart est nul : elle garde son appui.
    */
   const appuiSurLaBaie = (id: string) => {
+    const [cote, o] = [coteAuDoigt(), openings.find((x) => x.id === id)];
+    const p = dernierToucher.current;
+    if (cote && o && p && mapping && walls.length > 0) {
+      const milieu = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+      const loin = (w: WallSeg) => pointOnSeg(milieu, w.a, w.b).dist;
+      const mur = walls.reduce((m, w) => (loin(w) < loin(m) ? w : m), walls[0]);
+      const d = pointOnSeg(mapping.toMeters(p), o.a, o.b).dist - epaisseurDe(mur) / 2;
+      if (cote.ecart < d * mapping.scale) return onSelectWall(cote.id);
+    }
     const nom = openings.find((o) => o.id === id)?.type === 'opening' ? nomSousLeDoigt() : null;
     if (nom) choisirParSonNom(nom);
     // Hors édition, on ouvre toujours : la baie choisie avant « Terminer » s'y retient encore.
@@ -4576,7 +4592,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     bas. Une couche gardée d'un rendu à l'autre ne peut pas capturer les
     fonctions de CE rendu — elle lirait une sélection périmée.
   */
+  const doigtSurLaFeuille = () => (dernierToucher.current ? fMots.versFeuille(dernierToucher.current) : null);
   const actes = useRef({
+    coteAuDoigt: (): { id: string; ecart: number } | null => null,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -4591,6 +4609,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     selectedRoomId,
   });
   actes.current = {
+    coteAuDoigt: actes.current.coteAuDoigt,
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
@@ -6020,28 +6039,54 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [mMots, selectedCeilingId, editable, parts, cartouches, echelleImage, roomById, reduitDuNom, droitNoms, onEditRoomName, pieceReglee]);
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
-  const doigtsDesCotes = useMemo(() => {
+  const cotesAToucher = useMemo(() => {
     if (!mMots || !editable || !showMeasures) return null;
-    return walls.map((w) => {
+    return walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
-      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return null;
+      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
       const ancre = pose.attache ?? pose.pied ?? pose;
       const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
-      const [x, y] = [pose.x - ancre.x, pose.y - ancre.y];
-      return (
-        <SousLeMot key={`doigt-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
+      return [{ id: w.id, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
+    });
+  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
+  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
+  const coteAuDoigt = () => {
+    const doigt = doigtSurLaFeuille();
+    if (!doigt || !cotesAToucher) return null;
+    let sienne: { id: string; ecart: number } | null = null;
+    for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
+      const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
+      const ecart =
+        Math.hypot(
+          Math.max(0, Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) - (p.w / 2) * reduitCotes),
+          Math.max(0, Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) - (p.h / 2) * reduitCotes),
+        ) *
+        (view.zoom / zoomMots);
+      if (ecart <= AUTOUR_D_UNE_COTE && ecart < (sienne?.ecart ?? Infinity)) sienne = { id, ecart };
+    }
+    return sienne;
+  };
+  actes.current.coteAuDoigt = coteAuDoigt;
+  const doigtsDesCotes = useMemo(() => {
+    if (!cotesAToucher) return null;
+    const cibles = (cle: string, autour: number, choisir: (id: string) => () => void) =>
+      cotesAToucher.map(({ id, ancre, p, x, y, angle }) => (
+        <SousLeMot key={`${cle}-cote-${id}`} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
           <Rect
-            x={x - p.w / 2}
-            y={y - p.h / 2}
-            width={p.w}
-            height={p.h}
+            x={x - p.w / 2 - autour}
+            y={y - p.h / 2 - autour}
+            width={p.w + 2 * autour}
+            height={p.h + 2 * autour}
             fill="transparent"
-            transform={`rotate(${lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle}, ${x}, ${y})`}
+            transform={`rotate(${angle}, ${x}, ${y})`}
           />
         </SousLeMot>
-      );
-    });
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes]);
+      ));
+    // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
+    const laPlusProche = (id: string) => () => appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
+    // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
+    return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -6511,6 +6556,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {coucheDesSols}
             </SurLaFeuille>
             <SurLaFeuille f={fMots}>{coucheDesFonds}</SurLaFeuille>
+            {/* Tout au fond : la tolérance d'une cote ne prend que l'appui dont personne ne veut. */}
+            {doigtsDesCotes ? <SurLaFeuille f={fMots}>{doigtsDesCotes.autour}</SurLaFeuille> : null}
             <SurLaFeuille f={fTraits}>
             {/* La pièce qu'on glisse : son sol suit le doigt (voir `SolEnVol`). */}
             <SolEnVol mapping={mTraits!} parts={parts} />
@@ -6538,7 +6585,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
             {/* Un mur, une menuiserie, un meuble passent toujours avant un mot : sa cible est dessous. */}
             {editable ? <SurLaFeuille f={fMots}>{doigtsDesNoms}</SurLaFeuille> : null}
-            <SurLaFeuille f={fMots}>{doigtsDesCotes}</SurLaFeuille>
+            <SurLaFeuille f={fMots}>{doigtsDesCotes?.dessus}</SurLaFeuille>
             <SurLaFeuille f={fTraits}>
 
             {/*
@@ -9099,21 +9146,7 @@ export function RotateHandle({
         hitSlop={DEBORD_DOIGT}
         style={[styles.rotHandle, { left: at.x - 17, top: at.y - 17 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path
-            d="M4.5 12 a7.5 7.5 0 1 1 3 6"
-            stroke={c.blue}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M3.2 8.2 l1.6 4.2 4.2 -1.6"
-            stroke={c.blue}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -9518,22 +9551,8 @@ function WallRotateHandle({
         accessibilityLabel="Tourner le mur"
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
-        <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path
-            d="M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3"
-            stroke={c.blue}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M19.8 3.8 v4.4 h-4.4"
-            stroke={c.blue}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
+        <Svg width={19} height={19} viewBox="0 0 24 24">
+          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (

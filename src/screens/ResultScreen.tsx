@@ -9477,6 +9477,7 @@ export function ResultScreen() {
       <Exploration
         visible={explorant}
         pieceInitiale={pieceIsolee ?? decoree}
+        versLaMaquette={vue === '3d'}
         onClose={() => {
           setExplorant(false);
           setDecoree(null);
