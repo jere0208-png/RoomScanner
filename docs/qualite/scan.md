@@ -132,6 +132,18 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 
 **4 bis. Un bout de cloison qui finit dans la pièce** est UN trait et son épaisseur : le comparer au contour exact donnait toujours zéro, c'était le juge qui se trompait. À l'axe, au bout et à l'épaisseur (200 par ligne, 5 à 20 cm d'épaisseur, 20 à 120 de long) : vu de ses trois faces, son bout retombait sur l'axe en une miette de 2 à 5 cm, 46 à 115 fois sur 200 à 4 et 8 mm de bruit ; justes maintenant, 193 à 200 (175 à 182 à 15 mm). À 8 mm : axe à 0,3 cm, bout à 0,6, épaisseur à 0,6 (95 sur 100 sous 0,8, 1,7 et 1,8). Restent perdus : d'un seul trait et de 20 à 24 cm de long, 27 à 30 sur 200 (couché sur le mur dont il part) ; sans son bout, de 10 à 20 cm d'épaisseur et de 20 à 40 de long, 16 sur 200. La surface de la pièce ne retire pas son emprise : 0,2 m² au plus.
 
+**4 ter. Le bout de cloison dans un passage rapide : ce n'était pas l'image, c'était notre garde.** Un retour doit être vu de deux endroits, à 50 cm l'un de l'autre ; on l'exigeait de CHAQUE joue. Or deux joues dos à dos ne se voient jamais du même endroit : qui a vu les deux est passé d'un côté, puis de l'autre. La garde ne vaut plus que pour un bout vu d'un seul côté. 100 bouts par ligne, à 3 cm près, aucun faux de plus sur les autres familles :
+
+| Regards sur le mur | 8 | 12 | 16 | 20 | 28 |
+|---|---|---|---|---|---|
+| Net, avant | 36 | 63 | 74 | 84 | 97 |
+| Net, après | 54 | 79 | 92 | 93 | 100 |
+| Flou de 1 pixel, après | 60 | 84 | 95 | 96 | 100 |
+
+- LA DISTANCE : le nez sur le mur (0,8 à 1,3 m), 50 sur 100 à 12 regards et 79 à 20 ; au large (1,9 à 2,6 m), 84 et 95. LE FLOU n'y fait rien. L'ANGLE : ce qui reste se tait parce qu'on n'a vu qu'un côté.
+- EN VRAI : l'iPhone regarde jusqu'à cinq fois par seconde, tant qu'il bouge. Douze regards, c'est un mur traversé en deux ou trois secondes. Il faut du recul et passer des deux côtés, pas de la patience.
+- UN GUIDAGE ? Pas nécessaire pour ça : la correction rend plus que la moitié de ce qui manquait. Ce qui aiderait le reste, sans mot ni question : sur le petit plan qui se dessine déjà, le trait d'un mur se remplit quand on l'a vu de deux endroits. Décision du patron ; rien n'est codé.
+
 **5. Coffres, sur la mémoire neuve** (graine 841, 20 par ligne) :
 
 | | Net | Flou 1 | Flou 2 | Dérive ±2 | Flou 1, dérive ±2 |
