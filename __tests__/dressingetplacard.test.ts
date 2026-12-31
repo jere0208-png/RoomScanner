@@ -177,12 +177,28 @@ describe('le blanc des portes, dans la visite', () => {
     siens[0].rgb.forEach((v, k) => expect(v).toBeCloseTo(laque[k], 6));
     expect(MAQUETTE.plinthe).toBe(TEINTES.laque);
   });
-  it('les meubles et la maquette ne changent pas d’un nombre', () => {
+  it('un meuble blanc est blanc comme elles, un meuble foncé et la maquette ne changent pas d’un nombre', () => {
     facade();
-    expect(maillageDesMeubles([armoire], [], true)).toEqual(maillageDesMeubles([armoire]));
-    expect(lire(maillageDesMeubles(poses())).some((g) => g.code === 8)).toBe(false);
-    const blanc = lire(maillageDesMeubles([armoire], [], true)).find((g) => g.rgb[0] > 0.8)!;
-    expect(blanc.rgb[0]).toBeCloseTo(adoucirLeBlanc(laque as [number, number, number])[0], 6);
+    // L'armoire de laque, la baignoire sortaient d'un gris de béton contre un mur clair.
+    const blanc = lire(maillageDesMeubles([armoire], [], true)).find((g) => g.code === 8)!;
+    blanc.rgb.forEach((v, k) => expect(v).toBeCloseTo(laque[k], 6));
+    const fonce = { ...armoire, id: 'f', color: '#3A4A5A' };
+    expect(maillageDesMeubles([fonce], [], true)).toEqual(maillageDesMeubles([fonce]));
+    expect(lire(maillageDesMeubles([...poses(), armoire])).some((g) => g.code === 8)).toBe(false);
+    const enMaquette = lire(maillageDesMeubles([armoire])).find((g) => g.rgb[0] > 0.8)!;
+    expect(enMaquette.rgb[0]).toBeCloseTo(adoucirLeBlanc(laque as [number, number, number])[0], 6);
+  });
+  it('un meuble blanc garde l’ombre de son bas : il pèse toujours sur le sol', () => {
+    const jour = (visite: boolean) => {
+      const flux = maillageDesMeubles([{ ...armoire, modele: 'armoire', category: 'storage', width: 1, depth: 0.6, height: 2, yb: 0 }], [], visite);
+      const out: number[] = [];
+      for (let k = 0; k < flux.length; k += ENTETE_GROUPE + flux[k + 6] * PAR_SOMMET + flux[k + 7]) {
+        if (flux[k] !== 9) for (let i = 0; i < flux[k + 6]; i++) out.push(flux[k + ENTETE_GROUPE + i * PAR_SOMMET + 6]);
+      }
+      return out.sort((p, q) => p - q);
+    };
+    expect(jour(true)).toEqual(jour(false));
+    expect(jour(true)[0]).toBeLessThan(0.8);
   });
   it('une porte peinte en couleur garde sa matière', () => {
     facade();

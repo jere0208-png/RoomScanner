@@ -8493,7 +8493,8 @@ export function ResultScreen() {
               */
               {
                 // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
-                label: 'Déplacer',
+                // « Déplacer », plus large, passait derrière la flèche : on ne le voyait plus.
+                label: 'Bouger',
                 icone: SOLAIRES.flecheDroite,
                 sansMot: true,
                 onPress: () => {
@@ -8531,7 +8532,7 @@ export function ResultScreen() {
                   };
                   const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: `Déplacer vers ${vers(signe)}`,
+                      title: `Bouger vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
@@ -8546,7 +8547,7 @@ export function ResultScreen() {
                       },
                     });
                   setMenu({
-                    title: 'Déplacer le mur',
+                    title: 'Bouger le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
                     actions: ([1, -1] as const).map((signe) => ({
                       label: `Vers ${vers(signe)}`,
