@@ -449,5 +449,23 @@ export function appartementExemple() {
     const piece = porte ? rooms.find((r) => r.name === porte.dans) : undefined;
     return piece ? { ...o, roomId: piece.id, pivot: porte.pivot } : o;
   });
-  return { walls: WALLS, openings, rooms, objects, fixtures: FIXTURES_EXEMPLE, ceiling };
+  // ESSAI : l'exemple garni, pour juger chaque sorte de lumière. Jamais sur une branche livrée.
+  const de = (re: RegExp) => rooms.find((r) => re.test(r.name ?? ''))!.id;
+  const [S, C, E, B, H] = [/jour/i, /chambre/i, /eau|bain/i, /bureau/i, /entr/i].map(de);
+  const pt = (roomId: string, id: string, kind: CeilingKind, x: number, z: number, luminaire?: object, plus: object = {}) =>
+    ({ id, kind, roomId, at: { x, z }, commands: ['exemple-inter-sejour'], ...(luminaire ? { luminaire } : null), ...plus }) as CeilingFixture;
+  const garni = [
+    pt(S, 'repas', 'dcl', 1.3, 2.1, { modele: 'dome', finition: 'noir', taille: 0.45, descente: 0.95 }),
+    pt(S, 'salon', 'dcl', 3.75, 1.75, { modele: 'plafonnier-tissu' }),
+    pt(S, 's1', 'spot', 1.0, 0.75), pt(S, 's2', 'spot', 1.9, 0.75), pt(S, 's3', 'spot', 2.8, 0.75),
+    pt(C, 'ch', 'dcl', 6.5, 1.8, { modele: 'papier', taille: 0.5 }),
+    pt(E, 'e1', 'spot', 5.8, 4.4), pt(E, 'e2', 'spot', 7.2, 4.4), pt(E, 'e3', 'spot', 5.8, 5.4), pt(E, 'e4', 'spot', 7.2, 5.4),
+    pt(H, 'en', 'applique', 3.6, 5.1), pt(B, 'bu', 'dcl', 1.3, 5.1, { modele: 'lamelles' }),
+    pt(S, 'rub', 'led', 0.1, 4.05, { modele: 'ruban-corniche' }, { trace: [{ x: 4.85, z: 4.05 }, { x: 0.1, z: 4.05 }] }),
+  ];
+  const fixtures = FIXTURES_EXEMPLE.flatMap((f): Fixture[] =>
+    f.kind === 'applique' ? [{ ...f, luminaire: { modele: 'barre-de-miroir' } } as Fixture]
+    : /chevet/.test(f.id) ? [f, { ...f, id: `ap-${f.id}`, kind: 'applique', height: 1.35, luminaire: { modele: 'applique-haut-bas' } } as Fixture]
+    : [f]);
+  return { walls: WALLS, openings, rooms, objects, fixtures, ceiling: garni };
 }
