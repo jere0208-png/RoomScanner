@@ -41,10 +41,10 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const u = { carte: { value: m ? (m === 2 && jour ? carreaux(t) : sol(m, t)) : blancPlein() }, poli: { value: jour ? (m === 2 ? 1 : m === 1 ? 0.5 : 0) : 0 } };
     if (jour) { const c = baiesDuSol(jour.baies, d.slice(i, i + N * 9)); u.bC = { value: c.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[5])) }; u.bU = { value: c.map((w) => new THREE.Vector4(w[3], w[4], Math.hypot(w[3], w[4]) || 1, 0)) }; }
     i += N * 9; pose(geom, peau(true, u)); }
-  const q = (jour && jour.meubles) || p.meubles || [];
+  const q = (jour && jour.meubles) || p.meubles || []; const or = (jour && jour.ambres) || []; let premier = 0;
   for (let k = 0; k + 8 <= q.length;) { const [brut, R, V, B, ru, me, nS, nI] = q.slice(k, k + 8); k += 8; const c = brut % 100; const pos = [], nor = [], uv = [], col = [];
-    for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); col.push(j, j, j); }
-    k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
+    for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); const a = or[premier + i] || 0; col.push(j, j * (1 - 0.09 * a), j * (1 - 0.28 * a)); }
+    premier += nS; k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
     if (c === 9) { pose(geom, new THREE.MeshBasicMaterial({ map: ombre(), transparent: true, depthWrite: false }), 5); continue; }
     if (c === 6) { pose(geom, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.8, 0.88, 0.87, S), transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), 7); continue; }
     // Ce qui éclaire : sa teinte seule (l'iPhone adoucit son bord, voir `nuanceurDiffuseur`).
