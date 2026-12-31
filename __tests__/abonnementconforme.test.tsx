@@ -10,7 +10,7 @@
  *   libellé suit la durée de l'offre d'Apple ;
  * - un achat « en attente » (Demander l'achat) le dit ;
  * - se déconnecter efface le jeton, et referme les codes internes ;
- * - le serveur ne croit plus l'app sur parole pour la lecture de plans.
+ * - le serveur ne croit plus l'app sur parole.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -177,7 +177,7 @@ describe('un seul achat à la fois', () => {
 describe('le bouton d’achat, plein et juste', () => {
   it('est PLEIN, bleu de la maison, texte blanc — plus contouré', () => {
     const t = monter();
-    const st = StyleSheet.flatten(boutonAchat(t).props.style({ pressed: false })) as ViewStyle;
+    const st = StyleSheet.flatten(boutonAchat(t).props.style) as ViewStyle;
     expect(st.backgroundColor).toBe(light.blue);
     const mot = boutonAchat(t).findAllByType(Text)[0];
     expect(StyleSheet.flatten(mot.props.style).color).toBe('#FFFFFF');
@@ -257,9 +257,8 @@ describe('se déconnecter, c’est tout rendre', () => {
 });
 
 describe('le serveur ne croit plus l’app sur parole', () => {
-  it('la lecture de plans ne s’ouvre qu’au Pro que la base connaît', () => {
-    const api = lire('server', 'api.php');
-    expect(api).not.toMatch(/\$corps\['abonne'\]/);
-    expect(api).toMatch(/\$estPro = \$compte\['pro'\] === 'code' \|\| \$compte\['pro'\] === 'abonnement';/);
+  // La lecture de plans, qui l'écoutait, est retirée : voir `lectureplanretiree`.
+  it('le drapeau `abonne` de l’app n’ouvre rien', () => {
+    expect(lire('server', 'api.php')).not.toMatch(/\$corps\['abonne'\]/);
   });
 });

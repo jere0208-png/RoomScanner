@@ -18,6 +18,7 @@
  * qu'à qui l'a demandé — jamais au milieu d'un relevé.
  */
 import { SERVEUR } from '../config/serveur';
+import { preuveConnue } from '../native/account';
 
 /** Ce qu'on sait d'un plan gardé au compte, sans l'avoir téléchargé. */
 export interface PlanDistant {
@@ -35,12 +36,20 @@ export interface Identite {
 }
 
 const DELAI = 5000;
+/**
+ * UN PLAN QUI MONTE PREND SON TEMPS : sur le réseau d'un chantier, un grand
+ * relevé ne passait pas en cinq secondes, et chaque essai échouait pareil.
+ * Personne n'attend devant : trente secondes ne coûtent rien.
+ */
+const DELAI_DEPOT = 30_000;
 
 async function api(
   action: string,
   corps: Record<string, unknown>,
+  delai = DELAI,
 ): Promise<{ ok: boolean; [k: string]: unknown } | null> {
   if (!SERVEUR.url) return null;
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
   try {
     const reponse = await Promise.race([
       fetch(`${SERVEUR.url}/api.php`, {
@@ -48,25 +57,37 @@ async function api(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...corps }),
       }),
-      new Promise<never>((_, rej) =>
-        setTimeout(() => rej(new Error('délai')), DELAI),
-      ),
+      new Promise<never>((_, rej) => {
+        minuteur = setTimeout(() => rej(new Error('délai')), delai);
+      }),
     ]);
     return await reponse.json();
   } catch {
     return null;
+  } finally {
+    clearTimeout(minuteur);
   }
 }
 
 /**
  * Dépose un plan sous le compte. Rend `false` sans rien dire quand le
  * serveur n'est pas joignable : c'est un filet, pas une condition.
+ *
+ * `depart` : la version en ligne qu'on vient de lire (0 : aucune). `'croise'` :
+ * un autre téléphone a écrit depuis, et le serveur a gardé la sienne. Un
+ * serveur d'avant ne connaît pas `ecrit` : son « ok » vaut écriture, comme avant.
+ *
+ * L'abonnement signé par Apple part avec, quand ce téléphone en tient un :
+ * le serveur ne savait rien des abonnés, et ne pouvait pas leur rendre le Pro
+ * sur un téléphone d'un autre identifiant Apple.
  */
 export async function deposerPlan(
   qui: Identite,
-  plan: { scan: string; nom: string; maj: number; contenu: string },
-): Promise<boolean> {
-  const r = await api('deposer', { ...qui, ...plan });
+  plan: { scan: string; nom: string; maj: number; contenu: string; depart?: number },
+): Promise<boolean | 'croise'> {
+  const preuve = preuveConnue();
+  const r = await api('deposer', { ...qui, ...plan, ...(preuve ? { preuve } : {}) }, DELAI_DEPOT);
+  if (r?.ecrit === false) return 'croise';
   return r?.ok === true;
 }
 

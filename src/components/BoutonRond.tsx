@@ -17,8 +17,9 @@
  * la différence, sans que chaque appelant ait à y penser.
  */
 import React from 'react';
-import { StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 export type LieuDuRond = 'feuille' | 'page' | 'image';
 
@@ -48,8 +49,7 @@ export function BoutonRond({
   const taille = lieu === 'feuille' ? ROND : GRAND_ROND;
   const debord = Math.max(6, (CIBLE - taille) / 2);
   return (
-    <TouchableOpacity
-      activeOpacity={0.6}
+    <Presse
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={{ top: debord, bottom: debord, left: debord, right: debord }}
@@ -62,7 +62,7 @@ export function BoutonRond({
       ]}
       onPress={onPress}>
       {children}
-    </TouchableOpacity>
+    </Presse>
   );
 }
 

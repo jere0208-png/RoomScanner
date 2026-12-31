@@ -68,12 +68,13 @@ it('le plan en cours EST ce plan : on le reprend sans l’opposer à lui-même',
   expect(st().screen).toBe('result');
 });
 
-it('un plan échu pendant la question : rien n’est jeté, aucun geste ne traîne', () => {
+it('un plan échu pendant que le plan en cours s’écrit : rien n’est jeté, aucun geste ne traîne', async () => {
   useScanStore.setState({ saves: [plan('m', 'Maison', 1)] as never, brouillon: brouillon() as never });
   ouvrirUnPlan('m', 'envoyer');
-  useScanStore.setState({ saves: [] });
-  useAlerte.getState().courante!.actions!.find((a) => a.danger)!.onPress!();
-  expect(st().brouillon).not.toBeNull();
+  useScanStore.setState((s) => ({ saves: s.saves.filter((x) => x.id !== 'm') }));
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  expect(st().screen).toBe('home');
+  expect(st().saves.map((x) => x.name)).toEqual(['Salon']);
   expect(st().gesteDOuverture).toBeNull();
 });
 

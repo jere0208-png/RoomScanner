@@ -16,7 +16,8 @@
  *      revenait donc couvert de socles, de RJ45, de commandes et de points
  *      lumineux — y compris celui de quelqu'un qui voulait seulement voir
  *      son salon en 3D. Et cela tombait à la minute la plus décisive de
- *      l'app : la première fois qu'on voit son plan ;
+ *      l'app : la première fois qu'on voit son plan (la fenêtre a disparu
+ *      depuis : voir `finelecsansfenetre`) ;
  *   2. en édition, « Appareil » passait AVANT « Meuble » dans la rangée ;
  *   3. la page Pro énumérait six choses à acheter, dont deux électriques et
  *      AUCUNE qui parle de meubles, de 3D ou d'aménagement. La page qui
@@ -59,7 +60,6 @@ jest.mock('../src/native/account', () => ({
 import React from 'react';
 import { Animated, Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { ChoixScan } from '../src/components/ChoixScan';
 import { Toolbar2D } from '../src/screens/result/ResultToolbar';
 import { PaywallScreen } from '../src/screens/PaywallScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -104,95 +104,6 @@ const textesDe = (t: TestRenderer.ReactTestRenderer) =>
         .join(''),
     )
     .join(' | ');
-
-describe('la fin du scan ne pose pas d’électricité sans qu’on la demande', () => {
-  /*
-    ON CHERCHE LES LIGNES PAR LEUR NATURE, PAS PAR LEUR MOT.
-
-    Une case se reconnaît à son rôle d'accessibilité — `checkbox` — et son
-    état à `accessibilityState.checked` : son titre peut être retouché sans
-    que la règle change.
-  */
-  const cases = (t: TestRenderer.ReactTestRenderer) =>
-    t.root.findAll(
-      (n) => n.props.accessibilityRole === 'checkbox' && !!n.props.onPress,
-    );
-
-  /** La case qui parle d'électricité, quel que soit le titre du moment. */
-  const caseElec = (t: TestRenderer.ReactTestRenderer) =>
-    cases(t).find((n) => {
-      const mot = pourChercher(String(n.props.accessibilityLabel ?? ''));
-      return mot.includes('electricite') || mot.includes('normes');
-    })!;
-
-  /** La case qui parle des meubles. */
-  const caseMeubles = (t: TestRenderer.ReactTestRenderer) =>
-    cases(t).find((n) =>
-      pourChercher(String(n.props.accessibilityLabel ?? '')).includes('meuble'),
-    )!;
-
-  const valider = (t: TestRenderer.ReactTestRenderer) => {
-    const b = t.root.findAll(estUneTouche).find(
-      (n) => n.props.accessibilityLabel === 'C’est bon',
-    )!;
-    act(() => b.props.onPress());
-  };
-
-  /*
-    LA LIGNE ÉLEC NE PARAÎT QU'EN MODE ÉLECTRICITÉ — et elle y arrive cochée
-    (revue « Gérard » : l'électricien qui a allumé le mode la cochait à
-    chaque relevé). Le particulier, lui, ne la voit pas : rien d'électrique
-    n'arrive tout seul sur son plan, c'est ce que mesure ce banc.
-  */
-  it('coche les meubles ; l’électricité suit le mode', () => {
-    const t = monter(
-      <ChoixScan visible meubles={3} onValider={jest.fn()} onClose={jest.fn()} />,
-    );
-    expect(caseMeubles(t).props.accessibilityState.checked).toBe(true);
-    expect(caseElec(t).props.accessibilityState.checked).toBe(true);
-  });
-
-  it('valide sans rien poser d’électrique pour le grand public', () => {
-    const onValider = jest.fn();
-    const t = monter(
-      <ChoixScan visible meubles={2} elec={false} onValider={onValider} onClose={jest.fn()} />,
-    );
-    expect(caseElec(t)).toBeUndefined();
-    valider(t);
-    expect(onValider).toHaveBeenCalledWith({ meubles: true, elec: false });
-  });
-
-  /*
-    LE CONTRÔLE EN SENS INVERSE — sans lui, l'épreuve ci-dessus passerait
-    tout aussi bien si la ligne élec avait DISPARU. Or c'est exactement ce
-    qu'on ne veut pas : le métier reste à un geste, et ce geste marche.
-  */
-  it('mais un seul appui la ramène, et elle se pose', () => {
-    const onValider = jest.fn();
-    const t = monter(
-      <ChoixScan visible meubles={2} onValider={onValider} onClose={jest.fn()} />,
-    );
-    // Décochée d'un appui, puis remise d'un autre : la case commande la ligne.
-    act(() => caseElec(t).props.onPress());
-    expect(caseElec(t).props.accessibilityState.checked).toBe(false);
-    act(() => caseElec(t).props.onPress());
-    expect(caseElec(t).props.accessibilityState.checked).toBe(true);
-    valider(t);
-    expect(onValider).toHaveBeenCalledWith({ meubles: true, elec: true });
-  });
-
-  it('et elle continue de dire ce qu’elle fait : la norme, en toutes lettres', () => {
-    const vu = textesDe(
-      monter(
-        <ChoixScan visible meubles={1} onValider={jest.fn()} onClose={jest.fn()} />,
-      ),
-    );
-    // Ce qui est décoché doit être LISIBLE : une case qu'on ne comprend pas
-    // ne se coche jamais, et le métier serait perdu pour de bon.
-    expect(vu).toContain('NF C 15-100');
-    expect(pourChercher(vu)).toContain('propos');
-  });
-});
 
 describe('la rangée d’édition met le meuble avant l’appareil', () => {
   /*

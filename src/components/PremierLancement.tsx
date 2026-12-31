@@ -17,13 +17,14 @@
  * Le même film se rejoue depuis « Comment ça marche », sur l'accueil.
  */
 import React, { useEffect, useRef } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { IconeAmenager, IconeElec } from './IconesUsage';
 import { haptic } from '../ui/haptic';
 import { useUsage } from '../store/usage';
 import { useScanStore } from '../store/scanStore';
+import { Presse } from './Presse';
 
 /*
   LA QUESTION, APRÈS LE FILM — et seulement si personne n'y a répondu.
@@ -112,9 +113,9 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
     <Modal visible transparent={false} animationType="fade" onRequestClose={passer}>
       <View style={[styles.fond, { paddingTop: marges.top + 8 }]}>
         <View style={styles.barre}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Passer la question" hitSlop={12} onPress={passer}>
+          <Presse accessibilityRole="button" accessibilityLabel="Passer la question" hitSlop={12} onPress={passer}>
             <Text style={styles.passer}>Passer</Text>
-          </Pressable>
+          </Presse>
         </View>
         {/*
           LA FICHE DU CHOIX — demande du patron : « une belle fiche moderne au
@@ -138,12 +139,12 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
           {CHOIX.map((x) => {
             const teinte = x.elec ? AMBRE : c.blue;
             return (
-              <Pressable
+              <Presse
                 key={x.titre}
                 accessibilityRole="button"
                 accessibilityLabel={x.titre}
                 accessibilityHint={x.phrase}
-                style={({ pressed }) => [styles.choix, pressed && styles.choixEnfonce]}
+                style={styles.choix}
                 onPress={() => repondre(x.elec)}>
                 <View style={[styles.scene, { backgroundColor: teinte + (sombre ? '26' : '14') }]}>
                   {x.elec ? <IconeElec teinte={teinte} sombre={sombre} /> : <IconeAmenager teinte={teinte} sombre={sombre} />}
@@ -159,7 +160,7 @@ export function PremierLancement({ onFini }: { onFini: () => void }) {
                     {sansLidar && !x.elec ? x.phrase.replace('Scanner son logement', 'Dessiner son logement') : x.phrase}
                   </Text>
                 </View>
-              </Pressable>
+              </Presse>
             );
           })}
         </ScrollView>
@@ -227,7 +228,6 @@ const getStyles = themedStyles((c: Palette) =>
       marginBottom: 4,
     },
     avisTexte: { color: c.inkSoft, fontSize: 14, lineHeight: 19, textAlign: 'center' },
-    choixEnfonce: { opacity: 0.9, transform: [{ scale: 0.97 }] },
     choixTitre: { color: c.ink, fontSize: 19, fontWeight: '800', letterSpacing: -0.3, flexShrink: 1 },
     choixPhrase: { color: c.inkSoft, fontSize: 14.5, lineHeight: 20, marginTop: 5 },
   }),

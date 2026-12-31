@@ -242,6 +242,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
     relief.push(r.premiereAncre === undefined ? 'aucune ancre reçue' : `première ancre à ${r.premiereAncre} s`);
     if (r.plans !== undefined) relief.push(PLANS[r.plans] ?? `plans ${r.plans}`);
     relief.push(`profondeur ${r.profondeur} %`);
+    if (r.plantages) relief.push(`app fermée ${r.plantages > 1 ? `aux ${r.plantages} scans` : 'au scan'} d’avant`);
     out.push(relief.join(' · '));
     if (r.fil) out.push(...direLeFil(r.fil));
     const i = m.images;

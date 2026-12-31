@@ -217,7 +217,7 @@ describe('abonné : le dossier net, et il part', () => {
     expect(partager).toHaveBeenCalledTimes(1);
   });
 
-  it('sans client renseigné, il le rappelle une fois, et « Exporter quand même » envoie', async () => {
+  it('sans client renseigné, il part tout de même, sans fenêtre', async () => {
     const { useScanStore } = require('../src/store/scanStore');
     const { useAlerte } = require('../src/ui/alerte');
     const { useUsage } = require('../src/store/usage');
@@ -234,13 +234,8 @@ describe('abonné : le dossier net, et il part', () => {
     await act(async () => {
       await b.props.onPress();
     });
-    const a = useAlerte.getState().courante;
-    expect(a?.titre).toBe('Le client n’est pas renseigné');
-    expect(partager).not.toHaveBeenCalled();
-    act(() => {
-      a.actions.find((x: { label: string }) => x.label === 'Exporter quand même').onPress();
-    });
     await laisserPartir();
+    expect(useAlerte.getState().courante).toBeNull();
     expect(partager).toHaveBeenCalledTimes(1);
   });
 });

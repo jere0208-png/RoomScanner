@@ -24,7 +24,8 @@ jest.mock('react-native-room-scan', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { Rect, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { WallElevation } from '../src/components/WallElevation';
@@ -284,7 +285,7 @@ describe('le bandeau du meuble', () => {
 
   const pastille = (tree: TestRenderer.ReactTestRenderer, label: string) =>
     tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === label);
 
   it('porte la hauteur et la hauteur de pose', () => {

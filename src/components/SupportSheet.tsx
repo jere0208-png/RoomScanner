@@ -20,7 +20,6 @@
 import React, { useState } from 'react';
 import {
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -37,6 +36,7 @@ import { useScanStore } from '../store/scanStore';
 import { radius, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
 import { GESTES } from '../ui/mots';
+import { Presse } from './Presse';
 
 export function SupportSheet({
   visible,
@@ -106,7 +106,17 @@ export function SupportSheet({
     descente, le voile qui referme, et le décalage du clavier.
   */
   return (
-    <SheetShell visible={visible} onClose={rendreEtFermer}>
+    <SheetShell
+      visible={visible}
+      onClose={rendreEtFermer}
+      entete={
+        <>
+          <View style={s.entete}>
+            <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
+          </View>
+          <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
+        </>
+      }>
       <>
       {/*
         UNE SEULE CROIX, ET C'EST CELLE DE LA COQUILLE.
@@ -124,11 +134,6 @@ export function SupportSheet({
         la coquille est posée en ABSOLU — elle ne pousse rien — et sans
         cette réserve un titre long passerait dessous.
       */}
-      <View style={s.entete}>
-        <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
-      </View>
-      <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
-
       <TextInput
         accessibilityLabel="Sujet"
         style={s.champ}
@@ -153,10 +158,10 @@ export function SupportSheet({
         textAlignVertical="top"
       />
 
-      <Pressable
+      <Presse
         accessibilityRole="button"
         accessibilityLabel="Joindre une photo"
-        style={({ pressed }) => [s.joindre, pressed && s.enfonce]}
+        style={s.joindre}
         onPress={async () => {
           const chemin = await choisirPieceJointe();
           if (chemin) setPiece(chemin);
@@ -168,29 +173,25 @@ export function SupportSheet({
           {piece ? 'Photo jointe' : 'Joindre une photo'}
         </Text>
         {!!piece && (
-          <Pressable
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Retirer la photo"
             hitSlop={10}
             onPress={() => setPiece(null)}>
             <CloseCross size={16} color={c.inkFaint} />
-          </Pressable>
+          </Presse>
         )}
-      </Pressable>
+      </Presse>
 
-      <Pressable
+      <Presse
         accessibilityRole="button"
         accessibilityLabel="Envoyer le message"
         accessibilityState={{ disabled: !pret }}
         disabled={!pret || envoiEnCours}
-        style={({ pressed }) => [
-          s.envoyer,
-          !pret && s.envoyerEteint,
-          pressed && s.enfonce,
-        ]}
+        style={[s.envoyer, !pret && s.envoyerEteint]}
         onPress={envoyer}>
         <Text style={[s.envoyerMot, !pret && s.envoyerMotEteint]}>Envoyer</Text>
-      </Pressable>
+      </Presse>
       </>
     </SheetShell>
   );
@@ -253,5 +254,4 @@ const themed = (c: Palette) =>
     envoyerEteint: { backgroundColor: c.surfaceSunken },
     envoyerMotEteint: { color: c.inkFaint },
     envoyerMot: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '600' },
-    enfonce: { transform: [{ scale: 0.97 }] },
   });

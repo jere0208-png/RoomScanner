@@ -33,7 +33,9 @@ import {
   Text,
   TextInput,
   View,
+  type GestureResponderHandlers,
   type StyleProp,
+  type ViewProps,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +49,7 @@ import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import type { FauteDeCote } from '../ui/saisieCote';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 /**
  * LES ICÔNES DES CHOIX — les silhouettes Solar de l'app, dans leur tuile.
@@ -271,6 +274,22 @@ export function versLeChamp(champ: { haut: number; bas: number }, vue: { haut: n
   return Math.max(0, Math.min(champ.bas - vue.bas + AIR_DU_CHAMP, parLeHaut));
 }
 
+/** Le geste qui referme, prêté aux en-têtes écrits dans le contenu (voir `EnTeteTirable`). */
+const TirerLaFeuille = React.createContext<GestureResponderHandlers | null>(null);
+
+/**
+ * UN EN-TÊTE QUI REFERME LA FEUILLE QUAND ON LE TIRE. `SheetShell` y met sa prop
+ * `entete` ; une feuille qui écrit le sien dans son contenu s'en sert elle-même.
+ * JAMAIS DANS CE QUI DÉFILE : il y prendrait le doigt à la liste.
+ */
+export function EnTeteTirable({ style, onTouchStart, children }: Pick<ViewProps, 'style' | 'onTouchStart' | 'children'>) {
+  return (
+    <View testID="entete-feuille" style={style} onTouchStart={onTouchStart} {...React.useContext(TirerLaFeuille)}>
+      {children}
+    </View>
+  );
+}
+
 export function SheetShell({
   visible,
   onClose,
@@ -391,7 +410,12 @@ export function SheetShell({
     feuilles ne fait rien ». Elle était un dessin ; toutes les feuilles
     d'iOS se referment en la tirant vers le bas, et c'est le premier geste
     qu'on tente. Le décalage du doigt s'ajoute au glissement d'entrée, sur
-    la poignée seulement : le défilement de la feuille garde le sien.
+    la poignée et l'en-tête : le défilement de la feuille garde le sien.
+
+    TOUT L'EN-TÊTE SE TIRE, PAS LA SEULE BARRE GRISE — on pose le doigt sur
+    le titre, comme dans les feuilles d'iOS. Un bouton de l'en-tête prend son
+    appui le premier ; il ne le cède qu'à un doigt parti franchement vers le
+    bas : à quatre points, un appui qui tremble fermait la feuille.
   */
   const glisse = useRef(new Animated.Value(0)).current;
   const hauteurFeuille = useRef(0);
@@ -400,7 +424,7 @@ export function SheetShell({
   const tirer = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_e, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 10 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_e, g) => glisse.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_e, g) => {
@@ -544,7 +568,10 @@ export function SheetShell({
                 dans cette application sait désormais se refermer.
               */}
               <CroixFermer coin onFermer={onClose} />
-              {entete}
+              <TirerLaFeuille.Provider value={tirer.panHandlers}>
+              {entete ? (
+                <EnTeteTirable style={styles.enteteTirable}>{entete}</EnTeteTirable>
+              ) : null}
               {defile ? (
                 <ScrollView
                   ref={liste}
@@ -563,6 +590,7 @@ export function SheetShell({
               ) : (
                 children
               )}
+              </TirerLaFeuille.Provider>
             </View>
           </Animated.View>
         </View>
@@ -686,13 +714,12 @@ export function ActionSheet({
           ) : null}
           <View style={styles.bloc}>
           {groupe.actions.map((a, i) => (
-            <Pressable
+            <Presse
               key={a.label}
-              style={({ pressed }) => [
-                styles.row,
-                i > 0 && styles.rowFilet,
-                pressed && styles.rowPressed,
-              ]}
+              accessibilityRole="button"
+              accessibilityLabel={a.label}
+              accessibilityHint={a.hint}
+              style={[styles.row, i > 0 && styles.rowFilet]}
               onPress={() => {
                 if (choisi.current) return;
                 choisi.current = true;
@@ -732,7 +759,7 @@ export function ActionSheet({
                   </Text>
                 ) : null}
               </View>
-            </Pressable>
+            </Presse>
           ))}
           </View>
           </React.Fragment>
@@ -843,10 +870,10 @@ export function PromptSheet({
                 {faute.message}
               </Text>
               {faute.proposition ? (
-                <Pressable
+                <Presse
                   accessibilityRole="button"
                   accessibilityLabel={`Utiliser ${faute.proposition}`}
-                  style={({ pressed }) => [styles.pastille, styles.pastilleCourante, pressed && styles.pastillePressee]}
+                  style={[styles.pastille, styles.pastilleCourante]}
                   onPress={() => {
                     const v = faute.proposition!;
                     setTexte(v);
@@ -855,7 +882,7 @@ export function PromptSheet({
                   <Text style={[styles.pastilleTexte, styles.pastilleTexteCourant]}>
                     {`Utiliser ${faute.proposition}${vu.unit ? ` ${vu.unit}` : ''}`}
                   </Text>
-                </Pressable>
+                </Presse>
               ) : null}
             </View>
           ) : null}
@@ -873,7 +900,7 @@ export function PromptSheet({
               {vu.choix.map((ch) => {
                 const courante = ch.value === texte;
                 return (
-                  <Pressable
+                  <Presse
                     key={ch.value}
                     accessibilityRole="button"
                     /* « Cote 83 » se lit ; « 83 » tout seul, non. Mais une
@@ -882,11 +909,7 @@ export function PromptSheet({
                     accessibilityLabel={
                       /^[0-9]/.test(ch.label) ? `Cote ${ch.label}` : ch.label
                     }
-                    style={({ pressed }) => [
-                      styles.pastille,
-                      courante && styles.pastilleCourante,
-                      pressed && styles.pastillePressee,
-                    ]}
+                    style={[styles.pastille, courante && styles.pastilleCourante]}
                     onPress={() => {
                       setTexte(ch.value);
                       valider(ch.value);
@@ -898,15 +921,15 @@ export function PromptSheet({
                       ]}>
                       {ch.label}
                     </Text>
-                  </Pressable>
+                  </Presse>
                 );
               })}
             </View>
           ) : null}
           <View style={styles.actions}>
-            <Pressable style={styles.primary} onPress={() => valider()}>
+            <Presse style={styles.primary} onPress={() => valider()}>
               <Text style={styles.primaryText}>{vu.okLabel ?? 'Valider'}</Text>
-            </Pressable>
+            </Presse>
           </View>
         </>
       )}
@@ -957,6 +980,8 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: 2,
       backgroundColor: c.lineStrong,
     },
+    /* D'un bord à l'autre, comme la poignée : la marge aussi se tire. */
+    enteteTirable: { marginHorizontal: -18, paddingHorizontal: 18 },
     /* Douze points sous l'en-tête : la liste s'arrête plus bas que la croix. */
     entete: { marginBottom: 12, flexShrink: 0 },
     message: { ...sousTitreDeFenetre(c), fontSize: 14, lineHeight: 19, marginTop: 0, marginBottom: 12, paddingRight: 0 },
@@ -993,7 +1018,6 @@ const getStyles = themedStyles((c: Palette) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.line,
     },
-    rowPressed: { backgroundColor: c.line },
     rowTexts: { flex: 1 },
     // La tuile de l'icône : la silhouette Solar, teintée, dans son carré doux.
     tuile: {
@@ -1050,7 +1074,6 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.lineStrong,
     },
     pastilleCourante: { borderColor: c.blue, backgroundColor: c.blueSoft },
-    pastillePressee: { backgroundColor: c.line },
     pastilleTexte: { color: c.ink, fontSize: 15, fontWeight: '700' },
     pastilleTexteCourant: { color: c.blue },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },

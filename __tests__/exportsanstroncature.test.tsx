@@ -15,7 +15,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ExportSheet, HAUTEUR_CARTE } from '../src/screens/result/ExportSheet';
 import { useAccountStore } from '../src/store/accountStore';
@@ -43,7 +44,7 @@ const monter = (onClose: () => void = () => {}) => {
   return t;
 };
 const cartes = (t: TestRenderer.ReactTestRenderer) =>
-  t.root.findAllByType(TouchableOpacity).filter((n) => n.props.accessibilityHint);
+  t.root.findAllByType(Presse).filter((n) => n.props.accessibilityHint);
 
 describe('les cartes grandissent avec leur texte', () => {
   it('une hauteur minimale, jamais fixe ni coupee', () => {

@@ -158,8 +158,13 @@ it('hors de l’édition, une porte choisie n’est plus en bleu sur le plan', (
     act(() => t.root.findAll((n) => typeof n.props.onPress === 'function' && /^(Édition|Terminer|Modifier le plan)$/.test(String(n.props.label ?? n.props.mot ?? '')))[0].props.onPress());
   const bleus = (avant: string[], apres: string[]) => apres.filter((x, k) => x !== avant[k]).length + Math.abs(apres.length - avant.length);
   const repos = traits();
+  // La toucher ouvre l'Édition ; « Terminer » la laisse choisie, en lecture.
   act(() => editeur().props.onSelectOpening(porte.id));
-  expect(editeur().props.editable).toBe(false);
+  expect(editeur().props.editable).toBe(true);
+  act(() => jest.advanceTimersByTime(600));
+  editer();
+  act(() => jest.advanceTimersByTime(600));
+  expect([editeur().props.editable, editeur().props.selectedOpeningId]).toEqual([false, porte.id]);
   expect(bleus(repos, traits())).toBe(0);
   editer();
   act(() => jest.advanceTimersByTime(600));

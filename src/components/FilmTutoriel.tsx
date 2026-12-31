@@ -46,6 +46,7 @@ import { cheminDuPoche, pocheDesMurs, type Poche } from '../geometry/poche';
 import { furnKind, furnitureStrokes } from '../geometry/furniture';
 import { LogoEcho } from './LogoMark';
 import { bleuFenetre } from '../ui/encreElec';
+import { Presse } from './Presse';
 
 const IMAGE_PIECE = require('../assets/film/piece.jpg');
 const IMAGE_MAISON = require('../assets/film/maison.jpg');
@@ -948,9 +949,9 @@ export function FilmTutoriel({
             </View>
           ))}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Passer le film" hitSlop={12} onPress={onPasser}>
+        <Presse accessibilityRole="button" accessibilityLabel="Passer le film" hitSlop={12} onPress={onPasser}>
           <Text style={styles.passer}>Passer</Text>
-        </Pressable>
+        </Presse>
       </View>
 
       {/* La scène : elle joue ; un appui l'amène à sa fin. */}
@@ -980,11 +981,11 @@ export function FilmTutoriel({
       <Animated.View
         pointerEvents={fini ? 'auto' : 'none'}
         style={[styles.actions, { opacity: bouton, transform: [{ translateY: bouton.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] }]}>
-        <Pressable
+        <Presse
           accessibilityRole="button"
           accessibilityLabel="Revoir l’étape"
           hitSlop={8}
-          style={({ pressed }) => [styles.revoir, pressed && styles.enfonce]}
+          style={styles.revoir}
           onPress={() => {
             haptic('leger');
             setPrise((p) => p + 1);
@@ -993,12 +994,12 @@ export function FilmTutoriel({
             <Path d="M4 12a8 8 0 1 0 2.4-5.7" stroke={c.ink} strokeWidth={2.2} fill="none" strokeLinecap="round" />
             <Path d="M4 4v4.5h4.5" stroke={c.ink} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
-        </Pressable>
-        <Pressable
+        </Presse>
+        <Presse
           accessibilityRole="button"
           accessibilityLabel={dernier ? finTexte : 'Suivant'}
           accessibilityState={{ disabled: !fini }}
-          style={({ pressed }) => [styles.suivant, pressed && styles.enfonce]}
+          style={styles.suivant}
           onPress={suivant}>
           <Text style={styles.suivantTexte}>{dernier ? finTexte : 'Suivant'}</Text>
           {!dernier && (
@@ -1006,7 +1007,7 @@ export function FilmTutoriel({
               <Path d="M9 5l7 7-7 7" stroke="#FFFFFF" strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
           )}
-        </Pressable>
+        </Presse>
       </Animated.View>
     </View>
   );
@@ -1055,7 +1056,6 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
     },
     suivantTexte: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-    enfonce: { opacity: 0.85, transform: [{ scale: 0.985 }] },
     arete: {
       position: 'absolute',
       height: 2,

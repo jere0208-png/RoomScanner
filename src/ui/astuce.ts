@@ -54,6 +54,8 @@ export interface DonneesAstuce {
    * pendant des secondes, des annulations déjà dépassées.
    */
   famille?: string;
+  /** ELLE VAUT SUR TOUS LES ÉCRANS : un enregistrement, un envoi. Les autres parlent du plan, et s'en vont avec lui. */
+  partout?: boolean;
 }
 
 interface EtatAstuce {
@@ -63,6 +65,8 @@ interface EtatAstuce {
   fermer: () => void;
   /** Retire les « Annuler » en attente : hors du plan, ils ne valent plus. */
   oublierLesAnnulations: () => void;
+  /** On quitte le plan : ce qui parlait de lui se tait. « Annulé : étage refait » restait jusqu'à l'accueil. */
+  quitterLePlan: () => void;
   /** Un scan commence : ce qui attendait parlait du plan. Rend ce qu'on a jeté. */
   toutOublier: () => DonneesAstuce[];
   /**
@@ -142,6 +146,11 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
     const [suivante, ...reste] = file;
     set({ courante: suivante ?? null, file: reste });
   },
+  quitterLePlan: () => {
+    const st = get();
+    const [suivante, ...reste] = [st.courante, ...st.file].filter((x): x is DonneesAstuce => !!x?.partout);
+    set({ courante: suivante ?? null, file: reste });
+  },
   toutOublier: () => {
     const { courante, file } = get();
     if (!courante) return [];
@@ -163,6 +172,7 @@ export function astuce(
     fete?: boolean;
     action?: DonneesAstuce['action'];
     famille?: string;
+    partout?: boolean;
   },
 ) {
   useAstuce.getState().poser({ texte, ...options });

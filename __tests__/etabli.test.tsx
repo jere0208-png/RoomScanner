@@ -17,7 +17,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import { Rect, Text as SvgText } from 'react-native-svg';
 import { light } from '../src/theme';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -236,7 +237,7 @@ describe('le bas de l’établi', () => {
       onLink,
     });
     const lier = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Lier')!;
     expect(lier.props.disabled).toBeFalsy();
     act(() => lier.props.onPress());
@@ -253,7 +254,7 @@ describe('le bas de l’établi', () => {
     // Le bouton ne s'ÉTEINT plus, il n'est plus là : c'est la refonte
     // « optimisé smartphone » — un geste impossible ne prend pas de place.
     const lier = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Lier');
     expect(lier).toBeUndefined();
   });
@@ -272,7 +273,7 @@ describe('le bandeau de conformité', () => {
     const tree = rendu();
     // Le bandeau est le bouton qui PORTE le titre de la pièce.
     const cible = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) =>
         n
           .findAllByType(Text)
@@ -325,7 +326,7 @@ describe('quitter l’établi', () => {
 */
     // La croix : un ordre de restauration part vers le magasin.
     const croix = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Fermer sans garder')!;
     expect(croix).toBeDefined();
     useAlerte.setState({ courante: null, file: [] });
@@ -342,7 +343,7 @@ describe('quitter l’établi', () => {
   it('et ne demande rien quand rien n’a bougé', () => {
     const tree = rendu();
     const croix = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Fermer sans garder')!;
     useAlerte.setState({ courante: null, file: [] });
     act(() => croix.props.onPress());
@@ -370,7 +371,7 @@ describe('les flèches de réglage', () => {
   };
   const fleche = (tree: TestRenderer.ReactTestRenderer, sens: string) =>
     tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === sens)!;
 
   it('un appui déplace d’un pas', () => {
@@ -432,7 +433,7 @@ describe('la mise en page de l’établi', () => {
 
   const boutonNommé = (tree: TestRenderer.ReactTestRenderer, label: string) =>
     tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === label);
 
   it('les deux sorties se font face dans l’en-tête : abandonner à gauche, garder à droite', () => {
@@ -465,7 +466,7 @@ describe('la mise en page de l’établi', () => {
     // superpose, elle vit avec la photo et la règle.
     expect(style(pastille!).position).toBeUndefined();
     const photo = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Photo'))!;
     expect(photo.parent).toBe(pastille!.parent);
   });
@@ -545,7 +546,7 @@ describe('la photo de repérage', () => {
 
   const bouton = (tree: TestRenderer.ReactTestRenderer) =>
     tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) =>
         String(n.props.accessibilityLabel ?? '').startsWith('Photo'),
       )!;
@@ -606,7 +607,7 @@ describe('l’établi tient dans une main', () => {
   it('n’affiche aucun bouton éteint quand rien n’est tenu', () => {
     const tree = rendu();
     const morts = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) => n.props.disabled === true);
     expect(morts).toHaveLength(0);
   });
@@ -615,11 +616,11 @@ describe('l’établi tient dans une main', () => {
     const tree = rendu();
     // Le dock propose les appareils en cartes, chacune posée d'un appui.
     const poses = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) => String(n.props.accessibilityLabel ?? '').startsWith('Poser '));
     expect(poses.length).toBeGreaterThan(2);
     const photo = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Photo'));
     expect(photo).toBeDefined();
   });
@@ -633,7 +634,7 @@ describe('l’établi tient dans une main', () => {
     expect(vu).toContain('Hauteur');
     expect(vu).not.toContain('Poser un appareil');
     expect(
-      tree.root.findAllByType(TouchableOpacity).some((n) => n.props.accessibilityLabel === 'Reposer l’appareil'),
+      tree.root.findAllByType(Presse).some((n) => n.props.accessibilityLabel === 'Reposer l’appareil'),
     ).toBe(true);
   });
 });

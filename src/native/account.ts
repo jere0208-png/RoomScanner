@@ -23,6 +23,8 @@ export interface DeviceMarker {
   pro?: 'code' | 'abonnement';
   /** L'identité STABLE de l'appareil, pour le verrou côté serveur. */
   appareil?: string;
+  /** Le jeton de session : ici, et plus dans le stockage, que la sauvegarde iCloud emporte. */
+  jeton?: string;
 }
 
 export interface AppleIdentity {
@@ -39,7 +41,7 @@ const natif = () => NativeModules.RoomScanAccount as
       setAccountMarker?: (json: string) => Promise<boolean>;
       appleSignIn?: () => Promise<AppleIdentity>;
       purchasePro?: (productId: string) => Promise<boolean | 'attente'>;
-      restorePro?: (productId: string) => Promise<boolean>;
+      restorePro?: (productIds: string[]) => Promise<boolean | 'annule'>;
       proExpiry?: (
         productIds: string[],
       ) => Promise<{
@@ -47,6 +49,7 @@ const natif = () => NativeModules.RoomScanAccount as
         expiration?: number;
         reconduit?: boolean;
         aucun?: boolean;
+        rembourse?: boolean;
         preuve?: string;
       } | null>;
       proProducts?: (productIds: string[]) => Promise<unknown[]>;
@@ -66,18 +69,21 @@ export async function lireMarqueur(): Promise<DeviceMarker | null> {
       plans: Number(lu.plans) || 0,
       pro: lu.pro === 'code' || lu.pro === 'abonnement' ? lu.pro : undefined,
       appareil: typeof lu.appareil === 'string' ? lu.appareil : undefined,
+      jeton: typeof lu.jeton === 'string' ? lu.jeton : undefined,
     };
   } catch {
     return null;
   }
 }
 
-export async function ecrireMarqueur(m: DeviceMarker): Promise<void> {
+/** Rend vrai quand le trousseau l'a vraiment pris. */
+export async function ecrireMarqueur(m: DeviceMarker): Promise<boolean> {
   try {
-    await natif()?.setAccountMarker?.(JSON.stringify(m));
+    return (await natif()?.setAccountMarker?.(JSON.stringify(m))) === true;
   } catch {
     // Sans trousseau (Android, simulateur), le verrou repose sur le
     // stockage local : moins fort, jamais bloquant.
+    return false;
   }
 }
 
@@ -110,13 +116,17 @@ export async function acheterAbonnement(productId: string): Promise<boolean | 'a
  * « Restaurer l'achat » : demande à l'App Store si CET identifiant Apple
  * détient déjà l'abonnement (nouvel appareil, réinstallation). Exigé par
  * les règles de l'App Store dès qu'on vend un abonnement.
+ *
+ * `false` : l'App Store a répondu, il n'y a rien. `'annule'` : on a refermé
+ * la demande d'identifiant. REJETTE quand il n'a pas répondu (hors ligne) :
+ * un silence n'est pas un « non ».
  */
-export async function restaurerAbonnement(productId: string): Promise<boolean> {
+export async function restaurerAbonnement(productIds: string[]): Promise<boolean | 'annule'> {
   const fn = natif()?.restorePro;
   if (!fn) {
     throw new Error('Restauration indisponible sur cet appareil.');
   }
-  return fn(productId);
+  return fn(productIds);
 }
 
 /** Ce que l'App Store sait de l'abonnement en cours. */
@@ -138,8 +148,17 @@ export interface EcheancePro {
  * La réponse de l'App Store sur l'abonnement : une échéance, ou « AUCUN »
  * — dit explicitement, hors ligne compris —, ou `null` quand on n'a pas pu
  * demander (pas de natif, erreur). Seul « aucun » autorise à retirer le Pro.
+ * `rembourse` : ce téléphone en a tenu un, qu'Apple a repris.
  */
-export type EtatAbonnement = EcheancePro | { aucun: true } | null;
+export type EtatAbonnement = EcheancePro | { aucun: true; rembourse?: boolean } | null;
+
+/**
+ * LA DERNIÈRE PREUVE LUE SUR CE TÉLÉPHONE, pour la joindre aux plans déposés
+ * (voir `deposerPlan`). En mémoire seulement : c'est un reçu, il ne s'écrit
+ * nulle part et ne se journalise pas.
+ */
+let preuve: string | null = null;
+export const preuveConnue = (): string | null => preuve;
 
 /** Une période d'abonnement, telle que l'App Store la décrit. */
 export interface Periode {
@@ -246,10 +265,14 @@ export async function echeanceAbonnement(
   if (!fn) return null;
   try {
     const r = await fn(productIds);
-    if (r?.aucun === true) return { aucun: true };
+    if (r?.aucun === true) {
+      preuve = null;
+      return { aucun: true, ...(r.rembourse === true ? { rembourse: true } : {}) };
+    }
     if (!r || typeof r.expiration !== 'number' || !isFinite(r.expiration)) {
       return null;
     }
+    preuve = typeof r.preuve === 'string' && r.preuve ? r.preuve : null;
     return {
       produit: String(r.produit ?? ''),
       expiration: r.expiration,

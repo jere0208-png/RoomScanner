@@ -13,9 +13,10 @@
  * sur le mur du bas. On reconnaît ce qu'on va poser avant d'avoir lu.
  */
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { Presse } from './Presse';
 
 export interface RoomModel {
   nom: string;
@@ -109,10 +110,9 @@ export function RoomChoice({
   return (
     <View style={styles.grille}>
       {modeles.map((m) => (
-        <TouchableOpacity
+        <Presse
           key={m.nom}
           style={[styles.carte, compact && styles.carteCompacte]}
-          activeOpacity={0.85}
           accessibilityLabel={m.nom}
           onPress={() => onChoose(m)}>
           <MiniPlan
@@ -129,16 +129,15 @@ export function RoomChoice({
           <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
             {`${fr(m.largeur)} × ${fr(m.profondeur)} m`}
           </Text>
-        </TouchableOpacity>
+        </Presse>
       ))}
       {/*
         SUR MESURE — parce qu'aucun catalogue ne couvre un chantier.
         Elle ferme la grille, dessinée en tirets : on voit qu'elle n'a pas
         encore de forme, c'est à l'électricien de la donner.
       */}
-      <TouchableOpacity
+      <Presse
         style={[styles.carte, compact && styles.carteCompacte, styles.carteLibre]}
-        activeOpacity={0.85}
         accessibilityLabel="Sur mesure"
         onPress={onCustom}>
         <Svg width={W} height={H}>
@@ -160,7 +159,7 @@ export function RoomChoice({
         <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           À vos cotes
         </Text>
-      </TouchableOpacity>
+      </Presse>
     </View>
   );
 }

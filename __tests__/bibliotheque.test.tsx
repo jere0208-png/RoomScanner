@@ -17,7 +17,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { DELAI_ANNULER } from '../src/components/BandeauAnnuler';
 import React from 'react';
-import { Animated, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { G, Rect } from 'react-native-svg';
 import {
@@ -56,7 +57,7 @@ const textes = (tree: TestRenderer.ReactTestRenderer) =>
 
 const boutonQuiDit = (tree: TestRenderer.ReactTestRenderer, mot: string) =>
   tree.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((n) =>
       n
         .findAllByType(Text)
@@ -105,7 +106,7 @@ const ligneRow = (tree: TestRenderer.ReactTestRenderer, nom: string) => {
 /** Le « … » d'une ligne, reconnu à son etiquette d'accessibilite. */
 const boutonsOptions = (tree: TestRenderer.ReactTestRenderer) =>
   tree.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .filter((n) => String(n.props.accessibilityLabel ?? '').startsWith('Options'));
 
 /**
@@ -210,14 +211,14 @@ describe('la bibliothèque des relevés', () => {
       justement avec un scan au bout du doigt.
     */
     const longs = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) => n.props.onLongPress !== undefined);
     expect(longs).toHaveLength(1);
     expect(String(longs[0].props.accessibilityLabel)).toContain('Dossier');
     // Et aucun « … » sur les dossiers.
     expect(
       tree.root
-        .findAllByType(TouchableOpacity)
+        .findAllByType(Presse)
         .filter((n) =>
           String(n.props.accessibilityLabel ?? '').startsWith('Options du dossier'),
         ),
@@ -257,7 +258,7 @@ describe('la bibliothèque des relevés', () => {
     // La croix supprimait en deux appuis, seule au bord de la ligne : un
     // doigt qui glissait l'armait sans le vouloir.
     const croix = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .filter((n) => n.props.hitSlop?.left === 6 && !n.props.accessibilityLabel);
     expect(croix).toHaveLength(0);
     const options = boutonsOptions(tree);
@@ -307,7 +308,7 @@ describe('la bibliothèque des relevés', () => {
       });
     });
     const tuile = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Dossier'));
     act(() => tuile!.props.onPress());
     act(() => {
@@ -333,7 +334,7 @@ describe('la bibliothèque des relevés', () => {
     });
     // On entre dans le dossier.
     const tuile = tree.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => String(n.props.accessibilityLabel ?? '').startsWith('Dossier'));
     act(() => tuile!.props.onPress());
     act(() => boutonsOptions(tree)[0].props.onPress());
@@ -540,7 +541,7 @@ describe('le ménage des modèles 3D', () => {
     });
     expect(textes(t).some((s) => s.includes('134 Mo'))).toBe(true);
     const fermer = t.root
-      .findAllByType(TouchableOpacity)
+      .findAllByType(Presse)
       .find((n) => n.props.accessibilityLabel === 'Fermer');
     act(() => fermer?.props.onPress());
     expect(useScanStore.getState().placeRendue).toBeNull();

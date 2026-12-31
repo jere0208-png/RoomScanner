@@ -6,6 +6,7 @@
  * vu sur le plan d'exemple.
  */
 import { useMemo } from 'react';
+import { organesDuTableau } from '../geometry/coffret';
 import type { TableauExistant } from '../geometry/existant';
 import { circuitsDuLogement, surfaceDuLogement, tableauDeReference } from '../geometry/tableauFini';
 import { useFigePendantLeGeste } from './geste';
@@ -26,6 +27,7 @@ export function useTableauDeReference(): { tableau: TableauExistant | null; proj
       null,
       circuitsDuLogement(walls, rooms, fixtures, ceiling, objects),
       surfaceDuLogement(walls, rooms) || undefined,
+      organesDuTableau(fixtures, ceiling),
     );
     return { tableau, projete: tableau !== null };
   }, [existant, walls, rooms, fixtures, ceiling, objects]);
