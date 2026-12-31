@@ -1,0 +1,391 @@
+/**
+ * LES RETOURS DE PLACO, LUS DANS LA PROFONDEUR.
+ *
+ * RoomPlan lisse une gaine, un doublage arrêté, un poteau dans le plan du mur.
+ * Le LiDAR, lui, les a vus : le natif rend ce qui se tient devant chaque mur
+ * (`devant`, `RoomScanAbords.swift`), et tout se décide ici, donc tout
+ * s'éprouve sans iPhone (`tools/epreuves/scenesDesMurs.ts`).
+ *
+ * Un retour est du MUR : une face plane, du sol au plafond, sans mur nu
+ * derrière, des joues franches, vue de deux endroits. Une armoire s'arrête
+ * avant le plafond, un rideau ondule, un radiateur laisse voir le mur au-dessus
+ * de lui. Dans le doute on ne dessine rien et on ne demande rien : c'est compté.
+ */
+import type { DevantDeMur, RetourDuMur, ScanResult } from 'react-native-room-scan';
+
+/** Une case du relevé d'un mur : 2 cm le long, 10 cm de haut, 1 cm de profondeur. */
+export interface CelluleDeMur {
+  /** Le long du mur depuis son bout `a`, depuis son pied, vers la pièce (m). */
+  u: number;
+  v: number;
+  w: number;
+  /** Où regarde la surface : la pièce, l'autre côté, `+u`, `−u`. */
+  face: 0 | 1 | 2 | 3;
+  /** Combien de points, sept au plus. */
+  n: number;
+  /** Vue d'un seul endroit ; par des points dont l'iPhone n'était sûr qu'à moitié. */
+  seul: boolean;
+  moyen: boolean;
+}
+
+export interface RetourLu {
+  type: 'saillie' | 'refend';
+  /** Ses bords le long du mur ; 0 ou la longueur : l'angle de la pièce. */
+  de: number;
+  a: number;
+  /** Ce qu'il avance dans la pièce ; négatif : le mur recule. */
+  avance: number;
+}
+
+export type RaisonDuRetour =
+  /** Un placard jusqu'au plafond a la même forme. */
+  | 'placard'
+  /** La face ondule, ou n'est pas d'un seul plan. */
+  | 'irregulier'
+  /** Ses côtés n'ont pas été vus. */
+  | 'sansJoue'
+  /** Une porte ou une fenêtre est dessus. */
+  | 'baie'
+  /** RoomPlan y a vu un meuble. */
+  | 'meuble'
+  /** Étroit, à côté d'une fenêtre : un rideau tiré se range là. */
+  | 'rideau'
+  /** Vu d'un seul endroit. */
+  | 'unSeulEndroit'
+  /** Le haut ou le bas n'a pas été vu. */
+  | 'incomplet';
+
+export interface MurLu {
+  etat: 'retour' | 'rien' | 'pasRegarde';
+  /** La part de la longueur qu'on a vraiment vue. */
+  vu: number;
+  retours: RetourLu[];
+  doutes: (RetourLu & { raison: RaisonDuRetour })[];
+  /** Le tremblement du mur nu (m). */
+  tremble?: number;
+}
+
+/** Ce qu'on promet (m) : en dessous, une plaque, une plinthe, du bruit. */
+export const RETOUR = { avanceMin: 0.055, avanceMax: 0.6, largeurMin: 0.14, refendMin: 0.15 };
+/** Un placard, une colonne de cuisine font au moins ça. Le même chiffre des deux côtés : dans un angle, chaque mur voit la largeur de l'autre. */
+const PLACARD = { avance: 0.32, largeur: 0.32 };
+const BANDE = 0.1;
+const COL = 0.04;
+
+/** Les cases telles que le natif les envoie : quatre octets chacune, en base 64. */
+export function deplier(base64: string): CelluleDeMur[] {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const octets: number[] = [];
+  for (let i = 0; i + 3 < base64.length; i += 4) {
+    const q = [0, 1, 2, 3].map((k) => A.indexOf(base64[i + k]));
+    octets.push(q[0] * 4 + Math.floor(q[1] / 16));
+    if (q[2] >= 0) octets.push((q[1] % 16) * 16 + Math.floor(q[2] / 4));
+    if (q[3] >= 0) octets.push((q[2] % 4) * 64 + q[3]);
+  }
+  const out: CelluleDeMur[] = [];
+  for (let i = 0; i + 3 < octets.length; i += 4) {
+    const k = octets[i] + octets[i + 1] * 256 + octets[i + 2] * 65536 + octets[i + 3] * 16777216;
+    const champ = (de: number, large: number) => Math.floor(k / 2 ** de) % 2 ** large;
+    out.push({
+      u: (champ(0, 10) + 0.5) * 0.02, v: (champ(10, 5) + 0.5) * BANDE, w: (champ(15, 7) + 0.5) * 0.01 - 0.4,
+      face: champ(22, 2) as CelluleDeMur['face'], n: champ(24, 3), seul: champ(27, 1) === 1, moyen: champ(28, 1) === 1,
+    });
+  }
+  return out;
+}
+
+/** La médiane de valeurs pesées. */
+function mediane(xs: { x: number; n: number }[]): number {
+  if (xs.length === 0) return NaN;
+  const s = [...xs].sort((a, b) => a.x - b.x);
+  let reste = s.reduce((t, { n }) => t + n, 0) / 2;
+  for (const { x, n } of s) if ((reste -= n) <= 0) return x;
+  return s[s.length - 1].x;
+}
+const pese = (cs: readonly { n: number }[]) => cs.reduce((t, c) => t + c.n, 0);
+const moyenne = (xs: readonly { x: number; n: number }[]) => xs.reduce((t, { x, n }) => t + x * n, 0) / pese(xs);
+/** L'écart d'une surface à son plan. En moyenne : les cases font un centimètre, une médiane y sauterait d'une case. */
+const tremblement = (cs: readonly CelluleDeMur[], w: (c: CelluleDeMur) => number) => 1.25 * moyenne(cs.map((c) => ({ x: Math.abs(c.w - w(c)), n: c.n })));
+
+/** Un rideau tendu : colonne par colonne, sa face avance et recule, quand le bruit, lui, s'y moyenne. */
+function ondule(cs: readonly CelluleDeMur[], w: number): number {
+  const par = new Map<number, { x: number; n: number }[]>();
+  for (const c of cs) {
+    const k = Math.floor(c.u / COL);
+    if (!par.has(k)) par.set(k, []);
+    par.get(k)!.push({ x: c.w, n: c.n });
+  }
+  const moyennes = [...par.values()].filter((xs) => pese(xs) >= 8).map((xs) => Math.abs(moyenne(xs) - w));
+  return moyennes.length < 3 ? 0 : (1.25 * moyennes.reduce((t, x) => t + x, 0)) / moyennes.length;
+}
+
+/**
+ * DROITE, OU RONDE ? Un tuyau, un poteau rond, un pli de rideau tournent ; un
+ * mur, non. `x` le long de la surface, `y` ce qu'elle fait : sa pente, et sa
+ * flèche au milieu.
+ */
+function galbe(pts: { x: number; y: number; n: number }[]): { pente: number; fleche: number } {
+  const xs = pts.map((p) => p.x);
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  const tiers = [0, 1, 2].map((k) => pts.filter((p) => Math.min(2, Math.floor(((p.x - x0) / (x1 - x0 + 1e-9)) * 3)) === k));
+  if (tiers.some((t) => pese(t) < 4)) return { pente: 0, fleche: 0 };
+  const [a, b, c] = tiers.map((t) => moyenne(t.map((p) => ({ x: p.y, n: p.n }))));
+  const [xa, , xc] = tiers.map((t) => moyenne(t.map((p) => ({ x: p.x, n: p.n }))));
+  return { pente: (c - a) / (xc - xa), fleche: Math.abs(b - (a + c) / 2) };
+}
+
+/** Le nu du mur : RoomPlan le pose à deux centimètres et à un quart de degré près. */
+function nuDuMur(cells: readonly CelluleDeMur[]): { a: number; b: number; tremble: number } | null {
+  const pres = cells.filter((c) => c.face === 0 && Math.abs(c.w) < 0.05);
+  if (pese(pres) < 60) return null;
+  let a = mediane(pres.map((c) => ({ x: c.w, n: c.n })));
+  let b = 0;
+  for (let tour = 0; tour < 3; tour++) {
+    const ici = pres.filter((c) => Math.abs(c.w - a - b * c.u) < 0.03);
+    const n = pese(ici);
+    if (n < 40) return null;
+    const mu = ici.reduce((t, c) => t + c.u * c.n, 0) / n;
+    const mw = ici.reduce((t, c) => t + c.w * c.n, 0) / n;
+    const suu = ici.reduce((t, c) => t + c.n * (c.u - mu) ** 2, 0);
+    const suw = ici.reduce((t, c) => t + c.n * (c.u - mu) * (c.w - mw), 0);
+    // Une petite longueur ne dit rien de l'angle.
+    b = suu > 0.05 * n ? Math.max(-0.02, Math.min(0.02, suw / suu)) : 0;
+    a = mw - b * mu;
+  }
+  const tremble = tremblement(pres.filter((c) => Math.abs(c.w - a - b * c.u) < 0.035), (c) => a + b * c.u);
+  return { a, b, tremble: Math.max(0.004, Math.min(0.03, tremble)) };
+}
+
+/** Lire un mur de longueur `L` et de hauteur `H`. Les baies et les meubles se jugent ensuite (`trancherLeMur`). */
+export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number): MurLu {
+  const nu = nuDuMur(brutes);
+  if (!nu) return { etat: 'pasRegarde', vu: 0, retours: [], doutes: [] };
+  const cells = brutes.map((c) => ({ ...c, w: c.w - nu.a - nu.b * c.u }));
+  const devant = cells.filter((c) => c.face === 0);
+  const cols = Math.ceil(L / COL);
+  const bandes = Math.floor((H - 0.02) / BANDE);
+  const col = (u: number) => Math.min(cols - 1, Math.max(0, Math.floor(u / COL)));
+  const bande = (v: number) => Math.min(bandes - 1, Math.floor(v / BANDE));
+
+  // Vue, une colonne l'est en haut et au milieu ; le bas se cache derrière les meubles.
+  const etages = Array.from({ length: cols }, () => new Set<number>());
+  for (const c of cells) if (c.w < 0.75) for (const k of [-1, 0, 1]) etages[col(c.u + k * COL)].add(bande(c.v));
+  const vues = etages.map((s) => (s.has(bandes - 1) || s.has(bandes - 2)) && s.size >= bandes * 0.5);
+  const vu = vues.filter(Boolean).length / cols;
+
+  const trouves: RetourLu[] = [];
+  const doutes: MurLu['doutes'] = [];
+  const douter = (r: RetourLu, raison: RaisonDuRetour) => doutes.push({ ...r, raison });
+  const occupe = (de: number, a: number) => [...trouves, ...doutes].some((r) => Math.min(a, r.a) - Math.max(de, r.de) > 0.5 * Math.min(a - de, r.a - r.de));
+
+  /** Les bandes où ces cases se montrent : la plus basse, la plus haute, combien. */
+  const etendue = (cs: readonly CelluleDeMur[], mini = 2) => {
+    const par = new Array<number>(bandes).fill(0);
+    for (const c of cs) par[bande(c.v)] += c.n;
+    const la = par.flatMap((n, i) => (n >= mini ? [i] : []));
+    const bas = la[0] ?? bandes;
+    const sommet = la[la.length - 1] ?? -1;
+    return { bas, sommet, part: sommet < bas ? 0 : la.length / (sommet - bas + 1), auPlafond: sommet >= bandes - 2, auSol: bas * BANDE <= 0.7 };
+  };
+  /** Le mur nu se voit-il juste à côté, de haut en bas ? Un montant de bibliothèque n'en a pas, un pli de rideau non plus. */
+  const nuACote = (u: number, sens: 1 | -1) => {
+    const la = devant.filter((c) => (c.u - u) * sens > 0.02 && (c.u - u) * sens < 0.35);
+    const cs = la.filter((c) => Math.abs(c.w) < 0.035);
+    const e = etendue(cs);
+    // Des tablettes laissent voir le mur entre elles : au-dessus des meubles bas, rien ne doit s'avancer.
+    const avances = la.filter((c) => c.v > 1.2 && c.w > 0.06);
+    return e.auPlafond && pese(avances) <= 0.1 * pese(cs) && new Set(cs.map((c) => bande(c.v))).size >= 0.4 * bandes;
+  };
+  /**
+   * Un tuyau se referme des DEUX côtés à mesure qu'il avance : la moyenne des
+   * deux joues le dit. La dérive du suivi, elle, les pousse du même côté, et s'annule.
+   */
+  const seReferme = (gauche: readonly CelluleDeMur[], droite: readonly CelluleDeMur[]) => {
+    const pente = (cs: readonly CelluleDeMur[]) => galbe(cs.map((c) => ({ x: c.w, y: c.u, n: c.n }))).pente;
+    const deux = [...(gauche.length ? [pente(gauche)] : []), ...(droite.length ? [-pente(droite)] : [])];
+    const p = deux.reduce((t, x) => t + x, 0) / Math.max(1, deux.length);
+    return p > (deux.length === 2 ? 0.13 : 0.3);
+  };
+  const deuxEndroits = (cs: readonly CelluleDeMur[]) => pese(cs.filter((c) => !c.seul)) >= 0.4 * pese(cs);
+
+  // --- les bouts de cloison : deux joues dos à dos, à moins de vingt centimètres
+  const flanc = (face: 2 | 3) => {
+    const par = Array.from({ length: Math.ceil(L / 0.02) + 1 }, () => [] as CelluleDeMur[]);
+    for (const c of cells) if (c.face === face && c.w > 0.04 && c.w < 0.72) par[Math.floor(c.u / 0.02)]?.push(c);
+    const pics: { u: number; cs: CelluleDeMur[] }[] = [];
+    for (let i = 1; i + 1 < par.length; i++) {
+      const cs = [...par[i - 1], ...par[i], ...par[i + 1]];
+      if (pese(par[i]) < pese(par[i - 1]) || pese(par[i]) <= pese(par[i + 1])) continue;
+      const e = etendue(cs);
+      if (cs.length < 20 || !e.auPlafond || e.part < 0.6 || e.bas * BANDE > 0.9) continue;
+      pics.push({ u: mediane(cs.map((c) => ({ x: c.u, n: c.n }))), cs });
+    }
+    return pics;
+  };
+  const bout = (cs: CelluleDeMur[]) => [...cs].sort((p, q) => q.w - p.w)[Math.floor(cs.length * 0.04)].w;
+  const nezEntre = (u0: number, u1: number) => devant.filter((c) => c.u > u0 && c.u < u1 && c.w > 0.1 && c.w < 0.75);
+  /** `gauche` et `droite` : ses joues ; l'une peut manquer. */
+  const cloison = (de: number, a: number, gauche: CelluleDeMur[], droite: CelluleDeMur[]) => {
+    const e = a - de;
+    // Un tuyau de vingt centimètres ressemble à un bout de cloison trapu : celui-là se lit comme une saillie.
+    if (e < 0.055 || e > 0.2 || occupe(de, a)) return;
+    if (!nuACote(de, -1) || !nuACote(a, 1)) return;
+    const bouts = [gauche, droite].filter((cs) => cs.length > 0).map(bout);
+    const nez = nezEntre(de, a);
+    const avance = pese(nez) >= 8 ? mediane(nez.map((c) => ({ x: c.w, n: c.n }))) : Math.max(...bouts);
+    if (avance < Math.max(RETOUR.refendMin, (e < 0.14 ? 1.45 : 2) * e)) return;
+    const r: RetourLu = { type: 'refend', de, a, avance };
+    if (avance > 0.68) douter(r, 'incomplet');
+    else if (seReferme(gauche, droite) || Math.max(...bouts) - Math.min(...bouts) > 0.12 || pese(nez) < 8 || !etendue(nez, 1).auPlafond) douter(r, 'irregulier');
+    else if (!deuxEndroits([...gauche, ...droite])) douter(r, 'unSeulEndroit');
+    else trouves.push(r);
+  };
+  const [gauches, droites] = [flanc(3), flanc(2)];
+  for (const g of gauches) for (const d of droites) cloison(g.u, d.u, g.cs, d.cs);
+  /*
+    UNE SEULE JOUE : contre un angle, on ne passe jamais de l'autre côté. Le
+    bout de la cloison dit alors son épaisseur.
+  */
+  for (const [pics, sens] of [[gauches, 1], [droites, -1]] as const) {
+    for (const j of pics) {
+      if ([...trouves, ...doutes].some((r) => Math.abs((sens > 0 ? r.de : r.a) - j.u) < 0.05)) continue;
+      const w = bout(j.cs);
+      const nez = nezEntre(Math.min(j.u, j.u + sens * 0.22), Math.max(j.u, j.u + sens * 0.22)).filter((c) => Math.abs(c.w - w) < 0.04);
+      if (pese(nez) < 8) continue;
+      const loin = nez.map((c) => (c.u - j.u) * sens).sort((p, q) => p - q)[Math.ceil(nez.length * 0.97) - 1] + 0.01;
+      const autre = j.u + sens * loin;
+      if (sens > 0) cloison(j.u, autre, j.cs, []);
+      else cloison(autre, j.u, [], j.cs);
+    }
+  }
+
+  // --- les faces décalées du nu
+  const bacs = new Array<number>(130).fill(0);
+  const bac = (w: number) => Math.floor((w + 0.45) * 100);
+  for (const c of devant) if (Math.abs(c.w) > 0.04 && bac(c.w) >= 0 && bac(c.w) < 130) bacs[bac(c.w)] += c.n;
+  const somme = (k: number) => (bacs[k - 1] ?? 0) + (bacs[k] ?? 0) + (bacs[k + 1] ?? 0);
+  const pics: number[] = [];
+  for (let i = 1; i < 129; i++) if (somme(i) >= 25 && somme(i) >= somme(i - 1) && somme(i) > somme(i + 1)) pics.push(i);
+  const tient = Math.max(0.022, Math.min(0.035, 2.5 * nu.tremble));
+  for (const pic of pics.sort((p, q) => somme(q) - somme(p))) {
+    const d0 = (pic + 0.5) / 100 - 0.45;
+    if (Math.abs(d0) > 0.75) continue;
+    const etroit = Math.min(tient, Math.abs(d0) * 0.45);
+    const face = devant.filter((c) => Math.abs(c.w - d0) < etroit);
+    const parCol = Array.from({ length: cols }, () => new Set<number>());
+    for (const c of face) for (const k of [-1, 0, 1]) parCol[col(c.u) + k]?.add(bande(c.v));
+    // Une colonne lui appartient si on l'y voit sur un bon tiers de ce qu'on a vu.
+    const siennes = parCol.map((s, i) => s.size >= 4 && s.size >= etages[i].size * 0.4);
+    for (let i = 0; i < cols; i++) {
+      if (!siennes[i]) continue;
+      let f = i;
+      for (let k = i + 1; k < cols && k - f <= 3; k++) if (siennes[k]) f = k;
+      const c0 = i * COL;
+      const c1 = (f + 1) * COL;
+      i = f;
+      const dedans = face.filter((c) => c.u >= c0 - 0.02 && c.u <= c1 + 0.02);
+      const avance = moyenne(dedans.map((c) => ({ x: c.w, n: c.n })));
+      if (!(Math.abs(avance) >= RETOUR.avanceMin) || pese(dedans) < 25) continue;
+      const s = Math.sign(avance);
+      // Ses bords : sa joue quand on la voit, le dernier point de sa face sinon.
+      const us = dedans.map((c) => c.u).sort((p, q) => p - q);
+      const e0 = us[Math.floor(us.length * 0.01)] - 0.01;
+      const e1 = us[Math.ceil(us.length * 0.99) - 1] + 0.01;
+      const joue = (u: number, sens: 2 | 3) => {
+        const cs = cells.filter((c) => c.face === sens && Math.abs(c.u - u) < 0.07 && c.w * s > 0.015 && c.w * s < Math.abs(avance) - 0.01);
+        return { cs, u: pese(cs) >= 8 ? mediane(cs.map((c) => ({ x: c.u, n: c.n }))) : NaN, bandes: new Set(cs.map((c) => bande(c.v))).size };
+      };
+      const jg = joue(e0, s > 0 ? 3 : 2);
+      const jd = joue(e1, s > 0 ? 2 : 3);
+      const auCoin0 = e0 < 0.09;
+      const auCoin1 = e1 > L - 0.09;
+      const de = auCoin0 ? 0 : Number.isNaN(jg.u) ? e0 : jg.u;
+      const a = auCoin1 ? L : Number.isNaN(jd.u) ? e1 : jd.u;
+      const large = a - de;
+      if (large < RETOUR.largeurMin || occupe(de, a) || Math.abs(avance) > RETOUR.avanceMax) continue;
+      const r: RetourLu = { type: 'saillie', de, a, avance };
+
+      // Tout ce que l'on voit sur sa largeur, une main en dedans.
+      const marge = Math.min(0.05, large / 5);
+      const sur = devant.filter((c) => c.u > de + marge && c.u < a - marge);
+      const sien = sur.filter((c) => Math.abs(c.w - avance) < etroit);
+      const nuDerriere = sur.filter((c) => (s > 0 ? c.w < avance - Math.max(0.035, etroit) : Math.abs(c.w) < 0.035));
+      const e = etendue(sien);
+      /*
+        DU SOL AU PLAFOND, OU CE N'EST PAS UN MUR. Le nu qui se voit derrière —
+        au-dessus d'une armoire, d'un radiateur, d'une porte ouverte — clôt la
+        question : ce n'est rien, pas un doute.
+      */
+      if (pese(nuDerriere) > 0.06 * pese(sur) || etendue(nuDerriere, 3).sommet >= bandes - 3) continue;
+      if (!e.auPlafond) {
+        // Le plafond n'a été vu nulle part ici : on ne sait pas.
+        if (!vues.slice(col(de), col(a) + 1).some(Boolean)) douter(r, 'incomplet');
+        continue;
+      }
+      if (!e.auSol || e.part < 0.7) { douter(r, 'incomplet'); continue; }
+      // La face : aussi plane que le mur nu, et rien qui regarde de côté dedans.
+      const rond = galbe(sien.map((c) => ({ x: c.u, y: c.w, n: c.n })));
+      const plis = cells.filter((c) => c.face >= 2 && c.u > de + marge + 0.02 && c.u < a - marge - 0.02 && Math.abs(c.w - avance) < 0.05);
+      const debord = sur.filter((c) => Math.abs(c.w - avance) >= etroit && Math.abs(c.w - avance) < 0.12);
+      // Un gros tuyau, un poteau rond : la face bombe, ou bombe un peu et les deux joues se referment.
+      const bombe = large < 0.45
+        ? rond.fleche > 0.0025 || (avance > 0.1 && rond.fleche > 0.0012 && seReferme(jg.cs, jd.cs))
+        : rond.fleche > 0.009;
+      const plane = tremblement(sien, () => avance) <= nu.tremble + 0.006 && ondule(sien, avance) <= 0.007 && Math.abs(rond.pente) <= 0.06;
+      if (!plane || bombe || pese(plis) > 0.08 * pese(sien) || pese(debord) > 0.08 * pese(sien)) { douter(r, 'irregulier'); continue; }
+      if (avance > PLACARD.avance && large > PLACARD.largeur) { douter(r, 'placard'); continue; }
+      /*
+        SES JOUES. Une marche de moins de dix centimètres ne se montre pas.
+        Contre un angle, on ne passe parfois jamais du côté où se verrait la
+        seconde : le mur nu, vu juste à côté d'elle, en tient lieu.
+      */
+      const petite = Math.abs(avance) < 0.1;
+      const vue = (j: typeof jg) => j.bandes >= 0.3 * bandes;
+      const [g, d] = [auCoin0 || petite || vue(jg), auCoin1 || petite || vue(jd)];
+      if (!(g || (d && nuACote(de, -1))) || !(d || (g && nuACote(a, 1)))) { douter(r, 'sansJoue'); continue; }
+      if (!deuxEndroits(sien)) { douter(r, 'unSeulEndroit'); continue; }
+      trouves.push(r);
+    }
+  }
+  trouves.sort((p, q) => p.de - q.de);
+  return { etat: trouves.length ? 'retour' : vu >= 0.6 ? 'rien' : 'pasRegarde', vu, retours: trouves, doutes, tremble: nu.tremble };
+}
+
+/**
+ * Le mur, une fois retiré ce que RoomPlan explique déjà : une baie, un meuble posé là.
+ *
+ * LES POINTS MOYENS COMPTENT ICI. Un mur est grand et plan : là où l'iPhone
+ * n'est sûr qu'à moitié, ils comblent des trous sans rien inventer (quand neuf
+ * points sur dix sont moyens : 31 retours sur 40 au lieu de 27, aucun faux).
+ * Au-dessus d'une baie, non : voir `avecLesHautsLus`.
+ */
+export function trancherLeMur(d: DevantDeMur): MurLu {
+  const lu = lireLeMur(deplier(d.cases), d.longueur, d.hauteur);
+  const sur = (r: RetourLu, zones: number[][]) => zones.some(([u0, u1]) => Math.min(r.a, u1 / 1000) - Math.max(r.de, u0 / 1000) > Math.min(0.05, (r.a - r.de) / 4));
+  const auBord = (r: RetourLu) => d.baies.some(([u0, u1]) => r.a > u0 / 1000 - 0.3 && r.de < u1 / 1000 + 0.3);
+  const garde: RetourLu[] = [];
+  const doutes = [...lu.doutes];
+  for (const r of lu.retours) {
+    if (sur(r, d.baies)) doutes.push({ ...r, raison: 'baie' });
+    else if (sur(r, d.meubles)) doutes.push({ ...r, raison: 'meuble' });
+    else if (r.type === 'saillie' && r.avance > 0 && r.avance < 0.22 && r.a - r.de < 0.6 && auBord(r)) doutes.push({ ...r, raison: 'rideau' });
+    else garde.push(r);
+  }
+  return { ...lu, retours: garde, doutes, etat: garde.length ? 'retour' : lu.etat === 'retour' ? 'rien' : lu.etat };
+}
+
+/** LE RELEVÉ, SES MURS LUS. Une fois, à l'arrivée : les cases s'arrêtent ici. */
+export function avecLesRetoursLus<R extends ScanResult>(r: R): R {
+  if (!r.devants) return r;
+  const { devants, ...reste } = r;
+  const retours = devants.map((d): RetourDuMur => {
+    const lu = trancherLeMur(d);
+    return {
+      mur: d.id, etat: lu.etat, vu: lu.vu, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}),
+      retours: lu.retours.map(({ type, de, a, avance }) => ({ type, de, a, avance })),
+      doutes: lu.doutes.map((x) => ({ raison: x.raison, largeur: x.a - x.de, avance: x.avance })),
+      ...(lu.tremble === undefined ? {} : { tremble: lu.tremble }),
+    };
+  });
+  return { ...(reste as R), retours };
+}

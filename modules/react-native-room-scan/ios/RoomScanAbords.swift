@@ -134,6 +134,7 @@ extension MemoireDeProfondeur {
    côté, 2 : `+x`, 3 : `−x`), 24–26 combien de points (sept au plus),
    27 un seul endroit, 28 moyen. En base 64 : un tableau de nombres prendrait
    dix fois plus de place à passer.
+   `cote` : où est la pièce, à gauche (1) ou à droite (−1) de son axe `+x` tourné vers `+z`.
    `baies` et `meubles` : ce que RoomPlan met devant lui, de `u` à `u` (mm).
    */
   func devant(
@@ -182,7 +183,7 @@ extension MemoireDeProfondeur {
       return [Int(((c.x - du + z.demi) * 1000).rounded()), Int(((c.x + du + z.demi) * 1000).rounded())]
     }
     return [
-      "longueur": Double(2 * z.demi), "hauteur": Double(z.haut - z.bas), "cases": octets.base64EncodedString(),
+      "cote": cote > 0 ? 1 : -1, "longueur": Double(2 * z.demi), "hauteur": Double(z.haut - z.bas), "cases": octets.base64EncodedString(),
       "baies": baies.compactMap { etendue($0, 0.4) }, "meubles": meubles.compactMap { etendue($0, 0.4) },
     ]
   }

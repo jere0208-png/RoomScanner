@@ -354,6 +354,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
+    memoire?: { cases: number; refus: number; prises: number; octets: number; confiance: number[] };
   };
 }
 
@@ -379,6 +381,8 @@ export interface DevantDeMur {
   id: string;
   longueur: number;
   hauteur: number;
+  /** De quel côté de son axe est la pièce : `(−uz, ux)` si 1, l'opposé si −1. */
+  cote: number;
   /** Des cases de quatre octets, en base 64 : place, orientation, nombre, valeur. */
   cases: string;
   /** Ce que RoomPlan met devant lui, le long du mur (mm). */
@@ -386,6 +390,22 @@ export interface DevantDeMur {
   meubles: number[][];
   /** Son milieu et son axe au plan : `[x, z, ux, uz]` ; absent si l'on ne sait pas où il est. */
   place?: number[];
+}
+
+/** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */
+export interface RetourDuMur {
+  mur: string;
+  etat: 'retour' | 'rien' | 'pasRegarde';
+  /** La part de la longueur vraiment vue. */
+  vu: number;
+  longueur: number;
+  cote: number;
+  place?: number[];
+  /** De `de` à `a` le long du mur, et ce qu'il avance (négatif : le mur recule), en mètres. */
+  retours: { type: 'saillie' | 'refend'; de: number; a: number; avance: number }[];
+  doutes: { raison: string; largeur: number; avance: number }[];
+  /** Le tremblement du mur nu (m) ; absent quand on n'en a pas vu assez. */
+  tremble?: number;
 }
 
 /** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
@@ -396,8 +416,9 @@ export interface HautDeBaie {
     | 'plis' | 'mince' | 'detache' | 'retombee' | 'profond' | 'etroit' | 'haut'
     /** Le plafond est au ras de la baie : pas la place d'un coffre. */
     | 'plafond'
-    /** Une boîte sans dessous vu ; une boîte qui peut être un climatiseur ou un meuble ; vue par le maillage seul. */
-    | 'sansDessous' | 'boite' | 'irregulier' | 'maillageSeul'
+    /** Une boîte sans dessous vu ; une boîte qui peut être un climatiseur ou un meuble ; vue par le maillage seul,
+     * ou par des points dont l'iPhone n'était sûr qu'à moitié. */
+    | 'sansDessous' | 'boite' | 'irregulier' | 'maillageSeul' | 'moyens'
     /** Elle déborde la baie de plus de vingt-cinq centimètres : une poutre, une retombée. */
     | 'deborde'
     /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu. */
@@ -479,6 +500,8 @@ export interface ScanResult {
   abords?: Record<string, AbordsDeBaie>;
   /** Le devant de chaque mur, brut ; ôté dès l'arrivée. */
   devants?: DevantDeMur[];
+  /** Le même, lu ; absent d'un relevé d'avant. */
+  retours?: RetourDuMur[];
   /** Le même, tranché ; absent d'un relevé d'avant. */
   hauts?: Record<string, HautDeBaie>;
   /**

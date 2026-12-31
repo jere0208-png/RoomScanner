@@ -104,7 +104,7 @@ describe('le natif demande le relief', () => {
     // Une vue neuve est une session neuve ; un relevé neuf aussi.
     expect(corps(m, 'func makeCaptureView()')).toContain('repereEnCours &+= 1');
     expect(corps(m, 'func start(fresh: Bool')).toContain('repereEnCours &+= 1');
-    expect(natif('RoomScanTexture.swift')).toMatch(/sessionDuNuage !== session \{\s+self\.nuage\.vider\(\)/);
+    expect(natif('RoomScanTexture.swift')).toMatch(/sessionDuNuage !== session \{\s+self\.memoire\.vider\(\)/);
   });
 
   it('couleurs, nord et photos se posent là où leur scan est posé', () => {
@@ -196,6 +196,9 @@ describe('ce que l’app en dit', () => {
     expect(p).toContain('40 perdues sur 3540');
     expect(p).toContain('maillage 3 en relief sur 700 vus (0 au-dessus des baies)');
     expect(p).toContain('profondeur 21 en relief sur 640 vus (14 au-dessus des baies)');
+    const m = mesures();
+    m.lecture!.memoire = { cases: 210000, refus: 0, prises: 80, octets: 17_900_000, confiance: [61, 30, 9] };
+    expect(phrasesDesMesures(m)).toContain('Profondeur : 61 % sûre, 30 % moyenne, 9 % douteuse · 80 images · 18 Mo');
     expect(phrasesDesMesures(undefined, { baies: 3, coffres: 1, ecartes: { descend: 1, plat: 1 } })[0]).toBe(
       'Coffres : 1 vu pour 3 baies · 1 avancée non posée · 1 sans saillie retenue',
     );

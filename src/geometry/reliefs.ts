@@ -9,7 +9,7 @@
  * Ce bilan part avec le journal et le diagnostic. Des nombres, jamais de
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
-import type { FilDuRelief, HautDeBaie, MesuresDuScan, ScanResult } from 'react-native-room-scan';
+import type { FilDuRelief, HautDeBaie, MesuresDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 
 export interface BilanDesReliefs {
@@ -20,6 +20,21 @@ export interface BilanDesReliefs {
   ecartes: Partial<Record<RaisonDuProfil, number>>;
   /** Le haut de chaque baie, tranché (`geometry/hautDeBaie`) ; absent d'un relevé d'avant. */
   hauts?: BilanDesHauts;
+  /** Les retours de placo lus dans la profondeur (`geometry/retours`) ; absent d'un relevé d'avant. */
+  retours?: BilanDesRetours;
+}
+
+/** Combien de murs lus, de retours, et pourquoi les autres ne se dessinent pas. Des cotes de retours, jamais leur place. */
+export interface BilanDesRetours {
+  murs: number;
+  pasRegardes: number;
+  saillies: number;
+  refends: number;
+  raisons: Record<string, number>;
+  /** Tremblement médian du mur nu (mm). */
+  tremble?: number;
+  /** Largeur et avancée (mm) ; `raison` : il n'est pas posé. */
+  mesures: { largeur: number; avance: number; raison?: string }[];
 }
 
 /**
@@ -81,9 +96,29 @@ export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts 
   return out;
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts'>): BilanDesReliefs {
+export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
+  const lus = murs.flatMap((m) => m.retours);
+  const doutes = murs.flatMap((m) => m.doutes);
+  const raisons: Record<string, number> = {};
+  for (const d of doutes) raisons[d.raison] = (raisons[d.raison] ?? 0) + 1;
+  const t = murs.flatMap((m) => (m.tremble === undefined ? [] : [m.tremble])).sort((a, b) => a - b);
+  return {
+    murs: murs.length,
+    pasRegardes: murs.filter((m) => m.etat === 'pasRegarde').length,
+    saillies: lus.filter((x) => x.type === 'saillie').length,
+    refends: lus.filter((x) => x.type === 'refend').length,
+    raisons,
+    ...(t.length > 0 ? { tremble: mm(t[Math.floor(t.length / 2)]) } : {}),
+    mesures: [
+      ...lus.map((x) => ({ largeur: mm(x.a - x.de), avance: mm(x.avance) })),
+      ...doutes.map((x) => ({ largeur: mm(x.largeur), avance: mm(x.avance), raison: x.raison })),
+    ].slice(0, HAUTS_MAX),
+  };
+}
+
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
-  const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {} };
+  const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {}, ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}) };
   if (r.hauts) {
     const hauts = bilanDesHauts(r.hauts);
     return { ...out, coffres: hauts.coffre, hauts };
@@ -135,8 +170,20 @@ const HAUT: Record<string, string> = {
   irregulier: 'trop peu de points',
   profond: 'plus de 30 cm',
   maillageSeul: 'vu par le maillage seul',
+  moyens: 'l’iPhone n’en était sûr qu’à moitié',
   deborde: 'plus large que la baie',
   plis: 'le relevé a bougé',
+};
+/** Un retour de placo : pourquoi il n'est pas dessiné. */
+const RETOUR_NON_POSE: Record<string, string> = {
+  placard: 'peut-être un placard',
+  irregulier: 'face irrégulière',
+  sansJoue: 'côtés non vus',
+  baie: 'sur une baie',
+  meuble: 'un meuble',
+  rideau: 'peut-être un rideau',
+  unSeulEndroit: 'vu d’un seul endroit',
+  incomplet: 'vu en partie',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -199,6 +246,12 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       const dire = (nom: string, x: { relief: number; vus: number; dessusDesBaies: number }) =>
         `${nom} ${x.relief} en relief sur ${x.vus} vus (${x.dessusDesBaies} au-dessus des baies)`;
       out.push(`Carreaux de mur : ${dire('maillage', l.maillage)} · ${dire('profondeur', l.profondeur)}`);
+      const p = l.memoire;
+      if (p) {
+        out.push(
+          `Profondeur : ${p.confiance[0]} % sûre, ${p.confiance[1]} % moyenne, ${p.confiance[2]} % douteuse · ${pluriel(p.prises, 'image')} · ${Math.round(p.octets / 1e6)} Mo${p.refus > 0 ? ' · mémoire pleine' : ''}`,
+        );
+      }
     }
   }
   if (b?.hauts && b.baies > 0) {
@@ -228,6 +281,19 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         ...(doutes > 0 ? [`${doutes} avancée${doutes > 1 ? 's' : ''} non posée${doutes > 1 ? 's' : ''}`] : []),
         ...(autres > 0 ? [`${autres} sans saillie retenue`] : []),
         ...(nonVu > 0 ? [`${nonVu} non lue${nonVu > 1 ? 's' : ''}`] : []),
+      ].join(' · '),
+    );
+  }
+  const p = b?.retours;
+  if (p && p.murs > 0) {
+    const doutes = Object.values(p.raisons).reduce((n, x) => n + x, 0);
+    const causes = Object.keys(p.raisons).map((x) => RETOUR_NON_POSE[x]).filter(Boolean);
+    out.push(
+      [
+        `Retours sur ${pluriel(p.murs, 'mur')} : ${pluriel(p.saillies + p.refends, 'lu')}`,
+        ...(doutes > 0 ? [`${doutes} non posé${doutes > 1 ? 's' : ''} (${causes.join(', ')})`] : []),
+        ...(p.pasRegardes > 0 ? [`${pluriel(p.pasRegardes, 'mur')} trop peu vu${p.pasRegardes > 1 ? 's' : ''}`] : []),
+        ...(p.tremble === undefined ? [] : [`mur nu à ${p.tremble} mm`]),
       ].join(' · '),
     );
   }

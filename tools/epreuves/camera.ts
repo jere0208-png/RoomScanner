@@ -115,5 +115,30 @@ export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], 
   return out;
 }
 
+/**
+ * LA MÉMOIRE DE PROFONDEUR (`RoomScanMemoire.swift`), refaite ici : des cases de
+ * cinq centimètres, cinq points au plus tirés au sort, rien de ce qui regarde
+ * vers le haut, un point sûr qui chasse les moyens, et « vu de deux endroits ».
+ */
+export function retenir(points: PointVu[], h: Hasard): { p: V3; n: V3; sur: boolean; deux: boolean }[] {
+  const cases = new Map<number, { vus: number; sur: boolean; deux: boolean; premier: V3; lot: PointVu[] }>();
+  const phase = [h.nu(), h.nu(), h.nu()];
+  for (const x of points) {
+    if (x.n[1] > Math.SQRT1_2) continue;
+    const r = (k: number) => Math.floor(x.p[k] / 0.05 + phase[k]) + 512;
+    const cle = (r(0) * 1024 + r(1)) * 1024 + r(2);
+    let c = cases.get(cle);
+    if (!c || (x.sur && !c.sur)) cases.set(cle, (c = { vus: 0, sur: x.sur, deux: false, premier: x.oeil, lot: [] }));
+    else if (c.sur && !x.sur) continue;
+    if (Math.hypot(x.oeil[0] - c.premier[0], x.oeil[2] - c.premier[2]) >= 0.5) c.deux = true;
+    c.vus++;
+    const place = c.lot.length < 5 ? c.lot.length : Math.floor(h.nu() * c.vus);
+    if (place < 5) c.lot[place] = x;
+  }
+  const out: { p: V3; n: V3; sur: boolean; deux: boolean }[] = [];
+  for (const c of cases.values()) for (const x of c.lot) out.push({ p: x.p, n: x.n, sur: c.sur, deux: c.deux });
+  return out;
+}
+
 /** Le seuil qui laisse à peu près cette part des points de côté (le produit de deux sinus se tasse au milieu). */
 const quantile = (part: number) => 0.5 + 0.5 * (part >= 0.5 ? (part - 0.5) * 2 : -((0.5 - part) * 2)) * 0.8;

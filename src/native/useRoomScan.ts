@@ -12,6 +12,7 @@ import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
+import { avecLesRetoursLus } from '../geometry/retours';
 import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
 import { garderLeReleveBrut } from '../ui/relevesBruts';
@@ -572,8 +573,8 @@ export function useRoomScan() {
       try {
         // Le post-traitement RoomPlan prend quelques secondes.
         const rendu = await RoomScan.stop();
-        // Le haut de chaque baie se tranche ici, une fois ; ses points s'arrêtent là.
-        const brut = rendu && avecLesHautsLus(rendu);
+        // Le haut de chaque baie, le devant de chaque mur se lisent ici, une fois ; leurs points s'arrêtent là.
+        const brut = rendu && avecLesRetoursLus(avecLesHautsLus(rendu));
         // Le relevé tel que RoomPlan l'a rendu, pour pouvoir l'envoyer
         // (profil › Diagnostic) avec les cotes prises au mètre.
         if (brut) garderLeReleveBrut(brut, etage !== null ? 'etage' : complement ? 'complement' : 'scan');

@@ -5,7 +5,7 @@
  * livre : à un centimètre près, et souvent SANS les joues, trop courtes pour
  * qu'il en fasse des murs. Le juge compare le plan fini au contour vrai.
  */
-import type { SurfaceData } from 'react-native-room-scan';
+import type { RetourDuMur, SurfaceData } from 'react-native-room-scan';
 import type { hasard } from './scenesDuScan';
 
 type Hasard = ReturnType<typeof hasard>;
@@ -49,4 +49,28 @@ export function contourTenu(vrai: Coin[], plan: { x: number; z: number }[], tol 
   const pres = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) < tol;
   const v = vrai.map(([x, z]) => ({ x, z }));
   return v.every((p) => plan.some((q) => pres(p, q))) && plan.every((q) => v.some((p) => pres(p, q)));
+}
+
+/**
+ * LA MÊME PIÈCE, LISSÉE : RoomPlan n'a rendu que le rectangle, et le retour a
+ * été lu dans la profondeur sur le mur du haut — au centimètre près, et dans un
+ * sens ou dans l'autre, comme RoomPlan tourne ses murs.
+ */
+export function lissee(forme: Forme, taille: Coin, a: number, b: number, x: number, h: Hasard, bruit = 0.008): { surfaces: SurfaceData[]; retours: RetourDuMur[] } {
+  const [L, l] = taille;
+  const bords: Record<Forme, [number, number]> = { gaine: [L - a, L], saillie: [x, x + a], doublage: [x, L], niche: [x, x + a], refend: [x, x + 0.1] };
+  const [de, fin] = bords[forme];
+  const faux = () => h.bruit(bruit);
+  const auBout = fin === L;
+  const envers = h.nu() < 0.5;
+  const [d, f] = [de + faux(), auBout ? L : fin + faux()];
+  return {
+    surfaces: mursDe([[0, 0], [L, 0], [L, l], [0, l]], h, bruit),
+    retours: [{
+      mur: '00000000-0000-4000-8000-000000000000', etat: 'retour', vu: 1, longueur: L, cote: envers ? -1 : 1,
+      place: envers ? [L / 2, 0, -1, 0] : [L / 2, 0, 1, 0],
+      retours: [{ type: forme === 'refend' ? 'refend' : 'saillie', de: envers ? L - f : d, a: envers ? L - d : f, avance: (forme === 'niche' ? -b : b) + faux() }],
+      doutes: [],
+    }],
+  };
 }

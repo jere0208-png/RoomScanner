@@ -170,6 +170,18 @@ describe('du relevé au plan', () => {
     expect(JSON.stringify(r).length).toBeLessThan(6000);
   });
 
+  it('des points moyens ne posent pas un coffre seuls ; confirmés par le maillage, si', () => {
+    const r = releve();
+    const f0 = r.abords![idDe('f0')];
+    const seuls = { ...f0, profondeur: [], moyens: f0.profondeur, maillage: [] };
+    const lire = (a: typeof f0) => avecLesHautsLus({ ...r, abords: { [idDe('f0')]: a } }).hauts![idDe('f0')];
+    expect(lire(seuls)).toMatchObject({ etat: 'doute', raison: 'moyens' });
+    expect(lire(seuls).coffre).toBeUndefined();
+    expect(lire({ ...seuls, maillage: f0.profondeur })).toMatchObject({ etat: 'coffre', accord: true });
+    // Des points sûrs : les moyens ne changent rien.
+    expect(lire({ ...f0, moyens: f0.profondeur.map((x) => x + 200) })).toEqual(lire(f0));
+  });
+
   it('quatre fenêtres, quatre états, et une seule question', () => {
     st().finalize(avecLesHautsLus(releve()));
     expect(baie('f0')).toMatchObject({ hautVu: 'coffre' });

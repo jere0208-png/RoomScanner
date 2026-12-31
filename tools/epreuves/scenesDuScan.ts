@@ -13,7 +13,7 @@
  *
  * Seuils du contre-expert : `juge-scan`, 30/12/2026.
  */
-import { filmer, type Prise, type Reglages, type V3 } from './camera';
+import { filmer, retenir, type Prise, type Reglages, type V3 } from './camera';
 
 export type Matiere = 'aplati' | 'fin' | 'profondeur';
 export type Point = [u: number, v: number, w: number];
@@ -24,6 +24,8 @@ export type Famille =
 /** Ce que le lecteur reçoit. */
 export interface ReleveDeBaie {
   points: Point[];
+  /** Là où l'iPhone n'était sûr qu'à moitié. */
+  moyens?: Point[];
   matiere: Matiere;
   /** La baie telle que RoomPlan la cadre (m). */
   largeur: number;
@@ -358,22 +360,14 @@ export function filmerLaBaie(s: Scene, h: Hasard, reg: Partial<Reglages> & { ima
     const p = toucher(s, o, d);
     return p ? (p[2] - o[2]) / d[2] : null;
   };
-  // `AbordsDesBaies` : des cases de 5 cm, cinq points chacune, tirés au sort.
-  const cases = new Map<number, { n: number; p: Point[] }>();
-  for (const { p } of filmer(rayon, prises, h, reg)) {
-    const [u, v, w] = [p[0] - du, p[1] - haut - dv, p[2] + (p[0] - du) * Math.tan(angle)];
-    if (!(Math.abs(u) < demi + 0.75 && v > -0.6 && v < 0.76 && w > -0.2 && w < 0.6)) continue;
-    const cle = Math.floor((v + 0.6) / 0.05) * 1000 + Math.floor((u + demi + 0.75) / 0.05);
-    const c = cases.get(cle) ?? { n: 0, p: [] };
-    cases.set(cle, c);
-    c.n++;
-    if (c.p.length < 5) c.p.push([u, v, w]);
-    else { const i = Math.floor(h.nu() * c.n); if (i < 5) c.p[i] = [u, v, w]; }
+  const [surs, moyens]: Point[][] = [[], []];
+  for (const { p, sur } of retenir(filmer(rayon, prises, h, reg), h)) {
+    const q: Point = [p[0] - du, p[1] - haut - dv, p[2] + (p[0] - du) * Math.tan(angle)];
+    if (Math.abs(q[0]) < demi + 0.75 && q[1] > -0.6 && q[1] < 0.76 && q[2] > -0.2 && q[2] < 0.6) (sur ? surs : moyens).push(q.map((x) => Math.round(x * 1000) / 1000) as Point);
   }
-  return {
-    matiere: 'profondeur', largeur: s.baie.largeur + dl, hauteur: s.baie.haut - s.baie.bas + dv,
-    points: [...cases.values()].flatMap((c) => c.p).map((q) => q.map((x) => Math.round(x * 1000) / 1000) as Point),
-  };
+  // Un point sur tant quand il y en a trop, comme `enMillimetres`.
+  const garder = (xs: Point[]) => { const n = Math.min(xs.length, 5000); return Array.from({ length: n }, (_, k) => xs[Math.floor((k * xs.length) / n)]); };
+  return { matiere: 'profondeur', largeur: s.baie.largeur + dl, hauteur: s.baie.haut - s.baie.bas + dv, points: garder(surs), moyens: garder(moyens) };
 }
 
 /** La dispersion d'une face (écart absolu médian, m) : ce qui sépare un plissé d'un coffre, pas un tissu tendu. */
