@@ -5111,8 +5111,10 @@ export function ResultScreen() {
    * auto », dans le menu du plan, la repose.
    */
   const integrerLeScan = () => {
+    const mesure = globalThis as any; const m0 = performance.now();
     useScanStore.getState().oublierArrivage();
     poserNormes({ arrivee: true });
+    (mesure.__pose = mesure.__pose ?? []).push([Math.round(m0 - (mesure.__t0 ?? 0)), Math.round(performance.now() - m0)]);
   };
 
   const poserNormes = (o?: { arrivee?: boolean }) => {
