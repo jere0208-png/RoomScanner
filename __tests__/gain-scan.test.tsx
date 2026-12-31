@@ -8,9 +8,9 @@
  *      sortie, et le natif répond tout de suite à « Terminer » ;
  *   2. une vieille erreur ne rouvre plus le scan d'étage ou de pièce ;
  *   3. le Centre de contrôle ne coupe plus le scan ;
- *   4. les messages de fin de scan vont dans le bilan, et la file attend ;
- *   5. le bilan d'un étage parle de cet étage ; celui d'un passage de plus
- *      dit son apport par différence de totaux ;
+ *   4. les messages de fin de scan s'effacent devant la page de fin, et la file attend ;
+ *   5. la page de fin d'un étage parle de cet étage ; celle d'un passage
+ *      de plus, de cette pièce ;
  *   6. pendant le scan, on rappelle ce qu'on scanne ;
  *   7. la pause explique comment reprendre ;
  *   8. les boutons suivent les marges de l'iPhone ;
@@ -37,10 +37,10 @@ import {
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { CameraScreen } from '../src/screens/CameraScreen';
 import { AstuceHote } from '../src/components/AstuceHote';
-import { BilanDuReleveCarte } from '../src/components/BilanDuReleve';
-import { apportDuPassage, demarrerComplement, demarrerEtage } from '../src/native/useRoomScan';
+import { demarrerComplement, demarrerEtage } from '../src/native/useRoomScan';
 import { useScanStore } from '../src/store/scanStore';
-import { useBilanStore, type BilanAffiche } from '../src/store/bilanStore';
+import { useFinDuScan } from '../src/store/finDuScan';
+import { usePannes } from '../src/ui/journalPannes';
 import { useAccountStore } from '../src/store/accountStore';
 import { usePremieresFois } from '../src/store/premieresFois';
 import { useUsage } from '../src/store/usage';
@@ -279,14 +279,14 @@ describe('4. les messages de fin de scan sont lus', () => {
   beforeEach(() => {
     act(() => {
       useAstuce.setState({ courante: null, file: [] });
-      useBilanStore.getState().fermer();
+      useFinDuScan.getState().fermer();
       usePremieresFois.setState({ charge: true, vues: [] } as never);
       useUsage.setState({ modeElec: false });
     });
   });
   afterEach(() => act(() => useUsage.setState({ modeElec: true })));
 
-  it('la fête et la dépense vont dans la carte du bilan, pas en bandeaux dessous', async () => {
+  it('aucun bandeau : la page de fin s’ouvre, et la mesure du scan reste au diagnostic', async () => {
     (RoomScan.stop as jest.Mock).mockResolvedValueOnce({
       surfaces: rectangle(0, 0, 4, 3),
       objects: [],
@@ -296,141 +296,55 @@ describe('4. les messages de fin de scan sont lus', () => {
     enScan({ saves: [] });
     const t = monter(<ScanScreen />);
     await terminer(t);
-    const b = useBilanStore.getState().bilan;
-    expect(b).not.toBeNull();
-    expect(b!.premier).toBe(true);
-    expect(b!.noteEnergie).toMatch(/2 min 14 s/);
+    expect(useFinDuScan.getState().fin).toMatchObject({ genre: 'neuf', incomplet: false });
     const a = useAstuce.getState();
-    const bandeaux = [a.courante, ...a.file].filter(Boolean).map((x) => x!.texte);
-    expect(bandeaux).not.toContain('Votre premier logement est dans la poche.');
-    expect(bandeaux.some((x) => /2 min 14 s/.test(x))).toBe(false);
+    expect([a.courante, ...a.file].filter(Boolean)).toEqual([]);
+    expect(usePannes.getState().dernierScan).toMatchObject({ secondes: 134, batterie: 4, thermique: 'frais' });
   });
 
-  it('la carte fête le premier relevé, dit la pièce vue par la porte en premier, et la dépense en bas', () => {
-    const bilan: BilanAffiche = {
-      pieces: 2,
-      surface: 30,
-      murs: 8,
-      portes: 1,
-      fenetres: 2,
-      meubles: 3,
-      score: 90,
-      etoiles: 3,
-      mention: 'Excellent',
-      criteres: [
-        { cle: 'structure', libelle: 'Pièces refermées', points: 55, sur: 55 },
-        { cle: 'precision', libelle: 'Murs bien vus', points: 30, sur: 35 },
-        { cle: 'murs', libelle: 'Couleur des murs', points: 2, sur: 2 },
-        { cle: 'sol', libelle: 'Couleur du sol', points: 2, sur: 2 },
-        { cle: 'plafond', libelle: 'Plafond mesuré', points: 0, sur: 6 },
-      ],
-      conseil: 'Levez le téléphone vers le plafond un instant : sa hauteur sera mesurée.',
-      premier: true,
-      noteEnergie: '2 min 14 s · −4 % de batterie',
-      conseilPrioritaire: 'La pièce vue par la porte n’est pas relevée : entrez-y pour la scanner.',
-    };
-    const t = monter(
-      <BilanDuReleveCarte bilan={bilan} onFermer={() => {}} onVoir3D={() => {}} onRealiteAugmentee={() => {}} />,
-    );
-    const tx = textes(t);
-    expect(tx).toContain('Premier relevé !');
-    expect(tx).not.toContain('Relevé terminé');
-    expect(tx.some((x) => /vue par la porte/.test(x))).toBe(true);
-    expect(tx.some((x) => /plafond un instant/.test(x))).toBe(false);
-    expect(tx).toContain('2 min 14 s · −4 % de batterie');
-  });
-
-  it('la file des astuces attend que le bilan se referme', () => {
+  it('la file des astuces attend « Continuer avec ce plan »', () => {
     act(() => {
       useScanStore.setState({ screen: 'result' } as never);
-      useBilanStore.getState().montrer({ pieces: 1 } as never);
+      useFinDuScan.getState().montrer({ genre: 'neuf', niveau: 0, incomplet: false, plan: null, nom: st().scanName });
       useAstuce.getState().poser({ texte: 'Pensez à enregistrer' });
     });
     const t = monter(<AstuceHote />);
     expect(textes(t)).not.toContain('Pensez à enregistrer');
-    act(() => useBilanStore.getState().fermer());
+    act(() => useFinDuScan.getState().fermer());
     expect(textes(t)).toContain('Pensez à enregistrer');
   });
 });
 
-describe('5. le bilan d’un étage parle de cet étage', () => {
+describe('5. la page de fin parle de ce qu’on vient de scanner', () => {
   beforeEach(() => {
     act(() => {
       useAstuce.setState({ courante: null, file: [] });
-      useBilanStore.getState().fermer();
+      useFinDuScan.getState().fermer();
     });
   });
 
-  it('« Scanner un étage » : la note porte sur l’étage seul, sous son nom, et le logement en petit, « au sol »', async () => {
+  it('un étage se juge seul : le rez-de-chaussée parfait ne cache pas un étage ouvert', async () => {
     enScan();
     act(() => {
       st().addRoomBox(5, 4, 'Séjour');
       useScanStore.setState({ etageEnCours: 1, screen: 'scan', scanning: true } as never);
     });
-    (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces: rectangle(0, 0, 4, 3), objects: [], modelPath: '' });
+    (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces: rectangle(0, 0, 4, 3).slice(0, 3), objects: [], modelPath: '' });
     const t = monter(<ScanScreen />);
     await terminer(t);
-    const b = useBilanStore.getState().bilan!;
-    expect(b.titre).toBe('1er étage relevé');
-    expect(b.pieces).toBe(1);
-    expect(b.surface).toBeLessThan(15);
-    expect(b.logement).toMatch(/^Tout le logement : 2 niveaux · 2 pièces · .* m² au sol$/);
+    expect(useFinDuScan.getState().fin).toMatchObject({ genre: 'etage', niveau: 1, incomplet: true });
   });
 
-  it('un passage de plus : « Pièce ajoutée » et son apport par différence de totaux', async () => {
+  it('une pièce de plus : la page est la sienne, et tout y est', async () => {
     enScan();
     act(() => {
       st().addRoomBox(3, 3, 'Chambre');
       useScanStore.setState({ complementEnCours: true, screen: 'scan', scanning: true } as never);
     });
-    (RoomScan.stop as jest.Mock).mockResolvedValueOnce({
-      surfaces: rectangle(20, 0, 4, 3),
-      objects: [],
-      modelPath: '',
-      passages: 1,
-    });
+    (RoomScan.stop as jest.Mock).mockResolvedValueOnce({ surfaces: rectangle(20, 0, 4, 3), objects: [], modelPath: '', passages: 1 });
     const t = monter(<ScanScreen />);
     await terminer(t);
-    const b = useBilanStore.getState().bilan!;
-    expect(b.titre).toBe('Pièce ajoutée');
-    expect(b.pieces).toBe(2);
-    expect(b.apport).toMatch(/^\+1 pièce · \+\d+(,\d)? m²$/);
-    // Un seul niveau : la ligne du logement redirait le bilan.
-    expect(b.logement).toBeUndefined();
-  });
-
-  it('l’apport se lit par différence, signe compris, et rien quand rien n’a bougé', () => {
-    expect(apportDuPassage({ pieces: 3, surface: 40 }, { pieces: 4, surface: 51.6 })).toBe('+1 pièce · +11,6 m²');
-    expect(apportDuPassage({ pieces: 3, surface: 40 }, { pieces: 3, surface: 42.3 })).toBe('+2,3 m²');
-    expect(apportDuPassage({ pieces: 3, surface: 40 }, { pieces: 2, surface: 39.5 })).toBe('−1 pièce · −0,5 m²');
-    expect(apportDuPassage({ pieces: 3, surface: 40 }, { pieces: 3, surface: 40.04 })).toBeUndefined();
-  });
-
-  it('la carte montre le titre du passage et son apport', () => {
-    const bilan = {
-      pieces: 4,
-      surface: 52,
-      surfaceAuDixieme: 51.6,
-      murs: 16,
-      portes: 3,
-      fenetres: 4,
-      meubles: 5,
-      score: 80,
-      etoiles: 2,
-      mention: 'Très bon',
-      criteres: [],
-      conseil: null,
-      titre: 'Pièce ajoutée',
-      apport: '+1 pièce · +11,6 m²',
-      logement: 'Tout le logement : 2 niveaux · 8 pièces · 92 m² au sol',
-    } as BilanAffiche;
-    const t = monter(
-      <BilanDuReleveCarte bilan={bilan} onFermer={() => {}} onVoir3D={() => {}} onRealiteAugmentee={() => {}} />,
-    );
-    const tx = textes(t);
-    expect(tx).toContain('Pièce ajoutée');
-    expect(tx).toContain('+1 pièce · +11,6 m²');
-    expect(tx).toContain('Tout le logement : 2 niveaux · 8 pièces · 92 m² au sol');
+    expect(useFinDuScan.getState().fin).toMatchObject({ genre: 'complement', niveau: 0, incomplet: false });
   });
 });
 
@@ -529,7 +443,7 @@ describe('8. les boutons du scan suivent les marges de l’iPhone', () => {
 });
 
 describe('9. des mots qui guident', () => {
-  it('le compteur dit « Meubles », comme le bilan', () => {
+  it('le compteur dit « Meubles »', () => {
     enScan();
     const t = monter(<ScanScreen />);
     const libelles = t.root.findAll((x) => typeof x.props?.libelle === 'string').map((x) => x.props.libelle);

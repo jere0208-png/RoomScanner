@@ -37,7 +37,7 @@ import { ChoixScan } from '../src/components/ChoixScan';
 import { demarrerComplement, demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
-import { useBilanStore } from '../src/store/bilanStore';
+import { useFinDuScan } from '../src/store/finDuScan';
 import { useUsage } from '../src/store/usage';
 import { useAlerte } from '../src/ui/alerte';
 import { useAstuce } from '../src/ui/astuce';
@@ -81,7 +81,7 @@ beforeEach(() => {
   useAccountStore.setState({ plansUtilises: 0, pro: true, bonusEssais: 0 });
   useAlerte.setState({ courante: null, file: [] });
   useAstuce.setState({ courante: null, file: [] });
-  useBilanStore.getState().fermer();
+  useFinDuScan.getState().fermer();
   act(() => {
     st().reset();
     useUsage.setState({ charge: true, modeElec: true, choisi: true });

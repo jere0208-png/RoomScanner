@@ -23,7 +23,6 @@ import { join } from 'node:path';
 import { act } from 'react-test-renderer';
 import type { ObjectData, SurfaceData } from 'react-native-room-scan';
 import { couleurMajoritaire } from '../src/geometry/appearance';
-import { bilanDuReleve } from '../src/geometry/bilan';
 import { buildScene } from '../src/geometry/scene3d';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { MAQUETTE } from '../src/ui/maquette';
@@ -179,21 +178,5 @@ describe('le scan ne fabrique plus d’images de décor', () => {
   it('un meuble garde une seule couleur : plus de dessus relevé à part', () => {
     const scene3d = lire('src/geometry/scene3d.ts');
     expect(scene3d).not.toMatch(/couleurs: opts\.showTextures/);
-  });
-});
-
-describe('le bilan du relevé ne note plus les images', () => {
-  it('« Couleur des murs » et « Couleur du sol » remplacent les vraies images', () => {
-    const b = bilanDuReleve({
-      rooms: [{ id: 'r1', name: 'Séjour', floor: { color: '#C8B89A', texture: grille(Array(24).fill('#C8B89A')) }, releve: { plafond: { min: 2.5, max: 2.5, moyenne: 2.5 } as never } }] as never,
-      walls: MURS.map((w) => ({ ...w, color: '#D2BE9A', confidence: 'high' })),
-      openings: [],
-      objects: [],
-    })!;
-    const libelles = b.criteres.map((c) => c.libelle);
-    expect(libelles).toContain('Couleur des murs');
-    expect(libelles).toContain('Couleur du sol');
-    expect(libelles.join(' ')).not.toMatch(/vraie image/);
-    expect(b.score).toBe(100);
   });
 });

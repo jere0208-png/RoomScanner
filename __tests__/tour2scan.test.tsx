@@ -13,12 +13,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { AccessibilityInfo, Text } from 'react-native';
 import { Rect } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { bilanDuReleve } from '../src/geometry/bilan';
 import type { WallSeg } from '../src/geometry/floorplan';
-import { BilanDuReleveCarte } from '../src/components/BilanDuReleve';
 import { CalqueTrace } from '../src/components/CalqueTrace';
 import { demarrerComplement } from '../src/native/useRoomScan';
 import { useAccountStore } from '../src/store/accountStore';
@@ -41,38 +39,10 @@ const contour = (roomId: string, x: number, l: number, p: number): WallSeg[] =>
 describe('le bilan', () => {
   it('un WC de moins d’1 m² est une pièce refermée', () => {
     const murs = [...contour('wc', 0, 0.8, 1.2)];
-    const porte = { id: 'p', type: 'door', wallId: 'wc-0', a: { x: 0.05, z: 0 }, b: { x: 0.75, z: 0 }, height: 2.04, yCenter: 1.02, roomId: 'wc' };
-    const b = bilanDuReleve({ rooms: [{ id: 'wc' }], walls: murs, openings: [porte as unknown as WallSeg], objects: [] })!;
-    const contourFerme = b.criteres.find((c) => /contour|ferm/i.test(`${c.cle} ${c.libelle}`))!;
-    expect(contourFerme.points).toBe(contourFerme.sur);
+    const b = bilanDuReleve({ rooms: [{ id: 'wc' }], walls: murs })!;
+    expect(b.fermees).toBe(1);
   });
 
-  it('un mur coupé en morceaux reste un mur', () => {
-    const murs = contour('a', 0, 4, 3);
-    const [m, ...reste] = murs;
-    const coupe = [
-      { ...m, id: `${m.id}#1`, b: { x: 2, z: 0 } },
-      { ...m, id: `${m.id}#2`, a: { x: 2, z: 0 } },
-      ...reste,
-    ] as WallSeg[];
-    expect(bilanDuReleve({ rooms: [{ id: 'a' }], walls: coupe, openings: [], objects: [] })!.murs).toBe(4);
-  });
-
-  it('avec « Réduire les animations », les chiffres sont là d’emblée, sans point décimal', async () => {
-    const lire = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
-    const bilan = bilanDuReleve({ rooms: [{ id: 'a' }], walls: contour('a', 0, 4.1, 3.05), openings: [], objects: [] })!;
-    let t!: TestRenderer.ReactTestRenderer;
-    await act(async () => {
-      t = TestRenderer.create(
-        <BilanDuReleveCarte bilan={bilan} onFermer={() => {}} onVoir3D={() => {}} onRealiteAugmentee={() => {}} />,
-      );
-    });
-    const lus = t.root.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
-    expect(lus).toContain(String(bilan.surfaceAuDixieme).replace('.', ','));
-    expect(lus.filter((x) => /^\d+\.\d+$/.test(x))).toEqual([]);
-    act(() => t.unmount());
-    lire.mockRestore();
-  });
 });
 
 describe('scanner une autre pièce', () => {

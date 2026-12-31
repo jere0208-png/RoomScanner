@@ -50,8 +50,9 @@ import { FurnitureSheet } from './result/FurnitureSheet';
 import { PhotoSheet } from './result/PhotoSheet';
 import { PeintureSheet } from './result/PeintureSheet';
 import { Exploration } from '../components/Exploration';
-import { BilanDuReleveCarte } from '../components/BilanDuReleve';
-import { useBilanStore } from '../store/bilanStore';
+import { FinBoutons, FinEnTete, FinSansMur, carteDeFin, dansLaCarteDeFin, direLePlafond, motsDeLaFin } from '../components/FinDuScan';
+import { useFinDuScan } from '../store/finDuScan';
+import { cotesManquants } from '../geometry/manquants';
 import { voirEnRealiteAugmentee } from '../ui/realiteAugmentee';
 import { RenameSheet } from './result/RenameSheet';
 import { RoomNameSheet } from './result/RoomNameSheet';
@@ -223,7 +224,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -492,6 +493,35 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
     .replace(/élec\./g, 'points électriques');
   return `${v} ${l}`;
 }
+
+/** Dans la carte de fin de scan : l'air autour du plan, et la place de la bascule 2D/3D dessous. */
+const MARGES_DE_FIN = { haut: 14, bas: 66 };
+const MARGES_SEUL = { haut: 14, bas: 14 };
+/**
+ * LE PLAN NE SE REDESSINE QU'UNE FOIS EN QUITTANT LA PAGE DE FIN DE SCAN. Il
+ * change d'abord de réglages, puis de taille, une image plus tard : il se
+ * dessinait deux fois, dont une pour rien (30 pièces, au banc). Tenu, il
+ * garde son image jusqu'à ce que son nouveau cadre soit connu.
+ */
+const PlanTenu = React.memo(
+  ({ children }: { tenu: boolean; children: React.ReactElement }) => children,
+  (_, apres) => apres.tenu,
+);
+PlanTenu.displayName = 'PlanTenu';
+/** Sur cette page le plan se regarde : on le déplace, on le zoome, rien ne s'ouvre. */
+const REGARDER = {
+  onSelectWall: () => {},
+  onSelectOpening: undefined,
+  onSelectRoom: undefined,
+  onSelectObject: undefined,
+  onEditRoomName: undefined,
+  onSelectPhoto: undefined,
+  onSelectFixture: undefined,
+  onSelectCeiling: undefined,
+  onSelectNote: undefined,
+  onSelectMesure: undefined,
+  onSelectionMultiple: undefined,
+};
 
 export function ResultScreen() {
   /**
@@ -1331,7 +1361,7 @@ export function ResultScreen() {
     plusTard(() => partir(10), 0);
     return true;
   };
-  /** `releve` : la maquette arrive de trois quarts (« Décorer », la réalité augmentée, le bilan). */
+  /** `releve` : la maquette arrive de trois quarts (« Décorer », la réalité augmentée). */
   const basculerVue = (releveTroisQuarts = true) => {
     if (releve.current) return;
     if (passageRef.current) {
@@ -2185,7 +2215,7 @@ export function ResultScreen() {
   /*
     HORS MODE ÉLECTRICITÉ, PAS DE SECONDE FENÊTRE — revues « Inès » et
     « Léa » : une seule case, déjà cochée (« garder les meubles »), à valider
-    après la carte bilan. Les meubles sont déjà sur le plan ; on les cache
+    après la page de fin. Les meubles sont déjà sur le plan ; on les cache
     d'un appui (« Meubles ») ou on en retire un au doigt.
   */
   const rienACocher = !!arrivage && !modeElec;
@@ -2293,9 +2323,45 @@ export function ResultScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const toutesLesMesures = useScanStore((st) => st.mesures);
-  /* Le bilan du relevé qui vient d'aboutir : voir `BilanDuReleve`. */
-  const bilan = useBilanStore((st) => st.bilan);
-  const fermerLeBilan = useBilanStore((st) => st.fermer);
+  /*
+    LA PAGE DE FIN DE SCAN EST CET ÉCRAN, DÉPOUILLÉ (voir `FinDuScan`) : le plan
+    dans une carte, un titre, deux boutons. Monter un second plan pour elle
+    ferait payer deux fois le dessin et la maquette, et « Continuer » attendrait.
+  */
+  const fin = useFinDuScan((st) => st.fin);
+  const enFin = fin !== null;
+  /** Les côtés pas vus, en tirets : seulement là, et seulement s'il en manque. */
+  const manquants = useMemo(
+    () =>
+      fin?.incomplet
+        ? cotesManquants(walls, objects.map((o) => ({ x: o.transform[12], z: o.transform[14] })))
+        : undefined,
+    [fin, walls, objects],
+  );
+  const [attendLeCadre, setAttendLeCadre] = useState(false);
+  const continuer = () => {
+    haptic('leger');
+    // La carte devient l'écran : le plan change de cadre pendant qu'on ne le voit pas.
+    if (!reduireLesAnimations()) {
+      bascule.setValue(0);
+      Animated.timing(bascule, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    }
+    if (vue === '2d') {
+      setAttendLeCadre(true);
+      // Un cadre qui n'arriverait pas ne laisse pas le plan figé.
+      plusTard(() => setAttendLeCadre(false), 200);
+    }
+    useFinDuScan.getState().fermer();
+  };
+  const refaitEnRoute = useRef(false);
+  const refaire = () => {
+    if (refaitEnRoute.current) return;
+    refaitEnRoute.current = true;
+    haptic('leger');
+    refaireLeReleve()
+      .catch(refusDuScan)
+      .finally(() => (refaitEnRoute.current = false));
+  };
   const canvasRef = useRef<View>(null);
   const partageEnAttente = useRef<null | (() => void)>(null);
 
@@ -2366,6 +2432,8 @@ export function ResultScreen() {
   /** Capture la vue affichée (2D ou 3D) en PNG — avec watermark EchoPlan —
    *  et ouvre le partage. Le watermark n'apparaît que sur l'image. */
   const [capturing, setCapturing] = useState(false);
+  /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
+  const nu = capturing || enFin;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
   const maquetteMontee = vue === '3d' || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
@@ -4555,6 +4623,9 @@ export function ResultScreen() {
     a choisi le clavier. Le conseil de balayage, lui, ne s'affiche que s'il
     y a eu un balayage.
   */
+  if (fin && walls.length === 0 && !trace) {
+    return <FinSansMur fin={fin} onRefaire={refaire} onDessiner={() => useScanStore.getState().commencerAuClavier()} />;
+  }
   const niveauVideAilleurs = walls.length === 0 && tousLesMurs.some((w) => w.type === 'wall');
   if (walls.length === 0 && !trace) {
     const pageVierge = planVierge && !niveauVideAilleurs;
@@ -4752,6 +4823,18 @@ export function ResultScreen() {
       ? [{ value: `${fixtures.length + ceiling.length}`, label: 'élec.' }]
       : []),
   ];
+
+  // Le même chiffre que l'en-tête du plan, un appui plus loin.
+  const motsDeFin = fin
+    ? motsDeLaFin(fin, {
+        pieces: rooms.length,
+        surface: metrics.find((m) => /^m² (habitables|au sol)$/.test(m.label))?.value ?? null,
+        plafond: direLePlafond(
+          rooms.map((r) => ({ aire: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0, plafond: r.releve?.plafond })),
+        ),
+        traits: manquants?.length ?? 0,
+      })
+    : null;
 
   /** L'écran est-il aux outils de pose ? Sur la maquette, on ne modifie rien. */
   const enEdition = vue === '2d' && editMode;
@@ -5601,7 +5684,7 @@ export function ResultScreen() {
       enveloppe, il répond sur toute la hauteur — et sans manger un seul
       point du plan, puisqu'il ne prend le geste qu'en cours de route.
     */
-    <RetourGlisse onRetour={sortirDuPlan} style={styles.ecran} actif={!trace}>
+    <RetourGlisse onRetour={sortirDuPlan} style={[styles.ecran, enFin && { backgroundColor: teinte.bg }]} actif={!trace && !enFin}>
       {/*
         UNE SEULE LIGNE, POSÉE SUR LE PLAN — demande du patron : « la partie
         haute semble prendre trop de place alors que le plus important reste
@@ -5609,6 +5692,7 @@ export function ResultScreen() {
         faisaient trois étages ; il n'en reste qu'un, et les chiffres se
         lisent sous le nom.
       */}
+      {motsDeFin ? <FinEnTete {...motsDeFin} /> : (
       <View ref={rangeeDuHaut} onLayout={ancrerLesAstuces} style={[styles.tete, { top: hautTete }]} pointerEvents="box-none">
         {/* Au-dessus du fond du titre, qui coupait net son ombre. */}
         <Verre style={styles.retourDevant}>
@@ -5723,10 +5807,12 @@ export function ResultScreen() {
           </Presse>
         </Verre>
       </View>
+      )}
 
       <Animated.View
         style={[
           styles.canvas,
+          enFin && carteDeFin(teinte),
           {
             opacity: bascule,
             transform: [
@@ -5744,7 +5830,9 @@ export function ResultScreen() {
         {/* Tout ce qui est ancré au bas du plan — barre d'outils, bandeaux —
             se pose au-dessus de cette réserve : c'est le padding du cadre qui
             les remonte, en une fois, sans les toucher un par un. */}
-        <Animated.View style={[styles.canvas, { transform: [{ translateY: pousse }] }]}>
+        <Animated.View
+          onLayout={() => setAttendLeCadre(false)}
+          style={[styles.canvas, enFin && dansLaCarteDeFin(teinte), { transform: [{ translateY: pousse }] }]}>
         {(vue === '2d' || passage !== null) && (
           <Animated.View
             key="plan"
@@ -5755,9 +5843,11 @@ export function ResultScreen() {
             accessibilityElementsHidden={vue !== '2d'}
             importantForAccessibility={vue === '2d' ? 'auto' : 'no-hide-descendants'}
             style={[styles.canvas, passage !== null && styles.planPose, { opacity: voilePlan }]}>
+          <PlanTenu tenu={attendLeCadre}>
           <FloorplanEditor
             vueInitiale={vuePlanRef.current}
-            marges={capturing ? undefined : margesDuPlan}
+            marges={enFin ? (fin.incomplet ? MARGES_SEUL : MARGES_DE_FIN) : capturing ? undefined : margesDuPlan}
+            manquants={manquants}
             consigne={poseArmee ? H_CONSIGNE : 0}
             onView={memoriserVuePlan}
             onRecadreur={poserLeRecadreur}
@@ -5892,8 +5982,8 @@ export function ResultScreen() {
             retourEfface={retourEfface}
             // Pas d'alerte rouge sur l'image qu'on partage (revue « Yasmine ») :
             // un meuble scanné peut être décalé de 10 cm.
-            portesBloquees={showFurniture && !capturing ? portesBloquees : undefined}
-            bloqueesEnVol={showFurniture && !capturing ? (o) => verdictsDe(o).portes : undefined}
+            portesBloquees={showFurniture && !nu ? portesBloquees : undefined}
+            bloqueesEnVol={showFurniture && !nu ? (o) => verdictsDe(o).portes : undefined}
             regle={mesurant ? regle : null}
             onRegleTap={viserRegle}
             onRegleBout={(bout, p, tol) => {
@@ -6361,7 +6451,9 @@ export function ResultScreen() {
               setElecView('mur');
               setElecOpen(true);
             }}
+            {...(enFin ? REGARDER : null)}
           />
+          </PlanTenu>
           </Animated.View>
         )}
         {maquetteMontee && (
@@ -6432,7 +6524,7 @@ export function ResultScreen() {
           long des murs. Tant que le calque est allumé, le plan le dit —
           l'image partagée aussi.
         */}
-        {showRoutes && !!cheminements?.traces?.length && (
+        {showRoutes && !enFin && !!cheminements?.traces?.length && (
           <View pointerEvents="none" style={[styles.avisGaines, { top: basTete + ECART_DOCK }]}>
             <Text style={styles.avisGainesTexte}>
               Tracé proposé, passage en plafond et retombées le long des murs : ce ne
@@ -6450,7 +6542,7 @@ export function ResultScreen() {
           habitués à l'icône de sauvegarde », et le mot prenait trop de place.
           Une carte ouverte le range : il montait d'un cran et cachait un mur.
         */}
-        {!capturing && !afficher && !carteOuverte && dirty && (!sEnregistreSeul || ecritureRatee) && (
+        {!nu && !afficher && !carteOuverte && dirty && (!sEnregistreSeul || ecritureRatee) && (
           <View style={[styles.editAnchor, { bottom: ligneHaute }]} pointerEvents="box-none">
             <Presse
               style={styles.rondBleu}
@@ -6466,7 +6558,7 @@ export function ResultScreen() {
           </View>
         )}
 
-        {capturing ? null : vue === '2d' ? (
+        {nu ? null : vue === '2d' ? (
           /*
             CACHÉE, PAS DÉMONTÉE : la rangée garde ses animations en cours
             (l'échange vue / édition) ; elle s'efface et ne prend plus le
@@ -6562,8 +6654,8 @@ export function ResultScreen() {
           retours en arrière juste avant : sans eux, la ligne n'a pas de trou.
         */}
         {!capturing && !carteOuverte && !afficher && (
-          <View style={[styles.ligneDeVue, { bottom: ligneVue }]} pointerEvents="box-none">
-            {bascule2D3D}
+          <View style={[styles.ligneDeVue, enFin ? styles.ligneDeFin : { bottom: ligneVue }]} pointerEvents="box-none">
+            {fin?.incomplet ? null : bascule2D3D}
             <View style={styles.pousse} pointerEvents="none" />
             {/*
               RECADRER — le plan droit et entier, d'un appui. Il ne paraît
@@ -6596,7 +6688,7 @@ export function ResultScreen() {
                   />
                 )}
               </>
-            ) : vue === '2d' ? (
+            ) : vue === '2d' && !enFin ? (
               /*
                 VISITER — relevé du patron : « un vrai mode où l'on rentre
                 dans la pièce créée ». Pas de murs, rien où marcher : la
@@ -6624,7 +6716,7 @@ export function ResultScreen() {
           scanner un étage de plus). Le geste d'AJOUT vit dans le menu du
           plan — on ne part pas scanner un étage par mégarde.
         */}
-        {!capturing && !carteOuverte && !afficher && niveaux.length > 1 && (
+        {!nu && !carteOuverte && !afficher && niveaux.length > 1 && (
           <View style={[styles.ligneDeVue, { bottom: ligneHaute }]} pointerEvents="box-none">
             <Verre style={styles.segments} accessibilityRole="tablist">
               {[...niveaux].sort((x, y) => x - y).map((n) => {
@@ -6672,7 +6764,7 @@ export function ResultScreen() {
           endroit. Il ouvre et ferme l'édition sur le plan ; sur la maquette,
           où l'on ne modifie rien, il fait entrer dedans.
         */}
-        {!capturing && (
+        {!nu && (
           <View style={[styles.editAnchor, { bottom: ligneOutils }]}>
             {vue === '3d' ? (
               <BoutonMode
@@ -8410,6 +8502,7 @@ export function ResultScreen() {
         )}
 
       </Animated.View>
+      {fin && <FinBoutons fin={fin} onRefaire={refaire} onContinuer={continuer} />}
       {/*
         L'ÉCRAN DIT CE QU'IL FAIT PENDANT LA CAPTURE — revue I5 : les
         boutons disparaissaient d'un coup, sans un mot. Hors du cadre capturé
@@ -8565,8 +8658,8 @@ export function ResultScreen() {
 
       {/* ---------- Le choix de fin de scan ---------- */}
       <ChoixScan
-        // Une fenêtre à la fois : le choix attend que le bilan soit refermé.
-        visible={!!arrivage && !capturing && !rienACocher && !bilan}
+        // Le choix attend « Continuer avec ce plan ».
+        visible={!!arrivage && !nu && !rienACocher}
         meubles={arrivage?.meubles ?? 0}
         elec={modeElec}
         onValider={validerArrivage}
@@ -8869,18 +8962,6 @@ export function ResultScreen() {
         onClose={() => {
           setExplorant(false);
           setDecoree(null);
-        }}
-      />
-      <BilanDuReleveCarte
-        bilan={bilan}
-        onFermer={fermerLeBilan}
-        onVoir3D={() => {
-          fermerLeBilan();
-          if (tab !== '3d') basculerVue();
-        }}
-        onRealiteAugmentee={() => {
-          fermerLeBilan();
-          voirChezSoi();
         }}
       />
 

@@ -161,6 +161,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    revenait se coller au passage suivant.
    */
   private var passagesLivres = 0
+  /// Combien il y en avait avant la dernière livraison : refaire repart de là.
+  private var livresAvant = 0
+  /// Les passages du plan pendant qu'on refait son dernier scan (voir `mettreDeCote`).
+  /// Même type que `releves`.
+  private var deCote: [CapturedRoom]?
   /**
    LE CHEMIN DE LA CAMÉRA, au sol, tous les quinze centimètres :
    `[x0, z0, x1, z1…]`. Ce qu'aucun de ses points ne voit sans traverser un
@@ -530,6 +535,22 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     start(fresh: false)
   }
 
+  /**
+   ON REFAIT LE DERNIER SCAN — appelé juste avant `start`. Les passages du plan
+   se mettent de côté, et le dernier livré sort de la pile : la pièce refaite
+   se réunissait sinon à la pièce ratée. `abandonner` les remet, un scan sans un
+   mur aussi ; toute autre livraison les oublie. « Recommencer » après un échec
+   garde les premiers.
+   */
+  func mettreDeCote() {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.mettreDeCote() }
+      return
+    }
+    if deCote == nil { deCote = Array(releves.prefix(passagesLivres)) }
+    passagesLivres = min(livresAvant, passagesLivres)
+  }
+
   /*
     « ABANDONNER » ÉTEINT POUR DE BON — relevé « fiabilité » : sous iOS 17,
     la croix passait par `pause`, qui garde la session ARKit chaude pour la
@@ -551,6 +572,12 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     clearPromise()
     oublierLesAssemblages()
     releves = Array(releves.prefix(passagesLivres))
+    // On refaisait un scan : le plan retrouve ses passages.
+    if let avant = deCote {
+      releves = avant
+      passagesLivres = avant.count
+      deCote = nil
+    }
     tenirEveille(false)
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
@@ -1060,7 +1087,15 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let resolve = stopResolver
     clearPromise()
     livraisonEnCours = false
-    passagesLivres = releves.count
+    if walls.isEmpty, let avant = deCote {
+      // Refait sans voir un mur : le plan d'avant reste, ses passages aussi.
+      releves = avant
+      passagesLivres = avant.count
+    } else {
+      livresAvant = min(passagesLivres, releves.count)
+      passagesLivres = releves.count
+    }
+    deCote = nil
     brutsEnAttente = []
     pieceVide = nil
     tenirEveille(false)

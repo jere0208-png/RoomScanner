@@ -15,7 +15,7 @@ import { themedStyles, useTheme, type Palette } from '../theme';
 import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { consigneDuMur } from '../geometry/murDouteux';
 import { useScanStore } from '../store/scanStore';
-import { useRoomScan } from '../native/useRoomScan';
+import { onRefait, useRoomScan } from '../native/useRoomScan';
 import { BoutonRond } from '../components/BoutonRond';
 import { CroixFermer } from '../components/CroixFermer';
 import { haptic } from '../ui/haptic';
@@ -41,7 +41,7 @@ export const ASSEMBLAGE_TROP_LONG = 90000;
  * deux chiffres, elle passait SOUS les deux ronds jusqu'à 393 de large et les
  * touchait à 402. Les meubles
  * cèdent leur place, selon l'écran et non selon les nombres : un compteur qui
- * disparaîtrait en plein relevé ferait croire à une perte. Le bilan les compte.
+ * disparaîtrait en plein relevé ferait croire à une perte. Le plan les montre.
  */
 export const quatreCompteurs = (largeur: number) => largeur >= 420;
 
@@ -54,14 +54,16 @@ export const DUREE_CONTEXTE = 4000;
  * différentes : raccordée toute seule si l'iPhone a encore les passages du
  * plan (voir `passagesDuPlanOuvert`), sinon posée à côté, à recaler à la
  * main. On le dit avant, pour qu'il n'y ait pas de surprise sur le plan.
- * Rien pour un relevé neuf : il n'y a rien à rappeler.
+ * Rien pour un relevé neuf : il n'y a rien à rappeler. Quand on refait un
+ * scan, ce qui compte est de savoir que l'ancien n'est pas perdu.
  */
 export function contexteDuScan(st: {
   etageEnCours: number | null;
   complementEnCours: boolean;
   scanName?: string;
   passagesDuPlanOuvert: () => boolean;
-}): string | null {
+}, enRefait = false): string | null {
+  if (enRefait) return 'Nouveau scan · votre plan reste jusqu’à la fin';
   if (st.etageEnCours !== null) {
     const nom = st.scanName?.trim();
     return nom ? `${nomDuNiveau(st.etageEnCours)} · ${nom}` : nomDuNiveau(st.etageEnCours);
@@ -174,7 +176,7 @@ export function ScanScreen() {
     à l'ouverture : l'étage et la pièce ajoutée sont décidés avant l'écran.
     La pastille s'efface après quatre secondes, ou à la première trouvaille.
   */
-  const [contexte] = useState(() => contexteDuScan(useScanStore.getState()));
+  const [contexte] = useState(() => contexteDuScan(useScanStore.getState(), onRefait()));
   const [contexteVisible, setContexteVisible] = useState(true);
   useEffect(() => {
     if (!contexte) return;
@@ -301,9 +303,11 @@ export function ScanScreen() {
     }
     alerte(
       'Abandonner ce relevé ?',
-      `${wallCount} mur${wallCount > 1 ? 's' : ''} déjà relevé${
-        wallCount > 1 ? 's' : ''
-      } — rien ne sera enregistré.`,
+      onRefait()
+        ? 'Vous retrouverez le plan d’avant, tel quel.'
+        : `${wallCount} mur${wallCount > 1 ? 's' : ''} déjà relevé${
+            wallCount > 1 ? 's' : ''
+          } — rien ne sera enregistré.`,
       [
         { label: 'Continuer le scan' },
         { label: 'Abandonner', danger: true, onPress: cancel },
@@ -361,7 +365,7 @@ export function ScanScreen() {
   };
 
   // Le dernier booléen : une ouverture, dont la trouvaille vibre plus franc.
-  // « Meubles », comme le bilan et la fin de scan : un même mot d'un écran à l'autre.
+  // « Meubles », comme sur le plan : un même mot d'un écran à l'autre.
   const stats: [string, number, boolean][] = [
     ['Murs', wallCount, false],
     ['Portes', doorCount, true],

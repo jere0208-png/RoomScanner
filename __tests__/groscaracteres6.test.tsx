@@ -21,7 +21,6 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { BilanDuReleveCarte } from '../src/components/BilanDuReleve';
 import { Bouton } from '../src/components/Bouton';
 import { CeilingBar } from '../src/components/CeilingBar';
 import { ChoixOuverture } from '../src/components/ChoixOuverture';
@@ -38,7 +37,6 @@ import { ElecSheet } from '../src/screens/result/ElecSheet';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { PeintureSheet } from '../src/screens/result/PeintureSheet';
 import { getStyles } from '../src/screens/result/styles';
-import type { BilanAffiche } from '../src/store/bilanStore';
 import { useScanStore } from '../src/store/scanStore';
 import { PLAFOND_BARRE, light } from '../src/theme';
 
@@ -88,18 +86,6 @@ describe('« Dessiner », « Meubler », « Décorer »', () => {
     const onglet = t.root.findAll((n) => n.props.accessibilityLabel === 'Ambiance' && typeof n.props.onPress === 'function')[0];
     act(() => onglet.props.onPress());
     for (const mot of ['Scandinave', 'Bord de mer']) expect([mot, texte(t, mot).adjustsFontSizeToFit]).toEqual([mot, true]);
-  });
-});
-
-describe('le bilan du relevé', () => {
-  it('« Réalité augmentée » a ses deux lignes, à toute taille', () => {
-    const bilan = {
-      score: 63, etoiles: 1, mention: 'À compléter', titre: 'Pièce non ajoutée', conseil: 'Rescannez-la.', cleDuConseil: 'structure',
-      pieces: 1, surface: 20, murs: 4, portes: 1, fenetres: 0, meubles: 0, criteres: [],
-    } as unknown as BilanAffiche;
-    const lignes = (g: number) =>
-      texte(monter(<BilanDuReleveCarte bilan={bilan} onFermer={rien} onVoir3D={rien} onRealiteAugmentee={rien} />, g), 'Réalité augmentée').numberOfLines;
-    expect([lignes(1), lignes(2)]).toEqual([2, 2]);
   });
 });
 

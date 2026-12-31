@@ -1,15 +1,13 @@
 /**
- * TOUR 5 — LE BILAN COMPTE LA PIÈCE QUI NE S'EST PAS FERMÉE.
+ * TOUR 5 — LA PIÈCE QUI NE S'EST PAS FERMÉE COMPTE.
  *
  * Relevé du testeur scan : un mur oublié dans le séjour, dès qu'une autre
- * pièce est close, et le séjour disparaît du plan : ni nom, ni surface. Le
- * bilan annonçait pourtant « 90 / 100, Excellent, 1 pièce », avec pour seul
- * conseil de lever le téléphone vers le plafond. Il divisait les pièces
- * fermées par les pièces TROUVÉES : la perdue n'y était pas.
+ * pièce est close, et le séjour disparaît du plan : ni nom, ni surface. La
+ * fin du scan annonçait pourtant un relevé parfait. La page de fin en dépend :
+ * c'est elle qui met « Refaire » devant (voir `ouvrirLaPageDeFin`).
  *
- * L'autre moitié de ce banc compte autant : un bon relevé garde sa note, son
- * mot et son conseil au caractère près, poteau, muret et cloison libre
- * compris.
+ * L'autre moitié de ce banc compte autant : un bon relevé ne reproche rien,
+ * poteau, muret et cloison libre compris.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -40,16 +38,14 @@ const mur = ([ax, az, bx, bz, h = 2.5]: Trait): SurfaceData => {
   } as SurfaceData;
 };
 
-function bilanDe(traits: Trait[], options: { vuParLaPorte?: boolean; plafond?: boolean } = {}) {
+function bilanDe(traits: Trait[], options: { vuParLaPorte?: boolean } = {}) {
   st().reset();
   useScanStore.setState({ saves: [] });
   st().finalize({ surfaces: traits.map(mur), objects: [] as ObjectData[], modelPath: '' } as unknown as ScanResult);
-  const { rooms, walls, openings, objects } = st();
+  const { rooms, walls } = st();
   return bilanDuReleve({
-    rooms: options.plafond ? rooms.map((r) => ({ ...r, releve: { plafond: { hauteur: 2.5 } } })) : rooms,
+    rooms,
     walls,
-    openings,
-    objects,
     vuParLaPorte: options.vuParLaPorte,
   })!;
 }
@@ -66,52 +62,35 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('une pièce ne s’est pas fermée', () => {
-  it('le bilan ne dit plus « Excellent », et parle d’elle avant le plafond', () => {
+  it('on compte celle qu’on a, et l’on sait qu’il en manque une', () => {
     const b = bilanDe([...CHAMBRE, ...SEJOUR_SANS_FOND]);
-    expect(b.pieces).toBe(1); // celle qu'on a : on n'invente ni nom ni surface
-    expect(b.score).toBeLessThan(85);
-    expect(b.etoiles).toBeLessThan(3);
-    expect(b.mention).toBe('À compléter');
-    expect(b.cleDuConseil).toBe('structure');
-    expect(b.conseil).toMatch(/pas fermée/);
-    // Quoi faire, avec le nom du bouton, sans jargon.
-    expect(b.conseil!.replace(/\u00a0/g, ' ')).toContain('« Ajouter une pièce »');
-    expect(b.conseil).not.toMatch(/contour|polygone/i);
+    expect(b).toMatchObject({ pieces: 1, fermees: 1, manque: true });
   });
 
   it('même perdue parmi beaucoup de pièces fermées, elle passe devant', () => {
     const rangee: Trait[] = Array.from({ length: 12 }, (_, i) => i * 3).flatMap(
       (x): Trait[] => [[x, 0, x + 3, 0], [x + 3, 0, x + 3, 3], [x + 3, 3, x, 3], [x, 3, x, 0]],
     );
-    const b = bilanDe([...rangee, [36, 0, 40, 0], [40, 3, 36, 3]], { plafond: true });
-    expect(b.pieces).toBe(12);
-    expect(b.mention).toBe('À compléter');
-    expect(b.etoiles).toBeLessThan(3);
-    expect(b.cleDuConseil).toBe('structure');
+    const b = bilanDe([...rangee, [36, 0, 40, 0], [40, 3, 36, 3]]);
+    expect(b).toMatchObject({ pieces: 12, manque: true });
   });
 
   it('un seul côté reste visible (la façade), et cela suffit', () => {
-    expect(bilanDe([...CHAMBRE, [4, 0, 7, 0]]).cleDuConseil).toBe('structure');
+    expect(bilanDe([...CHAMBRE, [4, 0, 7, 0]]).manque).toBe(true);
   });
 
   it('une pièce à part, sans mur commun, compte aussi', () => {
-    expect(bilanDe([...CHAMBRE, [5, 0, 9, 0], [9, 0, 9, 3], [9, 3, 5, 3]]).cleDuConseil).toBe('structure');
+    expect(bilanDe([...CHAMBRE, [5, 0, 9, 0], [9, 0, 9, 3], [9, 3, 5, 3]]).manque).toBe(true);
   });
 });
 
-describe('un bon relevé garde sa note, son mot et son conseil', () => {
-  const temoin = () => bilanDe(CHAMBRE);
+describe('un bon relevé ne reproche rien', () => {
   const pareil = (b: ReturnType<typeof bilanDe>) => {
-    const t = temoin();
-    expect([b.score, b.etoiles, b.mention, b.conseil, b.cleDuConseil]).toEqual([
-      t.score, t.etoiles, t.mention, t.conseil, t.cleDuConseil,
-    ]);
+    expect(b.manque).toBe(false);
+    expect(b.fermees).toBe(b.pieces);
   };
 
-  it('le témoin : 90, « Excellent », et le plafond à mesurer', () => {
-    const b = temoin();
-    expect([b.score, b.mention, b.cleDuConseil]).toEqual([90, 'Excellent', 'plafond']);
-  });
+  it('le témoin', () => pareil(bilanDe(CHAMBRE)));
   it('deux pièces fermées', () => pareil(bilanDe([...CHAMBRE, ...SEJOUR_SANS_FOND, FOND])));
   it('un poteau dans la pièce', () =>
     pareil(bilanDe([...CHAMBRE, [2, 1, 2.3, 1], [2.3, 1, 2.3, 1.3], [2.3, 1.3, 2, 1.3], [2, 1.3, 2, 1]])));

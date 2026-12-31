@@ -189,6 +189,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  /** Dans la carte de fin de scan : au coin de la carte, pas de l'écran. */
+  ligneDeFin: { left: 14, right: 14, bottom: 14 },
   pousse: { flex: 1 },
   /** Le segment choisi : la pilule teintée dans la capsule. */
   segment: { minWidth: 44, height: 36, paddingHorizontal: 10, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },

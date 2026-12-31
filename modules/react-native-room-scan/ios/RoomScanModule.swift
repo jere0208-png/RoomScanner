@@ -104,6 +104,11 @@ class RoomScanModule: NSObject {
     if #available(iOS 16.0, *) { RoomScanManager.shared.abandonner() }
   }
 
+  /// On refait le dernier scan : il se met de côté (voir `mettreDeCote`).
+  @objc func mettreDeCoteLeScan() {
+    if #available(iOS 16.0, *) { RoomScanManager.shared.mettreDeCote() }
+  }
+
   @objc func resumeRoomScan() {
     if #available(iOS 16.0, *) { RoomScanManager.shared.resume() }
   }
