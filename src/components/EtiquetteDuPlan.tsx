@@ -283,7 +283,6 @@ export const CoteEcrite = React.memo(function CoteEcrite({
   fond,
   voile = 1,
   marge = 0,
-  plaque,
   rond = 3,
   trait,
 }: {
@@ -298,14 +297,12 @@ export const CoteEcrite = React.memo(function CoteEcrite({
   voile?: number;
   /** Ce que la plaque déborde de plus, en long. */
   marge?: number;
-  /** Une plaque plus aérée que le texte ne le demande. */
-  plaque?: { w: number; h: number };
   rond?: number;
   /** La teinte du trait d'attache. */
   trait?: string;
 }) {
   const angle = remettreALEndroit(ecritA, useContext(TourLuContext));
-  const p = plaque ?? plaqueDeCote(texte, corps);
+  const p = plaqueDeCote(texte, corps);
   const pw = p.w + 2 * marge;
   const r = (angle * Math.PI) / 180;
   const rx = (Math.abs(Math.cos(r)) * pw + Math.abs(Math.sin(r)) * p.h) / 2 + 1;

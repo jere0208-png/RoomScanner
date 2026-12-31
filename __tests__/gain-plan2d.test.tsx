@@ -38,6 +38,7 @@ import { direLeRetour, libelleDuGeste } from '../src/store/libelleDuGeste';
 import { useAstuce } from '../src/ui/astuce';
 import { SOLAIRES } from '../src/ui/solaires';
 import { roomParts, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { cotesExterieurs } from '../src/geometry/cibleMur';
 import {
   SNAPSHOT_FIXTURES,
   SNAPSHOT_OBJECTS,
@@ -302,14 +303,17 @@ describe('3. des cotes toujours nettes', () => {
     expect(familleDesCotes(SEUIL_GLOBALES, 1)).toBe(0);
   });
 
-  it('à tout zoom, un seul jeu de cotes s’affiche, à pleine opacité', () => {
+  it('à tout zoom, un seul jeu de cotes s’affiche, à pleine opacité ; de près, seules les façades gardent leur longueur entière', () => {
     poserLeStore(SNAPSHOT_WALLS, SNAPSHOT_OPENINGS);
     for (const zoom of [1, 1.5, 2, 2.5, 3, 4, 6]) {
       const t = monterPlan(<FloorplanEditor {...base} editable={false} vueInitiale={{ zoom, ox: 0, oy: 0, rot: 0 }} />);
       const mots = t.root.findAllByType(SvgText).map((n) => [].concat(n.props.children).join(''));
       const globales = mots.filter((m) => /^\d+,\d\d m$/.test(m));
       const troncons = mots.filter((m) => /^\d+,\d\d$/.test(m));
-      expect(globales.length > 0 && troncons.length > 0).toBe(false);
+      // « Garde la totale à côté du détail » (31/12/2026) : une par façade, jamais celle d'un refend.
+      const { walls, rooms } = useScanStore.getState();
+      const dehors = cotesExterieurs(walls, roomParts(walls, rooms));
+      if (troncons.length) expect(globales.length).toBeLessThanOrEqual(walls.filter((w) => dehors.get(w.id)).length);
       // Aucun groupe à demi effacé : les opacités valent 0 ou 1.
       const fantomes = t.root
         .findAll((n) => typeof n.props.opacity === 'number' && n.findAllByType(SvgText).some((x) => /^\d+,\d\d( m)?$/.test([].concat(x.props.children).join(''))))

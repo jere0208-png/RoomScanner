@@ -133,3 +133,16 @@ it('le fond d’un nom ne teinte pas la pièce d’à côté', () => {
     expect(f.width).toBeLessThanOrEqual(Math.max(...siens.map((t) => t.t.length * t.fontSize * (t.t.length < 10 ? 0.6 : 0.52))) + 6.1);
   }
 });
+
+it('de près, la longueur entière d’une façade reste, au-delà du détail', () => {
+  const { r, doigts } = monter({ editable: false });
+  expect(cotes(r).some((x) => x.startsWith('4,93 m'))).toBe(true);
+  doigts.pincer(1.7)();
+  doigts.pincer(1.7)();
+  act(() => jest.advanceTimersByTime(300));
+  const vues = cotes(r);
+  expect(vues.some((x) => x.startsWith('4,93 m'))).toBe(true);
+  // Le détail de la même façade est là aussi : « 0,90 », « 1,40 ».
+  expect(vues.some((x) => x.startsWith('0,90 @'))).toBe(true);
+  expect(vues.filter((x) => x.startsWith('1,40 @')).length).toBeGreaterThan(1);
+});

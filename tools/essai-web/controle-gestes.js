@@ -44,7 +44,7 @@ function poserLeCinema() {
 }
 
 /** Du film aux sauts : entre l'image sous les doigts et chaque image d'après. */
-function sauts(films) {
+function sauts(films, choisi) {
   const i0 = films.findIndex((f) => f.nom === 'doigts'); const ref = films[i0], suite = films.slice(i0 + 1), out = []; if (!suite.length) return out;
   const depuis = (f) => Math.round(f.t - films.find((x) => x.nom === 'lacher').t); const fin = suite.at(-1);
   // L'épaisseur : le rapport le plus partagé, pas un trait choisi (la surbrillance) qui change exprès.
@@ -66,14 +66,19 @@ function sauts(films) {
   // À cheval sur le bord de l'écran, un mot entre ou sort pour un rien.
   const auBord = (m) => m.x < 24 || m.x > ref.W - 24;
   const redit = (m) => mots(fin).some((x) => x.t !== m.t && x.t.includes(m.t) && Math.hypot(x.x - m.x, x.y - m.y) < 60 && fond(x));
-  for (const m of mots(ref)) { const c = mots(fin).filter((x) => x.t === m.t).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
+  // Deux « 0,43 » sur le plan : celui qui reste n'est pas celui qui s'en va.
+  const loin = (x, m) => Math.hypot(x.x - m.x, x.y - m.y); const pris = (x, m) => mots(ref).some((o) => o.t === m.t && o !== m && loin(x, o) < loin(x, m) - 1);
+  // Venu du bord en glissant : on l'a vu entrer.
+  const entre2 = (m) => suite.some((f) => Object.values(f.mots).some((x) => x.t === m.t && auBord(x) && loin(x, m) > 3 && loin(x, m) < 80));
+  for (const m of mots(ref)) { const c = mots(fin).filter((x) => x.t === m.t && !pris(x, m)).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
     if (!c) { if (redit(m)) doux.push(`« ${m.t} » se redit autrement`); else if (!fond(m) && !auBord(m)) partis.push(m.t); continue; } const d = Math.hypot(c.x - m.x, c.y - m.y), sage = coule(m, c, d); if (d > SEUILS.mot) (sage ? doux : bouges).push(`« ${m.t} » ${d.toFixed(1)} pt`); const k = c.h / m.h; if (Math.max(k, 1 / k) > SEUILS.corps) (sage ? doux : grossis).push(`« ${m.t} » × ${k.toFixed(2)}`); }
-  for (const m of mots(fin)) if (!mots(ref).some((x) => x.t === m.t) && !fond(m) && !auBord(m)) venus.push(m.t);
+  for (const m of mots(fin)) if (!mots(ref).some((x) => x.t === m.t) && !fond(m) && !auBord(m) && !entre2(m)) venus.push(m.t);
   const dire = (nom, l) => l.length && out.push(`${nom} | ${l.length} : ${l.slice(0, 6).join(', ')}`);
   dire('mot qui se déplace', bouges); dire('mot qui change de taille', grossis); dire('mot qui disparaît', partis); dire('mot qui apparaît', venus);
   // Un aller-retour : le nombre de mots ou de traits qui tombe, puis revient.
   const min = Math.min(...suite.map((f) => Object.keys(f.traits).length)); const bas = Math.min(Object.keys(ref.traits).length, Object.keys(fin.traits).length); if (bas > 20 && min < bas * 0.7) out.push(`clignote | de ${bas} à ${min} traits, puis retour`);
-  for (const f of [ref, fin]) { const h = hierarchie(f); if (h) out.push(h); }
+  // (Le mur, la pièce, le meuble qu'on tient a sa mesure en gros : c'est elle qu'on lit.)
+  if (!choisi) for (const f of [ref, fin]) { const h = hierarchie(f); if (h) out.push(h); }
   return out;
 }
 /** On cherche d'abord où l'on est : aucune cote n'est plus grosse que le nom d'une pièce de plus de 8 m² (`CORPS_DES_COTES`). */
@@ -122,7 +127,7 @@ async function filmer(nom, o, sortie) {
     // Un geste qui n'a rien bougé ne prouve rien : c'est un essai raté, pas un écran sain.
     const [repos, tenu] = ['repos', 'doigts'].map((n) => films.find((f) => f.nom === n)); const bouge = ['traits', 'mots'].some((q) => Object.keys(tenu[q]).some((k) => repos[q][k] && Math.hypot(tenu[q][k].x - repos[q][k].x, tenu[q][k].y - repos[q][k].y) > 3));
     if (!bouge) throw new Error(`le geste « ${nom} » n’a rien bougé`);
-    return { nom, images: films.length, fautes: sauts(films) };
+    return { nom, images: films.length, fautes: sauts(films, !!g.choisir) };
   } finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer(); }
 }
 /** Le temps mort : de l'appui à la première image nouvelle, et à la dernière. Le chemin y mène, le dernier mot est l'appui jugé. */
