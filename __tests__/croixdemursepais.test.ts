@@ -108,4 +108,12 @@ describe('des murs porteurs épais gardent leurs pièces', () => {
     expect(surfaces(w)[0]).toBeLessThan(6.8);
     for (const x of r) expect(Math.min(Math.abs(x.a.x - x.b.x), Math.abs(x.a.z - x.b.z))).toBeLessThan(0.04);
   });
+
+  it('le placard dont la porte manque n’est pas un refend : la façade n’y gagne pas de décroché', () => {
+    // Son devant est à 25 cm de la façade : deux faces, comme un mur. La cloison, elle, part du fond.
+    const w = [...murs([boite(0, 0, 4.6, 3.4), boite(4.68, 0, 7.68, 3.4)]), ...murs([boite(4, 0, 4.6, 0.25)]).slice(2).map((x) => ({ ...x, id: `p${x.id}` }))];
+    const petits = releveSoude(w, []).walls.filter((x) => Math.hypot(x.a.x - x.b.x, x.a.z - x.b.z) < 0.15);
+    expect(petits).toEqual([]);
+    expect(surfaces(w)).toHaveLength(2);
+  });
 });
