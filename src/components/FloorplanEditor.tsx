@@ -4691,13 +4691,20 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     tant qu'une place reste. Faute de mieux, la première : on ne la tait pas.
   */
   /** La place que tient chaque cote écrite, sur la feuille de l'étape. */
-  const boitesDesCotes = () => {
-    const { m, poses, tailles } = cotesArbitrees;
+  const boitesDesCotes = (m = cotesArbitrees.m) => {
+    const { poses, tailles } = cotesArbitrees;
     return m && mMots ? [...poses].map(([id, p]) => autourDe(porterLaPlace(p, mMots, m), tailles.get(id)!)) : [];
   };
   const placeDuChoisi = (w: WallSeg, t0: number, t1: number, texte: string, cle: string): Place | undefined => {
-    const { m, prises } = cotesArbitrees;
-    if (!mMots || !m) return undefined;
+    /*
+      SUR LA FEUILLE DE CE ZOOM-CI, pas de l'étape : entre deux étapes, le plan
+      grandit d'un cinquième et pas les mots. « 2,26 m », bien posé à l'étape,
+      revenait toucher le « 0,33 » d'à côté.
+    */
+    const m = cadrerLaFeuille(view.zoom / encreCotes, rotMots);
+    const deLEtape = cotesArbitrees.m;
+    if (!mMots || !m || !deLEtape) return undefined;
+    const prises = cotesArbitrees.prises.map((b) => autourDe(m.toPx(deLEtape.toMeters({ x: b.x + b.w / 2, y: b.y + b.h / 2 })), b));
     const A = m.toPx(w.a);
     const B = m.toPx(w.b);
     const dx = B.x - A.x;
@@ -4730,7 +4737,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const taille = encombrement(texte, 10, lectureDuTrait(A, B, m.tour).angle);
     const trouver = (occupees: Boite[]) => placerEtiquettes([{ id: 'choisi', places, taille, poids: 1 }], occupees).get('choisi');
     // Plutôt sur un meuble que sur un autre chiffre.
-    return porterLaPlace(trouver([...boitesDesCotes(), ...prises]) ?? trouver(boitesDesCotes()) ?? places[0], m, mMots);
+    return porterLaPlace(trouver([...boitesDesCotes(m), ...prises]) ?? trouver(boitesDesCotes(m)) ?? places[0], m, mMots);
   };
 
   /*
