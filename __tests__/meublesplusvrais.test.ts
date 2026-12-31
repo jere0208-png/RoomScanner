@@ -14,6 +14,8 @@ import {
   fabriquer,
   maillageDesMeubles,
   PAR_SOMMET,
+  RENDU,
+  TEINTES,
   type ModeleLocal,
   type PoseDeMeuble,
 } from '../src/geometry/modeles3d';
@@ -174,6 +176,25 @@ describe('ce qui sonnait faux', () => {
     expect(Math.min(...canape)).toBeLessThan(0.8);
     expect(Math.max(...canape)).toBe(1);
     expect(new Set(jour(faire('table', 'tableRepas', 1.6, 0.9, 0.75)))).toEqual(new Set([1]));
+  });
+});
+
+describe('une poignée n’est pas une lampe', () => {
+  const lin = (q: number) => (q <= 0.04045 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4);
+  const clarte = (c: string) => [1, 3, 5].reduce((t, i, k) => t + lin(parseInt(c.slice(i, i + 2), 16) / 255) * [0.2126, 0.7152, 0.0722][k], 0);
+
+  it('l’inox garde un plafond : sa teinte et 15 %, loin du blanc, quelle que soit la lumière', () => {
+    // À partir de 0,5 de métal, le natif ne plafonne plus (« metal < 0.5 », RoomScanVisite.swift) : elle sortait en trait blanc.
+    expect(RENDU.inox.metal).toBeLessThan(0.5);
+    // Son jour va jusqu'à 1,05, puis 15 % : sous 0,5 de lumière, soit 188 sur 255.
+    expect(clarte(TEINTES.inox) * 1.05 * 1.15).toBeLessThan(0.5);
+  });
+
+  it('elle se lit sur un chêne, une laque et un verre noir', () => {
+    for (const fond of [TEINTES.chene, TEINTES.laque, TEINTES.ecran]) {
+      const [a, b] = [clarte(TEINTES.inox), clarte(fond)].sort((x, y) => y - x);
+      expect((a + 0.05) / (b + 0.05)).toBeGreaterThan(2);
+    }
   });
 });
 

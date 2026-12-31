@@ -76,13 +76,18 @@ export type Matiere =
  * trame d'un tissu, 3 la transparence du verre, 4 les deux faces d'une
  * feuille, 5 la lumière propre d'un luminaire, 6 le jour d'un vitrage. `rugosite` et `metal` sont les deux réglages d'un matériau
  * physique : un chrome est lisse et métallique, un lin rugueux et mat.
+ *
+ * L'INOX EST BROSSÉ, SOUS 0,5 DE MÉTAL. Au-delà, le natif le laisse vivre de
+ * ses reflets, sans plafond de couleur : une poignée face au jour sortait en
+ * trait blanc pur, un tube lumineux. En deçà, aucune lampe ne la porte plus
+ * haut que sa teinte et 15 % (`nuanceurPlafondDesMeubles`).
  */
 export const RENDU: Record<Matiere, { code: number; rugosite: number; metal: number }> = {
   tissu: { code: 2, rugosite: 0.95, metal: 0 },
   linge: { code: 2, rugosite: 0.88, metal: 0 },
   bois: { code: 1, rugosite: 0.58, metal: 0 },
   laque: { code: 0, rugosite: 0.32, metal: 0 },
-  inox: { code: 0, rugosite: 0.34, metal: 0.75 },
+  inox: { code: 0, rugosite: 0.5, metal: 0.45 },
   chrome: { code: 0, rugosite: 0.12, metal: 0.95 },
   noir: { code: 0, rugosite: 0.5, metal: 0 },
   ceramique: { code: 0, rugosite: 0.14, metal: 0 },
@@ -145,7 +150,8 @@ export const TEINTES = {
   lin2: '#DAD1C2',
   beige: '#E2D6C4',
   laque: '#F1F0EC',
-  inox: '#C6CACE',
+  /** Un inox brossé, assez soutenu pour se lire sur un chêne clair comme sur un verre noir. */
+  inox: '#8E9396',
   chrome: '#E2E5E8',
   noir: '#2C2D30',
   anthracite: '#4A4D52',
