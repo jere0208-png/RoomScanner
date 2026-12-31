@@ -3,7 +3,9 @@ name: Tirage éclairage
 on:
   workflow_dispatch:
   push:
+    branches-ignore: ['essai/**']
     paths:
+      - 'src/geometry/pieceAEclairer.ts'
       - 'src/geometry/eclairage*.ts'
       - 'src/geometry/propositionsLumiere.ts'
       - 'src/geometry/reperesLumiere.ts'

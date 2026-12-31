@@ -434,7 +434,9 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
     }
   }
   // ---- la pièce couverte, quelle que soit sa forme.
-  if (tordue(l) || !out.some((c) => c.famille !== 'angles' && c.famille !== 'paires')) for (const k of [0.72, 0.95]) {
+  // … seulement si elle ne se met pas en rangs : à côté de vrais rangs, des spots semés font désordre.
+  const enRangs = out.filter((c) => c.famille !== 'angles' && c.famille !== 'paires').length;
+  if (enRangs === 0 || (tordue(l) && enRangs < 2)) for (const k of [0.72, 0.95]) {
     const pts = couvrir(l, 'spot', max * k, 0.1, 24);
     const points = pts && spots(l, pts.map((p) => [p]), 'general');
     if (points) out.push({ cle: `S:suit:${points.length}`, genre: 'S', famille: points.length > 1 ? 'trame' : 'ligne', points, soin: l.biais ? 0.85 : 0.7, nom: points.length > 1 ? `${enMots(points.length)} spots répartis` : 'un spot au centre', phrase: points.length > 1 ? 'ils suivent la forme de la pièce' : 'à la meilleure place libre' });

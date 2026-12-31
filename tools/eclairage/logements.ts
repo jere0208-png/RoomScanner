@@ -1,7 +1,7 @@
 /**
  * LES LOGEMENTS DU BANC D'ÉCLAIRAGE — inventés, jamais un plan de client.
  *
- * Quinze logements qui couvrent ce qu'un électricien rencontre : du studio au
+ * Seize logements qui couvrent ce qu'un électricien rencontre : du studio au
  * loft, en L, sous une pente, de travers, vide, plafond bas ou haussmannien.
  * Chaque pièce se dessine en mètres : contour, portes, fenêtres, meubles du
  * catalogue. `piecesDuBanc` en fait un vrai plan, passé par le vrai lecteur.
@@ -155,6 +155,20 @@ export const LOGEMENTS: LogementDuBanc[] = [
       { nom: 'Suite', forme: poly([0, 0], [4.6, 0], [4.6, 3.4], [2.2, 3.4], [2.2, 5.0], [0, 5.0]), portes: [[0.6, 5.0, 1.33, 5.0]], fenetres: [[4.6, 0.9, 4.6, 2.3]], meubles: [['lit160', 2.6, 1.07], ['chevet', 1.45, 0.2], ['chevet', 3.75, 0.2], ['armoireCoulissante', 0.34, 3.8, 90]] },
       { nom: 'Balcon', forme: [4.2, 1.3], fenetres: [[1.0, 0, 3.0, 0]] },
       { nom: 'Triangle', forme: poly([0, 0], [4.8, 0], [0, 4.2]), portes: [[0, 2.9, 0, 3.6]] },
+    ],
+  },
+  {
+    nom: '16 Circonstances', pieces: [
+      { nom: 'Bureau avec écran', forme: [3.2, 2.9], portes: [[2.3, 2.9, 3.03, 2.9]], fenetres: [[0, 0.8, 0, 2.0]], meubles: [['bureau160', 1.7, 0.45], ['ecran', 1.7, 0.2], ['fauteuilBureau', 1.7, 1.2], ['biblio', 3.05, 1.6, 270]] },
+      { nom: 'Salon et coin lecture', forme: [5.0, 4.0], portes: [[0, 3.0, 0, 3.73]], fenetres: [[1.6, 0, 3.4, 0]], meubles: [['canape3', 2.4, 3.5, 180], ['tableBasse', 2.4, 2.3], ['fauteuil', 4.5, 0.6, 225], ['biblio', 4.85, 2.0, 270], ['biblio', 4.85, 2.85, 270]] },
+      { nom: 'Chambre et bureau', forme: [4.3, 3.4], portes: [[0.3, 3.4, 1.03, 3.4]], fenetres: [[4.3, 1.0, 4.3, 2.4]], meubles: [['lit140', 1.2, 1.0], ['chevet', 0.25, 0.2], ['chevet', 2.15, 0.2], ['bureau', 3.4, 0.35], ['ecran', 3.4, 0.15]] },
+      { nom: 'Pièce ronde', forme: Array.from({ length: 16 }, (_, i) => ({ x: 2 + 2 * Math.cos((i * Math.PI) / 8), z: 2 + 2 * Math.sin((i * Math.PI) / 8) })) },
+      { nom: 'Salon double hauteur', forme: [5.6, 4.8], h: 5.2, portes: [[0, 3.6, 0, 4.43]], fenetres: [[1.2, 0, 4.4, 0]], meubles: [['canape3', 2.8, 4.2, 180], ['tableBasse', 2.8, 3.0]] },
+      { nom: 'Escalier', forme: [1.0, 3.6], h: 2.8, portes: [[0.1, 3.6, 0.9, 3.6]] },
+      { nom: 'Cave', forme: [3.4, 2.8], h: 2.05, portes: [[1.2, 2.8, 1.93, 2.8]], meubles: [['etagereMetal', 0.5, 0.25], ['etagereMetal', 1.45, 0.25]] },
+      { nom: 'Atelier', forme: [4.6, 3.4], portes: [[4.6, 1.0, 4.6, 1.9]], fenetres: [[0, 1.0, 0, 2.2]], meubles: [['etabli', 1.6, 0.33], ['etagereMetal', 3.4, 0.25], ['velo', 1.2, 3.05]] },
+      { nom: 'Terrasse', forme: [5.2, 3.2], fenetres: [[1.4, 0, 3.8, 0]], meubles: [['tableRepas', 2.6, 1.8]] },
+      { nom: 'Pièce 7', forme: [3.8, 3.1], portes: [[0, 2.2, 0, 2.93]], fenetres: [[1.2, 0, 2.6, 0]] },
     ],
   },
 ];
