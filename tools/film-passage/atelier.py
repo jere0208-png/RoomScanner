@@ -74,6 +74,7 @@ for f, nom, etoile in [
     ('src/geometry/maquette3d.ts', 'maquetteParEtapes', '*'),
     ('src/geometry/visite3d.ts', 'visiteParEtapes', '*'),
     ('src/geometry/modeles3d.ts', 'meublesParEtapes', '*'),
+    ('src/geometry/flaques.ts', 'affinerSousLesLampes', ''),
 ]:
     texte = lire(f)
     texte, n = re.subn(rf'\nexport function{re.escape(etoile)} {nom}\b', f'\nfunction{etoile} {nom}Nu', texte)

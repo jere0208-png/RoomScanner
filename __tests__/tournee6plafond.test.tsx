@@ -26,7 +26,7 @@ import { CEILING_SYMBOL, type CeilingFixture } from '../src/geometry/ceiling';
 import { detectRooms, mergeColinear, splitAtJunctions, weldCorners, type WallSeg } from '../src/geometry/floorplan';
 import { groupesDesAppareils } from '../src/geometry/appareils3d';
 import type { Fixture } from '../src/geometry/electrical';
-import { GENRE, lampesDeLaScene, rangsDesLampes } from '../src/geometry/lumieres';
+import { foyersDeLaScene } from '../src/geometry/lumieres';
 import { maillageDeLaMaquette } from '../src/geometry/maquette3d';
 import { jalonsDuRuban, longueurDuRuban } from '../src/geometry/ruban';
 import { buildScene, type ScenePalette } from '../src/geometry/scene3d';
@@ -133,7 +133,7 @@ describe('dans la pièce, le ruban est un profilé blanc, pas un trait bleu (rel
     expect(faces.some((f) => bleu(f.fill))).toBe(false);
     expect(maillageDeLaVisite(faces, { sansMeubles: true }).maillage).toHaveLength(0);
     const pose = (sc.appareils ?? []).find((x) => x.id === 'cl-r')!;
-    expect(pose.profile).toBe(true);
+    expect(pose.luminaire?.modele).toMatch(/^ruban-/);
     // Trois poutres par tronçon, douze triangles chacune, sur les quatre côtés.
     const groupes = groupesDesAppareils([pose]);
     expect(groupes.reduce((n, g) => n + g.i.length / 3, 0)).toBe(4 * 36);
@@ -143,7 +143,6 @@ describe('dans la pièce, le ruban est un profilé blanc, pas un trait bleu (rel
   it('sur la maquette : la bande bleue reste, vue de loin', () => {
     const sc = scene(false);
     expect(sc.faces.filter((f) => f.ownerId === 'cl-r').some((f) => bleu(f.fill))).toBe(true);
-    expect((sc.appareils ?? []).find((x) => x.id === 'cl-r')!.profile).toBeUndefined();
   });
 });
 
@@ -152,20 +151,13 @@ describe('le ruban LED lié à un interrupteur', () => {
   const INTER: Fixture = { id: 'i1', kind: 'inter', wallId: MURS[0].id, along: 2, height: 1.1, side: 1 };
   const LIE: CeilingFixture = { ...RUBAN, commands: ['i1'] };
   const sc = buildScene(MURS, [], [], { palette: PAL, rooms: ROOMS as never, showSurfaces: true, ceiling: [LIE], fixtures: [INTER] });
-  const lampes = lampesDeLaScene(sc.appareils ?? []);
+  const foyers = foyersDeLaScene(sc.appareils ?? []);
 
-  it('est une lampe de la scène, posée au milieu de son tracé', () => {
-    const l = lampes.find((x) => x.id === 'cl-r')!;
-    expect(l).toBeDefined();
-    expect(l.genre).toBe(GENRE.plafonnier);
-    expect(l.x).toBeCloseTo(2, 2);
-    expect(l.z).toBeCloseTo(1.5, 2);
-  });
-
-  it('son diffuseur court sur tout le tracé, dans son groupe à lui', () => {
-    const groupes = groupesDesAppareils(sc.appareils ?? [], rangsDesLampes(lampes));
-    const diffuseur = groupes.filter((g) => g.mat === 'lumiere' && g.lampe === lampes.find((x) => x.id === 'cl-r')!.index);
-    expect(diffuseur.length).toBeGreaterThan(0);
+  it('éclaire sur tout son tracé, et non d’un seul point', () => {
+    expect(foyers.length).toBeGreaterThan(20);
+    for (const [x, z] of [[2, 0.3], [2, 2.7], [0.3, 1.5], [3.7, 1.5]]) {
+      expect(Math.min(...foyers.map((f) => Math.hypot(f.x - x, f.z - z)))).toBeLessThan(0.6);
+    }
   });
 
   it('ses jalons se répartissent sur toute sa longueur', () => {

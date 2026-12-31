@@ -115,6 +115,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var fTexturees: [Float] = []
   private var fAretes: [Float] = []
   private var fBaies: [Float] = []
+  private var fFoyers: [Float] = []
 
   /// Convertit et compare : vrai si les nombres ont changé (ils sont alors gardés).
   private static func recevoir(_ nombres: [NSNumber], dans cible: inout [Float]) -> Bool {
@@ -152,6 +153,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   @objc var baies: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fBaies) { rebatir(.bati) } }
+  }
+
+  /*
+    LES LUMINAIRES, ALLUMÉS EN ENTRANT — demande du patron (31/12/2026). Douze
+    nombres par foyer (voir `lumieres.ts`), ajoutés au jour dans la même image :
+    aucune lampe de SceneKit, donc rien de plus à calculer pendant la marche, et
+    rien qui s'allume sous les yeux.
+  */
+  @objc var foyers: [NSNumber] {
+    get { [] }
+    set { if Self.recevoir(newValue, dans: &fFoyers) { rebatir(.bati) } }
   }
 
   /// Le plan a un garde-corps : dehors, la pelouse remplace la terrasse (voir `imageDuJardin`).
@@ -443,27 +455,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   }
 
   // ------------------------------------------------------------- lumière
-
-  /*
-    LE DIFFUSEUR D'UN LUMINAIRE, TOUJOURS ÉTEINT — relevé du patron : « le
-    système de lumière est mal fait ; supprime la possibilité d'éclairer la
-    pièce en appuyant sur le bouton lors de la visite ». Le luminaire garde
-    sa forme, et son diffuseur un blanc opalin : il ne s'allume plus. Une
-    seule matière, créée une fois, pour tous les diffuseurs.
-  */
-  private lazy var diffuseurEteint: SCNMaterial = Self.fabriquerDiffuseurEteint()
-
-  /** Un blanc opalin, qui reçoit la lumière comme le reste. */
-  private static func fabriquerDiffuseurEteint() -> SCNMaterial {
-    let m = SCNMaterial()
-    m.isDoubleSided = false
-    m.cullMode = .back
-    m.lightingModel = .physicallyBased
-    m.diffuse.contents = UIColor(red: 0.92, green: 0.91, blue: 0.88, alpha: 1)
-    m.roughness.contents = NSNumber(value: 0.55)
-    m.metalness.contents = NSNumber(value: 0)
-    return m
-  }
 
   /*
     LE JOUR DE LA VUE — l'éclairage de base d'une pièce, celui d'avant les
@@ -956,6 +947,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   func preter(_ a: RoomScanVisitePorte) {
     porte = a
+    // On l'attend désormais : ce qui se cuisait doucement passe devant.
+    if phase == .vide { Self.chantier.async(qos: .userInitiated, flags: .enforceQoS) {} }
     // La carte graphique y travaille : on la laisse finir, sans l'attendre pour toujours.
     guard phase == .prepare, window != nil else {
       emmenager(a)
@@ -1474,6 +1467,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let meubles: [Float]
     let texturees: [Float]
     let baies: [Float]
+    let foyers: [Float]
     let jardin: Bool
     let textures: [String]
     let choix: Rendu
@@ -1484,7 +1478,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /// Les nœuds qui attendent une matière partagée, posée à l'accrochage.
   private static let NOEUD_LISERE = "lisere"
-  private static let NOEUD_DIFFUSEUR = "diffuseur-eteint"
   /// L'ombre peinte autour de la maison — lue aussi par l'export en réalité augmentée, qui l'écarte.
   static let NOEUD_POSE = "ombre-du-logement"
   /// Le double sans couleur qui porte l'ombre des murs (voir `noeudDesOmbres`) — écarté aussi de l'export.
@@ -1518,14 +1511,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, jardin: jardin,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
       textures: textures.map { $0 as String },
       choix: choix, endormie: levee.floatValue < 0.01, enReserve: enReserve)
     journal.noter("commandee \(cle)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
-    RoomScanVisite.chantier.async {
+    // Préparé d'avance, le jour se cuit à petite priorité : le doigt garde les cœurs rapides.
+    RoomScanVisite.chantier.async(qos: commande.enReserve ? .utility : .userInitiated, flags: .enforceQoS) {
       // Déjà remplacée avant d'avoir commencé : rien à bâtir.
       guard compteur.estToujours(commande.numero) else { return }
       var ouvrage = RoomScanVisite.construire(commande, numero: compteur)
@@ -1553,7 +1547,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if c.enReserve, c.sale.contains(.bati) { o.boite = boiteDe(c.maillage) }
     if !c.baies.isEmpty, c.sale.contains(.bati) {
       cuit = cuireLeJour(
-        maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies,
+        maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies, foyers: c.foyers,
         encore: { numero.estToujours(c.numero) })
       guard numero.estToujours(c.numero) else { return nil }
       if cuit != nil { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
@@ -1614,7 +1608,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, choix: c.choix)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix)
     }
     return o
   }
@@ -1667,7 +1661,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       for noeud in noeuds {
         // Les matières partagées, posées ici : la file ne les a jamais touchées.
         if noeud.name == Self.NOEUD_LISERE { noeud.geometry?.materials = [matiereContour] }
-        if noeud.name == Self.NOEUD_DIFFUSEUR { noeud.geometry?.materials = [diffuseurEteint] }
         gMeubles.addChildNode(noeud)
       }
     }
@@ -1935,16 +1928,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   // ------------------------------------------------------------- meubles
 
   /** Les meubles : un nœud par matière, toutes les pièces de la scène dedans. */
-  private static func noeudsDesMeubles(_ v: [Float], choix: Rendu) -> [SCNNode] {
+  private static func noeudsDesMeubles(_ v: [Float], ambres: [Float], choix: Rendu) -> [SCNNode] {
     var k = 0
+    var rang = 0  // le rang du premier sommet du groupe, dans `ambres`
     var out: [SCNNode] = []
     // Les liserés de tous les groupes, bout à bout (voir `noeudDeContour`).
     var coque = Coque()
     while k + 8 <= v.count {
-      // Un DIFFUSEUR de lampe porte son rang dans son code : 5 + 100 × (rang + 1).
-      let brut = entier(v[k])
-      let lampe = brut >= 100 ? brut / 100 - 1 : -1
-      let code = brut % 100
+      // Au-delà de cent, la matière d'un LUMINAIRE : le calcul du jour la reconnaît
+      // (voir `RoomScanJour.m`) ; ici, elle se dessine comme les autres.
+      let code = entier(v[k]) % 100
       let teinte = UIColor(
         red: CGFloat(v[k + 1]), green: CGFloat(v[k + 2]), blue: CGFloat(v[k + 3]), alpha: 1)
       let rugosite = CGFloat(v[k + 4])
@@ -1969,6 +1962,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         ? Self.uvDuBois(v, debut: debut, nS: nS)
         : Self.source(donnees, .texcoord, nS, composantes: 2, decalage: 24)
       k = fin
+      let premier = rang
+      rang += nS
       var indices: [UInt32] = []
       indices.reserveCapacity(nI)
       let dernier = Float(nS - 1)
@@ -1978,13 +1973,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       k += nI
       let element = SCNGeometryElement(indices: indices, primitiveType: .triangles)
       var sources = [positions, normales, uvs]
-      if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS) { sources.append(jour) }
+      if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS, ambres: ambres, premier: premier) { sources.append(jour) }
       let g = SCNGeometry(sources: sources, elements: [element])
       g.materials = [materiauDuMeuble(code, teinte, rugosite, metal, choix: choix)]
       let n = SCNNode(geometry: g)
-      // Le diffuseur d'un luminaire du plan : toujours éteint (voir `diffuseurEteint`),
-      // matière posée à l'accrochage, sur le fil principal (voir `accrocher`).
-      if code == 5 && lampe >= 0 { n.name = Self.NOEUD_DIFFUSEUR }
       // Ce qui se pose PAR-DESSUS le reste — l'ombre, le verre — passe après.
       if code == 9 { n.renderingOrder = 5 }
       if code == 3 || code == 6 { n.renderingOrder = 6 }
@@ -2009,7 +2001,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * multiplie de lui-même à la teinte : ni ombre à calculer, ni image, ni
    * nuanceur de plus. Un groupe entièrement au jour n'en envoie pas.
    */
-  private static func jourDesSommets(_ v: [Float], debut: Int, nS: Int) -> SCNGeometrySource? {
+  private static func jourDesSommets(
+    _ v: [Float], debut: Int, nS: Int, ambres: [Float], premier: Int
+  ) -> SCNGeometrySource? {
     var couleurs: [Float] = []
     couleurs.reserveCapacity(nS * 3)
     var utile = false
@@ -2017,9 +2011,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       let brut = v[debut + i * 8 + 6]
       let jour = brut.isFinite ? max(0, min(3, brut)) : 1
       if abs(jour - 1) > 0.01 { utile = true }
+      // Sous une lampe, le plateau se dore comme le sol (mêmes parts que l'image du jour).
+      let ambre: Float = premier + i < ambres.count ? ambres[premier + i] : 0
       couleurs.append(jour)
-      couleurs.append(jour)
-      couleurs.append(jour)
+      couleurs.append(jour * (1 - 0.09 * ambre))
+      couleurs.append(jour * (1 - 0.28 * ambre))
     }
     guard utile else { return nil }
     let donnees: Data = couleurs.withUnsafeBufferPointer { Data(buffer: $0) }
@@ -2164,6 +2160,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     matiereContour.setValue(NSNumber(value: epaisseurContour), forKey: "epaisseur")
   }
 
+  /*
+    UN DIFFUSEUR N'EST PAS UNE TACHE BLANCHE : son bord, vu de biais, est un rien
+    plus doux que son cœur. C'est ce qui rend son volume à un globe allumé.
+  */
+  private static let nuanceurDiffuseur = """
+    #pragma body
+    float face = abs(dot(normalize(_surface.normal), normalize(_surface.view)));
+    _output.color.rgb *= 0.86 + 0.14 * smoothstep(0.0, 0.75, face);
+    """
+
   /** Une matière physique : teinte, rugosité, métal — et ce que son code ajoute. */
   private static func materiauDuMeuble(
     _ code: Int, _ teinteRelevee: UIColor, _ rugosite: CGFloat, _ metal: CGFloat, choix: Rendu
@@ -2225,6 +2231,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // une ampoule : il donne la lumière au lieu de la recevoir. Il se
       // peint donc de sa propre teinte, sans ombre, comme une lampe allumée.
       m.lightingModel = .constant
+      m.shaderModifiers = [.fragment: Self.nuanceurDiffuseur]
     case 6:
       /*
         LE VITRAGE, UN VRAI VERRE — relevé du patron : « le bleu uni des

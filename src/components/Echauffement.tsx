@@ -18,6 +18,7 @@ import { appartementExemple } from '../data/exemple';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE } from '../geometry/existant';
 import { baiesDuJour } from '../geometry/jourvisite';
+import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
 import { maquetteParEtapes } from '../geometry/maquette3d';
 import { meublesParEtapes } from '../geometry/modeles3d';
 import type { ParEtapes } from '../geometry/parEtapes';
@@ -56,7 +57,7 @@ function* logementTemoin(): ParEtapes<{ dessus: object; dedans: object }> {
   const meubler = (scene: ReturnType<typeof buildScene>, visite: boolean) =>
     meublesParEtapes(
       scene.meubles ?? [],
-      [...groupesDesAppareils(habillerLesTableaux(scene.appareils ?? [], RAIL_VIDE)), ...(scene.ouvrages ?? [])],
+      [...groupesDesAppareils(habillerLesTableaux(scene.appareils ?? [], RAIL_VIDE), visite), ...(scene.ouvrages ?? [])],
       visite,
     );
   const haut = buildScene(walls, openings, objects, commun);
@@ -77,6 +78,7 @@ function* logementTemoin(): ParEtapes<{ dessus: object; dedans: object }> {
     ...(yield* visiteParEtapes(ici.faces, { sansMeubles: true })),
     meubles: yield* meubler(ici, true),
     baies: baiesDuJour(walls, openings, rooms),
+    foyers: foyersEnNombres(foyersDeLaScene(ici.appareils ?? [])),
     camera: [c.x, 1.6, c.z, 0, 0, 60],
   };
   return { dessus, dedans };

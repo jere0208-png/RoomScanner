@@ -199,6 +199,8 @@ describe('ce que l’app en dit', () => {
     const m = mesures();
     m.lecture!.memoire = { cases: 210000, refus: 0, prises: 80, octets: 17_900_000, confiance: [61, 30, 9] };
     expect(phrasesDesMesures(m)).toContain('Profondeur : 61 % sûre, 30 % moyenne, 9 % douteuse · 80 images · 18 Mo');
+    m.lecture!.memoire!.rapides = 34;
+    expect(phrasesDesMesures(m)).toContain('Profondeur : 61 % sûre, 30 % moyenne, 9 % douteuse · 80 images (et 34 en tournant trop vite, jetées) · 18 Mo');
     expect(phrasesDesMesures(undefined, { baies: 3, coffres: 1, ecartes: { descend: 1, plat: 1 } })[0]).toBe(
       'Coffres : 1 vu pour 3 baies · 1 avancée non posée · 1 sans saillie retenue',
     );

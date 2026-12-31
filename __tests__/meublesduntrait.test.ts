@@ -43,7 +43,7 @@ function reference(poses: PoseDeMeuble[], deja: GroupeLocal[]): number[] {
     const s = Math.sin(p.yaw);
     for (const gl of modeleDe(p).groupes) {
       const r = RENDU[gl.mat];
-      const g = groupe(`${gl.mat}|${gl.couleur}`, [r.code, ...adoucirLeBlanc(rgb(gl.couleur)), r.rugosite, r.metal]);
+      const g = groupe(`${gl.mat}|${gl.couleur}`, [r.code, ...(gl.mat === 'lumiere' ? rgb(gl.couleur) : adoucirLeBlanc(rgb(gl.couleur))), r.rugosite, r.metal]);
       const base = g.v.length / PAR_SOMMET;
       for (let k = 0; k < gl.v.length; k += PAR_SOMMET) {
         const [x, y, z, nx, ny, nz, u, v] = gl.v.slice(k, k + PAR_SOMMET);
@@ -61,9 +61,10 @@ function reference(poses: PoseDeMeuble[], deja: GroupeLocal[]): number[] {
     if (gl.i.length === 0) continue;
     const r = RENDU[gl.mat];
     const lampe = gl.lampe !== undefined && gl.lampe >= 0 ? gl.lampe : null;
-    const code = lampe !== null ? r.code + 100 * (lampe + 1) : r.code === 0 ? CODE_APPAREIL : r.code;
+    const nu = r.code === 0 ? CODE_APPAREIL : r.code;
+    const code = lampe !== null ? nu + 100 * (lampe + 1) : nu;
     const g = groupe(lampe === null ? `app|${gl.mat}|${gl.couleur}` : `${gl.mat}|${gl.couleur}|L${lampe}`, [
-      code, ...adoucirLeBlanc(rgb(gl.couleur)), r.rugosite, r.metal,
+      code, ...(gl.mat === 'lumiere' ? rgb(gl.couleur) : adoucirLeBlanc(rgb(gl.couleur))), r.rugosite, r.metal,
     ]);
     const base = g.v.length / PAR_SOMMET;
     g.v.push(...gl.v);

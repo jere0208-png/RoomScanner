@@ -57,7 +57,8 @@ import { useCalculDavance } from '../ui/calculDavance';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
-import { lampesDeLaScene, rangsDesLampes } from '../geometry/lumieres';
+import { affinerSousLesLampes } from '../geometry/flaques';
+import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
@@ -615,30 +616,27 @@ export function Exploration({
       sols,
       accents,
     });
+    const foyers = foyersDeLaScene(appareils ?? []);
     // Les caisses restent au canevas : la visite a les vrais meubles, et la
     // vraie prise au mur (voir `appareils3d`).
-    /*
-      LES LUMINAIRES SE VOIENT, ÉTEINTS — relevé du patron : « supprime la
-      possibilité d'éclairer la pièce en appuyant sur le bouton lors de la
-      visite ». Chaque lampe garde son diffuseur à elle, qui porte son rang :
-      c'est ce qui le distingue, côté natif, de la lueur des diffuseurs de la
-      maquette. Dans la visite, il reste toujours éteint.
-    */
-    const lampes = lampesDeLaScene(appareils ?? []);
     yield;
     // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
     const portes = (meubles ?? []).filter((m) => m.category === 'porte3d');
+    const bruts = yield* meublesParEtapes(
+      meubles ?? [],
+      [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), true), ...(ouvrages ?? [])],
+      true,
+    );
+    yield;
     return {
       ...(yield* visiteParEtapes(faces, { sansMeubles: true })),
       // Par où le jour entre : le natif en cuit les ombres, une fois (voir `jourvisite`).
       baies: baiesDuJour(walls, openings, rooms),
+      // Les luminaires, allumés en entrant : leur lumière se cuit avec le jour (voir `lumieres`).
+      foyers: foyersEnNombres(foyers),
       jardin: walls.some(estGardeCorps),
       obstacles: obstaclesDeLaVisite(walls, openings, objects, rooms, portes),
-      meubles: yield* meublesParEtapes(
-        meubles ?? [],
-        [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), rangsDesLampes(lampes)), ...(ouvrages ?? [])],
-        true,
-      ),
+      meubles: affinerSousLesLampes(bruts, foyers),
     };
   };
   const maille = useCalculDavance(
@@ -1224,6 +1222,7 @@ export function Exploration({
     texturees: maille.texturees,
     meubles: maille.meubles,
     baies: maille.baies,
+    foyers: maille.foyers,
     jardin: maille.jardin,
     fond,
   };

@@ -31,6 +31,7 @@ import { appartementExemple } from '../src/data/exemple';
 import { auRepos, type ParEtapes } from '../src/geometry/parEtapes';
 import { useCalculDavance, type Quand } from '../src/ui/calculDavance';
 import { useScanStore } from '../src/store/scanStore';
+import { useUsage } from '../src/store/usage';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -98,6 +99,41 @@ describe('la visite', () => {
     expect(tous(t, 'RoomScanVisitePorte')).toHaveLength(0);
     expect(tous(t, 'RoomScanVisite')).toHaveLength(1);
     expect(reserves(t)).toHaveLength(0);
+  });
+
+  it('un luminaire déplacé refait la lumière : jamais celle d’avant', async () => {
+    poserLExemple();
+    act(() => useUsage.setState({ modeElec: true, choisi: true, charge: true } as never));
+    const t = monter(<Exploration visible={false} preparer onClose={rien} />);
+    await passer(6000);
+    const avant = reserves(t)[0].props.foyers as number[];
+    expect(avant.length).toBeGreaterThanOrEqual(12);
+    const deplacer = (dx: number) =>
+      act(() => {
+        const ceiling = useScanStore.getState().ceiling.map((c) => ({ ...c, at: { x: c.at.x + dx, z: c.at.z } }));
+        useScanStore.setState({ ceiling });
+      });
+    const ecart = (apres: number[]) => Math.max(...apres.filter((_, i) => i % 12 === 0).map((x, i) => x - avant[i * 12]));
+    deplacer(0.2);
+    await passer(6000);
+    expect(ecart(reserves(t)[0].props.foyers)).toBeCloseTo(0.2, 5);
+    // Déplacé puis « Visiter » aussitôt : rien de périmé ne se montre.
+    act(() => t.update(<Exploration visible={false} preparer occupe={() => true} onClose={rien} />));
+    deplacer(0.1);
+    act(() => t.update(<Exploration visible preparer occupe={() => true} onClose={rien} />));
+    const vues = tous(t, 'RoomScanVisite');
+    expect(vues).toHaveLength(1);
+    expect(ecart(vues[0].props.foyers)).toBeCloseTo(0.3, 5);
+  });
+
+  it('un nom de plan ne refait rien', async () => {
+    poserLExemple();
+    const t = monter(<Exploration visible={false} preparer onClose={rien} />);
+    await passer(6000);
+    const avant = reserves(t)[0].props.meubles;
+    act(() => useScanStore.setState({ scanName: 'Autre nom' }));
+    await passer(1000);
+    expect(reserves(t)[0].props.meubles).toBe(avant);
   });
 
   it('fermée et sans demande, elle ne calcule rien', async () => {

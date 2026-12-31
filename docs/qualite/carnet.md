@@ -13,6 +13,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 - Équipe intransigeante (30/12/2026) : un superviseur par domaine, un agent qui veille à l'équipe, chaque page et chaque fenêtre épurée, une trame de design commune (`trame-design.md`).
 - Les bugs se signalent tout seuls (30/12/2026) : on les lit et on les corrige sans que le patron ait à les envoyer. Dernier diagnostic lu : 2026-10-18_20-42-05
+- Prise du réfrigérateur DERRIÈRE lui, jamais en crédence (31/12/2026) : « personne ne branche sa prise de frigo en crédence ». Une prise se place comme on s'en sert vraiment. Ne plus reposer la question.
 - « Visiter » est le seul mot pour la visite 3D, à l'accueil comme sur le plan (30/12/2026). Ne plus reposer la question.
 - Le veinage discret du bois sur les meubles RESTE (30/12/2026) : il remplace la consigne « enlève les textures sur les meubles » pour le bois seulement ; les tissus restent sans trame. Ne plus reposer la question.
 
@@ -21,7 +22,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 ### Où reprendre (31/12/2026, 15 h 15 UTC, limite d'utilisation proche)
 - **Réunion : `tour8/ensemble`**, vérification 52986746640 (f400a1b). Verte : donner le lien au patron. Dernière version envoyée : 52979294350 (d9ffe94). Publiée sur main : 6317dcd.
 - **Avant main** : suite verte et les cinq superviseurs d'accord sur la réunion. La fluidité mesure la pose d'un meuble sur trente chambres (+10 % à confirmer).
-- **À finir puis réunir** : `tour8/eclairage-modeles` (luminaires, visite allumée d'office), `tour8/eclairage` (propositions par pièce : comprendre, engendrer, juger, varier ; contre-expert ensuite), `tour8/placement-elec` (doubles et triples, toutes les pièces ; prise du réfrigérateur : question posée au patron), `tour8/pret-apres-scan` (préchargement), `tour8/pages` (chaque page devant des yeux neufs), `tour8/realisme-2`, `tour8/exports-3`, `tour8/acces`, `tour/scan-suite` (attend le juge ; vérifier que `floorplan.ts.orig` est parti), `tour/refend-epais`, `tour/scan-suite-2`.
+- **À finir puis réunir** : `tour8/eclairage-modeles` (luminaires, visite allumée d'office), `tour8/eclairage` (propositions par pièce : comprendre, engendrer, juger, varier ; contre-expert ensuite), `tour8/placement-elec` (doubles et triples, toutes les pièces), `tour8/pret-apres-scan` (préchargement), `tour8/pages` (chaque page devant des yeux neufs), `tour8/realisme-2`, `tour8/exports-3`, `tour8/acces`, `tour/scan-suite` (attend le juge ; vérifier que `floorplan.ts.orig` est parti), `tour/refend-epais`, `tour/scan-suite-2`.
 - **`tour8/plan-net` est réunie** ; deux passages sur l'iPhone simulé restent à lire (`essai/plan-net-captures`).
 - Ne jamais réunir : `essai/*`, `captures-*`, `*-temoin*`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
 

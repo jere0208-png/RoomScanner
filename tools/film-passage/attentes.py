@@ -66,6 +66,8 @@ for t, quoi in A:
         pret = premier('prete porte', pose) or premier('prete visite', pose)
         bilan['visite : ouverte'] = ms(leve, ouvert)
         bilan['visite : image'] = ms(leve, max(pret, ouvert)) if pret and ouvert else None
+        # Zéro : la vue préparée a servi telle quelle, ni maillage ni lumière à refaire.
+        bilan['visite : envois a l appui'] = sum(1 for t, q in L if pose <= t < pose + 12 and q.startswith('commandee visite'))
         voile = premier('vu voile=leve', pose)
         if voile:
             bilan['visite : voile leve'] = ms(leve, voile)

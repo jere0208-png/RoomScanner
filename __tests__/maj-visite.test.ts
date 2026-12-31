@@ -542,7 +542,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(rb).toContain('weak var vue = self');
     expect(rb).toContain('let s = sale.union(enChantier)');
     // La partie qui s'exécute sur la file ne nomme jamais la vue.
-    const fond = rb.slice(rb.indexOf('RoomScanVisite.chantier.async {'));
+    const fond = rb.slice(rb.indexOf('RoomScanVisite.chantier.async('));
     expect(fond).not.toMatch(/\bself\b|\bSelf\b/);
     expect(fond).toContain('guard compteur.estToujours(commande.numero) else { return }');
     expect(fond).toContain('vue?.accrocher(ouvrage, numero: commande.numero)');
@@ -573,7 +573,6 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(a).toMatch(/forKey: "clarte"\)[\s\S]*forKey: "clarteFlancs"\)/);
     expect(a).toContain('appliquerVoile()');
     expect(a).toContain('[matiereContour]');
-    expect(a).toContain('[diffuseurEteint]');
     const guet = a.indexOf('if !premiereAnnoncee && !gBati.childNodes.isEmpty {');
     expect(guet).toBeGreaterThan(a.indexOf('gBati.addChildNode'));
     expect(a.indexOf('guetter(2)')).toBeGreaterThan(guet);
