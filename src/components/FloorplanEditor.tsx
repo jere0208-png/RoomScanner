@@ -219,6 +219,10 @@ export function battantsDuPlan(openings: WallSeg[], partOf: Map<string, RoomPart
   return out;
 }
 
+/** Le tracé d'un vantail : du pivot au bout, puis l'arc jusqu'au dormant. */
+const arcDuVantail = (f: { pivot: { x: number; y: number }; bout: { x: number; y: number }; autre: { x: number; y: number }; r: number; sens: number }) =>
+  `M ${f.pivot.x} ${f.pivot.y} L ${f.bout.x} ${f.bout.y} A ${f.r} ${f.r} 0 0 ${f.sens} ${f.autre.x} ${f.autre.y}`;
+
 /**
  * LE MÊME BATTANT, À SA VRAIE FORME — quatre lames sous l'arc au lieu du carré
  * entier : le coin que le vantail ne balaie pas est de la place libre. C'est
@@ -4976,6 +4980,86 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [cotesTotales, mTraits, mMots, c]);
 
+  /** Les vantaux de chaque porte, sur la feuille des traits : ce qu'on dessine, et ce que le doigt atteint. */
+  const battants = useMemo(() => {
+    const out = new Map<string, { pivot: { x: number; y: number }; bout: { x: number; y: number }; autre: { x: number; y: number }; r: number; sens: number }[]>();
+    if (!mTraits) return out;
+    /*
+      OÙ S'OUVRE LE VANTAIL : vers la pièce, jamais vers le mur.
+
+      Le pivot se met du côté du dormant le plus proche d'un angle
+      — c'est ainsi qu'on pose une porte, pour que le battant se
+      range contre le mur. Faute de mieux, le premier bout fait
+      l'affaire : ce qui compte, c'est le SENS d'ouverture.
+    */
+    for (const o of openings) {
+      const a = mTraits.toPx(o.a);
+      const b = mTraits.toPx(o.b);
+      // La porte de garage ne bat pas (voir `porteDeGarage`), la
+      // façade de placard coulisse (voir `facadesDePlacard`).
+      if (o.type !== 'door' || o.garage || o.placard) continue;
+      // Vers la pièce de la porte, sondée des deux côtés de la baie
+      // (voir `normaleVersLaPiece`).
+      const versPiece = normaleVersLaPiece(o, [...partOf.values()]);
+      if (!versPiece) continue;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const r = Math.hypot(ex, ey);
+      if (r < 6) continue;
+      // La normale écran tournée vers l'intérieur de la pièce : la
+      // normale du plan, portée à l'écran.
+      const o0 = mTraits.toPx(o.a);
+      const o1 = mTraits.toPx({ x: o.a.x + versPiece.x, z: o.a.z + versPiece.z });
+      const ln = Math.hypot(o1.x - o0.x, o1.y - o0.y) || 1;
+      let n = { x: (o1.x - o0.x) / ln, y: (o1.y - o0.y) / ln };
+      // Une porte qui ouvre vers l'AUTRE pièce : le vantail
+      // bascule de l'autre côté du dormant. Fréquent sur un
+      // placard, un cellier, une porte palière.
+      if (o.versExterieur) n = { x: -n.x, y: -n.y };
+      /*
+        LE PIVOT N'EST PLUS LE PREMIER BOUT VENU.
+
+        Il l'était : celui que le scan avait livré en premier. Deux
+        portes voisines tombant du même côté, leurs quarts de
+        cercle se croisaient — le plan racontait un contact qui
+        n'existe pas. `pivotsDesBattants` les range dos à dos.
+      */
+      const vantail = (pivot: { x: number; y: number }, opp: { x: number; y: number }) => {
+        const rv = Math.hypot(opp.x - pivot.x, opp.y - pivot.y);
+        const bout = { x: pivot.x + n.x * rv, y: pivot.y + n.y * rv };
+        // Sens de l'arc : celui qui ramène le battant sur le dormant.
+        const croix = n.x * (opp.y - pivot.y) - n.y * (opp.x - pivot.x);
+        return { pivot, bout, autre: opp, r: rv, sens: croix > 0 ? 1 : 0 };
+      };
+      // La porte à deux vantaux : chacun de son tableau jusqu'au milieu.
+      const paire = o.vantaux === 2 ? [vantail(a, { x: mx, y: my }), vantail(b, { x: mx, y: my })] : null;
+      const cote = pivots.get(o.id) === 'b' ? b : a;
+      out.set(o.id, paire ?? [vantail(cote, cote === a ? b : a)]);
+    }
+    return out;
+  }, [openings, mTraits, partOf, pivots]);
+  /*
+    L'ARC CHOISIT SA PORTE — à quatorze points du mur, dans l'arc qu'on voit, le
+    doigt ne trouvait rien. Tout ce que le vantail balaie répond, mais au rang
+    du sol : un mur, un meuble, un nom posé là passent avant, et le plan se
+    déplace sous le doigt comme ailleurs.
+  */
+  const doigtsDesArcs = useMemo(() => {
+    if (!editable || !onSelectOpening) return null;
+    return [...battants].map(([id, vantaux]) => (
+      <CacheEnVol key={`doigt-arc-${id}`} baie={id}>
+        <Path
+          testID={`doigt-arc-${id}`}
+          d={vantaux.map(arcDuVantail).map((x) => `${x} Z`).join(' ')}
+          fill="transparent"
+          onPress={() => onSelectOpening(id === selectedOpeningId ? null : id)}
+        />
+      </CacheEnVol>
+    ));
+  }, [battants, editable, onSelectOpening, selectedOpeningId]);
+
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -5011,58 +5095,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               : c.sky
             : c.inkFaint;
           const choisie = o.id === selectedOpeningId;
-          /*
-            OÙ S'OUVRE LE VANTAIL : vers la pièce, jamais vers le mur.
-
-            Le pivot se met du côté du dormant le plus proche d'un angle
-            — c'est ainsi qu'on pose une porte, pour que le battant se
-            range contre le mur. Faute de mieux, le premier bout fait
-            l'affaire : ce qui compte, c'est le SENS d'ouverture.
-          */
-          const battant = (() => {
-            // La porte de garage ne bat pas (voir `porteDeGarage`), la
-            // façade de placard coulisse (voir `facadesDePlacard`).
-            if (o.type !== 'door' || o.garage || o.placard) return null;
-            // Vers la pièce de la porte, sondée des deux côtés de la baie
-            // (voir `normaleVersLaPiece`).
-            const versPiece = normaleVersLaPiece(o, [...partOf.values()]);
-            if (!versPiece) return null;
-            const mx = (a.x + b.x) / 2;
-            const my = (a.y + b.y) / 2;
-            const ex = b.x - a.x;
-            const ey = b.y - a.y;
-            const r = Math.hypot(ex, ey);
-            if (r < 6) return null;
-            // La normale écran tournée vers l'intérieur de la pièce : la
-            // normale du plan, portée à l'écran.
-            const o0 = mTraits.toPx(o.a);
-            const o1 = mTraits.toPx({ x: o.a.x + versPiece.x, z: o.a.z + versPiece.z });
-            const ln = Math.hypot(o1.x - o0.x, o1.y - o0.y) || 1;
-            let n = { x: (o1.x - o0.x) / ln, y: (o1.y - o0.y) / ln };
-            // Une porte qui ouvre vers l'AUTRE pièce : le vantail
-            // bascule de l'autre côté du dormant. Fréquent sur un
-            // placard, un cellier, une porte palière.
-            if (o.versExterieur) n = { x: -n.x, y: -n.y };
-            /*
-              LE PIVOT N'EST PLUS LE PREMIER BOUT VENU.
-
-              Il l'était : celui que le scan avait livré en premier. Deux
-              portes voisines tombant du même côté, leurs quarts de
-              cercle se croisaient — le plan racontait un contact qui
-              n'existe pas. `pivotsDesBattants` les range dos à dos.
-            */
-            const vantail = (pivot: { x: number; y: number }, opp: { x: number; y: number }) => {
-              const rv = Math.hypot(opp.x - pivot.x, opp.y - pivot.y);
-              const bout = { x: pivot.x + n.x * rv, y: pivot.y + n.y * rv };
-              // Sens de l'arc : celui qui ramène le battant sur le dormant.
-              const croix = n.x * (opp.y - pivot.y) - n.y * (opp.x - pivot.x);
-              return { pivot, bout, autre: opp, r: rv, sens: croix > 0 ? 1 : 0 };
-            };
-            // La porte à deux vantaux : chacun de son tableau jusqu'au milieu.
-            if (o.vantaux === 2) return [vantail(a, { x: mx, y: my }), vantail(b, { x: mx, y: my })];
-            const cote = pivots.get(o.id) === 'b' ? b : a;
-            return [vantail(cote, cote === a ? b : a)];
-          })();
+          const battant = battants.get(o.id);
           return (
             <CacheEnVol key={o.id} baie={o.id}>
               <G
@@ -5161,9 +5194,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   <SuitLeVol
                     render={(enVol) => {
                       const bloquee = enVol && bloqueesEnVol ? bloqueesEnVol(enVol).has(o.id) : !!portesBloquees?.has(o.id);
-                      const arcs = battant.map(
-                        (f) => `M ${f.pivot.x} ${f.pivot.y} L ${f.bout.x} ${f.bout.y} A ${f.r} ${f.r} 0 0 ${f.sens} ${f.autre.x} ${f.autre.y}`,
-                      );
+                      const arcs = battant.map(arcDuVantail);
                       const arc = arcs.join(' ');
                       return (
                         <>
@@ -5179,6 +5210,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             strokeWidth={bloquee ? 1.8 : 1.2}
                             strokeLinecap="round"
                             opacity={0.9}
+                            // Le doigt le trouve plus bas, au rang du sol (voir `doigtsDesArcs`).
+                            pointerEvents="none"
                           />
                         </>
                       );
@@ -5192,7 +5225,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    openings, baieDuPoche, mTraits, colorOpenings, c, selectedOpeningId, partOf, pivots,
+    openings, baieDuPoche, mTraits, colorOpenings, c, selectedOpeningId, battants,
     portesBloquees, bloqueesEnVol, editable, onSelectOpening,
   ]);
 
@@ -6086,6 +6119,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               peint après et que sa tolérance déborde de trois points.
               Ce qu'on touche prime sur ce qui est à côté.
             */}
+            {doigtsDesArcs}
             {coucheDesHalos}
 
             {/*

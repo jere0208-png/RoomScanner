@@ -1756,6 +1756,7 @@
             {
              "type": "RNSVGPath",
              "props": {
+              "pointerEvents": "none",
               "fill": null,
               "stroke": {
                "type": 0,
@@ -1812,6 +1813,7 @@
             {
              "type": "RNSVGPath",
              "props": {
+              "pointerEvents": "none",
               "fill": null,
               "stroke": {
                "type": 0,

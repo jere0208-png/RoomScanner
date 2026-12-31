@@ -86,3 +86,21 @@ describe.each([375, 390])('sur un écran de %d points', (l) => {
     }
   });
 });
+
+it('l’arc d’une porte la choisit, mais après les noms, les meubles et les murs', () => {
+  const choisies: (string | null)[] = [];
+  const onSelectOpening = (id: string | null) => choisies.push(id);
+  const r = monter(true, 390, { onSelectOpening });
+  const rang = (test: RegExp) =>
+    r.findAll((n) => typeof n.type !== 'string').flatMap((n, i) => (test.test(String((n as unknown as { _fiber: { key: unknown } })._fiber.key)) ? [i] : []));
+  const arcs = r.findAll((n) => /^doigt-arc-/.test(String(n.props.testID ?? '')) && typeof n.props.onPress === 'function', { deep: false });
+  const portes = useScanStore.getState().openings.filter((o) => o.type === 'door');
+  expect(arcs).toHaveLength(portes.length);
+  for (const a of arcs) act(() => a.props.onPress());
+  expect([...choisies].sort()).toEqual(portes.map((o) => o.id).sort());
+  const dernier = Math.max(...rang(/^doigt-arc-/));
+  for (const devant of [/^halo-/, /^prise-/, /^doigt-nom-/, /^doigt-cote-/]) expect(Math.min(...rang(devant))).toBeGreaterThan(dernier);
+  // Hors édition, on lit : rien à choisir.
+  act(() => arbre!.unmount());
+  expect(monter(false, 390).findAll((n) => /^doigt-arc-/.test(String(n.props.testID ?? '')))).toHaveLength(0);
+});
