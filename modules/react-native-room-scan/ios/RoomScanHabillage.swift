@@ -41,8 +41,8 @@ final class HabillageDuScan: NSObject {
 
   private var regle = AllumageDuScan()
   private var guide = GuideDesEndroits()
-  /// La dernière réponse du lecteur de coffres, tant qu'il n'en donne pas d'autre.
-  private var direct: (coffres: [FormeDuScan], aVoir: [EndroitDuScan]) = ([], [])
+  /// Ce que le lecteur de coffres a dit de chaque mur, tant qu'il n'en dit pas autre chose.
+  private var direct = LectureEnDirect()
   /// Un relevé recommencé entre-temps : la réponse d'avant ne le concerne plus.
   private var tour = 0
   private var retrait = RetraitDeLHabillage()
@@ -82,7 +82,7 @@ final class HabillageDuScan: NSObject {
     eteindre()
     regle = AllumageDuScan()
     guide = GuideDesEndroits()
-    direct = ([], [])
+    direct = LectureEnDirect()
     tour &+= 1
     retrait = RetraitDeLHabillage()
     monde = nil
@@ -118,7 +118,7 @@ final class HabillageDuScan: NSObject {
     if let avant = self.monde, avant != monde {
       regle = AllumageDuScan()
       guide = GuideDesEndroits()
-      direct = ([], [])
+      direct = LectureEnDirect()
       tour &+= 1
     }
     self.monde = monde
@@ -142,7 +142,7 @@ final class HabillageDuScan: NSObject {
 
   /// Le lecteur de coffres a répondu (voir `LectureEnDirect`) ; cela se montre à la lecture suivante.
   func recevoir(_ lectures: [[String: Any]]) {
-    direct = LectureEnDirect.lire(lectures)
+    direct.recevoir(lectures)
   }
 
   /// Un seul endroit à voir, et ce que la mémoire de profondeur en a déjà.

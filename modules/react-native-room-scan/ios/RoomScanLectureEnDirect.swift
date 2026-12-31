@@ -16,7 +16,20 @@ import simd
 
  Ce qui arrive du JavaScript peut être abîmé : une valeur absurde s'ignore.
  */
-enum LectureEnDirect {
+struct LectureEnDirect {
+  private(set) var coffres: [FormeDuScan] = []
+  private(set) var aVoir: [EndroitDuScan] = []
+
+  /// Un mur absent de la réponse n'a pas été relu : ce qu'on en montrait reste. « rien » l'efface.
+  mutating func recevoir(_ liste: [[String: Any]]) {
+    let relus = Set(liste.compactMap { $0["cle"] as? String })
+    let neuf = Self.lire(liste)
+    coffres = coffres.filter { !relus.contains($0.id) } + neuf.coffres
+    aVoir = aVoir.filter { e in !relus.contains { e.cle == Self.PREFIXE + $0 } } + neuf.aVoir
+  }
+
+  private static let PREFIXE = "lecteur-"
+
   static func lire(_ liste: [[String: Any]]) -> (coffres: [FormeDuScan], aVoir: [EndroitDuScan]) {
     var coffres: [FormeDuScan] = []
     var aVoir: [EndroitDuScan] = []
@@ -34,7 +47,7 @@ enum LectureEnDirect {
         let n = SIMD3<Float>(-u.z, 0, u.x)
         // Le dessous d'un coffre se lit d'en bas ; le reste, de face.
         let (v, face) = m["quoi"] as? String == "dessous" ? (n * 0.3, SIMD3<Float>(0, -1, 0)) : (SIMD3<Float>(0, 0.35, 0), n)
-        aVoir.append(EndroitDuScan(cle: "lecteur-" + cle, rang: .dessus, pans: [
+        aVoir.append(EndroitDuScan(cle: PREFIXE + cle, rang: .dessus, pans: [
           .init(o: c - (u * largeur + v) / 2, u: u * largeur, v: v, n: face),
         ]))
       default:

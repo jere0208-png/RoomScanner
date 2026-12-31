@@ -421,6 +421,14 @@ private func leLecteur() {
   verifier("lecteur : le coffre, et lui seul ; ni retour, ni rien, ni valeur abîmée",
            lu.coffres.map { $0.id } == ["mur-1"] && lu.coffres[0].nom == "Coffre de volet" && lu.aVoir.isEmpty, "\(lu)")
 
+  var garde = LectureEnDirect()
+  garde.recevoir([sur(), sur("mur-2")])
+  garde.recevoir([sur("mur-2", avance: 0.3)])
+  let tous = garde.coffres.map { $0.id }
+  garde.recevoir([["cle": "mur-1", "quoi": "coffre", "etat": "rien"]])
+  verifier("lecteur : un mur qu'il n'a pas relu garde son coffre, « rien » l'efface",
+           tous == ["mur-1", "mur-2"] && garde.coffres.map { $0.id } == ["mur-2"] && garde.coffres[0].taille.z == 0.3, "\(tous)")
+
   // Il tient trois secondes avant d'être dit ; sa mesure s'affine, il glisse, il ne se rallume pas.
   var a = AllumageDuScan()
   let o = oeil(0, 0.5, tangage: 0.25)

@@ -959,8 +959,8 @@ export const RoomScan = {
   resume: (): void => RoomScanModule.resumeRoomScan(),
   /**
    * CE QUE LE LECTEUR DE COFFRES A COMPRIS PENDANT LE SCAN : l'écran allume le
-   * coffre et dit son nom, ou entoure ce qui manque. La liste entière à chaque
-   * fois ; elle remplace la précédente. Un binaire d'avant l'ignore.
+   * coffre et dit son nom, ou entoure ce qui manque. Seulement les murs
+   * relus : un mur absent garde ce qu'on en montrait. Un binaire d'avant l'ignore.
    */
   montrerEnDirect: (lectures: LectureEnDirect[]): void => RoomScanModule?.montrerEnDirect?.(lectures),
 
