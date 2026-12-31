@@ -121,6 +121,7 @@ import { habillerLesTableaux, posesDUnLot, postesDuLot, type PoseDAppareil } fro
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { VignetteAppareil } from './VignetteAppareil';
+import { estEquipe } from '../geometry/origineDesLampes';
 import { wallLabel } from '../geometry/naming';
 import { frCategory } from '../geometry/furniture';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
@@ -248,6 +249,7 @@ export function WallElevation({
   const openings = useScanStore(s => s.openings);
   const rooms = useScanStore(s => s.rooms);
   const fixtures = useScanStore(s => s.fixtures);
+  const ceiling = useScanStore(s => s.ceiling);
   const moveFixture = useScanStore(s => s.moveFixture);
   const addFixture = useScanStore(s => s.addFixture);
   const flipFixture = useScanStore(s => s.flipFixture);
@@ -465,6 +467,12 @@ export function WallElevation({
     encore ses socles et ses « points à revoir ».
   */
   const modeElec = useModeElec();
+  /*
+    ET ELLE ATTEND LE PREMIER APPAREIL, comme sur le plan et dans « Mes
+    plans » : un logement où rien n'est posé n'a rien à contrôler, et
+    « 0/3 socles » en rouge reprochait son mur vide à qui l'ouvrait.
+  */
+  const normeParle = modeElec && estEquipe({ fixtures, ceiling });
   // Les plans de travail, comme au contrôle du plan : sans eux, la page du mur
   // déclarait la plaque d'une cuisine ouverte « hors cuisine ».
   const worktops = useMemo(
@@ -472,7 +480,7 @@ export function WallElevation({
     [modeElec, walls, rooms, objects],
   );
   const objectif = useMemo(() => {
-    if (!modeElec) return null;
+    if (!normeParle) return null;
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
     const w2r = wallToRooms(inputs);
     // Sur une cloison, la pièce de la face qu'on regarde — pas la première
@@ -520,7 +528,7 @@ export function WallElevation({
       */
       inconnu: !usageConnu(mien.name, mien.kind),
     };
-  }, [modeElec, rooms, walls, fixtures, wallId, wall, side, worktops]);
+  }, [normeParle, rooms, walls, fixtures, wallId, wall, side, worktops]);
 
   /**
    * Les autres constats de la pièce — ceux que le bandeau d'objectif et
@@ -529,7 +537,7 @@ export function WallElevation({
    * absurde de renvoyer ailleurs pour savoir lequel.
    */
   const constats = useMemo(() => {
-    if (!modeElec) return [];
+    if (!normeParle) return [];
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
     const w2r = wallToRooms(inputs);
     const miens = w2r.get(wallId) ?? [];
@@ -548,7 +556,7 @@ export function WallElevation({
         !!i.roomId &&
         miens.includes(i.roomId),
     );
-  }, [modeElec, rooms, walls, fixtures, wallId, worktops]);
+  }, [normeParle, rooms, walls, fixtures, wallId, worktops]);
 
   // ------------------------------------------------------------- échelle
   const H = wall?.height ?? 2.5;
@@ -995,7 +1003,7 @@ export function WallElevation({
     // Le tableau se juge à ses manettes, d'après les rangées qu'on lui voit.
     const r = selected.kind === 'tableau'
       ? regleDuTableau(rail.rangees)
-      : heightRuleAt(selected.kind, faceX(face, selected.along), plansDeTravail);
+      : heightRuleAt(selected.kind, faceX(face, selected.along), priseDAppareil(selected) ? [] : plansDeTravail);
     if (!r) return null;
     /*
       LA COTE PROPOSÉE EST CELLE DE LA RÈGLE D'ICI — revue « Bernard » :
@@ -2355,9 +2363,13 @@ export function WallElevation({
                 </Presse>
               );
             })()}
-          {/* Un mur vide dit par où commencer — sans prendre le doigt. */}
+          {/*
+            Un mur vide dit par où commencer — sans prendre le doigt, et sans
+            cacher la longueur du mur : le mot se pose DANS le mur, sous la
+            rangée des mesures de retours.
+          */}
           {modeElec && mine.length === 0 && !calqueVisible && (
-            <View style={styles.vide} pointerEvents="none">
+            <View style={[styles.vide, { top: py(H) + 30 }]} pointerEvents="none">
               <Text style={styles.videMot}>
                 Touchez un appareil, en bas, pour le poser ici
               </Text>
@@ -3165,7 +3177,6 @@ const getStyles = themedStyles((c: Palette) =>
       position: 'absolute',
       left: 0,
       right: 0,
-      top: 14,
       alignItems: 'center',
     },
     videMot: {

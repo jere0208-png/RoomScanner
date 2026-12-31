@@ -461,9 +461,9 @@ describe('l’unifilaire, à toutes les tailles d’installation', () => {
     expect(vu).toContain('ID2');
   });
 
-  it('et si un départ ne tenait pas, la feuille le DIRAIT', () => {
-    // Quarante départs ne tiennent pas sur une page : le schéma en dessine
-    // ce qu'il peut et annonce le reste, au lieu de l'escamoter.
+  it('et ce qui ne tient pas sur une feuille continue sur la suivante', () => {
+    // Quarante départs ne tiennent pas sur une page : le schéma en prend
+    // d'autres, et le dit, au lieu d'escamoter le reste.
     const enorme = Array.from({ length: 40 }, (_, i) => ({
       ...gros[0],
       mark: `D${i + 1}`,
@@ -471,6 +471,7 @@ describe('l’unifilaire, à toutes les tailles d’installation', () => {
       label: `Départ ${i + 1}`,
     }));
     const vu = doc(enorme, deuxDiffs);
-    expect(vu).toMatch(/départs? de plus/);
+    expect(vu).toContain('Suite du schéma sur la feuille suivante.');
+    for (const d of enorme) expect(vu).toContain(d.label);
   });
 });
