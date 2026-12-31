@@ -4484,6 +4484,8 @@ export function fusionnerMursDoubles(
         return Math.abs(t(q) - t(p)) < 0.3 && ici * (cote(p) - r.axe) < 0 && Math.abs(ici) < 0.35 && Math.abs(la) > Math.abs(ici) + 0.3;
       }))) continue;
       const face = r.faces[Math.abs(cote(p) - r.faces[0]) < Math.abs(cote(p) - r.faces[1]) ? 0 : 1];
+      // Elle part de sa face, vers dehors. Si elle traverse l'épaisseur, c'est le fond d'un placard : la façade d'un côté, son devant de l'autre.
+      if ((cote(w[end === 'a' ? 'b' : 'a']) - r.axe) * (face - r.axe) < 0) continue;
       const axe = recaler(p, w, [r]);
       const reste = axe !== p && out.find(
         (o) =>
