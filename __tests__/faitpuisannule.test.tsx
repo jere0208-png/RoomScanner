@@ -78,7 +78,7 @@ it('un recoin noir touché devient un placard, et « Annuler » le rend', () => 
   act(() => t!.root.findByType(FloorplanEditor).props.onRecoin(at));
   expect(useAlerte.getState().courante).toBeNull();
   expect(recoins()).toHaveLength(0);
-  expect(message()!.texte).toBe('Recoin compté comme un placard.');
+  expect(message()!.texte).toBe('Placard ajouté.');
   annuler();
   expect(recoins()).toHaveLength(1);
   expect(st().rooms.map((r) => r.name)).toEqual(['Chambre']);

@@ -6334,7 +6334,7 @@ export function ResultScreen() {
               // On ne touche un recoin noir que pour ça : c'est fait, et ça s'annule (patron : questions « intempestives »).
               const avant = useScanStore.getState().rooms.length;
               useScanStore.getState().declarerRecoin(at);
-              if (useScanStore.getState().rooms.length > avant) direRetire('Recoin compté comme un placard.', 'rooms');
+              if (useScanStore.getState().rooms.length > avant) direRetire('Placard ajouté.', 'rooms');
             }}
             showObjectDims={objDims}
             onToggleObjectDims={() => setObjDims((v) => !v)}
