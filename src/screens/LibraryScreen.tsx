@@ -965,7 +965,7 @@ export function LibraryScreen() {
   */
   const ouvrirLeScan = (id: string) => {
     /*
-      UN RELEVÉ INTERROMPU NE S'EFFACE PAS SANS QU'ON LE DEMANDE — relevé
+      UN RELEVÉ INTERROMPU SE RANGE AVANT D'OUVRIR — relevé
       « bug-données » : ouvrir un plan d'ici laissait le filet réécrire le
       brouillon par-dessus, sans un mot. La même garde que les portes de
       l'accueil (voir `sansPerdreLeReleve`).
@@ -976,16 +976,11 @@ export function LibraryScreen() {
       useScanStore.setState({ resultOrigin: 'library' });
       return;
     }
-    const nom = saves.find((x) => x.id === id)?.name;
-    sansPerdreLeReleve(
-      () => {
-        oublierBrouillon();
-        rangerLeTravail();
-        openSave(id);
-      },
-      nom ? `Le plan « ${nom} »` : 'Ce plan',
-      'Ouvrir',
-    );
+    sansPerdreLeReleve(() => {
+      oublierBrouillon();
+      rangerLeTravail();
+      openSave(id);
+    });
   };
 
   const enregistrerRetouche = useScanStore((s) => s.enregistrerRetouche);

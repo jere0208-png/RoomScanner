@@ -300,8 +300,8 @@ export function HomeScreen() {
       ouvrirSurprise();
       return;
     }
-    // Siri passait outre la question : voir `sansPerdreLeReleve`.
-    sansPerdreLeReleve(start, 'Un nouveau scan', 'Nouveau scan');
+    // Siri effaçait le plan en cours : voir `sansPerdreLeReleve`.
+    sansPerdreLeReleve(start);
   }, [raccourciEnAttente, supported, setRaccourciEnAttente, peutCreerPlan, ouvrirSurprise, start]);
 
   const scanner = () => {
@@ -311,9 +311,9 @@ export function HomeScreen() {
     }
     /*
       UN RELEVÉ INTERROMPU ATTEND — correctif de l'audit : un nouveau scan
-      l'effaçait sans prévenir. On demande.
+      l'effaçait sans prévenir. Il se range dans « Mes plans ».
     */
-    sansPerdreLeReleve(start, 'Un nouveau scan', 'Nouveau scan');
+    sansPerdreLeReleve(start);
   };
   /** Jeter un plan en cours se confirme : il ne revient pas. */
   const jeterLeBrouillon = () =>
@@ -335,7 +335,7 @@ export function HomeScreen() {
       ouvrirSurprise();
       return;
     }
-    sansPerdreLeReleve(commencerAuClavier, 'Un plan vierge', 'Plan vierge');
+    sansPerdreLeReleve(commencerAuClavier);
   };
 
 

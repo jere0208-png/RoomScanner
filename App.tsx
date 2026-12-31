@@ -224,15 +224,11 @@ function Application() {
         if (plan && !plan.corbeille) {
           const id = suite.id;
           if (st.brouillon?.saveId === id) st.reprendreBrouillon();
-          else sansPerdreLeReleve(
-            () => {
-              useScanStore.getState().oublierBrouillon();
-              rangerLeTravail();
-              useScanStore.getState().openSave(id);
-            },
-            `Le plan « ${plan.name} »`,
-            'Ouvrir',
-          );
+          else sansPerdreLeReleve(() => {
+            useScanStore.getState().oublierBrouillon();
+            rangerLeTravail();
+            useScanStore.getState().openSave(id);
+          });
         }
         else if (plan) astuce('Ce plan est à la corbeille.', { icone: 'save' });
         else astuce('Ce plan n’est plus sur ce téléphone.', { icone: 'save' });

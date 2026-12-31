@@ -185,7 +185,7 @@ export function NotificationsScreen() {
     }
     if (a.ecran === 'pro') useAccountStore.getState().ouvrirPaywall();
     else if (a.ecran === 'exemple')
-      sansPerdreLeReleve(() => useScanStore.getState().ouvrirExemple(), 'L’exemple', 'Voir l’exemple');
+      sansPerdreLeReleve(() => useScanStore.getState().ouvrirExemple());
     else if (a.ecran === 'bibliotheque') setScreen('library');
     else if (a.ecran === 'profil') setScreen('profil');
   };
