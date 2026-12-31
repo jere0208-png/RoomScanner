@@ -193,6 +193,7 @@ import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
 import { Presse } from './Presse';
+import { LuminaireDuPlan } from './LuminaireSheet';
 
 interface Props {
   wallId: string;
@@ -268,6 +269,8 @@ export function WallElevation({
   const styles = getStyles(c);
 
   const [layout, setLayout] = useState({ w: 0, h: 0 });
+  /** L'applique dont on choisit le modèle. */
+  const [modeleDe, setModeleDe] = useState<string | null>(null);
   /*
     LE CALQUE PHOTO — l'avant/après du chantier.
 
@@ -2680,6 +2683,15 @@ export function WallElevation({
                 <View style={styles.gestes}>
                   {[
                     {
+                      key: 'modele',
+                      label: 'Modèle',
+                      on: selected.kind === 'applique',
+                      tint: c.blue,
+                      plein: SOLAIRES.lumiere,
+                      paths: [] as string[],
+                      press: () => setModeleDe(selected.id),
+                    },
+                    {
                       key: 'rep',
                       label: 'Répéter',
                       on: !!peutRepeter,
@@ -2916,6 +2928,7 @@ export function WallElevation({
           </View>
         )}
       </View>
+      <LuminaireDuPlan id={modeleDe} onClose={() => setModeleDe(null)} />
     </View>
   );
 }

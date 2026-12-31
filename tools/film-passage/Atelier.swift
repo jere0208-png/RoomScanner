@@ -52,6 +52,19 @@ private final class Veille: NSObject {
   override init() {
     super.init()
     CADisplayLink(target: self, selector: #selector(battre)).add(to: .main, forMode: .common)
+    Self.peser(0)
+  }
+
+  /// La mémoire de l'app, celle qu'iOS lui compte : chaque nouveau sommet, en mégaoctets.
+  private static func peser(_ sommet: Int) {
+    var i = task_vm_info_data_t()
+    var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+    let lu = withUnsafeMutablePointer(to: &i) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) }
+    }
+    let ici = lu == KERN_SUCCESS ? Int(i.phys_footprint >> 20) : 0
+    if ici > sommet { JournalDuPassage.partage.noter("memoire \(ici)") }
+    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.05) { peser(max(sommet, ici)) }
   }
 
   static func fenetreVive() -> UIWindow? {

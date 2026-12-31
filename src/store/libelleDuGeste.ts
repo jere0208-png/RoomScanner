@@ -23,7 +23,7 @@ const LIBELLES: Record<string, string> = {
   moveWall: 'déplacement du mur',
   wallHeight: 'hauteur du mur',
   epaisseur: 'épaisseur du mur',
-  natureMur: 'nature du mur',
+  natureMur: 'type de mur',
   detacher: 'mur détaché',
   addWall: 'ajout du mur',
   removeWall: 'suppression du mur',

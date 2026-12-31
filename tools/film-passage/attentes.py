@@ -92,6 +92,7 @@ for t, q in L:
         calculs.setdefault(nom, []).append(' '.join(d))
 bilan['calculs'] = calculs
 fin = L[-1][0]
+bilan['memoire'] = max((int(q.split()[1]) for _, q in L if q.startswith('memoire ')), default=None)
 bilan['plus longs arrets js'] = sorted(blocs('js', t0 or L[0][0], fin), reverse=True)[:6]
 bilan['plus longs arrets ecran'] = sorted(blocs('principal', t0 or L[0][0], fin), reverse=True)[:6]
 print(f'== {fiche}')

@@ -7,7 +7,8 @@
 # Une scène : `repos`, `froid`, `zoom`, `tournee`, `contrordre`, suivie au besoin
 # de `:sombre` ou de `:calme` (« Réduire les animations »).
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
-# `scanglisse`, `scanrouvre`, `scanaccueil`, `scanquitte`, suivie de `:studio`, `:exemple` ou `:grand` (voir
+# `scanglisse`, `scanrouvre`, `scanaccueil`, `scanquitte`,
+# `scan3dlu`, `scanvisitelu`, `scanrouvrevisite`, suivie de `:studio`, `:exemple` ou `:grand` (voir
 # `atelier.js` ; l'app doit avoir été construite après `atelier.py`).
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
@@ -30,6 +31,8 @@ ECHECS=0
 for SCENE in "${SCENES[@]}"; do
   NOM="${SCENE%%:*}"; OPTION=""; [[ "$SCENE" == *:* ]] && OPTION="${SCENE#*:}"
   FICHE="$NOM${OPTION:+-$OPTION}"
+  # La même scène demandée plusieurs fois : une fiche par passage.
+  PASSAGE=2; while [ -e "$SORTIE/$FICHE-appuis.txt" ]; do FICHE="$NOM${OPTION:+-$OPTION}-$PASSAGE"; PASSAGE=$((PASSAGE + 1)); done
   echo "::group::$FICHE"
   xcrun simctl ui "$SIM_UDID" appearance "$([ "$OPTION" = sombre ] && echo dark || echo light)"
   calme "$([ "$OPTION" = calme ] && echo YES || echo NO)"
