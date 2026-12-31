@@ -152,7 +152,7 @@ describe('partout où un relevé entre au plan', () => {
 describe('pendant le scan', () => {
   const passe = (famille: SceneDeHaut['famille'], graine: number, images: number, regards = images) => {
     const s = tirerHaut(famille, hasard(graine));
-    return { s, d: { ...filmerHaut(s, hasard(graine + 900), { flou: 1, images }), place: [s.mur.L / 2, 0, 1, 0], sommet: s.arret, regards } };
+    return { s, d: { ...filmerHaut(s, hasard(graine + 900), { flou: 1, images }), place: [s.mur.L / 2, 0, 1, 0], sommet: s.arret, regards: Array.from({ length: 5 }, () => regards) } };
   };
   it('le coffre s’annonce à la deuxième lecture qui s’accorde, et ne se reprend pas', () => {
     const suivi = new SuiviDesCoffres();
@@ -171,9 +171,9 @@ describe('pendant le scan', () => {
   });
   it('pas encore vu : il dit où ; regardé sans rien obtenir, il ne réclame plus', () => {
     const { d } = passe('nu', 51, 6);
-    const [l] = new SuiviDesCoffres().suivre([{ ...d, points: '', regards: 2 }]);
+    const [l] = new SuiviDesCoffres().suivre([{ ...d, points: '', regards: [2, 2, 2, 2, 2] }]);
     expect([l.etat, l.manque?.quoi]).toEqual(['aVoir', 'plafond']);
-    expect(new SuiviDesCoffres().suivre([{ ...d, points: '', regards: 40 }])[0].etat).toBe('rien');
+    expect(new SuiviDesCoffres().suivre([{ ...d, points: '', regards: [40, 40, 40, 40, 40] }])[0].etat).toBe('rien');
   });
 });
 

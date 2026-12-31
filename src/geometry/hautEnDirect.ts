@@ -68,12 +68,16 @@ export function lireMaintenant(d: DessusDeMur): Lu | null {
       volume: { centre: au((de + a) / 2, (l.plafond + bas) / 2, avance / 2), axe, largeur: a - de, hauteur: l.plafond - bas, avance },
     };
   }
-  const encore = (d.regards ?? 0) < ASSEZ_REGARDE;
-  if (encore && l.etat === 'pasVu') {
+  // Cet endroit-là a-t-il été assez regardé ? Un bout de mur bien vu ne dit rien de l'autre.
+  const encore = (u: number) => {
+    const r = d.regards ?? [];
+    return (r[Math.max(0, Math.min(r.length - 1, Math.floor((u / d.longueur) * r.length)))] ?? 0) < ASSEZ_REGARDE;
+  };
+  if (l.etat === 'pasVu') {
     const t = trouDuPlafond(points, d.longueur);
-    return { ...ici, etat: 'aVoir', manque: { centre: au(t.u, 0, 0.4), axe, largeur: t.large, quoi: 'plafond' } };
+    if (encore(t.u)) return { ...ici, etat: 'aVoir', manque: { centre: au(t.u, 0, 0.4), axe, largeur: t.large, quoi: 'plafond' } };
   }
-  if (encore && l.raison === 'sansDessous' && l.face) {
+  if (l.raison === 'sansDessous' && l.face && encore((l.face.de + l.face.a) / 2)) {
     const { de, a, avance } = l.face;
     return { ...ici, etat: 'aVoir', manque: { centre: au((de + a) / 2, Math.min(0, l.plafond ?? 0), avance / 2), axe, largeur: a - de, quoi: 'dessous' } };
   }

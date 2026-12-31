@@ -261,6 +261,37 @@ extension MemoireDeProfondeur {
     return bas.sorted { $0.boite.dimensions.x > $1.boite.dimensions.x }
   }
 
+  /**
+   LA MÊME CHOSE PENDANT LE SCAN, sur les murs que RoomPlan rend à cet instant,
+   dans le repère de la session. En plus : la hauteur de leur haut, et combien
+   de regards nets, de près, ont visé chacun de cinq points le long de ce haut.
+   Un endroit bien regardé qui n'a rien rendu ne se réclame pas. À appeler hors
+   du fil principal, sur une copie de la mémoire, de temps en temps.
+   */
+  func hautsEnDirect(_ murs: [Reperes.Surface], trajet: [Float]) -> [[String: Any]] {
+    let tropBas = Self.arretesTropBas(murs)
+    let connus = Set(tropBas.map { $0.id })
+    var out: [[String: Any]] = []
+    for m in tropBas + murs.filter({ !connus.contains($0.id) }) {
+      guard out.count < Self.MURS_RELUS else { break }
+      guard let z = Cadre(m.boite), var d = auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) else { continue }
+      var nets = [Int](repeating: 0, count: 5)
+      for o in regards where o.vitesse <= Self.TROP_VITE {
+        for k in 0..<5 {
+          let p = z.point(z.demi * (Float(k) * 0.4 - 0.8), 0.17)
+          guard simd_distance(o.position, p) <= Self.PORTEE, let q = o.projeter(p), q.x > 0.02, q.x < 0.98, q.y > 0.02, q.y < 0.98 else { continue }
+          nets[k] += 1
+        }
+      }
+      d["id"] = m.id
+      d["place"] = [z.centre.x, z.centre.z, z.ex.x, z.ex.z].map { Double($0) }
+      d["sommet"] = Double(z.haut)
+      d["regards"] = nets
+      out.append(d)
+    }
+    return out
+  }
+
   /// Un point sur tant, quand il y en a trop : les proportions restent.
   private static func enMillimetres(_ p: [SIMD3<Float>], au plus: Int) -> [Int] {
     var out: [Int] = []

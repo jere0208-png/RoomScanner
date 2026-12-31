@@ -372,4 +372,13 @@ func leDessusDUnMur() {
   func s(_ id: String, _ haut: Float) -> Reperes.Surface { Reperes.Surface(id: id, boite: pan(0, haut)) }
   let relus = MemoireDeProfondeur.arretesTropBas([s("coffre", 2.25), s("voisin", 2.6), s("gardeCorps", 1), s("double", 5)]).map { $0.id }
   verifier("seul le mur arrêté trop bas se relit", relus == ["coffre"], relus.joined(separator: ", "))
+  let t0 = Date()
+  let direct = a.hautsEnDirect([s("coffre", bas), s("gardeCorps", 1), Reperes.Surface(id: "voisin", boite: B(transform: repere(0, SIMD3(0, 1.3, -1)), dimensions: SIMD3(4, haut, 0)))], trajet: [0, 2, 0.5, 2])
+  let direct1 = Date().timeIntervalSince(t0) * 1000
+  let nets = direct.first?["regards"] as? [Int] ?? []
+  let place = direct.first?["place"] as? [Double] ?? []
+  verifier("pendant le scan : le même mur, les mêmes points, où il est, et combien on l'a regardé",
+    direct.count == 1 && direct[0]["id"] as? String == "coffre" && direct[0]["points"] as? String == rendu?["points"] as? String
+      && abs((direct[0]["sommet"] as? Double ?? 0) - Double(bas)) < 0.001 && place.count == 4 && nets.count == 5 && nets[2] > 0 && nets.allSatisfy { $0 <= 14 },
+    "\(nets) regards, \((direct1 * 10).rounded() / 10) ms")
 }

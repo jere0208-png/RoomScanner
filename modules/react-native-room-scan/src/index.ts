@@ -409,9 +409,9 @@ export interface DessusDeMur {
   points: string;
   /** Son milieu et son axe au plan : `[x, z, ux, uz]`. */
   place?: number[];
-  /** Pendant le scan : la hauteur de son haut dans la session (m), et combien de regards nets, de près, il a reçus. */
+  /** Pendant le scan : la hauteur de son haut dans la session (m), et combien de regards nets, de près, ont visé chacun de cinq points le long de lui. */
   sommet?: number;
-  regards?: number;
+  regards?: number[];
 }
 
 /** Le même, lu. Mètres ; `plafond`, `bas` : au-dessus du haut que RoomPlan donne au mur. */
