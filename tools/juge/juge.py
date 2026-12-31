@@ -22,7 +22,7 @@ def un(x):
     ou=[[k for k,r in enumerate(R) if len(r['p'])>2 and dans(v['d'],r['p'])] for v in V]
     red=[i for i,v in enumerate(V) if v['n'] in('reduit','Dr')]
     pr=[i for i in range(len(V)) if V[i]['n']!='reduit']
-    bon=lambda i:bool(ou[i]) and not any(set(ou[i])&set(ou[j]) for j in range(len(V)) if j!=i)
+    bon=lambda i:bool(ou[i]) and not any(set(ou[i])&set(ou[j]) for j in range(len(V)) if j!=i and (V[j]['n']!='reduit' or i==j))
     o['perdue']=sum(not bon(i) for i in pr)
     e=[]
     for i in pr:
@@ -31,7 +31,7 @@ def un(x):
     o['juste']=int(o['perdue']==0 and all(abs(R[ou[i][0]]['a']-aire(V[i]['c']))<=max(.1,.015*aire(V[i]['c'])) for i in pr))
     o['forme']=int(o['perdue']==0 and all(simple(R[ou[i][0]]['p'])==simple(V[i]['c']) for i in pr))
     o['plus']=sum(not any(k in q for q in ou) for k in range(len(R)))
-    o['reduit']=int(all(bon(i) and .5<R[ou[i][0]]['a']/aire(V[i]['c'])<2 for i in red)) if red else 1
+    o['reduit']=int(all(bon(i) and ou[i] and .5<R[ou[i][0]]['a']/aire(V[i]['c'])<2 for i in red)) if red else 1
     ar=[(v['c'][k],v['c'][(k+1)%len(v['c'])]) for v in V for k in range(len(v['c']))]+[((b[0],b[1]),(b[2],b[3])) for b in x['b']]
     pt=0;mi=0
     for w in x['w']:

@@ -4,12 +4,14 @@ on:
   push:
     branches: [essai/juge-scan]
 permissions:
-  contents: read
+  contents: write
+  actions: read
 concurrency:
-  group: juge-scan
+  group: juge-scan-${{ contains(github.event.head_commit.message, '[plans]') }}
   cancel-in-progress: true
 jobs:
   plans:
+    if: contains(github.event.head_commit.message, '[plans]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -51,20 +53,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: s }
-      - run: |
-          for f in F1 N0 V3 P5; do echo "=== $f"; python3 tools/juge/juge.py $(for v in base facade lidar4 doublage patch; do [ -f s/s-$v/$f.json ] && cp s/s-$v/$f.json /tmp/$v.json && echo /tmp/$v.json; done); done
-  images:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      # Le passage à lire : celui-ci, ou celui qu'on nomme dans `tools/juge/passage`.
+      - id: q
+        run: |
+          if ${{ contains(github.event.head_commit.message, '[plans]') }}; then echo "r=${{ github.run_id }}"; else echo "r=$(cat tools/juge/passage)"; fi >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with: { path: s, run-id: '${{ steps.q.outputs.r }}', github-token: '${{ github.token }}' }
       - run: |
+          mkdir -p resultats; ls -la s/*
+          for f in F1 N0 V3 P5; do echo "=== $f"; python3 tools/juge/juge.py $(for v in base facade lidar4 doublage patch; do [ -f s/s-$v/$f.json ] && mkdir -p /tmp/$f && cp s/s-$v/$f.json /tmp/$f/$v.json && echo /tmp/$f/$v.json; done); done > resultats/cas.txt 2>&1
+          python3 tools/juge/paires.py s resultats/exemples.json > resultats/paires.txt 2>&1 || true
+          grep -l RAT s/*/*.log | head > resultats/rates.txt || true
+      - name: Swift, l'image gardée
+        if: hashFiles('resultats/swift.txt') == ''
+        run: |
           git worktree add ../p 162ad72936bd591ce238fcf1e973ded9a883c753
-          mkdir -p essai && cd essai
-          S=../../p/tools/essais-swift; IOS=../../p/modules/react-native-room-scan/ios
+          mkdir -p /tmp/essai && R="$PWD" && cd /tmp/essai
+          S=$R/../p/tools/essais-swift; IOS=$R/../p/modules/react-native-room-scan/ios
           swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
-          swiftc -O -swift-version 5 -I . -L . -lsimd ../tools/juge/swift/main.swift $IOS/RoomScanMemoire.swift -o juge && ./juge
-          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $(ls $S/*.swift) $(for f in Secours ReliefRegle Lecture Abords Memoire Vue Reperes Maillage; do ls $IOS/RoomScan$f.swift 2>/dev/null; done) -o essais && ./essais | grep -E "RAT|JUSTE|arrêt" 
+          (swiftc -O -swift-version 5 -I . -L . -lsimd $R/tools/juge/swift/main.swift $IOS/RoomScanMemoire.swift -o juge && ./juge) > $R/resultats/swift.txt 2>&1 || true
+          (swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $(ls $S/*.swift) $(for f in Secours ReliefRegle Lecture Abords Memoire Vue Reperes Maillage; do ls $IOS/RoomScan$f.swift 2>/dev/null; done) -o essais && ./essais | grep -E "RAT|JUSTE|arrêt|main arr") >> $R/resultats/swift.txt 2>&1 || true
+      - name: Rendre les chiffres sur cette seule branche
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : chiffres du juge' && git push origin HEAD:essai/juge-scan
