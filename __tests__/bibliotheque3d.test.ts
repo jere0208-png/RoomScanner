@@ -6,7 +6,7 @@
  * range à la main, quelle que soit la profondeur relevée.
  */
 import { PLINTHE_EP } from '../src/geometry/plinthes';
-import { Atelier, fabriquer, graineDe, livres, PAR_SOMMET, type ModeleLocal } from '../src/geometry/modeles3d';
+import { Atelier, CODE_OMBRE, ENTETE_GROUPE, fabriquer, graineDe, livres, maillageDesMeubles, PAR_SOMMET, type ModeleLocal } from '../src/geometry/modeles3d';
 
 const faire = (modele: string, W: number, D: number, H: number, graine = 'a'): ModeleLocal =>
   fabriquer('storage', { W, D, H }, { modele, attributs: [], hasard: graineDe(graine) } as never);
@@ -71,6 +71,25 @@ describe('une tablette vivante', () => {
     expect(vues.size).toBeGreaterThanOrEqual(6);
   });
 
+  it('pas de bloc rayé : jamais plus de trois dos de la même couleur à la suite', () => {
+    const suites: number[] = [];
+    for (let g = 0; g < 40; g++) {
+      const a = new Atelier();
+      livres(a, { x0: 0, x1: 0.76, y: 0, h: 0.32, zBord: -0.2, zFond: 0.2 }, graineDe(`s${g}`), 3);
+      // Un dos : des sommets penchés vers la gauche ou la droite (la nappe), à hauteur de tablette.
+      const dos: [number, string][] = [];
+      for (const { v, mat, couleur } of a.finir().groupes) {
+        if (mat !== 'papier') continue;
+        for (let k = 0; k < v.length; k += PAR_SOMMET) if (v[k + 1] === 0 && v[k + 3] < -0.2 && v[k + 5] < -0.5) dos.push([v[k], couleur]);
+      }
+      dos.sort((p, q) => p[0] - q[0]);
+      let n = 0;
+      dos.forEach(([, c], k) => { n = k > 0 && dos[k - 1][1] === c ? n + 1 : 1; suites.push(n); });
+    }
+    expect(suites.length).toBeGreaterThan(600);
+    expect(Math.max(...suites)).toBe(3);
+  });
+
   it('une tablette minuscule ne fait rien tourner sans fin', () => {
     for (const x1 of [0.02, 0.07, 0.15, 0.3, 0.49]) for (let r = 0; r < 6; r++) expect(garnie(r, x1).triangles).toBeLessThan(400);
   });
@@ -86,6 +105,17 @@ describe('une tablette vivante', () => {
     const fond = Math.min(...points(faire('biblio', 0.8, 0.28, 2.02), 'bois').filter((p) => p[2] > 0.1).map((p) => p[2]));
     expect(0.14 - fond).toBeGreaterThan(PLINTHE_EP);
   });
+});
+
+it('le meuble est posé : sa plinthe au sol, au nu ou presque, et son ombre sur toute sa largeur', () => {
+  const plinthe = points(faire('biblio', 1.5, 0.44, 2.02), 'bois').filter((p) => p[1] === 0 && Math.abs(p[0]) < 0.74);
+  expect(plinthe.length).toBeGreaterThan(0);
+  expect(Math.min(...plinthe.map((p) => p[2])) + 0.22).toBeLessThan(0.015);
+  // Étirée d'un bout à l'autre, l'image d'ombre s'éteignait aux angles : le ventre du milieu faisait flotter le meuble.
+  const flux = maillageDesMeubles([{ id: 'b', category: 'storage', modele: 'biblio', width: 1.5, depth: 0.44, height: 2.02, cx: 0, cz: 0, yaw: 0, yb: 0 } as never]);
+  expect(flux[0]).toBe(CODE_OMBRE);
+  const coeur = Array.from({ length: flux[6] }, (_, k) => flux.slice(ENTETE_GROUPE + k * PAR_SOMMET)).filter((v) => v[6] === 0.5).map((v) => Math.abs(v[0]));
+  expect(Math.min(...coeur)).toBeGreaterThan(0.5);
 });
 
 it('et cela ne pèse rien de plus', () => {
