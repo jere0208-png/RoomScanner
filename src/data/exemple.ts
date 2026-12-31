@@ -1,3 +1,4 @@
+import { Appearance } from 'react-native';
 /**
  * L'APPARTEMENT D'EXEMPLE — ce qu'on ouvre depuis l'accueil avant d'avoir
  * relevé quoi que ce soit.
@@ -458,7 +459,7 @@ export function appartementExemple() {
     pt(S, 'repas', 'dcl', 1.3, 2.1, { modele: 'dome', finition: 'noir', taille: 0.45, descente: 0.95 }),
     pt(S, 'salon', 'dcl', 3.75, 1.75, { modele: 'plafonnier-tissu' }),
     pt(S, 's1', 'spot', 1.0, 0.75), pt(S, 's2', 'spot', 1.9, 0.75), pt(S, 's3', 'spot', 2.8, 0.75),
-    pt(C, 'ch', 'dcl', 6.5, 1.8, { modele: 'papier', taille: 0.5 }),
+    pt(C, 'ch', 'dcl', 6.5, 1.8, { modele: 'papier' }),
     pt(E, 'e1', 'spot', 5.8, 4.4), pt(E, 'e2', 'spot', 7.2, 4.4), pt(E, 'e3', 'spot', 5.8, 5.4), pt(E, 'e4', 'spot', 7.2, 5.4),
     pt(H, 'en', 'applique', 3.6, 5.1), pt(B, 'bu', 'dcl', 1.3, 5.1, { modele: 'lamelles' }),
     pt(S, 'rub', 'led', 0.1, 4.05, { modele: 'ruban-corniche' }, { trace: [{ x: 4.85, z: 4.05 }, { x: 0.1, z: 4.05 }] }),
@@ -467,5 +468,40 @@ export function appartementExemple() {
     f.kind === 'applique' ? [{ ...f, luminaire: { modele: 'barre-de-miroir' } } as Fixture]
     : /chevet/.test(f.id) ? [f, { ...f, id: `ap-${f.id}`, kind: 'applique', height: 1.35, luminaire: { modele: 'applique-haut-bas' } } as Fixture]
     : [f]);
+  // Thème sombre : le catalogue entier, une lampe par regard (voir `.maestro/07_eclairage.yaml`).
+  if (Appearance.getColorScheme() === 'dark') {
+    const catalogue = [
+      pt(S, 'k1', 'dcl', 2.8, 2.85, { modele: 'dome', finition: 'noir', taille: 0.45, descente: 0.38 }),
+      pt(S, 'k2', 'dcl', 3.7, 2.55, { modele: 'globe-opalin' }),
+      pt(S, 'k3', 'dcl', 3.71, 1.5, { modele: 'disque-suspendu' }),
+      pt(S, 'k4', 'dcl', 2.8, 0.7, { modele: 'cloche' }), pt(S, 'k5', 'dcl', 3.15, 0.85, { modele: 'cylindre' }),
+      pt(S, 'k6', 'dcl', 1.96, 0.76, { modele: 'verre-souffle' }),
+      pt(S, 'k7', 'dcl', 0.9, 1.35, { modele: 'anneau' }),
+      pt(S, 'k8', 'dcl', 1.21, 2.51, { modele: 'tressee' }),
+      pt(S, 'k9', 'dcl', 1.93, 3.26, { modele: 'abat-jour' }),
+      pt(C, 'c1', 'dcl', 5.82, 2.98, { modele: 'trois-globes' }),
+      pt(C, 'c2', 'dcl', 7.15, 2.72, { modele: 'trois-alignes', angle: Math.PI / 2 }),
+      pt(C, 'c3', 'dcl', 7.4, 1.29, { modele: 'barre', taille: 0.9, angle: Math.PI / 2 }),
+      pt(C, 'c4', 'dcl', 6.35, 0.5, { modele: 'rail' }),
+      pt(E, 'd1', 'dcl', 5.4, 5.0, { modele: 'plafonnier-disque' }), pt(E, 'd2', 'dcl', 5.6, 4.15, { modele: 'plafonnier-carre' }),
+      pt(B, 'b1', 'dcl', 0.5, 5.1, { modele: 'plafonnier-dome' }), pt(B, 'b2', 'dcl', 0.85, 4.45, { modele: 'plafonnier-globe' }),
+      pt(S, 'b3', 'dcl', 1.55, 0.98, { modele: 'cone-ceramique' }),
+      pt(C, 'b4', 'led', 7.75, 0.4, { modele: 'ruban-profile' }, { trace: [{ x: 7.75, z: 0.4 }, { x: 7.75, z: 3.2 }] }),
+      pt(H, 'h1', 'spot', 3.5, 5.25, { modele: 'spot-rond' }), pt(H, 'h2', 'spot', 3.75, 4.95, { modele: 'spot-carre' }),
+      pt(H, 'h3', 'spot', 4.0, 5.25, { modele: 'spot-orientable' }), pt(H, 'h4', 'spot', 4.25, 4.95, { modele: 'spot-double' }),
+      pt(H, 'h5', 'spot', 4.5, 5.25, { modele: 'spot-saillie' }),
+      pt(H, 'h6', 'led', 2.8, 5.7, { modele: 'ruban-encastre' }, { trace: [{ x: 2.9, z: 5.7 }, { x: 4.8, z: 5.7 }] }),
+    ];
+    const mural = (id: string, x: number, z: number, vers: keyof typeof VERS, h: number, modele: string) =>
+      ({ ...appareil(id, 'applique', x, z, vers, h), luminaire: { modele } }) as Fixture;
+    return {
+      walls: WALLS, openings, rooms, objects, ceiling: catalogue,
+      fixtures: [
+        ...FIXTURES_EXEMPLE.map((f): Fixture => (f.kind === 'applique' ? ({ ...f, luminaire: { modele: 'barre-de-miroir' } } as Fixture) : f)),
+        mural('m1', 0, 1.05, 'est', 1.7, 'applique-globe'), mural('m2', 0, 3.0, 'est', 1.7, 'applique-disque'),
+        mural('m3', 8, 0.82, 'ouest', 1.5, 'liseuse'), mural('m4', 8, 2.78, 'ouest', 1.45, 'applique-abat-jour'),
+      ],
+    };
+  }
   return { walls: WALLS, openings, rooms, objects, fixtures, ceiling: garni };
 }
