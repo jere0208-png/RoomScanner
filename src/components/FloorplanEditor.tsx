@@ -1182,6 +1182,8 @@ interface CibleDuPlan {
   genre: string;
   icone: React.ReactNode;
   choisir: () => void;
+  /** Du doigt à lui, en points d'écran. Dit pour un appareil et une menuiserie : eux seuls se départagent ainsi. */
+  ecart?: number;
 }
 
 /**
@@ -4197,7 +4199,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const portee = mTraits ? Math.max(18, rayonDAppareil(mTraits.scale) * encreTraits + 8) : 18;
       for (const u of mTraits ? unitesDesAppareils(fixtures ?? [], walls, quads) : []) {
         const q = fTraits.versEcran(poseDeLUnite(u, mTraits!, walls, dehorsDesMurs, elecLod).p);
-        if (Math.hypot(q.x - p.x, q.y - p.y) <= portee) out.push(cibleDeLAppareil(u.f.id));
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+        // L'écart au symbole DESSINÉ : le doigt posé dessus le désigne, sans discussion.
+        if (d <= portee) out.push({ ...cibleDeLAppareil(u.f.id), ecart: Math.max(0, d - rayonDAppareil(mTraits!.scale) * encreTraits) });
       }
     }
     if (onSelectObject && prenable) {
@@ -4213,7 +4217,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     }
     if (prenable && onSelectOpening) {
       for (const o of openings) {
-        if (auSegment(mapping.toPx(o.a), mapping.toPx(o.b)) <= 13) out.push(cibleDeLaBaie(o.id));
+        const d = auSegment(mapping.toPx(o.a), mapping.toPx(o.b));
+        if (d <= 13) out.push({ ...cibleDeLaBaie(o.id), ecart: d });
       }
     }
     const ici = out.filter((x): x is CibleDuPlan => !!x);
@@ -4284,9 +4289,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       EN LECTURE, L'APPAREIL PASSE AVANT LA PORTE ET LE MEUBLE : sa fiche
       s'ouvre d'un appui, et l'interrupteur touche presque toujours une porte.
       La carte « lequel ? » se serait mise en travers à chaque fois.
+      Mais sa cible garde sa taille de doigt quand le plan rapetisse : vu de
+      loin, elle couvrait la petite porte d'à côté presque entière. Entre les
+      deux, le plus proche du doigt l'emporte.
     */
     const estAppareil = (x: CibleDuPlan) => x.cle.startsWith('appareil:');
-    if (toucherOuvre && ici.some(estAppareil)) ici = ici.filter(estAppareil);
+    if (toucherOuvre && ici.some(estAppareil)) {
+      const parEcart = (l: CibleDuPlan[]) => l.filter((x) => x.ecart !== undefined).sort((x, y) => x.ecart! - y.ecart!);
+      const appareils = ici.filter(estAppareil);
+      const [porte] = parEcart(ici.filter((x) => !estAppareil(x)));
+      ici = porte && porte.ecart! < parEcart(appareils)[0].ecart! ? [porte] : appareils;
+    }
     /*
       LE DESSIN NE DÉCIDE PAS SEUL DE CE QU'ON A TOUCHÉ — relevé du patron :
       « la LED est sélectionnée en cliquant au milieu ». Le moteur du dessin
