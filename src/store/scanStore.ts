@@ -2375,6 +2375,7 @@ export function resetPersistCache() {
   monteeEnCours = null;
   depotsEnVol.clear();
   brouillonDeLaCopie = null;
+  scanCoupeAPart = null;
   filetEnPanne = false;
   brouillonEnVol = Promise.resolve(true);
   heureVue = null;
@@ -3252,6 +3253,12 @@ export function lacherLaCopie(): void {
  * la copie reste, et ne part que lorsqu'on a tranché pour ce relevé-là.
  */
 let brouillonDeLaCopie: number | null = null;
+
+/**
+ * Un étage ou une pièce qui n'a pas pu s'ajouter à son plan, tant qu'il n'est pas
+ * écrit à part : le brouillon est seul à le porter, et ne se réécrit pas sans lui.
+ */
+let scanCoupeAPart: (() => Promise<boolean>) | null = null;
 
 /** Les plans de la dernière demande d'écriture, tant qu'elle attend. */
 let plansEnAttente: SavedScan[] | null = null;
@@ -15215,6 +15222,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     ecrireBrouillon: () => {
+      const aPart = scanCoupeAPart;
+      if (aPart) {
+        brouillonEnVol = aPart().then((ok) => {
+          if (!ok) return false;
+          if (scanCoupeAPart === aPart) scanCoupeAPart = null;
+          get().ecrireBrouillon();
+          return brouillonEnVol;
+        });
+        return;
+      }
       const st = get();
       const enChoix = pageDeFin.lire();
       // Un seul coin ne fait pas un mur : rien à reprendre.
@@ -15424,13 +15441,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       armerBrouillon(() => get().ecrireBrouillon());
       if (b.ajout) {
         const { genre, niveau, releve } = b.ajout;
+        const seul = get().photoDuPlan();
         // L'étage ou la pièce coupés, par le chemin de « Terminer » : « Annuler » les retire.
         try {
           if (genre === 'etage') get().finalizeEtage(releve, niveau);
           else empilerUnReleve(releve, niveau, true);
+          if (get().walls === seul.etat.walls) throw new Error('aucun mur ajouté');
           get().ecrireBrouillon();
         } catch {
-          alerte('Scan interrompu', 'Votre plan est intact, mais le scan coupé n’a pas pu s’y ajouter.');
+          /*
+            IL N'Y ENTRE PAS, IL NE SE PERD PAS : le brouillon qui le portait va se
+            réécrire sans lui. Il part dans les plans d'abord (voir
+            `scanCoupeAPart`) ; et le plan revient tel quel, sans une moitié d'étage.
+          */
+          const contenu = planDuScanCoupe(b.at, releve);
+          if (contenu) scanCoupeAPart = () => garderLeScanCoupe(b.at, contenu);
+          get().remettreLePlan(seul);
+          alerte(
+            'Scan interrompu',
+            'Votre plan est intact. Le scan coupé n’a pas pu s’y ajouter : il est à part dans vos plans, pour 12 heures.',
+          );
         }
       }
       if (b.at === brouillonDeLaCopie) {
@@ -15490,6 +15520,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ecrits.delete(id);
           AsyncStorage.removeItem(scanKey(id)).catch(() => {});
         }
+        // Le filet porte toujours ce relevé : remettre le plan d'avant, vide, l'effacerait.
+        draftEcrit = '';
         get().remettreLePlan(avant);
         // C'est l'appelant qui le dit : ce message-là parle d'un bouton du plan.
         set({ screen, brouillon: b, traceEnCours: null, panne });
@@ -15498,6 +15530,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Un plan de plus se compte ; les retouches d'un plan déjà payé, non.
       if (sorte === 'neuf') useAccountStore.getState().noterPlanCree();
       dejaCompte = sorte !== 'garde';
+      if (b.at === brouillonDeLaCopie) effacerLaCopie();
       get().oublierBrouillon();
       return sorte;
     },
