@@ -33,6 +33,7 @@ import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Bouton } from './Bouton';
+import { ROND } from './BoutonRond';
 import { Presse } from './Presse';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
