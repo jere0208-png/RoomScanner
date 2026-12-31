@@ -6,7 +6,7 @@
  * Chaque appui s'applique aussitôt au plan. On ne montre que ce qui se règle :
  * un spot encastré n'a pas de hauteur, un seul coloris ne se choisit pas.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   bornes,
@@ -129,6 +129,7 @@ export function LuminaireSheet({
   const { height } = useWindowDimensions();
   const [ensemble, setEnsemble] = useState<{ id: string; oui: boolean } | null>(null);
   const [garde, setGarde] = useState(cible);
+  const bande = useRef<ScrollView>(null);
   // La feuille descend avec ce qu'elle montrait.
   if (cible && cible !== garde) setGarde(cible);
   const p = cible ?? garde;
@@ -215,7 +216,15 @@ export function LuminaireSheet({
         </View>
       ) : null}
       <ScrollView style={s.corps} contentContainerStyle={s.fond}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={s.modeles}>
+        <ScrollView
+          // Le modèle en place se voit en ouvrant : la bande commence par lui, un bout du précédent à gauche.
+          key={p.id}
+          ref={bande}
+          onContentSizeChange={() => bande.current?.scrollTo({ x: Math.max(0, modeles.findIndex((x) => x.id === l.modele) * (LARGEUR_MODELE + 10) - 24), animated: false })}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={s.bande}
+          contentContainerStyle={s.modeles}>
           {modeles.map((x) => {
             const pris = x.id === l.modele;
             return (
@@ -279,6 +288,7 @@ export function LuminaireSheet({
   );
 }
 
+const LARGEUR_MODELE = 112;
 const BORD = 18;
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
@@ -289,7 +299,7 @@ const getStyles = themedStyles((c: Palette) =>
     fond: { paddingHorizontal: BORD, paddingBottom: 44 },
     bande: { flexGrow: 0, marginHorizontal: -BORD },
     modeles: { flexDirection: 'row', gap: 10, paddingHorizontal: BORD },
-    modele: { width: 112, alignItems: 'center', paddingTop: 8, paddingBottom: 10, paddingHorizontal: 6, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c) },
+    modele: { width: LARGEUR_MODELE, alignItems: 'center', paddingTop: 8, paddingBottom: 10, paddingHorizontal: 6, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c) },
     modelePris: { borderColor: c.blue },
     modeleNom: { color: c.ink, fontSize: 12.5, lineHeight: 16, fontWeight: '600', textAlign: 'center', marginTop: 6 },
     modeleNomPris: { fontWeight: '800' },
@@ -310,7 +320,7 @@ const getStyles = themedStyles((c: Palette) =>
     cotePris: { backgroundColor: c.ink },
     coteMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     coteMotPris: { color: c.surface },
-    tourner: { flex: 0, paddingHorizontal: 20 },
+    tourner: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 20 },
     goutte: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: c.lineStrong, alignItems: 'center', justifyContent: 'center' },
   }),
 );

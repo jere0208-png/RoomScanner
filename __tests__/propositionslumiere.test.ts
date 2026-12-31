@@ -154,13 +154,11 @@ describe('les propositions, dans toutes les pièces du banc', () => {
 
   it('les mêmes propositions chaque fois, vite', () => {
     for (const c of CAS) {
-      // Le meilleur de trois : une machine partagée s'arrête parfois au milieu d'un calcul.
-      const temps = [1, 2, 3].map(() => {
-        const t = performance.now();
-        expect(proposerEclairage(c.piece, { style: c.style })).toEqual(c.ps);
-        return performance.now() - t;
-      });
-      expect(Math.min(...temps)).toBeLessThan(250);
+      // Un garde-fou contre l'emballement, pas une mesure : la machine partagée de GitHub va du simple au triple.
+      // Le vrai temps se lit au tirage (`tools/eclairage/tirage.ts`), sur vingt mille pièces.
+      const t = performance.now();
+      expect(proposerEclairage(c.piece, { style: c.style })).toEqual(c.ps);
+      expect(performance.now() - t).toBeLessThan(1500);
     }
   });
 });
@@ -303,6 +301,11 @@ describe('poser une proposition', () => {
     const c = { x: pose.ceiling.reduce((t, q) => t + q.at.x, 0) / pose.ceiling.length, z: pose.ceiling.reduce((t, q) => t + q.at.z, 0) / pose.ceiling.length };
     expect(d(c, { x: table.transform[12] + 0.4, z: table.transform[14] + 0.3 })).toBeLessThan(0.02);
     expect(remettreDAplomb(lirePieceAEclairer({ ...bouge, ...avecLaPose(bouge, pose) }, 'piece')!)).toBeNull();
+  });
+
+  it('la phrase dit ce qui se pose et où, à qui n’y connaît rien', () => {
+    const mal = CAS.flatMap((c) => c.ps.map((p) => `${c.nom} : ${p.raison}`)).filter((t) => /avec (plan|salon|rangements|bureau|centre)|un suspension|, avec |undefined/.test(t));
+    expect(mal).toEqual([]);
   });
 
   it('trois cents pièces au hasard, jugées par des règles écrites à part', () => {
