@@ -178,4 +178,49 @@ siCompilateur('la lumière cuite', () => {
     expect(f[7] / 3).toBeGreaterThan(60);
     expect(f[7] / 3).toBeLessThan(500);
   });
+
+  // Relevé sur l'iPhone simulé : allumer les lampes doublait la finesse des murs, et la tache de soleil s'y lisait en marches.
+  it('une lampe ailleurs laisse la tache de soleil d’un mur douce, sans marches', () => {
+    // Le mur z = 0 percé d'une fenêtre : le soleil tombe de biais sur le mur x = 0, dans la pièce sans lampe.
+    const perce: number[] = [];
+    for (const [x0, y0, x1, y1] of [[0, 0, 0.3, 2.5], [1.7, 0, 6, 2.5], [0.3, 0, 1.7, 0.4], [0.3, 2.2, 1.7, 2.5]]) {
+      const p = [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]];
+      for (const t of [[0, 1, 2], [0, 2, 3]]) perce.push(...t.flatMap((k) => p[k]), 0.95, 0.95, 0.95);
+    }
+    const scene = { ...base, maillage: [...maillage.slice(24), ...perce], baies: [1, 1.3, 0, 0.7, 0, 0.9, 0, 1] };
+    const jour = cuire(scene) as Cuit & { uvMaillage: Float32Array };
+    const soir = cuire({ ...scene, foyers: spot(4.5, 1.5) }) as Cuit & { uvMaillage: Float32Array };
+    // La clarté d'un mur entre quatre points d'image, comme la carte graphique la lit.
+    const lire = (c: typeof jour, mur: number, a: number, b: number) => {
+      const uv = (s: number, k: number) => c.uvMaillage[mur * 6 + s * 2 + k];
+      const x = (uv(0, 0) + (uv(1, 0) - uv(0, 0)) * a + (uv(2, 0) - uv(1, 0)) * b) * c.largeur - 0.5;
+      const y = (uv(0, 1) + (uv(1, 1) - uv(0, 1)) * a + (uv(2, 1) - uv(1, 1)) * b) * c.hauteur - 0.5;
+      const [x0, y0] = [Math.floor(x), Math.floor(y)];
+      const p = (i: number, k: number) => c.pixels[((y0 + k) * c.largeur + x0 + i) * 4];
+      return (p(0, 0) * (1 - x + x0) + p(1, 0) * (x - x0)) * (1 - y + y0) + (p(0, 1) * (1 - x + x0) + p(1, 1) * (x - x0)) * (y - y0);
+    };
+    let [ecart, clair, sombre] = [0, 0, 255];
+    for (let a = 0.02; a < 1; a += 0.007) for (let b = 0.05; b < 0.95; b += 0.02) {
+      const mur = 4; // le mur x = 0
+      const j = lire(jour, mur, a, b);
+      [clair, sombre] = [Math.max(clair, j), Math.min(sombre, j)];
+      ecart = Math.max(ecart, Math.abs(j - lire(soir, mur, a, b)));
+    }
+    expect(clair - sombre).toBeGreaterThan(25); // le soleil touche bien un mur
+    expect(ecart).toBeLessThan(6);
+  });
+
+  // Relevé sur l'iPhone simulé : au ras de la crédence, un sommet sur deux tombait dans le mur, et le plateau avait des dents sombres.
+  it('le fond d’un plan de travail collé au mur est éclairé d’un seul tenant', () => {
+    const lampe = foyersDeLaScene([{ id: 's', genre: 'plafond', plafond: 'spot', x: 1.5, y: 2.5, z: 0.6, nx: 0, nz: 1, luminaire: { modele: 'spot-rond', finition: 'blanc', taille: 0.085, angle: 0, blanc: 2700, intensite: 1 } as never }]);
+    const v: number[] = [], i: number[] = [];
+    for (const [ny, y] of [[1, 0.9], [-1, 0.86]]) { const r = v.length / 8; for (const [x, z] of [[0.6, 0.005], [2.4, 0.005], [2.4, 0.6], [0.6, 0.6]]) v.push(x, y, z, 0, ny, 0, 1, 0.3); i.push(r, r + 1, r + 2, r, r + 2, r + 3); }
+    const m = affinerSousLesLampes([0, 0.72, 0.6, 0.45, 0.8, 0, v.length / 8, i.length, ...v, ...i], lampe);
+    const c = cuire({ ...base, meubles: m, foyers: foyersEnNombres(lampe) }) as Cuit;
+    const fond: number[] = [];
+    for (let k = 0; k < c.meubles[6]; k++) { const o = 8 + k * 8; if (c.meubles[o + 4] > 0.9 && c.meubles[o + 2] < 0.01 && Math.abs(c.meubles[o] - 1.5) < 0.5) fond.push(c.meubles[o + 6]); }
+    expect(fond.length).toBeGreaterThan(4);
+    const devant = jourA(c.meubles, 1.5, 0.15, 0.9);
+    for (const f of fond) expect(f).toBeGreaterThan(devant * 0.85);
+  });
 });

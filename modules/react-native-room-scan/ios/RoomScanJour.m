@@ -685,12 +685,17 @@ void jour_part(void *poignee, int32_t etape, int32_t part, int32_t sur) {
     if (j->faces[i].lampe) peindreLesLampes(j, &j->faces[i], part, sur);
   }
   if (etape == 0) for (int d = part; d < j->nDessus; d += sur) {
-    /* On part du premier cube d'air au-dessus du plateau : le plateau ne se fait pas d'ombre. */
-    for (float e = 1.05f; e < 3; e += 0.65f) {
-      P3 q = plus(j->dPos[d], (P3){0, 1, 0}, j->h * e);
+    /* On part du cube d'air le plus proche, au-dessus du plateau : il ne se fait pas d'ombre. Un
+       plateau collé au mur a son bord dans le mur : ce bord lit la lumière un pas plus loin. */
+    static const float cotes[8][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, 0.7f}, {-0.7f, -0.7f}};
+    static const float ecarts[4] = {0, 1.0f, 1.7f, 2.6f};
+    for (int c = 0, vu = 0; c < 4 && !vu; c++) for (float e = 1.05f; e < 3 && !vu; e += 0.65f) for (int d8 = 0; d8 < (c ? 8 : 1) && !vu; d8++) {
+      P3 base = plus(j->dPos[d], (P3){cotes[d8][0], 0, cotes[d8][1]}, j->h * ecarts[c]);
+      P3 q = plus(base, (P3){0, 1, 0}, j->h * e);
       if (!air(j, q)) continue;
       j->dLampe[d] = lampesDirectes(j, q, j->dNor[d], &j->dDore[d]);
-      break;
+      j->dPos[d] = base;
+      vu = 1;
     }
   }
   /* Un point sur `sur` : les parts pèsent toutes le même poids. */
@@ -870,11 +875,14 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       int x0 = x / f->fin, y0 = y / f->fin, x1 = x0 + 1 < f->nu ? x0 + 1 : x0, y1 = y0 + 1 < f->nv ? y0 + 1 : y0;
       float kx = (float)(x % f->fin) / f->fin, ky = (float)(y % f->fin) / f->fin;
       float e = (t[y0 * f->nu + x0] * (1 - kx) + t[y0 * f->nu + x1] * kx) * (1 - ky) + (t[y1 * f->nu + x0] * (1 - kx) + t[y1 * f->nu + x1] * kx) * ky;
-      float l = exposer(j, e), rayon = f->flaque ? f->flaque[y * L + x] : so[y0 * f->nu + x0], ambre = 0;
+      const int q[4] = {y0 * f->nu + x0, y0 * f->nu + x1, y1 * f->nu + x0, y1 * f->nu + x1};
+      const float w[4] = {(1 - kx) * (1 - ky), kx * (1 - ky), (1 - kx) * ky, kx * ky};
+      float l = exposer(j, e), rayon = 0, ambre = 0;
+      /* Le soleil d'un mur garde sa mesure large, même peint plus fin : entre deux points, il se fond. */
+      if (f->flaque) rayon = f->flaque[y * L + x];
+      else for (int c = 0; c < 4; c++) rayon += w[c] * so[q[c]];
       if (f->lampe) {
         float k = 0, d = 0;
-        const int q[4] = {y0 * f->nu + x0, y0 * f->nu + x1, y1 * f->nu + x0, y1 * f->nu + x1};
-        const float w[4] = {(1 - kx) * (1 - ky), kx * (1 - ky), (1 - kx) * ky, kx * ky};
         for (int c = 0; c < 4; c++) { k += w[c] * la[q[c]]; d += w[c] * ld[q[c]]; }
         l = melanger(l, k + f->lampe[y * L + x], d + f->dore[y * L + x], k, f->n.y > 0.9f ? CRETE_SOL : CRETE, &ambre);
       }
@@ -916,6 +924,7 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       int dessus = j->nDessus > 0 && estUnDessus(v) ? d1++ : -1;
       if (!fini(v, 7)) continue;
       P3 p = {v[0] + v[3] * 0.12f, v[1] + v[4] * 0.12f, v[2] + v[5] * 0.12f};
+      if (dessus >= 0) { p.x += j->dPos[dessus].x - v[0]; p.z += j->dPos[dessus].z - v[2]; }
       float q[3] = {(p.x - j->o.x) / PAS_LACHE, (p.y - j->o.y) / PAS_LACHE, (p.z - j->o.z) / PAS_LACHE};
       int g[3] = {(int)floorf(q[0]), (int)floorf(q[1]), (int)floorf(q[2])};
       if (g[0] < 0 || g[1] < 0 || g[2] < 0 || g[0] + 1 >= j->lx || g[1] + 1 >= j->ly || g[2] + 1 >= j->lz) continue;
