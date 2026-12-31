@@ -93,12 +93,17 @@ export function DefsAppareils() {
       </LinearGradient>
       {/* La lumière d'une applique, qui part de ses lèvres, lave le mur et
           s'y éteint : vers le haut au-dessus d'elle, vers le bas dessous. */}
-      <RadialGradient id="app-lueur-haut" cx="0.5" cy="1" r="0.75">
+      <RadialGradient id="app-lueur-haut" cx="0.5" cy="1" r="0.5">
         <Stop offset="0" stopColor={C.lumiere} stopOpacity={0.9} />
         <Stop offset="1" stopColor={C.lumiere} stopOpacity={0} />
       </RadialGradient>
-      <RadialGradient id="app-lueur-bas" cx="0.5" cy="0" r="0.75">
+      <RadialGradient id="app-lueur-bas" cx="0.5" cy="0" r="0.5">
         <Stop offset="0" stopColor={C.lumiere} stopOpacity={0.9} />
+        <Stop offset="1" stopColor={C.lumiere} stopOpacity={0} />
+      </RadialGradient>
+      {/* Un globe, un disque, une barre : la lumière part de tout leur tour. */}
+      <RadialGradient id="app-lueur-tour" cx="0.5" cy="0.5" r="0.5">
+        <Stop offset="0.3" stopColor={C.lumiere} stopOpacity={0.9} />
         <Stop offset="1" stopColor={C.lumiere} stopOpacity={0} />
       </RadialGradient>
       {/* L'ombre portée d'une plaque sur le mur. */}
@@ -371,13 +376,20 @@ function Mecanisme({ kind, x, y, u }: { kind: FixtureKind; x: number; y: number;
 function Applique({ u, l }: { u: U; l: LuminaireComplet }) {
   const d = luminaireDeFace(l);
   const forme = modeleDe(l.modele)?.forme;
-  const W = Math.max(24, (d.x1 - d.x0) * 1.5);
-  const H = Math.max(12, W / 2);
+  const [L, B] = [d.x1 - d.x0, d.y1 - d.y0];
+  // Deux lames, dessus et dessous ; un faisceau, dessous ; ou tout autour.
+  const lames = l.modele === 'applique-haut-bas' || l.modele === 'applique-abat-jour';
+  const W = Math.max(28, L * 2);
+  const H = W;
   const force = 0.35 + 0.65 * l.intensite;
   return (
     <G>
-      {forme !== 'cone' && <Rect x={-u(W / 2)} y={-u(d.y1 + H)} width={u(W)} height={u(H)} fill="url(#app-lueur-haut)" opacity={force} />}
-      <Rect x={-u(W / 2)} y={-u(d.y0)} width={u(W)} height={u(H)} fill="url(#app-lueur-bas)" opacity={force} />
+      {lames && <Rect x={-u(W / 2)} y={-u(d.y1 + H)} width={u(W)} height={u(H)} fill="url(#app-lueur-haut)" opacity={force} />}
+      {lames || forme === 'cone' ? (
+        <Rect x={-u(W / 2)} y={-u(d.y0)} width={u(W)} height={u(H)} fill="url(#app-lueur-bas)" opacity={force} />
+      ) : (
+        <Rect x={-u(L / 2 + 12)} y={-u(d.y1 + 12)} width={u(L + 24)} height={u(B + 24)} fill="url(#app-lueur-tour)" opacity={force} />
+      )}
       {d.aplats.map((a, k) => (
         <Path
           key={k}
