@@ -4701,8 +4701,10 @@ export function buildScene(
  */
 const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i;
 const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|meubleangle|ilot|evier|colonne(four|cuisine))/i;
+/** Posée à distance du mur : ni faïence derrière elle — un panneau de carreaux y flottait, seul —, ni plinthe coupée. */
+const EN_ILOT = /^(sur-mesure:)?baignoireilot/i;
 const estEncastre = (m: PoseDeMeuble): boolean =>
-  m.yb < 0.05 && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+  m.yb < 0.05 && !EN_ILOT.test(m.modele ?? '') && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
 
 /** Ce qu'un élément appelle sur son mur : de la faïence, ou une crédence (voir `revetements`). */
 const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
