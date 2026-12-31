@@ -14,7 +14,7 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
+import { CarteDuMenu, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
 import { frCategory } from '../geometry/furniture';
 import { catalogItem } from '../geometry/catalogue';
 import type { PromptData } from './Sheet';
@@ -25,6 +25,8 @@ import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
 import { lireMetres } from '../ui/saisieCote';
 import { Presse } from './Presse';
+import { CroixFermer } from './CroixFermer';
+import { IconeDuMeuble } from './IconeDuMeuble';
 
 const fr2 = (v: number) => v.toFixed(2).replace('.', ',');
 
@@ -189,7 +191,6 @@ export function ObjectBar({
   onHeight,
   onNudge,
   onPlacer,
-  onDupliquer,
   onRemplacer,
   passage,
   sol,
@@ -201,6 +202,8 @@ export function ObjectBar({
   onMeridienne,
   onVerrou,
   onRecoller,
+  onFermer,
+  onHauteur,
 }: {
   object: ObjectData;
   /** Les styles de l'écran : le bandeau partage ceux des autres barres. */
@@ -226,8 +229,6 @@ export function ObjectBar({
    * flèches avancent d'un centimètre, et il fallait en compter quarante.
    */
   onPlacer?: () => void;
-  /** Un meuble de plus, le même : les chaises d'une table, deux chevets. */
-  onDupliquer?: () => void;
   /** Ce n'est pas ce meuble-là : le catalogue s'ouvre pour le remplacer, à sa place. */
   onRemplacer?: () => void;
   /**
@@ -280,6 +281,9 @@ export function ObjectBar({
    * une poutre. Pour un caisson seulement (l'écran ne le passe qu'à lui).
    */
   onRecoller?: () => void;
+  /** La croix : les mesures se referment, la fiche du meuble revient. */
+  onFermer?: () => void;
+  onHauteur?: (h: number) => void;
 }) {
   const verrou = estVerrouille(object);
   const lu = useLuDansLeBandeau();
@@ -379,7 +383,7 @@ export function ObjectBar({
   );
 
   return (
-    <CarteDuMenu style={styles.bandeau}>
+    <CarteDuMenu style={styles.bandeau} onHauteur={onHauteur}>
       {/*
         TROIS RANGÉES, ET RIEN N'EST PARTI — relevé du patron : « réduis le
         bloc d'édition de meuble comme tu peux intelligemment, il prend trop
@@ -404,7 +408,7 @@ export function ObjectBar({
         l'amputer.
       */}
       <View style={[styles.bandeauEntete, local.entete]}>
-        <IconeBandeau icone={SOLAIRES.meubles} styles={styles} />
+        <IconeDuMeuble meuble={object} teinte={palette.inkSoft} />
         {verrou ? (
           /* Le cadenas devant le nom : on sait pourquoi rien ne bouge. */
           <View accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
@@ -433,16 +437,14 @@ export function ObjectBar({
             )}
           </Presse>
         )}
+        {onFermer && <CroixFermer nom="Fermer les mesures" onFermer={onFermer} style={local.croix} />}
         {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
-            d'eux le nom disparaissait. Ceux qui sont déjà autour du meuble
-            (pivoter, plusieurs, dupliquer, retirer) ne se répètent pas ici :
-            sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
+            d'eux le nom disparaissait. Ceux de sa fiche (tourner, dupliquer,
+            plusieurs, retirer) ne se répètent pas ici : sur un petit iPhone,
+            la carte cachait le meuble qu'on règle. */}
         <View style={[styles.bandeauGestes, local.gestes]}>
           {onPlacer && !verrou &&
             geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
-          {/* Verrouillé, le bouton du plan laisse sa place au cadenas. */}
-          {onDupliquer && verrou &&
-            geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, palette.blue, onDupliquer)}
           {onRemplacer &&
             geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
           {onRecoller && !verrou &&
@@ -602,6 +604,7 @@ const local = StyleSheet.create({
   /** Une cote verrouillée : lue, pas ouverte. */
   fige: { opacity: 0.6 },
   entete: { flexWrap: 'wrap' },
+  croix: { marginLeft: 'auto' },
   gestes: { width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' },
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },

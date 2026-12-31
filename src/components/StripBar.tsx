@@ -69,7 +69,8 @@ export interface StripAction {
    *
    * Ce qui s'écrit sous une pastille est donc UN mot. L'étiquette parlée,
    * elle, garde sa phrase entière : c'est elle que lit la synthèse vocale,
-   * et elle a tout le temps de la dire.
+   * et elle a tout le temps de la dire. Quand un mot ne suffit pas, un retour
+   * à la ligne le met sur deux : « Choisir / plusieurs ».
    */
   mot?: string;
   /**
@@ -155,9 +156,12 @@ export const ECHO_PX = 18;
  */
 export function CarteDuMenu({
   style,
+  onHauteur,
   children,
 }: {
   style: object;
+  /** Sa hauteur, dès qu'elle est posée : le plan monte s'il le faut (voir `leveePourLaFiche`). */
+  onHauteur?: (h: number) => void;
   children: React.ReactNode;
 }) {
   const c = useTheme();
@@ -231,6 +235,7 @@ export function CarteDuMenu({
       testID="bulle-du-menu"
       onLayout={(e) => {
         const { width, height } = e.nativeEvent.layout;
+        onHauteur?.(height);
         if (!taille || Math.abs(taille.w - width) > 1 || Math.abs(taille.h - height) > 1) {
           setTaille({ w: width, h: height });
         }
@@ -460,7 +465,9 @@ export function StripBar({
   gene,
   actions,
   icone,
+  dessin,
   onFermer,
+  onHauteur,
   styles,
   illustration,
 }: {
@@ -490,13 +497,16 @@ export function StripBar({
    * silhouette par défaut mentirait sur ce qui est sélectionné.
    */
   icone?: string;
+  /** À la place de `icone`, quand la silhouette se calcule (voir `IconeDuMeuble`). */
+  dessin?: React.ReactNode;
   /** La croix : désélectionne. */
   onFermer?: () => void;
+  onHauteur?: (h: number) => void;
   styles: Record<string, object>;
 }) {
   const lu = useLuDansLeBandeau();
   return (
-    <CarteDuMenu style={styles.bandeau}>
+    <CarteDuMenu style={styles.bandeau} onHauteur={onHauteur}>
       {/*
         PARTIE HAUTE : CE QU'ON A TOUCHÉ.
 
@@ -510,7 +520,7 @@ export function StripBar({
         doit pas se couper au milieu d'un mot.
       */}
       <View style={styles.bandeauEntete}>
-        <IconeBandeau icone={icone} styles={styles} />
+        {dessin ?? <IconeBandeau icone={icone} styles={styles} />}
         <View style={styles.bandeauTexte}>
           <CoteEnVol
             cote={strong}
@@ -583,7 +593,7 @@ export function StripBar({
               /* Gros caractères : le mot est plafonné (PLAFOND_BARRE), la
                  loupe d'iOS le montre en grand sur un appui long. */
               accessibilityShowsLargeContentViewer
-              accessibilityLargeContentTitle={a.mot ?? a.label}
+              accessibilityLargeContentTitle={(a.mot ?? a.label).replace('\n', ' ')}
               /* Quarante points dessinés, quarante-huit sous le doigt. */
               hitSlop={DEBORD_DOIGT}
               onPress={a.onPress}>
@@ -610,7 +620,7 @@ export function StripBar({
           return (
             <View key={a.label} style={styles.bandeauCellule}>
               {bouton}
-              <Text style={styles.bandeauMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+              <Text style={styles.bandeauMot} numberOfLines={a.mot?.includes('\n') ? 2 : 1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {a.mot ?? a.label}
               </Text>
             </View>

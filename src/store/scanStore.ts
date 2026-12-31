@@ -21,7 +21,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
-import { emporterLesPrises } from '../geometry/auto';
+import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -227,6 +227,7 @@ import {
 } from '../geometry/electrical';
 import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
+import { emmenerLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
@@ -3124,6 +3125,22 @@ export function mursDAccroche(
   return (x, z, tenu) => accrocherAuMur({ x, z }, box, jeu.walls, faces, contours, tenu);
 }
 
+/**
+ * LA TABLE ET SES CHAISES, lues une fois au début du geste, et où elles vont
+ * quand elle bouge. Contre les murs de son étage seulement : ceux du dessous
+ * ne l'arrêtent pas. Null pour ce que rien ne suit.
+ */
+export function tableeAuDoigt(
+  st: Pick<ScanState, 'walls' | 'openings' | 'rooms' | 'fixtures' | 'photos' | 'objects' | 'ceiling' | 'niveauCourant'>,
+  id: string,
+): { tablee: Tablee; suivre: (table: ObjectData) => ObjectData[] } | null {
+  const tablee = tableeDe(st.objects.find((o) => o.id === id), st.objects);
+  if (!tablee) return null;
+  const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === tablee.table.roomId)) ?? st.niveauCourant);
+  const faces = facesDesMurs(walls);
+  return { tablee, suivre: (table) => emmenerLesChaises(tablee, table, walls, faces) };
+}
+
 /** `setObjectYaw` sans l'écriture. */
 export function meubleTourne(obj: ObjectData, yaw: number): ObjectData | null {
   if (!sontFinis(yaw)) return null;
@@ -4814,9 +4831,9 @@ export interface ScanState {
     fixtures: Fixture[],
     ceiling: CeilingFixture[],
     /** Points déjà posés à relier à une commande : voir `LienAuto`. */
-    liens?: { ceilingId: string; commandeId: string }[],
-    /** Interrupteurs déjà posés qui deviennent des va-et-vient. */
-    enVaEtVient?: string[],
+    liens?: LienAuto[],
+    /** Interrupteurs déjà posés, tels qu'ils deviennent : voir `PoseAuto.changes`. */
+    changes?: Fixture[],
   ) => void;
   /**
    * POSE UNE PROPOSITION D'ÉCLAIRAGE : l'ancien éclairage de la pièce part, le
@@ -4870,7 +4887,21 @@ export interface ScanState {
    * : la clé d'historique du geste dont il est la queue (le glisser par
    * défaut, la rotation quand on vient de tourner).
    */
-  rangerMeuble: (id: string, x: number, z: number, cle?: string, sansHistorique?: boolean) => void;
+  rangerMeuble: (
+    id: string,
+    x: number,
+    z: number,
+    cle?: string,
+    sansHistorique?: boolean,
+    /** Ceux qui le suivent : ils n'arrêtent pas la table qui les emmène. */
+    saufEux?: string[],
+  ) => void;
+  /**
+   * Pose les chaises là où leur table les a emmenées (voir `geometry/tablee`),
+   * depuis leurs places du début du geste. `cle` : celle du geste dont c'est la
+   * queue — un seul « Annuler » pour la table et ses chaises.
+   */
+  suivreLaTable: (tablee: Tablee | null, cle: string) => void;
   resizeObject: (id: string, width: number, depth: number) => void;
   /**
    * LA TROISIÈME COTE, et la hauteur à laquelle elle commence.
@@ -5590,7 +5621,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     Tant qu'on ne fait que tourner, chaque quart se range depuis la place
     d'avant le premier : quatre quarts reviennent où l'on était.
   */
-  const ancresDeRotation = new Map<string, { depart: Pt; apres: Pt }>();
+  const ancresDeRotation = new Map<string, { depart: Pt; apres: Pt; tablee: Tablee | null; posees: ObjectData[] }>();
 
   /*
     L'AVENIR : CE QU'UNE ANNULATION A RETIRÉ.
@@ -14222,6 +14253,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const ancre = ancresDeRotation.get(id);
       const depart =
         ancre && Math.hypot(ancre.apres.x - ici.x, ancre.apres.z - ici.z) < 1e-4 ? ancre.depart : ici;
+      // Ses chaises aussi reviennent où elles étaient au quatrième quart, si personne n'y a touché entre-temps.
+      const tablee =
+        ancre?.tablee && depart === ancre.depart && ancre.posees.every((c) => get().objects.includes(c))
+          ? ancre.tablee
+          : tableeDe(avant, get().objects);
       pushHistory(`rotate:${id}`);
       /*
         LE QUART DE TOUR RETOMBE D'APLOMB AVEC LES MURS — peaufinage MEUBLES :
@@ -14254,19 +14290,39 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         faisait pivoter entrait de 53 à 66 cm dans la maçonnerie. Le quart de
         tour finit comme un glisser, sous la même annulation.
       */
-      get().rangerMeuble(id, depart.x, depart.z, `rotate:${id}`);
+      const siennes = (tablee?.chaises ?? []).map((c) => c.id);
+      get().rangerMeuble(id, depart.x, depart.z, `rotate:${id}`, false, siennes);
+      get().suivreLaTable(tablee, `rotate:${id}`);
       const o = get().objects.find((x) => x.id === id);
-      if (o) ancresDeRotation.set(id, { depart, apres: { x: o.transform[12], z: o.transform[14] } });
+      if (o)
+        ancresDeRotation.set(id, {
+          depart,
+          apres: { x: o.transform[12], z: o.transform[14] },
+          tablee,
+          posees: get().objects.filter((x) => siennes.includes(x.id)),
+        });
     }),
 
     setObjectYaw: sansTraceSiRien<Parameters<ScanState['setObjectYaw']>>((id, yaw) => {
       if (!sontFinis(yaw) || estVerrouille(get().objects.find((o) => o.id === id))) return;
+      const tablee = tableeDe(get().objects.find((o) => o.id === id), get().objects);
       pushHistory(`yaw:${id}`);
       set({
         // Tourné à la main : plus aucun mur ne le retournera.
         objects: get().objects.map((o) => (o.id === id ? { ...(meubleTourne(o, yaw) ?? o), capAuto: undefined } : o)),
         dirty: true,
       });
+      get().suivreLaTable(tablee, `yaw:${id}`);
+    }),
+
+    suivreLaTable: sansTraceSiRien<Parameters<ScanState['suivreLaTable']>>((tablee, cle) => {
+      const st = get();
+      const table = tablee && st.objects.find((o) => o.id === tablee.table.id);
+      if (!tablee || !table) return;
+      const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === table.roomId)) ?? st.niveauCourant);
+      const la = new Map(emmenerLesChaises(tablee, table, walls, facesDesMurs(walls), st.objects).map((c) => [c.id, c]));
+      pushHistory(cle);
+      set({ objects: st.objects.map((o) => la.get(o.id) ?? o), dirty: true });
     }),
 
     /**
@@ -14275,17 +14331,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * Un seul pas d'historique : c'est UN geste pour l'électricien, même s'il
      * ajoute quinze appareils. Devoir annuler quinze fois serait une punition.
      */
-    poserDAuto: (fixtures, ceiling, liens = [], enVaEtVient = []) => {
+    poserDAuto: (fixtures, ceiling, liens = [], changes = []) => {
       if (fixtures.length === 0 && ceiling.length === 0 && liens.length === 0) return;
       pushHistory('normesAuto');
       const st = get();
       // Les points déjà posés qu'on relie, dans le même « Annuler » (peaufinage ÉLECTRICITÉ).
-      const relier = <T extends CeilingFixture | Fixture>(c: T): T => {
-        const l = liens.filter((x) => x.ceilingId === c.id).map((x) => x.commandeId);
-        return l.length > 0 ? { ...c, commands: [...new Set([...(c.commands ?? []), ...l])] } : c;
-      };
+      const relier = <T extends CeilingFixture | Fixture>(c: T): T => ({ ...c, ...liensApres(c, liens) });
       set({
-        fixtures: [...st.fixtures.map((f) => (enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...fixtures].map(relier),
+        fixtures: [...st.fixtures.map((f) => changes.find((c) => c.id === f.id) ?? f), ...fixtures].map(relier),
         ceiling: [...st.ceiling, ...ceiling].map(relier),
         dirty: true,
       });
@@ -14542,6 +14595,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         C'est l'un des rares défauts qu'on ne signale jamais, parce qu'on
         croit avoir mal appuyé. Voir `annulerunefois`.
       */
+      const tablee = tableeDe(obj, st.objects);
       pushHistory(`moveObject:${id}`);
       /*
         EN LIBRE, LE MAGASIN N'ARBITRE PLUS.
@@ -14564,6 +14618,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           objects: st.objects.map((o) => (o.id === id && pose ? pose : o)),
           dirty: true,
         });
+        get().suivreLaTable(tablee, `moveObject:${id}`);
         return;
       }
       /*
@@ -14587,7 +14642,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         Le rabotage réversible qui vivait ici disparaît avec elles : les
         cotes rendues sont TOUJOURS celles du catalogue.
       */
-      get().rangerMeuble(id, x, z);
+      get().rangerMeuble(id, x, z, undefined, false, tablee?.chaises.map((c) => c.id));
+      get().suivreLaTable(tablee, `moveObject:${id}`);
     }),
 
     /*
@@ -14638,7 +14694,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pour changer une commode de pièce est LE geste que le doigt sait faire.
       Le ranger dans son ancienne pièce le ferait revenir sur ses pas.
     */
-    rangerMeuble: sansTraceSiRien<Parameters<ScanState['rangerMeuble']>>((id, x, z, cle, sansHistorique) => {
+    rangerMeuble: sansTraceSiRien<Parameters<ScanState['rangerMeuble']>>((id, x, z, cle, sansHistorique, saufEux) => {
       /*
         LA MÊME CLÉ QUE LE GLISSEMENT — le lâcher en est la QUEUE, pas un
         geste de plus.
@@ -14741,7 +14797,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const voisins = st.objects
         .filter((o) => o.id !== id && roomOf(o) === piece)
         // Tourner la table à manger la faisait sauter de 1,20 m, chassée par ses propres chaises.
-        .filter((o) => !(o.category === 'chair' && glisseDessous(o, obj)))
+        .filter((o) => !(o.category === 'chair' && glisseDessous(o, obj)) && !saufEux?.includes(o.id))
         .map((o) => ({
           cx: o.transform[12],
           cz: o.transform[14],

@@ -62,7 +62,7 @@ it('« Placer le meuble » et le plan disent la même distance, pour chaque meub
   let lues = 0;
   for (const o of st().objects.filter((x) => !x.nom)) {
     act(() => plan().onSelectObject(o.id));
-    if (!plan().showObjectDims) act(() => plan().onToggleObjectDims());
+    if (!plan().showObjectDims) appuyer('Mesures du meuble');
     act(() => jest.advanceTimersByTime(400));
     const auPlan = t.root.findAll((n) => n.type === G && n.props.testID === 'degagement').map((n) => texte(n.findByType(SvgText).props.children));
     if (!auPlan.length || !t.root.findAll((n) => n.props?.accessibilityLabel === 'Placer au centimètre').length) continue;
@@ -85,7 +85,7 @@ it('« Placer le meuble » : le canapé et le lit s’arrêtent à ce qu’ils t
   let dits = 0;
   for (const o of st().objects.filter((x) => /^(sofa|bed)$/.test(x.category)).slice(0, 2)) {
     act(() => plan().onSelectObject(o.id));
-    if (!plan().showObjectDims) act(() => plan().onToggleObjectDims());
+    if (!plan().showObjectDims) appuyer('Mesures du meuble');
     act(() => jest.advanceTimersByTime(400));
     appuyer('Placer au centimètre');
     const cotes = feuille().actions.length;
@@ -136,7 +136,7 @@ it('la mesure s’arrête au premier obstacle : ni la chaise de la table, ni le 
 it('« Cotes du meuble » : la hauteur se dit « Du sol »', () => {
   ouvrir();
   act(() => plan().onSelectObject(st().objects.find((o) => o.category === 'table')!.id));
-  act(() => plan().onToggleObjectDims());
+  appuyer('Mesures du meuble');
   expect(mots()).toContain('Du sol');
   expect(mots()).not.toContain('Pose');
   expect(mots().filter((m) => /maintenir/.test(m))).toHaveLength(1);
