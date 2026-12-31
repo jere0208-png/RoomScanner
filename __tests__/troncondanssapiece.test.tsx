@@ -81,7 +81,8 @@ function auMetre(w: { a: Pt; b: Pt }, t0: number, t1: number, nu: Pt[]): number 
 it('chaque chiffre d’un refend est la mesure de la pièce où on le lit', () => {
   act(() => st().ouvrirExemple());
   const parts = roomParts(st().walls, st().rooms);
-  const chiffres = monter({ zoom: 1.5, ox: 0, oy: 0, rot: 0 });
+  // Les plus courts (0,33) ne s'écrivent qu'une fois leur mur plus long qu'eux.
+  const chiffres = monter({ zoom: 1.8, ox: 0, oy: 0, rot: 0 });
   let lus = 0;
   let differents = 0;
   const fautes: string[] = [];

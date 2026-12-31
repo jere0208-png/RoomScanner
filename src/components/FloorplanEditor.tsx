@@ -505,7 +505,12 @@ import {
   encreDuNom,
   encreDuPlan,
   RESSERRES_DES_NOMS,
+  CORPS_DES_COTES,
+  CORPS_SUR_L_IMAGE,
   ENCRE_MAX_DES_COTES,
+  ENCRE_MAX_DU_CHOISI,
+  GRANDE_PIECE,
+  SERRE_DES_GRANDES,
   ENCRE_MAX_DES_NOMS,
   contreEncre,
   ENCRE_MAX_DES_TRAITS,
@@ -2225,6 +2230,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const encreTraits = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_MAX_DES_TRAITS);
   const encreTextes = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_MAX_DES_NOMS);
   const encreCotes = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_MAX_DES_COTES);
+  const encreDuChoisi = pleinCadre ? 1 : encreDuPlan(view.zoom, ENCRE_MAX_DU_CHOISI);
+  const corpsDesCotes = pleinCadre ? CORPS_SUR_L_IMAGE : CORPS_DES_COTES;
   const surFeuille = (encre: number) => view.zoom / encre;
   const cadrerLaFeuille = (zoom: number, rot: number) => (baseMapping ? { ...cadrerLePlan(baseMapping, { zoom, rot, ox: 0, oy: 0 }, centre), tour: rot - rotDOuverture.current } : null);
   // L'angle du dessin : celui de la vue à l'ouverture et au recadrage, puis il attend (voir `tourDeLaFeuille`).
@@ -2859,7 +2866,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const placesHors: Boite[] = [];
     // Les cotes totales sont tracées au large : un nom sorti ne s'écrit ni sur leur trait, ni sur leur chiffre.
     for (const { a, b, longueur } of cotesTotales) {
-      const m = encombrement(`${longueur.toFixed(2)} m`, 10.5, lectureDuTrait(a, b, mMots.tour).angle);
+      const m = encombrement(`${longueur.toFixed(2)} m`, corpsDesCotes.totale, lectureDuTrait(a, b, mMots.tour).angle);
       placesHors.push(boiteDePoints([a, b]), { x: (a.x + b.x - m.w) / 2 - 4, y: (a.y + b.y - m.h) / 2 - 2, w: m.w + 8, h: m.h + 4 });
     }
     const contoursPx = parts
@@ -3177,7 +3184,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Le nom entier au ras d'un meuble vaut mieux que son abrégé avec de l'air.
       const enClair = essais.filter(([essai]) => !abrege(essai));
       const enBref = essais.filter(([essai]) => abrege(essai));
-      premier: for (const [lot, gardes] of [[enClair, aeres], [enClair, serres], [enClair, obstacles], [enBref, aeres], [enBref, obstacles]] as const) {
+      // Le nom d'une grande pièce ne descend sous les cotes que s'il ne tient pas autrement.
+      const grande = !pleinCadre && (part.surface?.area ?? 0) >= GRANDE_PIECE;
+      const auLarge = grande ? enClair.filter(([, f]) => f >= SERRE_DES_GRANDES) : [];
+      premier: for (const [lot, gardes] of [
+        [auLarge, aeres], [auLarge, serres], [auLarge, obstacles],
+        [enClair, aeres], [enClair, serres], [enClair, obstacles], [enBref, aeres], [enBref, obstacles],
+      ] as const) {
         for (const [essai, f] of lot) {
           const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
           const trouve = chercher(essai, juste, f);
@@ -3345,7 +3358,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [
     echelleImage, cadreDesNoms, rotMots, parts, partOf, facesPlan, roomById, objects, openings, pivots, ceiling, showCeiling,
     showFixtures, fixtures, walls, quads, dehorsDesMurs, lodDesNoms, showSurfaces, showMeasures, editable, mMots,
-    cotesTotales, pastillesPosees, pleinCadre,
+    cotesTotales, pastillesPosees, pleinCadre, corpsDesCotes,
   ]);
   const amples = pleinCadre ? '' : [...nomsRanges].filter(([, car]) => nomEcrit(car, view.zoom) !== car).map(([id]) => id).join(' ');
   /** Les noms tels qu'on les lit. */
@@ -3544,7 +3557,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           items.push({
             id: `w:${w.id}`,
             places,
-            taille: encombrement(texte, 10, angle),
+            taille: encombrement(texte, corpsDesCotes.mur, angle),
             // La longueur du mur départage : c'est la grande cote qu'on lit.
             poids: 1000 + longueur,
           });
@@ -3560,7 +3573,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const mil = milieuDe(cle, a, b, run.t0, run.t1);
           const texte = run.length.toFixed(2).replace('.', ',');
           const longueurPx = (run.t1 - run.t0) * norm;
-          if (!petiteCoteLisible(run.length, longueurPx, texte.length * 9.5 * 0.55)) return;
+          if (!petiteCoteLisible(run.length, longueurPx, texte.length * corpsDesCotes.troncon * 0.55)) return;
           /*
             UN TRONÇON GLISSE MOINS LOIN QU'UN MUR : il est plus court, et
             une cote poussée à son bout ne dit plus de quel morceau elle
@@ -3585,7 +3598,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           items.push({
             id: `r:${cle}`,
             places,
-            taille: encombrement(texte, 9.5, angle),
+            taille: encombrement(texte, corpsDesCotes.troncon, angle),
             poids: run.length,
           });
         });
@@ -3603,7 +3616,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       Il rend maintenant ses CANDIDATS. Voir `rangerLesCotes`.
     */
     return items;
-  }, [walls, dehorsDesMurs, facesPlan, parts, runsAuNu, editable, rooms.length]);
+  }, [walls, dehorsDesMurs, facesPlan, parts, runsAuNu, editable, rooms.length, corpsDesCotes]);
 
   /**
    * TOUTES LES ÉTIQUETTES DU PLAN, ARBITRÉES ENSEMBLE.
@@ -4715,6 +4728,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             longueur={longueurDuCote(w, pose)}
             longueurEnVol={longueurEnVol}
             selected={false}
+            corps={corpsDesCotes.mur}
           />
         ),
       });
@@ -4735,7 +4749,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 place={pose}
                 angle={angle}
                 texte={longueurDuTroncon(w, ri, pose).toFixed(2).replace('.', ',')}
-                corps={9.5}
+                corps={corpsDesCotes.troncon}
                 teinte={run.kind === 'mur' ? c.inkSoft : c.blue}
                 trait={c.inkFaint}
                 fond={c.surface}
@@ -4765,8 +4779,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             place={m}
             angle={lectureDuTrait(a, b, mMots.tour).angle}
             texte={`${t.longueur.toFixed(2).replace('.', ',')} m`}
-            corps={10.5}
-            teinte={c.ink}
+            corps={corpsDesCotes.totale}
+            gras={pleinCadre ? '700' : '600'}
+            teinte={pleinCadre ? c.ink : c.inkSoft}
             fond={c.surface}
             marge={3}
             rond={0}
@@ -4777,7 +4792,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return out;
   }, [
     walls, mMots, showMeasures, cotesArbitrees, cotesTotales, detail, runsAuNu, longueurDuCote,
-    longueurDuTroncon, longueurEnVol, selectedWallId, c,
+    longueurDuTroncon, longueurEnVol, selectedWallId, c, corpsDesCotes, pleinCadre,
   ]);
 
   const coucheDesReperes = useMemo(() => {
@@ -5556,7 +5571,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const pose = cotesArbitrees.poses.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId) return null;
       const ancre = pose.attache ?? pose.pied ?? pose;
-      const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, 10);
+      const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
       const [x, y] = [pose.x - ancre.x, pose.y - ancre.y];
       return (
         <SousLeMot key={`doigt-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
@@ -5571,7 +5586,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </SousLeMot>
       );
     });
-  }, [mMots, editable, showMeasures, walls, cotesArbitrees, selectedWallId, longueurDuCote, reduitCotes, appuiDuMur]);
+  }, [mMots, editable, showMeasures, walls, cotesArbitrees, selectedWallId, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -5626,7 +5641,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   };
 
   /** Points par mètre, comptés en points d'encre : la place qu'a un chiffre entre deux murs. */
-  const echelleLue = mapping ? mapping.scale / encreCotes : 0;
+  const echelleLue = mapping ? mapping.scale / encreDuChoisi : 0;
   /** Le meuble dont on cote les dégagements : le choisi, s'il se voit. */
   const meubleCote = selectedObjectId && showFurniture && showObjectDims ? meublesDuNiveau.find((x) => x.id === selectedObjectId) : undefined;
   /*
@@ -5760,7 +5775,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const w = largeurDeMesure(texte);
           const encreDuMot = vive || cle === selectedMesureId ? c.blue : c.ink;
           return (
-            <EtiquetteDuPlan key={cle} ancre={p} boite={{ x: p.x - w / 2 - 1, y: p.y - 11, w: w + 2, h: 22 }} mots={texte} droit max={ENCRE_MAX_DES_COTES}>
+            <EtiquetteDuPlan key={cle} ancre={p} boite={{ x: p.x - w / 2 - 1, y: p.y - 11, w: w + 2, h: 22 }} mots={texte} droit max={ENCRE_MAX_DU_CHOISI}>
               <G>
                 <Rect x={p.x - w / 2} y={p.y - 10} width={w} height={20} rx={10} fill={c.surface} stroke={encreDuMot} strokeWidth={1} />
                 <SvgText x={p.x} y={p.y + 4} fill={encreDuMot} fontSize={12} fontWeight="700" textAnchor="middle">
@@ -6473,7 +6488,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   {!vive && editable ? (
                     <>
                       <LigneAViser x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} marge={22} />
-                      <SousLeMot ancre={{ x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }} reduit={encreCotes / encreTraits} tour={rotTraits - view.rot}>
+                      <SousLeMot ancre={{ x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }} reduit={encreDuChoisi / encreTraits} tour={rotTraits - view.rot}>
                         <Rect x={-largeurDeMesure(texteDeMesure(m)) / 2} y={-10} width={largeurDeMesure(texteDeMesure(m))} height={20} fill="transparent" />
                       </SousLeMot>
                     </>
@@ -7385,6 +7400,7 @@ const CoteDuMur = React.memo(function CoteDuMur({
   longueur,
   longueurEnVol,
   selected,
+  corps,
 }: {
   wall: WallSeg;
   mapping: EffMapping;
@@ -7393,6 +7409,7 @@ const CoteDuMur = React.memo(function CoteDuMur({
   longueur?: number;
   longueurEnVol: (id: string, plan: PlanEnVol, pose: { x: number; y: number } | undefined) => number | null;
   selected: boolean;
+  corps?: number;
 }) {
   const c = useTheme();
   const vol = usePlanEnVol((st) => st.plan?.murs.get(wall.id) ?? null);
@@ -7404,6 +7421,7 @@ const CoteDuMur = React.memo(function CoteDuMur({
       place={vol ? placeSurLeMur(place, wall, vol, mapping) : place}
       angle={lectureDuTrait(mapping.toPx(w.a), mapping.toPx(w.b), mapping.tour).angle}
       texte={`${(direct ?? longueur ?? segLength(w)).toFixed(2).replace('.', ',')} m`}
+      corps={corps}
       gras="600"
       teinte={selected ? c.blue : c.inkSoft}
       trait={c.inkFaint}

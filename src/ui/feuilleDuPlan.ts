@@ -55,12 +55,24 @@ export const ENCRE_MAX_DES_TRAITS = 5;
  * `contreEncre`.
  */
 export const ENCRE_MAX_DES_NOMS = 1.4;
-export const ENCRE_MAX_DES_COTES = 1.25;
+export const ENCRE_MAX_DES_COTES = 1.47;
+/** Le chiffre qu'on vient de demander (mur choisi, règle, dégagements) : plus gros dès l'ouverture, il s'arrête au même point. */
+export const ENCRE_MAX_DU_CHOISI = 1.25;
+/**
+ * LE NOM D'UNE PIÈCE PASSE AVANT SES COTES : on cherche d'abord où l'on est.
+ * Une cote ne s'écrit jamais plus gros que le nom d'une grande pièce, à aucun
+ * zoom. L'image partagée garde les siennes, plus grosses : elle ne s'agrandit pas.
+ */
+export const CORPS_DES_COTES = { mur: 8.5, troncon: 8.5, totale: 8.8 };
+export const CORPS_SUR_L_IMAGE: typeof CORPS_DES_COTES = { mur: 10, troncon: 9.5, totale: 10.5 };
+/** Au-delà, une pièce est grande : son nom ne descend pas sous `SERRE_DES_GRANDES`. */
+export const GRANDE_PIECE = 8;
+export const SERRE_DES_GRANDES = 0.85;
 
 /** De combien un nom se resserre à l'ouverture pour tenir dans sa pièce. */
 export const RESSERRES_DES_NOMS = [1, 0.85, 0.72];
 /** Jusqu'où grandit chaque mot : un nom resserré grandit avec son plan jusqu'à la même taille que les autres. */
-export const BORNES_DES_MOTS = [ENCRE_MAX_DES_COTES, ...RESSERRES_DES_NOMS.map((f) => ENCRE_MAX_DES_NOMS / f)];
+export const BORNES_DES_MOTS = [ENCRE_MAX_DU_CHOISI, ENCRE_MAX_DES_COTES, ...RESSERRES_DES_NOMS.map((f) => ENCRE_MAX_DES_NOMS / f)];
 export const encreDuNom = (zoom: number, serre: number): number => encreDuPlan(zoom, ENCRE_MAX_DES_NOMS / serre);
 
 export function encreDuPlan(zoom: number, max: number): number {

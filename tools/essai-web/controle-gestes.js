@@ -73,7 +73,15 @@ function sauts(films) {
   dire('mot qui se déplace', bouges); dire('mot qui change de taille', grossis); dire('mot qui disparaît', partis); dire('mot qui apparaît', venus);
   // Un aller-retour : le nombre de mots ou de traits qui tombe, puis revient.
   const min = Math.min(...suite.map((f) => Object.keys(f.traits).length)); const bas = Math.min(Object.keys(ref.traits).length, Object.keys(fin.traits).length); if (bas > 20 && min < bas * 0.7) out.push(`clignote | de ${bas} à ${min} traits, puis retour`);
+  for (const f of [ref, fin]) { const h = hierarchie(f); if (h) out.push(h); }
   return out;
+}
+/** On cherche d'abord où l'on est : aucune cote n'est plus grosse que le nom d'une pièce de plus de 8 m² (`CORPS_DES_COTES`). */
+function hierarchie(film) {
+  const mots = Object.values(film.mots); const cotes = mots.filter((m) => /^\d+,\d\d( m)?$/.test(m.t));
+  const noms = mots.filter((m) => /m²$/.test(m.t) && parseFloat((m.t.match(/([\d,]+) m²$/) || [])[1]?.replace(',', '.')) >= 8).map((a) => (a.t.includes('·') ? a : mots.filter((m) => m !== a && !/\d m²?$/.test(m.t) && Math.abs(m.x - a.x) < 12 && a.y - m.y > 4 && a.y - m.y < 34).sort((p, q) => q.y - p.y)[0])).filter(Boolean);
+  if (!cotes.length || !noms.length) return null; const c = cotes.sort((a, b) => b.h - a.h)[0], n = noms.sort((a, b) => a.h - b.h)[0];
+  return c.h > n.h + 0.05 ? `cote plus grosse qu’un nom | « ${c.t} » ${c.h.toFixed(1)} pt, « ${n.t} » ${n.h.toFixed(1)} pt` : null;
 }
 
 const plan = async (t) => { const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; }; const [ox, oy] = await mot(/^(Chambre|Ch\.)( ·|$)/), un = (await mot(/^(Salle d’eau|SdE)( ·|$)/))[1] - oy; return (x, y) => [ox + x * un, oy + y * un]; };
@@ -136,7 +144,7 @@ async function attendre1(nom, sortie, o) {
     return { nom, premiere: Math.max(0, Math.round(suite[i].t - leve)), finie: Math.max(0, Math.round(suite[Math.max(i, fin)].t - leve)) };
   } finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer(); }
 }
-module.exports = { filmer, attendre1, sauts, poserLeCinema, GESTES };
+module.exports = { filmer, attendre1, sauts, hierarchie, poserLeCinema, GESTES };
 if (require.main === module) {
   const a = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((x) => { const [k, ...v] = x.trim().split(' '); return [k, v.join(' ') || true]; }));
   const [width, height] = (a.taille || '390x844').split('x').map(Number); const sortie = path.resolve(a.sortie || 'gestes'); fs.mkdirSync(sortie, { recursive: true });

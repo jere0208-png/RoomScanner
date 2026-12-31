@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, TurboModuleRegistry, View, type TurboModu
 import { G, Line, Rect, Svg, Text as SvgText, type GProps } from 'react-native-svg';
 import { plaqueDeCote, type Boite, type Place } from '../geometry/cotes';
 import type { Pt } from '../geometry/floorplan';
-import { ENCRE_MAX_DES_COTES, ENCRE_MAX_DES_NOMS, remettreALEndroit } from '../ui/feuilleDuPlan';
+import { CORPS_DES_COTES, ENCRE_MAX_DES_COTES, ENCRE_MAX_DES_NOMS, ENCRE_MAX_DU_CHOISI, remettreALEndroit } from '../ui/feuilleDuPlan';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 
 /**
@@ -321,7 +321,7 @@ export const CoteEcrite = React.memo(function CoteEcrite({
       ancre={a ?? place.pied ?? place}
       boite={{ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }}
       angle={angle}
-      max={ENCRE_MAX_DES_COTES}
+      max={corps > CORPS_DES_COTES.totale ? ENCRE_MAX_DU_CHOISI : ENCRE_MAX_DES_COTES}
       taille={corps}
       mots={texte}>
       <G>
