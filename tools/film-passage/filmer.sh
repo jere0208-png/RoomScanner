@@ -29,17 +29,20 @@ calme() { # « Réduire les animations » : 1 ou 0
 
 ECHECS=0
 for SCENE in "${SCENES[@]}"; do
+  # `avant@scan3d:grand` : la même scène avec l'autre app (`APP_PATH_AVANT`), pour comparer sur le même simulateur.
+  QUI=""; [[ "$SCENE" == *@* ]] && { QUI="${SCENE%%@*}"; SCENE="${SCENE#*@}"; }
+  APPLI="$APP_PATH"; [ "$QUI" = avant ] && APPLI="$APP_PATH_AVANT"
   NOM="${SCENE%%:*}"; OPTION=""; [[ "$SCENE" == *:* ]] && OPTION="${SCENE#*:}"
-  FICHE="$NOM${OPTION:+-$OPTION}"
+  BASE="${QUI:+$QUI-}$NOM${OPTION:+-$OPTION}"; FICHE="$BASE"
   # La même scène demandée plusieurs fois : une fiche par passage.
-  PASSAGE=2; while [ -e "$SORTIE/$FICHE-appuis.txt" ]; do FICHE="$NOM${OPTION:+-$OPTION}-$PASSAGE"; PASSAGE=$((PASSAGE + 1)); done
+  PASSAGE=2; while [ -e "$SORTIE/$FICHE-appuis.txt" ]; do FICHE="$BASE-$PASSAGE"; PASSAGE=$((PASSAGE + 1)); done
   echo "::group::$FICHE"
   xcrun simctl ui "$SIM_UDID" appearance "$([ "$OPTION" = sombre ] && echo dark || echo light)"
   calme "$([ "$OPTION" = calme ] && echo YES || echo NO)"
   # Repartir de zéro : chaque scène s'ouvre comme un premier lancement.
   xcrun simctl terminate "$SIM_UDID" "$APP_ID" 2>/dev/null
   xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
-  xcrun simctl install "$SIM_UDID" "$APP_PATH"
+  xcrun simctl install "$SIM_UDID" "$APPLI"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
   DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
   FILMEE=1; [[ "$NOM" == scan* && "$NOM" != scanpose ]] && FILMEE=0
@@ -51,14 +54,14 @@ for SCENE in "${SCENES[@]}"; do
       xcrun simctl terminate "$SIM_UDID" "$APP_ID" 2>/dev/null
       if [ "$ESSAI" = 2 ]; then
         xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
-        xcrun simctl install "$SIM_UDID" "$APP_PATH"
+        xcrun simctl install "$SIM_UDID" "$APPLI"
         DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
       fi
       rm -f "$DONNEES/tmp/passage.log"
       LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION ${LAMPES:+-lampes YES}"))"
-      # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER=1`.
+      # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER="scan3d scanquitte"`.
       REPERE=""; [ "$NOM" = scan3d ] && REPERE="en fenetre"; [ "$NOM" = scanquitte ] && REPERE="accrochee maquette"
-      if [ "${REGARDER:-0}" = 1 ] && [ -n "$REPERE" ]; then
+      if [[ " ${REGARDER:-} " == *" $NOM "* ]] && [ -n "$REPERE" ]; then
         (for _ in $(seq 900); do grep -q "$REPERE" "$DONNEES/tmp/passage.log" 2>/dev/null && break; sleep 0.2; done
          sample "${LANCEE##* }" 7 2 -file "$SORTIE/$FICHE-pile.txt" > /dev/null 2>&1) &
       fi
