@@ -1,0 +1,50 @@
+# ESSAI SEULEMENT, jamais fusionné : les idées d'éclairage, en images et en épreuves.
+name: Essai lampes
+on: { push: { branches: [essai/lampes] } }
+concurrency: { group: essai-lampes, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  epreuves:
+    if: contains(github.event.head_commit.message, '[epreuves]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit && npx eslint --quiet src __tests__
+        if: matrix.part == 1
+      - run: npx jest --shard=${{ matrix.part }}/4 > s.txt 2>&1 && C=0 || C=$?; (grep -nE "●|^FAIL|^Tests:|^Test Suites:" s.txt | sort -u | head -60; grep -n "●" -A32 s.txt | grep -v "console\." | head -700) || true; exit $C
+        if: always()
+  images:
+    if: contains(github.event.head_commit.message, '[images]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { reglage: ["light 393x852", "dark 393x852", "light 375x667", "light 393x852 2"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: mkdir -p sortie && node tools/essai-eclairage/lampes.js sortie ${{ matrix.reglage }} 2>&1 | tee sortie/lu.txt
+      - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ' ' '-')" >> "$GITHUB_ENV"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "ecl-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  # L'appartement d'exemple seulement, comme « captures » : aucune donnée réelle.
+  publier:
+    if: always() && contains(github.event.head_commit.message, '[images]')
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "ecl-*", path: vues }
+      - run: |
+          cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Idées d'éclairage ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/lampes-vues
