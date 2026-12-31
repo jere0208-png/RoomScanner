@@ -1,0 +1,555 @@
+
+######## ens:croix LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 907 changes, sains avant 16309, SAINS ABIMES 2, gueris 810, deja malades et plus graves 0
+l TEMOIN CONNU : croix toute en 25-40 | net | n60 ch60 sains1 abimes0 gueris59 pires0 | fondue:59>0 sansSol:1>0
+l TEMOIN CONNU : croix toute en 25-40 | terrain | n60 ch58 sains2 abimes0 gueris58 pires0 | fondue:58>0
+l TEMOIN CONNU : croix toute en 25-40 | dur | n60 ch49 sains13 abimes0 gueris45 pires0 | fausse:0>1 fondue:40>0 metreOubli:0>3 nomCourt:0>3 perdue:7>1
+l TEMOIN CONNU : croix toute en 25-40 | court | n60 ch60 sains0 abimes0 gueris60 pires0 | fondue:60>0 sansSol:3>0
+l ancien : refend 40-60 et cloisons fines en face (croix) | net | n60 ch2 sains58 abimes0 gueris2 pires0 | metreOubli:45>47 nomCourt:45>47 perdue:2>0
+l ancien : refend 40-60 et cloisons fines en face (croix) | terrain | n60 ch6 sains51 abimes0 gueris6 pires0 | metreOubli:40>46 nomCourt:40>46 perdue:9>3
+l ancien : refend 40-60 et cloisons fines en face (croix) | dur | n60 ch4 sains44 abimes0 gueris4 pires0 | metreOubli:37>41 nomCourt:37>41 perdue:14>10
+l ancien : refend 40-60 et cloisons fines en face (croix) | court | n60 ch6 sains54 abimes0 gueris6 pires0 | metreOubli:42>48 nomCourt:42>48 perdue:6>0
+l ancien : refend 25-40 et cloisons fines en face (croix) | dur | n60 ch4 sains55 abimes0 gueris4 pires0 | fondue:1>0 metreOubli:0>3 nomCourt:0>3 perdue:4>1
+l ancien : refend 25-40 et cloisons fines en face (croix) | court | n60 ch2 sains58 abimes0 gueris2 pires0 | fondue:2>0
+l croix fine, cloisons decalees de 3-10 | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | court | n60 ch2 sains52 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 20-40 | terrain | n60 ch1 sains59 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 20-40 | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l refend 15-20, cloisons decalees de 3-20 | dur | n60 ch2 sains51 abimes0 gueris0 pires0 | 
+l conduit au croisement de quatre pieces | dur | n60 ch2 sains54 abimes0 gueris0 pires0 | 
+l croix 20-60, deux epaisseurs | net | n60 ch28 sains32 abimes0 gueris28 pires0 | fondue:27>0 perdue:1>0
+l croix 20-60, deux epaisseurs | terrain | n60 ch29 sains29 abimes0 gueris29 pires0 | fondue:26>0 metreOubli:28>30 nomCourt:28>30 perdue:5>2 sansSol:1>0
+l croix 20-60, deux epaisseurs | dur | n60 ch26 sains33 abimes0 gueris23 pires0 | fondue:19>0 metreOubli:27>30 nomCourt:27>30 perdue:9>4
+l croix 20-60, deux epaisseurs | court | n60 ch30 sains31 abimes0 gueris29 pires0 | fondue:25>0 metreOubli:29>32 nomCourt:29>32 perdue:4>0
+l croix 20-60, non paralleles | net | n60 ch26 sains33 abimes0 gueris26 pires0 | fondue:27>1
+l croix 20-60, non paralleles | terrain | n60 ch22 sains32 abimes0 gueris22 pires0 | fondue:16>0 metreOubli:31>36 nomCourt:31>36 perdue:12>6
+l croix 20-60, non paralleles | dur | n60 ch14 sains32 abimes0 gueris13 pires0 | fondue:8>0 metreOubli:30>33 nomCourt:30>33 perdue:18>13
+l croix 20-60, non paralleles | court | n60 ch27 sains30 abimes0 gueris25 pires0 | fondue:19>0 metreOubli:30>35 nomCourt:30>35 perdue:10>4 sansSol:1>0
+l croix 20-60, une grande ouverture 150-250 | net | n60 ch26 sains34 abimes0 gueris26 pires0 | fondue:22>0 metreOubli:34>38 nomCourt:34>38 perdue:4>0 sansSol:2>0
+l croix 20-60, une grande ouverture 150-250 | terrain | n60 ch26 sains32 abimes0 gueris26 pires0 | fondue:20>0 metreOubli:32>38 nomCourt:32>38 perdue:8>2
+l croix 20-60, une grande ouverture 150-250 | dur | n60 ch18 sains34 abimes0 gueris18 pires0 | fondue:14>0 metreOubli:30>33 nomCourt:30>33 perdue:12>8
+l croix 20-60, une grande ouverture 150-250 | court | n60 ch26 sains36 abimes0 gueris24 pires0 | fondue:21>0 metreOubli:35>38 nomCourt:35>38 perdue:3>0 sansSol:2>0
+l croix 20-60, ouverture jusqu au ras de la croix | net | n60 ch33 sains27 abimes0 gueris32 pires0 | fondue:30>0 metreOubli:24>26 nomCourt:24>26 perdue:3>1
+l croix 20-60, ouverture jusqu au ras de la croix | terrain | n60 ch27 sains30 abimes0 gueris27 pires0 | fondue:26>0 perdue:4>3 sansSol:2>0
+l croix 20-60, ouverture jusqu au ras de la croix | dur | n60 ch23 sains35 abimes0 gueris21 pires0 | fondue:19>0 metreOubli:25>27 nomCourt:25>27 perdue:6>4 sansSol:1>0
+l croix 20-60, ouverture jusqu au ras de la croix | court | n60 ch30 sains28 abimes0 gueris29 pires0 | fondue:27>0 metreOubli:24>25 nomCourt:24>25 perdue:5>3 sansSol:1>0
+l croix 20-60, bras qui depasse de 10-30 | net | n60 ch25 sains39 abimes1 gueris20 pires0 | fausse:0>1 fondue:20>0 sansSol:0>1
+      ABIME l4#6 ['fausse', 'sansSol'] H0 23.668 au lieu de 22.75
+l croix 20-60, bras qui depasse de 10-30 | terrain | n60 ch18 sains46 abimes0 gueris12 pires0 | fondue:13>1
+l croix 20-60, bras qui depasse de 10-30 | dur | n60 ch11 sains50 abimes0 gueris6 pires0 | fondue:7>1
+l croix 20-60, bras qui depasse de 10-30 | court | n60 ch28 sains39 abimes0 gueris19 pires0 | fondue:19>0
+l croix 20-60, bras qui depasse de 30-120 | net | n60 ch15 sains45 abimes0 gueris15 pires0 | fondue:15>0
+l croix 20-60, bras qui depasse de 30-120 | terrain | n60 ch13 sains43 abimes0 gueris13 pires0 | fausse:1>0 fondue:12>0
+l croix 20-60, bras qui depasse de 30-120 | dur | n60 ch12 sains42 abimes0 gueris12 pires0 | fausse:3>1 fondue:9>0 metreOubli:29>30 nomCourt:29>30 perdue:6>5
+l croix 20-60, bras qui depasse de 30-120 | court | n60 ch14 sains47 abimes0 gueris13 pires0 | fondue:12>0 perdue:1>0
+l croix 20-60, bras de 30-120 a cote de l axe | net | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l croix 20-60, bras de 30-120 a cote de l axe | terrain | n60 ch1 sains54 abimes0 gueris0 pires0 | 
+l croix 20-60, bras de 30-120 a cote de l axe | dur | n60 ch1 sains53 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 30-120 | dur | n60 ch1 sains57 abimes0 gueris1 pires0 | fondue:1>0
+l cloison fine 7-14, bras qui depasse de 10-30 | dur | n60 ch2 sains55 abimes0 gueris0 pires0 | 
+l baionnette 5-15, refend 20-60 | net | n60 ch15 sains45 abimes0 gueris13 pires0 | fausse:0>2 fondue:14>0 metreOubli:22>23 nomCourt:22>23 perdue:2>0
+l baionnette 5-15, refend 20-60 | terrain | n60 ch16 sains39 abimes0 gueris14 pires0 | fausse:1>0 fondue:17>3 metreOubli:18>20 nomCourt:18>20 perdue:8>4
+l baionnette 5-15, refend 20-60 | dur | n60 ch15 sains32 abimes0 gueris9 pires0 | fausse:2>3 fondue:14>5 metreOubli:15>20 nomCourt:15>20 perdue:16>13
+l baionnette 5-15, refend 20-60 | court | n60 ch18 sains42 abimes0 gueris15 pires0 | fausse:3>0 fondue:14>1 metreOubli:19>21 nomCourt:19>21 perdue:4>2
+l baionnette 15-30, refend 20-60 | net | n60 ch2 sains56 abimes0 gueris0 pires0 | 
+l baionnette 15-30, refend 20-60 | dur | n60 ch2 sains45 abimes0 gueris0 pires0 | perdue:6>5
+l baionnette 15-30, refend 20-60 | court | n60 ch2 sains54 abimes0 gueris1 pires0 | fondue:3>2
+l baionnette 30-70, refend 20-60 | court | n60 ch1 sains59 abimes0 gueris0 pires0 | 
+l niche 20-50 au dos d une cloison | terrain | n60 ch1 sains51 abimes0 gueris0 pires0 | 
+l niche 20-50 au dos d une cloison | court | n60 ch1 sains52 abimes0 gueris0 pires0 | 
+l conduit 20-45 au croisement, murs 20-50 | net | n60 ch2 sains47 abimes0 gueris1 pires0 | fondue:13>12 perdue:1>0
+l conduit 20-45 au croisement, murs 20-50 | terrain | n60 ch3 sains44 abimes0 gueris1 pires0 | metreOubli:16>17 nomCourt:16>17 perdue:8>7
+l conduit 20-45 au croisement, murs 20-50 | dur | n60 ch3 sains33 abimes0 gueris1 pires0 | fondue:13>12
+l conduit 20-45 au croisement, murs 20-50 | court | n60 ch4 sains44 abimes1 gueris0 pires0 | metreOubli:16>15 nomCourt:16>15 perdue:3>4
+      ABIME l3#8 ['perdue'] H1 perdue (15.7); B1 perdue (16.2)
+l poteau 8-14 seul | dur | n60 ch4 sains50 abimes0 gueris0 pires0 | 
+l gaine 8-15 en saillie dans un angle ou un mur | terrain | n60 ch1 sains59 abimes0 gueris0 pires0 | 
+l gaine 8-15 en saillie dans un angle ou un mur | dur | n60 ch3 sains52 abimes0 gueris0 pires0 | 
+l gaine 8-15 en saillie dans un angle ou un mur | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+
+######## ens:croix ANCIEN BANC : 9480 logements, 369 changes, sains avant 3659, SAINS ABIMES 0, gueris 315, deja malades et plus graves 0
+s F1 vraie 10 cm, grille, 15mm | n60 ch1 sains0 abimes0 gueris0 pires0 | miettes:2>1 petits:35>34
+s N0 aucun decroche, rien, 7mm | n60 ch13 sains47 abimes0 gueris13 pires0 | pas_forme:13>0 pas_juste:13>0 perdue:13>0
+s N0 aucun decroche, rien, 15mm | n60 ch6 sains43 abimes0 gueris6 pires0 | pas_forme:6>0 pas_juste:17>11 perdue:6>0
+s N0 aucun decroche, derive 2, 7mm | n60 ch11 sains48 abimes0 gueris11 pires0 | pas_forme:11>0 pas_juste:12>1 perdue:11>0
+s N0 aucun decroche, derive 2, 15mm | n60 ch8 sains37 abimes0 gueris7 pires0 | pas_forme:8>1 pas_juste:23>16 perdue:7>0
+s N0 aucun decroche, derive 4, 7mm | n60 ch3 sains48 abimes0 gueris3 pires0 | pas_forme:6>3 pas_juste:12>9 perdue:5>2
+s N0 aucun decroche, derive 4, 15mm | n60 ch6 sains29 abimes0 gueris5 pires0 | pas_forme:7>1 pas_juste:31>26 perdue:7>1
+s N0 aucun decroche, tourne 0.5, 7mm | n60 ch7 sains52 abimes0 gueris7 pires0 | pas_forme:7>0 pas_juste:7>0 perdue:7>0
+s N0 aucun decroche, tourne 0.5, 15mm | n60 ch9 sains41 abimes0 gueris7 pires0 | pas_forme:9>0 pas_juste:19>12 perdue:9>0
+s N0 aucun decroche, tourne 1, 7mm | n60 ch9 sains47 abimes0 gueris9 pires0 | miettes:2>1 pas_forme:10>1 pas_juste:11>3 perdue:8>0 petits:4>3
+s N0 aucun decroche, tourne 1, 15mm | n60 ch9 sains35 abimes0 gueris8 pires0 | pas_forme:11>2 pas_juste:25>16 perdue:11>2 petits:3>4
+s N0 aucun decroche, echelle 1%, 7mm | n60 ch12 sains11 abimes0 gueris5 pires0 | pas_forme:12>0 pas_juste:49>44 perdue:12>0
+s N0 aucun decroche, echelle 1%, 15mm | n60 ch5 sains5 abimes0 gueris2 pires0 | pas_forme:5>0 pas_juste:55>53 perdue:5>0
+s N0 aucun decroche, mur faux 3, 7mm | n60 ch10 sains35 abimes0 gueris9 pires0 | pas_forme:10>0 pas_juste:25>16 perdue:10>0
+s N0 aucun decroche, mur faux 3, 15mm | n60 ch9 sains21 abimes0 gueris9 pires0 | pas_forme:9>0 pas_juste:39>30 perdue:9>0
+s N0 aucun decroche, mur faux 5, 7mm | n60 ch5 sains9 abimes0 gueris2 pires0 | pas_forme:5>0 pas_juste:51>49 perdue:5>0
+s N0 aucun decroche, mur faux 5, 15mm | n60 ch6 sains9 abimes0 gueris2 pires0 | pas_forme:6>0 pas_juste:51>49 perdue:6>0
+s N0 aucun decroche, tout, 7mm | n60 ch8 sains23 abimes0 gueris6 pires0 | pas_forme:8>0 pas_juste:37>31 perdue:8>0 petits:0>1
+s N0 aucun decroche, tout, 15mm | n60 ch7 sains23 abimes0 gueris3 pires0 | pas_forme:7>0 pas_juste:37>34 perdue:7>0
+s P5 tableaux de porte dans un mur de 18-26, 7mm | n60 ch25 sains36 abimes0 gueris24 pires0 | pas_forme:24>0 pas_juste:24>0 perdue:24>0
+s P5 tableaux de porte dans un mur de 18-26, 15mm | n60 ch30 sains29 abimes0 gueris30 pires0 | pas_forme:30>0 pas_juste:31>1 perdue:30>0
+s G2 gaine lue, un mur, un trait | n60 ch6 sains0 abimes0 gueris0 pires0 | pas_forme:7>1 perdue:6>0
+s G2 gaine lue, deux murs, un trait | n60 ch14 sains0 abimes0 gueris0 pires0 | pas_forme:17>4 perdue:14>0
+s X4 croix de murs 20-25 | n60 ch30 sains30 abimes0 gueris30 pires0 | pas_forme:30>0 pas_juste:30>0 perdue:30>0
+s X4 croix de murs 25-30 | n60 ch60 sains1 abimes0 gueris59 pires0 | pas_forme:59>0 pas_juste:59>0 perdue:59>0
+s X4 croix de murs 30-40 | n60 ch60 sains2 abimes0 gueris58 pires0 | pas_forme:58>0 pas_juste:58>0 perdue:58>0
+
+######## croix:dressing LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 93 changes, sains avant 17117, SAINS ABIMES 3, gueris 1, deja malades et plus graves 0
+l temoin deux rangees, cloisons fines | dur | n60 ch2 sains57 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | dur | n60 ch1 sains45 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | court | n60 ch2 sains52 abimes0 gueris1 pires0 | fausse:8>7
+l croix fine, cloisons decalees de 20-40 | terrain | n60 ch2 sains59 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 20-40 | dur | n60 ch3 sains57 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 20-40 | court | n60 ch9 sains60 abimes0 gueris0 pires0 | 
+l non paralleles 2-5 %, deux rangees | net | n60 ch1 sains56 abimes1 gueris0 pires0 | murManque:4>5
+      ABIME l5#0 ['murManque'] mur manque 1.34 m
+l non paralleles 5-10 %, couloir | dur | n60 ch1 sains32 abimes0 gueris0 pires0 | 
+l bow-window arrondi en cinq pans | dur | n60 ch1 sains48 abimes0 gueris0 pires0 | 
+l renfoncement de fenetre 60-120 x 15-40 | dur | n60 ch5 sains45 abimes0 gueris0 pires0 | 
+l sous-pente : pieds droits 60-120 | dur | n60 ch1 sains50 abimes0 gueris0 pires0 | 
+l sous-pente : lucarne 100-140 x 60-150 | dur | n60 ch1 sains51 abimes0 gueris0 pires0 | 
+l cuisine ouverte, un retour 30-120 | dur | n60 ch1 sains54 abimes1 gueris0 pires0 | fausse:4>5
+      ABIME l1#1 ['fausse'] K 9.448 au lieu de 9.91
+l cuisine ouverte, muret de bar 110 accroche au mur | dur | n60 ch5 sains49 abimes0 gueris0 pires0 | 
+l cuisine ouverte, muret ou ilot isole | dur | n60 ch2 sains37 abimes0 gueris0 pires0 | 
+l WC dans la salle de bains | dur | n60 ch6 sains50 abimes0 gueris0 pires0 | 
+l douche a l italienne, paroi maconnee 80-120 | dur | n60 ch2 sains48 abimes0 gueris0 pires0 | 
+l salle d eau prise sur la chambre | dur | n60 ch2 sains57 abimes0 gueris0 pires0 | 
+l pan coupe avec sa porte | dur | n60 ch4 sains51 abimes1 gueris0 pires0 | murManque:1>2
+      ABIME l1#2 ['murManque'] mur manque 3.69 m
+l grand pan coupe dans le sejour | dur | n60 ch2 sains54 abimes0 gueris0 pires0 | 
+l poteau isole 20-50 | dur | n60 ch4 sains50 abimes0 gueris0 pires0 | 
+l poteau isole a 10-40 du mur | dur | n60 ch2 sains46 abimes0 gueris0 pires0 | 
+l deux poteaux dans l axe du salon-cuisine | dur | n60 ch3 sains46 abimes0 gueris0 pires0 | 
+l cheminee 100-180 x 30-60 en facade | dur | n60 ch2 sains49 abimes0 gueris0 pires0 | 
+l cheminee et son foyer ouvert | dur | n60 ch4 sains44 abimes0 gueris0 pires0 | fausse:7>8
+l escalier au milieu, colle au mur du fond | dur | n60 ch5 sains47 abimes0 gueris0 pires0 | 
+l escalier ouvert, un seul mur isole | dur | n60 ch2 sains53 abimes0 gueris0 pires0 | 
+l couloir etroit 80-95 long 5-8 | dur | n60 ch2 sains40 abimes0 gueris0 pires0 | murManque:6>7
+l couloir en L | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l porte dans l angle, a 5-12 du mur | dur | n60 ch2 sains50 abimes0 gueris0 pires0 | 
+l cloison dans le prolongement d un mur 20, au meme nu | dur | n60 ch1 sains57 abimes0 gueris0 pires0 | 
+l petit logement : studio, entree, salle d eau | dur | n60 ch3 sains57 abimes0 gueris0 pires0 | 
+l croix 20-60, bras absent, rien ne depasse | dur | n60 ch2 sains57 abimes0 gueris0 pires0 | 
+l croix 20-60, bras qui depasse de 10-30 | dur | n60 ch1 sains56 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | dur | n60 ch2 sains55 abimes0 gueris0 pires0 | 
+l poteau 8-14 seul | dur | n60 ch3 sains50 abimes0 gueris0 pires0 | 
+l deux etages, meme emprise | dur | n60 ch1 sains45 abimes0 gueris0 pires0 | 
+
+######## croix:dressing ANCIEN BANC : 9480 logements, 754 changes, sains avant 3974, SAINS ABIMES 16, gueris 1, deja malades et plus graves 0
+s F1 dressing 130-200 decale +12, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | pas_juste:60>0 petits:0>60
+s F1 dressing 130-200 decale +12, 15mm | n60 ch59 sains3 abimes3 gueris0 pires0 | pas_juste:56>2 petits:2>59
+      ABIME s7#6 ['petits'] 
+      ABIME s7#10 ['petits'] 
+      ABIME s7#14 ['petits'] 
+s F1 dressing 130-200 decale +18, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | 
+s F1 dressing 130-200 decale +18, 15mm | n60 ch57 sains0 abimes0 gueris0 pires0 | pas_juste:4>0
+s F1 dressing 130-200 decale -12, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | pas_juste:60>0 petits:0>60
+s F1 dressing 130-200 decale -12, 15mm | n60 ch58 sains2 abimes2 gueris0 pires0 | miettes:0>9 pas_juste:57>10 petits:1>58
+      ABIME s7#2 ['petits'] 
+      ABIME s8#0 ['miettes', 'petits'] 
+s F1 dressing 130-200 decale -18, 7mm | n60 ch3 sains0 abimes0 gueris0 pires0 | 
+s F1 dressing 130-200 decale -18, 15mm | n60 ch12 sains0 abimes0 gueris0 pires0 | pas_juste:6>1 petits:59>60
+s F1 placard profond 60 decale +12, 7mm | n60 ch60 sains1 abimes1 gueris0 pires0 | pas_juste:59>0 petits:0>60
+      ABIME s8#18 ['petits'] 
+s F1 placard profond 60 decale +12, 15mm | n60 ch59 sains2 abimes2 gueris0 pires0 | miettes:0>1 pas_juste:56>3 petits:4>59
+      ABIME s7#6 ['petits'] 
+      ABIME s8#18 ['petits'] 
+s F1 placard profond 60 decale +18, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | 
+s F1 placard profond 60 decale +18, 15mm | n60 ch60 sains0 abimes0 gueris0 pires0 | pas_juste:8>1 petits:59>60
+s F1 placard profond 60 decale -12, 7mm | n60 ch59 sains0 abimes0 gueris0 pires0 | pas_juste:60>1 petits:0>59
+s F1 placard profond 60 decale -12, 15mm | n60 ch56 sains5 abimes5 gueris0 pires0 | miettes:0>3 pas_juste:54>8 petits:2>56
+      ABIME s6#4 ['petits'] 
+      ABIME s7#5 ['petits'] 
+      ABIME s7#13 ['petits'] 
+s F1 placard profond 60 decale -18, 7mm | n60 ch8 sains0 abimes0 gueris0 pires0 | 
+s F1 placard profond 60 decale -18, 15mm | n60 ch13 sains0 abimes0 gueris0 pires0 | pas_juste:6>1 petits:59>60
+s N0 aucun decroche, derive 4, 7mm | n60 ch2 sains51 abimes1 gueris0 pires0 | petits:1>3
+      ABIME s8#16 ['petits'] 
+s N0 aucun decroche, derive 4, 15mm | n60 ch1 sains34 abimes0 gueris0 pires0 | pas_juste:26>25 petits:1>2
+s N0 aucun decroche, echelle 1%, 7mm | n60 ch1 sains16 abimes0 gueris0 pires0 | petits:0>1
+s N0 aucun decroche, echelle 1%, 15mm | n60 ch1 sains7 abimes0 gueris0 pires0 | miettes:0>1 petits:1>2
+s N0 aucun decroche, mur faux 5, 7mm | n60 ch2 sains11 abimes0 gueris0 pires0 | miettes:0>1 petits:4>6
+s V3 placard plat 30-40, long 130-250, vu dedans, fond mur 20-40, 7mm | n60 ch1 sains59 abimes0 gueris1 pires0 | pas_forme:1>0 pas_juste:1>0 petits:1>0
+s V3 niche ouverte 20-30, long 130-200, pas entre, fond cloison, 7mm | n60 ch1 sains4 abimes1 gueris0 pires0 | pas_forme:22>23 pas_juste:22>23
+      ABIME s7#16 ['pas_forme', 'pas_juste'] 
+s V3 placard plat 20-30, portes larges, pas entre, fond mur 20-40, 7mm | n60 ch1 sains28 abimes1 gueris0 pires0 | pas_forme:6>7
+      ABIME s6#13 ['pas_forme'] 
+
+######## dressing:bout LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 4 changes, sains avant 17115, SAINS ABIMES 0, gueris 0, deja malades et plus graves 0
+l croix fine, cloisons decalees de 3-10 | dur | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l non paralleles 2-5 %, deux rangees | dur | n60 ch1 sains36 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | terrain | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | dur | n60 ch1 sains55 abimes0 gueris0 pires0 | 
+
+######## dressing:bout ANCIEN BANC : 9480 logements, 222 changes, sains avant 3959, SAINS ABIMES 29, gueris 164, deja malades et plus graves 0
+s F2 bout 3 faces, 20-24, 7mm | n60 ch43 sains4 abimes0 gueris43 pires0 | pas_bout:56>13
+s F2 bout 3 faces, 20-24, 15mm | n60 ch36 sains8 abimes0 gueris32 pires0 | pas_bout:50>14
+s F2 bout 3 faces, 24-30, 7mm | n60 ch4 sains51 abimes0 gueris4 pires0 | pas_bout:8>4
+s F2 bout 3 faces, 24-30, 15mm | n60 ch1 sains42 abimes0 gueris1 pires0 | pas_bout:8>7
+s F2 bout 2 faces, 20-24, 7mm | n60 ch49 sains11 abimes0 gueris48 pires0 | pas_bout:49>0
+s F2 bout 2 faces, 20-24, 15mm | n60 ch43 sains13 abimes0 gueris35 pires0 | pas_bout:43>1
+s F2 bout 2 faces, 24-30, 7mm | n60 ch1 sains58 abimes0 gueris1 pires0 | pas_bout:1>0
+s V3 placard plat 20-30, long 130-250, vu dedans, fond cloison, 7mm | n60 ch6 sains3 abimes0 gueris0 pires0 | 
+s V3 placard plat 20-30, long 130-250, vu dedans, 15mm | n60 ch6 sains2 abimes0 gueris0 pires0 | petits:28>29
+s P5 joue sans face, saillie 18-26, 7mm | n60 ch14 sains42 abimes14 gueris0 pires0 | petits:18>32
+      ABIME s6#5 ['petits'] 
+      ABIME s6#9 ['petits'] 
+      ABIME s6#19 ['petits'] 
+s P5 joue sans face, saillie 18-26, 15mm | n60 ch19 sains26 abimes15 gueris0 pires0 | petits:29>48
+      ABIME s6#2 ['petits'] 
+      ABIME s6#5 ['petits'] 
+      ABIME s6#9 ['petits'] 
+
+######## bout:suite LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 0 changes, sains avant 17115, SAINS ABIMES 0, gueris 0, deja malades et plus graves 0
+
+######## bout:suite ANCIEN BANC : 9480 logements, 0 changes, sains avant 4094, SAINS ABIMES 0, gueris 0, deja malades et plus graves 0
+
+######## refend0:refend LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 196 changes, sains avant 17117, SAINS ABIMES 69, gueris 36, deja malades et plus graves 23
+l ancien : refend 40-60, cloisons fines | net | n60 ch2 sains59 abimes1 gueris1 pires0 | enTrop:0>1 metreOubli:42>43 nomCourt:42>43 perdue:1>0
+      ABIME l3#1 ['enTrop'] enTrop 0.031; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l ancien : refend 40-60, cloisons fines | terrain | n60 ch7 sains55 abimes2 gueris4 pires1 | bande:2>3 enTrop:0>3 fondue:1>0 metreOubli:37>41 metreTrop:2>3 nomCourt:37>41 perdue:4>0
+      ABIME l3#10 ['enTrop'] enTrop 0.091; door ['H1', 'B2'] au metre de ['B2', 'H1', 'rien']
+      ABIME l4#10 ['enTrop'] enTrop 0.206; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      PIRE l4#3 ['fondue'] ['enTrop'] enTrop 0.013; door ['H1', 'B1'] au metre de ['B1', 'H1', 'rien']
+l ancien : refend 40-60, cloisons fines | dur | n60 ch13 sains47 abimes3 gueris5 pires3 | bande:4>8 enTrop:0>6 fondue:1>0 metreOubli:34>39 metreTrop:4>8 nomCourt:32>36 perdue:9>2
+      ABIME l5#1 ['enTrop'] enTrop 0.001; door ['H2', 'B2'] au metre de ['B2', 'H2', 'rien']
+      ABIME l5#3 ['enTrop'] enTrop 0.402; door ['H0', 'B0'] nommee ['H0', 'rien']; door ['H0', 'B0'] au metre de ['H0', 'H1']; door ['H0', 'B0'] au metre de ['H0', 'H1']
+      ABIME l5#9 ['enTrop'] enTrop 0.117; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      PIRE l3#5 ['perdue'] ['enTrop'] enTrop 0.195; enTrop 0.145; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1', 'rien']; door ['H1', 'B2'] au metre de ['H1', 'rien']
+      PIRE l4#3 ['fondue'] ['enTrop'] enTrop 0.023; door ['H1', 'B1'] au metre de ['B1', 'H1', 'rien']
+l ancien : refend 40-60, cloisons fines | court | n60 ch4 sains56 abimes2 gueris2 pires0 | enTrop:0>2 metreOubli:39>40 nomCourt:39>40 perdue:3>1
+      ABIME l3#1 ['enTrop'] enTrop 0.073; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      ABIME l5#5 ['enTrop'] enTrop 0.034; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l ancien : refend 25-40, cloisons fines | terrain | n60 ch1 sains60 abimes1 gueris0 pires0 | enTrop:0>1
+      ABIME l4#6 ['enTrop'] enTrop 0.087; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l ancien : refend 25-40, cloisons fines | dur | n60 ch2 sains56 abimes1 gueris1 pires0 | enTrop:0>1 perdue:1>0
+      ABIME l5#9 ['enTrop'] enTrop 0.044; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']; door ['H0', 'B1'] au metre de ['B1', 'H0', 'rien']
+l ancien : refend 40-60 et cloisons fines en face (croix) | terrain | n60 ch7 sains57 abimes4 gueris0 pires0 | metreOubli:46>42 nomCourt:46>42 perdue:3>7
+      ABIME l3#6 ['perdue'] H0 perdue (17.7)
+      ABIME l3#11 ['perdue'] H1 perdue (12.2)
+      ABIME l4#2 ['perdue'] B0 perdue (15.0)
+l ancien : refend 40-60 et cloisons fines en face (croix) | dur | n60 ch8 sains48 abimes3 gueris2 pires0 | metreOubli:41>40 nomCourt:41>40 perdue:10>11
+      ABIME l2#1 ['perdue'] H1 perdue (11.0)
+      ABIME l3#6 ['perdue'] H0 perdue (17.7)
+      ABIME l5#7 ['perdue'] B1 perdue (14.1)
+l ancien : refend 40-60 et cloisons fines en face (croix) | court | n60 ch4 sains60 abimes1 gueris0 pires0 | metreOubli:48>47 nomCourt:48>47 perdue:0>1
+      ABIME l5#4 ['perdue'] B0 perdue (11.9)
+l ancien : refend 25-40 et cloisons fines en face (croix) | dur | n60 ch2 sains59 abimes0 gueris1 pires0 | metreOubli:3>4 nomCourt:3>4 perdue:1>0
+l ancien : couloir, murs du couloir 40-50 | net | n60 ch10 sains60 abimes10 gueris0 pires0 | enTrop:0>10
+      ABIME l2#0 ['enTrop'] enTrop 0.008; enTrop 0.011; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      ABIME l2#3 ['enTrop'] enTrop 0.049; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l2#11 ['enTrop'] enTrop 0.013; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+l ancien : couloir, murs du couloir 40-50 | terrain | n60 ch21 sains52 abimes11 gueris4 pires4 | enTrop:0>15 fausse:3>0 fondue:1>0 metreOubli:38>39 nomCourt:38>39 perdue:4>0
+      ABIME l1#10 ['enTrop'] enTrop 0.066; door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l2#4 ['enTrop'] enTrop 0.11; door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      ABIME l3#0 ['enTrop'] enTrop 0.156; door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      PIRE l1#1 ['perdue'] ['enTrop'] enTrop 0.101; enTrop 0.162; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      PIRE l2#11 ['fausse'] ['enTrop'] enTrop 0.365; enTrop 0.078; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+l ancien : couloir, murs du couloir 40-50 | dur | n60 ch22 sains45 abimes13 gueris2 pires4 | bande:22>23 enTrop:0>17 fausse:9>6 metreOubli:39>40 metreTrop:18>19 nomCourt:37>38 perdue:8>4
+      ABIME l1#1 ['enTrop'] enTrop 0.223; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l1#2 ['enTrop'] enTrop 0.238; door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l1#4 ['enTrop'] enTrop 0.114; enTrop 0.091; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      PIRE l3#0 ['fausse'] ['enTrop'] enTrop 0.306; enTrop 0.127; enTrop 0.094; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      PIRE l4#3 ['fausse', 'perdue'] ['enTrop', 'fausse'] enTrop 0.156; Z 10.294 au lieu de 9.85; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+l ancien : couloir, murs du couloir 40-50 | court | n60 ch23 sains48 abimes12 gueris5 pires6 | bande:13>18 enTrop:0>18 fondue:4>0 metreOubli:29>37 metreTrop:12>17 nomCourt:29>37 perdue:8>2
+      ABIME l1#6 ['enTrop', 'perdue'] K perdue (8.5); enTrop 0.031
+      ABIME l1#11 ['enTrop'] enTrop 0.037; door ['W', 'K'] au metre de ['K', 'W', 'rien']
+      ABIME l3#0 ['enTrop'] enTrop 0.081; door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      PIRE l1#1 ['perdue'] ['enTrop'] enTrop 0.053; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      PIRE l1#8 ['fondue'] ['enTrop'] enTrop 0.086; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+l croix fine, cloisons decalees de 3-10 | terrain | n60 ch5 sains60 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 3-10 | dur | n60 ch7 sains58 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 3-10 | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | terrain | n60 ch2 sains45 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | dur | n60 ch4 sains45 abimes0 gueris0 pires0 | fondue:1>0
+l refend 15-20, cloisons decalees de 3-20 | terrain | n60 ch1 sains53 abimes0 gueris0 pires0 | 
+l refend 15-20, cloisons decalees de 3-20 | dur | n60 ch4 sains51 abimes0 gueris1 pires0 | fausse:8>7
+l refend 15-20, cloisons en face | dur | n60 ch4 sains59 abimes0 gueris0 pires0 | 
+l croix 20-60, non paralleles | dur | n60 ch1 sains45 abimes0 gueris1 pires0 | metreOubli:33>34 nomCourt:33>34 perdue:13>12
+l croix 20-60, bras absent, rien ne depasse | net | n60 ch1 sains60 abimes1 gueris0 pires0 | enTrop:0>1
+      ABIME l5#8 ['enTrop'] enTrop 0.044; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l croix 20-60, bras absent, rien ne depasse | court | n60 ch1 sains60 abimes1 gueris0 pires0 | enTrop:0>1
+      ABIME l5#8 ['enTrop'] enTrop 0.034; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l croix 20-60, bras de 30-120 a cote de l axe | net | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l croix 20-60, bras de 30-120 a cote de l axe | terrain | n60 ch2 sains54 abimes0 gueris1 pires0 | metreOubli:21>22 nomCourt:21>22 perdue:5>4
+l cloison fine 7-14, bras qui depasse de 30-120 | dur | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | terrain | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | dur | n60 ch2 sains55 abimes0 gueris0 pires0 | metreOubli:0>1 nomCourt:0>1 perdue:2>1
+l baionnette 5-15, refend 20-60 | terrain | n60 ch4 sains53 abimes0 gueris0 pires0 | 
+l baionnette 5-15, refend 20-60 | dur | n60 ch7 sains41 abimes0 gueris0 pires1 | bande:0>1 enTrop:0>1 fausse:3>2 fondue:5>4 metreOubli:20>21 metreTrop:0>1 nomFaux:0>1
+      PIRE l3#9 ['fondue'] ['enTrop'] enTrop 1.513; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+l baionnette 15-30, refend 20-60 | terrain | n60 ch4 sains51 abimes2 gueris0 pires2 | bande:2>4 enTrop:0>4 fondue:5>3 metreOubli:25>27 metreTrop:2>4 nomCourt:24>25 nomFaux:1>2
+      ABIME l1#11 ['enTrop'] enTrop 0.012; door ['H0', 'B0'] au metre de ['B0', 'rien']; door ['H0', 'B0'] au metre de ['B0', 'rien']
+      ABIME l2#5 ['enTrop'] enTrop 0.216; enTrop 0.089; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']; door ['H2', 'B2'] au metre de ['B2', 'H2', 'rien']
+      PIRE l1#9 ['fondue'] ['enTrop'] enTrop 1.389; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+      PIRE l4#0 ['fondue'] ['enTrop'] enTrop 1.738; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+l baionnette 15-30, refend 20-60 | dur | n60 ch6 sains45 abimes1 gueris1 pires1 | enTrop:0>2 fondue:7>6 metreOubli:21>23 nomCourt:21>22 nomFaux:0>1 perdue:5>4
+      ABIME l2#10 ['enTrop'] enTrop 0.121; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      PIRE l4#4 ['fondue'] ['enTrop', 'fondue'] H1+B0; enTrop 0.056; enTrop 0.022
+l baionnette 15-30, refend 20-60 | court | n60 ch3 sains55 abimes0 gueris1 pires0 | bande:1>0 metreOubli:23>24 metreTrop:1>0 nomCourt:23>24 perdue:3>2
+l baionnette 30-70, refend 20-60 | dur | n60 ch5 sains48 abimes0 gueris2 pires1 | enTrop:0>1 metreOubli:34>36 nomCourt:34>36 perdue:8>6
+      PIRE l5#10 ['perdue'] ['enTrop', 'perdue'] H1 perdue (16.7); enTrop 0.183
+l niche 20-50 au dos d une cloison | net | n60 ch1 sains54 abimes0 gueris1 pires0 | fondue:3>2 metreOubli:27>28 nomCourt:27>28
+l niche 20-50 au dos d une cloison | dur | n60 ch1 sains44 abimes0 gueris1 pires0 | fondue:4>3 metreOubli:26>27 nomCourt:26>27
+l niche 20-50 au dos d une cloison | court | n60 ch1 sains52 abimes0 gueris0 pires0 | 
+
+######## refend0:refend ANCIEN BANC : 9480 logements, 9 changes, sains avant 3974, SAINS ABIMES 0, gueris 0, deja malades et plus graves 2
+s N0 aucun decroche, derive 2, 15mm | n60 ch1 sains44 abimes0 gueris0 pires1 | pas_forme:1>0 plus:0>1
+      PIRE s7#12 ['pas_forme', 'pas_juste', 'petits'] ['pas_juste', 'petits', 'plus'] 
+s N0 aucun decroche, derive 4, 7mm | n60 ch1 sains51 abimes0 gueris0 pires1 | pas_forme:3>2 pas_juste:9>8 perdue:2>1 petits:1>2 plus:0>1
+      PIRE s8#6 ['pas_forme', 'pas_juste', 'perdue'] ['petits', 'plus'] 
+s N0 aucun decroche, derive 4, 15mm | n60 ch1 sains34 abimes0 gueris0 pires0 | 
+s N0 aucun decroche, mur faux 5, 15mm | n60 ch1 sains11 abimes0 gueris0 pires0 | 
+s V3 placard 40-65, long 90-200, vu dedans, fond cloison, 7mm | n60 ch2 sains55 abimes0 gueris0 pires0 | pas_forme:3>5
+s V3 placard 40-65, long 90-200, vu dedans, fond mur 20-40, 7mm | n60 ch2 sains55 abimes0 gueris0 pires0 | pas_forme:1>3
+s V3 WC 85-100 x 120-160, vu dedans, 7mm | n60 ch1 sains56 abimes0 gueris0 pires0 | pas_forme:2>3
+
+######## croix:suite LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 97 changes, sains avant 17117, SAINS ABIMES 3, gueris 1, deja malades et plus graves 0
+l temoin deux rangees, cloisons fines | dur | n60 ch2 sains57 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 3-10 | dur | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | dur | n60 ch1 sains45 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | court | n60 ch2 sains52 abimes0 gueris1 pires0 | fausse:8>7
+l croix fine, cloisons decalees de 20-40 | terrain | n60 ch2 sains59 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 20-40 | dur | n60 ch3 sains57 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 20-40 | court | n60 ch9 sains60 abimes0 gueris0 pires0 | 
+l non paralleles 2-5 %, deux rangees | net | n60 ch1 sains56 abimes1 gueris0 pires0 | murManque:4>5
+      ABIME l5#0 ['murManque'] mur manque 1.34 m
+l non paralleles 2-5 %, deux rangees | dur | n60 ch1 sains36 abimes0 gueris0 pires0 | 
+l non paralleles 5-10 %, couloir | dur | n60 ch1 sains32 abimes0 gueris0 pires0 | 
+l bow-window arrondi en cinq pans | dur | n60 ch1 sains48 abimes0 gueris0 pires0 | 
+l renfoncement de fenetre 60-120 x 15-40 | dur | n60 ch5 sains45 abimes0 gueris0 pires0 | 
+l sous-pente : pieds droits 60-120 | dur | n60 ch1 sains50 abimes0 gueris0 pires0 | 
+l sous-pente : lucarne 100-140 x 60-150 | dur | n60 ch1 sains51 abimes0 gueris0 pires0 | 
+l cuisine ouverte, un retour 30-120 | dur | n60 ch1 sains54 abimes1 gueris0 pires0 | fausse:4>5
+      ABIME l1#1 ['fausse'] K 9.448 au lieu de 9.91
+l cuisine ouverte, muret de bar 110 accroche au mur | dur | n60 ch5 sains49 abimes0 gueris0 pires0 | 
+l cuisine ouverte, muret ou ilot isole | dur | n60 ch2 sains37 abimes0 gueris0 pires0 | 
+l WC dans la salle de bains | dur | n60 ch6 sains50 abimes0 gueris0 pires0 | 
+l douche a l italienne, paroi maconnee 80-120 | dur | n60 ch2 sains48 abimes0 gueris0 pires0 | 
+l salle d eau prise sur la chambre | dur | n60 ch2 sains57 abimes0 gueris0 pires0 | 
+l pan coupe avec sa porte | dur | n60 ch4 sains51 abimes1 gueris0 pires0 | murManque:1>2
+      ABIME l1#2 ['murManque'] mur manque 3.69 m
+l grand pan coupe dans le sejour | dur | n60 ch2 sains54 abimes0 gueris0 pires0 | 
+l poteau isole 20-50 | dur | n60 ch4 sains50 abimes0 gueris0 pires0 | 
+l poteau isole a 10-40 du mur | dur | n60 ch2 sains46 abimes0 gueris0 pires0 | 
+l deux poteaux dans l axe du salon-cuisine | dur | n60 ch3 sains46 abimes0 gueris0 pires0 | 
+l cheminee 100-180 x 30-60 en facade | dur | n60 ch2 sains49 abimes0 gueris0 pires0 | 
+l cheminee et son foyer ouvert | dur | n60 ch4 sains44 abimes0 gueris0 pires0 | fausse:7>8
+l escalier au milieu, colle au mur du fond | dur | n60 ch5 sains47 abimes0 gueris0 pires0 | 
+l escalier ouvert, un seul mur isole | dur | n60 ch2 sains53 abimes0 gueris0 pires0 | 
+l couloir etroit 80-95 long 5-8 | dur | n60 ch2 sains40 abimes0 gueris0 pires0 | murManque:6>7
+l couloir en L | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l porte dans l angle, a 5-12 du mur | dur | n60 ch2 sains50 abimes0 gueris0 pires0 | 
+l cloison dans le prolongement d un mur 20, au meme nu | dur | n60 ch1 sains57 abimes0 gueris0 pires0 | 
+l petit logement : studio, entree, salle d eau | dur | n60 ch3 sains57 abimes0 gueris0 pires0 | 
+l croix 20-60, bras absent, rien ne depasse | dur | n60 ch2 sains57 abimes0 gueris0 pires0 | 
+l croix 20-60, bras qui depasse de 10-30 | dur | n60 ch1 sains56 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | terrain | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | dur | n60 ch3 sains55 abimes0 gueris0 pires0 | 
+l poteau 8-14 seul | dur | n60 ch3 sains50 abimes0 gueris0 pires0 | 
+l deux etages, meme emprise | dur | n60 ch1 sains45 abimes0 gueris0 pires0 | 
+
+######## croix:suite ANCIEN BANC : 9480 logements, 976 changes, sains avant 3974, SAINS ABIMES 45, gueris 165, deja malades et plus graves 0
+s F1 dressing 130-200 decale +12, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | pas_juste:60>0 petits:0>60
+s F1 dressing 130-200 decale +12, 15mm | n60 ch59 sains3 abimes3 gueris0 pires0 | pas_juste:56>2 petits:2>59
+      ABIME s7#6 ['petits'] 
+      ABIME s7#10 ['petits'] 
+      ABIME s7#14 ['petits'] 
+s F1 dressing 130-200 decale +18, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | 
+s F1 dressing 130-200 decale +18, 15mm | n60 ch57 sains0 abimes0 gueris0 pires0 | pas_juste:4>0
+s F1 dressing 130-200 decale -12, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | pas_juste:60>0 petits:0>60
+s F1 dressing 130-200 decale -12, 15mm | n60 ch58 sains2 abimes2 gueris0 pires0 | miettes:0>9 pas_juste:57>10 petits:1>58
+      ABIME s7#2 ['petits'] 
+      ABIME s8#0 ['miettes', 'petits'] 
+s F1 dressing 130-200 decale -18, 7mm | n60 ch3 sains0 abimes0 gueris0 pires0 | 
+s F1 dressing 130-200 decale -18, 15mm | n60 ch12 sains0 abimes0 gueris0 pires0 | pas_juste:6>1 petits:59>60
+s F1 placard profond 60 decale +12, 7mm | n60 ch60 sains1 abimes1 gueris0 pires0 | pas_juste:59>0 petits:0>60
+      ABIME s8#18 ['petits'] 
+s F1 placard profond 60 decale +12, 15mm | n60 ch59 sains2 abimes2 gueris0 pires0 | miettes:0>1 pas_juste:56>3 petits:4>59
+      ABIME s7#6 ['petits'] 
+      ABIME s8#18 ['petits'] 
+s F1 placard profond 60 decale +18, 7mm | n60 ch60 sains0 abimes0 gueris0 pires0 | 
+s F1 placard profond 60 decale +18, 15mm | n60 ch60 sains0 abimes0 gueris0 pires0 | pas_juste:8>1 petits:59>60
+s F1 placard profond 60 decale -12, 7mm | n60 ch59 sains0 abimes0 gueris0 pires0 | pas_juste:60>1 petits:0>59
+s F1 placard profond 60 decale -12, 15mm | n60 ch56 sains5 abimes5 gueris0 pires0 | miettes:0>3 pas_juste:54>8 petits:2>56
+      ABIME s6#4 ['petits'] 
+      ABIME s7#5 ['petits'] 
+      ABIME s7#13 ['petits'] 
+s F1 placard profond 60 decale -18, 7mm | n60 ch8 sains0 abimes0 gueris0 pires0 | 
+s F1 placard profond 60 decale -18, 15mm | n60 ch13 sains0 abimes0 gueris0 pires0 | pas_juste:6>1 petits:59>60
+s N0 aucun decroche, derive 4, 7mm | n60 ch2 sains51 abimes1 gueris0 pires0 | petits:1>3
+      ABIME s8#16 ['petits'] 
+s N0 aucun decroche, derive 4, 15mm | n60 ch1 sains34 abimes0 gueris0 pires0 | pas_juste:26>25 petits:1>2
+s N0 aucun decroche, echelle 1%, 7mm | n60 ch1 sains16 abimes0 gueris0 pires0 | petits:0>1
+s N0 aucun decroche, echelle 1%, 15mm | n60 ch1 sains7 abimes0 gueris0 pires0 | miettes:0>1 petits:1>2
+s N0 aucun decroche, mur faux 5, 7mm | n60 ch2 sains11 abimes0 gueris0 pires0 | miettes:0>1 petits:4>6
+s F2 bout 3 faces, 20-24, 7mm | n60 ch43 sains4 abimes0 gueris43 pires0 | pas_bout:56>13
+s F2 bout 3 faces, 20-24, 15mm | n60 ch36 sains8 abimes0 gueris32 pires0 | pas_bout:50>14
+s F2 bout 3 faces, 24-30, 7mm | n60 ch4 sains51 abimes0 gueris4 pires0 | pas_bout:8>4
+s F2 bout 3 faces, 24-30, 15mm | n60 ch1 sains42 abimes0 gueris1 pires0 | pas_bout:8>7
+s F2 bout 2 faces, 20-24, 7mm | n60 ch49 sains11 abimes0 gueris48 pires0 | pas_bout:49>0
+s F2 bout 2 faces, 20-24, 15mm | n60 ch43 sains13 abimes0 gueris35 pires0 | pas_bout:43>1
+s F2 bout 2 faces, 24-30, 7mm | n60 ch1 sains58 abimes0 gueris1 pires0 | pas_bout:1>0
+s V3 placard plat 20-30, long 130-250, vu dedans, fond cloison, 7mm | n60 ch6 sains3 abimes0 gueris0 pires0 | 
+s V3 placard plat 30-40, long 130-250, vu dedans, fond mur 20-40, 7mm | n60 ch1 sains59 abimes0 gueris1 pires0 | pas_forme:1>0 pas_juste:1>0 petits:1>0
+s V3 niche ouverte 20-30, long 130-200, pas entre, fond cloison, 7mm | n60 ch1 sains4 abimes1 gueris0 pires0 | pas_forme:22>23 pas_juste:22>23
+      ABIME s7#16 ['pas_forme', 'pas_juste'] 
+s V3 placard plat 20-30, portes larges, pas entre, fond mur 20-40, 7mm | n60 ch1 sains28 abimes1 gueris0 pires0 | pas_forme:6>7
+      ABIME s6#13 ['pas_forme'] 
+s V3 placard plat 20-30, long 130-250, vu dedans, 15mm | n60 ch6 sains2 abimes0 gueris0 pires0 | petits:28>29
+s P5 joue sans face, saillie 18-26, 7mm | n60 ch14 sains42 abimes14 gueris0 pires0 | petits:18>32
+      ABIME s6#5 ['petits'] 
+      ABIME s6#9 ['petits'] 
+      ABIME s6#19 ['petits'] 
+s P5 joue sans face, saillie 18-26, 15mm | n60 ch19 sains26 abimes15 gueris0 pires0 | petits:29>48
+      ABIME s6#2 ['petits'] 
+      ABIME s6#5 ['petits'] 
+      ABIME s6#9 ['petits'] 
+
+######## suite:union LOGEMENTS ORDINAIRES ET CROIX : 18480 logements, 199 changes, sains avant 17115, SAINS ABIMES 69, gueris 36, deja malades et plus graves 23
+l ancien : refend 40-60, cloisons fines | net | n60 ch2 sains59 abimes1 gueris1 pires0 | enTrop:0>1 metreOubli:42>43 nomCourt:42>43 perdue:1>0
+      ABIME l3#1 ['enTrop'] enTrop 0.031; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l ancien : refend 40-60, cloisons fines | terrain | n60 ch7 sains55 abimes2 gueris4 pires1 | bande:2>3 enTrop:0>3 fondue:1>0 metreOubli:37>41 metreTrop:2>3 nomCourt:37>41 perdue:4>0
+      ABIME l3#10 ['enTrop'] enTrop 0.091; door ['H1', 'B2'] au metre de ['B2', 'H1', 'rien']
+      ABIME l4#10 ['enTrop'] enTrop 0.206; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      PIRE l4#3 ['fondue'] ['enTrop'] enTrop 0.013; door ['H1', 'B1'] au metre de ['B1', 'H1', 'rien']
+l ancien : refend 40-60, cloisons fines | dur | n60 ch13 sains47 abimes3 gueris5 pires3 | bande:4>8 enTrop:0>6 fondue:1>0 metreOubli:34>39 metreTrop:4>8 nomCourt:32>36 perdue:9>2
+      ABIME l5#1 ['enTrop'] enTrop 0.001; door ['H2', 'B2'] au metre de ['B2', 'H2', 'rien']
+      ABIME l5#3 ['enTrop'] enTrop 0.402; door ['H0', 'B0'] nommee ['H0', 'rien']; door ['H0', 'B0'] au metre de ['H0', 'H1']; door ['H0', 'B0'] au metre de ['H0', 'H1']
+      ABIME l5#9 ['enTrop'] enTrop 0.117; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      PIRE l3#5 ['perdue'] ['enTrop'] enTrop 0.195; enTrop 0.145; door ['H0', 'B0'] au metre de ['H0']; door ['H1', 'B2'] au metre de ['H1', 'rien']; door ['H1', 'B2'] au metre de ['H1', 'rien']
+      PIRE l4#3 ['fondue'] ['enTrop'] enTrop 0.023; door ['H1', 'B1'] au metre de ['B1', 'H1', 'rien']
+l ancien : refend 40-60, cloisons fines | court | n60 ch5 sains56 abimes2 gueris2 pires0 | enTrop:0>2 metreOubli:39>40 nomCourt:39>40 perdue:3>1
+      ABIME l3#1 ['enTrop'] enTrop 0.073; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      ABIME l5#5 ['enTrop'] enTrop 0.034; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l ancien : refend 25-40, cloisons fines | terrain | n60 ch1 sains60 abimes1 gueris0 pires0 | enTrop:0>1
+      ABIME l4#6 ['enTrop'] enTrop 0.087; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l ancien : refend 25-40, cloisons fines | dur | n60 ch2 sains56 abimes1 gueris1 pires0 | enTrop:0>1 perdue:1>0
+      ABIME l5#9 ['enTrop'] enTrop 0.044; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']; door ['H0', 'B1'] au metre de ['B1', 'H0', 'rien']
+l ancien : refend 40-60 et cloisons fines en face (croix) | terrain | n60 ch7 sains57 abimes4 gueris0 pires0 | metreOubli:46>42 nomCourt:46>42 perdue:3>7
+      ABIME l3#6 ['perdue'] H0 perdue (17.7)
+      ABIME l3#11 ['perdue'] H1 perdue (12.2)
+      ABIME l4#2 ['perdue'] B0 perdue (15.0)
+l ancien : refend 40-60 et cloisons fines en face (croix) | dur | n60 ch8 sains48 abimes3 gueris2 pires0 | metreOubli:41>40 nomCourt:41>40 perdue:10>11
+      ABIME l2#1 ['perdue'] H1 perdue (11.0)
+      ABIME l3#6 ['perdue'] H0 perdue (17.7)
+      ABIME l5#7 ['perdue'] B1 perdue (14.1)
+l ancien : refend 40-60 et cloisons fines en face (croix) | court | n60 ch4 sains60 abimes1 gueris0 pires0 | metreOubli:48>47 nomCourt:48>47 perdue:0>1
+      ABIME l5#4 ['perdue'] B0 perdue (11.9)
+l ancien : refend 25-40 et cloisons fines en face (croix) | dur | n60 ch2 sains59 abimes0 gueris1 pires0 | metreOubli:3>4 nomCourt:3>4 perdue:1>0
+l ancien : couloir, murs du couloir 40-50 | net | n60 ch10 sains60 abimes10 gueris0 pires0 | enTrop:0>10
+      ABIME l2#0 ['enTrop'] enTrop 0.008; enTrop 0.011; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['K']
+      ABIME l2#3 ['enTrop'] enTrop 0.049; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l2#11 ['enTrop'] enTrop 0.013; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+l ancien : couloir, murs du couloir 40-50 | terrain | n60 ch21 sains52 abimes11 gueris4 pires4 | enTrop:0>15 fausse:3>0 fondue:1>0 metreOubli:38>39 nomCourt:38>39 perdue:4>0
+      ABIME l1#10 ['enTrop'] enTrop 0.066; door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l2#4 ['enTrop'] enTrop 0.11; door ['U', 'K'] au metre de ['U']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      ABIME l3#0 ['enTrop'] enTrop 0.156; door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      PIRE l1#1 ['perdue'] ['enTrop'] enTrop 0.101; enTrop 0.162; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      PIRE l2#11 ['fausse'] ['enTrop'] enTrop 0.365; enTrop 0.078; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+l ancien : couloir, murs du couloir 40-50 | dur | n60 ch22 sains45 abimes13 gueris2 pires4 | bande:22>23 enTrop:0>17 fausse:9>6 metreOubli:39>40 metreTrop:18>19 nomCourt:37>38 perdue:8>4
+      ABIME l1#1 ['enTrop'] enTrop 0.223; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l1#2 ['enTrop'] enTrop 0.238; door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['K']; door ['K', 'Y'] au metre de ['K', 'Y', 'rien']
+      ABIME l1#4 ['enTrop'] enTrop 0.114; enTrop 0.091; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+      PIRE l3#0 ['fausse'] ['enTrop'] enTrop 0.306; enTrop 0.127; enTrop 0.094; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['W', 'K'] au metre de ['K', 'W', 'rien']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      PIRE l4#3 ['fausse', 'perdue'] ['enTrop', 'fausse'] enTrop 0.156; Z 10.294 au lieu de 9.85; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['K', 'Y'] au metre de ['K', 'Y', 'Z']
+l ancien : couloir, murs du couloir 40-50 | court | n60 ch23 sains48 abimes12 gueris5 pires6 | bande:13>18 enTrop:0>18 fondue:4>0 metreOubli:29>37 metreTrop:12>17 nomCourt:29>37 perdue:8>2
+      ABIME l1#6 ['enTrop', 'perdue'] K perdue (8.5); enTrop 0.031
+      ABIME l1#11 ['enTrop'] enTrop 0.037; door ['W', 'K'] au metre de ['K', 'W', 'rien']
+      ABIME l3#0 ['enTrop'] enTrop 0.081; door ['U', 'K'] au metre de ['K']; door ['V', 'K'] au metre de ['V']; door ['W', 'K'] au metre de ['W']; door ['K', 'Z'] au metre de ['K', 'Z', 'rien']
+      PIRE l1#1 ['perdue'] ['enTrop'] enTrop 0.053; door ['U', 'K'] au metre de ['K', 'U', 'rien']; door ['K', 'Y'] au metre de ['K']; door ['K', 'Z'] au metre de ['K']
+      PIRE l1#8 ['fondue'] ['enTrop'] enTrop 0.086; door ['V', 'K'] au metre de ['K', 'V', 'rien']; door ['K', 'Y'] au metre de ['Y']; door ['K', 'Z'] au metre de ['Z']
+l croix fine, cloisons decalees de 3-10 | terrain | n60 ch5 sains60 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 3-10 | dur | n60 ch7 sains58 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 3-10 | court | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | terrain | n60 ch2 sains45 abimes0 gueris0 pires0 | 
+l croix fine, cloisons decalees de 10-20 | dur | n60 ch4 sains45 abimes0 gueris0 pires0 | fondue:1>0
+l refend 15-20, cloisons decalees de 3-20 | terrain | n60 ch1 sains53 abimes0 gueris0 pires0 | 
+l refend 15-20, cloisons decalees de 3-20 | dur | n60 ch4 sains51 abimes0 gueris1 pires0 | fausse:8>7
+l refend 15-20, cloisons en face | dur | n60 ch4 sains59 abimes0 gueris0 pires0 | 
+l croix 20-60, non paralleles | dur | n60 ch1 sains45 abimes0 gueris1 pires0 | metreOubli:33>34 nomCourt:33>34 perdue:13>12
+l croix 20-60, bras absent, rien ne depasse | net | n60 ch1 sains60 abimes1 gueris0 pires0 | enTrop:0>1
+      ABIME l5#8 ['enTrop'] enTrop 0.044; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l croix 20-60, bras absent, rien ne depasse | court | n60 ch1 sains60 abimes1 gueris0 pires0 | enTrop:0>1
+      ABIME l5#8 ['enTrop'] enTrop 0.034; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+l croix 20-60, bras de 30-120 a cote de l axe | net | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l croix 20-60, bras de 30-120 a cote de l axe | terrain | n60 ch2 sains54 abimes0 gueris1 pires0 | metreOubli:21>22 nomCourt:21>22 perdue:5>4
+l cloison fine 7-14, bras qui depasse de 30-120 | dur | n60 ch1 sains58 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | terrain | n60 ch1 sains60 abimes0 gueris0 pires0 | 
+l cloison fine 7-14, bras qui depasse de 10-30 | dur | n60 ch2 sains55 abimes0 gueris0 pires0 | metreOubli:0>1 nomCourt:0>1 perdue:2>1
+l baionnette 5-15, refend 20-60 | terrain | n60 ch4 sains53 abimes0 gueris0 pires0 | 
+l baionnette 5-15, refend 20-60 | dur | n60 ch7 sains41 abimes0 gueris0 pires1 | bande:0>1 enTrop:0>1 fausse:3>2 fondue:5>4 metreOubli:20>21 metreTrop:0>1 nomFaux:0>1
+      PIRE l3#9 ['fondue'] ['enTrop'] enTrop 1.513; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+l baionnette 15-30, refend 20-60 | terrain | n60 ch5 sains51 abimes2 gueris0 pires2 | bande:2>4 enTrop:0>4 fondue:5>3 metreOubli:25>27 metreTrop:2>4 nomCourt:24>25 nomFaux:1>2
+      ABIME l1#11 ['enTrop'] enTrop 0.012; door ['H0', 'B0'] au metre de ['B0', 'rien']; door ['H0', 'B0'] au metre de ['B0', 'rien']
+      ABIME l2#5 ['enTrop'] enTrop 0.216; enTrop 0.089; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']; door ['H2', 'B2'] au metre de ['B2', 'H2', 'rien']
+      PIRE l1#9 ['fondue'] ['enTrop'] enTrop 1.389; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+      PIRE l4#0 ['fondue'] ['enTrop'] enTrop 1.738; door ['H1', 'B1'] nommee ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']; door ['H1', 'B1'] au metre de ['H1', 'rien']
+l baionnette 15-30, refend 20-60 | dur | n60 ch7 sains45 abimes1 gueris1 pires1 | enTrop:0>2 fondue:7>6 metreOubli:21>23 nomCourt:21>22 nomFaux:0>1 perdue:5>4
+      ABIME l2#10 ['enTrop'] enTrop 0.121; door ['H0', 'B0'] au metre de ['B0', 'H0', 'rien']
+      PIRE l4#4 ['fondue'] ['enTrop', 'fondue'] H1+B0; enTrop 0.056; enTrop 0.022
+l baionnette 15-30, refend 20-60 | court | n60 ch3 sains55 abimes0 gueris1 pires0 | bande:1>0 metreOubli:23>24 metreTrop:1>0 nomCourt:23>24 perdue:3>2
+l baionnette 30-70, refend 20-60 | dur | n60 ch5 sains48 abimes0 gueris2 pires1 | enTrop:0>1 metreOubli:34>36 nomCourt:34>36 perdue:8>6
+      PIRE l5#10 ['perdue'] ['enTrop', 'perdue'] H1 perdue (16.7); enTrop 0.183
+l niche 20-50 au dos d une cloison | net | n60 ch1 sains54 abimes0 gueris1 pires0 | fondue:3>2 metreOubli:27>28 nomCourt:27>28
+l niche 20-50 au dos d une cloison | dur | n60 ch1 sains44 abimes0 gueris1 pires0 | fondue:4>3 metreOubli:26>27 nomCourt:26>27
+l niche 20-50 au dos d une cloison | court | n60 ch1 sains52 abimes0 gueris0 pires0 | 
+
+######## suite:union ANCIEN BANC : 9480 logements, 9 changes, sains avant 4094, SAINS ABIMES 0, gueris 0, deja malades et plus graves 2
+s N0 aucun decroche, derive 2, 15mm | n60 ch1 sains44 abimes0 gueris0 pires1 | pas_forme:1>0 plus:0>1
+      PIRE s7#12 ['pas_forme', 'pas_juste', 'petits'] ['pas_juste', 'petits', 'plus'] 
+s N0 aucun decroche, derive 4, 7mm | n60 ch1 sains50 abimes0 gueris0 pires1 | pas_forme:3>2 pas_juste:9>8 perdue:2>1 petits:3>4 plus:0>1
+      PIRE s8#6 ['pas_forme', 'pas_juste', 'perdue'] ['petits', 'plus'] 
+s N0 aucun decroche, derive 4, 15mm | n60 ch1 sains34 abimes0 gueris0 pires0 | 
+s N0 aucun decroche, mur faux 5, 15mm | n60 ch1 sains11 abimes0 gueris0 pires0 | 
+s V3 placard 40-65, long 90-200, vu dedans, fond cloison, 7mm | n60 ch2 sains55 abimes0 gueris0 pires0 | pas_forme:3>5
+s V3 placard 40-65, long 90-200, vu dedans, fond mur 20-40, 7mm | n60 ch2 sains55 abimes0 gueris0 pires0 | pas_forme:1>3
+s V3 WC 85-100 x 120-160, vu dedans, 7mm | n60 ch1 sains56 abimes0 gueris0 pires0 | pas_forme:2>3
+a/q-1:
+total 356
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 353380 Dec 31 17:50 r.json
+
+a/q-2:
+total 352
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 350881 Dec 31 17:50 r.json
+
+a/q-3:
+total 356
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 353225 Dec 31 17:50 r.json
+
+a/q-4:
+total 360
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 356632 Dec 31 17:50 r.json
+
+a/q-5:
+total 356
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 355903 Dec 31 17:50 r.json
+
+a/q-6:
+total 188
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 184181 Dec 31 17:50 r.json
+
+a/q-7:
+total 188
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 184275 Dec 31 17:50 r.json
+
+a/q-8:
+total 192
+drwxr-xr-x  2 runner runner   4096 Dec 31 17:50 .
+drwxr-xr-x 10 runner runner   4096 Dec 31 17:50 ..
+-rw-r--r--  1 runner runner 185721 Dec 31 17:50 r.json
