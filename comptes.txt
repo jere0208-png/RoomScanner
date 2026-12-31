@@ -1,0 +1,64 @@
+article | triangles avant | après | matières avant | après
+armoire2p | 226 | 166 | 5 | 5
+armoire | 312 | 222 | 5 | 5
+dressing | 398 | 278 | 5 | 5
+meubleBas40 | 208 | 164 | 5 | 5
+meubleBas | 208 | 164 | 5 | 5
+meubleBas80 | 294 | 220 | 5 | 5
+meubleBas120 | 468 | 334 | 5 | 5
+meubleAngle | 208 | 178 | 4 | 4
+colonneCuisine | 196 | 136 | 4 | 4
+meubleHaut40 | 100 | 70 | 3 | 3
+meubleHaut | 186 | 126 | 3 | 3
+meubleHaut120 | 272 | 182 | 3 | 3
+ilot | 468 | 334 | 5 | 5
+ilotRepas | 874 | 604 | 5 | 5
+evier | 722 | 504 | 6 | 6
+evierDouble | 1098 | 890 | 7 | 7
+plaque | 320 | 246 | 6 | 6
+plaque80 | 328 | 254 | 6 | 6
+fourBas | 200 | 156 | 6 | 6
+frigo | 214 | 154 | 4 | 4
+frigoBas | 128 | 98 | 4 | 4
+frigoEncastre | 306 | 246 | 5 | 5
+congelateur | 212 | 182 | 5 | 5
+lv45 | 120 | 106 | 5 | 5
+lv | 120 | 106 | 5 | 5
+frigoUs | 258 | 198 | 3 | 3
+caveVin | 132 | 102 | 3 | 3
+colonneFour | 336 | 246 | 5 | 5
+canapeAngle | 1782 | 1734 | 4 | 4
+chaise | 394 | 294 | 2 | 2
+buffet | 486 | 366 | 4 | 4
+vitrine | 1650 | 1590 | 5 | 5
+poeleGranules | 534 | 504 | 7 | 7
+cheminee | 466 | 436 | 8 | 8
+baignoire | 370 | 344 | 2 | 2
+baignoireDouche | 662 | 636 | 4 | 4
+lavabo | 534 | 502 | 2 | 2
+meubleVasque | 1060 | 794 | 5 | 5
+doubleVasque | 2064 | 1532 | 5 | 5
+colonneSdb | 140 | 110 | 5 | 5
+bureauAngle | 526 | 436 | 6 | 6
+fauteuilBureau | 708 | 680 | 3 | 3
+caisson | 464 | 374 | 4 | 4
+armoireBureau | 578 | 518 | 9 | 9
+meubleChaussures | 296 | 206 | 5 | 5
+bacLaver | 664 | 546 | 7 | 7
+etabli | 1242 | 1182 | 11 | 11
+chaiseJardin | 394 | 294 | 2 | 2
+abri | 708 | 678 | 6 | 6
+* baignoire 1,70 x 0,75 x 0,56 | 370 | 344 | 2 | 2
+* lavabo 0,60 | 534 | 502 | 2 | 2
+* meubleBas120 | 468 | 334 | 5 | 5
+* evier relevé | 896 | 618 | 6 | 6
+* armoire 1,50 | 312 | 222 | 5 | 5
+* chaise 0,45 x 0,50 x 0,85 | 394 | 294 | 2 | 2
+* fauteuilBureau 0,62 x 1,10 | 708 | 680 | 3 | 3
+* meubleVasque 0,80 | 1060 | 794 | 5 | 5
+
+ombres au sol qui changent :
+fauteuilBureau | 0.44 | 0.28
+* fauteuilBureau 0,62 x 1,10 | 0.44 | 0.28
+
+catalogue entier : 193 articles, triangles 122785 -> 118573 (moyenne 636 -> 614), matières 814 -> 814
