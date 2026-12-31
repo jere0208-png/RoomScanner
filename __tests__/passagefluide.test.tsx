@@ -200,6 +200,15 @@ it('pas encore prête : le plan reste entier jusqu’au départ', () => {
   act(() => t.unmount());
 });
 
+it('aucune vue au-dessus du plan ne l’agrandit en profondeur : ses mots resteraient flous', () => {
+  const t = ouvrir();
+  touche(t, '3D');
+  const autour = alentours(plans(t)[0]).join('\n');
+  expect(autour).toContain('"scaleX"');
+  expect(autour).not.toContain('"scale"');
+  act(() => t.unmount());
+});
+
 it('la hauteur et son pivot se posent ensemble : le logement ne retombe pas à plat entre les deux', () => {
   const { readFileSync } = require('fs');
   const { join } = require('path');
