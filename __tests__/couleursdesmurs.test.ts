@@ -5,6 +5,7 @@
  */
 import type { SurfaceTexture } from 'react-native-room-scan';
 import { luminance, rgbDe } from '../src/geometry/appearance';
+import { mergeColinear, splitAtJunctions, weldCorners, type WallSeg } from '../src/geometry/floorplan';
 import { couleursDesMurs, type Baie, type MurReleve } from '../src/geometry/couleursMurs';
 
 const RIDEAU = '#3A332C';
@@ -82,6 +83,44 @@ describe('un mur vraiment foncé le reste', () => {
       const c = couleursDesMurs([mur('n', 'p', hex, uni(hex))]).get('n')!;
       expect(Math.abs(luminance(c) - luminance(hex))).toBeLessThan(0.06);
     }
+  });
+});
+
+describe('quand le scan dit ce que vaut chaque case', () => {
+  const ETOFFE = '#7A2E2A';
+  /** Colonnes 0 à 3 : le rideau, devant le mur (3). Le reste : la peinture (1), ou jamais vu (0). */
+  const avec = (id: string, color: string, de: (c: number) => string | null, etat: (c: number) => number, baies: Baie[] = []) => {
+    const w = mur(id, 'p', color, de, baies);
+    return { ...w, texture: { ...w.texture!, cases: Array.from({ length: 24 }, (_, k) => etat(k % 6)) } };
+  };
+  it('un rideau rouge sur un mur sans fenêtre : le mur a sa peinture', () => {
+    const w = avec('f', ETOFFE, (c) => (c < 4 ? ETOFFE : '#DCD2C2'), (c) => (c < 4 ? 3 : 1));
+    expect(luminance(couleursDesMurs([w]).get('f')!)).toBeGreaterThan(0.75);
+  });
+  it('d’un bord à l’autre : la teinte du voisin, sinon celle du bâti, jamais le rouge', () => {
+    const w = avec('f', ETOFFE, () => ETOFFE, () => 3);
+    const g = mur('g', 'p', '#D8D3C6', uni('#D8D3C6'));
+    expect(couleursDesMurs([w, g]).get('f')).toBe(couleursDesMurs([w, g]).get('g'));
+    expect(couleursDesMurs([w]).has('f')).toBe(false);
+  });
+  it('un mur foncé derrière un rideau clair reste foncé', () => {
+    const w = avec('f', '#DCD2C2', (c) => (c < 4 ? '#DCD2C2' : '#383A3D'), (c) => (c < 4 ? 3 : 1), [FENETRE]);
+    expect(luminance(couleursDesMurs([w, mur('g', 'p', '#E4DFD5', uni('#E4DFD5'))]).get('f')!)).toBeLessThan(0.28);
+  });
+  it('un mur parfaitement uni n’est plus pris pour un mur jamais vu', () => {
+    // Vingt cases de la même teinte exacte : deviner les jetait toutes.
+    const w: MurReleve = { ...mur('n', 'p', '#383A3D', uni('#383A3D')), texture: { cols: 6, rows: 4, texels: Array.from({ length: 24 }, (_, k) => (k < 20 ? '#383A3D' : '#D8D3C6')), cases: Array.from({ length: 24 }, (_, k) => (k < 20 ? 1 : 0)) } };
+    expect(luminance(couleursDesMurs([w, mur('g', 'p', '#E4DFD5', uni('#E4DFD5'))]).get('n')!)).toBeLessThan(0.28);
+  });
+  it('un mur coupé ou réuni garde ce que valent ses cases', () => {
+    const w = avec('f', ETOFFE, (c) => (c < 4 ? ETOFFE : '#DCD2C2'), (c) => (c < 4 ? 3 : 1));
+    const seg = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25 });
+    const coupes = splitAtJunctions(weldCorners([{ ...seg('f', 0, 0, 3.6, 0), texture: w.texture }, seg('t', 1.8, 0, 1.8, 3)])).filter((x) => x.texture);
+    expect(coupes).toHaveLength(2);
+    for (const x of coupes) expect(x.texture!.cases).toHaveLength(x.texture!.texels.length);
+    const [reuni] = mergeColinear(coupes).filter((x) => x.texture);
+    expect(reuni.texture!.cases).toHaveLength(reuni.texture!.texels.length);
+    reuni.texture!.cases!.forEach((e, k) => expect(e === 3).toBe(rgbDe(reuni.texture!.texels[k])[1] < 100));
   });
 });
 
