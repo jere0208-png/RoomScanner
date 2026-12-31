@@ -38,7 +38,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type ProfilDessus } from './coffreLidar';
 import { percerLesDoublages } from './doublages';
-import { AIRE_SANS_PORTE, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type Pt, type WallSeg } from './floorplan';
+import { AIRE_SANS_PORTE, dansLeContour, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type Pt, type WallSeg } from './floorplan';
 
 /** Les écarts que le scan fait, et en deçà desquels on aligne (m, °). */
 export const TOLERANCES_DU_RELEVE = {
@@ -539,7 +539,9 @@ export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg
   if (perce.walls === neuf && neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return releveLogique(neuf, baies);
   const fini = releveLogique(perce.walls, perce.openings);
   const sans = releveLogique(simple, baies);
-  const [a, b] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
+  const [a, tout] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
+  // Le vide qu'on vient de remplir n'est pas une pièce perdue.
+  const b = tout.filter((p) => !perce.vides.some((v) => p.area < 1.5 * v.aire && dansLeContour(v.milieu, p.outline)));
   const recoins = (pieces: typeof a) => pieces.filter((p) => p.area < AIRE_SANS_PORTE).length;
   // Sans la place des noms, le gros du calcul : personne ne les lit ici.
   const sols = (r: typeof fini, pieces: typeof a) =>

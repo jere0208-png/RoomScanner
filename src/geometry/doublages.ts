@@ -23,8 +23,10 @@ const PLUS_LONG = 0.5;
 const PRES = 0.05;
 
 interface Releve { walls: WallSeg[]; openings: WallSeg[] }
+/** Un vide rempli : son milieu, et la surface qu'il prenait (m²). */
+interface VideRempli { milieu: Pt; aire: number }
 
-function percerUn(murs: WallSeg[], baies: WallSeg[]): Releve | null {
+function percerUn(murs: WallSeg[], baies: WallSeg[]): (Releve & { vide: VideRempli }) | null {
   const portes = baies.filter((o) => o.type !== 'window');
   if (portes.length === 0) return null;
   const parId = new Map(murs.map((w) => [w.id, w]));
@@ -88,18 +90,21 @@ function percerUn(murs: WallSeg[], baies: WallSeg[]): Releve | null {
     return {
       walls: splitAtJunctions(walls),
       openings: baies.map((o) => (dansLaBande(o) ? { ...o, a: en(o.a, axe), b: en(o.b, axe) } : o)),
+      vide: { milieu: en({ x: long.a.x + (u.x * (t0 + t1)) / 2, z: long.a.z + (u.z * (t0 + t1)) / 2 }, (rives[0] + rives[1]) / 2), aire: f.area },
     };
   }
   return null;
 }
 
 /** Les murs soudés et leurs baies, chaque doublage percé d'une porte devenu un mur épais. Les mêmes listes s'il n'y en a pas. */
-export function percerLesDoublages(murs: WallSeg[], baies: WallSeg[]): Releve {
+export function percerLesDoublages(murs: WallSeg[], baies: WallSeg[]): Releve & { vides: VideRempli[] } {
   let r: Releve = { walls: murs, openings: baies };
+  const vides: VideRempli[] = [];
   for (let tour = 0; tour < 8; tour++) {
     const suivant = percerUn(r.walls, r.openings);
     if (!suivant) break;
     r = suivant;
+    vides.push(suivant.vide);
   }
-  return r;
+  return { ...r, vides };
 }

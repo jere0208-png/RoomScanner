@@ -7107,7 +7107,7 @@ export function coteDuPanneau(o: WallSeg, parts: readonly RoomPart[]): Pt | null
 }
 
 /** Le point est-il dans le contour ? Parité des croisements d'un rayon. */
-function dansLeContour(p: Pt, pts: Pt[]): boolean {
+export function dansLeContour(p: Pt, pts: Pt[]): boolean {
   let dedans = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     const a = pts[i];
