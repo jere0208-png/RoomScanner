@@ -335,8 +335,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cond: ['bon scan,passage rapide', 'peu de lumière', 'flou']
-        cas: ['coffreRideaux,retombee,enL', 'enU,miMur', 'meubleDessous,petitePiece,rien', 'hautsDeCuisineMurAMur,hautsDeCuisine,dressingMurAMur', 'etagerePleine,poutreParallele,poutreEnTravers', 'fauxPlafondLarge,rampant,armoireVoisine', 'bandeau,rideauxAuPlafond,climatiseur']
+        cas: [coffreRideaux, retombee, enL, enU, miMur, meubleDessous, meubleGonfle, petitePiece, rien, hautsDeCuisineMurAMur, hautsDeCuisine, dressingMurAMur, etagerePleine, poutreParallele, poutreEnTravers, fauxPlafondLarge, rampant, bandeau, bandeauProfond, placardSurPorte, rideauxAuPlafond, climatiseur, armoireVoisine]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -345,10 +344,11 @@ jobs:
       - run: |
           # La tête jugée : `tools/juge/coffre`. Son inventaire à elle, s'il y est ; sinon celui du banc.
           git worktree add ../v $(cat tools/juge/coffre); cp tools/juge/jugecoffre.test.ts ../v/__tests__/
-          [ -f ../v/tools/epreuves/inventaire.ts ] || git show 519fcd4:tools/epreuves/inventaire.ts > ../v/tools/epreuves/inventaire.ts
-          sed -i "s/^  'haut jamais visé': { viseHaut: 1.5 },/&\n  'flou': { flou: 2 },/" ../v/tools/epreuves/inventaire.ts
+          [ -f ../v/tools/epreuves/inventaire.ts ] || git show 50ae341bf83c46b995214f0d8311eb15ced3f7b1:tools/epreuves/inventaire.ts > ../v/tools/epreuves/inventaire.ts
+          sed -i "s/^  'haut jamais visé': { viseHaut: 1.5 },/&\n  'dérive': { derive: 0.03 }, 'flou': { flou: 2 }, 'flou et dérive': { flou: 2, derive: 0.03 },/" ../v/tools/epreuves/inventaire.ts
+          grep -c "flou et dérive" ../v/tools/epreuves/inventaire.ts
           cd ../v && npm ci --no-audit --no-fund
-      - run: cd ../v && CAS='${{ matrix.cas }}' COND='${{ matrix.cond }}' N=20 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
+      - run: cd ../v && CAS='${{ matrix.cas }}' COND='bon scan,passage rapide,peu de lumière,dérive,flou,flou et dérive' N=24 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'c-${{ strategy.job-index }}', path: '${{ runner.temp }}/t.txt' }
