@@ -200,12 +200,14 @@ export function EclairageSheet({
             {enPlan ? (
               <PlanEclaire piece={piece} points={surLaCarte(prise)} largeur={large} hauteur={hautDeLaVue} marge={16} />
             ) : roomId ? (
-              <PieceTournante pieceId={id} repos={repos} essai={essai} />
+              <View style={s.piece}>
+                <PieceTournante pieceId={id} repos={repos} essai={essai} />
+              </View>
             ) : null}
             <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
             {enPlan ? null : (
-              <View pointerEvents="none" style={s.etiquette} accessible={false}>
-                <Text style={s.etiquetteMot} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
+              <View pointerEvents="none" style={[s.etiquette, { maxWidth: large - 104 }]} accessible={false}>
+                <Text style={s.etiquetteMot} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
               </View>
             )}
             <Presse
@@ -288,11 +290,11 @@ const getStyles = themedStyles((c: Palette) =>
     feuille: { paddingBottom: 0 },
     tete: { flexShrink: 0 },
     vide: { color: c.inkSoft, fontSize: 15, lineHeight: 21, marginTop: 14, marginBottom: 34 },
-    vue: { flexShrink: 0, marginTop: 12, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surfaceSunken },
+    vue: { flexShrink: 0, marginTop: 10, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surfaceSunken },
     bascule: {
       position: 'absolute',
-      top: 10,
-      right: 10,
+      top: 0,
+      right: 0,
       height: 36,
       minWidth: 52,
       paddingHorizontal: 14,
@@ -304,8 +306,10 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.lineStrong,
     },
     penombre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0E0B08' },
+    // Sous le nom, pas derrière : une lampe au fond de la pièce se voit toujours.
+    piece: { flex: 1, marginTop: 30 },
     // Le liseré bleu de la carte choisie, repris sur la grande image : c'est elle qu'on regarde.
-    etiquette: { position: 'absolute', left: 0, top: 10, maxWidth: '64%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
+    etiquette: { position: 'absolute', left: 0, top: 0, minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
     etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
     basculeMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },

@@ -78,6 +78,19 @@ export function pieceAuHasard(graine: number): { l: LogementDuBanc; p: PieceDuBa
   const pris: { x: number; z: number; r: number }[] = [];
   const vide = r() < 0.18;
   const essais = vide ? 0 : Math.round(entre(2, Math.min(12, 3 + aire / 2.5)));
+  // Une cuisine est une RANGÉE, pas des meubles semés : c'est elle qu'on trouve dans un séjour ouvert.
+  if (!vide && (/^(Séjour-cuisine|Loft)$/.test(nom) || (nom === 'Cuisine' && r() < 0.5))) {
+    const c = cote(Math.floor(r() * n));
+    const suite = [parmi(['meubleBas', 'meubleBas80', 'meubleBas120']), 'evier', ...(r() < 0.5 ? ['lv'] : []), 'plaque', 'meubleBas', 'frigo'].map((cle) => [cle, catalogItem(cle)!] as const);
+    let t = entre(0.05, Math.max(0.06, c.d - suite.reduce((q, [, m]) => q + m.w, 0)));
+    for (const [cle, m] of suite) {
+      if (t + m.w > c.d - 0.05) break;
+      const [x, z] = [c.a.x + c.u.x * (t + m.w / 2) - c.u.z * (m.d / 2 + 0.02), c.a.z + c.u.z * (t + m.w / 2) + c.u.x * (m.d / 2 + 0.02)];
+      meubles.push([cle, x, z, (Math.atan2(c.u.z, c.u.x) * 180) / Math.PI]);
+      pris.push({ x, z, r: Math.max(m.w, m.d) / 2 });
+      t += m.w;
+    }
+  }
   for (let i = 0; i < essais; i++) {
     const cle = parmi(MEUBLES[genre]);
     const m = catalogItem(cle);
