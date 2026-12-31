@@ -15,7 +15,7 @@ Une page est **finie** quand deux lecteurs neufs sur trois touchent au bon endro
 - Changé ensuite : un rond plein veut dire « en marche », et rien d'autre ; « Mesures » devient pâle comme ses voisins.
 - Garder : la coche, les mots, l'ordre des cinq premiers outils.
 - Tranché par le patron (31/12) : le rond rouge porte la corbeille du meuble ; la croix grise et la coche ne bougent pas. Et une fiche part avec ce qu'elle décrit, quel que soit le chemin (`fichepartavecsonobjet`).
-- Reste : le dessin d'« Épaisseur » (trois dessins à faire lire).
+- « Épaisseur » : un mur entre deux flèches. Montré seul, sans mot : « rendre le mur plus fin », « changer l'épaisseur du mur ». Les deux autres dessins se lisaient « menu ».
 
 ### L'accueil, sans plan
 - Sert à : commencer un premier plan.

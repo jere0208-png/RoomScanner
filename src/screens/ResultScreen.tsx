@@ -101,7 +101,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_COULISSE, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
+import { ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -8461,7 +8461,7 @@ export function ResultScreen() {
               */
               ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Épaisseur',
-                icone: SOLAIRES.largeur,
+                icone: ICONE_EPAISSEUR,
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
