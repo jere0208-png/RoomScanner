@@ -197,6 +197,7 @@ export function EclairageSheet({
             {toutes.map(laCarte)}
           </ScrollView>
 
+          <View style={s.filet} />
           <View style={s.pied}>
             <Text style={s.raison}>{prise.raison}</Text>
             <Bouton
@@ -246,7 +247,8 @@ const getStyles = themedStyles((c: Palette) =>
     nomCompte: { minHeight: 18 },
     compteur: { flexDirection: 'row', gap: 12, paddingHorizontal: 10, marginTop: 8 },
     signe: { color: c.ink, fontSize: 20, lineHeight: 22, fontWeight: '600' },
-    pied: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, marginHorizontal: -BORD, paddingHorizontal: BORD, paddingTop: 10, paddingBottom: 30, gap: 10 },
+    filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
+    pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );
