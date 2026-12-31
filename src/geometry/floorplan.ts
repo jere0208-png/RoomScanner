@@ -3958,6 +3958,77 @@ export function sansEclatsLeLong(walls: WallSeg[]): WallSeg[] {
   return jetes.size > 0 ? walls.filter((w) => !jetes.has(w.id)) : walls;
 }
 
+/** Un retour ne va pas plus loin (m) : au-delà, c'est un mur comme les autres. */
+const RETOUR_MAX = 1;
+
+/**
+ * LES JOUES D'UN DÉCROCHÉ NE SONT PAS LES DEUX FACES D'UN MUR — un poteau de
+ * 40 cm pris dans une cloison, une niche : ses deux côtés sont parallèles, à
+ * moins de 45 cm, et la fusion n'en faisait qu'un trait au milieu. Le poteau
+ * disparaissait du plan une fois sur deux (banc `retoursDeRoomPlan`). Un mur
+ * d'équerre les relie d'un bout à l'autre ; un bout de cloison aussi, mais il
+ * est mince et plus long que large — lui reste un mur, avec son épaisseur.
+ */
+function joues(w: WallSeg, o: WallSeg, walls: WallSeg[]): boolean {
+  const [lw, lo] = [segLength(w), segLength(o)];
+  if (Math.max(lw, lo) > RETOUR_MAX) return false;
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.08;
+  return walls.some((f) => {
+    if (f.type !== 'wall' || f.id === w.id || f.id === o.id) return false;
+    const L = segLength(f);
+    if (L < 0.15 || (L <= 0.25 && Math.max(lw, lo) > 1.5 * L)) return false;
+    if (Math.abs((f.b.x - f.a.x) * (w.b.x - w.a.x) + (f.b.z - f.a.z) * (w.b.z - w.a.z)) > 0.4 * L * lw) return false;
+    const tient = (p: Pt, x: WallSeg) => pres(p, x.a) || pres(p, x.b);
+    return (tient(f.a, w) && tient(f.b, o)) || (tient(f.a, o) && tient(f.b, w));
+  });
+}
+
+/** En deçà (m), un décalage sans joue peut n'être que du bruit : on ne dessine rien. */
+const DECROCHE_MIN = 0.08;
+
+/**
+ * LA JOUE QUE ROOMPLAN A SAUTÉE — il ne fait pas un mur d'un retour de 20 cm.
+ * Restent deux murs parallèles, bout à bout mais décalés : un doublage qui
+ * s'arrête, une gaine. La soudure les réunissait en biais sous 15 cm ; au-delà
+ * la pièce restait ouverte et n'avait PLUS DE SOL (deux fois sur trois, banc
+ * `retoursDeRoomPlan`). Deux bouts en vis-à-vis que rien d'autre ne touche : la
+ * joue est là, d'équerre entre eux.
+ */
+export function avecLesJouesManquantes(walls: WallSeg[]): WallSeg[] {
+  const murs = walls.filter((w) => w.type === 'wall' && segLength(w) >= 0.1);
+  const ajouts: WallSeg[] = [];
+  for (let i = 0; i < murs.length; i++) {
+    for (let j = i + 1; j < murs.length; j++) {
+      const [w, o] = segLength(murs[i]) >= segLength(murs[j]) ? [murs[i], murs[j]] : [murs[j], murs[i]];
+      if (roomOf(w) !== roomOf(o)) continue;
+      const L = segLength(w);
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      const lo = segLength(o);
+      if (Math.abs(u.x * (o.b.x - o.a.x) + u.z * (o.b.z - o.a.z)) < 0.99 * lo) continue;
+      const t = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
+      const cote = (p: Pt) => (p.z - w.a.z) * u.x - (p.x - w.a.x) * u.z;
+      const [pres, loin] = Math.abs(t(o.a) - L / 2) < Math.abs(t(o.b) - L / 2) ? [o.a, o.b] : [o.b, o.a];
+      const auBout = t(pres) > L / 2;
+      const fin = auBout ? w.b : w.a;
+      const d = Math.abs(cote(pres));
+      if (d < DECROCHE_MIN || d > 0.45 || (auBout ? t(loin) < L : t(loin) > 0)) continue;
+      if (Math.abs(t(pres) - t(fin)) > (d < 0.12 ? 0.05 : 0.1)) continue;
+      // Un troisième mur vient là : c'est lui qui les sépare, ou une cloison.
+      const seg = { a: fin, b: pres };
+      const pris = murs.some(
+        (x) =>
+          x !== w &&
+          x !== o &&
+          ([x.a, x.b].some((p) => pointOnSeg(p, seg.a, seg.b).dist < 0.12) ||
+            [fin, pres].some((p) => pointOnSeg(p, x.a, x.b).dist < 0.12)),
+      );
+      if (pris) continue;
+      ajouts.push({ ...o, texture: undefined, id: `${o.id}-r${auBout ? 1 : 0}${pres === o.a ? 'a' : 'b'}`, a: { ...fin }, b: { ...pres } });
+    }
+  }
+  return ajouts.length ? [...walls, ...ajouts] : walls;
+}
+
 export function fusionnerMursDoubles(
   murs: WallSeg[],
   /*
@@ -3968,7 +4039,7 @@ export function fusionnerMursDoubles(
   */
   ecartMax = 0.45,
 ): WallSeg[] {
-  const walls = sansEclatsLeLong(murs);
+  const walls = avecLesJouesManquantes(sansEclatsLeLong(murs));
   const out: WallSeg[] = [];
   const absorbes = new Set<string>();
   /*
@@ -4042,6 +4113,7 @@ export function fusionnerMursDoubles(
         if (commun <= 0.05) continue;
         const decale = Math.abs((cote(o.a) + cote(o.b)) / 2) >= DEUX_FACES;
         if (decale && commun <= Math.min(0.15, 0.5 * Math.min(lo2, hi - lo))) continue;
+        if (decale && joues(w, o, walls)) continue;
         // Absorbé : le mur retenu prend l'enveloppe des deux.
         absorbes.add(o.id);
         ajout = true;

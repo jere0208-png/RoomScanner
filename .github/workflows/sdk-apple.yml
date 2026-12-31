@@ -10,7 +10,7 @@ name: SDK Apple (scan)
 on:
   workflow_dispatch:
   push:
-    branches: [tour/lidar]
+    branches: [tour/lidar, tour/lidar-2]
     paths:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'
