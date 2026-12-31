@@ -12,6 +12,7 @@ import {
   facePoint,
   wallFace,
   seCommande,
+  sePonte,
   type Fixture,
 } from './electrical';
 import {
@@ -21,7 +22,7 @@ import {
   type RoomPart,
   type WallSeg,
 } from './floorplan';
-import { planCircuits, priseDeCuisine, surfaceDesPieces, type Circuit } from './nfc15100';
+import { nombreDePrincipales, planCircuits, priseDeCuisine, surfaceDesPieces, type Circuit } from './nfc15100';
 import { COMMANDES, LUMIERES } from './schema';
 import type { RoomKind } from './furniture';
 import {
@@ -149,6 +150,7 @@ export function planRoutes(
     (f) => pieceDe(f)?.id,
     ceiling,
     (id) => rooms.find((r) => r.id === id)?.name,
+    nombreDePrincipales(rooms),
     surfaceDesPieces(rooms.map((r) => ({ ...r, area: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0 }))),
   );
   const plafondParId = new Map(ceiling.map((c) => [c.id, c]));
@@ -205,7 +207,7 @@ export function planRoutes(
     et un socle spécialisé encore moins, puisqu'il a son circuit à lui.
 
     QUATRE CONDITIONS, et elles sont toutes nécessaires :
-      — c'est un socle 16 A (`prise`), rien d'autre ;
+      — c'est un socle 16 A, simple, double ou triple (`sePonte`) ;
       — même circuit : la norme compte les socles par circuit, et deux
         circuits qui se pontent, c'est un pont entre deux disjoncteurs ;
       — même pan de mur et même face : on ne ponte pas à travers une porte,
@@ -225,7 +227,7 @@ export function planRoutes(
     if (c.nature === 'eclairage') return new Map();
     for (const id of c.fixtureIds) {
       const f = fixtures.find((x) => x.id === id);
-      if (!f || f.kind !== 'prise' || f.sansPontage) continue;
+      if (!f || !sePonte(f) || f.sansPontage) continue;
       const w = murParId.get(f.wallId);
       if (!w) continue;
       // Le pan : le tronçon plein qui porte la prise. Une porte entre deux
@@ -277,7 +279,8 @@ export function planRoutes(
       if (!pos) return [];
       /*
         UNE PRISE PONTÉE NE PART PAS DU TABLEAU : elle part de sa voisine.
-        Le tronçon vaut l'écart le long du mur, plus le mou d'about — et
+        Le tronçon vaut l'écart le long du mur, PLUS LA DIFFÉRENCE DE HAUTEUR
+        (de la plinthe au plan de travail, 85 cm oubliés), plus le mou — et
         c'est le seul endroit de l'application où une gaine ne remonte pas
         au tableau.
       */
@@ -286,7 +289,7 @@ export function planRoutes(
         const voisine = fixtures.find((x) => x.id === source);
         const w = murParId.get(f.wallId);
         if (voisine && w) {
-          const ecart = Math.abs(voisine.along - f.along);
+          const ecart = Math.abs(voisine.along - f.along) + Math.abs(voisine.height - f.height);
           const de = posDe(voisine);
           if (de) {
             return [
@@ -297,7 +300,11 @@ export function planRoutes(
                 length: ecart + MOU,
                 // Au mur, à la hauteur des socles : « c'est le seul élément
                 // qu'on ponte au mur ».
-                pose: { kind: 'mur', niveau: f.height },
+                // De deux hauteurs, elle court à la plus haute et redescend.
+                pose:
+                  voisine.height === f.height
+                    ? { kind: 'mur', niveau: f.height }
+                    : { kind: 'mur', niveau: Math.max(voisine.height, f.height), depuis: voisine.height, jusqua: f.height },
               },
             ];
           }

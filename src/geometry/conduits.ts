@@ -259,7 +259,8 @@ export function pullSchedule(
       ...(c.rangsVaEtVient ? { rangsVaEtVient: c.rangsVaEtVient } : {}),
       fils,
       conduit: conduitPour(c.section, fils),
-      runs: m?.runs ?? c.fixtureIds.length,
+      // La VMC n'a pas d'appareil au plan (son caisson n'est pas relevé) : un départ quand même.
+      runs: m?.runs ?? (c.fixtureIds.length || (c.ceilingIds?.length ? 0 : 1)),
       conduitLength: Math.ceil(m?.conduit ?? 0),
       cableLength: Math.ceil(m?.cable ?? 0),
       protection:
