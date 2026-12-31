@@ -64,6 +64,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
+import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
@@ -8052,7 +8053,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const piece = pieceDesAppareils(st);
       const sources = st.fixtures.filter((f) => parMur.has(f.wallId) && (piece.get(f.id) ?? roomId) === roomId);
-      const idAppareil = new Map(sources.map((f, i) => [f.id, `fx-${cle}-${i}`]));
+      const idAppareil = new Map(sources.map((f, i) => [f.id, numeroDeCopie(f.id, `fx-${cle}-${i}`)]));
       const recable = (commands?: string[]) => {
         const neufs = (commands ?? []).map((c) => idAppareil.get(c)).filter((c): c is string => !!c);
         return neufs.length > 0 ? neufs : undefined;
@@ -8081,7 +8082,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .filter((c) => c.roomId === roomId)
         .map((c, i) => ({
           ...avecSaTrace(c, (p) => ({ x: p.x + dx, z: p.z + dz })),
-          id: `pl-${cle}-${i}`,
+          id: numeroDeCopie(c.id, `pl-${cle}-${i}`),
           roomId: neufId,
           commands: recable(c.commands),
           row: ligneNeuve(c.row),
@@ -10775,7 +10776,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             .map((sd) => ({ w, side: sd, face: wallFace(w, quads.get(w.id), sd) })),
         );
       const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const idAppareil = new Map(sources.map((f, i) => [f.id, `fx-${cle}-${i}`]));
+      const idAppareil = new Map(sources.map((f, i) => [f.id, numeroDeCopie(f.id, `fx-${cle}-${i}`)]));
       const recable = (commands?: string[]) => {
         const neufs = (commands ?? []).map((c) => idAppareil.get(c)).filter((c): c is string => !!c);
         return neufs.length > 0 ? neufs : undefined;
@@ -10897,7 +10898,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         bs && bc
           ? plafondSource.map((c, i) => ({
               ...avecSaTrace(c, (q) => ({ x: bc.x0 + ((q.x - bs.x0) / bs.w) * bc.w, z: bc.z0 + ((q.z - bs.z0) / bs.h) * bc.h })),
-              id: `pl-${cle}-${i}`,
+              id: numeroDeCopie(c.id, `pl-${cle}-${i}`),
               roomId: cibleId,
               commands: recablePose(c.commands),
               row: ligneNeuve(c.row),
