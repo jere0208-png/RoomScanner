@@ -5056,12 +5056,12 @@ export function ResultScreen() {
         {!niveauVideAilleurs && (
         <Text style={styles.emptyText}>
           {planVierge
-            ? 'Posez une première pièce à ses cotes : les murs, les ' +
+            ? 'Posez une première pièce à ses mesures : les murs, les ' +
               'surfaces et le métré en découlent, exactement comme après un ' +
               'scan.'
             : 'Balayez plus lentement, du sol au plafond, avec davantage de ' +
               'lumière. Les grandes surfaces vitrées et les miroirs peuvent ' +
-              'gêner la détection — ou tracez la pièce à ses cotes.'}
+              'gêner la détection — ou tracez la pièce à ses mesures.'}
         </Text>
         )}
         {/*
@@ -5750,7 +5750,7 @@ export function ResultScreen() {
                           {
                             label: 'Choisir une pièce toute faite',
                             icon: 'crayon' as const,
-                            hint: 'Sans scanner. Ses cotes se règlent ensuite.',
+                            hint: 'Sans scanner. Ses mesures se règlent ensuite.',
                             onPress: dessinerUnePiece,
                           },
                         ],
@@ -5797,7 +5797,7 @@ export function ResultScreen() {
                             label: 'Dessiner un étage',
                             // Le crayon : on DESSINE, la flèche double reste au scan.
                             icon: 'crayon' as const,
-                            hint: 'Un niveau vide, à dessiner aux cotes.',
+                            hint: 'Un niveau vide, à dessiner à vos mesures.',
                             onPress: () => dessinerUnNiveau(Math.max(...niveaux) + 1),
                           },
                           ...(scanPossible
@@ -6518,7 +6518,7 @@ export function ResultScreen() {
                     },
                     {
                       label: 'Bord d’un caisson de faux plafond',
-                      hint: 'À 60 cm des murs, ou à la cote tapée',
+                      hint: 'À 60 cm des murs, ou à la mesure tapée',
                       node: icone,
                       onPress: () => enRetrait('Caisson de faux plafond', 60),
                     },
@@ -8880,7 +8880,7 @@ export function ResultScreen() {
                 styles={stylesBarres}
                 icone={SOLAIRES.ruler}
                 strong={texteDeMesure(m)}
-                note="cote posée à la règle"
+                note="mesure posée à la règle"
                 onFermer={() => setSelMesure(null)}
                 actions={[
                   {

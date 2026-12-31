@@ -59,7 +59,7 @@ describe('les cotes du bandeau de piece', () => {
   it('s’ouvrent d’un appui sur un rectangle', () => {
     const vus: string[] = [];
     const t = monter(() => vus.push('touche'));
-    const cible = par(t, 'Cotes de la piece'.replace('piece', 'pièce'));
+    const cible = par(t, 'Mesures de la piece'.replace('piece', 'pièce'));
     expect(cible).toBeDefined();
     act(() => cible.props.onPress());
     expect(vus).toEqual(['touche']);
@@ -79,7 +79,7 @@ describe('les cotes du bandeau de piece', () => {
 
   it('ne proposent rien sur un contour libre', () => {
     const t = monter(undefined);
-    expect(par(t, 'Cotes de la pièce')).toBeUndefined();
+    expect(par(t, 'Mesures de la pièce')).toBeUndefined();
     act(() => t.unmount());
   });
 });

@@ -59,7 +59,7 @@ const LIBELLES: Record<string, string> = {
   removeOpening: 'suppression de la menuiserie',
   dupliquerOuverture: 'copie de la menuiserie',
   opening: 'taille de la menuiserie',
-  coterOuverture: 'cotes de la menuiserie',
+  coterOuverture: 'mesures de la menuiserie',
   nature: 'type de menuiserie',
   battant: 'sens d’ouverture',
   allege: 'hauteur d’allège',

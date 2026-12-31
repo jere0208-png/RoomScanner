@@ -127,6 +127,6 @@ describe('la feuille d’export', () => {
     const feuille = readFileSync(join(__dirname, '..', 'src', 'screens', 'result', 'ExportSheet.tsx'), 'utf8');
     // L'image gratuite, avant les sorties Pro.
     expect(feuille).toMatch(/const enOrdre = pro\s*\?\s*sorties\s*:\s*\[\s*\.\.\.sorties\.filter\(\(\[art\]\) => art === 'image'\)/);
-    expect(feuille).toMatch(/À envoyer ou (à )?imprimer, logo EchoPlan/);
+    expect(feuille).toMatch(/À envoyer ou (à )?imprimer, avec le logo EchoPlan/);
   });
 });
