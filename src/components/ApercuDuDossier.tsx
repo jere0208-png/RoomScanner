@@ -71,7 +71,9 @@ export function resumeDuDossier(sommaire: FeuilleDuDossier[]): string {
   dire(n('phases'), 'plan avant/après', 'plans avant/après');
   // Un métré sur deux feuilles reste UN métré.
   dire(Math.min(1, n('metre')), 'métré', 'métrés');
-  dire(Math.min(1, n('menuiseries')), 'carnet des menuiseries', 'carnets des menuiseries');
+  // Le carnet compte aussi quand il est sur la feuille du métré.
+  const surLeMetre = sommaire.some((f) => f.titre.startsWith('Métré et menuiseries'));
+  dire(surLeMetre ? 1 : Math.min(1, n('menuiseries')), 'carnet des menuiseries', 'carnets des menuiseries');
   dire(n('perspective'), 'vue 3D', 'vues 3D');
   dire(n('elevation'), 'mur de face', 'murs de face');
   // Le tableau de tirage, quand il a sa feuille, n'est pas un second plan.
