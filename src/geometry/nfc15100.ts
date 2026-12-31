@@ -1694,7 +1694,7 @@ export function checkElectrical(
         fixtureId: t.id,
         severity: 'info',
         message: 'Tableau dans les WC : à éviter',
-        regle: 'Un local sec convient mieux : l’entrée ou un dégagement. À 60 cm au moins d’un lave-mains.',
+        regle: 'L’entrée ou un couloir convient mieux : au sec, et devant, la place de travailler.',
       });
       continue;
     }

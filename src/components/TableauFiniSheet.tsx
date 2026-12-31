@@ -63,7 +63,7 @@ export function TableauFiniSheet({
         <EnTetePage titre="Le tableau" onRetour={onClose} />
         <Text style={s.sous}>
           {projete
-            ? 'Projeté d’après le plan — constituez-le pour qu’il soit le vôtre.'
+            ? 'Projeté d’après le plan — constituez-le pour le garder.'
             : 'Tel que vous l’avez constitué.'}
         </Text>
         {onModifier ? (

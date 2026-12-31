@@ -259,7 +259,7 @@ describe('la fiche de l’appareil tenu', () => {
 
   it('dit franchement une hauteur hors règle', () => {
     const t = monter({ fixtures: [prise('a', 1, 0.02)], depart: 'a' });
-    expect(textes(t)).toMatch(/Trop bas · la règle dit/);
+    expect(textes(t)).toContain('Trop bas · au moins 5 cm');
   });
 
   it('se replie d’un geste, et le dock revient', () => {

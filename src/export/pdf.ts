@@ -8814,7 +8814,7 @@ export function buildMaterialPdf(
       // « ≈ » comme sur les surfaces : la même réserve, écrite pareil.
       const approche = r.approx && r.conduitLength > 0 ? '≈ ' : '';
       const gaine = r.conduitLength > 0 ? `ICTA Ø${r.conduit} · ${approche}${r.conduitLength} m` : `ICTA Ø${r.conduit}`;
-      d.text(fitText(r.label, 9.5, T_DEPARTS - 60 - x0), x0, y, 9.5, INK, { align: 'left' });
+      d.text(fitText(`${marques.get(r.circuitId)} · ${r.label}`, 9.5, T_DEPARTS - 60 - x0), x0, y, 9.5, INK, { align: 'left' });
       d.text(auPluriel(r.runs, 'départ'), T_DEPARTS, y, 9.5, INK, { align: 'right' });
       d.text(r.cableLength > 0 ? `${approche}${r.cableLength} m` : '—', T_COND, y, 9.5, INK, { align: 'right' });
       d.text(gaine, x0 + w, y, 9.5, INK, { align: 'right' });

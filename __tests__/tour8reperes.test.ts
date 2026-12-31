@@ -19,7 +19,7 @@ import { rendreLesReperes, reperesLus, suivreLesReperes, type Reperes } from '..
 import { circuitMarks, differentielMarks, pointMarks, schemaRows } from '../src/geometry/schema';
 import { etiquettesDuTableau, tableauDepuisLePlan } from '../src/geometry/tableauFini';
 import { buildMetreCsv } from '../src/export/csv';
-import { boardRows } from '../src/export/pdf';
+import { boardRows, buildMaterialPdf } from '../src/export/pdf';
 import { useScanStore } from '../src/store/scanStore';
 
 let k = 0;
@@ -148,6 +148,19 @@ describe('un plan enregistré', () => {
     p.murs = p.murs.filter((f) => !un.fixtureIds.includes(f.id));
     p.montrer();
     expect(p.circuits().find((c) => c.fixtureIds.includes(deux.fixtureIds[0]))!.label).toBe('Prises 2');
+  });
+
+  it('un circuit écrit garde son numéro, même rejoint par un ajout plus gros que lui', () => {
+    const p = new Logement([app('prise32', 'Cuisine')], plusieurs(8, () => lampe())).enregistrer();
+    const collee = p.plafond[0];
+    const avant = p.parAppareil().get(collee.id);
+    // Quatre points de plus : un circuit neuf, vu seulement à l'écran.
+    p.plafond = [...p.plafond, ...plusieurs(4, () => lampe())];
+    p.montrer();
+    // Il ne reste qu'un point de l'ancien : les nouveaux l'y rejoignent.
+    p.plafond = p.plafond.filter((l, i) => i === 0 || i > 7);
+    p.montrer();
+    expect(p.parAppareil().get(collee.id)).toBe(avant);
   });
 
   it('un numéro seulement vu à l’écran se redonne ; écrit, jamais', () => {
@@ -283,6 +296,11 @@ describe('le PDF, le tableur et le tableau dessiné disent le même numéro', ()
     const liste = { rooms: [], circuits, differentials, board: [], issues: [] };
     const legendes = boardRows(liste).flatMap((r) => r.modules.map((m) => m.legende));
     expect(legendes.some((l) => l.startsWith(`${lv} · Lave-vaisselle — Cuisine`))).toBe(true);
+    // Le tableau de tirage aussi : c'est lui qu'on suit pour passer les fils.
+    const c = circuits.find((x) => `C${x.numero}` === lv)!;
+    const pull = [{ circuitId: c.id, label: c.label, runs: 1, conduit: 20, conduitLength: 9, cableLength: 9, fils: 3, conducteurs: [] }];
+    const pdf = Array.from(buildMaterialPdf('Essai', liste, { pull, buy: [] } as never), (o) => String.fromCharCode(o)).join('');
+    expect(pdf.split(`(${lv} · Lave-vaisselle`).length - 1).toBe(2);
     const csv = buildMetreCsv('Essai', [], liste);
     expect(csv).toContain(`${lv} · Lave-vaisselle — Cuisine;`);
     expect(csv).toMatch(new RegExp(`${sous} · Différentiel type A 1;A;40;[^\\r]*${lv} Lave-vaisselle`));
