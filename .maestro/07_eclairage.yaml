@@ -30,7 +30,7 @@ name: Eclairage
     timeout: 5000
 - tapOn: "Visiter"
 - extendedWaitUntil:
-    visible: "Terminer.*"
+    visible: "Retour au plan"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 8000
