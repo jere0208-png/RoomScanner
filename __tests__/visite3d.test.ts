@@ -136,8 +136,27 @@ describe('ce qui part vers le natif', () => {
   it('les arêtes ne voyagent pas, ni les ombres portées de la maquette', () => {
     expect(faces.some((f) => f.ombre)).toBe(true);
     const pleines = faces.filter((f) => f.pts.length >= 3 && !!f.fill && !f.isFloor);
-    const triangles = pleines.reduce((s, f) => s + (f.pts.length - 2), 0);
+    // Un pan de mur cousu aux coins de ses baies : un triangle de plus par couture (voir `Face3D.coutures`).
+    const cousues = (f: (typeof pleines)[number]) => (f.coutures ? f.coutures.p.length + f.coutures.q.length : 0);
+    const triangles = pleines.reduce((s, f) => s + (f.pts.length - 2) + cousues(f), 0);
     expect(maillage.length / PAR_TRIANGLE).toBe(triangles);
+  });
+
+  it('près d’une fenêtre, aucun sommet ne tombe au milieu du bord d’un autre triangle : pas de points gris', () => {
+    // Une fenêtre au milieu d'un mur nu : trumeaux, allège, linteau et tableaux se touchent à ses quatre coins.
+    const mur = { id: 'm', a: { x: 0, z: 0 }, b: { x: 4, z: 0 }, height: 2.5, yCenter: 1.25 } as never;
+    const fen = { id: 'f', kind: 'window', a: { x: 1.4, z: 0 }, b: { x: 2.6, z: 0 }, height: 1.2, yCenter: 1.5 } as never;
+    const pans = buildScene([mur], [fen], [], { palette: MAQUETTE, showSurfaces: false }).faces.filter((f) => !f.enVolume);
+    const m = maillageDeLaVisite(pans, { sansMeubles: true }).maillage;
+    const tris: P3[][] = [];
+    for (let i = 0; i < m.length; i += PAR_TRIANGLE) tris.push([0, 3, 6].map((k) => ({ x: m[i + k], y: m[i + k + 1], z: m[i + k + 2] })));
+    expect(pans.some((f) => f.coutures)).toBe(true);
+    // Les bords verticaux aux deux jambages : aucun coin de la fenêtre au milieu de l'un d'eux.
+    const coins = [0.9, 2.1];
+    const enT = tris.flatMap((t) => t.map((p, k) => [p, t[(k + 1) % 3]]))
+      .filter(([p, q]) => Math.abs(p.x - q.x) < 1e-6 && Math.abs(p.z - q.z) < 1e-6 && (Math.abs(p.x - 1.4) < 1e-6 || Math.abs(p.x - 2.6) < 1e-6))
+      .filter(([p, q]) => coins.some((y) => y > Math.min(p.y, q.y) + 1e-3 && y < Math.max(p.y, q.y) - 1e-3));
+    expect(enT).toEqual([]);
   });
 
   it('le sol part comme une matière, un bloc par pièce, les lames dans leur sens', () => {
