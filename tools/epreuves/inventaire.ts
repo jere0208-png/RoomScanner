@@ -180,7 +180,7 @@ function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[strin
       const vise: V3 = [u + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(k * 1.9 + sens)), 0];
       const enPiece = ([a, b, c]: V3): V3 => { const c0 = contourDe(p)[i]; const q = versLaPiece(i, [a, b, c]); return [c0[0] + q[0], b, c0[1] + q[2]]; };
       const oeil = enPiece([u, y, w]);
-      // Sous un rampant, on se baisse : l'œil au-dessus de la pente filmait le dessus du toit.
+      // Sous un rampant, on se baisse : au-dessus de la pente, l'œil filmait le dessus du toit.
       prises.push({ oeil: [oeil[0], Math.min(oeil[1], plafondNu(p, oeil[2]) - 0.2), oeil[2]], vise: enPiece(vise), passage });
     }
   }
