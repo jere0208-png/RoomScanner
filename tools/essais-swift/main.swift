@@ -399,6 +399,7 @@ do {
 
 lesReperes()
 lesAbords()
+laPoseLue()
 lesPhotosDeMur()
 
 print(rates == 0 ? "TOUT EST JUSTE" : "\(rates) RATÉS")
