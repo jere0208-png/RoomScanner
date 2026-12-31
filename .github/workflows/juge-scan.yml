@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]') && !contains(github.event.head_commit.message, '[chaine]') && !contains(github.event.head_commit.message, '[logements]')
+    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]') && !contains(github.event.head_commit.message, '[chaine]') && !contains(github.event.head_commit.message, '[logements]') && !contains(github.event.head_commit.message, '[inventaire]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -317,3 +317,14 @@ jobs:
       - run: CHOSE=${{ matrix.chose }} N=24 INVENTAIRE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/inventaire.test.ts -t tableau
       - uses: actions/upload-artifact@v4
         with: { name: 'l-${{ matrix.chose }}', path: '${{ runner.temp }}/t.txt' }
+  rendreInventaire:
+    if: contains(github.event.head_commit.message, '[inventaire]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p a resultats; gh run download 53032750312 -D a || true
+          head -q -n 1 a/l-marche/t.txt > resultats/inventaire.txt; tail -q -n +2 a/*/t.txt >> resultats/inventaire.txt
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : inventaire' && git push origin HEAD:essai/juge-scan
+        env: { GH_TOKEN: '${{ github.token }}' }
