@@ -62,10 +62,27 @@ let refaireLeScan: () => Promise<void> = lancerUnScan;
 let enRefait: { fin: FinDuScan; jeton: number; astuces: DonneesAstuce[]; photo?: PhotoDuPlan } | null = null;
 /** « Continuer » vient d'être touché : le logement d'avant peut encore revenir (voir `proposerDAnnuler`). */
 let annulable: ReleveDAvant | null = null;
+/**
+ * LES PASSAGES DU PLAN QUITTÉ POUR UN ÉTAGE — lecture « robustesse » : le scan
+ * d'un étage repart à neuf, et l'iPhone les oubliait. L'étage abandonné, la
+ * pièce suivante se posait à côté, sous un écran qui annonçait « se raccordera
+ * au plan ». Ils attendent de côté, et reviennent si l'étage ne vient pas.
+ */
+let duPlanQuitte: number | null = null;
+/** À appeler juste avant un scan à neuf lancé d'un plan. « Recommencer » : c'est déjà fait. */
+function garderLesPassagesDuPlan(): void {
+  const { passagesNatifs, cleDuReleve } = useScanStore.getState();
+  if (duPlanQuitte === null && passagesNatifs && passagesNatifs.cle === cleDuReleve) duPlanQuitte = mettreDeCote();
+}
+/** Rien n'a démarré : l'iPhone reprend les passages mis de côté. */
+function rienNeDemarre(): void {
+  (RoomScan as { abandon?: () => void }).abandon?.();
+  revenirAuReleveDAvant();
+}
 // Celui qu'on refait, et celui qui attend qu'on choisisse. Les autres sont à l'historique du plan.
 tenirDesPassages(() => {
   const enAttente = [annulable, enRefait?.fin.avant, useFinDuScan.getState().fin?.avant];
-  return [enRefait?.jeton, ...enAttente.map((a) => a?.jeton)];
+  return [duPlanQuitte ?? undefined, enRefait?.jeton, ...enAttente.map((a) => a?.jeton)];
 }, true);
 // Et ceux que leurs flèches « Annuler » rendront, le temps que le nouveau relevé s'assemble.
 tenirDesPassages(() =>
@@ -129,7 +146,15 @@ export async function demarrerComplement(): Promise<void> {
     neuf, et la pièce s'ajoute à côté (voir `finalizeMerge`).
   */
   if (st.passagesDuPlanOuvert()) await RoomScan.startAdditional();
-  else await RoomScan.start();
+  else {
+    garderLesPassagesDuPlan();
+    try {
+      await RoomScan.start();
+    } catch (e) {
+      rienNeDemarre();
+      throw e;
+    }
+  }
   st.setComplement(true);
   st.setScreen('scan');
   st.setScanning(true);
@@ -184,10 +209,12 @@ export async function demarrerEtage(n: number): Promise<void> {
   enRefait = null;
   // L'échec d'un scan précédent ne rouvre pas l'étage sur son panneau.
   st.setError(null);
+  garderLesPassagesDuPlan();
   try {
     await RoomScan.start();
   } catch (e) {
     useScanStore.setState({ etageEnCours: null });
+    rienNeDemarre();
     throw e;
   }
   st.setScreen('scan');
@@ -214,6 +241,7 @@ export async function lancerUnScan(): Promise<void> {
   st.repartirANeuf();
   useFinDuScan.getState().fermer();
   enRefait = null;
+  duPlanQuitte = null;
   partiDUnPlan = false;
   refaireLeScan = lancerUnScan;
   st.setError(null);
@@ -266,9 +294,7 @@ export async function refaireLeReleve(): Promise<void> {
     if (additif) await RoomScan.startAdditional();
     else await RoomScan.start();
   } catch (e) {
-    // Rien n'a démarré : l'iPhone reprend les passages mis de côté.
-    (RoomScan as { abandon?: () => void }).abandon?.();
-    revenirAuReleveDAvant();
+    rienNeDemarre();
     throw e;
   }
   if (fin.genre === 'etage') st.scannerUnEtage(fin.niveau);
@@ -280,6 +306,12 @@ export async function refaireLeReleve(): Promise<void> {
 
 /** Le nouveau scan n'aura rien donné : passages et messages d'avant reviennent. */
 function revenirAuReleveDAvant(): void {
+  if (duPlanQuitte !== null) {
+    const repris = reprendreDeCote(duPlanQuitte);
+    duPlanQuitte = null;
+    // L'iPhone ne les a plus : on n'annonce pas un raccord qu'il ne fera pas.
+    if (!repris) useScanStore.setState({ passagesNatifs: null });
+  }
   if (!enRefait) return;
   reprendreDeCote(enRefait.jeton);
   for (const a of enRefait.astuces) useAstuce.getState().poser(a);
@@ -608,6 +640,7 @@ export function useRoomScan() {
     store.repartirANeuf();
     useFinDuScan.getState().fermer();
     enRefait = null;
+    duPlanQuitte = null;
     partiDUnPlan = false;
     refaireLeScan = lancerUnScan;
     store.setError(null);
@@ -829,7 +862,8 @@ export function useRoomScan() {
           useScanStore.getState().ecrireBrouillon();
         }
         enRefait = null;
-        if (refait) trierDeCote();
+        duPlanQuitte = null;
+        trierDeCote();
         if (devants && brut) {
           const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
           lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore });
