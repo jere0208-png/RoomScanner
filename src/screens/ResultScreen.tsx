@@ -6156,7 +6156,8 @@ export function ResultScreen() {
             cableRoutes={showRoutes ? cheminements?.traces : undefined}
             showFixtures={showFixtures}
             circuitMarks={showRoutes ? marks : undefined}
-            filigrane={filigrane}
+            // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
+            filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
