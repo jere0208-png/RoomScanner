@@ -99,7 +99,8 @@ export function pieceAuHasard(graine: number): { l: LogementDuBanc; p: PieceDuBa
     meubles.push([cle, x, z, a]);
   }
   const plafond: [CeilingKind, number, number][] = [];
-  if (r() < 0.35) plafond.push([parmi(['vmc', 'daaf', 'vmc', 'ventilateur'] as const), entre(0.15, 0.85) * X, entre(0.15, 0.85) * Z]);
+  // Un ventilateur a ses pales : jamais dans un placard.
+  if (r() < 0.35) plafond.push([parmi(['vmc', 'daaf', 'vmc', Math.min(X, Z) > 2.6 ? 'ventilateur' : 'daaf'] as const), entre(0.15, 0.85) * X, entre(0.15, 0.85) * Z]);
   const penche = n === 4 && forme < 0.5 && h <= 2.7 && r() < 0.12;
   return {
     l: { nom: `n° ${graine}`, tourne: r() < 0.3 ? entre(-45, 45) : 0, pieces: [] },

@@ -231,6 +231,8 @@ export interface Lecture {
   enfant: boolean;
   besoins: Besoin[];
   axes: Axe[];
+  /** Plus une place libre aux distances habituelles : on prend les distances du strict nécessaire. */
+  serre?: boolean;
 }
 
 /** Ce qu'on fait dans une pièce. */
@@ -339,7 +341,8 @@ export function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): Lecture |
       // Le mur derrière son dos, pas celui de son flanc : à distance égale, le plus long côté.
       if (t < 0 || t > mur.L || e < -0.25) continue;
       const large = Math.abs(w.x * mur.u.x + w.z * mur.u.z) * m.width + Math.abs(d.x * mur.u.x + d.z * mur.u.z) * m.depth;
-      const cout = Math.max(0, e) - (large >= Math.max(m.width, m.depth) - 0.02 ? 0.05 : 0);
+      // À égalité encore, celui que son dos regarde.
+      const cout = Math.max(0, e) - (large >= Math.max(m.width, m.depth) - 0.02 ? 0.05 : 0) - (d.x * mur.n.x + d.z * mur.n.z > 0.9 ? 0.1 : 0);
       if (cout < pres) {
         pres = cout;
         dos = mur;
@@ -411,7 +414,36 @@ export function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): Lecture |
     const b = { x0: Math.min(...plats.map((p) => p.x)) - 0.05, x1: Math.max(...plats.map((p) => p.x)) + 0.05, z0: Math.min(...plats.map((p) => p.z)) - 0.05, z1: Math.max(...plats.map((p) => p.z)) + 0.05 };
     if (plats.length > 20 && plats.length * 0.01 > aireDe(b) * 0.85) zones = [b];
   }
+  // Une pente partout : on lit la pièce autour de son point le plus haut, et l'on se tournera vers les murs.
+  if (zones.length === 0 && versMonde) {
+    const [xs, zs] = [contour.map((p) => p.x), contour.map((p) => p.z)];
+    let haut = { x: contour[0].x, z: contour[0].z };
+    let h0 = 0;
+    for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
+      const p = { x: Math.min(...xs) + ((Math.max(...xs) - Math.min(...xs)) * i) / 12, z: Math.min(...zs) + ((Math.max(...zs) - Math.min(...zs)) * j) / 12 };
+      if (pointInPolygon(p, contour) && hauteurEn(p) > h0) [haut, h0] = [p, hauteurEn(p)];
+    }
+    zones = [{ x0: haut.x - 0.3, x1: haut.x + 0.3, z0: haut.z - 0.3, z1: haut.z + 0.3 }];
+  }
   zones.sort((a, b) => aireDe(b) - aireDe(a));
+  /*
+    UN MUR UN PEU DE TRAVERS ne fait pas deux pièces : l'œil lit un rectangle,
+    dont ce côté passe au milieu du mur penché.
+  */
+  const penches = murs.filter((m) => m.L > 0.8 && Math.min(Math.abs(m.u.x), Math.abs(m.u.z)) > 0.03);
+  if (!biais && !versMonde && zones.length && penches.length) {
+    const [xs, zs] = [contour.map((p) => p.x), contour.map((p) => p.z)];
+    const b: Zone = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    if (aire > aireDe(b) * 0.85) {
+      const plein = { ...zones[0] };
+      for (const m of penches) {
+        const c = { x: (m.a.x + m.b.x) / 2, z: (m.a.z + m.b.z) / 2 };
+        if (Math.abs(m.u.x) > 0.9) { if (m.n.z > 0) plein.z0 = Math.min(plein.z0, c.z); else plein.z1 = Math.max(plein.z1, c.z); }
+        else if (Math.abs(m.u.z) > 0.9) { if (m.n.x > 0) plein.x0 = Math.min(plein.x0, c.x); else plein.x1 = Math.max(plein.x1, c.x); }
+      }
+      if (aireDe(plein) > aire * 0.8) zones = [plein];
+    }
+  }
   // Une pièce qu'on ne sait pas découper a au moins un milieu : le point le plus loin de ses murs.
   if (zones.length === 0 && !versMonde) {
     const c = poleDe({ contour, depart: contour.reduce((q, r) => ({ x: q.x + r.x / contour.length, z: q.z + r.z / contour.length }), { x: 0, z: 0 }) });
@@ -471,9 +503,9 @@ export function tient(l: Lecture, p: Pt, genre: Genre, diametre = 0.1, surMeuble
   const rayon = genre === 'spot' ? 0 : diametre / 2;
   // Dans un local étroit, le milieu suffit ; ailleurs, le mur se garde libre.
   const serre = Math.min(larg(l.Z), prof(l.Z)) / 2 - 0.03;
-  if (auBord(p, l.contour) < Math.min(serre, genre === 'spot' ? 0.4 : rayon + 0.25)) return false;
+  if (auBord(p, l.contour) < Math.max(genre === 'spot' ? 0.2 : rayon + 0.04, l.serre ? 0 : Math.min(serre, genre === 'spot' ? 0.4 : rayon + 0.25))) return false;
   for (const o of l.obstacles) {
-    const libre = R.LIBRE[o.kind] + (genre === 'suspension' && o.kind === 'ventilateur' ? 0.5 : 0);
+    const libre = R.LIBRE[o.kind] * (l.serre && o.kind !== 'ventilateur' ? 0.8 : 1) + (l.serre && o.kind !== 'ventilateur' && R.LIBRE[o.kind] < 0.35 ? 0.06 : 0) + (genre === 'suspension' && o.kind === 'ventilateur' ? 0.5 : 0);
     if (dist(o.at, p) < libre + rayon) return false;
   }
   for (const m of l.hauts) {
@@ -513,7 +545,11 @@ export function dansLesYeux(l: Lecture, p: Pt): 'lit' | 'canape' | null {
     if (m.category !== 'bed' && m.category !== 'sofa') continue;
     let coins = m.coins;
     if (m.category === 'bed' && m.dos) {
-      const v = m.dos.n;
+      // Le long du LIT, pas du mur : dans une pièce en biais, il n'est pas d'équerre avec lui.
+      const t = m.yaw + (m.depth >= m.width ? Math.PI / 2 : 0);
+      const long = { x: Math.cos(t), z: Math.sin(t) };
+      const s = long.x * m.dos.n.x + long.z * m.dos.n.z;
+      const v = Math.abs(s) < 0.4 ? m.dos.n : { x: long.x * Math.sign(s), z: long.z * Math.sign(s) };
       const c = { x: m.cx, z: m.cz };
       const f = m.coins.filter((q) => (q.x - c.x) * v.x + (q.z - c.z) * v.z < 0);
       if (f.length === 2) coins = [f[0], f[1], ...[f[1], f[0]].map((q) => ({ x: q.x + v.x * 1.1, z: q.z + v.z * 1.1 }))];

@@ -14,6 +14,10 @@
  * la table, la rangée voisine) et quelques écarts, et l'on garde le moins cher
  * qui tienne. Une pièce en L se découpe en BANDES communes à toutes ses
  * parties : leurs rangées et leurs colonnes se prolongent d'une partie à l'autre.
+ *
+ * QUAND LA PIÈCE NE SE LAISSE PAS METTRE EN RANGS (un U, un cercle, un placard
+ * encombré), on la COUVRE (`couvrir`) : chaque lampe va au milieu de ce qu'elle
+ * éclaire, puis on aligne ce qui l'est presque. Aucune forme n'est sans réponse.
  */
 import { pointInPolygon } from './appearance';
 import type { Zone } from './ceiling';
@@ -220,13 +224,82 @@ function trameSur(l: Lecture, zones: Zone[], bx: [number, number][], bz: [number
   return mieux?.t ?? null;
 }
 
+// ------------------------------------------------ couvrir n'importe quelle forme
+
+/**
+ * COUVRIR LA PIÈCE : le moins de points possible pour que chaque endroit en ait
+ * un à moins de `rayon`. On prend le point qui éclaire le plus de ce qui reste
+ * sombre ; puis chacun glisse au milieu de SA part de la pièce, ce qui égalise
+ * les écarts tout seul ; enfin, ce qui est presque aligné s'aligne.
+ */
+function couvrir(l: Lecture, genre: 'spot' | 'plafonnier', rayon: number, diametre: number, max: number): Pt[] | null {
+  const xs = l.contour.map((p) => p.x);
+  const zs = l.contour.map((p) => p.z);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const grille = (pas: number) => {
+    // Un nombre impair : le milieu d'une pièce étroite en fait partie.
+    const [nx, nz] = [x1 - x0, z1 - z0].map((L) => 2 * Math.max(1, Math.round(L / pas / 2)) + 1);
+    return Array.from({ length: nx * nz }, (_, k) => ({ x: x0 + ((x1 - x0) * ((k % nx) + 0.5)) / nx, z: z0 + ((z1 - z0) * (Math.floor(k / nx) + 0.5)) / nz }));
+  };
+  // Un placard, un palier encombré : on se serre, sans jamais toucher.
+  const essai = (q: Lecture) => grille(borne(Math.sqrt(l.aire / 160), 0.14, 0.5)).filter((p) => tient(q, p, genre, diametre) && !(genre === 'spot' && l.piece.usage === 'chambre' && dansLesYeux(l, p) === 'lit'));
+  let ou = l;
+  let places = essai(l);
+  if (!places.length) places = essai((ou = { ...l, serre: true }));
+  const bon = (p: Pt) => tient(ou, p, genre, diametre) && !(genre === 'spot' && l.piece.usage === 'chambre' && dansLesYeux(l, p) === 'lit');
+  if (!places.length) return null;
+  const lieux = grille(borne(Math.sqrt(l.aire / 90), 0.2, 0.7)).filter((q) => pointInPolygon(q, l.contour) && !l.hauts.some((m) => pointInPolygon(q, m.coins)) && (!l.enPente || l.hauteurEn(q) > 1.6));
+  if (!lieux.length) return null;
+  const libre = places.map((p) => Math.min(auBord(p, l.contour), 1));
+  let pris: Pt[] = [];
+  let sombres = lieux;
+  while (sombres.length > lieux.length * 0.05 && pris.length < max) {
+    let [mieux, gain] = [null as Pt | null, 0];
+    places.forEach((p, i) => {
+      if (pris.some((q) => dist(p, q) < 0.95)) return;
+      let g = libre[i] * 0.4;
+      for (const q of sombres) { const d = dist(p, q); if (d < rayon) g += 1 - 0.35 * (d / rayon) ** 2; }
+      if (g > gain) [mieux, gain] = [p, g];
+    });
+    if (!mieux) break;
+    pris.push(mieux);
+    sombres = sombres.filter((q) => dist(q, mieux!) >= rayon);
+  }
+  const proche = (ps: Pt[], q: Pt) => ps.reduce((k, p, i) => (dist(p, q) < dist(ps[k], q) ? i : k), 0);
+  for (let tour = 0; tour < 5; tour++) {
+    const parts = pris.map(() => ({ x: 0, z: 0, n: 0 }));
+    for (const q of lieux) { const t = parts[proche(pris, q)]; t.x += q.x; t.z += q.z; t.n += 1; }
+    pris = pris.map((p, i) => {
+      if (!parts[i].n) return p;
+      const m = { x: parts[i].x / parts[i].n, z: parts[i].z / parts[i].n };
+      return bon(m) ? m : places[proche(places, m)];
+    });
+  }
+  for (const cle of ['x', 'z'] as const) {
+    const rangees_: Pt[][] = [];
+    for (const p of [...pris].sort((a, b) => a[cle] - b[cle])) {
+      const r = rangees_[rangees_.length - 1];
+      if (r && p[cle] - r[0][cle] < 0.45) r.push(p);
+      else rangees_.push([p]);
+    }
+    const droits = rangees_.flatMap((r) => { const v = r.reduce((t, p) => t + p[cle], 0) / r.length; const d = r.map((p) => ({ ...p, [cle]: v })); return d.every(bon) ? d : r; });
+    pris = droits;
+  }
+  return pris.some((p, i) => pris.some((q, j) => j > i && dist(p, q) < 0.75)) ? null : pris;
+}
+/** Les pavés d'équerre disent-ils toute la pièce ? Sinon, on la couvre aussi. */
+const tordue = (l: Lecture) => l.biais || l.zones.length > 1 || aireDe(l.Z) < l.aire * 0.8;
+
 // ------------------------------------------------------------- S : les spots
 
 /** Combien de lignes, combien par ligne : du plus sobre permis par l'écart à un cran plus serré. */
-function densites(bandes: [number, number][], max: number): number[][] {
+function densites(bandes: [number, number][], max: number, haut = false): number[][] {
   const n = bandes.map(([a, b]) => combien(b - a, max));
-  const un = bandes.map(([a, b], i) => ((b - a) / (n[i] + 1) >= 1 ? n[i] + 1 : n[i]));
-  return un.some((v, i) => v !== n[i]) ? [n, un] : [n];
+  const plus = (m: number[]) => bandes.map(([a, b], i) => ((b - a) / (m[i] + 1) >= 1 ? m[i] + 1 : m[i]));
+  const un = plus(n);
+  // De très haut, la lumière se perd : il en faut davantage.
+  const suite = haut ? [n, un, plus(un)] : [n, un];
+  return suite.filter((m, k) => k === 0 || m.some((v, i) => v !== suite[k - 1][i]));
 }
 
 const petits = (n: number) => (n === 1 ? 'un spot' : `${enMots(n)} spots`);
@@ -276,7 +349,7 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
   }
   if (!l.biais) for (const t of terrains) {
     const [bx, bz] = [bandesDe(t.zones, 'x'), bandesDe(t.zones, 'z')];
-    const [dx, dz] = [densites(bx, max), densites(bz, max)];
+    const [dx, dz] = [densites(bx, max, l.H > 3.1), densites(bz, max, l.H > 3.1)];
     for (const [i, mx] of dx.entries()) for (const [j, mz] of dz.entries()) {
       if (t.peu && i + j > 1) continue;
       ajoute(trameSur(l, t.zones, bx, bz, mx, mz, imposes), t.ou, t.dit);
@@ -359,6 +432,12 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
       if (points) out.push({ cle: `S:suivi:${pts.length}`, genre: 'S', famille: 'trame', points, soin: 0.9, nom: `${enMots(pts.length)} spots répartis`, phrase: 'ils suivent la forme de la pièce' });
       break;
     }
+  }
+  // ---- la pièce couverte, quelle que soit sa forme.
+  if (tordue(l) || !out.some((c) => c.famille !== 'angles' && c.famille !== 'paires')) for (const k of [0.72, 0.95]) {
+    const pts = couvrir(l, 'spot', max * k, 0.1, 24);
+    const points = pts && spots(l, pts.map((p) => [p]), 'general');
+    if (points) out.push({ cle: `S:suit:${points.length}`, genre: 'S', famille: points.length > 1 ? 'trame' : 'ligne', points, soin: l.biais ? 0.85 : 0.7, nom: points.length > 1 ? `${enMots(points.length)} spots répartis` : 'un spot au centre', phrase: points.length > 1 ? 'ils suivent la forme de la pièce' : 'à la meilleure place libre' });
   }
   // Deux trames de même nombre ne sont pas la même : la clé les sépare.
   return out.map((c, i) => ({ ...c, cle: `${c.cle}:${i}` }));
@@ -447,18 +526,27 @@ function unPoint(l: Lecture, z: Zone, bon: (p: Pt) => boolean): { at: Pt; cout: 
   return c.find((p) => bon(p.at)) ?? null;
 }
 
+/** Au-dessus d'une table où l'on mange, mais pas à son milieu. */
+const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin) => l.meubles.some((m) => {
+  if (m.category !== 'table' || m.haut < 0.6 || m.haut > 1.15 || m.bas > 0.4 || m === sauf?.meuble) return false;
+  const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
+  const v = { x: p.x - m.cx, z: p.z - m.cz };
+  return Math.hypot(v.x, v.z) > 0.05 && Math.abs(v.x * c + v.z * s) < m.width / 2 + rayon + 0.1 && Math.abs(v.z * c - v.x * s) < m.depth / 2 + rayon + 0.1;
+});
+
 export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
   const out: CoucheDeLumiere[] = [];
   const u = l.piece.usage;
   if (u === 'exterieur') return out;
   const parties = l.biais ? [l.Z] : l.zones.filter((z, i) => i === 0 || (aireDe(z) >= 2 && Math.min(larg(z), prof(z)) >= 0.8));
   const taille = (z: Zone) => (larg(z) + prof(z)) * R.DIAMETRE_CENTRE;
-  const pend = l.H - R.PASSAGE >= 0.35 && !humide(l) && !SERVICE.includes(u) && u !== 'cuisine';
+  // Sous un plafond très haut, la lampe descend partout où l'on peut : collée là-haut, elle n'éclaire plus rien.
+  const pend = l.H - R.PASSAGE >= 0.35 && !humide(l) && (l.H >= 3.2 || (!SERVICE.includes(u) && u !== 'cuisine'));
   for (const genre of pend ? (['suspension', 'plafonnier'] as const) : (['plafonnier'] as const)) {
     const points: P[] = [];
     let cout = 0;
     for (const z of parties) {
-      const suspendu = genre === 'suspension' && aireDe(z) >= 5;
+      const suspendu = genre === 'suspension' && aireDe(z) >= (l.H >= 3.2 ? 1.6 : 5);
       const long = Math.max(larg(z), prof(z)) / Math.min(larg(z), prof(z));
       const role = suspendu ? 'centre' : 'plafonnier';
       const voulu: Voulu = suspendu ? { taille: taille(z), descente: descenteLibre(l.H) } : { taille: Math.min(taille(z) * 0.85, Math.min(larg(z), prof(z)) * 0.35) };
@@ -491,12 +579,38 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
       phrase: n > 1 ? (parties.length > 1 ? 'chaque partie de la pièce a sa lumière' : 'alignés dans l’axe de la pièce') : genre === 'suspension' ? (l.besoins.some((b) => b.quoi === 'dormir' && pointInPolygon(points[0].at, b.meuble!.coins)) ? 'dans l’axe du lit' : 'au milieu, assez haute pour passer dessous') : 'collé au plafond, rien ne dépasse',
     });
   }
+  // Une grande salle : des plafonniers en rangs, plutôt que trente spots.
+  if (l.aire > 24 && !l.biais && l.zones.length === 1) {
+    const voulu: Voulu = { taille: 0.45 };
+    const f = luminaire(l, 'plafonnier', voulu);
+    const t = f && trameSur(l, l.zones, [[l.Z.x0, l.Z.x1]], [[l.Z.z0, l.Z.z1]], [combien(larg(l.Z), 3)], [combien(prof(l.Z), 3)], { x: [], z: [] }, (p) => tient(l, p, 'plafonnier', f.d));
+    if (f && t && t.nx > 1 && t.nz > 1) {
+      const points = t.lignes.flatMap((li) => { rang += 1; const g = rang; return li.map((p) => ({ ...point('dcl', p, f, 'general', 'plafonnier', voulu), rang: g })); });
+      out.push({ cle: `V:plafonnier:rangs${points.length}`, genre: 'V', famille: 'centre', points, soin: t.soin, nom: `${enMots(points.length)} plafonniers en rangs`, phrase: `un tous les ${cote(t.pas)}, bien alignés` });
+    }
+  }
+  // Une forme tordue, un plafond encombré : là où il y a de la place, autant qu'il en faut.
+  // Au milieu, un ventilateur : une lampe à côté de lui aurait l'air oubliée.
+  if (!l.obstacles.some((o) => o.kind === 'ventilateur') && (!out.length || tordue(l))) for (const genre of pend && l.H >= 3.2 ? (['plafonnier', 'suspension'] as const) : (['plafonnier'] as const)) {
+    const petit = Math.min(taille(l.Z) * 0.85, 0.45);
+    for (const t of [petit, 0.24]) {
+      const voulu: Voulu = genre === 'suspension' ? { taille: Math.max(0.35, t), descente: descenteLibre(l.H) } : { taille: t };
+      const role = genre === 'suspension' ? 'centre' : 'plafonnier';
+      const f = luminaire(l, role, voulu);
+      const pts = f && couvrir(l, genre === 'suspension' ? 'plafonnier' : genre, 2.4, f.d, 8);
+      if (!pts || !f || (genre === 'suspension' && !pts.every((p) => tient(l, p, 'suspension', f.d)))) continue;
+      const n = pts.length;
+      const mot = genre === 'suspension' ? 'suspension' : 'plafonnier';
+      out.push({ cle: `V:${genre}:libre${n}`, genre: 'V', famille: 'centre', points: pts.map((p) => point('dcl', p, f, 'general', role, voulu)), soin: 0.85, nom: n > 1 ? `${enMots(n)} ${mot}s` : genre === 'suspension' ? 'une suspension' : 'un plafonnier', phrase: n > 1 ? 'chaque partie de la pièce a sa lumière' : 'à la meilleure place libre' });
+      break;
+    }
+  }
   // Le salon : au-dessus de sa table basse.
   const salon = l.besoins.find((b) => b.quoi === 'salon');
   if (pend && salon) {
     const voulu = { taille: borne(taille(l.Z) * 0.8, 0.35, 0.6), descente: descenteLibre(l.H) };
     const f = luminaire(l, 'centre', voulu);
-    if (f && tient(l, salon.c, 'suspension', f.d, true)) {
+    if (f && tient(l, salon.c, 'suspension', f.d, true) && !aMoitieSurLeRepas(l, salon.c, f.d / 2)) {
       out.push({ cle: 'V:salon', genre: 'V', famille: 'salon', points: [point('dcl', salon.c, f, 'general', 'centre', voulu)], soin: 1, besoin: salon, nom: 'suspension au salon', phrase: 'une suspension au-dessus du salon' });
     }
   }
@@ -541,7 +655,7 @@ function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheD
     if (p.rond || p.L < 1.3) return null;
     const voulu = { taille: p.L * R.BARRE_TABLE, descente, angle };
     const f = luminaire(l, 'barre', voulu);
-    if (!f || f.d > p.L - 0.3 || !tient(l, p.c, 'suspension', 0.2, true)) return null;
+    if (!f || f.d > p.L - 0.3 || !tient(l, p.c, 'suspension', 0.2, true) || aMoitieSurLeRepas(l, p.c, 0.1, b)) return null;
     return { ...base, cle: `${ici}:barre`, points: [point('dcl', p.c, f, 'tache', 'barre', voulu)], nom: `barre lumineuse sur ${ou}` };
   }
   // Une seule au milieu d'une table de 2,20 m laisse ses bouts dans l'ombre.
@@ -559,7 +673,7 @@ function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheD
     return { ...point('dcl', { x: p.c.x + p.u.x * t, z: p.c.z + p.u.z * t }, f, 'tache', role, voulu), ...(quoi > 1 ? { rang } : {}) };
   });
   // La table n'arrête pas une porte, mais le mur, l'armoire et le détecteur comptent.
-  if (!points.every((q) => tient(l, q.at, 'plafonnier', f.d))) return null;
+  if (!points.every((q) => tient(l, q.at, 'plafonnier', f.d) && !aMoitieSurLeRepas(l, q.at, f.d / 2, b))) return null;
   return { ...base, cle: `${ici}:${quoi}`, points, nom: quoi === 1 ? `suspension sur ${ou}` : `${enMots(quoi)} suspensions sur ${ou}` };
 }
 
@@ -602,7 +716,7 @@ function bandeau(l: Lecture, rs: Rangee[], recul: (r: Rangee) => number, pas: nu
 function auMur(l: Lecture, mur: MurLu, t: number, hauteur: number, large: number): boolean {
   if (mur.bas || t < large / 2 + 0.05 || t > mur.L - large / 2 - 0.05) return false;
   const p = surLeMur({ mur }, t, 0.06);
-  if (l.hauteurEn(p) < hauteur + 0.3) return false;
+  if (l.hauteurEn(p) < hauteur + 0.3 || !pointInPolygon(surLeMur({ mur }, t, 0.2), l.contour)) return false;
   for (const o of l.piece.ouvertures) {
     const [a, b] = [contreLeMur(mur, l.loc(o.a)), contreLeMur(mur, l.loc(o.b))];
     if (Math.abs(a.d) > 0.3 || Math.abs(b.d) > 0.3) continue;
@@ -615,8 +729,8 @@ function auMur(l: Lecture, mur: MurLu, t: number, hauteur: number, large: number
   }
   for (const f of l.piece.auMur ?? []) if (dist(l.loc(f.at), p) < 0.25 && Math.abs(f.hauteur - hauteur) < 0.3) return false;
   // Volume 2 : une applique faite pour l'eau (`humide`, la seule qu'on choisisse ici).
-  const v = l.humides.length ? volumeAt(p, hauteur, l.humides) : null;
-  return v === null || v === 2;
+  // D'un bout à l'autre, et ce qui dépasse du mur : une réglette qui finit au-dessus de la baignoire y est.
+  return !l.humides.length || [-0.5, 0, 0.5].every((k) => [0.06, 0.15].every((d) => { const v = volumeAt(surLeMur({ mur }, t + k * large, d), hauteur, l.humides); return v === null || v === 2; }));
 }
 
 function applique(l: Lecture, role: RoleDeLuminaire, mur: MurLu, t: number, hauteur: number, couche: Couche, voulu: Voulu = {}): P | null {
@@ -646,7 +760,7 @@ export function lesTaches(l: Lecture): Map<Besoin, CoucheDeLumiere[]> {
     if (b.quoi === 'dormir') pousse(b, chevets(l, b, 'applique'), chevets(l, b, 'suspension'));
     if (b.quoi === 'miroir') pousse(b, miroir(l, b, 'cotes'), miroir(l, b, 'dessus'), miroir(l, b, 'spots'));
     if (b.quoi === 'douche') {
-      const points = pointInPolygon(b.c, l.contour) && volumeAt(b.c, l.H, l.humides) === null ? spots(l, [[b.c]], 'tache') : null;
+      const points = volumeAt(b.c, l.H, l.humides) === null && tient(l, b.c, 'spot') ? spots(l, [[b.c]], 'tache') : null;
       if (points) pousse(b, { cle: 'T:douche', genre: 'T', famille: 'miroir', points, soin: 1, besoin: b, nom: 'spot dans la douche', phrase: 'un spot au-dessus de la douche' });
     }
     if ((b.quoi === 'habiller' || b.quoi === 'livres') && b.rangee) {
@@ -664,7 +778,7 @@ export function lesTaches(l: Lecture): Map<Besoin, CoucheDeLumiere[]> {
     if (b.quoi === 'travailler') {
       pousse(b, b.rangee ? null : surLePlateau(l, b, 'barre'));
       const points = b.rangee ? bandeau(l, [b.rangee], (r) => borne(r.face, 0.55, 0.8), 0.9, false) : null;
-      if (points) pousse(b, { cle: 'T:bureau', genre: 'T', famille: 'bureau', points, soin: 1, besoin: b, nom: 'bureau éclairé', phrase: 'des spots au-dessus du bureau, pas dans l’écran' });
+      if (points) pousse(b, { cle: `T:bureau:${Math.round(b.c.x * 5)}${Math.round(b.c.z * 5)}`, genre: 'T', famille: 'bureau', points, soin: 1, besoin: b, nom: 'bureau éclairé', phrase: 'des spots au-dessus du bureau, pas dans l’écran' });
     }
     if (b.quoi === 'lire') pousse(b, liseuse(l, b));
   }
@@ -741,7 +855,7 @@ export function lesAmbiances(l: Lecture): CoucheDeLumiere[] {
   if (u === 'exterieur') return dehors(l);
   if (['sejour', 'chambre', 'bureau'].includes(u)) out.push(corniche(l), lavage(l));
   if (u === 'circulation') out.push(lavage(l));
-  if (!['cuisine', 'sdb'].includes(u)) out.push(appliques(l));
+  if (u !== 'cuisine') out.push(appliques(l));
   return out.filter((c): c is CoucheDeLumiere => !!c);
 }
 
@@ -774,16 +888,19 @@ function lavage(l: Lecture): CoucheDeLumiere | null {
   return null;
 }
 
+/** Au-dessus des yeux ; sous un plafond bas ou une pente, juste ce qu'il faut plus bas. */
+const hautDApplique = (l: Lecture): number => Math.max(1.6, Math.min(R.COULOIR.hauteur, l.H - 0.36));
+
 /** Des appliques sur un mur, entre deux bornes, là où il est assez haut : à écarts égaux, ou moins nombreuses. */
-function surCeMur(l: Lecture, mur: MurLu, de: number, a: number): P[] {
-  const bas = (t: number) => l.hauteurEn(surLeMur({ mur }, t, 0.06)) < R.COULOIR.hauteur + 0.35;
+function surCeMur(l: Lecture, mur: MurLu, de: number, a: number, h = hautDApplique(l)): P[] {
+  const bas = (t: number) => l.hauteurEn(surLeMur({ mur }, t, 0.06)) < h + 0.35;
   while (de < a && bas(de)) de += 0.1;
   while (a > de && bas(a)) a -= 0.1;
   if (a - de < 0.3) return [];
   for (let n = Math.max(1, Math.round((a - de) / R.COULOIR.ecart)); n >= 1; n--) {
     for (const k of n > 1 ? [1, 0.85, 1.12] : [1]) for (const e of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, ...(n === 1 ? [0.8, -0.8, 1.1, -1.1, 1.4, -1.4] : [])]) {
       const c = (de + a) / 2;
-      const ps = repartis(de, a, n).map((t) => applique(l, 'applique', mur, c + (t - c) * k + e, R.COULOIR.hauteur, 'general'));
+      const ps = repartis(de, a, n).map((t) => applique(l, 'applique', mur, c + (t - c) * k + e, h, 'general'));
       if (ps.every((p): p is P => !!p)) return ps;
     }
   }
@@ -795,8 +912,9 @@ function appliques(l: Lecture): CoucheDeLumiere | null {
   const points: P[] = [];
   const parties = l.enPente || l.biais ? [null] : l.zones.filter((z, i) => i === 0 || aireDe(z) >= 1.2);
   for (const z of parties) {
-    const choix = l.murs.filter((m) => m.L >= 0.8 && !m.bas).flatMap((mur) => {
-      if (!z) return [surCeMur(l, mur, 0, mur.L)];
+    const choix = l.murs.filter((m) => m.L >= 0.5 && !m.bas).flatMap((mur) => {
+      // Sous une pente, un cran plus bas si c'est la seule façon.
+      if (!z) { const ps = surCeMur(l, mur, 0, mur.L); return [ps.length || !l.enPente ? ps : surCeMur(l, mur, 0, mur.L, 1.6)]; }
       // La part de ce mur qui borde cette partie-là.
       const q = [{ x: z.x0, z: z.z0 }, { x: z.x1, z: z.z0 }, { x: z.x1, z: z.z1 }, { x: z.x0, z: z.z1 }].map((p) => contreLeMur(mur, p));
       if (Math.min(...q.map((k) => k.d)) > 0.7) return [];
@@ -814,40 +932,42 @@ function appliques(l: Lecture): CoucheDeLumiere | null {
   const uniques = points.filter((p, i) => !points.some((q, j) => j < i && dist(p.at, q.at) < 0.6));
   if (uniques.length === 0 || uniques.length > 8) return null;
   const n = uniques.length;
-  return { cle: `A:appliques:${n}`, genre: 'A', famille: 'appliques', points: uniques, soin: 0.95, nom: n > 1 ? `${enMots(n)} appliques` : 'une applique', phrase: `${n > 1 ? 'des appliques' : 'une applique'} à ${cote(R.COULOIR.hauteur)} du sol` };
+  return { cle: `A:appliques:${n}`, genre: 'A', famille: 'appliques', points: uniques, soin: 0.95, nom: n > 1 ? `${enMots(n)} appliques` : 'une applique', phrase: `${n > 1 ? 'des appliques' : 'une applique'} à ${cote(hautDApplique(l))} du sol` };
 }
 
 /** DEHORS, sur le mur de la maison : près de la porte, de chaque côté, ou en rythme. */
 function dehors(l: Lecture): CoucheDeLumiere[] {
   const out: CoucheDeLumiere[] = [];
   const passages = l.piece.ouvertures.map((o) => [l.loc(o.a), l.loc(o.b)] as const);
-  const murs = l.murs.filter((m) => m.L >= 1 && !m.bas).sort((a, b) => {
+  const murs = l.murs.filter((m) => m.L >= 0.5 && !m.bas).sort((a, b) => {
     const perce = (m: MurLu) => passages.filter(([p, q]) => Math.abs(contreLeMur(m, { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }).d) < 0.35).length;
     return perce(b) - perce(a) || b.L - a.L;
   });
-  const mur = murs[0];
-  if (!mur) return out;
-  const pose = (cle: string, ts: number[], nom: string, phrase: string) => {
-    const ps = ts.map((t) => applique(l, 'applique', mur, t, R.COULOIR.hauteur, 'general'));
-    if (!ps.every((p): p is P => !!p) || out.some((c) => c.points.length === ps.length && c.points.every((p, i) => dist(p.at, ps[i]!.at) < 0.25))) return;
-    out.push({ cle, genre: 'A', famille: 'appliques', points: ps, soin: 1, nom, phrase });
+  if (!murs.length) return out;
+  const h = `à ${cote(hautDApplique(l))} du sol`;
+  const ajoute = (cle: string, points: P[], nom: string, phrase: string) => {
+    if (points.length && !out.some((c) => c.points.length === points.length && c.points.every((p, i) => dist(p.at, points[i].at) < 0.3))) out.push({ cle, genre: 'A', famille: 'appliques', points, soin: 1, nom, phrase });
   };
-  const trou = passages.map(([p, q]) => [contreLeMur(mur, p), contreLeMur(mur, q)]).filter(([p, q]) => Math.abs(p.d) < 0.35 && Math.abs(q.d) < 0.35).map(([p, q]) => [Math.min(p.t, q.t), Math.max(p.t, q.t)]).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
-  const h = `à ${cote(R.COULOIR.hauteur)} du sol`;
-  if (trou) {
+  const pose = (mur: MurLu, ts: number[]): P[] => {
+    const ps = ts.map((t) => applique(l, 'applique', mur, t, hautDApplique(l), 'general'));
+    return ps.every((p): p is P => !!p) ? ps : [];
+  };
+  // Chaque porte de la maison, sur chaque mur : encadrée, ou éclairée du côté libre.
+  for (const [k, mur] of murs.slice(0, 3).entries()) {
+    const trou = passages.map(([p, q]) => [contreLeMur(mur, p), contreLeMur(mur, q)]).filter(([p, q]) => Math.abs(p.d) < 0.35 && Math.abs(q.d) < 0.35).map(([p, q]) => [Math.min(p.t, q.t), Math.max(p.t, q.t)]).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
+    if (!trou) continue;
     const e = 0.35;
-    pose('A:encadre', [trou[0] - e, trou[1] + e], 'la porte encadrée', `une applique de chaque côté, ${h}`);
-    pose('A:porte', [trou[1] + e], 'une applique près de la porte', `du côté libre, ${h}`);
-    if (!out.some((c) => c.cle === 'A:porte')) pose('A:porte', [trou[0] - e], 'une applique près de la porte', `du côté libre, ${h}`);
+    ajoute(`A:encadre${k}`, pose(mur, [trou[0] - e, trou[1] + e]), 'la porte encadrée', `une applique de chaque côté, ${h}`);
+    const seule = [trou[1] + e, trou[0] - e].map((t) => pose(mur, [t])).find((ps) => ps.length);
+    if (seule) ajoute(`A:porte${k}`, seule, 'une applique près de la porte', `du côté libre, ${h}`);
   }
-  const rythme = surCeMur(l, mur, 0, mur.L);
-  if (rythme.length && !out.some((c) => c.points.length === rythme.length && c.points.every((p, i) => dist(p.at, rythme[i].at) < 0.3))) {
-    const n = rythme.length;
-    out.push({ cle: `A:facade:${n}`, genre: 'A', famille: 'appliques', points: rythme, soin: 1, nom: n > 1 ? `${enMots(n)} appliques en façade` : 'une applique en façade', phrase: `sur le mur de la maison, ${h}` });
+  // En rythme, le long de chaque mur où il y a la place ; puis sur deux murs.
+  const rythmes = murs.map((m) => surCeMur(l, m, 0, m.L)).filter((ps) => ps.length);
+  rythmes.slice(0, 2).forEach((ps, k) => ajoute(`A:facade${k}:${ps.length}`, ps, ps.length > 1 ? `${enMots(ps.length)} appliques en façade` : 'une applique en façade', `sur le mur de la maison, ${h}`));
+  const [un, deux] = rythmes;
+  if (un && deux && l.aire > 3) {
+    const autre = deux.filter((p) => un.every((q) => dist(p.at, q.at) > 1.2)).slice(0, 2);
+    if (autre.length) ajoute('A:deuxMurs', [...un, ...autre], 'deux murs éclairés', `des appliques sur deux murs, ${h}`);
   }
-  // Une terrasse : le mur d'à côté aussi.
-  const autre = murs.slice(1).map((m) => surCeMur(l, m, 0, m.L)).find((ps) => ps.length);
-  if (autre && rythme.length && l.aire > 5) out.push({ cle: 'A:deuxMurs', genre: 'A', famille: 'appliques', points: [...rythme, ...autre.slice(0, 2)], soin: 1, nom: 'deux murs éclairés', phrase: `des appliques sur deux murs, ${h}` });
   return out;
 }
-

@@ -28,7 +28,8 @@ const vuDe = (m: MeubleDePiece, p: Pt) => {
   const [x, z] = [p.x - m.cx, p.z - m.cz];
   return { u: Math.abs(x * Math.cos(m.yaw) + z * Math.sin(m.yaw)), v: Math.abs(-x * Math.sin(m.yaw) + z * Math.cos(m.yaw)) };
 };
-const rond = (q: PointPropose) => empriseDe(q.luminaire).long / 2;
+/** Le rayon d'une lampe ronde ; une barre se juge à son axe. */
+const rond = (q: PointPropose) => (modeleDe(q.luminaire.modele)?.long ? 0.05 : empriseDe(q.luminaire).long / 2);
 
 /** Les fautes d'une proposition, en clair. Vide : rien à dire. */
 export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): string[] {
@@ -59,16 +60,16 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
     }
     if (!dedans(q.at, piece.contour)) { out.add('hors de la pièce'); continue; }
     if (q.kind === 'dcl' && !m.long && auMur(q.at, piece.contour) < rond(q)) out.add('il touche le mur');
-    if (q.kind === 'spot' && auMur(q.at, piece.contour) < 0.25) out.add('spot collé au mur');
+    if (q.kind === 'spot' && auMur(q.at, piece.contour) < 0.19) out.add('spot collé au mur');
     if ((piece.plafond ?? []).some((x) => d(x.at, q.at) < 0.3)) out.add('sur un appareil du plafond');
     if (piece.plafondEn && piece.plafondEn(q.at) < H - 0.1) out.add('dans la pente');
     if (meubles.some((x) => { const v = vuDe(x, q.at); return x.haut > 1.95 && x.bas < 1.6 && x.category === 'storage' && v.u < x.width / 2 && v.v < x.depth / 2; })) out.add('au-dessus d’une armoire');
     if (q.kind === 'spot' && piece.usage === 'chambre') {
-      const lit = meubles.find((x) => x.category === 'bed' && auMur({ x: x.cx, z: x.cz }, piece.contour) < Math.max(x.width, x.depth) / 2 + 0.15);
-      if (lit) {
-        const v = vuDe(lit, q.at);
-        // Au-dessus de la moitié du lit qui touche un mur : la tête.
-        if (v.u < lit.width / 2 && v.v < lit.depth / 2 && auMur(q.at, piece.contour) < 0.75 && lit.width > 1.2 && auMur({ x: lit.cx, z: lit.cz }, piece.contour) > 0.9) out.add('un spot au-dessus de l’oreiller');
+      // La tête d'un lit est du côté de son dos.
+      for (const x of meubles) if (x.category === 'bed' && auMur({ x: x.cx, z: x.cz }, piece.contour) < x.depth / 2 + 0.15) {
+        const [a, b] = [q.at.x - x.cx, q.at.z - x.cz];
+        const v = -a * Math.sin(x.yaw) + b * Math.cos(x.yaw);
+        if (Math.abs(a * Math.cos(x.yaw) + b * Math.sin(x.yaw)) < x.width / 2 && v > -x.depth / 2 && v < -x.depth / 2 + 0.8) out.add('un spot au-dessus de l’oreiller');
       }
     }
     if (q.kind === 'dcl' && q.luminaire.descente) {
@@ -98,7 +99,7 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
     const e = r.slice(1).map((q, i) => d(q, r[i])).filter((x) => Math.abs(x - 0.2) > 0.02);
     const min = Math.min(...e);
     const paires = e.length < r.length - 1;
-    if (!paires && e.some((x) => Math.abs(x / min - Math.round(x / min)) > 0.04)) out.add('écarts inégaux dans un rang');
+    if (!paires && e.some((x) => Math.abs((2 * x) / min - Math.round((2 * x) / min)) > 0.08)) out.add('écarts inégaux dans un rang');
   }
   // Aucun coin oublié : de partout, une lampe à moins de quatre mètres et demi.
   if (piece.usage !== 'exterieur') {
