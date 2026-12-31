@@ -3437,6 +3437,12 @@ const getStyles = themedStyles((c: Palette) =>
       fontSize: 12.5,
       fontWeight: '700',
       textAlign: 'center',
+      // Le trait du plafond barrait « Trop haut » : comme les cotes, ces mots
+      // ont leur fond. Au-dessus ou au-dessous, ils ne couvrent pas l'appareil.
+      backgroundColor: c.surface,
+      borderRadius: 6,
+      overflow: 'hidden',
+      paddingHorizontal: 4,
       textShadowColor: c.surface,
       textShadowOffset: { width: 0, height: 0 },
       textShadowRadius: 4,
