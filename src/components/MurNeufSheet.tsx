@@ -713,6 +713,7 @@ export function OuvertureSheet({
                 key={t}
                 accessibilityRole="button"
                 accessibilityLabel={mot + ' ' + t}
+                accessibilityState={{ selected: choisie }}
                 style={[s.courante, choisie && s.pastilleChoisie]}
                 onPress={() => poser(t)}>
                 <Text style={[s.couranteTexte, choisie && s.pastilleMotChoisi]}>{t}</Text>

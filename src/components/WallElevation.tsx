@@ -2449,6 +2449,7 @@ export function WallElevation({
                           actif && styles.ensSegItemOn,
                         ]}
                         accessibilityLabel={sd.label}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(sd.key, fusion.centre)}
                       >
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -2496,6 +2497,7 @@ export function WallElevation({
                           styles.ensSegLarge,
                           actif && styles.ensSegItemOn,
                         ]}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(fusion.cote, opt.on)}
                       >
                         <Text
@@ -2591,6 +2593,7 @@ export function WallElevation({
                         hitSlop={{ top: 6, bottom: 6 }}
                         style={[styles.hauteur, actif && styles.hauteurOn]}
                         accessibilityLabel={`${cm(v)} cm`}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => {
                           moveFixture(selected.id, selected.along, v);
                           haptic('leger');
@@ -2613,6 +2616,8 @@ export function WallElevation({
                 <View style={styles.pave}>
                   <Presse
                     style={styles.pavePas}
+                    // « 5 cm » seul ne dit pas que c'est le pas des flèches.
+                    accessibilityLabel={`Pas des flèches : ${Math.round(pas * 100)} cm`}
                     onPress={() => setPas(pas === 0.01 ? 0.05 : 0.01)}
                   >
                     <Text style={styles.pavePasText} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${Math.round(

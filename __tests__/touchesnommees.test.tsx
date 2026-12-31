@@ -138,6 +138,24 @@ it('la règle refuse ce qui est muet, et laisse passer le reste', () => {
   expect(dit('<G><Path d={D} /></G>')).toEqual([]);
 });
 
+/** Le bleu dit « c'est celui-ci » à l'œil ; il faut le dire aussi à l'oreille. */
+it('une touche qui change de couleur quand elle est choisie le dit', () => {
+  const muettes: string[] = [];
+  for (const f of fichiers(path.join(RACINE, 'src'))) {
+    const arbre = ts.createSourceFile(f, fs.readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const visiter = (n: ts.Node) => {
+      if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText() === 'Presse') {
+        const a = new Map(n.attributes.properties.filter(ts.isJsxAttribute).map((p) => [p.name.getText(), p.getText()]));
+        if (/\b(on|pris|prise|choisi|choisie|actif|active|selected) && s/.test(a.get('style') ?? '') && !a.has('accessibilityState'))
+          muettes.push(`${path.basename(f)}:${arbre.getLineAndCharacterOfPosition(n.getStart()).line + 1}`);
+      }
+      ts.forEachChild(n, visiter);
+    };
+    visiter(arbre);
+  }
+  expect(muettes).toEqual([]);
+});
+
 it('en édition, VoiceOver trouve sur le plan les murs, les baies et les appareils', () => {
   const rien = () => {};
   const { ceiling } = appartementExemple();
