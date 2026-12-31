@@ -6,7 +6,8 @@
  *   node tools/essai-web/controle-gestes.js --appuis --sortie /dossier [--plan exemple,t2] [--taille 375x812,390x844] [--zoom 1,2,4]
  *
  * Deux juges : le navigateur, et la règle de l'iPhone (`RNSVGSvgView` garde tout appui tombé dans son CADRE, dessiné ou non). Puis de
- * vrais appuis là où un mot est au plus près. Un mur, une baie, un meuble passent toujours avant un nom ou une cote.
+ * vrais appuis là où un mot est au plus près. Un mur, une baie, un meuble passent toujours avant un nom ou une cote,
+ * à une exception que l'app tranche ensuite : la cote plus proche du doigt que la baie touchée (`doigtdunecote`).
  */
 /* global window, document, Element, innerWidth, innerHeight, getComputedStyle, DOMPoint, SVGElement */
 
