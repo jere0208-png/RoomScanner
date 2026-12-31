@@ -227,7 +227,7 @@ export function poseDeLaProposition(
 ): PoseDEclairage {
   const part = plan.parts.find((x) => x.roomId === roomId);
   const murs = part?.walls ?? [];
-  const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: plan.parts.find((x) => x.roomId === r.id)?.surface?.pts }));
+  const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, kind: r.kind, area: 0, wallIds: r.wallIds ?? [], outline: plan.parts.find((x) => x.roomId === r.id)?.surface?.pts }));
   const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
   const dedans = plan.fixtures.filter((f) => place.get(f.id) === roomId);
   const anciens = plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c));
