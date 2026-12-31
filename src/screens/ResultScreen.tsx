@@ -5960,13 +5960,10 @@ export function ResultScreen() {
           enFin && carteDeFin(teinte),
           {
             opacity: bascule,
+            // En largeur et en hauteur, jamais `scale` : deux `scale` au-dessus d'un mot le rendent flou (voir EtiquetteDuPlan).
             transform: [
-              {
-                scale: bascule.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.965, 1],
-                }),
-              },
+              { scaleX: bascule.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1] }) },
+              { scaleY: bascule.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1] }) },
             ],
           },
         ]}
