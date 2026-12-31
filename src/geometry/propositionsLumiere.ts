@@ -471,9 +471,10 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     });
   }
   // L'ordre du choix : la meilleure, puis la meilleure des autres. Trois sœurs ne se suivent pas en tête.
-  // La conseillée reste sobre : à peu près aussi bonne avec moins de trous au plafond, c'est elle qu'on poserait chez soi.
+  // La conseillée reste sobre et sert ce qu'on fait là : à peu près aussi bonne avec moins de trous au plafond
+  // et une lampe sur la table, c'est elle qu'on poserait chez soi.
   const assez = Math.max(8, l.aire / 4);
-  const valeur = (p: PropositionDEclairage) => p.note - 1.2 * Math.max(0, p.points.length - assez);
+  const valeur = (p: PropositionDEclairage) => p.note - 1.2 * Math.max(0, p.points.length - assez) + (p.familles.some((f) => f === 'table' || f === 'ilot') ? 3 : p.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1.5 : 0);
   const tete = out.reduce((k, p, i) => (valeur(p) > valeur(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));
