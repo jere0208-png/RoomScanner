@@ -185,8 +185,15 @@ export function FixtureLayer({
   onSelectFixture,
   encre,
   dehors,
+  pourquoi,
   c,
 }: {
+  /**
+   * À QUOI SERT CE QU'ON VIENT DE POSER — cap du patron : « l'image guide, pas
+   * la notice ». Après « Normes auto », chaque plaque neuve porte son mot (« Lit »,
+   * « Plan de travail ») : on comprend la pose d'un regard, sans page de plus.
+   */
+  pourquoi?: Map<string, string>;
   /** Le côté du dehors de chaque façade : un appareil posé dehors la franchit. */
   dehors?: Map<string, 1 | -1>;
   /**
@@ -615,6 +622,68 @@ export function FixtureLayer({
           );
         });
       })()}
+      {pourquoi && !navigating && <MotsDeLaPose fixtures={fixtures ?? []} {...{ pourquoi, walls, quads, mapping, dehors, elecLod, encre }} />}
     </>
+  );
+}
+
+/**
+ * LE MOT DE CHAQUE PLAQUE NEUVE, du côté de la pièce, dans l'ordre où l'on en a
+ * besoin : là où deux mots se couvriraient, le second attend qu'on zoome.
+ */
+function MotsDeLaPose({
+  fixtures,
+  pourquoi,
+  walls,
+  quads,
+  mapping,
+  dehors,
+  elecLod,
+  encre,
+}: {
+  fixtures: Fixture[];
+  pourquoi: Map<string, string>;
+  walls: WallSeg[];
+  quads: Map<string, { a1: Pt; b1: Pt; a2: Pt; b2: Pt } | undefined>;
+  mapping: Mapping;
+  dehors?: Map<string, 1 | -1>;
+  elecLod: number;
+  encre?: string;
+}) {
+  const rayon = rayonDAppareil(mapping.scale);
+  const taille = 9;
+  const h = taille + 6;
+  const unites = unitesDesAppareils(fixtures, walls, quads).map((u) => ({ u, p: poseDeLUnite(u, mapping, walls, dehors, elecLod).p }));
+  const pris = unites.map(({ p }) => ({ x: p.x - rayon, y: p.y - rayon, w: 2 * rayon, h: 2 * rayon }));
+  return (
+    <G pointerEvents="none">
+      {unites.map(({ u, p }) => {
+        const mot = u.membres.map((f) => pourquoi.get(f.id)).find((m) => m);
+        if (!mot) return null;
+        const w = mot.length * taille * 0.56 + 10;
+        // Vers l'intérieur de la pièce, à l'écran : le plan peut être tourné.
+        const o = mapping.toPx({ x: 0, z: 0 });
+        const v = mapping.toPx({ x: u.face.nx, z: u.face.nz });
+        const L = Math.hypot(v.x - o.x, v.y - o.y) || 1;
+        const [nx, ny] = [(v.x - o.x) / L, (v.y - o.y) / L];
+        const place = [0, 1, 2]
+          .map((k) => {
+            const d = rayon + 3 + Math.abs(nx) * (w / 2) + Math.abs(ny) * (h / 2) + k * (h + 2) * (Math.abs(nx) > 0.7 ? 0 : 1);
+            const cote = Math.abs(nx) > 0.7 ? [0, h + 1, -h - 1][k] : 0;
+            return { x: p.x + nx * d - w / 2, y: p.y + ny * d - h / 2 + cote, w, h };
+          })
+          .find((b) => pris.every((q) => b.x > q.x + q.w || q.x > b.x + b.w || b.y > q.y + q.h || q.y > b.y + b.h));
+        if (!place) return null;
+        pris.push(place);
+        return (
+          <G key={`mot-${u.f.id}`}>
+            <Rect x={place.x} y={place.y} width={w} height={h} rx={h / 2} fill={encre ?? FIXTURES[u.f.kind].color} opacity={0.94} />
+            <SvgText x={place.x + w / 2} y={place.y + h / 2 + taille * 0.35} fill="#FFFFFF" fontSize={taille} fontWeight="700" textAnchor="middle">
+              {mot}
+            </SvgText>
+          </G>
+        );
+      })}
+    </G>
   );
 }

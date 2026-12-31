@@ -84,7 +84,7 @@ import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
-import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
+import { completerAuxNormes, corrigerConstat, direLaSuite, motDeLUsage, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
 import { RoomBar } from '../components/RoomBar';
@@ -5239,6 +5239,13 @@ export function ResultScreen() {
    * et l'on rend compte. Un outil qui modifie un dossier sans dire quoi ne
    * s'utilise pas deux fois.
    */
+  /*
+    CE QUI VIENT D'ÊTRE POSÉ, ET POURQUOI, SE LIT SUR LE PLAN : un mot à côté de
+    chaque plaque, jusqu'à ce qu'on touche un appareil ou qu'on change la pose.
+  */
+  const [venuesDePoser, setVenuesDePoser] = useState<{ posees: Fixture[]; mots: Map<string, string>; rapport: string[] } | null>(null);
+  const motsDeLaPose = venuesDePoser && venuesDePoser.posees === toutLAppareillage ? venuesDePoser.mots : undefined;
+
   /**
    * LA FIN DU SCAN EN MODE ÉLECTRICITÉ, SANS RIEN DEMANDER — demande du
    * patron : « les questions restent des éléments intempestifs et néfastes
@@ -5324,13 +5331,23 @@ export function ResultScreen() {
           'Chaque pièce a son compte de socles, ses prises RJ45, sa commande ' +
             'd’éclairage et son point lumineux.' + (aPrevoir ? '' : ' Rien à ajouter.'),
           ...alimentationsAPrevoir(fixtures, ceiling).map((l) => `${l}.`),
+          // Un second appui sur « Normes auto » : le détail de ce qu'il vient de poser.
+          ...(motsDeLaPose ? ['', ...venuesDePoser!.rapport] : []),
         ].join(SAUT),
       );
       return;
     }
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
-    const poser = () => useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
+    const poser = () => {
+      useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
+      const mots = new Map(pose.pour);
+      for (const f of lesFixtures) {
+        const mot = motDeLUsage(f) ?? (f.kind === 'tableau' ? 'Tableau' : undefined);
+        if (mot) mots.set(f.id, mot);
+      }
+      setVenuesDePoser({ posees: useScanStore.getState().fixtures, mots, rapport: [...pose.rapport, ...direLaSuite(suite, rooms)] });
+    };
     const total = lesFixtures.length + leCeiling.length;
     /*
       À la fin d'un scan, un mot suffit ; ce qui manque encore se lit sur la
@@ -5354,18 +5371,21 @@ export function ResultScreen() {
       alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
       return;
     }
-    // « Poser PC 110 » × 4 se dit une fois, avec son compte.
-    const comptes = new Map<string, number>();
-    for (const l of suite.poses) comptes.set(l, (comptes.get(l) ?? 0) + 1);
-    const controle = [...comptes].map(([l, n]) => (n > 1 ? `${l} × ${n}` : l));
-    alerte(
-      `${total} pose${total > 1 ? 's' : ''} ajoutée${total > 1 ? 's' : ''}`,
-      [...pose.rapport, ...(controle.length > 0 ? [`Contrôle : ${controle.join(', ')}`] : [])].join(SAUT) +
-        SAUT +
-        SAUT +
-        'Tout est placé hors meubles et hors menuiseries. À vous de ' +
-        'déplacer ce qui ne vous convient pas.',
-    );
+    /*
+      PAS DE FENÊTRE SUR UNE POSE RÉUSSIE : elle cachait le plan, où tout se lit
+      maintenant. Elle ne s'ouvre que s'il reste quelque chose à faire à la main.
+    */
+    const restes = pose.rapport.flatMap((l) => {
+      const [piece, ...faits] = l.split(' : ');
+      return faits.join(' : ').split(', ').filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).map((x) => `${piece} : ${x}`);
+    });
+    const mot = `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.`;
+    if (restes.length > 0) alerte(mot, restes.join(SAUT));
+    astuce(`${mot} Tout se déplace.`, {
+      icone: 'elec',
+      famille: 'historique',
+      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
   };
 
   /**
@@ -6191,6 +6211,7 @@ export function ResultScreen() {
             cableRoutes={showRoutes ? cheminements?.traces : undefined}
             showFixtures={showFixtures}
             circuitMarks={showRoutes ? marks : undefined}
+            pourquoi={motsDeLaPose}
             // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
             filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
@@ -6723,6 +6744,7 @@ export function ResultScreen() {
               setPier(p);
             }}
             onSelectFixture={(id, wallId) => {
+              setVenuesDePoser(null);
               /*
                 UN LIEN EST EN COURS : C'EST LA PAIRE QUI TRANCHE.
 

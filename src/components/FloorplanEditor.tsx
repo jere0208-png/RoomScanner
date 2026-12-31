@@ -708,6 +708,8 @@ interface Props {
    * tire les gaines. Absent = pas de repérage, le plan reste nu.
    */
   circuitMarks?: Map<string, string>;
+  /** Le mot de chaque appareil que « Normes auto » vient de poser ; absent, rien ne s'écrit. */
+  pourquoi?: Map<string, string>;
   /**
    * LE PLAN DU NIVEAU DU DESSOUS, en filigrane.
    *
@@ -1325,6 +1327,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onSelectWall,
   cableRoutes: cableRoutesDemandees,
   circuitMarks: circuitMarksDemandes,
+  pourquoi,
   filigrane,
   pleinCadre,
   manquants,
@@ -5681,6 +5684,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         <FixtureLayer
           fixtures={showFixtures ? fixtures : VIDE}
           circuitMarks={circuitMarks}
+          pourquoi={pourquoi}
           walls={walls}
           quads={quads}
           mapping={mTraits}
@@ -5700,7 +5704,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     showFixtures, openings, partOf, mTraits, c, cableRoutes, circuitMarks, ecartsGardes,
     ceiling, showCeiling, selectedCeilingId, selectedCeilingRow, showMeasures, onSelectCeiling,
     choisirAuPlafond, fixtures, walls, quads, frame, encre, rotTraits, elecLod, onSelectFixture,
-    choisirLAppareil, dehorsDesMurs,
+    choisirLAppareil, dehorsDesMurs, pourquoi,
   ]);
 
   /** Le trait de rappel d'un cartouche sorti de sa pièce trop petite : du bord de sa boîte à un point dans la pièce. */
