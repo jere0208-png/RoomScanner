@@ -117,7 +117,7 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
-import type { CeilingFixture } from '../geometry/ceiling';
+import { estLuminaire, type CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import {
   PASSAGE,
@@ -933,7 +933,8 @@ export function Iso3DView({
     () => new Set<string>(),
   );
   const allumees = useMemo<ReadonlySet<string>>(
-    () => (essai ? new Set([...essai.ceiling, ...essai.fixtures].map((x) => x.id)) : allumeesAuDoigt),
+    // Une bouche de VMC, un détecteur, un ventilateur ne s'allument pas.
+    () => (essai ? new Set([...essai.ceiling.filter((x) => estLuminaire(x.kind) && x.kind !== 'ventilateur'), ...essai.fixtures].map((x) => x.id)) : allumeesAuDoigt),
     [essai, allumeesAuDoigt],
   );
   /**

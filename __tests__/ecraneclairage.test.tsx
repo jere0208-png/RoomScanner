@@ -16,7 +16,9 @@ import { Iso3DView } from '../src/components/Iso3DView';
 import { LuminaireDuPlan } from '../src/components/LuminaireSheet';
 import { planFrameAngle, roomParts } from '../src/geometry/floorplan';
 import { modeleDe } from '../src/geometry/luminaires';
-import type { PlanAEclairer, PoseDEclairage } from '../src/geometry/pieceAEclairer';
+import { avecLaPose, lirePieceAEclairer, poseDeLaProposition, seRemplace, type PlanAEclairer, type PoseDEclairage } from '../src/geometry/pieceAEclairer';
+import { fixturePlacement } from '../src/geometry/nfc15100';
+import { proposerEclairage } from '../src/geometry/propositionsLumiere';
 import { useScanStore } from '../src/store/scanStore';
 
 const st = () => useScanStore.getState();
@@ -46,7 +48,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  act(() => t.unmount());
+  act(() => t?.unmount());
   jest.useRealTimers();
 });
 
@@ -62,6 +64,32 @@ describe('la page des idées', () => {
     const vue = t.root.findByType(Iso3DView).props;
     expect(vue.focusRoomId).toBe(sejour().id);
     expect(vue.essai.ceiling.length + vue.essai.fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('ce qui s’allume est ce que la carte dessine : l’applique d’avant ne reste pas au milieu des deux neuves', () => {
+    const eau = st().rooms.find((r) => /bain|douche|eau/i.test(r.name))!;
+    const p0 = plan();
+    const contours = p0.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: p0.parts.find((x) => x.roomId === r.id)?.surface?.pts }));
+    const auMur = (fs: PlanAEclairer['fixtures']) => { const ou = fixturePlacement(fs, p0.walls, contours); return fs.filter((f) => f.kind === 'applique' && ou.get(f.id) === eau.id); };
+    // L'exemple a déjà une applique au-dessus de la vasque.
+    expect(auMur(p0.fixtures).length).toBeGreaterThan(0);
+    monter(<EclairageSheet roomId={eau.id} plan={p0} onPoser={jest.fn()} onClose={jest.fn()} />);
+    const vue = t.root.findByType(Iso3DView);
+    act(() => { vue.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width: 380, height: 290 } } }); });
+    // Ni la bouche de VMC ni l'ancienne applique ne brillent dans la pièce montrée.
+    const { ceiling, fixtures } = vue.props.essai;
+    const brillent = new Set(vue.findAll((n) => typeof n.type === 'string' && String(n.props.testID).startsWith('halo-')).map((n) => String(n.props.testID).slice(5)));
+    expect(brillent.size).toBe(4);
+    expect([...brillent].filter((id) => ceiling.some((c: { id: string; kind: string }) => c.id === id && c.kind === 'vmc'))).toEqual([]);
+    expect(fixtures).toHaveLength(2);
+    // Le plafonnier reste le plafonnier : la douche ne prend ni son identité ni son circuit.
+    const vieux = p0.ceiling.find((c) => c.roomId === eau.id && c.kind === 'dcl')!;
+    expect(ceiling.find((c: { id: string }) => c.id === vieux.id).kind).toBe('dcl');
+    for (const p of proposerEclairage(lirePieceAEclairer(p0, eau.id)!)) {
+      const vu = avecLaPose(p0, poseDeLaProposition(p0, eau.id, p));
+      const lampes = [...vu.ceiling.filter((c) => c.roomId === eau.id && seRemplace(c)), ...auMur(vu.fixtures)];
+      expect([p.nom, lampes.length]).toEqual([p.nom, p.points.length]);
+    }
   });
 
   it('une carte touchée change la pièce aussitôt, sans rien écrire au plan', () => {

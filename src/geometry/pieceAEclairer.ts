@@ -14,8 +14,9 @@ import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprin
 import type { RoomKind } from './furniture';
 import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse } from './nfc15100';
 import { battantsDesPortes } from './passage';
-import { modeleDe, type StyleDeLuminaire } from './luminaires';
-import { proposerEclairage, type PieceAEclairer, type PropositionDEclairage } from './propositionsLumiere';
+import { luminaireDe, modeleDe, type PointDeLumiere, type StyleDeLuminaire } from './luminaires';
+import { contexteDuPoint } from './lumieres';
+import { proposerEclairage, type PieceAEclairer, type PointPropose, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
 
 export interface PlanAEclairer {
@@ -84,6 +85,15 @@ export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAE
   const outlines = plan.rooms.map((r) => ({ id: r.id, name: r.name, area: 0, wallIds: r.wallIds ?? [], outline: pieces.find((p) => p.id === r.id)?.outline }));
   const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
   const mur = new Map(plan.walls.map((w) => [w.id, w]));
+  /*
+    LES LAMPES EN PLACE. Dès qu'une seule a été choisie, on peut les garder :
+    toutes comptent, même celle que « Normes auto » a posée. Aucune choisie, la
+    proposition les remplace toutes, applique de la vasque comprise.
+  */
+  const auPlafond = plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c));
+  const surLesMurs = plan.fixtures.filter((f) => f.kind === 'applique' && mur.has(f.wallId) && place.get(f.id) === roomId);
+  const choisies = [...auPlafond, ...surLesMurs].some((x) => x.luminaire);
+  const contexte = (at?: Pt) => contexteDuPoint(roomId, hauteur, plan.rooms, at, plan.objects);
   return {
     contour,
     trame: plan.trame,
@@ -104,21 +114,19 @@ export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAE
     plafond: plan.ceiling.filter((c) => c.roomId === roomId && !seRemplace(c)).map((c) => ({ kind: c.kind, at: c.at })),
     auMur: plan.fixtures.flatMap((f) => {
       const w = mur.get(f.wallId);
-      if (!w || place.get(f.id) !== roomId || f.id.startsWith(PREFIXE)) return [];
+      if (!w || place.get(f.id) !== roomId || f.kind === 'applique') return [];
       const face = wallFace(w, undefined, f.side);
       return [{ at: facePoint(face, faceX(face, f.along), 0.05), hauteur: f.height }];
     }),
     zonesHumides: wetZones(meubles, sol),
-    deja: [
-      ...plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c) && c.luminaire).map((c) => ({
-        id: c.id, kind: c.kind as 'dcl' | 'spot' | 'led', at: c.at, luminaire: c.luminaire!, couche: 'general' as const,
+    deja: !choisies ? [] : [
+      ...auPlafond.map((c) => ({
+        id: c.id, kind: c.kind as 'dcl' | 'spot' | 'led', at: c.at, luminaire: luminaireDe(c.luminaire, c.kind as PointDeLumiere, contexte(c.at)), couche: 'general' as const,
         ...(c.trace ? { trace: c.trace, ferme: c.ferme, retrait: c.retrait } : {}),
       })),
-      ...plan.fixtures.flatMap((f) => {
-        const w = mur.get(f.wallId);
-        if (f.kind !== 'applique' || !f.luminaire || !w || place.get(f.id) !== roomId) return [];
-        const face = wallFace(w, undefined, f.side);
-        return [{ id: f.id, kind: 'mural' as const, at: facePoint(face, faceX(face, f.along), 0), luminaire: f.luminaire, couche: 'general' as const, mur: { hauteur: f.height, nx: face.nx, nz: face.nz } }];
+      ...surLesMurs.map((f) => {
+        const face = wallFace(mur.get(f.wallId)!, undefined, f.side);
+        return { id: f.id, kind: 'mural' as const, at: facePoint(face, faceX(face, f.along), 0), luminaire: luminaireDe(f.luminaire, 'mural', contexte()), couche: 'general' as const, mur: { hauteur: f.height, nx: face.nx, nz: face.nz } };
       }),
     ],
     ...styleDuReste(plan, roomId, place),
@@ -150,7 +158,7 @@ export const seRemplace = (c: { kind: CeilingFixture['kind'] }): boolean =>
   estLuminaire(c.kind) && c.kind !== 'ventilateur' && c.kind !== 'spotSol';
 
 export interface PoseDEclairage {
-  /** Ce qu'on retire : l'ancien éclairage du plafond, et les appliques d'une proposition d'avant. */
+  /** Ce qu'on retire : l'ancien éclairage de la pièce, au plafond et aux murs. */
   retirer: string[];
   ceiling: CeilingFixture[];
   fixtures: Fixture[];
@@ -223,7 +231,7 @@ export function poseDeLaProposition(
   const place = fixturePlacement(plan.fixtures, plan.walls, outlines);
   const dedans = plan.fixtures.filter((f) => place.get(f.id) === roomId);
   const anciens = plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c));
-  const appliques = dedans.filter((f) => f.kind === 'applique' && f.id.startsWith(PREFIXE));
+  const appliques = dedans.filter((f) => f.kind === 'applique');
   if (p.deplace) {
     // On recentre : les mêmes lampes, à leur nouvelle place, avec leurs liens et leur numéro.
     const ou = new Map(p.deplace.map((x) => [x.id, x]));
@@ -265,17 +273,15 @@ export function poseDeLaProposition(
   };
   /*
     LE POINT REMPLACÉ GARDE SON IDENTITÉ : c'est à ses appareils qu'un circuit
-    se reconnaît (voir `reperes`). Le nouveau point le plus proche reprend celle
-    de l'ancien ; un circuit fait de cette seule pièce garde ainsi son numéro.
+    se reconnaît (voir `reperes`). Le nouveau point le plus proche, de même sorte
+    d'abord, reprend celle de l'ancien ; un circuit fait de cette seule pièce garde ainsi son numéro.
   */
-  const libres = p.complete ? [] : [...anciens];
-  const identite = (at: Pt): string => {
-    if (libres.length === 0) return id('pl');
-    const d = (c: CeilingFixture) => Math.hypot(c.at.x - at.x, c.at.z - at.z);
-    const c = libres.reduce((a, b) => (d(b) < d(a) ? b : a));
-    libres.splice(libres.indexOf(c), 1);
-    return c.id;
-  };
+  const muraux = p.complete ? [] : [...appliques];
+  const reprises = new Map<PointPropose, string>();
+  const paires = (p.complete ? [] : anciens).flatMap((c) => p.points.filter((q) => q.kind !== 'mural').map((q) => ({ c, q, d: Math.hypot(c.at.x - q.at.x, c.at.z - q.at.z) + (c.kind === q.kind ? 0 : 1000) })));
+  for (const { c, q } of paires.sort((a, b) => a.d - b.d)) {
+    if (!reprises.has(q) && ![...reprises.values()].includes(c.id)) reprises.set(q, c.id);
+  }
   const ceiling: CeilingFixture[] = [];
   for (const q of p.points) {
     if (q.kind === 'mural') {
@@ -283,8 +289,10 @@ export function poseDeLaProposition(
       if (!w || !q.mur) continue;
       const u = { x: (w.wall.b.x - w.wall.a.x) / w.L, z: (w.wall.b.z - w.wall.a.z) / w.L };
       const n = perpOf(u);
+      const k = muraux.shift();
       fixtures.push({
-        id: id('applique'),
+        // Même raison qu'au plafond : l'applique remplacée garde son identité, donc son circuit.
+        id: k?.id ?? id('applique'),
         kind: 'applique',
         wallId: w.wall.id,
         along: w.t * w.L,
@@ -296,7 +304,7 @@ export function poseDeLaProposition(
       continue;
     }
     ceiling.push({
-      id: identite(q.at),
+      id: reprises.get(q) ?? id('pl'),
       kind: q.kind,
       roomId,
       at: q.at,
