@@ -94,7 +94,6 @@ const MURS = [mur('n', 0, 0, 6, 0), mur('e', 6, 0, 6, 5), mur('s', 6, 5, 0, 5), 
 
 function monter(rot = 0) {
   const vues: VuePlan[] = [];
-  let rendus = 0;
   let recadrer: (() => void) | null = null;
   act(() => {
     useScanStore.setState({
@@ -102,19 +101,17 @@ function monter(rot = 0) {
       rooms: [{ id: 'r1', name: 'Séjour', floor: null }] as never,
     });
     arbre = TestRenderer.create(
-      <React.Profiler id="plan" onRender={() => rendus++}>
-        <FloorplanEditor
-          showMeasures
-          editable={false}
-          selectedWallId={null}
-          onSelectWall={() => {}}
-          vueInitiale={{ zoom: 1, ox: 0, oy: 0, rot }}
-          onView={(v) => vues.push({ ...v })}
-          onRecadreur={(f) => {
-            recadrer = f;
-          }}
-        />
-      </React.Profiler>,
+      <FloorplanEditor
+        showMeasures
+        editable={false}
+        selectedWallId={null}
+        onSelectWall={() => {}}
+        vueInitiale={{ zoom: 1, ox: 0, oy: 0, rot }}
+        onView={(v) => vues.push({ ...v })}
+        onRecadreur={(f) => {
+          recadrer = f;
+        }}
+      />,
     );
   });
   const racine = arbre!.root;
@@ -173,7 +170,8 @@ function monter(rot = 0) {
 
   return {
     vues,
-    rendus: () => rendus,
+    /** Les traits du plan : les mêmes objets tant que React ne redessine rien (sous Jest, la couche animée, elle, se rend). */
+    traits: () => racine.findAllByType(Line).map((n) => n.props),
     recadrer: () => act(() => recadrer?.()),
     /** De combien la couche du geste tourne le dessin en ce moment (degrés). */
     couche: () => {
@@ -240,10 +238,11 @@ describe('sur le plan', () => {
     expect(v.rot).toBe(rot);
   });
 
-  it('au-delà, le plan tourne depuis zéro, sans saut, et sans un rendu de React pendant le geste', () => {
+  it('au-delà, le plan tourne depuis zéro, sans saut, et rien ne se redessine pendant le geste', () => {
     const b = monter(0.6);
     b.pincer(0, 140);
-    const avant = b.rendus();
+    const avant = b.traits();
+    expect(avant.length).toBeGreaterThan(0);
     let precedent = 0;
     for (let a = 1; a <= SEUIL + 20; a++) {
       b.bouger(a, 140);
@@ -253,7 +252,9 @@ describe('sur le plan', () => {
       expect(ici - precedent).toBeLessThan(1.001);
       precedent = ici;
     }
-    expect(b.rendus()).toBe(avant);
+    const apres = b.traits();
+    expect(apres).toHaveLength(avant.length);
+    expect(apres.every((p, i) => p === avant[i])).toBe(true);
     expect(b.lacher().rot).toBeCloseTo(0.6 + (precedent * Math.PI) / 180, 9);
   });
 
