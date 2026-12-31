@@ -1,0 +1,60 @@
+2026-12-31 19:13:41.192138+0000 Doigt-Runner[3575:277258] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-31 19:13:42.807.
+Test Suite 'Doigt.xctest' started at 2026-12-31 19:13:42.808.
+Test Suite 'Passage' started at 2026-12-31 19:13:42.808.
+Test Case '-[Passage testScanrouvre]' started.
+    t =     0.00s Start Test at 2026-12-31 19:13:42.809
+    t =     0.14s Set Up
+    t =     0.19s Checking existence of `Any (First Match)`
+    t =     0.52s Find the Any (First Match)
+DOIGT 1798744423.457 étape : Découvrir sans compte
+    t =     2.01s Checking existence of `Any (First Match)`
+    t =     2.04s Checking existence of `Any (First Match)`
+    t =     2.06s Checking existence of `Any (First Match)`
+    t =     2.08s Find the Any (First Match)
+DOIGT 1798744424.931 étape : Mesurer et aménager
+    t =     3.44s Checking existence of `Any (First Match)`
+    t =     3.48s Checking existence of `Any (First Match)`
+    t =     3.53s Checking existence of `Any (First Match)`
+    t =     3.56s Checking existence of `Any (First Match)`
+    t =     3.58s Checking existence of `Any (First Match)`
+    t =     3.60s Checking existence of `Any (First Match)`
+    t =     3.62s Find the Any (First Match)
+DOIGT 1798744426.448 étape : Voir un exemple.*
+    t =     4.94s Find the Window (First Match)
+DOIGT 1798744432.658 appui Continuer avec ce plan
+    t =    14.10s Terminate fr.echoplan.app:2775
+    t =    15.12s Open fr.echoplan.app
+    t =    15.12s     Launch fr.echoplan.app
+    t =    15.63s         Setting up automation session
+    t =    16.78s         Wait for fr.echoplan.app to idle
+    t =    18.09s Waiting 30.0s for Button (First Match) to exist
+    t =    19.14s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    19.14s         Checking existence of `Button (First Match)`
+    t =    20.18s Find the Button (First Match)
+DOIGT 1798744443.012 appui Mes plans.*
+    t =    20.50s Waiting 30.0s for Button (First Match) to exist
+    t =    21.54s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    21.54s         Checking existence of `Button (First Match)`
+    t =    22.72s Find the Button (First Match)
+DOIGT 1798744445.755 appui .*(pièces?|m²).*
+/Users/runner/work/RoomScanner/RoomScanner/tools/film-passage/Passage.m:155: error: -[Passage testScanrouvre] : failed - Pas de bouton « 3D »
+    t =    44.96s Tear Down
+Test Case '-[Passage testScanrouvre]' failed (45.381 seconds).
+Test Suite 'Passage' failed at 2026-12-31 19:14:28.190.
+	 Executed 1 test, with 1 failure (0 unexpected) in 45.381 (45.382) seconds
+Test Suite 'Doigt.xctest' failed at 2026-12-31 19:14:28.190.
+	 Executed 1 test, with 1 failure (0 unexpected) in 45.381 (45.382) seconds
+Test Suite 'Selected tests' failed at 2026-12-31 19:14:28.190.
+	 Executed 1 test, with 1 failure (0 unexpected) in 45.381 (45.383) seconds
+2026-12-31 19:15:28.106 xcodebuild[2782:275112] [MT] IDETestOperationsObserverDebug: 116.487 elapsed -- Testing started completed.
+2026-12-31 19:15:28.109 xcodebuild[2782:275112] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 19:15:28.109 xcodebuild[2782:275112] [MT] IDETestOperationsObserverDebug: 116.488 sec, +116.487 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.kGaVC9EWBT/dd/Logs/Test/Test-Doigt-2026.12.31_19-13-26-+0000.xcresult
+
+** TEST EXECUTE FAILED **
+
+Testing started

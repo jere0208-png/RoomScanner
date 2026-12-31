@@ -1,0 +1,93 @@
+1798743694.9830 calcul buildScene 100
+1798743694.9830 js 101
+1798743695.1224 principal 58
+1798743695.2298 principal 57
+1798743695.3736 principal 63
+1798743695.4038 doigt pose 161 819
+1798743695.4705 doigt leve 161 819
+1798743695.4900 assemblage
+1798743695.5480 calcul maquetteParEtapes 101 pire 8
+1798743696.0430 calcul meublesParEtapes 143 pire 10
+1798743696.1000 calcul buildScene 57
+1798743696.1010 js 78
+1798743696.6350 calcul visiteParEtapes 124 pire 13
+1798743696.8480 calcul meublesParEtapes 45 pire 6
+1798743697.0695 en fenetre
+1798743697.0700 principal 190
+1798743697.0707 commandee temoin-mybxjvle-dessus
+1798743698.4920 releve
+1798743699.2093 accrochee temoin-mybxjvle-dessus
+1798743699.3150 etat voile=pose
+1798743699.3160 etat vue=2d
+1798743699.3160 etat enFin=true
+1798743699.3160 etat explorant=false
+1798743699.3160 etat passage=null
+1798743699.3160 etat maquette=false
+1798743699.3160 etat choix=rien
+1798743699.3160 etat fiche=false
+1798743699.3230 js 831
+1798743699.3460 vu voile=pose
+1798743699.3470 vu vue=2d
+1798743699.3470 vu enFin=true
+1798743699.3470 vu explorant=false
+1798743699.3470 vu passage=null
+1798743699.3470 vu maquette=false
+1798743699.3470 vu choix=rien
+1798743699.3470 vu fiche=false
+1798743700.2420 calcul buildScene 208
+1798743700.2680 js 239
+1798743700.2780 etat maquette=true
+1798743700.2970 vu maquette=true
+1798743700.4370 js 53
+1798743702.1520 calcul maquetteParEtapes 496 pire 34
+1798743704.3000 calcul meublesParEtapes 600 pire 10
+1798743704.3352 image 0.0010 temoin-mybxjvle-dessus
+1798743704.3360 principal 5139
+1798743704.3375 image 0.0010 temoin-mybxjvle-dessus
+1798743704.3376 hors fenetre
+1798743704.3715 image 0.0010 temoin-mybxjvle-dessus
+1798743704.4486 cibles
+1798743704.4489 cibles finies
+1798743704.4490 cibles
+1798743704.4491 cibles finies
+1798743704.4491 cibles
+1798743704.4492 cibles finies
+1798743704.4492 cibles
+1798743704.4493 cibles finies
+1798743704.4794 principal 143
+1798743705.3140 js 863
+1798743705.5422 en fenetre
+1798743705.7260 principal 413
+1798743706.9682 commandee maquette-mybxk1t3-zyadn3
+1798743706.9795 principal 1253
+1798743707.8120 accrochee maquette-mybxk1t3-zyadn3
+1798743709.1699 image 0.0010 maquette-mybxk1t3-zyadn3
+1798743709.1727 image 0.0010 maquette-mybxk1t3-zyadn3
+1798743709.1728 prete maquette-mybxk1t3-zyadn3
+1798743709.1834 image 0.0010 maquette-mybxk1t3-zyadn3
+1798743709.6370 calcul buildScene 249
+1798743709.6390 js 267
+1798743709.6826 image 0.0010 maquette-mybxk1t3-zyadn3
+1798743710.4010 calcul meublesParEtapes 136 pire 5
+1798743712.3300 calcul visiteParEtapes 499 pire 29
+1798743712.4530 js 85
+1798743712.6606 en fenetre
+1798743712.6608 principal 214
+1798743712.6610 commandee visite-mybxk12b-asl3dr-reserve
+1798743713.7244 accrochee visite-mybxk12b-asl3dr-reserve
+1798743714.8954 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743714.8963 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743714.8980 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743714.8987 prete visite-mybxk12b-asl3dr-reserve
+1798743715.1598 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.1603 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.1632 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.1800 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.1970 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.2137 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.2433 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.2472 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.2647 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.2800 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.2964 image 1.0000 visite-mybxk12b-asl3dr-reserve
+1798743715.3133 image 1.0000 visite-mybxk12b-asl3dr-reserve
