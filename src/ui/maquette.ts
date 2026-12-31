@@ -122,6 +122,38 @@ export function crepuscule(pal: ScenePalette): ScenePalette {
 }
 
 /**
+ * LA PIÈCE ÉCLAIRÉE PAR SES LAMPES — les idées d'éclairage.
+ *
+ * Le crépuscule montre quelle lampe s'allume ; il ne donne pas envie : sous
+ * quatre lampes, le sol et les murs restaient noirs. Ici la pièce EST éclairée,
+ * du doré d'une lampe : on y voit son parquet et ses murs. Les flaques sous
+ * chaque lampe font le reste (`Iso3DView`). Menuiseries inchangées, comme au
+ * crépuscule. Pure, elle aussi.
+ */
+export function soiree(pal: ScenePalette): ScenePalette {
+  const dorer = (hex: string, garde = 0.8): string => {
+    const n = parseInt(hex.replace('#', ''), 16);
+    const v = (x: number, k: number) => Math.round(Math.min(255, x * garde * k)).toString(16).padStart(2, '0');
+    return `#${v((n >> 16) & 255, 1.04)}${v((n >> 8) & 255, 0.95)}${v(n & 255, 0.82)}`;
+  };
+  return {
+    ...pal,
+    floor: dorer(pal.floor),
+    floorStroke: dorer(pal.floorStroke),
+    wall: dorer(pal.wall),
+    ...(pal.wallInside ? { wallInside: dorer(pal.wallInside) } : {}),
+    wallStroke: dorer(pal.wallStroke),
+    wallTop: dorer(pal.wallTop, 0.86),
+    wallTopStroke: dorer(pal.wallTopStroke),
+    ...(pal.plinthe ? { plinthe: dorer(pal.plinthe) } : {}),
+    opening: dorer(pal.opening),
+    object: dorer(pal.object, 0.86),
+    objectTop: dorer(pal.objectTop, 0.9),
+    objectStroke: dorer(pal.objectStroke),
+  };
+}
+
+/**
  * L'ÉCLAT D'UNE LAMPE ALLUMÉE — deux jeux, selon l'heure.
  *
  * De jour, un halo doit se deviner sans manger la maquette : on reste

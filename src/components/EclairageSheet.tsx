@@ -10,7 +10,7 @@
  * de la liste, le même geste peut éclairer les autres pièces, dans le même style.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ligneDeSpots, SPOTS_MAXI, SPOTS_MINI } from '../geometry/ligneDeSpots';
 import type { StyleDeLuminaire } from '../geometry/luminaires';
 import { autresPieces, avecLaPose, lirePieceAEclairer, poseDeLaProposition, poseDuLogement, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
@@ -19,7 +19,7 @@ import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../
 import { haptic } from '../ui/haptic';
 import { Bouton } from './Bouton';
 import { BoutonRond } from './BoutonRond';
-import { PieceTournante } from './DecorSheet';
+import { PieceTournante, useMoinsDeMouvement } from './DecorSheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { fondDeCarte } from './PetiteFeuille';
 import { PlanEclaire } from './PlanEclaire';
@@ -27,7 +27,7 @@ import { Presse } from './Presse';
 import { SheetShell } from './Sheet';
 
 export const STYLES_DE_LUMIERE: { cle: StyleDeLuminaire; nom: string }[] = [
-  { cle: 'epure', nom: 'Épuré' },
+  { cle: 'epure', nom: 'Moderne' },
   { cle: 'chaleureux', nom: 'Chaleureux' },
   { cle: 'industriel', nom: 'Industriel' },
   { cle: 'naturel', nom: 'Naturel' },
@@ -116,6 +116,22 @@ export function EclairageSheet({
   };
   const motDuBouton = partout && autres ? 'Éclairer toutes les pièces' : prise?.deplace ? 'Recentrer' : prise?.complete ? 'Ajouter ces lampes' : piece?.deja?.length ? 'Remplacer les lampes' : 'Poser ces lampes';
 
+  /*
+    LA PIÈCE S'ALLUME — à l'ouverture, et à chaque carte touchée. Trois lecteurs
+    neufs sur trois ne savaient pas que toucher une carte change la grande image :
+    elle porte donc le nom de la carte, et passe de la pénombre à la lumière.
+  */
+  const moins = useMoinsDeMouvement();
+  const penombre = useRef(new Animated.Value(0)).current;
+  const montree = roomId && prise ? `${roomId}/${prise.id}/${prise.id === AU_NOMBRE ? nombre : ''}` : null;
+  useEffect(() => {
+    if (!montree || moins) return;
+    penombre.setValue(0.55);
+    const a = Animated.timing(penombre, { toValue: 0, duration: 650, delay: 120, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [montree, moins, penombre]);
+
   const room = plan.rooms.find((r) => r.id === id);
   const large = Math.min(width, 620) - 2 * BORD;
   /** Grand texte : une carte par rang, et sa raison dedans ; le pied laisse sa place au choix. */
@@ -134,10 +150,12 @@ export function EclairageSheet({
     setChoisie(AU_NOMBRE);
   };
 
+  const nomDe = (p: PropositionDEclairage) => (p.id === AU_NOMBRE ? `${nombre} spots en ligne` : p.nom);
+
   const laCarte = (p: PropositionDEclairage, i: number) => {
     const cette = p.id === prise?.id;
     const compte = p.id === AU_NOMBRE;
-    const nom = compte ? `${nombre} spots en ligne` : p.nom;
+    const nom = nomDe(p);
     return (
       <View key={p.id} style={[s.carte, { width: carte }, cette && s.cartePrise]}>
         <Presse
@@ -184,16 +202,20 @@ export function EclairageSheet({
             ) : roomId ? (
               <PieceTournante pieceId={id} repos={repos} essai={essai} />
             ) : null}
+            <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
+            <View pointerEvents="none" style={s.etiquette} accessible={false}>
+              <Text style={s.etiquetteMot} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
+            </View>
             <Presse
               accessibilityRole="button"
-              accessibilityLabel={enPlan ? 'Voir en 3D' : 'Voir le plan'}
+              accessibilityLabel={enPlan ? 'Voir en 3D' : 'Voir d’en haut'}
               hitSlop={8}
               style={s.bascule}
               onPress={() => {
                 haptic('leger');
                 setEnPlan((v) => !v);
               }}>
-              <Text style={s.basculeMot} maxFontSizeMultiplier={PLAFOND_BARRE}>{enPlan ? '3D' : 'Plan'}</Text>
+              <Text style={s.basculeMot} maxFontSizeMultiplier={PLAFOND_BARRE}>{enPlan ? 'En 3D' : 'D’en haut'}</Text>
             </Presse>
           </View>
 
@@ -279,6 +301,10 @@ const getStyles = themedStyles((c: Palette) =>
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
+    penombre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0E0B08' },
+    // Le liseré bleu de la carte choisie, repris sur la grande image : c'est elle qu'on regarde.
+    etiquette: { position: 'absolute', left: 10, bottom: 10, maxWidth: '86%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
+    etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
     basculeMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
     pastilles: { flexDirection: 'row', gap: 8, paddingHorizontal: BORD },

@@ -2,10 +2,15 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
+  ClipPath,
+  Defs,
+  Ellipse,
   G,
   Line,
   Path,
+  RadialGradient,
   Rect,
+  Stop,
   Text as SvgText,
   Polygon,
 } from 'react-native-svg';
@@ -95,6 +100,7 @@ import { ECLAT_LAMPE,
   ENCRE_DES_MURS_SOMBRE,
   MAQUETTE,
   crepuscule,
+  soiree,
   matieresDesSols,
   plinthesDesPieces,
 } from '../ui/maquette';
@@ -283,6 +289,21 @@ const HALO_PART = 0.15;
  * même halo aux sept dixièmes dit cette différence sans qu'on ait à l'écrire.
  */
 const HALO_MURAL = 0.7;
+
+/** Le rond de lumière d'une lampe sur ce qu'elle éclaire, tel qu'il se voit à l'écran. */
+function flaqueALEcran(
+  project: (p: { x: number; y: number; z: number }) => { sx: number; sy: number },
+  p: { x: number; y: number; z: number },
+  r: number,
+) {
+  const pts = Array.from({ length: 12 }, (_, k) => {
+    const t = (k / 12) * Math.PI * 2;
+    return project({ x: p.x + Math.cos(t) * r, y: p.y, z: p.z + Math.sin(t) * r });
+  });
+  const [x0, x1] = [Math.min(...pts.map((q) => q.sx)), Math.max(...pts.map((q) => q.sx))];
+  const [y0, y1] = [Math.min(...pts.map((q) => q.sy)), Math.max(...pts.map((q) => q.sy))];
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2 };
+}
 
 /** Le contour d'un faisceau à l'écran : la lampe, et le rond qu'il ouvre `portee` mètres plus bas. */
 function traceDuFaisceau(
@@ -638,7 +659,8 @@ export function Iso3DView({
   const showElecTags = modeElec && showElecTagsDemande;
   const showCeiling = !!essai || (modeElec && showCeilingDemande);
   const showVolumes = modeElec && showVolumesDemande;
-  const nuit = !!essai || (modeElec && nuitDemandee);
+  const essaiEnCours = !!essai;
+  const nuit = essaiEnCours || (modeElec && nuitDemandee);
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
@@ -1302,8 +1324,9 @@ export function Iso3DView({
       le bâti pour que les halos des lampes se voient enfin : l'application
       savait déjà quoi allume quoi, il lui manquait la pénombre.
     */
-    return nuit ? crepuscule(jour) : jour;
-  }, [c, nuit, hautDesMursNoir]);
+    // À l'essai, la pièce est ÉCLAIRÉE par ses lampes : on doit en avoir envie (voir `soiree`).
+    return essaiEnCours ? soiree(jour) : nuit ? crepuscule(jour) : jour;
+  }, [c, nuit, essaiEnCours, hautDesMursNoir]);
 
   /**
    * LE MODÈLE DÉJÀ BÂTI SE RETROUVE, il ne se refait pas.
@@ -2327,6 +2350,8 @@ export function Iso3DView({
       /** Sa teinte, sa force ; et son faisceau, quand elle en a un. */
       eclat?: Eclat;
       faisceau?: string;
+      /** Ce qu'elle éclaire au sol, à l'essai. */
+      flaque?: { cx: number; cy: number; rx: number; ry: number; roomId: string };
       /** Un ruban n'a pas d'ampoules : une lueur continue, et son trait allumé. */
       ruban?: { trait: string; large: number };
     }[] = [];
@@ -2550,13 +2575,15 @@ export function Iso3DView({
         if (!w) continue;
         const face = wallFace(w, quadsC.get(w.id), lot[0].side);
         // Face qui tourne le dos à la caméra : l'appareil est derrière le mur.
-        if (face.nx * st * sp + face.nz * ct * sp <= 0) continue;
+        // À l'essai, ce mur-là est ouvert : sa lampe se voit, sa lumière aussi.
+        const deDos = face.nx * st * sp + face.nz * ct * sp <= 0;
+        if (deDos && !essaiEnCours) continue;
         const cx =
           lot.reduce((t, f) => t + faceX(face, f.along), 0) / lot.length;
         const hauteur = lot.reduce((t, f) => t + f.height, 0) / lot.length;
         const pc = facePoint(face, cx, 0.06);
         const qc = project({ x: pc.x, y: hauteur, z: pc.z });
-        posAppareils.push({
+        if (!deDos) posAppareils.push({
           id: lot[0].id,
           cx: qc.sx,
           cy: qc.sy,
@@ -2597,6 +2624,7 @@ export function Iso3DView({
           tableau — qui n'est sur aucun départ — et, quand l'écran ne passe
           pas ses circuits, tout ce qui n'allume pas.
         */
+        if (deDos) continue;
         // Le tableau, lui, se touche pour s'ouvrir — quand l'écran sait l'ouvrir.
         if (tableauTouchable && lot.some((f) => f.kind === 'tableau')) {
           ciblesInter.push({ id: lot[0].id, cx: qc.sx, cy: qc.sy, lampes: [], departs: [], tableau: true });
@@ -2929,6 +2957,17 @@ export function Iso3DView({
         ) * (eclat?.part ?? 1),
         genre: 'lumiere',
         eclat,
+        /*
+          CE QU'ELLE ÉCLAIRE, à l'essai : une flaque dorée au sol, ou sur la table
+          juste dessous. Sans elle, on voyait des ampoules et pas de lumière.
+        */
+        flaque: essaiEnCours && eclat
+          ? (() => {
+              const bas = contexteDuPoint(cl.roomId, haut, rooms, cl.at, objects).surMeuble ? 0.76 : 0.02;
+              const r = Math.max(0.55, Math.min(1.5, (source - bas) * Math.tan(eclat.demi ?? 0.62)));
+              return { ...flaqueALEcran(project, { x: cl.at.x, y: bas, z: cl.at.z }, r), roomId: cl.roomId };
+            })()
+          : undefined,
         faisceau: eclat?.demi ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
       });
     }
@@ -3005,6 +3044,13 @@ export function Iso3DView({
       ciblesInter,
       posAppareils,
       posLampes,
+      // Le sol des pièces à l'écran : une flaque n'en sort pas.
+      sols: essaiEnCours
+        ? scene.rooms.filter((r) => r.surface).map((r) => ({
+            roomId: r.roomId,
+            d: `${r.surface!.pts.map((p, k) => { const q = project({ x: p.x, y: 0, z: p.z }); return `${k ? 'L' : 'M'}${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`; }).join(' ')} Z`,
+          }))
+        : [],
       volumes,
       interdits,
       // Le rayon de la bague se calcule ICI, avec l'échelle du dessin, comme
@@ -3379,6 +3425,24 @@ export function Iso3DView({
                   opacity={0.9}
                 />
               ))}
+            {/* LES FLAQUES, SOUS LES HALOS : un dégradé qui meurt au bord, tenu dans le sol de la pièce. */}
+            {essaiEnCours && rendered.sols.map((p) => (
+              <G key={`sol-${p.roomId}`}>
+                <Defs>
+                  <ClipPath id={`sol-${p.roomId}`}><Path d={p.d} /></ClipPath>
+                  <RadialGradient id={`flaque-${p.roomId}`} cx="50%" cy="50%" r="50%">
+                    <Stop offset="0" stopColor="#FFE2A6" stopOpacity="0.62" />
+                    <Stop offset="0.55" stopColor="#FFCF7E" stopOpacity="0.28" />
+                    <Stop offset="1" stopColor="#FFC05C" stopOpacity="0" />
+                  </RadialGradient>
+                </Defs>
+                <G clipPath={`url(#sol-${p.roomId})`}>
+                  {rendered.posLampes.filter((l) => l.flaque?.roomId === p.roomId && allumees.has(l.id)).map((l) => (
+                    <Ellipse key={l.id} testID={`flaque-${l.id}`} cx={l.flaque!.cx} cy={l.flaque!.cy} rx={l.flaque!.rx} ry={l.flaque!.ry} fill={`url(#flaque-${p.roomId})`} opacity={l.eclat?.force ?? 1} />
+                  ))}
+                </G>
+              </G>
+            ))}
             {rendered.posLampes
               .filter((l) => l.genre === 'lumiere' && allumees.has(l.id))
               .map((l) => (

@@ -274,7 +274,7 @@ function court(c: CoucheDeLumiere, n: number, avec: CoucheDeLumiere[]): string {
   if (c.famille === 'salon') return avec.some((x) => x.genre === 'T') ? 'salon' : 'suspension au salon';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
-  if (c.famille === 'corniche') return 'ruban lumineux';
+  if (c.famille === 'corniche') return 'bande LED';
   if (c.famille === 'chevets') return c.nom;
   if (c.famille === 'rangement') return c.nom.startsWith('bib') ? 'bibliothèque' : 'rangements';
   if (c.famille === 'bureau' && c.points.every((p) => p.kind === 'spot')) return 'bureau';
@@ -342,7 +342,7 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }): string {
     case 'miroir': return c.cle === 'T:douche' ? 'un spot dans la douche' : c.cle.endsWith('cotes') ? 'une applique de chaque côté du miroir' : c.cle.endsWith('dessus') ? 'une réglette au-dessus du miroir' : `${spots} devant le miroir`;
     case 'lecture': return 'une applique près du fauteuil';
     case 'lavage': return `${spots} vers le mur`;
-    case 'corniche': return 'un ruban lumineux tout autour du plafond';
+    case 'corniche': return 'une bande LED tout autour du plafond';
     case 'rail': return 'un rail de spots au plafond';
     case 'trait': return 'une ligne lumineuse au plafond';
     case 'appliques': return n === 1 ? 'une applique au mur' : `${enMots(n)} appliques aux murs`;
@@ -474,7 +474,8 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
   // La conseillée reste sobre et sert ce qu'on fait là : à peu près aussi bonne avec moins de trous au plafond
   // et une lampe sur la table, c'est elle qu'on poserait chez soi.
   const assez = Math.max(8, l.aire / 4);
-  const valeur = (p: PropositionDEclairage) => p.note - 1.2 * Math.max(0, p.points.length - assez) + (p.familles.some((f) => f === 'table' || f === 'ilot') ? 3 : p.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1.5 : 0);
+  // Quatre idées à la fois, c'est un magasin : trois suffisent à une pièce.
+  const valeur = (p: PropositionDEclairage) => p.note - 1.2 * Math.max(0, p.points.length - assez) - 4 * Math.max(0, new Set(p.familles).size - 3) + (p.familles.some((f) => f === 'table' || f === 'ilot') ? 3 : p.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1.5 : 0);
   const tete = out.reduce((k, p, i) => (valeur(p) > valeur(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));
