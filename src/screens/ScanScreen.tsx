@@ -19,6 +19,7 @@ import { ceQuOnRefait } from '../ui/refaire';
 import { BoutonRond } from '../components/BoutonRond';
 import { CroixFermer } from '../components/CroixFermer';
 import { haptic } from '../ui/haptic';
+import { ICONE_TORCHE } from '../ui/iconesOuvertures';
 import { annoncer } from '../ui/annoncer';
 import { CompteurVivant } from '../components/CompteurVivant';
 import { ASSEMBLAGE_RATE, panne as expliquer } from '../ui/panne';
@@ -412,14 +413,8 @@ export function ScanScreen() {
         accessibilityLabel={torch ? 'Éteindre la torche' : 'Allumer la torche'}
         onPress={toggleTorch}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
-          <Path
-            d="M13 2 L5 13.5 h5 L8 22 l8.5 -11.5 h-5 z"
-            // Plein, allumé ou non : le rond jaune dit déjà qu'elle brûle.
-            stroke={torch ? '#0B0D12' : '#F4F6FA'}
-            strokeWidth={2}
-            strokeLinejoin="round"
-            fill={torch ? '#0B0D12' : '#F4F6FA'}
-          />
+          {/* Le rond jaune dit déjà qu'elle brûle. */}
+          <Path d={ICONE_TORCHE} fill={torch ? '#0B0D12' : '#F4F6FA'} fillRule="evenodd" />
         </Svg>
       </BoutonRond>
 
