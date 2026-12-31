@@ -141,7 +141,7 @@ it('le filet : si les décrochés coûtent une pièce, les murs se soudent sans 
     }
   }
 });
-it('une porte dans un doublage : le plan se passe du décroché, la porte garde sa place le long du mur', () => {
+it('une porte dans un doublage de 13 à 30 cm : cinq pièces, la porte garde sa place le long du mur (voir doublages.test)', () => {
   for (let i = 0; i < 12; i++) {
     const l = logement(hasard(905 + i), 'doublageCloison');
     const [, , , [x], [, z1]] = l.pieces[0];
