@@ -33,7 +33,7 @@ import {
 } from './ceiling';
 import { pointInPolygon } from './appearance';
 import { auPluriel, MODULES_PAR_RANGEE, organesDuTableau, tailleDuCoffret, type TailleDuCoffret } from './coffret';
-import { volumeAt, volumeVerdict, wetZones, type VolumeVerdict } from './volumes';
+import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type VolumeVerdict, type WetZone } from './volumes';
 import {
   COMMANDES_MURALES,
   faceX,
@@ -1030,24 +1030,33 @@ export function alimentationsAPrevoir(
 /**
  * Le volume de salle d'eau de chaque appareil d'UN niveau ; un appareil hors
  * volume n'y est pas. L'écran et la liste de la maison lisent le même calcul.
+ *
+ * C'EST LA DOUCHE QUI FAIT LE VOLUME, PAS LE NOM DE LA PIÈCE : une prise
+ * contre la douche d'une chambre, ou d'une pièce nommée « WC », passait sans
+ * un mot. Seule compte l'eau de la pièce où l'appareil donne.
  */
 export function volumesDesAppareils(
   walls: WallSeg[],
   rooms: { id: string; name?: string; kind?: RoomKind | null }[],
   fixtures: Fixture[],
   placement: Map<string, string>,
-  objects: Parameters<typeof wetZones>[0],
+  objects: readonly (Parameters<typeof wetZones>[0][number] & { roomId?: string })[],
 ): Map<string, VolumeVerdict> {
-  const zones = wetZones(objects, solDesMurs(walls));
+  const sol = solDesMurs(walls);
   const out = new Map<string, VolumeVerdict>();
-  if (zones.length === 0) return out;
+  if (wetZones(objects, sol).length === 0) return out;
+  const parts = roomParts(walls, rooms);
+  const pieces = rooms.map((r) => ({ id: r.id, outline: parts.find((p) => p.roomId === r.id)?.surface?.pts }));
+  const zonesDe = new Map<string, WetZone[]>(
+    pieces.map((r) => [r.id, wetZones(meublesDeLaPiece(objects, r, pieces), sol)]),
+  );
   const quads = wallQuadsOf(walls);
   const murs = new Map(walls.map((w) => [w.id, w]));
   for (const f of fixtures) {
     const w = murs.get(f.wallId);
     if (!w) continue;
-    const piece = rooms.find((r) => r.id === placement.get(f.id));
-    if (roomUse(piece?.name ?? '', piece?.kind) !== 'sdb') continue;
+    const zones = zonesDe.get(placement.get(f.id) ?? '') ?? [];
+    if (zones.length === 0) continue;
     const face = wallFace(w, quads.get(w.id), f.side);
     const p = facePoint(face, faceX(face, f.along), 0.05);
     const v = volumeAt({ x: p.x, z: p.z }, f.height, zones);
@@ -1602,8 +1611,8 @@ export function checkElectrical(
   // Une salle d'eau appelle deux obligations que le plan ne montre pas, et
   // qu'on ne peut donc que rappeler.
   for (const r of rooms) {
-    const usage = roomUse(r.name, r.kind);
-    if (usage !== 'sdb') continue;
+    // La douche d'une chambre l'appelle autant que celle d'une salle d'eau.
+    if (roomUse(r.name, r.kind) !== 'sdb' && !r.eauRelevee) continue;
     out.push({
       code: 'volumes',
       roomId: r.id,

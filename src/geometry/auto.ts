@@ -39,7 +39,7 @@ import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
 import { estGardeCorps, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
 import { aDeuxVantaux, glisse } from './modelesOuvertures';
-import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
+import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
 import { CEILINGS, estLuminaire } from './ceiling';
 import {
@@ -474,7 +474,7 @@ export function poserAuxNormes(input: {
       contrôle classait « interdit ». Une place qui tombe dans un volume où
       l'appareil est interdit se refuse, et l'on prend la suivante.
     */
-    const zones = wetZones(objets as never, sol);
+    const zones = wetZones(meublesDeLaPiece(input.objects, room, input.rooms), sol);
     const permis = (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) =>
       !interditParLEau(kind, { wall, along, side }, height, zones);
     const pose: string[] = [];
@@ -897,7 +897,7 @@ export function corrigerConstat(
       passe ; et jamais sur un mur plus bas que la pose (une jambette de
       1,00 m sous un interrupteur à 1,10 m).
     */
-    const zones = wetZones(ctx.objects.filter((o) => !o.roomId || o.roomId === room.id) as never, solDesMurs(ctx.walls));
+    const zones = wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), solDesMurs(ctx.walls));
     let place: ReturnType<typeof prendre> = null;
     const commande = COMMANDES_MURALES.includes(fix.kind);
     // Une commande se pose à l'entrée, côté poignée (voir `aCoteDeLaPorte`).
@@ -1003,7 +1003,7 @@ function derriereUnAppareil(
   for (const room of pieces) {
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
-    const zones = wetZones(ctx.objects.filter((o) => !o.roomId || o.roomId === room.id) as never, sol);
+    const zones = wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), sol);
     for (const o of ctx.objects) {
       if (o.roomId !== room.id || !APPAREILS[kind].test(o.category ?? '') || estMicroOndes(o)) continue;
       const c = { x: o.transform[12], z: o.transform[14] };

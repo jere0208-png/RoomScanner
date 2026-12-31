@@ -46,6 +46,7 @@ import {
   filtrerAuNiveau,
   pointOnSeg,
   roomOf,
+  roomParts,
   segLength,
   wallQuads,
   type Pt,
@@ -81,8 +82,6 @@ import {
 import { hiddenByBox } from '../geometry/furniture';
 import {
   VOLUME2_DEBORD,
-  volumeAt,
-  volumeVerdict,
   wetZones,
   type WetZone,
 } from '../geometry/volumes';
@@ -116,7 +115,7 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import type { Circuit } from '../geometry/nfc15100';
+import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
 import type { CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import { annoncerLaMaquette, cleDeLaMaquette } from '../ui/realiteAugmentee';
@@ -737,6 +736,24 @@ export function Iso3DView({
       return piece === null || piece === focusRoomId;
     });
   }, [allFixtures, keptWalls, focusRoomId, walls, allRooms]);
+  /*
+    LE MÊME JUGEMENT QUE LE CONTRÔLE (`volumesDesAppareils`) — la maquette
+    rougissait aussi la prise de la chambre, de l'autre côté de la cloison de
+    la douche.
+  */
+  const enVolume = useMemo(
+    () =>
+      showVolumes
+        ? volumesDesAppareils(
+            walls,
+            allRooms,
+            allFixtures,
+            fixturePlacement(allFixtures, walls, roomInputsOf(allRooms, roomParts(walls, allRooms))),
+            objects,
+          )
+        : null,
+    [showVolumes, walls, allRooms, allFixtures, objects],
+  );
   const floors = useMemo(() => floorsOf(allRooms), [allRooms]);
   const roomNames = useMemo(
     () => new Map(rooms.map((r) => [r.id, r.name])),
@@ -2884,12 +2901,10 @@ export function Iso3DView({
           const face = wallFace(w, quadsV.get(w.id), f.side);
           if (face.nx * st * sp + face.nz * ct * sp <= 0) continue;
           const pf = facePoint(face, faceX(face, f.along), 0.02);
-          const v = volumeAt({ x: pf.x, z: pf.z }, f.height, zones);
-          if (v === null) continue;
           // La norme ne dit pas la même chose de tout : un socle est interdit
-          // en volume 2, une commande y est admise. C'est `volumeVerdict` qui
+          // en volume 2, un luminaire y est admis. C'est `volumeVerdict` qui
           // tranche — une seule source pour la règle, ici comme au contrôle.
-          if (volumeVerdict(f.kind, v).allowed) continue;
+          if (enVolume?.get(f.id)?.allowed !== false) continue;
           const q = project({ x: pf.x, y: f.height, z: pf.z });
           interdits.push({ id: f.id, cx: q.sx, cy: q.sy });
         }
@@ -2937,6 +2952,7 @@ export function Iso3DView({
     rayonCadre,
     showMeasures,
     showElecTags,
+    enVolume,
     keptObjects,
     showSurfaces,
     solidWalls,

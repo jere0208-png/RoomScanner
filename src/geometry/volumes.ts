@@ -25,6 +25,7 @@
  * douche à l'italienne, ni les indices IP du matériel choisi. Il situe un
  * appareil dans un volume ; il ne délivre pas une attestation.
  */
+import { pointInPolygon } from './appearance';
 import type { Pt } from './floorplan';
 
 export type Volume = 0 | 1 | 2;
@@ -93,6 +94,26 @@ export function wetZones(
     });
   }
   return out;
+}
+
+/**
+ * LES MEUBLES D'UNE PIÈCE, PAR SON CONTOUR — la douche d'une chambre fait des
+ * volumes comme celle d'une salle d'eau, et celle d'à côté n'en fait pas : un
+ * volume s'arrête à la cloison. Seul le milieu du meuble tranche ; la pièce
+ * qu'il déclare ne sert que là où aucun contour n'est fermé.
+ */
+export function meublesDeLaPiece<T extends { transform: number[]; roomId?: string }>(
+  objets: readonly T[],
+  piece: { id: string; outline?: Pt[] },
+  pieces: readonly { id: string; outline?: Pt[] }[],
+): T[] {
+  const ferme = (r: { outline?: Pt[] }) => (r.outline?.length ?? 0) >= 3;
+  return objets.filter((o) => {
+    const p = { x: o.transform[12], z: o.transform[14] };
+    if (ferme(piece)) return pointInPolygon(p, piece.outline!);
+    if (pieces.some((r) => r.id !== piece.id && ferme(r) && pointInPolygon(p, r.outline!))) return false;
+    return !o.roomId || o.roomId === piece.id;
+  });
 }
 
 /** Distance d'un point à un polygone : 0 s'il est dedans. */
