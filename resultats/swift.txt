@@ -1,0 +1,35 @@
+5 lectures/s, arrets courts 0,3-0,8 s, virages vifs
+   avant : arrets vus 2455/3508, lues/min 179, jetees/min 97, gardees floues 1662 sur 4907 (pire 449 deg/s)
+   apres : arrets vus 3507/3508, lues/min 199, jetees/min 97, gardees floues 1662 sur 6118 (pire 449 deg/s)
+5 lectures/s, arrets 0,8-2 s, virages vifs
+   avant : arrets vus 1296/1897, lues/min 97, jetees/min 54, gardees floues 910 sur 2602 (pire 494 deg/s)
+   apres : arrets vus 1897/1897, lues/min 108, jetees/min 54, gardees floues 910 sur 3301 (pire 494 deg/s)
+5 lectures/s, main qui tremble (0,6 deg)
+   avant : arrets vus 1565/1899, lues/min 121, jetees/min 53, gardees floues 907 sur 4144 (pire 438 deg/s)
+   apres : arrets vus 1899/1899, lues/min 130, jetees/min 53, gardees floues 906 sur 4713 (pire 438 deg/s)
+5 lectures/s, balayage calme en marchant
+   avant : arrets vus 1982/1982, lues/min 225, jetees/min 0, gardees floues 37 sur 13619 (pire 99 deg/s)
+   apres : arrets vus 1982/1982, lues/min 225, jetees/min 0, gardees floues 37 sur 13619 (pire 99 deg/s)
+5 lectures/s, trepied
+   avant : arrets vus 446/593, lues/min 29, jetees/min 14, gardees floues 310 sur 910 (pire 321 deg/s)
+   apres : arrets vus 593/593, lues/min 32, jetees/min 14, gardees floues 310 sur 1097 (pire 321 deg/s)
+chaud, une sur deux, arrets courts 0,3-0,8 s, virages vifs
+   avant : arrets vus 2093/3501, lues/min 118, jetees/min 53, gardees floues 1520 sur 3900 (pire 618 deg/s)
+   apres : arrets vus 3093/3501, lues/min 136, jetees/min 53, gardees floues 1521 sur 5008 (pire 618 deg/s)
+chaud, une sur deux, arrets 0,8-2 s, virages vifs
+   avant : arrets vus 1067/1880, lues/min 63, jetees/min 28, gardees floues 861 sur 2157 (pire 599 deg/s)
+   apres : arrets vus 1880/1880, lues/min 78, jetees/min 28, gardees floues 861 sur 3022 (pire 599 deg/s)
+chaud, une sur deux, main qui tremble (0,6 deg)
+   avant : arrets vus 1381/1909, lues/min 80, jetees/min 27, gardees floues 850 sur 3188 (pire 549 deg/s)
+   apres : arrets vus 1909/1909, lues/min 91, jetees/min 27, gardees floues 849 sur 3873 (pire 549 deg/s)
+chaud, une sur deux, balayage calme en marchant
+   avant : arrets vus 1986/1986, lues/min 127, jetees/min 0, gardees floues 25 sur 7745 (pire 111 deg/s)
+   apres : arrets vus 1986/1986, lues/min 127, jetees/min 0, gardees floues 25 sur 7745 (pire 111 deg/s)
+chaud, une sur deux, trepied
+   avant : arrets vus 387/578, lues/min 19, jetees/min 7, gardees floues 304 sur 766 (pire 351 deg/s)
+   apres : arrets vus 578/578, lues/min 23, jetees/min 7, gardees floues 304 sur 999 (pire 351 deg/s)
+OK   une session arrêtée ne reçoit pas d'ordre, même brûlante
+OK   un logement sans fin : la mémoire s'arrête à son plafond, et le dit — 367002 cases 17.9 Mo, 367002 cases 17.9 Mo, 367002 cases 18.0 Mo, 367002 cases 18.0 Mo, 367002 cases 18.1 Mo, 367002 cases 18.2 Mo
+OK   un arrêt après un virage trop rapide laisse son image — 60 sur 60
+OK   et la main arrêtée ne relit pas la même — 60 gardées, 241 sautées
+TOUT EST JUSTE

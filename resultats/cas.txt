@@ -1,0 +1,161 @@
+=== F1
+versions ['base', 'facade', 'lidar4', 'doublage', 'patch']
+F1 vraie 10 cm, grille, 7mm | n200 | juste 34 116 116 116 116 | petits 0 97 97 97 97 | differents 97 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 10 cm, piece du milieu, 7mm | n200 | juste 0 113 113 113 113 | petits 0 257 257 257 257 | miettes 0 39 39 39 39 | differents 148 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 10 cm, grille, 15mm | n200 | juste 29 108 108 108 108 | petits 0 95 95 95 95 | miettes 0 2 2 2 2 | differents 95 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 10 cm, piece du milieu, 15mm | n200 | juste 15 75 75 75 75 | petits 0 220 220 220 220 | miettes 0 33 33 33 33 | differents 131 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 12 cm, grille, 7mm | n200 | juste 0 196 196 196 196 | petits 0 196 196 196 196 | differents 196 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 12 cm, piece du milieu, 7mm | n200 | juste 2 197 197 197 197 | petits 0 397 397 397 397 | miettes 0 3 3 3 3 | differents 200 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 12 cm, grille, 15mm | n200 | juste 9 159 159 159 159 | petits 5 163 163 163 163 | miettes 0 1 1 1 1 | differents 162 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 12 cm, piece du milieu, 15mm | n200 | juste 10 116 116 116 116 | petits 8 358 358 358 358 | miettes 0 12 12 12 12 | differents 191 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 15 cm, grille, 7mm | n200 | juste 93 200 200 200 200 | petits 93 200 200 200 200 | differents 168 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 15 cm, piece du milieu, 7mm | n200 | juste 75 198 198 198 198 | petits 214 400 400 400 400 | differents 200 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 15 cm, grille, 15mm | n200 | juste 87 196 196 196 196 | petits 89 200 200 200 200 | differents 186 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 15 cm, piece du milieu, 15mm | n200 | juste 39 141 141 141 141 | petits 189 400 400 400 400 | miettes 3 0 0 0 0 | differents 200 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 20 cm, grille, 7mm | n200 | petits 200 200 200 200 200 | differents 144 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 20 cm, piece du milieu, 7mm | n200 | juste 196 196 196 196 196 | petits 400 400 400 400 400 | differents 200 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 20 cm, grille, 15mm | n200 | juste 196 196 196 196 196 | petits 200 201 201 201 201 | miettes 0 1 1 1 1 | differents 169 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 20 cm, piece du milieu, 15mm | n200 | juste 146 148 148 148 148 | petits 396 400 400 400 400 | differents 200 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 30 cm, grille, 7mm | n200 | petits 200 200 200 200 200 | differents 1 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 30 cm, piece du milieu, 7mm | n200 | juste 196 196 196 196 196 | petits 400 400 400 400 400 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 30 cm, grille, 15mm | n200 | juste 196 196 196 196 196 | petits 200 201 201 201 201 | miettes 0 1 1 1 1 | differents 1 0 0 0  erreurs 0 0 0 0 0
+F1 vraie 30 cm, piece du milieu, 15mm | n200 | juste 144 144 144 144 144 | petits 400 400 400 400 400 | differents 4 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale 0, 7mm | n200 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale 0, 15mm | n200 | juste 197 197 197 197 197 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale +12, 7mm | n200 | juste 0 0 0 0 0 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale +12, 15mm | n200 | juste 16 16 16 16 16 | petits 8 8 8 8 8 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale +18, 7mm | n200 | petits 400 400 400 400 400 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale +18, 15mm | n200 | juste 183 183 183 183 183 | petits 382 382 382 382 382 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale -12, 7mm | n200 | juste 0 0 0 0 0 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale -12, 15mm | n200 | juste 9 9 9 9 9 | petits 7 7 7 7 7 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale -18, 7mm | n200 | petits 400 400 400 400 400 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 dressing 130-200 decale -18, 15mm | n200 | juste 180 180 180 180 180 | petits 379 379 379 379 379 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale 0, 7mm | n200 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale 0, 15mm | n200 | juste 194 194 194 194 194 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale +12, 7mm | n200 | juste 4 4 4 4 4 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale +12, 15mm | n200 | juste 21 21 21 21 21 | petits 14 14 14 14 14 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale +18, 7mm | n200 | petits 400 400 400 400 400 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale +18, 15mm | n200 | juste 180 180 180 180 180 | petits 372 372 372 372 372 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale -12, 7mm | n200 | juste 1 1 1 1 1 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale -12, 15mm | n200 | juste 18 18 18 18 18 | petits 13 13 13 13 13 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale -18, 7mm | n200 | petits 476 476 476 476 476 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F1 placard profond 60 decale -18, 15mm | n200 | juste 180 180 180 180 180 | petits 430 430 430 430 430 | differents 0 0 0 0  erreurs 0 0 0 0 0
+=== N0
+versions ['base', 'facade', 'lidar4', 'doublage', 'patch']
+N0 aucun decroche, rien, 7mm | n300 | perdue 46 46 46 46 46 | juste 250 250 250 250 250 | forme 254 254 254 254 254 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, rien, 15mm | n300 | perdue 52 52 52 52 52 | juste 207 207 207 207 207 | forme 248 248 248 248 248 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, derive 2, 7mm | n300 | perdue 49 49 49 49 49 | juste 248 248 248 248 248 | forme 251 251 251 251 251 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, derive 2, 15mm | n300 | perdue 41 41 41 41 41 | juste 209 209 209 209 209 | forme 259 259 259 259 259 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, derive 4, 7mm | n300 | perdue 38 38 38 38 38 | juste 222 222 222 222 222 | forme 260 260 260 260 260 | petits 2 2 2 2 2 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, derive 4, 15mm | n300 | perdue 47 47 47 47 47 | juste 163 163 163 163 163 | forme 249 249 249 249 249 | petits 6 6 6 6 6 | miettes 2 2 2 2 2 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, tourne 0.5, 7mm | n300 | perdue 39 39 39 39 39 | juste 258 258 258 258 258 | forme 261 261 261 261 261 | petits 1 1 1 1 1 | miettes 1 1 1 1 1 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, tourne 0.5, 15mm | n300 | perdue 43 43 43 43 43 | juste 201 200 200 200 200 | forme 257 257 257 257 257 | petits 2 2 2 2 2 | miettes 2 1 1 1 1 | differents 1 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, tourne 1, 7mm | n300 | perdue 34 34 34 34 34 | juste 236 235 235 235 235 | forme 261 261 261 261 261 | petits 7 9 9 9 9 | miettes 4 5 5 5 5 | differents 3 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, tourne 1, 15mm | n300 | perdue 44 43 43 43 43 | juste 176 171 171 171 171 | forme 251 252 252 252 252 | petits 15 25 25 25 25 | miettes 8 13 13 13 13 | differents 10 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, echelle 1%, 7mm | n300 | perdue 51 51 51 51 51 | juste 61 61 61 61 61 | forme 249 249 249 249 249 | petits 1 1 1 1 1 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, echelle 1%, 15mm | n300 | perdue 39 39 39 39 39 | juste 45 44 44 44 44 | forme 261 261 261 261 261 | petits 7 9 9 9 9 | miettes 0 2 2 2 2 | differents 2 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, mur faux 3, 7mm | n300 | perdue 45 45 45 45 45 | juste 142 142 142 142 142 | forme 254 254 254 254 254 | petits 1 1 1 1 1 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, mur faux 3, 15mm | n300 | perdue 45 45 45 45 45 | juste 121 122 122 122 122 | forme 254 254 254 254 254 | petits 1 2 2 2 2 | miettes 0 1 1 1 1 | differents 1 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, mur faux 5, 7mm | n300 | perdue 42 40 40 40 40 | juste 59 58 58 58 58 | forme 258 260 260 260 260 | petits 0 19 19 19 19 | miettes 0 1 1 1 1 | differents 19 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, mur faux 5, 15mm | n300 | perdue 51 51 51 51 51 | juste 51 48 48 48 48 | forme 246 246 246 246 246 | petits 3 12 12 12 12 | differents 9 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, tout, 7mm | n300 | perdue 54 54 54 54 54 | juste 115 113 113 113 113 | forme 246 246 246 246 246 | petits 1 3 3 3 3 | miettes 1 3 3 3 3 | differents 3 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, tout, 15mm | n300 | perdue 38 38 38 38 38 | juste 85 85 85 85 85 | forme 261 261 261 261 261 | petits 2 2 2 2 2 | differents 0 0 0 0  erreurs 0 0 0 0 0
+N0 aucun decroche, vrai decalage 5 cm, 7mm | n300 | juste 234 234 234 234 234 | differents 0 0 0 0  erreurs 0 0 0 0 0
+G2 gaine lue, un mur, deux faces | n300 | juste 276 276 299 299 299 | forme 151 151 300 300 300 | petits 9 9 154 154 154 | differents 1 151 0 0  erreurs 0 0 0 0 0
+G2 gaine lue, deux murs, deux faces | n300 | juste 282 282 298 298 298 | forme 163 163 300 300 300 | petits 7 7 140 140 140 | differents 3 139 0 0  erreurs 0 0 0 0 0
+G2 gaine lue, un mur, un trait | n300 | perdue 54 54 54 54 54 | juste 0 0 0 0 0 | forme 131 131 237 237 237 | petits 0 0 130 130 130 | differents 0 130 0 0  erreurs 0 0 0 0 0
+G2 gaine lue, deux murs, un trait | n300 | perdue 55 55 55 55 55 | juste 0 0 0 0 0 | forme 137 137 239 239 239 | petits 0 0 140 140 140 | differents 0 136 0 0  erreurs 0 0 0 0 0
+G2 gaine lue a 3 cm pres, deux murs | n300 | juste 274 274 298 298 298 | forme 159 159 300 300 300 | petits 14 14 147 147 147 | miettes 1 1 0 0 0 | differents 1 151 0 0  erreurs 0 0 0 0 0
+G2 gaine lue, deux murs, derive 3 | n300 | juste 260 260 283 283 283 | forme 164 164 299 299 299 | petits 22 22 148 148 148 | differents 6 141 0 0  erreurs 0 0 0 0 0
+=== V3
+versions ['base', 'facade', 'lidar4', 'doublage', 'patch']
+V3 gaine technique 15-20, long 80-130, vu dedans, fond cloison, 7mm | n200 | juste 114 114 114 114 114 | forme 200 200 110 106 106 | reduit 0 0 0 0 0 | petits 17 17 32 32 32 | miettes 17 17 68 68 68 | differents 0 90 4 0  erreurs 0 0 0 0 0
+V3 gaine technique 20-30, long 80-130, vu dedans, fond cloison, 7mm | n200 | juste 125 125 125 125 125 | forme 200 200 179 106 106 | reduit 0 0 0 0 0 | petits 7 7 43 63 63 | miettes 7 7 43 63 63 | differents 0 21 73 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, long 130-250, vu dedans, fond cloison, 7mm | n200 | juste 21 21 21 105 105 | forme 95 95 75 33 33 | reduit 6 6 6 1 1 | petits 35 35 83 96 104 | miettes 29 29 79 95 95 | differents 0 29 116 23  erreurs 0 0 0 0 0
+V3 placard plat 30-40, long 130-250, vu dedans, fond cloison, 7mm | n200 | juste 100 100 100 102 102 | forme 188 188 187 164 164 | reduit 100 100 100 99 99 | petits 15 15 19 63 64 | miettes 15 15 19 63 63 | differents 0 2 25 1  erreurs 0 0 0 0 0
+V3 placard plat 20-30, portes larges, vu dedans, fond cloison, 7mm | n200 | juste 49 49 49 49 49 | forme 142 142 142 142 142 | reduit 0 0 0 0 0 | petits 28 28 28 28 29 | miettes 27 27 27 27 27 | differents 0 3 0 1  erreurs 0 0 0 0 0
+V3 placard 40-65, long 90-200, vu dedans, fond cloison, 7mm | n200 | juste 188 188 188 188 188 | forme 195 195 195 195 195 | reduit 198 198 198 198 198 | petits 16 16 16 16 16 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 niche ouverte 20-30, long 130-200, vu dedans, fond cloison, 7mm | n200 | juste 33 33 34 116 116 | forme 122 122 90 41 41 | reduit 0 0 0 0 0 | petits 34 34 98 106 106 | miettes 33 33 97 106 106 | differents 0 41 120 1  erreurs 0 0 0 0 0
+V3 gaine technique 15-20, long 80-130, vu dedans, fond mur 20-40, 7mm | n200 | juste 197 197 198 199 199 | forme 198 198 167 95 95 | reduit 16 16 16 0 0 | petits 186 186 168 102 102 | miettes 0 0 0 2 2 | differents 0 32 73 0  erreurs 0 0 0 0 0
+V3 gaine technique 20-30, long 80-130, vu dedans, fond mur 20-40, 7mm | n200 | juste 195 195 195 195 195 | forme 199 199 199 86 86 | reduit 93 93 93 8 8 | petits 77 77 77 53 53 | miettes 0 0 0 6 6 | baie 0 0 0 28 28 | differents 0 0 113 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, long 130-250, vu dedans, fond mur 20-40, 7mm | n200 | juste 192 192 193 196 196 | forme 196 196 195 8 8 | reduit 193 193 193 9 9 | petits 99 99 101 11 11 | miettes 1 1 3 7 7 | baie 0 0 0 31 31 | differents 0 3 189 0  erreurs 0 0 0 0 0
+V3 placard plat 30-40, long 130-250, vu dedans, fond mur 20-40, 7mm | n200 | juste 196 196 196 196 196 | forme 196 196 196 191 191 | reduit 200 200 200 195 195 | petits 4 4 4 6 6 | baie 0 0 0 2 2 | differents 0 0 5 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, portes larges, vu dedans, fond mur 20-40, 7mm | n200 | juste 195 195 195 195 195 | forme 198 198 198 198 198 | reduit 172 172 172 172 172 | petits 97 97 97 97 97 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 placard 40-65, long 90-200, vu dedans, fond mur 20-40, 7mm | n200 | juste 183 183 183 183 183 | forme 192 192 192 192 192 | petits 21 21 21 21 21 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 niche ouverte 20-30, long 130-200, vu dedans, fond mur 20-40, 7mm | n200 | juste 191 191 191 196 196 | forme 197 197 197 10 10 | reduit 191 191 191 7 7 | petits 80 80 80 8 8 | miettes 0 0 0 2 2 | baie 0 0 0 49 49 | differents 0 1 190 0  erreurs 0 0 0 0 0
+V3 gaine technique 15-20, long 80-130, pas entre, fond cloison, 7mm | n200 | juste 199 199 199 199 199 | forme 199 199 198 130 130 | reduit 0 0 0 0 0 | differents 0 2 68 0  erreurs 0 0 0 0 0
+V3 gaine technique 20-30, long 80-130, pas entre, fond cloison, 7mm | n200 | juste 180 180 180 180 180 | forme 180 180 180 165 165 | reduit 13 13 13 13 13 | differents 0 18 15 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, long 130-250, pas entre, fond cloison, 7mm | n200 | juste 115 115 115 130 130 | forme 115 115 115 114 114 | reduit 14 14 14 14 14 | differents 0 80 16 0  erreurs 0 0 0 0 0
+V3 placard plat 30-40, long 130-250, pas entre, fond cloison, 7mm | n200 | juste 181 181 181 181 181 | forme 181 181 181 181 181 | reduit 74 74 74 74 74 | differents 0 3 0 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, portes larges, pas entre, fond cloison, 7mm | n200 | juste 134 134 134 134 134 | forme 134 134 134 134 134 | reduit 22 22 22 22 22 | differents 0 60 0 0  erreurs 0 0 0 0 0
+V3 placard 40-65, long 90-200, pas entre, fond cloison, 7mm | n200 | juste 182 182 182 182 182 | forme 182 182 182 182 182 | reduit 90 90 90 90 90 | petits 16 16 16 16 16 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 niche ouverte 20-30, long 130-200, pas entre, fond cloison, 7mm | n200 | juste 121 121 121 144 144 | forme 121 121 121 119 119 | reduit 15 15 15 15 15 | differents 0 77 25 0  erreurs 0 0 0 0 0
+V3 gaine technique 15-20, long 80-130, pas entre, fond mur 20-40, 7mm | n200 | juste 197 197 197 200 200 | forme 197 197 197 129 129 | reduit 35 35 35 1 1 | petits 181 181 181 106 106 | baie 0 0 0 22 22 | differents 0 0 71 0  erreurs 0 0 0 0 0
+V3 gaine technique 20-30, long 80-130, pas entre, fond mur 20-40, 7mm | n200 | juste 199 199 199 199 199 | forme 199 199 199 183 183 | reduit 69 69 69 59 59 | petits 40 40 40 24 24 | baie 0 0 0 7 7 | differents 0 0 16 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, long 130-250, pas entre, fond mur 20-40, 7mm | n200 | juste 184 184 184 191 191 | forme 183 183 183 160 160 | reduit 86 86 86 63 63 | petits 36 36 36 14 14 | baie 0 0 0 12 12 | differents 0 0 30 0  erreurs 0 0 0 0 0
+V3 placard plat 30-40, long 130-250, pas entre, fond mur 20-40, 7mm | n200 | juste 190 190 190 190 190 | forme 190 190 190 190 190 | reduit 100 100 100 100 100 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, portes larges, pas entre, fond mur 20-40, 7mm | n200 | juste 186 186 186 186 186 | forme 186 186 186 186 186 | reduit 86 86 86 86 86 | petits 35 35 35 35 35 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 placard 40-65, long 90-200, pas entre, fond mur 20-40, 7mm | n200 | juste 184 184 184 184 184 | forme 184 184 184 184 184 | reduit 104 104 104 104 104 | petits 13 13 13 13 13 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 niche ouverte 20-30, long 130-200, pas entre, fond mur 20-40, 7mm | n200 | juste 187 187 187 189 189 | forme 187 187 187 173 173 | reduit 83 83 83 69 69 | petits 45 45 45 22 22 | baie 0 0 0 5 5 | differents 0 0 16 0  erreurs 0 0 0 0 0
+V3 cagibi 60-90 x 120-180, vu dedans, 7mm | n200 | juste 185 185 185 185 185 | forme 194 194 194 194 194 | petits 19 19 19 19 19 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 WC 85-100 x 120-160, vu dedans, 7mm | n200 | juste 185 185 185 185 185 | forme 195 195 195 195 195 | petits 21 21 21 21 21 | differents 0 0 0 0  erreurs 0 0 0 0 0
+V3 placard plat 20-30, long 130-250, vu dedans, 15mm | n200 | perdue 1 1 1 0 0 | juste 24 24 30 104 104 | forme 96 96 65 27 27 | reduit 4 4 4 0 0 | petits 53 53 121 133 136 | miettes 51 51 121 130 130 | differents 0 51 109 18  erreurs 0 0 0 0 0
+V3 placard plat 25-30, toute la longueur, vu dedans, 7mm | n200 | juste 90 90 90 90 90 | reduit 0 0 0 0 0 | petits 131 131 131 140 140 | miettes 131 131 131 140 140 | differents 0 0 5 0  erreurs 0 0 0 0 0
+V3 sous escalier 25 a 90, vu dedans, 7mm | n200 | baie 10 10 10 10 10 | differents 0 0 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 8-13, cloison 7-12, 7mm | n200 | juste 194 194 194 194 194 | forme 68 68 65 65 65 | petits 3 3 3 3 3 | miettes 9 9 15 15 15 | differents 0 107 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 8-13, cloison 7-12, 15mm | n200 | juste 180 180 180 180 180 | forme 44 44 35 35 35 | petits 9 9 9 9 9 | miettes 13 13 31 31 31 | differents 0 76 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 8-13, cloison 20-30, 7mm | n200 | juste 197 197 197 197 197 | forme 94 94 92 92 92 | petits 40 40 43 43 43 | miettes 0 0 10 10 10 | differents 0 91 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 8-13, cloison 20-30, 15mm | n200 | juste 194 194 194 194 194 | forme 70 70 65 65 65 | petits 43 43 45 45 45 | miettes 0 0 14 14 14 | differents 0 68 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 13-20, cloison 7-12, 7mm | n200 | juste 195 195 195 195 195 | forme 106 106 106 106 106 | differents 0 92 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 13-20, cloison 7-12, 15mm | n200 | juste 171 171 171 171 171 | forme 84 84 84 84 84 | miettes 1 1 1 1 1 | differents 0 59 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 13-20, cloison 20-30, 7mm | n200 | forme 133 133 133 133 133 | petits 61 61 61 61 61 | differents 0 61 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 13-20, cloison 20-30, 15mm | n200 | juste 198 198 198 198 198 | forme 114 114 114 114 114 | petits 62 62 62 62 62 | differents 0 48 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 20-30, cloison 7-12, 7mm | n200 | juste 152 152 151 151 151 | forme 112 112 112 112 112 | differents 0 84 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 20-30, cloison 7-12, 15mm | n200 | juste 160 160 160 160 160 | forme 125 125 125 125 125 | differents 0 50 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 20-30, cloison 20-30, 7mm | n200 | juste 199 199 199 199 199 | forme 189 189 189 189 189 | petits 79 79 79 79 79 | differents 0 9 0 0  erreurs 0 0 0 0 0
+D3 vrai doublage 20-30, cloison 20-30, 15mm | n200 | juste 192 192 192 192 192 | forme 192 192 192 192 192 | petits 81 81 81 81 81 | differents 0 3 0 0  erreurs 0 0 0 0 0
+=== P5
+versions ['base', 'facade', 'lidar4', 'doublage', 'patch']
+F2 bout 3 faces, 20-24, 7mm | n200 | juste 197 197 197 197 197 | forme 197 197 197 197 197 | bout 14 14 10 10 162 | differents 0 5 0 185  erreurs 0 0 0 0 0
+F2 bout 3 faces, 20-24, 15mm | n200 | juste 176 176 176 176 176 | forme 189 189 194 194 192 | petits 14 14 4 4 6 | miettes 14 14 4 4 6 | bout 64 64 44 44 146 | differents 0 30 0 145  erreurs 0 0 0 0 0
+F2 bout 3 faces, 24-30, 7mm | n200 | petits 5 5 0 0 0 | miettes 5 5 0 0 0 | bout 170 170 169 169 183 | differents 0 8 0 19  erreurs 0 0 0 0 0
+F2 bout 3 faces, 24-30, 15mm | n200 | juste 165 164 164 164 164 | forme 195 195 196 196 196 | petits 23 23 7 7 7 | miettes 22 22 6 6 6 | bout 169 169 167 167 181 | differents 1 21 0 18  erreurs 0 0 0 0 0
+F2 bout 3 faces, 30-60, 7mm | n200 | juste 198 198 198 198 198 | petits 55 55 0 0 0 | miettes 55 55 0 0 0 | differents 0 108 0 0  erreurs 0 0 0 0 0
+F2 bout 3 faces, 30-60, 15mm | n200 | juste 169 169 169 169 169 | petits 89 89 4 4 4 | miettes 89 89 4 4 4 | bout 197 197 197 197 197 | differents 0 120 0 0  erreurs 0 0 0 0 0
+F2 bout 3 faces, 60-150, 7mm | n200 | juste 199 199 199 199 199 | petits 93 93 0 0 0 | miettes 93 93 0 0 0 | differents 0 194 0 0  erreurs 0 0 0 0 0
+F2 bout 3 faces, 60-150, 15mm | n200 | juste 166 166 166 166 166 | petits 147 147 2 2 2 | miettes 147 147 2 2 2 | bout 199 199 199 199 199 | differents 0 195 0 0  erreurs 0 0 0 0 0
+F2 bout 2 faces, 20-24, 7mm | n200 | juste 199 199 199 199 199 | bout 29 29 29 29 200 | differents 0 0 0 171  erreurs 0 0 0 0 0
+F2 bout 2 faces, 20-24, 15mm | n200 | juste 158 158 158 158 158 | forme 199 199 199 199 199 | petits 1 1 1 1 1 | bout 56 56 56 56 192 | differents 0 0 0 136  erreurs 0 0 0 0 0
+F2 bout 2 faces, 24-30, 7mm | n200 | juste 199 199 199 199 199 | bout 195 195 195 195 200 | differents 0 0 0 5  erreurs 0 0 0 0 0
+F2 bout 2 faces, 24-30, 15mm | n200 | juste 160 160 160 160 160 | petits 0 1 1 1 1 | miettes 0 1 1 1 1 | bout 192 192 192 192 197 | differents 1 0 0 6  erreurs 0 0 0 0 0
+F2 bout 2 faces, 30-60, 7mm | n200 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 2 faces, 30-60, 15mm | n200 | juste 164 164 164 164 164 | bout 199 199 199 199 199 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 2 faces, 60-150, 7mm | n200 | juste 199 199 199 199 199 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 2 faces, 60-150, 15mm | n200 | juste 167 167 167 167 167 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 1 trait, 20-24, 7mm | n200 | juste 198 198 198 198 198 | bout 13 13 13 13 200 | differents 0 0 0 187  erreurs 0 0 0 0 0
+F2 bout 1 trait, 20-24, 15mm | n200 | juste 175 175 175 175 175 | petits 0 1 1 1 1 | miettes 0 1 1 1 1 | bout 31 31 31 31 194 | differents 1 0 0 168  erreurs 0 0 0 0 0
+F2 bout 1 trait, 24-30, 7mm | n200 | juste 199 199 199 199 199 | bout 192 192 192 192 200 | differents 0 0 0 8  erreurs 0 0 0 0 0
+F2 bout 1 trait, 24-30, 15mm | n200 | juste 178 178 178 178 178 | bout 164 164 164 164 192 | differents 0 0 0 29  erreurs 0 0 0 0 0
+F2 bout 1 trait, 30-60, 7mm | n200 | juste 198 198 198 198 198 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 1 trait, 30-60, 15mm | n200 | juste 171 171 171 171 171 | bout 197 197 197 197 197 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 1 trait, 60-150, 7mm | n200 | juste 196 196 196 196 196 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout 1 trait, 60-150, 15mm | n200 | juste 170 170 170 170 170 | bout 199 199 199 199 199 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 passage ouvert, 3 faces, 7mm | n200 | juste 150 150 150 150 150 | forme 0 0 0 0 0 | petits 63 63 0 0 0 | miettes 173 173 0 0 0 | differents 0 200 0 0  erreurs 0 0 0 0 0
+F2 bout en T, 3 faces, 7mm | n200 | juste 189 189 189 189 189 | forme 0 0 0 0 0 | miettes 97 97 0 0 0 | differents 0 196 0 0  erreurs 0 0 0 0 0
+F2 bout a 5-12 du mur d'en face, 3 faces, 7mm | n200 | plus 200 200 200 200 200 | juste 0 0 0 0 0 | forme 0 0 0 0 0 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout a 12-20 du mur d'en face, 3 faces, 7mm | n200 | plus 200 200 200 200 200 | juste 0 0 0 0 0 | forme 0 0 0 0 0 | differents 0 0 0 0  erreurs 0 0 0 0 0
+F2 bout a 60-90 du mur d'en face, 3 faces, 7mm | n200 | juste 58 58 58 58 58 | forme 0 0 0 0 0 | petits 44 44 0 0 0 | miettes 93 93 0 0 0 | differents 0 194 0 0  erreurs 0 0 0 0 0
+P5 cloisons d'un seul trait, 7mm | n200 | juste 0 0 0 0 0 | differents 0 0 0 0  erreurs 0 0 0 0 0
+P5 coin ouvert, petit trait 18-26 au bout, 7mm | n200 | juste 199 199 199 199 199 | forme 185 185 185 185 185 | miettes 79 79 79 79 79 | differents 0 0 0 0  erreurs 0 0 0 0 0
+P5 faux trait 18-26 pique dans un mur, 7mm | n200 | juste 198 198 198 198 198 | petits 55 55 55 55 200 | fauxla 55 55 55 55 200 | differents 0 0 0 145  erreurs 0 0 0 0 0
+P5 joue sans face, saillie 18-26, 7mm | n200 | juste 199 199 199 199 199 | petits 86 86 86 86 303 | fauxla 43 43 43 43 196 | differents 0 0 0 144  erreurs 0 0 0 0 0
+P5 tableaux de porte dans un mur de 18-26, 7mm | n200 | perdue 99 99 99 99 99 | juste 101 101 101 101 101 | forme 101 101 101 101 101 | differents 0 200 0 0  erreurs 0 0 0 0 0
+P5 poteau 20-24 en saillie, 7mm | n200 | differents 0 0 0 0  erreurs 0 0 0 0 0
+P5 poteau 20-24, une joue sautee, 7mm | n200 | differents 0 0 0 0  erreurs 0 0 0 0 0
+P5 cloisons d'un seul trait, 15mm | n200 | juste 0 0 0 0 0 | differents 0 0 0 0  erreurs 0 0 0 0 0
+P5 coin ouvert, petit trait 18-26 au bout, 15mm | n200 | juste 168 168 168 168 168 | forme 135 135 135 135 135 | petits 0 1 1 1 1 | miettes 89 90 90 90 90 | differents 1 0 0 1  erreurs 0 0 0 0 0
+P5 faux trait 18-26 pique dans un mur, 15mm | n200 | juste 165 165 165 165 165 | petits 70 70 70 70 200 | fauxla 68 68 68 68 197 | differents 0 0 0 130  erreurs 0 0 0 0 0
+P5 joue sans face, saillie 18-26, 15mm | n200 | juste 164 164 164 164 164 | petits 107 107 107 107 335 | fauxla 66 66 66 66 241 | differents 0 0 0 143  erreurs 0 0 0 0 0
+P5 tableaux de porte dans un mur de 18-26, 15mm | n200 | perdue 72 72 72 72 72 | juste 125 125 125 125 125 | forme 128 128 128 128 128 | differents 0 174 0 0  erreurs 0 0 0 0 0
+P5 poteau 20-24 en saillie, 15mm | n200 | juste 172 172 172 172 172 | differents 0 0 0 0  erreurs 0 0 0 0 0
+P5 poteau 20-24, une joue sautee, 15mm | n200 | perdue 2 2 2 2 2 | juste 172 172 172 172 172 | forme 192 192 192 192 192 | petits 1 2 1 1 1 | miettes 1 2 1 1 1 | differents 1 1 0 0  erreurs 0 0 0 0 0
