@@ -242,6 +242,8 @@ export interface WallSeg {
    * en 3D, dans le PDF et le DXF.
    */
   epaisseur?: number;
+  /** La face ou la joue d'un retour lu dans la profondeur (`retoursPoses`) : jamais l'autre face d'un mur. */
+  adosse?: boolean;
   /**
    * SES DEUX FACES ONT ÉTÉ RELEVÉES (`fusionnerMursDoubles`) : le trait est
    * leur axe, et `epaisseur` leur écart mesuré. Sur un plan scanné, les
@@ -4334,7 +4336,7 @@ export function fusionnerMursDoubles(
         if (commun <= 0.05) continue;
         const decale = Math.abs((cote(o.a) + cote(o.b)) / 2) >= DEUX_FACES;
         if (decale && commun <= Math.min(0.15, 0.5 * Math.min(lo2, hi - lo))) continue;
-        if (decale && (joues(w, o, walls) || (decroches && avance(w, o, cote)))) continue;
+        if (decale && (w.adosse || o.adosse || joues(w, o, walls) || (decroches && avance(w, o, cote)))) continue;
         // Absorbé : le mur retenu prend l'enveloppe des deux.
         absorbes.add(o.id);
         ajout = true;
