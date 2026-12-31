@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["apres"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["messages", "planches", "lire"] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -17,12 +17,7 @@ jobs:
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: |
           mkdir -p sortie
-          if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 398a31b -- src tools/essai-web/iphone.js; fi
-          if [ "${{ matrix.lot }}" = appuis ]; then set -o pipefail; node tools/essai-web/controle-gestes.js --appuis --plan exemple,t2,trente --sortie sortie 2>&1 | tee sortie/lu.txt
-          elif [ "${{ matrix.lot }}" != cote ]; then node tools/essai-pages/mots.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
-            npm run snapshots > /dev/null 2>&1; mkdir -p sortie/reference && cp $(git diff --name-only -- assets/rendu-reference) sortie/reference/ || true
-          elif true; then node tools/essai-pages/cote.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
-          else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
+          node tools/essai-pages/lot3.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
       - run: echo "NOM=$(echo '${{ matrix.lot }}' | tr ',' '-')" >> "$GITHUB_ENV"
         if: always()
       - uses: actions/upload-artifact@v4
@@ -38,17 +33,17 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/components/{FloorplanEditor,RecalageBar,Exploration,PremierLancement}.tsx src/screens/{ResultScreen,ScanScreen,SignInScreen}.tsx src/screens/result/ResultToolbar.tsx src/ui/iconesOuvertures.ts src/components/ToolPill.tsx __tests__/{barreduplan,flechequitourne,doigtdunecote,retourdevisite,motsdespremierespages,gain-scan,premierlancement,couacs-electricite,lidartot,accueilepure}.test.tsx
+      - run: npx eslint --quiet src/screens/ResultScreen.tsx __tests__/{faitpuisannule,lisibilite,alimentationsaprevoir}.test.tsx
         if: always()
-      - run: npx jest baievide doigt touch appui cote planaux poignees flechequitourne retourdevisite motsdespremierespages barreoutils gain-scan premierlancement couacs lidartot accueilepure sanscompte ficheusage bandeaux barreduplan menuafficher pasqueelec planepure explorationecran gain-visite
+      - run: npx jest faitpuisannule lisibilite alimentationsaprevoir planvide plansconstruits normes gaines recoin placard motsdespremierespages annul historique toucherplan refairelescan
         if: always()
       - name: Les épreuves neuves doivent être rouges sur l'ancien code
         if: always()
-        run: git checkout -q 398a31b -- src && ! npx jest flechequitourne doigtdunecote retourdevisite motsdespremierespages
+        run: git checkout -q 54b7c5f -- src && ! npx jest faitpuisannule
   suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { part: [2] } }
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
