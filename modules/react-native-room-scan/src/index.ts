@@ -907,14 +907,16 @@ export const RoomScan = {
   /**
    * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel
    * que le natif l'a recopié toutes les dix secondes : un `ScanResult` en
-   * JSON, sans couleurs ni reliefs, et l'heure de la copie (`at`). Il s'efface
-   * en se lisant. `null` : rien à reprendre, un scan est en cours, ou un
+   * JSON, sans couleurs ni reliefs, et l'heure de la copie (`at`). Rendu deux
+   * fois au plus, sauf `garderLeSecours`. `null` : rien à reprendre, un scan est en cours, ou un
    * binaire d'avant.
    */
   prendreLeSecours: (): Promise<string | null> =>
     RoomScanModule?.prendreLeSecours ? RoomScanModule.prendreLeSecours() : Promise.resolve(null),
   /** Le plan est sur le disque : la copie de secours s'efface. */
   effacerLeSecours: (): void => RoomScanModule?.effacerLeSecours?.(),
+  /** Le disque n'a pas voulu du plan : la copie se relira au prochain lancement, comme neuve. */
+  garderLeSecours: (): void => RoomScanModule?.garderLeSecours?.(),
 
   /**
    * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou

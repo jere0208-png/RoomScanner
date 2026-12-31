@@ -4,9 +4,11 @@
  * vue toutes les dix secondes (`RoomScanSecours.swift`) ; on la relit au
  * lancement, et elle revient par le « Reprendre » de l'accueil.
  *
- * UNE COPIE ILLISIBLE NE BLOQUE RIEN : tout échoue ici en `null`. Le natif
- * l'efface en la rendant, elle ne peut donc pas refaire tomber le lancement
- * suivant.
+ * UNE COPIE ILLISIBLE NE BLOQUE RIEN : tout échoue ici en `null`. Le natif la
+ * rend deux fois au plus : si la relire faisait tomber l'app, les lancements
+ * suivants repartiraient sans elle. Qui l'a prise dit donc ce qu'elle devient :
+ * `effacerLaCopie` quand le relevé est écrit, `garderLaCopie` quand le disque
+ * n'en a pas voulu.
  */
 import { RoomScan, type ScanResult } from 'react-native-room-scan';
 import { sansCeQuOnAVuParLaPorte } from '../geometry/traversee';
@@ -14,8 +16,8 @@ import { sansCeQuOnAVuParLaPorte } from '../geometry/traversee';
 /** Le natif répond en quelques millisecondes ; s'il est occupé, l'accueil n'attend pas pour toujours. */
 const ATTENTE = 4000;
 
-/** Un binaire d'avant (ou un banc) ne connaît pas ces deux méthodes. */
-const natif = RoomScan as Partial<Pick<typeof RoomScan, 'prendreLeSecours' | 'effacerLeSecours'>> | undefined;
+/** Un binaire d'avant (ou un banc) ne connaît pas ces méthodes. */
+const natif = RoomScan as Partial<Pick<typeof RoomScan, 'prendreLeSecours' | 'effacerLeSecours' | 'garderLeSecours'>> | undefined;
 
 const ID = (x: { id?: unknown }) => typeof x?.id === 'string';
 const matrice = (t: unknown) => Array.isArray(t) && t.length === 16 && t.every((v) => Number.isFinite(v));
@@ -57,4 +59,8 @@ export async function prendreLaCopie(): Promise<ReturnType<typeof lireLaCopie>> 
 
 export function effacerLaCopie(): void {
   natif?.effacerLeSecours?.();
+}
+
+export function garderLaCopie(): void {
+  natif?.garderLeSecours?.();
 }

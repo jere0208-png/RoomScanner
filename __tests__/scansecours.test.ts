@@ -120,15 +120,14 @@ describe('à la relance', () => {
     expect(b.objects).toHaveLength(1);
   });
 
-  it('un brouillon déjà là passe devant, sans toucher à la copie', async () => {
+  it('un brouillon déjà là passe devant (la copie : voir `copieetbrouillon`)', async () => {
     mockPrendre.mockResolvedValue(copie());
     await st().loadSaves();
     const premier = surLeDisque();
-    mockPrendre.mockClear();
     useScanStore.setState({ brouillon: null });
     await st().loadSaves();
-    expect(mockPrendre).not.toHaveBeenCalled();
     expect(st().brouillon).toEqual(premier);
+    expect(surLeDisque()).toEqual(premier);
   });
 });
 

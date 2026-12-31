@@ -50,7 +50,7 @@ import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
-import { effacerLaCopie, prendreLaCopie } from '../native/copieDeSecours';
+import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
 import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
 import {
@@ -2293,6 +2293,7 @@ export function resetPersistCache() {
   rejouEnCours = null;
   monteeEnCours = null;
   depotsEnVol.clear();
+  brouillonDeLaCopie = null;
   filetEnPanne = false;
   brouillonEnVol = Promise.resolve(true);
   heureVue = null;
@@ -3153,6 +3154,12 @@ export function lacherLaCopie(): void {
     if (ecrits.every(Boolean)) effacerLaCopie();
   });
 }
+
+/**
+ * Le « Reprendre » né d'une copie que le disque n'a pas voulue en brouillon :
+ * la copie reste, et ne part que lorsqu'on a tranché pour ce relevé-là.
+ */
+let brouillonDeLaCopie: number | null = null;
 
 /** Les plans de la dernière demande d'écriture, tant qu'elle attend. */
 let plansEnAttente: SavedScan[] | null = null;
@@ -15210,10 +15217,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (aReplacer) alerte(aReplacer.titre, aReplacer.message);
       // Le filet qui vient de vous sauver se réarme derrière vous.
       armerBrouillon(() => get().ecrireBrouillon());
+      if (b.at === brouillonDeLaCopie) {
+        get().ecrireBrouillon();
+        lacherLaCopie();
+      }
     },
 
     oublierBrouillon: () => {
       draftEcrit = '';
+      if (get().brouillon?.at === brouillonDeLaCopie) effacerLaCopie();
       set({ brouillon: null });
       AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
     },
@@ -15340,11 +15352,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 if (await garderTelQuel(id, JSON.stringify({ ...b, id, createdAt: b.at, updatedAt: b.at }))) {
                   set({ plansIllisibles: plansGardes() });
                   persistSoon(get().saves);
-                  AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+                  await AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
                 }
               }
             } else {
-              AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+              await AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
             }
           }
         } catch {
@@ -15353,17 +15365,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         /*
           L'APP S'EST FERMÉE EN PLEIN SCAN : la dernière pièce vue revient comme
-          un relevé interrompu, par le même chemin qu'à « Terminer ». Un
-          brouillon déjà là passe devant, et la copie attend le lancement
-          d'après : on ne pose pas deux questions, et l'on ne jette rien. Un
-          brouillon qu'on n'a pas pu lire compte aussi : on écrirait dessus.
+          un relevé interrompu, par le même chemin qu'à « Terminer ».
+
+          LA PLACE EST PEUT-ÊTRE PRISE, par un brouillon à reprendre ou par un
+          texte illisible que le disque plein n'a pas laissé mettre de côté. On
+          n'écrit pas dessus, et l'on ne pose pas deux questions : la copie
+          entre dans les plans, pour douze heures. Laissée où elle est, le scan
+          suivant l'effacerait. Son identifiant dit sa date : elle n'y entre
+          qu'une fois.
+
+          LA COPIE NE S'EFFACE QU'UNE FOIS LE RELEVÉ ÉCRIT : disque plein, elle
+          reviendra au lancement suivant.
         */
+        const placePrise = !!(await lireLeFilet(DRAFT_KEY));
         try {
-          const copie = !filetLu || get().brouillon || get().scanning ? null : await prendreLaCopie();
+          const copie = !filetLu || get().scanning ? null : await prendreLaCopie();
           const plan = copie && get().planDuReleve(copie.releve);
-          if (copie && plan && plan.walls.length > 0) {
-            const b: BrouillonScan = {
-              at: copie.at,
+          const id = `secours-${copie?.at}`;
+          if (copie && (!plan?.walls.length || get().saves.some((x) => x.id === id))) effacerLaCopie();
+          else if (copie && plan) {
+            const contenu = {
               name: defaultName(new Date(copie.at), plan.kept),
               rooms: plan.kept,
               ...blancsDAplomb(plan.walls, plan.objetsDuPlan),
@@ -15373,12 +15394,27 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               photos: [],
               modelPath: null,
             };
-            set({ brouillon: b });
-            // Attendu : la copie s'est effacée en se lisant, il n'y a plus que lui.
-            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
+            if (placePrise) {
+              const supprimeLe = Date.now() + GARDE_NON_ENREGISTRE_MS;
+              const saves = [{ ...contenu, id, createdAt: copie.at, updatedAt: copie.at, supprimeLe }, ...get().saves];
+              set({ saves });
+              persistSoon(saves);
+              // Sans l'attendre : l'accueil s'ouvre pendant ce temps.
+              apresEcriture().then((ok) => (ok ? effacerLaCopie() : garderLaCopie()));
+              astuce('Un scan interrompu est dans vos plans, pour 12 heures.', { icone: 'save', partout: true });
+            } else {
+              const b: BrouillonScan = { at: copie.at, ...contenu };
+              set({ brouillon: b });
+              if (await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b)).then(() => true, () => false)) effacerLaCopie();
+              else {
+                brouillonDeLaCopie = b.at;
+                garderLaCopie();
+              }
+            }
           }
         } catch {
           // Une copie qui ne donne pas de plan ne coûte que le scan coupé.
+          effacerLaCopie();
         }
         const brutDuChoix = await lireLeFilet(CHOIX_KEY);
         try {
