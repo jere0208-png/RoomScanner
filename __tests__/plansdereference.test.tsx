@@ -24,18 +24,20 @@ const VUES: [NomDePlan, number][] = [['studio', 0], ['t3', 0], ['maison', 0], ['
 const DOSSIER = process.env.RELEVE_DU_PLAN;
 
 describe.each(VUES)('%s, niveau %i', (nom, niveauCourant) => {
-  it.each([1, 2, 4.5])('au zoom %d', (zoom) => {
+  it.each([[1, 0, 0], [2, 0, 0], [4.5, 0, 0], [4.5, 250, 400], [4.5, -250, -400]])('au zoom %d, glissé de %i ; %i', (zoom, gx, gy) => {
     let viseur: ViseurPlan | null = null;
     const plan = monterLePlan({ editable: false, marges: { haut: 60, bas: 90 }, onViseur: (v) => void (viseur = v ?? viseur) }, L, H, { ...planDeReference(nom), niveauCourant } as never);
     for (let z = zoom; z > 1.001; z /= 1.7) plan.doigts.pincer(Math.min(1.7, z))();
+    if (gx) plan.doigts.glisser(gx, gy);
     act(() => jest.advanceTimersByTime(3000));
+    const cle = `${nom}${niveauCourant}-x${zoom}${gx ? (gx > 0 ? '-haut' : '-bas') : ''}`;
     const vu = releverLePlan(plan.r, viseur!, L, H);
     if (DOSSIER) {
       mkdirSync(DOSSIER, { recursive: true });
-      writeFileSync(`${DOSSIER}/${nom}${niveauCourant}-x${zoom}.txt`, `${vu.echelle.toFixed(1)} pt/m, ${vu.noms} lignes de nom, ${vu.cotes} cotes, ${vu.attendues} attendues\n${vu.fautes.join('\n')}\n`);
-      writeFileSync(`${DOSSIER}/${nom}${niveauCourant}-x${zoom}.svg`, imageDuPlan(plan.r, L, H));
+      writeFileSync(`${DOSSIER}/${cle}.txt`, `${vu.echelle.toFixed(1)} pt/m, ${vu.noms} lignes de nom, ${vu.cotes} cotes, ${vu.attendues} attendues\n${vu.fautes.join('\n')}\n`);
+      writeFileSync(`${DOSSIER}/${cle}.svg`, imageDuPlan(plan.r, L, H));
     }
     plan.demonter();
-    expect(vu.fautes.filter((f) => /^(recouvre|sort|sans nom|MANQUE)/.test(f))).toEqual([]);
+    expect(vu.fautes.filter((f) => /^(recouvre|sort|sans nom|contre|MANQUE)/.test(f))).toEqual([]);
   });
 });
