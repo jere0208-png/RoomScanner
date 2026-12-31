@@ -82,11 +82,11 @@ import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '.
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
-import { calerDansLaNiche, sAdosse } from '../geometry/niche';
+import { calerDansLaNiche } from '../geometry/niche';
+import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
-import { ChoixScan } from '../components/ChoixScan';
 import { RoomBar } from '../components/RoomBar';
 import { AnimationDeMesure } from '../components/AnimationDeMesure';
 import { StripBar } from '../components/StripBar';
@@ -189,7 +189,7 @@ import {
   passageDuMeuble,
 } from '../geometry/passage';
 import { portesAScanner } from '../geometry/diagnosticPlan';
-import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
+import { familleDeLaPiece, familleDuMeuble, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -229,7 +229,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, poserSousLeRetour, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -497,6 +497,20 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
     .replace(/\bhab\./g, 'habitables')
     .replace(/élec\./g, 'points électriques');
   return `${v} ${l}`;
+}
+
+/**
+ * FAIT UNE CHOSE EN PARAISSANT, et ne montre rien. Un composant et non un effet
+ * de l'écran : le geste a besoin du plan calculé, et l'écran d'un plan vide
+ * rend la main avant (un effet placé après ces retours casserait l'ordre des hooks).
+ */
+function DesLArrivee({ faire }: { faire: () => void }) {
+  useEffect(() => {
+    faire();
+    // Une fois, à l'arrivée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }
 
 /** « 2 panneaux », « 4 portes » : le mot suit la façade. */
@@ -2175,6 +2189,15 @@ export function ResultScreen() {
   // permanence pour un réglage qu'on ne fait qu'une fois.
   const [objDims, setObjDims] = useState(false);
   const [quete, setQuete] = useState('');
+  /*
+    LA PIÈCE QU'ON MEUBLE, quand « Décorer » l'a déjà dite : le catalogue s'ouvre
+    sur sa famille, et le meuble s'y pose sans redemander « Où poser ? ». Le
+    temps d'un catalogue : refermé, on n'en sait plus rien.
+  */
+  const [pieceAMeubler, setPieceAMeubler] = useState<string | null>(null);
+  useEffect(() => {
+    if (!catalogue) setPieceAMeubler(null);
+  }, [catalogue]);
 
   // Le diagnostic et la pose d'un appareil passent aussi en édition sans
   // toucher au bouton : l'animation est déclenchée par l'écart entre les
@@ -2790,6 +2813,24 @@ export function ResultScreen() {
     à autre chose, et la nouvelle décide.
   */
   const derniereFamille = useRef<{ nom: string; pieces: (string | null | undefined)[] } | null>(null);
+  /**
+   * LE DERNIER MEUBLE POSÉ, le temps de la même séance : on continue souvent de
+   * meubler sa pièce. Le meuble et non la pièce : glissé ailleurs, il y emmène
+   * la suite ; repris par « Annuler », il ne dit plus rien.
+   */
+  const dernierMeuble = useRef<string | null>(null);
+  /*
+    LE PLAN À L'ÉCRAN, mesuré quand le catalogue s'ouvre : la réponse arrive une
+    image plus tard, et un appui sur un meuble n'attend pas. Rien ne bouge
+    dessous tant qu'il est ouvert.
+  */
+  const cadreVu = useRef<CadreEcran | null>(null);
+  useEffect(() => {
+    if (!catalogue) return;
+    viseurPlan.current?.mesurer((c) => {
+      cadreVu.current = c;
+    });
+  }, [catalogue]);
 
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
@@ -2803,6 +2844,7 @@ export function ResultScreen() {
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
+    dernierMeuble.current = id;
     if (famille) {
       const chezLui = useScanStore.getState().objects.find((o) => o.id === id)?.roomId;
       derniereFamille.current = { nom: famille, pieces: [chezLui, targetRoomId] };
@@ -2940,13 +2982,25 @@ export function ResultScreen() {
   };
 
   /**
-   * Choisit la pièce avant de poser.
-   *
-   * Deux garde-fous, parce qu'un meuble posé au petit bonheur est un meuble
-   * qu'il faut ensuite rattraper au doigt : on refuse ce qui ne RENTRE pas
-   * (un lit de 2 m dans un dégagement de 1,20 ne se place pas, il se
-   * coince), et quand le scan compte plusieurs pièces on demande laquelle
-   * plutôt que de parier sur la plus grande.
+   * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
+   * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
+   * croirait que le choix n'a pas été entendu.
+   */
+  const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${motDeLaPose(item)} : ${piece}`;
+    astuce(texte, {
+      icone: 'meubles',
+      // Avec les retours en arrière : « Annulé : … » le remplace.
+      famille: 'historique',
+      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
+    annoncer(`${texte}. Annuler disponible.`);
+  };
+
+  /**
+   * Pose le meuble dans la pièce qui lui va (voir `pieceDuMeuble`), sans
+   * demander laquelle. On refuse ce qui ne RENTRE nulle part : un lit de 2 m
+   * dans un dégagement de 1,20 ne se place pas, il se coince.
    */
   const placeObject = (item: CatalogItem) => {
     const salles = parts.filter((p) => p.surface);
@@ -2980,53 +3034,34 @@ export function ResultScreen() {
       return;
     }
 
-    if (possibles.length > 1) {
-      setCatalogue(false);
-      /*
-        Une pièce tapée « Sur mesure » n'a pas encore de nom : jamais un
-        bouton vide (revue « Théo »). Son rang se compte parmi TOUTES les
-        pièces, comme dans « Décorer » : compté parmi les possibles, la
-        troisième du plan devenait « Pièce 2 » ici seulement.
-      */
-      const nomDe = (p: RoomPart) => {
-        const i = rooms.findIndex((r) => r.id === p.roomId);
-        return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
-      };
-      /*
-        LES ABSENTES SE NOMMENT — la liste taisait les pièces trop petites :
-        on y cherchait le WC, et l'on croyait le relevé incomplet. Trois
-        noms, puis un compte : c'est un sous-titre, pas une seconde liste.
-      */
-      const exclues = salles.filter((p) => !possibles.includes(p)).map(nomDe);
-      const enPlus = exclues.length - 3;
-      const tropPetit =
-        exclues.length > 0
-          ? ` Trop petit\u00A0: ${exclues.slice(0, 3).join(', ')}${enPlus > 0 ? ` et ${pluriel(enPlus, 'autre')}` : ''}.`
-          : '';
-      // La pièce du meuble d'abord : le réfrigérateur en cuisine, ouverte ou non.
-      const famille = familleDuMeuble({ modele: item.key, category: item.category });
-      const laSienne = (p: RoomPart) =>
-        famille !== null &&
-        (familleDeLaPiece(nomDe(p)) === famille || (famille === 'Cuisine' && /cuisine/i.test(nomDe(p))));
-      setMenu({
-        // Le nom tel quel, entre guillemets : « Où poser télévision ? » n'est pas une phrase.
-        // Les guillemets tiennent au nom : en gros texte, « « » finissait une ligne.
-        title: `Où poser «\u00a0${item.label}\u00a0»\u00a0?`,
-        // Sans « il » : « Commode » est au féminin, et le nom peut être le vôtre.
-        subtitle: `Se pose ${
-          sAdosse(item.key) || seFixeAuMur(item.key) ? 'contre un mur' : 'au centre de la pièce'
-        }.${tropPetit}`,
-        actions: [...possibles.filter(laSienne), ...possibles.filter((p) => !laSienne(p))].map((p) => ({
-          label: nomDe(p),
-          hint: `${frM2(p.surface?.area ?? 0)} m² au sol`,
-          icon: 'piece' as const,
-          onPress: () => poserDans(item, p),
-        })),
-      });
+    /*
+      Une pièce tapée « Sur mesure » n'a pas encore de nom (revue « Théo »).
+      Son rang se compte parmi TOUTES les pièces, comme dans « Décorer ».
+    */
+    const nomDe = (p: RoomPart) => {
+      const i = rooms.findIndex((r) => r.id === p.roomId);
+      return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
+    };
+    const plan = viseurPlan.current?.cadrage() ?? null;
+    const cadre = cadreVu.current;
+    const choisie = pieceAMeubler ?? targetRoomId;
+    const cible = pieceDuMeuble(
+      possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
+      {
+        famille: familleDuMeuble({ modele: item.key, category: item.category }),
+        choisie,
+        derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
+        vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
+      },
+    );
+    if (cible) {
+      poserDans(item, cible.part);
+      // Une seule pièce : il ne pouvait aller nulle part ailleurs.
+      if (salles.length > 1) direPose(item, cible.nom, salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
       return;
     }
 
-    poserDans(item, possibles[0] ?? salles[0] ?? null);
+    poserDans(item, null);
   };
 
   /*
@@ -4638,6 +4673,7 @@ export function ResultScreen() {
         setObjDims(false);
         // La séance de meublage finit ici : la suivante repart de la pièce.
         derniereFamille.current = null;
+        dernierMeuble.current = null;
         // Le plan qu'on relit est fini : plus un mur en tirets.
         fermerPiecesNeuves();
       }
@@ -5015,18 +5051,17 @@ export function ResultScreen() {
    * s'utilise pas deux fois.
    */
   /**
-   * LE CHOIX DE FIN DE SCAN — « on coche nos choix et on valide ».
-   *
-   * Les meubles sont déjà dans le plan (RoomPlan les a DÉTECTÉS) : les
-   * décocher les retire. L'électricité, elle, est PROPOSÉE : cocher pose
-   * l'implantation NF C 15-100, et un bandeau en dit le compte. Pas de
-   * troisième fenêtre entre « Terminer » et le plan ; ce qui manque se lit
-   * sur la pastille du contrôle, et le détail reste à « Normes auto ».
+   * LA FIN DU SCAN EN MODE ÉLECTRICITÉ, SANS RIEN DEMANDER — demande du
+   * patron : « les questions restent des éléments intempestifs et néfastes
+   * pour l'expérience utilisateur ». La fenêtre « Ce que le scan a trouvé »
+   * arrivait toute cochée : l'app fait ce que faisait « C'est bon ». Les
+   * meubles, DÉTECTÉS, sont déjà au plan ; l'implantation NF C 15-100 se
+   * pose, un message en dit le compte et la retire d'un appui. « Normes
+   * auto », dans le menu du plan, la repose.
    */
-  const validerArrivage = (choix: { meubles: boolean; elec: boolean }) => {
+  const integrerLeScan = () => {
     useScanStore.getState().oublierArrivage();
-    if (!choix.meubles) useScanStore.getState().retirerMeubles();
-    if (choix.elec) poserNormes({ arrivee: true });
+    poserNormes({ arrivee: true });
   };
 
   const poserNormes = (o?: { arrivee?: boolean }) => {
@@ -5089,6 +5124,8 @@ export function ResultScreen() {
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
+      // Personne n'a rien demandé : pas de fenêtre pour dire qu'il n'y a rien à faire.
+      if (o?.arrivee) return;
       alerte(
         'Tout est aux normes',
         [
@@ -5101,17 +5138,28 @@ export function ResultScreen() {
     }
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
-    useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
+    const poser = () => useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
     const total = lesFixtures.length + leCeiling.length;
+    /*
+      À la fin d'un scan, un mot suffit ; ce qui manque encore se lit sur la
+      pastille du contrôle. « Annuler » est DANS le message : le plan s'ouvre
+      en lecture, où les flèches de retour ne sont pas à l'écran.
+    */
+    if (o?.arrivee) {
+      const mot = total > 0 ? `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.` : '';
+      // Un relevé refait garde son retour : son message dit aussi la pose.
+      if (poserSousLeRetour(poser, mot) || !mot) return;
+      astuce(`${mot} Tout se déplace.`, {
+        icone: 'elec',
+        famille: 'historique',
+        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+      });
+      return;
+    }
+    poser();
     if (total === 0) {
       // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
       alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
-      return;
-    }
-    // À la fin d'un scan, on vient de cocher la ligne : un mot suffit. Ce qui
-    // manque encore se lit sur la pastille du contrôle.
-    if (o?.arrivee) {
-      astuce(`${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}. Tout se déplace.`, { icone: 'elec' });
       return;
     }
     // « Poser PC 110 » × 4 se dit une fois, avec son compte.
@@ -5269,10 +5317,11 @@ export function ResultScreen() {
     sur le plan : depuis la maquette, on y revient d'abord, en édition, et le
     catalogue s'ouvre une fois le plan à l'écran.
   */
-  const ajouterUnMeuble = () => {
+  const ajouterUnMeuble = (piece: string | null = null) => {
     const ouvrir = () => {
       setEditMode(true);
       seulGeste();
+      setPieceAMeubler(piece);
       setShowFurniture(true);
       setCatalogue(true);
     };
@@ -6706,7 +6755,7 @@ export function ResultScreen() {
               basculerVue();
               setDecorant(true);
             }}
-            onAjouterMeuble={ajouterUnMeuble}
+            onAjouterMeuble={() => ajouterUnMeuble()}
           />
           </View>
         ) : (
@@ -6733,7 +6782,7 @@ export function ResultScreen() {
             pieceIsolee={pieceIsolee}
             setPieceIsolee={setIsolee}
             onDecorer={() => setDecorant(true)}
-            onAjouterMeuble={ajouterUnMeuble}
+            onAjouterMeuble={() => ajouterUnMeuble()}
           />
         )}
 
@@ -8239,10 +8288,40 @@ export function ResultScreen() {
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
-                  const sens = normaleSortante(selectedWall, walls);
-                  const demander = (signe: 1 | -1, titre: string) =>
+                  /*
+                    LE CÔTÉ PORTE LE NOM DE SA PIÈCE — entre deux pièces,
+                    « l'extérieur » n'existe pas : on dit « Vers Cuisine »,
+                    comme « Peindre » et « Caisson ». En façade, le dehors est
+                    le côté SANS pièce : dans une pièce en L, la normale
+                    sortante, comptée du centre des murs, peut regarder dedans.
+                  */
+                  const inverse = (d: Pt): Pt => ({ x: -d.x, z: -d.z });
+                  const pieceVers = (d: Pt) =>
+                    pieceDuCote(
+                      selectedWall,
+                      d.x * (selectedWall.a.z - selectedWall.b.z) + d.z * (selectedWall.b.x - selectedWall.a.x) >= 0 ? 1 : -1,
+                      walls,
+                      rooms,
+                    );
+                  const normale = normaleSortante(selectedWall, walls);
+                  const sens = pieceVers(normale) && !pieceVers(inverse(normale)) ? inverse(normale) : normale;
+                  const nomDe = (piece: string) => rooms.find((r) => r.id === piece)?.name?.trim() ?? '';
+                  const vers = (signe: 1 | -1) => {
+                    const d = signe === 1 ? sens : inverse(sens);
+                    const piece = pieceVers(d);
+                    const autre = pieceVers(inverse(d));
+                    if (!piece || !autre) return signe === 1 ? 'l’extérieur de la pièce' : 'l’intérieur de la pièce';
+                    // Le côté tel qu'on le voit, plan tourné compris : « de droite », « du haut ».
+                    const cote = coteDuBout({ a: d, b: { x: 0, z: 0 } }, 'a');
+                    // La même pièce des deux côtés (un retour, une cloison libre).
+                    if (piece === autre) return cote.replace(/^de /, 'la ').replace(/^du /, 'le ');
+                    const nom = nomDe(piece);
+                    if (!nom) return `la pièce ${cote}`;
+                    return nom === nomDe(autre) ? `${nom}, pièce ${cote}` : nom;
+                  };
+                  const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: titre,
+                      title: `Décaler vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
@@ -8259,16 +8338,10 @@ export function ResultScreen() {
                   setMenu({
                     title: 'Décaler le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
-                    actions: [
-                      {
-                        label: 'Vers l’extérieur de la pièce',
-                        onPress: () => demander(1, 'Décaler vers l’extérieur'),
-                      },
-                      {
-                        label: 'Vers l’intérieur de la pièce',
-                        onPress: () => demander(-1, 'Décaler vers l’intérieur'),
-                      },
-                    ],
+                    actions: ([1, -1] as const).map((signe) => ({
+                      label: `Vers ${vers(signe)}`,
+                      onPress: () => demander(signe),
+                    })),
                   });
                 },
               },
@@ -8809,17 +8882,8 @@ export function ResultScreen() {
         }}
       />
 
-      {/* ---------- Le choix de fin de scan ---------- */}
-      <ChoixScan
-        // Le choix attend « Continuer avec ce plan ».
-        visible={!!arrivage && !nu && !rienACocher}
-        meubles={arrivage?.meubles ?? 0}
-        elec={modeElec}
-        onValider={validerArrivage}
-        // Fermer sans valider : les meubles restent (ils sont déjà là),
-        // rien ne se pose — et la question ne reviendra pas.
-        onClose={() => useScanStore.getState().oublierArrivage()}
-      />
+      {/* ---------- Ce que le scan a trouvé : attend « Continuer avec ce plan » ---------- */}
+      {!!arrivage && !nu && !rienACocher && <DesLArrivee faire={integrerLeScan} />}
 
       {/*
         LE BANDEAU DU RECALAGE.
@@ -9159,6 +9223,15 @@ export function ResultScreen() {
         // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
         pieceInitiale={pieceIsolee ?? selectedRoomId ?? decoree}
         onDecoree={setDecoree}
+        onMeubler={(id) => {
+          setDecorant(false);
+          // « Décorer » liste tout le logement ; le catalogue pose au niveau affiché.
+          const piece = toutesLesPieces.find((r) => r.id === id);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          // Un meuble resté choisi donnerait sa famille au catalogue, à la place de la pièce.
+          seuleSelection();
+          ouvrirApres(() => ajouterUnMeuble(id));
+        }}
       />
 
       {/* ---------- Un mur d'accent, côté pièce ---------- */}
@@ -9227,8 +9300,9 @@ export function ResultScreen() {
           const sienne = o && familleDuMeuble(o);
           if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
           const derniere = derniereFamille.current;
-          const ailleurs = !!targetRoom && !derniere?.pieces.includes(targetRoom.id);
-          return (ailleurs ? familleDeLaPiece(targetRoom.name) : null) ?? derniere?.nom ?? familleDeLaPiece(targetRoom?.name);
+          const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
+          const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
+          return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
         })()}
         onClose={() => {
           setCatalogue(false);

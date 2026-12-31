@@ -598,6 +598,15 @@ export interface ChoixEnAttente {
   enregistre: number;
   avant: number;
 }
+
+/**
+ * CE QU'EST DEVENU LE PLAN EN COURS QU'ON A RANGÉ — `neuf` : un plan de plus ;
+ * `enregistre` : ses retouches sont dans le plan ; `retouche` : gardées à côté
+ * du plan, qui n'a pas bougé ; `garde` : pour douze heures ; `rien` : il n'y
+ * avait rien à garder ; `echec` : pas écrit, et rien n'a changé.
+ */
+export type SuiteDuRangement = 'rien' | 'neuf' | 'enregistre' | 'retouche' | 'garde' | 'echec';
+
 /** La page de fin vit dans un autre magasin (voir `finDuScan`), qui se branche ici. */
 export const pageDeFin: {
   /** Ce qui attend un choix, ou rien. */
@@ -611,6 +620,18 @@ function traceDuBrouillon(b: BrouillonScan): BrouillonScan['trace'] | null {
   if (!t || !Array.isArray(t.coins) || t.coins.length < 2) return null;
   // Une écriture abîmée ne coûte pas les murs qui sont à côté.
   return t.coins.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.z)) ? t : null;
+}
+
+/**
+ * L'APPARTEMENT D'EXEMPLE, TEL QU'ON L'A OUVERT : il se visite, on n'en remplit
+ * pas « Mes plans ». Le moindre geste dessus en fait le travail de quelqu'un.
+ */
+function estLExempleIntact(b: BrouillonScan): boolean {
+  if (b.saveId || b.name !== NOM_EXEMPLE || traceDuBrouillon(b)) return false;
+  if (b.client || b.address || b.existant || b.devis || b.photos?.length || b.notes?.length || b.mesures?.length) return false;
+  const contenu = (p: Pick<BrouillonScan, 'walls' | 'openings' | 'rooms' | 'objects' | 'fixtures' | 'ceiling'>) =>
+    JSON.stringify([p.walls, p.openings, p.rooms, p.objects, p.fixtures, p.ceiling]);
+  return contenu(b) === contenu(appartementExemple());
 }
 
 /** LE TRACÉ DES MURS EN COURS : les coins posés, pas encore des murs. */
@@ -4775,6 +4796,12 @@ export interface ScanState {
   reprendreBrouillon: () => void;
   /** Jette le brouillon : la question ne se reposera plus. */
   oublierBrouillon: () => void;
+  /**
+   * RANGE LE RELEVÉ RETROUVÉ, et ne rend la main qu'une fois le plan SUR LE
+   * DISQUE. `ranger` dit comment (voir `rangerLePlanEnCours`). Pas écrit : tout
+   * redevient comme avant, le relevé attend toujours, et rien n'est compté.
+   */
+  rangerLeBrouillon: (ranger: () => void) => Promise<SuiteDuRangement>;
   loadSaves: () => Promise<void>;
   /**
    * REDESCEND LES PLANS DU COMPTE, UNE FOIS, APRÈS UNE RÉINSTALLATION.
@@ -6199,10 +6226,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       niveauCourant: n,
       etageEnCours: null,
       /*
-        L'ÉTAGE A SA FENÊTRE DE FIN DE SCAN — revue « Nadia » : le
-        rez-de-chaussée proposait ses meubles et l'électricité aux normes,
-        l'étage rien. Pour une pièce posée à côté, on ne demande rien : elle
-        n'est pas encore à sa place.
+        L'ÉTAGE FINIT COMME LE REZ-DE-CHAUSSÉE — revue « Nadia » : celui-ci
+        recevait l'électricité aux normes, l'étage rien. Pour une pièce posée
+        à côté, on ne pose rien : elle n'est pas encore à sa place.
       */
       ...(aCote ? {} : { arrivage: { meubles: objects.length } }),
       processing: false,
@@ -11991,8 +12017,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(walls.some((w) => !!w.color) ? { showTextures: true } : {}),
         screen: 'result',
         /*
-          Le popup de fin de scan demandera quoi intégrer — même sans
-          meuble : l'électricité aux normes se propose sur tout relevé.
+          À « Continuer », le mode Électricité pose l'implantation aux normes
+          — même sans meuble (voir `integrerLeScan`, dans `ResultScreen`).
         */
         arrivage: { meubles: objects.length },
         /*
@@ -15212,6 +15238,69 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (aReplacer) alerte(aReplacer.titre, aReplacer.message);
       // Le filet qui vient de vous sauver se réarme derrière vous.
       armerBrouillon(() => get().ecrireBrouillon());
+    },
+
+    rangerLeBrouillon: async (ranger) => {
+      const b = get().brouillon;
+      if (!b) return 'rien';
+      if (estLExempleIntact(b)) {
+        get().oublierBrouillon();
+        return 'rien';
+      }
+      const { screen, panne } = get();
+      const dossier = get().saves.find((x) => x.id === b.saveId && !x.corbeille);
+      const plansAvant = get().saves;
+      const avant = get().photoDuPlan();
+      let id: string | null = null;
+      let sorte: SuiteDuRangement = 'echec';
+      try {
+        get().reprendreBrouillon();
+        // Le plan ne s'affiche pas : on reste sur l'écran d'où l'on part.
+        set({ screen });
+        // Le plan se compte une fois écrit, et pas avant : voir plus bas.
+        dejaCompte = true;
+        ranger();
+        id = get().currentSaveId;
+        const range = get().saves.find((x) => x.id === id);
+        sorte =
+          get().saves === plansAvant || !range
+            ? 'rien'
+            : range.retouche
+              ? 'retouche'
+              : range.supprimeLe
+                ? 'garde'
+                : dossier && !dossier.supprimeLe
+                  ? 'enregistre'
+                  : 'neuf';
+        if (sorte !== 'rien') {
+          ecrirePlansMaintenant();
+          if (!(await apresEcriture())) sorte = 'echec';
+        }
+      } catch {
+        sorte = 'echec';
+      }
+      if (sorte === 'echec') {
+        /*
+          RIEN N'EST SUR LE DISQUE, RIEN N'A CHANGÉ : le plan ne paraît pas dans
+          la liste, et le relevé attend toujours à l'accueil. Le reste de la
+          bibliothèque, lui, a pu bouger pendant l'écriture : on n'y touche pas.
+        */
+        const saves = get().saves.flatMap((x) => (x.id !== id ? [x] : dossier ? [dossier] : []));
+        set({ saves });
+        if (id && !dossier) {
+          ecrits.delete(id);
+          AsyncStorage.removeItem(scanKey(id)).catch(() => {});
+        }
+        get().remettreLePlan(avant);
+        // C'est l'appelant qui le dit : ce message-là parle d'un bouton du plan.
+        set({ screen, brouillon: b, traceEnCours: null, panne });
+        return sorte;
+      }
+      // Un plan de plus se compte ; les retouches d'un plan déjà payé, non.
+      if (sorte === 'neuf') useAccountStore.getState().noterPlanCree();
+      dejaCompte = sorte !== 'garde';
+      get().oublierBrouillon();
+      return sorte;
     },
 
     oublierBrouillon: () => {
