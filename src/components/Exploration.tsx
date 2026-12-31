@@ -37,6 +37,8 @@ import {
   View,
   useWindowDimensions,
   type GestureResponderEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,6 +93,16 @@ export const PIECE_DEBORD = (44 - PIECE_H) / 2;
 /** Hauteur de la colonne des pièces : 42 % de l'écran, et 4,5 boutons au plus. */
 export function hauteurColonnePieces(hauteurEcran: number): number {
   return Math.min(hauteurEcran * 0.42, 4 * (PIECE_H + PIECE_ECART) + PIECE_H / 2);
+}
+/**
+ * LA PASTILLE QUI PASSE LE BORD S'EFFACE — coupée net, la cinquième semblait
+ * une erreur. Rien ne masque un contenu en dégradé sur une vue 3D sans
+ * bibliothèque : chacune pâlit donc de ce qu'elle dépasse, en haut comme en
+ * bas. Les bornes, pour le décalage de la colonne et la pastille de rang `i`.
+ */
+export function fonduDePiece(i: number, hauteurColonne: number): { inputRange: number[]; outputRange: number[] } {
+  const y = PIECE_DEBORD + i * (PIECE_H + PIECE_ECART);
+  return { inputRange: [y - hauteurColonne, y + PIECE_H - hauteurColonne, y, y + PIECE_H], outputRange: [0, 1, 1, 0] };
 }
 
 /**
@@ -261,22 +273,26 @@ export function cadreDeLaCarte(
   return { x0, z0, k, dx: marge + (taille - marge * 2 - lx * k) / 2, dy: marge + (taille - marge * 2 - lz * k) / 2 };
 }
 
+type TraitDeCarte = { a: Pt; b: Pt; fin?: boolean };
+
 /**
  * LES TRAITS DE LA MINI-CARTE — les murs, COUPÉS AUX PORTES.
  *
  * On cherche d'abord sur la carte où est la porte. Le trait s'interrompt
  * donc là où l'on passe — une porte, ou un passage sans battant —, et c'est
  * tout : ni arc de battant, ni fenêtre, qui chargeraient une vignette de
- * onze centimètres (avis de l'architecte).
+ * onze centimètres (avis de l'architecte). Un garde-corps n'est pas un mur :
+ * son trait est `fin`, comme sur le plan.
  */
-export function traitsDeLaCarte(murs: WallSeg[], ouvertures: WallSeg[]): { a: Pt; b: Pt }[] {
+export function traitsDeLaCarte(murs: WallSeg[], ouvertures: WallSeg[]): TraitDeCarte[] {
   const portes = ouvertures.filter((o) => o.type === 'door' || o.type === 'opening');
-  const out: { a: Pt; b: Pt }[] = [];
+  const out: TraitDeCarte[] = [];
   for (const w of murs) {
+    const fin = estGardeCorps(w);
     const len = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
     const trous = portes.length > 0 && len > 1e-6 ? trousDuMur(w, portes, 0) : [];
     if (trous.length === 0) {
-      out.push({ a: w.a, b: w.b });
+      out.push({ a: w.a, b: w.b, fin });
       continue;
     }
     const point = (t: number): Pt => ({
@@ -285,10 +301,10 @@ export function traitsDeLaCarte(murs: WallSeg[], ouvertures: WallSeg[]): { a: Pt
     });
     let curseur = 0;
     for (const trou of trous) {
-      if (trou.de > curseur + 1e-3) out.push({ a: point(curseur), b: point(trou.de) });
+      if (trou.de > curseur + 1e-3) out.push({ a: point(curseur), b: point(trou.de), fin });
       curseur = Math.max(curseur, trou.a);
     }
-    if (curseur < len - 1e-3) out.push({ a: point(curseur), b: point(len) });
+    if (curseur < len - 1e-3) out.push({ a: point(curseur), b: point(len), fin });
   }
   return out;
 }
@@ -310,7 +326,7 @@ const FondDeCarte = React.memo(function FondDeCarte({
   pieceIci,
   teinte,
 }: {
-  traits: { a: Pt; b: Pt }[];
+  traits: TraitDeCarte[];
   cadre: CadreDeCarte;
   pieceIci: Pt[] | null;
   teinte: Palette;
@@ -340,7 +356,7 @@ const FondDeCarte = React.memo(function FondDeCarte({
             x2={b.x}
             y2={b.y}
             stroke={teinte.ink}
-            strokeWidth={2}
+            strokeWidth={m.fin ? 0.8 : 2}
             strokeLinecap="round"
             opacity={0.7}
           />
@@ -1123,6 +1139,15 @@ export function Exploration({
   const colonne = useRef<ScrollView>(null);
   const hautsDesPieces = useRef(new Map<string, number>());
   const decalageColonne = useRef(0);
+  const defilement = useRef(new Animated.Value(0)).current;
+  const suivreLaColonne = useRef(
+    Animated.event([{ nativeEvent: { contentOffset: { y: defilement } } }], {
+      useNativeDriver: true,
+      listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        decalageColonne.current = e.nativeEvent.contentOffset.y;
+      },
+    }),
+  ).current;
   const hauteurColonne = hauteurColonnePieces(hauteur);
   useEffect(() => {
     if (!pieceIci) return;
@@ -1332,34 +1357,35 @@ export function Exploration({
           Celle de la pièce où l'on est se teinte, et suit le visiteur.
         */}
         {piecesNommees.length > 1 && (
-          <ScrollView
+          <Animated.ScrollView
             ref={colonne}
             testID="pieces-de-la-visite"
             style={[styles.pieces, { top: marges.top + 58, maxHeight: hauteurColonne }]}
             contentContainerStyle={styles.piecesFond}
-            scrollEventThrottle={64}
-            onScroll={(e) => {
-              decalageColonne.current = e.nativeEvent.contentOffset.y;
-            }}>
-            {piecesNommees.map((p) => {
+            scrollEventThrottle={16}
+            onScroll={suivreLaColonne}>
+            {piecesNommees.map((p, i) => {
               const ici = p.id === pieceIci;
               return (
-                <Pressable
+                <Animated.View
                   key={p.id}
+                  onLayout={(e) => hautsDesPieces.current.set(p.id, e.nativeEvent.layout.y)}
+                  style={{ opacity: defilement.interpolate({ ...fonduDePiece(i, hauteurColonne), extrapolate: 'clamp' }) }}>
+                <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Aller dans : ${p.nom}`}
                   accessibilityState={{ selected: ici }}
                   hitSlop={{ top: PIECE_DEBORD, bottom: PIECE_DEBORD, left: 8, right: 8 }}
-                  onLayout={(e) => hautsDesPieces.current.set(p.id, e.nativeEvent.layout.y)}
                   style={({ pressed }) => [styles.piece, ici && styles.pieceIci, pressed && styles.enfonce]}
                   onPress={() => allerDans(p.id, p.nom)}>
                   <Text style={[styles.pieceTexte, ici && styles.pieceTexteIci]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
                     {p.nom}
                   </Text>
                 </Pressable>
+                </Animated.View>
               );
             })}
-          </ScrollView>
+          </Animated.ScrollView>
         )}
 
         {/*
