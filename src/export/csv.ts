@@ -26,6 +26,8 @@ import type {
   Differential,
   MaterialList,
 } from '../geometry/nfc15100';
+import { circuitsDuDifferentiel } from '../geometry/nfc15100';
+import { circuitMarks, differentielMarks } from '../geometry/schema';
 import type { BuyRow } from '../geometry/conduits';
 import { arrondiM2 } from '../ui/mots';
 import { nomDeFichier } from './nomDeFichier';
@@ -178,10 +180,12 @@ export function buildMetreCsv(
     'Câble (m)',
     'Pièces',
   ]);
+  // Le repère d'abord : c'est lui qu'on lit sur le plan et au tableau.
+  const marques = circuitMarks(list.circuits);
   for (const c of list.circuits) {
     out.push(
       ligne([
-        c.label,
+        `${marques.get(c.id)} · ${c.label}`,
         NATURES[c.nature],
         c.points,
         c.section,
@@ -203,9 +207,11 @@ export function buildMetreCsv(
     'Calibre (A)',
     'Circuits protégés',
   ]);
-  for (const d of list.differentials as Differential[]) {
+  const reperesDesDiffs = differentielMarks(list.differentials);
+  for (const [i, d] of (list.differentials as Differential[]).entries()) {
+    const siens = circuitsDuDifferentiel(d, list.circuits).map((c) => `${marques.get(c.id)} ${c.label}`);
     out.push(
-      ligne([d.label, d.type, d.rating, d.circuits.join(', ') || 'à répartir']),
+      ligne([`${reperesDesDiffs[i]} · ${d.label}`, d.type, d.rating, siens.join(', ') || 'à répartir']),
     );
   }
 

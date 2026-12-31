@@ -34,6 +34,7 @@ import {
   type TraceGaine,
 } from './routing';
 import type { CeilingFixture } from './ceiling';
+import type { Reperes } from './reperes';
 
 /**
  * UN DÉPART DU TABLEAU VERS UN APPAREIL — et ce que cet appareil est.
@@ -127,6 +128,8 @@ export function planRoutes(
    * plutôt qu'un pan deviné.
    */
   openings: WallSeg[] = [],
+  /** Les numéros gardés avec le plan : le métré se range sous les mêmes circuits que la liste. */
+  reperes?: Reperes | null,
 ): ElecPlan | null {
   const tableau = fixtures.find((f) => f.kind === 'tableau');
   if (!tableau) return null;
@@ -152,6 +155,7 @@ export function planRoutes(
     (id) => rooms.find((r) => r.id === id)?.name,
     nombreDePrincipales(rooms),
     surfaceDesPieces(rooms.map((r) => ({ ...r, area: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0 }))),
+    reperes,
   );
   const plafondParId = new Map(ceiling.map((c) => [c.id, c]));
   /**

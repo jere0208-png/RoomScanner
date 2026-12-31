@@ -559,6 +559,20 @@ export function sensDesLames(pts: P3[], sens?: 'x' | 'z'): 0 | 1 {
   return maxX - minX >= maxZ - minZ ? SENS.x : SENS.z;
 }
 
+/** Le contour d'une face, ses coutures comprises : ce que la carte graphique découpe en triangles. */
+export function contourCousu({ pts, coutures }: Pick<Face3D, 'pts' | 'coutures'>): P3[] {
+  if (!coutures || pts.length !== 4) return pts;
+  const [pb, qb, qh, ph] = pts;
+  return [
+    pb,
+    qb,
+    ...[...coutures.q].sort((a, b) => a - b).map((y) => ({ x: qb.x, y, z: qb.z })),
+    qh,
+    ph,
+    ...[...coutures.p].sort((a, b) => b - a).map((y) => ({ x: pb.x, y, z: pb.z })),
+  ];
+}
+
 /**
  * LES FACES DE LA SCÈNE, EN TRIANGLES POUR LE NATIF.
  *
@@ -598,7 +612,9 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
       habilleur.ajouter(face.habillage, triangulerContour, orienterVers(voulue));
       continue;
     }
-    let tris = triangulerContour(face.pts);
+    // Cousu à ses voisins : sans les coins des baies sur ses bords, des points gris (voir `Face3D.coutures`).
+    const contour = contourCousu(face);
+    let tris = triangulerContour(contour);
     if (voulue) {
       const n = normaleDuContour(face.pts);
       if (n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0) {
@@ -628,7 +644,7 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
       for (const t of tris) pousser(sols, face.pts, t);
     } else {
       for (const t of tris) {
-        pousser(maillage, face.pts, t);
+        pousser(maillage, contour, t);
         maillage.push(r, g, b);
       }
     }

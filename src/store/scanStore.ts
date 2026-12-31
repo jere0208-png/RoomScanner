@@ -27,6 +27,8 @@ import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
 import { pasDeGeste } from './geste';
 import { catalogueDesPlans, deposerPlan, reprendrePlan, type Identite, retirerPlan } from '../net/coffrePlans';
 import { implanter, rattacher, sansLaRangee, type DepartExistant, type TableauExistant } from '../geometry/existant';
+import { rendreLesReperes, reperesLus, type Reperes } from '../geometry/reperes';
+import { reperesDuPlan } from '../geometry/tableauFini';
 import { plafondDeLaPiece, solReleveDe, type PlafondDeLaPiece } from '../geometry/fichePiece';
 import {
   CAISSON_PROFONDEUR,
@@ -535,6 +537,8 @@ export interface BrouillonScan {
    * passé à noter les départs d'un tableau en fait partie.
    */
   existant?: TableauExistant;
+  /** Les numéros des circuits et des différentiels (voir `reperes`). Absents d'avant. */
+  reperes?: Reperes;
   /**
    * Et le chiffrage d'hier, gardé avec le plan (voir `DevisEnregistre`) : sans
    * cette ligne, reprendre le brouillon l'effacerait du dossier.
@@ -723,6 +727,7 @@ export type ContenuDuPlan = Pick<
   | 'modelPath'
   | 'devis'
   | 'existant'
+  | 'reperes'
   | 'cleDuReleve'
 >;
 
@@ -794,6 +799,12 @@ export interface SavedScan {
    * la rénovation.
    */
   existant?: TableauExistant;
+  /**
+   * LES NUMÉROS DU TABLEAU : C1, C2…, ID1… Imprimés et collés, ils ne se
+   * recomptent plus. Absents d'un plan d'avant : ils se prennent dans l'ordre
+   * d'alors à la première ouverture (voir `openSave`).
+   */
+  reperes?: Reperes;
   /**
    * Le chiffrage fait sur ce plan, gardé sans être montré : voir `DevisEnregistre`.
    */
@@ -2104,6 +2115,19 @@ const relireLePlan = (plan: SavedScan): SavedScan =>
   migrateSave({ ...plan, schema: Math.max(Number.isFinite(plan.schema) ? (plan.schema as number) : 0, SCHEMA_PLAN) });
 
 /**
+ * LES NUMÉROS D'UN PLAN ENREGISTRÉ : ceux qu'il garde ou, s'il date d'avant,
+ * ceux que l'app lui a toujours montrés — ils sont peut-être collés sur un
+ * tableau. Un plan bancal s'ouvre sans : ils ne valent pas de le perdre.
+ */
+const numerosDe = (plan: SavedScan): Reperes | null => {
+  try {
+    return reperesLus(plan.reperes) ?? reperesDuPlan(relireLePlan(plan), null, true);
+  } catch {
+    return null;
+  }
+};
+
+/**
  * L'ancienne clé : TOUTE la bibliothèque dans une seule chaîne JSON.
  *
  * Elle n'est plus écrite, seulement lue une dernière fois pour reprendre les
@@ -2210,6 +2234,7 @@ function planDeLaNote(note: NoteDAjout | null, attend: BrouillonScan | null, sav
         notes: p.notes,
         mesures: p.mesures,
         existant: p.existant,
+        reperes: p.reperes,
         photos: p.photos ?? [],
         modelPath: p.modelPath,
         devis: p.devis,
@@ -3428,6 +3453,8 @@ interface Snapshot {
    * de bon. Absent d'un instantané : on n'y touche pas.
    */
   existant?: TableauExistant | null;
+  /** Les numéros du tableau : « Annuler » rend le circuit ET son numéro. */
+  reperes?: Reperes | null;
   /**
    * LE REPÈRE DES PASSAGES DE L'IPHONE SUIT L'ÉTAGE — testeur « robustesse » :
    * « Annuler » un recalage rendait les murs, pas le repère, et compléter
@@ -3461,7 +3488,7 @@ const history: Snapshot[] = [];
 
 /** Ce qui fait LE PLAN À L'ÉCRAN, et rien des réglages : voir `photoDuPlan`. */
 const CLES_DU_PLAN = [
-  'walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'existant', 'north',
+  'walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'existant', 'reperes', 'north',
   'devis', 'modelPath', 'scanName', 'client', 'address', 'currentSaveId', 'cleDuReleve', 'passagesNatifs',
   'piecesEcartees', 'niveauCourant', 'arrivage', 'resultOrigin', 'dirty',
 ] as const satisfies readonly (keyof ScanState)[];
@@ -3693,6 +3720,12 @@ export interface ScanState {
    * un chantier neuf ne porte pas de feuille « existant ».
    */
   existant: TableauExistant | null;
+  /** Les numéros gardés avec le plan, ou rien tant qu'il n'a été ni enregistré ni sorti (voir `reperes`). */
+  reperes: Reperes | null;
+  /** Garde les numéros qu'on vient de montrer. N'est ni un geste ni une modification. */
+  retenirLesReperes: () => void;
+  /** Un document part : ses numéros ne changent plus. */
+  ecrireLesReperes: () => void;
   /** Note un départ de plus sur le rail ; rend son identifiant. */
   ajouterDepart: (d: Omit<DepartExistant, 'id'>) => string;
   /** Corrige un départ déjà noté. */
@@ -4326,6 +4359,10 @@ export interface ScanState {
    * geste défait se lit ensuite par `cleDuDernierRetour`.
    */
   undo: () => void;
+  /** Les points de reprise du moment : un repère, à rendre à `retouchesDepuis`. */
+  pointsDeReprise: () => readonly object[];
+  /** Combien de gestes l'historique compte de plus qu'à ce repère : ce qu'« Annuler » aurait à défaire. */
+  retouchesDepuis: (repere: readonly object[]) => number;
   /** Refait ce qu'une annulation vient de retirer. Voir `avenir`. */
   redo: () => void;
   canUndo: boolean;
@@ -5212,6 +5249,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       notes: st.notes,
       mesures: st.mesures,
       existant: st.existant,
+      reperes: st.reperes,
       north: st.north,
       passagesNatifs: st.passagesNatifs,
       cle: key,
@@ -5876,6 +5914,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         d'heure devant le tableau — manquait à la réouverture.
       */
       existant: st.existant ?? undefined,
+      reperes: st.reperes ?? undefined,
       cleDuReleve: st.cleDuReleve ?? undefined,
     };
   };
@@ -6835,6 +6874,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     notes: [],
     mesures: [],
     existant: null,
+    reperes: null,
     planVierge: false,
     dirty: false,
     resultOrigin: 'scan',
@@ -10842,6 +10882,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return { copies: appareils.length + plafond.length, sansPlace };
     },
 
+    pointsDeReprise: () => [...history],
+    retouchesDepuis: (repere) => {
+      // Un geste revenu à son départ n'est pas une retouche.
+      jeterLesPointsVides();
+      if (history.length === 0 && get().canUndo) set({ canUndo: false, dirty: salePourDeBon(get()) });
+      const connus = new Set(repere);
+      return history.filter((x) => !connus.has(x)).length;
+    },
     undo: () => {
       jeterLesPointsVides();
       if (history.length === 0 && get().canUndo) set({ canUndo: false, dirty: salePourDeBon(get()) });
@@ -10867,6 +10915,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant,
+        reperes: st.reperes,
         north: st.north,
         passagesNatifs: st.passagesNatifs,
         renomme,
@@ -10875,7 +10924,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         copie,
       });
       if (copie) rangerLaCopie(copie, false);
-      const rendu = { ...prev, ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
+      const rendu = { ...prev, reperes: rendreLesReperes(prev.reperes, st.reperes), ...echange.perdus, ...(renomme && st.scanName === renomme.apres ? { scanName: renomme.avant } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, prev.walls, st.niveauCourant, st.rooms, prev.rooms),
@@ -10910,6 +10959,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant,
+        reperes: st.reperes,
         north: st.north,
         passagesNatifs: st.passagesNatifs,
         renomme,
@@ -10918,7 +10968,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         copie,
       });
       if (copie) rangerLaCopie(copie, true);
-      const rendu = { ...suite, ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
+      const rendu = { ...suite, reperes: rendreLesReperes(suite.reperes, st.reperes), ...echange.perdus, ...(renomme && st.scanName === renomme.avant ? { scanName: renomme.apres } : {}) };
       set({
         ...rendu,
         niveauCourant: niveauApresRetour(st.walls, suite.walls, st.niveauCourant, st.rooms, suite.rooms),
@@ -10941,12 +10991,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     empilerLeReleve: (p, jeton, cle) => {
       const st = get();
-      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs, scanName } =
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, reperes, north, passagesNatifs, scanName } =
         p.etat;
       const points: Snapshot[] = [
         ...p.history,
         {
-          walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north, passagesNatifs,
+          walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, reperes, north, passagesNatifs,
           ...(scanName !== st.scanName ? { renomme: { avant: scanName, apres: st.scanName } } : {}),
           cle,
           jeton,
@@ -11693,6 +11743,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: rangerLeTableau({ ...(ex ?? { departs: [] }), ...t }),
         dirty: true,
       });
+    },
+
+    retenirLesReperes: () => {
+      const reperes = reperesDuPlan(get(), get().reperes, false);
+      if (reperes !== get().reperes) set({ reperes });
+    },
+
+    ecrireLesReperes: () => {
+      const reperes = reperesDuPlan(get(), get().reperes, true);
+      if (reperes !== get().reperes) set({ reperes });
     },
 
     constituerLeTableau: (t) => {
@@ -13076,6 +13136,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         un plan. Un plan VIDE, lui, n'est rien : on ne débite pas l'essai de
         quelqu'un qui a seulement ouvert l'écran.
       */
+      get().ecrireLesReperes();
       const st = get();
       if (!st.currentSaveId) {
         if (st.walls.length === 0) return;
@@ -13100,6 +13161,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
           existant: st.existant ?? undefined,
+          reperes: st.reperes ?? undefined,
           north: st.north ?? undefined,
           client: st.client || undefined,
           address: st.address || undefined,
@@ -13142,8 +13204,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     mettreDeCote: () => {
+      if (!get().dirty) return 'rien';
+      get().ecrireLesReperes();
       const st = get();
-      if (!st.dirty) return 'rien';
       const now = Date.now();
       const jusqua = now + GARDE_NON_ENREGISTRE_MS;
       const entree = st.currentSaveId
@@ -14981,6 +15044,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: migrated.notes ?? [],
         mesures: migrated.mesures ?? [],
         existant: migrated.existant ?? null,
+        reperes: rendreLesReperes(migrated.reperes ?? null, st.reperes),
         cleDuReleve: migrated.cleDuReleve ?? null,
         modelPath: migrated.modelPath,
         north: migrated.north ?? null,
@@ -14995,10 +15059,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     /** Enregistre l'état courant comme NOUVELLE entrée de bibliothèque
      *  (l'original reste tel quel) et bascule dessus. */
     saveAsCopy: (name) => {
-      const st = get();
-      if (st.walls.length === 0) return;
+      if (get().walls.length === 0) return;
       // Une copie est un plan : voir `placePourUnPlanDePlus`.
       if (!placePourUnPlanDePlus()) return;
+      get().ecrireLesReperes();
+      const st = get();
       const now = Date.now();
       /*
         UNE COPIE PORTE UN NOM À ELLE — revue « Chloé » : le champ gardait le
@@ -15026,6 +15091,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant ?? undefined,
+        reperes: st.reperes ?? undefined,
         north: st.north ?? undefined,
         client: st.client || undefined,
         address: st.address || undefined,
@@ -15172,6 +15238,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           notes: ancien.notes ?? [],
           mesures: ancien.mesures ?? [],
           existant: ancien.existant ?? null,
+          reperes: numerosDe(entree),
           north: ancien.north ?? null,
           renomme: ancien.name === apres ? undefined : { avant: ancien.name, apres },
           cle: p.cle,
@@ -15202,7 +15269,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { niveau } = choix.fin as { niveau: number };
       set({ canUndo: true, passagesNatifs: null, niveauCourant: niveau });
       const { jeton, renomme } = points[choix.avant];
-      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, north } =
+      const { walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, existant, reperes, north } =
         points[choix.avant];
       const photo = get().photoDuPlan();
       pageDeFin.rouvrir({
@@ -15216,6 +15283,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             ...photo.etat,
             walls, openings, objects, rooms, fixtures, photos, ceiling, notes, mesures, north,
             existant: existant ?? null,
+            reperes: reperes ?? null,
             passagesNatifs: null,
             scanName: renomme?.avant ?? b.name,
             ...(choix.avant === choix.enregistre
@@ -15273,6 +15341,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: st.notes,
         mesures: st.mesures,
         existant: st.existant ?? undefined,
+        reperes: st.reperes ?? undefined,
         photos: st.photos,
         modelPath: st.modelPath,
         devis: st.devis ?? undefined,
@@ -15405,6 +15474,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: b.notes ?? [],
         mesures: b.mesures ?? [],
         existant: b.existant ?? null,
+        reperes: reperesLus(b.reperes) ?? (dossier ? numerosDe(dossier) : null),
         photos: b.photos ?? [],
         modelPath: b.modelPath ?? null,
         // Le chiffrage d'hier aussi ; un brouillon qui n'en dit rien prend celui du dossier.
@@ -15858,6 +15928,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const enAttente = !!found.retouche || !!found.supprimeLe;
       const save = relireLePlan({ ...found, ...(found.retouche ? found.retouche.plan : null) });
+      /*
+        UN PLAN D'AVANT PREND SES NUMÉROS ICI (voir `numerosDe`), et ils
+        s'écrivent dans son entrée sans la dater ni la dire modifiée : rien n'y
+        change que ce qu'on lisait déjà.
+      */
+      const numeros = numerosDe(found);
+      if (numeros && !reperesLus(found.reperes)) {
+        const saves = get().saves.map((x) => (x.id === id ? { ...x, reperes: numeros } : x));
+        set({ saves });
+        persistSoon(saves);
+      }
+      const reperes = reperesLus(found.retouche?.plan.reperes) ?? numeros;
       set({
         modelPath: save.modelPath,
         scanName: save.name,
@@ -15888,6 +15970,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         planVierge: false,
         // Le tableau trouvé sur place revient avec son relevé.
         existant: save.existant ?? null,
+        reperes,
         pendingJoin: null,
         // L'arrivage appartient au scan qui vient de finir : ouvert sur un
         // autre dossier, le popup proposerait d'y intégrer les meubles
@@ -16147,6 +16230,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: [],
         mesures: [],
         existant: null,
+        reperes: null,
         north: null,
         // Le popup de fin de scan appartient au scan qui vient de finir.
         arrivage: null,

@@ -34,6 +34,58 @@ extension RoomScanExport {
    */
   private static let contexteFlou = CIContext(options: [.cacheIntermediates: false])
 
+  /**
+   LE DOSSIER NET QU'ON REGARDE, gardé pour en agrandir une part.
+
+   Une feuille pincée trois fois montrait une image de 1 100 px étirée. On
+   redemande donc au PDF ce qu'on a sous les yeux. Un dossier FLOUTÉ n'est
+   jamais gardé : sans abonnement, aucune part nette ne peut sortir d'ici.
+   Lu et écrit sur `fileDesZones` seulement.
+   */
+  private static var dossierNet: PDFDocument?
+  private static let fileDesZones = DispatchQueue(label: "fr.echoplan.apercu.zones", qos: .userInitiated)
+
+  @objc func oublierApercu() {
+    RoomScanExport.fileDesZones.async { RoomScanExport.dossierNet = nil }
+  }
+
+  /// `part` : x, y, largeur, hauteur, en fractions de la feuille depuis son coin haut gauche.
+  @objc func apercuPdfZone(_ rang: NSNumber,
+                           part: [NSNumber],
+                           largeur: NSNumber,
+                           resolve: @escaping RCTPromiseResolveBlock,
+                           reject: @escaping RCTPromiseRejectBlock) {
+    let p = part.map { CGFloat(truncating: $0) }
+    RoomScanExport.fileDesZones.async {
+      guard p.count == 4, p[2] > 0, p[3] > 0, rang.intValue >= 0,
+            let page = RoomScanExport.dossierNet?.page(at: rang.intValue) else {
+        resolve(nil)
+        return
+      }
+      autoreleasepool {
+        let boite = page.bounds(for: .mediaBox)
+        // Jamais plus qu'un grand écran.
+        let l = min(2400, max(1, CGFloat(truncating: largeur)))
+        let k = l / (p[2] * boite.width)
+        let taille = CGSize(width: round(l), height: min(4000, max(1, round(p[3] * boite.height * k))))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
+          UIColor.white.setFill()
+          ctx.fill(CGRect(origin: .zero, size: taille))
+          let cg = ctx.cgContext
+          cg.scaleBy(x: k, y: k)
+          // Un PDF compte vers le haut, l'image vers le bas.
+          cg.translateBy(x: -p[0] * boite.width, y: (1 - p[1]) * boite.height)
+          cg.scaleBy(x: 1, y: -1)
+          page.draw(with: .mediaBox, to: cg)
+        }
+        resolve(image.jpegData(compressionQuality: 0.85)?.base64EncodedString())
+      }
+    }
+  }
+
   @objc func apercuPdf(_ base64: String,
                        largeur: NSNumber,
                        flou: NSNumber,
@@ -51,6 +103,8 @@ extension RoomScanExport {
       let rayon = max(0, CGFloat(truncating: flou))
       let n = min(document.pageCount, max(1, maxPages.intValue))
       let contexte = RoomScanExport.contexteFlou
+      let net = rayon == 0 && filigrane.isEmpty
+      RoomScanExport.fileDesZones.sync { RoomScanExport.dossierNet = nil }
       var sorties: [String] = []
       for i in 0..<n {
         /*
@@ -78,6 +132,7 @@ extension RoomScanExport {
           }
         }
       }
+      if net { RoomScanExport.fileDesZones.sync { RoomScanExport.dossierNet = document } }
       resolve(sorties)
     }
   }

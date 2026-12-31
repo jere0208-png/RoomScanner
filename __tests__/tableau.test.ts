@@ -92,10 +92,10 @@ describe('la répartition en rangées', () => {
   it('porte chaque circuit protégé une fois, et le calibre en clair', () => {
     const legendes = rows.flatMap((r) => r.modules.map((m) => m.legende));
     for (const c of CIRCUITS.filter((x) => x.nature !== 'vdi')) {
-      expect(legendes.filter((l) => l.startsWith(`${c.label} ·`))).toHaveLength(1);
+      expect(legendes.filter((l) => l.startsWith(`C${CIRCUITS.indexOf(c) + 1} · ${c.label} ·`))).toHaveLength(1);
     }
     // Les courants faibles ne sont pas protégés : ils n'ont rien à faire ici.
-    expect(legendes.some((l) => l.startsWith('Courants faibles'))).toBe(false);
+    expect(legendes.some((l) => l.includes('Courants faibles'))).toBe(false);
     // Le calibre et la section suivent le circuit, c'est ce qu'on commande.
     expect(legendes.some((l) => l.includes('32 A · 6 mm²'))).toBe(true);
     expect(legendes.some((l) => l.includes('16 A · 1,5 mm²'))).toBe(true);
@@ -145,7 +145,7 @@ describe('la répartition en rangées', () => {
     // Les seize circuits sont tous là, une fois chacun.
     const legendes = rows2.flatMap((r) => r.modules.map((m) => m.legende));
     for (const c of gros) {
-      expect(legendes.filter((l) => l.startsWith(`${c.label} ·`))).toHaveLength(1);
+      expect(legendes.filter((l) => l.includes(` · ${c.label} ·`))).toHaveLength(1);
     }
   });
 });
@@ -221,8 +221,8 @@ describe('le coffret dans le PDF', () => {
     const doc = (pdf.match(/\(((?:[^()\\]|\\.)*)\) Tj/g) ?? [])
       .map((m) => m.slice(1, m.lastIndexOf(')')))
       .join(' | ');
-    expect(doc).toContain('Cuisson, Spécialisé 1, Spécialisé 2');
-    expect(doc).toContain('Prises 1, Prises 2, Éclairage 1');
+    expect(doc).toContain('C1 Cuisson, C2 Spécialisé 1, C3 Spécialisé 2');
+    expect(doc).toContain('C4 Prises 1, C5 Prises 2, C6 Éclairage 1');
   });
 });
 

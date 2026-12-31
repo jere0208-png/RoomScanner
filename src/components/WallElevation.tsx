@@ -994,11 +994,11 @@ export function WallElevation({
     const std = SPECS[selected.kind].std;
     const cible = Math.min(r.max ?? std, Math.max(r.min ?? std, std));
     if (r.min !== undefined && selected.height < r.min - 1e-6) {
-      return { sens: 'trop bas', regle: r.regle, cible };
+      return { sens: 'trop bas', regle: r.regle, cible, limite: `au moins ${cm(r.min)} cm` };
     }
     // Une prise d'appareil (hotte, micro-ondes) se pose où est l'appareil.
     if (r.max !== undefined && selected.height > r.max + 1e-6 && !selected.usage) {
-      return { sens: 'trop haut', regle: r.regle, cible };
+      return { sens: 'trop haut', regle: r.regle, cible, limite: `au plus ${cm(r.max)} cm` };
     }
     return null;
   })();
@@ -1991,6 +1991,14 @@ export function WallElevation({
                 // deux traits : on écrit alors la cote au-dessus, et on
                 // garde les traits pour dire où elle s'applique.
                 const large = larg * scale > 40;
+                /*
+                  « TROP HAUT » PASSE AVANT ELLES — vu au banc, un tableau à
+                  1,75 m : l'alerte s'écrivait sur ces cotes, illisibles toutes
+                  les deux. Elles reviennent dès que la hauteur est bonne.
+                */
+                const teteTenue = selected ? py(selected.height + SPECS[selected.kind].h / 2) : 0;
+                const sousLAlerte = !!hauteurKO && teteTenue > 34 && teteTenue - 30 < yc + 7 && teteTenue - 12 > yc - 20;
+                if (sousLAlerte) return null;
                 return (
                   <G key={`ret${i}`}>
                     {larg >= 0.06 && (
@@ -2516,9 +2524,11 @@ export function WallElevation({
                   {spec.label}
                 </Text>
                 {/* À la bonne hauteur, « Type · 25 » allumé le dit déjà, juste dessous. */}
+                {/* LA LIMITE, pas la hauteur courante : « la règle dit 135 cm » était faux,
+                    et contredisait « remettre à 98 cm » au-dessus d'un plan de travail. */}
                 {hauteurKO ? (
                   <Text style={[styles.ficheSous, styles.ficheSousKO]} numberOfLines={1}>
-                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · la règle dit ${cm(spec.std)} cm`}
+                    {`Trop ${hauteurKO.sens === 'trop bas' ? 'bas' : 'haut'} · ${hauteurKO.limite}`}
                   </Text>
                 ) : null}
               </View>
@@ -3427,6 +3437,12 @@ const getStyles = themedStyles((c: Palette) =>
       fontSize: 12.5,
       fontWeight: '700',
       textAlign: 'center',
+      // Le trait du plafond barrait « Trop haut » : comme les cotes, ces mots
+      // ont leur fond. Au-dessus ou au-dessous, ils ne couvrent pas l'appareil.
+      backgroundColor: c.surface,
+      borderRadius: 6,
+      overflow: 'hidden',
+      paddingHorizontal: 4,
       textShadowColor: c.surface,
       textShadowOffset: { width: 0, height: 0 },
       textShadowRadius: 4,

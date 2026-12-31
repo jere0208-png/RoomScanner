@@ -34,6 +34,8 @@ import {
   coffretDuPlan,
 } from './nfc15100';
 import type { RoomKind } from './furniture';
+import { suivreLesReperes, type Reperes } from './reperes';
+import { circuitMarks, differentielMarks } from './schema';
 
 /** L'icône Solar de chaque usage du tableau (`USAGES_DU_TABLEAU`). */
 const ICONE_DE_L_USAGE: Record<string, IconeSolaire> = {
@@ -85,7 +87,9 @@ export interface EtiquetteDuModule {
  * LES ÉTIQUETTES DU RAIL, dans l'ordre où on les lit : rangée après rangée,
  * de gauche à droite. Les disjoncteurs (et ce qui en tient lieu) se numérotent
  * Q1, Q2… ; les différentiels ID1, ID2… ; l'interrupteur général IG, le
- * parafoudre PF, le répartiteur R, le disjoncteur d'abonné AG.
+ * parafoudre PF, le répartiteur R, le disjoncteur d'abonné AG. Un tableau
+ * tiré du plan porte les repères du PLAN (C5, ID2) : le rail et l'étiquette
+ * de la prise disent le même.
  */
 export function etiquettesDuTableau(t: TableauExistant): Map<string, EtiquetteDuModule> {
   const impl = implanter(t);
@@ -99,7 +103,8 @@ export function etiquettesDuTableau(t: TableauExistant): Map<string, EtiquetteDu
   const out = new Map<string, EtiquetteDuModule>();
   for (const { depart: d } of ordre) {
     const repere =
-      d.organe === 'interrupteur'
+      d.repere ??
+      (d.organe === 'interrupteur'
         ? suivant('IG', true)
         : d.organe === 'agcp'
           ? suivant('AG', true)
@@ -109,7 +114,7 @@ export function etiquettesDuTableau(t: TableauExistant): Map<string, EtiquetteDu
               ? suivant('R', true)
               : d.organe === 'differentiel'
                 ? suivant('ID', false)
-                : suivant('Q', false);
+                : suivant('Q', false));
     const calibre =
       d.organe === 'differentiel'
         ? `${d.sensibilite ?? 30} mA${d.typeDiff ? ` ${d.typeDiff}` : ''}`
@@ -170,10 +175,13 @@ export function tableauDepuisLePlan(
   const poses = new Set<string>();
   let rangee = 0;
   let enTete = MODULES_IG;
+  const marques = circuitMarks(circuits);
+  const marquesDesDiffs = differentielMarks(differentiels);
   const departDe = (c: Circuit, r: number): DepartExistant => {
     const usage = usageDuCircuit(c);
     return {
       id: `plan-${c.id}`,
+      repere: marques.get(c.id),
       organe: 'disjoncteur',
       calibre: c.breaker,
       rangee: r,
@@ -187,9 +195,10 @@ export function tableauDepuisLePlan(
     let r = rangee;
     let rempli = 2 + enTete;
     enTete = 0;
-    const idDiff = `plan-id${i + 1}`;
+    const idDiff = `plan-${marquesDesDiffs[i].toLowerCase()}`;
     departs.push({
       id: idDiff,
+      repere: marquesDesDiffs[i],
       organe: 'differentiel',
       calibre: d.rating,
       sensibilite: 30,
@@ -258,6 +267,8 @@ export function circuitsDuLogement(
   ceiling: CeilingFixture[],
   /** Les meubles : ils disent quelle pièce est une cuisine ouverte. */
   objects: ObjectData[] = [],
+  /** Les numéros gardés avec le plan. */
+  reperes?: Reperes | null,
 ): Circuit[] {
   if (fixtures.length === 0 && ceiling.length === 0) return [];
   const placement = new Map<string, string>();
@@ -284,7 +295,30 @@ export function circuitsDuLogement(
     (id) => rooms.find((r) => r.id === id)?.name,
     nombreDePrincipales(rooms),
     surfaceDuLogement(walls, rooms),
+    reperes,
   );
+}
+
+/**
+ * LES REPÈRES QUE LE PLAN DOIT GARDER, vus sur le logement entier : voir
+ * `suivreLesReperes`.
+ */
+export function reperesDuPlan(
+  plan: {
+    walls: WallSeg[];
+    rooms: (RoomShape & { id: string; name?: string; kind?: RoomKind | null; niveau?: number })[];
+    fixtures?: Fixture[];
+    ceiling?: CeilingFixture[];
+    objects?: ObjectData[];
+  },
+  avant: Reperes | null,
+  ecrire: boolean,
+): Reperes | null {
+  if (!avant && !ecrire) return null;
+  const circuits = circuitsDuLogement(plan.walls, plan.rooms, plan.fixtures ?? [], plan.ceiling ?? [], plan.objects ?? [], avant);
+  // Rien de posé : pas de surface à mesurer pour un tableau qui n'existe pas.
+  const diffs = circuits.length > 0 ? planDifferentials(circuits, surfaceDuLogement(plan.walls, plan.rooms) || undefined, avant) : [];
+  return suivreLesReperes(circuits, diffs, avant, ecrire);
 }
 
 /**
@@ -299,10 +333,11 @@ export function tableauDeReference(
   /** La surface du logement : elle fixe le nombre de différentiels. */
   surface?: number,
   organes: readonly OrganeDuTableau[] = [],
+  reperes?: Reperes | null,
 ): TableauExistant | null {
   if (existant) return existant;
   if (!circuits.some((c) => c.breaker !== null)) return null;
-  return tableauDepuisLePlan(circuits, planDifferentials(circuits, surface), organes);
+  return tableauDepuisLePlan(circuits, planDifferentials(circuits, surface, reperes), organes);
 }
 
 /** La surface au sol du logement, tous niveaux : chaque niveau découpé chez lui. */
