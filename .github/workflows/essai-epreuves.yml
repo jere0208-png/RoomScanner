@@ -20,10 +20,9 @@ jobs:
           if [ "${{ matrix.lot }}" != cible ]; then npx jest --shard=${{ matrix.lot }}/4 > /tmp/ep/tout-${{ matrix.lot }}.txt 2>&1; exit 0; fi
           npx tsc --noEmit > /tmp/ep/tsc.txt 2>&1; npx eslint --quiet src App.tsx __tests__ > /tmp/ep/eslint.txt 2>&1
           npx jest nomsnets motsfixes chiffresduplan pincerrelacher ecranfidele > /tmp/ep/cible.txt 2>&1
-          UPDATE_SNAPSHOTS=1 npx jest renderplan > /tmp/ep/planche.txt 2>&1; cp assets/rendu-reference/plan-*.json /tmp/ep/
+          npx jest renderplan maj-plan2d dezoomdesnoms motssouslesdoigts > /tmp/ep/planche.txt 2>&1
           # Les mêmes épreuves sur la version du patron : elles doivent rougir.
-          cp __tests__/nomsnets.test.tsx tools/epreuves/feuille.ts /tmp/; git checkout -q 761a154 -- src
-          sed -i "s/import { EtiquetteDuPlan, MiseAuNet } from/import { EtiquetteDuPlan } from/; s/new MiseAuNet()/(null as any)/" __tests__/nomsnets.test.tsx
+          git checkout -q 761a154 -- src
           npx jest nomsnets > /tmp/ep/rouge.txt 2>&1; true
       - name: Publier
         if: always()
