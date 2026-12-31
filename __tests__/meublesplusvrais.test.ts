@@ -57,6 +57,15 @@ describe('ce qui sonnait faux', () => {
     }
   });
 
+  it('le bord d’une baignoire et d’un lavabo est d’une pièce : aucune entaille', () => {
+    // Le milieu du rebord, millimètre par millimètre, à travers les anciennes jonctions du cadre.
+    const bain = faire('bathtub', 'baignoire', 1.7, 0.75, 0.56);
+    for (let z = -0.3; z <= 0.3; z += 0.001) for (const x of [-0.815, 0.815]) expect(dessus(bain, x, z)).toBeGreaterThan(0.559);
+    for (let x = -0.78; x <= 0.78; x += 0.001) for (const z of [-0.34, 0.34]) expect(dessus(bain, x, z)).toBeGreaterThan(0.559);
+    const lavabo = faire('sink', 'lavabo', 0.6, 0.45, 0.85);
+    for (let z = -0.15; z <= 0.15; z += 0.001) for (const x of [-0.282, 0.282]) expect(dessus(lavabo, x, z)).toBeGreaterThan(0.849);
+  });
+
   it('vu de dos, un meuble est fermé : le mur de devant s’efface dans la maquette', () => {
     /** Ce qu'un regard de dos, à la hauteur y, touche en premier — et si la face touchée le regarde. */
     const deDos = (m: ModeleLocal, x: number, y: number) => {
@@ -146,6 +155,19 @@ describe('ce qui sonnait faux', () => {
 });
 
 describe('le budget de la fluidité', () => {
+  it('ce qui a gagné en réalisme n’a pas grossi, ni en triangles ni en matières', () => {
+    // Comptés avant : la baignoire 370, le lavabo 534, le meuble bas 468, l'armoire 312.
+    for (const [m, tri, lots] of [
+      [faire('bathtub', 'baignoire', 1.7, 0.75, 0.56), 344, 2],
+      [faire('sink', 'lavabo', 0.6, 0.45, 0.85), 502, 2],
+      [faire('storage', 'meubleBas120', 1.2, 0.6, 0.9), 334, 5],
+      [faire('storage', 'armoire', 1.5, 0.6, 2.1), 222, 5],
+    ] as [ModeleLocal, number, number][]) {
+      expect(m.triangles).toBeLessThanOrEqual(tri);
+      expect(m.groupes.length).toBeLessThanOrEqual(lots);
+    }
+  });
+
   const modeles = CATALOG_ITEMS.map((c) => ({ cle: c.key, m: faire(c.category, c.key, c.w, c.d, c.h) }));
 
   it('aucun meuble du catalogue ne dépasse 3 000 triangles', () => {
