@@ -1,0 +1,42 @@
+# ESSAI SEULEMENT, jamais fusionné : épreuves rapides, repères comparés à l'ancien code, images du banc.
+name: Essai électricité
+on:
+  push:
+    branches: [essai/electricite-2]
+concurrency: { group: essai-electricite, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  epreuves:
+    if: contains(github.event.head_commit.message, '[epreuves]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit && npx eslint --quiet src __tests__
+        if: matrix.part == 1
+      - run: npx jest tour8reperes 2>&1 | tail -150
+        if: always() && matrix.part == 1
+      - run: npx jest --shard=${{ matrix.part }}/4 --testPathIgnorePatterns tour8reperes node_modules > s.txt 2>&1; C=$?; grep -nE "●|^FAIL|^Tests:|^Test Suites:" s.txt | sort -u | head -60; grep -n "●" -A32 s.txt | head -900; exit $C
+        if: always()
+  temoin:
+    if: contains(github.event.head_commit.message, '[temoin]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: neuf }
+      - uses: actions/checkout@v4
+        with: { path: vieux, ref: 761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: (cd vieux && npm ci) && (cd neuf && npm ci)
+      - run: |
+          export PLANS="$PWD/plans.json" RAPPORT="$PWD/rapport.txt"
+          cp neuf/tools/essai-electricite/monter.test.ts vieux/__tests__/
+          cp neuf/tools/essai-electricite/comparer.test.ts neuf/__tests__/
+          (cd vieux && npx jest monter.test 2>&1 | grep -v "^ *at " | tail -40)
+          C=0; (cd neuf && npx jest comparer.test > ../c.txt 2>&1) || C=1; tail -60 c.txt; echo; cat rapport.txt; exit $C
