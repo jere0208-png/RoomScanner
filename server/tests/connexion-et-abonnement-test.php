@@ -14,6 +14,22 @@ require __DIR__ . '/abonnement-au-depot-test.php';
 ob_end_clean();
 $echecs = 0;
 
+// ---- 1. L'identité Google : `google:` et des chiffres, rien d'autre.
+\define('SECRET_HMAC', 'secret-de-banc');
+eval('namespace Banc; ' . morceau($api, 'function preuveRefusee('));
+$signer = fn(string $id, string $email, string $prenom) => hash_hmac('sha256', "$id|$email|$prenom", SECRET_HMAC);
+$db = base();
+$corps = ['email' => 'moi@exemple.fr', 'prenom' => 'Léa', 'sig' => $signer('google:42', 'moi@exemple.fr', 'Léa')];
+attendre('Google : une identité signée passe', preuveRefusee($db, 'google:42', $corps) === null);
+attendre('Google : une autre signature, non', preuveRefusee($db, 'google:43', $corps) !== null);
+foreach (['google:', 'google:4 2', "google:42\n", 'google:abc'] as $id) {
+  attendre('Google : identité mal formée refusée, même signée : ' . json_encode($id),
+    preuveRefusee($db, $id, ['sig' => $signer($id, '', '')]) !== null);
+}
+attendre('seule une identité bien formée peut administrer',
+  !\estAdminParmi(['email' => 'patron@exemple.fr'], 'google:abc', ['patron@exemple.fr'])
+  && \estAdminParmi(['email' => 'patron@exemple.fr'], 'google:42', ['patron@exemple.fr']));
+
 // ---- 6. Le journal ne cite pas MySQL.
 if (!class_exists('\mysqli_sql_exception')) {
   eval('class mysqli_sql_exception extends RuntimeException {}');

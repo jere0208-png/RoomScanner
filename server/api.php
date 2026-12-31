@@ -586,6 +586,10 @@ function preuveRefusee(mysqli $db, string $identifiant, array $corps, ?array &$c
     return null;
   }
   if (strncmp($identifiant, 'google:', 7) === 0) {
+    // Un identifiant Google n'est fait que de chiffres : le reste ne vient pas de lui.
+    if (!identiteGoogle($identifiant)) {
+      return 'Connexion Google non vérifiée : recommencez.';
+    }
     // La signature que auth-google.php a posée sur l'identité reçue de Google.
     $attendue = hash_hmac(
       'sha256',
