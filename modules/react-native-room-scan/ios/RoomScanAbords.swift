@@ -67,6 +67,8 @@ struct AbordsDesBaies {
     /// Pixels regardés, et ceux dont l'iPhone n'était pas sûr.
     var lus = 0
     var faibles = 0
+    /// D'où on l'a regardée : plus d'un côté du mur, moins de l'autre.
+    var cote = 0
   }
 
   private struct Zone {
@@ -163,6 +165,7 @@ struct AbordsDesBaies {
          abs(simd_dot(z.ex, neuve.ex)) > 0.99 { continue }
       var refaite = neuve
       refaite.regard = z.regard
+      if simd_dot(z.nz, neuve.nz) < 0 { refaite.regard.cote = -z.regard.cote }
       for lot in z.cases {
         for p in lot { _ = refaite.ajouter(p, tirage: tirer()) }
       }
@@ -196,6 +199,7 @@ struct AbordsDesBaies {
       if !loin {
         zones[i].regard.pres += 1
         if !vite { zones[i].regard.lent += 1 }
+        zones[i].regard.cote += z.place(o.position).z > 0 ? 1 : -1
       }
     }
     guard !vite else { return nil }
@@ -238,14 +242,21 @@ struct AbordsDesBaies {
    CE QU'ON A DE CETTE BAIE, TELLE QUE ROOMPLAN LA LIVRE : ses points en
    millimètres dans son repère (le long du mur, depuis son haut, vers la
    pièce), à la suite, et ce qu'on a regardé. Le nuage général complète une
-   baie que RoomPlan n'a annoncée qu'après coup. Vide : on ne sait pas de quel
-   côté est la pièce.
+   baie que RoomPlan n'a annoncée qu'après coup. La pièce est du côté d'où on
+   l'a regardée : un scan court fait sur place n'a presque pas de chemin. À
+   défaut, le chemin ; à défaut des deux, rien.
    */
   func rendre(
     _ b: LectureDuRelief.Boite, id: String, nuage: [SIMD3<Float>], sommets: [SIMD3<Float>], trajet: [Float]
   ) -> [String: Any]? {
-    guard let z = Zone(id, b),
-          let cote = LectureDuRelief.coteDeLaPiece(centre: z.centre, normale: z.nz, trajet: trajet) else { return nil }
+    guard let z = Zone(id, b) else { return nil }
+    var votes = 0
+    for s in zones {
+      let d = z.place(s.point(0, 0))
+      if abs(d.x) < 0.4, abs(d.y) < 0.4, abs(d.z) < 0.4 { votes += simd_dot(s.nz, z.nz) > 0 ? s.regard.cote : -s.regard.cote }
+    }
+    let vuDe: Float? = votes == 0 ? nil : (votes > 0 ? 1 : -1)
+    guard let cote = vuDe ?? LectureDuRelief.coteDeLaPiece(centre: z.centre, normale: z.nz, trajet: trajet) else { return nil }
     func pris(_ p: SIMD3<Float>) -> SIMD3<Float>? {
       var q = z.place(p)
       q.z *= cote

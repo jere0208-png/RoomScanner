@@ -135,10 +135,18 @@ func lesAbords() {
   let voisine = rendu(court, "v", fenetre(2.6))
   verifier("la fenêtre voisine n'hérite pas du regard", regard(voisine)["champ"] == 0)
 
-  // De l'autre côté du mur : la saillie est derrière.
-  let derriere = court.rendre(fenetre(), id: "f", nuage: [], sommets: [], trajet: (0..<8).flatMap { [Float($0) * 0.1, -2.0] })
-  verifier("vu de l'autre pièce, le coffre n'avance pas", Compte(derriere).face == 0)
-  verifier("sans chemin, on ne devine pas le côté", court.rendre(fenetre(), id: "f", nuage: [], sommets: [], trajet: []) == nil)
+  // Le côté de la pièce : d'où on l'a regardée, même sans avoir marché.
+  let surPlace = court.rendre(fenetre(), id: "f", nuage: [], sommets: [], trajet: [])
+  verifier("un scan fait sur place sait de quel côté est la pièce", Compte(surPlace).face == bouge.face)
+  let tournee = B(transform: repere(.pi, SIMD3(0, 1.5, 0)), dimensions: SIMD3(1.2, 1.0, 0))
+  verifier("et RoomPlan peut retourner la fenêtre", Compte(court.rendre(tournee, id: "f", nuage: [], sommets: [], trajet: [])).face == bouge.face)
+  // Jamais annoncée pendant le scan : le nuage général et le chemin en tiennent lieu.
+  let tard = AbordsDesBaies()
+  let grains = ancien.points()
+  let dici = Compte(tard.rendre(fenetre(), id: "f", nuage: grains, sommets: [], trajet: debout))
+  let dela = Compte(tard.rendre(fenetre(), id: "f", nuage: grains, sommets: [], trajet: (0..<8).flatMap { [Float($0) * 0.1, -2.0] }))
+  verifier("annoncée après coup : ce que le nuage en a ; vue de l'autre pièce, rien n'avance", dici.face > 0 && dela.face == 0, "\(dici.face), \(dela.face)")
+  verifier("ni regard ni chemin : on ne devine pas le côté", tard.rendre(fenetre(), id: "f", nuage: grains, sommets: [], trajet: []) == nil)
 
   // Une minute sur place : la mémoire et ce qu'on envoie restent bornés, les proportions aussi.
   let t = Date()
