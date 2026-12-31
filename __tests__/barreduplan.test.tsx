@@ -60,6 +60,12 @@ describe('la barre du bas', () => {
     }
   });
 
+  it('à cinq, chaque case prend la largeur de son mot : « Murs droits » ne se coupe plus', () => {
+    const t = monter(<ToolPill icon="square" label="Murs droits" active={false} auMot onPress={rien} />);
+    const boite = t.root.findAll((n) => typeof n.type === 'string')[0];
+    expect(StyleSheet.flatten(boite.props.style)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 });
+  });
+
   it('le nombre de calques allumés se dit à VoiceOver, sans pastille à l’écran', () => {
     const t = monter(<ToolPill icon="points" label="Afficher" active={false} compte={3} onPress={rien} />);
     const b = t.root.findByType(Presse);
