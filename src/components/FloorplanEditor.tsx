@@ -3596,7 +3596,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       new Map(
         walls.flatMap((w) => [
           [w.id, coteDuRefend(walls, w, parts)] as const,
-          ...(runsAuNu.get(w.id) ?? []).map((run, ri) => [`${w.id}#${ri}`, coteDuRefend(walls, w, parts, run.t0, run.t1)] as const),
+          ...(runsAuNu.get(w.id) ?? []).map((run, ri) => [cleDuTroncon(w.id, ri), coteDuRefend(walls, w, parts, run.t0, run.t1)] as const),
         ]),
       ),
     [walls, parts, runsAuNu],
@@ -3628,7 +3628,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     };
     for (const w of walls) {
       if (detail === 0 || dehorsDesMurs.get(w.id)) noter(w.id, w, 0, 1);
-      if (detail === 1) (runsAuNu.get(w.id) ?? []).forEach((run, ri) => noter(`${w.id}#${ri}`, w, run.t0, run.t1));
+      if (detail === 1) (runsAuNu.get(w.id) ?? []).forEach((run, ri) => noter(cleDuTroncon(w.id, ri), w, run.t0, run.t1));
     }
     return out;
   }, [showMeasures, mapping, layout, walls, detail, runsAuNu, dehorsDesMurs]);
@@ -3786,7 +3786,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if ((run.t1 - run.t0) * norm < (pleinCadre ? 26 : 19)) return;
           // Le tronçon a ses propres bouts : c'est SA portion visible qui
           // compte, pas celle du mur entier.
-          const cle = `${w.id}#${ri}`;
+          const cle = cleDuTroncon(w.id, ri);
           if (!demandee(cle)) return;
           const mil = milieuDe(cle, a, b, run.t0, run.t1);
           const texte = run.length.toFixed(2).replace('.', ',');
@@ -3914,7 +3914,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         totale (31/12/2026).
       */
       const large = pleinCadre ? car.wpx : Math.min(car.wpx, Math.max(...lignesDuNom(car, 1, true).lignes.map((l, i) => largeurDuMot(car.textes[i].t) * l.corps)) + 6);
-      return { x: q.x - (large * k) / 2, y: q.y - (car.hpx * k) / 2, w: large * k, h: car.hpx * k };
+      const haut = pleinCadre ? car.hpx : car.hpx - 6 * car.echelle;
+      return { x: q.x - (large * k) / 2, y: q.y - (haut * k) / 2, w: large * k, h: haut * k };
     });
     /*
       LES MEUBLES ET LES MENUISERIES RÉSERVENT LEUR PLACE — revue des six
@@ -4023,7 +4024,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [etapesDesCotes, detail, rangDesCotes, pleinCadre, showMeasures]);
   /** Et celles dont le mur sort de l'écran : elles seules se recalent, au milieu de ce qu'on en voit. */
   const cotesArbitrees = useMemo(() => {
-    const recalees = Object.keys(milieux).map((cle) => `${cle.includes('#') ? 'r' : 'w'}:${cle}`);
+    const recalees = Object.keys(milieux).map((cle) => `${cle.includes(TRONCON) ? 'r' : 'w'}:${cle}`);
     if (!recalees.length || !mMots) return cotesPosees;
     const reste = new Map([...cotesPosees.poses].filter(([id]) => !recalees.includes(id)));
     const { m, tailles, prises } = cotesPosees;
@@ -5053,10 +5054,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const { angle } = lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour);
       (runsAuNu.get(w.id) ?? []).forEach((run, ri) => {
         // Où elle s'écrit, et si elle s'écrit : le placement a déjà tranché.
-        const pose = cotesArbitrees.poses.get(`r:${w.id}#${ri}`);
+        const pose = cotesArbitrees.poses.get(`r:${cleDuTroncon(w.id, ri)}`);
         if (!pose) return;
         out.push({
-          cle: `r:${w.id}#${ri}`,
+          cle: `r:${cleDuTroncon(w.id, ri)}`,
           en: pose,
           mot: (
             // Les cotes d'un mur tiré reviennent au lâcher, à leur place.
@@ -6084,7 +6085,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     if (showMeasures)
       for (const [id, q] of cotesArbitrees.poses) {
         const taille = cotesArbitrees.tailles.get(id);
-        if (taille && !mursTus.has(id.startsWith('r:') ? id.slice(2, id.lastIndexOf('#')) : id.slice(2))) noms.push(autourDe(porterLaPlace(q, mMots, mapping), { w: taille.w + 2, h: taille.h + 4 }));
+        if (taille && !mursTus.has(id.startsWith('r:') ? id.slice(2, id.lastIndexOf(TRONCON)) : id.slice(2))) noms.push(autourDe(porterLaPlace(q, mMots, mapping), { w: taille.w + 2, h: taille.h + 4 }));
       }
     const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour), noms, layout);
     return lignes.map(({ from, to, texte }, i) => {
@@ -6157,7 +6158,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             */
             const ri = (runsAuNu.get(w.id) ?? []).findIndex((x) => x.kind === 'mur' && x.t0 === pierRun.t0);
             const enMetres = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
-            const pose = cotesArbitrees.poses.get(`r:${w.id}#${ri}`) ?? placeDuChoisi(w, pierRun.t0, pierRun.t1, enMetres(pierRun.length), `${w.id}#${ri}`);
+            const pose = cotesArbitrees.poses.get(`r:${cleDuTroncon(w.id, ri)}`) ?? placeDuChoisi(w, pierRun.t0, pierRun.t1, enMetres(pierRun.length), cleDuTroncon(w.id, ri));
             if (!pose) return null;
             // « 2,50 m » est plus long que le « 2,50 » qu'il repasse : s'il
             // touche le chiffre voisin, il garde le mot du gris.
@@ -6171,7 +6172,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             });
             return (
               <CoteEcrite
-                key={`${w.id}#${ri}`}
+                key={cleDuTroncon(w.id, ri)}
                 place={{ x: pose.x, y: pose.y, pied: pose.attache ?? pose.pied }}
                 angle={angle}
                 texte={touche ? mesure.replace(' m', '') : mesure}
@@ -7853,6 +7854,14 @@ interface CotesRangees {
   prises: Boite[];
 }
 const SANS_PLACES = new Map<string, Place>();
+/**
+ * LE TRONÇON D'UN MUR A SA MARQUE À LUI. Un mur coupé à une jonction s'appelle
+ * déjà « m0#1 » : le tronçon 1 du mur « m0 » portait le même nom. Que le mur
+ * « m0#1 » sorte de l'écran, et la fenêtre de « m0 », en plein milieu, perdait
+ * sa cote (31/12/2026).
+ */
+const TRONCON = '|';
+const cleDuTroncon = (mur: string, rang: number) => `${mur}${TRONCON}${rang}`;
 /** D'un rang de cotes au suivant, devant une façade : l'entière au-delà du détail. */
 const RANG_DES_COTES = 14;
 /** D'une étape à la suivante, un cinquième de place en plus. */
