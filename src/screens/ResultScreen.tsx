@@ -4341,8 +4341,8 @@ export function ResultScreen() {
     setPrompt({
       title: 'Longueur du mur',
       subtitle: interieure
-        ? `Mesure à l’intérieur. Le bout ${reste} ne bouge pas.`
-        : `Mesure à l’axe du mur. Le bout ${reste} ne bouge pas.`,
+        ? `Mesure intérieure. Le bout ${reste} reste là.`
+        : `Mesure à l’axe. Le bout ${reste} reste là.`,
       value: cote.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,

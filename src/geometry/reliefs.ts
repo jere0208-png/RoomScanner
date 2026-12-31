@@ -9,7 +9,7 @@
  * Ce bilan part avec le journal et le diagnostic. Des nombres, jamais de
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
-import type { FilDuRelief, MesuresDuScan, ScanResult } from 'react-native-room-scan';
+import type { FilDuRelief, HautDeBaie, MesuresDuScan, ScanResult } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 
 export interface BilanDesReliefs {
@@ -18,11 +18,66 @@ export interface BilanDesReliefs {
   coffres: number;
   /** Pourquoi les autres n'en portent pas ; « nonVu » compte aussi les baies sans un seul point. */
   ecartes: Partial<Record<RaisonDuProfil, number>>;
+  /** Le haut de chaque baie, tranché (`geometry/hautDeBaie`) ; absent d'un relevé d'avant. */
+  hauts?: BilanDesHauts;
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus'>): BilanDesReliefs {
+/**
+ * COFFRE, RIEN, DOUTE, PAS REGARDÉ : quatre comptes, et pourquoi. « Regardé,
+ * rien » et « pas regardé » ne se confondent jamais. `mesures` : ce qui a
+ * emporté chaque décision, pour régler le lecteur sur un vrai iPhone — ni
+ * place, ni largeur, ni nom.
+ */
+export interface BilanDesHauts {
+  coffre: number;
+  rien: number;
+  doute: number;
+  pasRegarde: number;
+  raisons: Record<string, number>;
+  mesures: {
+    etat: HautDeBaie['etat'];
+    raison?: HautDeBaie['raison'];
+    /** Largeur vue au-dessus (%), avancée et plis (mm), dessous vu (%), pente des bords (‰), points de la face. */
+    vu: number;
+    avance?: number;
+    plis?: number;
+    dessous?: number;
+    pente?: number;
+    face?: number;
+    accord?: boolean;
+    regard?: HautDeBaie['regard'];
+  }[];
+}
+
+const HAUTS_MAX = 24;
+
+export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts {
+  const out: BilanDesHauts = { coffre: 0, rien: 0, doute: 0, pasRegarde: 0, raisons: {}, mesures: [] };
+  for (const h of Object.values(hauts)) {
+    out[h.etat]++;
+    if (h.raison) out.raisons[h.raison] = (out.raisons[h.raison] ?? 0) + 1;
+    if (out.mesures.length >= HAUTS_MAX) continue;
+    const p = h.preuves;
+    out.mesures.push({
+      etat: h.etat,
+      ...(h.raison ? { raison: h.raison } : {}),
+      vu: Math.round(h.vu * 100),
+      ...(h.coffre ? { avance: Math.round(h.coffre.avance * 1000) } : {}),
+      ...(p ? { plis: Math.round(p.plis * 1000), dessous: Math.round(p.dessous * 100), pente: Math.round(p.pente * 1000), face: p.face } : {}),
+      ...(h.accord !== undefined ? { accord: h.accord } : {}),
+      ...(h.regard ? { regard: h.regard } : {}),
+    });
+  }
+  return out;
+}
+
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
   const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {} };
+  if (r.hauts) {
+    const hauts = bilanDesHauts(r.hauts);
+    return { ...out, coffres: hauts.coffre, hauts };
+  }
   for (const b of baies) {
     const p = r.dessus?.[b.id];
     const lu = p ? lireLeProfil(p) : { coffre: null, raison: 'nonVu' as const };
@@ -57,6 +112,19 @@ const POURQUOI: Record<string, string> = {
   muetRoomPlan: 'RoomPlan le dit allumé, mais ne rend rien',
   perdu: 'vu pendant le scan, disparu à la fin',
   fin: 'l’image de fin manquait',
+};
+/** Le haut d'une baie : pourquoi pas regardé, ou pourquoi pas posé. */
+const HAUT: Record<string, string> = {
+  horsChamp: 'jamais dans l’image',
+  loin: 'de trop loin',
+  vite: 'trop vite',
+  sansPoint: 'l’iPhone n’y a rien lu de sûr',
+  cote: 'côté de la pièce inconnu',
+  sansDessous: 'sans dessous visible',
+  boite: 'peut-être un climatiseur ou un meuble',
+  irregulier: 'trop peu de points',
+  profond: 'plus de 30 cm',
+  maillageSeul: 'vu par le maillage seul',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -131,7 +199,23 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       out.push(`Carreaux de mur : ${dire('maillage', l.maillage)} · ${dire('profondeur', l.profondeur)}`);
     }
   }
-  if (b && b.baies > 0) {
+  if (b?.hauts && b.baies > 0) {
+    const h = b.hauts;
+    const dire = (etat: HautDeBaie['etat'], un: string, plusieurs: string) => {
+      const n = h[etat];
+      if (n === 0) return [];
+      const causes = [...new Set(h.mesures.filter((x) => x.etat === etat).map((x) => HAUT[x.raison ?? '']).filter(Boolean))];
+      return [`${n} ${n > 1 ? plusieurs : un}${etat !== 'rien' && causes.length > 0 ? ` (${causes.join(', ')})` : ''}`];
+    };
+    out.push(
+      [
+        `Haut de ${pluriel(b.baies, 'baie')} : ${pluriel(h.coffre, 'coffre')}`,
+        ...dire('rien', 'regardée, rien', 'regardées, rien'),
+        ...dire('doute', 'avancée non posée', 'avancées non posées'),
+        ...dire('pasRegarde', 'pas regardée', 'pas regardées'),
+      ].join(' · '),
+    );
+  } else if (b && b.baies > 0) {
     const nonVu = b.ecartes.nonVu ?? 0;
     // Quelque chose avance, sans être sûr : un rideau, un climatiseur, un meuble.
     const doutes = [...DOUTES].reduce((n, r) => n + (b.ecartes[r] ?? 0), 0);

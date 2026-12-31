@@ -352,6 +352,41 @@ export interface MesuresDuScan {
 }
 
 /**
+ * CE QU'ON A VU AU HAUT D'UNE BAIE (natif : `AbordsDesBaies`). Des points en
+ * millimètres, à la suite : le long du mur depuis son axe, depuis son haut,
+ * vers la pièce. Et ce qu'on a regardé, en images : son dessus dans le champ,
+ * d'assez près, assez lentement ; puis les pixels pris, et ceux dont l'iPhone
+ * doutait. Lus à l'arrivée, puis jetés (`geometry/hautDeBaie`).
+ */
+export interface AbordsDeBaie {
+  profondeur: number[];
+  maillage: number[];
+  regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
+}
+
+/** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
+export interface HautDeBaie {
+  etat: 'rien' | 'coffre' | 'pasRegarde' | 'doute';
+  raison?:
+    /** Autre chose qu'un coffre, reconnu : on ne pose rien, on ne doute pas. */
+    | 'plis' | 'mince' | 'detache' | 'retombee' | 'profond' | 'etroit' | 'haut'
+    /** Une boîte sans dessous vu ; une boîte qui peut être un climatiseur ou un meuble ; vue par le maillage seul. */
+    | 'sansDessous' | 'boite' | 'irregulier' | 'maillageSeul'
+    /** Pas regardé : jamais dans le champ, trop loin, trop vite, sans un point sûr, côté de la pièce inconnu. */
+    | 'horsChamp' | 'loin' | 'vite' | 'sansPoint' | 'cote';
+  /** Dans le repère de la baie (m) : ce qu'il avance, son bas et son haut, ses bouts. */
+  coffre?: { avance: number; bas: number; haut: number; gauche: number; droite: number };
+  /** Ce qui a emporté la décision. */
+  preuves?: { face: number; plis: number; dessous: number; pente: number; colle: number };
+  /** Part de la largeur de la baie vue au-dessus d'elle (0 à 1). */
+  vu: number;
+  /** Les deux matières s'accordent-elles ? Absent : une seule parlait. */
+  accord?: boolean;
+  /** Ce qu'on a regardé (voir `AbordsDeBaie`). */
+  regard?: AbordsDeBaie['regard'];
+}
+
+/**
  * Résultat d'un scan : le logement d'un seul tenant.
  *
  * Le natif ne cherche PAS à découper en pièces — c'est le JS qui les déduit
@@ -406,6 +441,10 @@ export interface ScanResult {
       oriente?: boolean;
     }
   >;
+  /** Le haut de chaque baie, brut ; ôté dès l'arrivée, remplacé par `hauts`. */
+  abords?: Record<string, AbordsDeBaie>;
+  /** Le même, tranché ; absent d'un relevé d'avant. */
+  hauts?: Record<string, HautDeBaie>;
   /**
    * L'ENCADREMENT RÉEL DE CHAQUE BAIE, par identifiant de surface : à
    * travers chaque tableau (gauche vers le bout A, droite vers le bout B) et

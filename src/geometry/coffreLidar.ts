@@ -21,6 +21,7 @@
  * PAS sur le mur voisin : là, ce serait une retombée de plafond. Le natif
  * mesure donc aussi une bande témoin, à côté de la baie.
  */
+import type { HautDeBaie } from 'react-native-room-scan';
 import type { WallSeg } from './floorplan';
 
 /** Ce que le natif mesure au-dessus d'une baie (voir `profilsAuDessus`). */
@@ -239,11 +240,16 @@ const auCentimetre = (m: number) => Math.round(m * 100) / 100;
  * lisent déjà) et sa saillie (`coffreSaillie`, qui le dessine en volume).
  * Un coffre déjà déclaré garde sa hauteur. Si la baie avait été cadrée sous
  * un tablier, elle remonte jusque sous le coffre.
+ *
+ * `hauts` : les baies tranchées (`geometry/hautDeBaie`), et elles seules
+ * comptent. `dessus` ne sert plus qu'aux relevés d'avant.
  */
 export function avecCoffresDuLidar(
   segments: WallSeg[],
   dessus: Record<string, ProfilDessus> | undefined,
+  hauts?: Record<string, HautDeBaie>,
 ): WallSeg[] {
+  if (hauts) return segments.map((s) => (s.type === 'wall' || !hauts[s.id] ? s : avecSonHaut(s, hauts[s.id])));
   if (!dessus) return segments;
   return segments.map((s) => {
     if (s.type === 'wall') return s;
@@ -251,13 +257,40 @@ export function avecCoffresDuLidar(
     if (!p) return s;
     const c = coffreDuProfil(p);
     if (!c) return s;
-    const remonte = c.baieDessous ? auCentimetre(c.bas) : 0;
-    return {
-      ...s,
-      height: s.height + remonte,
-      yCenter: s.yCenter + remonte / 2,
-      coffre: s.coffre ?? auCentimetre(c.hauteur),
-      coffreSaillie: auCentimetre(c.saillie),
-    };
+    return poser(s, {
+      hauteur: auCentimetre(c.hauteur),
+      saillie: auCentimetre(c.saillie),
+      remonte: c.baieDessous ? auCentimetre(c.bas) : 0,
+    });
   });
+}
+
+const poser = (s: WallSeg, c: NonNullable<WallSeg['coffrePropose']>): WallSeg => ({
+  ...s,
+  height: s.height + c.remonte,
+  yCenter: s.yCenter + c.remonte / 2,
+  coffre: s.coffre ?? c.hauteur,
+  coffreSaillie: c.saillie,
+});
+
+function avecSonHaut(s: WallSeg, h: HautDeBaie): WallSeg {
+  const baie: WallSeg = { ...s, hautVu: h.etat };
+  const c = h.coffre;
+  if (!c) return baie;
+  // Le mur au-dessous de lui est encore la baie : un tablier l'avait rabotée.
+  const remonte = h.preuves?.colle === 1 && c.bas >= 0.08 ? auCentimetre(c.bas) : 0;
+  const mesure = { hauteur: auCentimetre(c.haut - c.bas), saillie: auCentimetre(c.avance), remonte };
+  if (h.etat === 'coffre') return poser(baie, mesure);
+  return h.raison === 'profond' && !s.coffre ? { ...baie, coffrePropose: mesure } : baie;
+}
+
+/** Les baies dont on attend encore la réponse. */
+export const coffresADemander = (baies: readonly WallSeg[]): WallSeg[] =>
+  baies.filter((o) => o.coffrePropose && !o.coffre && !o.coffreRefuse);
+
+/** La baie, une fois la réponse donnée. */
+export function repondreAuCoffre(o: WallSeg, oui: boolean): WallSeg {
+  const { coffrePropose: p, ...baie } = o;
+  if (!p) return o;
+  return oui ? poser(baie, p) : { ...baie, coffreRefuse: true };
 }

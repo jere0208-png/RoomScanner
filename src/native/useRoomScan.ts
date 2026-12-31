@@ -10,6 +10,7 @@ import { useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
 import { phraseEnergie } from '../ui/energie';
 import { bilanDuReleve } from '../geometry/bilan';
+import { avecLesHautsLus } from '../geometry/hautDeBaie';
 import { bilanDesReliefs, reliefsNonLus } from '../geometry/reliefs';
 import { useBilanStore, type BilanAffiche } from '../store/bilanStore';
 import { filtrerAuNiveau, niveauDe, nomDuNiveau } from '../geometry/floorplan';
@@ -604,7 +605,9 @@ function resumerLeReleve() {
       const depart = Date.now();
       try {
         // Le post-traitement RoomPlan prend quelques secondes.
-        const brut = await RoomScan.stop();
+        const rendu = await RoomScan.stop();
+        // Le haut de chaque baie se tranche ici, une fois ; ses points s'arrêtent là.
+        const brut = rendu && avecLesHautsLus(rendu);
         // Le relevé tel que RoomPlan l'a rendu, pour pouvoir l'envoyer
         // (profil › Diagnostic) avec les cotes prises au mètre.
         if (brut) garderLeReleveBrut(brut, etage !== null ? 'etage' : complement ? 'complement' : 'scan');

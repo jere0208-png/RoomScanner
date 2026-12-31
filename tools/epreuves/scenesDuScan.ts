@@ -16,7 +16,7 @@
 export type Matiere = 'aplati' | 'fin' | 'profondeur';
 export type Point = [u: number, v: number, w: number];
 export type Famille =
-  | 'coffre' | 'rideau' | 'cantonniere' | 'cantonniere2cm' | 'tissuTendu' | 'store' | 'climatiseur' | 'meubleHaut'
+  | 'coffre' | 'rideau' | 'cantonniere' | 'cantonniere2cm' | 'tissuTendu' | 'store' | 'climatiseur' | 'meubleHaut' | 'coffreProfond' | 'meubleProfond'
   | 'murNu' | 'affleurant' | 'petitRelief';
 
 /** Ce que le lecteur reçoit. */
@@ -48,7 +48,41 @@ export interface Scene {
 }
 
 /** Ce que la simulation impose à toutes les matières (m, points/m²). */
-export const SIMULATION = { bruit: 0.01, densite: 350, arrondi: 0.02, trous: 0.2, derive: 0.02 };
+export const SIMULATION = {
+  bruit: 0.01, densite: 350, arrondi: 0.02, trous: 0.2, derive: 0.02,
+  /** Combien de passages devant la fenêtre, et combien de points au mètre carré à chacun. */
+  passages: 3, rayons: 700,
+  /**
+   * LE LISSAGE DE LA PROFONDEUR (rayon, m) : le laser ne donne que quelques
+   * centaines de points, Apple devine le reste d'après l'image. Une marche
+   * devient une pente, et une pente ressemble à un dessous. 0 : idéal.
+   */
+  lisse: 0,
+  /**
+   * QUEL POINT PASSE POUR UNE ARÊTE. `idéal` : aucun n'est écarté. `voisin` :
+   * la règle du nuage général, 3 % d'écart avec un voisin ; elle jette le
+   * dessous des boîtes. `pente` : celle des abords des baies (`verser(dans:
+   * &abords)`), une pente régulière est une surface.
+   */
+  aretes: 'ideal' as 'ideal' | 'voisin' | 'pente',
+  /** Jusqu'où l'on a visé, au-dessus de la baie (m) ; la part du dessous des boîtes que le capteur sait lire. */
+  viseJusque: 9, dessousLu: 1,
+};
+/** Les conditions où le lecteur doit rester honnête, de la meilleure à la pire. */
+export const CONDITIONS: Record<string, Partial<typeof SIMULATION>> = {
+  'profondeur idéale': {},
+  // Tout le reste écarte les arêtes comme le fait le natif.
+  'bon scan': { aretes: 'pente' },
+  'bon scan, arêtes à l’ancienne': { aretes: 'voisin' },
+  // Deux à trois secondes sur la fenêtre, un pixel de profondeur sur quatre…
+  'scan court': { passages: 1, rayons: 2100, aretes: 'pente' },
+  // … et ce que laissait un pixel sur trente-six.
+  'scan court, à l’ancienne': { passages: 1, rayons: 350, aretes: 'voisin' },
+  'bruit double': { bruit: 0.02, aretes: 'pente' },
+  'lissé sur 2 cm': { lisse: 0.02, aretes: 'pente' },
+  'dessous illisible': { dessousLu: 0 },
+  'haut jamais visé': { viseJusque: 0.02, aretes: 'pente' },
+};
 export const SEUILS = {
   coffres: 40, trouves: 36,
   pieges: 100, inventes: 1, questions: 15,
@@ -107,6 +141,9 @@ export function tirer(famille: Famille, h: Hasard, deTravers = false): Scene {
     case 'store': boite(demi + 0.05, 0, h.entre(0.07, 0.11), h.entre(0.06, 0.1)); break;
     case 'climatiseur': boite(h.entre(0.36, 0.46), h.entre(0.02, 0.17), h.entre(0.25, 0.32), h.entre(0.18, 0.24), h.entre(-0.15, 0.15)); break;
     case 'meubleHaut': boite(demi + h.entre(-0.1, 0.2), h.entre(0.03, 0.08), h.entre(0.3, 0.38), h.entre(0.24, 0.35)); break;
+    // Hors de la grille des 240 : la seule question qui reste, et ce qui ne doit pas la poser.
+    case 'coffreProfond': boite(demi + h.entre(0, 0.1), 0, h.entre(0.25, 0.4), h.entre(0.32, 0.48)); break;
+    case 'meubleProfond': boite(demi + h.entre(0.3, 0.7), h.entre(0, 0.08), h.entre(0.35, 0.42), h.entre(0.32, 0.45), h.entre(-0.3, 0.3)); break;
     case 'murNu': break;
   }
   return s;
@@ -148,6 +185,47 @@ function toucher(s: Scene, o: Point, d: Point): Point | null {
   return Number.isFinite(t) ? en(t) : null;
 }
 
+/**
+ * L'IMAGE DE PROFONDEUR D'UN ENDROIT, lissée, sans ses arêtes : le natif écarte
+ * un point dont le voisin est à plus de 3 % (`verser`, `RoomScanTexture.swift`).
+ */
+function imageLissee(s: Scene, oeil: Point, demi: number, [vMin, vMax]: [number, number], rayon: number, aretes: string) {
+  const pas = 0.0125;
+  const [L, H] = [Math.ceil((2 * demi) / pas), Math.ceil((vMax - vMin) / pas)];
+  const vers = (i: number, j: number): Point => [-demi + (i + 0.5) * pas - oeil[0], vMin + (j + 0.5) * pas - oeil[1], -oeil[2]];
+  const brut = new Float64Array(L * H).fill(NaN);
+  for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) {
+    const p = toucher(s, oeil, vers(i, j));
+    if (p) brut[j * L + i] = (oeil[2] - p[2]) / oeil[2];
+  }
+  const r = Math.round(rayon / pas);
+  const lisser = (de: Float64Array, dx: number, dy: number) => {
+    const a = new Float64Array(L * H).fill(NaN);
+    for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) {
+      let [x, n] = [0, 0];
+      for (let k = -r; k <= r; k++) {
+        const [ii, jj] = [i + k * dx, j + k * dy];
+        const z = ii >= 0 && ii < L && jj >= 0 && jj < H ? de[jj * L + ii] : NaN;
+        if (!Number.isNaN(z)) { x += z; n++; }
+      }
+      if (!Number.isNaN(de[j * L + i])) a[j * L + i] = x / n;
+    }
+    return a;
+  };
+  const z = lisser(lisser(brut, 1, 0), 0, 1);
+  return ([u, v]: Point): Point | null => {
+    const [i, j] = [Math.floor((u + demi) / pas), Math.floor((v - vMin) / pas)];
+    const k = z[j * L + i];
+    // Deux pixels de profondeur font deux à trois centimètres à deux mètres.
+    const en = (x: number, y: number) => (x >= 0 && x < L && y >= 0 && y < H ? z[y * L + x] : NaN);
+    const [d, g, b, h] = [en(i + 2, j), en(i - 2, j), en(i, j - 2), en(i, j + 2)];
+    const permis = aretes === 'pente' ? 0.08 : 0.03;
+    if (Number.isNaN(k) || !(Math.abs(d - k) < permis * k) || !(Math.abs(b - k) < permis * k)) return null;
+    if (aretes === 'pente' && !(Math.abs(d + g - 2 * k) < 0.015 * k && Math.abs(b + h - 2 * k) < 0.015 * k)) return null;
+    return [oeil[0] + (u - oeil[0]) * k, oeil[1] + (v - oeil[1]) * k, oeil[2] * (1 - k)];
+  };
+}
+
 /** Balayer la scène : trois passages, à hauteur d'œil, de 1,5 à 2,5 m du mur. */
 export function balayer(s: Scene, matiere: Matiere, h: Hasard, reglages: Partial<typeof SIMULATION> = {}): ReleveDeBaie {
   const r = { ...SIMULATION, ...reglages };
@@ -159,15 +237,19 @@ export function balayer(s: Scene, matiere: Matiere, h: Hasard, reglages: Partial
     return n - Math.floor(n) < r.trous;
   };
   const bruts: Point[] = [];
-  const rayons = Math.round(2 * demi * (vMax - vMin) * 700);
-  for (let passage = 0; passage < 3; passage++) {
+  const rayons = Math.round(2 * demi * (vMax - vMin) * r.rayons);
+  for (let passage = 0; passage < r.passages; passage++) {
     const oeil: Point = [h.entre(-1.2, 1.2), h.entre(1.3, 1.6), h.entre(1.5, 2.5)];
     // La dérive du suivi : tout le passage glisse d'un bloc.
     const glisse = [0, 1, 2].map(() => (passage === 0 ? 0 : h.entre(-r.derive, r.derive) / 2));
+    const lue = (r.lisse > 0 || r.aretes !== 'ideal') && matiere === 'profondeur' ? imageLissee(s, oeil, demi, [vMin, vMax], r.lisse, r.aretes) : null;
     for (let i = 0; i < rayons; i++) {
       const vers: Point = [h.entre(-demi, demi), h.entre(vMin, vMax), 0];
       if (troue(vers[0], vers[1])) continue;
-      const p = toucher(s, oeil, [vers[0] - oeil[0], vers[1] - oeil[1], vers[2] - oeil[2]]);
+      const p = lue ? lue(vers) : toucher(s, oeil, [vers[0] - oeil[0], vers[1] - oeil[1], vers[2] - oeil[2]]);
+      if (p && p[1] > s.baie.haut + r.viseJusque) continue;
+      // Le dessous d'une boîte se présente presque de profil : le capteur peut n'en rien dire.
+      if (p && r.dessousLu < 1 && s.boites.some((b) => Math.abs(p[1] - b.v[0]) < 1e-6 && p[2] > 0) && h.nu() >= r.dessousLu) continue;
       if (p) bruts.push([p[0] + glisse[0], p[1] + glisse[1], p[2] + glisse[2]]);
     }
   }
@@ -226,12 +308,12 @@ export interface Cas { scene: Scene; releve: ReleveDeBaie }
 export interface Epreuve { matiere: Matiere; coffres: Cas[]; pieges: Cas[]; nus: Cas[] }
 
 /** Les 240 fenêtres d'une épreuve, dans une matière. Une sur trois est cadrée de travers. */
-export function preparer(matiere: Matiere, graine = 1): Epreuve {
+export function preparer(matiere: Matiere, graine = 1, reglages: Partial<typeof SIMULATION> = {}): Epreuve {
   const h = hasard(graine);
   const serie = (n: number, familles: Famille[]): Cas[] =>
     Array.from({ length: n }, (_, i) => {
       const scene = tirer(familles[i % familles.length], h, i % 3 === 2);
-      return { scene, releve: balayer(scene, matiere, h) };
+      return { scene, releve: balayer(scene, matiere, h, reglages) };
     });
   return { matiere, coffres: serie(SEUILS.coffres, ['coffre']), pieges: serie(SEUILS.pieges, PIEGES), nus: serie(SEUILS.nus, NUS) };
 }

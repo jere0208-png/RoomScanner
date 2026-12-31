@@ -147,7 +147,7 @@ import {
   type Pt,
   type WallSeg,
 } from '../geometry/floorplan';
-import { avecCoffresDuLidar } from '../geometry/coffreLidar';
+import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
 import { avecLesBordsDuLidar, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -4106,6 +4106,8 @@ export interface ScanState {
    * en décide autrement.
    */
   toggleCoffre: (id: string, hauteur?: number) => void;
+  /** La réponse à « Est-ce un coffre de volet ? » : « Oui » le pose, « Non » se retient (voir `coffrePropose`). */
+  repondreCoffre: (id: string, oui: boolean) => void;
   /** Pose ou retire le détecteur d'ouverture d'une menuiserie (alarme). */
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
@@ -5339,7 +5341,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // et l'encadrement réel de chaque baie (voir `geometry/logique`).
     // Les façades de placard, que RoomPlan range parmi les portes.
     const placardsEtage = facadesDePlacard(
-      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus), r.dessus, r.tableaux),
+      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
       entrants,
     );
     const segments = placardsEtage.segments;
@@ -10326,7 +10328,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR.
       // Les façades de placard, reconnues dans le repère du passage.
       const placardsPassage = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus), r.dessus, r.tableaux),
+        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus, r.hauts), r.dessus, r.tableaux),
         entrants,
       );
       const relivres = placardsPassage.segments.map(decaler);
@@ -11042,7 +11044,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Les façades de placard, que RoomPlan range parmi les portes : voir
       // `facadesDePlacard`.
       const placards = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus), r.dessus, r.tableaux),
+        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
         incomingObjects,
       );
       const segments = placards.segments;
@@ -12435,11 +12437,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('coffre');
       const neuf = hauteur ?? (o.coffre ? undefined : COFFRE_H);
       set({
-        openings: st.openings.map((x) =>
-          x.id === id ? { ...x, coffre: neuf } : x,
-        ),
+        openings: st.openings.map((x) => {
+          if (x.id !== id) return x;
+          // Posé ou retiré à la main : le scan n'a plus rien à demander sur cette baie.
+          const baie = { ...x, coffre: neuf };
+          delete baie.coffrePropose;
+          if (neuf) delete baie.coffreRefuse;
+          else baie.coffreRefuse = true;
+          return baie;
+        }),
         dirty: true,
       });
+    },
+
+    repondreCoffre: (id, oui) => {
+      const st = get();
+      if (!st.openings.some((x) => x.id === id && x.coffrePropose)) return;
+      pushHistory('coffre');
+      set({ openings: st.openings.map((x) => (x.id === id ? repondreAuCoffre(x, oui) : x)), dirty: true });
     },
 
     resizeOpening: sansTraceSiRien<Parameters<ScanState['resizeOpening']>>((id, width, height) => {

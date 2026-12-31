@@ -153,6 +153,22 @@ export interface WallSeg {
    */
   coffreSaillie?: number;
   /**
+   * CE QUE LE SCAN SAIT DU HAUT DE CETTE BAIE. `rien` : regardé, et il n'y a
+   * rien ; `coffre` : regardé, mesuré ; `doute` : quelque chose avance, sans
+   * preuve suffisante ; `pasRegarde` : on n'en sait rien. Rien ne se dessine
+   * d'un doute ni d'un oubli, et rien ne se demande.
+   */
+  hautVu?: 'rien' | 'coffre' | 'doute' | 'pasRegarde';
+  /**
+   * LE SEUL DOUTE QUI MÉRITE UNE QUESTION (m) : une boîte de 30 à 50 cm, au
+   * ras de la baie et de sa largeur. Rien ne la dessine sans « Oui », qui la
+   * pose et remonte la baie de `remonte` si un tablier l'avait fait cadrer trop
+   * bas (voir `repondreAuCoffre`, `docs/qualite/questions-scan.md`).
+   */
+  coffrePropose?: { hauteur: number; saillie: number; remonte: number };
+  /** « Non, ce n'est pas un coffre » : ne se redemande jamais. */
+  coffreRefuse?: boolean;
+  /**
    * DE QUEL BORD LA PORTE PIVOTE — quand quelqu'un l'a dit.
    *
    * Le plan le devine (`pivotsDesBattants` range les portes dos à dos pour
