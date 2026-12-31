@@ -6,8 +6,10 @@
  * fonctions ne font que ranger chaque appareil dans la pièce de SON niveau
  * avant de les enchaîner.
  */
+import { organesDuTableau } from './coffret';
 import { pullSchedule } from './conduits';
 import { planRoutes } from './elecplan';
+import { implanter, type TableauExistant } from './existant';
 import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomPart, type WallSeg } from './floorplan';
 import {
   avecEauRelevee,
@@ -23,6 +25,7 @@ import {
   type ElecIssue,
   type RoomInput,
 } from './nfc15100';
+import { circuitsDuLogement, surfaceDuLogement, tableauDeReference } from './tableauFini';
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
 import type { ObjectData } from 'react-native-room-scan';
@@ -138,9 +141,20 @@ export function constatsDuLogement(tout: {
   fixtures: Fixture[];
   objects: ObjectData[];
   ceiling: CeilingFixture[];
+  /** Le tableau relevé, s'il y en a un : ses rangées disent où sont ses manettes. */
+  existant?: TableauExistant | null;
 }): ElecIssue[] {
   const { walls, openings, rooms, fixtures, objects, ceiling } = tout;
-  const logement = logementEntier(rooms, fixtures, ceiling);
+  // Le tableau que l'écran montre (`useTableauDeReference`), pour la hauteur de ses manettes.
+  const tableau = fixtures.some((f) => f.kind === 'tableau')
+    ? tableauDeReference(
+        tout.existant,
+        circuitsDuLogement(walls, rooms, fixtures, ceiling, objects),
+        surfaceDuLogement(walls, rooms) || undefined,
+        organesDuTableau(fixtures, ceiling),
+      )
+    : null;
+  const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: tableau ? implanter(tableau).rangees : undefined };
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)
     .sort((a, b) => a - b)

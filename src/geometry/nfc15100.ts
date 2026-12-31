@@ -32,6 +32,7 @@ import {
   type CeilingKind,
 } from './ceiling';
 import { pointInPolygon } from './appearance';
+import { RANGEES_MIN } from './existant';
 import { auPluriel, MODULES_IG, MODULES_PAR_RANGEE, organesDuTableau, RANGEES_MAX, tailleDuCoffret, type TailleDuCoffret } from './coffret';
 import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type VolumeVerdict, type WetZone } from './volumes';
 import {
@@ -796,6 +797,26 @@ export const HEIGHT_RULES: Partial<
   },
 };
 
+/**
+ * LE TABLEAU SE JUGE À SES MANETTES, PAS À SON AXE — la règle vaut pour la
+ * plus basse comme pour la plus haute : l'axe à 1,75 m passait, la rangée du
+ * haut à 1,81 m. Une rangée tous les 12,5 cm (`dimensionsDuCoffret`), autour de
+ * l'axe. Au-delà de quatre rangées, c'est un second coffret, posé à côté.
+ */
+export function regleDuTableau(rangees = RANGEES_MIN) {
+  const regle = HEIGHT_RULES.tableau!;
+  const n = Math.min(RANGEES_MAX, Math.max(1, rangees));
+  const demi = ((n - 1) * 0.125) / 2;
+  const min = regle.min! + demi;
+  const max = regle.max! - demi;
+  const cm = (m: number) => Math.round(m * 100);
+  return {
+    min,
+    max,
+    regle: `${regle.regle} Avec ${auPluriel(n, 'rangée')}, son axe va de ${cm(min)} à ${cm(max)} cm.`,
+  };
+}
+
 /** Un socle est réputé « au-dessus du plan de travail » à partir de 90 cm. */
 const PLAN_TRAVAIL = 0.9;
 
@@ -1015,6 +1036,8 @@ export interface LogementEntier {
   daaf: boolean;
   rj45?: number;
   principales?: number;
+  /** Les rangées du tableau, relevé ou déduit du plan ; inconnues : deux, le minimum. */
+  rangees?: number;
   /** Circuits spécialisés possibles : socles 20 A, sorties de câble sans usage. */
   dedies?: number;
   cuisson?: boolean;
@@ -1188,9 +1211,11 @@ export function checkElectrical(
   // masculin (tableau, interrupteur) : « à 160 cm du sol » se lit pour tous.
   for (const f of fixtures) {
     const surLeMur = plansDevant(worktops?.get(f.wallId), f.side);
-    const rule = surLeMur
-      ? heightRuleAt(f.kind, surLeMur.x(f), surLeMur.plans)
-      : HEIGHT_RULES[f.kind];
+    const rule = f.kind === 'tableau'
+      ? regleDuTableau(logement?.rangees)
+      : surLeMur
+        ? heightRuleAt(f.kind, surLeMur.x(f), surLeMur.plans)
+        : HEIGHT_RULES[f.kind];
     if (!rule) continue;
     const spec = FIXTURES[f.kind];
     const cm = Math.round(f.height * 100);

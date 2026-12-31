@@ -13,7 +13,7 @@ import { organesDuTableau } from '../src/geometry/coffret';
 import { planRoutes } from '../src/geometry/elecplan';
 import { implanter } from '../src/geometry/existant';
 import { circuitsDuLogement, tableauDepuisLePlan } from '../src/geometry/tableauFini';
-import { coffretDuPlan, fixturePlacement, planCircuits, planDifferentials, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
+import { coffretDuPlan, fixturePlacement, planCircuits, planDifferentials, regleDuTableau, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -484,5 +484,29 @@ describe('15. la liste, le PDF et le tableau dessiné ont le même nombre de ran
 
   it('un petit logement garde ses deux rangées partout', () => {
     expect(rangees(prises(5), 30)).toEqual([2, 2, 2, 0]);
+  });
+});
+
+describe('14. le tableau se juge à ses manettes, pas à son axe', () => {
+  const hauteur = (h: number, rangees?: number) =>
+    constatsDuLogement({
+      walls: MURS, openings: [], rooms: deuxPieces('Entrée', 'Chambre') as never, fixtures: [app('tableau', 'n1', 1, h)], ceiling: [], objects: [],
+      ...(rangees ? { existant: { departs: [], rangees, parRangee: 13 } } : {}),
+    }).filter((i) => i.code === 'hauteur').map((i) => [i.severity, i.message]);
+
+  it('quatre rangées à 1,70 m : la manette du haut est à 1,89 m', () => {
+    expect(hauteur(1.7, 4)).toEqual([['alerte', 'Tableau électrique à 170 cm du sol : trop haut']]);
+    expect(hauteur(1, 4)).toEqual([['alerte', 'Tableau électrique à 100 cm du sol : trop bas']]);
+  });
+
+  it('deux rangées à 1,70 m, ou quatre à la hauteur courante : rien', () => {
+    expect(hauteur(1.7, 2)).toEqual([]);
+    expect(hauteur(1.35, 4)).toEqual([]);
+  });
+
+  it('sans rangée connue, on compte le minimum de deux', () => {
+    expect(regleDuTableau().min).toBeCloseTo(0.9625, 6);
+    expect(regleDuTableau().max).toBeCloseTo(1.7375, 6);
+    expect(hauteur(1.7)).toEqual([]);
   });
 });

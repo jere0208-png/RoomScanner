@@ -84,6 +84,7 @@ import {
   exigencesDeLaPiece,
   fixturePlacement,
   heightRuleAt,
+  regleDuTableau,
   wallFurniture,
   worktopsOnWall,
   piecesEquipees,
@@ -979,11 +980,10 @@ export function WallElevation({
   // part ailleurs, qu'elle sert.
   const hauteurKO = (() => {
     if (!selected || !face) return null;
-    const r = heightRuleAt(
-      selected.kind,
-      faceX(face, selected.along),
-      plansDeTravail,
-    );
+    // Le tableau se juge à ses manettes, d'après les rangées qu'on lui voit.
+    const r = selected.kind === 'tableau'
+      ? regleDuTableau(rail.rangees)
+      : heightRuleAt(selected.kind, faceX(face, selected.along), plansDeTravail);
     if (!r) return null;
     /*
       LA COTE PROPOSÉE EST CELLE DE LA RÈGLE D'ICI — revue « Bernard » :

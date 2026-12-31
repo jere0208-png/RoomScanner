@@ -174,6 +174,7 @@ import {
 } from '../geometry/floorplan';
 import { hasCapturedColors, pointInPolygon } from '../geometry/appearance';
 import { planRoutes } from '../geometry/elecplan';
+import { implanter } from '../geometry/existant';
 import { constatsDuLogement, listeDuLogement } from '../geometry/listedulogement';
 import { pointMarks } from '../geometry/schema';
 import {
@@ -650,9 +651,12 @@ export function ResultScreen() {
   */
   const tousLesAppareils = toutLAppareillage;
   const toutesLesPiecesDuLogement = useScanStore((s) => s.rooms);
+  const reference = useTableauDeReference();
+  // Ses rangées disent où sont ses manettes : c'est elles que le contrôle mesure.
+  const rangeesDuTableau = reference.tableau ? implanter(reference.tableau).rangees : undefined;
   const logement = useMemo(
-    () => logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond),
-    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond],
+    () => ({ ...logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
+    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
   );
   /*
     L'ÉCRAN NE MONTRE QU'UN ÉTAGE.
@@ -942,7 +946,6 @@ export function ResultScreen() {
     feuille sur un tableau jamais constitué la remplit de celui qu'on voyait.
     Lu par un `ref` : certaines actions sont figées dans des `useMemo`.
   */
-  const reference = useTableauDeReference();
   const referenceRef = useRef(reference);
   referenceRef.current = reference;
   /*
@@ -5062,11 +5065,14 @@ export function ResultScreen() {
           cl,
           { walls, openings },
           // Le logement, avec ce qu'on vient de poser à ce niveau.
-          logementEntier(
-            toutesLesPiecesDuLogement,
-            [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
-            [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
-          ),
+          {
+            ...logementEntier(
+              toutesLesPiecesDuLogement,
+              [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
+              [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
+            ),
+            rangees: rangeesDuTableau,
+          },
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
