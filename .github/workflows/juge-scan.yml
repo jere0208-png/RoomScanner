@@ -1,0 +1,70 @@
+# ESSAI du contre-expert du scan, jamais fusionné. Ne bâtit ni ne publie rien.
+name: Juge du scan (essai)
+on:
+  push:
+    branches: [essai/juge-scan]
+permissions:
+  contents: read
+concurrency:
+  group: juge-scan
+  cancel-in-progress: true
+jobs:
+  plans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { v: base, sha: 0d840bebb7c6c7a2b3bd2144c0955603cd80cd34 }
+          - { v: facade, sha: b80e465 }
+          - { v: lidar4, sha: 5fd34c6f3bb48a419b1012a039a3bbaaf38451fd }
+          - { v: doublage, sha: '6391899' }
+          - { v: patch, sha: '6391899' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: La version jugée
+        run: |
+          git worktree add ../v ${{ matrix.sha }}
+          ln -s "$PWD/node_modules" ../v/node_modules
+          cp tools/juge/*.test.ts ../v/__tests__/
+          if [ "${{ matrix.v }}" = patch ]; then cd ../v && git apply "$GITHUB_WORKSPACE/tools/juge/petit_bout.patch" && git diff --stat; fi
+      - name: Les logements
+        run: |
+          mkdir -p "$RUNNER_TEMP/s"; cd ../v
+          J="npx jest --runInBand --forceExit --runTestsByPath"
+          une() { n=$1; f=$2; shift 2; env "$@" SORTIE="$RUNNER_TEMP/s/$n.json" $J __tests__/$f.test.ts > "$RUNNER_TEMP/s/$n.log" 2>&1 || { echo "RATÉ $n"; tail -30 "$RUNNER_TEMP/s/$n.log"; }; }
+          (une F1 jugescan N=200 G=1 F='^F1'; une casse jugecasse N=60 G=21000000 BRUIT=0.007) &
+          (une N0 jugescan N=300 G=1 F='^(N0|G2)'; une casse15 jugecasse N=60 G=22000000 BRUIT=0.015) &
+          (une V3 jugescan N=200 G=1 F='^(V3|D3)'; une casse3 jugecasse3 N=60 G=23000000 BRUIT=0.007) &
+          (une P5 jugescan N=200 G=1 F='^(F2|P5)'; une casse2 jugecasse2 N=40 G=24000000 BRUIT=0.007) &
+          wait; ls -la "$RUNNER_TEMP/s"
+      - uses: actions/upload-artifact@v4
+        with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
+  bilan:
+    needs: plans
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: s }
+      - run: |
+          for f in F1 N0 V3 P5; do echo "=== $f"; python3 tools/juge/juge.py $(for v in base facade lidar4 doublage patch; do [ -f s/s-$v/$f.json ] && cp s/s-$v/$f.json /tmp/$v.json && echo /tmp/$v.json; done); done
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          git worktree add ../p 162ad72936bd591ce238fcf1e973ded9a883c753
+          mkdir -p essai && cd essai
+          S=../../p/tools/essais-swift; IOS=../../p/modules/react-native-room-scan/ios
+          swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
+          swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
+          swiftc -O -swift-version 5 -I . -L . -lsimd ../tools/juge/swift/main.swift $IOS/RoomScanMemoire.swift -o juge && ./juge
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $(ls $S/*.swift) $(for f in Secours ReliefRegle Lecture Abords Memoire Vue Reperes Maillage; do ls $IOS/RoomScan$f.swift 2>/dev/null; done) -o essais && ./essais | grep -E "RAT|JUSTE|arrêt" 
