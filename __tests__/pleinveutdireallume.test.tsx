@@ -41,7 +41,7 @@ const pleins = (racine: TestRenderer.ReactTestInstance = t.root) =>
     .map((n) => n.props.accessibilityLabel as string);
 const bandeau = (actions: StripAction[]) =>
   act(() => {
-    t = TestRenderer.create(<StripBar styles={styles} strong="Titre" actions={actions} />);
+    t = TestRenderer.create(<StripBar styles={styles} strong="Titre" note="" actions={actions} />);
   });
 
 it('le premier rond n’est pas plein : il n’est pas allumé, il se touche comme les autres', () => {
