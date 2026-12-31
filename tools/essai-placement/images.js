@@ -26,6 +26,9 @@ const net = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[
       // La crédence, face au mur : le premier mur qui en porte une.
       const f = await t.etat('scan', (s) => { const x = s.fixtures.find((q) => /prise[23]/.test(q.kind) && q.height > 0.95) || s.fixtures.find((q) => /prise[23]/.test(q.kind)) || s.fixtures[0]; return [x.id, x.wallId]; });
       await t.toucher('Édition', 1200); await appeler(t, 'onSelectFixture', ...f); await t.attendre(1800); await photo('5-face-au-mur');
+      // Le mur du réfrigérateur, quand ce n'est pas celui de la crédence.
+      const g = await t.etat('scan', (st) => { const x = st.fixtures.find((q) => q.usage === 'FRI'); return x ? [x.id, x.wallId] : null; });
+      if (g) { await appeler(t, 'onSelectFixture', ...g).catch(() => {}); await t.attendre(1800); await photo('6-mur-du-frigo'); }
     } catch (x) { rates++; console.log(`\n== ${nom} RATÉ : ${String(x).split('\n')[0]}`); if (t) { await t.photo('rate').catch(() => {}); console.log(await t.lire().catch(() => '')); } } finally { if (t) await t.fermer().catch(() => {}); }
   }
   console.log(`\n${rates} raté(s)`);
