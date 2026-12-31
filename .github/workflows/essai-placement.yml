@@ -35,7 +35,7 @@ jobs:
         with: { node-version: 22 }
       - run: |
           cp -r neuf/tools/placement-elec vieux/tools/; cp neuf/src/geometry/faitsDePiece.ts vieux/src/geometry/; cp neuf/__tests__/placementelec.test.ts neuf/__tests__/chaqueappareil.test.ts neuf/__tests__/tableaudegage.test.ts neuf/__tests__/piecesjugees.test.ts neuf/__tests__/placementtirage.test.ts neuf/__tests__/motsdelapose.test.tsx vieux/__tests__/
-          cd vieux && npm ci && npx jest ordreeclairagenormes interrupteuralaporte piecesjugees tableaudegage chaqueappareil placementelec placementtirage motsdelapose > ../v.txt 2>&1 && C=0 || C=$?; grep -E "✓|✕|^Tests:|Cannot" ../v.txt | head -90; test $C -ne 0
+          cd vieux && npm ci && npx jest doubleallumage ordreeclairagenormes interrupteuralaporte piecesjugees tableaudegage chaqueappareil placementelec placementtirage motsdelapose > ../v.txt 2>&1 && C=0 || C=$?; grep -E "✓|✕|^Tests:|Cannot" ../v.txt | head -90; test $C -ne 0
   images:
     if: contains(github.event.head_commit.message, '[images]')
     runs-on: ubuntu-24.04
@@ -49,6 +49,7 @@ jobs:
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: |
           mkdir -p sortie && tools/essai-web/node_modules/.bin/esbuild tools/essai-placement/plans.ts --bundle --platform=node --outfile=plans.cjs --log-level=error && node plans.cjs > plans.json
+          tools/essai-web/node_modules/.bin/esbuild tools/essai-placement/lampes.ts --bundle --platform=node --outfile=lampes.cjs --log-level=error && node lampes.cjs > lampes.json
           node tools/essai-placement/images.js sortie ${{ matrix.reglage }} plans.json 2>&1 | tee sortie/lu.txt
           node tools/essai-placement/patron.js sortie ${{ matrix.reglage }} plans.json
       - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ' ' '-')" >> "$GITHUB_ENV"
