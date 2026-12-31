@@ -426,7 +426,7 @@ export function ScanScreen() {
       {/* RoomPlan affiche déjà ses propres instructions : pas de doublon. */}
       <View style={[styles.topHud, { top: haut }]} pointerEvents="none">
         <View style={styles.statsPill}>
-          {/* Chaque trouvaille saute, monte en « +1 » et vibre : voir `CompteurVivant`. */}
+          {/* Chaque trouvaille saute et vibre : voir `CompteurVivant`. */}
           {stats.map(([label, n, ouverture], i) => (
             <CompteurVivant
               key={i}
@@ -438,7 +438,6 @@ export function ScanScreen() {
               style={[styles.stat, i > 0 && styles.statBorder]}
               styleValeur={styles.statValue}
               styleLibelle={styles.statLabel}
-              teinte={c.sky}
             />
           ))}
         </View>
