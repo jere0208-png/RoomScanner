@@ -33,7 +33,7 @@ import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Bouton } from './Bouton';
-import { BoutonRond, ROND } from './BoutonRond';
+import { ROND } from './BoutonRond';
 import { Presse } from './Presse';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
@@ -777,9 +777,11 @@ export function DecorSheet({
           « Partager » ni la croix ne bougent sous le doigt.
         */}
         {peutAnnuler && (
-          <BoutonRond
+          <Presse
+            accessibilityRole="button"
             accessibilityLabel="Annuler le dernier changement"
-            style={s.rondDeTete}
+            hitSlop={8}
+            style={[s.partager, s.rondDeTete, dejaFaits > 0 && s.annulerEnToutesLettres]}
             onPress={() => {
               haptic('leger');
               st().undo();
@@ -788,7 +790,9 @@ export function DecorSheet({
             <Svg width={17} height={17} viewBox="0 0 24 24">
               <Path d={SOLAIRES.undo} fill={c.ink} fillRule="evenodd" />
             </Svg>
-          </BoutonRond>
+            {/* On vient de promettre « Vous pourrez annuler » : une flèche seule ne tient pas la promesse. */}
+            {dejaFaits > 0 ? <Text style={s.motAnnuler} maxFontSizeMultiplier={1.2}>Annuler</Text> : null}
+          </Presse>
         )}
         {piece ? (
           <Presse
@@ -1199,6 +1203,8 @@ const getStyles = themedStyles((c: Palette) =>
     titre: { ...titreDeFenetre(c), paddingRight: 0 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
     /* Sur la ligne de la croix, à la hauteur du titre. */
+    annulerEnToutesLettres: { width: 'auto', flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
+    motAnnuler: { color: c.ink, fontSize: 14, fontWeight: '700' },
     rondDeTete: { alignSelf: 'flex-start', marginTop: -7 },
     partager: {
       width: ROND,
