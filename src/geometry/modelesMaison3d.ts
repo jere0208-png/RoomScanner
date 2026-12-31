@@ -370,14 +370,14 @@ const meubleAngle: Fabrique = (a, { W, D, H }, c) => {
   // L'aile du fond, tout le long du mur ; l'aile de droite, vers la pièce.
   a.boite(-W / 2, W / 2, 0, 0.1, zi + f + 0.05, D / 2 - 0.01, 'noir', TEINTES.anthracite);
   a.boite(xi + f + 0.05, W / 2 - 0.01, 0, 0.0999, -D / 2, zi + f + 0.05, 'noir', TEINTES.anthracite);
-  a.boite(-W / 2, W / 2, 0.1, H - e, zi + f + 0.019, D / 2, mat, corps, { sans: ['haut'] });
-  a.boite(xi + f + 0.019, W / 2 - 0.0005, 0.1, H - e, -D / 2, zi + f + 0.02, mat, corps, { sans: ['haut', 'arriere'] });
+  a.boite(-W / 2, W / 2, 0.1, H - e, zi + f + 0.019, D / 2, mat, corps, { sans: ['haut'], debout: true });
+  a.boite(xi + f + 0.019, W / 2 - 0.0005, 0.1, H - e, -D / 2, zi + f + 0.02, mat, corps, { sans: ['haut', 'arriere'], debout: true });
   a.boite(-W / 2, W / 2, H - e, H, zi, D / 2, 'pierre', c.dessus ?? TEINTES.quartz, { r: 0.003 });
   a.boite(xi, W / 2, H - e, H, -D / 2, zi + 0.004, 'pierre', c.dessus ?? TEINTES.quartz, { r: 0.003, sans: ['arriere'] });
   // Les deux moitiés de la porte se rejoignent dans l'angle.
   const z = zi + f;
-  a.boite(-W / 2 + 0.003, xi + f - 0.003, 0.104, H - e - 0.004, z, z + 0.018, mat, corps, { r: 0.004 });
-  a.boite(xi + f, xi + f + 0.018, 0.104, H - e - 0.004, -D / 2 + 0.003, z - 0.004, mat, corps, { r: 0.004 });
+  a.boite(-W / 2 + 0.003, xi + f - 0.003, 0.104, H - e - 0.004, z, z + 0.018, mat, corps, { r: 0.004, debout: true });
+  a.boite(xi + f, xi + f + 0.018, 0.104, H - e - 0.004, -D / 2 + 0.003, z - 0.004, mat, corps, { r: 0.004, debout: true });
   poignee(a, -W / 2 + 0.05, H - 0.25, z, 0.2, true);
 };
 
@@ -481,7 +481,7 @@ const ilotRepas: Fabrique = (a, { W, D, H }, c) => {
   // Les deux joues qui descendent au sol, et portent le débord.
   for (const x of [-W / 2, W / 2 - e]) a.boite(x, x + e, 0, H - e, -D / 2 + 0.002, D / 2 - 0.002, 'pierre', quartz, { r: 0.003, sans: ['haut'] });
   const [mat, corps] = facade(c);
-  a.boite(-W / 2 + e, W / 2 - e, 0, H - e, -D / 2 + p, -D / 2 + p + 0.018, mat, corps, { sans: ['haut'] });
+  a.boite(-W / 2 + e, W / 2 - e, 0, H - e, -D / 2 + p, -D / 2 + p + 0.018, mat, corps, { sans: ['haut'], debout: true });
 };
 
 /** LA BANQUETTE D'ANGLE : deux ailes de bois, une galette, un dossier capitonné. */
