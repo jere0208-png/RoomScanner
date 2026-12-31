@@ -418,6 +418,26 @@ export interface RetourDuMur {
   tremble?: number;
 }
 
+/**
+ * UN RADIATEUR LU CONTRE UN MUR (`geometry/radiateurs`), en mètres, dans le repère
+ * du mur. Avec une `raison`, il n'est pas au plan : quelque chose y ressemble.
+ */
+export interface RadiateurLu {
+  mur: string;
+  de: number;
+  a: number;
+  bas: number;
+  haut: number;
+  avance: number;
+  raison?:
+    /** Il continue vers le haut ; il touche le sol ; il est accroché trop haut ; il s'avance trop. */
+    | 'monte' | 'auSol' | 'haut' | 'epais'
+    /** Son bas, ses côtés n'ont pas été vus ; quelque chose est devant lui. */
+    | 'basPasVu' | 'bordPasVu' | 'cache'
+    /** Une planche appuyée ; un meuble que RoomPlan a vu là. */
+    | 'penche' | 'meuble';
+}
+
 /** Ce qu'on en a conclu. « Pas regardé » n'est pas « rien ». */
 export interface HautDeBaie {
   etat: 'rien' | 'coffre' | 'pasRegarde' | 'doute';
@@ -512,6 +532,8 @@ export interface ScanResult {
   devants?: DevantDeMur[];
   /** Le même, lu ; absent d'un relevé d'avant. */
   retours?: RetourDuMur[];
+  /** Les radiateurs lus, posés ou écartés ; les posés sont aussi dans `objects`. */
+  radiateurs?: RadiateurLu[];
   /** Le même, tranché ; absent d'un relevé d'avant. */
   hauts?: Record<string, HautDeBaie>;
   /**

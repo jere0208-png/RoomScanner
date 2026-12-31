@@ -185,7 +185,7 @@ function plisQuiTombent(cs: readonly CelluleDeMur[], de: number, a: number): boo
 }
 
 /** Le nu du mur : RoomPlan le pose à deux centimètres et à un quart de degré près. */
-function nuDuMur(cells: readonly CelluleDeMur[]): { a: number; b: number; tremble: number } | null {
+export function nuDuMur(cells: readonly CelluleDeMur[]): { a: number; b: number; tremble: number } | null {
   const pres = cells.filter((c) => c.face === 0 && Math.abs(c.w) < 0.05);
   if (pese(pres) < 60) return null;
   let a = mediane(pres.map((c) => ({ x: c.w, n: c.n })));

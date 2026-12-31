@@ -24,13 +24,13 @@ import type { hasard } from './scenesDuScan';
 
 type Hasard = ReturnType<typeof hasard>;
 type Vu = ReturnType<typeof retenir>[number];
-type Bornes = [de: number, a: number];
+export type Bornes = [de: number, a: number];
 type Coin = [x: number, z: number];
 
 /** Un volume plein, d'équerre avec la pièce. */
-interface Boite { x: Bornes; y: Bornes; z: Bornes }
+export interface Boite { x: Bornes; y: Bornes; z: Bornes }
 /** Un rideau pendu devant le mur du fond (`z = 0`), plissé. */
-interface Tissu { x: Bornes; y: Bornes; z: number; pli: number; onde: number }
+export interface Tissu { x: Bornes; y: Bornes; z: number; pli: number; onde: number }
 /** Un creux dans un mur : une niche, ou une baie dans son embrasure (`verre` : rien n'en revient). */
 interface Creux { mur: number; u: Bornes; v: Bornes; fond: number; verre?: boolean }
 
@@ -369,7 +369,7 @@ const hauteursJustes = (p: Piece, points: Coin[]) => (r: PlanRendu) => points.ev
 const surUneFace = (b: Boite, [x, y, z]: V3) => dans(x, b.x, 0.03) && dans(y, b.y, 0.03) && dans(z, b.z, 0.03);
 
 /** Les quatre murs de la pièce, et ses baies. `haut` : la hauteur que RoomPlan donne au mur `i`. */
-function roomplanDe(p: Piece, haut: (i: number) => number = () => p.H): SurfaceApple[] {
+export function roomplanDe(p: Piece, haut: (i: number) => number = () => p.H): SurfaceApple[] {
   const c = contourDe(p);
   const murs: SurfaceApple[] = c.map((a, i) => ({ type: 'wall', a, b: c[(i + 1) % 4], bas: 0, haut: haut(i) }));
   const baies = p.creux.filter((x) => x.verre).map((x): SurfaceApple => {
@@ -381,7 +381,7 @@ function roomplanDe(p: Piece, haut: (i: number) => number = () => p.H): SurfaceA
 }
 
 /** Une pièce ordinaire, une fenêtre au mur du fond dans son embrasure. */
-function piece(h: Hasard, { H = h.entre(2.4, 2.7), fenetre = h.entre(1, 1.6), embrasure = h.entre(0.08, 0.2) } = {}): Piece {
+export function piece(h: Hasard, { H = h.entre(2.4, 2.7), fenetre = h.entre(1, 1.6), embrasure = h.entre(0.08, 0.2) } = {}): Piece {
   const [L, P] = [h.entre(3.4, 4.8), h.entre(2.9, 4)];
   const u = h.entre(0.6, L - fenetre - 0.6);
   return { L, P, H, pleins: [], tissus: [], creux: [{ mur: 0, u: [u, u + fenetre], v: [0.95, 2.15], fond: embrasure, verre: true }] };
