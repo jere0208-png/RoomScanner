@@ -394,6 +394,37 @@ export interface DevantDeMur {
   place?: number[];
 }
 
+/**
+ * CE QU'IL Y A AU-DESSUS D'UN MUR QUE ROOMPLAN ARRÊTE PLUS BAS QUE LES AUTRES,
+ * tel que le natif le rend (`RoomScanAbords.swift`, `auDessus`) : lu à
+ * l'arrivée par `geometry/hautDesMurs`, puis jeté.
+ */
+export interface DessusDeMur {
+  id: string;
+  longueur: number;
+  hauteur: number;
+  /** De quel côté de son axe est la pièce : `(−uz, ux)` si 1, l'opposé si −1. */
+  cote: number;
+  /** Six octets par point, en base 64 : le long, depuis le haut du mur, devant lui (mm), et où regarde la surface. */
+  points: string;
+  /** Son milieu et son axe au plan : `[x, z, ux, uz]`. */
+  place?: number[];
+}
+
+/** Le même, lu. Mètres ; `plafond`, `bas` : au-dessus du haut que RoomPlan donne au mur. */
+export interface HautDeMur {
+  mur: string;
+  longueur: number;
+  cote: number;
+  place?: number[];
+  /** `coffre` : un volume plein ; `plafond` : le mur y monte, seul ; `pente` : un rampant ; `pasVu` : rien d'assez sûr. */
+  etat: 'coffre' | 'plafond' | 'pente' | 'pasVu';
+  plafond?: number;
+  coffre?: { de: number; a: number; avance: number; bas: number };
+  /** Ce qui avançait et n'a pas été pris pour un volume. */
+  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble';
+}
+
 /** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */
 export interface RetourDuMur {
   mur: string;
@@ -504,6 +535,9 @@ export interface ScanResult {
   abords?: Record<string, AbordsDeBaie>;
   /** Le devant de chaque mur, brut ; ôté dès l'arrivée. */
   devants?: DevantDeMur[];
+  /** Au-dessus des murs arrêtés trop bas, brut ; ôté dès l'arrivée, remplacé par `hautsDesMurs`. */
+  dessusDesMurs?: DessusDeMur[];
+  hautsDesMurs?: HautDeMur[];
   /** Le même, lu ; absent d'un relevé d'avant. */
   retours?: RetourDuMur[];
   /** Le même, tranché ; absent d'un relevé d'avant. */

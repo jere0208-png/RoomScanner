@@ -1,0 +1,167 @@
+/**
+ * LE COFFRE QUI COURT SUR TOUT LE MUR — relevé du patron, le 31/12/2026 : « le
+ * coffre de volet roulant en placo n'a pas été détecté », et la 3D « laisse juste
+ * un vide au lieu de compléter avec un coffre ». RoomPlan arrête le mur sous le
+ * coffre ; son voisin de droite monte au plafond, celui de gauche non plus.
+ *
+ * Deux promesses : jamais de vide au-dessus d'un mur sous un plafond plat, et un
+ * volume posé seulement quand il est mesuré.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+import type { DessusDeMur, ScanResult, SurfaceData } from 'react-native-room-scan';
+import { useScanStore } from '../src/store/scanStore';
+import { empriseDuCaisson, estUnCaisson } from '../src/geometry/caisson';
+import { avecLesHautsDesMurs, deplierLeHaut, lireLeDessus } from '../src/geometry/hautDesMurs';
+import { hasard } from '../tools/epreuves/scenesDuScan';
+import { filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
+
+/** Un mur de `a` à `b`, dont le haut est à `haut`. */
+const mur = (id: string, a: [number, number], b: [number, number], haut: number): SurfaceData => {
+  const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+  const L = Math.hypot(dx, dz);
+  return {
+    id, type: 'wall', length: L, height: haut,
+    transform: [dx / L, 0, dz / L, 0, 0, 1, 0, 0, -dz / L, 0, dx / L, 0, (a[0] + b[0]) / 2, haut / 2, (a[1] + b[1]) / 2, 1],
+  };
+};
+const fenetre = (x: number, large: number, bas: number, haut: number): SurfaceData => ({
+  id: 'fenetre', type: 'window', length: large, height: haut - bas,
+  transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, (haut + bas) / 2, 0, 1],
+});
+
+/** Sa pièce, aux cotes inventées : le mur de la fenêtre au nord, d'est en ouest. `ouvert` : le contour ne se ferme pas. */
+function sonCas(o: { L?: number; H?: number; arret?: number; dessus?: DessusDeMur; ouvert?: boolean } = {}): ScanResult {
+  const { L = 3.6, H = 2.5, arret = 2.18, ouvert = false } = o;
+  const surfaces = [
+    mur('nord', [0, 0], [L, 0], arret),
+    mur('est', [L, 0], [L, 3.4], H),
+    mur('sud', [L, 3.4], [ouvert ? 1.9 : 1.2, 3.4], H),
+    mur('pan', [1.2, 3.4], [1.2, 3.9], H),
+    mur('fond', [1.2, 3.9], [0, 3.9], H),
+    // Le voisin de gauche s'est arrêté aussi bas que lui.
+    mur('ouest', [0, 3.9], [0, 0], arret + 0.01),
+    fenetre(L / 2, 1.4, 0.95, arret - 0.05),
+  ];
+  return avecLesHautsDesMurs({ modelPath: '', surfaces, objects: [], ...(o.dessus ? { dessusDesMurs: [o.dessus] } : {}) } as ScanResult);
+}
+const scanner = (r: ScanResult) => {
+  useScanStore.getState().finalize(r);
+  const st = useScanStore.getState();
+  return { murs: st.walls, coffres: st.objects.filter(estUnCaisson), baies: st.openings, pieces: st.rooms };
+};
+const hauts = (murs: { yCenter: number; height: number }[]) => murs.map((w) => w.yCenter + w.height / 2);
+
+/** Son coffre, filmé : `graine` choisit la pièce et la main. */
+const filme = (graine: number, famille: SceneDeHaut['famille'] = 'murAMurRideaux', place?: number[]) => {
+  const h = hasard(graine);
+  const s = tirerHaut(famille, h);
+  s.mur.cadre = { dw: 0, angle: 0, d0: 0, d1: 0 };
+  const d = filmerHaut(s, h, { flou: 1 });
+  return { s, dessus: { ...d, id: 'nord', place: place ?? [s.mur.L / 2, 0, 1, 0] } };
+};
+
+describe('le mur de la fenêtre, arrêté sous le coffre', () => {
+  it('monte jusqu’au plafond : aucun vide, même quand la profondeur n’a rien vu', () => {
+    for (const ouvert of [false, true]) {
+      const { murs, coffres } = scanner(sonCas({ ouvert }));
+      expect(murs.length).toBeGreaterThanOrEqual(6);
+      for (const h of hauts(murs)) expect(h).toBeCloseTo(2.5, 2);
+      // Rien de mesuré : rien d'inventé.
+      expect(coffres).toEqual([]);
+    }
+  });
+
+  it('et porte son coffre, mesuré, d’un angle à l’autre', () => {
+    for (const [graine, ouvert] of [[1, false], [2, true]] as const) {
+      const { s, dessus } = filme(graine);
+      const H = s.mur.H;
+      // Le voisin de droite s'arrête cinq centimètres sous le vrai plafond.
+      const { murs, coffres, baies, pieces } = scanner(sonCas({ L: s.mur.L, H: H - 0.05, arret: s.arret, dessus, ouvert }));
+      expect(coffres).toHaveLength(1);
+      const c = coffres[0];
+      expect(Math.abs(c.depth - s.vrai!.avance)).toBeLessThan(0.03);
+      expect(Math.abs(c.height - (H - s.vrai!.bas))).toBeLessThan(0.03);
+      expect(c.width).toBeCloseTo(s.mur.L, 1);
+      expect(c.transform[13] + c.height / 2).toBeCloseTo(H, 1);
+      // Il avance vers la pièce, et il est à elle.
+      const zs = empriseDuCaisson(c).map((p) => p.z);
+      expect(Math.min(...zs)).toBeGreaterThan(-0.05);
+      expect(Math.max(...zs)).toBeGreaterThan(0.08);
+      expect(c.roomId).toBe(pieces[0].id);
+      // Tous les murs au même plafond, le vrai ; et la fenêtre n'a pas un second coffre.
+      for (const h of hauts(murs)) expect(Math.abs(h - H)).toBeLessThan(0.03);
+      expect(baies.every((b) => !b.coffreSaillie)).toBe(true);
+    }
+  });
+
+  it('retrouvé par sa place quand RoomPlan a renommé le mur, et vu dans l’autre sens', () => {
+    const { s, dessus } = filme(3, 'debordant');
+    const L = s.mur.L;
+    const { coffres } = scanner(sonCas({ L, H: s.mur.H, arret: s.arret, dessus: { ...dessus, id: 'autre' } }));
+    expect(coffres).toHaveLength(1);
+    const xs = empriseDuCaisson(coffres[0]).map((p) => p.x);
+    expect(Math.abs(Math.min(...xs) - s.vrai!.de)).toBeLessThan(0.2);
+    expect(Math.abs(Math.max(...xs) - s.vrai!.a)).toBeLessThan(0.12);
+  });
+
+  it('des rideaux jusqu’au plafond, sans coffre : le mur monte, rien ne se pose', () => {
+    const { s, dessus } = filme(4, 'rideauAuPlafond');
+    const { murs, coffres } = scanner(sonCas({ L: s.mur.L, H: s.mur.H, arret: s.arret, dessus }));
+    expect(coffres).toEqual([]);
+    for (const h of hauts(murs)) expect(Math.abs(h - s.mur.H)).toBeLessThan(0.03);
+  });
+});
+
+describe('les murs qui doivent rester bas', () => {
+  const [L, l] = [4, 3];
+  const piece = (nord: number, est: number, sud: number, ouest: number) => [
+    mur('nord', [0, 0], [L, 0], nord), mur('est', [L, 0], [L, l], est), mur('sud', [L, l], [0, l], sud), mur('ouest', [0, l], [0, 0], ouest),
+  ];
+  const haut = (surfaces: SurfaceData[], id: string, plus: Partial<ScanResult> = {}) => {
+    const w = scanner({ modelPath: '', surfaces, objects: [], ...plus } as ScanResult).murs.find((x) => x.id === id)!;
+    return w.yCenter + w.height / 2;
+  };
+  it('le garde-corps, la double hauteur, la paroi de douche', () => {
+    expect(haut([...piece(2.5, 2.5, 2.5, 2.5), mur('bas', [2, 0], [2, 1.5], 1)], 'bas')).toBeCloseTo(1, 2);
+    expect(haut(piece(2.5, 5, 5, 5), 'nord')).toBeCloseTo(2.5, 2);
+    expect(haut([...piece(2.5, 2.5, 2.5, 2.5), mur('douche', [1, 0], [1, 0.9], 2)], 'douche')).toBeCloseTo(2, 2);
+  });
+  it('les deux pieds d’un comble, et le mur bas dont on a vu le rampant', () => {
+    expect(haut(piece(2, 2.6, 2, 2.6), 'nord')).toBeCloseTo(2, 2);
+    const vu = { mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'pente' as const };
+    expect(haut(piece(2, 2.6, 2.6, 2.6), 'nord', { hautsDesMurs: [vu] })).toBeCloseTo(2, 2);
+  });
+  it('le faux plafond de toute la pièce', () => {
+    const vu = { mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'plafond' as const, plafond: 0.004 };
+    expect(haut(piece(2.2, 2.5, 2.2, 2.2), 'nord', { hautsDesMurs: [vu] })).toBeCloseTo(2.2, 2);
+  });
+});
+
+describe('ce que la profondeur dit du haut d’un mur', () => {
+  const lire = (famille: SceneDeHaut['famille'], graine: number) => {
+    const { s, dessus } = filme(graine, famille);
+    return { s, l: lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur) };
+  };
+  it('une poutre, un caisson qui fait le tour : des volumes', () => {
+    for (const f of ['poutre', 'caissonnage'] as const) {
+      const { s, l } = lire(f, 11);
+      expect(l.etat).toBe('coffre');
+      expect(Math.abs(l.coffre!.avance - s.vrai!.avance)).toBeLessThan(0.03);
+    }
+  });
+  it('une cantonnière, un climatiseur, un placard, un meuble haut, un panneau de tissu : non', () => {
+    for (const f of ['cantonniere', 'climatiseur', 'placardToit', 'meubleHaut', 'voilageTendu'] as const) expect(lire(f, 12).l.etat).toBe('plafond');
+  });
+  it('un rampant n’est ni un plafond ni un coffre', () => {
+    for (const f of ['rampant', 'petitRampant'] as const) expect(lire(f, 13).l.etat).toBe('pente');
+  });
+  it('des points illisibles ne disent rien', () => {
+    expect(lireLeDessus(deplierLeHaut(''), 3).etat).toBe('pasVu');
+    expect(lireLeDessus(deplierLeHaut('pas du base 64 !'), 3).etat).toBe('pasVu');
+  });
+});

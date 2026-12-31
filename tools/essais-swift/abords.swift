@@ -314,3 +314,62 @@ func lAllure() {
     "\(part(floues, gardees)), \(part(flouesAvant, gardeesAvant)) d'une lecture à l'autre")
   verifier("et chaque arrêt d'une demi-seconde laisse la sienne", vus == arrets, part(vus, arrets))
 }
+
+/**
+ LE COFFRE D'UN ANGLE À L'AUTRE — un plafond à 2,60 m, un coffre de 30 cm sur 35
+ sur tout le mur, et RoomPlan qui arrête ce mur dessous, à 2,25. Ce qui repart
+ vers le JavaScript doit porter la face, le dessous ET le plafond, à leur place.
+ */
+func leDessusDUnMur() {
+  let (haut, bas, avance) = (Float(2.6), Float(2.25), Float(0.30))
+  func rayon(_ o: SIMD3<Float>, _ d: SIMD3<Float>) -> Float? {
+    var t = Float.infinity
+    if d.y > 0 { t = min(t, (haut - o.y) / d.y) }
+    if d.y < 0 { t = min(t, -o.y / d.y) }
+    if d.z < 0 {
+      let face = (avance - o.z) / d.z
+      if o.y + d.y * face > bas { t = min(t, face) } else if d.y > 0 {
+        let dessous = (bas - o.y) / d.y
+        if o.z + d.z * dessous > 0 { t = min(t, dessous) }
+      }
+      t = min(t, -o.z / d.z)
+    }
+    return t.isFinite ? t : nil
+  }
+  var a = MemoireDeProfondeur()
+  for k in 0..<14 {
+    let x = -1.6 + 3.2 * Float(k) / 13
+    let (o, vers) = (SIMD3<Float>(x, 1.45, 2.0), SIMD3<Float>(x * 0.8, 1.9 + 0.3 * Float(k % 3), 0))
+    let (_, m) = oeil(o, vers: vers)
+    var z = [Float32](repeating: 0, count: L * H)
+    for j in 0..<H { for i in 0..<L {
+      let d = m * SIMD4<Float>((Float(i) + 0.5 - 128) / 210, -(Float(j) + 0.5 - 96) / 210, -1, 0)
+      if let t = rayon(o, SIMD3(d.x, d.y, d.z)) { z[j * L + i] = t + bruit(0.004) }
+    } }
+    regarder(&a, o, vers: vers, toute: z)
+  }
+  func pan(_ x: Float, _ haut: Float) -> B { B(transform: repere(0, SIMD3(x, haut / 2, 0)), dimensions: SIMD3(4, haut, 0)) }
+  let debut = Date()
+  let rendu = a.auDessus(pan(0, bas), tropBas: true, trajet: [0, 2, 0.5, 2])
+  let ms = Date().timeIntervalSince(debut) * 1000
+  let octets = [UInt8](Data(base64Encoded: rendu?["points"] as? String ?? "") ?? Data())
+  var (face, dessous, plafond, ailleurs, total) = (0, 0, 0, 0, 0)
+  for k in stride(from: 0, to: octets.count - 5, by: 6) {
+    func lire(_ i: Int) -> Int { Int(octets[k + i]) | Int(octets[k + i + 1]) << 8 }
+    let (v, w, quoi) = (Float(lire(2)) / 1000 - 1, Float(lire(4) & 4095) / 1000 - 0.5, (lire(4) >> 12) & 3)
+    total += 1
+    if v > 0.05, v < 0.3 {
+      if quoi == 0, abs(w - avance) < 0.03 { face += 1 } else { ailleurs += 1 }
+    } else if quoi == 3, abs(v) < 0.03, w < avance + 0.02 { dessous += 1 } else if quoi == 3, abs(v - 0.35) < 0.03, w > avance - 0.02 { plafond += 1 }
+  }
+  verifier("au-dessus d'un mur arrêté sous son coffre : la face, le dessous, le plafond",
+    face > 150 && dessous > 60 && plafond > 300 && ailleurs < face / 10 && rendu?["cote"] as? Int == 1,
+    "\(face), \(dessous) et \(plafond) points sur \(total), \(ailleurs) ailleurs, \((ms * 10).rounded() / 10) ms")
+  // RoomPlan a pu monter ce mur jusqu'au plafond : le coffre qui en descend le fait rendre quand même. Un mur nu, non.
+  let plein = a.auDessus(pan(0, haut), tropBas: false, trajet: [0, 2, 0.5, 2])
+  let nu = a.auDessus(B(transform: repere(0, SIMD3(0, 1.3, -1)), dimensions: SIMD3(4, haut, 0)), tropBas: false, trajet: [0, 2, 0.5, 2])
+  verifier("un mur monté au plafond se rend si quelque chose y pend, sinon non", plein != nil && nu == nil)
+  func s(_ id: String, _ haut: Float) -> Reperes.Surface { Reperes.Surface(id: id, boite: pan(0, haut)) }
+  let relus = MemoireDeProfondeur.arretesTropBas([s("coffre", 2.25), s("voisin", 2.6), s("gardeCorps", 1), s("double", 5)]).map { $0.id }
+  verifier("seul le mur arrêté trop bas se relit", relus == ["coffre"], relus.joined(separator: ", "))
+}

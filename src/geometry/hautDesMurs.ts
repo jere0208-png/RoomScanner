@@ -1,0 +1,389 @@
+/**
+ * LE HAUT D'UN MUR QUE ROOMPLAN ARRÊTE TROP BAS.
+ *
+ * Relevé du patron, le 31/12/2026 : un coffre en placo court sur tout le mur de
+ * sa fenêtre. RoomPlan a arrêté le mur DESSOUS, et la 3D « laisse juste un vide
+ * au lieu de compléter avec un coffre ». Le lecteur des baies cherche une boîte
+ * de la largeur de la fenêtre ; celui des caissons attend un maillage que son
+ * iPhone ne rend pas toujours : personne ne le posait.
+ *
+ * DEUX CHOSES, À NE PAS MÊLER :
+ *   — le mur, derrière, va au plafond, coffre ou pas : il MONTE toujours
+ *     (`mursAuPlafond`). Il ne reste donc jamais de vide sous un plafond plat ;
+ *   — le volume ne se pose que MESURÉ : une face plane sous le plafond ET son
+ *     dessous (`lireLeDessus`). Sans quoi rien n'est posé : une avancée devinée
+ *     passerait pour une cote.
+ *
+ * Un tissu n'a pas de dessous ; une cantonnière est creuse ; un placard descend ;
+ * un climatiseur ne touche pas le plafond ; un rampant monte peu à peu.
+ */
+import type { DessusDeMur, HautDeMur, ScanResult, VolumeReleve } from 'react-native-room-scan';
+import type { Pt, WallSeg } from './floorplan';
+
+/** `quoi` : où regarde la surface — 0 la pièce, 1 l'autre côté, 2 le long du mur, 3 couchée. */
+export interface PointDuHaut { u: number; v: number; w: number; quoi: number; moyen: boolean }
+
+export function deplierLeHaut(base64: string): PointDuHaut[] {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const rang = new Uint8Array(128).fill(64);
+  for (let i = 0; i < 64; i++) rang[A.charCodeAt(i)] = i;
+  const out: PointDuHaut[] = [];
+  // Six octets par point : huit lettres, jamais de reste.
+  for (let i = 0; i + 7 < base64.length; i += 8) {
+    const q = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => rang[base64.charCodeAt(i + k) & 127]);
+    if (q.includes(64)) break;
+    const o = [q[0] * 4 + (q[1] >> 4), (q[1] & 15) * 16 + (q[2] >> 2), (q[2] & 3) * 64 + q[3], q[4] * 4 + (q[5] >> 4), (q[5] & 15) * 16 + (q[6] >> 2), (q[6] & 3) * 64 + q[7]];
+    const w = o[4] + o[5] * 256;
+    out.push({ u: (o[0] + o[1] * 256) / 1000, v: (o[2] + o[3] * 256) / 1000 - 1, w: (w & 4095) / 1000 - 0.5, quoi: (w >> 12) & 3, moyen: ((w >> 14) & 1) === 1 });
+  }
+  return out;
+}
+
+/** Ce qu'on accepte de poser (m). Son dessous est au haut du mur de RoomPlan, qui s'y est arrêté. */
+export const RETOMBEE = { avanceMin: 0.06, avanceMax: 0.65, hautMin: 0.09, hautMax: 0.62, longMin: 0.75, ecartDuBas: 0.1 };
+/** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
+const AU_PLAFOND = 0.08;
+/** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. */
+const meuble = (avance: number, haut: number) => avance > 0.3 && haut > 0.32;
+/** Un climatiseur ne dépasse pas un mètre : un volume qui ne va pas d'un angle à l'autre doit être plus long que lui. */
+const SEUL_MIN = 1.1;
+/** Un mur se monte de six centimètres à soixante-cinq : au-delà, c'est un mur bas ou une double hauteur. */
+const MONTE = { min: 0.06, max: 0.65 };
+const COL = 0.1;
+
+const mediane = (xs: number[]) => {
+  if (xs.length === 0) return NaN;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+};
+
+/** Là où les valeurs s'entassent, à `large` près de part et d'autre : le milieu du tas, et combien. */
+function tas(xs: number[], large: number): { x: number; n: number } {
+  const s = [...xs].sort((a, b) => a - b);
+  let [de, n, x] = [0, 0, NaN];
+  for (let i = 0; i < s.length; i++) {
+    while (s[i] - s[de] > 2 * large) de++;
+    if (i - de + 1 > n) { n = i - de + 1; x = s[(i + de) >> 1]; }
+  }
+  return { x, n };
+}
+
+type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'coffre' | 'raison'>;
+
+/**
+ * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan.
+ */
+export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): Lu {
+  const couches = points.filter((p) => p.quoi === 3);
+  // Le plafond se lit loin du mur, au-delà de tout coffre : à plat, il s'entasse.
+  const loin = couches.filter((p) => p.w > RETOMBEE.avanceMax + 0.05 && p.v > -0.12);
+  if (loin.length < 25) return { etat: 'pasVu' };
+  const haut = tas(loin.map((p) => p.v), 0.03);
+  if (haut.n < loin.length * 0.7) return { etat: 'pente' };
+  const plafond = haut.x;
+  /*
+    LE RAMPANT, le grand et le petit : sa surface couchée monte en s'éloignant du
+    mur, sans marche. Un coffre n'a que deux étages, son dessous et le plafond.
+  */
+  const marches: number[] = [];
+  for (let w = 0.02; w < 0.7; w += 0.08) {
+    const ici = couches.filter((p) => p.w >= w && p.w < w + 0.08 && p.v > -0.3).map((p) => p.v);
+    if (ici.length >= 6) marches.push(mediane(ici));
+  }
+  const montees = marches.slice(1).filter((v, i) => v - marches[i] > 0.02 && v - marches[i] < 0.12 && v < plafond + 0.03);
+  if (montees.length >= 2) return { etat: 'pente' };
+  const rien = (raison?: Lu['raison']): Lu => ({ etat: 'plafond', plafond, ...(raison ? { raison } : {}) });
+  /*
+    LA FACE, juste sous le plafond : par tranche de dix centimètres le long du mur,
+    ce que la surface avance. Le mur nu y est à zéro.
+  */
+  const cols = Math.max(1, Math.round(longueur / COL));
+  const colDe = (u: number) => Math.min(cols - 1, Math.max(0, Math.floor(u / COL)));
+  const faces = points.filter((p) => p.quoi === 0 && p.v < plafond - 0.03 && p.v > plafond - RETOMBEE.hautMax);
+  const bande = faces.filter((p) => p.v > plafond - (plafond > AU_PLAFOND ? Math.min(0.16, Math.max(0.1, plafond)) : 0.13));
+  const parCol: number[][] = Array.from({ length: cols }, () => []);
+  for (const p of bande) parCol[colDe(p.u)].push(p.w);
+  const avancees = parCol.map((ws) => (ws.length >= 2 ? mediane(ws) : NaN));
+  const devant = bande.filter((p) => p.w >= RETOMBEE.avanceMin - 0.01 && p.w <= RETOMBEE.avanceMax);
+  if (devant.length < 12) return rien();
+  const face = tas(devant.map((p) => p.w), 0.025).x;
+  const porte = avancees.map((w) => Math.abs(w - face) < 0.05);
+  const vide = avancees.map((w) => Number.isNaN(w));
+  // La plus longue suite de tranches qui portent la face ; une tranche sans point ne la coupe pas.
+  let [de, a] = [0, -1];
+  for (let i = 0; i < cols; i++) {
+    if (!porte[i]) continue;
+    let [j, fin] = [i, i];
+    while (j + 1 < cols && (porte[j + 1] || vide[j + 1] || (j + 2 < cols && porte[j + 2]))) { j++; if (porte[j]) fin = j; }
+    if (fin - i > a - de) [de, a] = [i, fin];
+    i = j;
+  }
+  const portees = porte.slice(de, a + 1).filter(Boolean).length;
+  if (a < de || (a - de + 1) * COL < RETOMBEE.longMin || portees < (a - de + 1) * 0.4) return rien('court');
+  const dedans = (p: PointDuHaut) => colDe(p.u) >= de && colDe(p.u) <= a;
+
+  // Le mur de RoomPlan est un peu de travers : la face se redresse avant qu'on la juge plate.
+  const plan = bande.filter((p) => dedans(p) && Math.abs(p.w - face) < 0.06);
+  const mu = plan.reduce((s, p) => s + p.u, 0) / plan.length;
+  const [sxy, sxx] = plan.reduce(([x, y], p) => [x + (p.u - mu) * (p.w - face), y + (p.u - mu) ** 2], [0, 1e-9]);
+  const pente = Math.max(-0.02, Math.min(0.02, sxy / sxx));
+  const droit = plan.map((p) => p.w - pente * (p.u - mu));
+  const avance = mediane(droit);
+  const plis = mediane(droit.map((w) => Math.abs(w - avance)));
+
+  // LE DESSOUS : couché, entre le mur et la face, à la même hauteur partout.
+  const sous = couches.filter((p) => dedans(p) && p.w > 0.02 && p.w < avance + 0.02 && p.v < plafond - RETOMBEE.hautMin + 0.02 && p.v > plafond - RETOMBEE.hautMax - 0.03);
+  const fond = tas(sous.map((p) => p.v), 0.02);
+  const plat = sous.filter((p) => Math.abs(p.v - fond.x) < 0.03);
+  const colsDuDessous = new Set(plat.map((p) => colDe(p.u))).size;
+  if (plat.length < 12 || colsDuDessous < Math.max(4, (a - de + 1) * 0.25) || plat.length < sous.length * 0.6) return rien(plis > 0.012 ? 'plis' : 'sansDessous');
+  if (plis > 0.014) return rien('plis');
+  /*
+    PLEIN, OU CREUX COMME UNE CANTONNIÈRE. Un dessous de coffre se voit sur toute sa
+    profondeur, et il est de niveau. Sous une cantonnière l'iPhone devine une surface
+    entre son bas et le mur derrière elle : elle suit le regard et remonte vers le mur,
+    ou ne tient qu'au bord. D'un angle à l'autre, aucune cantonnière : des rideaux
+    peuvent alors cacher une part du dessous sans rien changer.
+  */
+  const rangs = Math.max(1, Math.floor((avance - 0.02) / 0.03));
+  const vus = new Set(plat.map((p) => Math.min(rangs - 1, Math.floor((p.w - 0.02) / 0.03)))).size;
+  const large = sous.filter((p) => Math.abs(p.v - fond.x) < 0.07);
+  const [mw, mv] = [large.reduce((s, p) => s + p.w, 0) / large.length, large.reduce((s, p) => s + p.v, 0) / large.length];
+  const [wv, ww] = large.reduce(([x, y], p) => [x + (p.w - mw) * (p.v - mv), y + (p.w - mw) ** 2], [0, 1e-9]);
+  const niveau = wv / ww;
+  const deBout = (de === 0 || vide.slice(0, de).every(Boolean)) && (a === cols - 1 || vide.slice(a + 1).every(Boolean));
+  if (deBout ? vus < rangs * 0.45 || niveau < -0.15 : vus < rangs * 0.85 || niveau < -0.06 || niveau > 0.12 || mediane(plat.map((p) => p.w)) > avance * 0.68) return rien('creux');
+  const bas = fond.x;
+  if (Math.abs(bas) > RETOMBEE.ecartDuBas && Math.abs(plafond) > AU_PLAFOND) return rien('decale');
+  if (plafond - bas < RETOMBEE.hautMin || avance < RETOMBEE.avanceMin) return rien('mince');
+  // Un placard, un meuble plus haut : la même face continue sous ce dessous.
+  const plusBas = points.filter((p) => p.quoi === 0 && dedans(p) && Math.abs(p.w - pente * (p.u - mu) - avance) < 0.05 && p.v < bas - 0.08 && p.v > bas - 0.35);
+  // Des rideaux pendus à l'aplomb de la face, eux, plissent.
+  const [mb, colsPlusBas] = [mediane(plusBas.map((p) => p.w - pente * (p.u - mu))), new Set(plusBas.map((p) => colDe(p.u))).size];
+  const plisPlusBas = mediane(plusBas.map((p) => Math.abs(p.w - pente * (p.u - mu) - mb)));
+  if (colsPlusBas > (a - de + 1) * 0.5 && Math.abs(mb - avance) < 0.02 && plisPlusBas < Math.max(0.008, plis * 1.6)) return rien('descend');
+
+  // Ses bouts, au point près ; jusqu'à l'angle quand rien de nu ne l'en sépare.
+  const us = faces.filter((p) => dedans(p) && Math.abs(p.w - face) < 0.04 && p.v > bas).map((p) => p.u).sort((x, y) => x - y);
+  let [t0, t1] = [us[Math.floor(us.length * 0.002)], us[Math.ceil(us.length * 0.998) - 1]];
+  const nu = (i: number, j: number) => avancees.slice(Math.max(0, i), j).some((w) => w < face - 0.05);
+  // Il tourne sur le mur d'à côté : l'angle est caché derrière lui, rien ne s'y voit.
+  if (t0 < (vide.slice(0, de).every(Boolean) ? 0.6 : 0.35) && !nu(0, de)) t0 = 0;
+  if (t1 > longueur - (vide.slice(a + 1).every(Boolean) ? 0.6 : 0.35) && !nu(a + 1, cols)) t1 = longueur;
+  const murAMur = t0 === 0 && t1 === longueur;
+  if (t1 - t0 < SEUL_MIN && !murAMur) return rien('court');
+  // Sauf si RoomPlan a arrêté son mur juste là : il ne s'arrête pas sous un meuble.
+  if (!murAMur && meuble(avance, plafond - bas) && Math.abs(bas) > 0.045) return rien('meuble');
+  return { etat: 'coffre', plafond, coffre: { de: t0, a: t1, avance, bas } };
+}
+
+/** Les hauts de murs d'un relevé, lus ; leurs points ne vont pas plus loin. */
+export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
+  if (!r.dessusDesMurs) return r;
+  const { dessusDesMurs, ...reste } = r;
+  const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => ({
+    mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}),
+    ...lireLeDessus(deplierLeHaut(d.points), d.longueur),
+  }));
+  return { ...reste, hautsDesMurs };
+}
+
+// ------------------------------------------------------------ au plan
+
+const long = (w: { a: Pt; b: Pt }) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+const sommet = (w: WallSeg) => w.yCenter + w.height / 2;
+const pied = (w: WallSeg) => w.yCenter - w.height / 2;
+
+/**
+ * Où tombe une lecture le long de ce mur : ses bouts, en mètres depuis `a`, et à
+ * combien elle est de lui. `null` : ce n'est pas lui. `brut` ramène un point du
+ * plan dans le repère du scan, où la lecture a été faite.
+ */
+function placeSur(w: WallSeg, h: HautDeMur, brut: (p: Pt) => Pt, loin: number): { t0: number; t1: number; d: number; meme: boolean; sens: 1 | -1 } | null {
+  const L = long(w);
+  if (!h.place || w.type !== 'wall' || L < 0.3) return null;
+  const [cx, cz, ux, uz] = h.place;
+  const [a, b] = [brut(w.a), brut(w.b)];
+  const e = { x: (b.x - a.x) / L, z: (b.z - a.z) / L };
+  const cos = e.x * ux + e.z * uz;
+  if (Math.abs(cos) < 0.985) return null;
+  const c = { x: cx - a.x, z: cz - a.z };
+  const d = Math.abs(c.z * e.x - c.x * e.z);
+  const tm = c.x * e.x + c.z * e.z;
+  if (d > loin || tm < -0.2 || tm > L + 0.2) return null;
+  // La normale vers la pièce, dite du côté de CE mur.
+  const cote = (uz * e.z + ux * e.x) * h.cote;
+  return { t0: tm - h.longueur / 2, t1: tm + h.longueur / 2, d, meme: cos > 0, sens: cote > 0 ? 1 : -1 };
+}
+
+/** Le plafond vu devant ce mur, dans la carte du maillage : sa hauteur s'il est plat, `pente` sinon, `null` si l'on n'en sait rien. */
+function dansLaCarte(w: WallSeg, v: VolumeReleve): number | 'pente' | null {
+  const L = long(w);
+  const e = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+  let mieux: number | 'pente' | null = null;
+  for (const s of [1, -1]) {
+    const rangs = [0.8, 1.05, 1.3].map((d) => {
+      const vus: number[] = [];
+      for (let t = 0.2; t < L - 0.1; t += v.pas) {
+        const [c, r] = [Math.floor((w.a.x + e.x * t - e.z * s * d - v.minX) / v.pas), Math.floor((w.a.z + e.z * t + e.x * s * d - v.minZ) / v.pas)];
+        const h = c < 0 || r < 0 || c >= v.cols || r >= v.rows ? 0 : v.plafond[r * v.cols + c] ?? 0;
+        if (h > 0) vus.push(h / 100);
+      }
+      return vus.length >= Math.max(3, (L / v.pas) * 0.5) ? mediane(vus) : NaN;
+    });
+    if (rangs.some(Number.isNaN)) continue;
+    const plat = Math.max(...rangs) - Math.min(...rangs) < 0.05;
+    // Deux pièces de part et d'autre : la plus basse des deux ne monte pas le mur à tort.
+    const lu = plat ? mediane(rangs) : 'pente' as const;
+    if (mieux === null || lu === 'pente' || (mieux !== 'pente' && lu < mieux)) mieux = lu;
+  }
+  return mieux;
+}
+
+/** Le voisin d'angle : son bout touche celui-ci, ou il passe là. */
+function voisinDe(murs: readonly WallSeg[], w: WallSeg, p: Pt): WallSeg | null {
+  const L = long(w);
+  let [mieux, loin]: [WallSeg | null, number] = [null, 0.35];
+  for (const x of murs) {
+    const lx = long(x);
+    if (x === w || lx < 0.2) continue;
+    // Le prolongement du même mur n'est pas un voisin d'angle.
+    if (Math.abs(((x.b.x - x.a.x) * (w.b.x - w.a.x) + (x.b.z - x.a.z) * (w.b.z - w.a.z)) / (lx * L)) > 0.94) continue;
+    const t = Math.max(0, Math.min(1, ((p.x - x.a.x) * (x.b.x - x.a.x) + (p.z - x.a.z) * (x.b.z - x.a.z)) / (lx * lx)));
+    const d = Math.hypot(p.x - x.a.x - (x.b.x - x.a.x) * t, p.z - x.a.z - (x.b.z - x.a.z) * t);
+    if (d < loin) [mieux, loin] = [x, d];
+  }
+  return mieux;
+}
+
+/**
+ * AUCUN MUR NE LAISSE DE VIDE SOUS UN PLAFOND PLAT.
+ *
+ * La profondeur d'abord : elle a vu le plafond au-dessus du mur, ou un rampant.
+ * Puis la carte du maillage. À défaut, l'angle : un mur dont le voisin monte plus
+ * haut jusqu'à leur coin commun y monte aussi — sauf deux murs bas face à face,
+ * les deux pieds d'un comble. Un garde-corps, une paroi de douche qui finit dans
+ * le vide, une double hauteur ne bougent pas.
+ *
+ * `pieces` : la pièce qui a rendu chaque mur, quand le scan en compte plusieurs.
+ */
+export function mursAuPlafond(
+  segments: readonly WallSeg[],
+  r: Pick<ScanResult, 'hautsDesMurs' | 'maillage'>,
+  pieces: ReadonlyMap<string, number> = new Map(),
+): WallSeg[] {
+  const murs = segments.filter((s) => s.type === 'wall' && long(s) > 0.2);
+  if (murs.length < 2) return [...segments];
+  const haut = new Map(murs.map((w) => [w, sommet(w)]));
+  /** Ce qu'on a vu au-dessus : la profondeur, ou la carte. Ceux-là ne se devinent plus. */
+  const vus = new Set<WallSeg>();
+  for (const h of r.hautsDesMurs ?? []) {
+    if (h.etat === 'pasVu') continue;
+    const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
+    if (!w || vus.has(w)) continue;
+    vus.add(w);
+    if (h.plafond !== undefined && h.plafond > 0.03) haut.set(w, sommet(w) + h.plafond);
+  }
+  const leHautDesMurs = Math.max(...murs.map(sommet));
+  const volume = r.maillage?.volume;
+  if (volume) {
+    for (const w of murs) {
+      if (vus.has(w) || w.height < 1.6 || long(w) < 0.6 || sommet(w) > leHautDesMurs - 0.03) continue;
+      const lu = dansLaCarte(w, volume);
+      if (lu === null) continue;
+      vus.add(w);
+      const H = lu === 'pente' ? 0 : pied(w) + lu;
+      if (H > sommet(w) + 0.04 && H <= sommet(w) + 0.9) haut.set(w, H);
+    }
+  }
+  const memePiece = (w: WallSeg) => murs.filter((x) => pieces.get(x.id) === pieces.get(w.id));
+  const enFace = (w: WallSeg, autres: readonly WallSeg[]) => {
+    const L = long(w);
+    const e = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+    return autres.some((x) => {
+      if (x === w || vus.has(x) || Math.abs(sommet(x) - sommet(w)) > 0.06) return false;
+      const lx = long(x);
+      if (Math.abs(((x.b.x - x.a.x) * e.x + (x.b.z - x.a.z) * e.z) / lx) < 0.94) return false;
+      const m = { x: (x.a.x + x.b.x) / 2 - w.a.x, z: (x.a.z + x.b.z) / 2 - w.a.z };
+      const [t, d] = [m.x * e.x + m.z * e.z, Math.abs(m.z * e.x - m.x * e.z)];
+      return d > 1 && d < 8 && t > 0 && t < L;
+    });
+  };
+  const fenetre = (w: WallSeg) => {
+    const L = long(w);
+    return segments.some((o) => {
+      if (o.type !== 'window') return false;
+      const m = { x: (o.a.x + o.b.x) / 2 - w.a.x, z: (o.a.z + o.b.z) / 2 - w.a.z };
+      const [t, d] = [(m.x * (w.b.x - w.a.x) + m.z * (w.b.z - w.a.z)) / L, Math.abs(m.z * (w.b.x - w.a.x) - m.x * (w.b.z - w.a.z)) / L];
+      return d < 0.25 && t > 0 && t < L;
+    });
+  };
+  // De proche en proche : un mur qui vient de monter fait monter le suivant.
+  for (let tour = 0; tour < 4; tour++) {
+    let bouge = false;
+    for (const w of murs) {
+      if (vus.has(w) || w.height < 1.9) continue;
+      const autres = memePiece(w);
+      const voisins = [voisinDe(autres, w, w.a), voisinDe(autres, w, w.b)];
+      const attaches = voisins.filter((x): x is WallSeg => x !== null);
+      const ici = haut.get(w)!;
+      const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
+      // Une pièce restée ouverte : un bout libre ne monte que de peu, et vers un plafond qu'on a vu.
+      if (attaches.length === 0 || (attaches.length === 1 && !fenetre(w) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
+      const H = Math.max(...attaches.map((x) => haut.get(x)!).filter((y) => y - ici > 0.03 && y - sommet(w) <= MONTE.max), -Infinity);
+      if (!Number.isFinite(H) || (!mesure && enFace(w, autres))) continue;
+      haut.set(w, H);
+      bouge = true;
+    }
+    if (!bouge) break;
+  }
+  return segments.map((s) => {
+    const H = haut.get(s);
+    if (H === undefined || H <= sommet(s) + 0.005) return s;
+    return { ...s, height: H - pied(s), yCenter: (H + pied(s)) / 2 };
+  });
+}
+
+/** Les baies que couvre un volume mesuré n'ont pas, en plus, leur coffre à elles. */
+export function baiesSousUnVolume(baies: readonly WallSeg[], hauts: readonly HautDeMur[] | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const h of hauts ?? []) {
+    if (!h.coffre || !h.place) continue;
+    const [cx, cz, ux, uz] = h.place;
+    for (const o of baies) {
+      if (o.type === 'wall') continue;
+      const m = { x: (o.a.x + o.b.x) / 2 - cx, z: (o.a.z + o.b.z) / 2 - cz };
+      const [u, d] = [m.x * ux + m.z * uz + h.longueur / 2, Math.abs(m.z * ux - m.x * uz)];
+      if (d < 0.25 && u > h.coffre.de && u < h.coffre.a) out.add(o.id);
+    }
+  }
+  return out;
+}
+
+/** Un volume mesuré, sur le mur du plan qui le porte. Mètres, depuis son bout `a` ; `plafond` : au-dessus du sol. */
+export interface VolumePose { mur: WallSeg; t0: number; t1: number; profondeur: number; retombee: number; plafond: number; sens: 1 | -1 }
+
+export function volumesPoses(hauts: readonly HautDeMur[] | undefined, murs: readonly WallSeg[], brut: (p: Pt) => Pt, sol: number): VolumePose[] {
+  const out: VolumePose[] = [];
+  for (const h of hauts ?? []) {
+    if (!h.coffre || h.plafond === undefined) continue;
+    const { de, a, avance, bas } = h.coffre;
+    let mieux: { w: WallSeg; t0: number; t1: number; d: number; sens: 1 | -1 } | null = null;
+    for (const w of murs) {
+      const p = placeSur(w, h, brut, 0.4);
+      if (!p || (mieux && p.d >= mieux.d)) continue;
+      const [t0, t1] = p.meme ? [p.t0 + de, p.t0 + a] : [p.t1 - a, p.t1 - de];
+      mieux = { w, t0, t1, d: p.d, sens: p.sens };
+    }
+    if (!mieux) continue;
+    const L = long(mieux.w);
+    // D'un angle à l'autre : jusqu'aux angles du plan, que la logique de construction a pu déplacer.
+    const [g, d] = [de === 0, a === h.longueur];
+    const auDebut = mieux.t0 < 0.05 || (Math.abs(mieux.t0) < 0.25 && (g || d));
+    const aLaFin = mieux.t1 > L - 0.05 || (Math.abs(mieux.t1 - L) < 0.25 && (g || d));
+    const [t0, t1] = [auDebut ? 0 : mieux.t0, aLaFin ? L : mieux.t1];
+    if (t1 - t0 < 0.3) continue;
+    out.push({ mur: mieux.w, t0, t1, sens: mieux.sens, profondeur: Math.round(avance * 100) / 100, retombee: Math.round((h.plafond - bas) * 100) / 100, plafond: sommet(mieux.w) - sol });
+  }
+  return out;
+}

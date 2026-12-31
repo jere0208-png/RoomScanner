@@ -188,6 +188,79 @@ extension MemoireDeProfondeur {
     ]
   }
 
+  /// Jusqu'où l'on regarde au-dessus d'un mur, sous son haut, et devant lui.
+  static let AU_DESSUS: Float = 0.90
+  static let SOUS_LE_HAUT: Float = 0.75
+  static let DEVANT_LE_HAUT: Float = 1.20
+  static let POINTS_DU_HAUT = 5000
+  /// Un mur monté jusqu'au plafond n'est rendu que si une surface couchée pend devant lui, sur soixante centimètres.
+  static let COLONNES_DU_DESSOUS = 6
+  /// Un mur arrêté plus bas que le plus haut de son passage, d'autant (m) ; et pas un garde-corps.
+  static let TROP_BAS: Float = 0.06
+  static let MUR_MIN: Float = 1.60
+  static let MURS_RELUS = 12
+
+  /**
+   LE HAUT D'UN MUR : un coffre d'un angle à l'autre, ou un haut de mur que
+   RoomPlan n'a pas suivi derrière des rideaux. `tropBas` : il l'a arrêté plus
+   bas que les autres. Sinon le mur n'est rendu que si quelque chose y pend. Six octets par point, petit bout devant : le long du mur depuis son
+   bout `−x`, la hauteur depuis UN MÈTRE SOUS son haut, ce qu'il avance depuis
+   cinquante centimètres derrière lui (mm, 12 bits), puis où regarde la surface
+   (0 : la pièce, 1 : l'autre côté, 2 : le long, 3 : couchée) et le bit « moyen ».
+   Le JavaScript tranche (`geometry/hautDesMurs`).
+   */
+  func auDessus(_ mur: LectureDuRelief.Boite, tropBas: Bool, trajet: [Float]) -> [String: Any]? {
+    guard let z = Cadre(mur), z.haut - z.bas >= Self.MUR_MIN else { return nil }
+    let r = regard(z)
+    let vuDe: Float? = r.cote == 0 ? nil : (r.cote > 0 ? 1 : -1)
+    guard let cote = LectureDuRelief.coteDeLaPiece(centre: z.centre, normale: z.nz, trajet: trajet) ?? vuDe else { return nil }
+    let long = min(2 * z.demi, 20)
+    let face = atan2(z.nz.z * cote, z.nz.x * cote)
+    var lus: [SIMD3<UInt16>] = []
+    var colonnes = Set<Int>()
+    parcourir({ p in
+      let q = z.place(p)
+      return abs(q.x) < z.demi + 0.05 && q.y > -Self.SOUS_LE_HAUT - 0.05 && q.y < Self.AU_DESSUS + 0.05
+        && q.z * cote > -Self.DERRIERE - 0.05 && q.z * cote < Self.DEVANT_LE_HAUT + 0.05
+    }) { x in
+      let q = z.place(x.p)
+      let (u, v, w) = (q.x + z.demi, q.y, q.z * cote)
+      guard u >= 0, u < long, v > -Self.SOUS_LE_HAUT, v < Self.AU_DESSUS, w > -Self.DERRIERE, w < Self.DEVANT_LE_HAUT else { return }
+      var quoi: UInt16 = 3
+      if let azimut = x.azimut {
+        let c = cos(azimut - face)
+        quoi = abs(c) >= 0.7071 ? (c > 0 ? 0 : 1) : 2
+      } else if v < -0.08, v > -0.65, w > 0.04, w < 0.6 {
+        colonnes.insert(Int(u * 10))
+      }
+      var devant = UInt16(((w + 0.5) * 1000).rounded()) | (quoi << 12)
+      if x.moyen { devant |= 1 << 14 }
+      lus.append(SIMD3<UInt16>(UInt16((u * 1000).rounded()), UInt16(((v + 1) * 1000).rounded()), devant))
+    }
+    guard tropBas || colonnes.count >= Self.COLONNES_DU_DESSOUS else { return nil }
+    let garde = min(lus.count, Self.POINTS_DU_HAUT)
+    var octets = Data(capacity: garde * 6)
+    for k in 0..<garde {
+      let p = lus[k * lus.count / garde]
+      for d in [p.x, p.y, p.z] {
+        octets.append(UInt8(d & 0xFF))
+        octets.append(UInt8(d >> 8))
+      }
+    }
+    return ["cote": cote > 0 ? 1 : -1, "longueur": Double(2 * z.demi), "hauteur": Double(z.haut - z.bas), "points": octets.base64EncodedString()]
+  }
+
+  /// Les murs à relire : un autre du même passage monte plus haut, sans doubler la hauteur. Les plus longs d'abord.
+  static func arretesTropBas(_ murs: [Reperes.Surface]) -> [Reperes.Surface] {
+    func haut(_ m: Reperes.Surface) -> Float { m.boite.transform.columns.3.y + m.boite.dimensions.y / 2 }
+    let hauts = murs.map(haut)
+    let bas = murs.filter { m in
+      let h = haut(m)
+      return m.boite.dimensions.y >= MUR_MIN && hauts.contains { $0 > h + TROP_BAS && $0 < h + AU_DESSUS }
+    }
+    return bas.sorted { $0.boite.dimensions.x > $1.boite.dimensions.x }
+  }
+
   /// Un point sur tant, quand il y en a trop : les proportions restent.
   private static func enMillimetres(_ p: [SIMD3<Float>], au plus: Int) -> [Int] {
     var out: [Int] = []

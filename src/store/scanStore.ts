@@ -39,6 +39,7 @@ import {
   estUnCaisson,
   objetCaisson,
 } from '../geometry/caisson';
+import { baiesSousUnVolume, mursAuPlafond, volumesPoses } from '../geometry/hautDesMurs';
 
 export type { TableauExistant };
 import {
@@ -358,8 +359,15 @@ const meublesEn = (objets: readonly ObjectData[], placer: (p: Pt) => Pt): Object
 const piecesDesMurs = (murs: WallSeg[]): number[] => detectRooms(souderLesMurs(murs)).map((p) => p.area);
 
 /** Les surfaces du relevé, en traits du plan : les coffres et les bords du LiDAR, les façades de placard. */
-const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objets: readonly ObjectData[]) =>
-  facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux), objets);
+const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objets: readonly ObjectData[]) => {
+  const pieces = new Map((r.rooms ?? []).flatMap((x, i) => (x.surfaces ?? []).map((s): [string, number] => [s.id, i])));
+  // Un mur arrêté sous un coffre, ou derrière des rideaux, monte jusqu'au plafond (voir `hautDesMurs`).
+  const segments = mursAuPlafond(surfaces.map((s) => toSegment(s)), r, pieces);
+  const couvertes = baiesSousUnVolume(segments, r.hautsDesMurs);
+  const sans = <T,>(x: Record<string, T> | undefined) =>
+    x && couvertes.size > 0 ? Object.fromEntries(Object.entries(x).filter(([id]) => !couvertes.has(id))) : x;
+  return facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(segments, sans(r.dessus), sans(r.hauts)), r.dessus, r.tableaux), objets);
+};
 
 /**
  * LES RETOURS LUS, POSÉS À BLANC : combien tiendraient au plan, et pourquoi les
@@ -413,18 +421,32 @@ function caissonsDuScan(
 ): { objets: ObjectData[]; emprises: Map<string, Pt[][]> } {
   const objets: ObjectData[] = [];
   const emprises = new Map<string, Pt[][]>();
+  const deja = existants.filter(estUnCaisson).map(empriseDuCaisson);
+  const poser = (o: ObjectData, roomId: string | undefined) => {
+    if (deja.some((e) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, e))) return;
+    objets.push(o);
+    deja.push(empriseDuCaisson(o));
+    if (roomId) emprises.set(roomId, [...(emprises.get(roomId) ?? []), empriseDuCaisson(o).map(versLeBrut)]);
+  };
+  /*
+    MESURÉS DANS LA PROFONDEUR D'ABORD, au centimètre et sans maillage : le coffre
+    du patron, d'un angle à l'autre, n'avait ni l'un ni l'autre lecteur. Une pièce
+    restée ouverte n'a pas de contour : le volume tient à son mur, pas à elle.
+  */
+  const murs = [...new Map(pieces.flatMap((p) => p.murs).map((w): [string, WallSeg] => [w.id, w])).values()];
+  volumesPoses(r.hautsDesMurs, murs, versLeBrut, sol).forEach((v, k) => {
+    const o = objetCaisson(v.mur, v, sol, `caisson-${marque}-h${k}`);
+    const ici = { x: o.transform[12], z: o.transform[14] };
+    const piece = pieces.find((p) => p.outline.length >= 3 && pointInPolygon(ici, p.outline)) ?? pieces.find((p) => p.murs.some((w) => w.id === v.mur.id));
+    poser(piece ? { ...o, roomId: piece.roomId } : o, piece?.roomId);
+  });
   const volume = r.maillage?.volume;
   if (!volume) return { objets, emprises };
-  const deja = existants.filter(estUnCaisson).map(empriseDuCaisson);
   for (const piece of pieces) {
     const trouves = caissonsDuVolume(volume, piece.outline, piece.murs, versLeBrut);
     trouves.forEach((c, k) => {
       const w = piece.murs.find((m) => m.id === c.wallId);
-      if (!w) return;
-      const o = objetCaisson(w, c, sol, `caisson-${marque}-${piece.roomId}-${k}`, piece.roomId);
-      if (deja.some((e) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, e))) return;
-      objets.push(o);
-      emprises.set(piece.roomId, [...(emprises.get(piece.roomId) ?? []), empriseDuCaisson(o).map(versLeBrut)]);
+      if (w) poser(objetCaisson(w, c, sol, `caisson-${marque}-${piece.roomId}-${k}`, piece.roomId), piece.roomId);
     });
   }
   return { objets, emprises };

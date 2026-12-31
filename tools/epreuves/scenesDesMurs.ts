@@ -301,7 +301,7 @@ export function tirerMur(famille: Retour | Piege, h: Hasard, taille?: { L: numbe
 }
 
 /** Le premier point que touche le rayon, en `t` ; `null` : une vitre. */
-function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
+export function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
   let t = Infinity;
   const garder = (k: number) => { if (k > 1e-6 && k < t) t = k; };
   for (const b of s.boites) {

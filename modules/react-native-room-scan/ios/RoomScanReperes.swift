@@ -54,6 +54,8 @@ enum Reperes {
     var abords: [String: [String: Any]] = [:]
     /// Ce qui se tient devant chaque mur : de quoi y lire un retour de placo.
     var devants: [String: [String: Any]] = [:]
+    /// Le dessus des murs arrêtés trop bas, par identifiant de mur.
+    var dessusDesMurs: [String: [String: Any]] = [:]
     /// La carte du plafond, dans le repère de la session (voir `RoomScanMaillage.volume`).
     var volume: [String: Any]?
   }
@@ -320,6 +322,14 @@ enum Reperes {
     for m in bons.flatMap({ $0.murs }) where lecture.devants[m.id] == nil {
       if let d = memoire.devant(m.boite, baies: toutes, meubles: meubles, trajet: trajet) { lecture.devants[m.id] = d }
     }
+    // Les murs arrêtés trop bas d'abord ; puis les autres, si quelque chose pend devant leur haut.
+    let murs = bons.flatMap { $0.murs }
+    let tropBas = MemoireDeProfondeur.arretesTropBas(murs)
+    let connus = Set(tropBas.map { $0.id })
+    for m in tropBas + murs.filter({ !connus.contains($0.id) }) where lecture.dessusDesMurs[m.id] == nil {
+      guard lecture.dessusDesMurs.count < MemoireDeProfondeur.MURS_RELUS else { break }
+      if let d = memoire.auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) { lecture.dessusDesMurs[m.id] = d }
+    }
     lecture.volume = bons.isEmpty ? nil : volume
     return (lecture, bons, siens.count - bons.count, Int(((parts.min() ?? 0) * 100).rounded()))
   }
@@ -332,6 +342,8 @@ enum Reperes {
     var abords: [String: [String: Any]] = [:]
     /// Le devant de chaque mur, et où ce mur est au plan (absent si on ne le sait pas).
     var devants: [[String: Any]] = []
+    /// De même, au-dessus des murs arrêtés trop bas.
+    var dessusDesMurs: [[String: Any]] = []
     var volume: [String: Any]?
     var poses: [Int: Pose] = [:]
     /// Les passages dont on ne sait pas où ils sont posés : rien n'en est lu au plan.
@@ -349,14 +361,18 @@ enum Reperes {
     var lus = Set<String>()
     for (p, q) in zip(passages, poses) {
       for m in p.murs {
-        guard let d = lectures[p.repere]?.devants[m.id], lus.insert("\(p.repere) \(m.id)").inserted else { continue }
-        var ici = d
-        ici["id"] = m.id
-        if let q = q, let a = m.axe {
-          let (c, u) = (q.placer(m.centre), q.tourner(a))
-          ici["place"] = [c.x, c.z, u.x, u.y].map { Double($0) }
+        guard let lecture = lectures[p.repere], lus.insert("\(p.repere) \(m.id)").inserted else { continue }
+        func situer(_ d: [String: Any]) -> [String: Any] {
+          var ici = d
+          ici["id"] = m.id
+          if let q = q, let a = m.axe {
+            let (c, u) = (q.placer(m.centre), q.tourner(a))
+            ici["place"] = [c.x, c.z, u.x, u.y].map { Double($0) }
+          }
+          return ici
         }
-        out.devants.append(ici)
+        if let d = lecture.devants[m.id] { out.devants.append(situer(d)) }
+        if let d = lecture.dessusDesMurs[m.id] { out.dessusDesMurs.append(situer(d)) }
       }
     }
     let connues = Set(passages.flatMap { $0.baies.map { $0.id } })
