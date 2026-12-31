@@ -259,7 +259,7 @@ describe('les commandes suivent le meuble', () => {
 
   /*
     UNE CORBEILLE, PAS UNE CROIX — décision du patron, 30 décembre : la croix
-    rouge se lisait « fermer ». Celle du mur, qu'il a demandée, reste.
+    rouge se lisait « fermer ». Le mur a suivi le 31 (voir plus bas).
   */
   it('un meuble se retire par la corbeille commune, au même endroit, sous le même doigt', () => {
     const tree = planAvec(2.5, 2, false);
@@ -461,7 +461,7 @@ describe('le mur choisi', () => {
     act(() => pris.unmount());
   });
 
-  it('porte sa croix de suppression à côté de la rotation, sans la chevaucher', () => {
+  it('porte sa corbeille à côté de la rotation, sans la chevaucher', () => {
     // Relevé du patron : « une croix de suppression à côté du bouton de
     // rotation, directement à côté du mur, pour gagner du temps ».
     const retires: string[] = [];
@@ -491,6 +491,23 @@ describe('le mur choisi', () => {
     const sans = monterMur('n');
     expect(sans.root.findAll((n) => n.props.accessibilityLabel === 'Retirer le mur').length).toBe(0);
     act(() => sans.unmount());
+  });
+
+  /*
+    LA CORBEILLE DU MEUBLE, TELLE QUELLE — choix A du patron, 31 décembre :
+    devant la croix rouge, un lecteur neuf sur deux pensait « fermer ».
+  */
+  it('se retire par la même corbeille qu’un meuble : dessin, taille, doigt', () => {
+    const tree = monterMur('n', () => {});
+    const bouton = tree.root.findAll(
+      (n) => n.props?.accessibilityLabel === 'Retirer le mur' && typeof n.props.onPress === 'function',
+    )[0];
+    expect(bouton.findAllByType(CloseCross)).toHaveLength(0);
+    expect(bouton.findAll((n) => n.props?.d === SOLAIRES.supprimer).length).toBeGreaterThan(0);
+    const st = StyleSheet.flatten(bouton.props.style) as { width: number; backgroundColor: string };
+    expect([st.width, bouton.props.hitSlop.top]).toEqual([34, 6]);
+    expect(st.backgroundColor).toBe(light.danger);
+    act(() => tree.unmount());
   });
 
   it('ne se pousse plus au doigt : aucune bande ne le recouvre', () => {

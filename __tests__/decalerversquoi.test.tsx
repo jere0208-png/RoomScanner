@@ -1,5 +1,5 @@
 /**
- * « DÉCALER » NOMME LES PIÈCES — entre deux pièces, « vers l'extérieur » et
+ * « BOUGER » NOMME LES PIÈCES — entre deux pièces, « vers l'extérieur » et
  * « vers l'intérieur » ne voulaient rien dire : l'extérieur de laquelle ? Le
  * menu dit « Vers Chambre », et le mur va bien de ce côté-là. En façade,
  * « l'extérieur » reste, et c'est le dehors.
@@ -54,7 +54,7 @@ const choisir = (plan: { walls: WallSeg[]; rooms: object[] }, id: string) => {
   act(() => jest.advanceTimersByTime(300));
   act(() => bouton('Édition').props.onPress());
   act(() => t.root.findByType(FloorplanEditor).props.onSelectWall(id));
-  act(() => bouton('Décaler').props.onPress());
+  act(() => bouton('Bouger').props.onPress());
   return menu().actions.map((a: { label: string }) => a.label) as string[];
 };
 /** Dix centimètres vers ce côté ; rend le titre de la saisie. */
@@ -70,10 +70,10 @@ for (const sens of [1, -1] as const) {
   it(`entre deux pièces, leurs noms, et le mur part du bon côté (tracé ${sens === 1 ? 'à l’endroit' : 'à l’envers'})`, () => {
     const vers = choisir(deuxPieces('Salon', 'Cuisine', sens), 'refend');
     expect([...vers].sort()).toEqual(['Vers Cuisine', 'Vers Salon']);
-    expect(pousser('Vers Cuisine')).toBe('Décaler vers Cuisine');
+    expect(pousser('Vers Cuisine')).toBe('Bouger vers Cuisine');
     expect(leMur('refend').a.x).toBeCloseTo(4.1, 6);
-    act(() => bouton('Décaler').props.onPress());
-    expect(pousser('Vers Salon')).toBe('Décaler vers Salon');
+    act(() => bouton('Bouger').props.onPress());
+    expect(pousser('Vers Salon')).toBe('Bouger vers Salon');
     expect(leMur('refend').a.x).toBeCloseTo(4, 6);
   });
 }
