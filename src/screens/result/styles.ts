@@ -311,7 +311,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   photoLegende: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', flex: 1 },
   photoBarreHaute: { flexWrap: 'wrap', justifyContent: 'space-between' },
-  photoLegendeSeule: { flex: 0, width: '100%' },
+  photoLegendeSeule: { flexBasis: '100%' },
   photoAutre: { color: '#7FB2FF', fontSize: 13, fontWeight: '700' },
   photoSuppr: { color: '#FF6B6B', fontSize: 13, fontWeight: '600' },
   /* Pourquoi la photo manque, posé sur le fond noir de la fiche. */
