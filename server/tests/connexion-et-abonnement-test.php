@@ -30,6 +30,35 @@ attendre('seule une identité bien formée peut administrer',
   !\estAdminParmi(['email' => 'patron@exemple.fr'], 'google:abc', ['patron@exemple.fr'])
   && \estAdminParmi(['email' => 'patron@exemple.fr'], 'google:42', ['patron@exemple.fr']));
 
+// ---- 3. Une vieille preuve ne raccourcit pas ; un remboursement, si.
+$long = $ms + 365 * 86_400_000;
+$court = $ms + 5 * 86_400_000;
+$db = base();
+deposer($db, 'a', ['preuve' => "bonne:T1:$long"]);
+deposer($db, 'a', ['preuve' => "bonne:T1:$court"]);
+attendre('une vieille preuve ne raccourcit pas l’échéance', ligne($db, 'a')['pro_echeance'] === $long);
+deposer($db, 'b', ['preuve' => "bonne:T1:$court"]);
+attendre('… ni quand l’abonnement change de compte', ligne($db, 'b')['pro_echeance'] === $long && ligne($db, 'a')['pro'] === '');
+deposer($db, 'b', ['preuve' => "bonne:T2:$court"]);
+attendre('un autre abonnement, lui, a sa propre fin', ligne($db, 'b')['pro_echeance'] === $court && ligne($db, 'b')['apple_transaction'] === 'T2');
+
+$db = base();
+deposer($db, 'a', ['preuve' => "bonne:T1:$long"]);
+deposer($db, 'a', ['preuve' => "remboursee:T1:$court"]);
+attendre('le remboursement d’une période passée laisse celle qui court', ligne($db, 'a')['pro'] === 'abonnement');
+$r = deposer($db, 'a', ['preuve' => "remboursee:T1:$long"]);
+attendre('un remboursement arrête l’abonnement, et le plan se garde', $r === $oui && ligne($db, 'a')['pro'] === '' && echeanceDe(compteDe($db, 'a')) === null);
+deposer($db, 'a', ['preuve' => "bonne:T1:$long"]);
+deposer($db, 'b', ['preuve' => "bonne:T1:$long"]);
+attendre('… et la preuve d’avant ne le rouvre pas, ni ici ni ailleurs', ligne($db, 'a')['pro'] === '' && ligne($db, 'b')['pro'] === '');
+deposer($db, 'a', ['preuve' => 'bonne:T1:' . ($long + 1)]);
+attendre('… un nouveau paiement, si', ligne($db, 'a')['pro'] === 'abonnement' && ligne($db, 'a')['pro_echeance'] === $long + 1);
+$db = base();
+$db->b->exec("UPDATE comptes SET pro = 'code' WHERE identifiant = 'a'");
+deposer($db, 'a', ['preuve' => "bonne:T1:$long"]);
+deposer($db, 'a', ['preuve' => "remboursee:T1:$long"]);
+attendre('un remboursement ne retire pas un code', ligne($db, 'a')['pro'] === 'code');
+
 // ---- 6. Le journal ne cite pas MySQL.
 if (!class_exists('\mysqli_sql_exception')) {
   eval('class mysqli_sql_exception extends RuntimeException {}');

@@ -5,7 +5,7 @@
  *
  * Il déroule le VRAI code d'api.php (le bloc `deposer` et ses fonctions, lus
  * dans le fichier) sur une base SQLite en mémoire. Deux choses sont jouées :
- * mysqli, et le verdict de `verifierPreuveApple`, que preuve-apple-test.php
+ * mysqli, et le verdict de `lirePreuveApple`, que preuve-apple-test.php
  * éprouve de son côté. Ni réseau, ni configuration. Sort en code 1 au premier
  * échec.
  */
@@ -93,16 +93,16 @@ function mysqli_fetch_assoc(Requete $r): ?array {
   return array_shift($r->lignes);
 }
 
-// ---- Le verdict d'Apple, joué : `bonne:<transaction>:<échéance>`.
-function verifierPreuveApple(string $jws, int $maintenantMs): ?array {
+// ---- Le verdict d'Apple, joué : `bonne:<transaction>:<échéance>[:<environnement>]`, ou `remboursee:…`.
+function lirePreuveApple(string $jws, int $maintenantMs): ?array {
   if ($jws === 'boum') {
     throw new \RuntimeException('le reçu secret du client');
   }
   $p = explode(':', $jws);
-  if ($p[0] !== 'bonne' || (int) $p[2] <= $maintenantMs) {
+  if (!in_array($p[0], ['bonne', 'remboursee'], true) || (int) $p[2] <= $maintenantMs) {
     return null;
   }
-  return ['produit' => 'echoplan.pro.mensuel', 'expiration' => (int) $p[2], 'transaction' => $p[1], 'environnement' => 'Production'];
+  return ['produit' => 'echoplan.pro.mensuel', 'expiration' => (int) $p[2], 'transaction' => $p[1], 'environnement' => $p[3] ?? 'Production', 'remboursee' => $p[0] === 'remboursee'];
 }
 class Reponse extends \Exception {
   public array $dit = [];

@@ -397,6 +397,14 @@ function echeanceDe(array $compte): ?int {
  * le perd dans le même geste. Une preuve recopiée ne fait donc jamais deux
  * abonnés à la fois.
  *
+ * UNE VIEILLE PREUVE NE RACCOURCIT RIEN : un téléphone peut renvoyer celle
+ * d'avant le renouvellement. Pour une même transaction d'origine, la fin la
+ * plus lointaine l'emporte.
+ *
+ * UN REMBOURSEMENT, SI : il arrête la période qu'il vise, pas une plus
+ * récente. L'échéance et la transaction restent alors inscrites, sans le Pro :
+ * c'est à elles qu'on reconnaît la preuve d'avant le remboursement.
+ *
  * Sans les colonnes de migration-abonnement.sql, on n'inscrit RIEN : sans
  * échéance connue, ce Pro ne s'arrêterait jamais.
  */
@@ -404,6 +412,26 @@ function inscrireAbonnement(mysqli $db, array $compte, array $preuve): bool {
   if ($preuve['transaction'] === '') {
     return false;
   }
+  if ($preuve['remboursee']) {
+    $req = prepareTolerant($db, "UPDATE comptes SET pro = '', pro_echeance = ? WHERE apple_transaction = ? AND pro = 'abonnement' AND pro_echeance <= ?");
+    if ($req) {
+      mysqli_stmt_bind_param($req, 'isi', $preuve['expiration'], $preuve['transaction'], $preuve['expiration']);
+      mysqli_stmt_execute($req);
+    }
+    return false;
+  }
+  // Ce que la base sait déjà de cet abonnement, sur quelque compte qu'il soit.
+  $req = prepareTolerant($db, 'SELECT pro, pro_echeance FROM comptes WHERE apple_transaction = ? AND pro_echeance >= ? ORDER BY pro_echeance DESC LIMIT 1');
+  if (!$req) {
+    return false;
+  }
+  mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $preuve['expiration']);
+  mysqli_stmt_execute($req);
+  $connu = mysqli_fetch_assoc(mysqli_stmt_get_result($req));
+  if ($connu && $connu['pro'] === '') {
+    return false;
+  }
+  $fin = $connu ? (int) $connu['pro_echeance'] : $preuve['expiration'];
   $req = prepareTolerant($db, "UPDATE comptes SET pro = CASE WHEN pro = 'abonnement' THEN '' ELSE pro END, pro_echeance = NULL, apple_transaction = NULL "
     . 'WHERE apple_transaction = ? AND id <> ?');
   if (!$req) {
@@ -412,8 +440,13 @@ function inscrireAbonnement(mysqli $db, array $compte, array $preuve): bool {
   mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $compte['id']);
   mysqli_stmt_execute($req);
   $pro = $compte['pro'] === 'code' ? 'code' : 'abonnement';
-  $req = mysqli_prepare($db, 'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? WHERE id = ?');
-  mysqli_stmt_bind_param($req, 'sisi', $pro, $preuve['expiration'], $preuve['transaction'], $compte['id']);
+  // Et la comparaison se refait dans l'écriture, pour deux dépôts au même instant.
+  $req = mysqli_prepare(
+    $db,
+    'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? '
+      . 'WHERE id = ? AND (apple_transaction IS NULL OR apple_transaction <> ? OR pro_echeance IS NULL OR pro_echeance < ?)',
+  );
+  mysqli_stmt_bind_param($req, 'sisisi', $pro, $fin, $preuve['transaction'], $compte['id'], $preuve['transaction'], $fin);
   mysqli_stmt_execute($req);
   return true;
 }
@@ -431,7 +464,7 @@ function noterLAbonnement(mysqli $db, array $compte, $jws): void {
     return;
   }
   try {
-    $preuve = verifierPreuveApple($jws, (int) floor(microtime(true) * 1000));
+    $preuve = lirePreuveApple($jws, (int) floor(microtime(true) * 1000));
     if ($preuve !== null) {
       inscrireAbonnement($db, $compte, $preuve);
     }
