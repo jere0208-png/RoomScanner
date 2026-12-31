@@ -17,6 +17,7 @@ import {
 import {
   ActivityIndicator,
   Animated,
+  AppState,
   Image,
   Easing,
   Platform,
@@ -25,7 +26,7 @@ import {
   View,
 } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
-import { RoomScan, RoomScanVisite, type ObjectData } from 'react-native-room-scan';
+import { RoomScan, RoomScanVisite, RoomScanVisitePorte, type ObjectData } from 'react-native-room-scan';
 import { PLAFOND_BARRE, useTheme } from '../theme';
 import { getStyles } from './result/styles';
 import { fr } from './result/format';
@@ -2578,20 +2579,53 @@ export function ResultScreen() {
     endormie.current = vue === '2d' && passage === null ? dessin : null;
     return dessin;
   };
-  const aPreparer =
-    !!RoomScanVisite && vue === '2d' && walls.length > 0 && !editMode && !explorant && !decorant && !exporting && !capturing && preparee !== plan3d;
+  const doigtOccupe = useCallback(() => {
+    const { pose, vers } = doigtSurLePlan.current;
+    return pose || Date.now() - vers < 500;
+  }, []);
+  const [memoireCourte, setMemoireCourte] = useState(false);
+  /** Rien à préparer pendant qu'on dessine, qu'on décore ou qu'on partage, ni quand la mémoire manque. */
+  const auCalme = !!RoomScanVisite && walls.length > 0 && !editMode && !decorant && !exporting && !capturing && !memoireCourte;
+  const aPreparer = auCalme && vue === '2d' && !explorant && preparee !== plan3d;
   useEffect(() => {
     if (!aPreparer) return;
     let h: ReturnType<typeof setTimeout>;
     const essayer = () => {
       // Le doigt sur le plan, ou à peine levé : plus tard.
-      const { pose, vers } = doigtSurLePlan.current;
-      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
+      if (doigtOccupe()) h = setTimeout(essayer, 250);
       else setPreparee(plan3d);
     };
     h = setTimeout(essayer, 700);
     return () => clearTimeout(h);
-  }, [aPreparer, plan3d]);
+  }, [aPreparer, plan3d, doigtOccupe]);
+  /*
+    PUIS LA VISITE — demande du patron (31/12/2026) : « que tout soit préchargé et
+    fluide ». Seulement une fois la maquette dessinée : l'iPhone sort d'un scan, il
+    est chaud, on ne lui donne pas tout d'un coup.
+  */
+  const [visitePreparee, setVisitePreparee] = useState<object | null>(null);
+  const visiteAPreparer = auCalme && !!RoomScanVisitePorte && passage === null && !explorant && visitePreparee !== plan3d;
+  useEffect(() => {
+    if (!visiteAPreparer) return;
+    let h: ReturnType<typeof setTimeout>;
+    const essayer = () => {
+      if (!imagePrete.current || doigtOccupe()) h = setTimeout(essayer, 300);
+      else setVisitePreparee(plan3d);
+    };
+    h = setTimeout(essayer, 600);
+    return () => clearTimeout(h);
+  }, [visiteAPreparer, plan3d, doigtOccupe]);
+  /*
+    LA MÉMOIRE MANQUE : ce qui n'est pas à l'écran s'en va, et rien ne se prépare
+    plus pour ce plan. « 3D » et la visite se bâtiront à l'appui, comme avant.
+  */
+  useEffect(() => {
+    const ecoute = AppState.addEventListener('memoryWarning', () => {
+      setMemoireCourte(true);
+      if (passageRef.current === null) setPreparee(null);
+    });
+    return () => ecoute.remove();
+  }, []);
   /*
     ET LE PLAN SOUS LA 3D, ouverte par un autre chemin (fin de scan, « Décorer ») :
     il se monte au repos, comme la maquette. Pendant « Décorer » ou la visite il
@@ -6820,6 +6854,8 @@ export function ResultScreen() {
                     onPrete={releverLePlan}
                     onCadre={recevoirCadre}
                     passage={vue === '2d' && !passage ? 'attente' : passage === 'retour' ? null : passage}
+                    auRepos={vue === '2d' && !passage}
+                    occupe={doigtOccupe}
                     commandes={maitre}
                     voileDesNoms={voileNoms}
                     showMeasures={show3DMeasures}
@@ -9388,6 +9424,8 @@ export function ResultScreen() {
       {/* La pièce isolée en 3D, sinon celle qu'on vient de décorer, sinon l'entrée habituelle. */}
       <Exploration
         visible={explorant}
+        preparer={auCalme && visitePreparee === plan3d}
+        occupe={doigtOccupe}
         pieceInitiale={pieceIsolee ?? decoree}
         onClose={() => {
           setExplorant(false);

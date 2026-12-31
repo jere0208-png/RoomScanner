@@ -1,0 +1,175 @@
+/**
+ * TOUT EST PRÊT AVANT L'APPUI, ET LE DOIGT NE LE SENT PAS — demande du patron
+ * (31/12/2026) : « après un scan […] que tout soit préchargé et fluide ».
+ */
+jest.mock('react-native-room-scan', () => ({
+  RoomScan: { isSupported: jest.fn(async () => true), viewModel: jest.fn(async () => false) },
+  scanEvents: { addListener: jest.fn(() => ({ remove: jest.fn() })), removeAllListeners: jest.fn() },
+  laserEvents: { addListener: jest.fn(() => ({ remove: jest.fn() })), removeAllListeners: jest.fn() },
+  RoomScanView: 'RoomScanView',
+  RoomScanCanvas: 'RoomScanCanvas',
+  RoomScanVisite: 'RoomScanVisite',
+  RoomScanVisitePorte: 'RoomScanVisitePorte',
+  poserCameraDeVisite: jest.fn(() => true),
+  poserOrbiteDeMaquette: jest.fn(() => true),
+  poserLeveeDeMaquette: jest.fn(() => true),
+}));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+import React from 'react';
+import { AppState } from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+import { poserCameraDeVisite } from 'react-native-room-scan';
+import { Exploration } from '../src/components/Exploration';
+import { ResultScreen } from '../src/screens/ResultScreen';
+import { appartementExemple } from '../src/data/exemple';
+import { enRendantLaMain, type ParEtapes } from '../src/geometry/parEtapes';
+import { useCalculDavance, type Quand } from '../src/ui/calculDavance';
+import { useScanStore } from '../src/store/scanStore';
+
+beforeAll(() => jest.useFakeTimers());
+afterAll(() => jest.useRealTimers());
+
+type Arbre = TestRenderer.ReactTestRenderer;
+let arbre: Arbre | null = null;
+afterEach(() => {
+  act(() => arbre?.unmount());
+  arbre = null;
+  jest.restoreAllMocks();
+});
+
+const poserLExemple = () =>
+  act(() => {
+    useScanStore.getState().reset();
+    useScanStore.setState({ screen: 'result', scanName: 'T2', ...appartementExemple() });
+  });
+const monter = (el: React.ReactElement): Arbre => {
+  act(() => {
+    arbre = TestRenderer.create(el);
+  });
+  return arbre!;
+};
+/** Le temps passe, tranches comprises : chaque tranche attend la précédente. */
+const passer = async (ms: number) => {
+  for (let i = 0; i < ms; i += 50) {
+    await act(async () => {
+      jest.advanceTimersByTime(50);
+    });
+  }
+};
+const tous = (t: Arbre, type: string) => t.root.findAll((n) => (n.type as unknown) === type);
+const reserves = (t: Arbre) => tous(t, 'RoomScanVisite').filter((n) => n.props.enReserve);
+const maquettes = (t: Arbre) => tous(t, 'RoomScanVisite').filter((n) => n.props.orientes);
+const rien = () => {};
+
+describe('la visite', () => {
+  it('préparée derrière le plan, elle s’ouvre par la porte : rien n’est renvoyé', async () => {
+    poserLExemple();
+    const t = monter(<Exploration visible={false} preparer onClose={rien} />);
+    await passer(6000);
+    const [avant] = reserves(t);
+    expect(avant.props.meubles.length).toBeGreaterThan(1000);
+    const envoi = { ...avant.props };
+    (poserCameraDeVisite as jest.Mock).mockClear();
+    act(() => t.update(<Exploration visible preparer onClose={rien} />));
+    // La même vue, les mêmes tableaux, et une seule : la porte l'emprunte.
+    expect(tous(t, 'RoomScanVisite')).toHaveLength(1);
+    for (const cle of Object.keys(envoi)) expect(reserves(t)[0].props[cle]).toBe(envoi[cle]);
+    expect(tous(t, 'RoomScanVisitePorte').map((p) => p.props.cle)).toEqual([envoi.cle]);
+    // Et c'est à elle qu'on dit où l'on entre.
+    expect((poserCameraDeVisite as jest.Mock).mock.calls[0][0]).toBe(envoi.cle);
+  });
+
+  it('ouverte avant d’être prête, elle prend son propre chemin', () => {
+    poserLExemple();
+    const t = monter(<Exploration visible={false} preparer onClose={rien} />);
+    act(() => t.update(<Exploration visible preparer onClose={rien} />));
+    expect(tous(t, 'RoomScanVisitePorte')).toHaveLength(0);
+    expect(tous(t, 'RoomScanVisite')).toHaveLength(1);
+    expect(reserves(t)).toHaveLength(0);
+  });
+
+  it('fermée et sans demande, elle ne calcule rien', async () => {
+    poserLExemple();
+    const t = monter(<Exploration visible={false} onClose={rien} />);
+    await passer(3000);
+    expect(tous(t, 'RoomScanVisite')).toHaveLength(0);
+  });
+});
+
+describe('l’écran du plan', () => {
+  it('prépare la maquette, puis la visite une fois la maquette dessinée', async () => {
+    poserLExemple();
+    const t = monter(<ResultScreen />);
+    await passer(6000);
+    expect(maquettes(t)).toHaveLength(1);
+    expect(reserves(t)).toHaveLength(0);
+    act(() => maquettes(t)[0].props.onPremiereImage());
+    await passer(6000);
+    expect(reserves(t)).toHaveLength(1);
+  });
+
+  it('la mémoire manque : tout s’en va, et rien ne se prépare plus', async () => {
+    const dits: Record<string, () => void> = {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((quoi: string, f: () => void) => {
+      if (quoi === 'memoryWarning') dits[quoi] = f;
+      return { remove: rien };
+    }) as never);
+    poserLExemple();
+    const t = monter(<ResultScreen />);
+    await passer(6000);
+    act(() => maquettes(t)[0].props.onPremiereImage());
+    await passer(6000);
+    act(() => dits.memoryWarning());
+    expect(tous(t, 'RoomScanVisite')).toHaveLength(0);
+    await passer(6000);
+    expect(tous(t, 'RoomScanVisite')).toHaveLength(0);
+  });
+});
+
+describe('le calcul d’avance', () => {
+  function* compter(jusqua: number, pas: { n: number }): ParEtapes<number> {
+    for (let i = 0; i < jusqua; i++) {
+      pas.n++;
+      jest.setSystemTime(Date.now() + 10);
+      yield;
+    }
+    return jusqua;
+  }
+
+  it('un doigt sur l’écran : pas une étape de plus tant qu’il y est', async () => {
+    const pas = { n: 0 };
+    let doigt = false;
+    const fin = enRendantLaMain(compter(20, pas), () => true, () => doigt);
+    await passer(100);
+    doigt = true;
+    await passer(200);
+    const ici = pas.n;
+    await passer(2000);
+    expect(pas.n).toBe(ici);
+    expect(ici).toBeLessThan(20);
+    doigt = false;
+    await passer(3000);
+    expect((await fin)?.valeur).toBe(20);
+  });
+
+  it('l’appui arrive en route : on finit ce qui est commencé, sans rien refaire', async () => {
+    const pas = { n: 0 };
+    let vu: number | null = null;
+    const Banc = ({ quand }: { quand: Quand }) => {
+      vu = useCalculDavance('même plan', () => compter(20, pas), quand);
+      return null;
+    };
+    const t = monter(<Banc quand="repos" />);
+    await passer(150);
+    expect(vu).toBeNull();
+    expect(pas.n).toBeGreaterThan(0);
+    act(() => t.update(<Banc quand="maintenant" />));
+    expect(vu).toBe(20);
+    expect(pas.n).toBe(20);
+  });
+});

@@ -35,6 +35,7 @@
  */
 import { Habilleur } from './habillage';
 import type { Face3D, P3, PovCamera } from './scene3d';
+import { dunTrait, type ParEtapes } from './parEtapes';
 
 /** La matière d'un sol, telle que le natif la lit. */
 export const MATIERE = { aucune: 0, parquet: 1, carrelage: 2 } as const;
@@ -88,6 +89,11 @@ const aretesGardees: { empreinte: Float64Array; aretes: number[] }[] = [];
  * modifie pas.
  */
 export function aretesDuBati(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
+  return dunTrait(aretesParEtapes(polysBruts));
+}
+
+/** Le même calcul, qui peut rendre la main au doigt (voir `parEtapes`). */
+export function* aretesParEtapes(polysBruts: { pts: P3[]; n: P3 }[]): ParEtapes<number[]> {
   const empreinte = empreinteDesFaces(polysBruts);
   const i = aretesGardees.findIndex((g) => memesNombres(g.empreinte, empreinte));
   if (i >= 0) {
@@ -99,7 +105,7 @@ export function aretesDuBati(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     }
     return g.aretes;
   }
-  const aretes = calculerLesAretes(polysBruts);
+  const aretes = yield* calculerLesAretes(polysBruts);
   aretesGardees.unshift({ empreinte, aretes });
   if (aretesGardees.length > ARETES_GARDEES) aretesGardees.length = ARETES_GARDEES;
   return aretes;
@@ -141,7 +147,7 @@ export function oublierLesAretesGardees(): void {
   aretesGardees.length = 0;
 }
 
-function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
+function* calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): ParEtapes<number[]> {
   const TOL = 0.005;
   const CASE = 0.5;
   /*
@@ -186,6 +192,7 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
       }
     }
   };
+  yield;
   cotes.forEach((c, idx) => {
     casesDe(c.a, c.b, (k) => {
       const l = grille.get(k);
@@ -330,7 +337,7 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     }
     return reste;
   };
-  for (const c of cotes) {
+  const tracer = (c: { a: P3; b: P3; n: P3; f: number }) => {
     const proches = voisins(c.a, c.b);
     const coupes = [0, 1];
     const x0 = Math.min(c.a.x, c.b.x) - MARGE;
@@ -420,6 +427,10 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
         out.push(p.x + mx * d, p.y + my * d, p.z + mz * d, q.x + mx * d, q.y + my * d, q.z + mz * d);
       }
     }
+  };
+  for (let i = 0; i < cotes.length; i++) {
+    if (i % 16 === 0) yield;
+    tracer(cotes[i]);
   }
   return out;
 }
@@ -586,6 +597,11 @@ export function contourCousu({ pts, coutures }: Pick<Face3D, 'pts' | 'coutures'>
  * sur le sol se battrait avec lui.
  */
 export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean } = {}): MaillageDeVisite {
+  return dunTrait(visiteParEtapes(faces, o));
+}
+
+/** Le même maillage, qui peut rendre la main au doigt (voir `parEtapes`). */
+export function* visiteParEtapes(faces: Face3D[], o: { sansMeubles?: boolean } = {}): ParEtapes<MaillageDeVisite> {
   const maillage: number[] = [];
   const sols: number[] = [];
   // Les murs et les sols en vraies images (voir `habillage`).
@@ -598,11 +614,11 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
       cible.push(p.x, p.y, p.z);
     }
   };
-  for (const face of faces) {
-    if (face.pts.length < 3 || !face.fill || face.ombre) continue;
+  const ajouter = (face: Face3D) => {
+    if (face.pts.length < 3 || !face.fill || face.ombre) return;
     // Les meubles en caisses : la visite a les vrais modèles (`modeles3d`).
     // Une fenêtre aussi : la visite a sa menuiserie en volume.
-    if (o.sansMeubles && (face.meuble || (face.appareil && !face.sansModele) || face.enVolume)) continue;
+    if (o.sansMeubles && (face.meuble || (face.appareil && !face.sansModele) || face.enVolume)) return;
     const voulue: P3 | null = face.isFloor
       ? { x: 0, y: 1, z: 0 }
       : face.isCeiling
@@ -610,7 +626,7 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
       : face.normal ?? null;
     if (face.habillage?.length) {
       habilleur.ajouter(face.habillage, triangulerContour, orienterVers(voulue));
-      continue;
+      return;
     }
     // Cousu à ses voisins : sans les coins des baies sur ses bords, des points gris (voir `Face3D.coutures`).
     const contour = contourCousu(face);
@@ -621,7 +637,7 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
         tris = tris.map(([a, b, c]) => [c, b, a]);
       }
     }
-    if (tris.length === 0) continue;
+    if (tris.length === 0) return;
     if (!face.meuble && !face.appareil && !face.plinthe) {
       const n = normaleDuContour(face.pts);
       const tournee = voulue && n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0 ? { x: -n.x, y: -n.y, z: -n.z } : n;
@@ -648,13 +664,17 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
         maillage.push(r, g, b);
       }
     }
+  };
+  for (let i = 0; i < faces.length; i++) {
+    if (i % 32 === 0) yield;
+    ajouter(faces[i]);
   }
   return {
     maillage,
     sols,
     textures: habilleur.textures,
     texturees: habilleur.texturees,
-    aretes: aretesDuBati(polys),
+    aretes: yield* aretesParEtapes(polys),
   };
 }
 

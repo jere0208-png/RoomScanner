@@ -707,6 +707,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         texturees?: number[];
         /* La clé par laquelle `poserCameraDeVisite` retrouve la vue. */
         cle?: string;
+        /** Préparée derrière le plan, pour `RoomScanVisitePorte`. */
+        enReserve?: boolean;
         /*
           LA PREMIÈRE IMAGE RENDUE avec le bâti posé : l'écran retire alors
           sa silhouette d'attente (voir `Iso3DView`). Un binaire antérieur ne
@@ -715,6 +717,14 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         onPremiereImage?: () => void;
       }
     >('RoomScanVisite')
+  : undefined;
+
+/**
+ * L'écran de la visite, qui emprunte la vue `cle` préparée derrière le plan
+ * (`enReserve`) et la rend en se démontant. `undefined` sur un binaire d'avant.
+ */
+export const RoomScanVisitePorte = UIManager.getViewManagerConfig?.('RoomScanVisitePorte')
+  ? requireNativeComponent<ViewProps & { cle: string; onPremiereImage?: () => void }>('RoomScanVisitePorte')
   : undefined;
 
 /**

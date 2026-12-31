@@ -47,9 +47,7 @@ if t0:
     bilan['maquette commandee'] = ms(t0, premier('etat maquette=true', t0))
     bilan['maquette accrochee'] = ms(t0, premier('accrochee maquette', t0))
     bilan['maquette prete'] = ms(t0, premier('prete maquette', t0))
-    v = premier('accrochee visite', t0)
-    if v:
-        bilan['visite prete'] = ms(t0, premier('prete visite', t0))
+    bilan['visite prete'] = ms(t0, premier('prete visite', t0))
 glisses = dict(js=[], principal=[], doigts=0)
 for t, quoi in A:
     pose = premier('doigt pose', t - 0.05)
@@ -64,7 +62,8 @@ for t, quoi in A:
     elif quoi == 'Visiter':
         # Déjà prête avant l'appui : la première image visible suffit.
         ouvert = premier('vu explorant=true', pose)
-        pret = premier('prete visite')
+        # Préparée derrière le plan, elle s'annonce par la porte ; sinon par elle-même.
+        pret = premier('prete porte', pose) or premier('prete visite', pose)
         bilan['visite : ouverte'] = ms(leve, ouvert)
         bilan['visite : image'] = ms(leve, max(pret, ouvert)) if pret and ouvert else None
         voile = premier('vu voile=leve', pose)
@@ -87,8 +86,8 @@ if glisses['doigts']:
 calculs = {}
 for t, q in L:
     if q.startswith('calcul '):
-        _, nom, d = q.split()
-        calculs.setdefault(nom, []).append(int(d))
+        _, nom, *d = q.split()
+        calculs.setdefault(nom, []).append(' '.join(d))
 bilan['calculs'] = calculs
 fin = L[-1][0]
 bilan['plus longs arrets js'] = sorted(blocs('js', t0 or L[0][0], fin), reverse=True)[:6]

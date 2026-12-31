@@ -22,6 +22,25 @@ export const chrono = (nom, f) =>
     }
   };
 
+/** Un calcul par tranches : son temps de travail, et sa plus longue étape. */
+export const chronoEtapes = (nom, f) =>
+  function* (...a) {
+    const calcul = f.apply(this, a);
+    let total = 0;
+    let pire = 0;
+    for (;;) {
+      const t = Date.now();
+      const e = calcul.next();
+      total += Date.now() - t;
+      pire = Math.max(pire, Date.now() - t);
+      if (e.done) {
+        if (total >= 4) noter(`calcul ${nom} ${total} pire ${pire}`);
+        return e.value;
+      }
+      yield;
+    }
+  };
+
 /** Le JavaScript bloqué plus de cinquante millisecondes : un geste s'y arrête. */
 let avant = 0;
 function tour() {
