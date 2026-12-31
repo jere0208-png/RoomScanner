@@ -5970,7 +5970,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = feuille({ x: 0, z: 0 });
     const mots = unites.flatMap(({ u, p }) => {
       const mot = u.membres.map((f) => pourquoi.get(f.id)).find((m) => m);
-      if (!mot) return [];
+      // De près, le symbole du tableau porte déjà son nom (`FixtureLayer`).
+      if (!mot || (mot === 'Tableau' && elecLod >= 0.6)) return [];
       const v = feuille({ x: u.face.nx, z: u.face.nz });
       const l = Math.hypot(v.x - o.x, v.y - o.y) || 1;
       return [{ id: u.f.id, mot, p, n: { x: (v.x - o.x) / l, y: (v.y - o.y) / l } }];

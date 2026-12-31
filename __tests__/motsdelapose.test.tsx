@@ -149,3 +149,17 @@ it('un mot ne couvre ni un nom, ni un autre mot, ni le mur ; il paraît quand on
   expect(ranger(1).length).toBeLessThan(4);
   expect(ranger(0.1)).toHaveLength(4);
 });
+
+it('un mot se dit une fois par endroit, reste sur son appareil, et cède sa place avant le ménage', () => {
+  const m = (id: string, mot: string, x: number) => ({ id, mot, p: { x, y: 0 }, n: { x: 0, y: 1 } });
+  const ranger = (mots: ReturnType<typeof m>[], fond = 100) =>
+    rangerLesMots(mots, { k: 1, rayon: 5, obstacles: [], dedans: (coins) => coins.every((c) => c.x > 0 && c.x < 400 && c.y > 0 && c.y < fond) });
+  // Deux plaques à la télévision, côte à côte ; deux au plan de travail, loin l'une de l'autre.
+  expect(ranger([m('a', 'Télévision', 100), m('b', 'Télévision', 125)]).map((x) => x.id)).toEqual(['a']);
+  expect(ranger([m('a', 'Canapé', 60), m('b', 'Canapé', 300)])).toHaveLength(2);
+  // Dans l'angle, le mot glisse juste ce qu'il faut : plus loin, il nommait le meuble d'à côté.
+  const [frigo] = ranger([m('f', 'Réfrigérateur', 26)]);
+  expect(Math.abs(frigo.ecart.x)).toBeLessThan(frigo.w * 0.3);
+  // Une seule place : le tableau passe avant la prise du ménage.
+  expect(ranger([m('x', 'Ménage', 30), m('t', 'Tableau', 30)], 20).map((x) => x.mot)).toEqual(['Tableau']);
+});
