@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["avant", "apres", "cote"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["apres", "cote", "appuis"] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -18,7 +18,8 @@ jobs:
       - run: |
           mkdir -p sortie
           if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 398a31b -- src tools/essai-web/iphone.js; fi
-          if [ "${{ matrix.lot }}" != cote ]; then node tools/essai-pages/mots.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
+          if [ "${{ matrix.lot }}" = appuis ]; then set -o pipefail; node tools/essai-web/controle-gestes.js --appuis --plan exemple,t2,trente --sortie sortie 2>&1 | tee sortie/lu.txt
+          elif [ "${{ matrix.lot }}" != cote ]; then node tools/essai-pages/mots.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
             npm run snapshots > /dev/null 2>&1; mkdir -p sortie/reference && cp $(git diff --name-only -- assets/rendu-reference) sortie/reference/ || true
           elif true; then node tools/essai-pages/cote.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
           else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
@@ -39,7 +40,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint --quiet src/components/{FloorplanEditor,RecalageBar,Exploration,PremierLancement}.tsx src/screens/{ResultScreen,ScanScreen,SignInScreen}.tsx src/screens/result/ResultToolbar.tsx src/ui/iconesOuvertures.ts __tests__/{flechequitourne,doigtdunecote,retourdevisite,motsdespremierespages,gain-scan,premierlancement,couacs-electricite,lidartot,accueilepure}.test.tsx
         if: always()
-      - run: npx jest flechequitourne doigtdunecote retourdevisite motsdespremierespages gain-scan premierlancement couacs lidartot accueilepure sanscompte ficheusage bandeaux barreduplan menuafficher pasqueelec planepure explorationecran gain-visite
+      - run: npx jest baievide doigt touch appui cote planaux poignees flechequitourne retourdevisite motsdespremierespages barreoutils gain-scan premierlancement couacs lidartot accueilepure sanscompte ficheusage bandeaux barreduplan menuafficher pasqueelec planepure explorationecran gain-visite
         if: always()
       - name: Les épreuves neuves doivent être rouges sur l'ancien code
         if: always()
