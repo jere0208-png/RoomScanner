@@ -580,7 +580,10 @@ export interface BrouillonScan {
   };
   /** Un étage ou une pièce refait, et « Continuer » pas encore touché : voir `choixGarde`. */
   choix?: ChoixEnAttente;
+  /** Un étage ou une pièce coupés net par une panne : « Reprendre » les ajoute à ce plan, comme « Terminer ». */
+  ajout?: { genre: GenreDAjout; niveau: number; releve: ScanResult };
 }
+type GenreDAjout = 'etage' | 'complement';
 
 /**
  * DE QUOI ROUVRIR LA PAGE DE FIN DE SCAN — contrôle « compréhension »
@@ -2128,6 +2131,63 @@ const scanKey = (id: string) => `roomscanner.scan.v2.${id}`;
  * relevé est enregistré pour de bon.
  */
 const DRAFT_KEY = 'roomscanner.brouillon.v1';
+/**
+ * À QUEL PLAN S'AJOUTE LE SCAN EN COURS. L'étage ou la pièce coupés par une
+ * panne revenaient en plan à part : la copie de secours vient de l'iPhone, qui
+ * ne connaît pas nos plans. Écrit au départ du scan, effacé par le suivant.
+ */
+const AJOUT_KEY = 'roomscanner.ajout.v1';
+interface NoteDAjout {
+  at: number;
+  genre: GenreDAjout;
+  niveau: number;
+  saveId?: string;
+  /** Voir `cleDuReleve` : le plan jamais enregistré n'a qu'elle. */
+  cle?: string;
+}
+
+/**
+ * LE PLAN DE CETTE NOTE, S'IL EST ENCORE LÀ TEL QU'ON L'AVAIT LAISSÉ : celui qui
+ * attend d'être repris, sinon celui de la bibliothèque. Au moindre doute, rien :
+ * le scan coupé redevient un plan à part.
+ */
+function planDeLaNote(note: NoteDAjout | null, attend: BrouillonScan | null, saves: SavedScan[]): BrouillonScan | null {
+  if (!note || (note.genre !== 'etage' && note.genre !== 'complement') || !Number.isFinite(note.niveau)) return null;
+  let b: BrouillonScan | null = null;
+  if (attend) {
+    const lui = note.saveId ? attend.saveId === note.saveId : !attend.saveId && !!note.cle && attend.cleDuReleve === note.cle;
+    b = lui && !attend.trace && !attend.ajout ? attend : null;
+  } else {
+    const range = saves.find((x) => x.id === note.saveId && !x.corbeille);
+    if (range) {
+      const p = relireLePlan({ ...range, ...(range.retouche ? range.retouche.plan : null) });
+      b = {
+        at: range.updatedAt,
+        saveId: range.id,
+        name: p.name,
+        walls: p.walls,
+        openings: p.openings,
+        objects: p.objects,
+        rooms: p.rooms,
+        fixtures: p.fixtures ?? [],
+        ceiling: p.ceiling ?? [],
+        notes: p.notes,
+        mesures: p.mesures,
+        existant: p.existant,
+        photos: p.photos ?? [],
+        modelPath: p.modelPath,
+        devis: p.devis,
+        client: p.client,
+        address: p.address,
+        north: p.north,
+        cleDuReleve: p.cleDuReleve,
+      };
+    }
+  }
+  if (!b || b.walls.length === 0) return null;
+  // Cet étage y est déjà : deux relevés l'un sur l'autre.
+  return note.genre === 'etage' && b.walls.some((w) => niveauDe(w) === note.niveau) ? null : b;
+}
 /** Le relevé refait qui attend « Continuer » : à part, pour que le filet du plan ouvert ne l'écrase pas. */
 const CHOIX_KEY = 'roomscanner.choix.v1';
 const FOLDERS_KEY = 'roomscanner.folders.v1';
@@ -4217,7 +4277,8 @@ export interface ScanState {
   gesteDOuverture: '3d' | 'ra' | 'decorer' | 'envoyer' | 'visiter' | 'meubler' | null;
   setRaccourciEnAttente: (v: boolean) => void;
   setSupported: (v: boolean) => void;
-  setScanning: (v: boolean) => void;
+  /** `refait` : ce scan remplace un étage ou une pièce déjà au plan, il ne s'y ajoute pas. */
+  setScanning: (v: boolean, refait?: boolean) => void;
   setPaused: (v: boolean) => void;
   setProcessing: (v: boolean) => void;
   setError: (m: string | null) => void;
@@ -10658,7 +10719,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     setRaccourciEnAttente: (raccourciEnAttente) =>
       set({ raccourciEnAttente }),
     setSupported: (supported) => set({ supported }),
-    setScanning: (scanning) => {
+    setScanning: (scanning, refait) => {
       set({ scanning });
       /*
         LA MINUTERIE VIT AVEC LE RELEVÉ.
@@ -10670,6 +10731,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       if (scanning) {
         armerBrouillon(() => get().ecrireBrouillon());
+        const st = get();
+        const genre: GenreDAjout | null = st.etageEnCours !== null ? 'etage' : st.complementEnCours ? 'complement' : null;
+        const note: NoteDAjout | null =
+          genre && !refait && st.walls.length > 0 && !pageDeFin.lire()
+            ? {
+                at: Date.now(),
+                genre,
+                niveau: st.etageEnCours ?? st.niveauCourant,
+                saveId: st.currentSaveId ?? undefined,
+                cle: st.cleDuReleve ?? undefined,
+              }
+            : null;
+        // Effacée d'abord : disque plein, celle d'un autre plan ne doit pas rester.
+        AsyncStorage.removeItem(AJOUT_KEY)
+          .then(() => (note ? AsyncStorage.setItem(AJOUT_KEY, JSON.stringify(note)) : undefined))
+          .catch(() => {});
+        // Le plan qui attend l'étage part sur le disque avec elle.
+        if (note) st.ecrireBrouillon();
       }
     },
     // Reprendre, terminer, repartir : la raison de l'arrêt ne vaut que pour cette pause.
@@ -14852,6 +14931,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (aReplacer) alerte(aReplacer.titre, aReplacer.message);
       // Le filet qui vient de vous sauver se réarme derrière vous.
       armerBrouillon(() => get().ecrireBrouillon());
+      if (!b.ajout) return;
+      // L'étage ou la pièce coupés, par le chemin de « Terminer » : « Annuler » les retire.
+      try {
+        const { genre, niveau, releve } = b.ajout;
+        if (genre === 'etage') get().finalizeEtage(releve, niveau);
+        else empilerUnReleve(releve, niveau, true);
+        get().ecrireBrouillon();
+      } catch {
+        alerte('Scan interrompu', 'Votre plan est intact, mais le scan coupé n’a pas pu s’y ajouter.');
+      }
     },
 
     oublierBrouillon: () => {
@@ -14984,11 +15073,25 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           un relevé interrompu, par le même chemin qu'à « Terminer ». Un
           brouillon déjà là passe devant, et la copie attend le lancement
           d'après : on ne pose pas deux questions, et l'on ne jette rien.
+
+          L'ÉTAGE OU LA PIÈCE RETROUVE SON PLAN (voir `planDeLaNote`) : le
+          brouillon porte alors les deux.
         */
         try {
-          const copie = get().brouillon || get().scanning ? null : await prendreLaCopie();
+          const attend = get().brouillon;
+          const note = await AsyncStorage.getItem(AJOUT_KEY)
+            .then((x) => (x ? (JSON.parse(x) as NoteDAjout) : null))
+            .catch(() => null);
+          const sien = planDeLaNote(note, attend, get().saves);
+          const copie = (attend && !sien) || get().scanning ? null : await prendreLaCopie();
           const plan = copie && get().planDuReleve(copie.releve);
-          if (copie && plan && plan.walls.length > 0) {
+          // Un plan écrit APRÈS la copie porte déjà ce scan : la panne est venue à la toute fin.
+          const suite = sien && note && copie && copie.at >= Math.max(note.at, sien.at) ? { ...sien, at: copie.at } : null;
+          if (copie && note && suite && plan && plan.walls.length > 0) {
+            const b: BrouillonScan = { ...suite, ajout: { genre: note.genre, niveau: note.niveau, releve: copie.releve } };
+            set({ brouillon: b });
+            await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(b));
+          } else if (copie && !attend && plan && plan.walls.length > 0) {
             const b: BrouillonScan = {
               at: copie.at,
               name: defaultName(new Date(copie.at), plan.kept),

@@ -274,7 +274,7 @@ export async function refaireLeReleve(): Promise<void> {
   if (fin.genre === 'etage') st.scannerUnEtage(fin.niveau);
   st.setComplement(complement);
   st.setScreen('scan');
-  st.setScanning(true);
+  st.setScanning(true, true);
   st.setPaused(false);
 }
 
