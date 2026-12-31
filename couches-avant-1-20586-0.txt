@@ -1,0 +1,292 @@
+== AU-DESSUS (de la fenêtre aux mots)
+UIWindowLayer b=402x874 p=201.0,437.0 groupe
+_UIWindowTransformLayer b=402x874 p=201.0,437.0 groupe
+_UIWindowTransformLayer b=402x874 p=201.0,437.0 groupe
+UIWindow b=402x874 p=201.0,437.0 groupe
+UITransitionView b=402x874 p=201.0,437.0 groupe
+UIDropShadowView b=402x874 p=201.0,437.0 groupe
+UIDropShadowView b=402x874 p=201.0,437.0 groupe
+RCTSurfaceHostingProxyRootView b=402x874 p=201.0,437.0 groupe
+RCTSurfaceView b=402x874 p=201.0,437.0 groupe
+RCTRootComponentView b=402x874 p=201.0,437.0 groupe
+RNCSafeAreaProviderComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 COUPE rond=20 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 T[2.1818 0.00000 0.00000 2.1818 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 2.1818] groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 groupe
+RCTViewComponentView b=402x874 p=201.0,437.0 T[1.0000 0.00000 0.00000 1.0000 | 0.00 0.43 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+== DEDANS
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 58.28 302.64 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,6.0 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 108.57 302.64 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,6.0 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 158.86 302.64 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,6.0 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 209.14 302.64 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,6.0 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 259.43 302.64 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,6.0 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 309.72 302.64 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,6.0 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 58.28 509.84 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,23.7 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 108.57 509.84 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,23.7 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 158.86 509.84 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,23.7 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 209.14 509.84 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,23.7 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 259.43 509.84 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,23.7 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=34x30 p=17.0,14.8 T[1.0000 0.00000 0.00000 1.0000 | 309.72 509.84 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=34x30 p=17.0,14.8 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=34x12 p=17.0,23.7 groupe
+      RNSVGSvgView b=34x12 p=17.0,6.0 groupe contenu×3.00 linear
+        RNSVGGroup b=31x10 p=17.0,6.0 groupe
+RCTViewComponentView b=80x34 p=40.0,17.0 T[1.0000 0.00000 0.00000 1.0000 | 7.12 323.54 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=80x34 p=40.0,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=41x34 p=20.5,17.0 groupe
+      RNSVGSvgView b=41x34 p=20.5,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=39x31 p=20.5,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 340.12 323.54 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=23.7,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=80x34 p=40.0,17.0 T[1.0000 0.00000 0.00000 1.0000 | 7.12 363.77 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=80x34 p=40.0,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=41x34 p=20.5,17.0 groupe
+      RNSVGSvgView b=41x34 p=20.5,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=39x31 p=20.5,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 340.12 363.77 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=23.7,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 32.35 404.00 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=6.0,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 340.12 404.00 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=23.7,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 32.35 444.23 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=6.0,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 340.12 444.23 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=23.7,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=80x34 p=40.0,17.0 T[1.0000 0.00000 0.00000 1.0000 | 7.12 484.46 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=80x34 p=40.0,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=41x34 p=20.5,17.0 groupe
+      RNSVGSvgView b=41x34 p=20.5,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=39x31 p=20.5,17.0 groupe
+RCTViewComponentView b=30x34 p=14.8,17.0 T[1.0000 0.00000 0.00000 1.0000 | 340.12 484.46 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=30x34 p=14.8,17.0 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=12x34 p=23.7,17.0 groupe
+      RNSVGSvgView b=12x34 p=6.0,17.0 groupe contenu×3.00 linear
+        RNSVGGroup b=10x31 p=6.0,17.0 groupe
+RCTViewComponentView b=45x13 p=22.5,6.5 T[1.0000 0.00000 0.00000 1.0000 | 178.50 542.43 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=45x13 p=22.5,6.5 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=45x13 p=22.5,6.5 groupe
+      RNSVGSvgView b=45x13 p=22.5,6.5 groupe contenu×3.00 linear
+        RNSVGGroup b=43x10 p=22.5,6.5 groupe
+RCTViewComponentView b=13x45 p=6.5,22.5 T[1.0000 0.00000 0.00000 1.0000 | 16.28 398.50 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=13x45 p=6.5,22.5 T[0.6922 0.00000 0.00000 0.6922 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6922] groupe
+    RCTViewComponentView b=13x45 p=6.5,22.5 groupe
+      RNSVGSvgView b=13x45 p=6.5,22.5 groupe contenu×3.00 linear
+        RNSVGGroup b=10x43 p=6.5,22.5 groupe
+RCTViewComponentView b=55x42 p=27.5,21.2 T[1.0000 0.00000 0.00000 1.0000 | 41.49 305.39 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=55x42 p=27.5,21.2 T[0.7756 0.00000 0.00000 0.7756 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.7756] groupe
+    RCTViewComponentView b=55x32 p=27.5,26.3 groupe
+      RNSVGSvgView b=55x32 p=27.5,16.0 groupe contenu×3.00 linear
+        RNSVGGroup b=51x27 p=27.5,16.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 98.58 319.22 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 148.87 319.22 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 198.87 317.78 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 249.45 319.22 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 303.22 317.78 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=55x42 p=27.5,21.2 T[1.0000 0.00000 0.00000 1.0000 | 41.49 358.20 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=55x42 p=27.5,21.2 T[0.7756 0.00000 0.00000 0.7756 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.7756] groupe
+    RCTViewComponentView b=55x32 p=27.5,26.3 groupe
+      RNSVGSvgView b=55x32 p=27.5,16.0 groupe contenu×3.00 linear
+        RNSVGGroup b=51x27 p=27.5,16.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 98.58 359.45 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=47x37 p=23.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 148.87 359.45 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=47x37 p=23.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=47x28 p=23.5,22.7 groupe
+      RNSVGSvgView b=47x28 p=23.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=43x23 p=23.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 195.31 363.34 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 245.60 363.34 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 301.22 361.78 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 44.44 403.57 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 95.04 407.04 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 145.02 403.57 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 195.31 403.57 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 245.60 403.57 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 301.22 402.01 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 44.44 443.81 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 100.07 438.47 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 145.02 443.81 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 200.64 438.47 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 250.93 438.47 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 301.22 442.24 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 42.81 481.59 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=69x49 p=34.5,24.7 T[1.0000 0.00000 0.00000 1.0000 | 91.07 539.94 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=69x49 p=34.5,24.7 T[0.6592 0.00000 0.00000 0.6592 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6592] groupe
+    RCTViewComponentView b=69x37 p=34.5,30.8 groupe
+      RNSVGSvgView b=69x37 p=34.5,18.5 groupe contenu×3.00 linear
+        RNSVGGroup b=64x32 p=34.5,18.5 groupe
+RCTViewComponentView b=69x49 p=34.5,24.7 T[1.0000 0.00000 0.00000 1.0000 | 172.63 546.30 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=69x49 p=34.5,24.7 T[0.6592 0.00000 0.00000 0.6592 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6592] groupe
+    RCTViewComponentView b=69x37 p=34.5,30.8 groupe
+      RNSVGSvgView b=69x37 p=34.5,18.5 groupe contenu×3.00 linear
+        RNSVGGroup b=64x32 p=34.5,18.5 groupe
+RCTViewComponentView b=69x49 p=34.5,24.7 T[1.0000 0.00000 0.00000 1.0000 | 240.54 543.97 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=69x49 p=34.5,24.7 T[0.6592 0.00000 0.00000 0.6592 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.6592] groupe
+    RCTViewComponentView b=69x37 p=34.5,30.8 groupe
+      RNSVGSvgView b=69x37 p=34.5,18.5 groupe contenu×3.00 linear
+        RNSVGGroup b=64x32 p=34.5,18.5 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 250.93 478.70 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe
+RCTViewComponentView b=51x37 p=25.5,18.3 T[1.0000 0.00000 0.00000 1.0000 | 301.22 482.47 0.000 | 3d 0.00000 0.00000 0.00000 1.0000] groupe
+  RCTViewComponentView b=51x37 p=25.5,18.3 T[0.9156 0.00000 0.00000 0.9156 | 0.00 0.00 0.000 | 3d 0.00000 0.00000 0.00000 0.9156] groupe
+    RCTViewComponentView b=51x28 p=25.5,22.7 groupe
+      RNSVGSvgView b=51x28 p=25.5,14.0 groupe contenu×3.00 linear
+        RNSVGGroup b=46x23 p=25.5,14.0 groupe

@@ -1,0 +1,138 @@
+== /tmp/flou/images-avant-1-trente.txt
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=1121.70 dernier=1121.70 rendus=1 pire=55.70 longues=1 perdues=55.70 saut=0.00 taille=1.00 mots=(54.0, 54.0)
+pose=57.30 dernier=57.30 rendus=1 pire=758.60 longues=2 perdues=783.30 saut=55.57 taille=1.06 mots=(54.0, 54.0)
+pose=49.30 dernier=49.30 rendus=1 pire=733.30 longues=1 perdues=733.30 saut=19.05 taille=1.07 mots=(54.0, 54.0)
+pose=49.30 dernier=49.30 rendus=1 pire=750.00 longues=3 perdues=831.00 saut=54.88 taille=1.07 mots=(54.0, 54.0)
+pose=40.20 dernier=40.20 rendus=1 pire=725.80 longues=4 perdues=815.30 saut=25.04 taille=1.65 mots=(54.0, 54.0)
+pose=39.60 dernier=39.60 rendus=1 pire=776.40 longues=3 perdues=833.40 saut=54.07 taille=1.07 mots=(54.0, 54.0)
+pose=48.40 dernier=48.40 rendus=1 pire=733.30 longues=2 perdues=765.10 saut=24.67 taille=1.02 mots=(54.0, 54.0)
+pose=39.00 dernier=39.00 rendus=1 pire=777.10 longues=3 perdues=833.40 saut=53.27 taille=1.02 mots=(54.0, 54.0)
+pose=47.10 dernier=47.10 rendus=1 pire=733.30 longues=2 perdues=765.10 saut=18.26 taille=1.02 mots=(54.0, 54.0)
+pose=41.20 dernier=41.20 rendus=1 pire=774.80 longues=3 perdues=832.40 saut=52.59 taille=1.02 mots=(54.0, 54.0)
+pose=48.80 dernier=48.80 rendus=1 pire=766.70 longues=1 perdues=766.70 saut=24.00 taille=1.62 mots=(54.0, 54.0)
+pose=48.90 dernier=48.90 rendus=1 pire=766.70 longues=2 perdues=798.50 saut=51.80 taille=1.03 mots=(54.0, 54.0)
+pose=48.80 dernier=48.80 rendus=1 pire=733.30 longues=3 perdues=787.10 saut=17.76 taille=1.03 mots=(54.0, 54.0)
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+  médiane pose 48.8
+  médiane dernier 48.8
+  médiane pire 750.0
+  médiane perdues 787.1
+  médiane saut 25.04
+  médiane taille 1.03
+== /tmp/flou/images-avant-2-trente.txt
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=1128.10 dernier=1128.10 rendus=1 pire=62.10 longues=1 perdues=62.10 saut=0.00 taille=1.00 mots=(54.0, 54.0)
+pose=73.00 dernier=73.00 rendus=1 pire=759.10 longues=2 perdues=783.30 saut=55.57 taille=1.06 mots=(54.0, 54.0)
+pose=40.10 dernier=40.10 rendus=1 pire=696.00 longues=3 perdues=751.70 saut=25.36 taille=1.65 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=750.40 longues=2 perdues=782.10 saut=36.19 taille=1.07 mots=(54.0, 54.0)
+pose=37.90 dernier=37.90 rendus=1 pire=696.70 longues=3 perdues=751.90 saut=21.98 taille=1.03 mots=(54.0, 54.0)
+pose=42.00 dernier=42.00 rendus=1 pire=740.90 longues=3 perdues=798.50 saut=47.42 taille=1.03 mots=(54.0, 54.0)
+pose=49.30 dernier=49.30 rendus=1 pire=718.20 longues=2 perdues=749.90 saut=21.64 taille=1.03 mots=(54.0, 54.0)
+pose=41.80 dernier=41.80 rendus=1 pire=757.80 longues=3 perdues=815.20 saut=46.67 taille=1.03 mots=(54.0, 54.0)
+pose=39.50 dernier=39.50 rendus=1 pire=710.00 longues=3 perdues=766.70 saut=21.30 taille=1.04 mots=(54.0, 54.0)
+pose=41.30 dernier=41.30 rendus=1 pire=741.10 longues=3 perdues=799.50 saut=45.93 taille=1.04 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=716.70 longues=2 perdues=748.40 saut=21.36 taille=1.03 mots=(54.0, 54.0)
+pose=40.60 dernier=40.60 rendus=1 pire=742.20 longues=3 perdues=799.20 saut=48.34 taille=1.03 mots=(54.0, 54.0)
+pose=40.30 dernier=40.30 rendus=1 pire=725.70 longues=3 perdues=781.80 saut=22.05 taille=1.03 mots=(54.0, 54.0)
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+  médiane pose 41.8
+  médiane dernier 41.8
+  médiane pire 725.7
+  médiane perdues 781.8
+  médiane saut 25.36
+  médiane taille 1.03
+== /tmp/flou/images-avant-3-trente.txt
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=1135.10 dernier=1135.10 rendus=1 pire=52.30 longues=1 perdues=52.30 saut=0.00 taille=1.00 mots=(54.0, 54.0)
+pose=60.80 dernier=60.80 rendus=1 pire=755.20 longues=3 perdues=804.20 saut=55.57 taille=1.06 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=733.30 longues=3 perdues=786.70 saut=25.85 taille=1.05 mots=(54.0, 54.0)
+pose=49.20 dernier=49.20 rendus=1 pire=800.00 longues=3 perdues=866.40 saut=0.44 taille=1.05 mots=(54.0, 54.0)
+pose=39.00 dernier=39.00 rendus=1 pire=727.90 longues=3 perdues=782.60 saut=0.22 taille=1.05 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=766.70 longues=2 perdues=798.40 saut=0.40 taille=1.05 mots=(54.0, 54.0)
+pose=55.40 dernier=55.40 rendus=1 pire=777.10 longues=3 perdues=831.80 saut=0.13 taille=1.06 mots=(54.0, 54.0)
+pose=51.80 dernier=51.80 rendus=1 pire=764.50 longues=2 perdues=796.20 saut=56.57 taille=1.06 mots=(54.0, 54.0)
+pose=49.20 dernier=49.20 rendus=1 pire=703.10 longues=2 perdues=734.90 saut=25.81 taille=1.63 mots=(54.0, 54.0)
+pose=42.50 dernier=42.50 rendus=1 pire=740.30 longues=3 perdues=798.50 saut=55.75 taille=1.06 mots=(54.0, 54.0)
+pose=41.80 dernier=41.80 rendus=1 pire=741.00 longues=2 perdues=766.70 saut=25.44 taille=1.65 mots=(54.0, 54.0)
+pose=82.60 dernier=82.60 rendus=1 pire=733.30 longues=2 perdues=766.30 saut=41.36 taille=1.06 mots=(54.0, 54.0)
+pose=54.40 dernier=54.40 rendus=1 pire=728.30 longues=2 perdues=749.90 saut=25.12 taille=1.65 mots=(54.0, 54.0)
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+  médiane pose 49.4
+  médiane dernier 49.4
+  médiane pire 740.3
+  médiane perdues 786.7
+  médiane saut 25.44
+  médiane taille 1.06
+== /tmp/flou/images-final-1-trente.txt
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=1116.30 dernier=1116.30 rendus=1 pire=50.40 longues=1 perdues=50.40 saut=0.00 taille=1.00 mots=(54.0, 54.0)
+pose=56.40 dernier=56.40 rendus=1 pire=742.90 longues=2 perdues=766.70 saut=55.57 taille=1.06 mots=(54.0, 54.0)
+pose=39.30 dernier=39.30 rendus=1 pire=710.20 longues=3 perdues=765.20 saut=25.36 taille=1.65 mots=(54.0, 54.0)
+pose=49.50 dernier=49.50 rendus=1 pire=750.00 longues=1 perdues=750.00 saut=54.88 taille=1.07 mots=(54.0, 54.0)
+pose=39.30 dernier=39.30 rendus=1 pire=710.10 longues=3 perdues=766.50 saut=25.04 taille=1.65 mots=(54.0, 54.0)
+pose=39.70 dernier=39.70 rendus=1 pire=726.30 longues=3 perdues=782.90 saut=54.07 taille=1.07 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=702.30 longues=2 perdues=734.00 saut=18.89 taille=1.06 mots=(54.0, 54.0)
+pose=49.30 dernier=49.30 rendus=1 pire=821.00 longues=2 perdues=854.30 saut=56.57 taille=1.06 mots=(54.0, 54.0)
+pose=41.00 dernier=41.00 rendus=1 pire=726.30 longues=3 perdues=784.70 saut=25.81 taille=1.63 mots=(54.0, 54.0)
+pose=40.70 dernier=40.70 rendus=1 pire=775.80 longues=3 perdues=832.30 saut=55.75 taille=1.06 mots=(54.0, 54.0)
+pose=49.60 dernier=49.60 rendus=1 pire=733.00 longues=2 perdues=764.80 saut=25.44 taille=1.65 mots=(54.0, 54.0)
+pose=71.10 dernier=71.10 rendus=1 pire=744.60 longues=3 perdues=798.40 saut=55.05 taille=1.06 mots=(54.0, 54.0)
+pose=40.50 dernier=40.50 rendus=1 pire=708.70 longues=3 perdues=766.10 saut=25.12 taille=1.65 mots=(54.0, 54.0)
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+  médiane pose 49.3
+  médiane dernier 49.3
+  médiane pire 726.3
+  médiane perdues 766.5
+  médiane saut 25.81
+  médiane taille 1.07
+== /tmp/flou/images-final-2-trente.txt
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=1133.40 dernier=1133.40 rendus=1 pire=51.00 longues=1 perdues=51.00 saut=0.00 taille=1.00 mots=(54.0, 54.0)
+pose=71.60 dernier=71.60 rendus=1 pire=734.30 longues=2 perdues=756.40 saut=55.57 taille=1.06 mots=(54.0, 54.0)
+pose=40.40 dernier=40.40 rendus=1 pire=678.60 longues=3 perdues=734.70 saut=25.85 taille=1.63 mots=(54.0, 54.0)
+pose=40.50 dernier=40.50 rendus=1 pire=730.10 longues=3 perdues=787.90 saut=0.44 taille=1.05 mots=(54.0, 54.0)
+pose=34.90 dernier=34.90 rendus=1 pire=714.60 longues=1 perdues=714.60 saut=0.22 taille=1.05 mots=(54.0, 54.0)
+pose=37.00 dernier=37.00 rendus=1 pire=749.50 longues=3 perdues=802.40 saut=0.40 taille=1.05 mots=(54.0, 54.0)
+pose=37.30 dernier=37.30 rendus=1 pire=712.10 longues=3 perdues=765.20 saut=0.13 taille=1.06 mots=(54.0, 54.0)
+pose=49.00 dernier=49.00 rendus=1 pire=750.00 longues=2 perdues=781.70 saut=56.57 taille=1.06 mots=(54.0, 54.0)
+pose=39.20 dernier=39.20 rendus=1 pire=726.80 longues=3 perdues=781.70 saut=25.81 taille=1.63 mots=(54.0, 54.0)
+pose=49.30 dernier=49.30 rendus=1 pire=766.70 longues=2 perdues=798.50 saut=41.89 taille=1.06 mots=(54.0, 54.0)
+pose=49.50 dernier=49.50 rendus=1 pire=716.70 longues=2 perdues=748.40 saut=25.93 taille=1.63 mots=(54.0, 54.0)
+pose=52.50 dernier=52.50 rendus=1 pire=730.30 longues=2 perdues=762.10 saut=0.46 taille=1.04 mots=(54.0, 54.0)
+pose=41.40 dernier=41.40 rendus=1 pire=741.40 longues=3 perdues=798.50 saut=0.20 taille=1.05 mots=(54.0, 54.0)
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+  médiane pose 41.4
+  médiane dernier 41.4
+  médiane pire 730.1
+  médiane perdues 765.2
+  médiane saut 0.46
+  médiane taille 1.06
+== /tmp/flou/images-final-3-trente.txt
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+pose=1154.80 dernier=1154.80 rendus=1 pire=55.70 longues=1 perdues=55.70 saut=0.00 taille=1.00 mots=(54.0, 54.0)
+pose=73.70 dernier=73.70 rendus=1 pire=747.70 longues=2 perdues=772.20 saut=55.57 taille=1.06 mots=(54.0, 54.0)
+pose=49.30 dernier=49.30 rendus=1 pire=716.70 longues=1 perdues=716.70 saut=25.36 taille=1.07 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=750.10 longues=2 perdues=781.90 saut=54.88 taille=1.07 mots=(54.0, 54.0)
+pose=40.90 dernier=40.90 rendus=1 pire=741.80 longues=3 perdues=798.30 saut=25.04 taille=1.65 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=767.20 longues=2 perdues=798.90 saut=54.07 taille=1.07 mots=(54.0, 54.0)
+pose=49.10 dernier=49.10 rendus=1 pire=766.70 longues=2 perdues=799.50 saut=24.67 taille=1.65 mots=(54.0, 54.0)
+pose=49.50 dernier=49.50 rendus=1 pire=750.00 longues=2 perdues=783.30 saut=53.27 taille=1.02 mots=(54.0, 54.0)
+pose=40.20 dernier=40.20 rendus=1 pire=725.90 longues=2 perdues=750.10 saut=24.31 taille=1.62 mots=(54.0, 54.0)
+pose=49.40 dernier=49.40 rendus=1 pire=767.90 longues=2 perdues=799.60 saut=52.59 taille=1.02 mots=(54.0, 54.0)
+pose=71.90 dernier=71.90 rendus=1 pire=744.20 longues=3 perdues=800.10 saut=24.00 taille=1.62 mots=(54.0, 54.0)
+pose=40.10 dernier=40.10 rendus=1 pire=747.20 longues=3 perdues=804.10 saut=51.80 taille=1.03 mots=(54.0, 54.0)
+pose=39.90 dernier=39.90 rendus=1 pire=759.50 longues=3 perdues=814.80 saut=23.64 taille=1.03 mots=(54.0, 54.0)
+pose=-1 dernier=-1 rendus=0 pire=0 longues=0 perdues=0 saut=0 taille=1 mots=None
+  médiane pose 49.4
+  médiane dernier 49.4
+  médiane pire 747.7
+  médiane perdues 798.3
+  médiane saut 25.36
+  médiane taille 1.07

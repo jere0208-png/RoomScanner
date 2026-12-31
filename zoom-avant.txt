@@ -1,0 +1,61 @@
+NETTETÉ 18-zoom-1-doigts : 38
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("38") is not greater than ("90") - 18-zoom-1-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-1-repos : 63
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("63") is not greater than ("90") - 18-zoom-1-repos : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-2-doigts : 29
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("29") is not greater than ("90") - 18-zoom-2-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-2-repos : 29
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("29") is not greater than ("90") - 18-zoom-2-repos : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-3-doigts : 21
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("21") is not greater than ("90") - 18-zoom-3-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-3-repos : 24
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("24") is not greater than ("90") - 18-zoom-3-repos : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-4-tourne-doigts : 48
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("48") is not greater than ("90") - 18-zoom-4-tourne-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-4-tourne-repos : 42
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("42") is not greater than ("90") - 18-zoom-4-tourne-repos : le nom de la pièce est flou, ou n'est plus là
+Test Case '-[Pincer.Pincer testLeNomResteNet]' failed (23.762 seconds).
+    t =     0.08s Set Up
+    t =     0.08s Open fr.echoplan.app
+    t =     0.08s     Activate fr.echoplan.app
+    t =     0.13s         Wait for fr.echoplan.app to idle
+    t =     2.16s Find the Application 'fr.echoplan.app'
+NETTETÉ 18-zoom-1-doigts : 38
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("38") is not greater than ("90") - 18-zoom-1-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-1-repos : 63
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("63") is not greater than ("90") - 18-zoom-1-repos : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-2-doigts : 29
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("29") is not greater than ("90") - 18-zoom-2-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-2-repos : 29
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("29") is not greater than ("90") - 18-zoom-2-repos : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-3-doigts : 21
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("21") is not greater than ("90") - 18-zoom-3-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-3-repos : 24
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("24") is not greater than ("90") - 18-zoom-3-repos : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-4-tourne-doigts : 48
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("48") is not greater than ("90") - 18-zoom-4-tourne-doigts : le nom de la pièce est flou, ou n'est plus là
+NETTETÉ 18-zoom-4-tourne-repos : 42
+/Users/runner/work/RoomScanner/RoomScanner/tools/pincer-simulateur/Pincer/Pincer.swift:38: error: -[Pincer.Pincer testLeNomResteNet] : XCTAssertGreaterThan failed: ("42") is not greater than ("90") - 18-zoom-4-tourne-repos : le nom de la pièce est flou, ou n'est plus là
+    t =    23.73s Tear Down
+Test Case '-[Pincer.Pincer testLeNomResteNet]' failed (23.762 seconds).
+Test Suite 'Pincer' failed at 2026-12-31 12:47:15.047.
+	 Executed 1 test, with 8 failures (0 unexpected) in 23.762 (23.768) seconds
+Test Suite 'Pincer.xctest' failed at 2026-12-31 12:47:15.047.
+	 Executed 1 test, with 8 failures (0 unexpected) in 23.762 (23.769) seconds
+Test Suite 'All tests' failed at 2026-12-31 12:47:15.048.
+	 Executed 1 test, with 8 failures (0 unexpected) in 23.762 (23.770) seconds
+2026-12-31 12:47:36.185 xcodebuild[77383:203019] [MT] IDETestOperationsObserverDebug: 49.405 elapsed -- Testing started completed.
+2026-12-31 12:47:36.186 xcodebuild[77383:203019] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 12:47:36.186 xcodebuild[77383:203019] [MT] IDETestOperationsObserverDebug: 49.405 sec, +49.405 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/pincer/Logs/Test/Test-Pincer-2026.12.31_12-46-44-+0000.xcresult
+
+** TEST FAILED **
+
+Testing started
+::endgroup::
+| Thème | Parcours | Résultat |
+|---|---|---|
+| clair | plan | ok |
+| clair | zoom : le nom reste net | **échec** |

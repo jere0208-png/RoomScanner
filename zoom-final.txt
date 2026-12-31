@@ -1,0 +1,53 @@
+NETTETÉ 18-zoom-1-doigts : 125
+NETTETÉ 18-zoom-1-repos : 168
+NETTETÉ 18-zoom-2-doigts : 207
+NETTETÉ 18-zoom-2-repos : 209
+NETTETÉ 18-zoom-3-doigts : 168
+NETTETÉ 18-zoom-3-repos : 167
+NETTETÉ 18-zoom-4-tourne-doigts : 206
+NETTETÉ 18-zoom-4-tourne-repos : 176
+Test Case '-[Pincer.Pincer testLeNomResteNet]' passed (23.706 seconds).
+
+2026-12-31 12:44:26.317877+0000 Pincer-Runner[69801:184143] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-31 12:44:28.089.
+Test Suite 'Pincer.xctest' started at 2026-12-31 12:44:28.090.
+Test Suite 'Pincer' started at 2026-12-31 12:44:28.090.
+Test Case '-[Pincer.Pincer testLeNomResteNet]' started.
+    t =     0.01s Start Test at 2026-12-31 12:44:28.096
+    t =     0.08s Set Up
+    t =     0.09s Open fr.echoplan.app
+    t =     0.09s     Activate fr.echoplan.app
+    t =     0.12s         Wait for fr.echoplan.app to idle
+    t =     2.16s Find the Application 'fr.echoplan.app'
+NETTETÉ 18-zoom-1-doigts : 125
+NETTETÉ 18-zoom-1-repos : 168
+NETTETÉ 18-zoom-2-doigts : 207
+NETTETÉ 18-zoom-2-repos : 209
+NETTETÉ 18-zoom-3-doigts : 168
+NETTETÉ 18-zoom-3-repos : 167
+NETTETÉ 18-zoom-4-tourne-doigts : 206
+NETTETÉ 18-zoom-4-tourne-repos : 176
+    t =    23.69s Tear Down
+Test Case '-[Pincer.Pincer testLeNomResteNet]' passed (23.706 seconds).
+Test Suite 'Pincer' passed at 2026-12-31 12:44:51.803.
+	 Executed 1 test, with 0 failures (0 unexpected) in 23.706 (23.713) seconds
+Test Suite 'Pincer.xctest' passed at 2026-12-31 12:44:51.803.
+	 Executed 1 test, with 0 failures (0 unexpected) in 23.706 (23.714) seconds
+Test Suite 'All tests' passed at 2026-12-31 12:44:51.804.
+	 Executed 1 test, with 0 failures (0 unexpected) in 23.706 (23.714) seconds
+2026-12-31 12:44:52.246 xcodebuild[68204:180516] [MT] IDETestOperationsObserverDebug: 29.333 elapsed -- Testing started completed.
+2026-12-31 12:44:52.246 xcodebuild[68204:180516] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 12:44:52.246 xcodebuild[68204:180516] [MT] IDETestOperationsObserverDebug: 29.333 sec, +29.333 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/pincer/Logs/Test/Test-Pincer-2026.12.31_12-44-09-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
+::endgroup::
+| Thème | Parcours | Résultat |
+|---|---|---|
+| clair | plan | ok |
+| clair | zoom : le nom reste net | ok |
