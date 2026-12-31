@@ -479,7 +479,8 @@
              1,
              389.2,
              199.239
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres"
            },
            "children": [
             {
@@ -530,7 +531,8 @@
              1,
              632.367,
              250.925
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -581,7 +583,8 @@
              1,
              639.541,
              407.642
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -632,7 +635,8 @@
              1,
              537.699,
              426.479
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -683,7 +687,8 @@
              1,
              349.406,
              386.456
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres"
            },
            "children": [
             {
@@ -734,7 +739,8 @@
              1,
              242.62,
              296.284
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -785,7 +791,8 @@
              1,
              461.469,
              369.791
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -1155,7 +1162,9 @@
              1,
              389.2,
              199.239
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1206,7 +1215,9 @@
              1,
              632.367,
              250.925
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1257,7 +1268,9 @@
              1,
              639.541,
              407.642
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1308,7 +1321,9 @@
              1,
              537.699,
              426.479
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1359,7 +1374,9 @@
              1,
              349.406,
              386.456
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1410,7 +1427,9 @@
              1,
              242.62,
              296.284
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1461,7 +1480,9 @@
              1,
              461.469,
              369.791
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1887,6 +1908,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M497.81764177546995 235.8208544465978 547.8498915530041 246.4555374319262 550.5943258717984 233.54398910223995 496.79620783143923 222.1088461072632z"
            },
            "children": null
@@ -1915,6 +1938,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M612.4076332014354 260.1777090258983 655.4461276337227 269.3258234218797 671.1021102822034 259.15870941098785 615.1520675202297 247.26616069621204z"
            },
            "children": null
@@ -1943,6 +1968,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M655.4461276337227 269.3258234218797 644.0109846387459 323.12394146223903 656.9225329684323 325.8683757810334 671.1021102822034 259.15870941098785z"
            },
            "children": null
@@ -1971,6 +1998,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M630.2888130447739 387.6816831106702 621.1406986487924 430.7201775429577 631.3078126596843 446.3761601914384 643.20036137446 390.4261174294646z"
            },
            "children": null
@@ -1999,6 +2028,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M244.55387236627723 350.6741765781203 257.1325296607517 291.49624673372506 244.22098133106545 288.75181241493067 228.8978897177966 360.84129058901215z"
            },
            "children": null
@@ -2027,6 +2058,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M267.42415835623075 243.0779404974017 278.85930135120753 189.27982245704237 268.69218734031574 173.6238398085617 254.51261002654454 240.33350617860728z"
            },
            "children": null
@@ -2055,6 +2088,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M490.2859052498196 234.21993442730104 478.8507622548429 288.01805246766037 486.38249878049317 289.6189724869571 497.81764177546995 235.8208544465978z"
            },
            "children": null
@@ -2083,6 +2118,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M468.5591335593638 336.43635870398373 455.9804762648894 395.614288548379 463.51221279053965 397.21520856767575 476.0908700850141 338.03727872328045z"
            },
            "children": null
@@ -2105,7 +2142,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-porte"
+            "testID": "baie-porte",
+            "accessibilityLabel": "Porte",
+            "accessible": true
            },
            "children": [
             {
@@ -2162,7 +2201,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-passage"
+            "testID": "baie-passage",
+            "accessibilityLabel": "Porte",
+            "accessible": true
            },
            "children": [
             {
@@ -2219,7 +2260,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-baie"
+            "testID": "baie-baie",
+            "accessibilityLabel": "Passage libre",
+            "accessible": true
            },
            "children": [
             {
@@ -2310,7 +2353,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-fenetre"
+            "testID": "baie-fenetre",
+            "accessibilityLabel": "Fenêtre à deux battants",
+            "accessible": true
            },
            "children": [
             {

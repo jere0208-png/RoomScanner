@@ -1311,7 +1311,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-porte"
+            "testID": "baie-porte",
+            "accessibilityLabel": "Porte"
            },
            "children": [
             {
@@ -1368,7 +1369,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-passage"
+            "testID": "baie-passage",
+            "accessibilityLabel": "Porte"
            },
            "children": [
             {
@@ -1425,7 +1427,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-baie"
+            "testID": "baie-baie",
+            "accessibilityLabel": "Passage libre"
            },
            "children": [
             {
@@ -1516,7 +1519,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-fenetre"
+            "testID": "baie-fenetre",
+            "accessibilityLabel": "Fenêtre à deux battants"
            },
            "children": [
             {
