@@ -103,3 +103,13 @@ it('de face au mur, chaque applique garde sa taille et peu de tracés', () => {
     expect(empriseDeFace({ id: 'a', genre: 'applique', x: 0, y: 0, z: 0, nx: 0, nz: 1, luminaire: l }).w).toBeGreaterThanOrEqual(d.x1 - d.x0 - 0.01);
   }
 });
+
+it('un dôme noir n’est pas un trou : un reflet à l’épaule, d’où qu’on le regarde', () => {
+  const l = complet(LUMINAIRES.find((m) => m.id === 'dome')!);
+  const g = fabriquerLuminaire({ ...l, finition: 'noir' }).groupes.filter((x) => x.mat === 'laque');
+  for (let t = 0; t < 6; t++) {
+    let vif = 0;
+    for (const x of g) for (let k = 0; k < x.v.length; k += PAR_SOMMET) if (x.v[k + 3] * Math.cos(t) + x.v[k + 5] * Math.sin(t) > 0.35) vif = Math.max(vif, x.v[k + 6]);
+    expect(vif).toBeGreaterThan(1.9);
+  }
+});

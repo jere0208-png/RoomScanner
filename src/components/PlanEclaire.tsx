@@ -1,9 +1,10 @@
 /**
- * LA LUMIÈRE SUR LE PLAN — une pièce, ses meubles, et les taches que font ses
- * lampes. Aucun nombre : on choisit avec les yeux.
+ * LA LUMIÈRE SUR LE PLAN — la pièce vue de haut, LE SOIR : le sol est sombre, et
+ * la lumière tombe là où sont les lampes. Aucun mot à connaître, aucun nombre :
+ * on voit ce qui sera éclairé et ce qui restera doux, en clair comme en sombre.
  */
 import React, { useMemo } from 'react';
-import Svg, { Circle, ClipPath, Defs, G, Line, Polygon, Polyline, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Line, Polygon, Polyline, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { luminance } from '../geometry/appearance';
 import { faisceauAuSol } from '../geometry/dessinEclairage';
 import type { Pt } from '../geometry/floorplan';
@@ -12,9 +13,12 @@ import type { PieceAEclairer, PointPropose } from '../geometry/propositionsLumie
 import { useTheme } from '../theme';
 import { bleuFenetre } from '../ui/encreElec';
 
-/** La couleur d'une lumière allumée, sur clair comme sur sombre. */
-const LUEUR = '#FFC23D';
-const CORPS = '#E39A00';
+/** Le soir, la même pièce dans les deux thèmes. */
+const NUIT = { sol: '#343B49', meuble: '#4A5364', trait: '#687388', mur: '#0F131B', murSombre: '#DCE3EE' };
+const LUEUR = '#FFD27A';
+/** La lampe elle-même : blanche, éblouie, cernée pour se compter d'un regard. */
+const LAMPE = '#FFF8E7';
+const CERNE = '#F5A300';
 let numero = 0;
 
 export const PlanEclaire = React.memo(function PlanEclaire({
@@ -47,8 +51,13 @@ export const PlanEclaire = React.memo(function PlanEclaire({
         <ClipPath id={cle}>
           <Polygon points={poly(piece.contour)} />
         </ClipPath>
+        <RadialGradient id={`${cle}-lueur`} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={LUEUR} stopOpacity={0.95} />
+          <Stop offset="0.4" stopColor={LUEUR} stopOpacity={0.55} />
+          <Stop offset="1" stopColor={LUEUR} stopOpacity={0} />
+        </RadialGradient>
       </Defs>
-      <Polygon points={poly(piece.contour)} fill={nuit ? '#151A22' : '#FFFFFF'} />
+      <Polygon points={poly(piece.contour)} fill={NUIT.sol} />
       <G clipPath={`url(#${cle})`}>
         {(piece.meubles ?? []).map((m) => {
           const [a, b] = [Math.cos(m.yaw), Math.sin(m.yaw)];
@@ -56,43 +65,67 @@ export const PlanEclaire = React.memo(function PlanEclaire({
             x: m.cx + (a * u * m.width - b * v * m.depth) / 2,
             z: m.cz + (b * u * m.width + a * v * m.depth) / 2,
           }));
-          return <Polygon key={m.id} points={poly(coins)} fill={nuit ? '#28313E' : '#EEF0F3'} stroke={nuit ? '#465163' : '#C5CBD4'} strokeWidth={0.8} strokeLinejoin="round" />;
+          return <Polygon key={m.id} points={poly(coins)} fill={NUIT.meuble} stroke={NUIT.trait} strokeWidth={0.8} strokeLinejoin="round" />;
         })}
         {/* LES TACHES D'ABORD : la lumière passe sur les meubles, sous les lampes. */}
         {points.map((p, i) => {
           const h = faisceauAuSol(p, piece.hauteur);
-          if (h.trace) return <Polyline key={i} points={poly(h.trace)} fill="none" stroke={LUEUR} strokeOpacity={0.42} strokeWidth={h.rayon * 2 * k} strokeLinejoin="round" />;
+          if (h.trace) {
+            return (
+              <G key={i}>
+                {[2, 1.2, 0.5].map((l) => (
+                  <Polyline key={l} points={poly(h.trace!)} fill="none" stroke={LUEUR} strokeOpacity={0.26} strokeWidth={h.rayon * l * k} strokeLinejoin="round" />
+                ))}
+              </G>
+            );
+          }
           const q = t(p.at);
-          return (
-            <G key={i}>
-              <Circle cx={q.x} cy={q.y} r={h.rayon * k} fill={LUEUR} fillOpacity={nuit ? 0.2 : 0.24} />
-              <Circle cx={q.x} cy={q.y} r={h.rayon * k * 0.6} fill={LUEUR} fillOpacity={nuit ? 0.24 : 0.3} />
-            </G>
-          );
+          return <Circle key={i} cx={q.x} cy={q.y} r={h.rayon * k * 1.15} fill={`url(#${cle}-lueur)`} />;
         })}
       </G>
-      <Polygon points={poly(piece.contour)} fill="none" stroke={c.ink} strokeWidth={mur} strokeLinejoin="round" />
+      <Polygon points={poly(piece.contour)} fill="none" stroke={nuit ? NUIT.murSombre : NUIT.mur} strokeWidth={mur} strokeLinejoin="round" />
       {piece.ouvertures.map((o, i) => {
         const [a, b] = [t(o.a), t(o.b)];
-        return <Line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={o.type === 'window' ? bleuFenetre(c) : nuit ? '#151A22' : '#FFFFFF'} strokeWidth={mur} />;
+        return <Line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={o.type === 'window' ? bleuFenetre(c) : NUIT.sol} strokeWidth={mur} />;
       })}
       {points.map((p, i) => {
-        if (p.trace) return <Polyline key={i} points={poly(p.ferme ? [...p.trace, p.trace[0]] : p.trace)} fill="none" stroke={CORPS} strokeWidth={2} strokeLinejoin="round" />;
+        if (p.trace) return <Polyline key={i} points={poly(p.ferme ? [...p.trace, p.trace[0]] : p.trace)} fill="none" stroke={LAMPE} strokeWidth={2} strokeLinejoin="round" />;
         const q = t(p.at);
         const e = empriseDe(p.luminaire);
         const m = modeleDe(p.luminaire.modele);
-        if (p.mur) return <Circle key={i} cx={q.x + p.mur.nx * 4} cy={q.y + p.mur.nz * 4} r={3.4} fill={CORPS} />;
+        if (p.mur) return <Circle key={i} cx={q.x + p.mur.nx * 4} cy={q.y + p.mur.nz * 4} r={3.6} fill={LAMPE} stroke={CERNE} strokeWidth={1.2} />;
         if (m?.long || e.long > e.large * 1.5) {
           const L = Math.max(10, e.long * k);
           return (
             <G key={i} transform={`translate(${q.x} ${q.y}) rotate(${((p.luminaire.angle ?? 0) * 180) / Math.PI})`}>
-              <Rect x={-L / 2} y={-2.2} width={L} height={4.4} rx={2.2} fill={CORPS} />
+              <Rect x={-L / 2} y={-2.2} width={L} height={4.4} rx={2.2} fill={LAMPE} stroke={CERNE} strokeWidth={1.2} />
             </G>
           );
         }
-        if (p.kind === 'spot') return <Circle key={i} cx={q.x} cy={q.y} r={2.9} fill={CORPS} stroke={nuit ? '#151A22' : '#FFFFFF'} strokeWidth={1} />;
-        return <Circle key={i} cx={q.x} cy={q.y} r={Math.max(4.5, (e.long * k) / 2)} fill={nuit ? '#FFE7AE' : '#FFF6DC'} stroke={CORPS} strokeWidth={2} />;
+        if (p.kind === 'spot') return <Circle key={i} cx={q.x} cy={q.y} r={3} fill={LAMPE} stroke={CERNE} strokeWidth={1.2} />;
+        return <Circle key={i} cx={q.x} cy={q.y} r={Math.max(4.5, (e.long * k) / 2)} fill={LAMPE} stroke={CERNE} strokeWidth={2} />;
       })}
     </Svg>
   );
 });
+
+/** Le signe des idées d'éclairage dans un menu : une pièce, le soir, sous ses lampes. */
+export function SigneDesIdees({ taille = 36 }: { taille?: number }) {
+  return (
+    <Svg width={taille} height={taille} viewBox="0 0 36 36">
+      <Defs>
+        <RadialGradient id="signe-idees" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={LUEUR} stopOpacity={1} />
+          <Stop offset="1" stopColor={LUEUR} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={2} y={4} width={32} height={28} rx={4} fill={NUIT.sol} />
+      {[[11, 12], [25, 12], [11, 24], [25, 24]].map(([x, y]) => (
+        <G key={`${x}-${y}`}>
+          <Circle cx={x} cy={y} r={8} fill="url(#signe-idees)" />
+          <Circle cx={x} cy={y} r={2.2} fill={LAMPE} />
+        </G>
+      ))}
+    </Svg>
+  );
+}

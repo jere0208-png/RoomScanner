@@ -1,0 +1,73 @@
+/**
+ * LE TIRAGE : des milliers de pièces au hasard, un juge à part.
+ *   node tools/eclairage/lancer.mjs tirage.ts <dossier> [combien] [première graine]
+ * Rend 1 s'il y a une seule faute. Les cinquante pièces les moins bien servies
+ * sont dessinées dans le dossier.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { avecLaPose, lirePieceAEclairer, poseDeLaProposition } from '../../src/geometry/pieceAEclairer';
+import { proposerEclairage } from '../../src/geometry/propositionsLumiere';
+import { feuille } from './dessin';
+import { pieceAuHasard } from './hasard';
+import { planDuBanc } from './logements';
+import { fautesDe, jumelles } from './regles';
+
+const [dossier, N = '4000', premiere = '1'] = process.argv.slice(2);
+mkdirSync(dossier, { recursive: true });
+const fautes = new Map<string, string[]>();
+const faute = (quoi: string, ou: string) => fautes.set(quoi, [...(fautes.get(quoi) ?? []), ou]);
+const usages = new Map<string, number[]>();
+const temps: number[] = [];
+const peu: string[] = [];
+const doubles: string[] = [];
+let [illisibles, total, complements] = [0, 0, 0];
+const pires: { valeur: number; nom: string; svg: () => string }[] = [];
+
+for (let g = Number(premiere); g < Number(premiere) + Number(N); g++) {
+  const { l, p } = pieceAuHasard(g);
+  const plan = planDuBanc(l, p);
+  const piece = lirePieceAEclairer(plan, 'piece');
+  if (!piece) { illisibles += 1; continue; }
+  const t = performance.now();
+  let ps: ReturnType<typeof proposerEclairage>;
+  try { ps = proposerEclairage(piece); } catch (e) { faute(`PANNE ${(e as Error).message}`, `${g}`); continue; }
+  temps.push(performance.now() - t);
+  const ou = (nom = '') => `${g} ${p.nom || 'sans nom'} ${piece.usage}${nom ? ` · ${nom}` : ''}`;
+  total += ps.length;
+  usages.set(piece.usage, [...(usages.get(piece.usage) ?? []), ps.length]);
+  if (ps.length < 3) peu.push(`${ou()} ${ps.length}`);
+  if (ps.length > 14 || (ps.length && ps[0].note !== Math.max(...ps.map((q) => q.note)))) faute('la conseillée n’est pas la meilleure', ou());
+  if (new Set(ps.map((q) => q.nom)).size !== ps.length) faute('deux idées du même nom', ou());
+  for (const q of ps) for (const f of fautesDe(piece, q)) faute(f, ou(q.nom));
+  ps.forEach((a, i) => ps.slice(i + 1).forEach((b) => { if (jumelles(a, b)) doubles.push(ou(`${a.nom} = ${b.nom}`)); }));
+  if (g % 10 === 0 && JSON.stringify(proposerEclairage(piece)) !== JSON.stringify(ps)) faute('deux lectures, deux réponses', ou());
+  // Une pièce sur cinq : on pose une idée, puis on demande ce qui manque.
+  if (g % 5 === 0 && ps.length) {
+    const q = ps[g % ps.length];
+    const plein = { ...plan, ...avecLaPose(plan, poseDeLaProposition(plan, 'piece', q)) };
+    const pleine = lirePieceAEclairer(plein, 'piece')!;
+    if (pleine.deja!.length !== q.points.length) faute('une lampe posée ne se relit pas', ou(q.nom));
+    for (const c of proposerEclairage(pleine, { completer: true, max: 4 })) {
+      complements += 1;
+      for (const f of fautesDe(pleine, { ...c, points: [...q.points, ...c.points] })) if (f !== 'écarts inégaux dans un rang') faute(`en complétant : ${f}`, ou(`${q.nom} + ${c.nom}`));
+    }
+  }
+  const mieux = ps[0]?.note ?? 0;
+  pires.push({ valeur: mieux + Math.min(ps.length, 8) * 2, nom: `${g}`, svg: () => feuille(`${ou()} · ${piece.hauteur.toFixed(2)} m`, piece, ps) });
+  if (pires.length > 400) { pires.sort((a, b) => a.valeur - b.valeur); pires.length = 50; }
+}
+pires.sort((a, b) => a.valeur - b.valeur).slice(0, 50).forEach((x, i) => writeFileSync(`${dossier}/pire-${String(i + 1).padStart(2, '0')}-${x.nom}.svg`, x.svg()));
+temps.sort((a, b) => a - b);
+const q = (k: number) => temps[Math.min(temps.length - 1, Math.floor(temps.length * k))].toFixed(1);
+const dit = [
+  `${temps.length} pièces lues, ${illisibles} illisibles, ${total} propositions, ${complements} compléments`,
+  `temps par pièce : moitié ${q(0.5)} ms, 95 % sous ${q(0.95)} ms, 99 % sous ${q(0.99)} ms, pire ${q(1)} ms`,
+  ...[...usages].map(([u, n]) => { const s = [...n].sort((a, b) => a - b); return `  ${u} : ${n.length} pièces, ${s[0]} à ${s[s.length - 1]} idées, ${s[s.length >> 1]} le plus souvent`; }),
+  `moins de trois idées : ${peu.length} (${((100 * peu.length) / temps.length).toFixed(1)} %)`, ...peu.slice(0, 25).map((x) => `  ${x}`),
+  `idées jumelles : ${doubles.length}`, ...doubles.slice(0, 25).map((x) => `  ${x}`),
+  `FAUTES : ${[...fautes.values()].reduce((s, x) => s + x.length, 0)}`,
+  ...[...fautes].sort((a, b) => b[1].length - a[1].length).map(([f, x]) => `  ${f} : ${x.length} — ${x.slice(0, 4).join(' ; ')}`),
+].join('\n');
+console.log(dit);
+writeFileSync(`${dossier}/tirage.txt`, dit);
+process.exit(fautes.size ? 1 : 0);

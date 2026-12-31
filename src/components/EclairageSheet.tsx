@@ -5,14 +5,16 @@
  * La pièce en haut, le soir, lampes allumées ; dessous, les idées dessinées sur
  * SON plan. On touche une carte, la pièce change aussitôt ; « Poser » pose
  * tout, et un seul « Annuler » enlève tout. Rien n'est écrit au plan avant.
- * La dernière carte est la ligne de spots au nombre voulu.
+ *
+ * Des lampes déjà choisies ? Les idées qui les gardent passent devant. À la fin
+ * de la liste, le même geste peut éclairer les autres pièces, dans le même style.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ligneDeSpots, SPOTS_MAXI, SPOTS_MINI } from '../geometry/ligneDeSpots';
 import type { StyleDeLuminaire } from '../geometry/luminaires';
-import { avecLaPose, lirePieceAEclairer, poseDeLaProposition, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
-import { proposerEclairage, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
+import { autresPieces, avecLaPose, lirePieceAEclairer, poseDeLaProposition, poseDuLogement, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
+import { proposerEclairage, remettreDAplomb, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { Bouton } from './Bouton';
@@ -36,6 +38,8 @@ const BORD = 18;
 const ECART = 10;
 const DESSIN = 118;
 const AU_NOMBRE = 'au-nombre';
+/** Combien d'idées gardent les lampes en place : le reste du choix est dessous. */
+const COMPLEMENTS = 4;
 
 export function EclairageSheet({
   roomId,
@@ -51,7 +55,7 @@ export function EclairageSheet({
 }) {
   const c = useTheme();
   const s = getStyles(c);
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   // La feuille se vide pendant qu'elle descend : on garde la dernière pièce.
   const derniere = useRef(roomId);
   if (roomId) derniere.current = roomId;
@@ -62,17 +66,29 @@ export function EclairageSheet({
   const [idee, setIdee] = useState<FamilleDEclairage | null>(null);
   const [nombre, setNombre] = useState(4);
   const [enPlan, setEnPlan] = useState(false);
+  /** Les autres pièces aussi. */
+  const [partout, setPartout] = useState(false);
   const repos = useRef(0);
   useEffect(() => {
     if (!roomId) return;
-    setStyle(undefined);
+    // Le logement a déjà un style : les idées s'y accordent. « Tous les styles » reste à un appui.
+    setStyle(lirePieceAEclairer(plan, roomId)?.styleDuLogement);
     setChoisie(null);
     setIdee(null);
     setEnPlan(false);
+    setPartout(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
 
   const piece = useMemo(() => (id ? lirePieceAEclairer(plan, id) : null), [plan, id]);
-  const idees = useMemo(() => (piece ? proposerEclairage(piece, { style }) : []), [piece, style]);
+  /** Celles qui gardent les lampes déjà choisies : les remettre d'aplomb, puis ce qui manque. */
+  const gardent = useMemo(() => {
+    if (!piece?.deja?.length) return [];
+    const aplomb = remettreDAplomb(piece);
+    return [...(aplomb ? [aplomb] : []), ...proposerEclairage(piece, { style, completer: true, max: COMPLEMENTS })];
+  }, [piece, style]);
+  const neuves = useMemo(() => (piece ? proposerEclairage(piece, { style }) : []), [piece, style]);
+  const idees = useMemo(() => [...gardent, ...neuves], [gardent, neuves]);
   const ligne = useMemo(() => (piece ? ligneDeSpots(piece, nombre, style) : null), [piece, nombre, style]);
   const toutes = useMemo(() => (ligne ? [...idees, ligne] : idees), [idees, ligne]);
   const prise = toutes.find((p) => p.id === choisie) ?? toutes.find((p) => p.famille === idee) ?? toutes[0];
@@ -87,10 +103,25 @@ export function EclairageSheet({
     };
   }, [plan, pose, id]);
 
+  /** Les lampes d'une carte : avec celles qu'on garde. */
+  const surLaCarte = (p: PropositionDEclairage) => {
+    if (!p.complete) return p.points;
+    const partent = new Set(p.deplace?.map((x) => x.id));
+    return [...(piece?.deja ?? []).filter((x) => !partent.has(x.id)), ...p.points];
+  };
+  const autres = useMemo(() => (id ? autresPieces(plan, id).length : 0), [plan, id]);
+  const poser = () => {
+    if (!pose || !id || !prise) return;
+    onPoser(partout && autres ? poseDuLogement(plan, id, prise, style) : pose, id);
+  };
+  const motDuBouton = partout && autres ? 'Éclairer toutes les pièces' : prise?.deplace ? 'Recentrer' : prise?.complete ? 'Ajouter ces lampes' : piece?.deja?.length ? 'Remplacer les lampes' : 'Poser ces lampes';
+
   const room = plan.rooms.find((r) => r.id === id);
   const large = Math.min(width, 620) - 2 * BORD;
-  const carte = (large - ECART) / 2;
-  const hautDeLaVue = Math.round(Math.min(290, height * 0.31));
+  /** Grand texte : une carte par rang, et sa raison dedans ; le pied laisse sa place au choix. */
+  const gros = fontScale > 1.3;
+  const carte = gros ? large : (large - ECART) / 2;
+  const hautDeLaVue = Math.round(Math.min(290, height * (gros ? 0.24 : 0.31)));
   const choisir = (cle: string) => {
     if (cle === prise?.id) return;
     haptic('leger');
@@ -115,15 +146,10 @@ export function EclairageSheet({
           accessibilityHint={p.raison}
           accessibilityState={{ selected: cette }}
           onPress={() => choisir(p.id)}>
-          <PlanEclaire piece={piece!} points={p.points} largeur={carte - 4} hauteur={DESSIN} />
-          {i === 0 && !compte ? (
-            <View style={s.conseil} pointerEvents="none">
-              <Text style={s.conseilMot} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                Conseillé
-              </Text>
-            </View>
-          ) : null}
+          <PlanEclaire piece={piece!} points={surLaCarte(p)} largeur={carte - 4} hauteur={DESSIN} />
+          {i === 0 && !compte ? <Text style={s.conseil}>Conseillé</Text> : null}
           <Text style={[s.nom, cette && s.nomPris, compte && s.nomCompte]}>{nom}</Text>
+          {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{p.raison}</Text> : null}
         </Presse>
         {compte ? (
           <View style={s.compteur}>
@@ -154,7 +180,7 @@ export function EclairageSheet({
         <>
           <View style={[s.vue, { height: hautDeLaVue }]} onTouchStart={() => (repos.current = Date.now())}>
             {enPlan ? (
-              <PlanEclaire piece={piece} points={prise.points} largeur={large} hauteur={hautDeLaVue} marge={16} />
+              <PlanEclaire piece={piece} points={surLaCarte(prise)} largeur={large} hauteur={hautDeLaVue} marge={16} />
             ) : roomId ? (
               <PieceTournante pieceId={id} repos={repos} essai={essai} />
             ) : null}
@@ -194,15 +220,37 @@ export function EclairageSheet({
           </ScrollView>
 
           <ScrollView style={s.liste} contentContainerStyle={s.grille} onTouchStart={() => (repos.current = Date.now())}>
-            {toutes.map(laCarte)}
+            {gardent.length > 0 ? <Text style={s.titre} accessibilityRole="header">Garder mes lampes</Text> : null}
+            {gardent.map(laCarte)}
+            {gardent.length > 0 ? <Text style={s.titre} accessibilityRole="header">Tout changer</Text> : null}
+            {toutes.slice(gardent.length).map((p, i) => laCarte(p, i + gardent.length))}
+            {autres > 0 ? (
+              <Presse
+                accessibilityRole="switch"
+                accessibilityLabel={autres > 1 ? `Éclairer aussi les ${autres} autres pièces` : 'Éclairer aussi l’autre pièce'}
+                accessibilityState={{ checked: partout }}
+                style={[s.partout, partout && s.cartePrise]}
+                onPress={() => {
+                  haptic('leger');
+                  setPartout((v) => !v);
+                }}>
+                <View style={[s.coche, partout && s.cochePrise]}>
+                  <Text style={s.cocheSigne} allowFontScaling={false}>{partout ? '✓' : ''}</Text>
+                </View>
+                <View style={s.partoutMots}>
+                  <Text style={s.partoutNom}>{autres > 1 ? `Éclairer aussi les ${autres} autres pièces` : 'Éclairer aussi l’autre pièce'}</Text>
+                  <Text style={s.partoutAide}>Dans le même style</Text>
+                </View>
+              </Presse>
+            ) : null}
           </ScrollView>
 
           <View style={s.filet} />
           <View style={s.pied}>
-            <Text style={s.raison}>{prise.raison}</Text>
+            {gros ? null : <Text style={s.raison}>{prise.raison}</Text>}
             <Bouton
-              label={pose && pose.retirer.length > 0 ? 'Remplacer l’éclairage' : 'Poser cet éclairage'}
-              onPress={() => pose && id && onPoser(pose, id)}
+              label={motDuBouton}
+              onPress={poser}
             />
           </View>
         </>
@@ -227,7 +275,9 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surfaceVoile,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.lineStrong,
     },
     basculeMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
@@ -238,10 +288,17 @@ const getStyles = themedStyles((c: Palette) =>
     pastilleMotPris: { color: c.surface },
     liste: { flexShrink: 1, marginTop: 12, marginHorizontal: -BORD },
     grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, paddingHorizontal: BORD, paddingBottom: 14 },
+    titre: { width: '100%', color: c.ink, fontSize: 16, lineHeight: 21, fontWeight: '800', marginTop: 4 },
+    partout: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c) },
+    partoutMots: { flex: 1 },
+    partoutNom: { color: c.ink, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+    partoutAide: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
+    coche: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.lineStrong, alignItems: 'center', justifyContent: 'center' },
+    cochePrise: { backgroundColor: c.blue, borderColor: c.blue },
+    cocheSigne: { color: '#FFFFFF', fontSize: 15, lineHeight: 18, fontWeight: '800' },
     carte: { borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c), paddingBottom: 10, overflow: 'hidden' },
     cartePrise: { borderColor: c.blue },
-    conseil: { position: 'absolute', top: 6, left: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: c.blue },
-    conseilMot: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+    conseil: { color: c.blue, fontSize: 13, lineHeight: 17, fontWeight: '800', paddingHorizontal: 10 },
     nom: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '600', paddingHorizontal: 10, marginTop: 2 },
     nomPris: { fontWeight: '800' },
     nomCompte: { minHeight: 18 },
@@ -249,6 +306,7 @@ const getStyles = themedStyles((c: Palette) =>
     signe: { color: c.ink, fontSize: 20, lineHeight: 22, fontWeight: '600' },
     filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
     pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
+    raisonDeCarte: { paddingHorizontal: 10, marginTop: 4 },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );
