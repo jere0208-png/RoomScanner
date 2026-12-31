@@ -79,9 +79,11 @@ Restes connus du tour 1 :
 | superviseur-comprehension, -fonction, -fluidite, -modernite | jamais |
 | intendant | jamais |
 
-## Questions de fin de scan (demande du patron, 30/12)
+## Questions de fin de scan : presque jamais (patron, 31/12)
 
-« À la fin d'un scan, si notre application a un doute, elle peut poser des questions step by step avec des pages bien modernes et des images de sélection. » Maquettes montrées ; à coder après son accord. Règles : trois questions au plus, les plus visibles d'abord, aucune s'il n'y a pas de doute ; la réponse probable est déjà choisie ; « Passer » la garde ; l'élément est montré en 3D dans sa pièce, encadré ; la mesure ne change jamais. Sources du doute : `specialiste-ouvertures` (placard, porte large, passage) et `specialiste-lidar` (coffre de volet). Ces pages passent AVANT le bilan, qui compte alors juste.
+« Les questions restent des éléments intempestifs et néfastes pour l'expérience utilisateur, ça prend plus de temps pour arriver sur le plan que l'utilisateur attend. Ces questions doivent cibler des éléments précis dont on n'est pas sûrs. […] si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail. Je préfère mettre le maximum d'effort pour que le scan soit presque infaillible que poser un tas de questions après. »
+
+Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
 
 ## Fin de scan (demande du patron, 31/12, capture à l'appui)
 
