@@ -1,0 +1,146 @@
+# LE FILM DU PASSAGE — du plan 2D à la maquette 3D, et retour.
+#
+# Construit l'app pour un iPhone simulé, ouvre l'appartement d'exemple, filme
+# le passage dans tous ses cas (voir `tools/film-passage`) et mesure les
+# coupures : une image loin de ses deux voisines. Le film, les planches et les
+# mesures vont sur une branche orpheline, `captures-passage`.
+name: Film du passage
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenes:
+        description: "Scènes, séparées par des espaces (repos froid zoom tournee contrordre repos:sombre). Vide : toutes."
+        required: false
+        default: ""
+  push:
+    branches: ["essai/passage*"]
+
+concurrency:
+  group: film-passage-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  film:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      # Même Xcode que la compilation de l'IPA (SDK d'iOS 26, Liquid Glass).
+      - name: Choisir Xcode 26
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances JS
+        run: npm ci
+
+      - name: Installer CocoaPods et les pods
+        run: |
+          bundle install
+          cd ios && bundle exec pod install
+
+      - name: Compiler pour le simulateur (Release, sans signature)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -workspace RoomScanner.xcworkspace \
+            -scheme RoomScanner \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP="$PWD/build/Build/Products/Release-iphonesimulator/RoomScanner.app"
+          test -d "$APP"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
+
+      # Un iPhone de la version d'iOS la plus récente installée : de
+      # préférence l'iPhone 17, puis le 16, puis un Pro, puis n'importe lequel.
+      - name: Démarrer un simulateur
+        run: |
+          xcrun simctl list devices available -j > appareils.json
+          CHOIX=$(jq -r '
+            [ .devices | to_entries[]
+              | select(.key | test("SimRuntime\\.iOS-"))
+              | (.key | capture("iOS-(?<maj>[0-9]+)-(?<min>[0-9]+)")) as $v
+              | .value[]
+              | select(.name | startswith("iPhone"))
+              | . + { maj: ($v.maj | tonumber), min: ($v.min | tonumber),
+                      rang: (if .name == "iPhone 17" then 0
+                             elif .name == "iPhone 16" then 1
+                             elif (.name | test(" Pro$")) then 2
+                             else 3 end) } ]
+            | sort_by(-.maj, -.min, .rang) | first
+            | if . == null then "" else "\(.udid)|\(.name) (iOS \(.maj).\(.min))" end
+          ' appareils.json)
+          if [ -z "$CHOIX" ]; then
+            echo "Aucun iPhone disponible :"; xcrun simctl list devices available; exit 1
+          fi
+          UDID="${CHOIX%%|*}"
+          echo "Simulateur choisi : ${CHOIX#*|} — $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "SIM_NOM=${CHOIX#*|}" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          # Une barre d'état propre pour des captures comparables.
+          xcrun simctl status_bar "$UDID" override \
+            --time 9:41 --batteryState charged --batteryLevel 100 \
+            --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl ui "$UDID" appearance light || true
+
+      - name: Installer l'app sur le simulateur
+        run: |
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          # Les autorisations d'avance : aucune fenêtre d'iOS sur le parcours.
+          xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+          echo "App installée : $APP_ID"
+
+      - name: Installer la visionneuse
+        run: |
+          brew install ffmpeg
+          python3 -m pip install --break-system-packages numpy
+
+      - name: Filmer et mesurer
+        id: film
+        continue-on-error: true
+        env:
+          SCENES: ${{ inputs.scenes }}
+        run: tools/film-passage/filmer.sh film $SCENES
+
+      - name: Publier sur la branche captures-passage
+        if: always()
+        run: |
+          set -e
+          test -d film || exit 0
+          DEST="$RUNNER_TEMP/branche"
+          rm -rf "$DEST" && mkdir -p "$DEST" && cp -R film/. "$DEST/"
+          cd "$DEST"
+          git init -q -b film
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Film du passage — ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+          CIBLE=captures-passage
+          [[ "$GITHUB_REF_NAME" == essai/passage-* ]] && CIBLE="captures-passage-${GITHUB_REF_NAME#essai/passage-}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "film:$CIBLE"
+
+      - name: Verdict
+        if: steps.film.outcome == 'failure'
+        run: |
+          echo "Une coupure dépasse le seuil, ou une scène n'a pas pu être filmée : voir le journal « Filmer et mesurer »."
+          exit 1

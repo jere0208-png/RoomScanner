@@ -574,9 +574,9 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(a).toContain('appliquerVoile()');
     expect(a).toContain('[matiereContour]');
     expect(a).toContain('[diffuseurEteint]');
-    expect(a.indexOf('if !premiereAnnoncee && !gBati.childNodes.isEmpty { guetteLaPremiere = true }')).toBeGreaterThan(
-      a.indexOf('gBati.addChildNode'),
-    );
+    const guet = a.indexOf('if !premiereAnnoncee && !gBati.childNodes.isEmpty {');
+    expect(guet).toBeGreaterThan(a.indexOf('gBati.addChildNode'));
+    expect(a.indexOf('imagesAGuetter = 2')).toBeGreaterThan(guet);
     // Le compteur est protégé : la file le lit pendant que le fil principal l'avance.
     const n = corps('private final class Numero');
     expect((n.match(/verrou\.lock\(\)/g) ?? []).length).toBe(2);
