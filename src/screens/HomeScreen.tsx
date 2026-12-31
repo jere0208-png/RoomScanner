@@ -494,6 +494,43 @@ export function HomeScreen() {
   /* Le nombre de la pastille : ce qu'on n'a pas encore lu, hors bienvenue. */
   const nonLus = useNotifications((n) => nombreDeLaPastille(n));
 
+  /*
+    EN GROS TEXTE, LA BARRE NOIRE RESTE EN BAS DE L'ÉCRAN : les tuiles passent
+    sur une colonne, la page défile, et « Reprendre » — la suite la plus
+    probable — finissait hors de vue.
+  */
+  const barre = (
+    <Animated.View style={[styles.barre, fadeIn(8)]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={suite.label}
+        accessibilityHint={suite.aide}
+        style={({ pressed }) => [styles.pilule, { minHeight: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
+        onPress={() => {
+          haptic('leger');
+          suite.faire();
+        }}>
+        <View style={[styles.piluleRond, { width: m.barre - 20, height: m.barre - 20, borderRadius: m.barre / 2 - 10 }]}>
+          <IconeAccueil quoi={suite.icone} couleur="#0B0D10" taille={Math.round((m.barre - 20) * 0.63)} />
+        </View>
+        <View style={styles.piluleTextes}>
+          <Text style={styles.piluleNom} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.titre}</Text>
+          <Text style={styles.piluleSous} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.sous}</Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={suite.rondLabel}
+        style={({ pressed }) => [styles.rondNoir, { width: m.barre, height: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
+        onPress={() => {
+          haptic('leger');
+          suite.rondFaire();
+        }}>
+        <IconeAccueil quoi={suite.rond} couleur="#FFFFFF" taille={Math.round((m.barre - 20) * 0.63)} />
+      </Pressable>
+    </Animated.View>
+  );
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -617,43 +654,16 @@ export function HomeScreen() {
                 <View style={geste === 'visiter' && styles.accesEtroit}>
                   <IconeAccueil quoi={geste} couleur={c.ink} taille={22} />
                 </View>
-                <Text style={styles.accesMot} numberOfLines={1}>{mot}</Text>
+                <Text style={styles.accesMot} numberOfLines={1} maxFontSizeMultiplier={1.3}>{mot}</Text>
               </Pressable>
             ))}
           </Animated.View>
         )}
 
         <View style={AIR.barre} />
-        <Animated.View style={[styles.barre, fadeIn(8)]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={suite.label}
-            accessibilityHint={suite.aide}
-            style={({ pressed }) => [styles.pilule, { minHeight: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
-            onPress={() => {
-              haptic('leger');
-              suite.faire();
-            }}>
-            <View style={[styles.piluleRond, { width: m.barre - 20, height: m.barre - 20, borderRadius: m.barre / 2 - 10 }]}>
-              <IconeAccueil quoi={suite.icone} couleur="#0B0D10" taille={Math.round((m.barre - 20) * 0.63)} />
-            </View>
-            <View style={styles.piluleTextes}>
-              <Text style={styles.piluleNom} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.titre}</Text>
-              <Text style={styles.piluleSous} numberOfLines={1} maxFontSizeMultiplier={1.3}>{suite.sous}</Text>
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={suite.rondLabel}
-            style={({ pressed }) => [styles.rondNoir, { width: m.barre, height: m.barre, borderRadius: m.barre / 2 }, pressed && styles.presse]}
-            onPress={() => {
-              haptic('leger');
-              suite.rondFaire();
-            }}>
-            <IconeAccueil quoi={suite.rond} couleur="#FFFFFF" taille={Math.round((m.barre - 20) * 0.63)} />
-          </Pressable>
-        </Animated.View>
+        {!uneColonne && barre}
       </ScrollView>
+      {uneColonne && <View style={[styles.barreFixe, { paddingBottom: Math.max(16, insets.bottom - 14) }]}>{barre}</View>}
 
       {cherche && (
         <RechercheAccueil
@@ -838,6 +848,7 @@ const getStyles = themedStyles((c: Palette) => {
     accesEtroit: { marginRight: -3 },
     accesMot: { color: c.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.3 },
     presse: { opacity: 0.8 },
+    barreFixe: { paddingTop: 10, paddingHorizontal: BORD },
     barre: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 - BORD },
     pilule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 22, backgroundColor: noir },
     piluleRond: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },

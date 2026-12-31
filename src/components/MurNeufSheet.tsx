@@ -84,6 +84,7 @@ export function MurNeufSheet({
   const c = useTheme();
   const s = getStyles(c);
   const enT = pose?.genre === 't';
+  const agrandi = useWindowDimensions().fontScale > 1.3;
   const hote = pose ? walls.find((w) => w.id === pose.wallId) : undefined;
   const [longueur, setLongueur] = useState('100');
   const [depuis, setDepuis] = useState('');
@@ -190,9 +191,9 @@ export function MurNeufSheet({
       </View>
 
       {enT && (
-        <View style={s.ligne}>
+        <View style={[s.ligne, agrandi && s.ligneQuiPasse]}>
           <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Depuis le coin</Text>
-          <View style={s.champ}>
+          <View style={[s.champ, agrandi && s.champEntier]}>
             <TextInput
               testID="champ-depuis"
               accessibilityLabel="Distance depuis le coin, en centimètres"
@@ -350,6 +351,10 @@ const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     enTete: { marginBottom: 4 },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+    /* Texte grossi : « Mur d’en face » passe sous le champ, qu'il écrasait à
+       sept points de large sur un petit iPhone. */
+    ligneQuiPasse: { flexWrap: 'wrap' },
+    champEntier: { minWidth: 140 },
     etiquette: { color: c.ink, fontSize: 15, fontWeight: '600', width: 112 },
     etiquetteSeule: { width: 'auto', marginTop: 16 },
     champ: {
@@ -461,6 +466,7 @@ export function CoupeSheet({
   const [depuisAutre, setDepuisAutre] = useState(false);
   const [epaisseur, setEpaisseur] = useState(0.07);
   const attente = useRef<null | (() => void)>(null);
+  const agrandi = useWindowDimensions().fontScale > 1.3;
   const dims = part ? dimensionsDeCoupe(part, walls) : null;
 
   // À chaque pièce ouverte : la coupe au milieu de la longueur, en cloison.
@@ -526,9 +532,9 @@ export function CoupeSheet({
         })}
       </View>
 
-      <View style={s.ligne}>
+      <View style={[s.ligne, agrandi && s.ligneQuiPasse]}>
         <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Depuis le mur</Text>
-        <View style={s.champ}>
+        <View style={[s.champ, agrandi && s.champEntier]}>
           <TextInput
             testID="champ-coupe"
             accessibilityLabel="Distance depuis le mur, en centimètres"
