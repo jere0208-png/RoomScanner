@@ -61,8 +61,17 @@ const PLEIN = { part: 3.8, deBout: 3.6, points: 60 };
  * vrai dessous, mais elle bouge d'un regard à l'autre. Au banc un vrai dessous tremble
  * de 1 à 2 mm, celui-là de 5 mm au moins. Une cantonnière avance de 25 cm au plus :
  * au-delà, rien n'est à craindre.
+ *
+ * Quand c'est l'iPhone qui a glissé d'un passage à l'autre, tout tremble, le plafond
+ * avec. Ce que le dessous tremble DE PLUS que lui (`deTrop`) revient alors à la
+ * chose ; sauf très mince, où les deux se ressemblent encore.
  */
-const FLOU = { avance: 0.26, tremble: 0.0035 };
+const FLOU = { avance: 0.26, tremble: 0.0035, deTrop: 0.0022, mince: 0.16 };
+/** De combien des points couchés s'écartent de leur hauteur commune, en moyenne (m). */
+function tremblement(ps: readonly PointDuHaut[]): number {
+  const m = mediane(ps.map((p) => p.v));
+  return ps.reduce((s, p) => s + Math.abs(p.v - m), 0) / ps.length;
+}
 const COL = 0.1;
 
 const mediane = (xs: number[]) => {
@@ -180,17 +189,18 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
   };
   const moitie = Math.ceil((a - de + 1) / 2);
   const plein = parTranche(plat).sort((x, y) => y - x).slice(0, moitie).reduce((x, y) => x + y, 0) / (((plan.length * moitie) / (a - de + 1)) * avance);
-  const milieuDuFond = mediane(large.map((p) => p.v));
-  const tremble = large.reduce((s, p) => s + Math.abs(p.v - milieuDuFond), 0) / large.length;
+  const tremble = tremblement(large);
+  const auPlafond = couches.filter((p) => dedans(p) && p.w > avance + 0.08 && Math.abs(p.v - plafond) < 0.07);
+  const deTrop = Math.sqrt(Math.max(0, tremble ** 2 - (auPlafond.length < 60 ? 0 : tremblement(auPlafond)) ** 2));
   preuves = {
-    tremble, niveau, plis, avance, hauteur: plafond - fond.x, vus: vus / rangs, dessous: plat.length, face: plan.length, plein,
+    tremble, deTrop, niveau, plis, avance, hauteur: plafond - fond.x, vus: vus / rangs, dessous: plat.length, face: plan.length, plein,
     milieu: mediane(plat.map((p) => p.w)) / avance, large: (a - de + 1) * COL,
   };
   if (plis > 0.014) return rien('plis');
   const deBout = (de === 0 || vide.slice(0, de).every(Boolean)) && (a === cols - 1 || vide.slice(a + 1).every(Boolean));
   if (vus < rangs * (deBout ? 0.6 : 0.85) || preuves.milieu > (deBout ? 0.8 : 0.68)) return rien('creux');
   if (plein < (deBout ? PLEIN.deBout : PLEIN.part) || plat.length < PLEIN.points || niveau < -0.06 || niveau > 0.12) return rien('creux');
-  if (avance < FLOU.avance && tremble > FLOU.tremble) return rien('flou');
+  if (avance < FLOU.avance && tremble > FLOU.tremble && (deTrop > FLOU.deTrop || avance < FLOU.mince)) return rien('flou');
   const bas = fond.x;
   if (Math.abs(bas) > RETOMBEE.ecartDuBas && Math.abs(plafond) > AU_PLAFOND) return rien('decale');
   if (plafond - bas < RETOMBEE.hautMin || avance < RETOMBEE.avanceSure) return rien('mince');

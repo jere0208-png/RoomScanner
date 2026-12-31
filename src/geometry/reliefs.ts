@@ -55,7 +55,7 @@ export interface BilanDuHautDesMurs {
   pente: number;
   pasVu: number;
   /** De quoi régler le lecteur sur un vrai iPhone : longueurs en mm, parts en %, `plein` en dixièmes. Aucune place. */
-  mesures: { etat: HautDeMur['etat']; raison?: HautDeMur['raison']; plafond?: number; avance?: number; hauteur?: number; plis?: number; niveau?: number; tremble?: number; vus?: number; milieu?: number; plein?: number; dessous?: number; face?: number }[];
+  mesures: { etat: HautDeMur['etat']; raison?: HautDeMur['raison']; plafond?: number; avance?: number; hauteur?: number; plis?: number; niveau?: number; tremble?: number; deTrop?: number; vus?: number; milieu?: number; plein?: number; dessous?: number; face?: number }[];
 }
 
 /**
@@ -128,7 +128,7 @@ export function bilanDuHautDesMurs(murs: readonly HautDeMur[]): BilanDuHautDesMu
       ...(plafond === undefined ? {} : { plafond: mm(plafond) }),
       ...(p
         ? {
-            avance: mm(p.avance), hauteur: mm(p.hauteur), plis: mm(p.plis), tremble: Math.round(p.tremble * 1e4) / 10, niveau: Math.round(p.niveau * 100), vus: Math.round(p.vus * 100),
+            avance: mm(p.avance), hauteur: mm(p.hauteur), plis: mm(p.plis), tremble: Math.round(p.tremble * 1e4) / 10, deTrop: Math.round(p.deTrop * 1e4) / 10, niveau: Math.round(p.niveau * 100), vus: Math.round(p.vus * 100),
             milieu: Math.round(p.milieu * 100), plein: Math.round(p.plein * 10), dessous: p.dessous, face: p.face,
           }
         : {}),
