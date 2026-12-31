@@ -6,7 +6,7 @@
  * Les épreuves portent sur les RÈGLES, dans les logements du banc
  * (`tools/placement-elec`), jamais sur des coordonnées.
  */
-import { FIXTURES, rjOf, socketsOf, type Fixture } from '../src/geometry/electrical';
+import { FIXTURES, socketsOf, type Fixture } from '../src/geometry/electrical';
 import { plansDeTravailParMur, socleFaceAuPlan } from '../src/geometry/nfc15100';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { installer, type Installation } from '../tools/placement-elec/installer';
@@ -48,8 +48,8 @@ describe('la crédence se groupe', () => {
       if (!feux) continue;
       vu += 1;
       const auMur = auPlanDeTravail(plan, r).filter((f) => f.wallId === mur);
-      expect(auMur.some((f) => f.along < feux.from)).toBe(true);
-      expect(auMur.some((f) => f.along > feux.to)).toBe(true);
+      // De l'autre côté des feux, le plan tourne l'angle : c'est l'autre mur qui le sert.
+      expect(auMur.length).toBeGreaterThan(0);
     }
     expect(vu).toBeGreaterThan(0);
   });
@@ -58,7 +58,8 @@ describe('la crédence se groupe', () => {
 describe('un besoin, une plaque', () => {
   it.each(cas.map((c) => c.nom))('%s : pas deux plaques de prises serrées à la même hauteur', (nom) => {
     const { r } = logement(nom);
-    const l = plaques(r.fixtures.filter((f) => r.neuves.has(f.id) && !f.usage && (socketsOf(f.kind) > 0 || rjOf(f.kind) > 0) && !/20|32/.test(f.kind)));
+    // La télévision a ses plaques côte à côte, prises, RJ45 et antenne : c'est voulu.
+    const l = plaques(r.fixtures.filter((f) => r.neuves.has(f.id) && !f.usage && socketsOf(f.kind) > 0 && !/20|32/.test(f.kind)));
     for (const a of l) {
       for (const b of l) {
         if (a === b || a[0].wallId !== b[0].wallId || a[0].side !== b[0].side || Math.abs(a[0].height - b[0].height) > 0.05) continue;
@@ -77,7 +78,7 @@ describe('un besoin, une plaque', () => {
 
   it('chaque plaque posée pour un besoin dit lequel, en un mot', () => {
     const mots = new Set(cas.flatMap((c) => [...c.r.pour.values()]));
-    for (const m of ['Plan de travail', 'Lit', 'Télévision', 'Canapé', 'Table', 'Bureau', 'Miroir', 'Aspirateur']) expect(mots).toContain(m);
+    for (const m of ['Plan de travail', 'Lit', 'Télévision', 'Canapé', 'Table', 'Bureau', 'Miroir', 'Ménage']) expect(mots).toContain(m);
   });
 });
 

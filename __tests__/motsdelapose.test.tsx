@@ -14,19 +14,15 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan, type SurfaceData } from 'react-native-room-scan';
-import { FixtureLayer } from '../src/components/FixtureLayer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ActionSheet } from '../src/components/Sheet';
-import { wallQuads, type WallSeg } from '../src/geometry/floorplan';
+import { rangerLesMots } from '../src/geometry/motsDeLaPose';
 import { useRoomScan } from '../src/native/useRoomScan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 import { useAlerte } from '../src/ui/alerte';
-import { light } from '../src/theme';
 import { useAstuce } from '../src/ui/astuce';
-import Svg, { Text as SvgText } from 'react-native-svg';
-import type { Fixture } from '../src/geometry/electrical';
 
 const st = () => useScanStore.getState();
 let n = 0;
@@ -99,13 +95,19 @@ const normesAuto = async (t: TestRenderer.ReactTestRenderer) => {
   const menu = t.root.findAllByType(ActionSheet).map((x) => x.props.data).find((d) => !!d);
   await act(async () => { menu.actions.find((a: { label: string }) => a.label === 'Normes auto').onPress(); });
 };
-const motsDuPlan = (t: TestRenderer.ReactTestRenderer): string[] => [...((t.root.findByType(FloorplanEditor).props.pourquoi as Map<string, string>) ?? new Map()).values()];
+const motsDuPlan = (t: TestRenderer.ReactTestRenderer): string[] => {
+  const mots = t.root.findByType(FloorplanEditor).props.pourquoi as Map<string, string> | undefined;
+  return st().fixtures.flatMap((f) => mots?.get(f.id) ?? []);
+};
 /** Le plan rouvert après « Continuer » puis « Annuler » : plus rien n'est posé. */
 const planNu = async () => {
   const t = await finDeScan();
   await continuer(t);
   await act(async () => { messages()[0]!.action!.faire(); });
   expect(poses()).toBe(0);
+  // Les mots s'écrivent sur le plan à plat.
+  await act(async () => { bouton(t, '2D').props.onPress(); });
+  for (let i = 0; i < 20; i++) await act(async () => { jest.advanceTimersByTime(200); });
   return t;
 };
 
@@ -133,24 +135,17 @@ it('dès qu’on prend un appareil, les mots s’effacent : on travaille', async
   expect(motsDuPlan(t)).toEqual([]);
 });
 
-it('deux mots ne se couvrent jamais, et un groupe n’en porte qu’un', () => {
-  const m = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25, roomId: 'r1' });
-  const murs = [m('n', 0, 0, 5, 0), m('e', 5, 0, 5, 4), m('s', 5, 4, 0, 4), m('o', 0, 4, 0, 0)];
-  const f = (id: string, along: number, plus: Partial<Fixture> = {}): Fixture => ({ id, kind: 'prise', wallId: 'n', along, height: 1.1, side: 1, ...plus });
-  const fixtures = [f('a', 1, { group: 'g' }), f('b', 1.07, { group: 'g' }), f('c', 1.35), f('d', 1.6), f('e', 4)];
-  const pourquoi = new Map(fixtures.map((x) => [x.id, 'Plan de travail']));
-  let t!: TestRenderer.ReactTestRenderer;
-  act(() => {
-    t = TestRenderer.create(
-      <Svg width={400} height={400}>
-        <FixtureLayer walls={murs} fixtures={fixtures} quads={wallQuads(murs)} viewRot={0} elecLod={1} pourquoi={pourquoi} c={light}
-          mapping={{ scale: 60, toPx: (p: { x: number; z: number }) => ({ x: 20 + p.x * 60, y: 20 + p.z * 60 }) } as never} />
-      </Svg>,
-    );
-  });
-  arbres.push(t);
-  const mots = t.root.findAllByType(SvgText).filter((x) => x.props.children === 'Plan de travail').map((x) => ({ x: x.props.x as number, y: x.props.y as number }));
-  expect(mots.length).toBeGreaterThanOrEqual(2);
-  expect(mots.length).toBeLessThanOrEqual(4);
-  for (const a of mots) for (const b of mots) if (a !== b) expect(Math.abs(a.x - b.x) > 70 || Math.abs(a.y - b.y) >= 15).toBe(true);
+it('un mot ne couvre ni un nom, ni un autre mot, ni le mur ; il paraît quand on zoome', () => {
+  const mots = [40, 50, 60, 300].map((x, i) => ({ id: `m${i}`, mot: 'Plan de travail', p: { x, y: 10 }, n: { x: 0, y: 1 } }));
+  const nom = { x: 0, y: 24, w: 90, h: 14 };
+  const ranger = (k: number) =>
+    rangerLesMots(mots, { k, rayon: 5, obstacles: [nom], dedans: (coins) => coins.every((c) => c.x > 0 && c.x < 400 && c.y > 4 && c.y < 100) }).map((m) => ({
+      x: m.p.x + (m.ecart.x - m.w / 2) * k, y: m.p.y + (m.ecart.y - m.h / 2) * k, w: m.w * k, h: m.h * k,
+    }));
+  for (const k of [1, 0.5, 0.2]) {
+    const b = [nom, ...ranger(k)];
+    for (const x of b) for (const y of b) if (x !== y) expect(x.x + x.w <= y.x || y.x + y.w <= x.x || x.y + x.h <= y.y || y.y + y.h <= x.y).toBe(true);
+  }
+  expect(ranger(1).length).toBeLessThan(4);
+  expect(ranger(0.1)).toHaveLength(4);
 });

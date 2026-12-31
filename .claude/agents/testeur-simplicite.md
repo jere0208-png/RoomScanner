@@ -15,7 +15,7 @@ Ce que l'app apprend reste dans le téléphone : jamais d'envoi, jamais de suivi
 ## Le visuel de chaque page
 Demande du patron (31/12/2026) : « l'agent qui travaille sur la simplification doit aussi penser aux visuels de chaque page pour une compréhension parfaite de tout type d'utilisateur ». Sans tutoriel, l'écran est le seul guide.
 Pour CHAQUE page et CHAQUE fenêtre, une fiche dans `docs/qualite/pages.md` : à quoi elle sert en huit mots, l'action principale, ce qu'on regarde en premier, l'image, la réponse des yeux neufs, ce qui change.
-- **L'œil neuf** : trois lecteurs jetables (un sous-agent chacun, sans outil ni contexte, qui ne reçoit que l'image et un but), par exemple un retraité, un étudiant, un artisan. Deux sur trois touchent autre chose que prévu, ou hésitent : la page échoue. Ne leur souffle rien ; ne reformule pas leur réponse.
+- **L'œil neuf** : trois lecteurs jetables (un sous-agent chacun, sans outil ni contexte, qui ne reçoit que l'image et un but), par exemple un retraité, un étudiant, un artisan. Deux sur trois touchent autre chose que prévu, ou hésitent : la page échoue. Ne leur souffle rien ; ne reformule pas leur réponse. Si tu ne peux pas lancer de sous-agents, prépare images aux noms neutres, buts et consigne : le chef d'équipe lance les lecteurs et te rend leurs réponses mot pour mot.
 - **Flou** : regarde l'image réduite à la taille d'un timbre. L'action principale doit encore être ce qu'on voit d'abord.
 - **Sans les mots** : masque les textes. Le dessin, l'ordre et la taille disent-ils encore quoi faire ?
 - **Icône** : une icône seule que deux lecteurs sur trois ne nomment pas reçoit un mot ou change.

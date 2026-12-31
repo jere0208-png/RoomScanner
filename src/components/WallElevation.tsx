@@ -83,7 +83,6 @@ import {
   exigencesDeLaPiece,
   fixturePlacement,
   heightRuleAt,
-  priseDAppareil,
   regleDuTableau,
   wallFurniture,
   worktopsOnWall,
