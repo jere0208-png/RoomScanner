@@ -293,7 +293,7 @@ export function HomeScreen() {
       savait pas pourquoi rien ne scannait.
     */
     if (supported !== true) {
-      astuce('Le scan demande un iPhone Pro (capteur LiDAR) : dessinez le plan avec vos mesures.', { icone: 'rooms' });
+      astuce('Sans capteur LiDAR ici : dessinez votre plan.', { icone: 'rooms' });
       return;
     }
     if (!peutCreerPlan()) {

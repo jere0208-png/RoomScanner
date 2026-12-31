@@ -786,19 +786,14 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * RETIRER UN MEUBLE VERROUILLÉ SE CONFIRME — le verrou dit « je tiens à
-   * celui-là » ; il n'empêche pas de le retirer, il le fait demander.
+   * RETIRER UN MEUBLE VERROUILLÉ SE DIT, SANS DEMANDER — le verrou garde des
+   * gestes par accident ; toucher la corbeille n'en est pas un, et le message
+   * porte « Annuler », comme pour un mur.
    */
   const retirerLeMeuble = (id: string, retirer: () => void) => {
-    const o = objects.find((x) => x.id === id);
-    if (!estVerrouille(o)) {
-      retirer();
-      return;
-    }
-    alerte('Retirer ce meuble verrouillé ?', 'Il était verrouillé pour ne pas bouger par accident.', [
-      { label: 'Garder' },
-      { label: 'Retirer', danger: true, onPress: retirer },
-    ]);
+    const verrouille = estVerrouille(objects.find((x) => x.id === id));
+    retirer();
+    if (verrouille) direRetire('Meuble verrouillé retiré.');
   };
 
   /**
@@ -2405,7 +2400,15 @@ export function ResultScreen() {
     }
     // Le nouveau scan est moins bon que l'ancien : ce bouton-là y ramène.
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
-    else continuerAvecCePlan();
+    else {
+      continuerAvecCePlan();
+      /*
+        DANS LE MÊME GESTE — sinon l'écran se dessinait en entier sans
+        l'installation, l'effet de `DesLArrivee` la posait, et tout se redessinait
+        avant la première image : la pastille « Continuer » restait figée.
+      */
+      if (arrivage && modeElec) integrerLeScan();
+    }
     if (vue === '3d') direCommentIncliner();
   };
   const refaitEnRoute = useRef(false);
@@ -7321,19 +7324,12 @@ export function ResultScreen() {
             }}
             onRetirer={() => {
               const n = meublesChoisis.length;
-              const retirer = () => {
-                useScanStore.getState().retirerLesMeubles(meublesChoisis);
-                setMeublesChoisis(null);
-                haptic('succes');
-                direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}.`);
-              };
-              // Un meuble verrouillé ne part pas sans qu'on le dise.
+              // Un meuble verrouillé ne part pas sans qu'on le dise : le message porte « Annuler ».
               const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
-              if (v === 0) return retirer();
-              alerte(`Retirer ${pluriel(n, 'meuble')} ?`, `Dont ${pluriel(v, 'verrouillé')}.`, [
-                { label: 'Garder' },
-                { label: 'Retirer', danger: true, onPress: retirer },
-              ]);
+              useScanStore.getState().retirerLesMeubles(meublesChoisis);
+              setMeublesChoisis(null);
+              haptic('succes');
+              direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}${v > 0 ? `, dont ${pluriel(v, 'verrouillé')}` : ''}.`);
             }}
             onTerminer={() => setMeublesChoisis(null)}
           />
@@ -8338,7 +8334,7 @@ export function ResultScreen() {
                           haptic(n > 0 ? 'succes' : 'leger');
                           astuce(
                             n > 0
-                              ? `${n} mur${n > 1 ? 's' : ''} ${n > 1 ? 'ont' : 'a'} reçu une nature devinée — touchez-en un pour corriger.`
+                              ? `Nature devinée sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
                               : 'Rien à deviner : épaisseurs inconnues, ou natures déjà choisies.',
                             n > 0 ? { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } } : undefined,
                           );

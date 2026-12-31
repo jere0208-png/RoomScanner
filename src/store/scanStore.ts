@@ -14927,7 +14927,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // L'écran bascule sur la copie : on le dit (revue « Chloé »).
       astuce(
         avaitUneEntree
-          ? `Vous êtes dans « ${clean} ». « ${ancien} » n’a pas bougé.`
+          ? `Vous êtes dans « ${clean} ». L’original n’a pas bougé.`
           : `Copie créée : vous êtes dans « ${clean} ».`,
         { icone: 'save' },
       );
