@@ -1291,11 +1291,11 @@ function fenetre3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   cremone(xc, zv + sens * (ep / 2));
 }
 
-/** Quatre pieds ronds, fuselés vers le sol. */
+/** Des pieds ronds, fuselés vers le sol : un par x et par z (un seul z : la rangée de devant). */
 export function pieds(
   a: Atelier,
-  xs: [number, number],
-  zs: [number, number],
+  xs: number[],
+  zs: number[],
   y0: number,
   y1: number,
   rHaut: number,
@@ -1553,7 +1553,7 @@ export function canape(a: Atelier, { W, D, H }: Gabarit, c: Commande, fauteuil =
   a.boite(W / 2 - bras, W / 2, hPied, hBras, angle ? -D / 2 : zAv, D / 2, 'tissu', tissu, { r: [0.045, 0.05, 0.045], seg: 3, sans: ['bas'] });
   if (angle) {
     const xm = W / 2 - bras - Math.min(0.95, (W - 2 * bras) * 0.45) + 0.06;
-    pieds(a, [xm, W / 2 - 0.06], [-D / 2 + 0.06, -D / 2 + 0.06], 0, hPied, 0.022, 0.015, 'bois', TEINTES.noyer);
+    pieds(a, [xm, W / 2 - 0.06], [-D / 2 + 0.06], 0, hPied, 0.022, 0.015, 'bois', TEINTES.noyer);
   }
   // Le dossier et le socle.
   const xg = -W / 2 + bras;
@@ -1630,7 +1630,7 @@ function chaise(a: Atelier, g: Gabarit, c: Commande) {
   const bois = TEINTES.chene;
   const zAr = D / 2 - 0.035;
   // Pieds avant fuselés, montants arrière qui filent derrière le dossier.
-  pieds(a, [-W / 2 + 0.035, W / 2 - 0.035], [-D / 2 + 0.035, -D / 2 + 0.035], 0, hS - 0.03, 0.017, 0.012, 'bois', bois);
+  pieds(a, [-W / 2 + 0.035, W / 2 - 0.035], [-D / 2 + 0.035], 0, hS - 0.03, 0.017, 0.012, 'bois', bois);
   for (const x of [-W / 2 + 0.035, W / 2 - 0.035]) {
     a.tube([x, 0, zAr], [x, hS, D / 2 - 0.033], 0.012, 0.016, 'bois', bois, { seg: 8, bouts: 'bas' });
     a.tube([x, hS, D / 2 - 0.033], [x, H - 0.03, D / 2 - 0.022], 0.016, 0.01, 'bois', bois, { seg: 8, bouts: 'haut' });
@@ -1668,7 +1668,7 @@ function chaise(a: Atelier, g: Gabarit, c: Commande) {
   /*
     UN DOSSIER QUI TIENT LE DOS. Une lame de onze centimètres, tout en haut, et
     deux traverses au ras du sol : une chaise d'école. Le bandeau en fait
-    dix-neuf, les pieds se passent de traverses ; cinquante triangles de moins.
+    dix-neuf, les pieds se passent de traverses ; cent triangles de moins, avec les pieds avant qui étaient posés en double.
   */
   bandeau(H - Math.min(0.19, (H - hS) * 0.5), H, 0.02);
 }

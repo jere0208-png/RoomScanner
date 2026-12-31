@@ -462,5 +462,5 @@ La pièce derrière la double porte s'appelle « Dressing ». Placard à portes 
 
 Réalisme de la 3D, 31/12 (`tour8/realisme`). Écrit sans rien exécuter (une mesure de fluidité tournait) : ni épreuve, ni contrôle des types, ni image. À faire avant toute réunion.
 Vignettes : la lumière tournait le dos aux façades (58 % de leur teinte, 86 maintenant) ; en thème sombre seulement, les noirs remontent. Points gris près des fenêtres : une arête longue du trumeau contre trois courtes à côté ; le trumeau se coud aux coins des baies, 8 triangles par fenêtre, 4 par porte. Baignoire et lavabo d'une seule peau ; baignoire îlot sans carreaux au mur.
-Triangles comptés à la main : baignoire 370 → 344, lavabo 534 → 502, meuble bas de 1,20 m 468 → 334, évier 896 → 618, armoire 312 → 222, chaise 346 → 294, fauteuil de bureau 708 → 680. Aucune matière de plus.
+Triangles comptés à la main : baignoire 370 → 344, lavabo 534 → 502, meuble bas de 1,20 m 468 → 334, évier 896 → 618, armoire 312 → 222, chaise 394 → 294 (chaque pied avant était posé deux fois, au même endroit ; la méridienne du canapé d’angle aussi, 48 de moins), fauteuil de bureau 708 → 680. Aucune matière de plus.
 Goût à confirmer sur image : poignées étrier plates au lieu des barres rondes ; dossier de chaise de 19 cm, sans traverses basses.
