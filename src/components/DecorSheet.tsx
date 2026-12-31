@@ -1203,7 +1203,7 @@ const getStyles = themedStyles((c: Palette) =>
     titre: { ...titreDeFenetre(c), paddingRight: 0 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
     /* Sur la ligne de la croix, à la hauteur du titre. */
-    annulerEnToutesLettres: { width: undefined, flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
+    annulerEnToutesLettres: { width: 'auto', flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
     motAnnuler: { color: c.ink, fontSize: 14, fontWeight: '700' },
     rondDeTete: { alignSelf: 'flex-start', marginTop: -7 },
     partager: {

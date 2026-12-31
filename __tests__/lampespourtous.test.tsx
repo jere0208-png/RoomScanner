@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Circle } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { CeilingLayer } from '../src/components/CeilingLayer';
@@ -102,6 +102,8 @@ describe('la tuile « Lampes »', () => {
     expect(electricite()).not.toEqual(avant);
     // « Vous pourrez annuler » : le mot est écrit, pas seulement une flèche.
     expect(mots(decor())).toMatch(/\bAnnuler\b/);
+    // Et le bouton s'élargit pour lui : resté rond, le mot passait sous « Partager ».
+    expect(StyleSheet.flatten(decor().findAll((n) => n.props.accessibilityLabel === 'Annuler le dernier changement' && !!n.props.style)[0].props.style).width).toBe('auto');
     toucher(decor(), /^Annuler/);
     expect(electricite()).toEqual(avant);
   });

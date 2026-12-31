@@ -47,22 +47,25 @@ const pendUneBarre = (l: LuminaireComplet) => {
  */
 function BarreSurLaTable({ luminaire, largeur, hauteur }: { luminaire: LuminaireComplet; largeur: number; hauteur: number }) {
   const cle = useMemo(() => `lueur-de-barre-${++numero}`, []);
-  const [barre, table] = [hauteur * 0.44, hauteur * 0.8];
+  // La barre plus courte que la table, de l'air entre les deux, une lueur qui s'éteint : pleine et large, on lisait une banquette.
+  const [barre, table, marge, long] = [hauteur * 0.36, hauteur * 0.74, Math.round(largeur * 0.14), Math.round(largeur * 0.72)];
   return (
     <View testID="barre-sur-la-table" style={{ width: largeur, height: hauteur }}>
       <Svg width={largeur} height={hauteur} style={{ position: 'absolute' }}>
         <Defs>
           <LinearGradient id={cle} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#FFC24A" stopOpacity={0.95} />
-            <Stop offset="1" stopColor="#FFD98F" stopOpacity={0.35} />
+            <Stop offset="0" stopColor="#FFC24A" stopOpacity={0.8} />
+            <Stop offset="1" stopColor="#FFD98F" stopOpacity={0.12} />
           </LinearGradient>
         </Defs>
-        <Polygon points={`${largeur * 0.06},${barre} ${largeur * 0.94},${barre} ${largeur},${table} 0,${table}`} fill={`url(#${cle})`} />
-        <Path d={`M${largeur * 0.1} ${table + 2}V${hauteur}M${largeur * 0.9} ${table + 2}V${hauteur}`} stroke={BOIS} strokeWidth={2.5} />
-        <Rect x={largeur * 0.02} y={table} width={largeur * 0.96} height={3} rx={1} fill={BOIS} />
+        <Polygon points={`${marge},${barre} ${largeur - marge},${barre} ${largeur * 0.94},${table} ${largeur * 0.06},${table}`} fill={`url(#${cle})`} />
+        <Path d={`M${largeur * 0.12} ${table + 2}V${hauteur - 1}M${largeur * 0.88} ${table + 2}V${hauteur - 1}`} stroke={BOIS} strokeWidth={2} />
+        <Rect x={largeur * 0.03} y={table} width={largeur * 0.94} height={3} rx={1} fill={BOIS} />
       </Svg>
-      <VignetteLuminaire luminaire={luminaire} largeur={largeur} hauteur={Math.round(hauteur * 0.5)} deFace />
-      <View style={{ position: 'absolute', left: largeur * 0.06, right: largeur * 0.06, top: barre - 1, height: 2.5, borderRadius: 1, backgroundColor: '#FFE7B0' }} />
+      <View style={{ position: 'absolute', left: marge, top: 0 }}>
+        <VignetteLuminaire luminaire={luminaire} largeur={long} hauteur={Math.round(barre + 2)} deFace />
+      </View>
+      <View style={{ position: 'absolute', left: marge, right: marge, top: barre - 1, height: 2.5, borderRadius: 1, backgroundColor: '#FFE7B0' }} />
     </View>
   );
 }
