@@ -110,7 +110,7 @@ export function foyersDuLuminaire(l: LuminaireComplet, trace?: { points: Pt[]; f
     case 'dome':
     case 'cloche':
     case 'cone-ceramique':
-      return [un(0.85, [0, bas + corps * 0.35, 0], BAS, m.faisceau + 15, 0, T * 0.15)];
+      return [un(0.85, [0, bas + corps * 0.35, 0], BAS, m.faisceau - 8, 0, T * 0.15)];
     case 'cylindre':
       return [un(1, [0, bas - 0.01, 0], BAS, m.faisceau, 0, T * 0.4)];
     case 'disque-suspendu':
@@ -138,7 +138,8 @@ export function foyersDuLuminaire(l: LuminaireComplet, trace?: { points: Pt[]; f
     case 'plafonnier-carre':
       return [un(1, [0, -0.09, 0], BAS, 125, 0.04, T * 0.35)];
     case 'plafonnier-tissu':
-      return [un(1, [0, -0.17, 0], BAS, 120, 0.3, T * 0.35)];
+      // Le tissu éclaire aussi le plafond, tout autour de lui.
+      return [un(0.72, [0, -0.17, 0], BAS, 120, 0.3, T * 0.35), un(0.28, [0, -0.2, 0], HAUT, 150, 0.1, T * 0.5)];
     case 'spot-double':
       return [-1, 1].map((k) => un(0.5, le(k * T * 0.24, -0.08), [Math.sin(k * 0.12) * c, -1, Math.sin(k * 0.12) * s], m.faisceau));
     case 'spot-orientable':

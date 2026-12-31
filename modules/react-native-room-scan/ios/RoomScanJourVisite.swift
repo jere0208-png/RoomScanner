@@ -40,7 +40,7 @@ private func jourFinir(
   _ jour: UnsafeMutableRawPointer, _ pixels: UnsafeMutablePointer<UInt8>,
   _ uvMaillage: UnsafeMutablePointer<Float>, _ maillage: UnsafePointer<Float>,
   _ uvSols: UnsafeMutablePointer<Float>, _ sols: UnsafePointer<Float>,
-  _ meubles: UnsafeMutablePointer<Float>, _ nF: Int32)
+  _ meubles: UnsafeMutablePointer<Float>, _ nF: Int32, _ ambres: UnsafeMutablePointer<Float>)
 
 @_silgen_name("jour_liberer")
 private func jourLiberer(_ jour: UnsafeMutableRawPointer)
@@ -53,6 +53,8 @@ struct JourCuit {
   let uvSols: [Float]
   /// Les meubles reçus, leur part de jour multipliée par celle de leur coin.
   let meubles: [Float]
+  /// Par sommet de meuble, dans l'ordre : la part dorée de sa lumière (0 : un jour blanc).
+  let ambres: [Float]
   /// Huit nombres par baie (voir `baiesDuJour`, en JavaScript).
   let baies: [Float]
 }
@@ -88,7 +90,9 @@ extension RoomScanVisite {
     var uvMaillage = [Float](repeating: 0, count: maillage.count / 12 * 6 + 1)
     var uvSols = [Float](repeating: 0, count: sols.count + 1)
     var eclaires: [Float] = meubles
-    jourFinir(jour, &pixels, &uvMaillage, maillage, &uvSols, sols, &eclaires, Int32(meubles.count))
+    var ambres = [Float](repeating: 0, count: meubles.count / 8 + 1)
+    jourFinir(
+      jour, &pixels, &uvMaillage, maillage, &uvSols, sols, &eclaires, Int32(meubles.count), &ambres)
     guard let fournisseur = CGDataProvider(data: Data(pixels) as CFData),
       let espace = CGColorSpace(name: CGColorSpace.sRGB),
       let image = CGImage(
@@ -97,7 +101,7 @@ extension RoomScanVisite {
         provider: fournisseur, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     else { return nil }
     return JourCuit(
-      image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, baies: trous)
+      image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, ambres: ambres, baies: trous)
   }
 
   // ------------------------------------------------------------- matières
