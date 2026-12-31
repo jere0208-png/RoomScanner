@@ -17,6 +17,9 @@ import type { DessusDeMur, ScanResult, SurfaceData } from 'react-native-room-sca
 import { useScanStore } from '../src/store/scanStore';
 import { empriseDuCaisson, estUnCaisson } from '../src/geometry/caisson';
 import { avecLesHautsDesMurs, deplierLeHaut, lireLeDessus } from '../src/geometry/hautDesMurs';
+import { SuiviDesCoffres } from '../src/geometry/hautEnDirect';
+import { buildScene } from '../src/geometry/scene3d';
+import { MAQUETTE } from '../src/ui/maquette';
 import { hasard } from '../tools/epreuves/scenesDuScan';
 import { filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
 
@@ -114,6 +117,61 @@ describe('le mur de la fenêtre, arrêté sous le coffre', () => {
     const { murs, coffres } = scanner(sonCas({ L: s.mur.L, H: s.mur.H, arret: s.arret, dessus }));
     expect(coffres).toEqual([]);
     for (const h of hauts(murs)) expect(Math.abs(h - s.mur.H)).toBeLessThan(0.03);
+  });
+});
+
+describe('partout où un relevé entre au plan', () => {
+  const vu = (L: number) => [{
+    mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'coffre' as const, plafond: 0.32, coffre: { de: 0, a: L, avance: 0.28, bas: 0 },
+  }];
+  it('au passage de plus il ne se pose pas deux fois, et à l’étage il monte avec les murs', () => {
+    const r = { ...sonCas(), passages: 1, hautsDesMurs: vu(3.6) } as ScanResult;
+    expect(scanner(r).coffres).toHaveLength(1);
+    useScanStore.getState().finalizeMerge({ ...r, passages: 2 } as ScanResult);
+    expect(useScanStore.getState().objects.filter(estUnCaisson)).toHaveLength(1);
+    useScanStore.getState().finalizeEtage(r, 1);
+    const st = useScanStore.getState();
+    expect(st.objects.filter(estUnCaisson)).toHaveLength(2);
+    for (const w of st.walls.filter((x) => x.niveau === 1)) expect(w.height).toBeCloseTo(2.5, 2);
+  });
+
+  it('il se voit en 3D et dans la visite : un volume sous le plafond, contre le mur', () => {
+    const r = { ...sonCas(), hautsDesMurs: vu(3.6) } as ScanResult;
+    scanner(r);
+    const { walls, openings, objects, rooms } = useScanStore.getState();
+    const faces = (o: typeof objects) => buildScene(walls, openings, o, { palette: MAQUETTE, showSurfaces: true, rooms }).faces;
+    const plus = faces(objects).length - faces([]).length;
+    expect(plus).toBeGreaterThan(3);
+    // Son dessous, à 2,18 m, 28 cm devant le mur.
+    expect(faces(objects).some((f) => f.pts.every((p) => Math.abs(p.y - 2.18) < 0.02))).toBe(true);
+  });
+});
+
+describe('pendant le scan', () => {
+  const passe = (famille: SceneDeHaut['famille'], graine: number, images: number, regards = images) => {
+    const s = tirerHaut(famille, hasard(graine));
+    return { s, d: { ...filmerHaut(s, hasard(graine + 900), { flou: 1, images }), place: [s.mur.L / 2, 0, 1, 0], sommet: s.arret, regards } };
+  };
+  it('le coffre s’annonce à la deuxième lecture qui s’accorde, et ne se reprend pas', () => {
+    const suivi = new SuiviDesCoffres();
+    const { s, d } = passe('murAMur', 50, 10);
+    expect(suivi.suivre([d])[0].etat).toBe('rien');
+    const [l] = suivi.suivre([passe('murAMur', 50, 16).d]);
+    expect(l.etat).toBe('sur');
+    expect(Math.abs(l.volume!.avance - s.vrai!.avance)).toBeLessThan(0.03);
+    expect(Math.abs(l.volume!.hauteur - (s.mur.H - s.vrai!.bas))).toBeLessThan(0.03);
+    // Son centre est sous le plafond, devant le mur.
+    expect(l.volume!.centre[1] + l.volume!.hauteur / 2).toBeCloseTo(s.mur.H, 1);
+    expect(l.volume!.centre[2]).toBeCloseTo(l.volume!.avance / 2, 2);
+    // RoomPlan renomme le mur, et une lecture plus pauvre ne l'efface pas.
+    const [m] = suivi.suivre([{ ...d, id: 'renomme', points: '' }]);
+    expect([m.cle, m.etat]).toEqual([l.cle, 'sur']);
+  });
+  it('pas encore vu : il dit où ; regardé sans rien obtenir, il ne réclame plus', () => {
+    const { d } = passe('nu', 51, 6);
+    const [l] = new SuiviDesCoffres().suivre([{ ...d, points: '', regards: 2 }]);
+    expect([l.etat, l.manque?.quoi]).toEqual(['aVoir', 'plafond']);
+    expect(new SuiviDesCoffres().suivre([{ ...d, points: '', regards: 40 }])[0].etat).toBe('rien');
   });
 });
 
