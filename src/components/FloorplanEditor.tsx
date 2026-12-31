@@ -458,6 +458,8 @@ export /**
  * une dizaine à quelques centimètres les uns des autres.
  */
 const PRISE_MARGE = 8;
+/** Ce que le doigt a le droit de manquer autour d'une cote, en points d'écran. */
+const AUTOUR_D_UNE_COTE = 12;
 /** À quelle distance du nu d'un mur le doigt le vise encore (px) : la moitié des 44 points d'une cible. */
 const PORTEE_DE_POSE = 22;
 
@@ -6023,26 +6025,28 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
   const doigtsDesCotes = useMemo(() => {
     if (!mMots || !editable || !showMeasures) return null;
-    return walls.map((w) => {
+    // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
+    const cibles = (cle: string, autour: number) => walls.map((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return null;
       const ancre = pose.attache ?? pose.pied ?? pose;
       const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
       const [x, y] = [pose.x - ancre.x, pose.y - ancre.y];
       return (
-        <SousLeMot key={`doigt-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
+        <SousLeMot key={`${cle}-cote-${w.id}`} ancre={ancre} reduit={reduitCotes} onPress={appuiDuMur(w.id)}>
           <Rect
-            x={x - p.w / 2}
-            y={y - p.h / 2}
-            width={p.w}
-            height={p.h}
+            x={x - p.w / 2 - autour}
+            y={y - p.h / 2 - autour}
+            width={p.w + 2 * autour}
+            height={p.h + 2 * autour}
             fill="transparent"
             transform={`rotate(${lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle}, ${x}, ${y})`}
           />
         </SousLeMot>
       );
     });
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes]);
+    return { dessus: cibles('doigt', 0), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes) };
+  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, reduitCotes, appuiDuMur, corpsDesCotes, encreCotes]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -6512,6 +6516,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {coucheDesSols}
             </SurLaFeuille>
             <SurLaFeuille f={fMots}>{coucheDesFonds}</SurLaFeuille>
+            {/* Tout au fond : la tolérance d'une cote ne prend que l'appui dont personne ne veut. */}
+            <SurLaFeuille f={fMots}>{doigtsDesCotes?.autour}</SurLaFeuille>
             <SurLaFeuille f={fTraits}>
             {/* La pièce qu'on glisse : son sol suit le doigt (voir `SolEnVol`). */}
             <SolEnVol mapping={mTraits!} parts={parts} />
@@ -6539,7 +6545,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
             {/* Un mur, une menuiserie, un meuble passent toujours avant un mot : sa cible est dessous. */}
             {editable ? <SurLaFeuille f={fMots}>{doigtsDesNoms}</SurLaFeuille> : null}
-            <SurLaFeuille f={fMots}>{doigtsDesCotes}</SurLaFeuille>
+            <SurLaFeuille f={fMots}>{doigtsDesCotes?.dessus}</SurLaFeuille>
             <SurLaFeuille f={fTraits}>
 
             {/*

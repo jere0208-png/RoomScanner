@@ -19,7 +19,7 @@ function regarder() {
   /** Le nom de ce qui porte cette fibre. */
   const nommer = (f) => remonter(f, (p) => { const m = p.memoizedProps || {}; let k;
     if ((k = cle(p, 'doigt-nom-') || cle(p, 'label-'))) return `nom:${k}`;
-    if ((k = cle(p, 'doigt-cote-'))) return `cote:${k}`;
+    if ((k = cle(p, 'doigt-cote-') || cle(p, 'autour-cote-'))) return `cote:${k}`;
     if ((k = cle(p, 'doigt-arc-'))) return `baie:${k}`;
     if ((k = cle(p, 'prise-'))) return `meuble:${k}`;
     if ((k = cle(p, 'pier-hit-'))) return `mur:${k.replace(/-\d+$/, '')}`;
