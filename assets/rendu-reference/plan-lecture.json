@@ -3431,7 +3431,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -3448,7 +3451,16 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -3628,7 +3640,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -3645,7 +3660,16 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -3825,7 +3849,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -3842,7 +3869,16 @@
              "height": 35,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4022,7 +4058,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4039,7 +4078,16 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4219,7 +4267,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4236,7 +4287,16 @@
              "height": 31,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4416,7 +4476,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4433,7 +4496,16 @@
              "height": 35,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
@@ -4613,7 +4685,10 @@
              "rotate": "0rad"
             },
             {
-             "scale": 1
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
             }
            ]
           }
@@ -4630,7 +4705,16 @@
              "height": 75,
              "transform": [
               {
-               "scale": 1
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              },
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
               }
              ]
             },
