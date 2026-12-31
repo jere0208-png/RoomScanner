@@ -1,0 +1,766 @@
+== lidar4 1
+  ●  Cannot log after tests are done. Did you forget to wait for something async in your test?
+  ● Console
+Test Suites: 241 passed, 241 total
+Tests:       1 skipped, 2258 passed, 2259 total
+  ● Console
+
+    console.warn
+      InteractionManager has been deprecated and will be removed in a future release. Please refactor long tasks into smaller ones, and  use 'requestIdleCallback' instead.
+
+    [0m [90m 854 |[39m     setEnCours([36mtrue[39m)[33m;[39m
+     [90m 855 |[39m     [36mconst[39m t [33m=[39m setTimeout(() [33m=>[39m {
+    [31m[1m>[22m[39m[90m 856 |[39m       tache [33m=[39m [33mInteractionManager[39m[33m.[39mrunAfterInteractions(() [33m=>[39m {
+     [90m     |[39m               [31m[1m^[22m[39m
+     [90m 857 |[39m         [36mif[39m ([33m![39mvivant) [36mreturn[39m[33m;[39m
+     [90m 858 |[39m         [36mconst[39m ici [33m=[39m [33m++[39mgeneration[33m.[39mcurrent[33m;[39m
+     [90m 859 |[39m         [36mconst[39m cle [33m=[39m empreinte[33m;[39m[0m
+
+      at warn (node_modules/react-native/Libraries/Utilities/warnOnce.js:27:11)
+      at Object.warnOnce [as InteractionManager] (node_modules/react-native/index.js:264:5)
+      at InteractionManager (src/screens/ExportScreen.tsx:856:15)
+      at callTimer (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:744:24)
+      at doTickInner (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1312:29)
+      at doTick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1393:20)
+      at Object.tick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1401:20)
+      at FakeTimers.advanceTimersByTime (node_modules/@jest/fake-timers/build/modernFakeTimers.js:94:19)
+      at advanceTimersByTime (__tests__/gain-export.test.tsx:121:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12
+--
+  ● Console
+
+    console.error
+      An update to HomeScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.warn
+      InteractionManager has been deprecated and will be removed in a future release. Please refactor long tasks into smaller ones, and  use 'requestIdleCallback' instead.
+
+    [0m [90m 854 |[39m     setEnCours([36mtrue[39m)[33m;[39m
+     [90m 855 |[39m     [36mconst[39m t [33m=[39m setTimeout(() [33m=>[39m {
+    [31m[1m>[22m[39m[90m 856 |[39m       tache [33m=[39m [33mInteractionManager[39m[33m.[39mrunAfterInteractions(() [33m=>[39m {
+     [90m     |[39m               [31m[1m^[22m[39m
+     [90m 857 |[39m         [36mif[39m ([33m![39mvivant) [36mreturn[39m[33m;[39m
+     [90m 858 |[39m         [36mconst[39m ici [33m=[39m [33m++[39mgeneration[33m.[39mcurrent[33m;[39m
+     [90m 859 |[39m         [36mconst[39m cle [33m=[39m empreinte[33m;[39m[0m
+
+      at warn (node_modules/react-native/Libraries/Utilities/warnOnce.js:27:11)
+      at Object.warnOnce [as InteractionManager] (node_modules/react-native/index.js:264:5)
+      at InteractionManager (src/screens/ExportScreen.tsx:856:15)
+      at callTimer (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:744:24)
+      at doTickInner (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1312:29)
+      at doTick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1393:20)
+      at Object.tick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1401:20)
+      at FakeTimers.advanceTimersByTime (node_modules/@jest/fake-timers/build/modernFakeTimers.js:94:19)
+      at advanceTimersByTime (__tests__/maj-export.test.tsx:90:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12
+== lidar4 2
+  ●  Cannot log after tests are done. Did you forget to wait for something async in your test?
+  ● Console
+Test Suites: 240 passed, 240 total
+Tests:       2330 passed, 2330 total
+  ● Console
+
+    console.error
+      An update to SurprisePro inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 85 |[39m   mockMarqueur [33m=[39m [36mnull[39m[33m;[39m
+     [90m 86 |[39m   mockProduits [33m=[39m [][33m;[39m
+    [31m[1m>[22m[39m[90m 87 |[39m   useAccountStore[33m.[39msetState({
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 88 |[39m     charge[33m:[39m [36mtrue[39m[33m,[39m
+     [90m 89 |[39m     compte[33m:[39m { id[33m:[39m [32m'email:x@y.fr'[39m[33m,[39m methode[33m:[39m [32m'email'[39m }[33m,[39m
+     [90m 90 |[39m     pro[33m:[39m [36mfalse[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to CacheEnVol inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 129 |[39m     }
+     [90m 130 |[39m   }
+    [31m[1m>[22m[39m[90m 131 |[39m   usePlanEnVol[33m.[39msetState({
+     [90m     |[39m                [31m[1m^[22m[39m
+     [90m 132 |[39m     plan[33m:[39m {
+     [90m 133 |[39m       murs[33m,[39m
+     [90m 134 |[39m       nes[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to HomeScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+== lidar4 3
+  ● Console
+Test Suites: 240 passed, 240 total
+Tests:       3943 passed, 3943 total
+  ● Console
+
+    console.log
+      pointDeDepart — plan lourd (408 obstacles, 139101 tests d'obstacles avant) : 315.3 ms → 14.69 ms (×21) ; exemple (45 obstacles) : 32.2 ms → 3.05 ms
+
+      at Object.log (__tests__/maj-visite.test.ts:473:13)
+
+PASS __tests__/etabli.test.tsx (5.259 s)
+PASS __tests__/meuble.test.ts
+PASS __tests__/tableauvivant.test.tsx
+PASS __tests__/maj-plan2d.test.tsx (59.535 s)
+  ● Console
+
+    console.log
+      Temps par image (médiane, ms ; rendus éditeur/écran par image)
+        éditeur exemple   coin               26.1 ms  0
+        éditeur exemple   rotation           29.7 ms  0
+        éditeur exemple   piece              41.3 ms  0
+        éditeur exemple   choisirUnMur       26.4 ms  1
+        éditeur exemple   choisirUnePiece    24.4 ms  1
+        écran   exemple   coin               19.4 ms  0/0
+        écran   exemple   lâcher du coin    354.1 ms
+        écran   exemple   choisirUnMur         99 ms  1/1
+        éditeur 30 pièces coin               18.8 ms  0
+        éditeur 30 pièces rotation           27.7 ms  0
+        éditeur 30 pièces piece              41.5 ms  0
+        éditeur 30 pièces choisirUnMur       25.2 ms  1
+        éditeur 30 pièces choisirUnePiece    32.6 ms  1
+        écran   30 pièces coin               18.1 ms  0/0
+        écran   30 pièces lâcher du coin    920.9 ms
+        écran   30 pièces choisirUnMur       99.4 ms  1/1
+
+      at Object.log (__tests__/maj-plan2d.test.tsx:703:13)
+
+PASS __tests__/maj-plans.test.tsx
+  ● Console
+
+    console.log
+      MESURES maj-plans {"plans":200,"mo":2.82,"premierLancement":477,"lancementsSuivants":[56,57],"montage":573,"vignettesMontees":10,"frappes":[23,305,14],"tic":13}
+
+      at Object.log (__tests__/maj-plans.test.tsx:521:15)
+
+PASS __tests__/fluidite3d.test.ts
+  ● Console
+
+    console.log
+      tri interne : 5.17 ms en mouvement, 12.72 ms au repos
+
+      at Object.log (__tests__/fluidite3d.test.ts:121:11)
+
+    console.log
+      32 faces par meuble, 0 traits à part — tri : 5.17 ms en mouvement, 12.72 ms au repos
+
+      at Object.log (__tests__/fluidite3d.test.ts:137:11)
+
+PASS __tests__/collisionmeuble.test.ts (12.925 s)
+PASS __tests__/bandeaux.test.tsx (67.713 s)
+  ● Console
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+== pose-avant 1
+  ●  Cannot log after tests are done. Did you forget to wait for something async in your test?
+  ● Console
+Test Suites: 241 passed, 241 total
+Tests:       1 skipped, 2258 passed, 2259 total
+  ● Console
+
+    console.warn
+      InteractionManager has been deprecated and will be removed in a future release. Please refactor long tasks into smaller ones, and  use 'requestIdleCallback' instead.
+
+    [0m [90m 854 |[39m     setEnCours([36mtrue[39m)[33m;[39m
+     [90m 855 |[39m     [36mconst[39m t [33m=[39m setTimeout(() [33m=>[39m {
+    [31m[1m>[22m[39m[90m 856 |[39m       tache [33m=[39m [33mInteractionManager[39m[33m.[39mrunAfterInteractions(() [33m=>[39m {
+     [90m     |[39m               [31m[1m^[22m[39m
+     [90m 857 |[39m         [36mif[39m ([33m![39mvivant) [36mreturn[39m[33m;[39m
+     [90m 858 |[39m         [36mconst[39m ici [33m=[39m [33m++[39mgeneration[33m.[39mcurrent[33m;[39m
+     [90m 859 |[39m         [36mconst[39m cle [33m=[39m empreinte[33m;[39m[0m
+
+      at warn (node_modules/react-native/Libraries/Utilities/warnOnce.js:27:11)
+      at Object.warnOnce [as InteractionManager] (node_modules/react-native/index.js:264:5)
+      at InteractionManager (src/screens/ExportScreen.tsx:856:15)
+      at callTimer (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:744:24)
+      at doTickInner (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1312:29)
+      at doTick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1393:20)
+      at Object.tick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1401:20)
+      at FakeTimers.advanceTimersByTime (node_modules/@jest/fake-timers/build/modernFakeTimers.js:94:19)
+      at advanceTimersByTime (__tests__/gain-export.test.tsx:121:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12
+--
+  ● Console
+
+    console.error
+      An update to HomeScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to ExportScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m  95 |[39m       [36mif[39m ([36mtypeof[39m lu[k] [33m===[39m [32m'string'[39m) out[k] [33m=[39m lu[k] [36mas[39m string[33m;[39m
+     [90m  96 |[39m     }
+    [31m[1m>[22m[39m[90m  97 |[39m     [36mset[39m({ charge[33m:[39m [36mtrue[39m[33m,[39m [33m...[39mout })[33m;[39m
+     [90m     |[39m     [31m[1m^[22m[39m
+     [90m  98 |[39m   }[33m,[39m
+     [90m  99 |[39m
+     [90m 100 |[39m   regler[33m:[39m (champs) [33m=>[39m {[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+== pose-avant 2
+  ●  Cannot log after tests are done. Did you forget to wait for something async in your test?
+  ● Console
+Test Suites: 240 passed, 240 total
+Tests:       2330 passed, 2330 total
+  ● Console
+
+    console.error
+      An update to SurprisePro inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 85 |[39m   mockMarqueur [33m=[39m [36mnull[39m[33m;[39m
+     [90m 86 |[39m   mockProduits [33m=[39m [][33m;[39m
+    [31m[1m>[22m[39m[90m 87 |[39m   useAccountStore[33m.[39msetState({
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 88 |[39m     charge[33m:[39m [36mtrue[39m[33m,[39m
+     [90m 89 |[39m     compte[33m:[39m { id[33m:[39m [32m'email:x@y.fr'[39m[33m,[39m methode[33m:[39m [32m'email'[39m }[33m,[39m
+     [90m 90 |[39m     pro[33m:[39m [36mfalse[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to CacheEnVol inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 129 |[39m     }
+     [90m 130 |[39m   }
+    [31m[1m>[22m[39m[90m 131 |[39m   usePlanEnVol[33m.[39msetState({
+     [90m     |[39m                [31m[1m^[22m[39m
+     [90m 132 |[39m     plan[33m:[39m {
+     [90m 133 |[39m       murs[33m,[39m
+     [90m 134 |[39m       nes[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to HomeScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+== pose-avant 3
+  ● Console
+  ● LUS DANS LA PROFONDEUR, POSÉS EN VRAIS MURS (interrupteur allumé) › un bout de cloison : un mur de plus, de la bonne longueur, et la pièce garde son sol
+FAIL __tests__/retoursplaco.test.ts (68.659 s)
+Test Suites: 1 failed, 239 passed, 240 total
+Tests:       1 failed, 3941 passed, 3942 total
+  ● Console
+
+    console.log
+      pointDeDepart — plan lourd (408 obstacles, 139101 tests d'obstacles avant) : 304.8 ms → 14.77 ms (×21) ; exemple (45 obstacles) : 32.9 ms → 2.55 ms
+
+      at Object.log (__tests__/maj-visite.test.ts:473:13)
+
+PASS __tests__/etabli.test.tsx (5.474 s)
+PASS __tests__/meuble.test.ts
+PASS __tests__/tableauvivant.test.tsx
+PASS __tests__/maj-plan2d.test.tsx (59.755 s)
+  ● Console
+
+    console.log
+      Temps par image (médiane, ms ; rendus éditeur/écran par image)
+        éditeur exemple   coin               17.7 ms  0
+        éditeur exemple   rotation           19.2 ms  0
+        éditeur exemple   piece              46.6 ms  0
+        éditeur exemple   choisirUnMur       13.1 ms  1
+        éditeur exemple   choisirUnePiece    15.6 ms  1
+        écran   exemple   coin               15.6 ms  0/0
+        écran   exemple   lâcher du coin    286.7 ms
+        écran   exemple   choisirUnMur      104.7 ms  1/1
+        éditeur 30 pièces coin               20.7 ms  0
+        éditeur 30 pièces rotation           30.6 ms  0
+        éditeur 30 pièces piece              45.7 ms  0
+        éditeur 30 pièces choisirUnMur       25.3 ms  1
+        éditeur 30 pièces choisirUnePiece      42 ms  1
+        écran   30 pièces coin               25.4 ms  0/0
+        écran   30 pièces lâcher du coin    940.5 ms
+        écran   30 pièces choisirUnMur         93 ms  1/1
+
+      at Object.log (__tests__/maj-plan2d.test.tsx:703:13)
+
+PASS __tests__/maj-plans.test.tsx
+  ● Console
+
+    console.log
+      MESURES maj-plans {"plans":200,"mo":2.82,"premierLancement":494,"lancementsSuivants":[58,59],"montage":611,"vignettesMontees":10,"frappes":[34,347,23],"tic":27}
+
+      at Object.log (__tests__/maj-plans.test.tsx:521:15)
+
+PASS __tests__/fluidite3d.test.ts
+  ● Console
+
+    console.log
+      tri interne : 4.39 ms en mouvement, 11.06 ms au repos
+
+      at Object.log (__tests__/fluidite3d.test.ts:121:11)
+
+    console.log
+      32 faces par meuble, 0 traits à part — tri : 4.39 ms en mouvement, 11.06 ms au repos
+
+      at Object.log (__tests__/fluidite3d.test.ts:137:11)
+
+PASS __tests__/collisionmeuble.test.ts (12.245 s)
+PASS __tests__/poignees.test.tsx
+PASS __tests__/bandeaux.test.tsx (68.383 s)
+  ● Console
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+== pose-lue 1
+  ●  Cannot log after tests are done. Did you forget to wait for something async in your test?
+  ● Console
+Test Suites: 241 passed, 241 total
+Tests:       1 skipped, 2258 passed, 2259 total
+  ● Console
+
+    console.warn
+      InteractionManager has been deprecated and will be removed in a future release. Please refactor long tasks into smaller ones, and  use 'requestIdleCallback' instead.
+
+    [0m [90m 854 |[39m     setEnCours([36mtrue[39m)[33m;[39m
+     [90m 855 |[39m     [36mconst[39m t [33m=[39m setTimeout(() [33m=>[39m {
+    [31m[1m>[22m[39m[90m 856 |[39m       tache [33m=[39m [33mInteractionManager[39m[33m.[39mrunAfterInteractions(() [33m=>[39m {
+     [90m     |[39m               [31m[1m^[22m[39m
+     [90m 857 |[39m         [36mif[39m ([33m![39mvivant) [36mreturn[39m[33m;[39m
+     [90m 858 |[39m         [36mconst[39m ici [33m=[39m [33m++[39mgeneration[33m.[39mcurrent[33m;[39m
+     [90m 859 |[39m         [36mconst[39m cle [33m=[39m empreinte[33m;[39m[0m
+
+      at warn (node_modules/react-native/Libraries/Utilities/warnOnce.js:27:11)
+      at Object.warnOnce [as InteractionManager] (node_modules/react-native/index.js:264:5)
+      at InteractionManager (src/screens/ExportScreen.tsx:856:15)
+      at callTimer (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:744:24)
+      at doTickInner (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1312:29)
+      at doTick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1393:20)
+      at Object.tick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1401:20)
+      at FakeTimers.advanceTimersByTime (node_modules/@jest/fake-timers/build/modernFakeTimers.js:94:19)
+      at advanceTimersByTime (__tests__/gain-export.test.tsx:121:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12
+--
+  ● Console
+
+    console.error
+      An update to HomeScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.warn
+      InteractionManager has been deprecated and will be removed in a future release. Please refactor long tasks into smaller ones, and  use 'requestIdleCallback' instead.
+
+    [0m [90m 854 |[39m     setEnCours([36mtrue[39m)[33m;[39m
+     [90m 855 |[39m     [36mconst[39m t [33m=[39m setTimeout(() [33m=>[39m {
+    [31m[1m>[22m[39m[90m 856 |[39m       tache [33m=[39m [33mInteractionManager[39m[33m.[39mrunAfterInteractions(() [33m=>[39m {
+     [90m     |[39m               [31m[1m^[22m[39m
+     [90m 857 |[39m         [36mif[39m ([33m![39mvivant) [36mreturn[39m[33m;[39m
+     [90m 858 |[39m         [36mconst[39m ici [33m=[39m [33m++[39mgeneration[33m.[39mcurrent[33m;[39m
+     [90m 859 |[39m         [36mconst[39m cle [33m=[39m empreinte[33m;[39m[0m
+
+      at warn (node_modules/react-native/Libraries/Utilities/warnOnce.js:27:11)
+      at Object.warnOnce [as InteractionManager] (node_modules/react-native/index.js:264:5)
+      at InteractionManager (src/screens/ExportScreen.tsx:856:15)
+      at callTimer (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:744:24)
+      at doTickInner (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1312:29)
+      at doTick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1393:20)
+      at Object.tick (node_modules/@sinonjs/fake-timers/src/fake-timers-src.js:1401:20)
+      at FakeTimers.advanceTimersByTime (node_modules/@jest/fake-timers/build/modernFakeTimers.js:94:19)
+      at advanceTimersByTime (__tests__/maj-export.test.tsx:90:10)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+      at node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12
+== pose-lue 2
+  ●  Cannot log after tests are done. Did you forget to wait for something async in your test?
+  ● Console
+Test Suites: 240 passed, 240 total
+Tests:       2330 passed, 2330 total
+  ● Console
+
+    console.error
+      An update to SurprisePro inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 85 |[39m   mockMarqueur [33m=[39m [36mnull[39m[33m;[39m
+     [90m 86 |[39m   mockProduits [33m=[39m [][33m;[39m
+    [31m[1m>[22m[39m[90m 87 |[39m   useAccountStore[33m.[39msetState({
+     [90m    |[39m                   [31m[1m^[22m[39m
+     [90m 88 |[39m     charge[33m:[39m [36mtrue[39m[33m,[39m
+     [90m 89 |[39m     compte[33m:[39m { id[33m:[39m [32m'email:x@y.fr'[39m[33m,[39m methode[33m:[39m [32m'email'[39m }[33m,[39m
+     [90m 90 |[39m     pro[33m:[39m [36mfalse[39m[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to CacheEnVol inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 129 |[39m     }
+     [90m 130 |[39m   }
+    [31m[1m>[22m[39m[90m 131 |[39m   usePlanEnVol[33m.[39msetState({
+     [90m     |[39m                [31m[1m^[22m[39m
+     [90m 132 |[39m     plan[33m:[39m {
+     [90m 133 |[39m       murs[33m,[39m
+     [90m 134 |[39m       nes[33m,[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+--
+  ● Console
+
+    console.error
+      An update to HomeScreen inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
+      at runWithFiberInDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:2315:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14401:9)
+      at scheduleUpdateOnFiber (node_modules/react-test-renderer/cjs/react-test-renderer.development.js:12086:9)
+== pose-lue 3
+  ● Console
+  ● LUS DANS LA PROFONDEUR, POSÉS EN VRAIS MURS (interrupteur allumé) › un bout de cloison : un mur de plus, de la bonne longueur, et la pièce garde son sol
+FAIL __tests__/retoursplaco.test.ts (71.072 s)
+Test Suites: 1 failed, 239 passed, 240 total
+Tests:       1 failed, 3941 passed, 3942 total
+  ● Console
+
+    console.log
+      pointDeDepart — plan lourd (408 obstacles, 139101 tests d'obstacles avant) : 237.0 ms → 13.15 ms (×18) ; exemple (45 obstacles) : 29.9 ms → 3.15 ms
+
+      at Object.log (__tests__/maj-visite.test.ts:473:13)
+
+PASS __tests__/etabli.test.tsx
+PASS __tests__/meuble.test.ts
+PASS __tests__/tableauvivant.test.tsx
+PASS __tests__/maj-plan2d.test.tsx (51.485 s)
+  ● Console
+
+    console.log
+      Temps par image (médiane, ms ; rendus éditeur/écran par image)
+        éditeur exemple   coin               11.3 ms  0
+        éditeur exemple   rotation             24 ms  0
+        éditeur exemple   piece              44.4 ms  0
+        éditeur exemple   choisirUnMur       10.6 ms  1
+        éditeur exemple   choisirUnePiece     9.5 ms  1
+        écran   exemple   coin               18.3 ms  0/0
+        écran   exemple   lâcher du coin    229.6 ms
+        écran   exemple   choisirUnMur       74.5 ms  1/1
+        éditeur 30 pièces coin               26.3 ms  0
+        éditeur 30 pièces rotation             29 ms  0
+        éditeur 30 pièces piece              44.4 ms  0
+        éditeur 30 pièces choisirUnMur       27.2 ms  1
+        éditeur 30 pièces choisirUnePiece    47.4 ms  1
+        écran   30 pièces coin               21.3 ms  0/0
+        écran   30 pièces lâcher du coin    807.3 ms
+        écran   30 pièces choisirUnMur       86.9 ms  1/1
+
+      at Object.log (__tests__/maj-plan2d.test.tsx:703:13)
+
+PASS __tests__/maj-plans.test.tsx
+  ● Console
+
+    console.log
+      MESURES maj-plans {"plans":200,"mo":2.82,"premierLancement":350,"lancementsSuivants":[35,36],"montage":407,"vignettesMontees":10,"frappes":[18,301,12],"tic":11}
+
+      at Object.log (__tests__/maj-plans.test.tsx:521:15)
+
+PASS __tests__/collisionmeuble.test.ts (10.532 s)
+PASS __tests__/fluidite3d.test.ts
+  ● Console
+
+    console.log
+      tri interne : 4.08 ms en mouvement, 9.56 ms au repos
+
+      at Object.log (__tests__/fluidite3d.test.ts:121:11)
+
+    console.log
+      32 faces par meuble, 0 traits à part — tri : 4.08 ms en mouvement, 9.56 ms au repos
+
+      at Object.log (__tests__/fluidite3d.test.ts:137:11)
+
+PASS __tests__/bandeaux.test.tsx (56.823 s)
+  ● Console
+
+    console.error
+      An update to FloorplanEditor inside a test was not wrapped in act(...).
+      
+      When testing, code that causes React state updates should be wrapped into act(...):
+      
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+      
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+    [0m [90m 4737 |[39m       [36mreturn[39m[33m;[39m
+     [90m 4738 |[39m     }
+    [31m[1m>[22m[39m[90m 4739 |[39m     setVrai(partiel [36mas[39m never[33m,[39m ecraser [36mas[39m never)[33m;[39m
+     [90m      |[39m     [31m[1m^[22m[39m
+     [90m 4740 |[39m   }) [36mas[39m [36mtypeof[39m setVrai[33m;[39m
+     [90m 4741 |[39m   [90m// Le pont entre l'écriture différée — qui vit hors du store — et l'état que[39m
+     [90m 4742 |[39m   [90m// l'écran observe. Une seule alerte par incident : voir `persistSoon`.[39m[0m
+
+      at node_modules/react-test-renderer/cjs/react-test-renderer.development.js:14402:19
