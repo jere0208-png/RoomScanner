@@ -278,7 +278,7 @@ const OBJECTS: ObjectData[] = [
   meuble('tableRonde', 13.3, 4.2), meuble('chaise', 13.3, 3.4, 2), meuble('chaise', 13.3, 5.0),
   meuble('canape2', 15.05, 5.0, 3), meuble('planteHaute', 15.1, 6.5),
   meuble('doucheItalienne', 17.95, 0.46, 2), meuble('douche', 21.14, 0.46, 3), meuble('baignoireDouche', 21.22, 2.8, 3),
-  meuble('fourEtPlaque', 17.4, 4.28), meuble('meubleHautVitre', 17.5, 4.41), meuble('vitrine', 17.22, 1.9, 1), meuble('aquarium', 17.21, 3.2, 1), meuble('cheminee', 18.6, 4.32),
+  meuble('fourBas', 17.4, 4.28), meuble('meubleHautVitre', 17.5, 4.41), meuble('vitrine', 17.22, 1.9, 1), meuble('aquarium', 17.21, 3.2, 1), meuble('cheminee', 18.6, 4.32),
 ];
 
 /*
