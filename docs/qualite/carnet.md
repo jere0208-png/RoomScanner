@@ -190,7 +190,7 @@ Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de pl
 - **Où la norme parle encore sans qu'on l'appelle** (mode Électricité, relevé du 31/12). Proposition, planche faite, rien de livré : ce qui est FAUX s'affiche toujours (prise au ras du sol, appareil dans une baie, volume d'une douche) ; ce qui MANQUE se lit seulement en ouvrant le contrôle.
   - Le bouclier passe au rouge et compte tout le logement dès le premier appareil. Proposé : gris et sans compte s'il ne fait que manquer.
   - « Mes plans » peint en rouge les murs des pièces à qui il manque des prises.
-  - Le mur de face écrit « 0/5 socles » avant la première prise.
+  - Le mur de face : muet tant que rien n'est posé (corrigé, `tour8/pages-4`) ; dès le premier appareil, il compte la pièce.
   - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
   - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
 - **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier.
