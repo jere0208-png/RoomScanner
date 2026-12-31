@@ -121,6 +121,7 @@ import { habillerLesTableaux, posesDUnLot, postesDuLot, type PoseDAppareil } fro
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { VignetteAppareil } from './VignetteAppareil';
+import { estEquipe } from '../geometry/origineDesLampes';
 import { wallLabel } from '../geometry/naming';
 import { frCategory } from '../geometry/furniture';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
@@ -140,6 +141,9 @@ const PAD_X = 30;
 export const PAD_TOP = 42;
 /** Fuite du relief : l'épaisseur du mur, en pixels d'écran. */
 const FUITE = 9;
+/** Le mot du mur vide, tel qu'il s'affiche : ses 13 points et sa marge. */
+const H_MOT_VIDE = 28;
+const L_MOT_VIDE = 310;
 /** Hauteur de la ligne de cote au-dessus du plafond. */
 export const COTE_H = 26;
 
@@ -248,6 +252,7 @@ export function WallElevation({
   const openings = useScanStore(s => s.openings);
   const rooms = useScanStore(s => s.rooms);
   const fixtures = useScanStore(s => s.fixtures);
+  const ceiling = useScanStore(s => s.ceiling);
   const moveFixture = useScanStore(s => s.moveFixture);
   const addFixture = useScanStore(s => s.addFixture);
   const flipFixture = useScanStore(s => s.flipFixture);
@@ -465,6 +470,12 @@ export function WallElevation({
     encore ses socles et ses « points à revoir ».
   */
   const modeElec = useModeElec();
+  /*
+    ET ELLE ATTEND LE PREMIER APPAREIL, comme sur le plan et dans « Mes
+    plans » : un logement où rien n'est posé n'a rien à contrôler, et
+    « 0/3 socles » en rouge reprochait son mur vide à qui l'ouvrait.
+  */
+  const normeParle = modeElec && estEquipe({ fixtures, ceiling });
   // Les plans de travail, comme au contrôle du plan : sans eux, la page du mur
   // déclarait la plaque d'une cuisine ouverte « hors cuisine ».
   const worktops = useMemo(
@@ -472,7 +483,7 @@ export function WallElevation({
     [modeElec, walls, rooms, objects],
   );
   const objectif = useMemo(() => {
-    if (!modeElec) return null;
+    if (!normeParle) return null;
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
     const w2r = wallToRooms(inputs);
     // Sur une cloison, la pièce de la face qu'on regarde — pas la première
@@ -520,7 +531,7 @@ export function WallElevation({
       */
       inconnu: !usageConnu(mien.name, mien.kind),
     };
-  }, [modeElec, rooms, walls, fixtures, wallId, wall, side, worktops]);
+  }, [normeParle, rooms, walls, fixtures, wallId, wall, side, worktops]);
 
   /**
    * Les autres constats de la pièce — ceux que le bandeau d'objectif et
@@ -529,7 +540,7 @@ export function WallElevation({
    * absurde de renvoyer ailleurs pour savoir lequel.
    */
   const constats = useMemo(() => {
-    if (!modeElec) return [];
+    if (!normeParle) return [];
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
     const w2r = wallToRooms(inputs);
     const miens = w2r.get(wallId) ?? [];
@@ -548,7 +559,7 @@ export function WallElevation({
         !!i.roomId &&
         miens.includes(i.roomId),
     );
-  }, [modeElec, rooms, walls, fixtures, wallId, worktops]);
+  }, [normeParle, rooms, walls, fixtures, wallId, worktops]);
 
   // ------------------------------------------------------------- échelle
   const H = wall?.height ?? 2.5;
@@ -563,6 +574,13 @@ export function WallElevation({
   const originY = layout.h - PAD_BOTTOM;
   const px = (x: number) => originX + x * scale;
   const py = (y: number) => originY - y * scale;
+  /*
+    LA BANDE LIBRE DU MUR VIDE — sous « 210 » à droite, au-dessus de « 135 »
+    et du « H 2,50 m » écrit debout à gauche (24 points de part et d'autre du
+    milieu). Sur un iPhone SE, le mot du mur vide mordait sur ces textes.
+  */
+  const videHaut = py(Math.min(2.1, H)) + 6;
+  const videBas = Math.min(py(1.35) - 8, py(H / 2) - 24);
 
   /*
     LES APPAREILS DE LA FACE, EN VRAI — une pose par plaque (ou par appareil
@@ -2356,10 +2374,19 @@ export function WallElevation({
                 </Presse>
               );
             })()}
-          {/* Un mur vide dit par où commencer — sans prendre le doigt. */}
-          {modeElec && mine.length === 0 && !calqueVisible && (
-            <View style={styles.vide} pointerEvents="none">
-              <Text style={styles.videMot}>
+          {/*
+            Un mur vide dit par où commencer — sans prendre le doigt, et sans
+            cacher ce qui se lit : ni la longueur du mur au-dessus, ni les
+            hauteurs sur les côtés (voir `videHaut`).
+            Trop petit pour lui (petit iPhone, gros caractères), le mur reste
+            nu : la feuille du bas dit déjà la même chose.
+          */}
+          {modeElec && mine.length === 0 && !calqueVisible && face &&
+            (videBas - videHaut >= H_MOT_VIDE || face.len * scale >= L_MOT_VIDE) && (
+            <View
+              style={[styles.vide, { top: (videHaut + videBas - H_MOT_VIDE) / 2 }]}
+              pointerEvents="none">
+              <Text style={styles.videMot} maxFontSizeMultiplier={1}>
                 Touchez un appareil, en bas, pour le poser ici
               </Text>
             </View>
@@ -3171,7 +3198,6 @@ const getStyles = themedStyles((c: Palette) =>
       position: 'absolute',
       left: 0,
       right: 0,
-      top: 14,
       alignItems: 'center',
     },
     videMot: {

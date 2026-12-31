@@ -678,6 +678,7 @@ export function ProfilScreen() {
           c={c}
           icone="save"
           label="Restaurer l’achat"
+          dessous="Déjà abonné : rien à repayer"
           onPress={restaurer}
         />
         <Rangee
@@ -705,8 +706,9 @@ export function ProfilScreen() {
  * LE MOT, ET CE QU'IL VAUT À DROITE — en gros caractères, dessous, comme dans
  * les Réglages d'iOS : côte à côte, « Apparence » se cassait en « Appare / nce ».
  */
-function MotEtValeur({ s, mot, note, valeur }: { s: ReturnType<typeof themed>; mot: string; note?: string; valeur?: string }) {
+function MotEtValeur({ s, mot, dessous, note, valeur }: { s: ReturnType<typeof themed>; mot: string; dessous?: string; note?: string; valeur?: string }) {
   const gros = useWindowDimensions().fontScale > 1.3;
+  const phrase = !!dessous && <Text style={s.rangeeDessous}>{dessous}</Text>;
   const suite = (
     <>
       {!!note && <Text style={s.rangeeNote}>{note}</Text>}
@@ -720,13 +722,17 @@ function MotEtValeur({ s, mot, note, valeur }: { s: ReturnType<typeof themed>; m
   if (!gros)
     return (
       <>
-        <Text style={[s.rangeeMot, s.rangeeMots]}>{mot}</Text>
+        <View style={s.rangeeMots}>
+          <Text style={s.rangeeMot}>{mot}</Text>
+          {phrase}
+        </View>
         {suite}
       </>
     );
   return (
     <View style={s.rangeeMots}>
       <Text style={s.rangeeMot}>{mot}</Text>
+      {phrase}
       {suite}
     </View>
   );
@@ -739,6 +745,7 @@ function Rangee({
   icone,
   accueil,
   label,
+  dessous,
   note,
   valeur,
   onPress,
@@ -749,6 +756,8 @@ function Rangee({
   /** L'icône de l'accueil, quand la rangée mène au même endroit que lui. */
   accueil?: CleIcone;
   label: string;
+  /** Une phrase sous le mot, quand le mot seul inquiète. */
+  dessous?: string;
   note?: string;
   /** Ce que le réglage vaut, en clair, à droite. */
   valeur?: string;
@@ -758,6 +767,7 @@ function Rangee({
     <Presse
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={dessous}
       style={s.rangee}
       onPress={onPress}>
       {accueil ? <IconeAccueil quoi={accueil} couleur={c.inkSoft} taille={20} /> : null}
@@ -766,7 +776,7 @@ function Rangee({
           <Path d={SOLAIRES[icone]} fill={c.inkSoft} fillRule="evenodd" />
         </Svg>
       ) : null}
-      <MotEtValeur s={s} mot={label} note={note} valeur={valeur} />
+      <MotEtValeur s={s} mot={label} dessous={dessous} note={note} valeur={valeur} />
       {/* Le chevron pointe à droite : la même flèche que le retour, retournée. */}
       <View style={s.chevronDroit}>
         <BackChevron color={c.inkFaint} size={20} weight={2.2} />
@@ -971,6 +981,7 @@ const themed = (c: Palette) =>
     rangeeNote: { color: c.inkFaint, fontSize: 13, fontWeight: '700' },
     rangeeValeur: { color: c.inkSoft, fontSize: 13, maxWidth: '55%' },
     rangeeValeurDessous: { maxWidth: '100%', marginTop: 2 },
+    rangeeDessous: { color: c.inkSoft, fontSize: 13, marginTop: 2 },
     sectionDit: { color: c.inkSoft, fontSize: 13, marginTop: -4, marginBottom: 8 },
     chevronDroit: { transform: [{ rotate: '180deg' }] },
   });
