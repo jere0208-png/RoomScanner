@@ -11,12 +11,19 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx tsc --noEmit
         if: always()
-      - run: npx eslint src/screens/ResultScreen.tsx src/components/Iso3DView.tsx src/ui/passageMaquette.ts modules/react-native-room-scan/src
+      - run: npx eslint src App.tsx __tests__
         if: always()
       - run: set +e; npx jest > jest.log 2>&1; C=$?; tail -n 300 jest.log; exit $C
         if: always()
+      - name: La même épreuve sur le code d'avant (doit échouer)
+        if: always()
+        run: |
+          git checkout -q b8d5927 -- src modules
+          npx jest passagefluide > avant.log 2>&1 && { echo "ELLE PASSE SUR L'ANCIEN CODE"; exit 1; }
+          grep "●\|^Tests:" avant.log | sort -u
