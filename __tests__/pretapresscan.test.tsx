@@ -198,24 +198,24 @@ describe('le calcul d’avance', () => {
     const pas = { n: 0 };
     let doigt = false;
     let fin: number | null = null;
-    auRepos(compter(20, pas), () => doigt, (v) => (fin = v));
+    auRepos(compter(200, pas), () => doigt, (v) => (fin = v));
     await passer(100);
     doigt = true;
     await passer(200);
     const ici = pas.n;
     await passer(2000);
     expect(pas.n).toBe(ici);
-    expect(ici).toBeLessThan(20);
+    expect(ici).toBeLessThan(200);
     doigt = false;
     await passer(3000);
-    expect(fin).toBe(20);
+    expect(fin).toBe(200);
   });
 
   it('l’appui arrive en route : on finit ce qui est commencé, sans rien refaire', async () => {
     const pas = { n: 0 };
     let vu: number | null = null;
     const Banc = ({ quand }: { quand: Quand }) => {
-      vu = useCalculDavance('même plan', () => compter(20, pas), quand);
+      vu = useCalculDavance('même plan', () => compter(200, pas), quand);
       return null;
     };
     const t = monter(<Banc quand="repos" />);
@@ -223,7 +223,7 @@ describe('le calcul d’avance', () => {
     expect(vu).toBeNull();
     expect(pas.n).toBeGreaterThan(0);
     act(() => t.update(<Banc quand="maintenant" />));
-    expect(vu).toBe(20);
-    expect(pas.n).toBe(20);
+    expect(vu).toBe(200);
+    expect(pas.n).toBe(200);
   });
 });
