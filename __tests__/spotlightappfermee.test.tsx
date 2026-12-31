@@ -34,6 +34,13 @@ const st = () => useScanStore.getState();
 const mur = { id: 'm', type: 'wall', a: { x: 0, z: 0 }, b: { x: 4, z: 0 }, height: 2.5, yCenter: 1.25, roomId: 'r1' };
 const plan = { id: 'p', name: 'Séjour', createdAt: 1, updatedAt: 1, modelPath: null, rooms: [], walls: [mur], openings: [], objects: [] };
 
+// L'app montée garde des minuteurs : vrais, ils sonneraient une fois l'épreuve finie.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+  jest.clearAllTimers();
+  jest.useRealTimers();
+});
+
 it.each([
   ['p', 'result', undefined],
   ['parti', 'home', 'Ce plan n’est plus sur ce téléphone.'],
@@ -48,7 +55,7 @@ it.each([
   let t!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     t = TestRenderer.create(<App />);
-    await new Promise((r) => setTimeout(r, 400));
+    await jest.advanceTimersByTimeAsync(400);
   });
   expect(st().screen).toBe(ecran);
   if (ecran === 'result') expect(st().currentSaveId).toBe('p');

@@ -131,6 +131,8 @@ it('sans réseau, rien ne part ; sans le Pro non plus', async () => {
 });
 
 it('prendre le Pro fait monter les plans d’avant, sans rien toucher', async () => {
+  // L'app montée garde des minuteurs : vrais, ils sonneraient une fois l'épreuve finie.
+  jest.useFakeTimers();
   mockDisque.set(
     'roomscanner.compte.v1',
     JSON.stringify({ compte: { id: 'c1', methode: 'email' }, jeton: 'j', pro: false }),
@@ -142,13 +144,15 @@ it('prendre le Pro fait monter les plans d’avant, sans rien toucher', async ()
   let app!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     app = TestRenderer.create(<App />);
-    await new Promise((r) => setTimeout(r, 50));
+    await jest.advanceTimersByTimeAsync(50);
   });
   expect(mockEnvois).toEqual([]);
   await act(async () => {
     useAccountStore.setState({ pro: true });
-    await new Promise((r) => setTimeout(r, 50));
+    await jest.advanceTimersByTimeAsync(50);
   });
   expect(mockEnvois).toEqual(['ancien']);
   await act(async () => app.unmount());
+  jest.clearAllTimers();
+  jest.useRealTimers();
 });
