@@ -171,6 +171,19 @@ export function poseDeLaProposition(
     if (!rangs.has(r)) rangs.set(r, id('ln'));
     return { row: rangs.get(r)! };
   };
+  /*
+    LE POINT REMPLACÉ GARDE SON IDENTITÉ : c'est à ses appareils qu'un circuit
+    se reconnaît (voir `reperes`). Le nouveau point le plus proche reprend celle
+    de l'ancien ; un circuit fait de cette seule pièce garde ainsi son numéro.
+  */
+  const libres = [...anciens];
+  const identite = (at: Pt): string => {
+    if (libres.length === 0) return id('pl');
+    const d = (c: CeilingFixture) => Math.hypot(c.at.x - at.x, c.at.z - at.z);
+    const c = libres.reduce((a, b) => (d(b) < d(a) ? b : a));
+    libres.splice(libres.indexOf(c), 1);
+    return c.id;
+  };
   const ceiling: CeilingFixture[] = [];
   for (const q of p.points) {
     if (q.kind === 'mural') {
@@ -191,7 +204,7 @@ export function poseDeLaProposition(
       continue;
     }
     ceiling.push({
-      id: id('pl'),
+      id: identite(q.at),
       kind: q.kind,
       roomId,
       at: q.at,
