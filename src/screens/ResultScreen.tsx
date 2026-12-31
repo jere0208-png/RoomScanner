@@ -43,6 +43,9 @@ import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
+import { EclairageSheet } from '../components/EclairageSheet';
+import { LuminaireDuPlan } from '../components/LuminaireSheet';
+import { seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
 import { ExportSheet } from './result/ExportSheet';
 import { FurnitureSheet } from './result/FurnitureSheet';
@@ -1671,8 +1674,11 @@ export function ResultScreen() {
    * le réglage au centimètre. Deux niveaux, un seul geste à apprendre.
    */
   const [selRow, setSelRow] = useState<string | null>(null);
-  /** Nombre de spots à répartir dans la prochaine pièce touchée. */
-  const [pendingSpots, setPendingSpots] = useState<number | null>(null);
+  /** Les idées d'éclairage attendent qu'on touche une pièce ; puis la pièce qu'on éclaire. */
+  const [pendingEclairage, setPendingEclairage] = useState(false);
+  const [eclairee, setEclairee] = useState<string | null>(null);
+  /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
+  const [aRegler, setARegler] = useState<{ id: string; ligne: boolean } | null>(null);
   /**
    * Point de plafond en attente de COMMANDE : on touche l'interrupteur.
    *
@@ -1913,7 +1919,7 @@ export function ResultScreen() {
       }
       if (garde !== 'plafond') {
         setPendingCeiling(null);
-        setPendingSpots(null);
+        setPendingEclairage(false);
       }
       if (garde !== 'lien') {
         setPendingLink(null);
@@ -3351,6 +3357,11 @@ export function ResultScreen() {
     doigt déplaçait un meuble.
   */
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
+  /** Ce que les idées d'éclairage lisent : l'étage affiché. */
+  const planAEclairer = useMemo(
+    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame }),
+    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame],
+  );
   const surface = totalArea(parts);
   /*
     LA SURFACE HABITABLE DU LOGEMENT — relevé du patron, point 2 de la
@@ -4010,7 +4021,7 @@ export function ResultScreen() {
     !!(
       pendingKind ||
       pendingCeiling ||
-      pendingSpots ||
+      pendingEclairage ||
       pendingLink ||
       pendingLienMur ||
       // Un mur qu'on va poser s'arme comme le reste, et se décommande là.
@@ -6472,7 +6483,7 @@ export function ResultScreen() {
                 : undefined
             }
             placing={
-              !!pendingCeiling || !!pendingSpots || pendingNote || !!noteADeplacer
+              !!pendingCeiling || pendingEclairage || pendingNote || !!noteADeplacer
             }
             onPlaceAt={(at) => {
               /*
@@ -6506,7 +6517,7 @@ export function ResultScreen() {
                 });
                 return;
               }
-              if (!pendingCeiling && !pendingSpots) return;
+              if (!pendingCeiling && !pendingEclairage) return;
               // Dans quelle pièce le doigt s'est-il posé ? Hors de tout
               // contour, on ne pose rien : un appareil de plafond sans
               // pièce n'aurait ni circuit ni métré.
@@ -6519,26 +6530,9 @@ export function ResultScreen() {
                 haptic('alerte');
                 return;
               }
-              if (pendingSpots) {
-                const pts = spreadPoints(
-                  part.surface?.pts ?? [],
-                  pendingSpots,
-                  trame,
-                  'longueur',
-                );
-                // Les spots posés ensemble forment une LIGNE, et la ligne
-                // est aussitôt tenue en main : son bandeau propose de la
-                // retourner sur la largeur, ce qui est justement la
-                // question qu'on se pose en la voyant apparaître.
-                const row = `ln-${Date.now().toString(36)}`;
-                for (const p2 of pts) {
-                  addCeiling('spot', part.roomId, p2, { row, axe: 'longueur' });
-                }
-                haptic('succes');
-                setPendingSpots(null);
-                seuleSelection('plafond');
-                setSelCeiling(null);
-                setSelRow(row);
+              if (pendingEclairage) {
+                setPendingEclairage(false);
+                setEclairee(part.roomId);
                 return;
               }
               /*
@@ -7055,7 +7049,19 @@ export function ResultScreen() {
             seulGeste={seulGeste}
             setMenu={setMenu}
             setPendingCeiling={setPendingCeiling}
-            setPendingSpots={setPendingSpots}
+            onEclairer={() => {
+              setShowCeiling(true);
+              // La pièce déjà choisie, ou la seule du plan : rien à toucher de plus.
+              const fermees = parts.filter((p) => (p.surface?.pts.length ?? 0) >= 3);
+              const elle = fermees.find((p) => p.roomId === selectedRoomId) ?? (fermees.length === 1 ? fermees[0] : null);
+              if (elle) {
+                setEclairee(elle.roomId);
+                return;
+              }
+              seulGeste('plafond');
+              setPendingCeiling(null);
+              setPendingEclairage(true);
+            }}
             onDecorer={() => {
               basculerVue();
               setDecorant(true);
@@ -7588,6 +7594,7 @@ export function ResultScreen() {
               palette={teinte}
               onMove={(at) => moveCeiling(cl.id, at)}
               onPrompt={setPrompt}
+              onModele={seRemplace(cl) ? () => setARegler({ id: cl.id, ligne: false }) : undefined}
               onLink={
                 CEILINGS[cl.kind].commandable
                   ? () => {
@@ -7799,12 +7806,20 @@ export function ResultScreen() {
                 (axe === 'longueur' ? 'sur la longueur' : 'sur la largeur')
               }
               actions={[
+                {
+                  label: 'Modèle',
+                  icone: SOLAIRES.lumiere,
+                  sansMot: true,
+                  onPress: () => setARegler({ id: ligne[0].id, ligne: true }),
+                },
                 /*
                   DES ICÔNES, PAS DES MOTS — relevé du patron : trois mots
                   pleins débordaient sous la colonne d'ancrage. Les flèches
                   Solar disent l'axe, le maillon relie, la croix retire.
+                  L'axe ne se retourne que pour une vraie ligne : il
+                  écraserait quatre spots d'angle.
                 */
-                {
+                ...(!ligne[0].axe ? [] : [{
                   label: 'Longueur',
                   icone: SOLAIRES.longueur,
                   sansMot: true,
@@ -7817,7 +7832,7 @@ export function ResultScreen() {
                   sansMot: true,
                   ghost: axe !== 'largeur',
                   onPress: () => tendre('largeur'),
-                },
+                }]),
                 /*
                   LA LIGNE SE RELIE D'UN GESTE — relevé du patron : « comme
                   un autre point d'éclairage ». Un point seul avait sa
@@ -7955,8 +7970,8 @@ export function ResultScreen() {
               }
               note={pendingNote || !!noteADeplacer}
               mur={!!posesMur}
+              eclairage={pendingEclairage}
               plafond={
-                (pendingSpots ? 'spot' : null) ??
                 pendingCeiling ??
                 (pendingLink
                   ? ceiling.find((x) => x.id === pendingLink[0])?.kind ?? null
@@ -7967,8 +7982,8 @@ export function ResultScreen() {
                   ? 'le départ du nouveau mur'
                   : noteADeplacer
                   ? 'le nouveau point de la note'
-                  : pendingSpots
-                  ? `une pièce — ${pendingSpots} spots`
+                  : pendingEclairage
+                  ? 'la pièce à éclairer'
                   : pendingLink
                   ? 'l’interrupteur qui l’allume'
                   : pendingLienMur
@@ -7987,7 +8002,7 @@ export function ResultScreen() {
               onCancel={() => {
                 setPendingKind(null);
                 setPendingCeiling(null);
-                setPendingSpots(null);
+                setPendingEclairage(false);
                 setPendingLink(null);
                 setPendingLienMur(null);
                 setPendingNote(false);
@@ -9535,6 +9550,21 @@ export function ResultScreen() {
           ouvrirApres(() => ajouterUnMeuble(id));
         }}
       />
+
+      {/* ---------- Éclairer une pièce, puis régler un luminaire ---------- */}
+      <EclairageSheet
+        roomId={eclairee}
+        plan={planAEclairer}
+        onClose={() => setEclairee(null)}
+        onPoser={(pose) => {
+          useScanStore.getState().poserEclairage(pose);
+          setEclairee(null);
+          seuleSelection('plafond');
+          haptic('succes');
+          astuce('Éclairage posé.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+        }}
+      />
+      <LuminaireDuPlan id={aRegler?.id ?? null} ligne={aRegler?.ligne} onClose={() => setARegler(null)} />
 
       {/* ---------- Un mur d'accent, côté pièce ---------- */}
       {(() => {
