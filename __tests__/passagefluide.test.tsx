@@ -90,7 +90,8 @@ const alentours = (n: ReactTestInstance) => {
   const out: string[] = [];
   for (let p = n.parent; p; p = p.parent) {
     if (typeof p.type !== 'string') continue;
-    const { opacity: _, ...style } = (StyleSheet.flatten(p.props.style) ?? {}) as Record<string, unknown>;
+    const style = { ...((StyleSheet.flatten(p.props.style) ?? {}) as Record<string, unknown>) };
+    delete style.opacity;
     out.push(`${p.type} ${JSON.stringify(style)}`);
   }
   return out;
@@ -115,7 +116,8 @@ it.each(['3D', '2D'] as const)('vers %s, de l’appui à l’arrivée, rien ne s
   touche(t, sens);
   // Une photo de l'écran toutes les 20 ms ; le natif finit à 400 ms.
   const photo = () => {
-    const { onPremiereImage: _, ...props } = natif(t).props;
+    const props = { ...natif(t).props };
+    delete props.onPremiereImage;
     return { plans: plans(t).map(alentours), maquette: alentours(natif(t)), props };
   };
   const depart = photo();
