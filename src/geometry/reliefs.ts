@@ -189,6 +189,7 @@ const RETOUR_NON_POSE: Record<string, string> = {
   baie: 'sur une baie',
   meuble: 'un meuble',
   rideau: 'peut-être un rideau',
+  coulissant: 'un panneau coulissant',
   unSeulEndroit: 'vu d’un seul endroit',
   incomplet: 'vu en partie',
 };

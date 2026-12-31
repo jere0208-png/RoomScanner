@@ -51,10 +51,26 @@ export type RaisonDuRetour =
   | 'meuble'
   /** Étroit, à côté d'une fenêtre : un rideau tiré se range là. Large, au milieu du mur : un rideau fermé. */
   | 'rideau'
+  /** Un panneau devant le mur : trop mince pour une gaine de cette largeur, ou son rail continue au-delà de lui. */
+  | 'coulissant'
   /** Vu d'un seul endroit. */
   | 'unSeulEndroit'
   /** Le haut ou le bas n'a pas été vu. */
   | 'incomplet';
+
+/**
+ * UNE FAÇADE COULISSANTE, RECONNUE À SA MÉCANIQUE : des panneaux de même
+ * largeur, un devant, un derrière, et le rail qui court au-dessus de tous. Rien
+ * d'autre dans une maison n'a ces trois choses à la fois.
+ */
+export interface FacadeLue {
+  de: number;
+  a: number;
+  /** Où se tient le panneau de devant, et de combien il cache celui de derrière (m). */
+  avance: number;
+  decalage: number;
+  panneaux: number;
+}
 
 export interface MurLu {
   etat: 'retour' | 'rien' | 'pasRegarde';
@@ -62,6 +78,7 @@ export interface MurLu {
   vu: number;
   retours: RetourLu[];
   doutes: (RetourLu & { raison: RaisonDuRetour })[];
+  facades: FacadeLue[];
   /** Le tremblement du mur nu (m). */
   tremble?: number;
 }
@@ -157,17 +174,89 @@ function nuDuMur(cells: readonly CelluleDeMur[]): { a: number; b: number; trembl
   return { a, b, tremble: Math.max(0.004, Math.min(0.03, tremble)) };
 }
 
+/** Entre deux rails : moins, c'est la dérive du suivi ; plus, ce n'est plus le même meuble. */
+const RAILS = { min: 0.024, max: 0.068 };
+
+/** Les panneaux coulissants, face par face. `cells` : le devant du mur, son nu à zéro. */
+function lireLesFacades(devant: readonly CelluleDeMur[], L: number, H: number): FacadeLue[] {
+  const cols = Math.ceil(L / COL);
+  const par = Array.from({ length: cols }, () => [] as CelluleDeMur[]);
+  const haut = Array.from({ length: cols }, () => [] as CelluleDeMur[]);
+  for (const c of devant) {
+    if (Math.abs(c.w) > 0.35) continue;
+    const k = Math.min(cols - 1, Math.max(0, Math.floor(c.u / COL)));
+    if (c.v > 0.25 && c.v < H - 0.25) par[k].push(c);
+    else if (c.v > H - 0.14) haut[k].push(c);
+  }
+  // Où se tient chaque colonne, et si elle s'y tient de haut en bas.
+  const plans = par.map((cs) => {
+    if (pese(cs) < 8 || new Set(cs.map((c) => c.v)).size < 5) return NaN;
+    const m = mediane(cs.map((c) => ({ x: c.w, n: c.n })));
+    const ici = cs.filter((c) => Math.abs(c.w - m) < 0.035);
+    return pese(ici) < 0.8 * pese(cs) ? NaN : moyenne(ici.map((c) => ({ x: c.w, n: c.n })));
+  });
+  // Des paliers : les colonnes qui se suivent dans un même plan, un trou de douze centimètres au plus.
+  const paliers: { i: number; f: number; w: number; n: number }[] = [];
+  for (let i = 0; i < cols; i++) {
+    const w = plans[i];
+    if (Number.isNaN(w)) continue;
+    const p = paliers[paliers.length - 1];
+    if (p && i - p.f <= 3 && Math.abs(w - p.w) < 0.013) {
+      p.w = (p.w * p.n + w) / (p.n + 1);
+      p.n++;
+      p.f = i;
+    } else paliers.push({ i, f: i, w, n: 1 });
+  }
+  const grands = paliers.filter((p) => (p.f - p.i + 1) * COL >= 0.45 && p.n >= 0.6 * (p.f - p.i + 1));
+  const large = (p: { i: number; f: number }) => (p.f - p.i + 1) * COL;
+  const out: FacadeLue[] = [];
+  for (let i = 0; i + 1 < grands.length; ) {
+    let f = i;
+    while (f + 1 < grands.length) {
+      const [p, q] = [grands[f], grands[f + 1]];
+      const pas = Math.abs(p.w - q.w);
+      const memes = Math.min(large(p), large(q)) >= 0.78 * Math.max(large(p), large(q));
+      if ((q.i - p.f - 1) * COL > 0.13 || !memes || pas < RAILS.min || pas > RAILS.max) break;
+      // Deux rails seulement : le troisième panneau revient dans le plan du premier.
+      if (f > i && Math.abs(q.w - grands[f - 1].w) > 0.015) break;
+      f++;
+    }
+    const suite = grands.slice(i, f + 1);
+    i = f + 1;
+    if (suite.length < 2 || suite.some((p) => large(p) > 1.5)) continue;
+    const devantW = Math.max(...suite.map((p) => p.w));
+    const derriereW = Math.min(...suite.map((p) => p.w));
+    const milieu = (devantW + derriereW) / 2;
+    // LE RAIL : au-dessus du panneau de derrière, quelque chose se tient encore dans le plan de devant.
+    const derriere = suite.filter((p) => p.w < milieu);
+    const rail = derriere.every((p) => {
+      const part = (cs: CelluleDeMur[]) => pese(cs.filter((c) => c.w > milieu && c.w < devantW + 0.03)) / Math.max(1, pese(cs));
+      const la = haut.slice(p.i + 2, p.f - 1);
+      const vues = la.filter((cs) => pese(cs) > 0);
+      if (vues.length < 0.5 * la.length) return false;
+      return part(la.flat()) >= 0.16 + part(par.slice(p.i + 2, p.f - 1).flat())
+        && vues.filter((cs) => cs.some((c) => c.w > milieu)).length >= 0.5 * vues.length;
+    });
+    if (!rail) continue;
+    const [p, q] = [suite[0], suite[suite.length - 1]];
+    out.push({ de: p.i * COL < 0.09 ? 0 : p.i * COL, a: (q.f + 1) * COL > L - 0.09 ? L : (q.f + 1) * COL, avance: devantW, decalage: devantW - derriereW, panneaux: suite.length });
+  }
+  return out;
+}
+
 /** Lire un mur de longueur `L` et de hauteur `H`. Les baies et les meubles se jugent ensuite (`trancherLeMur`). */
 export const lireLeMur = (brutes: readonly CelluleDeMur[], L: number, H: number): MurLu => dunTrait(lireParEtapes(brutes, L, H));
 
 function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): ParEtapes<MurLu> {
   const nu = nuDuMur(brutes);
-  if (!nu) return { etat: 'pasRegarde', vu: 0, retours: [], doutes: [] };
+  if (!nu) return { etat: 'pasRegarde', vu: 0, retours: [], doutes: [], facades: [] };
   yield;
   const cells = brutes.map((c) => ({ ...c, w: c.w - nu.a - nu.b * c.u }));
   const devant = cells.filter((c) => c.face === 0);
   const cols = Math.ceil(L / COL);
   const bandes = Math.floor((H - 0.02) / BANDE);
+  const facades = lireLesFacades(devant, L, H);
+  yield;
   const col = (u: number) => Math.min(cols - 1, Math.max(0, Math.floor(u / COL)));
   const bande = (v: number) => Math.min(bandes - 1, Math.floor(v / BANDE));
 
@@ -355,12 +444,25 @@ function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): 
       if (!(g || (d && nuACote(de, -1))) || !(d || (g && nuACote(a, 1)))) { douter(r, 'sansJoue'); continue; }
       // Un doublage part d'un angle ; ce qui pend au milieu du mur, large et mince, est un tissu.
       if (avance > 0 && avance < 0.22 && large > 1 && !auCoin0 && !auCoin1) { douter(r, 'rideau'); continue; }
+      /*
+        UN PANNEAU N'EST PAS UNE GAINE. Rien de ce qui se coffre au milieu d'un mur
+        ne fait à la fois plus de 60 cm de large et moins de 10 de profond ; et
+        au-delà d'un doublage, rien ne continue au ras du plafond dans son plan :
+        au-delà d'un panneau, son rail.
+      */
+      if (avance > 0 && avance < 0.22) {
+        const rail = ([[auCoin0, de, -1], [auCoin1, a, 1]] as const).some(([coin, u, sens]) => {
+          const la = coin ? [] : devant.filter((c) => (c.u - u) * sens > 0.03 && (c.u - u) * sens < 0.6 && c.v > H - 0.14);
+          return pese(la) >= 8 && pese(la.filter((c) => Math.abs(c.w - avance) < 0.03)) > 0.14 * pese(la);
+        });
+        if (rail || (avance < 0.1 && large > 0.6 && !auCoin0 && !auCoin1)) { douter(r, 'coulissant'); continue; }
+      }
       if (!deuxEndroits(sien)) { douter(r, 'unSeulEndroit'); continue; }
       trouves.push(r);
     }
   }
   trouves.sort((p, q) => p.de - q.de);
-  return { etat: trouves.length ? 'retour' : vu >= 0.6 ? 'rien' : 'pasRegarde', vu, retours: trouves, doutes, tremble: nu.tremble };
+  return { etat: trouves.length ? 'retour' : vu >= 0.6 ? 'rien' : 'pasRegarde', vu, retours: trouves, doutes, facades, tremble: nu.tremble };
 }
 
 /**
@@ -381,8 +483,10 @@ function* trancherParEtapes(d: DevantDeMur): ParEtapes<MurLu> {
   const auBord = (r: RetourLu) => d.baies.some(([u0, u1]) => r.a > u0 / 1000 - 0.3 && r.de < u1 / 1000 + 0.3);
   const garde: RetourLu[] = [];
   const doutes = [...lu.doutes];
+  const facades = lu.facades.map((f) => [f.de * 1000, f.a * 1000]);
   for (const r of lu.retours) {
-    if (sur(r, d.baies)) doutes.push({ ...r, raison: 'baie' });
+    if (sur(r, facades)) doutes.push({ ...r, raison: 'coulissant' });
+    else if (sur(r, d.baies)) doutes.push({ ...r, raison: 'baie' });
     else if (sur(r, d.meubles)) doutes.push({ ...r, raison: 'meuble' });
     else if (r.avance > 0 && r.avance < (r.type === 'refend' ? 0.25 : 0.22) && r.a - r.de < 0.6 && auBord(r)) doutes.push({ ...r, raison: 'rideau' });
     else garde.push(r);
