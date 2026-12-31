@@ -92,6 +92,7 @@ const BRUTS: WallSeg[] = [
   // ESSAI : un couloir, un studio, et une pièce de vitres.
   mur('couloir-n', 10, 0, 15.5, 0), mur('couloir-e', 15.5, 0, 15.5, 1.2), mur('couloir-s', 15.5, 1.2, 10, 1.2), mur('couloir-o', 10, 1.2, 10, 0),
   mur('studio-n', 10, 2.5, 15.5, 2.5), mur('studio-e', 15.5, 2.5, 15.5, 6.9), mur('studio-s', 15.5, 6.9, 10, 6.9), mur('studio-o', 10, 6.9, 10, 2.5),
+  mur('portes-n', 23, 0, 27.6, 0), mur('portes-e', 27.6, 0, 27.6, 4.6), mur('portes-s', 27.6, 4.6, 23, 4.6), mur('portes-o', 23, 4.6, 23, 0),
   mur('verres-n', 17, 0, 21.6, 0), mur('verres-e', 21.6, 0, 21.6, 4.6), mur('verres-s', 21.6, 4.6, 17, 4.6), mur('verres-o', 17, 4.6, 17, 0),
 ];
 
@@ -119,6 +120,10 @@ const baie = (
 });
 
 const OPENINGS: WallSeg[] = [
+  { ...baie('q-e', 'door', 23, 1.4, 23, 2.35, 2.1), modele: 'entree', choisie: true } as WallSeg,
+  { ...baie('q-v', 'door', 23, 3.0, 23, 3.85, 2.04), modele: 'vitree', choisie: true } as WallSeg,
+  { ...baie('q-g', 'door', 24, 4.6, 26.4, 4.6, 2.1), garage: true, choisie: true } as WallSeg,
+  baie('q-f', 'window', 24, 0, 25.2, 0, 1.2, 0.95),
   baie('c-1', 'door', 11, 1.2, 11.83, 1.2, 2.04), baie('c-2', 'door', 13, 1.2, 13.83, 1.2, 2.04), baie('c-3', 'door', 10, 0.2, 10, 1.03, 2.04),
   baie('st-f1', 'window', 12.4, 6.9, 13.6, 6.9, 1.2, 0.95), baie('st-f2', 'window', 14.1, 6.9, 15, 6.9, 1.2, 0.95), baie('st-p', 'door', 14.3, 2.5, 15.13, 2.5, 2.04),
   baie('v-f', 'window', 19.2, 0, 20.4, 0, 1.2, 0.95), baie('v-p', 'door', 19.6, 4.6, 20.43, 4.6, 2.04),
@@ -174,7 +179,7 @@ const PIECES: { nom: string; kind?: RoomKind; ici: { x: number; z: number } }[] 
   { nom: 'Salle d’eau', kind: 'bathroom', ici: { x: 6.5, z: 4.8 } },
   { nom: 'Bureau', ici: { x: 1.3, z: 5.1 } },
   { nom: 'Entrée', ici: { x: 3.8, z: 5.1 } },
-  { nom: 'Couloir', ici: { x: 12, z: 0.6 } }, { nom: 'Studio', kind: 'sejourCuisine', ici: { x: 12.5, z: 4 } }, { nom: 'Vitres', ici: { x: 19.3, z: 2.3 } },
+  { nom: 'Couloir', ici: { x: 12, z: 0.6 } }, { nom: 'Studio', kind: 'sejourCuisine', ici: { x: 12.5, z: 4 } }, { nom: 'Vitres', ici: { x: 19.3, z: 2.3 } }, { nom: 'Portes', ici: { x: 25.3, z: 2.3 } },
 ];
 
 const ITEMS = new Map<string, CatalogItem>(
@@ -278,7 +283,7 @@ const OBJECTS: ObjectData[] = [
   meuble('tableRonde', 13.3, 4.2), meuble('chaise', 13.3, 3.4, 2), meuble('chaise', 13.3, 5.0),
   meuble('canape2', 15.05, 5.0, 3), meuble('planteHaute', 15.1, 6.5),
   meuble('doucheItalienne', 17.95, 0.46, 2), meuble('douche', 21.14, 0.46, 3), meuble('baignoireDouche', 21.22, 2.8, 3),
-  meuble('fourBas', 17.4, 4.28), meuble('meubleHautVitre', 17.5, 4.41), meuble('vitrine', 17.22, 1.9, 1), meuble('aquarium', 17.21, 3.2, 1), meuble('cheminee', 18.6, 4.32),
+  meuble('doucheAngle', 27.14, 0.46, 3), meuble('fourBas', 17.4, 4.28), meuble('meubleHautVitre', 17.5, 4.41), meuble('vitrine', 17.22, 1.9, 1), meuble('aquarium', 17.21, 3.2, 1), meuble('cheminee', 18.6, 4.32),
 ];
 
 /*
@@ -469,8 +474,9 @@ export function appartementExemple() {
   const [S, C, E, B, H] = [/jour/i, /chambre/i, /eau|bain/i, /bureau/i, /entr/i].map(de);
   const pt = (roomId: string, id: string, kind: CeilingKind, x: number, z: number, luminaire?: object, plus: object = {}) =>
     ({ id, kind, roomId, at: { x, z }, commands: ['exemple-inter-sejour'], ...(luminaire ? { luminaire } : null), ...plus }) as CeilingFixture;
-  const [K, T, V] = [/couloir/i, /studio/i, /vitres/i].map(de);
+  const [K, T, V, Q] = [/couloir/i, /studio/i, /vitres/i, /portes/i].map(de);
   const ajouts = [
+    pt(Q, 'q-a', 'dcl', 25.3, 2.3),
     pt(K, 'k-a', 'dcl', 11.4, 0.6), pt(K, 'k-b', 'dcl', 14, 0.6),
     pt(T, 't-a', 'dcl', 13.3, 4.2, { modele: 'abat-jour' }), pt(T, 't-b', 'spot', 10.9, 3.4), pt(T, 't-c', 'spot', 12.1, 3.4), pt(T, 't-d', 'dcl', 11.0, 5.4),
     pt(V, 'v-a', 'dcl', 19.8, 1.0, { modele: 'verre-souffle' }), pt(V, 'v-b', 'dcl', 18.3, 1.3, { modele: 'verre-souffle', finition: 'ambre' }),
