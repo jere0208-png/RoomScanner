@@ -228,11 +228,11 @@ describe('2. une barre stable et des boutons hiérarchisés', () => {
     expect(t.root.findByType(FurnitureSheet).props.visible).toBe(true);
   });
 
-  it('« Redresser » s’appelle « Aligner »', () => {
+  it('le bouton qui redresse le plan s’appelle « Murs droits »', () => {
     const t = monter(false);
     presser(t, 'Édition');
-    expect(bouton(t, 'Aligner')).toBeDefined();
-    expect(bouton(t, 'Redresser')).toBeUndefined();
+    expect(bouton(t, 'Murs droits')).toBeDefined();
+    for (const ancien of ['Redresser', 'Aligner']) expect(bouton(t, ancien)).toBeUndefined();
   });
 });
 
