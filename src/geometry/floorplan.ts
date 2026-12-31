@@ -4033,7 +4033,7 @@ function joues(w: WallSeg, o: WallSeg, walls: WallSeg[]): boolean {
  * (banc `logements`, 6 sur 40). `x` avance si une joue d'équerre la relie, à
  * son bout, au mur `p` qu'elle prolonge en décalé.
  */
-function devantQuelsMurs(x: WallSeg, walls: WallSeg[]): WallSeg[] {
+function devantQuelsMurs(x: WallSeg, walls: WallSeg[], flanc = false): WallSeg[] {
   const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.08;
   const [lx, u] = [segLength(x), unit(x)];
   const out: WallSeg[] = [];
@@ -4048,7 +4048,9 @@ function devantQuelsMurs(x: WallSeg, walls: WallSeg[]): WallSeg[] {
       const loin = bout === x.a ? x.b : x.a;
       const v = { x: (loin.x - bout.x) / lx, z: (loin.z - bout.z) / lx };
       for (const p of walls) {
-        if (p.type !== 'wall' || p === x || p === j || !(pres(la, p.a) || pres(la, p.b))) continue;
+        if (p.type !== 'wall' || p === x || p === j) continue;
+        const auBout = pres(la, p.a) || pres(la, p.b);
+        if (!auBout && !(flanc && pointOnSeg(la, p.a, p.b).dist < 0.08)) continue;
         const up = unit(p);
         if (Math.abs(up.x * u.x + up.z * u.z) < 0.95) continue;
         /*
@@ -4056,7 +4058,7 @@ function devantQuelsMurs(x: WallSeg, walls: WallSeg[]): WallSeg[] {
           à 40 cm de l'angle, et la cloison. Un mur, lui, est plus long qu'épais.
         */
         const m = { x: (p.a.x + p.b.x) / 2 - bout.x, z: (p.a.z + p.b.z) / 2 - bout.z };
-        if (m.x * v.x + m.z * v.z < 0 || (lj >= 0.15 && Math.min(lx, segLength(p)) < 1.2 * lj)) out.push(p);
+        if (!auBout || m.x * v.x + m.z * v.z < 0 || (lj >= 0.15 && Math.min(lx, segLength(p)) < 1.2 * lj)) out.push(p);
       }
     }
   }
@@ -4158,10 +4160,18 @@ export function fusionnerMursDoubles(
   const devant = new Map(walls.filter((x) => x.type === 'wall').map((x) => [x.id, devantQuelsMurs(x, walls)]));
   const avance = (w: WallSeg, o: WallSeg, cote: (p: Pt) => number) => {
     const d = (x: WallSeg) => (cote(x.a) + cote(x.b)) / 2;
+    /** Les deux passent-ils au même endroit, ne serait-ce que sur 15 cm ? */
+    const longe = (p: WallSeg, y: WallSeg) => {
+      const uy = unit(y);
+      const le = (q: Pt) => (q.x - y.a.x) * uy.x + (q.z - y.a.z) * uy.z;
+      return Math.min(Math.max(le(p.a), le(p.b)), segLength(y)) - Math.max(Math.min(le(p.a), le(p.b)), 0) > 0.15;
+    };
     // Entre les deux, plus près de l'un : le mur, le vrai. Sauf s'il n'est que le fond d'une niche.
     const cache = (x: WallSeg, y: WallSeg) =>
       devant.get(x.id)!.some((p) => {
         const [large, reste] = [Math.abs(d(x) - d(y)), Math.abs(d(p) - d(y))];
+        // Sur la même ligne, l'un après l'autre : une cloison en baïonnette, dont `x` et `y` sont les deux faces.
+        if (p !== y && reste < DEUX_FACES && !longe(p, y)) return false;
         return large - reste >= DEUX_FACES && Math.abs(large - reste - Math.abs(d(x) - d(p))) < 0.03 && segLength(x) < 3 * segLength(p);
       });
     return cache(o, w) || cache(w, o);
@@ -5578,12 +5588,19 @@ export function weldCorners(walls: WallSeg[], tol = 0.15): WallSeg[] {
     const { wall: x, end } = points[face];
     const q = points[coin].wall[points[coin].end];
     if (serre || Math.hypot(q.x - x[end].x, q.z - x[end].z) < COIN_SERRE) return false;
-    if (!devant.has(x)) devant.set(x, devantQuelsMurs(x, out));
+    if (!devant.has(x)) devant.set(x, devantQuelsMurs(x, out, true));
     const lat = (p: Pt, w: WallSeg) => {
       const u = unit(w);
       return Math.abs((p.x - w.a.x) * u.z - (p.z - w.a.z) * u.x);
     };
-    return devant.get(x)!.some((p) => lat(q, p) < lat(q, x));
+    if (!devant.get(x)!.some((p) => lat(q, p) < lat(q, x))) return false;
+    // Encore faut-il qu'il touche déjà sa joue, ou un mur en plein flanc : sinon il resterait en l'air, et la pièce ouverte.
+    return out.some((v) => {
+      const L = segLength(v);
+      if (v.type !== 'wall' || v === x || L < DECROCHE_MIN) return false;
+      const { dist, t } = pointOnSeg(x[end], v.a, v.b);
+      return dist < COIN_SERRE && (L < 1 || Math.min(t, 1 - t) * L > BOUT_DE_T);
+    });
   };
   const assigned = new Set<number>();
   const welded = new Set<number>();
