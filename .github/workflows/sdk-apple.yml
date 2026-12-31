@@ -53,24 +53,6 @@ jobs:
             $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
           ./essais
 
-      - name: Écrire le témoin avec l'ancien code
-        if: always() && contains(github.event.head_commit.message, '[temoin]')
-        run: |
-          mkdir -p ancien && cd ancien
-          git fetch -q --depth 1 origin 31a4eb296b38484d6ffb256dec1feb49cfd6679d
-          S=../tools/essais-swift
-          for f in RoomScanManager RoomScanTraversee; do
-            git show FETCH_HEAD:modules/react-native-room-scan/ios/$f.swift > $f.txt
-          done
-          swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
-          swiftc -O -emit-module -emit-library -static -module-name RoomPlan -I . $S/RoomPlan/RoomPlan.swift
-          python3 $S/direct/extraire.py RoomScanManager.txt > Direct.swift
-          mv RoomScanTraversee.txt RoomScanTraversee.swift
-          swiftc -O -swift-version 5 -I . -L . -lRoomPlan -lsimd $S/direct/main.swift Direct.swift RoomScanTraversee.swift -o direct
-          ./direct > temoin.txt
-          wc -l temoin.txt
-          base64 -w 0 <(gzip -9 -c temoin.txt) | fold -w 4000 | sed 's/^/TEMOIN /'
-
       - name: Ce que le direct envoie n'a pas changé, à l'octet près
         if: always()
         run: |
