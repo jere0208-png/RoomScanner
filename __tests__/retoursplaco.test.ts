@@ -6,10 +6,10 @@ import { useScanStore } from '../src/store/scanStore';
 import { avecLesJouesManquantes, fusionnerMursDoubles, roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { sansCeQuOnAVuParLaPorte } from '../src/geometry/traversee';
 import { avecLesRetoursLus, deplier, lireLeMur, trancherLeMur, type CelluleDeMur } from '../src/geometry/retours';
-import { poserLesRetours } from '../src/geometry/retoursPoses';
+import { poserLesRetours, RETOURS_LUS } from '../src/geometry/retoursPoses';
 import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import { hasard } from '../tools/epreuves/scenesDuScan';
-import { filmerLeMur, tirerMur, type Piege, type Retour } from '../tools/epreuves/scenesDesMurs';
+import { filmerLeMur, plier, tirerMur, type Piege, type Retour } from '../tools/epreuves/scenesDesMurs';
 import { FORMES, aire, contourTenu, lissee, mursDe, type Coin, type Forme } from '../tools/epreuves/retoursDeRoomPlan';
 
 const st = () => useScanStore.getState();
@@ -39,6 +39,7 @@ function tenus(forme: Forme, [a0, a1]: Coin, [b0, b1]: Coin, joues: number | 'li
 
 if (process.env.POSER) {
   it('tableau des retours lus dans la profondeur, puis posés', () => {
+    RETOURS_LUS.tracer = true;
     const lignes = ['forme | largeur | avancée | justes /120 | sans sol | pire écart m²'];
     const graines = (process.env.GRAINES ?? '1,2,3').split(',').map(Number);
     for (const forme of Object.keys(FORMES) as Forme[])
@@ -47,6 +48,7 @@ if (process.env.POSER) {
         lignes.push(`${forme} | ${larg.map((x) => Math.round(x * 100)).join('-')} | ${b.map((x) => Math.round(x * 100)).join('-')} | ${t.reduce((s, x) => s + x.justes, 0)} | ${t.reduce((s, x) => s + x.ouvertes, 0)} | ${Math.max(...t.map((x) => x.ecart)).toFixed(2)}`);
       }
     require('fs').writeFileSync(process.env.POSER!, lignes.join('\n'));
+    RETOURS_LUS.tracer = false;
   });
 }
 if (process.env.MESURER) {
@@ -106,7 +108,22 @@ it.each(Object.keys(FORMES) as Forme[])('« vu par la porte » ne jette aucun mu
   }
 });
 
-describe('LUS DANS LA PROFONDEUR, POSÉS EN VRAIS MURS', () => {
+it('éteint, l’interrupteur : le plan est celui de RoomPlan, au scan, à l’étage, au passage de plus', () => {
+  expect(RETOURS_LUS.tracer).toBe(false);
+  const r = { modelPath: '', passages: 1, objects: [], ...lissee('saillie', [5, 3], 0.4, 0.25, 2.6, hasard(26), 0) };
+  const cotes = () => st().walls.map(({ a, b, niveau }) => [a, b, niveau]);
+  const jouer = (x: typeof r) => {
+    finir(x);
+    st().finalizeMerge({ ...x, passages: 2 } as never);
+    st().finalizeEtage(x as never, 1);
+    return cotes();
+  };
+  expect(jouer(r)).toEqual(jouer({ ...r, retours: [] }));
+});
+
+describe('LUS DANS LA PROFONDEUR, POSÉS EN VRAIS MURS (interrupteur allumé)', () => {
+  beforeAll(() => { RETOURS_LUS.tracer = true; });
+  afterAll(() => { RETOURS_LUS.tracer = false; });
   it.each(['gaine', 'saillie', 'doublage', 'niche'] as Forme[])('%s : le contour, au centimètre', (f) => {
     expect(tenus(f, [0.31, 0.6], [0.08, 0.5], 'lissée', 24, 20)).toMatchObject({ justes: 20, ouvertes: 0 });
   });
@@ -198,12 +215,6 @@ describe('LIRE UN MUR', () => {
     expect(lire(f, 42).lu.retours).toEqual([]);
   });
 
-  /** Quatre octets par case, comme `devant` (`RoomScanAbords.swift`). */
-  const plier = (cs: CelluleDeMur[]) => Buffer.from(cs.flatMap((c) => {
-    const k = Math.floor(c.u / 0.02) + 2 ** 10 * Math.floor(c.v * 10) + 2 ** 15 * Math.floor((c.w + 0.4) * 100 + 1e-6)
-      + 2 ** 22 * c.face + 2 ** 24 * c.n + (c.seul ? 2 ** 27 : 0) + (c.moyen ? 2 ** 28 : 0);
-    return [k % 256, Math.floor(k / 256) % 256, Math.floor(k / 65536) % 256, Math.floor(k / 16777216)];
-  })).toString('base64');
   it('les cases du natif se déplient telles quelles', () => {
     const c: CelluleDeMur = { u: 3.03, v: 2.45, w: 0.215, face: 3, n: 5, seul: true, moyen: true };
     for (const n of [1, 2, 3]) {
@@ -227,5 +238,7 @@ describe('LIRE UN MUR', () => {
     const b = bilanDesReliefs(r as never);
     expect(b.retours).toMatchObject({ murs: 2, saillies: 1, refends: 0, raisons: { baie: 1 } });
     expect(phrasesDesMesures(undefined, b).join()).toMatch(/Retours sur 2 murs : 1 lu · 1 non posé \(sur une baie\) · mur nu à \d+ mm/);
+    const pose = { ...b, retours: { ...b.retours!, poses: 0, ecartes: { contour: 1 } } };
+    expect(phrasesDesMesures(undefined, pose).join()).toContain('non tracés, 0 tiendrait au plan (1 : la pièce ne tenait plus)');
   });
 });

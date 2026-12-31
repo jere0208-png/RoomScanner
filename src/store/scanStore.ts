@@ -62,8 +62,10 @@ import type {
   FloorData,
   JugementDePhoto,
   ObjectData,
+  RetourDuMur,
   ScanResult,
   ScanUpdate,
+  SurfaceData,
 } from 'react-native-room-scan';
 import {
   ECLAT,
@@ -150,7 +152,8 @@ import {
   type WallSeg,
 } from '../geometry/floorplan';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
-import { poserLesRetours } from '../geometry/retoursPoses';
+import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
+import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
 import { avecLesBordsDuLidar, portesDoubles, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
@@ -359,6 +362,22 @@ const nettoyerLesMurs = (murs: WallSeg[]): WallSeg[] =>
 
 /** La surface des pièces que ces murs referment : de quoi refuser un retour qui en casserait une. */
 const piecesDesMurs = (murs: WallSeg[]): number[] => detectRooms(nettoyerLesMurs(murs)).map((p) => p.area);
+
+/** Les surfaces du relevé, en traits du plan : les coffres et les bords du LiDAR, les façades de placard. */
+const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objets: readonly ObjectData[]) =>
+  facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux), objets);
+
+/**
+ * LES RETOURS LUS, POSÉS À BLANC : combien tiendraient au plan, et pourquoi les
+ * autres non. Rien ne s'écrit au magasin.
+ */
+export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParEtapes<Pick<RetoursPoses, 'poses' | 'ecartes'>> {
+  const pieces = r.rooms?.length ? r.rooms : [r];
+  const { segments } = segmentsDuReleve(r, pieces.flatMap((x) => x.surfaces ?? []), pieces.flatMap((x) => x.objects ?? []));
+  yield;
+  const { poses, ecartes } = yield* poserParEtapes(segments, lus, piecesDesMurs);
+  return { poses, ecartes };
+}
 
 /** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
@@ -5572,11 +5591,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR ;
     // et l'encadrement réel de chaque baie (voir `geometry/logique`).
     // Les façades de placard, que RoomPlan range parmi les portes.
-    const placardsEtage = facadesDePlacard(
-      avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
-      entrants,
-    );
-    const segments = poserLesRetours(placardsEtage.segments, r.retours, piecesDesMurs).murs;
+    const placardsEtage = segmentsDuReleve(r, surfaces, entrants);
+    const segments = tracerLesRetours(placardsEtage.segments, r.retours, piecesDesMurs);
     // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` : sinon la
     // même chambre, juste au rez-de-chaussée, disparaissait à l'étage.
     const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'));
@@ -10586,11 +10602,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dx === 0 && dz === 0 && angle === 0 ? w : { ...w, a: placer(w.a), b: placer(w.b) };
       // Le coffre de volet, que RoomPlan lisse, relu dans le maillage LiDAR.
       // Les façades de placard, reconnues dans le repère du passage.
-      const placardsPassage = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((x) => toSegment(x)), r.dessus, r.hauts), r.dessus, r.tableaux),
-        entrants,
-      );
-      const relivres = poserLesRetours(placardsPassage.segments, r.retours, piecesDesMurs).murs.map(decaler);
+      const placardsPassage = segmentsDuReleve(r, surfaces, entrants);
+      const relivres = tracerLesRetours(placardsPassage.segments, r.retours, piecesDesMurs).map(decaler);
       /*
         CE QUI A ÉTÉ RETIRÉ NE REVIENT PAS — revue « Thomas » : la pièce du
         voisin, retirée, revenait à chaque passage. Ce que le passage relivre
@@ -11288,12 +11301,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // et l'encadrement réel de chaque baie (voir `geometry/logique`).
       // Les façades de placard, que RoomPlan range parmi les portes : voir
       // `facadesDePlacard`.
-      const placards = facadesDePlacard(
-        avecLesBordsDuLidar(avecCoffresDuLidar(surfaces.map((s) => toSegment(s)), r.dessus, r.hauts), r.dessus, r.tableaux),
-        incomingObjects,
-      );
-      // Les gaines, les poteaux, les doublages que RoomPlan lisse : de vrais murs, avant tout le reste.
-      const segments = poserLesRetours(placards.segments, r.retours, piecesDesMurs).murs;
+      const placards = segmentsDuReleve(r, surfaces, incomingObjects);
+      // Les retours lus dans la profondeur, avant tout le reste ; aucun tant que `RETOURS_LUS` est éteint.
+      const segments = tracerLesRetours(placards.segments, r.retours, piecesDesMurs);
       // Souder les coins, COUPER les murs là où une cloison vient buter
       // (sans ça aucun cycle ne passe par elle et tout l'appartement ressort
       // en une seule pièce), recoller les morceaux alignés, PUIS chercher les

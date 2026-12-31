@@ -11,6 +11,7 @@
  */
 import type { FilDuRelief, HautDeBaie, MesuresDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
+import type { Ecarte } from './retoursPoses';
 
 export interface BilanDesReliefs {
   /** Portes, fenêtres et passages du relevé. */
@@ -35,6 +36,12 @@ export interface BilanDesRetours {
   tremble?: number;
   /** Largeur et avancée (mm) ; `raison` : il n'est pas posé. */
   mesures: { largeur: number; avance: number; raison?: string }[];
+  /** Posés à blanc, après l'affichage (`geometry/retoursPoses`) : combien tiendraient au plan, pourquoi pas les autres. */
+  poses?: number;
+  ecartes?: Partial<Record<Ecarte, number>>;
+  /** Ce que cette lecture a coûté sur cet iPhone (ms) : en tout, et le plus long moment sans rendre la main. */
+  calcul?: number;
+  pire?: number;
 }
 
 /**
@@ -185,8 +192,21 @@ const RETOUR_NON_POSE: Record<string, string> = {
   unSeulEndroit: 'vu d’un seul endroit',
   incomplet: 'vu en partie',
 };
+/** Un retour lu, qui ne tient pas au plan. */
+const RETOUR_ECARTE: Record<Ecarte, string> = {
+  place: 'mur non retrouvé',
+  dejaLa: 'déjà là',
+  angle: 'angle ouvert',
+  contour: 'la pièce ne tenait plus',
+};
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+/** Rien n'en est tracé : ce que le plan en aurait pris. */
+function direLesPoses(poses: number, ecartes: Partial<Record<Ecarte, number>>): string {
+  const causes = (Object.keys(ecartes) as Ecarte[]).map((x) => `${ecartes[x]} : ${RETOUR_ECARTE[x]}`);
+  return `non tracés, ${poses} tiendrai${poses > 1 ? 'en' : ''}t au plan${causes.length ? ` (${causes.join(', ')})` : ''}`;
+}
 
 /** Un scan sans relief dit la raison exacte, puis les temps qui la prouvent. */
 function direLeFil(f: FilDuRelief): string[] {
@@ -293,6 +313,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         `Retours sur ${pluriel(p.murs, 'mur')} : ${pluriel(p.saillies + p.refends, 'lu')}`,
         ...(doutes > 0 ? [`${doutes} non posé${doutes > 1 ? 's' : ''} (${causes.join(', ')})`] : []),
         ...(p.pasRegardes > 0 ? [`${pluriel(p.pasRegardes, 'mur')} trop peu vu${p.pasRegardes > 1 ? 's' : ''}`] : []),
+        ...(p.poses === undefined || p.saillies + p.refends === 0 ? [] : [direLesPoses(p.poses, p.ecartes ?? {})]),
         ...(p.tremble === undefined ? [] : [`mur nu à ${p.tremble} mm`]),
       ].join(' · '),
     );

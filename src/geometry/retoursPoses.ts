@@ -1,5 +1,6 @@
 /**
- * LES RETOURS LUS, POSÉS AU PLAN — en vrais murs, avant tout le reste.
+ * LES RETOURS LUS, POSÉS EN VRAIS MURS, avant tout le reste. Aujourd'hui à blanc
+ * (voir `RETOURS_LUS`).
  *
  * Le mur s'interrompt, la saillie prend sa place avec ses joues, le mur d'angle
  * raccourcit : la surface, les pièces et les meubles suivent d'eux-mêmes.
@@ -10,6 +11,16 @@
  */
 import type { RetourDuMur } from 'react-native-room-scan';
 import { pointOnSeg, type WallSeg } from './floorplan';
+import { dunTrait, type ParEtapes } from './parEtapes';
+
+/**
+ * L'INTERRUPTEUR, LE SEUL. Éteint : le plan garde les retours que RoomPlan a
+ * rendus ; ceux que nous lisons dans la profondeur se comptent, après
+ * l'affichage, et ne se tracent pas. Contre-essai du 31/12/2026 : 14 à 37 faux
+ * sur 336 pièges, dans six familles absentes du banc. On l'allumera sur un
+ * relevé réel. Allumé, les murs se lisent AVANT le plan, qui les attend.
+ */
+export const RETOURS_LUS = { tracer: false };
 
 type Pt = { x: number; z: number };
 const long = (w: { a: Pt; b: Pt }) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
@@ -114,13 +125,22 @@ function poser(murs: readonly WallSeg[], m: RetourDuMur, r: RetourDuMur['retours
  * `pieces` : la surface de chaque pièce que ces murs referment, par le même
  * chemin que le plan. Sans pièce fermée, on n'a pas de quoi vérifier : rien.
  */
-export function poserLesRetours(segments: readonly WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: (murs: WallSeg[]) => number[]): RetoursPoses {
+type Pieces = (murs: WallSeg[]) => number[];
+export const poserLesRetours = (segments: readonly WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): RetoursPoses =>
+  dunTrait(poserParEtapes(segments, lus, pieces));
+
+/** Ce que le plan en trace : rien, tant que l'interrupteur est éteint. */
+export const tracerLesRetours = (segments: WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): WallSeg[] =>
+  RETOURS_LUS.tracer ? poserLesRetours(segments, lus, pieces).murs : segments;
+
+export function* poserParEtapes(segments: readonly WallSeg[], lus: readonly RetourDuMur[] | undefined, pieces: Pieces): ParEtapes<RetoursPoses> {
   let murs = segments.filter((s) => s.type === 'wall');
   const out: RetoursPoses = { murs: [...segments], poses: 0, ecartes: {} };
   const tous = (lus ?? []).flatMap((m) => m.retours.map((r, i) => ({ m, r, id: `${m.mur}-r${i}` })));
   if (tous.length === 0) return out;
   const somme = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
   let avant = pieces(murs);
+  yield;
   // Le plus avancé d'abord : la gaine d'angle, lue sur ses deux murs, se pose une fois.
   for (const { m, r, id } of tous.sort((p, q) => Math.abs(q.r.avance) - Math.abs(p.r.avance))) {
     const essai = poser(murs, m, r, id);
@@ -136,6 +156,7 @@ export function poserLesRetours(segments: readonly WallSeg[], lus: readonly Reto
       } else raison = 'contour';
     }
     if (raison) out.ecartes[raison] = (out.ecartes[raison] ?? 0) + 1;
+    yield;
   }
   if (out.poses > 0) out.murs = [...murs, ...segments.filter((s) => s.type !== 'wall')];
   return out;

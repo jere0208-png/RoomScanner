@@ -299,3 +299,10 @@ function ranger(s: SceneDeMur, points: ReturnType<typeof retenir>): CelluleDeMur
     };
   });
 }
+
+/** Quatre octets par case, comme `devant` (`RoomScanAbords.swift`). */
+export const plier = (cs: CelluleDeMur[]) => Buffer.from(cs.flatMap((c) => {
+  const k = Math.floor(c.u / 0.02) + 2 ** 10 * Math.floor(c.v * 10) + 2 ** 15 * Math.floor((c.w + 0.4) * 100 + 1e-6)
+    + 2 ** 22 * c.face + 2 ** 24 * c.n + (c.seul ? 2 ** 27 : 0) + (c.moyen ? 2 ** 28 : 0);
+  return [k % 256, Math.floor(k / 256) % 256, Math.floor(k / 65536) % 256, Math.floor(k / 16777216)];
+})).toString('base64');

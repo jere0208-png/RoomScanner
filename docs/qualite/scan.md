@@ -85,7 +85,9 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 
 **2. Une seule mémoire de profondeur** (`RoomScanMemoire.swift`), dès la première image, un pixel sur quatre, sans attendre la fenêtre. Elle remplace le nuage général (plein à 250 000 grains) et les abords des baies. Mesuré sur Linux, avec le vrai Swift : 0,5 ms par image (99 sur 100 sous 0,75 ; pire 10, quand elle double), 18,2 Mo au plus, 1 Mo au départ. Relire, mémoire pleine : 5 ms par baie, 10 ms par mur. Elle note où regarde chaque surface, si l'iPhone en était sûr, et si on l'a vue de deux endroits à 50 cm.
 
-**3. Ceux que RoomPlan lisse se lisent dans la profondeur** (`geometry/retours`), mur par mur, à l'arrivée. Du sol au plafond, 6 cm au moins, face plane, pas de mur nu derrière, joues droites, vu de deux endroits. Dernier réglage figé, puis graines 95 et 96, jamais vues ; 70 retours et 98 pièges difficiles par ligne :
+**CE QUI EST LIVRÉ** : les retours rendus par RoomPlan, et la mémoire de profondeur. CEUX QUE NOUS LISONS NE SE TRACENT PAS (`RETOURS_LUS.tracer`, un seul interrupteur) : ils se comptent. Le contre-essai confirme 60 à 65 justes sur 70, mais trouve 14 à 37 faux sur 336 pièges, dans six familles absentes de notre banc : colonne de 20 à 31 cm au plafond, meuble de 28 à 32 cm de fond au plafond, porte de 2,40 m ouverte contre le mur, placard coulissant toute hauteur, voilage tendu sans fenêtre déclarée, rideau poussé loin d'une fenêtre. On rallumera sur un relevé réel.
+
+**3. Ceux que RoomPlan lisse se lisent dans la profondeur** (`geometry/retours`), mur par mur, APRÈS l'affichage du plan (`native/lireApresLePlan`). Du sol au plafond, 6 cm au moins, face plane, pas de mur nu derrière, joues droites, vu de deux endroits. Dernier réglage figé, puis graines 95 et 96, jamais vues ; 70 retours et 98 pièges difficiles par ligne :
 
 | | Justes à 5 cm | Doute ou rien | Faux |
 |---|---|---|---|
@@ -99,9 +101,10 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 - Avancée juste à 1,4 cm près au pire. Presque tous les doutes : plus de 32 cm d'avancée ET de large, un placard jusqu'au plafond a la même forme.
 - Les trois faux : des rideaux poussés sur le côté, dont le flou efface les plis. Dans l'app, une fenêtre à moins de 30 cm en fait un doute ; le banc n'a pas de fenêtre, cette garde n'est tenue que par une épreuve à la main.
 - Avant ce dernier réglage (graines 71 et 72, 238 pièges, les 17 familles) : 0, 0, 1, 0, 1, 1 faux, dans le même ordre ; scan court, 54 sur 70 et 0 faux ; haut des murs jamais visé, 17 sur 70 et 0 faux.
-- Lire un mur dense : 50 ms sur Node.
+- Quarante murs denses, d'un trait : 0,8 s sur Node, 2,3 s sans compilateur (1,2 à 2 s et 4,5 à 6 s au contre-essai). Le plan ne les attend plus. Par étapes, la main n'est jamais tenue plus de 33 ms sans compilateur, et le doigt garde la moitié du temps. Un autre scan part : la lecture s'arrête.
+- LES COFFRES RESTENT À L'ARRIVÉE : dix baies, 0,05 s sur Node, 0,2 s sans compilateur. Un coffre peut remonter sa fenêtre : arrivé après coup, il bougerait une cote.
 
-**4. Posés en vrais murs** (`geometry/retoursPoses`), avant tout le reste : surface, pièces et meubles suivent. Chacun s'essaie seul ; si une pièce ne se referme plus, ou si la surface ne bouge pas de ce qu'il prend, il n'est pas posé. 120 pièces par ligne, à 5 cm près : gaines et doublages, 119 à 120 ; saillies et niches de 31 cm et plus, 120 ; de moins de 30 cm, 113 jusqu'à 20 cm d'avancée, puis 36 à 71 (elles deviennent un mur épais, la surface reste à 0,2 m² près). Aucune pièce sans sol.
+**4. Posés en vrais murs** (`geometry/retoursPoses`) : à blanc pour l'instant. Interrupteur allumé, avant tout le reste : surface, pièces et meubles suivent. Chacun s'essaie seul ; si une pièce ne se referme plus, ou si la surface ne bouge pas de ce qu'il prend, il n'est pas posé. 120 pièces par ligne, à 5 cm près : gaines et doublages, 119 à 120 ; saillies et niches de 31 cm et plus, 120 ; de moins de 30 cm, 113 jusqu'à 20 cm d'avancée, puis 36 à 71 (elles deviennent un mur épais, la surface reste à 0,2 m² près). Aucune pièce sans sol.
 
 **5. Coffres, sur la mémoire neuve** (graine 841, 20 par ligne) :
 
@@ -122,7 +125,7 @@ Mur nu, rideau fermé, faux plafond, retombée, fenêtre au plafond : aucun faux
 
 **Ce que seul un iPhone dira** : le vrai flou des arêtes (`marche` par baie), la part de points sûrs, le tremblement d'un mur nu, et si un vrai doublage donne bien ces formes. Premier relevé : une pièce avec une gaine ou un poteau, sa largeur et son avancée au mètre.
 
-**Au diagnostic** : `reliefs.retours` (lus, raisons, largeur et avancée, tremblement du mur, jamais leur place), `lecture.memoire` (cases, octets, part sûre, moyenne et douteuse).
+**Au diagnostic** : `reliefs.retours` (lus, raisons, largeur et avancée, tremblement du mur, jamais leur place ; `poses` et `ecartes`, ce que le plan en aurait pris et pourquoi pas le reste ; `calcul` et `pire`, le temps que ça a coûté), `lecture.memoire` (cases, octets, part sûre, moyenne et douteuse).
 
 ## LE SCAN TRANCHE SEUL (31/12/2026)
 Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.

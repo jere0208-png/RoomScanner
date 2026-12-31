@@ -12,6 +12,7 @@
  * de lui. Dans le doute on ne dessine rien et on ne demande rien : c'est compté.
  */
 import type { DevantDeMur, RetourDuMur, ScanResult } from 'react-native-room-scan';
+import { dunTrait, type ParEtapes } from './parEtapes';
 
 /** Une case du relevé d'un mur : 2 cm le long, 10 cm de haut, 1 cm de profondeur. */
 export interface CelluleDeMur {
@@ -157,9 +158,12 @@ function nuDuMur(cells: readonly CelluleDeMur[]): { a: number; b: number; trembl
 }
 
 /** Lire un mur de longueur `L` et de hauteur `H`. Les baies et les meubles se jugent ensuite (`trancherLeMur`). */
-export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number): MurLu {
+export const lireLeMur = (brutes: readonly CelluleDeMur[], L: number, H: number): MurLu => dunTrait(lireParEtapes(brutes, L, H));
+
+function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): ParEtapes<MurLu> {
   const nu = nuDuMur(brutes);
   if (!nu) return { etat: 'pasRegarde', vu: 0, retours: [], doutes: [] };
+  yield;
   const cells = brutes.map((c) => ({ ...c, w: c.w - nu.a - nu.b * c.u }));
   const devant = cells.filter((c) => c.face === 0);
   const cols = Math.ceil(L / COL);
@@ -172,6 +176,7 @@ export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number)
   for (const c of cells) if (c.w < 0.75) for (const k of [-1, 0, 1]) etages[col(c.u + k * COL)].add(bande(c.v));
   const vues = etages.map((s) => (s.has(bandes - 1) || s.has(bandes - 2)) && s.size >= bandes * 0.5);
   const vu = vues.filter(Boolean).length / cols;
+  yield;
 
   const trouves: RetourLu[] = [];
   const doutes: MurLu['doutes'] = [];
@@ -240,8 +245,12 @@ export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number)
     else if (!deuxEndroits([...gauche, ...droite])) douter(r, 'unSeulEndroit');
     else trouves.push(r);
   };
-  const [gauches, droites] = [flanc(3), flanc(2)];
+  const gauches = flanc(3);
+  yield;
+  const droites = flanc(2);
+  yield;
   for (const g of gauches) for (const d of droites) cloison(g.u, d.u, g.cs, d.cs);
+  yield;
   /*
     UNE SEULE JOUE : contre un angle, on ne passe jamais de l'autre côté. Le
     bout de la cloison dit alors son épaisseur.
@@ -268,6 +277,7 @@ export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number)
   for (let i = 1; i < 129; i++) if (somme(i) >= 25 && somme(i) >= somme(i - 1) && somme(i) > somme(i + 1)) pics.push(i);
   const tient = Math.max(0.022, Math.min(0.035, 2.5 * nu.tremble));
   for (const pic of pics.sort((p, q) => somme(q) - somme(p))) {
+    yield;
     const d0 = (pic + 0.5) / 100 - 0.45;
     if (Math.abs(d0) > 0.75) continue;
     const etroit = Math.min(tient, Math.abs(d0) * 0.45);
@@ -361,8 +371,12 @@ export function lireLeMur(brutes: readonly CelluleDeMur[], L: number, H: number)
  * points sur dix sont moyens : 35 retours sur 40 au lieu de 27, aucun faux).
  * Au-dessus d'une baie, non : voir `avecLesHautsLus`.
  */
-export function trancherLeMur(d: DevantDeMur): MurLu {
-  const lu = lireLeMur(deplier(d.cases), d.longueur, d.hauteur);
+export const trancherLeMur = (d: DevantDeMur): MurLu => dunTrait(trancherParEtapes(d));
+
+function* trancherParEtapes(d: DevantDeMur): ParEtapes<MurLu> {
+  const cases = deplier(d.cases);
+  yield;
+  const lu = yield* lireParEtapes(cases, d.longueur, d.hauteur);
   const sur = (r: RetourLu, zones: number[][]) => zones.some(([u0, u1]) => Math.min(r.a, u1 / 1000) - Math.max(r.de, u0 / 1000) > Math.min(0.05, (r.a - r.de) / 4));
   const auBord = (r: RetourLu) => d.baies.some(([u0, u1]) => r.a > u0 / 1000 - 0.3 && r.de < u1 / 1000 + 0.3);
   const garde: RetourLu[] = [];
@@ -376,18 +390,25 @@ export function trancherLeMur(d: DevantDeMur): MurLu {
   return { ...lu, retours: garde, doutes, etat: garde.length ? 'retour' : lu.etat === 'retour' ? 'rien' : lu.etat };
 }
 
-/** LE RELEVÉ, SES MURS LUS. Une fois, à l'arrivée : les cases s'arrêtent ici. */
-export function avecLesRetoursLus<R extends ScanResult>(r: R): R {
-  if (!r.devants) return r;
-  const { devants, ...reste } = r;
-  const retours = devants.map((d): RetourDuMur => {
-    const lu = trancherLeMur(d);
-    return {
+/** Tous les murs d'un relevé, l'un après l'autre. */
+export function* lireLesMurs(devants: readonly DevantDeMur[]): ParEtapes<RetourDuMur[]> {
+  const retours: RetourDuMur[] = [];
+  for (const d of devants) {
+    const lu = yield* trancherParEtapes(d);
+    retours.push({
       mur: d.id, etat: lu.etat, vu: lu.vu, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}),
       retours: lu.retours.map(({ type, de, a, avance }) => ({ type, de, a, avance })),
       doutes: lu.doutes.map((x) => ({ raison: x.raison, largeur: x.a - x.de, avance: x.avance })),
       ...(lu.tremble === undefined ? {} : { tremble: lu.tremble }),
-    };
-  });
-  return { ...(reste as R), retours };
+    });
+    yield;
+  }
+  return retours;
+}
+
+/** LE RELEVÉ, SES MURS LUS, D'UN TRAIT : les cases s'arrêtent ici. Des secondes sur l'iPhone (voir `RETOURS_LUS`). */
+export function avecLesRetoursLus<R extends ScanResult>(r: R): R {
+  if (!r.devants) return r;
+  const { devants, ...reste } = r;
+  return { ...(reste as R), retours: dunTrait(lireLesMurs(devants)) };
 }
