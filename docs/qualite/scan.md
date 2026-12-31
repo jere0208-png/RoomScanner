@@ -252,6 +252,17 @@ Le patron, sur son iPhone : le coffre en placo n'est pas détecté, la 3D « lai
 
 UNE CANTONNIÈRE N'EST PAS UN COFFRE. Vue floue, elle rend une face plane et un faux dessous. Ce qui les sépare : le dessous d'un coffre est de niveau, sur toute sa longueur, et rend autant de points que sa face à surface égale ; le bord d'une cantonnière, deux à trois fois moins. Compter les points DANS le volume ne sépare rien.
 
+HAUTEUR DES MURS, 200 pièces tirées par ligne (simulées) : combien sont justes, avant puis après.
+| Pièce | Avant | Après |
+|---|---|---|
+| Un mur arrêté trop bas, ou deux en angle ; plafond pas vu | 0 | 200 |
+| Trois murs trop bas, ou deux face à face ; plafond pas vu | 0 | 0 : rien ne les distingue des deux pieds d'un comble |
+| Comble à deux pieds, garde-corps, paroi de douche, double hauteur, couloir ou pièce au plafond plus bas | 200 | 200 |
+| Rampant à un seul pied, vu | 200 | 200 |
+| Rampant à un seul pied, jamais vu | 200 | 2 : le mur monte à tort, de 60 cm au pire |
+
+Les deux lignes fausses ont le même remède : viser le haut d'un seul de ces murs. La profondeur tranche alors, dans un sens ou dans l'autre (200 sur 200).
+
 PENDANT LE SCAN : la même lecture (`geometry/hautEnDirect.ts`) répond « sûr », « à voir, ici » ou « rien ». Sûr après deux lectures qui s'accordent, et plus jamais repris. Un endroit regardé sans rien rendre ne se réclame plus.
 
 ## LE SCAN TRANCHE SEUL (31/12/2026)
