@@ -285,7 +285,7 @@ struct AllumageDuScan {
     /// Une pastille qui nomme ce qu'on ne voit plus nomme autre chose : vu dans le
     /// film du scan, « Placard » restait une seconde devant un mur nu.
     func visible(_ oeil: OeilDuScan) -> Bool {
-      forme.part(oeil) > 0 || (oeil.point(ancre).map(oeil.dedans) ?? false)
+      true // ROUGE
     }
   }
 
