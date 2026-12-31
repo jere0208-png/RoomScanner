@@ -92,7 +92,7 @@ export function roomUse(name: string, kind?: RoomKind | null): RoomUse {
   const n = sansArriereCuisine(name);
   if (/loggia|balcon|terrasse/.test(n)) return 'exterieur';
   if (/sejour|salon|salle a manger|living|piece principale|piece a vivre/.test(n)) return 'sejour';
-  if (/cuisine/.test(n)) return 'cuisine';
+  if (/cuisine|kitchenette/.test(n)) return 'cuisine';
   if (/chambre/.test(n)) return 'chambre';
   if (/bureau/.test(n)) return 'bureau';
   if (/salle de bain|salle d'eau|salle deau|sdb/.test(n)) return 'sdb';
@@ -1214,7 +1214,8 @@ export function checkElectrical(
     const surLeMur = plansDevant(worktops?.get(f.wallId), f.side);
     const rule = f.kind === 'tableau'
       ? regleDuTableau(logement?.rangees)
-      : surLeMur
+      : // La prise d'un appareil se pose derrière lui, sous le plan s'il le faut.
+        surLeMur && !priseDAppareil(f)
         ? heightRuleAt(f.kind, surLeMur.x(f), surLeMur.plans)
         : HEIGHT_RULES[f.kind];
     if (!rule) continue;
