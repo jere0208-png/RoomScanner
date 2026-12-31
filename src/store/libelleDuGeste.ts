@@ -45,7 +45,7 @@ const LIBELLES: Record<string, string> = {
   retirerNiveau: 'suppression du niveau',
   ajouterEtage: 'ajout de l’étage',
   ajouterSousSol: 'ajout du sous-sol',
-  completerReleve: 'relevé complété',
+  completerReleve: 'ajout de la pièce',
   // Les mots de la pastille du scan (voir `ui/refaire`).
   etageRefait: 'étage refait',
   sousSolRefait: 'sous-sol refait',

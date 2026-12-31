@@ -26,7 +26,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useScanStore, type SavedScan } from '../store/scanStore';
-import { choixEnAttente, moinsBonQuAvant, useFinDuScan } from '../store/finDuScan';
+import { choixEnAttente, laisserLeChoix } from '../store/finDuScan';
 import { useUsage } from '../store/usage';
 import { astuce } from './astuce';
 
@@ -109,7 +109,7 @@ export function rangerLeTravail(): void {
   // l'écran, ils arrivaient après le rangement, et n'étaient nulle part.
   useScanStore.getState().poserLeTraceEnCours();
   if (choixEnAttente()) {
-    quitterSansChoisir();
+    laisserLeChoix();
     return;
   }
   const st = useScanStore.getState();
@@ -126,23 +126,6 @@ export function rangerLeTravail(): void {
       },
     },
   });
-}
-
-/**
- * Un autre plan s'ouvre pendant qu'on choisissait entre deux relevés d'un
- * étage ou d'une pièce : l'ancien est dans le plan, le nouveau se garde à
- * côté. En mode Électricité, l'ancien occupe déjà cette place : il y reste
- * s'il est le seul complet.
- */
-function quitterSansChoisir(): void {
-  const { fin, fermer } = useFinDuScan.getState();
-  const st = useScanStore.getState();
-  if (fin?.avant && useUsage.getState().modeElec && moinsBonQuAvant(fin)) {
-    const { photo } = fin.avant;
-    // Les passages de l'iPhone sont ceux du nouveau : la pièce suivante viendra à côté.
-    st.remettreLePlan({ ...photo, etat: { ...photo.etat, passagesNatifs: null } });
-  } else st.mettreDeCote();
-  fermer();
 }
 
 /** La même chose, sans rien dire. Rend ce que `mettreDeCote` a fait. */
