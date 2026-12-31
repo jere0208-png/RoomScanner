@@ -406,6 +406,8 @@ export interface RetourDuMur {
   /** De `de` à `a` le long du mur, et ce qu'il avance (négatif : le mur recule), en mètres. */
   retours: { type: 'saillie' | 'refend'; de: number; a: number; avance: number }[];
   doutes: { raison: string; largeur: number; avance: number }[];
+  /** Les façades coulissantes reconnues : leur largeur sur le mur, leur panneau de devant, l'écart des deux rails, en mètres. */
+  facades?: { de: number; a: number; avance: number; decalage: number; panneaux: number }[];
   /** Le tremblement du mur nu (m) ; absent quand on n'en a pas vu assez. */
   tremble?: number;
 }

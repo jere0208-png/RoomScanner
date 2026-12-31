@@ -145,7 +145,38 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 - Avancée juste à 1,4 cm près au pire. Presque tous les doutes : plus de 32 cm d'avancée ET de large, un placard jusqu'au plafond a la même forme.
 - Les trois faux : des rideaux poussés sur le côté, dont le flou efface les plis. Dans l'app, une fenêtre à moins de 30 cm en fait un doute ; le banc n'a pas de fenêtre, cette garde n'est tenue que par une épreuve à la main.
 - LES SIX FAMILLES ABSENTES sont au banc (`PIEGES_DU_JUGE`, définitions à nous), et un logement entier se filme mur par mur (`logementFilme` : vingt murs meublés au hasard, le vrai lecteur) pour compter les faux PAR LOGEMENT. `MESURER_LOGEMENTS=tableau.txt N=40 npx jest --runTestsByPath __tests__/logementfilme.test.ts`, dix secondes par logement. Il ne dit pas tout : chaque mur est filmé seul, et la fréquence des meubles est estimée.
-- LES FAUX PAR LOGEMENT (40 logements par ligne, image nette) : logement meublé, AUCUN. Un piège ajouté : colonne étroite 0,88 et meuble mince 0,88 s'ils ne sont pas déclarés par RoomPlan, 0 s'ils le sont ; placard coulissant 0,53 et voilage 0,47, déclarés ou non ; porte haute ouverte 0,15 ; rideau loin d'une fenêtre 0. Vrais retours trouvés, à 3 cm : gaine 27 sur 40, saillie 35, doublage 39, bout de cloison 38, niche 40. Un peu flou et dérive de 2 cm : logement meublé 0,03 (une bibliothèque), colonne et meuble 0,90, coulissant 0,35, voilage 0,33, porte 0,13, rideau 0,05 ; gaine trouvée 29 fois sur 40, les autres retours pas mesurés (coupé à une heure). Scan court : logement meublé 0, meuble 0,72, coulissant 0,60, colonne 0,57, voilage 0,45, porte 0,07, rideau 0,03 ; gaine 15, saillie 31, doublage 35, bout de cloison 20, niche 33. Un coulissant ou un voilage trompe donc encore un logement sur deux ou trois : l'interrupteur reste éteint.
+- LES FAUX PAR LOGEMENT (graine 91001, 40 logements par ligne, RoomPlan ne déclare rien ; avant, puis après la règle des plis et des rails). Un logement meublé, sans piège : AUCUN, dans tous les cas mesurés. Un piège ajouté :
+
+| | Net, avant | après | Scan court, avant | après |
+|---|---|---|---|---|
+| Panneau coulissant seul | 0,25 | 0 | 0,45 | 0,03 |
+| Façade de placard | 0,35 | 0,03 | 0,47 | 0,03 |
+| Façade d'un mur à l'autre | 0,15 | 0 | 0,07 | 0 |
+| Voilage | 0,45 | 0 | 0,55 | 0,03 |
+| Porte haute ouverte | 0,17 | 0,07 | 0,10 | 0,10 |
+| Rideau loin d'une fenêtre | 0 | 0 | 0,10 | 0,05 |
+| Colonne étroite | 0,82 | 0,82 | 0,45 | 0,47 |
+| Meuble mince | 0,95 | 0,95 | 0,72 | 0,72 |
+
+  Vrais retours trouvés sur 40, à 3 cm, avant et après. Net : gaine 27 et 27, saillie 35 et 35, doublage 36 et 35, bout de cloison 34 et 35, niche 40 et 40. Scan court : 20 et 20, 22 et 21, 37 et 36, 17 et 24, 38 et 38. Perdus : un doublage dans chaque cas, une saillie en scan court. Restent la colonne et le meuble jusqu'au plafond, seulement si RoomPlan ne les déclare pas : l'interrupteur reste éteint.
+- COULISSANT, VOILAGE, PORTE OUVERTE : CE QUI LES TRAHIT (31/12/2026). Ni leur épaisseur ni leur ondulation « en gros », mais quatre choses qu'aucune plaque ne fait :
+  1. LE RAIL. Au-delà du bord d'un panneau, au ras du plafond, quelque chose continue dans son plan. Au-delà d'un doublage, rien.
+  2. LARGE ET MINCE. Au milieu d'un mur, plus de 60 cm de large et moins de 10 d'avancée : un panneau, jamais une gaine. (Un vrai coffrage de cette forme se taira : le banc n'en tire pas, la perte n'est pas mesurée.)
+  3. LES PLIS TOMBENT. Un voilage garde le même creux à la même place en haut et en bas ; le bruit d'une plaque, non.
+  4. LE BORD LIBRE. Une plaque finit sur une arête et cache le mur ; un rideau finit sur un pli, une porte ouverte laisse voir le mur derrière elle.
+
+| Faux, sur 300 à 450 murs par famille, trois conditions mêlées | Avant | Après | Autres graines, après |
+|---|---|---|---|
+| Panneau coulissant seul | 202 sur 450 | 1 | 5 sur 450 |
+| Façade à deux ou trois panneaux | 198 sur 450 | 11 | 11 sur 450 |
+| Façade d'un mur à l'autre | 58 sur 450 | 0 | 0 sur 450 |
+| Voilage tendu | 195 sur 450 | 4 | 3 sur 450 |
+| Porte haute ouverte contre le mur | 58 sur 450 | 36 | 22 sur 300 |
+| Rideau loin d'une fenêtre | 9 sur 450 | 0 | 5 sur 300 |
+
+  Aucun vrai retour perdu sur les premiers films (les mêmes gaines, saillies, doublages, niches) ; sur les autres, deux passent en doute, une saillie et une gaine. La règle 4 a été choisie en voyant les deux tirages ; les trois premières, le premier seulement.
+- UNE FAÇADE COULISSANTE SE RECONNAÎT À SA MÉCANIQUE : des panneaux de même largeur, deux plans à 2,5 à 7 cm l'un de l'autre, et le rail de devant qui court au-dessus de celui de derrière. Les trois, ou rien. Reconnue 327 fois sur 450, et 391 sur 450 d'un mur à l'autre ; bords à 4 cm près huit fois sur dix, mais une façade à trois panneaux n'en montre parfois que deux. Un seul faux, un mur bossu, sur 13 260 autres murs : le seuil du rail a été relevé depuis, il n'y en a plus. UN MIROIR N'EST PAS SIMULÉ : la profondeur y lit la pièce d'en face, la règle se taira sans doute.
+- CE QU'ELLE DEVIENT (`RETOURS_LUS.coulissants`, éteint, à part des retours) : la porte de RoomPlan que le LiDAR a vue coulisser d'un bout à l'autre devient un placard à ses panneaux, ou une double porte coulissante si une pièce relevée est derrière. Aucun mur ne bouge. Aujourd'hui, un dressing fermé de 1,70 m sans rien de relevé derrière devient une baie vitrée. Une façade lue où RoomPlan n'a pas vu de porte, ou un bout de façade, se compte au diagnostic et ne se dessine pas.
 - Avant ce dernier réglage (graines 71 et 72, 238 pièges, les 17 familles) : 0, 0, 1, 0, 1, 1 faux, dans le même ordre ; scan court, 54 sur 70 et 0 faux ; haut des murs jamais visé, 17 sur 70 et 0 faux.
 - Quarante murs denses, d'un trait : 0,8 s sur Node, 2,3 s sans compilateur (1,2 à 2 s et 4,5 à 6 s au contre-essai). Le plan ne les attend plus. Par étapes, la main n'est jamais tenue plus de 33 ms sans compilateur, et le doigt garde la moitié du temps. Un autre scan part : la lecture s'arrête.
 - LES COFFRES RESTENT À L'ARRIVÉE : dix baies, 0,05 s sur Node, 0,2 s sans compilateur. Un coffre peut remonter sa fenêtre : arrivé après coup, il bougerait une cote.
