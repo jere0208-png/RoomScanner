@@ -7,17 +7,18 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["actuel", "E1", "E2", "E3"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["avant", "apres"] } }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: |
           mkdir -p sortie
-          if [ "${{ matrix.lot }}" != actuel ]; then python3 tools/essai-pages/variante.py "${{ matrix.lot }}"; fi
-          if true; then node tools/essai-pages/mur.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
+          if [ "${{ matrix.lot }}" = avant ]; then git checkout -q 0540497 -- src; fi
+          if true; then node tools/essai-pages/fiche.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
           else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
       - run: echo "NOM=$(echo '${{ matrix.lot }}' | tr ',' '-')" >> "$GITHUB_ENV"
         if: always()
@@ -34,13 +35,23 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/store/libelleDuGeste.ts __tests__/pleinveutdireallume.test.tsx src/components/StripBar.tsx src/components/RoomBar.tsx __tests__/decalerversquoi.test.tsx
+      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/components/FloorplanEditor.tsx src/components/StripBar.tsx src/components/RoomBar.tsx __tests__/fichepartavecsonobjet.test.tsx __tests__/poignees.test.tsx __tests__/memescroix.test.tsx __tests__/pleinveutdireallume.test.tsx __tests__/motsdumur.test.tsx __tests__/bandeauxbas.test.tsx
         if: always()
-      - run: npx jest pleinveutdireallume continuite controle3012 groscaracteres5 mesureanimee pieceneuve bulleecho bandeaudelaregle motsdumur murtouche decalerversquoi bandeau choixsansobjet messagesendeuxlignes gardecorps gain-plan2d naturedevinee unelignedexplication motsouspastille motsclairs memesmots croixdubandeau
+      - run: npx jest fichepartavecsonobjet poignees memescroix
         if: always()
       - name: L'épreuve neuve doit être rouge sur l'ancien code
         if: always()
-        run: git checkout -q 53d9782 -- src && ! npx jest pleinveutdireallume
+        run: git checkout -q 0540497 -- src && ! npx jest fichepartavecsonobjet poignees
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx jest --shard=${{ matrix.part }}/4
   # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
   publier:
     if: always()
